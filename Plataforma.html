@@ -6279,7 +6279,11 @@ const NOVIDADES=[
   ['correção','Produção: o que foi preenchido e não salvo volta marcado "Preenchido e não salvo", com Descartar. Sair ou entrar outra pessoa (ou trocar de pasta) descarta o preenchido da tela: quem entra não vê nem grava o de outra pessoa.'],
   ['correção','Produção: o que se digita em segurança e qualidade enquanto o Salvar grava não se perde, e o Salvar seguinte não acusa outra estação.'],
   ['correção','Produção: Concluir turno com segurança e qualidade não salva mostra o que será gravado e só grava ao concluir, relendo a pasta. F5 ou fechar a página com algo preenchido pergunta antes de sair.'],
-  ['correção','Produção, Relatórios: o comentário e o resumo escritos e não salvos não se perdem mais ao mudar o período ou quando a tela se refaz. Ficam como rascunho daquele relatório, marcados, até salvar ou descartar; Salvar avisa se outra estação salvou outro comentário.'],
+  ['correção','Produção, Relatórios: o comentário e o resumo escritos e não salvos não se perdem mais ao mudar o período ou quando a tela se refaz. Ficam como rascunho daquele relatório, marcados, até salvar ou descartar; Salvar avisa se outra estação salvou outro comentário.'],,
+  ['correção','Produção: quem salva é quem clicou. Se a pessoa ou a pasta muda enquanto segurança e qualidade, Concluir turno ou o comentário do relatório esperam a pasta, nada é salvo, com aviso, e o diálogo aberto por quem saiu fecha.'],
+  ['correção','Produção, Relatórios: o que se digita no comentário enquanto o Salvar grava fica no campo, marcado, e o Salvar seguinte grava sem acusar outra estação.'],
+  ['correção','Produção: o preenchido e não salvo é da pessoa pelo ID do cadastro (homônimos não dividem) e da pasta pela entrada (duas pastas com o mesmo nome não se misturam). Voltar à mão ao valor salvo tira a marca; trocar de pessoa também avisa o comentário descartado do relatório.'],
+  ['correção','Produção: Concluir turno que outra estação já concluiu avisa e não grava de novo.']
  ]},
  {v:'3.2.173',d:'2026-12-23',itens:[
   ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
@@ -12578,6 +12582,7 @@ const Store = (() => {
   function novaConexao() { return ++conVez; }
   async function connect(backend, opts = {}) {
     const access = await backend.permission(opts.ask);
+    if (backend &amp;&amp; backend.dir &amp;&amp; backend.pastaId == null &amp;&amp; typeof idDaPasta === 'function') backend.pastaId = await idDaPasta(backend.dir);   /* 3ª devolução do juiz: dono pela entrada da pasta */
     if (access === 'none') {
       S.backend = backend; S.access = access; if (S.mode !== 'aguardando') S.mode = 'local';   /* aguardando continua sem edição */
       setStatus('reconectar'); emit('need-permission'); return 'permission';
@@ -13533,6 +13538,7 @@ const Actions = (() => {
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId);
       if (ps.status === 'fechado') throw new Error('Este turno já foi fechado pela liderança.');
+      if (ps.status === 'pendente de conferência' &amp;&amp; ps.submitted) throw new Error(`Este turno já foi concluído por ${ps.submitted.by || 'outra estação'} em ${U.brDT(ps.submitted.at)}: nada foi gravado de novo.`);   /* 3ª devolução do juiz */
       const chk = closingCheck(db, d, psId);
       if (chk.blocking) throw new Error('Há erros impeditivos. Corrija antes de concluir o turno.');
       const before = ps.status; ps.status = 'pendente de conferência';
@@ -15642,7 +15648,9 @@ function friendly(e) {
   if (/undefined|null|NaN|Unexpected token|is not a function|Cannot read/.test(m)) { console.error(e); return 'Ocorreu um erro inesperado nesta operação. Nada foi gravado. Detalhe técnico registrado no console do navegador.'; }
   return m;
 }
-async function run(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(friendly(e), true); return undefined; } }
+async function run(fn, okMsg) { try {
+  if (typeof App !== 'undefined' &amp;&amp; App.telaDono != null &amp;&amp; App.telaDono !== donoRasc()) { render(); throw new Error('A pessoa ou a pasta mudou: a tela era de quem saiu e foi aberta de novo. Nada foi salvo.'); }   /* 3ª devolução do juiz */
+  const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(friendly(e), true); return undefined; } }
 let modalStack = [];
 function modal(title, body, foot, onMount, opts = {}) {
   const ov = document.createElement('div'); ov.className = 'overlay';
@@ -15650,7 +15658,7 @@ function modal(title, body, foot, onMount, opts = {}) {
   document.body.appendChild(ov);
   const prevFocus = document.activeElement;
   const close = () => { ov.remove(); modalStack = modalStack.filter(x => x !== close); if (prevFocus &amp;&amp; prevFocus.focus &amp;&amp; document.contains(prevFocus)) prevFocus.focus(); if (opts.onClose) opts.onClose(); };
-  modalStack.push(close);
+  close.sticky = !!opts.sticky; modalStack.push(close);
   ov.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); if (e.target === ov &amp;&amp; !opts.sticky) close(); });
   const el = ov.querySelector('.modal');
   /* C50 · a tabulação fica dentro do diálogo: do último campo volta ao primeiro (e Shift+Tab ao contrário) */
@@ -15761,7 +15769,31 @@ function nomeReg(reg) {
   const d = (db().productionDays || []).find(x => x.id === dia), p = d &amp;&amp; (d.shifts || []).find(x => x.id === turno);
   return 'Segurança e qualidade (' + (turno === '__dia' ? 'dia' : p ? p.snap.name : 'turno') + (d ? ', ' + U.brDate(d.date) : '') + ')';
 }
-const donoRasc = () => { const S = Store.S; return (S.user || '') + '|' + (S.backend ? S.backend.name : ''); };   /* S.quem não: muda durante a reaplicação da fila */
+/* 3ª devolução do juiz (23/12/2026): dono = pessoa pelo ID do cadastro e pelo nome (contrato 8: homônimos não dividem rascunho) e
+   pasta pela entrada (idDaPasta, isSameEntry), não só pelo nome: duas pastas com o mesmo nome são donos diferentes. S.quem não: muda
+   durante a reaplicação da fila */
+const pessoaDono = () => { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : null; return (eu &amp;&amp; eu.id ? 'id:' + eu.id + '~' : '') + 'nome:' + (Store.S.user || ''); };   /* ID e nome: homônimos diferem pelo ID; sair (sem nome) também muda */
+const pastaDono = b => b ? (b.pastaId != null ? b.pastaId + '~' : '') + b.name : '';
+const donoRasc = () => pessoaDono() + '|' + pastaDono(Store.S.backend);
+/* 3ª devolução do juiz: quem salva é quem clicou. noClique() guarda o dono (pessoa e pasta) no clique; confere() vale depois de CADA espera
+   (releitura da pasta) e antes de montar o registro: mudou, nada é salvo, com aviso. Passam por ele os salvamentos que esperam a pasta
+   (segurança e qualidade: Salvar e Concluir; Concluir turno; comentário do relatório). Os que não esperam (hora extra, observação,
+   ordem, lote, diálogos) passam por run(), que recusa a ação vinda de uma tela desenhada para outro dono; e os diálogos abertos com dado
+   de quem saiu fecham quando o dono muda (descartaTela). */
+function noClique(oQue, dono, agora = donoRasc) {
+  if (dono == null) dono = agora();
+  return { dono, oQue, ok: () => agora() === dono,
+    confere() { if (agora() !== dono) { const e = new Error(`A pessoa ou a pasta mudou enquanto ${oQue} era salvo: nada foi salvo. O que estava preenchido era de quem saiu.`); e.trocouDono = true; throw e; } } };
+}
+async function releNoClique(g) { g.confere(); if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } } g.confere(); }
+/* a mesma pasta (isSameEntry) tem o mesmo id, mesmo com outro handle; outra pasta com o mesmo nome ganha "#2", "#3"… */
+async function idDaPasta(dir) {
+  const V = idDaPasta.vistas || (idDaPasta.vistas = []);
+  if (!dir) return '';
+  for (const p of V) { if (p.dir === dir) return p.id; try { if (p.dir.isSameEntry &amp;&amp; await p.dir.isSameEntry(dir)) return p.id; } catch (e) { } }
+  const n = V.filter(p => p.nome === dir.name).length, id = dir.name + (n ? '#' + (n + 1) : '');
+  V.push({ dir, nome: dir.name, id }); return id;
+}
 function rascunhos() { const d = donoRasc(); if (!App.rascunhos || App.rascunhosDono !== d) { App.rascunhos = new Map(); App.sqIni = new Map(); App.rascunhosDono = d; } return App.rascunhos; }
 function lerRascunhos() {
   const main = document.getElementById('main'); if (!main) return null;
@@ -15826,6 +15858,17 @@ window.addEventListener('beforeunload', e => { try { if (temRascunho()) { e.prev
 /* SQ com duas estações: a versão (quem salvou e quando) que a pessoa via quando começou a preencher */
 document.addEventListener('input', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
 document.addEventListener('change', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
+/* 3ª devolução do juiz: o formulário voltou à mão ao que está salvo: sem rascunho e sem a marca "Preenchido e não salvo" */
+function semRascSeSalvo(e) {
+  const el = e.target; if (!el || !el.matches || !el.matches(CAMPOS_RASCUNHO)) return;
+  const { reg, box } = regDe(el), main = document.getElementById('main'); if (!main || reg === 'tela') return;
+  const campos = reg.startsWith('sq|') ? [...box.querySelectorAll(CAMPOS_RASCUNHO)] : [el];
+  if (campos.some(c => !c.disabled &amp;&amp; c.value !== valorPadrao(c))) return;
+  const R = rascunhos(); for (const [id, o] of [...R]) if (o.reg === reg) R.delete(id);
+  if (App.sqIni) App.sqIni.delete(reg);
+  main.querySelectorAll(`.rasc-aviso[data-rasc="${CSS.escape(reg)}"]`).forEach(n => n.remove());
+}
+document.addEventListener('input', semRascSeSalvo); document.addEventListener('change', semRascSeSalvo);
 function rotuloDe(el) { return el.getAttribute('aria-label') || el.getAttribute('placeholder') || 'um campo'; }
 function marcaNaoGravado(el) {
   el.classList.add('dirty', 'nao-gravado');
@@ -15921,13 +15964,18 @@ function descartaTela() {
   const main = document.getElementById('main'), M = App.digitadoTela;
   const tinha = (M &amp;&amp; M.size) || (App.rascunhos &amp;&amp; App.rascunhos.size) || (main &amp;&amp; [...main.querySelectorAll(CAMPOS_RASCUNHO)].some(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el))) || emEdicao();
   if (M) M.clear(); if (App.rascLimpo) App.rascLimpo.clear();
+  /* 3ª devolução do juiz: diálogo aberto com dado de quem saiu (Concluir turno, parada, motivo…) fecha; o Concluir pendente e o
+     comentário do relatório não salvo de quem saiu são descartados, com o mesmo aviso */
+  const dlg = modalStack.filter(c => !c.sticky); dlg.forEach(c => c());
+  App.sqConcluir = null;
+  const rpTinha = !!(App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono() &amp;&amp; Object.keys(App.rpRasc.nota || {}).length); if (App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono()) App.rpRasc = null;
   const a0 = document.activeElement;
   if (main &amp;&amp; a0 &amp;&amp; main.contains(a0) &amp;&amp; a0.matches &amp;&amp; a0.matches(CAMPOS_LANC + ',' + CAMPOS_RASCUNHO)) {
     App.desenhando = true;   /* o "change" que o navegador dispara ao tirar o campo da tela não grava o digitado de quem saiu */
     a0.value = a0.dataset.orig != null ? a0.dataset.orig : valorPadrao(a0); a0.classList.remove('nao-gravado'); a0.blur();
   }
   if (main) main.querySelectorAll(CAMPOS_RASCUNHO + ',' + CAMPOS_LANC).forEach(el => { if (el.tagName !== 'SELECT') el.value = el.dataset.orig != null ? el.dataset.orig : el.defaultValue; else el.value = valorPadrao(el); });
-  if (tinha) toast('A pessoa ou a pasta mudou: o que estava preenchido e não salvo nesta tela foi descartado.', true);
+  if (tinha || dlg.length || rpTinha) toast('A pessoa ou a pasta mudou: o que estava preenchido e não salvo nesta tela' + (rpTinha ? ' e no relatório' : '') + ' foi descartado' + (dlg.length ? ', e o diálogo aberto foi fechado' : '') + '.', true);
 }
 function desenhaAgora() {
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
@@ -16173,7 +16221,7 @@ function bindGlobal() {
   wireCabecalho();
   $('#opBtn').onclick = () => go('shift');
   Help.bind();
-  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); render(); } });
+  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); render(); } else if (e.key === 'vac.userId') render(); });   /* 3ª devolução do juiz: dono pelo ID */
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
@@ -18385,10 +18433,15 @@ App.views.shift = {
       const msgs = chk.msgs.filter(m => m.level !== 'info');
       const missing = ps.intervals.filter(i => i.good == null).length;
       const sqPend = App.sqConcluir &amp;&amp; App.sqConcluir.dia === day.id &amp;&amp; App.sqConcluir.turno === ps.id ? App.sqConcluir : null;   /* SQ preenchida e não salva (Sqdcp) */
+      const g = noClique('o turno', sqPend &amp;&amp; sqPend.dono || donoRasc()), env0 = ps.submitted ? ps.submitted.at : null;   /* 3ª devolução do juiz: dono e envio de quando o diálogo abriu */
       modal(`Concluir ${ps.snap.name}`, `${sqPend ? `<p class="banner warn"><b>Segurança e qualidade com valor não salvo.</b> Ao concluir, será gravado: ${esc(sqPend.txt)}.</p>` : ''}<p>${chk.blocking ? 'Corrija os itens em vermelho para concluir.' : missing ? `<b>${missing} hora(s) sem produção</b> serão consideradas zero.` : 'Tudo pronto. O turno vai para conferência da liderança.'}</p>${msgs.length ? msgList(msgs) : `<ul class="msgs"><li class="info">${I.check}<span>Sem pendências.</span></li></ul>`}`,
         `<button class="btn" data-close>Voltar e corrigir</button><button class="btn primary" id="sdOk" ${chk.blocking ? 'disabled' : ''}>${I.check} Concluir e enviar para conferência</button>`, (el, close) => {
           const b = el.querySelector('#sdOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); const pend = sqPend; App.sqConcluir = null;
-            run(async () => { await Sqdcp.gravaPendente(pend); return Actions.submitShift(day.id, ps.id); }, 'Turno concluído e enviado para conferência.'); };
+            run(async () => { await releNoClique(g);
+              /* 3ª devolução do juiz: outra estação concluiu este turno depois que o diálogo abriu: avisa e não regrava */
+              const d1 = db().productionDays.find(x => x.id === day.id), p1 = d1 &amp;&amp; d1.shifts.find(x => x.id === ps.id);
+              if (p1 &amp;&amp; p1.submitted &amp;&amp; p1.submitted.at !== env0 &amp;&amp; /pendente de confer|fechado/.test(p1.status || '')) throw new Error(`Este turno já foi concluído por ${p1.submitted.by || 'outra estação'} em ${U.brDT(p1.submitted.at)}: nada foi gravado de novo.`);
+              await Sqdcp.gravaPendente(pend, true); g.confere(); return Actions.submitShift(day.id, ps.id); }, 'Turno concluído e enviado para conferência.'); };
           el.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click', () => { App.sqConcluir = null; }));
         });
     };
@@ -20225,13 +20278,18 @@ App.views.reports = {
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
     /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
-    q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value;
+    q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value, g = noClique('o comentário do relatório', RS.dono, rpDono);   /* 3ª devolução do juiz: dono no clique */
       if (!meuRS()) { re(); throw new Error('A pessoa ou a pasta mudou com o relatório aberto: nada foi salvo. O relatório foi aberto de novo com o comentário salvo.'); }
-      if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
+      try { await releNoClique(g); } catch (e) { re(); throw e; }
       const agora = salvo(), ini = RS.ini[chave];
       if (ini != null &amp;&amp; agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
-      Actions.saveReportNote(chave, meu); delete RS.nota[chave]; delete RS.ini[chave]; re(); }, 'Comentário salvo.');
+      g.confere(); Actions.saveReportNote(chave, meu);
+      /* 3ª devolução do juiz: sai do rascunho só se o campo ainda é o texto salvo; o que foi digitado durante a gravação fica marcado, com o
+         salvo como ponto de partida (como fotoSQ) */
+      const campo = q('#rpNote'), atual = campo ? campo.value : meu;
+      if (atual === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } else { RS.nota[chave] = atual; RS.ini[chave] = salvo(); }
+      re(); }, 'Comentário salvo.');
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
     { const sq = q('#rpSQ'); if (sq) sq.onchange = e => { App.prefs.rpSQ = e.target.checked; savePrefs(); R.summary = null; re(); }; }
     /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
@@ -20247,7 +20305,7 @@ App.views.reports = {
   }
 };
 /* RP-RASC: dono do rascunho do relatório = pessoa (ID do cadastro, ou nome) e pasta conectada */
-function rpDono() { const S = Store.S; return (S.user || '') + '|' + (S.backend ? S.backend.name : (App.rpRasc ? App.rpRasc.dono.split('|').slice(1).join('|') : '')); }   /* S.quem não: muda durante a reaplicação da fila */
+function rpDono() { const S = Store.S; return pessoaDono() + '|' + (S.backend ? pastaDono(S.backend) : (App.rpRasc ? App.rpRasc.dono.split('|').slice(1).join('|') : '')); }   /* S.quem não: muda durante a reaplicação da fila */
 const rpTemRasc = () => !!(App.rpRasc &amp;&amp; App.rpRasc.dono === rpDono() &amp;&amp; Object.keys(App.rpRasc.nota).length);
 const rpParas = t => String(t || '').split(/\n+/).filter(s => s.trim()).map(s => `<p>${esc(s)}</p>`).join('');
 function rpDocHtml(M, sum, note) {
@@ -26329,10 +26387,10 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
     const b = ev.target.closest('[data-sq-salvar]'); if (!b) return;
     const box = b.closest('.sq-ocorrencias');
     try {
-      const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box);
+      const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box), g = noClique('segurança e qualidade');   /* 3ª devolução do juiz: dono no clique */
       salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando */
-      run(async () => { if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
-        confereSQ(dia, turno);
+      run(async () => { await releNoClique(g);
+        confereSQ(dia, turno); g.confere();
         if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); return true; }, 'Segurança e qualidade registradas.').then(ok => {
         if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
@@ -26352,14 +26410,17 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
       /* 2ª devolução do juiz: não grava no clique. A confirmação diz que há valor não salvo e o que será gravado; Concluir relê a pasta,
          confere a outra estação e grava antes de concluir (gravaPendente). Voltar não grava nada. */
       App.sqConcluir = !ps || JSON.stringify({ acidente: ps.sqdcp &amp;&amp; ps.sqdcp.acidente || null, qn: ps.sqdcp &amp;&amp; ps.sqdcp.qn || null }) !== JSON.stringify(v)
-        ? { dia: box.dataset.sqDay, turno: box.dataset.sqTurno, v, foto: fotoSQ(box), txt: 'acidente ' + txtSQ(v.acidente) + '; QN ' + txtSQ(v.qn) } : null;
+        ? { dia: box.dataset.sqDay, turno: box.dataset.sqTurno, v, foto: fotoSQ(box), dono: donoRasc(), txt: 'acidente ' + txtSQ(v.acidente) + '; QN ' + txtSQ(v.qn) } : null;
     } catch (err) { App.sqConcluir = null; ev.preventDefault(); ev.stopImmediatePropagation(); toast(err.message, true); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }, true);
   App.views.sqdcp = { render: renderQuadro, mount: montar };
-  async function gravaPendente(p) {
+  /* 3ª devolução do juiz: o dono é o do clique em Concluir (p.dono), conferido antes e DEPOIS da releitura e antes de gravar;
+     jaRelido: quem chamou acabou de reler a pasta (Concluir turno) */
+  async function gravaPendente(p, jaRelido) {
     if (!p) return;
-    if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
-    confereSQ(p.dia, p.turno);
+    const g = noClique('segurança e qualidade', p.dono || donoRasc());
+    if (jaRelido) g.confere(); else await releNoClique(g);
+    confereSQ(p.dia, p.turno); g.confere();
     Actions.setShiftSQDCP(p.dia, p.turno, p.v); limpaSQ(p.dia, p.turno, p.foto);
   }
   return { gravaPendente, UI, catalogo, formularioTurno, formularioDia, lerFormulario, avisos, validarVaga, linhas, dados, resumo: M.resumo,
@@ -68845,8 +68906,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "7db3fab2c9f28203fea5cbb2d72933ce7299de1d42917d4bb8880ab854e752e2",
-      "bytes": 2749366
+      "sha256": "37e91c881e1091711e4e33db67d47bc557d1a8a3ca60a4f81a1e0893f91e5d1f",
+      "bytes": 2755449
     },
     {
       "id": "perdas",
@@ -68901,14 +68962,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "5bced8001df0fb1b02ae2af74479d36433f79b44d17b1fd1f2eb4998a3a45c3b",
-      "bytes": 1705588
+      "sha256": "b07cbc63290c81758be879862a32ce93cf90fa53edbc23299379cc9bc59a15a1",
+      "bytes": 1706429
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "36bea72783df5173f37dc880cd4d583c37d502bf7609c41e9e7eec3faf8a7b3e",
+  "enginesSha256": "8b5a4bbf2f99e60e9ead174f04fa9558a0f5162cdca1be6ff57a35e73cccac0b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

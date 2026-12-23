@@ -7,6 +7,13 @@
 //   16 Concluir turno relê a pasta: a outra estação salvou SQ do turno, nada é gravado nem concluído; o aviso diz que os campos não mexidos ficam com o dela
 //   17 F5 com rascunho: a página pergunta antes de sair (beforeunload)
 //   18 Concluir turno confirmado grava a SQ preenchida
+// 3ª devolução do juiz (23/12/2026), com a pasta lenta de verdade (cada leitura do arquivo espera 0,4, 1 ou 2 s):
+//   19 Concluir turno com o diálogo aberto e troca de pessoa (pela tela e por outra aba): quem entrou não confirma o de quem saiu
+//   20 Salvar SQ e o comentário do relatório e trocar de pessoa 300 ms depois: nada sai em nome de quem entrou
+//   21 comentário do relatório digitado 150 ms depois do Salvar: fica no campo, marcado, e o Salvar seguinte grava sem acusar outra estação
+//   22 homônimo (mesmo nome, outro ID): não vê o rascunho · 23 pasta pela entrada (isSameEntry), não pelo nome
+//   24 voltar à mão ao valor salvo tira a marca · 25 troca de pessoa com comentário não salvo no relatório: aviso de descarte
+//   26 Concluir turno que a outra estação já concluiu: avisa e não regrava
 // Exclusivamente dados fictícios (pasta OPFS, prod-estacoes).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -19,7 +26,16 @@ duas(async ({ A, B, erros, arquivo }) => {
   const limpaAvisos = p => p.f.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   const fora = p => p.f.click('body', { position: { x: 5, y: 5 } });
   const fechaModal = p => p.f.evaluate(() => document.querySelectorAll('.overlay').forEach(o => { const b = [...o.querySelectorAll('button')].find(x => /Cancelar|Fechar|Voltar/.test(x.textContent)) || o.querySelector('[data-close]'); if (b) b.click(); }));
-  const pessoa = (p, n) => p.f.evaluate(n => { vacAoTrocarUsuario(n); }, n);
+  /* trocar de pessoa como a casca: ID do cadastro, nome e sessão; sem nome = saiu (sem ID) */
+  const IDS = { 'Pessoa Fictícia A': '9099', 'Pessoa Fictícia Z': '9098', 'Pessoa Fictícia Y': '9097' };
+  const pessoa = (p, n, id) => p.f.evaluate(([n, id]) => { if (id) { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); } else localStorage.removeItem('vac.userId');
+    if (n) localStorage.setItem('vac.user', n); else localStorage.removeItem('vac.user'); vacAoTrocarUsuario(n); }, [n, id === undefined ? (IDS[n] || '') : id]);
+  /* troca vinda de outra aba: o navegador avisa pelo evento storage, sem chamar vacAoTrocarUsuario */
+  const pessoaOutraAba = (p, n, id) => p.f.evaluate(([n, id]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'vac.userId', newValue: id })); window.dispatchEvent(new StorageEvent('storage', { key: 'vac.user', newValue: n })); }, [n, id]);
+  /* pasta lenta: cada leitura de arquivo (getFile) espera ms, na página e no módulo */
+  const lenta = async (p, ms) => { const f = ms => { const P = FileSystemFileHandle.prototype; if (!P.__gf) { const g = P.getFile; P.__gf = g; P.getFile = async function () { if (window.__lento) await new Promise(r => setTimeout(r, window.__lento)); return g.call(this); }; } window.__lento = ms; };
+    await p.evaluate(f, ms); await p.f.evaluate(f, ms); };
   await A.bringToFront();
   const D = await A.f.evaluate(() => curDay().date);
   const turnos = await A.f.evaluate(d => db().productionDays.find(x => !x.deleted && x.date === d && x.lineId === 'line_vac').shifts.filter(p => !p.summary).map(p => ({ shiftId: p.shiftId, psId: p.id, nome: p.snap.name })), D);
@@ -63,8 +79,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   await turno(A, t1.shiftId); await zeraSQ(A); await preenche(A, 'acidente', 'sim', 6, 'AC-PASTA-A'); await fora(A);
   const r12d = await A.f.evaluate(async () => { const b = Store.S.backend, n0 = b.name, ler = () => { const x = document.querySelector('.sq-ocorrencias'); return x ? { refs: x.querySelector('[data-sq-refs="acidente"]').value, marca: /Preenchido e não salvo/.test(x.textContent) } : null; };
     document.querySelectorAll('.toast').forEach(t => t.remove());
-    b.name = 'Outra pasta'; renderNow(); await new Promise(r => setTimeout(r, 300)); const r = { outra: ler(), aviso: [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ') };
-    b.name = n0; renderNow(); await new Promise(r => setTimeout(r, 300)); r.volta = ler(); return r; });
+    const id0 = b.pastaId; b.name = 'Outra pasta'; if (id0 != null) b.pastaId = 'Outra pasta'; renderNow(); await new Promise(r => setTimeout(r, 300)); const r = { outra: ler(), aviso: [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ') };
+    b.name = n0; if (id0 != null) b.pastaId = id0; renderNow(); await new Promise(r => setTimeout(r, 300)); r.volta = ler(); return r; });
   caso(r12d.outra && r12d.outra.refs !== 'AC-PASTA-A' && !r12d.outra.marca && /pasta mudou/.test(r12d.aviso) && r12d.volta && r12d.volta.refs !== 'AC-PASTA-A', '12d outra pasta com SQ preenchida: a outra base não recebe o preenchido, há aviso, e ele não volta (' + JSON.stringify(r12d) + ')');
   await lanc(A);
   const hx = await hxDe(A);
@@ -147,6 +163,129 @@ duas(async ({ A, B, erros, arquivo }) => {
     const s18 = await sqDe(t2.psId), st18 = JSON.stringify(((await turnoBase(t2.psId)) || {}).status || null), av18 = await avisos(A);
     caso(JSON.stringify(s18.acidente).includes('AC-CONC') && st18 !== st0, '18 Concluir turno confirmado grava a SQ preenchida e conclui (' + JSON.stringify({ s18: s18.acidente, st0, st18, av18: av18.slice(0, 200) }) + ')');
   } else { await fechaModal(A); console.log('aviso: Concluir turno bloqueado no cenário; caso 18 não roda'); }
+
+  // ---------- 3ª devolução do juiz ----------
+  /* gravação que pode não terminar (o erro do caso): registra o estado e segue para medir o arquivo */
+  const gravaT = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); try { await p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 8000 }); } catch (e) { console.log('aviso: a gravação não terminou (' + await p.f.evaluate(() => Store.S.status + ' · ' + (Store.S.error || '')) + ')'); } };
+  await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300); await fechaModal(A);
+  /* Pessoa Fictícia Y (9097) no cadastro fictício, com o mesmo perfil de teste: quem entra PODE gravar (o erro aparece de verdade) */
+  await A.f.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Duas-Estacoes')).getDirectoryHandle('00. Bases'), fh = await d.getFileHandle('vacutainer-cadastros.json');
+    const c = JSON.parse(await (await fh.getFile()).text()), u = c.usuarios.find(x => x.codigo === '9099');
+    if (!c.usuarios.some(x => x.codigo === '9097')) c.usuarios.push({ ...u, codigo: '9097', nome: 'Pessoa Fictícia Y' });
+    const w = await fh.createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
+  await reler(A); await reler(B);
+  /* dias fictícios novos, anteriores ao do cenário, para ter turnos abertos que os casos podem concluir */
+  await A.f.evaluate(d => { for (let k = 3; k <= 6; k++) { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - k); const y = x.toISOString().slice(0, 10);
+    if (!db().productionDays.some(z => !z.deleted && z.date === y && z.lineId === 'line_vac')) Actions.createDay(y, 'line_vac', pontoOee('line_vac')); } }, D);
+  await gravaT(A); await reler(B);
+  const abertos = await A.f.evaluate(ex => { const o = []; for (const d of db().productionDays.filter(x => !x.deleted && x.lineId === 'line_vac' && x.status !== 'fechado').sort((a, b) => b.date.localeCompare(a.date)))
+    for (const ps of d.shifts) if (!ps.summary && !ps.deleted && !ps.submitted && !/fechado|pendente/.test(ps.status || '') && !ex.includes(ps.id)) o.push({ date: d.date, shiftId: ps.shiftId, psId: ps.id }); return o; }, [t1.psId, t2.psId]);
+  console.log('turnos abertos no cenário: ' + abertos.length);
+  const psBase = async psId => { for (const d of (await base()).productionDays) { const s = (d.shifts || []).find(x => x.id === psId); if (s) return s; } return null; };
+  const turnoEm = async (p, t) => { await p.f.evaluate(t => { App.opSel = { date: t.date, shiftId: t.shiftId }; App.route = 'shift'; renderNow(); }, t); await p.f.waitForTimeout(500); };
+  const temDlg = p => p.f.evaluate(() => !!document.querySelector('.overlay #sdOk'));
+
+  // 19 Concluir turno com o diálogo aberto e troca de pessoa
+  const v19 = [['tela', 400], ['tela', 1000], ['tela', 2000], ['outra aba', 1000]];
+  for (let i = 0; i < v19.length && i < abertos.length; i++) {
+    const [como, ms] = v19[i], t = abertos[i], ref = 'AC-19-' + i;
+    await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await turnoEm(A, t); await limpaAvisos(A);
+    await preenche(A, 'acidente', 'sim', 5, ref); await A.f.selectOption('.sq-ocorrencias [data-sq-resp="qn"]', 'nao');
+    await A.f.click('#opDone').catch(() => { }); await A.f.waitForTimeout(700);
+    const abriu = await temDlg(A);
+    await lenta(A, ms);
+    if (como === 'tela') await pessoa(A, 'Pessoa Fictícia Y'); else await pessoaOutraAba(A, 'Pessoa Fictícia Y', '9097');
+    await A.f.waitForTimeout(600);
+    const ficou = await temDlg(A);
+    if (ficou) { await A.f.click('.overlay #sdOk'); }
+    await A.f.waitForTimeout(ms * 3 + 1500); await lenta(A, 0); await gravaT(A);
+    const s = await psBase(t.psId), av = await avisos(A);
+    caso(abriu && !ficou && !JSON.stringify(s.sqdcp || {}).includes(ref) && !s.submitted, `19 Concluir com o diálogo aberto e troca de pessoa (${como}, pasta ${ms} ms): o diálogo fecha e nada é gravado nem enviado (` + JSON.stringify({ abriu, ficou, sq: (s.sqdcp || {}).acidente || null, por: (s.sqdcp || {}).por, env: s.submitted || null, av: av.slice(0, 200) }) + ')');
+  }
+  await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
+
+  // 20 Salvar e trocar de pessoa 300 ms depois (pasta lenta): nada em nome de quem entrou
+  const t20 = abertos[4] || { ...t1, date: D };
+  for (const ms of [400, 1000, 2000]) {
+    const ref = 'AC-20-' + ms;
+    await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await turnoEm(A, t20); await limpaAvisos(A); await zeraSQ(A);
+    await preenche(A, 'acidente', 'sim', 2, ref); await A.f.selectOption('.sq-ocorrencias [data-sq-resp="qn"]', 'nao');
+    await lenta(A, ms); await A.f.click('.sq-ocorrencias [data-sq-salvar]'); await A.f.waitForTimeout(300);
+    await pessoa(A, 'Pessoa Fictícia Y'); await A.f.waitForTimeout(ms * 3 + 1500); await lenta(A, 0); await gravaT(A);
+    const s = (await psBase(t20.psId)).sqdcp || {}, av = await avisos(A);
+    caso(!JSON.stringify(s).includes(ref) && /mudou/.test(av), `20a SQ: Salvar e trocar de pessoa 300 ms depois (pasta ${ms} ms): nada é salvo em nome de quem entrou, com aviso (` + JSON.stringify({ ac: s.acidente || null, por: s.por, av: av.slice(0, 200) }) + ')');
+  }
+  const notaBase = async txt => ((await base()).reportNotes || []).filter(n => !n.deleted && String(n.text || '').includes(txt));
+  const relatorio = async () => { await A.f.evaluate(() => { App.route = 'reports'; renderNow(); }); await A.f.waitForTimeout(800); };
+  for (const ms of [400, 1000, 2000]) {
+    const txt = 'Comentário A-20-' + ms;
+    await pessoa(A, 'Pessoa Fictícia A'); await relatorio(); await limpaAvisos(A);
+    await A.f.fill('#rpNote', txt); await A.f.dispatchEvent('#rpNote', 'input');
+    await lenta(A, ms); await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(300);
+    await pessoa(A, 'Pessoa Fictícia Y'); await A.f.waitForTimeout(ms * 3 + 1500); await lenta(A, 0); await gravaT(A);
+    const n = await notaBase(txt), av = await avisos(A);
+    caso(!n.length && /mudou/.test(av), `20b comentário do relatório: Salvar e trocar de pessoa 300 ms depois (pasta ${ms} ms): nada é salvo em nome de quem entrou (` + JSON.stringify({ n, av: av.slice(0, 200) }) + ')');
+  }
+
+  // 21 comentário digitado 150 ms depois do Salvar (pasta lenta)
+  for (const ms of [400, 1000, 2000]) {
+    const txt = 'Texto um ' + ms;
+    await pessoa(A, 'Pessoa Fictícia A'); await relatorio(); await limpaAvisos(A);
+    await A.f.fill('#rpNote', txt); await A.f.dispatchEvent('#rpNote', 'input');
+    await lenta(A, ms); await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(150);
+    await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' e dois');
+    await A.f.waitForTimeout(ms * 3 + 1500); await lenta(A, 0); await gravaT(A);
+    const tela = await A.f.evaluate(() => ({ v: (document.querySelector('#rpNote') || {}).value, marca: !!document.querySelector('#rpRasc') && !document.querySelector('#rpRasc').hidden }));
+    const n1 = (await notaBase(txt)).map(n => n.text);
+    await limpaAvisos(A); await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(800); await gravaT(A);
+    const n2 = (await notaBase(txt)).map(n => n.text), av = await avisos(A);
+    caso(tela.v === txt + ' e dois' && tela.marca && n1.includes(txt) && n2.includes(txt + ' e dois') && !/Outra estação/.test(av), `21 comentário digitado 150 ms depois do Salvar (pasta ${ms} ms): fica no campo marcado, e o Salvar seguinte grava sem acusar outra estação (` + JSON.stringify({ tela, n1, n2, av: av.slice(0, 200) }) + ')');
+  }
+
+  // 22 homônimo: mesmo nome, outro ID
+  await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await turno(A, t1.shiftId); await zeraSQ(A);
+  await preenche(A, 'acidente', 'sim', 3, 'AC-HOMO'); await fora(A);
+  await pessoa(A, 'Pessoa Fictícia A', '9096'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(400);
+  const c22 = await caixa(A);
+  await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
+  caso(c22 && c22.aRefs !== 'AC-HOMO', '22 homônimo (mesmo nome, outro ID): não vê o preenchido de A (' + JSON.stringify(c22) + ')');
+
+  // 23 pasta pela entrada, não pelo nome
+  const r23 = await A.f.evaluate(async () => { if (typeof idDaPasta !== 'function') return { semFuncao: true };
+    const root = await navigator.storage.getDirectory(), d1 = await root.getDirectoryHandle('Pasta-Duas-Estacoes'), d2 = await root.getDirectoryHandle('Pasta-Duas-Estacoes');
+    const x = await (await root.getDirectoryHandle('Outra-Raiz-Ficticia', { create: true })).getDirectoryHandle('Pasta-Duas-Estacoes', { create: true });
+    return { a: await idDaPasta(d1), b: await idDaPasta(d2), c: await idDaPasta(x), atual: Store.S.backend && Store.S.backend.pastaId }; });
+  caso(!r23.semFuncao && r23.a === r23.b && r23.c !== r23.a && r23.atual != null, '23 pasta pela entrada: o mesmo diretório tem o mesmo dono; outro com o mesmo nome, não (' + JSON.stringify(r23) + ')');
+
+  // 24 voltar à mão ao valor salvo tira a marca
+  await turno(A, t1.shiftId); await zeraSQ(A); await preenche(A, 'acidente', 'sim', 2, 'AC-VOLTA'); await fora(A);
+  await A.f.evaluate(() => { App.forcarTela = true; renderNow(); App.forcarTela = false; }); await A.f.waitForTimeout(400);
+  const c24a = await caixa(A);
+  await A.f.evaluate(() => { const b = document.querySelector('.sq-ocorrencias'); b.querySelectorAll('input,textarea,select').forEach(i => { i.value = i.tagName === 'SELECT' ? ([...i.options].find(o => o.defaultSelected) || i.options[0]).value : i.defaultValue; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }); });
+  await A.f.waitForTimeout(200);
+  const c24 = await caixa(A), bu24 = await A.f.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  caso(c24a && c24a.marca && c24 && !c24.marca && !c24.descartar && bu24 === false, '24 voltar à mão ao valor salvo tira a marca e o F5 não pergunta (' + JSON.stringify({ c24a, c24, bu24 }) + ')');
+
+  // 25 troca de pessoa com comentário não salvo no relatório: aviso de descarte
+  await relatorio(); await limpaAvisos(A);
+  await A.f.fill('#rpNote', 'Rascunho A-25'); await A.f.dispatchEvent('#rpNote', 'input'); await fora(A);
+  await pessoa(A, 'Pessoa Fictícia Y'); await A.f.waitForTimeout(500);
+  const v25 = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value), av25 = await avisos(A);
+  await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
+  caso(v25 !== 'Rascunho A-25' && /descartad/.test(av25) && /relatório/.test(av25), '25 troca de pessoa com comentário não salvo no relatório: avisa que foi descartado (' + JSON.stringify({ v25, av25: av25.slice(0, 200) }) + ')');
+
+  // 26 Concluir turno que a outra estação já concluiu
+  const t26 = abertos[5];
+  if (t26) {
+    await turnoEm(A, t26); await limpaAvisos(A); await zeraSQ(A);
+    await A.f.selectOption('.sq-ocorrencias [data-sq-resp="acidente"]', 'nao'); await A.f.selectOption('.sq-ocorrencias [data-sq-resp="qn"]', 'nao');
+    await reler(B); await B.f.evaluate(t => Actions.submitShift(t.dia || db().productionDays.find(d => d.shifts.some(s => s.id === t.psId)).id, t.psId), t26); await grava(B);
+    await A.f.click('#opDone').catch(() => { }); await A.f.waitForTimeout(600);
+    const ok26 = await A.f.$('.overlay #sdOk:not([disabled])');
+    if (ok26) { await ok26.click(); await A.f.waitForTimeout(2000); await gravaT(A); }
+    const s26 = await psBase(t26.psId), av26 = await avisos(A); await fechaModal(A);
+    caso(/já foi concluído por Pessoa Fictícia B/.test(av26) && s26.submitted && s26.submitted.by === 'Pessoa Fictícia B', '26 Concluir turno que a outra estação já concluiu: avisa e não regrava (' + JSON.stringify({ ok26: !!ok26, env: s26.submitted, av26: av26.slice(0, 200) }) + ')');
+  } else console.log('aviso: turnos abertos insuficientes; caso 26 não roda');
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
