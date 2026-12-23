@@ -1,8 +1,23 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## GEL-PES · Gestão de Gel: ID do cadastro ao lado do nome · plataforma 3.2.177, Gel 3.0.6 (23/12/2026)
+
+Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Administração, o registro perdia o vínculo (contrato 8).
+
+- **Campo novo, aditivo:** o ID fica ao lado do nome (`respId`, `byId`, `regById`, `editedById`, `deletedById`, `resolvedById`, `closedById`) em eventos, auditoria, pendências de baixa, finalizados, registro de produção e plano. `schemaVersion` igual.
+- **Quando grava o ID:** só se o nome ou código digitado é de uma pessoa só do cadastro. O campo Responsável sugere as pessoas cadastradas.
+- **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
+- **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
+- **Editar e trocar a pessoa:** troca o ID, ou limpa se o nome novo não é do cadastro.
+- **Quem mostra:** telas, planilhas e PDF usam o nome atual do cadastro quando há ID. **Quem compara:** finalizados por responsável contam pelo ID.
+- **Liberação ainda não gravada (GEL-PRESO, item 7):** a tabela de lotes, a de LPs, a TV e a planilha FIFO também dizem que falta gravar.
+- **Toque:** o "i" e o botão de recolher têm área de 26 px. O desenho é o mesmo.
+- **Leitor de tela:** todas as tabelas do módulo têm título (oculto) e cabeçalho com `scope`. A tela e a impressão não mudam.
+- **Teste:** `gel-pessoa-id` e `gel-toque-tabelas`.
 
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
