@@ -80,7 +80,8 @@ test('abertos: pendente com motivo registrado não avisa; sem motivo ou em andam
 });
 
 test('abertos: de que turno é o item', () => {
-  assert.deepEqual(A([it('a', { ini: '2026-12-23T22:10' }), it('b', { ini: '2026-12-23T21:00' }), it('c', { ini: '2026-12-23T20:59' }), it('d', { ini: '2026-12-23T05:00' })]), { ...vazio, fechar: ['a', 'b'], antes: ['c', 'd'] });
+  assert.deepEqual(A([it('a', { ini: '2026-12-23T22:10' }), it('b', { ini: '2026-12-23T21:00' }), it('c', { ini: '2026-12-23T20:59' }), it('d', { ini: '2026-12-23T05:00' })]), { ...vazio, fechar: ['a', 'b', 'c'], antes: ['d'] });   // c: mesmo dia, depois do fim da noite anterior (turno trocado no meio do dia); d: ainda é a noite anterior
+  const T2 = R.janela({ jornadas: J, turno: 'T2', agora: '2026-12-23T22:35' }); assert.deepEqual(A([it('m', { ini: '2026-12-23T08:00' }), it('o', { ini: '2026-12-22T22:00' })], T2), { ...vazio, fechar: ['m'], antes: ['o'] });
   assert.deepEqual(A([it('e', { ini: '', sit: 'pendente', criadaEm: '2026-12-20T10:00' }), it('f', { ini: '', sit: 'pendente' })]), { ...vazio, fechar: ['f'], antes: ['e'] });   // sem data nenhuma não some
   const semTurno = A([it('a'), it('v', { ini: '2026-12-01T08:00' }), it('fa', { fim: '2026-12-24T01:00', falta: true }), rt('r', { d: '2026-12-20' })], null);
   assert.deepEqual(semTurno, { ...vazio, fechar: ['a', 'v'], falta: ['fa'], rotina: ['r'] });
@@ -90,6 +91,7 @@ test('abertos: continua vale só para o dia e o turno marcados', () => {
   const c = (dia, turno) => ({ dia, turno, motivo: 'peca', txt: '' });
   assert.deepEqual(A([it('a', { continua: c('2026-12-23', 'T3') }), it('b', { continua: c('2026-12-22', 'T3') }), it('c', { continua: c('2026-12-23', 'T1') }), it('d', { fim: '2026-12-24T01:00', falta: true, continua: c('2026-12-23', 'T3') }),
     it('v', { ini: '2026-12-20T10:00', continua: c('2026-12-23', 'T3') }), it('ok', { fim: '2026-12-24T01:00', continua: c('2026-12-23', 'T3') })]), { ...vazio, fechar: ['b', 'c'], continua: ['a', 'd', 'v'] });
+  assert.deepEqual(A([it('a', { continua: c('2026-12-23', '') }), it('b')], null), { ...vazio, fechar: ['b'], continua: ['a'] });   // sem horário do turno no celular, a marca vale
 });
 
 test('abertos: rotina do dia do turno e a do dia seguinte criada antes do fim', () => {

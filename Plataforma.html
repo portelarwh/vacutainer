@@ -62629,7 +62629,7 @@ const agoraLocal=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pa
 const brh=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16):'—';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 0.5 · toast com ação (Desfazer, 5 s) */
-const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mm.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): envie e apague atendimentos antigos');return false}}};   /* 0.3 · A21: quem chama sabe se gravou */
+const LS={get(k,d){try{const v=localStorage.getItem('mm.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mm.'+k,JSON.stringify(v));if(k==='tecId'&amp;&amp;window.VAC_AVISO)window.VAC_AVISO.logo();return true}catch(e){toast('Não gravou neste celular (memória cheia?): envie e apague atendimentos antigos');return false}}};   /* 0.3 · A21: quem chama sabe se gravou */
 /* configuração: a embutida vale quando é mais nova que a do aparelho; sem ela, dados fictícios (TESTE) */
 const CFG0={linha:'Linha (TESTE)',maqs:[{c:'EQ01',n:'Máquina A (TESTE)'},{c:'EQ02',n:'Máquina B (TESTE)'}],modos:[{c:'MF01',n:'Desgaste'},{c:'MF02',n:'Ruptura'},{c:'MF03',n:'Folga'}],pessoas:[],rev:0};
 let CFG=(()=>{const l=LS.get('cfg',null);if(CFG_EMB&amp;&amp;(!l||(l.rev||0)<(CFG_EMB.rev||0))){LS.set('cfg',CFG_EMB);return JSON.parse(JSON.stringify(CFG_EMB))}return l||JSON.parse(JSON.stringify(CFG0))})();
@@ -63659,36 +63659,40 @@ function ligInicio(){comum();avLiga();ptCarregar();{const nf=$('#novoFora');if(n
 /* AVISO-MAN (23/12/2026) · o que falta fechar no turno do técnico e "Continua no próximo turno". A conta é do Linha (window.VAC_AVISO, regras de
    celular/avisos-regras); aqui fica só a tela. A marca é guardada em mm.continua, fora do atendimento: nada muda nele nem no que vai para a plataforma. */
 const avR=()=>{try{const A=window.VAC_AVISO;return A?A.resumo():null}catch(e){return null}};
-const AVG=[['fechar','Para fechar'],['falta','Com dado faltando'],['rotina','Rotina'],['antes','De turnos anteriores'],['continua','Continua no próximo turno'],['motivo','Pendente com motivo registrado'],['semId','Sem técnico identificado']];
+const AVG=[['fechar','Para fechar'],['falta','Com dado faltando'],['rotina','Rotina'],['antes','De turnos anteriores'],['continua','Continua no próximo turno'],['motivo','Pendente com motivo registrado'],['semId','Sem técnico identificado'],['semIdRt','Rotina sem técnico identificado']];
 const avQuando=r=>{const f=r.janela.fim;return(f.slice(0,10)===hojeIso()?'':'em '+f.slice(8,10)+'/'+f.slice(5,7)+' ')+'às '+f.slice(11)};
 /* sem o card, o que continua no próximo turno (marca ou motivo já registrado) fica numa linha discreta: é o caminho para a lista e para o Desfazer */
 function avCont(r){const n=r?r.grupos.continua.length+r.grupos.motivo.length:0;return n?`<button type="button" class="btn blk" id="avCont" style="font-size:15px;font-weight:600;color:var(--mut)">${n} ${n>1?'continuam':'continua'} no próximo turno · ver</button>`:''}
 function avCard(){const r=avR();if(!r||!r.fase)return avCont(r);const t=r.fase==='sem'?'Confira antes de sair':(r.fase==='antes'?'Turno termina ':'Turno terminou ')+avQuando(r);
  return`<button type="button" class="card avcard" id="avCard"><b>${esc(t)}</b><span>${esc(window.VAC_AVISOS_REGRAS.partes(r.dados).join(' · '))}</span><i aria-hidden="true">›</i></button>`}
 const avBox=()=>{const h=avCard();return`<div id="avBox"${h?'':' hidden'}>${h}</div>`};
-function avLiga(){const c=$('#avCard')||$('#avCont');if(c)c.onclick=()=>ir('falta')}
+function avLiga(){const c=$('#avCard')||$('#avCont');if(c)c.onclick=()=>ir('falta');if(window.VAC_AVISO)window.VAC_AVISO.por()}
 function avItem(x,g){const de=x.ini||x.criadaEm,q=de?brh(de):'',ok=g!=='semId'&amp;&amp;g!=='continua'&amp;&amp;g!=='motivo';let nome,txt;
  if(x.k==='rt'){const r=ROT.find(y=>String(y.id)===x.id);nome='Rotina de '+x.d.slice(8,10)+'/'+x.d.slice(5,7);txt=(r?rotHm((r.linhas||[]).reduce((s,l)=>s+(+l.min||0),0))+' · ':'')+'não fechada';
   return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(nome)}</b><span>${esc(txt)}</span></div><div class="avb"><button type="button" class="pdret" data-avab="rt">Abrir rotina</button></div></div>`}
  const a=AT.find(y=>String(y.id)===x.id);if(!a)return'';const R=window.VAC_AVISOS_REGRAS,pe=x.sit==='pendente',f=x.faltas.slice(0,2).join(', ')+(x.faltas.length>2?' e mais '+(x.faltas.length-2):'');
  txt=g==='continua'?R.motivoTxt(x.continua):g==='motivo'?R.motivoPendTxt(x):pe||!x.fim?(pe?'Pendente':'Em andamento')+(f?' · falta: '+f:''):'Falta: '+f;
- return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(eqNome(a)||'sem equipamento')}</b><span>${esc(txt)}</span>${q?`<span>Desde ${esc(q)}</span>`:''}</div><div class="avb"><button type="button" class="pdret" data-avab="mm">${pe?'Retomar':'Completar'}</button>${g==='continua'?'<button type="button" class="btn" data-avd>Desfazer</button>':ok&amp;&amp;AV_J?'<button type="button" class="btn" data-avc>Continua no próximo turno</button>':''}</div></div>`}
-let AV_J=null;
-function vFalta(){const r=avR();if(!r)return vInicio();AV_J=r.janela;const X=new Map(r.itens.map(x=>[x.k+x.id,x])),de=id=>X.get('mm'+id)||X.get('rt'+id),
-  H=AVG.map(([g,t])=>{const L=(r.grupos[g]||[]).map(id=>g==='rotina'?X.get('rt'+id):de(id)).filter(Boolean).map(x=>avItem(x,g)).join('');return L?`<section class="card" data-avg="${g}"><h2>${t}</h2>${L}</section>`:''}).join('');
- return topo('Falta fechar',r.janela?'Turno '+(r.fase==='depois'||r.agora>=r.janela.fim?'terminou ':'termina ')+avQuando(r):'','<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main id="avLista">${r.janela?'':`<p class="small muted">${r.eu?'Você está sem turno no cadastro: a lista não tem horário.':'Escolha quem usa este celular para ver o que é seu.'}</p>`}${H||'<div class="card">Nada para fechar.</div>'}</main>`}
+ return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(eqNome(a)||'sem equipamento')}</b><span>${esc(txt)}</span>${q?`<span>Desde ${esc(q)}</span>`:''}</div><div class="avb"><button type="button" class="pdret" data-avab="mm">${pe?'Retomar':'Completar'}</button>${g==='continua'?'<button type="button" class="btn" data-avd>Desfazer</button>':ok&amp;&amp;AV_R.eu?'<button type="button" class="btn" data-avc>Continua no próximo turno</button>':''}</div></div>`}
+let AV_R=null;
+function vFalta(){const r=avR();if(!r)return vInicio();AV_R=r;const X=new Map(r.itens.map(x=>[x.k+x.id,x])),de=id=>X.get('mm'+id)||X.get('rt'+id),
+  H=AVG.map(([g,t])=>{const L=(r.grupos[g]||[]).map(id=>g==='rotina'||g==='semIdRt'?X.get('rt'+id):de(id)).filter(Boolean).map(x=>avItem(x,g)).join('');return L?`<section class="card" data-avg="${g}"><h2>${t}</h2>${L}</section>`:''}).join('');
+ return topo('Falta fechar',r.janela?'Turno '+(r.fase==='depois'||r.agora>=r.janela.fim?'terminou ':'termina ')+avQuando(r):'','<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main id="avLista">${r.janela?'':`<p class="small muted">${r.turno?'Horário do turno não está neste celular. Peça o cadastro atualizado.':r.eu?'Você está sem turno no cadastro: a lista não tem horário.':'Escolha quem usa este celular para ver o que é seu.'}</p>`}${H||'<div class="card">Nada para fechar.</div>'}</main>`}
 function ligFalta(){if(!avR())return ligInicio();comum();window.VAC_AVISO.tirar();const de=b=>b.closest('[data-avi]').dataset.avi;
  $$('[data-avab]').forEach(b=>b.onclick=()=>{const id=de(b);if(b.dataset.avab==='mm')return ir('at/'+id);
-  const r=ROT.find(x=>String(x.id)===id);if(!r||rotAchar(r.data)!==r)return toast('Esta rotina está em nome de outra pessoa neste celular.');ROTD=r.data;ir('rot')});
+  const r=ROT.find(x=>String(x.id)===id);if(!r||rotAchar(r.data)!==r)return toast('Esta rotina não está no nome de quem usa este celular.');ROTD=r.data;ir('rot')});
  $$('[data-avc]').forEach(b=>b.onclick=()=>avFolha(de(b)));
  $$('[data-avd]').forEach(b=>b.onclick=()=>avGrava(de(b),null))}
 function avGrava(id,m){if(!window.VAC_AVISO.marcar(id,m)){toast('Não gravou neste celular (memória cheia?).');return false}const y=scrollY;render();scrollTo(0,y);return true}
-function avFolha(id){const a=AT.find(x=>String(x.id)===id),J=AV_J;if(!a||!J)return;let mot='';const d=document.createElement('div');d.className='modal ov';
- d.innerHTML=`<div class="sheet" id="avFolha" role="dialog" aria-modal="true" aria-labelledby="avT"><h3 id="avT">Continua no próximo turno</h3><p class="small muted" style="margin:0">${esc(eqNome(a)||'sem equipamento')}. Por que não fechou agora?</p>
+function avFolha(id){const a=AT.find(x=>String(x.id)===id),R=AV_R;if(!a||!R)return;
+ /* sem o horário do turno, a marca é do dia em que o atendimento começou */
+ const x=R.itens.find(y=>y.k==='mm'&amp;&amp;y.id===id)||{},ini=(x.ini||x.criadaEm||R.agora).slice(0,10),J=R.janela||{dia:ini,turno:R.turno},velho=ini<eqMais(hojeIso(),-6);let mot='';const d=document.createElement('div');d.className='modal ov';
+ d.innerHTML=`<div class="sheet" id="avFolha" role="dialog" aria-modal="true" aria-labelledby="avT"><h3 id="avT">Continua no próximo turno</h3><p class="small muted" style="margin:0">${esc(eqNome(a)||'sem equipamento')}. Por que não fechou agora?</p>${velho?'<p class="small" style="margin:0">Começou há mais de 7 dias: a marca fica só neste celular e a equipe não vê.</p>':''}
   <div class="chips" role="group" aria-label="Motivo" data-esc>${window.VAC_AVISOS_REGRAS.MOTIVOS.map(([k,n])=>`<button type="button" class="chip" data-avm="${k}" aria-pressed="false">${n}</button>`).join('')}</div>
   <label class="f">Detalhe (opcional, até 60 letras)<input class="in" id="avTxt" maxlength="60" autocomplete="off"></label><p class="cerr" id="avErro" role="alert" hidden></p>
   <button type="button" class="btn pri blk" id="avSim">Confirmar</button><button type="button" class="btn blk" id="avNao">Cancelar</button></div>`;
- document.body.appendChild(d);const f=()=>d.remove(),erro=t=>{const e=$('#avErro',d);e.textContent=t;e.hidden=!t};d.onclick=e=>{if(e.target===d)f()};$('#avNao',d).onclick=f;
+ /* a folha tem entrada própria no histórico: o Voltar do Android fecha só ela e a lista continua */
+ document.body.appendChild(d);try{history.pushState({...(history.state||{}),avFolha:1},'')}catch(e){}
+ const volta=()=>{if(history.state&amp;&amp;history.state.avFolha)return;removeEventListener('popstate',volta);d.remove()},f=()=>{removeEventListener('popstate',volta);d.remove();if(history.state&amp;&amp;history.state.avFolha)history.back()},erro=t=>{const e=$('#avErro',d);e.textContent=t;e.hidden=!t};addEventListener('popstate',volta);d.onclick=e=>{if(e.target===d)f()};$('#avNao',d).onclick=f;
  $$('[data-avm]',d).forEach(b=>b.onclick=()=>{mot=b.dataset.avm;erro('');$$('[data-avm]',d).forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))})});
  $('#avSim',d).onclick=()=>{const txt=$('#avTxt',d).value.trim().slice(0,60);if(!mot)return erro('Escolha o motivo.');if(mot==='outro'&amp;&amp;!txt)return erro('Escreva o motivo.');
   f();avGrava(id,{dia:J.dia,turno:J.turno,motivo:mot,txt,porId:String(a.tecId||''),em:new Date().toISOString()})}}
@@ -64048,10 +64052,11 @@ function contratoAvisos() {
      motivo = pendente que já diz por que ficou pendente: vale como "continua" e não entra no aviso. antes = de turnos anteriores. */
   function abertos(o) {
     const r = { fechar: [], falta: [], rotina: [], continua: [], motivo: [], antes: [] }, eu = txt(o &amp;&amp; o.porId), w = (o &amp;&amp; o.janela) || null; if (!eu) return r;
-    const desde = w &amp;&amp; mais(w.ini, -FOLGA);
+    /* o turno começa 2 h antes, ou de manhã no mesmo dia (quem trocou de turno no meio do dia leva o que abriu); na noite, só depois do fim da noite anterior */
+    const manha = w &amp;&amp; w.dia + 'T' + (dia(w.fim) === w.dia ? '00:00' : w.fim.slice(11)), folga = w &amp;&amp; mais(w.ini, -FOLGA), desde = w &amp;&amp; (manha < folga ? manha : folga);
     for (const x of lst(o.itens)) {
       if (!x || !txt(x.id) || txt(x.tecId) !== eu) continue;
-      const c = x.continua, marcado = !!(w &amp;&amp; c &amp;&amp; c.dia === w.dia &amp;&amp; txt(c.turno) === w.turno);
+      const c = x.continua, marcado = !!c &amp;&amp; (!w || (c.dia === w.dia &amp;&amp; txt(c.turno) === w.turno));   // sem horário do turno no celular, a marca vale enquanto existir
       if (x.k === 'rt') {
         if (x.fechada) continue;
         if (marcado) r.continua.push(x.id);
@@ -64146,7 +64151,7 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .msg{font-size:14px;color:var(--mut);text-align:center;min-height:1.4em}.msg.erro{color:var(--ruim);font-weight:700}
 .vazio{padding:16px;border-radius:var(--r);border:1px dashed #9db3ca;background:var(--sf);text-align:center;color:var(--mut)}
-.eq{display:grid;gap:8px}.eq h2{margin:6px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.eq{display:grid;gap:8px}.eq .ate{margin:0;font-size:13px;color:var(--mut)}.eq+.eq{margin-top:12px}.eq h2{margin:6px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
 .it{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px}
 .it b{font-weight:700}.it em{font-style:normal;color:var(--mut);font-size:13px;grid-column:1/-1}.it .n{font-weight:800;text-align:right}
 .ov{position:fixed;inset:0;z-index:20;display:grid;align-items:end;background:#000a}
@@ -64248,8 +64253,8 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    return item(k,x,t==null?br(O.dia):k==='rt'?br(O.dia):new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''))}))}
  /* AVISO-MAN (23/12/2026) · o que ficou aberto no turno de cada técnico; a conta é do Linha (VAC_AVISO), aqui só a tela. Sem dado, diz que não tem: nunca 0 */
  function ficouAberto(D){const A=window.VAC_AVISO;if(!A||!A.equipeDia||!window.VAC_AVISOS_REGRAS)return'';let L;try{L=A.equipeDia(D.dia,DIAS)}catch(e){return''}
-  const pl=(n,a,b)=>n?[n+' '+(n>1?b:a)]:[],lin=p=>[p.n,...pl(p.at,'atendimento','atendimentos'),...(p.rotina>1?[p.rotina+' rotinas abertas']:p.rotina?['rotina aberta']:[]),...pl(p.continua,'continua','continuam')].join(' · ');
-  return`<div class="eq" id="gesAberto"><h2>Ficou aberto no turno</h2>${!L?'<div class="vazio">Sem dados da equipe.</div>':L.length?L.map(g=>`<div class="it mm"><b>${esc(g.turno)}</b>${g.pessoas.map(p=>`<em>${esc(lin(p))}</em>`).join('')}</div>`).join(''):'<div class="vazio">Nada aberto nos turnos que já terminaram.</div>'}</div>`}
+  const pl=(n,a,b)=>n?[n+' '+(n>1?b:a)]:[],lin=p=>[p.n,...pl(p.at,'atendimento','atendimentos'),...(p.rotina>1?[p.rotina+' rotinas abertas']:p.rotina?['rotina aberta']:[]),...pl(p.continua,'continua','continuam'),...p.notas].join(' · ');
+  return`<div class="eq" id="gesAberto"><h2>Ficou aberto no turno</h2>${!L?'<div class="vazio">Sem dados da equipe.</div>':'<p class="ate">Até o último envio de cada celular.</p>'+(L.grupos.length?L.grupos.map(g=>`<div class="it mm"><b>${esc(g.turno)}</b>${g.pessoas.map(p=>`<em>${esc(lin(p))}</em>`).join('')}</div>`).join(''):L.curso||L.em.length?'':'<div class="vazio">Nada aberto nos turnos que já terminaram.</div>')+(L.curso?'<p class="ate">Há item aberto em turno que ainda não terminou.</p>':'')+(L.em.length?`<p class="ate">O resto do que está aberto neste dia foi contado em ${esc(L.em.join(', '))}.</p>`:'')}</div>`}
  function equipe(D){const Q=eqD(D),V=vindosDeOntem(D);
   if(!Q.mt.length&amp;&amp;!Q.mm.length&amp;&amp;!Q.rt.length&amp;&amp;!V.length)return'<div class="vazio" id="gesEquipe">Nenhum apontamento da equipe neste dia.</div>';
   const L=k=>Q[k].map(x=>item(k,x)).join('');
@@ -64787,6 +64792,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .dsh{display:grid;gap:8px}.dsh h2{text-align:left}.dsh .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dsh .g2 .bt{min-height:48px;font-size:14px}
 .lembra{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:14px;min-height:48px}
 .lembra input{width:22px;height:22px}
+#avFaixa+.lembra{display:none}
 .aviso{padding:12px 14px;border-radius:12px;border:1px solid var(--man);color:var(--ink);background:color-mix(in srgb,var(--man) 14%,transparent);font-size:14px}
 .cab{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#060A3D,#0B2A8A 70%,#044ED7);color:#fff;border-bottom:3px solid var(--man);margin:calc(-24px - env(safe-area-inset-top)) calc(-1 * max(16px,env(safe-area-inset-right))) 0 calc(-1 * max(16px,env(safe-area-inset-left)));padding:calc(20px + env(safe-area-inset-top)) 16px 16px}.cab .sub{color:#E0E5FF}
 .mod{box-shadow:0 4px 16px #183f6810}.mod.ges i{background:var(--ok)}.mod.man i{color:var(--ink)}.mod .px{color:var(--ink);font-weight:700}.mod span.px{display:flex;align-items:baseline;gap:6px}.mod span.px:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:currentColor;transform:translateY(-1px)}.mod span.px.w{color:#8A5300}.mod span.px.c{color:#B3261E}.mod span.px.k{color:var(--ok)}:root[data-tema="escuro"] .mod span.px.w{color:#E8B04B}:root[data-tema="escuro"] .mod span.px.c{color:#FF8A80}:root[data-tema="escuro"] .mod span.px.k{color:#5CC98F}.cab h1,.cab .sub{overflow-wrap:anywhere}
@@ -65864,7 +65870,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
- function bkItensAgendar(){clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{})},3000)}
+ function bkItensAgendar(){AVISO.logo();clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{})},3000)}
  /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
@@ -65886,11 +65892,14 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     mm.continua = {[id do atendimento]:{dia,turno,motivo,txt,porId,em}}: marca à parte, nunca dentro do atendimento; some depois de 7 dias. */
  const AVISO={K:'mm.continua',regras:()=>window.VAC_AVISOS_REGRAS||null,lista:k=>{const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
   jl(d){d=new Date(d);return isNaN(d)?'':hojeISO(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes())},
+  /* celular dividido: vale quem usa o celular (linha.eu); o técnico escolhido na Manutenção só quando ninguém foi escolhido no Linha */
   eu:()=>ls.get('linha.eu').trim()||String(lerLS('mm.tecId','')??'').trim(),
   /* turno (t) e nome (n) da pessoa no cadastro que este celular tem */
   cad(id,c){for(const L of[PERF.gente(),PERF.cfgDe('man').pessoas,PERF.cfgDe('op').pessoas]){const x=(Array.isArray(L)?L:[]).find(p=>p&amp;&amp;String(p.id)===id);if(x&amp;&amp;x[c])return String(x[c])}return''},turno(id){return this.cad(id,'t')},
   man(){const a=lerLS('linha.avisos',null)||{};return{...this.regras().PADRAO.man,...((a.ev||{}).man||{})}},
-  marcas(){const m=lerLS(this.K,null),lim=Date.now()-7*864e5,o={};for(const[k,v]of Object.entries(m&amp;&amp;typeof m==='object'&amp;&amp;!Array.isArray(m)?m:{}))if(v&amp;&amp;Date.parse(v.em)>=lim)o[k]=v;return o},
+  jornadas(){const a=(lerLS('linha.avisos',null)||{}).jornadas,b=PERF.cfgDe('op').jornadas;return Array.isArray(a)&amp;&amp;a.length?a:Array.isArray(b)?b:[]},
+  /* data no futuro (relógio adiantado e corrigido depois) também expira */
+  marcas(){const m=lerLS(this.K,null),lim=Date.now()-7*864e5,ate=Date.now()+36e5,o={};for(const[k,v]of Object.entries(m&amp;&amp;typeof m==='object'&amp;&amp;!Array.isArray(m)?m:{}))if(v&amp;&amp;Date.parse(v.em)>=lim&amp;&amp;Date.parse(v.em)<=ate)o[k]=v;return o},
   /* relê antes de gravar: outra aba pode ter marcado outro atendimento. m nulo desfaz */
   marcar(id,m){const o=this.marcas();if(m)o[id]=m;else delete o[id];try{localStorage.setItem(this.K,JSON.stringify(o))}catch(e){return false}bkItensAgendar();return true},
   itens(){const C=this.marcas(),de=addDias(hojeISO(),-6),L=[];
@@ -65899,46 +65908,67 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    /* rotina só com atividade e dos últimos 7 dias, as mesmas que vão ao Drive */
    for(const r of this.lista('mm.rotinas'))if(r.data>=de&amp;&amp;(r.linhas||[]).some(l=>l&amp;&amp;+l.min>0))L.push({k:'rt',id:String(r.id),tecId:String(r.tecId||''),ini:'',fim:'',sit:'',falta:false,faltas:[],d:r.data,fechada:!!r.fechada,criadaEm:this.jl(r.criadoEm),motivoPend:'',continua:null});
    return L.sort((x,y)=>(x.ini||x.criadaEm).localeCompare(y.ini||y.criadaEm))},
-  /* fase: '' (ainda não é hora ou nada aberto), 'antes' ou 'depois' do fim, 'sem' (pessoa sem turno no cadastro: sem hora) */
-  resumo(){const R=this.regras();if(!R||!MM)return null;const agora=this.jl(new Date()),eu=this.eu(),man=this.man(),janela=R.janela({jornadas:PERF.cfgDe('op').jornadas,turno:this.turno(eu),agora}),itens=this.itens(),
-    grupos=R.abertos({itens,porId:eu,janela}),s=R.abertos({itens:itens.filter(x=>x.k==='mm'&amp;&amp;!x.tecId.trim()).map(x=>({...x,tecId:'-'})),porId:'-',janela:null});grupos.semId=[...s.fechar,...s.falta,...s.motivo];
+  /* fase: '' (ainda não é hora ou nada aberto), 'antes' ou 'depois' do fim, 'sem' (sem turno no cadastro ou sem o horário dele neste celular: sem hora) */
+  resumo(){const R=this.regras();if(!R||!MM)return null;const agora=this.jl(new Date()),eu=this.eu(),man=this.man(),turno=this.turno(eu),janela=R.janela({jornadas:this.jornadas(),turno,agora}),itens=this.itens(),
+    grupos=R.abertos({itens,porId:eu,janela}),s=R.abertos({itens:itens.filter(x=>!x.tecId.trim()).map(x=>({...x,tecId:'-'})),porId:'-',janela:null});grupos.semId=[...s.fechar,...s.falta,...s.motivo];grupos.semIdRt=s.rotina;
    const dados={fechar:grupos.fechar.length,falta:grupos.falta.length,rotina:grupos.rotina.length},ha=dados.fechar+dados.falta+dados.rotina>0,h=!janela?'sem':agora<janela.fim?'antes':'depois',
     ja=h!=='antes'||agora>=(R.horarios(janela,{...man,on:true,antes:true})[0]||{}).de,fase=ha&amp;&amp;man.on!==false&amp;&amp;ja&amp;&amp;(h==='sem'||man[h]!==false)?h:'';
-   return{agora,eu,man,janela,itens,grupos,dados,fase}},
+   return{agora,eu,turno,man,janela,itens,grupos,dados,fase}},
   /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por pessoa e horário: linha.av.vistos = {[ID|dia|turno|horário]:em} */
-  VIS:'linha.av.vistos',vez:null,
-  ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);window.removeEventListener('visibilitychange',a.vis)}const vai=()=>{try{this.tick()}catch(e){}},vis=()=>{if(document.visibilityState==='visible')vai()};
-   window.__avGat={vis,t:setInterval(vai,60000),j:setTimeout(vai,800)};window.addEventListener('visibilitychange',vis);if(this.vez)this.faixa();
+  VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout'],
+  /* a conta é refeita a cada batida, ao voltar ao app, ao gravar (bkItensAgendar), ao trocar de pessoa e quando outra aba grava. A faixa só muda de lugar (por) ao trocar de tela e ao entrar e sair de um campo */
+  ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);for(const e of this.EV)window.removeEventListener(e,a.ev)}const vai=()=>{try{this.tick()}catch(e){}},
+    ev=e=>{const t=e.type;if(t==='focusin'||t==='focusout'||t==='hashchange')setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0);   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
+     else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.eu)$/.test(e.key))this.logo()};
+   window.__avGat={ev,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
    let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
-  tick(){const r=this.resumo();if(!r)return;this.guardar(r);
+  logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
+  tick(){const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
-   const ha=r.dados.fechar+r.dados.falta+r.dados.rotina>0;if(this.vez&amp;&amp;!ha)this.tirar();
-   if(document.visibilityState!=='visible'||!M.man||!PERF.ve('man'))return;
-   const V=lerLS(this.VIS,null),v=V&amp;&amp;typeof V==='object'?V:{},pre=r.janela?r.eu+'|'+r.janela.dia+'|'+r.janela.turno+'|':'',d=this.regras().decide({janela:r.janela,man:r.man,agora:r.agora,abertos:r.grupos,contato:null,enviados:Object.keys(v).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length))});
-   if(!d.enviar)return;const lim=Date.now()-7*864e5,n={};for(const k in v)if(Date.parse(v[k])>=lim)n[k]=v[k];n[pre+d.h]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}
-   /* quem está com a lista aberta já está vendo o que falta */
-   if(document.getElementById("avLista"))return;this.vez=this.regras().texto('man',{h:d.h,...r.dados}).corpo;this.faixa()},
-  tirar(){this.vez=null;const f=document.getElementById('avFaixa');if(f)f.remove()},
-  /* a faixa não é folha nem tira o foco de quem está digitando; fica até tocar, ou até fechar tudo. No menu vai embaixo, para não cobrir os módulos */
-  faixa(){const v=document.getElementById('avFaixa');if(v)v.remove();const d=document.createElement('div'),b=document.getElementById('vacBar'),bt='min-height:48px;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';d.id='avFaixa';d.setAttribute('role','status');
-   d.style.cssText='position:fixed;left:8px;right:8px;'+(b?'top:calc(67px + env(safe-area-inset-top))':'bottom:calc(8px + env(safe-area-inset-bottom))')+';z-index:14;box-sizing:border-box;max-width:640px;margin:0 auto;background:#162033;color:#fff;border:1px solid #e0a43a;border-radius:12px;padding:12px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px #0007;display:grid;gap:10px';
-   d.innerHTML='<span>'+esc(this.vez)+'</span><div style="display:flex;gap:8px"><button type="button" id="avVer" style="'+bt+'flex:1;border:0;background:#e0a43a;color:#14202b">Ver lista</button><button type="button" id="avFecha" style="'+bt+'border:1px solid #6b7a90;background:transparent;color:#fff">Fechar</button></div>';
-   document.body.appendChild(d);d.querySelector('#avFecha').onclick=()=>this.tirar();
-   d.querySelector('#avVer').onclick=()=>{this.tirar();if(window.VAC_MAN_AVISO)return window.VAC_MAN_AVISO.abrir();try{sessionStorage.setItem('linha.av.abrir','1')}catch(e){}if(window.VAC_LINHA)window.VAC_LINHA.ir('man');else abrir('man')}},
+   /* a faixa é da pessoa, do turno e do horário em que saiu: mudou um deles, acabou o "terminando" ou não há mais nada aberto, ela some; senão, os números de agora */
+   if(z&amp;&amp;(!J||z.eu!==r.eu||z.dia!==J.dia||z.turno!==J.turno||z.h==='antes'&amp;&amp;r.agora>=J.fim||r.man.on===false||r.man[z.h]===false||!(r.dados.fechar+r.dados.falta+r.dados.rotina)))this.vez=null;
+   else if(z)z.txt=R.texto('man',{h:z.h,...r.dados}).corpo;
+   if(J&amp;&amp;document.visibilityState==='visible'&amp;&amp;M.man&amp;&amp;PERF.ve('man')){
+    const V=lerLS(this.VIS,null),v=V&amp;&amp;typeof V==='object'?V:{},pre=r.eu+'|'+J.dia+'|'+J.turno+'|',d=R.decide({janela:J,man:r.man,agora:r.agora,abertos:r.grupos,contato:null,enviados:Object.keys(v).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length))});
+    if(d.enviar){const lim=Date.now()-7*864e5,n={};for(const k in v)if(Date.parse(v[k])>=lim)n[k]=v[k];n[pre+d.h]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}
+     /* quem está com a lista aberta já está vendo o que falta */
+     if(!document.getElementById('avLista'))this.vez={eu:r.eu,dia:J.dia,turno:J.turno,h:d.h,txt:R.texto('man',{h:d.h,...r.dados}).corpo}}}
+   this.por()},
+  tirar(){this.vez=null;this.por()},
+  /* a faixa entra no fluxo da tela e empurra o conteúdo, nunca cobre: no alto do módulo, abaixo da barra; no menu, embaixo dos botões, numa linha e no lugar do "Abrir direto", que volta quando ela sai: o menu continua sem rolagem. Fica de fora com um campo em foco,
+     no Início da Manutenção com o card do turno e na lista, que já dizem o mesmo */
+  por(){let v=document.getElementById('avFaixa');const ae=document.activeElement,vl=document.querySelector('#vl:has(>.mods2)'),b=document.getElementById('vacBar'),
+    campo=!!ae&amp;&amp;ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]),textarea,select');
+   if(!this.vez||campo||!(b||vl)||document.getElementById('avCard')||document.getElementById('avLista')){if(v)v.remove();return}
+   if(v){const t=v.firstChild;if(t.textContent!==this.vez.txt)t.textContent=this.vez.txt;return}
+   const bt='min-height:48px;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';v=document.createElement('div');v.id='avFaixa';v.setAttribute('role','status');
+   v.style.cssText=(b?'margin:8px auto 0;width:calc(100% - 16px);max-width:640px;display:grid;gap:8px;padding:10px 12px;font:600 15px/1.35 system-ui,sans-serif':'margin-top:auto;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 12px;font:600 14px/1.25 system-ui,sans-serif')+';box-sizing:border-box;background:#162033;color:#fff;border:1px solid #e0a43a;border-radius:12px';
+   v.innerHTML='<span style="flex:1;min-width:0">'+esc(this.vez.txt)+'</span><div style="display:flex;gap:6px"><button type="button" id="avVer" style="'+bt+'flex:1;border:0;background:#e0a43a;color:#14202b">Ver lista</button><button type="button" id="avFecha" style="'+bt+'border:1px solid #6b7a90;background:transparent;color:#fff"'+(b?'>Fechar':' aria-label="Fechar">✕')+'</button></div>';
+   if(b)b.after(v);else vl.insertBefore(v,vl.querySelector('.lembra'));v.querySelector('#avFecha').onclick=()=>this.tirar();
+   v.querySelector('#avVer').onclick=()=>{this.tirar();if(window.VAC_MAN_AVISO)return window.VAC_MAN_AVISO.abrir();try{sessionStorage.setItem('linha.av.abrir','1')}catch(e){}if(window.VAC_LINHA)window.VAC_LINHA.ir('man');else abrir('man')}},
   /* resumo no aparelho (IndexedDB linha-avisos › local › man), para o texto do aviso com o app fechado. Não sai do celular. Sem pessoa identificada, sem número (nulo, nunca 0) */
   async guardar(r){const j=r.janela||{},n=v=>r.eu?v:null,o={porId:r.eu,dia:j.dia||'',turno:j.turno||'',ini:j.ini||'',fim:j.fim||'',fechar:n(r.dados.fechar),falta:n(r.dados.falta),rotina:n(r.dados.rotina),em:new Date().toISOString()};
    try{const db=await(this.DB||(this.DB=new Promise((ok,no)=>{const q=indexedDB.open('linha-avisos',1);q.onupgradeneeded=()=>q.result.createObjectStore('local');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})));db.transaction('local','readwrite').objectStore('local').put(o,'man')}catch(e){this.DB=null}},
   /* Indicadores › Equipe: o que continua aberto do turno de cada técnico no dia (turno do cadastro, pelo ID). O item da madrugada é do dia em que o turno começou.
      Só turno que já terminou. nulo = sem dados da equipe (o dia guardado nasce com listas vazias: quem diz que chegou é equipeEm) */
-  equipeDia(dia,DIAS){const R=this.regras(),D=DIAS.find(d=>d.dia===dia);if(!R||!D||!D.equipe||!D.equipeEm)return null;const agora=this.jl(new Date()),J=PERF.cfgDe('op').jornadas,G=new Map(),prox=DIAS.find(d=>d.dia===addDias(dia,1));
-   const doDia=(k,x,d)=>{const id=String(x.tecId||'').trim(),turno=id?this.turno(id):'',em=k==='mm'?String(x.ini||''):String(x._criadaEm||'')||d+'T12:00',w=turno?R.janela({jornadas:J,turno,agora:em}):null,no=!!w&amp;&amp;(d===w.dia||d===w.fim.slice(0,10)&amp;&amp;(k==='mm'||em<w.fim));
-    if((no?w.dia:d)!==dia||no&amp;&amp;w.fim>agora)return;const c=x._continua,it={k,id:'x',tecId:'p',ini:k==='mm'?em:'',fim:x.fim||'',sit:x.sit,falta:!!x._andamento,d:no?w.dia:d,fechada:!!x.fechada,criadaEm:'',motivoPend:x.motivoPend,continua:c||null},
-     r=R.abertos({itens:[it],porId:'p',janela:no?w:null}),q=['fechar','falta'].some(g=>r[g].length)?(c&amp;&amp;!no?'continua':'at'):r.rotina.length?'rotina':r.continua.length||r.motivo.length?'continua':'';if(!q)return;
-    const g=!turno?'Sem turno no cadastro':no?turno:'Fora do turno',P=G.get(g)||G.set(g,new Map()).get(g),n=this.cad(id,'n')||String(x.tec||'').trim()||'ID '+id,p=P.get(id)||P.set(id,{id,n:id?n:'Sem técnico identificado',at:0,rotina:0,continua:0}).get(id);p[q]++};
-   for(const E of[D,prox])for(const k of['mm','rt'])for(const x of(E&amp;&amp;E.equipe&amp;&amp;Array.isArray(E.equipe[k])?E.equipe[k]:[]))if(x&amp;&amp;x.id)doDia(k,x,E.dia);
-   const fim=g=>/^(Sem|Fora) /.test(g)?1:0;return[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}};
+  equipeDia(dia,DIAS){const R=this.regras(),tem=d=>DIAS.some(x=>x.dia===d&amp;&amp;x.equipe&amp;&amp;x.equipeEm);if(!R||!tem(dia))return null;
+   const agora=this.jl(new Date()),J=this.jornadas(),G=new Map(),em={},ddmm=d=>d.slice(8,10)+'/'+d.slice(5,7);let curso=false;
+   const por=(k,x,d)=>{const id=String(x.tecId||'').trim(),c=x._continua&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(x._continua.dia)?x._continua:null;if(!c&amp;&amp;d!==dia&amp;&amp;d!==addDias(dia,1))return;
+    const r=R.abertos({itens:[{k,id:'x',tecId:'p',ini:k==='mm'?String(x.ini||''):'',fim:x.fim||'',sit:x.sit,falta:!!x._andamento,d,fechada:!!x.fechada,criadaEm:'',motivoPend:x.motivoPend,continua:null}],porId:'p',janela:null}),q=r.fechar.length||r.falta.length?(c?'continua':'at'):r.rotina.length?'rotina':r.motivo.length?'continua':'';if(!q)return;
+    /* o turno em que o item começou; sem hora (ou fora dele), o turno da pessoa naquele dia. Item marcado é do dia e do turno da marca */
+    const turno=id?this.turno(id):'',ini=String((k==='mm'?x.ini:x._criadaEm)||''),jn=a=>R.janela({jornadas:J,turno,agora:a});let w=turno&amp;&amp;ini?jn(ini):null;if(w&amp;&amp;d!==w.dia&amp;&amp;!(d===w.fim.slice(0,10)&amp;&amp;ini<w.fim)||w&amp;&amp;d===w.dia&amp;&amp;ini<w.ini&amp;&amp;ini.slice(0,10)!==d)w=null;
+    if(turno&amp;&amp;!w){w=jn(d+'T23:59');if(w&amp;&amp;w.dia!==d)w=null}
+    let alvo=c?c.dia:w?w.dia:d,nota='';if(!tem(alvo)){nota=(c?'marcado em ':'turno iniciado em ')+ddmm(alvo);alvo=d}
+    if(!c&amp;&amp;w&amp;&amp;w.fim>agora){if(alvo===dia)curso=true;return}
+    if(alvo!==dia){if(d===dia)em[alvo]=1;return}
+    const tn=c&amp;&amp;c.turno||turno,g=!tn?'Sem turno no cadastro':c||w||!J.some(j=>j&amp;&amp;String(j.c)===tn)?PERF.nTurno(tn):'Fora do turno',P=G.get(g)||G.set(g,new Map()).get(g),
+     p=P.get(id)||P.set(id,{id,n:id?PERF.nomeDe(id,this.cad(id,'n')||x.tec):'Sem técnico identificado',at:0,rotina:0,continua:0,notas:[]}).get(id);p[q]++;if(nota&amp;&amp;!p.notas.includes(nota))p.notas.push(nota)};
+   for(const E of DIAS)if(E.equipe&amp;&amp;E.equipeEm)for(const k of['mm','rt'])for(const x of Array.isArray(E.equipe[k])?E.equipe[k]:[])if(x&amp;&amp;x.id)por(k,x,E.dia);
+   /* nome repetido leva o ID, mesmo quando o cadastro deste celular não tem os dois */
+   const T=[...G.values()].flatMap(P=>[...P.values()]).filter(p=>p.id),nomes=T.map(p=>[p.id,p.n]);for(const p of T)if(nomes.some(([i,n])=>i!==p.id&amp;&amp;PERF.sa(n)===PERF.sa(p.n)))p.n+=' · ID '+p.id;
+   const fim=g=>/^(Sem turno no|Fora do) /.test(g)?1:0;return{curso,em:Object.keys(em).sort().map(ddmm),grupos:[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}}};
  window.VAC_AVISO=AVISO;
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
  function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
@@ -66102,7 +66132,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   naLista(m,id){const L=this.cfgDe(m).pessoas;return(Array.isArray(L)?L:[]).find(x=>x&amp;&amp;String(x.id)===id)||null},
   /* grava quem usa e quem assina juntos: ou tudo ou nada. Turnos, atendimentos e rotinas existentes não são tocados */
   assinar(id){const N={'linha.eu':id},V={};for(const m of['op','man'])if(M[m]){const x=this.naLista(m,id),[n,i]=this.ASS[m];N[n]=JSON.stringify(x?String(x.n||''):'');N[i]=JSON.stringify(x?String(x.id):'')}
-   try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');return true}
+   try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');AVISO.logo();return true}
    catch(e){for(const k in V)try{if(V[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,V[k])}catch(x){}return false}},
   regs(k){const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
   /* nome repetido no cadastro leva o ID */

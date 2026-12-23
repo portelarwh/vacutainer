@@ -128,7 +128,10 @@ Pedido do responsável (23/12/2026): "A ideia seria para os técnicos um aviso q
 - **Quando:** 30 min antes do fim do turno e 1 h depois. Só se ainda houver algo aberto. No máximo 2 por turno. O segundo só sai se o que ficou aberto não foi resolvido.
 - **Liga e desliga por horário:** o de antes e o de depois se desligam em separado; desligar um não muda o outro.
 - **Uma vez por pessoa e horário:** o lembrete dentro do app guarda quem já viu (ID, dia, turno e horário). Dois técnicos do mesmo turno no mesmo celular recebem cada um o seu.
-- **Para quem:** só o próprio técnico, pelo ID. Item sem ID de técnico não gera aviso externo e aparece no app.
+- **A faixa dentro do app:** mostra a conta de agora. É refeita a cada minuto, ao trocar de pessoa, ao gravar ou fechar um item e ao voltar ao app; some quando não há mais nada aberto, quando a pessoa muda e, no "terminando", quando o turno acaba.
+- **Onde ela fica:** ocupa espaço próprio e empurra o conteúdo, nunca cobre. No menu é uma linha no lugar de "Abrir direto no último módulo usado", que volta quando ela sai; assim o menu segue sem rolagem. Espera quem está com um campo em foco. Não aparece no Início da Manutenção com o card do turno nem na lista, que já dizem o mesmo.
+- **Celular dividido:** o aviso e a lista são de quem usa o celular (`linha.eu`). O técnico escolhido na Manutenção só vale quando ninguém foi escolhido no Linha. Quem assina por outro no mesmo celular não vê os itens do outro até trocar a pessoa.
+- **Para quem:** só o próprio técnico, pelo ID. Item sem ID de técnico não gera aviso externo e aparece no app, em grupo próprio; a rotina sem ID tem o dela.
 
 **O que conta**
 
@@ -141,14 +144,14 @@ Pedido do responsável (23/12/2026): "A ideia seria para os técnicos um aviso q
 - Os grupos aparecem separados, e o número do menu não muda.
 - **Pendente com motivo registrado** (decisão de 23/12/2026) vale como "Continua no próximo turno": não conta no aviso, aparece na lista em grupo próprio, com o motivo já escrito, e na Passagem de turno. O campo é o `motivoPend` do atendimento, com os mesmos códigos que `MM.faltas` exige. Vazio, só com espaços ou código desconhecido é "sem motivo" e avisa. Em andamento avisa mesmo com motivo.
 - Técnico sem rotina aberta no dia não é cobrado pela rotina.
-- **De que turno é:** o item é do turno mais recente da pessoa que já começou, com 2 h de folga antes do início. O turno da madrugada conta pelo dia em que começou.
+- **De que turno é:** o item é do turno mais recente da pessoa que já começou, com 2 h de folga antes do início. O turno da madrugada conta pelo dia em que começou. Quem trocou de turno no meio do dia leva para o turno atual o que abriu de manhã; no turno da noite, só o que abriu depois do fim da noite anterior.
 - **Rotina na madrugada:** o app abre uma rotina por data do calendário. No turno que cruza a meia-noite contam a do dia do turno e a do dia seguinte criada antes do fim do turno.
 - **De turnos anteriores:** aparece na lista do app, em grupo próprio, e não gera aviso externo.
 
 **Turno e horários**
 
 - O turno é o da pessoa no cadastro (`usuarios[].turno`) e o horário é o da vigência na data (`turnos[].vigencias[]`, com dias da semana).
-- O pacote atual do celular só leva turnos produtivos. O pacote de avisos leva também o **turno não produtivo**, porque a Manutenção pode trabalhar nele. Até essa parte chegar ao celular, técnico de turno não produtivo vê a lista sem o horário.
+- O pacote atual do celular só leva turnos produtivos. O pacote de avisos leva também o **turno não produtivo**, porque a Manutenção pode trabalhar nele. O celular lê primeiro as jornadas desse pacote (`linha.avisos.jornadas`) e, sem elas, as da Operação. Sem o horário do turno, a lista diz "Horário do turno não está neste celular. Peça o cadastro atualizado."; "sem turno no cadastro" só quando é verdade.
 - Sem turno no cadastro, ou turno sem jornada naquele dia: nenhum aviso externo; a lista aparece no app.
 
 **O que o receptor sabe**
@@ -169,12 +172,17 @@ O atendimento aberto chega ao Drive cerca de 3 s depois de gravado, com o app ab
 **"Continua no próximo turno"**
 
 - Motivo da lista (Aguardando peça, Parada da linha, Terceiro, Passado ao próximo turno, Outro) e texto opcional de até 60 letras.
-- Tira o item deste aviso e vale só para aquele turno. Desfazer volta o item. Quando só resta o que continua, o Início da Manutenção mostra uma linha discreta, "N continua no próximo turno · ver", sem cor de alerta, que abre a lista. O item continua aberto e continua no "N para fechar" do menu.
+- Tira o item deste aviso e vale só para aquele turno. Sem o horário do turno no celular também funciona: a marca é do dia em que o atendimento começou e vale até expirar. Expira em 7 dias, e marca com data futura não vale. O Voltar do Android fecha só a folha do motivo. Desfazer volta o item. Quando só resta o que continua, o Início da Manutenção mostra uma linha discreta, "N continua no próximo turno · ver", sem cor de alerta, que abre a lista. O item continua aberto e continua no "N para fechar" do menu.
 - Fica à parte do atendimento (`mm.continua`), então não muda situação, tempos, data de edição nem o pacote enviado à plataforma. Ao Drive vai como `_continua`, só no item da equipe.
 - Aparece no card da equipe na Manutenção com o selo "continua" e o motivo. Hoje esse card (a Passagem de turno, com o título "Últimos atendimentos da equipe · 24 h") corta o que começou há mais de 24 h; o marcado fica visível por 24 h a partir da marcação.
 - **Limite:** o motivo vai para a pasta da equipe, que o token de leitura lê, como as observações de hoje.
+- **Limite:** atendimento que começou há mais de 7 dias não é reenviado, então a marca fica só no celular; a folha avisa. Se o técnico do atendimento mudar depois da marca, ela não vale nem sai do celular.
 
 **Liderança:** sem aviso externo por técnico. Em Indicadores › Equipe, resumo do que ficou aberto por turno, com o que foi marcado como continua.
+
+- O item marcado conta no dia e no turno da marca; o da madrugada, no dia em que o turno começou. Sem dado da equipe naquele dia, ele aparece onde está, com a data ("turno iniciado em 14/12", "marcado em 15/12").
+- "Nada aberto" só quando não há nada: turno ainda em curso e item contado em outro dia são ditos na tela.
+- Mostra o nome do turno; nome repetido leva o ID; sem início registrado, conta no turno da pessoa naquele dia. A tela diz "Até o último envio de cada celular".
 
 ### Limites
 

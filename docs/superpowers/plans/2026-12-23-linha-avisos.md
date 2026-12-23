@@ -144,11 +144,12 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 - Produces `AVISO` em `celular/linha`: relógio próprio na janela, de 60 s, que não depende de `bkAtivo()`; `AVISO.resumo()`; `localStorage['linha.av.vistos'] = {[porId|dia|turno|h]:em}` para lembrar uma vez por pessoa e horário (o `porId` primeiro: dois técnicos do mesmo turno no mesmo celular recebem cada um o seu). Com a lista aberta, a faixa não aparece por cima dela.
 - O relógio também atualiza o resumo no IndexedDB `linha-avisos`, loja `local`, registro `man`: `{porId, dia, turno, ini, fim, fechar, falta, rotina, em}`. É o que a Task 8 lê.
 
-- [ ] Teste vermelho: com o app aberto em qualquer módulo, às 14:00 aparece uma faixa com o texto e "Ver lista"; não rouba o foco de campo em digitação; não reaparece ao recarregar; às 15:30 aparece a segunda, só se ainda houver algo aberto; fechado tudo às 15:00, nada às 15:30.
+- [ ] Teste vermelho: com o app aberto em qualquer módulo, às 14:00 aparece uma faixa com o texto e "Ver lista"; com campo em foco ela espera e não rouba o foco; não reaparece ao recarregar; às 15:30 aparece a segunda, só se ainda houver algo aberto; fechado tudo às 15:00, nada às 15:30.
 - [ ] Menu: o botão Manutenção mostra "2 para fechar · turno até 14:30" entre 14:00 e 14:30; `linha-inicio` continua verde.
 - [ ] Passagem: colega vê o selo "continua" e o motivo; item iniciado há 30 h e marcado há 2 h aparece; marcado há 25 h não; sem marca, a regra atual de 24 h não muda; texto do motivo escapado.
 - [ ] Liderança: Indicadores › Equipe mostra "Ficou aberto no turno", por dia e turno do técnico, com atendimentos, rotina e continua; técnico sem turno fica em "Sem turno no cadastro"; dia sem dado diz "Sem dados da equipe", nunca 0.
 - [ ] `consolidado()` (arquivo para a plataforma) sai sem `_continua`.
+- [ ] Correções do parecer (23/12/2026), em `avisos-man-juiz.cjs`: faixa refeita a cada batida, ao gravar, ao trocar de pessoa e ao voltar ao app; no fluxo da tela, fora com campo em foco e no Início da Manutenção com card; menu sem rolagem no pior caso em 360x640; sem jornada no celular, texto próprio e Continua funciona; liderança pelo dia e turno da marca e nunca "Nada aberto" com item aberto; homônimos com ID; rotina sem ID em grupo próprio; Voltar fecha só a folha; marca com data futura expira; aviso dos 7 dias; marca de outro técnico não vale nem vai ao Drive; perfil sem Manutenção não vê a faixa.
 - [ ] Implementar. Rodar `avisos-man-app`, `linha-inicio`, `linha-abertas`, `gestao-adm`, `celular-perfis`. Commit.
 
 ## Parte B · configuração
