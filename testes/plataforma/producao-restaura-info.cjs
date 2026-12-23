@@ -1,6 +1,6 @@
 // PROD-RESTAURA-INFO (23/12/2026): o Restaurar da lista de backups da Produção abre a confirmação com o resumo do backup e restaura.
 // Antes o resumo lia targets, que a base 2 não guarda (as metas vêm do cadastro), e todo backup da base atual dava "Backup inválido".
-// Pasta fictícia (OPFS), dados fictícios.
+// Backup de versão anterior: avisa antes de pedir o motivo (PROD-RESTAURA-ANTERIOR). Pasta fictícia (OPFS), dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 (async () => {
   await duas('oee', 'Módulo Produção', async (A) => {
@@ -22,6 +22,17 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
     const d = await f.evaluate(async () => JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text()));
     assert.ok((d.auditLog || []).some(a => a.id === 'marca-backup'), 'o backup não foi restaurado');
+    // PROD-RESTAURA-ANTERIOR (juiz do #399): backup de versão anterior avisa logo, sem pedir o motivo para depois recusar
+    await f.evaluate(async () => {
+      const base = JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text()); delete base.schemaVersion;
+      let d = __raiz; for (const p of ['00. Backups', 'OEE']) d = await d.getDirectoryHandle(p, { create: true });
+      const w = await (await d.getFileHandle('oee-vacutainer-base_2026-11-13_antigo.json', { create: true })).createWritable(); await w.write(JSON.stringify(base)); await w.close();
+      __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow();
+    });
+    await f.locator('[data-brs$="_antigo.json"]').waitFor({ timeout: 20000 });
+    await f.evaluate(() => document.querySelector('[data-brs$="_antigo.json"]').click()); await f.waitForTimeout(1500);
+    assert.equal(await f.locator('#rsOk').isVisible().catch(() => false), false, 'pediu o motivo para um backup de versão anterior');
+    assert.ok(await f.evaluate(() => __av.some(x => /versão anterior/i.test(x))), 'sem aviso de versão anterior: ' + await f.evaluate(() => __av.join(' | ')));
     // juiz próprio do #399: com conflito de gravação aberto, Restaurar recusa (apagaria as alterações sem cópia e deixaria a tela incoerente)
     const antes = await f.evaluate(async () => JSON.stringify((JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text())).auditLog.map(a => a.id)));
     await f.evaluate(() => { Store.S.conflict = { externalVersion: 999, externalBy: 'Outra Pessoa Fictícia' }; __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
