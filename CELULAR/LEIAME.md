@@ -48,6 +48,18 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 
 Regras e testes: docs/FUNCIONALIDADES.md › CEL-PERFIL.
 
+## Aviso para fechar os atendimentos do turno (plataforma 3.2.191, Linha 2.49.0, 23/12/2026)
+
+**Só aparece com o app aberto.** Com o app fechado, o aviso virá depois.
+
+1. Escolha o nome em **Quem usa este celular?**. O turno vem do cadastro da pessoa e o horário, das jornadas do cadastro. Sem isso, a lista diz o que falta.
+2. 30 min antes do fim do turno e 1 h depois, se houver algo aberto, aparece uma faixa com o que falta. **Ver lista** abre **Falta fechar**.
+3. Em cada item: **Completar**, **Retomar** ou **Abrir rotina**.
+4. Não dá para fechar agora? **Continua no próximo turno**, escolha o motivo e **Confirmar**. O item sai do aviso. **Desfazer** volta atrás. O atendimento não muda.
+5. Liderança: **Indicadores › Equipe › Ficou aberto no turno**. Vale até o último envio de cada celular.
+
+Cada pessoa vê só o que é dela, pelo ID. O número "para fechar" do menu não mudou. Regras e testes: docs/FUNCIONALIDADES.md › AVISO-MAN.
+
 ## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
 
 O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 📍 avisa o motivo.

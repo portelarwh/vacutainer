@@ -27,6 +27,19 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 - **Comentário e resumo do relatório (RP-RASC, juiz da coordenação, 22/12/2026):** na Produção › Relatórios, o comentário e o resumo editados ficam como rascunho de cada relatório (tipo e período) até salvar ou descartar, marcados "Rascunho não salvo" com Descartar. Antes, sair do campo e mudar o período (ou o dia virar, ou a outra estação gravar) apagava o que foi escrito. Trocar de relatório avisa; o rascunho nunca vai para outro relatório, nem pelo Salvar de lá. Salvar relê a pasta e, se a outra estação salvou outro comentário depois que o rascunho começou, nada é salvo e o aviso mostra o dela. F5 pergunta; PDF, Excel, cópia e impressão levam o que está no campo e avisam que não está salvo. Só da pessoa e da pasta (`rpDono`): trocar de pessoa refaz a tela, e Salvar e digitar conferem o dono.
 - **Testes:** `producao-relatorio-rascunho` (RP-RASC, 14 casos; 1, 1b, 2 e 4 vermelhos na 3.2.172 e 10b antes da 2ª devolução), `producao-rascunho-dono` (2ª devolução do juiz: troca de pessoa com SQ, observação e hora extra, troca de pasta com SQ, marca e Descartar, digitar depois de Salvar, Concluir com SQ não salva e com a outra estação, F5; 11 casos vermelhos antes da correção; 3ª devolução, casos 19 a 26 com a pasta lenta de 0,4, 1 e 2 s: 17 vermelhos antes), `producao-rascunho-registro` (devolução do juiz do #385: troca de data, turno, "Turno atual" e linha com rascunho e com gravação recusada, Concluir e Fechar turno com o foco no campo, SQ, ordem e lote com duas estações, hora extra incluída; 9 casos vermelhos no #385 antes da correção), `producao-redesenho-virada` (7 campos na virada) e `producao-redesenho-formularios` (casos 1 a 9c; 9 e 9b vermelhos antes do cursor no fim; 1, 1b, 2, 3, 4, 5, 6, 7, 7b e 8 vermelhos em 3.2.169; 3b e 8b guardam o que já valia), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
 
+## AVISO-MAN · Atendimentos do turno para fechar · Linha no celular · plataforma 3.2.191, Linha 2.49.0 (23/12/2026)
+
+Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
+
+- **Só com o app aberto.** O aviso com o app fechado é a próxima etapa (AVISO-MAN em [PENDENCIAS](../PENDENCIAS.md)).
+- **Quando:** 30 min antes do fim do turno e 1 h depois, uma vez por pessoa e horário, só com algo aberto.
+- **O que entra:** atendimento em andamento ou pendente sem motivo, atendimento com dado faltando e rotina não fechada. Pendente com motivo registrado aparece à parte e não avisa.
+- **Continua no próximo turno:** marca à parte (`mm.continua`), com motivo. Não altera o atendimento, some depois de 7 dias e vai ao Drive junto do atendimento.
+- **Dono pelo ID:** vale quem usa o celular. Item sem ID fica em grupo próprio e diz o que fazer. Na Rotina, quem está fora da lista escolhe o nome por dia.
+- **Liderança:** Indicadores › Equipe › Ficou aberto no turno, até o último envio de cada celular.
+- **Não mudou:** situação, tempos, o número "para fechar" do menu e o formato das bases.
+- **Testes:** `avisos-regras`, `avisos-base`, `avisos-man-app`, `avisos-man-lista` e `avisos-man-juiz`.
+
 ## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular · plataforma 3.2.187, Linha 2.48.0 (23/12/2026)
 
 O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAME.md › Módulos por perfil](../CELULAR/LEIAME.md).
