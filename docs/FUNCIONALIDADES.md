@@ -97,10 +97,11 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 ## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
 
-- **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. Descarte e faça de novo.
+- **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. A janela diz o que fazer em cada caso.
 - **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
 - **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
-- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido (ou fora da pasta) ou se o registro for recusado.
+- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Vale enquanto a casca ainda tem o último cadastro lido (ela relê a cada minuto); depois disso ela recusa qualquer gravação. "Esqueci a senha" não grava e diz quem pode recriar.
 - **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
 - **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
