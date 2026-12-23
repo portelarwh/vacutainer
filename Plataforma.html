@@ -40720,7 +40720,7 @@ function gaveta(est,L){const x=L.find(y=>y.e.codigo===App.gav);if(!x)return'';co
   <p class="gv-itp">Índice de tempo produtivo <b>${pctF(c.itp)}</b> = ${durM(c.P)} produzindo ÷ ${durM(c.P+c.D)} (produzindo + parada). Utilização <b>${pctF(c.util)}</b> = ${durM(c.P)} ÷ ${durM(c.tot)} de tempo total.</p>${c.L>0?`<p class="gv-lim">Nas paradas dela, as outras máquinas esperaram <b>${durM(c.L)}</b> somadas, bloqueadas ou ociosas.</p>`:''}`:'<p class="small muted">Sem tempo por estado no período.</p>';
  const ev=((Ext.par&amp;&amp;Ext.par.eventos)||[]).filter(v=>parPerda(v)&amp;&amp;v.equipamento===e.codigo&amp;&amp;v.dia>=de&amp;&amp;v.dia<=ate),g={};ev.forEach(v=>{const k=v.descricao||v.codigo||'Sem descrição',o=g[k]||(g[k]={m:0,n:0});o.m+=+v.minutos||0;o.n+=+v.ocorrencias||1});
  const gl=Object.entries(g).sort((a,b)=>b[1].m-a[1].m).slice(0,5),mx=gl.length?gl[0][1].m||1:1;
- const par=gl.length?gl.map(([k,o])=>`<li><span class="gv-pt"><span>${esc(k)}</span><b>${durM(o.m)}</b></span><span class="gv-b"><i class="eD" style="width:${Math.max(o.m/mx*100,2)}%"></i></span><small class="muted">${o.n} ${o.n>1?'ocorrências':'ocorrência'}</small></li>`).join(''):'<li class="muted">Sem paradas no período.</li>';
+ const par=gl.length?gl.map(([k,o])=>`<li><span class="gv-pt"><span>${esc(k)}</span><b>${durM(o.m)}</b></span><span class="gv-b"><i class="eD" style="width:${Math.max(o.m/mx*100,2)}%"></i></span><small class="muted">${o.n} ${o.n>1?'ocorrências':'ocorrência'}</small></li>`).join(''):Ext.par?'<li class="muted">Sem paradas no período.</li>':`<li class="muted">Paradas: sem dado (${esc(Ext.parErr||'o Paradas não foi lido')}).</li>`;   /* 3.2.189 (devolução do #397; contrato 1): sem o resumo do Paradas não é "sem paradas" */
  const os=Store.data.os.filter(o=>o.equipamento===e.codigo&amp;&amp;osAberta(o)).sort((a,b)=>(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999')).slice(0,4),
   ac=iniDia(h).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===e.codigo)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')).slice(0,4);
  return`<aside class="gav" role="dialog" aria-label="Ficha de ${esc(e.nome||e.codigo)}"><div class="gv-h"><div><span class="code">${esc(e.codigo)}</span><h3>${esc(e.nome||e.codigo)}</h3></div><span class="pill ${pc}">${x.rot}</span>${est&amp;&amp;est.ge===e.codigo?'<span class="pill crit">Gargalo</span>':''}${est&amp;&amp;est.le===e.codigo?'<span class="pill warn">Mais limitante</span>':''}<span class="sp"></span><button type="button" class="b sm" id="gvX" aria-label="Fechar a ficha">✕</button></div>
@@ -40740,7 +40740,7 @@ function tileSaude(x,est){const e=x.e,c=x.c,pc=x.nv==='crit'?'crit':x.nv==='warn
   <h3><button type="button" data-eqgav="${esc(e.codigo)}" aria-haspopup="dialog">${esc(e.nome||e.codigo)}</button></h3>
   ${c?barraEst(c):'<div class="sq-m sem" aria-hidden="true"></div>'}
   <dl class="sq-n"><div><dt>ITP</dt><dd class="g">${pctF(c&amp;&amp;c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(c&amp;&amp;c.util)}</dd></div><div><dt>Parado</dt><dd>${c?durM(c.D):'—'}</dd></div></dl>
-  <ul class="sq-r"><li>${x.nP?`<a href="${esc(hrefParadas(e.codigo,...spJanela()))}" title="Abre o Paradas neste equipamento e neste período">Paradas ${x.nP} · ${durM(x.minP)}</a>`:'<span class="muted">Sem paradas</span>'}</li><li class="${x.osAtr?'atr':''}"><a href="#" data-eqos="${esc(e.codigo)}">OS ${x.os}${x.osAtr?' ('+x.osAtr+' atrasada'+(x.osAtr>1?'s':'')+')':''}</a></li><li class="${x.acAtr?'atr':''}"><a href="${esc(sysHrefDe('inic','aba=acoes'))}">Ações ${nAc(x.ac)}${x.acAtr?' ('+x.acAtr+' atrasada'+(x.acAtr>1?'s':'')+')':''}</a></li></ul>
+  <ul class="sq-r"><li>${x.nP?`<a href="${esc(hrefParadas(e.codigo,...spJanela()))}" title="Abre o Paradas neste equipamento e neste período">Paradas ${x.nP} · ${durM(x.minP)}</a>`:Ext.par?'<span class="muted">Sem paradas</span>':'<span class="muted" title="O resumo do Paradas não foi lido">Paradas: sem dado</span>'}</li><li class="${x.osAtr?'atr':''}"><a href="#" data-eqos="${esc(e.codigo)}">OS ${x.os}${x.osAtr?' ('+x.osAtr+' atrasada'+(x.osAtr>1?'s':'')+')':''}</a></li><li class="${x.acAtr?'atr':''}"><a href="${esc(sysHrefDe('inic','aba=acoes'))}">Ações ${nAc(x.ac)}${x.acAtr?' ('+x.acAtr+' atrasada'+(x.acAtr>1?'s':'')+')':''}</a></li></ul>
   <ul class="sq-p">${x.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></article>`}
 /* 3.7.0 · EQ-LINHA-TEMPO (E-12, E-13, E-18): todas as máquinas no mesmo eixo de horas, com a marca dos turnos. Lê os trechos que a Produção publica em
    exports.estadosEquipamento.trechos (últimos 3 dias, só dentro do turno produtivo e já decorrido); nada é recalculado aqui. Clicar numa parada marca o intervalo em todas as
@@ -43167,7 +43167,7 @@ const temXY=p=>!!p&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;isFinite(p.x)&
    ao abrir um atendimento ou uma linha da Rotina. Pacote `linha-mapa` v1, em QR por partes (MT1, o mesmo formato do cadastro) ou arquivo. Só leitura:
    nada é gravado na base desta página. */
 /* 3.2.94 · MAPA-02 (Entrega 3): conta da camada Atendimentos. Lê Equipamentos › exports.atendimentosMapa (OS do celular e linhas da Rotina com local na planta).
-   Sem export (ou export sem o campo) = null ("sem dados", nunca zero). Respeita o período da página; o chip de tipo liga/desliga cada cor; preto/branco e "outros" não existem aqui.
+   Sem export (ou export sem o campo) = null ("sem dado", nunca zero). Respeita o período da página; o chip de tipo liga/desliga cada cor; preto/branco e "outros" não existem aqui.
    Contar: "os" = 1 por atendimento (OS ou linha da Rotina); "itens" = soma das marcas dos 4 tipos nas fotos (a Rotina não tem foto: soma 0 e não vira bolha). */
 const AtMapa={
  TIPOS:['emergencia','corretiva','preventiva','melhoria'],RAIO:4,
@@ -43741,7 +43741,10 @@ function estadosNum(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!e
  const g=L.filter(([c,o])=>o.ativo>=ATIVO_MIN&amp;&amp;o.itp!=null).sort((a,b)=>(a[1].itp-b[1].itp)||(b[1].D-a[1].D))[0],l=L.filter(([c,o])=>o.L>0).sort((a,b)=>b[1].L-a[1].L)[0];
  const hj=hoje(),ini=addDias(hj,-((+ex.dias||14)-1));
  return{R,porEq,fora,gp:g?m[g[0]]:null,ge:g?g[0]:null,lp:l?m[l[0]]:null,le:l?l[0]:null,parcial:de<ini,desde:ini,vazio:!Object.keys(R).length}}
-const fmtCam=(k,v)=>k==='ac'&amp;&amp;!Ext.inic?'sem dados':k==='min'?nf(v)+' min':nf(v);   /* Pacote A · A1: sem o resumo de Iniciativas, ações não viram 0 (contrato 1) */
+/* Pacote A · A1 e 3.2.189 (devolução do juiz do #397; contrato 1): a camada cuja página de origem não foi lida diz "sem dado", não 0 —
+   tempo parado, ocorrências e quebras vêm do Paradas, OS abertas do Equipamentos e ações abertas das Iniciativas. Teste linha-ausencia-sem-dado */
+const fonteCam=k=>k==='os'?!!Ext.equip:k==='ac'?!!Ext.inic:k==='min'||k==='oc'||k==='queb'?!!Ext.par:true;
+const fmtCam=(k,v)=>!fonteCam(k)?'sem dado':k==='min'?nf(v)+' min':nf(v);
 /* intensidade relativa ao maior ponto do período: baixa, média, alta (texto + cor; nunca só a cor) */
 function nivel(v,max){if(!v)return['none','sem registro'];const r=v/(max||1);return r>=.66?['crit','alta']:r>=.33?['warn','média']:['ok','baixa']}
 function ordemAtual(){const L=((Ext.oee&amp;&amp;(Ext.oee.ordens||Ext.oee.porOrdem))||[]).filter(o=>o.ordem);if(!L.length)return null;const k=o=>String(o.inicioReal||o.inicio||'');const ag=(a=>{const z=n=>String(n).padStart(2,'0');return a.getFullYear()+'-'+z(a.getMonth()+1)+'-'+z(a.getDate())+'T'+z(a.getHours())+':'+z(a.getMinutes())})(typeof vacAgora==='function'?vacAgora():new Date());   /* LIN-01 (consultoria QA, 20/12/2026): hora da planta, como inicioReal; antes UTC (3 h adiantado em São Paulo) */
@@ -46038,9 +46041,9 @@ function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;re
 function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
-function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dados", nunca como zero.</p>`}
+function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dado", nunca como zero.</p>`}
 function semPasta(){return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
-const dado=(fonte,v)=>fonte?v:'<span class="muted" title="A página de origem não foi lida">sem dados</span>';
+const dado=(fonte,v)=>fonte?v:'<span class="muted" title="A página de origem não foi lida">sem dado</span>';
 
 /* planta: imagem + áreas + fluxos + pinos. modo: 'mapa' | 'pessoas' | 'config' */
 const lerVertices=pol=>(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite));
@@ -46073,7 +46076,7 @@ function faixaEst(){const EN=estadosNum();if(!EN)return`<p class="l3-av">${ic('i
  ${EN.parcial?`<p class="l3-av">${ic('info','sm')} A Produção publica os últimos 14 dias; o período escolhido começa antes de ${br(EN.desde)}. Os números cobrem só o que foi publicado.</p>`:''}
  ${App.f.turno||App.f.ordem?`<p class="l3-av">${ic('info','sm')} O tempo por estado é do dia inteiro: os filtros Turno e Ordem não se aplicam a estas camadas.</p>`:''}`}
 /* 3.2.94 · MAPA-02 (Entrega 3): camada Atendimentos. Uma bolha por local agrupado; tamanho = raiz da contagem (teto), cor = tipo (fatias quando mistura), número dentro.
-   Sem export do Equipamentos: nenhuma bolha e o painel diz "sem dados" (nunca zero). Só leitura: nada é gravado. */
+   Sem export do Equipamentos: nenhuma bolha e o painel diz "sem dado" (nunca zero). Só leitura: nada é gravado. */
 const atNome=ponto=>{const p=P(ponto);return p?'Ponto '+numeroPonto(p)+' · '+p.nome:ponto?'Ponto '+ponto:'Local marcado'};
 function atBolhas(){const D=AtMapa.dados();if(!D)return'';
  return AtMapa.bolhas(D.itens,App.at.modo).map((b,i)=>{const r=AtMapa.raio(b.n),ts=AtMapa.TIPOS.filter(k=>b.porTipo[k]>0);let a=0;
@@ -46084,7 +46087,7 @@ const atSub=(de,ate)=>`Quantidade de ${App.at.modo==='itens'?'itens marcados nas
 const atLegenda=()=>AtMapa.TIPOS.map(k=>`<span><i style="background:${AtMapa.cor(k)}"></i>${esc(AtMapa.nome(k))}</span>`).join('')+'<span class="sp"></span><span>Tamanho = quantidade · bolhas mistas mostram a proporção de cada tipo</span>';
 function atPainel(){const D=AtMapa.dados(),A=App.at,B=D?AtMapa.bolhas(D.itens,A.modo):[],sel=A.sel!=null?B[A.sel]:null,nenhum=!AtMapa.TIPOS.some(k=>A.tipos[k]);
  const chips=AtMapa.TIPOS.map(k=>`<button type="button" class="l3-atc" data-attp="${k}" aria-pressed="${!!A.tipos[k]}"><i style="background:${AtMapa.cor(k)}"></i>${esc(AtMapa.nome(k))}</button>`).join('');
- const corpo=!D?`<p class="l3-av" id="atSemDados">${ic('info','sm')} Sem dados: o Equipamentos ainda não publicou os atendimentos com local. Importe os atendimentos do celular no Equipamentos e grave para gerar o resumo.</p>`
+ const corpo=!D?`<p class="l3-av" id="atSemDados">${ic('info','sm')} Sem dado: o Equipamentos ainda não publicou os atendimentos com local. Importe os atendimentos do celular no Equipamentos e grave para gerar o resumo.</p>`
   :nenhum?`<p class="l3-av">${ic('info','sm')} Nenhum tipo escolhido: ligue ao menos um tipo acima.</p>`
   :`<p class="small" id="atTot"><b>${nf(B.reduce((s,b)=>s+b.n,0))}</b> ${A.modo==='itens'?'item(ns) marcado(s)':'atendimento(s)'} em ${nf(B.length)} local(is)</p>
    <p class="small ${D.semLocal?'':'muted'}" id="atSem">Sem local no mapa: <b>${nf(D.semLocal)}</b>${D.semLocal?' (o técnico pulou o mapa ou o celular estava sem ele)':''}</p>
@@ -46113,7 +46116,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
  const EN=modo==='mapa'&amp;&amp;ehEst(k)?estadosNum():null;
  const pins=modo==='pessoas'?'':pontos().filter(p=>temXY(p)&amp;&amp;(!App.fluxo||p.fluxo===App.fluxo||modo==='config')&amp;&amp;pinoVisivel(p,modo)).map(p=>{const rot=rotuloPonto(p);let cls='info',vl='',tit=rot,estilo='',bd='';const nvl=nivelDoPonto(p),lv=nvl>=3?' lv3':nvl===2?' lv2':'';
    if(modo==='mapa'&amp;&amp;(k==='fotos'||k==='atend')){cls='none dim'}
-   else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=Ext.par||k==='os'||k==='ac'?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${rot} · ${camNome(k)}: ${fmtCam(k,v)} (intensidade ${nv[1]})`}
+   else if(modo==='mapa'&amp;&amp;N&amp;&amp;k!=='fluxo'&amp;&amp;!ehEst(k)){const v=N.R[p.id][k],nv=nivel(v,mx);cls=fonteCam(k)&amp;&amp;(Ext.par||k==='os'||k==='ac')?nv[0]:'none';vl=v?`<span class="vl">${esc(fmtCam(k,v))}</span>`:'';tit=`${rot} · ${camNome(k)}: ${fmtCam(k,v)} (${fonteCam(k)?'intensidade '+nv[1]:'página de origem não lida'})`}
    else if(modo==='mapa'&amp;&amp;ehEst(k)){const e=EN&amp;&amp;EN.R[p.id];
     if(!e||e.tot<=0){cls='none dim';tit=`${rot} · sem tempo por estado no período`}
     else{const v=k==='itp'?e.itp:e.util;
@@ -46132,7 +46135,7 @@ function plantaHtml(modo,N){const mx=N?Math.max(1,...Object.values(N.R).map(r=>r
 /* 1.3.0 · trazido do Piloto: cada bloco da ficha diz o seu recorte de tempo e a ficha diz de onde vem cada número */
 const secRc=(t,rc)=>`<h4>${esc(t)} <span class="l3-rc">${esc(rc)}</span></h4>`;
 const FONTES_FI=[['par','Paradas'],['equip','Equipamentos'],['inic','Iniciativas'],['oee','Produção']];
-function fontesHtml(){return`${secRc('Fontes','de onde vem cada número')}<ul class="l3-li" id="fFontes">${FONTES_FI.map(([k,n])=>{const x=Ext[k];return`<li data-fonte="${k}"><span>${esc(n)}</span><span class="sp"></span>${x?`<span class="small muted">resumo gerado em ${esc(brh(x.geradoEm))}</span>`:`<span class="pill warn" title="${esc(Ext.erros[k]||'A página de origem não foi lida')}">sem dados</span>`}</li>`}).join('')}
+function fontesHtml(){return`${secRc('Fontes','de onde vem cada número')}<ul class="l3-li" id="fFontes">${FONTES_FI.map(([k,n])=>{const x=Ext[k];return`<li data-fonte="${k}"><span>${esc(n)}</span><span class="sp"></span>${x?`<span class="small muted">resumo gerado em ${esc(brh(x.geradoEm))}</span>`:`<span class="pill warn" title="${esc(Ext.erros[k]||'A página de origem não foi lida')}">sem dado</span>`}</li>`}).join('')}
   <li><span>Linha 360° · checklists e postos</span><span class="sp"></span><span class="small muted">${Store.test?'dados de demonstração':Store.dir&amp;&amp;Store.perm?'base rev '+(Store.data.rev||0):'só neste navegador'}</span></li></ul>${Ext.em?`<p class="small muted">Outras páginas lidas às ${esc(brh(Ext.em.toISOString()))}. Para reler, use Sincronizar no cabeçalho.</p>`:''}`}
 function fichaPonto(N){const p=P(App.sel)||pontos()[0];if(!p)return'';const r=N.R[p.id],E=eqDoPonto(p),m=mapaEq(),[de,ate]=periodo();
  const T=turnos(),tn=turnoAgora(),hj=chkDia(tn),nomeT=c=>(T.find(t=>t.codigo===c)||{}).nome||c,cks=chkAtivos().filter(c=>c.ponto===p.id),ps=postos().filter(x=>x.ponto===p.id),f=App.f;
@@ -46177,7 +46180,7 @@ async function emailLinha(){const N=numeros(),T=N.tot,[de,ate]=periodo(),per=br(
  const top=pontos().map(p=>({p,v:N.R[p.id].min})).filter(x=>x.v).sort((a,b)=>b.v-a.v),tm=T.min+N.fora.min,atr=T.osAtr+T.acAtr;
  const evs=eventos().slice().sort((a,b)=>(+b.minutos||0)-(+a.minutos||0)).slice(0,5).map(e=>{const p=P(m[String(e.equipamento)]);return`${br(e.dia)} ${e.turno||''} · ${p?p.nome:(e.equipamento||'sem equipamento')} · ${e.descricao||e.codigo||''} · ${nf(e.minutos)} min${e.ordem?' · ordem '+e.ordem:''}`});
  const acs=inicDia().filter(acAberta).sort((a,b)=>String(a.prazo||'9').localeCompare(String(b.prazo||'9'))).slice(0,5).map(a=>`${a.id} · ${a.titulo} · ${a.responsavel||'sem responsável'} · prazo ${br(a.prazo)}${a.atrasada?' (atrasada)':''}`);
- const resumo=[];if(chipsAtivos().length)resumo.push({rot:'Filtros',txt:chipsAtivos().map(c=>c[1]).join(' · ')+'.'});resumo.push({rot:'Resultado',txt:Ext.par?`${nf(tm)} min de parada em ${nf(T.oc+N.fora.oc)} ocorrência(s), ${nf(T.queb+N.fora.queb)} quebra(s).`:'Paradas não lido: sem dados de tempo parado.'});
+ const resumo=[];if(chipsAtivos().length)resumo.push({rot:'Filtros',txt:chipsAtivos().map(c=>c[1]).join(' · ')+'.'});resumo.push({rot:'Resultado',txt:Ext.par?`${nf(tm)} min de parada em ${nf(T.oc+N.fora.oc)} ocorrência(s), ${nf(T.queb+N.fora.queb)} quebra(s).`:'Paradas não lido: sem dado de tempo parado.'});
  if(oa)resumo.push({rot:'Ordem',txt:`Em produção: ordem ${oa.ordem}, lote ${oa.lote||'—'}, catálogo ${oa.catalogo||'—'}.`});
  if(top[0])resumo.push({rot:'Onde',txt:`${numeroPonto(top[0].p)} · ${top[0].p.nome} concentra ${nf(top[0].v)} min (${T.min?(top[0].v/T.min*100).toFixed(0):0}% do tempo localizado na planta)${top[1]?`; em seguida ${top[1].p.nome}, com ${nf(top[1].v)} min`:''}.`});
  /* 3.2.189 (devolução do juiz do #397; contrato 1): sem o resumo de Equipamentos ou de Iniciativas, a parte que falta diz "sem dado" e a situação
@@ -46186,9 +46189,9 @@ async function emailLinha(){const N=numeros(),T=N.tot,[de,ate]=periodo(),per=br(
  resumo.push({rot:'Risco',txt:riscoOk?(atr?`${T.osAtr} OS e ${T.acAtr} ação(ões) atrasada(s).`:'Nenhuma OS ou ação atrasada nos pontos da planta.'):`${Ext.equip?T.osAtr+' OS atrasada(s)':'OS atrasadas: sem dado (Equipamentos não lido)'} · ${Ext.inic?T.acAtr+' ação(ões) atrasada(s)':'ações atrasadas: sem dado (Iniciativas não lido)'}.`});
  if(Ext.inic)resumo.push({rot:'Ação',txt:`${T.ac} ação(ões) aberta(s) ligada(s) à linha${Ext.equip?` e ${T.os} OS aberta(s)`:''}.`});
  const svg=$('#gPonto svg:not(.vi)'),src=await vacEmail.svgPng(svg),fr=($('#gPonto .res')||{}).textContent||'';
- const d={area:'Linha 360°',titulo:'Relatório da linha',linha:'Linha Vacutainer',periodo:per,status:!Ext.par?'Sem dados':atr?'Atenção':riscoOk?'Adequado':'Sem dados',resumo,
-  kpis:[{nome:'Tempo parado',valor:Ext.par?nf(tm)+' min':'sem dados',sub:Ext.par?nf(T.oc+N.fora.oc)+' ocorrência(s)':'',cor:Ext.par?(tm?'crit':'ok'):'none'},{nome:'Quebras',valor:Ext.par?nf(T.queb+N.fora.queb):'sem dados',sub:'',cor:Ext.par?'info':'none'},
-   {nome:'OS abertas',valor:Ext.equip?nf(T.os):'sem dados',sub:Ext.equip?T.osAtr+' atrasada(s)':'',cor:Ext.equip?(T.osAtr?'crit':'ok'):'none'},{nome:'Ações abertas',valor:Ext.inic?nf(T.ac):'sem dados',sub:Ext.inic?T.acAtr+' atrasada(s)':'',cor:Ext.inic?(T.acAtr?'crit':'ok'):'none'}],
+ const d={area:'Linha 360°',titulo:'Relatório da linha',linha:'Linha Vacutainer',periodo:per,status:!Ext.par?'Sem dado':atr?'Atenção':riscoOk?'Adequado':'Sem dado',resumo,
+  kpis:[{nome:'Tempo parado',valor:Ext.par?nf(tm)+' min':'sem dado',sub:Ext.par?nf(T.oc+N.fora.oc)+' ocorrência(s)':'',cor:Ext.par?(tm?'crit':'ok'):'none'},{nome:'Quebras',valor:Ext.par?nf(T.queb+N.fora.queb):'sem dado',sub:'',cor:Ext.par?'info':'none'},
+   {nome:'OS abertas',valor:Ext.equip?nf(T.os):'sem dado',sub:Ext.equip?T.osAtr+' atrasada(s)':'',cor:Ext.equip?(T.osAtr?'crit':'ok'):'none'},{nome:'Ações abertas',valor:Ext.inic?nf(T.ac):'sem dado',sub:Ext.inic?T.acAtr+' atrasada(s)':'',cor:Ext.inic?(T.acAtr?'crit':'ok'):'none'}],
   grafico:{titulo:'Tempo parado por ponto da planta (min)',src,alt:'Gráfico de barras: tempo parado por ponto da planta, em minutos, '+per+'.',frase:fr},ocorrencias:evs,acoes:acs,link:/^https?:/.test(location.href)?location.href.split('#')[0]:'',base:Store.test?'demonstração':(Store.dirName?Store.dirName+' · rev '+(Store.data.rev||0):'')};
  App.ultimoEmail=d;const okc=await vacEmail.copiar(d);toast(okc?'Relatório copiado. Cole no e-mail do Outlook. Assunto sugerido: '+vacEmail.assunto(d):'Não consegui copiar com formatação; o texto simples foi copiado.',!okc);return d}
 function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=App.camada==='fluxo'||App.camada==='fotos'||App.camada==='atend'||ehEst(App.camada)?'min':App.camada,FT=App.camada==='fotos',AT=App.camada==='atend';if(FT&amp;&amp;!Fotos.r)lerFotos();
@@ -46207,7 +46210,7 @@ function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=
  ${chipsHtml()}
  ${vacLayout.sec('01','Situação da linha','Ordem em produção e o que pede atenção no período')}
  <div class="l3-top">
-  <div class="l3-k"><span class="l">${ic('oee','sm')} Ordem em produção</span><span class="v">${oa?esc(oa.ordem):'<span class="muted" style="font-size:16px">sem dados</span>'}</span><span class="s l3-ord">${oa?`lote <b>${esc(oa.lote||'—')}</b> · catálogo ${esc(oa.catalogo||'—')} ${fichaOrd(oa.ordem)}`:'A Produção não publicou ordens'}</span></div>
+  <div class="l3-k"><span class="l">${ic('oee','sm')} Ordem em produção</span><span class="v">${oa?esc(oa.ordem):'<span class="muted" style="font-size:16px">sem dado</span>'}</span><span class="s l3-ord">${oa?`lote <b>${esc(oa.lote||'—')}</b> · catálogo ${esc(oa.catalogo||'—')} ${fichaOrd(oa.ordem)}`:'A Produção não publicou ordens'}</span></div>
   <div class="l3-k ${Ext.par?(T.min?'crit':'ok'):'none'}"><span class="l">${ic('paradas','sm')} Tempo parado</span><span class="v">${dado(Ext.par,nf(T.min+N.fora.min)+' min')}</span><span class="s">${Ext.par?`${nf(T.oc+N.fora.oc)} ocorrência(s) · ${nf(T.queb+N.fora.queb)} quebra(s)`:'Paradas não lido'}</span></div>
   <div class="l3-k ${top&amp;&amp;top.v?'warn':'none'}"><span class="l">${ic('alerta','sm')} Ponto com mais tempo parado</span><span class="v">${top&amp;&amp;top.v?esc(numeroPonto(top.p)+' · '+top.p.nome):'—'}</span><span class="s">${top&amp;&amp;top.v?nf(top.v)+' min · '+(T.min?(top.v/T.min*100).toFixed(0):0)+'% do tempo localizado':'Sem paradas localizadas no período'}</span></div>
   <div class="l3-k ${Ext.equip?(T.osAtr?'crit':'ok'):'none'}"><span class="l">${ic('equip','sm')} OS abertas</span><span class="v">${dado(Ext.equip,nf(T.os))}</span><span class="s">${Ext.equip?(T.osAtr?T.osAtr+' atrasada(s)':'nenhuma atrasada'):'Equipamentos não lido'}</span></div>
@@ -46220,8 +46223,8 @@ function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=
   <div class="l3-cam" role="group" aria-label="Camada da planta">${CAMADAS.concat(CAMADAS_EST,[['fluxo','Fluxo produtivo'],['fotos','Fotos']]).map(c=>`<button type="button" data-cam="${c[0]}" aria-pressed="${App.camada===c[0]}">${esc(c[1])}</button>`).join('')}<label><input type="checkbox" id="cZonas"${App.zonas?' checked':''}> Áreas</label></div>
   ${plantaHtml('mapa',N)}
   ${ehEst(App.camada)&amp;&amp;innerWidth<=760&amp;&amp;App.cart?`<div class="l3-cart-m">${cartaoEst(estadosNum())}</div>`:''}
-  <div class="l3-leg">${AT?atLegenda():FT?`<span><i class="l3-lgf"></i>Uma foto (clique para ver)</span><span><i class="l3-lgg"></i>Várias fotos próximas (clique para aproximar)</span><span class="sp"></span><span>Ctrl + roda do mouse aproxima no ponto do cursor${Planta.vetor?' · planta em vetor ('+esc(Planta.origem)+')':' · planta embutida (coloque IMAGENS/PLANTA_BAIXA.SVG para nitidez em qualquer zoom)'}</span>`:App.camada==='fluxo'?Object.values(FLUXOS).map(v=>`<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join(''):App.camada==='itp'?`<span><i style="background:#14804A"></i>ITP na meta (${Math.round(ITP_META*100)}% ou mais)</span><span><i style="background:#B26F00"></i>Abaixo da meta</span><span><i style="background:#C23B3A"></i>Abaixo de ${Math.round(ITP_CRIT*100)}%</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='util'?`<span><i style="background:#1972AE"></i>Utilização = produzindo ÷ tempo total (sem meta)</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='est'?`<span><i style="background:#1A62E8"></i>Produzindo</span><span><i style="background:#C9302F"></i>Parada</span><span><i style="background:#DE5F06"></i>Bloqueada</span><span><i style="background:#8E96D6"></i>Ociosa</span><span class="sp"></span><span>Fatias do anel, a partir do topo.</span>`:`<span><i style="background:#14804A"></i>Intensidade baixa</span><span><i style="background:#B26F00"></i>Média</span><span><i style="background:#C23B3A"></i>Alta</span><span><i style="background:#A8B4C1"></i>Sem registro</span><span class="sp"></span><span>Intensidade relativa ao ponto com o maior valor do período.</span>`}</div>
-  ${App.zona&amp;&amp;areas().find(a=>a.id===App.zona)?(()=>{const a=areas().find(x=>x.id===App.zona),s=c=>(a.pts||[]).reduce((t,id)=>t+((N.R[id]||{})[c]||0),0);return`<div class="l3-leg" role="status"><b style="color:var(--ink)">Área: ${esc(a.nome)}</b><span>${nf(s('min'))} min parados</span><span>${nf(s('oc'))} ocorrência(s)</span><span>${nf(s('os'))} OS aberta(s)</span><span>${Ext.inic?nf(s('ac'))+' ação(ões)':'Ações: sem dados'}</span><span class="sp"></span><span>Pontos: ${(a.pts||[]).map(id=>`<a href="#" data-irp="${esc(id)}">${esc(id)}</a>`).join(' · ')}</span><button class="b sm" id="zLimpa">Limpar área</button></div>`})():''}
+  <div class="l3-leg">${AT?atLegenda():FT?`<span><i class="l3-lgf"></i>Uma foto (clique para ver)</span><span><i class="l3-lgg"></i>Várias fotos próximas (clique para aproximar)</span><span class="sp"></span><span>Ctrl + roda do mouse aproxima no ponto do cursor${Planta.vetor?' · planta em vetor ('+esc(Planta.origem)+')':' · planta embutida (coloque IMAGENS/PLANTA_BAIXA.SVG para nitidez em qualquer zoom)'}</span>`:App.camada==='fluxo'?Object.values(FLUXOS).map(v=>`<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join(''):App.camada==='itp'?`<span><i style="background:#14804A"></i>ITP na meta (${Math.round(ITP_META*100)}% ou mais)</span><span><i style="background:#B26F00"></i>Abaixo da meta</span><span><i style="background:#C23B3A"></i>Abaixo de ${Math.round(ITP_CRIT*100)}%</span><span><i style="background:#A8B4C1"></i>Sem dado</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='util'?`<span><i style="background:#1972AE"></i>Utilização = produzindo ÷ tempo total (sem meta)</span><span><i style="background:#A8B4C1"></i>Sem dado</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='est'?`<span><i style="background:#1A62E8"></i>Produzindo</span><span><i style="background:#C9302F"></i>Parada</span><span><i style="background:#DE5F06"></i>Bloqueada</span><span><i style="background:#8E96D6"></i>Ociosa</span><span class="sp"></span><span>Fatias do anel, a partir do topo.</span>`:`<span><i style="background:#14804A"></i>Intensidade baixa</span><span><i style="background:#B26F00"></i>Média</span><span><i style="background:#C23B3A"></i>Alta</span><span><i style="background:#A8B4C1"></i>Sem registro</span><span class="sp"></span><span>Intensidade relativa ao ponto com o maior valor do período.</span>`}</div>
+  ${App.zona&amp;&amp;areas().find(a=>a.id===App.zona)?(()=>{const a=areas().find(x=>x.id===App.zona),s=c=>(a.pts||[]).reduce((t,id)=>t+((N.R[id]||{})[c]||0),0);return`<div class="l3-leg" role="status"><b style="color:var(--ink)">Área: ${esc(a.nome)}</b><span>${Ext.par?nf(s('min'))+' min parados':'Tempo parado: sem dado'}</span><span>${Ext.par?nf(s('oc'))+' ocorrência(s)':'Ocorrências: sem dado'}</span><span>${Ext.equip?nf(s('os'))+' OS aberta(s)':'OS abertas: sem dado'}</span><span>${Ext.inic?nf(s('ac'))+' ação(ões)':'Ações: sem dado'}</span><span class="sp"></span><span>Pontos: ${(a.pts||[]).map(id=>`<a href="#" data-irp="${esc(id)}">${esc(id)}</a>`).join(' · ')}</span><button class="b sm" id="zLimpa">Limpar área</button></div>`})():''}
  </section>${(x=>App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${x}</div>`:x)(FT?fotosPainel(true):AT?atPainel():fichaPonto(N))}</div>
  ${vacLayout.sec('03','Análises','Onde o tempo se concentra. Passe o mouse num gráfico para mudar a largura ou a ordem')}
  <div class="l3-g3" id="l3graf">
@@ -69826,8 +69829,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "6a821eaa5aedbf5d2602f029a3b21a754c133661e3abf1c5439aa0cf065ea6ca",
-      "bytes": 955548
+      "sha256": "9196b5ba745fffc6fb49f12e1220f33d43d7740f8105b2c50329ee45c2819646",
+      "bytes": 955842
     },
     {
       "id": "inic",
@@ -69840,8 +69843,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "81f76107a809dfb3dd3a48badd71df8a284a3ff74412640d6941feffd2789ed5",
-      "bytes": 1662387
+      "sha256": "36dce8ee196395280df91b00605a7f43bab17ffec695bd2897fa6e52463d4580",
+      "bytes": 1662846
     },
     {
       "id": "projetos",
@@ -69861,7 +69864,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e2db25adb516d003503a66c3751cac126532cf0e1e379096e230660a7f4fa204",
+  "enginesSha256": "6df8e70f93ede931eaeb1e389e620f184a899d07f2bbee474df5a6d3c486f71c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
