@@ -1,4 +1,4 @@
-// Checklist por turno: base comum dos testes das telas do celular (chk-enviar, chk-parecer, chk-juntos, chk-concluir). Receptor v7 de verdade em Node,
+// Checklist por turno: base comum dos testes das telas do celular (chk-enviar, chk-parecer, chk-juntos, chk-concluir, chk-parecer-t5). Receptor v7 de verdade em Node,
 // relógio controlado, dados e token fictícios, sem internet. CAPTURAS=pasta grava as telas; PARTE=nome[,nome] roda só essas; TEMPO=1 mostra a duração.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 const { receptor } = require('../receptor-sim.cjs'), H = require('../../scripts/html.cjs');
@@ -19,11 +19,12 @@ module.exports = async function rodar(nome, monta) {
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [];
-    // modo: '' normal, 'cai' (não chega), 'perde' (grava e a resposta se perde), 'preso' (só a resposta de evento falha), 'v6' (sem checklist)
+    // modo: '' normal, 'cai' (não chega), 'perde' (grava e a resposta se perde), 'preso' (só a resposta de evento falha), 'semFoto' (a foto não sobe), 'v6' (sem checklist)
     const drive = () => { const R = receptor({ TOKEN: 'grava-ficticio', PASTA_ID: 'pasta-ficticia' }, { agora: T0 }), D = { R, modo: '', pedidos: [] };
       D.rota = async r => { const q = r.request(), post = q.method() === 'POST', o = post ? JSON.parse(q.postData()) : null; if (D.modo === 'cai') return r.abort(); if (post) D.pedidos.push(o);
         if (!post) { const g = R.get(); if (D.modo === 'v6') { delete g.chk; g.v = 6; } return r.fulfill({ json: g }); }
         if (D.modo === 'preso' && /^chk(Responder|Grupo|Editar)$/.test(o.acao)) return r.abort();
+        if (D.modo === 'semFoto' && o.acao === 'chkFoto' && !o.chk.ler) return r.abort();
         if (D.foto && o.acao === 'chkFoto' && !o.chk.ler) return r.fulfill({ json: { ok: false, v: 7, erro: 'grande' } });
         const j = R.post(o); return D.modo === 'perde' && o.acao === 'chkEnviar' ? r.abort() : r.fulfill({ json: j }); };
       D.acoes = () => D.pedidos.map(o => o.acao).filter(a => /^chk/.test(a)); D.ids = () => ((R.pasta('Checklist/turno') || {}).arquivos || []).map(a => a.nome).filter(n => n !== 'indice.json').map(n => n.replace('.json', '')); D.doc = id => R.json('Checklist/turno/' + id + '.json'); return D; };

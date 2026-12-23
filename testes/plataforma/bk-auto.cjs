@@ -16,7 +16,8 @@ const ok = m => console.log('ok ' + m);
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port, erros = [], externos = [], pedidos = [];
     let modo = 'ok', versao = 1;
-    const posts = () => pedidos.filter(p => p.m === 'POST').map(p => ({ ...p, j: JSON.parse(p.corpo) }));
+    // envios: tudo o que é POST, menos a leitura do índice dos modelos do checklist, que o Linha faz sozinho (teste próprio: modelos-sozinho)
+    const posts = () => pedidos.filter(p => p.m === 'POST').map(p => ({ ...p, j: JSON.parse(p.corpo) })).filter(p => !(p.j.acao === 'ler' && p.j.sub === 'Gestao' && p.j.nome === 'indice.json'));
     const ctx = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await ctx.route(URL_RX, async r => { const q = r.request(); pedidos.push({ m: q.method(), corpo: q.postData() });

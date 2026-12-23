@@ -825,15 +825,16 @@ function contratoTurno() {
   /* o que ainda depende de conferência entre o que já foi respondido */
   const aConferir = (doc, V) => doc.lista.filter(i => confere(i) && ['ok', 'nok', 'na'].includes(V[i.id].sit) && !conferencia(doc, V[i.id], i.id)).map(i => i.id);
 
-  /* totais exclusivos: a soma, sem abertas, é o número de perguntas. Divergente com NOK conta só em nok; Center Line e avulsa de número, texto ou foto,
+  /* totais exclusivos: a soma, sem abertas, é o número de perguntas, sem contar a verificação (GMP-05), que não é resposta de ninguém: ela fica em porItem e em
+     verificado (true, false ou 'parcial') e verificadoPor (quem conferiu). Divergente com NOK conta só em nok; Center Line e avulsa de número, texto ou foto,
      em valor, não em ok. abertas = divergências a resolver, com ou sem NOK */
   function situacao(doc) {
     const V = vigentes(doc), porItem = {}, conferidas = {}, totais = { ok: 0, nok: 0, na: 0, falta: 0, divergente: 0, valor: 0, abertas: 0 }, eraNok = [];
     for (const i of doc.lista) if (confere(i)) { const c = conferencia(doc, V[i.id], i.id); if (c && V[i.id].sit !== 'divergente') conferidas[i.id] = { porId: c.porId, em: c.em, recebidoEm: c.recebidoEm }; }
     const motivada = id => doc.faltas.some(f => f.item === id), C = doc.lista.filter(confere);
-    const verificado = C.some(i => tem(conferidas, i.id)) && C.every(i => tem(conferidas, i.id) || (V[i.id].sit === 'falta' && motivada(i.id)));
+    const completa = C.some(i => tem(conferidas, i.id)) && C.every(i => tem(conferidas, i.id) || (V[i.id].sit === 'falta' && motivada(i.id)));
     for (const id of chaves(doc)) {
-      const v = V[id], s = porItem[id] = id === VERIFICACAO ? verificado ? 'ok' : 'falta' : v.sit, t = pergunta(doc, id).tipo;
+      const v = V[id], s = porItem[id] = id === VERIFICACAO ? completa ? 'ok' : 'falta' : v.sit, t = pergunta(doc, id).tipo; if (id === VERIFICACAO) continue;
       if (s === 'ok' && ['cl', 'numero', 'texto', 'foto'].includes(t)) totais.valor++; else totais[s === 'divergente' && v.temNok ? 'nok' : s]++;
       if (s === 'divergente') totais.abertas++;
       if (v.jaNok && s !== 'nok' && !(s === 'divergente' && v.temNok)) eraNok.push(id);   // houve NOK e ele não aparece na situação
@@ -841,7 +842,8 @@ function contratoTurno() {
     const chegouDepois = doc.atrasadas.map(a => Object.assign({}, a, { difere: !tem(porItem, a.item) || porItem[a.item] !== a.v || divergem(V[a.item].respostas.slice(-1).concat(a), pergunta(doc, a.item).tipo) }));
     // relógio errado é a diferença entre mandar e receber; tempo parado na fila não conta
     const relogio = []; for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) for (const x of doc[k]) if (x.enviadoEm) { const min = Math.round((Date.parse(x.recebidoEm) - Date.parse(x.enviadoEm)) / 60000); if (Math.abs(min) > 10) relogio.push({ id: x.id, porId: x.porId, aparelho: x.aparelho, min }); }
-    return { porItem, totais, chegouDepois, eraNok, conferidas, relogio };
+    const verificadoPor = unicos(Object.values(conferidas).map(c => c.porId)).sort();
+    return { porItem, totais, verificado: completa || (verificadoPor.length ? 'parcial' : false), verificadoPor, chegouDepois, eraNok, conferidas, relogio };
   }
   /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
   function podeConferir(doc, porId) {

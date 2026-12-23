@@ -159,7 +159,8 @@ test('conferência: não a própria, só o que foi visto, e correção depois a 
 
 test('GMP-05 sai da conferência completa', () => {
   let d = responderTudo(novo(), i => i === 'GMP-01' ? 'P2' : 'P1'); assert.equal(sit(d, 'GMP-05'), 'falta');
-  d = conferirTudo(d, 'P2'); assert.equal(sit(d, 'GMP-05'), 'falta'); d = conferirTudo(d, 'P1'); assert.equal(sit(d, 'GMP-05'), 'ok');
+  const ver = () => { const s = puro(R.situacao(d)); return [s.verificado, s.verificadoPor]; }, soma = () => { const { abertas, ...t } = R.situacao(d).totais; return Object.values(t).reduce((a, b) => a + b, 0); }, n = todos(d).length;
+  assert.deepEqual([ver(), soma()], [[false, []], n]); d = conferirTudo(d, 'P2'); assert.equal(sit(d, 'GMP-05'), 'falta'); assert.deepEqual([ver(), soma()], [['parcial', ['P2']], n]); d = conferirTudo(d, 'P1'); assert.equal(sit(d, 'GMP-05'), 'ok'); assert.deepEqual([ver(), soma()], [[true, ['P1', 'P2']], n], 'a verificação fica fora dos totais');
 });
 
 test('concluir: falta exige motivo, divergência e conferência seguram, linha toda é perguntada', () => {
@@ -262,7 +263,7 @@ test('totais exclusivos somam o número de perguntas em qualquer mistura', () =>
   for (let v = 0; v < 60; v++) {
     let d = novo({ avulsas: [{ id: 'av-n', texto: 'Quantos?', tipo: 'numero' }, { id: 'av-t', texto: 'Qual?', tipo: 'texto' }] }, [{ eq: 'PACKOUT', nivel: 1 }]); const L = todos(d);
     for (let k = 0; k < 25; k++) { d = certo(d, resp('P' + (1 + al(3)), L[al(L.length)], ['ok', 'nok', 'na'][al(3)], { obs: 'nota', valor: String(5 + al(2)) })); if (al(4) === 0) { const V = R.vigentes(d), i = L.find(i => V[i].sit === 'divergente'); if (i) d = certo(d, ev('resolver', 'L1', { item: i, v: 'ok', obs: 'visto', valor: '6', vistos: puro(V[i].vistos) })); } }
-    const S = R.situacao(d), t = S.totais; assert.equal(t.ok + t.nok + t.na + t.falta + t.divergente + t.valor, L.length + 1); assert.equal(t.abertas, Object.values(S.porItem).filter(x => x === 'divergente').length); assert.ok(t.nok >= Object.values(S.porItem).filter(x => x === 'nok').length);
+    const S = R.situacao(d), t = S.totais; assert.equal(t.ok + t.nok + t.na + t.falta + t.divergente + t.valor, L.length); assert.equal(t.abertas, Object.values(S.porItem).filter(x => x === 'divergente').length); assert.ok(t.nok >= Object.values(S.porItem).filter(x => x === 'nok').length);
   }
 });
 
