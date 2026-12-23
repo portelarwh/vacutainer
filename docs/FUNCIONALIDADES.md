@@ -123,7 +123,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## CAD-GRAVA-JANELA · Gravação de outra estação durante a cópia de backup · plataforma 3.2.202, Administração 3.0.25 (23/12/2026)
+## CAD-GRAVA-JANELA · Gravação de outra estação durante a cópia de backup · plataforma 3.2.204, Administração 3.0.25 (23/12/2026)
 
 - **O que era:** a Administração lia o arquivo, escrevia a cópia de backup e só depois gravava. O que outra estação gravasse durante a cópia saía do arquivo.
 - **Regra:** relê logo antes de gravar e compara o texto inteiro. Se mudou, não grava.
