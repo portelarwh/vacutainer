@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.182 e Linha 2.47.0 (23/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
+**Versão atual (main):** plataforma 3.2.184 e Linha 2.47.0 (23/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
