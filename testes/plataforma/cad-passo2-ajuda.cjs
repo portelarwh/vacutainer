@@ -60,4 +60,13 @@ async function passo1(p, P, escolhas = {}) {
 }
 // o cadastro confirmado chegou à cópia que a Linha 360° lê (vacCad)
 const cadNaLinha = (f, id, n) => f.waitForFunction(([id, n]) => ((vacCad() || {}).equipamentos || []).filter(e => e.propostaCel && e.propostaCel.id === id).length === n, [id, n], { timeout: 30000 });
-module.exports = { sha, EM, K, prop, foto, jpg, receber, arquivos, poe, baseLinha, cadastro, portal, linha, passo1, cadNaLinha };
+/* Configuração › Propostas de cadastro pelo caminho de quem usa: a aba da casca. Pôr App.tab direto no módulo não avisa a casca, e a rota que ela
+   entrega depois de o módulo ficar pronto (quadro com a aba e o período, ou a pasta que reconecta) volta para a aba dela (#aba=mapa), levando o
+   botão #cadProp. Depois da aba, o botão é procurado de novo a cada tentativa até a caixa abrir. */
+async function propostas(p, f, espera) {
+  await p.locator('main').getByText('Configuração', { exact: true }).first().click();
+  await f.waitForFunction(() => App.tab === 'config' && location.hash === '#aba=config' && !!document.getElementById('cadProp'), null, { timeout: 30000 });
+  await f.waitForFunction(() => { if (document.getElementById('cdCaixa')) return true; const b = document.getElementById('cadProp'); if (b && !b.disabled) b.click(); return !!document.getElementById('cdCaixa'); }, null, { timeout: 30000 });
+  if (espera) await f.waitForSelector(espera);
+}
+module.exports = { sha, EM, K, prop, foto, jpg, receber, arquivos, poe, baseLinha, cadastro, portal, linha, passo1, cadNaLinha, propostas };

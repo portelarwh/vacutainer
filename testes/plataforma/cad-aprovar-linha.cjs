@@ -13,7 +13,7 @@
 //     para _k, grava o nome novo, avisa e não apaga a cópia do navegador dessa foto; as conferidas saem; na 2ª vez tudo confere e arquiva.
 const assert = require('assert/strict');
 const abrirPasta = require('./pasta-ficticia.cjs');
-const { sha, K, prop, foto, jpg, receber, arquivos, poe, baseLinha, cadastro, portal, linha, passo1, cadNaLinha } = require('./cad-passo2-ajuda.cjs');
+const { sha, K, prop, foto, jpg, receber, arquivos, poe, baseLinha, cadastro, portal, linha, passo1, cadNaLinha, propostas } = require('./cad-passo2-ajuda.cjs');
 const ok = m => console.log('ok ' + m);
 const mais = (q, d) => ({ x: +(q.x + d).toFixed(2), y: +(q.y + d).toFixed(2) });
 
@@ -45,10 +45,10 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   await receber(await portal(p), PA, { [FN(1)]: J[0], [FN(2)]: J[1], [FN(3)]: J[2] });
   const r1 = await passo1(p, PA); assert.equal(r1.estado, 'gravado'); const cod = r1.prov.N1;
   f = await linha(p); await cadNaLinha(f, A, 1);
-  await f.evaluate(() => { App.tab = 'config'; render(); });
+  await p.locator('main').getByText('Configuração', { exact: true }).first().click();
+  await f.waitForFunction(() => App.tab === 'config' && !!document.getElementById('cadProp'), null, { timeout: 30000 });
   assert.match(await f.locator('#cadProp').innerText(), /Propostas de cadastro \(1\)/);
-  // a aba pode ainda redesenhar (leitura das fotos): o clique é no próprio botão, pelo handler dele
-  await f.evaluate(() => document.getElementById('cadProp').click()); await f.waitForSelector('#cdLinhas');
+  await propostas(p, f, '#cdLinhas');
   const linhaTxt = k => f.locator(`#cdLinhas tr[data-cdl="${k}"]`).innerText();
   assert.match(await linhaTxt('pos:0'), /Ponto 7[\s\S]*Pode aplicar/);
   assert.match(await linhaTxt('pos:1'), new RegExp(cod + '[\\s\\S]*N1[\\s\\S]*Pode aplicar'));
@@ -159,8 +159,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   // L7) foto trocada na pasta depois da aprovação: Arquivar e limpar
   const dest = k => cod + ' Esteira-2/' + cod + '_Esteira-2_20261115_0' + k + '.jpg';
   await poe(p, cod + ' Esteira-2', cod + '_Esteira-2_20261115_02.jpg', J[6]);   // outro computador gravou por cima da foto 2
-  await f.evaluate(() => { App.tab = 'config'; render(); document.getElementById('cadProp').click(); });
-  await f.waitForSelector(`#cdArq [data-cdarq="${K(A)}"]`);
+  await propostas(p, f, `#cdArq [data-cdarq="${K(A)}"]`);
   await f.evaluate(k => document.querySelector(`[data-cdarq="${k}"]`).click(), K(A));
   await f.waitForFunction(() => /trocada/.test(document.getElementById('cdArqRes').innerText), null, { timeout: 30000 });
   const t7 = await f.locator('#cdArqRes').innerText();
