@@ -42432,7 +42432,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     cima depois da nossa releitura. Voltam para a fila (as operações são idempotentes) e a página avisa. */
  async perdidas(base){if(!base||!this.fila)return 0;const todas=await this.fila.confirmadas(864e5);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=ordenarFila(todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem));   /* classe da fila: as confirmadas vêm do IndexedDB na ordem do qid; voltam na ordem em que foram feitas */if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
-  this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue));this.cache();return L.length},
+  this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>({...o,_conf:_c})).concat(this.queue));   /* _conf: quando foi confirmada (o prazo da espera conta daí) */this.cache();return L.length},
  /* classe da fila (#386): operação da fila que a base já registra na auditoria já foi gravada (a confirmação se perdeu: a página fechou entre a
     gravação e o IndexedDB). Sai da fila e é confirmada; aplicada de novo, voltaria atrás o que foi feito depois dela */
  jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;o.k!=='cil'&amp;&amp;ids.has(o.id));if(!J.length)return 0;   /* limpeza (cil) fora: a reaplicação dela mostra o conflito (op.conf) */
@@ -42441,11 +42441,11 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     alteração que espera um ponto criado na planta que não está na base e cujo Colocar não vem antes na fila sai da fila, sem auditoria,
     com aviso que diz o quê e por quê, quando (1) o Colocar desse ponto foi recusado nesta pasta, neste lote ou antes (registro durável,
     pontoRecusado); (2) é vínculo e um vínculo posterior do MESMO equipamento a um ponto que existe o substitui; (3) passou 24 h desde que
-    foi feita (a janela do R-01, em que quem criou o ponto o traria de volta). Antes disso, a pessoa vê o selo e pode descartar já
+    foi feita, ou, se voltou pelo R-01, desde que foi confirmada (a janela do R-01, em que quem criou o ponto o traria de volta). Antes disso, a pessoa vê o selo e pode descartar já
     ("Descartar as que esperam o ponto", com lista e confirmação). */
  esperaSaida(base){const W=esperaPonto(base,this.queue);if(!W.size)return 0;const rec=pontosRecusados(this.origem),agora=Date.now(),fora=new Map();
   for(const o of W){const id=String(pontoAlvo(o)),i=this.queue.indexOf(o);
-   const motivo=rec[id]?'recusado':o.k==='vinculo'&amp;&amp;this.queue.slice(i+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===String(o.cod)&amp;&amp;!pontoNaoNasceu(base,x))?'substituido':agora-Date.parse(o.em||0)>=864e5?'prazo':null;
+   const motivo=rec[id]?'recusado':o.k==='vinculo'&amp;&amp;this.queue.slice(i+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===String(o.cod)&amp;&amp;!pontoNaoNasceu(base,x))?'substituido':agora-Math.max(Date.parse(o.em||0)||0,+o._conf||0)>=864e5?'prazo':null;
    if(motivo)fora.set(o,motivo)}
   return this.descartarEspera(fora)},
  descartarEspera(fora){if(!fora.size)return 0;const rec=App.recusados||(App.recusados=new Set()),G=new Map();
@@ -42458,10 +42458,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   return fora.size},
  /* o botão do selo "aguardando o ponto voltar": lista o que espera e descarta só isso, com confirmação */
  descartarAsQueEsperam(){const W=[...esperaPonto(this.data,this.queue)];if(!W.length)return;
-  const L=W.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)).join('\n');
-  if(!confirm(`Descartar ${W.length>1?'as '+W.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.`))return;
-  this.descartarEspera(new Map(W.map(o=>[o,'manual'])));this.lastErr='';topo();render();this.save()},
- commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+  /* contrato 8: cada um descarta as suas (comparação pelo ID); as de outra pessoa pedem "configurar"; a confirmação mostra o autor (nome atual) */
+  const pode=fmPode('configurar'),D=pode?W:W.filter(opMinha),F=W.filter(o=>!D.includes(o)),autor=o=>vacPessoa.nome(o.porId,o.por)||'pessoa não identificada',
+   nomes=L=>[...new Set(L.map(autor))].join(', ');
+  if(!D.length)return toast(`${F.length>1?'As '+F.length+' alterações que esperam o ponto são':'A alteração que espera o ponto é'} de ${nomes(F)}: descartar a de outra pessoa exige permissão para configurar a Linha 360°.`,1);
+  const L=D.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)+' (de '+autor(o)+')').join('\n');
+  if(!confirm(`Descartar ${D.length>1?'as '+D.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.${F.length?`\n\n${F.length>1?F.length+' alterações':'1 alteração'} de ${nomes(F)} ${F.length>1?'ficam':'fica'} na fila: descartar a de outra pessoa exige permissão para configurar.`:''}`))return;
+  this.descartarEspera(new Map(D.map(o=>[o,'manual'])));if(!F.length)this.lastErr='';topo();render();this.save()},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -42533,7 +42537,10 @@ function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m|
  if(S.saving)return;
  const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
- el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')+vacRecuperacaoBotao(S)}
+ el.innerHTML=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')
+  /* a casca esconde o cabeçalho (#stBase): o botão do selo "aguardando o ponto voltar" fica também aqui */
+  +(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA?`<p><button class="b sm" id="l3DescEspera" title="${esc(PONTO_ESPERA_DICA)}">Descartar as que esperam o ponto</button></p>`:'')+vacRecuperacaoBotao(S);
+ const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
 function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -43139,6 +43146,8 @@ function seqFila(){const u=+LS.get('linha.seq',0)||0,v=Math.max(Date.now()*1000,
 function pontosRecusados(origem){const m=LS.get('linha.pontosRecusados',{})||{};return m[origem||'']||{}}
 function pontoRecusado(origem,ids){if(!ids||!ids.length)return;const m=LS.get('linha.pontosRecusados',{})||{},o=m[origem||'']||{},lim=Date.now()-7*864e5;
  for(const id of ids)o[String(id)]=new Date().toISOString();for(const k of Object.keys(o))if(Date.parse(o[k])<lim)delete o[k];m[origem||'']=o;LS.set('linha.pontosRecusados',m)}
+/* a alteração é de quem está na sessão: pelo ID gravado com ela (sem ID, não é ligada a ninguém pelo nome) */
+const opMinha=o=>{const id=vacPessoa.eu().id;return!!id&amp;&amp;(String(o.porId||'')===String(id)||String((o.it&amp;&amp;o.it.porId)||'')===String(id))};
 const rotuloAusente=(D,id)=>{const p=((D&amp;&amp;D.pontos)||[]).find(x=>String(x.id)===String(id));return p&amp;&amp;p.numero?'Ponto '+p.numero:'ponto novo '+id};
 const motivoEspera=Q=>(Q||[]).some(sobreEspera)?SOBRE_ESPERA:PONTO_ESPERA;
 function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).size;if(n&amp;&amp;App.sobreEsperaN!==n){const m=motivoEspera(Store.queue);toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${m}.${m===PONTO_ESPERA?' '+PONTO_ESPERA_DICA:''}`,1)};App.sobreEsperaN=n}
@@ -69184,8 +69193,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "76268ecb4b4209b574b0663e523abd6b2a1a2315c3a40dac5aff26f6626e8d26",
-      "bytes": 1647899
+      "sha256": "5ba7dcad13aeb8e7b654acf31aa11902dcc55c37d2b6c55cce874e5d4b274c66",
+      "bytes": 1649528
     },
     {
       "id": "projetos",
@@ -69205,7 +69214,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8ae42655722c0dd8a127c966ca94ef8a784c3929836401059f3c086d42d9eb8e",
+  "enginesSha256": "13e24c4e4aa5469e8b33ea98ec32724e8e4893668565b67e9f745b0cefe6ab5a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
