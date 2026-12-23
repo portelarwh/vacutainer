@@ -10,7 +10,8 @@ const SO = process.env.LINHA_SOBRE_SO;   /* só uma parte (depuração): demonst
 const faz = p => !SO || SO === p;
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 const ok = m => console.log('ok ' + m);
-const DEJAVU = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
+/* na janela, não no documento: sob carga o script roda no documento em branco do quadro, que é trocado em seguida */
+const DEJAVU = () => window.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
 
 /* comuns às partes */
 const menu = (page, nome) => page.locator('nav[aria-label="Navegação principal"] button[aria-label="' + nome + '"]').click();

@@ -12,7 +12,8 @@ const HTML = process.env.EQ_MAPA_HTML ? path.resolve(process.env.EQ_MAPA_HTML) :
 const html = fs.readFileSync(HTML);
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 const ok = m => console.log('ok ' + m);
-const DEJAVU = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
+/* na janela, não no documento: sob carga o script roda no documento em branco do quadro, que é trocado em seguida */
+const DEJAVU = () => window.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
 const menu = (page, nome) => page.locator('nav[aria-label="Navegação principal"] button[aria-label="' + nome + '"]').click();
 const aberta = (f, cod) => f.waitForFunction(c => typeof App !== 'undefined' && App.sobre === c && !!document.querySelector('#l3Sobre'), cod, { timeout: 20000 });
 const fechada = page => page.waitForFunction(() => !document.querySelector('.module-sobre') && !window.vacAppHost.sobre(), null, { timeout: 10000 });
