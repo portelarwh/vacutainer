@@ -5,7 +5,9 @@
 // 360x640 com DejaVu (condição 6). Demonstração e pasta fictícia (OPFS); dados fictícios; sem internet.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs');
-const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
+const SO = process.env.LINHA_SOBRE_SO;   /* só uma parte (depuração): demonstracao, plano, pequena, vista, sem, pasta ou versao */
+const faz = p => !SO || SO === p;
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 const ok = m => console.log('ok ' + m);
 const DEJAVU = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
@@ -32,6 +34,7 @@ const noQuadro = async (page, f, p) => { const r = await page.locator('.module-s
 async function demonstracao(browser, base) {
   const erros = [], externos = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  if (process.env.LINHA_SOBRE_DEJAVU) await ctx.addInitScript(DEJAVU);   /* rodada final: a demonstração também passa com a fonte DejaVu */
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
   const page = await ctx.newPage(); page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
   await page.goto(base + '/?demo=1#/linha');
@@ -251,6 +254,18 @@ async function demonstracao(browser, base) {
   assert.deepEqual(await conta(), ref, '10 ciclos: histórico, ouvintes e janelas estáveis');
   ok('I 10 ciclos sem acumular histórico, ouvinte nem janela no quadro');
 
+  // O · código com & (rodada final, E1): com TQ e TQ&2 no cadastro, a rota de TQ&2 abre TQ&2 e o Colocar no mapa grava em TQ&2
+  await f.evaluate(() => { vacCad().equipamentos.push({ codigo: 'TQ', nome: 'Fictício T', ativo: true }, { codigo: 'TQ&2', nome: 'Fictício T e 2', ativo: true }); });
+  assert.equal(await sobrepor(page, 'foco=' + encodeURIComponent('TQ&2') + '&sobre=1'), true);
+  await f.waitForFunction(() => typeof App !== 'undefined' && !!App.sobre && !!document.querySelector('#l3Sobre'), null, { timeout: 20000 });
+  assert.equal(await f.evaluate(() => App.sobre), 'TQ&2', 'a rota abre o código com &, não o TQ');
+  await f.click('[data-sobre-colocar]');
+  { const alvo = await noQuadro(page, f, await vazio(f)); await page.mouse.click(alvo.x, alvo.y); }
+  await f.waitForFunction(() => !!pontoDoEq('TQ&2'), null, { timeout: 10000 });
+  assert.equal(await f.evaluate(() => pontoDoEq('TQ')), null, 'nada gravado no TQ');
+  await fecharBotao(page); await fechada(page);
+  ok('O código com &: a rota abre o código certo e o Colocar no mapa grava nele');
+
   assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet');
   await ctx.close();
 }
@@ -286,6 +301,53 @@ async function rolagemPlano(browser, base) {
   assert.deepEqual(await f.evaluate(() => [App.sobre, App.tab, !!document.querySelector('#cilPlForm'), document.querySelector('#cilPlPes').value, document.querySelector('#cilPlTempo').value]), [null, 'cil', true, '2', '45'], 'o plano volta com a aba e o digitado');
   ok('N Linha 360° já visitada: abrir, mexer, fechar e redesenhar escondida não movem a janela (240); Plano do dia volta com o digitado');
   assert.deepEqual(erros, []); await ctx.close();
+}
+
+// P · rodada final (E2): o ponto focado fica à vista ao abrir, depois de Mover ponto e depois de arrastar; um redesenho (fotos que chegam,
+// outra estação) não puxa a planta depois que a pessoa rolou. 1366x768, 1024x768, 390x844 e 360x640, DejaVu, 3 fotos no equipamento.
+async function vista(browser, base) {
+  for (const [w, h] of [[1366, 768], [1024, 768], [390, 844], [360, 640]]) {
+    const erros = [], ctx = await browser.newContext({ viewport: { width: w, height: h } }); await ctx.addInitScript(DEJAVU);
+    const page = await ctx.newPage(); page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
+    await page.goto(base + '/?demo=1#/linha');
+    const f = await quadro(page, LINHA); await f.waitForSelector('#ficha');
+    await f.evaluate(async () => {
+      const c = JSON.parse(JSON.stringify(vacCad())), eq = (codigo, nome) => ({ codigo, nome, tipo: 'equipamento', ativo: true });
+      c.equipamentos = [eq('EQ02', 'Talha fictícia'), eq('EQ06', 'Forno fictício')]; vacDemo.salvar('cad', c);
+      for (const p of pontos()) Store.commit({ k: 'ponto', it: { id: p.id, equipamentos: [] } }, { silencio: true });
+      for (const [cod, ponto] of [['EQ02', '7'], ['EQ06', '2']]) Store.commit({ k: 'vinculo', cod, ponto, base: [] }, { silencio: true });
+      await lerFotos(true); const it = Fotos.r.itens.map(i => i.caminho);
+      it.slice(0, 6).forEach((a, i) => Store.commit({ k: 'fotoDono', it: { id: a, arq: a, eq: i < 3 ? 'EQ02' : 'EQ06' } }, { silencio: true }));
+      ir('mapa');
+    });
+    await page.evaluate(() => { location.hash = '#/equip'; }); await quadro(page, EQUIP);   /* no celular o menu fica recolhido */
+    const fl = async () => (await page.locator('.module-sobre iframe[title="' + LINHA + '"]').elementHandle({ timeout: 60000 })).contentFrame();
+    const visto = g => g.evaluate(() => { const vp = document.querySelector('.l3-vp'), pin = document.querySelector('#cv [data-pin="' + sobrePonto() + '"]'), r = vp.getBoundingClientRect(), q = pin.getBoundingClientRect(),
+      x = q.left + q.width / 2, y = q.top + q.height / 2, top = Math.max(r.top, 0), bot = Math.min(r.bottom, innerHeight); return { ok: x >= r.left && x <= r.right && y >= top && y <= bot, y: Math.round(y), top: Math.round(top), bot: Math.round(bot), vpH: Math.round(r.height), ih: innerHeight }; });
+    for (const cod of ['EQ02', 'EQ06']) {
+      await sobrepor(page, 'foco=' + cod + '&sobre=1'); const g = await fl(); await aberta(g, cod);
+      await g.waitForFunction(() => document.querySelectorAll('[data-sobre-foto]').length === 3, null, { timeout: 20000 }); await page.waitForTimeout(600);
+      const a = await visto(g); assert.ok(a.ok, w + 'x' + h + ' ' + cod + ': ponto à vista ao abrir ' + JSON.stringify(a));
+      await g.evaluate(() => document.querySelector('[data-sobre-mover]').click()); await page.waitForTimeout(300);
+      const m = await visto(g); assert.ok(m.ok, w + 'x' + h + ' ' + cod + ': ponto à vista depois de Mover ponto ' + JSON.stringify(m));
+      const b = await g.locator('#cv [data-pin="' + await g.evaluate(() => sobrePonto()) + '"]').boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 12, b.y + b.height / 2 + 8, { steps: 4 }); await page.mouse.up();
+      await page.waitForTimeout(500);
+      const d = await visto(g); assert.ok(d.ok, w + 'x' + h + ' ' + cod + ': ponto à vista depois de arrastar ' + JSON.stringify(d));
+      // a pessoa rola a planta; um redesenho não puxa de volta
+      const vb = await g.evaluate(() => { const r = document.querySelector('.l3-vp').getBoundingClientRect(); return { x: r.left + r.width / 2, y: Math.max(r.top, 0) + 20 }; }), fr = await page.locator('.module-sobre iframe').boundingBox();
+      await page.mouse.move(fr.x + vb.x, fr.y + vb.y); await page.mouse.wheel(0, 60);
+      const rol = () => g.evaluate(() => [document.querySelector('.l3-vp').scrollTop, scrollY]);
+      let r0 = await rol(); for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const r = await rol(); if (r[0] === r0[0] && r[1] === r0[1]) break; r0 = r; }   /* a rolagem suave terminou */
+      await g.evaluate(() => render());
+      await page.waitForTimeout(300);
+      assert.deepEqual(await g.evaluate(() => [document.querySelector('.l3-vp').scrollTop, scrollY]), r0, w + 'x' + h + ' ' + cod + ': redesenho depois de a pessoa rolar não puxa a planta');
+      await fecharBotao(page); await fechada(page);
+    }
+    assert.deepEqual(erros, []);
+    ok('P ' + w + 'x' + h + ' com DejaVu e 3 fotos: o ponto fica à vista ao abrir, depois de Mover ponto e de arrastar; redesenho não puxa depois de rolar');
+    await ctx.close();
+  }
 }
 
 // J · 360x640 com DejaVu: faixa e janela da foto cabem; botões com 44 px
@@ -386,14 +448,22 @@ async function pasta() {
     await A.f.evaluate(async () => { Store.escrever = window.__esc; await Store.save(); }); await quieto(A.f);
     assert.equal((await ler(A.p)).pontos.filter(p => (p.equipamentos || []).map(String).includes(Z)).length, 1, 'gravado depois');
     ok('L4 falha de gravação: avisa, fica pendente, fechar não perde a fila e grava depois');
-    // permissão conferida também na aplicação da fila
-    const antes = JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX));
-    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, viaSobre: 1 }, { silencio: true }); clearTimeout(Store.t); window.__pode = window.vacPodeAqui; /* só sem "configurar": sem nenhuma gravação, a fila da limpeza (CIL-08) espera quem pode */ window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn);
-      window.__avisos = []; await Store.save(); window.vacPodeAqui = window.__pode; }, PX);
-    assert.equal(JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX)), antes, 'a base não muda');
-    assert.equal(await A.f.evaluate(() => Store.queue.length), 0);
-    assert.match(await avisos(A.f), /não permite/);
-    ok('L5 sem configurar na hora de gravar: a fila recusa e avisa');
+    // permissão conferida também na aplicação da fila (rodada final, E3): sem "configurar", o Mover ponto ESPERA na fila quem pode; o resto grava;
+    // a auditoria não registra o que não valeu; com "configurar", grava
+    const antes = JSON.stringify((await ler(A.p)).pontos.find(p => p.id === PX)), aud0 = (await ler(A.p)).auditoria.length;
+    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 77, y: 77 }, viaSobre: 1 }, { silencio: true }); Store.commit({ k: 'ponto', it: { id, nome: 'Renomeado na espera' } }, { silencio: true }); clearTimeout(Store.t); window.__pode = window.vacPodeAqui; window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn);
+      window.__avisos = []; await Store.save(); }, PX);
+    const b1 = await ler(A.p), q1 = b1.pontos.find(p => p.id === PX);
+    assert.deepEqual([q1.x, q1.y], [JSON.parse(antes).x, JSON.parse(antes).y], 'o Mover ponto não entra sem configurar');
+    assert.equal(q1.nome, 'Renomeado na espera', 'o resto da fila grava');
+    assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && /77/.test(JSON.stringify(a))) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
+    assert.deepEqual(await A.f.evaluate(() => Store.queue.map(o => [o.k, o.it.x, !!o.viaSobre])), [['ponto', 77, true]], 'o Mover ponto continua na fila');
+    assert.match(await avisos(A.f), /aguardando/); assert.doesNotMatch(await avisos(A.f), /não permite/);
+    await A.f.evaluate(async () => { await Store.save(); }); assert.equal(await A.f.evaluate(() => Store.queue.length), 1, 'outra gravação sem configurar: continua esperando');
+    await A.f.evaluate(async () => { window.vacPodeAqui = window.__pode; await Store.save(); });
+    const p2 = (await ler(A.p)).pontos.find(p => p.id === PX);
+    assert.deepEqual([p2.x, p2.y, await A.f.evaluate(() => Store.queue.length)], [77, 77, 0], 'quem pode configurar grava o que esperava');
+    ok('L5 sem configurar na hora de gravar: o Mover ponto espera na fila (aviso), o resto grava, a auditoria só registra o que valeu; com configurar, grava');
     assert.deepEqual(A.erros.concat(B.erros), []);
   });
 }
@@ -421,13 +491,12 @@ async function versao(tipo) {
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port;
-    await demonstracao(browser, base);
-    await rolagemPlano(browser, base);
-    await telaPequena(browser, base);
-    await semPastaConectada(browser, base);
+    if (faz('demonstracao')) await demonstracao(browser, base);
+    if (faz('plano')) await rolagemPlano(browser, base);
+    if (faz('pequena')) await telaPequena(browser, base);
+    if (faz('vista')) await vista(browser, base);
+    if (faz('sem')) await semPastaConectada(browser, base);
   } finally { if (browser) await browser.close(); srv.close(); }
-  await pasta();
-  await versao('nova');
-  await versao('anterior');
-  await versao('sem');
+  if (faz('pasta')) await pasta();
+  if (faz('versao')) { await versao('nova'); await versao('anterior'); await versao('sem'); }
 })().catch(e => { console.error(e); process.exit(1); });

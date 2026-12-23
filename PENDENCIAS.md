@@ -144,7 +144,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Limites da entrega 4:**
   - Sem a API Navigation (navegador que não seja Chrome ou Edge), reabrir o Mapa logo depois de fechar pode deixar um passo a mais no Voltar.
   - Entrar ou sair da sessão não fecha o Mapa (igual à página normal).
-  - Ctrl+P com o Mapa aberto imprime a página de baixo.
+  - Ctrl+P com o Mapa aberto imprime a página de baixo (a ficha sai sem o botão Mapa, a galeria e o caminho, como antes desta entrega).
   - Voltar de mais de um passo (menu do Voltar) com o Mapa aberto não é seguido.
   - As miniaturas da galeria são lidas de novo, com um piscar curto, quando a janela volta ao foco.
   - Depois de uma gravação lenta, o aviso do "Colocar no mapa" aparece na Linha 360° já fechada.
@@ -152,6 +152,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Em 360x640, a janela da foto cabe na tela com o Mapa aberto; na página normal da Linha 360° continua abaixo da dobra (limite da entrega 3, acima).
   - Logo depois de conectar a pasta, uma aba aberta por dentro de um módulo pode voltar à aba escolhida no topo (a casca reentrega a rota ao saber da conexão). Vem de antes desta entrega.
   - Depois de recarregar a página (F5) com o Mapa aberto, o primeiro Voltar não muda nada.
+  - F5 na ficha do Equipamentos (com ou sem o Mapa aberto) volta ao primeiro equipamento da lista: o equipamento escolhido não fica no endereço. Vem de antes desta entrega.
+  - Alvos de toque antigos da Linha 360° (fora da faixa do Mapa) com menos de 44 px.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

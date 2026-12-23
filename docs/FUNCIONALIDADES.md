@@ -100,18 +100,18 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 
 Entrega 4 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 4.
 
-- **Botão Mapa:** na ficha e na gaveta do Equipamentos, no lugar de "Ver na planta". Abre a Linha 360° por cima do Equipamentos, focada no equipamento. Vale também para equipamento sem local. Fora da plataforma, é um link para a Linha 360°.
+- **Botão Mapa:** na ficha e na gaveta do Equipamentos, no lugar do "Ver na planta" do equipamento (o "Ver na planta ›" da camada ITP continua na linha do período). Abre a Linha 360° por cima do Equipamentos, focada no equipamento. Vale também para equipamento sem local. Fora da plataforma, é um link para a Linha 360°.
 - **Por cima:** a casca usa o quadro da Linha 360° que já existe (um quadro por módulo). O Equipamentos fica embaixo, parado. A barra tem o título e **Fechar** (44 px). O foco fica dentro da sobreposição.
 - **Fechar:** pelo botão, Esc, Voltar do navegador, outro módulo ou troca de pasta. A ficha volta no mesmo ponto: aba, equipamento, seção, rolagem, texto digitado e cursor. O foco volta ao botão que abriu. O período da casca e a aba não mudam. Abrir e fechar várias vezes não acumula histórico.
 - **Esc:** um passo por vez. Primeiro fecha o que está aberto na Linha 360° (janela da foto, seletor, menu, banco, busca). Depois fecha a sobreposição.
-- **Na Linha 360°:** faixa com código, nome, caminho na árvore e local. O ponto fica selecionado e enquadrado; sem local, nenhum ponto fica marcado. Os links que saem da Linha 360° ficam escondidos. Formulário, checklist ou plano em preenchimento não se perdem: aba, filtro e digitado voltam ao fechar.
-- **Mover ponto e Colocar no mapa:** só com `configurar`; sem ela, só consulta. Gravam pela fila da Linha 360° (`viaSobre:1`), conferida de novo ao aplicar a fila. Clique duplo cria um ponto só. Duas estações colocando o mesmo equipamento: um ponto só, com aviso na outra. Antes da confirmação, "aguardando gravação".
+- **Na Linha 360°:** faixa com código, nome, caminho na árvore e local. O local tem o mesmo texto da ficha. O ponto fica selecionado e à vista ao abrir, depois de Mover ponto e depois de arrastar; um redesenho não puxa a planta depois que a pessoa rolou. Sem local, nenhum ponto fica marcado. Os links que saem da Linha 360° ficam escondidos. Formulário, checklist ou plano em preenchimento não se perdem: aba, filtro e digitado voltam ao fechar.
+- **Mover ponto e Colocar no mapa:** só com `configurar`; sem ela, só consulta. Gravam pela fila da Linha 360° (`viaSobre:1`). Na hora de gravar, quem não pode configurar grava o resto da fila e essas operações esperam na fila quem pode, com aviso (como a CIL-08); a auditoria só registra o que valeu. Clique duplo cria um ponto só. Duas estações colocando o mesmo equipamento: um ponto só, com aviso na outra. Antes da confirmação, "aguardando gravação".
 - **Fotos na Linha 360°:** as do equipamento e, com a chave, as dos filhos. Clicar amplia. **Localizar na planta** enquadra a foto.
 - **Na ficha:** caminho na árvore (pelo pai do cadastro) e local: "Ponto N · nome", "dentro de <pai>", "sugerido" ou "sem local no mapa". Galeria com a capa do cadastro e as fotos do export, 12 por vez, com **Mostrar todas** e **Incluir filhos**. Uma foto da galeria abre o Mapa nela.
 - **Ausência não é zero:** export da Linha 360° ausente ou de versão anterior: "Mapa indisponível", nunca "sem local". Pasta de fotos não lida: "pasta não lida", sem contagem. O Mapa abre mesmo assim; a Linha 360° diz o motivo dela e fecha.
 - **Gravação pendente:** a ficha só mostra o local novo depois que a Linha 360° confirma a gravação.
 - **Bases e exports:** nenhum muda. `exportsVersion` continua 1. `vacImagens` passou do motor da Linha 360° para comum/bases, sem mudar o código.
-- **Marca do modo sobre:** `viaSobre:1` não se confunde com o `op.sobre` da limpeza (CIL-08). Operação guardada na fila com a marca antiga (`sobre:1`) vale como `viaSobre`, com as mesmas regras.
+- **Marca do modo sobre:** `viaSobre:1` não se confunde com o `op.sobre` da limpeza (CIL-08). Operação guardada na fila com a marca antiga (`sobre:1`) vale como `viaSobre`, com as mesmas regras. Código com `&` ou `%` chega inteiro à Linha 360°.
 - **Limites:** em [PENDENCIAS](../PENDENCIAS.md) › Árvore de equipamentos › Limites da entrega 4.
 - **Testes:** `casca-sobre`, `casca-sobre-periodo`, `linha-sobre`, `linha-sobre-colisao`, `equip-mapa` (com o tempo de abertura medido contra a main), `equip-planta`.
 

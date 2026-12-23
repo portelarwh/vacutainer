@@ -3,9 +3,9 @@
 //  a) o Líder (sem "configurar") muda o dia de uma limpeza que outra pessoa já tinha mudado; a 1ª gravação falha (arquivo em uso) e a
 //     operação fica na fila com op.sobre da limpeza; a nova tentativa grava a mudança (não é recusada como "modo sobre"), com a Linha 360°
 //     na página normal e com ela aberta por cima do Equipamentos (modo sobre);
-//  b) fila guardada antes da troca de nome (operação do modo sobre com sobre:1, número): vale como viaSobre. Sem "configurar", é recusada
-//     uma vez, com um aviso só, e o resto da fila grava; com "configurar", grava; o "Colocar no mapa" antigo não cria um segundo ponto
-//     quando o equipamento já tem um. A fila não trava.
+//  b) fila guardada antes da troca de nome (operação do modo sobre com sobre:1, número): vale como viaSobre. Sem "configurar", espera na
+//     fila quem pode (rodada final, E3), com um aviso, e o resto da fila grava; com "configurar", grava; o "Colocar no mapa" antigo não cria
+//     um segundo ponto quando o equipamento já tem um. A fila não trava.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const conectar = require('./conectar-pasta.cjs'), quadro = require('./quadro-pronto.cjs');
 const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'), 'utf8');
@@ -46,12 +46,14 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       for (const [i, modo] of [[0, 'página normal'], [1, 'modo sobre']]) {
         /* Processo Fictício já tinha escolhido 12/12 (antes): a mudança do Líder passa por cima, com aviso (op.sobre da limpeza) */
         await outra(pg, mov, [K[i], '2026-12-12', '2026-12-09T16:59:00.000Z']);
-        await f.evaluate(() => { window.__esc = Store.escrever; let n = 0; Store.escrever = async function (obj, dir, nome) { if (!dir && !nome && !n++) throw new Error('arquivo em uso'); return window.__esc.apply(this, arguments); }; });
+        /* a base fica "em uso" até o teste soltar: no modo sobre, só depois de a sobreposição abrir (uma nova tentativa automática no meio, ao trocar
+           de página, gravaria antes e a fila chegaria vazia ao modo sobre) */
+        await f.evaluate(() => { window.__esc = Store.escrever; window.__emUso = true; Store.escrever = async function (obj, dir, nome) { if (!dir && !nome && window.__emUso) throw new Error('arquivo em uso'); return window.__esc.apply(this, arguments); }; });
         assert.equal(await f.evaluate(k => cilMover(k, '2026-12-11'), K[i]), true);
         await f.waitForFunction(() => !Store.saving && /arquivo em uso/.test(Store.lastErr || ''), null, { timeout: 20000 });
         const op = await f.evaluate(() => { const o = Store.queue.find(cilOpMover); return o && { sobre: o.sobre, viaSobre: o.viaSobre }; });
         assert.ok(op && op.sobre && op.sobre.por === 'Processo Fictício' && !op.viaSobre, 'a operação ficou na fila com op.sobre da limpeza: ' + JSON.stringify(op));
-        await f.evaluate(() => { Store.escrever = window.__esc; }); await avisos(f);
+        if (modo === 'página normal') await f.evaluate(() => { window.__emUso = false; }); await avisos(f);
         let fl = f;
         if (modo === 'modo sobre') {
           await pg.evaluate(() => { location.hash = '#/equip'; }); const fe = await quadro(pg, EQUIP); await fe.waitForFunction(() => typeof App !== 'undefined' && typeof render === 'function', null, { timeout: 60000 });
@@ -59,7 +61,9 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
           fl = await (await pg.locator('.module-sobre iframe[title="' + LINHA + '"]').elementHandle({ timeout: 30000 })).contentFrame();
           await fl.waitForFunction(() => App.sobre === 'EQ03' && !!document.querySelector('#l3Sobre'), null, { timeout: 20000 });
           assert.equal(await fl.evaluate(() => Store.queue.filter(cilOpMover).length), 1, 'mesmo quadro, mesma fila');
+          await fl.evaluate(() => { window.__emUso = false; });
         }
+        await f.evaluate(() => { Store.escrever = window.__esc; });
         await fl.evaluate(() => Store.save()); await quieto(fl);
         const b = await ler(pg), m = b.cil.movidas.filter(x => x.id === K[i]);
         assert.deepEqual(m.map(x => [x.dia, x.porId]), [['2026-12-11', '9201']], modo + ': a mudança do Líder foi gravada');
@@ -82,16 +86,23 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       assert.deepEqual(await f.evaluate(() => [fmPode('configurar'), cilGrava()]), [false, true], 'Técnico: grava, sem configurar');
       const b0 = await ler(pg), p2 = b0.pontos.find(p => p.id === '2'), p1 = b0.pontos.find(p => p.id === '1');
       assert.ok(await injeta(f, [{ k: 'ponto', it: { id: '2', x: 11, y: 22 }, sobre: 1 }, { k: 'ponto', it: { id: '1', nome: 'Nome do Técnico' } }]), 'fila durável com sobre:1');
-      await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      const aud0 = b0.auditoria.length;
+      const espera = async () => { await f.waitForFunction(() => !Store.saving && Store.queue.length === 1 && /esperam/.test(Store.lastErr || ''), null, { timeout: 20000 }); };
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await espera();
       const b = await ler(pg);
-      assert.deepEqual([b.pontos.find(p => p.id === '2').x, b.pontos.find(p => p.id === '2').y], [p2.x, p2.y], 'sem configurar, o mover antigo do modo sobre é recusado');
+      assert.deepEqual([b.pontos.find(p => p.id === '2').x, b.pontos.find(p => p.id === '2').y], [p2.x, p2.y], 'sem configurar, o mover antigo do modo sobre não entra');
       assert.equal(b.pontos.find(p => p.id === '1').nome, 'Nome do Técnico', 'o resto da fila grava'); assert.notEqual(p1.nome, 'Nome do Técnico');
-      await f.waitForFunction(() => /Seu perfil não permite/.test(document.querySelector('#toasts').textContent), null, { timeout: 8000 });
-      const av = await avisos(f); assert.equal(av.filter(t => /Seu perfil não permite/.test(t)).length, 1, 'um aviso só: ' + av.join(' | '));
-      await pg.reload(); f = await linha(pg, base + '#/linha'); await pg.waitForTimeout(1500);
-      assert.equal(await f.evaluate(() => Store.queue.length), 0, 'recusada uma vez: não volta à fila');
-      assert.equal((await avisos(f)).filter(t => /Seu perfil não permite/.test(t)).length, 0, 'nem o aviso');
-      ok('b sem configurar: a operação antiga do modo sobre (sobre:1) é recusada uma vez, com um aviso; o resto da fila grava');
+      { const A = b.auditoria.slice(aud0); assert.ok(A.some(a => a.k === 'ponto' && String(a.ref) === '1') && !A.some(a => a.k === 'ponto' && String(a.ref) === '2'), 'a auditoria registra só o que valeu: ' + JSON.stringify(A)); }
+      assert.deepEqual(await f.evaluate(() => Store.queue.map(o => [o.k, o.it.id, o.viaSobre, o.sobre])), [['ponto', '2', 1, undefined]], 'o mover espera na fila (marca antiga vira viaSobre)');
+      await f.waitForFunction(() => /aguardando/.test(document.querySelector('#toasts').textContent), null, { timeout: 8000 });
+      const av = await avisos(f); assert.equal(av.filter(t => /aguardando/.test(t)).length, 1, 'um aviso só: ' + av.join(' | ')); assert.ok(!av.some(t => /Seu perfil não permite/.test(t)), 'não é recusa');
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await espera();
+      assert.equal(await f.evaluate(() => Store.queue.length), 1, 'continua esperando depois de recarregar');
+      // quem pode configurar entra no mesmo navegador: o que esperava grava
+      await entrar(pg, 'PROC'); await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
+      const b2 = await ler(pg), q2 = b2.pontos.find(p => p.id === '2');
+      assert.deepEqual([q2.x, q2.y], [11, 22], 'com configurar, o mover que esperava grava');
+      ok('b sem configurar: a operação antiga do modo sobre (sobre:1) espera na fila, com um aviso; o resto da fila grava e a auditoria só registra o que valeu; quem pode configurar grava depois');
       await c.close();
     }
     {

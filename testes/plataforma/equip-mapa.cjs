@@ -76,6 +76,12 @@ async function demonstracao(browser, base) {
   await fe.evaluate(() => { App.eq = 'EQ04'; render(); });
   assert.equal(await fe.locator('.ficha button[data-mapa="EQ04"][data-mapa-de="ficha"]').count(), 1, 'ficha de equipamento sem local também tem Mapa');
   assert.match(await regiao(fe), /sem local no mapa/);
+  /* rodada final (E4): no papel, a ficha fica como na main: sem o botão Mapa, a galeria, o caminho e o local */
+  await fe.evaluate(() => { App.eq = 'EQ02'; App.fsub = 'visao'; render(); }); await fe.locator('#eqGal').waitFor();
+  await page.emulateMedia({ media: 'print' });
+  const imp = await fe.evaluate(() => ['.ficha [data-mapa]', '#eqGal', '[data-eqmapa]'].map(q => [q, [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).length]));
+  await page.emulateMedia({ media: 'screen' });
+  assert.deepEqual(imp, [['.ficha [data-mapa]', 0], ['#eqGal', 0], ['[data-eqmapa]', 0]], 'na impressão: sem Mapa, galeria nem caminho');
   ok('A botão Mapa na gaveta e na ficha (com e sem local); "Ver na planta" do equipamento saiu das duas; o da camada ITP fica na ficha');
 
   // B · caminho na árvore (pai do cadastro); sem pai, só o próprio; local pelo export

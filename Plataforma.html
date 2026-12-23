@@ -39645,6 +39645,8 @@ table.t tr.on td{background:var(--accent-soft)}
 @media(max-width:1100px){.lay.comdet{grid-template-columns:minmax(0,1fr)}.det{position:static;max-height:none}.lay.comdet .det{order:-1}}
 @media(max-width:600px){.quadro{grid-template-columns:repeat(4,minmax(230px,1fr))}.barra>*{flex:1 1 140px}.barra .seg{flex:1 1 100%}.barra .seg button{flex:1}}
 @media print{.barra,.det .row input,.det .row button,.vpage .vacts{display:none!important}}
+/* Entrega 4 (rodada final): no papel a ficha fica como antes, sem o botão Mapa, a galeria e o caminho com o local */
+@media print{.ficha [data-mapa],#eqGal,[data-eqmapa]{display:none!important}}
 .sq-resp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--sp-12,12px);margin:var(--sp-12,12px) 0}.sq-c{display:flex;flex-direction:column;gap:6px;padding:var(--sp-12,12px);background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
 .sq-c .rt{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.sq-c p{margin:0;font-size:13.5px;color:var(--muted)}.sq-c p b{color:var(--ink)}.sq-big{font:800 22px var(--f-body);color:var(--ink)!important}
 .sq-rn{border:0;background:none;padding:0;text-align:left;font:800 19px var(--f-body);color:var(--ink);cursor:pointer}.sq-rn:hover{text-decoration:underline}.sq-ch{display:flex;gap:6px;flex-wrap:wrap}.sq-ch button{cursor:pointer;border:0}
@@ -42205,7 +42207,8 @@ tr.cil-feito td{background:color-mix(in srgb,var(--ok) 8%,transparent)}
 .cil-tx span{line-height:1.2}
 /* Entrega 4 · modo sobre (#foco=COD&amp;sobre=1): a faixa do equipamento e a planta; o resto da Visão da linha e as saídas ficam escondidos */
 body.l3-sobre #main>:not(#l3Sobre):not(.l3-lay):not(.l3-av):not(#eqEscolha):not(#cfMenu),body.l3-sobre #nav,body.l3-sobre #vacVoltar,body.l3-sobre #main a[href]:not([href^="#"]),body.l3-sobre [data-esc="criar"],body.l3-sobre #escP-criar{display:none!important}
-body.l3-sobre .l3-vp{max-height:calc(100vh - 24px)}body.l3-sobre #l3Sobre .b,body.l3-sobre .l3-fmodal .b{min-height:44px;min-width:44px}
+body.l3-sobre .l3-vp{max-height:var(--l3-sobre-alt,calc(100vh - 24px))}body.l3-sobre{overflow-anchor:none}   /* rodada final: o redesenho repõe a faixa acima da planta; a âncora de rolagem do navegador não desce a página */
+body.l3-sobre #l3Sobre .b,body.l3-sobre .l3-fmodal .b{min-height:44px;min-width:44px}
 .l3-sobre-fx{display:grid;gap:var(--sp-8,8px);margin:0 0 var(--sp-12,12px);min-width:0}.l3-sobre-cab{display:flex;flex-wrap:wrap;gap:var(--sp-8,8px) var(--sp-16,16px);align-items:flex-start}
 .l3-sobre-id{min-width:0;flex:1 1 220px}.l3-sobre-id h3,.l3-sobre-id p{margin:2px 0;overflow-wrap:anywhere}.l3-sobre-acoes{gap:var(--sp-8,8px)}
 .l3-sobre-fotos{min-width:0}.l3-sobre-fotos>.row{gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center}.l3-sobre-ch{display:inline-flex;gap:6px;align-items:center;min-height:44px}
@@ -42358,6 +42361,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
     if(!fresh&amp;&amp;!this._recriar&amp;&amp;(this.queue.length||cilGrava())){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
     if(fresh)await this.perdidas(fresh);const n=this.queue.length;
+    /* rodada final da entrega 4 · Mover ponto e Colocar no mapa (modo sobre) esperam na fila quem pode configurar, como a CIL-08: quem não pode
+       grava o resto da fila; nada é recusado nem sai da fila, e a auditoria só registra o que valeu */
+    if(n&amp;&amp;this.queue.every(sobreEspera)){if(fresh){this.data=completar(fresh);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op))}this.lastErr=SOBRE_ESPERA;sobreEsperaAviso();break}
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     /* CIL-08 · quem só muda o dia da limpeza (Líder) grava só isso, e só numa base que já existe; o resto da fila espera quem pode */
     const soMover=cilSoMover();
@@ -42365,9 +42371,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!sobreEspera(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false);   /* applyOp devolve false: recusada nesta base */
    
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op),...(op.det?{det:op.det}:{})}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
+    ops.filter(op=>!(op.viaSobre&amp;&amp;recusadas.includes(op))).forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:refOp(op),...(op.det?{det:op.det}:{})}));if(ops.some(o=>o.conf&amp;&amp;Object.keys(o.conf).length))this.cache();const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh)await this.backupDiario(fresh);
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -42376,8 +42382,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas,ops,comLocal);
-    if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}
-   if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+    if(!this.queue.some(o=>!sobreEspera(o))&amp;&amp;!this.again){if(this.queue.length){this.lastErr=SOBRE_ESPERA;sobreEsperaAviso()}break}this.again=false}
+   if(this.queue.some(o=>!sobreEspera(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
   }catch(e){this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d})}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir})}},
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(cilSoMover())return fmSemPerm('lancar');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
@@ -42970,6 +42976,10 @@ function avisoInativo(id,cods,antes){const G=new Map();for(const c of cods){cons
  for(const[onde,L]of G)toast(`Ponto ${numInativo(id)} desativado: ${L.join(', ')} ${L.length>1?onde.replace('continua','continuam').replace('ficou','ficaram'):onde}.`,1)}
 /* depois de cada gravação confirmada (inclusive a fila reaplicada depois do F5): diz o que foi recusado ao ser aplicado sobre a base
    (ponto que outra estação desativou) e redesenha a tela. Vínculo recusado que outro do mesmo lote substituiu não é avisado */
+/* operação do modo sobre (viaSobre; a marca antiga sobre:1 também) que espera na fila alguém que pode configurar */
+const SOBRE_ESPERA='Mover ponto e Colocar no mapa esperam alguém que pode configurar a Linha 360°';
+function sobreEspera(op){if(op&amp;&amp;op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}return!!(op&amp;&amp;op.viaSobre)&amp;&amp;!fmPode('configurar')}
+function sobreEsperaAviso(){const n=Store.queue.filter(sobreEspera).length;if(n&amp;&amp;App.sobreEsperaN!==n)toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${SOBRE_ESPERA}.`,1);App.sobreEsperaN=n}
 function pontoConfere(recusadas,ops,antes){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  let semPerm=false;for(const o of recusadas){if(o.viaSobre){rec.add(o.qid);if(!fmPode('configurar'))semPerm=true;continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
@@ -45910,14 +45920,16 @@ function enterTest(){Store.test=true;Store.queue=[];const h=hoje(),D=completar(v
 /* ---------- rotas: #aba=, #ponto=, #teste ---------- */
 /* o "&amp;eq=" fica no histórico da casca e é reaplicado (voltar do navegador): só vincula com o registro recente da Administração, usado uma vez */
 function usarVinculoCriado(cod,ponto){try{const k='linha.vinculoCriado',r=JSON.parse(localStorage.getItem(k));if(!r||r.cod!==cod||r.ponto!==ponto||!(Date.now()-r.t>=0&amp;&amp;Date.now()-r.t<60000))return false;localStorage.removeItem(k);return true}catch(e){return false}}
-function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);let v=i<0?'':h.slice(i+1);try{v=decodeURIComponent(v)}catch(e){}
- const sb=k==='foco'&amp;&amp;v.split('&amp;').includes('sobre=1');if(App.sobre&amp;&amp;!sb)sobreSair();   /* outra rota tira o modo sobre e devolve o que ele guardou */
- if(k==='foco'){const cod=v.split('&amp;')[0];if(sb&amp;&amp;cod){const fo=new URLSearchParams(h).get('foto');sobreEntrar(cod);if(fo)sobreFoto(fo);return}App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4, sobreEntrar) */
- if(k==='teste')return enterTest();if(k==='aba'){const q=v.split('&amp;'),pv=(q[1]||'').startsWith('ponto=')?decodeURIComponent(q[1].slice(6)):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
+function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('='),k=i<0?h:h.slice(0,i);
+ /* rodada final da entrega 4: separa os parâmetros pelo &amp; do endereço e só depois decodifica cada valor (um código com &amp; ou % não se parte) */
+ const dec=x=>{try{return decodeURIComponent(x)}catch(e){return x}},q=(i<0?'':h.slice(i+1)).split('&amp;').map((x,j)=>{const n=j?x.indexOf('='):-1;return n<0?dec(x):x.slice(0,n+1)+dec(x.slice(n+1))}),v=q.length===1?q[0]:'';
+ const sb=k==='foco'&amp;&amp;q.slice(1).includes('sobre=1');if(App.sobre&amp;&amp;!sb)sobreSair();   /* outra rota tira o modo sobre e devolve o que ele guardou */
+ if(k==='foco'){const cod=q[0];if(sb&amp;&amp;cod){const fo=(q.find(x=>x.startsWith('foto='))||'').slice(5);sobreEntrar(cod);if(fo)sobreFoto(fo);return}App.tab='mapa';history.replaceState(history.state,'','#aba=mapa');return cod?focarEq(cod):render()}   /* #foco=COD[&amp;sobre=1] (sobre: entrega 4, sobreEntrar) */
+ if(k==='teste')return enterTest();if(k==='aba'){const pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'',cod=((q.find(x=>x.startsWith('eq='))||'').slice(3));   /* 3.10.2 · #aba=config&amp;ponto=ID: volta da ficha do equipamento com o ponto selecionado no mapa */
   if(q[0]==='config'&amp;&amp;q.includes('semlocal=1')){App.tab='config';App.eqPainel=true;App.eqQ='';App.eqf='semlocal';App.eqDest=null;history.replaceState(history.state,'','#aba=config');render();const ep=$('#eqPainel');if(ep)ep.scrollIntoView({block:'nearest'});return}
   if(abaOk(q[0])){App.tab=q[0];if(pv&amp;&amp;!P(pv)&amp;&amp;cod&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv);if(pv&amp;&amp;P(pv)){App.sel=String(pv);history.replaceState(history.state,'','#aba='+q[0]);if(cod&amp;&amp;eqs().some(e=>e.codigo===cod)&amp;&amp;usarVinculoCriado(cod,pv))vincularEq(cod,pv)}return render()}}   /* &amp;eq=COD: equipamento criado a partir do mapa volta já vinculado */
  if(k==='caixa'&amp;&amp;v==='celular'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>ModProp.abrir(),120);return}   /* Checklist e formulários: Importações › 07 › Aprovar na Linha 360° */
- if(k==='camada'){const q=v.split('&amp;'),cv=q[0];let pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';try{pv=decodeURIComponent(pv)}catch(e){}
+ if(k==='camada'){const cv=q[0],pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
  if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
 /* Entrega 4 · no modo sobre, hashchange atrasado (a rota já foi aplicada e o endereço trocado por replaceState) não tira o modo sobre */
@@ -45950,18 +45962,20 @@ function sobreEntrar(cod){const c=String(cod);
  App.tab='mapa';App.edit=false;App.desenho=null;App.cfFotos=false;App.fotoAlvo=null;App.cart=null;App.camada='min';
  if(!Fotos.r&amp;&amp;!Fotos.lendo)lerFotos();
  App.sel=null;   /* Task 4: sem local, o ponto selecionado antes não fica marcado como se fosse o dele (com local, focarEq seleciona; ao sair, volta o de antes) */
- focarEq(c);scrollTo(0,0);sobreCentrar();sobreConferir()}
+ App.sobreMexeu=false;App.sobreArrasto=false;focarEq(c);scrollTo(0,0);sobreCentrar(null,true);sobreConferir()}
 function sobreSair(){if(!App.sobre)return false;const A=App.sobreAntes||{};sobreJanelas();
- App.sobre=null;App.sobreAntes=null;App.sobreMov=App.sobreCol=App.sobreFilhos=false;App.sobreVez=(App.sobreVez||0)+1;document.body.classList.remove('l3-sobre');
+ App.sobre=null;App.sobreAntes=null;App.sobreMov=App.sobreCol=App.sobreFilhos=App.sobreMexeu=App.sobreArrasto=false;App.sobreCentrar=null;document.documentElement.style.removeProperty('--l3-sobre-alt');App.sobreVez=(App.sobreVez||0)+1;document.body.classList.remove('l3-sobre');
  if(A.app)Object.assign(App,A.app);if(A.f)App.f=A.f;if(A.fotos)Object.assign(Fotos,A.fotos);
  const h='#aba='+App.tab;if(location.hash!==h)history.replaceState(history.state,'',h);
  render();sobreCampos(A.campos);return true}
 /* a casca fechou a sobreposição (Fechar, Esc, Voltar, menu, troca de pasta ou sessão): a fila fica como está */
 function vacAoSairSobre(){sobreSair()}
 /* o elemento (pino ou foto) no meio da parte visível da planta; rolar = traz a planta para o alto do quadro quando ela quase não aparece */
-function sobreCentrar(el,rolar){const vp=$('.l3-vp');el=el||pinoDoMapa(App.sel);if(!vp||!el)return;let r=vp.getBoundingClientRect();
- if(rolar&amp;&amp;Math.min(r.bottom,innerHeight)-Math.max(r.top,0)<160){scrollBy(0,r.top);r=vp.getBoundingClientRect()}
- const q=el.getBoundingClientRect(),top=Math.max(r.top,0),bot=Math.min(r.bottom,innerHeight);vp.scrollLeft+=q.left+q.width/2-(r.left+r.width/2);if(bot>top)vp.scrollTop+=q.top+q.height/2-(top+bot)/2;
+function sobreCentrar(el,rolar,soSeFora){const vp=$('.l3-vp');el=el||pinoDoMapa(App.sel);if(!vp||!el)return;let r=vp.getBoundingClientRect();
+ /* rolar: a planta abaixo da dobra (tela baixa, faixa com fotos) sobe até caber, deixando o que der da faixa à vista */
+ if(rolar&amp;&amp;Math.min(r.bottom,innerHeight)-Math.max(r.top,0)<Math.min(r.height,innerHeight*.7)-1){scrollBy(0,r.top-Math.max(0,innerHeight-Math.min(r.height,innerHeight*.7)));r=vp.getBoundingClientRect()}
+ const q=el.getBoundingClientRect(),top=Math.max(r.top,0),bot=Math.min(r.bottom,innerHeight);
+ if(soSeFora&amp;&amp;q.left>=r.left&amp;&amp;q.right<=r.right&amp;&amp;q.top>=top&amp;&amp;q.bottom<=bot)return;vp.scrollLeft+=q.left+q.width/2-(r.left+r.width/2);if(bot>top)vp.scrollTop+=q.top+q.height/2-(top+bot)/2;
  if(!sobreCasca())el.scrollIntoView({block:'center',inline:'nearest'})}   /* rota direta (sem a sobreposição): quem rola é a janela da casca */
 /* Linha 360° sem pasta, base mais nova que o motor, de versão anterior ou com erro: a sobreposição diz o motivo e fecha (nunca fica em branco) */
 function sobreMotivo(H,semPasta){if(Store.test)return'';const pol=H.policy?.('linha'),erro=String((pol&amp;&amp;pol.readOnly&amp;&amp;pol.reason)||Store.readErr||'');
@@ -45995,7 +46009,11 @@ function sobreHtml(){const c=App.sobre,e=eqsTodos().find(x=>x.codigo===c),ativo=
   ${aviso?`<p class="l3-av small" role="status">${ic('info','sm')} ${esc(aviso)}</p>`:''}
   ${sobreFotosHtml()}</section>`}
 /* chamada pelo render(): só no modo sobre e na Visão da linha */
-function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreSemLinks(m);sobreFaixaLigar();sobreMapaLigar()}
+function sobreTela(){document.body.classList.toggle('l3-sobre',!!App.sobre);const m=$('#main');if(!App.sobre||App.tab!=='mapa'||!m)return;m.insertAdjacentHTML('afterbegin',sobreHtml());sobreSemLinks(m);sobreFaixaLigar();sobreMapaLigar();
+ /* rodada final: o ponto focado volta à vista depois de Mover ponto e de soltar o arrasto (sempre) e de um redesenho (fotos que chegaram, outra
+    estação), este só enquanto a pessoa não mexeu no mapa nem rolou; nunca durante o arrasto */
+ const fc=App.sobreCentrar==='forca';App.sobreCentrar=null;if(!App.sobreArrasto&amp;&amp;(fc||!App.sobreMexeu))sobreCentrar(null,true,true)}
+function sobreMexeu(){if(App.sobre)App.sobreMexeu=true}
 /* no modo sobre as outras abas não abrem: o link #aba=… vira o próprio rótulo em texto (a frase continua inteira) */
 function sobreSemLinks(m){$$('a[href^="#aba="]',m).forEach(a=>{const t=document.createElement('b');t.className='l3-sobre-rot';t.textContent=a.textContent;a.replaceWith(t)})}
 /* só a faixa (fotos lidas, gravação confirmada, chave dos filhos): a planta e o foco ficam */
@@ -46011,20 +46029,25 @@ function sobreFaixaLigar(){const s=$('#l3Sobre');if(!s)return;
 /* Localizar na planta: a camada Fotos mostra a foto; aproxima e põe no meio da parte visível */
 function sobreLocalizar(f){App.camada='fotos';focar(f.x,f.y,Math.max(App.zoom,2));sobreCentrar($$('#cv [data-foto]').find(b=>b.dataset.foto===f.id),true)}
 function sobreMapaLigar(){const cv=$('#cv');if(!cv)return;
- const vp=$('.l3-vp'),alt=Math.min(innerHeight,(()=>{try{return parent.innerHeight}catch(e){return innerHeight}})());if(vp)vp.style.maxHeight=Math.max(220,Math.min(alt-60,innerHeight-(vp.getBoundingClientRect().top+scrollY)-8))+'px';   /* a planta cabe no quadro abaixo da faixa: o ponto focado fica à vista */
+ const vp=$('.l3-vp'),alt=Math.min(innerHeight,(()=>{try{return parent.innerHeight}catch(e){return innerHeight}})());
+ if(vp){const h0=vp.clientHeight,h=Math.max(220,Math.min(alt-60,innerHeight-(vp.getBoundingClientRect().top+scrollY)-8));vp.style.maxHeight=h+'px';document.documentElement.style.setProperty('--l3-sobre-alt',h+'px');
+  const h1=vp.clientHeight;if(h0&amp;&amp;h1!==h0)vp.scrollTop+=(h0-h1)/2;   /* a planta cabe no quadro abaixo da faixa; a altura nova mantém o mesmo centro (rodada final: antes o ponto saía da vista) */
+  const m=$('#main');if(m&amp;&amp;!m.dataset.sobreMexe){m.dataset.sobreMexe='1';   /* uma vez por página: a pessoa rolou a faixa ou a planta, ou arrastou a planta */
+   m.addEventListener('wheel',sobreMexeu,{passive:true});m.addEventListener('touchmove',sobreMexeu,{passive:true});
+   m.addEventListener('keydown',e=>{if(/^(Arrow|Page|Home|End| )/.test(e.key))sobreMexeu()});m.addEventListener('pointerdown',e=>{if(e.target.closest?.('.l3-vp')&amp;&amp;!e.target.closest('.l3-mover'))sobreMexeu()})}}
  if(App.sobreCol){cv.classList.add('l3-colocar');cv.addEventListener('click',e=>{if(!App.sobreCol)return;e.preventDefault();e.stopPropagation();sobreColocarEm(pctDe(e),e.target.closest?.('[data-zona]')?.dataset.zona||null)},true)}
  const id=App.sobreMov&amp;&amp;sobrePonto(),pin=id&amp;&amp;pinoDoMapa(id);if(!pin)return;pin.classList.add('l3-mover');
- pin.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();try{pin.setPointerCapture(e.pointerId)}catch(x){}let xy=null;const fim=()=>{pin.onpointermove=pin.onpointerup=pin.onpointercancel=null};
+ pin.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();try{pin.setPointerCapture(e.pointerId)}catch(x){}let xy=null;App.sobreArrasto=true;const fim=()=>{App.sobreArrasto=false;pin.onpointermove=pin.onpointerup=pin.onpointercancel=null};
   pin.onpointermove=ev=>{xy=pctDe(ev);pin.style.left=xy[0]+'%';pin.style.top=xy[1]+'%'};
   pin.onpointerup=()=>{fim();if(!xy)return;App.sobreArr=Date.now();sobreMoverPara(id,xy)};
   pin.onpointercancel=()=>{fim();if(xy)render()}};   /* arrasto interrompido (toque cancelado, janela do sistema): o pino volta, nada é gravado */
  const clique=pin.onclick;pin.onclick=e=>{if(Date.now()-(App.sobreArr||0)<400)return;if(clique)clique.call(pin,e)}}
 function sobreMover(){if(!App.sobre)return;if(!fmPode('configurar'))return fmSemPerm('configurar');const id=sobrePonto();if(!id)return toast(`${App.sobre} não tem ponto próprio na planta.`,1);
- App.sobreMov=!App.sobreMov;App.sobreCol=false;App.sel=id;render()}
+ App.sobreMov=!App.sobreMov;App.sobreCol=false;App.sel=id;App.sobreCentrar='forca';render()}
 function sobreColocar(){if(!App.sobre)return;if(!fmPode('configurar'))return fmSemPerm('configurar');if(sobrePonto()||!eqs().some(e=>e.codigo===App.sobre))return toast(`${App.sobre} já tem ponto na planta ou não está ativo no cadastro.`,1);
  App.sobreCol=!App.sobreCol;App.sobreMov=false;render()}
 function sobreMoverPara(id,xy){if(!fmPode('configurar')){render();return fmSemPerm('configurar')}const p=P(id);if(!p){render();return toast(`Ponto ${numInativo(id)} desativado: nada foi gravado.`,1)}
- const op={k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]},viaSobre:1};Store.commit(op,{silencio:true});(App.sobreOps||(App.sobreOps=new Set())).add(op.qid);render();
+ const op={k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]},viaSobre:1};Store.commit(op,{silencio:true});(App.sobreOps||(App.sobreOps=new Set())).add(op.qid);App.sobreCentrar='forca';render();
  avisarGravacao(`Ponto ${numeroPonto(p)} movido.`,[op.qid]).then(sobreRefazer)}
 /* o ponto nasce com o equipamento (criarPonto + vínculo seLivre); outra estação que já o colocou vence: a op do ponto é recusada (soSemLocal) */
 async function sobreColocarEm(xy,area){const c=App.sobre;App.sobreCol=false;
@@ -68882,8 +68905,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.10.0",
-      "sha256": "ed33139365b4e0af58a0702f56e296ed314b27a21c673f1159956010c3972e04",
-      "bytes": 941599
+      "sha256": "2be970be2cbe319e0e9be4dc95d05470f5daf3e1db3f49f4f8e1fb25457e61f4",
+      "bytes": 941796
     },
     {
       "id": "inic",
@@ -68896,8 +68919,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "d38bc1fa3b916a93a285b0d6e63f9374aa50109137221172dbb9a62ddd85452f",
-      "bytes": 1630616
+      "sha256": "685114b466c690d10d4907d45c622dc34df9203c0b0f1560e891e8e84ec9df76",
+      "bytes": 1633921
     },
     {
       "id": "projetos",
@@ -68917,7 +68940,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2e2e05c11a8574f26f1a149536c9fd8049e7aab9574483f69de0fb869ecb3a9b",
+  "enginesSha256": "40a74ca8d407a6a1dfd5c184011a61d2f0390578d739c223669614ba7b93ab8b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
