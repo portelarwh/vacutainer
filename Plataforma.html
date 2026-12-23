@@ -40686,7 +40686,8 @@ function saudeEq(e,est,h0,j0){const c=est&amp;&amp;est.R[e.codigo],[de,ate]=j0||
  if(nP>=5){if(nv==='ok')nv='warn';m.push(nP+' paradas no período')}
  if(c&amp;&amp;c.espera)m.push('Perda vem de fora: ITP '+pctF(c.itp)+', mas '+pctF((c.B+c.O)/c.tot)+' do tempo bloqueada ou ociosa (utilização '+pctF(c.util)+')');
  if(!c||c.tot<=0)m.push('Sem tempo por estado no período');else if(!m.length)m.push('Sem alertas no período');
- return{e,c:c&amp;&amp;c.tot>0?c:null,nv,rot:{ok:'Saudável',warn:'Atenção',crit:'Crítica'}[nv],m,nP,minP,os:os.length,osAtr,ac:ac.length,acAtr}}
+ return{e,c:c&amp;&amp;c.tot>0?c:null,nv,rot:{ok:'Saudável',warn:'Atenção',crit:'Crítica'}[nv],m,nP,minP,os:os.length,osAtr,ac:Ext.ini?ac.length:null,acAtr:Ext.ini?acAtr:null}}   /* Pacote A · A1: sem o resumo de Iniciativas, ações = null ("sem dado"), nunca 0 (contrato 1) */
+const nAc=n=>n==null?'<span class="muted">sem dado</span>':n;
 function barraEst(c){return`<div class="sq-m" role="img" aria-label="Produzindo ${pctF(c.P/c.tot)}, parada ${pctF(c.D/c.tot)}, bloqueada ${pctF(c.B/c.tot)}, ociosa ${pctF(c.O/c.tot)}">${['P','D','B','O'].map(k=>`<i class="e${k}" style="width:${c[k]/c.tot*100}%"></i>`).join('')}</div>`}
 /* ---------- 3.3.0 · EQ-VIZ · seletor de visualização, legenda e ficha em gaveta (desenho combinado, mockup v5) ----------
    As visualizações são formas de olhar os mesmos dados (mesmas funções de cálculo): o topo (respostas), a legenda e a ficha da máquina valem para todas.
@@ -40719,7 +40720,7 @@ function gaveta(est,L){const x=L.find(y=>y.e.codigo===App.gav);if(!x)return'';co
   <h4>Para onde foi o tempo <small class="muted">${br(de)}${de!==ate?' a '+br(ate):''}</small></h4>${cas}
   <h4>Paradas ${x.nP?`· ${x.nP} (${durM(x.minP)})`:''}</h4><ul class="gv-par">${par}</ul>
   <div class="gv-2"><div><h4>Ordens de serviço · ${x.os}</h4>${os.length?`<ul class="gv-ls">${os.map(o=>`<li><span class="code">${esc(o.id)}</span> ${esc(o.titulo)}<small class="${osAtrasadaEm(o,h)?'atr':'muted'}">${esc(osNome(o.status))}${o.programadaPara?' · '+brc(o.programadaPara):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma OS aberta.</p>'}<a class="small" href="#" data-eqos="${esc(e.codigo)}">Ver todas ›</a></div>
-  <div><h4>Ações · ${x.ac}</h4>${ac.length?`<ul class="gv-ls">${ac.map(a=>`<li>${esc(a.titulo||a.descricao||a.id||'')}<small class="${a.atrasada?'atr':'muted'}">${esc(a.responsavel||'sem responsável')}${a.prazo?' · '+brc(a.prazo):''}</small></li>`).join('')}</ul>`:'<p class="small muted">Nenhuma ação aberta.</p>'}<a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div></div></aside>`}
+  <div><h4>Ações · ${nAc(x.ac)}</h4>${ac.length?`<ul class="gv-ls">${ac.map(a=>`<li>${esc(a.titulo||a.descricao||a.id||'')}<small class="${a.atrasada?'atr':'muted'}">${esc(a.responsavel||'sem responsável')}${a.prazo?' · '+brc(a.prazo):''}</small></li>`).join('')}</ul>`:Ext.ini?'<p class="small muted">Nenhuma ação aberta.</p>':`<p class="small muted">${esc(Ext.iniErr||'Sem o resumo de Iniciativas nesta pasta.')}</p>`}<a class="small" href="${esc(sysHrefDe('inic','aba=acoes'))}">Abrir Iniciativas ›</a></div></div></aside>`}
 function vizDiag(est,L){const f=v=>Math.round(v*100);
  const R=[['ITP (índice de tempo produtivo)','Produzindo ÷ (produzindo + parada). Bloqueada e ociosa não entram. Responde: quando a máquina podia produzir, quanto produziu?'],['Utilização','Produzindo ÷ tempo total, com bloqueada e ociosa dentro do total. Responde: de todo o período, quanto a máquina produziu? É o que o OEE da linha enxerga.'],['Gargalo do período',`A máquina com o menor ITP, entre as que ficaram ativas (produzindo + parada) em pelo menos ${f(ATIVO_MIN)}% do tempo. Mesmo descontando bloqueada e ociosa, foi a que menos produziu.`],['Equipamento mais limitante','A máquina cujas paradas coincidiram com mais tempo de outras bloqueadas ou ociosas (minutos-máquina). Responde "quem mais travou a linha"; o gargalo responde "quem menos produziu". Podem ser máquinas diferentes.'],['Perdendo tempo por espera',`ITP igual ou acima de ${f(ITP_META)}% e utilização abaixo de ${f(UTIL_ESPERA)}%: a máquina funcionou bem quando pôde, mas ficou bloqueada ou ociosa. A perda vem de outro ponto da linha. Não é gargalo.`],['Saúde',`Crítica: ITP abaixo de ${f(ITP_CRIT)}%. Atenção: ITP abaixo de ${f(ITP_META)}%, OS ou ação atrasada, ou 5 paradas ou mais no período. Máquina sem tempo por estado é avaliada só por OS, ações e paradas.`]];
  const fonte=!Ext.oee?(Ext.oeeErr||'A Produção não foi lida nesta pasta.'):!est?'A Produção ainda não publicou o tempo por estado dos equipamentos.':`Lido da Produção: últimos ${est.dias} dias dos dias lançados, só dentro dos turnos produtivos.`;
@@ -40730,7 +40731,7 @@ function tileSaude(x,est){const e=x.e,c=x.c,pc=x.nv==='crit'?'crit':x.nv==='warn
   <h3><button type="button" data-eqgav="${esc(e.codigo)}" aria-haspopup="dialog">${esc(e.nome||e.codigo)}</button></h3>
   ${c?barraEst(c):'<div class="sq-m sem" aria-hidden="true"></div>'}
   <dl class="sq-n"><div><dt>ITP</dt><dd class="g">${pctF(c&amp;&amp;c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(c&amp;&amp;c.util)}</dd></div><div><dt>Parado</dt><dd>${c?durM(c.D):'—'}</dd></div></dl>
-  <ul class="sq-r"><li>${x.nP?`<a href="${esc(hrefParadas(e.codigo,...spJanela()))}" title="Abre o Paradas neste equipamento e neste período">Paradas ${x.nP} · ${durM(x.minP)}</a>`:'<span class="muted">Sem paradas</span>'}</li><li class="${x.osAtr?'atr':''}"><a href="#" data-eqos="${esc(e.codigo)}">OS ${x.os}${x.osAtr?' ('+x.osAtr+' atrasada'+(x.osAtr>1?'s':'')+')':''}</a></li><li class="${x.acAtr?'atr':''}"><a href="${esc(sysHrefDe('inic','aba=acoes'))}">Ações ${x.ac}${x.acAtr?' ('+x.acAtr+' atrasada'+(x.acAtr>1?'s':'')+')':''}</a></li></ul>
+  <ul class="sq-r"><li>${x.nP?`<a href="${esc(hrefParadas(e.codigo,...spJanela()))}" title="Abre o Paradas neste equipamento e neste período">Paradas ${x.nP} · ${durM(x.minP)}</a>`:'<span class="muted">Sem paradas</span>'}</li><li class="${x.osAtr?'atr':''}"><a href="#" data-eqos="${esc(e.codigo)}">OS ${x.os}${x.osAtr?' ('+x.osAtr+' atrasada'+(x.osAtr>1?'s':'')+')':''}</a></li><li class="${x.acAtr?'atr':''}"><a href="${esc(sysHrefDe('inic','aba=acoes'))}">Ações ${nAc(x.ac)}${x.acAtr?' ('+x.acAtr+' atrasada'+(x.acAtr>1?'s':'')+')':''}</a></li></ul>
   <ul class="sq-p">${x.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></article>`}
 /* 3.7.0 · EQ-LINHA-TEMPO (E-12, E-13, E-18): todas as máquinas no mesmo eixo de horas, com a marca dos turnos. Lê os trechos que a Produção publica em
    exports.estadosEquipamento.trechos (últimos 3 dias, só dentro do turno produtivo e já decorrido); nada é recalculado aqui. Clicar numa parada marca o intervalo em todas as
@@ -40877,7 +40878,7 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
  <div class="card topo"><div><span class="small muted">Equipamento</span><h2 class="dt"><span class="code">${esc(e.codigo)}</span> · ${esc(e.nome)} <span class="pill ${SX.nv==='crit'?'crit':SX.nv==='warn'?'warn':'ok'}">${SX.rot}</span>${est0&amp;&amp;est0.ge===e.codigo?' <span class="pill crit">Gargalo</span>':''}${est0&amp;&amp;est0.le===e.codigo?' <span class="pill warn">Mais limitante</span>':''}</h2><div class="small muted">${e.apelidos.length?'apelidos: '+e.apelidos.map(a=>'“'+esc(a)+'”').join(', ')+' · ':''}cadastro da Administração · <a href="${esc(vacPortalHref('cadastros/equipamentos/'+encodeURIComponent(e.codigo)))}">Editar na Administração ↗</a></div>${mapaTopo(e.codigo)}</div><span class="sp"></span>${botaoMapa(e.codigo,'ficha')}<a class="b" href="${esc(hrefParadas(e.codigo,de0,ate0))}">Abrir no Paradas</a><button class="b pri" id="eqOS">+ Abrir OS</button><button class="b" id="eqAn">+ Registrar anomalia</button></div>
  <div class="card fs-k"><div class="row"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label><span class="small muted">${br(de0)}${de0!==ate0?' a '+br(ate0):''}</span><span class="sp"></span><a class="small" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta ›</a></div>
   ${SX.c?barraEst(SX.c):''}
-  <dl class="sq-n fs-n"><div><dt>ITP</dt><dd class="g">${pctF(SX.c&amp;&amp;SX.c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(SX.c&amp;&amp;SX.c.util)}</dd></div><div><dt>Parado</dt><dd>${SX.c?durM(SX.c.D):'—'}</dd></div><div><dt>Paradas</dt><dd>${SX.nP}${SX.nP?' · '+durM(SX.minP):''}</dd></div><div class="${SX.osAtr?'atr':''}"><dt>OS abertas</dt><dd>${SX.os}${SX.osAtr?' ('+SX.osAtr+' atras.)':''}</dd></div><div class="${SX.acAtr?'atr':''}"><dt>Ações</dt><dd>${SX.ac}${SX.acAtr?' ('+SX.acAtr+' atras.)':''}</dd></div></dl>
+  <dl class="sq-n fs-n"><div><dt>ITP</dt><dd class="g">${pctF(SX.c&amp;&amp;SX.c.itp)}</dd></div><div><dt>Utilização</dt><dd>${pctF(SX.c&amp;&amp;SX.c.util)}</dd></div><div><dt>Parado</dt><dd>${SX.c?durM(SX.c.D):'—'}</dd></div><div><dt>Paradas</dt><dd>${SX.nP}${SX.nP?' · '+durM(SX.minP):''}</dd></div><div class="${SX.osAtr?'atr':''}"><dt>OS abertas</dt><dd>${SX.os}${SX.osAtr?' ('+SX.osAtr+' atras.)':''}</dd></div><div class="${SX.acAtr?'atr':''}"><dt>Ações</dt><dd>${nAc(SX.ac)}${SX.acAtr?' ('+SX.acAtr+' atras.)':''}</dd></div></dl>
   <ul class="sq-p">${SX.m.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
  <nav class="fs-tabs" role="tablist" aria-label="Seções da ficha">${SUBS.map(([k,n,c])=>`<button type="button" role="tab" aria-selected="${App.fsub===k}" class="${App.fsub===k?'on':''}" data-fsub="${k}">${n}${c?` <span class="fs-c${c.atr?' atr':''}">${c.n}</span>`:''}</button>`).join('')}</nav>
  ${CORPO}
@@ -43724,7 +43725,7 @@ function estadosNum(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!e
  const g=L.filter(([c,o])=>o.ativo>=ATIVO_MIN&amp;&amp;o.itp!=null).sort((a,b)=>(a[1].itp-b[1].itp)||(b[1].D-a[1].D))[0],l=L.filter(([c,o])=>o.L>0).sort((a,b)=>b[1].L-a[1].L)[0];
  const hj=hoje(),ini=addDias(hj,-((+ex.dias||14)-1));
  return{R,porEq,fora,gp:g?m[g[0]]:null,ge:g?g[0]:null,lp:l?m[l[0]]:null,le:l?l[0]:null,parcial:de<ini,desde:ini,vazio:!Object.keys(R).length}}
-const fmtCam=(k,v)=>k==='min'?nf(v)+' min':nf(v);
+const fmtCam=(k,v)=>k==='ac'&amp;&amp;!Ext.inic?'sem dados':k==='min'?nf(v)+' min':nf(v);   /* Pacote A · A1: sem o resumo de Iniciativas, ações não viram 0 (contrato 1) */
 /* intensidade relativa ao maior ponto do período: baixa, média, alta (texto + cor; nunca só a cor) */
 function nivel(v,max){if(!v)return['none','sem registro'];const r=v/(max||1);return r>=.66?['crit','alta']:r>=.33?['warn','média']:['ok','baixa']}
 function ordemAtual(){const L=((Ext.oee&amp;&amp;(Ext.oee.ordens||Ext.oee.porOrdem))||[]).filter(o=>o.ordem);if(!L.length)return null;const k=o=>String(o.inicioReal||o.inicio||'');const ag=(a=>{const z=n=>String(n).padStart(2,'0');return a.getFullYear()+'-'+z(a.getMonth()+1)+'-'+z(a.getDate())+'T'+z(a.getHours())+':'+z(a.getMinutes())})(typeof vacAgora==='function'?vacAgora():new Date());   /* LIN-01 (consultoria QA, 20/12/2026): hora da planta, como inicioReal; antes UTC (3 h adiantado em São Paulo) */
@@ -46201,7 +46202,7 @@ function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=
   ${plantaHtml('mapa',N)}
   ${ehEst(App.camada)&amp;&amp;innerWidth<=760&amp;&amp;App.cart?`<div class="l3-cart-m">${cartaoEst(estadosNum())}</div>`:''}
   <div class="l3-leg">${AT?atLegenda():FT?`<span><i class="l3-lgf"></i>Uma foto (clique para ver)</span><span><i class="l3-lgg"></i>Várias fotos próximas (clique para aproximar)</span><span class="sp"></span><span>Ctrl + roda do mouse aproxima no ponto do cursor${Planta.vetor?' · planta em vetor ('+esc(Planta.origem)+')':' · planta embutida (coloque IMAGENS/PLANTA_BAIXA.SVG para nitidez em qualquer zoom)'}</span>`:App.camada==='fluxo'?Object.values(FLUXOS).map(v=>`<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join(''):App.camada==='itp'?`<span><i style="background:#14804A"></i>ITP na meta (${Math.round(ITP_META*100)}% ou mais)</span><span><i style="background:#B26F00"></i>Abaixo da meta</span><span><i style="background:#C23B3A"></i>Abaixo de ${Math.round(ITP_CRIT*100)}%</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='util'?`<span><i style="background:#1972AE"></i>Utilização = produzindo ÷ tempo total (sem meta)</span><span><i style="background:#A8B4C1"></i>Sem dados</span><span class="sp"></span><span><b class="l3-bd g inl">G</b> gargalo · <b class="l3-bd l inl">L</b> mais limitante · <b class="l3-bd e inl">E</b> perda por espera</span>`:App.camada==='est'?`<span><i style="background:#1A62E8"></i>Produzindo</span><span><i style="background:#C9302F"></i>Parada</span><span><i style="background:#DE5F06"></i>Bloqueada</span><span><i style="background:#8E96D6"></i>Ociosa</span><span class="sp"></span><span>Fatias do anel, a partir do topo.</span>`:`<span><i style="background:#14804A"></i>Intensidade baixa</span><span><i style="background:#B26F00"></i>Média</span><span><i style="background:#C23B3A"></i>Alta</span><span><i style="background:#A8B4C1"></i>Sem registro</span><span class="sp"></span><span>Intensidade relativa ao ponto com o maior valor do período.</span>`}</div>
-  ${App.zona&amp;&amp;areas().find(a=>a.id===App.zona)?(()=>{const a=areas().find(x=>x.id===App.zona),s=c=>(a.pts||[]).reduce((t,id)=>t+((N.R[id]||{})[c]||0),0);return`<div class="l3-leg" role="status"><b style="color:var(--ink)">Área: ${esc(a.nome)}</b><span>${nf(s('min'))} min parados</span><span>${nf(s('oc'))} ocorrência(s)</span><span>${nf(s('os'))} OS aberta(s)</span><span>${nf(s('ac'))} ação(ões)</span><span class="sp"></span><span>Pontos: ${(a.pts||[]).map(id=>`<a href="#" data-irp="${esc(id)}">${esc(id)}</a>`).join(' · ')}</span><button class="b sm" id="zLimpa">Limpar área</button></div>`})():''}
+  ${App.zona&amp;&amp;areas().find(a=>a.id===App.zona)?(()=>{const a=areas().find(x=>x.id===App.zona),s=c=>(a.pts||[]).reduce((t,id)=>t+((N.R[id]||{})[c]||0),0);return`<div class="l3-leg" role="status"><b style="color:var(--ink)">Área: ${esc(a.nome)}</b><span>${nf(s('min'))} min parados</span><span>${nf(s('oc'))} ocorrência(s)</span><span>${nf(s('os'))} OS aberta(s)</span><span>${Ext.inic?nf(s('ac'))+' ação(ões)':'Ações: sem dados'}</span><span class="sp"></span><span>Pontos: ${(a.pts||[]).map(id=>`<a href="#" data-irp="${esc(id)}">${esc(id)}</a>`).join(' · ')}</span><button class="b sm" id="zLimpa">Limpar área</button></div>`})():''}
  </section>${(x=>App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${x}</div>`:x)(FT?fotosPainel(true):AT?atPainel():fichaPonto(N))}</div>
  ${vacLayout.sec('03','Análises','Onde o tempo se concentra. Passe o mouse num gráfico para mudar a largura ou a ordem')}
  <div class="l3-g3" id="l3graf">
@@ -69806,8 +69807,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.10.0",
-      "sha256": "7d9a2a7f8b6825e5ede1ea659cad422507c7b3350695296162b058fcbf312aad",
-      "bytes": 953338
+      "sha256": "b932b0c3a4b2031b43ad36ba86e3fe2c08c5f2aafa347b0fa0d6973b01e15fe8",
+      "bytes": 953650
     },
     {
       "id": "inic",
@@ -69820,8 +69821,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "f0acacd6273ddf3a12409cb9a5c6352aeaca905ea0ca676f193042c959884f1c",
-      "bytes": 1661081
+      "sha256": "259f0d3039375739ac9adf24775d5426f48fece651088e3f5eb944ce335cfacb",
+      "bytes": 1661233
     },
     {
       "id": "projetos",
@@ -69841,7 +69842,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "eaef8164bec6b3c989e87628e24e4d6f14d4b3a6e2b0586b1df82ef939a7a7c0",
+  "enginesSha256": "4b24e6e9832eeac55a2ace8b9b5b8d69a58e4513ea3b3f78c34879c2a370a720",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
