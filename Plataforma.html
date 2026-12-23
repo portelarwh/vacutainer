@@ -64344,8 +64344,8 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  function limpaRasc(L,C){if(L.offline)return;const acabou_=x=>!!x&amp;&amp;FECHADO.includes(x.status)&amp;&amp;Date.parse(x.prazo)+7*864e5<=Date.now(),velho=id=>acabou_(L.find(x=>x.id===id)||C[id]);
   for(const k of rascKs()){const G=ler(k,null)||{},S=Object.keys(G).filter(velho),F=S.flatMap(id=>Object.values(G[id]).flatMap(x=>x&amp;&amp;x.novas||[]));if(!S.length)continue;for(const id of S)delete G[id];try{Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);jogaFotos(F)}catch(e){}}
   for(const x of L)if(C[x.id]&amp;&amp;FECHADO.includes(x.status)&amp;&amp;!FECHADO.includes(C[x.id].status))T.abrir(x.id).catch(()=>{})}
- /* uma leitura por vez; o progresso dos abertos vem do documento de cada um */
- async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});limpaRasc(L,C);repinta('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
+ /* uma leitura por vez; o que chegou ao celular durante ela (LST.viu) é mais novo que o índice lido e vale por cima. O progresso dos abertos vem do documento de cada um */
+ async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;LST.viu=new Set();try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});limpaRasc(L,C);for(const id of LST.viu)await andaLista(id);repinta('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
   catch(e){Object.assign(LST,{L:LST.L||[],offline:true,motivo:'Não foi possível ler a lista.'})}finally{LST.lendo=false}repinta('lista')}
  async function carregaModelos(){try{MOD.L=await T.modelos()}catch(e){MOD.L=Object.assign([],{offline:true,motivo:'Não foi possível ler os modelos.'})}repinta('lista')}
 
@@ -64443,15 +64443,18 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  async function leLocal(id){const c=CHK,d=await T.abrir(id),F=await T.fila(id);if(CHK!==c)return;const v=c.doc,n=daFila('fila').length,k=F.filter(x=>x.est==='fila').length;if(v&amp;&amp;eu())c.nova=novidade(v,d)||c.nova;if(!v||v.rev!==d.rev||n!==k)c.mud=Date.now();c.doc=d;c.F=F;c.erro='';if(n&amp;&amp;!k)c.saiu=true;if(c.fimPend&amp;&amp;!F.some(x=>x.est==='fila'&amp;&amp;x.ev&amp;&amp;x.ev.acao==='concluir')){c.fimPend=false;aviso();if(fechou(d))poeRasc('_fim',null)}limpaEd(d)}
  /* sem resposta do Drive a consulta espera como a fila: 30 s, dobrando até 5 min; respondeu, volta ao ritmo */
  const viuS=(c,s)=>{c.ok=s.ok;c.motivo=s.ok?'':s.motivo;c.espera=s.ok?0:Math.min(3e5,c.espera?c.espera*2:3e4)};
- async function leDoc(id){if(CHK.id!==id){clearTimeout(CHK.t);CHK={id}}const c=CHK;if(c.lendo)return;c.lendo=true;
-  try{await leLocal(id);suave();const s=await T.sincronizar(id);viuS(c,s);if(c.viu&amp;&amp;s.ok){await leLocal(id);await T.sincronizar(id)}else{c.F=await T.fila(id)}}
-  catch(e){c.erro=naoAchou(e)}finally{c.lendo=false;c.viu=false}if(CHK===c){suave();marca()}}
+ async function leDoc(id){if(CHK.id!==id){clearTimeout(CHK.t);CHK={id}}const c=CHK;if(c.lendo){c.viu=true;return}c.lendo=true;c.viu=false;
+  try{await leLocal(id);suave();const s=await T.sincronizar(id);viuS(c,s);if(c.viu&amp;&amp;s.ok){c.viu=false;await leLocal(id);await T.sincronizar(id)}else{c.F=await T.fila(id)}}
+  catch(e){c.erro=naoAchou(e)}finally{c.lendo=false}if(CHK===c){suave();marca();if(c.viu)rele(c)}}
+ /* c.viu: chegou coisa nova que esta tela ainda não leu. Zera antes de cada leitura do celular, nunca depois: o aviso que chega durante a leitura pede outra.
+    Com a tela oculta fica ligado, e a consulta da volta lê */
+ const rele=c=>{clearTimeout(c.t);c.t=setTimeout(()=>{if(CHK!==c)return;if(naTela())leDoc(c.id);else c.viu=true},1500)};
  /* consulta de tempo em tempo: 12 a 15 s; 45 s depois de 5 min sem mudança ou com o checklist fechado; parada com a tela oculta */
- async function consulta(){const c=CHK;if(!c.id||c.lendo)return;if(!c.doc)return leDoc(c.id);c.lendo=true;const foto=()=>JSON.stringify([c.ok,c.motivo,c.F]),antes=foto();
-  try{const s=await T.sincronizar(c.id);viuS(c,s);if(s.ok&amp;&amp;c.viu){await leLocal(c.id);await T.sincronizar(c.id)}else c.F=await T.fila(c.id)}catch(e){}finally{c.lendo=false}
-  const v=c.viu;c.viu=false;if(CHK===c){if(v||antes!==foto())suave();poeFotos(el)}}
+ async function consulta(){const c=CHK;if(!c.id||c.lendo)return;if(!c.doc)return leDoc(c.id);c.lendo=true;const foto=()=>JSON.stringify([c.ok,c.motivo,c.F]),antes=foto();let leu=false;
+  try{const s=await T.sincronizar(c.id);viuS(c,s);if(s.ok&amp;&amp;c.viu){c.viu=false;leu=true;await leLocal(c.id);await T.sincronizar(c.id)}else c.F=await T.fila(c.id)}catch(e){}finally{c.lendo=false}
+  if(CHK===c){if(c.viu)rele(c);if(leu||antes!==foto())suave();poeFotos(el)}}
  function marca(){clearTimeout(rel);if(!naTela())return;const c=CHK,calmo=Date.now()-(c.mud||0)>3e5||(c.doc&amp;&amp;fechou(c.doc));rel=setTimeout(async()=>{if(!naTela())return;await consulta();marca()},Math.max(c.espera||0,calmo?45e3:12e3+Math.random()*3e3))}
- const escuta=()=>{if(!ouve)ouve=T.ouvir(({id})=>{if(deLista(rotaAtual()))return void andaLista(id);const c=CHK;if(!c.id||id!==c.id)return;if(c.lendo){c.viu=true;return}clearTimeout(c.t);c.t=setTimeout(()=>{if(CHK===c&amp;&amp;naTela())leDoc(c.id)},1500)})};
+ const escuta=()=>{if(!ouve)ouve=T.ouvir(({id})=>{if(LST.lendo)LST.viu.add(id);if(deLista(rotaAtual()))return void andaLista(id);const c=CHK;if(!c.id||id!==c.id)return;if(c.lendo)c.viu=true;else rele(c)})};
  /* chegou coisa nova com a lista à vista: refaz a linha com o que já está no celular, sem pedido */
  async function andaLista(id){if(!LST.L||!LST.L.some(x=>x.id===id))return;const d=await T.visao(id).catch(()=>null),x=LST.L&amp;&amp;LST.L.find(x=>x.id===id);if(!d||!x)return;for(const k of['nome','status','prazo','pessoas','concluidaPorId','concluidaEm'])if(d[k]!=null)x[k]=d[k];(LST.prog=LST.prog||{})[id]=andou(d);repinta('lista')}
  /* repintar sem atrapalhar: com alguém digitando, com o dedo na tela ou com folha aberta, espera; o que chegou aparece em #tnVivo */
@@ -64568,7 +64571,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* tela 13: respostas diferentes */
  function telaResolver(d,k){const p=perg(d,k),v=R.vigentes(d)[k],z=v&amp;&amp;v.resolucao;if(!p||!v||v.sit!=='divergente'||fechou(d))return pinta('Respostas diferentes',esc(d.nome),vivoH()+(z?vazio('Já foi resolvida',esc('Como '+ROT[z.v]+', por '+quem(z.porId)+' às '+horaR(z)+'.')):vazio('Nada para resolver','Volte para a lista.')));
   if(!CHK.vis||CHK.vis.k!==k)CHK.vis={k,vistos:[...v.vistos]};CHK.mostra={vistos:{[k]:[...v.vistos]}};const N=v.vistos.filter(i=>!CHK.vis.vistos.includes(i)),nv=r=>N.includes(r.id),x=rasc('r|'+k)||{obs:'',valor:''},b=(t,s,c)=>bt('resolve',t,{c,d:{id:k,k:s},off:!!N.length});if(!N.length)CHK.vis.vistos=[...v.vistos];
-  pinta('Respostas diferentes',esc(p.rot+' · '+p.cod),vivoH()+`<div class="tn-cx"><h3>${esc(p.t)}</h3>${p.crit?`<p>${esc(p.crit)}</p>`:''}<p>${v.temNok?'Até alguém resolver, vale o NOK.':'Alguém precisa dizer qual vale.'}</p></div>`+v.respostas.map(r=>`<div class="tn-cx" data-voz="${esc(r.porId)}"${nv(r)?' data-novo':''}>${nv(r)?'<div class="tn-l"><span class="tn-s lj">Resposta nova</span></div>':''}${linhaR(r,p)}${nv(r)?viuB(k,quem(r.porId),r.id):''}</div>`).join('')+(z?`<div class="tn-cx"${nv(z)?' data-novo':''}>${linhasQ(d,p,{...v,respostas:[]})}${nv(z)?viuB(k,'resolução',z.id):''}</div>`:'')
+  pinta('Respostas diferentes',esc(p.rot+' · '+p.cod),vivoH()+`<div class="tn-cx"><h3>${esc(p.t)}</h3>${p.crit?`<p>${esc(p.crit)}</p>`:''}<p>${v.temNok?'Até alguém resolver, vale o NOK.':'Alguém precisa dizer qual vale.'}</p>${p.tipo==='qua'||p.q.gmp?'<p data-autor><b>Quem resolve passa a ser autor, e outra pessoa precisa conferir este item.</b></p>':''}</div>`+v.respostas.map(r=>`<div class="tn-cx" data-voz="${esc(r.porId)}"${nv(r)?' data-novo':''}>${nv(r)?'<div class="tn-l"><span class="tn-s lj">Resposta nova</span></div>':''}${linhaR(r,p)}${nv(r)?viuB(k,quem(r.porId),r.id):''}</div>`).join('')+(z?`<div class="tn-cx"${nv(z)?' data-novo':''}>${linhasQ(d,p,{...v,respostas:[]})}${nv(z)?viuB(k,'resolução',z.id):''}</div>`:'')
    +`<div class="tn-cx">${comValor(p)?`<label class="fd" for="tnVal">${p.tipo==='texto'?'Resposta que vale':'Valor que vale'}<input class="in" id="tnVal" data-m="zValor" ${p.tipo==='texto'?'':'inputmode="decimal" '}maxlength="300" autocomplete="off" value="${esc(x.valor)}"></label>${p.tipo==='cl'?`<p id="tnFx" role="status">${foraH(p,x.valor)}</p>`:''}`:''}<label class="fd" for="tnObs">O que foi visto ou feito${v.temNok?' (obrigatório para OK e N/A)':''}<textarea class="in" id="tnObs" data-m="zObs" rows="3" maxlength="300">${esc(x.obs)}&lt;/textarea></label></div><p class="rod">As respostas ficam no histórico.</p>`,
    `${N.length?`<p id="tnPorque">${TX_NOVO(N.length)}</p>`:''}<div>${b('Ficou OK','ok')}${b('N/A','na')}${b(v.temNok?'Continua NOK':'É NOK','nok','bt tn-rn')}</div>`)}
 
@@ -64589,7 +64592,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
    +(p.faltam.length?`<h2>Sem resposta</h2><div class="tn-cx" id="tnFaltam"><p>Sem resposta não vira OK. O checklist sai como encerrado com falta.</p>${p.faltam.map(i=>`<div class="tn-l"><span>${esc(nQ(d,i))}</span>${bt('irPergunta','Responder',{c:'tn-t',d:{id:i},l:'Responder '+nQ(d,i)})}</div>`).join('')}<label class="fd" for="tnMotF">Motivo do que não foi feito (obrigatório)<textarea class="in" id="tnMotF" data-m="fMotivo" rows="2" maxlength="300">${esc(x.motivo)}&lt;/textarea></label></div>`:'')
    +'<h2>Conferência</h2><p class="tn-pq">GMP e Qualidade. Quem fez não confere o próprio item.</p>'+[...J.values()].map(y=>`<div class="tn-cx"><div class="tn-l"><b>Itens de ${esc(quem(y.de))}</b><span class="tn-s vd">Conferido</span></div><p>${pl(y.n,'item','itens')} por ${esc(quem(y.por))} às ${horaR(y.em)}</p></div>`).join('')
    +C.pessoas.map(q=>`<div class="tn-cx" data-conf="${esc(q.deId)}"><div class="tn-l"><b>Itens de ${esc(quem(q.deId))}</b><span class="tn-s lj">Falta conferir</span></div><p>${pl(q.itens.length,'item','itens')}. Abra a lista antes de confirmar.</p>${bt('irConferir','Ver itens e conferir',{d:{id:q.deId}})}</div>`).join('')
-   +(naoPosso.length?`<div class="tn-cx" id="tnNaoPosso"><b>${pl(naoPosso.length,'item que você respondeu espera','itens que você respondeu esperam')} outra pessoa</b><p>${esperaria(d)||espera?'Quem é do turno já respondeu esses itens. Outra pessoa do cadastro pode conferir, inclusive a liderança, no celular dela.'+(esperaria(d)?' Você pode fechar o preenchimento agora.':''):'Peça a outra pessoa para abrir esta tela e conferir.'}</p></div>`:'')+(!J.size&amp;&amp;!C.pendentes.length?'<div class="tn-cx"><p>Nada para conferir agora.</p></div>':'')
+   +(naoPosso.length?`<div class="tn-cx" id="tnNaoPosso"><b>${pl(naoPosso.length,'item que você respondeu ou resolveu espera','itens que você respondeu ou resolveu esperam')} outra pessoa</b><p>${esperaria(d)||espera?'Quem é do turno já respondeu esses itens. Outra pessoa do cadastro pode conferir, inclusive a liderança, no celular dela.'+(esperaria(d)?' Você pode fechar o preenchimento agora.':''):'Peça a outra pessoa para abrir esta tela e conferir.'}</p></div>`:'')+(!J.size&amp;&amp;!C.pendentes.length?'<div class="tn-cx"><p>Nada para conferir agora.</p></div>':'')
    +(espera?'':`<h2>A linha toda foi limpa?</h2><div class="tn-v tn-v2" role="group" aria-label="A linha toda foi limpa?">${bt('linhaT','Sim',{c:'',d:{k:1},p:x.linha===true})}${bt('linhaT','Não',{c:'',d:{k:0},p:x.linha===false})}</div>`)+'<p class="rod">O nome e a hora de quem concluir ficam registrados.</p>',
    espera?`<p id="tnPorque">Aguardando conferência. ${C.pode?'Confira os itens acima.':'Depois dela, volte aqui para concluir.'}</p>`:`<p id="tnPorque"${porq?'':' hidden'}>${esc(porq)}</p><div>${bt('fim',ocupado?'Guardando…':botaoFim(d,p),{c:'bt pri',id:'tnFim',off:!p.ok||ocupado})}</div>`)}
  /* o que a pessoa já viu fica congelado ao entrar na tela (rota() solta). Resposta que chega depois é marcada e trava o botão até ela tocar em "Vi esta resposta" */
@@ -65216,9 +65219,10 @@ function contratoTurno() {
     }
     return V;
   }
-  /* conferência que vale: feita por quem não respondeu e sobre exatamente o que está valendo */
-  const conferencia = (doc, v, id) => doc.conferencias.filter(c => tem(c.vistos, id) &amp;&amp; mesmos(c.vistos[id], v.vistos) &amp;&amp; !v.respostas.some(r => r.porId === c.porId)).pop() || null;
-  const autores = v => v.respostas.map(r => r.porId);
+  /* autores: quem respondeu. fizeram: eles e quem resolveu, que também é autor do que vale; nenhum deles confere o item, nem de outro celular */
+  const autores = v => v.respostas.map(r => r.porId), fizeram = v => autores(v).concat(v.resolucao ? v.resolucao.porId : []);
+  /* conferência que vale: feita por quem não é autor e sobre exatamente o que está valendo */
+  const conferencia = (doc, v, id) => doc.conferencias.filter(c => tem(c.vistos, id) &amp;&amp; mesmos(c.vistos[id], v.vistos) &amp;&amp; !fizeram(v).includes(c.porId)).pop() || null;
   /* respondeu sem estar no cadastro: a resposta vale, mas a pessoa não conta como conferente */
   const deFora = (doc, porId) => doc.respostas.some(r => r.porId === porId &amp;&amp; r.foraCadastro);
   /* o que ainda depende de conferência entre o que já foi respondido */
@@ -65247,7 +65251,7 @@ function contratoTurno() {
   /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
   function podeConferir(doc, porId) {
     const V = vigentes(doc), pendentes = aConferir(doc, V), G = new Map();
-    if (!FECHADO.includes(doc.status) &amp;&amp; !deFora(doc, porId)) for (const id of pendentes) { const A = autores(V[id]); if (A.includes(porId)) continue; if (!G.has(A[0])) G.set(A[0], { deId: A[0], itens: [], vistos: {} }); const g = G.get(A[0]); g.itens.push(id); g.vistos[id] = V[id].vistos; }
+    if (!FECHADO.includes(doc.status) &amp;&amp; !deFora(doc, porId)) for (const id of pendentes) { const A = autores(V[id]); if (fizeram(V[id]).includes(porId)) continue; if (!G.has(A[0])) G.set(A[0], { deId: A[0], itens: [], vistos: {} }); const g = G.get(A[0]); g.itens.push(id); g.vistos[id] = V[id].vistos; }
     return { pode: G.size > 0, pessoas: Array.from(G.values()), pendentes };
   }
   const motivoDe = (doc, e, id) => txt(obj(e.motivos) &amp;&amp; tem(e.motivos, id) ? e.motivos[id] : '') || txt(e.motivo) || ((doc.faltas.find(f => f.item === id) || {}).motivo || '');
@@ -65255,7 +65259,7 @@ function contratoTurno() {
   function podeConcluir(doc, e) {
     e = obj(e) || {}; const V = vigentes(doc), L = chaves(doc).filter(id => id !== VERIFICACAO), faltam = L.filter(id => V[id].sit === 'falta'), divergentes = L.filter(id => V[id].sit === 'divergente'), conferir = aConferir(doc, V);
     const turno = unicos(doc.pessoas.concat(doc.respostas.map(r => r.porId))).filter(p => !deFora(doc, p)), linhaToda = typeof e.linhaToda === 'boolean' ? e.linhaToda : doc.linhaToda;
-    const espera = conferir.length > 0 &amp;&amp; doc.status === 'aberto' &amp;&amp; conferir.every(id => turno.every(p => autores(V[id]).includes(p)));
+    const espera = conferir.length > 0 &amp;&amp; doc.status === 'aberto' &amp;&amp; conferir.every(id => turno.every(p => fizeram(V[id]).includes(p)));
     const erro = doc.status === 'cancelado' ? 'cancelado' : FECHADO.includes(doc.status) ? 'ja-concluido' : faltam.some(id => !motivoDe(doc, e, id)) ? 'falta-motivo' : divergentes.length ? 'divergente' : conferir.length &amp;&amp; !espera ? 'falta-conferir' : typeof linhaToda !== 'boolean' ? 'linha-toda' : '';
     return { ok: !erro, erro, faltam, divergentes, conferir, linhaToda, status: erro ? doc.status : espera ? 'aguardando-conferencia' : faltam.length ? 'encerrado-falta' : 'concluido' };
   }
@@ -65311,7 +65315,7 @@ function contratoTurno() {
     conferir(d, e, m) {
       const itens = unicos(lst(e.itens).map(txt)), deId = txt(e.deId), vistos = obj(e.vistos), V = vigentes(d); if (!itens.length || !deId || !vistos || itens.some(i => !tem(vistos, i) || !Array.isArray(vistos[i]))) return nega('invalido');
       if (lst(m.gente).length &amp;&amp; !m.conhece(m.reg.porId)) return nega('sem-permissao'); const quais = f => itens.filter(f), velho = i => !mesmos(unicos(vistos[i]), V[i].vistos), ruim = quais(i => !d.lista.some(x => x.id === i &amp;&amp; confere(x))); if (ruim.length) return nega('item', { itens: ruim });
-      for (const [erro, f] of [['sem-resposta', i => V[i].sit === 'falta'], ['propria-resposta', i => autores(V[i]).includes(m.reg.porId)], ['divergente', i => V[i].sit === 'divergente' &amp;&amp; !velho(i)], ['invalido', i => !autores(V[i]).includes(deId)]]) { const L = quais(f); if (L.length) return nega(erro, { itens: L }); }
+      for (const [erro, f] of [['sem-resposta', i => V[i].sit === 'falta'], ['propria-resposta', i => fizeram(V[i]).includes(m.reg.porId)], ['divergente', i => V[i].sit === 'divergente' &amp;&amp; !velho(i)], ['invalido', i => !autores(V[i]).includes(deId)]]) { const L = quais(f); if (L.length) return nega(erro, { itens: L }); }
       const velhos = quais(velho), bons = quais(i => !velho(i)); if (!bons.length) return nega('desatualizado', { itens: velhos });
       d.conferencias.push(Object.assign(m.reg, { deId, itens: bons, vistos: Object.fromEntries(bons.map(i => [i, V[i].vistos])) })); return velhos.length ? { ok: true, desatualizados: velhos } : { ok: true };
     },
