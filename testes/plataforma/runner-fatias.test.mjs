@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 const listar = (...a) => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--listar', ...a], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const M = 4;
 
@@ -31,4 +31,13 @@ test('todo passo da lista tem o arquivo do teste no repositório', () => {
   // 23/12/2026: uma junção trouxe nomes de outra entrega para a lista, e só o CI acusou (MODULE_NOT_FOUND)
   const tem = n => ['testes/plataforma/' + n + '.cjs', 'testes/' + n + '.js', 'testes/' + n + '.cjs'].some(f => existsSync(f));
   assert.deepEqual(listar().filter(n => n !== 'unitarios (.test.mjs)' && !tem(n)), []);
+});
+
+// arquivos .cjs de testes/plataforma que não são teste: apoio carregado por outros testes; gravar-gel-anterior só gera um arquivo de dados, à mão
+const AUXILIARES = ['avisos-base', 'base-integral', 'chromium', 'conectar-pasta', 'duas-estacoes', 'engine-browser', 'generate-fixtures', 'gravar-gel-anterior',
+  'linha-modulo', 'pasta-ficticia', 'prod-estacoes', 'prodcad-fixture', 'quadro-pronto', 'turnos-na-tela'];
+test('todo teste .cjs está na lista: fora dela, o CI nunca o roda', () => {
+  const lista = new Set(listar()), arquivos = readdirSync('testes/plataforma').filter(f => f.endsWith('.cjs')).map(f => f.slice(0, -4));
+  assert.deepEqual(arquivos.filter(n => !lista.has(n) && !AUXILIARES.includes(n)), [], 'ponha o teste na lista de scripts/testar-plataforma.mjs');
+  assert.deepEqual(AUXILIARES.filter(n => lista.has(n) || !arquivos.includes(n)), [], 'auxiliar que virou teste ou saiu do repositório');
 });
