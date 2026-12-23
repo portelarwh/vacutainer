@@ -38,6 +38,7 @@ require('./pasta-ficticia.cjs')('equip', 'Módulo Equipamentos', async (f, p, er
           for (const [dx, dy] of [[-11.5, 0], [11.5, 0], [0, -11.5], [0, 11.5]]) {
             const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= innerHeight) continue;
             const e = document.elementFromPoint(x, y); if (e === b || b.contains(e)) continue;
+            if (e && b.dataset.tls && e.classList.contains("tl-hit") && e.dataset.tls === b.dataset.tls) continue;   /* área extra de clique da mesma parada (elemento à parte, por baixo das barras: equip-tl-vizinhas) */
             o.mau.push((b.tagName.toLowerCase() + '.' + String(b.className).trim().replace(/\s+/g, '.')).replace(/\.$/, '') + (Object.keys(b.dataset)[0] ? '[' + Object.keys(b.dataset)[0] + ']' : '') + ' "' + (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 24) + '" ' + Math.round(q.width) + 'x' + Math.round(q.height) + ' → ' + (e ? e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\s+/)[0] : 'nada')); break;
           }
         }
