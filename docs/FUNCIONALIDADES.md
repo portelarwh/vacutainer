@@ -4,6 +4,33 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PACOTE-A · Ações sem dado, alvos de 24 px, Formulários A4 em 360 px e A4 do Montar sem corte · plataforma 3.2.189, Equipamentos 3.11.0, Linha 360° 3.18.0 (23/12/2026)
+
+- **A1 · Ações sem o resumo de Iniciativas (contrato 1):** no Equipamentos, sem `iniciativas-base.json` (ausente, com erro ou de versão anterior) Ações diz "sem dado" no cartão do Quadro, na gaveta (com o motivo, no lugar de "Nenhuma ação aberta.") e na ficha (`saudeEq` dá `ac:null`). Na Linha 360°, a camada Ações abertas e o resumo da área dizem "sem dados". Com o resumo lido e nenhuma ação, 0. Teste `equip-acoes-sem-dado`.
+- **A2 · Formulários A4 em 360 px:** o filtro (`#fmFiltro`) encolhe com a barra (`min-width:0`, `max-width:100%`); sem rolagem lateral em 360x640, 390x844 e 1366x768 com a DejaVu. Teste `form-360`.
+- **A3 · Alvos de 24 px no Equipamentos (WCAG 2.5.8):** botões, links, abas e campos com pelo menos 24 px de área de clique em todas as abas, visualizações do Quadro, seções da ficha, OS, gaveta, parada marcada e janela Abrir OS, em 1366x768 e 390x844. Só a área cresce (altura mínima, bloco em linha); a parada curta da Linha do tempo ganha 24 px de largura de clique sem mudar a barra; o botão do calendário dos campos de data (comum/interface) tem 24 px em todas as páginas. Ficam de fora só os links no meio de frase (exceção "inline"). Teste `equip-alvos-24`.
+- **A4 · A4 do Montar checklist sem corte:** a faixa "mensagem do nível · Previsto …" quebra a mensagem em até duas linhas e mantém o Previsto inteiro; antes era uma linha só, medida pela largura da Arial, e com a DejaVu o Previsto saía do papel. Teste `limpeza-montar-papel-fontes` (9 fontes).
+- **A4b · Testes com pasta fictícia:** a ajuda `pasta-ficticia` só entrega o quadro depois de a casca mostrar a pessoa; antes, a casca ainda sem perfil abria a Linha 360° na aba da visão V1 (Limpeza) e a levava à Planta quando a sessão chegava. Teste `pasta-ficticia-sessao`.
+- **Devolução do juiz do #397 (mesma 3.2.189):**
+  - **Linha do tempo, paradas vizinhas (regressão do A3):** a área extra de clique da parada (alvo de 24 px) deixou de ser um `::after` que cobria a barra visível da vizinha. Agora é um elemento à parte (`i.tl-hit`, mesmo `data-tls`), por baixo de toda barra visível, e para na metade do vão. Em tela estreita a barra visível (mínimo de 3 px) também não passa dessa metade. Teste `equip-tl-vizinhas`: 5/8/5, 10/5/3, 15/3/5 e 5/3/5 min em 1440, 1366 e 390 px, com o "Abrir no Paradas". Só layout.
+  - **E-mail da Linha 360° (contrato 1):** sem Iniciativas ou Equipamentos, a linha Risco diz "sem dado" para a parte que falta e a situação não conclui "Adequado". Teste `linha-ausencia-sem-dado`.
+  - **Ausência não vira zero (contrato 1):** na Linha 360°, o resumo da área e o pino dizem "sem dado" quando a página de origem não foi lida (`fonteCam`: Paradas para tempo, ocorrências e quebras; Equipamentos para OS; Iniciativas para ações). No Equipamentos, o quadro e a gaveta dizem "Paradas: sem dado" sem o resumo do Paradas. A Linha 360° passa a usar exatamente "sem dado". Teste `linha-ausencia-sem-dado`.
+  - **Sessão guardada na partida da casca:** o `setUserId` depois da leitura do cadastro via o runtime ainda sem o cadastro novo, e a pessoa só aparecia na consulta de 1 s. Até lá valia a visão V1: a Linha 360° mostrava Limpeza e pulava para a Planta. Agora um `useLayoutEffect` logo depois do que configura o runtime (mesmas dependências) lê a pessoa, com a mesma regra de sessão (sessão vencida continua sem pessoa). Depois de um clique ou tecla, a aba padrão em uso fica fixa na página (`abaFixa`): a sessão que chega depois não troca a aba nem perde o digitado. Teste `linha-sessao-guardada`.
+
+## SESSAO-NOME · Nome de quem entrou · plataforma 3.2.190, Produção 3.1.21, Gel 3.0.7, Waste 3.1.14, Paradas 3.1.1, Administração 3.0.22 (23/12/2026)
+
+Antes, digitar outro nome trocava o nome da sessão e mantinha o ID. A auditoria e o registro de backup saíam com o nome de uma pessoa e o ID de outra.
+
+- **Com sessão:** o nome vem do cadastro, pelo ID. "Seu nome", na Configuração do Waste e de Paradas, só pode ser lido e diz de onde vem.
+- **Sem sessão:** vale o nome digitado, e o ID e o perfil antigos saem do navegador.
+- **Gel:** o campo Responsável guarda a última pessoa digitada só para ele. O cabeçalho e o PDF seguem com quem entrou.
+- **Administração, "Esqueci a senha":** a auditoria e o campo "alterada por" registram quem está na sessão.
+- **Nome diferente do cadastro no navegador:** trocado numa versão anterior ou pessoa renomeada na Administração. Com sessão válida, volta ao nome do ID ao abrir a página e quando o cadastro muda, em todos os módulos.
+- **Sessão sem nome guardado:** as páginas usam o nome do cadastro e não perguntam "Seu nome".
+- **Código (comum/bases):** `vacNomeLivre` grava o nome digitado fora do login; `vacNomeIguala` acerta o nome guardado.
+- **Limite:** registro já gravado com o nome trocado não é corrigido.
+- **Teste:** `sessao-nome`.
+
 ## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.182, Produção 3.1.20 (23/12/2026)
 
 Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.
@@ -50,6 +77,7 @@ Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Admin
 - **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
 - **Campo Responsável já preenchido:** traz a última pessoa usada neste login; se ninguém digitou ainda, a pessoa da sessão. Nome e ID ficam guardados juntos: sem mexer no campo, o registro sai com o nome que ele mostra e o ID dessa pessoa. Isso vale também com nome repetido e depois do F5. Fora do cadastro continua sem ID.
 - **Trocar a pessoa da sessão:** o campo volta a trazer quem entrou.
+- **Nome da sessão:** digitar outra pessoa no Gel não muda quem está na sessão (ver SESSAO-NOME).
 - **Nome que passou a ser de outra pessoa:** o nome digitado vale para quem tem esse nome hoje no cadastro. A cópia de um registro mantém o ID que já tinha.
 - **Registro de produção e seu evento:** saem sempre com a mesma pessoa.
 - **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
@@ -95,6 +123,18 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
+
+- **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. A janela diz o que fazer em cada caso.
+- **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
+- **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
+- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Vale enquanto a casca ainda tem o último cadastro lido (ela relê a cada minuto); depois disso ela recusa qualquer gravação. "Esqueci a senha" não grava e diz quem pode recriar.
+- **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
+- **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
+- **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
+- Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`, `vira-aviso`.
+
 ## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.183 (23/12/2026)
 
 - **Antes:** com o foco já fora do campo, a mudança de período ou a virada do dia redesenhava a página e apagava o que não tinha sido salvo. Conferido campo a campo na demonstração: Waste (Configurações e Relatórios), Administração (Parâmetros, Importação, Sistema, Apps, Segurança, Reunião), Linha 360° (Pessoas, Verificações, Configurações), Gel (Quando termino?) e Paradas (busca de código). Equipamentos e Iniciativas não perderam nada nos campos fora de janela.
@@ -115,6 +155,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
 - Se a página se redesenha no meio da digitação, a virada seguinte também mantém o texto.
 - Se outra estação gravou o mesmo campo, fica o valor dela e um aviso mostra o que estava digitado. Data, lista e busca não avisam.
+- Texto que a própria página só formatou (ID que vira nome, espaço nas pontas) não gera aviso. O aviso exige que a base tenha mudado desde o começo da digitação.
 - Testes: `adm-pessoa`, `salvo-acompanha`, `vira-aviso`.
 
 ## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
