@@ -24,7 +24,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 |---|---|---|
 | 3.2.180 (provisório) | Waste 3.1.13: só a leitura mais nova vale, item que saiu da base não é auditado e tipo de item segue o cadastro (WASTE-LEITURA, WASTE-ITEM, WASTE-TIPOS; [checklist](homologacao/Homologacao-3.2.180.html)) | Em revisão |
 | 3.2.183 | Administração: pasta que recusa a leitura trava a edição, configuração em gravação pede confirmação antes de sair e troca de pasta sempre conecta a página nova; texto não salvo continua no campo na virada do dia (ABRE-OUTROS e VIRA-DIGITA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.183.html)) | Em revisão |
-| Seguintes | Árvore, entregas 4 a 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+| 3.2.184 | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa, com Equipamentos 3.10.0 e Linha 360° 3.17.0 (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.184.html)) | Pronta, em revisão |
+| Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
@@ -91,8 +92,9 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 
 - **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Entrega 3 (plataforma 3.2.160, número provisório; Linha 360° 3.14.0):** fotos ligadas ao equipamento pronta, sem homologação (EQ-ARV-03; [checklist](homologacao/Homologacao-3.2.160.html) e [implantação](homologacao/Implantacao-3.2.160.html)).
-- **Pendentes:** 4 (ficha › Mapa), 5 (celular: cadastro de campo) e 6 (análise por área).
-- **Ficou da entrega 2 (vem na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
+- **Entrega 4 (plataforma 3.2.184, Equipamentos 3.10.0, Linha 360° 3.17.0):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04; [checklist](homologacao/Homologacao-3.2.184.html)).
+- **Pendentes:** 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Ficou da entrega 2 (não entrou na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
   - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
   - Na visão V1 (perfil não ADMIN sem visão completa) a Linha 360° abre só a Limpeza, por projeto.
@@ -114,12 +116,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Arrastar um pino de foto não mostra sugestão.
   - A região de aviso da sugestão pode não ser anunciada por leitor de tela.
   - O dono pela pasta ordena os códigos a cada foto (cerca de 26 ms por contagem com 1.000 fotos e 313 códigos); suficiente hoje.
-  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente (a Entrega 4 precisa tratar).
+  - Foto que saiu da pasta: a correção do caminho antigo continua valendo; o dono pela pasta do caminho antigo só aparece enquanto a pasta é lida. O export não marca arquivo ausente; na ficha do Equipamentos (Entrega 4), a galeria mostra a miniatura como não encontrada.
   - O teste `testes/plataforma/duas-estacoes.cjs` ignora `PLATAFORMA_HTML` (mutante precisa trocar o arquivo).
   - Se a última gravação foi da versão anterior, a estação que volta para ela com correção de dono na fila perde essa correção sem aviso. Se a versão nova já gravou, a anterior abre só para leitura e retém a fila (ver o roteiro de implantação).
   - A sugestão ao colocar usa o ponto mais perto, a qualquer distância.
   - Pasta lenta: cada releitura (voltar à aba, Sincronizar, Atualizar) descarta a listagem que ainda estava em andamento; o banco pode ficar em "Lendo a pasta…" até dar tempo de terminar uma.
-  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a Entrega 4 precisa ler `fotosPasta`).
+  - Pasta lenta (mais de 5 s para listar): o export do dia pode sair com `fotosPasta:false` e só ser refeito na próxima mudança (a ficha do Equipamentos, Entrega 4, lê `fotosPasta` e mostra "pasta não lida").
   - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
   - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
   - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
@@ -128,6 +130,27 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
   - Clique duplo numa escolha do Trocar grava uma vez só, mas o segundo clique pode fechar a janela da foto.
   - Tela de 360x640 com a página no topo: a janela da foto abre quase toda abaixo da dobra; role a página (vem de antes desta entrega). O seletor Trocar desliza a casca até o quadro.
+- **Limites da entrega 4:**
+  - Sem a API Navigation (navegador que não seja Chrome ou Edge), reabrir o Mapa logo depois de fechar pode deixar um passo a mais no Voltar.
+  - Entrar ou sair da sessão não fecha o Mapa (igual à página normal).
+  - Ctrl+P com o Mapa aberto imprime a página de baixo (a ficha sai sem o botão Mapa, a galeria e o caminho, como antes desta entrega).
+  - Voltar de mais de um passo (menu do Voltar) com o Mapa aberto não é seguido.
+  - As miniaturas da galeria são lidas de novo, com um piscar curto, quando a janela volta ao foco.
+  - Depois de uma gravação lenta, o aviso do "Colocar no mapa" aparece na Linha 360° já fechada.
+  - Ponto criado pelo "Colocar no mapa" aparece na ficha pelo nome do equipamento, não pelo número (o export não traz o número).
+  - Em 360x640, a janela da foto cabe na tela com o Mapa aberto; na página normal da Linha 360° continua abaixo da dobra (limite da entrega 3, acima).
+  - Logo depois de conectar a pasta, uma aba aberta por dentro de um módulo pode voltar à aba escolhida no topo (a casca reentrega a rota ao saber da conexão). Vem de antes desta entrega.
+  - Depois de recarregar a página (F5) com o Mapa aberto, o primeiro Voltar não muda nada.
+  - F5 na ficha do Equipamentos (com ou sem o Mapa aberto) volta ao primeiro equipamento da lista: o equipamento escolhido não fica no endereço. Vem de antes desta entrega.
+  - Alvos de toque antigos da Linha 360° (fora da faixa do Mapa) com menos de 44 px.
+  - Endereço `#/equip?tab=os` aberto com o Mapa aberto: a sobreposição fecha e o destino se perde.
+  - Vínculo que não muda nada (o equipamento já estava em outro ponto, `seLivre`) entra na auditoria.
+  - Uma alteração do modo sobre que espera quem pode configurar segura também as seguintes do mesmo ponto ou do mesmo equipamento, mesmo as de quem pode gravar (regra simples, para não inverter a ordem).
+- **Resolvidos nesta entrega (re-revisão de 7d0d507, teste `linha-sobre-colisao` f, g e h):** toda alteração da fila leva a chave do próprio registro (tipo + id), além do ponto e do equipamento. (1) Duas correções do dono da mesma foto não trocam de ordem: fica o último dono. (2) A área salva depois (ponto novo desmarcado, ou tudo desmarcado com outro nome) não passa na frente da que espera: vale a última. (3) "Colocar no mapa" recusado porque outra estação já tinha colocado: renomear, contorno e vínculo desse ponto saem junto, com aviso; nenhum ponto ativo fica sem posição na base nem no export.
+- **Classe da fila (PR #386, teste de propriedade `linha-fila-propriedade`, sem navegador):** a fila relida, as confirmadas que voltam pelo R-01 e o lote seguem a ordem em que as alterações foram feitas (`_seq`; o qid só desempata), com o Colocar antes do que depende do ponto dele. Alteração de um ponto que não está na base sai junto só quando o Colocar desse ponto é recusado no mesmo lote; nos outros casos espera na fila, sem auditoria nem confirmação. Alteração que a base já registra na auditoria não é refeita ao reabrir a página.
+- **Classe da fila 2 (re-revisão de 395604f):** Colocar recusado fica registrado por pasta; o que espera esse ponto, no mesmo lote ou depois, sai com aviso. O vínculo posterior do mesmo equipamento a um ponto que existe substitui o que espera (com aviso). A espera trava só o registro da própria alteração. Sem o ponto de volta em 24 h, sai com aviso; antes disso, o selo "aguardando o ponto voltar" tem o botão "Descartar as que esperam o ponto" (lista e confirmação). `_seq` só cresce por navegador (relógio que volta não troca a ordem). A limpeza (cil) não sai por `jaGravadas`; fila vazia limpa o selo vermelho.
+- **LINHA-R01-VELHA (limite conhecido, sem mudar a política):** quando outra estação grava por cima, o R-01 regrava a alteração mais velha de uma estação por cima da mais nova de outra no mesmo registro (ex.: renomear o mesmo ponto), sem aviso. Medida do teste de propriedade (10.000 sequências, sementes 1–5000 e 20261223–20266222): valor final de edição mais velha de outra estação em 850 sequências (8,5%), 513 delas com gravação por cima; dentro de uma estação, a última edição sempre vence.
+- **LINHA-AREA-RECUSADO (limite conhecido, já era assim):** a lista de pontos de uma área pode guardar o id de um ponto cujo Colocar foi recusado (cerca de 10% das sequências com conflito, medida do juiz). O ponto não aparece no mapa; o id sobra na lista.
 - **Limites conhecidos:** a carga por planilha pode desativar um pai sem avisar dos filhos; um pai novo e o filho dele pedem duas importações (não vão na mesma planilha); depois de "Substituir código" de um pai, os filhos ficam no código antigo e o pai de cada um é reapontado à mão.
 
 **Checklist de homologação (21/12/2026):** [homologacao/Homologacao-3.2.130.html](homologacao/Homologacao-3.2.130.html). Abra no Chrome ou Edge. Traz liberação, novidades da 3.2.130, Linha 2.42.0 e navegação (da 3.2.129), pedidos novos, prontos para conferir e decisões. No fim gera o relatório técnico em Markdown. As outras: [3.2.129](homologacao/Homologacao-3.2.129.html), [3.2.131](homologacao/Homologacao-3.2.131.html), [3.2.132](homologacao/Homologacao-3.2.132.html), [3.2.133](homologacao/Homologacao-3.2.133.html) e [3.2.136](homologacao/Homologacao-3.2.136.html). Para refazer: [homologacao/LEIAME.md](homologacao/LEIAME.md).

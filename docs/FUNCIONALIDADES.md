@@ -172,6 +172,25 @@ Vale para a gravação da Produção (`motor/oee`, `Store`). Nenhuma fórmula, t
 - **Redesenho dos 15 s (4ª e 5ª devoluções do juiz):** com um campo de lançamento em edição (`emEdicao`), o "change" e a saída do campo que o navegador dispara ao trocar a tela (com o valor que o redesenho repôs) não chegam a ouvinte nenhum (`App.desenhando`, ligado só nesse caso). O redesenho nunca grava nem troca o que a pessoa digitou (hora, scrap do dia e responsável do turno; teste `producao-redesenho`). Nos campos fora de `CAMPOS_LANC` (scrap e observação do Lançar meu turno, quantidade real da ordem, observação do lote) nada muda em relação à main: o "change" da troca da tela continua salvando o digitado (teste `producao-redesenho-outros`; limite em PROD-REDESENHO-OUTROS).
 - **Limite:** a lista de 24 h é só da sessão aberta (recarregar a página perde a revisão das já confirmadas). Ver PROD-CONF-LISTA em [PENDENCIAS](../PENDENCIAS.md). A auditoria da Produção não é cortada por tamanho nem por prazo.
 - **Testes:** `producao-confirmacao` (casos A a Y, P = peso com 60 mil auditorias), `producao-parada-aberta` (inclui modal aberto durante a releitura), `producao-duas-estacoes` (duas estações por clique; auxiliar `prod-estacoes`) `producao-tela-antiga` (abono, registro do dia, exclusão e releitura com a hora em edição), `producao-tela-juiz` (colar, Enter depois do aviso, terceiro valor, 15 s, troca de dia, peças), `producao-tela-edicao` (por teclado: Enter em sequência, número pela metade, observação e scrap do dia, Tab e Enter com a outra estação) e `producao-oee-manual` (OEE, D, P e Q do turno depois de conflito resolvido, refugo e paradas, contra a conta feita à mão).
+## EQ-ARV-04 · Ficha do equipamento › Mapa · plataforma 3.2.184, Equipamentos 3.10.0, Linha 360° 3.17.0 (22/12/2026)
+
+Entrega 4 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 4.
+
+- **Botão Mapa:** na ficha e na gaveta do Equipamentos, no lugar do "Ver na planta" do equipamento (o "Ver na planta ›" da camada ITP continua na linha do período). Abre a Linha 360° por cima do Equipamentos, focada no equipamento. Vale também para equipamento sem local. Fora da plataforma, é um link para a Linha 360°.
+- **Por cima:** a casca usa o quadro da Linha 360° que já existe (um quadro por módulo). O Equipamentos fica embaixo, parado. A barra tem o título e **Fechar** (44 px). O foco fica dentro da sobreposição.
+- **Fechar:** pelo botão, Esc, Voltar do navegador, outro módulo ou troca de pasta. A ficha volta no mesmo ponto: aba, equipamento, seção, rolagem, texto digitado e cursor. O foco volta ao botão que abriu. O período da casca e a aba não mudam. Abrir e fechar várias vezes não acumula histórico.
+- **Esc:** um passo por vez. Primeiro fecha o que está aberto na Linha 360° (janela da foto, seletor, menu, banco, busca). Depois fecha a sobreposição.
+- **Na Linha 360°:** faixa com código, nome, caminho na árvore e local. O local tem o mesmo texto da ficha. O ponto fica selecionado e à vista ao abrir, depois de Mover ponto e depois de arrastar; um redesenho não puxa a planta depois que a pessoa rolou. Sem local, nenhum ponto fica marcado. Os links que saem da Linha 360° ficam escondidos. Formulário, checklist ou plano em preenchimento não se perdem: aba, filtro e digitado voltam ao fechar.
+- **Mover ponto e Colocar no mapa:** só com `configurar`; sem ela, só consulta. Gravam pela fila da Linha 360° (`viaSobre:1`). Na hora de gravar, quem não pode configurar grava o resto da fila e essas operações esperam na fila quem pode, com aviso (como a CIL-08); a auditoria só registra o que valeu. O que espera não é passado para trás: as seguintes do mesmo ponto ou do mesmo equipamento (também as que usam o ponto criado) esperam junto, na ordem; as independentes gravam. Ponto sem posição não vira pino, e o Colocar no mapa completa a posição de um ponto que já existe sem ela. Recusada na base com `configurar` (outra estação já colocou o equipamento, ponto desativado) avisa qual operação não valeu e por quê, e sai da fila e das confirmadas: o R-01 não a devolve. Clique duplo cria um ponto só. Duas estações colocando o mesmo equipamento: um ponto só, com aviso na outra. Antes da confirmação, "aguardando gravação".
+- **Fotos na Linha 360°:** as do equipamento e, com a chave, as dos filhos. Clicar amplia. **Localizar na planta** enquadra a foto.
+- **Na ficha:** caminho na árvore (pelo pai do cadastro) e local: "Ponto N · nome", "dentro de <pai>", "sugerido" ou "sem local no mapa". Galeria com a capa do cadastro e as fotos do export, 12 por vez, com **Mostrar todas** e **Incluir filhos**. Uma foto da galeria abre o Mapa nela.
+- **Ausência não é zero:** export da Linha 360° ausente ou de versão anterior: "Mapa indisponível", nunca "sem local". Pasta de fotos não lida: "pasta não lida", sem contagem. O Mapa abre mesmo assim; a Linha 360° diz o motivo dela e fecha.
+- **Gravação pendente:** a ficha só mostra o local novo depois que a Linha 360° confirma a gravação.
+- **Bases e exports:** nenhum muda. `exportsVersion` continua 1. `vacImagens` passou do motor da Linha 360° para comum/bases, sem mudar o código.
+- **Marca do modo sobre:** `viaSobre:1` não se confunde com o `op.sobre` da limpeza (CIL-08). Operação guardada na fila com a marca antiga (`sobre:1`) vale como `viaSobre`, com as mesmas regras. Código com `&` ou `%` chega inteiro à Linha 360°.
+- **Limites:** em [PENDENCIAS](../PENDENCIAS.md) › Árvore de equipamentos › Limites da entrega 4.
+- **Testes:** `casca-sobre`, `casca-sobre-periodo`, `linha-sobre`, `linha-sobre-colisao`, `equip-mapa` (com o tempo de abertura medido contra a main), `equip-planta`.
+
 ## EQ-ARV-03 · Fotos ligadas ao equipamento · Linha 360° 3.14.0, plataforma 3.2.160 (22/12/2026)
 
 Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md). Como nomear as pastas: [IMAGENS › Dono da foto](IMAGENS.md#dono-da-foto).
@@ -186,7 +205,7 @@ Entrega 3 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Pasta não lida:** é "não sei", nunca zero: sem contagem, sem filtro, sem dono pela pasta.
 - **Export:** aditivo, `fotos: [{arq, eq, origem, x?, y?}]` e `fotosPasta`; `exportsVersion` e `schemaVersion` continuam 1. As fotos não entram nas bases: só o caminho.
 - **Aviso de ponto desativado** (ajuste da entrega 2): quando a mesma gravação tira o equipamento de um ponto e o leva a um ponto desativado, a tela diz "ficou sem local".
-- **Fora desta entrega:** galeria na ficha do equipamento (Entrega 4).
+- **Galeria na ficha do equipamento:** veio na Entrega 4 (EQ-ARV-04).
 - **Na implantação:** atualize todas as estações antes de corrigir donos; antes de voltar uma estação para versão anterior, confira que o aviso de fila está vazio.
 - **Testes:** `vac-mapa`, `linha-fotos-dono`, `linha-fotos`, `linha-mapa-desativado`.
 
