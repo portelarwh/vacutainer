@@ -1902,13 +1902,20 @@ const vacCelArq = {
     try {
       return await new Promise((ok, no) => {
         const t = db.transaction('f', modo), falha = () => no(t.error || new Error('Não consegui usar as fotos guardadas neste navegador.'));
-        t.onabort = t.onerror = falha;
+        t.onabort = falha;   // o erro do pedido ou da gravação (cota, chave repetida) já está em t.error no abort
         const r = fn(t.objectStore('f')); t.oncomplete = () => ok(r &amp;&amp; r.result);
       });
     } finally { db.close(); }
   },
   faixa(id) { return IDBKeyRange.bound(id + '/', id + '/\uffff'); },
-  async por(id, nome, blob) { await this.op('readwrite', s => s.put(blob, id + '/' + nome)); },
+  // Nunca troca uma foto guardada: a igual não muda nada; outra com o mesmo nome é recusada.
+  async por(id, nome, blob) {
+    try { await this.op('readwrite', s => s.add(blob, id + '/' + nome)); } catch (e) {
+      if (e.name !== 'ConstraintError') throw e;
+      const bytes = async b => new Uint8Array(await b.arrayBuffer()), a = await bytes(await this.ler(id, nome)), n = await bytes(blob);
+      if (a.length !== n.length || a.some((v, i) => v !== n[i])) throw new Error('já há outra foto guardada com esse nome. Para trocar, descarte a proposta e abra os arquivos de novo.');
+    }
+  },
   async ler(id, nome) { return (await this.op('readonly', s => s.get(id + '/' + nome))) || null; },
   async nomes(id) { return (await this.op('readonly', s => s.getAllKeys(this.faixa(id)))).map(k => k.slice(id.length + 1)); },
   async apagar(id) { await this.op('readwrite', s => s.delete(this.faixa(id))); }
@@ -1932,12 +1939,6 @@ const vacCelCaixa = {
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
   },
   tipoDe(x) { return x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : x.a === 'linha-cadastro-proposta' ? 'cd' : 'mm'; },
-  // Fotos já guardadas (arq: nome → bytes) e as que faltam. Proposta trocada: só continua valendo a foto listada com o mesmo tamanho.
-  fotosDe(P, antes) {
-    const velhas = new Map(((antes &amp;&amp; antes.p.mudancas.fotos) || []).map(f => [f.nome, f.bytes])), arq = {}, faltam = [];
-    for (const f of P.mudancas.fotos) if (antes &amp;&amp; antes.arq &amp;&amp; Object.hasOwn(antes.arq, f.nome) &amp;&amp; velhas.get(f.nome) === f.bytes) arq[f.nome] = antes.arq[f.nome]; else faltam.push(f.nome);
-    return { arq, faltam };
-  },
   /* Guarda uma foto da proposta `id`: só JPEG, até 8 MB e listada. O item só conta a foto depois que o IndexedDB confirmou. */
   async foto(id, nome, blob) {
     const k = 'linha-cadastro-proposta:' + id, achar = c => c.itens.find(i => i.k === k);
@@ -1946,6 +1947,7 @@ const vacCelCaixa = {
     if (blob.size > 8 * 1024 * 1024) throw new Error('foto com mais de 8 MB');
     const b = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
     if (b[0] !== 0xFF || b[1] !== 0xD8 || b[2] !== 0xFF) throw new Error('não é uma foto JPEG');
+    if (blob.size !== it.p.mudancas.fotos.find(f => f.nome === nome).bytes) throw new Error('foto diferente da proposta: o tamanho não bate. Envie o arquivo original do celular.');
     await vacCelArq.por(id, nome, blob);
     const c = this.ler(), x = achar(c);
     if (!x) { await vacCelArq.apagar(id); throw new Error('a proposta saiu da caixa'); }
@@ -1960,8 +1962,10 @@ const vacCelCaixa = {
     const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0, cd: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
     for (const x of L) {
       const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = this.tipoDe(x), quem = tp === 'mt' ? x.op : tp === 'md' || tp === 'cd' ? x.porId : x.tec; r[tp]++;
-      if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente', ...(tp === 'cd' ? this.fotosDe(x) : {}) }); r.novos++; }
+      if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente', ...(tp === 'cd' ? { arq: {}, faltam: x.mudancas.fotos.map(f => f.nome) } : {}) }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
+      // Proposta de cadastro enviada não muda: o mesmo id não volta o item a pendente nem troca o conteúdo.
+      else if (tp === 'cd') { if (this.conteudo(x) !== this.conteudo(c.itens[i].p)) throw new Error('Esta proposta já está na caixa com outro conteúdo. Uma proposta enviada não muda: no celular, envie um novo rascunho.'); r.iguais++; }
       else {
         const anterior=c.itens[i].p,tempo=v=>Date.parse(v.editadoEm||v.alt?.em||'')||0;
         const igual=this.conteudo(x)===this.conteudo(anterior);
@@ -1977,7 +1981,7 @@ const vacCelCaixa = {
           if(!c.avisos.some(y=>y.k===ka)){c.avisos.push({k:ka,tipo:'conflito',item:k,tp,d:String(x.d||String(x.ini||'').slice(0,10)),t:String(x.t||''),c:String(x.c||''),op:String(quem||''),enviadoEm:String(x.editadoEm||x.alt?.em||''),naCaixa:String(anterior.editadoEm||anterior.alt?.em||''),recebidoEm:agora,visto:false});r.conflitos++}
           continue;
         }
-        c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false, val: null, ...(tp === 'cd' ? this.fotosDe(x, c.itens[i]) : {}) }; r.atualizados++; }
+        c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false, val: null }; r.atualizados++; }
     }
     /* Operação 1.4: turno que o celular apagou (ou corrigiu) depois de enviado. Só um aviso para a pessoa conferir os apontamentos manualmente:
        nada é apagado nem alterado em base nenhuma. */
@@ -6153,7 +6157,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
    <p class="small muted">Itens do simulador. Não gravam nas bases. Vêm do celular simulado em Administração › Apps de celular.</p>
    <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
- const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
+ const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${r.mt+r.mm+r.rt+r.md?' Agora grave na Produção e em Equipamentos.':''}${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
   const caixa=C.ler(),limite=Date.now()-30*864e5;
   const itens=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
@@ -6167,9 +6171,10 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
     if(await e.target.files[0]?.text()!==texto)return mostra('A cópia não confere. Caixa preservada.');
     if(!confirm('Retirar da caixa os '+itens.length+' itens gravados e '+avisos.length+' avisos vistos que estão na cópia?'))return;
     const atual=C.ler(),copia=JSON.parse(texto),remover=new Set([...copia.itens,...copia.avisos].map(x=>JSON.stringify(x)));
-    atual.itens=atual.itens.filter(x=>!remover.has(JSON.stringify(x)));
+    const saem=atual.itens.filter(x=>remover.has(JSON.stringify(x)));
+    atual.itens=atual.itens.filter(x=>!saem.includes(x));
     atual.avisos=(atual.avisos||[]).filter(x=>!remover.has(JSON.stringify(x)));
-    C.gravar(atual);C.apagarFotos(itens).catch(()=>{});ImpCel.msg='';App.render()
+    C.gravar(atual);C.apagarFotos(saem).catch(()=>{});ImpCel.msg='';App.render()
    }catch(err){mostra(esc(err.message),' w')}
   }
  };
@@ -6183,9 +6188,9 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
     Primeiro entram os .json, para a ordem dos arquivos não importar. */
  const ehFoto=f=>/\.jpe?g$/i.test(f.name),dirDe=f=>(f.webkitRelativePath||'').split('/').slice(0,-1).join('/');
  const donoDaFoto=(f,lidas,ruins)=>{const caixa=C.lista('cd'),dir=dirDe(f);let L=dir?lidas.filter(x=>x.dir===dir).map(x=>x.id):[];
+  if(dir&amp;&amp;!L.length&amp;&amp;ruins.has(dir))throw new Error('foto fora da proposta: '+f.name);
   if(dir&amp;&amp;!L.length)L=caixa.filter(i=>i.p.id===dir.split('/').pop()).map(i=>i.p.id);
   const lista=id=>caixa.find(i=>i.p.id===id)?.p.mudancas.fotos.find(x=>x.nome===f.name);
-  if(!L.length&amp;&amp;dir&amp;&amp;ruins.has(dir))throw new Error('foto fora da proposta: '+f.name);
   if(!L.length){L=lidas.map(x=>x.id).filter(lista);if(!L.length)L=caixa.map(i=>i.p.id)}
   L=[...new Set(L)].filter(lista);
   if(L.length>1){const t=L.filter(id=>lista(id).bytes===f.size);if(t.length)L=t}
@@ -6202,7 +6207,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   if(n)ImpCel.parar();
   ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
- $$('[data-icrem]').forEach(b=>b.onclick=()=>{const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
+ $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
  const st=seq.map(c=>({c,s:impStatus(c,X),k:IMP_MENSAL.has(c.id)?null:impCelula(c,X)})),diarias=st.filter(x=>x.k&amp;&amp;x.k.obr),falta=diarias.filter(x=>!['ok','ag'].includes(x.k.st)),noPrazo=diarias.filter(x=>x.k.st==='ag'),semLeitura=diarias.filter(x=>x.k.st==='sl');   /* 1.9.47 · IMP-01: obrigatória e prazo conforme a frequência configurada */
@@ -70112,70 +70117,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.21",
-      "sha256": "d8d0f6e1fe24cec7a26ab9f42f1dcdbc51651cd17432ae446b2c579dd5b4cb5a",
-      "bytes": 2798607
+      "sha256": "dd3e5aca5543558a2d044c7a809dcba57980361a7b416e31532f620c96e71a63",
+      "bytes": 2799202
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.15",
-      "sha256": "43bddf5a8b9e7decbe9da9423d5b6c0358da6b17dc446ffd388e7da15f03d382",
-      "bytes": 1196862
+      "sha256": "ac7842d35cd5ba9841b0c14900f04066d7708d6ea9b5915d79ef4126c4539e51",
+      "bytes": 1197457
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.7",
-      "sha256": "76e24e7322507d96d9ac66f4dc13b1caeb21e8f380fe507c8cbdb6cadd0ef0a2",
-      "bytes": 1836463
+      "sha256": "5ac143f4d4ed91f1684529f0a5c43c440f6f5085aed37054fdaa5be623f2f4fe",
+      "bytes": 1837058
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "78fd27258ac98f464085d1718a2fd90a5858aeffbb8b10b3cfdd5a69d1063001",
-      "bytes": 1057081
+      "sha256": "66a1715e082d600e184650286b24d5d8c15580035c5b15873833dffaaf95b721",
+      "bytes": 1057676
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "217d93ac504c84035506daa318528b57853de744fc9b6c9adfc5ac7ac89787bf",
-      "bytes": 970675
+      "sha256": "8021c8b0faf79b257009a50ff4fc0df224c8c434ccc77ab848e3eace8b011e6f",
+      "bytes": 971270
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.2",
-      "sha256": "c4d8d6b00c7da661165652f09c9f70e1806f63bcf859f326629321150f795489",
-      "bytes": 929995
+      "sha256": "854f28067186b0ecf4a99f5026c4dc049301455f97689ff299fcf1a2f012bc2f",
+      "bytes": 930590
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "3b081edf882f3e3ce16dd8d11407b99817f62a532016fb1d6d2bcd99e19d7fc4",
-      "bytes": 1678001
+      "sha256": "d21f5be1a00c63786bd1fe519706d67a3e0ef85da0ca87bc1c43c1883a8db093",
+      "bytes": 1678596
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a3efebe6daae9d5d7c6bf57ed0b6382ca93376250d47b12225f596a098d701c3",
-      "bytes": 774877
+      "sha256": "72657c8aa2b370a41fe88f2b1b90f6b2ff9ea9e5b3bf709747f8f95c441cdcbb",
+      "bytes": 775472
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "d38fa0d89cb5f291736d78dca2f940919dcdb00ca4aa6f9daf1b0fef436817c8",
-      "bytes": 1777598
+      "sha256": "af383a542e4aa35d9b792119daebb97f6acd50e0bf365a02d8918c6b0704baf4",
+      "bytes": 1778435
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "89ec5116e0274522d844862d99002a7a494c17b6b2f24fe377e488b06ba979a5",
+  "enginesSha256": "c7b408ca5cc5053c853c59213da641d23b83a089f5c5c64955b2eb6c2502415c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
