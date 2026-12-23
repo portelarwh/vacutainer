@@ -227,10 +227,15 @@ test('Falha parcial no QR indica o grupo já gravado e deixa o restante pendente
 });
 
 test('Fila de PDFs não descarta e avisa acima de 50 itens ou 30 dias',async()=>{
- const alerta=L=>rodar(trecho(linha,'const FILA_ALERTA_N','async function verFila(')+'filaAlerta',{filaTodos:async()=>L,Date})();
+ const alerta=(L,curto)=>rodar(trecho(linha,'const FILA_ALERTA_N','async function verFila(')+'filaAlerta',{filaTodos:async()=>L,Date})(curto);
  assert.equal(await alerta(Array.from({length:50},()=>({em:Date.now()}))),'');
  assert.match(await alerta(Array.from({length:51},()=>({em:Date.now()}))),/51 PDF/);
  assert.match(await alerta([{em:Date.now()-31*864e5}]),/1 há mais de 30 dias/);
+ // 2.46.0 · LINHA-INICIO: completo em Dados e envio, curto no menu; 1 PDF no singular
+ const n51=Array.from({length:51},()=>({em:Date.now()}));
+ assert.match(await alerta(n51),/^Há 51 PDFs esperando envio ao Drive\. A memória do celular pode lotar: confira o sinal e o backup em Dados e envio, ou salve as cópias\.$/);
+ assert.equal(await alerta(n51,true),'51 PDFs esperando envio ao Drive. Veja em Dados e envio.');
+ assert.match(await alerta([{em:Date.now()-31*864e5}]),/^Há 1 PDF esperando envio ao Drive, 1 há mais de 30 dias\./);
 });
 
 test('Atendimentos diferentes da mesma OS conservam PDFs diferentes',()=>{

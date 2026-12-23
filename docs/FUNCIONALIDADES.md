@@ -1,8 +1,28 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## GEL-PES · Gestão de Gel: ID do cadastro ao lado do nome · plataforma 3.2.179, Gel 3.0.6 (23/12/2026)
+
+Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Administração, o registro perdia o vínculo (contrato 8).
+
+- **Campo novo, aditivo:** o ID fica ao lado do nome (`respId`, `byId`, `regById`, `editedById`, `deletedById`, `resolvedById`, `closedById`) em eventos, auditoria, pendências de baixa, finalizados, registro de produção e plano. `schemaVersion` igual.
+- **Quando grava o ID:** só se o nome ou código digitado é de uma pessoa só do cadastro. O campo Responsável sugere as pessoas cadastradas.
+- **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
+- **Campo Responsável já preenchido:** traz a última pessoa usada neste login; se ninguém digitou ainda, a pessoa da sessão. Nome e ID ficam guardados juntos: sem mexer no campo, o registro sai com o nome que ele mostra e o ID dessa pessoa. Isso vale também com nome repetido e depois do F5. Fora do cadastro continua sem ID.
+- **Trocar a pessoa da sessão:** o campo volta a trazer quem entrou.
+- **Nome que passou a ser de outra pessoa:** o nome digitado vale para quem tem esse nome hoje no cadastro. A cópia de um registro mantém o ID que já tinha.
+- **Registro de produção e seu evento:** saem sempre com a mesma pessoa.
+- **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
+- **Editar e trocar a pessoa:** troca o ID, ou limpa se o nome novo não é do cadastro.
+- **Quem mostra:** telas, planilhas e PDF usam o nome atual do cadastro quando há ID. **Quem compara:** finalizados por responsável contam pelo ID. Pessoas com o mesmo nome aparecem com o código.
+- **Liberação ainda não gravada (GEL-PRESO, item 7):** a tabela de lotes, a de LPs, a TV e a planilha FIFO também dizem que falta gravar.
+- **Toque:** o "i" e o botão de recolher têm área de 26 px. O desenho é o mesmo.
+- **Leitor de tela:** todas as tabelas do módulo têm título (oculto) e cabeçalho com `scope`. A tela e a impressão não mudam.
+- **Decisão:** o responsável autorizou, em 22/12/2026, seguir a melhor recomendação na ausência dele; campo aditivo, reversível.
+- **Teste:** `gel-pessoa-id` e `gel-toque-tabelas`.
 
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
@@ -30,6 +50,21 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Base que voltou depois do OK em "Criar a base?":** o aviso "O arquivo da base voltou" só aparece quando a leitura seguinte dá certo.
 - **Base nova:** só nasce em pasta sem o arquivo, depois da confirmação. Recusa de leitura nunca conta como ausência.
 - **Teste:** `abre-recusa` e `base-ok-cria`.
+
+## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
+
+Pedido do responsável: "Faça a primeira página caber sem rolagem. Deixe a informação da versão dentro de uma pílula no canto superior, semelhante ao Crono Máquina. Ao clicar na versão pode mostrar mais detalhes."
+
+| O quê | Como é |
+|---|---|
+| Caber | Sem rolagem em 360×640, 390×664, 390×844 e 412×915 no uso normal (cadastro, Dia, turno aberto, atendimento atrasado, 4 módulos, Dados e envio, "Abrir direto"), com a letra do sistema e com a DejaVu do CI. Reduz espaço, não informação. |
+| Rolar | Com avisos juntos, letra ampliada, 320 px ou tela deitada, a página rola. Nada é cortado nem escondido; a página não usa overflow hidden. |
+| Pílula | "v2.46.0" no canto superior direito do cabeçalho: borda 1 px, raio 999 px, 12 px semibold, números tabulares, contraste de 4,5:1 ou mais sobre o azul, toque de 44 px. Com versão nova, ganha um ponto e o texto acessível diz "há versão nova". |
+| Sobre a versão | Folha com Linha, plataforma (publicada em, ou arquivo gerado em), cadastro (data e rev), modelos do checklist (rev), última verificação e "Os dados ficam neste celular". Só o que existe aparece; ausência não vira zero. Fechar e o Voltar do Android fecham. |
+| Verificar agora | Só na página publicada: lê `versao.json` do site, nunca recarrega. Sem internet, ou no Linha.html por arquivo, diz que não dá para verificar. Só "Atualizar agora", tocado pela pessoa, recarrega. Verificação sozinha ao abrir o menu com internet, no máximo a cada 12 h. |
+| Não muda | Regras, contagens, cores de estado, bases, pacotes e o modo com um módulo só. |
+
+Teste: `linha-inicio` (4 tamanhos, com e sem cadastro, as duas letras; pílula, folha, Voltar, sem rede, versão nova; 320 px, letra a 130% e tela deitada rolam sem corte).
 
 ## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
 
