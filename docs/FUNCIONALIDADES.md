@@ -131,7 +131,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **`portal-base.json`:** a alteração é reaplicada sobre a versão nova. A que já estava pendente é baixada (`_NAO-GRAVADO`) e fica a base da pasta. Restaurar cópia não restaura e avisa.
 - **Leitura que falha:** nada é gravado; a alteração fica pendente.
 - **Limite:** resta o instante entre essa leitura e o fim da escrita. Nele vale a conferência depois de gravar.
-- Teste: `cad-grava-janela`.
+- **Recriar em duas estações (CAD-RECRIA-CORRIDA):** a recriação também entra na conferência de 24 h. Se a escrita demorada de outra estação ficar por cima, quem ficou de fora recebe o aviso; nada é refeito sozinho.
+- **Abertura:** a alteração feita enquanto a fila guardada é lida continua na fila.
+- Testes: `cad-grava-janela` e `cad-sumiu-casca`.
 
 ## CAD-SUMIU-CASCA · Cadastro que saiu da pasta · plataforma 3.2.194, Administração 3.0.24 (23/12/2026)
 
