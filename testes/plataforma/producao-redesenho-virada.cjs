@@ -1,6 +1,7 @@
 // PROD-REDESENHO-OUTROS (3.2.172) junto com o NAV-04-B (período pendente da casca, 3.2.170): campos que passaram a esperar a confirmação
 // (observação e scrap do Lançar meu turno: CAMPOS_LANC) ou a digitação (minutos da hora extra e quantidade de segurança e qualidade:
 // CAMPOS_RASCUNHO) não prendem nem engolem o dia novo. Enquanto o foco está no campo, o texto e o foco ficam e a tela não muda de dia;
+// Também (devolução do juiz do #385) segurança e qualidade do Lançar meu turno, quantidade real da ordem e observação do lote.
 // quando o foco sai, o dia novo entra (o período da casca é aplicado) e a página não fica presa esperando.
 // Demonstração, dados fictícios, America/Sao_Paulo; a virada vem do relógio e a casca é avisada pelo evento de foco da janela (CTRP-05).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
@@ -16,6 +17,10 @@ const CASOS = [
   { nome: 'Lançar meu turno, scrap (op-scrap)', campo: '#opScrap', abrir: turnoMeu, d1: '12', d2: '3', fim: '123' },
   { nome: 'Lançamento, hora extra (minutos)', campo: '[data-hxmin]', abrir: lancTurno, d1: '2', d2: '5', fim: '25' },
   { nome: 'Lançamento, segurança e qualidade (quantidade)', campo: '[data-sq-qtd]', abrir: async f => { await lancTurno(f); await f.evaluate(() => { const s = [...document.querySelectorAll('[data-sq-resp]')].find(e => e.offsetParent && !e.disabled); if (s) { s.value = 'sim'; s.dispatchEvent(new Event('change', { bubbles: true })); } }); await espera(300); }, d1: '4', d2: '2', fim: '42' },
+  /* devolução do juiz do #385: segurança e qualidade do Lançar meu turno, ordem e lote */
+  { nome: 'Lançar meu turno, segurança e qualidade (referências)', campo: '.sq-ocorrencias [data-sq-refs]', abrir: async f => { await turnoMeu(f); await f.evaluate(() => { const s = document.querySelector('.sq-ocorrencias [data-sq-resp]:not([disabled])'); if (s) { s.value = 'sim'; s.dispatchEvent(new Event('change', { bubbles: true })); } }); await espera(300); }, d1: 'AC-1', d2: '2', fim: 'AC-12' },
+  { nome: 'Plano do mês, quantidade real da ordem', campo: '[data-ord][data-f="qtyReal"]', abrir: async f => { await f.evaluate(() => { App.planMonth = curDay().date.slice(0, 7); App.route = 'plan'; renderNow(); }); await espera(800); }, d1: '1', d2: '2', fim: '12' },
+  { nome: 'Lotes, observação do lote', campo: '[data-lnote]', abrir: async f => { await f.evaluate(() => { App.route = 'lots'; renderNow(); }); await espera(800); }, d1: 'Obs', d2: ' lote', fim: 'Obs lote' },
 ];
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });

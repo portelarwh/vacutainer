@@ -137,12 +137,13 @@ duas(async ({ A, B, erros, arquivo }) => {
     await A.keyboard.press('Escape'); await A.f.click('body', { position: { x: 5, y: 5 } });
     console.log('ok Enter com o mesmo valor que a outra estação gravou: o foco desce e a tela se atualiza'); }
 
-  // (campo que não é de lançamento) com foco e texto, a releitura redesenha na hora
+  // (campo que não é de lançamento) com foco, a releitura redesenha na hora. Devolução do juiz do #385: um campo real da tela, não um
+  // criado pelo teste. No Lançamento os campos de texto são todos de lançamento ou de formulário (esperam); o campo que não espera é a
+  // Data do topo (#selDate). Digitar nele troca o dia (é a função dele), então o caso põe só o foco.
   { await reler(B); await reler(A);
-    const outro = await A.f.evaluate(() => { const e = [...document.querySelectorAll('#main input')].find(i => i.offsetParent && !i.disabled && (!i.checkVisibility || i.checkVisibility({ visibilityProperty: true })) && i.getBoundingClientRect().width > 0 && i.getBoundingClientRect().height > 0 && /^(text|search|)$/.test(i.getAttribute('type') || '') && !i.matches('[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]' + (typeof CAMPOS_RASCUNHO === 'undefined' ? '' : ',' + CAMPOS_LANC + ',' + CAMPOS_RASCUNHO))); if (!e) { /* 3.2.173: os campos de formulário da tela (hora extra, segurança e qualidade) também esperam; sem outro campo visível, um campo
-      de busca simples no topo da tela faz o papel (o redesenho o recria vazio) */ const t = document.createElement('input'); t.type = 'search'; t.dataset.juiz = '1'; t.setAttribute('aria-label', 'busca'); document.getElementById('main').prepend(t); return '[data-juiz="1"]'; } e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
-    assert.ok(outro, 'há um campo que não é de lançamento na tela');
-    await A.f.click(outro); await A.keyboard.press('End'); await A.keyboard.type('9');
+    const outro = await A.f.evaluate(() => { const e = document.querySelector('#main #selDate'); if (!e || !e.offsetParent || e.disabled || (typeof CAMPOS_RASCUNHO !== 'undefined' && e.matches(CAMPOS_LANC + ',' + CAMPOS_RASCUNHO))) return null; e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
+    assert.ok(outro, 'a Data do topo está na tela e não é campo que espera');
+    await A.f.focus(outro);
     await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 33000), [dia, ids[5]]); await grava(B); await reler(A);
     assert.equal(await A.f.evaluate(() => App.renderAdiado), false, 'o redesenho não fica preso');
     assert.equal(await A.f.inputValue(g(ids[5])), '33', 'a tela mostra o que a outra gravou');

@@ -6274,6 +6274,8 @@ const NOVIDADES=[
   ['correção','Produção: no Lançar meu turno, a observação e o scrap não substituem mais em silêncio o que outra estação gravou enquanto você digitava. O dela fica, o seu fica no campo e o aviso pede para confirmar, como no Lançamento.'],
   ['correção','Produção: depois do Tab numa hora, o foco continua no botão seguinte quando a gravação termina ou é recusada (arquivo fora da pasta).'],
   ['correção','Produção: sem o arquivo da base, a pergunta "Criar base" fecha sozinha quando o arquivo volta à pasta, e a base existente é lida, nunca regravada.'],
+  ['correção','Produção: o que foi preenchido e não salvo (segurança e qualidade, hora extra) fica no dia e no turno em que foi preenchido. Trocar de turno, de data ou de linha avisa que não foi salvo, e o preenchido volta quando você abrir aquele turno de novo.'],
+  ['correção','Produção: segurança e qualidade, a quantidade e as datas reais da ordem e a observação do lote avisam quando outra estação salvou outro valor, mostram o dela e não gravam por cima. Salvar ou confirmar de novo grava o seu.'],
  ]},
  {v:'3.2.171',d:'2026-12-22',itens:[
   ['correção','Gel, Simulador: o número que está sendo digitado não é mais gravado pela metade quando outro computador grava ou quando a gravação anterior termina.'],
@@ -12787,7 +12789,7 @@ const Actions = (() => {
       if (J(tela) === J(agora) || J(vz(novo)) === J(agora)) return;
     }
     if (!soTela &amp;&amp; typeof guardaDigitado === 'function') guardaDigitado(chave, J(agora), rotuloCampo);   /* o digitado não se perde quando o aviso some */
-    const em = /^a hora /.test(rotuloCampo) ? 'n' + rotuloCampo : 'em ' + rotuloCampo;
+    const em = /^(a|o) /.test(rotuloCampo) ? 'n' + rotuloCampo : 'em ' + rotuloCampo;   /* "na hora", "na quantidade real", "no início real" */
     const e = new Error(`Outra estação gravou ${fmt(agora)} ${em} (a tela mostrava ${fmt(tela)}). Nada foi gravado. Confirme de novo para gravar ${fmt(vz(novo))}.`);
     e.telaAntiga = true; throw e;
   }
@@ -13792,6 +13794,11 @@ const Actions = (() => {
     }, { flush: true });
   }
   function setPlanOrder(month, lineId, orderId, patch) {
+    /* devolução do juiz do #385: como os campos do Lançamento, a outra estação que gravou outro valor nesse campo não é substituída em silêncio */
+    { const ordem = b => { const p = Engine.planFor(b, month, lineId); return p &amp;&amp; (p.orders || []).find(x => x.id === orderId); }, o0 = ordem(Store.S.db) || {};
+      const ROT = { qtyReal: 'a quantidade real', startReal: 'o início real', endReal: 'o fim real' };
+      for (const [k, v] of Object.entries(patch)) if (ROT[k]) confereTela('o|' + orderId + '|' + k, ROT[k] + ' da ordem ' + (o0.order || ''), b => { const o = ordem(b); return o ? o[k] : null; }, v === '' ? null : v,
+        k === 'qtyReal' ? (x => x == null ? 'vazio' : fq(x) + ' ' + unitLbl()) : (x => x == null ? 'vazio' : String(x).replace('T', ' '))); }
     Store.mutate((db, audit) => {
       const plan = Engine.planFor(db, month, lineId); if (!plan) throw new Error('Plano não encontrado.');
       const o = (plan.orders || []).find(x => x.id === orderId); if (!o) throw new Error('Ordem não encontrada.');
@@ -14060,7 +14067,7 @@ const Actions = (() => {
     });
   }
 
-  return { vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -15731,15 +15738,54 @@ function seletorCampo(el) {
 }
 function idCampo(el) { const sel = seletorCampo(el), main = document.getElementById('main'); return sel &amp;&amp; main ? { sel, k: [...main.querySelectorAll(sel)].indexOf(el) } : null; }
 const valorPadrao = el => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0] || { value: '' }).value : el.defaultValue;
+/* Devolução do juiz do #385 (23/12/2026): cada rascunho pertence a um registro e só volta para ele. Antes ele voltava pela posição do campo
+   na tela, e trocar de turno ou de data no Lançar meu turno levava o preenchido para o outro registro (Salvar e Concluir gravavam nele).
+   Registro: o formulário de segurança e qualidade (dia e turno do próprio formulário), a hora extra (o turno, no próprio atributo). Fica
+   guardado (App.rascunhos) para quando a pessoa voltar ao registro; trocar com rascunho aberto avisa que não foi salvo. Só da pessoa e
+   da pasta em que foi preenchido. */
+function regDe(el) {
+  const b = el.closest('.sq-ocorrencias[data-sq-turno]'); if (b) return { reg: 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno, box: b };
+  if (el.dataset.hxmin != null) return { reg: 'hx|' + el.dataset.hxmin, box: document.getElementById('main') };
+  return { reg: 'tela', box: document.getElementById('main') };
+}
+function nomeReg(reg) {
+  const [t, dia, turno] = reg.split('|');
+  if (t === 'hx') { for (const d of db().productionDays || []) { const p = (d.shifts || []).find(x => x.id === dia); if (p) return 'Hora extra (' + p.snap.name + ', ' + U.brDate(d.date) + ')'; } return 'Hora extra'; }
+  if (t !== 'sq') return 'um formulário';
+  const d = (db().productionDays || []).find(x => x.id === dia), p = d &amp;&amp; (d.shifts || []).find(x => x.id === turno);
+  return 'Segurança e qualidade (' + (turno === '__dia' ? 'dia' : p ? p.snap.name : 'turno') + (d ? ', ' + U.brDate(d.date) : '') + ')';
+}
+const donoRasc = () => { const S = Store.S; return (S.user || '') + '|' + (S.backend ? S.backend.name : ''); };   /* S.quem não: muda durante a reaplicação da fila */
+function rascunhos() { const d = donoRasc(); if (!App.rascunhos || App.rascunhosDono !== d) { App.rascunhos = new Map(); App.sqIni = new Map(); App.rascunhosDono = d; } return App.rascunhos; }
 function lerRascunhos() {
   const main = document.getElementById('main'); if (!main) return null;
-  const L = [...main.querySelectorAll(CAMPOS_RASCUNHO)].filter(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el)).map(el => { const c = idCampo(el); return c &amp;&amp; { sel: c.sel, k: c.k, v: el.value }; }).filter(Boolean);
-  return L.length ? L : null;
+  const R = rascunhos(), vistos = [], regs = new Set();
+  for (const el of main.querySelectorAll(CAMPOS_RASCUNHO)) {
+    if (el.disabled) continue;
+    const sel = seletorCampo(el); if (!sel) continue;
+    const { reg, box } = regDe(el), k = [...box.querySelectorAll(sel)].indexOf(el), id = reg + '§' + sel + '#' + k; regs.add(reg);
+    if (el.value !== valorPadrao(el) &amp;&amp; !(App.rascLimpo &amp;&amp; App.rascLimpo.has(reg))) { R.set(id, { reg, sel, k, v: el.value }); vistos.push(id); } else R.delete(id);
+  }
+  if (App.rascLimpo) App.rascLimpo.clear();   /* acabou de salvar: a tela antiga ainda mostra o preenchido, que agora é o salvo */
+  for (const reg of regs) if (![...R.values()].some(o => o.reg === reg) &amp;&amp; App.sqIni) App.sqIni.delete(reg);   /* voltou ao salvo: sem rascunho */
+  return vistos.length ? vistos : null;
 }
-function porRascunhos(root, L) {
-  for (const o of L || []) { const el = root.querySelectorAll(o.sel)[o.k]; if (!el || el.disabled) continue; el.value = o.v;
-    if (el.dataset.sqResp != null) { const d = el.closest('.sq-ocorrencias'), det = d &amp;&amp; d.querySelector(`[data-sq-detalhe="${CSS.escape(el.dataset.sqResp)}"]`); if (det) det.hidden = el.value !== 'sim'; } }
+function porRascunhos(root, vistos) {
+  const R = rascunhos(); if (!R.size) return;
+  const boxes = new Map(); root.querySelectorAll('.sq-ocorrencias[data-sq-turno]').forEach(b => boxes.set('sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno, b));
+  const postos = new Set();
+  for (const [id, o] of R) {
+    const box = o.reg === 'tela' || o.reg.startsWith('hx|') ? root : boxes.get(o.reg); if (!box) continue;
+    const el = box.querySelectorAll(o.sel)[o.k]; if (!el || el.disabled) continue; el.value = o.v; postos.add(id);
+    if (el.dataset.sqResp != null) { const det = box.querySelector(`[data-sq-detalhe="${CSS.escape(el.dataset.sqResp)}"]`); if (det) det.hidden = el.value !== 'sim'; }
+  }
+  /* rascunho que estava na tela e não voltou (outro turno, data, linha ou aba): avisa que não foi salvo */
+  const fora = [...new Set((vistos || []).filter(id => R.has(id) &amp;&amp; !postos.has(id)).map(id => R.get(id).reg))];
+  if (fora.length) toast(`O que você preencheu em ${fora.map(nomeReg).join(' e ')} não foi salvo. Ficou guardado e volta quando você abrir ${fora.length > 1 ? 'esses registros' : 'esse registro'} de novo.`, true);
 }
+/* SQ com duas estações: a versão (quem salvou e quando) que a pessoa via quando começou a preencher */
+document.addEventListener('input', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
+document.addEventListener('change', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
 function rotuloDe(el) { return el.getAttribute('aria-label') || el.getAttribute('placeholder') || 'um campo'; }
 function marcaNaoGravado(el) {
   el.classList.add('dirty', 'nao-gravado');
@@ -15836,7 +15882,8 @@ function desenhaAgora() {
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
   if (typeof GrpAbas !== 'undefined') GrpAbas.normalizar();   /* PROD-REDESENHO-OUTROS: a chave da tela já com a aba do grupo (Lotes abre em Ordens); sem isso o 1º redesenho
                                                                parecia troca de tela e o digitado na observação do lote era dado como não gravado */
-  const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].join('|');
+  /* devolução do juiz do #385: no Lançar meu turno a tela é de App.opSel (data e turno já resolvidos, inclusive "Turno atual") */
+  const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].concat(App.route === 'shift' &amp;&amp; db() ? (O => [O.date, O.shiftId])(opResolvido()) : []).join('|');
   const rasc = lerRascunhos(), chaveRasc = App.chaveTela;   /* PROD-REDESENHO-OUTROS: antes de o campo voltar ao gravado (abaixo) */
   let selAntes = null;   /* posição do cursor de antes de o campo voltar ao gravado (abaixo): sem isso o redesenho forçado punha o cursor no início e 3…8 virava 83 */
   if (emEdicao()) {
@@ -15863,7 +15910,7 @@ function desenhaAgora() {
   const ts = tabState(App.route);
   try {
     if (App.route !== 'config' &amp;&amp; App.route !== 'shift' &amp;&amp; ts.state === 'construção') main.innerHTML = constructionPage(App.route, (ROUTES.find(r => r[0] === App.route) || [, ''])[1]);
-    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); if (rasc &amp;&amp; chaveRasc === chaveTela) porRascunhos(main, rasc); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
+    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); porRascunhos(main, rasc); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk || (semFk &amp;&amp; chaveRasc === chaveTela ? '\u0000' : null); App.nextFocus = null;
@@ -18168,14 +18215,20 @@ function suggestShift(now = U.agora()) {
   return { date: today, shiftId: act.length ? act[0].shift.id : null };
 }
 App.opSel = null;
+/* data e turno que o Lançar meu turno mostra (o sugerido, ou o 1º do dia quando o escolhido não existe nele) */
+function opResolvido() {
+  if (!App.opSel) App.opSel = suggestShift();
+  const O = App.opSel, d = db(), shifts = Engine.activeShiftsAt(d, O.date, 'line_vac');
+  const day = d.productionDays.find(x => !x.deleted &amp;&amp; x.date === O.date &amp;&amp; x.lineId === 'line_vac');
+  if (day &amp;&amp; !day.shifts.some(p => p.shiftId === O.shiftId) &amp;&amp; day.shifts.length) O.shiftId = day.shifts[0].shiftId;
+  if (!day &amp;&amp; shifts.length &amp;&amp; !shifts.some(x => x.shift.id === O.shiftId)) O.shiftId = shifts[0].shift.id;
+  return O;
+}
 App.views.shift = {
   render() {
-    if (!App.opSel) App.opSel = suggestShift();
-    const O = App.opSel, d = db(), st = d.settings;
+    const O = opResolvido(), d = db(), st = d.settings;
     const shifts = Engine.activeShiftsAt(d, O.date, 'line_vac');
     const day = d.productionDays.find(x => !x.deleted &amp;&amp; x.date === O.date &amp;&amp; x.lineId === 'line_vac');
-    if (day &amp;&amp; !day.shifts.some(p => p.shiftId === O.shiftId) &amp;&amp; day.shifts.length) O.shiftId = day.shifts[0].shiftId;
-    if (!day &amp;&amp; shifts.length &amp;&amp; !shifts.some(x => x.shift.id === O.shiftId)) O.shiftId = shifts[0].shift.id;
     const shiftOpts = day ? day.shifts.map(p => ({ id: p.shiftId, name: p.snap.name, range: `${p.snap.start}–${U.hhmm(U.toMin(p.snap.end))}` })) : shifts.map(x => ({ id: x.shift.id, name: x.shift.name, range: `${x.v.start}–${U.hhmm(U.toMin(x.v.end))}` }));
     let h = `<div class="op">
       <section class="card"><header><h2>Lançar meu turno</h2><span class="small muted">Lançando como <b>${esc(Store.S.user || '—')}</b> <button class="btn xs" id="opUser">trocar</button></span><span class="spacer"></span><button class="btn sm" id="opMetas">Metas dos próximos meses</button><span id="hhSt" class="pill ${(BASE_ST[Store.S.status] || ['none'])[0]}" aria-live="polite"><span class="dot"></span>${esc((BASE_ST[Store.S.status] || [, Store.S.status])[1])}</span></header>
@@ -18449,7 +18502,7 @@ const HoraExtra = {
       if (feito + n > mx) { toast(`O turno pode ter no máximo ${mx} min de hora extra (já tem ${feito}).`, true); return; }
       const [s0, e0] = lado === 'ini' ? [L.s - n, L.s] : [L.e, L.e + n];
       if (!this.livre(day, s0, e0)) { toast(`${U.range(s0, e0)} já pertence a outro turno do dia.`, true); return; }
-      run(() => Actions.addInterval(day.id, psId, s0, e0, 'extra'), `Hora extra ${U.range(s0, e0)} incluída: o turno passa a contar mais ${n} min no OEE e na meta.`);
+      run(() => { Actions.addInterval(day.id, psId, s0, e0, 'extra'); (App.rascLimpo || (App.rascLimpo = new Set())).add('hx|' + psId); }, `Hora extra ${U.range(s0, e0)} incluída: o turno passa a contar mais ${n} min no OEE e na meta.`);
     });
     root.querySelectorAll('[data-hxdel]').forEach(b => b.onclick = () => confirmDlg('Remover a hora extra?', 'O tempo dela sai do turno (OEE, meta e capacidade). Só é possível se a hora não tem produção nem parada lançada.', 'Remover', true)
       .then(ok => { if (ok) run(() => Actions.deleteInterval(day.id, b.dataset.hxdel), 'Hora extra removida.'); }));
@@ -20429,6 +20482,7 @@ const Srv = (() => {
     return Store.mutate((d, audit) => { const s = ServerData.ensureStore(d), key = date + '|' + lot, b = (s.dayLot[key] || {}).kind; if (kind) s.dayLot[key] = { kind, by: by(), at: U.nowIso() }; else delete s.dayLot[key]; s.rev = (s.rev || 0) + 1; audit({ action: 'retrabalho', entity: 'lote', entityId: lot, field: U.brDate(date), before: b ? KIND[b] : null, after: kind ? KIND[kind] : 'segue a classificação do lote' }); });
   }
   function setLotNote(lot, text) {
+    Actions.confereTela('ln|' + lot, 'a observação do lote ' + lot, b => ((((b.server || {}).lotNotes) || {})[lot] || {}).text || null, String(text || '').trim().slice(0, 300) || null);   /* devolução do juiz do #385 */
     return Store.mutate((d, audit) => { const s = ServerData.ensureStore(d); if (!s.lotNotes || typeof s.lotNotes !== 'object') s.lotNotes = {}; const b = (s.lotNotes[lot] || {}).text || ''; const t = String(text || '').trim().slice(0, 300); if (b === t) return; if (t) s.lotNotes[lot] = { text: t, by: by(), at: U.nowIso() }; else delete s.lotNotes[lot]; s.rev = (s.rev || 0) + 1; audit({ action: 'observação de lote', entity: 'lote', entityId: lot, before: b || null, after: t || null, coalesce: true }); });
   }
   function decide(item, choice, note) {
@@ -25630,12 +25684,14 @@ const Sqdcp = (() => {
   const SQ_IC = { acidente: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
     qn: '<circle cx="12" cy="10" r="6"/><path d="M9.5 10l1.8 1.8L14.8 8.3M8.5 15l-1.5 6 5-2.5 5 2.5-1.5-6"/>' };
   function problemasQN() { const L = (db().settings || {}).qnProblemas; return Array.isArray(L) ? L.map(x => String(x).trim()).filter(Boolean) : []; }
+  /* versão do registro de SQ (conteúdo, quem e quando): o horário sozinho não basta, duas gravações podem cair no mesmo segundo */
+  function verSQ(s) { const t = JSON.stringify([s.acidente || null, s.qn || null, s.por || '', s.em || '']); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + t.length; }
   function formularioTurno(day, ps) {
     const s = ps.sqdcp || {}, bloqueado = locked(day, ps) || !pode('lancar'), dis = bloqueado ? ' disabled' : '';
     const recente = salvoAgora &amp;&amp; salvoAgora.turno === ps.id &amp;&amp; Date.now() - salvoAgora.at < 20000 &amp;&amp; s.em;
     const ult = recente ? '✓ Salvo · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : s.em ? 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : 'Sem respostas registradas neste turno';
     const PL = problemasQN();
-    return '<div class="sq-ocorrencias" data-sq-day="' + e(day.id) + '" data-sq-turno="' + e(ps.id) + '"><h4>Segurança e qualidade do turno</h4>' +
+    return '<div class="sq-ocorrencias" data-sq-day="' + e(day.id) + '" data-sq-turno="' + e(ps.id) + '" data-sq-ver="' + e(verSQ(s)) + '"><h4>Segurança e qualidade do turno</h4>' +
       '<p class="small muted">Informe as ocorrências deste turno. Deixar em branco mantém o relatório como não informado.</p><div class="sq-oc-grid">' +
       ['acidente', 'qn'].map(k => {
         const x = M.lerEvento(s[k]), seg = k === 'acidente', n = seg ? 'Houve acidente?' : 'Houve QN (Quality Notification)?';
@@ -26166,13 +26222,27 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
     const s = ev.target.closest('[data-sq-resp]'); if (!s) return;
     s.closest('.sq-ocorrencias').querySelector('[data-sq-detalhe="' + s.dataset.sqResp + '"]').hidden = s.value !== 'sim';
   });
+  /* devolução do juiz do #385: registro salvo agora (por outra estação) diferente do que a pessoa via quando começou a preencher: nada é
+     salvo, o aviso mostra o dela e o preenchido fica; salvar de novo grava o preenchido */
+  const regSQ = (dia, turno) => 'sq|' + dia + '|' + turno;
+  function salvoSQ(dia, turno) { const d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; (turno === '__dia' ? null : d.shifts.find(x => x.id === turno)); return (turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp) || {}; }
+  function txtSQ(x) { const v = M.lerEvento(x); if (!v) return 'não informado'; if (v.resposta !== 'sim') return 'não houve'; return 'sim, ' + v.quantidade + (v.numeros &amp;&amp; v.numeros.length ? ' (' + v.numeros.join(', ') + ')' : ''); }
+  function confereSQ(dia, turno) {
+    const reg = regSQ(dia, turno), ini = App.sqIni &amp;&amp; App.sqIni.get(reg), q = salvoSQ(dia, turno), agora = verSQ(q);
+    if (ini == null || ini === agora) return;
+    App.sqIni.set(reg, agora);
+    throw new Error('Outra estação salvou segurança e qualidade deste ' + (turno === '__dia' ? 'dia' : 'turno') + ' depois que você começou a preencher' + (q.por ? ' (' + q.por + (q.em ? ', ' + U.brDT(q.em) : '') + ')' : '') + ': acidente ' + txtSQ(q.acidente) + '; QN ' + txtSQ(q.qn) + '. Nada foi salvo; o que você preencheu continua no formulário. Salve de novo para gravar o seu.');
+  }
+  const limpaSQ = (dia, turno) => { const reg = regSQ(dia, turno); if (App.sqIni) App.sqIni.delete(reg); (App.rascLimpo || (App.rascLimpo = new Set())).add(reg); if (App.rascunhos) for (const [id, o] of [...App.rascunhos]) if (o.reg === reg) App.rascunhos.delete(id); };
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-sq-salvar]'); if (!b) return;
     const box = b.closest('.sq-ocorrencias');
     try {
       const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno;
       salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando */
-      run(() => { if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); return true; }, 'Segurança e qualidade registradas.').then(ok => {
+      run(async () => { if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
+        confereSQ(dia, turno);
+        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno); return true; }, 'Segurança e qualidade registradas.').then(ok => {
         if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
         if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
@@ -26188,8 +26258,9 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
       const v = lerFormulario(box);
       if (!v.acidente || !v.qn) throw new Error('Informe se houve acidente e QN antes de concluir o turno.');
       const day = db().productionDays.find(d => d.id === box.dataset.sqDay), ps = day &amp;&amp; day.shifts.find(p => p.id === box.dataset.sqTurno);
-      if (!ps || JSON.stringify({ acidente: ps.sqdcp &amp;&amp; ps.sqdcp.acidente || null, qn: ps.sqdcp &amp;&amp; ps.sqdcp.qn || null }) !== JSON.stringify(v))
-        Actions.setShiftSQDCP(box.dataset.sqDay, box.dataset.sqTurno, v);
+      if (!ps || JSON.stringify({ acidente: ps.sqdcp &amp;&amp; ps.sqdcp.acidente || null, qn: ps.sqdcp &amp;&amp; ps.sqdcp.qn || null }) !== JSON.stringify(v)) {
+        confereSQ(box.dataset.sqDay, box.dataset.sqTurno);
+        Actions.setShiftSQDCP(box.dataset.sqDay, box.dataset.sqTurno, v); limpaSQ(box.dataset.sqDay, box.dataset.sqTurno); }
     } catch (err) { ev.preventDefault(); ev.stopImmediatePropagation(); toast(err.message, true); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }, true);
   App.views.sqdcp = { render: renderQuadro, mount: montar };
@@ -68659,8 +68730,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "0cec54ee768a3bfe9d8d7c21368bc81f1f1f6ed2b47ddee59be643b4db41bf25",
-      "bytes": 2730730
+      "sha256": "631e78aaf93d0e99a98cd2808eb5f1a005a1ce64b104cfa634916f0aa910bcdd",
+      "bytes": 2738699
     },
     {
       "id": "perdas",
@@ -68715,14 +68786,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "de885829fb2a3b8be53f3aebedd6356cc97c7426f7ce9b5b253d86a40164fc79",
-      "bytes": 1703920
+      "sha256": "e6a3e2f9b903b8cc63c0e8fa9738f042702743524e090da71150c94771bd2f27",
+      "bytes": 1704444
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "636dc479032f7bce13519429d7e98dfaf2123703967c82eddd9fdf704a5e5382",
+  "enginesSha256": "71a3ca75740f2e49cb145aed3fb7feea0c4da9964784a5ddc60bc3e899b005e3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
