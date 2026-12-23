@@ -3333,7 +3333,7 @@ window.vacPagina = (() => {
       let e = c;
       if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
         tocados.delete(c); const l = antes.get(t.k); e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
-        if (!e || lerCampo(e) !== t.v || tocados.has(e)) continue; tocados.set(e, t);
+        if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : e.defaultValue) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
       }
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
@@ -3399,7 +3399,7 @@ window.vacPagina = (() => {
     }
     if (!aba) return;
     /* VIRA-DIGITA: a casca reabre a aba que já está na tela (volta ao módulo, reconexão, aba aberta por atalho interno): o digitado e não salvo fica. Trocar de aba continua descartando */
-    const volta = !hash &amp;&amp; mesmaAba(aba) ? id() === 'perdas' ? guardaCampos() : guardaDigitado() : null;
+    const volta = !hash &amp;&amp; mesmaAba(aba) ? id() === 'perdas' ? () => { } : guardaDigitado() : null;
     try { switch (id()) {
       case 'oee':
         if (aba === 'importar-producao') { App.cfgSec = 'importacao'; App.route = 'config'; }
@@ -3411,7 +3411,8 @@ window.vacPagina = (() => {
       case 'portal': {
         if (aba in SEC_PORTAL) { Cad.ui.sec = SEC_PORTAL[aba]; App.show('cad'); } else App.show(aba); break;
       }
-      case 'perdas': showTab(aba); break;
+      /* a aba reaberta segue o caminho da virada (renderAll): ele repõe o texto e mantém o valor que a pessoa viu antes de digitar, com que o Salvar compara */
+      case 'perdas': if (volta) { renderAll(); try { window.scrollTo(0, 0); } catch (e) { } } else showTab(aba); break;
       case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render({ aba: true }); } break;
       case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { if (typeof VIEWS === 'undefined' || VIEWS[aba]) App.tab = aba; App.render(); } break;   /* NAV-05: aba inexistente não quebra a tela */
       case 'projetos': show(aba); break;
@@ -6366,6 +6367,7 @@ const NOVIDADES=[
   ['correção','Administração, Gel: vigência nova criada antes da meia-noite não trava mais; dá para corrigir a data ou excluir a linha.'],
   ['correção','Administração: se outra pessoa entra enquanto a gravação ainda está em curso, o histórico continua com o nome de quem salvou.'],
   ['correção','Administração: o que se digita logo depois de Salvar não some mais, e a janela ou o rascunho deixado por uma pessoa não é gravado por outra.'],
+  ['correção','Depois de salvar, a tela acompanha o que outra pessoa grava, e o texto que voltou com a página é gravado ao clicar em Salvar (Waste e Administração).'],
  ]},
  {v:'3.2.173',d:'2026-12-23',itens:[
   ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
@@ -68752,70 +68754,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "277c6375c6e498751a8b27f22a1ebefa6d5313f03c4d105a6ba6176b44ad84d3",
-      "bytes": 2734656
+      "sha256": "3ce2d934f184c542f8c0a867d8c44f7f0e1799275c193214bed6bbb15c3d7b18",
+      "bytes": 2735047
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.11",
-      "sha256": "093ff1a1f942def8afee88db228f6594cbaed614596380542a76be90ef7e0372",
-      "bytes": 1162876
+      "sha256": "f02394240544ce18cead24c8ffb61807e6c9c7a000eb0e14718e0a146856c662",
+      "bytes": 1163267
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.5",
-      "sha256": "ba7f20740c509fc4ac1c853f343b4d3585a893d6e32d0307d5e73b8302004443",
-      "bytes": 1791261
+      "sha256": "74ea5fcc194bf9092af97259b73a78e183bad078ca737fcd7ef612e3bd0e7505",
+      "bytes": 1791652
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "ec6a1e4b542f207398f75cc51d0d8b0b905e6965e5dc198aa2aede7c2ecc7844",
-      "bytes": 1031354
+      "sha256": "db7c255ee6ee31e1a052e170a4420b8e2ebc4d67955fd382d8b74db771b90ee0",
+      "bytes": 1031745
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.9.0",
-      "sha256": "b733af380cd8763be1a2b4a68fb1eea3169e4004b01c29ddf131ada299fec97a",
-      "bytes": 932669
+      "sha256": "25320ac9e8fc2604a4615d47f2de052879700e2b9b2fd462354d75c91ea86ed5",
+      "bytes": 933060
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "b93fcaf342dc7c6adeb6b129d86558e754341007ae0c3b1f798d45e60defebcb",
-      "bytes": 903995
+      "sha256": "021507a25758d45045582debf7a8a827e234637fbbc1f1bd7c56ebf0aef86931",
+      "bytes": 904386
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "486627d5d3104130d15ce20ad9d8b0cb35dba9b5e166aa6f118870ccb10d6fe1",
-      "bytes": 1617959
+      "sha256": "8879d1a503f9e1f1b3a9d692c298fbdff7044ab4892b7bbc0389a9748bca6299",
+      "bytes": 1618350
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "bd1f5d81bc1c32724b1f6933b48c635fb01a35e610a0b843aed11f7e6dce655f",
-      "bytes": 749450
+      "sha256": "5fffdc69ad2c2b53f60b4744e7b4f8fb3d0037a862ed45241e9ed57a1aea3951",
+      "bytes": 749841
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "bb4992136ee768ff60ca0a65c31051599e459b34d522450292f134a18eea82f1",
-      "bytes": 1722419
+      "sha256": "15f751b212b95d1d12c0d64a101453ae1816df68fdbadb4379e625c9d17e3bd2",
+      "bytes": 1722984
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7567a44e18427280b6ddb3f2b3c8abd5b08cc43a53636f8724181564e20e46c8",
+  "enginesSha256": "7e2312784ff54640e775acc9f7259c0a17e9f695325f5ca02d5cc7da1dd19915",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

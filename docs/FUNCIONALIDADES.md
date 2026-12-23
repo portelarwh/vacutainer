@@ -54,7 +54,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - O formulário salvo é redesenhado na hora. O que foi digitado depois do clique, ou está pela metade em outro cartão, continua.
 - Janela aberta por uma pessoa não é gravada por outra. Rascunhos do Gel, da matriz de paradas e da importação são de cada pessoa.
 - Senha e chave nunca são guardadas nem repostas no campo, mesmo mostradas como texto. O aviso diz só "(senha)".
-- Teste: `adm-pessoa`.
+- Salvo, o campo deixa de ser "digitado" em todos os módulos: a tela acompanha a outra estação e o texto enviado não reaparece.
+- Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
+- Testes: `adm-pessoa`, `salvo-acompanha`.
 
 ## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
 
