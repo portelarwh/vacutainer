@@ -65,6 +65,29 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       }, { novo: ordens('ZNOV') });
       assert.equal(r.tipo, 'ZNOV', 'o índice foi apagado: ' + JSON.stringify(r)); assert.equal(r.err, '');
     });
+    await caso('a leitura nova que falha depois de uma antiga que deu certo: mostra o erro, não volta o dado velho em silêncio', async () => {
+      const r = await f.evaluate(async ({ velho }) => {
+        const P = window.__pasta; ST.dir = window.__dirTeste;
+        P.grava('ordens-base.json', velho); let solta; P.segura['ordens-base.json'] = new Promise(r => { solta = r; });
+        const l1 = loadOrdens(true); await new Promise(r => setTimeout(r, 30));
+        P.grava('ordens-base.json', null); await loadOrdens(true); solta(); await l1;
+        ST.dir = window.__S0.dir; return { idx: !!ORDX.idx, tipo: (ordX('930000001') || {}).tipo, err: ORDX.err };
+      }, { velho: ordens('ZPRW') });
+      assert.equal(r.err, 'leitura falhou', 'o erro da leitura mais nova aparece: ' + JSON.stringify(r));
+      assert.equal(r.idx, false, 'sem índice (sem dado, não zero), em vez do dado velho: ' + JSON.stringify(r));
+    });
+    await caso('troca de pasta: a leitura em andamento da pasta anterior não grava na pasta nova', async () => {
+      const r = await f.evaluate(async ({ a, b }) => {
+        const P = window.__pasta; ST.dir = window.__dirTeste; P.grava('ordens-base.json', b); await loadOrdens(true);   // o que está valendo
+        const antes = (ordX('930000001') || {}).tipo;
+        P.grava('ordens-base.json', a); let solta; P.segura['ordens-base.json'] = new Promise(r => { solta = r; });
+        const l1 = loadOrdens(true); await new Promise(r => setTimeout(r, 30));
+        ST.dir = { getFileHandle: window.__dirTeste.getFileHandle };   // outra pasta conectada, ainda sem leitura dela
+        solta(); await l1; const depois = (ordX('930000001') || {}).tipo;
+        ST.dir = window.__S0.dir; return { antes, depois };
+      }, { a: ordens('ZPASTA_A'), b: ordens('ZNOV') });
+      assert.equal(r.depois, r.antes, 'a pasta anterior gravou o dado dela: ' + JSON.stringify(r));
+    });
     await caso('uma leitura só continua valendo (sem corrida)', async () => {
       const r = await f.evaluate(async ({ n }) => { ST.dir = window.__dirTeste; window.__pasta.grava('ordens-base.json', n); await loadOrdens(true); ST.dir = window.__S0.dir; return (ordX('930000001') || {}).tipo; }, { n: ordens('ZTST') });
       assert.equal(r, 'ZTST');
