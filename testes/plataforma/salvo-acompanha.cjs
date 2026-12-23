@@ -20,7 +20,7 @@ const poe = async (E, s, t) => { const l = E.f.locator(s); await l.click(); awai
   });
   if (!so || so === 'portal') await duas('portal', 'Módulo Administração', async (A, B) => {
     for (const E of [A, B]) await E.f.waitForFunction(() => Store.mode === 'pasta');
-    await A.p.evaluate(async () => { const c = await __ler('vacutainer-cadastros.json'); c.usuarios.find(u => u.codigo === '9099').perfil = 'ADMIN'; c.parametros = { ...c.parametros, backupDias: 30 }; c.rev++; const w = await (await fixtureDir.getFileHandle('vacutainer-cadastros.json')).createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
+    await A.p.evaluate(async () => { const c = await __ler('vacutainer-cadastros.json'); c.usuarios.filter(u => ['9099', '9089'].includes(u.codigo)).forEach(u => { u.perfil = 'ADMIN'; }); c.parametros = { ...c.parametros, backupDias: 30 }; c.rev++; const w = await (await fixtureDir.getFileHandle('vacutainer-cadastros.json')).createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
     for (const E of [A, B]) for (let i = 0; i < 50 && !await E.f.evaluate(async () => { await Cad.ler(); return Cad.D.parametros.backupDias === 30 && Cad.podeEditarAssunto('sistema', true); }); i++) await E.p.waitForTimeout(200);
     const S = '[data-par="backupDias"]', par = async () => (await ler(A, 'vacutainer-cadastros.json')).parametros.backupDias, cad = E => E.f.evaluate(() => { document.activeElement.blur(); Cad.ui.sec = 'parametros'; App.show('cad'); App.render(); }), salva = async (E, v) => { await E.f.waitForSelector(S + ':enabled'); await poe(E, S, v); await E.f.click('#sGerOk'); assert.equal(await ate(par, +v), +v); await ate(() => E.f.evaluate(() => Cad.status), 'salvo'); };
     await A.p.waitForTimeout(3000);

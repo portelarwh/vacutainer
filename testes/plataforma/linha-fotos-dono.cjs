@@ -259,7 +259,7 @@ async function janela() {
     // 9 · outra estação
     await B.f.evaluate(a => fotoDonoGravar(a, 'EQ03'), EQ10); await quieto(B);
     await A.f.evaluate(() => Store.reload()); await abrir(EQ10);
-    assert.match(await linha(), /^Equipamento: EQ03 · .+ \(corrigido no mapa por Pessoa Fictícia de Verificação em 15\/11 12:00\)$/);
+    assert.match(await linha(), /^Equipamento: EQ03 · .+ \(corrigido no mapa por Pessoa Fictícia B em 15\/11 12:00\)$/);
     await A.f.locator('#l3FotoModal [data-fx]').first().click();
     ok('outra estação: a janela diz quem corrigiu e quando');
 
