@@ -66284,8 +66284,11 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   Drive) e a planta guardada (window.VAC_LINHA_PLANTA). Não grava em nenhum lugar e não manda nada a ninguém. Funciona sem internet.
   Ausência nunca vira zero: sem mapa, "Os pontos do mapa ainda não chegaram…"; mapa sem arv (plataforma ou app do ADM antigos), "A árvore ainda não chegou";
   arv vazia, "Nenhum equipamento cadastrado". A linha (código LINHA) não é equipamento, como no vacArvore da plataforma.
-  Telas por hash: #inicio (busca, árvore, por ponto e Sem local) e #eq=<código> (ficha: caminho, onde está, o que está abaixo e Ver no mapa).
-  Onde está segue a regra da Linha 360° (ondeEq/ondeTxt). O estado da tela (busca, nós abertos) fica só na memória.
+  Telas por hash: #inicio (busca, árvore, por ponto e Sem local), #eq=<código> (ficha: caminho, onde está, o que está abaixo e Ver no mapa) e
+  #mapa=<código> ou #mapa (Task 5: visor do mapa só leitura, por cima da tela, que fecha no Voltar; &amp;p=<ponto> abre a folha do ponto).
+  Onde está segue a regra da Linha 360° (ondeEq/ondeTxt). O estado da tela (busca, nós abertos, zoom do mapa) fica só na memória.
+  Mapa por nível: os mesmos limites de zoom da Linha 360° (CADMAPA, cópia mínima do vacMapa conferida por cad-celular-mapa.test.mjs), zoom máximo 6;
+  o pino marcado aparece em qualquer zoom. A planta vem do lançador (VAC_LINHA_PLANTA); sem ela, a mensagem diz o motivo (VAC_LINHA_PLANTA_ESTADO).
 -->
 <style>
 :root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--cad:#6A4C93;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
@@ -66316,6 +66319,25 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
 .nota{margin:0;padding:10px 12px;border-radius:12px;border:1px solid var(--cad);background:#f1ecf7;font-size:14px;overflow-wrap:anywhere}
 .bt{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;text-decoration:none}.bt.pri{background:var(--cad);border-color:var(--cad);color:#fff}
 .tg:focus-visible,.it:focus-visible,.bt:focus-visible,.seg button:focus-visible,.busca:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* mapa (Task 5): tela cheia por cima, no molde do mapa do Manutenção; pinos com alvo de 46 px (44 com folga do arredondamento do zoom) que não crescem com o zoom (--inv) */
+.cm{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}
+.cmt{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#060A3D;border-bottom:3px solid #FF6E00}
+.cmt b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmb{flex:none;width:48px;height:48px;padding:0;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:22px;font-weight:800;line-height:1;cursor:pointer}.cmb:disabled{opacity:.35;cursor:default}
+.cmf{flex:none;margin:0;padding:8px 12px;background:#f1ecf7;color:#060A3D;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.cmv{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;background:#1b1e24;user-select:none;-webkit-user-select:none}
+.cmc{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff}.cmc img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.cmc svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cmc polygon{fill:rgba(106,76,147,.1);stroke:#6A4C93;stroke-width:1.5;vector-effect:non-scaling-stroke}.cmc polygon.on{fill:rgba(255,110,0,.14);stroke:#FF6E00;stroke-width:2.5}
+.cmr{position:absolute;transform:translate(-50%,2px) scale(var(--inv,1));transform-origin:50% 0;max-width:150px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.88);color:#3b2a57;font:700 11px/1.3 var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.cmp{position:absolute;width:46px;height:46px;margin:0;padding:0;border:0;background:transparent;transform:translate(-50%,-50%) scale(var(--inv,1));display:grid;place-items:center;cursor:pointer;font:700 12px/20px var(--f)}
+.cmp span{min-width:24px;height:24px;padding:0 4px;border-radius:12px;border:2px solid #fff;background:#1f4fb0;color:#fff;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.cmp.on{z-index:2}.cmp.on span{min-width:32px;height:32px;line-height:28px;border-radius:16px;background:#FF6E00;font-size:14px;box-shadow:0 0 0 4px rgba(255,110,0,.35)}
+.cmp:focus-visible,.cmb:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}.off{display:none!important}
+.cmm{margin:auto;max-width:420px;padding:20px;display:grid;gap:14px;text-align:center;font-size:16px}.cmm p{margin:0;overflow-wrap:anywhere}
+.cmfo{position:absolute;left:0;right:0;bottom:0;z-index:3;max-height:60%;overflow:auto;display:grid;gap:8px;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-radius:16px 16px 0 0;background:var(--sf);color:var(--ink);box-shadow:0 -4px 16px rgba(0,0,0,.35)}
+.cmfo header{display:flex;align-items:center;gap:8px}.cmfo h2{flex:1;min-width:0;margin:0;font-size:17px;overflow-wrap:anywhere}.cmfo .cmb{border-color:var(--ln);color:var(--ink)}
 :root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .nota{background:#241c30}
 </style>
 <script>/* segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
@@ -66350,7 +66372,8 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   const raizes=()=>[...M.keys()].filter(c=>!P.has(c)),ordem=[],desce=c=>{ordem.push(c);for(const f of filhos(c))desce(f)};raizes().forEach(desce);
   return{raizes,filhos,pai,caminho,nivel:c=>caminho(c).length,tem:c=>M.has(String(c)),nome:c=>{const e=M.get(String(c));return e&amp;&amp;e.n!=null?String(e.n):''},aviso:c=>A.get(String(c))??null,ordem:()=>[...ordem],total:M.size}}
  const MAPA=cadMapa(),ARV=cadArv(MAPA),PONTO=new Map();
- if(MAPA)for(const p of MAPA.pontos)for(const c of(Array.isArray(p.eqs)?p.eqs:[]))if(!PONTO.has(String(c)))PONTO.set(String(c),p);
+ if(MAPA)for(const p of MAPA.pontos)for(const c of(Array.isArray(p.eqs)?p.eqs:[]))if(String(c)!=='LINHA'&amp;&amp;!PONTO.has(String(c)))PONTO.set(String(c),p);   /* a linha não é equipamento */
+ const SEM_ARV='A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.';
  const nm=c=>(ARV&amp;&amp;ARV.nome(c))||c;
  /* onde está, a mesma regra da Linha 360° (ondeEq/ondeTxt): o ponto que tem o código; senão o ancestral mais próximo com ponto (herdado); senão null */
  function cadOnde(cod){const c=String(cod??''),d=PONTO.get(c);if(d)return{ponto:d};if(!ARV||!ARV.tem(c))return null;
@@ -66364,7 +66387,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  function cadBusca(txt){return achar(txt).slice(0,50).map(c=>({c,n:ARV.nome(c),onde:ondeCurto(c)}))}
  Object.assign(window,{cadArv,cadOnde,cadBusca});
  /* estado da tela (só em memória; o módulo não grava nada) */
- let Q='',VISTA='arv',ROL=0,atual='';const ABERTOS=new Set();
+ let Q='',VISTA='arv',ROL=0,atual='',AO='';const ABERTOS=new Set();
  const sub=()=>!MAPA?'Árvore de equipamentos e mapa da linha':['Mapa de '+(dia(MAPA.geradoEm)||'data não informada'),ARV?(ARV.total?plural(ARV.total,'equipamento','equipamentos'):'nenhum equipamento'):''].filter(Boolean).join(' · ');
  const cab=()=>`<header class="cab" id="cadCab"><h1>Cadastro · só consulta</h1><p>${esc(sub())}</p></header>`;
  const rod=`<p class="rod">Cadastro ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
@@ -66374,36 +66397,131 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  /* equipamentos por ponto do mapa; sem árvore, só os códigos; código que a árvore não tem é "fora do cadastro enviado" */
  function porPonto(){return`<div class="pts" id="cadPontos">${MAPA.pontos.map(p=>{const L=(Array.isArray(p.eqs)?p.eqs:[]).map(String).filter(c=>c!=='LINHA');
    return`<section class="pt" data-ponto="${esc(p.id)}"><h3>${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}</h3>${L.length?`<ul>${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>'}</section>`}).join('')}</div>`}
- function lista(){const so=VISTA==='sem'?semLocal:null;
-  if(Q.trim()){const R=achar(Q,so),n=R.length,em=so?' em Sem local':'';
-   const msg=!n?'Nada encontrado para “'+Q.trim()+'”'+em+'.':n>50?'Mostrando 50 de '+n+'. Escreva mais para achar.':plural(n,'encontrado','encontrados')+em+'.';
-   return`<p class="msg" id="cadMsg" role="status">${esc(msg)}</p>${n?`<ul class="res" id="cadRes">${R.slice(0,50).map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
-  if(VISTA==='sem'){const R=ARV.ordem().filter(semLocal);return`<p class="msg" id="cadMsg" role="status">${R.length?esc(plural(R.length,'equipamento sem ponto no mapa, nem pelo de cima.','equipamentos sem ponto no mapa, nem pelo de cima.')):'Todos os equipamentos têm local no mapa.'}</p>${R.length?`<ul class="res" id="cadRes">${R.map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
+ /* AO: o texto que o leitor de tela anuncia, num #cadAo que não é recriado a cada letra */
+ function lista(){const so=VISTA==='sem'?semLocal:null;AO='';
+  if(Q.trim()){const R=achar(Q,so),n=R.length,em=so?' em Sem local':VISTA==='ponto'?' na árvore toda':'';
+   const msg=AO=!n?'Nada encontrado para “'+Q.trim()+'”'+em+'.':n>50?'Mostrando 50 de '+n+'. Escreva mais para achar.':plural(n,'encontrado','encontrados')+em+'.';
+   return`<p class="msg" id="cadMsg">${esc(msg)}</p>${n?`<ul class="res" id="cadRes">${R.slice(0,50).map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
+  if(VISTA==='sem'){const R=ARV.ordem().filter(semLocal);AO=R.length?plural(R.length,'equipamento sem ponto no mapa, nem pelo de cima.','equipamentos sem ponto no mapa, nem pelo de cima.'):'Todos os equipamentos têm local no mapa.';return`<p class="msg" id="cadMsg">${esc(AO)}</p>${R.length?`<ul class="res" id="cadRes">${R.map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
   if(VISTA==='ponto')return porPonto();
   return`<ul class="arv" id="cadArvore">${ARV.raizes().map(no).join('')}</ul>`}
  const filtro=()=>{const s=ARV.ordem().filter(semLocal).length;return[['arv','Árvore'],['ponto','Por ponto'],['sem','Sem local ('+s+')']].map(([v,t])=>`<button type="button" data-vista="${v}" aria-pressed="${VISTA===v?'true':'false'}">${esc(t)}</button>`).join('')};
  function inicio(){
   const corpo=!MAPA?'<div class="vazio" id="cadVazio"><b>Sem mapa neste celular</b>Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.</div>'
-   :!ARV?'<div class="vazio" id="cadSemArv"><b>Sem árvore neste mapa</b>A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</div><h2 class="tit">Equipamentos por ponto do mapa</h2>'+porPonto()
+   :!ARV?'<div class="vazio" id="cadSemArv"><b>Sem árvore neste mapa</b>'+esc(SEM_ARV)+'</div><h2 class="tit">Equipamentos por ponto do mapa</h2>'+porPonto()
    :!ARV.total?'<div class="vazio" id="cadNenhum"><b>Árvore vazia</b>Nenhum equipamento cadastrado no mapa enviado.</div>'+(PONTO.size?'<h2 class="tit">Códigos nos pontos do mapa</h2>'+porPonto():'')
-   :`<input type="search" class="busca" id="cadQ" placeholder="Buscar por código ou nome" aria-label="Buscar equipamento por código ou nome" autocomplete="off" enterkeyhint="search" value="${esc(Q)}"><div class="seg" id="cadFiltro" role="group" aria-label="Como ver">${filtro()}</div><div id="cadLista">${lista()}</div>`;
-  el.innerHTML=cab()+corpo+rod}
+   :`<input type="search" class="busca" id="cadQ" placeholder="Buscar por código ou nome" aria-label="Buscar equipamento por código ou nome" autocomplete="off" enterkeyhint="search" value="${esc(Q)}"><div class="seg" id="cadFiltro" role="group" aria-label="Como ver">${filtro()}</div><div id="cadLista">${lista()}</div><p class="sr" id="cadAo" role="status" aria-live="polite"></p>`;
+  el.innerHTML=cab()+(MAPA?'<a class="bt" id="cadMapaBt" href="#mapa">Ver o mapa da linha</a>':'')+corpo+rod;anuncia()}
  function ficha(cod){const c=String(cod),tem=!!ARV&amp;&amp;ARV.tem(c),noMapa=PONTO.has(c);let corpo;
   if(!tem&amp;&amp;!noMapa)corpo=`<section class="fi" id="cadFicha"><h2><span id="cadCod">${esc(c)}</span></h2><p class="nota">O código ${esc(c)} não está no mapa enviado.</p></section>`;
   else{const F=tem?ARV.filhos(c):[],av=tem&amp;&amp;ARV.aviso(c),n=tem?ARV.nome(c):'';
    corpo=`<section class="fi" id="cadFicha"><h2><span id="cadCod">${esc(c)}</span>${n?`<span id="cadNome">${esc(n)}</span>`:''}</h2><dl class="kv2">`
     +(tem?`<dt>Caminho na árvore</dt><dd id="cadCaminho">${esc([...ARV.caminho(c).slice(0,-1).map(nm),c].join(' › '))}</dd>`:'')
     +`<dt>Onde está</dt><dd id="cadOnde">${esc(ondeLongo(c))}</dd></dl>`
-    +(!ARV?'<p class="nota">A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</p>':!tem?'<p class="nota">Fora do cadastro enviado.</p>':'')
+    +(!ARV?'<p class="nota">'+esc(SEM_ARV)+'</p>':!tem?'<p class="nota">Fora do cadastro enviado.</p>':'')
     +(av?`<p class="nota">${esc(av)}</p>`:'')
     +`<a class="bt pri" id="cadVerMapa" href="${esc(href('mapa',c))}">Ver no mapa</a>`
     +(tem?`<h3>Abaixo dele</h3><div id="cadFilhos">${F.length?`<ul class="res">${F.map(f=>`<li>${item(f)}</li>`).join('')}</ul>`:'<p class="msg">Sem equipamentos abaixo deste.</p>'}</div>`:'')+'</section>'}
   el.innerHTML=cab()+corpo+rod}
+ /* ---------- mapa (Task 5): visor só leitura, gestos no molde do abrirMapa do Manutenção (pinça e arrasto), sem marcador nem Confirmar ----------
+    CADMAPA é a cópia mínima do vacMapa (comum/bases), que não vem ao celular; cad-celular-mapa.test.mjs confere que as duas dão o mesmo resultado. */
+ const ZMAX=6;
+ const CADMAPA=Object.freeze({
+  ZOOM:Object.freeze({2:1.5,3:3,4:5}),
+  minZoom(nivel,zMax){return nivel<=1?1:nivel<4?CADMAPA.ZOOM[nivel]:Math.min(CADMAPA.ZOOM[4],zMax)},
+  visivel(nivel,zoom,zMax){return zoom>=CADMAPA.minZoom(nivel,zMax)-1e-9},
+  vertices(pol){return String(pol||'').trim().split(/\s+/).map(q=>q.split(',').map(Number)).filter(q=>q.length===2&amp;&amp;q.every(Number.isFinite))},
+  dentro(x,y,pol){const v=CADMAPA.vertices(pol);if(v.length<3)return false;let d=false;
+   for(let i=0,j=v.length-1;i<v.length;j=i++){const[xi,yi]=v[i],[xj,yj]=v[j];if((yi>y)!==(yj>y)&amp;&amp;x<(xj-xi)*(y-yi)/(yj-yi)+xi)d=!d}return d},
+  caixa(pol){const v=CADMAPA.vertices(pol);if(!v.length)return null;const X=v.map(q=>q[0]),Y=v.map(q=>q[1]);return{x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)}},
+  enquadrar(cx,zMax){if(!cx)return null;const{x0,y0,x1,y1}=cx;const z=Math.min(100/(((x1-x0)||1)*1.2),100/(((y1-y0)||1)*1.2));return{z:Math.max(1,Math.min(z,zMax)),x:(x0+x1)/2,y:(y0+y1)/2}}
+ });
+ const niv=p=>Number.isInteger(+p.niv)&amp;&amp;+p.niv>=1?+p.niv:1;
+ const eqsDe=p=>(Array.isArray(p.eqs)?p.eqs:[]).map(String).filter(c=>c!=='LINHA');
+ /* nome no contorno: o equipamento de menor nível do ponto (como contornoHtml da Linha 360°); sem nenhum, o nome do ponto */
+ const nomePol=p=>{const L=eqsDe(p).sort((a,b)=>(ARV?ARV.nivel(a):0)-(ARV?ARV.nivel(b):0));return(L[0]&amp;&amp;nm(L[0]))||p.nome||'Ponto '+p.n};
+ /* menor nível dos outros pontos que têm um descendente deste (nivelFilhos da Linha 360°); 0 = aproximar não mostra nada novo */
+ function nivelFilhos(p){if(!ARV)return 0;const d=new Set(),desce=c=>{for(const f of ARV.filhos(c))if(!d.has(f)){d.add(f);desce(f)}};eqsDe(p).forEach(desce);if(!d.size)return 0;
+  const L=MAPA.pontos.filter(q=>q!==p&amp;&amp;eqsDe(q).some(c=>d.has(c))).map(niv);return L.length?Math.min(...L):0}
+ const hashMapa=(foco,pt)=>'#mapa'+(foco?'='+encodeURIComponent(foco):'')+(pt!=null?'&amp;p='+encodeURIComponent(pt):'');
+ let MV=null,TOK=0;const VISTO=new Map();   /* MV: o visor aberto; VISTO: último zoom e centro por foco, para o Voltar reabrir igual (só memória) */
+ function mapaFechar(){if(!MV)return;const m=MV;MV=null;if(m.vista)VISTO.set(m.foco,m.vista());if(m.url)URL.revokeObjectURL(m.url);if(m.rs)removeEventListener('resize',m.rs);
+  const d=document.getElementById('cadMapa');if(d)d.remove();el.inert=false}
+ /* a planta guardada; sem ela, pede ao Linha para baixar (quem usa a rede é o Linha, não o Cadastro) e confere de novo; sem nada, o motivo */
+ async function mapaPlanta(){const le=async(...a)=>{try{return window.VAC_LINHA_PLANTA?await window.VAC_LINHA_PLANTA(...a):null}catch(e){return null}},bom=s=>typeof s==='string'&amp;&amp;/<svg\b/i.test(s)?s:null;
+  let s=bom(await le(false,true));if(s)return{svg:s};await le(true);s=bom(await le(false,true));if(s)return{svg:s};
+  let e=null;try{e=window.VAC_LINHA_PLANTA_ESTADO?window.VAC_LINHA_PLANTA_ESTADO():null}catch(x){}
+  return{msg:'Mapa sem a planta: '+(e&amp;&amp;e.txt||'a planta ainda não foi baixada. Abra o Linha com internet e tente de novo.')}}
+ function mapaAbrir(foco,pt){mapaFechar();const tok=++TOK,alvo=foco?cadOnde(foco):null,marc=alvo?alvo.ponto:null;
+  const faixa=!foco?'':!alvo?foco+' está sem local no mapa.':alvo.herdado?foco+' está dentro de '+alvo.herdado+(nm(alvo.herdado)!==alvo.herdado?' · '+nm(alvo.herdado):'')+' (Ponto '+alvo.ponto.n+')'
+   :foco+(nm(foco)!==foco?' · '+nm(foco):'')+' · Ponto '+alvo.ponto.n+(alvo.ponto.nome?' · '+alvo.ponto.nome:'');
+  MV={foco,pt,tok};const d=document.createElement('div');d.id='cadMapa';d.className='cm';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Mapa da linha');
+  d.innerHTML=`<div class="cmt"><button type="button" class="cmb" id="cadMapaX" aria-label="Fechar o mapa">✕</button><b>Mapa da linha</b><button type="button" class="cmb" id="cadMapaMenos" aria-label="Afastar" disabled>−</button><button type="button" class="cmb" id="cadMapaMais" aria-label="Aproximar" disabled>+</button></div>`
+   +(faixa?`<p class="cmf" id="cadMapaFaixa">${esc(faixa)}</p>`:'')+'<div class="cmm" id="cadMapaAbre"><p>Abrindo o mapa…</p></div>';
+  document.body.appendChild(d);el.inert=true;const x=d.querySelector('#cadMapaX');x.onclick=()=>history.back();x.focus();
+  const vb=Array.isArray(MAPA.vb)&amp;&amp;MAPA.vb[0]>0&amp;&amp;MAPA.vb[1]>0;
+  const msg=t=>{if(!MV||MV.tok!==tok)return;d.querySelector('#cadMapaAbre').remove();d.querySelectorAll('#cadMapaMenos,#cadMapaMais').forEach(b=>b.remove());
+   d.insertAdjacentHTML('beforeend',`<div class="cmm" id="cadMapaMsg" role="status"><p>${esc(t)}</p><button type="button" class="bt" id="cadMapaVolta">Voltar</button></div>`);d.querySelector('#cadMapaVolta').onclick=()=>history.back()};
+  if(!vb)return msg('Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.');
+  mapaPlanta().then(r=>{if(!MV||MV.tok!==tok)return;if(!r.svg)return msg(r.msg);mapaDesenha(d,r.svg,foco,marc);folha(MV.pt)})}
+ function mapaDesenha(d,svg,foco,marc){const W=MAPA.vb[0],HH=MAPA.vb[1],S={k:1,tx:0,ty:0},pc=v=>Math.max(0,Math.min(100,+v||0));
+  const P=MAPA.pontos.filter(p=>Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)),POL=P.filter(p=>CADMAPA.vertices(p.pol).length>=3).sort((a,b)=>niv(a)-niv(b));   /* o pai é desenhado antes: o filho fica por cima */
+  MV.url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));d.querySelector('#cadMapaAbre').remove();
+  const rot=p=>{const v=CADMAPA.vertices(p.pol);return`<span class="cmr" data-rot="${esc(p.id)}" style="left:${v.reduce((s,q)=>s+q[0],0)/v.length}%;top:${Math.min(...v.map(q=>q[1]))}%">${esc(nomePol(p))}</span>`};
+  d.insertAdjacentHTML('beforeend',`<div class="cmv" id="cadMapaV"><div class="cmc" id="cadMapaC"><img id="cadMapaImg" alt="Planta da linha" draggable="false" src="${MV.url}">`
+   +`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${POL.map(p=>`<polygon data-pol="${esc(p.id)}"${p===marc?' class="on"':''} points="${CADMAPA.vertices(p.pol).map(q=>q.map(pc).join(',')).join(' ')}"></polygon>`).join('')}</svg>`
+   +POL.map(rot).join('')+P.map(p=>`<button type="button" class="cmp${p===marc?' on':''}" data-pt="${esc(p.id)}" style="left:${pc(p.x)}%;top:${pc(p.y)}%" aria-label="${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}"${p===marc?' aria-current="true"':''}><span>${esc(p.n)}</span></button>`).join('')+'</div></div>');
+  const V=d.querySelector('#cadMapaV'),C=d.querySelector('#cadMapaC'),mais=d.querySelector('#cadMapaMais'),menos=d.querySelector('#cadMapaMenos'),porId=new Map(P.map(p=>[String(p.id),p]));
+  const EL=[...C.querySelectorAll('[data-pt],[data-pol],[data-rot]')].map(e=>[e,porId.get(e.dataset.pt??e.dataset.pol??e.dataset.rot)]),PINOS=EL.filter(([e])=>e.dataset.pt!=null);
+  let Vw=0,Vh=0,cw=0,ch=0,g=null;const T=new Map();
+  const centro=()=>({x:cw?(Vw/2-S.tx)/(cw*S.k)*100:50,y:ch?(Vh/2-S.ty)/(ch*S.k)*100:50});
+  /* mapa por nível: o zoom só mostra ou esconde; o pino marcado (e o contorno dele) aparecem em qualquer zoom */
+  const aplica=()=>{const sw=cw*S.k,sh=ch*S.k;S.tx=sw<=Vw?(Vw-sw)/2:Math.min(0,Math.max(Vw-sw,S.tx));S.ty=sh<=Vh?(Vh-sh)/2:Math.min(0,Math.max(Vh-sh,S.ty));
+   C.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.k})`;C.style.setProperty('--inv',String(1/S.k));
+   for(const[e,p]of EL)e.classList.toggle('off',!(p===marc||CADMAPA.visivel(niv(p),S.k,ZMAX)));
+   const c=centro();C.dataset.k=String(+S.k.toFixed(3));C.dataset.cx=String(+c.x.toFixed(2));C.dataset.cy=String(+c.y.toFixed(2));menos.disabled=S.k<=1+1e-9;mais.disabled=S.k>=ZMAX-1e-9};
+  const medir=()=>{Vw=V.clientWidth;Vh=V.clientHeight;cw=Math.min(Vw,Vh*W/HH);ch=cw*HH/W;C.style.width=cw+'px';C.style.height=ch+'px';aplica()};
+  const foca=(x,y,z)=>{S.k=+Math.max(1,Math.min(ZMAX,z)).toFixed(2);S.tx=Vw/2-x/100*cw*S.k;S.ty=Vh/2-y/100*ch*S.k;aplica()};
+  /* contorno: enquadra a caixa, aproxima pelo menos até o nível seguinte aparecer e nunca afasta (enquadrarPonto da Linha 360°) */
+  const enquadra=p=>{const q=CADMAPA.enquadrar(CADMAPA.caixa(p.pol),ZMAX);foca(q.x,q.y,Math.max(S.k,q.z,CADMAPA.minZoom(Math.max(niv(p)+1,nivelFilhos(p)),ZMAX)))};
+  const passo=m=>{const c=centro(),k=m>0?Math.min(ZMAX,+(S.k+(S.k>=2?.5:.25)).toFixed(2)):Math.max(1,+(S.k-(S.k>2?.5:.25)).toFixed(2));foca(c.x,c.y,k)};
+  mais.onclick=()=>passo(1);menos.onclick=()=>passo(-1);
+  const pino=p=>{if(!MV)return;const h=hashMapa(foco,p.id);if(MV.pt!=null)location.replace(h);else location.hash=h};
+  /* toque: o pino mais perto em até 23 px (o alvo do pino) abre a folha; senão o contorno de cima que contém o ponto enquadra */
+  const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;let pt=null,m=23.5;
+   for(const[e,p]of PINOS){if(e.classList.contains('off'))continue;const b=e.getBoundingClientRect(),q=Math.hypot(b.left+b.width/2-cx,b.top+b.height/2-cy);if(q<m){m=q;pt=p}}
+   if(pt)return pino(pt);const x=(cx-r.left)/r.width*100,y=(cy-r.top)/r.height*100;let po=null;
+   for(const p of POL)if((p===marc||CADMAPA.visivel(niv(p),S.k,ZMAX))&amp;&amp;CADMAPA.dentro(x,y,p.pol))po=p;if(po)enquadra(po)};
+  C.addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b&amp;&amp;e.detail===0)pino(porId.get(b.dataset.pt))});   /* teclado (Enter); o toque passa pelo V */
+  V.onpointerdown=e=>{T.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()});try{V.setPointerCapture(e.pointerId)}catch(x){}
+   if(T.size===1)g={multi:false,moved:false,tx:S.tx,ty:S.ty};
+   else if(T.size===2&amp;&amp;g){const[a,b]=[...T.values()],r=V.getBoundingClientRect();g.multi=true;g.d0=Math.hypot(a.x-b.x,a.y-b.y)||1;g.k0=S.k;g.wx=((a.x+b.x)/2-r.left-S.tx)/S.k;g.wy=((a.y+b.y)/2-r.top-S.ty)/S.k}};
+  V.onpointermove=e=>{const q=T.get(e.pointerId);if(!q||!g)return;q.x=e.clientX;q.y=e.clientY;
+   if(T.size>=2&amp;&amp;g.d0){const[a,b]=[...T.values()],r=V.getBoundingClientRect(),dd=Math.hypot(a.x-b.x,a.y-b.y)||1,k=Math.max(1,Math.min(ZMAX,g.k0*dd/g.d0));S.k=k;S.tx=(a.x+b.x)/2-r.left-g.wx*k;S.ty=(a.y+b.y)/2-r.top-g.wy*k;g.moved=true;aplica();return}
+   if(T.size===1&amp;&amp;!g.multi){const dx=q.x-q.x0,dy=q.y-q.y0;if(g.moved||Math.hypot(dx,dy)>8){g.moved=true;S.tx=g.tx+dx;S.ty=g.ty+dy;aplica()}}};
+  const solta=e=>{const q=T.get(e.pointerId);if(!q)return;T.delete(e.pointerId);
+   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800)toque(e.clientX,e.clientY);
+   if(T.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
+  V.onpointerup=solta;V.onpointercancel=solta;MV.rs=medir;addEventListener('resize',medir);
+  MV.vista=()=>{const c=centro();return{k:S.k,x:c.x,y:c.y}};
+  /* abre: como estava (Voltar); com foco, centra no pino marcado e aproxima até o nível do equipamento aparecer (o contorno dele, se houver, enquadrado) */
+  const ini=()=>{medir();const v=VISTO.get(foco);if(v)return foca(v.x,v.y,v.k);if(!marc)return foca(50,50,1);
+   const q=CADMAPA.enquadrar(CADMAPA.caixa(marc.pol),ZMAX),n=ARV&amp;&amp;ARV.tem(foco)?ARV.nivel(foco):niv(marc);foca(q?q.x:pc(marc.x),q?q.y:pc(marc.y),Math.max(CADMAPA.minZoom(n,ZMAX),q?q.z:1))};
+  ini();requestAnimationFrame(()=>{if(MV&amp;&amp;C.isConnected){const c=centro(),k=S.k;medir();foca(c.x,c.y,k)}})}
+ /* folha do ponto (camada do Voltar: &amp;p=<id>): os equipamentos do ponto com os nomes da árvore e Ver na árvore */
+ function folha(id){const d=document.getElementById('cadMapa'),f=document.getElementById('cadFolha');if(f)f.remove();if(!MV)return;MV.pt=id;
+  const p=id==null||!document.getElementById('cadMapaV')?null:MAPA.pontos.find(q=>String(q.id)===String(id));if(!p)return;const L=eqsDe(p);
+  d.insertAdjacentHTML('beforeend',`<section class="cmfo" id="cadFolha" aria-labelledby="cadFolhaT"><header><h2 id="cadFolhaT">${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}</h2><button type="button" class="cmb" id="cadFolhaX" aria-label="Fechar a lista do ponto">✕</button></header>`
+   +(L.length?`<ul class="res">${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span><span class="onde">${ARV?'Ver na árvore':'Ver a ficha'}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>')+'</section>');
+  const x=document.getElementById('cadFolhaX');x.onclick=()=>history.back();x.focus()}
  const dec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
- function tela(){const h=location.hash.replace(/^#/,''),m=MAPA&amp;&amp;/^(eq|mapa)=(.+)$/.exec(h);   /* #mapa= abre a ficha até o visor do mapa chegar */
-  if(atual==='inicio')ROL=scrollY;
-  if(m){atual='ficha';ficha(dec(m[2]));scrollTo(0,0)}else{atual='inicio';inicio();scrollTo(0,ROL)}}
- const relista=()=>{const L=document.getElementById('cadLista');if(L)L.innerHTML=lista()};
+ function tela(){const h=location.hash.replace(/^#/,''),mm=MAPA&amp;&amp;/^mapa(?:=([^&amp;]*))?(?:&amp;p=(.*))?$/.exec(h),m=MAPA&amp;&amp;/^eq=(.+)$/.exec(h);
+  if(mm){const foco=dec(mm[1]||''),pt=mm[2]!=null?dec(mm[2]):null;if(MV&amp;&amp;MV.foco===foco)return folha(pt);   /* mesmo mapa: só abre ou fecha a folha */
+   mapaFechar();if(atual==='inicio')ROL=scrollY;if(foco){atual='ficha';ficha(foco);scrollTo(0,0)}else{atual='inicio';inicio();scrollTo(0,ROL)}return mapaAbrir(foco,pt)}
+  mapaFechar();if(atual==='inicio')ROL=scrollY;
+  if(m){atual='ficha';ficha(dec(m[1]));scrollTo(0,0)}else{atual='inicio';inicio();scrollTo(0,ROL)}}
+ const anuncia=()=>{const a=document.getElementById('cadAo');if(a&amp;&amp;a.textContent!==AO)a.textContent=AO};
+ const relista=()=>{const L=document.getElementById('cadLista');if(L){L.innerHTML=lista();anuncia()}};
  el.addEventListener('click',e=>{const t=e.target.closest('[data-ab],[data-vista]');if(!t)return;
   if(t.dataset.ab!=null){const c=t.dataset.ab;ABERTOS.has(c)?ABERTOS.delete(c):ABERTOS.add(c);relista();const b=[...el.querySelectorAll('[data-ab]')].find(x=>x.dataset.ab===c);if(b)b.focus()}
   else{VISTA=t.dataset.vista;document.getElementById('cadFiltro').innerHTML=filtro();relista()}});

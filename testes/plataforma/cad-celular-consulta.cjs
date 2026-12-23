@@ -9,7 +9,8 @@
 //  C6 mapa sem arv: "A árvore ainda não chegou…" e a lista por ponto com os códigos, sem nenhum "0";
 //  C7 313 equipamentos em 4 níveis: abrir, buscar e abrir a ficha em menos de 1 s cada; 360×640 com a DejaVu sem rolagem lateral, alvos ≥ 44 px;
 //  C8 sem linha.mapa: "Os pontos do mapa ainda não chegaram…"; nenhum botão de editar, arrastar ou enviar; o módulo não grava nada e não chama a rede;
-//  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu.
+//  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu;
+//  C10 (Task 5) a linha (LINHA) num ponto não é equipamento: cadOnde('LINHA') é null, #eq=LINHA diz "não está no mapa" e a árvore vazia não mostra pontos sem nada.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -159,7 +160,7 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
       assert.match(await p.locator('#cadCab').innerText(), /313 equipamentos/);
       let t = Date.now(); await p.fill('#cadQ', 'peca ficticio 31'); await p.locator('#cadRes a.it').first().waitFor(); const tB = Date.now() - t;
       assert.deepEqual(await p.locator('#cadRes a.it').evaluateAll(L => L.map(a => a.dataset.cod)), ['G310', 'G311', 'G312', 'G313']);
-      await p.fill('#cadQ', 'ficticio'); assert.equal(await p.locator('#cadRes a.it').count(), 50, 'até 50 resultados'); assert.match(await p.locator('#cadMsg').innerText(), /50 de 313/);
+      await p.fill('#cadQ', 'ficticio'); assert.equal(await p.locator('#cadRes a.it').count(), 50, 'até 50 resultados'); assert.equal(await p.evaluate(() => cadBusca('ficticio').length), 50, 'cadBusca para em 50'); assert.match(await p.locator('#cadMsg').innerText(), /50 de 313/);
       t = Date.now(); await p.click('#cadRes a.it >> nth=49'); await p.locator('#cadFicha').waitFor(); const tC = Date.now() - t;
       for (const [n, v] of [['abrir', tA], ['buscar', tB], ['ficha', tC]]) assert.ok(v < 1000, n + ' em menos de 1 s: ' + v + ' ms');
       await p.context().close();
@@ -184,6 +185,17 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
       await p.evaluate(() => { location.hash = '#eq=EQ01'; }); await p.waitForTimeout(100); assert.match(await p.locator('#k').innerText(), /Os pontos do mapa ainda não chegaram/);
       await semGravar(p, 'C8'); await p.context().close();
       ok('C8 sem linha.mapa: "Os pontos do mapa ainda não chegaram…"; nenhum botão de editar, arrastar ou enviar; nada gravado'); }
+    // C10 · a linha (LINHA) num ponto não é equipamento
+    { const p = await celular({ mapa: MAPA({ arv: [], pontos: [{ id: '1', n: '1', nome: 'Linha fictícia toda', x: 1, y: 1, eqs: ['LINHA'], niv: 1 }] }) });
+      await p.locator('#cadNenhum').waitFor(); assert.doesNotMatch(await p.locator('#k').innerText(), /Códigos nos pontos do mapa|Nenhum equipamento neste ponto/, 'árvore vazia: nenhum título sobre pontos só com a linha');
+      assert.equal(await p.evaluate(() => cadOnde('LINHA')), null);
+      await p.evaluate(() => { location.hash = '#eq=LINHA'; }); await p.locator('#cadFicha').waitFor();
+      assert.match(await p.locator('#cadFicha').innerText(), /O código LINHA não está no mapa enviado/); assert.doesNotMatch(await p.locator('#cadFicha').innerText(), /Fora do cadastro|Ponto 1/);
+      await semGravar(p, 'C10 vazia'); await p.context().close();
+      const q = await celular({ mapa: MAPA({ arv: ARV, pontos: [{ id: '9', n: '1', nome: 'Envase fictício', x: 20, y: 30, eqs: ['LINHA', 'EQ01'], niv: 1 }] }) });
+      assert.deepEqual(await q.evaluate(() => [cadOnde('LINHA'), cadOnde('EQ01') && cadOnde('EQ01').ponto.n]), [null, '1']);
+      await q.evaluate(() => { location.hash = '#eq=LINHA'; }); await q.locator('#cadFicha').waitFor(); assert.match(await q.locator('#cadFicha').innerText(), /não está no mapa enviado/);
+      await q.context().close(); ok('C10 LINHA num ponto: cadOnde null, #eq=LINHA "não está no mapa", árvore vazia sem título de pontos'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
 
     // C9 · dentro do Linha: Voltar do Android fecha uma camada por vez
