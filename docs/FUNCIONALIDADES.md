@@ -9,12 +9,14 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAME.md › Módulos por perfil](../CELULAR/LEIAME.md).
 
 - **Cadastro:** campo aditivo `perfis[].celular = {op, man, ges, chk, enviar}`; `schemaVersion` não muda. O campo só é gravado quando alguém muda uma caixa, sempre com os cinco valores.
-- **Sem o campo:** os quatro módulos aparecem e só os códigos `LIDER`, `SUP` e `ADMIN` (exatos, em maiúscula ou minúscula) enviam checklist. Substituir o código de um perfil grava no novo o que valia no antigo.
+- **Sem o campo:** os quatro módulos aparecem e só os códigos `LIDER`, `SUP` e `ADMIN` (exatos, em maiúscula ou minúscula) enviam checklist. Substituir o código de um perfil grava no novo o que valia no antigo e avisa quantas pessoas ativas ficam no antigo; o celular recebe para elas o código ativo no fim da cadeia, sem mudar o cadastro da pessoa.
 - **Envia checklist para o turno:** já é gravado e levado ao celular, mas ainda não muda nenhuma tela. O envio entra com o checklist por turno (MOD-FASE2 em [PENDENCIAS](../PENDENCIAS.md)).
 - **Pacote:** `linha-cadastro` e o Linha.html gerado levam `gente` (`id`, `n`, `t`, `p`) e `perfis` (`c`, `n`, `celular`), só ativos. Nunca vão e-mail, senha ou área, nem nada disso na página pública. Com 150 pessoas fictícias, o cadastro passou de 6 para 8 QR.
-- **No celular:** `linha.gente` guarda a lista mais nova, `linha.eu` o ID escolhido e `linha.eu.depois` o Agora não. Pacote sem `gente` mantém a lista guardada; cadastro mais antigo é recusado. A pessoa é sempre o ID: homônimos se distinguem por ele.
+- **No celular:** `linha.gente` guarda a lista mais nova, `linha.eu` o ID escolhido e `linha.eu.depois` o Agora não. Pacote sem `gente` mantém a lista guardada; cadastro mais antigo é recusado. A pessoa é sempre o ID: homônimos se distinguem por ele, e os avisos mostram o ID quando o nome se repete.
+- **Quem usa também assina:** ao confirmar "Sim, sou eu", os próximos turnos, atendimentos e rotinas saem em nome da pessoa (`mt.operador`, `mm.tec`, com o ID). Se ela não está na lista do módulo, ele pede o nome. O que já foi lançado não muda. Agora não não muda quem assina. Cadastro novo com o nome corrigido atualiza a assinatura do mesmo ID, só para os próximos registros.
+- **Módulo escondido com dado:** o menu avisa turno, atendimento e rotina guardados e o rascunho do Checklist (celular ADM). O menu cabe sem rolagem com até um aviso.
 - **Limite:** organiza a tela, não é trava de segurança.
-- **Testes:** `celular-perfis-adm`, `celular-perfis`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
+- **Testes:** `celular-perfis-adm`, `celular-perfis`, `linha-inicio-perfil`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
 
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 

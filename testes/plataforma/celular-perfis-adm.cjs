@@ -97,10 +97,13 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     await f.evaluate(() => { Ficha.dirty = false; Modal.close(true); });
     console.log('ok quadro "No celular": abrir não altera, salvar grava os cinco valores, perfil não tocado fica como estava');
     // trocar o código (Substituir) não muda em silêncio o que o perfil pode: LIDER sem o campo enviava, e o código novo não está na lista
-    for (const [de, para, espero] of [['LIDER', 'ZCHEFE', { ...TODOS, enviar: true }], ['ZOPER', 'ADMINOVO', { op: true, man: false, ges: true, chk: true, enviar: false }]]) {
-      await abre(de); await f.evaluate(c => { window.prompt = () => c; window.confirm = () => true; }, para); await f.fill('#fMot', 'código fictício novo'); await f.click('#fSubst'); await espera(para, x => !!x);
+    const totais = []; for (const [de, para, espero] of [['LIDER', 'ZCHEFE', { ...TODOS, enviar: true }], ['ZOPER', 'ADMINOVO', { op: true, man: false, ges: true, chk: true, enviar: false }]]) {
+      await abre(de); await f.evaluate(c => { window.prompt = () => c; window.confirm = t => { window.__conf = t; return true; }; }, para); const nPes = await f.evaluate(c => Cad.D.usuarios.filter(x => x.ativo !== false && x.perfil === c).length, de), pes = await f.evaluate(() => JSON.stringify(Cad.D.usuarios)); await f.fill('#fMot', 'código fictício novo'); await f.click('#fSubst'); await espera(para, x => !!x);
       assert.deepEqual((await arquivo(para)).celular, espero, 'o perfil novo leva o que valia no antigo'); assert.equal((await arquivo(de)).ativo, false);
+      const conf = await f.evaluate(() => window.__conf); totais.push(nPes); if (nPes) assert.ok(conf.includes(`${nPes} pessoa${nPes > 1 ? 's ativas ainda estão' : ' ativa ainda está'} no código ${de}.`), 'diz quantas pessoas ficam no antigo: ' + conf); else assert.ok(!/pessoa/.test(conf), conf);
+      assert.equal(await f.evaluate(() => JSON.stringify(Cad.D.usuarios)), pes, 'o cadastro da pessoa não muda');
     }
+    assert.ok(totais.some(n => n), 'o teste passa por perfil com pessoas: ' + totais);
     assert.ok(!('celular' in await arquivo('LIDER')), 'o perfil antigo fica como estava');
     console.log('ok Substituir código: módulos e envio continuam os mesmos no perfil novo');
     await f.evaluate(() => __quem('8802')); await abre('ZLIDER');

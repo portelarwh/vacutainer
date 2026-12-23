@@ -7959,8 +7959,10 @@ const MT_APP={
     quatro módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
  celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
  /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
+ /* perfil substituído (inativo, com substituidoPor): vale o código ativo no fim da cadeia; ciclo ou cadeia sem ativo fica como está. O cadastro da pessoa não muda */
+ perfilAtual(D,c){const P=D.perfis||[],visto=new Set();let k=c;while(k&amp;&amp;!visto.has(k)){visto.add(k);const p=P.find(x=>x&amp;&amp;String(x.codigo)===k);if(!p)break;if(p.ativo!==false)return k;k=String(p.substituidoPor||'')}return c},
  genteCel(D){const at=x=>x&amp;&amp;x.ativo!==false&amp;&amp;x.codigo!=null;
-  return{gente:(D.usuarios||[]).filter(at).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||'',p:String(u.perfil||'')})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')),
+  return{gente:(D.usuarios||[]).filter(at).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||'',p:this.perfilAtual(D,String(u.perfil||''))})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')),
    perfis:(D.perfis||[]).filter(at).map(p=>({c:String(p.codigo),n:p.nome||String(p.codigo),celular:this.celPerfil(p)}))}},
  pacoteCad(D){const at=x=>x&amp;&amp;x.ativo!==false,c=this.cfg(D).c,m=this.cfgMan(D);
   return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)},...this.genteCel(D)}},
@@ -8982,8 +8984,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   const it=cadItem(this.t,this.cod),n=clone(it);n[kOf(this.t)]=novo;n.ativo=true;delete n.inativadoEm;delete n.substituidoPor;n.substitui=this.cod;
   if(this.t==='perfis'&amp;&amp;!it.celular)n.celular=MT_APP.celPerfil(it);   /* o padrão de enviar vem do código: o novo leva o que valia no antigo */
   const es=cadValidarItem(this.t,n,Cad.D,{novo:true});if(es.length)return alert(es.join('\n'));
-  const F=this.filhosAtivos();
-  if(!confirm(`Criar ${novo} com os dados de ${this.cod} e inativar ${this.cod} (substituído por ${novo})?${this.t==='catalogos'?'\nA BOM do catálogo antigo não é copiada: importe a do novo.':''}${this.t==='materiais'?'\nAs BOMs continuam apontando para o código antigo até serem importadas de novo.':''}${F?`\n${this.cod} é pai de: ${F}. Eles continuam apontando para ${this.cod} e passam a mostrar "pai desativado".`:''}`))return;
+  const F=this.filhosAtivos(),nP=this.t==='perfis'?(Cad.D.usuarios||[]).filter(x=>x&amp;&amp;x.ativo!==false&amp;&amp;String(x.perfil||'')===this.cod).length:0;
+  if(!confirm(`Criar ${novo} com os dados de ${this.cod} e inativar ${this.cod} (substituído por ${novo})?${this.t==='catalogos'?'\nA BOM do catálogo antigo não é copiada: importe a do novo.':''}${this.t==='materiais'?'\nAs BOMs continuam apontando para o código antigo até serem importadas de novo.':''}${F?`\n${this.cod} é pai de: ${F}. Eles continuam apontando para ${this.cod} e passam a mostrar "pai desativado".`:''}${nP?`\n${nP>1?`${nP} pessoas ativas ainda estão`:'1 pessoa ativa ainda está'} no código ${this.cod}. No celular vale o perfil ${novo}; na plataforma, troque o perfil em Usuários.`:''}`))return;
   Cad.ops([{acao:'criação',tipo:this.t,codigo:novo,item:n,motivo:mot},{acao:'inativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:false},inativadoEm:{antes:it.inativadoEm??null,depois:todayISO()},substituidoPor:{antes:it.substituidoPor??null,depois:novo}},motivo:mot}]);
   this.dirty=false;this.cod=novo;this.recarregar()},
  /* 1.9.50 · TUR-04: mais uma linha no período novo do turno, com os dias que sobraram (ex.: Sáb) e o mesmo horário para ajustar */
@@ -64695,6 +64697,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
  const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
+ /* quem envia: nome e ID da mesma fonte (Operação; sem ninguém lá, Manutenção) */
+ const origemEnv=()=>{const p=(a,b)=>({n:lerLS(a,'')||'',id:lerLS(b,'')||''}),o=p('mt.operador','mt.operadorId');return o.n||o.id?o:p('mm.tec','mm.tecId')};
  /* cadastro n mais antigo que o a deste celular: revisão primeiro; sem revisão em n, a data. Vale para o cadastro e para a lista de pessoas (PERF) */
  const cadVelho=(n,a)=>{const v=x=>x!=null&amp;&amp;x!==''&amp;&amp;isFinite(x)?+x:null,x=v(n.cadRev),y=v(a.cadRev);return x!=null&amp;&amp;y!=null&amp;&amp;x<y||x==null&amp;&amp;!!n.geradoEm&amp;&amp;!!a.geradoEm&amp;&amp;String(n.geradoEm)<String(a.geradoEm)};
  /* abrir um módulo: substitui esta página pelo app escolhido (o mesmo HTML do app separado); só um módulo por carregamento */
@@ -65058,7 +65062,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     throw new Error('Este cadastro'+(nr(m.cadRev)!=null?' (rev '+m.cadRev+')':'')+' é mais antigo que o deste celular'+(nr(ant.cadRev)!=null?' (rev '+ant.cadRev+')':'')+'. Nada foi trocado.');
    PERF.guardar(o,o.genteEm!=null?{geradoEm:o.genteEm,cadRev:o.genteRev}:m);   /* pacote sem gente (plataforma antiga) mantém a guardada */
    const ok=[];if(o.op){localStorage.setItem('mt.cfg',JSON.stringify(o.op));ok.push('Operação')}if(o.man){localStorage.setItem('mm.cfg',JSON.stringify(o.man));ok.push('Manutenção')}
-   localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));return ok}
+   localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));PERF.nomes();return ok}
  };
  window.VAC_LINHA_QR=QR;
  /* Checklist e formulários: o módulo lê os modelos oficiais, sabe se é ADM e manda a proposta ao Drive (Checklist/, token de gravação) */
@@ -65140,7 +65144,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    const mm=(Array.isArray(A)?A:[]).filter(a=>a&amp;&amp;a.id&amp;&amp;diaAt(a)>=de&amp;&amp;diaAt(a)<=ate);
    const R=lerLS('mm.rotinas',[]),rt=(Array.isArray(R)?R:[]).filter(r=>r&amp;&amp;r.data>=de&amp;&amp;r.data<=ate&amp;&amp;MM?.rotPronta(r,ate));
    return{a:'linha-dados',v:1,id:'tx'+Date.now().toString(36),de,ate,geradoEm:new Date().toISOString(),
-    origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt,mm,rt}},
+    origem:origemEnv(),linha:metaAtual().linha||'',mt,mm,rt}},
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;
    const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
@@ -65271,7 +65275,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
-   origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),rt:S.rt.map(x=>MM.pacoteRotina(x,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
+   origem:origemEnv(),linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),rt:S.rt.map(x=>MM.pacoteRotina(x,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s), <b>${pac.mm.length}</b> atendimento(s) e <b>${pac.rt.length}</b> rotina(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
@@ -65440,7 +65444,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   for(const t of T){if(!t||!t.id||!t.data||t.data<de||t.data>h)continue;if(!t.fechado){ign++;continue}try{mt.push(pacMT(t,Cm))}catch(e){ign++}}
   for(const a of A){const d=a&amp;&amp;diaAt(a);if(!a||!a.id||!d||d<de||d>h)continue;if(envIncompleto(a)){ign++;continue}try{mm.push(MM.pacote(a,Cq,A))}catch(e){ign++}}
   const R0=lerLS('mm.rotinas',[]),rt=[];for(const r of(Array.isArray(R0)?R0:[])){if(!r||!r.id||!r.data||r.data<de||r.data>h)continue;if(!MM.rotPronta(r,h)){if((r.linhas||[]).length)ign++;continue}try{rt.push(MM.pacoteRotina(r,Cq))}catch(e){ign++}}
-  return{mt,mm,rt,ign,de,origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||Cm.linha||Cq.linha||''}}
+  return{mt,mm,rt,ign,de,origem:origemEnv(),linha:metaAtual().linha||Cm.linha||Cq.linha||''}}
  function bkPacote(){const c=bkConteudo(),h=hojeISO();return{a:'linha-plataforma',v:1,id:'bk-'+BK_APP+'-'+bkAparelho()+'-'+h+(BKS.todos?'-completo':''),geradoEm:new Date().toISOString(),origem:c.origem,linha:c.linha,mt:c.mt,mm:c.mm,rt:c.rt||[],alteracoes:[],
    backup:{app:BK_APP,aparelho:bkAparelho(),de:c.de,ate:h,versao:VERSAO,ign:c.ign,completo:!!BKS.todos}}}
  async function bkEnviar(){
@@ -65630,7 +65634,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    for(const ch of apag){if(q--<=0)break;const m=mapa[ch]||{},i=ch.indexOf(':');
     if(+cap.v>=4&amp;&amp;m.nome){const r=await bkPost({nome:m.nome,sub:m.sub,item:{k:ch.slice(0,i),id:ch.slice(i+1),apagado:true}},40000,c.url);if(!r.ok){BKO.erro=r.erro;return}}
     delete mapa[ch];grava()}
-   const meta={origem:{n:lerLS('mt.operador','')||lerLS('mm.tec',''),id:lerLS('mt.operadorId','')||lerLS('mm.tecId','')},linha:metaAtual().linha||''};
+   const meta={origem:origemEnv(),linha:metaAtual().linha||''};
    let seg=0;   /* recusas seguidas: 3 encerram a rodada; token recusado encerra na hora */
    for(const y of pend){if(q--<=0)break;const ant=mapa[y.ch];
     if(ant&amp;&amp;ant.nome&amp;&amp;ant.sub&amp;&amp;ant.sub!==y.sub&amp;&amp;+cap.v>=4)await bkPost({nome:ant.nome,sub:ant.sub,item:{k:y.x.k,id:y.x.id,apagado:true}},40000,c.url);   /* pasta mudou (nome da pessoa): o arquivo antigo vai para o lixo; se falhar, o novo sai do mesmo jeito */
@@ -65799,7 +65803,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   guardar(o,m){if(!Array.isArray(o.gente))return;const n=this.limpa(o,m.geradoEm,m.cadRev),a=this.guardada();if(a&amp;&amp;cadVelho(n,a))return;
    localStorage.setItem(this.K,JSON.stringify(n));if(a&amp;&amp;a.geradoEm!==n.geradoEm)localStorage.removeItem('linha.eu.depois')},
   /* a gente embutida no Linha.html gerado, quando é mais nova que a guardada */
-  iniciar(){try{const a=this.guardada(),m=M.meta||{};if(Array.isArray(M.gente)&amp;&amp;(!a||cadVelho(a,m)||!cadVelho(m,a)&amp;&amp;String(m.geradoEm||'')>a.geradoEm))this.guardar(M,m)}catch(e){}},
+  iniciar(){try{const a=this.guardada(),m=M.meta||{};if(Array.isArray(M.gente)&amp;&amp;(!a||cadVelho(a,m)||!cadVelho(m,a)&amp;&amp;String(m.geradoEm||'')>a.geradoEm)){this.guardar(M,m);this.nomes()}}catch(e){}},
   gente(){return this.base().gente},
   turno(t){return this.gente().filter(x=>x.t===String(t??''))},
   eu(){const id=ls.get('linha.eu').trim();if(!id)return null;const b=this.base(),g=b.gente.find(x=>x.id===id);return g?{...g,perfil:b.perfis.find(x=>x.c===g.p)||null}:null},
@@ -65820,7 +65824,14 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');return true}
    catch(e){for(const k in V)try{if(V[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,V[k])}catch(x){}return false}},
   regs(k){const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
-  nomeDe(id,n){return(this.gente().find(x=>x.id===id)||{}).n||String(n||'').trim()||(id?'ID '+id:'sem nome')},
+  /* nome repetido no cadastro leva o ID */
+  nomeDe(id,n){const G=this.gente(),t=(G.find(x=>x.id===id)||{}).n||String(n||'').trim();if(!t)return id?'ID '+id:'sem nome';return id&amp;&amp;G.some(x=>x.id!==id&amp;&amp;this.sa(x.n)===this.sa(t))?t+' · ID '+id:t},
+  /* cadastro novo: quem já assina (mesmo ID) passa a assinar com o nome do cadastro. Nome sem ID e registros existentes não mudam */
+  nomes(){for(const m of['op','man'])try{const[n,i]=this.ASS[m],id=String(lerLS(i,'')??'').trim(),x=id&amp;&amp;(this.naLista(m,id)||this.gente().find(g=>g.id===id));
+    if(x&amp;&amp;x.n&amp;&amp;String(x.n)!==lerLS(n,''))localStorage.setItem(n,JSON.stringify(String(x.n)))}catch(e){}},
+  /* rascunho do Checklist (celular ADM) num perfil que não mostra o módulo */
+  rasc(){let r=null;try{r=JSON.parse(localStorage.getItem('linha.modelos.rascunho')||'null')}catch(e){}const n=r&amp;&amp;Array.isArray(r.mudancas)?r.mudancas.length:0;
+   return n?['Há '+bkPlural(n,'mudança','mudanças')+' no rascunho do Checklist. '+(n>1?'Seguem guardadas':'Segue guardada')+' neste celular.'+(r.enviada?'':' Para enviar, troque quem usa em Dados e envio.')]:[]},
   emAberto:a=>a.sit==='pendente'||!!a.ini&amp;&amp;!a.fim,
   /* turno e atendimento abertos que não são de quem está se identificando (pelo ID) */
   deOutros(id){const q=(L,u,p,n,i)=>{const R=L.filter(x=>String(x[i]??'').trim()!==id);return R.length?bkPlural(R.length,u,p)+' ('+[...new Set(R.map(x=>this.nomeDe(String(x[i]??'').trim(),x[n])))].join(', ')+')':''};
@@ -65831,7 +65842,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
   /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
   avisos(){let t=[];try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push('Seu perfil não tem módulo no celular. Peça à Administração.');
-    t=[...t,...this.outroNome(e),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>this.presos(m))]}catch(x){}
+    t=[...t,...this.outroNome(e),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>this.presos(m)),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc():[])]}catch(x){}
    return t.length?'<div class="aviso pfa" id="pfAviso">'+t.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':''},
   /* pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
   presos(mod){const P=dadosPendItens(),fora=(L,p)=>L.filter(x=>!p.includes(x)&amp;&amp;!p.some(y=>y.id===x.id)),
@@ -68911,14 +68922,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "51fbccd229cb52704dfd583756d686d8671bfb87894a5bb1d36920ed47c88858",
-      "bytes": 1705966
+      "sha256": "806c51d2b546e9bbefb1d576e00046bbe7a9a69eb5e0490c71fc8f12d168ceb8",
+      "bytes": 1706684
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5888e75f9ee1ac1e2adb9f9fd0cf7172da9edf6ba7f8b09e8faf138f139bc02e",
+  "enginesSha256": "b6008352e3d61bed6b70fa92c03a676c93724ef24839b4f8fb5fb5956d7a303e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
