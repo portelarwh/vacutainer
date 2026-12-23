@@ -54,6 +54,16 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         caso(!e3 && r3.perguntas === 0 && r3.fila >= 1 && /abra a Linha 360° pelo menu da plataforma/.test(r3.erro), `${n} · 3 no Mapa por cima da ficha não pergunta nem cria; o aviso diz onde criar`, `criou ${e3} · ${JSON.stringify(r3)}`);
       }
 
+      // 6 e 7 · "Não" ao escolher a pasta vale para a gravação seguinte (relato do chat do celular, 23/12/2026): nada é criado e não pergunta de novo
+      if (rota !== 'linha') for (const [k, todas] of [[6, false], [7, true]]) {
+        await tira(todas);
+        const r6 = await f.evaluate(async () => { await __prepara(); __resp = false; const ok = await Store.usar(await parent.showDirectoryPicker()) ?? null;   /* Paradas devolve false; Equipamentos e Iniciativas, nada */ while (Store.saving) await new Promise(r => setTimeout(r, 50));
+          Store.queue.push({ k: 'teste-leitura-cria', id: 'lc6-' + Date.now(), qid: 'lc6-' + Date.now(), em: '2026-11-15T12:01:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem });
+          try { await Store.save(); } catch (e) { } try { await Store.save(); } catch (e) { } while (Store.saving) await new Promise(r => setTimeout(r, 50)); return Object.assign(__estado(), { usar: ok }); });
+        const e6 = await existe();
+        caso(!e6 && r6.usar !== true && r6.perguntas === 1 && /não está nesta pasta; nada foi gravado/.test(r6.erro) && r6.fila >= 1, `${n} · ${k} "Não" ao escolher a pasta ${todas ? 'sem nenhuma base' : 'em uso'}: a gravação seguinte não cria nem pergunta de novo; a fila fica`, `criou ${e6} · ${JSON.stringify(r6)}`);
+      }
+
       // 4 · pasta sem nenhuma base: cria como antes
       await tira(true);
       const r4 = await f.evaluate(async () => { await __prepara(); __resp = false; await Store.save(); return __estado(); });
