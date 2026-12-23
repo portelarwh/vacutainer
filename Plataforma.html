@@ -43833,8 +43833,10 @@ const AtMapa={
  raio(n){return Math.min(46,Math.max(14,12+6*Math.sqrt(Math.max(0,+n||0))))}
 };
 const MapaEnv={
- pacote(){const L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String)}));
-  return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L}},
+ /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece */
+ pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'),tem=new Set(E.map(e=>e.codigo)),L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String),niv:nivelDoPonto(p),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}));
+  return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L,
+   arv:E.map(e=>{const p=arv.pai(e.codigo);return{c:e.codigo,n:String(e.nome).slice(0,80),...(p&amp;&amp;tem.has(p)?{p}:{})}})}},
  async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
   try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
   catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
@@ -47145,7 +47147,7 @@ function vConfig(){const ro=fmPode('configurar')?'':` disabled title="${ptMotivo
    <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span>${eqBotao()}</div>${plantaHtml('config')}</section>${comLado?(App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${fotos?fotosPainel(false):''}</div>`:fotosPainel(false))+'</div>':''}
  ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
- <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos da planta e seus equipamentos para o app Manutenção (apontar o local do atendimento e da rotina).</span></div>
+ <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos, contornos e árvore de equipamentos para os apps Manutenção e Cadastro.</span></div>
  ${nSug?`<div class="row wf mt"><button class="b" type="button" id="cfGravarSug">Gravar vínculos sugeridos (${nSug})</button><span class="small muted">Os equipamentos sugeridos pelo cadastro e pelo nome passam a valer como vínculo do ponto.</span></div>`:''}
  <div class="row wf mt"><button class="b" type="button" id="modelosEnv">Enviar modelos ao celular</button><button class="b${vacCelCaixa.pendentes('md').length?' p':''}" type="button" id="modelosProp">Propostas na caixa (${vacCelCaixa.pendentes('md').length})</button><span class="small muted">Versão ${Math.round(+cilBloco(Store.data).rev)||0} dos modelos · perguntas da Limpeza em 3 níveis, Center Line e modelos de formulário para o app Linha (Checklist e formulários).</span></div>
  ${E.length?'':`<p class="l3-av">${ic('info','sm')} O cadastro de equipamentos da Administração ainda não foi lido neste computador. <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir o cadastro na Administração</a></p>`}
@@ -70765,8 +70767,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.5",
-      "sha256": "64daccae2abbafc29b4d2233a255b41e8a322c801344283e0a245f1c2f66d66e",
-      "bytes": 1680894
+      "sha256": "77c176de148b4db16ce45fee94df08054e76b0d89258df1e13bec48c2a91fe20",
+      "bytes": 1681283
     },
     {
       "id": "projetos",
@@ -70786,7 +70788,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "28c687c6f85e50d049f479d7c84c46c112d13406f62cf02ec64fa125ba55e42e",
+  "enginesSha256": "ab518a95257ca37bdeec784147c832dcc11f4997a8cca4d67f82a4fa9d4dc711",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

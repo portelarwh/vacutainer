@@ -47,6 +47,96 @@ const ok = m => console.log('ok ' + m);
     assert.equal(fora[1], fora[0] - 1, 'ponto sem coordenada fora do pacote: ' + JSON.stringify(fora)); assert.equal(fora[2], false);
     ok('M2 ponto sem coordenada não entra no pacote');
 
+    // M4 · árvore de equipamentos (cadastro fictício): EQ01 > EQ02 > EQ03 nos pontos 9, 7 e 10; um pai desativado com filho ativo
+    await f.evaluate(async () => {
+      const c = JSON.parse(JSON.stringify(vacCad()));
+      for (const e of c.equipamentos) delete e.pai;
+      const novos = [['EQ01'], ['EQ02', 'EQ01'], ['EQ03', 'EQ02'], ['EQ90', '', false], ['EQ91', 'EQ90'], ['EQ99'], ['EQ100']];
+      c.equipamentos = c.equipamentos.filter(e => e.codigo !== 'LINHA' && !novos.some(n => n[0] === e.codigo)).concat(
+        novos.map(([codigo, pai, ativo]) => ({ codigo, nome: codigo === 'EQ99' ? 'N'.repeat(120) : 'Fictício ' + codigo, tipo: 'equipamento', ativo: ativo !== false, ...(pai ? { pai } : {}) })),
+        { codigo: 'LINHA', nome: 'Linha fictícia', tipo: 'linha', ativo: true });
+      vacDemo.salvar('cad', c);
+      for (const id of ['9', '7', '10']) await Store.commit({ k: 'ponto', it: { id, equipamentos: [] } });
+      for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ03', '10']]) await Store.commit({ k: 'vinculo', cod, ponto, base: [] });
+      await Store.commit({ k: 'ponto', it: { id: '9', pol: '40,40 60,40 60,60 40,60' } });
+      await Store.commit({ k: 'ponto', it: { id: '7', pol: '10,10 20,20' } });   // 2 vértices: não é contorno
+    });
+    const rev4 = await f.evaluate(() => Store.data.rev);
+    const A = await f.evaluate(() => JSON.parse(JSON.stringify(MapaEnv.pacote())));
+    assert.ok(Array.isArray(A.arv), 'pacote leva a árvore (arv)');
+    const no = c => A.arv.find(e => e.c === c);
+    assert.deepEqual(no('EQ01'), { c: 'EQ01', n: 'Fictício EQ01' });
+    assert.deepEqual(no('EQ02'), { c: 'EQ02', n: 'Fictício EQ02', p: 'EQ01' });
+    assert.deepEqual(no('EQ03'), { c: 'EQ03', n: 'Fictício EQ03', p: 'EQ02' });
+    for (const e of A.arv) for (const v of Object.values(e)) assert.equal(typeof v, 'string', 'c, n e p são texto');
+    assert.equal(no('LINHA'), undefined, 'a linha fica de fora');
+    assert.equal(no('EQ90'), undefined, 'desativado fica de fora');
+    assert.deepEqual(no('EQ91'), { c: 'EQ91', n: 'Fictício EQ91' }, 'filho de pai desativado vem sem p');
+    assert.equal(no('EQ99').n, 'N'.repeat(80), 'nome cortado em 80');
+    const cods = A.arv.map(e => e.c);
+    assert.deepEqual(cods, [...cods].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })), 'ordem de código');
+    assert.ok(cods.indexOf('EQ99') < cods.indexOf('EQ100'), 'ordem numérica');
+    ok('M4 árvore: equipamentos ativos em ordem de código, pai só quando ele também vai; texto e nome até 80');
+
+    // M4b · nível e contorno por ponto, iguais aos do export
+    const ponto = id => A.pontos.find(p => p.id === id);
+    assert.equal(ponto('9').niv, 1); assert.equal(ponto('9').pol, '40,40 60,40 60,60 40,60');
+    assert.equal(ponto('7').niv, 2); assert.equal(ponto('10').niv, 3);
+    assert.equal('pol' in ponto('7'), false, 'menos de 3 vértices: sem pol');
+    assert.equal('pol' in ponto('10'), false, 'sem contorno: sem a chave pol');
+    const X = await f.evaluate(() => JSON.parse(JSON.stringify(calcExports(Store.data).pontos)));
+    for (const p of A.pontos) {
+      const x = X.find(q => q.id === p.id);
+      assert.equal(p.niv, x.nivel, 'niv igual ao do export: ponto ' + p.id);
+      if ('pol' in p) assert.equal(p.pol, x.pol);
+    }
+    ok('M4b niv e pol iguais ao export; pol só com contorno de 3 ou mais vértices');
+
+    // M5 · aditivo: sem arv, niv e pol, o pacote é o de antes
+    const { arv, ...resto } = A;
+    assert.deepEqual(Object.keys(resto), ['a', 'v', 'id', 'geradoEm', 'vb', 'pontos']); assert.equal(A.v, 1); assert.equal(A.a, 'linha-mapa');
+    for (const { niv, pol, ...p } of A.pontos) {
+      assert.deepEqual(Object.keys(p), ['id', 'n', 'nome', 'x', 'y', 'eqs']);
+      assert.deepEqual([typeof p.id, typeof p.n, typeof p.nome, typeof p.x, typeof p.y], ['string', 'string', 'string', 'number', 'number']);
+    }
+    const esperado = await f.evaluate(() => pontos().filter(p => p.x !== '' && p.y !== '' && p.x != null && p.y != null).map(p => [String(p.id), eqDoPonto(p).lista.map(String)]));
+    assert.deepEqual(A.pontos.map(p => [p.id, p.eqs]), esperado, 'mesmos pontos, com os mesmos equipamentos (inclusive sugeridos)');
+    assert.equal(await f.evaluate(() => Store.data.rev), rev4, 'gerar não grava');
+    ok('M5 aditivo: chaves e tipos de antes intactos, v continua 1');
+
+    // M6 · tamanho real: 313 equipamentos em 4 níveis e 40 contornos
+    await f.evaluate(() => {
+      const c = JSON.parse(JSON.stringify(vacCad())), cod = i => 'EQF' + String(i).padStart(3, '0');
+      c.equipamentos = Array.from({ length: 313 }, (_, k) => {
+        const i = k + 1, pai = i <= 10 ? '' : i <= 50 ? cod((i - 11) % 10 + 1) : i <= 150 ? cod((i - 51) % 40 + 11) : cod((i - 151) % 100 + 51);
+        return { codigo: cod(i), nome: 'Equipamento fictício ' + i + ' da demonstração', tipo: 'equipamento', ativo: true, ...(pai ? { pai } : {}) };
+      });
+      vacDemo.salvar('cad', c);
+      // direto na memória da demonstração: um commit por ponto redesenharia a tela dezenas de vezes
+      const L = pontos().filter(temXY).map(p => ({ ...p }));
+      for (let i = L.length + 1; i <= 40; i++) L.push({ id: 'F' + i, nome: 'Ponto fictício ' + i, x: (i * 7) % 90, y: (i * 13) % 89, chaves: [] });
+      for (const [n, p] of L.entries()) {
+        const eqsP = Array.from({ length: 313 }, (_, k) => k).filter(k => Math.floor(k * L.length / 313) === n).map(k => cod(k + 1));   // em blocos: há ponto em cada nível
+        const pol = n < 40 ? [[-2, -2], [0, -3], [2, -2], [3, 0], [2, 2], [0, 3], [-2, 2], [-3, 0]].map(([dx, dy]) => (+p.x + dx + 3.25).toFixed(2) + ',' + (+p.y + dy + 3.75).toFixed(2)).join(' ') : '';
+        const it = { ...p, equipamentos: eqsP, pol }, q = Store.data.pontos.find(o => String(o.id) === String(p.id));
+        if (q) Object.assign(q, it); else Store.data.pontos.push(it);
+      }
+      const o = MapaEnv.pacote; MapaEnv.pacote = function () { return window.__P = o.call(this); };
+    });
+    const rev6 = await f.evaluate(() => Store.data.rev);
+    await f.click('#mapaEnv'); await f.waitForSelector('#mapaQr svg');
+    const G = await f.evaluate(() => JSON.parse(JSON.stringify(window.__P)));
+    assert.equal(G.arv.length, 313); assert.equal(G.pontos.filter(p => p.pol).length, 40);
+    assert.equal(Math.max(...G.pontos.map(p => p.niv)), 4, '4 níveis');
+    const N = await f.evaluate(async () => (await MapaEnv.partes(window.__P)).length);
+    assert.equal(await f.locator('#mapaSt').innerText(), 'Parte 1 de ' + N);
+    const baixou6 = new Promise(r => page.once('download', r)); await f.click('#mapaArq');
+    assert.deepEqual(JSON.parse(fs.readFileSync(await (await baixou6).path(), 'utf8')), G, 'arquivo com o mesmo conteúdo do QR');
+    await f.click('#mapaFecha');
+    assert.equal(await f.evaluate(() => Store.data.rev), rev6, 'nada é gravado na base');
+    assert.ok(N <= 60, 'partes do QR: ' + N);
+    ok('M6 313 equipamentos e 40 contornos: ' + N + ' partes de QR, ' + JSON.stringify(G).length + ' bytes de JSON');
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     ok('sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
