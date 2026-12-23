@@ -65655,10 +65655,10 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
   try{await leLocal(id);suave();const s=await T.sincronizar(id);viuS(c,s);if(c.viu&amp;&amp;s.ok){c.viu=false;await leLocal(id);await T.sincronizar(id)}else{c.F=await T.fila(id)}}
   catch(e){c.erro=naoAchou(e)}finally{c.lendo=false}if(CHK===c){suave();marca();if(c.viu)rele(c)}}
  /* c.viu: chegou coisa nova que esta tela ainda não leu. Zera antes de cada leitura do celular, nunca depois: o aviso que chega durante a leitura pede outra.
-    Com a tela oculta fica ligado, e a consulta da volta lê */
+    Com a tela oculta fica ligado, e a consulta da volta lê primeiro o que já está no celular, sem esperar o Drive responder */
  const rele=c=>{clearTimeout(c.t);c.t=setTimeout(()=>{if(CHK!==c)return;if(naTela())leDoc(c.id);else c.viu=true},1500)};
  /* consulta de tempo em tempo: 12 a 15 s; 45 s depois de 5 min sem mudança ou com o checklist fechado; parada com a tela oculta */
- async function consulta(){const c=CHK;if(!c.id||c.lendo)return;if(!c.doc)return leDoc(c.id);c.lendo=true;const foto=()=>JSON.stringify([c.ok,c.motivo,c.F]),antes=foto();let leu=false;
+ async function consulta(){const c=CHK;if(!c.id||c.lendo)return;if(!c.doc||c.viu)return leDoc(c.id);c.lendo=true;const foto=()=>JSON.stringify([c.ok,c.motivo,c.F]),antes=foto();let leu=false;
   try{const s=await T.sincronizar(c.id);viuS(c,s);if(s.ok&amp;&amp;c.viu){c.viu=false;leu=true;await leLocal(c.id);await T.sincronizar(c.id)}else c.F=await T.fila(c.id)}catch(e){}finally{c.lendo=false}
   if(CHK===c){if(c.viu)rele(c);if(leu||antes!==foto())suave();poeFotos(el)}}
  function marca(){clearTimeout(rel);if(!naTela())return;const c=CHK,calmo=Date.now()-(c.mud||0)>3e5||(c.doc&amp;&amp;fechou(c.doc));rel=setTimeout(async()=>{if(!naTela())return;await consulta();marca()},Math.max(c.espera||0,calmo?45e3:12e3+Math.random()*3e3))}
