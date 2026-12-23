@@ -5818,21 +5818,21 @@ function impDetalhe(){const D=Imp.det;if(!D)return'<p class="small muted">Clique
    :`<p class="small">Nenhuma importação cobre este dia.${u?` Última: ${fmtDT(u.em)}${u.por?' por '+esc(u.por):''}${u.arquivo?' · '+esc(u.arquivo):''}.`:''}</p>`}
   <div class="imp-ct">${IMP_CONT.map(([k,n])=>`<div><small>${cap1(n)}</small><b>${cont[k]!=null?fmtN(cont[k]):'—'}</b></div>`).join('')}</div>
   <p style="margin-top:8px"><a class="b sm p" href="${esc(impHref(c))}" data-impir="${c.id}">Importar ${esc(c.nome)} ↗</a></p></div>`}
-function impConfigHtml(){const seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem),pe=Cad.podeEditar(true);
+function impConfigHtml(){const seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem),pe=Cad.podeEditarAssunto('sistema',true),mot=pe?'':Cad._m;
  return`<details class="card" id="impCfg"${Imp.cfgAberta?' open':''}><summary><b>Frequência e prazo de cada importação</b> <span class="small muted">o que conta como obrigatório na conferência</span></summary>
   <p class="small muted">Diária: o dia tem de estar coberto até o prazo. Semanal: os dias da semana têm de estar cobertos até o prazo depois do domingo. Mensal: a competência do mês. Não obrigatória: aparece, mas não conta. Vale para todos (fica na base da Administração).</p>
   <div class="tw"><table><tr><th>Relatório</th><th>Frequência</th><th>Prazo (dias)</th><th>Regra</th></tr>${seq.map(c=>{const F=impFreq(c);return`<tr><td><b>${esc(c.nome)}</b><br><span class="small muted">${esc(c.freq)}</span></td>
    <td><select data-ifq="${c.id}" ${pe?'':'disabled'} aria-label="Frequência de ${esc(c.nome)}">${impOpcoes(c).map(o=>`<option value="${o}"${F.freq===o?' selected':''}>${IMP_FREQ_TXT[o]}</option>`).join('')}</select></td>
    <td><input type="number" min="0" max="60" step="1" data-ipz="${c.id}" value="${F.prazo}" ${pe?'':'disabled'} style="max-width:90px" aria-label="Prazo de ${esc(c.nome)} em dias"></td><td class="small">${esc(impPrazoTxt(c,F))}</td></tr>`}).join('')}</table></div>
-  ${pe?'<div style="display:flex;gap:8px;margin-top:8px"><button class="b p" id="iCfgSalvar">Salvar frequências</button><button class="b" id="iCfgPadrao">Voltar ao padrão</button></div>':`<p class="small warn">Somente leitura: ${esc(Cad.motivoEdicao()||'desbloqueie a edição')}.</p>`}</details>`}
+  ${pe?'<div style="display:flex;gap:8px;margin-top:8px"><button class="b p" id="iCfgSalvar">Salvar frequências</button><button class="b" id="iCfgPadrao">Voltar ao padrão</button></div>':`<p class="small warn">Somente leitura: ${esc(mot||'desbloqueie a edição')}.</p>`}</details>`}
 function ligarImpPeriodo(){
  $$('#iPer [data-v]').forEach(b=>b.onclick=()=>{Imp.per=b.dataset.v;Imp.det=null;App.render()});
  const de=$('#iDe'),ate=$('#iAte');if(de)de.onchange=()=>{Imp.de=de.value;App.render()};if(ate)ate.onchange=()=>{Imp.ate=ate.value;App.render()};
  $$('[data-ic]').forEach(b=>b.onclick=()=>{const[id,dia]=b.dataset.ic.split('|');Imp.det=Imp.det&amp;&amp;Imp.det.id===id&amp;&amp;Imp.det.dia===dia?null:{id,dia};Imp.dia=dia;App.render()});
  const cf=$('#impCfg');if(cf)cf.ontoggle=()=>{Imp.cfgAberta=cf.open};
  const ler=()=>{const o={};$$('[data-ifq]').forEach(s=>{const id=s.dataset.ifq,p=$(`[data-ipz="${id}"]`);o[id]={freq:s.value,prazo:p&amp;&amp;p.value!==''?Math.max(0,Math.min(60,Math.round(+p.value||0))):(IMP_FREQ_PAD[id]||{}).prazo||0}});return o};
- const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditar())return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.refaz()})};
- const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditar())return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.refaz()})}}
+ const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.refaz()})};
+ const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.refaz()})}}
 /* 3.2.40 · IMP-CEL · 07 Importação via celular (pedido do responsável, 07/12/2026). No celular (app Linha): menu › Enviar para a plataforma,
    um QR só com os turnos (Operação) e os atendimentos (Manutenção) ainda não enviados. Aqui a leitura (webcam ou arquivo) põe cada item na
    caixa de entrada (vacCelCaixa, neste navegador); a gravação é de cada página dona, num clique: Produção (turnos, pelas ações do
@@ -7653,6 +7653,14 @@ function aplicarMud(alvo,o,L){const conf=[];
  if(conf.length)return{ok:false,tipo:'campos',campos:conf,motivo:conf.map(x=>`"${x.campo}" foi mudado por outra pessoa`).join('; ')};
  for(const[c,m]of Object.entries(o.mudancas||{})){const cur=alvo[c];if(deq(cur,m.depois))continue;if(m.depois==null)delete alvo[c];else alvo[c]=clone(m.depois);L(c,clone(cur),clone(m.depois))}
  return{ok:true}}
+/* listas de vigência dentro de um valor do cadastro: caminho e itens */
+function cadVigListas(v,cam='',o=[]){if(Array.isArray(v)){if(v.some(x=>x&amp;&amp;typeof x==='object'&amp;&amp;(x.de||x.from)))o.push([cam,v])}else if(v&amp;&amp;typeof v==='object')for(const[k,x]of Object.entries(v))cadVigListas(x,cam+'.'+k,o);return o}
+function cadVigPerde(c){if(c.tipo!=='campos'&amp;&amp;c.tipo!=='existe')return[];
+ const id=v=>[v.de||v.from,v.fmt||'',v.criadoEm||''].join('|'),acha=(L,p,v)=>((L.find(x=>x[0]===p)||[])[1]||[]).find(x=>x&amp;&amp;id(x)===id(v)),P=c.tipo==='existe'?[{antes:null,depois:c.op.item,atual:c.atual}]:c.campos||[];
+ return P.flatMap(x=>{const a=cadVigListas(x.antes),d=cadVigListas(x.depois);return cadVigListas(x.atual).flatMap(([p,L])=>L.flatMap(v=>{if(!v||!(v.de||v.from))return[];const meu=acha(d,p,v),era=acha(a,p,v);
+  if(deq(meu,v)||era&amp;&amp;deq(era,v))return[];   /* igual na minha, ou ninguém mexeu nela */
+  if(meu&amp;&amp;(!era||!deq(meu,era)))return[];   /* os dois mexeram na mesma: a pessoa decide */
+  return[{de:v.de||v.from,criadoPor:v.criadoPor||'',mudou:!!meu}]}))})}
 const opTxt=o=>{const T=CAD_T[o.tipo];const alvo=o.tipo==='seguranca'?'segurança':o.tipo==='parametros'?'parâmetros':o.tipo==='gel'?'Gel (formato e locais)':o.tipo==='*'?'cadastro inteiro':(T?T.um:o.tipo)+' '+(o.codigo||'');
  const campos=o.mudancas?Object.keys(o.mudancas).filter(c=>!/senha|salt/i.test(c)).join(', '):'';return`${o.acao} · ${alvo}${campos?' ('+campos+')':''}`};
 const audVal=y=>y&amp;&amp;typeof y==='object'?'('+Object.entries(y).map(([k,v])=>k+' '+audVal(v)).join(', ')+')':typeof y==='number'?fmtN(y,Number.isInteger(y)?0:3):String(y??'–');
@@ -7793,7 +7801,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   /* ADM-CENTRAL (bloco 1): o assunto de cada operação decide, em um só lugar, quem grava; login e autocadastro são a transação restrita de conta própria */
   if(this.formato){this._m=this.formato;toast(this.formato,6000,true);return false}
   if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
-  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
+  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
   const em=isoLocal(),por=user();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;this.fila.push(o)}this._ids=list.map(o=>o.id);this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
   /* o formulário salvo deixa de estar em edição e é redesenhado já com o valor novo (a próxima gravação dele parte daqui); o que está pela metade em outro cartão continua */
@@ -7870,21 +7878,21 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  ocupada(){return!!($('.modal.on')||emEdicao())},
  conflitoEspera(){toast('Há um conflito ao gravar o cadastro. Ele abre quando você fechar esta janela ou tentar salvar.',7000,true);clearInterval(this._tConf);this._tConf=setInterval(()=>{if(this.status!=='conflito')return clearInterval(this._tConf);if(!this.ocupada()){clearInterval(this._tConf);this.conflitosAbrir()}},400)},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
-  /* vigências que outra pessoa gravou e que a minha lista não tem: aplicar a minha as remove */
-  const tira=c=>(c.campos||[]).flatMap(x=>Array.isArray(x.atual)?x.atual.filter(v=>v&amp;&amp;v.de&amp;&amp;![].concat(x.antes||[],x.depois||[]).some(y=>y&amp;&amp;y.de===v.de&amp;&amp;(y.criadoEm||'')===(v.criadoEm||''))):[]);
+  /* contrato 2: vigências que outra pessoa gravou ou corrigiu e que a minha alteração tiraria ou desfaria (em qualquer lista com data "de" ou "from"). Com uma delas, não há "Aplicar a minha" */
+  const tira=c=>cadVigPerde(c);
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
    ${C.map((c,i)=>`<div class="card"><h3>${esc(opTxt(c.op))}</h3><p class="small">${esc(c.motivo)} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
     ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th></tr>${c.campos.map(x=>`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td></tr>`).join('')}</table></div>`:''}
     ${c.tipo==='existe'?`<p class="small">Na pasta agora: <span class="mono">${esc(item(c.atual))}</span></p>`:''}
-    ${tira(c).map(v=>`<p class="note e" data-tira>Aplicar a minha remove a vigência de ${fmtD(v.de)}${v.criadoPor?' criada por '+esc(v.criadoPor):''}. Para manter as duas, descarte a sua e crie de novo.</p>`).join('')}
-    <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)?`<button class="b${tira(c).length?'':' p'} sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
+    ${tira(c).map(v=>`<p class="note e" data-tira>A sua alteração ${v.mudou?'desfaria a correção da':'remove a'} vigência de ${fmtD(v.de)}${v.criadoPor?' criada por '+esc(v.criadoPor):''}, por isso não pode ser aplicada por cima. Descarte a sua e faça de novo: as duas ficam.</p>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:8px">${['campos','existe','restauracao'].includes(c.tipo)&amp;&amp;!tira(c).length?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{const a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]');if(!a&amp;&amp;!d)return;const i=+(a?a.dataset.ca:d.dataset.cd);const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
    if(a)this.forcar(c);else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
    if(!C.length){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.persistFila();this.recompute();Modal.close(true);Ficha.atualizarBase();this.render();
     const L=this._aposConf||[],ids=(this._resolvidas||[]).filter(i=>!L.some(x=>x.ids.includes(i))&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(i)));this._aposConf=null;this._resolvidas=null;if(ids.length)L.push({ids,msg:'Conflito resolvido: sua alteração foi gravada.'});
     const g=this.gravar();for(const x of L)this.confirmar(g,x.msg,x).then(e=>x.depois&amp;&amp;x.depois(e))}else this.conflitosAbrir()}},
- forcar(c){const o=this.fila.find(x=>x.id===c.op.id);if(!o)return;
+ forcar(c){const o=this.fila.find(x=>x.id===c.op.id);if(!o||cadVigPerde(c).length)return;
   if(c.tipo==='campos')for(const x of c.campos)o.mudancas[x.campo].antes=clone(x.atual);
   else if(c.tipo==='existe'){o.mudancas=cadDiff(c.atual,o.item);delete o.item;if(o.acao==='criação')o.acao='edição'}
   else if(c.tipo==='restauracao'){o.baseRev=this.base.rev;o.baseRevId=this.base.revId||''}},
@@ -9147,7 +9155,8 @@ function cadDesbloquear(next){const D=Cad.D;if(!D)return toast('O cadastro ainda
  cadSenhaModal('Desbloquear edição do cadastro','<p class="small muted">Vale só para esta aba do navegador e bloqueia sozinha com 30 min sem uso.</p>',[...nomeCampo(),['pwS','Senha']],async(v,err)=>{if(!pegaNome(v,err))return;
   const s=Cad.D.seguranca,h=await sha256hex(s.salt+v.pwS);if(h!==s.senhaHash){err('Senha incorreta.');$('#pwS').select();return}
   Lock.on(h);Modal.close(true);toast('Edição liberada em todas as abas deste navegador.');
-  const ed=(s.editores||[]).map(norm);if(ed.length&amp;&amp;!ed.includes(norm(user()))){toast(`Atenção: ${user()} não está na lista de editores do cadastro. O desbloqueio fica registrado na auditoria.`,8000,true);Cad.op({acao:'desbloqueio',tipo:'seguranca',codigo:null,motivo:'desbloqueio por pessoa fora da lista de editores'})}
+  const ed=(s.editores||[]).map(norm),fora=ed.length>0&amp;&amp;!ed.includes(norm(user()));if(fora)toast(`Atenção: ${user()} não está na lista de editores do cadastro. O desbloqueio fica registrado na auditoria.`,8000,true);
+  Cad.op({acao:'desbloqueio',tipo:'seguranca',codigo:null,motivo:fora?'desbloqueio por pessoa fora da lista de editores':'desbloqueio com senha'});
   if(s.trocar)cadTrocarSenha(true,next);else{App.render();if(next)next()}})}
 function cadSenhaInicial(next){cadSenhaModal('Definir a senha inicial','<p class="small">Este cadastro ainda não tem senha. Digite a senha inicial informada pelo responsável. No arquivo fica só o hash. Em seguida você troca por uma senha nova.</p>',[...nomeCampo(),['pwS','Senha inicial'],['pwS2','Confirme a senha inicial']],async(v,err)=>{if(!pegaNome(v,err))return;
   if(v.pwS.length<4)return err('A senha precisa de pelo menos 4 caracteres.');if(v.pwS!==v.pwS2)return err('As senhas não são iguais.');
@@ -9171,7 +9180,7 @@ function cadSeguranca(el){const D=Cad.D,s=D.seguranca||{},lk=Lock.ok(),pe=Cad.po
   ${s.senhaHash?`<p>Senha definida em <b>${fmtDT(s.alteradaEm)}</b>${s.alteradaPor?' por <b>'+esc(s.alteradaPor)+'</b>':''}.</p>${s.trocar?'<div class="note w">A <b>senha inicial</b> ainda não foi trocada. Até trocar, a edição fica travada.</div>':''}`:'<div class="note w">Este cadastro ainda não tem senha. Defina a senha inicial.</div>'}
   <div style="display:flex;gap:8px;flex-wrap:wrap">${s.senhaHash?(lk?'<button class="b p" id="sTroca">Trocar senha</button>':'<button class="b p" id="sDesb">Desbloquear edição</button><button class="b" id="sEsq">Esqueci a senha</button>'):'<button class="b p" id="sIni">Definir senha inicial</button>'}</div>
   <p class="small muted" style="margin-top:12px"><b>Limite conhecido:</b> num HTML local a senha impede edição por engano, não por quem quer burlar (o JSON pode ser editado direto na pasta). Proteção real: permissão de gravação no <span class="mono">${CAD_FILE}</span> só para os editores, pelas permissões da pasta de rede (TI). A auditoria e os backups dão a rastreabilidade.</p></div>
-  <div class="card form"><h3>Editores ${ib('Editores','Quem pode editar o cadastro. Quem desbloqueia e não está na lista recebe um aviso e o desbloqueio fica registrado na auditoria.')}</h3>
+  <div class="card form"><h3>Editores ${ib('Editores','Quem pode editar o cadastro. Todo desbloqueio com senha fica registrado na auditoria. Quem não está na lista também recebe um aviso.')}</h3>
   <label>Um nome por linha<textarea id="sEd" rows="5" style="font-family:var(--f-body);font-size:13px"${pe?'':' disabled'}>${esc((s.editores||[]).join('\n'))}&lt;/textarea></label>${pe?'<button class="b p" id="sEdOk">Salvar editores</button>':''}
   <p class="small muted" style="margin-top:14px">Parâmetros gerais (microparada, ações padrão) e o semáforo comum ficam em <a href="#cadastros/parametros">Regras › Parâmetros e semáforo</a>.</p><div hidden>${[['fusoHorario','Fuso horário'],['unidade','Unidade'],['setor','Setor']].map(([k,l])=>`<label>${l}<input data-par="${k}" value="${esc(P[k]||'')}" disabled></label>`).join('')}
   <label>Limite da microparada (min) ${ib('Limite da microparada','Paradas mais curtas que isto contam como microparada (código 7xx, sem troca de peça) e não precisam de formulário completo. O Paradas propôs 10 min; o padrão comum de mercado é 5 min. Confirme com a engenharia antes de mudar: muda a classificação dos eventos daqui para a frente.')}<input type="number" step="1" min="1" data-par="limiteMicroMin" data-num="1" value="${P.limiteMicroMin??''}"${pe?'':' disabled'}></label>
@@ -68958,14 +68967,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "878918e6e7f2feb20128801d27ceebe2c8c062995b233ef0f3d60909d13b32be",
-      "bytes": 1724462
+      "sha256": "7ef46cae19a7198dfb71afb5422716d3fa81b731086d27e0f90b676522b0093d",
+      "bytes": 1725747
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "325171e399e9ee637c8fd4351838d7387088b682bbeef676b88c7f4cb577d171",
+  "enginesSha256": "187871888bbb1e5efcf21ab98987322e1d32f0bc439493a8cc87374ce66ba25e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
