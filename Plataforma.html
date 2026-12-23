@@ -66715,9 +66715,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   rasc(){let r=null;try{r=JSON.parse(localStorage.getItem('linha.modelos.rascunho')||'null')}catch(e){}const n=r&amp;&amp;Array.isArray(r.mudancas)?r.mudancas.length:0;
    return n?['Há '+bkPlural(n,'mudança','mudanças')+' no rascunho do Checklist. '+(n>1?'Seguem guardadas':'Segue guardada')+' neste celular.'+(r.enviada?'':' Para enviar, troque quem usa em Dados e envio.')]:[]},
   emAberto:a=>a.sit==='pendente'||!!a.ini&amp;&amp;!a.fim,
-  /* turno e atendimento abertos que não são de quem está se identificando (pelo ID) */
+  /* turno, atendimento e rotina abertos que não são de quem está se identificando (pelo ID) */
   deOutros(id){const q=(L,u,p,n,i)=>{const R=L.filter(x=>String(x[i]??'').trim()!==id);return R.length?bkPlural(R.length,u,p)+' ('+[...new Set(R.map(x=>this.nomeDe(String(x[i]??'').trim(),x[n])))].join(', ')+')':''};
-   return[q(this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos','operador','operadorId'),q(this.regs('mm.atend').filter(this.emAberto),'atendimento','atendimentos','tec','tecId')].filter(Boolean).join(' e ')},
+   return[q(this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos','operador','operadorId'),q(this.regs('mm.atend').filter(this.emAberto),'atendimento','atendimentos','tec','tecId'),q(this.regs('mm.rotinas').filter(x=>!x.fechada&amp;&amp;this.rotAb(x)),'rotina','rotinas','tec','tecId')].filter(Boolean).reduce((s,x,i,L)=>i?s+(i<L.length-1?', ':' e ')+x:x,'')},
   /* o que só se conclui dentro do módulo: turno e rotina abertos, atendimento em aberto ou incompleto. dono = ID de quem lançou ('' = sem dono) */
   rotAb(x){return!x.enviado&amp;&amp;Array.isArray(x.linhas)&amp;&amp;!!x.linhas.length&amp;&amp;!(MM&amp;&amp;MM.rotPronta(x,hojeISO()))},
   abertos(m){const q=(k,L,n,i)=>L.map(x=>({k,x,n:x[n],dono:String(x[i]??'').trim()}));
