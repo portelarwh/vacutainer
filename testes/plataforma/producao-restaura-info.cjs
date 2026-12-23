@@ -4,7 +4,8 @@
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 (async () => {
   await duas('oee', 'Módulo Produção', async (A) => {
-    const f = A.f; await f.waitForFunction(() => Store.S.mode === 'pasta' && Store.S.backend && Store.S.db);
+    const f = A.f, clica = () => f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 20000 });   // a casca pode redesenhar a tela ao conectar e a lista fica vazia por um instante: espera o botão e clica no mesmo passo
+    await f.waitForFunction(() => Store.S.mode === 'pasta' && Store.S.backend && Store.S.db);
     await f.evaluate(async () => {
       window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
       const raiz = Store.S.backend.dir.raiz || Store.S.backend.dir, base = JSON.parse(await (await (await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text());
@@ -14,7 +15,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       window.__raiz = raiz; App.cfgSec = 'base'; App.route = 'config'; renderNow();
     });
     await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 });
-    await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await clica();
     await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async () => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
     assert.match(await f.evaluate(() => document.querySelector('#rsOk').closest('.overlay,.modal,[role="dialog"]')?.innerText || document.body.innerText), /_teste\.json[\s\S]*dias/);
     await f.evaluate(() => document.querySelector('#rsOk').click());
@@ -35,7 +36,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     // juiz próprio do #399: com conflito de gravação aberto, Restaurar recusa (apagaria as alterações sem cópia e deixaria a tela incoerente)
     const antes = await f.evaluate(async () => JSON.stringify((JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text())).auditLog.map(a => a.id)));
     await f.evaluate(() => { Store.S.conflict = { externalVersion: 999, externalBy: 'Outra Pessoa Fictícia' }; __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
-    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await clica();
     await f.locator('#rsOk').waitFor({ timeout: 15000 }); await f.evaluate(() => document.querySelector('#rsOk').click());
     await f.waitForFunction(() => __av.some(x => /conflito de gravação aberto/.test(x)) || __av.some(x => /restaurado/i.test(x)), null, { timeout: 20000 });
     assert.match(await f.evaluate(() => __av.join(' | ')), /conflito de gravação aberto[\s\S]*Nada foi restaurado/);
@@ -44,13 +45,13 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     // base de versão anterior com digitação local ainda não gravada: o Restaurar é a saída e não pede para "esperar gravar" (nada grava nesse estado)
     // sem conseguir guardar a cópia do digitado, não restaura
     await f.evaluate(() => { Store.S.formato = 'Base de versão anterior. Comece uma base nova nesta pasta.'; Store.S.dirty = true; __av.length = 0; window.__ghO = FileSystemDirectoryHandle.prototype.getFileHandle; FileSystemDirectoryHandle.prototype.getFileHandle = async function (n, op) { if (/digitado/.test(n) && op && op.create) throw new Error('pasta recusou'); return __ghO.call(this, n, op); }; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
-    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await clica();
     await f.locator('#rsOk').waitFor({ timeout: 15000 }); await f.evaluate(() => document.querySelector('#rsOk').click());
     await f.waitForFunction(() => __av.some(x => /Backup restaurado|Não foi possível guardar|Espere gravar/.test(x)), null, { timeout: 20000 });
     assert.match(await f.evaluate(() => __av.join(' | ')), /Não foi possível guardar a cópia do que foi digitado[\s\S]*Nada foi restaurado/, "restaurou sem guardar o digitado: " + await f.evaluate(() => __av.join(" | ")));
     await f.evaluate(() => { FileSystemDirectoryHandle.prototype.getFileHandle = __ghO; });
     await f.evaluate(() => { Store.S.formato = 'Base de versão anterior. Comece uma base nova nesta pasta.'; Store.S.dirty = true; __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
-    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await clica();
     await f.locator('#rsOk').waitFor({ timeout: 15000 }); await f.evaluate(() => document.querySelector('#rsOk').click());
     await f.waitForFunction(() => __av.some(x => /Backup restaurado|Espere gravar/.test(x)), null, { timeout: 20000 });
     assert.match(await f.evaluate(() => __av.join(' | ')), /Backup restaurado/, 'base de versão anterior: o Restaurar ficou recusando');
