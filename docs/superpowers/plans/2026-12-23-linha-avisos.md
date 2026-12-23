@@ -87,11 +87,11 @@ Nomes de função, porque as linhas mudam. Lido na árvore do checklist por turn
 
 **Interfaces:**
 - Produces `contratoAvisos() → {VERSAO:1, PADRAO, janela, abertos, horarios, decide, texto}`. Sem relógio, rede ou tela. `JLO` = hora local em texto.
-- `PADRAO = {man:{on:true,antesMin:30,depoisMin:60}, chkEnviado:{on:true}, chkConcluido:{on:true}, chkPrazo:{on:true}, turnoFechado:{on:true}, aberto12h:{on:false}, versao:{on:false}}`.
+- `PADRAO = {man:{on:true,antes:true,depois:true,antesMin:30,depoisMin:60}, chkEnviado:{on:true}, chkConcluido:{on:true}, chkPrazo:{on:true}, turnoFechado:{on:true}, aberto12h:{on:false}, versao:{on:false}}`.
 - `janela({jornadas, turno, agora}) → {dia, turno, ini, fim, prox} | null`: o turno mais recente da pessoa com `ini - 120 min <= agora`, procurado até 7 dias para trás; `prox` é o início seguinte ou `''`. `fim <= ini` no relógio soma 1 dia.
-- Item neutro: `{k:'mm'|'rt', id, tecId, ini, fim, sit, falta:boolean, d, fechada, criadaEm, continua:{dia,turno,motivo,txt}|null}`.
-- `abertos({itens, porId, janela}) → {fechar:[id], falta:[id], rotina:[id], continua:[id], antes:[id]}`. Com `janela` nula, todos os abertos ficam em `fechar`, `falta` e `rotina`, e `antes` vazio.
-- `horarios(janela, man) → [{h:'antes',de,ate},{h:'depois',de,ate}]`: `antes` vale de `fim-antesMin` até `fim`; `depois`, de `fim+depoisMin` por 30 min.
+- Item neutro: `{k:'mm'|'rt', id, tecId, ini, fim, sit, falta:boolean, d, fechada, criadaEm, motivoPend, continua:{dia,turno,motivo,txt}|null}`.
+- `abertos({itens, porId, janela}) → {fechar:[id], falta:[id], rotina:[id], continua:[id], motivo:[id], antes:[id]}`. `motivo` = pendente com `motivoPend` válido (`peca`, `parada`, `terceiro`, `outro`): não avisa. Com `janela` nula, os outros abertos ficam em `fechar`, `falta` e `rotina`, e `antes` vazio.
+- `horarios(janela, man) → [{h:'antes',de,ate},{h:'depois',de,ate}]`: `antes` vale de `fim-antesMin` até `fim`; `depois`, de `fim+depoisMin` por 30 min. Só os ligados (`antes`, `depois`); em `decide`, horário desligado dá `motivo:'desligado'` sem afetar o outro.
 - `decide({janela, man, agora, abertos, contato:{em,fila}|null, enviados:[h]}) → {h, enviar, generico, motivo}`; `motivo`: `desligado, sem-turno, fora-de-hora, ja-enviado, nada-aberto, sem-contato, aberto, fila`.
 - `texto(ev, dados) → {titulo, corpo}`; `dados` nulo dá o genérico.
 
@@ -113,7 +113,7 @@ assert.deepEqual(D('2026-12-24T05:30', { contato: { em: '2026-12-24T05:10', fila
 assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 } }).motivo, 'sem-contato');  // contato de antes do turno
 ```
 
-- [ ] Casos de `abertos`: pendente completo entra em `fechar`; fim com falta entra em `falta`; item de outro `tecId` fora; `tecId` vazio fora; início em 23/12 22:10 é do T3 do dia 23; início em 23/12 05:00 vai para `antes`; `continua` do mesmo dia e turno sai dos três grupos, e de outro turno não vale; rotina de 24/12 criada às 01:00 entra, criada às 06:10 não; rotina sem fechar com `_andamento` ausente entra.
+- [ ] Casos de `abertos`: pendente completo entra em `fechar`; fim com falta entra em `falta`; item de outro `tecId` fora; `tecId` vazio fora; início em 23/12 22:10 é do T3 do dia 23; início em 23/12 05:00 vai para `antes`; `continua` do mesmo dia e turno sai dos três grupos, e de outro turno não vale; rotina de 24/12 criada às 01:00 entra, criada às 06:10 não; rotina sem fechar com `_andamento` ausente entra; pendente com motivo vai para `motivo`; pendente sem motivo (vazio, espaços, código desconhecido) e em andamento com motivo ficam em `fechar`.
 - [ ] Casos de `texto`: singular e plural; grupo zerado não aparece; `dados` nulo ou todo zerado dá "Confira os atendimentos do turno no Linha."; nenhum texto casa com `/\b0\b/`.
 - [ ] Teste de paridade: para `T1`, `T2` e `T3` em 14 dias, de 10 em 10 min, dentro do turno, `janela(...).dia` é igual ao `data` de `turnoAgora` do trecho `TURNO_VIRADA`.
 - [ ] Implementar. `node --test testes/plataforma/avisos-regras.test.mjs`; `npm run -s build`. Commit.
@@ -131,6 +131,7 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 - [ ] Teste vermelho em 390x844, relógio em 2026-12-14 14:05 e turno T1: card "Turno termina às 14:30" com "2 para fechar · 1 com dado faltando · rotina aberta"; toque abre `#falta`; cada item tem Completar ou Retomar e abre `#at/<id>`; rotina abre a tela dela; "De turnos anteriores" em grupo próprio; Voltar retorna ao Início.
 - [ ] Às 13:50 não há card. Às 15:35 há, com "Turno terminou às 14:30". Sem turno no cadastro, a lista existe e o card não cita horário. Sem nada aberto, não há card.
 - [ ] Continua: exige motivo; com Outro, exige texto; 61 letras não entram; o item sai da contagem, aparece em "Continua no próximo turno" com Desfazer, e o menu ainda diz "2 para fechar".
+- [ ] Pendente com motivo registrado: fora da contagem, em grupo próprio com o motivo, sem botão Continua, e visível na Passagem de turno; o atendimento não muda. Pendente sem motivo conta.
 - [ ] Prova de não interferência: guardar antes e depois da marcação o texto de `mm.atend` e de `MM.pacote(a)`; `assert.equal(depois, antes)` nos dois. O item enviado ao receptor simulado muda só por `_continua`, com o mesmo `editadoEm`, e o receptor responde sem `antigo`.
 - [ ] Duas abas: marcar em uma não apaga a marca da outra (reler `mm.continua` antes de gravar).
 - [ ] Implementar. Rodar `avisos-man-lista`, `linha-abertas`, `man-fluxo`, `man-celular`, `bk-celular`. Commit.
@@ -157,11 +158,11 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 **Files:** Modify `motor/portal` (um trecho novo em `MT_APP` e um card em `cadApps`, depois de "Salvar avisos"); `celular/linha` (`PERF.guardar` e transmissão do cadastro). Create `testes/plataforma/avisos-adm.cjs`; registrar. Commit só de `motor/portal` separado do resto.
 
 **Interfaces:**
-- Cadastro: `parametros.celular.avisos = {man:{on,antesMin,depoisMin}, <evento>:{on,para:{perfis:[c],turnos:[c],pessoas:[id]}}}`. Aditivo; sem o campo valem os padrões. Os irmãos `alertas` e `mensagemWhats` são preservados.
+- Cadastro: `parametros.celular.avisos = {man:{on,antes,depois,antesMin,depoisMin}, <evento>:{on,para:{perfis:[c],turnos:[c],pessoas:[id]}}}`. Aditivo; sem o campo valem os padrões. Os irmãos `alertas` e `mensagemWhats` são preservados.
 - `MT_APP.avisosCel(D) → {v:1, fuso, jornadas:[{c,i,f,de,ate,dias}], ev}`: vigências ativas com início e fim, **inclusive `naoProdutivo`**; `para` já resolvido em IDs. Entra em `pacoteCad(D)` e em `gerarLinha(D)` como `avisos`. Não entra na página pública.
 - Celular: `linha.avisos`, guardado com a mesma regra de "mais novo vence" de `linha.gente`.
 
-- [ ] Teste vermelho: card "Avisos do celular" com os 7 eventos, liga e desliga, dois horários do AVISO-MAN (5 a 120 min; vazio volta a 30 e 60) e quem recebe; valor inválido não grava; sem mudança diz "Nada mudou."; Consulta não edita; gravação passa por `Cad.confirmar` e auditoria.
+- [ ] Teste vermelho: card "Avisos do celular" com os 7 eventos, liga e desliga, dois horários do AVISO-MAN, cada um com o próprio liga e desliga (5 a 120 min; vazio volta a 30 e 60) e quem recebe; valor inválido não grava; sem mudança diz "Nada mudou."; Consulta não edita; gravação passa por `Cad.confirmar` e auditoria.
 - [ ] Pacote: turno não produtivo presente; pessoa desativada fora; sem e-mail; pacote antigo sem `avisos` mantém o guardado; app da main lê o pacote novo sem erro.
 - [ ] `node scripts/celular-site.mjs <pasta>`: `index.html` sem ID de pessoa, `jornadas` nem `avisos` preenchidos.
 - [ ] Implementar. Rodar `avisos-adm`, `cfg-adm`, `celular-perfis-adm`, `app-cel-padrao`. Commit.

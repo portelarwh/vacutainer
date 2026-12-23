@@ -126,17 +126,19 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 Pedido do responsável (23/12/2026): "A ideia seria para os técnicos um aviso quando fechasse o turno dele ou 1h depois. Que ele precisa finalizar os atendimentos daquele dia".
 
 - **Quando:** 30 min antes do fim do turno e 1 h depois. Só se ainda houver algo aberto. No máximo 2 por turno. O segundo só sai se o que ficou aberto não foi resolvido.
+- **Liga e desliga por horário:** o de antes e o de depois se desligam em separado; desligar um não muda o outro.
 - **Para quem:** só o próprio técnico, pelo ID. Item sem ID de técnico não gera aviso externo e aparece no app.
 
 **O que conta**
 
 | Grupo | Regra | De onde vem |
 |---|---|---|
-| Para fechar | situação pendente, ou começou e não tem fim | o mesmo "N para fechar" do menu (`abertoMM`) |
+| Para fechar | situação pendente sem motivo registrado, ou em andamento (começou e não tem fim) | o "N para fechar" do menu (`abertoMM`), menos o pendente com motivo |
 | Com dado faltando | tem fim, mas falta campo obrigatório | `MM.faltas`; o menu não conta estes |
 | Rotina do dia | tem atividade e não foi fechada | `fechada` da rotina |
 
 - Os grupos aparecem separados, e o número do menu não muda.
+- **Pendente com motivo registrado** (decisão de 23/12/2026) vale como "Continua no próximo turno": não conta no aviso, aparece na lista em grupo próprio, com o motivo já escrito, e na Passagem de turno. O campo é o `motivoPend` do atendimento, com os mesmos códigos que `MM.faltas` exige. Vazio, só com espaços ou código desconhecido é "sem motivo" e avisa. Em andamento avisa mesmo com motivo.
 - Técnico sem rotina aberta no dia não é cobrado pela rotina.
 - **De que turno é:** o item é do turno mais recente da pessoa que já começou, com 2 h de folga antes do início. O turno da madrugada conta pelo dia em que começou.
 - **Rotina na madrugada:** o app abre uma rotina por data do calendário. No turno que cruza a meia-noite contam a do dia do turno e a do dia seguinte criada antes do fim do turno.
