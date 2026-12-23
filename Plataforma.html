@@ -31260,16 +31260,16 @@ function computeImport(st,rows,at,fileName){
    Entra na hora de gravar, num ponto só. ID '' = a pessoa não foi identificada (nome repetido ou fora do cadastro) e a tela diz isso; sem o campo = registro
    anterior, que não é ligado a ninguém pelo nome. O que a pessoa não mudou fica como estava: b é o mesmo registro na base */
 const PES=[['resp'],['by','at'],['regBy','regAt'],['editedBy','editedAt'],['deletedBy','deletedAt'],['resolvedBy','resolvedAt'],['closedBy','closedAt']];
-/* a pessoa do próximo campo Responsável, sempre nome e ID juntos (n, i). 1º a última pessoa usada neste login (par gravado com fifo.resp; ID vazio = fora do
-   cadastro ou nome repetido); sem ela, a da sessão, pelo ID. Com ID, o nome é o de hoje no cadastro. vac.user sozinho não serve: guarda a última pessoa
-   digitada, e vac.userId continua o da sessão */
-function pesLogin(){let em='';try{em=(JSON.parse(LS.get('vac.sessao')||'null')||{}).em||''}catch(e){}return(LS.get('vac.userId')||'')+'|'+em}
-function pesPar(){const vu=LS.get('vac.user')||'',i=LS.get('vac.userId')||'';let p=null;try{p=JSON.parse(LS.get('fifo.respPar')||'null')}catch(e){}
-  if(p&amp;&amp;p.n&amp;&amp;p.s===pesLogin()&amp;&amp;p.n===vu){const u=p.i&amp;&amp;vacPessoa.achar(p.i);return{n:u?u.nome:p.n,i:u?String(u.codigo):''}}
-  const u=vacPessoa.achar(i);if(u)return{n:u.nome,i:String(u.codigo)};
-  const n=vu||LS.get('fifo.resp')||myName||'',d=vacPessoa.deTexto(n);return{n,i:d.id}}
+/* SESSAO-NOME: quem entrou (vac.user e vac.userId) e a última pessoa digitada (fifo.resp, fifo.respPar) são coisas separadas. O Gel não troca o nome da sessão */
+function pesSessao(){const u=vacPessoa.achar(LS.get('vac.userId')||'');if(u)return{n:u.nome,i:String(u.codigo)};const n=LS.get('vac.user')||LS.get('fifo.resp')||myName||'';return{n,i:vacPessoa.deTexto(n).id}}
+/* a entrada de agora: outra pessoa, outro login ou outro nome da sessão descarta a última pessoa digitada */
+function pesLogin(){let em='';try{em=(JSON.parse(LS.get('vac.sessao')||'null')||{}).em||''}catch(e){}return[LS.get('vac.userId')||'',em,LS.get('vac.user')||''].join('|')}
+/* a pessoa do próximo campo Responsável, sempre nome e ID juntos (n, i): a última usada neste login (ID vazio = fora do cadastro ou nome repetido); sem ela, a da
+   sessão. Com ID, o nome é o de hoje no cadastro */
+function pesPar(){let p=null;try{p=JSON.parse(LS.get('fifo.respPar')||'null')}catch(e){}if(!p||!p.n||p.s!==pesLogin())return pesSessao();
+  const u=p.i&amp;&amp;vacPessoa.achar(p.i);return{n:u?u.nome:p.n,i:u?String(u.codigo):''}}
 /* grava a pessoa usada; q como em pesDe */
-function pesUsou(v,q){const p=pesDe('n',v,q),n=p.n||v;localStorage.setItem('fifo.resp',n);localStorage.setItem('vac.user',n);localStorage.setItem('fifo.respPar',JSON.stringify({n,i:p.nId,s:pesLogin()}));return true}
+function pesUsou(v,q){const p=pesDe('n',v,q),n=p.n||v;localStorage.setItem('fifo.resp',n);localStorage.setItem('fifo.respPar',JSON.stringify({n,i:p.nId,s:pesLogin()}));return true}
 const pesEhCampo=i=>!!i&amp;&amp;i.tagName==='INPUT'&amp;&amp;i.type==='text'&amp;&amp;(i.dataset.rg==='resp'||/^(Responsável|Auditor)/.test(((i.closest('label.f')||{}).textContent||'').trim()));
 let MODAL_PES=null;
 /* janela com campo de pessoa: a que o campo mostrou ao abrir, se não foi mexido; sem campo, a de agora (o nome não foi digitado) */
@@ -31906,8 +31906,8 @@ const $$=s=>[...document.querySelectorAll(s)];
 function systems(){try{const s=JSON.parse(localStorage.getItem('vac.sistemas')||'null');if(Array.isArray(s)&amp;&amp;s.length){const ids=new Set(s.map(x=>x.id));return s.concat(DEFAULT_SYSTEMS.filter(d=>!ids.has(d.id)))}}catch(e){}return DEFAULT_SYSTEMS.map(x=>({...x}))}
 function sysHref(s,hash=''){return vacSysHref(s,hash)}
 /* usuário e tema comuns (vac.user, vac.theme) */
-const user=()=>lastResp();
-function setUser(n){n=String(n||'').trim();if(!n)return;LS.set('fifo.resp',n);renderUser()}
+const user=()=>pesSessao().n;
+function setUser(n){n=String(n||'').trim();if(!n)return;LS.set('vac.user',n);vacAoTrocarUsuario(n);renderUser()}
 function vacAoTrocarUsuario(n){try{localStorage.removeItem('fifo.respPar');if(n)localStorage.setItem('fifo.resp',n)}catch(e){}}   /* entrou outra pessoa: o campo volta a nascer da sessão */
 function renderUser(){if(typeof vacUserRender==='function')return vacUserRender();const el=$('#stUser');if(!el)return;const n=user();el.innerHTML=n?`<a href="#" id="stUserA" title="Trocar o nome de quem está usando">${esc(n)}</a>`:'<a href="#" id="stUserA">Informar nome</a>';
   $('#stUserA').onclick=e=>{e.preventDefault();openUser()}}
@@ -68787,8 +68787,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "29dbd58d59bd8c953653888184f444ffebfaa65a0a8d54041d5db5c200137262",
-      "bytes": 1800843
+      "sha256": "d4c9880e6ad750e675d7fb1eb736a7f6242d2d212050e3b49a5baeb22fcdbd60",
+      "bytes": 1800993
     },
     {
       "id": "paradas",
@@ -68836,7 +68836,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5c75cf6e8ec349b9b82707c050b8cd154ab12df61bc59d250c960211fa87538c",
+  "enginesSha256": "3aa399ddb056fcdb2f3fb3e7d7f3199a72f30459078dbe8f862e20339d503bfd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
