@@ -149,6 +149,7 @@ test('texto: singular, plural, grupo zerado fora e nunca "0"', () => {
   for (const h of ['antes', 'depois']) for (const fechar of [0, 1, 2]) for (const falta of [0, 1, 2]) for (const rotina of [0, 1, 2]) { const x = R.texto('man', { h, fechar, falta, rotina }); assert.ok(x.titulo); assert.doesNotMatch(x.titulo + ' ' + x.corpo, /\b0\b/); }
 });
 
-test('o Linha recebe o mesmo bloco pela página publicada', () => {
+test('o Linha recebe o mesmo bloco pela página publicada e pela Administração', () => {
   assert.equal(app.text('celular/linha').split('/*AVREGRAS*/null/*AVREGRAS*/').length, 2);
+  assert.match(app.text('motor/portal'), /AR='\/\*AVREGRAS\*\/'[\s\S]{0,120}celular\('avisos-regras'\)/);
 });
