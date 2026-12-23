@@ -85,6 +85,20 @@ const recarregaEGrava = async (p, tit, antes = '') => {
           assert.ok(/sem pasta de origem/.test(r.err), q + ': o aviso não está no topo: ' + r.err); assert.ok(r.q >= 2, q + ': a contagem de pendentes não inclui as retidas: ' + r.q);
           assert.ok(new RegExp(r.q + ' alteração|gravação pendente', 'i').test(r.topo), q + ': o topo do módulo não mostra a pendência: ' + r.topo); assert.ok(/alterações pendentes/i.test(casca), q + ': a casca não mostra "Alterações pendentes"'); };
         await ver(f, 'aos 10 s');
+        // P3-1 (juiz, 23/12/2026): dentro da plataforma o topo do módulo fica oculto; a faixa fixa (a mesma da Linha 360°) diz quantas, por que e como sair
+        const faixa = await f.evaluate(() => { const e = document.querySelector('#vacSemVinculo,#l3Fila'); return e && e.getClientRects().length ? e.textContent : ''; });
+        assert.ok(faixa, 'sem faixa fixa visível no módulo');
+        const nq = await f.evaluate(() => Store.queue.length);
+        assert.ok(new RegExp(nq + ' alterações|' + (nq - 1) + ' alterações|sem pasta de origem').test(faixa) && /sem pasta de origem/.test(faixa), 'a faixa não diz quantas e por quê: ' + faixa);
+        assert.ok(/Trocar pasta.*mesma pasta.*OK/.test(faixa), 'a faixa não diz como sair: ' + faixa);
+        if (mod !== 'linha') assert.ok(new RegExp('^' + nq + ' alteraç').test(faixa.trim()), 'a faixa não começa pela contagem: ' + faixa);
+        // o aviso do Trocar pasta não manda voltar e gravar: diz para escolher a mesma pasta e confirmar
+        await p.locator('[data-act="connect"]').first().click();
+        const dlg = await p.locator('.pend-dialog').first(); await dlg.waitFor({ timeout: 10000 });
+        const td = await dlg.textContent();
+        assert.ok(!/mais seguro é voltar/.test(td), 'o aviso de Trocar pasta manda voltar e gravar: ' + td);
+        assert.ok(/mesma pasta/.test(td) && /OK/.test(td), 'o aviso de Trocar pasta não diz como gravar: ' + td);
+        await p.locator('.pend-dialog button', { hasText: 'Voltar' }).first().click();
         const lida = await lerArq(p, op.arq);
         assert.equal(op.tem(lida, 'VELHO') || op.tem(lida, 'NOVO'), false, 'gravou antes de confirmar');
         const { f: f2 } = await recarregaEGrava(p, tit, 'window.__cancela = true'); await p.waitForTimeout(1500);
@@ -117,6 +131,21 @@ const recarregaEGrava = async (p, tit, antes = '') => {
         assert.equal(r.nconf, 0, 'perguntou "Vincular e gravar?": ' + JSON.stringify(r));
         assert.deepEqual(r.p1, ['__ab1:true'], 'a alteração da abertura não foi vinculada: ' + JSON.stringify(r));
         assert.deepEqual(r.q2, ['__ab2', '__meio'], 'a edição feita durante a comparação saiu da fila: ' + JSON.stringify(r));
+      });
+      await caso('depois de Cancelar, a base some e a pessoa confirma a pasta: o aviso mostra o motivo atual', async () => {
+        const op = OP[mod], f0 = quadro.atual;
+        await limpa(f0, mod); await f0.evaluate(() => { Store.outrasFilas = []; });
+        await poeOrfa(f0, mod, 'qorfa-p3', 1000, '');
+        const { f } = await recarregaEGrava(p, tit, 'window.__cancela = true');
+        await f.waitForFunction(() => /sem pasta de origem/.test(Store.lastErr || ''), null, { timeout: 15000 });
+        // a base sai da pasta (outra estação apagou) e a pessoa escolhe a pasta de novo e confirma
+        await p.evaluate(async n => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); d = await d.getDirectoryHandle('00. Bases'); await d.removeEntry(n); }, op.arq);
+        await f.evaluate(async () => { window.__cancela = false; try { await Store.usar(Store.dir.raiz || Store.dir); } catch (e) { } });
+        await p.waitForTimeout(3000);
+        const r = await f.evaluate(() => ({ err: Store.lastErr || '', read: Store.readErr || '', sumiu: !!Store.sumiu, faixa: (document.querySelector('#vacSemVinculo,#l3Fila') || {}).textContent || '' }));
+        assert.ok(!/sem pasta de origem/.test(r.err), 'o erro continua "sem pasta de origem" depois de confirmar: ' + JSON.stringify(r));
+        assert.ok(!/sem pasta de origem/.test(r.faixa), 'a faixa continua "sem pasta de origem" depois de confirmar: ' + JSON.stringify(r));
+        assert.ok(r.sumiu || r.err || r.read, 'nada mostra que a base sumiu: ' + JSON.stringify(r));
       });
       assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     }, ['A']);
