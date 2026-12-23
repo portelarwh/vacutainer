@@ -25,7 +25,7 @@ const ok = m => console.log('ok ' + m);
     // L1 · sem export = sem dados, nenhuma bolha, nenhum zero
     await aplica(null);
     assert.equal(await f.locator('[data-cam="atend"][aria-pressed="true"]').count(), 1, 'botão da camada Atendimentos ativo');
-    assert.equal(await f.locator('.l3-at').count(), 0); assert.equal(await f.locator('#atSemDados').count(), 1); assert.match(await f.locator('#atSemDados').innerText(), /Sem dados/); assert.equal(await f.locator('#atSem').count(), 0, 'sem número de "sem local" quando não há dado');
+    assert.equal(await f.locator('.l3-at').count(), 0); assert.equal(await f.locator('#atSemDados').count(), 1); assert.match(await f.locator('#atSemDados').innerText(), /Sem dado:/); assert.equal(await f.locator('#atSem').count(), 0, 'sem número de "sem local" quando não há dado');
     ok('L1 sem o export do Equipamentos: "Sem dados", nenhuma bolha e nenhum zero');
 
     // L2 · bolhas, contagem, tamanho e cor
