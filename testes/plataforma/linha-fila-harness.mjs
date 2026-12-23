@@ -16,7 +16,7 @@ function trecho(src,prefixo){const L=src.split('\n'),i=L.findIndex(l=>l.startsWi
  let j=i+1;while(j<L.length&&(/^[ \t}\])]/.test(L[j])||L[j]===''))j++;return L.slice(i,j).join('\n')+'\n'}
 const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
  'const pontoInativo=','function vinculoAplicar(','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
- 'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
+ 'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
  'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
@@ -60,7 +60,7 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    APP_VERSION:'teste',PAGE:{id:'linha',baseFile:'linha360-base.json',backupDir:'00. Backups/Linha 360'},
    toast:(m,erro)=>E.avisos.push(String(m)),render:()=>{},topo:()=>{},telaRedesenhar:()=>{},fmSemPerm:()=>{},lerExt:async()=>{},lerPlanta:()=>{},lerFotos:()=>{},fotosEsquecer:()=>{},
    fmPode:fn=>fn==='configurar'?E.adm:true,cilGrava:()=>true,cilSoMover:()=>false,cilPodeMover:()=>true,cilExecConfere:()=>{},cilMovConfere:()=>{},filaDeOutro:()=>null,
-   user:()=>E.nome,vacPessoa:{eu:()=>({id:E.nome})},uid:p=>(p||'')+relogio.t.toString(36)+rnd().toString(36).slice(2,7),clone:o=>JSON.parse(JSON.stringify(o)),hoje:()=>'2026-12-23',
+   user:()=>E.nome,vacPessoa:{eu:()=>({id:E.nome}),nome:(id,n)=>n||id},uid:p=>(p||'')+relogio.t.toString(36)+rnd().toString(36).slice(2,7),clone:o=>JSON.parse(JSON.stringify(o)),hoje:()=>'2026-12-23',
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),
    vacBackupRegistro:{registrar:async()=>{}},bkNome:()=>'bk-'+relogio.t+'.json',vacNaoAchou:e=>e&&e.name==='NotFoundError',vacFormatoBase:()=>'',vacDemo:{publicar:()=>{}},
    confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,

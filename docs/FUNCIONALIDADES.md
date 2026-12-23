@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## SESSAO-NOME · Nome de quem entrou · plataforma 3.2.190, Gel 3.0.7, Waste 3.1.14, Paradas 3.1.1, Administração 3.0.22 (23/12/2026)
+## SESSAO-NOME · Nome de quem entrou · plataforma 3.2.190, Produção 3.1.21, Gel 3.0.7, Waste 3.1.14, Paradas 3.1.1, Administração 3.0.22 (23/12/2026)
 
 Antes, digitar outro nome trocava o nome da sessão e mantinha o ID. A auditoria e o registro de backup saíam com o nome de uma pessoa e o ID de outra.
 
@@ -12,8 +12,10 @@ Antes, digitar outro nome trocava o nome da sessão e mantinha o ID. A auditoria
 - **Sem sessão:** vale o nome digitado, e o ID e o perfil antigos saem do navegador.
 - **Gel:** o campo Responsável guarda a última pessoa digitada só para ele. O cabeçalho e o PDF seguem com quem entrou.
 - **Administração, "Esqueci a senha":** a auditoria e o campo "alterada por" registram quem está na sessão.
-- **Código:** `vacNomeLivre` (comum/bases) grava o nome digitado fora do login.
-- **Limites:** registro já gravado com o nome trocado não é corrigido. Navegador que já está com o nome trocado se acerta no próximo login.
+- **Nome diferente do cadastro no navegador:** trocado numa versão anterior ou pessoa renomeada na Administração. Com sessão válida, volta ao nome do ID ao abrir a página e quando o cadastro muda, em todos os módulos.
+- **Sessão sem nome guardado:** as páginas usam o nome do cadastro e não perguntam "Seu nome".
+- **Código (comum/bases):** `vacNomeLivre` grava o nome digitado fora do login; `vacNomeIguala` acerta o nome guardado.
+- **Limite:** registro já gravado com o nome trocado não é corrigido.
 - **Teste:** `sessao-nome`.
 
 ## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.182, Produção 3.1.20 (23/12/2026)
@@ -126,7 +128,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - Senha e chave nunca são guardadas nem repostas no campo, mesmo mostradas como texto. O aviso diz só "(senha)".
 - Salvo, o campo deixa de ser "digitado" em todos os módulos: a tela acompanha a outra estação e o texto enviado não reaparece.
 - Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
-- Testes: `adm-pessoa`, `salvo-acompanha`.
+- Se a página se redesenha no meio da digitação, a virada seguinte também mantém o texto.
+- Se outra estação gravou o mesmo campo, fica o valor dela e um aviso mostra o que estava digitado. Data, lista e busca não avisam.
+- Testes: `adm-pessoa`, `salvo-acompanha`, `vira-aviso`.
 
 ## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
 
@@ -605,6 +609,8 @@ Vale para a leitura das bases pela casca (`modulo/core/data`). Nenhuma fórmula,
 - **Regra:** `lerTextoFirme` lê de novo só em `NotReadableError`, até 3 vezes (150, 300 e 450 ms), pegando o arquivo de novo a cada vez, dentro do prazo de abertura. Outro erro sobe na hora.
 - **Recusa que continua:** segue como erro ("Erro a conferir"). Arquivo ausente e arquivo inválido não mudam.
 - **Teste:** `casca-leitura-firme`.
+- **3.2.184, conferência de versão (`protectFolder`):** usa a mesma leitura firme. Antes, uma recusa só ao criar o módulo ou ao conectar deixava a página sem a pasta até o clique em "Tentar conexão novamente". Teste: `casca-versao-firme`.
+- **3.2.184, versões das páginas:** a Administração só grava o histórico das versões quando quem está na sessão pode gravar (`vacAppHost.canWrite`). Sem sessão, nada fica pendente e o registro entra na conferência seguinte (5 min ou Sincronizar). Teste: `adm-versoes-sessao`.
 
 ## ADM-CONFIRMA · Administração só confirma o que está na pasta · plataforma 3.2.133 (22/12/2026)
 

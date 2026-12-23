@@ -420,7 +420,7 @@ async function janela() {
 
     assert.deepEqual([...A.erros, ...B.erros], [], 'sem erro de JavaScript');
     ok('janela da foto sem erro de JavaScript');
-  });
+  }, ['de Verificação', 'B']);   // A é a "Pessoa Fictícia de Verificação" do cadastro
 }
 
 /* Task 4 · banco por equipamento, contagem no painel Equipamentos e correções órfãs */
