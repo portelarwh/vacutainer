@@ -19,8 +19,9 @@ const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','f
  'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const semSessao=','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
  'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
-/* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila */
-const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
+/* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila.
+   LEITURA-CRIA (3.2.202): também VAC_BASES e vacPastaEmUso, que o save() consulta antes de criar a base */
+const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_BASES = ','async function vacPastaEmUso('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */

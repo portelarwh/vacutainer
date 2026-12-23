@@ -1,4 +1,4 @@
-// LEITURA-CRIA (3.2.201, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
+// LEITURA-CRIA (3.2.202, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
 // Iniciativas e Linha 360° criavam a base vazia na 1ª gravação, sem perguntar, mesmo numa pasta que já tem outras bases da plataforma
 // (sinal de pasta em uso: a base pode estar em outra pasta). Regra:
 //   1 pasta em uso: não cria sem perguntar; pergunta uma vez ("A base de <página> não está nesta pasta. Criar uma nova?"); "Cancelar" mantém a
@@ -38,20 +38,20 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
       await tira();
       const r1 = await f.evaluate(async () => { await __prepara(); __resp = false; await Store.save(); await Store.save(); await Store.save(); return __estado(); });
       const e1 = await existe();
-      caso(!e1 && r1.perguntas === 1 && PERGUNTA.test(r1.pergunta) && r1.fila >= 1 && /não está nesta pasta/.test(r1.erro),
-        `${n} · 1 pasta em uso: pergunta uma vez, Cancelar mantém a fila e nada é criado`, `criou ${e1} · ${JSON.stringify(r1)}`);
+      caso(!e1 && r1.perguntas === 1 && PERGUNTA.test(r1.pergunta) && r1.fila >= 1 && /não está nesta pasta/.test(r1.erro) && /Trocar pasta, no alto da plataforma, e escolha esta mesma pasta/.test(r1.erro),
+        `${n} · 1 pasta em uso: pergunta uma vez, Cancelar mantém a fila, nada é criado e o aviso diz como criar depois (Trocar pasta, a mesma pasta)`, `criou ${e1} · ${JSON.stringify(r1)}`);
 
-      // 2 · OK cria
-      const r2 = await f.evaluate(async () => { Store._criarNao = null; __perg.length = 0; __resp = true; await Store.save(); return __estado(); });
+      // 2 · o caminho do aviso: escolher de novo a mesma pasta (usar) pergunta outra vez; OK cria
+      const r2 = await f.evaluate(async () => { __perg.length = 0; __resp = true; await Store.usar(await parent.showDirectoryPicker()); while (Store.saving) await new Promise(r => setTimeout(r, 50)); return __estado(); });
       const e2 = await existe();
-      caso(e2 && r2.perguntas === 1 && r2.fila === 0, `${n} · 2 OK cria a base com a alteração da fila`, `criou ${e2} · ${JSON.stringify(r2)}`);
+      caso(e2 && r2.perguntas === 1 && r2.fila === 0, `${n} · 2 escolher de novo a mesma pasta pergunta outra vez; OK cria a base com a alteração da fila`, `criou ${e2} · ${JSON.stringify(r2)}`);
 
       // 3 · Linha 360°: Mapa por cima da ficha não pergunta nem cria
       if (rota === 'linha') {
         await tira();
         const r3 = await f.evaluate(async () => { await __prepara(); const H = parent.vacAppHost, s = H.sobre; H.sobre = () => ({ id: 'linha' }); __resp = true; try { await Store.save(); } finally { H.sobre = s; } return __estado(); });
         const e3 = await existe();
-        caso(!e3 && r3.perguntas === 0 && r3.fila >= 1, `${n} · 3 no Mapa por cima da ficha não pergunta nem cria`, `criou ${e3} · ${JSON.stringify(r3)}`);
+        caso(!e3 && r3.perguntas === 0 && r3.fila >= 1 && /abra a Linha 360° pelo menu da plataforma/.test(r3.erro), `${n} · 3 no Mapa por cima da ficha não pergunta nem cria; o aviso diz onde criar`, `criou ${e3} · ${JSON.stringify(r3)}`);
       }
 
       // 4 · pasta sem nenhuma base: cria como antes
