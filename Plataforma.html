@@ -3402,6 +3402,10 @@ window.vacPagina = (() => {
   const tocados = new Map(), CAMPO = 'input,textarea,select', FORA = /^(file|button|submit|reset|image|hidden|radio)$/i;
   const SECRETO = e => e.type === 'password' || /password|one-time/.test(e.getAttribute('autocomplete') || '');   /* senha e chave: só se sabe que algo foi digitado; o valor nunca é guardado nem reposto, mesmo com o campo mostrado como texto */
   const TEXTO = e => e.tagName === 'TEXTAREA' || /^(text|number|tel|email|url)$/.test(e.type);   /* data, lista, busca e caixa de marcar mudam com o período: sem aviso */
+  /* revisão das bases que a página mostra: sem mudança desde que a pessoa começou a digitar, quem trocou o valor do campo foi a própria página */
+  const revBase = () => [() => Store.data.rev, () => Store.B.rev, () => Cad.D.rev, () => FS.rev].map(f => { try { return f() ?? ''; } catch (e) { return ''; } }).join('|');
+  /* o mesmo texto, só formatado pela página: espaços, separador de milhar ou o ID que virou o nome da pessoa */
+  const mesmoTexto = (a, b) => { const n = s => { const k = String(s).replace(/\s+/g, ' ').trim(); return /^\d[\d. ]*(,\d+)?$/.test(k) ? k.replace(/[. ]/g, '') : k; }; if (n(a) === n(b)) return true; try { const p = vacPessoa.deTexto(a).id; return !!p &amp;&amp; p === vacPessoa.deTexto(b).id || !!p &amp;&amp; vacPessoa.nome(p, '') === n(b); } catch (e) { return false; } };
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
   const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
@@ -3429,7 +3433,7 @@ window.vacPagina = (() => {
     /* a página se redesenhou no meio da digitação e passou o texto para este campo novo: o valor de antes é o do campo antigo, não o pedaço já digitado */
     const i = irmaos.indexOf(c), velho = ultCampo &amp;&amp; ultCampo.c === c ? [...tocados].find(([x, u]) => !x.isConnected &amp;&amp; !u.segredo &amp;&amp; u.k === k &amp;&amp; u.i === i &amp;&amp; u.n === irmaos.length &amp;&amp; u.v === ultCampo.v &amp;&amp; (c.type === 'checkbox' ? c.defaultChecked : c.defaultValue) !== u.v) : null;
     if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); return tocados.set(c, velho[1]); }
-    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue });
+    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue, r: revBase() });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
      e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
@@ -3447,7 +3451,7 @@ window.vacPagina = (() => {
       }
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
@@ -3455,10 +3459,10 @@ window.vacPagina = (() => {
       for (const [j, x] of L.entries()) {
         const l = m.get(x.k); if (x.segredo || !l || l.length !== x.n) { fora.push(x); continue; }
         const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; gravou &amp;&amp; x.v === x.s) continue;
-        if (veio !== x.v0 &amp;&amp; !gravou) { if (TEXTO(e)) outro.push(x); continue; }   /* outra estação (ou a própria página) mudou o valor: fica o novo, com aviso do que a pessoa tinha digitado */
+        if (veio !== x.v0 &amp;&amp; !gravou) { if (TEXTO(e) &amp;&amp; x.r !== revBase() &amp;&amp; !mesmoTexto(x.v, veio)) outro.push(x); continue; }   /* outra estação mudou o valor: fica o novo, com aviso do que a pessoa tinha digitado */
         if (!mesmaCena(x.cena, cenas[j])) { fora.push(x); continue; }
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
-        tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0 }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
+        tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
       const T = fora.map(x => typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
@@ -6476,6 +6480,7 @@ const NOVIDADES=[
   ['correção','Administração: num conflito, "Aplicar a minha" não tira mais a vigência que outra pessoa criou ou corrigiu. Descarte a sua e faça de novo: as duas ficam.'],
   ['melhoria','Administração: todo desbloqueio do cadastro com senha fica registrado na auditoria.'],
   ['melhoria','Importações: mudar as frequências, ou voltar ao padrão, exige permissão para editar o assunto Sistema.'],
+  ['correção','Linha 360°: com a sessão vencida, as alterações que esperam um ponto voltar não podem mais ser descartadas. Entre de novo para descartar as suas.'],
   ['correção','Com a página um pouco rolada, o conteúdo que encolhe não faz mais a tela rolar sozinha. No Lançamento, clicar de novo em "Dia anterior" não cai mais no Voltar.'],
  ]},
  {v:'3.2.184',d:'2026-12-23',itens:[
@@ -42963,7 +42968,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     m==='prazo'?`${nao}: o ponto não voltou à base em 24 h (outra estação gravou por cima).`:`${nao}: descartada${n>1?'s':''} por você enquanto esperava${n>1?'m':''} o ponto voltar.`,1)}
   return fora.size},
  /* o botão do selo "aguardando o ponto voltar": lista o que espera e descarta só isso, com confirmação */
- descartarAsQueEsperam(){const W=[...esperaPonto(this.data,this.queue)];if(!W.length)return;
+ descartarAsQueEsperam(){const W=[...esperaPonto(this.data,this.queue)];if(!W.length)return;if(semSessao())return toast('A sessão terminou. Entre de novo para descartar.',1);
   /* contrato 8: cada um descarta as suas (comparação pelo ID); as de outra pessoa pedem "configurar"; a confirmação mostra o autor (nome atual) */
   const pode=fmPode('configurar'),D=pode?W:W.filter(opMinha),F=W.filter(o=>!D.includes(o)),autor=o=>vacPessoa.nome(o.porId,o.por)||'pessoa não identificada',
    nomes=L=>[...new Set(L.map(autor))].join(', ');
@@ -43653,7 +43658,9 @@ function pontosRecusados(origem){const m=LS.get('linha.pontosRecusados',{})||{};
 function pontoRecusado(origem,ids){if(!ids||!ids.length)return;const m=LS.get('linha.pontosRecusados',{})||{},o=m[origem||'']||{},lim=Date.now()-7*864e5;
  for(const id of ids)o[String(id)]=new Date().toISOString();for(const k of Object.keys(o))if(Date.parse(o[k])<lim)delete o[k];m[origem||'']=o;LS.set('linha.pontosRecusados',m)}
 /* a alteração é de quem está na sessão: pelo ID gravado com ela (sem ID, não é ligada a ninguém pelo nome) */
-const opMinha=o=>{const id=vacPessoa.eu().id;return!!id&amp;&amp;(String(o.porId||'')===String(id)||String((o.it&amp;&amp;o.it.porId)||'')===String(id))};
+/* contrato 4: com a sessão vencida o ID continua no navegador, mas não há ninguém na sessão */
+const semSessao=()=>!!window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo)&amp;&amp;!vacLogin.sessao();
+const opMinha=o=>{if(semSessao())return false;const id=vacPessoa.eu().id;return!!id&amp;&amp;(String(o.porId||'')===String(id)||String((o.it&amp;&amp;o.it.porId)||'')===String(id))};
 const rotuloAusente=(D,id)=>{const p=((D&amp;&amp;D.pontos)||[]).find(x=>String(x.id)===String(id));return p&amp;&amp;p.numero?'Ponto '+p.numero:'ponto novo '+id};
 const motivoEspera=Q=>(Q||[]).some(sobreEspera)?SOBRE_ESPERA:PONTO_ESPERA;
 function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).size;if(n&amp;&amp;App.sobreEsperaN!==n){const m=motivoEspera(Store.queue);toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${m}.${m===PONTO_ESPERA?' '+PONTO_ESPERA_DICA:''}`,1)};App.sobreEsperaN=n}
@@ -69793,70 +69800,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "cfcbe56f9aca54ff4c32581a8f6c16201a540491b83a9f8b5f74bb523fce7803",
-      "bytes": 2778069
+      "sha256": "a65ce7f62d795b483eca8e873e2bc914b9b8c849434ff421c1cad95edee54c5b",
+      "bytes": 2778924
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.13",
-      "sha256": "e8e914ecdea860578b674b712df3de4eb30037fcbf2403cf107036229be48ede",
-      "bytes": 1179997
+      "sha256": "64b2d7684a189e7f9869d1713d7978c7a16f3e271a14a3270f0a4f3f3f09b321",
+      "bytes": 1180852
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "0ef917a9754231989e84291b463b2ed9076d1eadb866add74d95e6c4b2682c7d",
-      "bytes": 1821879
+      "sha256": "2808147fd14ebccc2b49e6d47bab7dd9fe76775ed4ad2f811b1233d122184a2c",
+      "bytes": 1822734
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "2d3462a11af0e7bca5ebf602469f1fe2ca816cab416efe431a8c94800b6c2559",
-      "bytes": 1042428
+      "sha256": "76dee2fe9ba9e116bc2be37608ec9e084d15bfb2e50bc074313a273e84bd8377",
+      "bytes": 1043283
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.10.0",
-      "sha256": "8544dd820b8d94414b185b42009a9843c03ff6666eb26c93c1b10e162a8d9045",
-      "bytes": 953338
+      "sha256": "7e3ca4d1ae2b031c0323ee8271a0603e37addb43ab83246fa10c604b21394aeb",
+      "bytes": 954193
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.0",
-      "sha256": "09f8b213a292c649a5c25c0dce3f86e6dbf8e53c59dc7b1725ba254cf9a6ba3e",
-      "bytes": 915069
+      "sha256": "89dca82ef860b3eddd106c14033d4e6c81359e62bcb7fe34cd3525272aa59b1e",
+      "bytes": 915924
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "4d51b699daff5658bd99fc9576c0737379e1333772c43b2db85e3baf627774e9",
-      "bytes": 1661081
+      "sha256": "f8e0603841dea7301b686f72e9993117b13554cc28a6fed71726b9eb1f29b8da",
+      "bytes": 1662260
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "ff1c4812a740fdf8cfd5f8e15663e756faa2fd5fba15eb9af73098435d1f32b5",
-      "bytes": 760524
+      "sha256": "d2cbef79d6719138606e2c5d4a0b27bf699836e9ce93af22e2e96e27d8e4713f",
+      "bytes": 761379
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "c634ade2573ccee37fbeab6bb0d7d2801fa0b899b762aacb8a73e7ad8a0e808f",
-      "bytes": 1747988
+      "sha256": "d6dfac21daa58a3b6ea1e943250eb6f389c400f5d73c17e3c88abc8396f67cff",
+      "bytes": 1749014
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "24cb5d52973b7c2a5ff9c9c25c1687e24f2afe089e61efd2c9571b157e78ad55",
+  "enginesSha256": "bb22d696a883f7e96471f30f9be07cc684049cc79a1f8730c29db2594a7dc69a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

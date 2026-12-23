@@ -99,6 +99,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 - **Conflito em vigências (contrato 2):** se a alteração de uma pessoa tiraria ou desfaria a vigência que outra gravou, a janela diz de quem é e não oferece "Aplicar a minha". Descartar e fazer de novo mantém as duas. Se as duas pessoas mudaram a mesma vigência, quem grava decide.
 - **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada.
+- **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
 - **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Se quase nada do conteúdo ficaria à vista, encolhe tudo, como antes.
 - Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`.
@@ -123,6 +124,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - Waste: o texto que volta ao reabrir a página mantém a referência do valor anterior. Salvar grava, e pergunta se outra estação mudou o mesmo campo.
 - Se a página se redesenha no meio da digitação, a virada seguinte também mantém o texto.
 - Se outra estação gravou o mesmo campo, fica o valor dela e um aviso mostra o que estava digitado. Data, lista e busca não avisam.
+- Texto que a própria página só formatou (ID que vira nome, espaço nas pontas) não gera aviso. O aviso exige que a base tenha mudado desde o começo da digitação.
 - Testes: `adm-pessoa`, `salvo-acompanha`, `vira-aviso`.
 
 ## LINHA-INICIO · Tela inicial do Linha sem rolagem e versão na pílula · plataforma 3.2.178, Linha 2.46.0 (23/12/2026)
