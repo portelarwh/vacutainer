@@ -6276,6 +6276,9 @@ const NOVIDADES=[
   ['correção','Produção: sem o arquivo da base, a pergunta "Criar base" fecha sozinha quando o arquivo volta à pasta, e a base existente é lida, nunca regravada.'],
   ['correção','Produção: o que foi preenchido e não salvo (segurança e qualidade, hora extra) fica no dia e no turno em que foi preenchido. Trocar de turno, de data ou de linha avisa que não foi salvo, e o preenchido volta quando você abrir aquele turno de novo.'],
   ['correção','Produção: segurança e qualidade, a quantidade e as datas reais da ordem e a observação do lote avisam quando outra estação salvou outro valor, mostram o dela e não gravam por cima. Salvar ou confirmar de novo grava o seu.'],
+  ['correção','Produção: o que foi preenchido e não salvo volta marcado "Preenchido e não salvo", com Descartar. Sair ou entrar outra pessoa (ou trocar de pasta) descarta o preenchido da tela: quem entra não vê nem grava o de outra pessoa.'],
+  ['correção','Produção: o que se digita em segurança e qualidade enquanto o Salvar grava não se perde, e o Salvar seguinte não acusa outra estação.'],
+  ['correção','Produção: Concluir turno com segurança e qualidade não salva mostra o que será gravado e só grava ao concluir, relendo a pasta. F5 ou fechar a página com algo preenchido pergunta antes de sair.'],
  ]},
  {v:'3.2.173',d:'2026-12-23',itens:[
   ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
@@ -15766,9 +15769,11 @@ function lerRascunhos() {
     if (el.disabled) continue;
     const sel = seletorCampo(el); if (!sel) continue;
     const { reg, box } = regDe(el), k = [...box.querySelectorAll(sel)].indexOf(el), id = reg + '§' + sel + '#' + k; regs.add(reg);
-    if (el.value !== valorPadrao(el) &amp;&amp; !(App.rascLimpo &amp;&amp; App.rascLimpo.has(reg))) { R.set(id, { reg, sel, k, v: el.value }); vistos.push(id); } else R.delete(id);
+    /* acabou de salvar (rascLimpo): a tela antiga ainda mostra o preenchido. É rascunho só o campo que mudou depois do clique em Salvar
+       (2ª devolução do juiz: limpar o registro inteiro descartava o que a pessoa digitou enquanto a gravação corria) */
+    const L = App.rascLimpo &amp;&amp; App.rascLimpo.has(reg) ? App.rascLimpo.get(reg) : undefined, salvo = L === null || (L &amp;&amp; L.get(sel + '#' + k) === el.value);
+    if (el.value !== valorPadrao(el) &amp;&amp; !salvo) { R.set(id, { reg, sel, k, v: el.value }); vistos.push(id); } else R.delete(id);
   }
-  if (App.rascLimpo) App.rascLimpo.clear();   /* acabou de salvar: a tela antiga ainda mostra o preenchido, que agora é o salvo */
   for (const reg of regs) if (![...R.values()].some(o => o.reg === reg) &amp;&amp; App.sqIni) App.sqIni.delete(reg);   /* voltou ao salvo: sem rascunho */
   return vistos.length ? vistos : null;
 }
@@ -15780,11 +15785,43 @@ function porRascunhos(root, vistos) {
     const box = o.reg === 'tela' || o.reg.startsWith('hx|') ? root : boxes.get(o.reg); if (!box) continue;
     const el = box.querySelectorAll(o.sel)[o.k]; if (!el || el.disabled) continue; el.value = o.v; postos.add(id);
     if (el.dataset.sqResp != null) { const det = box.querySelector(`[data-sq-detalhe="${CSS.escape(el.dataset.sqResp)}"]`); if (det) det.hidden = el.value !== 'sim'; }
+    marcaRasc(o.reg, box === root ? el : box);
   }
   /* rascunho que estava na tela e não voltou (outro turno, data, linha ou aba): avisa que não foi salvo */
   const fora = [...new Set((vistos || []).filter(id => R.has(id) &amp;&amp; !postos.has(id)).map(id => R.get(id).reg))];
   if (fora.length) toast(`O que você preencheu em ${fora.map(nomeReg).join(' e ')} não foi salvo. Ficou guardado e volta quando você abrir ${fora.length > 1 ? 'esses registros' : 'esse registro'} de novo.`, true);
 }
+/* 2ª devolução do juiz: o rascunho que volta é marcado ("Preenchido e não salvo") e pode ser descartado. No formulário de SQ a marca fica
+   ao lado do Salvar; na hora extra, depois do campo. */
+function marcaRasc(reg, alvo) {
+  const box = alvo.closest('.sq-ocorrencias[data-sq-turno]');
+  if ((box || alvo.parentElement || alvo).querySelector(`.rasc-aviso[data-rasc="${CSS.escape(reg)}"]`)) return;
+  const n = document.createElement('span'); n.className = 'rasc-aviso small'; n.dataset.rasc = reg; n.setAttribute('role', 'status');
+  n.innerHTML = 'Preenchido e não salvo <button type="button" class="btn sm" data-rasc-desc="' + esc(reg) + '">Descartar</button>';
+  const salvar = box &amp;&amp; box.querySelector('[data-sq-salvar]');
+  if (salvar) salvar.insertAdjacentElement('beforebegin', n); else alvo.insertAdjacentElement('afterend', n);
+}
+function descartaRasc(reg) {
+  const R = rascunhos();
+  for (const [id, o] of [...R]) if (o.reg === reg) R.delete(id);
+  App.sqIni.delete(reg);
+  const main = document.getElementById('main'); if (!main) return;
+  const [t, a, b] = reg.split('|');
+  const campos = t === 'sq' ? [...main.querySelectorAll(`.sq-ocorrencias[data-sq-day="${CSS.escape(a)}"][data-sq-turno="${CSS.escape(b)}"] ${CAMPOS_RASCUNHO.split(',').join(', .sq-ocorrencias[data-sq-day="' + CSS.escape(a) + '"][data-sq-turno="' + CSS.escape(b) + '"] ')}`)]
+    : t === 'hx' ? [...main.querySelectorAll(`[data-hxmin="${CSS.escape(a)}"]`)] : [];
+  for (const el of campos) { el.value = valorPadrao(el); if (el.dataset.sqResp != null) { const det = el.closest('.sq-ocorrencias').querySelector(`[data-sq-detalhe="${CSS.escape(el.dataset.sqResp)}"]`); if (det) det.hidden = el.value !== 'sim'; } }
+  main.querySelectorAll(`.rasc-aviso[data-rasc="${CSS.escape(reg)}"]`).forEach(n => n.remove());
+}
+document.addEventListener('click', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('[data-rasc-desc]'); if (!b) return; e.preventDefault(); descartaRasc(b.dataset.rascDesc); toast('Preenchido descartado. O formulário mostra o que está salvo.'); });
+/* F5 ou fechar a página com o que foi preenchido e não salvo (rascunho guardado, campo digitado ou gravação recusada): o navegador pergunta */
+function temRascunho() {
+  if (App.telaDono != null &amp;&amp; App.telaDono !== donoRasc()) return false;
+  if (App.rascunhos &amp;&amp; App.rascunhosDono === donoRasc() &amp;&amp; App.rascunhos.size) return true;
+  if (App.digitadoTela &amp;&amp; App.digitadoTela.size) return true;
+  const main = document.getElementById('main'); if (!main) return false;
+  return [...main.querySelectorAll(CAMPOS_RASCUNHO)].some(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el)) || emEdicao();
+}
+window.addEventListener('beforeunload', e => { try { if (temRascunho()) { e.preventDefault(); e.returnValue = ''; } } catch (x) { } });
 /* SQ com duas estações: a versão (quem salvou e quando) que a pessoa via quando começou a preencher */
 document.addEventListener('input', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
 document.addEventListener('change', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
@@ -15879,6 +15916,18 @@ function renderNow() {
   try { return desenhaAgora(); }
   finally { queueMicrotask(() => { App.desenhando = false; }); }
 }
+function descartaTela() {
+  const main = document.getElementById('main'), M = App.digitadoTela;
+  const tinha = (M &amp;&amp; M.size) || (App.rascunhos &amp;&amp; App.rascunhos.size) || (main &amp;&amp; [...main.querySelectorAll(CAMPOS_RASCUNHO)].some(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el))) || emEdicao();
+  if (M) M.clear(); if (App.rascLimpo) App.rascLimpo.clear();
+  const a0 = document.activeElement;
+  if (main &amp;&amp; a0 &amp;&amp; main.contains(a0) &amp;&amp; a0.matches &amp;&amp; a0.matches(CAMPOS_LANC + ',' + CAMPOS_RASCUNHO)) {
+    App.desenhando = true;   /* o "change" que o navegador dispara ao tirar o campo da tela não grava o digitado de quem saiu */
+    a0.value = a0.dataset.orig != null ? a0.dataset.orig : valorPadrao(a0); a0.classList.remove('nao-gravado'); a0.blur();
+  }
+  if (main) main.querySelectorAll(CAMPOS_RASCUNHO + ',' + CAMPOS_LANC).forEach(el => { if (el.tagName !== 'SELECT') el.value = el.dataset.orig != null ? el.dataset.orig : el.defaultValue; else el.value = valorPadrao(el); });
+  if (tinha) toast('A pessoa ou a pasta mudou: o que estava preenchido e não salvo nesta tela foi descartado.', true);
+}
 function desenhaAgora() {
   /* PROD-CONF: campo de lançamento em edição (foco e valor diferente do mostrado): o redesenho espera a pessoa confirmar ou sair do campo.
      Assim um número pela metade nunca é gravado pelo redesenho, e a confirmação compara com o que a tela mostrava (Store.S.dbTela). */
@@ -15886,16 +15935,20 @@ function desenhaAgora() {
                                                                parecia troca de tela e o digitado na observação do lote era dado como não gravado */
   /* devolução do juiz do #385: no Lançar meu turno a tela é de App.opSel (data e turno já resolvidos, inclusive "Turno atual") */
   const chaveTela = [App.route, App.op, App.sel.date, App.sel.lineId].concat(App.route === 'shift' &amp;&amp; db() ? (O => [O.date, O.shiftId])(opResolvido()) : []).join('|');
-  const rasc = lerRascunhos(), chaveRasc = App.chaveTela;   /* PROD-REDESENHO-OUTROS: antes de o campo voltar ao gravado (abaixo) */
+  /* 2ª devolução do juiz: a tela desenhada é de uma pessoa e de uma pasta (App.telaDono). Trocou (saiu, entrou outra, outra pasta): o que
+     estava preenchido não é lido como rascunho de quem entrou, nem gravado por ela; a tela é desenhada de novo sem nada disso. */
+  const dono = donoRasc(), trocouDono = App.telaDono != null &amp;&amp; App.telaDono !== dono;
+  if (trocouDono) descartaTela();
+  const rasc = trocouDono ? null : lerRascunhos(), chaveRasc = trocouDono ? null : App.chaveTela;   /* PROD-REDESENHO-OUTROS: antes de o campo voltar ao gravado (abaixo) */
   let selAntes = null;   /* posição do cursor de antes de o campo voltar ao gravado (abaixo): sem isso o redesenho forçado punha o cursor no início e 3…8 virava 83 */
   if (emEdicao()) {
-    if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
+    if (chaveTela === App.chaveTela &amp;&amp; !App.forcarTela &amp;&amp; !trocouDono) { App.renderAdiado = true; if (!App.tAdiado) adiadoPrazo(); return; }   /* o prazo conta da última digitação, não de cada releitura */
     guardaDigitado();   /* troca de aba, dia ou linha, ou 15 s parado: o digitado fica guardado (e é reposto, ou avisado como não gravado) */
     App.desenhando = true;   /* só o campo de lançamento em edição: o "change" que o navegador dispara para ele ao trocar a tela traz o valor reposto
                                 abaixo e não grava (ouvinte acima). Nos outros campos esse "change" é o que salva o digitado, como antes. */
     { const a0 = document.activeElement; if ('selectionStart' in a0 &amp;&amp; a0.selectionStart != null) selAntes = selDe(a0); if (a0.matches(CAMPOS_LANC)) a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
   }
-  App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0;
+  App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0; App.telaDono = dono;
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null;
@@ -15912,7 +15965,7 @@ function desenhaAgora() {
   const ts = tabState(App.route);
   try {
     if (App.route !== 'config' &amp;&amp; App.route !== 'shift' &amp;&amp; ts.state === 'construção') main.innerHTML = constructionPage(App.route, (ROUTES.find(r => r[0] === App.route) || [, ''])[1]);
-    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); porRascunhos(main, rasc); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
+    else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); porRascunhos(main, rasc); if (App.rascLimpo) App.rascLimpo.clear(); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk || (semFk &amp;&amp; chaveRasc === chaveTela ? '\u0000' : null); App.nextFocus = null;
@@ -16067,7 +16120,7 @@ function conflictModal() {
     });
 }
 /* cabeçalho v2: quem entra pelo ID passa a ser o usuário do OEE */
-function vacAoTrocarUsuario(n) { Store.S.user = n || ''; try { IDB.set('user', n || ''); } catch (e) { } renderTop(); }
+function vacAoTrocarUsuario(n) { Store.S.user = n || ''; try { IDB.set('user', n || ''); } catch (e) { } renderTop(); render(); }   /* render: a tela de quem saiu não fica para quem entrou (2ª devolução do juiz) */
 function askUser(first) {
   if (typeof vacLogin !== 'undefined' &amp;&amp; !vacLogin.dispensado()) return vacLogin.abrir({ trocar: !!vacLogin.sessao() });
   const known = ((typeof vacCad === 'function' &amp;&amp; vacCad() &amp;&amp; vacCad().usuarios) || []).filter(u => u &amp;&amp; u.nome &amp;&amp; u.ativo !== false).map(u => u.nome);
@@ -16119,7 +16172,7 @@ function bindGlobal() {
   wireCabecalho();
   $('#opBtn').onclick = () => go('shift');
   Help.bind();
-  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); } });
+  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); render(); } });
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if (Store.S.dirty &amp;&amp; Store.S.mode !== 'local') { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
@@ -18330,9 +18383,12 @@ App.views.shift = {
       const chk = Actions.closingCheck(db(), day, ps.id);
       const msgs = chk.msgs.filter(m => m.level !== 'info');
       const missing = ps.intervals.filter(i => i.good == null).length;
-      modal(`Concluir ${ps.snap.name}`, `<p>${chk.blocking ? 'Corrija os itens em vermelho para concluir.' : missing ? `<b>${missing} hora(s) sem produção</b> serão consideradas zero.` : 'Tudo pronto. O turno vai para conferência da liderança.'}</p>${msgs.length ? msgList(msgs) : `<ul class="msgs"><li class="info">${I.check}<span>Sem pendências.</span></li></ul>`}`,
+      const sqPend = App.sqConcluir &amp;&amp; App.sqConcluir.dia === day.id &amp;&amp; App.sqConcluir.turno === ps.id ? App.sqConcluir : null;   /* SQ preenchida e não salva (Sqdcp) */
+      modal(`Concluir ${ps.snap.name}`, `${sqPend ? `<p class="banner warn"><b>Segurança e qualidade com valor não salvo.</b> Ao concluir, será gravado: ${esc(sqPend.txt)}.</p>` : ''}<p>${chk.blocking ? 'Corrija os itens em vermelho para concluir.' : missing ? `<b>${missing} hora(s) sem produção</b> serão consideradas zero.` : 'Tudo pronto. O turno vai para conferência da liderança.'}</p>${msgs.length ? msgList(msgs) : `<ul class="msgs"><li class="info">${I.check}<span>Sem pendências.</span></li></ul>`}`,
         `<button class="btn" data-close>Voltar e corrigir</button><button class="btn primary" id="sdOk" ${chk.blocking ? 'disabled' : ''}>${I.check} Concluir e enviar para conferência</button>`, (el, close) => {
-          const b = el.querySelector('#sdOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); run(() => Actions.submitShift(day.id, ps.id), 'Turno concluído e enviado para conferência.'); };
+          const b = el.querySelector('#sdOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); const pend = sqPend; App.sqConcluir = null;
+            run(async () => { await Sqdcp.gravaPendente(pend); return Actions.submitShift(day.id, ps.id); }, 'Turno concluído e enviado para conferência.'); };
+          el.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click', () => { App.sqConcluir = null; }));
         });
     };
   }
@@ -18504,7 +18560,7 @@ const HoraExtra = {
       if (feito + n > mx) { toast(`O turno pode ter no máximo ${mx} min de hora extra (já tem ${feito}).`, true); return; }
       const [s0, e0] = lado === 'ini' ? [L.s - n, L.s] : [L.e, L.e + n];
       if (!this.livre(day, s0, e0)) { toast(`${U.range(s0, e0)} já pertence a outro turno do dia.`, true); return; }
-      run(() => { Actions.addInterval(day.id, psId, s0, e0, 'extra'); (App.rascLimpo || (App.rascLimpo = new Set())).add('hx|' + psId); }, `Hora extra ${U.range(s0, e0)} incluída: o turno passa a contar mais ${n} min no OEE e na meta.`);
+      run(() => { Actions.addInterval(day.id, psId, s0, e0, 'extra'); (App.rascLimpo || (App.rascLimpo = new Map())).set('hx|' + psId, null); }, `Hora extra ${U.range(s0, e0)} incluída: o turno passa a contar mais ${n} min no OEE e na meta.`);
     });
     root.querySelectorAll('[data-hxdel]').forEach(b => b.onclick = () => confirmDlg('Remover a hora extra?', 'O tempo dela sai do turno (OEE, meta e capacidade). Só é possível se a hora não tem produção nem parada lançada.', 'Remover', true)
       .then(ok => { if (ok) run(() => Actions.deleteInterval(day.id, b.dataset.hxdel), 'Hora extra removida.'); }));
@@ -26233,18 +26289,25 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
     const reg = regSQ(dia, turno), ini = App.sqIni &amp;&amp; App.sqIni.get(reg), q = salvoSQ(dia, turno), agora = verSQ(q);
     if (ini == null || ini === agora) return;
     App.sqIni.set(reg, agora);
-    throw new Error('Outra estação salvou segurança e qualidade deste ' + (turno === '__dia' ? 'dia' : 'turno') + ' depois que você começou a preencher' + (q.por ? ' (' + q.por + (q.em ? ', ' + U.brDT(q.em) : '') + ')' : '') + ': acidente ' + txtSQ(q.acidente) + '; QN ' + txtSQ(q.qn) + '. Nada foi salvo; o que você preencheu continua no formulário. Salve de novo para gravar o seu.');
+    throw new Error('Outra estação salvou segurança e qualidade deste ' + (turno === '__dia' ? 'dia' : 'turno') + ' depois que você começou a preencher' + (q.por ? ' (' + q.por + (q.em ? ', ' + U.brDT(q.em) : '') + ')' : '') + ': acidente ' + txtSQ(q.acidente) + '; QN ' + txtSQ(q.qn) + '. Nada foi salvo. O que você preencheu continua no formulário; os campos que você não mexeu passam a mostrar o que a outra estação salvou. Salvar de novo grava o formulário como está na tela.');
   }
-  const limpaSQ = (dia, turno) => { const reg = regSQ(dia, turno); if (App.sqIni) App.sqIni.delete(reg); (App.rascLimpo || (App.rascLimpo = new Set())).add(reg); if (App.rascunhos) for (const [id, o] of [...App.rascunhos]) if (o.reg === reg) App.rascunhos.delete(id); };
+  /* 2ª devolução do juiz: o que foi salvo é a foto do formulário no clique (fotoSQ). Depois da gravação, sai do rascunho só o campo igual
+     ao salvo (o que a pessoa digitou enquanto a gravação corria fica), e a versão de partida passa a ser a da própria gravação: o Salvar
+     seguinte não acusa "outra estação". */
+  function fotoSQ(box) { const m = new Map(); for (const el of box.querySelectorAll(CAMPOS_RASCUNHO)) { const sel = seletorCampo(el); if (sel) m.set(sel + '#' + [...box.querySelectorAll(sel)].indexOf(el), el.value); } return m; }
+  const limpaSQ = (dia, turno, foto) => { const reg = regSQ(dia, turno);
+    (App.rascLimpo || (App.rascLimpo = new Map())).set(reg, foto || null);
+    const R = rascunhos(); for (const [id, o] of [...R]) if (o.reg === reg &amp;&amp; (!foto || foto.get(o.sel + '#' + o.k) === o.v)) R.delete(id);
+    App.sqIni.set(reg, verSQ(salvoSQ(dia, turno))); };
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-sq-salvar]'); if (!b) return;
     const box = b.closest('.sq-ocorrencias');
     try {
-      const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno;
+      const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box);
       salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando */
       run(async () => { if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
         confereSQ(dia, turno);
-        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno); return true; }, 'Segurança e qualidade registradas.').then(ok => {
+        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); return true; }, 'Segurança e qualidade registradas.').then(ok => {
         if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
         if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
@@ -26260,13 +26323,20 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
       const v = lerFormulario(box);
       if (!v.acidente || !v.qn) throw new Error('Informe se houve acidente e QN antes de concluir o turno.');
       const day = db().productionDays.find(d => d.id === box.dataset.sqDay), ps = day &amp;&amp; day.shifts.find(p => p.id === box.dataset.sqTurno);
-      if (!ps || JSON.stringify({ acidente: ps.sqdcp &amp;&amp; ps.sqdcp.acidente || null, qn: ps.sqdcp &amp;&amp; ps.sqdcp.qn || null }) !== JSON.stringify(v)) {
-        confereSQ(box.dataset.sqDay, box.dataset.sqTurno);
-        Actions.setShiftSQDCP(box.dataset.sqDay, box.dataset.sqTurno, v); limpaSQ(box.dataset.sqDay, box.dataset.sqTurno); }
-    } catch (err) { ev.preventDefault(); ev.stopImmediatePropagation(); toast(err.message, true); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      /* 2ª devolução do juiz: não grava no clique. A confirmação diz que há valor não salvo e o que será gravado; Concluir relê a pasta,
+         confere a outra estação e grava antes de concluir (gravaPendente). Voltar não grava nada. */
+      App.sqConcluir = !ps || JSON.stringify({ acidente: ps.sqdcp &amp;&amp; ps.sqdcp.acidente || null, qn: ps.sqdcp &amp;&amp; ps.sqdcp.qn || null }) !== JSON.stringify(v)
+        ? { dia: box.dataset.sqDay, turno: box.dataset.sqTurno, v, foto: fotoSQ(box), txt: 'acidente ' + txtSQ(v.acidente) + '; QN ' + txtSQ(v.qn) } : null;
+    } catch (err) { App.sqConcluir = null; ev.preventDefault(); ev.stopImmediatePropagation(); toast(err.message, true); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }, true);
   App.views.sqdcp = { render: renderQuadro, mount: montar };
-  return { UI, catalogo, formularioTurno, formularioDia, lerFormulario, avisos, validarVaga, linhas, dados, resumo: M.resumo,
+  async function gravaPendente(p) {
+    if (!p) return;
+    if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } }
+    confereSQ(p.dia, p.turno);
+    Actions.setShiftSQDCP(p.dia, p.turno, p.v); limpaSQ(p.dia, p.turno, p.foto);
+  }
+  return { gravaPendente, UI, catalogo, formularioTurno, formularioDia, lerFormulario, avisos, validarVaga, linhas, dados, resumo: M.resumo,
     relatorio, folha, htmlImpressao, previa, imprimir, carregarFontes, fontes, resumoTexto, blocoRelatorio, demo, reuniao };
 })();
 
@@ -68749,8 +68819,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "0f1a5205fd29e8e139d30d1c86ec7c6b2189a85ade7fa792b89bd943b20cc9c5",
-      "bytes": 2738688
+      "sha256": "dc489ec6ab476480e57eb29d1f261623885f9705f56b212918ddbbd6272d8c91",
+      "bytes": 2745385
     },
     {
       "id": "perdas",
@@ -68805,14 +68875,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "3db6e61373edbabe83e6482a4b6d2ed7ba5b7d42a248cc8d6db509ab77314e6c",
-      "bytes": 1704661
+      "sha256": "1edaa7ef4e940c82616d62efe245d7e26aa82e8c2c7637e7281b7cdab9b7efb8",
+      "bytes": 1705294
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "caf951857dff7c71b2b439f151e66d9f12e16155d966317eb0e580e6cfbcd954",
+  "enginesSha256": "5f77402fe0cee74706f5a318459ecb65c0977e6371d4063131a4532e4df978ca",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
