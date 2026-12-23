@@ -7953,7 +7953,7 @@ const MT_APP={
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
  /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,enviar}, aditivo). Sem o campo, os
     quatro módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
- celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),enviar:typeof c.enviar==='boolean'?c.enviar:/LIDER|SUP|ADMIN/i.test((p&amp;&amp;p.codigo)||'')}},
+ celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
  /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
  genteCel(D){const at=x=>x&amp;&amp;x.ativo!==false&amp;&amp;x.codigo!=null;
   return{gente:(D.usuarios||[]).filter(at).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||'',p:String(u.perfil||'')})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')),
@@ -8976,6 +8976,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  substituir(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> da troca de código.');$('#fMot').focus();return}
   const novo=(prompt(`O código é imutável: trocar = inativar ${this.cod} e criar o novo com os mesmos dados.\nNovo código:`)||'').trim();if(!novo)return;
   const it=cadItem(this.t,this.cod),n=clone(it);n[kOf(this.t)]=novo;n.ativo=true;delete n.inativadoEm;delete n.substituidoPor;n.substitui=this.cod;
+  if(this.t==='perfis'&amp;&amp;!it.celular)n.celular=MT_APP.celPerfil(it);   /* o padrão de enviar vem do código: o novo leva o que valia no antigo */
   const es=cadValidarItem(this.t,n,Cad.D,{novo:true});if(es.length)return alert(es.join('\n'));
   const F=this.filhosAtivos();
   if(!confirm(`Criar ${novo} com os dados de ${this.cod} e inativar ${this.cod} (substituído por ${novo})?${this.t==='catalogos'?'\nA BOM do catálogo antigo não é copiada: importe a do novo.':''}${this.t==='materiais'?'\nAs BOMs continuam apontando para o código antigo até serem importadas de novo.':''}${F?`\n${this.cod} é pai de: ${F}. Eles continuam apontando para ${this.cod} e passam a mostrar "pai desativado".`:''}`))return;
@@ -68779,14 +68780,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "2db069b17252951d412ddba08df424a8af175fa55cb158dc7c2f077ae5bf64cf",
-      "bytes": 1705068
+      "sha256": "3d91984cca2277e2ec55446a9ba631d9c0a1286dd5f900c9e4336a37f82f4048",
+      "bytes": 1705218
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "24a66d24c4d086ed1b457ea06f6a54d2cc73fd9b7d2a345bd78ba4b7c62b1b4e",
+  "enginesSha256": "404861a006fb212c7142a67a2e9a0387c11cc85f5094d525c52d4aa5304c7e41",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
