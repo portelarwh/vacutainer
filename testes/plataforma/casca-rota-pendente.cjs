@@ -18,6 +18,15 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       await p.evaluate(() => solta()); await ate(() => f.isVisible('.cil-subs'), nome + ': abre a aba pedida'); await p.waitForTimeout(600); assert.equal(await hash(), '#/linha?tab=cil'); assert.ok(await f.isVisible('.cil-subs')); }
     // depois disso o acompanhamento continua valendo, ida e volta. A casca só acompanha depois que o módulo confirma a aba pedida (até 1,8 s, NAV-04)
     await p.waitForTimeout(2500); await f.evaluate(() => ir('form')); await ate(async () => await hash() === '#/linha?tab=form', 'acompanha de novo'); await f.evaluate(() => ir('cil')); await ate(async () => await hash() === '#/linha?tab=cil', 'e volta');
+    // Voltar para uma aba que o módulo tinha aberto por atalho: o endereço dela foi escrito pelo próprio acompanhamento, mas agora é um pedido da pessoa. Em três módulos
+    const R = []; for (const [pg, titulo, mesma] of [['linha', 'Linha 360°'], ['equip', 'Equipamentos'], ['paradas', 'Paradas'], ['linha', 'Linha 360°', 1]]) {   // o último: o clique é na própria aba da casca, de onde o módulo saiu sozinho
+      await p.evaluate(h => { location.hash = h; }, '#/' + pg); const q = await require('./quadro-pronto.cjs')(p, 'Módulo ' + titulo); const [atalho, clique, outra] = (await q.evaluate(() => vacPagina.abas().map(x => x.id))).slice(1, 4); assert.ok(outra, titulo + ': três abas além da primeira');
+      const na = x => q.evaluate(v => vacPagina.info().aba === v, x), vai = x => q.evaluate(v => { vacPagina.ir(v, ''); }, x), end = x => '#/' + pg + '?tab=' + x;
+      await p.waitForTimeout(2500); await vai(atalho); await ate(async () => await hash() === end(atalho), titulo + ': o endereço acompanha o atalho'); const n = await p.evaluate(() => history.length);
+      await p.evaluate(h => { location.hash = h; }, mesma ? '#/' + pg : end(clique)); if (!mesma) await ate(() => na(clique), titulo + ': abre a aba clicada'); await p.waitForTimeout(2500); assert.equal(await p.evaluate(() => history.length), n + 1);
+      await p.evaluate(() => { window.segura = true; history.back(); }); await ate(async () => await hash() === end(atalho), titulo + ': voltou'); await vai(outra); await p.waitForTimeout(2500);
+      const h = await hash(); await p.evaluate(() => solta()); await p.waitForTimeout(2500); R.push([titulo, h === end(atalho), await na(atalho), await hash() === end(atalho)]); }
+    assert.deepEqual(R, R.map(r => [r[0], true, true, true]), 'Voltar para a aba aberta por atalho');
     assert.deepEqual(erros, []); console.log('ok a rota pedida pelo endereço não se perde enquanto a página está ocupada');
   } finally { if (b) await b.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
