@@ -3,7 +3,7 @@
 //  A2. cada horário desligado não lembra; menu com "turno até 14:30"; o registro local (linha-avisos) acompanha;
 //  A3. Passagem: "continua" com o motivo, até 24 h depois da marca; pendente com motivo também; texto do colega sempre escapado;
 //  A4. Indicadores › Equipe: "Ficou aberto no turno" por turno do técnico; sem turno em grupo próprio; sem dado diz que não tem, nunca 0; o arquivo do ADM não leva _continua.
-const assert = require('assert/strict'), { montar, novoReceptor, at, rot } = require('./avisos-base.cjs');
+const assert = require('assert/strict'), { montar, novoReceptor, at, rot, CFGM, PESSOAS } = require('./avisos-base.cjs');
 const ok = m => console.log('ok ' + m), limpo = t => t.replace(/\s+/g, ' ').trim();
 const AB = { 'mm.atend': [at('an1', { ini: '2026-12-14T10:00', fim: '' }), at('pe1', { sit: 'pendente', fim: '', eq: 'EQ2', ini: '2026-12-14T09:00' })] };
 const pula = async (p, ate) => { await p.clock.runFor(ate - await p.evaluate(() => Date.now())); await p.waitForTimeout(150); }, H = h => Date.parse('2026-12-14T' + h + ':00-03:00');
@@ -20,17 +20,24 @@ const local = p => p.evaluate(() => new Promise(ok => { const q = indexedDB.open
     await p.click('#avVer'); await p.locator('#avLista').waitFor(); assert.equal(await p.locator('#avFaixa').count(), 0); assert.equal(await p.locator('[data-avg="fechar"] [data-avi]').count(), 2);
     await p.evaluate(() => VAC_LINHA.voltar()); await p.locator('#avCard').waitFor(); await p.reload(); await p.locator('.mods2').waitFor(); await pula(p, H('14:20')); assert.equal(await p.locator('#avFaixa').count(), 0, 'não repete');
     await T.man(p); await pula(p, H('15:31')); await p.locator('#avFaixa').waitFor(); assert.match(limpo(await p.locator('#avFaixa').innerText()), /Turno terminou: 2 para fechar\./); assert.match(await p.locator('#avCard').innerText(), /Turno terminou às 14:30/, 'o card acompanha o relógio');
-    await p.click('#avFecha'); assert.equal(await p.locator('#avFaixa').count(), 0); assert.deepEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('linha.av.vistos'))).sort()), ['2026-12-14|T1|antes', '2026-12-14|T1|depois']); await p.context().close();
+    await p.click('#avFecha'); assert.equal(await p.locator('#avFaixa').count(), 0); assert.deepEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('linha.av.vistos'))).sort()), ['9002|2026-12-14|T1|antes', '9002|2026-12-14|T1|depois']); await p.context().close();
     p = await T.abrir({ hora: '2026-12-14T14:02', ls: AB }); await p.locator('#avFaixa').waitFor(); await T.foto(p, 'faixa-menu'); await p.click('#avVer'); await p.locator('#avLista').waitFor(); await p.evaluate(() => { const L = JSON.parse(localStorage.getItem('mm.atend')); L.forEach(a => Object.assign(a, { fim: '2026-12-14T14:10', sit: 'concluida' })); localStorage.setItem('mm.atend', JSON.stringify(L)); });
     await pula(p, H('15:40')); assert.equal(await p.locator('#avFaixa').count(), 0, 'tudo fechado: sem segundo lembrete'); await p.context().close();
     // a faixa segue na tela ao trocar de módulo e some quando tudo fecha
     p = await T.abrir({ hora: '2026-12-14T14:02', ls: AB }); await p.locator('#avFaixa').waitFor(); await T.man(p); await p.locator('#avFaixa').waitFor(); await p.evaluate(() => localStorage.setItem('mm.atend', '[]')); await pula(p, H('14:05')); assert.equal(await p.locator('#avFaixa').count(), 0); await p.context().close();
+    // com a lista aberta, a faixa não aparece por cima dela; abrir a lista tira a faixa
+    p = await T.abrir({ hora: '2026-12-14T13:57', ls: AB }); await T.man(p); await p.evaluate(() => VAC_MAN_AVISO.abrir()); await p.locator('#avLista').waitFor(); await pula(p, H('14:03')); assert.equal(await p.locator('#avFaixa').count(), 0); await p.evaluate(() => VAC_LINHA.voltar()); await p.locator('#avCard').waitFor();
+    await pula(p, H('15:31')); await p.locator('#avFaixa').waitFor(); await p.evaluate(() => VAC_MAN_AVISO.abrir()); await p.locator('#avLista').waitFor(); assert.equal(await p.locator('#avFaixa').count(), 0); await p.context().close();
+    // duas pessoas do mesmo turno no mesmo celular: cada uma recebe o seu, uma vez
+    p = await T.abrir({ hora: '2026-12-14T14:02', ls: { 'mm.atend': [...AB['mm.atend'], at('z1', { tecId: '9006', tec: 'Lia', fim: '' })], 'mm.cfg': { ...CFGM, pessoas: [...PESSOAS, { id: '9006', n: 'Lia', t: 'T1' }] } } }); await p.locator('#avFaixa').waitFor(); await p.click('#avFecha');
+    await p.evaluate(() => { localStorage.setItem('mm.tecId', '"9006"'); localStorage.setItem('mm.tec', '"Lia"'); }); await pula(p, H('14:05')); await p.locator('#avFaixa').waitFor(); assert.match(await p.locator('#avFaixa').innerText(), /1 para fechar/); await p.click('#avFecha');
+    await p.evaluate(() => localStorage.setItem('mm.tecId', '"9002"')); await pula(p, H('14:08')); assert.equal(await p.locator('#avFaixa').count(), 0, 'a primeira não recebe de novo'); await p.context().close();
     ok('A1 faixa na hora em qualquer módulo, sem tirar o foco, uma vez por horário; segunda só se ainda houver algo aberto');
 
     // A2
     for (const [man, h1, h2] of [[{ antes: false }, 0, 1], [{ depois: false }, 1, 0], [{ on: false }, 0, 0]]) { p = await T.abrir({ hora: '2026-12-14T13:59', ls: { ...AB, 'linha.avisos': { ev: { man } } } }); await pula(p, H('14:01')); assert.equal(await p.locator('#avFaixa').count(), h1, JSON.stringify(man));
       if (h1) await p.click('#avFecha'); await pula(p, H('15:31')); assert.equal(await p.locator('#avFaixa').count(), h2, JSON.stringify(man)); await p.context().close(); }
-    p = await T.abrir({ hora: '2026-12-14T13:58', ls: { ...AB, 'linha.av.vistos': { '2026-12-14|T1|antes': '2026-12-14T17:00:00.000Z' } } }); const sp = p.locator('[data-m="man"] span'); assert.equal(await sp.innerText(), '2 para fechar'); await pula(p, H('14:01')); assert.equal(await sp.innerText(), '2 para fechar · turno até 14:30');
+    p = await T.abrir({ hora: '2026-12-14T13:58', ls: { ...AB, 'linha.av.vistos': { '9002|2026-12-14|T1|antes': '2026-12-14T17:00:00.000Z' } } }); const sp = p.locator('[data-m="man"] span'); assert.equal(await sp.innerText(), '2 para fechar'); await pula(p, H('14:01')); assert.equal(await sp.innerText(), '2 para fechar · turno até 14:30');
     for (const [w, h] of [[360, 640], [390, 844]]) { await p.setViewportSize({ width: w, height: h }); assert.ok(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'menu sem rolagem ' + w); } await T.foto(p, 'menu-turno'); await pula(p, H('14:31')); assert.equal(await sp.innerText(), '2 para fechar'); await p.context().close();
     p = await T.abrir({ hora: '2026-12-14T14:02', ls: { ...AB, 'mm.tecId': '""', 'mm.tec': '""' } }); await pula(p, H('14:05')); assert.equal(await p.locator('#avFaixa').count(), 0, 'sem ID não avisa'); const sem = await local(p); assert.equal(sem.fechar, null); assert.equal(sem.porId, ''); await p.context().close();
     ok('A2 cada horário com liga e desliga próprio; menu com o fim do turno e sem rolagem; registro local; sem ID não avisa nem vira zero');

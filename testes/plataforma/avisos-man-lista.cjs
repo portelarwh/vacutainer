@@ -11,6 +11,8 @@ const ATS = [at('an1', { ini: '2026-12-14T10:00', fim: '' }), at('pe1', { sit: '
 const DOIS = [ATS[0], ATS[1]], base = { 'mm.atend': ATS, 'mm.rotinas': [rot('r1')] };
 (async () => {
   const T = await montar();
+  // o lembrete em faixa já visto: ele cobre o alto da tela e tem teste próprio (avisos-man-app)
+  const abre0 = T.abrir, VISTOS = Object.fromEntries(['14', '15'].flatMap(d => ['antes', 'depois'].map(h => [`9002|2026-12-${d}|T1|${h}`, '2026-12-14T17:00:00.000Z']))); T.abrir = o => abre0({ ...o, ls: { 'linha.av.vistos': VISTOS, ...o.ls } });
   try {
     // L1
     let p = await T.abrir({ ls: base }); await T.man(p); const card = p.locator('#avCard'); await card.waitFor();
@@ -55,6 +57,13 @@ const DOIS = [ATS[0], ATS[1]], base = { 'mm.atend': ATS, 'mm.rotinas': [rot('r1'
     p = await T.abrir({ hora: '2026-12-15T14:05', ls: { 'mm.atend': [ATS[0]], 'mm.continua': { an1: { dia: '2026-12-14', turno: 'T1', motivo: 'peca', txt: '', porId: '9002', em: '2026-12-14T17:05:00.000Z' }, velho: { dia: '2026-12-01', turno: 'T1', motivo: 'peca', txt: '', porId: '9002', em: '2026-12-01T17:05:00.000Z' } } } });
     await T.man(p); await p.evaluate(() => VAC_MAN_AVISO.abrir()); await p.locator('#avLista').waitFor(); assert.deepEqual(await ids2(p, 'antes'), ['an1'], 'a marca de ontem não vale hoje');
     await p.click('[data-avi="an1"] [data-avc]'); await p.click('[data-avm="turno"]'); await p.click('#avSim'); assert.deepEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mm.continua')))), ['an1'], 'some depois de 7 dias'); await p.context().close();
+    // só restam itens que continuam: linha discreta no Início, sem cor de alerta, que leva à lista e ao Desfazer
+    p = await T.abrir({ ls: { 'mm.atend': DOIS } }); await T.man(p); assert.equal(await p.locator('#avCont').count(), 0); await p.click('#avCard');
+    for (const id of ['an1', 'pe1']) { await p.click(`[data-avi="${id}"] [data-avc]`); await p.click('[data-avm="peca"]'); await p.click('#avSim'); await p.locator(`[data-avg="continua"] [data-avi="${id}"]`).waitFor(); if (id === 'an1') { await p.evaluate(() => VAC_LINHA.voltar()); await p.locator('#avCard').waitFor(); assert.equal(await p.locator('#avCont').count(), 0, 'com card, sem a linha'); await p.click('#avCard'); } }
+    await p.evaluate(() => VAC_LINHA.voltar()); await p.locator('#avCont').waitFor(); assert.equal(await p.locator('#avCard').count(), 0); assert.equal(limpo(await p.locator('#avCont').innerText()), '2 continuam no próximo turno · ver'); assert.deepEqual(await T.medir(p, '#avBox'), { lat: 0, baixos: [], corta: [] });
+    const cores = await p.evaluate(() => { const v = n => { const i = document.createElement('i'); i.style.color = `var(${n})`; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; }, c = getComputedStyle(document.querySelector('#avCont')); return { usa: [c.color, c.borderTopColor], alerta: [v('--warn'), v('--crit')] }; }); assert.ok(!cores.usa.some(c => cores.alerta.includes(c)), JSON.stringify(cores));
+    await T.foto(p, 'continua-inicio'); await p.click('#avCont'); await p.click('[data-avi="an1"] [data-avd]'); await p.click('[data-avi="pe1"] [data-avd]'); await p.waitForFunction(() => !document.querySelector('[data-avg="continua"]')); await p.evaluate(() => VAC_LINHA.voltar()); await p.locator('#avCard').waitFor(); assert.equal(await p.locator('#avCont').count(), 0); await p.context().close();
+    p = await T.abrir({ ls: { 'mm.atend': [at('m1', { sit: 'pendente', fim: '', motivoPend: 'terceiro' })] } }); await T.man(p); assert.equal(limpo(await p.locator('#avCont').innerText()), '1 continua no próximo turno · ver', 'pendente com motivo vale como continua'); await p.context().close();
     ok('L3 Continua: motivo, texto até 60, sai da contagem, Desfazer, só naquele turno; atendimento, pacote e menu iguais');
 
     // L4

@@ -127,6 +127,7 @@ Pedido do responsável (23/12/2026): "A ideia seria para os técnicos um aviso q
 
 - **Quando:** 30 min antes do fim do turno e 1 h depois. Só se ainda houver algo aberto. No máximo 2 por turno. O segundo só sai se o que ficou aberto não foi resolvido.
 - **Liga e desliga por horário:** o de antes e o de depois se desligam em separado; desligar um não muda o outro.
+- **Uma vez por pessoa e horário:** o lembrete dentro do app guarda quem já viu (ID, dia, turno e horário). Dois técnicos do mesmo turno no mesmo celular recebem cada um o seu.
 - **Para quem:** só o próprio técnico, pelo ID. Item sem ID de técnico não gera aviso externo e aparece no app.
 
 **O que conta**
@@ -168,7 +169,7 @@ O atendimento aberto chega ao Drive cerca de 3 s depois de gravado, com o app ab
 **"Continua no próximo turno"**
 
 - Motivo da lista (Aguardando peça, Parada da linha, Terceiro, Passado ao próximo turno, Outro) e texto opcional de até 60 letras.
-- Tira o item deste aviso e vale só para aquele turno. Desfazer volta o item. O item continua aberto e continua no "N para fechar" do menu.
+- Tira o item deste aviso e vale só para aquele turno. Desfazer volta o item. Quando só resta o que continua, o Início da Manutenção mostra uma linha discreta, "N continua no próximo turno · ver", sem cor de alerta, que abre a lista. O item continua aberto e continua no "N para fechar" do menu.
 - Fica à parte do atendimento (`mm.continua`), então não muda situação, tempos, data de edição nem o pacote enviado à plataforma. Ao Drive vai como `_continua`, só no item da equipe.
 - Aparece no card da equipe na Manutenção com o selo "continua" e o motivo. Hoje esse card (a Passagem de turno, com o título "Últimos atendimentos da equipe · 24 h") corta o que começou há mais de 24 h; o marcado fica visível por 24 h a partir da marcação.
 - **Limite:** o motivo vai para a pasta da equipe, que o token de leitura lê, como as observações de hoje.

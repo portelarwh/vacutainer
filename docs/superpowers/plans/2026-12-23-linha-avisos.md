@@ -131,7 +131,7 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 - [ ] Teste vermelho em 390x844, relógio em 2026-12-14 14:05 e turno T1: card "Turno termina às 14:30" com "2 para fechar · 1 com dado faltando · rotina aberta"; toque abre `#falta`; cada item tem Completar ou Retomar e abre `#at/<id>`; rotina abre a tela dela; "De turnos anteriores" em grupo próprio; Voltar retorna ao Início.
 - [ ] Às 13:50 não há card. Às 15:35 há, com "Turno terminou às 14:30". Sem turno no cadastro, a lista existe e o card não cita horário. Sem nada aberto, não há card.
 - [ ] Continua: exige motivo; com Outro, exige texto; 61 letras não entram; o item sai da contagem, aparece em "Continua no próximo turno" com Desfazer, e o menu ainda diz "2 para fechar".
-- [ ] Pendente com motivo registrado: fora da contagem, em grupo próprio com o motivo, sem botão Continua, e visível na Passagem de turno; o atendimento não muda. Pendente sem motivo conta.
+- [ ] Pendente com motivo registrado: fora da contagem, em grupo próprio com o motivo, sem botão Continua, e visível na Passagem de turno; sem o card, o Início mostra "N continua no próximo turno · ver", sem cor de alerta, que abre `#falta`; o atendimento não muda. Pendente sem motivo conta.
 - [ ] Prova de não interferência: guardar antes e depois da marcação o texto de `mm.atend` e de `MM.pacote(a)`; `assert.equal(depois, antes)` nos dois. O item enviado ao receptor simulado muda só por `_continua`, com o mesmo `editadoEm`, e o receptor responde sem `antigo`.
 - [ ] Duas abas: marcar em uma não apaga a marca da outra (reler `mm.continua` antes de gravar).
 - [ ] Implementar. Rodar `avisos-man-lista`, `linha-abertas`, `man-fluxo`, `man-celular`, `bk-celular`. Commit.
@@ -141,7 +141,7 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 **Files:** Modify `celular/linha` (relógio e texto do botão Manutenção), `celular/manutencao` (`ptSel`, `ptItens`, `ptFicha`), `celular/gestao` (aba Equipe). Create `testes/plataforma/avisos-man-app.cjs`; registrar.
 
 **Interfaces:**
-- Produces `AVISO` em `celular/linha`: relógio próprio na janela, de 60 s, que não depende de `bkAtivo()`; `AVISO.resumo()`; `localStorage['linha.av.vistos'] = {[dia|turno|h]:em}` para lembrar uma vez por horário.
+- Produces `AVISO` em `celular/linha`: relógio próprio na janela, de 60 s, que não depende de `bkAtivo()`; `AVISO.resumo()`; `localStorage['linha.av.vistos'] = {[porId|dia|turno|h]:em}` para lembrar uma vez por pessoa e horário (o `porId` primeiro: dois técnicos do mesmo turno no mesmo celular recebem cada um o seu). Com a lista aberta, a faixa não aparece por cima dela.
 - O relógio também atualiza o resumo no IndexedDB `linha-avisos`, loja `local`, registro `man`: `{porId, dia, turno, ini, fim, fechar, falta, rotina, em}`. É o que a Task 8 lê.
 
 - [ ] Teste vermelho: com o app aberto em qualquer módulo, às 14:00 aparece uma faixa com o texto e "Ver lista"; não rouba o foco de campo em digitação; não reaparece ao recarregar; às 15:30 aparece a segunda, só se ainda houver algo aberto; fechado tudo às 15:00, nada às 15:30.
@@ -223,7 +223,7 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 **Files:** Modify `scripts/celular-site.mjs` (texto do `sw.js`), `celular/linha`, `celular/manutencao`. Create `testes/plataforma/avisos-sw.cjs` (com `chromium.launch({channel:'chromium'})`); registrar.
 
 **Interfaces:**
-- `push`: dentro de um só `waitUntil`, lê `linha-avisos` (`local/man`, `inscricao`, `vistos`), consulta `avisoNovos` com `AbortSignal.timeout(3000)` e mostra **sempre** ao menos uma notificação: `tag` = chave do evento, `data:{rota}`.
+- `push`: dentro de um só `waitUntil`, lê `linha-avisos` (`local/man`, `inscricao`, `vistos`, com a mesma chave `porId|dia|turno|h` do app), consulta `avisoNovos` com `AbortSignal.timeout(3000)` e mostra **sempre** ao menos uma notificação: `tag` = chave do evento, `data:{rota}`.
 - Ordem do texto: mensagens novas; se for `man` e o resumo local for deste turno, os números locais; sem resposta e com resumo local aberto no horário, os números locais; senão, "Há novidade no Linha.".
 - `notificationclick`: com janela aberta, `focus()` e `postMessage({av:'man'})`; sem janela, `openWindow('./?av=man')`.
 - Menu: lê `?av=`, tira o parâmetro com `history.replaceState` **antes** de `NAV.url()`, grava `linha.ir='man'` e `linha.tela='falta'`. Só aceita `man`, `chk` e `ges`.

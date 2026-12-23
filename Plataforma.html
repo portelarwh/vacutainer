@@ -63661,10 +63661,12 @@ function ligInicio(){comum();avLiga();ptCarregar();{const nf=$('#novoFora');if(n
 const avR=()=>{try{const A=window.VAC_AVISO;return A?A.resumo():null}catch(e){return null}};
 const AVG=[['fechar','Para fechar'],['falta','Com dado faltando'],['rotina','Rotina'],['antes','De turnos anteriores'],['continua','Continua no próximo turno'],['motivo','Pendente com motivo registrado'],['semId','Sem técnico identificado']];
 const avQuando=r=>{const f=r.janela.fim;return(f.slice(0,10)===hojeIso()?'':'em '+f.slice(8,10)+'/'+f.slice(5,7)+' ')+'às '+f.slice(11)};
-function avCard(){const r=avR();if(!r||!r.fase)return'';const t=r.fase==='sem'?'Confira antes de sair':(r.fase==='antes'?'Turno termina ':'Turno terminou ')+avQuando(r);
+/* sem o card, o que continua no próximo turno (marca ou motivo já registrado) fica numa linha discreta: é o caminho para a lista e para o Desfazer */
+function avCont(r){const n=r?r.grupos.continua.length+r.grupos.motivo.length:0;return n?`<button type="button" class="btn blk" id="avCont" style="font-size:15px;font-weight:600;color:var(--mut)">${n} ${n>1?'continuam':'continua'} no próximo turno · ver</button>`:''}
+function avCard(){const r=avR();if(!r||!r.fase)return avCont(r);const t=r.fase==='sem'?'Confira antes de sair':(r.fase==='antes'?'Turno termina ':'Turno terminou ')+avQuando(r);
  return`<button type="button" class="card avcard" id="avCard"><b>${esc(t)}</b><span>${esc(window.VAC_AVISOS_REGRAS.partes(r.dados).join(' · '))}</span><i aria-hidden="true">›</i></button>`}
 const avBox=()=>{const h=avCard();return`<div id="avBox"${h?'':' hidden'}>${h}</div>`};
-function avLiga(){const c=$('#avCard');if(c)c.onclick=()=>ir('falta')}
+function avLiga(){const c=$('#avCard')||$('#avCont');if(c)c.onclick=()=>ir('falta')}
 function avItem(x,g){const de=x.ini||x.criadaEm,q=de?brh(de):'',ok=g!=='semId'&amp;&amp;g!=='continua'&amp;&amp;g!=='motivo';let nome,txt;
  if(x.k==='rt'){const r=ROT.find(y=>String(y.id)===x.id);nome='Rotina de '+x.d.slice(8,10)+'/'+x.d.slice(5,7);txt=(r?rotHm((r.linhas||[]).reduce((s,l)=>s+(+l.min||0),0))+' · ':'')+'não fechada';
   return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(nome)}</b><span>${esc(txt)}</span></div><div class="avb"><button type="button" class="pdret" data-avab="rt">Abrir rotina</button></div></div>`}
@@ -63675,7 +63677,7 @@ let AV_J=null;
 function vFalta(){const r=avR();if(!r)return vInicio();AV_J=r.janela;const X=new Map(r.itens.map(x=>[x.k+x.id,x])),de=id=>X.get('mm'+id)||X.get('rt'+id),
   H=AVG.map(([g,t])=>{const L=(r.grupos[g]||[]).map(id=>g==='rotina'?X.get('rt'+id):de(id)).filter(Boolean).map(x=>avItem(x,g)).join('');return L?`<section class="card" data-avg="${g}"><h2>${t}</h2>${L}</section>`:''}).join('');
  return topo('Falta fechar',r.janela?'Turno '+(r.fase==='depois'||r.agora>=r.janela.fim?'terminou ':'termina ')+avQuando(r):'','<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main id="avLista">${r.janela?'':`<p class="small muted">${r.eu?'Você está sem turno no cadastro: a lista não tem horário.':'Escolha quem usa este celular para ver o que é seu.'}</p>`}${H||'<div class="card">Nada para fechar.</div>'}</main>`}
-function ligFalta(){if(!avR())return ligInicio();comum();const de=b=>b.closest('[data-avi]').dataset.avi;
+function ligFalta(){if(!avR())return ligInicio();comum();window.VAC_AVISO.tirar();const de=b=>b.closest('[data-avi]').dataset.avi;
  $$('[data-avab]').forEach(b=>b.onclick=()=>{const id=de(b);if(b.dataset.avab==='mm')return ir('at/'+id);
   const r=ROT.find(x=>String(x.id)===id);if(!r||rotAchar(r.data)!==r)return toast('Esta rotina está em nome de outra pessoa neste celular.');ROTD=r.data;ir('rot')});
  $$('[data-avc]').forEach(b=>b.onclick=()=>avFolha(de(b)));
@@ -65903,7 +65905,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    const dados={fechar:grupos.fechar.length,falta:grupos.falta.length,rotina:grupos.rotina.length},ha=dados.fechar+dados.falta+dados.rotina>0,h=!janela?'sem':agora<janela.fim?'antes':'depois',
     ja=h!=='antes'||agora>=(R.horarios(janela,{...man,on:true,antes:true})[0]||{}).de,fase=ha&amp;&amp;man.on!==false&amp;&amp;ja&amp;&amp;(h==='sem'||man[h]!==false)?h:'';
    return{agora,eu,man,janela,itens,grupos,dados,fase}},
-  /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por horário (linha.av.vistos) */
+  /* lembrete dentro do app: relógio próprio na janela, de 60 em 60 s, com qualquer módulo aberto e sem depender do backup. Uma vez por pessoa e horário: linha.av.vistos = {[ID|dia|turno|horário]:em} */
   VIS:'linha.av.vistos',vez:null,
   ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);window.removeEventListener('visibilitychange',a.vis)}const vai=()=>{try{this.tick()}catch(e){}},vis=()=>{if(document.visibilityState==='visible')vai()};
    window.__avGat={vis,t:setInterval(vai,60000),j:setTimeout(vai,800)};window.addEventListener('visibilitychange',vis);if(this.vez)this.faixa();
@@ -65914,9 +65916,10 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
    const ha=r.dados.fechar+r.dados.falta+r.dados.rotina>0;if(this.vez&amp;&amp;!ha)this.tirar();
    if(document.visibilityState!=='visible'||!M.man||!PERF.ve('man'))return;
-   const V=lerLS(this.VIS,null),v=V&amp;&amp;typeof V==='object'?V:{},pre=r.janela?r.janela.dia+'|'+r.janela.turno+'|':'',d=this.regras().decide({janela:r.janela,man:r.man,agora:r.agora,abertos:r.grupos,contato:null,enviados:Object.keys(v).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length))});
+   const V=lerLS(this.VIS,null),v=V&amp;&amp;typeof V==='object'?V:{},pre=r.janela?r.eu+'|'+r.janela.dia+'|'+r.janela.turno+'|':'',d=this.regras().decide({janela:r.janela,man:r.man,agora:r.agora,abertos:r.grupos,contato:null,enviados:Object.keys(v).filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length))});
    if(!d.enviar)return;const lim=Date.now()-7*864e5,n={};for(const k in v)if(Date.parse(v[k])>=lim)n[k]=v[k];n[pre+d.h]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}
-   this.vez=this.regras().texto('man',{h:d.h,...r.dados}).corpo;this.faixa()},
+   /* quem está com a lista aberta já está vendo o que falta */
+   if(document.getElementById("avLista"))return;this.vez=this.regras().texto('man',{h:d.h,...r.dados}).corpo;this.faixa()},
   tirar(){this.vez=null;const f=document.getElementById('avFaixa');if(f)f.remove()},
   /* a faixa não é folha nem tira o foco de quem está digitando; fica até tocar, ou até fechar tudo. No menu vai embaixo, para não cobrir os módulos */
   faixa(){const v=document.getElementById('avFaixa');if(v)v.remove();const d=document.createElement('div'),b=document.getElementById('vacBar'),bt='min-height:48px;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';d.id='avFaixa';d.setAttribute('role','status');
