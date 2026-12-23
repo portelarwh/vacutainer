@@ -34,7 +34,7 @@ function plataforma(equip, pts, id, zoom = 1) {
 function pacote(equip, pts) {
   const vacMapa = vm.runInNewContext(MAPA_SRC[0] + ';vacMapa', {}), arv = vm.runInNewContext(ARV_SRC[0] + ';vacArvore', {})(equip), tem = new Set(equip.map(e => e.codigo));
   return {arv: equip.map(e => ({c: e.codigo, n: e.nome, ...(arv.pai(e.codigo) && tem.has(arv.pai(e.codigo)) ? {p: arv.pai(e.codigo)} : {})})),
-    pontos: pts.map(p => ({id: p.id, n: p.id, nome: '', x: p.x, y: p.y, eqs: p.equipamentos, niv: vacMapa.nivelPonto(p.equipamentos, arv), ...(p.pol ? {pol: p.pol} : {})}))};
+    pontos: pts.map(p => ({id: p.id, n: p.id, nome: '', x: p.x, y: p.y, eqs: p.equipamentos, niv: vacMapa.nivelPonto(p.equipamentos, arv), ...(vacMapa.vertices(p.pol).length >= 3 ? {pol: p.pol} : {})}))};   /* pol só com 3 ou mais vértices, como o MapaEnv.pacote (lerVertices) */
 }
 const eq = (codigo, pai) => ({codigo, nome: 'Fictício ' + codigo, ativo: true, ...(pai ? {pai} : {})});
 /* os mapas dos testes de navegador: K1–K8 (5 pontos) e K9 (filhos de nível 3 e 4 sob contornos grandes) */
@@ -97,12 +97,20 @@ test('as funções não dependem de this (como no vacMapa)', () => {
 test('foco e contorno: zoom e centro iguais aos da Linha 360° (enquadrarPonto, a partir de k = 1 e de outros zooms)', () => {
   const c = celular();
   for (const [nome, {equip, pts}] of Object.entries(CASOS)) {
-    const P = pacote(equip, pts), arv = c.cadArv(P);
+    const P = pacote(equip, pts), arv = c.cadArv(P), vm3 = vm.runInNewContext(MAPA_SRC[0] + ';vacMapa', {});
+    /* contorno com menos de 3 vértices não vai no pacote: a paridade é com a Linha 360° sem esse contorno (o que o celular de fato recebe) */
+    const enviados = pts.map(p => vm3.vertices(p.pol).length >= 3 ? p : (({pol, ...r}) => r)(p));
     for (const p of pts) for (const k of [1, 2, 5.5]) {
       const cel = c.cadEnquadra(P.pontos.find(q => q.id === p.id), k, P.pontos, arv);
-      assert.deepEqual(j(cel), plataforma(equip, pts, p.id, k), nome + ' ponto ' + p.id + ' de k ' + k);
+      assert.deepEqual(j(cel), plataforma(equip, enviados, p.id, k), nome + ' ponto ' + p.id + ' de k ' + k);
     }
   }
+  /* N2 (Task 6): o sujo 'b' tem contorno de 2 vértices. O pacote não leva o pol, e o celular enquadra o pino; a Linha 360° enquadra a caixa
+     desses 2 vértices, que ela também não desenha (contornoHtml pede 3). Diferença só em dado sujo, registrada aqui para não passar calada. */
+  const S = pacote(CASOS.sujo.equip, CASOS.sujo.pts), sb = S.pontos.find(q => q.id === 'b');
+  assert.equal('pol' in sb, false, 'contorno de 2 vértices não vai no pacote');
+  assert.deepEqual(j(c.cadEnquadra(sb, 1, S.pontos, c.cadArv(S))), {z: 3, x: 10, y: 90}, 'celular: enquadra o pino');
+  assert.deepEqual(plataforma(CASOS.sujo.equip, CASOS.sujo.pts, 'b', 1), {z: 6, x: 1.5, y: 1.5}, 'Linha 360°: enquadra a caixa dos 2 vértices');
   const P = pacote(CASOS.k9.equip, CASOS.k9.pts), arv = c.cadArv(P), z = id => c.cadEnquadra(P.pontos.find(q => q.id === id), 1, P.pontos, arv).z;
   assert.equal(z('1'), 3, 'área (nível 1) com filhos de nível 3 com pino: aproxima até o nível 3');
   assert.equal(z('2'), 5, 'nível 3 com filho de nível 4 com pino: aproxima até o nível 4 (500 %)');

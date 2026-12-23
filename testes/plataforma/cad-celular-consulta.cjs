@@ -6,7 +6,7 @@
 //  C3 o filtro Sem local lista só quem não tem ponto nem ancestral com ponto;
 //  C4 arv com ciclo (A→B→A) e com pai ausente: os nós ficam na raiz (cadArv) e a tela abre em menos de 1 s;
 //  C5 código em eqs de um ponto que não está na arv aparece como "fora do cadastro enviado"; nome com <img onerror> aparece como texto;
-//  C6 mapa sem arv: "A árvore ainda não chegou…" e a lista por ponto com os códigos, sem nenhum "0";
+//  C6 mapa sem arv: "A árvore ainda não chegou… (plataforma <VERSION> ou mais nova)." e a lista por ponto com os códigos, sem nenhum "0";
 //  C7 313 equipamentos em 4 níveis: abrir, buscar e abrir a ficha em menos de 1 s cada; 360×640 com a DejaVu sem rolagem lateral, alvos ≥ 44 px;
 //  C8 sem linha.mapa: "Os pontos do mapa ainda não chegaram…"; nenhum botão de editar, arrastar ou enviar; o módulo não grava nada e não chama a rede;
 //  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu;
@@ -145,7 +145,10 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
 
     // C6 · mapa sem arv
     { const p = await celular({ mapa: MAPA({}) });
-      assert.equal(await p.locator('#cadSemArv').innerText().then(t => /A árvore ainda não chegou\. O ADM envia o mapa de novo pela Linha 360°\./.test(t)), true);
+      /* Task 6: o aviso diz a partir de qual plataforma o mapa leva a árvore: a versão da Novidade que trouxe o módulo Cadastro (scripts/renumerar-versao.mjs troca as duas juntas) */
+      const VER = (H.text('motor/portal').match(/\{v:'([^']+)',d:'[^']+',itens:\[\s*\['novo','Linha [\d.]+, celular: novo módulo Cadastro/) || [])[1];
+      assert.ok(VER, 'Novidade do módulo Cadastro'); const aviso = await p.locator('#cadSemArv').innerText();
+      assert.ok(aviso.includes('A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360° (plataforma ' + VER + ' ou mais nova).'), 'aviso com a plataforma ' + VER + ': ' + aviso);
       const L = p.locator('#cadPontos'); assert.match(await L.innerText(), /Ponto 1 · Envase fictício[\s\S]*EQ01[\s\S]*Ponto 2 · Inspeção fictícia[\s\S]*EQ03[\s\S]*XX9/);
       assert.doesNotMatch(await p.locator('#k').innerText(), /\b0 equipamento|sem local|nenhum equipamento cadastrado/i, 'sem árvore nunca vira zero nem sem local');
       assert.doesNotMatch(await L.innerText(), /fora do cadastro/, 'sem árvore não há cadastro para comparar');

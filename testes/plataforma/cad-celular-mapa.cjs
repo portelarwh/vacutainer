@@ -5,7 +5,7 @@
 //  K3 tocar no contorno do EQ01 enquadra (o zoom sobe e o centro fica na caixa); a pinça vai de 1 a 6; arrastar move o mapa e não abre folha;
 //  K4 tocar no pino abre a folha com os nomes da árvore; "Ver na árvore" abre #eq=;
 //  K5 sem planta: a mensagem diz o motivo (VAC_LINHA_PLANTA_ESTADO) e a árvore continua; sem internet e com a planta guardada, o mapa abre;
-//  K6 o Voltar do Android fecha a folha, depois o mapa, depois a ficha;
+//  K6 o Voltar do Android fecha a folha, depois o mapa, depois a ficha; Escape fecha o mapa mesmo depois de tocar no fundo da planta (foco no body);
 //  K7 nenhum pedido externo; o módulo não grava nada; 360×640 com a DejaVu sem corte nem rolagem lateral, alvos ≥ 44 px; 313 equipamentos e 40 contornos: o mapa abre em menos de 1 s;
 //  K8 dentro do Linha (celular-site --arquivo), com o VAC_LINHA_PLANTA de verdade: sem planta e sem Drive, o motivo; com a planta guardada no aparelho, o mapa abre
 //     sem internet, e o Voltar fecha o mapa, a ficha, a lista e volta ao menu;
@@ -180,8 +180,11 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'cadMapaBt', 'ao fechar, o foco volta ao botão que abriu o mapa');
       await p.evaluate(() => { location.hash = '#eq=EQ03'; }); await p.locator('#cadFicha').waitFor(); await p.click('#cadVerMapa'); await mapaPronto(p);
       assert.equal(await p.evaluate(() => [...document.body.children].filter(e => e.id !== 'cadMapa' && !e.inert).map(e => e.id || e.tagName)).then(L => L.filter(t => t !== 'SCRIPT')).then(L => L.length), 0, 'atrás do mapa nada recebe o teclado');
-      await p.keyboard.press('Escape'); await p.locator('#cadMapa').waitFor({ state: 'detached' });
-      assert.equal(await p.evaluate(() => location.hash), '#eq=EQ03', 'Escape é o mesmo que Voltar');
+      /* N1 (Task 6): tocar no fundo da planta tira o foco do ✕ (vai para o body); o Escape continua fechando o mapa */
+      const vb = await p.locator('#cadMapaV').boundingBox(); await p.mouse.click(vb.x + 4, vb.y + vb.height - 4);
+      assert.ok(await p.evaluate(() => !document.getElementById('cadMapaX').contains(document.activeElement)), 'o toque no fundo tira o foco do ✕');
+      await p.keyboard.press('Escape'); await p.locator('#cadMapa').waitFor({ state: 'detached', timeout: 3000 });
+      assert.equal(await p.evaluate(() => location.hash), '#eq=EQ03', 'Escape é o mesmo que Voltar, mesmo depois de tocar na planta');
       assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'cadVerMapa', 'o foco volta ao Ver no mapa');
       await semGravar(p, 'K6'); await p.context().close();
       ok('K6 o Voltar do Android fecha a folha (o mapa fica no mesmo zoom), depois o mapa, depois a ficha; ✕ e Escape são o mesmo que Voltar; o foco volta ao botão'); }
