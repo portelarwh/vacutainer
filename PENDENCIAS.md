@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.184 e Linha 2.47.0 (23/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
+**Versão atual (main):** plataforma 3.2.187 e Linha 2.48.0 (23/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -25,6 +25,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.180 | Waste 3.1.13: só a leitura mais nova vale, item que saiu da base não é auditado e tipo de item segue o cadastro (WASTE-LEITURA, WASTE-ITEM, WASTE-TIPOS; [checklist](homologacao/Homologacao-3.2.180.html)) | Em revisão |
 | 3.2.183 | Administração: pasta que recusa a leitura trava a edição, configuração em gravação pede confirmação antes de sair e troca de pasta sempre conecta a página nova; texto não salvo continua no campo na virada do dia (ABRE-OUTROS e VIRA-DIGITA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.183.html)) | Em revisão |
 | 3.2.184 | Árvore de equipamentos, entrega 4: ficha do equipamento › Mapa, com Equipamentos 3.10.0 e Linha 360° 3.17.0 (EQ-ARV-04 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.184.html)) | Pronta, em revisão |
+| 3.2.187 | Módulos por perfil: registro aberto num módulo escondido tem Abrir para concluir, e conflito do quadro "No celular" escolhido por caixa, com Linha 2.48.0 (CEL-PERFIL em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.187.html)) | Pronta, em revisão |
 | Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -329,7 +330,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 
 | ID | Estado | O que é e o que falta | Responsável |
 |---|---|---|---|
-| CEL-PERFIL | Pendente de teste (plataforma 3.2.181, Linha 2.47.0) | **O que é:** cada celular mostra só os módulos do perfil de quem o usa ([CELULAR/LEIAME.md](CELULAR/LEIAME.md) › Módulos por perfil). **Falta:** criar o perfil Operador II (código com `OPER`), marcar os módulos de cada perfil, mandar o cadastro e conferir em celulares reais, Android e iPhone. | Responsável |
+| CEL-PERFIL | Pendente de teste (plataforma 3.2.187, Linha 2.48.0) | **O que é:** cada celular mostra só os módulos do perfil de quem o usa ([CELULAR/LEIAME.md](CELULAR/LEIAME.md) › Módulos por perfil). **Falta:** criar o perfil Operador II (código com `OPER`), marcar os módulos de cada perfil, mandar o cadastro e conferir em celulares reais, Android e iPhone. | Responsável |
 | H03 | Pendente de teste | **O que é:** conferir com dados reais as telas de uso diário. **Falta:** testar a área dos usuários, as bases da pasta, criar ação a partir de Paradas, configuração e corte do gel, scrap no turno e Resumo do dia. | Liderança e operação |
 | H04 | Pendente de teste | **O que é:** conferir os fluxos de abertura e fechamento com dados reais. **Falta:** testar a primeira conexão e a sincronização do cadastro, fechar e reabrir turno e dia, turno não produtivo habilitado pontualmente e produção fora do turno. | Operação e PCP |
 | H05 | Pendente de teste | **O que é:** conferir as saídas impressas e por e-mail. **Falta:** testar impressora, PDF, SQDCP em uma A4 paisagem e as imagens no Outlook desktop e web. | Usuários dos relatórios |
