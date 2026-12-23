@@ -145,7 +145,7 @@ const ok = m => console.log('ok ' + m);
 
     // C8) "Arquivar e limpar" só apaga as fotos dos itens que de fato saem
     const K = '20261202-ADM-11-st90', L = '20261202-ADM-12-uv12';
-    for (const id of [K, L]) { await abrir([arqJson(prop(id, nomes())), ...nomes().map(n => arqJpg(n))]); await adm.evaluate(k => vacCelCaixa.marcar(k, 'gravado', { em: '2026-10-01T10:00:00.000Z' }), 'linha-cadastro-proposta:' + id); }
+    for (const id of [K, L]) { await abrir([arqJson(prop(id, nomes())), ...nomes().map(n => arqJpg(n))]); await adm.evaluate(k => vacCelCaixa.marcar(k, 'gravado', { em: '2026-10-01T10:00:00.000Z', arquivado: { em: '2026-10-01T11:00:00.000Z', porId: '9099' } }), 'linha-cadastro-proposta:' + id); }
     await adm.evaluate(() => { ImpCel.msg = ''; App.render(); });
     const [dl] = await Promise.all([page.waitForEvent('download'), adm.click('#icLimpar')]), copia = fs.readFileSync(await dl.path());
     await adm.evaluate(k => vacCelCaixa.marcar(k, 'gravado', { ref: 'mudou depois da cópia' }), 'linha-cadastro-proposta:' + L);
@@ -170,6 +170,42 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(await guardadas(F), [nomes()[0], nomes()[2]].sort());
     assert.match(I.oque, /faltam 1/);
     ok('C5 cota cheia: mensagem clara e "faltam" correto');
+    await zerar();
+
+    // C10) aprovada na Linha 360° e ainda não arquivada: as fotos só saem pelo "Arquivar e limpar" de lá, que confere cada uma
+    const P1 = '20261001-ADM-1-ap01', P2 = '20261001-ADM-2-ar02', P3 = '20261001-ADM-3-pe03';
+    for (const id of [P1, P2, P3]) await abrir([arqJson(prop(id, nomes())), ...nomes().map(n => arqJpg(n))].slice(0, 1));
+    for (const id of [P1, P2, P3]) for (const n of nomes()) await adm.evaluate(async ([id, n, b64]) => vacCelCaixa.foto(id, n, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' })), [id, n, jpg.toString('base64')]);
+    // como a Linha 360° deixa o item (gravado) e como o "Arquivar e limpar" o marca (arquivado); P3 só tem o passo 1
+    await adm.evaluate(([a, b, c]) => { const K = id => 'linha-cadastro-proposta:' + id, em = '2026-10-01T10:00:00.000Z';
+      vacCelCaixa.gravado(K(a), 3, null, 'Linha 360°'); vacCelCaixa.marcar(K(a), 'gravado', { em });
+      vacCelCaixa.gravado(K(b), 3, null, 'Linha 360°'); vacCelCaixa.marcar(K(b), 'gravado', { em, arquivado: { em, porId: '9099' } });
+      vacCelCaixa.marcar(K(c), 'pendente', { passo1: { em } }); ImpCel.msg = ''; App.render(); }, [P1, P2, P3]);
+    const chaves = () => adm.evaluate(() => vacCelCaixa.lista().map(i => i.p.id).sort());
+    const baixou = new Promise(r => page.once('download', r)); await adm.click('#icLimpar'); const c8 = fs.readFileSync(await (await baixou).path());
+    assert.deepEqual(JSON.parse(c8).itens.map(i => i.p.id), [P2], 'a cópia leva só a arquivada');
+    assert.match(await adm.locator('#icRes').innerText(), /1 proposta\(s\) de cadastro[\s\S]*aprovadas e ainda não arquivadas na Linha 360°/);
+    await adm.setInputFiles('#icConfere', { name: 'arquivo-caixa.json', mimeType: 'application/json', buffer: c8 });
+    await adm.waitForFunction(() => vacCelCaixa.lista().length === 2);
+    await adm.waitForFunction(async id => !(await vacCelArq.nomes(id)).length, P2);
+    assert.deepEqual(await chaves(), [P1, P3]); assert.deepEqual(await guardadas(P1), nomes().sort());
+    assert.match(await adm.locator('#icRes').innerText(), /aprovadas e ainda não arquivadas na Linha 360°/, 'o motivo continua na tela');
+    // só sobra a aprovada: nada a arquivar, com o motivo
+    await adm.evaluate(() => { ImpCel.msg = ''; App.render(); }); await adm.click('#icLimpar');
+    assert.match(await adm.locator('#icRes').innerText(), /Nenhum item antigo pronto[\s\S]*1 proposta\(s\) de cadastro[\s\S]*aprovadas e ainda não arquivadas na Linha 360°/);
+    assert.equal(await adm.locator('#icConfere').count(), 0);
+    ok('C10 "Arquivar itens antigos" deixa a aprovada não arquivada (com o motivo) e leva a arquivada');
+    // Descartar a aprovada não apaga nada e manda para a Linha 360°
+    const perguntas = dialogos.length;
+    await adm.click(`#icTab [data-icrem="linha-cadastro-proposta:${P1}"]`);
+    await adm.waitForFunction(() => /Linha 360° › Configuração › Propostas de cadastro › Arquivar e limpar. Nada foi apagado/.test(document.body.innerText));
+    assert.equal(dialogos.length, perguntas, 'sem pergunta de descarte');
+    assert.deepEqual(await chaves(), [P1, P3]); assert.deepEqual(await guardadas(P1), nomes().sort());
+    // a que só tem o passo 1 não está aprovada: Descartar como antes
+    await adm.click(`#icTab [data-icrem="linha-cadastro-proposta:${P3}"]`);
+    await adm.waitForFunction(async id => !(await vacCelArq.nomes(id)).length, P3);
+    assert.match(dialogos.at(-1), /apagadas/); assert.deepEqual(await chaves(), [P1]);
+    ok('C11 Descartar a aprovada não apaga e aponta "Arquivar e limpar"; a não aprovada sai como antes');
     await zerar();
 
     // C6) simulador: caixa fictícia, sem botão de aprovar; a real continua vazia

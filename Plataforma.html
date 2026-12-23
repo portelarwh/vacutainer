@@ -6268,12 +6268,14 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${r.mt+r.mm+r.rt+r.md?' Agora grave na Produção e em Equipamentos.':''}${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
   const caixa=C.ler(),limite=Date.now()-30*864e5;
-  const itens=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
+  const antigos=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
+  const itens=antigos.filter(i=>!semArquivar(i)),presas=antigos.length-itens.length;
+  const fica=presas?`<p class="small" style="margin:6px 0 0">${presas} proposta(s) de cadastro ficaram na caixa: aprovadas e ainda não arquivadas na Linha 360°. Lá, use Configuração › Propostas de cadastro › Arquivar e limpar.</p>`:'';
   const avisos=(caixa.avisos||[]).filter(a=>a.visto&amp;&amp;Date.parse(a.recebidoEm)<limite);
-  if(!itens.length&amp;&amp;!avisos.length)return mostra('Nenhum item antigo pronto para arquivar.');
+  if(!itens.length&amp;&amp;!avisos.length)return mostra('Nenhum item antigo pronto para arquivar.'+fica);
   const texto=JSON.stringify({origem:'caixa',itens,avisos}),link=document.createElement('a');
   link.download='arquivo-caixa-'+todayISO()+'.json';link.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-  mostra('Guarde o arquivo em local privado. Selecione a cópia para verificar antes de liberar espaço. <input type="file" id="icConfere" accept=".json">');
+  mostra('Guarde o arquivo em local privado. Selecione a cópia para verificar antes de liberar espaço. <input type="file" id="icConfere" accept=".json">'+fica);
   $('#icConfere').onchange=async e=>{
    try{
     if(await e.target.files[0]?.text()!==texto)return mostra('A cópia não confere. Caixa preservada.');
@@ -6282,10 +6284,13 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
     const saem=atual.itens.filter(x=>remover.has(JSON.stringify(x)));
     atual.itens=atual.itens.filter(x=>!saem.includes(x));
     atual.avisos=(atual.avisos||[]).filter(x=>!remover.has(JSON.stringify(x)));
-    C.gravar(atual);C.apagarFotos(saem).catch(()=>{});ImpCel.msg='';App.render()
+    C.gravar(atual);C.apagarFotos(saem).catch(()=>{});ImpCel.msg=fica?`<div class="note" style="margin-top:8px">${fica}</div>`:'';App.render()
    }catch(err){mostra(esc(err.message),' w')}
   }
  };
+ /* Entrega 5b · proposta de cadastro aprovada na Linha 360° (só ela marca 'gravado' num item 'cd') e ainda sem "Arquivar e limpar": as fotos
+    guardadas aqui só saem por lá, que confere cada uma na pasta pelo SHA-256. Nem o arquivamento de antigos nem o Descartar mexem nela. */
+ function semArquivar(i){return!!i&amp;&amp;i.tipo==='cd'&amp;&amp;i.st==='gravado'&amp;&amp;!i.arquivado}
  $('#icVolta').onclick=e=>{e.preventDefault();Imp.sec=null;ImpCel.msg='';ImpCel.parar();App.render()};
  const isl=$('#icSimLimpar');if(isl)isl.onclick=()=>{C.sim.limpar();App.render()};
  $('#icLer').onclick=()=>{ImpCel.parar();const box=$('#icCam');box.hidden=false;const p=vacQR.camera($('#icV'),{status:t=>{const s=$('#icSt');if(s)s.textContent=t},pacote:receber});
@@ -6315,7 +6320,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   if(n)ImpCel.parar();
   ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
- $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-iccad]').forEach(b=>b.onclick=()=>CadPasso1.abrir(b.dataset.iccad));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
+ $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(semArquivar(C.lista('cd').find(i=>i.k===b.dataset.icrem)))return toast('Proposta aprovada: as fotos saem só por Linha 360° › Configuração › Propostas de cadastro › Arquivar e limpar. Nada foi apagado.',8000,true);if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-iccad]').forEach(b=>b.onclick=()=>CadPasso1.abrir(b.dataset.iccad));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
  const st=seq.map(c=>({c,s:impStatus(c,X),k:IMP_MENSAL.has(c.id)?null:impCelula(c,X)})),diarias=st.filter(x=>x.k&amp;&amp;x.k.obr),falta=diarias.filter(x=>!['ok','ag'].includes(x.k.st)),noPrazo=diarias.filter(x=>x.k.st==='ag'),semLeitura=diarias.filter(x=>x.k.st==='sl');   /* 1.9.47 · IMP-01: obrigatória e prazo conforme a frequência configurada */
@@ -70489,14 +70494,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "308ec47e4463757b5c29f15400562de069b216d925f6bf4bb787dfe8093a4fe7",
-      "bytes": 1793524
+      "sha256": "09a24d0f0b37e7585681e487362fa6e4778ba588ba5cc8346f22cae2056c522f",
+      "bytes": 1794524
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ad7a679a88b41ea4e69a77902a4a7074036e22eb34fd053fdcaee77af1798217",
+  "enginesSha256": "b1e8dbac6d4f9fde1771391f31a651220ce3763bf40f25e53f9e04867f2edbaf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
