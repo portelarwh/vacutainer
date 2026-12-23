@@ -66,4 +66,8 @@ comLinha(async ({ drive, celular, ate }) => {
     await anda(m, 3000); await anda(m, 2 * MIN); assert.equal(conta(D).modelos, 1, JSON.stringify(D.pedidos.map(o => [o.acao, o.sub, o.nome]))); assert.deepEqual(await m.evaluate(() => [JSON.parse(localStorage.getItem('linha.modelos')).rev, localStorage.getItem('linha.gestao.mdPend'), localStorage.getItem('linha.modelos.rascunho')]), [5, '1', rasc]); soLeu(D);
     D.antes = null; await m.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(D.R.json('Gestao/modelos.json').rev, 5, 'o pendente continua sendo publicado pelo caminho de sempre');
     ok('celular ADM: pacote por publicar, rascunho e proposta ficam'); await m.context().close(); }
+
+  // com modelos no aparelho, a primeira busca que falha tenta de novo em minutos, não em 6 h; respondeu, volta às 6 h
+  { const D = novo(pac(2)), m = await cel(D, { ls: { 'linha.modelos': pac(1) } }); let n = 0; D.antes = async (o, r) => { if (o.nome !== 'indice.json') return false; n++; await r.abort(); return true; }; await anda(m, 3000); assert.equal(n, 1); await anda(m, 2 * MIN); assert.equal(n, 2, 'tenta de novo em minutos'); for (let i = 0; i < 30; i++) await anda(m, 2 * MIN); assert.ok(n >= 4 && n <= 8, 'a espera cresce: ' + n);
+    D.antes = null; for (let i = 0; i < 32; i++) await anda(m, 2 * MIN); await ate(async () => await rev(m) === 2, 'versão nova assim que o Drive volta'); const k = conta(D).indice; for (let i = 0; i < 10; i++) await anda(m, 20 * MIN); assert.equal(conta(D).indice, k, 'depois de responder, 6 h'); ok('com modelos no aparelho, falha também tenta de novo em minutos'); await m.context().close(); }
 }).catch(e => { console.error(e); process.exit(1); });
