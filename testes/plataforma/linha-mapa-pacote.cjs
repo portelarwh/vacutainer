@@ -140,14 +140,22 @@ const ok = m => console.log('ok ' + m);
 
     // M7 · volta da proposta do celular (Entrega 5b): o pacote leva os ids aprovados
     const M7 = '20261223-7001-1-ab12';
-    await f.evaluate(async id => { await Store.commit({ k: 'cadProp', it: { id, em: '2026-11-19T12:00:00.000Z', porId: '7001', por: 'Fictício', propostoPorId: '7001', n: { posicoes: 0, pinos: 0, fotos: 0 }, fotos: [] } }); }, M7);
+    const q = await f.evaluate(async id => {
+      const op = { k: 'cadProp', it: { id, em: '2026-11-19T12:00:00.000Z', porId: '7001', por: 'Fictício', propostoPorId: '7001', n: { posicoes: 0, pinos: 0, fotos: 0 }, fotos: [] } };
+      Store.commit(op);
+      const antes = MapaEnv.pacote(), naFila = [CadProp.naFila(id), CadProp.aprovada(id), 'aprovadas' in antes];   // na mesma volta: ainda não confirmada
+      return { naFila, conf: await CadProp.gravar([op.qid]), depois: CadProp.naFila(id) };
+    }, M7);
+    assert.deepEqual(q.naFila, [true, true, false], 'na fila: aplicada na tela, fora do pacote');
+    assert.deepEqual([q.conf, q.depois], ['gravado', false], 'confirmada');
+    ok('M7a aprovação ainda na fila não vai em aprovadas');
     await f.click('#mapaEnv'); await f.waitForSelector('#mapaQr svg');
     const V = await f.evaluate(() => JSON.parse(JSON.stringify(window.__P)));
     assert.deepEqual(V.aprovadas, [M7]); assert.equal(V.v, 1);
     const baixou7 = new Promise(r => page.once('download', r)); await f.click('#mapaArq');
     assert.deepEqual(JSON.parse(fs.readFileSync(await (await baixou7).path(), 'utf8')).aprovadas, [M7], 'o arquivo baixado também leva');
     await f.click('#mapaFecha');
-    ok('M7 proposta aprovada vai em aprovadas, no QR e no arquivo');
+    ok('M7 aprovação confirmada vai em aprovadas, no QR e no arquivo');
 
     // M7b · só as 50 mais recentes, pela data da aprovação (não pela ordem da lista); id sempre texto
     const R = await f.evaluate(() => {
