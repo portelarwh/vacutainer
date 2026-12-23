@@ -19,6 +19,8 @@ comLinha(async ({ drive, celular, ate }) => {
   const parado = m => m.evaluate(() => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }));
   // anda no relógio e espera a rodada de rede terminar; salto longo dispara cada intervalo uma vez, no fim (senão o prazo de 30 s do pedido vence no meio do salto)
   const anda = async (m, ms) => { await m.clock[ms > 1e4 ? 'fastForward' : 'runFor'](ms); for (let i = 0; i < 4; i++) { await parado(m); await m.evaluate(() => fetch(location.href).then(r => r.text()).then(() => 0)); } };
+  // com pessoa no celular a entrada do módulo é a lista do turno; as perguntas oficiais ficam na aba Perguntas
+  const perguntas = async m => { await m.click('[data-m="chk"]'); await m.locator('[data-a="aba"][data-k="perg"]').click(); };
   const LEITURA = { 'linha.backup': {}, 'linha.gestao.cfg': { url: RX, leitura: LE, origem: 'pagina' } }, SEM = { 'linha.backup': {} };
 
   { const D = novo(pac(1)), m = await cel(D, { ls: SEM }); await anda(m, 5000); assert.deepEqual(D.pedidos, [], 'sem configuração nada sai');
@@ -43,13 +45,13 @@ comLinha(async ({ drive, celular, ate }) => {
   { const D = novo(pac(1)), hora = []; let agora = 0; D.antes = async (o, r) => { if (o.nome !== 'indice.json') return false; hora.push(agora); await r.abort(); return true; };
     const m = await cel(D); await anda(m, 3000); for (agora = 2; agora <= 60; agora += 2) await anda(m, 2 * MIN);
     assert.ok(hora.length >= 4 && hora.length <= 7, 'poucas tentativas em 1 h: ' + hora); const dif = hora.slice(1).map((h, i) => h - hora[i]); assert.ok(dif.every((d, i) => !i || d >= dif[i - 1]) && dif.at(-1) >= 8, 'a espera cresce: ' + hora);
-    assert.equal(await m.locator('#bkToast, .toast').count(), 0); await m.click('[data-m="chk"]'); await m.locator('#ckVazio').waitFor(); await anda(m, 100); assert.equal(await m.locator('#ckErro').count(), 0, 'sem erro à toa');
+    assert.equal(await m.locator('#bkToast, .toast').count(), 0); await perguntas(m); await m.locator('#ckVazio').waitFor(); await anda(m, 100); assert.equal(await m.locator('#ckErro').count(), 0, 'sem erro à toa');
     const n = hora.length; await m.abre(); await anda(m, 3000); assert.equal(hora.length, n, 'reabrir não fura a espera'); D.antes = null;
     const esc = v => m.evaluate(v => Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }), v), n0 = D.pedidos.length; await esc(true); await anda(m, 61 * MIN); assert.equal(D.pedidos.filter((o, i) => i >= n0 && o.nome === 'indice.json').length, 0, 'tela escondida não consulta'); await esc(false); await anda(m, MIN); await ate(async () => await rev(m) === 1, 'recupera sozinho');
     ok('falha: espera crescente, sem erro na tela, recupera sozinho'); await m.context().close(); }
 
   { const D = novo(), m = await cel(D); await anda(m, 3000); assert.deepEqual(conta(D), { indice: 1, modelos: 0 }, 'nada publicado: só o índice'); for (let i = 0; i < 20; i++) await anda(m, 3 * MIN); const n = conta(D).indice; assert.ok(n >= 3 && n <= 7, 'nada publicado também espera: ' + n);
-    await m.evaluate(() => localStorage.removeItem('linha.modelos.auto')); publica(D, pac(1)); await m.click('[data-m="chk"]'); await m.locator('#ckVazio').waitFor(); await m.clock.runFor(100); await ate(async () => await rev(m) === 1, 'modelos ao entrar no Checklist'); assert.equal(conta(D).indice, n + 1);
+    await m.evaluate(() => localStorage.removeItem('linha.modelos.auto')); publica(D, pac(1)); let solta; const segura = new Promise(r => { solta = r; }); D.antes = async () => { await segura; return false; }; await perguntas(m); await m.locator('#ckVazio').waitFor(); solta(); D.antes = null; await m.clock.runFor(100); await ate(async () => await rev(m) === 1, 'modelos ao entrar no Checklist'); assert.equal(conta(D).indice, n + 1);
     await anda(m, 6000); assert.equal(await m.locator('#ckVazio').count(), 0, 'a tela aberta se atualiza'); await m.locator('#ckCab').waitFor();
     // o hash já visto não impede de buscar de novo quando o aparelho perdeu os modelos
     await m.evaluate(() => { localStorage.setItem('linha.gestao.mdh', 'h1'); localStorage.removeItem('linha.modelos'); }); await m.abre(); await anda(m, 3000); await ate(async () => await rev(m) === 1, 'perdidos e buscados de novo');
