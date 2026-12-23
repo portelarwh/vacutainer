@@ -2,6 +2,8 @@
 
 Estado: vigente · atualizado 2026-12-23
 
+**Vai configurar os celulares da equipe?** Siga o [guia de configuração por aparelho](GUIA-APARELHOS.md).
+
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
 **Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 5 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão) e `celular/checklist` (Checklist e formulários). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
