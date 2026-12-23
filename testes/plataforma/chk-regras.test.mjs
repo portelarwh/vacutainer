@@ -41,7 +41,7 @@ const conferirTudo = (doc, porId) => { for (const g of R.podeConferir(doc, porId
 const concluir = (porId, x = {}) => ev('concluir', porId, { linhaToda: false, ...x });
 
 test('bloco compila sem DOM e expõe só o contrato', () => {
-  assert.deepEqual(Object.keys(R), ['VERSAO', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar']);
+  assert.deepEqual(Object.keys(R), ['VERSAO', 'num', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar']);
   assert.equal(R.VERSAO, 1);
   assert.doesNotMatch(fonte, /structuredClone|\bimport\b|Date\.now|Math\.random|\bfetch\b|document\.|localStorage/);
 });

@@ -43252,7 +43252,7 @@ const ModelosEnv={
  partes:(obj,tam)=>MapaEnv.partes(obj,tam),qrSvg:txt=>MapaEnv.qrSvg(txt),
  async abrir(){let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
   const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar modelos ao celular"><h3>Enviar modelos ao celular</h3>
-   ${P.assinatura?'<p class="small muted" id="modelosAssin">Assinado com a chave dos modelos: o receptor do Drive aceita este pacote.</p>':'<p class="note w small" id="modelosAssin">Sem chave dos modelos: o receptor v6 com chave recusará este pacote. Configure em Administração › Parâmetros › Chave dos modelos.</p>'}
+   ${P.assinatura?'<p class="small muted" id="modelosAssin">Assinado com a chave dos modelos: o receptor do Drive aceita este pacote.</p>':'<p class="note w small" id="modelosAssin">Sem chave dos modelos: o receptor do Drive com chave recusará este pacote. Configure em Administração › Parâmetros › Chave dos modelos.</p>'}
    <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica os modelos no Drive e os outros celulares recebem em Atualizar.</p>
    <div id="modelosQr" style="max-width:420px;margin:12px auto;background:#fff;padding:8px;border-radius:12px"></div><p class="small muted" id="modelosSt" style="text-align:center"></p>
    <div class="row" style="justify-content:center"><button class="b" id="modelosPausa" type="button">Pausar</button><button class="b" id="modelosArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="modelosFecha" type="button">Fechar</button></div>
@@ -45297,8 +45297,8 @@ function cilExpCsv(e){const mt=cilMontada(e),nv=mt?'Parcial':e.nivel,L=mt?cilIte
  for(const y of cilCelFolha(e))R.push([e.id,nv,e.dia,tn,y.tipo,y.cod,'',y.o,'','','','',y.v?y.v.toUpperCase():'',y.valor,'','','','',y.obs,'','','','','','','','celular']);
  if(mt)R.forEach((l,k)=>l.push(k?e.nome:'Checklist montado (parcial)'));
  cilCsv(`${e.id}.csv`,R)}
-function cilExpHistCsv(){const R=[['Execução','Nível','Data (início do turno)','Turno','Ponto','Posto','Executor (ID)','Executor','Verificador GMP (ID)','Verificador GMP','Início','Fim','Previsto (min)','Real (min)','% OK','NOK','NA','Center Line fora','Situação','Equipe','Tempo com a equipe (min)','Desafios reprovados']];
- for(const e of cilExecs().slice().sort((a,b)=>String(b.dia).localeCompare(String(a.dia)))){const r=cilResumo(e);R.push([e.id,cilMontada(e)?'Parcial':e.nivel,e.dia,e.turno?fmTurnoNome(e.turno):'',e.ponto||'',e.posto||'',e.executorId||'',cilPes(e.executorId,e.executor),e.verificadorId||'',cilPes(e.verificadorId,e.verificador),e.inicio||'',e.fim||'',r.previsto,r.real??'',r.pctOk??'',r.nok,r.na,r.clFora,(CIL_ST[e.status]||CIL_ST.aberta)[0],r.equipe,r.tempoEq,r.desafios.reprovados])}
+function cilExpHistCsv(){const R=[['Execução','Nível','Data (início do turno)','Turno','Ponto','Posto','Executor (ID)','Executor','Verificador GMP (ID)','Verificador GMP','Início','Fim','Previsto (min)','Real (min)','% OK','NOK','NA','Center Line fora','Situação','Equipe','Tempo com a equipe (min)','Desafios reprovados','NOK fora das contas']];
+ for(const e of cilExecs().slice().sort((a,b)=>String(b.dia).localeCompare(String(a.dia)))){const r=cilResumo(e);R.push([e.id,cilMontada(e)?'Parcial':e.nivel,e.dia,e.turno?fmTurnoNome(e.turno):'',e.ponto||'',e.posto||'',e.executorId||'',cilPes(e.executorId,e.executor),e.verificadorId||'',cilPes(e.verificadorId,e.verificador),e.inicio||'',e.fim||'',r.previsto,r.real??'',r.pctOk??'',r.nok,r.na,r.clFora,(CIL_ST[e.status]||CIL_ST.aberta)[0],r.equipe,r.tempoEq,r.desafios.reprovados,cilForaConta(e).length])}
  cilCsv('limpeza-3-niveis-historico.csv',R)}
 /* 3.6.0 · lista completa do catálogo em CSV (baixar) e atualização/itens novos em CSV (enviar). O arquivo baixado já é o modelo: edite no Excel
    e envie de volta. Linha com código existente atualiza o item; linha sem código (ou com código que não existe) cria item novo (o código sai da
@@ -65625,7 +65625,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  function vivo(){const v=el.querySelector('#tnVivo');if(!v||!CHK.doc||!eu())return;const a=document.activeElement,y=a&amp;&amp;a.getBoundingClientRect().top,h=avisosVivos();if(v.dataset.h===h)return;v.dataset.h=h;v.innerHTML=h;if(a&amp;&amp;el.contains(a))scrollBy(0,a.getBoundingClientRect().top-y)}
 
  /* ---- perguntas e respostas ---- */
- const COR={ok:'vd',nok:'vm',na:''},ROT={ok:'OK',nok:'NOK',na:'N/A'},numero=v=>{const s=String(v??'').trim().replace(',','.');return s!==''&amp;&amp;isFinite(s)?+s:null},horaDe=v=>{const d=new Date(v);return isNaN(d)?'':hora(d)};
+ const COR={ok:'vd',nok:'vm',na:''},ROT={ok:'OK',nok:'NOK',na:'N/A'},numero=R.num,horaDe=v=>{const d=new Date(v);return isNaN(d)?'':hora(d)};
  const faixa=c=>numero(c.min)!=null&amp;&amp;numero(c.max)!=null?`Faixa: ${c.min} a ${c.max}${c.unidade?' '+c.unidade:''}`:'Sem faixa cadastrada';
  const feita=(tipo,q,id)=>tipo==='cl'?{id,cod:q.id,t:q.parametro,crit:faixa(q),rot:'Center Line',tipo,q}:TIPO[tipo]?{id,cod:TIPO[tipo],t:q.texto,crit:'',rot:'Avulsa',tipo,q}:{id,cod:q.id,t:q.o,crit:q.crit||'',como:q.como||'',rot:bloco(q)[1],tipo,q};
  const perguntas=d=>[...d.lista.map(i=>feita(i.cat==='QUA'?'qua':'item',i,i.id)),...d.cl.map(c=>feita('cl',c,'cl|'+c.id)),...d.avulsas.map(a=>feita(a.tipo,a,a.id))];
@@ -66557,7 +66557,7 @@ function contratoTurno() {
     }
     return n;
   }
-  return { VERSAO, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
+  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
 }
 </textarea>
 <!-- celular/linha -->
@@ -71273,8 +71273,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "46cb12e852cdd2fd2f0f7ac9fa1fea7dbe8d28f1a12721e1d33d436ab7f401f9",
-      "bytes": 1699770
+      "sha256": "47509065570e0537982f79961dbe27c3bae2d08c2aff6c720a887fffb489dfb9",
+      "bytes": 1699821
     },
     {
       "id": "projetos",
@@ -71294,7 +71294,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "426d49103ad5ee632c0a4301449570b9da7bb7367ce5753d33eeed7160347854",
+  "enginesSha256": "f89970236af2dca11696dad4c11d03393dcc41f346efdbc6091f0eb496d62a83",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

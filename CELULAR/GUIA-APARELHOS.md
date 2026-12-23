@@ -45,7 +45,9 @@ O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 
 5. Abra **Administração › Usuários**. Confira o nome, o **Perfil** e o **Turno** de cada pessoa. Falta alguém: **+ Novo usuário**.
 6. Confira se quem cuidará do celular ADM tem o perfil **ADMIN**.
 
-O quadro organiza a tela. Não é senha: não protege informação.
+O perfil organiza a tela. Não é senha e não protege informação.
+
+**Quem tem a chave de gravação consegue agir em nome de outra pessoa**: responder, conferir, concluir ou cancelar. O nome no checklist é registro, não prova de identidade. Entregue o QR privado só a quem usa o Linha e troque a chave no mesmo dia se um celular sumir (parte 8).
 
 ### 2.2 Receptor versão 7 no Google Apps Script
 
@@ -149,13 +151,21 @@ Use o celular ADM, o de um líder e o de um operador. Inclua um iPhone, se a equ
 3. Dois celulares respondem ao mesmo tempo.
 4. Um deles fica sem sinal, responde e volta ao sinal.
 5. Reinicie um dos celulares e abra o app.
-6. No fim do turno, confira o Drive: respostas e backup chegaram.
+6. Outra pessoa, que não respondeu nem resolveu aqueles itens, abre o checklist e toca em **Conferir e concluir**. Em cada pessoa, toque em **Ver itens e conferir**, leia a lista e toque em **Conferi** (o botão traz o número de itens).
+7. Responda **A linha toda foi limpa?** e toque em **Concluir checklist**. Se faltar resposta, o botão vira **Encerrar com falta** e pede o motivo.
+8. O líder abre o resultado e toca em **Baixar arquivo para a plataforma**. Só quem tem **Envia checklist para o turno** no perfil vê o botão. Ele libera quando nada estiver "Para enviar". Passe o arquivo `.json` para o computador.
+9. No computador, abra **Linha 360° › Limpeza e organização › Execuções e catálogo** e use **Importar do celular**. Confira a prévia e toque em **Importar 1 checklist**. Precisa de **Lançar / editar** em Equipamentos; Liderança e Supervisor não vêm com essa permissão.
+10. Compare OK, NOK e o nome de quem conferiu com os do celular.
+11. No fim do turno, confira o Drive: respostas e backup chegaram.
+
+**A plataforma não lê o Drive sozinha.** Sem os passos 8 e 9, o resultado fica só no celular e no Drive. Depois de importar, não volte a plataforma para uma versão anterior: ela pode apagar o NOK do Center Line ao editar a execução.
 
 Observe e anote:
 
 - quanto tempo levou configurar cada celular;
 - se a câmera leu o QR sem repetir muitas voltas;
 - quanto demora para a resposta de um aparecer no outro;
+- com todos os celulares do piloto abertos no mesmo checklist e respondendo juntos, quanto tempo cada resposta fica "Para enviar";
 - se "para enviar" em **Dados e envio** volta a zero com sinal;
 - se algum celular pediu cadastro ou código de novo, principalmente o iPhone;
 - se o link e a chave antigos continuaram valendo.

@@ -39,9 +39,9 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 3) NOK: fica; corrigido ou resolvido continua dizendo que foi
     { let d = F.novo('chk-nok'); d = F.responder(d, A, 'MET-02', 'nok', { foto: ['ft-1'], semFoto: '' }); d = F.responder(d, A, 'MET-02', 'ok', { obs: 'Limpei de novo' }); d = F.responder(d, A, 'GMP-01', 'nok', { obs: 'Pano sujo' }); d = F.responder(d, B, 'GMP-01', 'ok'); d = F.resolver(d, C, 'GMP-01', 'ok');
-      d = F.responder(d, A, 'SEG-01', 'nok', { obs: 'Sem luva' }); d = F.responder(d, B, 'SEG-01', 'nok', { obs: 'Luva rasgada' }); d = F.concluir(F.conferir(F.conferir(F.completar(d), B), C), B); const x = await ok(d), I = x.e.itens; assert.equal(x.valida, '');
+      d = F.responder(d, A, 'SEG-01', 'nok', { obs: 'Sem luva' }); d = F.responder(d, B, 'SEG-01', 'nok', { obs: 'Luva rasgada' }); d = F.conferir(F.conferir(F.completar(d), B), C); assert.ok(F.R.podeConferir(d, C).pendentes.includes('GMP-01'), 'quem resolveu não confere o mesmo item'); d = F.concluir(F.conferir(d, L), B); const x = await ok(d), I = x.e.itens; assert.equal(x.valida, '');
       assert.deepEqual([I['MET-02'].v, I['MET-02'].eraNok, I['MET-02'].nokObs, I['MET-02'].obs], ['ok', true, 'Vazando óleo', 'Limpei de novo']); assert.deepEqual(I['MET-02'].fotos, ['ft-1']); assert.ok(x.avisos.some(a => a.includes('Checklist/turno/chk-nok')), 'aviso da pasta das fotos');
-      assert.deepEqual([I['GMP-01'].v, I['GMP-01'].eraNok, I['GMP-01'].nokObs, I['GMP-01'].resId, I['GMP-01'].obs, I['GMP-01'].confId], ['ok', true, 'Pano sujo', C, 'Conferido junto', C], 'quem respondeu não confere');
+      assert.deepEqual([I['GMP-01'].v, I['GMP-01'].eraNok, I['GMP-01'].nokObs, I['GMP-01'].resId, I['GMP-01'].obs, I['GMP-01'].confId], ['ok', true, 'Pano sujo', C, 'Conferido junto', L], 'quem respondeu ou resolveu não confere');
       assert.equal(I['SEG-01'].v, 'nok'); assert.equal(I['SEG-01'].eraNok, undefined); assert.match(I['SEG-01'].obs, /Sem luva.*Luva rasgada/, 'as duas observações ficam'); assert.deepEqual([I['SEG-01'].porId, ...I['SEG-01'].tambemIds].sort(), [A, B].sort()); assert.equal(I['SEG-01'].semFoto, 'câmera quebrada'); }
 
     // 4) estados

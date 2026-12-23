@@ -56,11 +56,13 @@ Quem muda `celular/turno-regras` roda depois `node scripts/receptor-regras.mjs`,
 
 A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 
-1. No Drive, abra `Checklist/turno/` e baixe o `.json` do checklist (pode ser mais de um).
+1. No celular de quem envia checklist, abra o resultado e toque em **Baixar arquivo para a plataforma**. Ou, no Drive, abra `Checklist/turno/` e baixe o `.json` (pode ser mais de um).
 2. Na plataforma, Linha 360° › Limpeza e organização › **Importar do celular**. Confira a prévia e toque em **Importar**.
 3. Para NOK que precisa de ação ou OS, abra na página Iniciativas ou Equipamentos. O celular ainda não tem tela para pedir (ver CHK-PEDIDOS em [PENDENCIAS](../PENDENCIAS.md)).
 
 Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
+
+**Não volte a plataforma para uma versão anterior depois de importar.** A versão antiga não conhece o NOK do Center Line: se alguém editar ali a execução que veio do celular, a avaliação, a observação, o autor e a hora desse item se perdem na base. O arquivo no Drive continua inteiro. Se precisar voltar, não edite essas execuções.
 
 ## Módulos por perfil (plataforma 3.2.187, Linha 2.48.0, 23/12/2026)
 
@@ -80,7 +82,7 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 
 **Bom saber:**
 
-- **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não.
+- **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não. Quem tem o token de gravação consegue agir em nome de outra pessoa no checklist (responder, conferir, concluir, cancelar); perdeu o celular, troque o token no mesmo dia.
 - Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo e não foi substituído. Se o código do perfil foi substituído, valem os módulos do código novo. Quem saiu do cadastro é perguntado de novo.
 - Rascunho do Checklist num perfil sem esse módulo (celular ADM): o menu avisa e o rascunho continua guardado.
 - Módulo escondido com turno ou atendimento não enviado: o menu avisa e ele continua nos pendentes. O aviso só diz que vai para o Drive quando o envio automático está ligado e o registro é dos últimos 7 dias; senão, use Dados e envio.

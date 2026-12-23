@@ -987,6 +987,6 @@ function contratoTurno() {
     }
     return n;
   }
-  return { VERSAO, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
+  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
 }
 /* /TURNO_REGRAS */
