@@ -4,7 +4,9 @@
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [], caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 500)); } };
 let dia = 15; const vira = f => { dia++; return f.evaluate(d => vacPagina.periodo({ from: '2026-11-01', to: d, turno: '' }, ''), new Date(Date.UTC(2026, 10, dia)).toISOString().slice(0, 10)); };
 const ate = async (f, q) => { let v; for (let i = 0; i < 80; i++) { v = await f(); if (v === q) return v; await new Promise(r => setTimeout(r, 150)); } return v; };
-const ler = async (E, n) => { for (let i = 0; ; i++) try { return await E.p.evaluate(n => __ler(n), n); } catch (e) { if (i > 20 || !/NotReadable|JSON/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 100)); } };
+/* leitura no instante em que a outra estação troca o arquivo (createWritable/close): o OPFS responde NotReadableError ou NotFoundError (medido:
+   ~1 em 3 leituras com escrita contínua); tenta de novo só nesses erros e no JSON pela metade, até 21 vezes */
+const ler = async (E, n) => { for (let i = 0; ; i++) try { return await E.p.evaluate(n => __ler(n), n); } catch (e) { if (i > 20 || !/NotReadable|NotFound|JSON/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 100)); } };
 const poe = async (E, s, t) => { const l = E.f.locator(s); await l.click(); await E.p.keyboard.press('Control+A'); await E.p.keyboard.type(t); }, sai = E => E.f.evaluate(() => document.activeElement.blur()), valor = (E, s) => E.f.locator(s).inputValue(), so = process.argv[2];
 (async () => {
   if (!so || so === 'perdas') await duas('perdas', 'Módulo Waste', async (A, B) => {
@@ -20,7 +22,7 @@ const poe = async (E, s, t) => { const l = E.f.locator(s); await l.click(); awai
   });
   if (!so || so === 'portal') await duas('portal', 'Módulo Administração', async (A, B) => {
     for (const E of [A, B]) await E.f.waitForFunction(() => Store.mode === 'pasta');
-    await A.p.evaluate(async () => { const c = await __ler('vacutainer-cadastros.json'); c.usuarios.find(u => u.codigo === '9099').perfil = 'ADMIN'; c.parametros = { ...c.parametros, backupDias: 30 }; c.rev++; const w = await (await fixtureDir.getFileHandle('vacutainer-cadastros.json')).createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
+    await A.p.evaluate(async () => { const c = await __ler('vacutainer-cadastros.json'); c.usuarios.filter(u => ['9099', '9089'].includes(u.codigo)).forEach(u => { u.perfil = 'ADMIN'; }); c.parametros = { ...c.parametros, backupDias: 30 }; c.rev++; const w = await (await fixtureDir.getFileHandle('vacutainer-cadastros.json')).createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
     for (const E of [A, B]) for (let i = 0; i < 50 && !await E.f.evaluate(async () => { await Cad.ler(); return Cad.D.parametros.backupDias === 30 && Cad.podeEditarAssunto('sistema', true); }); i++) await E.p.waitForTimeout(200);
     const S = '[data-par="backupDias"]', par = async () => (await ler(A, 'vacutainer-cadastros.json')).parametros.backupDias, cad = E => E.f.evaluate(() => { document.activeElement.blur(); Cad.ui.sec = 'parametros'; App.show('cad'); App.render(); }), salva = async (E, v) => { await E.f.waitForSelector(S + ':enabled'); await poe(E, S, v); await E.f.click('#sGerOk'); assert.equal(await ate(par, +v), +v); await ate(() => E.f.evaluate(() => Cad.status), 'salvo'); };
     await A.p.waitForTimeout(3000);

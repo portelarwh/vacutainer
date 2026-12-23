@@ -22,8 +22,10 @@ const separar = () => {
   if (window.BroadcastChannel) { const BC = window.BroadcastChannel; window.BroadcastChannel = class extends BC { constructor(n) { super(sx(n)); } }; }
   window.__estacao = est;
 };
-module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z' } = {}) {
-  const cache = await generate();
+module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z', antesDeConectar = null } = {}) {
+  const { bases: B0 } = await generate(), bases = structuredClone(B0), ID = { A: '9099', B: '9089' }, eu = bases.cad.usuarios.find(u => u.codigo === ID.A);
+  /* cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME) */
+  bases.cad.usuarios.push({ ...eu, codigo: ID.B, nome: 'Pessoa Fictícia B' }); eu.nome = 'Pessoa Fictícia A';
   const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port + '/';
   const b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
@@ -35,15 +37,16 @@ module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:0
       if (relogio) await p.clock.setFixedTime(new Date(relogio));
       await p.goto(base + '?est=' + est);
       if (est === 'A') await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Duas-Estacoes', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
-        for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } }, { bases: cache.bases, files });
+        for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } }, { bases, files });
       await p.goto(base + '?est=' + est + '#/oee');
       await p.evaluate(async () => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Duas-Estacoes'); window.showDirectoryPicker = async () => root; });
+      if (antesDeConectar) await antesDeConectar(p, est);   /* opcional: o teste mexe no quadro aberto antes da pasta (casca-relato-quadro-antigo) */
       try { await require('./conectar-pasta.cjs')(p, 'Pasta-Duas-Estacoes'); } catch (e) { e.message += ' · erros de JavaScript: ' + JSON.stringify(erros[est]).slice(0, 1500); throw e; }
-      await p.evaluate(e => { const prefix = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(prefix + 'vac.userId', '9099'); localStorage.setItem(prefix + 'vac.user', 'Pessoa Fictícia ' + e); localStorage.setItem(prefix + 'vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); }, est);
+      await p.evaluate(([e, id]) => { const prefix = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(prefix + 'vac.userId', id); localStorage.setItem(prefix + 'vac.user', 'Pessoa Fictícia ' + e); localStorage.setItem(prefix + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); }, [est, ID[est]]);
       await p.evaluate(() => { location.hash = '#/oee?tab=launch'; });
       const f = await require('./quadro-pronto.cjs')(p, 'Módulo Produção'); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); p.f = f;
       /* sessão fictícia também no armazenamento do módulo (o prefixo do módulo pode diferir do da casca nesta montagem) */
-      await f.evaluate(() => { localStorage.setItem('vac.userId', '9099'); localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })); if (typeof vacTravas !== 'undefined' && vacTravas.aplicar) vacTravas.aplicar(); });
+      await f.evaluate(id => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); if (typeof vacTravas !== 'undefined' && vacTravas.aplicar) vacTravas.aplicar(); }, ID[est]);
       for (let i = 0; i < 20; i++) {   /* diálogos de primeiro uso: nome de quem usa e primeira configuração */
         const t = await f.evaluate(() => [...document.querySelectorAll('.overlay')].map(o => o.innerText.replace(/\s+/g, ' ')).join(' || '));
         if (!t) { if (i > 3) break; await f.waitForTimeout(400); continue; }

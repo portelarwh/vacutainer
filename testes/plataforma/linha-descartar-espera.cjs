@@ -27,8 +27,9 @@ const LINHA = 'Módulo Linha 360°';
   /* uma alteração de um ponto criado que não está na base (outra estação gravou por cima e quem criou não voltou): espera o ponto */
   const espera = async (f, id, nome) => { await f.evaluate(([id, nome]) => { Store.commit({ k: 'ponto', it: { id, nome } }, { silencio: true }); clearTimeout(Store.t); return Store.save(); }, [id, nome]);
     await f.waitForFunction(() => !Store.saving && Store.lastErr === PONTO_ESPERA, null, { timeout: 20000 }); };
-  const botao = async (f, pg, largura) => { const b = f.locator('#l3Fila #l3DescEspera'); await b.waitFor({ state: 'visible', timeout: 10000 }); await b.scrollIntoViewIfNeeded();
-    const caixa = await b.boundingBox(); assert.ok(caixa && caixa.width > 0 && caixa.x >= 0 && caixa.x + caixa.width <= largura + 1, `botão dentro da tela em ${largura} px: ${JSON.stringify(caixa)}`); return b; };
+  const botao = async (f, pg, largura) => { const b = f.locator('#l3Fila #l3DescEspera'); await b.waitFor({ state: 'visible', timeout: 10000 }); /* a página pode redesenhar o aviso no meio da rolagem: procura o botão de novo */
+    let caixa = null; for (let i = 0; !caixa; i++) try { await b.scrollIntoViewIfNeeded({ timeout: 5000 }); caixa = await b.boundingBox(); if (!caixa && i > 9) break; } catch (e) { if (i > 9 || !/not attached/.test(e.message)) throw e; }
+    assert.ok(caixa && caixa.width > 0 && caixa.x >= 0 && caixa.x + caixa.width <= largura + 1, `botão dentro da tela em ${largura} px: ${JSON.stringify(caixa)}`); return b; };
   const fila = f => f.evaluate(() => Store.queue.map(o => o.it && o.it.nome));
   try {
     { // 1440 px: ADM e Técnico no mesmo navegador
@@ -40,6 +41,11 @@ const LINHA = 'Módulo Linha 360°';
       await entrar(pg, 'TEC'); f = await linha(pg);
       assert.equal(await f.evaluate(() => fmPode('configurar')), false, 'Técnico não configura');
       await espera(f, 'pt-fantasma-t', 'Do Técnico'); assert.deepEqual((await fila(f)).sort(), ['Do ADM', 'Do Técnico']);
+      { // sessão vencida: o ID continua no navegador, mas ninguém está na sessão, então nada é descartado
+        const guardada = await f.evaluate(() => { const v = localStorage.getItem('vac.sessao'); localStorage.setItem('vac.sessao', JSON.stringify({ ...JSON.parse(v), ate: Date.now() - 1000 })); return v; });
+        assert.equal(await f.evaluate(() => { const D = [...esperaPonto(Store.data, Store.queue)].filter(opMinha).length; const c = window.confirm; let pediu = 0; window.confirm = () => { pediu++; return true; }; Store.descartarAsQueEsperam(); window.confirm = c; return D + pediu; }), 0, 'sessão vencida ainda conta como dono');
+        assert.equal((await fila(f)).length, 2, 'descartou com a sessão vencida'); await f.evaluate(v => localStorage.setItem('vac.sessao', v), guardada); ok('sessão vencida: não descarta nada, nem as próprias');
+      }
       await (await botao(f, pg, 1440)).click(); await f.waitForFunction(() => Store.queue.length === 1 && !Store.saving, null, { timeout: 20000 });
       assert.deepEqual(await fila(f), ['Do ADM'], 'o Técnico descarta só a dele');
       const d = dialogos.pop() || '';

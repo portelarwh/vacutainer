@@ -39,7 +39,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 3) página de origem não lida: a fonte diz "sem dados", nunca zero
     const sd = await f.evaluate(() => { const g = Ext.par; Ext.par = null; render(); const s = document.querySelector('#fFontes [data-fonte="par"]').textContent; Ext.par = g; render(); return s; });
-    assert.match(sd, /sem dados/); console.log('ok fonte não lida aparece como "sem dados"');
+    assert.match(sd, /sem dado\b/); assert.doesNotMatch(sd, /sem dados/); console.log('ok fonte não lida aparece como "sem dado"');
 
     // 4) o link antigo do piloto abre a Visão da linha
     await page.goto(base + '#/linha?tab=piloto'); f = await frame();
