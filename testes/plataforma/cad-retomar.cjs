@@ -1,9 +1,12 @@
 // Entrega 5b · Task 4: retomar o passo 2 sem duplicar (restrição 1 do coordenador). Pasta fictícia e duas estações fictícias; fotos de canvas.
 //  R1 pasta perdida depois de 3 de 5 fotos: "parou na foto 4 de 5", nada aprovado; com a pasta de volta, as 3 são reconhecidas pelo conteúdo,
 //     só 2 são copiadas, sem _2;
+//  R1b a pasta cai dentro da gravação da foto (createWritable): fica um arquivo de 0 byte; depois ele é preenchido e conferido, sem _2;
 //  R2 aba fechada com as ops na fila antes da gravação (recarregar no meio): aprovar de novo não põe op nova; com a pasta de volta, um ponto,
 //     um vínculo e uma entrada em cadPropostas;
 //  R3 duas estações aprovando ao mesmo tempo: uma entrada em cadPropostas, um ponto por equipamento, fotos sem _2;
+//  R3b duas abas do mesmo computador aprovando ao mesmo tempo duas propostas com o mesmo nome de foto e outro conteúdo: as duas fotos ficam
+//     (<nome> e <nome>_2), cada fecho aponta para o seu SHA-256 e nenhuma cópia do navegador é apagada;
 //  R4 passo 1 interrompido (fila do cadastro não gravada) e depois o passo 2: semCodigo até o passo 1 gravar; nenhum código em dobro;
 //  R5 passo 2 em outra estação (proposta importada de novo, sem cd.prov): o N1 vem do propostaCel do cadastro.
 const assert = require('assert/strict');
@@ -50,6 +53,18 @@ async function pasta() {
     assert.ok(!Object.keys(F).some(k => /_2\.jpg$/.test(k)), 'sem _2'); assert.equal((await baseLinha(p)).cadPropostas.filter(x => x.id === A).length, 1);
     await f.evaluate(() => document.querySelector('[data-cdfecha]').click());
     ok('R1 pasta perdida depois de 3 de 5 fotos: "parou na foto 4 de 5", nada aprovado; de novo, 3 reconhecidas pelo conteúdo e 2 copiadas, sem _2');
+
+    // R1b) a pasta cai dentro da gravação da foto: o arquivo fica com 0 byte
+    const A1 = '20261115-9099-6-rf66', FA1 = X + '_Zero_20261115_01.jpg', PA1 = prop(A1, '9099', { fotos: [foto(FA1, X, J[7])] });
+    await receber(f, PA1, { [FA1]: J[7] });
+    await p.evaluate(n => sessionStorage.setItem('teste.fora.' + n, '1'), FA1);
+    assert.equal((await aprovar(f, A1)).estado, 'parou');
+    F = await arquivos(p); const z = Object.keys(F).find(k => k.endsWith('/' + FA1));
+    assert.ok(z, 'o arquivo ficou criado'); assert.equal(await p.evaluate(async c => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); for (const x of ['IMAGENS', 'Linha', ...c.split('/').slice(0, -1)]) d = await d.getDirectoryHandle(x); return (await (await d.getFileHandle(c.split('/').pop())).getFile()).size; }, z), 0, 'com 0 byte');
+    await p.evaluate(n => sessionStorage.removeItem('teste.fora.' + n), FA1);
+    assert.equal((await aprovar(f, A1)).estado, 'gravado');
+    F = await arquivos(p); assert.equal(F[z], sha(J[7]), 'preenchido com a foto'); assert.ok(!Object.keys(F).some(k => k.includes('_Zero_') && /_2\.jpg$/.test(k)), 'sem _2');
+    ok('R1b a pasta cai dentro da gravação: arquivo de 0 byte; aprovar de novo o preenche e confere, sem _2');
 
     // R2) aba fechada com as ops na fila da Linha 360° antes da gravação
     const Bp = '20261115-9099-2-rb22', p12 = await f.evaluate(() => { const q = P('12'); return { x: +q.x, y: +q.y }; }), FB = Y + '_Peca_20261115_01.jpg';
@@ -139,8 +154,33 @@ async function duas() {
   });
 }
 
+// R3b) duas abas do mesmo computador (armazenamento, fila e Web Locks em comum), duas propostas, o mesmo nome de foto e outro conteúdo
+async function abas() {
+  await require('./duas-estacoes.cjs')('linha', 'Módulo Linha 360°', async (A, B) => {
+    for (const x of [A, B]) await x.f.waitForFunction(() => Store.perm && Store.baseFound && !Store.saving, null, { timeout: 60000 });
+    const c0 = await A.p.evaluate(() => __ler('vacutainer-cadastros.json')), Z = c0.equipamentos.filter(e => e.ativo !== false && e.tipo !== 'linha' && e.codigo !== 'LINHA')[1].codigo;
+    const J = [await jpg(A.f, cores[3]), await jpg(A.f, cores[4])], NOME = Z + '_Mesmo_20261115_01.jpg';
+    const P1 = prop('20261115-9099-7-rg77', '9099', { fotos: [foto(NOME, Z, J[0])] }), P2 = prop('20261115-9099-8-rh88', '9099', { fotos: [foto(NOME, Z, J[1])] });
+    await receber(A.f, P1, { [NOME]: J[0] }); await receber(A.f, P2, { [NOME]: J[1] });
+    const rs = await Promise.all([aprovar(A.f, P1.id), aprovar(B.f, P2.id)]);
+    // a base da Linha 360° não tem trava entre abas: a gravação de uma pode cobrir a da outra; a releitura (foco ou 1 min) devolve a perdida (R-01)
+    const drena = () => Promise.all([A, B].map(x => x.f.evaluate(async () => { for (let i = 0; i < 20 && (Store.queue.length || Store.saving); i++) { while (Store.saving) await new Promise(r => setTimeout(r, 50)); if (Store.queue.length) await Store.save(); } })));
+    await drena(); for (const x of [A, B]) { await x.f.evaluate(() => Store.reload()); await drena(); }
+    const F = await arquivos(A.p), N = Object.keys(F).filter(k => k.includes('_Mesmo_')).sort();
+    assert.equal(N.length, 2, 'as duas fotos ficam: ' + N.join(', ') + ' ' + JSON.stringify(rs));
+    assert.deepEqual(N.map(k => k.split('/').pop()), [NOME, NOME.replace('.jpg', '_2.jpg')]);
+    assert.deepEqual(new Set(N.map(k => F[k])), new Set([sha(J[0]), sha(J[1])]), 'com os dois conteúdos');
+    const b = await A.p.evaluate(() => __ler('linha360-base.json'));
+    for (const [P, j] of [[P1, J[0]], [P2, J[1]]]) { const x = b.cadPropostas.find(y => y.id === P.id); assert.ok(x, 'fecho de ' + P.id); assert.equal(x.fotos[0].sha256, sha(j)); assert.equal(F[x.fotos[0].para.replace('IMAGENS/Linha/', '')], sha(j), 'cada fecho aponta para o seu conteúdo'); }
+    assert.deepEqual(await A.f.evaluate(ids => Promise.all(ids.map(id => vacCelArq.nomes(id))), [P1.id, P2.id]), [[NOME], [NOME]], 'nenhuma cópia do navegador apagada');
+    ok('R3b duas abas, mesmo nome e outro conteúdo ao mesmo tempo: ' + N.map(k => k.split('/').pop()).join(' e ') + ', cada fecho com o seu SHA-256 (' + rs.map(r => r.estado).join(' e ') + ')');
+    assert.deepEqual([...A.erros, ...B.erros], [], 'sem erro de JavaScript');
+  }, ['A', 'A']);
+}
+
 (async () => {
   const so = process.argv[2];
   if (!so || so === 'pasta') await pasta();
   if (!so || so === 'duas') await duas();
+  if (!so || so === 'abas') await abas();
 })().catch(e => { console.error(e); process.exitCode = 1; });

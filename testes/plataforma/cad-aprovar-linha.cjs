@@ -2,12 +2,15 @@
 // Dados fictícios; as fotos são desenhadas em canvas no próprio teste. Prova:
 //  B0 a base sem cadPropostas abre e grava como antes (sem o bloco, schemaVersion igual); cadPropostas que não é lista é recusado;
 //  L1 aprovar: o ponto movido fica em "para"; o N1 (código do passo 1) ganha o ponto pc-<id>-N1 com o vínculo; as 3 fotos vão para
-//     IMAGENS/Linha/<COD> Esteira-2/ com o prefixo trocado; cadPropostas tem o id; "Gravado" só depois da confirmação; caixa gravada; vacCelArq vazio;
+//     IMAGENS/Linha/<COD> Esteira-2/ com o prefixo trocado; cadPropostas tem o id e o sha256 de cada foto; "Gravado" só depois da confirmação;
+//     caixa gravada; a cópia do navegador (vacCelArq) fica até "Arquivar e limpar";
 //  L2 aprovar de novo (a proposta importada de novo): repetida, nenhuma op e nenhum arquivo novo;
 //  L3 sem o passo 1: linhas semCodigo com o link para Importações › 07; a posição do ponto existente entra; depois do passo 1 a proposta conclui;
 //  L4 a pasta que já existe para o código (<COD>_Esteira) é usada; arquivo de mesmo nome e outro conteúdo: a foto ganha _2 e o original fica igual;
 //  L5 ponto movido aqui depois do "de" e pino de equipamento que já tem ponto: conflito com escolha; sem escolha nada entra; ponto desativado fica de fora;
-//  L6 sem "configurar": botão desabilitado; aplicar forçado recusa sem op e sem arquivo; applyOp recusa a op e a gravação não a aplica.
+//  L6 sem "configurar": botão desabilitado; aplicar forçado recusa sem op e sem arquivo; applyOp recusa a op e a gravação não a aplica;
+//  L7 foto trocada na pasta depois da aprovação (outro computador gravou o mesmo nome): "Arquivar e limpar" confere o SHA-256, copia de novo
+//     para _k, grava o nome novo, avisa e não apaga a cópia do navegador dessa foto; as conferidas saem; na 2ª vez tudo confere e arquiva.
 const assert = require('assert/strict');
 const abrirPasta = require('./pasta-ficticia.cjs');
 const { sha, K, prop, foto, jpg, receber, arquivos, poe, baseLinha, cadastro, portal, linha, passo1, cadNaLinha } = require('./cad-passo2-ajuda.cjs');
@@ -60,14 +63,14 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   const pc = naBase(b, 'pc-' + A + '-N1'); assert.ok(pc, 'ponto do pino'); assert.deepEqual([pc.x, pc.y, pc.equipamentos], [40, 40, [cod]]); assert.deepEqual(comEq(b, cod), ['pc-' + A + '-N1']);
   assert.equal(b.cadPropostas.length, 1); const cp = b.cadPropostas[0];
   assert.deepEqual([cp.id, cp.porId, cp.propostoPorId, cp.n], [A, '9099', '9099', { posicoes: 1, pinos: 1, fotos: 3 }]);
-  assert.deepEqual(cp.fotos.map(x => [x.de, x.para, x.marcas.length]), [1, 2, 3].map(k => [FN(k), 'IMAGENS/Linha/' + cod + ' Esteira-2/' + cod + '_Esteira-2_20261115_0' + k + '.jpg', 1]));
+  assert.deepEqual(cp.fotos.map(x => [x.de, x.para, x.marcas.length, x.sha256, x.bytes]), [1, 2, 3].map(k => [FN(k), 'IMAGENS/Linha/' + cod + ' Esteira-2/' + cod + '_Esteira-2_20261115_0' + k + '.jpg', 1, sha(J[k - 1]), J[k - 1].length]));
   assert.equal(b.schemaVersion, b0.schemaVersion, 'schemaVersion igual');
   let F = await arquivos(p);
   assert.deepEqual(F, Object.fromEntries([1, 2, 3].map(k => [cod + ' Esteira-2/' + cod + '_Esteira-2_20261115_0' + k + '.jpg', sha(J[k - 1])])), 'as 3 fotos, renomeadas, com o conteúdo do celular');
   let I = await item(A); assert.deepEqual([I.st, I.ref, I.ok, I.porId], ['gravado', 'Linha 360°', 5, '9099']);
-  assert.deepEqual(await f.evaluate(id => vacCelArq.nomes(id), A), [], 'as fotos saem do vacCelArq');
+  assert.equal((await f.evaluate(id => vacCelArq.nomes(id), A)).length, 3, 'a cópia do navegador fica até Arquivar e limpar');
   await f.evaluate(() => document.querySelector('[data-cdfecha]').click());
-  ok('L1 aprovar: ponto movido, pino pc-<id>-N1 com o vínculo, 3 fotos em IMAGENS/Linha/' + cod + ' Esteira-2/, cadPropostas, "Gravado" depois da confirmação, caixa gravada, vacCelArq vazio');
+  ok('L1 aprovar: ponto movido, pino pc-<id>-N1 com o vínculo, 3 fotos em IMAGENS/Linha/' + cod + ' Esteira-2/, cadPropostas com o sha256, "Gravado" depois da confirmação, caixa gravada, cópia do navegador mantida');
 
   // L2) a mesma proposta importada de novo
   await f.evaluate(async k => { await vacCelCaixa.remover(k); }, K(A));
@@ -76,7 +79,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     try { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A0 = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, {}); return { rep: A0.repetida, estado: r.estado, n }; } finally { Store.commit = o; } }, A);
   assert.deepEqual(r2, { rep: true, estado: 'repetida', n: 0 });
   assert.deepEqual(await arquivos(p), F, 'nenhum arquivo novo'); b = await baseLinha(p); assert.equal(b.cadPropostas.length, 1);
-  I = await item(A); assert.equal(I.st, 'gravado'); assert.deepEqual(await f.evaluate(id => vacCelArq.nomes(id), A), []);
+  I = await item(A); assert.equal(I.st, 'gravado'); assert.equal((await f.evaluate(id => vacCelArq.nomes(id), A)).length, 3, 'aprovar não apaga a cópia do navegador');
   ok('L2 aprovar de novo: a proposta inteira repetida, nenhuma op e nenhum arquivo novo');
 
   // L3) sem o passo 1
@@ -153,5 +156,25 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   assert.deepEqual(await arquivos(p), F6, 'nenhum arquivo'); assert.equal((await item(G)).st, 'pendente');
   await f.evaluate(() => { window.vacPodeAqui = window.__p; const L = Store.queue.filter(o => o.k === 'cadProp'); Store.queue = Store.queue.filter(o => !L.includes(o)); Store.fila.esquecer(L.map(o => o.qid)); Store.cache(); });
   ok('L6 sem "configurar": botão desabilitado; aplicar forçado recusa sem op e sem arquivo; applyOp recusa; a fila não grava a op');
+  // L7) foto trocada na pasta depois da aprovação: Arquivar e limpar
+  const dest = k => cod + ' Esteira-2/' + cod + '_Esteira-2_20261115_0' + k + '.jpg';
+  await poe(p, cod + ' Esteira-2', cod + '_Esteira-2_20261115_02.jpg', J[6]);   // outro computador gravou por cima da foto 2
+  await f.evaluate(() => { App.tab = 'config'; render(); document.getElementById('cadProp').click(); });
+  await f.waitForSelector(`#cdArq [data-cdarq="${K(A)}"]`);
+  await f.evaluate(k => document.querySelector(`[data-cdarq="${k}"]`).click(), K(A));
+  await f.waitForFunction(() => /trocada/.test(document.getElementById('cdArqRes').innerText), null, { timeout: 30000 });
+  const t7 = await f.locator('#cdArqRes').innerText();
+  assert.match(t7, new RegExp(FN(2).replace(/\./g, '\\.') + '[\\s\\S]*trocada[\\s\\S]*_02_2\\.jpg'), t7);
+  F = await arquivos(p);
+  assert.equal(F[dest(2)], sha(J[6]), 'o arquivo do outro computador fica'); assert.equal(F[dest(2).replace('.jpg', '_2.jpg')], sha(J[1]), 'a foto do celular volta como _2');
+  b = await baseLinha(p); let f2 = b.cadPropostas.find(x => x.id === A).fotos[1];
+  assert.deepEqual([f2.para, f2.sha256, f2.trocas.map(t => t.antes)], ['IMAGENS/Linha/' + dest(2).replace('.jpg', '_2.jpg'), sha(J[1]), ['IMAGENS/Linha/' + dest(2)]], 'o nome novo fica gravado');
+  assert.deepEqual(await f.evaluate(id => vacCelArq.nomes(id), A), [FN(2)], 'as conferidas saem; a trocada fica no navegador');
+  I = await item(A); assert.equal(I.arquivado, undefined, 'o item fica');
+  const r7 = await f.evaluate(async k => { const r = await CadProp.arquivar(k); return { estado: r.estado, ok: r.ok }; }, K(A));
+  assert.deepEqual(r7, { estado: 'arquivado', ok: 1 });
+  assert.deepEqual(await f.evaluate(id => vacCelArq.nomes(id), A), []); I = await item(A); assert.ok(I.arquivado && I.arquivado.porId === '9099', 'arquivado, pelo ID');
+  assert.deepEqual(await arquivos(p), F, 'conferir de novo não grava nada');
+  ok('L7 foto trocada na pasta depois da aprovação: Arquivar e limpar copia de novo como _2, grava o nome novo, avisa e mantém a cópia do navegador; na 2ª vez arquiva');
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exitCode = 1; });
