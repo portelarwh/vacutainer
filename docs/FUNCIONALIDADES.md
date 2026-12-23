@@ -128,7 +128,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **O que era:** a Administração lia o arquivo, escrevia a cópia de backup e só depois gravava. O que outra estação gravasse durante a cópia saía do arquivo.
 - **Regra:** relê logo antes de gravar e compara o texto inteiro. Se mudou, não grava.
 - **Cadastro:** a fila é reaplicada sobre a versão nova; o mesmo campo ou uma restauração vira conflito.
-- **`portal-base.json`:** a alteração é reaplicada sobre a versão nova. A que já estava pendente é baixada (`_NAO-GRAVADO`) e fica a base da pasta. Restaurar cópia não restaura e avisa.
+- **`portal-base.json`:** a alteração é reaplicada sobre a versão nova. A que já estava pendente é baixada (`_NAO-GRAVADO`) e fica a base da pasta. Restaurar cópia não restaura e avisa. Se a leitura para a cópia "antes" falha e a pessoa segue, compara com a base que está na tela.
 - **Leitura que falha:** nada é gravado; a alteração fica pendente.
 - **Limite:** resta o instante entre essa leitura e o fim da escrita. Nele vale a conferência depois de gravar.
 - **Recriar em duas estações (CAD-RECRIA-CORRIDA):** a recriação também entra na conferência de 24 h. Se a escrita demorada de outra estação ficar por cima, quem ficou de fora recebe o aviso; nada é refeito sozinho.
