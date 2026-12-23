@@ -95,14 +95,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22 (23/12/2026)
+## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
 
-- **Conflito em vigências (contrato 2):** se a alteração de uma pessoa tiraria ou desfaria a vigência que outra gravou, a janela diz de quem é e não oferece "Aplicar a minha". Descartar e fazer de novo mantém as duas. Se as duas pessoas mudaram a mesma vigência, quem grava decide.
-- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada.
+- **Conflito em vigências (contrato 2):** a janela não oferece "Aplicar a minha" quando ela tiraria ou desfaria a vigência que outra pessoa gravou, ou traria de volta a que outra pessoa retirou. O texto diz qual é a vigência. Descarte e faça de novo.
+- **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
+- **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
+- **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido (ou fora da pasta) ou se o registro for recusado.
 - **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
-- **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Se quase nada do conteúdo ficaria à vista, encolhe tudo, como antes.
-- Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`.
+- **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
+- Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`, `vira-aviso`.
 
 ## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.183 (23/12/2026)
 

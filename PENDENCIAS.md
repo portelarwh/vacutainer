@@ -61,9 +61,9 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Conflito aberto por cima de uma ficha e troca do endereço da página para outra ficha: o conflito fica vazio. Feche a janela; ele abre de novo ao editar.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
-    - Em revisão (3.2.188): no conflito em vigências, "Aplicar a minha" não é oferecido quando tiraria a vigência da outra pessoa; descarte a sua e faça de novo.
+    - Em revisão (3.2.188): no conflito em vigências, "Aplicar a minha" não é oferecido quando tiraria a vigência da outra pessoa ou traria de volta a que ela retirou; descarte a sua e faça de novo.
     - Alteração do administrador parada na fila (pasta fora do ar) impede outra pessoa de criar a própria senha no mesmo computador até a pasta voltar.
-    - Em revisão (3.2.188): todo desbloqueio com senha vai para a auditoria. Decidido pela coordenação em 23/12/2026, responsável informado.
+    - Em revisão (3.2.188): todo desbloqueio com senha vai para a auditoria, e quem não grava na Administração não desbloqueia. Decidido pela coordenação em 23/12/2026, responsável informado.
     - Em revisão (3.2.188): Frequências de importação exigem permissão de editar o assunto Sistema. Decidido pela coordenação em 23/12/2026, responsável informado.
   - **Gel com duas estações, limites da 3.2.138:**
     - Pasta fora do ar: a tela diz "salva" quando a alteração está só na fila deste computador. O aviso de fila continua no topo. Já era assim.
