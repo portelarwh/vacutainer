@@ -71847,6 +71847,17 @@ const memory = /* @__PURE__ */ new Map(), textCache = /* @__PURE__ */ new Map();
 const frames = /* @__PURE__ */ new Map();
 let storageListener = null;
 let root = null, callbacks, session = "real", mode = false, cad = null;
+/* NAV-ENCOLHE: com a página rolada, encolher o quadro fazia o navegador recuar a rolagem sozinho e o clique seguinte, no mesmo ponto, caía na
+   barra da casca. O quadro encolhe só até onde a rolagem continua onde está; o resto sai quando a pessoa rola. Se quase nada do conteúdo
+   ficaria à vista, encolhe tudo, como antes. */
+function soltaFolga(f) { if (f._vacFolga) { removeEventListener("scroll", f._vacFolga); f._vacFolga = null; } }
+function encolhe(f, h) {
+  soltaFolga(f);
+  const r = f.getBoundingClientRect(), sobra = document.documentElement.scrollHeight - innerHeight - scrollY, min = Math.ceil(f.clientHeight - Math.max(0, sobra));
+  const segura = scrollY > 0 &amp;&amp; r.width > 0 &amp;&amp; min > h + 1 &amp;&amp; r.top + h >= innerHeight * 0.3, novo = segura ? min : h;
+  if (Math.abs(f.clientHeight - novo) > 1) f.style.height = novo + "px";
+  if (segura) { f._vacFolga = () => encolhe(f, h); addEventListener("scroll", f._vacFolga, { passive: true }); }
+}
 function configureRuntime(demo, folder, identity, c, cb) {
   if (session !== identity) policies.clear();
   mode = demo;
@@ -71864,10 +71875,10 @@ function configureRuntime(demo, folder, identity, c, cb) {
        rolagem e o rodapé da janela fica fora da tela) e guarda a posição de antes da primeira janela */
     if (abre) { if (f._vacVoltaRaf) { cancelAnimationFrame(f._vacVoltaRaf); f._vacVoltaRaf = 0; } f._vacY = f._vacVolta != null ? f._vacVolta : scrollY; f._vacVolta = null; }
     f.dataset.modal = modal ? "1" : "0";
-    clearTimeout(f._vacEncolhe);
+    clearTimeout(f._vacEncolhe); soltaFolga(f);
     const aplica = (h) => { if (Math.abs(f.clientHeight - h) > 1) f.style.height = h + "px"; };
     if (modal || fecha || height >= f.clientHeight) aplica(height);
-    else f._vacEncolhe = setTimeout(() => aplica(height), 700);
+    else f._vacEncolhe = setTimeout(() => encolhe(f, height), 700);
     /* C-JAN: a rolagem até o quadro vem depois de ele ter a altura da janela (página curta antes cortava a rolagem) e de novo no quadro
        seguinte, com a página já medida */
     if (abre) { const vai = () => { if (f.dataset.modal === "1") window.scrollTo(0, scrollY + f.getBoundingClientRect().top - 88); }; vai(); requestAnimationFrame(vai); }
