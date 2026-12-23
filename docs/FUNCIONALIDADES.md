@@ -125,6 +125,17 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CAD-FILA-RESERVA · Alteração pendente do cadastro que o navegador não guardou · plataforma 3.2.207, Administração 3.0.27 (23/12/2026)
+
+- **Reserva:** quando o navegador recusa a fila durável, cada alteração do cadastro vai para `vac.reserva.portal-cad|<id>`, com a aba dona. É a reserva do kit, a mesma dos outros motores.
+- **Ao abrir:** a página lê as reservas dela e as de abas já fechadas, na ordem em que foram feitas (`_seq`). A de uma aba aberta fica com a dona.
+- **Sem dobro:** a alteração que já está no arquivo sai da fila sem gravar de novo. Quando a fila volta a ser guardada, a reserva sai.
+- **Gravação:** a fila recuperada grava ao conectar a pasta. Versões mostra quantas estão em reserva.
+- **Restaurar (CAD-RESTAURA-SEM-ANTES):** sem a cópia "antes", compara com a base que está na tela. Se outra estação gravou, nada é restaurado.
+- **Aba fora da faixa (NAV-ABA-MESMA):** nenhuma aba fica destacada, o endereço acompanha a aba aberta e clicar na aba de antes volta a ela.
+- **Limite:** se o navegador recusa também a reserva, a alteração só existe na página aberta.
+- **Testes:** `cad-fila-reserva`, `cad-grava-janela` e `consultoria-qa-r3-nav` (caso NAV-ABA-MESMA).
+
 ## CAD-GRAVA-JANELA · Gravação de outra estação durante a cópia de backup · plataforma 3.2.204, Administração 3.0.25 (23/12/2026)
 
 - **O que era:** a Administração lia o arquivo, escrevia a cópia de backup e só depois gravava. O que outra estação gravasse durante a cópia saía do arquivo.
