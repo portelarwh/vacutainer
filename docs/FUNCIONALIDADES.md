@@ -18,6 +18,26 @@ O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAM
 - **Limite:** organiza a tela, não é trava de segurança.
 - **Testes:** `celular-perfis-adm`, `celular-perfis`, `linha-inicio-perfil`, `celular-perfis-simulacao` (12 celulares, 4 cadastros, semente fixa).
 
+## GEL-PES · Gestão de Gel: ID do cadastro ao lado do nome · plataforma 3.2.179, Gel 3.0.6 (23/12/2026)
+
+Antes, o Gel gravava a pessoa só pelo nome digitado. Se o nome mudasse na Administração, o registro perdia o vínculo (contrato 8).
+
+- **Campo novo, aditivo:** o ID fica ao lado do nome (`respId`, `byId`, `regById`, `editedById`, `deletedById`, `resolvedById`, `closedById`) em eventos, auditoria, pendências de baixa, finalizados, registro de produção e plano. `schemaVersion` igual.
+- **Quando grava o ID:** só se o nome ou código digitado é de uma pessoa só do cadastro. O campo Responsável sugere as pessoas cadastradas.
+- **Nome repetido ou fora do cadastro:** o ID fica vazio e a tela mostra "sem ID do cadastro". Com nome repetido, digite o código.
+- **Campo Responsável já preenchido:** traz a última pessoa usada neste login; se ninguém digitou ainda, a pessoa da sessão. Nome e ID ficam guardados juntos: sem mexer no campo, o registro sai com o nome que ele mostra e o ID dessa pessoa. Isso vale também com nome repetido e depois do F5. Fora do cadastro continua sem ID.
+- **Trocar a pessoa da sessão:** o campo volta a trazer quem entrou.
+- **Nome que passou a ser de outra pessoa:** o nome digitado vale para quem tem esse nome hoje no cadastro. A cópia de um registro mantém o ID que já tinha.
+- **Registro de produção e seu evento:** saem sempre com a mesma pessoa.
+- **Registro anterior:** não tem o campo e continua como está, sem ID e sem selo. Restaurar e importar não preenchem o passado.
+- **Editar e trocar a pessoa:** troca o ID, ou limpa se o nome novo não é do cadastro.
+- **Quem mostra:** telas, planilhas e PDF usam o nome atual do cadastro quando há ID. **Quem compara:** finalizados por responsável contam pelo ID. Pessoas com o mesmo nome aparecem com o código.
+- **Liberação ainda não gravada (GEL-PRESO, item 7):** a tabela de lotes, a de LPs, a TV e a planilha FIFO também dizem que falta gravar.
+- **Toque:** o "i" e o botão de recolher têm área de 26 px. O desenho é o mesmo.
+- **Leitor de tela:** todas as tabelas do módulo têm título (oculto) e cabeçalho com `scope`. A tela e a impressão não mudam.
+- **Decisão:** o responsável autorizou, em 22/12/2026, seguir a melhor recomendação na ausência dele; campo aditivo, reversível.
+- **Teste:** `gel-pessoa-id` e `gel-toque-tabelas`.
+
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
 Antes, a tela era refeita quando chegava dado de outra estação ou quando a gravação própria terminava. No Simulador do Gel, o campo refeito gravava o número como estava, pela metade. No Waste, o texto sumia da tela.
