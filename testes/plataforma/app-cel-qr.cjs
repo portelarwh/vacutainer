@@ -45,6 +45,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 2. no celular: a câmera liga; as imagens dos QR, lidas pelo mesmo jsQR, viram o cadastro e entram nos módulos
     const cel = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', permissions: ['camera'] });
+    await cel.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await cel.clock.install({ time: new Date('2026-11-20T10:20:00-03:00') });
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
@@ -91,7 +92,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.click('#trocaMod'); await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'cadastro-linha.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(arq)) });
     await m.locator('h1', { hasText: 'Cadastro atualizado' }).waitFor({ timeout: 10000 });
     assert.match(await m.locator('header .sub').innerText(), /Operação e Manutenção · cadastro de \d\d\/\d\d\/\d{4}/);
-    await m.click('#volta'); assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
+    await m.click('#volta'); await m.click('#canc'); /* cadastro novo pergunta quem usa o celular: Agora não */ assert.match(await m.locator('.rod').innerText(), /cadastro de \d\d\/\d\d\/\d{4} \(rev \d+\)/);
     // arquivo que não é cadastro: avisa e não grava
     await m.click('#dados'); await m.click('#atu'); await m.setInputFiles('#arq', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":"outra-coisa"}') });
     await m.waitForFunction(() => /não é o cadastro nem o dia da linha/.test(document.getElementById('st').textContent), null, { timeout: 10000 });
