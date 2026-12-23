@@ -52,6 +52,25 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.equal((await f.evaluate(async () => __antes(await __dirB()))).length, 0, 'a cópia "antes" foi para a pasta B');
       assert.equal((await f.evaluate(() => __antes(__rawA))).length, antesA0 + 1, 'a cópia "antes" não ficou na pasta A');
     });
+    // juiz do #399: troca na gravação final da base restaurada (escrita e abertura do arquivo para escrita): a gravação fica na pasta em que
+    // começou, a tela não diz "Backup restaurado." como se fosse na pasta nova, e nada fica pendente nem vai para a pasta B depois
+    for (const [onde, gancho] of [['escrita', 'createWritable'], ['abertura do arquivo para escrita', 'getFileHandle']]) await caso('troca de pasta na ' + onde + ' da base restaurada: grava só na pasta em que começou, nada pendente na nova', async () => {
+      await abreLista();
+      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.evaluate(g => { window.__soltaW = null; window.__noW = false; const p = new Promise(r => { window.__soltaW = r; });
+        if (g === 'createWritable') { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (this.name === 'oee-vacutainer-base.json') { FileSystemFileHandle.prototype.createWritable = o; window.__noW = true; await p; } return o.apply(this, a); }; }
+        else { const o = FileSystemDirectoryHandle.prototype.getFileHandle; FileSystemDirectoryHandle.prototype.getFileHandle = async function (n, op) { if (n === 'oee-vacutainer-base.json' && op && op.create) { FileSystemDirectoryHandle.prototype.getFileHandle = o; window.__noW = true; await p; } return o.call(this, n, op); }; }
+        __av.length = 0; }, gancho);
+      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
+      await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaW(); });
+      await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(3000);
+      const av = await f.evaluate(() => __av.join(' | '));
+      assert.doesNotMatch(av, /^Backup restaurado\.$|\| Backup restaurado\.( |$)/, 'disse "Backup restaurado." com a tela na pasta nova: ' + av);
+      const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
+      assert.equal(await f.evaluate(() => !!Store.S.dirty), false, 'ficou alteração pendente na pasta B');
+      assert.ok(!marcas(await f.evaluate(() => Store.S.db)).includes('backup-de-A'), 'a tela da pasta B ficou com o backup da A');
+      const dA = await f.evaluate(() => __lerDe(__rawA)); if (/restaurado na pasta em que/.test(av)) assert.ok(marcas(dA).includes('marca-backup-de-A'), 'disse que restaurou na pasta A, mas não gravou: ' + marcas(dA));
+    });
     await caso('sem troca de pasta, Restaurar restaura o backup na mesma pasta', async () => {
       await abreLista(); await A.p.waitForTimeout(1500); await abreLista(); await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; __av.length = 0; b.click(); return true; }, null, { timeout: 15000 }); await confirma();   // a lista é redesenhada quando a pasta volta
       await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });

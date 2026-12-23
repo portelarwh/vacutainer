@@ -39,6 +39,20 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await f.evaluate(() => { __pausa(); window.__fim = reopenMonth('2026-10'); }); await f.waitForFunction(() => __parou, null, { timeout: 15000 }); await f.evaluate(() => { __solta(); return __fim; });
       const c = fech(await f.evaluate(() => __base()), '2026-10'); assert.equal(c.status, 'reaberto'); assert.equal(c.reabertoPor, await f.evaluate(() => __eu[1]));
     });
+    // juiz do #399: a troca fecha só o formulário de onde saiu o clique; o que a pessoa que entrou abriu fica aberto
+    const salvaComTroca = async abreOutro => { await f.evaluate(() => { commentForm('900', ''); document.querySelector('#cmTxt').value = 'texto de quem saiu'; __pausa(); __av.length = 0; });
+      await f.click('#cmSave'); await f.waitForFunction(() => __parou, null, { timeout: 15000 });
+      await f.evaluate(o => { __troca(); if (o) commentForm('901', ''); __solta(); }, abreOutro); await f.waitForFunction(() => /pessoa da sessão mudou/.test(__av.join(' ')), null, { timeout: 15000 }); await f.waitForTimeout(200); };
+    await caso('troca no meio e a pessoa que entrou abriu outro formulário: o dela fica aberto', async () => {
+      await salvaComTroca(true);
+      assert.equal(await f.evaluate(() => $('#mForm').classList.contains('on') && /901/.test($('#mFormBody h3').textContent)), true, 'o formulário de quem entrou foi fechado');
+      assert.ok(!(await f.evaluate(() => __base())).comments.some(c => c.texto === 'texto de quem saiu'), 'o comentário de quem saiu foi gravado');
+      await f.evaluate(() => closeModals());
+    });
+    await caso('troca no meio sem outro formulário: fecha o formulário de quem saiu', async () => {
+      await f.evaluate(() => closeModals()); await salvaComTroca(false);
+      assert.equal(await f.evaluate(() => $('#mForm').classList.contains('on')), false, 'o formulário de quem saiu ficou aberto');
+    });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok waste-dono');

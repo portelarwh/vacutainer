@@ -61,6 +61,13 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await f.evaluate(() => __lista()); await f.evaluate(() => { __av.length = 0; [...document.querySelectorAll('#__bk tr')].find(r => /_teste_rev/.test(r.textContent)).querySelector('[data-br]').click(); });
       await f.waitForFunction(async () => (await __lerDe(__rawA, CAD_FILE)).usuarios.some(u => u.codigo === '8801'), null, { timeout: 20000, polling: 300 }).catch(async () => { throw new Error('não restaurou: ' + await f.evaluate(() => __av.join(' | '))); });
     });
+    await caso('Restaurar cópia sem troca de pasta: restaura e diz que restaurou', async () => {
+      await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
+      const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 55; return JSON.stringify(b); });
+      await f.evaluate(() => { __av.length = 0; }); await f.locator('#cRest').setInputFiles({ name: 'portal-base_copia2.json', mimeType: 'application/json', buffer: Buffer.from(copia) });
+      await f.waitForFunction(async () => (await __lerDe(__rawA, PAGE.baseFile)).config.avisoDias === 55, null, { timeout: 20000, polling: 300 });
+      await f.waitForFunction(() => /Base restaurada da cópia "portal-base_copia2\.json"/.test(__av.join(' | ')), null, { timeout: 5000 }).catch(async () => { throw new Error('restaurou sem dizer: ' + await f.evaluate(() => __av.join(' | '))); });
+    });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok adm-restaura-pasta');
