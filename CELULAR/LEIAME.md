@@ -53,10 +53,12 @@ Regras e testes: docs/FUNCIONALIDADES.md › CEL-PERFIL.
 **Só aparece com o app aberto.** Com o app fechado, o aviso virá depois.
 
 1. Escolha o nome em **Quem usa este celular?**. O turno vem do cadastro da pessoa e o horário, das jornadas do cadastro. Sem isso, a lista diz o que falta.
-2. 30 min antes do fim do turno e 1 h depois, se houver algo aberto, aparece uma faixa com o que falta. **Ver lista** abre **Falta fechar**.
+2. 30 min antes do fim do turno e 1 h depois, se houver algo aberto, aparece uma faixa com o que falta. **Ver lista** abre **Falta fechar**. A faixa de 1 h depois só sai até 30 min depois dessa hora: quem abrir o app mais tarde vê o card no Início da Manutenção, que continua. Em dia sem jornada do turno (hora extra no sábado), o card vem sem hora.
 3. Em cada item: **Completar**, **Retomar** ou **Abrir rotina**.
 4. Não dá para fechar agora? **Continua no próximo turno**, escolha o motivo e **Confirmar**. O item sai do aviso. **Desfazer** volta atrás. O atendimento não muda.
 5. Liderança: **Indicadores › Equipe › Ficou aberto no turno**. Vale até o último envio de cada celular.
+
+**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção, desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e salve. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem.
 
 Cada pessoa vê só o que é dela, pelo ID. O número "para fechar" do menu não mudou. Regras e testes: docs/FUNCIONALIDADES.md › AVISO-MAN.
 

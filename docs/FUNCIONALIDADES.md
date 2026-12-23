@@ -59,13 +59,14 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
 
 - **Só com o app aberto.** O aviso com o app fechado é a próxima etapa (AVISO-MAN em [PENDENCIAS](../PENDENCIAS.md)).
-- **Quando:** 30 min antes do fim do turno e 1 h depois, uma vez por pessoa e horário, só com algo aberto.
+- **Quando:** 30 min antes do fim do turno e 1 h depois, uma vez por pessoa e horário, só com algo aberto. Fechar numa aba tira a faixa da outra. Em dia sem jornada do turno, o card sai sem hora.
+- **Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção (`parametros.celular.avisos.man.depois`, aditivo; sem o campo, ligado). Vai no Linha.html gerado, no QR comum e privado, no arquivo e na transmissão entre celulares (`linha.avisos`, o mais novo vence). Celular antigo ignora. O de 30 min antes não muda.
 - **O que entra:** atendimento em andamento ou pendente sem motivo, atendimento com dado faltando e rotina não fechada. Pendente com motivo registrado aparece à parte e não avisa.
 - **Continua no próximo turno:** marca à parte (`mm.continua`), com motivo. Não altera o atendimento, some depois de 7 dias e vai ao Drive junto do atendimento.
 - **Dono pelo ID:** vale quem usa o celular. Item sem ID fica em grupo próprio e diz o que fazer. Na Rotina, quem está fora da lista escolhe o nome por dia.
 - **Liderança:** Indicadores › Equipe › Ficou aberto no turno, até o último envio de cada celular.
 - **Não mudou:** situação, tempos, o número "para fechar" do menu e o formato das bases.
-- **Testes:** `avisos-regras`, `avisos-base`, `avisos-man-app`, `avisos-man-lista` e `avisos-man-juiz`.
+- **Testes:** `avisos-regras`, `avisos-base`, `avisos-man-app`, `avisos-man-lista`, `avisos-man-juiz` e `avisos-adm`.
 
 ## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular · plataforma 3.2.206, Linha 2.48.0, Administração 3.0.26 (23/12/2026)
 
