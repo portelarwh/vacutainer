@@ -49,7 +49,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
       const b = await Store.ler(); b.auditoria = velhas; await Store.escrever(b);
       while (Store.saving) await new Promise(r => setTimeout(r, 100));
       const esc = Store.escrever, ler = Store.ler; let falhas = 1, acabou = false;
-      Store.escrever = async function (...a) { const x = await esc.apply(this, a); if (falhas > 0) acabou = true; return x; };
+      Store.escrever = async function (...a) { const x = await esc.apply(this, a); if (falhas > 0 && !a[2]) acabou = true; return x; };   /* só a escrita da base: a cópia do dia usa a mesma função, com o nome do arquivo */
       Store.ler = async function (...a) { if (acabou) { acabou = false; falhas--; throw new DOMException('O arquivo mudou durante a leitura.', 'NotReadableError'); } return ler.apply(this, a); };
       Store.commit({ k: '__teste-historico' }); clearTimeout(Store.t); await Store.save();
       for (let i = 0; i < 40 && Store.saving; i++) await new Promise(r => setTimeout(r, 100));
