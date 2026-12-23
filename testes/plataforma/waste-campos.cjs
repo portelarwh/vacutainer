@@ -127,6 +127,13 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       await f.click('#cmSave'); await f.waitForTimeout(300); assert.equal(await f.locator('#formConf').count(), 0, 'o painel "Ficar com o meu / Usar o da outra estação" ficou na tela');
       await f.evaluate(() => $('#mForm').classList.remove('on'));
     });
+    await caso('"Ficar com o meu" e depois voltar o campo ao texto original: grava o original', async () => {
+      const id = await cm(); await abreCm(id); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.fill('#cmTxt', 'V2 meu'); await f.click('#cmSave'); await f.waitForTimeout(300); await f.click('[data-cf-meu]');
+      await f.fill('#cmTxt', 'V0'); await f.click('#cmSave'); await f.waitForTimeout(300);
+      assert.equal((await item('comments', id)).texto, 'V0', 'disse "nada mudou" e ficou o da outra estação');
+      await f.evaluate(() => $('#mForm').classList.remove('on'));
+    });
     await caso('ação concluída sem data: mudar outro campo grava e põe a data de hoje (como antes)', async () => {
       const id = await ac({ status: 'concluída', conclusao: '' }); await abreAc(id); await f.fill('#acObs', 'obs nova'); await f.click('#acSave'); await f.waitForTimeout(300);
       const x = await item('actions', id); assert.equal(x.obs, 'obs nova'); assert.equal(x.conclusao, await f.evaluate(() => todayISO()));

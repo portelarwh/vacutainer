@@ -5120,7 +5120,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   if(this.mode==='pasta'&amp;&amp;!lida){this.err='Não consegui ler a base da pasta antes de gravar';if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000,true)}
   else if(this.mode==='pasta'){try{/* outra estação gravou por cima antes da conferência: reaplica sobre a base dela (até 5 vezes). Com pendência, baixa a cópia, como no conflito */
    let r=await this.gravarConferido();for(let k=0;r&amp;&amp;k<5;k++){const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw new Error(fm);if(this.pending)this.conflito(r.data,r.mod);else{this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}before=aplicar();r=await this.gravarConferido()}
-   if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;e.name==='VacBaseRecusada')throw e;this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
+   if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;(e.name==='VacBaseRecusada'||e.name==='VacRestMudou'))throw e;this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
   else if(!this.pending){this.pending=true;this.pendFrom=before}
   if(this.mode==='pasta')vacHistoricoAuditoria.confirmar('base',this.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: com a gravação conferida, o lote vai para o arquivo histórico (12 meses); com pendência, ou do aplicar anterior, fica guardado até a linha sair da base */
   await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});await this.conferirPerdas();App.afterChange()},
@@ -5305,11 +5305,13 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
      ou a cópia "antes" (que vai para essa pasta), nada é restaurado. Antes, a base da pasta nova recebia a cópia confirmada para a anterior */
   const mudou=async()=>{if(await vacMesmaPasta(Store.dir,pasta))return false;alert('A pasta conectada mudou durante a restauração. Nada foi restaurado.');return true};if(await mudou())return;
   /* 1.8.13 · se a cópia da base atual falhar, avisa e só continua com decisão explícita (antes a falha era ignorada e restaurava sem cópia) */
-  if(Store.mode==='pasta'){try{await Store.writeFile(await Store.sub(PAGE.backupDir,true,pasta),PAGE.baseFile.replace('.json','')+'_antes-restaurar_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json',JSON.stringify(Store.B))}catch(x){if(!confirm(`Não consegui salvar a cópia da base atual em ${PAGE.backupDir} antes de restaurar (${x.message||x}).\n\nSem essa cópia, a base atual (rev ${Store.B.rev}) não poderá ser recuperada. Restaurar mesmo assim?`))return}}
+  /* RESTAURA-RELER (juiz da coordenação, 23/12/2026): outra estação pode gravar depois da leitura (por exemplo enquanto a cópia "antes" é escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê no ponto mais tardio e, se a base mudou, não restaura */
+  const idB=b=>JSON.stringify([b.rev||0,(b.audit||[]).at(-1)||null]);let id0=null;
+  if(Store.mode==='pasta'){try{const r0=await Store.readRemote(pasta);id0=idB(r0.data);await Store.writeFile(await Store.sub(PAGE.backupDir,true,pasta),PAGE.baseFile.replace('.json','')+'_antes-restaurar_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json',JSON.stringify(r0.data))}catch(x){if(!confirm(`Não consegui salvar a cópia da base atual em ${PAGE.backupDir} antes de restaurar (${x.message||x}).\n\nSem essa cópia, a base atual (rev ${Store.B.rev}) não poderá ser recuperada. Restaurar mesmo assim?`))return}}
   if(await mudou())return;
-  await Store.commit('Base restaurada de cópia',b=>{const n=Store.fix(d);const r=b.rev;for(const k in n)b[k]=n[k];b.rev=r},f.name);
+  await Store.commit('Base restaurada de cópia',b=>{if(Store.mode==='pasta'&amp;&amp;id0!=null&amp;&amp;idB(b)!==id0){const e=new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');e.name='VacRestMudou';throw e}const n=Store.fix(d);const r=b.rev;for(const k in n)b[k]=n[k];b.rev=r},f.name);
   /* ADM-RESTAURA-OK (juiz do #399, 23/12/2026): diz que restaurou (antes nada aparecia quando dava certo) */
-  toast(Store.pending?`A cópia "${f.name}" foi aplicada neste computador e será gravada na pasta quando ela responder.`:`Base restaurada da cópia "${f.name}".`)}catch(x){if(x.name!=='VacBaseRecusada'&amp;&amp;x.name!=='VacSemLeitura')alert('Arquivo inválido: '+x.message)}}}
+  toast(Store.pending?`A cópia "${f.name}" foi aplicada neste computador e será gravada na pasta quando ela responder.`:`Base restaurada da cópia "${f.name}".`)}catch(x){if(x.name==='VacRestMudou'){toast(x.message,9000,true);App.afterChange();return}if(x.name!=='VacBaseRecusada'&amp;&amp;x.name!=='VacSemLeitura')alert('Arquivo inválido: '+x.message)}}}
 
 /* =====================================================================
    PORTAL · Linha Vacutainer
@@ -6513,6 +6515,7 @@ const NOVIDADES=[
   ['correção','Waste: se a pessoa da sessão troca no meio de uma gravação, fecha só o formulário de onde saiu o clique; o que a pessoa que entrou abriu continua aberto.'],
   ['correção','Produção: Restaurar backup com a pasta trocada na gravação final grava só na pasta em que começou e diz isso; nada fica pendente na pasta nova. Antes dizia "Backup restaurado." sem ter restaurado. Com conflito de gravação aberto ou alteração ainda não gravada, o Restaurar recusa e não apaga nada; durante o Restaurar, lançar é recusado com aviso.'],
   ['melhoria','Administração: "Restaurar cópia" diz que restaurou quando dá certo.'],
+  ['correção','Produção, Paradas, Waste e Administração: o Restaurar não apaga o que outra estação gravou durante a restauração; avisa e não restaura.'],
   ['correção','Linha 360°: o botão "Descartar as que esperam o ponto" no aviso da fila não é mais recriado a cada tentativa de gravar; o toque não se perde.']]},
  {v:'3.2.185',d:'2026-12-23',itens:[
   ['correção','Iniciativas: "criar ação" vindo do Waste, da Produção, da Administração ou da Linha 360° abre um formulário só, com os dados do link. Antes abriam três iguais e dava para criar a mesma ação de novo.'],
@@ -12484,7 +12487,7 @@ const MODULE_BK = 'OEE';
 /* PER-07 (consultoria QA r3, 21/12/2026): a cópia _antes-restaurar_ tinha nome por minuto e a gravação trunca o arquivo: duas restaurações no mesmo
    minuto trocavam a cópia do estado original pela do 1º backup. Agora leva segundos e um sufixo, como as Ordens; diário e por hora não mudam. */
 const bkNome = (tipo) => { const b = BASE_FILE.replace(/\.json$/i, ''), d = U.today(), h = new Date().toTimeString().slice(0, 5).replace(':', 'h');
-  return tipo === 'diario' ? `${b}_${d}.json` : tipo === 'antes' ? `${b}_antes-restaurar_${d}_${h}m${new Date().toTimeString().slice(6, 8)}s_${Math.random().toString(36).slice(2, 5)}.json` : `${b}_${d}_${h}.json`; };
+  return tipo === 'diario' ? `${b}_${d}.json` : tipo === 'digitado' ? `${b}_digitado-antes-restaurar_${d}_${h}m${new Date().toTimeString().slice(6, 8)}s_${Math.random().toString(36).slice(2, 5)}.json` : tipo === 'antes' ? `${b}_antes-restaurar_${d}_${h}m${new Date().toTimeString().slice(6, 8)}s_${Math.random().toString(36).slice(2, 5)}.json` : `${b}_${d}_${h}.json`; };
 /* Bloco 3 · ProdCad: monta, só na memória, as tabelas de cadastro que o motor lê (linhas, equipamentos, famílias, catálogos, turnos, metas e
    códigos de parada), as marcas de calendário e os parâmetros derivados, a partir do cadastro da Administração. Função pura: não grava nada.
    Os ids derivam do código (e da vigência): nenhum índice é guardado. Substituiu a antiga sincronização do cadastro com a base. */
@@ -13067,10 +13070,12 @@ const Store = (() => {
     await mudou();
     /* juiz próprio: com conflito aberto ou alteração que não gravou, restaurar apagaria essas alterações sem cópia e deixaria a tela incoerente */
     if (S.conflict) throw new Error('Há um conflito de gravação aberto nesta página. Resolva o conflito (ou baixe as alterações) antes de restaurar. Nada foi restaurado.');
-    if (S.dirty &amp;&amp; !S.formato) throw new Error('Há alteração desta página que ainda não foi gravada na pasta. Espere gravar antes de restaurar. Nada foi restaurado.');   /* com base de versão anterior nada grava: o Restaurar é a saída (o digitado fica na cópia de recuperação) */
+    if (S.dirty &amp;&amp; !S.formato) throw new Error('Há alteração desta página que ainda não foi gravada na pasta. Espere gravar antes de restaurar. Nada foi restaurado.');   /* com base de versão anterior nada grava: o Restaurar é a saída (o digitado vai antes para uma cópia na pasta de backups) */
     /* juiz próprio: enquanto restaura, nada é editável (antes, o que se lançava durante a leitura, a cópia e a gravação sumia calado no fim) */
     S.restaurando = true; emit('data');
     try {
+    /* juiz da coordenação: com base de versão anterior, o digitado que não gravou vai para uma cópia na pasta de backups antes de restaurar (o Restaurar apaga a cópia de recuperação do navegador); sem conseguir guardar, não restaura */
+    if (S.dirty &amp;&amp; S.formato) { try { await be.backup(bkNome('digitado'), pendingExport()); } catch (e) { throw new Error('Não foi possível guardar a cópia do que foi digitado nesta página e não gravou (' + (e &amp;&amp; e.message || e) + '). Nada foi restaurado.'); } await mudou(); }
     const text = await be.readBackup(name);
     await mudou();
     const rdb = Model.parseBaseText(text);
@@ -13094,6 +13099,9 @@ const Store = (() => {
       next.databaseVersion = (ext.db.databaseVersion || 0) + 1; next.saveId = U.uid('sv');
       next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
       await mudou();
+      /* juiz da coordenação (23/12/2026): outra estação pode ter gravado depois da leitura (por exemplo enquanto a cópia "antes" era escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê logo antes da escrita e, se a base mudou, não restaura. Sobra só o intervalo entre esta releitura e a escrita (PENDENCIAS: RESTAURA-JANELA) */
+      const agora = await readExternal(be);
+      if (!agora || agora.db.saveId !== ext.db.saveId || (agora.db.databaseVersion || 0) !== (ext.db.databaseVersion || 0)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
       await be.write(serialize(next));
       const check = await readExternal(be);
       if (!check || check.db.saveId !== next.saveId) throw new Error('A restauração não foi confirmada na releitura do arquivo da pasta. Confira a base antes de continuar.');
@@ -30184,7 +30192,8 @@ function mostraConflito(bt,e,campos,viu,viuF,ler){const vv=x=>x==null||x===''?'(
  const fmt=c=>c.ks.map(k=>vv(c.outro[k])).join(' / '),meu=g=>g.map(k=>vv(ler()[k])).join(' / '),autor=c=>(c.ultima?'última alteração: ':'')+(c.quem?esc(c.quem):'outra estação')+(c.em?' em '+fmtDT(c.em):'');
  n.innerHTML='<p><b>Enquanto você editava, outra estação mudou o mesmo campo. Nada foi gravado.</b> Escolha o que fica em cada um e toque em Salvar.</p>'+e.lista.map((c,i)=>'<p data-cf="'+i+'"><b>'+esc(c.ks.map(k=>campos[k][1]).join(' / '))+':</b> a outra estação gravou «'+esc(fmt(c))+'» ('+autor(c)+'); o seu: «'+esc(meu(c.ks))+'». <button class="b sm" data-cf-meu="'+i+'">Ficar com o meu</button> <button class="b sm" data-cf-outro="'+i+'">Usar o da outra estação</button></p>').join('');
  const feito=()=>{if(!n.querySelector('[data-cf]'))n.innerHTML='<p><b>Escolha feita.</b> Toque em Salvar para gravar.</p>'};
- n.querySelectorAll('[data-cf-meu]').forEach(b=>b.onclick=()=>{const c=e.lista[+b.dataset.cfMeu];for(const k of c.ks)viu[k]=c.outro[k];b.closest('[data-cf]').remove();feito()});
+ n.querySelectorAll('[data-cf-meu]').forEach(b=>b.onclick=()=>{const c=e.lista[+b.dataset.cfMeu];for(const k of c.ks){viu[k]=c.outro[k];viuF[k]=c.outro[k]}   /* juiz da coordenação: o valor da outra estação passa a ser o visto também no formulário; voltar ao texto original e salvar grava */
+b.closest('[data-cf]').remove();feito()});
  n.querySelectorAll('[data-cf-outro]').forEach(b=>b.onclick=()=>{const c=e.lista[+b.dataset.cfOutro];for(const k of c.ks){poeValor($(campos[k][0]),c.outro[k]);viu[k]=c.outro[k]}const l=ler();for(const k of c.ks)viuF[k]=l[k];b.closest('[data-cf]').remove();feito()})}
 /* WASTE-FORM-OUTRO (23/12/2026): recebe o botão guardado no clique; se outro formulário foi aberto no meio (o botão saiu da página), não mexe */
 function formSaiu(b,txt,rot){if(!b||!b.isConnected)return;$('#formConf')?.remove();let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
@@ -30923,7 +30932,7 @@ $('#btnBaixar').onclick=()=>downloadJSON(B,`perdas-base_copia_${todayISO()}.json
 /* restaurar: sempre grava antes o _antes-restaurar_ em PAGE.backupDir */
 /* RESTAURA-PASTA (23/12/2026): a pasta em que o Restaurar começou vai até o fim. Se a pasta conectada muda depois da leitura do arquivo,
    da confirmação, da cópia "antes" ou na gravação (conferido dentro da trava), nada é restaurado: a base de uma pasta não vai para outra. */
-const PASTA_MUDOU=new Error('a pasta mudou');
+const PASTA_MUDOU=new Error('a pasta mudou'),BASE_MUDOU=new Error('a base mudou');
 async function mesmaPasta(a,b){if(a===b)return true;if(!a||!b||typeof a.isSameEntry!=='function')return false;try{return await a.isSameEntry(b)}catch(e){return false}}
 async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
  const fm=fmtPerdas(d);if(fm)throw new Error(fm);if(vacEspera.avisa())return false;
@@ -30931,10 +30940,12 @@ async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')
  if(!await confere())return false;
  if(!confirm(`Substituir a base atual (rev ${B.rev}) pela cópia "${nome}" (rev ${d.rev})? Antes, a base atual é salva em ${PAGE.backupDir}.`))return false;
  if(!await confere())return false;
- if(ST.mode==='pasta'){const atual=JSON.stringify(B);try{await writeFile(await subDir(PAGE.backupDir,true,pasta),bkNome('antes'),atual)}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}
+ /* RESTAURA-RELER (juiz da coordenação, 23/12/2026): outra estação pode gravar depois da leitura (por exemplo enquanto a cópia "antes" é escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê no ponto mais tardio e, se a base mudou, não restaura */
+ let m0=null;
+ if(ST.mode==='pasta'){try{const r0=await readRemote(pasta);m0=marca(r0.data);await writeFile(await subDir(PAGE.backupDir,true,pasta),bkNome('antes'),JSON.stringify(r0.data))}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}
   if(!await confere())return false}
- for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)b[k]=n[k];b.rev=keep},nome);return true}
-  catch(e){if(e!==PASTA_MUDOU)throw e;if(i||!await confere())return false}}}   /* a mesma pasta reconectada (outro objeto) tenta uma vez de novo */
+ for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;if(m0!=null&amp;&amp;marca(b)!==m0)throw BASE_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)b[k]=n[k];b.rev=keep},nome);return true}
+  catch(e){if(e===BASE_MUDOU){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',9000);try{renderAll()}catch(x){}return false}if(e!==PASTA_MUDOU)throw e;if(i||!await confere())return false}}}   /* a mesma pasta reconectada (outro objeto) tenta uma vez de novo */
 $('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(await restoreBase(d,f.name))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
 /* lista dos backups desta página: PAGE.backupDir e os antigos soltos em 00. Backups (selo "local antigo") */
 let BK=[];
@@ -39060,8 +39071,10 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const D=completar(obj);D.rev=(cur?.obj.rev||0)+1;D.revBy=user();D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
   /* PER-01 (consultoria QA, 20/12/2026): a restauração guarda a trilha de auditoria atual (como a Produção) e esquece as operações já confirmadas desta estação. Antes, na releitura seguinte, o R-01 (perdidas) achava essas operações fora da auditoria do backup e as gravava de novo, desfazendo a restauração. */
   {const vistos=new Set(D.auditoria.map(a=>JSON.stringify(a)));for(const a of(cur?.obj.auditoria||[]))if(!vistos.has(JSON.stringify(a)))D.auditoria.push(a);D.auditoria.sort((a,b)=>String(a.em||'').localeCompare(String(b.em||'')));if(D.auditoria.length>5000)D.auditoria.splice(0,D.auditoria.length-5000)}
-  if(this.fila){try{const C=await this.fila.confirmadas(864e5);const M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
   D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
+  /* RESTAURA-RELER (juiz da coordenação, 23/12/2026): outra estação pode gravar depois da leitura (por exemplo enquanto a cópia "antes" é escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê no ponto mais tardio e, se a base mudou, não restaura */
+  {const ag=await this.findBase();if(await mudou())return;if((ag?.obj.revId||'')!==(cur?.obj.revId||'')||(ag?.obj.rev||0)!==(cur?.obj.rev||0)){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',1);App.render();return}}
+  if(this.fila){try{const C=await this.fila.confirmadas(864e5);const M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
   if(await mudou())return;await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);   /* a pasta é conferida logo antes: o destino é o da pasta em que começou */
   if(!(await vacMesmaPasta(this.dir,pasta))){toast('Restaurado na pasta anterior: '+bk.nome+'. A pasta conectada mudou no fim da gravação; esta tela continua com a pasta nova.',1);App.render();return}
   this.queue=[];this.data=D;this.cache();App.render();toast('Restaurado: '+bk.nome)}};
@@ -69940,15 +69953,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.22",
-      "sha256": "9a6cfaa80579e7997eaa6912b893943aee0b1f0dadb15a698ea09ccb213d18d1",
-      "bytes": 2784508
+      "sha256": "c90954558203a62f5486d4e8480bc48238073578cbfe43cadc5130821912bdff",
+      "bytes": 2785835
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.16",
-      "sha256": "6e696e5043ccab5961669ad09e5766191845e30844cd1b6fb4daba3e10f5a661",
-      "bytes": 1192451
+      "sha256": "d5fc4602958becd8bb467ae6094cbbf4f4552dd913caa622b22bff365a5754cb",
+      "bytes": 1193179
     },
     {
       "id": "gel",
@@ -69961,8 +69974,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "bf49d6fc1d95a6c190da6d50a7da9bca7c5563da7d24101996d1774a27e69f97",
-      "bytes": 1045964
+      "sha256": "6547cc33fe3d3b6c2b971ee898b7e8127b658dfdcebc61eb22ca2b1e68b2c63d",
+      "bytes": 1046500
     },
     {
       "id": "equip",
@@ -69996,14 +70009,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "3b7619c24d8f7fa42a3b315731dd445a09664bfc92dc38dedb7c6c4c66146643",
-      "bytes": 1753706
+      "sha256": "df0ca5082de7c50bddb759640cef88df4b4d5ebc1b0319bfacf256d44ad0ac49",
+      "bytes": 1754579
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2b025e363988b3b8fcc4488291e4e21517d432c9add1bb8a11a8c9de6405b296",
+  "enginesSha256": "e5d1eb8c9558abb040d618544a52bfe996b380bf9fe7922fb52c89dd24a5cfd9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

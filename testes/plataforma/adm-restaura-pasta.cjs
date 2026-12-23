@@ -61,6 +61,20 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await f.evaluate(() => __lista()); await f.evaluate(() => { __av.length = 0; [...document.querySelectorAll('#__bk tr')].find(r => /_teste_rev/.test(r.textContent)).querySelector('[data-br]').click(); });
       await f.waitForFunction(async () => (await __lerDe(__rawA, CAD_FILE)).usuarios.some(u => u.codigo === '8801'), null, { timeout: 20000, polling: 300 }).catch(async () => { throw new Error('não restaurou: ' + await f.evaluate(() => __av.join(' | '))); });
     });
+    await caso('Restaurar cópia: outra estação grava enquanto a cópia "antes" é escrita, nada é restaurado e o dado dela fica', async () => {
+      await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
+      const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 66; return JSON.stringify(b); });
+      await f.evaluate(() => { const o = Store.writeFile; window.__noCp = false; window.__soltaCp = null; const p = new Promise(r => { window.__soltaCp = r; }); Store.writeFile = async function (d, n, c) { if (/antes-restaurar/.test(n)) { Store.writeFile = o; window.__noCp = true; await p; } return o.call(this, d, n, c); }; __av.length = 0; });
+      await f.locator('#cRest').setInputFiles({ name: 'portal-base_copia3.json', mimeType: 'application/json', buffer: Buffer.from(copia) });
+      await f.waitForFunction(() => window.__noCp, null, { timeout: 15000 });
+      await f.evaluate(async () => { const d = await __rawA.getDirectoryHandle('00. Bases'), h = await d.getFileHandle(PAGE.baseFile), b = JSON.parse(await (await h.getFile()).text());
+        b.config.lembrete = 'gravado pela outra estação'; b.rev = (b.rev || 0) + 1; b.audit = [...(b.audit || []), { t: '2026-11-15T12:00:00.000Z', u: 'Outra Pessoa Fictícia', uid: '', a: 'marca-B-gravou', d: '' }];
+        const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); __av.length = 0; __soltaCp(); });
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Base restaurada|aplicada/.test(x)), null, { timeout: 20000 });
+      const av = await f.evaluate(() => __av.join(' | ')), b = await f.evaluate(() => __lerDe(__rawA, PAGE.baseFile));
+      assert.ok((b.audit || []).some(x => x.a === 'marca-B-gravou') && b.config.lembrete === 'gravado pela outra estação', 'o dado da outra estação sumiu da base · ' + av);
+      assert.notEqual(b.config.avisoDias, 66, 'restaurou por cima'); assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
+    });
     await caso('Restaurar cópia sem troca de pasta: restaura e diz que restaurou', async () => {
       await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
       const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 55; return JSON.stringify(b); });

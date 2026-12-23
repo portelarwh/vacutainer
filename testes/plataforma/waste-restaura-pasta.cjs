@@ -43,6 +43,18 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.equal((await f.evaluate(async () => __antes(await __dirB()))).length, 0, 'a cópia "antes" foi para a pasta B');
       assert.equal((await f.evaluate(() => __antes(__dirA))).length, antesA0 + 1, 'a cópia "antes" não ficou na pasta A');
     });
+    await caso('outra estação grava enquanto a cópia "antes" é escrita: nada é restaurado e o dado dela fica', async () => {
+      await abreLista();
+      await f.evaluate(() => { const o = writeFile; window.__soltaCp = null; const p = new Promise(r => { window.__soltaCp = r; }); writeFile = async (d, n, ...r) => { if (/antes/.test(n)) { writeFile = o; await p; } return o(d, n, ...r); }; __av.length = 0; });
+      await botao(); await f.waitForFunction(() => typeof __soltaCp === 'function'); await A.p.waitForTimeout(300);
+      await f.evaluate(async () => { const d = await __dirA.getDirectoryHandle('00. Bases'), h = await d.getFileHandle('perdas-base.json'), b = JSON.parse(await (await h.getFile()).text());
+        b.comments = [...(b.comments || []), { id: 'marca-B-gravou', ordem: '100234567', comp: '', tipo: 'comentário', causa: '', sub: '', texto: 'gravado pela outra estação', user: 'Outra Pessoa Fictícia', data: '2026-11-15T12:00:00.000Z', ativo: true }];
+        b.rev = (b.rev || 0) + 1; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); __av.length = 0; __soltaCp(); });
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Base restaurada|aplicada sobre/.test(x)) && !(ST.gravando > 0), null, { timeout: 15000 }); await A.p.waitForTimeout(500);
+      const av = await f.evaluate(() => __av.join(' | ')), dA = marcas(await f.evaluate(() => __lerDe(__dirA)));
+      assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
+    });
     await caso('sem troca de pasta, Restaurar restaura o backup na mesma pasta', async () => {
       await abreLista(); await f.evaluate(() => { __av.length = 0; }); await botao(); await f.waitForFunction(() => __av.some(x => /Base restaurada/.test(x)), null, { timeout: 15000 });
       const dA = await f.evaluate(() => __lerDe(__dirA)); assert.ok(marcas(dA).includes('marca-backup-de-A'), marcas(dA)); assert.equal(dA.audit.at(-1).a, 'Base restaurada de cópia');

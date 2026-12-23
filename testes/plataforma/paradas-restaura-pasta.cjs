@@ -47,6 +47,17 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.equal((await f.evaluate(async () => __antes(await __dirB()))).length, 0, 'a cópia "antes" foi para a pasta B');
       assert.equal((await f.evaluate(() => __antes(__rawA))).length, antesA0 + 1, 'a cópia "antes" não ficou na pasta A');
     });
+    await caso('outra estação grava enquanto a cópia "antes" é escrita: nada é restaurado e o dado dela fica', async () => {
+      await abreLista();
+      await f.evaluate(() => { const o = Store.writeJSON; window.__soltaCp = null; const p = new Promise(r => { window.__soltaCp = r; }); Store.writeJSON = async function (n, ...r) { if (/antes-restaurar/.test(n)) { Store.writeJSON = o; await p; } return o.call(this, n, ...r); }; __av.length = 0; });
+      await clica('[data-br$="_teste.json"]'); await f.waitForFunction(() => typeof __soltaCp === 'function'); await A.p.waitForTimeout(400);
+      await f.evaluate(async () => { const d = await __rawA.getDirectoryHandle('00. Bases'), h = await d.getFileHandle(PAGE.baseFile), b = JSON.parse(await (await h.getFile()).text());
+        b.auditoria = [...(b.auditoria || []), { em: '2026-11-15T12:00:00.000Z', por: 'Outra Pessoa Fictícia', acao: 'marca-B-gravou', txt: '' }]; b.rev = (b.rev || 0) + 1; b.revId = 'r-outra-estacao';
+        const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); __av.length = 0; __soltaCp(); });
+      await espera(); const av = await f.evaluate(() => __av.join(' | ')), dA = marcas(await f.evaluate(() => __lerDe(__rawA)));
+      assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
+    });
     await caso('Baixar com a pasta trocada depois da lista: "Nada foi baixado"', async () => {
       await abreLista(); await f.evaluate(async () => { window.__bt = document.querySelector('[data-bd$="_teste.json"]'); await Store.usar(await __dirB()); __av.length = 0; window.__baixou = 0; const c = URL.createObjectURL; URL.createObjectURL = (...a) => { __baixou++; return c(...a); }; });
       await f.evaluate(() => __bt.click()); await espera();   // o clique chega antes de a lista ser redesenhada com a pasta nova

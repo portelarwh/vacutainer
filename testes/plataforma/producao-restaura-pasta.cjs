@@ -23,17 +23,19 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       window.__volta = async () => { document.querySelectorAll('.overlay [data-close]').forEach(b => b.click()); await __usar(__rawA); };
     });
     const marcas = d => (d.auditLog || []).filter(a => /^marca-/.test(a.id)).map(a => a.id).sort().join();
-    const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } finally { await f.evaluate(() => __volta()).catch(() => {}); } };
+    const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } finally { await f.evaluate(() => { for (const k of Object.keys(window)) if (/^__solta/.test(k) && typeof window[k] === 'function') try { window[k](); } catch (e) { } }).catch(() => {}); await f.evaluate(() => __volta()).catch(() => {}); } };   // caso que falhou não deixa gravação segurada para os próximos
     const abreLista = async () => { await f.evaluate(() => { App.cfgSec = 'base'; App.route = 'config'; renderNow(); }); await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); };
-    const confirma = async () => { await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); }); await f.evaluate(() => document.querySelector('#rsOk').click()); };
+    const confirma = async () => { await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); }); await clicaOk(); };
     const mB = () => f.evaluate(async () => __lerDe(await __dirB()));
+    // a lista e a janela de confirmação podem ser redesenhadas (aviso de outra aba, releitura): clica no OK que estiver na tela; se a janela sumiu, abre de novo
+    const clicaOk = () => f.waitForFunction(() => { const ok = document.querySelector('#rsOk'); if (ok) { ok.click(); return true; } const b = document.querySelector('[data-brs$="_teste.json"]'); if (b && !document.querySelector('.overlay')) b.click(); return false; }, null, { timeout: 20000, polling: 300 });
 
     await caso('troca de pasta durante a leitura do arquivo (depois de confirmar): nada é restaurado na pasta nova', async () => {
       await abreLista();
-      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });   // a lista pode ser redesenhada entre achar e clicar await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
       await f.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.__soltaLer = null; const p = new Promise(r => { window.__soltaLer = r; });
         FileSystemFileHandle.prototype.getFile = async function (...a) { if (/_teste\.json$/.test(this.name)) { FileSystemFileHandle.prototype.getFile = g; await p; } return g.apply(this, a); }; __av.length = 0; });
-      await f.evaluate(() => document.querySelector('#rsOk').click()); await A.p.waitForTimeout(300);
+      await clicaOk(); await A.p.waitForTimeout(300);
       await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaLer(); });
       await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(800);
       const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
@@ -42,10 +44,10 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     });
     await caso('troca de pasta durante a cópia "antes-restaurar": nada é restaurado e a cópia fica na pasta em que começou', async () => {
       await abreLista(); const antesA0 = (await f.evaluate(() => __antes(__rawA))).length;
-      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });   // a lista pode ser redesenhada entre achar e clicar await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
       await f.evaluate(() => { const o = FileSystemFileHandle.prototype.createWritable; window.__soltaCp = null; const p = new Promise(r => { window.__soltaCp = r; });
         FileSystemFileHandle.prototype.createWritable = async function (...a) { if (/antes-restaurar/.test(this.name)) { FileSystemFileHandle.prototype.createWritable = o; window.__noCp = true; await p; } return o.apply(this, a); }; __av.length = 0; });
-      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noCp, null, { timeout: 15000 });
+      await clicaOk(); await f.waitForFunction(() => window.__noCp, null, { timeout: 15000 });
       await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaCp(); });
       await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(800);
       const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
@@ -56,12 +58,12 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     // começou, a tela não diz "Backup restaurado." como se fosse na pasta nova, e nada fica pendente nem vai para a pasta B depois
     for (const [onde, gancho] of [['escrita', 'createWritable'], ['abertura do arquivo para escrita', 'getFileHandle']]) await caso('troca de pasta na ' + onde + ' da base restaurada: grava só na pasta em que começou, nada pendente na nova', async () => {
       await abreLista();
-      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });   // a lista pode ser redesenhada entre achar e clicar await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
       await f.evaluate(g => { window.__soltaW = null; window.__noW = false; const p = new Promise(r => { window.__soltaW = r; });
         if (g === 'createWritable') { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (this.name === 'oee-vacutainer-base.json') { FileSystemFileHandle.prototype.createWritable = o; window.__noW = true; await p; } return o.apply(this, a); }; }
         else { const o = FileSystemDirectoryHandle.prototype.getFileHandle; FileSystemDirectoryHandle.prototype.getFileHandle = async function (n, op) { if (n === 'oee-vacutainer-base.json' && op && op.create) { FileSystemDirectoryHandle.prototype.getFileHandle = o; window.__noW = true; await p; } return o.call(this, n, op); }; }
         __av.length = 0; }, gancho);
-      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
+      await clicaOk(); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
       await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaW(); });
       await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(3000);
       const av = await f.evaluate(() => __av.join(' | '));
@@ -72,12 +74,26 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.match(av, /restaurado na pasta em que o Restaurar começou/, 'não disse onde restaurou: ' + av);
       const dA = await f.evaluate(() => __lerDe(__rawA)); assert.ok(marcas(dA).includes('marca-backup-de-A'), 'a pasta A não recebeu o backup: ' + marcas(dA));
     });
+    await caso('outra estação grava enquanto a cópia "antes" é escrita: nada é restaurado e o dado dela fica', async () => {
+      await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
+      await f.locator('#rsOk').waitFor({ timeout: 15000 });
+      await f.evaluate(() => { window.__soltaW = null; window.__noW = false; const p = new Promise(r => { window.__soltaW = r; }); const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (/antes-restaurar/.test(this.name)) { FileSystemFileHandle.prototype.createWritable = o; window.__noW = true; await p; } return o.apply(this, a); }; __av.length = 0; });
+      await clicaOk(); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
+      await f.evaluate(async () => { const d = await __rawA.getDirectoryHandle('00. Bases'), h = await d.getFileHandle('oee-vacutainer-base.json'), b = JSON.parse(await (await h.getFile()).text());
+        b.auditLog = [...(b.auditLog || []), { id: 'marca-B-gravou', at: '2026-11-15T12:00:00.000Z', user: 'Outra Pessoa Fictícia', action: 'marca-B-gravou', entity: 'base', entityId: '', before: '', after: '', reason: '' }];
+        b.databaseVersion = (b.databaseVersion || 0) + 1; b.saveId = 'sv-outra-estacao'; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); __soltaW(); });
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Backup restaurado/.test(x)), null, { timeout: 20000 });
+      const av = await f.evaluate(() => __av.join(' | ')), dA = marcas(await f.evaluate(() => __lerDe(__rawA)));
+      assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
+    });
     await caso('lançar durante o Restaurar é recusado com aviso; nada some calado', async () => {
       await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
       await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
       await f.locator('#rsOk').waitFor({ timeout: 15000 });
       await f.evaluate(() => { window.__soltaW = null; window.__noW = false; const p = new Promise(r => { window.__soltaW = r; }); const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (this.name === 'oee-vacutainer-base.json') { FileSystemFileHandle.prototype.createWritable = o; window.__noW = true; await p; } return o.apply(this, a); }; __av.length = 0; });
-      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
+      await clicaOk(); await f.waitForFunction(() => window.__noW, null, { timeout: 15000 });
       const r = await f.evaluate(() => { try { Store.mutate((db, audit) => { audit({ action: 'marca-durante', entity: 'base', entityId: '', field: '', before: '', after: '' }); }); return 'aceitou'; } catch (e) { return e.message; } });
       await f.evaluate(() => __soltaW()); await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
       assert.match(r, /Restauração de backup em andamento/, 'a edição durante o Restaurar foi aceita (e some no fim): ' + r);
