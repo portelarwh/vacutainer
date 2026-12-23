@@ -78,6 +78,12 @@ const A = 'Pessoa Fictícia de Verificação', IDA = '9099', B = 'Bruno Fictíci
     const pt = await ir('portal', 'Módulo Administração'); await ate(pt, () => Store.mode === 'pasta' && Cad.base && !Cad.gravando); const A3 = A2 + ' de Novo'; await p.evaluate(async ([i, n]) => { const h = await fixtureDir.getFileHandle('vacutainer-cadastros.json'), c = JSON.parse(await (await h.getFile()).text()); c.usuarios.find(u => u.codigo === i).nome = n; c.rev++; c.revId = 'renomeou2'; const w = await h.createWritable(); await w.write(JSON.stringify(c)); await w.close(); }, [IDA, A3]);
     await pt.evaluate(() => { Cad.mod = 0; return Cad.ler(); }); await pt.waitForFunction(() => user().endsWith('de Novo'), null, { timeout: 8000 }).catch(() => {}); confere('renomeada com a página aberta', [...await nomeLs(), await pt.evaluate(() => user())], [A3, IDA, A3]); confere('renomeada com a página aberta: Paradas', await y.evaluate(() => user()), A3);
     await ate(oe, n => Store.S.user === n, A3).catch(() => {}); confere('renomeada com a página aberta: Produção', await oe.evaluate(() => Store.S.user), A3);
+    // renomeada enquanto a pessoa digita na Reunião diária: o texto e o foco ficam; o topo mostra o nome novo
+    const A4 = A3 + ' Outra Vez'; await p.evaluate(() => { location.hash = '#/inicio?tab=reuniao'; }); await pt.waitForSelector('#rNovo'); await p.waitForTimeout(1500); await pt.evaluate(() => App.render()); await pt.click('#rNovo'); await p.keyboard.type('pau');
+    await p.evaluate(async ([i, n]) => { const h = await fixtureDir.getFileHandle('vacutainer-cadastros.json'), c = JSON.parse(await (await h.getFile()).text()); c.usuarios.find(u => u.codigo === i).nome = n; c.rev++; c.revId = 'renomeou3'; const w = await h.createWritable(); await w.write(JSON.stringify(c)); await w.close(); }, [IDA, A4]);
+    await pt.evaluate(() => { Cad.mod = 0; return Cad.ler(); }); await pt.waitForFunction(() => user().endsWith('Outra Vez'), null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900); await p.keyboard.type('ta');
+    confere('renomeada enquanto digita: texto, foco e nome', await pt.evaluate(() => [document.querySelector('#rNovo').value, document.activeElement.id, user()]), ['pauta', 'rNovo', A4]);
+    await pt.evaluate(() => { const e = document.querySelector('#rNovo'); e.value = ''; e._dig = false; e.blur(); });
 
     // 10. sem sessão: o nome digitado vale e o ID antigo, que não é de ninguém do cadastro, sai
     gel = await ir('gel', 'Módulo Gestão de Gel');
