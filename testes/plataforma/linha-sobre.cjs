@@ -463,6 +463,11 @@ async function pasta() {
     await A.f.evaluate(async () => { window.vacPodeAqui = window.__pode; await Store.save(); });
     const p2 = (await ler(A.p)).pontos.find(p => p.id === PX);
     assert.deepEqual([p2.x, p2.y, await A.f.evaluate(() => Store.queue.length)], [77, 77, 0], 'quem pode configurar grava o que esperava');
+    // rodada final (Minor 3): a espera acabou; uma espera nova com a mesma contagem avisa de novo; a própria espera não tem o selo vermelho
+    await A.f.evaluate(async id => { Store.commit({ k: 'ponto', it: { id, x: 78, y: 78 }, viaSobre: 1 }, { silencio: true }); clearTimeout(Store.t); window.vacPodeAqui = fn => fn === 'configurar' ? false : window.__pode(fn); window.__avisos = []; await Store.save(); }, PX);
+    assert.match(await avisos(A.f), /aguardando/, 'espera nova com a mesma contagem: avisa de novo');
+    assert.equal(await A.f.evaluate(() => /gravação pendente/.test(document.querySelector('#stBase').textContent)), false, 'espera prevista, sem o selo vermelho');
+    await A.f.evaluate(async () => { window.vacPodeAqui = window.__pode; await Store.save(); }); assert.equal(await A.f.evaluate(() => Store.queue.length), 0);
     ok('L5 sem configurar na hora de gravar: o Mover ponto espera na fila (aviso), o resto grava, a auditoria só registra o que valeu; com configurar, grava');
     assert.deepEqual(A.erros.concat(B.erros), []);
   });

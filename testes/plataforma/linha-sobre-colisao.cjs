@@ -98,6 +98,10 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       const av = await avisos(f); assert.equal(av.filter(t => /aguardando/.test(t)).length, 1, 'um aviso só: ' + av.join(' | ')); assert.ok(!av.some(t => /Seu perfil não permite/.test(t)), 'não é recusa');
       await pg.reload(); f = await linha(pg, base + '#/linha'); await espera();
       assert.equal(await f.evaluate(() => Store.queue.length), 1, 'continua esperando depois de recarregar');
+      // 5 · a espera não é recusa: fica na fila durável, não está entre as confirmadas e não tem aviso de "não gravado"; o selo do topo não é o vermelho
+      assert.deepEqual(await f.evaluate(async () => [(await Store.fila.minhas()).filter(o => o.viaSobre).length, (await Store.fila.confirmadas()).filter(o => o.viaSobre).length]), [1, 0], 'espera: na fila durável, fora das confirmadas');
+      assert.ok(!(await avisos(f)).some(t => /não gravad/.test(t)), 'espera não é avisada como recusa');
+      assert.deepEqual(await f.evaluate(() => { const t = document.querySelector('#stBase'); return [/gravação pendente/.test(t.textContent), /aguardando/.test(t.textContent)]; }), [false, true], 'topo: espera prevista, sem o selo vermelho');
       // quem pode configurar entra no mesmo navegador: o que esperava grava
       await entrar(pg, 'PROC'); await pg.reload(); f = await linha(pg, base + '#/linha'); await quieto(f);
       const b2 = await ler(pg), q2 = b2.pontos.find(p => p.id === '2');
@@ -121,6 +125,59 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       assert.deepEqual(b.pontos.filter(p => (p.equipamentos || []).map(String).includes('EQ03')).map(p => p.id), ['2'], 'EQ03 continua só no Ponto 2');
       assert.equal(await f.evaluate(() => Store.queue.length), 0);
       ok('b com configurar: o mover antigo grava; o "Colocar no mapa" antigo não duplica o ponto; a fila não trava');
+      // rodada final (Important 1): a recusada não volta pelo R-01 numa gravação a mais
+      const fixo = JSON.stringify((await ler(pg)).pontos);
+      await f.evaluate(() => Store.save()); await quieto(f);
+      assert.equal(await f.evaluate(async () => Store.perdidas(await Store.ler())), 0, 'a recusada não volta como perdida');
+      assert.equal(await f.evaluate(() => Store.queue.length), 0); assert.equal(JSON.stringify((await ler(pg)).pontos), fixo, 'a base não muda');
+      ok('b com configurar: uma gravação a mais não traz de volta o "Colocar no mapa" recusado');
+      await c.close();
+    }
+    // c) rodada final (Important 1): recusada no modo sobre, com "configurar", sai da fila durável e das confirmadas (R-01 não a devolve); aviso de qual
+    //    operação não valeu; a perdida de verdade continua voltando; espera (sem configurar) não é recusa (ver b)
+    {
+      const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);
+      const perd = () => f.evaluate(async () => Store.perdidas(await Store.ler())), conf = () => f.evaluate(async () => (await Store.fila.confirmadas()).filter(o => o.viaSobre && (o.k === 'local' || o.cod === 'EQ92')).length);   /* as recusadas (o vínculo seLivre do Colocar valeu sem mudar nada: fica, está na auditoria) */
+      const colocar = (cod, pt) => [{ k: 'local', it: { id: pt }, ponto: { id: pt, x: 40, y: 40, fluxo: 'comum', tipo: 'equipamento', equipamentos: [] }, rotulo: 'Equipamento', area: null, registro: null, viaSobre: 1, soSemLocal: cod },
+        { k: 'vinculo', cod, ponto: pt, seLivre: true, viaSobre: 1 }];
+      const grava = async () => { await f.evaluate(() => Store.save()); await quieto(f); };
+      // 1 · duas estações: a outra já pôs EQ91 no Ponto 1; o Colocar no mapa desta é recusado
+      await outra(pg, b => { const p = b.pontos.find(p => p.id === '1'); p.equipamentos = [...(p.equipamentos || []), 'EQ91']; });
+      await avisos(f); assert.ok(await injeta(f, colocar('EQ91', 'pt-c1'))); await grava();
+      const b1 = JSON.stringify((await ler(pg)).pontos);
+      assert.ok(!JSON.parse(b1).some(p => p.id === 'pt-c1'), 'nenhum ponto novo');
+      const av1 = await avisos(f); await grava();
+      assert.deepEqual([await perd(), await conf(), await f.evaluate(() => Store.queue.length)], [0, 0, 0], '1 · duas estações: a recusada não volta');
+      assert.ok(av1.some(t => /EQ91/.test(t) && /não gravad/.test(t) && /outra estação/i.test(t)), 'aviso: qual operação não valeu e por quê: ' + av1.join(' | '));
+      assert.equal(JSON.stringify((await ler(pg)).pontos), b1, 'a base não muda');
+      ok('c1 duas estações: o Colocar no mapa recusado (soSemLocal) avisa, sai da fila e das confirmadas; uma gravação a mais não o traz de volta');
+      // 2 · vínculo a um ponto que não está mais na planta (desativado por outra estação)
+      const pid = (await ler(pg)).pontos.map(p => p.id).find(id => !['1', '2'].includes(id) && !/^pt-/.test(id));
+      await outra(pg, (b, id) => { b.pontos.find(p => p.id === id).ativo = false; }, pid);
+      await avisos(f); assert.ok(await injeta(f, [{ k: 'vinculo', cod: 'EQ92', ponto: pid, viaSobre: 1 }])); await grava();
+      const av2 = await avisos(f); await grava();
+      assert.deepEqual([await perd(), await conf(), await f.evaluate(() => Store.queue.length)], [0, 0, 0], '2 · vínculo recusado não volta');
+      assert.ok(av2.some(t => /EQ92/.test(t) && /desativado/.test(t)), 'aviso do vínculo recusado: ' + av2.join(' | '));
+      assert.ok(!(await ler(pg)).pontos.some(p => (p.equipamentos || []).includes('EQ92')), 'EQ92 fica sem local');
+      ok('c2 vínculo a ponto fora da planta: recusado com aviso; uma gravação a mais não o traz de volta');
+      // 3 · F5 entre a recusa e a gravação seguinte
+      await outra(pg, b => { const p = b.pontos.find(p => p.id === '1'); p.equipamentos = [...(p.equipamentos || []), 'EQ93']; });
+      assert.ok(await injeta(f, colocar('EQ93', 'pt-c3'))); await grava();
+      await pg.reload(); f = await linha(pg, base + '#/linha'); await pg.waitForTimeout(1500); await quieto(f);
+      assert.ok(!(await avisos(f)).some(t => /voltaram para a fila/.test(t)), 'depois do F5 a recusada não volta para a fila');
+      await grava();
+      assert.deepEqual([await perd(), await conf(), await f.evaluate(() => Store.queue.length)], [0, 0, 0], '3 · F5 no meio: a recusada não volta');
+      assert.ok(!(await ler(pg)).pontos.some(p => p.id === 'pt-c3'));
+      ok('c3 F5 entre a recusa e a gravação seguinte: a recusada não volta');
+      // 4 · R-01 intacto: a alteração confirmada que outra estação apagou por cima volta e grava de novo
+      const id = await f.evaluate(() => { Store.commit({ k: 'ponto', it: { id: '1', nome: 'Nome que some' } }, { silencio: true }); clearTimeout(Store.t); return Store.queue[Store.queue.length - 1].id; });
+      await grava(); assert.equal((await ler(pg)).pontos.find(p => p.id === '1').nome, 'Nome que some');
+      await outra(pg, (b, id) => { b.pontos.find(p => p.id === '1').nome = 'Por cima'; b.auditoria = b.auditoria.filter(a => a.id !== id); }, id);
+      assert.equal(await perd(), 1, '4 · a perdida de verdade volta para a fila');
+      await grava();
+      assert.equal((await ler(pg)).pontos.find(p => p.id === '1').nome, 'Nome que some', 'e grava de novo');
+      assert.equal(await perd(), 0);
+      ok('c4 R-01 intacto: a alteração apagada por outra estação volta e grava de novo');
       await c.close();
     }
     assert.deepEqual(erros, []); assert.deepEqual(externos, []);
