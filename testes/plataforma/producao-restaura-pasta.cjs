@@ -1,0 +1,64 @@
+// Produção, Configuração › Base › Backups (RESTAURA-PASTA): o Restaurar fica preso à pasta em que a lista foi lida. Se a pasta conectada muda
+// durante a leitura do arquivo de backup ou durante a cópia "antes-restaurar", nada é restaurado: a base da pasta nova não recebe o backup da
+// anterior, e a cópia "antes" fica na pasta em que o Restaurar começou. Baixar com a pasta trocada não baixa. Sem troca, o Restaurar continua
+// funcionando. Pasta fictícia (OPFS), dados fictícios.
+const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
+(async () => {
+  await duas('oee', 'Módulo Produção', async (A) => {
+    const f = A.f; await f.waitForFunction(() => Store.S.mode === 'pasta' && Store.S.backend && Store.S.db);
+    await f.evaluate(async () => {
+      window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
+      const raiz = await navigator.storage.getDirectory(); window.__rawA = Store.S.backend.dir.raiz || Store.S.backend.dir;
+      const ARQ = 'oee-vacutainer-base.json', BK = ['00. Backups', 'OEE'];
+      const lerBase = async dir => JSON.parse(await (await (await (await dir.getDirectoryHandle('00. Bases')).getFileHandle(ARQ)).getFile()).text());
+      const base = await lerBase(__rawA), marca = (b, m) => ({ ...b, auditLog: [...(b.auditLog || []), { id: 'marca-' + m, at: '2026-11-15T12:00:00.000Z', user: 'Pessoa Fictícia', action: 'marca-' + m, entity: 'base', entityId: '', before: '', after: '', reason: '' }] });
+      const grava = async (dir, caminho, nome, obj) => { let d = dir; for (const p of caminho) d = await d.getDirectoryHandle(p, { create: true }); const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(JSON.stringify(obj)); await w.close(); };
+      const B0 = await raiz.getDirectoryHandle('Pasta-B', { create: true }); await grava(B0, ['00. Bases'], ARQ, marca(base, 'B'));
+      for (const n of ['portal-base.json', 'vacutainer-cadastros.json', 'ordens-base.json']) { try { const x = await (await (await __rawA.getDirectoryHandle('00. Bases')).getFileHandle(n)).getFile(); await grava(B0, ['00. Bases'], n, JSON.parse(await x.text())); } catch (e) { } }
+      await grava(__rawA, BK, 'oee-vacutainer-base_2026-11-14_teste.json', marca(base, 'backup-de-A'));
+      window.__lerDe = lerBase;
+      window.__dirB = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-B');
+      window.__antes = async dir => { let d = dir; try { for (const p of BK) d = await d.getDirectoryHandle(p); } catch (e) { return []; } const o = []; for await (const [n] of d.entries()) if (/antes-restaurar/.test(n)) o.push(n); return o; };
+      window.__usar = async h => { await connectFolder(h, false); };
+      window.__volta = async () => { document.querySelectorAll('.overlay [data-close]').forEach(b => b.click()); await __usar(__rawA); };
+    });
+    const marcas = d => (d.auditLog || []).filter(a => /^marca-/.test(a.id)).map(a => a.id).sort().join();
+    const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } finally { await f.evaluate(() => __volta()).catch(() => {}); } };
+    const abreLista = async () => { await f.evaluate(() => { App.cfgSec = 'base'; App.route = 'config'; renderNow(); }); await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); };
+    const confirma = async () => { await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); }); await f.evaluate(() => document.querySelector('#rsOk').click()); };
+    const mB = () => f.evaluate(async () => __lerDe(await __dirB()));
+
+    await caso('troca de pasta durante a leitura do arquivo (depois de confirmar): nada é restaurado na pasta nova', async () => {
+      await abreLista();
+      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.__soltaLer = null; const p = new Promise(r => { window.__soltaLer = r; });
+        FileSystemFileHandle.prototype.getFile = async function (...a) { if (/_teste\.json$/.test(this.name)) { FileSystemFileHandle.prototype.getFile = g; await p; } return g.apply(this, a); }; __av.length = 0; });
+      await f.evaluate(() => document.querySelector('#rsOk').click()); await A.p.waitForTimeout(300);
+      await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaLer(); });
+      await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(800);
+      const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
+      assert.match(await f.evaluate(() => __av.join(' | ')), /pasta conectada mudou[\s\S]*Nada foi restaurado/);
+      assert.ok(!marcas(await f.evaluate(() => Store.S.db)).includes('backup-de-A'), 'a tela da pasta B ficou com o backup da A');
+    });
+    await caso('troca de pasta durante a cópia "antes-restaurar": nada é restaurado e a cópia fica na pasta em que começou', async () => {
+      await abreLista(); const antesA0 = (await f.evaluate(() => __antes(__rawA))).length;
+      await f.evaluate(() => { document.querySelector('[data-brs$="_teste.json"]').click(); }); await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async e => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+      await f.evaluate(() => { const o = FileSystemFileHandle.prototype.createWritable; window.__soltaCp = null; const p = new Promise(r => { window.__soltaCp = r; });
+        FileSystemFileHandle.prototype.createWritable = async function (...a) { if (/antes-restaurar/.test(this.name)) { FileSystemFileHandle.prototype.createWritable = o; window.__noCp = true; await p; } return o.apply(this, a); }; __av.length = 0; });
+      await f.evaluate(() => document.querySelector('#rsOk').click()); await f.waitForFunction(() => window.__noCp, null, { timeout: 15000 });
+      await f.evaluate(async () => { await __usar(await __dirB()); __av.length = 0; __soltaCp(); });
+      await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(800);
+      const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
+      assert.equal((await f.evaluate(async () => __antes(await __dirB()))).length, 0, 'a cópia "antes" foi para a pasta B');
+      assert.equal((await f.evaluate(() => __antes(__rawA))).length, antesA0 + 1, 'a cópia "antes" não ficou na pasta A');
+    });
+    await caso('sem troca de pasta, Restaurar restaura o backup na mesma pasta', async () => {
+      await abreLista(); await A.p.waitForTimeout(1500); await abreLista(); await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; __av.length = 0; b.click(); return true; }, null, { timeout: 15000 }); await confirma();   // a lista é redesenhada quando a pasta volta
+      await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
+      const dA = await f.evaluate(() => __lerDe(__rawA)); assert.ok(marcas(dA).includes('marca-backup-de-A'), marcas(dA));
+    });
+    assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
+    if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
+    console.log('ok producao-restaura-pasta');
+  }, ['A']);
+})().catch(e => { console.error(e); process.exit(1); });
