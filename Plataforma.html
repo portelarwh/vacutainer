@@ -59936,15 +59936,16 @@ function juntarAbas(){
  }
  if(!r.every(turnoValido))return toast('A junção gerou um turno inválido. Baixe a cópia desta aba.');
  /* turno já enviado que muda na junção volta marcado como alterado (a plataforma avisa para conferir) */
+ r=JSON.parse(JSON.stringify(r));   /* em cópia: se não gravar, a memória fica como estava */
  const agora=new Date().toISOString();
  for(const t of r){const o=outra.find(x=>x.id===t.id);if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
  if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
- const copia=JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1);if(soConc())r=JSON.parse(JSON.stringify(r));recusado(txt,r);const D=DESFEITO;
+ const copia=JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1);recusado(txt,r);const D=DESFEITO;
  const antes=TURNOS;TURNOS=r;
- if(!LS.set('turnos',TURNOS)){TURNOS=antes;return}
+ if(!LS.set('turnos',TURNOS)){TURNOS=antes;if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,false,()=>{},true);return}
  baseTurnos=JSON.stringify(TURNOS);conflitoTurnos=SVERR=false;ULTSV=new Date();
  const av=$('#conflitoTurnos');if(av)av.remove();
- ANTIGA.clear();const naTela=D.some(q=>q.id===ETAPA_ID);if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,naTela,render);else toast('Abas juntadas. Nada se perdeu.');
+ ANTIGA.clear();const naTela=D.some(q=>q.id===ETAPA_ID);if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,naTela,render);else{const n=$('#naoJuntou');if(n)n.remove();toast('Abas juntadas. Nada se perdeu.')}
  if(!naTela)render();pdfAutoAgendar();bkItens()
 }
 function conflito(){
@@ -63623,12 +63624,17 @@ function juntarMM(){
  const copia=JSON.stringify({app:'manutencao',atend:AT,rotinas:ROT},null,1),conf=[];let na=juntar3M(A.b,AT,A.o,'l',conf),nr=juntar3M(R.b,ROT,R.o,'l',conf);
  if(conf.length&amp;&amp;!confirm(conf.length+' item(ns) mudaram nas duas abas.\n\nOK: manter os desta aba.\nCancelar: manter os da outra aba.')){na=juntar3M(A.b,AT,A.o,'o',[]);nr=juntar3M(R.b,ROT,R.o,'o',[])}
  if(localStorage.getItem('mm.atend')!==A.t||localStorage.getItem('mm.rotinas')!==R.t)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
- /* grava como o salvar(): o que difere do que a outra aba gravou ganha atualizadoEm e, se já tinha ido, volta a ser enviado */
- gravados=new Map(A.o.map(a=>[a.id,conteudoAt(a)]));AT=na;ROT=nr;BASEM.atend=A.t;BASEM.rotinas=R.t;conflitoMM=false;
- if(!salvar())return;const D=[...DESFEITO];if(!rotSalvar())return;D.push(...DESFEITO);
- const d=$('#conflitoMM');if(d)d.remove();if(!D.length){toast('Abas juntadas. Nada se perdeu.');return render()}
+ /* tudo em cópia: a memória só troca quando atendimentos e rotinas gravaram. Se um não grava, o outro volta ao que era e a próxima tentativa parte do mesmo ponto.
+    Grava como o salvar(): o que difere do que a outra aba gravou ganha atualizadoEm e, se já tinha ido, volta a ser enviado */
+ na=JSON.parse(JSON.stringify(na));nr=JSON.parse(JSON.stringify(nr));
+ recusado('mm',A.t,na);const D=[...DESFEITO],g=carimba(na,new Map(A.o.map(a=>[a.id,conteudoAt(a)])));recusado('rt',R.t,nr);D.push(...DESFEITO);
+ const mostra=(naTela,falhou)=>VAC_LINHA.naoJuntou(D,soDonoTxt,copia,'manutencao-copia-'+agoraLocal().slice(0,10)+'.json',naTela,falhou?()=>{}:render,falhou);
+ let ok=LS.set('atend',na);if(ok&amp;&amp;!LS.set('rotinas',nr)){ok=false;try{A.t===null?localStorage.removeItem('mm.atend'):localStorage.setItem('mm.atend',A.t)}catch(e){}}
+ if(!ok){if(D.length)mostra(false,true);return}
+ AT=na;ROT=nr;BASEM.atend=JSON.stringify(AT);BASEM.rotinas=JSON.stringify(ROT);gravados=g;ANTIGA.clear();conflitoMM=false;pdfAutoAgendar();bkItens();
+ const d=$('#conflitoMM');if(d)d.remove();if(!D.length){const n=$('#naoJuntou');if(n)n.remove();toast('Abas juntadas. Nada se perdeu.');return render()}
  const naTela=D.some(q=>location.hash==='#at/'+q.id||location.hash==='#rot'&amp;&amp;Array.isArray((q.antes||q.depois).linhas));
- VAC_LINHA.naoJuntou(D,soDonoTxt,copia,'manutencao-copia-'+agoraLocal().slice(0,10)+'.json',naTela,render);if(!naTela)render()
+ mostra(naTela);if(!naTela)render()
 }
 addEventListener('storage',e=>{
  if(conflitoMM||(e.key!==null&amp;&amp;e.key!=='mm.atend'&amp;&amp;e.key!=='mm.rotinas'))return;
@@ -63650,14 +63656,19 @@ const recusado=(k,base,L,id)=>{RECUSOU=false;DESFEITO=[];FORMA.clear();if(!soCon
  DESFEITO=R.rec;const q=id&amp;&amp;R.rec.find(x=>x.id===id);if(q){RECUSOU=true;toast(soDonoTxt(q.antes||q.depois));return true}
  if(p&amp;&amp;!trava(p)&amp;&amp;!String(p.tec||'').trim())p.tec=VAC_LINHA.eu().n;
  return false};
-function salvar(id){
- if(!versaoMM('atend')||recusado('mm',BASEM.atend,AT,id))return false;
- const atuais=new Map(AT.map(a=>[a.id,conteudoAt(a)]));
- for(const a of AT){
-  if(atuais.get(a.id)===gravados.get(a.id)||FORMA.has(a.id))continue;
-  if(gravados.has(a.id))a.enviado=false;
+/* o que mudou desde `g` (o gravado) ganha atualizadoEm e volta a ser enviado; devolve o conteúdo de cada um */
+function carimba(L,g){
+ const atuais=new Map(L.map(a=>[a.id,conteudoAt(a)]));
+ for(const a of L){
+  if(atuais.get(a.id)===g.get(a.id)||FORMA.has(a.id))continue;
+  if(g.has(a.id))a.enviado=false;
   a.atualizadoEm=new Date(Math.max(Date.now(),(Date.parse(a.atualizadoEm)||0)+1)).toISOString();
  }
+ return atuais
+}
+function salvar(id){
+ if(!versaoMM('atend')||recusado('mm',BASEM.atend,AT,id))return false;
+ const atuais=carimba(AT,gravados);
  if(!LS.set('atend',AT))return false;
  BASEM.atend=JSON.stringify(AT);gravados=atuais;ANTIGA.clear();
  pdfAutoAgendar();bkItens();
@@ -66892,13 +66903,14 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   semDono(x){return this.forma(x,[...this.SELO,'pecas','tec','tecId'])},
   assumiu(x){const e=this.eu(),T=new Set(this.regs('mm.atend').filter(a=>e&amp;&amp;String(a.tecId??'').trim()===e.id).map(a=>a.id)),G=lerLS('linha.assumiu',{});try{localStorage.setItem('linha.assumiu',JSON.stringify({...Object.fromEntries(Object.entries(G||{}).filter(([i])=>T.has(i))),[x.id]:this.semDono(x)}))}catch(y){}},
   intacto(x){return(lerLS('linha.assumiu',{})||{})[x.id]===this.semDono(x)},
+  /* falhou = a junção não gravou: a tela e a memória ficam como estão. */
   /* juntar abas desfez o que não é da pessoa: diz de quem é, deixa o texto à vista para copiar e a cópia de antes da junção. travar = o registro está na tela, que fica como está, só para ler */
-  naoJuntou(D,quem,copia,arq,travar,fim){const C={sint:'Sintoma',causa:'Causa',acao:'O que foi feito',obs:'Observação',osId:'Número da OS',mfTxt:'Modo de falha',eqTxt:'Equipamento',eqOnde:'Onde fica',lote:'Lote',op:'Ordem'},s=v=>String(v??'').trim(),
+  naoJuntou(D,quem,copia,arq,travar,fim,falhou){const C={sint:'Sintoma',causa:'Causa',acao:'O que foi feito',obs:'Observação',osId:'Número da OS',mfTxt:'Modo de falha',eqTxt:'Equipamento',eqOnde:'Onde fica',lote:'Lote',op:'Ordem'},s=v=>String(v??'').trim(),
     txt=D.map(({antes:a,depois:d})=>[quem(a||d),...Object.keys(C).filter(c=>s(d?.[c])&amp;&amp;s(d[c])!==s(a?.[c])).map(c=>C[c]+': '+s(d[c])),...(d?.slots||[]).filter((x,i)=>x.real!=null&amp;&amp;x.real!==a?.slots?.[i]?.real).map(x=>x.de+' a '+x.ate+': '+x.real),
      ...(d?.linhas||[]).filter(x=>{const y=(a?.linhas||[]).find(z=>z.id===x.id);return!y||y.txt!==x.txt||y.min!==x.min}).map(x=>'Atividade: '+[s(x.txt),x.min!=null?x.min+' min':''].filter(Boolean).join(' · ')),...(d?.fotos||[]).filter(f=>s(f.leg)&amp;&amp;!(a?.fotos||[]).some(y=>y.id===f.id&amp;&amp;s(y.leg)===s(f.leg))).map(f=>'Legenda: '+s(f.leg))].join('\n')).join('\n\n');
    if(travar)for(const x of document.querySelectorAll('#app main input,#app main textarea,#app main select,#app main button,#app .bar button,#vw .vwp input,#vw .vwp button'))if(x.tagName==='TEXTAREA'||x.tagName==='INPUT'&amp;&amp;!/^(checkbox|radio|file|button)$/.test(x.type))x.readOnly=true;else x.disabled=true;
    document.getElementById('naoJuntou')?.remove();const b=document.createElement('div');b.id='naoJuntou';b.className='warnbox';b.setAttribute('role','alert');b.style.cssText='position:fixed;z-index:60;left:8px;right:8px;bottom:8px;max-height:60dvh;overflow:auto;display:grid;gap:8px';
-   b.innerHTML='<b>Abas juntadas, menos o que não é seu</b> Isto foi digitado aqui e não foi gravado. Copie o texto ou baixe a cópia antes de fechar.<textarea class="in" id="njTxt" rows="4" readonly aria-label="O que não foi gravado">&lt;/textarea><button class="btn pri" id="njCopia">Baixar cópia desta aba</button><button class="btn" id="njFecha">Fechar</button>';document.body.appendChild(b);b.querySelector('#njTxt').value=txt;
+   b.innerHTML=(falhou?'<b>Abas ainda não juntadas: não gravou neste celular</b> Isto foi digitado aqui, não é seu e não vai ser gravado. Libere memória e toque em Juntar de novo.':'<b>Abas juntadas, menos o que não é seu</b> Isto foi digitado aqui e não foi gravado.')+' Copie o texto ou baixe a cópia antes de fechar.<textarea class="in" id="njTxt" rows="4" readonly aria-label="O que não foi gravado">&lt;/textarea><button class="btn pri" id="njCopia">Baixar cópia desta aba</button><button class="btn" id="njFecha">Fechar</button>';document.body.appendChild(b);b.querySelector('#njTxt').value=txt;
    b.querySelector('#njCopia').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([copia],{type:'application/json'}));l.download=arq;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),10000)};b.querySelector('#njFecha').onclick=()=>{b.remove();fim()}},
   conclui(m){try{const e=this.eu();return!!(e&amp;&amp;M[m]&amp;&amp;!this.ve(m)&amp;&amp;!semCadDe(m))&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))}catch(x){return false}},
   acessa(m){return this.ve(m)||this.conclui(m)},
