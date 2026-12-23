@@ -1,6 +1,7 @@
 // Produção, achados menores da coordenação (23/12/2026), só motor/oee e sem fórmula:
 //   1 PROD-ABRE-PEND-DATA: a pendência da pasta (gravação não confirmada) lista data, linha e turno, como a de fora da pasta
 //   2 PROD-CONF-MENOR (1): alteração que não pode ser reaplicada (dia fechado pela outra estação) diz no conflito qual registro e por quê
+//   2b juiz do #394 (B): a outra estação excluiu a hora que A mudou; o motivo do conflito é texto claro, nunca a mensagem técnica
 //   3 PROD-CONF-MENOR (2): exclusão do abono do dia é auditada como abono, e o rótulo diz Abono
 //   4 telas de 360 e 390 px: Setup (#suSeqAdd) e Plano do mês não passam da largura
 // Exclusivamente dados fictícios (pasta OPFS, prod-estacoes).
@@ -31,6 +32,16 @@ duas(async ({ A, B, erros }) => {
   await A.f.evaluate(() => Store.flush().catch(() => { })); await A.f.waitForTimeout(1500);
   const r2 = await A.f.evaluate(() => { const c = Store.S.conflict || null; let txt = ''; if (c) { conflictModal(); const o = [...document.querySelectorAll('.overlay')].pop(); txt = o ? o.innerText : ''; document.querySelectorAll('.overlay').forEach(x => x.remove()); } return { st: Store.S.status, falha: c && c.falha, txt }; });
   caso(r2.st === 'conflito' && /não pôde ser reaplicada/.test(r2.txt) && /fechado/.test(r2.txt) && r2.txt.includes(U_br(D3)), '2 alteração que não pode ser reaplicada: o conflito diz qual registro e por quê (' + JSON.stringify({ st: r2.st, falha: r2.falha, txt: r2.txt.slice(0, 400) }) + ')');
+  // 2b a outra estação excluiu a hora: o motivo é texto claro (juiz do #394, B)
+  await A.f.evaluate(() => Store.resolveReload()); await reler(A); await reler(B);   /* sai do conflito do caso 2 */
+  const h = await B.f.evaluate(() => { const d = curDay(); for (const ps of d.shifts.filter(p => !p.summary && !p.deleted && p.status !== 'fechado')) { const iv = ps.intervals.filter(i => !i.deleted).find(i => !d.events.some(e => !e.deleted && (e.intervalId === i.id || (e.start != null && e.start < i.end && e.end > i.start)))); if (iv) return { dia: d.id, iv: iv.id }; } return null; });
+  assert.ok(h, '2b: uma hora sem parada no dia fictício');
+  await B.f.evaluate(h => { Actions.setIv(h.dia, h.iv, 'good', 0); Actions.deleteInterval(h.dia, h.iv); }, h); await grava(B);
+  await A.f.evaluate(h => { Actions.setIv(h.dia, h.iv, 'good', 55); }, h);
+  await A.f.evaluate(() => Store.flush().catch(() => { })); await A.f.waitForTimeout(1500);
+  const r2b = await A.f.evaluate(() => { const c = Store.S.conflict || null; let txt = ''; if (c) { conflictModal(); const o = [...document.querySelectorAll('.overlay')].pop(); txt = o ? o.innerText : ''; document.querySelectorAll('.overlay').forEach(x => x.remove()); } return { st: Store.S.status, falha: c && c.falha, txt }; });
+  caso(r2b.st === 'conflito' && /excluído pela outra estação/.test(r2b.txt) && /Intervalo \d\d:\d\d/.test(r2b.txt) && !/Cannot read|undefined|TypeError/.test(r2b.txt), '2b hora excluída pela outra estação: o conflito diz a hora e o motivo em texto claro (' + JSON.stringify({ st: r2b.st, falha: r2b.falha }) + ')');
+  await A.f.evaluate(() => Store.resolveReload()).catch(() => { });
   function U_br(d) { const [y, m, dd] = d.split('-'); return dd + '/' + m; }
   await A.f.evaluate(() => Store.resolveReload().catch(() => { })); await A.f.waitForTimeout(800);
 
