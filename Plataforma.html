@@ -64304,13 +64304,18 @@ const rotSalvar=()=>{if(!versaoMM('rotinas'))return false;const ok=LS.set('rotin
 const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS_DIA.find(t=>t[0]===k)||ROT_TIPOS[4];
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{if(l.cat)return foraNome(l.cat);const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
-/* AVISO-MAN (23/12/2026) · de quem é o dia: o mesmo ID dos avisos, linha.eu primeiro. Quem usa o celular e já tem rotina ou atendimento no dia é o dono, mesmo fora da lista de técnicos
-   (aí "Sim, sou eu" deixa mm.tecId vazio). Sem nada dele no dia, vale quem assina na Manutenção (mm.tecId), e quem assina os registros novos não muda. */
+/* AVISO-MAN (23/12/2026) · de quem é o dia: o mesmo ID dos avisos, linha.eu primeiro e mm.tecId só sem ele.
+   Quem usa o celular é o dono se está na lista da Manutenção ou se já tem rotina ou atendimento no dia; escolher outro técnico num atendimento não muda isso.
+   Fora da lista e sem nada no dia (aí "Sim, sou eu" deixa mm.tecId vazio), vale o nome escolhido na Rotina para aquele dia (mm.rotNome); em outro dia pergunta de novo. Quem assina os registros novos não muda. */
 const euLinha=()=>{try{return(localStorage.getItem('linha.eu')||'').trim()}catch(e){return''}},euMan=()=>euLinha()||String(LS.get('tecId','')||'').trim();
-function donoDia(d){const e=euLinha(),x=e&amp;&amp;(ROT.find(r=>r.data===d&amp;&amp;String(r.tecId||'')===e)||AT.find(a=>String(a.ini||'').slice(0,10)===d&amp;&amp;String(a.tecId||'')===e));
- return x?{id:e,n:String(x.tec||'').trim()||(window.VAC_AVISO?window.VAC_AVISO.cad(e,'n'):'')||'ID '+e}:{id:String(LS.get('tecId','')||''),n:String(LS.get('tec','')||'')}}
-const rotMesmoTec=r=>{const{id,n}=donoDia(r.data);return id?String(r.tecId||'')===String(id):String(r.tec||'')===String(n)};
-const rotAchar=d=>ROT.find(r=>r.data===d&amp;&amp;rotMesmoTec(r));
+const euNaLista=e=>(CFG.pessoas||[]).find(x=>String(x.id)===e);
+function donoDia(d){const e=euLinha();if(!e)return{id:String(LS.get('tecId','')||''),n:String(LS.get('tec','')||'')};
+ const p=euNaLista(e);if(p)return{id:e,n:String(p.n||'').trim()||'ID '+e};
+ const x=ROT.find(r=>r.data===d&amp;&amp;String(r.tecId||'')===e)||AT.find(a=>String(a.ini||'').slice(0,10)===d&amp;&amp;String(a.tecId||'')===e);
+ if(x)return{id:e,n:String(x.tec||'').trim()||(window.VAC_AVISO?window.VAC_AVISO.cad(e,'n'):'')||'ID '+e};
+ const c=LS.get('rotNome',null);return c&amp;&amp;c.eu===e&amp;&amp;c.d===d?{id:String(c.id||''),n:String(c.n||''),dia:true}:{id:'',n:''}}
+const rotDe=(r,{id,n})=>id?String(r.tecId||'')===String(id):String(r.tec||'')===String(n),rotMesmoTec=r=>rotDe(r,donoDia(r.data));
+const rotAchar=d=>{const q=donoDia(d);return ROT.find(r=>r.data===d&amp;&amp;rotDe(r,q))};
 /* 2.42.0 · a Rotina registra só o que é fora da máquina (pedido do responsável, 21/12/2026): sai o alternador Fora/Na máquina; o que foi na máquina vira atendimento (atalho na tela).
    As linhas "na máquina" já gravadas continuam na lista, editáveis e apagáveis, e vão à plataforma no mesmo formato. */
 let ROTD='',ROTSEL={ini:'',sug:0,cat:'',txt:''};
@@ -64333,13 +64338,13 @@ const rotPorTipo=r=>{const o={};for(const l of r.linhas||[])o[l.tipo]=(o[l.tipo]
 /* 2.14.0 · Tempo do dia (pedido do responsável, 14/12/2026): o dia do técnico = atendimentos do dia + linhas da Rotina, por tipo, contra 8h.
    Atendimento ligado a uma linha da Rotina (atId) conta uma vez só, pela linha. Atendimento em curso aparece, mas só conta quando tem fim.
    Só a soma mostrada no celular; o pacote da Rotina para a plataforma não muda. */
-const atMesmoTec=a=>{const{id,n}=donoDia(String(a.ini||'').slice(0,10));return id?String(a.tecId||'')===String(id):!n||String(a.tec||'')===String(n)};
+const atDe=(a,{id,n})=>id?String(a.tecId||'')===String(id):!n||String(a.tec||'')===String(n),atMesmoTec=a=>atDe(a,donoDia(String(a.ini||'').slice(0,10)));
 const hm2m=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(s||''));return m?(+m[1])*60+(+m[2]):null};
 const m2hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
-function diaItens(d){const r=rotAchar(d)||{linhas:[]},lig=new Set((r.linhas||[]).map(l=>l.atId).filter(Boolean)),L=[];
+function diaItens(d){const q=donoDia(d),r=rotAchar(d)||{linhas:[]},lig=new Set((r.linhas||[]).map(l=>l.atId).filter(Boolean)),L=[];
  for(const l of r.linhas||[]){const min=Math.max(0,Math.round(+l.min||0)),a=l.atId?AT.find(x=>x.id===l.atId):null;let ini=hm2m(l.ini);if(ini==null&amp;&amp;a&amp;&amp;String(a.ini||'').slice(0,10)===d)ini=hm2m(String(a.ini).slice(11,16));
   L.push({k:'r',id:l.id,tipo:rotTipo(lTipo(l))[0],nome:rotEqNome(l),min,ini,at:!!l.atId})}
- for(const a of AT){if(String(a.ini||'').slice(0,10)!==d||lig.has(a.id)||!atMesmoTec(a))continue;const du=MM.duracao(a);
+ for(const a of AT){if(String(a.ini||'').slice(0,10)!==d||lig.has(a.id)||!atDe(a,q))continue;const du=MM.duracao(a);
   L.push({k:'a',id:a.id,tipo:ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',nome:eqNome(a)||'sem equipamento',min:du>0?du:0,ini:hm2m(String(a.ini).slice(11,16)),curso:!a.fim})}
  return L.sort((x,y)=>(x.ini??1e9)-(y.ini??1e9))}
 const diaTipos=L=>{const o={};for(const x of L)if(x.min>0)o[x.tipo]=(o[x.tipo]||0)+x.min;return o};
@@ -64352,12 +64357,12 @@ const brDia=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 /* 2.14.0 · Agenda do dia: blocos com início (Começou às) em ordem; buracos de 5 min ou mais viram "Livre" para preencher. */
 function diaAgenda(L){const C=L.filter(x=>x.ini!=null),o=[];let fa=null;for(const x of C){if(fa!=null&amp;&amp;x.ini-fa>=5)o.push({livre:true,ini:fa,min:x.ini-fa});o.push(x);const f=x.ini+(x.min||0);fa=fa==null?f:Math.max(fa,f)}return o}
 const diaFim=L=>{let f=null;for(const x of L)if(x.ini!=null){const e=x.ini+(x.min||0);if(f==null||e>f)f=e}return f};
-function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=!!r.fechada,P0=CFG.pessoas||[],dono=donoDia(d).n,semTec=!dono,D=diaItens(d),tot=diaTotal(D),pt=diaTipos(D),AG=diaAgenda(D),sem=D.filter(x=>x.ini==null),fa=diaFim(D),iniV=ROTSEL.ini||(fa!=null?m2hm(fa):''),sug=+ROTSEL.sug||0,nAt=D.filter(x=>x.k==='a').length;
+function vRot(){const d=rotDia(),hoje=hojeIso(),r=rotAchar(d)||{linhas:[]},fech=!!r.fechada,P0=CFG.pessoas||[],quem=donoDia(d),dono=quem.n,semTec=!dono,D=diaItens(d),tot=diaTotal(D),pt=diaTipos(D),AG=diaAgenda(D),sem=D.filter(x=>x.ini==null),fa=diaFim(D),iniV=ROTSEL.ini||(fa!=null?m2hm(fa):''),sug=+ROTSEL.sug||0,nAt=D.filter(x=>x.k==='a').length;
  const livres=AT.filter(a=>String(a.ini||'').slice(0,10)===d&amp;&amp;!(r.linhas||[]).some(l=>l.atId===a.id));
  const bloco=x=>x.livre?(fech?'':`<div class="agl"><span class="h">${m2hm(x.ini)}</span><button class="aglv" data-glv="${x.ini}:${x.min}">Livre · ${rotHm(x.min)}<b>+ preencher</b></button></div>`):`<div class="agl"><span class="h">${m2hm(x.ini)}</span>${x.k==='a'?`<button class="agb t-${x.tipo}" data-agat="${esc(x.id)}" style="text-align:left;width:100%">`:`<div class="agb t-${x.tipo}">`}<b>${esc(x.nome)}</b><span>${esc(rotTipo(x.tipo)[1])} · ${x.min>0?rotHm(x.min):'sem duração'}${x.k==='a'?(x.curso?' · atendimento em curso':' · atendimento'):''} · até ${m2hm(x.ini+(x.min||0))}</span>${x.k==='a'?'</button>':'</div>'}</div>`;
  return topo('Rotina do dia',`${d===hoje?'Hoje · ':''}${brDia(d)}${dono?' · '+dono:''}`,'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  <div class="card rdia"><button class="ib" id="rdAnt" aria-label="Dia anterior">‹</button><b>${d===hoje?'Hoje · ':''}${brDia(d)}</b><button class="ib" id="rdProx" aria-label="Próximo dia"${d>=hoje?' disabled':''}>›</button></div>
- ${semTec?`<div class="card"><label class="f">Técnico${P0.length?`<select class="in" id="rtec"><option value="">— escolha seu nome —</option>${P0.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')}</select>`:`<input class="in" id="rtec" placeholder="Seu nome" autocomplete="name">`}</label></div>`:''}
+ ${semTec?`<div class="card"><label class="f">Técnico${P0.length?`<select class="in" id="rtec"><option value="">— escolha seu nome —</option>${P0.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')}</select>`:`<input class="in" id="rtec" placeholder="Seu nome" autocomplete="name">`}</label></div>`:quem.dia?`<div class="card" id="rNome" style="display:flex;align-items:center;gap:10px"><span style="flex:1">Gravando em nome de <b>${esc(dono)}</b>, só neste dia.</span><button class="btn sm" id="rNomeX" style="min-height:44px">Trocar</button></div>`:''}
  ${fech?`<div class="card rfech">✓ Rotina fechada. <button class="lk" id="rReabrir">Reabrir para editar</button></div>`:`<div class="card" id="rReg"><h2>Registrar</h2><div style="display:grid;gap:10px">
   <button type="button" class="btn blk namaq" id="rNaMaq">Foi na máquina? Abrir atendimento na máquina ›</button>
   <div class="fl">Que atividade foi?<div class="rcat" id="rcats" role="group" aria-label="Categoria" data-esc>${foraCats().map(c=>`<button data-rcat="${esc(c[0])}" class="${ROTSEL.cat===c[0]?'on':''}" aria-pressed="${ROTSEL.cat===c[0]}">${ROTSEL.cat===c[0]?'✓ ':''}${esc(c[1])}</button>`).join('')}</div></div>
@@ -64382,7 +64387,8 @@ function rotPendencias(r,d){const L=[],tot=diaTotal(diaItens(d)),liv=AT.filter(a
  if(tot<ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+' de '+rotHm(ROT_TURNO_MIN)+'.');else if(tot>ROT_TURNO_MIN)L.push('Registrado '+rotHm(tot)+': passou do turno ('+rotHm(ROT_TURNO_MIN)+').');return L}
 function ligRot(){comum();const d=rotDia(),hoje=hojeIso(),rr=()=>{const y=scrollY;render();scrollTo(0,y)},ant=(x,n)=>{const t=new Date(x+'T12:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
  $('#rdAnt').onclick=()=>{ROTD=ant(d,-1);rr()};$('#rdProx').onclick=()=>{if(d<hoje){ROTD=ant(d,1);rr()}};
- const rt=$('#rtec');if(rt)rt.onchange=()=>{if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
+ const rt=$('#rtec');if(rt)rt.onchange=()=>{const e=euLinha();if(e){const x=rt.tagName==='SELECT'?acharP(rt.value):{id:'',n:rt.value.trim()};LS.set('rotNome',x&amp;&amp;x.n?{eu:e,d,id:String(x.id||''),n:String(x.n)}:null);return rr()}if(rt.tagName==='SELECT'){const x=acharP(rt.value);LS.set('tec',x?x.n:'');LS.set('tecId',x?String(x.id):'')}else{LS.set('tec',rt.value.trim());LS.set('tecId','')}rr()};
+ const rx=$('#rNomeX');if(rx)rx.onclick=()=>{LS.set('rotNome',null);rr()};
  {const nm=$('#rNaMaq');if(nm)nm.onclick=atenderNovo}$$('[data-rcat]').forEach(b=>b.onclick=()=>{ROTSEL.cat=ROTSEL.cat===b.dataset.rcat?'':b.dataset.rcat;rr()});const rtx=$('#rTxt');if(rtx)rtx.oninput=()=>{ROTSEL.txt=rtx.value};
  const ri=$('#rIni');if(ri)ri.onchange=()=>{ROTSEL.ini=ri.value||''};
  $$('[data-glv]').forEach(b=>b.onclick=()=>{const[i,m]=b.dataset.glv.split(':').map(Number);ROTSEL.ini=m2hm(i);ROTSEL.sug=m;rr();const g=$('#rReg');if(g)g.scrollIntoView({block:'start'});toast('Livre '+m2hm(i)+' · '+rotHm(m)+': escolha a atividade e toque no tempo.')});
@@ -64426,7 +64432,7 @@ function vHist(){const h=hojeIso(),volta='<a class="ib" href="#inicio" aria-labe
  return topo('Histórico',(tec?tec+' · ':'')+'este celular',volta)+'<main>'+abas+(HIST.aba==='cal'?histCal(h):histRes(h))+'</main>'}
 function histRes(h){const [de,ate]=histPeriodo(),dias=histDias(de,ate),porDia=dias.map(d=>[d,diaItens(d)]),T={},EQ={};let horas=0;
  for(const[,L]of porDia)for(const x of L)if(x.min>0){T[x.tipo]=(T[x.tipo]||0)+x.min;EQ[x.nome]=(EQ[x.nome]||0)+x.min;horas+=x.min}
- const ats=AT.filter(a=>atMesmoTec(a)&amp;&amp;String(a.ini||'').slice(0,10)>=de&amp;&amp;String(a.ini||'').slice(0,10)<=ate),pend=ats.filter(a=>a.sit==='pendente').length,mx=Math.max(1,...Object.values(T)),top=Object.entries(EQ).sort((a,b)=>b[1]-a[1]).slice(0,5),mxe=top.length?top[0][1]:1;
+ const DN={},ats=AT.filter(a=>{const d=String(a.ini||'').slice(0,10);return d>=de&amp;&amp;d<=ate&amp;&amp;atDe(a,DN[d]||(DN[d]=donoDia(d)))}),pend=ats.filter(a=>a.sit==='pendente').length,mx=Math.max(1,...Object.values(T)),top=Object.entries(EQ).sort((a,b)=>b[1]-a[1]).slice(0,5),mxe=top.length?top[0][1]:1;
  const mxd=Math.max(ROT_TURNO_MIN,...porDia.map(([,L])=>diaTotal(L))),y=4+110*(1-ROT_TURNO_MIN/mxd),poucos=dias.length<=10;
  return `<div class="chips" style="margin:10px 0">${[[7,'7 dias'],[30,'30 dias'],['mes','Mês']].map(([v,t])=>`<button class="chip${HIST.per===v?' on':''}" data-hper="${v}">${t}</button>`).join('')}</div>
  <div class="kpis"><div><span>Atendimentos</span><b class="tn">${ats.length}</b></div><div><span>Horas</span><b class="tn">${rotHm(horas)}</b></div><div><span>Pendentes</span><b class="tn">${pend}</b></div></div>
@@ -64453,7 +64459,7 @@ function ligHist(){comum();const rr=()=>{const y=scrollY;render();scrollTo(0,y)}
  const mv=n=>{const[Y,M]=(HIST.mes||h.slice(0,7)).split('-').map(Number),t=new Date(Y,M-1+n,1);HIST.mes=t.getFullYear()+'-'+pad(t.getMonth()+1);HIST.dia='';rr()};
  const a=$('#hmAnt');if(a)a.onclick=()=>mv(-1);const p=$('#hmProx');if(p)p.onclick=()=>{if((HIST.mes||h.slice(0,7))<h.slice(0,7))mv(1)}}
 let PEND_OPEN=false,VER_TODOS=false;
-function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+function vInicio(){selLista();const L=AT.slice().sort((a,b)=>String(b.criadoEm||b.ini||'').localeCompare(String(a.criadoEm||a.ini||'')));
  return topo('Manutenção',CFG.linha)+`<main><input type="file" id="fotoLista" accept="image/*" capture="environment" hidden>${bkBadge()}${avBox()}${(()=>{const D=diaItens(hojeIso()),t=diaTotal(D);return`<button class="card rotcard" id="rotCard" aria-label="Rotina do dia: ${rotHm(t)} de 8h"><span class="rc1"><b class="t">ROTINA DO DIA</b><span class="v tn">${rotHm(t)}</span><span class="small muted">de 8h</span></span>${barraDia(D,22)}${legDia(D)}</button>`})()}<div class="g2"><button class="btn pri" id="novo">Atendimento na máquina</button><button class="btn" id="novoFora">Atividade fora da máquina</button></div>${window.VAC_GESTAO?'<div class="g2"><button class="btn" id="eqBt">Equipe</button><button class="btn" id="histBt">Histórico</button></div>':'<button class="btn blk" id="histBt">Histórico e calendário</button>'}
   ${(()=>{const P=pendencias();if(P.length&amp;&amp;!PEND_OPEN)return`<button class="btn blk pdlinha" id="pendsTg" aria-expanded="false"><span class="pdx" aria-hidden="true">!</span> ${P.length} pendência${P.length>1?'s':''} para retomar ›</button>`;return P.length?`<div class="card pdcard" id="pends"><h2>Pendências (${P.length})<span class="sp"></span><button class="lk" id="pendsTg" aria-expanded="true">Recolher</button></h2>${P.map(x=>{const a=x.a,m=maq(x.k==='pt'?x.pt.eq:a.eq),age=idadeAb(x)?`<span class="pdage${x.k==='pt'||atrasoAb(x)?'':' ok'}">${idadeAb(x)}</span>`:'';
    if(x.k==='an'){const f=MM.faltas(a);return`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>Em andamento${f.length?' · falta: '+esc(f.slice(0,2).join(', ')):''}${a.osId?' · '+esc(osTxt(a.osId)):''}</span></div><button class="pdret" data-ret="${a.id}">Completar</button></div>`}
@@ -64500,8 +64506,8 @@ function avCard(){const r=avR();if(!r||!r.fase)return avCont(r);const t=r.fase==
 const avBox=()=>{const h=avCard();return`<div id="avBox"${h?'':' hidden'}>${h}</div>`};
 function avLiga(){const c=$('#avCard')||$('#avCont');if(c)c.onclick=()=>ir('falta');if(window.VAC_AVISO)window.VAC_AVISO.por()}
 function avItem(x,g){const de=x.ini||x.criadaEm,q=de?brh(de):'',ok=g!=='semId'&amp;&amp;g!=='continua'&amp;&amp;g!=='motivo';let nome,txt;
- if(x.k==='rt'){const r=ROT.find(y=>String(y.id)===x.id);nome='Rotina de '+x.d.slice(8,10)+'/'+x.d.slice(5,7);txt=(r?rotHm((r.linhas||[]).reduce((s,l)=>s+(+l.min||0),0))+' · ':'')+'não fechada';
-  return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(nome)}</b><span>${esc(txt)}</span></div><div class="avb"><button type="button" class="pdret" data-avab="rt">Abrir rotina</button></div></div>`}
+ if(x.k==='rt'){const r=ROT.find(y=>String(y.id)===x.id),abre=r&amp;&amp;rotAchar(r.data)===r;nome='Rotina de '+x.d.slice(8,10)+'/'+x.d.slice(5,7);txt=(r?rotHm((r.linhas||[]).reduce((s,l)=>s+(+l.min||0),0))+' · ':'')+'não fechada';
+  return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(nome)}</b><span>${esc(txt)}</span>${abre?'':`<span>${g==='semIdRt'?'Lançada por '+esc(String(r&amp;&amp;r.tec||'').trim()||'alguém')+', sem ID: não abre no seu nome. Avise a liderança.':'Não abre no nome de quem usa este celular.'}</span>`}</div>${abre?'<div class="avb"><button type="button" class="pdret" data-avab="rt">Abrir rotina</button></div>':''}</div>`}
  const a=AT.find(y=>String(y.id)===x.id);if(!a)return'';const R=window.VAC_AVISOS_REGRAS,pe=x.sit==='pendente',f=x.faltas.slice(0,2).join(', ')+(x.faltas.length>2?' e mais '+(x.faltas.length-2):'');
  txt=g==='continua'?R.motivoTxt(x.continua):g==='motivo'?R.motivoPendTxt(x):pe||!x.fim?(pe?'Pendente':'Em andamento')+(f?' · falta: '+f:''):'Falta: '+f;
  return`<div class="avl" data-avi="${esc(x.id)}"><div><b>${esc(eqNome(a)||'sem equipamento')}</b><span>${esc(txt)}</span>${q?`<span>Desde ${esc(q)}</span>`:''}</div><div class="avb"><button type="button" class="pdret" data-avab="mm">${pe?'Retomar':'Completar'}</button>${g==='continua'?'<button type="button" class="btn" data-avd>Desfazer</button>':ok&amp;&amp;AV_R.eu?'<button type="button" class="btn" data-avc>Continua no próximo turno</button>':''}</div></div>`}
@@ -64515,7 +64521,7 @@ function ligFalta(){if(!avR())return ligInicio();comum();window.VAC_AVISO.tirar(
  $$('[data-avc]').forEach(b=>b.onclick=()=>avFolha(de(b)));
  $$('[data-avd]').forEach(b=>b.onclick=()=>avGrava(de(b),null))}
 function avGrava(id,m){if(!window.VAC_AVISO.marcar(id,m)){toast('Não gravou neste celular (memória cheia?).');return false}const y=scrollY;render();scrollTo(0,y);return true}
-function avFolha(id){const a=AT.find(x=>String(x.id)===id),R=AV_R;if(!a||!R)return;
+function avFolha(id){const a=AT.find(x=>String(x.id)===id),R=AV_R;if(!a||!R||!R.eu||String(a.tecId||'')!==R.eu)return;   /* só o que é da própria pessoa; a marca não atribui dono */
  /* sem o horário do turno, a marca é do dia em que o atendimento começou */
  const x=R.itens.find(y=>y.k==='mm'&amp;&amp;y.id===id)||{},ini=(x.ini||x.criadaEm||R.agora).slice(0,10),J=R.janela||{dia:ini,turno:R.turno},velho=ini<eqMais(hojeIso(),-6);let mot='';const d=document.createElement('div');d.className='modal ov';
  d.innerHTML=`<div class="sheet" id="avFolha" role="dialog" aria-modal="true" aria-labelledby="avT"><h3 id="avT">Continua no próximo turno</h3><p class="small muted" style="margin:0">${esc(eqNome(a)||'sem equipamento')}. Por que não fechou agora?</p>${velho?'<p class="small" style="margin:0">Começou há mais de 7 dias: a marca fica só neste celular e a equipe não vê.</p>':''}

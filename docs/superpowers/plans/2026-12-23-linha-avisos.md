@@ -151,6 +151,8 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 - [ ] `consolidado()` (arquivo para a plataforma) sai sem `_continua`.
 - [ ] Correções do parecer (23/12/2026), em `avisos-man-juiz.cjs`: faixa refeita a cada batida, ao gravar, ao trocar de pessoa e ao voltar ao app; no fluxo da tela, fora com campo em foco e no Início da Manutenção com card; menu sem rolagem no pior caso em 360x640; sem jornada no celular, texto próprio e Continua funciona; liderança pelo dia e turno da marca e nunca "Nada aberto" com item aberto; homônimos com ID; rotina sem ID em grupo próprio; Voltar fecha só a folha; marca com data futura expira; aviso dos 7 dias; marca de outro técnico não vale nem vai ao Drive; perfil sem Manutenção não vê a faixa.
 - [ ] Dono pelo mesmo ID (`linha.eu`, depois `mm.tecId`) em card, lista, faixa, Continua, IndexedDB, Rotina, Histórico, Passagem e liderança, com cadastro que tem técnicos e uma pessoa de fora dele com itens próprios.
+- [ ] Re-revisão (23/12/2026): dono da Rotina com ou sem item no dia; nome escolhido por quem está fora da lista só para o dia; faixa entre duas pessoas do mesmo turno; faixa só conta como vista na tela; menu com nome comprido; registros antigos no aparelho sem regravar nada ao abrir.
+- [ ] Pendente: juntar o módulo aberto só para concluir quando a trava de gravação voltar corrigida, e provar "Continua" nele.
 - [ ] Implementar. Rodar `avisos-man-app`, `linha-inicio`, `linha-abertas`, `gestao-adm`, `celular-perfis`. Commit.
 
 ## Parte B · configuração
