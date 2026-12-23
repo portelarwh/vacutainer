@@ -59939,7 +59939,7 @@ function juntarAbas(){
  const agora=new Date().toISOString();
  for(const t of r){const o=outra.find(x=>x.id===t.id);if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
  if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
- if(recusado(txt,r))return;
+ recusado(txt,r);
  const antes=TURNOS;TURNOS=r;
  if(!LS.set('turnos',TURNOS)){TURNOS=antes;return}
  baseTurnos=JSON.stringify(TURNOS);conflitoTurnos=SVERR=false;ULTSV=new Date();
@@ -59974,11 +59974,16 @@ function versaoAtual(){
 }
 /* CEL-10 (QA 21/12/2026): no primeiro turno gravado pede armazenamento persistente (uma vez), como a Manutenção faz com as fotos */
 const pedirPersistir=()=>{if(LS.get('persist',0))return;try{if(navigator.storage&amp;&amp;navigator.storage.persist){LS.set('persist',1);navigator.storage.persist().catch(()=>{})}}catch(e){}};
-/* módulo aberto só para concluir: a gravação que põe tempo ou fato novo no que não é da pessoa é recusada, e a tela volta ao que está gravado */
-const recusado=(base,novos)=>{if(!soConc()||!VAC_LINHA.recusa)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}const x=VAC_LINHA.recusa('mt',v.filter(y=>y&amp;&amp;y.id),novos);if(!x)return false;
- toast(soDonoTxt(x));setTimeout(()=>{if(conflitoTurnos)return;FLUSH=null;try{TURNOS=JSON.parse(baseTurnos||'[]').filter(turnoValido)}catch(e){}const y=scrollY;render();scrollTo(0,y)},0);return true};
-const salvarT=()=>{
- if(!versaoAtual()||recusado(baseTurnos,TURNOS))return false;
+/* módulo aberto só para concluir: id = o registro que a pessoa mexeu. Se a mudança dele não vale, volta ao gravado na memória, nada é gravado e o aviso aparece; o texto digitado
+   continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado em silêncio e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa. */
+let RECUSOU=false;
+const recusado=(base,L,id)=>{RECUSOU=false;if(!soConc()||!VAC_LINHA.avalia)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}if(!Array.isArray(v))v=[];
+ const copia=x=>JSON.parse(JSON.stringify(x)),R=VAC_LINHA.avalia('mt',v,L),p=id&amp;&amp;L.find(x=>x&amp;&amp;x.id===id);
+ for(const q of R.rec){const j=L.findIndex(x=>x&amp;&amp;x.id===q.id);if(q.antes&amp;&amp;j>=0){const a=L[j],f=()=>{for(const c of Object.keys(a))delete a[c];Object.assign(a,copia(q.antes))};q.id===id?queueMicrotask(f):f()}else if(q.id!==id){if(q.antes)L.push(copia(q.antes));else L.splice(j,1)}}   /* o mexido volta depois que quem chamou desfizer o dele */
+ const q=id&amp;&amp;R.rec.find(x=>x.id===id);if(q){RECUSOU=true;toast(soDonoTxt(q.antes||q.depois));return true}
+ if(p&amp;&amp;!trava(p)&amp;&amp;!String(p.operador||'').trim())p.operador=VAC_LINHA.eu().n;return false};
+const salvarT=id=>{
+ if(!versaoAtual()||recusado(baseTurnos,TURNOS,id))return false;
  const ok=LS.set('turnos',TURNOS);
  SVERR=!ok;
  if(ok){baseTurnos=JSON.stringify(TURNOS);ULTSV=new Date();pdfAutoAgendar();bkItens();pedirPersistir()}
@@ -60014,13 +60019,13 @@ function apagarTurno(T,depois){if(!versaoAtual()||soDono(T))return;const t=turno
   if(!salvarALT()){ALT=anterior;return}
  }
  const it=TURNOS.splice(i,1)[0];
- if(!salvarT()){TURNOS.splice(i,0,it);if(env){ALT=anterior;salvarALT()}return}
+ if(!salvarT(it.id)){TURNOS.splice(i,0,it);if(env){ALT=anterior;salvarALT()}return}
  if(turnoSel===it.id)turnoSel=null;
  const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
- toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;const i=Math.min(u.i,TURNOS.length);TURNOS.splice(i,0,u.it);if(!salvarT()){TURNOS.splice(i,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
+ toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;const i=Math.min(u.i,TURNOS.length);TURNOS.splice(i,0,u.it);if(!salvarT(u.it.id)){TURNOS.splice(i,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
  if(depois)depois()}
 function reabrirTurno(T){if(soDono(T))return;const env=enviadoDe(T);if(env&amp;&amp;!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
- const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT()){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
+ const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT(T.id)){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
 function folhaTurno(T){const t=turnoDoT(T)||{n:T.turno};
  folha(`<h3>${br(T.data)} · ${esc(t.n)}</h3><div class="small muted">${esc(T.cat)} · ${esc(T.operador||'—')}${T.fechado?'':' · aberto'}${T.enviadoEm?' · enviado':''}${alteradoDepois(T)?' · ⚠ alterado após o envio':''}</div>
   <button class="acao" id="fAbrir">${T.fechado?'Prévia do relatório':trava(T)==='outra'?'Ver relatório':'Continuar lançando'}</button>${T.fechado?'<button class="acao" id="fReab">Reabrir para corrigir</button>':''}<button class="acao crit" id="fApagar">Apagar turno</button><button class="acao" id="fFecha" style="text-align:center;color:var(--mut)">Cancelar</button>`,(m,fim)=>{
@@ -60127,7 +60132,7 @@ function soConc(){return!!(window.VAC_LINHA&amp;&amp;VAC_LINHA.soConcluir&amp;&a
 /* só para concluir: '' = da própria pessoa; 'sem' = sem ID de dono (ajusta o que existe e fecha); 'outra' = não abre para lançar */
 const trava=T=>!soConc()||VAC_LINHA.proprio(T.operadorId)?'':String(T.operadorId||'').trim()?'outra':'sem';
 const donoTxt=T=>VAC_LINHA.deQuem(T.operadorId,T.operador,'sem operador');
-const soDonoTxt=T=>'Turno '+(donoTxt(T)==='sem operador'?'':'de ')+donoTxt(T)+'. '+(trava(T)==='outra'?'Só consulta: quem lançou é que conclui.':'Aqui só dá para ajustar o que já existe e fechar.');
+const soDonoTxt=T=>'Turno '+(donoTxt(T)==='sem operador'?'':'de ')+donoTxt(T)+'. '+(trava(T)==='outra'?'Só consulta: quem lançou é que conclui.':'Aqui só dá para ajustar o que já existe e fechar. Quem vê a Operação completa as horas.');
 const soDono=T=>{const s=!!trava(T);if(s)toast(soDonoTxt(T));return s};
 function abertoEm(d,c){const L=TURNOS.filter(x=>!x.fechado&amp;&amp;x.data===d&amp;&amp;x.turno===c);return soConc()?L.find(x=>!trava(x))||L.find(x=>trava(x)==='sem'):L[0]}
 function abertoHoje(){const a=turnoAgora();return abertoEm(a.data,a.t)}
@@ -60204,7 +60209,7 @@ function lancarAgora(conferir){
   if(fechado)return folhaTurno(fechado);
   if(soConcluir())return;
   alvo=novoTurno(a.t,a.data);TURNOS.push(alvo);
-  if(!salvarT()){TURNOS.pop();return}
+  if(!salvarT(alvo.id)){TURNOS.pop();return}
  }
  turnoSel=alvo.id;if(location.hash==='#turno')render();else ir('turno');setTimeout(()=>{const ae=document.activeElement;if(ae&amp;&amp;ae!==document.body)return;/* se a pessoa já tocou em outro campo, não rouba o foco */const i=$('.slot.agora [data-real]');if(!i)return;i.scrollIntoView({block:'center'});try{i.focus({preventScroll:true});i.select()}catch(e){}},80)}
 /* 2.40.5 · auditoria M3 (19/12/2026): lançar turno fora do relógio. Hoje (só o que já começou) e os 2 dias anteriores; dia sem jornada
@@ -60227,7 +60232,7 @@ function abrirOutro(data,c){if(!versaoAtual())return;
  const seq=jornada(data),extra=!seq.length,t=extra?turnoDe(c):seq.find(x=>x.c===c);
  if(!t)return toast('Turno não encontrado no cadastro.');
  if(extra&amp;&amp;!confirm('Dia sem jornada no cadastro. Lançar '+t.n+' de '+br(data)+' como turno extra? Para importar, o dia precisa ter esse turno na plataforma.'))return;
- const T=novoTurno(c,data,extra);TURNOS.push(T);if(!salvarT()){TURNOS.pop();return}
+ const T=novoTurno(c,data,extra);TURNOS.push(T);if(!salvarT(T.id)){TURNOS.pop();return}
  turnoSel=T.id;if(location.hash==='#turno')render();else ir('turno')}
 function ligAbertos(){const o=$('#outroTurno')||$('#escolhaOutro');if(o)o.onclick=folhaOutro;$$('[data-continua]').forEach(b=>b.onclick=()=>{turnoSel=b.dataset.continua;if(location.hash==='#turno')render();else ir('turno')})}
 function ligInicio(){ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
@@ -60296,6 +60301,7 @@ function vTurno(){const T=atual();if(!T){const L=abertosT(),lt=rotuloLancar();re
  ${W('turno',`<div class="card"><h2>Turno</h2><div style="display:grid;gap:10px">
   <div class="chips" role="radiogroup" aria-label="Turno" data-esc>${seqDe(T).map(t=>`<button class="chip${T.turno===t.c?' on':''}" data-tc="${t.c}">${esc(t.n)}</button>`).join('')}</div>
   ${(()=>{const fora=T.operadorId&amp;&amp;!pessoas().some(y=>String(y.id)===String(T.operadorId)),modo=OPLISTA||(fora&amp;&amp;todosP().length?'todos':!T.operadorId&amp;&amp;T.operador&amp;&amp;pessoas().length?'txt':''),L=modo==='todos'?todosP():pessoas();
+   if(soConc()&amp;&amp;(trava(T)!=='sem'||String(T.operador||'').trim()))return`<label class="f">Operador<input class="in" id="op" value="${esc(String(T.operadorId||'').trim()?VAC_PERF.nomeDe(String(T.operadorId).trim(),T.operador):T.operador)}" disabled></label>`;
    return L.length&amp;&amp;modo!=='txt'?`<label class="f">Operador<select class="in" id="op"><option value="">— escolha seu nome —</option>${L.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(T.operadorId||'')?' selected':''}>${esc(x.n)}${x.t?' · '+esc(x.t):''}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da produção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`
    :`<label class="f">Operador<input class="in" id="op" value="${esc(T.operador)}" placeholder="Seu nome" autocomplete="name">${pessoas().length?'<button type="button" class="lk" id="opvolta">‹ escolher da lista</button>':''}</label>`})()}
   <label class="f">Catálogo<select class="in" id="cat">${CFG.cats.map(x=>`<option value="${esc(x.c)}"${x.c===T.cat?' selected':''}>${esc(x.c+' · '+x.n)}</option>`).join('')}</select></label>
@@ -60352,10 +60358,10 @@ function travaTurno(T){if(!trava(T))return;const cala=(s,P)=>{for(const e of $$(
  cala('[data-tc],[data-addp],[data-delp],[data-sm],[data-antcat],#foto,#descartar,#opvolta');cala('[data-real],#scT,[data-scm],#gA,[data-sg],#obs,[data-ant]',e=>e.value!=='');
  if(String(T.operador||'').trim())cala('#op');const f=$('#foto');if(f&amp;&amp;f.parentElement)f.parentElement.style.opacity='.5'}
 function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>{if(!soConc())LS.set(k,v)};   /* só para concluir: quem assina o próximo turno não muda */
- if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT();etLive(T,resumo(T))},rr=()=>{salvarT();const y=scrollY;render();scrollTo(0,y)};
+ if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT(T.id);etLive(T,resumo(T))},rr=()=>{salvarT(T.id);if(RECUSOU)return;const y=scrollY;render();scrollTo(0,y)};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&amp;&amp;!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(seqDe(T).find(x=>x.c===T.turno));T.slots=intervalos(T.tSnap).map(s=>({...s,real:null,par:[]}));rr()});
  if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LSt('operadorId','')}rr();if(OPLISTA==='txt')setTimeout(()=>{const i=$('#op');if(i)i.focus()},0);return}
-  const x=acharP(v);T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LSt('operador',T.operador);LSt('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LSt('operador',T.operador);LSt('operadorId','');sv()};
+  const x=acharP(v);if(soConc()&amp;&amp;x&amp;&amp;!confirm('Registrar este turno em nome de '+x.n+'?\n\nDepois não dá para trocar aqui.'))return rr();T.operadorId=x?String(x.id):'';T.operador=x?x.n:'';LSt('operador',T.operador);LSt('operadorId',T.operadorId);sv()};else $('#op').oninput=e=>{T.operador=e.target.value;T.operadorId='';LSt('operador',T.operador);LSt('operadorId','');sv()};
  const opv=$('#opvolta');if(opv)opv.onclick=()=>{OPLISTA='';T.operador='';T.operadorId='';rr()};$('#lote').oninput=e=>{T.lote=e.target.value.trim();const o=ordensDia(T.data).find(x=>x.lote===T.lote);if(o&amp;&amp;o.ordem&amp;&amp;!T.op){T.op=o.ordem;const n=$('#opn');if(n)n.value=o.ordem}sv()};$('#opn').oninput=e=>{T.op=e.target.value.trim();sv()};
  $('#cat').onchange=e=>{T.cat=e.target.value;T.catSnap=fotoCat(cat(T.cat));rr()};
  const fixa=(k,o)=>{const a={...(T.ant[k]||{}),...o},c0=a.cat||T.cat;a.cat=c0;a.snap=a.snap&amp;&amp;a.snap.c===c0?a.snap:fotoCat(cat(c0));a.t=a.t||turnoSnap(seqDe(T).find(x=>x.c===k));T.ant[k]=a};
@@ -60393,7 +60399,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  const marca=(i,st)=>{const row=i.closest('.slot'),e=$(`[data-sst="${i.dataset.real}"]`);if(row)row.classList.toggle('ed',st==='ed'||st==='bad');if(e){e.className='sst'+(st?' '+st:'');e.textContent=st==='ed'?'editando':st==='bad'?'confira':st==='ok'?'✓ salvo':''}};
  const parar=i=>{clearTimeout(PEND.get(i));PEND.delete(i)};
  const avisa=i=>{const k=+i.dataset.real,e=$(`[data-avh="${k}"]`),a=avisoHora(T,T.slots[k]);if(e){e.hidden=!a;e.textContent=a?'⚠ '+a:''}};
- const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT())return;marca(i,'ok');avisa(i);pinta();barra();setTimeout(()=>{if(i.isConnected&amp;&amp;!PEND.has(i)&amp;&amp;!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
+ const salvaJa=i=>{parar(i);if(!i.isConnected)return;if(Number.isNaN(lerV(i))){marca(i,'bad');return}grava(i);if(!salvarT(T.id))return;marca(i,'ok');avisa(i);pinta();barra();setTimeout(()=>{if(i.isConnected&amp;&amp;!PEND.has(i)&amp;&amp;!i.closest('.slot').classList.contains('ed'))marca(i,'')},2000)};
  FLUSH=tudo=>{for(const i of[...PEND.keys()])salvaJa(i);const a=document.activeElement;if(tudo&amp;&amp;a&amp;&amp;a.isConnected&amp;&amp;a.closest&amp;&amp;a.closest('#app')&amp;&amp;a.dataset&amp;&amp;a.dataset.real==null&amp;&amp;/^(INPUT|TEXTAREA)$/.test(a.tagName))a.dispatchEvent(new Event('change'))};
  $$('[data-real]').forEach(i=>{
   i.oninput=()=>{parar(i);if(!validarHora(i)){pinta();return}marca(i,'ed');pinta({i:+i.dataset.real,v:lerV(i)});svStatus(null);PEND.set(i,setTimeout(()=>salvaJa(i),700))};
@@ -60423,7 +60429,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  $$('[data-rtb]').forEach(b=>b.onclick=()=>{const k=b.dataset.rtb,e=k==='par'?($('.pars')||$('.hh')):$('#'+k);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})});
  const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
  const eg=$('#etTog');if(eg)eg.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);TUDO_T=!TUDO_T;render();scrollTo(0,0)};
- const brs=$('#bRasc');if(brs)brs.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);if(salvarT()){toast('Rascunho salvo neste celular');ir('inicio')}};
+ const brs=$('#bRasc');if(brs)brs.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);if(salvarT(T.id)){toast('Rascunho salvo neste celular');ir('inicio')}};
  $('#fechar').onclick=()=>fecharTurno(T);$('#descartar').onclick=()=>apagarTurno(T,()=>ir('inicio'));
  const ag=$('.slot.agora');if(ag&amp;&amp;!sessionStorage.mtRolou){sessionStorage.mtRolou=1;setTimeout(()=>ag.scrollIntoView({block:'center'}),60)}}
 function folha(html,lig){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;document.body.appendChild(m);m.onclick=e=>{if(e.target===m)m.remove()};lig(m,()=>m.remove());return m}
@@ -60465,12 +60471,12 @@ function pendencias(T,r,vaz){const L=[],w=(t)=>L.push(['w',t]),k=t=>L.push(['k',
 function fecharTurno(T){if(!versaoAtual())return;const invalido=document.querySelector('#app input:invalid');if(invalido){invalido.reportValidity();return}
  if([T.scrapTotal,...Object.values(T.scrapMaq||{})].some(v=>v!=null&amp;&amp;(!Number.isSafeInteger(v)||v<0))||[T.gel.aplicadoKg,...Object.values(T.gel.itens||{})].some(v=>v!=null&amp;&amp;(!Number.isFinite(v)||v<0)))return toast('Confira scrap e gel.');
  if(T.slots.some(s=>s.par.reduce((a,p)=>a+Number(p.min),0)>s.min))return toast('As paradas ultrapassam a duração da faixa.');const r=resumo(T),vaz=T.slots.filter(s=>s.real==null);const av=[];
- if(!T.operador)av.push('Informe o operador.');if(!T.lote)av.push('Informe o lote.');
+ if(!T.operador&amp;&amp;(!soConc()||trava(T)))av.push('Informe o operador.');if(!T.lote)av.push('Informe o lote.');
  folha(`<h3>Fechar o turno</h3><div class="kp"><div><small>Produzido</small><b class="tn ${corAder(r.ader)}">${nf(r.re)} ${CFG.unidade}</b></div><div><small>Plano</small><b class="tn">${nf(r.pl)} ${CFG.unidade}</b></div><div><small>Aderência</small><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b></div><div><small>Paradas</small><b class="tn">${r.pm} min</b></div></div>
   ${pendencias(T,r,vaz)}
   ${av.length?`<div class="warnbox">${av.join(' ')}</div>`:''}
   <button class="btn ok blk" id="fok"${av.length?' disabled style="opacity:.5"':''}>Fechar e gerar relatório</button><button class="btn blk" id="fno">Continuar lançando</button>`,(m,fim)=>{
-  $('#fno',m).onclick=fim;$('#fok',m).onclick=()=>{T.fechado=true;T.fechadoEm=new Date(Math.max(Date.now(),(Date.parse(T.fechadoEm)||0)+1)).toISOString();if(!salvarT()){T.fechado=false;delete T.fechadoEm;return}fim();toast('Turno fechado');ir('rel/'+T.id)}})}
+  $('#fno',m).onclick=fim;$('#fok',m).onclick=()=>{T.fechado=true;T.fechadoEm=new Date(Math.max(Date.now(),(Date.parse(T.fechadoEm)||0)+1)).toISOString();if(!salvarT(T.id)){T.fechado=false;delete T.fechadoEm;return}fim();toast('Turno fechado');ir('rel/'+T.id)}})}
 
 /* ============================ relatório do turno ============================ */
 /* 0.5 · APP-CEL fase 1 (27/11/2026): mensagem do WhatsApp pelo modelo da Administração (Apps de celular › Mensagem do WhatsApp),
@@ -63626,14 +63632,19 @@ addEventListener('storage',e=>{
   AT=nA;ROT=nR;BASEM.atend=tA;BASEM.rotinas=tR;gravados=new Map(AT.map(a=>[a.id,conteudoAt(a)]))}catch(x){return avisoMM()}
  render()
 });
-/* módulo aberto só para concluir: a gravação que põe tempo ou fato novo no que não é da pessoa é recusada, e a tela volta ao que está gravado */
-const recusado=(k,base,novos)=>{if(!soConcluir()||!VAC_LINHA.recusa)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}const x=VAC_LINHA.recusa(k,v.filter(y=>y&amp;&amp;y.id).map(y=>k==='mm'?(migraPecas(y),y):y),novos);if(!x)return false;
- toast(soDonoTxt(x));setTimeout(()=>{if(conflitoMM)return;try{AT=JSON.parse(BASEM.atend||'[]');ROT=JSON.parse(BASEM.rotinas||'[]')}catch(e){}gravados=new Map(AT.map(a=>[a.id,conteudoAt(a)]));const y=scrollY;render();scrollTo(0,y)},0);return true};
-function salvar(){
- if(!versaoMM('atend')||recusado('mm',BASEM.atend,AT))return false;
+/* módulo aberto só para concluir: id = o registro que a pessoa mexeu. Se a mudança dele não vale, volta ao gravado na memória, nada é gravado e o aviso aparece; o texto digitado
+   continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado em silêncio e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa. */
+let RECUSOU=false;const FORMA=new Set();
+const recusado=(k,base,L,id)=>{RECUSOU=false;FORMA.clear();if(!soConcluir()||!VAC_LINHA.avalia)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}if(!Array.isArray(v))v=[];
+ const copia=x=>JSON.parse(JSON.stringify(x)),nm=x=>{if(k!=='mm'||!x)return x;const c=copia(x);migraPecas(c);return c},R=VAC_LINHA.avalia(k,v.map(nm),L.map(nm)),p=id&amp;&amp;L.find(x=>x&amp;&amp;x.id===id);for(const x of R.iguais)FORMA.add(x);
+ for(const q of R.rec){const j=L.findIndex(x=>x&amp;&amp;x.id===q.id);if(q.antes&amp;&amp;j>=0){const a=L[j],f=()=>{for(const c of Object.keys(a))delete a[c];Object.assign(a,copia(q.antes))};q.id===id?queueMicrotask(f):f()}else if(q.id!==id){if(q.antes)L.push(copia(q.antes));else L.splice(j,1)}}   /* o mexido volta depois que quem chamou desfizer o dele */
+ const q=id&amp;&amp;R.rec.find(x=>x.id===id);if(q){RECUSOU=true;toast(soDonoTxt(q.antes||q.depois));return true}
+ if(p&amp;&amp;!trava(p)&amp;&amp;!String(p.tec||'').trim())p.tec=VAC_LINHA.eu().n;return false};
+function salvar(id){
+ if(!versaoMM('atend')||recusado('mm',BASEM.atend,AT,id))return false;
  const atuais=new Map(AT.map(a=>[a.id,conteudoAt(a)]));
  for(const a of AT){
-  if(atuais.get(a.id)===gravados.get(a.id))continue;
+  if(atuais.get(a.id)===gravados.get(a.id)||FORMA.has(a.id))continue;
   if(gravados.has(a.id))a.enviado=false;
   a.atualizadoEm=new Date(Math.max(Date.now(),(Date.parse(a.atualizadoEm)||0)+1)).toISOString();
  }
@@ -63706,18 +63717,18 @@ async function anexarFotos(a,files){const L=[...(files||[])],novas=[];let falhas
  for(const f of L){let r;try{r=await reduzirFoto(f)}catch(e){falhas++;toast(fotoIlegivel(f));continue}
   const id='f'+uid();try{await FotoDB.por(id,r.blob)}catch(e){falhas++;toast('Não guardei a foto ('+((e&amp;&amp;e.message)||e)+')');continue}
   const x={id,etq:a.fotos.length?'Outro':'Antes',leg:'',w:r.w,h:r.h,auto:true};a.fotos.push(x);novas.push(x)}
- if(novas.length&amp;&amp;!salvar()){for(const x of novas){a.fotos.splice(a.fotos.indexOf(x),1);FotoDB.apagar(x.id)}falhas+=novas.length;novas.length=0}   /* localStorage cheio: desfaz, o atendimento fica como estava */
+ if(novas.length&amp;&amp;!salvar(a.id)){for(const x of novas){a.fotos.splice(a.fotos.indexOf(x),1);FotoDB.apagar(x.id)}falhas+=novas.length;novas.length=0}   /* localStorage cheio: desfaz, o atendimento fica como estava */
  return{ok:novas.length,falhas}}
 const fotoDe=(a,fid)=>(a.fotos||[]).find(x=>x.id===fid);
-function fotoEtq(a,fid,etq){const f=fotoDe(a,fid);if(!f)return;f.etq=etq;f.auto=false;salvar()}
-function fotoLeg(a,fid,txt){const f=fotoDe(a,fid);if(!f)return;f.leg=txt;salvar()}
+function fotoEtq(a,fid,etq){const f=fotoDe(a,fid);if(!f)return;f.etq=etq;f.auto=false;salvar(a.id)}
+function fotoLeg(a,fid,txt){const f=fotoDe(a,fid);if(!f)return;f.leg=txt;salvar(a.id)}
 /* ao marcar Concluído, a última foto com etiqueta automática vira Depois (a primeira continua Antes; o que o técnico etiquetou não muda) */
 function concluirEtq(a){const F=a.fotos||[];F.forEach(f=>{if(f.auto&amp;&amp;f.etq==='Depois')f.etq='Outro'});if(F.length<2)return;const u=[...F].reverse().find(f=>f.auto);if(u&amp;&amp;u!==F[0])u.etq='Depois'}
 /* remover: some na hora e o arquivo só sai do IndexedDB em 5 s (dá para Desfazer); se o app fechar antes, a limpeza de órfãs na abertura apaga */
 let REM=null;
 function efetivarRemocao(){if(!REM)return;clearTimeout(REM.t);const f=REM.f;REM=null;FotoDB.apagar(f.id)}
-function removerFoto(a,fid){efetivarRemocao();const i=(a.fotos||[]).findIndex(f=>f.id===fid);if(i<0)return;const f=a.fotos.splice(i,1)[0];if(!salvar()){a.fotos.splice(i,0,f);return false}REM={a,f,i,t:setTimeout(efetivarRemocao,5000)};return true}
-function desfazerRemover(){if(!REM)return false;const{a,f,i}=REM;a.fotos.splice(Math.min(i,a.fotos.length),0,f);if(!salvar()){a.fotos.splice(a.fotos.indexOf(f),1);return false}clearTimeout(REM.t);REM=null;return true}
+function removerFoto(a,fid){efetivarRemocao();const i=(a.fotos||[]).findIndex(f=>f.id===fid);if(i<0)return;const f=a.fotos.splice(i,1)[0];if(!salvar(a.id)){a.fotos.splice(i,0,f);return false}REM={a,f,i,t:setTimeout(efetivarRemocao,5000)};return true}
+function desfazerRemover(){if(!REM)return false;const{a,f,i}=REM;a.fotos.splice(Math.min(i,a.fotos.length),0,f);if(!salvar(a.id)){a.fotos.splice(a.fotos.indexOf(f),1);return false}clearTimeout(REM.t);REM=null;return true}
 async function limparFotosOrfas(){try{const usados=new Set(AT.flatMap(a=>(a.fotos||[]).map(f=>f.id)));if(REM)usados.add(REM.f.id);if(typeof UNDO!=='undefined'&amp;&amp;UNDO)(UNDO.its?UNDO.its.map(x=>x.it):[UNDO.it]).forEach(a=>(a.fotos||[]).forEach(f=>usados.add(f.id)));for(const id of await FotoDB.ids())if(!usados.has(id))await FotoDB.apagar(id)}catch(e){}}
 async function memFotos(a){let n=0;for(const f of a.fotos||[]){const b=await FotoDB.ler(f.id);if(b)n+=b.size}return n}
 /* ---------- fotos na tela (0.5) ---------- */
@@ -63779,7 +63790,7 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
  FotoDB.ler(f.id).then(b=>{const im=$('#vImg');if(b&amp;&amp;im&amp;&amp;$('#vw')===d){im.onload=()=>{const ov=$('#vOv'),pa=$('.vwi',d);if(!ov||!pa)return;const r=im.getBoundingClientRect(),q=pa.getBoundingClientRect();Object.assign(ov.style,{left:(r.left-q.left)+'px',top:(r.top-q.top)+'px',width:r.width+'px',height:r.height+'px'})};im.src=URL.createObjectURL(b)}});
  if(trava(a)){for(const e of $$('[data-etq],#vLeg,#vMarcar,#vArq,#vRem',d))e.disabled=true;const l=$('label[for="vArq"]',d);if(l)l.hidden=true}
  const vm=$('#vMarcar');if(vm)vm.onclick=()=>abrirMarcas(a,i);
- const rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
+ const rr=()=>{salvar(a.id);if(RECUSOU)return;const y=scrollY;render();scrollTo(0,y)};
  $('#vFecha').onclick=fecharViewer;$('#vAnt').onclick=()=>abrirViewer(a,i-1);$('#vProx').onclick=()=>abrirViewer(a,i+1);
  $$('[data-etq]',d).forEach(b=>b.onclick=()=>{fotoEtq(a,f.id,b.dataset.etq);rr();abrirViewer(a,i)});
  $('#vLeg').oninput=e=>fotoLeg(a,f.id,e.target.value);
@@ -63873,7 +63884,7 @@ function abrirMarcas(a,i){const V=window.VAC_MARCAS,f=(a.fotos||[])[i];if(!V||!f
  $('#mkDesf').onclick=()=>{MK.marcas.pop();if(!sel())MK.sel=null;desenhar()};
  $('#mkApagar').onclick=()=>{MK.marcas=MK.marcas.filter(x=>x.id!==MK.sel);MK.sel=null;desenhar()};
  $('#mkCancel').onclick=()=>{mkFechar();abrirViewer(a,i)};
- $('#mkOk').onclick=()=>{const L=MK.marcas.map(x=>({...x}));mkFechar();if(L.length)f.marcas=L;else delete f.marcas;salvar();const y=scrollY;render();scrollTo(0,y);abrirViewer(a,i)};
+ $('#mkOk').onclick=()=>{const L=MK.marcas.map(x=>({...x}));mkFechar();if(L.length)f.marcas=L;else delete f.marcas;salvar(a.id);const y=scrollY;render();scrollTo(0,y);abrirViewer(a,i)};
  desenhar()}
 /* 0.5 · vínculo com OS existente: `osId` é o número da OS (texto) e `apId` o id do apontamento (o do atendimento); os dois vão no pacote e no
    relatório. A lista de OS abertas (`CFG.os`, com `CFG.osEm`) é opcional: vem do pacote linha-os que Equipamentos envia (Linha 0.15, guardado em linha.os); sem ela o técnico digita o número. */
@@ -63890,7 +63901,7 @@ function folhaOS(a,aoFim){const L=osAbertas(a.eq);if(!L.length)return;const m=ma
   <button class="btn blk" id="osNao">É um chamado novo</button>${CFG.osEm?`<div class="small muted" style="text-align:center">Lista de OS de ${esc(brh(agoraLocal(new Date(CFG.osEm))))} · funciona sem sinal</div>`:''}</div>`;
  document.body.appendChild(d);
  $$('[data-os]',d).forEach(b=>b.onclick=()=>{a.osId=b.dataset.os;a.osRecusada='';d.remove();aoFim()});
- $('#osNao').onclick=()=>{a.osRecusada=a.eq;salvar();d.remove()};d.onclick=e=>{if(e.target===d)d.remove()}}
+ $('#osNao').onclick=()=>{a.osRecusada=a.eq;salvar(a.id);d.remove()};d.onclick=e=>{if(e.target===d)d.remove()}}
 /* ---------- relatório PDF (0.5) ----------
    O PDF é feito no celular com o jsPDF que o Linha entrega (window.VAC_LINHA_JSPDF, carga só no primeiro relatório). No app avulso, sem jsPDF,
    o relatório cai no diálogo de impressão ("Salvar como PDF"). Nada bloqueia o relatório: campo vazio sai como "—". */
@@ -64185,7 +64196,7 @@ const naoComeca=o=>{const s=soConcluir();if(s)toast(VAC_LINHA.motivo(o));return 
 const trava=x=>!soConcluir()||VAC_LINHA.proprio(x.tecId)?'':String(x.tecId||'').trim()?'outra':'sem';
 const donoTxt=x=>VAC_LINHA.deQuem(x.tecId,x.tec,'sem técnico');
 const deDono=x=>trava(x)?' · '+(donoTxt(x)==='sem técnico'?'':'de ')+esc(donoTxt(x)):'';
-const soDonoTxt=x=>{const t=trava(x),q=(Array.isArray(x.linhas)?'Rotina ':'Atendimento ')+(donoTxt(x)==='sem técnico'?'':'de ')+donoTxt(x)+'. ';return q+(t==='outra'?'Só consulta: quem lançou é que conclui.':'Aqui só dá para ajustar o que já existe e concluir.')};
+const soDonoTxt=x=>{const t=trava(x),q=(Array.isArray(x.linhas)?'Rotina ':'Atendimento ')+(donoTxt(x)==='sem técnico'?'':'de ')+donoTxt(x)+'. ';return q+(t==='outra'?'Só consulta: quem lançou é que conclui.':'Aqui só dá para ajustar o que já existe e concluir. Quem vê a Manutenção completa o resto.')};
 /* campos e botões que acrescentariam algo ficam desativados; P(e) = pode */
 function travaTela(x,sel,P){for(const e of $$(sel))if(!P||!P(e)){e.disabled=true;e.style.opacity='.5';e.setAttribute('aria-describedby','soDono')}}
 const avisoDono=x=>trava(x)?`<div class="warnbox" id="soDono">${esc(soDonoTxt(x))}</div>`:'';
@@ -64204,7 +64215,7 @@ function abrirPonto(a,pt){
  const b=novo();
  Object.assign(b,{eq:pt.eq||a.eq,tipo:pt.tipo||'corretiva',sint:pt.desc||'',sit:'pendente',pontoOrigem:{atendimento:a.id,ponto:pt.id}});
  AT.push(b);
- if(!salvar()){AT.pop();return}
+ if(!salvar(b.id)){AT.pop();return}
  ir('at/'+b.id);
 }
 function abrirEnviar(ids,volta){RES={ids,fmt:'resumo',org:'auto',so:'',sent:new Set(),txt:'',edit:false,cortado:false,volta:volta||'inicio'};refazRes();ir('res')}
@@ -64247,7 +64258,7 @@ const micBtn=k=>SRV?`<button type="button" class="mic" data-mic="${k}" aria-labe
 function pararMic(){if(MIC){try{MIC.stop()}catch(e){}MIC=null}}
 function ditar(k,a,btn){if(MIC){pararMic();return}const r=new SRV();r.lang='pt-BR';r.interimResults=false;r.continuous=false;
  r.onresult=e=>{let t=[...e.results].map(x=>x[0].transcript).join(' ').trim();const el=$('#'+k);if(!t||!el)return;const cur=el.value;if(!cur.trim())t=t.charAt(0).toUpperCase()+t.slice(1);
-  el.value=cur+(cur&amp;&amp;!/\s$/.test(cur)?(k==='pecas'?'\n':' '):'')+t;a[k]=el.value;salvar()};
+  el.value=cur+(cur&amp;&amp;!/\s$/.test(cur)?(k==='pecas'?'\n':' '):'')+t;a[k]=el.value;salvar(a.id)};
  r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Libere o microfone para o navegador':e.error==='network'?'O ditado precisa de internet':e.error==='no-speech'?'Não ouvi nada. Tente de novo':'Não consegui ditar. Use o microfone do teclado');
  r.onend=()=>{if(MIC===r)MIC=null;btn.classList.remove('on')};
  MIC=r;btn.classList.add('on');try{r.start()}catch(e){MIC=null;btn.classList.remove('on')}}
@@ -64304,12 +64315,12 @@ function folhaPonto(a,i,fim){const ex=i!=null?(a.pontos||[])[i]:null,P={eq:ex?ex
   const se=$('#pEq',d);if(se)se.onchange=()=>{P.eq=se.value};
   $$('[data-pt]',d).forEach(b=>b.onclick=()=>{P.desc=$('#pDesc',d).value;P.tipo=b.dataset.pt;pinta();$('[data-pt="'+P.tipo+'"]',d).focus()});
   const mb=$('#pMic',d);if(mb)mb.onclick=()=>ditarEl($('#pDesc',d),mb);
-  const ft=$('#pFoto',d);$('#pFt',d).onclick=()=>ft.click();ft.onchange=async()=>{const L=[...ft.files];ft.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){const f=a.fotos[a.fotos.length-1];if(f){f.etq='Outro';f.leg=('Ponto a corrigir: '+$('#pDesc',d).value.trim()).slice(0,80)}salvar();toast('Foto anexada ao atendimento')}};
+  const ft=$('#pFoto',d);$('#pFt',d).onclick=()=>ft.click();ft.onchange=async()=>{const L=[...ft.files];ft.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){const f=a.fotos[a.fotos.length-1];if(f){f.etq='Outro';f.leg=('Ponto a corrigir: '+$('#pDesc',d).value.trim()).slice(0,80)}salvar(a.id);toast('Foto anexada ao atendimento')}};
   $('#pOk',d).onclick=()=>{const desc=$('#pDesc',d).value.trim();if(!desc){toast('Escreva o que precisa ser feito');$('#pDesc',d).focus();return}
    if(!P.eq){toast('Escolha o equipamento do ponto');return}
    const o={...ex,id:ex?ex.id:uid(),eq:P.eq,tipo:P.tipo,desc};
    if(ex)a.pontos[i]=o;else a.pontos.push(o);
-   if(!salvar()){if(ex)a.pontos[i]=ex;else a.pontos.pop();return}
+   if(!salvar(a.id)){if(ex)a.pontos[i]=ex;else a.pontos.pop();return}
    fecha(true)}};
  document.body.appendChild(d);pinta();$('#pDesc',d).focus()}
 /* ---------- 0.8 · apagar com Desfazer, ⋮ e segurar o dedo (pedido do responsável, 08/12/2026) ----------
@@ -64319,8 +64330,8 @@ function folhaPonto(a,i,fim){const ex=i!=null?(a.pontos||[])[i]:null,P={eq:ex?ex
 let UNDO=null;
 function apagarAt(a,depois){const msg='Apagar este atendimento do celular?\n'+(eqNome(a)||'sem equipamento')+' · '+brh(a.ini)+(a.enviado?'\n\n⚠ Já foi enviado à plataforma. Apagar aqui NÃO apaga a OS lá.':'');
  if(!confirm(msg))return;if(UNDO){clearTimeout(UNDO.t);UNDO=null;limparFotosOrfas()}
- const i=AT.findIndex(x=>x.id===a.id);if(i<0)return;const it=AT.splice(i,1)[0];if(!salvar()){AT.splice(i,0,it);return}SEL.delete(a.id);const u={it,i,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;
- toast('Atendimento apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;const i=Math.min(u.i,AT.length);AT.splice(i,0,u.it);if(!salvar()){AT.splice(i,1);return}toast('Atendimento de volta');if(!location.hash.startsWith('#at/'))render()}});
+ const i=AT.findIndex(x=>x.id===a.id);if(i<0)return;const it=AT.splice(i,1)[0];if(!salvar(a.id)){AT.splice(i,0,it);return}SEL.delete(a.id);const u={it,i,t:setTimeout(()=>{if(UNDO===u){UNDO=null;limparFotosOrfas()}},8000)};UNDO=u;
+ toast('Atendimento apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDO!==u)return;clearTimeout(u.t);UNDO=null;const i=Math.min(u.i,AT.length);AT.splice(i,0,u.it);if(!salvar(a.id)){AT.splice(i,1);return}toast('Atendimento de volta');if(!location.hash.startsWith('#at/'))render()}});
  if(depois)depois()}
 function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>clearTimeout(t);
  el.addEventListener('pointerdown',e=>{disparou=false;x0=e.clientX;y0=e.clientY;t=setTimeout(()=>{disparou=true;try{navigator.vibrate&amp;&amp;navigator.vibrate(30)}catch(x){}fn()},ms)});
@@ -64371,7 +64382,7 @@ function render(){const [rota,arg]=(location.hash||'#inicio').slice(1).split('/'
    "Enviar para a plataforma" (pacote `rt`); a plataforma soma só as linhas da rotina (atId só liga a linha ao atendimento detalhado, sem somar duas vezes). */
 const ROT_TIPOS=[['emergencia','Emergência','🔴','Emerg.'],['corretiva','Corretiva','🟠','Corret.'],['preventiva','Preventiva','🔵','Prev.'],['melhoria','Melhoria','🟢','Melhoria'],['outros','Outros','⚪','Outros']],ROT_TEMPOS=[15,30,45,60,90,120],ROT_TURNO_MIN=480;
 let ROT=LS.get('rotinas',[]);if(!Array.isArray(ROT))ROT=[];
-const rotSalvar=()=>{if(!versaoMM('rotinas')||recusado('rt',BASEM.rotinas,ROT))return false;const ok=LS.set('rotinas',ROT);if(ok){BASEM.rotinas=JSON.stringify(ROT);pdfAutoAgendar();bkItens()}return ok};
+const rotSalvar=id=>{if(!versaoMM('rotinas')||recusado('rt',BASEM.rotinas,ROT,id))return false;const ok=LS.set('rotinas',ROT);if(ok){BASEM.rotinas=JSON.stringify(ROT);pdfAutoAgendar();bkItens()}return ok};
 const hojeIso=()=>agoraLocal().slice(0,10),rotTipo=k=>ROT_TIPOS_DIA.find(t=>t[0]===k)||ROT_TIPOS[4];
 const rotHm=m=>{m=Math.max(0,Math.round(+m||0));const h=Math.floor(m/60),r=m%60;return h?h+'h'+(r?pad(r):''):r+' min'};
 const rotEqNome=l=>{if(l.cat)return foraNome(l.cat);const m=maq(l.eq);return m?m.n:l.eqn||l.eq||'Geral'};
@@ -64398,7 +64409,7 @@ const conflitosAt=a=>{const d=String(a.ini||'').slice(0,10),i=hm2m(String(a.ini|
 const conflitoTxt=L=>L.slice(0,3).map(x=>x.nome+' '+m2hm(x.ini)+'–'+m2hm(x.ini+x.min)).join('; ')+(L.length>3?' e mais '+(L.length-3):'');
 const rotDia=()=>ROTD||rotDiaIni();
 function rotGarantir(d){let r=rotAchar(d);if(!r){const q=donoDia(d);r={id:uid(),data:d,tec:q.n,tecId:q.id,linhas:[],fechada:false,enviado:false,criadoEm:new Date().toISOString()};ROT.push(r)}return r}
-function rotMut(r,fn){fn(r);r.atualizadoEm=new Date().toISOString();r.enviado=false;return rotSalvar()}
+function rotMut(r,fn){fn(r);r.atualizadoEm=new Date().toISOString();r.enviado=false;return rotSalvar(r.id)}
 const rotPorTipo=r=>{const o={};for(const l of r.linhas||[])o[l.tipo]=(o[l.tipo]||0)+(+l.min||0);return o};
 /* 2.14.0 · Tempo do dia (pedido do responsável, 14/12/2026): o dia do técnico = atendimentos do dia + linhas da Rotina, por tipo, contra 8h.
    Atendimento ligado a uma linha da Rotina (atId) conta uma vez só, pela linha. Atendimento em curso aparece, mas só conta quando tem fim.
@@ -64479,7 +64490,7 @@ function ligRot(){comum();const d=rotDia();if(soConcluir())ROTD=d;const hoje=hoj
  $$('[data-rx]').forEach(b=>b.onclick=()=>{const r=rotAchar(d),l=lin(b.dataset.rx);if(!l)return;const bak=JSON.stringify(r.linhas);rotMut(r,()=>{r.linhas=r.linhas.filter(x=>x.id!==l.id)});rr();toast('Linha apagada.',{txt:'Desfazer',fn:()=>{rotMut(r,()=>{r.linhas=JSON.parse(bak)});rr()}})});
  $$('[data-rat]').forEach(b=>b.onclick=()=>{const a=AT.find(x=>x.id===b.dataset.rat);if(!a||rotSem())return;if(!donoDia(d).n.trim())return toast('Informe o técnico da rotina.');let m=MM.duracao(a);if(!(m>0)){const v=prompt('Quantos minutos durou este atendimento?','');if(v==null)return;m=parseInt(v,10);if(!(m>0&amp;&amp;m<=1440))return toast('Digite os minutos (de 1 a 1440).')}
   const tp=ROT_TIPOS.some(t=>t[0]===a.tipo)?a.tipo:'outros',r=rotGarantir(d);rotMut(r,()=>{r.linhas.push({id:uid(),eq:a.eq||'',eqn:a.eq?'':eqNome(a),tipo:tp,min:Math.min(1440,m),atId:a.id})});rr()});
- const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;const semTec=!String(r.tec||'').trim();if(semTec&amp;&amp;!soConcluir())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(semTec)pe.unshift('Sem técnico, esta rotina não entra na plataforma.');if(pe.length&amp;&amp;!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast(semTec?'Rotina fechada. Sem técnico, ela não entra na plataforma.':'Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
+ const fe=$('#rFechar');if(fe)fe.onclick=()=>{const r=rotAchar(d);if(!r||!(r.linhas||[]).length)return;const semTec=!String(r.tec||'').trim()&amp;&amp;(!soConcluir()||!!trava(r));if(semTec&amp;&amp;!soConcluir())return toast('Informe o técnico da rotina.');const pe=rotPendencias(r,d);if(semTec)pe.unshift('Sem técnico, esta rotina não entra na plataforma.');if(pe.length&amp;&amp;!confirm('Antes de fechar a rotina:\n\n'+pe.map(x=>'⚠ '+x).join('\n')+'\n\nFechar assim mesmo?'))return;rotMut(r,()=>{r.fechada=true});toast(semTec?'Rotina fechada. Sem técnico, ela não entra na plataforma.':'Rotina fechada. Ela segue no backup e no envio para a plataforma.');rr()};
  const ro=$('#rReabrir');if(ro)ro.onclick=()=>{const r=rotAchar(d);if(r){rotMut(r,()=>{r.fechada=false});rr()}};
  const wa=$('#rWa');if(wa)wa.onclick=()=>{const r=rotAchar(d);if(r)abrirWa(rotTexto(r))};
  const pf=$('#rPdf');if(pf)pf.onclick=async()=>{const r=rotAchar(d);if(!r)return;if(!jsPdf())return toast('PDF indisponível neste app. Abra pelo Linha.');pf.disabled=true;try{const f=await arquivoPdfRotina(r);if(f)baixarArq(f)}catch(e){toast('Não consegui montar o PDF ('+(e&amp;&amp;e.message||e)+')')}finally{pf.disabled=false}}}
@@ -64539,7 +64550,7 @@ function vInicio(){selLista();const L=AT.slice().sort((a,b)=>b.criadoEm.localeCo
    Plataforma (o Enviar do Linha só com os marcados; incompleto aparece com o que falta) e Apagar (só deste celular, com Desfazer). */
 function barraSel(){const n=SEL.size;return`<div class="bar selbar" id="barSel"><div class="selk"><b class="tn">${n} ${n===1?'selecionado':'selecionados'}</b><button class="lk" id="selLimpa">✕ Limpar</button></div>
  <div class="selb"><button class="btn wa" id="bRes">Enviar</button>${window.VAC_LINHA?'<button class="btn" id="bPlat">Plataforma</button>':''}<button class="btn" id="bDelSel" aria-label="Apagar os selecionados" style="color:var(--crit)">🗑</button></div></div>`}
-function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a=>a.enviado).length;
+function apagarSel(){let L=selLista();if(!L.length)return;{const o=L.find(trava);if(o){L=L.filter(a=>!trava(a));if(!L.length)return toast(soDonoTxt(o))}}   /* só para concluir: apaga só os da própria pessoa */const env=L.filter(a=>a.enviado).length;
  if(!confirm('Apagar '+L.length+(L.length===1?' atendimento':' atendimentos')+' deste celular?'+(env?'\n\n⚠ '+env+(env===1?' já foi':' já foram')+' para a plataforma. Apagar aqui NÃO apaga a OS lá.':'')))return;
  if(UNDO){clearTimeout(UNDO.t);UNDO=null;limparFotosOrfas()}
  const its=L.map(a=>({it:a,i:AT.indexOf(a)})).sort((x,y)=>y.i-x.i);for(const x of its)AT.splice(x.i,1);
@@ -64549,8 +64560,8 @@ function apagarSel(){const L=selLista();if(!L.length)return;const env=L.filter(a
   for(const x of its.slice().reverse())AT.splice(Math.min(x.i,AT.length),0,x.it);if(!salvar()){for(const x of its)AT.splice(AT.indexOf(x.it),1);return}toast('Atendimentos de volta');render()}})}
 function vAjustes(){return topo('Ajustes',CFG.linha,'<a class="ib" href="#inicio" style="text-decoration:none" aria-label="Voltar">‹</a>')+`<main>${window.VAC_LINHA?'<div class="card"><h2>Backup para a plataforma</h2><p class="small muted">Dentro do Linha, o backup e o envio ficam em Dados e envio.</p></div>':bkCard()}${temaCard()}<div class="card"><h2>Mapa</h2><p class="small muted" id="mapaSt">${mapaLer()?'Pontos do mapa recebidos neste celular: '+mapaLer().pontos.length+'.':'Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.'}</p></div><div class="card"><h2>Sobre este celular</h2><p class="small muted">Os dados ficam neste celular e vão para a plataforma por QR ou arquivo.</p><p class="small muted">Versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></div></main>`}
 function ligAjustes(){comum();bkLigar();temaLiga()}
-async function atenderNovo(){if(NOVOEM||naoComeca('atendimento novo'))return;NOVOEM=true;try{const a=novo();AT.push(a);salvar();const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
-  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar()}ir('at/'+a.id)}})}finally{NOVOEM=false}}
+async function atenderNovo(){if(NOVOEM||naoComeca('atendimento novo'))return;NOVOEM=true;try{const a=novo();AT.push(a);salvar(a.id);const pr=await mapaPronto();if(!pr){mapaFundo();ir('at/'+a.id);return}
+  abrirMapa({titulo:'Onde você está?',pronto:pr,ult:LS.get('localUlt',null),eqAtual:'',aoFim:(loc,ex)=>{if(loc){a.local=loc;LS.set('localUlt',loc);if(ex.eq)a.eq=ex.eq;salvar(a.id)}ir('at/'+a.id)}})}finally{NOVOEM=false}}
 function ligInicio(){comum();ptCarregar();{const nf=$('#novoFora');if(nf)nf.onclick=()=>{ROTD='';ir('rot');setTimeout(()=>{const g=$('#rReg');if(g)g.scrollIntoView({block:'start'})},60)}}{const rc=$('#rotCard');if(rc)rc.onclick=()=>{ROTD='';ir('rot')};const hb=$('#histBt');if(hb)hb.onclick=()=>ir('hist');const eb=$('#eqBt');if(eb)eb.onclick=()=>{EQD.dia='';ir('equipe')}}const pt=$('#pendsTg');if(pt)pt.onclick=()=>{PEND_OPEN=!PEND_OPEN;render()};const vt=$('#verTodos');if(vt)vt.onclick=()=>{VER_TODOS=!VER_TODOS;render()};$$('[data-ret]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.ret));$$('[data-abp]').forEach(b=>b.onclick=()=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),pt=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);if(a&amp;&amp;pt)abrirPonto(a,pt)});bkLigar();$('#novo').onclick=atenderNovo;{$$('[data-cam]').forEach(b=>{const a=AT.find(x=>x.id===b.dataset.cam);if(a&amp;&amp;trava(a)){b.disabled=true;b.style.opacity='.5'}});const sem=!rotRecebe(rotDiaIni()),P=$$('[data-abp]').filter(b=>{const[ai,pi]=b.dataset.abp.split(':'),a=AT.find(x=>x.id===ai),q=a&amp;&amp;(a.pontos||[]).find(x=>x.id===pi);return!q||!atendimentoPonto(a,q)});paraNovo([$('#novo'),sem?$('#novoFora'):null,...P],sem?'atendimento nem rotina nova':'atendimento novo',$('#novo').parentElement)}mapaFundo();$$('[data-at]').forEach(b=>b.onclick=()=>ir('at/'+b.dataset.at));
  const fl=$('#fotoLista');let alvo='';$$('[data-cam]').forEach(b=>b.onclick=()=>{alvo=b.dataset.cam;fl.click()});
  $$('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);const y=scrollY;render();scrollTo(0,y)});
@@ -64642,7 +64653,7 @@ function vAt(id){const a=AT.find(x=>x.id===id);if(!a)return topo('Atendimento')+
   modo=TECLISTA||(fora&amp;&amp;todosP().length?'todos':!a.tecId&amp;&amp;a.tec&amp;&amp;P0.length?'txt':''),P=modo==='todos'?todosP():modo==='txt'?[]:P0;
  return topo('Atendimento',brh(a.ini),'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main class="${a.porte==='rapido'?'rap':''}"${PAS?` data-passos="1" data-passo="${PASSO}"`:''}>${avisoDono(a)}${PAS?passosHtml(a):'<button type="button" class="ptog" id="passosTog">Ver passo a passo</button>'} ${dePonto?'':`<div class="card cporte" data-p="1"><h2>Porte do atendimento</h2><div class="seg porte" id="porte" role="group" aria-label="Porte" data-esc><button type="button" data-porte="rapido" class="${a.porte==='rapido'?'on':''}">Rápido<small>poucos minutos: reset, ajuste, orientação</small></button><button type="button" data-porte="" class="${a.porte==='rapido'?'':'on'}">Com intervenção<small>máquina parada, corretiva, OS</small></button></div></div>`}<div class="pw" data-p="1">${vinculoHtml(a)}${fotosHtml(a)}</div>
  <div class="card" data-p="1"><h2>Quem e onde</h2><div style="display:grid;gap:10px">
-  ${P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
+  ${soConcluir()&amp;&amp;(trava(a)!=='sem'||String(a.tec||'').trim())?`<label class="f">Técnico<input class="in" id="tec" value="${esc(String(a.tecId||'').trim()?VAC_PERF.nomeDe(String(a.tecId).trim(),a.tec):a.tec)}" disabled></label>`:P.length?`<label class="f">Técnico<select class="in" id="tec"><option value="">— escolha seu nome —</option>${P.map(x=>`<option value="${esc(x.id)}"${String(x.id)===String(a.tecId)?' selected':''}>${esc(x.n)}</option>`).join('')}${modo==='todos'?'<option value="__p">‹ Voltar à lista da manutenção</option>':'<option value="__">Não estou na lista…</option>'}</select></label>`:`<label class="f">Técnico<input class="in" id="tec" value="${esc(a.tec)}" placeholder="Seu nome">${P0.length?'<button type="button" class="lk" id="tecvolta">‹ escolher da lista</button>':''}</label>`}
   <div class="fl"${mapaLer()||a.local?'':' hidden'}>Local no mapa<button type="button" class="btn" id="mpBt">${mapaLer()?(a.local?esc(mapaTxtLocal(a.local)):'Escolher no mapa'):(a.local?esc(mapaTxtLocal(a.local)):'Mapa sem pontos neste celular')}</button></div>
   <label class="f">Equipamento<select class="in" id="eq"${dePonto?' disabled':''}><option value="">— escolha —</option>${(CFG.maqs||[]).map(m=>`<option value="${esc(m.c)}"${m.c===a.eq?' selected':''}>${esc(m.c+' · '+m.n)}</option>`).join('')}${dePonto?'':`<option value="__novo"${a.eqNovo?' selected':''}>＋ Não está na lista (escrever)</option>`}</select></label>${dePonto?'':recHtml(a,'eq')}
   ${a.eqNovo&amp;&amp;!dePonto?`<div class="novo"><label class="f">Nome do equipamento novo<input class="in" id="eqTxt" autocomplete="off" placeholder="Como está na etiqueta ou como o pessoal chama" value="${esc(a.eqTxt)}"></label><label class="f">Onde fica (opcional)<input class="in" id="eqOnde" autocomplete="off" placeholder="Linha, setor ou máquina ao lado" value="${esc(a.eqOnde)}"></label><div class="small muted">Vai para a plataforma como equipamento a cadastrar. Quem importa liga ao cadastro.</div></div>`:''}
@@ -64678,10 +64689,10 @@ function travaAt(a){const t=trava(a);if(!t)return;const M='#app main button,#app
  travaTela(a,'[data-porte],#bFoto,#add,#bGal,#outra,#fotoCam,#fotoGal,#troca button,[data-osm],#pAdd,[data-pdel],[data-pler],#ptAdd,[data-ptdel],#del,#tecvolta');
  if(String(a.tec||'').trim())travaTela(a,'#tec');if(!a.local)travaTela(a,'#mpBt');if(a.conserto==null)travaTela(a,'[data-cons],#consMin');if(!(a.pontos||[]).length)travaTela(a,'[data-s3="cpend"]');
  for(const k of['sint','causa','obs'])if(!a[k])travaTela(a,'#'+k+',[data-mic="'+k+'"]');travaTela(a,'#osId,#eqOnde,[data-pf]',e=>e.value!=='');travaTela(a,'[data-pmic]')}
-function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>{const ok=salvar();passosAtualiza(a);return ok},rr=()=>{salvar();const y=scrollY;render();scrollTo(0,y)};
+function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=()=>{const ok=salvar(a.id);passosAtualiza(a);return ok},rr=()=>{salvar(a.id);if(RECUSOU)return;const y=scrollY;render();scrollTo(0,y)};
  travaAt(a);const LSt=(k,v)=>{if(!soConcluir())LS.set(k,v)};   /* só para concluir: quem assina o próximo atendimento não muda */
  const t=$('#tec');if(t.tagName==='SELECT')t.onchange=()=>{if(t.value==='__'||t.value==='__p'){TECLISTA=t.value==='__p'?'':todosP().length?'todos':'txt';if(TECLISTA==='txt'){a.tec='';a.tecId='';LSt('tecId','')}rr();if(TECLISTA==='txt')setTimeout(()=>{const i=$('#tec');if(i)i.focus()},0);return}
-  const x=acharP(t.value);a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LSt('tec',a.tec);LSt('tecId',a.tecId);if(soConcluir())return rr();sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LSt('tec',a.tec);LSt('tecId','');sv()};
+  const x=acharP(t.value);if(soConcluir()&amp;&amp;x&amp;&amp;!confirm('Registrar este atendimento em nome de '+x.n+'?\n\nDepois não dá para trocar aqui.'))return rr();a.tecId=x?String(x.id):'';a.tec=x?x.n:'';LSt('tec',a.tec);LSt('tecId',a.tecId);if(soConcluir())return rr();sv()};else t.oninput=()=>{a.tec=t.value;a.tecId='';LSt('tec',a.tec);LSt('tecId','');sv()};
  const tv=$('#tecvolta');if(tv)tv.onclick=()=>{TECLISTA='';a.tec='';a.tecId='';rr()};
  $('#eq').onchange=e=>{const v=e.target.value;if(v==='__novo'){a.eqNovo=true;a.eq=''}else{a.eqNovo=false;a.eq=v}soltaOS(a);sv();if(!trava(a)&amp;&amp;a.eq&amp;&amp;!a.osId&amp;&amp;a.osRecusada!==a.eq&amp;&amp;osAbertas(a.eq).length)folhaOS(a,rr);else rr()};const et=$('#eqTxt'),eo=$('#eqOnde');if(et)et.oninput=()=>{a.eqTxt=et.value;sv()};if(eo)eo.oninput=()=>{a.eqOnde=eo.value;sv()};
  $$('[data-osm]').forEach(b=>b.onclick=()=>{const v=b.dataset.osm==='1';if(v===!!a.osm)return;a.osm=v;if(!v)a.osmNum='';sv();rr()});const on=$('#osmNum');if(on)on.oninput=()=>{a.osmNum=on.value.trim();sv()};
@@ -64708,7 +64719,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
   sv();const e=$('#consErro');e.textContent=CONS.erro;e.hidden=!CONS.erro;$('#consTxt').innerHTML=consTxtHtml(a)};
  const fa=$('#fimAgora');if(fa)fa.onclick=()=>{a.fim=agoraLocal();if(!a.ini||a.ini>a.fim)a.ini=a.fim;rr()};
  /* o app já grava a cada campo; Salvar confirma, diz o que falta e volta à lista. Enviar continua à parte. */
- const bs=$('#bSalvar');if(bs)bs.onclick=()=>{if(!salvar())return;const f=MM.faltas(a),cf=conflitosAt(a),av=cf.length?' ⚠ Conflito de horário com '+conflitoTxt(cf)+'.':'';ir('inicio');if(f.length)toast('Salvo no celular. Falta: '+f.join(', ')+'.'+av,{txt:'Completar',fn:()=>ir('at/'+a.id),ms:av?10000:7000});else if(consFalta(a))toast('Salvo no celular. Completo. Conserto não informado.'+av,{txt:'Informar',fn:()=>{PASSO_ID=a.id;PASSO=2;PECA_ED=-1;TUDO=false;ir('at/'+a.id)},ms:av?10000:7000});else toast('Salvo no celular. Completo.'+av,{ms:av?10000:undefined})};
+ const bs=$('#bSalvar');if(bs)bs.onclick=()=>{if(!salvar(a.id))return;const f=MM.faltas(a),cf=conflitosAt(a),av=cf.length?' ⚠ Conflito de horário com '+conflitoTxt(cf)+'.':'';ir('inicio');if(f.length)toast('Salvo no celular. Falta: '+f.join(', ')+'.'+av,{txt:'Completar',fn:()=>ir('at/'+a.id),ms:av?10000:7000});else if(consFalta(a))toast('Salvo no celular. Completo. Conserto não informado.'+av,{txt:'Informar',fn:()=>{PASSO_ID=a.id;PASSO=2;PECA_ED=-1;TUDO=false;ir('at/'+a.id)},ms:av?10000:7000});else toast('Salvo no celular. Completo.'+av,{ms:av?10000:undefined})};
  for(const k of['sint','causa','acao','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
  $$('[data-mic]').forEach(b=>b.onclick=()=>ditar(b.dataset.mic,a,b));
  /* 0.9 · situação em 3 opções; atendimento já enviado que muda de situação volta à lista do Enviar (a plataforma não duplica pelo apId) */
@@ -64729,7 +64740,7 @@ function ligAt(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;const sv=(
  $$('[data-pmic]').forEach(b=>b.onclick=()=>{const i=+b.dataset.pmic,el=$('[data-pi="'+i+'"] [data-pf=desc]');ditarEl(el,b,v=>{a.pecasT[i].desc=v;sincPecas(a);sv()})});
  /* 0.5 · fotos: câmera traseira (uma por vez, com "+ Outra foto") e galeria (várias) */
  const cam=$('#fotoCam'),gal=$('#fotoGal'),anexa=async(inp,outra)=>{const L=[...inp.files];inp.value='';if(!L.length)return;const r=await anexarFotos(a,L);if(r.ok){OUTRA=outra;rr();toast(r.ok>1?r.ok+' fotos anexadas':'Foto anexada')}};
- cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();const be=$('#bEnviar');if(be)be.onclick=()=>{if(!salvar())return;abrirEnviar([a.id],'at/'+a.id)};
+ cam.onchange=()=>anexa(cam,true);gal.onchange=()=>anexa(gal,false);$('#bFoto').onclick=()=>cam.click();$('#add').onclick=()=>cam.click();$('#bGal').onclick=()=>gal.click();const be=$('#bEnviar');if(be)be.onclick=()=>{if(!salvar(a.id))return;abrirEnviar([a.id],'at/'+a.id)};
  $$('[data-passoir]').forEach(b=>b.onclick=()=>{PASSO=+b.dataset.passoir;render()});const bp=$('#bProx');if(bp)bp.onclick=()=>{PASSO=Math.min(3,PASSO+1);render()};const bv=$('#bVolta');if(bv)bv.onclick=()=>{PASSO=Math.max(1,PASSO-1);render()};const bv3=$('#bVolta3');if(bv3)bv3.onclick=()=>{PASSO=2;render()};
  const pt=$('#passosTog');if(pt)pt.onclick=()=>{TUDO=!TUDO;PASSO=1;render();scrollTo(0,0)};
  $$('[data-eqrec]').forEach(b=>b.onclick=()=>{const q=$('#eq');q.value=b.dataset.eqrec;q.onchange({target:q})});$$('[data-mfrec]').forEach(b=>b.onclick=()=>{a.mf=b.dataset.mfrec;rr()});const ou=$('#outra');if(ou)ou.onclick=()=>cam.click();
@@ -64760,7 +64771,7 @@ async function ligEnv(id){comum();const a=AT.find(x=>x.id===id);if(!a)return;cle
  const pe=$('#pdfEnv');if(pe)pe.onclick=e=>ocupado(e.currentTarget,()=>compartilharPdf(a));
  $('#qra').onclick=()=>passo(-1);$('#qrn').onclick=()=>passo(1);$('#qrp').onclick=()=>{if(ENV.auto){clearInterval(ENV.auto);ENV.auto=null;$('#qrp').textContent='Continuar'}else if(ENV.partes.length>1){ENV.auto=setInterval(()=>passo(1),1600);$('#qrp').textContent='Pausar'}};
  $('#arq').onclick=()=>{const b=new Blob([JSON.stringify(P,null,1)],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`atendimento-${a.ini.slice(0,10)}-${a.eq}.mm.json`;l.click();toast('Arquivo salvo')};
- $('#ok').onclick=()=>{const atual=LS.get('atend',[]);if(JSON.stringify(atual)!==JSON.stringify(AT))return toast('Dados alterados. Reabra e gere outro QR.');a.enviado=true;if(!salvar()){a.enviado=false;return}toast('Marcado como enviado');ir('inicio')}}
+ $('#ok').onclick=()=>{const atual=LS.get('atend',[]);if(JSON.stringify(atual)!==JSON.stringify(AT))return toast('Dados alterados. Reabra e gere outro QR.');a.enviado=true;if(!salvar(a.id)){a.enviado=false;return}toast('Marcado como enviado');ir('inicio')}}
 const BK_APP='manutencao';
 /* Manutenção: os atendimentos COMPLETOS (sem faltas) de hoje e dos 6 dias anteriores, no pacote de "Enviar para a plataforma"; incompleto fica de fora (ign) */
 function bkConteudo(){const h=bkHoje(),de=BKS.todos?'0000-01-01':bkAdd(h,-6),A=LS.get('atend',[]),L=Array.isArray(A)?A:[],mm=[];let ign=0;
@@ -65721,7 +65732,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    motivo:o=>PERF.motivo(id,o),meu:d=>{const e=PERF.eu();return!e||PERF.meu({dono:String(d??'').trim()},e)},
    eu(){const e=PERF.eu();return e?{id:e.id,n:e.n}:{id:'',n:''}},proprio:d=>String(d??'').trim()===(PERF.eu()||{}).id,
    deQuem:(d,n,sem)=>{const i=String(d??'').trim(),t=String(n??'').trim();return i?PERF.nomeDe(i,t):t?t+' (sem ID)':sem},
-   aConcluir:()=>PERF.aConcluir(id),recusa:(k,a,d)=>PERF.recusa(k,a,d),
+   aConcluir:()=>PERF.aConcluir(id),avalia:(k,a,d)=>PERF.avalia(k,a,d),
    soConcluir:()=>!PERF.ve(id),   /* perfil que não mostra este módulo: só conclui o que está aberto; turno, atendimento e rotina novos ficam fora */
    trocar(){NAV.trocar()},voltar(){NAV.voltar()}};
   try{history.replaceState({vacBase:1},'',NAV.url());history.pushState({vacD:0},'',NAV.url())}catch(e){}NAV.d=0;
@@ -66835,24 +66846,26 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   /* módulo que o perfil não mostra, com algo aberto da própria pessoa ou sem dono: abre só para concluir. Conferido a cada vez; nada é gravado */
   /* o que vale para concluir agora: aberto e da própria pessoa ou sem dono */
   aConcluir(m){const e=this.eu();return e?this.abertos(m).filter(a=>this.meu(a,e)):[]},
-  /* gravação no módulo aberto só para concluir. No que é da própria pessoa, vale tudo. No que é de outra, nada. No que não tem ID de dono, só ajustar o que já
-     está preenchido e concluir: não entra tempo, item, foto nem texto novo, não se apaga e não muda quem fez. COMPLETA = o que concluir exige.
-     A comparação é com o gravado e com o que havia ao abrir o módulo (apagar um campo e redigitar é ajuste). Devolve o registro recusado, ou null */
+  /* gravação no módulo aberto só para concluir, registro por registro: a diferença num nunca barra outro. No que é da própria pessoa vale tudo, menos trocar de quem é.
+     No que é de outra, nada. No que não tem ID de dono, só ajustar o que já está preenchido e concluir: não entra tempo, item, foto nem texto novo, não se apaga e não
+     muda quem fez. COMPLETA = o que concluir exige. Compara com o gravado e com o que havia ao abrir o módulo (apagar um campo e redigitar é ajuste).
+     Diferença só de formato (campo vazio criado ao ler registro antigo, ordem, selo de envio) não é mudança. Devolve os recusados e os que não mudaram */
   COMPLETA:{mt:['fechado','fechadoEm','alteradoEm','operador','operadorId','lote','op','catSnap'],rt:['fechada'],
    mm:['sit','comPend','motivoPend','tec','tecId','osmNum','eq','eqNovo','eqTxt','eqOnde','osRecusada','mf','mfTxt','tipo','cond','parou','ini','fim','acao','pecas']},
   SELO:['enviado','enviadoEm','recebido','atualizadoEm'],aoAbrir:new Map(),
   acresce(v,n){const nada=x=>x==null||x===''||typeof x==='object'&amp;&amp;!Object.keys(x).length;if(Array.isArray(v)&amp;&amp;v.length&amp;&amp;!(Array.isArray(n)&amp;&amp;n.length===v.length))return true;if(nada(n))return false;if(nada(v))return n!==false;
    if(Array.isArray(v)&amp;&amp;Array.isArray(n)){if(v.length!==n.length)return true;const id=n.every(x=>x&amp;&amp;x.id);return n.some((x,i)=>{const o=id?v.find(y=>y&amp;&amp;y.id===x.id):v[i];return o===undefined||this.acresce(o,x)})}
    if(typeof v==='object'&amp;&amp;typeof n==='object')return Object.keys({...v,...n}).some(k=>k==='min'&amp;&amp;!+v[k]?+n[k]>0:this.acresce(v[k],n[k]));return false},
-  recusa(k,antes,depois){const e=this.eu();if(!e)return null;const[N,I]=k==='mt'?['operador','operadorId']:['tec','tecId'],s=v=>String(v??'').trim(),A=new Map(antes.map(x=>[x.id,x])),D=new Map(depois.map(x=>[x.id,x])),
-    livre=(x,L)=>Object.fromEntries(Object.entries(x).filter(([c])=>!this.SELO.includes(c)&amp;&amp;!L.includes(c)));
-   for(const x of antes)if(!this.aoAbrir.has(k+x.id))this.aoAbrir.set(k+x.id,JSON.parse(JSON.stringify(x)));
-   for(const x of antes)if(!D.has(x.id)&amp;&amp;s(x[I])!==e.id)return x;
-   for(const n of depois){const v=A.get(n.id);if(!v){if(s(n[I])!==e.id)return n;continue}
-    if(s(v[I])===e.id||JSON.stringify(livre(v,[]))===JSON.stringify(livre(n,[])))continue;if(s(v[I]))return v;
-    const o=this.aoAbrir.get(k+n.id)||v,C=this.COMPLETA[k];if((s(n[N])!==s(v[N])||s(n[I]))&amp;&amp;s(o[N]))return v;
-    if([v,o].every(b=>this.acresce(livre(b,C),livre(n,C))))return v}
-   return null},
+  forma(x,fora){const nada=v=>v==null||v===''||v===false||typeof v==='object'&amp;&amp;!Object.keys(v).length,f=v=>Array.isArray(v)?v.map(f):v&amp;&amp;typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(c=>[c,f(v[c])]).filter(p=>!nada(p[1]))):v;
+   return JSON.stringify(f(Object.fromEntries(Object.entries(x).filter(([c])=>!fora.includes(c)))))},
+  avalia(k,antes,depois){const e=this.eu(),R={rec:[],iguais:[]};if(!e)return R;const[N,I]=k==='mt'?['operador','operadorId']:['tec','tecId'],s=v=>String(v??'').trim(),C=this.COMPLETA[k],fora=[...this.SELO,...(k==='mm'?['pecas']:[])],
+    ch=X=>{const n={},M=new Map();for(const x of X)if(x&amp;&amp;x.id){n[x.id]=(n[x.id]||0)+1;M.set(x.id+'#'+n[x.id],x)}return M},A=ch(antes),D=ch(depois),
+    livre=x=>Object.fromEntries(Object.entries(x).filter(([c])=>!fora.includes(c)&amp;&amp;!C.includes(c)));
+   const barra=(v,n)=>{if(!v||!n)return s((v||n)[I])!==e.id;if(s(v[I])===e.id)return s(n[I])!==e.id;if(this.forma(v,fora)===this.forma(n,fora)){R.iguais.push(v.id);return false}if(s(v[I]))return true;
+    const o=this.aoAbrir.get(k+n.id)||v;return(s(n[N])!==s(v[N])||!!s(n[I]))&amp;&amp;!!s(o[N])||[v,o].every(b=>this.acresce(livre(b),livre(n)))};
+   for(const[,x]of A)if(!this.aoAbrir.has(k+x.id))this.aoAbrir.set(k+x.id,JSON.parse(JSON.stringify(x)));
+   for(const c of new Set([...A.keys(),...D.keys()])){const v=A.get(c),n=D.get(c);if(barra(v,n))R.rec.push({id:(v||n).id,antes:v,depois:n})}
+   return R},
   conclui(m){try{const e=this.eu();return!!(e&amp;&amp;M[m]&amp;&amp;!this.ve(m)&amp;&amp;!semCadDe(m))&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))}catch(x){return false}},
   acessa(m){return this.ve(m)||this.conclui(m)},
   /* dentro do módulo aberto só para concluir: por que não dá para começar (vazio = pode). o = o que não começa */
