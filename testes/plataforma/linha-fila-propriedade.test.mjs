@@ -144,3 +144,16 @@ test('M2 · jaGravadas não tira da fila a limpeza (cil): a reaplicação dela m
  A.S.queue=[{k:'cil',t:'exec',id:'opC',qid:'opC'},{k:'ponto',it:{id:'1'},id:'opP',qid:'opP'}];
  assert.equal(A.S.jaGravadas({auditoria:[{id:'opC'},{id:'opP'}]}),1);assert.deepEqual(A.S.queue.map(o=>o.id),['opC']);
 });
+
+test('descartar 3 · no R-01 o prazo de 24 h conta da confirmação, não da criação',async()=>{
+ const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(51)),B=estacao('B',P,rel,prng(52));await A.abrir();await B.abrir();await A.salvar();const velha=P.base();
+ B.commit(loc('pt-b','XB1'));B.commit(vin('XB1','pt-b',{seLivre:true,viaSobre:1}));await B.salvar();rel.t+=50;await A.abrir();
+ A.commit({k:'ponto',it:{id:'pt-b',nome:'De A'}});   /* feita agora; gravada (confirmada) só 23 h depois */
+ rel.t+=23*36e5;await A.salvar();assert.equal(nomeDe(P,'pt-b'),'De A');
+ const v=JSON.parse(JSON.stringify(velha));v.rev=P.base().rev+1;v.revId='por-cima';P.gravar(v);   /* outra estação grava por cima; B não volta */
+ rel.t+=6e4;await A.salvar();assert.equal(A.S.queue.length,1,'o R-01 devolve a alteração, que espera o ponto');
+ rel.t+=2*36e5;await A.salvar();   /* 25 h depois de feita, 2 h depois de confirmada */
+ assert.equal(A.S.queue.length,1,'ainda no prazo: conta da confirmação');assert.ok(!A.avisos.some(a=>/não voltou à base em 24 h/.test(a)));
+ rel.t+=23*36e5;await A.salvar();   /* mais de 24 h depois da confirmação */
+ assert.equal(A.S.queue.length,0);assert.ok(A.avisos.some(a=>/não voltou à base em 24 h/.test(a)),'aviso do prazo: '+A.avisos.join(' | '));
+});
