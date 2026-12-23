@@ -62,7 +62,7 @@ A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 
 Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
 
-## Módulos por perfil (plataforma 3.2.181, Linha 2.47.0, 23/12/2026)
+## Módulos por perfil (plataforma 3.2.187, Linha 2.48.0, 23/12/2026)
 
 Cada celular mostra só os módulos do perfil de quem o usa.
 
