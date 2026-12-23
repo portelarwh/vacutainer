@@ -70742,7 +70742,12 @@ function App() {
   const current = embedded || moduleOf(route.page);
   const currentTabs = current ? (statuses[current.id]?.tabs || []).filter((t) => (current.id !== "portal" || !PORTAL_ONDE[t.id]) &amp;&amp; (embedded || abaVisivel(current.id, t.id))) : [];
   /* LANC-04 · sem aba na rota, abre a aba inicial salva em Config. › Abas (Produção: inicial=true); sem ela, a primeira, como antes */
-  const currentTab = embedded ? shellTab[2] : route.tab || (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "";
+  /* 3.2.189 (devolução do juiz do #397, item 4): a aba padrão (sem aba na rota) depende da visão do perfil; depois de a pessoa clicar ou teclar
+     (na casca ou no módulo), a aba padrão que ela está usando fica fixa naquela página: a chegada da sessão (visão V1 → completa) não a troca
+     sozinha nem perde o que foi digitado. Aba escolhida na rota continua valendo; troca de pasta ou de sessão limpa. Teste linha-sessao-guardada */
+  const abaFixa = useRef({}), abaVista = useRef(null), padraoAba = (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "", fixaAba = current &amp;&amp; abaFixa.current[current.id];
+  const currentTab = embedded ? shellTab[2] : route.tab || (fixaAba &amp;&amp; currentTabs.some((t) => t.id === fixaAba) ? fixaAba : padraoAba);
+  abaVista.current = current &amp;&amp; !embedded &amp;&amp; !route.tab &amp;&amp; currentTab ? { id: current.id, tab: currentTab } : null;
   /* 1.8.14 · a página trocou de aba por conta própria (ex.: Produção: um link abre Semanal dentro de Resultados): o destaque da aba acompanha.
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
   const abaMod = current &amp;&amp; current.id !== "portal" ? statuses[current.id]?.info?.aba : void 0, [abaSeguida, setAbaSeguida] = useState(null);
@@ -70862,6 +70867,12 @@ function App() {
     clearTimeout(debounce.current);
     debounce.current = setTimeout(() => refreshRef.current(), 150);
   } }), [demo, folder, session, cad, navigate]);
+  /* 3.2.189 (devolução do juiz do #397, item 4): a sessão já guardada vale na partida. O setUserId logo depois da leitura do cadastro ainda via
+       o cadastro anterior do runtime (nulo na partida, porque configureRuntime só roda no efeito acima, depois do render) e a pessoa só aparecia na consulta
+       seguinte, 1 s depois: até lá a casca usava a visão V1 e a Linha 360° mostrava Limpeza e pulava para a Planta. Mesma regra de sessão
+       (currentUser/sessionUser: sessão vencida ou pessoa fora do cadastro continuam sem pessoa). Este efeito vem logo depois do que configura o
+       runtime (mesma ordem, mesmas dependências). Teste linha-sessao-guardada */
+  useLayoutEffect(() => { if (!demo) setUserId(currentUser()?.codigo || ""); }, [demo, folder, session, cad, navigate]);
   useEffect(() => {
     if (demo) {
       refreshRef.current();
@@ -70986,6 +70997,13 @@ function App() {
     if (d) { if (route.page !== d[0] || shellTab?.[0] !== d[1]) navigate(d[0], d[1]); }
     else if (embedded) navigate("portal", a);
   }, [statuses.portal?.info?.aba]);
+  useEffect(() => { abaFixa.current = {}; }, [folder, session]);
+  useEffect(() => {   /* item 4: clique ou tecla da pessoa fixa a aba padrão em uso (ver abaFixa) */
+    const marca = () => { const v = abaVista.current; if (v &amp;&amp; !abaFixa.current[v.id]) abaFixa.current[v.id] = v.tab; }, ligadas = new WeakSet();
+    const liga = (w) => { if (!w || ligadas.has(w)) return; ligadas.add(w); try { w.addEventListener("pointerdown", marca, true); w.addEventListener("keydown", marca, true); } catch { } };
+    liga(window); const t = setInterval(() => { for (const f of frames.values()) liga(f.contentWindow); }, 250);
+    return () => { clearInterval(t); window.removeEventListener("pointerdown", marca, true); window.removeEventListener("keydown", marca, true); };
+  }, []);
   useEffect(() => {
     if (!demo) {
       const timer = setInterval(() => setUserId(currentUser()?.codigo || ""), 1e3);
