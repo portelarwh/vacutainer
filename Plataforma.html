@@ -42371,9 +42371,33 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue));this.cache();return L.length},
  /* classe da fila (#386): operação da fila que a base já registra na auditoria já foi gravada (a confirmação se perdeu: a página fechou entre a
     gravação e o IndexedDB). Sai da fila e é confirmada; aplicada de novo, voltaria atrás o que foi feito depois dela */
- jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;ids.has(o.id));if(!J.length)return 0;
-  this.queue=this.queue.filter(o=>!J.includes(o));if(this.fila)this.fila.confirmar(J);this.cache();return J.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;o.k!=='cil'&amp;&amp;ids.has(o.id));if(!J.length)return 0;   /* limpeza (cil) fora: a reaplicação dela mostra o conflito (op.conf) */
+  this.queue=this.queue.filter(o=>!J.includes(o));if(this.fila)this.fila.confirmar(J);if(!this.queue.length)this.lastErr='';this.cache();return J.length},   /* fila vazia: sem selo vermelho de gravação pendente */
+ /* classe da fila 2 · saída da espera do ponto ausente (regra exata, lida a cada gravação, com a base relida):
+    alteração que espera um ponto criado na planta que não está na base e cujo Colocar não vem antes na fila sai da fila, sem auditoria,
+    com aviso que diz o quê e por quê, quando (1) o Colocar desse ponto foi recusado nesta pasta, neste lote ou antes (registro durável,
+    pontoRecusado); (2) é vínculo e um vínculo posterior do MESMO equipamento a um ponto que existe o substitui; (3) passou 24 h desde que
+    foi feita (a janela do R-01, em que quem criou o ponto o traria de volta). Antes disso, a pessoa vê o selo e pode descartar já
+    ("Descartar as que esperam o ponto", com lista e confirmação). */
+ esperaSaida(base){const W=esperaPonto(base,this.queue);if(!W.size)return 0;const rec=pontosRecusados(this.origem),agora=Date.now(),fora=new Map();
+  for(const o of W){const id=String(pontoAlvo(o)),i=this.queue.indexOf(o);
+   const motivo=rec[id]?'recusado':o.k==='vinculo'&amp;&amp;this.queue.slice(i+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===String(o.cod)&amp;&amp;!pontoNaoNasceu(base,x))?'substituido':agora-Date.parse(o.em||0)>=864e5?'prazo':null;
+   if(motivo)fora.set(o,motivo)}
+  return this.descartarEspera(fora)},
+ descartarEspera(fora){if(!fora.size)return 0;const rec=App.recusados||(App.recusados=new Set()),G=new Map();
+  for(const[o,m]of fora){rec.add(o.qid);const k=m+'|'+(m==='substituido'?o.cod:pontoAlvo(o));G.set(k,[...(G.get(k)||[]),o])}
+  this.queue=this.queue.filter(o=>!fora.has(o));if(!this.queue.length)this.lastErr='';if(this.fila)this.fila.esquecer([...fora.keys()].map(o=>o.qid));this.cache();
+  for(const[k,L]of G){const[m,ref]=k.split('|'),o=L[0],rot=rotuloAusente(this.data,pontoAlvo(o)),n=L.length,nao=n>1?`${n} alterações do ${rot} não foram gravadas`:`1 alteração do ${rot} não foi gravada`;
+   toast(m==='substituido'?`${ref}: o vínculo ao ${rot}, que não está na base, não foi gravado; vale o vínculo feito depois.`:
+    m==='recusado'?`${nao}: o Colocar no mapa desse ponto foi recusado (outra estação já tinha colocado o equipamento).`:
+    m==='prazo'?`${nao}: o ponto não voltou à base em 24 h (outra estação gravou por cima).`:`${nao}: descartada${n>1?'s':''} por você enquanto esperava${n>1?'m':''} o ponto voltar.`,1)}
+  return fora.size},
+ /* o botão do selo "aguardando o ponto voltar": lista o que espera e descarta só isso, com confirmação */
+ descartarAsQueEsperam(){const W=[...esperaPonto(this.data,this.queue)];if(!W.length)return;
+  const L=W.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)).join('\n');
+  if(!confirm(`Descartar ${W.length>1?'as '+W.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.`))return;
+  this.descartarEspera(new Map(W.map(o=>[o,'manual'])));this.lastErr='';topo();render();this.save()},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.em=new Date().toISOString();op.por=user()||'';this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -42383,7 +42407,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let fresh;try{await this.preparar();fresh=await this.ler()}catch(e){throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
     if(!fresh&amp;&amp;!this._recriar&amp;&amp;(this.queue.length||cilGrava())){const k=this.conhecida();if(this.sumiu||(k&amp;&amp;(!k.origem||k.origem===this.origem))){this.sumiu=true;throw new Error(PAGE.baseFile+' sumiu da pasta; nada foi gravado (use "Recriar a base" ou escolha a pasta certa)')}}
-    if(fresh){this.jaGravadas(fresh);await this.perdidas(fresh)}const n=this.queue.length;
+    if(fresh){this.jaGravadas(fresh);await this.perdidas(fresh);this.esperaSaida(fresh)}const n=this.queue.length;
     /* rodada final da entrega 4 · Mover ponto e Colocar no mapa (modo sobre) esperam na fila quem pode configurar, como a CIL-08: quem não pode
        grava o resto da fila; nada é recusado nem sai da fila, e a auditoria só registra o que valeu */
     const E0=sobreEsperam(this.queue,fresh||vazio());if(n&amp;&amp;this.queue.every(o=>E0.has(o))){if(fresh){this.data=completar(fresh);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op))}this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(fresh||vazio());break}
@@ -42407,7 +42431,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
+    if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
@@ -42453,10 +42477,10 @@ function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;
  else h=`<span>pasta <b>${esc(S.dirName)}</b> · rev ${S.data.rev||0}</span>${S.saving?' <span class="pill info">gravando…</span>':n?` <span class="pill warn"${de?` title="De ${esc(de.nomes)}"`:''}>${n} alteração(ões) ${de?'de outra pessoa ':''}pendente(s)</span>`:S.lastSaved?` <span class="small">gravado ${brh(S.lastSaved.toISOString())}</span>`:''}`;
  if(S.sumiu)h+=` <span class="pill crit" title="${esc(S.readErr)}">base sumiu da pasta</span> <button class="b sm" id="tRecriar">Recriar a base</button> <button class="b sm" id="tOutra">Escolher outra pasta</button>`;
  else if(!S.readErr&amp;&amp;S.lastErr===SOBRE_ESPERA)h+=' <span class="pill info" title="'+esc(SOBRE_ESPERA)+'">aguardando quem pode configurar</span>';
- else if(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA)h+=' <span class="pill info" title="'+esc(PONTO_ESPERA)+'">aguardando o ponto voltar</span>';
+ else if(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA)h+=' <span class="pill info" title="'+esc(PONTO_ESPERA+'. '+PONTO_ESPERA_DICA)+'">aguardando o ponto voltar</span> <button class="b sm" id="tDescEspera" title="'+esc(PONTO_ESPERA_DICA)+'">Descartar as que esperam o ponto</button>';
  else if(S.readErr||S.lastErr)h+=`${de&amp;&amp;!S.readErr?'':` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span>`} ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
- h+=vacRecuperacaoBotao(S);el.innerHTML=h;filaAviso();const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
+ h+=vacRecuperacaoBotao(S);el.innerHTML=h;filaAviso();const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick();const dsc=$('#tDescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
 
 /* =====================================================================================
    Linha 360° · planta interativa da linha Vacutainer (1.0.0, 12/11/2026). Fontes em fontes/linha360/ (build.py monta a página).
@@ -43035,12 +43059,25 @@ function opChaves(o){const K=[],ad=(t,v)=>{if(v!=null&amp;&amp;v!=='')K.push(t+'
 /* classe da fila (#386): o alvo ausente espera. Renomear, contorno ou vínculo de um ponto criado na planta que não está na base e cujo Colocar
    não vem antes na fila (outra estação gravou por cima; o R-01 de quem criou o ponto o traz de volta) fica na fila, sem auditoria nem
    confirmação, e segura as seguintes do mesmo registro. Só sai junto quando o Colocar do mesmo ponto é recusado no mesmo lote (pontoConfere) */
-const PONTO_ESPERA='Alterações de um ponto que ainda não está na base esperam o ponto voltar (outra estação gravou por cima)';
+const PONTO_ESPERA='Alterações de um ponto que ainda não está na base esperam o ponto voltar (outra estação gravou por cima)',
+ PONTO_ESPERA_DICA='Quem criou o ponto precisa abrir a Linha 360° nesta pasta para ele voltar. Se ele não voltar em 24 h, elas saem com aviso; para tirar já, use "Descartar as que esperam o ponto".';
 function esperaPonto(D,Q){const W=new Set();if(!D)return W;(Q||[]).forEach((o,i)=>{if(pontoNaoNasceu(D,o)&amp;&amp;!Q.slice(0,i).some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(pontoAlvo(o))))W.add(o)});return W}
+/* classe da fila 2 · a espera não se espalha: a operação que espera trava só o REGISTRO dela (opPropria: o ponto, o equipamento, a área ou a
+   foto que ela altera); a seguinte que toca esse registro espera atrás e trava o registro dela também. Uma alteração de outro registro não
+   espera, mesmo que cite um ponto de uma operação presa (ex.: vincular X01 ao Ponto 3 não espera "vincular X03 ao Ponto 3", preso atrás do
+   Colocar de X03) */
+const opPropria=o=>o.k==='local'?['ponto:'+(o.it&amp;&amp;o.it.id),...(o.soSemLocal!=null?['eq:'+o.soSemLocal]:[]),...(o.area?['area:'+o.area]:[]),...(o.registro?opPropria(o.registro):[])]:o.k==='vinculo'?['eq:'+o.cod]:o.k==='ponto'?['ponto:'+(o.it&amp;&amp;o.it.id)]:o.k==='area'?['area:'+(o.it&amp;&amp;o.it.id)]:o.k==='fotoDono'?['fotoDono:'+(o.it&amp;&amp;o.it.id)]:opChaves(o).slice(0,1);
 function sobreEsperam(Q,D){const W=esperaPonto(D,Q),E=new Set(),K=new Set();
- for(const o of Q||[]){const k=opChaves(o);if(sobreEspera(o)||W.has(o)||k.some(x=>K.has(x))){E.add(o);k.forEach(x=>K.add(x))}}return E}
+ for(const o of Q||[]){if(sobreEspera(o)||W.has(o)||opChaves(o).some(x=>K.has(x))){E.add(o);opPropria(o).forEach(x=>K.add(x))}}return E}
+/* M1 · _seq por navegador, que só cresce (relógio que volta não troca a ordem de duas edições do mesmo registro) */
+function seqFila(){const u=+LS.get('linha.seq',0)||0,v=Math.max(Date.now()*1000,u+1);LS.set('linha.seq',v);return v}
+/* I1 · Colocar recusado fica registrado por pasta (7 dias): o que esperar esse ponto, neste lote ou depois (F5 incluído), sai com aviso */
+function pontosRecusados(origem){const m=LS.get('linha.pontosRecusados',{})||{};return m[origem||'']||{}}
+function pontoRecusado(origem,ids){if(!ids||!ids.length)return;const m=LS.get('linha.pontosRecusados',{})||{},o=m[origem||'']||{},lim=Date.now()-7*864e5;
+ for(const id of ids)o[String(id)]=new Date().toISOString();for(const k of Object.keys(o))if(Date.parse(o[k])<lim)delete o[k];m[origem||'']=o;LS.set('linha.pontosRecusados',m)}
+const rotuloAusente=(D,id)=>{const p=((D&amp;&amp;D.pontos)||[]).find(x=>String(x.id)===String(id));return p&amp;&amp;p.numero?'Ponto '+p.numero:'ponto novo '+id};
 const motivoEspera=Q=>(Q||[]).some(sobreEspera)?SOBRE_ESPERA:PONTO_ESPERA;
-function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).size;if(n&amp;&amp;App.sobreEsperaN!==n)toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${motivoEspera(Store.queue)}.`,1);App.sobreEsperaN=n}
+function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).size;if(n&amp;&amp;App.sobreEsperaN!==n){const m=motivoEspera(Store.queue);toast(`${n>1?n+' alterações':'Alteração'} do mapa aguardando: ${m}.${m===PONTO_ESPERA?' '+PONTO_ESPERA_DICA:''}`,1)};App.sobreEsperaN=n}
 /* classe da fila (#386): uma ordem só. A fila (reserva e IndexedDB), as confirmadas que voltam pelo R-01 e o lote seguem _seq, a ordem em que
    foram feitas (dada pela fila durável); o qid (milissegundo + sorteio) só desempata. Sem _seq, fica onde estava. E o Colocar vem antes do que
    depende do ponto dele */
@@ -68999,8 +69036,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "2cafbd80821a3c589351fb1ee77e0362e6e809e57cb82c52ac71b579010baae2",
-      "bytes": 1642334
+      "sha256": "ff1436f3475a610a99e5b2ed70680e7206bce3a0167f126f5b13240a4f8467f4",
+      "bytes": 1647899
     },
     {
       "id": "projetos",
@@ -69020,7 +69057,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "08c7fa9119994f02c9f4fcd2197efab3d6677bd4732e245007cea71d0d45e6d5",
+  "enginesSha256": "ddc51ab6e9060b3b496a30c433a12e7418ed171a115a98b45e292d827b667cdd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

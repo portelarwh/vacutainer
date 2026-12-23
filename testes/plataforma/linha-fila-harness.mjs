@@ -16,9 +16,9 @@ function trecho(src,prefixo){const L=src.split('\n'),i=L.findIndex(l=>l.startsWi
  let j=i+1;while(j<L.length&&(/^[ \t}\])]/.test(L[j])||L[j]===''))j++;return L.slice(i,j).join('\n')+'\n'}
 const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
  'const pontoInativo=','function vinculoAplicar(','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
- 'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','function sobreEsperam(','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
+ 'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
  'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
-const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY};';
+const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */
@@ -63,7 +63,7 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    user:()=>E.nome,vacPessoa:{eu:()=>({id:E.nome})},uid:p=>(p||'')+relogio.t.toString(36)+rnd().toString(36).slice(2,7),clone:o=>JSON.parse(JSON.stringify(o)),hoje:()=>'2026-12-23',
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),
    vacBackupRegistro:{registrar:async()=>{}},bkNome:()=>'bk-'+relogio.t+'.json',vacNaoAchou:e=>e&&e.name==='NotFoundError',vacFormatoBase:()=>'',vacDemo:{publicar:()=>{}},
-   vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,
+   confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,
    vacVincularFila:async(store)=>{store.origem='pasta-ficticia';(store.queue||[]).forEach(o=>{if(!o._pasta)o._pasta=store.origem});if(store.fila){store.fila.origem=store.origem;store.fila.reservar(store.queue);await store.fila.espelhar(store.queue)}}});
   vm.runInContext(FILA,ctx);vm.runInContext(CODIGO,ctx);E.ctx=ctx;E.S=ctx.__l.Store;
   const timers=()=>new Promise((r,no)=>{let n=0;const v=()=>{if(!pend&&!E.S.saving)r();else if(++n>2e5)no(new Error(E.nome+': a gravação não termina'));else setImmediate(v)};v()});
@@ -76,75 +76,130 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
  return E}
 
 /* ---------- modelo simples ---------- */
-const DONO=[['1','2','3'],['6','7','8'],['12','14','15']],AREA=['preparo','montagem','embalagem'];
-function modelo(){return{pt:new Map(),loc:new Map(),foto:new Map(),area:new Map()}}
-function erraModelo(M,b,L){const err=[],pts=L.junta(b.pontos,L.PONTOS_PADRAO.map(p=>({...p}))),ar=L.junta(b.areas,L.AREAS_PADRAO);
- const todos=L.junta(b.pontos,L.PONTOS_PADRAO);
- for(const p of (b.pontos||[]))if(p.ativo!==false&&!L.PONTOS_PADRAO.some(q=>q.id===p.id)&&!L.temXY(p))err.push('ponto ativo sem posição: '+p.id);
- for(const[id,m]of M.pt){const p=(b.pontos||[]).find(q=>q.id===id)||{},f={...L.PONTOS_PADRAO.find(q=>q.id===id),...p};
-  for(const k of Object.keys(m))if(JSON.stringify(f[k]??(k==='ativo'?true:null))!==JSON.stringify(m[k]))err.push(`ponto ${id}.${k}: base ${JSON.stringify(f[k])}, modelo ${JSON.stringify(m[k])}`)}
- for(const[e,p]of M.loc){const onde=(b.pontos||[]).filter(q=>q.ativo!==false&&(q.equipamentos||[]).map(String).includes(e)).map(q=>q.id),esp=p&&(M.pt.get(p)||{}).ativo!==false?[p]:[];
-  if(JSON.stringify(onde)!==JSON.stringify(esp))err.push(`equipamento ${e}: base ${JSON.stringify(onde)}, modelo ${JSON.stringify(esp)}`)}
+/* Pontos de cada estação (DONO), pontos de fábrica em comum (COMUM) e equipamentos em comum (XC1, XC2, que duas estações podem colocar).
+   Cada campo de ponto guarda o último valor de CADA estação: a base tem de terminar com um deles (dentro da estação, a última edição vence).
+   Entre estações, o valor final pode ser o de uma edição mais velha (LINHA-R01-VELHA, limite conhecido): é só medido (cruzado). */
+const DONO=[['1','2','3'],['6','7','8'],['12','14','15']],COMUM=['4','5','9'],XC=['XC1','XC2'],AREA=['preparo','montagem','embalagem'];
+const DESC=/não (foi|foram) gravad|não gravado|substituíd|descartad/;
+function modelo(){return{pt:new Map(),dono:new Map(),contest:new Set(),campo:new Map(),loc:new Map(),foto:new Map(),area:new Map(),conflito:false}}
+const marca=(M,id,f,s,v)=>{const k=id+'|'+f;let c=M.campo.get(k);if(!c)M.campo.set(k,c={por:new Map(),ult:undefined});c.por.set(s,v);c.ult=v};
+/* chave do próprio registro de cada operação (para o oráculo da espera; independente do sobreEsperam do produto) */
+const propria=(o,opChaves)=>o.k==='local'?['ponto:'+o.it.id,...(o.soSemLocal!=null?['eq:'+o.soSemLocal]:[]),...(o.area?['area:'+o.area]:[])]:o.k==='vinculo'?['eq:'+o.cod]:o.k==='ponto'?['ponto:'+o.it.id]:o.k==='area'?['area:'+o.it.id]:o.k==='fotoDono'?['fotoDono:'+o.it.id]:opChaves(o).slice(0,1);
+function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO),cruz=[],base=id=>(b.pontos||[]).find(q=>q.id===id),fab=id=>L.PONTOS_PADRAO.find(q=>q.id===id);
+ const recusou=s=>(avisos[s]||[]).some(a=>DESC.test(a)||/desativado/.test(a));
+ for(const p of (b.pontos||[]))if(p.ativo!==false&&!fab(p.id)&&!L.temXY(p))err.push('ponto ativo sem posição: '+p.id);
+ for(const id of M.dono.keys()){if(base(id))continue;if(M.contest.has(id)){const s=M.dono.get(id);if(!(avisos[s]||[]).some(a=>/Colocar no mapa não gravado/.test(a)))err.push(`ponto ${id} (Colocar em disputa) sumiu sem aviso a Estação ${s+1}`)}else err.push(`ponto ${id} sumiu da base`)}
+ for(const[k,c]of M.campo){const[id,f]=k.split('|'),p0=base(id);if(!p0&&M.contest.has(id))continue;const p={...(fab(id)||{}),...(p0||{})};
+  const v=f==='pos'?(L.temXY(p)?[p.x,p.y]:null):f==='ativo'?p.ativo!==false:p[f],J=x=>JSON.stringify(x),vals=[...c.por.values()].map(J);
+  if(!vals.includes(J(v))){const faltou=[...c.por].filter(([s,x])=>J(x)!==J(v)).map(([s])=>s);if((c.por.size>1||M.contest.has(id))&&faltou.every(recusou))continue;   /* edição de outra estação recusada, com aviso */
+   err.push(`ponto ${id}.${f}: base ${J(v)}, valores de cada estação ${vals.join(' / ')}`)}
+  else if(J(v)!==J(c.ult))cruz.push(k)}
+ const onde=e=>(b.pontos||[]).filter(q=>q.ativo!==false&&(q.equipamentos||[]).map(String).includes(e)).map(q=>q.id);
+ const eqs=new Set((b.pontos||[]).flatMap(q=>(q.equipamentos||[]).map(String)));for(const e of eqs)if(onde(e).length>1)err.push(`equipamento ${e} em ${onde(e).length} pontos ativos`);
+ for(const[e,H]of M.loc){const u=H[H.length-1],so=H.every(h=>h.s===H[0].s&&!h.fora&&!M.contest.has(h.p));if(!so)continue;
+  const p=u.p&&base(u.p),esp=u.p&&(fab(u.p)?(p||{}).ativo!==false:p&&p.ativo!==false)?[u.p]:[];if(J2(onde(e))!==J2(esp))err.push(`equipamento ${e}: base ${J2(onde(e))}, modelo ${J2(esp)}`)}
  for(const[f,eq]of M.foto){const x=(b.fotosDono||[]).find(q=>q.id===f);if(!x||x.eq!==eq)err.push(`foto ${f}: base ${x?JSON.stringify(x.eq):'ausente'}, modelo ${JSON.stringify(eq)}`)}
  for(const[id,a]of M.area){const x=ar.find(q=>q.id===id)||{};if(x.nome!==a.nome||JSON.stringify([...(x.pts||[])].sort())!==JSON.stringify([...a.pts].sort()))err.push(`área ${id}: base ${JSON.stringify([x.nome,x.pts])}, modelo ${JSON.stringify([a.nome,a.pts])}`)}
- return err}
+ return{err,cruz}}
+const J2=x=>JSON.stringify(x);
 
 /* ---------- uma sequência ---------- */
 async function sequencia(semente,{passos=40,roteiro=null,estacoes=null}={}){
- const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},log=[];
+ const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},log=[],err=[];
  const P=pasta(),M=modelo(),sorteio=1+r(3),nE=estacoes||sorteio,E=[];
  for(let s=0;s<nE;s++){E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));}
- const L=()=>E[0].ctx.__l;
+ const L=()=>E[0].ctx.__l,DIA=864e5;
  for(const e of E)await e.abrir();
- const historico=[];const foto=()=>{const b=P.base();if(b)historico.push(b)};
+ const historico=[];const foto=()=>{const b=P.base();if(b)historico.push({t:relogio.t,b})};
  let nPt=0;
- const meusPontos=s=>[...DONO[s],...[...M.pt.keys()].filter(id=>id.startsWith('pt-'+s+'-'))].filter(id=>(M.pt.get(id)||{}).ativo!==false);
+ const ativo=id=>(M.pt.get(id)||{}).ativo!==false;
+ const meusPontos=s=>[...DONO[s],...[...M.dono].filter(([id,d])=>d===s).map(([id])=>id)].filter(ativo);
+ const deFora=s=>[...M.dono].filter(([id,d])=>d!==s).map(([id])=>id).filter(id=>ativo(id)&&(E[s].S.data.pontos||[]).some(q=>q.id===id&&q.ativo!==false));   /* só o ponto que a estação já vê */
  const pos=()=>[5+r(90),5+r(90)];
- /* cada passo é uma ação (dado); o roteiro dado é refeito ação por ação, pulando a que não vale mais (para encolher a sequência que falha) */
- const gerar=()=>{const dt=r(3),s=r(nE),e=E[s],x=r(100),eqs=[1,2,3].map(n=>'X'+s+n);
-  const livres=eqs.filter(q=>{const p=M.loc.get(q);return!p||(M.pt.get(p)||{}).ativo===false}),pts=meusPontos(s);
-  if(x<14&&livres.length){const[px,py]=pos();return{t:'colocar',dt,s,q:um(livres),id:'pt-'+s+'-'+(nPt+1),px,py,ar:rnd()<.5?AREA[s]:null}}
-  if(x<26&&pts.length){const p=um(pts),[px,py]=pos();return{t:'mover',dt,s,p,px,py,via:!e.adm||rnd()<.6}}
-  if(x<34&&e.adm&&pts.length)return{t:'renomear',dt,s,p:um(pts),n:'Nome '+r(1000)};
-  if(x<42&&e.adm&&pts.length)return{t:'vincular',dt,s,q:um(eqs),p:um(pts)};
-  if(x<50&&e.adm){const f='Linha/s'+s+'-f'+(1+r(2))+'.jpg';return{t:'foto',dt,s,f,q:rnd()<.25?null:um(eqs)}}
-  if(x<57&&e.adm)return{t:'area',dt,s,sel:pts.filter(()=>rnd()<.5),n:'Área '+r(1000)};
-  if(x<60&&e.adm){const cr=pts.filter(p=>p.startsWith('pt-'));if(cr.length)return{t:'desativar',dt,s,p:um(cr)};return{t:'nada',dt,s}}
-  if(x<67)return{t:'adm',dt,s};if(x<77)return{t:'grava',dt,s};if(x<80)return{t:'gravaFecha',dt,s};if(x<87)return{t:'F5',dt,s};if(x<91)return{t:'ilegivel',dt,s};
-  if(x<96&&historico.length)return{t:'porCima',dt,s,h:r(historico.length)};return{t:'nada',dt,s}};
- const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';const eqs=[1,2,3].map(n=>'X'+s+n),pts=meusPontos(s),livre=q=>{const p=M.loc.get(q);return!p||(M.pt.get(p)||{}).ativo===false};
-  if(a.t==='colocar'){if(!livre(a.q)||M.pt.has(a.id))return'';nPt++;const id=a.id,q=a.q,ar=a.ar;
+ const livre=q=>{const H=M.loc.get(q),u=H&&H[H.length-1];return!u||!u.p||!ativo(u.p)};
+ /* ---- ações: dados; o roteiro dado é refeito ação por ação, pulando a que não vale mais (para encolher a sequência que falha) ---- */
+ const gerarEdicao=(s,x)=>{const e=E[s],eqs=[1,2,3].map(n=>'X'+s+n),pts=meusPontos(s),prop=pts.filter(p=>!M.contest.has(p)),fora=deFora(s);
+  if(x<12){const q=eqs.filter(livre);if(q.length){const[px,py]=pos();return{t:'colocar',s,q:um(q),id:'pt-'+s+'-'+(nPt+1),px,py,ar:rnd()<.5?AREA[s]:null}}}
+  if(x<22&&pts.length){const[px,py]=pos();return{t:'mover',s,p:um(pts),px,py,via:!e.adm||rnd()<.6}}
+  if(x<28&&pts.length)return{t:'renomear',s,p:um(pts),n:'Nome '+r(1000)};
+  if(x<35&&pts.length)return{t:'vincular',s,q:um(eqs),p:um(pts)};
+  if(x<41){const f='Linha/s'+s+'-f'+(1+r(2))+'.jpg';return{t:'foto',s,f,q:rnd()<.25?null:um(eqs)}}
+  if(x<46)return{t:'area',s,sel:prop.filter(()=>rnd()<.5),n:'Área '+r(1000)};
+  if(x<49){const cr=pts.filter(p=>p.startsWith('pt-'));if(cr.length)return{t:'desativar',s,p:um(cr)}}
+  if(x<53&&nE>1){const[px,py]=pos();return{t:'colocarComum',s,q:um(XC),id:'pt-'+s+'-'+(nPt+1),px,py}}
+  if(x<56&&fora.length)return{t:'vincularFora',s,q:um(eqs),p:um(fora)};
+  if(x<59&&fora.length)return{t:'renomearFora',s,p:um(fora),n:'Nome '+r(1000)};
+  if(x<62)return{t:'renomearComum',s,p:um(COMUM),n:'Nome '+r(1000)};
+  if(x<64){const[px,py]=pos();return{t:'moverComum',s,p:um(COMUM),px,py,via:!e.adm||rnd()<.5}}
+  return null};
+ const gerar=()=>{const dt=r(3),s=r(nE),x=r(100);
+  if(x<64){const a=gerarEdicao(s,x);return a?{...a,dt}:{t:'nada',dt,s}}
+  if(x<70)return{t:'adm',dt,s};if(x<79)return{t:'grava',dt,s};if(x<81)return{t:'gravaFecha',dt,s};
+  if(x<84){const a2=gerarEdicao(s,r(64));return{t:'gravaCom',dt,s,a2}}   /* edição feita enquanto o save grava */
+  if(x<89)return{t:'F5',dt,s};if(x<92)return{t:'ilegivel',dt,s};
+  if(x<96&&historico.length)return{t:'porCima',dt,s,h:r(historico.length)};
+  if(x<98)return{t:'volta',dt,s,ms:1000+r(9000)};   /* o relógio do computador volta */
+  if(x<99)return{t:'dia',dt,s};return{t:'nada',dt,s}};
+ const precisaAdm=['renomear','vincular','foto','area','desativar','vincularFora','renomearFora','renomearComum'];
+ const editar=a=>{const s=a.s,e=E[s];if(!a||!e)return'';const pts=meusPontos(s);if(precisaAdm.includes(a.t)&&!e.adm)return'';
+  const novo=(id,q,ar,disputa)=>{if(M.pt.has(id))return'';nPt++;
    e.commit({k:'local',it:{id},ponto:{id,x:a.px,y:a.py,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:ar,registro:null,viaSobre:1,soSemLocal:q});
    e.commit({k:'vinculo',cod:q,ponto:id,seLivre:true,viaSobre:1});
-   M.pt.set(id,{x:a.px,y:a.py,ativo:true});M.loc.set(q,id);if(ar){const z=L().AREAS_PADRAO.find(w=>w.id===ar),m=M.area.get(ar)||{nome:z.nome,pts:[...z.pts]};if(!m.pts.includes(id))m.pts.push(id);M.area.set(ar,m)}
-   return`colocar ${q} em ${id}${ar?' (área '+ar+')':''}`}
-  if(a.t==='mover'){if(!pts.includes(a.p))return'';const via=a.via||!e.adm;e.commit({k:'ponto',it:{id:a.p,x:a.px,y:a.py},...(via?{viaSobre:1}:{})});M.pt.set(a.p,{...(M.pt.get(a.p)||{}),x:a.px,y:a.py});return`mover ${a.p}${via?' (modo sobre)':''}`}
-  if(['renomear','vincular','foto','area','desativar'].includes(a.t)&&!e.adm)return'';
-  if(a.t==='renomear'){if(!pts.includes(a.p))return'';e.commit({k:'ponto',it:{id:a.p,nome:a.n}});M.pt.set(a.p,{...(M.pt.get(a.p)||{}),nome:a.n});return`renomear ${a.p} = ${a.n}`}
-  if(a.t==='vincular'){if(!pts.includes(a.p))return'';e.commit({k:'vinculo',cod:a.q,ponto:a.p});M.loc.set(a.q,a.p);return`vincular ${a.q} a ${a.p}`}
+   M.pt.set(id,{ativo:true});M.dono.set(id,s);if(disputa){M.contest.add(id);M.conflito=true}marca(M,id,'pos',s,[a.px,a.py]);marca(M,id,'ativo',s,true);
+   const H=M.loc.get(q)||[];H.push({p:id,s,fora:disputa});M.loc.set(q,H);
+   if(ar){const z=L().AREAS_PADRAO.find(w=>w.id===ar),m=M.area.get(ar)||{nome:z.nome,pts:[...z.pts]};if(!m.pts.includes(id))m.pts.push(id);M.area.set(ar,m)}
+   return`colocar ${q} em ${id}${ar?' (área '+ar+')':''}${disputa?' (equipamento em comum)':''}`};
+  if(a.t==='colocar'){if(!livre(a.q))return'';const H=M.loc.get(a.q)||[],d=H.some(h=>h.fora);return novo(a.id,a.q,d?null:a.ar,d)}   /* equipamento que já esteve em ponto de outra estação: o Colocar pode ser recusado (em disputa) */
+  if(a.t==='colocarComum')return novo(a.id,a.q,null,true);
+  const ponto=(p,campos,via,txt)=>{e.commit({k:'ponto',it:{id:p,...campos},...(via?{viaSobre:1}:{})});for(const[f,v]of Object.entries(campos))if(f==='x')marca(M,p,'pos',s,[campos.x,campos.y]);else if(f!=='y')marca(M,p,f,s,v);if('ativo'in campos)M.pt.set(p,{ativo:campos.ativo});return txt};
+  if(a.t==='mover'){if(!pts.includes(a.p))return'';const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p}${via?' (modo sobre)':''}`)}
+  if(a.t==='moverComum'){const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p} (ponto em comum)${via?' (modo sobre)':''}`)}
+  if(a.t==='renomear'){if(!pts.includes(a.p))return'';return ponto(a.p,{nome:a.n},false,`renomear ${a.p} = ${a.n}`)}
+  if(a.t==='renomearComum')return ponto(a.p,{nome:a.n},false,`renomear ${a.p} (ponto em comum) = ${a.n}`);
+  if(a.t==='renomearFora'){if(!M.pt.has(a.p)||!ativo(a.p)||(!roteiro&&!deFora(s).includes(a.p)))return'';M.conflito=true;return ponto(a.p,{nome:a.n},false,`renomear ${a.p} (ponto de outra estação) = ${a.n}`)}
+  if(a.t==='desativar'){if(!pts.includes(a.p)||!a.p.startsWith('pt-'))return'';return ponto(a.p,{ativo:false},false,`desativar ${a.p}`)}
+  if(a.t==='vincular'||a.t==='vincularFora'){const fora=a.t==='vincularFora';if(fora?!deFora(s).includes(a.p):!pts.includes(a.p))return'';if(fora)M.conflito=true;
+   e.commit({k:'vinculo',cod:a.q,ponto:a.p});const H=M.loc.get(a.q)||[];H.push({p:a.p,s,fora:fora||M.contest.has(a.p)});M.loc.set(a.q,H);return`vincular ${a.q} a ${a.p}${fora?' (ponto de outra estação)':''}`}
   if(a.t==='foto'){e.commit({k:'fotoDono',it:{id:a.f,arq:a.f,eq:a.q}});M.foto.set(a.f,a.q);return`foto ${a.f} → ${a.q}`}
-  if(a.t==='area'){const sel=a.sel.filter(p=>pts.includes(p)),ar=AREA[s];e.commit({k:'area',it:{id:ar,nome:a.n,pts:sel}});M.area.set(ar,{nome:a.n,pts:sel});return`área ${ar} = ${a.n} ${JSON.stringify(sel)}`}
-  if(a.t==='renomearFora'){if(!M.pt.has(a.p)||M.pt.get(a.p).ativo===false)return'';e.commit({k:'ponto',it:{id:a.p,nome:a.n}});M.pt.set(a.p,{...M.pt.get(a.p),nome:a.n});return`renomear ${a.p} (ponto de outra estação) = ${a.n}`}   /* só nos roteiros: o modelo não decide conflito */
-  if(a.t==='desativar'){if(!pts.includes(a.p)||!a.p.startsWith('pt-'))return'';e.commit({k:'ponto',it:{id:a.p,ativo:false}});M.pt.set(a.p,{...(M.pt.get(a.p)||{}),ativo:false});return`desativar ${a.p}`}
-  if(a.t==='adm'){e.adm=!e.adm;return e.adm?'ganha configurar':'perde configurar'}
-  if(a.t==='grava'){await e.salvar();foto();return'grava'}
-  if(a.t==='gravaFecha'){await e.salvar(false);foto();relogio.t+=50;await e.abrir();return'grava e F5 na hora (antes de o IndexedDB confirmar)'}
-  if(a.t==='F5'){relogio.t+=50;await e.abrir();return'F5'}   /* recarregar leva tempo: a página nova não nasce no mesmo milissegundo (o _seq da fila durável conta com isso) */
-  if(a.t==='ilegivel'){P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'}
-  if(a.t==='porCima'&&historico.length){const v=JSON.parse(JSON.stringify(historico[Math.min(a.h,historico.length-1)])),b=P.base();if(b){v.rev=(b.rev||0)+1;v.revId='por-cima-'+log.length;P.gravar(v);return'outra estação grava por cima (rev velha)'}}
+  if(a.t==='area'){const sel=a.sel.filter(p=>pts.includes(p)&&!M.contest.has(p)),ar=AREA[s];e.commit({k:'area',it:{id:ar,nome:a.n,pts:sel}});M.area.set(ar,{nome:a.n,pts:sel});return`área ${ar} = ${a.n} ${JSON.stringify(sel)}`}
   return''};
+ /* ---- oráculo depois de cada gravação: descarte com aviso; fila parada tem selo verdadeiro; a espera não segura registro não relacionado ---- */
+ const confere=(e,antes,nAv)=>{const S=e.S,b=P.base(),aud=new Set(((b&&b.auditoria)||[]).map(x=>x.id)),fila=new Set(S.queue.map(o=>o.id));
+  const sumiram=antes.filter(o=>!fila.has(o.id)&&!aud.has(o.id)),novos=e.avisos.slice(nAv);
+  if(sumiram.length&&!novos.some(a=>DESC.test(a)))err.push(`${e.nome}: ${sumiram.length} alteração(ões) saíram da fila sem gravar e sem aviso (${sumiram.map(o=>o.k).join(', ')})`);
+  if(!S.queue.length||S.readErr||P.ilegivel||!b)return;
+  if(!S.lastErr){err.push(`${e.nome}: fila parada (${S.queue.length}) sem selo`);return}
+  const ctx=e.ctx,SOBRE=L().SOBRE_ESPERA;if(S.lastErr===SOBRE&&!(S.queue.some(o=>o.viaSobre)&&!e.adm))err.push(`${e.nome}: selo "aguardando quem pode configurar" falso`);
+  const fab=id=>L().PONTOS_PADRAO.some(q=>String(q.id)===String(id)),naBase=id=>(b.pontos||[]).some(q=>String(q.id)===String(id));
+  const alvo=o=>o.k==='ponto'?o.it&&o.it.id:o.k==='vinculo'?o.ponto:null,K=new Set();
+  S.queue.forEach((o,i)=>{const t=alvo(o),raiz=(o.viaSobre&&!e.adm)||(t!=null&&!fab(t)&&!naBase(t)&&!S.queue.slice(0,i).some(l=>l.k==='local'&&l.ponto&&String(l.ponto.id)===String(t)));
+   const ks=ctx.opChaves(o);if(raiz||ks.some(k=>K.has(k)))propria(o,ctx.opChaves).forEach(k=>K.add(k));
+   else err.push(`${e.nome}: a espera segurou alteração de registro não relacionado (${o.k} ${ks.join(' ')})`)})};
+ const salvaConfere=async(e,idb)=>{const antes=e.S.queue.slice(),nAv=e.avisos.length;await e.salvar(idb);confere(e,antes,nAv)};
+ const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';
+  if(a.t==='adm'){e.adm=!e.adm;return e.adm?'ganha configurar':'perde configurar'}
+  if(a.t==='grava'){await salvaConfere(e);foto();return'grava'}
+  if(a.t==='gravaCom'){const S=e.S,orig=S.escrever;let txt='';S.escrever=async function(o,d,n){if(!d&&S.escrever!==orig){S.escrever=orig;txt=editar(a.a2)}return orig.call(this,o,d,n)};
+   await salvaConfere(e);S.escrever=orig;foto();return'grava; durante a gravação: '+(txt||'nada')}
+  if(a.t==='gravaFecha'){await e.salvar(false);foto();relogio.t+=50;await e.abrir();return'grava e F5 na hora (antes de o IndexedDB confirmar)'}
+  if(a.t==='F5'){relogio.t+=50;await e.abrir();return'F5'}   /* recarregar leva tempo: a página nova não nasce no mesmo milissegundo */
+  if(a.t==='ilegivel'){P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'}
+  if(a.t==='volta'){relogio.t-=a.ms;return`o relógio volta ${a.ms} ms`}
+  if(a.t==='dia'){if(P.ilegivel)return'';for(const x of E){relogio.t+=50;await x.abrir();await salvaConfere(x)}foto();relogio.t+=DIA+36e5;return'todas gravam; passa um dia'}
+  if(a.t==='porCima'){const h=historico[Math.min(a.h,historico.length-1)],b=P.base();if(!h||!b||relogio.t-h.t>=DIA)return'';const v=JSON.parse(JSON.stringify(h.b));v.rev=(b.rev||0)+1;v.revId='por-cima-'+log.length;P.gravar(v);return'outra estação grava por cima (rev velha)'}
+  return editar(a)};
  const acoes=[],N=roteiro?roteiro.length:passos;
  for(let i=0;i<N;i++){const a=roteiro?roteiro[i]:gerar();relogio.t+=a.dt||0;const e=E[a.s];const feito=await executa(a);if(!feito)continue;acoes.push(a);
-  log.push(`${acoes.length-1} · ${e.nome}${feito==='base ilegível'||feito==='base volta'||/por cima/.test(feito)?'':e.adm?' [configura]':' [sem configurar]'}: ${feito}`)}
- /* fim: todos podem configurar; F5 e gravar até assentar */
+  log.push(`${acoes.length-1} · ${e.nome}${/^(base ilegível|base volta|o relógio|todas gravam)/.test(feito)||/por cima/.test(feito)?'':e.adm?' [configura]':' [sem configurar]'}: ${feito}`)}
+ /* fim: todos podem configurar; F5 e gravar até assentar; se ainda sobra fila, passa um dia (prazo da espera) e grava de novo */
  P.ilegivel=false;for(const e of E)e.adm=true;
- for(let volta=0;volta<6;volta++){for(const e of E){relogio.t+=50;await e.abrir();await e.salvar()}
+ for(let volta=0;volta<8;volta++){if(volta===4)relogio.t+=DIA+36e5;for(const e of E){relogio.t+=50;await e.abrir();await salvaConfere(e)}
   let ok=true;for(const e of E)if(e.S.queue.length||await e.perdidas())ok=false;if(ok)break}
- const b=P.base()||{pontos:[],areas:[],fotosDono:[]},err=erraModelo(M,b,L());
- for(const e of E){const n=await e.perdidas();if(n)err.push(e.nome+': perdidas() = '+n);if(e.S.queue.length)err.push(e.nome+': fila com '+e.S.queue.length)}
- /* aqui cada estação só mexe no que é dela e só coloca equipamento sem local: recusa de Colocar ou de alteração é aviso falso */
- for(const e of E)for(const a of e.avisos)if(/não gravad|não foram gravadas/.test(a))err.push(e.nome+': aviso falso: '+a);
- return{err,log,acoes,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
+ const b=P.base()||{pontos:[],areas:[],fotosDono:[]},avisos=E.map(e=>e.avisos),R=erraModelo(M,b,L(),avisos);err.push(...R.err);
+ for(const e of E){const n=await e.perdidas();if(n)err.push(e.nome+': perdidas() = '+n);if(e.S.queue.length)err.push(e.nome+': fila presa com '+e.S.queue.length+' ('+e.S.queue.map(o=>o.k).join(', ')+') · selo: '+(e.S.lastErr||'nenhum'))}
+ /* sem conflito (cada estação no que é dela, só equipamento sem local): aviso de recusa é falso */
+ if(!M.conflito)for(const e of E)for(const a of e.avisos)if(DESC.test(a))err.push(e.nome+': aviso falso: '+a);
+ return{err,log,acoes,cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
 
 /* encolhe a sequência que falha (ddmin): tira blocos de ações enquanto ainda falha; devolve o roteiro mínimo */
 async function menor(semente,passos=40,igual=null){const falha=async R=>{const x=await sequencia(semente,{roteiro:R});return x.err.length>0&&(!igual||igual(x))};let R=(await sequencia(semente,{passos})).acoes,n=2;
