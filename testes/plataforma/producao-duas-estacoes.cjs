@@ -4,9 +4,10 @@
 // quebra), as duas terminam sem pendência nem conflito, e a produção boa do turno calculada pelo motor é a soma dos intervalos e é a mesma
 // nas duas estações. A gravação é atrasada 400 ms (rede lenta) para a corrida acontecer sempre. Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 const N = +(process.env.N || 8);
 duas(async ({ A, B, erros, arquivo }) => {
-  const abrirTurno = async p => { const t = await p.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const abrirTurno = async p => { const t = (await turnosNaTela(p.f))[0];
     for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return t; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } return t; };
   /* rede lenta: a gravação da base começa 400 ms depois da leitura, para a corrida entre as estações acontecer de forma confiável */
   for (const p of [A, B]) await p.f.evaluate(() => { const orig = FileSystemFileHandle.prototype.createWritable;

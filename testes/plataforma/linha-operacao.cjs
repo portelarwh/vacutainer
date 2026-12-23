@@ -20,6 +20,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const hora = h => new Date('2026-12-18T' + h + ':00-03:00');
     const celular = async h => {
       const c = await browser.newContext({ ...devices['Pixel 7'], timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+      await c.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
       await c.clock.setFixedTime(hora(h));
       await c.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       c.on('page', p => p.on('pageerror', e => erros.push(e.message)));

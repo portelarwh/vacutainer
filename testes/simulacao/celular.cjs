@@ -4,6 +4,7 @@ const novoCelular = async (amb, p) => {
   c.setDefaultTimeout(8000);
   await c.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { amb.externos.push(r.request().url()); r.abort(); });
   await c.addInitScript(() => { try { delete Navigator.prototype.canShare; if (!localStorage.getItem('linha.backup')) localStorage.setItem('linha.backup', '{"url":"","token":"","ap":""}'); window.VAC_TUDO = true; } catch (e) {} });
+  await c.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
   return c;
 };
 const ler = (pg, k) => pg.evaluate(x => JSON.parse(localStorage.getItem(x) || '[]'), k);

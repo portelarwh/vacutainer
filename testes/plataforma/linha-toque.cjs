@@ -23,6 +23,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await ctx.close();
     const celular = async w => {
       const c = await browser.newContext({ viewport: { width: w, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+      await c.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
       await c.clock.setFixedTime(new Date('2026-12-18T10:20:00-03:00'));
       await c.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
       c.on('page', p => { p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); });

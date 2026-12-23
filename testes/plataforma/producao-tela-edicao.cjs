@@ -5,6 +5,7 @@
 // (C) sair com Tab num campo mudado pela outra: aviso e a tela volta ao gravado; Enter de novo grava o digitado.
 // Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
@@ -13,7 +14,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const hora = async id => (await base()).productionDays.flatMap(d => d.shifts.flatMap(s => s.intervals)).find(i => i.id === id).good;
   const avisos = p => p.f.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent));
   const limpaAvisos = p => p.f.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
-  const abrirTurno = async p => { const t = await p.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const abrirTurno = async p => { const t = (await turnosNaTela(p.f))[0];
     for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return t; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } return t; };
   await A.bringToFront();
   const t = await abrirTurno(A); await abrirTurno(B);
@@ -137,11 +138,13 @@ duas(async ({ A, B, erros, arquivo }) => {
     await A.keyboard.press('Escape'); await A.f.click('body', { position: { x: 5, y: 5 } });
     console.log('ok Enter com o mesmo valor que a outra estação gravou: o foco desce e a tela se atualiza'); }
 
-  // (campo que não é de lançamento) com foco e texto, a releitura redesenha na hora
+  // (campo que não é de lançamento) com foco, a releitura redesenha na hora. Devolução do juiz do #385: um campo real da tela, não um
+  // criado pelo teste. No Lançamento os campos de texto são todos de lançamento ou de formulário (esperam); o campo que não espera é a
+  // Data do topo (#selDate). Digitar nele troca o dia (é a função dele), então o caso põe só o foco.
   { await reler(B); await reler(A);
-    const outro = await A.f.evaluate(() => { const e = [...document.querySelectorAll('#main input')].find(i => i.offsetParent && !i.disabled && /^(text|search|)$/.test(i.getAttribute('type') || '') && !i.matches('[data-good],[data-tttot],[data-lancdia],[data-dayf],[data-psf],[data-dayscrap]')); if (!e) return null; e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
-    assert.ok(outro, 'há um campo que não é de lançamento na tela');
-    await A.f.click(outro); await A.keyboard.press('End'); await A.keyboard.type('9');
+    const outro = await A.f.evaluate(() => { const e = document.querySelector('#main #selDate'); if (!e || !e.offsetParent || e.disabled || (typeof CAMPOS_RASCUNHO !== 'undefined' && e.matches(CAMPOS_LANC + ',' + CAMPOS_RASCUNHO))) return null; e.dataset.juiz = '1'; return '[data-juiz="1"]'; });
+    assert.ok(outro, 'a Data do topo está na tela e não é campo que espera');
+    await A.f.focus(outro);
     await B.f.evaluate(([d, id]) => Actions.setIv(d, id, 'good', 33000), [dia, ids[5]]); await grava(B); await reler(A);
     assert.equal(await A.f.evaluate(() => App.renderAdiado), false, 'o redesenho não fica preso');
     assert.equal(await A.f.inputValue(g(ids[5])), '33', 'a tela mostra o que a outra gravou');
