@@ -401,6 +401,8 @@ function chkResumo(o) {
   return { id: o.id, nome: o.nome, dia: o.dia, turno: o.turno, prazo: o.prazo, modo: o.modo, status: o.status, pessoas: o.pessoas, criadoPorId: o.criadoPorId, concluidaPorId: o.concluidaPorId || '', concluidaEm: o.concluidaEm || '' };
 }
 // só com a trava; { I, antes }: antes = texto do que está gravado, para gravar só se mudou.
+// Checklist ilegível continua ocupando o turno enquanto está no índice; se o índice também for refeito, deixa de ocupar, porque o dia dele
+// se perdeu (aparece só em ilegiveis).
 // conferir = procura também arquivo da pasta que não está no índice (gravação que parou no meio e cache perdido)
 function chkIndice(c, pasta, conferir) {
   const r = chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); });
@@ -520,19 +522,22 @@ function chkAplica(c, id, eventos, acao) {
   const pasta = chkPasta(c, true), o = chkAbreDoc(pasta, id);
   if (o.erro) return { erro: o.erro };
   const cad = chkGente(c), gente = cad.doc ? cad.doc.gente : null;   // cadastro com problema não segura resposta: só enviar e editar dependem dele
-  let doc = o.doc, mudou = false, repetido = false;
+  let doc = o.doc, mudou = false, repetido = false, geral = '';
   const um = function (x) {
     const e = Object.assign({}, chkObj(x) ? x : {}), idEv = e.id == null ? '' : e.id;
     if (e.acao != null && e.acao !== acao) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'acao' }));
     // autor e aparelho de quem respondeu, mesmo que outra pessoa esteja usando o celular na hora do envio; a hora de envio é a deste pedido
     e.acao = acao; e.porId = chkTxt(e.porId) || c.d.porId; e.aparelho = chkTxt(e.aparelho) || c.d.aparelho; delete e.enviadoEm;
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
+    // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
+    if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
     doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
     return Object.assign({ id: idEv }, r.resultado);
   };
   const resultados = eventos.map(function (x) {   // evento malformado não segura os outros
     try { return um(x); } catch (err) { return Object.assign({ id: chkObj(x) && x.id != null ? x.id : '' }, chkNao('invalido', { campo: 'evento' })); }
   });
+  if (geral) return { erro: geral };
   // só a inclusão de perguntas tem limite: resposta e cancelamento nunca são barrados pelo tamanho
   if (mudou && acao === 'editar' && eventos[0].incluir != null && eventos[0].cancelar !== true && JSON.stringify(doc).length > CHK_MAX_DOC) return { erro: 'grande' };
   if (mudou) chkGrava(c, pasta, doc, canon(chkResumo(o.doc)) !== canon(chkResumo(doc)) ? chkIndice(c, pasta) : null);
@@ -813,6 +818,8 @@ function contratoTurno() {
   /* conferência que vale: feita por quem não respondeu e sobre exatamente o que está valendo */
   const conferencia = (doc, v, id) => doc.conferencias.filter(c => tem(c.vistos, id) && mesmos(c.vistos[id], v.vistos) && !v.respostas.some(r => r.porId === c.porId)).pop() || null;
   const autores = v => v.respostas.map(r => r.porId);
+  /* respondeu sem estar no cadastro: a resposta vale, mas a pessoa não conta como conferente */
+  const deFora = (doc, porId) => doc.respostas.some(r => r.porId === porId && r.foraCadastro);
   /* o que ainda depende de conferência entre o que já foi respondido */
   const aConferir = (doc, V) => doc.lista.filter(i => confere(i) && ['ok', 'nok', 'na'].includes(V[i.id].sit) && !conferencia(doc, V[i.id], i.id)).map(i => i.id);
 
@@ -837,14 +844,14 @@ function contratoTurno() {
   /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
   function podeConferir(doc, porId) {
     const V = vigentes(doc), pendentes = aConferir(doc, V), G = new Map();
-    if (!FECHADO.includes(doc.status)) for (const id of pendentes) { const A = autores(V[id]); if (A.includes(porId)) continue; if (!G.has(A[0])) G.set(A[0], { deId: A[0], itens: [], vistos: {} }); const g = G.get(A[0]); g.itens.push(id); g.vistos[id] = V[id].vistos; }
+    if (!FECHADO.includes(doc.status) && !deFora(doc, porId)) for (const id of pendentes) { const A = autores(V[id]); if (A.includes(porId)) continue; if (!G.has(A[0])) G.set(A[0], { deId: A[0], itens: [], vistos: {} }); const g = G.get(A[0]); g.itens.push(id); g.vistos[id] = V[id].vistos; }
     return { pode: G.size > 0, pessoas: Array.from(G.values()), pendentes };
   }
   const motivoDe = (doc, e, id) => txt(obj(e.motivos) && tem(e.motivos, id) ? e.motivos[id] : '') || txt(e.motivo) || ((doc.faltas.find(f => f.item === id) || {}).motivo || '');
   /* e: {motivo, motivos:{[id]:texto}, linhaToda}. Se ninguém do turno pode conferir o que falta, o preenchimento fecha e espera outra pessoa */
   function podeConcluir(doc, e) {
     e = obj(e) || {}; const V = vigentes(doc), L = chaves(doc).filter(id => id !== VERIFICACAO), faltam = L.filter(id => V[id].sit === 'falta'), divergentes = L.filter(id => V[id].sit === 'divergente'), conferir = aConferir(doc, V);
-    const turno = unicos(doc.pessoas.concat(doc.respostas.map(r => r.porId))), linhaToda = typeof e.linhaToda === 'boolean' ? e.linhaToda : doc.linhaToda;
+    const turno = unicos(doc.pessoas.concat(doc.respostas.map(r => r.porId))).filter(p => !deFora(doc, p)), linhaToda = typeof e.linhaToda === 'boolean' ? e.linhaToda : doc.linhaToda;
     const espera = conferir.length > 0 && doc.status === 'aberto' && conferir.every(id => turno.every(p => autores(V[id]).includes(p)));
     const erro = doc.status === 'cancelado' ? 'cancelado' : FECHADO.includes(doc.status) ? 'ja-concluido' : faltam.some(id => !motivoDe(doc, e, id)) ? 'falta-motivo' : divergentes.length ? 'divergente' : conferir.length && !espera ? 'falta-conferir' : typeof linhaToda !== 'boolean' ? 'linha-toda' : '';
     return { ok: !erro, erro, faltam, divergentes, conferir, linhaToda, status: erro ? doc.status : espera ? 'aguardando-conferencia' : faltam.length ? 'encerrado-falta' : 'concluido' };

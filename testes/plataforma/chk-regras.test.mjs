@@ -320,3 +320,12 @@ test('M6: mesmo id com outro conteúdo é conflito; regras mais novas devolvem v
   const e = resp('P1', 'MET-02', 'nok', { foto: ['ft-1'] }), d = certo(novo(), e); for (const x of [{ obs: 'outra' }, { foto: ['ft-2'] }, { foto: [] }, { semFoto: 'outro' }]) nega(d, { ...e, ...x }, 'conflito'); assert.equal(passo(d, e).resultado.repetido, true);
   nega({ ...puro(d), regras: 2 }, e, 'versao'); assert.equal(R.validarEnvio({ ...puro(novo()), regras: 2 }, { agora: T0, gente: GENTE }).erro, 'versao');
 });
+
+test('N2: quem respondeu fora do cadastro não conta como conferente nem segura a conclusão', () => {
+  const extra = GENTE.concat({ id: 'SAIU', t: '3', p: 'OPER', enviar: false });
+  let d = responderTudo(novo({ pessoas: ['P1'] }, [{ eq: 'KALLFASS', nivel: 1 }])); assert.equal(R.podeConferir(d, 'SAIU').pode, true, 'sem resposta fora do cadastro nada muda');
+  const comum = certo(d, resp('SAIU', 'SEG-01', 'ok'), { gente: extra }); assert.equal(R.podeConferir(comum, 'SAIU').pode, true); assert.equal(R.podeConcluir(comum, { linhaToda: true }).erro, 'falta-conferir', 'no cadastro ela pode conferir');
+  d = certo(d, resp('SAIU', 'SEG-01', 'ok')); assert.equal(d.respostas.at(-1).foraCadastro, true);
+  const q = R.podeConferir(d, 'SAIU'); assert.equal(q.pode, false); assert.deepEqual(puro(q.pessoas), []); assert.ok(q.pendentes.length, 'o que falta conferir continua à vista'); assert.equal(R.podeConferir(d, 'P2').pode, true);
+  const p = R.podeConcluir(d, { linhaToda: true }); assert.equal(p.ok, true, p.erro); assert.equal(p.status, 'aguardando-conferencia');
+});

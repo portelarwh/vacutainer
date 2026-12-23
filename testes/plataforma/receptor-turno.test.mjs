@@ -258,6 +258,14 @@ test('revisão M7: a lista sai mesmo se o índice refeito não puder ser gravado
   assert.deepEqual(certo(R.pede('chkLista', {})).itens.map(i => i.id), [ID]); assert.equal(R.indice(), null); R.sim.falha = null; certo(R.pede('chkLista', {})); assert.ok(R.indice().itens[ID]);
 });
 
+test('revisão N1: documento que as regras não aceitam ou de regras mais novas é erro do pedido inteiro, sem resultado por evento', () => {
+  for (const [estraga, erro] of [[d => { d.respostas = [null]; }, 'ilegivel'], [d => { d.regras = 99; }, 'versao']]) {
+    const R = novo({ enviado: true }), arq = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(arq.c); estraga(d); arq.c = JSON.stringify(d); const antes = arq.c, g = R.sim.gravacoes.length;
+    const r = nega(R.pede('chkResponder', { id: ID, eventos: [ev({ item: 'MET-01', v: 'ok' }), ev({ item: 'MET-02', v: 'ok' })] }, 'P1'), erro); assert.equal(r.resultados, undefined); assert.equal(r.id, ID);
+    const u = nega(R.pede('chkGrupo', { id: ID, evento: ev({ grupo: 'g1' }) }, 'P1'), erro); assert.equal(u.resultado, undefined); assert.equal(arq.c, antes); assert.equal(R.sim.gravacoes.length, g);
+  }
+});
+
 test('seis celulares, 100 rodadas intercaladas com falhas e confirmações perdidas: cada resposta entra uma única vez', () => {
   const R = novo({ enviado: true }); let s = 7; const sorte = k => { s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((s ^ (s >>> 13)) >>> 0) % k; };   // sorteio repetível
   const cel = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map(p => ({ p, fila: [], rev: 0, vi: new Map() })), feitas = [];
