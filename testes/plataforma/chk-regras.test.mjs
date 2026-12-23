@@ -157,6 +157,22 @@ test('conferência: não a própria, só o que foi visto, e correção depois a 
   const autor = certo(c, resp('P2', 'KAL-01', 'ok')); assert.deepEqual(puro(R.podeConcluir(autor).conferir).sort(), ['GMP-01', 'KAL-01']);
 });
 
+test('uma pessoa em dois celulares: a conferência cai quando a resposta dela chega do outro', () => {
+  // P1 respondeu no celular X, sem sinal; no Y, sem saber disso, conferiu o item que P2 fez
+  const base = certo(novo({}, [{ eq: 'KALLFASS', nivel: 1 }]), resp('P2', 'KAL-01', 'ok')), presa = resp('P1', 'KAL-01', 'ok', { aparelho: 'ap-X' }), c = certo(base, { ...conferir('P1', base, 'P2', ['KAL-01']), aparelho: 'ap-Y' });
+  assert.ok(R.situacao(c).conferidas['KAL-01']); const d = certo(c, presa), s = puro(R.situacao(d)); assert.equal(s.porItem['KAL-01'], 'ok'); assert.deepEqual([s.conferidas, s.verificadoPor], [{}, []]); assert.ok(R.podeConcluir(d).conferir.includes('KAL-01'), 'volta a pedir conferência'); assert.ok(!R.podeConferir(d, 'P1').pessoas.some(p => p.itens.includes('KAL-01'))); assert.ok(R.podeConferir(d, 'L1').pessoas.some(p => p.itens.includes('KAL-01')));
+  // na ordem contrária a conferência é recusada
+  nega(certo(base, presa), { ...conferir('P1', base, 'P2', ['KAL-01']), aparelho: 'ap-Y' }, 'propria-resposta');
+});
+
+test('quem resolveu é autor do que vale: não confere o mesmo item', () => {
+  let d = certo(certo(novo({}, [{ eq: 'KALLFASS', nivel: 1 }]), resp('P1', 'KAL-01', 'ok')), resp('P2', 'KAL-01', 'nok')); d = certo(d, ev('resolver', 'L1', { item: 'KAL-01', v: 'ok', obs: 'refeito', vistos: vistos(d, 'KAL-01') }));
+  assert.ok(!R.podeConferir(d, 'L1').pessoas.length, 'não é oferecido'); nega(d, conferir('L1', d, 'P1', ['KAL-01']), 'propria-resposta');
+  const c = certo(d, conferir('P3', d, 'P1', ['KAL-01'])); assert.equal(puro(R.situacao(c)).conferidas['KAL-01'].porId, 'P3');
+  // registro gravado por versão anterior das regras também não conta
+  const velho = puro(c); velho.conferencias[0].porId = 'L1'; assert.deepEqual(puro(R.situacao(velho)).conferidas, {});
+});
+
 test('GMP-05 sai da conferência completa', () => {
   let d = responderTudo(novo(), i => i === 'GMP-01' ? 'P2' : 'P1'); assert.equal(sit(d, 'GMP-05'), 'falta');
   const ver = () => { const s = puro(R.situacao(d)); return [s.verificado, s.verificadoPor]; }, soma = () => { const { abertas, ...t } = R.situacao(d).totais; return Object.values(t).reduce((a, b) => a + b, 0); }, n = todos(d).length;
