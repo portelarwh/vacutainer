@@ -6508,10 +6508,10 @@ const NOVIDADES=[
   ['correção','Produção, Gel, Paradas e Administração: Restaurar backup com a pasta trocada no meio não grava nada na pasta nova, e a cópia "antes de restaurar" fica na pasta em que começou. Antes a base da pasta nova recebia o backup da anterior.'],
   ['correção','Produção, Gel, Paradas e Administração: Baixar ou Restaurar numa lista de backups lida antes de trocar a pasta avisa e não faz nada.'],
   ['correção','Waste: editar um comentário ou uma ação grava só os campos que você mudou. Se outra estação mudou outro campo enquanto o formulário estava aberto, o dela fica. Antes o formulário inteiro voltava por cima.'],
-  ['melhoria','Waste: se você e outra estação mudaram o mesmo campo, nada é gravado; o formulário fica aberto com o que você digitou, mostra o valor da outra estação e quem mudou, e você escolhe "Ficar com o meu" ou "Usar o da outra estação".'],
+  ['melhoria','Waste: se você e outra estação mudaram o mesmo campo, nada é gravado; o formulário fica aberto com o que você digitou, mostra o valor da outra estação e quem mudou, e você escolhe "Ficar com o meu" ou "Usar o da outra estação". Se o formulário tinha sido fechado durante a gravação, ele volta com a escolha.'],
   ['correção','Waste: numa ação concluída sem data de conclusão, Salvar sem mexer não grava nem põe a data de hoje.'],
   ['correção','Waste: se a pessoa da sessão troca no meio de uma gravação, fecha só o formulário de onde saiu o clique; o que a pessoa que entrou abriu continua aberto.'],
-  ['correção','Produção: Restaurar backup com a pasta trocada na gravação final grava só na pasta em que começou e diz isso; nada fica pendente na pasta nova. Antes dizia "Backup restaurado." sem ter restaurado.'],
+  ['correção','Produção: Restaurar backup com a pasta trocada na gravação final grava só na pasta em que começou e diz isso; nada fica pendente na pasta nova. Antes dizia "Backup restaurado." sem ter restaurado. Com conflito de gravação aberto ou alteração ainda não gravada, o Restaurar recusa e não apaga nada.'],
   ['melhoria','Administração: "Restaurar cópia" diz que restaurou quando dá certo.'],
   ['correção','Linha 360°: o botão "Descartar as que esperam o ponto" no aviso da fila não é mais recriado a cada tentativa de gravar; o toque não se perde.']]},
  {v:'3.2.185',d:'2026-12-23',itens:[
@@ -13064,6 +13064,9 @@ const Store = (() => {
     await mudou();
     if (S.dirty) await flush();
     await mudou();
+    /* juiz próprio: com conflito aberto ou alteração que não gravou, restaurar apagaria essas alterações sem cópia e deixaria a tela incoerente */
+    if (S.conflict) throw new Error('Há um conflito de gravação aberto nesta página. Resolva o conflito (ou baixe as alterações) antes de restaurar. Nada foi restaurado.');
+    if (S.dirty) throw new Error('Há alteração desta página que ainda não foi gravada na pasta. Espere gravar antes de restaurar. Nada foi restaurado.');
     const text = await be.readBackup(name);
     await mudou();
     const rdb = Model.parseBaseText(text);
@@ -13093,7 +13096,7 @@ const Store = (() => {
       if (!(await vacMesmaPasta(S.backend &amp;&amp; S.backend.dir, be &amp;&amp; be.dir))) return { outraPasta: true };   /* gravou na pasta em que começou; a tela já é de outra pasta e fica como está */
       rdb.databaseVersion = next.databaseVersion; rdb.saveId = next.saveId; rdb.lastModifiedAt = next.lastModifiedAt; rdb.lastModifiedBy = next.lastModifiedBy;
       S.db = rdb; S.baseVersion = rdb.databaseVersion; S.formato = '';   /* backup atual substitui a base bloqueada pela gravação normal */
-      S.dirty = false; S.pendingSince = null; S._needBackup = []; S.ops = []; S.opsOk = true; S.confirmadas = []; S.ultimaEscrita = null; S.rev++;
+      S.dirty = false; S.pendingSince = null; S._needBackup = []; S.ops = []; S.opsOk = true; S.confirmadas = []; S.ultimaEscrita = null; S.conflict = null; S.rev++;
       S.lastSavedAt = U.nowIso(); S.lastReadAt = S.lastSavedAt; Engine.bumpConfig();
       await saveCache(); await IDB.del('pending'); setStatus('salvo'); emit('data');
       return { ok: true };
@@ -30137,7 +30140,7 @@ function commentForm(ordem,comp,id){
  $('#cmSave').onclick=async()=>{const bt=$('#cmSave'),txt=$('#cmTxt').value.trim();if(!txt&amp;&amp;!$('#cmCausa').value){toast('Escreva o comentário ou escolha a causa.');return}
   if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
   const v=lerCm();
-  const r=await gravaItem(ed?'Comentário editado':'Comentário',b=>{if(ed){const x=b.comments.find(y=>y.id===id);if(!x||x.ativo===false)throw SAIU;const ap=porCampo(x,viu,viuF,v,[['causa','sub']],x=>x.alteradoPor?{quem:vacPessoa.nome(x.alteradoPorId,x.alteradoPor),em:x.alteradoEm}:{quem:vacPessoa.nome(x.userId,x.user),em:x.data});{x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});for(const k of ap)x[k]=v[k];Object.assign(x,{alteradoEm:nowISO(),alteradoPor:user(),alteradoPorId:vacPessoa.eu().id})}}
+  const r=await gravaItem(ed?'Comentário editado':'Comentário',b=>{if(ed){const x=b.comments.find(y=>y.id===id);if(!x||x.ativo===false)throw SAIU;const ap=porCampo(x,viu,viuF,v,[['causa','sub']],quemCm);{x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});for(const k of ap)x[k]=v[k];Object.assign(x,{alteradoEm:nowISO(),alteradoPor:user(),alteradoPorId:vacPessoa.eu().id})}}
    else b.comments.push({id:uid(),ordem,...v,user:user(),userId:vacPessoa.eu().id,data:nowISO(),ativo:true})},`ordem ${ordem}`,'Este comentário não está mais na base da pasta: outra estação o excluiu ou restaurou um backup. Nada foi gravado.','O comentário já estava assim: nada mudou e nada foi gravado.');   /* 1.12.10 · R-02: autor pelo ID */
   if(r&amp;&amp;r.conflito){mostraConflito(bt,r.conflito,CAMPOS_CM,viu,viuF,lerCm);return}
   if(!r){
@@ -30158,22 +30161,28 @@ const semMudar=(x,v)=>Object.keys(v).every(k=>(x[k]??'')===(v[k]??''));
    e a pessoa escolhe. Campos ligados (causa/subcausa, status/conclusão, ordem/componente) contam juntos, para não juntar combinação
    incoerente. Vale também na nova aplicação depois de reler a base (a mudança é refeita sobre a base relida). Sem formato novo de base */
 const CONFLITO='VacConflito';
+/* quem deixou o campo com o valor atual: volta pelas versões guardadas (hist) enquanto o valor era o mesmo (juiz próprio: alteradoPor é o último a editar, que pode ter mudado outro campo) */
+function quemCm(x,g){const nv=a=>a??'',h=x.hist||[];let autor={quem:x.alteradoPor?vacPessoa.nome(x.alteradoPorId,x.alteradoPor):vacPessoa.nome(x.userId,x.user),em:x.alteradoPor?x.alteradoEm:x.data};
+ for(let i=h.length-1;i>=0;i--){if(!g.every(k=>nv(h[i][k])===nv(x[k])))break;autor={quem:vacPessoa.nome(h[i].userId,h[i].user),em:h[i].data}}return autor}
 function porCampo(x,viu,viuF,v,grupos,quem){const nv=a=>a??'',gr=k=>grupos.find(g=>g.includes(k))||[k];
  const mud=Object.keys(v).filter(k=>nv(viuF[k])!==nv(v[k]));if(!mud.length)throw NADA;
  const blocos=[];for(const k of mud){const g=gr(k);if(!blocos.includes(g))blocos.push(g)}
  const conf=[],ap=[];for(const g of blocos){if(g.every(k=>nv(x[k])===nv(v[k])))continue;if(g.some(k=>nv(x[k])!==nv(viu[k])))conf.push(g);else ap.push(...g)}
- if(conf.length){const e=new Error('Outra estação mudou o mesmo campo: nada foi gravado.');e.name=CONFLITO;e.lista=conf.map(g=>({ks:g,outro:Object.fromEntries(g.map(k=>[k,x[k]]))}));Object.assign(e,quem(x));throw e}
+ if(conf.length){const e=new Error('Outra estação mudou o mesmo campo: nada foi gravado.');e.name=CONFLITO;e.lista=conf.map(g=>({ks:g,outro:Object.fromEntries(g.map(k=>[k,x[k]])),...quem(x,g)}));throw e}
  if(!ap.length)throw NADA;return ap}
 function poeValor(el,val){if(!el)return;val=val==null?'':String(val);if(el.tagName==='SELECT'&amp;&amp;![...el.options].some(o=>o.value===val))el.add(new Option(val,val));el.value=val;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
-function mostraConflito(bt,e,campos,viu,viuF,ler){const vv=x=>x==null||x===''?'(vazio)':/^\d{4}-\d\d-\d\d$/.test(x)?fmtD(x):String(x);if(!bt||!bt.isConnected)return;let n=$('#formConf');if(!n){n=document.createElement('div');n.id='formConf';n.className='note w';n.setAttribute('role','alert');bt.before(n)}
- const fmt=g=>g.map(k=>{const x=e.lista.find(c=>c.ks===g).outro[k];return vv(x)}).join(' / '),meu=g=>g.map(k=>vv(ler()[k])).join(' / ');
- const quem=(e.quem?esc(e.quem):'outra estação')+(e.em?' em '+fmtDT(e.em):'');
- n.innerHTML='<p><b>Enquanto você editava, '+quem+' mudou o mesmo campo. Nada foi gravado.</b> Escolha o que fica em cada um e toque em Salvar.</p>'+e.lista.map((c,i)=>'<p data-cf="'+i+'"><b>'+esc(c.ks.map(k=>campos[k][1]).join(' / '))+':</b> a outra estação gravou «'+esc(fmt(c.ks))+'»; o seu: «'+esc(meu(c.ks))+'». <button class="b sm" data-cf-meu="'+i+'">Ficar com o meu</button> <button class="b sm" data-cf-outro="'+i+'">Usar o da outra estação</button></p>').join('');
+function mostraConflito(bt,e,campos,viu,viuF,ler){const vv=x=>x==null||x===''?'(vazio)':/^\d{4}-\d\d-\d\d$/.test(x)?fmtD(x):String(x);
+ /* juiz próprio: o formulário foi trocado no meio da gravação: avisa (antes nada aparecia e o texto sumia calado); só escondido (×, Esc): volta à tela com a escolha */
+ if(!bt||!bt.isConnected){toast('Outra estação mudou o mesmo campo enquanto você gravava: nada foi gravado. Abra de novo para conferir e escolher.',15000);return}
+ {const m=bt.closest('.modal');if(m&amp;&amp;!m.classList.contains('on')){m.classList.add('on');toast('Outra estação mudou o mesmo campo: nada foi gravado. O formulário voltou para você escolher.',9000)}}
+ let n=$('#formConf');if(!n){n=document.createElement('div');n.id='formConf';n.className='note w';n.setAttribute('role','alert');bt.before(n)}
+ const fmt=c=>c.ks.map(k=>vv(c.outro[k])).join(' / '),meu=g=>g.map(k=>vv(ler()[k])).join(' / '),autor=c=>(c.ultima?'última alteração: ':'')+(c.quem?esc(c.quem):'outra estação')+(c.em?' em '+fmtDT(c.em):'');
+ n.innerHTML='<p><b>Enquanto você editava, outra estação mudou o mesmo campo. Nada foi gravado.</b> Escolha o que fica em cada um e toque em Salvar.</p>'+e.lista.map((c,i)=>'<p data-cf="'+i+'"><b>'+esc(c.ks.map(k=>campos[k][1]).join(' / '))+':</b> a outra estação gravou «'+esc(fmt(c))+'» ('+autor(c)+'); o seu: «'+esc(meu(c.ks))+'». <button class="b sm" data-cf-meu="'+i+'">Ficar com o meu</button> <button class="b sm" data-cf-outro="'+i+'">Usar o da outra estação</button></p>').join('');
  const feito=()=>{if(!n.querySelector('[data-cf]'))n.innerHTML='<p><b>Escolha feita.</b> Toque em Salvar para gravar.</p>'};
  n.querySelectorAll('[data-cf-meu]').forEach(b=>b.onclick=()=>{const c=e.lista[+b.dataset.cfMeu];for(const k of c.ks)viu[k]=c.outro[k];b.closest('[data-cf]').remove();feito()});
  n.querySelectorAll('[data-cf-outro]').forEach(b=>b.onclick=()=>{const c=e.lista[+b.dataset.cfOutro];for(const k of c.ks){poeValor($(campos[k][0]),c.outro[k]);viu[k]=c.outro[k]}const l=ler();for(const k of c.ks)viuF[k]=l[k];b.closest('[data-cf]').remove();feito()})}
 /* WASTE-FORM-OUTRO (23/12/2026): recebe o botão guardado no clique; se outro formulário foi aberto no meio (o botão saiu da página), não mexe */
-function formSaiu(b,txt,rot){if(!b||!b.isConnected)return;let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
+function formSaiu(b,txt,rot){if(!b||!b.isConnected)return;$('#formConf')?.remove();let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
  const h=$('#mFormBody h3');if(h)h.textContent=h.textContent.replace(/^Editar (comentário|ação)/,(m,x)=>x==='ação'?'Nova ação':'Novo comentário')}
 async function gravaItem(label,mut,det,aviso,nada){const dono=donoAgora();try{await commit(label,mut,det,dono);return true}catch(e){if(e&amp;&amp;e.name===DONO_MUDOU)return false;if(e&amp;&amp;e.name===CONFLITO){renderAll();return{conflito:e}}if(e===NADA){renderAll();toast(nada||'Nada mudou. Nada foi gravado.',6000);return 'nada'}if(e!==SAIU)throw e;renderAll();toast(aviso,9000);return false}}
 async function delComment(id){const c=B.comments.find(x=>x.id===id);if(!c||!confirm('Excluir este comentário? Ele continua guardado no histórico.'))return;
@@ -30202,10 +30211,10 @@ function actionForm(id,ordem){
  const viuA=a?{...a}:null,viuFA=a?lerAc():null;   /* WASTE-SALVAR-VIU e WASTE-CAMPOS: o mesmo para a ação */
  const CAMPOS_AC={ordem:['#acOrd','Ordem'],comp:['#acComp','Componente'],desc:['#acDesc','Descrição'],causa:['#acCausa','Causa'],status:['#acSt','Status'],resp:['#acResp','Responsável'],area:['#acArea','Área'],prazo:['#acPrazo','Prazo'],conclusao:['#acConc','Conclusão'],econ:['#acEcon','Economia'],pri:['#acPri','Prioridade'],obs:['#acObs','Evidência / observação']};
  $('#acSave').onclick=async()=>{const bt=$('#acSave'),v=lerAc();
-  if(!v.desc){toast('Descreva a ação.');return}   /* WASTE-CONCLUSAO-HOJE (23/12/2026): a data de hoje entra depois de comparar com o que a pessoa viu (antes, Salvar sem mexer numa ação concluída sem data regravava) */
+  if(!v.desc){toast('Descreva a ação.');return}   /* WASTE-CONCLUSAO-HOJE (23/12/2026): a data de hoje entra depois de comparar com o que a pessoa viu, só quando algo é gravado (antes, Salvar sem mexer numa ação concluída sem data regravava) */
   const hoje=o=>{if(DONE_AC.slice(0,3).includes(o.status)&amp;&amp;!o.conclusao)o.conclusao=todayISO();return o};
   if(!user()){const n=prompt('Seu nome:');if(!n)return;localStorage.setItem('vac.user',n.trim())}
-  const r=await gravaItem(ed?'Ação editada':'Ação criada',b=>{if(ed){const x=b.actions.find(y=>y.id===id);if(!x)throw SAIU;const ap=porCampo(x,viuA,viuFA,v,[['status','conclusao'],['ordem','comp']],x=>{const h=(x.hist||[]).at(-1);return h?{quem:h.user||'',em:h.data}:{quem:x.user||'',em:x.abertura}});{x.hist=x.hist||[];x.hist.push({data:nowISO(),user:user(),status:x.status,prazo:x.prazo});for(const k of ap)x[k]=v[k];if(ap.includes('status'))hoje(x)}}else b.actions.push(hoje({id:uid(),...v,abertura:todayISO(),user:user()}))},v.desc.slice(0,60),'Esta ação não está mais na base da pasta: outra estação restaurou um backup sem ela. Nada foi gravado.','A ação já estava assim: nada mudou e nada foi gravado.');
+  const r=await gravaItem(ed?'Ação editada':'Ação criada',b=>{if(ed){const x=b.actions.find(y=>y.id===id);if(!x)throw SAIU;const ap=porCampo(x,viuA,viuFA,v,[['status','conclusao'],['ordem','comp']],x=>{const h=(x.hist||[]).at(-1);return h?{quem:h.user||'',em:h.data,ultima:true}:{quem:x.user||'',em:x.abertura,ultima:true}});   /* o hist da ação só guarda status e prazo: diz quem alterou a ação por último */{x.hist=x.hist||[];x.hist.push({data:nowISO(),user:user(),status:x.status,prazo:x.prazo});for(const k of ap)x[k]=v[k];hoje(x)}}else b.actions.push(hoje({id:uid(),...v,abertura:todayISO(),user:user()}))},v.desc.slice(0,60),'Esta ação não está mais na base da pasta: outra estação restaurou um backup sem ela. Nada foi gravado.','A ação já estava assim: nada mudou e nada foi gravado.');
   if(r&amp;&amp;r.conflito){mostraConflito(bt,r.conflito,CAMPOS_AC,viuA,viuFA,lerAc);return}
   if(!r){
    if(bt.isConnected){ed=false;formSaiu(bt,'Esta ação saiu da base da pasta (backup restaurado por outra estação). O que você escreveu continua aqui: copie ou salve como ação nova.','Salvar como ação nova')}return}
@@ -69926,15 +69935,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.22",
-      "sha256": "b760a9e9288f4eca761cefbea44238708e4dd2a95d611ae887f85c64b7c57385",
-      "bytes": 2783473
+      "sha256": "d11f298135d160899ba612b61fcff28ab9d1fce69f42028d44058024a12b3bb3",
+      "bytes": 2783985
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.16",
-      "sha256": "a2d6df847d71ab8f8c42941790d3a72bf978cb7be514a0597e2d0ddc192aed9a",
-      "bytes": 1191315
+      "sha256": "841e6225a15600d63ad345eabaa2ce90d19121ef9f5722ed6440605bd23bc446",
+      "bytes": 1192394
     },
     {
       "id": "gel",
@@ -69982,14 +69991,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "cb70e69d110d976e38200d3b2d13ffc16647e13560488a3d7f981bbf1e6d9680",
-      "bytes": 1753464
+      "sha256": "ea7e482a7a4495e03c3759733158a7e2c80c30f45d5d8d3f2211344b41be43c4",
+      "bytes": 1753654
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "99d2b3578ece6a4e12cfe3d7b99681d80f54a560a106da7b987962528e96f7ff",
+  "enginesSha256": "b0a5b1e7fb369e68bed4f90414248733a4d34077acef9966d98c0c9b9c318b78",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

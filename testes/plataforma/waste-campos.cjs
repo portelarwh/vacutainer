@@ -67,7 +67,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
       await outra('actions', id, { status: 'concluída', conclusao: '2026-12-20', hist: [{ data: '2026-12-20T10:00:00.000Z', user: 'Outra Pessoa Fictícia', status: 'aberta', prazo: '' }] });
       await f.selectOption('#acSt', 'em andamento'); await f.click('#acSave'); await f.waitForTimeout(300);
       const x = await item('actions', id); assert.equal(x.status, 'concluída'); assert.equal(x.conclusao, '2026-12-20');
-      const t5 = await f.evaluate(() => (document.querySelector('#formConf') || {}).innerText || ('sem aviso; toast: ' + document.getElementById('toast').textContent)); assert.equal(await aberto(), true, 'o formulário fechou: ' + t5); assert.match(t5, /Outra Pessoa Fictícia[\s\S]*Status \/ Conclusão[\s\S]*concluída/);
+      const t5 = await f.evaluate(() => (document.querySelector('#formConf') || {}).innerText || ('sem aviso; toast: ' + document.getElementById('toast').textContent)); assert.equal(await aberto(), true, 'o formulário fechou: ' + t5); assert.match(t5, /Status \/ Conclusão[\s\S]*concluída[\s\S]*última alteração: Outra Pessoa Fictícia/);
     });
     await caso('ação: a outra estação mudou só a conclusão, eu a prioridade: ficam as duas', async () => {
       const id = await ac({ status: 'concluída', conclusao: '2026-12-01' }); await abreAc(id);
@@ -83,6 +83,51 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await caso('ação: mudar o status para concluída sem data põe a data de hoje', async () => {
       const id = await ac(); await abreAc(id); await f.selectOption('#acSt', 'concluída'); await f.click('#acSave'); await f.waitForTimeout(300);
       assert.equal((await item('actions', id)).conclusao, await f.evaluate(() => todayISO()));
+    });
+    // juiz próprio do #399
+    const lento = () => f.evaluate(() => { const o = commitBase; window.__solta = null; const p = new Promise(r => { window.__solta = r; }); commitBase = async (...a) => { commitBase = o; await p; return o(...a); }; });
+    await caso('conflito com o formulário fechado (Esc) durante a gravação: o formulário volta com a escolha e o que digitei, com aviso', async () => {
+      const id = await cm(); await abreCm(id); await f.fill('#cmTxt', 'V2 meu'); await lento(); await f.click('#cmSave');
+      await f.evaluate(() => $('#mForm').classList.remove('on')); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.evaluate(() => __solta()); await f.waitForTimeout(400);
+      assert.equal((await item('comments', id)).texto, 'V1 de outra estação'); assert.equal(await aberto(), true, 'o formulário não voltou');
+      assert.equal(await f.inputValue('#cmTxt'), 'V2 meu'); assert.match(await f.locator('#formConf').innerText(), /V1 de outra estação/); assert.match(await toast(), /nada foi gravado/i);
+    });
+    await caso('conflito com outro formulário aberto no lugar durante a gravação: avisa que nada foi gravado', async () => {
+      const id = await cm(); await abreCm(id); await f.fill('#cmTxt', 'V2 meu'); await lento(); await f.click('#cmSave');
+      await f.evaluate(o => commentForm(o, ''), ordem); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.evaluate(() => __solta()); await f.waitForTimeout(400);
+      assert.equal((await item('comments', id)).texto, 'V1 de outra estação'); assert.match(await toast(), /mesmo campo[\s\S]*nada foi gravado/i);
+      await f.evaluate(() => $('#mForm').classList.remove('on'));
+    });
+    await caso('o aviso mostra quem deixou o campo com o valor atual, não quem mudou outro campo depois', async () => {
+      const id = await cm(); await abreCm(id);
+      await outra('comments', id, { texto: 'V1 de B', alteradoPor: 'Pessoa B Fictícia', alteradoEm: '2026-12-23T10:00:00.000Z' });
+      await outra('comments', id, { tipo: 'causa confirmada', alteradoPor: 'Pessoa C Fictícia', alteradoEm: '2026-12-23T11:00:00.000Z', hist: [{ data: '2026-12-23T10:00:00.000Z', user: 'Pessoa B Fictícia', comp: '', tipo: 'causa provável', causa: '', sub: '', texto: 'V1 de B' }] });
+      await f.fill('#cmTxt', 'V2 meu'); await f.click('#cmSave'); await f.waitForTimeout(300);
+      const t = await f.locator('#formConf').innerText(); assert.match(t, /Pessoa B Fictícia/, t); assert.doesNotMatch(t, /Pessoa C Fictícia/, t);
+      await f.evaluate(() => $('#mForm').classList.remove('on'));
+    });
+    await caso('causa e subcausa: "Usar o da outra estação" põe as duas no formulário', async () => {
+      const tree = await f.evaluate(() => parseCausas().filter(c => c.subs.length)); if (tree.length < 2) { await f.evaluate(() => { B.config.causas = 'Causa A Fictícia: sub A1; sub A2\nCausa B Fictícia: sub B1; sub B2'; }); }
+      const [c1, c2] = await f.evaluate(() => parseCausas().filter(c => c.subs.length).slice(0, 2));
+      const id = await cm(); await abreCm(id);
+      await outra('comments', id, { causa: c1.cat, sub: c1.subs[0], alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.selectOption('#cmCausa', c2.cat); await f.selectOption('#cmSub', c2.subs[0]); await f.click('#cmSave'); await f.waitForTimeout(300);
+      assert.match(await f.locator('#formConf').innerText(), /Causa \/ Subcausa/); await f.click('[data-cf-outro]');
+      assert.equal(await f.inputValue('#cmCausa'), c1.cat); assert.equal(await f.inputValue('#cmSub'), c1.subs[0]);
+      await f.click('#cmSave'); await f.waitForTimeout(300); const x = await item('comments', id); assert.equal(x.causa, c1.cat); assert.equal(x.sub, c1.subs[0]);
+    });
+    await caso('depois de um conflito, a outra estação exclui o comentário: some o painel de escolha', async () => {
+      const id = await cm(); await abreCm(id); await outra('comments', id, { texto: 'V1 de outra estação', alteradoPor: 'Outra Pessoa Fictícia' });
+      await f.fill('#cmTxt', 'V2 meu'); await f.click('#cmSave'); await f.waitForTimeout(300); assert.equal(await f.locator('#formConf').count(), 1);
+      await f.evaluate(id => { const n = JSON.parse(JSON.stringify(B)); n.comments = n.comments.filter(y => y.id !== id); B = fixBase(n); }, id);
+      await f.click('#cmSave'); await f.waitForTimeout(300); assert.equal(await f.locator('#formConf').count(), 0, 'o painel "Ficar com o meu / Usar o da outra estação" ficou na tela');
+      await f.evaluate(() => $('#mForm').classList.remove('on'));
+    });
+    await caso('ação concluída sem data: mudar outro campo grava e põe a data de hoje (como antes)', async () => {
+      const id = await ac({ status: 'concluída', conclusao: '' }); await abreAc(id); await f.fill('#acObs', 'obs nova'); await f.click('#acSave'); await f.waitForTimeout(300);
+      const x = await item('actions', id); assert.equal(x.obs, 'obs nova'); assert.equal(x.conclusao, await f.evaluate(() => todayISO()));
     });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));

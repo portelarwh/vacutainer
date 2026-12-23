@@ -69,7 +69,8 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       const dB = await mB(); assert.equal(marcas(dB), 'marca-B', 'a base da pasta B recebeu o backup da A: ' + marcas(dB));
       assert.equal(await f.evaluate(() => !!Store.S.dirty), false, 'ficou alteração pendente na pasta B');
       assert.ok(!marcas(await f.evaluate(() => Store.S.db)).includes('backup-de-A'), 'a tela da pasta B ficou com o backup da A');
-      const dA = await f.evaluate(() => __lerDe(__rawA)); if (/restaurado na pasta em que/.test(av)) assert.ok(marcas(dA).includes('marca-backup-de-A'), 'disse que restaurou na pasta A, mas não gravou: ' + marcas(dA));
+      assert.match(av, /restaurado na pasta em que o Restaurar começou/, 'não disse onde restaurou: ' + av);
+      const dA = await f.evaluate(() => __lerDe(__rawA)); assert.ok(marcas(dA).includes('marca-backup-de-A'), 'a pasta A não recebeu o backup: ' + marcas(dA));
     });
     await caso('sem troca de pasta, Restaurar restaura o backup na mesma pasta', async () => {
       await abreLista(); await A.p.waitForTimeout(1500); await abreLista(); await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; __av.length = 0; b.click(); return true; }, null, { timeout: 15000 }); await confirma();   // a lista é redesenhada quando a pasta volta

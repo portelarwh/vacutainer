@@ -21,6 +21,15 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
     const d = await f.evaluate(async () => JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text()));
     assert.ok((d.auditLog || []).some(a => a.id === 'marca-backup'), 'o backup não foi restaurado');
+    // juiz próprio do #399: com conflito de gravação aberto, Restaurar recusa (apagaria as alterações sem cópia e deixaria a tela incoerente)
+    const antes = await f.evaluate(async () => JSON.stringify((JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text())).auditLog.map(a => a.id)));
+    await f.evaluate(() => { Store.S.conflict = { externalVersion: 999, externalBy: 'Outra Pessoa Fictícia' }; __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow(); });
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 }); await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('#rsOk').waitFor({ timeout: 15000 }); await f.evaluate(() => document.querySelector('#rsOk').click());
+    await f.waitForFunction(() => __av.some(x => /conflito de gravação aberto/.test(x)) || __av.some(x => /restaurado/i.test(x)), null, { timeout: 20000 });
+    assert.match(await f.evaluate(() => __av.join(' | ')), /conflito de gravação aberto[\s\S]*Nada foi restaurado/);
+    assert.equal(await f.evaluate(async () => JSON.stringify((JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text())).auditLog.map(a => a.id))), antes, 'restaurou com conflito aberto');
+    await f.evaluate(() => { Store.S.conflict = null; });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     console.log('ok producao-restaura-info');
   }, ['A']);
