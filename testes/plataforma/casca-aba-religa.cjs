@@ -23,10 +23,11 @@ const M = [['perdas', 'Módulo Waste'], ['gel', 'Módulo Gestão de Gel'], ['par
         casca(a1, '', c, { religou: true }); await espera(); o.religou2 = atual();
         casca(a1, '', c); await espera(); o.volta = atual();
         casca('', '#aba=' + a1, c); await espera(); o.link = atual(); muda(a2); casca('', '#aba=' + a1, c, { religou: true }); await espera(); o.linkReligou = atual();
+        casca(a1, '', c); await espera(); casca(a1, '', c, { religou: true }); muda(a2); await espera(); o.meio = atual();   /* a pessoa troca de aba nos 40 ms entre o pedido da casca e a reposição */
         if (PAGE.id === 'portal') { const sec = () => App.tab + ':' + Cad.ui.sec; casca('cadastros', '', c); await espera(); o.sec = sec(); Cad.ui.sec = 'usuarios'; App.show('cad'); o.sec2 = sec(); casca('cadastros', '', c, { religou: true }); await espera(); o.secReligou = sec(); casca('cadastros', '', c); await espera(); o.secVolta = sec(); }
         return o; } finally { vacPagina.ir = casca; }
       });
-      try { assert.notEqual(r.saiu, r.posta, 'o módulo mudou de aba'); assert.equal(r.semSair, r.posta); assert.equal(r.religou, r.saiu, 'a conexão desfez a aba aberta no módulo'); assert.equal(r.religou2, r.saiu, 'a segunda conexão desfez a aba'); assert.equal(r.volta, r.posta, 'voltar ao módulo abre a aba da casca'); assert.equal(r.link, r.posta, 'o link abre a aba dele'); assert.equal(r.linkReligou, r.saiu, 'a conexão desfez a aba aberta depois de um link');
+      try { assert.notEqual(r.saiu, r.posta, 'o módulo mudou de aba'); assert.equal(r.semSair, r.posta); assert.equal(r.religou, r.saiu, 'a conexão desfez a aba aberta no módulo'); assert.equal(r.religou2, r.saiu, 'a segunda conexão desfez a aba'); assert.equal(r.volta, r.posta, 'voltar ao módulo abre a aba da casca'); assert.equal(r.link, r.posta, 'o link abre a aba dele'); assert.equal(r.linkReligou, r.saiu, 'a conexão desfez a aba aberta depois de um link'); assert.equal(r.meio, r.saiu, 'a conexão desfez a aba aberta no meio da reposição');
         if (r.sec) { assert.equal(r.sec, 'cad:inicio'); assert.equal(r.secReligou, 'cad:usuarios', 'a conexão desfez a seção da Administração'); assert.equal(r.secVolta, 'cad:inicio'); } console.log('ok ' + r.mod + ': ' + r.posta + ' → ' + r.saiu + ' fica depois da conexão'); }
       catch (e) { falhas.push(r.mod + ': ' + e.message.split('\n')[0] + ' ' + JSON.stringify(r)); }
     }
