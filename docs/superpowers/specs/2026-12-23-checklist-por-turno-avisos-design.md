@@ -119,7 +119,7 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 - A consulta usa uma chave só daquele aparelho, criada na inscrição. O token de gravação não vai para o service worker.
 - Inscrição por aparelho e pessoa, em `Checklist/avisos/`. Inscrição recusada pelo serviço (404 ou 410) é apagada. O receptor só aceita endereços dos serviços conhecidos (Google, Apple, Mozilla e Microsoft).
 - Os horários dependem de um acionador de tempo do Apps Script, a cada 10 min. O aviso pode atrasar até 10 min, mais o atraso do próprio serviço.
-- **Prova do ES256 (23/12/2026):** a assinatura em JavaScript puro funciona no Node, sem usar `crypto` nem `Buffer` (`scripts/receptor-es256.js`, teste `es256`). Falta provar no Apps Script real e em Android e iPhone. Se não passar, o envio muda de lugar e o desenho volta ao responsável.
+- **Prova do ES256 (23/12/2026):** a assinatura em JavaScript puro funciona no Node, sem usar `crypto` nem `Buffer` (`scripts/receptor-es256.js` e o teste `es256` entram com o Web Push). Falta provar no Apps Script real e em Android e iPhone. Se não passar, o envio muda de lugar e o desenho volta ao responsável.
 
 ### AVISO-MAN · atendimentos do turno para finalizar (proposta, ainda pode mudar)
 

@@ -213,7 +213,7 @@ assert.equal(D('2026-12-24T05:30', { contato: { em: '2026-12-23T14:00', fila: 2 
 
 ### Task 7: envio com VAPID
 
-**Files:** Modify `CELULAR/receptor-drive.gs`. Create `testes/plataforma/receptor-push.test.mjs`. Já prontos: `scripts/receptor-es256.js`, `testes/plataforma/es256.test.mjs`.
+**Files:** Modify `CELULAR/receptor-drive.gs`. Create `testes/plataforma/receptor-push.test.mjs`. Já prontos, fora da entrega do aviso dentro do app: `scripts/receptor-es256.js`, `testes/plataforma/es256.test.mjs`. Entram nesta tarefa.
 
 **Interfaces:**
 - Consumes `contratoES256() → {chaves, publica, assina, vapid}`; `vapid({aud, sub, agora, exp}, {privada, publica}) → 'vapid t=…, k=…'`.
