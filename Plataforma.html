@@ -66748,9 +66748,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
   /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
   avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push(h('Seu perfil não tem módulo no celular. Peça à Administração.'));
-    t=[...t,...this.outroNome(e).map(h),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>[...this.presos(m).map(h),...(this.conclui(m)?[`<button type="button" class="bt" data-con="${m}" aria-label="Abrir para concluir: ${NOMES[m]}">Abrir para concluir</button>`]:[])]),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc().map(h):[])]}catch(x){}
+    t=[...t,...this.outroNome(e).map(h),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>{const[P,O]=this.presos(m);return[...P.map(h),...(this.conclui(m)?[`<button type="button" class="bt" data-con="${m}" aria-label="Abrir para concluir: ${NOMES[m]}">Abrir para concluir</button>`]:[]),...O.map(h)]}),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc().map(h):[])]}catch(x){}
    return t.length?'<div class="aviso pfa" id="pfAviso">'+t.join('')+'</div>':''},
-  /* pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
+  /* devolve [avisos do que a pessoa resolve, avisos do que é de outra pessoa]; o botão fica entre os dois. pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
   presos(mod){const P=dadosPendItens(),e=this.eu(),A=this.abertos(mod),alheio=(k,x)=>A.some(a=>a.k===k&amp;&amp;a.x.id===x.id&amp;&amp;!this.meu(a,e)),fora=(L,p)=>L.filter(x=>!p.includes(x)&amp;&amp;!p.some(y=>y.id===x.id)),
     pend=mod==='op'?[['mt',P.mt,'turno','turnos'],['',P.alt,'turno apagado','turnos apagados']]:[['mm',P.mm,'atendimento','atendimentos'],['rt',P.rt,'rotina','rotinas']],
     tudo=mod==='op'?[['mt',this.regs('mt.turnos').filter(x=>!x.fechado&amp;&amp;Array.isArray(x.slots)),'turno','turnos']]:[['mm',fora(this.regs('mm.atend').filter(x=>this.emAberto(x)||!x.enviado),P.mm),'atendimento','atendimentos'],['rt',fora(this.regs('mm.rotinas').filter(x=>!x.enviado&amp;&amp;Array.isArray(x.linhas)&amp;&amp;x.linhas.length),P.rt),'rotina','rotinas']],
@@ -66759,7 +66759,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
      const s=n>1?'s':'',g=C.every(x=>x[1]==='rotina')?'a':'o',q='Há '+C.map(x=>bkPlural(...x)).join(' e ');
      if(onde==='no')return aberto?q+' abert'+g+s+' de '+NOMES[mod]+', já no Drive.':q+' de '+NOMES[mod]+' já no Drive. Para a plataforma, use Dados e envio.';
      return q+(aberto?' abert':' não enviad')+g+s+' de '+NOMES[mod]+'. '+(onde==='vai'?(n>1?(g==='a'?'Elas':'Eles')+' seguem':(g==='a'?'Ela':'Ele')+' segue')+' guardad'+g+s+' e '+(n>1?'vão':'vai')+' para o Drive.':(n>1?'Seguem':'Segue')+' guardad'+g+s+' neste celular.'+(aberto?'':' Use Dados e envio.'))};
-   return[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).concat(this.deQuem(mod,tudo.map(([k,L,...r])=>[L.filter(x=>alheio(k,x)).map(x=>A.find(a=>a.k===k&amp;&amp;a.x.id===x.id)),...r]).filter(x=>x[0].length))).filter(Boolean)},
+   return[[[pend,false,''],[pend,false,'vai'],[ab,true,''],[ab,true,'vai'],[pend,false,'no'],[ab,true,'no']].map(x=>diz(...x)).filter(Boolean),[this.deQuem(mod,tudo.map(([k,L,...r])=>[L.filter(x=>alheio(k,x)).map(x=>A.find(a=>a.k===k&amp;&amp;a.x.id===x.id)),...r]).filter(x=>x[0].length))].filter(Boolean)]},
   /* como concluir o que está aberto no módulo, do jeito que esta pessoa consegue; visto = texto para quem vê o módulo */
   caminho(m,visto){if(this.ve(m))return visto;if(this.conclui(m))return'no menu, toque em Abrir para concluir.';
    return this.abertos(m).every(a=>this.gente().some(x=>x.id===a.dono))?'quem lançou se identifica em Dados e envio › Trocar.':'peça a quem vê '+NOMES[m]+' no perfil.'},
