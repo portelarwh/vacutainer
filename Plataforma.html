@@ -8123,7 +8123,7 @@ const Sumiu={L:[],
    <ul style="margin:6px 0;max-height:170px;overflow:auto">${I.map(i=>`<li>${i.ac?'<b>Acesso</b> · ':''}${esc(i.t)} <span class="small muted">· ${esc(i.onde)} · ${esc(i.por||'?')} em ${fmtDT(i.em)}</span></li>`).join('')}${n>I.length?`<li class="muted">e mais ${n-I.length}</li>`:''}</ul><button class="b sm" id="sumiuOk">Entendi</button>`;
   $('#sumiuOk').onclick=()=>this.ok(ids)}};
 /* caixas do quadro "No celular" do perfil, com o nome da tela (ficha e janela de conflito) */
-const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['enviar','Envia checklist para o turno']];
+const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
 const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
@@ -8474,8 +8474,8 @@ const MT_APP={
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
-  /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto */
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),cad:vacCodigo.celular('cadastro'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
+  /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto; Entrega 5a · Cadastro (árvore e mapa, só consulta) também */
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   let h=t.slice(0,i+M.length)+seg(mods)+t.slice(i+M.length+4);
@@ -8493,9 +8493,9 @@ const MT_APP={
     módulos, igual à do app gerado; o Linha.html no celular lê as partes pela câmera e grava em mt.cfg e mm.cfg (o módulo usa a mais nova). */
  /* 3.2.79 · ADM da Gestão no Linha: IDs (texto) de quem é ADMIN ativo no cadastro; o celular liga o ADM só com um desses IDs */
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
- /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,enviar}, aditivo). Sem o campo, os
-    quatro módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
- celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
+ /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,cad,enviar}, aditivo; cad na Entrega 5a). Sem o campo, os
+    módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
+ celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),cad:v('cad'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
  /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
  /* perfil substituído (inativo, com substituidoPor): vale o código ativo no fim da cadeia; ciclo ou cadeia sem ativo fica como está. O cadastro da pessoa não muda */
  perfilAtual(D,c){const P=D.perfis||[],visto=new Set();let k=c;while(k&amp;&amp;!visto.has(k)){visto.add(k);const p=P.find(x=>x&amp;&amp;String(x.codigo)===k);if(!p)break;if(p.ativo!==false)return k;k=String(p.substituidoPor||'')}return c},
@@ -9391,8 +9391,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  /* 23/12/2026 · módulos do app Linha que o perfil vê (MT_APP.celPerfil); o campo só nasce quando alguém muda uma caixa (onInput) */
  celularEd(){const C=MT_APP.celPerfil(this.W),cx=(k,l)=>`<label class="ck" style="min-height:44px">${inpRaw('celular.'+k,'bool',C[k],this.edit)} ${l}</label>`;
   return`<div id="fCel"><h3 style="margin-top:14px">No celular</h3><p class="small">Módulos que este perfil vê no app Linha. Organiza a tela, não substitui senha.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.slice(0,4).map(x=>cx(...x)).join('')}</div>
-  <div style="border-top:1px solid var(--line)">${cx(...CEL_CAIXAS[4])}</div></div>`},
+  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.filter(x=>x[0]!=='enviar').map(x=>cx(...x)).join('')}</div>
+  <div style="border-top:1px solid var(--line)">${cx(...CEL_CAIXAS.find(x=>x[0]==='enviar'))}</div></div>`},
  /* 1.9.34 · Fase 5: layout padrão do perfil = cópia do arquivo de preferências de um usuário (00. Bases/Preferencias/<ID>.json, gravado pelo kit
     vacPrefs nas páginas). Vale para quem tem este perfil, no que a pessoa nunca mudou; "Restaurar meu layout" volta a ele. */
  layoutPerfil(){const e=this.edit,L=this.W.layout,us=(Cad.D.usuarios||[]).filter(u=>u.ativo!==false),n=L&amp;&amp;L.chaves?Object.keys(L.chaves).length:0;
@@ -9475,7 +9475,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   else if(k==='num'||k==='int'){v=el.value===''?null:(k==='int'?parseInt(el.value,10):parseFloat(el.value));if(v!=null&amp;&amp;!isFinite(v))v=null}
   else{v=el.value.trim();if(v==='')v=null}
   if(el.type==='color'){const s=el.parentElement.querySelector('[data-cor]');if(s)s.value=v}else if(el.dataset.cor&amp;&amp;/^#[0-9a-f]{6}$/i.test(v||'')){const s=el.parentElement.querySelector('input[type=color]');if(s)s.value=v}
-  if(this.t==='perfis'&amp;&amp;p.startsWith('celular.'))this.W.celular=MT_APP.celPerfil(this.W);   /* 1ª mudança: grava os cinco valores, não só o da caixa */
+  if(this.t==='perfis'&amp;&amp;p.startsWith('celular.'))this.W.celular=MT_APP.celPerfil(this.W);   /* 1ª mudança: grava todos os valores, não só o da caixa */
   pset(this.W,p,v);this.dirty=true;
   if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar}   /* o padrão de enviar vem do código */
   if(this.t==='paradas'&amp;&amp;!p.includes('.')){   /* 3.1.8 · PAR-MATRIZ: os campos conversam */
@@ -43833,8 +43833,8 @@ const AtMapa={
  raio(n){return Math.min(46,Math.max(14,12+6*Math.sqrt(Math.max(0,+n||0))))}
 };
 const MapaEnv={
- /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece */
- pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'),tem=new Set(E.map(e=>e.codigo)),L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String),niv:nivelDoPonto(p),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}));
+ /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece. A linha (tipo linha ou código LINHA, como no vacArvore) não vai na arv */
+ pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'),tem=new Set(E.map(e=>e.codigo)),L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String),niv:nivelDoPonto(p),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}));
   return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L,
    arv:E.map(e=>{const p=arv.pai(e.codigo);return{c:e.codigo,n:String(e.nome).slice(0,80),...(p&amp;&amp;tem.has(p)?{p}:{})}})}},
  async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
@@ -66268,6 +66268,66 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 </body>
 </html>
 </textarea>
+<!-- celular/cadastro -->
+<textarea data-vac-source="celular/cadastro" spellcheck="false"><!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060A3D">
+<title>Cadastro · Linha no celular</title>
+<!--
+  Cadastro (Entrega 5a da árvore de equipamentos, 23/12/2026; docs/superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md › Entrega 5): 5º módulo do Linha,
+  só consulta, em qualquer celular. Lê só o mapa já guardado pelo lançador (localStorage linha.mapa, limpo pelo mapaLimpo do celular/linha, venha do QR ou do
+  Drive) e a planta guardada (window.VAC_LINHA_PLANTA). Não grava em nenhum lugar e não manda nada a ninguém. Funciona sem internet.
+  Ausência nunca vira zero: sem mapa, "Os pontos do mapa ainda não chegaram…"; mapa sem arv (plataforma ou app do ADM antigos), "A árvore ainda não chegou";
+  arv vazia, "Nenhum equipamento cadastrado". A linha (código LINHA) não é equipamento, como no vacArvore da plataforma.
+-->
+<style>
+:root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--cad:#6A4C93;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--f)}
+main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:12px}
+.cab{background:linear-gradient(120deg,#060A3D,#6A4C93);color:#fff;border-bottom:3px solid #FF6E00;margin:0 calc(-1 * max(14px,env(safe-area-inset-left)));padding:calc(16px + env(safe-area-inset-top)) 16px 14px;display:grid;gap:2px}
+.cab h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.02em;overflow-wrap:anywhere}.cab p{margin:0;font-size:13.5px;opacity:.92;overflow-wrap:anywhere}
+.vazio{padding:16px;border-radius:var(--r);border:1px dashed #9db3ca;background:var(--sf);text-align:center;color:var(--mut)}
+.vazio b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.rod{text-align:center;color:var(--mut);font-size:12.5px}
+:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}
+</style>
+<script>/* segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
+(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
+ const m=v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto');let es=m==='escuro';if(m==='auto'){try{es=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}}
+ document.documentElement.dataset.tema=es?'escuro':'claro'};ap();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',ap)}catch(e){}})();</script>
+</head>
+<body>
+<main id="k"></main>
+<script>
+(function(){
+ const VERSAO='2.48.0',el=document.getElementById('k');
+ const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
+ const p2=n=>String(n).padStart(2,'0'),dia=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()};
+ /* o mapa guardado, como o lançador o deixou (mapaLimpo): só leitura; conteúdo ruim conta como não guardado */
+ const cadMapa=()=>{try{const m=JSON.parse(localStorage.getItem('linha.mapa')||'null');return m&amp;&amp;typeof m==='object'&amp;&amp;Array.isArray(m.pontos)?m:null}catch(e){return null}};
+ /* equipamentos da árvore enviada; null = a árvore não chegou (diferente de lista vazia). A linha (LINHA) fica de fora, como no vacArvore */
+ const cadEquip=m=>Array.isArray(m&amp;&amp;m.arv)?m.arv.filter(e=>e&amp;&amp;e.c&amp;&amp;String(e.c)!=='LINHA'):null;
+ const plural=(n,u,p)=>n+' '+(n===1?u:p);
+ function inicio(){const m=cadMapa(),E=cadEquip(m);
+  const sub=!m?'Árvore de equipamentos e mapa da linha':['Mapa de '+(dia(m.geradoEm)||'data não informada'),E?(E.length?plural(E.length,'equipamento','equipamentos'):'nenhum equipamento'):''].filter(Boolean).join(' · ');
+  const corpo=!m?'<div class="vazio" id="cadVazio"><b>Sem mapa neste celular</b>Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.</div>'
+   :!E?'<div class="vazio" id="cadSemArv"><b>Sem árvore neste mapa</b>A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</div>'
+   :!E.length?'<div class="vazio" id="cadNenhum"><b>Árvore vazia</b>Nenhum equipamento cadastrado no mapa enviado.</div>'
+   :`<dl class="kv" id="cadResumo"><dt>Equipamentos</dt><dd>${E.length}</dd><dt>Pontos no mapa</dt><dd>${m.pontos.length}</dd></dl>`;
+  el.innerHTML=`<header class="cab" id="cadCab"><h1>Cadastro · só consulta</h1><p>${esc(sub)}</p></header>${corpo}<p class="rod">Cadastro ${VERSAO} · só leitura · os dados ficam neste celular</p>`}
+ const tela=()=>inicio();
+ addEventListener('hashchange',tela);
+ tela();
+})();
+</script>
+</body>
+</html>
+</textarea>
 <!-- celular/linha -->
 <textarea data-vac-source="celular/linha" spellcheck="false"><!doctype html>
 <html lang="pt-BR">
@@ -66331,7 +66391,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .mod.op i{background:var(--ac)}.mod.man i{background:var(--man)}
 .mod b{display:block;font-size:20px}.mod span{display:block;color:var(--mut);font-size:14px;margin-top:2px}
 /* 2.17.0 · menu B ajustada: um módulo por linha, faixa de cor à esquerda, seta à direita */
-.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod.chk{border-left-color:#0B7285}.mod.chk i{background:#0B7285;color:#fff}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
+.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod.chk{border-left-color:#0B7285}.mod.chk i{background:#0B7285;color:#fff}.mods2 .mod.cad{border-left-color:#6A4C93}.mod.cad i{background:#6A4C93;color:#fff}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
 .mods2 .mod::after,#dia::after,#dados::after{content:"›";font-size:26px;color:var(--mut);padding-left:4px}#vl #dia,#vl #dados{grid-template-columns:44px 1fr auto}.mod:disabled::after{content:""}
 .mod svg.kpi{width:38px;height:38px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 2px -6px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--ln)}
@@ -66405,6 +66465,13 @@ h1{margin:0;font-size:24px;font-weight:800}
 #vl:has(>.mods2) .aviso{padding:5px 10px;font-size:13px;line-height:1.25}
 /* um aviso em tela baixa (Drive ou fila): o espaço entre os blocos encolhe para caber sem rolar; com dois ou mais pode rolar */
 @media (max-height:720px){#vl:has(>.mods2):has(>.aviso:not([hidden])){gap:4px}#vl:has(>.mods2):has(>.aviso:not([hidden])) .mods2{gap:5px}}
+/* Entrega 5a · com o Cadastro (até 5 módulos) as linhas ficam mais baixas e o menu continua sem rolagem; alvo ≥ 48 px */
+#vl:has(>.mods2) .mods2:has(>.mod.cad){gap:clamp(4px,.8dvh,10px)}
+#vl:has(>.mods2) .mods2:has(>.mod.cad) .mod{min-height:clamp(48px,calc(16dvh - 56px),84px);padding:clamp(3px,.8dvh,12px) 12px;column-gap:10px;grid-template-columns:clamp(40px,5.6dvh,54px) 1fr auto}
+#vl:has(>.mods2) .mods2:has(>.mod.cad) .mod i{width:clamp(40px,5.6dvh,54px);height:clamp(40px,5.6dvh,54px);font-size:clamp(20px,2.8dvh,26px)}
+#vl:has(>.mods2) .mods2:has(>.mod.cad) .mod b{font-size:clamp(16px,2.2dvh,19px);line-height:1.15}
+#vl:has(>.mods2) .mods2:has(>.mod.cad) .mod span{font-size:13px;line-height:1.2}
+#vl:has(>.mods2) .mods2:has(>.mod.cad) .mod::after{font-size:22px;padding-left:0}
 .vinfo{margin:0;display:grid;gap:0;border:1px solid var(--ln);border-radius:12px}
 .vinfo>div{display:grid;grid-template-columns:minmax(0,11em) 1fr;gap:10px;padding:10px 12px;border-top:1px solid var(--ln);font-size:14px}.vinfo>div:first-child{border-top:0}
 .vinfo dt{color:var(--mut);font-weight:600}.vinfo dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -66502,7 +66569,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
      pon(tt.firstChild,h1?[...h1.childNodes].filter(n=>n!==sb).map(n=>n.textContent).join('').trim():'');pon(tt.lastChild,sb?sb.textContent.trim():'');
      cf.hidden=!a;if(a&amp;&amp;cf.getAttribute('href')!==a.getAttribute('href'))cf.setAttribute('href',a.getAttribute('href'))};
    const app=document.getElementById('app');if(app)new MutationObserver(sinc).observe(app,{childList:true});sinc()}};
- const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários'};
+ const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários',cad:'Cadastro'};
  function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
    ir(m){if(M[m]&amp;&amp;!PERF.acessa(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
@@ -67565,6 +67632,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  /* 2.40.8 · cor do estado no menu: âmbar = pendente; vermelho = atrasado ou de ontem ("feche"); verde = Indicadores e Checklist com dados */
  const stCor=t=>/feche|atrasad/.test(t)?'c':'w';
  const stChk=()=>{const P=MD.oficial();return P?'Modelos v'+P.rev+' · '+P.cil.itens.filter(i=>i.ativo!==false).length+' perguntas':''};
+ /* Entrega 5a · Cadastro: o que chegou no mapa (linha.mapa). Sem arv = árvore ainda não chegou (nunca "0"); arv vazia = nenhum equipamento. A linha (LINHA) não conta */
+ const stCad=()=>{const m=lerLS('linha.mapa',null);if(!m||!Array.isArray(m.pontos))return'';if(!Array.isArray(m.arv))return'Árvore ainda não chegou';const n=m.arv.filter(e=>e&amp;&amp;e.c&amp;&amp;String(e.c)!=='LINHA').length;return'Árvore e mapa · '+(n?n+(n>1?' equipamentos':' equipamento'):'nenhum equipamento cadastrado')};
+ const btCad=()=>{const t=stCad();return'<button class="mod cad" data-m="cad"><i>'+ARV+'</i><div><b>Cadastro</b><span'+(t?' class="px '+(/não chegou/.test(t)?'w':'k')+'"':'')+'>'+esc(t||'Receba o mapa da plataforma')+'</span></div></button>'};
+ const ARV='<svg class="kpi" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="4" width="8" height="6" rx="1.5"/><rect x="4" y="22" width="8" height="6" rx="1.5"/><rect x="20" y="22" width="8" height="6" rx="1.5"/><path d="M16 10v6M8 22v-6h16v6"/></svg>';
  const stGes=()=>{const a=lerLS('linha.gestao.at',null);return a&amp;&amp;a.em?'Atualizado '+br(a.em).slice(0,5)+' · '+(a.origem==='drive'?'Drive':'QR'):''};
  /* CEL-09 (QA 21/12/2026): Manutenção com chave de boca (SVG na cor do ícone); ⚙ fica só para ajustes */
  const CHAVE='<svg viewBox="0 0 24 24" class="kpi" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7.5a4.5 4.5 0 0 1-6 4.2L7.2 18.5a1.8 1.8 0 0 1-2.6-2.6l6.8-6.8A4.5 4.5 0 0 1 16.5 3l-2.5 2.5.5 3 3 .5z"/></svg>';
@@ -67574,7 +67645,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     linha.gente; linha.eu é o ID de quem usa este celular e linha.eu.depois='1' diz que a pessoa escolheu Agora não. Sem gente, sem pessoa ou com perfil fora
     do cadastro, os quatro módulos aparecem. Quem usa também assina: ao confirmar, os registros novos saem em nome dela (mt.operador, mm.tec). Só organiza a tela, não é trava de segurança. linha.gente nunca vai ao Drive nem a relatório; só a transmissão
     do cadastro entre celulares a leva. */
- const PERF={K:'linha.gente',MODS:['op','man','ges','chk'],
+ const PERF={K:'linha.gente',MODS:['op','man','ges','chk','cad'],TRAB:['op','man','ges','chk'],   /* Entrega 5a: o Cadastro (só consulta) não conta para abrir direto nem para "Seu perfil não tem módulo" */
   sa:s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),
   limpa(o,em,rev){o=o&amp;&amp;typeof o==='object'?o:{};const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
    return{geradoEm:s(em),...(rev!=null&amp;&amp;rev!==''&amp;&amp;isFinite(rev)?{cadRev:+rev}:{}),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
@@ -67593,9 +67664,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   ve(m){const e=this.eu();return!(e&amp;&amp;e.perfil)||e.perfil.celular[m]!==false},
   envia(){const e=this.eu();return!!(e&amp;&amp;e.perfil)&amp;&amp;e.perfil.celular.enviar===true},
   deve(){return!!this.gente().length&amp;&amp;!this.eu()&amp;&amp;ls.get('linha.eu.depois')!=='1'},
-  visiveis(){return this.MODS.filter(k=>M[k]&amp;&amp;this.ve(k))},
+  visiveis(L=this.MODS){return L.filter(k=>M[k]&amp;&amp;this.ve(k))},
   /* o único módulo do perfil: abre direto uma vez por abertura do app (abrir() marca linha.aberto) */
-  so(){let ja='';try{ja=sessionStorage.getItem('linha.aberto')}catch(e){}const v=this.eu()&amp;&amp;!ja?this.visiveis():[];return v.length===1?v[0]:''},
+  so(){let ja='';try{ja=sessionStorage.getItem('linha.aberto')}catch(e){}const v=this.eu()&amp;&amp;!ja?this.visiveis(this.TRAB):[];return v.length===1?v[0]:''},
   /* configuração que o módulo usa: a recebida ou a embutida nele, a mesma escolha que ele faz ao abrir */
   emb:{},cfgDe(m){if(!(m in this.emb)){this.emb[m]=null;try{this.emb[m]=JSON.parse(M[m].split('/*CFG*/')[1])}catch(e){}}const l=lerLS(m==='op'?'mt.cfg':'mm.cfg',null),e=this.emb[m];return(e&amp;&amp;(!l||(l.rev||0)<(e.rev||0))?e:l)||{}},
   nTurno(t){if(!t)return'';const L=this.cfgDe('op').turnos;return String(((Array.isArray(L)?L:[]).find(x=>x&amp;&amp;String(x.c)===t)||{}).n||t)},
@@ -67676,7 +67747,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   nPerfil(g){return(this.base().perfis.find(x=>x.c===g.p)||{}).n||'Perfil não encontrado'},
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
   /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
-  avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.MODS.some(k=>M[k])&amp;&amp;!this.visiveis().length)t.push(h('Seu perfil não tem módulo no celular. Peça à Administração.'));
+  avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.TRAB.some(k=>M[k])&amp;&amp;!this.visiveis(this.TRAB).length)t.push(h('Seu perfil não tem módulo no celular. Peça à Administração.'));
     t=[...t,...this.outroNome(e).map(h),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>{const[P,O]=this.presos(m);return[...P.map(h),...(this.conclui(m)?[`<button type="button" class="bt" data-con="${m}" aria-label="Abrir para concluir: ${NOMES[m]}">Abrir para concluir</button>`]:semCadDe(m)&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))?[h('Para concluir, '+this.CAD)]:[]),...O.map(h)]}),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc().map(h):[])]}catch(x){}
    return t.length?'<div class="aviso pfa" id="pfAviso">'+t.join('')+'</div>':''},
   /* devolve [avisos do que a pessoa resolve, avisos do que é de outra pessoa]; o botão fica entre os dois. pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */
@@ -67786,7 +67857,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    <div class="mods2">${M.op&amp;&amp;PERF.ve('op')?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man&amp;&amp;PERF.ve('man')?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>'+CHAVE+'</i><div><b>Manutenção</b><span'+(stMan()?' class="px '+stCor(stMan())+'"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
    ${M.ges&amp;&amp;PERF.ve('ges')?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px k"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}
-   ${M.chk&amp;&amp;PERF.ve('chk')?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px k"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}</div>
+   ${M.chk&amp;&amp;PERF.ve('chk')?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px k"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}
+   ${M.cad&amp;&amp;PERF.ve('cad')?btCad():''}</div>
    ${lerDia()||ok?'<div class="sep" role="separator">Dia e dados</div>':''}
    ${lerDia()?`<button class="mod c" id="dia"><i style="background:var(--ac)">☀</i><div><b>Dia ${esc(br(lerDia().dia))}</b><span>Plano, ordens, ações e ontem</span></div></button>`:''}
    ${ok?`<button class="mod c" id="dados" aria-haspopup="dialog"><i style="background:var(--ok)">☁</i><div><b>Dados e envio${pend?`<span class="dbad" aria-label="${pend} pendente${pend>1?'s':''}">${pend}</span>`:''}</b><span>${esc(dadosResumo())}</span></div></button>
@@ -70772,8 +70844,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.5",
-      "sha256": "77c176de148b4db16ce45fee94df08054e76b0d89258df1e13bec48c2a91fe20",
-      "bytes": 1681283
+      "sha256": "1149307d6149ac4f2d33f26aac2d6ec8b8a992d8563008b4ebe139a9e04d6824",
+      "bytes": 1681377
     },
     {
       "id": "projetos",
@@ -70786,14 +70858,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.26",
-      "sha256": "3c67e7cb4f277ed27f5b1e8c53253659908c0978aba0df1b11c24e6327cc4928",
-      "bytes": 1793085
+      "sha256": "dd13bf83c2bc5caa2116e6c642d3acc219326b46f23ea244ce3af7da4477e8ef",
+      "bytes": 1793279
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ab518a95257ca37bdeec784147c832dcc11f4997a8cca4d67f82a4fa9d4dc711",
+  "enginesSha256": "401d3bc8afb8d53d8d5c4cc1c468a4044d40f623c06c08016ff6ad3b21cb1149",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

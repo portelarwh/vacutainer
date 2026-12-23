@@ -6,7 +6,7 @@
 // Semente fixa (SEMENTE=<n> troca), relógio fixo, sem espera por tempo fixo, sem internet. Exclusivamente dados fictícios.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), ok = m => console.log('ok ' + m);
-const SEMENTE = +(process.env.SEMENTE || 20261223), DIA = '2026-11-20', URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', MODS = ['op', 'man', 'ges', 'chk'];
+const SEMENTE = +(process.env.SEMENTE || 20261223), DIA = '2026-11-20', URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', TRAB = ['op', 'man', 'ges', 'chk'], MODS = [...TRAB, 'cad'];   // o Cadastro (Entrega 5a) aparece sem o campo e não conta para abrir direto nem para o aviso
 let z = SEMENTE >>> 0; const rnd = () => { z = (z + 0x6D2B79F5) >>> 0; let t = z; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const um = L => L[Math.floor(rnd() * L.length)], embaralha = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
 
@@ -22,7 +22,7 @@ const C3 = clone(C2); C3.rev = 63; U(C3, '0805').ativo = true; P(C3, 'QUAL').ati
 const CADS = [C0, C1, C2, C3];
 // o esperado, direto do cadastro
 const esperado = e => { const C = CADS[e.cad], u = C.usuarios.find(x => x.ativo && x.codigo === e.eu), p = u && C.perfis.find(x => x.ativo && x.codigo === u.perfil), c = p && (p.celular || { ...cel(true, true, true, true), enviar: ['LIDER', 'SUP', 'ADMIN'].includes(p.codigo) });
-  return { pergunta: !u && !e.depois, u: u || null, p: p || null, mods: c ? MODS.filter(k => c[k]) : MODS, envia: !!(c && c.enviar) }; };
+  return { pergunta: !u && !e.depois, u: u || null, p: p || null, mods: c ? MODS.filter(k => c[k] !== false) : MODS, trab: c ? TRAB.filter(k => c[k]) : TRAB, envia: !!(c && c.enviar) }; };
 
 (async () => {
   let app = ''; const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/Linha') ? app : html); });
@@ -49,13 +49,13 @@ const esperado = e => { const C = CADS[e.cad], u = C.usuarios.find(x => x.ativo 
     // confere a tela com o esperado; `direto`: o app acabou de abrir, então o perfil de um módulo só entra nele
     const confere = async (e, direto) => { const x = esperado(e), m = e.m, q = nome(e);
       if (x.pergunta) { await m.locator('#pfBusca').waitFor(); assert.equal(await m.locator('#pfLista [data-pf]').count(), CADS[e.cad].usuarios.filter(u => u.ativo).length, q + ': lista só os ativos'); return; }
-      if (direto && x.u && x.mods.length === 1) { await m.locator('#vacHome').waitFor(); assert.equal(await m.evaluate(() => VAC_LINHA.modulo), x.mods[0], q + ': abre direto o único módulo'); await m.locator('#vacHome').click(); vistos.direto++; }
+      if (direto && x.u && x.trab.length === 1) { await m.locator('#vacHome').waitFor(); assert.equal(await m.evaluate(() => VAC_LINHA.modulo), x.trab[0], q + ': abre direto o único módulo'); await m.locator('#vacHome').click(); vistos.direto++; }
       await m.locator('.mods2').waitFor({ state: 'attached' });
       assert.deepEqual(await m.locator('[data-m]').evaluateAll(L => L.map(b => b.dataset.m)), x.mods, q + ': módulos');
       assert.equal(await m.evaluate(() => VAC_PERF.envia()), x.envia, q + ': envia checklist');
       const sub = await m.locator('.cab .sub').innerText();
       if (x.u) assert.ok(sub.startsWith(`${x.u.nome} · ${x.p ? x.p.nome : 'Perfil não encontrado'}`), q + ': ' + sub); else assert.equal(sub, 'Escolha o módulo', q);
-      if (x.u && !x.p) vistos.perfilInativo++; if (!x.mods.length) { assert.match(await m.locator('#pfAviso').innerText(), /não tem módulo no celular/); vistos.semModulo++; }
+      if (x.u && !x.p) vistos.perfilInativo++; if (!x.trab.length) { assert.match(await m.locator('#pfAviso').innerText(), /não tem módulo no celular/); vistos.semModulo++; }
       await m.locator('#dados').waitFor(); };   // Dados e envio sempre acessível
     const escolhe = async (e, id) => { const u = U(CADS[e.cad], id), iguais = CADS[e.cad].usuarios.filter(x => x.ativo && x.nome === u.nome).length;
       await e.m.fill('#pfBusca', u.nome); assert.equal(await e.m.locator('#pfLista [data-pf]').count(), iguais, 'busca por nome: ' + u.nome); if (iguais > 1) vistos.homonimo++;

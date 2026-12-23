@@ -6,7 +6,7 @@
 // Página gerada pela Administração, dados fictícios, relógio fixo, sem internet. CAPTURAS=<pasta> grava o aviso em claro e escuro.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), DIA = '2026-11-20', ONTEM = '2026-11-19', CAP = process.env.CAPTURAS || '';
-const cel = (op, man, ges, chk) => ({ op, man, ges, chk, enviar: false }), u = (codigo, nome, perfil) => ({ codigo, nome, perfil, turno: 'T1', email: codigo + '@ficticio.teste', ativo: true });
+const cel = (op, man, ges, chk) => ({ op, man, ges, chk, cad: false, enviar: false }),   /* Cadastro (Entrega 5a) escondido nestes perfis */ u = (codigo, nome, perfil) => ({ codigo, nome, perfil, turno: 'T1', email: codigo + '@ficticio.teste', ativo: true });
 const PERFIS = [{ codigo: 'OPER2', nome: 'Operador II', celular: cel(false, false, true, true), ativo: true }, { codigo: 'OPER', nome: 'Operador', celular: cel(true, false, false, true), ativo: true }, { codigo: 'LIDER', nome: 'Líder', ativo: true }];
 const PESSOAS = [u('0701', 'Bia Fictícia', 'OPER2'), u('0702', 'Átila Fictício', 'OPER'), u('0703', 'Lia Fictícia', 'LIDER')];
 const TURNO = (id, dono, x = {}) => ({ id, data: ONTEM, turno: 'T1', operador: dono ? 'Nome ' + dono : 'Ana', operadorId: dono, cat: 'C1', lote: 'L1', op: '', fechado: false, slots: [{ de: '06:00', ate: '07:00', real: 40, par: [] }], scrapModo: 'total', scrapTotal: 0, scrapMaq: {}, gel: { itens: {} }, obs: '', ...x });

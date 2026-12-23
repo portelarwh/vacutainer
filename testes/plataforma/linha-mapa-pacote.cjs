@@ -54,7 +54,7 @@ const ok = m => console.log('ok ' + m);
       const novos = [['EQ01'], ['EQ02', 'EQ01'], ['EQ03', 'EQ02'], ['EQ90', '', false], ['EQ91', 'EQ90'], ['EQ99'], ['EQ100']];
       c.equipamentos = c.equipamentos.filter(e => e.codigo !== 'LINHA' && !novos.some(n => n[0] === e.codigo)).concat(
         novos.map(([codigo, pai, ativo]) => ({ codigo, nome: codigo === 'EQ99' ? 'N'.repeat(120) : 'Fictício ' + codigo, tipo: 'equipamento', ativo: ativo !== false, ...(pai ? { pai } : {}) })),
-        { codigo: 'LINHA', nome: 'Linha fictícia', tipo: 'linha', ativo: true });
+        { codigo: 'LINHA', nome: 'Linha fictícia sem tipo', ativo: true }, { codigo: 'LN-B', nome: 'Outra linha fictícia', tipo: 'linha', ativo: true });   // a linha sai pelo código (como no vacArvore) e pelo tipo
       vacDemo.salvar('cad', c);
       for (const id of ['9', '7', '10']) await Store.commit({ k: 'ponto', it: { id, equipamentos: [] } });
       for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ03', '10']]) await Store.commit({ k: 'vinculo', cod, ponto, base: [] });
@@ -69,7 +69,7 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(no('EQ02'), { c: 'EQ02', n: 'Fictício EQ02', p: 'EQ01' });
     assert.deepEqual(no('EQ03'), { c: 'EQ03', n: 'Fictício EQ03', p: 'EQ02' });
     for (const e of A.arv) for (const v of Object.values(e)) assert.equal(typeof v, 'string', 'c, n e p são texto');
-    assert.equal(no('LINHA'), undefined, 'a linha fica de fora');
+    assert.equal(no('LINHA'), undefined, 'a linha (código LINHA) fica de fora'); assert.equal(no('LN-B'), undefined, 'a linha (tipo linha) fica de fora');
     assert.equal(no('EQ90'), undefined, 'desativado fica de fora');
     assert.deepEqual(no('EQ91'), { c: 'EQ91', n: 'Fictício EQ91' }, 'filho de pai desativado vem sem p');
     assert.equal(no('EQ99').n, 'N'.repeat(80), 'nome cortado em 80');
