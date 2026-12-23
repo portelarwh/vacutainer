@@ -41,7 +41,7 @@ const conferirTudo = (doc, porId) => { for (const g of R.podeConferir(doc, porId
 const concluir = (porId, x = {}) => ev('concluir', porId, { linhaToda: false, ...x });
 
 test('bloco compila sem DOM e expõe só o contrato', () => {
-  assert.deepEqual(Object.keys(R), ['VERSAO', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas']);
+  assert.deepEqual(Object.keys(R), ['VERSAO', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar']);
   assert.equal(R.VERSAO, 1);
   assert.doesNotMatch(fonte, /structuredClone|\bimport\b|Date\.now|Math\.random|\bfetch\b|document\.|localStorage/);
 });
@@ -216,20 +216,26 @@ test('mudancas traz só o que entrou depois, e juntar por id refaz o documento',
   for (const e of [resp('P1', 'MET-02', 'ok'), ev('grupo', 'P2', { grupo: 'g1' }), resp('P2', 'SEG-01', 'ok')]) d = certo(d, e);
   const m = puro(R.mudancas(d, v1 + 1)); assert.equal(m.rev, d.rev); assert.equal(m.respostas.length, 1); assert.equal(m.grupos.length, 1); assert.equal(m.lista.length, 0); assert.equal(puro(R.mudancas(d, d.rev)).respostas.length, 0);
   d = certo(d, ev('editar', 'L1', { base: d.rev, tirar: ['MET-01'], incluir: { itens: [CAT.find(i => i.id === 'KAL-01')] } }));
-  const junta = (doc, m) => { const n = { ...doc }; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v) || k === 'pessoas') { n[k] = v; continue; } const M = new Map(doc[k].map(x => [x.id, x])); for (const x of v) M.set(x.id, x); n[k] = [...M.values()]; } const fora = n.tiradas.map(t => t.item); n.lista = n.lista.filter(i => !fora.includes(i.id)); return n; };
-  assert.deepEqual(junta(local, puro(R.mudancas(d, v1))), puro(d));
+  assert.deepEqual(puro(R.juntar(local, puro(R.mudancas(d, v1)))), puro(d));
 });
 
 test('300 ordens de chegada: nada se perde, e repetir tudo não muda nada', () => {
-  let s = 20261223; const al = k => { s = (s * 1103515245 + 12345) % 2147483648; return s % k; };
+  let s = 20261223, recusas = 0, velhas = 0; const al = k => { s = (s * 1103515245 + 12345) % 2147483648; return s % k; };
   for (let v = 0; v < 300; v++) {
-    const E = []; for (const p of ['P1', 'P2', 'P3']) for (let k = 1; k <= 3; k++) E.push(resp(p, ['MET-02', 'SEG-01'][al(2)], ['ok', 'nok', 'na'][al(3)], { seq: k, obs: 'nota' }));
+    const E = []; for (const p of ['P1', 'P2', 'P3']) for (let k = 1; k <= 3; k++) { const v = ['ok', 'nok', 'na'][al(3)]; E.push(resp(p, ['MET-02', 'SEG-01'][al(2)], v, { seq: k, obs: v === 'nok' || al(2) ? 'nota' : '' })); }
     for (let k = E.length - 1; k > 0; k--) { const j = al(k + 1);[E[k], E[j]] = [E[j], E[k]]; }
-    let d = novo(); for (const e of E) d = certo(d, e); assert.equal(d.respostas.length, E.length); assert.equal(new Set(d.respostas.map(r => r.r)).size, E.length);
-    const S = R.situacao(d); for (const i of ['MET-02', 'SEG-01']) { const V = ['P1', 'P2', 'P3'].map(p => E.filter(e => e.porId === p && e.item === i).sort((a, b) => b.seq - a.seq)[0]).filter(Boolean).map(e => e.v);
-      const quer = !V.length ? 'falta' : new Set(V).size > 1 ? 'divergente' : V[0]; assert.equal(S.porItem[i], quer); if (E.some(e => e.item === i && e.v === 'nok')) assert.ok(V.includes('nok') || S.eraNok.includes(i), 'NOK visível'); }
-    const rev = d.rev; for (const e of E) { const r = passo(d, e); assert.equal(r.mudou, false); d = r.doc; } assert.equal(d.rev, rev);
+    let d = novo(); const A = [];
+    for (const e of E) {
+      const meus = A.filter(a => a.porId === e.porId && a.item === e.item), velha = meus.some(a => a.seq > e.seq), vale = [...meus].sort((a, b) => b.seq - a.seq)[0];
+      if (vale && !velha && vale.v === 'nok' && e.v !== 'nok' && !e.obs) { nega(d, e, 'obs'); recusas++; continue; }
+      if (velha) velhas++; d = certo(d, e); A.push(e);
+    }
+    assert.equal(d.respostas.length, A.length); assert.equal(new Set(d.respostas.map(r => r.r)).size, A.length);
+    const S = R.situacao(d); for (const i of ['MET-02', 'SEG-01']) { const V = ['P1', 'P2', 'P3'].map(p => A.filter(e => e.porId === p && e.item === i).sort((a, b) => b.seq - a.seq)[0]).filter(Boolean).map(e => e.v);
+      const quer = !V.length ? 'falta' : new Set(V).size > 1 ? 'divergente' : V[0]; assert.equal(S.porItem[i], quer); if (A.some(e => e.item === i && e.v === 'nok')) assert.ok(V.includes('nok') || S.eraNok.includes(i), 'NOK visível'); }
+    const rev = d.rev; for (const e of A) { const r = passo(d, e); assert.equal(r.mudou, false); assert.equal(r.resultado.ok, true); d = r.doc; } assert.equal(d.rev, rev);
   }
+  assert.ok(recusas > 20 && velhas > 50, 'a prova não é vazia');
 });
 
 test('editar: recolocar, center line órfã, reabrir o preenchimento e base inativa no catálogo', () => {
@@ -258,4 +264,59 @@ test('totais exclusivos somam o número de perguntas em qualquer mistura', () =>
     for (let k = 0; k < 25; k++) { d = certo(d, resp('P' + (1 + al(3)), L[al(L.length)], ['ok', 'nok', 'na'][al(3)], { obs: 'nota', valor: String(5 + al(2)) })); if (al(4) === 0) { const V = R.vigentes(d), i = L.find(i => V[i].sit === 'divergente'); if (i) d = certo(d, ev('resolver', 'L1', { item: i, v: 'ok', obs: 'visto', valor: '6', vistos: puro(V[i].vistos) })); } }
     const S = R.situacao(d), t = S.totais; assert.equal(t.ok + t.nok + t.na + t.falta + t.divergente + t.valor, L.length + 1); assert.equal(t.abertas, Object.values(S.porItem).filter(x => x === 'divergente').length); assert.ok(t.nok >= Object.values(S.porItem).filter(x => x === 'nok').length);
   }
+});
+
+test('I1: resposta velha do mesmo aparelho entra no histórico sem pedir observação; de outro aparelho, pede', () => {
+  let d = certo(novo(), resp('P1', 'MET-02', 'nok', { seq: 9002 })); d = certo(d, resp('P1', 'MET-02', 'ok', { seq: 9001 }));
+  assert.equal(sit(d, 'MET-02'), 'nok'); assert.equal(d.respostas.length, 2); assert.equal(d.respostas[1].eraNok, undefined, 'a velha não troca nada');
+  nega(d, resp('P1', 'MET-02', 'ok', { aparelho: 'outro', seq: 1 }), 'obs'); nega(d, resp('P1', 'MET-02', 'ok', { seq: 9003 }), 'obs');
+});
+
+test('I2: entrada torta é recusada como invalido e aplicar nunca lança', () => {
+  const d = novo(), e = resp('P1', 'MET-02', 'ok'), mal = { toString: 1, valueOf: 1 };
+  for (const x of [{ id: 5 }, { id: ' ev-x ' }, { id: ['ev-x'] }, { acao: ' responder ' }, { acao: ['responder'] }, { porId: ' P1' }, { porId: 7 }, { porId: ['P1'] }, { id: mal }, { porId: mal }]) nega(d, { ...e, ...x }, 'invalido');
+  const espaco = { ...e, id: 'ev-espaco', item: ' MET-02' }, a = passo(d, espaco); assert.equal(a.resultado.ok, true); assert.equal(passo(a.doc, espaco).resultado.repetido, true, 'item com espaço repetido');
+  for (const ruim of [{}, { ...puro(d), respostas: undefined }, { ...puro(d), grupos: [null] }, { ...puro(d), pessoas: 'P1' }, { ...puro(d), rev: 'x' }, { ...puro(d), grupos: [{ id: 'g1' }] }, { ...puro(d), resolvidas: [{ id: 'z', item: 'MET-02' }] }, { ...puro(d), conferencias: [{ id: 'z' }] }]) assert.equal(passo(ruim, e).resultado.erro, 'invalido');
+  assert.equal(passo(d, e, { gente: [null, 3, { id: null }, ...GENTE] }).resultado.ok, true);
+  const lixo = [null, undefined, 0, -1, NaN, Infinity, 1e300, true, [], {}, '', ' ', '__proto__', 'constructor', [null], [mal], mal, { a: mal }, JSON.parse('{"__proto__":{"x":1}}')], cheio = certo(certo(d, resp('P1', 'GMP-01', 'ok')), resp('P2', 'GMP-01', 'nok'));
+  const bases = [resp('P1', 'MET-02', 'ok'), ev('grupo', 'P1', { grupo: 'g1' }), ev('resolver', 'L1', { item: 'GMP-01', v: 'ok', obs: 'x', vistos: vistos(cheio, 'GMP-01') }), ev('conferir', 'L1', { deId: 'P1', itens: ['GMP-01'], vistos: { 'GMP-01': [] } }), concluir('P1', { motivo: 'x' }),
+    ev('editar', 'L1', { base: cheio.rev, tirar: ['MET-02'], incluir: { itens: [CAT.find(i => i.id === 'KAL-01')], cl: CLP, avulsas: [{ id: 'av-1', texto: 'x', tipo: 'texto' }] }, nome: 'Nome novo', prazo: '2026-12-24T07:00:00-03:00', pessoas: ['P1'] })];
+  const campos = ['id', 'porId', 'acao', 'em', 'enviadoEm', 'aparelho', 'seq', 'item', 'v', 'obs', 'valor', 'foto', 'semFoto', 'peca', 'tempo', 'grupo', 'porIds', 'vistos', 'itens', 'deId', 'motivo', 'motivos', 'linhaToda', 'base', 'tirar', 'incluir', 'nome', 'prazo', 'pessoas', 'cancelar'];
+  for (const b of bases) for (const x of lixo) {
+    for (const c of campos) { const r = passo(cheio, { ...b, [c]: x }); assert.notEqual(r.resultado.campo, 'interno', b.acao + '.' + c); assert.equal(typeof r.resultado.ok, 'boolean'); }
+    for (const k of ['id', 'cat', 'o', 'como', 'crit', 'resp', 'min', 'nivel', 'equip', 'eqg', 'pessoas', 'req', 'chave']) { const r = passo(cheio, { ...bases[5], incluir: { itens: [{ ...CAT[5], [k]: x }], avulsas: x, cl: [x, { ...CLP[0], [k]: x }] } }); assert.notEqual(r.resultado.campo, 'interno', 'incluir.' + k); }
+    passo(cheio, x); passo(x, b); passo(cheio, b, { gente: x }); passo(cheio, b, { agora: x }); R.aplicar(cheio, b, x);
+  }
+});
+
+test('M1: juntar refaz o documento igual, com a ordem, em qualquer trecho', () => {
+  let d = novo({ avulsas: [{ id: 'av-1', texto: 'x', tipo: 'texto' }] }, [{ eq: 'METRO', nivel: 0 }, { eq: 'PACKOUT', nivel: 1 }]); const H = [puro(d)], anda = e => { d = certo(d, e); H.push(puro(d)); }, ed = x => anda(ev('editar', 'L1', { base: d.rev, ...x })), item = id => CAT.find(i => i.id === id);
+  anda(resp('P1', 'SEG-01', 'nok')); ed({ tirar: ['MET-01', 'av-1'] }); anda(ev('grupo', 'P2', { grupo: 'g1' })); ed({ incluir: { itens: [item('KAL-01'), item('MET-01')], avulsas: [{ id: 'av-1', texto: 'x', tipo: 'texto' }] } }); ed({ tirar: ['CL-01'], incluir: { itens: [item('CL-01')], cl: CLP.slice(0, 2) } }); ed({ tirar: ['MET-01'], pessoas: ['P1'] }); anda(resp('P2', 'SEG-01', 'ok')); ed({ incluir: { itens: [item('MET-01')] } });
+  for (let a = 0; a < H.length; a++) for (let b = a; b < H.length; b++) { const antes = JSON.stringify(H[a]), j = puro(R.juntar(H[a], puro(R.mudancas(H[b], H[a].rev)))); assert.equal(JSON.stringify(j), JSON.stringify(H[b]), a + ' a ' + b); assert.equal(JSON.stringify(H[a]), antes); }
+  assert.deepEqual(puro(R.juntar(null, R.mudancas(d, 0))), puro(d), 'sem cópia'); assert.deepEqual(puro(R.juntar(d, R.mudancas(H[2], 1))), puro(d), 'mudança velha não volta atrás');
+});
+
+test('M2: falta respondida antes de fechar fica marcada', () => {
+  let d = novo({ pessoas: ['P1'] }); d = certo(responderTudo(d, () => 'P1', ['REG-01', 'SEG-01']), concluir('P1', { motivo: 'sem tempo' })); assert.equal(d.status, 'aguardando-conferencia'); assert.equal(d.faltas.length, 2);
+  d = conferirTudo(certo(d, resp('P1', 'REG-01', 'ok')), 'L1'); d = certo(d, ev('concluir', 'L1')); assert.equal(d.status, 'encerrado-falta');
+  assert.deepEqual(puro(d.faltas.map(f => [f.item, f.respondida === true, f.r === d.rev])), [['SEG-01', false, false], ['REG-01', true, true]]);
+});
+
+test('M3: seq só inteiro seguro a partir de zero', () => {
+  const d = novo(); for (const seq of [undefined, null, -1, 1.5, '3', NaN, Infinity, 1e300]) nega(d, resp('P1', 'MET-02', 'ok', { seq }), 'invalido'); certo(d, resp('P1', 'MET-02', 'ok', { seq: 0 }));
+});
+
+test('M4: quem não está no cadastro nem no turno não confere', () => {
+  const d = certo(novo(), resp('P1', 'GMP-01', 'ok')), e = conferir('FANTASMA', d, 'P1', ['GMP-01']); nega(d, e, 'sem-permissao'); nega(d, { ...e, porId: 'p1' }, 'sem-permissao'); certo(d, e, { gente: null });
+  certo(d, conferir('P2', d, 'P1', ['GMP-01']), { gente: GENTE.filter(g => g.id !== 'P2') });
+});
+
+test('M5: item que divergiu depois de visto não derruba o lote', () => {
+  let d = novo(); for (const i of ['GMP-01', 'GMP-02']) d = certo(d, resp('P1', i, 'ok')); const lote = conferir('P2', d, 'P1', ['GMP-01', 'GMP-02']); d = certo(d, resp('L1', 'GMP-02', 'nok'));
+  const r = passo(d, lote); assert.equal(r.resultado.ok, true); assert.deepEqual(puro(r.resultado.desatualizados), ['GMP-02']); assert.deepEqual(puro(r.doc.conferencias[0].itens), ['GMP-01']); nega(d, conferir('P2', d, 'P1', ['GMP-01', 'GMP-02']), 'divergente');
+});
+
+test('M6: mesmo id com outro conteúdo é conflito; regras mais novas devolvem versao', () => {
+  const e = resp('P1', 'MET-02', 'nok', { foto: ['ft-1'] }), d = certo(novo(), e); for (const x of [{ obs: 'outra' }, { foto: ['ft-2'] }, { foto: [] }, { semFoto: 'outro' }]) nega(d, { ...e, ...x }, 'conflito'); assert.equal(passo(d, e).resultado.repetido, true);
+  nega({ ...puro(d), regras: 2 }, e, 'versao'); assert.equal(R.validarEnvio({ ...puro(novo()), regras: 2 }, { agora: T0, gente: GENTE }).erro, 'versao');
 });

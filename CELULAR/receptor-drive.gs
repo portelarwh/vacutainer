@@ -655,12 +655,13 @@ function contratoTurno() {
   const LISTAS = ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos'];
   const COD = /^[A-Za-z0-9][\w.-]{0,59}$/, INSTANTE = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
 
-  const txt = v => String(v == null ? '' : v).trim(), lst = v => Array.isArray(v) ? v : [], unicos = L => Array.from(new Set(L));
+  const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [], unicos = L => Array.from(new Set(L));
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null, tem = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const copia = x => JSON.parse(JSON.stringify(x)), fixa = id => BASE.includes(id);
   const norm = s => txt(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
   const instante = v => INSTANTE.test(txt(v)) && Number.isFinite(Date.parse(v));
   const diaReal = v => { if (!/^\d{4}-\d\d-\d\d$/.test(txt(v))) return false; const d = new Date(v + 'T00:00:00Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v; };
+  const nu = v => typeof v === 'number' || typeof v === 'string' ? +v || 0 : 0, texto = v => typeof v === 'string' ? v : '';
   const mesmos = (a, b) => a.length === b.length && a.every(x => b.includes(x));
   /* número digitado: "6,5", "6.5" e "1.250,5"; o que não é número volta null */
   function num(v) {
@@ -671,7 +672,7 @@ function contratoTurno() {
   }
 
   /* ---- montagem ---- */
-  const grupoEq = i => norm(i.eqg || i.equip || 'GERAL'), equip = i => i.equip || 'GERAL', mn = i => +i.min || 0;
+  const grupoEq = i => norm(i.eqg) || norm(i.equip) || 'geral', equip = i => texto(i.equip) || 'GERAL', mn = i => Number.isFinite(nu(i.min)) ? nu(i.min) : 0;
   const fase = i => { const g = grupoEq(i); return ABERTURA.includes(i.id) ? { k: '0', o: 0, n: '' } : FECHAMENTO.includes(i.id) ? { k: '3', o: 3, n: '' } : g === 'geral' ? { k: '2', o: 2, n: '' } : { k: 'e|' + g, o: 1, n: g }; };
   /* põe cada item no lugar dele (abertura, equipamentos, gerais, fechamento) sem desfazer a ordem que já existe em L */
   function por(L, novos) {
@@ -687,17 +688,17 @@ function contratoTurno() {
   const ordenar = lista => por([], lst(lista));
   /* soma das durações, esforço (minutos × pessoas) e tempo da equipe, nunca menor que a atividade mais longa */
   function minutos(lista, pessoas) {
-    const L = lst(lista), soma = L.reduce((s, i) => s + mn(i), 0), esforco = L.reduce((s, i) => s + mn(i) * Math.max(1, +i.pessoas || 1), 0), maior = L.reduce((s, i) => Math.max(s, mn(i)), 0);
+    const L = lst(lista), soma = L.reduce((s, i) => s + mn(i), 0), esforco = L.reduce((s, i) => s + mn(i) * Math.max(1, nu(i.pessoas)), 0), maior = L.reduce((s, i) => Math.max(s, mn(i)), 0);
     return { soma, esforco, maior, equipe: Math.max(maior, esforco / Math.max(1, +pessoas || 1)) };
   }
   /* o texto e o critério vão junto: mudança posterior no catálogo não altera o enviado */
   function congelar(i) {
-    const n = { id: txt(i.id), cat: txt(i.cat), o: txt(i.o), como: i.como || '', crit: i.crit || '', resp: i.resp || '', min: mn(i), nivel: +i.nivel || 1, gmp: !!i.gmp, equip: equip(i), pessoas: +i.pessoas || 1 };
+    const n = { id: txt(i.id), cat: txt(i.cat), o: txt(i.o), como: texto(i.como), crit: texto(i.crit), resp: texto(i.resp), min: mn(i), nivel: nu(i.nivel) || 1, gmp: !!i.gmp, equip: equip(i), pessoas: nu(i.pessoas) || 1 };
     if (i.criado) n.criado = true;
-    for (const k of ['equipCod', 'chave', 'eqg']) if (i[k]) n[k] = i[k];
-    n.req = { bloqueio: lst((i.req || {}).bloqueio).map(String) }; return n;
+    for (const k of ['equipCod', 'chave', 'eqg']) if (texto(i[k])) n[k] = i[k];
+    n.req = { bloqueio: lst((obj(i.req) || {}).bloqueio).map(txt) }; return n;
   }
-  const congelarCl = c => { const n = { nivel: +c.nivel || 1 }; for (const k of ['id', 'parametro', 'unidade', 'nominal', 'min', 'max']) n[k] = txt(c[k]); return n; };
+  const congelarCl = c => { const n = { nivel: nu(c.nivel) || 1 }; for (const k of ['id', 'parametro', 'unidade', 'nominal', 'min', 'max']) n[k] = txt(c[k]); return n; };
   const nivelCl = lista => Math.max(0, ...lista.filter(i => i.cat === 'CL').map(i => +i.nivel || 1));
   /* parâmetros até o maior nível das atividades de Center Line; sem atividade, nenhum */
   const centerline = (lista, todos) => { const n = nivelCl(lst(lista)); return lst(todos).filter(c => c && c.id && c.ativo !== false && (+c.nivel || 1) <= n).map(congelarCl); };
@@ -707,7 +708,7 @@ function contratoTurno() {
   function montar(op) {
     const itens = lst(op.itens).filter(i => i && i.id && i.o != null && i.ativo !== false), tirar = lst(op.tirar), avulsas = lerAvulsas(op.avulsas), L = [];
     const opcoes = c => itens.filter(i => !fixa(i.id) && !tirar.includes(i.id) && (c.eq === '*' || grupoEq(i) === norm(c.eq)) && (!+c.nivel || +i.nivel === +c.nivel));
-    const blocos = lst(op.celulas).map(opcoes), base = itens.filter(i => fixa(i.id)), vale = new Map(base.concat(...blocos).map(i => [i.id, i]));
+    const blocos = lst(op.celulas).filter(obj).map(opcoes), base = itens.filter(i => fixa(i.id)), vale = new Map(base.concat(...blocos).map(i => [i.id, i]));
     for (const id of unicos(lst(op.ordem))) if (vale.has(id)) L.push(vale.get(id));
     for (const b of blocos) por(L, b);
     const lista = L.some(i => !fixa(i.id)) || avulsas.length ? por(L, base).map(congelar) : [];
@@ -717,7 +718,7 @@ function contratoTurno() {
   function dividir(lista, pessoas) {
     const T = lst(lista), Q = lst(pessoas), n = Math.max(1, Math.min(10, Q.length)), P = Array.from({ length: n }, (_, k) => ({ k, carga: 0, L: [] }));
     if (Q.length) {
-      const menos = () => P.slice().sort((a, b) => a.carga - b.carga || a.k - b.k), soma = B => B.reduce((x, t) => x + mn(t), 0), pes = t => Math.min(n, Math.max(1, +t.pessoas || 1));
+      const menos = () => P.slice().sort((a, b) => a.carga - b.carga || a.k - b.k), soma = B => B.reduce((x, t) => x + mn(t), 0), pes = t => Math.min(n, Math.max(1, nu(t.pessoas)));
       for (const t of T.filter(t => pes(t) > 1).sort((a, b) => mn(b) - mn(a))) for (const p of menos().slice(0, pes(t))) { p.L.push(t); p.carga += mn(t); }
       const justo = T.reduce((x, t) => x + mn(t) * pes(t), 0) / n / 2, blocos = [], G = new Map();
       for (const t of T.filter(t => pes(t) === 1)) { if (!G.has(equip(t))) G.set(equip(t), []); G.get(equip(t)).push(t); }
@@ -737,6 +738,10 @@ function contratoTurno() {
   }
 
   /* ---- documento ---- */
+  const cadastro = gente => Array.isArray(gente) ? gente.filter(g => obj(g) && txt(g.id)) : null;
+  /* o mínimo para as contas não quebrarem: revisão, pessoas e listas de registros */
+  const docRuim = d => !obj(d) || !Number.isSafeInteger(d.rev) || d.rev < 1 || !Array.isArray(d.pessoas) || LISTAS.some(k => !Array.isArray(d[k]) || d[k].some(x => !obj(x)))
+    || d.grupos.some(g => !Array.isArray(g.itens) || !Array.isArray(g.porIds)) || d.resolvidas.some(x => !Array.isArray(x.vistos)) || d.conferencias.some(c => !obj(c.vistos) || Object.keys(c.vistos).some(i => !Array.isArray(c.vistos[i]))) || d.tiradas.some(t => !obj(t.q));
   const nega = (erro, x) => Object.assign({ ok: false, erro }, x);
   const avulsaRuim = a => !COD.test(a.id) || !a.texto || !TIPOS.includes(a.tipo), itemRuim = i => !COD.test(i.id) || !i.o || i.min < 0 || ![1, 2, 3].includes(i.nivel);
   /* pergunta pelo código: atividade, 'cl|<parâmetro>' ou avulsa; volta {tipo, q} ou null */
@@ -749,8 +754,8 @@ function contratoTurno() {
   const confere = i => i.id !== VERIFICACAO && (!!i.gmp || i.cat === 'QUA');
   /* confere e congela o que a liderança enviou; volta {ok, doc} na revisão 1 ou {ok:false, erro} */
   function validarEnvio(d, op) {
-    const { agora, gente } = op || {}; if (!obj(d) || d.a !== 'linha-checklist' || +d.v !== 1 || !instante(agora)) return nega('invalido', { campo: 'documento' });
-    if (!Array.isArray(gente)) return nega('sem-cadastro'); if (!gente.some(g => g.id === d.criadoPorId && g.enviar === true)) return nega('sem-permissao');
+    const { agora } = op || {}, gente = cadastro((op || {}).gente); if (!obj(d) || d.a !== 'linha-checklist' || +d.v !== 1 || !instante(agora)) return nega('invalido', { campo: 'documento' });
+    if (nu(d.regras) > VERSAO) return nega('versao'); if (!gente) return nega('sem-cadastro'); if (!gente.some(g => g.id === d.criadoPorId && g.enviar === true)) return nega('sem-permissao');
     const nome = txt(d.nome), ruim = campo => nega('invalido', { campo });
     if (!/^[\w.-]{3,40}$/.test(txt(d.id))) return ruim('id'); if (nome.length < 3 || nome.length > 60) return ruim('nome'); if (!diaReal(d.dia)) return ruim('dia');
     if (!txt(d.turno) || txt(d.turno).length > 20) return ruim('turno'); if (!instante(d.prazo)) return ruim('prazo'); if (!['livre', 'dividido'].includes(d.modo)) return ruim('modo');
@@ -844,9 +849,11 @@ function contratoTurno() {
     return { campos: c };
   }
   const LISTA_DE = { responder: ['respostas', 'atrasadas'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
-  /* evento já recebido: {lista, reg}. O mesmo id com outro conteúdo é conflito */
+  /* o reenvio traz a mesma resposta: resultado, observação, valor, fotos e medidas */
+  const mesmaResposta = (r, e) => r.item === txt(e.item) && r.v === e.v && ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) && JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) && (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) && r.tempo === txt(e.tempo)));
+  /* evento já recebido: {reg, lista, igual}. O mesmo id com outro conteúdo é conflito */
   function jaVeio(doc, e) {
-    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === txt(e.porId) && (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || (reg.item === e.item && reg.v === e.v && reg.valor === txt(e.valor))) }; }
+    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === e.porId && (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || mesmaResposta(reg, e)) }; }
     return null;
   }
 
@@ -855,7 +862,9 @@ function contratoTurno() {
     responder(d, e, m) {
       const id = txt(e.item), p = pergunta(d, id), tirada = !p && d.tiradas.find(t => t.item === id && !t.voltou); if (!p && !tirada) return nega('item'); if (id === VERIFICACAO) return nega('conferencia');
       const x = lerResposta(p || { tipo: tirada.tipo, q: tirada.q }, e); if (x.erro) return nega(x.erro);
-      const antes = p && vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes && antes.v === 'nok' && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
+      // chegou atrasada: o mesmo aparelho já mandou uma mais nova, então só entra no histórico
+      const velha = d.respostas.some(r => r.item === id && r.porId === m.reg.porId && r.aparelho === m.reg.aparelho && r.seq > m.reg.seq);
+      const antes = p && !velha && vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes && antes.v === 'nok' && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
       const reg = Object.assign(m.reg, { item: id }, x.campos); if (antes && x.campos.v !== 'nok' && (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
       const porque = FECHADO.includes(d.status) ? d.status === 'cancelado' ? 'cancelado' : 'concluido' : tirada ? 'retirada' : '';
       if (porque) { d.atrasadas.push(Object.assign(reg, { porque })); return { ok: true, atrasada: true, porque }; }
@@ -874,21 +883,22 @@ function contratoTurno() {
     },
     conferir(d, e, m) {
       const itens = unicos(lst(e.itens).map(txt)), deId = txt(e.deId), vistos = obj(e.vistos), V = vigentes(d); if (!itens.length || !deId || !vistos || itens.some(i => !tem(vistos, i) || !Array.isArray(vistos[i]))) return nega('invalido');
-      const quais = f => itens.filter(f), ruim = quais(i => !d.lista.some(x => x.id === i && confere(x))); if (ruim.length) return nega('item', { itens: ruim });
-      for (const [erro, f] of [['sem-resposta', i => V[i].sit === 'falta'], ['propria-resposta', i => autores(V[i]).includes(m.reg.porId)], ['divergente', i => V[i].sit === 'divergente'], ['invalido', i => !autores(V[i]).includes(deId)]]) { const L = quais(f); if (L.length) return nega(erro, { itens: L }); }
-      const velhos = quais(i => !mesmos(unicos(vistos[i]), V[i].vistos)), bons = quais(i => !velhos.includes(i)); if (!bons.length) return nega('desatualizado', { itens: velhos });
+      if (lst(m.gente).length && !m.conhece(m.reg.porId)) return nega('sem-permissao'); const quais = f => itens.filter(f), velho = i => !mesmos(unicos(vistos[i]), V[i].vistos), ruim = quais(i => !d.lista.some(x => x.id === i && confere(x))); if (ruim.length) return nega('item', { itens: ruim });
+      for (const [erro, f] of [['sem-resposta', i => V[i].sit === 'falta'], ['propria-resposta', i => autores(V[i]).includes(m.reg.porId)], ['divergente', i => V[i].sit === 'divergente' && !velho(i)], ['invalido', i => !autores(V[i]).includes(deId)]]) { const L = quais(f); if (L.length) return nega(erro, { itens: L }); }
+      const velhos = quais(velho), bons = quais(i => !velho(i)); if (!bons.length) return nega('desatualizado', { itens: velhos });
       d.conferencias.push(Object.assign(m.reg, { deId, itens: bons, vistos: Object.fromEntries(bons.map(i => [i, V[i].vistos])) })); return velhos.length ? { ok: true, desatualizados: velhos } : { ok: true };
     },
     concluir(d, e, m) {
       const quem = m.reg.porId; if (d.status === 'aguardando-conferencia' && quem === d.preenchidaPorId && aConferir(d, vigentes(d)).length) return { ok: true, semEfeito: true };
       const p = podeConcluir(d, e); if (p.erro) return nega(p.erro, { faltam: p.faltam, divergentes: p.divergentes, conferir: p.conferir });
       for (const id of p.faltam) { const motivo = motivoDe(d, e, id).slice(0, 300), f = d.faltas.find(x => x.item === id); if (!f) d.faltas.push({ id, item: id, motivo, porId: quem, r: m.rev }); else if (f.motivo !== motivo) Object.assign(f, { motivo, porId: quem, r: m.rev }); }
+      for (const f of d.faltas) if (!f.respondida && !p.faltam.includes(f.item) && pergunta(d, f.item)) Object.assign(f, { respondida: true, r: m.rev });
       d.status = p.status; d.linhaToda = p.linhaToda; const espera = p.status === 'aguardando-conferencia'; if (!d.preenchidaPorId) { d.preenchidaPorId = quem; d.preenchidaEm = m.reg.recebidoEm; } if (!espera) { d.concluidaPorId = quem; d.concluidaEm = m.reg.recebidoEm; }
       d.passos.push(Object.assign(m.reg, { acao: 'concluir', status: p.status })); return { ok: true };
     },
     editar(d, e, m) {
-      if (!Array.isArray(m.gente)) return nega('sem-cadastro'); if (!m.gente.some(g => g.id === m.reg.porId && g.enviar === true)) return nega('sem-permissao');
-      const base = +e.base; if (!Number.isInteger(base) || base < 1 || base > d.rev) return nega('invalido', { campo: 'base' }); if (d.passos.some(x => x.acao === 'editar' && x.r > base)) return nega('conflito');
+      if (!m.gente) return nega('sem-cadastro'); if (!m.gente.some(g => g.id === m.reg.porId && g.enviar === true)) return nega('sem-permissao');
+      const base = nu(e.base); if (!Number.isInteger(base) || base < 1 || base > d.rev) return nega('invalido', { campo: 'base' }); if (d.passos.some(x => x.acao === 'editar' && x.r > base)) return nega('conflito');
       const reg = Object.assign(m.reg, { acao: 'editar' }), r = m.rev;
       if (e.cancelar === true) { d.status = 'cancelado'; d.passos.push(Object.assign(reg, { cancelar: true, motivo: txt(e.motivo).slice(0, 300) })); return { ok: true }; }
       const inc = obj(e.incluir) || {}, itens = lst(inc.itens).filter(obj).map(congelar), cl = lst(inc.cl).filter(obj).map(congelarCl).filter(c => !d.cl.some(x => x.id === c.id)), avulsas = lerAvulsas(inc.avulsas), tirar = unicos(lst(e.tirar).map(txt));
@@ -913,25 +923,41 @@ function contratoTurno() {
       d.passos.push(Object.assign(reg, { tirar: sai, incluir: voltam })); return { ok: true };
     }
   };
-  /* um evento por vez, na ordem de chegada. Recusado ou repetido: devolve o mesmo doc, com mudou:false */
+  /* um evento por vez, na ordem de chegada. Recusado ou repetido: devolve o mesmo doc, com mudou:false. Nunca lança */
   function aplicar(doc, evento, op) {
-    const { agora, gente, enviadoEm } = op || {}, fica = resultado => ({ doc, mudou: false, resultado }), e = obj(evento);
-    if (!obj(doc) || !e || !COD.test(txt(e.id)) || !tem(ACOES, txt(e.acao)) || !instante(agora)) return fica(nega('invalido')); const porId = txt(e.porId); if (!porId || porId.length > 40) return fica(nega('pessoa'));
+    try { return aplicarUm(doc, evento, obj(op) || {}); } catch (x) { return { doc, mudou: false, resultado: nega('invalido', { campo: 'interno', detalhe: String(x && x.message) }) }; }
+  }
+  function aplicarUm(doc, evento, op) {
+    const { agora, enviadoEm } = op, gente = cadastro(op.gente), fica = resultado => ({ doc, mudou: false, resultado }), e = obj(evento), limpo = v => typeof v === 'string' && v === v.trim();
+    if (obj(doc) && nu(doc.regras) > VERSAO) return fica(nega('versao')); if (docRuim(doc)) return fica(nega('invalido', { campo: 'documento' }));
+    if (!e || !limpo(e.id) || !COD.test(e.id) || !limpo(e.acao) || !tem(ACOES, e.acao) || !instante(agora) || !limpo(e.porId)) return fica(nega('invalido')); const porId = e.porId; if (!porId || porId.length > 40) return fica(nega('pessoa'));
+    if (!Number.isSafeInteger(e.seq) || e.seq < 0) return fica(nega('invalido', { campo: 'seq' }));
     const veio = jaVeio(doc, e); if (veio) return fica(veio.igual ? Object.assign({ ok: true, repetido: true, rev: doc.rev, status: doc.status }, veio.lista === 'atrasadas' ? { atrasada: true } : {}) : nega('conflito'));
     if (FECHADO.includes(doc.status) && e.acao !== 'responder') {
       if (doc.status === 'cancelado') return fica(nega('cancelado')); if (e.acao === 'concluir' && porId === doc.concluidaPorId) return fica({ ok: true, semEfeito: true, rev: doc.rev, status: doc.status });
       return fica(nega('ja-concluido', { porId: doc.concluidaPorId, em: doc.concluidaEm }));
     }
-    const d = copia(doc), rev = doc.rev + 1, env = e.enviadoEm || enviadoEm, noCadastro = p => !Array.isArray(gente) || gente.some(g => g.id === p);
-    const reg = { id: txt(e.id), porId, em: instante(e.em) ? e.em : '', recebidoEm: agora, aparelho: txt(e.aparelho).slice(0, 60), seq: +e.seq || 0, r: rev }; if (instante(env)) reg.enviadoEm = env; if (!noCadastro(porId)) reg.foraCadastro = true;
+    const d = copia(doc), rev = doc.rev + 1, env = e.enviadoEm || enviadoEm, noCadastro = p => !gente || gente.some(g => g.id === p);
+    const reg = { id: e.id, porId, em: instante(e.em) ? e.em : '', recebidoEm: agora, aparelho: txt(e.aparelho).slice(0, 60), seq: e.seq, r: rev }; if (instante(env)) reg.enviadoEm = env; if (!noCadastro(porId)) reg.foraCadastro = true;
     const res = ACOES[e.acao](d, e, { reg, rev, gente, conhece: p => noCadastro(p) || doc.pessoas.includes(p) });
     if (!res.ok) return fica(res); if (res.semEfeito) return fica(Object.assign(res, { rev: doc.rev, status: doc.status }));
     d.rev = rev; return { doc: d, mudou: true, resultado: Object.assign(res, { rev, status: d.status }) };
   }
-  /* o que entrou ou mudou depois de rev: o cabeçalho inteiro e, das listas, só os registros novos. Junta-se por id; tirada sem voltou sai da lista */
+  /* o que entrou ou mudou depois de rev: o cabeçalho inteiro e, das listas, só os registros novos. rev 0, inválida ou maior que a atual traz tudo.
+     Para juntar, use juntar(): primeiro sai de lista, cl e avulsas tudo o que veio em tiradas, com ou sem voltou; depois entram os registros */
   function mudancas(doc, rev) {
-    const m = {}, de = +rev >= 0 && +rev <= doc.rev ? +rev : 0; for (const k of Object.keys(doc)) m[k] = LISTAS.includes(k) ? doc[k].filter(x => x.r > de) : doc[k]; return m;
+    const m = {}, de = nu(rev) >= 0 && nu(rev) <= doc.rev ? nu(rev) : 0; for (const k of Object.keys(doc)) m[k] = LISTAS.includes(k) ? doc[k].filter(x => x.r > de) : doc[k]; return m;
   }
-  return { VERSAO, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas };
+  /* cópia local + mudancas(doc, rev da cópia) = doc, na mesma ordem. Resposta mais velha que a cópia não muda nada. Não altera o recebido */
+  function juntar(local, m) {
+    if (!obj(m) || (obj(local) && local.rev > m.rev)) return obj(local) ? copia(local) : null; const n = obj(local) ? copia(local) : {}, novo = copia(m), sai = lst(novo.tiradas).map(t => t.item);
+    for (const k of Object.keys(novo)) {
+      if (!LISTAS.includes(k)) { n[k] = novo[k]; continue; }
+      const L = lst(n[k]).filter(x => !(k === 'cl' ? sai.includes('cl|' + x.id) : ['lista', 'avulsas'].includes(k) && sai.includes(x.id)));
+      for (const x of novo[k]) { const p = L.findIndex(y => y.id === x.id); if (p < 0) L.push(x); else L[p] = x; } n[k] = L;
+    }
+    return n;
+  }
+  return { VERSAO, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
 }
 /* /TURNO_REGRAS */
