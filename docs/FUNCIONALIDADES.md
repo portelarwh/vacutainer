@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular (23/12/2026)
+## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular · plataforma 3.2.181, Linha 2.47.0 (23/12/2026)
 
 O perfil diz quais módulos aparecem no app Linha. Passo a passo: [CELULAR/LEIAME.md › Módulos por perfil](../CELULAR/LEIAME.md).
 
