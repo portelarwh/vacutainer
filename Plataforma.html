@@ -59974,7 +59974,7 @@ function conflito(){
   }
   aviso.innerHTML='<b>Gravação bloqueada</b> Outra aba gravou mudanças. Toque em Juntar para gravar as duas, sem perder nada.<button class="btn pri" id="juntarTurnos">Juntar com a outra aba</button><button class="btn" id="copiarTurnos">Baixar cópia desta aba</button><button class="btn" id="relerTurnos">Descartar o desta aba</button>';
   document.body.appendChild(aviso);$('#juntarTurnos').onclick=()=>{FLUSH&amp;&amp;FLUSH(false);juntarAbas()};$('#copiarTurnos').onclick=exportarTurnos;
-  $('#relerTurnos').onclick=()=>{if(confirm('Descartar as mudanças desta aba e recarregar?'))location.reload()}
+  $('#relerTurnos').onclick=descartaAba
  }
  return false
 }
@@ -59989,9 +59989,14 @@ const pedirPersistir=()=>{if(LS.get('persist',0))return;try{if(navigator.storage
    continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa.
    DESFEITO = o que voltou ao gravado, com o antes e o depois, para quem chamou avisar. ANTIGA = imagem trocada antes de o registro ser gravado: se a troca não vale, volta. */
 let RECUSOU=false,DESFEITO=[];const ANTIGA=new Map();
+/* a imagem é gravada antes do registro. ANTIGA guarda {ant: a de antes, nova: a que esta aba gravou}: só volta se a do aparelho ainda é a desta aba, para não passar por cima da que outra aba gravou */
+const mesmaImg=async(a,b)=>{if(!a||!b||a.size!==b.size)return false;const[x,y]=(await Promise.all([a.arrayBuffer(),b.arrayBuffer()])).map(v=>new Uint8Array(v));return x.every((v,k)=>v===y[k])};
+const antigaDe=async i=>{const b=await FotoDB.ler(i),f=ANTIGA.get(i);return f&amp;&amp;(!b||await mesmaImg(b,f.nova))?f.ant:b};
+const voltaFoto=async i=>{const f=ANTIGA.get(i);if(!f)return;const b=await FotoDB.ler(i);if(!b||await mesmaImg(b,f.nova))await FotoDB.por(i,f.ant);if(ANTIGA.get(i)===f)ANTIGA.delete(i)};
+const descartaAba=async()=>{if(!confirm('Descartar as mudanças desta aba e recarregar?'))return;try{for(const i of[...ANTIGA.keys()])await voltaFoto(i)}catch(e){return toast('Não consegui voltar a foto anterior. Toque em Descartar de novo.')}location.reload()};
 const recusado=(base,L,id)=>{RECUSOU=false;DESFEITO=[];if(!soConc()||!VAC_LINHA.avalia)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}if(!Array.isArray(v))v=[];
  const copia=x=>JSON.parse(JSON.stringify(x)),R=VAC_LINHA.avalia('mt',v,L.map(copia)),p=id&amp;&amp;achaT(id,L),alvo=R.rec.map(q=>L[q.j]);
- R.rec.forEach((q,n)=>{const a=alvo[n];for(const i of [(q.antes||{}).foto])if(ANTIGA.has(i)){FotoDB.por(i,ANTIGA.get(i)).catch(()=>{});ANTIGA.delete(i)}
+ R.rec.forEach((q,n)=>{const a=alvo[n];for(const i of [(q.antes||{}).foto])if(ANTIGA.has(i)){voltaFoto(i).catch(()=>{});ANTIGA.delete(i)}
   if(q.antes&amp;&amp;a){const f=()=>{for(const c of Object.keys(a))delete a[c];Object.assign(a,copia(q.antes))};q.id===id?queueMicrotask(f):f()}else if(q.id!==id){if(q.antes)L.push(copia(q.antes));else L.splice(L.indexOf(a),1)}});   /* o mexido volta depois que quem chamou desfizer o dele */
  DESFEITO=R.rec;const q=id&amp;&amp;R.rec.find(x=>x.id===id);if(q){RECUSOU=true;toast(soDonoTxt(q.antes||q.depois));return true}
  if(p&amp;&amp;!trava(p)&amp;&amp;!String(p.operador||'').trim())p.operador=VAC_LINHA.eu().n;return false};
@@ -60445,7 +60450,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  numero($('#gA'),false,v=>T.gel.aplicadoKg=v);
  $$('[data-sg]').forEach(i=>numero(i,false,v=>T.gel.itens[i.dataset.sg]=v));
  $('#obs').oninput=e=>{T.obs=e.target.value;sv()};
- const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id,ant=T.foto===id?await FotoDB.ler(id):null;if(soDono(T))return;await FotoDB.por(id,b);if(ant&amp;&amp;!ANTIGA.has(id))ANTIGA.set(id,ant);T.foto=id;rr();if(RECUSOU)return;toast('Foto do quadro anexada')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
+ const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id,ant=await antigaDe(id);if(soDono(T))return;await FotoDB.por(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});T.foto=id;rr();if(RECUSOU)return;toast('Foto do quadro anexada')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
  if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v)v.src=URL.createObjectURL(b)});
  $$('[data-rtb]').forEach(b=>b.onclick=()=>{const k=b.dataset.rtb,e=k==='par'?($('.pars')||$('.hh')):$('#'+k);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})});
  const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
@@ -63631,7 +63636,7 @@ function avisoMM(){
   d.innerHTML='<b>Gravação bloqueada</b> Outra aba gravou atendimentos ou rotinas. Toque em Juntar para gravar as duas, sem perder nada.<button class="btn pri" id="juntarMM">Juntar com a outra aba</button><button class="btn" id="copiarMM">Baixar cópia desta aba</button><button class="btn" id="relerMM">Descartar o desta aba</button>';
   document.body.appendChild(d);$('#juntarMM').onclick=juntarMM;
   $('#copiarMM').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'manutencao',atend:AT,rotinas:ROT},null,1)],{type:'application/json'}));a.download='manutencao-copia-'+agoraLocal().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
-  $('#relerMM').onclick=()=>{if(confirm('Descartar as mudanças desta aba e recarregar?'))location.reload()}}
+  $('#relerMM').onclick=descartaAba}
  return false
 }
 function juntarMM(){
@@ -63670,9 +63675,14 @@ const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const
    continua na tela (RECUSOU: não redesenha). Diferença em outro registro volta ao gravado e nunca barra. Sem id = gravação do próprio app (juntar abas): nunca recusa.
    DESFEITO = o que voltou ao gravado, com o antes e o depois, para quem chamou avisar. ANTIGA = imagem trocada antes de o registro ser gravado: se a troca não vale, volta. */
 let RECUSOU=false,DESFEITO=[];const ANTIGA=new Map();const FORMA=new Set();
+/* a imagem é gravada antes do registro. ANTIGA guarda {ant: a de antes, nova: a que esta aba gravou}: só volta se a do aparelho ainda é a desta aba, para não passar por cima da que outra aba gravou */
+const mesmaImg=async(a,b)=>{if(!a||!b||a.size!==b.size)return false;const[x,y]=(await Promise.all([a.arrayBuffer(),b.arrayBuffer()])).map(v=>new Uint8Array(v));return x.every((v,k)=>v===y[k])};
+const antigaDe=async i=>{const b=await FotoDB.ler(i),f=ANTIGA.get(i);return f&amp;&amp;(!b||await mesmaImg(b,f.nova))?f.ant:b};
+const voltaFoto=async i=>{const f=ANTIGA.get(i);if(!f)return;const b=await FotoDB.ler(i);if(!b||await mesmaImg(b,f.nova))await FotoDB.por(i,f.ant);if(ANTIGA.get(i)===f)ANTIGA.delete(i)};
+const descartaAba=async()=>{if(!confirm('Descartar as mudanças desta aba e recarregar?'))return;try{for(const i of[...ANTIGA.keys()])await voltaFoto(i)}catch(e){return toast('Não consegui voltar a foto anterior. Toque em Descartar de novo.')}location.reload()};
 const recusado=(k,base,L,id)=>{RECUSOU=false;DESFEITO=[];FORMA.clear();if(!soConcluir()||!VAC_LINHA.avalia)return false;let v=[];try{v=JSON.parse(base||'[]')}catch(e){}if(!Array.isArray(v))v=[];
  const copia=x=>JSON.parse(JSON.stringify(x)),nm=x=>{if(k!=='mm'||!x)return x;const c=copia(x);migraPecas(c);return c},R=VAC_LINHA.avalia(k,v.map(nm),L.map(copia).map(nm)),p=id&amp;&amp;acha(id,L),alvo=R.rec.map(q=>L[q.j]);for(const x of R.iguais)FORMA.add(x);
- R.rec.forEach((q,n)=>{const a=alvo[n];for(const i of ((q.antes||{}).fotos||[]).map(f=>f.id))if(ANTIGA.has(i)){FotoDB.por(i,ANTIGA.get(i)).catch(()=>{});ANTIGA.delete(i)}
+ R.rec.forEach((q,n)=>{const a=alvo[n];for(const i of ((q.antes||{}).fotos||[]).map(f=>f.id))if(ANTIGA.has(i)){voltaFoto(i).catch(()=>{});ANTIGA.delete(i)}
   if(q.antes&amp;&amp;a){const f=()=>{for(const c of Object.keys(a))delete a[c];Object.assign(a,copia(q.antes))};q.id===id?queueMicrotask(f):f()}else if(q.id!==id){if(q.antes)L.push(copia(q.antes));else L.splice(L.indexOf(a),1)}});   /* o mexido volta depois que quem chamou desfizer o dele */
  DESFEITO=R.rec;const q=id&amp;&amp;R.rec.find(x=>x.id===id);if(q){RECUSOU=true;toast(soDonoTxt(q.antes||q.depois));return true}
  if(p&amp;&amp;!trava(p)&amp;&amp;!String(p.tec||'').trim())p.tec=VAC_LINHA.eu().n;
@@ -63832,7 +63842,7 @@ function abrirViewer(a,i){fecharViewer();const F=a.fotos||[],f=F[i];if(!f)return
  $$('[data-etq]',d).forEach(b=>b.onclick=()=>{fotoEtq(a,f.id,b.dataset.etq);if(RECUSOU)return;rr();abrirViewer(a,i)});
  $('#vLeg').oninput=e=>fotoLeg(a,f.id,e.target.value);
  $('#vRem').onclick=()=>{if(soDono(a)||!removerFoto(a,f.id))return;fecharViewer();rr();toast('Foto removida',{txt:'Desfazer',fn:()=>{if(desfazerRemover())rr()}})};
- $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length||soDono(a))return;try{const r=await reduzirFoto(L[0]),ant=await FotoDB.ler(f.id);if(soDono(a))return;await FotoDB.por(f.id,r.blob);if(ant&amp;&amp;!ANTIGA.has(f.id))ANTIGA.set(f.id,ant);
+ $('#vArq').onchange=async e=>{const L=[...e.target.files];e.target.value='';if(!L.length||soDono(a))return;try{const r=await reduzirFoto(L[0]),ant=await antigaDe(f.id);if(soDono(a))return;await FotoDB.por(f.id,r.blob);if(ant)ANTIGA.set(f.id,{ant,nova:r.blob});
   const g=fotoDe(a,f.id)||f,m=!!(g.marcas&amp;&amp;g.marcas.length);g.w=r.w;g.h=r.h;if(m)delete g.marcas;rr();if(RECUSOU)return;if(m)toast('Marcações removidas: a foto mudou');abrirViewer(a,i)}catch(x){toast('Não consegui trocar a foto')}}}
 /* 2.29.0 · Marcar foto (MARCAS-01): editor em tela cheia, feito para o dedo. A foto e as marcas ficam no mesmo SVG (viewBox da foto), então o
    desenho acompanha a imagem em qualquer tela. Marca = vetor em % da foto ({id,t,tp,c,x1,y1,x2,y2,txt}); a imagem não muda. Trabalha numa cópia (MK.marcas)
@@ -67176,14 +67186,17 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    for(const[c,x]of A)if(!this.aoAbrir.has(k+c))this.aoAbrir.set(k+c,JSON.parse(JSON.stringify(x)));
    for(const c of new Set([...A.keys(),...D.keys()])){const v=A.get(c),n=D.get(c);if(barra(v,n,c))R.rec.push({id:(v||n).id,antes:v,depois:n,j:J.get(n)})}
    return R},
-  /* atendimento assumido: como ele era (fica no aparelho, para desfazer depois de recarregar) */
+  /* atendimento assumido: como ele era (fica no aparelho, para desfazer depois de recarregar), o de cada pessoa. Já enviado não se desfaz: a cópia que saiu tem o nome */
   semDono(x){return this.forma(x,[...this.SELO,'pecas','tec','tecId'])},
-  assumiu(x){const e=this.eu(),T=new Set(this.regs('mm.atend').filter(a=>e&amp;&amp;String(a.tecId??'').trim()===e.id).map(a=>a.id)),G=lerLS('linha.assumiu',{});try{localStorage.setItem('linha.assumiu',JSON.stringify({...Object.fromEntries(Object.entries(G||{}).filter(([i])=>T.has(i))),[x.id]:this.semDono(x)}))}catch(y){}},
-  intacto(x){return(lerLS('linha.assumiu',{})||{})[x.id]===this.semDono(x)},
+  assumiu(x){const T=new Set(this.regs('mm.atend').filter(a=>String(a.tecId??'').trim()).map(a=>a.id)),G=lerLS('linha.assumiu',{});try{localStorage.setItem('linha.assumiu',JSON.stringify({...Object.fromEntries(Object.entries(G||{}).filter(([i])=>T.has(i))),[x.id]:this.semDono(x)}))}catch(y){}},
+  intacto(x){return!x.enviado&amp;&amp;(lerLS('linha.assumiu',{})||{})[x.id]===this.semDono(x)},
   /* juntar abas desfez o que não é da pessoa: diz de quem é, deixa o texto à vista para copiar e a cópia de antes da junção. travar = o registro está na tela, que fica como está, só para ler */
   naoJuntou(D,quem,copia,arq,travar,fim){const C={sint:'Sintoma',causa:'Causa',acao:'O que foi feito',obs:'Observação',osId:'Número da OS',mfTxt:'Modo de falha',eqTxt:'Equipamento',eqOnde:'Onde fica',lote:'Lote',op:'Ordem'},s=v=>String(v??'').trim(),
+    /* o que mudou e o texto não mostra: ponto, peça, parada, scrap, texto apagado */
+    sem=(L,...c)=>(L||[]).map(y=>Object.fromEntries(Object.entries(y).filter(([k])=>!c.includes(k)))),resto=x=>this.forma({...x,slots:sem(x?.slots,'real'),linhas:sem(x?.linhas,'txt','min'),fotos:sem(x?.fotos,'leg')},[...this.SELO,'alteradoEm','pecas',...Object.keys(C)]),
+    outros=(a,d)=>!!d&amp;&amp;(resto(a)!==resto(d)||Object.keys(C).some(c=>s(a?.[c])&amp;&amp;!s(d[c]))||(d.slots||[]).some((x,i)=>x.real==null&amp;&amp;a?.slots?.[i]?.real!=null)),
     txt=D.map(({antes:a,depois:d})=>[quem(a||d),...Object.keys(C).filter(c=>s(d?.[c])&amp;&amp;s(d[c])!==s(a?.[c])).map(c=>C[c]+': '+s(d[c])),...(d?.slots||[]).filter((x,i)=>x.real!=null&amp;&amp;x.real!==a?.slots?.[i]?.real).map(x=>x.de+' a '+x.ate+': '+x.real),
-     ...(d?.linhas||[]).filter(x=>{const y=(a?.linhas||[]).find(z=>z.id===x.id);return!y||y.txt!==x.txt||y.min!==x.min}).map(x=>'Atividade: '+[s(x.txt),x.min!=null?x.min+' min':''].filter(Boolean).join(' · ')),...(d?.fotos||[]).filter(f=>s(f.leg)&amp;&amp;!(a?.fotos||[]).some(y=>y.id===f.id&amp;&amp;s(y.leg)===s(f.leg))).map(f=>'Legenda: '+s(f.leg))].join('\n')).join('\n\n');
+     ...(d?.linhas||[]).filter(x=>{const y=(a?.linhas||[]).find(z=>z.id===x.id);return!y||y.txt!==x.txt||y.min!==x.min}).map(x=>'Atividade: '+[s(x.txt),x.min!=null?x.min+' min':''].filter(Boolean).join(' · ')),...(d?.fotos||[]).filter(f=>s(f.leg)&amp;&amp;!(a?.fotos||[]).some(y=>y.id===f.id&amp;&amp;s(y.leg)===s(f.leg))).map(f=>'Legenda: '+s(f.leg)),...(outros(a,d)?['Há outros campos: baixe a cópia.']:[])].join('\n')).join('\n\n');
    if(travar)for(const x of document.querySelectorAll('#app main input,#app main textarea,#app main select,#app main button,#app .bar button,#vw .vwp input,#vw .vwp button'))if(x.tagName==='TEXTAREA'||x.tagName==='INPUT'&amp;&amp;!/^(checkbox|radio|file|button)$/.test(x.type))x.readOnly=true;else x.disabled=true;
    document.getElementById('naoJuntou')?.remove();const b=document.createElement('div');b.id='naoJuntou';b.className='warnbox';b.setAttribute('role','alert');b.style.cssText='position:fixed;z-index:60;left:8px;right:8px;bottom:8px;max-height:60dvh;overflow:auto;display:grid;gap:8px';
    b.innerHTML='<b>Abas juntadas, menos o que não é seu</b> Isto foi digitado aqui e não foi gravado. Copie o texto ou baixe a cópia antes de fechar.<textarea class="in" id="njTxt" rows="4" readonly aria-label="O que não foi gravado">&lt;/textarea><button class="btn pri" id="njCopia">Baixar cópia desta aba</button><button class="btn" id="njFecha">Fechar</button>';document.body.appendChild(b);b.querySelector('#njTxt').value=txt;
