@@ -1510,8 +1510,8 @@ async function vacVincularFila(store, pasta, semPerguntar) {
    com Web Lock por página e pasta. Antes a segunda escrevia por cima com a base que leu antes, e a gravação da primeira só voltava na releitura
    seguinte (Store.perdidas). A pergunta "Vincular e gravar?" fica fora da trava (preparar antes). Entre computadores não há trava comum:
    continua a conferência da gravação e Store.perdidas. Sem Web Locks, segue como antes. */
-const VAC_PERGUNTA_ESPERA = 'Há alterações esperando a sua resposta. Grave de novo para responder.';
-const VAC_NAO_CONFIRMOU = 'a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+const VAC_PERGUNTA_ESPERA = 'Há alterações esperando a sua resposta. Clique em Atualizar.';   /* rodada 4 (juiz): Paradas e Equipamentos não têm botão "Gravar"; o Atualizar da plataforma grava de novo e pergunta */
+const VAC_NAO_CONFIRMOU = 'a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador. Clique em Atualizar.';
 const VAC_TRAVA_ABAS = 'Outra aba desta página está gravando há mais de 30 s. Feche ou recarregue a outra aba. A alteração continua na fila e a gravação é tentada de novo sozinha.';
 /* r2 (juiz): a espera pela trava tem prazo (30 s; window.__vacTravaMs só nos testes). Vencido, nada é gravado (nunca grava sem a trava): a alteração
    fica na fila, o erro é VAC_TRAVA_ABAS (aviso fixo) e op.deNovo() agenda outra tentativa. op.fora(): a pergunta "Vincular e gravar?" que surgir
@@ -41172,7 +41172,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
-   if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+   if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -42318,7 +42318,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
-   if(this.queue.length&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+   if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -43667,7 +43667,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
-   if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr='a gravação não foi confirmada depois de 5 tentativas; as alterações continuam pendentes neste navegador';
+   if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -70463,70 +70463,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.26",
-      "sha256": "ef8d032b3e65a3de2bd1613516071fcb3e7a5525f1c4b1d7de8d3d2c3a079c93",
-      "bytes": 2824929
+      "sha256": "d8b692ee237aa98937eda8ae3e3d862e1086c11df96afa8e749d76592ee77102",
+      "bytes": 2825068
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.17",
-      "sha256": "92a8da909826c25deb8f486c42643793d251aef5c10140bc3be415792b24271a",
-      "bytes": 1210497
+      "sha256": "ab286c6cdf7d431f3ee2f9e07611b0f1f7b2f131d4bd919aeee10a1f20ef942e",
+      "bytes": 1210636
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.9",
-      "sha256": "76812c9ff82df03359a881eb8de2598b8b6a870324110c4ceaf64eaedc5d0795",
-      "bytes": 1841382
+      "sha256": "262c9ac0569bfd00d16583ee8253f6e67e79f384d12d8254e7f341414f12cbba",
+      "bytes": 1841521
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.8",
-      "sha256": "03cac38af87a5e80399dffb2ff9d97f4856d5abbd7cdc0ee6ea4174d0b66a94e",
-      "bytes": 1067842
+      "sha256": "8b7c7867f323d6383d3bb5c86ef044bd61ad080097a9f3c419aa464bb58e760d",
+      "bytes": 1067981
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.5",
-      "sha256": "67a9a7d9c5b5ebc430229b95501d3fe685ec4dfe1695494b7380437a525c561b",
-      "bytes": 977632
+      "sha256": "eeccb8ac203a91f46a521728d54ed49850ca724cb0e6eafa2f7a2af1cf6c25ee",
+      "bytes": 977678
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "7422e72c77002184c8f6a57e105db47b9cd7ae1a2860eb6e6ceb00bf7adae7a3",
-      "bytes": 936952
+      "sha256": "568a0c7b346ef23b851c0d2b75175cb0b12f970bfc7928c50743c70fb39124fa",
+      "bytes": 936998
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.6",
-      "sha256": "2e2f6ed9674b4743db341afeff1c302a48c208da80da01bf28fbfb1648822b0d",
-      "bytes": 1684844
+      "sha256": "1653023e125a0bf1e73f6e7fc315101f9dc40b7794b545b1925ba4edf016dcf5",
+      "bytes": 1684890
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "97c2a7411ef51924a80d206579496bbd820139af5cdd24340ea5467eaf83d734",
-      "bytes": 778132
+      "sha256": "cb8fe9b92520afa6c9bbd21304802a098f51acd2c4af520c41be2bd21eb44bfd",
+      "bytes": 778271
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.25",
-      "sha256": "169abab7d49b9aef263ad2980c2d98cbcdfac24fea3bfca5dae5dcfe79b9f147",
-      "bytes": 1793708
+      "sha256": "6968e6e03f8590fdbc3b22a9aa50e27df73539e03087f9c276dc40776c0c1c51",
+      "bytes": 1793847
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "daece5fe75eb37d62e7a3010ff445246d7466822515aa05daf9ddf11904c7dc0",
+  "enginesSha256": "845497baa9e43349baab1215a9a191ce39f61c065b9575056600a6436424aa07",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

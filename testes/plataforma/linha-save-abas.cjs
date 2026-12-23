@@ -88,7 +88,7 @@ const M = {
           clearTimeout(Store.t); Store.commit((${m.op})('B7')); clearTimeout(Store.t); void Store.save(); })()`);
         await B.f.waitForFunction(() => !Store.saving && !!Store.lastErr, null, { timeout: 20000 }); await B.p.waitForTimeout(500);
         const r5 = await B.f.evaluate(() => ({ err: Store.lastErr, q: Store.queue.length, faixa: (document.querySelector('#vacSemVinculo,#l3Fila') || {}).textContent || '' }));
-        assert.equal(r5.err, 'Há alterações esperando a sua resposta. Grave de novo para responder.', '(5) texto: ' + JSON.stringify(r5));
+        assert.equal(r5.err, 'Há alterações esperando a sua resposta. Clique em Atualizar.', '(5) texto: ' + JSON.stringify(r5));
         assert.ok(r5.q >= 1, '(5) a alteração saiu da fila');
         assert.ok(r5.faixa.includes('Há alterações esperando a sua resposta'), '(5) sem aviso fixo: ' + r5.faixa);
         await B.f.evaluate(() => { window.__repoeP(); clearTimeout(Store.t); void Store.save(); }); await parado(B);
