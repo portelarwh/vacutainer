@@ -31256,20 +31256,33 @@ function computeImport(st,rows,at,fileName){
    Entra na hora de gravar, num ponto só. ID '' = a pessoa não foi identificada (nome repetido ou fora do cadastro) e a tela diz isso; sem o campo = registro
    anterior, que não é ligado a ninguém pelo nome. O que a pessoa não mudou fica como estava: b é o mesmo registro na base */
 const PES=[['resp'],['by','at'],['regBy','regAt'],['editedBy','editedAt'],['deletedBy','deletedAt'],['resolvedBy','resolvedAt'],['closedBy','closedAt']];
-const pesDe=(k,n)=>{const p=vacPessoa.deTexto(n);return{[k]:p.nome,[k+'Id']:p.id}};
+/* a pessoa da sessão, com o nome que o campo Responsável recebe ao abrir. Campo sem mudança = essa pessoa, mesmo com nome repetido no cadastro.
+   Se o nome guardado na sessão hoje é de outra pessoa do cadastro, não dá para saber: fica sem ID */
+const pesSes=()=>({n:String(LS.get('vac.user')||''),i:String(LS.get('vac.userId')||'')});
+const pesDaSes=(n,q)=>{if(!q||!q.i||q.n!==n)return null;const u=vacPessoa.achar(q.i);if(!u)return null;const p=vacPessoa.deTexto(n);
+  return vacPessoa.norm(u.nome)===vacPessoa.norm(n)||!p.id&amp;&amp;!vacPessoa.lista().some(x=>vacPessoa.norm(x.nome)===vacPessoa.norm(n))||p.id===q.i?{id:q.i,nome:u.nome}:{id:'',nome:n}};
+const pesEhCampo=i=>!!i&amp;&amp;i.tagName==='INPUT'&amp;&amp;i.type==='text'&amp;&amp;(i.dataset.rg==='resp'||/^(Responsável|Auditor)/.test(((i.closest('label.f')||{}).textContent||'').trim()));
+let MODAL_SES=null;
+/* janela com campo de pessoa: a sessão de quando ela abriu, se o campo não foi mexido; sem campo, a sessão de agora (o nome não foi digitado) */
+const pesCampo=n=>{const C=[...document.querySelectorAll('#modal input[type=text]')].filter(pesEhCampo);return !C.length?pesSes():C.some(i=>i.value.trim()===n&amp;&amp;!i.dataset.mexeu)?MODAL_SES:null};
+document.addEventListener('input',e=>{const i=e.target;if(pesEhCampo(i)){i.dataset.mexeu='1';if(i.dataset.rg&amp;&amp;ui.rgDraft)ui.rgDraft._ses=null}},true);
+/* q: a sessão que vale para este nome (null = foi digitado); sem q, olha o campo da janela */
+const pesDe=(k,n,q)=>{const t=String(n||'').trim(),p=pesDaSes(t,q===undefined?pesCampo(t):q)||vacPessoa.deTexto(n);return{[k]:p.nome,[k+'Id']:p.id}};
 const pesCopia=(k,o,de)=>o[de+'Id']===undefined?{[k]:o[de]}:{[k]:o[de],[k+'Id']:o[de+'Id']};
-function pesUm(x,b,mesma){if(!x||typeof x!=='object'||x===b)return;
+/* cópia do registro (o ID veio junto, ou mesma=true): vale o que está na base. Nome que veio do campo: só mantém o ID se for o nome de hoje daquela pessoa.
+   ID null = quem mexeu agora, digitado: não olha a base */
+function pesUm(x,b,mesma,q){if(!x||typeof x!=='object'||x===b)return;
   for(const[k,t]of PES){const n=x[k],i=k+'Id';if(typeof n!=='string'||!n||n==='SAP'){delete x[i];continue}
-    if(b&amp;&amp;(!t||x[t]===b[t]||(mesma&amp;&amp;k==='by'))&amp;&amp;(n===b[k]||(b[i]&amp;&amp;n===vacPessoa.nome(b[i],b[k])))){if(b[i]===undefined)delete x[i];else x[i]=b[i];continue}
-    Object.assign(x,pesDe(k,n))}}
-function pesCarimba(ch){if(ch.restaura||ch.imports.length)return;   /* backup e relatório do SAP: ninguém foi digitado agora */
+    if(b&amp;&amp;x[i]!==null&amp;&amp;(!t||x[t]===b[t]||(mesma&amp;&amp;k==='by'))&amp;&amp;((n===b[k]&amp;&amp;(mesma||x[i]===b[i]))||(b[i]&amp;&amp;n===vacPessoa.nome(b[i],b[k])))){if(b[i]===undefined)delete x[i];else x[i]=b[i];continue}
+    Object.assign(x,q&amp;&amp;q.dia&amp;&amp;q.dia.n===n?{[k]:q.dia.nome,[i]:q.dia.id}:pesDe(k,n,q&amp;&amp;q.ses))}}
+function pesCarimba(ch){const q={ses:ch.ses};delete ch.ses;if(ch.restaura||ch.imports.length)return;   /* backup e relatório do SAP: ninguém foi digitado agora */
   const E=ch.events.length?new Map(S.events.map(e=>[e.id,e])):null,mesmo=(x,b)=>x&amp;&amp;b&amp;&amp;x.eventId===b.eventId?b:null;
-  for(const e of ch.events)pesUm(e,E.get(e.id)||(e[VISTO]!==e&amp;&amp;e[VISTO])||null);
+  for(const r of ch.prodlog||[]){const n=r.resp;pesUm(r,S.prodlog[r.date],false,q);if(n)q.dia={n,nome:r.resp,id:r.respId||''}}   /* o evento do dia sai com a pessoa do registro */
+  for(const e of ch.events)pesUm(e,E.get(e.id)||(e[VISTO]!==e&amp;&amp;e[VISTO])||null,false,q);
   for(const d of ch.lps.set.concat(ch.closed.set)){const b=S.lps.get(d.lp)||S.closed.get(d.lp)||{};
-    for(const k of['audit','pendingBaixa','regularized'])if(d[k]!==b[k])pesUm(d[k],mesmo(d[k],b[k]),true);
-    if(d.noLoc!==b.noLoc)pesUm(d.noLoc,b.noLoc);
-    if(d.inUse&amp;&amp;d.inUse!==b.inUse){pesUm(d.inUse,b.inUse);const M=(b.inUse&amp;&amp;b.inUse.meas)||[];(d.inUse.meas||[]).forEach(m=>{if(!M.includes(m))pesUm(m,M.find(y=>y.id===m.id))})}}
-  for(const r of ch.prodlog||[])pesUm(r,S.prodlog[r.date]);
+    for(const k of['audit','pendingBaixa','regularized'])if(d[k]!==b[k])pesUm(d[k],mesmo(d[k],b[k]),true,q);
+    if(d.noLoc!==b.noLoc)pesUm(d.noLoc,b.noLoc,false,q);
+    if(d.inUse&amp;&amp;d.inUse!==b.inUse){pesUm(d.inUse,b.inUse,false,q);const M=(b.inUse&amp;&amp;b.inUse.meas)||[];(d.inUse.meas||[]).forEach(m=>{if(!M.includes(m))pesUm(m,M.find(y=>y.id===m.id),false,q)})}}
   const C=ch.config||{},ant=(L,x)=>(L||[]).find(y=>y&amp;&amp;(x.id?y.id===x.id:y.at===x.at)),B=(S.config.pcp)||{};
   (C.dbViews||[]).forEach(v=>pesUm(v,ant(S.config.dbViews,v)));
   if(C.pcp){(C.pcp.base||[]).forEach(x=>pesUm(x,ant(B.base,x)));(C.pcp.plans||[]).forEach(p=>{const q=ant(B.plans,p);pesUm(p,q);(p.base||[]).forEach(x=>pesUm(x,ant(q&amp;&amp;q.base,x)))})}}
@@ -33273,7 +33286,7 @@ function openAudClose(lpId){
    <label class="f"><span>Comentário</span><input type="text" id="acC"></label><label class="f"><span>Responsável *</span><input type="text" id="acR" value="${esc(lastResp())}"></label>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="acGo">Encerrar</button>`,()=>{
     $('#acGo').addEventListener('click',async()=>{const r=$('#acR').value.trim();if(!r)return;LS.set('fifo.resp',r);const why=$('#acM').value+($('#acC').value.trim()?' — '+$('#acC').value.trim():'');
-      const ch=newCh();ch.lps.set.push({...l,noLoc:null,audit:{...l.audit,open:false,closedAt:nowDT(),closedBy:r,closedReason:why}});
+      const ch=newCh();ch.lps.set.push({...l,noLoc:null,audit:{...l.audit,open:false,closedAt:nowDT(),closedBy:r,closedById:null,closedReason:why}});
       ch.events.push({id:uid(),type:'audit',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,closeOf:l.audit.eventId,reason:why,diffs:[],ok:true,text:'Divergência encerrada: '+why});
       try{await backend.commit(ch);closeModal();toast('Divergência encerrada.');render()}catch(e){render()}});
   });
@@ -33347,7 +33360,7 @@ function openRoundNew(){
     $('#rnGo').addEventListener('click',()=>{const r=$('#rnR').value.trim();const place=readLoc('#rnL','#rnLn');
       if(!place||!r){$('#rnErr').innerHTML='<div class="alert">Escolha o local e informe o auditor.</div>';return}LS.set('fifo.resp',r);
       const lps=D.act.filter(l=>locKey(l.location)===place).sort((a,b)=>(a._pos??9e9)-(b._pos??9e9)||String(a.lp).localeCompare(b.lp)).map(l=>l.lp);
-      ui.round={id:'rd-'+uid(),mode:ui.demo?'demo':'real',place,isLine:isLineLoc(place),scope:place,resp:r,at:nowDT(),lps,items:{},extras:[]};saveRoundDraft();
+      ui.round={id:'rd-'+uid(),mode:ui.demo?'demo':'real',place,isLine:isLineLoc(place),scope:place,resp:r,ses:pesCampo(r),at:nowDT(),lps,items:{},extras:[]};saveRoundDraft();
       closeModal();ui.tab='aud';render();window.scrollTo({top:0})});
   });
 }
@@ -33363,7 +33376,7 @@ function renderRound(){
     return `<tr data-rlp="${esc(lp)}"><td class="n">${l._pos??'—'}</td><td class="mono">${esc(lp)}</td><td>${esc(l.batch)}</td><td class="n">${kg(l.qtyKg)}</td><td>${res}</td>
       <td class="rbtn"><button class="btn sm ${it&amp;&amp;it.st==='ok'?'primary':''}" data-rok="${esc(lp)}">✓ Achei aqui</button><button class="btn sm ${it&amp;&amp;it.st==='nf'?'primary':''}" data-rnf="${esc(lp)}">✗ Não estava</button><button class="btn sm ${it&amp;&amp;it.st==='other'?'primary':''}" data-roth="${esc(lp)}">↪ Outro local</button><button class="btn sm ghost" data-rdiv="${esc(lp)}" title="Lote da etiqueta, condição física, REMIX">✎</button></td></tr>`};
   const others=D.act.filter(l=>!R.lps.includes(l.lp)&amp;&amp;!R.extras.some(x=>x.lp===l.lp));
-  return `<div class="card roundcard"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Rodada em andamento · ${esc(R.place)}</h3>${R.isLine?'<span class="pill p-acc">Linha</span>':''}<span class="pill p-done">${marked} de ${R.lps.length} marcados</span><span class="sub" style="margin:0;flex:1">Auditor ${esc(vacPessoa.deTexto(R.resp).nome)} · início ${fmtDT(R.at)}</span>
+  return `<div class="card roundcard"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Rodada em andamento · ${esc(R.place)}</h3>${R.isLine?'<span class="pill p-acc">Linha</span>':''}<span class="pill p-done">${marked} de ${R.lps.length} marcados</span><span class="sub" style="margin:0;flex:1">Auditor ${esc(pesDe('n',R.resp,R.ses||null).n)} · início ${fmtDT(R.at)}</span>
     <button class="btn sm danger" data-act="roundCancel">Descartar</button><button class="btn sm primary" data-act="roundSave">Concluir rodada</button></div>
    <div style="margin-top:10px;display:flex;flex-direction:column;gap:14px">
     <div><div class="sec-h" style="margin:0 0 6px"><h3 style="font-size:15px">O SAP diz que estão em ${esc(R.place)} (${R.lps.length})</h3><span class="sub">${c.ok} achados · ${c.nf} não estavam · ${c.other} em outro local · ${R.lps.length-marked} não marcados</span></div>
@@ -33405,7 +33418,7 @@ function lineAuditCalc(area,heads,docs){
 }
 async function roundSave(opt){
   opt=opt||{whole:false,updateLine:true};
-  const R=ui.round;const ch=newCh();const now=nowDT();let here=0,nf=0,other=0,skipped=0;const docs=new Map();const heads=new Map();const area=[];const newLocs=[];const presos=[];
+  const R=ui.round;const ch=newCh();ch.ses=R.ses||null;const now=nowDT();let here=0,nf=0,other=0,skipped=0;const docs=new Map();const heads=new Map();const area=[];const newLocs=[];const presos=[];
   const put=(doc,ev)=>{docs.set(doc.lp,doc);ch.events.push(ev)};
   R.lps.forEach(lp=>{const l=S.lps.get(lp);if(!l)return;const it=R.items[lp];let obs;
     if(!it){if(!opt.whole){skipped++;return}obs={found:false,note:`Não estava em ${R.place} (local inteiro conferido)`};nf++}
@@ -33975,14 +33988,14 @@ function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
 /* ================= modals ================= */
 let MODAL_CFG=null;   // configuração que a janela mostra
 let MODAL_VIU=null,MODAL_EV=null;   // barris como estavam quando a janela abriu (GEL-JUNTO)
-function modal(title,body,foot,onMount){MODAL_VIU=new Map(S.lps);MODAL_EV=S.events;MODAL_CFG={...S.config};
+function modal(title,body,foot,onMount){MODAL_SES=pesSes();MODAL_VIU=new Map(S.lps);MODAL_EV=S.events;MODAL_CFG={...S.config};
   $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="btn ghost" data-close aria-label="Fechar">✕</button></header><div class="body">${body}</div>${foot?`<footer>${foot}</footer>`:''}</div></div>`;
   $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]'))closeModal()});
   const first=$('#modal').querySelector('input,select,textarea,button.primary');if(first)setTimeout(()=>first.focus(),20);
   onMount&amp;&amp;onMount();
 }
 /* GEL-PES: o campo de pessoa oferece o cadastro (valor = código, como nas outras páginas); nome repetido se resolve pelo código */
-document.addEventListener('focusin',e=>{const i=e.target;if(!i||i.tagName!=='INPUT'||i.type!=='text'||!(i.dataset.rg==='resp'||/^(Responsável|Auditor)/.test(((i.closest('label.f')||{}).textContent||'').trim())))return;
+document.addEventListener('focusin',e=>{const i=e.target;if(!pesEhCampo(i))return;
   let d=document.getElementById('gelPes');if(!d){d=document.createElement('datalist');d.id='gelPes';document.body.appendChild(d)}d.innerHTML=vacPessoa.opcoes(esc);i.setAttribute('list','gelPes')});
 const closeModal=()=>{MODAL_VIU=MODAL_EV=MODAL_CFG=null;$('#modal').innerHTML=''};
 document.addEventListener('keydown',e=>{
@@ -34185,7 +34198,7 @@ function openLineResolve(id){
    <label class="f full"><span>Comentário</span><input type="text" id="lrC" value="${esc(ev.dev&amp;&amp;ev.dev.comment||'')}"></label></div>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="lrGo">Salvar</button>`,()=>{
     $('#lrGo').addEventListener('click',async()=>{const r=$('#lrR').value.trim();if(!r)return;LS.set('fifo.resp',r);
-      const ch=newCh();ch.events.push({...ev,dev:{reason:$('#lrM').value,comment:$('#lrC').value.trim()},resolvedBy:r,resolvedAt:nowDT()});
+      const ch=newCh();ch.events.push({...ev,dev:{reason:$('#lrM').value,comment:$('#lrC').value.trim()},resolvedBy:r,resolvedById:null,resolvedAt:nowDT()});
       try{await backend.commit(ch);closeModal();toast('Justificativa salva.');render()}catch(e){render()}});
   });
 }
@@ -34237,7 +34250,7 @@ function openSapResolve(id){
    <label class="f"><span>Responsável *</span><input type="text" id="srR" value="${esc(lastResp())}"></label>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="srGo">Marcar como conferido</button>`,()=>{
     $('#srGo').addEventListener('click',async()=>{const t=$('#srT').value.trim(),r=$('#srR').value.trim();if(!t||!r)return;LS.set('fifo.resp',r);
-      const ch=newCh();ch.events.push({...ev,resolved:true,resolvedAt:nowDT(),resolvedBy:r,resolution:t});
+      const ch=newCh();ch.events.push({...ev,resolved:true,resolvedAt:nowDT(),resolvedBy:r,resolvedById:null,resolution:t});
       try{await backend.commit(ch);closeModal();toast('Alteração conferida.');render()}catch(e){render()}});
   });
 }
@@ -34248,7 +34261,7 @@ function openZoneResolve(id){
    <label class="f"><span>Responsável *</span><input type="text" id="zrR" value="${esc(lastResp())}"></label>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="zrGo">Salvar</button>`,()=>{
     $('#zrGo').addEventListener('click',async()=>{const t=$('#zrT').value.trim(),r=$('#zrR').value.trim();if(!t||!r)return;LS.set('fifo.resp',r);
-      const ch=newCh();ch.events.push({...ev,resolved:true,resolvedAt:nowDT(),resolvedBy:r,resolution:t});
+      const ch=newCh();ch.events.push({...ev,resolved:true,resolvedAt:nowDT(),resolvedBy:r,resolvedById:null,resolution:t});
       try{await backend.commit(ch);closeModal();toast('Justificativa registrada.');render()}catch(e){render()}});
   });
 }
@@ -34270,7 +34283,7 @@ function openCancel(lpId){
   `<button class="btn" data-close>Voltar</button><button class="btn danger" id="cSave">Desfazer baixa</button>`,()=>{
     $('#cSave').addEventListener('click',async()=>{const r=$('#cR').value.trim(),t=$('#cT').value.trim();if(!r||!t)return;
       const doc={...l,pendingBaixa:null,partialOut:0};const ch=newCh();ch.lps.set.push(doc);
-      const ob=S.events.find(e=>e.id===l.pendingBaixa.eventId);if(ob)ch.events.push({...ob,deleted:true,deletedAt:nowDT(),deletedBy:r,deleteReason:'Baixa desfeita: '+t});
+      const ob=S.events.find(e=>e.id===l.pendingBaixa.eventId);if(ob)ch.events.push({...ob,deleted:true,deletedAt:nowDT(),deletedBy:r,deletedById:null,deleteReason:'Baixa desfeita: '+t});
       ch.events.push({id:uid(),type:'cancel',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:t});
       try{await backend.commit(ch);closeModal();toast('Baixa desfeita.');render()}catch(e){render()}});
   });
@@ -34678,7 +34691,7 @@ function openObsEdit(id){
    `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="eSave">Salvar alteração</button>`,()=>{
     $('#eSave').addEventListener('click',async()=>{const t=$('#eT').value.trim(),r=$('#eR').value.trim();if(!t||!r){$('#eErr').innerHTML='<div class="alert">Preencha a observação e o responsável.</div>';return}
       LS.set('fifo.resp',r);
-      const ev2={...ev,text:t,blocking:$('#eB').checked,editedAt:nowDT(),editedBy:r,history:(ev.history||[]).concat({at:ev.editedAt||ev.at,...pesCopia('by',ev,ev.editedBy?'editedBy':'resp'),text:ev.text,blocking:!!ev.blocking})};
+      const ev2={...ev,text:t,blocking:$('#eB').checked,editedAt:nowDT(),editedBy:r,editedById:null,history:(ev.history||[]).concat({at:ev.editedAt||ev.at,...pesCopia('by',ev,ev.editedBy?'editedBy':'resp'),text:ev.text,blocking:!!ev.blocking})};
       try{await commitObsChange(ev2);toast('Observação alterada.'+blSegueT(ev.lp),blSegue(ev.lp)?9000:undefined);render();openObs(ev.lp)}catch(e){render()}});
   });
 }
@@ -34689,7 +34702,7 @@ function openObsDelete(id){
    <label class="f"><span>Responsável *</span><input type="text" id="dR" value="${esc(lastResp())}"></label><div id="dErr"></div>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn danger" id="dGo">Excluir observação</button>`,()=>{
     $('#dGo').addEventListener('click',async()=>{const m=$('#dM').value.trim(),r=$('#dR').value.trim();if(!m||!r){$('#dErr').innerHTML='<div class="alert">Informe o motivo e o responsável.</div>';return}
-      LS.set('fifo.resp',r);const ev2={...ev,deleted:true,deletedAt:nowDT(),deletedBy:r,deleteReason:m};
+      LS.set('fifo.resp',r);const ev2={...ev,deleted:true,deletedAt:nowDT(),deletedBy:r,deletedById:null,deleteReason:m};
       try{await commitObsChange(ev2);toast('Observação excluída.'+blSegueT(ev.lp),blSegue(ev.lp)?9000:undefined);render();if(S.lps.has(ev.lp))openObs(ev.lp);else closeModal()}catch(e){render()}});
   });
 }
@@ -35195,10 +35208,10 @@ let RGX=null;
 function rgIndice(){const m=new Map();for(const e of S.events){if(!liveBx(e))continue;const d=(e.at||'').slice(0,10);let a=m.get(d);if(!a)m.set(d,a=[]);a.push(e)}return m}
 function rgInitDraft(date){
   const r=rgRecord(date);
-  if(r){ui.rgDraft={date,orders:(r.orders||[]).map(o=>({cat:o.cat||'',t:+o.t||0})),turns:JSON.parse(JSON.stringify(r.turns||{})),eqScrap:recEquipScrap(r,date).any||Object.values(r.turns||{}).some(t=>t.none),sT:r.sT??'',sB:r.sB??'',sP:r.sP??'',resp:pQ(r)||lastResp(),obs:r.obs||'',exists:true,_visto:S.prodlog[date]||null};if(rgTubesMode(ui.rgDraft).m==='turn')ui.rgDraft._autoDay=true;return}
+  if(r){ui.rgDraft={date,orders:(r.orders||[]).map(o=>({cat:o.cat||'',t:+o.t||0})),turns:JSON.parse(JSON.stringify(r.turns||{})),eqScrap:recEquipScrap(r,date).any||Object.values(r.turns||{}).some(t=>t.none),sT:r.sT??'',sB:r.sB??'',sP:r.sP??'',resp:pQ(r)||lastResp(),_ses:r.resp?null:pesSes(),obs:r.obs||'',exists:true,_visto:S.prodlog[date]||null};if(rgTubesMode(ui.rgDraft).m==='turn')ui.rgDraft._autoDay=true;return}
   const dp=dayPlan(date);const pc=pcpCatsFor(date);
   const ad=abDefOf(date);const T0={};if(ad)shiftAtRaw(date).turns.filter(t=>t.on!==false).forEach(t=>T0[t.n]={ab:[{min:String(ad.min),m:ad.m||''}]});
-  ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),obs:'',exists:false};
+  ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),_ses:pesSes(),obs:'',exists:false};
 }
 // teórico do dia (registro; sem registro, usa a programação em tubos como estimativa)
 function teoDayEst(k){return memo('teoDay|'+k,()=>{const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0})}   /* null: sem perdas teóricas vigentes */
@@ -35955,7 +35968,7 @@ async function rgSave(){
     const tot=rec.orders.reduce((a,o)=>a+o.t,0),hd=realHours(d.date,rec);if(!over.length&amp;&amp;hd>0&amp;&amp;tot>hd*maxRate()*1.0001)over.push(`Dia: ${nf0.format(tot)} tubos em ${nf2.format(hd)} h (OEE ${pct(tot/(hd*maxRate()))})`);
     const key=d.date+'|'+over.join('|');if(over.length&amp;&amp;ui.rgOverOk!==key){ui.rgOverOk=key;toast(`Acima da capacidade (máx. ${nf0.format(maxRate())} tubos/h): ${over.join(' · ')}. Confira os tubos ou as horas. Se estiver certo, clique em salvar de novo.`,9000);return}}
   ui.rgOverOk=null;
-  const ch=newCh();ch.prodlog=[rec];ch.prodVisto={[d.date]:d._visto||null};ch.events.push({id:uid(),type:'producao',at:nowDT(),resp:d.resp,material:D.planMat,text:`Produção de ${fmtD(d.date)}: ${nf0.format(rec.orders.reduce((s,o)=>s+o.t,0))} tubos bons${d.exists?' (alterado)':''}`});
+  const ch=newCh();ch.ses=d._ses||null;ch.prodlog=[rec];ch.prodVisto={[d.date]:d._visto||null};ch.events.push({id:uid(),type:'producao',at:nowDT(),resp:d.resp,material:D.planMat,text:`Produção de ${fmtD(d.date)}: ${nf0.format(rec.orders.reduce((s,o)=>s+o.t,0))} tubos bons${d.exists?' (alterado)':''}`});
   try{await backend.commit(ch);ui.rgDraft=null;
     // abre o próximo dia ainda sem registro (até hoje) para continuar
     let nx=nextDay(d.date);while(nx<=todayISO()&amp;&amp;(rgRecord(nx)||!isWorkDay(nx)))nx=nextDay(nx);if(nx<=todayISO())ui.rgDate=nx;
@@ -36239,13 +36252,13 @@ function openEditBaixa(id){
     $('#ebGo').addEventListener('click',async()=>{const u=who();if(!u)return;
       const nv={mov:$('#ebM').value,at:$('#ebAt').value||ev.at,kg:parseNum($('#ebKg').value)||0,head:$('#ebH').value?+$('#ebH').value:null,obs:$('#ebO').value.trim()};
       if($('#ebRem')){const rv=$('#ebRem').value.trim();if(rv===''){nv.rem=null}else{const r=parseNum(rv);if(r<0||r>nv.kg+0.001){$('#ebErr').innerHTML='<div class="alert">O gel remanescente precisa ficar entre 0 e a quantidade do barril.</div>';return}nv.rem=Math.round(r*100)/100}}
-      const ev2={...ev,...nv,editedAt:nowDT(),editedBy:u.r,editReason:u.w,history:(ev.history||[]).concat({at:ev.at,mov:ev.mov,kg:ev.kg,rem:ev.rem??null,head:ev.head??null,obs:ev.obs||'',changedAt:nowDT(),...pesDe('by',u.r),reason:u.w})};
+      const ev2={...ev,...nv,editedAt:nowDT(),editedBy:u.r,editedById:null,editReason:u.w,history:(ev.history||[]).concat({at:ev.at,mov:ev.mov,kg:ev.kg,rem:ev.rem??null,head:ev.head??null,obs:ev.obs||'',changedAt:nowDT(),...pesDe('by',u.r),reason:u.w})};
       const ch=newCh();ch.events.push(ev2);
       if(act&amp;&amp;act.pendingBaixa&amp;&amp;act.pendingBaixa.eventId===id){const d={...act,pendingBaixa:{...act.pendingBaixa,at:nv.at,kg:nv.kg,mov:nv.mov}};if(!ev.total)d.partialOut=Math.max(0,(act.partialOut||0)-(+ev.kg||0)+nv.kg);ch.lps.set.push(d)}
       if(cl){const d={...cl};if(cl.regularized&amp;&amp;cl.regularized.eventId===id)d.regularized={...cl.regularized,at:nv.at,mov:nv.mov},d.closeReason='Baixa regularizada ('+nv.mov+')';if(cl.pendingBaixa&amp;&amp;cl.pendingBaixa.eventId===id)d.pendingBaixa={...cl.pendingBaixa,at:nv.at,kg:nv.kg,mov:nv.mov};ch.closed.set.push(d)}
       try{await backend.commit(ch);toast('Baixa alterada.');render();openDetail(ev.lp)}catch(e){render()}});
     const del=$('#ebDel');del&amp;&amp;del.addEventListener('click',async()=>{const u=who();if(!u)return;
-      const ch=newCh();ch.events.push({...ev,deleted:true,deletedAt:nowDT(),deletedBy:u.r,deleteReason:u.w});
+      const ch=newCh();ch.events.push({...ev,deleted:true,deletedAt:nowDT(),deletedBy:u.r,deletedById:null,deleteReason:u.w});
       if(cl)ch.closed.set.push({...cl,regularized:null,pendResolved:false,closeReason:'Não localizado na última atualização'});
       try{await backend.commit(ch);toast('Regularização excluída.');render();openDetail(ev.lp)}catch(e){render()}});
   });
@@ -36261,8 +36274,8 @@ function finRows(){
 function finStats(rows){
   const n=rows.length,c={conf:0,reg:0,dest:0,sem:0};rows.forEach(r=>c[r.st]++);
   const leads=rows.filter(r=>r.lead!=null).map(r=>r.lead);
-  const grp=(f,nome)=>{const m={};rows.forEach(r=>{const k=f(r)||'—';m[k]=m[k]||{n:0,kg:0,reg:0,sem:0};m[k].n++;m[k].kg+=r.kg;if(r.st==='reg')m[k].reg++;if(r.st==='sem')m[k].sem++});if(nome){const ids=new Set(rows.filter(r=>/^id:/.test(nome(r))).map(r=>r.resp));   /* por pessoa: registro sem ID não entra na conta de quem tem o mesmo nome */
-    rows.forEach(r=>{const k=nome(r);if(m[k])m[k].t=r.resp+(!/^id:/.test(k)&amp;&amp;ids.has(r.resp)?' (sem ID do cadastro)':'')})}return Object.entries(m).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>{const{t,...o}=v;return[t||k,o]})};
+  const grp=(f,nome)=>{const m={};rows.forEach(r=>{const k=f(r)||'—';m[k]=m[k]||{n:0,kg:0,reg:0,sem:0};m[k].n++;m[k].kg+=r.kg;if(r.st==='reg')m[k].reg++;if(r.st==='sem')m[k].sem++});if(nome){const ids={};rows.forEach(r=>{const k=nome(r);if(/^id:/.test(k))(ids[r.resp]=ids[r.resp]||new Set()).add(k)});   /* por pessoa: registro sem ID não entra na conta de quem tem o mesmo nome; dois IDs com o mesmo nome mostram o código */
+    rows.forEach(r=>{const k=nome(r);if(m[k])m[k].t=r.resp+(!ids[r.resp]?'':!/^id:/.test(k)?' (sem ID do cadastro)':ids[r.resp].size>1?` (${k.slice(3)})`:'')})}return Object.entries(m).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>{const{t,...o}=v;return[t||k,o]})};
   return {n,kg:rows.reduce((s,r)=>s+r.kg,0),c,pc:k=>n?c[k]/n:null,lead:leads.length?leads.reduce((s,x)=>s+x,0)/leads.length:null,byMov:grp(r=>r.mov),byResp:grp(r=>r.respK,r=>r.respK),byHead:grp(r=>r.head)};
 }
 function renderFin(){
@@ -68681,8 +68694,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "5b2574286efffe52a69b78b5c0c4c62b439b89492eafa852dce6a38cb60202cf",
-      "bytes": 1797961
+      "sha256": "862aec1453adb35d98b654d79cde6bbcbc38878d2c273eee2f5ef041f25b189e",
+      "bytes": 1800233
     },
     {
       "id": "paradas",
@@ -68730,7 +68743,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "77030eb1bedc3dfbc0997214fb1de294e4b521dce6b53a09bacb94f9ee62317b",
+  "enginesSha256": "3d36f7e999271d5b2b66a87d68272c4a7e760bdd7ee8fa29308edd7f28372bfc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

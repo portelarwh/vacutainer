@@ -70,10 +70,34 @@ const par = (o, k = 'resp') => o && [o[k], o[k + 'Id']];
 
     // 11. finalizados por pessoa: conta pelo ID; quem não tem ID fica à parte
     r = await f.evaluate(() => { const L = (x, i) => ({ l: { lp: 'x' + i, lastQtyKg: 10 }, st: 'conf', kg: 10, mov: 'Consumido', resp: x[0], respK: x[1] ? 'id:' + x[1] : x[0] }); return finStats([['Caio Teste', '7003'], ['Caio Teste', '7003'], ['Caio Teste', '7004'], ['Caio Teste', '']].map(L)).byResp.map(([k, v]) => [k, v.n]); });
-    assert.deepEqual(r, [['Caio Teste', 2], ['Caio Teste', 1], ['Caio Teste (sem ID do cadastro)', 1]]);
+    assert.deepEqual(r, [['Caio Teste (7003)', 2], ['Caio Teste (7004)', 1], ['Caio Teste (sem ID do cadastro)', 1]]);
 
     // 12. o campo Responsável oferece as pessoas do cadastro
     r = await f.evaluate(async lp => { openObs(lp); document.querySelector('#oR').focus(); const i = document.querySelector('#oR'), n = [...(i.list ? i.list.options : [])].map(o => o.value); closeModal(); return n; }, a); assert.ok(r.includes('7003') && r.includes('7004'), 'lista: ' + r.slice(0, 5));
+    // 13. nome que passou a ser de outra pessoa (7001 vira Ana Souza, 7009 é a nova Ana Teste): vale o cadastro de agora; a cópia do registro não perde o ID
+    const cad2 = PESSOAS.map(p => p.codigo === '7001' ? { ...p, nome: 'Ana Souza' } : p).concat({ codigo: '7009', nome: 'Ana Teste', ativo: true }), dia = '2025-10-06';
+    await f.evaluate(() => { window.__dia = async (d, C) => { ui.rgDate = d; ui.rgDraft = null; ui.tab = 'prod'; render(); if (!ui.rgDraft.orders.some(o => o.t > 0)) { ui.rgDraft.orders = [{ cat: (S.catalogs[0] || {}).id || '', t: 100000 }]; render(); } const viu = document.querySelector('[data-rg=resp]').value; for (const [k, v] of C) __poe('[data-rg=' + k + ']', v); const n = S.events.length; for (let i = 0; i < 3 && S.events.length === n; i++) { await rgSave(); await __ate(() => !FS.busy, 'registro'); } if (S.events.length === n) throw new Error('não salvou o dia: ' + __av.slice(-2)); const r = S.prodlog[d], e = S.events.filter(e => e.type === 'producao').at(-1); return { viu, reg: [r.resp, r.respId], ev: [e.resp, e.respId] }; };
+      window.__sessao = (i, n) => { localStorage.setItem('vac.userId', i); localStorage.setItem('vac.user', n); }; window.__orig = [localStorage.getItem('vac.userId'), localStorage.getItem('vac.user')]; });
+    const D = (C, d = dia) => f.evaluate(([d, C]) => __dia(d, C), [d, C]), dois = (r, id, m) => { assert.equal(r.reg[1], id, m); assert.deepEqual(r.ev, r.reg, m + ': registro e evento com a mesma pessoa'); };
+    dois(await D([['resp', 'Ana Teste']]), '7001', 'dia gravado'); await D([['resp', '7001']], '2025-10-09'); await f.evaluate(L => __cad(L), cad2);
+    r = await D([['obs', 'só a observação']], '2025-10-09'); assert.equal(r.viu, 'Ana Souza'); dois(r, '7001', 'sem mexer na pessoa o ID fica'); r = await D([['resp', 'Ana Teste']]); dois(r, '7009', 'o nome digitado é o da pessoa de hoje');
+    r = await f.evaluate(async ([c, PESSOAS, cad2]) => { __cad(PESSOAS); render(); openBaixa(c); document.querySelector('input[name=bTot][value="0"]').click(); if (document.querySelector('#bReason')) { __poe('#bReason', 'Outro'); __poe('#bDevC', 'teste'); } await __salva([['#bKg', '5'], ['#bResp', 'Ana Teste']], '#bSave'); __cad(cad2);
+      const id = S.lps.get(c).pendingBaixa.eventId; openEditBaixa(id); await __salva([['#ebKg', '4'], ['#ebR', 'Beto Teste'], ['#ebW', 'digitei errado']], '#ebGo'); closeModal(); const e = S.events.find(e => e.id === id), b = S.lps.get(c).pendingBaixa; return [[e.resp, e.respId], [b.resp, b.respId], pQ(b)]; }, [c, PESSOAS, cad2]);
+    assert.deepEqual(r, [['Ana Teste', '7001'], ['Ana Teste', '7001'], 'Ana Souza'], 'a cópia depois da troca de nome não perde o ID'); await f.evaluate(L => __cad(L), PESSOAS);
+
+    // 14. pessoa de nome repetido: editar só a observação mantém o ID no registro e no evento
+    dois(await D([['resp', '7004']]), '7004', 'código'); dois(await D([['obs', 'outra']]), '7004', 'só a observação'); dois(await D([['resp', 'Zeca de Fora']]), '', 'fora do cadastro');
+    r = await f.evaluate(async d => { const v = pesCarimba, ch = newCh(); ch.prodlog = [{ ...S.prodlog[d], resp: 'Ana Teste', respId: undefined }]; delete ch.prodlog[0].respId; pesCarimba = () => {}; try { await backend.commit(ch); } finally { pesCarimba = v; } return __dia(d, [['obs', 'dia antigo']]); }, dia); assert.deepEqual([r.reg, r.ev], [['Ana Teste', undefined], ['Ana Teste', '']], 'dia antigo não é ligado pelo nome, nem no evento');
+
+    // 15. nome repetido, sessão identificada: campo como veio usa o ID da sessão; mexeu no nome, regra normal
+    r = await f.evaluate(async ([a, d, d2]) => { __sessao('7003', 'Caio Teste'); const o = async (C) => { openObs(a); const t = 's' + S.events.length; await __salva([['#oT', t], ...C], '#oSave'); closeModal(); return S.events.find(e => e.text === t).respId; }, x = {};
+      x.igual = await o([]); x.mexeu = await o([['#oR', 'Caio Test'], ['#oR', 'Caio Teste']]); x.codigo = await o([['#oR', '7004']]); x.dia = await __dia(d2, [['obs', 'novo']]); x.diaMexeu = await __dia(d2 = '2025-10-08', [['resp', 'Caio Tes'], ['resp', 'Caio Teste']]);
+      openObs(a); __sessao('7004', 'Caio Teste'); await __salva([['#oT', 'trocou a sessão']], '#oSave'); closeModal(); x.aberta = S.events.find(e => e.text === 'trocou a sessão').respId; __sessao(...__orig); return x; }, [a, dia, '2025-10-07']);
+    assert.deepEqual([r.igual, r.mexeu, r.codigo, r.aberta], ['7003', '', '7004', '7003'], 'sessão'); dois(r.dia, '7003', 'dia novo com a sessão'); dois(r.diaMexeu, '', 'dia novo com o nome mexido');
+
+    // 16. rodada de auditoria: o ID da sessão vale até concluir, em outra hora
+    r = await f.evaluate(async () => { __sessao('7003', 'Caio Teste'); const vai = async mexe => { openRoundNew(); const o = [...document.querySelectorAll('#rnL option')].find(o => o.value && !isLineLoc(o.value) && D.act.some(x => locKey(x.location) === o.value)); __poe('#rnL', o.value); if (mexe) __poe('#rnR', 'Caio Teste'); document.querySelector('#rnGo').click(); const R = ui.round; R.lps.forEach(x => R.items[x] = { st: 'ok' }); await roundSave({}); await __ate(() => !FS.busy, 'rodada'); const e = S.events.find(e => e.id === R.id), t = S.events.filter(e => e.roundId === R.id && e.type === 'audit').map(e => e.respId); return [e && e.respId, [...new Set(t)]]; }; const x = [await vai(false), await vai(true)]; __sessao(...__orig); return x; });
+    assert.deepEqual(r, [['7003', ['7003']], ['', ['']]], 'rodada');
     assert.deepEqual(erros, []);
   });
   await require('./duas-estacoes.cjs')('gel', 'Módulo Gestão de Gel', async (A, B) => {
