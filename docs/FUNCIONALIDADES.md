@@ -45,6 +45,14 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **Limites:** a mesma `rev` do documento conta como igual, então pedido novo precisa subir a `rev`. Quem mantém a versão da plataforma não recebe as respostas atrasadas do arquivo novo. Plataforma anterior a esta entrega que mude um valor de Center Line apaga quem respondeu, a avaliação e o valor do celular daquele parâmetro (o resto fica): atualize todos os computadores juntos.
 - **Testes:** `chk-converter`, `chk-importar` e `chk-ressalvas`.
 
+## BASE-PERGUNTA · Linha 360° pergunta antes de criar a base (23/12/2026)
+
+- **Regra:** numa pasta sem `linha360-base.json`, a Linha 360° pergunta antes de criar a base, venha a pasta da casca, da escolha da pessoa ou guardada no navegador. Antes, com a pasta guardada, a primeira gravação criava a base sem perguntar.
+- **O Não vale:** nada é gravado nem criado. As alterações ficam na fila do navegador, a tela diz isso e oferece **Criar a base**. A página não pergunta de novo sozinha; conectar a pasta outra vez ou abrir a página de novo volta a perguntar.
+- **Por cima do Equipamentos ou fora da vista:** não pergunta; pergunta quando a Linha 360° é aberta.
+- **Contrato 3:** erro de leitura e base que sumiu não contam como base ausente. Depois do Sim, a pasta é relida: base criada por outra estação durante a pergunta é usada.
+- Teste `linha-base-pergunta`.
+
 ## PROD-REDESENHO-OUTROS · Campos da Produção que perdiam o digitado no redesenho · plataforma 3.2.182, Produção 3.1.20 (23/12/2026)
 
 Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Produção se relê e se redesenha. Alguns campos perdiam o que estava digitado.

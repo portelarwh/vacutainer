@@ -494,7 +494,7 @@ async function versao(caso) {
       const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, tipo);
     const t0 = Date.now();
     assert.equal(await sobrepor(A.p, 'foco=EQ01&sobre=1'), true);
-    if (caso === 'sem-lento') { const q = await (await A.p.waitForSelector('iframe[title="Módulo Linha 360°"]', { state: 'attached' })).contentFrame(); await q.waitForFunction(() => window.vacPagina?.pronto() && App.sobre && Store.lidoDir && (Store.pastaAdiada || Store.perm) && !vacPagina.pendente()); await q.evaluate(async () => { await vacPagina.conectar(await parent.vacAppHost.safeFolder('linha')); }); await A.p.evaluate(() => window.__soltaFechar()); }
+    if (caso === 'sem-lento') { const q = await (await A.p.waitForSelector('iframe[title="Módulo Linha 360°"]', { state: 'attached' })).contentFrame(); await q.waitForFunction(() => window.vacPagina?.pronto() && App.sobre && Store.lidoDir && Store.perm && !vacPagina.pendente()); await q.evaluate(async () => { await vacPagina.conectar(await parent.vacAppHost.safeFolder('linha')); }); await A.p.evaluate(() => window.__soltaFechar()); }
     await fechada(A.p);
     await A.p.locator('.toast', { hasText: { nova: /Linha 360°: base mais nova que esta versão/, anterior: /Linha 360°: base de versão anterior/, sem: /Linha 360°: esta pasta ainda não tem a base da Linha 360°/ }[tipo] }).first().waitFor({ timeout: 8000 });   // o aviso de antes pode estar ainda na tela
     assert.ok(Date.now() - t0 < 8000, 'fecha logo, sem esperar o tempo esgotado: ' + (Date.now() - t0) + ' ms');
