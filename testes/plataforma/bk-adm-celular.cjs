@@ -50,6 +50,7 @@ const ok = m => console.log('ok ' + m);
     const texto=fs.readFileSync(await dl.path(),'utf8');
     assert.ok(!texto.includes(TOKEN1)&&!texto.includes(URL1)&&!texto.includes('drivePrivado'));
     const cel=await browser.newContext({...devices['Pixel 7'],locale:'pt-BR'});
+    await cel.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
     await cel.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/,r=>r.abort());
     const c=await cel.newPage();c.on('pageerror',e=>erros.push(e.message));
     let entrada='ERRADO';
@@ -66,9 +67,10 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await c.evaluate(()=>JSON.parse(localStorage.getItem('linha.backup')).token),TOKEN1);
     assert.ok(await c.evaluate(()=>!JSON.parse(localStorage.getItem('linha.meta')).bk));
     ok('QR privado da Administração, código incorreto sem gravação, código correto ativa o Drive, JSON sem segredo');
-    await c.click('#volta');await c.click('#dados');await c.click('#tx');await c.click('#txEnv');
+    await c.click('#volta');await c.click('#canc');await c.click('#dados');await c.click('#tx');await c.click('#txEnv');   // cadastro novo pergunta quem usa o celular: Agora não
     await c.click('#txDrive');await c.waitForSelector('#qr svg');
     const A=c, B=await browser.newPage({...devices['Pixel 7']});
+    await B.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
     await B.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/,r=>r.abort());
     B.on('dialog',d=>d.type()==='prompt'?d.accept(codigo):d.accept());
     await B.goto(base+'/Linha.html');await B.click('#dados');await B.click('#tx');await B.click('#txRec');

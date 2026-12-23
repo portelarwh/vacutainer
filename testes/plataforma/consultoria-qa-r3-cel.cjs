@@ -33,6 +33,7 @@ async function celular(browser, o = {}) {
   await gerarLinha(browser);
   const externos = [], erros = [];
   const ctx = await browser.newContext({ ...devices['Pixel 7'], ...(o.viewport ? { viewport: o.viewport } : {}), timezoneId: TZ, locale: 'pt-BR', serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])(?!script\.google\.com\/macros\/s\/FICTICIO)/, r => { externos.push(r.request().url()); r.abort(); });
   if (o.receptor) await ctx.route(URL_R + '*', o.receptor);
   await ctx.clock.install({ time: new Date(o.hora || '2026-12-18T10:20:00-03:00') });
