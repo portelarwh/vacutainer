@@ -31000,7 +31000,7 @@ const pct=v=>v==null||isNaN(v)?'—':nf2.format(v*100)+'%';
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>k.startsWith('_')?undefined:v));
 function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms||3600)}
-const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{if(k==='fifo.resp'&amp;&amp;v)v=vacPessoa.deTexto(v).nome||v;localStorage.setItem(k,v);if(k==='fifo.resp'&amp;&amp;v)localStorage.setItem('vac.user',v);return true}catch(e){return false}}};
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{if(k==='fifo.resp'&amp;&amp;v)return pesUsou(v);localStorage.setItem(k,v);return true}catch(e){return false}}};
 
 function parseNum(v){
   if(typeof v==='number')return v;
@@ -31260,26 +31260,31 @@ function computeImport(st,rows,at,fileName){
    Entra na hora de gravar, num ponto só. ID '' = a pessoa não foi identificada (nome repetido ou fora do cadastro) e a tela diz isso; sem o campo = registro
    anterior, que não é ligado a ninguém pelo nome. O que a pessoa não mudou fica como estava: b é o mesmo registro na base */
 const PES=[['resp'],['by','at'],['regBy','regAt'],['editedBy','editedAt'],['deletedBy','deletedAt'],['resolvedBy','resolvedAt'],['closedBy','closedAt']];
-/* a pessoa da sessão, com o nome que o campo Responsável recebe ao abrir. Campo sem mudança = essa pessoa, mesmo com nome repetido no cadastro.
-   Se o nome guardado na sessão hoje é de outra pessoa do cadastro, não dá para saber: fica sem ID */
-const pesSes=()=>({n:String(LS.get('vac.user')||''),i:String(LS.get('vac.userId')||'')});
-const pesDaSes=(n,q)=>{if(!q||!q.i||q.n!==n)return null;const u=vacPessoa.achar(q.i);if(!u)return null;const p=vacPessoa.deTexto(n);
-  return vacPessoa.norm(u.nome)===vacPessoa.norm(n)||!p.id&amp;&amp;!vacPessoa.lista().some(x=>vacPessoa.norm(x.nome)===vacPessoa.norm(n))||p.id===q.i?{id:q.i,nome:u.nome}:{id:'',nome:n}};
+/* a pessoa do próximo campo Responsável, sempre nome e ID juntos (n, i). 1º a última pessoa usada neste login (par gravado com fifo.resp; ID vazio = fora do
+   cadastro ou nome repetido); sem ela, a da sessão, pelo ID. Com ID, o nome é o de hoje no cadastro. vac.user sozinho não serve: guarda a última pessoa
+   digitada, e vac.userId continua o da sessão */
+function pesLogin(){let em='';try{em=(JSON.parse(LS.get('vac.sessao')||'null')||{}).em||''}catch(e){}return(LS.get('vac.userId')||'')+'|'+em}
+function pesPar(){const vu=LS.get('vac.user')||'',i=LS.get('vac.userId')||'';let p=null;try{p=JSON.parse(LS.get('fifo.respPar')||'null')}catch(e){}
+  if(p&amp;&amp;p.n&amp;&amp;p.s===pesLogin()&amp;&amp;p.n===vu){const u=p.i&amp;&amp;vacPessoa.achar(p.i);return{n:u?u.nome:p.n,i:u?String(u.codigo):''}}
+  const u=vacPessoa.achar(i);if(u)return{n:u.nome,i:String(u.codigo)};
+  const n=vu||LS.get('fifo.resp')||myName||'',d=vacPessoa.deTexto(n);return{n,i:d.id}}
+/* grava a pessoa usada; q como em pesDe */
+function pesUsou(v,q){const p=pesDe('n',v,q),n=p.n||v;localStorage.setItem('fifo.resp',n);localStorage.setItem('vac.user',n);localStorage.setItem('fifo.respPar',JSON.stringify({n,i:p.nId,s:pesLogin()}));return true}
 const pesEhCampo=i=>!!i&amp;&amp;i.tagName==='INPUT'&amp;&amp;i.type==='text'&amp;&amp;(i.dataset.rg==='resp'||/^(Responsável|Auditor)/.test(((i.closest('label.f')||{}).textContent||'').trim()));
-let MODAL_SES=null;
-/* janela com campo de pessoa: a sessão de quando ela abriu, se o campo não foi mexido; sem campo, a sessão de agora (o nome não foi digitado) */
-const pesCampo=n=>{const C=[...document.querySelectorAll('#modal input[type=text]')].filter(pesEhCampo);return !C.length?pesSes():C.some(i=>i.value.trim()===n&amp;&amp;!i.dataset.mexeu)?MODAL_SES:null};
-document.addEventListener('input',e=>{const i=e.target;if(pesEhCampo(i)){i.dataset.mexeu='1';if(i.dataset.rg&amp;&amp;ui.rgDraft)ui.rgDraft._ses=null}},true);
-/* q: a sessão que vale para este nome (null = foi digitado); sem q, olha o campo da janela */
-const pesDe=(k,n,q)=>{const t=String(n||'').trim(),p=pesDaSes(t,q===undefined?pesCampo(t):q)||vacPessoa.deTexto(n);return{[k]:p.nome,[k+'Id']:p.id}};
+let MODAL_PES=null;
+/* janela com campo de pessoa: a que o campo mostrou ao abrir, se não foi mexido; sem campo, a de agora (o nome não foi digitado) */
+const pesCampo=n=>{const C=[...document.querySelectorAll('#modal input[type=text]')].filter(pesEhCampo);return !C.length?pesPar():C.some(i=>i.value.trim()===n&amp;&amp;!i.dataset.mexeu)?MODAL_PES:null};
+document.addEventListener('input',e=>{const i=e.target;if(pesEhCampo(i)){i.dataset.mexeu='1';if(i.dataset.rg&amp;&amp;ui.rgDraft)ui.rgDraft._pes=null}},true);
+/* q: a pessoa que o campo mostrou, sem ninguém mexer (null = foi digitado); sem q, olha o campo da janela */
+const pesDe=(k,n,q)=>{const t=String(n||'').trim(),c=q===undefined?pesCampo(t):q,p=c&amp;&amp;c.n.trim()===t?{nome:t,id:c.i}:vacPessoa.deTexto(n);return{[k]:p.nome,[k+'Id']:p.id}};
 const pesCopia=(k,o,de)=>o[de+'Id']===undefined?{[k]:o[de]}:{[k]:o[de],[k+'Id']:o[de+'Id']};
 /* cópia do registro (o ID veio junto, ou mesma=true): vale o que está na base. Nome que veio do campo: só mantém o ID se for o nome de hoje daquela pessoa.
    ID null = quem mexeu agora, digitado: não olha a base */
 function pesUm(x,b,mesma,q){if(!x||typeof x!=='object'||x===b)return;
   for(const[k,t]of PES){const n=x[k],i=k+'Id';if(typeof n!=='string'||!n||n==='SAP'){delete x[i];continue}
     if(b&amp;&amp;x[i]!==null&amp;&amp;(!t||x[t]===b[t]||(mesma&amp;&amp;k==='by'))&amp;&amp;((n===b[k]&amp;&amp;(mesma||x[i]===b[i]))||(b[i]&amp;&amp;n===vacPessoa.nome(b[i],b[k])))){if(b[i]===undefined)delete x[i];else x[i]=b[i];continue}
-    Object.assign(x,q&amp;&amp;q.dia&amp;&amp;q.dia.n===n?{[k]:q.dia.nome,[i]:q.dia.id}:pesDe(k,n,q&amp;&amp;q.ses))}}
-function pesCarimba(ch){const q={ses:ch.ses};delete ch.ses;if(ch.restaura||ch.imports.length)return;   /* backup e relatório do SAP: ninguém foi digitado agora */
+    Object.assign(x,q&amp;&amp;q.dia&amp;&amp;q.dia.n===n?{[k]:q.dia.nome,[i]:q.dia.id}:pesDe(k,n,q&amp;&amp;q.pes))}}
+function pesCarimba(ch){const q={pes:ch.pes};delete ch.pes;if(ch.restaura||ch.imports.length)return;   /* backup e relatório do SAP: ninguém foi digitado agora */
   const E=ch.events.length?new Map(S.events.map(e=>[e.id,e])):null,mesmo=(x,b)=>x&amp;&amp;b&amp;&amp;x.eventId===b.eventId?b:null;
   for(const r of ch.prodlog||[]){const n=r.resp;pesUm(r,S.prodlog[r.date],false,q);if(n)q.dia={n,nome:r.resp,id:r.respId||''}}   /* o evento do dia sai com a pessoa do registro */
   for(const e of ch.events)pesUm(e,E.get(e.id)||(e[VISTO]!==e&amp;&amp;e[VISTO])||null,false,q);
@@ -31903,7 +31908,7 @@ function sysHref(s,hash=''){return vacSysHref(s,hash)}
 /* usuário e tema comuns (vac.user, vac.theme) */
 const user=()=>lastResp();
 function setUser(n){n=String(n||'').trim();if(!n)return;LS.set('fifo.resp',n);renderUser()}
-function vacAoTrocarUsuario(n){if(n)LS.set('fifo.resp',n)}
+function vacAoTrocarUsuario(n){try{localStorage.removeItem('fifo.respPar');if(n)localStorage.setItem('fifo.resp',n)}catch(e){}}   /* entrou outra pessoa: o campo volta a nascer da sessão */
 function renderUser(){if(typeof vacUserRender==='function')return vacUserRender();const el=$('#stUser');if(!el)return;const n=user();el.innerHTML=n?`<a href="#" id="stUserA" title="Trocar o nome de quem está usando">${esc(n)}</a>`:'<a href="#" id="stUserA">Informar nome</a>';
   $('#stUserA').onclick=e=>{e.preventDefault();openUser()}}
 function openUser(){if(typeof vacLogin!=='undefined'&amp;&amp;!vacLogin.dispensado())return vacLogin.abrir({trocar:!!vacLogin.sessao()});modal('Quem está usando',`<label class="f"><span>Nome (vale para todas as páginas da linha)</span><input type="text" id="usN" value="${esc(user())}" autocomplete="name"></label>`,
@@ -33422,7 +33427,7 @@ function lineAuditCalc(area,heads,docs){
 }
 async function roundSave(opt){
   opt=opt||{whole:false,updateLine:true};
-  const R=ui.round;const ch=newCh();ch.ses=R.ses||null;const now=nowDT();let here=0,nf=0,other=0,skipped=0;const docs=new Map();const heads=new Map();const area=[];const newLocs=[];const presos=[];
+  const R=ui.round;const ch=newCh();ch.pes=R.ses||null;const now=nowDT();let here=0,nf=0,other=0,skipped=0;const docs=new Map();const heads=new Map();const area=[];const newLocs=[];const presos=[];
   const put=(doc,ev)=>{docs.set(doc.lp,doc);ch.events.push(ev)};
   R.lps.forEach(lp=>{const l=S.lps.get(lp);if(!l)return;const it=R.items[lp];let obs;
     if(!it){if(!opt.whole){skipped++;return}obs={found:false,note:`Não estava em ${R.place} (local inteiro conferido)`};nf++}
@@ -33992,7 +33997,7 @@ function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
 /* ================= modals ================= */
 let MODAL_CFG=null;   // configuração que a janela mostra
 let MODAL_VIU=null,MODAL_EV=null;   // barris como estavam quando a janela abriu (GEL-JUNTO)
-function modal(title,body,foot,onMount){MODAL_SES=pesSes();MODAL_VIU=new Map(S.lps);MODAL_EV=S.events;MODAL_CFG={...S.config};
+function modal(title,body,foot,onMount){MODAL_PES=pesPar();MODAL_VIU=new Map(S.lps);MODAL_EV=S.events;MODAL_CFG={...S.config};
   $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="btn ghost" data-close aria-label="Fechar">✕</button></header><div class="body">${body}</div>${foot?`<footer>${foot}</footer>`:''}</div></div>`;
   $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]'))closeModal()});
   const first=$('#modal').querySelector('input,select,textarea,button.primary');if(first)setTimeout(()=>first.focus(),20);
@@ -34008,7 +34013,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Escape')exitTV();else if(e.key==='ArrowRight')tvGo(tv.i+1);else if(e.key==='ArrowLeft')tvGo(tv.i-1);else if(e.key===' '){e.preventDefault();tvTogglePause()}
   }
 });
-const lastResp=()=>LS.get('vac.user')||LS.get('fifo.resp')||myName||'';
+const lastResp=()=>pesPar().n;
 function requireWritable(){return !vacEspera.avisa()}
 
 function openBaixa(lpId,opt={}){
@@ -35212,10 +35217,10 @@ let RGX=null;
 function rgIndice(){const m=new Map();for(const e of S.events){if(!liveBx(e))continue;const d=(e.at||'').slice(0,10);let a=m.get(d);if(!a)m.set(d,a=[]);a.push(e)}return m}
 function rgInitDraft(date){
   const r=rgRecord(date);
-  if(r){ui.rgDraft={date,orders:(r.orders||[]).map(o=>({cat:o.cat||'',t:+o.t||0})),turns:JSON.parse(JSON.stringify(r.turns||{})),eqScrap:recEquipScrap(r,date).any||Object.values(r.turns||{}).some(t=>t.none),sT:r.sT??'',sB:r.sB??'',sP:r.sP??'',resp:pQ(r)||lastResp(),_ses:r.resp?null:pesSes(),obs:r.obs||'',exists:true,_visto:S.prodlog[date]||null};if(rgTubesMode(ui.rgDraft).m==='turn')ui.rgDraft._autoDay=true;return}
+  if(r){ui.rgDraft={date,orders:(r.orders||[]).map(o=>({cat:o.cat||'',t:+o.t||0})),turns:JSON.parse(JSON.stringify(r.turns||{})),eqScrap:recEquipScrap(r,date).any||Object.values(r.turns||{}).some(t=>t.none),sT:r.sT??'',sB:r.sB??'',sP:r.sP??'',resp:pQ(r)||lastResp(),_pes:!r.resp?pesPar():{n:pQ(r),i:r.respId||''},obs:r.obs||'',exists:true,_visto:S.prodlog[date]||null};if(rgTubesMode(ui.rgDraft).m==='turn')ui.rgDraft._autoDay=true;return}
   const dp=dayPlan(date);const pc=pcpCatsFor(date);
   const ad=abDefOf(date);const T0={};if(ad)shiftAtRaw(date).turns.filter(t=>t.on!==false).forEach(t=>T0[t.n]={ab:[{min:String(ad.min),m:ad.m||''}]});
-  ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),_ses:pesSes(),obs:'',exists:false};
+  ui.rgDraft={date,orders:pc.length?[{cat:pc[0],t:0}]:[{cat:(dp&amp;&amp;dp.orders[0]||{}).cat||'',t:0}],turns:T0,sT:'',sB:'',sP:'',resp:lastResp(),_pes:pesPar(),obs:'',exists:false};
 }
 // teórico do dia (registro; sem registro, usa a programação em tubos como estimativa)
 function teoDayEst(k){return memo('teoDay|'+k,()=>{const r=rgRecord(k);if(r)return prodCalc(k,r).teo;const dp=dayPlan(k);return dp&amp;&amp;dp.unit==='tubos'?dp.kg:0})}   /* null: sem perdas teóricas vigentes */
@@ -35964,7 +35969,7 @@ async function rgSave(){
   {const sh=shiftAtRaw(d.date);const bad=Object.entries(d.turns||{}).filter(([tn,x])=>{const t=sh.turns.find(z=>z.n===tn);if(!t||abMin(x)<=0)return false;const ex=pcpCfg().extras[d.date]||{};const full=(turnHours(t)+(x.x!=null&amp;&amp;x.x!==''?+String(x.x).replace(',','.'):(+ex[tn]||0)))*60;return abMin(x)>full+0.5}).map(([tn])=>tn);
     if(bad.length){toast(`O abono passa da duração do turno (${bad.join(', ')}). Para um turno parado inteiro, marque Sem produção.`,7000);return}
     if(Object.values(d.turns||{}).some(x=>abList(x).some(a=>parseNum(a.min)<0))){toast('O abono não pode ser negativo.');return}}
-  LS.set('fifo.resp',d.resp);
+  pesUsou(d.resp,d._pes||null);
   const turns=Object.fromEntries(Object.entries(d.turns||{}).filter(([k,x])=>x&amp;&amp;(+x.t||x.off||x.none||abMin(x)>0||(x.eq&amp;&amp;x.eq.length)||(x.x!==''&amp;&amp;x.x!=null)||['sT','sB','sP'].some(q=>x[q]!==''&amp;&amp;x[q]!=null))).map(([k,x])=>[k,{t:+x.t||0,x:x.x===''||x.x==null?null:+String(x.x).replace(',','.'),off:!!x.off,...(abMin(x)>0?{ab:abList(x).filter(a=>parseNum(a.min)>0).map(a=>({min:parseNum(a.min),m:a.m||''}))}:{}),...(x.none?{none:true}:{}),...(x.eq&amp;&amp;x.eq.length?{eq:x.eq.filter(entOk).map(z=>({e:z.e,d:z.d,...(z.local?{local:z.local}:{}),kg:kgOf(z.kg),...(+z.nb>0?{nb:+z.nb}:{}),cat:z.cat||'',...((z.mots||[]).some(m=>m.m)?{mots:z.mots.filter(m=>m.m).map(m=>({m:m.m,kg:kgOf(m.kg)||null}))}:{})})),scat:x.scat||''}:{}),...Object.fromEntries(['sT','sB','sP'].filter(q=>x[q]!==''&amp;&amp;x[q]!=null).map(q=>[q,x[q]]))}]));
   const rec={date:d.date,turns,orders:d.orders.filter(o=>o.t>0).map(o=>({cat:o.cat||'',t:o.t})),sT:d.sT,sB:d.sB,sP:d.sP,resp:d.resp,obs:d.obs,material:D.planMat||'',savedAt:nowDT()};
   // tubos acima da capacidade do turno (OEE > 100%) costumam ser erro de digitação: pede confirmação com um segundo clique
@@ -35972,7 +35977,7 @@ async function rgSave(){
     const tot=rec.orders.reduce((a,o)=>a+o.t,0),hd=realHours(d.date,rec);if(!over.length&amp;&amp;hd>0&amp;&amp;tot>hd*maxRate()*1.0001)over.push(`Dia: ${nf0.format(tot)} tubos em ${nf2.format(hd)} h (OEE ${pct(tot/(hd*maxRate()))})`);
     const key=d.date+'|'+over.join('|');if(over.length&amp;&amp;ui.rgOverOk!==key){ui.rgOverOk=key;toast(`Acima da capacidade (máx. ${nf0.format(maxRate())} tubos/h): ${over.join(' · ')}. Confira os tubos ou as horas. Se estiver certo, clique em salvar de novo.`,9000);return}}
   ui.rgOverOk=null;
-  const ch=newCh();ch.ses=d._ses||null;ch.prodlog=[rec];ch.prodVisto={[d.date]:d._visto||null};ch.events.push({id:uid(),type:'producao',at:nowDT(),resp:d.resp,material:D.planMat,text:`Produção de ${fmtD(d.date)}: ${nf0.format(rec.orders.reduce((s,o)=>s+o.t,0))} tubos bons${d.exists?' (alterado)':''}`});
+  const ch=newCh();ch.pes=d._pes||null;ch.prodlog=[rec];ch.prodVisto={[d.date]:d._visto||null};ch.events.push({id:uid(),type:'producao',at:nowDT(),resp:d.resp,material:D.planMat,text:`Produção de ${fmtD(d.date)}: ${nf0.format(rec.orders.reduce((s,o)=>s+o.t,0))} tubos bons${d.exists?' (alterado)':''}`});
   try{await backend.commit(ch);ui.rgDraft=null;
     // abre o próximo dia ainda sem registro (até hoje) para continuar
     let nx=nextDay(d.date);while(nx<=todayISO()&amp;&amp;(rgRecord(nx)||!isWorkDay(nx)))nx=nextDay(nx);if(nx<=todayISO())ui.rgDate=nx;
@@ -68782,8 +68787,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "b136ed35541772178799b1d1262e5b0a86605c88cfd6c983d33261fabe4f6679",
-      "bytes": 1800233
+      "sha256": "29dbd58d59bd8c953653888184f444ffebfaa65a0a8d54041d5db5c200137262",
+      "bytes": 1800843
     },
     {
       "id": "paradas",
@@ -68831,7 +68836,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ccbe7dc3abf54bac1aedd6801b3260dbcbe1d96b4e0c964db0de6b964778ae68",
+  "enginesSha256": "5c75cf6e8ec349b9b82707c050b8cd154ab12df61bc59d250c960211fa87538c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
