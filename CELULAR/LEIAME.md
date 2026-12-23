@@ -19,7 +19,7 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
-## Módulos por perfil (plataforma 3.2.181, Linha 2.47.0, 23/12/2026)
+## Módulos por perfil (plataforma 3.2.187, Linha 2.48.0, 23/12/2026)
 
 Cada celular mostra só os módulos do perfil de quem o usa.
 
