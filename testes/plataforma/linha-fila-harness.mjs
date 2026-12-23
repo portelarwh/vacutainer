@@ -58,7 +58,7 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    localStorage:E.ls,indexedDB:E.indexedDB,IDBKeyRange:E.IDBKeyRange,setTimeout:agenda,clearTimeout:h=>{if(h){clearImmediate(h);pend--}},setInterval:()=>0,addEventListener:(t,f)=>{if(t==='pagehide')E.sai.push(f)},
    LS:{get:(k,d)=>{const v=E.ls.getItem('ls.'+k);return v==null?d:JSON.parse(v)},set:(k,v)=>E.ls.setItem('ls.'+k,JSON.stringify(v)),del:k=>E.ls.removeItem('ls.'+k)},
    APP_VERSION:'teste',PAGE:{id:'linha',baseFile:'linha360-base.json',backupDir:'00. Backups/Linha 360'},
-   toast:(m,erro)=>E.avisos.push(String(m)),render:()=>{},paginaAberta:()=>true,SEM_BASE:'pasta sem a base',topo:()=>{},telaRedesenhar:()=>{},fmSemPerm:()=>{},lerExt:async()=>{},lerPlanta:()=>{},lerFotos:()=>{},fotosEsquecer:()=>{},
+   toast:(m,erro)=>E.avisos.push(String(m)),render:()=>{},paginaAberta:()=>true,semBaseTxt:()=>'pasta sem a base',topo:()=>{},telaRedesenhar:()=>{},fmSemPerm:()=>{},lerExt:async()=>{},lerPlanta:()=>{},lerFotos:()=>{},fotosEsquecer:()=>{},
    fmPode:fn=>fn==='configurar'?E.adm:true,cilGrava:()=>true,cilSoMover:()=>false,cilPodeMover:()=>true,cilExecConfere:()=>{},cilMovConfere:()=>{},filaDeOutro:()=>null,
    user:()=>E.nome,vacPessoa:{eu:()=>({id:E.nome}),nome:(id,n)=>n||id},uid:p=>(p||'')+relogio.t.toString(36)+rnd().toString(36).slice(2,7),clone:o=>JSON.parse(JSON.stringify(o)),hoje:()=>'2026-12-23',
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),

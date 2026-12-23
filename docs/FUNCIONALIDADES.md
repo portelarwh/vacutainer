@@ -49,6 +49,7 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 
 - **Regra:** numa pasta sem `linha360-base.json`, a Linha 360° pergunta antes de criar a base, venha a pasta da casca, da escolha da pessoa ou guardada no navegador. Antes, com a pasta guardada, a primeira gravação criava a base sem perguntar.
 - **O Não vale:** nada é gravado nem criado. As alterações ficam na fila do navegador, a tela diz isso e oferece **Criar a base**. A página não pergunta de novo sozinha; conectar a pasta outra vez ou abrir a página de novo volta a perguntar.
+- **Quem não pode gravar:** sem sessão ou sem permissão, a página não pergunta nem oferece Criar a base; diz para entrar com o ID ou pedir a quem lança ou configura. O Sim vale só para quem respondeu.
 - **Por cima do Equipamentos ou fora da vista:** não pergunta; pergunta quando a Linha 360° é aberta.
 - **Contrato 3:** erro de leitura e base que sumiu não contam como base ausente. Depois do Sim, a pasta é relida: base criada por outra estação durante a pergunta é usada.
 - Teste `linha-base-pergunta`.

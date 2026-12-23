@@ -42912,8 +42912,10 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
 /* ---------- Store: igual ao de Equipamentos e Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
 /* HIST-2: fonte do histórico da auditoria desta página */
 if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
-/* o que vale numa pasta sem a base depois do Não */
-const SEM_BASE='Esta pasta ainda não tem a base da Linha 360°. As alterações ficam neste navegador até você criar a base.';
+/* o que vale numa pasta sem a base: depois do Não e para quem não pode gravar (sem sessão ou sem permissão não se oferece criar; diz o motivo e o que fazer) */
+const semBaseTxt=()=>'Esta pasta ainda não tem a base da Linha 360°. '+(cilGrava()?'As alterações ficam neste navegador até você criar a base.':
+ (window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo)&amp;&amp;!vacLogin.sessao()||!user()?'Entre com o seu ID para criar a base.':'Seu perfil não permite criar a base: peça a quem lança ou configura a Linha 360°.')+(Store.queue.length?' As alterações ficam neste navegador.':''));
+const semBaseHtml=()=>`${ic('info','sm')} ${esc(semBaseTxt())}${cilGrava()?' <a href="#" data-criabase>Criar a base</a>':''}`;
 const Store={aceita:'',recusa:'',adiada:false,h:null,origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
  async init(){this.fila=vacFila('linha');const c=LS.get('linha.cache',null);if(c)this.data=completar(c);
   /* C1 · fila durável do kit (um registro por alteração no IndexedDB); se o IndexedDB falhar, a reserva em localStorage */
@@ -42934,13 +42936,13 @@ const Store={aceita:'',recusa:'',adiada:false,h:null,origem:'',dir:null,dirName:
     fila deste navegador. Só ausência comprovada conta (ler() devolve null); erro de leitura e base que sumiu têm o caminho deles. SOBRE-CRIA: por cima da
     ficha do Equipamentos ou com a página fora da vista não pergunta nem cria; pergunta quando a Linha 360° é aberta (ir) */
  semBase(){return!this.test&amp;&amp;!!this.dir&amp;&amp;this.perm&amp;&amp;this.lidoDir===this.dir&amp;&amp;!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu},
- criarBase(){if(this.aceita===this.origem)return true;if(this.recusa===this.origem)return false;if(!paginaAberta()){this.adiada=true;return null}
-  const ok=confirm(`A pasta "${this.dirName}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`);this[ok?'aceita':'recusa']=this.origem;return ok},
+ criarBase(){if(!cilGrava())return null;const quem=this.origem+'|'+(vacPessoa.eu().id||'');if(this.aceita===quem)return true;if(this.recusa===this.origem)return false;if(!paginaAberta()){this.adiada=true;return null}
+  const ok=confirm(`A pasta "${this.dirName}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`);if(ok)this.aceita=quem;else this.recusa=this.origem;return ok},
  async usar(h){const antes={h:this.h,dir:this.dir,dirName:this.dirName,perm:this.perm},de=this.origem;await vacVincularFila(this,h);this.h=h;this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;this.recusa='';this.adiada=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
   if(this.semBase()){const r=this.criarBase();if(r==null){render();return}
    if(!r){if(antes.dir&amp;&amp;de!==this.origem){Object.assign(this,antes);fotosEsquecer();await this.reload();toast('Pasta não conectada: nada foi criado.')}   /* volta à pasta de antes */
-    else toast('Nada foi criado. '+SEM_BASE);render();return}}
+    else toast('Nada foi criado. '+semBaseTxt());render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  pedirBase(){return this.usar(this.h).catch(e=>toast('Não foi possível abrir a pasta: '+e.message,1))},
  async reconnect(){if(!this.dir)return this.pick();try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
@@ -43018,7 +43020,7 @@ const Store={aceita:'',recusa:'',adiada:false,h:null,origem:'',dir:null,dirName:
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
     /* BASE-PERGUNTA · pasta sem a base: sem o Sim, nada é gravado. Depois do Sim dado agora, relê (outra estação pode ter criado enquanto a pergunta estava na tela) */
-    if(!fresh&amp;&amp;!this._recriar){this.baseFound=false;this.lidoDir=this.dir;const ja=this.aceita===this.origem;if(!this.criarBase()){if(!n){this.lastErr='';break}throw new Error(SEM_BASE)}if(!ja)continue}
+    if(!fresh&amp;&amp;!this._recriar){this.baseFound=false;this.lidoDir=this.dir;const ja=this.aceita===this.origem+'|'+(vacPessoa.eu().id||'');if(!this.criarBase()){if(!n){this.lastErr='';break}throw new Error(semBaseTxt())}if(!ja)continue}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
      colRec=new Set(recusadas.filter(o=>o.k==='local'&amp;&amp;o.ponto).map(o=>String(o.ponto.id))),semPonto=recusadas.filter(o=>pontoNaoNasceu(D,o)),
      fora=new Set([...recusadas.filter(o=>o.viaSobre),...semPonto.filter(o=>colRec.has(String(pontoAlvo(o))))]),   /* A0: as do ponto cujo Colocar foi recusado NESTE lote saem junto com ele */
@@ -43075,13 +43077,13 @@ function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m|
   +(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA?`<p><button class="b sm" id="l3DescEspera" title="${esc(PONTO_ESPERA_DICA)}">Descartar as que esperam o ponto</button></p>`:'')+vacRecuperacaoBotao(S);
  const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-criabase]')){e.preventDefault();Store.pedirBase()}});
-function topo(){if(!Store.semBase())document.querySelectorAll('[data-sembase]').forEach(x=>x.remove());cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
+function topo(){for(const x of document.querySelectorAll('[data-sembase]')){if(!Store.semBase()){x.remove();continue}const h=semBaseHtml();if(x._h!==h){x._h=h;x.innerHTML=h}}cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
  else if(!S.perm)h=`<span class="pill warn">pasta ${esc(S.dirName)} sem permissão</span> <button class="b sm" id="tConn">Reconectar</button>`;
  else h=`<span>pasta <b>${esc(S.dirName)}</b> · rev ${S.data.rev||0}</span>${S.saving?' <span class="pill info">gravando…</span>':n?` <span class="pill warn"${de?` title="De ${esc(de.nomes)}"`:''}>${n} alteração(ões) ${de?'de outra pessoa ':''}pendente(s)</span>`:S.lastSaved?` <span class="small">gravado ${brh(S.lastSaved.toISOString())}</span>`:''}`;
  if(S.sumiu)h+=` <span class="pill crit" title="${esc(S.readErr)}">base sumiu da pasta</span> <button class="b sm" id="tRecriar">Recriar a base</button> <button class="b sm" id="tOutra">Escolher outra pasta</button>`;
- else if(S.semBase())h+=` <span class="pill warn" title="${esc(SEM_BASE)}">pasta sem a base</span> <button class="b sm" data-criabase>Criar a base</button>`;
+ else if(S.semBase())h+=` <span class="pill warn" title="${esc(semBaseTxt())}">pasta sem a base</span>${cilGrava()?' <button class="b sm" data-criabase>Criar a base</button>':''}`;
  else if(!S.readErr&amp;&amp;S.lastErr===SOBRE_ESPERA)h+=' <span class="pill info" title="'+esc(SOBRE_ESPERA)+'">aguardando quem pode configurar</span>';
  else if(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA)h+=' <span class="pill info" title="'+esc(PONTO_ESPERA+'. '+PONTO_ESPERA_DICA)+'">aguardando o ponto voltar</span> <button class="b sm" id="tDescEspera" title="'+esc(PONTO_ESPERA_DICA)+'">Descartar as que esperam o ponto</button>';
  else if(S.readErr||S.lastErr)h+=`${de&amp;&amp;!S.readErr?'':` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span>`} ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
@@ -46214,7 +46216,7 @@ function ir(tab){if(Store.adiada&amp;&amp;paginaAberta())Store.pedirBase();if(Ap
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dados", nunca como zero.</p>`}
-function semPasta(so){if(!so&amp;&amp;Store.semBase())return`<p class="l3-av" role="status" data-sembase>${ic('info','sm')} ${esc(SEM_BASE)} <a href="#" data-criabase>Criar a base</a></p>`;return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
+function semPasta(so){if(!so&amp;&amp;Store.semBase())return`<p class="l3-av" role="status" data-sembase>${semBaseHtml()}</p>`;return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
 const dado=(fonte,v)=>fonte?v:'<span class="muted" title="A página de origem não foi lida">sem dados</span>';
 
 /* planta: imagem + áreas + fluxos + pinos. modo: 'mapa' | 'pessoas' | 'config' */
@@ -46773,7 +46775,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir();const mp=document.getElementById('modelosProp');if(mp)mp.onclick=()=>ModProp.abrir()}
  $$('[data-ptbase]').forEach(b=>b.onclick=()=>{delete App.ptRasc[b.dataset.ptbase];render()});$$('[data-ptmeu]').forEach(b=>b.onclick=()=>{ptUsarMeu(b.dataset.ptmeu);render()});
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
- const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{if(Store.semBase())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+SEM_BASE:'Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
+ const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{if(Store.semBase()&amp;&amp;cilGrava())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+semBaseTxt():'Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
 
 /* ---------- modo de teste (dados fictícios; nada é gravado) ---------- */
@@ -46962,7 +46964,7 @@ PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
 /* sai do campo da tabela antes: removido no redesenho, ele dispararia o change e refaria o rascunho já descartado */
 function vacAoTrocarUsuario(){const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();render()}
 /* o login é feito no quadro do Portal: aqui só chega o "storage" (as três chaves da sessão são gravadas em seguida, por isso o setTimeout) */
-window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario()},0)});
+window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario();else if(Store.semBase())topo()},0)});
 /* outra pessoa entrou (ou saiu, ou a sessão venceu): a execução aberta fecha e o que não foi salvo fica como rascunho de quem digitou, com o ID dela;
    a montagem e as caixas do catálogo em edição também saem da tela e voltam quando ela entrar de novo (só nesta página) */
 function cilTroca(){const S=App.cil;if(!S)return;const u=vacPessoa.eu(),id=u.id||(u.nome?'~'+u.nome:''),ant=S.dono;if(ant===id)return;S.dono=id;if(ant==null)return;const G=S.deQuem||(S.deQuem={}),K=['mont','rasc','form','valTroca','ont','ontMais'];
@@ -46972,7 +46974,7 @@ function cilTroca(){const S=App.cil;if(!S)return;const u=vacPessoa.eu(),id=u.id|
 function vacGuiaAba(){return App.tab}
 (async()=>{App.quem=ptQuem();applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
- $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();if(Store.semBase())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+SEM_BASE:'Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
+ $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();if(Store.semBase()&amp;&amp;cilGrava())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+semBaseTxt():'Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){const v=cilFoco();render();v()}if(e.key==='vac.userId'&amp;&amp;App.cil&amp;&amp;App.cil.dono!=null)render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
@@ -71350,8 +71352,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.17.0",
-      "sha256": "a26532e6d329dc3b9f56eae238e467972294adfd32f8b74a608dcb943b91e101",
-      "bytes": 1701832
+      "sha256": "e3f037eb420c86b2468536d79b304ffb64c8399f8a6a825919903a37242950b4",
+      "bytes": 1702604
     },
     {
       "id": "projetos",
@@ -71371,7 +71373,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "09d7ce758d75258e8013383d8fd1bbb9b200c95540bc6c4da67bf6884a795cc3",
+  "enginesSha256": "530891a32439bfb82315bed2a2f4ee87c6f8ec3e27dc21e8f0bebcf8ab759d31",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

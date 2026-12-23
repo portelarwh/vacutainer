@@ -7,8 +7,23 @@ const CASOS = {
   async 'casca'(x) {   // a casca liga a pasta, a pessoa diz Não
     await x.abre(); await x.liga(); assert.equal(x.P.length, 1, 'pergunta ao ligar'); await x.naoValeu(); await x.aceita();
   },
-  async 'tarde'(x) {   // a pasta guardada só é lida depois da resposta
-    await x.abre(3000); await ate(() => x.P.length === 1, 'a casca liga e pergunta'); await x.p.waitForTimeout(4000); await x.naoValeu(); await x.aceita();
+  // a casca liga antes de o módulo ler a pasta guardada: pergunta na abertura, uma vez só, e a leitura que chega depois não muda a resposta
+  async 'tarde'(x) {
+    await x.abre('casca'); await ate(() => x.P.length === 1, 'a casca liga e pergunta'); await x.leuGuardada(); await x.naoValeu(); assert.equal(x.P.length, 1, 'uma pergunta só'); await x.aceita();
+  },
+  async 'tarde-sim'(x) {
+    x.sim = true; await x.abre('casca'); await ate(async () => !!await x.base(), 'criada na abertura'); await x.leuGuardada(); await x.muda('um'); await ate(async () => (await x.base()).checklists.some(c => c.id === 'um'), 'gravada'); assert.equal(x.P.length, 1, 'uma pergunta só');
+  },
+  // quem não pode gravar não recebe a pergunta nem o botão: a tela diz o motivo e o que fazer; ao entrar, a pergunta volta a valer
+  async 'semsessao'(x) {
+    x.sim = true; await x.pessoa(null); await x.abre(); await x.impedido(/Entre com o seu ID/); await x.pessoa('9099'); await x.muda('um'); await ate(() => x.P.length === 1, 'com sessão, pergunta'); await ate(async () => (await x.base())?.checklists.some(c => c.id === 'um'), 'criada'); assert.equal(x.P.length, 1);
+  },
+  async 'semsessao-casca'(x) { x.sim = true; await x.pessoa(null); await x.abre('casca'); await x.leuGuardada(); await x.impedido(/Entre com o seu ID/); },
+  async 'semperfil'(x) { x.sim = true; await x.pessoa('9077'); await x.abre(); await x.impedido(/Seu perfil não permite criar a base/); },
+  // o Sim é de quem respondeu: gravação que falhou depois do Sim não deixa outra pessoa criar sem ser perguntada
+  async 'troca'(x) {
+    x.sim = true; await x.abre(); await x.f.evaluate(() => { const e = Store.escrever; Store.escrever = async () => { throw new Error('disco cheio'); }; window.__volta = () => { Store.escrever = e; }; }); await x.muda('um'); await ate(() => x.f.evaluate(() => /disco cheio/.test(Store.lastErr)), 'a gravação falhou'); assert.equal(x.P.length, 1);
+    await x.f.evaluate(() => Store.save()); assert.equal(x.P.length, 1, 'a mesma pessoa não é perguntada de novo'); x.sim = false; await x.pessoa('9098'); await x.f.evaluate(() => { window.__volta(); return Store.save(); }); await ate(() => x.P.length === 2, 'a outra pessoa é perguntada'); assert.equal(await x.base(), null);
   },
   async 'guardada'(x) {   // pasta guardada lida rápido: a primeira gravação pergunta antes de criar
     await x.abre(); await x.muda('um'); await ate(() => x.P.length === 1, 'pergunta antes da primeira gravação'); await x.p.waitForTimeout(800); await x.naoValeu(1); await x.aceita(2);
@@ -29,13 +44,23 @@ const CASOS = {
 (async () => {
   const falhas = []; for (const [nome, caso] of Object.entries(CASOS)) { if (SO && SO !== nome) continue; try { await duas('linha', T, async ({ p, erros }) => {
     const x = { p, P: [], sim: false }; p.removeAllListeners('dialog'); p.on('dialog', async d => { if (!/Criar a base/.test(d.message())) return d.accept(); x.P.push(d.message()); return x.sim ? d.accept() : d.dismiss(); });
+    await p.evaluate(async () => { const n = 'vacutainer-cadastros.json', h = await window.fixtureDir.getFileHandle(n), c = JSON.parse(await (await h.getFile()).text()), adm = c.perfis.find(f => f.codigo === 'ADMIN_TESTE');   // outra pessoa que grava e uma que só vê
+      c.perfis.push({ ...adm, codigo: 'SO_VE', nome: 'Só consulta', permissoes: Object.fromEntries(Object.keys(adm.permissoes).map(m => [m, Object.fromEntries(Object.keys(adm.permissoes[m]).map(a => [a, a === 'ver']))])) });
+      for (const [codigo, perfil] of [['9098', 'ADMIN_TESTE'], ['9077', 'SO_VE']]) c.usuarios.push({ codigo, nome: 'Pessoa Fictícia ' + codigo, perfil, ativo: true }); const w = await h.createWritable(); await w.write(JSON.stringify(c)); await w.close(); });
     x.original = await p.evaluate(async n => (await (await window.fixtureDir.getFileHandle(n)).getFile()).text(), ARQ);
-    x.base = () => p.evaluate(async n => { try { const t = await (await (await window.fixtureDir.getFileHandle(n)).getFile()).text(); return t ? JSON.parse(t) : null; } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } }, ARQ);
-    x.abre = async atraso => {   // a pasta fica guardada e a base não existe
+    x.base = () => p.evaluate(async n => { for (let i = 0; ; i++) try {   // o arquivo trocado durante a leitura do teste dá NotReadableError: lê de novo
+      const t = await (await (await window.fixtureDir.getFileHandle(n)).getFile()).text(); return t ? JSON.parse(t) : null; } catch (e) { if (e.name === 'NotFoundError') return null; if (e.name !== 'NotReadableError' || i > 20) throw e; await new Promise(r => setTimeout(r, 25)); } }, ARQ);
+    x.abre = async (ordem = 'guardada') => {   // a pasta fica guardada e a base não existe
       await p.evaluate(async n => { await window.fixtureDir.removeEntry(n); Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => /linha\.base.*conhecida/.test(k)).forEach(k => localStorage.removeItem(k)); }, ARQ);
-      if (atraso) await p.addInitScript(ms => { if (window === top) return; window.addEventListener('DOMContentLoaded', () => { if (typeof sobreConferir === 'undefined') return; const g = IDB.get; IDB.get = async function (k) { if (k === 'pasta') await new Promise(r => setTimeout(r, ms)); return g.apply(this, arguments); }; }, { capture: true, once: true }); }, atraso);
+      // ordem fixa entre os dois jeitos de ligar a pasta, sem depender da velocidade da máquina: 'guardada' = o módulo lê a guardada e a casca, ao chegar, já o vê ligado; 'casca' = a guardada só é lida depois que a casca ligou e a pessoa respondeu
+      await p.addInitScript(ordem => { if (window === top) return; window.addEventListener('DOMContentLoaded', () => { if (typeof sobreConferir === 'undefined') return; const ate = async f => { while (!f()) await new Promise(r => setTimeout(r, 20)); };
+        if (ordem === 'casca') { const u = Store.usar, g = IDB.get; let ligou = false; Store.usar = async function () { try { return await u.apply(this, arguments); } finally { ligou = true; } }; IDB.get = async function (k) { if (k === 'pasta') await ate(() => ligou); const v = await g.apply(this, arguments); if (k === 'pasta') setTimeout(() => { window.__leuGuardada = true; }, 0); return v; }; }
+        else { const c = vacPagina.conectar; window.__conectar = c; vacPagina.conectar = async function () { await ate(() => Store.dir && Store.perm && Store.lidoDir === Store.dir && !Store.saving); }; } }, { capture: true, once: true }); }, ordem);
       await p.reload(); await p.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); window.fixtureDir = d; });
-      x.f = await quadro(p, T); if (!atraso) { await x.f.waitForFunction(() => vacPagina.pronto() && vacPagina.conectado() && Store.lidoDir === Store.dir && !Store.saving); await p.waitForTimeout(700); assert.equal(x.P.length, 0); assert.equal(await x.base(), null); } };
+      x.f = await quadro(p, T); if (ordem === 'guardada') { await x.f.waitForFunction(() => vacPagina.pronto() && vacPagina.conectado() && Store.lidoDir === Store.dir && !Store.saving, null, { timeout: 90000 }); await x.f.evaluate(() => { vacPagina.conectar = window.__conectar; }); await p.waitForTimeout(700); assert.equal(x.P.length, 0, 'ler a pasta guardada não pergunta'); assert.equal(await x.base(), null); } };
+    x.leuGuardada = async () => { await x.f.waitForFunction(() => window.__leuGuardada && Store.lidoDir === Store.dir && !Store.saving, null, { timeout: 90000 }); await p.waitForTimeout(500); };
+    x.pessoa = id => p.evaluate(id => { const k = 'vac.app.' + vacAppHost.scope + '.'; for (const c of ['vac.userId', 'vac.user', 'vac.sessao']) localStorage.removeItem(k + c); if (id) { localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', 'Pessoa Fictícia ' + id); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); } const w = document.querySelector('iframe[title="Módulo Linha 360°"]').contentWindow; w.vacAoTrocarUsuario?.(); }, id);
+    x.impedido = async re => { await x.f.evaluate(() => ir('mapa')); await x.liga(); await x.f.evaluate(() => Store.save()); await p.waitForTimeout(500); assert.equal(x.P.length, 0, 'não oferece criar'); assert.equal(await x.base(), null); const a = x.f.locator('[data-sembase]'); await a.waitFor({ timeout: 5000 }); assert.match(await a.innerText(), re); assert.equal(await x.f.locator('[data-criabase]').count(), 0, 'sem o botão'); };
     x.liga = () => x.f.evaluate(async () => { await vacPagina.conectar(await parent.vacAppHost.safeFolder('linha')); });
     x.muda = id => x.f.evaluate(id => Store.commit({ k: 'chk', it: { id, titulo: 'Fictício ' + id, frequencia: 'turno', ativo: true } }), id);
     x.naoValeu = async (fila = 0) => { const n = x.P.length; if (!fila) await x.muda('um'); await p.waitForTimeout(1500); await x.f.evaluate(() => Store.save()); await x.f.evaluate(() => vacAoVoltar()); await p.waitForTimeout(500);
