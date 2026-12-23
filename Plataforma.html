@@ -46180,10 +46180,13 @@ async function emailLinha(){const N=numeros(),T=N.tot,[de,ate]=periodo(),per=br(
  const resumo=[];if(chipsAtivos().length)resumo.push({rot:'Filtros',txt:chipsAtivos().map(c=>c[1]).join(' · ')+'.'});resumo.push({rot:'Resultado',txt:Ext.par?`${nf(tm)} min de parada em ${nf(T.oc+N.fora.oc)} ocorrência(s), ${nf(T.queb+N.fora.queb)} quebra(s).`:'Paradas não lido: sem dados de tempo parado.'});
  if(oa)resumo.push({rot:'Ordem',txt:`Em produção: ordem ${oa.ordem}, lote ${oa.lote||'—'}, catálogo ${oa.catalogo||'—'}.`});
  if(top[0])resumo.push({rot:'Onde',txt:`${numeroPonto(top[0].p)} · ${top[0].p.nome} concentra ${nf(top[0].v)} min (${T.min?(top[0].v/T.min*100).toFixed(0):0}% do tempo localizado na planta)${top[1]?`; em seguida ${top[1].p.nome}, com ${nf(top[1].v)} min`:''}.`});
- if(Ext.equip||Ext.inic)resumo.push({rot:'Risco',txt:atr?`${T.osAtr} OS e ${T.acAtr} ação(ões) atrasada(s).`:'Nenhuma OS ou ação atrasada nos pontos da planta.'});
+ /* 3.2.189 (devolução do juiz do #397; contrato 1): sem o resumo de Equipamentos ou de Iniciativas, a parte que falta diz "sem dado" e a situação
+    não conclui "Adequado" (antes saía "0 ação(ões) atrasada(s)" ou "Nenhuma OS ou ação atrasada"). Teste linha-ausencia-sem-dado */
+ const riscoOk=!!(Ext.equip&amp;&amp;Ext.inic);
+ resumo.push({rot:'Risco',txt:riscoOk?(atr?`${T.osAtr} OS e ${T.acAtr} ação(ões) atrasada(s).`:'Nenhuma OS ou ação atrasada nos pontos da planta.'):`${Ext.equip?T.osAtr+' OS atrasada(s)':'OS atrasadas: sem dado (Equipamentos não lido)'} · ${Ext.inic?T.acAtr+' ação(ões) atrasada(s)':'ações atrasadas: sem dado (Iniciativas não lido)'}.`});
  if(Ext.inic)resumo.push({rot:'Ação',txt:`${T.ac} ação(ões) aberta(s) ligada(s) à linha${Ext.equip?` e ${T.os} OS aberta(s)`:''}.`});
  const svg=$('#gPonto svg:not(.vi)'),src=await vacEmail.svgPng(svg),fr=($('#gPonto .res')||{}).textContent||'';
- const d={area:'Linha 360°',titulo:'Relatório da linha',linha:'Linha Vacutainer',periodo:per,status:!Ext.par?'Sem dados':atr?'Atenção':'Adequado',resumo,
+ const d={area:'Linha 360°',titulo:'Relatório da linha',linha:'Linha Vacutainer',periodo:per,status:!Ext.par?'Sem dados':atr?'Atenção':riscoOk?'Adequado':'Sem dados',resumo,
   kpis:[{nome:'Tempo parado',valor:Ext.par?nf(tm)+' min':'sem dados',sub:Ext.par?nf(T.oc+N.fora.oc)+' ocorrência(s)':'',cor:Ext.par?(tm?'crit':'ok'):'none'},{nome:'Quebras',valor:Ext.par?nf(T.queb+N.fora.queb):'sem dados',sub:'',cor:Ext.par?'info':'none'},
    {nome:'OS abertas',valor:Ext.equip?nf(T.os):'sem dados',sub:Ext.equip?T.osAtr+' atrasada(s)':'',cor:Ext.equip?(T.osAtr?'crit':'ok'):'none'},{nome:'Ações abertas',valor:Ext.inic?nf(T.ac):'sem dados',sub:Ext.inic?T.acAtr+' atrasada(s)':'',cor:Ext.inic?(T.acAtr?'crit':'ok'):'none'}],
   grafico:{titulo:'Tempo parado por ponto da planta (min)',src,alt:'Gráfico de barras: tempo parado por ponto da planta, em minutos, '+per+'.',frase:fr},ocorrencias:evs,acoes:acs,link:/^https?:/.test(location.href)?location.href.split('#')[0]:'',base:Store.test?'demonstração':(Store.dirName?Store.dirName+' · rev '+(Store.data.rev||0):'')};
@@ -69837,8 +69840,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "22ae4cda67b48e7717d455b1a50547b98f144fb67bf04df4f6922990736aed73",
-      "bytes": 1661852
+      "sha256": "81f76107a809dfb3dd3a48badd71df8a284a3ff74412640d6941feffd2789ed5",
+      "bytes": 1662387
     },
     {
       "id": "projetos",
@@ -69858,7 +69861,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7d5daaa683b528a2ea64e39779f047d0cd8ba3b87bc7229b6d865fd381d93455",
+  "enginesSha256": "e2db25adb516d003503a66c3751cac126532cf0e1e379096e230660a7f4fa204",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
