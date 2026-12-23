@@ -116,7 +116,7 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
     try {
       /* ---- começo do turno ---- */
       usados.length = 0; agora = inicio + S.int(3, 15) * MIN; D.R.sim.agora = agora; const P = gente.filter(g => g.t === turno && g.p === 'OPER').map(g => g.id), n = cen.tela ? S.int(3, 4) : S.int(3, 6), lider = await pega('L' + turno), eq = []; for (const p of S.mistura(P).slice(0, n - 1)) eq.push(await pega(p)); const todos = [lider, ...eq], reserva = P.filter(p => !eq.some(c => c.titular === p));
-      const falhas = new Set(cen.falhas), so = cen.fim === 'sozinha' ? eq[0] : null, tela = cen.tela ? TELA : null, equipeAtiva = so ? [so] : eq; if (falhas.has('relogio')) { const c = S.um(equipeAtiva); c.adianta = ADIANTA; await relogio(c); diz(c.nome + ' com o relógio adiantado'); }
+      const falhas = new Set(cen.falhas), so = cen.fim === 'sozinha' ? eq[0] : null, tela = cen.tela ? TELA : null, equipeAtiva = so ? [so] : eq; if (falhas.has('relogio')) { const c = S.um(equipeAtiva); c.adianta = ADIANTA; quedas.relogio++; await relogio(c); diz(c.nome + ' com o relógio adiantado'); }
       const tarde = cen.atrasa ? S.um(eq) : null; if (!tela) for (const c of todos) if (c.onde !== 'menu') await menu(c); diz('celulares: ' + todos.map(c => c.nome).join(', ') + (tarde ? '; atrasa: ' + tarde.nome : ''));
       const mt = sorteiaMontagem(cen), pessoas = so ? [so.dono] : [...P, 'L' + turno], perde = !tela && falhas.has('perdida') && S.sim(0.5), id = await (tela || API).monta(lider, cen, mt, pessoas, dia, turno, perde); if (perde) falhas.delete('perdida'); let doc = D.doc(id); diz(`enviado ${id}: ${JSON.stringify(mt.celulas)} avulsas ${mt.avulsas.length}, ${doc.lista.length} atividades`);
       assert.deepEqual([doc.turno, doc.dia, doc.modo, [...doc.pessoas].sort()], [turno, dia, cen.modo, [...pessoas].sort()]);
@@ -213,7 +213,6 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
       for (const c of todos) { c.adianta = 0; if (c.dono !== c.titular) { await dono_(c, c.titular); c.onde = ''; } }
       diz(`ok em ${Date.now() - tk} ms, rev ${doc.rev}, ${LV.r.length} toques`);
 
-      // eslint-disable-next-line no-inner-declarations
       function invariantes() {
         const val = LV.r.filter(e => !e.recusada), tudo = [...doc.respostas, ...doc.atrasadas], ord = L => L.slice().sort();
         // nenhuma resposta perdida nem duplicada, cada uma com o autor, o texto e a foto que a pessoa pôs
@@ -248,6 +247,6 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
       }
     } catch (e) { if (process.env.VERBOSO) for (const c of usados) console.log(`--- ${c.nome} ${c.dono} ${c.rede} ${await rota(c).catch(() => '')}\n` + (await c.m.locator('body').innerText().catch(() => '')).replace(/\n+/g, ' / ').slice(0, 1500), JSON.stringify(await c.m.evaluate(() => VAC_LINHA_TURNO.fila()).catch(() => '')).slice(0, 500)); e.stack = `SEMENTE=${SEMENTE}, ${rot}\n${String(e.message).slice(0, 900)}\n${String(e.stack).split('\n').filter(l => /chk-simulacao/.test(l)).slice(0, 4).join('\n')}\nÚltimos passos:\n` + trilha.slice(-9).map(t => ' · ' + t.slice(0, 200)).join('\n'); throw e; }
   }
-  assert.deepEqual(console_, [], 'console sem erro'); assert.ok(conta.redeNoConsole <= conta.abortos, 'falha de rede que ninguém provocou'); for (const f of TIPOS_FALHA) assert.ok(quedas[f] || f === 'relogio', 'a falha ' + f + ' não aconteceu'); assert.ok(conta.divergencias && conta.atrasadas && conta.fotos && conta.edicoes && conta.reenvios, 'simulação vazia: ' + JSON.stringify(conta));
+  assert.deepEqual(console_, [], 'console sem erro'); assert.ok(conta.redeNoConsole <= conta.abortos, 'falha de rede que ninguém provocou'); for (const f of TIPOS_FALHA) assert.ok(quedas[f], 'a falha ' + f + ' não aconteceu'); assert.ok(conta.divergencias && conta.atrasadas && conta.fotos && conta.edicoes && conta.reenvios, 'simulação vazia: ' + JSON.stringify(conta));
   for (const c of CEL.values()) await c.m.context().close(); ok(`semente ${SEMENTE}: 12 checklists, ${CEL.size} celulares, ${Math.round((Date.now() - t0) / 1000)} s`); console.log('   ' + JSON.stringify(conta)); console.log('   quedas ' + JSON.stringify(quedas));
 } }));
