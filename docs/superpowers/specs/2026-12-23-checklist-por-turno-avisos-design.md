@@ -101,11 +101,12 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 | Checklist concluído | Liderança e Supervisor | ligado |
 | Checklist não concluído no prazo | pessoas do checklist, Liderança e Supervisor | ligado |
 | Turno fechado | Liderança e Supervisor | ligado |
+| Atendimentos do turno para finalizar (AVISO-MAN, proposta) | o próprio técnico | ligado |
 | Atendimento aberto há mais de 12 h | técnico e Liderança | desligado |
 | Versão nova do app | ninguém | desligado |
 
 - **Onde configura:** Administração › Avisos do celular. Quem recebe combina perfis, turnos e pessoas. Campo aditivo `parametros.celular.avisos` no cadastro.
-- **Como chega ao receptor:** pacote do celular → celular ADM → `Gestao/avisos.json`.
+- **Como chega ao receptor:** pacote do celular → celular ADM → `Checklist/avisos.json`. Não vai para `Gestao/`: o token de leitura, que está na página pública, lê essa pasta, e a regra tem IDs de pessoas.
 - **Autor não recebe** o próprio aviso. Um evento gera um aviso por pessoa, com chave para não repetir.
 - **Texto:** só números e nome do checklist, porque aparece na tela bloqueada.
 - **Reserva:** todo aviso também aparece dentro do app ao abrir. O aviso externo pode não chegar.
@@ -113,10 +114,81 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 ### Como funciona por baixo
 
 - Web Push, com o service worker que a página publicada já tem. O receptor do Drive envia.
-- O aviso sai **sem conteúdo**. O celular acorda, pergunta ao receptor o que há de novo e monta o texto. Assim o conteúdo não passa pelos servidores do Google e da Apple. Se a consulta falhar, mostra "Há novidade no Linha".
-- Inscrição por aparelho e pessoa, em `Checklist/avisos/`. Inscrição recusada pelo serviço (404 ou 410) é apagada.
-- O prazo vencido depende de um acionador de tempo do Apps Script, a cada 10 min.
-- **A provar antes de construir:** o envio exige assinatura ES256, que o Apps Script não tem pronta. A entrega 4 começa por esse teste, em Android e iPhone. Se não passar, o envio muda de lugar e o desenho volta ao responsável.
+- O aviso sai **sem conteúdo**. O celular acorda, junta o que ele mesmo sabe com o que o receptor responde e monta o texto. Assim o conteúdo não passa pelos servidores do Google e da Apple.
+- **Todo aviso recebido mostra uma notificação**, sempre. O Safari tira a permissão do site que recebe e não mostra; o Chrome põe um texto padrão dele. Consulta com limite de 3 s; se falhar, mostra "Há novidade no Linha".
+- A consulta usa uma chave só daquele aparelho, criada na inscrição. O token de gravação não vai para o service worker.
+- Inscrição por aparelho e pessoa, em `Checklist/avisos/`. Inscrição recusada pelo serviço (404 ou 410) é apagada. O receptor só aceita endereços dos serviços conhecidos (Google, Apple, Mozilla e Microsoft).
+- Os horários dependem de um acionador de tempo do Apps Script, a cada 10 min. O aviso pode atrasar até 10 min, mais o atraso do próprio serviço.
+- **Prova do ES256 (23/12/2026):** a assinatura em JavaScript puro funciona no Node, sem usar `crypto` nem `Buffer` (`scripts/receptor-es256.js`, teste `es256`). Falta provar no Apps Script real e em Android e iPhone. Se não passar, o envio muda de lugar e o desenho volta ao responsável.
+
+### AVISO-MAN · atendimentos do turno para finalizar (proposta, ainda pode mudar)
+
+Pedido do responsável (23/12/2026): "A ideia seria para os técnicos um aviso quando fechasse o turno dele ou 1h depois. Que ele precisa finalizar os atendimentos daquele dia".
+
+- **Quando:** 30 min antes do fim do turno e 1 h depois. Só se ainda houver algo aberto. No máximo 2 por turno. O segundo só sai se o que ficou aberto não foi resolvido.
+- **Liga e desliga por horário:** o de antes e o de depois se desligam em separado; desligar um não muda o outro.
+- **Uma vez por pessoa e horário:** o lembrete dentro do app guarda quem já viu (ID, dia, turno e horário), e só conta como visto quando a faixa entrou inteira na tela. Dois técnicos do mesmo turno no mesmo celular recebem cada um o seu.
+- **A faixa dentro do app:** mostra a conta de agora. É refeita a cada minuto, ao trocar de pessoa, ao gravar ou fechar um item e ao voltar ao app; some quando não há mais nada aberto, quando a pessoa muda e, no "terminando", quando o turno acaba.
+- **Onde ela fica:** ocupa espaço próprio e empurra o conteúdo, nunca cobre. No menu é uma linha no lugar de "Abrir direto no último módulo usado", que volta quando ela sai; assim o menu segue sem rolagem. Espera quem está com um campo em foco. Não aparece no Início da Manutenção com o card do turno nem na lista, que já dizem o mesmo.
+- **Dedo na tela:** o card, a faixa e a lista não são refeitos entre apertar e soltar, para o toque não se perder. A atualização entra quando o dedo sai, quando a página fica oculta, ou em 30 s. O registro que outra aba gravou é atualizado no lugar, para o toque valer nele. O texto que a junção de abas não gravou fica na tela até a pessoa fechar o aviso.
+- **Nome por dia:** quem está fora da lista escolhe o nome uma vez por dia na Rotina. Voltar a um dia já lançado mostra a rotina no nome escolhido; "Trocar" limpa só o dia aberto (`mm.rotNomes`, até 62 dias, só neste aparelho).
+- **Nome sem ID:** a lista "Falta fechar" diz por quem o atendimento foi lançado, que falta o ID e onde escolher o técnico. Sem lista no aparelho, ou só para concluir, orienta a avisar a liderança. Só para concluir e sem nome nenhum, leva ao botão "É meu, vou concluir".
+- **Faixa tocada:** "Ver lista" e "Fechar" contam como vista, mesmo com a faixa cortada na tela.
+- **Celular dividido:** o aviso e a lista são de quem usa o celular (`linha.eu`). O técnico escolhido na Manutenção só vale quando ninguém foi escolhido no Linha. Quem assina por outro no mesmo celular não vê os itens do outro até trocar a pessoa.
+- **Dono pelo mesmo ID em todo lugar:** `linha.eu` primeiro e `mm.tecId` só sem ele, nos avisos, na Rotina, no Histórico e na Passagem. Vale para quem está fora da lista de técnicos, caso em que "Sim, sou eu" deixa `mm.tecId` vazio. Quem assina os registros novos não muda: fora da lista, a Manutenção pede o nome.
+- **Dono da Rotina:** quem usa o celular, se está na lista da Manutenção ou se já tem item no dia. Escolher outro técnico num atendimento não muda o dono da Rotina. Fora da lista e sem item no dia, a pessoa escolhe o nome na Rotina: vale só para aquele dia, a tela diz "Gravando em nome de", com Trocar, e em outro dia pergunta de novo.
+- **Para quem:** só o próprio técnico, pelo ID. Item sem ID de técnico não gera aviso externo e aparece no app, em grupo próprio; a rotina sem ID tem o dela.
+
+**O que conta**
+
+| Grupo | Regra | De onde vem |
+|---|---|---|
+| Para fechar | situação pendente sem motivo registrado, ou em andamento (começou e não tem fim) | o "N para fechar" do menu (`abertoMM`), menos o pendente com motivo |
+| Com dado faltando | tem fim, mas falta campo obrigatório | `MM.faltas`; o menu não conta estes |
+| Rotina do dia | tem atividade e não foi fechada | `fechada` da rotina |
+
+- Os grupos aparecem separados, e o número do menu não muda.
+- **Pendente com motivo registrado** (decisão de 23/12/2026) vale como "Continua no próximo turno": não conta no aviso, aparece na lista em grupo próprio, com o motivo já escrito, e na Passagem de turno. O campo é o `motivoPend` do atendimento, com os mesmos códigos que `MM.faltas` exige. Vazio, só com espaços ou código desconhecido é "sem motivo" e avisa. Em andamento avisa mesmo com motivo.
+- Técnico sem rotina aberta no dia não é cobrado pela rotina.
+- **De que turno é:** o item é do turno mais recente da pessoa que já começou, com 2 h de folga antes do início. O turno da madrugada conta pelo dia em que começou. Quem trocou de turno no meio do dia leva para o turno atual o que abriu de manhã; no turno da noite, só o que abriu depois do fim da noite anterior.
+- **Rotina na madrugada:** o app abre uma rotina por data do calendário. No turno que cruza a meia-noite contam a do dia do turno e a do dia seguinte criada antes do fim do turno.
+- **De turnos anteriores:** aparece na lista do app, em grupo próprio, e não gera aviso externo.
+
+**Turno e horários**
+
+- O turno é o da pessoa no cadastro (`usuarios[].turno`) e o horário é o da vigência na data (`turnos[].vigencias[]`, com dias da semana).
+- O pacote atual do celular só leva turnos produtivos. O pacote de avisos leva também o **turno não produtivo**, porque a Manutenção pode trabalhar nele. O celular lê primeiro as jornadas desse pacote (`linha.avisos.jornadas`) e, sem elas, as da Operação. Sem o horário do turno, a lista diz "Horário do turno não está neste celular. Peça o cadastro atualizado."; "sem turno no cadastro" só quando é verdade.
+- Sem turno no cadastro, ou turno sem jornada naquele dia: nenhum aviso externo; a lista aparece no app.
+
+**O que o receptor sabe**
+
+O atendimento aberto chega ao Drive cerca de 3 s depois de gravado, com o app aberto, o backup ligado e sinal. Então o receptor conta quase sempre certo, mas pode não saber de tudo.
+
+| Situação | O que faz |
+|---|---|
+| Há item aberto no Drive | envia; o celular troca pelos números dele, que são mais novos |
+| Nada aberto, mas o último contato do celular neste turno disse que ainda havia item para enviar | envia texto genérico: "Confira os atendimentos do turno no Linha" |
+| Nada aberto e o celular confirmou, neste turno, que enviou tudo | não envia |
+| Nenhum sinal do técnico neste turno (folga, férias, celular desligado) | não envia; a lista aparece ao abrir o app |
+
+- O texto nunca diz "0". Se o aviso chegar e já não houver nada aberto no celular, a notificação obrigatória mostra o texto genérico.
+- **Texto:** "Turno terminando: 2 para fechar, 1 com dado faltando, rotina aberta." Sem equipamento e sem nome.
+- **Tocar no aviso** abre a lista do que falta, com Completar em cada item (Retomar no pendente). Com o app já aberto, ele vem para a frente e mostra o botão para a lista, sem trocar a tela de quem está digitando.
+
+**"Continua no próximo turno"**
+
+- Motivo da lista (Aguardando peça, Parada da linha, Terceiro, Passado ao próximo turno, Outro) e texto opcional de até 60 letras.
+- Tira o item deste aviso e vale só para aquele turno. Sem o horário do turno no celular também funciona: a marca é do dia em que o atendimento começou e vale até expirar. Expira em 7 dias, e marca com data futura não vale. O Voltar do Android fecha só a folha do motivo. Desfazer volta o item. Quando só resta o que continua, o Início da Manutenção mostra uma linha discreta, "N continua no próximo turno · ver", sem cor de alerta, que abre a lista. O item continua aberto e continua no "N para fechar" do menu.
+- Fica à parte do atendimento (`mm.continua`), então não muda situação, tempos, data de edição nem o pacote enviado à plataforma. Ao Drive vai como `_continua`, só no item da equipe.
+- Aparece no card da equipe na Manutenção com o selo "continua" e o motivo. Hoje esse card (a Passagem de turno, com o título "Últimos atendimentos da equipe · 24 h") corta o que começou há mais de 24 h; o marcado fica visível por 24 h a partir da marcação.
+- **Limite:** o motivo vai para a pasta da equipe, que o token de leitura lê, como as observações de hoje.
+- **Limite:** atendimento que começou há mais de 7 dias não é reenviado, então a marca fica só no celular; a folha avisa. Se o técnico do atendimento mudar depois da marca, ela não vale nem sai do celular.
+
+**Liderança:** sem aviso externo por técnico. Em Indicadores › Equipe, resumo do que ficou aberto por turno, com o que foi marcado como continua.
+
+- O item marcado conta no dia e no turno da marca; o da madrugada, no dia em que o turno começou. Sem dado da equipe naquele dia, ele aparece onde está, com a data ("turno iniciado em 14/12", "marcado em 15/12").
+- "Nada aberto" só quando não há nada: turno ainda em curso e item contado em outro dia são ditos na tela.
+- Mostra o nome do turno; nome repetido leva o ID; sem início registrado, conta no turno da pessoa naquele dia. A tela diz "Até o último envio de cada celular".
 
 ### Limites
 
@@ -124,6 +196,8 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 - A pessoa precisa tocar em Ativar avisos e permitir.
 - Android com economia de bateria pode atrasar; app forçado a parar não recebe.
 - O Wi-Fi da fábrica pode bloquear. Testar no piloto.
+- Só funciona no app da página publicada. O `Linha.html` recebido como arquivo não tem service worker: nele o aviso aparece só dentro do app.
+- O segundo aviso do AVISO-MAN chega com a pessoa já fora do turno.
 
 ## 6. Dados
 
@@ -141,7 +215,9 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 - Pessoa sempre pelo ID; o nome vem do cadastro na hora de mostrar.
 - `em` é a hora do celular e `recebidoEm` a do receptor. Diferença acima de 10 min aparece no resultado.
 
-**Receptor v7**, ações novas, todas com o token de gravação: `chkEnviar`, `chkLer` (com `rev`), `chkResponder`, `chkGrupo`, `chkConferir`, `chkConcluir`, `chkEditar`, `avisoInscrever`, `avisoNovos`. A trava do script junta as respostas. As ações atuais não mudam, e o receptor v6 continua servindo ao resto do app.
+**Receptor v7**, ações novas, todas com o token de gravação: `chkEnviar`, `chkLer` (com `rev`), `chkResponder`, `chkGrupo`, `chkConferir`, `chkConcluir`, `chkEditar`. A trava do script junta as respostas. As ações atuais não mudam, e o receptor v6 continua servindo ao resto do app.
+
+**Receptor v8 (entrega 4):** `avisoConfig`, `avisoInscrever`, `avisoSair` e `avisoContato`, com o token de gravação; `avisoNovos`, com a chave da inscrição. Fila em `Checklist/avisos/envios-<dia>.json`, com uma chave por evento, pessoa e horário. O envio é marcado antes de sair: se o receptor cair no meio, o aviso se perde, mas não repete.
 
 **Na plataforma** (Linha 360° continua dona de `cil`):
 
@@ -157,7 +233,8 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 - **Risco aceito a confirmar:** quem tem o token e conhece o formato consegue gravar em nome de outra pessoa. É o mesmo limite de hoje no backup. O registro guarda também o identificador do aparelho.
 - O receptor confere pelo cadastro publicado se quem envia tem permissão, mas confia no ID informado.
 - Celular perdido ou pessoa desligada: trocar o `TOKEN` e reenviar o QR privado.
-- Chaves de aviso ficam nas propriedades do script, nunca na página nem no repositório.
+- A chave privada dos avisos fica nas propriedades do script, nunca na página nem no repositório. A pública vai ao celular.
+- **Ordem da implantação:** o v8 pede permissões novas (acesso externo e acionador). Elas precisam ser aceitas no editor **antes** de publicar a nova versão; se não, o receptor pode parar para todos os celulares.
 
 ## 8. Entregas
 
@@ -170,9 +247,11 @@ Nos dois modos qualquer pessoa pode assumir o grupo de outra. O responsável ori
 
 Cada entrega sai com testes, novidades, documentação e checklist de homologação da versão.
 
+A entrega 4 tem uma parte que não depende do receptor: o aviso dentro do app e "Continua no próximo turno" saem primeiro ([plano](../plans/2026-12-23-linha-avisos.md)).
+
 **Testes previstos:** `celular-perfis`, `chk-montar`, `chk-juntos` (três celulares, fila sem sinal, reenvio, divergência), `chk-concluir` (conferência, simultânea, atrasada), `chk-importar` (idempotência, parcial, avulsas), `avisos-regras`, `receptor-drive` (v7) e os testes atuais de limpeza e modelos, sem mudança de resultado.
 
-**Passos do responsável:** colar o receptor v7 e atualizar a implantação existente (entrega 2); entregar o QR privado aos celulares do turno (entrega 2); aceitar a permissão de acesso externo, criar o acionador e as chaves (entrega 4).
+**Passos do responsável:** colar o receptor v7 e atualizar a implantação existente (entrega 2); entregar o QR privado aos celulares do turno (entrega 2); colar o receptor v8, rodar `prepararAvisos` no editor (aceita as permissões, cria as chaves e o acionador) e só então atualizar a implantação (entrega 4).
 
 ## 9. Autorizações que a aprovação deste desenho concede
 
@@ -190,3 +269,7 @@ Cada entrega sai com testes, novidades, documentação e checklist de homologaç
 5. Conferência GMP por uma segunda pessoa antes de concluir.
 6. Supervisor e Administrador também enviam.
 7. Turno avisa só ao fechar, não a cada gravação.
+8. AVISO-MAN: atendimento com fim e dado faltando também avisa, em grupo separado do "N para fechar".
+9. AVISO-MAN: item de turno anterior aparece na lista e não gera aviso externo.
+10. AVISO-MAN: sem sinal do técnico no turno, nenhum aviso externo.
+11. Na dúvida entre perder e repetir um aviso, perde: a lista está no app.
