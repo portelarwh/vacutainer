@@ -41,6 +41,7 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 - Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo e não foi substituído. Se o código do perfil foi substituído, valem os módulos do código novo. Quem saiu do cadastro é perguntado de novo.
 - Rascunho do Checklist num perfil sem esse módulo (celular ADM): o menu avisa e o rascunho continua guardado.
 - Módulo escondido com turno ou atendimento não enviado: o menu avisa e ele continua nos pendentes. O aviso só diz que vai para o Drive quando o envio automático está ligado e o registro é dos últimos 7 dias; senão, use Dados e envio.
+- Turno, atendimento ou rotina **aberto** num módulo escondido: se é seu ou não tem dono, toque em **Abrir para concluir** no aviso do menu. O módulo abre só para terminar o que está aberto; não dá para começar outro. Se é de outra pessoa, ela mesma se identifica em **Dados e envio › Trocar**.
 - Perfil com um módulo só abre direto nele. Home volta ao menu.
 - **Operador II:** crie o perfil com um código que contenha `OPER` (ex.: `OPER2`). Sem isso, e sem "Produção" na área, a pessoa sai da lista principal da Operação e só aparece em "Não estou na lista".
 - O cadastro no celular leva ID, nome, turno e perfil das pessoas ativas, nunca e-mail ou senha. A página publicada não leva ninguém, e a lista não vai ao Drive. Quem repassa o cadastro (QR ou `.json`) repassa a lista junto.
