@@ -20,7 +20,7 @@ Antes, a tela era refeita quando chegava dado de outra estação ou quando a gra
 - **Gel, Liberar barril:** sem permissão para gravar, o botão fica travado e mostra o motivo.
 - **Teste:** `gel-digitacao`, `waste-digitacao`, `waste-salvar`, `campo-preenchido` e `mesmo-campo`.
 
-## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · Gel 3.0.5 e Waste 3.1.10 na plataforma 3.2.171; Administração 3.0.21 na 3.2.172 (22/12/2026)
+## ABRE-OUTROS · Pasta que recusa a leitura da base ao abrir · Gel 3.0.5 e Waste 3.1.10 na plataforma 3.2.171; Administração 3.0.21 na 3.2.174 (22/12/2026)
 
 Antes, com a leitura recusada por um instante, a página seguia com a cópia do navegador, editável, e não voltava sozinha.
 
@@ -38,7 +38,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.172 (23/12/2026)
+## VIRA-DIGITA · Texto digitado e não salvo continua no campo na virada do dia · plataforma 3.2.174 (23/12/2026)
 
 - **Antes:** com o foco já fora do campo, a mudança de período ou a virada do dia redesenhava a página e apagava o que não tinha sido salvo. Conferido campo a campo na demonstração: Waste (Configurações e Relatórios), Administração (Parâmetros, Importação, Sistema, Apps, Segurança, Reunião), Linha 360° (Pessoas, Verificações, Configurações), Gel (Quando termino?) e Paradas (busca de código). Equipamentos e Iniciativas não perderam nada nos campos fora de janela.
 - **Agora:** o texto volta ao mesmo campo. Só volta se a tela, o registro e o dia forem os mesmos (escolhas da página, botões marcados, datas e listas ao lado, títulos e linha da tabela). Se a tela passou para outro dia, posto ou pauta, o texto não vai para lá e um aviso mostra o que ficou de fora (senha nunca aparece). Se o campo foi redesenhado com valor diferente do que tinha antes de a pessoa mexer, vale o valor novo. Nada é gravado sozinho.
