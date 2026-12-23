@@ -3,11 +3,19 @@
 //    a guardada do IndexedDB, e um F5 a perdia sem aviso;
 // 2. a fila voltava fora da ordem (a nova vinha da reserva antes das guardadas) e o valor antigo vencia;
 // 3. a alteração feita na abertura, antes de a pasta ser identificada, perguntava "Vincular e gravar?"; Cancelar perguntava de novo a cada gravação.
-// r3: depois de Cancelar, escolher a mesma pasta falhava e nada gravava até o F5; handle cru × objeto de vacRaiz fazia perguntar; edição durante a comparação saía da fila.
+// r3: handle cru × objeto de vacRaiz fazia perguntar; edição durante a comparação saía da fila.
+// r4: depois de Cancelar, nada grava até a pessoa decidir; aviso e contagem ficam; ao confirmar, as duas do mesmo campo gravam e vale a mais nova.
 // Pasta fictícia (OPFS), dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const MOD = [['inic', 'Módulo Iniciativas / Ações'], ['equip', 'Módulo Equipamentos'], ['paradas', 'Módulo Paradas'], ['linha', 'Módulo Linha 360°']];
 const so = process.argv[2];
+// a mesma coisa, com dois valores, em cada módulo: ini(t) monta a alteração; vale(base) confere que ficou a NOVO
+const OP = {
+  paradas: { arq: 'paradas-base.json', ini: t => ({ k: 'cfg', key: 'zzMesmoCampo', v: t }), tem: (b, t) => (b.config || {}).zzMesmoCampo === t, vale: b => (b.config || {}).zzMesmoCampo === 'NOVO', mostra: b => JSON.stringify((b.config || {}).zzMesmoCampo) },
+  equip: { arq: 'equipamentos-base.json', ini: t => ({ k: 'os', it: { ...Store.data.os[0], id: 'OS-MESMO-' + t } }), tem: (b, t) => b.os.some(o => o.id === 'OS-MESMO-' + t), vale: b => b.os.some(o => o.id === 'OS-MESMO-VELHO') && b.os.some(o => o.id === 'OS-MESMO-NOVO'), mostra: b => JSON.stringify(b.os.filter(o => /^OS-MESMO/.test(o.id)).map(o => o.id)) },
+  inic: { arq: 'iniciativas-base.json', ini: t => ({ k: 'nova', a: { ...Store.data.acoes[0], id: 'AC-MESMO-' + t, titulo: 'Valor ' + t } }), tem: (b, t) => b.acoes.some(a => a.id === 'AC-MESMO-' + t), vale: b => b.acoes.some(a => a.id === 'AC-MESMO-VELHO') && b.acoes.some(a => a.id === 'AC-MESMO-NOVO'), mostra: b => JSON.stringify(b.acoes.filter(a => /^AC-MESMO/.test(a.id)).map(a => a.id)) },
+  linha: { arq: 'linha360-base.json', ini: t => ({ k: 'chk', it: { id: 'CK-MESMO-CAMPO', titulo: 'Valor ' + t, ponto: null, posto: null, frequencia: 'turno', ativo: true } }), tem: (b, t) => JSON.stringify(b).includes('"Valor ' + t + '"'), vale: b => JSON.stringify(b).includes('"Valor NOVO"') && !JSON.stringify(b).includes('"Valor VELHO"'), mostra: b => (JSON.stringify(b).match(/"Valor (VELHO|NOVO)"/g) || []).join(',') },
+};
 const poeOrfa = (f, m, qid, seq, pasta) => f.evaluate(async ([m, qid, seq, pasta]) => { const d = await new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   await new Promise((ok, no) => { const t = d.transaction('ops', 'readwrite'); t.objectStore('ops').put({ k: m + '|' + qid, pagina: m, qid, aba: 'aba-fechada', seq, op: { k: '__orfa_teste', qid, id: qid, _seq: seq, _pasta: pasta === null ? (Store.origem || '') : pasta } }); t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close(); }, [m, qid, seq, pasta]);
 const naFilaDuravel = (f, m) => f.evaluate(async m => { const d = await new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -17,6 +25,8 @@ const limpa = (f, m) => f.evaluate(async m => { const d = await new Promise((ok,
   await new Promise((ok, no) => { const t = d.transaction('ops', 'readwrite'); t.objectStore('ops').delete(IDBKeyRange.bound(m + '|', m + '|\uffff')); t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close();
   for (const k of Object.keys(localStorage)) if (k.startsWith('vac.reserva.' + m + '|')) localStorage.removeItem(k); Store.queue = []; clearTimeout(Store.t); }, m);
 // recarrega e grava logo no início da leitura da fila (a leitura espera ~0,4 s por causa da alteração da aba fechada)
+// lê a base direto da pasta fictícia (o __ler do duas-estacoes some com o recarregar)
+const lerArq = (p, n) => p.evaluate(async n => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); d = await d.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text()); }, n);
 const quadro = {};
 const recarregaEGrava = async (p, tit, antes = '') => {
   await p.reload(); const h = await p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); const f = await h.contentFrame();
@@ -60,19 +70,33 @@ const recarregaEGrava = async (p, tit, antes = '') => {
         assert.ok(await f.evaluate(() => Store.queue.concat(Store.outrasFilas || []).some(o => o.qid === 'qorfa-r2c')), 'a alteração sem origem saiu da fila');
       });
       // FILA-INIT r3 (juiz da coordenação, 23/12/2026)
-      await caso('depois de Cancelar, escolher a mesma pasta lê a base e grava o resto; a sem origem continua guardada', async () => {
-        const f = quadro.atual;
-        const r = await f.evaluate(async () => { let erro = ''; try { await Store.usar(Store.dir.raiz || Store.dir); } catch (e) { erro = e.message; } return { erro, readErr: Store.readErr || '', nconf: window.__nconf }; });
-        assert.equal(r.erro, '', 'escolher a pasta falhou: ' + r.erro);
-        assert.equal(r.readErr, '', 'a base não foi lida');
-        assert.equal(r.nconf, 2, 'escolher a pasta de novo é ação da pessoa: devia perguntar outra vez');
-        const qid = await f.evaluate(() => { clearTimeout(Store.t); Store.commit({ k: '__depois_teste' }, { silencio: true }); return Store.queue.at(-1).qid; });
-        await f.evaluate(() => Store.save()); await f.waitForFunction(() => !Store.saving, null, { timeout: 20000 });
-        assert.equal(await f.evaluate(id => Store.queue.some(o => o.qid === id), qid), false, 'a alteração nova não foi gravada');
-        assert.equal(await f.evaluate(() => window.__nconf), 2, 'perguntou de novo ao gravar');
-        assert.ok(await f.evaluate(() => Store.queue.concat(Store.outrasFilas || []).some(o => o.qid === 'qorfa-r2c')), 'a alteração sem origem saiu da fila');
-        assert.ok((await naFilaDuravel(f, mod)).includes('qorfa-r2c'), 'a alteração sem origem saiu da fila durável');
-        await limpa(f, mod); await f.evaluate(() => { Store.outrasFilas = []; });
+      // FILA-INIT r4 (juiz da coordenação): depois de Cancelar, nada grava até a pessoa decidir; a antiga e a nova do mesmo campo entram juntas e na ordem
+      await caso('depois de Cancelar nada grava: aviso e contador ficam aos 10 s e depois de F5; ao confirmar, as duas gravam e vale a mais nova', async () => {
+        const op = OP[mod], f0 = quadro.atual;
+        await limpa(f0, mod); await f0.evaluate(() => { Store.outrasFilas = []; });
+        // a antiga: sem pasta de origem, guardada no navegador (como a de uma aba fechada antes de a pasta ser identificada)
+        await f0.evaluate(async ([m, src]) => { const o = Object.assign(new Function('return (' + src + ')')()('VELHO'), { qid: 'qorfa-r4', id: 'qorfa-r4', _seq: 1000, _pasta: '' }); const d = await new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+          await new Promise((ok, no) => { const t = d.transaction('ops', 'readwrite'); t.objectStore('ops').put({ k: m + '|qorfa-r4', pagina: m, qid: 'qorfa-r4', aba: 'aba-fechada', seq: 1000, op: o }); t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close(); }, [mod, op.ini.toString()]);
+        const { f } = await recarregaEGrava(p, tit, 'window.__cancela = true');
+        await f.evaluate(src => { clearTimeout(Store.t); Store.commit(new Function('return (' + src + ')')()('NOVO'), { silencio: true }); }, op.ini.toString());
+        await p.waitForTimeout(10000);
+        // o topo do módulo (#stBase) conta as pendentes e marca "gravação pendente" com o aviso; a casca mostra "Alterações pendentes"
+        const ver = async (f, q) => { const r = await f.evaluate(() => ({ err: Store.lastErr || '', q: Store.queue.length, topo: (document.querySelector('#stBase') || {}).textContent || '' })), casca = await p.evaluate(() => document.body.innerText);
+          assert.ok(/sem pasta de origem/.test(r.err), q + ': o aviso não está no topo: ' + r.err); assert.ok(r.q >= 2, q + ': a contagem de pendentes não inclui as retidas: ' + r.q);
+          assert.ok(new RegExp(r.q + ' alteração|gravação pendente', 'i').test(r.topo), q + ': o topo do módulo não mostra a pendência: ' + r.topo); assert.ok(/alterações pendentes/i.test(casca), q + ': a casca não mostra "Alterações pendentes"'); };
+        await ver(f, 'aos 10 s');
+        const lida = await lerArq(p, op.arq);
+        assert.equal(op.tem(lida, 'VELHO') || op.tem(lida, 'NOVO'), false, 'gravou antes de confirmar');
+        const { f: f2 } = await recarregaEGrava(p, tit, 'window.__cancela = true'); await p.waitForTimeout(1500);
+        await ver(f2, 'depois de F5');
+        assert.equal(op.tem(await lerArq(p, op.arq), 'VELHO'), false, 'gravou antes de confirmar (depois de F5)');
+        // escolher a pasta de novo e confirmar: as duas gravam, na ordem em que foram feitas
+        const r = await f2.evaluate(async () => { window.__cancela = false; window.__nconf = 0; let erro = ''; try { await Store.usar(Store.dir.raiz || Store.dir); } catch (e) { erro = e.message; } return { erro, nconf: window.__nconf }; });
+        assert.equal(r.erro, '', 'escolher a pasta falhou: ' + r.erro); assert.equal(r.nconf, 1, 'não perguntou ao escolher a pasta de novo');
+        await f2.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 30000 });
+        const base = await lerArq(p, op.arq);
+        assert.ok(op.vale(base), 'a mais antiga venceu a mais nova do mesmo campo: ' + op.mostra(base));
+        await limpa(f2, mod);
       });
       await caso('handle cru × objeto da pasta: a alteração da abertura não pergunta; edição durante a comparação não sai da fila', async () => {
         const f = quadro.atual;
