@@ -1,0 +1,27 @@
+// PROD-RESTAURA-INFO (23/12/2026): o Restaurar da lista de backups da Produção abre a confirmação com o resumo do backup e restaura.
+// Antes o resumo lia targets, que a base 2 não guarda (as metas vêm do cadastro), e todo backup da base atual dava "Backup inválido".
+// Pasta fictícia (OPFS), dados fictícios.
+const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
+(async () => {
+  await duas('oee', 'Módulo Produção', async (A) => {
+    const f = A.f; await f.waitForFunction(() => Store.S.mode === 'pasta' && Store.S.backend && Store.S.db);
+    await f.evaluate(async () => {
+      window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
+      const raiz = Store.S.backend.dir.raiz || Store.S.backend.dir, base = JSON.parse(await (await (await (await raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text());
+      base.auditLog = [...(base.auditLog || []), { id: 'marca-backup', at: '2026-11-15T12:00:00.000Z', user: 'Pessoa Fictícia', action: 'marca-backup', entity: 'base', entityId: '', before: '', after: '', reason: '' }];
+      let d = raiz; for (const p of ['00. Backups', 'OEE']) d = await d.getDirectoryHandle(p, { create: true });
+      const w = await (await d.getFileHandle('oee-vacutainer-base_2026-11-14_teste.json', { create: true })).createWritable(); await w.write(JSON.stringify(base)); await w.close();
+      window.__raiz = raiz; App.cfgSec = 'base'; App.route = 'config'; renderNow();
+    });
+    await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 });
+    await f.evaluate(() => document.querySelector('[data-brs$="_teste.json"]').click());
+    await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async () => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
+    assert.match(await f.evaluate(() => document.querySelector('#rsOk').closest('.overlay,.modal,[role="dialog"]')?.innerText || document.body.innerText), /_teste\.json[\s\S]*dias/);
+    await f.evaluate(() => document.querySelector('#rsOk').click());
+    await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 20000 });
+    const d = await f.evaluate(async () => JSON.parse(await (await (await (await __raiz.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text()));
+    assert.ok((d.auditLog || []).some(a => a.id === 'marca-backup'), 'o backup não foi restaurado');
+    assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
+    console.log('ok producao-restaura-info');
+  }, ['A']);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -75,6 +75,26 @@ const TIT = { perdas: 'Módulo Waste', oee: 'Módulo Produção', portal: 'Módu
       await pelaJanela(fw, d); fi = await inic(p); assert.deepEqual(await forms(fi), ['De novo']);
       await ctx.close();
     });
+    // juiz do #396: voltar sem fechar e clicar no mesmo link traz o formulário aberto para a frente, com o que foi digitado (antes: 2 iguais)
+    await caso('Waste: criar ação, voltar sem fechar e clicar no mesmo link: um formulário só, com o digitado', async () => {
+      const { ctx, p, f } = await abre('perdas'), d = dados('waste', 'Sem fechar'); await pelaJanela(f, d); let fi = await inic(p);
+      assert.equal((await forms(fi)).length, 1); await fi.evaluate(() => { const x = document.querySelector('.mod-bg #aD'); x.value = 'digitado antes de voltar'; });
+      await p.evaluate(() => { location.hash = '#/perdas'; }); const fw = await require('./quadro-pronto.cjs')(p, TIT.perdas); await p.waitForTimeout(500);
+      await pelaJanela(fw, d); fi = await inic(p);
+      assert.deepEqual(await forms(fi), ['Sem fechar'], 'formulários abertos');
+      assert.equal(await fi.evaluate(() => document.querySelector('.mod-bg #aD').value), 'digitado antes de voltar');
+      await ctx.close();
+    });
+    await caso('Paradas: abrir OS, voltar sem fechar e clicar de novo: um formulário só, com o digitado', async () => {
+      const { ctx, p, f } = await abre('paradas'), href = await osDe(f);
+      await f.evaluate(h => window.open(h, '_blank', 'noopener'), href); let fe = await eqF(p); assert.equal((await formsOS(fe)).length, 1);
+      await fe.evaluate(() => { const x = [...document.querySelectorAll('.mod-bg textarea')][0]; x.value = 'digitado na OS'; });
+      await p.evaluate(() => { location.hash = '#/paradas'; }); const fp = await require('./quadro-pronto.cjs')(p, TIT.paradas); await p.waitForTimeout(500);
+      await fp.evaluate(h => window.open(h, '_blank', 'noopener'), href); fe = await eqF(p);
+      assert.equal((await formsOS(fe)).length, 1, 'formulários de OS: ' + JSON.stringify(await formsOS(fe)));
+      assert.equal(await fe.evaluate(() => [...document.querySelectorAll('.mod-bg textarea')][0].value), 'digitado na OS');
+      await ctx.close();
+    });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok inic-nova-uma');
