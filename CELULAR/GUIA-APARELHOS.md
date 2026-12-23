@@ -21,7 +21,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 | Pessoas (ID, nome, turno, perfil) | Sim | Sim |
 | Perfis e módulos de cada um | Sim | Sim |
 | Link e chave do Drive | Sim, com código | Não |
-| Modelos do checklist | Não: vêm depois, do Drive | Não |
+| Modelos do checklist | Não, mas chegam sozinhos do Drive logo depois | Não |
 
 - **QR privado:** primeira configuração de cada celular.
 - **QR comum:** depois, quando só o cadastro mudar. O Drive do celular continua ligado.
@@ -30,7 +30,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 |---|---|---|
 | Computador, uma vez | Perfis, pessoas, receptor, link e chave | Não medido |
 | Celular ADM, uma vez | Entrar como ADM e publicar cadastro e modelos | Não medido |
-| Cada celular | Instalar, ler o QR, digitar o código, escolher o nome, abrir os Indicadores uma vez | Só a leitura foi medida (abaixo) |
+| Cada celular | Instalar, ler o QR, digitar o código, escolher o nome | Só a leitura foi medida (abaixo) |
 
 O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 0,9 s na tela. Com 150 pessoas fictícias, o QR comum teve 8 partes: cerca de 7 s por volta. O privado pode ter um pouco mais.
 
@@ -40,7 +40,7 @@ O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 
 
 1. Abra **Administração › Perfis e permissões** e toque em **Editar** no perfil.
 2. No quadro **No celular**, marque o que o perfil vê: **Operação**, **Manutenção**, **Indicadores**, **Checklist e formulários**.
-3. Marque **Envia checklist para o turno** só para quem monta e envia. Deixe **Indicadores** marcado para quem usa checklist: é por ali que os modelos chegam.
+3. Marque **Envia checklist para o turno** só para quem monta e envia.
 4. Toque em **Salvar alterações**. Repita nos outros perfis.
 5. Abra **Administração › Usuários**. Confira o nome, o **Perfil** e o **Turno** de cada pessoa. Falta alguém: **+ Novo usuário**.
 6. Confira se quem cuidará do celular ADM tem o perfil **ADMIN**.
@@ -106,7 +106,8 @@ O endereço da página não aparece na Administração. Ele está no GitHub do p
 7. Na pergunta "Ativar o backup do Drive neste aparelho?", toque em **OK**.
 8. Confira "Configuração do Drive salva neste aparelho." e toque em **Voltar**.
 9. Em "Quem usa este celular?", toque no nome da pessoa e em **Sim, sou eu**.
-10. Abra **Indicadores** uma vez, com internet, e espere alguns segundos. Isso traz os modelos do checklist.
+
+Os modelos do checklist chegam sozinhos do Drive, com internet, em qualquer perfil. Depois, o app confere se há versão nova no máximo a cada 6 horas.
 
 ## 4. iPhone
 
@@ -116,7 +117,7 @@ A diferença principal: instale primeiro e leia o QR **dentro do app instalado**
 2. Toque em **Compartilhar** (o quadrado com a seta para cima).
 3. Role e toque em **Adicionar à Tela de Início**. Depois, **Adicionar**.
 4. Feche o Safari e abra o Linha pelo ícone.
-5. Siga os passos 4 a 10 do Android.
+5. Siga os passos 4 a 9 do Android.
 
 Se a câmera não abrir, toque em **Enviar fotos dos QR** e escolha as fotos de todas as partes. No computador, use **Pausar** para fotografar cada parte. Apague as fotos depois.
 
@@ -131,7 +132,7 @@ Reserve cerca de 2 minutos (tempo previsto, não medido).
 | 3. Olhe os botões | Só os módulos do perfil |
 | 4. Olhe **Dados e envio** | "backup automático" |
 | 5. **Dados e envio › Configurar backup › Testar conexão** | "✅ Receptor v7 respondeu." e "✅ Token de gravação aceito" |
-| 6. Volte e olhe **Checklist e formulários** | "Modelos v" e o número de perguntas |
+| 6. Volte e olhe **Checklist e formulários** | "Modelos v" e o número de perguntas. Se não aparecer, abra o checklist, espere alguns segundos e volte |
 | 7. Abra **Checklist e formulários** | Liderança: **Montar checklist**. Equipe: **Do turno** |
 | 8. Ligue o modo avião e reabra o app | O app abre normalmente |
 
@@ -176,7 +177,7 @@ Só leve aos demais celulares depois de um turno sem perda.
 | "O receptor do Drive precisa ser atualizado para a versão 7." | Faça a parte 2.2. |
 | "O cadastro do checklist não está no Drive. Abra o Linha no celular ADM com internet." | Faça isso e tente de novo. |
 | "O cadastro do checklist não foi publicado." | No celular ADM: leia o motivo ao lado e reabra o app com internet. |
-| "Receba os modelos da plataforma" | Abra **Indicadores** uma vez, com internet. Sem Indicadores no perfil: abra o checklist, toque em **Receber por QR** e leia o QR de **Enviar modelos ao celular**. |
+| "Receba os modelos da plataforma" | Com internet, espere alguns segundos: o app busca sozinho. Continua? Confira se o celular ADM publicou os modelos (parte 2.4, passo 8). O app tenta de novo sozinho, com espera de até 1 hora. Para não esperar, toque em **Receber por QR** e leia o QR de **Enviar modelos ao celular**. |
 | "Este ID não é ADM na plataforma." | Confira o perfil ADMIN na Administração e leia o cadastro novo. |
 | "Seu perfil não envia checklist" | Marque **Envia checklist para o turno** no perfil. Atualize o ADM e depois este celular. |
 | "Seu perfil não tem módulo no celular. Peça à Administração." | Marque ao menos um módulo no perfil e leia o cadastro novo. |
