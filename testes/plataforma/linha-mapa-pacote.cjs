@@ -92,8 +92,9 @@ const ok = m => console.log('ok ' + m);
     }
     ok('M4b niv e pol iguais ao export; pol só com contorno de 3 ou mais vértices');
 
-    // M5 · aditivo: sem arv, niv e pol, o pacote é o de antes
-    const { arv, ...resto } = A;
+    // M5 · aditivo: sem arv, aprovadas, niv e pol, o pacote é o de antes
+    const { arv, aprovadas, ...resto } = A;
+    assert.equal('aprovadas' in A, false, 'sem aprovação: sem a chave');
     assert.deepEqual(Object.keys(resto), ['a', 'v', 'id', 'geradoEm', 'vb', 'pontos']); assert.equal(A.v, 1); assert.equal(A.a, 'linha-mapa');
     for (const { niv, pol, ...p } of A.pontos) {
       assert.deepEqual(Object.keys(p), ['id', 'n', 'nome', 'x', 'y', 'eqs']);
@@ -136,6 +137,35 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await f.evaluate(() => Store.data.rev), rev6, 'nada é gravado na base');
     assert.ok(N <= 60, 'partes do QR: ' + N);
     ok('M6 313 equipamentos e 40 contornos: ' + N + ' partes de QR, ' + JSON.stringify(G).length + ' bytes de JSON');
+
+    // M7 · volta da proposta do celular (Entrega 5b): o pacote leva os ids aprovados
+    const M7 = '20261223-7001-1-ab12';
+    const q = await f.evaluate(async id => {
+      const op = { k: 'cadProp', it: { id, em: '2026-11-19T12:00:00.000Z', porId: '7001', por: 'Fictício', propostoPorId: '7001', n: { posicoes: 0, pinos: 0, fotos: 0 }, fotos: [] } };
+      Store.commit(op);
+      const antes = MapaEnv.pacote(), naFila = [CadProp.naFila(id), CadProp.aprovada(id), 'aprovadas' in antes];   // na mesma volta: ainda não confirmada
+      return { naFila, conf: await CadProp.gravar([op.qid]), depois: CadProp.naFila(id) };
+    }, M7);
+    assert.deepEqual(q.naFila, [true, true, false], 'na fila: aplicada na tela, fora do pacote');
+    assert.deepEqual([q.conf, q.depois], ['gravado', false], 'confirmada');
+    ok('M7a aprovação ainda na fila não vai em aprovadas');
+    await f.click('#mapaEnv'); await f.waitForSelector('#mapaQr svg');
+    const V = await f.evaluate(() => JSON.parse(JSON.stringify(window.__P)));
+    assert.deepEqual(V.aprovadas, [M7]); assert.equal(V.v, 1);
+    const baixou7 = new Promise(r => page.once('download', r)); await f.click('#mapaArq');
+    assert.deepEqual(JSON.parse(fs.readFileSync(await (await baixou7).path(), 'utf8')).aprovadas, [M7], 'o arquivo baixado também leva');
+    await f.click('#mapaFecha');
+    ok('M7 aprovação confirmada vai em aprovadas, no QR e no arquivo');
+
+    // M7b · só as 50 mais recentes, pela data da aprovação (não pela ordem da lista); id sempre texto
+    const R = await f.evaluate(() => {
+      // direto na memória da demonstração, da mais nova para a mais antiga
+      Store.data.cadPropostas = Array.from({ length: 60 }, (_, k) => ({ id: k === 0 ? 990059 : 'F-' + String(59 - k).padStart(2, '0'), em: new Date(Date.UTC(2026, 10, 1, 0, 59 - k)).toISOString() }));
+      return JSON.parse(JSON.stringify(MapaEnv.pacote())).aprovadas;
+    });
+    assert.equal(R.length, 50);
+    assert.deepEqual(R, [...Array.from({ length: 49 }, (_, k) => 'F-' + String(k + 10).padStart(2, '0')), '990059'], 'as 10 mais antigas ficam de fora');
+    ok('M7b com 60 aprovações vão só as 50 mais recentes, como texto');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     ok('sem erro de JavaScript');
