@@ -3,6 +3,7 @@
 // hora do turno; gráfico recolhível; "Ver o dia inteiro (24 h)"; aba Hora a hora fora da navegação; cards de produção por turno;
 // servidor ao lado dos lotes; líder sugerido; aviso de salvo e Problemas de QN. Dados fictícios (demonstração).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
@@ -29,7 +30,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const fx = await f.evaluate(() => { const B = [...document.querySelectorAll('.tr-faixa [data-trturno]')]; return { n: B.length, tops: [...new Set(B.map(b => Math.round(b.getBoundingClientRect().top)))].length, np: B.filter(b => b.classList.contains('np')).map(b => b.textContent.replace(/\s+/g, ' ').trim()) }; });
     assert.equal(fx.n, 3, 'três cartões'); assert.equal(fx.tops, 1, 'na mesma linha'); assert.match(fx.np[0] || '', /3º Turno.*não produtivo/);
     console.log('ok três turnos lado a lado, o 3º não produtivo: ' + fx.np[0].slice(0, 60));
-    const ids = await f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno));
+    const ids = (await turnosNaTela(f));
     const aberto = () => f.evaluate(() => [...document.querySelectorAll('section.tl[data-tl]')].filter(s => !s.classList.contains('tr-oculto')).map(s => s.dataset.tl));
     await f.click(`[data-trturno="${ids[0]}"]`); await w(200); if ((await aberto())[0] !== ids[0]) { await f.click(`[data-trturno="${ids[0]}"]`); await w(200); }
     assert.deepEqual(await aberto(), [ids[0]], 'clicar abre o detalhe');

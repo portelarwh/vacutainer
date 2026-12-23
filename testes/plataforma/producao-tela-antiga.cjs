@@ -5,6 +5,7 @@
 // (9) Releitura (dado da outra estação) com uma hora do hora a hora em edição: o digitado fica no campo e o Enter grava o digitado.
 // Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const reler = async p => { await p.f.evaluate(() => Store.checkExternal()); await quieto(p); };
@@ -84,7 +85,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   }
 
   // (9) releitura com uma hora em edição
-  const abrirTurno = async p => { const t = await p.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const abrirTurno = async p => { const t = (await turnosNaTela(p.f))[0];
     for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return t; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } return t; };
   await A.bringToFront();   /* a tela de A em primeiro plano: o redesenho acontece (aba ao fundo não desenha) */
   const t = await abrirTurno(A);

@@ -22,6 +22,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => dlg === 'dismiss' ? d.dismiss() : d.accept());
+    // no celular simulado, "Quem usa este celular?" já respondida com Agora não (teste próprio: celular-perfis); grava pelo armazenamento com prefixo, assim que o prelúdio o cria
+    await page.addInitScript(() => Object.defineProperty(window, 'VAC_SIM_LINHA', { configurable: true, get() { return undefined; }, set(v) { Object.defineProperty(window, 'VAC_SIM_LINHA', { configurable: true, writable: true, value: v }); localStorage.setItem('linha.eu.depois', '1'); } }));
     await page.clock.setFixedTime(new Date('2026-11-20T10:00:00'));
     await page.goto(base + 'plataforma?demo=1'); await page.getByRole('heading', { name: 'Visão da linha' }).waitFor({ timeout: 60000 });
 

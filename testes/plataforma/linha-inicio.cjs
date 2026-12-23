@@ -14,7 +14,8 @@ const TAM = [[360, 640], [390, 664], [390, 844], [412, 915]];
 const SEMENTE = {
   'mt.turnos': JSON.stringify([{ id: 't1', data: '2026-11-20', fechado: false, slots: Array.from({ length: 8 }, (_, i) => ({ de: String(6 + i).padStart(2, '0') + ':00', ate: String(7 + i).padStart(2, '0') + ':00', real: i < 3 ? 40 : null })) }]),
   'mm.atend': JSON.stringify([{ id: 'a1', sit: 'pendente', ini: '2026-11-19T08:00:00-03:00', criadoEm: '2026-11-19T08:00:00-03:00' }]),
-  'linha.dia': JSON.stringify({ dia: '2026-11-20' }), 'linha.instalado': '1'
+  'linha.dia': JSON.stringify({ dia: '2026-11-20' }), 'linha.instalado': '1',
+  'linha.eu.depois': '1' // "Quem usa este celular?" respondida com Agora não (com pessoa: linha-inicio-perfil)
 };
 const DEJAVU = ':root{--f:"DejaVu Sans",sans-serif!important}';
 // tela inicial: altura, alvos, letra e nada cortado (overflow escondendo conteúdo, reticências, rolagem lateral)
@@ -95,7 +96,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
         else await p.locator('#bkAviso').waitFor();
         const m = await p.evaluate(medir);
         if (qual === 'drive' && !css) {   // no menu a forma curta; em Configurar backup, o texto completo (QR privado)
-          assert.equal(await p.locator('#bkAviso').innerText(), 'Backup do Drive desligado neste aparelho. Configure em Dados e envio.');
+          assert.equal(await p.locator('#bkAviso').innerText(), 'Backup do Drive desligado. Receba o QR privado ou abra Dados e envio.');
           await p.click('#dados'); await p.click('#bkCfg'); await p.locator('#bkLocal').waitFor();
           assert.match(await p.locator('#bkLocal').innerText(), /^Backup do Drive desligado\. Este aparelho já enviou arquivos, mas não tem configuração salva\. Receba o QR privado/);
         }
