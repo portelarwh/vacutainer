@@ -49,6 +49,13 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Limites:** data digitada pela metade (ex.: "7") não é mantida. A Produção continua como estava. Trocar de aba ainda descarta o que não foi salvo.
 - Código em `comum/interface` (`guardaDigitado`); no Waste, a guarda dele (`guardaCampos`). Testes `vira-digita` e `vira-registro` (registro A para B em cada página).
 
+**Quem salvou e o que vem depois (Administração).**
+- A auditoria, a autoria da base e a da decisão são de quem clicou em salvar, mesmo que outra pessoa entre antes de a pasta responder.
+- O formulário salvo é redesenhado na hora. O que foi digitado depois do clique, ou está pela metade em outro cartão, continua.
+- Janela aberta por uma pessoa não é gravada por outra. Rascunhos do Gel, da matriz de paradas e da importação são de cada pessoa.
+- Senha e chave nunca são guardadas nem repostas no campo, mesmo mostradas como texto. O aviso diz só "(senha)".
+- Teste: `adm-pessoa`.
+
 ## NAV-04-B · A aba aberta pelo módulo continua na virada do dia · plataforma 3.2.170 (22/12/2026)
 
 | O quê | Como é |
