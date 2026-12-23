@@ -66284,6 +66284,8 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   Drive) e a planta guardada (window.VAC_LINHA_PLANTA). Não grava em nenhum lugar e não manda nada a ninguém. Funciona sem internet.
   Ausência nunca vira zero: sem mapa, "Os pontos do mapa ainda não chegaram…"; mapa sem arv (plataforma ou app do ADM antigos), "A árvore ainda não chegou";
   arv vazia, "Nenhum equipamento cadastrado". A linha (código LINHA) não é equipamento, como no vacArvore da plataforma.
+  Telas por hash: #inicio (busca, árvore, por ponto e Sem local) e #eq=<código> (ficha: caminho, onde está, o que está abaixo e Ver no mapa).
+  Onde está segue a regra da Linha 360° (ondeEq/ondeTxt). O estado da tela (busca, nós abertos) fica só na memória.
 -->
 <style>
 :root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--cad:#6A4C93;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
@@ -66296,7 +66298,25 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .vazio b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
-:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}
+.busca{min-height:48px;width:100%;border-radius:12px;border:1px solid var(--ln);padding:0 14px;font:inherit;color:var(--ink);background:var(--sf)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--ln);border-radius:12px;background:var(--sf)}
+.seg button{min-height:48px;padding:4px 6px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-size:15px;font-weight:700;line-height:1.15;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--cad);color:#fff}
+.arv,.arv ul,.res,.pt ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.arv ul{margin-top:6px;padding-left:12px;border-left:2px solid var(--ln)}.arv ul ul ul ul{padding-left:4px}
+.lin{display:flex;gap:6px;align-items:stretch}
+.tg{flex:none;width:44px;min-height:48px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--ink);font:inherit;font-size:20px;font-weight:800;cursor:pointer}
+.tg[aria-expanded="true"]{background:var(--cad);border-color:var(--cad);color:#fff}.tg0{flex:none;width:44px}
+.it{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;align-items:baseline;min-height:48px;padding:8px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:inherit;text-decoration:none;font-size:15px}
+a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:var(--mut)}
+.it .cod{font-weight:800;overflow-wrap:anywhere}.it .nm{overflow-wrap:anywhere}.it .onde{grid-column:1/-1;font-size:13px;color:var(--mut)}.it.fora{border-style:dashed}
+.msg{margin:0;font-size:14px;color:var(--mut)}.tit{margin:4px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.pts{display:grid;gap:12px}.pt{display:grid;gap:6px}.pt h3,.fi h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.fi{display:grid;gap:10px}.fi h2{margin:0;display:grid;gap:2px;font-size:21px;overflow-wrap:anywhere}#cadNome{font-size:17px;font-weight:600;color:var(--mut)}
+.kv2{display:grid;gap:3px;margin:0;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);font-size:15px}.kv2 dt{color:var(--mut);font-size:13px}.kv2 dd{margin:0 0 6px;font-weight:700;overflow-wrap:anywhere}.kv2 dd:last-child{margin-bottom:0}
+.nota{margin:0;padding:10px 12px;border-radius:12px;border:1px solid var(--cad);background:#f1ecf7;font-size:14px;overflow-wrap:anywhere}
+.bt{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;text-decoration:none}.bt.pri{background:var(--cad);border-color:var(--cad);color:#fff}
+.tg:focus-visible,.it:focus-visible,.bt:focus-visible,.seg button:focus-visible,.busca:focus-visible{outline:3px solid #FF6E00;outline-offset:2px}
+:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .nota{background:#241c30}
 </style>
 <script>/* segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
 (function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
@@ -66310,19 +66330,84 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
  const VERSAO='2.48.0',el=document.getElementById('k');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),dia=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()};
- /* o mapa guardado, como o lançador o deixou (mapaLimpo): só leitura; conteúdo ruim conta como não guardado */
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+ const plural=(n,u,p)=>n+' '+(n===1?u:p),href=(r,c)=>'#'+r+'='+encodeURIComponent(c);
+ /* o mapa guardado, como o lançador o deixou (mapaLimpo): lido uma vez ao abrir, sem limpar de novo; conteúdo ruim conta como não guardado */
  const cadMapa=()=>{try{const m=JSON.parse(localStorage.getItem('linha.mapa')||'null');return m&amp;&amp;typeof m==='object'&amp;&amp;Array.isArray(m.pontos)?m:null}catch(e){return null}};
- /* equipamentos da árvore enviada; null = a árvore não chegou (diferente de lista vazia). A linha (LINHA) fica de fora, como no vacArvore */
- const cadEquip=m=>Array.isArray(m&amp;&amp;m.arv)?m.arv.filter(e=>e&amp;&amp;e.c&amp;&amp;String(e.c)!=='LINHA'):null;
- const plural=(n,u,p)=>n+' '+(n===1?u:p);
- function inicio(){const m=cadMapa(),E=cadEquip(m);
-  const sub=!m?'Árvore de equipamentos e mapa da linha':['Mapa de '+(dia(m.geradoEm)||'data não informada'),E?(E.length?plural(E.length,'equipamento','equipamentos'):'nenhum equipamento'):''].filter(Boolean).join(' · ');
-  const corpo=!m?'<div class="vazio" id="cadVazio"><b>Sem mapa neste celular</b>Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.</div>'
-   :!E?'<div class="vazio" id="cadSemArv"><b>Sem árvore neste mapa</b>A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</div>'
-   :!E.length?'<div class="vazio" id="cadNenhum"><b>Árvore vazia</b>Nenhum equipamento cadastrado no mapa enviado.</div>'
-   :`<dl class="kv" id="cadResumo"><dt>Equipamentos</dt><dd>${E.length}</dd><dt>Pontos no mapa</dt><dd>${m.pontos.length}</dd></dl>`;
-  el.innerHTML=`<header class="cab" id="cadCab"><h1>Cadastro · só consulta</h1><p>${esc(sub)}</p></header>${corpo}<p class="rod">Cadastro ${VERSAO} · só leitura · os dados ficam neste celular</p>`}
- const tela=()=>inicio();
+ /* árvore da arv enviada ({c,n,p?}); null = a árvore não chegou (diferente de lista vazia). Mesmas regras do vacArvore da plataforma: a linha (LINHA)
+    não é equipamento e o filho dela é raiz; pai ausente (inclusive desativado, que não vai no pacote) e membro de ciclo ficam na raiz, com o aviso.
+    O laço é cortado por um conjunto de visitados; código repetido vale a primeira vez. */
+ function cadArv(m){const L=Array.isArray(m&amp;&amp;m.arv)?m.arv:null;if(!L)return null;
+  const M=new Map(),P=new Map(),F=new Map(),A=new Map();for(const e of L){const c=e&amp;&amp;e.c!=null?String(e.c):'';if(c&amp;&amp;c!=='LINHA'&amp;&amp;!M.has(c))M.set(c,e)}
+  const bruto=c=>{const e=M.get(c);return e&amp;&amp;e.p!=null?String(e.p):''};
+  for(const c of M.keys()){const p=bruto(c);if(!p||p==='LINHA')continue;
+   if(!M.has(p)){A.set(c,'O pai '+p+' não está no cadastro enviado. Aparece na raiz.');continue}
+   const visto=new Set();let x=p;while(x&amp;&amp;x!==c&amp;&amp;!visto.has(x)){visto.add(x);x=M.has(x)?bruto(x):''}
+   if(x===c){A.set(c,'O pai '+p+' forma um ciclo no cadastro enviado. Aparece na raiz.');continue}
+   P.set(c,p);if(!F.has(p))F.set(p,[]);F.get(p).push(c)}
+  const pai=c=>P.get(String(c))??null,filhos=c=>[...(F.get(String(c))||[])];
+  const caminho=c=>{const r=[];for(let x=M.has(String(c))?String(c):null;x!=null&amp;&amp;r.length<=M.size;x=pai(x))r.unshift(x);return r};
+  const raizes=()=>[...M.keys()].filter(c=>!P.has(c)),ordem=[],desce=c=>{ordem.push(c);for(const f of filhos(c))desce(f)};raizes().forEach(desce);
+  return{raizes,filhos,pai,caminho,nivel:c=>caminho(c).length,tem:c=>M.has(String(c)),nome:c=>{const e=M.get(String(c));return e&amp;&amp;e.n!=null?String(e.n):''},aviso:c=>A.get(String(c))??null,ordem:()=>[...ordem],total:M.size}}
+ const MAPA=cadMapa(),ARV=cadArv(MAPA),PONTO=new Map();
+ if(MAPA)for(const p of MAPA.pontos)for(const c of(Array.isArray(p.eqs)?p.eqs:[]))if(!PONTO.has(String(c)))PONTO.set(String(c),p);
+ const nm=c=>(ARV&amp;&amp;ARV.nome(c))||c;
+ /* onde está, a mesma regra da Linha 360° (ondeEq/ondeTxt): o ponto que tem o código; senão o ancestral mais próximo com ponto (herdado); senão null */
+ function cadOnde(cod){const c=String(cod??''),d=PONTO.get(c);if(d)return{ponto:d};if(!ARV||!ARV.tem(c))return null;
+  const cam=ARV.caminho(c);for(let i=cam.length-2;i>=0;i--){const q=PONTO.get(cam[i]);if(q)return{ponto:q,herdado:cam[i]}}return null}
+ const ondeCurto=c=>{const o=cadOnde(c);return!o?'sem local':o.herdado?'dentro de '+nm(o.herdado):'Ponto '+o.ponto.n};
+ const ondeLongo=c=>{const o=cadOnde(c);return!o?'sem local no mapa':o.herdado?'dentro de '+nm(o.herdado)+' (Ponto '+o.ponto.n+')':'Ponto '+o.ponto.n+(o.ponto.nome?' · '+o.ponto.nome:'')};
+ /* busca por código ou nome, sem acento e sem diferença de caixa, na ordem da árvore */
+ const IDX=ARV?ARV.ordem().map(c=>[c,norm(c+' '+ARV.nome(c))]):[];
+ const achar=(txt,so)=>{const k=norm(txt);return k?IDX.filter(([c,t])=>t.includes(k)&amp;&amp;(!so||so(c))).map(([c])=>c):[]};
+ const semLocal=c=>!cadOnde(c);
+ function cadBusca(txt){return achar(txt).slice(0,50).map(c=>({c,n:ARV.nome(c),onde:ondeCurto(c)}))}
+ Object.assign(window,{cadArv,cadOnde,cadBusca});
+ /* estado da tela (só em memória; o módulo não grava nada) */
+ let Q='',VISTA='arv',ROL=0,atual='';const ABERTOS=new Set();
+ const sub=()=>!MAPA?'Árvore de equipamentos e mapa da linha':['Mapa de '+(dia(MAPA.geradoEm)||'data não informada'),ARV?(ARV.total?plural(ARV.total,'equipamento','equipamentos'):'nenhum equipamento'):''].filter(Boolean).join(' · ');
+ const cab=()=>`<header class="cab" id="cadCab"><h1>Cadastro · só consulta</h1><p>${esc(sub())}</p></header>`;
+ const rod=`<p class="rod">Cadastro ${VERSAO} · só leitura · os dados ficam neste celular</p>`;
+ const item=c=>`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span><span class="onde">${esc(ondeCurto(c))}</span></a>`;
+ function no(c){const F=ARV.filhos(c),ab=F.length&amp;&amp;ABERTOS.has(c);
+  return`<li data-cod="${esc(c)}"><div class="lin">${F.length?`<button type="button" class="tg" data-ab="${esc(c)}" aria-expanded="${ab?'true':'false'}" aria-label="${ab?'Esconder':'Mostrar'} o que está abaixo de ${esc(c)}">${ab?'▾':'▸'}</button>`:'<span class="tg0" aria-hidden="true"></span>'}${item(c)}</div>${ab?`<ul>${F.map(no).join('')}</ul>`:''}</li>`}
+ /* equipamentos por ponto do mapa; sem árvore, só os códigos; código que a árvore não tem é "fora do cadastro enviado" */
+ function porPonto(){return`<div class="pts" id="cadPontos">${MAPA.pontos.map(p=>{const L=(Array.isArray(p.eqs)?p.eqs:[]).map(String).filter(c=>c!=='LINHA');
+   return`<section class="pt" data-ponto="${esc(p.id)}"><h3>${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}</h3>${L.length?`<ul>${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>'}</section>`}).join('')}</div>`}
+ function lista(){const so=VISTA==='sem'?semLocal:null;
+  if(Q.trim()){const R=achar(Q,so),n=R.length,em=so?' em Sem local':'';
+   const msg=!n?'Nada encontrado para “'+Q.trim()+'”'+em+'.':n>50?'Mostrando 50 de '+n+'. Escreva mais para achar.':plural(n,'encontrado','encontrados')+em+'.';
+   return`<p class="msg" id="cadMsg" role="status">${esc(msg)}</p>${n?`<ul class="res" id="cadRes">${R.slice(0,50).map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
+  if(VISTA==='sem'){const R=ARV.ordem().filter(semLocal);return`<p class="msg" id="cadMsg" role="status">${R.length?esc(plural(R.length,'equipamento sem ponto no mapa, nem pelo de cima.','equipamentos sem ponto no mapa, nem pelo de cima.')):'Todos os equipamentos têm local no mapa.'}</p>${R.length?`<ul class="res" id="cadRes">${R.map(c=>`<li>${item(c)}</li>`).join('')}</ul>`:''}`}
+  if(VISTA==='ponto')return porPonto();
+  return`<ul class="arv" id="cadArvore">${ARV.raizes().map(no).join('')}</ul>`}
+ const filtro=()=>{const s=ARV.ordem().filter(semLocal).length;return[['arv','Árvore'],['ponto','Por ponto'],['sem','Sem local ('+s+')']].map(([v,t])=>`<button type="button" data-vista="${v}" aria-pressed="${VISTA===v?'true':'false'}">${esc(t)}</button>`).join('')};
+ function inicio(){
+  const corpo=!MAPA?'<div class="vazio" id="cadVazio"><b>Sem mapa neste celular</b>Os pontos do mapa ainda não chegaram neste celular. Peça ao ADM para enviar e publicar o mapa.</div>'
+   :!ARV?'<div class="vazio" id="cadSemArv"><b>Sem árvore neste mapa</b>A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</div><h2 class="tit">Equipamentos por ponto do mapa</h2>'+porPonto()
+   :!ARV.total?'<div class="vazio" id="cadNenhum"><b>Árvore vazia</b>Nenhum equipamento cadastrado no mapa enviado.</div>'+(PONTO.size?'<h2 class="tit">Códigos nos pontos do mapa</h2>'+porPonto():'')
+   :`<input type="search" class="busca" id="cadQ" placeholder="Buscar por código ou nome" aria-label="Buscar equipamento por código ou nome" autocomplete="off" enterkeyhint="search" value="${esc(Q)}"><div class="seg" id="cadFiltro" role="group" aria-label="Como ver">${filtro()}</div><div id="cadLista">${lista()}</div>`;
+  el.innerHTML=cab()+corpo+rod}
+ function ficha(cod){const c=String(cod),tem=!!ARV&amp;&amp;ARV.tem(c),noMapa=PONTO.has(c);let corpo;
+  if(!tem&amp;&amp;!noMapa)corpo=`<section class="fi" id="cadFicha"><h2><span id="cadCod">${esc(c)}</span></h2><p class="nota">O código ${esc(c)} não está no mapa enviado.</p></section>`;
+  else{const F=tem?ARV.filhos(c):[],av=tem&amp;&amp;ARV.aviso(c),n=tem?ARV.nome(c):'';
+   corpo=`<section class="fi" id="cadFicha"><h2><span id="cadCod">${esc(c)}</span>${n?`<span id="cadNome">${esc(n)}</span>`:''}</h2><dl class="kv2">`
+    +(tem?`<dt>Caminho na árvore</dt><dd id="cadCaminho">${esc([...ARV.caminho(c).slice(0,-1).map(nm),c].join(' › '))}</dd>`:'')
+    +`<dt>Onde está</dt><dd id="cadOnde">${esc(ondeLongo(c))}</dd></dl>`
+    +(!ARV?'<p class="nota">A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360°.</p>':!tem?'<p class="nota">Fora do cadastro enviado.</p>':'')
+    +(av?`<p class="nota">${esc(av)}</p>`:'')
+    +`<a class="bt pri" id="cadVerMapa" href="${esc(href('mapa',c))}">Ver no mapa</a>`
+    +(tem?`<h3>Abaixo dele</h3><div id="cadFilhos">${F.length?`<ul class="res">${F.map(f=>`<li>${item(f)}</li>`).join('')}</ul>`:'<p class="msg">Sem equipamentos abaixo deste.</p>'}</div>`:'')+'</section>'}
+  el.innerHTML=cab()+corpo+rod}
+ const dec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+ function tela(){const h=location.hash.replace(/^#/,''),m=MAPA&amp;&amp;/^(eq|mapa)=(.+)$/.exec(h);   /* #mapa= abre a ficha até o visor do mapa chegar */
+  if(atual==='inicio')ROL=scrollY;
+  if(m){atual='ficha';ficha(dec(m[2]));scrollTo(0,0)}else{atual='inicio';inicio();scrollTo(0,ROL)}}
+ const relista=()=>{const L=document.getElementById('cadLista');if(L)L.innerHTML=lista()};
+ el.addEventListener('click',e=>{const t=e.target.closest('[data-ab],[data-vista]');if(!t)return;
+  if(t.dataset.ab!=null){const c=t.dataset.ab;ABERTOS.has(c)?ABERTOS.delete(c):ABERTOS.add(c);relista();const b=[...el.querySelectorAll('[data-ab]')].find(x=>x.dataset.ab===c);if(b)b.focus()}
+  else{VISTA=t.dataset.vista;document.getElementById('cadFiltro').innerHTML=filtro();relista()}});
+ el.addEventListener('input',e=>{if(e.target.id==='cadQ'){Q=e.target.value;relista()}});
  addEventListener('hashchange',tela);
  tela();
 })();
