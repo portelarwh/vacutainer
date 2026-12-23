@@ -64,7 +64,7 @@ const medir = () => {
           for (const [w, h] of TAM) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(60); const m = await p.evaluate(medir), t = `${w}×${h} ${tema}${dv ? ' DejaVu' : ''}`;
             if (tema === 'light' && !dv && w === 360) { assert.deepEqual(m.mods, MODS[n][1]); assert.ok(m.sub.startsWith(NOME), 'nome no cabeçalho: ' + m.sub); assert.deepEqual(m.tem, [], 'pílula, Dia, Dados e envio e Abrir direto'); assert.equal(m.avisos.length, qual === 'nenhum' ? 0 : 1, 'um aviso: ' + m.avisos.join(' | ')); }
             if (m.rola > 0) ruim.push(t + ' rola ' + m.rola + ' px'); if (m.lat > 0) ruim.push(t + ' lateral'); if (m.corte.length) ruim.push(t + ' corta ' + m.corte); if (m.alvos.length) ruim.push(t + ' alvo ' + m.alvos); if (m.letra.length) ruim.push(t + ' letra ' + m.letra); if (m.sobre) ruim.push(t + ' texto sob a pílula'); if (!m.rolavel) ruim.push(t + ' overflow hidden');
-            if (CAP && !dv && (w === 360 || h === 844) && ['nenhum', 'escondido-enviar', 'outro', 'drive'].includes(qual)) { fs.mkdirSync(CAP, { recursive: true }); await p.screenshot({ path: path.join(CAP, `menu-${n}-${qual}-${w}x${h}-${tema}.png`) }); } } } }
+            if (CAP && !dv && (w === 360 || h === 844) && ['nenhum', 'escondido-enviar', 'outro', 'drive', 'rascunho'].includes(qual)) { fs.mkdirSync(CAP, { recursive: true }); await p.screenshot({ path: path.join(CAP, `menu-${n}-${qual}-${w}x${h}-${tema}.png`) }); } } } }
         await ctx.close(); assert.deepEqual(ruim, []); }); }
 
     await caso('com um módulo só, a pílula abre Sobre a versão e Dados e envio abre', async () => { const { ctx, p } = await celular(1, 'nenhum');
