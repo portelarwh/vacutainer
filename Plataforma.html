@@ -6279,11 +6279,12 @@ const NOVIDADES=[
   ['correção','Produção: o que foi preenchido e não salvo volta marcado "Preenchido e não salvo", com Descartar. Sair ou entrar outra pessoa (ou trocar de pasta) descarta o preenchido da tela: quem entra não vê nem grava o de outra pessoa.'],
   ['correção','Produção: o que se digita em segurança e qualidade enquanto o Salvar grava não se perde, e o Salvar seguinte não acusa outra estação.'],
   ['correção','Produção: Concluir turno com segurança e qualidade não salva mostra o que será gravado e só grava ao concluir, relendo a pasta. F5 ou fechar a página com algo preenchido pergunta antes de sair.'],
-  ['correção','Produção, Relatórios: o comentário e o resumo escritos e não salvos não se perdem mais ao mudar o período ou quando a tela se refaz. Ficam como rascunho daquele relatório, marcados, até salvar ou descartar; Salvar avisa se outra estação salvou outro comentário.'],,
+  ['correção','Produção, Relatórios: o comentário e o resumo escritos e não salvos não se perdem mais ao mudar o período ou quando a tela se refaz. Ficam como rascunho daquele relatório, marcados, até salvar ou descartar; Salvar avisa se outra estação salvou outro comentário.'],
   ['correção','Produção: quem salva é quem clicou. Se a pessoa ou a pasta muda enquanto segurança e qualidade, Concluir turno ou o comentário do relatório esperam a pasta, nada é salvo, com aviso, e o diálogo aberto por quem saiu fecha.'],
   ['correção','Produção, Relatórios: o que se digita no comentário enquanto o Salvar grava fica no campo, marcado, e o Salvar seguinte grava sem acusar outra estação.'],
   ['correção','Produção: o preenchido e não salvo é da pessoa pelo ID do cadastro (homônimos não dividem) e da pasta pela entrada (duas pastas com o mesmo nome não se misturam). Voltar à mão ao valor salvo tira a marca; trocar de pessoa também avisa o comentário descartado do relatório.'],
-  ['correção','Produção: Concluir turno que outra estação já concluiu avisa e não grava de novo.']
+  ['correção','Produção: Concluir turno que outra estação já concluiu avisa e não grava de novo. Na fila (pasta fora do ar), o Concluir não muda nada e avisa quem concluiu; as outras alterações da fila gravam.'],
+  ['correção','Produção: a pergunta "Criar base nesta pasta?" não fecha mais quando alguém entra ou sai com ela aberta (é da pasta, não da pessoa); renomear a pessoa no Portal não descarta o que ela preencheu.']
  ]},
  {v:'3.2.173',d:'2026-12-23',itens:[
   ['melhoria','Waste, Comparativos: a aba abre mais rápido. As somas do Ranking e da tabela Tipo de item × catálogo são feitas numa passada só; os números e a tela são os mesmos.']]},
@@ -12418,8 +12419,9 @@ const Store = (() => {
   function reapply(ext) {
     if (!S.opsOk || !S.ops.length) return false;
     const old = S.db, base = ext.db, novos = [], choques = [], meus = new Set();
+    S.avisosReapl = [];
     try {
-      S.db = base;
+      S.db = base; S.reaplicando = true;   /* 4ª devolução do juiz do #385: o que outra estação já fez (turno concluído) não prende a fila: a operação não muda nada e avisa */
       for (const o of S.ops) {   /* PROD-CONF: choque no mesmo campo vira conflito com o que a outra pessoa gravou */
         const ap = aplicaOp(base, o.fn, o); novos.push(ap.ids); ap.ids.forEach(id => meus.add(id));
         if (!o.mescla &amp;&amp; o.aud) choques.push(...choquesDe(base, o.aud, ap.aud, meus));
@@ -12428,8 +12430,10 @@ const Store = (() => {
       S.ops.forEach((o, i) => { o.ids = novos[i]; });
       audit(base, { action: 'conflito resolvido', entity: 'base', entityId: base.baseId, before: 'versão ' + S.baseVersion, after: `${S.ops.length} alteração(ões) reaplicada(s) sobre a versão ${base.databaseVersion} de ${base.lastModifiedBy || '?'}`, origin: 'gravação' });
       S.baseVersion = base.databaseVersion; Engine.bumpConfig(); emit('data'); emit('merged');
+      if (S.avisosReapl.length) emit('reapl-aviso');
       return true;
     } catch (e) { S.db = old; Engine.bumpConfig(); console.warn('reaplicar falhou', e); return false; }
+    finally { S.reaplicando = false; }
   }
   function flush() {
     return serial(async () => {
@@ -13538,7 +13542,11 @@ const Actions = (() => {
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId);
       if (ps.status === 'fechado') throw new Error('Este turno já foi fechado pela liderança.');
-      if (ps.status === 'pendente de conferência' &amp;&amp; ps.submitted) throw new Error(`Este turno já foi concluído por ${ps.submitted.by || 'outra estação'} em ${U.brDT(ps.submitted.at)}: nada foi gravado de novo.`);   /* 3ª devolução do juiz */
+      if (ps.status === 'pendente de conferência' &amp;&amp; ps.submitted) {   /* 3ª devolução do juiz: no clique, recusa; 4ª: na reaplicação da fila, não muda nada, avisa, e o resto da fila grava */
+        const msg = `${ps.snap ? ps.snap.name + ' de ' : 'O turno de '}${U.brDate(d.date)} já tinha sido concluído por ${ps.submitted.by || 'outra estação'} em ${U.brDT(ps.submitted.at)}`;
+        if (Store.S.reaplicando) { Store.S.avisosReapl.push(msg + ': o seu Concluir não foi gravado de novo; as suas outras alterações foram gravadas.'); return; }
+        throw new Error(`Este turno já foi concluído por ${ps.submitted.by || 'outra estação'} em ${U.brDT(ps.submitted.at)}: nada foi gravado de novo.`);
+      }
       const chk = closingCheck(db, d, psId);
       if (chk.blocking) throw new Error('Há erros impeditivos. Corrija antes de concluir o turno.');
       const before = ps.status; ps.status = 'pendente de conferência';
@@ -15658,7 +15666,7 @@ function modal(title, body, foot, onMount, opts = {}) {
   document.body.appendChild(ov);
   const prevFocus = document.activeElement;
   const close = () => { ov.remove(); modalStack = modalStack.filter(x => x !== close); if (prevFocus &amp;&amp; prevFocus.focus &amp;&amp; document.contains(prevFocus)) prevFocus.focus(); if (opts.onClose) opts.onClose(); };
-  close.sticky = !!opts.sticky; modalStack.push(close);
+  close.sticky = !!opts.sticky; close.daPasta = !!opts.daPasta; modalStack.push(close);
   ov.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); if (e.target === ov &amp;&amp; !opts.sticky) close(); });
   const el = ov.querySelector('.modal');
   /* C50 · a tabulação fica dentro do diálogo: do último campo volta ao primeiro (e Shift+Tab ao contrário) */
@@ -15679,8 +15687,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' &amp;&amp; mo
 /* P0 (juiz, 22/12/2026): seleção do campo em foco antes do redesenho. Campo reposto por um redesenho anterior e ainda não mexido (a tela
    pode passar por um valor intermediário, ex.: antes de o "change" gravar o digitado): vale a seleção que a pessoa tinha, não a reposta. */
 function selDe(el) { const o = el.__selOrig; return o &amp;&amp; o.v === el.value ? o.sel : [el.selectionStart, el.selectionEnd, el.value]; }   /* __selOrig some na 1ª tecla, clique ou digitação */
-function confirmDlg(title, msg, okLabel = 'Confirmar', danger) {
-  return new Promise(res => { let done = false; modal(title, `<p>${msg}</p>`, `<button class="btn" data-close>Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cOk">${esc(okLabel)}</button>`, (el, close) => { el.querySelector('#cOk').addEventListener('click', () => { done = true; close(); res(true); }); }, { onClose: () => { if (!done) res(false); } }); });
+function confirmDlg(title, msg, okLabel = 'Confirmar', danger, extra) {   /* extra: { daPasta } para a pergunta que é da pasta, não da pessoa */
+  return new Promise(res => { let done = false; modal(title, `<p>${msg}</p>`, `<button class="btn" data-close>Cancelar</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cOk">${esc(okLabel)}</button>`, (el, close) => { el.querySelector('#cOk').addEventListener('click', () => { done = true; close(); res(true); }); }, { ...(extra || {}), onClose: () => { if (!done) res(false); } }); });
 }
 const REOPEN_REASONS = ['correção da produção', 'scrap recebido posteriormente', 'parada não informada', 'correção de catálogo', 'ajuste de horário', 'correção de configuração', 'outro'];
 function askReason(title, intro, reasons) {
@@ -15769,10 +15777,10 @@ function nomeReg(reg) {
   const d = (db().productionDays || []).find(x => x.id === dia), p = d &amp;&amp; (d.shifts || []).find(x => x.id === turno);
   return 'Segurança e qualidade (' + (turno === '__dia' ? 'dia' : p ? p.snap.name : 'turno') + (d ? ', ' + U.brDate(d.date) : '') + ')';
 }
-/* 3ª devolução do juiz (23/12/2026): dono = pessoa pelo ID do cadastro e pelo nome (contrato 8: homônimos não dividem rascunho) e
+/* 3ª devolução do juiz (23/12/2026): dono = pessoa pelo ID do cadastro (contrato 8: homônimos não dividem rascunho; renomear não troca o dono) e
    pasta pela entrada (idDaPasta, isSameEntry), não só pelo nome: duas pastas com o mesmo nome são donos diferentes. S.quem não: muda
    durante a reaplicação da fila */
-const pessoaDono = () => { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : null; return (eu &amp;&amp; eu.id ? 'id:' + eu.id + '~' : '') + 'nome:' + (Store.S.user || ''); };   /* ID e nome: homônimos diferem pelo ID; sair (sem nome) também muda */
+const pessoaDono = () => { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : null; return eu &amp;&amp; eu.id &amp;&amp; Store.S.user ? 'id:' + eu.id : 'nome:' + (Store.S.user || ''); };   /* contrato 8: com ID, só o ID (renomear no Portal não troca o dono; homônimos diferem); sem ID ou sem sessão, o nome (sair muda) */
 const pastaDono = b => b ? (b.pastaId != null ? b.pastaId + '~' : '') + b.name : '';
 const donoRasc = () => pessoaDono() + '|' + pastaDono(Store.S.backend);
 /* 3ª devolução do juiz: quem salva é quem clicou. noClique() guarda o dono (pessoa e pasta) no clique; confere() vale depois de CADA espera
@@ -15965,8 +15973,9 @@ function descartaTela() {
   const tinha = (M &amp;&amp; M.size) || (App.rascunhos &amp;&amp; App.rascunhos.size) || (main &amp;&amp; [...main.querySelectorAll(CAMPOS_RASCUNHO)].some(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el))) || emEdicao();
   if (M) M.clear(); if (App.rascLimpo) App.rascLimpo.clear();
   /* 3ª devolução do juiz: diálogo aberto com dado de quem saiu (Concluir turno, parada, motivo…) fecha; o Concluir pendente e o
-     comentário do relatório não salvo de quem saiu são descartados, com o mesmo aviso */
-  const dlg = modalStack.filter(c => !c.sticky); dlg.forEach(c => c());
+     comentário do relatório não salvo de quem saiu são descartados, com o mesmo aviso. 4ª: a pergunta da pasta (criar a base ou o arquivo
+     de ordens, horário do cadastro, situação da base) não é da pessoa e fica aberta: fechar resolvia como Cancelar e ninguém perguntava de novo */
+  const dlg = modalStack.filter(c => !c.sticky &amp;&amp; !c.daPasta); dlg.forEach(c => c());
   App.sqConcluir = null;
   const rpTinha = !!(App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono() &amp;&amp; Object.keys(App.rpRasc.nota || {}).length); if (App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono()) App.rpRasc = null;
   const a0 = document.activeElement;
@@ -16229,7 +16238,8 @@ function bindGlobal() {
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
       toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
-    if (what === 'base-anterior') toast(Store.S.aviso, true); });
+    if (what === 'base-anterior') toast(Store.S.aviso, true);
+    if (what === 'reapl-aviso') toast((Store.S.avisosReapl || []).join(' '), true); });
 }
 function baseInfo() {
   const S = Store.S;
@@ -16241,7 +16251,7 @@ function baseInfo() {
     <div class="kv"><span class="l">Última gravação</span><span class="v">${U.brDT(db().lastModifiedAt)} · ${esc(db().lastModifiedBy)}</span></div>
     <div class="kv"><span class="l">Acesso</span><span class="v">${S.access === 'readwrite' ? 'leitura e gravação' : S.access === 'read' ? 'somente leitura' : '—'}</span></div></div>
     ${S.error ? `<p class="ferr">${esc(S.error)}</p>` : ''}<p class="small muted">A base é relida a cada ${db().settings.autoReloadSec} s e quando a janela volta ao foco. Antes de gravar, a versão da pasta é comparada com a versão carregada.</p>`,
-    `<button class="btn" data-close>Fechar</button><button class="btn primary" id="biCfg">Configurações da base</button>`, (el, close) => { el.querySelector('#biCfg').onclick = () => { close(); App.cfgSec = 'base'; go('config'); }; });
+    `<button class="btn" data-close>Fechar</button><button class="btn primary" id="biCfg">Configurações da base</button>`, (el, close) => { el.querySelector('#biCfg').onclick = () => { close(); App.cfgSec = 'base'; go('config'); }; }, { daPasta: true });
 }
 
 /* ---------- filtros globais das telas analíticas ---------- */
@@ -17761,7 +17771,7 @@ function offerCadShiftApply() {
     <p class="small muted">Dias fechados não mudam sozinhos: os que ficaram com o horário antigo aparecem em Pendências, para recalcular com o horário corrigido.</p>`,
     `<button class="btn" data-close>Deixar como está</button>${free.length ? `<button class="btn primary" id="hnGo">Aplicar aos ${free.length} dia(s) sem produção</button>` : ''}`, (el, close) => {
       const g = el.querySelector('#hnGo'); if (g) g.onclick = () => run(() => { free.forEach(x => Actions.applyShiftSchedule(x.day.id)); close(); }, 'Horário novo aplicado.');
-    });
+    }, { daPasta: true });   /* 4ª devolução: pergunta do cadastro, não da pessoa */
 }
 /* depois de mudar o horário de um turno: dias em aberto que ficaram com o formato antigo */
 function offerShiftApply(shiftId, ver) {
@@ -17785,7 +17795,7 @@ function offerShiftApply(shiftId, ver) {
     <p class="small muted">Dias fechados não mudam sozinhos: os que ficaram com o horário antigo aparecem em Pendências, para recalcular com o horário corrigido.</p>`,
     `<button class="btn" data-close>Deixar como está</button>${free.length ? `<button class="btn primary" id="saGo">Aplicar aos ${free.length} dia(s) sem produção</button>` : ''}`, (el, close) => {
       const g = el.querySelector('#saGo'); if (g) g.onclick = () => run(() => { free.forEach(x => Actions.restoreDefaultIntervals(x.day.id)); close(); }, 'Novo formato aplicado.');
-    });
+    }, { daPasta: true });   /* 4ª devolução: pergunta do cadastro, não da pessoa */
 }
 
 /* ---- 12-ui-import.js ---- */
@@ -25452,7 +25462,7 @@ async function confirmaCriarBase(dir, usada) {
     + (bk ? ` <b>Há ${bk.n} backup${bk.n > 1 ? 's' : ''} da Produção em ${BACKUP_DIR}/${MODULE_BK}</b> (o mais recente: ${esc(bk.ultimo)}); para voltar um deles, copie-o para a pasta com o nome ${BASE_FILE}.` : '')
     + (S.formato ? ' A cópia deste navegador é de versão anterior: a base nasce vazia (contrato da base limpa).' : '')
     + ` Criar a base agora${temDados ? ' com os dados guardados neste navegador' : ', vazia'}? Alterações guardadas e não gravadas continuam guardadas e são oferecidas depois. A subpasta <b>${BACKUP_DIR}</b> é criada no primeiro backup.`,
-    usada ? 'Criar base nova' : 'Criar base', usada);
+    usada ? 'Criar base nova' : 'Criar base', usada, { daPasta: true });   /* 4ª devolução: a pergunta é da pasta; entrar outra pessoa não a fecha */
   const ov = [...document.querySelectorAll('.overlay')].pop(), modo0 = S.mode;
   let olhando = false;
   const vigia = setInterval(async () => {
@@ -26790,7 +26800,7 @@ const Ord = {
       catch (e) { if (!(e &amp;&amp; e.ausente) || jaLida) return falha(`Não consegui ler ${ORD_FILE} na pasta (${ordMotivo(e)}); nada foi gravado. A alteração continua pendente neste navegador.`); remoteTxt = null; }
       if (!remoteTxt &amp;&amp; this.fonte === 'cache') {   /* também o arquivo já lido que sumiu (conferido): recriar com a cópia pede confirmação */
         const n = Object.keys(this.B.competencias || {}).length;
-        if (!(await confirmDlg(`Criar ${ORD_FILE} na pasta?`, `${esc(ORD_FILE)} não está na pasta ou está vazio (conferido 4 vezes). Ele será criado com a cópia deste navegador (${n} competência${n === 1 ? '' : 's'}). Se outra estação já gravou ordens nesta pasta, cancele e confira a pasta antes.`, 'Criar arquivo')))
+        if (!(await confirmDlg(`Criar ${ORD_FILE} na pasta?`, `${esc(ORD_FILE)} não está na pasta ou está vazio (conferido 4 vezes). Ele será criado com a cópia deste navegador (${n} competência${n === 1 ? '' : 's'}). Se outra estação já gravou ordens nesta pasta, cancele e confira a pasta antes.`, 'Criar arquivo', false, { daPasta: true })))
           return falha(`${ORD_FILE} não foi criado na pasta: nada foi gravado. A alteração continua pendente neste navegador.`);
       }
       if (remoteTxt) {
@@ -68906,8 +68916,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.20",
-      "sha256": "37e91c881e1091711e4e33db67d47bc557d1a8a3ca60a4f81a1e0893f91e5d1f",
-      "bytes": 2755449
+      "sha256": "8f81702a51f5d015ae4e285b8019c2f5b6404671708d4747b6a13c41d604ef0e",
+      "bytes": 2757033
     },
     {
       "id": "perdas",
@@ -68962,14 +68972,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "b07cbc63290c81758be879862a32ce93cf90fa53edbc23299379cc9bc59a15a1",
-      "bytes": 1706429
+      "sha256": "3b87f1cc7df388a71c92b9dad95c01ed6079f8e604257e8e259331b139337872",
+      "bytes": 1706766
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8b5a4bbf2f99e60e9ead174f04fa9558a0f5162cdca1be6ff57a35e73cccac0b",
+  "enginesSha256": "0f544d4bbc7c30969fe57c985fe924276b82903d195ccefd9352a6e67bf67117",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

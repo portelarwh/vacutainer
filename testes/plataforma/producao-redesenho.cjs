@@ -5,6 +5,7 @@
 // Variante sem o Enter: nada era gravado, mas o 24 sumia e o aviso pedia para confirmar um valor que A não digitou.
 // Casos: hora, scrap do dia e responsável do turno, com e sem o Enter. Dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
@@ -15,7 +16,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const solta = async p => { await p.keyboard.press('Escape'); await p.f.click('body', { position: { x: 5, y: 5 } }); await p.f.waitForTimeout(300); };
   const abrirTurno = async (p, t) => { for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return; await p.f.click(`[data-trturno="${t}"]`); await p.f.waitForTimeout(300); } };
   await A.bringToFront();
-  const t = await A.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const t = (await turnosNaTela(A.f))[0];
   await abrirTurno(A, t); await abrirTurno(B, t);
   const dia = await A.f.evaluate(() => curDay().id);
   const ids = await A.f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t);

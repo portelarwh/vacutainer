@@ -4,13 +4,14 @@
 // com a próxima hora marcada pelo Enter.
 // 4 e 5 abaixo do limite (1 → 18 e vazio → 18); 6 e 7 o primeiro dígito igual ao gravado (1-2 sobre 1); 8 a 12 texto (observações): o texto da outra estação fica e o digitado acrescenta. Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
   const reler = async p => { await p.f.evaluate(() => Store.checkExternal()); await p.f.waitForTimeout(700); };
   const abrirTurno = async (p, t) => { for (let i = 0; i < 3; i++) { const vis = await p.f.evaluate(id => { const s = document.querySelector(`section.tl[data-tl="${id}"]`); return s && !s.classList.contains('tr-oculto'); }, t); if (vis) return; await p.f.click(`[data-trturno="${t}"]`).catch(() => { }); await p.f.waitForTimeout(400); } };
   await A.bringToFront();
-  const t = await A.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno)[0]);
+  const t = (await turnosNaTela(A.f))[0];
   await abrirTurno(A, t); await abrirTurno(B, t);
   const dia = await A.f.evaluate(() => curDay().id);
   const ids = await A.f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t);

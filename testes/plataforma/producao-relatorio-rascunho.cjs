@@ -91,7 +91,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   caso(f5, '9 F5 ou fechar a página com rascunho de comentário: o navegador pede confirmação');
   // 10 outra pessoa ou outra pasta: o rascunho não passa
   const t10 = await A.f.evaluate(async () => { const S = Store.S, q0 = S.quem, u0 = S.user, b = S.backend, n0 = b.name, ler = () => ({ nota: document.querySelector('#rpNote').value, marca: !document.querySelector('#rpRasc').hidden });
-    const r = {}; S.quem = null; S.user = 'Outra pessoa'; renderNow(); r.pessoa = ler(); S.quem = q0; S.user = u0; renderNow(); r.volta = ler();
+    const r = {}, id0 = localStorage.getItem('vac.userId');   /* outra pessoa = outro ID (contrato 8); só o nome mudar é renomear */
+    S.quem = null; S.user = 'Outra pessoa'; localStorage.setItem('vac.userId', '9098'); renderNow(); r.pessoa = ler(); S.quem = q0; S.user = u0; if (id0 == null) localStorage.removeItem('vac.userId'); else localStorage.setItem('vac.userId', id0); renderNow(); r.volta = ler();
     b.name = 'Outra pasta'; renderNow(); r.pasta = ler(); b.name = n0; renderNow(); r.fim = ler();
     const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); r.f5 = e.defaultPrevented; return r; });
   caso(!t10.pessoa.marca && !/só no PDF/.test(t10.pessoa.nota) && !t10.pasta.marca && !/só no PDF/.test(t10.pasta.nota) && !t10.fim.marca && !t10.f5, '10 outra pessoa (ou sair da sessão) e outra pasta abrem sem o rascunho; ele não volta e o F5 não pergunta mais (' + JSON.stringify(t10) + ')');
@@ -100,11 +101,11 @@ duas(async ({ A, B, erros, arquivo }) => {
   await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
   await A.f.click('#rpNote'); await A.keyboard.press('Control+A'); await A.keyboard.type('Comentário de A antes de sair'); await fora();
   const u0 = await A.f.evaluate(() => Store.S.user);
-  await A.f.evaluate(() => { vacAoTrocarUsuario(''); vacAoTrocarUsuario('Pessoa Fictícia Z'); }); await A.f.waitForTimeout(500);
+  const id0b = await A.f.evaluate(() => { const i = localStorage.getItem('vac.userId'); vacAoTrocarUsuario(''); localStorage.setItem('vac.userId', '9098'); vacAoTrocarUsuario('Pessoa Fictícia Z'); return i; });   /* outra pessoa = outro ID (contrato 8) */ await A.f.waitForTimeout(500);
   const v10b = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value);
   await A.f.click('#rpNoteSave').catch(() => { }); await A.f.waitForTimeout(800); await grava(A);
   const n10b = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text + ' · ' + n.by);
-  await A.f.evaluate(u => vacAoTrocarUsuario(u), u0); await A.f.waitForTimeout(400);
+  await A.f.evaluate(([u, i]) => { if (i == null) localStorage.removeItem('vac.userId'); else localStorage.setItem('vac.userId', i); vacAoTrocarUsuario(u); }, [u0, id0b]); await A.f.waitForTimeout(400);
   const v10c = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value);
   caso(v10b !== 'Comentário de A antes de sair' && !n10b.some(x => /Comentário de A antes de sair/.test(x)) && v10c !== 'Comentário de A antes de sair', '10b sair da sessão e entrar outra pessoa: a tela se refaz, a outra não vê nem salva o comentário de A, e ele não volta (' + JSON.stringify({ v10b, n10b, v10c }) + ')');
 

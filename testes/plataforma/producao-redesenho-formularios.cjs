@@ -10,6 +10,7 @@
 //   9 troca forçada dos 15 s entre duas teclas (hora extra, segurança e qualidade, op-note): nada se perde nem embaralha, o foco fica
 // Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+const turnosNaTela = require('./turnos-na-tela.cjs');   /* espera o primeiro turno desenhado antes de ler */
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
@@ -25,7 +26,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const foco = sel => A.f.evaluate(s => { const e = document.activeElement; return { no: !!(e && e.matches && e.matches(s)), v: e && e.value }; }, sel);
   const lancamento = async () => { await A.f.evaluate(() => { App.route = 'launch'; renderNow(); }); await A.f.waitForTimeout(400); };
   await lancamento();
-  const turnos = await A.f.evaluate(() => [...document.querySelectorAll('[data-trturno]')].map(b => b.dataset.trturno));
+  const turnos = (await turnosNaTela(A.f));
 
   // 1 Hora extra: minutos
   let hx = null;

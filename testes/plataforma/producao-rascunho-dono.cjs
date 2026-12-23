@@ -287,6 +287,14 @@ duas(async ({ A, B, erros, arquivo }) => {
     caso(/já foi concluído por Pessoa Fictícia B/.test(av26) && s26.submitted && s26.submitted.by === 'Pessoa Fictícia B', '26 Concluir turno que a outra estação já concluiu: avisa e não regrava (' + JSON.stringify({ ok26: !!ok26, env: s26.submitted, av26: av26.slice(0, 200) }) + ')');
   } else console.log('aviso: turnos abertos insuficientes; caso 26 não roda');
 
+  // 27 (4ª devolução) renomear a pessoa no Portal com o preenchido na tela: mesmo ID, mesmo dono; o preenchido fica
+  await limpaAvisos(A); await turno(A, t1.shiftId); await zeraSQ(A); await preenche(A, 'acidente', 'sim', 4, 'AC-RENOME'); await fora(A);
+  await pessoa(A, 'Pessoa Fictícia A Renomeada', '9099'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(400);
+  const c27 = await caixa(A), av27 = await avisos(A);
+  caso(c27 && c27.aRefs === 'AC-RENOME' && c27.aQtd === '4' && !/pessoa ou a pasta mudou/.test(av27), '27 renomear a pessoa (mesmo ID) com o preenchido na tela: o preenchido fica, sem aviso de troca (' + JSON.stringify({ c27, av27 }) + ')');
+  await pessoa(A, 'Pessoa Fictícia A'); await zeraSQ(A); await A.f.evaluate(() => { if (App.rascunhos) App.rascunhos.clear(); renderNow(); }); await A.f.waitForTimeout(300);
+
+
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
 }).catch(e => { console.error(e); process.exit(1); });
