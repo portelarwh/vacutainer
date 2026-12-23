@@ -32,9 +32,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), 
       let s = 1223; const al = k => { s = (s * 1103515245 + 12345) % 2147483648; return s % k; };
       for (let v = 0; v < 40; v++) confere(Array.from({ length: 2 + al(6) }, () => celulas[4 + al(celulas.length - 4)]), 'combinação ' + v);
       const antes = L => L.map(i => i.id), mist = cilItens().slice().reverse(), M = { L: [] }; cilMtPor(M, mist.map(i => i.id)); igual(antes(R.ordenar(mist)), M.L, 'ordenar');
-      return { difs, celulas: celulas.length, comItens, divisoes, partidas };
+      // base fixa e atividade comum desativadas no catálogo (só na memória): as duas montagens deixam fora
+      const guarda = JSON.stringify(Store.data.cil ?? null); let inativas = 0;
+      Store.data.cil = { ...(Store.data.cil || {}), itens: [...((Store.data.cil || {}).itens || []), { id: 'SEG-02', ativo: false }, { id: 'GMP-03', ativo: false }, { id: 'MET-02', ativo: false }] };
+      for (const c of celulas) { const ids = daPlataforma([c]), m = R.montar({ itens: cilItens(null, true), celulas: [c] }); igual(m.lista.map(i => i.id), ids, c.eq + '|' + c.nivel + ' com base desativada'); igual(m.baseFora, ['SEG-02', 'GMP-03'], 'baseFora'); if (ids.length && !ids.includes('SEG-02') && !ids.includes('GMP-03') && !ids.includes('MET-02')) inativas++; }
+      if (guarda === 'null') delete Store.data.cil; else Store.data.cil = JSON.parse(guarda);
+      return { inativas, difs, celulas: celulas.length, comItens, divisoes, partidas };
     }, fonte);
-    assert.deepEqual(r.difs.slice(0, 5), [], r.difs.length + ' diferenças'); assert.ok(r.celulas >= 48, 'todas as células'); assert.ok(r.comItens > 60 && r.partidas > 0, 'a prova não é vazia'); assert.deepEqual(erros, []);
+    assert.deepEqual(r.difs.slice(0, 5), [], r.difs.length + ' diferenças'); assert.ok(r.celulas >= 48, 'todas as células'); assert.ok(r.inativas > 30, 'base desativada foi provada'); assert.ok(r.comItens > 60 && r.partidas > 0, 'a prova não é vazia'); assert.deepEqual(erros, []);
     console.log('chk-montar ok · ' + JSON.stringify(r));
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

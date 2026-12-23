@@ -107,16 +107,16 @@ test('ordem é a de chegada e, no mesmo aparelho, a de seq; nunca a de em', () =
 
 test('divergência conta como NOK até resolver; NA e OK também diverge; resposta nova reabre', () => {
   let d = certo(certo(novo(), resp('P1', 'MET-02', 'ok')), resp('P2', 'MET-02', 'nok'));
-  assert.equal(sit(d, 'MET-02'), 'divergente'); let t = R.situacao(d).totais; assert.equal(t.divergente, 1); assert.equal(t.nok, 1); assert.equal(t.ok, 0);
+  assert.equal(sit(d, 'MET-02'), 'divergente'); let t = R.situacao(d).totais; assert.equal(t.divergente, 0, 'divergente com NOK conta só em nok'); assert.equal(t.nok, 1); assert.equal(t.ok, 0); assert.equal(t.abertas, 1);
   const vs = vistos(d, 'MET-02'); assert.equal(vs.length, 2);
   nega(d, ev('resolver', 'L1', { item: 'MET-02', v: 'ok', obs: 'refeito', vistos: vs.slice(0, 1) }), 'desatualizado');
   nega(d, ev('resolver', 'L1', { item: 'MET-02', v: 'ok', vistos: vs }), 'obs');
   nega(d, ev('resolver', 'L1', { item: 'SEG-01', v: 'ok', obs: 'x', vistos: [] }), 'sem-divergencia');
-  d = certo(d, ev('resolver', 'L1', { item: 'MET-02', v: 'ok', obs: 'refeito', vistos: vs })); assert.equal(sit(d, 'MET-02'), 'ok'); t = R.situacao(d).totais; assert.equal(t.nok, 0); assert.equal(t.divergente, 0);
+  d = certo(d, ev('resolver', 'L1', { item: 'MET-02', v: 'ok', obs: 'refeito', vistos: vs })); assert.equal(sit(d, 'MET-02'), 'ok'); t = R.situacao(d).totais; assert.equal(t.nok, 0); assert.equal(t.abertas, 0);
   assert.deepEqual(puro(R.situacao(d).eraNok), ['MET-02']); assert.equal(d.resolvidas[0].porId, 'L1');
   assert.equal(sit(certo(d, resp('P3', 'MET-02', 'ok')), 'MET-02'), 'ok', 'resposta igual à resolução não reabre');
   d = certo(d, resp('P3', 'MET-02', 'nok')); assert.equal(sit(d, 'MET-02'), 'divergente'); assert.equal(R.situacao(d).totais.nok, 1);
-  let e = certo(certo(novo(), resp('P1', 'MET-02', 'ok')), resp('P2', 'MET-02', 'na')); assert.equal(sit(e, 'MET-02'), 'divergente'); assert.equal(R.situacao(e).totais.nok, 0);
+  let e = certo(certo(novo(), resp('P1', 'MET-02', 'ok')), resp('P2', 'MET-02', 'na')); assert.equal(sit(e, 'MET-02'), 'divergente'); assert.equal(R.situacao(e).totais.nok, 0); assert.equal(R.situacao(e).totais.divergente, 1); assert.equal(R.situacao(e).totais.abertas, 1);
 });
 
 test('NOK resolvido como NOK não some quando o autor muda depois', () => {
@@ -238,5 +238,24 @@ test('editar: recolocar, center line órfã, reabrir o preenchimento e base inat
   d = certo(d, ed(inclui('CL-01'))); assert.equal(d.tiradas[0].voltou, true); assert.equal(sit(d, 'CL-01'), 'falta'); d = certo(d, resp('P1', 'CL-01', 'ok')); assert.equal(sit(d, 'CL-01'), 'ok', 'recolocada aceita resposta');
   nega(d, ed(inclui('MET-02')), 'invalido'); nega(d, ed({ tirar: ['MET-02', 'CL-01'] }), 'respondida');
   let u = novo({ pessoas: ['P1'] }); nega(u, ev('editar', 'L1', { base: u.rev, tirar: ['MET-02'] }), 'vazio'); u = certo(responderTudo(u), concluir('P1')); u = certo(u, ev('editar', 'L1', { base: u.rev, ...inclui('KAL-01') })); assert.equal(u.status, 'aberto'); assert.equal(u.linhaToda, null);
-  const m = R.montar({ itens: CAT.map(i => i.id === 'SEG-02' ? { ...i, ativo: false } : i), celulas: [{ eq: 'METRO', nivel: 1 }] }); assert.ok(m.lista.some(i => i.id === 'SEG-02'), 'a base fixa entra sempre');
+  const m = R.montar({ itens: CAT.map(i => i.id === 'SEG-02' ? { ...i, ativo: false } : i), celulas: [{ eq: 'METRO', nivel: 1 }] }); assert.ok(!m.lista.some(i => i.id === 'SEG-02'), 'desativada fica fora, como na plataforma'); assert.deepEqual(puro(m.baseFora), ['SEG-02']);
+  const env = { ...puro(novo()), lista: m.lista, grupos: null }, vale = x => R.validarEnvio({ ...env, ...x }, { agora: T0, gente: GENTE });
+  assert.deepEqual(puro(vale({}).itens), ['SEG-02'], 'falta sem aviso é recusada'); assert.equal(vale({ baseFora: ['SEG-02'] }).ok, true); assert.deepEqual(puro(vale({ baseFora: ['SEG-02', 'GMP-01'] }).doc.baseFora), ['SEG-02'], 'só fica o que falta mesmo');
+});
+
+test('só v ou medida diferente diverge: observação, texto e foto não', () => {
+  let d = novo({ avulsas: [{ id: 'av-n', texto: 'Quantos?', tipo: 'numero' }, { id: 'av-t', texto: 'Qual?', tipo: 'texto' }, { id: 'av-f', texto: 'Foto', tipo: 'foto' }] }, [{ eq: 'EVACUATOR', nivel: 1 }]);
+  const dois = (i, a, b) => { d = certo(certo(d, resp('P1', i, 'ok', a)), resp('P2', i, 'ok', b)); return sit(d, i); };
+  assert.equal(dois('SEG-01', { obs: 'limpo' }, { obs: 'tudo certo' }), 'ok'); assert.equal(dois('av-t', { valor: 'azul' }, { valor: 'verde' }), 'ok'); assert.equal(R.vigentes(d)['av-t'].respostas.length, 2, 'ficam as duas');
+  assert.equal(dois('av-f', { foto: ['ft-1'] }, { foto: ['ft-2'] }), 'ok'); assert.equal(dois('av-n', { valor: '5' }, { valor: '6' }), 'divergente'); assert.equal(dois('QUA-03', { valor: '80' }, { valor: '81' }), 'divergente');
+  assert.equal(sit(certo(d, resp('P3', 'av-t', 'nok')), 'av-t'), 'divergente', 'NOK nunca fica escondido');
+});
+
+test('totais exclusivos somam o número de perguntas em qualquer mistura', () => {
+  let s = 77; const al = k => { s = (s * 1103515245 + 12345) % 2147483648; return s % k; };
+  for (let v = 0; v < 60; v++) {
+    let d = novo({ avulsas: [{ id: 'av-n', texto: 'Quantos?', tipo: 'numero' }, { id: 'av-t', texto: 'Qual?', tipo: 'texto' }] }, [{ eq: 'PACKOUT', nivel: 1 }]); const L = todos(d);
+    for (let k = 0; k < 25; k++) { d = certo(d, resp('P' + (1 + al(3)), L[al(L.length)], ['ok', 'nok', 'na'][al(3)], { obs: 'nota', valor: String(5 + al(2)) })); if (al(4) === 0) { const V = R.vigentes(d), i = L.find(i => V[i].sit === 'divergente'); if (i) d = certo(d, ev('resolver', 'L1', { item: i, v: 'ok', obs: 'visto', valor: '6', vistos: puro(V[i].vistos) })); } }
+    const S = R.situacao(d), t = S.totais; assert.equal(t.ok + t.nok + t.na + t.falta + t.divergente + t.valor, L.length + 1); assert.equal(t.abertas, Object.values(S.porItem).filter(x => x === 'divergente').length); assert.ok(t.nok >= Object.values(S.porItem).filter(x => x === 'nok').length);
+  }
 });

@@ -64535,15 +64535,16 @@ function contratoTurno() {
   /* parâmetros até o maior nível das atividades de Center Line; sem atividade, nenhum */
   const centerline = (lista, todos) => { const n = nivelCl(lst(lista)); return lst(todos).filter(c => c &amp;&amp; c.id &amp;&amp; c.ativo !== false &amp;&amp; (+c.nivel || 1) <= n).map(congelarCl); };
   const lerAvulsas = L => lst(L).map(a => ({ id: txt((a || {}).id), texto: txt((a || {}).texto).slice(0, 300), tipo: txt((a || {}).tipo) }));
-  /* celulas: na ordem em que a pessoa escolheu; eq '*' é a linha toda e nivel 0 são todos. A base fixa entra com a 1ª escolha e não sai */
+  /* celulas: na ordem em que a pessoa escolheu; eq '*' é a linha toda e nivel 0 são todos. A base fixa entra com a 1ª escolha e não sai;
+     a desativada no catálogo fica fora, como na plataforma, e vai declarada em baseFora */
   function montar(op) {
-    const itens = lst(op.itens).filter(i => i &amp;&amp; i.id &amp;&amp; i.o != null), tirar = lst(op.tirar), avulsas = lerAvulsas(op.avulsas), L = [];
-    const opcoes = c => itens.filter(i => i.ativo !== false &amp;&amp; !fixa(i.id) &amp;&amp; !tirar.includes(i.id) &amp;&amp; (c.eq === '*' || grupoEq(i) === norm(c.eq)) &amp;&amp; (!+c.nivel || +i.nivel === +c.nivel));
+    const itens = lst(op.itens).filter(i => i &amp;&amp; i.id &amp;&amp; i.o != null &amp;&amp; i.ativo !== false), tirar = lst(op.tirar), avulsas = lerAvulsas(op.avulsas), L = [];
+    const opcoes = c => itens.filter(i => !fixa(i.id) &amp;&amp; !tirar.includes(i.id) &amp;&amp; (c.eq === '*' || grupoEq(i) === norm(c.eq)) &amp;&amp; (!+c.nivel || +i.nivel === +c.nivel));
     const blocos = lst(op.celulas).map(opcoes), base = itens.filter(i => fixa(i.id)), vale = new Map(base.concat(...blocos).map(i => [i.id, i]));
     for (const id of unicos(lst(op.ordem))) if (vale.has(id)) L.push(vale.get(id));
     for (const b of blocos) por(L, b);
     const lista = L.some(i => !fixa(i.id)) || avulsas.length ? por(L, base).map(congelar) : [];
-    return { lista, cl: centerline(lista, op.centerline), avulsas, minutos: minutos(lista) };
+    return { lista, cl: centerline(lista, op.centerline), avulsas, minutos: minutos(lista), baseFora: BASE.filter(id => !base.some(i => i.id === id)) };
   }
   /* mesma conta de cilDividir por equipamento; sem pessoas, um grupo por equipamento sem dono */
   function dividir(lista, pessoas) {
@@ -64589,32 +64590,32 @@ function contratoTurno() {
     const pessoas = unicos(lst(d.pessoas).map(txt)); if (!pessoas.length) return ruim('pessoas'); const fora = pessoas.filter(p => !gente.some(g => g.id === p)); if (fora.length) return nega('pessoa', { pessoas: fora });
     if ([d.lista, d.cl, d.avulsas].some(L => L != null &amp;&amp; (!Array.isArray(L) || L.length > 400 || L.some(x => !obj(x))))) return ruim('lista');
     const lista = lst(d.lista).map(congelar), cl = lst(d.cl).map(congelarCl), avulsas = lerAvulsas(d.avulsas), ids = lista.map(i => i.id);
-    const falta = BASE.filter(b => !ids.includes(b)); if (falta.length) return nega('base-fixa', { itens: falta }); if (ids.every(fixa) &amp;&amp; !avulsas.length) return nega('vazio');
+    const baseFora = BASE.filter(b => !ids.includes(b)), falta = baseFora.filter(b => !lst(d.baseFora).includes(b)); if (falta.length) return nega('base-fixa', { itens: falta }); if (ids.every(fixa) &amp;&amp; !avulsas.length) return nega('vazio');
     if (lista.some(itemRuim)) return ruim('lista'); if (cl.some(c => !COD.test(c.id))) return ruim('cl'); if (avulsas.some(avulsaRuim)) return ruim('avulsas');
     const todas = chaves({ lista, cl, avulsas }); if (new Set(todas).size < todas.length) return ruim('lista');
     const grupos = d.grupos == null ? dividir(lista, d.modo === 'dividido' ? pessoas : []) : lst(d.grupos).map(g => ({ id: txt((g || {}).id), eq: txt((g || {}).eq), itens: lst((g || {}).itens).map(txt), porIds: unicos(lst((g || {}).porIds).map(txt)) }));
     const nosGrupos = grupos.reduce((L, g) => L.concat(g.itens), []);
     if (grupos.some(g => !COD.test(g.id) || g.porIds.some(p => !pessoas.includes(p))) || new Set(grupos.map(g => g.id)).size < grupos.length || nosGrupos.length !== ids.length || !ids.every(i => nosGrupos.includes(i))) return ruim('grupos');
     const r1 = L => L.map(x => Object.assign(x, { r: 1 }));
-    return { ok: true, doc: { a: 'linha-checklist', v: 1, regras: VERSAO, id: txt(d.id), rev: 1, nome, dia: d.dia, turno: txt(d.turno), prazo: txt(d.prazo), modo: d.modo, status: 'aberto', criadoPorId: d.criadoPorId, criadoEm: instante(d.criadoEm) ? d.criadoEm : agora, recebidoEm: agora, pessoas,
+    return { ok: true, doc: { a: 'linha-checklist', v: 1, regras: VERSAO, id: txt(d.id), rev: 1, nome, dia: d.dia, turno: txt(d.turno), prazo: txt(d.prazo), modo: d.modo, status: 'aberto', criadoPorId: d.criadoPorId, criadoEm: instante(d.criadoEm) ? d.criadoEm : agora, recebidoEm: agora, pessoas, baseFora,
       linhaToda: null, preenchidaPorId: '', preenchidaEm: '', concluidaPorId: '', concluidaEm: '', lista: r1(lista), cl: r1(cl), avulsas: r1(avulsas), tiradas: [], grupos: r1(grupos), respostas: [], resolvidas: [], conferencias: [], atrasadas: [], faltas: [], passos: [] } };
   }
 
-  /* respostas que divergem: OK, NOK e NA diferentes, ou medidas diferentes com o mesmo OK */
-  const medida = x => { const n = num(x.valor); return n == null ? norm(x.valor) : String(n); };
-  const divergem = L => new Set(L.map(x => x.v)).size > 1 || (L.length > 1 &amp;&amp; L[0].v === 'ok' &amp;&amp; new Set(L.map(medida).filter(Boolean)).size > 1);
+  /* divergem: OK, NOK e NA diferentes, ou medidas diferentes com o mesmo OK. Observação, texto e foto diferentes não divergem */
+  const medida = (x, tipo) => { const n = num(x.valor); return ['texto', 'foto'].includes(tipo) ? '' : n != null ? String(n) : tipo === 'item' ? '' : norm(x.valor); };
+  const divergem = (L, tipo) => new Set(L.map(x => x.v)).size > 1 || (L.length > 1 &amp;&amp; L[0].v === 'ok' &amp;&amp; new Set(L.map(x => medida(x, tipo)).filter(Boolean)).size > 1);
   /* por pergunta: a resposta que vale de cada pessoa, a resolução, os ids que a tela deve mandar de volta como vistos e a situação.
      No mesmo aparelho vale o maior seq; entre aparelhos, a última que chegou. A hora do celular nunca decide */
   function vigentes(doc) {
     const V = {}, porPergunta = new Map(); for (const r of doc.respostas) { if (!porPergunta.has(r.item)) porPergunta.set(r.item, []); porPergunta.get(r.item).push(r); }
     for (const id of chaves(doc)) {
-      const todas = porPergunta.get(id) || [], pessoas = new Map();
+      const tipo = pergunta(doc, id).tipo, todas = porPergunta.get(id) || [], pessoas = new Map();
       for (const r of todas) { if (!pessoas.has(r.porId)) pessoas.set(r.porId, new Map()); const A = pessoas.get(r.porId), a = A.get(r.aparelho); if (!a || r.seq > a.seq || (r.seq === a.seq &amp;&amp; r.r > a.r)) A.set(r.aparelho, r); }
       const respostas = Array.from(pessoas.values()).map(A => Array.from(A.values()).reduce((a, b) => b.r > a.r ? b : a)).sort((a, b) => a.r - b.r);
       const resolucoes = doc.resolvidas.filter(x => x.item === id), resolucao = resolucoes.reduce((a, b) => !a || b.r > a.r ? b : a, null);
       // resposta que quem resolveu não viu, e que difere da resolução, reabre
-      const reabriu = !!resolucao &amp;&amp; respostas.some(x => !resolucao.vistos.includes(x.id) &amp;&amp; divergem([x, resolucao]));
-      const sit = !respostas.length ? 'falta' : resolucao ? reabriu ? 'divergente' : resolucao.v : divergem(respostas) ? 'divergente' : respostas[0].v;
+      const reabriu = !!resolucao &amp;&amp; respostas.some(x => !resolucao.vistos.includes(x.id) &amp;&amp; divergem([x, resolucao], tipo));
+      const sit = !respostas.length ? 'falta' : resolucao ? reabriu ? 'divergente' : resolucao.v : divergem(respostas, tipo) ? 'divergente' : respostas[0].v;
       const vozes = resolucao ? respostas.concat(resolucao) : respostas;
       V[id] = { sit, respostas, resolucao, vistos: vozes.map(x => x.id), temNok: vozes.some(x => x.v === 'nok'), jaNok: todas.concat(resolucoes).some(x => x.v === 'nok') };
     }
@@ -64626,19 +64627,20 @@ function contratoTurno() {
   /* o que ainda depende de conferência entre o que já foi respondido */
   const aConferir = (doc, V) => doc.lista.filter(i => confere(i) &amp;&amp; ['ok', 'nok', 'na'].includes(V[i.id].sit) &amp;&amp; !conferencia(doc, V[i.id], i.id)).map(i => i.id);
 
-  /* totais: divergente com NOK conta também em nok; medida sem julgamento conta em valor, não em ok */
+  /* totais exclusivos: a soma, sem abertas, é o número de perguntas. Divergente com NOK conta só em nok; Center Line e avulsa de número, texto ou foto,
+     em valor, não em ok. abertas = divergências a resolver, com ou sem NOK */
   function situacao(doc) {
-    const V = vigentes(doc), porItem = {}, conferidas = {}, totais = { ok: 0, nok: 0, na: 0, falta: 0, divergente: 0, valor: 0 }, eraNok = [];
+    const V = vigentes(doc), porItem = {}, conferidas = {}, totais = { ok: 0, nok: 0, na: 0, falta: 0, divergente: 0, valor: 0, abertas: 0 }, eraNok = [];
     for (const i of doc.lista) if (confere(i)) { const c = conferencia(doc, V[i.id], i.id); if (c &amp;&amp; V[i.id].sit !== 'divergente') conferidas[i.id] = { porId: c.porId, em: c.em, recebidoEm: c.recebidoEm }; }
     const motivada = id => doc.faltas.some(f => f.item === id), C = doc.lista.filter(confere);
     const verificado = C.some(i => tem(conferidas, i.id)) &amp;&amp; C.every(i => tem(conferidas, i.id) || (V[i.id].sit === 'falta' &amp;&amp; motivada(i.id)));
     for (const id of chaves(doc)) {
       const v = V[id], s = porItem[id] = id === VERIFICACAO ? verificado ? 'ok' : 'falta' : v.sit, t = pergunta(doc, id).tipo;
-      if (s === 'ok' &amp;&amp; ['cl', 'numero', 'texto', 'foto'].includes(t)) totais.valor++; else totais[s]++;
-      if (s === 'divergente' &amp;&amp; v.temNok) totais.nok++;
+      if (s === 'ok' &amp;&amp; ['cl', 'numero', 'texto', 'foto'].includes(t)) totais.valor++; else totais[s === 'divergente' &amp;&amp; v.temNok ? 'nok' : s]++;
+      if (s === 'divergente') totais.abertas++;
       if (v.jaNok &amp;&amp; s !== 'nok' &amp;&amp; !(s === 'divergente' &amp;&amp; v.temNok)) eraNok.push(id);   // houve NOK e ele não aparece na situação
     }
-    const chegouDepois = doc.atrasadas.map(a => Object.assign({}, a, { difere: !tem(porItem, a.item) || porItem[a.item] !== a.v || divergem(V[a.item].respostas.slice(-1).concat(a)) }));
+    const chegouDepois = doc.atrasadas.map(a => Object.assign({}, a, { difere: !tem(porItem, a.item) || porItem[a.item] !== a.v || divergem(V[a.item].respostas.slice(-1).concat(a), pergunta(doc, a.item).tipo) }));
     // relógio errado é a diferença entre mandar e receber; tempo parado na fila não conta
     const relogio = []; for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) for (const x of doc[k]) if (x.enviadoEm) { const min = Math.round((Date.parse(x.recebidoEm) - Date.parse(x.enviadoEm)) / 60000); if (Math.abs(min) > 10) relogio.push({ id: x.id, porId: x.porId, aparelho: x.aparelho, min }); }
     return { porItem, totais, chegouDepois, eraNok, conferidas, relogio };
