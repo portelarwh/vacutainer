@@ -26,6 +26,7 @@ const AVISOS = {
   nenhum: () => ({}), drive: () => ({ 'linha.bk': { ok: '2026-11-19' } }), fila: () => ({}), outro: n => n === 1 ? null : OUTRO,
   'escondido-enviar': n => n === 4 ? null : n === 2 ? { ...SEMDRIVE, 'mm.atend': varios(12, atend), 'mm.rotinas': varios(3, rotina) } : { ...SEMDRIVE, 'mt.turnos': varios(12, i => turno(i, { fechado: true, fechadoEm: DIA + 'T12:00:00.000Z' })) },
   'escondido-aberto': n => n === 4 ? null : n === 2 ? { ...SEMDRIVE, 'mm.atend': [pend] } : { ...SEMDRIVE, 'mt.turnos': [turno('t1')] },
+  'escondido-concluir': n => n === 4 ? null : n === 2 ? { ...SEMDRIVE, 'mm.atend': [{ ...pend, tecId: '0802' }] } : { ...SEMDRIVE, 'mt.turnos': [turno('t1', { operadorId: '0801' })] },
   'escondido-vai': n => n === 4 ? null : n === 2 ? { ...DRIVE, 'mm.atend': varios(12, atend), 'mm.rotinas': varios(3, rotina) } : { ...DRIVE, 'mt.turnos': varios(12, i => turno(i, { fechado: true, fechadoEm: DIA + 'T12:00:00.000Z' })) },
   'escondido-misto': n => n === 4 ? null : n === 2 ? { ...SEMDRIVE, 'mm.atend': [...varios(12, atend), pend], 'mm.rotinas': varios(3, rotina) } : { ...SEMDRIVE, 'mt.turnos': [turno('t1'), turno('t2', { fechado: true, fechadoEm: DIA + 'T12:00:00.000Z' })] }
 };
@@ -64,7 +65,7 @@ const medir = () => {
           for (const [w, h] of TAM) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(60); const m = await p.evaluate(medir), t = `${w}×${h} ${tema}${dv ? ' DejaVu' : ''}`;
             if (tema === 'light' && !dv && w === 360) { assert.deepEqual(m.mods, MODS[n][1]); assert.ok(m.sub.startsWith(NOME), 'nome no cabeçalho: ' + m.sub); assert.deepEqual(m.tem, [], 'pílula, Dia, Dados e envio e Abrir direto'); assert.equal(m.avisos.length, qual === 'nenhum' ? 0 : 1, 'um aviso: ' + m.avisos.join(' | ')); }
             if (m.rola > 0) ruim.push(t + ' rola ' + m.rola + ' px'); if (m.lat > 0) ruim.push(t + ' lateral'); if (m.corte.length) ruim.push(t + ' corta ' + m.corte); if (m.alvos.length) ruim.push(t + ' alvo ' + m.alvos); if (m.letra.length) ruim.push(t + ' letra ' + m.letra); if (m.sobre) ruim.push(t + ' texto sob a pílula'); if (!m.rolavel) ruim.push(t + ' overflow hidden');
-            if (CAP && !dv && (w === 360 || h === 844) && ['nenhum', 'escondido-enviar', 'outro', 'drive', 'rascunho'].includes(qual)) { fs.mkdirSync(CAP, { recursive: true }); await p.screenshot({ path: path.join(CAP, `menu-${n}-${qual}-${w}x${h}-${tema}.png`) }); } } } }
+            if (CAP && !dv && (w === 360 || h === 844) && ['nenhum', 'escondido-enviar', 'outro', 'drive', 'rascunho', 'escondido-concluir', 'escondido-aberto'].includes(qual)) { fs.mkdirSync(CAP, { recursive: true }); await p.screenshot({ path: path.join(CAP, `menu-${n}-${qual}-${w}x${h}-${tema}.png`) }); } } } }
         await ctx.close(); assert.deepEqual(ruim, []); }); }
 
     await caso('com um módulo só, a pílula abre Sobre a versão e Dados e envio abre', async () => { const { ctx, p } = await celular(1, 'nenhum');
