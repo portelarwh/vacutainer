@@ -14,7 +14,8 @@ const TAM = [[360, 640], [390, 664], [390, 844], [412, 915]];
 const SEMENTE = {
   'mt.turnos': JSON.stringify([{ id: 't1', data: '2026-11-20', fechado: false, slots: Array.from({ length: 8 }, (_, i) => ({ de: String(6 + i).padStart(2, '0') + ':00', ate: String(7 + i).padStart(2, '0') + ':00', real: i < 3 ? 40 : null })) }]),
   'mm.atend': JSON.stringify([{ id: 'a1', sit: 'pendente', ini: '2026-11-19T08:00:00-03:00', criadoEm: '2026-11-19T08:00:00-03:00' }]),
-  'linha.dia': JSON.stringify({ dia: '2026-11-20' }), 'linha.instalado': '1'
+  'linha.dia': JSON.stringify({ dia: '2026-11-20' }), 'linha.instalado': '1',
+  'linha.eu.depois': '1' // "Quem usa este celular?" respondida com Agora não (com pessoa: linha-inicio-perfil)
 };
 const DEJAVU = ':root{--f:"DejaVu Sans",sans-serif!important}';
 // tela inicial: altura, alvos, letra e nada cortado (overflow escondendo conteúdo, reticências, rolagem lateral)

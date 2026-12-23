@@ -1,0 +1,159 @@
+// Linha 360° · teste de propriedade da fila (modo sobre, R-01, estações), sem navegador. O código é o do produto: o Store, o applyOp e as
+// regras da fila (motor/linha) e a fila durável (vacFila, comum/bases), avaliados em Node com um IndexedDB, um localStorage e uma pasta em
+// memória (linha-fila-harness.mjs). PRNG com semente fixa e impressa. Cada sequência mistura colocar, mover, renomear, vincular, dono da foto,
+// área e desativar, de 1 a 3 estações; a pessoa perde e ganha "configurar"; base ilegível; outra estação grava por cima (cópia velha); F5 (fila
+// durável relida); a página que fecha logo depois de gravar; edição feita durante a gravação; relógio que anda pouco (qid fora da ordem no
+// mesmo milissegundo) e que volta; um dia que passa; duas estações colocando o mesmo equipamento (Colocar recusado); estações editando os
+// mesmos pontos (de fábrica em comum e o ponto criado por outra). No fim todos podem configurar e gravam até assentar (e, se ainda sobra
+// fila, passa o prazo de 24 h), e a base é comparada com um MODELO SIMPLES: dentro de cada estação, a última alteração de cada registro vale
+// (entre estações vale a de alguma delas: LINHA-R01-VELHA, só medido); nenhum ponto ativo sem posição; nenhum equipamento em dois pontos;
+// nada sai da fila sem gravar e sem aviso; fila parada tem selo verdadeiro; a espera nunca segura alteração de registro não relacionado;
+// perdidas() === 0 e nenhuma fila presa.
+// FILA_PROP_N=5000 roda mais sequências; FILA_PROP_SEED=<n> começa em outra semente; FILA_PROP_HTML=<arquivo> roda contra outro Plataforma.html.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
+
+const N=+(process.env.FILA_PROP_N||300),SEED=process.env.FILA_PROP_SEED?+process.env.FILA_PROP_SEED:20261223;
+const relato=(titulo,R)=>titulo+'\n'+R.log.join('\n')+'\n--- diferenças:\n'+R.err.join('\n')+'\n--- avisos:\n'+R.avisos.join('\n');
+
+test(`fila da Linha 360°: ${N} sequências aleatórias (semente ${SEED}) batem com o modelo`,async()=>{
+ console.log('# semente '+SEED+', '+N+' sequências');
+ for(let k=0;k<N;k++){const s=SEED+k,R=await sequencia(s);
+  if(R.err.length){const m=await menor(s),R2=await sequencia(s,{roteiro:m});
+   assert.fail(relato(`semente ${s} (${R.nE} estação(ões)) falha; sequência mínima: ${m.length} ações`,R2))}}
+});
+
+/* casos achados pela propriedade, fixos; cada um roda em 30 sementes (o qid no mesmo milissegundo sai em ordens diferentes) */
+const colocar=(s,q,id,ar=null)=>({t:'colocar',s,q,id,px:10,py:20,ar});
+async function roteiro(nome,R,estacoes){for(let s=1;s<=30;s++){const x=await sequencia(s,{roteiro:R,estacoes});if(x.err.length)assert.fail(relato(`${nome}: semente ${s}`,x))}}
+
+test('R-01: as alterações que outra estação gravou por cima voltam na ordem em que foram feitas (Colocar antes do vínculo)',()=>
+ roteiro('R-01',[{t:'grava',s:0},colocar(0,'X01','pt-0-1'),{t:'grava',s:0},{t:'porCima',s:0,h:0}],1));
+
+test('três estações: o renomear de um ponto que outra estação apagou por cima espera o ponto voltar, sem auditoria nem confirmação',async()=>{
+ await roteiro('três estações',[{t:'grava',s:0},colocar(0,'X01','pt-0-1'),{t:'grava',s:0},{t:'renomearFora',s:1,p:'pt-0-1',n:'Nome B'},
+  {t:'porCima',s:2,h:0},{t:'grava',s:1},{t:'grava',s:0}],3);
+ /* o meio do caminho: depois da gravação de B, o renomear continua na fila de B, fora da auditoria e das confirmadas */
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('A',P,rel,prng(11)),B=estacao('B',P,rel,prng(12));await A.abrir();await B.abrir();
+ await A.salvar();const velha=P.base();
+ A.commit({k:'local',it:{id:'pt-a-1'},ponto:{id:'pt-a-1',x:10,y:20,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:null,registro:null,viaSobre:1,soSemLocal:'XA1'});
+ A.commit({k:'vinculo',cod:'XA1',ponto:'pt-a-1',seLivre:true,viaSobre:1});await A.salvar();
+ B.commit({k:'ponto',it:{id:'pt-a-1',nome:'Nome B'}});
+ const v=JSON.parse(JSON.stringify(velha));v.rev=P.base().rev+1;P.gravar(v);   /* C grava por cima com a cópia de antes do Colocar */
+ await B.salvar();const op=B.S.queue[0];
+ assert.equal(B.S.queue.length,1,'o renomear fica na fila de B');
+ assert.ok(!(P.base().auditoria||[]).some(a=>a.id===op.id),'nada na auditoria do que não valeu');
+ assert.ok(!(await B.S.fila.confirmadas()).some(o=>o.id===op.id),'nem nas confirmadas (o R-01 não o devolveria a cada gravação)');
+ assert.ok(!B.avisos.some(a=>/não gravad|não foram gravadas/.test(a)),'sem aviso de recusa: '+B.avisos.join(' | '));
+ await A.salvar();await B.salvar();   /* o R-01 de A traz o ponto de volta; B grava o renomear */
+ const p=P.base().pontos.find(x=>x.id==='pt-a-1');
+ assert.equal(p&&p.nome,'Nome B');assert.deepEqual(p.equipamentos,['XA1']);assert.equal(B.S.queue.length,0);
+ assert.ok(P.base().auditoria.some(a=>a.id===op.id),'gravado, entra na auditoria');
+});
+
+test('a página fecha logo depois de gravar: a fila relida não refaz o que a base já registra',async()=>{
+ await roteiro('confirmação perdida',[colocar(0,'X02','pt-0-1'),{t:'vincular',s:0,q:'X01',p:'1'},{t:'vincular',s:0,q:'X01',p:'pt-0-1'},
+  {t:'desativar',s:0,p:'pt-0-1'},{t:'gravaFecha',s:0}],1);
+ await roteiro('Colocar refeito',[colocar(0,'X01','pt-0-1','preparo'),{t:'vincular',s:0,q:'X01',p:'2'},{t:'gravaFecha',s:0}],1);
+});
+
+test('o Colocar vem antes das alterações do ponto dele, mesmo com o relógio voltando',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},e=estacao('A',P,rel,prng(5));await e.abrir();await e.salvar();const w0=P.escritas;
+ e.commit({k:'local',it:{id:'pt-0-1'},ponto:{id:'pt-0-1',x:1,y:1,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:null,registro:null,viaSobre:1,soSemLocal:'X01'});
+ e.commit({k:'vinculo',cod:'X01',ponto:'pt-0-1',seLivre:true,viaSobre:1});
+ rel.t-=5000;   /* acerto de hora do computador: o renomear fica com _seq menor que o do Colocar */
+ e.commit({k:'ponto',it:{id:'pt-0-1',nome:'Depois'}});
+ await e.quieto();rel.t+=50;await e.abrir();await e.salvar();
+ const p=P.base().pontos.find(x=>x.id==='pt-0-1');
+ assert.equal(e.S.queue.length,0,'nada preso na fila: '+e.S.lastErr);assert.equal(P.escritas-w0,1,'uma gravação');
+ assert.equal(p&&p.nome,'Depois');assert.deepEqual(p.equipamentos,['X01']);assert.deepEqual(e.avisos,[]);
+});
+
+/* ---------- classe da fila 2 (re-revisão de 395604f) ---------- */
+const T0=Date.parse('2026-12-23T10:00:00Z');
+const loc=(id,q)=>({k:'local',it:{id},ponto:{id,x:10,y:20,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:null,registro:null,viaSobre:1,soSemLocal:q});
+const vin=(q,id,x={})=>({k:'vinculo',cod:q,ponto:id,...x});
+const nomeDe=(P,id)=>{const p=(P.base().pontos||[]).find(x=>x.id===id);return p&&p.nome};
+const onde=(P,q)=>(P.base().pontos||[]).filter(p=>p.ativo!==false&&(p.equipamentos||[]).map(String).includes(q)).map(p=>p.id);
+/* B coloca e grava; A vê o ponto; outra estação grava por cima com a cópia de antes; B não volta */
+async function pontoQueNaoVolta(){const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(21)),B=estacao('B',P,rel,prng(22));await A.abrir();await B.abrir();await A.salvar();const velha=P.base();
+ B.commit(loc('pt-b','XB1'));B.commit(vin('XB1','pt-b',{seLivre:true,viaSobre:1}));await B.salvar();rel.t+=50;await A.abrir();
+ const v=JSON.parse(JSON.stringify(velha));v.rev=P.base().rev+1;v.revId='por-cima';P.gravar(v);return{P,rel,A}}
+
+test('I1 · Colocar recusado num lote: o que entrou na fila durante a gravação sai com aviso e não prende o resto',async()=>{
+ const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(3)),B=estacao('B',P,rel,prng(4));await A.abrir();await B.abrir();await A.salvar();
+ B.commit(loc('pt-b','X01'));B.commit(vin('X01','pt-b',{seLivre:true,viaSobre:1}));await B.salvar();
+ A.commit(loc('pt-a','X01'));A.commit(vin('X01','pt-a',{seLivre:true,viaSobre:1}));
+ const S=A.S,orig=S.escrever;S.escrever=async function(o,d,n){if(!d&&S.escrever!==orig){S.escrever=orig;A.commit(vin('X02','pt-a'))}return orig.call(this,o,d,n)};
+ await A.salvar();S.escrever=orig;
+ A.commit(vin('X02','2'));A.commit({k:'ponto',it:{id:'2',nome:'Renomeado'}});A.commit({k:'ponto',it:{id:'5',nome:'Outro'}});await A.salvar();
+ rel.t+=50;await A.abrir();await A.salvar();   /* F5 não traz a espera de volta */
+ assert.equal(A.S.queue.length,0,'nada preso: '+A.S.queue.map(o=>o.k).join(',')+' · '+A.S.lastErr);
+ assert.deepEqual(onde(P,'X02'),['2']);assert.equal(nomeDe(P,'2'),'Renomeado');assert.equal(nomeDe(P,'5'),'Outro');
+ assert.ok(A.avisos.some(a=>/não foi gravad/.test(a)&&/Colocar no mapa desse ponto foi recusado/.test(a))||A.avisos.some(a=>/X02: o vínculo .* não foi gravado; vale o vínculo feito depois/.test(a)),'aviso do descarte: '+A.avisos.join(' | '));
+ assert.equal(A.S.lastErr,'');
+});
+
+test('juiz 1 · não espalhar: o vínculo posterior do mesmo equipamento substitui o que espera, com aviso, e os demais gravam',async()=>{
+ const{P,A}=await pontoQueNaoVolta();
+ A.commit(vin('EQ11','pt-b'));await A.salvar();
+ assert.equal(A.S.queue.length,1,'o vínculo ao ponto ausente espera');assert.equal(A.S.lastErr,A.ctx.__l.PONTO_ESPERA,'selo');
+ A.commit(vin('EQ11','4'));A.commit(vin('EQ12','4'));A.commit({k:'fotoDono',it:{id:'Linha/f.jpg',arq:'Linha/f.jpg',eq:'EQ11'}});A.commit({k:'ponto',it:{id:'4',nome:'Quatro'}});
+ await A.salvar();
+ assert.equal(A.S.queue.length,0,'nada preso: '+A.S.queue.map(o=>o.k+':'+(o.cod||o.it&&o.it.id)).join(','));
+ assert.deepEqual(onde(P,'EQ11'),['4']);assert.deepEqual(onde(P,'EQ12'),['4']);assert.equal(nomeDe(P,'4'),'Quatro');
+ assert.equal((P.base().fotosDono||[]).find(f=>f.id==='Linha/f.jpg').eq,'EQ11');
+ assert.ok(A.avisos.some(a=>/EQ11: o vínculo ao .*, que não está na base, não foi gravado; vale o vínculo feito depois/.test(a)),'aviso: '+A.avisos.join(' | '));
+ assert.equal(A.S.lastErr,'');
+});
+
+test('juiz 2 · saída da espera: prazo de 24 h com aviso, e o botão "Descartar as que esperam o ponto" (lista e confirmação)',async()=>{
+ {const{P,rel,A}=await pontoQueNaoVolta();A.commit({k:'ponto',it:{id:'pt-b',nome:'Novo nome'}});A.commit({k:'ponto',it:{id:'3',nome:'Três'}});await A.salvar();
+  assert.equal(A.S.queue.length,1,'só a do ponto ausente espera');assert.equal(nomeDe(P,'3'),'Três','a do outro ponto grava');
+  assert.equal(A.S.lastErr,A.ctx.__l.PONTO_ESPERA,'selo diz o motivo');
+  rel.t+=864e5+1;await A.salvar();
+  assert.equal(A.S.queue.length,0);assert.ok(A.avisos.some(a=>/1 alteração do .* não foi gravada: o ponto não voltou à base em 24 h/.test(a)),'aviso do prazo: '+A.avisos.join(' | '));assert.equal(A.S.lastErr,'')}
+ {const{P,A}=await pontoQueNaoVolta();A.commit({k:'ponto',it:{id:'pt-b',nome:'Novo nome'}});await A.salvar();assert.equal(A.S.queue.length,1);
+  A.confirma=false;A.S.descartarAsQueEsperam();assert.equal(A.S.queue.length,1,'sem confirmar, nada sai');
+  A.confirma=true;A.S.descartarAsQueEsperam();await A.quieto();
+  assert.equal(A.S.queue.length,0);assert.ok(A.avisos.some(a=>/não foi gravada: descartada por você/.test(a)),'aviso do botão: '+A.avisos.join(' | '))}
+});
+
+test('juiz 3 · sem aviso vermelho falso: a fila que a base já registra sai e o selo de gravação pendente some',async()=>{
+ const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(31));await A.abrir();await A.salvar();
+ A.commit({k:'ponto',it:{id:'1',nome:'Gravado'}});
+ const S=A.S,orig=S.escrever;S.escrever=async function(o,d,n){const r=await orig.call(this,o,d,n);if(!d){S.escrever=orig;P.ilegivel=true}return r};   /* grava e a releitura falha */
+ await A.salvar();S.escrever=orig;assert.ok(A.S.lastErr,'gravação pendente');assert.equal(nomeDe(P,'1'),'Gravado');
+ P.ilegivel=false;await A.salvar();
+ assert.equal(A.S.queue.length,0);assert.equal(A.S.lastErr,'','sem selo vermelho com a fila vazia');
+});
+
+test('M1 · relógio que volta não troca a ordem de duas edições do mesmo registro (R-01 e F5)',async()=>{
+ {const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(1));await A.abrir();await A.salvar();const velha=P.base();
+  A.commit({k:'ponto',it:{id:'1',nome:'Primeiro'}});await A.salvar();
+  const v=JSON.parse(JSON.stringify(velha));v.rev=P.base().rev+1;v.revId='porcima';P.gravar(v);
+  rel.t-=5000;A.commit({k:'ponto',it:{id:'1',nome:'Segundo'}});await A.salvar();assert.equal(nomeDe(P,'1'),'Segundo','R-01')}
+ {const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(2));await A.abrir();await A.salvar();P.ilegivel=true;
+  A.commit({k:'ponto',it:{id:'1',nome:'Primeiro'}});await A.quieto();rel.t-=5000;A.commit({k:'ponto',it:{id:'1',nome:'Segundo'}});await A.quieto();
+  rel.t+=50;await A.abrir();P.ilegivel=false;await A.salvar();assert.equal(nomeDe(P,'1'),'Segundo','F5')}
+});
+
+test('M2 · jaGravadas não tira da fila a limpeza (cil): a reaplicação dela mostra o conflito',async()=>{
+ const P=pasta(),A=estacao('A',P,{t:T0},prng(41));await A.abrir();
+ A.S.queue=[{k:'cil',t:'exec',id:'opC',qid:'opC'},{k:'ponto',it:{id:'1'},id:'opP',qid:'opP'}];
+ assert.equal(A.S.jaGravadas({auditoria:[{id:'opC'},{id:'opP'}]}),1);assert.deepEqual(A.S.queue.map(o=>o.id),['opC']);
+});
+
+test('descartar 3 · no R-01 o prazo de 24 h conta da confirmação, não da criação',async()=>{
+ const P=pasta(),rel={t:T0},A=estacao('A',P,rel,prng(51)),B=estacao('B',P,rel,prng(52));await A.abrir();await B.abrir();await A.salvar();const velha=P.base();
+ B.commit(loc('pt-b','XB1'));B.commit(vin('XB1','pt-b',{seLivre:true,viaSobre:1}));await B.salvar();rel.t+=50;await A.abrir();
+ A.commit({k:'ponto',it:{id:'pt-b',nome:'De A'}});   /* feita agora; gravada (confirmada) só 23 h depois */
+ rel.t+=23*36e5;await A.salvar();assert.equal(nomeDe(P,'pt-b'),'De A');
+ const v=JSON.parse(JSON.stringify(velha));v.rev=P.base().rev+1;v.revId='por-cima';P.gravar(v);   /* outra estação grava por cima; B não volta */
+ rel.t+=6e4;await A.salvar();assert.equal(A.S.queue.length,1,'o R-01 devolve a alteração, que espera o ponto');
+ rel.t+=2*36e5;await A.salvar();   /* 25 h depois de feita, 2 h depois de confirmada */
+ assert.equal(A.S.queue.length,1,'ainda no prazo: conta da confirmação');assert.ok(!A.avisos.some(a=>/não voltou à base em 24 h/.test(a)));
+ rel.t+=23*36e5;await A.salvar();   /* mais de 24 h depois da confirmação */
+ assert.equal(A.S.queue.length,0);assert.ok(A.avisos.some(a=>/não voltou à base em 24 h/.test(a)),'aviso do prazo: '+A.avisos.join(' | '));
+});
