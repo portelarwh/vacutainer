@@ -12,10 +12,10 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
 /* segura em A a escrita da 1ª cópia de segurança (arquivo "-base_….json" em 00. Backups) até __solta() */
 const gancho = () => {
   const T = window.top, P = FileSystemFileHandle.prototype, o = P.createWritable;
-  if (!T.__g) T.__g = { nome: '', solta: null, armado: false, falha: false };
+  if (!T.__g) T.__g = { nome: '', solta: null, armado: false, falha: false, todas: false, n: 0 };
   const G = T.__g;
   P.createWritable = async function (...a) {
-    if (G.armado && !G.nome && /-base_.*\.json$/.test(this.name)) { G.nome = this.name; await new Promise(r => { G.solta = r; }); if (G.falha) throw new DOMException('cópia recusada (simulada)', 'NoModificationAllowedError'); }
+    if (G.armado && (!G.nome || G.todas) && /-base_.*\.json$/.test(this.name)) { G.nome = this.name; G.n++; await new Promise(r => { G.solta = r; }); if (G.falha) throw new DOMException('cópia recusada (simulada)', 'NoModificationAllowedError'); }
     return o.apply(this, a);
   };
 };
@@ -42,9 +42,10 @@ const c = (marca, d) => ({ planta: 'PF01', linhas: [{ ordem: '1000' + marca.leng
       const meio = await lerOrd(), bNoMeio = JSON.stringify(meio.competencias).includes('zzB' + n);
       const nome = await solta(A), rA = await A.f.evaluate(() => __pA), av = await A.f.evaluate(() => __av.join(' | '));
       const d = await lerOrd(), comps = JSON.stringify(d.competencias), aud = JSON.stringify(d.auditoria || []);
-      const temA = comps.includes('zzA' + n), temB = n === 2 ? aud.includes('teste B zzB' + n) : comps.includes('zzB' + n);
-      caso(bNoMeio && rA === 'ok' && temA && temB, `Ordens ${n} ${['', 'competências diferentes', 'a mesma competência', 'substituição', 'cópia diária que falha'][n]}: o que A e B gravaram fica no arquivo`,
-        `cópia presa ${nome} · B no meio ${bNoMeio} · A ${rA} · tem A ${temA} · tem B ${temB} · avisos ${av.slice(0, 200)}`);
+      const bk = n === 2 ? await A.p.evaluate(async m => { const r = await showDirectoryPicker(); let d = await r.getDirectoryHandle('00. Backups'); d = await d.getDirectoryHandle('Ordens'); const L = []; for await (const [k, h] of d.entries()) if (h.kind === 'file' && /antes-sobrepor/.test(k) && (await (await h.getFile()).text()).includes(m)) L.push(k); return L; }, 'zzB' + n) : [];
+      const temA = comps.includes('zzA' + n), temB = n === 2 ? aud.includes('teste B zzB' + n) && bk.length === 1 && /guardada em 00\. Backups\/Ordens/.test(av) : comps.includes('zzB' + n);
+      caso(bNoMeio && rA === 'ok' && temA && temB, `Ordens ${n} ${['', 'competências diferentes', 'a mesma competência (a de B vai para 00. Backups e o aviso diz)', 'substituição', 'cópia diária que falha'][n]}: o que A e B gravaram fica no arquivo`,
+        `cópia presa ${nome} · B no meio ${bNoMeio} · A ${rA} · tem A ${temA} · tem B ${temB} · cópia da versão de B ${JSON.stringify(bk)} · avisos ${av.slice(0, 300)}`);
     }
 
     /* Produção: alteração de B durante a cópia diária de A (5 a cópia dá certo; 6 a cópia falha: A não grava por cima e a alteração dela fica guardada) */
@@ -64,6 +65,29 @@ const c = (marca, d) => ({ planta: 'PF01', linhas: [{ ordem: '1000' + marca.leng
       `cópia presa ${nome} · A ${rA} ${st} · B no meio ${bNoMeio} · tem A ${log.includes('zzA' + n)} · tem B ${log.includes('zzB' + n)} · guardada ${guardada}`);
     if (falha) { await A.f.evaluate(() => Store.flush()); await A.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 20000 }).catch(() => {}); const l2 = JSON.stringify((await lerP()).auditLog);
       caso(l2.includes('zzA' + n) && l2.includes('zzB' + n), 'Produção 6b depois da falha, a gravação seguinte leva a de A sem apagar a de B', `tem A ${l2.includes('zzA' + n)} · tem B ${l2.includes('zzB' + n)}`); }
+    }
+    /* Produção 7 (juiz): cópia por alteração relevante (backup:true, como fechar, reabrir e importar) com B gravando durante TODAS as cópias.
+       Até 3 voltas: no máximo 4 cópias, depois "pendente" com o aviso; antes, o limite comparava outra variável e girava sem fim em "salvando". */
+    {
+      await A.p.evaluate(() => Object.assign(window.__g, { nome: '', solta: null, armado: true, falha: false, todas: true, n: 0 }));
+      await A.f.evaluate(() => { window.__primeira = null; Store.on(w => { if (w === 'status' && window.__primeira == null && Store.S.status === 'pendente' && /várias vezes/.test(Store.S.error || '')) window.__primeira = window.top.__g.n; });
+        Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA7', field: 'x', before: '', after: '1' }); }, { backup: true, backupReason: 'teste' }); });
+      let fim = '', i = 0, nb = 0;
+      for (; i < 9; i++) {
+        const h = await A.p.waitForFunction(() => window.__g.solta ? 'presa' : '', null, { timeout: 4000 }).then(() => 'presa', () => '');
+        fim = await A.f.evaluate(() => Store.S.status + ' ' + (Store.S.error || ''));
+        if (!h) break;
+        await B.f.evaluate(i => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzB7-' + i, field: 'x', before: '', after: '1' }); }); return Store.flush(); }, i); nb++;
+        await A.p.evaluate(() => { const G = window.__g, s = G.solta; G.solta = null; s && s(); });
+        await A.p.waitForTimeout(150);
+        if (await A.f.evaluate(() => window.__primeira != null)) break;
+      }
+      const n = await A.p.evaluate(() => { const G = window.__g; G.armado = false; G.todas = false; const s = G.solta; G.solta = null; s && s(); return G.n; });
+      const primeira = await A.f.evaluate(() => window.__primeira), ok1 = primeira != null && primeira <= 4;
+      caso(ok1, 'Produção 7 B grava durante todas as cópias (backup:true): no máximo 4 cópias, depois "pendente" com o aviso, sem ficar em "salvando"', `cópias até o aviso ${primeira} · cópias no total ${n} · rodadas ${i} · estado ${fim.slice(0, 200)}`);
+      await A.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }).catch(() => {});
+      const l7 = JSON.stringify((await lerP()).auditLog), todasB = nb > 0 && Array.from({ length: nb }, (_, k) => k).every(k => l7.includes('zzB7-' + k));
+      caso(l7.includes('zzA7') && todasB, 'Produção 7b depois disso, a gravação seguinte leva a de A e todas as de B', `tem A ${l7.includes('zzA7')} · todas as ${nb} de B ${todasB}`);
     }
     assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
   });
