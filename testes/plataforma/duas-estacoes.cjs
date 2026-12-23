@@ -31,7 +31,10 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
       await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url); aberta = true; await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), Date.parse('2026-11-15T12:00:00Z')]);
       await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
         if (bases) for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
-        window.fixtureDir = dir; window.showDirectoryPicker = async () => root; window.__ler = async n => JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); }, { bases: ix === 0 ? bases : null, files });
+        window.fixtureDir = dir; window.showDirectoryPicker = async () => root;
+        // a outra página pode trocar o arquivo no meio da leitura (NotReadableError, ou NotFoundError por um instante): pega o arquivo de novo e relê.
+        // Outro erro, ilegível por 5 s ou ausente por meio segundo passa adiante, como antes
+        window.__ler = async n => { for (const ini = performance.now(), max = { NotReadableError: 5000, NotFoundError: 500 }; ;) try { return JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); } catch (e) { if (!(performance.now() - ini < max[e.name])) throw e; await new Promise(r => setTimeout(r, 20)); } }; }, { bases: ix === 0 ? bases : null, files });
       await p.evaluate(() => { location.hash = '#/oee'; }); await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
       await p.evaluate(([n, id]) => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', 'Pessoa Fictícia ' + n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); }, [nome, id(nome)]);
       await p.evaluate(r => { location.hash = '#/' + r; }, rota); const f = await require('./quadro-pronto.cjs')(p, titulo); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
