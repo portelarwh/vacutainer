@@ -20,12 +20,14 @@ Pasta da linha/
 
 ## Como funciona
 
-- **Leitura:** `vacImagens` (no motor/linha, o único que usa) lista `IMAGENS/<subpasta>` pela pasta conectada (até 4 níveis de subpasta), com miniaturas de no
+- **Leitura:** `vacImagens` (em comum/bases desde a Entrega 4, 22/12/2026: usado pela Linha 360° e pela galeria da ficha do Equipamentos) lista `IMAGENS/<subpasta>` pela pasta conectada (até 4 níveis de subpasta), com miniaturas de no
   máximo 320 px feitas na hora e guardadas só na sessão. O navegador não lista uma pasta pelo endereço; por isso o banco precisa da pasta da linha
   conectada. Sem ela, o banco mostra o aviso; na demonstração, 8 fotos fictícias.
 - **Formatos:** JPG, JPEG, PNG, WebP, GIF, SVG, BMP e AVIF.
 - **Quem usa uma foto guarda só o caminho** (`IMAGENS/Linha/x.jpg`). Foto renomeada, movida ou apagada na pasta aparece como "não encontrada"
   (pino vermelho e a lista "No mapa, mas não estão mais na pasta"), sem sumir sem aviso.
+- **Galeria da ficha do Equipamentos (Entrega 4):** lê só as fotos que desenha (12 por vez), pelo caminho que o export da Linha 360° dá. Não lista
+  `IMAGENS`. Pasta que a Linha 360° não leu aparece "pasta não lida", sem contagem.
 
 ## Dono da foto
 

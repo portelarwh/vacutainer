@@ -36,10 +36,16 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const href = await f.locator('.pl-t tbody a').first().getAttribute('href');
     assert.match(decodeURIComponent(href), /camada=est&ponto=/, 'link com camada e ponto: ' + href);
     assert.match(decodeURIComponent(await f.locator('.pl-b > .row a.pri').getAttribute('href')), /camada=est/);
-    // a gaveta também leva à planta
+    // a gaveta leva ao mapa pelo botão Mapa (Entrega 4: "Ver na planta" saiu da gaveta e da ficha; fica no Quadro e na Planta)
     await f.locator('.pl-t tbody .sq-rn').first().click(); await page.waitForTimeout(250);
-    assert.match(await f.locator('.gav .gv-a').innerText(), /Ver na planta/);
+    assert.match(await f.locator('.gav .gv-a').innerText(), /Mapa/);
+    assert.doesNotMatch(await f.locator('.gav .gv-a').innerText(), /Ver na planta/);
     await page.keyboard.press('Escape');
+    // a ficha mantém o "Ver na planta ›" da camada ITP, na linha do período (rodada final da entrega 4, M2)
+    await f.evaluate(() => { App.gav = null; App.eq = eqs()[0].codigo; App.fsub = 'visao'; ir('equip'); }); await page.waitForTimeout(250);
+    const itp = await f.evaluate(() => [...document.querySelectorAll('.ficha .fs-k a')].filter(a => /Ver na planta/.test(a.textContent)).map(a => decodeURIComponent(a.getAttribute('href'))));
+    assert.equal(itp.length, 1, 'ficha com "Ver na planta ›" da camada ITP: ' + JSON.stringify(itp)); assert.match(itp[0], /camada=itp/);
+    await f.evaluate(() => { App.tab = 'saude'; App.viz = 'planta'; render(); }); await page.waitForTimeout(250);
     // a Linha 360° abre na camada e no ponto
     await f.click('[data-cam="itp"]'); await page.waitForTimeout(150);
     const h = await f.locator('.pl-t tbody a').first().getAttribute('href');

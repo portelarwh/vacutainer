@@ -36,7 +36,8 @@ duas(async ({ A, arquivo, erros }) => {
   const ids = await f.evaluate(t => [...document.querySelectorAll(`section.tl[data-tl="${t}"] input[data-good]`)].filter(i => !i.disabled && i.offsetParent).map(i => i.dataset.good), t);
   const dia = await f.evaluate(() => App.sel.date), g = id => `input[data-good="${id}"]`;
   const irAoDia = async d => {   /* "Dia anterior" / "Próximo dia" do Lançamento até o dia pedido e o turno aberto */
-    for (let i = 0; i < 12 && await f.evaluate(() => App.sel.date) !== d; i++) { const s = await f.evaluate(d => App.sel.date > d ? '-1' : '1', d); await f.locator(`[data-dnav="${s}"]:visible`).first().click(); await f.waitForTimeout(400); }
+    for (let i = 0; i < 12 && await f.evaluate(() => App.sel.date) !== d; i++) { const s = await f.evaluate(d => App.sel.date > d ? '-1' : '1', d); await A.evaluate(() => window.scrollTo(0, 0));   /* o dia vazio encolhe a página e a rolagem recua: com a máquina lenta, o clique calculado antes caía na barra fixa da casca ("Voltar") e saía do Lançamento */
+      await f.locator(`[data-dnav="${s}"]:visible`).first().click(); await f.waitForTimeout(400); }
     assert.equal(await f.evaluate(() => App.sel.date), d, 'no dia ' + d);
     await abrirTurno();
   };

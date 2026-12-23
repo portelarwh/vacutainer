@@ -63,7 +63,12 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
     ok(r.n === 2 && r.v === 2, `Waste: downloads de CSV e JSON liberam a URL depois (${r.n} criadas, ${r.v} liberadas)`);
     const comum = await p.evaluate(async () => { let n=0,v=0;const c=URL.createObjectURL,rv=URL.revokeObjectURL;URL.createObjectURL=x=>{n++;return c.call(URL,x)};URL.revokeObjectURL=x=>{v++;return rv.call(URL,x)};try{vacDownloadBlob(new Blob(['teste']),'recuperacao-teste.json');for(let i=0;i<50&&v<1;i++)await new Promise(r=>setTimeout(r,100));return{n,v}}finally{URL.createObjectURL=c;URL.revokeObjectURL=rv} });
     ok(comum.n===1&&comum.v===1,'Kit: download da recuperação libera a URL');
-    const fora = []; for (const m of src.matchAll(/createObjectURL/g)) { const ctx = src.slice(Math.max(0, m.index - 120), m.index); if (!/function (?:downloadBlob|vacDownloadBlob)\(|Logo|this\.url/.test(ctx)) fora.push(src.slice(m.index - 60, m.index + 20)); }
+    /* Entrega 4 (22/12/2026): o banco de imagens vacImagens passou do motor da Linha 360° para comum/bases (vai junto em todo motor);
+       as URLs dele ficam em cache e são liberadas no esquecer (Atualizar). Conta como lugar conhecido só se o esquecer as liberar. */
+    const iI = src.indexOf('const vacImagens = (() => {'), fI = iI < 0 ? -1 : src.indexOf('\n})();', iI), corpoI = iI < 0 ? '' : src.slice(iI, fI);
+    const imagensLibera = /function esquecer\(\) \{[^\n]*URL\.revokeObjectURL/.test(corpoI), nImagens = (corpoI.match(/createObjectURL/g) || []).length;
+    ok(iI < 0 || nImagens === 2, `Waste: vacImagens com os 2 createObjectURL conhecidos (imagem e miniatura)${iI < 0 ? '' : ' · ' + nImagens}`);   /* um 3º passa a ser revisto */
+    const fora = []; for (const m of src.matchAll(/createObjectURL/g)) { const ctx = src.slice(Math.max(0, m.index - 120), m.index); if (imagensLibera && m.index > iI && m.index < fI) continue; if (!/function (?:downloadBlob|vacDownloadBlob)\(|Logo|this\.url/.test(ctx)) fora.push(src.slice(m.index - 60, m.index + 20)); }
     ok(!fora.length, `Waste: createObjectURL só nos helpers de download e no logo${fora.length ? ' (sobrou: ' + fora[0] + ')' : ''}`);
     await p.close();
   }
