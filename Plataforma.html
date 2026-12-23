@@ -44389,8 +44389,8 @@ function cilTurnoPedidos(P,chaves,avisos){if(P==null)return[];if(!Array.isArray(
  for(const p of P.slice(0,50)){if(!p||typeof p!=='object'||!['acao','os'].includes(p.tipo)||!chaves.includes(p.item)){fora++;continue}if(L.some(x=>x.item===p.item&amp;&amp;x.tipo===p.tipo))continue;L.push({item:p.item,tipo:p.tipo,porId:cilCelTxt(p.porId,40),em:isNaN(Date.parse(cilCelTxt(p.em,40)))?'':cilCelTxt(p.em,40)})}
  if(fora)avisos.push(`${fora} pedido${fora===1?'':'s'} de ação ou OS ${fora===1?'ignorado: não aponta':'ignorados: não apontam'} uma pergunta do checklist.`);if(P.length>50)avisos.push(`O arquivo tem ${P.length} pedidos: só os 50 primeiros entram.`);return L}
 function cilDeTurno(doc,ref){try{const R=cilTurnoRegras();if(!R)return{erro:'As regras do checklist do celular não foram encontradas nesta plataforma'};const er=cilTurnoRuim(doc,R);return er?{erro:er}:cilTurnoMonta(doc,R,ref)}catch(x){console.warn('checklist do celular',x);return{erro:'Checklist com estrutura inesperada: não deu para ler'}}}
-/* datas possíveis de um checklist: do dia do turno até 45 dias depois (hora da planta); fora disso o relógio ou o arquivo está errado */
-const CIL_CEL_DIAS=45,cilCelNaJanela=(iso,dia)=>{const d=typeof iso==='string'&amp;&amp;iso?cilLocalDe(iso):'';return/^\d{4}-/.test(d)&amp;&amp;d.slice(0,10)>=dia&amp;&amp;d.slice(0,10)<=cilSomaDia(dia,CIL_CEL_DIAS)};
+/* datas possíveis de um checklist: da véspera do dia do turno (quem começa antes da 0h) até 45 dias depois (hora da planta); fora disso o relógio ou o arquivo está errado */
+const CIL_CEL_DIAS=45,cilCelNaJanela=(iso,dia)=>{const d=typeof iso==='string'&amp;&amp;iso?cilLocalDe(iso):'';return/^\d{4}-/.test(d)&amp;&amp;d.slice(0,10)>=cilSomaDia(dia,-1)&amp;&amp;d.slice(0,10)<=cilSomaDia(dia,CIL_CEL_DIAS)};
 /* NOK que as contas da limpeza não somam (Center Line e avulsas): só mostra, não entra em nenhum total */
 const cilForaConta=e=>e&amp;&amp;e.origemCelular?[...(e.centerline||[]).filter(c=>((e.cl||{})[c.id]||{}).v==='nok').map(c=>c.id),...(e.avulsas||[]).filter(a=>a.v==='nok').map(a=>'avulsa "'+(a.texto.length>40?a.texto.slice(0,39)+'…':a.texto)+'"')]:[],
  cilForaSelo=e=>{const L=cilForaConta(e);return L.length?` <span class="pill crit" data-celfora title="${esc('Não somam no % OK nem no NOK: '+cilCelLista(L))}">${L.length} NOK fora das contas</span>`:''};
@@ -44459,10 +44459,10 @@ function cilCelPrevHtml(){const P=App.cil.celPrev;if(!P)return'';const pl=cilPod
    <p>${cilData(e.dia)} · ${esc(fmTurnoNome(e.turno))} · ${e.status==='concluida'?'concluído por '+esc(cilCelPes(e.concluidaPorId)):'<b>entra em andamento</b>'}</p>
    <p><b>${T.ok}</b> OK · <b${T.nok?' class="cil-mcrit"':''}>${T.nok}</b> NOK · <b>${T.na}</b> NA · <b>${T.valor}</b> ${T.valor===1?'medida ou texto':'medidas e textos'} · <b>${x.faltas.length}</b> sem resposta${cilForaSelo(e)}</p>${x.verif?`<p>Verificação independente: <b>${x.verif.length?esc(x.verif.map(cilCelPes).join(' e ')):'pendente'}</b></p>`:''}
    ${x.avisos.length?`<ul class="cil-celav">${x.avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}${s.st==='mais-nova'||s.st==='editada'?cilCelDifHtml(s.a,x):''}
-   ${s.st==='editada'?`<p>A execução foi mudada na plataforma depois de importada. Sem marcar, fica como está.</p>${x.mudou?'<p role="status" data-celmudou><span class="pill warn">Mudou de novo</span> A execução mudou depois que você marcou. Confira a diferença e marque outra vez.</p>':''}${!pl?'':s.fechar?'<p class="small muted">Já está fechada aqui: só quem pode reabrir substitui.</p>':`<label class="cil-ltoda"><input type="checkbox" data-celsub="${k}"${x.subst?' checked':''}><span><b>Substituir pela do celular</b><small>Ponto, posto, anomalias e nº da OS continuam os da plataforma.</small></span></label>`}`:''}</li>`}).join('');
+   ${s.st==='editada'?`<p>A execução foi mudada na plataforma depois de importada. Sem marcar, fica como está.</p>${x.mudou?'<p role="status" data-celmudou><span class="pill warn">Mudou de novo</span> A execução mudou depois que você marcou. Confira a diferença e marque outra vez.</p>':''}${!pl?'':s.fechar?'<p class="small muted">Já está fechada aqui: substituir pede Fechar / reabrir em Equipamentos.</p>':`<label class="cil-ltoda"><input type="checkbox" data-celsub="${k}"${x.subst?' checked':''}><span><b>Substituir pela do celular</b><small>Ponto, posto, anomalias e nº da OS continuam os da plataforma.</small></span></label>`}`:''}</li>`}).join('');
  return`<section class="card cil-cel" id="cilCelPrev" tabindex="-1" aria-label="Prévia dos checklists do celular"><h3>Checklists do celular</h3><p class="small muted">${q(P.L.length,'arquivo aberto','arquivos abertos')}. Confira antes de importar.</p><ul class="cil-cell">${li}</ul>
-  <div class="row wf mt">${pl&amp;&amp;n?`<button type="button" class="b pri" id="cilCelImp">Importar ${n===1?'1 checklist':n+' checklists'}</button>`:''}<button type="button" class="b" id="cilCelFim">${pl&amp;&amp;n?'Cancelar':'Fechar'}</button>${pl?'':'<span class="small muted">Só consulta: entre com um perfil que lança para importar.</span>'}</div></section>`}
-function cilCelImportar(){const P=App.cil.celPrev;if(!P)return;if(!cilPode('lancar'))return fmSemPerm('lancar');const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
+  <div class="row wf mt">${pl&amp;&amp;n?`<button type="button" class="b pri" id="cilCelImp">Importar ${n===1?'1 checklist':n+' checklists'}</button>`:''}<button type="button" class="b" id="cilCelFim">${pl&amp;&amp;n?'Cancelar':'Fechar'}</button>${pl?'':'<span class="small muted">Só consulta: para importar, entre com um perfil com Lançar / editar em Equipamentos.</span>'}</div></section>`}
+function cilCelImportar(){const P=App.cil.celPrev;if(!P)return;if(!cilPode('lancar')){toast('Importar pede Lançar / editar em Equipamentos. Nada foi gravado.',1);return false}const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
  for(const x of P.L)if(x.e){const viu=x.subst?x.substViu:x.viu,s=cilCelSit(x);if(!s.entra||s.fechar)continue;x.subst=false;n++;Store.commit({k:'cil',t:'exec',cel:1,viu,it:{...clone(x.e),importadoEm:em,importadoPorId:eu.id||''}},{silencio:true})}
  render();if(!n)return;if(Store.test)return toast(`${n===1?'Checklist importado':n+' checklists importados'} só nesta demonstração.`);toast(Store.dir&amp;&amp;Store.perm?'Gravando na base…':'Na fila deste navegador: a pasta não está conectada. Será gravado quando ela voltar.');clearTimeout(Store.t);Store.save()}
 /* depois da gravação: o que entrou e o que não entrou, com o motivo */
@@ -44488,7 +44488,7 @@ const CIL_CEL_ANO=365,cilCelVelho=(e,p)=>(cilLocalDe(p.em)||cilLocalDe(e.conclui
 function cilCelPedHtml(e,eqPonto){const P=e.pedidos||[];if(!P.length)return'';const pl=cilPode('lancar');
  return`<h4 class="cil-h4">Pedidos da liderança</h4><ul class="cil-cell" id="cilPeds">${P.map(p=>{const{i,x,rot}=cilCelPerg(e,p.item),os=p.tipo==='os',v=cilVinculo(e,p.item,p.tipo),eq=eqPonto||(i.equip?(cilEquipCad(i)||{}).codigo||'':''),lido=Store.test||(os?Ext.equip:Ext.inic),velho=!v&amp;&amp;cilCelVelho(e,p);
   return`<li data-celped="${esc(p.item)}|${p.tipo}"><div class="row wf cil-bar"><span class="pill ${v?'ok':'warn'}">${os?'OS':'Ação'} ${v?'criada':'pedida'}</span><span class="cil-celt"><b>${esc(rot||i.id)}</b> ${esc(i.o)}${x&amp;&amp;x.obs?`<small>${esc(x.obs)}</small>`:''}<small>${esc(['Pedido'+(p.porId?' por '+cilCelPes(p.porId):'')+cilCelHora(p.em),v&amp;&amp;v.st?'situação: '+v.st:''].filter(Boolean).join(' · '))}</small></span><span class="sp"></span>
-   ${v?cilVincHtml(v):pl&amp;&amp;!velho?`<a class="b" data-celcria href="${esc((os?cilOsHref:cilAcaoHref)(e,i,x,eq))}" target="_blank" rel="noopener" title="Abre o formulário preenchido; você confere e grava lá">${os?'Pedir OS':'Criar ação'}</a>`:''}</div>${velho?`<p class="small muted">Pedido com mais de ${CIL_CEL_ANO} dias: a ${os?'OS':'ação'} pode já existir e não aparecer aqui. Confira em ${os?'Equipamentos':'Iniciativas'}.</p>`:!v&amp;&amp;!lido?`<p class="small muted">${os?'Equipamentos':'Iniciativas'} não foi lido: confira lá se já existe.</p>`:''}</li>`}).join('')}</ul>${pl?'':'<p class="small muted">Só consulta: seu perfil não cria ação nem OS daqui.</p>'}`}
+   ${v?cilVincHtml(v):pl&amp;&amp;!velho?`<a class="b" data-celcria href="${esc((os?cilOsHref:cilAcaoHref)(e,i,x,eq))}" target="_blank" rel="noopener" title="Abre o formulário preenchido; você confere e grava lá">${os?'Pedir OS':'Criar ação'}</a>`:''}</div>${velho?`<p class="small muted">Pedido com mais de ${CIL_CEL_ANO} dias: a ${os?'OS':'ação'} pode já existir e não aparecer aqui. Confira em ${os?'Equipamentos':'Iniciativas'}.</p>`:!v&amp;&amp;!lido?`<p class="small muted">${os?'Equipamentos':'Iniciativas'} não foi lido: confira lá se já existe.</p>`:''}</li>`}).join('')}</ul>${pl?'':'<p class="small muted">Só consulta: criar ação ou OS daqui pede Lançar / editar em Equipamentos.</p>'}`}
 function cilCelCab(e,eqPonto){if(!e.origemCelular)return'';const A=e.avisosCelular||[];return`<section class="card cil-cel" id="cilCelOrig" aria-label="Origem no celular"><p><span class="pill info">Celular</span> Preenchido no celular${e.criadoPorId?', enviado por '+esc(cilCelPes(e.criadoPorId)):''}. Início e fim são a primeira e a última resposta.${e.importadoEm?` Importado por ${esc(cilCelPes(e.importadoPorId)||'pessoa não identificada')}${esc(cilCelHora(e.importadoEm))}.`:''}</p>
  ${A.length?`<ul class="cil-celav">${A.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}${cilCelPedHtml(e,eqPonto)}</section>`}
 const cilCelRes=x=>x.v?`<span class="pill ${{ok:'ok',nok:'crit'}[x.v]||'none'}">${{ok:'OK',nok:'NOK',na:'NA'}[x.v]}</span>`:'<span class="pill warn">Sem resposta</span>';
@@ -69137,8 +69137,8 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "be3924b0463d4fcfa5bf5c6c98cecc790f8ed7e5dd113f86b08b19ac1a8f7ab5",
-      "bytes": 1645348
+      "sha256": "f18e97ea26ab9b3e8c4cd855c984cdd1ba7198d8444f5cbbb693d25d0074a82d",
+      "bytes": 1645532
     },
     {
       "id": "projetos",
@@ -69158,7 +69158,7 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2705ca49a122aa06358d7fde2c76fb1884f73d55fc3708855f9312ce51eb833d",
+  "enginesSha256": "3e4df210bb1cade47b67e90f38b579976b697debe38984df6ce6523bea20171a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

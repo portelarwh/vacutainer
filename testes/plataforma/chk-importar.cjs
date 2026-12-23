@@ -69,7 +69,7 @@ pasta('linha', 'Módulo Linha 360°', async (f, p, erros) => {
   await p.setViewportSize({ width: 1366, height: 900 });
 
   // 6) sem sessão: vê a prévia e não importa nem cria
-  await p.evaluate(() => { const k = 'vac.app.' + vacAppHost.scope + '.vac.sessao'; localStorage.removeItem(k); }); const rv = (await base()).rev; await f.evaluate(() => render()); await abrir([d3]); assert.equal(await f.evaluate(() => cilPode('lancar')), false); assert.equal(await f.locator('#cilCelImp').count(), 0); assert.match(await txt(f, '#cilCelPrev'), /Só consulta/); assert.equal((await base()).rev, rv);
+  await p.evaluate(() => { const k = 'vac.app.' + vacAppHost.scope + '.vac.sessao'; localStorage.removeItem(k); }); const rv = (await base()).rev; await f.evaluate(() => render()); await abrir([d3]); assert.equal(await f.evaluate(() => cilPode('lancar')), false); assert.equal(await f.locator('#cilCelImp').count(), 0); assert.match(await txt(f, '#cilCelPrev'), /Só consulta: .*Lançar \/ editar em Equipamentos/, 'cita a permissão com o nome que existe em Perfis'); assert.equal((await base()).rev, rv);
   assert.deepEqual(erros, [], erros.join(' | ')); console.log('ok chk-importar');
 }).catch(e => { console.error(e); process.exit(1); });
 function clonar(x) { return JSON.parse(JSON.stringify(x)); }
