@@ -7932,7 +7932,7 @@ const MT_APP={
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)}};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)},...this.genteCel(D)};
   /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto */
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
@@ -7951,8 +7951,15 @@ const MT_APP={
     módulos, igual à do app gerado; o Linha.html no celular lê as partes pela câmera e grava em mt.cfg e mm.cfg (o módulo usa a mais nova). */
  /* 3.2.79 · ADM da Gestão no Linha: IDs (texto) de quem é ADMIN ativo no cadastro; o celular liga o ADM só com um desses IDs */
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
+ /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,enviar}, aditivo). Sem o campo, os
+    quatro módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
+ celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),enviar:typeof c.enviar==='boolean'?c.enviar:/LIDER|SUP|ADMIN/i.test((p&amp;&amp;p.codigo)||'')}},
+ /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
+ genteCel(D){const at=x=>x&amp;&amp;x.ativo!==false&amp;&amp;x.codigo!=null;
+  return{gente:(D.usuarios||[]).filter(at).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||'',p:String(u.perfil||'')})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')),
+   perfis:(D.perfis||[]).filter(at).map(p=>({c:String(p.codigo),n:p.nome||String(p.codigo),celular:this.celPerfil(p)}))}},
  pacoteCad(D){const at=x=>x&amp;&amp;x.ativo!==false,c=this.cfg(D).c,m=this.cfgMan(D);
-  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)}}},
+  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)},...this.genteCel(D)}},
  /* 1.9.107 · APP-CEL fase 3, parte 2 (28/11/2026; o responsável pediu os quatro itens): o pacote do dia vai por QR para o celular. Tudo vem
     dos exports já publicados (Produção e Iniciativas), sem cálculo novo; o que não foi publicado vai como ausente (null), nunca como zero. */
  /* 3.2.78 · Gestão do Linha (14/12/2026): os últimos 7 dias até ontem com os números já publicados (as funções do relatório: oeePer,
@@ -8743,7 +8750,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(t==='equipamentos')h+=this.dados()+(!this.novo&amp;&amp;(W.categoria==='gel'||W.gel||((Cad.D.gel&amp;&amp;Cad.D.gel.locais)||[]).some(l=>String(l.equipamento)===String(this.cod)))?this.gelLink():'')+this.comps()+this.descs()+this.arquivos();
   if(t==='catalogos'&amp;&amp;W.tipoItem!=='preparacao')h+=this.gelCat();
   if(t==='paradas')h+=this.maqs()+this.guia();
-  if(t==='perfis')h+=this.perms()+this.assuntosEd()+this.layoutPerfil();
+  if(t==='perfis')h+=this.perms()+this.assuntosEd()+this.celularEd()+this.layoutPerfil();
   if(t==='usuarios'&amp;&amp;!this.novo)h+=usuSenhaHtml(W);
   if(t==='usuarios'&amp;&amp;!this.novo)h+=`<p class="small muted" style="margin-top:8px">Página inicial efetiva: <b>${esc(rotuloInicial(paginaInicialDe(W,D)))}</b>${W.origem==='autocadastro'?' · cadastrado no 1º acesso'+(W.primeiroAcessoEm?' em '+fmtDT(W.primeiroAcessoEm):''):''}. A pessoa entra digitando o ID no topo da página (Entrar).</p>`;
   if(t==='catalogos'&amp;&amp;W.tipoItem==='preparacao'&amp;&amp;!this.novo){const us=bomsComMaterial(W.codigo),m=(D.materiais||[]).find(x=>prepK(x.codigo)===prepK(W.codigo)),bp=cadItem('bom',W.codigo);
@@ -8833,6 +8840,11 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  assuntosEd(){const e=this.edit,A=this.W.assuntos||{};
   return`<h3 style="margin-top:14px">Edição por assunto ${ib('Edição por assunto','Em cada assunto da Administração o perfil pode só ver ou também editar. Vale além da senha: quem não tem a senha continua só consultando.')}</h3>
   <div class="tw"><table class="cadst"><tr><th>Assunto</th><th>Neste perfil</th></tr>${ADM_ASSUNTOS.map(a=>`<tr><td>${esc(a.nome)}</td><td class="in"><select data-p="assuntos.${a.id}" data-k="txt"${e?'':' disabled'}><option value="ver" ${A[a.id]!=='editar'?'selected':''}>Só ver</option><option value="editar" ${A[a.id]==='editar'?'selected':''}>Pode editar</option></select></td></tr>`).join('')}</table></div>`},
+ /* 23/12/2026 · módulos do app Linha que o perfil vê (MT_APP.celPerfil); o campo só nasce quando alguém muda uma caixa (onInput) */
+ celularEd(){const C=MT_APP.celPerfil(this.W),cx=(k,l)=>`<label class="ck" style="min-height:44px">${inpRaw('celular.'+k,'bool',C[k],this.edit)} ${l}</label>`;
+  return`<div id="fCel"><h3 style="margin-top:14px">No celular</h3><p class="small">Módulos que este perfil vê no app Linha. Organiza a tela, não substitui senha.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${cx('op','Operação')}${cx('man','Manutenção')}${cx('ges','Indicadores')}${cx('chk','Checklist e formulários')}</div>
+  <div style="border-top:1px solid var(--line)">${cx('enviar','Envia checklist para o turno')}</div></div>`},
  /* 1.9.34 · Fase 5: layout padrão do perfil = cópia do arquivo de preferências de um usuário (00. Bases/Preferencias/<ID>.json, gravado pelo kit
     vacPrefs nas páginas). Vale para quem tem este perfil, no que a pessoa nunca mudou; "Restaurar meu layout" volta a ele. */
  layoutPerfil(){const e=this.edit,L=this.W.layout,us=(Cad.D.usuarios||[]).filter(u=>u.ativo!==false),n=L&amp;&amp;L.chaves?Object.keys(L.chaves).length:0;
@@ -8915,7 +8927,9 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   else if(k==='num'||k==='int'){v=el.value===''?null:(k==='int'?parseInt(el.value,10):parseFloat(el.value));if(v!=null&amp;&amp;!isFinite(v))v=null}
   else{v=el.value.trim();if(v==='')v=null}
   if(el.type==='color'){const s=el.parentElement.querySelector('[data-cor]');if(s)s.value=v}else if(el.dataset.cor&amp;&amp;/^#[0-9a-f]{6}$/i.test(v||'')){const s=el.parentElement.querySelector('input[type=color]');if(s)s.value=v}
+  if(this.t==='perfis'&amp;&amp;p.startsWith('celular.'))this.W.celular=MT_APP.celPerfil(this.W);   /* 1ª mudança: grava os cinco valores, não só o da caixa */
   pset(this.W,p,v);this.dirty=true;
+  if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar}   /* o padrão de enviar vem do código */
   if(this.t==='paradas'&amp;&amp;!p.includes('.')){   /* 3.1.8 · PAR-MATRIZ: os campos conversam */
    if(p==='__tipo'){delete this.W.__tipo;ParMatriz.setTipo(this.W,v)}
    if(p==='numero'&amp;&amp;e.type==='change'){const fm=ParMatriz.fam(this.W);if(fm!=null&amp;&amp;!ParMatriz.PERMITE[fm].includes(ParMatriz.tipoDe(this.W)))ParMatriz.setTipo(this.W,ParMatriz.PERMITE[fm][0])}   /* nº de outra família: passa para o 1º tipo que ela aceita */
@@ -68681,14 +68695,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "87fad621396b6568290edd906194875eca87a23e418f33c6461baef2b9aa90e7",
-      "bytes": 1702869
+      "sha256": "2db069b17252951d412ddba08df424a8af175fa55cb158dc7c2f077ae5bf64cf",
+      "bytes": 1705068
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "46d6f9599a962743901746e78ed2390cdb18640df31d503ad4cffdb49755eb71",
+  "enginesSha256": "24a66d24c4d086ed1b457ea06f6a54d2cc73fd9b7d2a345bd78ba4b7c62b1b4e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
