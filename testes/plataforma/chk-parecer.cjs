@@ -2,11 +2,8 @@
 //  I1 vai ao Drive o que a confirmação mostrou; turno que acabou ou pessoa que mudou pede nova conferência;
 //  I2 o Voltar do Android fecha só a folha; I3 abrir Editar sem mudar nada não vira rascunho; I4 modelo diz o que saiu do catálogo;
 //  M1 a M9 toque duplo, sem atividade, Continuar, rodapé da folha, redividir, nome do Drive, troca de pessoa, foco e textos.
-require('./chk-telas-base.cjs')('chk-parecer', ({ assert, ok, ate, cabe, celular, pronto, monta, envia, passo, cel, GENTE, MODELOS, T0 }) => {
+require('./chk-telas-base.cjs')('chk-parecer', ({ assert, ok, ate, cabe, celular, pronto, monta, envia, passo, cel, GENTE, MODELOS, volta }) => {
   const ov = m => m.locator('.ov'), relogio = async (D, m, iso) => { D.R.sim.agora = Date.parse(iso); await m.clock.setSystemTime(new Date(iso)); };
-  // Voltar do Android com a folha aberta: fecha a folha, a tela é a mesma e o próximo Voltar anda uma tela
-  const volta = async (m, onde) => { await ov(m).waitFor(); const r = await m.rota(), h1 = await m.locator('#c h1').innerText(), y = await m.evaluate(() => history.state && history.state.vacD); await m.evaluate(() => history.back()); await ov(m).waitFor({ state: 'detached' }); await new Promise(r => setTimeout(r, 120));
-    assert.deepEqual([await m.rota(), await m.locator('#c h1').innerText(), await m.evaluate(() => history.state && history.state.vacD)], [r, h1, y], onde + ': só a folha fecha'); };
   const muitos = n => ({ ...GENTE, gente: GENTE.gente.concat(Array.from({ length: n }, (_, k) => ({ id: 'X' + k, n: 'Pessoa Fictícia ' + String(k).padStart(3, '0'), t: '3', p: 'OPER' }))) });
   const trocaCat = (m, f) => m.evaluate(ids => { const o = JSON.parse(localStorage.getItem('linha.modelos')); o.rev++; o.geradoEm = '2026-12-23T13:00:00.000Z'; for (const i of o.cil.itens) if (ids.includes(i.id)) i.ativo = false; localStorage.setItem('linha.modelos', JSON.stringify(o)); }, f);
   return {
