@@ -8139,9 +8139,14 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
  ui:{sec:'inicio',q:'',sit:'ativos',imp:null,aud:{t:'',q:''}},
  async init(){try{const c=await Store.idb.get('cad');if(c&amp;&amp;!cadValida(c).length){this.base=cadFix(c);this.fonte='copia'}this.fq=vacFila('portal-cad');
-   const m=(await this.fq.minhas())||[],R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
-   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,ja=new Set(L.map(o=>o.id));this.fila=L.concat(this.fila.filter(o=>!ja.has(o.id)))/* o que entrou enquanto lia continua */;if(R.size)await this.persistFila()}catch(e){console.warn('cadFila',e)}
+   await this.recolher();
+   /* CAD-QUEDA-20S: o navegador caiu e reabriu antes de a aba antiga deixar de contar como aberta (20 s): recolhe de novo depois disso, uma vez. A de aba aberta continua com ela */
+   if(this.fq.vivas().length)setTimeout(async()=>{try{while(this.gravando)await sleep(200);if(await this.recolher()){await this.vincular();if(this.status==='salvo')this.status='pendente';this.recompute();this.render();this.gravar()}}catch(e){console.warn('cadFila',e)}},21000)}catch(e){console.warn('cadFila',e)}
   if(this.fila.length)this.status='pendente';this.recompute()},
+ /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram */
+ async recolher(){
+   const m=(await this.fq.minhas())||[],R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
+   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size)await this.persistFila();return novas.length},
  recompute(){let d=this.base?clone(this.base):null;
   for(const o of this.fila){o._erro=null;if(o.acao==='carga'){if(!d)d=cadFix(clone(o.doc));else o._erro='já existe um cadastro';continue}if(!d){o._erro='o cadastro não existe';continue}const r=aplicarOp(d,o,null);if(!r.ok)o._erro=r.motivo}
   this.D=d;this._probD=null},
@@ -8154,7 +8159,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const troca=v.dir!==dir;if(!troca&amp;&amp;this.fila.every(o=>o._pasta===v.origem))return;
   if(troca){v.origem='';v._recusouVincular=null;v._avisouOutrasFilas=false}v._pastaAbertura=v._pastaAbertura||dir;
   const antes=this.fila.map(o=>o.id).join();await vacVincularFila(v,dir);v.dir=dir;v.lastErr=v._semVinculo?VAC_SEM_VINCULO:'';
-  if(this.fila.map(o=>o.id).join()!==antes){this.conflitos=null;this.status=this.fila.length?'pendente':'salvo';this.recompute()}})},
+  if(this.fila.map(o=>o.id).join()!==antes){this.conflitos=null;if(Modal.owner==='conflito'){Modal.guard=null;Modal.close(true)}/* o conflito é da outra pasta: volta com ela */this.status=this.fila.length?'pendente':'salvo';this.recompute()}})},
  /* C1 · cada alteração do cadastro é um registro na fila durável do kit; esta aba só grava e apaga as dela (as de outra aba ficam) */
  persistFila(){if(Store.mode==='teste')return Promise.resolve();if(!this.fq)return Store.idb.set('cadFila',this.fila.map(o=>{const{_erro,...x}=o;return x}));
   /* CAD-FILA-RESERVA: fila que não coube no navegador vai para a reserva do kit, uma por alteração e com a aba dona; guardada de novo, a reserva desta aba sai */
@@ -70802,14 +70807,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.27",
-      "sha256": "aa5d8f976031184fdb047ce927916a0ffe422b688839332c71f8ce25df7199da",
-      "bytes": 1796857
+      "sha256": "6c63a77047b62c402ea9fc83827e3ad2cbb77ba4f791c708ac7925af9502bc69",
+      "bytes": 1797657
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "403beb48baf73428aa03f9c2ca18817590e192de3c846496d019e5176d8f63bf",
+  "enginesSha256": "7bb0e5b27e9d87185a3447086b4fe6dec68d5ae3b3ef771f9172a16af1ec932e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
