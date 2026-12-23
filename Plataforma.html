@@ -43625,10 +43625,12 @@ const AtMapa={
  raio(n){return Math.min(46,Math.max(14,12+6*Math.sqrt(Math.max(0,+n||0))))}
 };
 const MapaEnv={
- /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece */
+ /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece.
+    aprovadas: aditivo (Entrega 5b): ids das propostas de cadastro aprovadas (50 mais recentes), para o ADM limpar o rascunho; sem nenhuma, sem a chave */
  pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'),tem=new Set(E.map(e=>e.codigo)),L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String),niv:nivelDoPonto(p),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}));
+  const ap=(Store.data.cadPropostas||[]).filter(x=>x&amp;&amp;x.id!=null).sort((a,b)=>String(a.em||'').localeCompare(String(b.em||''))).slice(-50).map(x=>String(x.id));
   return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L,
-   arv:E.map(e=>{const p=arv.pai(e.codigo);return{c:e.codigo,n:String(e.nome).slice(0,80),...(p&amp;&amp;tem.has(p)?{p}:{})}})}},
+   arv:E.map(e=>{const p=arv.pai(e.codigo);return{c:e.codigo,n:String(e.nome).slice(0,80),...(p&amp;&amp;tem.has(p)?{p}:{})}}),...(ap.length?{aprovadas:ap}:{})}},
  async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
   try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
   catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
@@ -70473,8 +70475,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "392fc69b58268126bef3ea2fa5312de6b9064b2839e57ebaedbb4b88f3e5db37",
-      "bytes": 1706014
+      "sha256": "7bdd017a072f40464025a89b68e65a1c6c249fa782ceb41be2a32808980c5ac8",
+      "bytes": 1706361
     },
     {
       "id": "projetos",
@@ -70494,7 +70496,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "09f82ce7158e03fa57ace3a316670db1c1e00b1c1a8433aaf501543b3313d4b8",
+  "enginesSha256": "ad7a679a88b41ea4e69a77902a4a7074036e22eb34fd053fdcaee77af1798217",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
