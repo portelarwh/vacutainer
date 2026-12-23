@@ -1,7 +1,7 @@
 // Entrega 5b · Task 2: a proposta de cadastro do celular ADM (proposta.json + fotos) entra pela caixa 07 (Importações).
 // Demonstração, dados fictícios; as fotos são desenhadas em canvas no próprio teste. Prova: as fotos ficam no IndexedDB (nunca no
 // localStorage nem em base), "Abrir pasta" separa por proposta, a mesma linha completa o que faltava, recusas, cota cheia, simulador e Descartar.
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict');
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 const ok = m => console.log('ok ' + m);
 (async () => {
@@ -23,7 +23,8 @@ const ok = m => console.log('ok ' + m);
 
     const jpg = Buffer.from(await adm.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); g.fillStyle = '#2f6fe0'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#fff'; g.fillRect(20, 20, 90, 60); return c.toDataURL('image/jpeg', 0.7).split(',')[1]; }), 'base64');
     const png = Buffer.from(await adm.evaluate(() => { const c = document.createElement('canvas'); c.width = 16; c.height = 16; return c.toDataURL('image/png').split(',')[1]; }), 'base64');
-    const foto = (nome, eq, bytes = jpg.length) => ({ nome, eq, w: 320, h: 240, bytes, marcas: [], em: '2026-12-02T09:00:00.000Z' });
+    const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+    const foto = (nome, eq) => ({ nome, eq, w: 320, h: 240, bytes: jpg.length, sha256: sha(jpg), marcas: [], em: '2026-12-02T09:00:00.000Z' });
     const nomes = (dia = '20261202') => [`EQ01_Esteira_${dia}_01.jpg`, `EQ01_Esteira_${dia}_02.jpg`, `N1_Bomba_${dia}_01.jpg`];
     const prop = (id, fotos) => ({ a: 'linha-cadastro-proposta', v: 1, id, baseMapa: 'mapa-1', geradoEm: '2026-12-02T09:30:00.000Z', porId: 'ADM',
       mudancas: { posicoes: [{ eq: 'N1', para: { x: 10, y: 20 } }], novos: [{ prov: 'N1', nome: 'Bomba', pai: 'EQ01', em: '2026-12-02T09:00:00.000Z' }], fotos: fotos.map(n => foto(n, n.split('_')[0])) } });
@@ -111,7 +112,12 @@ const ok = m => console.log('ok ' + m);
     const conteudo = async (id, n) => Buffer.from(await adm.evaluate(async ([id, n]) => { const b = await vacCelArq.ler(id, n); return b ? [...new Uint8Array(await b.arrayBuffer())] : []; }, [id, n]));
     await abrir([arqJson(prop(H, nomes())), arqJpg(n0)]);
     assert.match(await abrir([arqJpg(n0, maior)]), /foto diferente da proposta[\s\S]*tamanho/);
-    assert.match(await abrir([arqJpg(n0, outra)]), /já há outra foto guardada com esse nome/);
+    assert.match(await abrir([arqJpg(n0, outra)]), /foto diferente da proposta[\s\S]*conteúdo/);
+    // mesmo nome, mesmo tamanho, nada guardado ainda: o SHA-256 da proposta recusa
+    assert.match(await abrir([arqJpg(nomes()[1], outra)]), /foto diferente da proposta[\s\S]*conteúdo/);
+    assert.deepEqual(await guardadas(H), [n0]);
+    // e a gravação em si nunca troca uma foto guardada
+    assert.match(await adm.evaluate(async ([id, n, b]) => { try { await vacCelArq.por(id, n, new Blob([new Uint8Array(b)])); return ''; } catch (e) { return e.message; } }, [H, n0, [...outra]]), /já há outra foto guardada com esse nome/);
     assert.ok((await conteudo(H, n0)).equals(jpg), 'a foto guardada não mudou');
     assert.match(await abrir([arqJpg(nomes()[1], maior)]), /foto diferente da proposta/);
     assert.deepEqual((await item(H)).faltam, nomes().slice(1));

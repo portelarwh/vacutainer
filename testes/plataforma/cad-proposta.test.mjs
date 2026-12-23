@@ -17,7 +17,7 @@ const boa = () => ({
   mudancas: {
     posicoes: [{ponto: 'pt1', de: {x: 0, y: 0}, para: {x: 100, y: 55.5}}, {eq: 'N1', para: {x: 10, y: 20}}],
     novos: [{prov: 'N1', nome: 'Esteira 2', pai: 'EQ10', em: '2026-12-23T10:01:00.000Z'}],
-    fotos: [{nome: 'N1_Esteira-2_20261223_01.jpg', eq: 'N1', w: 1280, h: 960, bytes: 1000, marcas: [], em: '2026-12-23T10:02:00.000Z'}],
+    fotos: [{nome: 'N1_Esteira-2_20261223_01.jpg', eq: 'N1', w: 1280, h: 960, bytes: 1000, sha256: 'a1'.repeat(32), marcas: [], em: '2026-12-23T10:02:00.000Z'}],
   },
 });
 const recusa = (muda, frase) => {
@@ -88,10 +88,12 @@ test('P1: equipamento novo incompleto ou repetido recusa', () => {
 test('P1: foto incompleta, repetida ou com nome de caminho recusa', () => {
   const F = 'Foto incompleta na proposta';
   recusa((P, m) => { m.fotos[0] = null; }, F);
-  for (const k of ['nome', 'eq', 'w', 'h', 'bytes', 'marcas', 'em']) recusa((P, m) => { delete m.fotos[0][k]; }, F);
+  for (const k of ['nome', 'eq', 'w', 'h', 'bytes', 'sha256', 'marcas', 'em']) recusa((P, m) => { delete m.fotos[0][k]; }, F);
   recusa((P, m) => { m.fotos[0].w = '1280'; }, F);
   recusa((P, m) => { m.fotos[0].bytes = 0; }, F);
   recusa((P, m) => { m.fotos[0].marcas = {}; }, F);
+  // SHA-256 do arquivo: 64 hexadecimais minúsculos.
+  for (const h of ['', 'A1'.repeat(32), 'a'.repeat(63), 'a'.repeat(65), 'g'.repeat(64), ' ' + 'a'.repeat(63), ['a'.repeat(64)], 5]) recusa((P, m) => { m.fotos[0].sha256 = h; }, F);
   for (const nome of ['../a.jpg', 'a/b.jpg', 'a\\b.jpg', 'a.png', 'x'.repeat(121) + '.jpg']) recusa((P, m) => { m.fotos[0].nome = nome; }, F);
   recusa((P, m) => { m.fotos.push({...m.fotos[0]}); }, 'Foto repetida: N1_Esteira-2_20261223_01.jpg');
 });
@@ -99,7 +101,7 @@ test('P1: foto incompleta, repetida ou com nome de caminho recusa', () => {
 test('P1: limites de 50 novos, 200 posições e 60 fotos', () => {
   const novo = i => ({prov: 'N' + i, nome: 'n' + i, pai: 'EQ10', em: 'x'});
   const pos = i => ({eq: 'EQ' + i, para: {x: 1, y: 1}});
-  const foto = i => ({nome: 'EQ10_f' + i + '.jpg', eq: 'EQ10', w: 1, h: 1, bytes: 1, marcas: [], em: 'x'});
+  const foto = i => ({nome: 'EQ10_f' + i + '.jpg', eq: 'EQ10', w: 1, h: 1, bytes: 1, sha256: '0'.repeat(64), marcas: [], em: 'x'});
   const P = boa();
   P.mudancas = {novos: varias(50, novo), posicoes: varias(200, pos), fotos: varias(60, foto)};
   api().valida(P);

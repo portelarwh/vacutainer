@@ -751,7 +751,7 @@ const vacCadProp = Object.freeze({
     }
     // O nome vira arquivo na pasta: sem separador de caminho.
     for(const f of M.fotos){
-      if(!obj(f)||typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||![f.eq,f.em].every(txt)||![f.w,f.h,f.bytes].every(pos)||!Array.isArray(f.marcas))nao('Foto incompleta na proposta');
+      if(!obj(f)||typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||![f.eq,f.em].every(txt)||![f.w,f.h,f.bytes].every(pos)||typeof f.sha256!=='string'||!/^[0-9a-f]{64}$/.test(f.sha256)||!Array.isArray(f.marcas))nao('Foto incompleta na proposta');
       if(nomes.has(f.nome))nao('Foto repetida: '+f.nome);
       if(!f.nome.startsWith(vacCadProp.limpaCod(f.eq)+'_'))nao('Nome da foto não bate com o equipamento: '+f.nome);
       nomes.add(f.nome);
@@ -1939,7 +1939,7 @@ const vacCelCaixa = {
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
   },
   tipoDe(x) { return x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : x.a === 'linha-cadastro-proposta' ? 'cd' : 'mm'; },
-  /* Guarda uma foto da proposta `id`: só JPEG, até 8 MB e listada. O item só conta a foto depois que o IndexedDB confirmou. */
+  /* Guarda uma foto da proposta `id`: só JPEG, até 8 MB, listada e com o tamanho e o SHA-256 da proposta. O item só conta a foto depois que o IndexedDB confirmou. */
   async foto(id, nome, blob) {
     const k = 'linha-cadastro-proposta:' + id, achar = c => c.itens.find(i => i.k === k);
     const it = achar(this.ler());
@@ -1947,7 +1947,10 @@ const vacCelCaixa = {
     if (blob.size > 8 * 1024 * 1024) throw new Error('foto com mais de 8 MB');
     const b = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
     if (b[0] !== 0xFF || b[1] !== 0xD8 || b[2] !== 0xFF) throw new Error('não é uma foto JPEG');
-    if (blob.size !== it.p.mudancas.fotos.find(f => f.nome === nome).bytes) throw new Error('foto diferente da proposta: o tamanho não bate. Envie o arquivo original do celular.');
+    const dita = it.p.mudancas.fotos.find(f => f.nome === nome), difere = o => new Error('foto diferente da proposta: o ' + o + ' não bate. Envie o arquivo original do celular.');
+    if (blob.size !== dita.bytes) throw difere('tamanho');   // filtro rápido, antes do SHA-256
+    const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('');
+    if (sha !== dita.sha256) throw difere('conteúdo');
     await vacCelArq.por(id, nome, blob);
     const c = this.ler(), x = achar(c);
     if (!x) { await vacCelArq.apagar(id); throw new Error('a proposta saiu da caixa'); }
@@ -70117,70 +70120,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.21",
-      "sha256": "dd3e5aca5543558a2d044c7a809dcba57980361a7b416e31532f620c96e71a63",
-      "bytes": 2799202
+      "sha256": "c61823837c3a4b74890a8378932fb4396415a042aeab7eec05fc0a04292dacc6",
+      "bytes": 2799608
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.15",
-      "sha256": "ac7842d35cd5ba9841b0c14900f04066d7708d6ea9b5915d79ef4126c4539e51",
-      "bytes": 1197457
+      "sha256": "5e8387d85791848b36d8dbb4fd18e489dcf5839219a18677358d3a325c599bf7",
+      "bytes": 1197863
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.7",
-      "sha256": "5ac143f4d4ed91f1684529f0a5c43c440f6f5085aed37054fdaa5be623f2f4fe",
-      "bytes": 1837058
+      "sha256": "42229ae4af6afc4ce8749da79956f165107902d81349499b7af5b8633a233c27",
+      "bytes": 1837464
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "66a1715e082d600e184650286b24d5d8c15580035c5b15873833dffaaf95b721",
-      "bytes": 1057676
+      "sha256": "b9d2df5fac22240dbfbc317e05f870dba3c18cf013ac0d55b504209855cf9eb5",
+      "bytes": 1058082
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "8021c8b0faf79b257009a50ff4fc0df224c8c434ccc77ab848e3eace8b011e6f",
-      "bytes": 971270
+      "sha256": "04653dffdcb6fd227853580fa4968d5c0869968ccab0b37fa973620fbbd67636",
+      "bytes": 971676
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.2",
-      "sha256": "854f28067186b0ecf4a99f5026c4dc049301455f97689ff299fcf1a2f012bc2f",
-      "bytes": 930590
+      "sha256": "fde6d10877ab5d0ee3cc935932f9b7067fa199c82cfd77b97eb205ef7d154df7",
+      "bytes": 930996
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "d21f5be1a00c63786bd1fe519706d67a3e0ef85da0ca87bc1c43c1883a8db093",
-      "bytes": 1678596
+      "sha256": "9b719247501d9bd0f8f98ad61cb45a926c783303a1298ee840b7e9361d3e8e7d",
+      "bytes": 1679002
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "72657c8aa2b370a41fe88f2b1b90f6b2ff9ea9e5b3bf709747f8f95c441cdcbb",
-      "bytes": 775472
+      "sha256": "ce4361617fb40d570ccb76d27aa5e9c85472282232616468a1fe6339370b23cf",
+      "bytes": 775878
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "af383a542e4aa35d9b792119daebb97f6acd50e0bf365a02d8918c6b0704baf4",
-      "bytes": 1778435
+      "sha256": "f0d81d42cc0e0da28b4fa8211508c9e30f9a27b57607fefbb7aa686ed29aaa10",
+      "bytes": 1778841
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c7b408ca5cc5053c853c59213da641d23b83a089f5c5c64955b2eb6c2502415c",
+  "enginesSha256": "c84e784afbd2410c3adc1f2303593d939d3326b9a0ea9d843a5fbea3d8afbac1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

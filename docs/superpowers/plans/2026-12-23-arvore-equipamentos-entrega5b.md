@@ -64,9 +64,10 @@ Testes com Playwright e `node --test`; receptor simulado em `testes/receptor-sim
    mudancas:{
     posicoes:[{ponto:'<id>', de:{x,y}, para:{x,y}} | {eq:'<COD>|N<k>', para:{x,y}}],
     novos:[{prov:'N<k>', nome, pai:'<COD>|N<k>', em}],
-    fotos:[{nome, eq:'<COD>|N<k>', w, h, bytes, marcas:[...], em}]}}
+    fotos:[{nome, eq:'<COD>|N<k>', w, h, bytes, sha256, marcas:[...], em}]}}
   ```
   - Coordenadas em % de 0 a 100.
+  - `sha256` de cada foto = SHA-256 do arquivo JPEG final (já com as marcas), em 64 hexadecimais minúsculos; obrigatório. `bytes` = tamanho desse mesmo arquivo.
   - Limites: `novos` ≤ 50, `posicoes` ≤ 200, `fotos` ≤ 60; `nome` ≤ 60.
   - `r4` = 4 caracteres base36 sorteados quando o rascunho nasce: o mesmo ADM reinstalando o app (contador volta a 1) não repete o `id`.
   - `N<k>` só vale dentro da mesma proposta. A chave global é `(id, prov)`.
@@ -195,7 +196,7 @@ Testes com Playwright e `node --test`; receptor simulado em `testes/receptor-sim
 
 **Interfaces:**
 - `vacCelArq.por(id,nome,blob)`, `ler(id,nome)`, `nomes(id)`, `apagar(id)` sobre o IndexedDB `vacCelArq`, com chave `<id>/<nome>`.
-- A foto só é aceita se for JPEG (bytes `FF D8 FF`), com até 8 MB, e se estiver listada na proposta.
+- A foto só é aceita se for JPEG (bytes `FF D8 FF`), com até 8 MB, se estiver listada na proposta e se o tamanho e o SHA-256 forem os declarados (`bytes`, `sha256`).
 - Item da caixa: `{k:'linha-cadastro-proposta:<id>', tipo:'cd', p, st, arq:{<nome>:bytes}, faltam:[nomes]}`.
 - `resumo` mostra "N novos · N posições · N fotos (faltam F)".
 - `Descartar` apaga também os arquivos do `vacCelArq`.
@@ -363,7 +364,7 @@ Testes com Playwright e `node --test`; receptor simulado em `testes/receptor-sim
 - **Foto:**
   - câmera ou galeria; redução (cópia mínima de `reduzirFoto`: 1280 px, JPEG, sem EXIF); editor de marcas com `VAC_MARCAS` (as mesmas ferramentas e cores);
   - "Concluir" grava `vacMarcas.compor`, ou seja, as marcas **na imagem**;
-  - o blob vai para o IndexedDB `linha-cadastro` e `fotos[]` ganha `{nome:vacCadProp.nomeFoto(...), eq, w, h, bytes, marcas, em}`;
+  - o blob vai para o IndexedDB `linha-cadastro` e `fotos[]` ganha `{nome:vacCadProp.nomeFoto(...), eq, w, h, bytes, sha256, marcas, em}` (`sha256` e `bytes` do blob final, por `crypto.subtle.digest('SHA-256')`);
   - `nomeFoto` é uma cópia mínima, com teste de igualdade contra comum/bases.
 - **Baixar ou compartilhar** (sempre, sem receptor): `proposta.json` mais as fotos, num `navigator.share({files})` só; sem Web Share, um download por arquivo. Nomes iguais aos da pasta do Drive.
 - **Enviar ao Drive:** só com `bkCap().cad`.
