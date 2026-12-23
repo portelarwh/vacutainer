@@ -3,6 +3,7 @@
 //    a guardada do IndexedDB, e um F5 a perdia sem aviso;
 // 2. a fila voltava fora da ordem (a nova vinha da reserva antes das guardadas) e o valor antigo vencia;
 // 3. a alteração feita na abertura, antes de a pasta ser identificada, perguntava "Vincular e gravar?"; Cancelar perguntava de novo a cada gravação.
+// r3: depois de Cancelar, escolher a mesma pasta falhava e nada gravava até o F5; handle cru × objeto de vacRaiz fazia perguntar; edição durante a comparação saía da fila.
 // Pasta fictícia (OPFS), dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const MOD = [['inic', 'Módulo Iniciativas / Ações'], ['equip', 'Módulo Equipamentos'], ['paradas', 'Módulo Paradas'], ['linha', 'Módulo Linha 360°']];
@@ -56,7 +57,42 @@ const recarregaEGrava = async (p, tit, antes = '') => {
         assert.equal(await f.evaluate(() => window.__nconf), 1, 'não perguntou uma vez');
         for (let i = 0; i < 2; i++) { await f.evaluate(() => Store.save()); await f.waitForFunction(() => !Store.saving, null, { timeout: 20000 }); }
         assert.equal(await f.evaluate(() => window.__nconf), 1, 'perguntou de novo depois de Cancelar');
-        assert.ok(await f.evaluate(() => Store.queue.some(o => o.qid === 'qorfa-r2c')), 'a alteração sem origem saiu da fila');
+        assert.ok(await f.evaluate(() => Store.queue.concat(Store.outrasFilas || []).some(o => o.qid === 'qorfa-r2c')), 'a alteração sem origem saiu da fila');
+      });
+      // FILA-INIT r3 (juiz da coordenação, 23/12/2026)
+      await caso('depois de Cancelar, escolher a mesma pasta lê a base e grava o resto; a sem origem continua guardada', async () => {
+        const f = quadro.atual;
+        const r = await f.evaluate(async () => { let erro = ''; try { await Store.usar(Store.dir.raiz || Store.dir); } catch (e) { erro = e.message; } return { erro, readErr: Store.readErr || '', nconf: window.__nconf }; });
+        assert.equal(r.erro, '', 'escolher a pasta falhou: ' + r.erro);
+        assert.equal(r.readErr, '', 'a base não foi lida');
+        assert.equal(r.nconf, 2, 'escolher a pasta de novo é ação da pessoa: devia perguntar outra vez');
+        const qid = await f.evaluate(() => { clearTimeout(Store.t); Store.commit({ k: '__depois_teste' }, { silencio: true }); return Store.queue.at(-1).qid; });
+        await f.evaluate(() => Store.save()); await f.waitForFunction(() => !Store.saving, null, { timeout: 20000 });
+        assert.equal(await f.evaluate(id => Store.queue.some(o => o.qid === id), qid), false, 'a alteração nova não foi gravada');
+        assert.equal(await f.evaluate(() => window.__nconf), 2, 'perguntou de novo ao gravar');
+        assert.ok(await f.evaluate(() => Store.queue.concat(Store.outrasFilas || []).some(o => o.qid === 'qorfa-r2c')), 'a alteração sem origem saiu da fila');
+        assert.ok((await naFilaDuravel(f, mod)).includes('qorfa-r2c'), 'a alteração sem origem saiu da fila durável');
+        await limpa(f, mod); await f.evaluate(() => { Store.outrasFilas = []; });
+      });
+      await caso('handle cru × objeto da pasta: a alteração da abertura não pergunta; edição durante a comparação não sai da fila', async () => {
+        const f = quadro.atual;
+        const r = await f.evaluate(async () => {
+          window.__nconf = 0; window.__cancela = false;
+          const cru = Store.dir.raiz || Store.dir, emb = vacRaiz(cru), op = (k, x) => Object.assign({ k, qid: k, id: k, _seq: Date.now() * 1000 }, x || {});
+          // a casca passa o handle cru; a abertura guardou o objeto de vacRaiz
+          const s1 = { queue: [op('__ab1', { _pasta: '', _abertura: vacAbertura })], outrasFilas: [], _pastaAbertura: emb, origem: Store.origem };
+          let e1 = ''; try { await vacVincularFila(s1, cru); } catch (e) { e1 = e.message; }
+          // uma edição entra na fila enquanto a pasta é comparada
+          // outro handle da mesma pasta (objeto diferente), como o que a abertura guarda
+          const raizO = await navigator.storage.getDirectory(); let outro = raizO; for (const n of await raizO.resolve(cru)) outro = await outro.getDirectoryHandle(n);
+          const s2 = { queue: [op('__ab2', { _pasta: '', _abertura: vacAbertura })], outrasFilas: [], _pastaAbertura: outro, origem: Store.origem };
+          const ise = FileSystemHandle.prototype.isSameEntry; FileSystemHandle.prototype.isSameEntry = async function (h) { s2.queue.push(op('__meio', { _pasta: Store.origem })); await new Promise(r => setTimeout(r, 50)); return ise.call(this, h); };
+          let e2 = ''; try { await vacVincularFila(s2, emb); } catch (e) { e2 = e.message; } finally { FileSystemHandle.prototype.isSameEntry = ise; }
+          return { e1, e2, nconf: window.__nconf, p1: s1.queue.map(o => o.k + ':' + !!o._pasta), q2: s2.queue.map(o => o.k) };
+        });
+        assert.equal(r.nconf, 0, 'perguntou "Vincular e gravar?": ' + JSON.stringify(r));
+        assert.deepEqual(r.p1, ['__ab1:true'], 'a alteração da abertura não foi vinculada: ' + JSON.stringify(r));
+        assert.deepEqual(r.q2, ['__ab2', '__meio'], 'a edição feita durante a comparação saiu da fila: ' + JSON.stringify(r));
       });
       assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     }, ['A']);
