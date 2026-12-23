@@ -1,6 +1,6 @@
 // PROD-REDESENHO-OUTROS, 2ª devolução do juiz (#385, 23/12/2026): o rascunho é da pessoa e da pasta que preencheram, volta marcado e
 // não some nem vira conflito quando a própria pessoa continua digitando depois de Salvar.
-//   12 trocar de pessoa (sair e entrar outra) com SQ, observação e hora extra preenchidas: a outra pessoa não vê nem grava o de A
+//   12 trocar de pessoa (sair e entrar outra) com SQ, observação e hora extra preenchidas: a outra pessoa não vê nem grava o de A; 12d outra pasta
 //   13 rascunho que volta tem a marca "Preenchido e não salvo" e Descartar (SQ e hora extra)
 //   14 digitar em SQ logo depois de clicar em Salvar (gravação lenta): o digitado fica, e o Salvar seguinte não acusa outra estação
 //   15 Concluir turno com SQ não salva: a confirmação diz o que será gravado; Voltar não grava nada
@@ -59,6 +59,13 @@ duas(async ({ A, B, erros, arquivo }) => {
     caso(v12 !== 'Nota de A dono' && n12 !== 'Nota de A dono', '12b observação digitada por A: depois da troca de pessoa não fica na tela nem é gravada pela outra (' + JSON.stringify({ v12, n0, n12 }) + ')');
     await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
   } else console.log('aviso: observação do turno indisponível; caso 12b não roda');
+  // 12d outra pasta (mesma pessoa, outra base) com SQ preenchida: a outra pasta não recebe; ao voltar, o rascunho não volta
+  await turno(A, t1.shiftId); await zeraSQ(A); await preenche(A, 'acidente', 'sim', 6, 'AC-PASTA-A'); await fora(A);
+  const r12d = await A.f.evaluate(async () => { const b = Store.S.backend, n0 = b.name, ler = () => { const x = document.querySelector('.sq-ocorrencias'); return x ? { refs: x.querySelector('[data-sq-refs="acidente"]').value, marca: /Preenchido e não salvo/.test(x.textContent) } : null; };
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    b.name = 'Outra pasta'; renderNow(); await new Promise(r => setTimeout(r, 300)); const r = { outra: ler(), aviso: [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ') };
+    b.name = n0; renderNow(); await new Promise(r => setTimeout(r, 300)); r.volta = ler(); return r; });
+  caso(r12d.outra && r12d.outra.refs !== 'AC-PASTA-A' && !r12d.outra.marca && /pasta mudou/.test(r12d.aviso) && r12d.volta && r12d.volta.refs !== 'AC-PASTA-A', '12d outra pasta com SQ preenchida: a outra base não recebe o preenchido, há aviso, e ele não volta (' + JSON.stringify(r12d) + ')');
   await lanc(A);
   const hx = await hxDe(A);
   if (hx) {
