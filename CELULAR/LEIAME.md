@@ -1,6 +1,6 @@
 # CELULAR · Linha no celular (Operação, Manutenção, Gestão e Checklist)
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
@@ -18,6 +18,16 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 6. **Zerar** limpa só o celular simulado e a caixa fictícia.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
+
+## Resultado do checklist do turno na plataforma (23/12/2026)
+
+A plataforma não lê o Drive. Para levar o resultado à Limpeza:
+
+1. No Drive, abra `Checklist/turno/` e baixe o `.json` do checklist (pode ser mais de um).
+2. Na plataforma, Linha 360° › Limpeza e organização › **Importar do celular**. Confira a prévia e toque em **Importar**.
+3. Pedidos de ação e OS aparecem na execução. **Criar ação** e **Pedir OS** abrem o formulário preenchido; só vale depois de gravar lá.
+
+Precisa de **Lançar / editar** na Linha 360°. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
 
 ## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
 

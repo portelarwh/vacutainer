@@ -1,8 +1,29 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-22
+Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · Linha 360° (23/12/2026)
+
+O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 360° › Limpeza e organização como execução montada, uma vez só.
+
+- **Como importar:** baixe do Drive os arquivos de `Checklist/turno/` e use **Importar do celular** (um ou vários; **Abrir JSON** também aceita). A prévia mostra dia, turno, quem concluiu, OK, NOK, NA, sem resposta e avisos. Nada grava antes de **Importar**. Arquivo inválido fica na lista com o motivo; os outros entram.
+- **Permissão:** Importar, Criar ação e Pedir OS pedem **Lançar / editar** na Linha 360°. Trocar uma execução já concluída aqui pede também **Fechar / reabrir**. Nos perfis padrão, Liderança e Supervisor não têm essas permissões na Linha 360°: veem a prévia e os pedidos, mas não importam. O ajuste é em Administração › Perfis.
+- **Entra concluída** só a que o celular concluiu e que passa nas regras da Limpeza. Encerrada com falta, aguardando conferência, com respostas diferentes sem decisão, sem quem concluiu ou com data impossível entra **em andamento**, com o motivo. Aberta ou cancelada não entra.
+- **É parcial:** conta por atividade e nunca cumpre N1, N2 ou N3. Dia e turno são os do documento. Turno fora do cadastro aparece como veio, com aviso.
+- **Executor e verificador:** executor é quem mais respondeu entre os conferidos por outra pessoa (empate pelo ID); verificador é quem mais o conferiu. Cada item guarda quem fez e quem conferiu, pelo ID. Quem respondeu sem estar em "Quem recebe" aparece normalmente. Pessoa que saiu do cadastro aparece pelo ID, "fora do cadastro".
+- **NOK corrigido** aparece como OK com **Era NOK** e a observação original.
+- **NOK fora das contas:** NOK de Center Line e de pergunta avulsa não somam no % OK nem no NOK. Aparecem na prévia, no histórico e na execução com o selo "N NOK fora das contas".
+- **Avulsas e respostas que chegaram depois** ficam em seção própria na tela, no CSV da execução e na folha, fora dos totais. A que chegou depois não muda o resultado.
+- **GMP-05:** é preenchida pela conferência. A prévia mostra os totais das regras do celular (`turno-regras`) e, à parte, "Verificação independente" com o nome de quem conferiu ou "pendente". Na execução, o item GMP-05 continua preenchido.
+- **Mesmo arquivo de novo:** "Já está na plataforma". Se outra estação importou antes, a tela diz que já estava. Arquivo mais novo mostra a diferença. Execução mudada aqui só é trocada com **Substituir pela do celular**; se ela mudar de novo depois da marcação, a caixa desmarca e avisa. Ponto, posto, anomalias e nº da OS ficam os da plataforma.
+- **Datas:** dia do turno mais de 7 dias no futuro gera aviso. Resposta ou conclusão fora do período entre o dia do turno e 45 dias depois também; a hora absurda e o tempo real ficam em branco.
+- **Pedidos de ação e OS:** abrem o formulário de Iniciativas ou de Equipamentos já preenchido. Nada nasce sem gravar lá. Criado, aparece o vínculo e não é oferecido de novo. Pedido com mais de 365 dias não oferece criar: a OS ou ação fechada pode ter saído da lista publicada; confira na página dela.
+- **Fotos:** só a referência. O arquivo fica no Drive, em `Checklist/turno/<id>`.
+- **Base:** campos aditivos na execução (`origemCelular`, `origemRev`, `origemSel`, `importadoEm`, `importadoPorId`, `avulsas`, `atrasadas`, `faltas`, `pedidos`, `avisosCelular`) e por item (`porId`, `em`, `confId`, `confEm`, `tambemIds`, `resId`, `resEm`, `eraNok`, `nokObs`, `fotos`, `semFoto`, `vCel`; no Center Line, também `valorCel`). `schemaVersion`, fórmulas e níveis não mudam.
+- **Limites:** a mesma `rev` do documento conta como igual, então pedido novo precisa subir a `rev`. Quem mantém a versão da plataforma não recebe as respostas atrasadas do arquivo novo. Plataforma anterior a esta entrega que mude um valor de Center Line apaga quem respondeu, a avaliação e o valor do celular daquele parâmetro (o resto fica): atualize todos os computadores juntos.
+- **Testes:** `chk-converter`, `chk-importar` e `chk-ressalvas`.
 
 ## GEL-DIGITA e WASTE-DIGITA · O que está sendo digitado não se perde nem é gravado pela metade · plataforma 3.2.171, Gel 3.0.5, Waste 3.1.10 (22/12/2026)
 
