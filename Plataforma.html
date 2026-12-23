@@ -3372,7 +3372,7 @@ window.vacPagina = (() => {
   /* 15/11/2026 · voltar para um módulo já aberto, na mesma aba e no mesmo período: a tela que já estava desenhada aparece na hora e a
      atualização (o mesmo redesenho de antes, com os mesmos dados) roda logo depois da pintura, em vez de segurar a troca de módulo.
      Aba, período ou endereço diferentes continuam sendo aplicados na hora. */
-  let irUlt = '', irT = 0, irProx = '';
+  let irUlt = '', irT = 0, irProx = '', abaPosta = '';
   /* INIC-NOVA-3X e EQUIP-NOVAOS-3X (23/12/2026): a rota que abre um formulário de criar (#nova= em Iniciativas, #novaOS= em Equipamentos)
      chegava 3 vezes na abertura do módulo (entrada do módulo, que lê o endereço; a ponte da casca quando o módulo fica pronto; o quadro da
      casca com a aba e o período) e uma 4ª quando a pasta conecta. Cada vez abria um formulário igual, e criar num deles deixava os outros
@@ -3384,6 +3384,9 @@ window.vacPagina = (() => {
   function irAba(aba, hash, contexto, opcoes) {
     clearTimeout(irT); irProx = '';
     const chave = JSON.stringify([aba || '', contexto || null]), religou = !!(opcoes &amp;&amp; opcoes.religou);
+    /* CASCA-ABA-RELIGA (23/12/2026): a página aparece antes de a casca saber que a pasta conectou. Só a conexão mudou e o módulo já saiu da
+       aba que a casca pôs (atalho interno, "Ver todas"): fica na aba em que está, redesenhada, como já fica no período escolhido nele */
+    if (religou &amp;&amp; !hash &amp;&amp; aba &amp;&amp; abaPosta &amp;&amp; abaAtual() &amp;&amp; abaAtual() !== abaPosta) { irUlt = chave; const posta = abaPosta; try { return irAgora(abaAtual(), '', contexto, true, true); } finally { abaPosta = posta; } }
     if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irProx = religou ? '' : aba; irT = setTimeout(() => { irProx = ''; try { irAgora(aba, hash, contexto, religou); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
     irUlt = hash ? '' : chave; return irAgora(aba, hash, contexto, false, religou);
   }
@@ -3546,7 +3549,7 @@ window.vacPagina = (() => {
         if (typeof rota === 'function') rota();
         if (typeof hashTry === 'function') hashTry();
       }
-      if (LINK_FIXO.test(hash) || ROTA_FORM.test(h)) return;
+      if (LINK_FIXO.test(hash) || ROTA_FORM.test(h)) { abaPosta = abaAtual(); return; }
       if (hash.startsWith('#aba=')) aba = decodeURIComponent(hash.slice(5).split('&amp;')[0]);
     }
     if (!aba) return;
@@ -3569,7 +3572,7 @@ window.vacPagina = (() => {
       case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { if (typeof VIEWS === 'undefined' || VIEWS[aba]) App.tab = aba; App.render(); } break;   /* NAV-05: aba inexistente não quebra a tela */
       case 'projetos': show(aba); break;
       default: ir(aba);
-    } } finally { if (volta) volta(); }
+    } } finally { if (volta) volta(); abaPosta = abaAtual(); }
   }
   function abas() {
     let lista;
@@ -6542,7 +6545,8 @@ const NOVIDADES=[
  {v:'3.2.194',d:'2026-12-23',itens:[
   ['correção','Administração: se o arquivo do cadastro sair da pasta ou ficar vazio, quem edita o assunto Sistema consegue recriar o cadastro ou restaurar um backup pela tela, mesmo depois de a plataforma reler a pasta. Nada mais é gravado até o cadastro voltar.'],
   ['melhoria','Cadastro fora da pasta: a tela diz quem pode recriar e por que você não pode. A entrada leva direto à Administração quem pode.'],
-  ['melhoria','Cadastro fora da pasta: se Recriar falhar, o botão continua na tela e a página tenta de novo em até 1 minuto. Se o arquivo voltar antes, nada é gravado por cima. Depois de recarregar a página, a tela ensina a devolver o arquivo pelo backup.']]},
+  ['melhoria','Cadastro fora da pasta: se Recriar falhar, o botão continua na tela e a página tenta de novo em até 1 minuto. Se o arquivo voltar antes, nada é gravado por cima. Depois de recarregar a página, a tela ensina a devolver o arquivo pelo backup.'],
+  ['correção','Todas as páginas: abrir outra aba por um atalho da própria página enquanto a pasta conecta não volta mais para a primeira aba.']]},
  {v:'3.2.193',d:'2026-12-23',itens:[
   ['correção','Waste: Salvar sem mexer num comentário ou numa ação não grava por cima do que outra estação mudou depois que você abriu. Antes gravava o texto antigo por cima.'],
   ['correção','Waste: se a pessoa da sessão troca enquanto uma gravação espera a pasta (por exemplo, Reabrir mês), nada é gravado e o aviso diz isso. Antes a gravação saía com o nome de quem estava logado no fim.'],
@@ -70276,70 +70280,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.23",
-      "sha256": "b701d1c46452c98044aab009f05e8401f65f8b690359577fa321380b507d5ee0",
-      "bytes": 2810450
+      "sha256": "c68a06c540500ef7a7dda7e989c35298d13889541edebea924e84a67c23e3d84",
+      "bytes": 2811024
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.16",
-      "sha256": "5f55cc2aefb872c4318d25a82aa366bfa0c45f73b6f99357f93641e27b6fb4ec",
-      "bytes": 1199278
+      "sha256": "57b0d1885b4ff29b0d36bcb85173ec0d3483fbf4383f4b3ad5b3c93f49b4f6fd",
+      "bytes": 1199852
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.8",
-      "sha256": "30b28ff6d1a990e84d38ec951c3b442584162a7a4642128d09b9e3a771541c15",
-      "bytes": 1831279
+      "sha256": "3ec1c065f59d3fab4bf0f9319aaf8d9ff4e6d9247944a93cc4bc74ef4d097b4e",
+      "bytes": 1831853
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.2",
-      "sha256": "ef9902f067c440eb6402eeb19cbfc02f80a1556fa576980dcb5d946024286bca",
-      "bytes": 1052344
+      "sha256": "8fed55ee222f3dd11a2a2e3181daa2352e3a689a1b8cb408361075b9106c37fe",
+      "bytes": 1052918
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "9579ba00312ef258d522ff4988027869f0d3996bd58305b7fa61d8ef87e63828",
-      "bytes": 964057
+      "sha256": "e9f49aee98fc959b222670eeb085b42660617655fdfd8b8aca1bf3dcc76691a9",
+      "bytes": 964631
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.2",
-      "sha256": "03c7c1761536a2374d1cea6f7b412ffeca1956e812dbb156bd287415625073df",
-      "bytes": 923377
+      "sha256": "e64b94fcf54d69ab0f1924384fb49c1f670d7f3ae19e93d3e0250520636208b1",
+      "bytes": 923951
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.1",
-      "sha256": "e95cf575d893a70fd70f6785c7419e7551c84ac1cb890e075ef88362d1748bec",
-      "bytes": 1671226
+      "sha256": "b72c75955adad7ce58f7adbdf8f1605a6baa8db406dba01923aed30d0de815cc",
+      "bytes": 1671800
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8b53283855f542b7408e96f598a0f9d66d3888aded0fc4b0a5e22271c0d72cdf",
-      "bytes": 768259
+      "sha256": "479404fb973673f170f92159bbe75a56e29ff64efb27d1bf15799ff1aa0e846f",
+      "bytes": 768833
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.24",
-      "sha256": "f14dabf21dc0f9290b1b7b3a4f68a21d9e5f041fd448a5dff383b987adcbb3f8",
-      "bytes": 1776893
+      "sha256": "5b31feb57aa6db83f0b64aef5679055bd78d4ac293431873593fdfffafcc05ca",
+      "bytes": 1777618
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "35cea6420542ff1dc6855d1a99a4c5c3ab079d1169bf1cacb31b1169b56cba9d",
+  "enginesSha256": "73cd10a29a2dc2e0c562f0f38655220a652a574740ccd839151eaf4d55c936e9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
