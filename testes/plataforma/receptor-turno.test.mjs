@@ -280,3 +280,10 @@ test('seis celulares, 100 rodadas intercaladas com falhas e confirmações perdi
   const D = R.doc(); assert.ok(feitas.length > 200); assert.equal(D.respostas.length, feitas.length); assert.deepEqual(D.respostas.map(x => [x.id, x.porId]).sort(), feitas.slice().sort()); assert.equal(D.rev, 1 + feitas.length);
   for (const c of cel) { assert.equal(c.rev, D.rev); assert.equal(c.vi.size, feitas.length, 'quem lê só o que mudou termina com tudo'); }
 });
+
+test('cota de propriedades esgotada: a ação chk* responde com a versão; as antigas respondem como na v6', () => {
+  const props = { TOKEN: 'grava', PASTA_ID: 'x', get COTA() { throw new Error('cota do dia'); } }, novo = receptor(props), v6 = receptor(props, { fonte: readFileSync(new URL('../amostras/receptor-v6.gs', import.meta.url), 'utf8') });
+  assert.deepEqual(novo.post({ token: 'grava', acao: 'chkLista', chk: {} }), { ok: false, erro: 'Error: cota do dia', v: 7 });
+  for (const p of [{ token: 'grava', acao: 'listar' }, { token: 'grava', nome: 'a.json', conteudo: '{}' }]) assert.deepEqual(novo.post(p), { ok: false, erro: 'Error: cota do dia' });
+  assert.equal(v6.get().v, 6);
+});

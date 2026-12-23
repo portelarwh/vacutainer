@@ -66173,7 +66173,8 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!j||typeof j!=='object'||!(j.ok===true||j.erro))return{ok:false,erro:'resposta',tentar:true};
    /* toda resposta chk* da v7 traz v, menos config; sem v é um receptor anterior, que não conhece a ação: esquece o que se sabia dele e segura a fila */
    if(!(+j.v>=7)&amp;&amp;!['config','token'].includes(j.erro)){try{localStorage.removeItem('linha.bk.cap')}catch(e){}return{ok:false,erro:'receptor',tentar:true}}
-   return j},
+   /* erro fora da lista de códigos é uma exceção do Apps Script (cota, serviço fora): nada foi gravado */
+   return j.ok===true||/^[a-z][a-z-]*$/.test(j.erro)?j:{ok:false,erro:'falha',tentar:true,detalhe:String(j.erro)}},
   /* o receptor sabe checklist? Sem sinal vale o que já se sabia dele. forca=false aceita a consulta guardada */
   async capaz(forca=true){const nao=e=>this.nao(e);if(!REG)return nao('regras');if(!bkAtivo())return nao('desligado');
    const s=lerLS('linha.bk.cap',null)||{},sabe=s.url===bkCfg().url&amp;&amp;s.chk===true,sim={ok:true,motivo:''};
@@ -66212,8 +66213,9 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
   reduzir(f,max=1280,q=.7){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image(),ruim=()=>{URL.revokeObjectURL(u);no(this.falha('foto-ilegivel'))};
    im.onerror=ruim;im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas'),g=c.getContext('2d');if(!(k>0))return ruim();
     c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);b?ok(b):ruim()},'image/jpeg',q)};im.src=u})},
-  async foto(id,fotoId,blob){const eu=PERF.eu();if(!eu)throw this.falha('sem-pessoa');if(!/^[A-Za-z0-9][\w.-]{0,59}$/.test(String(fotoId||'')))throw this.falha('invalido');if(!(blob instanceof Blob))throw this.falha('foto-ilegivel');const b=await this.reduzir(blob);
-   await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(String(fotoId)));if(x&amp;&amp;x.est==='fila')throw this.falha('foto-repetida');S('fotos').put({id:String(fotoId),chk:String(id),porId:String(eu.id),em:new Date().toISOString(),seq:Date.now(),blob:b,est:'fila',tent:0,erro:''})});
+  async foto(id,fotoId,blob){const eu=PERF.eu();if(!eu)throw this.falha('sem-pessoa');if(!/^[A-Za-z0-9][\w.-]{0,59}$/.test(String(fotoId||'')))throw this.falha('invalido');if(!(blob instanceof Blob))throw this.falha('foto-ilegivel');const b=await this.reduzir(blob),h=bkHash(await blobB64(b));
+   /* a mesma imagem no mesmo checklist já está guardada: volta o código, sem repetir */
+   await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(String(fotoId)));if(x&amp;&amp;x.est==='fila'){if(x.chk===String(id)&amp;&amp;x.h===h)return;throw this.falha('foto-repetida')}S('fotos').put({id:String(fotoId),chk:String(id),porId:String(eu.id),em:new Date().toISOString(),seq:Date.now(),blob:b,h,est:'fila',tent:0,erro:''})});
    this.persistir();this.mudou(id);this.esvaziar();return String(fotoId)},
   /* a foto deste celular ou a do Drive; null = ainda não chegou */
   async verFoto(id,fotoId){const f=await this.tx('readonly',(S,q)=>q(S('fotos').get(fotoId))).catch(()=>null);if(f)return f.blob;const j=await this.pede('chkFoto',{id,fotoId,ler:true},null,90000);
@@ -66230,32 +66232,40 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(!L.length&amp;&amp;!fotos.length&amp;&amp;!cad&amp;&amp;!orfaos.size)return R;
    if(navigator.onLine===false)return{...R,erro:'rede'};const c=await this.capaz(false);if(!c.ok)return{...R,erro:c.erro};
    const para=e=>{if(e)R.erro=e;return this.PARA.includes(e)};
-   if(cad&amp;&amp;para(await this.publicar(cad,ap)))return R;
+   if(cad){const e=await this.publicar(cad,ap);if(para(e))return R;
+    /* publicado (ou recusado de vez): a edição que esperava o cadastro tem mais uma tentativa. Falha passageira não gasta a tentativa */
+    if(!this.RETEM.includes(e))await this.tx('readwrite',S=>{for(const x of L)if(x.erro==='sem-cadastro')S('fila').put({...x,republicou:true})})}
    /* um grupo por checklist e um por foto. Quem falhou menos vai antes, para o que está preso não ser sempre o primeiro; no empate, resposta antes de foto */
-   const grupos=[...[...new Set(L.map(x=>x.chk))].map(id=>{const M=L.filter(x=>x.chk===id);return{tent:M[0].tent,vai:()=>this.mandarChk(id,M,R)}}),...fotos.map(f=>({tent:f.tent,vai:()=>this.mandarFoto(f,ap,R)}))].sort((a,b)=>a.tent-b.tent);
+   const grupos=[...[...new Set(L.map(x=>x.chk))].map(id=>{const M=L.filter(x=>x.chk===id);return{tent:M[0].tent,vai:()=>this.mandarChk(id,M,R,cad)}}),...fotos.map(f=>({tent:f.tent,vai:()=>this.mandarFoto(f,ap,R)}))].sort((a,b)=>a.tent-b.tent);
    let seguidas=0;for(const g of grupos){const e=await g.vai();if(para(e))return R;seguidas=this.LENTO.includes(e)?seguidas+1:0;if(seguidas>1)return R}
    for(const x of L)orfaos.delete(x.chk);for(const id of orfaos)await this.baixar(id).catch(()=>{});
    return R},
   /* os eventos de um checklist, na ordem, até acabar ou falhar; volta o erro que segurou */
-  async mandarChk(id,M,R){let i=0,erro='';
+  async mandarChk(id,M,R,cad){let i=0,erro='';
    while(i<M.length&amp;&amp;!erro){let k=i+1;if(M[i].ev.acao==='responder')while(k<M.length&amp;&amp;k-i<this.LOTE&amp;&amp;M[k].ev.acao==='responder')k++;
-    const r=await this.mandar(id,M.slice(i,k));R.feitos+=r.feitos;if(r.cadastro)R.cadastro=true;erro=r.erro;i=k;if(r.mudou)this.avisar(id)}
+    const r=await this.mandar(id,M.slice(i,k));R.feitos+=r.feitos;if(r.cadastro&amp;&amp;!cad)R.cadastro=true;erro=r.erro;i=k;if(r.mudou)this.avisar(id)}
    if(!this.PARA.includes(erro)&amp;&amp;!this.LENTO.includes(erro))await this.baixar(id).catch(()=>{});   /* também depois de recusa: a cópia deste celular pode estar velha */
    return erro},
   async mandarFoto(f,ap,R){const j=await this.post('chkFoto',{id:f.chk,fotoId:f.id,b64:await blobB64(f.blob)},f.porId,ap&amp;&amp;ap.id,90000),ok=j.ok===true&amp;&amp;j.fotoId===f.id,erro=ok?'':j.ok?'resposta':j.erro,fica=!ok&amp;&amp;(j.tentar||this.RETEM.includes(erro));
    if(ok)R.feitos++;
-   const mudou=await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(f.id));if(!x||x.seq!==f.seq)return false;if(ok)S('fotos').delete(f.id);else S('fotos').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado'});return ok||x.erro!==erro}).catch(()=>false);
+   const mudou=await this.tx('readwrite',async(S,q)=>{const x=await q(S('fotos').get(f.id));if(!x||x.seq!==f.seq)return false;if(ok)S('fotos').delete(f.id);else S('fotos').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado'});return await this.marcarAusente(S,q,f.chk,erro)||ok||x.erro!==erro}).catch(()=>false);
    if(mudou)this.avisar(f.chk);return fica?erro:''},
   /* desde quando o checklist não está no Drive; falha sem resposta não muda o que se sabia */
-  tropeco(x,erro){return{erro,tent:x.tent+1,ausenteDesde:erro==='ausente'?x.ausenteDesde||new Date().toISOString():this.PARA.includes(erro)||this.LENTO.includes(erro)?x.ausenteDesde||'':''}},
+  tropeco(x,erro){return{erro,tent:x.tent+1,ausenteDesde:erro==='ausente'?x.ausenteDesde||new Date().toISOString():this.semSaber(erro)?x.ausenteDesde||'':''}},
+  semSaber(e){return this.PARA.includes(e)||this.LENTO.includes(e)||e==='falha'},
+  /* o checklist sumiu do Drive (ou apareceu): vale para tudo o que é dele na fila, não só para o que foi tentado */
+  async marcarAusente(S,q,chk,erro){if(this.semSaber(erro))return false;const T=[];for(const s of['fila','fotos'])for(const x of await q(S(s).getAll()))if(x.chk===chk&amp;&amp;x.est==='fila')T.push([s,x]);
+   const desde=erro==='ausente'?T.map(([,x])=>x.ausenteDesde).filter(Boolean).sort()[0]||new Date().toISOString():'';let mudou=false;
+   for(const[s,x]of T)if((x.ausenteDesde||'')!==desde){S(s).put({...x,ausenteDesde:desde,erro:desde?'ausente':x.erro==='ausente'?'':x.erro});mudou=true}return mudou},
   podeDescartar(x){return x.est==='fila'&amp;&amp;x.erro==='ausente'&amp;&amp;!!x.ausenteDesde&amp;&amp;Date.now()-Date.parse(x.ausenteDesde)>=this.DIA},
   /* um lote de respostas ou um evento só. Cada evento é julgado pelo próprio resultado; sem resultado com o mesmo id, continua na fila */
   async mandar(id,M){const acao=M[0].ev.acao,lote=acao==='responder',ev=M.map(x=>x.ev),j=await this.post(this.ACAO[acao],lote?{id,eventos:ev}:{id,evento:ev[0]},ev[0].porId,ev[0].aparelho),
     res=new Map((lote?Array.isArray(j.resultados)?j.resultados:[]:j.resultado?[j.resultado]:[]).map(r=>[r.id,r])),geral=!res.size&amp;&amp;!j.ok&amp;&amp;!j.tentar&amp;&amp;['invalido','grande'].includes(j.erro),O={feitos:0,erro:'',mudou:false,cadastro:false};
    try{await this.tx('readwrite',async(S,q)=>{for(const m of M){const x=await q(S('fila').get(m.id)),r=res.get(m.id)||(geral?{ok:false,erro:j.erro,campo:j.campo}:null);if(!x)continue;
      if(r&amp;&amp;r.ok===true&amp;&amp;j.ok===true){S('fila').put({...x,est:'confirmado',rev:+j.rev||0,erro:'',ausenteDesde:''});O.feitos++;O.mudou=true;continue}
-     const erro=r?r.ok?'resposta':String(r.erro||'resposta'):j.ok?'resposta':j.erro,publica=erro==='sem-cadastro'&amp;&amp;GD.adm()&amp;&amp;!x.republicou,fica=!r||r.tentar||publica||this.RETEM.includes(erro);
-     if(publica)O.cadastro=true;if(fica)O.erro=O.erro||erro;if(!fica||x.erro!==erro)O.mudou=true;S('fila').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado',...(publica?{republicou:true}:{}),...(fica?{}:{resultado:r,recusadoEm:new Date().toISOString()})})}})}
+     const erro=r?r.ok?'resposta':String(r.erro||'resposta'):j.ok?'resposta':j.erro,publica=erro==='sem-cadastro'&amp;&amp;GD.adm()&amp;&amp;!!this.cad()&amp;&amp;!x.republicou,fica=!r||r.tentar||publica||this.RETEM.includes(erro);
+     if(publica)O.cadastro=true;if(fica)O.erro=O.erro||erro;if(!fica||x.erro!==erro)O.mudou=true;S('fila').put({...x,...this.tropeco(x,erro),est:fica?'fila':'recusado',...(fica?{}:{resultado:r,recusadoEm:new Date().toISOString()})})}
+    if(await this.marcarAusente(S,q,id,O.erro))O.mudou=true})}
    catch(e){return{feitos:0,erro:'armazenamento',mudou:false}}   /* sem espaço: nada saiu da fila e o reenvio é repetido no Drive; as fotos seguem e liberam espaço */
    if(O.cadastro)this.esquecerCad();return O},
 
