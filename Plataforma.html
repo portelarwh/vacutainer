@@ -3247,11 +3247,19 @@ window.vacPagina = (() => {
      atualização (o mesmo redesenho de antes, com os mesmos dados) roda logo depois da pintura, em vez de segurar a troca de módulo.
      Aba, período ou endereço diferentes continuam sendo aplicados na hora. */
   let irUlt = '', irT = 0, irProx = '';
+  /* INIC-NOVA-3X e EQUIP-NOVAOS-3X (23/12/2026): a rota que abre um formulário de criar (#nova= em Iniciativas, #novaOS= em Equipamentos)
+     chegava 3 vezes na abertura do módulo (entrada do módulo, que lê o endereço; a ponte da casca quando o módulo fica pronto; o quadro da
+     casca com a aba e o período) e uma 4ª quando a pasta conecta. Cada vez abria um formulário igual, e criar num deles deixava os outros
+     prontos para criar de novo. Agora ela é entregue uma vez por pedido: o endereço com que o módulo abriu já foi lido pela entrada, e
+     a reposição só porque a pasta conectou não a repete. Um pedido novo (outro clique no link, voltar ao módulo) entrega de novo. */
+  const ROTA_FORM = /^#(?:nova|novaOS)=/;
+  const normHash = (h) => { h = String(h || ''); if (h &amp;&amp; h[0] !== '#') h = '#' + h; try { return decodeURIComponent(h); } catch (e) { return h; } };
+  let irBoot = normHash(location.hash);
   function irAba(aba, hash, contexto, opcoes) {
     clearTimeout(irT); irProx = '';
     const chave = JSON.stringify([aba || '', contexto || null]), religou = !!(opcoes &amp;&amp; opcoes.religou);
     if (!hash &amp;&amp; aba &amp;&amp; chave === irUlt) { irProx = religou ? '' : aba; irT = setTimeout(() => { irProx = ''; try { irAgora(aba, hash, contexto, religou); } catch (e) { console.warn('vacPagina.ir', e); } }, 40); return; }
-    irUlt = hash ? '' : chave; return irAgora(aba, hash, contexto);
+    irUlt = hash ? '' : chave; return irAgora(aba, hash, contexto, false, religou);
   }
   /* NAV-04-B (22/12/2026): só o período da casca mudou (outro período escolhido ou a virada do dia), com a mesma aba e o mesmo endereço:
      o módulo recebe o período sem ser reposicionado. A aba que ele abriu sozinho (atalho, "Ver todas") continua na tela e é redesenhada,
@@ -3307,17 +3315,21 @@ window.vacPagina = (() => {
   /* PROD-ABRE (juiz, 22/12/2026) · repetido = a pasta voltou e a casca chama de novo com a mesma aba e o mesmo período (só a reconexão
      automática): o período que a pessoa escolheu dentro da página fica; só o turno ainda não encontrado (base não lida) é aplicado.
      Clique da pessoa (mesma aba, mesmo período, volta de outro módulo) aplica o período da casca, e o Lançamento volta para o dia dela. */
-  function irAgora(aba, hash, contexto, repetido) {
+  function irAgora(aba, hash, contexto, repetido, religou) {
     /* NAV-04-B: a mesma aba reposta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação) só recebe o período */
     if (contexto &amp;&amp; !hash &amp;&amp; aba &amp;&amp; aba === abaAtual() &amp;&amp; document.hasFocus() &amp;&amp; ocupado()) return repetido ? undefined : periodo(contexto);   /* reconexão com campo em uso: nada muda */
     if (contexto) { periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0; }   /* o período que chega com a aba é o mais novo; o pendente, mais velho, não volta depois */
     if (hash) {
-      location.hash = hash;
-      if (typeof cadRota === 'function') cadRota();
-      if (typeof applyHash === 'function') { applyHash(); renderNow(); }
-      if (typeof rota === 'function') rota();
-      if (typeof hashTry === 'function') hashTry();
-      if (LINK_FIXO.test(hash)) return;
+      const h = normHash(hash), entregue = ROTA_FORM.test(h) &amp;&amp; (religou || h === irBoot);
+      if (contexto) irBoot = '';   /* o quadro da casca (com o período) é a última repetição da abertura */
+      if (!entregue) {
+        location.hash = hash;
+        if (typeof cadRota === 'function') cadRota();
+        if (typeof applyHash === 'function') { applyHash(); renderNow(); }
+        if (typeof rota === 'function') rota();
+        if (typeof hashTry === 'function') hashTry();
+      }
+      if (LINK_FIXO.test(hash) || ROTA_FORM.test(h)) return;
       if (hash.startsWith('#aba=')) aba = decodeURIComponent(hash.slice(5).split('&amp;')[0]);
     }
     if (!aba) return;
@@ -39718,7 +39730,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.9.0",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.9.1",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -40340,7 +40352,7 @@ function render(){$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,
  ligar();if(window.eqNovaOS)window.eqNovaOS()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
- bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});bg.querySelector('[data-ok]').onclick=()=>{if(acao(bg)!==false)fecha()};aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
+ bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});let indo=false;bg.querySelector('[data-ok]').onclick=()=>{if(indo||!bg.isConnected)return;indo=true;try{if(acao(bg)!==false)fecha()}finally{indo=false}};   /* INIC-NOVA-3X: clique duplo não grava duas vezes */aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
 const optEq=sel=>eqs().map(e=>`<option value="${esc(e.codigo)}"${e.codigo===sel?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('');
 const novoId=p=>{const d=new Date(),q=n=>String(n).padStart(2,'0');return`${p}-${d.getFullYear()}${q(d.getMonth()+1)}${q(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`};
 /* OS nova ou edição. p: dados iniciais (de #novaOS= vindo do Paradas ou de uma anomalia) */
@@ -40806,7 +40818,7 @@ table.t tr.on td{background:var(--accent-soft)}
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"3.0.0",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
+const PAGE={id:"inic",titulo:"Iniciativas / Ações · KAS · OSM · 5S",tituloCurto:"Iniciativas / Ações",subtitulo:"Ações (Planner) · KAS · OSM · 5S",versao:"3.0.1",baseFile:"iniciativas-base.json",backupDir:"00. Backups/Iniciativas",estado:"atualizacao",estadoNota:"Primeira versão: Ações (Planner) e KAS. OSM e 5S chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -41390,7 +41402,7 @@ function mudaStatus(a,para,motivo){if(a.status===para)return;const f={status:par
  Store.commit({k:'campos',ac:a.id,f,ev:{tipo:'status',de:a.status,para,motivo:motivo||''}});toast(`${a.titulo}: ${stNome(para)}`)}
 function janela({titulo,corpo,ok='Gravar',aoAbrir,acao}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
- bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});bg.querySelector('[data-ok]').onclick=()=>{if(acao(bg)!==false)fecha()};aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
+ bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});let indo=false;bg.querySelector('[data-ok]').onclick=()=>{if(indo||!bg.isConnected)return;indo=true;try{if(acao(bg)!==false)fecha()}finally{indo=false}};   /* INIC-NOVA-3X: clique duplo não grava duas vezes */aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
 const dlPessoas=()=>`<datalist id="dlP">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
 function transferir(a){janela({titulo:'Transferir ação',corpo:`${dlPessoas()}<div class="fgrid"><label class="w2">Novo responsável<input id="trR" list="dlP" value=""></label><label class="wf">Motivo (opcional)<input id="trM"></label></div><p class="small muted">Hoje com ${esc(a.responsavel||'ninguém')}. O tempo com cada pessoa fica no histórico.</p>`,
  acao:bg=>{const P=vacPessoa.deTexto($('#trR',bg).value),r=P.nome;if((!r&amp;&amp;!a.responsavel)||vacPessoa.mesma(a.responsavelId,a.responsavel,P.id,r))return;Store.commit({k:'campos',ac:a.id,f:{responsavel:r,responsavelId:P.id},ev:{tipo:'responsável',de:nomeResp(a),deId:vacPessoa.id(a.responsavel,a.responsavelId),para:r,paraId:P.id,motivo:$('#trM',bg).value.trim()}});toast(r?'Transferida para '+r:'Ação ficou sem responsável')}})}
@@ -68807,70 +68819,70 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.19",
-      "sha256": "6c4a7911fdf877a7fb2d1ea939d61688d8efed5a4f09781cecf16fbe9d9ab7b0",
-      "bytes": 2724694
+      "sha256": "96ee1789b4a8d033a881b78517370eb13249d6552d79b59372b7882dc71c0542",
+      "bytes": 2725923
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.13",
-      "sha256": "7a4396a2f86fc4cc5d2680af72ce7ec6a43e38f2dd81d5856cf3e37d89f0e372",
-      "bytes": 1158961
+      "sha256": "a80aea6e1921d701e2f80ffd23603d65c54d0bec335eb68a621fc812d42c1ff2",
+      "bytes": 1160190
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.6",
-      "sha256": "3a3ca36047f215602731fe03c4722406b703ce1636ac46002b6945a3c4460244",
-      "bytes": 1800843
+      "sha256": "40093dc56f452b20447607653852110d514ea155fcc3387406ef709f8c679b24",
+      "bytes": 1802072
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.0",
-      "sha256": "5322d61aa4d69792bf6dcf533dcd727ba60e7c8af3672ddd3564d8110e255ee0",
-      "bytes": 1021392
+      "sha256": "353c80d754888bdb4400b5b6eeb8d1b1ec232263c47cfdd968a5c60a8c651a1e",
+      "bytes": 1022621
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.9.0",
-      "sha256": "1c13d85acc526f3130d398e712d60010ed308cc182d0e4927adc85448f05889e",
-      "bytes": 922707
+      "version": "3.9.1",
+      "sha256": "68121e514976697291196aad06d798e1afdd601fccb30e2c3c990f47b4582c18",
+      "bytes": 924074
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
-      "version": "3.0.0",
-      "sha256": "4a84e6a84aa08e64049db9640e01206324b28557163348b0634e06466704e2fa",
-      "bytes": 894033
+      "version": "3.0.1",
+      "sha256": "f5a530e92a936f6ebd0816026c86b0dad9d6029fe15738e9f0e34b8299e03dcd",
+      "bytes": 895400
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.16.0",
-      "sha256": "cee20c596aab43460fe3293108aebf798408042ff7112111d2b0613a06319724",
-      "bytes": 1607997
+      "sha256": "3009c2e170497d1473dd9fcbe8db670ca3410b23322e587b1abd8a33be342544",
+      "bytes": 1609226
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "db6f0c706532858369f6ab7a4dfedefcf033bf952cd3b7cf997cce50a1d9d894",
-      "bytes": 739488
+      "sha256": "ea5c62b0a3f0cf110e3f3b7f678c12b2dc8dd110e8337401dd2c3734337132ef",
+      "bytes": 740717
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.20",
-      "sha256": "6f7afa648a321eaaca7cd6c700ada2aabae08cc3207ef65a35f18bda2f23fa0f",
-      "bytes": 1705512
+      "sha256": "54a98b75404d9792f363cd2523364cb6f75cb25adde2066e568061c75331f8e4",
+      "bytes": 1706741
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "54c47c5baf09fd0a33baca552efeccd2b97688ea771af621088b60219eec04d7",
+  "enginesSha256": "4d48cb76b7ef305baf109a7dec15a4e323d1d5913c748f819458e0af9d31530e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -68941,7 +68953,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.19","perdas":"3.1.13","gel":"3.0.6","paradas":"3.1.0","equip":"3.9.0","inic":"3.0.0","linha":"3.16.0","projetos":"3.0.0","portal":"3.0.20"};
+const VERSOES = {"oee":"3.1.19","perdas":"3.1.13","gel":"3.0.6","paradas":"3.1.0","equip":"3.9.1","inic":"3.0.1","linha":"3.16.0","projetos":"3.0.0","portal":"3.0.20"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
