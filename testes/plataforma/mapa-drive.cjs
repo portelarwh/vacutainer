@@ -4,6 +4,8 @@
 //  A1. ADM aplica o mapa → fica em linha.mapa e Atualizar publica Gestao/mapa.json com mp.h no índice;  A2. outro celular baixa o mesmo mapa;
 //  A3. mapa mais antigo e mapa sem pontos são recusados;  A4. mapa novo no ADM é publicado de novo e o leitor troca;
 //  A5. planta: baixa uma vez, não repete com a mesma data, baixa de novo com data nova, offline devolve a guardada, sem arquivo devolve null.
+// Entrega 5a da árvore: A8. arv, pol e niv passam pelo ADM, pelo Drive e pelo leitor;  A9. mapa sem arv continua aceito e sem a chave arv;
+//  A10. arv, pol e niv sujos são cortados ou descartados, sem mexer no resto do ponto.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process');
 const { chromium, devices } = require('playwright');
@@ -110,6 +112,43 @@ const svg = cor => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 50
     await A.p.fill('#bkT', LE); await A.p.click('#bkTesta'); await A.p.waitForFunction(() => /Pontos do mapa/.test(document.querySelector('#bkMsg').textContent));
     m7 = await msgBk(); assert.match(m7, /token de LEITURA/); assert.match(m7, /✅ Planta/);
     ok('A7 Testar conexão: receptor, token (gravação, só leitura ou recusado), planta e pontos do mapa, uma linha para cada');
+
+    // A8 · árvore, contorno e nível: do QR/arquivo no ADM até o leitor, pelo Drive
+    const arv = [{ c: 'EQ01', n: 'Máquina fictícia' }, { c: 'EQ02', n: 'Conjunto fictício', p: 'EQ01' }];
+    const comArv = (id, em) => { const m = mapa(id, em, { arv }); m.pontos[0] = { ...m.pontos[0], niv: 2, pol: '10,10 30,10 30,40' }; m.pontos[1] = { ...m.pontos[1], niv: 1 }; return m; };
+    const confere = (g, id, onde) => { assert.equal(g.id, id, onde); assert.deepEqual(g.arv, arv, onde + ': arv');
+      assert.deepEqual(g.pontos.map(p => p.niv), [2, 1], onde + ': niv'); assert.equal(g.pontos[0].pol, '10,10 30,10 30,40', onde + ': pol'); assert.equal('pol' in g.pontos[1], false, onde + ': sem contorno, sem pol'); };
+    const publicaEbaixa = async () => { await A.p.evaluate(() => VAC_GESTAO.atualizar()); await L.p.evaluate(() => VAC_GESTAO.atualizar()); };
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), comArv('m3', '2026-12-18T10:00:00Z'));
+    confere(await lerMapa(A.p), 'm3', 'ADM'); await publicaEbaixa();
+    confere(R.json('Gestao/mapa.json'), 'm3', 'Drive'); confere(await lerMapa(L.p), 'm3', 'leitor');
+    ok('A8 arv, pol e niv ficam no ADM, vão em Gestao/mapa.json e chegam ao leitor');
+
+    // A9 · mapa no formato antigo (sem arv): aceito, sem a chave; o seguinte com arv substitui
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), mapa('m4', '2026-12-19T10:00:00Z')); await publicaEbaixa();
+    for (const [onde, g] of [['ADM', await lerMapa(A.p)], ['Drive', R.json('Gestao/mapa.json')], ['leitor', await lerMapa(L.p)]]) { assert.equal(g.id, 'm4', onde); assert.equal('arv' in g, false, onde + ': sem a chave arv'); }
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), mapa('m4b', '2026-12-19T11:00:00Z', { arv: 'não é lista' })); assert.equal('arv' in await lerMapa(A.p), false, 'arv que não é lista fica ausente');
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), comArv('m5', '2026-12-20T10:00:00Z')); await publicaEbaixa();
+    confere(await lerMapa(A.p), 'm5', 'ADM'); confere(await lerMapa(L.p), 'm5', 'leitor');
+    ok('A9 mapa sem arv continua aceito e sem a chave; o mapa mais novo com arv substitui no ADM e no leitor');
+
+    // A10 · arquivo editado à mão
+    const longo = 'x'.repeat(500), sujo = mapa('m6', '2026-12-21T10:00:00Z'), base2 = sujo.pontos;
+    sujo.arv = [null, 'texto', { n: 'sem código' }, { c: '', n: 'vazio' }, { c: 'C'.repeat(60), n: longo, p: 'P'.repeat(60) }, { c: 'EQ09', n: 'é o próprio pai', p: 'EQ09' }, { c: 7, p: 8 },
+      ...Array.from({ length: 2500 }, (_, i) => ({ c: 'F' + i, n: 'Fictício ' + i }))];
+    const tri = '1,1 2,1 2,2', pols = ['10,10 20,20', '10,10 NaN,20 30,30', '10,10 20, 30,30', Array(201).fill('5,5').join(' '), 12345, '-5,10 120,10 50,200', Array(200).fill('5,5').join(' '), tri];
+    const nivs = [0, 'x', 10, 2.5, undefined, 9, '3', 1];
+    sujo.pontos = pols.map((pol, i) => ({ ...base2[i % 2], id: 'p' + i, pol, niv: nivs[i] }));
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), sujo);
+    const g6 = await lerMapa(A.p);
+    assert.equal(g6.arv.length, 2000, 'arv cortada em 2000');
+    assert.deepEqual(g6.arv[0], { c: 'C'.repeat(40), n: 'x'.repeat(80), p: 'P'.repeat(40) }, 'textos cortados');
+    assert.deepEqual(g6.arv[1], { c: 'EQ09', n: 'é o próprio pai' }, 'p igual a c sai');
+    assert.deepEqual(g6.arv[2], { c: '7', n: '', p: '8' }, 'código sempre texto');
+    assert.deepEqual(g6.pontos.map(p => p.niv), [1, 1, 1, 1, 1, 9, 3, 1]);
+    assert.deepEqual(g6.pontos.map(p => p.pol), [undefined, undefined, undefined, undefined, undefined, '0,10 100,10 50,100', Array(200).fill('5,5').join(' '), tri]);
+    assert.deepEqual(g6.pontos.map(({ id, niv, pol, ...p }) => p), pols.map((_, i) => { const { id, ...p } = gA.pontos[i % 2]; delete p.niv; return p; }), 'o resto do ponto é o de A1');
+    ok('A10 arv, pol e niv sujos são cortados ou descartados; os pontos continuam iguais');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');

@@ -66809,11 +66809,11 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(o&amp;&amp;o.a==='linha-gestao')return GES.receber(o);
    /* 2.30.0 · MAPA-01: pontos da planta e equipamentos de cada um (Linha 360°); o ADM publica em Gestao/mapa.json e os outros baixam */
    if(o&amp;&amp;o.a==='linha-mapa'){
-    const{vb,pontos:pts}=mapaLimpo(o);
+    const L=mapaLimpo(o),{vb,pontos:pts}=L;
     if(!pts.length||!(vb[0]>0&amp;&amp;vb[1]>0)||!o.id)throw Error('Mapa inválido: sem pontos com posição ou sem a medida da planta.');
     const atual=lerLS('linha.mapa',null);
     if(atual?.geradoEm&amp;&amp;!(Date.parse(o.geradoEm)>=Date.parse(atual.geradoEm)))throw Error('Este mapa é anterior ao que já está no aparelho ou não tem data válida. Nada foi trocado.');
-    localStorage.setItem('linha.mapa',JSON.stringify({a:'linha-mapa',v:1,id:String(o.id),geradoEm:String(o.geradoEm||''),vb:[vb[0],vb[1]],pontos:pts}));
+    localStorage.setItem('linha.mapa',JSON.stringify(L));
     if(GD.adm())ls.set('linha.gestao.mpPend','1');
     return['Mapa da planta ('+pts.length+' pontos)']}
    /* Checklist e formulários (fase 1): pacote oficial da plataforma; o ADM publica em Gestao/modelos.json e os outros baixam */
@@ -66906,8 +66906,13 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     período; as fotos ficam no celular de origem. Quem recebe junta pelo ID, sem duplicar. Nada sai do celular sozinho. */
  const lerLS=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
  /* CEL-01 (consultoria QA, 20/12/2026): o mapa da planta passa pela mesma limpeza venha do QR ou do Drive (x e y números de 0 a 100, textos cortados) */
- function mapaLimpo(o){const vb=Array.isArray(o&amp;&amp;o.vb)?o.vb.map(Number):[],pontos=(Array.isArray(o&amp;&amp;o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30)}));
-  return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos}}
+ function mapaLimpo(o){const vb=Array.isArray(o&amp;&amp;o.vb)?o.vb.map(Number):[],pontos=(Array.isArray(o&amp;&amp;o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30),niv:Number.isInteger(+p.niv)&amp;&amp;+p.niv>=1&amp;&amp;+p.niv<=9?+p.niv:1,...mapaPol(p.pol)}));
+  /* árvore (Entrega 5a): sem lista no pacote, fica sem a chave ("não chegou" é diferente de "nenhum equipamento") */
+  const txt=(v,n)=>String(v==null?'':v).slice(0,n),arv=Array.isArray(o&amp;&amp;o.arv)?o.arv.map(e=>{const c=txt(e&amp;&amp;e.c,40),p=txt(e&amp;&amp;e.p,40);return{c,n:txt(e&amp;&amp;e.n,80),...(p&amp;&amp;p!==c?{p}:{})}}).filter(e=>e.c).slice(0,2000):null;
+  return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos,...(arv?{arv}:{})}}
+/* contorno do ponto: 3 a 200 pares x,y, cada número preso a 0–100; qualquer outra coisa, sem pol */
+function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q=>q.split(',').map(n=>n.trim()?+n:NaN));
+  return v.length>=3&amp;&amp;v.length<=200&amp;&amp;v.every(q=>q.length===2&amp;&amp;q.every(Number.isFinite))?{pol:v.map(q=>q.map(n=>Math.max(0,Math.min(100,n))).join(',')).join(' ')}:{}}
  const p2=n=>String(n).padStart(2,'0'),hojeISO=(d=new Date())=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
  const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
  const diaAt=a=>diaLocal(a.ini||a.criadoEm||'');
