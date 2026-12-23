@@ -1893,6 +1893,26 @@ const vacQR = {
    Não grava base nenhuma: a gravação é da página dona (Produção e Equipamentos), com a prévia, a trava, o backup e a auditoria dela
    (contrato 1). Item gravado fica marcado com quem e quando; o mesmo item recebido de novo com conteúdo diferente volta a pendente. A
    demonstração usa uma caixa separada. */
+/* Entrega 5b · as fotos da proposta de cadastro (linha-cadastro-proposta) ficam no IndexedDB deste navegador, chave '<id>/<nome>', até a
+   aprovação: nunca no localStorage nem em base. A demonstração usa um banco separado, como a caixa. */
+const vacCelArq = {
+  nome() { return 'vacCelArq' + (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo ? '.demo' : ''); },
+  async op(modo, fn) {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open(this.nome(), 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    try {
+      return await new Promise((ok, no) => {
+        const t = db.transaction('f', modo), falha = () => no(t.error || new Error('Não consegui usar as fotos guardadas neste navegador.'));
+        t.onabort = t.onerror = falha;
+        const r = fn(t.objectStore('f')); t.oncomplete = () => ok(r &amp;&amp; r.result);
+      });
+    } finally { db.close(); }
+  },
+  faixa(id) { return IDBKeyRange.bound(id + '/', id + '/\uffff'); },
+  async por(id, nome, blob) { await this.op('readwrite', s => s.put(blob, id + '/' + nome)); },
+  async ler(id, nome) { return (await this.op('readonly', s => s.get(id + '/' + nome))) || null; },
+  async nomes(id) { return (await this.op('readonly', s => s.getAllKeys(this.faixa(id)))).map(k => k.slice(id.length + 1)); },
+  async apagar(id) { await this.op('readwrite', s => s.delete(this.faixa(id))); }
+};
 const vacCelCaixa = {
   K: 'vac.celCaixa',
   chave() { return this.K + (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo ? '.demo' : ''); },
@@ -1905,10 +1925,31 @@ const vacCelCaixa = {
     if ((P.a === 'meu-turno' || P.a === 'manutencao') &amp;&amp; P.id) return [P];
     if (P.a === 'rotina' &amp;&amp; P.id &amp;&amp; Array.isArray(P.l)) return [P];
     if (P.a === 'linha-modelos-proposta') { if (!P.id || !Number.isInteger(P.base) || !Array.isArray(P.mudancas)) throw new Error('A proposta de modelos veio incompleta. Envie de novo do celular.'); return [P]; }
+    if (P.a === 'linha-cadastro-proposta') { vacCadProp.valida(P); return [P]; }
     if (P.a === 'linha-modelos') throw new Error('Este QR é o pacote oficial de modelos que vai da plataforma para o celular, não a proposta do celular.');
     if (P.a === 'linha-dados') throw new Error('Este QR é a Transmissão entre celulares. No celular, use o menu › Enviar para a plataforma.');
     if (P.a === 'linha-cadastro' || P.a === 'linha-dia') throw new Error('Este QR é o cadastro (ou o dia) que vai da plataforma para o celular, não o envio do celular.');
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
+  },
+  tipoDe(x) { return x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : x.a === 'linha-cadastro-proposta' ? 'cd' : 'mm'; },
+  // Fotos já guardadas (arq: nome → bytes) e as que faltam. Proposta trocada: só continua valendo a foto listada com o mesmo tamanho.
+  fotosDe(P, antes) {
+    const velhas = new Map(((antes &amp;&amp; antes.p.mudancas.fotos) || []).map(f => [f.nome, f.bytes])), arq = {}, faltam = [];
+    for (const f of P.mudancas.fotos) if (antes &amp;&amp; antes.arq &amp;&amp; Object.hasOwn(antes.arq, f.nome) &amp;&amp; velhas.get(f.nome) === f.bytes) arq[f.nome] = antes.arq[f.nome]; else faltam.push(f.nome);
+    return { arq, faltam };
+  },
+  /* Guarda uma foto da proposta `id`: só JPEG, até 8 MB e listada. O item só conta a foto depois que o IndexedDB confirmou. */
+  async foto(id, nome, blob) {
+    const k = 'linha-cadastro-proposta:' + id, achar = c => c.itens.find(i => i.k === k);
+    const it = achar(this.ler());
+    if (!it || !it.p.mudancas.fotos.some(f => f.nome === nome)) throw new Error('foto fora da proposta: ' + nome);
+    if (blob.size > 8 * 1024 * 1024) throw new Error('foto com mais de 8 MB');
+    const b = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+    if (b[0] !== 0xFF || b[1] !== 0xD8 || b[2] !== 0xFF) throw new Error('não é uma foto JPEG');
+    await vacCelArq.por(id, nome, blob);
+    const c = this.ler(), x = achar(c);
+    if (!x) { await vacCelArq.apagar(id); throw new Error('a proposta saiu da caixa'); }
+    x.arq = { ...x.arq, [nome]: blob.size }; x.faltam = x.p.mudancas.fotos.map(f => f.nome).filter(n => !Object.hasOwn(x.arq, n)); this.gravar(c);
   },
   // Identidade da revisão sem metadados do transporte ou do cadastro.
   conteudo(P){
@@ -1916,10 +1957,10 @@ const vacCelCaixa = {
     return JSON.stringify(dados,(_,v)=>v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
   },
   receber(P) {
-    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
+    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0, cd: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
     for (const x of L) {
-      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : 'mm', quem = tp === 'mt' ? x.op : tp === 'md' ? x.porId : x.tec; r[tp]++;
-      if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente' }); r.novos++; }
+      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = this.tipoDe(x), quem = tp === 'mt' ? x.op : tp === 'md' || tp === 'cd' ? x.porId : x.tec; r[tp]++;
+      if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente', ...(tp === 'cd' ? this.fotosDe(x) : {}) }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
       else {
         const anterior=c.itens[i].p,tempo=v=>Date.parse(v.editadoEm||v.alt?.em||'')||0;
@@ -1936,7 +1977,7 @@ const vacCelCaixa = {
           if(!c.avisos.some(y=>y.k===ka)){c.avisos.push({k:ka,tipo:'conflito',item:k,tp,d:String(x.d||String(x.ini||'').slice(0,10)),t:String(x.t||''),c:String(x.c||''),op:String(quem||''),enviadoEm:String(x.editadoEm||x.alt?.em||''),naCaixa:String(anterior.editadoEm||anterior.alt?.em||''),recebidoEm:agora,visto:false});r.conflitos++}
           continue;
         }
-        c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false, val: null }; r.atualizados++; }
+        c.itens[i] = { ...c.itens[i], p: x, recebidoEm: agora, de: quem || de, st: 'pendente', erros: null, altVisto: false, val: null, ...(tp === 'cd' ? this.fotosDe(x, c.itens[i]) : {}) }; r.atualizados++; }
     }
     /* Operação 1.4: turno que o celular apagou (ou corrigiu) depois de enviado. Só um aviso para a pessoa conferir os apontamentos manualmente:
        nada é apagado nem alterado em base nenhuma. */
@@ -1972,11 +2013,14 @@ const vacCelCaixa = {
   /* depois de gravar: quem (ID do cadastro e nome atual) e quando */
   gravado(k, ok, erros, ref) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
     this.marcar(k, erros &amp;&amp; erros.length ? 'erro' : 'gravado', { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: ok || 0, erros: erros &amp;&amp; erros.length ? erros : null, ref: ref || null }); },
-  remover(k) { const c = this.ler(); c.itens = c.itens.filter(i => i.k !== k); this.gravar(c); },
+  remover(k) { const c = this.ler(), it = c.itens.find(i => i.k === k); c.itens = c.itens.filter(i => i.k !== k); this.gravar(c); return this.apagarFotos([it]); },
+  // As fotos saem junto com o item de cadastro que saiu da caixa.
+  apagarFotos(itens) { return Promise.all(itens.filter(i => i &amp;&amp; i.tipo === 'cd').map(i => vacCelArq.apagar(i.p.id))); },
   /* resumo curto de um item, para as listas */
   resumo(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
     if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
     if (i.tipo === 'md') { const M = Array.isArray(P.mudancas) ? P.mudancas : [], nm = typeof vacPessoa !== 'undefined' &amp;&amp; P.porId ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · modelos', oque: M.length + ' mudança(s) · feita sobre a versão ' + P.base, quem: nm || P.porId || '—' }; }
+    if (i.tipo === 'cd') { const M = P.mudancas, nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · cadastro', oque: M.novos.length + ' novos · ' + M.posicoes.length + ' posições · ' + M.fotos.length + ' fotos (faltam ' + (i.faltam || M.fotos).length + ')', quem: nm || P.porId }; }
     if (i.tipo === 'rt') { const L = (P.l || []).filter(x => x &amp;&amp; x.min > 0), t = L.reduce((s, x) => s + (+x.min || 0), 0), hm = Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); return { quando: br(P.d) + ' · rotina', oque: L.length + ' ação(ões) · ' + hm + (P.fechada ? '' : ' · dia aberto'), quem: P.tec || '—' }; }
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + (P.osm ? ' · OSM ' + P.osm : '') + ' · ' + (P.porte === 'rapido' ? '⚡ rápido' + (P.acao ? ' · ' + P.acao : '') : (P.mfn || 'sem modo de falha')) + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
   ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
@@ -1990,7 +2034,7 @@ vacCelCaixa.sim = {
   receber(P) {
     const L = vacCelCaixa.itens(P), c = this.ler(), agora = new Date().toISOString();
     for (const x of L) {
-      const k = x.a + ':' + x.id, tipo = x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : 'mm', item = { k, tipo, p: x, recebidoEm: agora, ficticio: true };
+      const k = x.a + ':' + x.id, tipo = vacCelCaixa.tipoDe(x), item = { k, tipo, p: x, recebidoEm: agora, ficticio: true };
       const i = c.itens.findIndex(y => y.k === k); if (i < 0) c.itens.push(item); else c.itens[i] = item;
     }
     try { localStorage.setItem(this.K, JSON.stringify(c)); } catch (e) { throw new Error('Não consegui guardar na caixa do simulador (memória cheia?).'); }
@@ -6089,7 +6133,8 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  m.innerHTML=`<div class="card" id="impCel"><p class="small" style="margin:0 0 6px"><a href="#importacao" id="icVolta">‹ Todas as importações</a></p>
   <h3>07 · Importação via celular ${ib('Importação via celular','No celular (app Linha): menu › Enviar para a plataforma › Gerar QR. Vão juntos os turnos fechados da Operação e os atendimentos da Manutenção ainda não enviados (os dois, se a mesma pessoa fez os dois, por exemplo nas férias). Aqui, leia o QR pela webcam ou abra o arquivo que o celular compartilhou. O que chega fica na caixa de entrada deste navegador; cada página grava a sua parte, com a prévia, a trava, o backup e a auditoria dela. Depois, no celular, toque em "A plataforma leu tudo".')}</h3>
   <p class="small muted">Celular: <b>menu › Enviar para a plataforma</b>. Aqui: leia o QR ou abra o arquivo. Depois grave cada parte na página dona.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="b p" id="icLer">Ler QR pela webcam</button><label class="b" style="cursor:pointer">Abrir arquivos do celular (.json, vários de uma vez)<input type="file" id="icArq" accept=".json,application/json" multiple hidden></label></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="b p" id="icLer">Ler QR pela webcam</button><label class="b" style="cursor:pointer">Abrir arquivos do celular (.json e fotos .jpg)<input type="file" id="icArq" accept=".json,.jpg,.jpeg,application/json,image/jpeg" multiple hidden></label><label class="b" style="cursor:pointer">Abrir pasta<input type="file" id="icPasta" webkitdirectory multiple hidden></label></div>
+  <p class="small muted">Cadastro de campo: abra o <b>proposta.json</b> junto com as fotos, ou a pasta da proposta.</p>
   <div id="icCam" hidden><video id="icV" playsinline muted style="width:100%;max-width:520px;max-height:360px;background:#000;border-radius:8px"></video><p id="icSt" class="small muted" role="status">Ligando a câmera…</p><button class="b sm" id="icPara">Parar a câmera</button></div>
   <div id="icRes">${ImpCel.msg}</div></div>
  ${AV.length?`<div class="note w" id="icAvisos" style="margin-bottom:10px"><b>Verificar manualmente (${AV.length})</b> ${ib('Verificar manualmente','O celular avisa quando um turno que já tinha sido enviado foi apagado ou corrigido depois. A plataforma não apaga nem altera nada por conta própria: abra a Produção, confira os apontamentos desse turno e, se precisar, corrija à mão. Depois toque em Já conferi.')}<ul class="pl" style="margin:6px 0 0">${AV.map(a=>`<li data-icav="${esc(a.k)}"><span class="t"><b>${esc(br(a.d))} · ${a.tp==='mm'?'atendimento':a.tp==='rt'?'rotina':'turno '+esc(a.t||'—')}</b>${a.op?' · '+esc(a.op):''}<br><span class="small">${a.tipo==='conflito'?'Chegou uma <b>versão mais antiga</b>'+(a.enviadoEm?' ('+esc(fmtDT(a.enviadoEm))+')':'')+', diferente da que já está na caixa'+(a.naCaixa?' ('+esc(fmtDT(a.naCaixa))+')':'')+'. A caixa manteve a mais nova e o resto do envio entrou. Confira no celular de origem.':a.tipo==='apagado'?'Foi <b>apagado no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Os apontamentos dele continuam na plataforma: confira se ainda valem.':'Foi <b>corrigido no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Confira os apontamentos do turno na Produção antes de gravar de novo.'}</span></span><button class="b sm" data-icvisto="${esc(a.k)}">Já conferi</button></li>`).join('')}</ul></div>`:''}
@@ -6102,13 +6147,13 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
    <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div>
    <div class="note" style="flex:1;min-width:260px" id="icModelos"><b>Checklist e formulários › Linha 360°</b><br><span class="small">${pd} proposta(s) de modelos pendente(s). O ADM do celular edita perguntas, categorias, Center Line e modelos de formulário; a aprovação é na Linha 360° (cada mudança é revisada; nada sobrescreve o que mudou aqui).</span><p style="margin:8px 0 0">${vai('linha',pd,'Aprovar na Linha 360°')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="Tirar da caixa (não muda nada nas páginas)">Remover</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="${i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>${(()=>{const SL=C.sim.lista();if(!SL.length)return'';   /* 3.2.130 · SIM-LIN-01: itens do simulador do Linha, sem gravar */
    return`<div class="card" id="icSim"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Simulador · fictício</h3><span class="pill none">${SL.length} item(ns)</span><span style="flex:1"></span><button class="b sm" id="icSimLimpar">Limpar simulador</button></div>
    <p class="small muted">Itens do simulador. Não gravam nas bases. Vêm do celular simulado em Administração › Apps de celular.</p>
-   <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
+   <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
- const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
+ const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}. Agora grave na Produção e em Equipamentos.${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
   const caixa=C.ler(),limite=Date.now()-30*864e5;
   const itens=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
@@ -6124,7 +6169,7 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
     const atual=C.ler(),copia=JSON.parse(texto),remover=new Set([...copia.itens,...copia.avisos].map(x=>JSON.stringify(x)));
     atual.itens=atual.itens.filter(x=>!remover.has(JSON.stringify(x)));
     atual.avisos=(atual.avisos||[]).filter(x=>!remover.has(JSON.stringify(x)));
-    C.gravar(atual);ImpCel.msg='';App.render()
+    C.gravar(atual);C.apagarFotos(itens).catch(()=>{});ImpCel.msg='';App.render()
    }catch(err){mostra(esc(err.message),' w')}
   }
  };
@@ -6134,13 +6179,30 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   const obs=new MutationObserver(()=>{if(!document.body.contains(box)){p();obs.disconnect()}});obs.observe(document.body,{childList:true,subtree:true});ImpCel.parar=()=>{p();obs.disconnect();ImpCel.parar=()=>{}}};
  $('#icPara').onclick=()=>{ImpCel.parar();$('#icCam').hidden=true};
  /* 3.2.47 · vários arquivos de uma vez (os .json que chegam pelo WhatsApp): cada um entra na caixa; os que falham ficam listados com o nome do arquivo, sem perder os que deram certo */
- $('#icArq').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;
-  if(F.length===1){try{receber(JSON.parse(await F[0].text()))}catch(x){mostra('Arquivo inválido: '+esc(x.message||x),' w')}return}
-  const T={mt:0,mm:0,rt:0,md:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
-  for(const f of F){try{const r=C.receber(JSON.parse(await f.text()));n++;for(const k in T)T[k]+=(+r[k]||0)}catch(x){bad.push(f.name+': '+(x.message||x))}}
+ /* Entrega 5b · as fotos da proposta de cadastro vão para a proposta da mesma pasta; sem pasta, para a que lista o nome (o tamanho desempata).
+    Primeiro entram os .json, para a ordem dos arquivos não importar. */
+ const ehFoto=f=>/\.jpe?g$/i.test(f.name),dirDe=f=>(f.webkitRelativePath||'').split('/').slice(0,-1).join('/');
+ const donoDaFoto=(f,lidas,ruins)=>{const caixa=C.lista('cd'),dir=dirDe(f);let L=dir?lidas.filter(x=>x.dir===dir).map(x=>x.id):[];
+  if(dir&amp;&amp;!L.length)L=caixa.filter(i=>i.p.id===dir.split('/').pop()).map(i=>i.p.id);
+  const lista=id=>caixa.find(i=>i.p.id===id)?.p.mudancas.fotos.find(x=>x.nome===f.name);
+  if(!L.length&amp;&amp;dir&amp;&amp;ruins.has(dir))throw new Error('foto fora da proposta: '+f.name);
+  if(!L.length){L=lidas.map(x=>x.id).filter(lista);if(!L.length)L=caixa.map(i=>i.p.id)}
+  L=[...new Set(L)].filter(lista);
+  if(L.length>1){const t=L.filter(id=>lista(id).bytes===f.size);if(t.length)L=t}
+  if(!L.length)throw new Error('foto fora da proposta: '+f.name);
+  if(L.length>1)throw new Error('serve a mais de uma proposta: use "Abrir pasta"');
+  return L[0]};
+ const abrir=async e=>{const pasta=e.target.id==='icPasta',F=[...e.target.files].filter(f=>!pasta||ehFoto(f)||/\.json$/i.test(f.name));e.target.value='';if(!F.length){if(pasta)mostra('A pasta não tem arquivos .json nem .jpg.',' w');return}
+  if(F.length===1&amp;&amp;!ehFoto(F[0])){try{receber(JSON.parse(await F[0].text()))}catch(x){mostra('Arquivo inválido: '+esc(x.message||x),' w')}return}
+  const T={mt:0,mm:0,rt:0,md:0,cd:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
+  const lidas=[],ruins=new Set(),fotos=F.filter(ehFoto);let nf=0;
+  for(const f of F.filter(f=>!ehFoto(f))){try{const P=JSON.parse(await f.text()),r=C.receber(P);n++;for(const k in T)T[k]+=(+r[k]||0);if(r.cd)lidas.push({dir:dirDe(f),id:P.id})}catch(x){ruins.add(dirDe(f));bad.push(f.name+': '+(x.message||x))}}
+  for(const f of fotos){try{await C.foto(donoDaFoto(f,lidas,ruins),f.name,f);n++;nf++}catch(x){const m=String(x.message||x);
+    bad.push(x.name==='QuotaExceededError'?'Memória do navegador cheia: a foto '+f.name+' não foi guardada. Descarte propostas que não precisa mais e abra os arquivos de novo.':m.startsWith('foto fora da proposta')?m:f.name+': '+m)}}
   if(n)ImpCel.parar();
-  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${n?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
- $$('[data-icrem]').forEach(b=>b.onclick=()=>{C.remover(b.dataset.icrem);App.render()});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
+  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
+ $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
+ $$('[data-icrem]').forEach(b=>b.onclick=()=>{const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
  const st=seq.map(c=>({c,s:impStatus(c,X),k:IMP_MENSAL.has(c.id)?null:impCelula(c,X)})),diarias=st.filter(x=>x.k&amp;&amp;x.k.obr),falta=diarias.filter(x=>!['ok','ag'].includes(x.k.st)),noPrazo=diarias.filter(x=>x.k.st==='ag'),semLeitura=diarias.filter(x=>x.k.st==='sl');   /* 1.9.47 · IMP-01: obrigatória e prazo conforme a frequência configurada */
@@ -8630,7 +8692,7 @@ Object.assign(SimLinha,{
  marcarTx(){const ok=this.novo;for(const id of['simDia','simArq','simQR']){const b=document.getElementById(id);if(b)b.disabled=!ok}
   const l=document.getElementById('simArqL');if(l){l.setAttribute('aria-disabled',String(!ok));l.style.opacity=ok?'':'.5';l.style.pointerEvents=ok?'':'none'}
   const a=document.getElementById('simAntigo');if(a)a.hidden=ok;const c=document.getElementById('simCelPlat');if(c)c.style.opacity=ok?'':'.5'},
- receber(o){if(!o||!['linha-plataforma','meu-turno','manutencao','rotina','linha-modelos-proposta'].includes(o.a))return false;
+ receber(o){if(!o||!['linha-plataforma','meu-turno','manutencao','rotina','linha-modelos-proposta','linha-cadastro-proposta'].includes(o.a))return false;
   try{const r=vacCelCaixa.sim.receber(o);this.ultimoEnvio=o;this.msg('Recebido na caixa do simulador: '+r.n+' item(ns). Veja em Importações › 07 (Simulador · fictício). Nada vai para as bases.')}
   catch(e){this.msg('A caixa do simulador recusou o arquivo do celular: '+(e.message||e),true)}return true},
  win(){const fr=document.getElementById('simLinhaFrame');return fr&amp;&amp;fr.contentWindow},
@@ -70050,70 +70112,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.21",
-      "sha256": "3ff464fad765a7a4409015a84dc8b34ca00593a8c3c351a3cb3f0efc55117e8d",
-      "bytes": 2794877
+      "sha256": "d8d0f6e1fe24cec7a26ab9f42f1dcdbc51651cd17432ae446b2c579dd5b4cb5a",
+      "bytes": 2798607
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.15",
-      "sha256": "15cc5007cd8dad611db9a69d5686dee7cbc668321a71b4a7651404e180a41ab2",
-      "bytes": 1193132
+      "sha256": "43bddf5a8b9e7decbe9da9423d5b6c0358da6b17dc446ffd388e7da15f03d382",
+      "bytes": 1196862
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.7",
-      "sha256": "adabb222aef78b5e4c3935d85cf93157f581b166e6bc534274ab1175c2308164",
-      "bytes": 1832733
+      "sha256": "76e24e7322507d96d9ac66f4dc13b1caeb21e8f380fe507c8cbdb6cadd0ef0a2",
+      "bytes": 1836463
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "d86390d99627b81628b4686256ca23945ecfd3bc5c0efa590cb3c1e2a37ce8d4",
-      "bytes": 1053351
+      "sha256": "78fd27258ac98f464085d1718a2fd90a5858aeffbb8b10b3cfdd5a69d1063001",
+      "bytes": 1057081
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "c8c8ab4f68b7440993593218292a299030c147a8b6d86575ccf7ff034e9fd618",
-      "bytes": 966945
+      "sha256": "217d93ac504c84035506daa318528b57853de744fc9b6c9adfc5ac7ac89787bf",
+      "bytes": 970675
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.2",
-      "sha256": "2046c67ae314c2495865dd74eee6f432264819aba8a9b6a1acbadae5e9c7a0e1",
-      "bytes": 926265
+      "sha256": "c4d8d6b00c7da661165652f09c9f70e1806f63bcf859f326629321150f795489",
+      "bytes": 929995
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "036fdc21f5e067f4ab7e71671754886b36faa803567bc8ab18167963dd65a632",
-      "bytes": 1674271
+      "sha256": "3b081edf882f3e3ce16dd8d11407b99817f62a532016fb1d6d2bcd99e19d7fc4",
+      "bytes": 1678001
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "c98de714783edecc9bf6dc6845d1b123eb8f78410f43d328fa471063f755b4ff",
-      "bytes": 771147
+      "sha256": "a3efebe6daae9d5d7c6bf57ed0b6382ca93376250d47b12225f596a098d701c3",
+      "bytes": 774877
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "dbe859ea05e00ee46cd7beb7fef8c0493ae5cd916af11c183885a78d742659b8",
-      "bytes": 1771274
+      "sha256": "d38fa0d89cb5f291736d78dca2f940919dcdb00ca4aa6f9daf1b0fef436817c8",
+      "bytes": 1777598
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "38b272f804d9292f9f55c70a03323b550007230d3c3648120220b705cddf87ec",
+  "enginesSha256": "89ec5116e0274522d844862d99002a7a494c17b6b2f24fe377e488b06ba979a5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
