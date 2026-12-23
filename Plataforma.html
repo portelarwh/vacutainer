@@ -72248,7 +72248,11 @@ function App() {
   /* NAV-04 (consultoria QA r3, 21/12/2026) · o endereço acompanha a aba que o módulo abriu sozinho (Explorar dados, atalhos), sem entrada nova
      no histórico: recarregar, Voltar a esta entrada ou copiar o link abre a aba que estava na tela. A rota da casca não muda (o módulo não
      é reposicionado nem recebe o período de novo). */
-  useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return; try { history.replaceState(estadoHist(), "", alvo); } catch (e) { } }, [abaSeguida]);
+  const abaEscrita = useRef("");
+  useEffect(() => { if (!current || embedded || route.page !== current.id) return; const alvo = abaSeguida ? enderecoDe({ page: route.page, tab: abaSeguida, hash: "" }) : enderecoDe(route); if (routeFromHash().page !== route.page || location.hash === alvo || (!abaSeguida &amp;&amp; routeFromHash().tab === route.tab)) return;
+    /* 23/12/2026 · endereço que não é o da rota nem o que este efeito escreveu: é uma rota pedida (Voltar, link, favorito) cujo hashchange ainda não chegou, por a página estar ocupada. Escrever por cima perderia o pedido */
+    if (routeFromHash().tab !== route.tab &amp;&amp; location.hash !== abaEscrita.current) return;
+    try { history.replaceState(estadoHist(), "", alvo); abaEscrita.current = alvo; } catch (e) { } }, [abaSeguida]);
   /* Entrega 4 · o endereço desta página (com a aba que o módulo abriu sozinho, como no NAV-04 acima): a entrada de volta de uma sobreposição
      fica com ele (o acompanhamento da aba pode ter caído na entrada da sobreposição) */
   const enderecoPagina = useRef(null); enderecoPagina.current = !current || embedded || route.page !== current.id ? null : enderecoDe(abaSeguida ? { page: route.page, tab: abaSeguida, hash: "" } : route);
@@ -72682,7 +72686,7 @@ function App() {
   /* de volta à entrada da página: o endereço dela é o da página (a aba que o módulo abriu sozinho entra aqui); o hashchange da volta não conta */
   function voltarEndereco() {
     const a = enderecoPagina.current;
-    if (a &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== a) { try { history.replaceState(estadoHist(), "", a); } catch (e) { } }
+    if (a &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== a) { try { history.replaceState(estadoHist(), "", a); abaEscrita.current = a; } catch (e) { } }
     ignorarHash.current = location.hash;
   }
   function liberarVolta() {
