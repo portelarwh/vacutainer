@@ -1,0 +1,154 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import helpers from '../../scripts/html.cjs';
+
+const html = helpers.current();
+function api() {
+  const m = html.text('comum/bases').match(/const vacCadProp = Object\.freeze\(\{[\s\S]*?\n}\);\n/);
+  assert.ok(m, 'vacCadProp ausente de comum/bases');
+  return vm.runInNewContext(m[0] + ';vacCadProp', {});
+}
+// Objetos do contexto vm têm outro protótipo: copiar antes de comparar.
+const j = v => JSON.parse(JSON.stringify(v));
+const ID = '20261223-7001-1-ab12';
+const boa = () => ({
+  a: 'linha-cadastro-proposta', v: 1, id: ID, baseMapa: 'mapa-1', geradoEm: '2026-12-23T10:00:00.000Z', porId: '7001',
+  mudancas: {
+    posicoes: [{ponto: 'pt1', de: {x: 0, y: 0}, para: {x: 100, y: 55.5}}, {eq: 'N1', para: {x: 10, y: 20}}],
+    novos: [{prov: 'N1', nome: 'Esteira 2', pai: 'EQ10', em: '2026-12-23T10:01:00.000Z'}],
+    fotos: [{nome: 'N1_Esteira-2_20261223_01.jpg', eq: 'N1', w: 1280, h: 960, bytes: 1000, marcas: [], em: '2026-12-23T10:02:00.000Z'}],
+  },
+});
+const recusa = (muda, frase) => {
+  const P = boa();
+  muda(P, P.mudancas);
+  assert.throws(() => api().valida(P), e => e.message === frase, frase + ' · ' + muda);
+};
+const varias = (n, f) => Array.from({length: n}, (_, i) => f(i + 1));
+
+test('P1: proposta válida passa e volta a mesma', () => {
+  const c = api(), P = boa();
+  assert.equal(c.valida(P), P);
+  P.mudancas = {posicoes: [], novos: [], fotos: []};
+  assert.equal(c.valida(P), P);
+});
+
+test('P1: cabeçalho ausente ou com tipo errado recusa', () => {
+  for (const x of [null, 'texto', []]) assert.throws(() => api().valida(x), e => e.message === 'O arquivo não é uma proposta de cadastro');
+  recusa(P => { P.a = 'linha-modelos-proposta'; }, 'O arquivo não é uma proposta de cadastro');
+  recusa(P => { P.v = 2; }, 'O arquivo não é uma proposta de cadastro');
+  recusa(P => { P.v = '1'; }, 'O arquivo não é uma proposta de cadastro');
+  recusa(P => { delete P.id; }, 'Proposta sem identificação');
+  recusa(P => { delete P.baseMapa; }, 'Proposta sem o mapa de base');
+  recusa(P => { P.baseMapa = 3; }, 'Proposta sem o mapa de base');
+  recusa(P => { delete P.geradoEm; }, 'Proposta sem a data');
+  recusa(P => { delete P.porId; }, 'Proposta sem o ID de quem enviou');
+  recusa(P => { P.porId = 7001; }, 'Proposta sem o ID de quem enviou');
+  recusa(P => { delete P.mudancas; }, 'Proposta sem a lista de mudanças');
+  for (const k of ['posicoes', 'novos', 'fotos']) {
+    recusa((P, m) => { delete m[k]; }, 'Proposta sem a lista de mudanças');
+    recusa((P, m) => { m[k] = {}; }, 'Proposta sem a lista de mudanças');
+  }
+});
+
+test('P1: id fora de ID_RX recusa', () => {
+  const c = api();
+  assert.ok(c.ID_RX.test(ID));
+  for (const id of ['', '2026123-7001-1-ab12', '20261223-70_01-1-ab12', '20261223-7001-1-AB12', '20261223-7001-1-ab1', '20261223-7001-12345-ab12', '../' + ID, 20261223]) {
+    recusa(P => { P.id = id; }, 'Proposta sem identificação');
+  }
+});
+
+test('P1: posição incompleta ou fora de 0 a 100 recusa', () => {
+  const F = 'Posição incompleta na proposta';
+  recusa((P, m) => { m.posicoes[0] = null; }, F);
+  recusa((P, m) => { delete m.posicoes[0].ponto; }, F);
+  recusa((P, m) => { delete m.posicoes[0].de; }, F);
+  recusa((P, m) => { delete m.posicoes[0].para; }, F);
+  recusa((P, m) => { m.posicoes[0].eq = 'EQ10'; }, F);
+  recusa((P, m) => { m.posicoes[1].eq = ''; }, F);
+  recusa((P, m) => { m.posicoes[0].para.x = 101; }, F);
+  recusa((P, m) => { m.posicoes[0].de.y = -0.1; }, F);
+  recusa((P, m) => { m.posicoes[1].para.y = '20'; }, F);
+  recusa((P, m) => { m.posicoes[1].para.x = NaN; }, F);
+});
+
+test('P1: equipamento novo incompleto ou repetido recusa', () => {
+  const F = 'Equipamento novo incompleto na proposta';
+  recusa((P, m) => { m.novos[0] = 'N1'; }, F);
+  for (const k of ['prov', 'nome', 'pai', 'em']) recusa((P, m) => { delete m.novos[0][k]; }, F);
+  recusa((P, m) => { m.novos[0].prov = 'EQ10'; }, F);
+  recusa((P, m) => { m.novos[0].nome = '   '; }, F);
+  recusa((P, m) => { m.novos[0].pai = 10; }, F);
+  recusa((P, m) => { m.novos[0].nome = 'x'.repeat(61); }, 'Nome com mais de 60 letras');
+  recusa((P, m) => { m.novos.push({...m.novos[0]}); }, 'Id provisório repetido: N1');
+});
+
+test('P1: foto incompleta, repetida ou com nome de caminho recusa', () => {
+  const F = 'Foto incompleta na proposta';
+  recusa((P, m) => { m.fotos[0] = null; }, F);
+  for (const k of ['nome', 'eq', 'w', 'h', 'bytes', 'marcas', 'em']) recusa((P, m) => { delete m.fotos[0][k]; }, F);
+  recusa((P, m) => { m.fotos[0].w = '1280'; }, F);
+  recusa((P, m) => { m.fotos[0].bytes = 0; }, F);
+  recusa((P, m) => { m.fotos[0].marcas = {}; }, F);
+  for (const nome of ['../a.jpg', 'a/b.jpg', 'a\\b.jpg', 'a.png', 'x'.repeat(121) + '.jpg']) recusa((P, m) => { m.fotos[0].nome = nome; }, F);
+  recusa((P, m) => { m.fotos.push({...m.fotos[0]}); }, 'Foto repetida: N1_Esteira-2_20261223_01.jpg');
+});
+
+test('P1: limites de 50 novos, 200 posições e 60 fotos', () => {
+  const novo = i => ({prov: 'N' + i, nome: 'n' + i, pai: 'EQ10', em: 'x'});
+  const pos = i => ({eq: 'EQ' + i, para: {x: 1, y: 1}});
+  const foto = i => ({nome: 'f' + i + '.jpg', eq: 'EQ10', w: 1, h: 1, bytes: 1, marcas: [], em: 'x'});
+  const P = boa();
+  P.mudancas = {novos: varias(50, novo), posicoes: varias(200, pos), fotos: varias(60, foto)};
+  api().valida(P);
+  recusa((P, m) => { m.novos = varias(51, novo); }, 'Mais de 50 equipamentos novos');
+  recusa((P, m) => { m.posicoes = varias(201, pos); }, 'Mais de 200 posições');
+  recusa((P, m) => { m.fotos = varias(61, foto); }, 'Mais de 60 fotos');
+});
+
+test('P2: nomeFoto limpa o nome e corta em 40', () => {
+  const c = api();
+  assert.equal(c.nomeFoto('EQ10', 'Área Trayloader', '2026-12-23', 1), 'EQ10_Area-Trayloader_20261223_01.jpg');
+  assert.equal(c.nomeFoto('N1', 'Esteira 2', '20261223', 12), 'N1_Esteira-2_20261223_12.jpg');
+  assert.equal(c.nomeFoto('EQ10', '../Bomba / vácuo \u{1F527} (2)..', '2026-12-23', 3), 'EQ10_Bomba-vacuo-2_20261223_03.jpg');
+  assert.equal(c.nomeFoto('EQ10', 'a'.repeat(80), '2026-12-23', 1), `EQ10_${'a'.repeat(40)}_20261223_01.jpg`);
+  assert.equal(c.nomeFoto('EQ10', 'a'.repeat(39) + ' bc', '2026-12-23', 1), `EQ10_${'a'.repeat(39)}_20261223_01.jpg`);
+  assert.equal(c.nomeFoto('EQ10', '\u{1F527}', '2026-12-23', 1), 'EQ10_sem-nome_20261223_01.jpg');
+  assert.equal(c.nomeFoto('EQ/1 A', 'x', '2026-12-23', 1), 'EQ-1-A_x_20261223_01.jpg');
+  const P = boa();
+  P.mudancas.fotos[0].nome = c.nomeFoto('..\\EQ', 'é/..', '2026-12-23', 1);
+  c.valida(P);
+});
+
+test('P3: renomear troca só o prefixo', () => {
+  const c = api();
+  assert.equal(c.renomear('N1_Esteira-2_20261223_01.jpg', 'N1', 'EQ45'), 'EQ45_Esteira-2_20261223_01.jpg');
+  assert.equal(c.renomear('EQ10_Peca-N1_20261223_01.jpg', 'N1', 'EQ45'), 'EQ10_Peca-N1_20261223_01.jpg');
+  assert.equal(c.renomear('N12_x_20261223_01.jpg', 'N1', 'EQ45'), 'N12_x_20261223_01.jpg');
+});
+
+test('P4: prov acha o código pela chave (id, prov)', () => {
+  const c = api();
+  const cad = {equipamentos: [{codigo: 'EQ10'}, {codigo: 'EQ45', ativo: false, propostaCel: {id: ID, prov: 'N1'}}]};
+  assert.equal(c.prov(cad, ID, 'N1'), 'EQ45');
+  assert.equal(c.prov(cad, '20261223-7002-1-cd34', 'N1'), null);
+  assert.equal(c.prov(cad, ID, 'N2'), null);
+  assert.equal(c.prov(null, ID, 'N1'), null);
+});
+
+test('P5: ordemNovos põe o pai antes e marca ciclo e pai ausente', () => {
+  const c = api(), n = (prov, pai) => ({prov, pai, nome: prov, em: 'x'});
+  const entrada = [n('N3', 'N2'), n('N2', 'EQ10'), n('N4', 'N5'), n('N5', 'N4'), n('N6', 'N9'), n('N7', 'N6'), n('N8', 'N4'), n('N10', 'N10')];
+  const antes = j(entrada), R = j(c.ordemNovos(entrada)), ordem = R.map(x => x.prov);
+  const erro = Object.fromEntries(R.map(x => [x.prov, x.erro ?? null]));
+  assert.deepEqual(j(entrada), antes, 'não altera a proposta');
+  assert.equal(R.length, entrada.length);
+  assert.ok(ordem.indexOf('N2') < ordem.indexOf('N3'));
+  assert.ok(ordem.indexOf('N6') < ordem.indexOf('N7'));
+  assert.deepEqual(erro, {
+    N2: null, N3: null, N4: 'pai em ciclo', N5: 'pai em ciclo', N6: 'pai N9 não está na proposta',
+    N7: 'pai N6 ficou de fora', N8: 'pai N4 ficou de fora', N10: 'pai em ciclo',
+  });
+});

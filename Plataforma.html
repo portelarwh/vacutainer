@@ -719,6 +719,68 @@ const vacMapa = Object.freeze({
     return'';
   }
 });
+/* Cadastro de campo (23/12/2026): contrato único da proposta do celular ADM (linha-cadastro-proposta v1) e nomes das fotos. Puro, sem Store nem DOM; o celular leva cópia mínima. Coordenadas em % da planta; N<k> só vale dentro da proposta (chave global: id + prov). */
+const vacCadProp = Object.freeze({
+  ID_RX:/^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/,
+  valida(P){
+    const nao=m=>{throw new Error(m)},obj=v=>!!v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v),txt=v=>typeof v==='string'&amp;&amp;!!v.trim();
+    const xy=p=>obj(p)&amp;&amp;[p.x,p.y].every(v=>Number.isFinite(v)&amp;&amp;v>=0&amp;&amp;v<=100),pos=v=>Number.isFinite(v)&amp;&amp;v>0;
+    if(!obj(P)||P.a!=='linha-cadastro-proposta'||P.v!==1)nao('O arquivo não é uma proposta de cadastro');
+    if(typeof P.id!=='string'||!vacCadProp.ID_RX.test(P.id))nao('Proposta sem identificação');
+    if(!txt(P.baseMapa))nao('Proposta sem o mapa de base');
+    if(!txt(P.geradoEm))nao('Proposta sem a data');
+    if(!txt(P.porId))nao('Proposta sem o ID de quem enviou');
+    const M=P.mudancas;
+    if(!obj(M)||![M.posicoes,M.novos,M.fotos].every(Array.isArray))nao('Proposta sem a lista de mudanças');
+    if(M.novos.length>50)nao('Mais de 50 equipamentos novos');
+    if(M.posicoes.length>200)nao('Mais de 200 posições');
+    if(M.fotos.length>60)nao('Mais de 60 fotos');
+    // Posição: de um ponto que já existe (ponto, de, para) ou pino de um equipamento (eq, para).
+    for(const p of M.posicoes)if(!obj(p)||!xy(p.para)||txt(p.ponto)===txt(p.eq)||(txt(p.ponto)&amp;&amp;!xy(p.de)))nao('Posição incompleta na proposta');
+    const provs=new Set(),nomes=new Set();
+    for(const n of M.novos){
+      if(!obj(n)||!/^N\d+$/.test(n.prov)||![n.nome,n.pai,n.em].every(txt))nao('Equipamento novo incompleto na proposta');
+      if(n.nome.length>60)nao('Nome com mais de 60 letras');
+      if(provs.has(n.prov))nao('Id provisório repetido: '+n.prov);
+      provs.add(n.prov);
+    }
+    // O nome vira arquivo na pasta: sem separador de caminho.
+    for(const f of M.fotos){
+      if(!obj(f)||typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||![f.eq,f.em].every(txt)||![f.w,f.h,f.bytes].every(pos)||!Array.isArray(f.marcas))nao('Foto incompleta na proposta');
+      if(nomes.has(f.nome))nao('Foto repetida: '+f.nome);
+      nomes.add(f.nome);
+    }
+    return P;
+  },
+  // <COD>_<Nome>_<AAAAMMDD>_<nn>.jpg
+  nomeFoto(cod,nome,dia,nn){
+    const c=String(cod).replace(/[^\p{L}\p{N}_.\-]+/gu,'-');
+    const n=String(nome??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-/,'').slice(0,40).replace(/-$/,'');
+    return`${c}_${n||'sem-nome'}_${String(dia).replace(/\D/g,'').slice(0,8)}_${String(nn).padStart(2,'0')}.jpg`;
+  },
+  // Troca o prefixo provisório (N<k>_) pelo código.
+  renomear(nomeArq,prov,cod){const s=String(nomeArq);return s.startsWith(prov+'_')?String(cod).replace(/[^\p{L}\p{N}_.\-]+/gu,'-')+s.slice(String(prov).length):s},
+  // Código já criado para (id, prov), com o equipamento ativo ou não.
+  prov(cad,id,prov){const e=(cad&amp;&amp;cad.equipamentos||[]).find(q=>q.propostaCel&amp;&amp;q.propostaCel.id===id&amp;&amp;q.propostaCel.prov===prov);return e?String(e.codigo):null},
+  // Cópias dos novos com o pai antes do filho; quem não pode ser criado (ciclo, pai fora) leva erro.
+  ordemNovos(novos){
+    const M=new Map((novos||[]).map(n=>[n.prov,{...n}])),feito=new Map(),R=[],ehProv=v=>/^N\d+$/.test(v);
+    const emCiclo=n=>{const visto=new Set();let x=M.get(n.pai);while(x&amp;&amp;x!==n&amp;&amp;!visto.has(x)){visto.add(x);x=M.get(x.pai)}return x===n};
+    const poe=n=>{
+      if(feito.has(n))return;
+      feito.set(n,true);
+      if(emCiclo(n))n.erro='pai em ciclo';
+      else if(ehProv(n.pai)){
+        const p=M.get(n.pai);
+        if(!p)n.erro=`pai ${n.pai} não está na proposta`;
+        else{poe(p);if(p.erro)n.erro=`pai ${n.pai} ficou de fora`}
+      }
+      R.push(n);
+    };
+    M.forEach(poe);
+    return R;
+  }
+});
 /* Desempenho: o texto do cadastro no navegador só é lido de novo (JSON.parse) quando muda; antes cada chamada relia o cadastro inteiro. */
 function vacCad(){if(typeof Cad!=='undefined'&amp;&amp;Cad&amp;&amp;Cad.D){if(vacCad.d!==Cad.D){vacCad.d=Cad.D;vacNomeIguala()}return Cad.D}try{const t=localStorage.getItem('vac.cadastros')||'null',c=vacCad.c;if(!c||c.t!==t){vacCad.c={t,v:JSON.parse(t)};vacNomeIguala()}return vacCad.c.v}catch(e){return null}}
 /* H01 etapa 1 (27/11/2026) · nomes do sistema e pessoa/perfil atuais: antes copiados, iguais, nos nove motores */
@@ -69977,70 +70039,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.21",
-      "sha256": "597c64e16f103cafec34fa3ad13096ba7dae68408fc9c784fb1c6bcf5ff99d28",
-      "bytes": 2789900
+      "sha256": "79dee753cc6e39ddac684cddde402a8b075cc860ea05d6c4cd03f160eb6c088f",
+      "bytes": 2793817
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.15",
-      "sha256": "0933c800ffca41ad8aa723a1ccf174301ea38627cf63d83f0c1dc82d1f0a9ae8",
-      "bytes": 1188155
+      "sha256": "dfdbc3b9869b6fa8ef7e53e3e515aa3b6f82f2fbd0dae6c5ffd545df3c87d349",
+      "bytes": 1192072
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.7",
-      "sha256": "63b1ac68fde25a7c0eb1b186fd3b0559b8f41c58abec96b011e4b998e8ff2c6e",
-      "bytes": 1827756
+      "sha256": "89486a2b6a943c7ce778cbd1193fad739a3144e3533179d3fe86ec5de6c7e354",
+      "bytes": 1831673
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.1",
-      "sha256": "c4ee333508a4b0ea14084b40e27197e88943a8d41ae75c7a056e18f8565c3095",
-      "bytes": 1048374
+      "sha256": "1ef7186892439237413ff48d5d79ad8a119e0b0f84b8ed3457759a34b18032b3",
+      "bytes": 1052291
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.0",
-      "sha256": "ac5e3f5a583456baf7c4e7f272ddc05c936e0ec18111fef40666da91b8db0de1",
-      "bytes": 961968
+      "sha256": "daef728eb6d90bedf03406ab44464fec78193bfcb2cf6a176c897c80b6d73f83",
+      "bytes": 965885
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.2",
-      "sha256": "8efb5663d8c6b2c82e95a7bca92e34136ff3e52ad2d468fc50e4cc3ea0bb56ab",
-      "bytes": 921288
+      "sha256": "842db7ca5ffffdae4387127e4fea192901a5a3fc5e91e8b6759355d5226d1d5f",
+      "bytes": 925205
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.0",
-      "sha256": "f26be40f4a5a0e7af271daead3f2d9425cc1d61dacefb79ee0c1cc7d20118dc0",
-      "bytes": 1669294
+      "sha256": "d89fc84f6dc6945ae63002f022ff578dd428bc8239b9e3926a1b91e5aa1a61e0",
+      "bytes": 1673211
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "20599a4a718338f70b88358fddb69495532ecd851984aec07efb2bc610b32f57",
-      "bytes": 766170
+      "sha256": "898081d218db92ce4b4c09b16ba9f1057fee31e653fe428fac7a82cb19e03c4c",
+      "bytes": 770087
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.22",
-      "sha256": "27e28eef1a5ae21a44b2b81eb61e93ebddf22205fff6d020bcbc73e33830aac7",
-      "bytes": 1766297
+      "sha256": "07a9dd420e7c754006ceebce17caa6ac7c85c8acad69b7df96640c16d21728c4",
+      "bytes": 1770214
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "abd2969ec11175b7ad69911bd736a602094841e3fc5dfbd4fb08fa6b10f58f83",
+  "enginesSha256": "60c693e9f9a1a81b16147c30da447db8de75dfc07919fc18970a17eff1579ce7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
