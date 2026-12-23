@@ -17,6 +17,14 @@
 //   9 Produção: gravar na outra pasta não apaga a pendência da origem (fica em 'pending.outras'); de volta à origem, ela é oferecida e gravada.
 //   10 Produção: Restaurar um backup na outra pasta não apaga a pendência da origem.
 //   11 duas abas do mesmo navegador: a pendência de Ordens de uma não some quando a outra grava (mesma pasta ou outra).
+// Devolução do juiz (r3, 23/12/2026):
+//   12 pasta sem ordens-base.json: pendente de jan/2025; noutra pasta importa fev/2025; de volta, "Gravar de novo" grava jan/2025 (antes:
+//     gravava a cópia da outra pasta, sem jan/2025, dizia "gravada" e apagava a pendência). 12c a pasta sem arquivo não recebe as
+//     competências da cópia de outra pasta.
+//   13 "Gravar nesta pasta" com competência em comum com a pendência desta pasta: recusa, diz qual e indica Exportar; as duas ficam.
+//     13b sem competência em comum, numa pasta sem arquivo: grava as duas.
+//   14 pendência antiga sem `visto`: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso.
+//   15 Produção: fechar no X a janela da pendência e editar não apaga a pendência; as duas ficam.
 // Duas estações na mesma pasta (OPFS); pasta "p2" com outra base e "p3" cópia com a mesma base. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
@@ -235,6 +243,83 @@ const avisoOutra = /alterado por outra pessoa/;
     caso(r9 === 'ok' && await temNa(1, 'zzA8', 'oee-vacutainer-base.json'), 'Produção 9b de volta à origem, a pendência é oferecida e gravada nela', r9);
     await nao();
 
+    assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
+  });
+  /* 12 a 15 · devolução do juiz (r3) */
+  await duas('oee', 'Módulo Produção', async (A, B) => {
+    await A.p.evaluate(gancho); await A.f.evaluate(gancho);
+    for (const X of [A, B]) await X.f.waitForFunction(() => Store.S.mode === 'pasta');
+    /* "Criar arquivo?" (cópia deste navegador) e as confirmações das saídas: OK sozinho */
+    await A.f.evaluate(() => { window.__ok = setInterval(() => { const b = document.querySelector('#cOk'); if (b) b.click(); }, 50); window.__av = []; window.__t0 = toast; toast = (...a) => { __av.push(String(a[0])); return __t0(...a); }; });
+    await A.f.evaluate(async () => {
+      const r = await parent.showDirectoryPicker(), b1 = await r.getDirectoryHandle('00. Bases'); try { await b1.removeEntry('ordens-base.json'); } catch (e) { }
+      const nova = async q => { const rq = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio-p' + q, { create: true }), bq = await rq.getDirectoryHandle('00. Bases', { create: true });
+        const cp = async (n, f) => { const t = await (await (await b1.getFileHandle(n)).getFile()).text(); const w = await (await bq.getFileHandle(n, { create: true })).createWritable(); await w.write(f ? f(t) : t); await w.close(); };
+        await cp('vacutainer-cadastros.json'); await cp('oee-vacutainer-base.json', t => { const b = JSON.parse(t); b.baseId = 'base-p' + q; b.saveId = 'sv-p' + q; b.auditLog = []; return JSON.stringify(b); }); return [rq, bq]; };
+      window.__D = { 1: [r, b1] }; for (const q of [2, 4, 5]) window.__D[q] = await nova(q);
+    });
+    const conecta = q => A.f.evaluate(async q => { await connectFolder(__D[q][0], false); await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('.overlay').forEach(m => m.remove()); Ord.carregado = false; await Ord.carregar(true); return Store.S.db.baseId; }, q);
+    const temNa = (q, m) => A.f.evaluate(async ([q, m]) => { try { return (await (await (await __D[q][1].getFileHandle('ordens-base.json')).getFile()).text()).includes(m); } catch (e) { return false; } }, [q, m]);
+    const imp = (comp, marca, falha = false) => A.f.evaluate(async ([comp, marca, falha]) => { top.__g.falhaOrd = falha; Ord.B.competencias[comp] = { planta: 'PF01', linhas: [], marca }; Ord.aud('teste ' + marca, comp); try { await Ord.gravar(comp, 'importação'); return 'ok'; } catch (e) { return 'erro: ' + e.message; } finally { top.__g.falhaOrd = false; } }, [comp, marca, falha]);
+    const pends = () => A.f.evaluate(async () => JSON.stringify((await Store.IDB.get('ordens.pends')) || {}));
+
+    /* 12 · pasta sem arquivo: Gravar de novo grava a pendência, não a cópia da outra pasta */
+    await conecta(1);
+    const r12a = await imp('2025-01', 'zzJ1', true);
+    await conecta(2); const r12b = await imp('2025-02', 'zzF2');
+    await conecta(1);
+    const r12 = await A.f.evaluate(async () => { const tinha = !!(Ord.pend && Ord.pend.comps.includes('2025-01')); try { await Ord.reenviar(); return tinha ? 'ok' : 'sem pendência'; } catch (e) { return 'erro: ' + e.message; } });
+    const p12 = await pends();
+    caso(/^erro/.test(r12a) && r12b === 'ok' && r12 === 'ok' && await temNa(1, 'zzJ1') && !(await temNa(1, 'zzF2')) && !(await temNa(2, 'zzJ1')) && !p12.includes('zzJ1'),
+      'Ordens 12 pasta sem arquivo: "Gravar de novo" grava a pendência dela (jan/2025), não a cópia da outra pasta',
+      JSON.stringify({ r12a, r12b, r12, A_jan: await temNa(1, 'zzJ1'), A_fev: await temNa(1, 'zzF2'), p2_jan: await temNa(2, 'zzJ1'), pend: p12.slice(0, 160) }));
+
+    /* 12c · a pasta sem arquivo não recebe as competências da cópia de outra pasta */
+    await conecta(1); await conecta(4); const r12c = await imp('2025-03', 'zzM4');
+    caso(r12c === 'ok' && await temNa(4, 'zzM4') && !(await temNa(4, 'zzJ1')) && !(await temNa(4, 'zzF2')), 'Ordens 12c pasta sem arquivo não recebe as competências da cópia de outra pasta',
+      JSON.stringify({ r12c, jan: await temNa(4, 'zzJ1'), fev: await temNa(4, 'zzF2') }));
+
+    /* 13 · Gravar nesta pasta com competência em comum: recusa */
+    await conecta(1); const r13a = await imp('2025-05', 'zzX1', true);
+    await conecta(5); const r13b = await imp('2025-05', 'zzX5', true);
+    const r13 = await A.f.evaluate(async () => { const o = (Ord.pendOutras || []).find(p => p.comps.includes('2025-05')); if (!o) return 'sem a outra'; try { await Ord.pendAqui(o._k); return 'gravou'; } catch (e) { return 'erro: ' + e.message; } });
+    const p13 = await pends();
+    caso(/^erro/.test(r13a) && /^erro/.test(r13b) && /^erro: /.test(r13) && /mai/i.test(r13) && /Exportar/.test(r13) && p13.includes('zzX1') && p13.includes('zzX5') && !(await temNa(5, 'zzX')),
+      'Ordens 13 "Gravar nesta pasta" com a mesma competência pendente aqui: recusa, diz qual e indica Exportar; as duas ficam', JSON.stringify({ r13a, r13b, r13, pend: p13.slice(0, 200) }));
+
+    /* 13b · sem competência em comum, numa pasta sem arquivo: grava as duas (antes, descarta aqui a pendência de mai/2025 da pasta 1, recusada no 13) */
+    const r13x = await A.f.evaluate(async () => { const o = (Ord.pendOutras || []).find(p => p.comps.includes('2025-05')); if (!o) return 'sem a outra'; await Ord.pendDescartar(o._k); return 'ok'; });
+    await conecta(1); const r13c = await imp('2025-06', 'zzY1', true);
+    await conecta(5); const r13d = await imp('2025-07', 'zzY5', true);
+    const r13e = await A.f.evaluate(async () => { const o = (Ord.pendOutras || []).find(p => p.comps.includes('2025-06')); if (!o) return 'sem a outra'; try { await Ord.pendAqui(o._k); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
+    caso(/^erro/.test(r13c) && /^erro/.test(r13d) && r13e === 'ok' && await temNa(5, 'zzY1') && await temNa(5, 'zzY5') && await temNa(5, 'zzX5') && r13x === 'ok' && !(await pends()).includes('zzY'),
+      'Ordens 13b "Gravar nesta pasta" sem competência em comum, pasta sem arquivo: grava as duas', JSON.stringify({ r13c, r13d, r13e, Y1: await temNa(5, 'zzY1'), Y5: await temNa(5, 'zzY5'), X5: await temNa(5, 'zzX5') }));
+
+    /* 14 · pendência antiga sem visto: a importação da outra estação vai para 00. Backups/Ordens, com aviso */
+    await conecta(1);
+    const r14a = await imp('2025-08', 'zzV1', true);
+    const r14b = await B.f.evaluate(async () => { Ord.carregado = false; await Ord.carregar(true); Ord.B.competencias['2025-08'] = { planta: 'PF01', linhas: [], marca: 'zzV2' }; Ord.aud('teste B', '2025-08'); try { await Ord.gravar('2025-08', 'importação'); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
+    const r14 = await A.f.evaluate(async () => { const m = await Store.IDB.get('ordens.pends'), k = Ord.chavePasta(), p = m[k]; delete m[k]; delete p.visto; delete p.pasta; delete p.dados; delete p.pastaNome; delete p.pid; await Store.IDB.set('ordens.pends', m); await Store.IDB.set('ordens.pend', p);
+      __av.length = 0; Ord.carregado = false; await Ord.carregar(true); try { await Ord.reenviar(); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
+    const bk14 = await A.f.evaluate(async () => { const r = await parent.showDirectoryPicker(); let d = await r.getDirectoryHandle('00. Backups'); d = await d.getDirectoryHandle('Ordens'); const L = []; for await (const [k, h] of d.entries()) if (h.kind === 'file' && (await (await h.getFile()).text()).includes('zzV2')) L.push(k); return L; });
+    const av14 = await A.f.evaluate(() => __av.slice());
+    caso(/^erro/.test(r14a) && r14b === 'ok' && r14 === 'ok' && await temNa(1, 'zzV1') && bk14.length >= 1 && av14.some(a => /alterado por outra pessoa/.test(a)),
+      'Ordens 14 pendência antiga sem visto: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso', JSON.stringify({ r14a, r14b, r14, bk14, av: av14.slice(0, 3) }));
+
+    /* 15 · Produção: fechar no X a janela da pendência e editar não apaga a pendência */
+    const r15 = await A.f.evaluate(async () => {
+      clearInterval(__ok);
+      const db = JSON.parse(Store.serialize(Store.S.db)); db.auditLog = (db.auditLog || []).concat([{ id: 'a-zzP1', ts: '2026-11-15T12:40:00.000Z', user: 'Pessoa Fictícia A', action: 'edição', entity: 'prova', entityId: 'zzP1', field: 'x', before: '', after: '1', dbVersion: Store.S.baseVersion + 1 }]);
+      await Store.IDB.set('pending', { db, baseVersion: Store.S.baseVersion, at: '2026-11-15T12:40:00.000Z', mode: 'pasta', baseId: Store.S.db.baseId, pastaId: Store.S.backend.pastaId || '', pasta: Store.S.backend.dir.name, rev: 1 });
+      await connectFolder(__D[1][0], false); await new Promise(r => setTimeout(r, 500));
+      const janela = [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)); if (!janela) return { janela: false };
+      janela.querySelector('[data-close]').click(); await new Promise(r => setTimeout(r, 300));
+      Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzP2', field: 'x', before: '', after: '2' }); }); await Store.flush(); await new Promise(r => setTimeout(r, 500));
+      const guard = JSON.stringify([await Store.IDB.get('pending'), await Store.IDB.get('pending.outras')]);
+      return { janela: true, p1: guard.includes('zzP1'), st: Store.S.status };
+    });
+    caso(r15.janela && r15.p1 && await A.f.evaluate(async () => (await (await (await __D[1][1].getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes('zzP2')),
+      'Produção 15 fechar no X a janela da pendência e editar: a pendência fica guardada e a edição nova é gravada', JSON.stringify(r15));
     assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
   });
   /* 11 · duas abas do mesmo navegador */
