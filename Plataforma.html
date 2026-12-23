@@ -5029,9 +5029,9 @@ const Libs={
 
 /* ---------- janela (modal) ---------- */
 const Modal={guard:null,onClose:null,owner:null,open(html,{wide=true}={}){this.guard=null;this.onClose=null;this.owner=null;let m=$('#coreModal');if(!m){m=document.createElement('div');m.id='coreModal';m.className='modal';m.innerHTML='<div class="box"><button class="x" aria-label="Fechar">×</button><div class="mb"></div></div>';document.body.appendChild(m);
-  m.onclick=e=>{if(e.target===m||e.target.closest('.x'))Modal.close()}}m.querySelector('.box').style.maxWidth=wide?'1150px':'640px';const mb=m.querySelector('.mb');mb.onclick=null;mb.oninput=null;mb.onchange=null;mb.innerHTML=html;m.classList.add('on');this.pessoa=userId();return mb},
- /* a pessoa mudou com a janela aberta: o que está nela é de quem a abriu */
- deOutro(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;this.pessoa&amp;&amp;this.pessoa!==userId())},
+  m.onclick=e=>{if(e.target===m||e.target.closest('.x'))Modal.close()}}m.querySelector('.box').style.maxWidth=wide?'1150px':'640px';const mb=m.querySelector('.mb');mb.onclick=null;mb.oninput=null;mb.onchange=null;mb.innerHTML=html;m.classList.add('on');this.pessoa=null;return mb},
+ /* a pessoa mudou com a janela pela metade: o que está nela é de quem mexeu primeiro (pessoa); janela só aberta, ou já salva, não é de ninguém */
+ deOutro(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;this.pessoa&amp;&amp;this.pessoa!==userId()&amp;&amp;(this.owner!=='ficha'||Ficha.dirty))},
  /* guard: pergunta antes de fechar (ficha com alteração não salva); onClose: avisa quem abriu */
  close(force){const m=$('#coreModal');if(!m||!m.classList.contains('on'))return;if(!force&amp;&amp;this.guard&amp;&amp;!this.guard())return;m.classList.remove('on');const f=this.onClose;this.guard=null;this.onClose=null;this.owner=null;if(f)f();this.devolve()},
  /* a janela do conflito abre por cima: a que estava aberta fica guardada, com o que foi digitado, e volta depois */
@@ -10291,6 +10291,7 @@ function exitTest(){if(Store.mode!=='teste'&amp;&amp;!MOD.teste)return;document.
 /* ---------- início ---------- */
 /* ADM-DIGITA (22/12/2026): formulário de configuração alterado e ainda não salvo também conta como edição, mesmo com o foco fora dele: a leitura automática não redesenha por cima. A marca some ao salvar ou trocar de aba, porque a tela é refeita */
 document.addEventListener('input',e=>{const t=e.target;if(t.closest&amp;&amp;t.closest('#main #impCfg,#main .card.form,#main .reu-lay'))t._dig=true},true);
+for(const t of['input','change','click'])document.addEventListener(t,e=>{if(e.target.closest&amp;&amp;e.target.closest('#coreModal')&amp;&amp;(!Modal.pessoa||Modal.owner==='ficha'&amp;&amp;!Ficha.dirty))Modal.pessoa=userId()},true);
 /* cartão do botão que a pessoa acabou de apertar */
 const salvoEm={c:null};
 document.addEventListener('click',e=>{const b=e.target.closest&amp;&amp;e.target.closest('button');salvoEm.c=b?b.closest('#main .card.form'):null},true);
@@ -68807,14 +68808,14 @@ html { scroll-padding-top:var(--vac-topo-fixo,64px); }
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.21",
-      "sha256": "99d8f4d2d8f03b30d089a469a4abb0509adf9826161180566a9d844f13d74f04",
-      "bytes": 1722102
+      "sha256": "bb4992136ee768ff60ca0a65c31051599e459b34d522450292f134a18eea82f1",
+      "bytes": 1722419
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "67fa1f8e821125376ba20e1f18f4ef65ef1678a6a5a2d6333499b0ab4cec65a6",
+  "enginesSha256": "7567a44e18427280b6ddb3f2b3c8abd5b08cc43a53636f8724181564e20e46c8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
