@@ -22,7 +22,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 
 | Ordem | Entrega | Situação |
 |---|---|---|
-| 3.2.174 | Administração: pasta que recusa a leitura trava a edição, configuração em gravação pede confirmação antes de sair e troca de pasta sempre conecta a página nova; texto não salvo continua no campo na virada do dia (ABRE-OUTROS e VIRA-DIGITA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.174.html)) | Em revisão |
+| 3.2.175 | Administração: pasta que recusa a leitura trava a edição, configuração em gravação pede confirmação antes de sair e troca de pasta sempre conecta a página nova; texto não salvo continua no campo na virada do dia (ABRE-OUTROS e VIRA-DIGITA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.175.html)) | Em revisão |
 | 3.2.171 | Gestão de Gel e Waste: o que está sendo digitado não se perde nem é gravado pela metade; pasta que recusa a leitura trava a edição (GEL-DIGITA e ABRE-OUTROS em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.171.html)) | Em revisão |
 | 3.2.140 | Limpeza: executar na tela o checklist montado, sem perder avaliação com duas estações; aviso do que ficou preso no F5 | Em revisão |
 | 3.2.143 | Administração: cadastro só confirma o que gravou, e "salvo" só com prova no arquivo (ADM-CONFIRMA e ADM-PROVA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.143.html)) | Em revisão no PR |
