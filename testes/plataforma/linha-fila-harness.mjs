@@ -66,6 +66,7 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),
    vacBackupRegistro:{registrar:async()=>{}},bkNome:()=>'bk-'+relogio.t+'.json',vacNaoAchou:e=>e&&e.name==='NotFoundError',vacFormatoBase:()=>'',vacDemo:{publicar:()=>{}},
    confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,
+   vacSerialGravar:(pagina,pasta,fn)=>fn(),   /* LINHA-SAVE-ABAS: aqui cada estação é um contexto à parte, sem trava comum */
    vacVincularFila:async(store)=>{store.origem='pasta-ficticia';(store.queue||[]).forEach(o=>{if(!o._pasta)o._pasta=store.origem});if(store.fila){store.fila.origem=store.origem;store.fila.reservar(store.queue);await store.fila.espelhar(store.queue)}}});
   vm.runInContext(FILA,ctx);vm.runInContext(LEITURA,ctx);vm.runInContext(CODIGO,ctx);E.ctx=ctx;E.S=ctx.__l.Store;
   const timers=()=>new Promise((r,no)=>{let n=0;const v=()=>{if(!pend&&!E.S.saving)r();else if(++n>2e5)no(new Error(E.nome+': a gravação não termina'));else setImmediate(v)};v()});
