@@ -27,13 +27,16 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
     const c = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), pg = await c.newPage();
     await c.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
     await pg.clock.setFixedTime(new Date('2026-12-09T14:00:00-03:00')); pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', d => d.accept());
+    /* lida no instante em que a página troca o arquivo, a base responde NotReadableError ou NotFoundError. A leitura do teste pega o arquivo de novo e tenta outra vez só
+       nesses dois: até 5 s no primeiro e 0,5 s no segundo (por contagem de 50 ms: o relógio da página é fixo). Arquivo que some de verdade, ou outro erro, reprova */
+    await pg.addInitScript(() => { window.__lerFirme = async ler => { const resta = { NotReadableError: 100, NotFoundError: 10 }; for (;;) try { return await ler(); } catch (e) { if (!(resta[e.name]-- > 0)) throw e; await new Promise(r => setTimeout(r, 50)); } }; });
     await pg.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }); }); await pg.goto(base);
     await pg.evaluate(async B => { const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await raiz.getDirectoryHandle('00. Bases', { create: true }); for (const [n, t] of B) { const w = await (await dir.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); } }, Object.entries(ARQUIVOS).filter(([id]) => bases[id]).map(([id, n]) => [n, JSON.stringify(bases[id])]));
     await pg.goto(base + '#/oee'); await conectar(pg, 'Somente-Ficticio'); await entrar(pg, p); return { c, pg };
   }
-  const ler = pg => pg.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle('linha360-base.json')).getFile()).text()); });
+  const ler = pg => pg.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); return JSON.parse(await __lerFirme(async () => (await (await d.getFileHandle('linha360-base.json')).getFile()).text())); });
   /* "outra estação": muda o arquivo por fora, com revisão nova */
-  const outra = (pg, fn, a) => pg.evaluate(async ([fn, a]) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'), h = await d.getFileHandle('linha360-base.json'), b = JSON.parse(await (await h.getFile()).text()); (0, eval)('(' + fn + ')')(b, a); b.rev++; b.revId = 'outra-' + b.rev; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, [fn.toString(), a]);
+  const outra = (pg, fn, a) => pg.evaluate(async ([fn, a]) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'), h = await d.getFileHandle('linha360-base.json'), b = JSON.parse(await __lerFirme(async () => (await (await d.getFileHandle('linha360-base.json')).getFile()).text())); (0, eval)('(' + fn + ')')(b, a); b.rev++; b.revId = 'outra-' + b.rev; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, [fn.toString(), a]);
   const avisos = f => f.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast')].map(x => x.textContent); document.querySelectorAll('#toasts .toast').forEach(x => x.remove()); return t; });
   try {
     // a) Líder: 1ª gravação falha com op.sobre da limpeza na fila; a nova tentativa grava (página normal e modo sobre)
@@ -83,7 +86,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
     const injeta = (f, ops) => f.evaluate(async ops => { clearTimeout(Store.t); for (const o of ops) { o._pasta = Store.origem || ''; o.id = o.qid = uid('op'); o.em = new Date().toISOString(); o.por = user() || ''; Store.queue.push(o); } Store.cache();
       for (let i = 0; i < 50; i++) { const m = await Store.fila.minhas(); if (ops.every(o => (m || []).some(x => x.qid === o.qid && x.sobre === o.sobre))) return true; await new Promise(r => setTimeout(r, 100)); } return false; }, ops);
     if (faz('b')) {
-      const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha');
+      const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);   /* a gravação da abertura acabou: a fila injetada fica inteira na fila */
       assert.deepEqual(await f.evaluate(() => [fmPode('configurar'), cilGrava()]), [false, true], 'Técnico: grava, sem configurar');
       const b0 = await ler(pg), p2 = b0.pontos.find(p => p.id === '2'), p1 = b0.pontos.find(p => p.id === '1');
       assert.ok(await injeta(f, [{ k: 'ponto', it: { id: '2', x: 11, y: 22 }, sobre: 1 }, { k: 'ponto', it: { id: '1', nome: 'Nome do Técnico' } }]), 'fila durável com sobre:1');
