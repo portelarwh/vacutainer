@@ -133,6 +133,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Limite:** com a página recarregada depois de o arquivo sair, não há último cadastro lido e a plataforma recusa. Devolva o arquivo a `00. Bases`; as cópias ficam em `00. Backups/Cadastros`.
 - **Código:** `podeRecriarCad` (core/auth), `host.recria` e a guarda do quadro (core/runtime), `filaRecria` e `validarDocumentoRecriado` (comum/interface), `cadNaoLibera` (motor/portal).
 - Teste: `cad-sumiu-casca`.
+- **Recriar falhou:** a liberação continua para essa recriação, sem pedir a senha de novo; o botão fica e a página tenta de novo em até 1 minuto. Ao gravar, a liberação termina.
+- **O arquivo voltou antes da escrita:** nada é gravado por cima; o aviso diz isso e a tela mostra o conflito.
+- **Limite: página recarregada com o arquivo fora.** Não há como conferir quem é a pessoa, então a tela não recria. Ela ensina a copiar o `vacutainer-cadastros` mais recente de `00. Backups/Cadastros` para `00. Bases`, com o nome `vacutainer-cadastros.json`, e recarregar.
 
 ## ADM-VIGENCIA · Conflito de vigência, desbloqueio e Frequências · plataforma 3.2.188, Administração 3.0.22, Linha 360° 3.17.1 (23/12/2026)
 
