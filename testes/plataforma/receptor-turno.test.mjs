@@ -287,3 +287,15 @@ test('cota de propriedades esgotada: a ação chk* responde com a versão; as an
   for (const p of [{ token: 'grava', acao: 'listar' }, { token: 'grava', nome: 'a.json', conteudo: '{}' }]) assert.deepEqual(novo.post(p), { ok: false, erro: 'Error: cota do dia' });
   assert.equal(v6.get().v, 6);
 });
+
+test('incluir pergunta com chave repetida é recusado, e o reenvio da inclusão aceita continua repetido', () => {
+  const c = (id, chave) => it(id, chave == null ? {} : { chave }), R = novo({ enviado: true }), edita = x => R.pede('chkEditar', { id: ID, evento: ev({ base: R.doc().rev, ...x }) }), inclui = (...itens) => edita({ incluir: { itens } });
+  const recusa = r => { assert.deepEqual([r.ok, r.erro, r.resultado.erro, r.resultado.campo], [false, 'invalido', 'invalido', 'incluir'], JSON.stringify(r)); };
+  const e = { id: ID, evento: ev({ base: 1, incluir: { itens: [c('MET-31', 'cel-a')] } }) }; certo(R.pede('chkEditar', e)); const rev = R.doc().rev, g = R.sim.gravacoes.length;
+  recusa(inclui(c('MET-32', 'cel-a'))); recusa(inclui(c('MET-32', 'cel-b'), c('MET-33', 'cel-b'))); recusa(inclui(c('MET-32', 'x'.repeat(60) + '1'), c('MET-33', 'x'.repeat(60) + '2'))); assert.equal(R.doc().rev, rev); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava');
+  recusa(inclui(c('MET-01'))); const criado = documento({ id: 'chk-9', dia: '2026-12-22' }); criado.lista.push(criado.lista.at(-1)); const n = R.pede('chkEnviar', { documento: criado }); assert.deepEqual([n.erro, n.campo], ['invalido', 'lista'], 'código repetido: o mesmo erro na inclusão e na criação');
+  certo(inclui(c('MET-34'), c('MET-35'), c('MET-36', ''), c('MET-37', ''))); certo(edita({ tirar: ['MET-31'], incluir: { itens: [c('MET-38', 'cel-a')] } }));
+  assert.equal(certo(R.pede('chkEditar', e)).resultado.repetido, true, 'reenvio, mesmo com a chave já em outra pergunta');
+  // checklist já gravado com chave repetida: não é conferido; responder, editar outra coisa e incluir outra pergunta seguem
+  const f = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(f.c); d.lista.at(-1).chave = d.lista.at(-2).chave = 'cel-velha'; f.c = JSON.stringify(d); certo(R.pede('chkResponder', { id: ID, eventos: [ev({ item: 'MET-02', v: 'ok' })] }, 'P1')); certo(edita({ nome: 'Outro nome' })); certo(inclui(c('MET-39', 'cel-n'))); recusa(inclui(c('MET-40', 'cel-velha')));
+});

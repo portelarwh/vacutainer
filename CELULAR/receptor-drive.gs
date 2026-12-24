@@ -570,6 +570,13 @@ function chkLer(c) {
   return { id: id, rev: o.doc.rev, status: o.doc.status, completo: !de, doc: c.regras.mudancas(o.doc, de) };
 }
 
+// pergunta incluída agora com a mesma chave de outra da lista: a plataforma recusaria o arquivo na importação. Só olha o que esta edição incluiu
+// (r = rev atual): o que já estava gravado não é conferido. Compara 60 letras, como a plataforma
+function chkChaveRepetida(doc) {
+  const chave = function (i) { return i.chave ? String(i.chave).slice(0, 60) : ''; };
+  return doc.lista.some(function (i) { return i.r === doc.rev && chave(i) && doc.lista.some(function (x) { return x !== i && chave(x) === chave(i); }); });
+}
+
 // aplica os eventos na ordem recebida e grava uma vez; volta { doc, resultados } ou { erro }
 function chkAplica(c, id, eventos, acao) {
   chkTrava(c);
@@ -585,6 +592,7 @@ function chkAplica(c, id, eventos, acao) {
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
     // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
     if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
+    if (r.mudou && acao === 'editar' && chkChaveRepetida(r.doc)) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'incluir' }));
     doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
     return Object.assign({ id: idEv }, r.resultado);
   };
