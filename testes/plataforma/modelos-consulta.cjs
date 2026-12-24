@@ -30,7 +30,7 @@ const PAC = { a: 'linha-modelos', v: 1, id: 'pk1', rev: 3, geradoEm: '2026-12-18
     // C1 · botão e módulo sem modelos
     const bt = await p.evaluate(() => { const L = [...document.querySelectorAll('.mods2 .mod')]; const c = document.querySelector('.mods2 .mod[data-m="chk"]'), r = c.getBoundingClientRect();
       return { ordem: L.map(x => x.dataset.m), txt: c.innerText.replace(/\s+/g, ' '), alt: r.height, cor: getComputedStyle(c).borderLeftColor, tile: getComputedStyle(c.querySelector('i')).backgroundColor, dis: c.disabled }; });
-    assert.deepEqual(bt.ordem, ['op', 'man', 'ges', 'chk'], '4º botão do menu'); assert.match(bt.txt, /Checklist e formulários[\s\S]*Receba os modelos da plataforma/); assert.ok(bt.alt >= 48, 'alvo ≥ 48 px: ' + bt.alt);
+    assert.deepEqual(bt.ordem, ['op', 'man', 'ges', 'chk', 'cad'], '4º botão do menu (o 5º é o Cadastro)'); assert.match(bt.txt, /Checklist e formulários[\s\S]*Receba os modelos da plataforma/); assert.ok(bt.alt >= 48, 'alvo ≥ 48 px: ' + bt.alt);
     assert.equal(bt.cor, 'rgb(11, 114, 133)'); assert.equal(bt.tile, 'rgb(11, 114, 133)'); assert.equal(bt.dis, false, 'abre sem cadastro');
     await p.click('[data-m="chk"]'); await p.waitForSelector('#ckVazio');
     assert.match(await p.locator('#ckVazio').innerText(), /Receba os modelos da plataforma/); assert.equal(await p.locator('[data-ckaba]').count(), 0);
