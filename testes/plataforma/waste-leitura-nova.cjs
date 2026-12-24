@@ -65,16 +65,19 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       }, { novo: ordens('ZNOV') });
       assert.equal(r.tipo, 'ZNOV', 'o índice foi apagado: ' + JSON.stringify(r)); assert.equal(r.err, '');
     });
+    // EXPORT-LEITURA-FIRME (23/12/2026): a falha da leitura nova mantém o que estava valendo, com o aviso "mostrando a leitura anterior"; a leitura antiga
+    // que termina depois continua sem voltar (antes deste contrato, a tela ficava sem dado)
     await caso('a leitura nova que falha depois de uma antiga que deu certo: mostra o erro, não volta o dado velho em silêncio', async () => {
       const r = await f.evaluate(async ({ velho }) => {
-        const P = window.__pasta; ST.dir = window.__dirTeste;
+        const P = window.__pasta; ST.dir = window.__dirTeste; const valia = (ordX('930000001') || {}).tipo;
         P.grava('ordens-base.json', velho); let solta; P.segura['ordens-base.json'] = new Promise(r => { solta = r; });
         const l1 = loadOrdens(true); await new Promise(r => setTimeout(r, 30));
         P.grava('ordens-base.json', null); await loadOrdens(true); solta(); await l1;
-        ST.dir = window.__S0.dir; return { idx: !!ORDX.idx, tipo: (ordX('930000001') || {}).tipo, err: ORDX.err };
+        ST.dir = window.__S0.dir; return { valia, idx: !!ORDX.idx, tipo: (ordX('930000001') || {}).tipo, err: ORDX.err };
       }, { velho: ordens('ZPRW') });
-      assert.equal(r.err, 'leitura falhou', 'o erro da leitura mais nova aparece: ' + JSON.stringify(r));
-      assert.equal(r.idx, false, 'sem índice (sem dado, não zero), em vez do dado velho: ' + JSON.stringify(r));
+      assert.match(r.err, /leitura falhou/, 'o erro da leitura mais nova aparece: ' + JSON.stringify(r));
+      assert.notEqual(r.tipo, 'ZPRW', 'a leitura antiga voltou o dado velho: ' + JSON.stringify(r));
+      if (r.idx) { assert.equal(r.tipo, r.valia, 'fica o que estava valendo: ' + JSON.stringify(r)); assert.match(r.err, /mostrando a leitura anterior/, 'dado anterior sem o aviso: ' + JSON.stringify(r)); }
     });
     await caso('troca de pasta: a leitura em andamento da pasta anterior não grava na pasta nova', async () => {
       const r = await f.evaluate(async ({ a, b }) => {
