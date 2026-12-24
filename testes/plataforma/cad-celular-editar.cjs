@@ -4,7 +4,8 @@
 //  E1 celular não-ADM: sem Editar, sem + Filho e sem rascunho; segurar e arrastar o pino só move o mapa; a chamada forçada recusa;
 //  E2 ADM: segurar e arrastar o pino do Ponto 7 grava posicoes[0] = {ponto:'7', de, para}; Desfazer devolve o pino ao lugar do mapa recebido e o
 //     próximo arrasto grava o de do mapa recebido (rodada 1: o mapa recebido não muda na memória); arrastar de novo mantém o de; arrasto rápido
-//     (< 400 ms, também segurando 250 ms) move o mapa e não o pino; a pinça (antes ou depois de o arrasto ligar) não move pino; persist() no 1º rascunho;
+//     (< 400 ms, também segurando 250 ms) move o mapa e não o pino; a pinça (antes ou depois de o arrasto ligar) não move pino; Desfazer volta um
+//     arrasto de cada vez (juiz P3.2: depois de dois arrastos, o 1º Desfazer volta ao 1º e o 2º ao mapa recebido); persist() no 1º rascunho;
 //  E3 + Filho sob EQ10 = N1; + Filho sob N1 = N2 com pai N1; desfazer N2 e criar outro = N3 (o número não volta); a árvore mostra "Novo no rascunho";
 //  E4 tocar em N1 (Pôr no mapa) e depois no mapa grava {eq:'N1', para} e mostra o pino provisório;
 //  E5 o id casa com o ID_RX do vacCadProp (comum/bases), com o IDadm do vacCadProp.idAdm, e não muda nas edições seguintes;
@@ -105,6 +106,7 @@ const SO_ADM = /Só o celular ADM edita o cadastro\./;
       assert.deepEqual(await posPino(p), ['35%', '45%'], 'Desfazer devolve o pino ao lugar do mapa recebido');
       await arrasta(p, '#cadMapaC [data-pt="7"]', 50, 20, 500);
       r = await rasc(p); assert.deepEqual(r.mudancas.posicoes[0].de, { x: 35, y: 45 }, 'depois do Desfazer, o de é o do mapa recebido'); assert.ok(r.mudancas.posicoes[0].para.x > 35);
+      const para1 = r.mudancas.posicoes[0].para;
       await arrasta(p, '#cadMapaC [data-pt="7"]', -20, 25, 500);
       r = await rasc(p); assert.equal(r.mudancas.posicoes.length, 1, 'mover de novo não cria outra posição'); assert.deepEqual(r.mudancas.posicoes[0].de, { x: 35, y: 45 }, 'mover de novo mantém o de');
       const para2 = r.mudancas.posicoes[0].para; assert.notDeepEqual(para2, q.para);
@@ -127,8 +129,15 @@ const SO_ADM = /Só o celular ADM edita o cadastro\./;
         assert.notEqual((await est(p)).k, k1, 'a pinça depois do arrasto mexe no zoom'); assert.deepEqual((await rasc(p)).mudancas.posicoes[0].para, para2, 'a pinça depois do arrasto não move o pino');
         assert.deepEqual(await posPino(p), [para2.x + '%', para2.y + '%'], 'o pino volta ao lugar do rascunho'); }
       assert.match(await p.locator('#cadEdTxt').innerText(), /1 mudança/);
+      /* juiz P3.2: Desfazer volta um arrasto de cada vez; o de continua o do mapa recebido */
+      await p.click('#cadMapaDesf'); r = await rasc(p);
+      assert.deepEqual(r.mudancas.posicoes, [{ ponto: '7', de: { x: 35, y: 45 }, para: para1 }], '1º Desfazer: volta ao 1º arrasto'); assert.deepEqual(await posPino(p), [para1.x + '%', para1.y + '%']);
+      assert.match(await p.locator('#cadEdTxt').innerText(), /1 mudança/);
+      await p.click('#cadMapaDesf'); r = await rasc(p);
+      assert.deepEqual(r.mudancas.posicoes, [], '2º Desfazer: volta ao mapa recebido'); assert.deepEqual(await posPino(p), ['35%', '45%']);
+      await arrasta(p, '#cadMapaC [data-pt="7"]', 50, 20, 500); assert.deepEqual((await rasc(p)).mudancas.posicoes[0].de, { x: 35, y: 45 });
       await p.evaluate(() => history.back()); await p.locator('#cadMapa').waitFor({ state: 'detached' });
-      ok('E2 ADM: segurar e arrastar grava {ponto, de, para}; de novo mantém o de; arrasto rápido e pinça não movem o pino; persist() no 1º rascunho');
+      ok('E2 ADM: segurar e arrastar grava {ponto, de, para}; de novo mantém o de; arrasto rápido e pinça não movem o pino; Desfazer volta um arrasto de cada vez; persist() no 1º rascunho');
 
       // E3
       await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.locator('#cadCod:text-is("EQ10")').waitFor();

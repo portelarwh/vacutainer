@@ -5,6 +5,7 @@
 //  R2 aba fechada com as ops na fila antes da gravação (recarregar no meio): aprovar de novo não põe op nova; com a pasta de volta, um ponto,
 //     um vínculo e uma entrada em cadPropostas;
 //  R3 duas estações aprovando ao mesmo tempo: uma entrada em cadPropostas, um ponto por equipamento, fotos sem _2;
+//  R3c a corrida do R3 sem depender da carga: o arquivo trocado (mesmo conteúdo) por outra estação entre pegar e ler; a aprovação relê e grava;
 //  R3b duas abas do mesmo computador aprovando ao mesmo tempo duas propostas com o mesmo nome de foto e outro conteúdo: as duas fotos ficam
 //     (<nome> e <nome>_2), cada fecho aponta para o seu SHA-256 e nenhuma cópia do navegador é apagada;
 //  R4 passo 1 interrompido (fila do cadastro não gravada) e depois o passo 2: semCodigo até o passo 1 gravar; nenhum código em dobro;
@@ -21,7 +22,7 @@ const fora = () => { if (FileSystemFileHandle.prototype.__fora) return; const o 
   FileSystemFileHandle.prototype.createWritable = function (...a) { if (sessionStorage.getItem('teste.fora.' + this.name) === '1') return Promise.reject(new DOMException('pasta fora (teste)', 'NotAllowedError')); return o.apply(this, a); }; };
 // aprova pela função, escolhendo "Usar o do celular" em todo conflito
 const aprovar = (f, id) => f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A = await CadProp.analisar(it.p, Store.data, it), e = {};
-  A.linhas.filter(l => l.estado === 'conflito').forEach(l => { e[l.k] = 'celular'; }); const r = await CadProp.aplicar(it.p, it, e); return r && { estado: r.estado, copiadas: r.copiadas, ja: r.ja, est: A.linhas.map(l => l.estado) }; }, id);
+  A.linhas.filter(l => l.estado === 'conflito').forEach(l => { e[l.k] = 'celular'; }); const r = await CadProp.aplicar(it.p, it, e); return r && { estado: r.estado, copiadas: r.copiadas, ja: r.ja, est: A.linhas.map(l => l.estado), ...(r.motivo ? { motivo: r.motivo } : {}) }; }, id);
 const item = (f, id) => f.evaluate(id => { const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
 const pontosDe = (b, id) => (b.pontos || []).filter(q => String(q.id) === id).length;
 const comEq = (b, c) => (b.pontos || []).filter(q => q.ativo !== false && (q.equipamentos || []).map(String).includes(String(c))).map(q => String(q.id));
@@ -97,7 +98,7 @@ async function pasta() {
     await p.evaluate(() => sessionStorage.setItem('teste.fora.vacutainer-cadastros.json', '1'));
     assert.equal((await passo1(p, PC)).estado, 'fila', 'a fila do cadastro não gravou');
     f = await linha(p);
-    assert.deepEqual((await aprovar(f, C)).est, ['semCodigo', 'semCodigo'], 'sem código até o passo 1 gravar');
+    assert.deepEqual((await aprovar(f, C)).est, ['semCodigo', 'semCodigo', 'semCodigo'], 'sem código até o passo 1 gravar (pino, foto e, juiz P1, o novo)');
     assert.ok(!(await baseLinha(p)).cadPropostas.some(x => x.id === C));
     await p.evaluate(() => sessionStorage.removeItem('teste.fora.vacutainer-cadastros.json'));
     adm = await portal(p); await adm.evaluate(async () => { while (Cad.gravando) await new Promise(r => setTimeout(r, 20)); await Cad.gravar(); });
@@ -135,6 +136,20 @@ async function duas() {
     const F = await arquivos(A.p), nomes = Object.keys(F).filter(k => k.includes('_Duas_'));
     assert.equal(nomes.length, 2, 'duas fotos: ' + nomes.join(', ')); assert.ok(!nomes.some(k => /_2\.jpg$/.test(k)), 'sem _2');
     ok('R3 duas estações aprovando ao mesmo tempo: uma entrada, um ponto por equipamento, fotos sem _2 (' + rs.map(r => r.estado).join(' e ') + ')');
+
+    // R3c) a corrida do R3, sem depender da carga: outra estação fecha a gravação do mesmo arquivo (mesmo conteúdo) entre pegar o File e ler.
+    // O File pego antes fica ilegível no Chromium (NotReadableError); a aprovação pega o arquivo de novo em vez de parar
+    const Hc = '20261115-9099-9-rc99', FHc = Z + '_Corrida_20261115_01.jpg';
+    const PHc = prop(Hc, '9099', { fotos: [foto(FHc, Z, J[2])] });
+    await receber(B.f, PHc, { [FHc]: J[2] });
+    await B.f.evaluate(([nome, b64]) => { const o = FileSystemFileHandle.prototype.getFile; let n = 0; window.__corrida = 0;
+      FileSystemFileHandle.prototype.getFile = async function (...a) { const f = await o.apply(this, a);
+        if (this.name === nome && f.size && n < 2) { n++; const w = await this.createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); window.__corrida++; }
+        return f; }; }, [FHc, J[2].toString('base64')]);
+    const rc = await aprovar(B.f, Hc);
+    assert.equal(rc.estado, 'gravado', JSON.stringify(rc)); assert.ok(await B.f.evaluate(() => window.__corrida) >= 1, 'a outra gravação aconteceu no meio');
+    assert.equal((await arquivos(A.p))[Object.keys(await arquivos(A.p)).find(k => k.endsWith('/' + FHc))], sha(J[2]), 'a foto certa na pasta');
+    ok('R3c outra estação fecha a gravação do mesmo arquivo no meio da conferência: a aprovação relê o arquivo e grava (' + rc.estado + ')');
 
     // R5) passo 1 na estação A; passo 2 na estação B, com a proposta importada de novo
     const G = '20261115-9099-5-re55', FG = 'N1_Esteira-da-estacao_20261115_01.jpg';

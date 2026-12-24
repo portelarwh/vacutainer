@@ -9,7 +9,9 @@
 //  P5 o mapa seguinte leva aprovadas;
 //  P6 o ADM recebe, o rascunho enviado sai com as fotos e o Atualizar publica Gestao/mapa.json;
 //  P7 o técnico baixa e vê o código novo na árvore, sob o pai, com o pino;
-//  P8 variante sem receptor novo (GET sem cadastro): Enviar diz que precisa da v8; Baixar ou compartilhar → Abrir arquivos → mesmo resultado.
+//  P8 variante sem receptor novo (GET sem cadastro): Enviar diz que precisa da v8; Baixar ou compartilhar → Abrir arquivos → mesmo resultado;
+//  P9 juiz P3.1: o pai do N<k> sai do cadastro antes do passo 1; o passo 1 o deixa de fora; o passo 2 fecha com a confirmação; o mapa leva fora:{id:[N<k>]}
+//     (não aprovadas) e o ADM recebe o N<k>, o pino e a foto de volta no rascunho, com o aviso; Desfazer tira.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { devices } = require('playwright');
@@ -19,6 +21,7 @@ const { sha, arquivos, baseLinha, cadastro, portal, linha, cadNaLinha, propostas
 const quadro = require('./quadro-pronto.cjs');
 const ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-CADPAP/exec', GRAVA = 'grava-ficticio', LE = 'le-ficticio';
+const RVn = r => r ? r.mudancas.posicoes.length + r.mudancas.novos.length + r.mudancas.fotos.length : 0;
 const SUBST = 'roda contra o substituto testes/receptor-cad-sim.cjs (contrato docs/receptor-v8-cadastro.md): o receptor v8 real ainda não está na main';
 
 abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
@@ -169,6 +172,46 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     await A.evaluate(() => VAC_GESTAO.atualizar()); await T.evaluate(() => VAC_GESTAO.atualizar()); await T.reload(); await abreCad(T); await ficha(T, COD2);
     const tx2 = await T.locator('main, body').first().innerText(); assert.match(tx2, /Motor fictício de campo/); assert.match(tx2, /Ponto \d+/);
     ok('P8 sem o receptor novo: Enviar diz que precisa da versão 8; Baixar ou compartilhar → Abrir arquivos → passo 1 e 2 → o técnico vê ' + COD2);
+
+    // P9 · juiz P3.1: o passo 1 deixa de fora o N<k> cujo pai saiu do cadastro; a plataforma fecha sem ele (com confirmação) e o celular o recebe de volta
+    S.v6 = false;
+    const Q = M3.arv.find(a => ![pai, COD, COD2].includes(a.c) && !M3.arv.some(b => b.p === a.c) && !/^LINHA$/.test(a.c)).c;
+    const N3 = await filhoUI(A, Q, 'Bomba fictícia sem pai'); await A.evaluate(p => window.VAC_CAD_RASC.pino(p, 22.5, 33.75), N3); const F4 = await fotoUI(A, N3, '#6b4fbb');
+    const r3 = await rasc(A); await inicio(A); await A.locator('#cadEnviar:not([disabled])').waitFor(); await A.click('#cadEnviar');
+    assert.match(await envSt(A, /Enviado ao Drive|Não|não/), /^Enviado ao Drive: 1 foto/);
+    const dir3 = path.join(tmp, 'Cadastro3', r3.id); fs.mkdirSync(dir3, { recursive: true });
+    for (const n of R.pasta('Cadastro/' + r3.id).arquivos.filter(a => !a.lixo).map(a => a.nome)) fs.writeFileSync(path.join(dir3, n), R.bytes('Cadastro/' + r3.id + '/' + n));
+    f = await imp07();
+    await f.evaluate(async q => { Cad.mod = 0; await Cad.ler(); return Cad.confirmar(Cad.ops([{ acao: 'inativação', tipo: 'equipamentos', codigo: q, mudancas: { ativo: { antes: true, depois: false } }, motivo: 'teste: o pai sai do cadastro' }]), 'ok'); }, Q);
+    assert.equal((await cadastro(p)).equipamentos.find(e => e.codigo === Q).ativo, false, Q + ' desativado');
+    await f.setInputFiles('#icPasta', path.join(tmp, 'Cadastro3')); await f.waitForSelector('#icOk');
+    { const k = 'linha-cadastro-proposta:' + r3.id; await f.locator(`[data-iccad="${k}"]`).waitFor(); await f.click(`[data-iccad="${k}"]`); await f.waitForSelector('#cp1Tab');
+      assert.match(await f.locator('#cp1Tab').innerText(), new RegExp(N3 + '[\\s\\S]*De fora[\\s\\S]*pai desativado', 'i'));
+      await f.click('#cp1Ok'); await f.waitForFunction(() => /Passo 1 gravado/.test(document.getElementById('cp1Res').innerText), null, { timeout: 30000 });
+      assert.match(await f.locator('#cp1Res').innerText(), new RegExp('Ficaram de fora: ' + N3));
+      await f.locator('#coreModal.on').getByRole('button', { name: /^(×|Fechar)/ }).first().click(); await f.locator('#coreModal.on').waitFor({ state: 'detached' });
+      assert.deepEqual((await cadastro(p)).equipamentos.filter(e => e.propostaCel && e.propostaCel.id === r3.id), [], 'o passo 1 não cria nada'); }
+    { const g = await linha(p); await propostas(p, g); const k = 'linha-cadastro-proposta:' + r3.id;
+      await g.waitForFunction(k => !!document.getElementById('cdLinhas') || !!document.querySelector(`[data-cdrev="${k}"]`), k, { timeout: 30000 });
+      if (await g.locator(`[data-cdrev="${k}"]`).count()) await g.click(`[data-cdrev="${k}"]`);
+      await g.waitForSelector('#cdFora1'); assert.match(await g.locator('#cdLinhas tr[data-cdl="novo:0"]').innerText(), new RegExp('o passo 1 deixou ' + N3 + ' de fora: pai desativado'));
+      await g.check('#cdSemFora1'); await g.click('#cdAprovar'); await g.waitForFunction(() => /Gravado\./.test(document.getElementById('cdRes').innerText), null, { timeout: 60000 });
+      await g.click('#cdCaixa [data-cdfecha]'); await g.locator('#cdCaixa').waitFor({ state: 'detached' }); }
+    const M4 = await mapaNovo('2026-11-15T12:15:00Z');
+    assert.deepEqual(M4.fora, { [r3.id]: [N3] }, 'o mapa leva o que ficou de fora'); assert.ok(!M4.aprovadas.includes(r3.id), 'e não a põe em aprovadas');
+    await A.evaluate(m => VAC_LINHA_QR.aplicar(m), M4);
+    assert.deepEqual((await A.evaluate(() => JSON.parse(localStorage.getItem('linha.mapa')))).fora, { [r3.id]: [N3] }, 'o celular guarda o fora do mapa');
+    await A.reload(); await abreCad(A);
+    await A.waitForFunction(id => !JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').some(x => x.id === id), r3.id);
+    const r4 = await rasc(A); assert.ok(r4 && r4.id !== r3.id, 'um rascunho com outro id');
+    assert.deepEqual(r4.mudancas.novos.map(v => [v.prov, v.nome, v.pai]), [[N3, 'Bomba fictícia sem pai', Q]], N3 + ' volta ao rascunho');
+    assert.deepEqual(r4.mudancas.posicoes, [{ eq: N3, para: { x: 22.5, y: 33.75 } }], 'com o pino'); assert.deepEqual(r4.mudancas.fotos.map(f => f.nome), [F4.nome], 'e a foto');
+    const ch4 = await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves());
+    assert.ok(ch4.includes(r4.id + '/' + F4.nome) && !ch4.some(k => k.startsWith(r3.id + '/')), 'o arquivo da foto passa para o rascunho: ' + ch4.join(' | '));
+    await inicio(A); assert.match(await A.locator('#cadRasc [data-voltou]').innerText(), new RegExp(N3 + ' · Bomba fictícia sem pai: a plataforma fechou a proposta ' + r3.id + ' sem ele'));
+    await A.click('#cadDesfazer'); await A.click('#cadDesfazer'); await A.click('#cadDesfazer');
+    assert.equal(RVn(await rasc(A)), 0, 'Desfazer tira o que voltou'); assert.equal(await A.locator('#cadRasc [data-voltou]').count(), 0, 'e o aviso sai');
+    ok('P9 o passo 1 deixa ' + N3 + ' de fora (pai ' + Q + ' desativado); a plataforma fecha com confirmação; o mapa leva fora e o ADM recebe ' + N3 + ', o pino e a foto de volta no rascunho');
 
     assert.deepEqual(errC, [], 'sem erro de JavaScript nos celulares: ' + errC.join(' | '));
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));

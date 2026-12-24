@@ -27,7 +27,7 @@ Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. N
 
 **No celular ADM (funciona sem sinal):**
 
-1. **Mover um pino:** Ver no mapa › **Editar** › segure o pino até vibrar e arraste. **Desfazer** volta a última mudança.
+1. **Mover um pino:** Ver no mapa › **Editar** › segure o pino até vibrar e arraste. **Desfazer** volta a última mudança (um arrasto de cada vez).
 2. **Equipamento novo:** na ficha do pai, **+ Filho**, escreva o nome e toque em **Propor**. Ele entra na árvore como `N1`, `N2`…, marcado "Novo no rascunho".
 3. **Pino de quem não tem:** na ficha, **Pôr no mapa** e toque no lugar.
 4. **Foto:** na ficha, **Tirar foto** ou **Da galeria**. Marque na foto o que importa e toque em **Concluir**. A foto sai com as marcas, reduzida e sem localização. O nome é `<código>_<nome>_<AAAAMMDD>_<nn>.jpg`.
@@ -40,9 +40,9 @@ Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. N
 
 1. **Importações › 07 Importação via celular:** **Abrir pasta** (a pasta `Cadastro` do Drive para computador) ou **Abrir arquivos do celular (.json e fotos .jpg)** (o que veio por Baixar ou compartilhar). A linha mostra o que veio e a foto que falta, pelo nome.
 2. **Passo 1, Administração:** na linha da proposta, **Criar equipamentos (passo 1)**. Os novos recebem o próximo código, com o pai escolhido. Nome igual sob o mesmo pai pede escolha ("Usar o existente").
-3. **Passo 2, Linha 360°:** Configuração › **Propostas de cadastro** › **Revisar** › **Aprovar**. Entram os pinos movidos, os pinos novos e as fotos, em `IMAGENS/Linha/<código> <nome>/`. A foto de `N1` chega com o código novo. Ponto que mudou na plataforma depois pede escolha.
-4. **Volta ao celular:** Linha 360° › Configuração › **Enviar mapa ao celular**. O mapa diz quais propostas foram aprovadas. No celular ADM, **Dados e envio › Atualizar cadastro ou dia** e depois **Atualizar**: a proposta aprovada sai da lista, com as fotos, e o mapa novo vai para os outros celulares.
-5. **Arquivar e limpar** (Linha 360° › Propostas de cadastro): confere cada foto em `IMAGENS/Linha` e só então apaga a cópia deste navegador.
+3. **Passo 2, Linha 360°:** Configuração › **Propostas de cadastro** › **Revisar** › **Aprovar**. Entram os pinos movidos, os pinos novos e as fotos, em `IMAGENS/Linha/<código> <nome>/`. A foto de `N1` chega com o código novo. Ponto que mudou na plataforma depois pede escolha. Equipamento novo sem o passo 1 deixa a proposta aberta. O que o passo 1 deixou de fora (pai desativado, por exemplo) aparece com o motivo; para fechar sem ele, marque **Fechar a proposta sem o que o passo 1 deixou de fora**.
+4. **Volta ao celular:** Linha 360° › Configuração › **Enviar mapa ao celular**. O mapa diz quais propostas foram aprovadas. No celular ADM, **Dados e envio › Atualizar cadastro ou dia** e depois **Atualizar**: a proposta aprovada sai da lista, com as fotos, e o mapa novo vai para os outros celulares. O equipamento que a plataforma deixou de fora volta ao rascunho, com o pino e as fotos dele, e um aviso diz qual proposta; corrija e envie de novo, ou toque em Desfazer.
+5. **Arquivar e limpar** (Linha 360° › Propostas de cadastro): confere cada foto em `IMAGENS/Linha` e só então apaga a cópia deste navegador. Foto que não foi para a pasta (equipamento fora do cadastro) aparece com o motivo e **Baixar**; ela só sai com **Apagar essas fotos e arquivar**.
 
 **Limpar o Drive (à mão):** ninguém apaga nada em `Cadastro/` no Drive, nem o receptor, nem o celular, nem a plataforma. Depois que a proposta foi aprovada e arquivada na Linha 360°, apague no Drive a pasta `Cadastro/<id da proposta>` (o id aparece na lista de propostas). Não apague a pasta de proposta ainda pendente: o celular pode estar retomando o envio.
 

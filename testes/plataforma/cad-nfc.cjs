@@ -115,8 +115,9 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.equal(hex(c5.equipamentos.find(e => e.codigo === r5.prov.N1).pai), hex(NFD3), 'o filho fica sob o MÁQ3, com os bytes do cadastro');
     f = await linha(p); await cadNaLinha(f, PC.id, 1);
     const ap = await f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A0 = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, {});
-      return { est: A0.linhas.map(l => l.estado), cod: A0.linhas.map(l => l.cod), destino: A0.linhas.filter(l => l.tipo === 'foto').map(l => l.destino), estado: r.estado }; }, PC.id);
-    assert.deepEqual(ap.est, ['ok', 'ok']); assert.deepEqual(ap.cod.map(hex), [hex(NFD3), hex(NFD3)], 'pino e foto no código do cadastro'); assert.equal(ap.estado, 'gravado');
+      return { est: A0.linhas.map(l => l.estado), cod: A0.linhas.map(l => l.cod), pai: A0.linhas.filter(l => l.tipo === 'novo').map(l => l.pai), destino: A0.linhas.filter(l => l.tipo === 'foto').map(l => l.destino), estado: r.estado }; }, PC.id);
+    /* juiz P1: a linha do novo (criado no passo 1) vem por último, com o código dele e o pai com os bytes do cadastro */
+    assert.deepEqual(ap.est, ['ok', 'ok', 'repetida']); assert.deepEqual(ap.cod.map(hex), [hex(NFD3), hex(NFD3), hex(r5.prov.N1)], 'pino e foto no código do cadastro'); assert.deepEqual(ap.pai.map(hex), [hex(NFD3)]); assert.equal(ap.estado, 'gravado');
     const b5 = await baseLinha(p), pc5 = (b5.pontos || []).filter(q => q.ativo !== false && (q.equipamentos || []).some(x => String(x).normalize('NFC') === NFC3));
     assert.equal(pc5.length, 1); assert.deepEqual(pc5[0].equipamentos.map(hex), [hex(NFD3)]);
     const A5 = await arquivos(p); assert.equal(A5[ap.destino[0].replace('IMAGENS/Linha/', '')], sha(bC), 'a foto na pasta do MÁQ3: ' + ap.destino[0]);

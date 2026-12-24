@@ -98,7 +98,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   const r3 = await passo1(p, PB); assert.equal(r3.estado, 'gravado'); const cod3 = r3.prov.N1;
   f = await linha(p); await cadNaLinha(f, B, 1);
   const r3b = await f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A0 = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, {}); return { est: A0.linhas.map(l => l.estado), estado: r.estado }; }, B);
-  assert.deepEqual(r3b, { est: ['repetida', 'ok', 'ok'], estado: 'gravado' });
+  assert.deepEqual(r3b, { est: ['repetida', 'ok', 'ok', 'repetida'], estado: 'gravado' });   // juiz P1: a linha do N1, criado no passo 1
   b = await baseLinha(p); assert.deepEqual(naBase(b, 'pc-' + B + '-N1').equipamentos, [cod3]); assert.deepEqual(b.cadPropostas.find(x => x.id === B).n, { posicoes: 1, pinos: 1, fotos: 1 });
   F = await arquivos(p); assert.equal(F[cod3 + ' Bomba-nova/' + cod3 + '_Bomba-nova_20261115_01.jpg'], sha(J[3]));
   ok('L3 sem o passo 1: semCodigo com o link para Importações › 07; a posição entra e a proposta fica aberta; depois do passo 1 conclui');
