@@ -62,7 +62,7 @@ Na Operação e na Manutenção do celular, sair de um campo refazia a tela no m
 - **Número calculado não espera:** cada tela tem uma função `textos()`, que desenha a própria tela à parte e passa para a aberta texto, cor, aviso e valor dos campos que ninguém está usando. O campo em uso, o foco e o que ainda não é valor (hora pela metade, minutos acima do limite) ficam como estão.
 - **Espera sair do campo:** botão, campo e linha de lista novos, porque só o redesenho liga o toque deles. Botão que não vale mais some na hora.
 - **Conserto:** o botão de um tempo maior que o total atual é recusado, com aviso, e nada muda.
-- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda, espera o dedo sair.
+- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda ou o campo recebe o foco, espera o dedo sair (no máximo 30 s). Sem dedo, sai em 60 ms, como antes.
 - **Duas abas:** Descartar devolve a imagem trocada nesta aba. A caixa do Juntar diz "Há outros campos: baixe a cópia" só para o que a lista dela não mostra.
 - **Abrir para concluir:** o desfazer do "assumi" some depois do envio e é guardado por pessoa.
 - **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
@@ -152,6 +152,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Administração, versões das páginas:** todas as páginas incorporadas entram no histórico já na primeira varredura. Base que está sendo regravada naquele instante é relida. Antes, uma página podia ficar para a segunda varredura, com uma gravação a mais.
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
+
+## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
+
+- **Origem:** cada alteração do cadastro guarda a pasta (`_pasta`), como nos outros motores (`vacVincularFila`).
+- **Outra pasta:** a pendente sai da tela, fica guardada neste navegador e é gravada quando a pasta dela é conectada. Se havia um conflito aberto, a janela fecha e ele volta com a pasta.
+- **Sem origem:** pergunta "Vincular e gravar?". Cancelar não grava nada, e a faixa diz como sair. A alteração feita no meio de uma troca de pasta também pergunta.
+- **Troca no meio da gravação:** nada começa durante a troca. Se a pasta mudar antes da escrita, a gravação para e a alteração segue pendente.
+- **CAD-QUEDA-20S:** se outra aba ainda conta como aberta, a página recolhe a fila de novo 21 s depois de abrir, uma vez. Só no cadastro.
+- **TROCA-FORM-FUNDO:** o formulário digitado e não salvo conta também com o módulo em segundo plano, nos oito módulos. Painel sem nada digitado, fechado ou salvo não dá aviso.
+- **Testes:** `cad-fila-pasta`, `cad-fila-pasta-abas`, `cad-fila-reserva`, `troca-form-fundo` e `cad-duas-falha`.
 
 ## CAD-FILA-RESERVA · Alteração pendente do cadastro que o navegador não guardou · plataforma 3.2.207, Administração 3.0.27 (23/12/2026)
 
