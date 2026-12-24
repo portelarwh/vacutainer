@@ -6,8 +6,9 @@
 //  JA2 Propostas de modelos com 40 mudanças: o mesmo;
 //  JA3 (juiz 3) 50 equipamentos que o passo 1 deixou de fora, em 1366×768: o rodapé com a confirmação e os nomes rola por dentro e não cobre a lista;
 //  JA4 (juiz 3) Enviar mapa e Enviar modelos ao celular: o QR inteiro na tela, abaixo das barras da casca, sem rolar, com pelo menos 250 px;
-//  JA5 (juiz 4) o QR do mapa mais pesado (313 equipamentos, 50 fechadas, fora e fotosFora) e o dos modelos: pelo menos 3 px por módulo em 1280×720, 1366×768 e
-//      1440×900; em 1280×720, a captura da tela lida pelo jsQR (biblioteca/jsqr), a parte mais densa e a última. JA3 também lê o "O resto entra" sem rolar.
+//  JA5 (juiz 4 e 5) o QR do mapa mais pesado (313 equipamentos, 50 fechadas, fora e fotosFora) e o dos modelos, sem rolar nada antes de medir, em 1280×720,
+//      1366×768, 1440×900 e 1920×1080: a janela não rola de lado, o QR inteiro na tela com pelo menos 3 px por módulo, Pausar/Baixar arquivo/Fechar à vista
+//      (elementFromPoint) e a captura da tela inteira lida pelo jsQR (biblioteca/jsqr); em 1280×720 também a última parte. Com CAD_QR_CAPTURAS=<pasta>, guarda as capturas. JA3 também lê o "O resto entra" sem rolar.
 // Só visual: nenhum número muda.
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 if (!process.env.CAD_JANELA_FONTE) {
@@ -123,31 +124,45 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
         return P; }; });
     /* o aviso "Pasta conectada" da casca some em poucos segundos; a captura espera, para ler só o QR */
     await p.waitForFunction(() => ![...document.querySelectorAll('body *')].some(x => [...x.childNodes].some(n => n.nodeType === 3 && /Pasta conectada/.test(n.textContent)) && x.checkVisibility()), null, { timeout: 30000 });
+    /* juiz 5: nada de rolar antes de medir (sem locator.click nem locator.screenshot, que rolam até o elemento). Os cliques são do mouse, no ponto em que o
+       botão aparece na tela; antes, elementFromPoint na casca (o quadro) e no quadro (o botão) confere que o botão está ali, visível */
+    const PASTA = process.env.CAD_QR_CAPTURAS || ''; if (PASTA) fs.mkdirSync(PASTA, { recursive: true });   /* CAD_QR_CAPTURAS=<pasta>: guarda as capturas para ver */
+    const noPonto = async sel => { const b = await f.locator(sel).boundingBox(); if (!b) return { sel, erro: 'sem caixa' }; const cx = b.x + b.width / 2, cy = b.y + b.height / 2, vp = p.viewportSize();
+      const casca = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName : null; }, [cx, cy]);
+      const dentro = await f.evaluate(sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), a = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!a && (a === e || e.contains(a)); }, sel);
+      return { sel, cx, cy, ok: cx >= 0 && cy >= 0 && cx <= vp.width && cy <= vp.height && casca === 'IFRAME' && dentro, casca, dentro }; };
+    const clica = async sel => { const q = await noPonto(sel); assert.ok(q.ok, 'o botão aparece na tela e recebe o clique ' + JSON.stringify(q)); await p.mouse.click(q.cx, q.cy); };
     const R = [];
-    for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900]]) {
-      await p.setViewportSize({ width: w, height: h });
-      for (const [env, qr, st, pausa, fecha] of [['MapaEnv', '#mapaQr', '#mapaSt', '#mapaPausa', '#mapaFecha'], ['ModelosEnv', '#modelosQr', '#modelosSt', '#modelosPausa', '#modelosFecha']]) {
-        await f.evaluate(e => eval(e).abrir(), env); await f.waitForSelector(qr + ' svg'); const partes = await f.evaluate(() => window.__partes);
+    for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+      for (const [env, nome, qr, st, pausa, arq, fecha] of [['MapaEnv', 'mapa', '#mapaQr', '#mapaSt', '#mapaPausa', '#mapaArq', '#mapaFecha'], ['ModelosEnv', 'modelos', '#modelosQr', '#modelosSt', '#modelosPausa', '#modelosArq', '#modelosFecha']]) {
+        await f.evaluate(e => eval(e).abrir(), env); await f.waitForSelector(qr + ' svg'); const partes = await f.evaluate(() => window.__partes), rot = `${env} ${w}×${h}`;
+        await p.waitForTimeout(400);   /* a casca sobe até o quadro encostar nas barras */
         /* para na parte n (com a máquina carregada a troca pode cair entre a espera e o clique: confere e tenta de novo) */
         const paraEm = async n => { for (let t = 0; t < 20; t++) { await f.waitForFunction(([st, x]) => document.querySelector(st).textContent === x, [st, `Parte ${n} de ${partes.length}`], { timeout: 60000 });
-          await f.click(pausa); await f.waitForTimeout(150); if (await f.locator(st).textContent() === `Parte ${n} de ${partes.length}`) return; await f.click(pausa); } throw Error('não parou na parte ' + n); };
+          await clica(pausa); await f.waitForTimeout(150); if (await f.locator(st).textContent() === `Parte ${n} de ${partes.length}`) return; await clica(pausa); } throw Error('não parou na parte ' + n); };
+        /* a janela não rola de lado; o QR inteiro dentro da tela; Pausar, Baixar arquivo e Fechar à vista e clicáveis, tudo sem rolar */
+        const larg = await f.evaluate(() => { const d = document.querySelector('.l3-mapaenv .l3-mapamod'); return { sw: d.scrollWidth, cw: d.clientWidth, w: d.getBoundingClientRect().width }; });
+        assert.ok(larg.sw <= larg.cw, rot + ': a janela não rola de lado ' + JSON.stringify(larg));
+        const box = await f.locator(qr + ' svg').boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 0.5 && box.y + box.height <= h + 0.5, rot + ': o QR inteiro dentro da tela ' + JSON.stringify(box));
+        for (const b of [pausa, arq, fecha]) { const q = await noPonto(b); assert.ok(q.ok, rot + ': o botão aparece na tela e recebe o clique ' + JSON.stringify(q)); }
         await paraEm(1);
         const mod = await f.evaluate(t => { const q = window.qrcode(0, 'M'); q.addData(t, 'Byte'); q.make(); return q.getModuleCount(); }, partes[0]);
         /* pixels por módulo = largura do SVG na tela × 6 / largura do viewBox (cellSize 6; a margem do SVG, se houver, fica de fora da conta) */
-        const box = await f.locator(qr + ' svg').boundingBox(), vb = await f.locator(qr + ' svg').evaluate(e => +String(e.getAttribute('viewBox')).trim().split(/[\s,]+/)[2]), ppm = box.width * 6 / vb, rot = `${env} ${w}×${h}`;
-        R.push(`${rot}: ${partes.length} parte(s), ${mod} módulos, QR ${Math.round(box.width)} px, ${ppm.toFixed(2)} px por módulo`);
-        assert.ok(box.y >= 0 && box.y + box.height <= h + 1, rot + ': o QR inteiro na tela ' + JSON.stringify(box)); assert.ok(ppm >= 3, rot + ': pelo menos 3 px por módulo (' + ppm.toFixed(2) + ')');
-        if (w === 1280) {   /* a parte 1 (cheia, a mais densa) e a última, lidas da captura da tela */
-          const lidas = []; for (const k of partes.length > 1 ? [0, partes.length - 1] : [0]) {
-            if (k) { await f.click(pausa); await paraEm(partes.length); }
-            assert.equal(await f.locator(st).textContent(), `Parte ${k + 1} de ${partes.length}`);
-            const txt = await le(await f.locator(qr).screenshot());
-            assert.equal(txt, partes[k], rot + ': a parte ' + (k + 1) + ' lida pelo jsQR da captura da tela'); lidas.push(k + 1); }
-          R.push(`${rot}: jsQR leu da captura da tela a(s) parte(s) ${lidas.join(' e ')}`); }
-        await f.click(fecha); await f.locator('.l3-mapaenv').waitFor({ state: 'detached' }); }
+        const vb = await f.locator(qr + ' svg').evaluate(e => +String(e.getAttribute('viewBox')).trim().split(/[\s,]+/)[2]), ppm = box.width * 6 / vb;
+        assert.ok(ppm >= 3, rot + ': pelo menos 3 px por módulo (' + ppm.toFixed(2) + ')');
+        /* a captura da tela INTEIRA (sem recorte), lida pelo jsQR: a parte 1 (cheia, a mais densa) e, em 1280×720, também a última */
+        const lidas = []; for (const k of w === 1280 && partes.length > 1 ? [0, partes.length - 1] : [0]) {
+          if (k) { await clica(pausa); await paraEm(partes.length); }
+          assert.equal(await f.locator(st).textContent(), `Parte ${k + 1} de ${partes.length}`);
+          const shot = await p.screenshot(); if (!k && PASTA) fs.writeFileSync(path.join(PASTA, `${nome}-${w}x${h}.png`), shot);
+          assert.equal(await le(shot), partes[k], rot + ': a parte ' + (k + 1) + ' lida pelo jsQR da captura da tela inteira'); lidas.push(k + 1); }
+        R.push(`${rot}: janela ${Math.round(larg.w)} px, ${partes.length} parte(s), ${mod} módulos, QR ${Math.round(box.width)} px, ${ppm.toFixed(2)} px por módulo; jsQR leu da tela inteira a(s) parte(s) ${lidas.join(' e ')}`);
+        await clica(fecha); await f.locator('.l3-mapaenv').waitFor({ state: 'detached' }); }
     }
     for (const x of R) console.log('   ' + x);
     await leitor.close(); await f.evaluate(() => { MapaEnv.pacote = window.__pacoteOriginal; MapaEnv.partes = window.__partesOriginal; delete window.__pacoteOriginal; delete window.__partesOriginal; });
-    ok('JA5 o QR do mapa mais pesado e o dos modelos com pelo menos 3 px por módulo em 1280×720, 1366×768 e 1440×900; em 1280×720 o jsQR lê da captura da tela a parte mais densa e a última'); }
+    ok('JA5 sem rolar, em 1280×720, 1366×768, 1440×900 e 1920×1080: a janela do QR do mapa (o mais pesado) e a dos modelos não rolam de lado, o QR inteiro na tela com pelo menos 3 px por módulo, Pausar, Baixar arquivo e Fechar à vista e clicáveis, e o jsQR lê a captura da tela inteira'); }
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exitCode = 1; });
