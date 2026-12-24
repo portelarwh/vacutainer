@@ -109,6 +109,19 @@ const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await n
       assert.equal(await A.f.evaluate(() => WF.nao.length), 0);
     });
 
+    await caso('condição 7) o export do arquivo sai só do que está gravado nele, nunca com a fila aplicada', async () => {
+      const o = (await ler()).exports.porOrdem[0].ordem, conta = d => d.comments.filter(c => c.ordem === o && c.ativo !== false).length, doExport = d => d.exports.porOrdem.find(x => x.ordem === o).comentarios;
+      await A.f.evaluate(async o => { __off(); await __com(o, 'na fila'); }, o);
+      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.createdAt = '2026-02-02T00:00:00.000Z'; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
+      await A.f.evaluate(async () => { __on(); await syncNow(true); });
+      assert.equal((await A.f.evaluate(() => __st())).nao.length, 1);
+      await A.f.evaluate(o => __com(o, 'gravado'), o);   // A grava outra coisa com a op ainda em "não gravadas"
+      const d = await ler();
+      assert.ok(textos(d).includes('gravado') && !textos(d).includes('na fila'), JSON.stringify(textos(d)));
+      assert.equal(doExport(d), conta(d), 'exports.porOrdem conta o que está no arquivo');
+      await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
+    });
+
     await caso('condição 5) operação de versão mais nova fica guardada com aviso; Descartar registra neste navegador', async () => {
       await A.f.evaluate(async () => { WF.Q.push({ qid: 'wfut', v: 2, tipo: 'futuro', a: { em: nowISO() }, label: 'Algo de versão nova', det: '', u: 'Pessoa Fictícia A' }); await WF.salvar(); WF.mostra(); await syncNow(true); });
       assert.deepEqual(await A.f.evaluate(() => [WF.Q.length, ST.pending]), [1, false]);
