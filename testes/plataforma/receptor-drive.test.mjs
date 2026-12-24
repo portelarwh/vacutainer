@@ -6,9 +6,9 @@ import { createRequire } from 'node:module';
 const { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
-test('GET anuncia a versão 6 com leitura e leitura de PDF', () => {
+test('GET anuncia a versão 7 com leitura e leitura de PDF', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 6); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
+  assert.equal(r.v, 7); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
 });
 
 test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
@@ -18,7 +18,7 @@ test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
   const L = post({ token: 'grava', acao: 'listar' });
   assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome), ['backup-linha-a.json']);
   assert.match(L.arquivos[0].em, /^2026-12-14T/);
-  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 6 });
+  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 7 });
   assert.equal(post({ token: 'grava', acao: 'ler', nome: 'indice.json', sub: 'Gestao' }).conteudo, '{"d":2}');
 });
 
@@ -53,9 +53,9 @@ const D = '2026-12-15', SUB = 'Técnicos/9002 João';
 const pac = (id, ed, completo, extra) => JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-' + id, mt: [], rt: [], mm: [{ a: 'manutencao', id, editadoEm: ed, tec: 'João', tecId: '9002', ...(extra || {}) }], alteracoes: [], item: { k: 'mm', id, dia: D, editadoEm: ed, completo } });
 const envia = (post, id, ed, completo, dia, extra) => post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: pac(id, ed, completo, extra), tipo: 'application/json', item: { k: 'mm', id, dia: dia || D, editadoEm: ed } });
 
-test('GET anuncia a versão 6 com resumo da equipe', () => {
+test('GET anuncia a versão 7 com resumo da equipe', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 6); assert.equal(r.equipe, true);
+  assert.equal(r.v, 7); assert.equal(r.equipe, true);
 });
 
 test('item grava o arquivo e entra no resumo do dia', () => {
@@ -174,7 +174,7 @@ const gravaMd = (post, o, extra) => post({ token: 'grava', nome: 'modelos.json',
 
 test('v6: GET anuncia mdAssinado e se a chave está configurada, sem o valor', () => {
   const a = receptor(PK).get(), b = receptor(P).get();
-  assert.equal(a.v, 6); assert.equal(a.mdAssinado, true); assert.equal(a.mdChave, true); assert.equal(b.mdChave, false);
+  assert.equal(a.v, 7); assert.equal(a.mdAssinado, true); assert.equal(a.mdChave, true); assert.equal(b.mdChave, false);
   assert.ok(!JSON.stringify(a).includes(CHAVE), 'a chave nunca sai');
 });
 
