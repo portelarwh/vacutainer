@@ -149,6 +149,8 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 
 **Aviso que não saiu:** o registro mostra a causa e a quantidade, sem nome nem endereço. `chave`: o serviço recusou a chave. `inscricao`: o celular não existe mais no serviço e sai da lista, ou o endereço guardado não é de um serviço aceito. `limite`, `servico` e `rede`: falha do serviço ou da internet. Nenhum é enviado de novo.
 
+**Escolhido sem o módulo.** Ao enviar, a conferência mostra "Sem Checklist no celular" com o nome de quem tem o Checklist desligado no perfil. É só um alerta: o envio continua valendo.
+
 **Avisos do checklist e do turno fechado.** Quem recebe é a lista publicada em Administração › Avisos do celular. Quem fez a ação e quem saiu do cadastro não recebem. No máximo um aviso por pessoa em cada linha:
 
 | Quando | Quem recebe | Regra |
