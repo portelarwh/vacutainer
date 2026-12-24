@@ -29,13 +29,13 @@ function drive(ctl = {}) {
 function pastaEm(raiz, caminho) { let p = raiz; for (const n of String(caminho || '').split('/').filter(Boolean)) { p = p.pastas.find(x => x.nome === n && !x.lixo); if (!p) return null; } return p; }
 function arquivoEm(raiz, caminho) { const i = caminho.lastIndexOf('/'), p = pastaEm(raiz, i < 0 ? '' : caminho.slice(0, i)); return p && p.arquivos.find(a => a.nome === caminho.slice(i + 1) && !a.lixo) || null; }
 
-/* op (tudo opcional): sem = indicadores que o GET não anuncia, para simular receptor antigo (ex.: ['cadastro']); agora = ms do relógio do Apps Script (muda por R.sim.agora; sem ele vale o relógio real); fonte = outro código .gs.
+/* op (tudo opcional): sem = indicadores que o GET não anuncia, para simular receptor antigo (ex.: ['cadastro']); agora = ms do relógio do Apps Script (muda por R.sim.agora; sem ele vale o relógio real); fonte = outro código .gs; semPermissao = ScriptApp e UrlFetchApp ainda não autorizados.
    R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome), falhaLixeira(nome) e falhaCache(op, chave) lançam para simular gravação, isTrashed ou cache fora; travaOcupada = waitLock estoura;
    gravacoes = [{ op, nome, comTrava }]; presa() = trava em uso agora; vivoAntes = a busca devolve o vivo antes do apagado; drive = chamadas ao Drive por método;
-   uso.drive = chamadas de leitura ao Drive; leitura(op, nome) = gancho em cada uma; envia(msgs) → {[k]:{status}} troca o envio de rede (avisoEnvia); envios = [{ msgs, comTrava }]; blobs = trava presa em cada newBlob; acionadores e registros (console) do projeto.
+   uso.drive = chamadas de leitura ao Drive; leitura(op, nome) = gancho em cada uma; envia(msgs) → {[k]:{status}} troca o envio de rede (avisoEnvia); envios = [{ msgs, comTrava }]; blobs = trava presa em cada newBlob; fetch(pedido) → { status } ou lança, no lugar da rede; pedidos = o que foi ao UrlFetchApp; fetchComTrava = lotes enviados com a trava presa; acionadores e registros (console) do projeto.
    R.ctx = o projeto (funções do .gs) */
 function receptor(props, op = {}) {
-  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaLixeira: null, falhaCache: null, travaOcupada: false, vivoAntes: false, drive: {}, gravacoes: [], leitura: null, envia: null, envios: [], blobs: [], acionadores: [], registros: [] };
+  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaLixeira: null, falhaCache: null, travaOcupada: false, vivoAntes: false, drive: {}, gravacoes: [], leitura: null, envia: null, envios: [], fetch: null, pedidos: [], fetchComTrava: 0, blobs: [], acionadores: [], registros: [] };
   let presa = false;
   sim.presa = () => presa;
   const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
@@ -45,7 +45,9 @@ function receptor(props, op = {}) {
     console: Object.fromEntries(['log', 'info', 'warn', 'error'].map(n => [n, (...a) => { sim.registros.push(a.join(' ')); }])),
     ScriptApp: { getProjectTriggers: () => sim.acionadores.slice(), deleteTrigger: t => { sim.acionadores.splice(sim.acionadores.indexOf(t), 1); },
       newTrigger: f => ({ timeBased: () => ({ everyMinutes: min => ({ create() { const t = { min, getHandlerFunction: () => f }; sim.acionadores.push(t); return t; } }) }) }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => { sim.uso.propriedade++; return props[k] ?? null; }, getProperties: () => { sim.uso.propriedades++; return { ...props }; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => { sim.uso.propriedade++; return props[k] ?? null; }, getProperties: () => { sim.uso.propriedades++; return { ...props }; },
+      setProperties: (o, apaga) => { if (apaga) for (const k of Object.keys(props)) delete props[k]; Object.assign(props, o); }, deleteProperty: k => { delete props[k]; } }) },
+    UrlFetchApp: { fetchAll: L => { const antes = sim.pedidos.length; if (presa) sim.fetchComTrava++; sim.pedidos.push(...L.map(q => ({ ...q, lote: antes }))); return L.map(q => { const r = sim.fetch ? sim.fetch(q) : { status: 201 }; return { getResponseCode: () => r.status, getContentText: () => r.texto || '' }; }); } },
     LockService: { getScriptLock: () => ({ waitLock() { sim.uso.trava++; if (sim.travaOcupada) throw new Error('Lock timeout: another process was holding the lock for too long.'); presa = true; }, releaseLock() { presa = false; } }) },
     CacheService: { getScriptCache: () => ({ get: k => { cacheAntes('get', k); return sim.cache.get(k) ?? null; }, put: (k, v) => { cacheAntes('put', k); sim.cache.set(k, String(v)); }, remove: k => { cacheAntes('remove', k); sim.cache.delete(k); } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
@@ -55,11 +57,12 @@ function receptor(props, op = {}) {
       DigestAlgorithm: { SHA_256: 'SHA_256' }, computeDigest: (_alg, v) => [...crypto.createHash('sha256').update(Array.isArray(v) ? Buffer.from(v) : Buffer.from(String(v), 'utf8')).digest()].map(b => (b > 127 ? b - 256 : b)),
       Charset: { UTF_8: 'UTF-8' }, computeHmacSha256Signature: (texto, chave) => [...crypto.createHmac('sha256', Buffer.from(String(chave), 'utf8')).update(Buffer.from(String(texto), 'utf8')).digest()].map(b => (b > 127 ? b - 256 : b)) },
   };
+  if (op.semPermissao) for (const k of ['ScriptApp', 'UrlFetchApp']) ctx[k] = new Proxy({}, { get() { throw new Error('Sem permissão para ' + k); } });
   vm.createContext(ctx);
   // o contexto tem Date próprio: o relógio injetado vale para new Date() e Date.now() do .gs
   if (sim.agora != null) { ctx.horaDoTeste = () => sim.agora; vm.runInContext('(() => { const D = Date; globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(horaDoTeste()); } static now() { return horaDoTeste(); } }; })()', ctx); }
   vm.runInContext(op.fonte || fonte, ctx);
-  if (ctx.avisoEnvia) { const doGs = ctx.avisoEnvia; ctx.avisoEnvia = msgs => { sim.envios.push({ msgs: JSON.parse(JSON.stringify(msgs)), comTrava: presa }); return (sim.envia || doGs)(msgs); }; }
+  if (ctx.avisoEnvia) { const doGs = ctx.avisoEnvia; ctx.avisoEnvia = (msgs, ...x) => { sim.envios.push({ msgs: JSON.parse(JSON.stringify(msgs)), comTrava: presa }); return (sim.envia || doGs)(msgs, ...x); }; }
   const post = o => JSON.parse(JSON.stringify(ctx.doPost({ postData: { contents: JSON.stringify(o) } })));
   const json = caminho => { const a = arquivoEm(raiz, caminho); return a ? JSON.parse(a.c) : null; };
   return { raiz, sim, ctx, post, get: () => { const g = JSON.parse(JSON.stringify(ctx.doGet())); for (const k of op.sem || []) delete g[k]; return g; }, json, pasta: c => pastaEm(raiz, c), arquivo: c => arquivoEm(raiz, c) };
@@ -73,4 +76,7 @@ function canon(v) {
 }
 function assinar(pac, chave) { const { assinatura: _a, ...corpo } = pac; return { ...pac, assinatura: crypto.createHmac('sha256', chave).update(canon(JSON.parse(JSON.stringify(corpo)))).digest('hex') }; }
 
-module.exports = { receptor, assinar, canon };
+// propriedades dos avisos com um par sorteado na hora pelo Node; nenhuma chave fica em arquivo
+function chavesAviso() { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { AVISO_PRIV: Buffer.from(e.getPrivateKey('hex').padStart(64, '0'), 'hex').toString('base64url'), AVISO_PUB: e.getPublicKey('base64url'), AVISO_SITE: 'https://exemplo.invalid/linha/' }; }
+
+module.exports = { receptor, assinar, canon, chavesAviso };

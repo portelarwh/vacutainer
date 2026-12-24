@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { receptor } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const { receptor, chavesAviso } = createRequire(import.meta.url)('../receptor-sim.cjs');
 
 const MIN = 6e4, DIA = 1440 * MIN, iso = ms => new Date(ms).toISOString(), L = t => Date.parse(t + ':00-03:00'), local = ms => iso(ms - 180 * MIN).slice(0, 16);
 const jor = (c, i, f, x) => ({ c, i, f, de: '2026-01-01', ate: '', dias: [], ...x }), J = [jor('T1', '06:00', '14:30'), jor('T2', '14:30', '23:00'), jor('T3', '23:00', '06:00')];
@@ -11,7 +11,7 @@ const TODOS = [['A1', 'T1'], ['A2', 'T1'], ['B1', 'T2'], ['B2', 'T2'], ['C1', 'T
 const certo = r => { assert.equal(r.ok, true, JSON.stringify(r)); return r; };
 // receptor com configuração, cadastro e inscrições publicados pelas ações de verdade
 function novo(agora, { gente = TODOS, inscritos = gente.map(g => g[0]), config = {} } = {}) {
-  const R = receptor({ TOKEN: 'grava', PASTA_ID: 'x' }, { agora }), pede = (acao, x, porId = 'ADM', ap = 'ap-' + porId) => certo(R.post({ token: 'grava', acao, aparelho: ap, porId, enviadoEm: iso(R.sim.agora), ...x }));
+  const R = receptor({ TOKEN: 'grava', PASTA_ID: 'x', ...chavesAviso() }, { agora }), pede = (acao, x, porId = 'ADM', ap = 'ap-' + porId) => certo(R.post({ token: 'grava', acao, aparelho: ap, porId, enviadoEm: iso(R.sim.agora), ...x }));
   const insc = {}; if (config) pede('avisoConfig', { av: { config: { rev: 1, geradoEm: iso(agora), fuso: 'America/Sao_Paulo', jornadas: J, ev: {}, ...config } } });
   if (gente) pede('chkCadastro', { chk: { cadastro: { rev: 1, geradoEm: iso(agora), gente: gente.map(([id, t]) => ({ id, t, p: 'TEC', enviar: false })) } } });
   for (const p of inscritos) insc[p] = pede('avisoInscrever', { av: { endpoint: 'https://fcm.googleapis.com/fcm/send/ficticio-' + p } }, p);
@@ -88,9 +88,9 @@ test('queda depois de marcar "tentando" perde o aviso e não repete; queda ao gr
 });
 
 test('resultado: 2xx fica enviado; o resto, ou resposta que falta, fica falhou sem nova tentativa', () => {
-  for (const [res, estado] of [[{ status: 201 }, 'enviado'], [{ status: 429 }, 'falhou'], [{ status: 500 }, 'falhou'], [undefined, 'falhou'], [{}, 'falhou']]) {
+  for (const [res, estado, causa] of [[{ status: 201 }, 'enviado'], [{ status: 429 }, 'falhou', 'limite'], [{ status: 500 }, 'falhou', 'servico'], [undefined, 'falhou', 'rede'], [{}, 'falhou', 'rede']]) {
     const t = L('2026-12-24T14:00'), R = novo(t, { gente: [['A1', 'T1']] }); R.at('A1', '2026-12-24T09:00'); R.sim.envia = m => ({ [m[0].k]: res }); R.roda(); R.roda(t + 10 * MIN); assert.equal(R.enviados().length, 1);
-    const x = Object.values(R.envio('2026-12-24').itens)[0]; assert.deepEqual(x, { ev: 'man', porId: 'A1', dados: { h: 'antes', fechar: 1 }, rota: 'man', estado, em: iso(t) });
+    const x = Object.values(R.envio('2026-12-24').itens)[0]; assert.deepEqual(x, { ev: 'man', porId: 'A1', dados: { h: 'antes', fechar: 1 }, rota: 'man', estado, em: iso(t), ...(causa ? { causa } : {}) });
   }
 });
 
@@ -137,7 +137,7 @@ test('limpeza: só envios-<dia>.json com mais de 7 dias, uma vez por dia, e falh
 });
 
 test('avisoFila e avisoDespacha: chave repetida não entra; o que sobrou na fila sai na rodada seguinte ou se perde depois de 1 h', () => {
-  const t = L('2026-12-24T09:00'), m = (k, x) => ({ k, ev: 'chkEnviado', porId: 'A1', dados: { id: 'chk-1' }, rota: 'chk', ...x }), R = novo(t), c = () => ({ agora: iso(R.sim.agora), raiz: R.raiz, trava: R.ctx.LockService.getScriptLock() });
+  const t = L('2026-12-24T09:00'), m = (k, x) => ({ k, ev: 'chkEnviado', porId: 'A1', dados: { id: 'chk-1' }, rota: 'chk', ...x }), R = novo(t), c = () => ({ agora: iso(R.sim.agora), raiz: R.raiz, trava: R.ctx.LockService.getScriptLock(), par: R.ctx.avPar(R.ctx.PropertiesService.getScriptProperties().getProperties()) });
   assert.equal(R.ctx.avisoFila(c(), [m('k1'), m('k2'), m('k1')]).novos, 2); assert.equal(R.ctx.avisoFila(c(), [m('k1')]).novos, 0); assert.deepEqual(R.novas('A1'), [], 'na fila ainda não aparece'); assert.equal(R.enviados().length, 0);
   R.roda(t + 10 * MIN); assert.deepEqual(chaves(R), ['k1', 'k2'], 'fora da hora dos turnos também'); R.roda(t + 20 * MIN); assert.equal(R.enviados().length, 2);
   R.ctx.avisoFila(c(), [m('k3')]); R.roda(t + 90 * MIN); assert.equal(R.enviados().length, 2); R.ctx.avisoDespacha(c(), []); assert.equal(R.enviados().length, 2); assert.equal(R.envio('2026-12-24').itens.k3.estado, 'falhou'); for (const k of ['__proto__', 'constructor']) assert.equal(R.ctx.avisoFila(c(), [m(k)]).novos, k === 'constructor' ? 1 : 0);
@@ -153,7 +153,7 @@ test('custo: leituras do Drive por rodada', () => {
 });
 
 test('prepararAvisos cria um acionador só, de 10 min; pararAvisos tira só o dele; nada sensível no registro', () => {
-  const R = receptor({ TOKEN: 'grava-ficticio', PASTA_ID: 'pasta-ficticia', AVISO_PRIV: 'privada-ficticia' }, { agora: L('2026-12-24T10:00') }), nomes = () => R.sim.acionadores.map(a => a.getHandlerFunction() + ' ' + a.min); R.ctx.ScriptApp.newTrigger('outra').timeBased().everyMinutes(5).create();
+  const R = receptor({ TOKEN: 'grava-ficticio', PASTA_ID: 'pasta-ficticia', AVISO_SITE: 'https://exemplo.invalid/ficticio/' }, { agora: L('2026-12-24T10:00') }), nomes = () => R.sim.acionadores.map(a => a.getHandlerFunction() + ' ' + a.min); R.ctx.ScriptApp.newTrigger('outra').timeBased().everyMinutes(5).create();
   R.ctx.prepararAvisos(); R.ctx.prepararAvisos(); assert.deepEqual(nomes(), ['outra 5', 'avisosRodada 10']); R.ctx.ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(10).create(); R.ctx.prepararAvisos(); assert.equal(nomes().length, 2, 'acionador em dobro é tirado');
   assert.ok(R.sim.registros.length); assert.ok(R.sim.registros.every(x => !/ficticia|ficticio/.test(x)), R.sim.registros.join('\n')); R.ctx.pararAvisos(); R.ctx.pararAvisos(); assert.deepEqual(nomes(), ['outra 5']);
   const S = receptor({ TOKEN: 'grava' }, { agora: 0 }); assert.throws(() => S.ctx.prepararAvisos(), /PASTA_ID/); assert.equal(S.sim.acionadores.length, 0); assert.equal(S.ctx.avisosRodada().motivo, 'config');

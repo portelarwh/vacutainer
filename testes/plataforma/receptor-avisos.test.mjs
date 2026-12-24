@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import helpers from '../../scripts/html.cjs';
 import { COPIAS, atualizar, comRegras, copiaNoReceptor } from '../../scripts/receptor-regras.mjs';
-const { receptor } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const { receptor, chavesAviso } = createRequire(import.meta.url)('../receptor-sim.cjs');
 
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T12:00:00Z'), H = 36e5, iso = ms => new Date(ms).toISOString();
 const INS = 'Checklist/avisos/inscricoes.json', CON = 'Checklist/avisos/contatos.json', CFG = 'Checklist/avisos.json', FCM = 'https://fcm.googleapis.com/fcm/send/ficticio-';
@@ -21,18 +21,18 @@ function nega(r, erro, m) { assert.equal(r.ok, false, m); assert.equal(r.erro, e
 const invalido = (r, campo, m) => assert.equal(nega(r, 'invalido', m).campo, campo, m);
 const novos = (R, i, x = {}) => R.post({ acao: 'avisoNovos', av: { id: i.id, chave: i.chave }, ...x });
 
-test('regras: as duas cópias do receptor são iguais aos blocos; divergência em qualquer uma é acusada', () => {
+test('regras e assinatura: as três cópias do receptor são iguais às fontes; divergência em qualquer uma é acusada', () => {
   const gs = readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8'), texto = b => helpers.load().text(b);
-  assert.deepEqual(COPIAS.map(c => c.marca), ['TURNO_REGRAS', 'AVISOS_REGRAS']); assert.deepEqual(atualizar(gs, texto).difere, [], 'rode node scripts/receptor-regras.mjs');
-  for (const { marca, bloco } of COPIAS) {
-    assert.equal(copiaNoReceptor(gs, marca), texto(bloco).trim()); const mudado = comRegras(gs, texto(bloco) + '\n// mudou $&', marca); assert.ok(mudado.includes('// mudou $&'));
-    const r = atualizar(mudado, texto); assert.deepEqual(r.difere, [bloco]); assert.equal(r.novo, gs); assert.throws(() => copiaNoReceptor('sem marcador', marca), new RegExp(marca)); assert.throws(() => comRegras(gs, '/* ' + marca + ' */'), /marcador/);
+  assert.deepEqual(COPIAS.map(c => c.marca), ['TURNO_REGRAS', 'AVISOS_REGRAS', 'AVISOS_ES256']); assert.deepEqual(atualizar(gs, texto).difere, [], 'rode node scripts/receptor-regras.mjs');
+  for (const { marca, bloco, arquivo } of COPIAS) {
+    const f = arquivo ? readFileSync(new URL('../../' + arquivo, import.meta.url), 'utf8') : texto(bloco); assert.equal(copiaNoReceptor(gs, marca), f.trim()); const mudado = comRegras(gs, f + '\n// mudou $&', marca); assert.ok(mudado.includes('// mudou $&'));
+    const r = atualizar(mudado, texto); assert.deepEqual(r.difere, [bloco || arquivo]); assert.equal(r.novo, gs); assert.throws(() => copiaNoReceptor('sem marcador', marca), new RegExp(marca)); assert.throws(() => comRegras(gs, '/* ' + marca + ' */'), /marcador/);
   }
 });
 
 test('GET anuncia os avisos e a chave pública, só se tiver o formato dela', () => {
-  const pub = 'B' + 'a'.repeat(86); assert.equal(novo().get().aviso, true); assert.equal(novo().get().avisoPub, ''); assert.equal(novo({ ...P, AVISO_PUB: ' ' + pub + ' ' }).get().avisoPub, pub);
-  for (const AVISO_PUB of ['a'.repeat(43), pub + 'a', 'texto', ' ']) assert.equal(novo({ ...P, AVISO_PUB }).get().avisoPub, '');
+  const C = chavesAviso(), pub = C.AVISO_PUB, tem = x => 'avisoPub' in novo({ ...P, ...C, ...x }).get(); assert.equal(novo().get().aviso, true); assert.equal('avisoPub' in novo().get(), false, 'sem prepararAvisos, nem o campo'); assert.equal(novo({ ...P, ...C, AVISO_PUB: ' ' + pub + ' ' }).get().avisoPub, pub);
+  for (const AVISO_PUB of ['a'.repeat(43), pub + 'a', 'texto', ' ', C.AVISO_PRIV]) assert.equal(tem({ AVISO_PUB }), false); for (const x of [{ AVISO_PRIV: '' }, { AVISO_PRIV: 'curta' }, { AVISO_SITE: '' }, { AVISO_SITE: 'http://exemplo.invalid' }]) assert.equal(tem(x), false, 'quem não pode enviar não chama ninguém para se inscrever');
   assert.ok(!JSON.stringify(novo({ ...P, AVISO_PRIV: 'privada-ficticia' }).get()).includes('privada'));
 });
 

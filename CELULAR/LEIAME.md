@@ -80,7 +80,7 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 | `cadastro.json` | Pessoas que podem participar (ID e permissão) |
 | `modelos-turno.json` | Modelos salvos pela liderança |
 
-Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
+Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). O mesmo vale para `scripts/receptor-es256.js` (assinatura dos avisos). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
 
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 
@@ -94,9 +94,33 @@ Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e
 
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
-Ainda não publicado, e nenhum aviso sai: falta o envio de rede. O receptor já monta a fila do lembrete do técnico.
+Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
-- `prepararAvisos`, rodada uma vez no editor do Apps Script, cria o acionador de 10 em 10 min. Rodar de novo não cria outro. `pararAvisos` tira só o acionador.
+**Publicar a versão 8 (passo do responsável, nesta ordem):**
+
+1. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
+2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha. Não mude `PASTA_ID`, `TOKEN` nem as outras.
+3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
+4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Aceite as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
+5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se aparecer erro, não publique: leia o texto e corrija.
+6. Em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
+7. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos.
+
+Faça o passo 4 antes do 6. Sem `prepararAvisos`, o código responde como na versão 7 e só os avisos ficam desligados. Mas o Google pode pedir as permissões novas ao publicar: aceite.
+
+**Voltar atrás:**
+
+1. Escolha a função **pararAvisos** e toque em **Executar**. Faça isto primeiro: o acionador usa o código do editor, não o publicado, e daria erro sem a função.
+2. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo.
+3. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…` como estão: a versão 7 não as usa, e com elas os celulares não precisam ligar os avisos de novo.
+
+**Chave dos avisos:**
+
+- `prepararAvisos` cria `AVISO_PRIV` e `AVISO_PUB` nas propriedades do script. Nunca copie `AVISO_PRIV` para mensagem, arquivo ou print. Rodar de novo não troca a chave nem repete o acionador.
+- Trocar a chave faz **todos os celulares pararem de receber** até ligarem os avisos de novo. Só troque se ela vazou ou se perdeu: crie a propriedade `AVISO_TROCAR` com o valor `SIM` e rode **trocarChaveAvisos**. Vale uma vez.
+
+**Aviso que não saiu:** o registro mostra a causa e a quantidade, sem nome nem endereço. `chave`: o serviço recusou a chave. `inscricao`: o celular não existe mais no serviço e sai da lista, ou o endereço guardado não é de um serviço aceito. `limite`, `servico` e `rede`: falha do serviço ou da internet. Nenhum é enviado de novo.
+
 - A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
 - **Código do aparelho:** o campo `aparelho` dos avisos tem de ser um código sorteado e longo, feito pelo app só para isso. Não use o nome digitado nem o código curto do backup: dois celulares com o mesmo código se derrubam, e a primeira pessoa para de receber sem saber.
 - **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
@@ -105,7 +129,7 @@ Ainda não publicado, e nenhum aviso sai: falta o envio de rede. O receptor já 
   - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.
   - `envios-<dia>.json`: não apague. Os avisos voltam sozinhos dois dias depois da data do nome. Apagado antes, um aviso já enviado pode sair outra vez.
 
-Testes: `receptor-avisos` e `receptor-avisos-fila`.
+Testes: `receptor-avisos`, `receptor-avisos-fila`, `receptor-push` e `es256`.
 
 ## Resultado do checklist do turno na plataforma (plataforma 3.2.217, Linha 360° 3.20.0, 23/12/2026)
 

@@ -58,8 +58,10 @@
  *  - ações avisoConfig, avisoInscrever, avisoSair e avisoContato, só com o TOKEN, e avisoNovos, com a chave da inscrição:
  *    { token, acao, aparelho, porId, enviadoEm, av: { … } } → { ok, agora, v: 8, … }. Tudo fica em Checklist/avisos.json e Checklist/avisos/,
  *    que nem o TOKEN lista, lê, grava ou apaga pelas ações comuns. A função avisosRodada, no acionador que
- *    prepararAvisos cria (pararAvisos tira), põe na fila o lembrete do técnico. O envio de rede (avisoEnvia) ainda não existe: nenhum aviso sai;
- *  - o GET anuncia aviso: true e avisoPub (propriedade AVISO_PUB, a chave pública dos avisos, ou vazio);
+ *    prepararAvisos cria (pararAvisos tira), envia o lembrete do técnico por Web Push, sem texto: o celular busca a mensagem com avisoNovos;
+ *  - o GET anuncia aviso: true e, depois de prepararAvisos, avisoPub (a chave pública dos avisos);
+ *  - rode prepararAvisos no editor ANTES de publicar (crie antes a propriedade AVISO_SITE, o endereço https da página do Linha). Ela cria AVISO_PRIV e
+ *    AVISO_PUB, que não se copiam para lugar nenhum. Sem ela, a versão 8 funciona e só os avisos não saem. Passo a passo e volta: CELULAR/LEIAME.md;
  *  - as outras ações respondem como na versão 7.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
@@ -72,9 +74,9 @@ const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos p
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, pub = String(props.AVISO_PUB || '').trim();
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
-    aviso: true, avisoPub: /^B[A-Za-z0-9_-]{86}$/.test(pub) ? pub : '' });   // só o formato da chave pública (65 bytes): uma privada colada ali por engano não sai
+  const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, par = avPar(props);
+  return saida(Object.assign({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
+    aviso: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
 }
 
 function doPost(e) {
@@ -1087,18 +1089,24 @@ function avisoFila(c, msgs) {
 }
 // põe msgs na fila e envia tudo o que está nela. Pega e solta a trava duas vezes: para marcar 'tentando' e para anotar o resultado
 function avisoDespacha(c, msgs) {
+  if (!c.par) return { motivo: 'sem-chave', enviados: 0 };   // antes de marcar: nada se perde
   const trava = function (ms) { try { c.trava.waitLock(ms); } catch (x) { const e = new Error('trava'); e.ocupado = true; throw e; } };
+  let itens = {};
   const vai = [], lim = new Date(Date.parse(c.agora) - AV_VALE_MIN * 6e4).toISOString();
   trava(AV_TRAVA_MS);
   try {
     const E = avEnvios(c);              // relê com a trava: outra rodada pode ter posto as mesmas chaves
     if (E.erro) return { motivo: E.erro, enviados: 0 };
+    const ins = avInscricoes(c);
+    if (ins.erro) return { motivo: ins.erro, enviados: 0 };
+    itens = ins.doc.itens;
     avPoe(c, E, msgs);
     E.L.forEach(function (f) {
       Object.keys(f.doc.itens).forEach(function (k) {
         const x = f.doc.itens[k];
         if (!chkObj(x) || x.estado !== 'fila') return;
         x.estado = String(x.em) < lim ? 'falhou' : 'tentando'; f.mudou = true;
+        if (x.estado === 'falhou') x.causa = 'tarde';
         if (x.estado === 'tentando') vai.push({ k: k, ev: x.ev, porId: x.porId, dados: x.dados, rota: x.rota });
       });
     });
@@ -1106,21 +1114,97 @@ function avisoDespacha(c, msgs) {
     avSobra('remove');
   } finally { c.trava.releaseLock(); }
   if (!vai.length) return { motivo: 'nada', enviados: 0 };
-  const res = avisoEnvia(vai) || {};
+  const res = avisoEnvia(vai, itens, c.par) || {}, saem = [];
   trava(20000);
   try {
+    vai.forEach(function (m) { const r = avTem(res, m.k) && res[m.k]; if (r && r.saem) r.saem.forEach(function (x) { saem.push(x); }); });
+    if (saem.length) avSaem(c, saem);
     const E = avEnvios(c);
     if (E.erro) return { motivo: E.erro, enviados: vai.length };
     vai.forEach(function (m) {
-      const e = avEnvio(E, m.k), s = avTem(res, m.k) && res[m.k] ? +res[m.k].status : 0;
-      if (e) { e.x.estado = s >= 200 && s < 300 ? 'enviado' : 'falhou'; e.arq.mudou = true; }
+      const e = avEnvio(E, m.k), r = avTem(res, m.k) && res[m.k] || {}, s = +r.status || 0;
+      if (!e) return;
+      e.x.estado = s >= 200 && s < 300 ? 'enviado' : 'falhou'; e.arq.mudou = true;
+      if (e.x.estado === 'falhou') e.x.causa = r.causa || avCausa(s);
     });
     avEnviosGrava(c, E);
   } finally { c.trava.releaseLock(); }
   return { motivo: 'enviado', enviados: vai.length };
 }
-// envio de rede, sempre sem a trava: { [k]: { status } }. O Web Push entra na próxima parte; até lá nada sai e tudo fica 'falhou'
-function avisoEnvia(_msgs) { return {}; }
+// tira as inscrições que o serviço de push disse não existir mais. Só com a trava; a que foi refeita nesse meio-tempo tem outro id e fica
+function avSaem(c, L) {
+  const r = avInscricoes(c);
+  if (r.erro) return;
+  let mudou = false;
+  L.forEach(function (id) { if (avTem(r.doc.itens, id)) { delete r.doc.itens[id]; mudou = true; } });
+  if (mudou) gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+}
+
+/* ---- v8 · Web Push com VAPID (RFC 8030 e 8292) ----
+ * AVISO_PRIV, AVISO_PUB e AVISO_SITE ficam só nas propriedades do script. O pedido vai sem corpo: o serviço de push não vê texto, nome nem ID.
+ * Chave privada, JWT e endereço de inscrição não aparecem em registro, resposta, arquivo de envios nem erro. O texto de erro do UrlFetchApp traz a URL: nunca é usado. */
+const AV_TTL_S = 1800, AV_JWT_S = 12 * 3600, AV_JWT_CACHE_S = 5 * 3600, AV_LOTE = 50;
+
+// { privada, publica, sub } | null. Só o formato: a conta fica para a hora de assinar
+function avPar(props) {
+  const p = { privada: String(props.AVISO_PRIV || '').trim(), publica: String(props.AVISO_PUB || '').trim(), sub: String(props.AVISO_SITE || '').trim() };
+  return avPrivada(p.privada) && /^B[A-Za-z0-9_-]{86}$/.test(p.publica) && avSite(p.sub) ? p : null;
+}
+function avPrivada(s) { return /^[A-Za-z0-9_-]{43}$/.test(s); }
+function avSite(s) { return /^https:\/\/[^\s\/]+\.[^\s]+$/.test(s); }
+function avCausa(s) { return s === 404 || s === 410 ? 'inscricao' : s === 401 || s === 403 ? 'chave' : s === 429 ? 'limite' : s >= 400 && s < 500 ? 'pedido' : s ? 'servico' : 'rede'; }
+
+// o mesmo JWT serve a todos os aparelhos de um serviço; o guardado de uma chave trocada não serve, porque a pública vai no fim dele
+function avJwt(E, origem, par) {
+  const k = 'av:jwt:' + origem, serve = function (v) { return typeof v === 'string' && /^vapid t=[\w-]+\.[\w-]+\.[\w-]{86}, k=/.test(v) && v.endsWith(', k=' + par.publica); };
+  let v = null;
+  try { v = CacheService.getScriptCache().get(k); } catch (x) { v = null; }
+  if (serve(v)) return v;
+  const agora = Math.floor(Date.now() / 1000);
+  v = E.vapid({ aud: origem, sub: par.sub, agora: agora, exp: agora + AV_JWT_S }, { privada: par.privada, publica: par.publica });
+  try { CacheService.getScriptCache().put(k, v, AV_JWT_CACHE_S); } catch (x) { /* assina de novo na próxima */ }
+  return v;
+}
+// envio de rede, sempre sem a trava e uma vez só: { [k]: { status, causa, saem: [id da inscrição] } }. Um aparelho que aceitou basta para 'enviado'
+function avisoEnvia(msgs, itens, par) {
+  const res = {}, lotes = {}, conta = {}, E = contratoES256();
+  const anota = function (q, status, causa) {
+    const r = res[q.k], ok = status >= 200 && status < 300;
+    if (!ok) conta[causa] = (conta[causa] || 0) + 1;
+    if (causa === 'inscricao' && status) r.saem.push(q.id);
+    if (!(r.status >= 200 && r.status < 300)) { r.status = status; r.causa = ok ? '' : causa; }
+  };
+  msgs.forEach(function (m) {
+    res[m.k] = { status: 0, causa: 'sem-inscricao', saem: [] };
+    const topico = E.b64u(avResumo(m.k)).slice(0, 32);
+    Object.keys(itens).forEach(function (id) {
+      const i = itens[id];
+      if (!chkObj(i) || i.porId !== m.porId) return;
+      const q = { k: m.k, id: id, url: i.endpoint, topico: topico };
+      if (!avEndereco(q.url)) return anota(q, 0, 'inscricao');   // conferido de novo aqui: o arquivo pode ter sido mexido à mão
+      const origem = /^https:\/\/[^\/]+/.exec(q.url)[0];
+      (lotes[origem] = lotes[origem] || []).push(q);
+    });
+  });
+  Object.keys(lotes).forEach(function (origem) {
+    let auth = '';
+    try { auth = avJwt(E, origem, par); } catch (x) { lotes[origem].forEach(function (q) { anota(q, 0, 'chave'); }); return; }
+    for (let i = 0; i < lotes[origem].length; i += AV_LOTE) {
+      const L = lotes[origem].slice(i, i + AV_LOTE);
+      let S = null;
+      try {
+        S = UrlFetchApp.fetchAll(L.map(function (q) {
+          return { url: q.url, method: 'post', headers: { Authorization: auth, TTL: String(AV_TTL_S), Urgency: 'high', Topic: q.topico }, followRedirects: false, muteHttpExceptions: true };
+        })).map(function (r) { return r.getResponseCode(); });
+      } catch (x) { S = null; }         // não se sabe quais saíram: o lote inteiro conta como falho e não repete
+      L.forEach(function (q, n) { const s = S ? S[n] : 0; anota(q, s, avCausa(s)); });
+    }
+  });
+  const falhas = Object.keys(conta).sort().map(function (k) { return k + ' ' + conta[k]; });
+  if (falhas.length) console.warn('Avisos que não saíram, por causa: ' + falhas.join(', ') + '.');
+  return res;
+}
+function avResumo(texto) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8).map(function (b) { return b & 255; }); }
 
 // hora local da planta, em texto, pelo fuso do pacote; nunca pelo fuso do projeto
 function avLocal(ms, fuso) { return Utilities.formatDate(new Date(ms), fuso, "yyyy-MM-dd'T'HH:mm"); }
@@ -1195,11 +1279,12 @@ function avContato(T, porId, w, fuso) {
 // função do acionador. Não lança erro nem escreve endereço, chave ou pessoa no registro
 function avisosRodada() {
   try {
-    const PASTA_ID = PropertiesService.getScriptProperties().getProperties().PASTA_ID;
+    const props = PropertiesService.getScriptProperties().getProperties(), PASTA_ID = props.PASTA_ID, par = avPar(props);
     if (!PASTA_ID || !PASTA_ID.trim()) return { motivo: 'config', enviados: 0 };
+    if (!par) { console.error('avisosRodada: falta a chave dos avisos. Rode prepararAvisos.'); return { motivo: 'sem-chave', enviados: 0 }; }
     const raiz = raizViva(PASTA_ID);
     if (!raiz) { console.error('avisosRodada: a pasta do receptor está na lixeira do Drive.'); return { motivo: 'pasta-lixeira', enviados: 0 }; }
-    const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock() }, p = avPlano(c);
+    const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock(), par: par }, p = avPlano(c);
     return p.msgs.length || avSobra('get') ? avisoDespacha(c, p.msgs) : { motivo: p.motivo, enviados: 0 };
   } catch (err) {
     if (err && err.ocupado) return { motivo: 'ocupado', enviados: 0 };
@@ -1208,21 +1293,181 @@ function avisosRodada() {
   }
 }
 function avAcionadores() { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'avisosRodada'; }); }
-// rodar no editor do Apps Script, uma vez, antes de publicar. Falta aqui o par de chaves e a assinatura de teste, que entram com o Web Push
+/* Origem da chave: 8 Utilities.getUuid(). Cada UUID v4 tem 122 bits de acaso (976 no total). Dois SHA-256 com começos diferentes dão 64 bytes, dos quais
+   ficam 48: 384 bits, mais que os 256 da chave, e os 16 bytes a mais tiram o desvio do resto da divisão (FIPS 186-4, B.4.1). O Google descreve getUuid
+   como o UUID.randomUUID do Java, que usa sorteio forte. É a única fonte de acaso do Apps Script: Math.random não serve. */
+function avParNovo(E) {
+  const U = [];
+  for (let i = 0; i < 8; i++) U.push(String(Utilities.getUuid()).toLowerCase());
+  if (new Set(U).size < 8 || !U.every(function (u) { return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(u); })) throw new Error('O sorteio do Apps Script não serve para criar a chave dos avisos.');
+  return E.chaves(avResumo('1|' + U.join('|')).concat(avResumo('2|' + U.join('|'))).slice(0, 48));
+}
+// a conta do Apps Script confere? Chave de teste = número 1, sem segredo; a resposta certa foi aceita pelo crypto do Node (receptor-push.test.mjs)
+const AV_TESTE = '47H4iK3TWZGq9dCzgSONJVvPNIbNabfNtqgn9GJpdpZ8B7WdzMC54AhWpfvN-4jr5AaV1QiZTDckmlgaf8qnwg';
+function avConfere(E) {
+  const um = []; for (let i = 0; i < 32; i++) um.push(i === 31 ? 1 : 0);
+  if (E.b64u(E.assina(E.utf8('receptor'), E.b64u(um))) !== AV_TESTE) throw new Error('A assinatura de teste não conferiu neste Apps Script. Os avisos não foram ligados.');
+}
+function avComTrava(faz) {
+  const trava = LockService.getScriptLock();
+  try { trava.waitLock(20000); } catch (x) { throw new Error('Receptor ocupado. Rode de novo daqui a um minuto.'); }
+  try { return faz(PropertiesService.getScriptProperties()); } finally { trava.releaseLock(); }
+}
+
+// rodar no editor do Apps Script antes de publicar; rodar de novo não troca a chave nem repete o acionador. O registro não leva chave nem endereço
 function prepararAvisos() {
-  const p = PropertiesService.getScriptProperties().getProperties();
+  const p = PropertiesService.getScriptProperties().getProperties(), E = contratoES256();
   ['PASTA_ID', 'TOKEN'].forEach(function (k) { if (!p[k] || !p[k].trim()) throw new Error('Falta ' + k + ' nas propriedades do script.'); });
-  if (!raizViva(p.PASTA_ID)) throw new Error('A pasta do receptor está na lixeira do Drive.');
-  const L = avAcionadores();
+  if (!avSite(String(p.AVISO_SITE || '').trim())) throw new Error('Falta AVISO_SITE nas propriedades do script: o endereço https da página do Linha.');
+  const raiz = raizViva(p.PASTA_ID);
+  if (!raiz) throw new Error('A pasta do receptor está na lixeira do Drive.');
+  avConfere(E);
+  const privada = avComTrava(function (S) {
+    const q = S.getProperties(), priv = String(q.AVISO_PRIV || '').trim(), pub = String(q.AVISO_PUB || '').trim();
+    if (!priv && !pub) { const n = avParNovo(E); S.setProperties({ AVISO_PRIV: n.privada, AVISO_PUB: n.publica }, false); return n.privada; }
+    let certa = '';
+    try { certa = avPrivada(priv) ? E.publica(priv) : ''; } catch (x) { certa = ''; }
+    // chave nova invalidaria todas as inscrições: nunca é criada aqui por cima de uma que existe
+    if (!certa || (pub && pub !== certa)) throw new Error('AVISO_PRIV e AVISO_PUB não combinam. Volte os valores antigos. Se eles se perderam, use trocarChaveAvisos.');
+    if (!pub) S.setProperties({ AVISO_PUB: certa }, false);
+    return priv;
+  });
+  const t0 = Date.now(), vezes = 3;
+  for (let i = 0; i < vezes; i++) E.assina(E.utf8('teste ' + i), privada);
+  const ms = Math.round((Date.now() - t0) / vezes), L = avAcionadores(), cfg = chkAbre(chkPasta({ raiz: raiz }), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso); });
   L.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); });
   if (!L.length) ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(AV_MINUTOS).create();
-  console.log('Acionador dos avisos pronto, a cada ' + AV_MINUTOS + ' min.');
+  console.log('Avisos prontos. Assinatura: ' + ms + ' ms cada. Acionador: a cada ' + AV_MINUTOS + ' min. Fuso: ' + (cfg.doc ? cfg.doc.fuso : cfg.erro === 'ausente' ? 'ainda não publicado pelo celular ADM' : 'arquivo avisos.json ilegível') + '.');
+}
+// só quando a chave se perdeu ou vazou. Exige a propriedade AVISO_TROCAR = SIM, que vale uma vez, para não ser rodada por engano no editor
+function trocarChaveAvisos() {
+  const E = contratoES256();
+  avComTrava(function (S) {
+    if (S.getProperties().AVISO_TROCAR !== 'SIM') throw new Error('Nada foi trocado. Para trocar, crie a propriedade AVISO_TROCAR com o valor SIM e rode de novo. Depois disso, todos os celulares param de receber até ligarem os avisos outra vez.');
+    avConfere(E);
+    const n = avParNovo(E);
+    S.setProperties({ AVISO_PRIV: n.privada, AVISO_PUB: n.publica }, false);
+    S.deleteProperty('AVISO_TROCAR');
+  });
+  console.log('Chave trocada. Agora todos os celulares precisam ligar os avisos de novo.');
 }
 // para os avisos; as propriedades e os arquivos ficam
 function pararAvisos() {
   avAcionadores().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   console.log('Avisos parados.');
 }
+
+// Assinatura ES256: cópia de scripts/receptor-es256.js. Não editar aqui: node scripts/receptor-regras.mjs
+/* AVISOS_ES256 */
+/* Assinatura ES256 (P-256 com SHA-256) para o Web Push do receptor do Drive.
+   Só JavaScript com BigInt: o Apps Script não tem crypto.subtle nem Buffer. Sem tela, rede, relógio ou sorteio: tudo entra por parâmetro.
+   k determinístico (RFC 6979): o mesmo texto e a mesma chave dão sempre a mesma assinatura.
+   O tempo de cálculo varia com a chave. Serve ao receptor, que assina poucas vezes por dia; não usar onde alguém possa medir o tempo.
+   Prova: testes/plataforma/es256.test.mjs. Copiado para CELULAR/receptor-drive.gs por node scripts/receptor-regras.mjs. */
+function contratoES256() {
+  const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+  const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  const G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n];
+  const mod = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
+  const inverso = (a, m) => { let x = mod(a, m), y = m, u = 1n, v = 0n; while (x > 1n) { const q = y / x; [x, y] = [y - q * x, x]; [u, v] = [v - q * u, u]; } return mod(u, m); };
+
+  // ---- textos e bytes (0 a 255) ----
+  const utf8 = s => { const o = []; for (const c of String(s)) { let n = c.codePointAt(0); if (n >= 0xd800 && n <= 0xdfff) n = 0xfffd; if (n < 128) o.push(n); else if (n < 2048) o.push(192 | n >> 6, 128 | n & 63); else if (n < 65536) o.push(224 | n >> 12, 128 | n >> 6 & 63, 128 | n & 63); else o.push(240 | n >> 18, 128 | n >> 12 & 63, 128 | n >> 6 & 63, 128 | n & 63); } return o; };
+  const numero = b => b.reduce((n, x) => n << 8n | BigInt(x), 0n);
+  const bytes32 = n => { const o = new Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const b64u = b => { let s = ''; for (let i = 0; i < b.length; i += 3) { const n = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0), q = Math.min(4, b.length - i + 1); for (let j = 0; j < q; j++) s += ABC[n >> 18 - 6 * j & 63]; } return s; };
+  const deB64u = s => { const o = []; let n = 0, k = 0; for (const c of String(s)) { const v = ABC.indexOf(c); if (v < 0) throw new Error('base64url inválido'); n = (n << 6 | v) & 0xffff; k += 6; if (k >= 8) { k -= 8; o.push(n >> k & 255); } } return o; };
+
+  // ---- SHA-256 e HMAC ----
+  const primos = []; for (let i = 2; primos.length < 64; i++) if (primos.every(p => i % p)) primos.push(i);
+  const raiz = (n, e) => { let a = 0n, b = 1n << 40n; while (b - a > 1n) { const m = (a + b) / 2n; if (m ** e <= n) a = m; else b = m; } return Number(a & 0xffffffffn) | 0; };
+  const K = primos.map(p => raiz(BigInt(p) << 96n, 3n)), H0 = primos.slice(0, 8).map(p => raiz(BigInt(p) << 64n, 2n));
+  function sha256(msg) {
+    const m = msg.slice(), bits = msg.length * 8, H = H0.slice(), w = new Array(64), g = (x, n) => x >>> n | x << 32 - n;
+    m.push(128); while (m.length % 64 !== 56) m.push(0);
+    for (let i = 7; i >= 0; i--) m.push(Math.floor(bits / 2 ** (8 * i)) % 256);
+    for (let p = 0; p < m.length; p += 64) {
+      for (let i = 0; i < 64; i++) {
+        if (i < 16) w[i] = m[p + 4 * i] << 24 | m[p + 4 * i + 1] << 16 | m[p + 4 * i + 2] << 8 | m[p + 4 * i + 3];
+        else { const x = w[i - 15], y = w[i - 2]; w[i] = w[i - 16] + (g(x, 7) ^ g(x, 18) ^ x >>> 3) + w[i - 7] + (g(y, 17) ^ g(y, 19) ^ y >>> 10) | 0; }
+      }
+      let [a, b, c, d, e, f, q, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = h + (g(e, 6) ^ g(e, 11) ^ g(e, 25)) + (e & f ^ ~e & q) + K[i] + w[i] | 0, t2 = (g(a, 2) ^ g(a, 13) ^ g(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+        h = q; q = f; f = e; e = d + t1 | 0; d = c; c = b; b = a; a = t1 + t2 | 0;
+      }
+      [a, b, c, d, e, f, q, h].forEach((x, i) => { H[i] = H[i] + x | 0; });
+    }
+    return H.flatMap(x => [x >>> 24, x >>> 16 & 255, x >>> 8 & 255, x & 255]);
+  }
+  function hmac(chave, msg) {
+    const k = (chave.length > 64 ? sha256(chave) : chave).slice(); while (k.length < 64) k.push(0);
+    return sha256(k.map(x => x ^ 92).concat(sha256(k.map(x => x ^ 54).concat(msg))));
+  }
+
+  // ---- curva, em coordenadas jacobianas [X, Y, Z]; Z = 0 é o ponto no infinito ----
+  function dobra([x, y, z]) {
+    if (!z || !y) return [1n, 1n, 0n];
+    const zz = z * z % P, yy = y * y % P, s = 4n * x * yy % P, m = 3n * (x - zz) * (x + zz) % P, a = mod(m * m - 2n * s, P);
+    return [a, mod(m * (s - a) - 8n * yy * yy, P), 2n * y * z % P];
+  }
+  function soma(p, q) {
+    if (!p[2]) return q; if (!q[2]) return p;
+    const z1 = p[2] * p[2] % P, z2 = q[2] * q[2] % P, u1 = p[0] * z2 % P, s1 = p[1] * z2 * q[2] % P, h = mod(q[0] * z1 - u1, P), r = mod(q[1] * z1 * p[2] - s1, P);
+    if (!h) return r ? [1n, 1n, 0n] : dobra(p);
+    const hh = h * h % P, hhh = h * hh % P, v = u1 * hh % P, x = mod(r * r - hhh - 2n * v, P);
+    return [x, mod(r * (v - x) - s1 * hhh, P), h * p[2] * q[2] % P];
+  }
+  function vezes(k, ponto) {
+    let r = [1n, 1n, 0n], q = [ponto[0], ponto[1], 1n];
+    for (; k; k >>= 1n) { if (k & 1n) r = soma(r, q); q = dobra(q); }
+    const i = inverso(r[2], P), ii = i * i % P;
+    return [r[0] * ii % P, r[1] * ii * i % P];
+  }
+
+  // ---- chaves: privada = 32 bytes, pública = 0x04 + X + Y, as duas em base64url (formato do Web Push) ----
+  function escalar(privada) {
+    const b = deB64u(privada), d = numero(b);
+    if (b.length !== 32 || d < 1n || d >= N) throw new Error('chave privada inválida');
+    return d;
+  }
+  const publica = privada => { const [x, y] = vezes(escalar(privada), G); return b64u([4].concat(bytes32(x), bytes32(y))); };
+  // semente = 48 bytes ou mais de sorteio forte; os 16 a mais tiram o desvio do resto da divisão (FIPS 186-4, B.4.1)
+  function chaves(semente) {
+    if (!Array.isArray(semente) || semente.length < 48 || semente.some(x => !Number.isInteger(x) || x < 0 || x > 255)) throw new Error('semente curta ou inválida');
+    const privada = b64u(bytes32(numero(semente) % (N - 1n) + 1n));
+    return { privada, publica: publica(privada) };
+  }
+
+  // k da RFC 6979, seção 3.2; chama usa(k) até dar certo
+  function comK(d, h, usa) {
+    const x = bytes32(d), z = bytes32(mod(numero(h), N));
+    let V = new Array(32).fill(1), C = new Array(32).fill(0);
+    for (const s of [0, 1]) { C = hmac(C, V.concat(s, x, z)); V = hmac(C, V); }
+    for (;;) {
+      V = hmac(C, V);
+      const k = numero(V), r = k >= 1n && k < N ? usa(k) : null;
+      if (r) return r;
+      C = hmac(C, V.concat(0)); V = hmac(C, V);
+    }
+  }
+  // 64 bytes: r e s, como o JWT pede (sem DER)
+  function assina(msg, privada) {
+    const d = escalar(privada), h = sha256(msg), z = numero(h);
+    return comK(d, h, k => { const r = mod(vezes(k, G)[0], N), s = r ? inverso(k, N) * (z + r * d) % N : 0n; return s ? bytes32(r).concat(bytes32(s)) : null; });
+  }
+  // valor do cabeçalho Authorization (RFC 8292). exp em segundos, no máximo 24 h à frente de agora; sub = https: ou mailto:
+  function vapid({ aud, sub, agora, exp }, par) {
+    if (!/^https:\/\/[^/?#\s]+$/.test(aud)) throw new Error('aud deve ser a origem do serviço de aviso');
+    if (!/^(https:\/\/|mailto:)\S+$/.test(sub)) throw new Error('sub deve ser https: ou mailto:');
+    if (!Number.isInteger(agora) || !Number.isInteger(exp) || exp <= agora || exp - agora > 86400) throw new Error('exp fora de 24 h');
+    const parte = o => b64u(utf8(JSON.stringify(o))), t = parte({ typ: 'JWT', alg: 'ES256' }) + '.' + parte({ aud, exp, sub });
+    return 'vapid t=' + t + '.' + b64u(assina(utf8(t), par.privada)) + ', k=' + par.publica;
+  }
+  return { VERSAO: 1, utf8, b64u, deB64u, sha256, hmac, chaves, publica, assina, vapid };
+}
+/* /AVISOS_ES256 */
 
 // Regras do checklist: cópia do bloco celular/turno-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
 /* TURNO_REGRAS */

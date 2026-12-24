@@ -41,7 +41,7 @@ test('regras: a cópia no receptor é igual ao bloco celular/turno-regras; diver
 test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda v, listar ganha bytes com o TOKEN e o GET ganha chk, cadastro e aviso', () => {
   const antes = req('../amostras/receptor-v6.json'), depois = rodar();
   for (const c of Object.keys(antes)) {
-    const { chk, cadastro, aviso, avisoPub, ...get } = depois[c].get; assert.equal(aviso, true); assert.equal(avisoPub, ''); assert.equal(chk, true); assert.equal(cadastro, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
+    const { chk, cadastro, aviso, avisoPub, ...get } = depois[c].get; assert.equal(aviso, true); assert.equal(avisoPub, undefined); assert.equal(chk, true); assert.equal(cadastro, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
     antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; if (d.arquivos && PEDIDOS[i].token === 'grava') for (const a of d.arquivos) { assert.ok(Number.isInteger(a.bytes)); delete a.bytes; } assert.deepEqual('v' in d ? { ...d, v: d.v === 8 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
     assert.deepEqual(depois[c].drive, antes[c].drive, c + ' Drive');
   }
