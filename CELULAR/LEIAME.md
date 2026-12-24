@@ -92,9 +92,23 @@ Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e
 
 **Limpeza (passo do responsável):** nada em `Cadastro/` é apagado sozinho. Depois de importar e aprovar a proposta na plataforma, apague a pasta `<id>` à mão no Drive. "Arquivar e limpar" libera só o navegador. Teste: `receptor-cadastro`.
 
+## Ativar os avisos com o app fechado (no celular, 24/12/2026)
+
+Precisa do receptor 8 publicado, do cadastro novo e do Linha aberto pela **página publicada**. O `Linha.html` avulso mostra os avisos só dentro do app.
+
+- **Ligar e desligar:** Dados e envio › **Ativar avisos** ou **Desativar**. O app também oferece uma vez, na lista do que falta fechar ou no primeiro checklist recebido. Quando não dá, a tela diz o motivo e o que fazer.
+- **iPhone:** iOS 16.4 ou mais novo, com o Linha na Tela de Início.
+- **Uma pessoa por celular:** trocar quem usa o celular leva a inscrição para ela. Sem rede na hora da troca, os avisos param e voltam quando o Drive responder. Sem pessoa, ou com perfil sem Manutenção, Checklist e Gestão, a inscrição sai.
+- **Não repete:** com o app na tela, só a faixa avisa. Fechado, sai a notificação. O que foi visto num lado não volta com som no outro. A regra completa está no comentário de `contratoPush` (`celular/linha`).
+- **Toque:** abre a lista do que falta ou o checklist do aviso. Se o app já está aberto, aparece a faixa com o botão, sem trocar a tela de quem está digitando.
+- **Sem ativar:** o app mostra os avisos do checklist por dentro, conferindo o Drive no máximo de 10 em 10 min. Turno fechado, atendimento aberto há mais de 12 h e versão nova só chegam a quem ativou.
+- **Celular ADM:** publica a configuração dos avisos junto do cadastro do checklist. Se Dados e envio disser que o cadastro é de uma plataforma antiga, receba o cadastro novo.
+
+Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avisos-chk-app`.
+
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
-Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico, do checklist e do turno fechado, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
+Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do checklist e do turno fechado, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 

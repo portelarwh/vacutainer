@@ -20,7 +20,7 @@ const init = [S => {
   const T = await montar(), falhas = [], so = process.env.PARTE; let p;
   const caso = async (n, f) => { if (so && !n.startsWith(so)) return; try { await f(); ok(n); } catch (e) { falhas.push(n); console.log('FALHA ' + n + ': ' + String(e.stack).slice(0, 900)); } finally { if (p && !p.isClosed()) await p.context().close(); } };
   const abre = async (o = {}) => { p = await T.abrir({ hora: HORA, R: o.R, corpos: o.corpos, init: [init[0], o.S || {}], ls: { 'linha.eu': '9002', 'linha.gente': GENTE, ...o.ls } }); return p; };
-  const dados = async () => { if (!await p.locator('#avPush').count()) await p.click('#dados'); await p.locator('#avPush .pfq').waitFor(); }, limpo = s => s.replace(/\s+/g, ' ').trim(), tx = async () => limpo(await p.locator('#avPush').innerText());
+  const dados = async () => { if (!await p.locator('#avPush').count()) await p.click('#dados'); await p.locator('#avPush .avq').waitFor(); }, limpo = s => s.replace(/\s+/g, ' ').trim(), tx = async () => limpo(await p.locator('#avPush').innerText());
   const ate = async (f, q) => { for (let i = 0; i < 80; i++) { if (await f()) return; await p.clock.runFor(250); await p.waitForTimeout(25); } assert.fail('não aconteceu: ' + q); };
   const insc = R => { let d; try { d = R.json('Checklist/avisos/inscricoes.json'); } catch (e) { return []; } return Object.values((d && d.itens) || {}); };
   const ativa = async () => { await dados(); await p.locator('#avLiga').waitFor(); await p.click('#avLiga'); await ate(async () => /ativos para/.test(await tx()), 'ativos'); };
