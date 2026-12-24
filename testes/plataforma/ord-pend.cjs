@@ -24,6 +24,11 @@
 //   13 "Gravar nesta pasta" com competência em comum com a pendência desta pasta: recusa, diz qual e indica Exportar; as duas ficam.
 //     13b sem competência em comum, numa pasta sem arquivo: grava as duas.
 //   14 pendência antiga sem `visto`: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso.
+//   15 Produção: fechar no X a janela da pendência e editar não apaga a pendência; as duas ficam.
+//   15b/15c Produção: pendência do modo local / de "aguardando" fechada no X volta a ser oferecida ao conectar de novo.
+//   15d Produção: a fechada no X, oferecida de novo, "Gravar agora" falha e depois grava: não volta a ser oferecida.
+//   15e Produção: duas fechadas no X na mesma pasta não se sobrescrevem e cada uma é oferecida uma vez só.
+//   15f Produção: a base mudou desde a pendência: o aviso diz a última gravação, sem "outra pessoa".
 // Duas estações na mesma pasta (OPFS); pasta "p2" com outra base e "p3" cópia com a mesma base. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
@@ -33,6 +38,7 @@ const gancho = () => {
   if (!T.__g) T.__g = { solta: null, armado: false, todas: false, n: 0, falhaOrd: false };
   const G = T.__g;
   P.createWritable = async function (...a) {
+    if (G.falhaBase && this.name === 'oee-vacutainer-base.json') throw new DOMException('gravação recusada (simulada)', 'NoModificationAllowedError');
     if (G.falhaOrd && this.name === 'ordens-base.json') throw new DOMException('gravação recusada (simulada)', 'NoModificationAllowedError');
     if (G.armado && (G.todas || !G.n) && /-base_.*\.json$/.test(this.name)) { G.n++; await new Promise(r => { G.solta = r; }); }
     return o.apply(this, a);
@@ -305,6 +311,74 @@ const avisoOutra = /alterado por outra pessoa/;
     caso(/^erro/.test(r14a) && r14b === 'ok' && r14 === 'ok' && await temNa(1, 'zzV1') && bk14.length >= 1 && av14.some(a => /alterado por outra pessoa/.test(a)),
       'Ordens 14 pendência antiga sem visto: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso', JSON.stringify({ r14a, r14b, r14, bk14, av: av14.slice(0, 3) }));
 
+    /* 15 · Produção: fechar no X a janela da pendência e editar não apaga a pendência */
+    const r15 = await A.f.evaluate(async () => {
+      clearInterval(__ok);
+      const db = JSON.parse(Store.serialize(Store.S.db)); db.auditLog = (db.auditLog || []).concat([{ id: 'a-zzP1', ts: '2026-11-15T12:40:00.000Z', user: 'Pessoa Fictícia A', action: 'edição', entity: 'prova', entityId: 'zzP1', field: 'x', before: '', after: '1', dbVersion: Store.S.baseVersion + 1 }]);
+      await Store.IDB.set('pending', { db, baseVersion: Store.S.baseVersion, at: '2026-11-15T12:40:00.000Z', mode: 'pasta', baseId: Store.S.db.baseId, pastaId: Store.S.backend.pastaId || '', pasta: Store.S.backend.dir.name, rev: 1 });
+      await connectFolder(__D[1][0], false); await new Promise(r => setTimeout(r, 500));
+      const janela = [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)); if (!janela) return { janela: false };
+      janela.querySelector('[data-close]').click(); await new Promise(r => setTimeout(r, 300));
+      Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzP2', field: 'x', before: '', after: '2' }); }); await Store.flush(); await new Promise(r => setTimeout(r, 500));
+      const guard = JSON.stringify([await Store.IDB.get('pending'), await Store.IDB.get('pending.outras')]);
+      return { janela: true, p1: guard.includes('zzP1'), st: Store.S.status };
+    });
+    caso(r15.janela && r15.p1 && await A.f.evaluate(async () => (await (await (await __D[1][1].getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes('zzP2')),
+      'Produção 15 fechar no X a janela da pendência e editar: a pendência fica guardada e a edição nova é gravada', JSON.stringify(r15));
+
+    /* 15b-15e · Produção: a pendência fechada no X (r4 do juiz) */
+    await A.f.evaluate(() => {
+      const dorme = ms => new Promise(r => setTimeout(r, ms));
+      window.__X = {
+        dorme,
+        limpa: async () => { await Store.IDB.set('pending.outras', {}); await Store.IDB.del('pending'); },
+        poe: async (mode, at, marca) => { const db = JSON.parse(Store.serialize(Store.S.db)); db.auditLog = (db.auditLog || []).concat([{ id: 'a-' + marca, ts: at, user: 'Pessoa Fictícia A', action: 'edição', entity: 'prova', entityId: marca, field: 'x', before: '', after: '1', dbVersion: Store.S.baseVersion + 1 }]);
+          const p = { db, baseVersion: Store.S.baseVersion, at, mode, baseId: Store.S.db.baseId, rev: 1 }; if (mode === 'pasta') Object.assign(p, { pastaId: Store.S.backend.pastaId || '', pasta: Store.S.backend.dir.name }); await Store.IDB.set('pending', p); },
+        janela: () => [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)),
+        abre: async () => { const v = __X.janela(); if (v) v.querySelector('[data-close]').click(); await dorme(200); await connectFolder(__D[1][0], false); await dorme(600); return __X.janela(); },
+        fecha: async j => { j.querySelector('[data-close]').click(); await dorme(400); },
+        chaves: async () => Object.keys((await Store.IDB.get('pending.outras')) || {}).filter(k => k.includes('#')),
+        naBase: async marca => (await (await (await __D[1][1].getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes(marca)
+      };
+    });
+    for (const [k, mode] of [['15b', 'local'], ['15c', 'aguardando']]) {
+      const r = await A.f.evaluate(async mode => {
+        await __X.limpa(); await __X.poe(mode, '2026-11-15T12:50:00.000Z', 'zzL-' + mode);
+        let j = await __X.abre(); if (!j) return { j1: false }; const l1 = !!j.querySelector('[data-vac-pend-local]'); await __X.fecha(j);
+        const ch = await __X.chaves(); j = await __X.abre(); const j2 = !!j, l2 = !!(j && j.querySelector('[data-vac-pend-local]')); if (j) await __X.fecha(j);
+        const ch2 = await __X.chaves(); j = await __X.abre(); const j3 = !!j; if (j) await __X.fecha(j);
+        return { j1: true, l1, ch, j2, l2, ch2, j3 };
+      }, mode);
+      caso(r.j1 && r.l1 && r.j2 && r.l2 && r.j3 && r.ch.length === 1 && r.ch2.length === 1,
+        `Produção ${k} pendência ${mode === 'local' ? 'do modo local' : 'de "aguardando"'} fechada no X: volta a ser oferecida ao conectar de novo, sempre a mesma`, JSON.stringify(r));
+    }
+    const r15d = await A.f.evaluate(async () => {
+      await __X.limpa(); await __X.poe('pasta', '2026-11-15T13:00:00.000Z', 'zzQ1');
+      let j = await __X.abre(); if (!j) return { j1: false }; await __X.fecha(j);
+      j = await __X.abre(); const ap = j && j.querySelector('#pApply'); if (!ap) return { j1: true, ap: false };
+      top.__g.falhaBase = true; ap.click(); await __X.dorme(1500); const falhou = !(await __X.naBase('zzQ1'));
+      top.__g.falhaBase = false; try { await Store.flush(); } catch (e) { } await __X.dorme(800); const gravou = await __X.naBase('zzQ1');
+      j = await __X.abre(); const j3 = !!j, txt = j ? j.textContent.slice(0, 300) : ''; if (j) await __X.fecha(j);
+      return { j1: true, ap: true, falhou, gravou, j3, txt, ch: await __X.chaves() };
+    });
+    caso(r15d.ap && r15d.falhou && r15d.gravou && !r15d.j3 && !r15d.ch.length,
+      'Produção 15d a fechada no X, "Gravar agora" falha e depois grava: não volta a ser oferecida', JSON.stringify(r15d));
+    const r15e = await A.f.evaluate(async () => {
+      await __X.limpa(); await __X.poe('pasta', '2026-11-15T13:10:00.000Z', 'zzR1');
+      let j = await __X.abre(); if (!j) return { j1: false }; await __X.fecha(j);
+      await __X.poe('pasta', '2026-11-15T13:20:00.000Z', 'zzR2'); j = await __X.abre(); if (!j) return { j1: true, j2: false }; await __X.fecha(j);
+      const ch = await __X.chaves(), vistas = [];
+      for (let i = 0; i < 3; i++) { j = await __X.abre(); if (!j) break; vistas.push(j.querySelector('.modal p, p').textContent.slice(0, 120)); j.querySelector('#pDisc').click(); await __X.dorme(300); const ok = document.querySelector('#cOk'); if (ok) ok.click(); await __X.dorme(700); }
+      return { j1: true, j2: true, ch, vistas, ch2: await __X.chaves() };
+    });
+    caso(r15e.j2 && r15e.ch.length === 2 && r15e.vistas.length === 2 && r15e.vistas[0] !== r15e.vistas[1] && !r15e.ch2.length,
+      'Produção 15e duas fechadas no X na mesma pasta: não se sobrescrevem e cada uma é oferecida uma vez só', JSON.stringify(r15e));
+    const r15f = await A.f.evaluate(async () => {
+      await __X.limpa(); await __X.poe('pasta', '2026-11-15T13:30:00.000Z', 'zzM1'); const p = await Store.IDB.get('pending'); p.baseVersion = Store.S.baseVersion - 1; await Store.IDB.set('pending', p);
+      const j = await __X.abre(); if (!j) return { j: false }; const m = j.querySelector('[data-vac-pend-mudou]'), txt = j.textContent; j.querySelector('#pDisc').click(); await __X.dorme(300); const ok = document.querySelector('#cOk'); if (ok) ok.click(); await __X.dorme(500);
+      return { j: true, mudou: !!m, outra: /outra pessoa/.test(txt), txt: (m ? m.textContent : txt).slice(0, 200) };
+    });
+    caso(r15f.j && r15f.mudou && !r15f.outra, 'Produção 15f a base mudou desde a pendência: o aviso diz a última gravação, sem "outra pessoa" (pode ter sido esta estação)', JSON.stringify(r15f));
     assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
   });
   /* 11 · duas abas do mesmo navegador */
