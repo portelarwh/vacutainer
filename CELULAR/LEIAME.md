@@ -113,6 +113,8 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 
+**App novo com receptor antigo.** O Linha funciona com o receptor nas versões 6, 7 e 8: o backup grava os mesmos arquivos nas três. Na 6 o checklist do turno pede a versão 7; na 6 e na 7 os avisos pedem a versão 8, e nenhum pedido novo é enviado. Teste `receptor-versoes`, com o `.gs` real de cada versão.
+
 **Publicar a versão 8 (passo do responsável, nesta ordem):**
 
 1. Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.

@@ -2,7 +2,10 @@
 // Usado pelos testes de unidade do receptor e pelos testes de navegador do Linha (ctx.route → post/get). Dados fictícios.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
-const fonte = fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-drive.gs'), 'utf8');
+/* o .gs real de cada versão: 'v6' e 'v7' são os guardados em amostras (a v7 com as regras do turno de agora, como o build faz); sem nome, o deste repositório.
+   RECEPTOR=v7 no ambiente roda qualquer teste que use esta base contra a versão anterior (o app novo com o receptor que ainda não foi atualizado) */
+function codigo(v) { if (!v) return fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-drive.gs'), 'utf8'); if (!/^v[67]$/.test(v)) throw new Error('receptor desconhecido: ' + v); return fs.readFileSync(path.join(__dirname, 'amostras', `receptor-${v}.gs`), 'utf8').replace(/(\/\* TURNO_REGRAS \*\/\n)(?=\/\* \/TURNO_REGRAS \*\/)/, (m, ini) => ini + require('../scripts/html.cjs').load().text('celular/turno-regras').trim() + '\n'); }
+const fonte = codigo(process.env.RECEPTOR);
 
 /* Pior caso da lixeira: o Google não garante que as buscas pulem o que foi apagado. Aqui elas devolvem também a lixeira, e ela vem primeiro (ctl.vivoAntes() = true inverte).
    Pasta dentro de pasta apagada não fica marcada. ctl.lixeira(nome) roda antes de isTrashed e pode lançar; ctl.conta(op) recebe cada chamada ao Drive. */
@@ -80,4 +83,4 @@ function assinar(pac, chave) { const { assinatura: _a, ...corpo } = pac; return 
 // propriedades dos avisos com um par sorteado na hora pelo Node; nenhuma chave fica em arquivo
 function chavesAviso() { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { AVISO_PRIV: Buffer.from(e.getPrivateKey('hex').padStart(64, '0'), 'hex').toString('base64url'), AVISO_PUB: e.getPublicKey('base64url'), AVISO_SITE: 'https://exemplo.invalid/linha/' }; }
 
-module.exports = { receptor, assinar, canon, chavesAviso };
+module.exports = { receptor, codigo, assinar, canon, chavesAviso };
