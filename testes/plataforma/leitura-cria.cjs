@@ -9,6 +9,8 @@
 //   5 Waste e Administração: a cópia "antes" do Restaurar é o arquivo da pasta (lido com vacLerSemTroca), não a cópia em memória
 //   6/7 "Não" ao escolher a pasta (em uso ou sem nenhuma base) vale para a gravação seguinte; com fila, a faixa fixa diz o motivo e a saída (juiz, P2),
 //     também na Linha 360° (juiz, P3)
+//   9 (juiz, r3) "Não" na primeira abertura (sem pasta), com a fila vazia, e depois duas edições: a faixa diz o motivo e a saída
+//   10 (juiz, r3) a pasta desfeita (o "Não" devolve dir = null) durante uma leitura em curso: nenhum "Não consegui ler … Cannot read properties"
 //   8 (juiz, caso v4) com a pergunta "Criar uma nova?" aberta, outra estação grava a base (rev 77): o OK não cria por cima; a gravação relê e
 //     sai rev 78 com a base da outra estação e a minha alteração. A pergunta é feita com a trava de gravação solta (LINHA-SAVE-ABAS)
 // Pasta fictícia (OPFS), dados fictícios.
@@ -92,6 +94,29 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         const e6 = await existe();
         caso(!e6 && r6.usar !== true && r6.perguntas === 1 && /não está nesta pasta; nada foi gravado/.test(r6.erro) && r6.fila >= 1 && /não está nesta pasta/.test(r6.faixa) && /escolha esta mesma pasta/.test(r6.faixa), `${n} · ${k} "Não" ao escolher a pasta ${todas ? 'sem nenhuma base' : 'em uso'}: a faixa fixa diz o motivo e a saída; a gravação seguinte não cria nem pergunta de novo; a fila fica`, `criou ${e6} · ${JSON.stringify(r6)}`);
       }
+
+      // 9 · (juiz, r3) "Não" na primeira abertura, com a fila vazia; depois duas edições
+      for (const [k, todas] of [['9', false], ['9b', true]]) {
+        await tira(todas);
+        const r9 = await f.evaluate(async () => {
+          await __prepara(); Store.queue.length = 0; const d0 = Store.dir, p0 = Store.perm, n0 = Store.dirName; Store.dir = null; Store.perm = false;   /* primeira abertura: sem pasta */
+          __resp = false; try { await Store.usar(await parent.showDirectoryPicker()); } catch (e) { }
+          for (const i of [1, 2]) { Store.queue.push({ k: 'teste-leitura-cria', id: 'lc9-' + i, qid: 'lc9-' + i, em: '2026-11-15T12:0' + i + ':30.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem }); try { await Store.save(); } catch (e) { } }
+          await new Promise(r => setTimeout(r, 300)); const fx = document.getElementById('vacSemVinculo') || document.getElementById('l3Fila'), faixa = fx ? fx.textContent : '';
+          const out = Object.assign(__estado(), { faixa: faixa.slice(0, 300), dir: !!Store.dir });
+          Store.dir = d0; Store.perm = p0; Store.dirName = n0; Store.lastErr = ''; return out;
+        });
+        const e9 = await existe();
+        caso(!e9 && r9.fila === 2 && !r9.dir && /não está nesta pasta/.test(r9.erro) && /não está nesta pasta/.test(r9.faixa) && /escolha esta mesma pasta/.test(r9.faixa),
+          `${n} · ${k} "Não" na primeira abertura ${todas ? '(pasta sem nenhuma base)' : '(pasta em uso)'} com a fila vazia, depois duas edições: a faixa diz o motivo e a saída`, `criou ${e9} · ${JSON.stringify(r9)}`);
+      }
+
+      // 10 · (juiz, r3) pasta desfeita durante uma leitura em curso: nenhum erro de leitura falso
+      const r10 = await f.evaluate(async () => {
+        await __prepara(); Store.queue.length = 0; const d0 = Store.dir; Store.readErr = ''; Store.lastErr = '';
+        const pr = Store.reload(); await Promise.resolve(); Store.dir = null; try { await pr; } catch (e) { } const erro = [Store.readErr, Store.lastErr].filter(Boolean).join(' · '); Store.dir = d0; return erro;
+      });
+      caso(!/Cannot read|of null|undefined/.test(r10), `${n} · 10 pasta desfeita durante uma leitura em curso: nenhum "Não consegui ler … Cannot read properties"`, r10);
 
       // 4 · pasta sem nenhuma base: cria como antes
       await tira(true);
