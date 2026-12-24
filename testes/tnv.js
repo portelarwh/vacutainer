@@ -22,7 +22,7 @@ for(const [name,key,file,list]of [['Iniciativas.html','inic','iniciativas-base.j
    await Store.usar(a);
    const it={id:'AUD-SO-NA-A',titulo:'Registro criado na pasta A',status:key==='inic'?'a fazer':'aberta',equipamento:'EQ01',tipo:'corretiva',criadaEm:new Date().toISOString(),origem:{tipo:'manual'},vinculos:[],apontamentos:[]};
    Store.commit(key==='inic'?{k:'nova',a:it}:key==='equip'?{k:'os',it}:{k:'list',c:'acoes',items:[it]});clearTimeout(Store.t);await Store.save();await Store.fila._p;
-   const read=async d=>JSON.parse(await(await(await(await d.getDirectoryHandle('00. Bases')).getFileHandle(file)).getFile()).text());
+   const read=async d=>__lerArquivo(await d.getDirectoryHandle('00. Bases'),file);
    const savedA=(await read(a))[list].map(x=>x.id),beforeB=(await read(b))[list].map(x=>x.id),confirmed=(await Store.fila.confirmadas()).length;
    await Store.usar(b);await new Promise(r=>setTimeout(r,250));await Store.save();await Store.fila._p;const afterB=(await read(b))[list].map(x=>x.id);
    return{salvosEmA:savedA,antesB:beforeB,confirmadasAntesDeTrocar:confirmed,depoisB:afterB,erro:Store.lastErr||Store.err||'',fila:Store.queue.length};

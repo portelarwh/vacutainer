@@ -6,7 +6,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     await f.waitForFunction(() => Store.mode === 'pasta' && Vers.dados && !Vers._p, null, { timeout: 30000 });
     await f.evaluate(async () => {
       window.confirm = () => true; Cad.podeEditar = () => true; const FN = 'portal-base.json', h = () => parent.fixtureDir.getFileHandle(FN), cp = o => JSON.parse(JSON.stringify(o)), t0 = window.toast, wf = Store.writeFile, rr = Store.readRemote;
-      window.__ler = async () => JSON.parse(await (await (await h()).getFile()).text()); const poe = async o => { const w = await (await h()).createWritable(); await w.write(JSON.stringify(o)); await w.close(); };
+      window.__ler = async () => __lerArquivo(h); const poe = async o => { const w = await (await h()).createWritable(); await w.write(JSON.stringify(o)); await w.close(); };
       window.__av = []; window.toast = (...x) => { __av.push(String(x[0])); return t0(...x); }; window.__copias = []; window.downloadBlob = b => { b.text().then(t => __copias.push(t)); };
       window.__n = 0; window.__modo = ''; let antes = null;
       Store.writeFile = async function (d, n, ...x) {

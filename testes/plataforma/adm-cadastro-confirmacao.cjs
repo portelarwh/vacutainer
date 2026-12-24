@@ -66,7 +66,7 @@ const diz = L => L.filter(x => !/nada foi gravado|ainda não gravada|ficou guard
     await f.evaluate(async () => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });   /* sem a tentativa automática de 60 em 60 s, que repetiria o aviso no meio da medição */
       const CAD = 'vacutainer-cadastros.json', h = () => parent.fixtureDir.getFileHandle(CAD), wf = Store.writeFile;
-      window.__ler = async () => JSON.parse(await (await (await h()).getFile()).text());
+      window.__ler = async () => __lerArquivo(h);
       window.__perfil = async (nivel, semSenha) => { const c = await __ler(), q = c.perfis.find(x => x.codigo === 'ADMIN_TESTE'); q.semSenha = semSenha; q.assuntos = Object.fromEntries(ADM_ASSUNTOS.map(a => [a.id, nivel])); c.seguranca = { ...c.seguranca, salt: 'sal', senhaHash: await sha256hex('sal' + 'Ficticia1'), trocar: null }; c.rev++; c.revId = 't' + c.rev; const w = await (await h()).createWritable(); await w.write(JSON.stringify(c)); await w.close(); Cad.mod = 0; await Cad.ler(); };
       window.__tira = async (t, cod) => { const c = await __ler(); c[t] = c[t].filter(x => x.codigo !== cod); c.rev++; c.revId = 't' + c.rev; const w = await (await h()).createWritable(); await w.write(JSON.stringify(c)); await w.close(); Cad.mod = 0; await Cad.ler(); App.render(); };
       window.__fora = false; Store.writeFile = async function (d, n, ...x) { if (__fora && n === CAD) throw new Error('pasta fora'); return wf.call(this, d, n, ...x); };
