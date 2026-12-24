@@ -1,8 +1,23 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-23
+Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## WASTE-FILA · Alteração do Waste feita sem a pasta · plataforma 3.2.219, Waste 3.1.19 (24/12/2026)
+
+Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. Se outra pessoa gravasse nesse meio-tempo, a alteração saía da tela ou ia para um arquivo baixado.
+
+- **Fila por operação:** cada alteração vai para a fila do navegador (IndexedDB) com quem, quando, a pasta de origem e o que a pessoa viu. Quando a pasta responde, cada operação é aplicada sobre a base lida agora, na ordem, e o export sai do que foi gravado no arquivo.
+- **Mesma regra da gravação direta:** os 12 comandos do Waste usam o mesmo código pelos dois caminhos (`OPS`), com o teste `waste-ops-paridade`.
+- **Não deu para gravar:** campo mudado por outra pessoa, item excluído, mês fechado, importação repetida ou versão mais nova vão para "Alterações não gravadas", no alto da página, com o motivo. Botões: Gravar o meu (quando faz sentido), Baixar e Descartar. A que depende de outra não gravada espera junto.
+- **Duas abas:** "Alterações não gravadas" é um registro por operação no IndexedDB (`nao:<id>`), relido antes de usar; uma aba não apaga a da outra.
+- **Já gravada:** a linha da auditoria leva o id da operação. Reaplicar depois de uma confirmação que falhou não duplica item nem linha; mudança posterior de outra pessoa não é desfeita.
+- **Pasta de origem:** atualizada em toda conexão. A operação de outra pasta espera aquela pasta. Sem pasta definida, a página pergunta "Vincular e gravar?" antes de gravar; Cancelar não grava.
+- **Restaurar cópia** não roda com fila pendente. Erro inesperado numa operação a manda para "não gravadas" e as seguintes gravam.
+- **Base:** campo novo e opcional `op` (id da operação) nas linhas de `audit` de perdas-base.json, aditivo; `schemaVersion` não muda (liberado pela coordenação, 24/12/2026). Sem mudança em fórmulas, números ou export.
+- **Ações abertas no export (r5):** toda gravação do arquivo relê Iniciativas, também a fila aplicada pela sincronização e pela conexão, a alteração antiga pendente e Criar a base. Leitura já em curso que começou antes do pedido, ou em outra pasta, não serve: é esperada e Iniciativas é lida de novo, tudo no mesmo prazo de 3 s; sem tempo, null.
+- **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
 
@@ -80,7 +95,7 @@ As páginas leem o export das outras (Produção, Waste, Gel, Paradas, Equipamen
 - **Troca do arquivo no meio:** a leitura passa por `vacLerOutra` (comum/bases). NotFoundError por um momento (no nome ou no conteúdo) ou NotReadableError é lido de novo, antes de dizer "não está na pasta".
 - **Falha que continua:** a página mantém os números da última leitura boa **da mesma pasta** e mostra a faixa comum `vacLeituraAnterior` logo antes do conteúdo, em todas as abas, também dentro da plataforma: página, arquivo, motivo e hora da leitura anterior. A faixa some quando a leitura volta. Sem leitura anterior, sem dado (nunca zero).
 - **Relatório e impressão:** os PDFs (`vacPdf`) levam o mesmo texto numa faixa sob a faixa BD (uma linha); o relatório da Administração leva o texto inteiro; a impressão mostra a faixa.
-- **O que sai do módulo não usa a leitura anterior:** `exports.resumo` da Administração fica null para o módulo com aviso; os pacotes do celular (Gestão e Dia) usam só a leitura de agora. No Waste, as Iniciativas são lidas de novo ao conectar e antes de cada gravação, só esse arquivo (sem esperar as outras bases; arquivo sem mudança não é relido), com prazo de 3 s: a gravação nunca falha nem espera mais por causa delas. `acoesAbertas` por ordem é null só se a leitura falhou ou não terminou no prazo; com as Iniciativas ausentes de verdade, conta só as ações do Waste. A ficha da ordem mostra — para null, nunca 0, e a soma de competências com parte null também.
+- **O que sai do módulo não usa a leitura anterior:** `exports.resumo` da Administração fica null para o módulo com aviso; os pacotes do celular (Gestão e Dia) usam só a leitura de agora. No Waste, as Iniciativas são lidas de novo ao conectar e antes de cada gravação, só esse arquivo (sem esperar as outras bases; arquivo sem mudança não é relido), com prazo de 3 s: a gravação nunca falha nem espera mais por causa delas. Vale para todo caminho que grava o arquivo, e a leitura em curso de antes do pedido não serve (ver WASTE-FILA). `acoesAbertas` por ordem é null só se a leitura falhou ou não terminou no prazo; com as Iniciativas ausentes de verdade, conta só as ações do Waste. A ficha da ordem mostra — para null, nunca 0, e a soma de competências com parte null também.
 - **0 byte:** arquivo de outra página com 0 byte é falha de leitura em todas as páginas (antes, no Waste lendo o Gel e no Paradas, contava como ausente). A regra BASE-VAZIA continua só para a base própria.
 - **Uma linha por arquivo:** a Produção lê o arquivo do Waste para o SQDCP e para as Ordens; a faixa mostra uma linha só, com a hora mais antiga. Export de versão incompatível não é leitura anterior: a faixa não fica.
 - **Menos leitura:** Waste e Administração só leem o texto se a data ou o tamanho mudaram; a Administração lê os módulos ao mesmo tempo e confere a pasta pela entrada (`isSameEntry`), não pelo nome da subpasta.
@@ -643,7 +658,7 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
 - **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
 - **3.2.163 (Waste 3.1.9):** a importação aparece no aviso com o número da ordem (até 5, depois o total); desfazer importação que já saiu da base diz que nada foi desfeito; a cópia não gravada que sai da tela não apaga mais o acompanhamento de outra gravação.
-- **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
+- **Pasta fora do ar e outra pessoa grava nesse meio-tempo:** ver [WASTE-FILA](#waste-fila--alteração-do-waste-feita-sem-a-pasta--plataforma-32219-waste-3119-24122026).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
 ## GEL-PRESO · Gestão de Gel: bloqueio que quem liberou não viu continua valendo · plataforma 3.2.163, Gel 3.0.4 (22/12/2026)
