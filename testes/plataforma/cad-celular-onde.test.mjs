@@ -115,3 +115,12 @@ test('P3-1 celular: dentro do pai gravado e o sugerido marcado como sugerido, co
   assert.deepEqual(onde, {SG1: 'Ponto 1', SG2: 'dentro de Seladora fictícia', SG3: 'Ponto 3 · sugerido', SG4: 'sem local'}, 'Linha 360°');
   assert.deepEqual(Object.fromEntries(Object.entries(R).map(([c, r]) => [c, r.txt])), onde, 'celular igual');
 });
+
+/* P3-2 · mais de 30 equipamentos num ponto: do 31º em diante o celular dizia "sem local". O mapaLimpo não corta a localização; a tela é que mostra 30 */
+test('P3-2 ponto com 35 equipamentos: todos no ponto, como na Linha 360°', () => {
+  const Q = Array.from({length: 35}, (_, i) => 'Q' + String(i + 1).padStart(2, '0'));
+  const {pacote, onde} = plataforma([...Q.map(c => eq(c)), eq('Q99', 'Q35')], [pt('4', Q)]), m = mapaLimpo(pacote), R = noCelular(m);
+  assert.equal(m.pontos[0].eqs.length, 35, 'mapaLimpo guarda os 35');
+  assert.equal(onde.Q35, 'Ponto 4'); assert.equal(onde.Q99, 'dentro de Fictício Q35');
+  assert.deepEqual(Object.fromEntries(Object.entries(R).map(([c, r]) => [c, r.txt])), onde, 'celular igual, inclusive o 31º em diante e o filho dele');
+});

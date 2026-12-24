@@ -12,7 +12,8 @@
 //  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu;
 //  C10 (Task 5) a linha (LINHA) num ponto não é equipamento: cadOnde('LINHA') é null, #eq=LINHA diz "não está no mapa" e a árvore vazia não mostra pontos sem nada;
 //  C11 (devolução 1 do juiz, P2) filho de desativado: p é o ancestral ativo; x (pai fora do pacote) dá o aviso e, com 2, não herda;
-//  C12 (P3-1) ponto só com sugestão (sug 1): o pai gravado vale mais; a sugestão aparece como "sugerido" e conta em Sem local.
+//  C12 (P3-1) ponto só com sugestão (sug 1): o pai gravado vale mais; a sugestão aparece como "sugerido" e conta em Sem local;
+//  C13 (P3-2) 35 equipamentos num ponto: nenhum fica sem local; a lista do ponto mostra 30 e "e mais 5".
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -232,6 +233,15 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
       assert.equal(await p.locator('#cadOnde').innerText(), 'Ponto 3 · Saída fictícia · sugerido');
       await semGravar(p, 'C12'); await p.context().close();
       ok('C12 P3-1 vínculo sugerido: dentro do pai gravado; a sugestão aparece como "sugerido" na árvore, na ficha e no ponto, e conta em Sem local'); }
+    // C13 · devolução 1 do juiz, P3-2: 35 equipamentos num ponto. Todos ficam no ponto (o 35º e o filho dele); a lista do ponto mostra 30 e "e mais 5"
+    { const Q = Array.from({ length: 35 }, (_, i) => 'Q' + String(i + 1).padStart(2, '0'));
+      const p = await celular({ mapa: MAPA({ arv: [...Q.map(c => ({ c, n: 'Fictício ' + c })), { c: 'Q99', n: 'Filho fictício', p: 'Q35' }], pontos: [{ id: '4', n: '4', nome: 'Ponto cheio fictício', x: 40, y: 40, eqs: Q, niv: 1 }] }) });
+      assert.equal(await onde(p, 'Q35'), 'Ponto 4'); await abre(p, 'Q35'); assert.equal(await onde(p, 'Q99'), 'dentro de Fictício Q35');
+      assert.match(await p.locator('[data-vista="sem"]').innerText(), /Sem local \(0\)/);
+      await p.click('[data-vista="ponto"]'); const s4 = p.locator('#cadPontos [data-ponto="4"]');
+      assert.equal(await s4.locator('li').count(), 30, 'a tela mostra 30'); assert.equal((await s4.locator('[data-mais]').innerText()).trim(), 'e mais 5');
+      await semGravar(p, 'C13'); await p.context().close();
+      ok('C13 P3-2 35 equipamentos num ponto: o 31º em diante continua no ponto; a lista do ponto mostra 30 e "e mais 5"'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
 
     // C9 · dentro do Linha: Voltar do Android fecha uma camada por vez

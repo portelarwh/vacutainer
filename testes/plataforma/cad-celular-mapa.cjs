@@ -10,7 +10,8 @@
 //  K8 dentro do Linha (celular-site --arquivo), com o VAC_LINHA_PLANTA de verdade: sem planta e sem Drive, o motivo; com a planta guardada no aparelho, o mapa abre
 //     sem internet, e o Voltar fecha o mapa, a ficha, a lista e volta ao menu;
 //  K9 (fix round 1) foco pela regra da Linha 360° (enquadrarPonto + scrollIntoView do pino): filho de nível 3 e de nível 4 sob contornos grandes abrem
-//     com o zoom da plataforma e o pino marcado inteiro na tela, no Pixel 7, em 360×640 e em 390×844 (sem rolagem lateral, alvos ≥ 44 px).
+//     com o zoom da plataforma e o pino marcado inteiro na tela, no Pixel 7, em 360×640 e em 390×844 (sem rolagem lateral, alvos ≥ 44 px);
+//  K10 (devolução 1 do juiz, P3-2) a folha do ponto com 35 equipamentos mostra 30 e "e mais 5".
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -228,6 +229,13 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       ok('K7 360×640 com a DejaVu: início, mapa, folha e zoom 1 sem corte nem rolagem lateral, alvos ≥ 44 px; nada gravado; 313 equipamentos e 40 contornos: mapa em ' + tM + ' ms'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
 
+    // K10 · devolução 1 do juiz, P3-2: a folha do ponto com 35 equipamentos mostra 30 e "e mais 5"
+    { const Q = Array.from({ length: 35 }, (_, i) => 'Q' + String(i + 1).padStart(2, '0'));
+      const p = await celular({ mapa: { ...MAPA, id: 'mk10', arv: Q.map(c => ({ c, n: 'Fictício ' + c })), pontos: [{ id: '4', n: '4', nome: 'Ponto cheio fictício', x: 40, y: 40, eqs: Q, niv: 1 }] }, hash: '#mapa=Q35' });
+      await mapaPronto(p); assert.match(await p.locator('#cadMapaFaixa').innerText(), /Q35 · Fictício Q35 · Ponto 4/);
+      await p.click('#cadMapaC [data-pt="4"]'); await p.locator('#cadFolha').waitFor();
+      assert.equal(await p.locator('#cadFolha li').count(), 30); assert.equal((await p.locator('#cadFolha [data-mais]').innerText()).trim(), 'e mais 5');
+      await semGravar(p, 'K10'); await p.context().close(); ok('K10 P3-2 folha do ponto com 35 equipamentos: 30 e "e mais 5"; o 35º abre marcado no ponto'); }
     // K8 · dentro do Linha, com o VAC_LINHA_PLANTA do lançador
     { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cad-mapa-')), arq = path.join(tmp, 'Linha.html');
       execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), '--arquivo', arq], { stdio: 'pipe' });
