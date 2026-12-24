@@ -73,7 +73,7 @@ const PREP = () => {
   const ws = await c.newPage(); ws.on('pageerror', e => pe.push('Waste: ' + e.message));
   await ws.goto('file://' + RAIZ + '__modulos__/Perdas-Ordem.html'); await ws.waitForTimeout(900);
   const WS = await ws.evaluate(async X => { enterTest(); const base = { exports: X, monthPlans: [{ month: '2023-05', orders: [{ order: 'O-OLD' }] }], server: { lotClass: {}, lotNotes: {} } };
-    ST.mode = 'pasta'; ST.dir = { getFileHandle: async () => ({ getFile: async () => ({ lastModified: 42, text: async () => JSON.stringify(base) }) }) }; OEE.at = 0; OEE.mod = 0;
+    ST.mode = 'pasta'; ST.dir = { getFileHandle: async () => ({ getFile: async () => ({ lastModified: 42, size: JSON.stringify(base).length, text: async () => JSON.stringify(base) }) }) }; OEE.at = 0; OEE.mod = 0;
     await loadOEE(true); const f = oeeFind('O-OLD'); return { mp: OEE.src && OEE.src.monthPlans, sv: OEE.src && OEE.src.server, lote: f && f.lote, fonte: f && f.fonte, lot: f && f.lotHits.map(h => h.path).join(' | '), ver: APP_VER }; }, X);
   ok(WS.ver === V.perdas && WS.mp === null && WS.sv === null && WS.lote === 'L-OLD' && WS.fonte === 'exports' && /lotesHistorico/.test(WS.lot), `Waste 1.12.9: ordem antiga achada no exports (${WS.fonte}; lote ${WS.lote}; ${WS.lot}), sem guardar planos nem servidor da Produção`);
 
