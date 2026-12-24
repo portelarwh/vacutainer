@@ -123,7 +123,7 @@ const modulos = h => { const M = '/*MODS*/', i = h.indexOf(M) + M.length; return
     p.on('dialog', d => d.accept().catch(() => {}));
     await f.waitForFunction(() => Store.mode === 'pasta' && Cad.D && Cad.fonte === 'pasta', null, { timeout: 30000 }); await p.waitForTimeout(1500);
     await f.evaluate(async () => {
-      window.__ler = async () => JSON.parse(await (await (await parent.fixtureDir.getFileHandle('vacutainer-cadastros.json')).getFile()).text());
+      window.__ler = async () => __lerArquivo(parent.fixtureDir, 'vacutainer-cadastros.json');
       window.__quem = id => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); App.render(); };
       const as = o => Object.fromEntries(ADM_ASSUNTOS.map(a => [a.id, o[a.id] || 'ver'])), g = [Cad.podeEditar, Cad.podeEditarAssunto, Cad.nivelAssunto];
       Cad.podeEditar = Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar';
