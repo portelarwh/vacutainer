@@ -66981,7 +66981,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
    if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
-    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){}ls.set('linha.gestao.mph',I.mp.h)}}
+    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);let ok=true;if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){ok=false}if(ok)ls.set('linha.gestao.mph',I.mp.h)}}   /* memória cheia: não marca como recebido; a próxima atualização tenta de novo */
    /* Checklist e formulários: baixa só quando o hash md do índice muda; vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais antigo adota o do Drive (e não publica por cima),
       com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro) */
    if(I.md&amp;&amp;I.md.h&amp;&amp;I.md.h!==ls.get('linha.gestao.mdh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'modelos.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
@@ -67122,7 +67122,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     if(!pts.length||!(vb[0]>0&amp;&amp;vb[1]>0)||!o.id)throw Error('Mapa inválido: sem pontos com posição ou sem a medida da planta.');
     const atual=lerLS('linha.mapa',null);
     if(atual?.geradoEm&amp;&amp;!(Date.parse(o.geradoEm)>=Date.parse(atual.geradoEm)))throw Error('Este mapa é anterior ao que já está no aparelho ou não tem data válida. Nada foi trocado.');
-    localStorage.setItem('linha.mapa',JSON.stringify(L));
+    try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){throw Error('O mapa não coube neste celular (memória cheia?). Nada foi trocado. Libere espaço e receba de novo.')}
     if(GD.adm())ls.set('linha.gestao.mpPend','1');
     return['Mapa da planta ('+pts.length+' pontos)']}
    /* Checklist e formulários (fase 1): pacote oficial da plataforma; o ADM publica em Gestao/modelos.json e os outros baixam */

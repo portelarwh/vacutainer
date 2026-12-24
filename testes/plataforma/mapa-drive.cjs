@@ -6,7 +6,8 @@
 //  A5. planta: baixa uma vez, não repete com a mesma data, baixa de novo com data nova, offline devolve a guardada, sem arquivo devolve null.
 // Entrega 5a da árvore: A8. arv, pol e niv passam pelo ADM, pelo Drive e pelo leitor;  A9. mapa sem arv continua aceito e sem a chave arv;
 //  A10. arv, pol e niv sujos são cortados ou descartados, sem mexer no resto do ponto;
-//  A11 (devolução 1 do juiz) x, sug e os 35 códigos de um ponto chegam ao leitor pelo Drive.
+//  A11 (devolução 1 do juiz) x, sug e os 35 códigos de um ponto chegam ao leitor pelo Drive;
+//  A12 (devolução 1 do juiz, P3-5) memória cheia: pelo QR, mensagem em português; pelo Drive, o mapa não fica marcado como recebido.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process');
 const { chromium, devices } = require('playwright');
@@ -160,6 +161,22 @@ const svg = cor => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 50
       assert.equal(g.id, 'm11', onde); assert.deepEqual(g.pontos[0].eqs, Q, onde + ': os 35 códigos do ponto'); assert.equal(g.pontos[1].sug, 1, onde + ': sug');
       assert.equal('sug' in g.pontos[0], false, onde + ': sem sug no ponto gravado'); assert.deepEqual(g.arv.map(e => e.x), [undefined, 1, 2], onde + ': x'); }
     ok('A11 x, sug e os 35 códigos de um ponto chegam ao leitor pelo Drive');
+
+    // A12 · devolução 1 do juiz, P3-5: memória cheia ao guardar o mapa. Pelo QR/arquivo, a mensagem é em português e nada é trocado; pelo Drive, o mapa
+    //       não fica marcado como recebido (o hash do índice não é guardado) e a próxima atualização com espaço baixa de novo
+    const cheio = p => p.evaluate(() => { const o = Storage.prototype.setItem; window.__setOrig = o;
+      Storage.prototype.setItem = function (k, v) { if (k === 'linha.mapa') throw new DOMException("Failed to execute 'setItem' on 'Storage': Setting the value of 'linha.mapa' exceeded the quota.", 'QuotaExceededError'); return o.call(this, k, v); }; });
+    const livre = p => p.evaluate(() => { Storage.prototype.setItem = window.__setOrig; });
+    await cheio(A.p);
+    const msgQ = await A.p.evaluate(async m => { try { await VAC_LINHA_QR.aplicar(m); return 'aceitou'; } catch (e) { return e.message; } }, mapa('m12', '2026-12-23T10:00:00Z'));
+    assert.match(msgQ, /memória cheia/, 'mensagem em português: ' + msgQ); assert.doesNotMatch(msgQ, /quota|setItem|Storage/i, 'sem o texto do navegador');
+    await livre(A.p); assert.equal((await lerMapa(A.p)).id, 'm11', 'QR: nada foi trocado');
+    await A.p.evaluate(m => VAC_LINHA_QR.aplicar(m), mapa('m12', '2026-12-23T10:00:00Z')); await A.p.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(R.json('Gestao/mapa.json').id, 'm12');
+    const mph = () => L.p.evaluate(() => localStorage.getItem('linha.gestao.mph')), h0 = await mph();
+    await cheio(L.p); await L.p.evaluate(() => VAC_GESTAO.atualizar()); await livre(L.p);
+    assert.equal((await lerMapa(L.p)).id, 'm11', 'Drive: o mapa não coube'); assert.equal(await mph(), h0, 'Drive: o mapa não fica marcado como recebido');
+    await L.p.evaluate(() => VAC_GESTAO.atualizar()); assert.equal((await lerMapa(L.p)).id, 'm12', 'Drive: com espaço, a próxima atualização baixa'); assert.notEqual(await mph(), h0);
+    ok('A12 memória cheia: pelo QR, mensagem em português e nada trocado; pelo Drive, o mapa não fica marcado e é baixado na próxima vez');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('sem erro de JavaScript e sem pedido além do receptor simulado');
