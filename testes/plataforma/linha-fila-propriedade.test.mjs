@@ -12,6 +12,7 @@
 // FILA_PROP_N=5000 roda mais sequências; FILA_PROP_SEED=<n> começa em outra semente; FILA_PROP_HTML=<arquivo> roda contra outro Plataforma.html.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
 
 const N=+(process.env.FILA_PROP_N||300),SEED=process.env.FILA_PROP_SEED?+process.env.FILA_PROP_SEED:20261223;
@@ -156,4 +157,34 @@ test('descartar 3 · no R-01 o prazo de 24 h conta da confirmação, não da cri
  assert.equal(A.S.queue.length,1,'ainda no prazo: conta da confirmação');assert.ok(!A.avisos.some(a=>/não voltou à base em 24 h/.test(a)));
  rel.t+=23*36e5;await A.salvar();   /* mais de 24 h depois da confirmação */
  assert.equal(A.S.queue.length,0);assert.ok(A.avisos.some(a=>/não voltou à base em 24 h/.test(a)),'aviso do prazo: '+A.avisos.join(' | '));
+});
+
+/* TROCA-BASE (24/12/2026): a página só pergunta quando a base não tem nenhum id da âncora. Sementes achadas pelo juiz, fixas; variante em que
+   a cópia velha é gravada por outro computador com a revisão que ele leu + 1 (pode ficar menor ou igual à da pasta) */
+test('TROCA-BASE: sementes 20261523, 20262247 e 20263728, nas duas variantes da cópia por cima',async()=>{
+ for(const s of [20261523,20262247,20263728])for(const revLida of [false,true]){const R=await sequencia(s,{revLida});
+  if(R.err.length){const m=await menor(s,40,null,{revLida}),R2=await sequencia(s,{roteiro:m});assert.fail(relato(`semente ${s}${revLida?' (rev lida + 1)':''}`,R2))}}
+});
+test(`fila da Linha 360°, cópia por cima com a revisão lida + 1 (dois computadores): ${N} sequências (semente ${SEED})`,async()=>{
+ for(let k=0;k<N;k++){const s=SEED+k,R=await sequencia(s,{revLida:true});
+  if(R.err.length){const m=await menor(s,40,null,{revLida:true}),R2=await sequencia(s,{roteiro:m});
+   assert.fail(relato(`semente ${s} (${R.nE} estação(ões), rev lida + 1) falha; sequência mínima: ${m.length} ações`,R2))}}
+});
+test('TROCA-BASE · Gravar na faixa: a confirmada velha não passa por cima do valor mais novo do mesmo registro',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('A',P,rel,prng(31));await A.abrir();await A.salvar();const antes=JSON.parse(JSON.stringify(P.base()));
+ A.commit({k:'ponto',it:{id:'9',nome:'ANTIGO'}});await A.salvar();assert.equal(A.S.queue.length,0,'ANTIGO confirmado');
+ antes.auditoria=[{id:'outra-base',em:'2026-11-01T00:00:00.000Z',por:'Outra pasta'}];antes.rev=1;antes.revId='outra-base';P.gravar(antes);
+ rel.t+=1000;A.commit({k:'ponto',it:{id:'9',nome:'NOVO'}});await A.salvar();
+ assert.equal(A.S.lastErr,vm.runInContext('VAC_BASE_TROCADA',A.ctx),'base trocada: pergunta');assert.ok((A.S._trocConf||[]).length,'a confirmada entra na faixa');
+ A.confirma=true;await vm.runInContext('vacTrocaGravar',A.ctx)(A.S);await A.quieto();
+ const p=(P.base().pontos||[]).find(q=>String(q.id)==='9');assert.equal(p&&p.nome,'NOVO');assert.equal(A.S.queue.length,0);
+});
+test('TROCA-BASE · outra base com a faixa; a pessoa grava NOVO nela sem clicar (relógio andando): ponto 9 fica NOVO e a ANTIGO continua na faixa',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('A',P,rel,prng(32));await A.abrir();await A.salvar();const antes=JSON.parse(JSON.stringify(P.base()));
+ rel.t+=60000;A.commit({k:'ponto',it:{id:'9',nome:'ANTIGO'}});await A.salvar();
+ antes.auditoria=[{id:'outra-base',em:'2026-11-01T00:00:00.000Z',por:'Outra pasta'}];antes.rev=1;antes.revId='outra-base';P.gravar(antes);
+ rel.t+=60000;await A.abrir();assert.equal((A.S._trocConf||[]).length,1,'a ANTIGO na faixa');
+ rel.t+=60000;A.commit({k:'ponto',it:{id:'9',nome:'NOVO'}});await A.salvar();assert.equal(A.S.queue.length,0,'a NOVO grava na outra base');assert.equal(A.S.lastErr,'');
+ rel.t+=60000;await A.abrir();await A.salvar();
+ const p=(P.base().pontos||[]).find(q=>String(q.id)==='9');assert.equal(p&&p.nome,'NOVO');assert.equal((A.S._trocConf||[]).length,1,'a ANTIGO continua na faixa');
 });

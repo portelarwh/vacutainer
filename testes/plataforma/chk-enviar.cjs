@@ -9,7 +9,7 @@
 //  7. editar depois de enviado: muda, conflito mostra a versão nova sem sobrescrever, cancelar;
 //  8. tela aberta com evento preso não vira laço de pedidos; a virada do turno é a mesma da Operação.
 // Montagem do teste em chk-telas-base.cjs.
-require('./chk-telas-base.cjs')('chk-enviar', ({ browser, base, LINHA, H, assert, ok, ate, cabe, celular, drive, pronto, monta, envia, passo, cel, itens, TURNOS }) => {
+require('./chk-telas-base.cjs')('chk-enviar', ({ mira, browser, base, LINHA, H, assert, ok, ate, cabe, celular, drive, pronto, monta, envia, passo, cel, itens, TURNOS }) => {
     const partes = {
       async montadores() {
         const bloco = H.current().text('celular/checklist-turno'), cheio = H.current().assemble('celular/checklist'); assert.ok(cheio.includes(bloco) && !/@@vac:/.test(cheio), 'bloco dentro do módulo');
@@ -66,7 +66,7 @@ require('./chk-telas-base.cjs')('chk-enviar', ({ browser, base, LINHA, H, assert
         for (const t of ['Avulsa um', 'Avulsa dois', 'Avulsa três']) { await m.fill('#tnAv', t); await m.a('avulsa').click(); await m.locator('#tnAvs', { hasText: t }).waitFor(); }
         if (semFoco) await m.evaluate(() => document.addEventListener('mousedown', e => e.preventDefault(), true));
         const ids = q => m.locator(q + ' [data-q]').evaluateAll(L => L.map(x => x.dataset.q)), lista = () => ids('[data-bloco]'), fora = () => ids('#tnFora'), metro = () => ids('[data-bloco="e|metro"]');
-        const toca = async (l, pausas, fx = .5) => { await ms(500); await l.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await ms(150); const r = await l.boundingBox(), x = r.x + r.width * fx, y = r.y + r.height / 2; await m.touchscreen.tap(x, y); for (const p of pausas) { await ms(p); await m.touchscreen.tap(x, y); } await ms(150); };
+        const toca = async (l, pausas, fx = .5) => { await ms(500); const { x, y } = await mira(l, fx); await m.touchscreen.tap(x, y); for (const p of pausas) { await ms(p); await m.touchscreen.tap(x, y); } await ms(150); };
         /* a trava segura o segundo toque por 400 ms, pela hora do evento. Com a máquina ocupada, a pausa pedida estica e passa disso: aí o toque vale de verdade. Mede o intervalo real de cada tentativa:
            abaixo de 390 ms tem de barrar; acima, repõe a tela e tenta de novo com a pausa descontada, até 8 vezes, e falha dizendo os intervalos */
         await m.evaluate(() => { window.__toq = []; window.addEventListener('pointerup', e => window.__toq.push(e.timeStamp), true) /* o clique barrado não chega aqui */; }); if (+process.env.CPU > 1) await (await m.context().newCDPSession(m)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
@@ -74,6 +74,9 @@ require('./chk-telas-base.cjs')('chk-enviar', ({ browser, base, LINHA, H, assert
         const tira = m.locator('[data-bloco="e|metro"] [data-a="tirar"]'), inteira = await lista(), M = await metro(), repoe = async () => { while (await m.a('volta').count()) { const n = await m.a('volta').count(); await m.a('volta').first().click(); await ate(async () => await m.a('volta').count() < n, 'incluída de volta'); } }; assert.ok(M.length > 3);
         for (const z of [40, 90, 150, 220, 280, 350]) { const o = onde + 'Tirar, ' + z + ' ms: sai só a tocada'; await rapido(o, [z], () => ({ l: tira.nth(1) }), async () => assert.deepEqual([await lista(), await fora()], [inteira.filter(i => i !== M[1]), [M[1]]], o), repoe); await repoe(); }
         await rapido(onde + 'cinco toques seguidos', [150, 150, 150, 150], () => ({ l: tira.nth(1) }), async () => assert.deepEqual(await fora(), [M[1]], onde + 'cinco toques seguidos: sai só a tocada'), repoe); await repoe();
+        /* a tela se redesenha sozinha: entre achar o botão e rolar, a mira procura de novo; depois de mirar, nada sai do lugar, com ou sem foco */
+        await m.evaluate(() => { window.__noMeio = 1; }); await rapido(onde + 'redesenho no meio da mira', [150], () => ({ l: tira.nth(1) }), async () => assert.deepEqual(await fora(), [M[1]], onde + 'redesenho no meio da mira: sai só a tocada'), repoe); assert.equal(await m.evaluate(() => window.__noMeio), 0); await repoe();
+        { const p = await mira(tira.nth(1)), n = await m.evaluate(() => { const c = document.querySelector('#c'), v = c.firstElementChild; window.dispatchEvent(new Event('online')); return c.firstElementChild !== v; }), r = await tira.nth(1).boundingBox(); assert.ok(n, 'redesenhou'); assert.ok(Math.abs(r.y + r.height / 2 - p.y) < 1 && Math.abs(r.x + r.width / 2 - p.x) < 1, onde + 'o redesenho de fundo mexeu a tela ' + (r.y + r.height / 2 - p.y) + ' px'); }
         /* celular lento: a tela trava 500 ms entre o dedo sair e o clique do 2º toque. Vale a hora do toque, então o 2º continua barrado */
         await m.evaluate(() => { let n = 0; const f = () => { if (++n < 2) return; window.removeEventListener('touchend', f, true); const P = window.__pwClock.builtins.performance, t = P.now(); while (P.now() - t < 500); }; window.addEventListener('touchend', f, true); window.__trava = () => { n = 0; window.addEventListener('touchend', f, true); }; window.removeEventListener('touchend', f, true); });
         await rapido(onde + 'tela travada no clique', [150], async () => { await m.evaluate(() => window.__trava()); return { l: tira.nth(1) }; }, async () => { await m.waitForTimeout(300); assert.deepEqual(await fora(), [M[1]], onde + 'tela travada no clique: sai só a tocada'); }, repoe); await repoe();

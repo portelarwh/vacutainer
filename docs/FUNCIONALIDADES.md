@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.228, Paradas 3.1.13, Equipamentos 3.11.11, Iniciativas 3.0.10, Linha 360° 3.21.1 e Produção 3.1.31 (24/12/2026)
+
+Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
+
+- **Âncora:** cada alteração leva, só na fila do navegador, a base sobre a qual foi feita. Nunca vai para a base, a auditoria, os exports ou o arquivo baixado.
+- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Limites em PENDENCIAS › TROCA-BASE-ID.
+- **Faixa no alto** (também na Linha 360°), só para a aba e as alterações dela: **Gravar na base que está agora na pasta** ou **Baixar as alterações e ler a base atual**.
+- **Já gravadas:** as alterações desta página que estão na base anterior e não nesta entram na faixa. O Gravar pergunta à parte se elas vão também. **Cancelar é definitivo:** elas ficam só na base anterior e não são oferecidas de novo.
+- **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
+- **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
+
 ## EQ-ARV-05b · Cadastro de campo pelo celular ADM · plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0 (24/12/2026)
 
 Entrega 5, parte b. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 5. Passo a passo: [CELULAR/LEIAME.md › Cadastro de campo](../CELULAR/LEIAME.md). Receptor: [receptor-v8-cadastro](receptor-v8-cadastro.md).
