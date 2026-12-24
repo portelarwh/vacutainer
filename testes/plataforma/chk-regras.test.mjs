@@ -176,7 +176,7 @@ test('quem resolveu é autor do que vale: não confere o mesmo item', () => {
 
 test('GMP-05 sai da conferência completa', () => {
   let d = responderTudo(novo(), i => i === 'GMP-01' ? 'P2' : 'P1'); assert.equal(sit(d, 'GMP-05'), 'falta');
-  const ver = () => { const s = puro(R.situacao(d)); return [s.verificado, s.verificadoPor]; }, soma = () => { const { abertas, ...t } = R.situacao(d).totais; return Object.values(t).reduce((a, b) => a + b, 0); }, n = todos(d).length;
+  const ver = () => { const s = puro(R.situacao(d)); return [s.verificado, s.verificadoPor]; }, soma = () => { const { abertas: _abertas, ...t } = R.situacao(d).totais; return Object.values(t).reduce((a, b) => a + b, 0); }, n = todos(d).length;
   assert.deepEqual([ver(), soma()], [[false, []], n]); d = conferirTudo(d, 'P2'); assert.equal(sit(d, 'GMP-05'), 'falta'); assert.deepEqual([ver(), soma()], [['parcial', ['P2']], n]); d = conferirTudo(d, 'P1'); assert.equal(sit(d, 'GMP-05'), 'ok'); assert.deepEqual([ver(), soma()], [[true, ['P1', 'P2']], n], 'a verificação fica fora dos totais');
 });
 
