@@ -21,9 +21,9 @@ const av = (f, id, v) => f.click(`[data-cilav="${id}"][data-v="${v}"]`), obs = (
 async function estacao(browser, url, bases, disco, [id, nome]) {
   const ctx = await browser.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), s = { p, erros: [], dlg: [], fora: false, ctx };
   p.on('pageerror', e => s.erros.push(e.message)); p.on('dialog', d => { s.dlg.push([d.type(), d.message()]); d.accept().catch(() => {}); });
-  await ctx.exposeFunction('__le', () => s.fora ? null : { t: disco.txt, em: disco.em }); await ctx.exposeFunction('__gr', async t => { if (s.fora) return false; if (s.lento) await new Promise(r => setTimeout(r, s.lento)); disco.txt = t; return true; });
+  await ctx.exposeFunction('__le', () => s.fora ? null : disco.txt); await ctx.exposeFunction('__gr', async t => { if (s.fora) return false; if (s.lento) await new Promise(r => setTimeout(r, s.lento)); disco.txt = t; return true; });
   await ctx.addInitScript(() => { const F = FileSystemFileHandle.prototype, g = F.getFile, c = F.createWritable, N = 'linha360-base.json';
-    F.getFile = async function () { if (this.name !== N) return g.call(this); const t = await window.__le(); if (t == null) throw new DOMException('pasta fora (fictícia)', 'NotReadableError'); return new File([t.t], N, { lastModified: t.em }); };   /* como no disco: a data muda só quando alguém grava (ATUALIZACAO-PERDIDA confere data e tamanho antes de gravar) */
+    F.getFile = async function () { if (this.name !== N) return g.call(this); const t = await window.__le(); if (t == null) throw new DOMException('pasta fora (fictícia)', 'NotReadableError'); return new File([t], N); };
     F.createWritable = async function (...a) { if (this.name !== N) return c.apply(this, a); const L = []; return { write: async x => { L.push(typeof x === 'string' ? x : await new Blob([x]).text()); }, close: async () => { if (!(await window.__gr(L.join('')))) throw new DOMException('pasta fora (fictícia)', 'NotReadableError'); }, abort() {} }; }; });
   await p.goto(url); await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
     for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const h = await dir.getFileHandle(file, { create: true }); if (id === 'linha') continue; const w = await h.createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } window.showDirectoryPicker = async () => root; }, { bases, files });
@@ -45,7 +45,7 @@ const papel = f => f.evaluate(() => document.querySelector('#fmPrint').textConte
 
 (async () => {
   const bases = (await require('./generate-fixtures.cjs')()).bases; if (process.env.PLAT) bases.linha.appVersion = '3.0.0'; const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const url = 'http://127.0.0.1:' + srv.address().port + '/', browser = await chromium.launch(require('./chromium.cjs')()), disco = { _t: JSON.stringify(bases.linha), em: Date.now(), get txt() { return this._t; }, set txt(v) { this._t = v; this.em = Math.max(Date.now(), this.em + 1); } }, base = () => JSON.parse(disco.txt), X = id => base().cil.execucoes.find(e => e.id === id), mexe = () => { const b = base(); b.rev++; b.revId = 'z' + b.rev; disco.txt = JSON.stringify(b); };
+  const url = 'http://127.0.0.1:' + srv.address().port + '/', browser = await chromium.launch(require('./chromium.cjs')()), disco = { txt: JSON.stringify(bases.linha) }, base = () => JSON.parse(disco.txt), X = id => base().cil.execucoes.find(e => e.id === id), mexe = () => { const b = base(); b.rev++; b.revId = 'z' + b.rev; disco.txt = JSON.stringify(b); };
   try {
     const A = await estacao(browser, url, bases, disco, ['9099', 'Pessoa Fictícia de Verificação']), B = await estacao(browser, url, bases, disco, ['9099', 'Outra Estação Fictícia']), g = B.f;
     for (const modo of MODOS) {

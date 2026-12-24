@@ -20,7 +20,7 @@ const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','f
  'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 /* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila */
-const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','async function vacEscreverSeIgual(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
+const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','const vacConferirErro = ','async function vacBaseAgora(','async function vacMudouDesde(','async function vacEscreverSeIgual(','const vacUltAud = ','const vacMesmaLinhagem = ','const VAC_BASE_TROCADA = ','function vacMudouErro(','function vacMudouAgendar(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */

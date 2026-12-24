@@ -1573,12 +1573,42 @@ async function vacLerSemTroca(abrir,vezes=3){const nf=e=>!!e&amp;&amp;e.name==='
 const VAC_LIDO = new WeakMap();
 const VAC_MUDOU_VEZES = 3;
 const vacMudouTexto = () => `Outra estação gravou na base ${VAC_MUDOU_VEZES} vezes durante a sua gravação. Suas alterações continuam guardadas na fila deste navegador e a gravação é tentada de novo.`;
-async function vacEscreverSeIgual(fh, texto, lido) {
-  let f = null;
-  try { f = await fh.getFile(); } catch (e) { if (!e || e.name !== 'NotFoundError') { const x = new Error(`não consegui conferir a base antes de gravar (${(e &amp;&amp; (e.message || e.name)) || 'erro'}); nada foi gravado`); x.vacConferir = true; throw x; } }
+/* Devolução do juiz (P2-1 e P3, 24/12/2026): lido.t é o texto lido. Só a data mudou e o tamanho é igual: compara o conteúdo (pasta sincronizada
+   e cópia que regrava o mesmo arquivo mudam a data sem mudar nada), e conteúdo igual não é "mudou". A conferência se repete logo antes do
+   close(): se outra estação gravou enquanto este texto era escrito, abort() e 'mudou' (nada do que ela gravou é apagado). */
+const vacConferirErro = e => { const x = new Error(`não consegui conferir a base antes de gravar (${(e &amp;&amp; (e.message || e.name)) || 'erro'}); nada foi gravado`); x.vacConferir = true; return x; };
+async function vacBaseAgora(fh) { try { return await fh.getFile(); } catch (e) { if (e &amp;&amp; e.name === 'NotFoundError') return null; throw vacConferirErro(e); } }
+async function vacMudouDesde(f, lido) {
   const ag = f &amp;&amp; f.size ? { m: f.lastModified, s: f.size } : null;
-  if (lido ? (!ag || ag.m !== lido.m || ag.s !== lido.s) : !!ag) return 'mudou';
-  const w = await fh.createWritable(); await w.write(texto); await w.close(); return 'ok';
+  if (!lido) return !!ag;
+  if (!ag || ag.s !== lido.s) return true;
+  if (ag.m === lido.m) return false;
+  if (typeof lido.t !== 'string') return true;
+  let t; try { t = await f.text(); } catch (e) { throw vacConferirErro(e); }
+  return t !== lido.t;
+}
+async function vacEscreverSeIgual(fh, texto, lido) {
+  const f = await vacBaseAgora(fh);
+  if (await vacMudouDesde(f, lido)) return 'mudou';
+  const antes = f &amp;&amp; f.size ? { m: f.lastModified, s: f.size } : null;
+  const w = await fh.createWritable();
+  try {
+    await w.write(texto);
+    if (await vacMudouDesde(await vacBaseAgora(fh), antes &amp;&amp; { ...antes, t: lido &amp;&amp; lido.t })) { await w.abort(); return 'mudou'; }   /* o arquivo de antes tem o texto lido (lido.t) */
+    await w.close(); return 'ok';
+  } catch (e) { try { await w.abort(); } catch (x) { } throw e; }
+}
+/* P2-2 do juiz (24/12/2026): depois da 3ª vez "mudou", a gravação é tentada de novo sozinha, com espera que varia (cresce até 20 s se
+   continuar esbarrando): o texto de vacMudouTexto diz isso. */
+/* P3 do juiz (24/12/2026): depois de "mudou", a base relida tem de ser continuação da que foi lida (o último registro de auditoria dela
+   está na nova). Outra base posta na pasta nesse intervalo não recebe a fila: nada é gravado e o texto diz. */
+const vacUltAud = b => { const L = b &amp;&amp; b.auditoria; return L &amp;&amp; L.length ? String(L[L.length - 1].id || '') : ''; };
+const vacMesmaLinhagem = (ult, b) => !ult || ((b &amp;&amp; b.auditoria) || []).some(a => a &amp;&amp; a.id === ult);
+const VAC_BASE_TROCADA = 'A base em 00. Bases foi trocada por outra durante a gravação (ela não continua a que foi lida). Nada foi gravado; as alterações continuam na fila deste navegador. Confira a base na pasta e grave de novo.';
+function vacMudouErro() { const e = new Error(vacMudouTexto()); e.vacMudou = true; return e; }
+function vacMudouAgendar(store) {
+  const agora = Date.now(), n = store._mudouN = agora - (store._mudouEm || 0) < 60000 ? (store._mudouN || 0) + 1 : 0; store._mudouEm = agora;
+  clearTimeout(store._mudouT); store._mudouT = setTimeout(() => { store._mudouT = 0; store.save(); }, Math.min(20000, 1500 * 2 ** n) + Math.floor(Math.random() * 2500));
 }
 /* espera que varia entre as tentativas: duas estações que esbarraram não voltam juntas */
 function vacEsperaMudou(n) { return new Promise(r => setTimeout(r, 120 * n + Math.floor(Math.random() * 380))); }
@@ -13056,8 +13086,21 @@ const Store = (() => {
     const K = 'confirmadas', MAX = 1000, PRAZO = 864e5;
     const ler = async () => { try { const L = await IDB.get(K); return Array.isArray(L) ? L : []; } catch (e) { return []; } };
     const gravar = async L => { try { const agora = Date.now(); await IDB.set(K, L.filter(x => agora - x.at < PRAZO).slice(-MAX)); S.semProtecao = false; } catch (e) { S.semProtecao = true; console.warn('confirmadas', e); } };
-    let fila = Promise.resolve(); const serie = fn => (fila = fila.then(fn, fn));
+    /* P3 do juiz: duas abas da mesma estação não apagam a intenção uma da outra (ler e gravar sob a mesma trava do navegador) */
+    const trava = fn => navigator.locks &amp;&amp; navigator.locks.request ? navigator.locks.request('vac-oee-confirmadas', fn) : fn();
+    let fila = Promise.resolve(); const serie = fn => (fila = fila.then(() => trava(fn), () => trava(fn)));
     const valor = v => JSON.stringify(v ?? null);
+    /* P2-3 do juiz: campo sem nenhuma auditoria na base (a primeira alteração dele, como 45.000 → 4.321 ou o primeiro lançamento numa hora
+       vazia): olha o registro (pelo ID) na base. O campo com o nome guardado vale direto; sem ele, o valor gravado em algum ponto do registro
+       conta como presente e o valor de antes, sem o gravado, conta como perdido. Sem o registro ou sem prova, nada é dito. */
+    const indice = db => { const m = new Map(), anda = o => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach(anda); return; } if (typeof o.id === 'string' &amp;&amp; !m.has(o.id)) m.set(o.id, o); for (const k in o) if (k !== 'auditLog') anda(o[k]); }; anda(db); return m; };
+    const valoresDe = o => { const v = new Set(), anda = x => { v.add(JSON.stringify(x ?? null)); if (x &amp;&amp; typeof x === 'object') for (const k in x) anda(x[k]); }; anda(o); return v; };
+    function semAuditoria(reg, a) {
+      if (!reg) return null;
+      if (Object.prototype.hasOwnProperty.call(reg, a.field)) { const ag = valor(reg[a.field]); return ag === a.after ? null : ag === a.before ? ag : null; }
+      if (a.before === 'null') return null;
+      const v = valoresDe(reg); return !v.has(a.after) &amp;&amp; v.has(a.before) ? a.before : null;
+    }
     return {
       intencao: (ops, g) => serie(async () => {
         const novos = ops.filter(o => o.ids &amp;&amp; o.ids.length).map(o => ({ ids: o.ids, aud: o.aud || [], pasta: g.pasta, baseId: g.baseId, at: Date.now(), quem: (o.quem &amp;&amp; o.quem.user) || S.user || '', est: 'i' }));
@@ -13069,21 +13112,34 @@ const Store = (() => {
         if (m) await gravar(L);
       }),
       revisar: (db, pasta) => serie(async () => {
-        const L = await ler(), agora = Date.now(), ids = idsDe(db), log = (db &amp;&amp; db.auditLog) || [], txt = JSON.stringify(db), out = [], fica = [];
+        const L = await ler(), agora = Date.now(), ids = idsDe(db), log = (db &amp;&amp; db.auditLog) || [], txt = JSON.stringify(db), out = [], fica = [], cand = [], ultimo = new Map(); let idx = null;
+        const chDe = a => a.entity + '|' + a.entityId + '|' + a.field;
         for (const x of L) {
           if (agora - x.at >= PRAZO) continue;
           if (x.pasta !== pasta || x.baseId !== db.baseId) { fica.push(x); continue; }
           const esta = x.ids.some(i => ids.has(i));
-          if (x.est === 'i') { if (esta) { x.est = 'ok'; fica.push(x); } continue; }   /* intenção que não chegou à base: a alteração continua na fila */
+          if (x.est === 'i' &amp;&amp; !esta) continue;   /* intenção que não chegou à base: a alteração continua na fila */
+          for (const a of x.aud) { const h = chDe(a), u = ultimo.get(h); if (!u || x.at >= u.at) ultimo.set(h, { at: x.at, after: a.after, perdido: !esta, x }); }   /* a última gravação de cada campo de cada item */
+          if (x.est === 'i') { x.est = 'ok'; fica.push(x); continue; }
           if (esta) { fica.push(x); continue; }
           const itens = [];
           for (const a of x.aud) {
             let ult = null; for (let k = log.length - 1; k >= 0; k--) { const l = log[k]; if (l.entity === a.entity &amp;&amp; l.entityId === a.entityId &amp;&amp; l.field === a.field) { ult = l; break; } }
-            if (ult) { if (Date.parse(ult.ts) > x.at || valor(ult.after) === a.after) continue; itens.push({ onde: rotulo(db, a), seu: mostra(a.after), atual: mostra(valor(ult.after)) }); }
-            else if (a.entityId &amp;&amp; a.before === 'null' &amp;&amp; !txt.includes(a.entityId) &amp;&amp; !log.some(l => l.entity === a.entity &amp;&amp; l.field === a.field &amp;&amp; Date.parse(l.ts) > x.at)) itens.push({ onde: rotulo(db, a), seu: mostra(a.after), atual: 'não está mais na base' });
+            if (ult) { if (Date.parse(ult.ts) > x.at || valor(ult.after) === a.after) continue; itens.push({ onde: rotulo(db, a), atual: mostra(valor(ult.after)), ch: chDe(a) }); }
+            else if (a.entityId &amp;&amp; a.before === 'null' &amp;&amp; !txt.includes(a.entityId) &amp;&amp; !log.some(l => l.entity === a.entity &amp;&amp; l.field === a.field &amp;&amp; Date.parse(l.ts) > x.at)) itens.push({ onde: rotulo(db, a), atual: 'não está mais na base', ch: chDe(a) });
+            else if (a.entityId &amp;&amp; a.field) { const ag = semAuditoria((idx || (idx = indice(db))).get(a.entityId), a); if (ag != null) itens.push({ onde: rotulo(db, a), atual: mostra(ag), ch: chDe(a) }); }
           }
-          if (itens.length) { out.push({ k: x.ids[0], at: x.at, quem: x.quem, itens }); fica.push(x); }   /* fica até a pessoa ver ("Entendi") */
+          cand.push({ x, itens });
         }
+        /* P2-3 do juiz: edições seguidas do mesmo campo do mesmo item aparecem uma vez, com o último valor gravado, a hora e quem gravou por
+           último; só se essa última também sumiu. As anteriores ficam guardadas (dão o último valor ao reabrir) e saem com "Entendi". */
+        const porX = new Map(cand.map(c => [c.x, c])), novos = new Map(cand.map(c => [c, []])), visto = new Set();
+        for (const c of cand) for (const i of c.itens) {
+          const u = ultimo.get(i.ch); if (!u || !u.perdido || visto.has(i.ch)) continue;
+          const seu = mostra(u.after); if (seu === i.atual) continue;
+          visto.add(i.ch); novos.get(porX.get(u.x) || c).push({ onde: i.onde, seu, atual: i.atual });
+        }
+        for (const c of cand) { const it = novos.get(c); if (it.length || c.x.aud.some(a => visto.has(chDe(a)))) { out.push({ k: c.x.ids[0], at: c.x.at, quem: c.x.quem, itens: it }); fica.push(c.x); } }   /* fica até a pessoa ver ("Entendi") */
         await gravar(fica);
         return out;
       }),
@@ -13196,7 +13252,7 @@ const Store = (() => {
     const f = await be.read();
     if (!f) return null;
     const db = Model.parseBaseText(f.text);
-    return { db, text: f.text, lido: f.size ? { m: f.lastModified, s: f.size } : null };   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base */
+    return { db, text: f.text, lido: f.size ? { m: f.lastModified, s: f.size, t: f.text } : null };   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base */
   }
   /* PROD-ABRE (P0, 22/12/2026): a base que esta sessão já leu ou gravou (S.baseVersion) nunca vira "pasta nova". Arquivo ausente ou de 0 byte
      é falha de leitura: relê 3 vezes (0,4 s, como o Waste) e, se não voltar, lança erro "ausente" (nada é gravado; a pendência fica guardada).
@@ -17267,10 +17323,10 @@ function avisoPerdidas() {
   const L = Store.S.perdidas || [], el0 = document.getElementById('prodPerdidas');
   if (!L.length) { if (el0) el0.remove(); return; }
   const k = L.map(x => x.k).join(); if (el0 &amp;&amp; el0.dataset.k === k) return;
-  const el = el0 || document.createElement('div'); el.id = 'prodPerdidas'; el.className = 'note e'; el.setAttribute('role', 'alert'); el.dataset.k = k;
+  const el = el0 || document.createElement('div'); el.id = 'prodPerdidas'; el.className = 'note e no-print'; el.setAttribute('role', 'alert'); el.dataset.k = k;
   const n = L.reduce((t, x) => t + x.itens.length, 0);
-  el.innerHTML = `<b>${n === 1 ? '1 alteração sua já gravada não está' : n + ' alterações suas já gravadas não estão'} mais na base da Produção.</b> Outra estação gravou por cima enquanto esta página estava fechada. Nada foi refeito: confira e refaça o que ainda valer.
-    <ul style="margin:6px 0;max-height:170px;overflow:auto">${L.flatMap(x => x.itens.map(i => `<li>${esc(i.onde)}: você gravou ${esc(i.seu)}; agora ${esc(i.atual)} <span class="small muted">· ${esc(x.quem || '?')} em ${esc(U.brDT(new Date(x.at).toISOString()))}</span></li>`)).join('')}</ul>
+  el.innerHTML = `<b>${n === 1 ? '1 alteração gravada neste navegador não está' : n + ' alterações gravadas neste navegador não estão'} mais na base da Produção.</b> Outra estação gravou por cima enquanto esta página estava fechada. Nada foi refeito: confira e refaça o que ainda valer.
+    <ul style="margin:6px 0;max-height:170px;overflow:auto">${L.flatMap(x => x.itens.map(i => `<li>${esc(i.onde)}: gravado neste navegador ${esc(i.seu)}; agora ${esc(i.atual)} <span class="small muted">· ${esc(x.quem || '?')} em ${esc(U.brDT(new Date(x.at).toISOString()))}</span></li>`)).join('')}</ul>
     <button type="button" class="btn" data-perd-ok>Entendi</button>`;
   el.querySelector('[data-perd-ok]').onclick = () => Store.esquecerPerdidas();
   if (!el0) document.body.prepend(el);
@@ -39769,7 +39825,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async fh(name,create,dir){return(dir||this.dir).getFileHandle(name,{create:!!create})},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async readJSON(name,dir){try{const{f,t}=await vacLerSemTroca(()=>this.fh(name,false,dir));   /* PARADAS-LEITURA-TROCA: NotFoundError na troca do arquivo é lido de novo antes de dizer ausente */if(t==='')return null;   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
-  return{obj:JSON.parse(t),file:f}}catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e}},
+  return{obj:JSON.parse(t),file:f,t}}catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e}},
  async writeJSON(name,obj,dir,lido){const h=await this.fh(name,true,dir);if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  async exists(name,dir){try{await this.fh(name,false,dir);return true}catch(e){return false}},
  /* procura a base só na pasta das bases */
@@ -39797,8 +39853,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   if(!this.dir||!this.perm){renderTop();return}
   if(this.saving){this.again=true;return}this.saving=true;renderTop();
   try{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);   /* FILA-INIT r4: depois de Cancelar em "Vincular e gravar?", nada grava até confirmar */
-   let mudou=0;await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
-    await this.preparar(true);const fresh=await this.findBase();this._lerErr=false;const lido=fresh&amp;&amp;fresh.file&amp;&amp;fresh.file.size?{m:fresh.file.lastModified,s:fresh.file.size}:null;   /* ATUALIZACAO-PERDIDA (a) */   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
+   let mudou=0,ultMudou='';await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
+    await this.preparar(true);const fresh=await this.findBase();this._lerErr=false;if(fresh&amp;&amp;!vacMesmaLinhagem(ultMudou,fresh.obj))throw new Error(VAC_BASE_TROCADA);   /* P3 do juiz */const lido=fresh&amp;&amp;fresh.file&amp;&amp;fresh.file.size?{m:fresh.file.lastModified,s:fresh.file.size,t:fresh.t}:null;   /* ATUALIZACAO-PERDIDA (a) */   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
     if(fresh&amp;&amp;this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}   /* 2ª rodada do juiz (#403): a base voltou antes de recriar; a gravação segue sobre ela */
     if(!fresh&amp;&amp;await vacBaseVoltou(async()=>{if(!(await this.findBase()))throw vacBaseVazia(PAGE.baseFile)},2)){if(this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}continue} /* PARADAS-LEITURA-TROCA (também no Recriar, 2ª rodada do juiz): sem base conhecida, antes de montar a base vazia, confere de novo se o arquivo existe (troca de outra estação): nunca grava vazio por cima */
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -39810,13 +39866,13 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh&amp;&amp;await this.backupDiario(fresh.obj)){let ag=null;try{ag=await this.findBase()}catch(e){}if(!ag||JSON.stringify(ag.obj)!==JSON.stringify(fresh.obj))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e);D.exports=D.exports||null}
-    if(await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw new Error(vacMudouTexto());await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura (a conferência entra pelo próprio writeJSON): relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
+    if(await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();ultMudou=vacUltAud(fresh&amp;&amp;fresh.obj);await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura (a conferência entra pelo próprio writeJSON): relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
     const chk=await this.findBase();if(!chk||chk.obj.revId!==D.revId){continue}/* outra pessoa gravou junto: reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
     if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;   /* PARADAS-5VOLTAS (juiz da coordenação): como nos outros motores, as 5 tentativas sem confirmação não deixam a pendência sem mensagem */
-  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
+  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');if(!(await this.exists(nm,d))){await this.writeJSON(nm,obj,d);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* 1.2.12 · falha registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
   /* 3ª rodada do juiz (#403): leitura ou gravação que falha avisa, sem erro solto na página */
@@ -41418,7 +41474,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
- async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+ async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-equipamentos',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
  async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
   const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
@@ -41454,8 +41510,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
   try{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);   /* FILA-INIT r4: depois de Cancelar em "Vincular e gravar?", nada grava até confirmar */
-   let mudou=0;await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
-    let fresh,lido=null;try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
+   let mudou=0,ultMudou='';await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
+    let fresh,lido=null;try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;if(fresh&amp;&amp;!vacMesmaLinhagem(ultMudou,fresh))throw new Error(VAC_BASE_TROCADA);   /* P3 do juiz: outra base posta na pasta depois do "mudou" não recebe a fila */   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
     if(fresh&amp;&amp;this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}   /* 2ª rodada do juiz (#403): a base voltou antes de recriar; a gravação segue sobre ela */
     if(!fresh&amp;&amp;await vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},2)){if(this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}continue} /* PARADAS-LEITURA-TROCA (também no Recriar, 2ª rodada do juiz): sem base conhecida, antes de montar a base vazia, confere de novo se o arquivo existe (troca de outra estação): nunca grava vazio por cima */
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -41467,7 +41523,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
-    if(await this.escrever(D,null,null,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw new Error(vacMudouTexto());await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
+    if(await this.escrever(D,null,null,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();ultMudou=vacUltAud(fresh);await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
@@ -41475,6 +41531,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
@@ -42576,7 +42633,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  /* leitura estrita: só "não encontrado" é base ausente (vacNaoAchou); JSON inválido ou erro de rede = erro */
- async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+ async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-iniciativas',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
  async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
   const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
@@ -42600,9 +42657,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   if(!this.dir||!this.perm){topo();return}
   if(this.saving){this.again=true;return}this.saving=true;topo();
   try{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);   /* FILA-INIT r4: depois de Cancelar em "Vincular e gravar?", nada grava até confirmar */
-   let mudou=0;await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
+   let mudou=0,ultMudou='';await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
     let fresh,lido=null;
-    try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
+    try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;if(fresh&amp;&amp;!vacMesmaLinhagem(ultMudou,fresh))throw new Error(VAC_BASE_TROCADA);   /* P3 do juiz: outra base posta na pasta depois do "mudou" não recebe a fila */   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
     if(fresh&amp;&amp;this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}   /* 2ª rodada do juiz (#403): a base voltou antes de recriar; a gravação segue sobre ela */
     if(!fresh&amp;&amp;await vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},2)){if(this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}continue} /* PARADAS-LEITURA-TROCA (também no Recriar, 2ª rodada do juiz): sem base conhecida, antes de montar a base vazia, confere de novo se o arquivo existe (troca de outra estação): nunca grava vazio por cima */
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -42614,7 +42671,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
-    if(await this.escrever(D,null,null,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw new Error(vacMudouTexto());await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
+    if(await this.escrever(D,null,null,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();ultMudou=vacUltAud(fresh);await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;   /* outra estação gravou junto (ou a releitura falhou): relê e reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
@@ -42622,6 +42679,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
@@ -43877,7 +43935,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
- async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+ async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-linha360',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
  async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
   const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
@@ -43937,8 +43995,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   try{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);   /* FILA-INIT r4: depois de Cancelar em "Vincular e gravar?", nada grava até confirmar */
    /* Entrega 3 · a primeira leitura das fotos ainda em andamento entra no export (espera no máximo 5 s); pasta que já falhou não atrasa */
    if(Fotos.lendo&amp;&amp;Fotos.r==null)await Promise.race([Fotos.lendo,new Promise(ok=>setTimeout(ok,5000))]);
-   let mudou=0;await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
-    let fresh,lido=null;try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
+   let mudou=0,ultMudou='';await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
+    let fresh,lido=null;try{await this.preparar(true);fresh=await this.ler();lido=fresh?VAC_LIDO.get(fresh)||null:null}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;if(fresh&amp;&amp;!vacMesmaLinhagem(ultMudou,fresh))throw new Error(VAC_BASE_TROCADA);   /* P3 do juiz: outra base posta na pasta depois do "mudou" não recebe a fila */   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
     if(fresh&amp;&amp;this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}   /* 2ª rodada do juiz (#403): a base voltou antes de recriar; a gravação segue sobre ela */
     if(!fresh&amp;&amp;(this._recriar||this.queue.length||cilGrava())&amp;&amp;await vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},2)){if(this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}continue} /* PARADAS-LEITURA-TROCA (também no Recriar, 2ª rodada do juiz): sem base e com o que gravar (como o AT-02 abaixo), antes de montar a base vazia, confere de novo se o arquivo existe (troca de outra estação): nunca grava vazio por cima */
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -43963,7 +44021,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
-    let esc;try{esc=await this.escrever(D,null,null,lido)}catch(e){if(soMover&amp;&amp;e.name==='InvalidStateError')continue;throw e}if(esc==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw new Error(vacMudouTexto());await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */   /* outra estação gravou no meio: relê e aplica de novo */
+    let esc;try{esc=await this.escrever(D,null,null,lido)}catch(e){if(soMover&amp;&amp;e.name==='InvalidStateError')continue;throw e}if(esc==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();ultMudou=vacUltAud(fresh);await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura: relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */   /* outra estação gravou no meio: relê e aplica de novo */
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
@@ -43972,6 +44030,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(cilSoMover())return fmSemPerm('lancar');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
@@ -71395,70 +71454,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.27",
-      "sha256": "e7d13418af4dad107ff19ce8558afc15bc6ac9480db2d3f44d47619a85ec29e5",
-      "bytes": 2852607
+      "sha256": "e573548717a303756517885f7eb0824a75fdd16536b3ebca3ac8d3af0f4b7fae",
+      "bytes": 2858143
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.17",
-      "sha256": "2c95f907cb016296535858b395697f0833f976fffe205f3342a37a1b4ccf0642",
-      "bytes": 1212793
+      "sha256": "a07ceefe7d51ee126c02f5efe03947a4e89ac0f0b0d31df5bc8a6250d0c948c4",
+      "bytes": 1215306
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.9",
-      "sha256": "ba67933287f568652c67401df449d18c686b0dade06092e9ad9c547eaba92081",
-      "bytes": 1843678
+      "sha256": "38842a29a48b6420ab6df80b608bd5389a19cf7a56acb08930e251ed07b14278",
+      "bytes": 1846191
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.8",
-      "sha256": "7ac960bb47cda405dd53f571fd4c36b682c3e157e93f23237f24ad431b4d6073",
-      "bytes": 1070651
+      "sha256": "d6279ed3bd7b5b9ed72978b00c7cadb910643e05bbcdd21aba51ef109d425d96",
+      "bytes": 1073353
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.5",
-      "sha256": "bf0674b758150458313fa53880b3311c2b285cf61eb8933c91aabe39c342e1ad",
-      "bytes": 980491
+      "sha256": "26a3430a6d79b7b1577f2a80941f7ad403c226a39ea5de07d9b2b959562da0d1",
+      "bytes": 983306
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "0ab41f5d68e32eeb2bc8369aa40376d142420cc317b4675034432a370029a4c3",
-      "bytes": 939811
+      "sha256": "f29a37adda89235a2d7bca0fbf816947a6fc86530419ecfbd32e3bbadcce442c",
+      "bytes": 942626
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.6",
-      "sha256": "acf0a59aea93b2328720fe5a08c7bad3b1b434ed3b45447a2e66f998f0d9d2c7",
-      "bytes": 1687719
+      "sha256": "e1fa075734ff976b718d5d49a5d569d1e17829d56f257d24c7b46a316c6096b6",
+      "bytes": 1690534
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "7fc28f965657c907762048b85716a0d3ea1a1d3f91d692f8fbc03f428a8720b2",
-      "bytes": 780428
+      "sha256": "a6bfe579e06521f8b1de3a643eb0f24dcf4440d55b30f959cc2bbd9efadca4ba",
+      "bytes": 782941
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.30",
-      "sha256": "e70b49ad51fa1ecc0723ca72fab3eed8fd21497e62621ab2987508f98a3ebe34",
-      "bytes": 1811973
+      "sha256": "aad0b5884599990ccbde2b97984244a6d9681ddf5f1121df91dfb6f87648a31e",
+      "bytes": 1814486
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9dfb351c819e21495a3ddb8e7b6162a7de25e649942c1d30666b4119b8696a9e",
+  "enginesSha256": "8f0dc23c5932aa5560e478f6f762be206d3e5eaec8f5cb26f5b6278d3f2a669e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

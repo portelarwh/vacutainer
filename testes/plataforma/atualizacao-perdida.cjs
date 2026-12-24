@@ -11,6 +11,11 @@
 //   5 a outra estação mudou o mesmo item depois, de propósito (sem o ID de B na base): sem aviso.
 //   6 com mais de 24 h: sem aviso.   7 IndexedDB cheio: a gravação grava assim mesmo.
 //   8 a escrita falhou depois da intenção: ao reabrir, sem aviso falso (a alteração continua na fila).
+// Devolução do juiz (24/12/2026):
+//   5 e 13 só a data mudou (a mesma base regravada): grava na primeira.   6 outra estação grava antes do close(): abort() e refaz sobre ela.
+//   2c depois da 3ª vez, a gravação é tentada de novo sozinha.   7 outra base posta na pasta durante a gravação: não recebe a fila.
+//   9 primeira alteração sem auditoria e primeira hora lançada: avisadas.   11 edições seguidas: um aviso, com o último valor.
+//   12 a intenção espera a trava de outra aba.   4 a faixa não sai na impressão e fala "gravada neste navegador".
 // Uso: node testes/plataforma/atualizacao-perdida.cjs [producao|paradas|equip|inic|linha]
 const duas = require('./duas-estacoes.cjs'), prod = require('./prod-estacoes.cjs');
 const so = process.argv[2] || '', falhas = [];
@@ -18,12 +23,20 @@ const caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome
 
 /* trava no quadro da estação: A para logo antes da conferência (ou, no código anterior, antes do createWritable da base) até ser solta */
 const TRAVA = nome => {
-  window.__trava = { parada: false, solta: null, modo: 'uma', mexe: 0, erro: 0 };
+  window.__trava = { parada: false, solta: null, modo: 'uma', mexe: 0, erro: 0, toca: 0, fecha: 0, chamadas: 0 };
   const T = window.__trava, espera = () => new Promise(r => { T.parada = true; T.solta = () => { T.parada = false; T.modo = 'nada'; r(); }; });
   if (typeof window.vacEscreverSeIgual === 'function' && !window.__vacEsiOrig) {
     const o = window.__vacEsiOrig = window.vacEscreverSeIgual;
     window.vacEscreverSeIgual = async (fh, texto, lido) => {
+      T.chamadas++;
       if (T.modo === 'uma') await espera();
+      else if (T.modo === 'toca') { T.toca++; await new Promise(r => setTimeout(r, 30)); const t = await (await fh.getFile()).text(), w = await fh.createWritable(); await w.write(t); await w.close(); }   /* a mesma base regravada (pasta sincronizada): data nova, tamanho e conteúdo iguais */
+      else if (T.modo === 'fecha') { T.fecha++; T.modo = 'nada'; const cw0 = fh.createWritable;   /* outra estação grava e fecha enquanto este texto é escrito, antes do close() */
+        fh.createWritable = async (...a) => { delete fh.createWritable; const w = await cw0.apply(fh, a), wr = w.write.bind(w);
+          w.write = async x => { await wr(x); const b = JSON.parse(await (await fh.getFile()).text()); (b.auditoria || (b.auditoria = [])).push({ id: 'outra-fecha', em: '2026-11-15T12:00:00.000Z', por: 'Outra Estação Fictícia', k: 'teste' });
+            const w2 = await cw0.apply(fh, []); await w2.write(JSON.stringify(b)); await w2.close(); }; return w; }; }
+      else if (T.modo === 'troca') { T.modo = 'nada'; const b = JSON.parse(await (await fh.getFile()).text()); b.auditoria = [{ id: 'outra-base', em: '2026-11-15T12:00:00.000Z', por: 'Outra Estação Fictícia', k: 'teste' }]; b.rev = 1; b.revId = 'outra-base';   /* outra base posta na pasta */
+        const w = await fh.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }
       else if (T.modo === 'mexe') { T.mexe++; const t = await (await fh.getFile()).text(), w = await fh.createWritable(); await w.write(t + ' '.repeat(T.mexe)); await w.close(); }   /* outra estação gravou: conteúdo igual, tamanho e data novos */
       else if (T.modo === 'erro') { T.erro++; const g = fh.getFile; fh.getFile = async () => { fh.getFile = g; throw new DOMException('arquivo em uso (teste)', 'NotReadableError'); }; }
       return o(fh, texto, lido);
@@ -74,12 +87,13 @@ const TRAVA = nome => {
     const volta = t => A.f.evaluate(t => Store.S.backend.write(t), t);   /* outra gravação, sem conferência: a base volta para antes */
     const fecha = X => X.f.evaluate(() => { Store.S.confirmadas = []; });   /* a página fechou: o que estava na memória some */
     const reabre = X => X.f.evaluate(async () => { await Store.connect(Store.S.backend, { ask: false }); await new Promise(r => setTimeout(r, 300));
-      const el = document.getElementById('prodPerdidas'); return { n: (Store.S.perdidas || []).length, faixa: el ? el.innerText.replace(/\s+/g, ' ').slice(0, 400) : '', idb: ((await Store.IDB.get('confirmadas')) || []).length }; });
+      const el = document.getElementById('prodPerdidas'); return { n: (Store.S.perdidas || []).length, faixa: el ? el.innerText.replace(/\s+/g, ' ').slice(0, 900) : '', itens: el ? el.querySelectorAll('li').length : 0, idb: ((await Store.IDB.get('confirmadas')) || []).length }; });
+    const imprime = async X => { await X.emulateMedia({ media: 'print' }); const d = await X.f.evaluate(() => { const el = document.getElementById('prodPerdidas'); return el ? getComputedStyle(el).display : ''; }); await X.emulateMedia({ media: 'screen' }); return d; };
     const gravaB = async (k, t) => { await B.f.evaluate(([k, t]) => { Actions.saveReportNote(k, t); return Store.flush().catch(() => { }); }, [k, t]); await B.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
     // 4
     let antes = await texto(); await gravaB('ap|B4', 'nota B4'); const tem4 = (await notas()).includes('nota B4'); await fecha(B); await volta(antes);
-    const r4 = await reabre(B);
-    caso(tem4 && r4.n === 1 && /alteração sua já gravada não está mais na base da Produção/.test(r4.faixa) && /nota B4/.test(r4.faixa) && /Pessoa Fictícia B/.test(r4.faixa) && /Entendi/.test(r4.faixa),
+    const r4 = await reabre(B); r4.imprime = await imprime(B);
+    caso(tem4 && r4.n === 1 && /alteração gravada neste navegador não está mais na base da Produção/.test(r4.faixa) && r4.imprime === 'none' && /nota B4/.test(r4.faixa) && /Pessoa Fictícia B/.test(r4.faixa) && /Entendi/.test(r4.faixa),
       'Produção · 4 B confirmou e fechou; a base voltou para antes: ao reabrir, faixa com o item, o valor gravado e quem', JSON.stringify({ tem4, r4 }));
     await B.f.click('#prodPerdidas [data-perd-ok]'); await B.f.waitForTimeout(200); const r4b = await reabre(B);
     caso(r4b.n === 0 && !r4b.faixa, 'Produção · 4b "Entendi" tira a faixa e ela não volta ao reabrir', JSON.stringify(r4b));
@@ -103,6 +117,35 @@ const TRAVA = nome => {
     const i8 = await A.f.evaluate(async () => ((await Store.IDB.get('confirmadas')) || []).filter(x => x.est === 'i').length);
     const r8 = await A.f.evaluate(async () => { const r = await Store.connect(Store.S.backend, { ask: false }); return { r: typeof r === 'string' ? r : Object.keys(r || {}).join(','), n: (Store.S.perdidas || []).length, i: ((await Store.IDB.get('confirmadas')) || []).filter(x => x.est === 'i').length }; });
     caso(!e8.noArquivo && i8 >= 1 && r8.n === 0 && r8.i === 0, 'Produção · 8 a escrita falhou depois da intenção: ao reabrir, sem aviso falso e a intenção sai', JSON.stringify({ e8, i8, r8 }));
+    // 9 · primeira alteração de um campo sem auditoria (45.000 → 4.321) e primeiro lançamento numa hora vazia (P2-3)
+    const H = await B.f.evaluate(() => { const d0 = db(), log = d0.auditLog || [], semAud = iv => !log.some(l => l.entityId === iv.id && l.field === 'good'); let cheio = null, vazio = null;
+      for (const d of d0.productionDays || []) { if (d.deleted || d.status === 'fechado') continue; for (const ps of d.shifts || []) { if (ps.status === 'fechado' || (ps.lancamento && ps.lancamento.modo === 'total')) continue;
+        for (const iv of ps.intervals || []) { if (iv.deleted || !semAud(iv) || iv.good == null || iv.good === 4321) continue; if (!cheio) cheio = { d: d.id, iv: iv.id, v: iv.good }; else if (!vazio) vazio = { d: d.id, iv: iv.id }; } } }
+      return { cheio, vazio }; });
+    { const b = JSON.parse(await texto()); for (const d of b.productionDays) for (const ps of d.shifts || []) for (const iv of ps.intervals || []) if (H.vazio && iv.id === H.vazio.iv) iv.good = null; await volta(JSON.stringify(b)); await reabre(B); }   /* a base fictícia não tem hora vazia sem auditoria: esvazia uma */
+    antes = await texto();
+    const e9 = await B.f.evaluate(async H => { const tenta = fn => { try { fn(); return ''; } catch (e) { return e.message; } }; const r = [tenta(() => Actions.setIv(H.cheio.d, H.cheio.iv, 'good', 4321)), tenta(() => Actions.setIv(H.vazio.d, H.vazio.iv, 'good', 1234))]; await Store.flush().catch(() => { }); return r.filter(Boolean).join(' · '); }, H);
+    await B.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); await fecha(B); await volta(antes);
+    const r9 = await reabre(B), v9 = String(H.cheio && H.cheio.v);
+    caso(!e9 && r9.itens === 2 && /4321|4\.321/.test(r9.faixa) && (r9.faixa.includes(v9) || r9.faixa.includes(Number(v9).toLocaleString('pt-BR'))) && /1234|1\.234/.test(r9.faixa) && /vazio/.test(r9.faixa),
+      'Produção · 9 primeira alteração sem auditoria (o valor de antes) e primeira hora lançada (vazia): os dois avisados', JSON.stringify({ H, e9, r9 }));
+    if (r9.n) { await B.f.click('#prodPerdidas [data-perd-ok]'); await B.f.waitForTimeout(200); }
+    // 11 · edições seguidas do mesmo item: um aviso, com o último valor (P2-3)
+    antes = await texto(); for (const v of ['valor 1', 'valor 2', 'valor 3']) await gravaB('ap|B11', v); await fecha(B); await volta(antes);
+    const r11 = await reabre(B), r11b = await reabre(B);
+    caso(r11.itens === 1 && /valor 3/.test(r11.faixa) && !/valor 1|valor 2/.test(r11.faixa) && r11b.itens === 1 && /valor 3/.test(r11b.faixa),
+      'Produção · 11 três edições seguidas do mesmo item: um aviso só, com o último valor (também ao reabrir de novo)', JSON.stringify({ r11, r11b }));
+    if (r11b.n) { await B.f.click('#prodPerdidas [data-perd-ok]'); await B.f.waitForTimeout(200); }
+    // 12 · outra aba com a trava das confirmadas: a intenção espera por ela (duas abas não se apagam, P3)
+    const r12 = await B.f.evaluate(async () => { let solta; const segura = new Promise(r => { solta = r; });
+      const pegou = new Promise(r => navigator.locks.request('vac-oee-confirmadas', () => { r(); return segura; })); await pegou;
+      let feito = false; const p = Store.Duraveis.intencao([{ ids: ['au_teste_aba'], aud: [] }], { pasta: 'x', baseId: 'y' }).then(() => { feito = true; });
+      await new Promise(r => setTimeout(r, 400)); const antesDeSoltar = feito; solta(); await p;
+      const L = (await Store.IDB.get('confirmadas')) || []; await Store.Duraveis.esquecer(['au_teste_aba']); return { antesDeSoltar, depois: feito, gravou: L.some(x => x.ids[0] === 'au_teste_aba') }; });
+    caso(!r12.antesDeSoltar && r12.depois && r12.gravou, 'Produção · 12 a intenção espera a trava de outra aba e é gravada depois', JSON.stringify(r12));
+    // 13 · só a data mudou (a mesma base regravada): não é "mudou" (P2-1)
+    await A.f.evaluate(() => { Store.S.confirmadas = []; }); const e13 = await tenta(A, 'toca', 'ap|A13', 'nota A13'); const t13 = await A.f.evaluate(() => window.__trava.toca); await A.f.evaluate(() => { window.__trava.modo = 'nada'; });
+    caso(e13.noArquivo && e13.status === 'salvo' && !e13.dirty && t13 === 1, 'Produção · 13 a mesma base regravada (só a data nova): grava na primeira, sem "mudou"', JSON.stringify({ e13, t13 }));
   });
 
   /* ---------- Paradas, Equipamentos, Iniciativas, Linha 360° ---------- */
@@ -132,18 +175,30 @@ const TRAVA = nome => {
           return { fila: Store.queue.length, erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), vezes }; });
         caso((await ids()).includes('apA4-' + rota) && r4.fila === 0 && !r4.erro && r4.vezes >= 1, `${n} · 4 uma releitura paralela durante a gravação não vira "mudou"`, JSON.stringify(r4));
       }
-      if (rota !== 'equip') return;
+      const solto = () => A.f.evaluate(() => ({ fila: Store.queue.length, erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300) }));
+      // 5 · só a data mudou (a mesma base regravada): não é "mudou" (devolução do juiz, P2-1)
+      await A.f.evaluate(() => { window.__trava.modo = 'toca'; window.__trava.toca = 0; }); await poe(A, 'apT-' + rota); const r5 = await grava(A), t5 = await A.f.evaluate(() => window.__trava.toca); await A.f.evaluate(() => { window.__trava.modo = 'nada'; });
+      caso((await ids()).includes('apT-' + rota) && r5.fila === 0 && !r5.erro && t5 === 1, `${n} · 5 a mesma base regravada (só a data nova): grava na primeira, sem "mudou"`, JSON.stringify({ toca: t5, A: r5 }));
+      // 6 · outra estação grava entre a escrita e o close(): abort() e relê (P3)
+      await A.f.evaluate(() => { window.__trava.modo = 'fecha'; window.__trava.fecha = 0; window.__trava.chamadas = 0; }); await poe(A, 'apF-' + rota); const r6 = await grava(A), i6 = await ids(), c6 = await A.f.evaluate(() => window.__trava.chamadas);
+      caso(i6.includes('outra-fecha') && i6.includes('apF-' + rota) && r6.fila === 0 && !r6.erro && c6 >= 2, `${n} · 6 outra estação grava antes do close(): nada dela se perde e a gravação é refeita sobre ela`, JSON.stringify({ chamadas: c6, A: r6, fim: i6.slice(-3) }));
       // 2
       await A.f.evaluate(() => { window.__trava.modo = 'mexe'; window.__trava.mexe = 0; }); await poe(A, 'apA2-' + rota); const r2 = await grava(A), i2 = await ids(), mx = await A.f.evaluate(() => window.__trava.mexe);
       caso(!i2.includes('apA2-' + rota) && mx === 3 && r2.fila === 1 && /3 vezes durante a sua gravação/.test(r2.erro) && /continuam guardadas na fila/.test(r2.erro),
         `${n} · 2 a base muda antes de cada conferência: 3 tentativas, nada escrito, fila guardada e o texto diz`, JSON.stringify({ mexe: mx, A: r2 }));
-      await A.f.evaluate(() => { window.__trava.modo = 'nada'; }); const r2b = await grava(A);
-      caso((await ids()).includes('apA2-' + rota) && r2b.fila === 0, `${n} · 2b sem a outra estação, a gravação seguinte grava`, JSON.stringify(r2b));
-      // 3
-      await A.f.evaluate(() => { window.__trava.modo = 'erro'; }); await poe(A, 'apA3-' + rota); const r3 = await grava(A), i3 = await ids();
-      caso(!i3.includes('apA3-' + rota) && r3.fila === 1 && /conferir a base/.test(r3.erro), `${n} · 3 a conferência não lê o arquivo: falha de leitura, nada escrito, fila guardada`, JSON.stringify(r3));
-      await A.f.evaluate(() => { window.__trava.modo = 'nada'; }); const r3b = await grava(A);
-      caso((await ids()).includes('apA3-' + rota) && r3b.fila === 0, `${n} · 3b a gravação seguinte grava`, JSON.stringify(r3b));
+      // 2c · sem a outra estação, a gravação é tentada de novo sozinha (P2-2: o texto promete)
+      await A.f.evaluate(() => { window.__trava.modo = 'nada'; }); let sozinha = true; await A.f.waitForFunction(() => !Store.queue.length && !Store.saving, null, { timeout: 30000 }).catch(() => { sozinha = false; });
+      caso(sozinha && (await ids()).includes('apA2-' + rota), `${n} · 2c sem a outra estação, a gravação é tentada de novo sozinha e grava`, JSON.stringify(await solto()));
+      if (rota === 'equip') {
+        // 3
+        await A.f.evaluate(() => { window.__trava.modo = 'erro'; }); await poe(A, 'apA3-' + rota); const r3 = await grava(A), i3 = await ids();
+        caso(!i3.includes('apA3-' + rota) && r3.fila === 1 && /conferir a base/.test(r3.erro), `${n} · 3 a conferência não lê o arquivo: falha de leitura, nada escrito, fila guardada`, JSON.stringify(r3));
+        await A.f.evaluate(() => { window.__trava.modo = 'nada'; }); const r3b = await grava(A);
+        caso((await ids()).includes('apA3-' + rota) && r3b.fila === 0, `${n} · 3b a gravação seguinte grava`, JSON.stringify(r3b));
+      }
+      // 7 · outra base posta na pasta entre a leitura e a escrita: não recebe a fila (P3)
+      await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apX-' + rota); const r7 = await grava(A), i7 = await ids();
+      caso(i7.includes('outra-base') && !i7.includes('apX-' + rota) && r7.fila === 1 && /trocada por outra/.test(r7.erro), `${n} · 7 outra base posta na pasta durante a gravação: nada gravado nela, fila guardada e o texto diz`, JSON.stringify({ A: r7, arquivo: i7.slice(-3) }));
     });
   }
   if (falhas.length) { console.error(`\n${falhas.length} vermelho(s)`); process.exit(1); }
