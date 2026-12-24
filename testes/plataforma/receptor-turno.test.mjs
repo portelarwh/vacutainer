@@ -292,7 +292,7 @@ test('incluir pergunta com chave repetida é recusado, e o reenvio da inclusão 
   const c = (id, chave) => it(id, chave == null ? {} : { chave }), R = novo({ enviado: true }), edita = x => R.pede('chkEditar', { id: ID, evento: ev({ base: R.doc().rev, ...x }) }), inclui = (...itens) => edita({ incluir: { itens } });
   const recusa = r => { assert.deepEqual([r.ok, r.erro, r.resultado.erro, r.resultado.campo], [false, 'invalido', 'invalido', 'incluir'], JSON.stringify(r)); };
   const e = { id: ID, evento: ev({ base: 1, incluir: { itens: [c('MET-31', 'cel-a')] } }) }; certo(R.pede('chkEditar', e)); const rev = R.doc().rev, g = R.sim.gravacoes.length;
-  recusa(inclui(c('MET-32', 'cel-a'))); recusa(inclui(c('MET-32', 'cel-b'), c('MET-33', 'cel-b'))); recusa(inclui(c('MET-32', 'x'.repeat(60) + '1'), c('MET-33', 'x'.repeat(60) + '2'))); assert.equal(R.doc().rev, rev); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava');
+  recusa(inclui(c('MET-32', 'cel-a'))); assert.equal(inclui(c('MET-32', 'cel-a')).resultado.causa, 'chave-repetida'); assert.equal('causa' in inclui(c('MET-01')).resultado, false); recusa(inclui(c('MET-32', 'cel-b'), c('MET-33', 'cel-b'))); recusa(inclui(c('MET-32', 'x'.repeat(60) + '1'), c('MET-33', 'x'.repeat(60) + '2'))); assert.equal(R.doc().rev, rev); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava');
   recusa(inclui(c('MET-01'))); const criado = documento({ id: 'chk-9', dia: '2026-12-22' }); criado.lista.push(criado.lista.at(-1)); const n = R.pede('chkEnviar', { documento: criado }); assert.deepEqual([n.erro, n.campo], ['invalido', 'lista'], 'código repetido: o mesmo erro na inclusão e na criação');
   certo(inclui(c('MET-34'), c('MET-35'), c('MET-36', ''), c('MET-37', ''))); certo(edita({ tirar: ['MET-31'], incluir: { itens: [c('MET-38', 'cel-a')] } }));
   assert.equal(certo(R.pede('chkEditar', e)).resultado.repetido, true, 'reenvio, mesmo com a chave já em outra pergunta');
@@ -303,7 +303,7 @@ test('incluir pergunta com chave repetida é recusado, e o reenvio da inclusão 
 test('criar checklist com chave repetida é recusado como o código repetido; sem chave não conta e o reenvio do que já existe continua repetido', () => {
   const com = (x, ...chaves) => { const d = documento(x); chaves.forEach((chave, i) => d.lista.push(it('MET-5' + i, chave == null ? {} : { chave }))); return d; }, R = novo(), envia = d => R.pede('chkEnviar', { documento: d });
   const codigo = documento(); codigo.lista.push(it('MET-01')); const igual = nega(envia(codigo), 'invalido'), g = R.sim.gravacoes.length;
-  for (const d of [com({}, 'cel-a', 'cel-a'), com({}, 'x'.repeat(60) + '1', 'x'.repeat(60) + '2')]) assert.deepEqual(envia(d), igual, 'mesmo formato da recusa por código');
+  for (const d of [com({}, 'cel-a', 'cel-a'), com({}, 'x'.repeat(60) + '1', 'x'.repeat(60) + '2')]) assert.deepEqual(envia(d), { ...igual, causa: 'chave-repetida' }, 'mesmo formato da recusa por código, com a causa');
   assert.equal(igual.campo, 'lista'); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava'); assert.ok(!R.arquivo(TURNO + ID + '.json'));
   certo(envia(com({}, null, null, '', '', 'cel-a', 'cel-b')));
   // checklist criado por versão anterior com chave repetida: o reenvio do mesmo documento não é conferido

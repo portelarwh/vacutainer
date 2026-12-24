@@ -88,3 +88,11 @@ test('pedido de conferência depois de reabrir: outra chave, a mesma do receptor
   assert.deepEqual([P.chaveConferir(k, []), P.chaveConferir(k, null), P.chaveConferir(k, c(1)), P.chaveConferir(k, [...c(1), { acao: 'editar' }, ...c(1)]), P.chaveConferir(k, c(3))], [k, k, k, 'chk|c1|conferir|2|L2', 'chk|c1|conferir|3|L2']);
   assert.equal(P.chaveConferir('chk|c1|concluido|L2', c(2)), 'chk|c1|concluido|L2');
 });
+test('pergunta com chave repetida: o celular diz qual é o problema, no envio, na mudança e na fila', () => {
+  const L = app.text('celular/linha'), corta = (t, de, ate) => { const i = t.indexOf(de), j = t.indexOf(ate, i); assert.ok(i >= 0 && j > i, de); return t.slice(i, j); }, TXT = 'Há duas perguntas iguais no checklist. Tire uma.';
+  const T = new Function('return {' + corta(L, "  MOT:{", "  motivo(e,tipo") + corta(L, '  motivo(e,tipo', '  /* ').replace(/,\s*$/, '') + '}')(), rep = { erro: 'invalido', campo: 'lista', causa: 'chave-repetida' };
+  assert.equal(T.nao('invalido', rep).motivo, TXT); assert.equal(T.nao('invalido', { erro: 'invalido', campo: 'lista' }).motivo, T.motivo('invalido')); assert.notEqual(T.motivo('invalido'), TXT);
+  const C = app.text('celular/checklist-turno'), diz = new Function('CAMPO', 'nomes', corta(C, 'const dizErro=', '\n') + ';return dizErro')({ lista: 'Lista ruim.', incluir: 'Inclusão ruim.' }, String);
+  assert.equal(diz(T.nao('invalido', rep)), TXT); assert.equal(diz({ motivo: T.motivo('invalido', '', { ...rep, campo: 'incluir' }), ...rep, campo: 'incluir' }), TXT); assert.equal(diz({ erro: 'invalido', campo: 'lista' }), 'Lista ruim.');
+  assert.match(L, /motivo:x\.erro\?this\.motivo\(x\.erro,tipo,x\.resultado\)/);
+});

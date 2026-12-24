@@ -519,7 +519,7 @@ function chkEnviar(c) {
   if (cad.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
   const r = c.regras.validarEnvio(e, { agora: c.agora, gente: cad.doc ? cad.doc.gente : null });
   if (!r.ok) return r;
-  if (chkChaveRepetida(r.doc)) return chkNao('invalido', { campo: 'lista' });
+  if (chkChaveRepetida(r.doc)) return chkNao('invalido', { campo: 'lista', causa: 'chave-repetida' });
   if (r.doc.dia < chkAntes(c.agora, 7) || r.doc.dia > chkAntes(c.agora, -31)) return chkNao('invalido', { campo: 'dia' });   // celular com data errada
   pasta = pasta || chkPasta(c, true, true);
   const ind = chkIndice(c, pasta, true), T = ind.I.itens;
@@ -593,7 +593,7 @@ function chkAplica(c, id, eventos, acao) {
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
     // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
     if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
-    if (r.mudou && acao === 'editar' && chkChaveRepetida(r.doc)) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'incluir' }));
+    if (r.mudou && acao === 'editar' && chkChaveRepetida(r.doc)) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'incluir', causa: 'chave-repetida' }));
     doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
     return Object.assign({ id: idEv }, r.resultado);
   };
