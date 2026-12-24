@@ -1,7 +1,7 @@
 // Entrega 5a da árvore · Task 6 (23/12/2026): o número provisório da plataforma muda num comando só (scripts/renumerar-versao.mjs).
 // Prova, numa cópia da pasta: a VERSION atual → 3.2.999 → de volta dá a mesma árvore, arquivo por arquivo; a troca recusa número errado
 // antes de mexer em qualquer coisa. Rodada de correção: recusa NOVIDADES com o mesmo número duas vezes (main juntada antes da troca) e só
-// reescreve o .md que cita o número junto com a marca da entrega (EQ-ARV-05a ou os arquivos da homologação do número).
+// reescreve o .md que cita o número junto com a marca da entrega (EQ-ARV-05b ou os arquivos da homologação do número).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,cpSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
@@ -46,11 +46,11 @@ test('NOVIDADES com o mesmo número duas vezes (main juntada antes da troca): re
 test('.md: só o que cita o número junto com a marca da entrega muda', () => {
   const d = copia();
   try {
-    writeFileSync(path.join(d, 'NOSSA.md'), '## EQ-ARV-05a · plataforma ' + VER + '\n');
+    writeFileSync(path.join(d, 'NOSSA.md'), '## EQ-ARV-05b · plataforma ' + VER + '\n');
     writeFileSync(path.join(d, 'HOMOLOG.md'), '[checklist](homologacao/Homologacao-' + VER + '.html), plataforma ' + VER + '\n');
     writeFileSync(path.join(d, 'OUTRA.md'), '| ' + VER + ' | Entrega fictícia de outra branch, Cadastro |\n');
     const mudou = renumerar(VER, '3.2.998', {raiz: d, gerar: false, diz: () => {}});
-    assert.equal(readFileSync(path.join(d, 'NOSSA.md'), 'utf8'), '## EQ-ARV-05a · plataforma 3.2.998\n');
+    assert.equal(readFileSync(path.join(d, 'NOSSA.md'), 'utf8'), '## EQ-ARV-05b · plataforma 3.2.998\n');
     assert.equal(readFileSync(path.join(d, 'HOMOLOG.md'), 'utf8'), '[checklist](homologacao/Homologacao-3.2.998.html), plataforma 3.2.998\n');
     assert.equal(readFileSync(path.join(d, 'OUTRA.md'), 'utf8'), '| ' + VER + ' | Entrega fictícia de outra branch, Cadastro |\n', 'sem a marca, não muda');
     assert.ok(!mudou.includes('OUTRA.md'));
