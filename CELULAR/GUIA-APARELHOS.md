@@ -1,6 +1,6 @@
 # Guia: configurar o Linha em cada celular
 
-Estado: vigente · atualizado 2026-12-23
+Estado: vigente · atualizado 2026-12-24
 
 Para o responsável pela linha. Siga na ordem: computador, celular ADM, demais celulares.
 
@@ -11,7 +11,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 - **Não imprima nem mande em grupo o QR privado.** Ele leva os nomes da equipe, à vista, e a chave do Drive, protegida por um código. Quem tiver o QR e o código grava no seu Drive.
 - **A chave do Drive também liga o backup automático** do celular, a cada 30 minutos com o app aberto.
 - **Checklist montado e não enviado tem prazo.** Se o dia do turno passou há mais de 6 dias, o app recusa: "O dia do turno está fora do período aceito." Respostas de um checklist já enviado não têm esse prazo.
-- **Ainda não há aviso com o app fechado.** Para ver um checklist novo, a pessoa abre o Linha. O aviso de fim de turno da Manutenção também só aparece com o app aberto.
+- **Aviso com o app fechado é a última etapa** (parte 9). Precisa do receptor versão 8 e de um toque em cada celular. Até lá, os avisos só aparecem com o app aberto.
 
 ## 1. Resumo
 
@@ -64,11 +64,13 @@ Para quem já usa uma versão anterior. O link e a chave continuam valendo: o li
 
 1. Abra script.google.com com a conta dona da pasta do Drive e entre no projeto do receptor.
 2. Guarde uma cópia do código atual.
-3. Apague o código e cole todo o conteúdo de [receptor-drive.gs](receptor-drive.gs). Salve.
+3. Apague o código e cole todo o conteúdo do [receptor versão 7](https://github.com/portelarwh/vacutainer/blob/4028a9c17abbadd37e3f3438df098bf7f06544aa/CELULAR/receptor-drive.gs). Salve. **Não use aqui o arquivo atual do projeto:** ele já é a versão 8, que pede permissões novas e tem passos próprios (parte 9).
 4. Em **Configurações do projeto › Propriedades do script**, confira que `PASTA_ID` e `TOKEN` estão preenchidos. Não mude os outros valores.
 5. Vá em **Implantar › Gerenciar implantações**.
 6. Edite a implantação **atual** e escolha **Nova versão**. Não crie outra implantação: o link mudaria.
 7. Confirme e veja se o link é o mesmo de antes. Abra o link no navegador: deve aparecer `"v":7`. Se aparecer 6, refaça o passo 6.
+
+**Não adie a versão 7.** Com a 6, se a pasta principal do Drive for para a lixeira, o celular mostra "enviado" e o Google apaga tudo em 30 dias. A 7 segura o envio e avisa.
 
 **A chave antiga já esteve na página pública?** Se você ainda não trocou o `TOKEN` depois disso, troque agora, antes de gerar os QR. Trocar depois obriga a refazer todos os celulares. Em **Gerenciar implantações**, desative as implantações antigas que você não usa mais.
 
@@ -142,7 +144,7 @@ Reserve cerca de 2 minutos (tempo previsto, não medido).
 | 2. Olhe o topo | Nome, perfil e turno da pessoa |
 | 3. Olhe os botões | Só os módulos do perfil |
 | 4. Olhe **Dados e envio** | "backup automático" |
-| 5. **Dados e envio › Configurar backup › Testar conexão** | "✅ Receptor v7 respondeu." e "✅ Token de gravação aceito" |
+| 5. **Dados e envio › Configurar backup › Testar conexão** | "✅ Receptor v7 respondeu." (v8, depois da parte 9) e "✅ Token de gravação aceito" |
 | 6. Volte e olhe **Checklist e formulários** | "Modelos v" e o número de perguntas. Se não aparecer, abra o checklist, espere alguns segundos e volte |
 | 7. Abra **Checklist e formulários** | Liderança: **Montar checklist**. Equipe: **Do turno** |
 | 8. Ligue o modo avião e reabra o app | O app abre normalmente |
@@ -214,11 +216,12 @@ Só leve aos demais celulares depois de um turno sem perda.
 
 A plataforma não apaga nada à distância. Troque a chave no mesmo dia.
 
-1. No Apps Script, em **Propriedades do script**, troque o valor de `TOKEN`. O celular perdido deixa de gravar e de ler com a chave antiga. **Confira no piloto.**
-2. Na Administração, salve o novo **Token** e gere outro QR privado.
-3. Leia o QR em **todos** os outros celulares. Até lá, o que eles registrarem fica guardado e não vai para o Drive.
-4. Faça **Testar conexão** em cada um.
-5. Se possível, apague o aparelho pelo serviço do Google ou da Apple: os nomes e os registros continuam nele.
+1. Com a parte 9 feita, tire antes a inscrição do celular: [passo a passo](LEIAME.md#avisos-com-o-app-fechado-no-receptor-v8-24122026), em "Celular perdido ou roubado".
+2. No Apps Script, em **Propriedades do script**, troque o valor de `TOKEN`. O celular perdido deixa de gravar e de ler com a chave antiga. **Confira no piloto.**
+3. Na Administração, salve o novo **Token** e gere outro QR privado.
+4. Leia o QR em **todos** os outros celulares. Até lá, o que eles registrarem fica guardado e não vai para o Drive.
+5. Faça **Testar conexão** em cada um.
+6. Se possível, apague o aparelho pelo serviço do Google ou da Apple: os nomes e os registros continuam nele.
 
 Se você usa `TOKEN_LEITURA`, troque também. Ele fica na página pública, então peça a atualização da página a quem cuida do projeto. Até lá, os Indicadores podem falhar.
 
@@ -241,3 +244,53 @@ Era o celular ADM? Faça também a parte 2.4 no novo.
 3. Na Administração, abra o usuário e toque em **Inativar…**.
 4. Atualize o cadastro no celular ADM e depois nos outros.
 5. Se o celular já foi embora com a chave, trate como perdido.
+
+## 9. Avisos com o app fechado (última etapa)
+
+Faça só depois de um turno de piloto sem perda (parte 6). **Nada desta parte foi testado no Google nem em celular real.**
+
+### 9.1 No Google, uma vez
+
+Siga os 8 passos de [Publicar a versão 8](LEIAME.md#avisos-com-o-app-fechado-no-receptor-v8-24122026), na ordem. O principal:
+
+- **Rode `prepararAvisos` antes de publicar.** Sem isso, o Google pode barrar uma permissão nova e parar o receptor para todos, com backup e checklist juntos.
+- **Anote a versão em uso.** Se um celular falhar, volte a ela na mesma tela.
+
+### 9.2 Na Administração, uma vez
+
+1. Abra **Administração › Apps de celular › Avisos do celular**.
+2. Escolha o que avisa e para quem. Em cada aviso, **Mudar** abre perfis, turnos e pessoas.
+3. Toque em **Salvar avisos do celular**.
+4. Gere o QR comum e leia primeiro no celular ADM, com internet, depois nos outros.
+
+| Aviso | Quem recebe se você não mudar |
+|---|---|
+| Atendimentos do turno para finalizar | O próprio técnico |
+| Checklist enviado | Quem foi escolhido no checklist |
+| Checklist concluído | Liderança e supervisão |
+| Checklist não concluído no prazo | Quem está no checklist, mais liderança e supervisão |
+| Turno fechado | Liderança e supervisão |
+| Atendimento aberto há mais de 12 h | O próprio técnico, mais a liderança |
+| Versão nova do app | Ninguém, até você escolher |
+
+### 9.3 Em cada celular
+
+A própria pessoa faz, com internet:
+
+1. Abra o Linha **pelo ícone**. No iPhone, só funciona assim, com iOS 16.4 ou mais novo.
+2. Toque em **Dados e envio** e em **Ativar avisos**.
+3. Na pergunta do celular, toque em **Permitir**.
+4. Confira "Avisos ativos para" com o nome da pessoa.
+
+Se o botão não aparecer, a tela diz o motivo e o que fazer. Trocar quem usa o celular leva os avisos para a nova pessoa.
+
+### 9.4 Teste com 1 Android e 1 iPhone
+
+1. Feche o Linha nos dois celulares.
+2. Em outro celular, a liderança envia um checklist para essas duas pessoas.
+3. Veja se a notificação chega e se o toque abre o checklist.
+4. Conclua o checklist e veja se a liderança recebe.
+
+Não chegou? Veja a tabela de causas em [Piloto](LEIAME.md#avisos-com-o-app-fechado-no-receptor-v8-24122026). Só ligue nos demais depois disso.
+
+**Parar tudo:** rode `pararAvisos` no Apps Script. Backup e checklist continuam.

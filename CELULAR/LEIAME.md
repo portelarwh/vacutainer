@@ -57,7 +57,7 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 
 **Antes de usar:**
 
-1. Atualize o receptor para a **versão 7**: cole `receptor-drive.gs` no Apps Script e edite a implantação que já existe (Nova versão). O link e as propriedades não mudam. Com o receptor antigo, o resto do app funciona e o checklist avisa que precisa da versão 7.
+1. Atualize o receptor para a **versão 7**: cole no Apps Script o [arquivo da versão 7](https://github.com/portelarwh/vacutainer/blob/4028a9c17abbadd37e3f3438df098bf7f06544aa/CELULAR/receptor-drive.gs) (o atual do projeto já é a 8, com passos próprios) e edite a implantação que já existe (Nova versão). O link e as propriedades não mudam. Com o receptor antigo, o resto do app funciona e o checklist avisa que precisa da versão 7.
 2. Na plataforma, marque **Envia checklist para o turno** no perfil de quem monta (Administração › Perfis e permissões › No celular). Liderança, Supervisor e Administrador já vêm com ela.
 3. Envie o cadastro e os modelos ao celular ADM. Ele publica as pessoas em `Checklist/cadastro.json`, só com o ID e a permissão de enviar.
 4. Cada pessoa escolhe o próprio nome em **Quem usa este celular?**.
