@@ -34,7 +34,7 @@ test('todo passo da lista tem o arquivo do teste no repositório', () => {
 });
 
 // arquivos .cjs de testes/plataforma que não são teste: apoio carregado por outros testes; gravar-gel-anterior só gera um arquivo de dados, à mão
-const AUXILIARES = ['avisos-base', 'base-integral', 'chromium', 'conectar-pasta', 'duas-estacoes', 'engine-browser', 'generate-fixtures', 'gravar-gel-anterior',
+const AUXILIARES = ['avisos-base', 'base-integral', 'cad-passo2-ajuda', 'chromium', 'conectar-pasta', 'duas-estacoes', 'engine-browser', 'generate-fixtures', 'gravar-gel-anterior',
   'linha-modulo', 'pasta-ficticia', 'prod-estacoes', 'prodcad-fixture', 'quadro-pronto', 'turnos-na-tela'];
 test('todo teste .cjs está na lista: fora dela, o CI nunca o roda', () => {
   const lista = new Set(listar()), arquivos = readdirSync('testes/plataforma').filter(f => f.endsWith('.cjs')).map(f => f.slice(0, -4));
