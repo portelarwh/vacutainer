@@ -1765,6 +1765,9 @@ const vacFila = (() => {
     const F = { pagina, aba, origem: '', erro: '', meus: new Set(), reservasMinhas: new Set(), seq: 0, pend: false, _p: Promise.resolve() };
     const sinal = () => { try { localStorage.setItem(chaveLS, JSON.stringify({ t: Date.now(), pend: F.pend })); } catch (e) { } };
     sinal(); setInterval(sinal, 5000); addEventListener('pagehide', () => { try { localStorage.removeItem(chaveLS); } catch (e) { } });
+    /* ADM-FILA-FECHADA: a trava dura enquanto a aba existir, mesmo em segundo plano, com o sinal de vida atrasado pelo navegador; some quando ela fecha ou cai */
+    try { navigator.locks.request(chaveLS, () => new Promise(() => { })).catch(() => { }); } catch (e) { }
+    F.presas = async () => { try { const L = (await navigator.locks.query()).held.map(x => x.name), p = 'vac.aba.' + pagina + '.'; return new Set(L.filter(n => n.includes(p)).map(n => n.slice(n.indexOf(p) + p.length))); } catch (e) { return null; } };
     const serie = fn => (F._p = F._p.then(fn, fn));          /* uma operação de cada vez, na ordem pedida */
     const falhou = e => { F.erro = 'alterações pendentes não estão protegidas neste navegador (' + ((e &amp;&amp; (e.name || e.message)) || e) + ')'; console.warn('[vacFila]', pagina, e); return null; };
     const q = op => op.qid || (op.qid = uidq());
@@ -1774,7 +1777,7 @@ const vacFila = (() => {
     F.reservar = lista => { try { const ks = new Set(); for (const op of lista) { reg(op); const k = chaveReserva(q(op)); localStorage.setItem(k, JSON.stringify({ pagina, aba, op })); ks.add(k); F.reservasMinhas.add(k); }
       for (const k of F.reservasMinhas) if (!ks.has(k)) { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x &amp;&amp; x.aba === aba) localStorage.removeItem(k); } F.reservasMinhas = ks;
     } catch (e) { falhou(e); } };
-    F.reservas = () => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id)); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
+    F.reservas = presas => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
     F.vivas = () => abas(pagina).filter(x => x.id !== aba);
     F.marcarPendente = v => { if (F.pend !== !!v) { F.pend = !!v; sinal(); } };
     F.outraComPendencia = () => F.vivas().some(x => x.pend);
@@ -1782,12 +1785,13 @@ const vacFila = (() => {
       await tx('ops', 'readwrite', s => { for (const r of registros) s.put(r); for (const k of F.meus) if (!ks.has(k)) s.delete(k); }); F.meus = ks;
       for (const r of registros) { const k = chaveReserva(r.qid); try { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x &amp;&amp; x.aba === aba &amp;&amp; JSON.stringify(x.op) === JSON.stringify(r.op)) localStorage.removeItem(k); } catch (e) { } }
       F.erro = ''; return true; } catch (e) { falhou(e); return false; } });
-    F.minhas = () => serie(async () => { try {
-      const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); const vivas = new Set(abas(pagina).map(x => x.id));
+    /* presas (opcional): abas com a trava, que não perdem a fila; nesse modo a página guarda de novo o que recolheu, e só então uma alteração recolhida pode ser apagada por espelhar */
+    F.minhas = presas => serie(async () => { try {
+      const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])]));
       const orfas = todos.filter(r => r.aba !== aba &amp;&amp; !vivas.has(r.aba));
       if (orfas.length) { await tx('ops', 'readwrite', s => { for (const r of orfas) s.put({ ...r, aba }); }); await dorme(400); }
       const agora = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); const meus = agora.filter(r => r.aba === aba).sort((a, b) => a.seq - b.seq);
-      F.meus = new Set(meus.map(r => r.k)); F.erro = ''; return meus.map(r => Object.assign(r.op, { qid: r.qid, _seq: r.seq }));
+      if (!presas) F.meus = new Set(meus.map(r => r.k)); F.erro = ''; return meus.map(r => Object.assign(r.op, { qid: r.qid, _seq: r.seq }));
     } catch (e) { falhou(e); return null; } });
     F.outras = () => serie(async () => { try { const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); return todos.filter(r => r.aba !== aba).length; } catch (e) { return 0; } });
     F.confirmar = ops => serie(async () => { try { const c = Date.now(); await tx('conf', 'readwrite', s => { for (const o of ops || []) s.put({ k: pagina + '|' + q(o), pagina, qid: o.qid, _c: c, op: JSON.parse(JSON.stringify(o)) }); }); return true; } catch (e) { return false; } });
@@ -8513,12 +8517,20 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  async init(){try{const c=await Store.idb.get('cad');if(c&amp;&amp;!cadValida(c).length){this.base=cadFix(c);this.fonte='copia'}this.fq=vacFila('portal-cad');
    await this.recolher();
    /* CAD-QUEDA-20S: o navegador caiu e reabriu antes de a aba antiga deixar de contar como aberta (20 s): recolhe de novo depois disso, uma vez. A de aba aberta continua com ela */
-   if(this.fq.vivas().length)setTimeout(async()=>{try{while(this.gravando)await sleep(200);if(await this.recolher()){await this.vincular();if(this.status==='salvo')this.status='pendente';this.recompute();this.render();this.gravar()}}catch(e){console.warn('cadFila',e)}},21000)}catch(e){console.warn('cadFila',e)}
+   if(this.fq.vivas().length)setTimeout(()=>this.colher(),21000);this.vigiaAbas()}catch(e){console.warn('cadFila',e)}
   if(this.fila.length)this.status='pendente';this.recompute()},
- /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram */
- async recolher(){
-   const m=(await this.fq.minhas())||[],R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
-   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size)await this.persistFila();return novas.length},
+ /* recolhe com a página aberta: entra na fila, na tela e grava */
+ async colher(){try{if(Store.mode==='teste')return;if(await this.recolher()){await this.vincular();if(this.status==='salvo')this.status='pendente';this.recompute();this.render();this.gravar()}}catch(e){console.warn('cadFila',e)}},
+ /* ADM-FILA-FECHADA (24/12/2026): outra aba da Administração fechou (sinal apagado) ou caiu (sem sinal há 20 s e sem a trava dela): recolhe a fila que ela deixou, sem esperar o F5.
+    Aba aberta com o sinal atrasado continua com a trava e com a fila dela. Sem Web Locks não dá para saber: fica só a conferência dos 21 s */
+ vigiaAbas(){if(!navigator.locks)return;const P='vac.aba.portal-cad.',viu=new Set();let olhando=null;
+  const olha=()=>olhando||(olhando=(async()=>{const presas=await this.fq.presas();if(!presas)return;for(const id of[...presas,...this.fq.vivas().map(v=>v.id)])if(id!==this.fq.aba)viu.add(id);if(!viu.size)return;
+   const vivas=new Set(this.fq.vivas().map(v=>v.id)),foi=[...viu].filter(id=>!vivas.has(id)&amp;&amp;!presas.has(id));if(!foi.length)return;foi.forEach(id=>viu.delete(id));await this.colher();if(this.fq.erro)foi.forEach(id=>viu.add(id))})().catch(e=>console.warn('cadFila',e)).finally(()=>{olhando=null}));
+  window.addEventListener('storage',e=>{if(!e.key||!e.key.startsWith(P))return;const id=e.key.slice(P.length);if(id===this.fq.aba)return;viu.add(id);if(e.newValue==null)setTimeout(olha,300)});olha();setInterval(olha,5000)},
+ /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram. Uma aba por vez, nunca no meio de uma gravação; o que entrou é guardado de novo como desta aba */
+ async recolher(){const f=async()=>{const solto=async()=>{while(this.gravando)await sleep(200)};await solto();const presas=await this.fq.presas();
+   const m=(await this.fq.minhas(presas))||[];await solto();const R=new Map(this.fq.reservas(presas).map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
+   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};return navigator.locks?navigator.locks.request('vac-fila-recolhe|portal-cad',f):f()},
  recompute(){let d=this.base?clone(this.base):null;
   for(const o of this.fila){o._erro=null;if(o.acao==='carga'){if(!d)d=cadFix(clone(o.doc));else o._erro='já existe um cadastro';continue}if(!d){o._erro='o cadastro não existe';continue}const r=aplicarOp(d,o,null);if(!r.ok)o._erro=r.motivo}
   this.D=d;this._probD=null},
@@ -73808,70 +73820,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.30",
-      "sha256": "f1cf8795f19249d7b10e4f532cf3ecc9eda1459369cc01366912b55bc00856f4",
-      "bytes": 2878374
+      "sha256": "725f2d14077452ae463b4a652bc4e7d68fb7462691e816f93ff08f7c87d3532c",
+      "bytes": 2879165
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "53b00fe583e3a4a2b49f942de8ad31268be553ac2db1c92ce569e700da2e1e48",
-      "bytes": 1272628
+      "sha256": "8fde6a68cfe3f71a3211ce17dd005b6f0e3126ba4233d185cb68cc6f2f46b27a",
+      "bytes": 1273419
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "143a115dfe4e0cc530b0b90c2584992e913bc6437295f9ae5990d19069dcd3d7",
-      "bytes": 1869360
+      "sha256": "f82c7a7d9a16ef75cb3f4a95e29116dd34805dde70149a6ac82bc2980b50f376",
+      "bytes": 1870151
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.12",
-      "sha256": "07dbe17557d9979ac6d78692d0d896d09dee39e4c1603caa9fa1dff798df2eae",
-      "bytes": 1095545
+      "sha256": "fafca56190746a0caa922592f1021913458bfe01b5dc7148f31278ec9d03e546",
+      "bytes": 1096336
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.10",
-      "sha256": "609ab3de80b3facd0df780c5956730935c5a848cc1174231d31efae704793d54",
-      "bytes": 1005174
+      "sha256": "3bb5a506646ba544351e301e2bdfc056469b12efc2376c698de7ab50824fbf03",
+      "bytes": 1005965
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.9",
-      "sha256": "e180f084bd3e4665db1ac37fb4d4fd531bbcf32bb584ddeea6c6a1cb61ba08a2",
-      "bytes": 963090
+      "sha256": "47628c8021615fc6888ef9875c41ade589f09b5247364409e366258723d17f89",
+      "bytes": 963881
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.1",
-      "sha256": "f244cf8c09f251c392e88307135288f7a9aec40d97e81a834c6d93b865218d4d",
-      "bytes": 1753186
+      "sha256": "f77b4c19b292dbb569e6514c4d00d124b251ac810a9d1686d7c7767240d8443f",
+      "bytes": 1753977
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b19fa0d438c0e00c9c6c2ffffbc1e63776ae25115f4c8afc44e959233c6867dc",
-      "bytes": 799613
+      "sha256": "f14cc23ce7c1c35308fa36f319dc8321f05916ade8b6b087232a9727524681a4",
+      "bytes": 800404
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "0f00ef9d3087cb6e86a5ef4316565bd7d134c4b51fd9ede3bbbe846bc303f5c5",
-      "bytes": 1849414
+      "sha256": "bc0795c674df4d502c1182ad8218879bbcd51658061801ee8e6acf1ac0ce6712",
+      "bytes": 1851836
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "67b31bbe11d52b21fd34ddfa069a8a3e6700c7fe9eeec6498d7a105d80c25dad",
+  "enginesSha256": "460bc96d7247d2791b1894b30f9e59f751af1ba2af7d9f7f10e63efc0601a9a8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
