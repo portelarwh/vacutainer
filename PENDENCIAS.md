@@ -64,6 +64,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **OS-APONTA (P3, 23/12/2026):** na OS (Equipamentos), o apontamento digitado e não enviado some quando a própria página se redesenha. Já existe na main.
   - **Linha só para concluir, menores da revisão da 3.2.206 (P3, 23/12/2026, destino Linha 2.51.0):**
     - **JUNTAR-PECA-AVISO:** ao juntar abas com peça nova ou quantidade mudada, a caixa diz "Há outros campos: baixe a cópia" mesmo com a peça já na lista. Nada se perde; a frase só sobra.
+    - **BASE-ZERO-LONGO:** Linha 360° numa estação que ainda não conhecia a base. Se `linha360-base.json` ficar ausente ou com 0 byte por mais que a releitura de cerca de 2 s depois do "Sim" em Criar a base, ela é gravada vazia por cima. Reproduzido com falha simulada de 3,5 s ao ligar e 4,5 s ao gravar.
     - **JUNTAR-ID-REPETIDO:** Juntar abas casa só pelo ID: com dois registros de mesmo ID, um fica em dobro sobre o outro. Já existe na main. A tela não gera IDs repetidos.
     - **JUNTAR-SEM-ID:** com dois registros sem ID, Juntar guarda só um e diz "Nada se perdeu". Já existe na main. A tela não gera registro sem ID.
   - **WASTE-NADA-MUDOU (P3, 23/12/2026):** em Waste › Configurações, Salvar sem mudança responde "salvo" em vez de "Nada mudou".
