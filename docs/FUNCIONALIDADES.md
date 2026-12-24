@@ -197,7 +197,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 - **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
 - **Como ficou:** cada clique anda um dia. A data tem largura fixa e a barra do dia vazio reserva o espaço do botão de recolher.
-- **Tela estreita (até 560 px):** as setas ficam nas pontas da linha, e o botão de recolher vai para depois de "Mais ações".
+- **Tela estreita (até 560 px):** as setas têm 44 × 44 px e ficam nas pontas da linha, na mesma altura com o dia cheio ou vazio; o botão de recolher vai para depois de "Mais ações".
 - **Só layout:** nenhum número, filtro, quadro ou impressão muda. Teste `lancamento-setas-dia`.
 
 ## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.220 (24/12/2026)
