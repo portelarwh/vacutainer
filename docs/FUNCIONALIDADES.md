@@ -1,8 +1,26 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-23
+Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## EQ-ARV-05b · Cadastro de campo pelo celular ADM · plataforma 3.2.222, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0 (24/12/2026)
+
+Entrega 5, parte b. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 5. Passo a passo: [CELULAR/LEIAME.md › Cadastro de campo](../CELULAR/LEIAME.md). Receptor: [receptor-v8-cadastro](receptor-v8-cadastro.md).
+
+- **Contrato único:** `linha-cadastro-proposta` v1, validado por `vacCadProp.valida` (comum/bases): `id` `<AAAAMMDD>-<IDadm>-<n>-<r4>`, `mudancas.{posicoes,novos,fotos}`, coordenadas em % (0 a 100), até 200 posições, 50 novos e 60 fotos. Cada foto leva `sha256` e `bytes` do JPEG final, já com as marcas. Nome da foto por `vacCadProp.nomeFoto`: `<COD>_<Nome>_<AAAAMMDD>_<nn>.jpg`; códigos comparados em NFC, sem reescrever o que está gravado. `N<k>` só vale dentro da proposta: a chave global é `(id, prov)`.
+- **Celular ADM (`celular/cadastro`):** só `GD.adm()` edita e envia. Move pino (Editar, segurar 400 ms), propõe filho (`N<k>`, que não volta), põe pino de quem não tem e tira foto com marcas (`vacMarcas.compor`, 1280 px, JPEG, sem EXIF). Rascunho em `linha.cad.rascunho` (só a diferença, id estável) e fotos no IndexedDB `linha-cadastro`, nunca no `localStorage`; `navigator.storage.persist()` no 1º rascunho. Foto sem arquivo aparece como "foto perdida" e trava Enviar e Baixar.
+- **Envio:** Enviar ao Drive pelo receptor v8 (`cadEnviar`, `Cadastro/<id>/`, fotos antes e `proposta.json` por último, retoma pelo `listar`) ou Baixar ou compartilhar (sempre). Depois do envio a proposta congela em `linha.cad.enviadas`; o que entrou no rascunho no meio do envio vai para um rascunho novo, com outro id. Resposta da `proposta.json` perdida trava o rascunho e o Editar do mapa, com o motivo, até terminar o envio. Receptor sem resposta: "Não sei se o Drive aceita".
+- **Número da foto:** `nn` por código e dia olha o rascunho, o envio em andamento, as enviadas e o maior número já usado no dia (`linha.cad.fotoN`): a enviada aprovada sai da lista e o número não recomeça.
+- **Rascunho guardado à parte** (`linha.cad.rascunho.defeito-*`): aprovar ou descartar a enviada de mesmo id não apaga as fotos dele. Memória cheia logo depois do envio diz que as mudanças feitas depois ficaram à parte e saíram da tela.
+- **Caixa (Importações › 07):** tipo `cd` em `vacCelCaixa`; fotos no IndexedDB `vacCelArq` deste navegador (`.demo` na demonstração), conferidas por SHA-256. Abrir pasta separa por proposta; Abrir arquivos aceita o que veio do compartilhamento. Foto que falta é nomeada ("falta a foto X"), nunca "0 fotos". Arquivo `.cortada-*`/`proposta.cortado-*` do receptor fica de fora.
+- **Passo 1, Administração:** Criar equipamentos (passo 1) exige `Cad.podeEditarAssunto('equipamentos')`. Cria pela fila do cadastro, com `EqMes.proximo`, `papel:'equipamento'`, `tipo:'equipamento'`, `categoria:'linha'`, `ativo:true` e o campo aditivo `propostaCel:{id,prov}`. Só cria: não edita equipamento existente (regra 2). Pai desativado deixa o filho e os netos de fora; nome igual sob o mesmo pai oferece "Usar o existente". "Gravado" só depois de `Cad.confirmar`.
+- **Passo 2, Linha 360°:** Configuração › Propostas de cadastro exige `fmPode('configurar')`. Análise linha a linha (`ok`, `conflito`, `repetida`, `ausente`, `invalida`, `semCodigo`); conflito só entra com escolha. Aplica posições e pinos novos (`pc-<id>-<prov>`) e copia as fotos para `IMAGENS/Linha/<COD Nome>/` sem sobrescrever (Web Lock por pasta, conferência por SHA-256, `_2` se o nome existe com outro conteúdo). Fecha com a op `{k:'cadProp'}` no bloco aditivo `cadPropostas`. Retomar ou aprovar de novo não duplica. "Arquivar e limpar" confere cada foto antes de apagar a cópia do navegador.
+- **Volta:** `MapaEnv.pacote` leva `aprovadas` (as 50 mais recentes, só confirmadas). O celular ADM tira essas enviadas, com as fotos, e publica o mapa em `Gestao/mapa.json`.
+- **Bases e números:** só acréscimos, sem mudar `schemaVersion` (`equipamentos[].propostaCel`, `cadPropostas`, `aprovadas`). OEE, ITP, paradas e Waste não mudam; os equipamentos novos aparecem no export da Produção como qualquer equipamento criado à mão.
+- **Drive:** ninguém apaga nada em `Cadastro/`. A pasta da proposta aprovada e arquivada é apagada à mão.
+- **Testes:** `cad-proposta.test.mjs`, `cad-caixa` (C1 a C11), `cad-aprovar-adm` (A1 a A7), `cad-aprovar-linha` (B0, L1 a L7), `cad-retomar` (R1 a R5), `cad-nfc` (N1 a N5), `linha-mapa-pacote` (M7), `cad-celular-editar` (E1 a E8), `cad-celular-fotos` (F1 a F6), `cad-celular-envio` (V1 a V7), `receptor-cad-sim.test.mjs` e `cad-ponta-a-ponta` (P1 a P8: mapa, envio, Abrir pasta, passos 1 e 2, `aprovadas`, técnico e a variante sem receptor novo).
+- **Substituto do receptor:** `testes/receptor-cad-sim.cjs` roda o contrato v8 enquanto o receptor real não está na main (PENDENCIAS › CAD-RECEPTOR-V8).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
 

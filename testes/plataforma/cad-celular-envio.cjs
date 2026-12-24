@@ -16,6 +16,10 @@
 //     com foto faltando: o reenvio confere as fotos e termina; (e) corpo que não é JSON explica o receptor; código que o Drive recusa (-X): recusa antes de enviar;
 //     (f, rodada 2) Editar e Desfazer do mapa, Refazer e Tirar da lista desenhados durante o envio ficam travados e voltam no fim;
 //     (g, rodada 2) memória cheia ao gravar o rascunho novo no congelar: o rascunho com a diferença fica guardado à parte, não é sobrescrito.
+//  V7 Task 8 (pendências da revisão da Task 7): (a) o número da foto não recomeça depois que a enviada aprovada sai (mesmo código e dia);
+//     (b) rascunho guardado à parte com o id da enviada: aprovar ou descartar não apaga as fotos a mais, e a mensagem de memória cheia diz que saíram da tela;
+//     (c) proposta pendente: Editar do mapa desligado com o motivo (título e nota, 360 px); (d) envio que falhou com o mapa aberto: Editar e Desfazer voltam;
+//     (e) telas do ADM a 360 e 390 px com a DejaVu: sem rolagem lateral e alvos de 44 px.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -299,6 +303,94 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       assert.ok(guard.some(x => x && x.id === r.id && x.mudancas.fotos.some(f => f.nome === extra)), 'o rascunho com a diferença ficou guardado à parte');
       assert.notEqual((await rasc(p)).id, r.id, 'a edição abriu outro rascunho'); await ctx.close();
       ok('V6g memória cheia no congelar: o rascunho com a diferença fica guardado à parte (não é sobrescrito)'); }
+    // V7 · Task 8 (pendências da revisão da Task 7)
+    { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha(); await abreCad(p);
+      const planta = () => p.evaluate(() => { window.VAC_LINHA_PLANTA = async () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"/>'; });   /* planta local; refeita depois de cada reload */
+      const dia = await p.evaluate(() => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()); });
+      const jpgEm = (id, nome, eq) => p.evaluate(async ([id, nome, eq]) => { const RV = window.VAC_CAD_RASC, c = document.createElement('canvas'); c.width = 16; c.height = 12; c.getContext('2d').fillRect(0, 0, 8, 8);
+        const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8)), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('');
+        await RV.idb.poe(id, nome, b); return { nome, eq, w: 16, h: 12, bytes: b.size, sha256: h, marcas: [], em: new Date().toISOString() }; }, [id, nome, eq]);
+      const fotoUI = async cor => { const b64 = await p.evaluate(async cor => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d'); g.fillStyle = cor; g.fillRect(0, 0, 64, 48);
+          const u = new Uint8Array(await (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); }, cor);
+        const n0 = JSON.stringify((await rasc(p) || { mudancas: { fotos: [] } }).mudancas.fotos.map(f => f.nome));
+        await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.locator('#cadCod').waitFor(); const ch = p.waitForEvent('filechooser'); await p.locator('#cadGaleria').click();
+        await (await ch).setFiles({ name: 'IMG.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }); await p.locator('#cadMk #cadMkImg').waitFor(); await p.click('#cadMkOk');
+        await p.waitForFunction(n => JSON.stringify((JSON.parse(localStorage.getItem('linha.cad.rascunho') || 'null') || { mudancas: { fotos: [] } }).mudancas.fotos.map(f => f.nome)) !== n, n0);
+        return (await rasc(p)).mudancas.fotos.at(-1).nome; };
+      /* a) M4: a enviada aprovada sai da lista e o número da foto do mesmo código, no mesmo dia, não recomeça */
+      await p.evaluate(() => window.VAC_CAD_RASC.mover('6', 61, 51)); let r = await rasc(p);
+      for (let i = 1; i <= 3; i++) { const f = await jpgEm(r.id, 'EQ10_Area-Trayloader_' + dia + '_0' + i + '.jpg', 'EQ10'); await p.evaluate(f => window.VAC_CAD_RASC.foto(f), f); }
+      await p.evaluate(() => window.VAC_CAD_RASC.congelar('arquivo')); assert.equal(await rasc(p), null);
+      await p.evaluate(m => VAC_LINHA_QR.aplicar(m), { ...MAPA, id: 'mk8', geradoEm: '2026-12-24T11:00:00.000Z', aprovadas: [r.id] });
+      await p.reload(); await abreCad(p); assert.deepEqual(await enviadas(p), [], 'a aprovada saiu');
+      assert.equal(await fotoUI('#c71'), 'EQ10_Area-Trayloader_' + dia + '_04.jpg', 'o número continua depois da aprovada sair');
+      ok('V7a número da foto não recomeça depois que a enviada aprovada sai da lista (mesmo código, mesmo dia)');
+      /* b) rascunho guardado à parte (defeito-, mesmo id da enviada): aprovar ou descartar a enviada não apaga as fotos a mais; a mensagem de memória cheia diz que saíram da tela */
+      for (const modo of ['aprovar', 'descartar']) {
+        await p.evaluate(() => { localStorage.removeItem('linha.cad.rascunho'); for (const k of Object.keys(localStorage)) if (k.startsWith('linha.cad.rascunho.defeito-')) localStorage.removeItem(k); });
+        r = await monta(p, 1, '#7a3'); await paraInicio(p); const extra = 'EQ10_Area-Trayloader_' + dia + '_8' + (modo === 'aprovar' ? 1 : 2) + '.jpg';
+        S.espera = async o => { if (o.acao !== 'cadEnviar' || o.nome !== 'proposta.json') return; S.espera = null;
+          await p.evaluate(async nome => { const RV = window.VAC_CAD_RASC, x = JSON.parse(localStorage.getItem('linha.cad.rascunho')), c = document.createElement('canvas'); c.width = 20; c.height = 20;
+            const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8)), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('');
+            await RV.idb.poe(x.id, nome, b); x.mudancas.fotos.push({ nome, eq: 'EQ10', w: 20, h: 20, bytes: b.size, sha256: h, marcas: [], em: new Date().toISOString() }); x.ordem.push('f:' + nome);
+            localStorage.setItem('linha.cad.rascunho', JSON.stringify(x));
+            const o = Storage.prototype.setItem; window.__cheio = true; Storage.prototype.setItem = function (k, v) { if (window.__cheio && String(k).startsWith('linha.cad.rascunho')) { const e = new Error('cheio (simulado)'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); };
+          }, extra); };
+        const m = await enviar(p, /memória cheia|Enviado/); await p.evaluate(() => { window.__cheio = false; });
+        assert.match(m, /à parte/, 'a mensagem diz que as mudanças ficaram guardadas à parte: ' + m); assert.match(m, /saíram da tela/, m);
+        await p.evaluate(() => window.VAC_CAD_RASC.mover('9', 44, 44));   /* a edição seguinte guarda à parte o rascunho com a diferença */
+        const guard = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('linha.cad.rascunho.defeito-')).map(k => JSON.parse(localStorage.getItem(k))));
+        assert.ok(guard.some(x => x && x.id === r.id && x.mudancas.fotos.some(f => f.nome === extra)), 'guardado à parte, com o mesmo id da enviada');
+        if (modo === 'aprovar') { await p.evaluate(m => VAC_LINHA_QR.aplicar(m), { ...MAPA, id: 'mk9', geradoEm: '2026-12-24T12:00:00.000Z', aprovadas: [r.id] }); await p.reload(); await abreCad(p); }
+        else assert.equal(await p.evaluate(id => window.VAC_CAD_RASC.descartar(id), r.id), true);
+        assert.ok(!(await enviadas(p)).some(x => x.id === r.id), modo + ': a enviada saiu');
+        const ch = await p.evaluate(() => window.VAC_CAD_RASC.idb.chaves()); assert.ok(ch.includes(r.id + '/' + extra), modo + ': a foto a mais do rascunho guardado à parte ficou no IndexedDB');
+      }
+      ok('V7b aprovar ou descartar a enviada não apaga as fotos do rascunho guardado à parte; a mensagem de memória cheia diz que as mudanças ficaram à parte e saíram da tela');
+      /* c) proposta pendente (resposta da proposta.json perdida): Editar do mapa desligado, com o motivo */
+      await p.evaluate(() => { localStorage.removeItem('linha.cad.rascunho'); for (const k of Object.keys(localStorage)) if (k.startsWith('linha.cad.rascunho.defeito-')) localStorage.removeItem(k); });
+      r = await monta(p, 1, '#3a7'); await paraInicio(p); S.R.cair({ apos: 2, depois: true }); assert.match(await enviar(p, /Não enviou/), /^Não enviou/); S.R.voltar();
+      assert.equal(await p.evaluate(() => window.VAC_CAD_RASC.pendente()), true, 'pendente');
+      await p.setViewportSize({ width: 360, height: 640 });
+      await planta();
+      await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor();
+      await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled);
+      assert.ok(await p.locator('#cadMapaEd').isDisabled(), 'Editar desligado com a proposta pendente');
+      assert.match(await p.locator('#cadMapaEd').getAttribute('title') || '', /pode já ter chegado ao Drive/, 'o botão diz por quê');
+      assert.equal(await p.locator('#cadMapaEd').getAttribute('aria-describedby'), 'cadMapaPend');
+      assert.match(await p.locator('#cadMapaPend').innerText(), /pode já ter chegado ao Drive[\s\S]*Enviar ao Drive/, 'nota visível no mapa');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral a 360 px');
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor();
+      assert.match(await enviar(p, /Já recebido no Drive|Enviado ao Drive/), /1 foto/);
+      await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor();
+      await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled);
+      assert.ok(!(await p.locator('#cadMapaEd').isDisabled()) && !(await p.locator('#cadMapaPend').count()), 'depois do envio, Editar volta e a nota sai');
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor({ state: 'attached' });
+      ok('V7c com a proposta pendente, Editar do mapa fica desligado e diz por quê (título e nota visível, 360 px)');
+      /* d) envio que FALHA com o mapa aberto: Editar e Desfazer do mapa voltam */
+      r = await monta(p, 2, '#a73'); await paraInicio(p); let solta; const parou = new Promise(ok2 => { S.espera = o => (o.acao === 'cadEnviar' && o.nome === r.mudancas.fotos[1].nome ? new Promise((res, rej) => { solta = rej; ok2(); }) : null); });
+      await p.click('#cadEnviar'); await parou; await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor();
+      await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled); assert.ok(await p.locator('#cadMapaEd').isDisabled(), 'travado durante o envio');
+      S.espera = null; solta(new Error('rede caiu (simulado)')); await p.waitForFunction(() => !document.querySelector('#cadMapaEd').disabled, null, { timeout: 30000 });
+      await p.click('#cadMapaEd'); await p.locator('#cadMapaDesf').waitFor(); assert.ok(!(await p.locator('#cadMapaDesf').isDisabled()), 'Desfazer do mapa solto depois do envio que falhou');
+      assert.ok(await rasc(p), 'o envio falhou: o rascunho continua'); assert.ok(!(await enviadas(p)).some(x => x.id === r.id), 'nada congelou');
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor(); assert.match(await status(p), /^Não enviou/);
+      ok('V7d envio que falhou com o mapa aberto: Editar e Desfazer do mapa voltam');
+      /* e) telas do ADM a 360 e 390 px com a DejaVu: sem rolagem lateral e alvos de 44 px (início com rascunho e enviada, ficha com fotos, + Filho, marcas e mapa em edição) */
+      const mede = n => p.evaluate(n => { const vis = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        return { n, lat: document.documentElement.scrollWidth - innerWidth, alvos: [...document.querySelectorAll('button,a,input:not([type=file]),select')].filter(vis).filter(e => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map(e => (e.id || e.textContent).trim().slice(0, 24) + ':' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height)) }; }, n);
+      const Rm = [];
+      for (const w of [360, 390]) { await p.setViewportSize({ width: w, height: w === 360 ? 640 : 844 }); await p.addStyleTag({ content: ':root{--f:"DejaVu Sans",sans-serif!important}' });
+        await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor(); Rm.push(await mede(w + ' início'));
+        await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.locator('#cadCod').waitFor(); Rm.push(await mede(w + ' ficha com fotos'));
+        await p.click('#cadFilho'); await p.locator('#cadFilhoF').waitFor(); Rm.push(await mede(w + ' + Filho')); await p.click('#cadFilhoX');
+        const ch = p.waitForEvent('filechooser'); await p.locator('#cadGaleria').click(); const b64 = await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const u = new Uint8Array(await (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); });
+        await (await ch).setFiles({ name: 'IMG.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(b64, 'base64') }); await p.locator('#cadMk #cadMkImg').waitFor(); Rm.push(await mede(w + ' marcas'));
+        await p.click('#cadMkX'); await p.locator('#cadMk').waitFor({ state: 'detached' });
+        await planta(); await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor(); await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled);
+        await p.click('#cadMapaEd'); await p.locator('#cadMapaDesf').waitFor(); Rm.push(await mede(w + ' mapa em edição')); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor(); }
+      for (const r of Rm) { assert.ok(r.lat <= 0, r.n + ': rolagem lateral ' + r.lat); assert.deepEqual(r.alvos, [], r.n + ': alvos < 44 px'); }
+      await ctx.close(); ok('V7e telas do ADM a 360 e 390 px com a DejaVu: sem rolagem lateral, alvos de 44 px'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
   } finally { if (browser) await browser.close(); srv.close(); }
   assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));

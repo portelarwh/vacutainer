@@ -8,6 +8,7 @@
 //  N5 (rodada 2) código guardado em NFD (MÁQ3) e a proposta feita pelo próprio celular (bloco celular/cadastro, com o mapa trazendo o código do cadastro):
 //     o rascunho e o mapa guardam o código como veio; a proposta leva eq, pai e pino em NFC e o nome da foto do nomeFoto com o código em NFC (MÁQ3_…);
 //     passa no valida, entra na caixa da Importações › 07, o passo 1 cria o filho sob o MÁQ3 e o passo 2 liga o pino e copia a foto para ele.
+//     Task 8: congelar com o código em NFD não deixa rascunho novo e mostra o pino e o filho enviados sob o MÁQ3.
 // Exclusivamente dados fictícios.
 const assert = require('assert/strict'), http = require('http');
 const abrirPasta = require('./pasta-ficticia.cjs');
@@ -98,6 +99,14 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.deepEqual([PC.mudancas.posicoes[0].eq, PC.mudancas.novos[0].pai, FC.eq].map(hex), [hex(NFC3), hex(NFC3), hex(NFC3)], 'eq, pai e pino em NFC');
     assert.equal(FC.nome, NFC3 + '_Prensa-ficticia_20261116_01.jpg', 'o nome sai do nomeFoto com o código em NFC');
     const bC = Buffer.from(C.b64, 'base64'); assert.equal(sha(bC), FC.sha256);
+    /* Task 8: congelar com o código em NFD: a proposta (NFC) bate com o rascunho (NFD), nada sobra num rascunho novo, e o pino e o filho enviados aparecem sob o MÁQ3 */
+    const Z = await cel.evaluate(async () => { const RV = window.VAC_CAD_RASC, P = RV.proposta(); await RV.congelar('arquivo', P); return { P, r: RV.ler(), ls: localStorage.getItem('linha.cad.rascunho'), E: RV.enviadas() }; });
+    assert.equal(Z.r, null); assert.equal(Z.ls, null, 'sem rascunho novo: a diferença NFD/NFC não conta como mudança');
+    assert.equal(Z.E.length, 1); assert.deepEqual(Z.E[0].prop, Z.P, 'congela a proposta em NFC'); assert.deepEqual(Z.E[0].nomes, [FC.nome]);
+    await cel.evaluate(() => { location.hash = '#inicio'; }); await cel.evaluate(c => { location.hash = '#eq=' + c; }, NFD3); await cel.locator('#cadCod').waitFor();
+    const tx = await cel.locator('body').innerText();
+    assert.match(tx, /pino enviado, aguardando aprovação/, 'o pino enviado aparece no código do mapa (NFD)'); assert.match(tx, /Filho fictício da prensa/, 'o filho enviado aparece sob o MÁQ3');
+    assert.deepEqual(errC, [], 'sem erro no celular depois do congelar: ' + errC.join(' | '));
     await ctxC.close();
     f = await portal(p);
     assert.equal(await f.evaluate(P => { try { vacCadProp.valida(P); return ''; } catch (e) { return e.message; } }, PC), '', 'a proposta do celular passa no valida');
