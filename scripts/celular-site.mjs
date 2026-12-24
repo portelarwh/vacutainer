@@ -35,6 +35,7 @@ h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('cel
 h = troca(h, '/*JSQR*/null/*JSQR*/', '/*JSQR*/' + seg(texto('biblioteca/jsqr')) + '/*JSQR*/', 'linha');
 h = troca(h, '/*JSPDF*/null/*JSPDF*/', '/*JSPDF*/' + seg(texto('biblioteca/jspdf')) + '/*JSPDF*/', 'linha');   // relatório em PDF da Manutenção
 h = troca(h, '/*MARCAS*/null/*MARCAS*/', '/*MARCAS*/' + seg(texto('comum/marcas')) + '/*MARCAS*/', 'linha');   // paleta e desenho das marcas na foto (MARCAS-01)
+h = troca(h, '/*AVREGRAS*/null/*AVREGRAS*/', '/*AVREGRAS*/' + seg(texto('celular/avisos-regras')) + '/*AVREGRAS*/', 'linha');   // regras dos avisos ao técnico
 if (arquivo) {
   fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida, h);
