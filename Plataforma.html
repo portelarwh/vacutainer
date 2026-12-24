@@ -60890,7 +60890,9 @@ function mostraBloco(refeita){if(!BLOCO||Date.now()>BLOCO.ate)return;const e=BLO
  if(r.top<topo||r.bottom>base)scrollBy({top:cabe?(r.top+r.bottom-topo-base)/2:r.top-topo,behavior:refeita||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
  const f=$('summary,h2',e)||e;if(f.tabIndex<0)f.tabIndex=-1;f.focus({preventScroll:true});$$('[aqui]').forEach(x=>x.toggleAttribute('aqui',false));e.toggleAttribute('aqui',true);setTimeout(()=>e.toggleAttribute('aqui',false),1800)}
 const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
-let TELA='';
+let TELA='',DIA_TELA='';
+/* Histórico aberto na virada do dia: o dia novo deixa de ser futuro na batida do relógio dos avisos (60 s, e ao voltar ao app). Com o dedo na tela, campo em uso ou folha aberta, espera */
+window.VAC_VIRADA=()=>{const velho=()=>location.hash==='#historico'&amp;&amp;TELA===location.hash&amp;&amp;!!DIA_TELA&amp;&amp;DIA_TELA!==hojeISO();if(velho())window.VAC_AVISO.semToque('virada',()=>{if(!velho())return;if(emUso())return false;const y=scrollY;render();scrollTo(0,y)})};
 /* a única função que atualiza os textos calculados da Operação: a própria tela, desenhada agora, é a referência. Turno trocado na outra aba é outra tela: espera o redesenho */
 function textos(){const r=location.hash.slice(1).split('/')[0],T=atual();if(TELA!==location.hash||RECUSOU||$('#naoJuntou')||!(r==='historico'||r==='turno'&amp;&amp;T))return;
  if(r==='turno'&amp;&amp;[...$$('.slot[data-i] .lh>b')].map(b=>b.textContent).join()!==T.slots.map(s=>s.de).join())return;
@@ -60900,7 +60902,7 @@ const pedeTextos=()=>{if(window.VAC_AVISO)window.VAC_AVISO.semToque('textos',()=
 $('#app').addEventListener('change',e=>{if(e.target.isConnected)pedeTextos()});
 function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
- ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;scrollTo(0,0);if(BLOCO)queueMicrotask(()=>mostraBloco(true))}
+ ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;DIA_TELA=hojeISO();scrollTo(0,0);if(BLOCO)queueMicrotask(()=>mostraBloco(true))}
 const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
 
 /* ============================ início ============================ */
@@ -64466,7 +64468,9 @@ const emUso=()=>{const e=document.activeElement;return!!document.querySelector('
 /* foco pedido depois de redesenhar: se nesse meio tempo a pessoa já entrou em outro campo, o foco fica onde ela está */
 const focaDepois=acha=>setTimeout(()=>{const a=document.activeElement;if(a&amp;&amp;a!==document.body&amp;&amp;a.matches('input,textarea,select'))return;const e=acha();if(e)e.focus()},0);
 const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
-let TELA='';
+let TELA='',DIA_TELA='';
+/* Histórico aberto na virada do dia: o dia novo deixa de ser futuro na batida do relógio dos avisos (60 s, e ao voltar ao app). Com o dedo na tela, campo em uso ou folha aberta, espera */
+window.VAC_VIRADA=()=>{const velho=()=>location.hash==='#hist'&amp;&amp;TELA===location.hash&amp;&amp;!!DIA_TELA&amp;&amp;DIA_TELA!==hojeIso();if(velho())window.VAC_AVISO.semToque('virada',()=>{if(!velho())return;if(emUso())return false;const y=scrollY;render();scrollTo(0,y)})};
 /* a única função que atualiza os textos calculados da Manutenção: a própria tela, desenhada agora, é a referência. Peças, pontos e fotos ficam fora: são ligados pela posição */
 function textos(){const[r,id]=location.hash.slice(1).split('/');if(TELA!==location.hash||RECUSOU||$('#naoJuntou')||!(r==='rot'||r==='at'&amp;&amp;acha(id)))return;
  window.VAC_AVISO.textos(r==='at'?vAt(id):vRot(),'.strip,#selo,#pchips,.peca,.ptl,[data-mic],[data-pmic]')}
@@ -65277,7 +65281,7 @@ function tabs(rota){const t=$('#tabs');if(!t)return;const atual=rota==='hist'?'h
  t.innerHTML=ROTAS.map(([k,n,i])=>k==='atender'?`<button type="button" data-tab="atender"><i>${i}</i>${n}</button>`:`<a href="#${k}" data-tab="${k}" class="${atual===k?'on':''}"${atual===k?' aria-current="page"':''}><i>${i}</i>${n}</a>`).join('');
  const b=$('[data-tab="atender"]',t);if(b){b.onclick=atenderNovo;const s=soConcluir();b.style.opacity=s?'.5':'';if(s)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')}}   /* só para concluir: apagado, e o toque diz o motivo */
 function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');const [rota,arg]=(location.hash||'#inicio').slice(1).split('/');const a=$('#app');tabs(rota);pararMic();largaPecas();if(rota!=='at'){OUTRA=false;PASSO_ID=''}fecharViewer();THURLS.splice(0).forEach(u=>URL.revokeObjectURL(u));
- a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():rota==='ajustes'?vAjustes():rota==='falta'?vFalta():vInicio();({falta:ligFalta,at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe,ajustes:ligAjustes}[rota]||ligInicio)(arg);TELA=location.hash;scrollTo(0,0)}
+ a.innerHTML=rota==='at'?vAt(arg):rota==='env'?vEnv(arg):rota==='res'?vRes():rota==='rot'?vRot():rota==='hist'?vHist():rota==='equipe'?vEquipe():rota==='ajustes'?vAjustes():rota==='falta'?vFalta():vInicio();({falta:ligFalta,at:ligAt,env:ligEnv,res:ligRes,rot:ligRot,hist:ligHist,equipe:ligEquipe,ajustes:ligAjustes}[rota]||ligInicio)(arg);TELA=location.hash;DIA_TELA=hojeIso();scrollTo(0,0)}
 /* ===================== 2.7.0 · Rotina do dia (pedido do responsável, 11/12/2026) =====================
    Para o dia corrido: o técnico não abre uma OS por item. A Rotina é o resumo macro do turno: cada linha é ONDE atuou (equipamento), o TIPO (os da OSM +
    Outros) e QUANTO TEMPO. Sem foto, sem peça, sem causa. Uma rotina por técnico e por dia (guardada em mm.rotinas). Vai para a plataforma no backup e no
@@ -67788,8 +67792,8 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
   /* tocar duas vezes rápido num botão que liga e desliga marcava e desmarcava: o segundo toque no MESMO botão em menos de 300 ms não conta (cada toque repetido renova a espera).
      Só o que está em LIGA; contador e chip que soma tempo ou quantidade aceitam toque rápido. O botão é reconhecido pelo que ele é (id e data-*), porque a tela é refeita entre os toques */
-  LIGA:'[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#qrp,.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
-  qualLiga(b){const d=b.matches('summary')?b.parentNode:b;return b.tagName+' '+(b.closest('#pchips')&amp;&amp;b.dataset.troca!=null?'troca':[...d.attributes].filter(x=>x.name==='id'||/^data-/.test(x.name)).map(x=>x.name+'='+x.value).join(' ')||b.className+b.textContent.replace(/[▸▾]/g,'').trim())},
+  LIGA:'[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#qrp,[data-mic],[data-pmic],#pMic,.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
+  qualLiga(b){const d=b.matches('summary')?b.parentNode:b;return b.tagName+' '+(b.closest('#pchips')&amp;&amp;b.dataset.troca!=null?'troca':[...d.attributes].filter(x=>x.name==='id'||/^data-/.test(x.name)).map(x=>x.name+'='+x.value).join(' ')||[...document.querySelectorAll(b.tagName)].indexOf(b)+b.className+b.textContent.replace(/[▸▾]/g,'').trim())},
   duplo(e){const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
    const k=this.qualLiga(b),u=this.ultLiga,igual=u.k===k&amp;&amp;(u.b===b||!u.b.isConnected)&amp;&amp;e.timeStamp-u.t<300;this.ultLiga={k,b,t:e.timeStamp};if(igual){e.preventDefault();e.stopImmediatePropagation()}},
   /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
@@ -67816,7 +67820,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    filhos(app,novo.content)},
   largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{this.tS=0;if(this.dedo)return;const L=[...this.fila];this.fila.clear();for(const[k,f]of L)try{if(f()===false&amp;&amp;!this.fila.has(k))this.fila.set(k,f)}catch(e){}},350)},
   logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
-  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
+  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());if(window.VAC_VIRADA)window.VAC_VIRADA();/* o Histórico aberto troca de dia junto com o relógio dos avisos */const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
    /* a faixa é da pessoa, do turno e do horário em que saiu: mudou um deles, acabou o "terminando" ou não há mais nada aberto, ela some; senão, os números de agora */
