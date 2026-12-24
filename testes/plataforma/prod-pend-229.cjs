@@ -93,6 +93,14 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
     { const r = await A.f.evaluate(async () => { __Y.falha(false); await __Y.dorme(300); return { n: await __Y.copias('zzP3'), tela: __Y.naTela('zzP3'), janela: !!__Y.janela() }; });
       caso(r.n <= 1 && (r.n === 1 || r.tela), 'P3 F5 logo depois de "Gravar agora": a pendência não fica guardada duas vezes nem some', JSON.stringify(r)); }
 
+    /* P4 · navegador cheio (N=500, sementes 64 e 283): passar para "aguardando" sem conseguir guardar recusa a troca; o digitado não é descartado */
+    await volta();
+    { const r = await A.f.evaluate(async () => { await Store.startLocal(Store.S.db); __Y.cota(true); await __Y.edita('zzG1'); await __Y.dorme(500);
+      let troca = 'trocou'; try { await Store.startAwaiting(Store.S.db, null); } catch (e) { troca = 'recusou'; }
+      const depois = { modo: Store.S.mode, dirty: Store.S.dirty, tela: __Y.naTela('zzG1') }; __Y.cota(false); await Store.startLocal(Store.S.db).catch(() => { }); await __Y.dorme(300);
+      return { troca, depois, guardado: await __Y.guardado('zzG1') }; });
+      caso(r.troca === 'recusou' && r.depois.modo === 'local' && r.depois.dirty && r.depois.tela && r.guardado, 'P4 navegador cheio: passar para "aguardando" recusa a troca e o digitado fica na tela; com espaço, fica guardado', JSON.stringify(r)); }
+
     await volta();
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) console.log('erros', JSON.stringify(js).slice(0, 600));

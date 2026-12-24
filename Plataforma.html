@@ -14567,8 +14567,9 @@ const Store = (() => {
 
   // há pasta salva mas sem permissão ainda: mostra a cópia do navegador sem permitir edição
   async function startAwaiting(db, dir) {
-    /* PROD-ABRE (devolução do juiz): o digitado ainda não gravado é guardado com o modo de antes, ANTES de a tela trocar de base */
-    await guardaAntesDeTrocar().catch(e => { S.erroGuarda = e; console.warn('pendência', e); });
+    /* PROD-ABRE (devolução do juiz): o digitado ainda não gravado é guardado com o modo de antes, ANTES de a tela trocar de base.
+       PROD-PEND-PASTA (N=500, sementes 64 e 283): sem espaço para guardar, a troca é recusada e o digitado continua na tela (antes ele era descartado) */
+    await guardaAntesDeTrocar().catch(e => { S.erroGuarda = e; emit('status'); throw e; });
     fimSessao(false); S.dirty = false; S.ops = []; S.pendingSince = null;   /* PROD-PEND-PASTA: a sessão termina; a guardada é oferecida ao ler a pasta */
     S.mode = 'aguardando'; S.backend = dir ? FolderBackend(dir) : null; if (dir) S.ultimaPasta = dir.name || S.ultimaPasta; S.formato = vacFormatoBase(db, undefined, SCHEMA_VERSION); S.db = Model.ensure(db); S.baseVersion = S.db.databaseVersion; Engine.bumpConfig();
     setStatus('reconectar'); emit('data');
@@ -75679,8 +75680,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "72bdf0c357823e74d63c065b2e4fee06b12c3a85d117b3f2216167028bf271c8",
-      "bytes": 2925581
+      "sha256": "64d8b3fe70605c7cfa60045c12e2d02c9655e8683e7e4e2bc30b44f649b7b70a",
+      "bytes": 2925730
     },
     {
       "id": "perdas",
@@ -75742,7 +75743,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6fc22f9c6093aa1cb04e3d72b5ce85c60f57131258414ce617999ad8eab85800",
+  "enginesSha256": "90ea3e8bda0c099c9680a2b982272e932fa65c0b3f73fc3e1eb04e5f00ee74bc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
