@@ -8,7 +8,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     await f.evaluate(() => {
       const FN = 'vacutainer-cadastros.json', h = () => parent.fixtureDir.getFileHandle(FN), wf = Store.writeFile, t0 = window.toast;
       window.confirm = () => true; Cad.podeEditar = () => true; Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar';
-      window.__ler = async () => JSON.parse(await (await (await h()).getFile()).text());
+      window.__ler = async () => __lerArquivo(h);
       const poe = async c => { const w = await (await h()).createWritable(); await w.write(JSON.stringify(c)); await w.close(); };
       window.__av = []; window.toast = (...x) => { __av.push(String(x[0])); return t0(...x); };
       let antes = null; window.__n = 0; window.__modo = '';
