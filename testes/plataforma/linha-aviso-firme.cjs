@@ -98,6 +98,40 @@ const LINHA = 'Módulo Linha 360°';
       await aba('cil'); const it = await f.evaluate(() => { const i = cilItens(null, true)[0]; App.cil.sub = 'catalogo'; App.cil.catAberto = true; App.cil.form = { id: i.id }; render(); return { id: i.id, min: i.min }; }); if (await f.locator('#cilItemForm').count()) {
         await f.fill('#cilNfCrit', 'Critério da pessoa'); await bia('cil', 'cil.itens', it.id, { min: it.min + 7 }); await f.click('#cilItemSalvar'); await quieta(); x = await reg('cil.itens', it.id);
         assert.deepEqual([x.crit, x.min], ['Critério da pessoa', it.min + 7]); assert.deepEqual(await notas(), []); } else assert.fail('o editor do item do catálogo não abriu');
+      // 3ª rodada · "salvo" na tela é o que fica na base. Formulário com título em rascunho, uma estação só: avaliar, salvar, desmarcar, salvar; pendência apagada
+      await f.evaluate(() => { Store.commit({ k: 'form', it: { ...fmNovo(), novo: undefined, id: 'FM-U', titulo: 'Uma estação', ponto: '1', exec: null, tarefas: [{ id: 'tu', txt: 'Conferir' }] } }); }); await quieta(); await aba('form'); await f.evaluate(() => fmAbrir('FM-U'));
+      await f.fill('#fmTitulo', 'Título em rascunho'); const k = await f.getAttribute('[data-av]', 'data-av'), av = async () => ((await reg('formularios', 'FM-U')).exec || {}), clica = v => f.click(`[data-av="${k}"][data-v="${v}"]`), salvaAv = async () => { await f.click('#fxSalvar'); await quieta(); };
+      await clica('ok'); await salvaAv(); assert.equal((await av()).aval[k], 'ok'); await clica('ok'); await salvaAv(); assert.equal(((await av()).aval || {})[k] || '', '', 'desmarcada e salva');
+      for (const v of ['nc', 'ok', 'nc']) { await clica(v); await salvaAv(); assert.equal((await av()).aval[k], v); assert.equal(await f.getAttribute(`[data-av="${k}"][data-v="${v}"]`, 'aria-checked'), 'true'); }
+      await f.fill('#fxPend', 'falta peça'); await salvaAv(); assert.equal((await av()).pend, 'falta peça'); await f.fill('#fxPend', ''); await salvaAv(); assert.equal((await av()).pend || '', '', 'pendência apagada');
+      assert.equal(await f.inputValue('#fmTitulo'), 'Título em rascunho'); await f.click('#fmSalvar'); await quieta(); assert.equal((await reg('formularios', 'FM-U')).titulo, 'Título em rascunho'); assert.deepEqual(await notas(), []);
+      // posto: rascunho na área; a Bia muda a nota x para y; a pessoa lê o y e digita x
+      await f.evaluate(() => { Store.commit({ k: 'posto', it: { id: 'OP1-A', nota: 'x', area: 'Área 1' } }); }); await quieta(); await aba('pessoas'); await f.evaluate(() => { App.posto = 'OP1-A'; render(); });
+      await f.fill('#fPosto [name=area]', 'Área 2'); await bia('posto', 'postos', 'OP1-A', { nota: 'y' }); assert.equal(await f.inputValue('#fPosto [name=nota]'), 'y'); await f.fill('#fPosto [name=nota]', 'x');
+      await f.click('#fPosto [type=submit]'); await quieta(); x = await reg('postos', 'OP1-A'); assert.deepEqual([x.nota, x.area], ['x', 'Área 2']); assert.deepEqual(await notas(), []);
+      // nome da área: o mesmo caminho
+      await f.evaluate(() => { Store.commit({ k: 'area', it: { id: 'montagem', nome: 'Montagem x' } }); }); await quieta(); await aba('config'); await f.evaluate(() => { App.areaSel = 'montagem'; render(); });
+      await f.evaluate(() => { document.querySelector('#fArea [name=pt][value="6"]').click(); }); await bia('area', 'areas', 'montagem', { nome: 'Montagem y' }); assert.equal(await f.inputValue('#fArea [name=nome]'), 'Montagem y'); await f.fill('#fArea [name=nome]', 'Montagem x');
+      await f.evaluate(() => document.querySelector('#fArea').requestSubmit()); await quieta(); x = await reg('areas', 'montagem'); assert.deepEqual([x.nome, x.pts.includes('6')], ['Montagem x', false]); assert.deepEqual(await notas(), []);
+      // tempo do item (5, 12, 5) no editor e na tabela do catálogo
+      const i2 = await f.evaluate(() => { const i = cilItens(null, true)[1]; App.tab = 'cil'; App.cil.sub = 'catalogo'; App.cil.catAberto = true; App.cil.form = { id: i.id }; render(); return { id: i.id, min: i.min }; });
+      await f.fill('#cilNfCrit', 'Critério 2'); await bia('cil', 'cil.itens', i2.id, { min: i2.min + 7 }); assert.equal(await f.inputValue('#cilNfMin'), String(i2.min + 7)); await f.fill('#cilNfMin', String(i2.min)); await f.click('#cilItemSalvar'); await quieta();
+      x = await reg('cil.itens', i2.id); assert.deepEqual([x.min, x.crit], [i2.min, 'Critério 2']); assert.deepEqual(await notas(), []);
+      const lin = id => `tr[data-cilit="${id}"]`, i3 = await f.evaluate(() => { const i = cilItens(null, true)[2]; return { id: i.id, min: i.min }; }); await f.evaluate(() => { App.cil.form = null; App.cil.catAberto = true; render(); document.querySelectorAll('#main details').forEach(d => { d.open = true; }); });
+      const poe = (id, c, v) => f.evaluate(([q, v]) => { const x = document.querySelector(q); x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, [`${lin(id)} [data-c=${c}]`, v]), ve = (id, c) => f.evaluate(q => document.querySelector(q).value, `${lin(id)} [data-c=${c}]`);
+      await poe(i3.id, 'crit', 'Critério 3'); await bia('cil', 'cil.itens', i3.id, { min: i3.min + 7 }); assert.equal(await ve(i3.id, 'min'), String(i3.min + 7)); await poe(i3.id, 'min', String(i3.min)); await f.evaluate(() => cilSalvarCatalogo()); await quieta();
+      x = await reg('cil.itens', i3.id); assert.deepEqual([x.min ?? i3.min, x.crit], [i3.min, 'Critério 3']); assert.deepEqual(await notas(), []);
+      // e o tempo mexido na tabela antes de a Bia gravar o mesmo tempo: entra com aviso
+      await poe(i3.id, 'min', '40'); await bia('cil', 'cil.itens', i3.id, { min: 50 }); assert.equal(await ve(i3.id, 'min'), '40'); await f.evaluate(() => cilSalvarCatalogo()); await quieta(); assert.equal((await reg('cil.itens', i3.id)).min, 40);
+      N = await notas(); assert.equal(N.length, 1); assert.match(N[0], /tempo previsto \(min\): “40” .*entra no lugar de “50”, de Bia Fictícia/); await limpa();
+      // a área do rascunho foi desativada por outra estação: o digitado não passa para outra área
+      const avisos = await f.evaluate(() => { window.avs = []; const t = toast; toast = (m, e) => { window.avs.push(m); return t(m, e); }; return areas().map(a => a.nome); });
+      await aba('config'); await f.evaluate(() => { App.areaSel = 'embalagem'; render(); }); await f.fill('#fArea [name=nome]', 'Embalagem nova'); await bia('area', 'areas', 'embalagem', { ativo: false });
+      assert.notEqual(await f.inputValue('#fArea [name=nome]'), 'Embalagem nova'); assert.ok((await f.evaluate(() => window.avs)).some(m => /área “Embalagem final” foi desativada por outra estação.*não foi gravado/.test(m)), 'avisa');
+      await f.evaluate(() => document.querySelector('#fArea').requestSubmit()); await quieta(); assert.deepEqual(await f.evaluate(() => areas().map(a => a.nome)), avisos.filter(n => n !== 'Embalagem final'), 'nenhuma área mudou de nome');
+      // checklist desativado por outra estação: salvar avisa que segue desativado
+      await aba('checklists'); await f.click('[data-chked="CK-T"]'); await f.fill('#fChk [name=titulo]', 'Conferir gel 3'); await bia('chk', 'checklists', 'CK-T', { ativo: false }); await f.click('#chkSalvar'); await quieta();
+      x = await reg('checklists', 'CK-T'); assert.deepEqual([x.titulo, x.ativo], ['Conferir gel 3', false]); assert.ok((await f.evaluate(() => window.avs)).some(m => /segue desativado/.test(m)));
       await c.close(); ok('editor com rascunho: posto, área, checklist, formulário A4 e item da limpeza comparam com o que mostravam ao abrir');
     }
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');

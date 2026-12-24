@@ -13,7 +13,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {incoerente,sequenciaForm,notas,sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
+import {incoerente,sequenciaEditor,sequenciaForm,notas,sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
 
 const N=+(process.env.FILA_PROP_N||300),SEED=process.env.FILA_PROP_SEED?+process.env.FILA_PROP_SEED:20261223;
 const relato=(titulo,R)=>titulo+'\n'+R.log.join('\n')+'\n--- diferenças:\n'+R.err.join('\n')+'\n--- avisos:\n'+R.avisos.join('\n');
@@ -257,7 +257,7 @@ async function comForm(){const X=await duas(),{P,A,B,rel}=X,C=estacao('Caio',P,r
  for(const e of[A,B,C]){await e.abrir();e.ctx.App.fm={d:null,filtro:'abertos'};e.ctx.fmAbrir('FM-1')}
  const parado=e=>{clearTimeout(e.S.t);rel.t+=1000};
  return{...X,C,form:()=>P.base().formularios.find(x=>x.id==='FM-1'),
-  rascunho:(e,o)=>{Object.assign(e.ctx.App.fm.d,o,{exec:e.ctx.App.fm.d.exec||{aval:{},pend:''},desvio:e.ctx.App.fm.d.desvio||{plano:'',acao:''}});e.ctx.App.fm.sujo=true},
+  rascunho:(e,o)=>{for(const k of Object.keys(o))if(e.ctx.velhaToque)e.ctx.velhaToque(e.ctx.App.fm.foto,k);Object.assign(e.ctx.App.fm.d,o,{exec:e.ctx.App.fm.d.exec||{aval:{},pend:''},desvio:e.ctx.App.fm.d.desvio||{plano:'',acao:''}});e.ctx.App.fm.sujo=true},
   salva:e=>{e.ctx.fmSalvar();parado(e)},status:async(e,st)=>{await e.S.reload();await e.quieto();e.ctx.render();e.ctx.fmStatus(st,'');parado(e);await e.salvar()}}}
 
 test('R01-VELHA 8 · formulário: Ana muda só o título com o rascunho aberto; Bia conclui e Caio confirma; fica confirmado, com quem e quando, sem releitura e com releitura no meio',async()=>{
@@ -278,13 +278,13 @@ test('R01-VELHA 9 · formulário: título que as duas mudaram, com releitura no 
 test('R01-VELHA 10 · registro de fábrica sem linha na base: o visto é o valor padrão da tela (SEG-01 e a área preparo)',async()=>{
  const{P,A,B}=await duas(),i0=vm.runInContext("CIL_SEMENTE.itens.find(i=>i.id==='SEG-01')",A.ctx),fa=vm.runInContext('velhaFoto()',A.ctx);
  B.commit({k:'cil',t:'item',it:{id:'SEG-01',min:12}});B.commit({k:'area',it:{id:'preparo',nome:'Preparo novo'}});await B.salvar();
- A.S.commit({k:'cil',t:'item',it:{id:'SEG-01',min:i0.min,crit:'Critério da Ana'}},{silencio:true,foto:fa});A.commit({k:'area',it:{id:'preparo',nome:'Preparação e aplicação',pts:['1','2']}});clearTimeout(A.S.t);await A.salvar();
+ A.S.commit({k:'cil',t:'item',it:{id:'SEG-01',min:i0.min,crit:'Critério da Ana'}},{silencio:true,foto:fa});A.S.commit({k:'area',it:{id:'preparo',nome:'Preparação e aplicação',pts:['1','2']}},{silencio:true,foto:fa});clearTimeout(A.S.t);await A.salvar();
  const x=P.base().cil.itens.find(i=>i.id==='SEG-01'),a=P.base().areas.find(i=>i.id==='preparo');assert.deepEqual([x.min,x.crit],[12,'Critério da Ana']);assert.deepEqual([a.nome,a.pts],['Preparo novo',['1','2']]);assert.deepEqual(notas(A),[]);
 });
 
-test('R01-VELHA 11 · campo que a pessoa não mudou vai junto no formulário e não desfaz o de outra estação, sem editor e sem aviso',async()=>{
+test('R01-VELHA 11 · campo que a pessoa não mudou vai junto no formulário e não desfaz o de outra estação, sem aviso',async()=>{
  const{P,A,B}=await duas();A.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'turno',ativo:true}});await A.salvar();await B.abrir();
- B.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'semana',ativo:true}});await B.salvar();A.commit({k:'chk',it:{id:'CK1',titulo:'Nível de gel',frequencia:'turno',ativo:true}});await A.salvar();
+ B.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'semana',ativo:true}});await B.salvar();A.S.commit({k:'chk',it:{id:'CK1',titulo:'Nível de gel',frequencia:'turno',ativo:true}},{silencio:true,foto:vm.runInContext("velhaFoto('CK1')",A.ctx)});clearTimeout(A.S.t);await A.salvar();
  const c=P.base().checklists.find(x=>x.id==='CK1');assert.deepEqual([c.titulo,c.frequencia],['Nível de gel','semana']);assert.deepEqual(notas(A),[]);
 });
 
@@ -299,8 +299,31 @@ test('R01-VELHA 12 · a faixa fala com os nomes da tela; a alteração de área 
  const n=r("JSON.stringify(velhaViu({k:'area',it:{id:'preparo',pts:['1','pt7']}},Store.data,[])).length");assert.ok(n<2000,'_viu de área com '+n+' caracteres');
 });
 
-const NF=+(process.env.FORM_PROP_N||200);
-test(`R01-VELHA 13 · editor com rascunho aberto e formulário inteiro: ${NF} sequências; status com quem e quando, nada velho nem perdido calado`,async()=>{
- let nt=0;for(let s=1;s<=NF;s++){const R=await sequenciaForm(s);nt+=R.notas.flat().length;if(R.err.length)assert.fail(`semente ${s}\n${R.log.join('\n')}\n--- ${R.err.join('\n')}`)}
- assert.ok(nt>0,'houve conflito nas sequências');
+test('R01-VELHA 13 · uma estação só, título em rascunho: avaliar, salvar, desmarcar, salvar; NC, OK, NC; pendência apagada: a base fica com o que a tela mostra',async()=>{
+ const{A,form,rascunho}=await comForm(),e=A,fm=()=>e.ctx.App.fm,x=()=>form().exec||{};rascunho(A,{titulo:'Em rascunho'});
+ const avalia=async(v,pend)=>{const d=fm().d;d.exec={...(d.exec||{}),aval:{...((d.exec||{}).aval||{}),i1:v},...(pend===undefined?{}:{pend})};if(e.ctx.velhaToque)e.ctx.velhaToque(fm().foto,'exec');fm().execSujo=false;e.ctx.fmGravarExec('Avaliação salva');clearTimeout(e.S.t);await e.salvar();
+  assert.equal(fm().d.titulo,'Em rascunho');assert.equal((x().aval||{}).i1||'',v,'avaliação na base: '+(v||'desmarcada'));if(pend!==undefined)assert.equal(x().pend||'',pend)};
+ for(const v of['ok','','nc','ok','nc',''])await avalia(v);await avalia('ok','falta peça');await avalia('ok','');assert.deepEqual(notas(A),[]);assert.equal(form().titulo,'Inspeção','o rascunho não foi salvo');
+});
+
+test('R01-VELHA 14 · A lê o y de B e volta para x: x é gravado, sem aviso (a pessoa viu o y); tocado e devolvido ao valor de antes sem ler o y entra com aviso',async()=>{
+ for(const rele of[true,false]){const{P,A,B}=await duas();A.commit({k:'posto',it:{id:'OP1-A',nota:'x',area:'G0'}});await A.salvar();await B.abrir();const foto=a=>{A.ctx.a=a;return vm.runInContext("velhaFoto('OP1-A',a)",A.ctx)};
+  let F=foto();A.ctx.velhaToque(F,'area');B.commit({k:'posto',it:{id:'OP1-A',nota:'y'}});await B.salvar();if(!rele)A.ctx.velhaToque(F,'nota');await A.S.reload();await A.quieto();F=foto(F);if(rele)A.ctx.velhaToque(F,'nota');
+  A.S.commit({k:'posto',it:{id:'OP1-A',nota:'x',area:'G1'}},{silencio:true,foto:F});clearTimeout(A.S.t);await A.salvar();const p=P.base().postos.find(x=>x.id==='OP1-A');
+  assert.deepEqual([p.nota,p.area],['x','G1'],'leu o y: '+rele);assert.deepEqual(notas(A).map(n=>[n.t,n.g]),rele?[]:[['entra','nota']])}
+});
+
+test('R01-VELHA 15 · salvar pelo editor sem tocar em nada não grava; tocar grava, mesmo com o valor de antes',async()=>{
+ const{A}=await duas();A.commit({k:'posto',it:{id:'OP1-A',nota:'x'}});await A.salvar();const F=vm.runInContext("velhaFoto('OP1-A')",A.ctx),op=()=>({k:'posto',it:{id:'OP1-A',nota:'x'}});
+ A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,0);A.ctx.velhaToque(F,'nota');A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,1);A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,1,'gravado, deixa de estar tocado');clearTimeout(A.S.t);
+});
+
+const NF=+(process.env.FORM_PROP_N||200),relatoE=(s,R)=>`semente ${s}${R.qual?' ('+R.qual+')':''}\n${R.log.join('\n')}\n--- ${R.err.join('\n')}`;
+test(`R01-VELHA 16 · formulário A4 com rascunho aberto, 1 a 3 estações: ${NF} sequências; "salvo" na tela é o que está na fila, status com quem e quando, nada velho nem perdido calado`,async()=>{
+ let nt=0,uma=0;for(let s=1;s<=NF;s++){const R=await sequenciaForm(s);nt+=R.notas.flat().length;uma+=R.nE===1;if(R.err.length)assert.fail(relatoE(s,R))}
+ assert.ok(nt>0&&uma>0,'houve conflito, e sequências de uma estação só');
+});
+test(`R01-VELHA 17 · posto, área, checklist, item e tabela do catálogo: ${NF} sequências de 1 e 2 estações, com valores que vão e voltam e releitura no meio`,async()=>{
+ const q=new Set();let nt=0;for(let s=1;s<=NF;s++){const R=await sequenciaEditor(s);q.add(R.qual);nt+=R.notas.flat().length;if(R.err.length)assert.fail(relatoE(s,R))}
+ assert.equal(q.size,5);assert.ok(nt>0);
 });
