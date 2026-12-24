@@ -115,7 +115,7 @@ test('arquivo ilegível: não envia e não recria', () => {
     const R = novo(t, { gente: [['A1', 'T1']] }); R.contato('A1', 0); R.at('A1', '2026-12-24T09:00'); if (/envios/.test(arq)) R.pasta('Checklist/avisos').createFile(arq.split('/').pop(), c); const f = R.arquivo(arq); f.c = c; const n = R.sim.gravacoes.length;
     assert.equal(R.roda().motivo, 'ilegivel', arq + ' ' + c); assert.equal(R.enviados().length, 0); assert.equal(f.c, c); assert.equal(R.sim.gravacoes.length, n);
   }
-  const R = novo(t, { config: null }); R.at('A1', '2026-12-24T09:00'); assert.equal(R.roda().motivo, 'sem-config'); assert.equal(R.enviados().length, 0);
+  const R = novo(t, { config: null }); R.at('A1', '2026-12-24T09:00'); assert.equal(R.roda().motivo, 'sem-config'); assert.equal(R.enviados().length, 0); assert.deepEqual(R.sim.registros, [], 'ainda não publicado: em silêncio'); assert.equal(R.ctx.PropertiesService.getScriptProperties().getProperty('AVISO_ESTADO'), null);
 });
 
 test('perto da meia-noite (UTC e da planta) o envio e o avisoNovos usam o mesmo dia, e a chave não repete no arquivo seguinte', () => {
@@ -164,7 +164,7 @@ test('turno que começa entre 00:00 e 02:00: conta o que abriu nas 2 h antes, ai
 
 test('arquivo ilegível ou que falta deixa rastro sem dado pessoal, e prepararAvisos mostra até ele voltar', () => {
   const t = L('2026-12-24T14:00');
-  for (const [arq, texto] of [['Checklist/avisos.json', '{'], ['Checklist/cadastro.json', '{'], [AV + 'inscricoes.json', '{'], [AV + 'contatos.json', '{'], [AV + 'envios-2026-12-24.json', '{'], [EQ + '2026-12-24.json', '{'], ['Checklist/avisos.json', null], ['Checklist/cadastro.json', null]]) {
+  for (const [arq, texto] of [['Checklist/avisos.json', '{'], ['Checklist/cadastro.json', '{'], [AV + 'inscricoes.json', '{'], [AV + 'contatos.json', '{'], [AV + 'envios-2026-12-24.json', '{'], [EQ + '2026-12-24.json', '{'], ['Checklist/cadastro.json', null]]) {
     const R = novo(t, { gente: [['A1', 'T1']] }), nome = arq.split('/').pop(), mostra = () => { const n = R.sim.registros.length; R.ctx.prepararAvisos(); return R.sim.registros.slice(n).join('\n'); }; R.contato('A1', 0); R.at('A1', '2026-12-24T09:00'); if (/envios/.test(arq)) R.pasta('Checklist/avisos').createFile(nome, ''); const f = R.arquivo(arq), bom = /envios/.test(arq) ? '{"a":"linha-avisos-envios","itens":{}}' : f.c;
     if (texto == null) f.lixo = true; else f.c = texto; const r = R.roda(); assert.equal(R.enviados().length, 0); assert.ok(R.sim.registros.some(x => x.includes(nome)), arq); assert.ok(!R.sim.registros.join().includes('A1')); assert.ok(!['nada', 'fora-de-hora'].includes(r.motivo)); assert.match(mostra(), new RegExp('Atenção.*' + nome.replace(/[.]/g, '[.]')));
     if (!/avisos.json/.test(arq)) { R.roda(L('2026-12-24T17:00')); assert.match(mostra(), /Atenção/, 'fora de hora ninguém conferiu o arquivo'); }

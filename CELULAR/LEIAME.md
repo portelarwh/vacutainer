@@ -96,37 +96,45 @@ Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e
 
 Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
+**Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
+
 **Publicar a versão 8 (passo do responsável, nesta ordem):**
 
-1. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
+1. Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
 2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha. Não mude `PASTA_ID`, `TOKEN` nem as outras.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
-4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Aceite as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
-5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se aparecer erro, não publique: leia o texto e corrija.
-6. Em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
-7. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos.
+4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
+5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
+6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":8` e `avisoPub`. Se pedir permissão ou der erro, não siga.
+7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
+8. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
 
-Faça o passo 4 antes do 6. Sem `prepararAvisos`, o código responde como na versão 7 e só os avisos ficam desligados. Mas o Google pode pedir as permissões novas ao publicar: aceite.
+**Voltar atrás, nesta ordem:**
 
-**Voltar atrás:**
-
-1. Escolha a função **pararAvisos** e toque em **Executar**. Faça isto primeiro: o acionador usa o código do editor, não o publicado, e daria erro sem a função.
-2. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo.
+1. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo e os celulares voltam a enviar.
+2. Escolha a função **pararAvisos** e toque em **Executar**. O acionador usa o código do editor, não o publicado: faça isto antes do passo 3.
 3. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…` como estão: a versão 7 não as usa, e com elas os celulares não precisam ligar os avisos de novo.
+
+**Piloto, antes de ligar para todos:** use um Android, um iPhone e, se houver, um Edge no Windows, um de cada vez. O aviso vai sem corpo, e não há documentação que prove como o Google envia esse pedido nem se cada serviço o aceita. Em cada um, veja se o aviso chegou e o que saiu em **Execuções**, na linha "Avisos que não saíram, por causa":
+
+- sem essa linha: o serviço aceitou. Se mesmo assim nada aparecer no aparelho, o problema é no celular (permissão, economia de bateria);
+- `pedido`: o serviço recusou o formato. É o sinal do corpo vazio (`Content-Length` ou `Content-Type`). Pare e avise quem cuida do código, dizendo qual aparelho era;
+- `chave`: recusou a assinatura ou o `AVISO_SITE`;
+- `servico`, `limite` ou `rede`: tente de novo no próximo aviso antes de concluir.
 
 **Chave dos avisos:**
 
 - `prepararAvisos` cria `AVISO_PRIV` e `AVISO_PUB` nas propriedades do script. Nunca copie `AVISO_PRIV` para mensagem, arquivo ou print. Rodar de novo não troca a chave nem repete o acionador.
-- Trocar a chave faz **todos os celulares pararem de receber** até ligarem os avisos de novo. Só troque se ela vazou ou se perdeu: crie a propriedade `AVISO_TROCAR` com o valor `SIM` e rode **trocarChaveAvisos**. Vale uma vez.
+- Trocar a chave faz **todos os celulares pararem de receber** até ligarem os avisos de novo. Só troque se ela vazou ou se perdeu: crie a propriedade `AVISO_TROCAR` com o valor `SIM` e rode **trocarChaveAvisos**. Vale uma vez. Se der erro, crie a propriedade de novo antes de repetir. As inscrições antigas saem da lista no envio seguinte.
 
 **Aviso que não saiu:** o registro mostra a causa e a quantidade, sem nome nem endereço. `chave`: o serviço recusou a chave. `inscricao`: o celular não existe mais no serviço e sai da lista, ou o endereço guardado não é de um serviço aceito. `limite`, `servico` e `rede`: falha do serviço ou da internet. Nenhum é enviado de novo.
 
-- **Hora do lembrete "antes":** o acionador roda de 10 em 10 min, então o aviso externo sai no mínimo 20 min antes do fim do turno, mesmo que a Administração peça menos. Dentro do app, o aviso continua no minuto configurado.
+- **Hora do lembrete "antes":** o acionador roda de 10 em 10 min, então, se a Administração pedir menos de 20 min, o aviso externo sai entre 10 e 20 min antes do fim do turno. Dentro do app, o aviso continua no minuto configurado.
 - Dia sem jornada cadastrada para o turno, como hora extra no sábado, não tem lembrete. Atendimento sem hora de início recebe o texto geral, sem número.
-- **"Continua no próximo turno":** só o técnico dono tira a marca no resumo da equipe. O celular de um colega que reenvia o mesmo atendimento sem ela não a apaga, por até 7 dias.
+- **"Continua no próximo turno":** só o técnico dono tira a marca no resumo da equipe. O celular de um colega que reenvia o mesmo atendimento sem ela não a apaga, por até 7 dias. Limite: se o celular do dono usa outro ID na Operação, a retirada dele também não vale nesse prazo.
 - A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. A limpeza roda uma vez por dia com o acionador e ao rodar `pararAvisos`. Depois de parar, sobram os últimos dias, com ID de pessoa: rode `pararAvisos` de novo 8 dias depois. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
 - **Código do aparelho:** o campo `aparelho` dos avisos tem de ser um código sorteado e longo, feito pelo app só para isso. Não use o nome digitado nem o código curto do backup: dois celulares com o mesmo código se derrubam, e a primeira pessoa para de receber sem saber.
-- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. O registro de execução diz qual arquivo, e `prepararAvisos` mostra "Atenção" até ele voltar; o mesmo vale quando falta `Checklist/avisos.json` ou `Checklist/cadastro.json`. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
+- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. O registro de execução diz qual arquivo, e `prepararAvisos` mostra "Atenção" até ele voltar; o mesmo vale quando falta `Checklist/cadastro.json`. Sem `Checklist/avisos.json`, os avisos só não saem, sem erro no registro: publique pelo celular ADM. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
   - `avisos.json`: publique de novo pelo celular ADM.
   - `inscricoes.json`: cada pessoa liga os avisos de novo no celular.
   - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.

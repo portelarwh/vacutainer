@@ -99,7 +99,7 @@ function doPost(e) {
     }
     if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le));   // v7
     if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
-    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le));
+    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props)));
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     const recusa = chkReservado(nome, d);
@@ -883,7 +883,7 @@ function avTem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function avPessoa(id) { return /^[\p{L}\p{N}][^@\p{C}]{0,39}$/u.test(id); }
 function avSha(texto) { return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8)); }
 
-function aviso(d, pastaId, trava, grava, le) {
+function aviso(d, pastaId, trava, grava, le, par) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   const novos = d.acao === 'avisoNovos', acoes = { avisoConfig: avisoConfig, avisoInscrever: avisoInscrever, avisoSair: avisoSair, avisoContato: avisoContato };
   if (!novos && !grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
@@ -892,7 +892,7 @@ function aviso(d, pastaId, trava, grava, le) {
   try {
     const raiz = raizViva(pastaId);
     if (!raiz) return fim(novos ? chkNao('falha', { tentar: true }) : chkNao('pasta-lixeira'));   // sem token não diz o motivo
-    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava }));
+    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava, par: par }));
   } catch (err) {                       // sem o texto do erro: ele pode trazer o endereço da inscrição
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
   }
@@ -963,7 +963,7 @@ function avisoConfig(c) {
 
 // só https de um serviço de push conhecido, sem porta, usuário nem fragmento (o Apps Script não tem URL)
 function avEndereco(s) {
-  const m = typeof s === 'string' && s.length <= 2000 ? /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/[A-Za-z0-9_\-.~%:\/?=&+,;@!$'()*]+$/.exec(s) : null;
+  const m = typeof s === 'string' && s.length <= 2000 ? /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/(?:[A-Za-z0-9_\-.~:\/?=&+,;@!$'()*]|%[0-9A-Fa-f]{2})+$/.exec(s) : null;
   return !!m && AV_SERVICOS.some(function (h) { return h[0] === '*' ? m[1].length > h.length - 1 && m[1].endsWith(h.slice(1)) : m[1] === h; });
 }
 function avQuem(c) {
@@ -983,6 +983,7 @@ function avisoInscrever(c) {
   Object.keys(T).forEach(function (k) { if (T[k].aparelho === q.aparelho || T[k].endpoint === url) delete T[k]; });
   if (Object.keys(T).length >= AV_MAX_INSCRICOES) return chkNao('grande');
   T[id] = { porId: q.porId, aparelho: q.aparelho, endpoint: url, chaveHash: avSha(chave), em: c.agora };
+  if (c.par) T[id].pub = avPubId(c.par);   // com qual chave pública nasceu: depois da troca, o serviço de push recusa
   gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
   return { id: id, chave: chave };
 }
@@ -1109,6 +1110,7 @@ function avisoDespacha(c, msgs) {
     const ins = avInscricoes(c);
     if (ins.erro) return { motivo: ins.erro, enviados: 0, arquivo: AV_INSCRICOES };
     itens = ins.doc.itens;
+    avTiraVelhas(c, ins.doc);
     avPoe(c, E, msgs);
     E.L.forEach(function (f) {
       Object.keys(f.doc.itens).forEach(function (k) {
@@ -1140,6 +1142,12 @@ function avisoDespacha(c, msgs) {
   } finally { c.trava.releaseLock(); }
   return { motivo: 'enviado', enviados: vai.length };
 }
+// tira as inscrições feitas com uma chave que já foi trocada. Só com a trava; se não gravar, a próxima tenta de novo
+function avTiraVelhas(c, doc) {
+  const T = doc.itens, velhas = Object.keys(T).filter(function (id) { return chkObj(T[id]) && T[id].pub && T[id].pub !== avPubId(c.par); });
+  velhas.forEach(function (id) { delete T[id]; });
+  if (velhas.length) try { gravaJson(avPasta(c, true), AV_INSCRICOES, doc); } catch (x) { /* o envio segue sem elas */ }
+}
 // tira as inscrições que o serviço de push disse não existir mais. Só com a trava; a que foi refeita nesse meio-tempo tem outro id e fica
 function avSaem(c, L) {
   const r = avInscricoes(c);
@@ -1159,6 +1167,7 @@ function avPar(props) {
   const p = { privada: String(props.AVISO_PRIV || '').trim(), publica: String(props.AVISO_PUB || '').trim(), sub: String(props.AVISO_SITE || '').trim() };
   return avPrivada(p.privada) && /^B[A-Za-z0-9_-]{86}$/.test(p.publica) && avSite(p.sub) ? p : null;
 }
+function avPubId(par) { return par.publica.slice(1, 17); }
 function avPrivada(s) { return /^[A-Za-z0-9_-]{43}$/.test(s); }
 function avSite(s) { return /^https:\/\/[^\s\/]+\.[^\s]+$/.test(s); }
 function avCausa(s) { return s === 404 || s === 410 ? 'inscricao' : s === 401 || s === 403 ? 'chave' : s === 429 ? 'limite' : s >= 400 && s < 500 ? 'pedido' : s ? 'servico' : 'rede'; }
@@ -1198,13 +1207,16 @@ function avisoEnvia(msgs, itens, par) {
   Object.keys(lotes).forEach(function (origem) {
     let auth = '';
     try { auth = avJwt(E, origem, par); } catch (x) { lotes[origem].forEach(function (q) { anota(q, 0, 'chave'); }); return; }
-    for (let i = 0; i < lotes[origem].length; i += AV_LOTE) {
-      const L = lotes[origem].slice(i, i + AV_LOTE);
+    // o que o UrlFetchApp recusa sai antes, um a um: getRequest só monta o pedido, não envia. Assim ele não derruba o lote dos outros
+    const bons = lotes[origem].filter(function (q) {
+      q.pedido = { method: 'post', headers: { Authorization: auth, TTL: String(AV_TTL_S), Urgency: 'high', Topic: q.topico }, followRedirects: false, muteHttpExceptions: true };
+      try { if (typeof UrlFetchApp.getRequest === 'function') UrlFetchApp.getRequest(q.url, q.pedido); return true; } catch (x) { anota(q, 0, 'pedido'); return false; }
+    });
+    for (let i = 0; i < bons.length; i += AV_LOTE) {
+      const L = bons.slice(i, i + AV_LOTE);
       let S = null;
       try {
-        S = UrlFetchApp.fetchAll(L.map(function (q) {
-          return { url: q.url, method: 'post', headers: { Authorization: auth, TTL: String(AV_TTL_S), Urgency: 'high', Topic: q.topico }, followRedirects: false, muteHttpExceptions: true };
-        })).map(function (r) { return r.getResponseCode(); });
+        S = UrlFetchApp.fetchAll(L.map(function (q) { return Object.assign({ url: q.url }, q.pedido); })).map(function (r) { return r.getResponseCode(); });
       } catch (x) { S = null; }         // não se sabe quais saíram: o lote inteiro conta como falho e não repete
       L.forEach(function (q, n) { const s = S ? S[n] : 0; anota(q, s, avCausa(s)); });
     }
@@ -1223,7 +1235,7 @@ function avHoraItem(v, fuso) { const t = chkTxt(v); return chkInstante(t) ? avLo
 function avPlano(c) {
   const nao = function (motivo, arquivo) { return { motivo: motivo, msgs: [], arquivo: arquivo || '' }; }, li = function (nome) { c.lidos.push(nome); };
   const r = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso) && Array.isArray(o.jornadas) && chkObj(o.ev); });
-  if (r.erro) return nao(r.erro === 'ausente' ? 'sem-config' : r.erro, AV_CONFIG);
+  if (r.erro) return r.erro === 'ausente' ? nao('sem-config') : nao(r.erro, AV_CONFIG);   // ainda não publicada: em silêncio
   li(AV_CONFIG);
   const R = contratoAvisos(), fuso = r.doc.fuso, man = Object.assign({}, R.PADRAO.man, r.doc.ev.man), antes = +man.antesMin, agora = avLocal(Date.parse(c.agora), fuso), J = {};
   if (antes < AV_ANTES_MIN) man.antesMin = AV_ANTES_MIN;   // só aqui: dentro do app o aviso continua no minuto configurado
@@ -1360,6 +1372,9 @@ function avComTrava(faz) {
 
 // rodar no editor do Apps Script antes de publicar; rodar de novo não troca a chave nem repete o acionador. O registro não leva chave nem endereço
 function prepararAvisos() {
+  // o Google para aqui e pede o que falta; sem isso, uma permissão desmarcada só apareceria no primeiro envio. Fora de try: a parada tem de subir
+  if (typeof ScriptApp.requireAllScopes !== 'function') throw new Error('Não deu para conferir as permissões neste Apps Script. Os avisos não foram ligados: não publique.');
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const p = PropertiesService.getScriptProperties().getProperties(), E = contratoES256();
   ['PASTA_ID', 'TOKEN'].forEach(function (k) { if (!p[k] || !p[k].trim()) throw new Error('Falta ' + k + ' nas propriedades do script.'); });
   if (!avSite(String(p.AVISO_SITE || '').trim())) throw new Error('Falta AVISO_SITE nas propriedades do script: o endereço https da página do Linha.');
@@ -1393,8 +1408,8 @@ function trocarChaveAvisos() {
     if (S.getProperties().AVISO_TROCAR !== 'SIM') throw new Error('Nada foi trocado. Para trocar, crie a propriedade AVISO_TROCAR com o valor SIM e rode de novo. Depois disso, todos os celulares param de receber até ligarem os avisos outra vez.');
     avConfere(E);
     const n = avParNovo(E);
+    S.deleteProperty('AVISO_TROCAR');    // antes da troca: se parar no meio, rodar de novo não troca outra vez
     S.setProperties({ AVISO_PRIV: n.privada, AVISO_PUB: n.publica }, false);
-    S.deleteProperty('AVISO_TROCAR');
   });
   console.log('Chave trocada. Agora todos os celulares precisam ligar os avisos de novo.');
 }

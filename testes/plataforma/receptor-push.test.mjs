@@ -38,9 +38,9 @@ test('200 aparelhos no mesmo serviço: uma assinatura; o JWT vale 5 h guardado e
   const R = novo(Array.from({ length: 200 }, (_, i) => ['A' + i, FCM + i])), n = contaAssinaturas(R); R.roda(); assert.equal(R.sim.pedidos.length, 200); assert.equal(n.v, 1); assert.equal(new Set(R.sim.pedidos.map(q => q.url)).size, 200);
   R.roda(T0 + 90 * MIN); assert.equal(R.sim.pedidos.length, 400); assert.equal(n.v, 1, 'o segundo horário usa o guardado');
   Object.assign(R.P, chavesAviso()); R.g({ acao: 'avisoInscrever', porId: 'A0', aparelho: 'novo', av: { endpoint: MOZ + 9 } }); const c = { agora: iso(R.sim.agora), raiz: R.raiz, trava: R.ctx.LockService.getScriptLock(), par: R.ctx.avPar(R.P) }; R.ctx.avisoDespacha(c, [{ k: 'teste|1', ev: 'man', porId: 'A0', dados: null, rota: 'man' }]);
-  for (const q of R.sim.pedidos.slice(400)) { const j = jwt(q); assert.ok(j.ok); assert.equal(j.k, R.P.AVISO_PUB, 'nunca o JWT da chave antiga'); } assert.equal(R.sim.pedidos.length, 402);
-  R.sim.cache.forEach((_v, k) => { if (k.startsWith('av:jwt')) R.sim.cache.set(k, 'estragado'); }); R.ctx.avisoDespacha(c, [{ k: 'teste|2', ev: 'man', porId: 'A1', dados: null, rota: 'man' }]); assert.ok(jwt(R.sim.pedidos.at(-1)).ok, 'guardado estragado é refeito');
-  R.sim.falhaCache = () => { throw new Error('fora'); }; R.ctx.avisoDespacha(c, [{ k: 'teste|3', ev: 'man', porId: 'A2', dados: null, rota: 'man' }]); assert.ok(jwt(R.sim.pedidos.at(-1)).ok, 'sem cache também envia');
+  for (const q of R.sim.pedidos.slice(400)) { const j = jwt(q); assert.ok(j.ok); assert.equal(j.k, R.P.AVISO_PUB, 'nunca o JWT da chave antiga'); } assert.equal(R.sim.pedidos.length, 401, 'a inscrição da chave antiga saiu');
+  R.sim.cache.forEach((_v, k) => { if (k.startsWith('av:jwt')) R.sim.cache.set(k, 'estragado'); }); R.ctx.avisoDespacha(c, [{ k: 'teste|2', ev: 'man', porId: 'A0', dados: null, rota: 'man' }]); assert.ok(jwt(R.sim.pedidos.at(-1)).ok, 'guardado estragado é refeito');
+  R.sim.falhaCache = () => { throw new Error('fora'); }; R.ctx.avisoDespacha(c, [{ k: 'teste|3', ev: 'man', porId: 'A0', dados: null, rota: 'man' }]); assert.ok(jwt(R.sim.pedidos.at(-1)).ok, 'sem cache também envia'); assert.equal(R.sim.pedidos.length, 403);
 });
 
 test('404 e 410 tiram só aquela inscrição; 403 registra a causa sem apagar; 429, 5xx, redirecionamento e rede não repetem', () => {
@@ -113,4 +113,30 @@ test('trocarChaveAvisos só com AVISO_TROCAR = SIM; avisa que todos precisam lig
 test('publicada sem prepararAvisos e sem as permissões novas: tudo responde como antes e o GET não traz avisoPub', () => {
   const faz = semPermissao => { const R = receptor({ TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, { agora: T0, semPermissao }), q = x => R.post({ token: 'grava', aparelho: 'ap', porId: 'L1', enviadoEm: iso(T0), ...x }); const r = [R.get(), q({ nome: 'x.json', sub: 'Gestao', conteudo: '{}' }), q({ acao: 'listar', sub: 'Gestao' }), q({ token: 'le', acao: 'ler', sub: 'Gestao', nome: 'x.json' }), q({ nome: 'a.pdf', sub: 'Técnicos/1', b64: true, conteudo: 'JVBERg==' }), q({ acao: 'chkCadastro', chk: { cadastro: { rev: 1, geradoEm: iso(T0), gente: [{ id: 'L1', t: 'T1', p: 'LID', enviar: true }] } } }), q({ acao: 'chkLista', chk: {} }), q({ acao: 'avisoContato', av: { fila: 0 } })]; return { r, d: drive(R.raiz) }; };
   const a = faz(true); assert.deepEqual(a, faz(false)); assert.equal('avisoPub' in a.r[0], false); assert.ok(a.r.every(x => x.ok === true), JSON.stringify(a.r));
+});
+
+test('prepararAvisos sem todas as permissões: para antes de tudo e nunca diz "Avisos prontos"', () => {
+  for (const faz of [R => { R.sim.recusaEscopo = true; }, R => { delete R.ctx.ScriptApp.requireAllScopes; }]) { const P = base(), R = receptor(P, { agora: T0 }); faz(R); assert.throws(() => R.ctx.prepararAvisos(), /Authorization|permiss/i); assert.deepEqual(P, base()); assert.equal(R.sim.acionadores.length, 0); assert.ok(!R.sim.registros.join().includes('prontos')); assert.equal(R.sim.uso.drive, 0); }
+});
+
+test('endereço que o UrlFetchApp recusa não derruba os outros do lote, não repete e não vaza', () => {
+  const R = novo(Array.from({ length: 60 }, (_, i) => ['A' + i, FCM + i])); R.sim.recusaUrl = u => u === FCM + 7; R.roda(); R.roda(T0 + 10 * MIN); assert.equal(R.sim.pedidos.length, 59); assert.equal(new Set(R.sim.pedidos.map(q => q.url)).size, 59);
+  const I = Object.values(R.itens()); assert.equal(I.filter(x => x.estado === 'enviado').length, 59); assert.deepEqual(I.filter(x => x.estado === 'falhou').map(x => [x.porId, x.causa]), [['A7', 'pedido']]); vaza(R);
+  const S = novo(Array.from({ length: 60 }, (_, i) => ['A' + i, FCM + i])); S.sim.fetch = q => { if (q.url === FCM + 7) throw new Error('fora ' + q.url); return { status: 201 }; }; S.roda(); S.roda(T0 + 10 * MIN); assert.equal(S.sim.pedidos.length, 60, 'queda no meio: não se sabe quem saiu, ninguém repete'); assert.equal(Object.values(S.itens()).filter(x => x.causa === 'rede').length, 50); vaza(S);
+  const V = novo(); delete V.ctx.UrlFetchApp.getRequest; V.roda(); assert.equal(V.x().estado, 'enviado');
+});
+
+test('inscrição feita com a chave antiga sai da lista depois da troca; a nova fica', () => {
+  const R = novo([['A1', FCM + 1], ['A2', FCM + 2]]); R.P.AVISO_TROCAR = 'SIM'; R.ctx.trocarChaveAvisos(); R.g({ acao: 'avisoInscrever', porId: 'A2', aparelho: 'ap-1', av: { endpoint: FCM + 3 } }); R.roda(); assert.deepEqual(R.sim.pedidos.map(q => q.url), [FCM + 3]); assert.deepEqual(R.vivas(), [FCM + 3]); assert.equal(R.itens()['man|2026-12-24|T1|A1|antes'].causa, 'sem-inscricao');
+  const S = novo([['A1', FCM + 1], ['A2', FCM + 2]]); S.P.AVISO_TROCAR = 'SIM'; S.ctx.trocarChaveAvisos(); S.g({ acao: 'avisoInscrever', porId: 'A2', aparelho: 'ap-1', av: { endpoint: FCM + 3 } }); S.sim.falha = (op, nome) => { if (nome === 'inscricoes.json') throw new Error('Drive fora'); }; S.roda(); assert.deepEqual(S.sim.pedidos.map(q => q.url), [FCM + 3], 'não gravou a lista, mas o aviso sai');
+});
+
+test('trocarChaveAvisos que falha no meio não troca duas vezes', () => {
+  for (const onde of ['setProperties', 'deleteProperty']) { const P = base(), R = receptor(P, { agora: T0 }); R.ctx.prepararAvisos(); const antes = P.AVISO_PRIV, S = R.ctx.PropertiesService; P.AVISO_TROCAR = 'SIM'; let cai = true; R.ctx.PropertiesService = { getScriptProperties: () => { const o = S.getScriptProperties(), f = o[onde]; return { ...o, [onde]: (...a) => { if (cai) { cai = false; throw new Error('cota'); } return f(...a); } }; } };
+    assert.throws(() => R.ctx.trocarChaveAvisos()); assert.equal(P.AVISO_PRIV, antes, onde + ': a chave não mudou'); if (onde === 'setProperties') assert.throws(() => R.ctx.trocarChaveAvisos(), /AVISO_TROCAR/); }
+});
+
+test('JWT guardado por 5 h: dentro delas serve, depois é refeito e nunca passa das 12 h', () => {
+  const R = novo(), n = contaAssinaturas(R), c = () => ({ agora: iso(R.sim.agora), raiz: R.raiz, trava: R.ctx.LockService.getScriptLock(), par: R.ctx.avPar(R.P) }), em = (h, k) => { R.sim.agora = T0 + h * 60 * MIN; R.ctx.avisoDespacha(c(), [{ k, ev: 'man', porId: 'A1', dados: null, rota: 'man' }]); return jwt(R.sim.pedidos.at(-1)).dados.exp - R.sim.agora / 1000; };
+  em(0, 'j|1'); assert.ok(em(4.98, 'j|2') > 7 * 3600); assert.equal(n.v, 1); assert.equal(em(5.02, 'j|3'), 12 * 3600); assert.equal(n.v, 2);
 });
