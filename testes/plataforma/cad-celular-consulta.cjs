@@ -11,7 +11,8 @@
 //  C8 sem linha.mapa: "Os pontos do mapa ainda não chegaram…"; nenhum botão de editar, arrastar ou enviar; o módulo não grava nada e não chama a rede;
 //  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu;
 //  C10 (Task 5) a linha (LINHA) num ponto não é equipamento: cadOnde('LINHA') é null, #eq=LINHA diz "não está no mapa" e a árvore vazia não mostra pontos sem nada;
-//  C11 (devolução 1 do juiz, P2) filho de desativado: p é o ancestral ativo; x (pai fora do pacote) dá o aviso e, com 2, não herda.
+//  C11 (devolução 1 do juiz, P2) filho de desativado: p é o ancestral ativo; x (pai fora do pacote) dá o aviso e, com 2, não herda;
+//  C12 (P3-1) ponto só com sugestão (sug 1): o pai gravado vale mais; a sugestão aparece como "sugerido" e conta em Sem local.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -217,6 +218,20 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
       assert.doesNotMatch(await p.locator('#cadFicha').innerText(), /não está no cadastro enviado/, 'ZI2: sem aviso'); assert.equal(await p.locator('#cadOnde').innerText(), 'dentro de Tray Loader fictício (Ponto 1)');
       await semGravar(p, 'C11'); await p.context().close();
       ok('C11 P2 filho de desativado: dentro do Tray Loader pelo avô ativo; pai que não veio dá o aviso "O pai não está no cadastro enviado" e não herda'); }
+    // C12 · devolução 1 do juiz, P3-1: vínculo sugerido (ponto com sug 1). SG2 fica dentro do pai gravado (ponto 1); SG3 é "Ponto 3 · sugerido" e conta em Sem local
+    { const S = MAPA({ arv: [{ c: 'SG1', n: 'Seladora fictícia' }, { c: 'SG2', n: 'Rolo fictício', p: 'SG1' }, { c: 'SG3', n: 'Sensor fictício' }],
+      pontos: [{ id: '1', n: '1', nome: 'Selagem fictícia', x: 20, y: 30, eqs: ['SG1'], niv: 1 }, { id: '3', n: '3', nome: 'Saída fictícia', x: 60, y: 40, eqs: ['SG2', 'SG3'], niv: 1, sug: 1 }] });
+      const p = await celular({ mapa: S });
+      await abre(p, 'SG1'); assert.equal(await onde(p, 'SG2'), 'dentro de Seladora fictícia', 'o pai gravado vale mais que a sugestão');
+      assert.equal(await onde(p, 'SG3'), 'Ponto 3 · sugerido');
+      assert.match(await p.locator('[data-vista="sem"]').innerText(), /Sem local \(1\)/, 'só o vínculo gravado conta, como na Linha 360°');
+      await p.click('[data-vista="ponto"]'); const s3 = await p.locator('#cadPontos [data-ponto="3"]').innerText();
+      assert.match(s3, /Ponto 3 · Saída fictícia · sugerido/); assert.match(s3, /Vínculo sugerido: ainda não gravado na Linha 360°\./);
+      assert.doesNotMatch(await p.locator('#cadPontos [data-ponto="1"]').innerText(), /sugerido/);
+      await p.evaluate(() => { location.hash = '#eq=SG3'; }); await p.locator('#cadCod:text-is("SG3")').waitFor();
+      assert.equal(await p.locator('#cadOnde').innerText(), 'Ponto 3 · Saída fictícia · sugerido');
+      await semGravar(p, 'C12'); await p.context().close();
+      ok('C12 P3-1 vínculo sugerido: dentro do pai gravado; a sugestão aparece como "sugerido" na árvore, na ficha e no ponto, e conta em Sem local'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
 
     // C9 · dentro do Linha: Voltar do Android fecha uma camada por vez

@@ -95,7 +95,8 @@ const ok = m => console.log('ok ' + m);
     // M5 · aditivo: sem arv, niv e pol, o pacote é o de antes
     const { arv, ...resto } = A;
     assert.deepEqual(Object.keys(resto), ['a', 'v', 'id', 'geradoEm', 'vb', 'pontos']); assert.equal(A.v, 1); assert.equal(A.a, 'linha-mapa');
-    for (const { niv, pol, ...p } of A.pontos) {
+    for (const { niv, pol, sug, ...p } of A.pontos) {
+      assert.ok(sug === undefined || sug === 1, 'sug (aditivo, ponto só com sugestão): 1 ou ausente');
       assert.deepEqual(Object.keys(p), ['id', 'n', 'nome', 'x', 'y', 'eqs']);
       assert.deepEqual([typeof p.id, typeof p.n, typeof p.nome, typeof p.x, typeof p.y], ['string', 'string', 'string', 'number', 'number']);
     }

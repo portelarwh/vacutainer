@@ -95,3 +95,23 @@ test('P2 celular: o mesmo onde está da Linha 360°; quando o lugar vem do pai q
     assert.equal(R[c].txt, t, c + ': igual à Linha 360°');
   }
 });
+
+/* P3-1 · vínculo sugerido: SG2 é sugerido no ponto 3 (pontoLinha360), mas o pai SG1 está gravado no ponto 1: a Linha 360° diz "dentro de SG1";
+   SG3 só tem a sugestão: "Ponto 3 · sugerido"; SG4 não tem nada */
+const P31 = {
+  equip: [eq('SG1', null, true, {nome: 'Seladora fictícia'}), eq('SG2', 'SG1', true, {pontoLinha360: '3'}), eq('SG3', null, true, {pontoLinha360: '3'}), eq('SG4')],
+  pts: [pt('1', ['SG1']), pt('3')]};
+
+test('P3-1 pacote e mapaLimpo: o ponto só com sugestão leva sug 1', () => {
+  const {pacote: A} = plataforma(P31.equip, P31.pts), p = id => A.pontos.find(q => q.id === id);
+  assert.deepEqual(p('3').eqs, ['SG2', 'SG3']); assert.equal(p('3').sug, 1, 'sugestão: sug 1');
+  assert.equal('sug' in p('1'), false, 'vínculo gravado: sem a chave');
+  const m = mapaLimpo({...A, pontos: [...A.pontos, {...p('1'), id: '7', sug: true}, {...p('1'), id: '8', sug: '1'}]});
+  assert.deepEqual(m.pontos.map(q => q.sug), [undefined, 1, undefined, undefined], 'mapaLimpo: só sug 1');
+});
+
+test('P3-1 celular: dentro do pai gravado e o sugerido marcado como sugerido, como na Linha 360°', () => {
+  const {pacote, onde} = plataforma(P31.equip, P31.pts), R = noCelular(mapaLimpo(pacote));
+  assert.deepEqual(onde, {SG1: 'Ponto 1', SG2: 'dentro de Seladora fictícia', SG3: 'Ponto 3 · sugerido', SG4: 'sem local'}, 'Linha 360°');
+  assert.deepEqual(Object.fromEntries(Object.entries(R).map(([c, r]) => [c, r.txt])), onde, 'celular igual');
+});

@@ -43843,8 +43843,9 @@ const AtMapa={
 const MapaEnv={
  /* arv, pontos[].niv e pontos[].pol: aditivos (Entrega 5a, árvore no celular); o app antigo copia só o que conhece. A linha (tipo linha ou código LINHA, como no vacArvore) não vai na arv.
     arv[].p = o ancestral mais próximo que vai no pacote (o desativado fica de fora). arv[].x (aditivo, devolução 1 do juiz): o pai gravado não vai (desativado, ausente ou
-    ciclo); 1 = o celular avisa "O pai não está no cadastro enviado"; 2 = o onde está daqui (localDoEq) vem de um ancestral que não foi, e o celular avisa em vez de herdar */
- pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'),tem=new Set(E.map(e=>e.codigo)),T=new Map(eqsTodos().map(e=>[e.codigo,e])),linha=c=>c==='LINHA'||T.get(c)?.tipo==='linha',L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:eqDoPonto(p).lista.map(String),niv:nivelDoPonto(p),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}));
+    ciclo); 1 = o celular avisa "O pai não está no cadastro enviado"; 2 = o onde está daqui (localDoEq) vem de um ancestral que não foi, e o celular avisa em vez de herdar.
+    pontos[].sug (aditivo): 1 = os eqs do ponto são só sugestão (eqDoPonto sugerido), sem vínculo gravado; o celular marca "sugerido", como o ondeTxt daqui */
+ pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'),tem=new Set(E.map(e=>e.codigo)),T=new Map(eqsTodos().map(e=>[e.codigo,e])),linha=c=>c==='LINHA'||T.get(c)?.tipo==='linha',L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>{const q=eqDoPonto(p);return{id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:q.lista.map(String),niv:nivelDoPonto(p),...(q.sugerido?{sug:1}:{}),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}});
   return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L,
    arv:E.map(e=>{const c=e.codigo,b=e.pai==null?'':String(e.pai),p=arv.caminho(c).slice(0,-1).reverse().find(a=>tem.has(a)),
      fora=!!b&amp;&amp;!linha(b)&amp;&amp;!(arv.pai(c)===b&amp;&amp;tem.has(b)),h=fora?localDoEq(c).herdado:null,x=!fora?0:h&amp;&amp;!tem.has(h)?2:p?0:1;
@@ -66404,8 +66405,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   const caminho=c=>{const r=[];for(let x=M.has(String(c))?String(c):null;x!=null&amp;&amp;r.length<=M.size;x=pai(x))r.unshift(x);return r};
   const raizes=()=>[...M.keys()].filter(c=>!P.has(c)),ordem=[],desce=c=>{ordem.push(c);for(const f of filhos(c))desce(f)};raizes().forEach(desce);
   return{raizes,filhos,pai,caminho,nivel:c=>caminho(c).length,tem:c=>M.has(String(c)),nome:c=>{const e=M.get(String(c));return e&amp;&amp;e.n!=null?String(e.n):''},aviso:c=>A.get(String(c))??null,x:c=>X(String(c)),ordem:()=>[...ordem],total:M.size}}
- /* pontos de cada código (o primeiro ponto vale, como o pontoDoEq da Linha 360°); a linha não é equipamento */
- function cadIdx(m){const grav=new Map(),sug=new Map();for(const p of(m&amp;&amp;Array.isArray(m.pontos)?m.pontos:[]))for(const c of eqsDe(p))if(!grav.has(c))grav.set(c,p);return{grav,sug}}
+ /* pontos de cada código (o primeiro ponto vale, como o pontoDoEq e o sugestoes da Linha 360°): grav = vínculo gravado; sug = ponto só com sugestão (sug 1).
+    A linha não é equipamento. Mapa de plataforma antiga (sem sug): tudo conta como gravado */
+ function cadIdx(m){const grav=new Map(),sug=new Map();for(const p of(m&amp;&amp;Array.isArray(m.pontos)?m.pontos:[])){const D=p.sug===1?sug:grav;for(const c of eqsDe(p))if(!D.has(c))D.set(c,p)}return{grav,sug}}
  /* onde está, a regra da Linha 360° (localDoEq e ondeEq): o ponto do código; senão o do ancestral mais próximo com ponto (herdado); senão a sugestão do
     próprio código. x 2 no caminho: a Linha 360° acha o lugar por um pai que não veio, e o celular diz sem local com semPai (o aviso), sem herdar nem sugerir */
  function cadLocal(cod,arv,idx){const c=String(cod??''),d=idx.grav.get(c);if(d)return{ponto:d,herdado:null};const tem=!!arv&amp;&amp;arv.tem(c);
@@ -66422,11 +66424,12 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  const LOC=c=>cadLocal(c,ARV,PTS);
  function cadOnde(cod){const o=LOC(cod);return o.ponto?o:null}
  const ondeCurto=c=>{const o=LOC(c);return!o.ponto&amp;&amp;o.semPai?'sem local · pai fora do cadastro enviado':cadOndeTxt(o,ARV)};
- const ondeLongo=c=>{const o=LOC(c);return!o.ponto?(o.semPai?'sem local no mapa: o pai não está no cadastro enviado':'sem local no mapa'):o.herdado?'dentro de '+nm(o.herdado)+' (Ponto '+o.ponto.n+')':'Ponto '+o.ponto.n+(o.ponto.nome?' · '+o.ponto.nome:'')};
+ const ondeLongo=c=>{const o=LOC(c);return!o.ponto?(o.semPai?'sem local no mapa: o pai não está no cadastro enviado':'sem local no mapa'):o.herdado?'dentro de '+nm(o.herdado)+' (Ponto '+o.ponto.n+')':'Ponto '+o.ponto.n+(o.ponto.nome?' · '+o.ponto.nome:'')+(o.sugerido?' · sugerido':'')};
  /* busca por código ou nome, sem acento e sem diferença de caixa, na ordem da árvore */
  const IDX=ARV?ARV.ordem().map(c=>[c,norm(c+' '+ARV.nome(c))]):[];
  const achar=(txt,so)=>{const k=norm(txt);return k?IDX.filter(([c,t])=>t.includes(k)&amp;&amp;(!so||so(c))).map(([c])=>c):[]};
- const semLocal=c=>!cadOnde(c);
+ const semLocal=c=>{const o=LOC(c);return!o.ponto||!!o.sugerido};   /* como o Sem local da Linha 360°: só o vínculo gravado conta */
+ const SUGERIDO='Vínculo sugerido: ainda não gravado na Linha 360°.';
  function cadBusca(txt){return achar(txt).slice(0,50).map(c=>({c,n:ARV.nome(c),onde:ondeCurto(c)}))}
  Object.assign(window,{cadArv,cadOnde,cadBusca});
  /* estado da tela (só em memória; o módulo não grava nada) */
@@ -66439,7 +66442,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   return`<li data-cod="${esc(c)}"><div class="lin">${F.length?`<button type="button" class="tg" data-ab="${esc(c)}" aria-expanded="${ab?'true':'false'}" aria-label="${ab?'Esconder':'Mostrar'} o que está abaixo de ${esc(c)}">${ab?'▾':'▸'}</button>`:'<span class="tg0" aria-hidden="true"></span>'}${item(c)}</div>${ab?`<ul>${F.map(no).join('')}</ul>`:''}</li>`}
  /* equipamentos por ponto do mapa; sem árvore, só os códigos; código que a árvore não tem é "fora do cadastro enviado" */
  function porPonto(){return`<div class="pts" id="cadPontos">${MAPA.pontos.map(p=>{const L=(Array.isArray(p.eqs)?p.eqs:[]).map(String).filter(c=>c!=='LINHA');
-   return`<section class="pt" data-ponto="${esc(p.id)}"><h3>${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}</h3>${L.length?`<ul>${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>'}</section>`}).join('')}</div>`}
+   return`<section class="pt" data-ponto="${esc(p.id)}"><h3>${esc('Ponto '+p.n+(p.nome?' · '+p.nome:'')+(p.sug===1?' · sugerido':''))}</h3>${p.sug===1&amp;&amp;L.length?`<p class="msg">${esc(SUGERIDO)}</p>`:''}${L.length?`<ul>${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>'}</section>`}).join('')}</div>`}
  /* AO: o texto que o leitor de tela anuncia, num #cadAo que não é recriado a cada letra */
  function lista(){const so=VISTA==='sem'?semLocal:null;AO='';
   if(Q.trim()){const R=achar(Q,so),n=R.length,em=so?' em Sem local':VISTA==='ponto'?' na árvore toda':'';
@@ -66481,7 +66484,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  function mapaAbrir(foco,pt){mapaFechar();const tok=++TOK,alvo=foco?cadOnde(foco):null,marc=alvo?alvo.ponto:null;
   const conhecido=(ARV&amp;&amp;ARV.tem(foco))||PONTO.has(foco);
   const faixa=!foco?'':!alvo?(ARV&amp;&amp;conhecido?foco+' está sem local no mapa'+(LOC(foco).semPai?': o pai não está no cadastro enviado.':'.'):'O código '+foco+' não está no mapa enviado.'):alvo.herdado?foco+' está dentro de '+alvo.herdado+(nm(alvo.herdado)!==alvo.herdado?' · '+nm(alvo.herdado):'')+' (Ponto '+alvo.ponto.n+')'
-   :foco+(nm(foco)!==foco?' · '+nm(foco):'')+' · Ponto '+alvo.ponto.n+(alvo.ponto.nome?' · '+alvo.ponto.nome:'');
+   :foco+(nm(foco)!==foco?' · '+nm(foco):'')+' · Ponto '+alvo.ponto.n+(alvo.ponto.nome?' · '+alvo.ponto.nome:'')+(alvo.sugerido?' · sugerido (vínculo ainda não gravado)':'');
   MV={foco,pt,tok};const d=document.createElement('div');d.id='cadMapa';d.className='cm';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Mapa da linha');
   d.innerHTML=`<div class="cmt"><button type="button" class="cmb" id="cadMapaX" aria-label="Fechar o mapa">✕</button><b>Mapa da linha</b><button type="button" class="cmb" id="cadMapaMenos" aria-label="Afastar" disabled>−</button><button type="button" class="cmb" id="cadMapaMais" aria-label="Aproximar" disabled>+</button></div>`
    +(faixa?`<p class="cmf" id="cadMapaFaixa">${esc(faixa)}</p>`:'')+'<div class="cmm" id="cadMapaAbre"><p>Abrindo o mapa…</p></div>';
@@ -66542,7 +66545,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  /* folha do ponto (camada do Voltar: &amp;p=<id>): os equipamentos do ponto com os nomes da árvore e Ver na árvore */
  function folha(id){const d=document.getElementById('cadMapa'),f=document.getElementById('cadFolha');if(f)f.remove();if(!MV)return;MV.pt=id;
   const p=id==null||!document.getElementById('cadMapaV')?null:MAPA.pontos.find(q=>String(q.id)===String(id));if(!p)return;const L=eqsDe(p);
-  d.insertAdjacentHTML('beforeend',`<section class="cmfo" id="cadFolha" aria-labelledby="cadFolhaT"><header><h2 id="cadFolhaT">${esc('Ponto '+p.n+(p.nome?' · '+p.nome:''))}</h2><button type="button" class="cmb" id="cadFolhaX" aria-label="Fechar a lista do ponto">✕</button></header>`
+  d.insertAdjacentHTML('beforeend',`<section class="cmfo" id="cadFolha" aria-labelledby="cadFolhaT"><header><h2 id="cadFolhaT">${esc('Ponto '+p.n+(p.nome?' · '+p.nome:'')+(p.sug===1?' · sugerido':''))}</h2><button type="button" class="cmb" id="cadFolhaX" aria-label="Fechar a lista do ponto">✕</button></header>`+(p.sug===1&amp;&amp;L.length?`<p class="msg">${esc(SUGERIDO)}</p>`:'')
    +(L.length?`<ul class="res">${L.map(c=>`<li>${!ARV||ARV.tem(c)?`<a class="it" data-cod="${esc(c)}" href="${esc(href('eq',c))}"><span class="cod">${esc(c)}</span><span class="nm">${esc(ARV?ARV.nome(c):'')}</span><span class="onde">${ARV?'Ver na árvore':'Ver a ficha'}</span></a>`:`<div class="it fora" data-cod="${esc(c)}"><span class="cod">${esc(c)}</span><span class="onde">fora do cadastro enviado</span></div>`}</li>`).join('')}</ul>`:'<p class="msg">Nenhum equipamento neste ponto.</p>')+'</section>');
   const x=document.getElementById('cadFolhaX');x.onclick=()=>history.back();x.focus()}
  const dec=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
@@ -67210,7 +67213,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
     período; as fotos ficam no celular de origem. Quem recebe junta pelo ID, sem duplicar. Nada sai do celular sozinho. */
  const lerLS=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
  /* CEL-01 (consultoria QA, 20/12/2026): o mapa da planta passa pela mesma limpeza venha do QR ou do Drive (x e y números de 0 a 100, textos cortados) */
- function mapaLimpo(o){const vb=Array.isArray(o&amp;&amp;o.vb)?o.vb.map(Number):[],pontos=(Array.isArray(o&amp;&amp;o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30),niv:Number.isInteger(+p.niv)&amp;&amp;+p.niv>=1&amp;&amp;+p.niv<=9?+p.niv:1,...mapaPol(p.pol)}));
+ function mapaLimpo(o){const vb=Array.isArray(o&amp;&amp;o.vb)?o.vb.map(Number):[],pontos=(Array.isArray(o&amp;&amp;o.pontos)?o.pontos:[]).filter(p=>p&amp;&amp;p.id!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({id:String(p.id),n:String(p.n==null?p.id:p.n).slice(0,12),nome:String(p.nome||'').slice(0,60),x:Math.max(0,Math.min(100,+p.x)),y:Math.max(0,Math.min(100,+p.y)),eqs:(Array.isArray(p.eqs)?p.eqs:[]).map(String).slice(0,30),niv:Number.isInteger(+p.niv)&amp;&amp;+p.niv>=1&amp;&amp;+p.niv<=9?+p.niv:1,...(p.sug===1?{sug:1}:{}),...mapaPol(p.pol)}));
   /* árvore (Entrega 5a): sem lista no pacote, fica sem a chave ("não chegou" é diferente de "nenhum equipamento"); x (pai fora do pacote) só 1 ou 2 */
   const txt=(v,n)=>String(v==null?'':v).slice(0,n),arv=Array.isArray(o&amp;&amp;o.arv)?o.arv.map(e=>{const c=txt(e&amp;&amp;e.c,40),p=txt(e&amp;&amp;e.p,40);return{c,n:txt(e&amp;&amp;e.n,80),...(p&amp;&amp;p!==c?{p}:{}),...(e&amp;&amp;(e.x===1||e.x===2)?{x:e.x}:{})}}).filter(e=>e.c).slice(0,2000):null;
   return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos,...(arv?{arv}:{})}}
@@ -71081,8 +71084,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.19.0",
-      "sha256": "a884b4bbc4fb9ff365f08714e531e28e858c0c80af94a08456cf90ecff049cc1",
-      "bytes": 1682258
+      "sha256": "f1719bf59e67bec50de2c4f5dc951c5ad26c8a70618f17bf9ab6ecefdf06b7a0",
+      "bytes": 1682462
     },
     {
       "id": "projetos",
@@ -71102,7 +71105,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3634390aaf996f0e1bf30440054d9258fcd8e865098dac7c4d530319080fa77c",
+  "enginesSha256": "a12b9d047d487b2e2e515fe214857d95a699b96ab9fe1602e0a442fc520a8481",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
