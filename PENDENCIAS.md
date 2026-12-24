@@ -43,7 +43,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.210 | Linha no celular: o toque logo depois de digitar vale e os números calculados mudam na hora, com Linha 2.50.0 (TOQUE-LINHA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.210.html)) | Pronta, em revisão |
 | 3.2.212 (provisório) | Produção 3.1.27: pendência das Ordens com o que esta estação tinha visto e guardada por pasta (Exportar, Descartar, Gravar nesta pasta); pasta trocada durante a gravação não leva nada para a pasta nova, nas Ordens e na Produção, e a pendência da Produção fica por base e pasta (ORD-PEND, TROCA-NA-COPIA; [checklist](homologacao/Homologacao-3.2.212.html)) | Em revisão |
 | 3.2.211 | Administração 3.0.30: alteração pendente guarda a pasta de origem (CAD-FILA-PASTA), fila de aba que caiu volta sozinha (CAD-QUEDA-20S) e Trocar pasta vê o formulário em segundo plano (TROCA-FORM-FUNDO); em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md), [checklist](homologacao/Homologacao-3.2.211.html) | Em revisão |
-| Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+| 3.2.213 (provisório) | Árvore de equipamentos, entrega 5a: Cadastro no celular (consulta da árvore, busca, onde está e mapa), com Linha 2.51.0, Linha 360° 3.19.0 e Administração 3.0.31 (EQ-ARV-05a em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)) | Pronta, em revisão |
+| Seguintes | Árvore, entregas 5b e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
@@ -115,7 +116,12 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Entrega 2 (plataforma 3.2.150, Linha 360° 3.12.0):** mapa único e por nível pronto, sem homologação (EQ-ARV-02; [checklist](homologacao/Homologacao-3.2.150.html) e [implantação](homologacao/Implantacao-3.2.150.html)). Antes de instalar, seguir o passo de filas da implantação em cada estação.
 - **Entrega 3 (plataforma 3.2.160, número provisório; Linha 360° 3.14.0):** fotos ligadas ao equipamento pronta, sem homologação (EQ-ARV-03; [checklist](homologacao/Homologacao-3.2.160.html) e [implantação](homologacao/Implantacao-3.2.160.html)).
 - **Entrega 4 (plataforma 3.2.184, Equipamentos 3.10.0, Linha 360° 3.17.0):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04; [checklist](homologacao/Homologacao-3.2.184.html)).
-- **Pendentes:** 5 (celular: cadastro de campo) e 6 (análise por área).
+- **Entrega 5a (plataforma 3.2.213, número provisório: renumere com `node scripts/renumerar-versao.mjs` antes de juntar a main; Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31):** Cadastro no celular, só consulta, pronta, sem homologação (EQ-ARV-05a; [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)). Antes de usar: Linha 2.51.0 no celular ADM e o mapa gerado de novo na Linha 360°.
+- **Pendentes:** 5b (celular: edição, proposta do ADM, fotos e aprovação) e 6 (análise por área).
+- **Limites da entrega 5a:**
+  - A busca do celular acha só o que está na árvore enviada. Código num ponto e fora da árvore aparece só em Por ponto.
+  - Arquivo editado à mão com código repetido na árvore: o menu conta as entradas e o módulo conta os códigos.
+  - Contorno de 2 vértices (dado sujo): o celular enquadra o pino, a Linha 360° enquadra a caixa dos 2 vértices.
 - **Ficou da entrega 2 (não entrou na Entrega 4):** em cada nó da árvore da Administração, o local na planta ("Ponto N" ou "sem local") e "Ver no mapa".
 - **Limites da entrega 2:**
   - Ctrl+K da plataforma não acha equipamentos da Linha 360°; use o painel Equipamentos.
