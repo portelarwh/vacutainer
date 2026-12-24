@@ -8,6 +8,7 @@
 //  D3 (juiz 3) memória cheia ao registrar as fotos fora e o aviso da devolução: as enviadas ficam com as fotos; com espaço, o próximo abrir conclui, com aviso,
 //     Baixar e Apagar;
 //  D4 (juiz 3) pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados até trocar o pai;
+//  D12b a D12e (juiz): marca de envio com hora no futuro não segura a devolução; a recusa por envio em andamento tem texto próprio; cada aba só tira a própria marca;
 //  D8 a D12, D8b, D10b (juiz 5): desfeito antes do envio, motivos do limite e do mapa, o mesmo N<k> em outra enviada, envio e devolução juntos;
 //  D5, D5a, D5b (juiz 4) devolução pela metade: Enviar e Baixar terminam antes ou recusam por falta de espaço; nada volta repetido, nem com a nova já enviada;
 //  D6 (juiz 4) o aviso das fotos fora não mostra foto que não está no celular; D7 (juiz 4) abrir sem espaço não acumula cópias de fotos;
@@ -358,6 +359,31 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       const L = await env(B), r = await rasc(B); assert.equal(L.length, 1); assert.deepEqual(L[0].prop.mudancas.novos, [], 'o envio levou a proposta de antes');
       assert.deepEqual(r.mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'N1 e N2 no rascunho novo, uma vez'); assert.equal((await chaves(B)).filter(x => x.startsWith(r.id + '/')).length, 2);
       await ctx.close(); ok('D12 sem Web Locks: durante o envio marcado, a devolução não mexe no rascunho; quando o envio termina, ela volta, sem perder nem repetir'); }
+
+    // D12b a D12d · juiz: a marca de envio (sem Web Locks)
+    { const semLocks = async () => { const ctx = await contexto(); await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true })); return ctx; };
+      const marca = (p, ms) => p.evaluate(ms => localStorage.setItem('linha.cad.envioAtivo', JSON.stringify({ id: 'x', vivo: Date.now() + ms, aba: 'outra' })), ms);
+      { const ctx = await semLocks(), p = await aba(ctx), X = '20261223-7001-27-dv27', EX = enviada(X, 2, 2);
+        await semeia(p, EX); await marca(p, 3600000); await mapa(p, comFora('mj24', { [X]: ['N1'] })); await reabre(p);
+        assert.deepEqual(await env(p), [], 'relógio errado: a marca no futuro não segura a devolução'); assert.deepEqual((await rasc(p)).mudancas.novos.map(v => v.prov), ['N1', 'N2']);
+        await ctx.close(); ok('D12b marca de envio com hora 1 h no futuro: vale como velha, a devolução termina'); }
+      { const ctx = await semLocks(), p = await aba(ctx), X = '20261223-7001-28-dv28', EX = enviada(X, 2, 2);
+        await semeia(p, EX); await mapa(p, comFora('mj25', { [X]: ['N1'] })); await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.voltou$')); await reabre(p); await inicio(p);
+        assert.deepEqual((await env(p)).map(x => x.id), [X], 'pela metade'); await p.evaluate(() => localStorage.removeItem('teste.cheioRx')); await marca(p, 0);
+        await p.click('#cadBaixar'); await status(p, /Há um envio em andamento neste celular; espere ele terminar e tente de novo\./);
+        assert.doesNotMatch(await p.locator('#cadEnvSt').innerText(), /Falta espaço/); assert.equal(await p.evaluate(() => window.__share.length), 0); assert.deepEqual((await env(p)).map(x => x.id), [X]);
+        await ctx.close(); ok('D12c recusa por envio em andamento: texto próprio, sem falar em falta de espaço'); }
+      { const ctx = await semLocks(), p = await aba(ctx);
+        await p.evaluate(() => window.VAC_CAD_RASC.pino('EQ11', 82, 62)); await inicio(p);
+        await p.evaluate(() => { window.VAC_LINHA_CAD.compartilhar = L => new Promise(r => { window.__solta = () => { window.__share.push(L.map(x => x.name)); r('Compartilhado'); }; }); });
+        await p.click('#cadBaixar'); await p.waitForFunction(() => typeof window.__solta === 'function', null, { timeout: 8000 });
+        await marca(p, 0); await p.evaluate(() => window.__solta()); await p.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 }); await p.waitForTimeout(500);
+        assert.equal(await p.evaluate(() => (JSON.parse(localStorage.getItem('linha.cad.envioAtivo') || 'null') || {}).aba), 'outra', 'a marca da outra aba fica');
+        await ctx.close(); ok('D12d o envio que termina só tira a própria marca; a da outra aba fica'); }
+      { const ctx = await semLocks(), p = await aba(ctx);
+        await p.evaluate(() => window.VAC_CAD_RASC.pino('EQ11', 82, 62)); await inicio(p); await p.click('#cadBaixar'); await p.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 }); await p.waitForTimeout(500);
+        assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.envioAtivo')), null, 'a própria marca sai');
+        await ctx.close(); ok('D12e a própria marca sai quando o envio termina'); } }
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'nenhum pedido externo');
   } finally { if (browser) await browser.close(); srv.close(); }

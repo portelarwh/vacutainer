@@ -5486,7 +5486,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  async sub(path,create=true,dir=this.dir){let d=dir;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d},
  async readFile(name,dir=this.dir){const fh=await dir.getFileHandle(name);const f=await fh.getFile();return{text:await f.text(),mod:f.lastModified,file:f}},
  /* lido ({m,s,t} do arquivo lido): escreve só se o arquivo ainda é o lido (vacEscreverSeIgual, comum/bases) e devolve 'ok' ou 'mudou' (junção com a 3.2.223) */
- async writeFile(dir,name,content,lido){const fh=await dir.getFileHandle(name,{create:true});if(lido)return vacEscreverSeIgual(fh,content,lido);const w=await fh.createWritable();await w.write(content);await w.close()},
+ async writeFile(dir,name,content,lido){const fh=await dir.getFileHandle(name,{create:true});if(lido!==undefined)return vacEscreverSeIgual(fh,content,lido);const w=await fh.createWritable();await w.write(content);await w.close()},
  async readRemote(dir=this.dir,fora=false){const r=await vacLerFirme(()=>this.readFile(PAGE.baseFile,dir));if(!r.file.size)throw vacBaseVazia(PAGE.baseFile);if(!fora)this._lido=r.text;return{data:JSON.parse(r.text),mod:r.mod}},   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  /* ADM-GRAVA-JANELA (23/12/2026): a cópia do dia fica entre a última leitura e a escrita e pode demorar na rede. Relê logo antes de gravar: se a base mudou, não grava e devolve a nova (quem chamou reaplica
     ou trata como conflito). null = gravou. `_lido` é o texto de que saiu esta gravação; leitura fora da fila de gravação (Restaurar) não o muda. nova = a base ainda não existia */
@@ -69090,7 +69090,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
     Juiz P3.1: o mapa com fora {id:[N<k>]} (fechada na plataforma sem o que o passo 1 deixou de fora) tira a enviada e põe esses N<k>, com os pinos e as
     fotos deles, de volta no rascunho (devolve); o aviso fica em linha.cad.voltou enquanto eles estiverem no rascunho. */
  const CB=window.VAC_LINHA_CAD,ehAdm=()=>{try{return!!(CB&amp;&amp;CB.ehAdm&amp;&amp;CB.ehAdm())}catch(e){return false}},ADM=!!MAPA&amp;&amp;ehAdm();
- const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou',FFK='linha.cad.fotosFora',DK='linha.cad.devolvendo',AK='linha.cad.envioAtivo';   /* AK (juiz 5): envio em andamento {id, vivo}, para a devolução esperar também sem Web Locks */   /* DK (juiz 4): ids com devolução começada e não terminada */   /* FFK (juiz 2, P2): fotos que a plataforma não guardou, mantidas aqui com aviso */   /* FK (Task 8, M4): maior número de foto por código, no dia */
+ const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou',FFK='linha.cad.fotosFora',DK='linha.cad.devolvendo',AK='linha.cad.envioAtivo',ABA=Date.now().toString(36)+Math.random().toString(36).slice(2,8);   /* AK (juiz 5): envio em andamento {id, vivo, aba}, para a devolução esperar também sem Web Locks */   /* DK (juiz 4): ids com devolução começada e não terminada */   /* FFK (juiz 2, P2): fotos que a plataforma não guardou, mantidas aqui com aviso */   /* FK (Task 8, M4): maior número de foto por código, no dia */
  const CAD_ID_RX=/^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/;   /* cópia do vacCadProp.ID_RX (comum/bases), conferida por cad-celular-editar */
  const idAdm=v=>String(v??'').replace(/[^A-Za-z0-9]/g,'').slice(0,20);   /* vacCadProp.idAdm */
  /*cad-nomefoto:inicio*/
@@ -69252,9 +69252,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* juiz 5: o envio (Drive ou Baixar) segura a mesma trava: a devolução de outra aba espera o envio terminar (e o congelar), e o envio leva a proposta de antes */
   comTrava(f){try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-cad-conciliar',f)}catch(e){}return f()},
   /* o envio na trava e marcado em AK (renovado a cada 15 s; vale 60 s, para uma aba fechada no meio não travar a devolução para sempre) */
-  comEnvio(f){return this.comTrava(async()=>{const id=String((this.ler()||{}).id||''),tick=()=>{try{localStorage.setItem(AK,JSON.stringify({id,vivo:Date.now()}))}catch(e){}};tick();const h=setInterval(tick,15000);
-   try{return await f()}finally{clearInterval(h);try{localStorage.removeItem(AK)}catch(e){}}})},
-  envioAtivo(){let a=null;try{a=JSON.parse(lsLe(AK)||'null')}catch(e){}return!!(a&amp;&amp;Date.now()-(+a.vivo||0)<60000)},
+  comEnvio(f){return this.comTrava(async()=>{const id=String((this.ler()||{}).id||''),tick=()=>{try{localStorage.setItem(AK,JSON.stringify({id,vivo:Date.now(),aba:ABA}))}catch(e){}};tick();const h=setInterval(tick,15000);
+   try{return await f()}finally{clearInterval(h);try{if((JSON.parse(lsLe(AK)||'null')||{}).aba===ABA)localStorage.removeItem(AK)}catch(e){}}   /* sem Web Locks: cada aba só tira a própria marca */})},
+  envioAtivo(){let a=null;try{a=JSON.parse(lsLe(AK)||'null')}catch(e){}if(!a)return false;const d=Date.now()-(+a.vivo||0);return d<60000&amp;&amp;d>=-60000},   /* marca mais de 60 s no futuro (relógio errado) conta como velha */
   conciliar(o){const f=()=>this.conciliar1(o);try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-cad-conciliar',f)}catch(e){}return f()},
   async conciliar1(o){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],FO=(MAPA&amp;&amp;MAPA.fora)||{},FF=(MAPA&amp;&amp;MAPA.fotosFora)||{};
    if(ADM)try{this.congelaPerdida()}catch(e){}
@@ -69285,10 +69285,11 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   async terminaDev(){if(this.devMetade().length)await this.conciliar({noEnvio:true});return this.devMetade()},
   /* juiz 5 (P3-2): por que não terminou. mapa = o mapa recebido não traz mais o que falta (saída: Descartar a proposta); limite = não cabe no rascunho
      (saída: Desfazer); espaco = o resto (memória do navegador cheia) */
-  devMotivo(id){const F=MAPA&amp;&amp;MAPA.fora;if(!(F&amp;&amp;Array.isArray(F[id])&amp;&amp;F[id].length)&amp;&amp;!this.fechada(id))return'mapa';return DEVR.get(id)==='limite'?'limite':'espaco'},
+  devMotivo(id){if(this.envioAtivo())return'envio';const F=MAPA&amp;&amp;MAPA.fora;if(!(F&amp;&amp;Array.isArray(F[id])&amp;&amp;F[id].length)&amp;&amp;!this.fechada(id))return'mapa';return DEVR.get(id)==='limite'?'limite':'espaco'},
   marcaDev(id,poe){let a=null;try{a=JSON.parse(lsLe(DK)||'[]')}catch(e){}a=Array.isArray(a)?a.filter(i=>i!==id&amp;&amp;typeof i==='string'):[];if(poe)a.push(id);
    if(!poe&amp;&amp;!a.length){localStorage.removeItem(DK);return}localStorage.setItem(DK,JSON.stringify(a))},
   faltaDev(){const d=this.devMetade();if(!d.length)return'';const id=d[0],m=this.devMotivo(id);
+   if(m==='envio')return'Há um envio em andamento neste celular; espere ele terminar e tente de novo.';
    if(m==='mapa')return'O mapa recebido não traz mais a proposta '+id+', e a devolução dela ao rascunho não terminou. Leia o mapa mais novo da plataforma, ou toque em Descartar a proposta '+id+' (o que já voltou fica no rascunho).';
    if(m==='limite')return'A devolução da proposta '+id+' não cabe no rascunho (até 50 equipamentos novos e 60 fotos). Toque em Desfazer até caber, ou em Descartar a proposta '+id+'.';
    return'Falta espaço no celular para terminar a devolução da proposta '+d.join(', ')+'; libere espaço e abra o Cadastro de novo.'},
@@ -75051,14 +75052,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.0",
-      "sha256": "da069bccd9e8aa7288a18a7a90617df4b206d7816e61fbffa5dbfb79eea334bd",
-      "bytes": 1885960
+      "sha256": "299bc8e7b3605cf8bfe88b742897f3b149e74303ed7052022e7e15e1813af3e6",
+      "bytes": 1885972
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cab4b41606553a9b0928fb0af9d3ffb191f1e9252af647db9a43e8f407b3585d",
+  "enginesSha256": "9ab2376fff252ca35aff2aa229d0fb79b370d1962fef6869defb62a599f3d45c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

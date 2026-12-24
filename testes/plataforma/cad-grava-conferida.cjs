@@ -3,7 +3,9 @@
 // do arquivo armado). Dados fictícios. Prova:
 //  G1 Administração, passo 1 pela fila do cadastro: a conferência vê a mudança ("mudou"), nada é escrito por cima e a fila é reaplicada sobre a
 //     versão da outra estação: o arquivo fica com a gravação dela e com o equipamento do passo 1;
-//  G2 Linha 360°, passo 2 (pino e fecho em cadPropostas): o mesmo na base da Linha 360°.
+//  G2 Linha 360°, passo 2 (pino e fecho em cadPropostas): o mesmo na base da Linha 360°;
+//  G3 e G4 Administração, recriar o cadastro que sumiu (G3) ou ficou com 0 byte (G4): a outra estação recria e grava no instante em que esta abre
+//     o arquivo; nada é escrito por cima e esta estação mostra o conflito.
 const assert = require('assert/strict');
 const abrirPasta = require('./pasta-ficticia.cjs');
 const { prop, receber, baseLinha, cadastro, portal, linha, passo1, cadNaLinha } = require('./cad-passo2-ajuda.cjs');
@@ -15,14 +17,34 @@ const gancho = fr => fr.evaluate(() => {
   const P = FileSystemFileHandle.prototype;
   if (!P.__cwO) { const o = P.__cwO = P.createWritable;
     P.createWritable = async function (...a) { const A = top.__arma;
-      if (A && this.name === A.nome) { top.__arma = null; const b = JSON.parse(await (await this.getFile()).text()); new Function('b', A.mexe)(b);
-        const w = await o.apply(this, []); await w.write(JSON.stringify(b)); await w.close(); top.__armaFeito = (top.__armaFeito || 0) + 1; }
+      if (A && this.name === A.nome) { top.__arma = null; let t = A.doc;   /* A.doc: o arquivo inteiro da outra estação (cadastro que sumiu ou está vazio) */
+        if (!t) { const b = JSON.parse(await (await this.getFile()).text()); new Function('b', A.mexe)(b); t = JSON.stringify(b); }
+        const w = await o.apply(this, []); await w.write(t); await w.close(); top.__armaFeito = (top.__armaFeito || 0) + 1; }
       return o.apply(this, a); }; }
   if (typeof window.vacEscreverSeIgual === 'function' && !window.__esiO) { const e = window.__esiO = window.vacEscreverSeIgual;
     window.vacEscreverSeIgual = async (...a) => { const r = await e(...a); if (r === 'mudou') top.__mudou = (top.__mudou || 0) + 1; return r; }; }
 });
 const arma = (p, nome, mexe) => p.evaluate(([nome, mexe]) => { top.__arma = { nome, mexe }; top.__mudou = 0; top.__armaFeito = 0; }, [nome, mexe]);
+const armaDoc = (p, nome, doc) => p.evaluate(([nome, doc]) => { top.__arma = { nome, doc }; top.__mudou = 0; top.__armaFeito = 0; }, [nome, doc]);
 const conta = p => p.evaluate(() => ({ feito: top.__armaFeito || 0, mudou: top.__mudou || 0, armado: !!top.__arma }));
+
+const recria = (n, zero) => abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
+  p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
+  await gancho(p); const f = await portal(p); await gancho(f);
+  const CF = 'vacutainer-cadastros.json', d = await cadastro(p); d.rev += 7; d.revId = 'r-outra-' + n; d.revBy = 'Outra Estação Fictícia'; const doc = JSON.stringify(d);
+  await f.evaluate(() => Cad.ler());
+  await p.evaluate(async ([n, zero]) => { if (!zero) return fixtureDir.removeEntry(n); const w = await (await fixtureDir.getFileHandle(n)).createWritable(); await w.close(); }, [CF, zero]);
+  await armaDoc(p, CF, doc);
+  const st = await f.evaluate(async () => { await Cad.ler(); if (!Cad.base) return 'sem cópia'; Cad.podeRecriar = () => true; await Cad.recriar(clone(Cad.base), 'recriação fictícia');
+    for (let i = 0; i < 100 && (Cad.gravando || (Cad.fila.length && Cad.status !== 'conflito')); i++) await new Promise(r => setTimeout(r, 100)); return Cad.status; });
+  const k = await conta(p);
+  assert.equal(k.feito, 1, 'a outra estação gravou no meio da recriação');
+  assert.equal(await p.evaluate(async n => (await (await fixtureDir.getFileHandle(n)).getFile()).text(), CF), doc, n + ': o cadastro da outra estação não pode ser trocado');
+  assert.ok(k.mudou >= 1, 'a conferência viu a mudança (' + JSON.stringify(k) + ')');
+  assert.equal(st, 'conflito', n + ': a recriação desta estação vira conflito');
+  assert.deepEqual(erros, [], 'sem erro de JavaScript');
+  ok(n + ' recriar com o cadastro ' + (zero ? 'de 0 byte' : 'ausente') + ': a outra estação grava no meio; a conferência vê e nada é escrito por cima');
+});
 
 abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());
@@ -55,4 +77,6 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   assert.ok(k2.mudou >= 1, 'a conferência viu a mudança (' + JSON.stringify(k2) + ')');
   ok('G2 passo 2: outra estação grava a base da Linha 360° no meio; a conferência vê, nada é escrito por cima e o pino e o fecho entram sobre a versão dela');
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
-}).catch(e => { console.error(e); process.exit(1); });
+})
+/* G3 e G4) recriar o cadastro que sumiu ou ficou com 0 byte, com outra estação recriando no instante da escrita; uma pasta nova para cada */
+  .then(() => recria('G3', false)).then(() => recria('G4', true)).catch(e => { console.error(e); process.exit(1); });
