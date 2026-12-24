@@ -130,7 +130,7 @@ test('Caixa preserva a revisão nova e QR não confirma uma edição posterior',
 test('Receptor conserva o anterior se o Drive não aceitar o PDF novo',()=>{
  const gs=fs.readFileSync('CELULAR/receptor-drive.gs','utf8');
  let lixo=false,n=1;
- const pasta={getFilesByName:()=>({hasNext:()=>n>0,next(){n--;return{setTrashed:()=>lixo=true}}}),createFile(){throw Error('quota')}};
+ const pasta={getFilesByName:()=>({hasNext:()=>n>0,next(){n--;return{isTrashed:()=>lixo,setTrashed:()=>lixo=true}}}),createFile(){throw Error('quota')}};
  const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperties:()=>({TOKEN:'teste',PASTA_ID:'teste'})})},chkReservado:()=>false,limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById(){}},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
  const r=post({postData:{contents:JSON.stringify({nome:'a.pdf',token:'teste',conteudo:'abc',b64:true})}});assert.equal(r.ok,false);assert.match(r.erro,/quota/);
  assert.equal(lixo,false);
