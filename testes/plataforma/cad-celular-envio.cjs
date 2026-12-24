@@ -1,0 +1,177 @@
+// Árvore de equipamentos · Entrega 5b · Task 7 (24/12/2026): Cadastro no celular, envio da proposta do ADM (blocos celular/cadastro e celular/linha).
+// Linha de celular-site --arquivo com a ponte de verdade (VAC_LINHA_CAD.cap/enviar/listar/compartilhar). O receptor v8 real ainda não existe: V2, V3 e V5 rodam
+// contra testes/receptor-cad-sim.cjs, o substituto de teste do contrato docs/receptor-v8-cadastro.md por cima do receptor v6 real (testes/receptor-sim.cjs),
+// e dizem isso em voz alta. Quando a v8 real chegar à main, o substituto sai e os mesmos casos rodam contra o .gs. Prova:
+//  V1 receptor v6 (GET sem cadastro): Enviar consulta o receptor de novo (bkCap(true)) e diz que precisa da versão 8, sem mandar nada a Cadastro/;
+//     sem resposta: "Não sei se o Drive aceita…"; Testar conexão do ADM mostra "Cadastro: precisa da versão 8"; Baixar ou compartilhar entrega
+//     proposta.json mais 3 JPEGs com os nomes certos num share só (Web Share simulado), a proposta passa no vacCadProp.valida e fica congelada (fim 'arquivo');
+//  V2 receptor v8: Testar conexão mostra "Cadastro: aceita (v8)"; os arquivos vão para Cadastro/<id>/ com proposta.json por último; a proposta fica congelada (fim 'drive');
+//  V3 a rede cai depois da 2ª foto: recomeça pela 3ª; se a 2ª gravou e só a resposta se perdeu, a 2ª reenviada responde ja:true, sem arquivo em dobro;
+//  V4 60 fotos: envio completo, contagem certa; celular não-ADM: nenhum botão de envio e VAC_LINHA_CAD.enviar/listar recusam;
+//  V5 outro arquivo com o mesmo nome no Drive: para e manda Baixar ou compartilhar (sem congelar); foto que chega diferente é reenviada uma vez;
+//     resposta da proposta.json perdida: o rascunho não aceita mudança até terminar o envio, e o reenvio (ja:true) congela; a 6ª enviada avisa e não corta.
+// Exclusivamente dados fictícios; sem internet (pedido externo reprova).
+const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
+const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
+const { receptorCad } = require('../receptor-cad-sim.cjs');
+const H = require('../../scripts/html.cjs').current(), BASES = H.text('comum/bases');
+const ok = m => console.log('ok ' + m);
+const CADPROP = (() => { const i = BASES.indexOf('const vacCadProp = Object.freeze({'), f = BASES.indexOf('\n});', i); assert.ok(i >= 0 && f > i, 'achar vacCadProp'); return new Function(BASES.slice(i, f + 4) + '\nreturn vacCadProp;')(); })();
+const URL_RX = 'https://script.google.com/macros/s/TESTE-CADENV/exec', GRAVA = 'grava-ficticio', LE = 'le-ficticio', PROPS = { TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' };
+const ARV = [{ c: 'EQ01', n: 'Área fictícia de envase' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }];
+const MAPA = { a: 'linha-mapa', v: 1, id: 'mk6', geradoEm: '2026-12-23T10:00:00.000Z', vb: [1000, 600], arv: ARV, pontos: [
+  { id: '9', n: '1', nome: 'Envase fictício', x: 20, y: 30, eqs: ['EQ01'], niv: 1 }, { id: '6', n: '2', nome: 'Inspeção fictícia', x: 75, y: 50, eqs: ['EQ10'], niv: 1 }] };
+const SUBST = 'roda contra o substituto testes/receptor-cad-sim.cjs (contrato docs/receptor-v8-cadastro.md): o receptor v8 real ainda não está na main';
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cad-envio-')), arq = path.join(tmp, 'Linha.html');
+  execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), '--arquivo', arq], { stdio: 'pipe' });
+  const LINHA = fs.readFileSync(arq, 'utf8'); fs.rmSync(tmp, { recursive: true, force: true });
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(LINHA); });
+  let browser; const erros = [], externos = [];
+  /* S: o receptor da vez e o que passou pela rede (GETs, pedidos e respostas); semGet = o GET não responde; mexe = altera um pedido antes de chegar */
+  const S = { R: null, gets: 0, semGet: false, resps: [], mexe: null };
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
+    const base = 'http://127.0.0.1:' + srv.address().port + '/Linha.html';
+    const linha = async ({ adm = true, ls = {} } = {}) => {
+      const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { if (r.request().url().startsWith(URL_RX)) return r.fallback(); externos.push(r.request().url()); return r.abort(); });
+      await ctx.route(URL_RX + '*', r => { const q = r.request(); let j;
+        try { if (q.method() === 'GET') { S.gets++; if (S.semGet) return r.abort('failed'); j = S.R.get(); }
+          else { let o = JSON.parse(q.postData()); if (S.mexe) o = S.mexe(o) || o; j = S.R.post(o); S.resps.push({ acao: o.acao, nome: o.nome, j }); } }
+        catch (e) { return r.abort('failed'); }
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
+      await ctx.addInitScript(([u, adm, m, ls]) => {
+        window.__share = []; navigator.canShare = () => true;
+        navigator.share = async d => { const L = []; for (const f of d.files) { const u8 = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of u8) s += String.fromCharCode(x); L.push({ nome: f.name, tipo: f.type, b64: btoa(s) }); } window.__share.push(L); };
+        if (localStorage.getItem('teste.ini')) return; localStorage.setItem('teste.ini', '1'); localStorage.setItem('linha.instalado', '1');
+        localStorage.setItem('linha.backup', JSON.stringify({ url: u.url, token: u.grava, auto: false, arq: true }));
+        if (adm) { localStorage.setItem('linha.gestao.adm', '1'); localStorage.setItem('linha.gestao.admId', '7001'); }
+        localStorage.setItem('linha.meta', JSON.stringify({ linha: 'Linha Fictícia', geradoEm: '2026-12-14T00:00:00Z', adms: ['7001'] }));
+        localStorage.setItem('linha.mapa', JSON.stringify(m)); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, [{ url: URL_RX, grava: GRAVA }, adm, MAPA, ls]);
+      const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+      await p.goto(base); await p.waitForFunction(() => window.VAC_LINHA_CAD && window.VAC_LINHA_QR); return { ctx, p }; };
+    const menu = async p => { await p.locator('.mods2').waitFor({ state: 'attached', timeout: 8000 }); if (await p.locator('#bkDepois').count()) await p.click('#bkDepois'); };
+    const abreCad = async p => { await menu(p); await p.click('[data-m="cad"]'); await p.locator('#cadCab').waitFor({ timeout: 8000 }); await p.evaluate(() => window.VAC_CAD_RASC.pronto); };
+    const testar = async p => { await menu(p); await p.click('#dados'); await p.click('#bkCfg'); await p.waitForSelector('#bkTesta'); await p.click('#bkTesta');
+      await p.waitForFunction(() => /Pontos do mapa/.test(document.querySelector('#bkMsg').textContent)); return p.locator('#bkMsg').innerText(); };
+    const rasc = p => p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.rascunho') || 'null'));
+    const enviadas = p => p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]'));
+    /* rascunho com uma posição, N1 e n fotos (EQ10 e N1), cada uma um JPEG de verdade com sha256 e bytes do arquivo */
+    const monta = (p, n, cor = '#3a6') => p.evaluate(async ([n, cor]) => { const RV = window.VAC_CAD_RASC; RV.mover('6', 70, 55); const nk = RV.novo('Esteira nova fictícia', 'EQ10'), id = RV.ler().id;
+      for (let i = 1; i <= n; i++) { const c = document.createElement('canvas'); c.width = 48; c.height = 36; const g = c.getContext('2d'); g.fillStyle = cor; g.fillRect(0, 0, 48, 36); g.fillStyle = '#fff'; g.fillText(String(i), 4, 20);
+        const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8)), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');
+        const eq = i % 3 === 0 ? nk : 'EQ10', nome = (eq === nk ? nk + '_Esteira-nova-ficticia' : 'EQ10_Area-Trayloader') + '_20261224_' + String(i).padStart(2, '0') + '.jpg';
+        await RV.idb.poe(id, nome, b); RV.foto({ nome, eq, w: 48, h: 36, bytes: b.size, sha256: h, marcas: [], em: new Date().toISOString() }); }
+      return RV.ler(); }, [n, cor]);
+    const paraInicio = async p => { await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.locator('#cadCod').waitFor(); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor(); };
+    const status = p => p.locator('#cadEnvSt').innerText();
+    const espera = (p, re, t = 30000) => p.waitForFunction(s => new RegExp(s).test((document.querySelector('#cadEnvSt') || {}).textContent || ''), re.source, { timeout: t });
+    const enviar = async (p, re, t) => { await p.locator('#cadEnviar:not([disabled])').waitFor(); await p.click('#cadEnviar'); await espera(p, re, t); return status(p); };
+    const pasta = id => { const P = S.R.pasta('Cadastro/' + id); return P ? P.arquivos.filter(a => !a.lixo).map(a => a.nome) : []; };
+    const fotosPedidas = (de = 0) => S.resps.slice(de).filter(x => x.acao === 'cadEnviar').map(x => x.nome);
+
+    // V1 · receptor v6
+    { S.R = receptorCad(PROPS, { sem: ['cadastro'] }); S.resps = []; const { ctx, p } = await linha();
+      assert.match(await testar(p), /⚠ Cadastro: precisa da versão 8/, 'Testar conexão do ADM: precisa da versão 8');
+      await p.reload(); await abreCad(p); const r = await monta(p, 3); await paraInicio(p);
+      const g0 = S.gets; const m = await enviar(p, /precisa da versão 8/);
+      assert.equal(m, 'O receptor do Drive ainda não aceita o Cadastro (precisa da versão 8). Use Baixar ou compartilhar.');
+      assert.ok(S.gets - g0 >= 1, 'com cad:false, o Enviar consulta o receptor de novo (bkCap(true))');
+      assert.deepEqual(S.resps.filter(x => x.acao === 'cadEnviar' || /Cadastro/.test(JSON.stringify(x))), [], 'nada vai a Cadastro/'); assert.equal(S.R.pasta('Cadastro'), null);
+      await p.evaluate(() => localStorage.removeItem('linha.bk.cap')); S.semGet = true;
+      assert.equal(await enviar(p, /Não sei se o Drive aceita/), 'Não sei se o Drive aceita: sem resposta do receptor.'); S.semGet = false;
+      assert.deepEqual(await rasc(p), r, 'o rascunho fica');
+      await p.click('#cadBaixar'); await espera(p, /compartilhad/); const sh = await p.evaluate(() => window.__share);
+      assert.equal(sh.length, 1, 'um share só'); const nomes = sh[0].map(f => f.nome);
+      assert.deepEqual(nomes, ['proposta.json', ...r.mudancas.fotos.map(f => f.nome)], 'proposta.json mais as 3 fotos, com os nomes da pasta do Drive');
+      assert.deepEqual(nomes.slice(1), ['EQ10_Area-Trayloader_20261224_01.jpg', 'EQ10_Area-Trayloader_20261224_02.jpg', 'N1_Esteira-nova-ficticia_20261224_03.jpg']);
+      const P = JSON.parse(Buffer.from(sh[0][0].b64, 'base64').toString('utf8')); assert.doesNotThrow(() => CADPROP.valida(P), 'a proposta baixada passa no vacCadProp.valida'); assert.equal(sh[0][0].tipo, 'application/json');
+      for (const f of sh[0].slice(1)) { const b = Buffer.from(f.b64, 'base64'), m1 = P.mudancas.fotos.find(x => x.nome === f.nome); assert.equal(f.tipo, 'image/jpeg'); assert.equal(sha(b), m1.sha256); assert.equal(b.length, m1.bytes); }
+      assert.equal(await rasc(p), null, 'congelada'); const E = await enviadas(p); assert.equal(E.length, 1); assert.equal(E[0].fim, 'arquivo'); assert.deepEqual(E[0].prop, P, 'a enviada é a proposta baixada');
+      assert.match(await p.locator('#cadEnviadas').innerText(), new RegExp(P.id + '[\\s\\S]*aguardando aprovação'), 'a tela foi redesenhada');
+      await ctx.close(); ok('V1 receptor v6: o Drive explica que precisa do v8 (e sem resposta, "Não sei se o Drive aceita"); Baixar ou compartilhar entrega proposta.json + 3 JPEGs e congela'); }
+
+    // V2 · receptor v8 (substituto)
+    console.log('V2 ' + SUBST);
+    { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha();
+      assert.match(await testar(p), /✅ Cadastro: aceita \(v8\)/, 'Testar conexão do ADM: aceita (v8)');
+      await p.reload(); await abreCad(p); const r = await monta(p, 3); await paraInicio(p);
+      const m = await enviar(p, /Enviado ao Drive/); assert.match(m, /3 fotos/);
+      const N = pasta(r.id); assert.deepEqual(N, [...r.mudancas.fotos.map(f => f.nome), 'proposta.json'], 'Cadastro/<id>/ com proposta.json por último');
+      assert.deepEqual(fotosPedidas(), N, 'um pedido por arquivo, proposta.json por último');
+      const P = S.R.json('Cadastro/' + r.id + '/proposta.json'); assert.doesNotThrow(() => CADPROP.valida(P));
+      for (const f of P.mudancas.fotos) { const b = S.R.bytes('Cadastro/' + r.id + '/' + f.nome); assert.equal(sha(b), f.sha256); assert.equal(b.length, f.bytes); }
+      assert.equal(await rasc(p), null, 'congelada'); const E = await enviadas(p); assert.equal(E.length, 1); assert.equal(E[0].fim, 'drive'); assert.deepEqual(E[0].prop, P);
+      assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.envios')), '1'); assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.enviando')), null);
+      await ctx.close(); ok('V2 receptor v8 (substituto): Cadastro/<id>/ com as fotos e proposta.json por último; a proposta fica congelada'); }
+
+    // V3 · a rede cai
+    console.log('V3 ' + SUBST);
+    { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha(); await abreCad(p);
+      /* a) cai antes da 3ª foto (listar, 1ª e 2ª passam): recomeça pela 3ª */
+      let r = await monta(p, 3); await paraInicio(p);
+      S.R.cair({ apos: 3 }); assert.match(await enviar(p, /Não enviou/), /^Não enviou, tente de novo\./);
+      assert.deepEqual(await rasc(p), r, 'o rascunho fica, sem congelar'); assert.deepEqual(pasta(r.id), r.mudancas.fotos.slice(0, 2).map(f => f.nome));
+      assert.deepEqual((await p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.enviando')))).feitos, r.mudancas.fotos.slice(0, 2).map(f => f.nome), 'enviando.feitos guarda as aceitas');
+      S.R.voltar(); let de = S.resps.length; assert.match(await enviar(p, /Enviado ao Drive/), /3 fotos/);
+      assert.deepEqual(fotosPedidas(de), [r.mudancas.fotos[2].nome, 'proposta.json'], 'recomeça pela 3ª');
+      assert.deepEqual(pasta(r.id), [...r.mudancas.fotos.map(f => f.nome), 'proposta.json']); assert.equal(await rasc(p), null);
+      /* b) a 2ª gravou e a resposta se perdeu: a 2ª reenviada responde ja:true, sem arquivo em dobro */
+      r = await monta(p, 3, '#a36'); await paraInicio(p);
+      S.R.cair({ apos: 2, depois: true }); assert.match(await enviar(p, /Não enviou/), /^Não enviou, tente de novo\./);
+      assert.deepEqual(pasta(r.id), r.mudancas.fotos.slice(0, 2).map(f => f.nome), 'a 2ª chegou ao Drive');
+      S.R.voltar(); de = S.resps.length; assert.match(await enviar(p, /Enviado ao Drive/), /3 fotos/);
+      assert.deepEqual(fotosPedidas(de), [...r.mudancas.fotos.slice(1).map(f => f.nome), 'proposta.json']);
+      assert.equal(S.resps.slice(de).find(x => x.nome === r.mudancas.fotos[1].nome).j.ja, true, 'a 2ª reenviada responde ja:true');
+      assert.deepEqual(pasta(r.id), [...r.mudancas.fotos.map(f => f.nome), 'proposta.json'], 'sem arquivo em dobro');
+      assert.equal((await enviadas(p)).length, 2); await ctx.close();
+      ok('V3 rede cai depois da 2ª foto: recomeça pela 3ª; a 2ª que gravou sem resposta volta com ja:true, sem arquivo em dobro'); }
+
+    // V4 · 60 fotos e celular não-ADM
+    { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha(); await abreCad(p);
+      const r = await monta(p, 60); assert.equal(r.mudancas.fotos.length, 60); await paraInicio(p);
+      assert.match(await enviar(p, /Enviado ao Drive/, 120000), /60 fotos/);
+      const N = pasta(r.id); assert.equal(N.length, 61); assert.equal(N.at(-1), 'proposta.json'); assert.equal(new Set(N).size, 61);
+      assert.equal(S.R.json('Cadastro/' + r.id + '/proposta.json').mudancas.fotos.length, 60); assert.equal((await enviadas(p))[0].nomes.length, 60);
+      await ctx.close();
+      S.resps = []; const B = await linha({ adm: false }); await abreCad(B.p);
+      assert.equal(await B.p.locator('#cadEnviar, #cadBaixar, #cadRasc, #cadFoto').count(), 0, 'celular não-ADM: nenhum botão de envio');
+      const x = await B.p.evaluate(async () => [await VAC_LINHA_CAD.enviar('20261224-7001-1-abcd', 'proposta.json', '{}', false), await VAC_LINHA_CAD.listar('20261224-7001-1-abcd')]);
+      for (const y of x) assert.deepEqual(y, { ok: false, erro: 'Só o celular ADM envia o cadastro.' });
+      assert.deepEqual(S.resps, [], 'nada sai do celular não-ADM'); await B.ctx.close();
+      ok('V4 60 fotos: envio completo (61 arquivos, proposta.json por último); celular não-ADM: sem botão e VAC_LINHA_CAD.enviar/listar recusam'); }
+
+    // V5 · outro conteúdo, foto que chega diferente, resposta da proposta perdida, 6ª enviada
+    console.log('V5 ' + SUBST);
+    { S.R = receptorCad(PROPS); S.resps = [];
+      const velhas = Array.from({ length: 5 }, (_, i) => ({ id: '20261220-7001-' + (i + 1) + '-aaa' + i, em: '2026-12-20T10:00:00.000Z', nomes: [], fim: 'drive',
+        prop: { a: 'linha-cadastro-proposta', v: 1, id: '20261220-7001-' + (i + 1) + '-aaa' + i, baseMapa: 'mk6', geradoEm: '2026-12-20T10:00:00.000Z', porId: '7001', mudancas: { posicoes: [{ ponto: '9', de: { x: 20, y: 30 }, para: { x: 21, y: 31 } }], novos: [], fotos: [] } } }));
+      const { ctx, p } = await linha({ ls: { 'linha.cad.enviadas': velhas, 'linha.cad.envios': '5' } }); await abreCad(p);
+      let r = await monta(p, 2); await paraInicio(p);
+      S.R.criar('Cadastro/' + r.id + '/' + r.mudancas.fotos[0].nome, Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]));
+      assert.equal(await enviar(p, /Já há outro arquivo/), 'Já há outro arquivo com esse nome no Drive. Use Baixar ou compartilhar.');
+      assert.deepEqual(await rasc(p), r, 'não congela'); assert.equal((await enviadas(p)).length, 5);
+      /* foto que chega diferente: o 1º pedido dessa foto vai com o conteúdo trocado; o celular reenvia uma vez */
+      S.R = receptorCad(PROPS); let trocou = 0;   /* outro Drive, sem o arquivo plantado */
+      S.mexe = o => { if (o.acao === 'cadEnviar' && o.nome === r.mudancas.fotos[1].nome && !trocou++) return { ...o, sha256: 'f'.repeat(64) }; };
+      const de = S.resps.length;
+      /* resposta da proposta.json perdida: listar, 1ª, 2ª (não confere), 2ª de novo e a proposta, que grava sem resposta */
+      S.R.cair({ apos: 4, depois: true }); assert.match(await enviar(p, /Não enviou/), /^Não enviou, tente de novo\./); S.mexe = null;
+      assert.deepEqual(S.R.pedidos.filter(o => o.acao === 'cadEnviar').map(o => o.nome), [r.mudancas.fotos[0].nome, r.mudancas.fotos[1].nome, r.mudancas.fotos[1].nome, 'proposta.json'], 'a foto que chegou diferente foi reenviada uma vez');
+      assert.equal(S.resps.slice(de).filter(x => x.j && x.j.erro === 'cadastro: foto não confere').length, 1);
+      assert.deepEqual(pasta(r.id), [...r.mudancas.fotos.map(f => f.nome), 'proposta.json'], 'a proposta gravou no Drive');
+      assert.ok(await rasc(p), 'sem resposta, não congela'); assert.match((await p.evaluate(() => { try { window.VAC_CAD_RASC.mover('9', 50, 50); return ''; } catch (e) { return e.message; } })), /pode já ter chegado ao Drive/, 'o rascunho não aceita mudança até terminar o envio');
+      assert.match(await p.locator('#cadPend').innerText(), /pode já ter chegado ao Drive/);
+      S.R.voltar(); const de2 = S.resps.length; assert.match(await enviar(p, /Já recebido no Drive|Enviado ao Drive/), /2 fotos/);
+      assert.deepEqual(fotosPedidas(de2), ['proposta.json'], 'a pasta já tem a proposta: vai direto a ela'); assert.equal(S.resps.at(-1).j.ja, true);
+      assert.equal(await rasc(p), null, 'congelada depois do ja:true'); const E = await enviadas(p); assert.equal(E.length, 6, 'a 6ª não corta nenhuma');
+      assert.match(await p.locator('#cadRasc').innerText(), /Mais de 5 propostas aguardando aprovação/, 'a 6ª avisa');
+      await p.evaluate(() => window.VAC_CAD_RASC.mover('9', 40, 40)); r = await rasc(p); assert.notEqual(r.id, E.at(-1).id, 'depois de congelar, a edição abre outro rascunho');
+      await ctx.close(); ok('V5 outro arquivo com o mesmo nome para; foto diferente é reenviada uma vez; resposta da proposta perdida trava a edição até o ja:true; a 6ª enviada avisa'); }
+    assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
+  } finally { if (browser) await browser.close(); srv.close(); }
+  assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
+  console.log('ok cad-celular-envio');
+})().catch(e => { console.error(e.message ? e.message.slice(0, 5000) : e); process.exit(1); });
