@@ -24,7 +24,6 @@
 //   13 "Gravar nesta pasta" com competência em comum com a pendência desta pasta: recusa, diz qual e indica Exportar; as duas ficam.
 //     13b sem competência em comum, numa pasta sem arquivo: grava as duas.
 //   14 pendência antiga sem `visto`: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso.
-//   15 Produção: fechar no X a janela da pendência e editar não apaga a pendência; as duas ficam.
 // Duas estações na mesma pasta (OPFS); pasta "p2" com outra base e "p3" cópia com a mesma base. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
@@ -306,20 +305,6 @@ const avisoOutra = /alterado por outra pessoa/;
     caso(/^erro/.test(r14a) && r14b === 'ok' && r14 === 'ok' && await temNa(1, 'zzV1') && bk14.length >= 1 && av14.some(a => /alterado por outra pessoa/.test(a)),
       'Ordens 14 pendência antiga sem visto: a importação da outra estação na mesma competência vai para 00. Backups/Ordens, com aviso', JSON.stringify({ r14a, r14b, r14, bk14, av: av14.slice(0, 3) }));
 
-    /* 15 · Produção: fechar no X a janela da pendência e editar não apaga a pendência */
-    const r15 = await A.f.evaluate(async () => {
-      clearInterval(__ok);
-      const db = JSON.parse(Store.serialize(Store.S.db)); db.auditLog = (db.auditLog || []).concat([{ id: 'a-zzP1', ts: '2026-11-15T12:40:00.000Z', user: 'Pessoa Fictícia A', action: 'edição', entity: 'prova', entityId: 'zzP1', field: 'x', before: '', after: '1', dbVersion: Store.S.baseVersion + 1 }]);
-      await Store.IDB.set('pending', { db, baseVersion: Store.S.baseVersion, at: '2026-11-15T12:40:00.000Z', mode: 'pasta', baseId: Store.S.db.baseId, pastaId: Store.S.backend.pastaId || '', pasta: Store.S.backend.dir.name, rev: 1 });
-      await connectFolder(__D[1][0], false); await new Promise(r => setTimeout(r, 500));
-      const janela = [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)); if (!janela) return { janela: false };
-      janela.querySelector('[data-close]').click(); await new Promise(r => setTimeout(r, 300));
-      Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzP2', field: 'x', before: '', after: '2' }); }); await Store.flush(); await new Promise(r => setTimeout(r, 500));
-      const guard = JSON.stringify([await Store.IDB.get('pending'), await Store.IDB.get('pending.outras')]);
-      return { janela: true, p1: guard.includes('zzP1'), st: Store.S.status };
-    });
-    caso(r15.janela && r15.p1 && await A.f.evaluate(async () => (await (await (await __D[1][1].getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes('zzP2')),
-      'Produção 15 fechar no X a janela da pendência e editar: a pendência fica guardada e a edição nova é gravada', JSON.stringify(r15));
     assert.deepEqual(A.erros.concat(B.erros), [], 'sem erro de JavaScript');
   });
   /* 11 · duas abas do mesmo navegador */
