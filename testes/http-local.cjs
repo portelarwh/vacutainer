@@ -27,7 +27,7 @@ chromium.launch=async(options={})=>{
   };return page;
  };
  const newContext=browser.newContext.bind(browser),close=browser.close.bind(browser);
- browser.newContext=async opts=>{const ctx=await newContext(opts),newPage=ctx.newPage.bind(ctx);ctx.newPage=async()=>wrap(await newPage());await semInternet(ctx);return ctx;};
+ browser.newContext=async opts=>{const ctx=await newContext(opts),newPage=ctx.newPage.bind(ctx);await require('./ler-arquivo.cjs').instalar(ctx);ctx.newPage=async()=>wrap(await newPage());await semInternet(ctx);return ctx;};
  browser.newPage=async opts=>(await browser.newContext(opts)).newPage();
  browser.close=async()=>{try{await close();}finally{srv.close();}};
  return browser;
