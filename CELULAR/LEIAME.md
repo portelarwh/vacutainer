@@ -98,9 +98,10 @@ Precisa do receptor 8 publicado, do cadastro novo e do Linha aberto pela **pági
 
 - **Ligar e desligar:** Dados e envio › **Ativar avisos** ou **Desativar**. O app também oferece uma vez, na lista do que falta fechar ou no primeiro checklist recebido. Quando não dá, a tela diz o motivo e o que fazer.
 - **iPhone:** iOS 16.4 ou mais novo, com o Linha na Tela de Início.
-- **Uma pessoa por celular:** trocar quem usa o celular leva a inscrição para ela. Sem rede na hora da troca, os avisos param e voltam quando o Drive responder. Sem pessoa, ou com perfil sem Manutenção, Checklist e Gestão, a inscrição sai.
-- **Não repete:** com o app na tela, só a faixa avisa. Fechado, sai a notificação. O que foi visto num lado não volta com som no outro. A regra completa está no comentário de `contratoPush` (`celular/linha`).
+- **Uma pessoa por celular:** trocar quem usa o celular leva a inscrição para ela. Os avisos da pessoa anterior saem da bandeja na troca, e o toque num aviso dela só abre o Linha. Sem rede na hora da troca, os avisos param e voltam quando o Drive responder. Sem pessoa, ou com perfil sem Manutenção, Checklist e Gestão, a inscrição sai.
+- **Não repete:** com o app na tela, só a faixa avisa. Fechado, sai a notificação. O que foi visto num lado não volta com som no outro. Vários avisos de uma vez tocam um som só, e "Há novidade no Linha." sai da bandeja ao abrir o app ou quando chega o aviso certo. A regra completa está no comentário de `contratoPush` (`celular/linha`).
 - **Toque:** abre a lista do que falta ou o checklist do aviso. Se o app já está aberto, aparece a faixa com o botão, sem trocar a tela de quem está digitando.
+- **Perfil sem o módulo:** quem está na lista de um evento, mas tem perfil sem o módulo dele no celular (Checklist, ou Indicadores no turno fechado e no de 12 h), não entra na lista publicada, e a Administração mostra quantos ficaram de fora. Vale depois de enviar o cadastro de novo. Quem foi escolhido num checklist sem ter o módulo recebe só o aviso geral, sem som.
 - **Sem ativar:** o app mostra os avisos do checklist por dentro, conferindo o Drive no máximo de 10 em 10 min. Turno fechado, atendimento aberto há mais de 12 h e versão nova só chegam a quem ativou.
 - **Celular ADM:** publica a configuração dos avisos junto do cadastro do checklist. Se Dados e envio disser que o cadastro é de uma plataforma antiga, receba o cadastro novo.
 
