@@ -48,6 +48,7 @@
  *  - tudo fica em Checklist/ (o TOKEN_LEITURA não lê): turno/<id>.json, turno/indice.json, turno/<id>/ (fotos), cadastro.json e
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
+ *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
@@ -91,7 +92,7 @@ function doPost(e) {
     if (it && it.apagado) {
       if (!nome) return saida({ ok: false, erro: 'vazio' });
       trava.waitLock(20000);
-      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = pa.getFilesByName(nome);
+      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = vivos(pa.getFilesByName(nome));
       while (fa.hasNext()) fa.next().setTrashed(true);
       equipeApagar(raizA, it);
       return saida({ ok: true, nome: nome, v: VERSAO });
@@ -114,14 +115,14 @@ function doPost(e) {
       if (String(d.conteudo).length > MAX_BYTES * 1.4) return saida({ ok: false, erro: 'grande' });
       const tipo = String(d.tipo || 'application/pdf');
       const blob = Utilities.newBlob(Utilities.base64Decode(d.conteudo), tipo, nome);
-      const it = pasta.getFilesByName(nome);
+      const it = vivos(pasta.getFilesByName(nome));
       const anteriores = [];
       while (it.hasNext()) anteriores.push(it.next());
       const novo = pasta.createFile(blob);
       if (!novo || novo.getSize() !== blob.getBytes().length) throw new Error('PDF sem confirmação de tamanho');
       anteriores.forEach(function (f) { f.setTrashed(true); });
     } else {                                                // texto (JSON do backup e das ordens)
-      const it = pasta.getFilesByName(nome);
+      const it = vivos(pasta.getFilesByName(nome));
       if (it.hasNext()) it.next().setContent(d.conteudo);
       else pasta.createFile(nome, d.conteudo, String(d.tipo || 'application/json'));
     }
@@ -132,6 +133,15 @@ function doPost(e) {
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
+}
+
+/* Toda busca do Drive passa por aqui: o Google não garante que ela pule a lixeira, e o que está lá não vale para ler, listar nem gravar.
+   A busca desce sempre da pasta do receptor, então pular a pasta apagada basta para o que está dentro dela. Se isTrashed() falhar, o erro
+   sobe e o pedido falha: nunca vira "não existe". */
+function vivos(busca) {
+  let x = null;
+  const tem = function () { while (!x && busca.hasNext()) { const y = busca.next(); if (!y.isTrashed()) x = y; } return !!x; };
+  return { hasNext: tem, next: function () { tem(); const y = x; x = null; return y; } };
 }
 
 // v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
@@ -201,18 +211,18 @@ function partes(sub) {
 function ler(raiz, d) {
   let pasta = raiz;
   for (const nome of partes(d.sub)) {
-    const it = pasta.getFoldersByName(nome);
+    const it = vivos(pasta.getFoldersByName(nome));
     if (!it.hasNext()) return d.acao === 'listar' ? { ok: true, arquivos: [], v: VERSAO } : { ok: false, erro: 'ausente' };
     pasta = it.next();
   }
   if (d.acao === 'listar') {
-    const it = pasta.getFiles(), arquivos = [];
+    const it = vivos(pasta.getFiles()), arquivos = [];
     while (it.hasNext()) { const f = it.next(); arquivos.push({ nome: f.getName(), em: f.getLastUpdated().toISOString() }); }
     return { ok: true, arquivos: arquivos, v: VERSAO };
   }
   const bruto = String(d.nome || '');
   if (!bruto || /[\/]/.test(bruto) || bruto.indexOf('..') >= 0 || limpa(bruto, 120, true) !== bruto) return { ok: false, erro: 'nome' };
-  const it = pasta.getFilesByName(bruto);
+  const it = vivos(pasta.getFilesByName(bruto));
   if (!it.hasNext()) return { ok: false, erro: 'ausente' };
   const blob = it.next().getBlob();
   if (d.b64 === true) {                                   // v5: arquivo binário (PDF) em base64
@@ -235,13 +245,13 @@ function itemOk(i) {
 }
 
 function lerJson(pasta, nome) {
-  const it = pasta.getFilesByName(nome);
+  const it = vivos(pasta.getFilesByName(nome));
   if (!it.hasNext()) return null;
   try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (x) { return null; }
 }
 
 function gravaJson(pasta, nome, o) {
-  const it = pasta.getFilesByName(nome), s = JSON.stringify(o);
+  const it = vivos(pasta.getFilesByName(nome)), s = JSON.stringify(o);
   if (it.hasNext()) it.next().setContent(s); else pasta.createFile(nome, s, 'application/json');
 }
 
@@ -307,7 +317,7 @@ function equipeApagar(raiz, it) {
 function subpasta(raiz, sub) {
   let pasta = raiz;
   partes(sub).forEach(function (nome) {
-    const it = pasta.getFoldersByName(nome);
+    const it = vivos(pasta.getFoldersByName(nome));
     pasta = it.hasNext() ? it.next() : pasta.createFolder(nome);
   });
   return pasta;
@@ -373,7 +383,7 @@ function chkCache(op, k, v) {
 function chkPasta(c, turno, criar) {
   let p = c.raiz;
   for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
-    const it = p.getFoldersByName(nome);
+    const it = vivos(p.getFoldersByName(nome));
     if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
   }
   return p;
@@ -381,7 +391,7 @@ function chkPasta(c, turno, criar) {
 
 // { doc } | { erro: 'ausente' } | { erro: 'ilegivel' }; serve = confere se o conteúdo é mesmo o esperado
 function chkAbre(pasta, nome, serve) {
-  const it = pasta ? pasta.getFilesByName(nome) : null;
+  const it = pasta ? vivos(pasta.getFilesByName(nome)) : null;
   if (!it || !it.hasNext()) return { erro: 'ausente' };
   const s = it.next().getBlob().getDataAsString();
   let o = null;
@@ -413,7 +423,7 @@ function chkIndice(c, pasta, conferir) {
   const ids = [];
   if (r.doc) String(chkCache('get', 'chk:sujo') || '').split('|').filter(chkId).forEach(function (id) { ids.push(id); });
   if (!r.doc || conferir) {
-    const it = pasta.getFiles(), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
+    const it = vivos(pasta.getFiles()), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
     while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim) ids.push(id); }
   }
   ids.forEach(function (id) {
@@ -579,8 +589,8 @@ function chkFoto(c) {
   if (!chkId(id)) return chkNao('invalido', { campo: 'id' });
   if (typeof p.fotoId !== 'string' || !CHK_COD.test(p.fotoId)) return chkNao('invalido', { campo: 'fotoId' });
   const acha = function (turno) {
-    const dir = turno ? turno.getFoldersByName(id) : null, pasta = dir && dir.hasNext() ? dir.next() : null;
-    for (const f of pasta ? CHK_FOTOS : []) { const it = pasta.getFilesByName(p.fotoId + f.ext); if (it.hasNext()) return { pasta: pasta, arq: it.next(), tipo: f.tipo }; }
+    const dir = turno ? vivos(turno.getFoldersByName(id)) : null, pasta = dir && dir.hasNext() ? dir.next() : null;
+    for (const f of pasta ? CHK_FOTOS : []) { const it = vivos(pasta.getFilesByName(p.fotoId + f.ext)); if (it.hasNext()) return { pasta: pasta, arq: it.next(), tipo: f.tipo }; }
     return { pasta: pasta };
   };
   if (p.ler === true) {
@@ -597,7 +607,7 @@ function chkFoto(c) {
   if (bytes.length > CHK_MAX_FOTO) return chkNao('grande');
   chkTrava(c);
   const turno = chkPasta(c, true);
-  if (!turno || !turno.getFilesByName(id + '.json').hasNext()) return chkNao('ausente', { id: id });
+  if (!turno || !vivos(turno.getFilesByName(id + '.json')).hasNext()) return chkNao('ausente', { id: id });
   const f = acha(turno);
   if (f.arq) return f.arq.getSize() === bytes.length ? { id: id, fotoId: p.fotoId, nome: f.arq.getName(), repetido: true } : chkNao('conflito', { id: id, fotoId: p.fotoId });
   const nome = p.fotoId + img.ext, novo = (f.pasta || turno.createFolder(id)).createFile(Utilities.newBlob(bytes, img.tipo, nome));

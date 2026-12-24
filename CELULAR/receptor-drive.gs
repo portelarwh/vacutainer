@@ -48,6 +48,7 @@
  *  - tudo fica em Checklist/ (o TOKEN_LEITURA não lê): turno/<id>.json, turno/indice.json, turno/<id>/ (fotos), cadastro.json e
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
+ *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação.
  *
  * Versão 8 (24/12/2026 · Cadastro de campo e avisos):
  *  - ação cadEnviar, só com o TOKEN, um arquivo por pedido: { token, acao, id, nome, conteudo, b64, tipo, sha256 }. As fotos (JPEG até 8 MB) e,
@@ -108,7 +109,7 @@ function doPost(e) {
     if (it && it.apagado) {
       if (!nome) return saida({ ok: false, erro: 'vazio' });
       trava.waitLock(20000);
-      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = pa.getFilesByName(nome);
+      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = vivos(pa.getFilesByName(nome));
       while (fa.hasNext()) fa.next().setTrashed(true);
       equipeApagar(raizA, it);
       return saida({ ok: true, nome: nome, v: VERSAO });
@@ -131,14 +132,14 @@ function doPost(e) {
       if (String(d.conteudo).length > MAX_BYTES * 1.4) return saida({ ok: false, erro: 'grande' });
       const tipo = String(d.tipo || 'application/pdf');
       const blob = Utilities.newBlob(Utilities.base64Decode(d.conteudo), tipo, nome);
-      const it = pasta.getFilesByName(nome);
+      const it = vivos(pasta.getFilesByName(nome));
       const anteriores = [];
       while (it.hasNext()) anteriores.push(it.next());
       const novo = pasta.createFile(blob);
       if (!novo || novo.getSize() !== blob.getBytes().length) throw new Error('PDF sem confirmação de tamanho');
       anteriores.forEach(function (f) { f.setTrashed(true); });
     } else {                                                // texto (JSON do backup e das ordens)
-      const it = pasta.getFilesByName(nome);
+      const it = vivos(pasta.getFilesByName(nome));
       if (it.hasNext()) it.next().setContent(d.conteudo);
       else pasta.createFile(nome, d.conteudo, String(d.tipo || 'application/json'));
     }
@@ -150,6 +151,18 @@ function doPost(e) {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
 }
+
+/* Toda busca do Drive passa por aqui: o Google não garante que ela pule a lixeira, e o que está lá não vale para ler, listar nem gravar.
+   A busca desce sempre da pasta do receptor, então pular a pasta apagada basta para o que está dentro dela. Se isTrashed() falhar, o erro
+   sobe e o pedido falha: nunca vira "não existe". */
+function vivos(busca) {
+  let x = null;
+  const tem = function () { while (!x && busca.hasNext()) { const y = busca.next(); if (!y.isTrashed()) x = y; } return !!x; };
+  return { hasNext: tem, next: function () { tem(); const y = x; x = null; return y; } };
+}
+
+// v8 · a pasta do receptor, ou null se ela mesma está na lixeira: ali as ações novas (Cadastro e avisos) recusam, porque o Drive apagaria tudo depois
+function raizViva(id) { const r = DriveApp.getFolderById(id); return r.isTrashed() ? null : r; }
 
 // v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
 function modelosRecusa(chave, nome, d, pastaId) {
@@ -218,18 +231,18 @@ function partes(sub) {
 function ler(raiz, d, grava) {
   let pasta = raiz;
   for (const nome of partes(d.sub)) {
-    const it = pasta.getFoldersByName(nome);
+    const it = vivos(pasta.getFoldersByName(nome));
     if (!it.hasNext()) return d.acao === 'listar' ? { ok: true, arquivos: [], v: VERSAO } : { ok: false, erro: 'ausente' };
     pasta = it.next();
   }
   if (d.acao === 'listar') {
-    const it = pasta.getFiles(), arquivos = [];
+    const it = vivos(pasta.getFiles()), arquivos = [];
     while (it.hasNext()) { const f = it.next(); arquivos.push(Object.assign({ nome: f.getName(), em: f.getLastUpdated().toISOString() }, grava ? { bytes: f.getSize() } : {})); }   // bytes: v8, só com o TOKEN
     return { ok: true, arquivos: arquivos, v: VERSAO };
   }
   const bruto = String(d.nome || '');
   if (!bruto || /[\/]/.test(bruto) || bruto.indexOf('..') >= 0 || limpa(bruto, 120, true) !== bruto) return { ok: false, erro: 'nome' };
-  const it = pasta.getFilesByName(bruto);
+  const it = vivos(pasta.getFilesByName(bruto));
   if (!it.hasNext()) return { ok: false, erro: 'ausente' };
   const blob = it.next().getBlob();
   if (d.b64 === true) {                                   // v5: arquivo binário (PDF) em base64
@@ -252,13 +265,13 @@ function itemOk(i) {
 }
 
 function lerJson(pasta, nome) {
-  const it = pasta.getFilesByName(nome);
+  const it = vivos(pasta.getFilesByName(nome));
   if (!it.hasNext()) return null;
   try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (x) { return null; }
 }
 
 function gravaJson(pasta, nome, o) {
-  const it = pasta.getFilesByName(nome), s = JSON.stringify(o);
+  const it = vivos(pasta.getFilesByName(nome)), s = JSON.stringify(o);
   if (it.hasNext()) it.next().setContent(s); else pasta.createFile(nome, s, 'application/json');
 }
 
@@ -324,7 +337,7 @@ function equipeApagar(raiz, it) {
 function subpasta(raiz, sub) {
   let pasta = raiz;
   partes(sub).forEach(function (nome) {
-    const it = pasta.getFoldersByName(nome);
+    const it = vivos(pasta.getFoldersByName(nome));
     pasta = it.hasNext() ? it.next() : pasta.createFolder(nome);
   });
   return pasta;
@@ -392,7 +405,7 @@ function chkCache(op, k, v) {
 function chkPasta(c, turno, criar) {
   let p = c.raiz;
   for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
-    const it = p.getFoldersByName(nome);
+    const it = vivos(p.getFoldersByName(nome));
     if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
   }
   return p;
@@ -400,7 +413,7 @@ function chkPasta(c, turno, criar) {
 
 // { doc } | { erro: 'ausente' } | { erro: 'ilegivel' }; serve = confere se o conteúdo é mesmo o esperado
 function chkAbre(pasta, nome, serve) {
-  const it = pasta ? pasta.getFilesByName(nome) : null;
+  const it = pasta ? vivos(pasta.getFilesByName(nome)) : null;
   if (!it || !it.hasNext()) return { erro: 'ausente' };
   const s = it.next().getBlob().getDataAsString();
   let o = null;
@@ -432,7 +445,7 @@ function chkIndice(c, pasta, conferir) {
   const ids = [];
   if (r.doc) String(chkCache('get', 'chk:sujo') || '').split('|').filter(chkId).forEach(function (id) { ids.push(id); });
   if (!r.doc || conferir) {
-    const it = pasta.getFiles(), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
+    const it = vivos(pasta.getFiles()), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
     while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim) ids.push(id); }
   }
   ids.forEach(function (id) {
@@ -598,8 +611,8 @@ function chkFoto(c) {
   if (!chkId(id)) return chkNao('invalido', { campo: 'id' });
   if (typeof p.fotoId !== 'string' || !CHK_COD.test(p.fotoId)) return chkNao('invalido', { campo: 'fotoId' });
   const acha = function (turno) {
-    const dir = turno ? turno.getFoldersByName(id) : null, pasta = dir && dir.hasNext() ? dir.next() : null;
-    for (const f of pasta ? CHK_FOTOS : []) { const it = pasta.getFilesByName(p.fotoId + f.ext); if (it.hasNext()) return { pasta: pasta, arq: it.next(), tipo: f.tipo }; }
+    const dir = turno ? vivos(turno.getFoldersByName(id)) : null, pasta = dir && dir.hasNext() ? dir.next() : null;
+    for (const f of pasta ? CHK_FOTOS : []) { const it = vivos(pasta.getFilesByName(p.fotoId + f.ext)); if (it.hasNext()) return { pasta: pasta, arq: it.next(), tipo: f.tipo }; }
     return { pasta: pasta };
   };
   if (p.ler === true) {
@@ -616,7 +629,7 @@ function chkFoto(c) {
   if (bytes.length > CHK_MAX_FOTO) return chkNao('grande');
   chkTrava(c);
   const turno = chkPasta(c, true);
-  if (!turno || !turno.getFilesByName(id + '.json').hasNext()) return chkNao('ausente', { id: id });
+  if (!turno || !vivos(turno.getFilesByName(id + '.json')).hasNext()) return chkNao('ausente', { id: id });
   const f = acha(turno);
   if (f.arq) return f.arq.getSize() === bytes.length ? { id: id, fotoId: p.fotoId, nome: f.arq.getName(), repetido: true } : chkNao('conflito', { id: id, fotoId: p.fotoId });
   const nome = p.fotoId + img.ext, novo = (f.pasta || turno.createFolder(id)).createFile(Utilities.newBlob(bytes, img.tipo, nome));
@@ -712,7 +725,9 @@ function cad(d, pastaId, trava, grava) {
   const x = ehProposta ? cadProposta(d) : cadFoto(d);   // tudo o que não depende do Drive fica fora da trava
   if (x.erro) return nao(x.erro);
   if (!ehProposta) x.blob = Utilities.newBlob(x.bytes, 'image/jpeg', nome);
-  const raiz = DriveApp.getFolderById(pastaId), fora = cadOlha(cadPastas(raiz, d.id).L, nome, x);
+  const raiz = raizViva(pastaId);
+  if (!raiz) return nao('cadastro: a pasta do receptor está na lixeira do Drive');
+  const fora = cadOlha(cadPastas(raiz, d.id).L, nome, x);
   let r = null;
   for (let vez = 0, cortadas = []; ; vez++) {
     trava.waitLock(20000);
@@ -784,7 +799,7 @@ function cadProposta(d) {
 function cadPastas(raiz, id) {
   const acha = function (pais, n) {
     const L = [];
-    pais.forEach(function (p) { const it = p.getFoldersByName(n); while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } });
+    pais.forEach(function (p) { const it = vivos(p.getFoldersByName(n)); while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } });
     if (L.length < 2) return L;
     return L.map(function (f) { return { f: f, em: f.getDateCreated().getTime(), id: f.getId() }; }).sort(function (a, b) { return a.em - b.em || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.f; });
   };
@@ -796,7 +811,7 @@ function cadPastas(raiz, id) {
 function cadOlha(L, nome, x) {
   const nomes = [nome], tem = {};
   (x.fotos ? L.slice(0, 1) : L).forEach(function (p) {
-    const it = p.getFiles();
+    const it = vivos(p.getFiles());
     while (it.hasNext()) {
       const f = it.next(), n = f.getName(), nfc = cadNome(n);
       if (nfc === nome && nomes.indexOf(n) < 0) nomes.push(n);
@@ -809,7 +824,7 @@ function cadOlha(L, nome, x) {
 // só com a trava: { erro } | { iguais: [{ arq, marca }] com o mesmo nome, a comparar, aberta } | { ja: true } | {} (gravado).
 // fora = cadOlha; cortadas = marcas das fotos que já foram comparadas e são só o começo da nova
 function cadGrava(raiz, id, nome, x, fora, cortadas) {
-  const P = cadPastas(raiz, id), acha = function (pasta, n) { const it = pasta.getFilesByName(n), L = []; while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } return L; };
+  const P = cadPastas(raiz, id), acha = function (pasta, n) { const it = vivos(pasta.getFilesByName(n)), L = []; while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } return L; };
   let pasta = P.L[0] || null;
   const propostas = [];
   P.L.forEach(function (p, i) { acha(p, CAD_PROPOSTA).forEach(function (f) { const s = f.getBlob().getDataAsString(); propostas.push({ arq: f, daqui: i === 0, texto: s, ok: !!cadLe(s, id) }); }); });
@@ -865,7 +880,9 @@ function aviso(d, pastaId, trava, grava, le) {
   if (!novos && !avTem(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
   if (!chkObj(d.av)) return fim(novos ? chkNao('token') : chkNao('invalido', { campo: 'av' }));
   try {
-    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava }));
+    const raiz = raizViva(pastaId);
+    if (!raiz) return fim(novos ? chkNao('falha', { tentar: true }) : chkNao('pasta-lixeira'));   // sem token não diz o motivo
+    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava }));
   } catch (err) {                       // sem o texto do erro: ele pode trazer o endereço da inscrição
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
   }
@@ -874,7 +891,7 @@ function aviso(d, pastaId, trava, grava, le) {
 // Checklist/avisos; null se não existe e não é para criar
 function avPasta(c, criar) {
   if (c.av) return c.av;
-  const p = chkPasta(c, false, criar), it = p ? p.getFoldersByName(AV_PASTA) : null;
+  const p = chkPasta(c, false, criar), it = p ? vivos(p.getFoldersByName(AV_PASTA)) : null;
   c.av = it && it.hasNext() ? it.next() : criar ? p.createFolder(AV_PASTA) : null;   // uma procura por pedido
   return c.av;
 }
@@ -1042,7 +1059,7 @@ function avEnviosGrava(c, E) {
 }
 // uma vez por dia, ao criar o arquivo: só envios-<dia>.json vencido vai para o lixo
 function avLimpa(c) {
-  const it = avPasta(c).getFiles(), lim = chkAntes(c.agora, AV_DIAS_ENVIOS), velhos = [];
+  const pasta = avPasta(c), it = vivos(pasta.getFiles()), lim = chkAntes(c.agora, AV_DIAS_ENVIOS), velhos = [];
   while (it.hasNext()) { const f = it.next(), m = /^envios-(\d{4}-\d\d-\d\d)\.json$/.exec(f.getName()); if (m && m[1] < lim) velhos.push(f); }
   velhos.forEach(function (f) { f.setTrashed(true); });
 }
@@ -1152,7 +1169,9 @@ function avPlano(c) {
 }
 // atendimentos e rotinas do resumo da equipe, no formato das regras, do início do turno (com as 2 h de folga) até hoje
 function avItens(c, fuso, ini, hoje) {
-  const itens = [], eq = c.raiz.getFoldersByName(PASTA_LEITURA), g = eq.hasNext() ? eq.next().getFoldersByName('equipe') : null, pasta = g && g.hasNext() ? g.next() : null;
+  const itens = [];
+  let pasta = c.raiz;
+  for (const n of [PASTA_LEITURA, 'equipe']) { const it = pasta ? vivos(pasta.getFoldersByName(n)) : null; pasta = it && it.hasNext() ? it.next() : null; }
   for (let d = new Date(Date.parse(ini + ':00Z') - 72e5).toISOString().slice(0, 10); pasta && d <= hoje; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) {
     const r = chkAbre(pasta, d + '.json', function (o) { return o.a === 'linha-equipe-dia' && Array.isArray(o.mm) && Array.isArray(o.rt); });
     if (r.erro === 'ilegivel') return r;
@@ -1178,7 +1197,9 @@ function avisosRodada() {
   try {
     const PASTA_ID = PropertiesService.getScriptProperties().getProperties().PASTA_ID;
     if (!PASTA_ID || !PASTA_ID.trim()) return { motivo: 'config', enviados: 0 };
-    const c = { agora: new Date().toISOString(), raiz: DriveApp.getFolderById(PASTA_ID), trava: LockService.getScriptLock() }, p = avPlano(c);
+    const raiz = raizViva(PASTA_ID);
+    if (!raiz) { console.error('avisosRodada: a pasta do receptor está na lixeira do Drive.'); return { motivo: 'pasta-lixeira', enviados: 0 }; }
+    const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock() }, p = avPlano(c);
     return p.msgs.length || avSobra('get') ? avisoDespacha(c, p.msgs) : { motivo: p.motivo, enviados: 0 };
   } catch (err) {
     if (err && err.ocupado) return { motivo: 'ocupado', enviados: 0 };
@@ -1191,6 +1212,7 @@ function avAcionadores() { return ScriptApp.getProjectTriggers().filter(function
 function prepararAvisos() {
   const p = PropertiesService.getScriptProperties().getProperties();
   ['PASTA_ID', 'TOKEN'].forEach(function (k) { if (!p[k] || !p[k].trim()) throw new Error('Falta ' + k + ' nas propriedades do script.'); });
+  if (!raizViva(p.PASTA_ID)) throw new Error('A pasta do receptor está na lixeira do Drive.');
   const L = avAcionadores();
   L.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); });
   if (!L.length) ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(AV_MINUTOS).create();

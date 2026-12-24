@@ -4,38 +4,42 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-drive.gs'), 'utf8');
 
+/* Pior caso da lixeira: o Google não garante que as buscas pulem o que foi apagado. Aqui elas devolvem também a lixeira, e ela vem primeiro (ctl.vivoAntes() = true inverte).
+   Pasta dentro de pasta apagada não fica marcada. ctl.lixeira(nome) roda antes de isTrashed e pode lançar; ctl.conta(op) recebe cada chamada ao Drive. */
 // ctl (opcional): { hora() → ms, antes(op, nome) } — hora do arquivo e gancho antes de cada gravação (pode lançar para simular falha do Drive)
 function drive(ctl = {}) {
   let t = Date.parse('2026-12-14T10:00:00Z'), ids = 0;
-  const hora = () => new Date(ctl.hora ? ctl.hora() : (t += 60000)), antes = (op, nome) => { if (ctl.antes) ctl.antes(op, nome); }, le = (op, nome) => { if (ctl.le) ctl.le(op, nome); };
-  const pasta = nome => ({ nome, pastas: [], arquivos: [], id: 'pasta-' + String(++ids).padStart(4, '0'), criada: ids, getId() { return this.id; }, getName() { return this.nome; }, getDateCreated() { return new Date(this.criada); },
-    getFoldersByName(n) { le('getFoldersByName', n); const L = this.pastas.filter(p => p.nome === n); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
+  const hora = () => new Date(ctl.hora ? ctl.hora() : (t += 60000)), antes = (op, nome) => { if (ctl.antes) ctl.antes(op, nome); }, conta = op => { if (ctl.conta) ctl.conta(op); }, le = (op, nome) => { if (ctl.le) ctl.le(op, nome); };
+  const busca = (op, onde, L) => { conta(op); le(op, onde); const ordem = [...L.filter(x => x.lixo), ...L.filter(x => !x.lixo)]; if (ctl.vivoAntes && ctl.vivoAntes()) ordem.reverse(); return { hasNext: () => { conta('hasNext'); return ordem.length > 0; }, next: () => { conta('next'); return ordem.shift(); } }; };
+  const naLixeira = x => ({ lixo: false, setTrashed(v) { antes('setTrashed', this.nome); conta('setTrashed'); this.lixo = v; }, isTrashed() { conta('isTrashed'); le('isTrashed', x); if (ctl.lixeira) ctl.lixeira(x); return this.lixo; } });
+  const pasta = nome => ({ nome, ...naLixeira(nome), pastas: [], arquivos: [], id: 'pasta-' + String(++ids).padStart(4, '0'), criada: ids, getId() { return this.id; }, getName() { return this.nome; }, getDateCreated() { return new Date(this.criada); },
+    getFoldersByName(n) { return busca('getFoldersByName', n, this.pastas.filter(p => p.nome === n)); }, getFolders() { return busca('getFolders', this.nome, this.pastas); },
     createFolder(n) { const p = pasta(n); this.pastas.push(p); return p; },
-    getFilesByName(n) { le('getFilesByName', n); const L = this.arquivos.filter(a => a.nome === n && !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    getFiles() { le('getFiles', nome); const L = this.arquivos.filter(a => !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
+    getFilesByName(n) { return busca('getFilesByName', n, this.arquivos.filter(a => a.nome === n)); },
+    getFiles() { return busca('getFiles', this.nome, this.arquivos); },
     createFile(n, c) { antes('createFile', n && typeof n === 'object' ? n.nome : n); if (n && typeof n === 'object') { const a = arquivo(n.nome, ''); a.bytes = n.bytes; a.getSize = () => { le('getSize', a.nome); return a.bytes.length; }; this.arquivos.push(a); return a; } const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
-  const arquivo = (nome, c) => { const a = { nome, c, em: hora(), lixo: false, id: 'arq-' + (++ids),
+  const arquivo = (nome, c) => { const a = { nome, c, em: hora(), ...naLixeira(nome), id: 'arq-' + (++ids),
     getId: () => a.id, getName: () => { le('getName', a.nome); return a.nome; }, setContent(x) { antes('setContent', nome); a.c = x; a.em = hora(); }, getLastUpdated: () => a.em,
     setName(x) { antes('setName', x); a.nome = x; },
-    getBlob: () => { le('getBlob', a.nome); return { getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }; }, setTrashed(v) { antes('setTrashed', a.nome); a.lixo = v; }, getSize: () => { le('getSize', a.nome); return Buffer.byteLength(a.c); } }; return a; };
+    getBlob: () => { le('getBlob', a.nome); return { getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }; }, getSize: () => { le('getSize', a.nome); return Buffer.byteLength(a.c); } }; return a; };
   return pasta('raiz');
 }
 
 // pasta pelo caminho "A/B" (ou null); arquivo vivo pelo caminho "A/B/nome.json" (ou null)
-function pastaEm(raiz, caminho) { let p = raiz; for (const n of String(caminho || '').split('/').filter(Boolean)) { p = p.pastas.find(x => x.nome === n); if (!p) return null; } return p; }
+function pastaEm(raiz, caminho) { let p = raiz; for (const n of String(caminho || '').split('/').filter(Boolean)) { p = p.pastas.find(x => x.nome === n && !x.lixo); if (!p) return null; } return p; }
 function arquivoEm(raiz, caminho) { const i = caminho.lastIndexOf('/'), p = pastaEm(raiz, i < 0 ? '' : caminho.slice(0, i)); return p && p.arquivos.find(a => a.nome === caminho.slice(i + 1) && !a.lixo) || null; }
 
 /* op (tudo opcional): sem = indicadores que o GET não anuncia, para simular receptor antigo (ex.: ['cadastro']); agora = ms do relógio do Apps Script (muda por R.sim.agora; sem ele vale o relógio real); fonte = outro código .gs.
-   R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome) e falhaCache(op, chave) lançam para simular Drive ou cache fora; travaOcupada = waitLock estoura;
-   gravacoes = [{ op, nome, comTrava }]; presa() = trava em uso agora;
+   R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome), falhaLixeira(nome) e falhaCache(op, chave) lançam para simular gravação, isTrashed ou cache fora; travaOcupada = waitLock estoura;
+   gravacoes = [{ op, nome, comTrava }]; presa() = trava em uso agora; vivoAntes = a busca devolve o vivo antes do apagado; drive = chamadas ao Drive por método;
    uso.drive = chamadas de leitura ao Drive; leitura(op, nome) = gancho em cada uma; envia(msgs) → {[k]:{status}} troca o envio de rede (avisoEnvia); envios = [{ msgs, comTrava }]; blobs = trava presa em cada newBlob; acionadores e registros (console) do projeto.
    R.ctx = o projeto (funções do .gs) */
 function receptor(props, op = {}) {
-  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaCache: null, travaOcupada: false, gravacoes: [], leitura: null, envia: null, envios: [], blobs: [], acionadores: [], registros: [] };
+  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaLixeira: null, falhaCache: null, travaOcupada: false, vivoAntes: false, drive: {}, gravacoes: [], leitura: null, envia: null, envios: [], blobs: [], acionadores: [], registros: [] };
   let presa = false;
   sim.presa = () => presa;
   const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
-  const le = (o, nome) => { sim.uso.drive++; if (sim.leitura) sim.leitura(o, nome); }, raiz = drive({ le, hora: sim.agora == null ? null : () => sim.agora, antes: (o, nome) => { if (sim.falha) sim.falha(o, nome); sim.gravacoes.push({ op: o, nome, comTrava: presa }); } });
+  const le = (o, nome) => { sim.uso.drive++; if (sim.leitura) sim.leitura(o, nome); }, raiz = drive({ le, hora: sim.agora == null ? null : () => sim.agora, vivoAntes: () => sim.vivoAntes, lixeira: nome => { if (sim.falhaLixeira) sim.falhaLixeira(nome); }, conta: o => { sim.drive[o] = (sim.drive[o] || 0) + 1; }, antes: (o, nome) => { if (sim.falha) sim.falha(o, nome); sim.gravacoes.push({ op: o, nome, comTrava: presa }); } });
   const ctx = {
     DriveApp: { getFolderById: () => { le('getFolderById', ''); return raiz; } },
     console: Object.fromEntries(['log', 'info', 'warn', 'error'].map(n => [n, (...a) => { sim.registros.push(a.join(' ')); }])),
