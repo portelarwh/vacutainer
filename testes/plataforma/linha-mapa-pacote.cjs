@@ -92,8 +92,9 @@ const ok = m => console.log('ok ' + m);
     }
     ok('M4b niv e pol iguais ao export; pol só com contorno de 3 ou mais vértices');
 
-    // M5 · aditivo: sem arv, niv e pol, o pacote é o de antes
-    const { arv, ...resto } = A;
+    // M5 · aditivo: sem arv, aprovadas, niv, pol e sug, o pacote é o de antes
+    const { arv, aprovadas, ...resto } = A;
+    assert.equal('aprovadas' in A, false, 'sem aprovação: sem a chave');
     assert.deepEqual(Object.keys(resto), ['a', 'v', 'id', 'geradoEm', 'vb', 'pontos']); assert.equal(A.v, 1); assert.equal(A.a, 'linha-mapa');
     for (const { niv, pol, sug, ...p } of A.pontos) {
       assert.ok(sug === undefined || sug === 1, 'sug (aditivo, ponto só com sugestão): 1 ou ausente');
@@ -137,6 +138,59 @@ const ok = m => console.log('ok ' + m);
     assert.equal(await f.evaluate(() => Store.data.rev), rev6, 'nada é gravado na base');
     assert.ok(N <= 60, 'partes do QR: ' + N);
     ok('M6 313 equipamentos e 40 contornos: ' + N + ' partes de QR, ' + JSON.stringify(G).length + ' bytes de JSON');
+
+    // M7 · volta da proposta do celular (Entrega 5b): o pacote leva os ids aprovados
+    const M7 = '20261223-7001-1-ab12';
+    const q = await f.evaluate(async id => {
+      const op = { k: 'cadProp', it: { id, em: '2026-11-19T12:00:00.000Z', porId: '7001', por: 'Fictício', propostoPorId: '7001', n: { posicoes: 0, pinos: 0, fotos: 0 }, fotos: [] } };
+      Store.commit(op);
+      const antes = MapaEnv.pacote(), naFila = [CadProp.naFila(id), CadProp.aprovada(id), 'aprovadas' in antes];   // na mesma volta: ainda não confirmada
+      return { naFila, conf: await CadProp.gravar([op.qid]), depois: CadProp.naFila(id) };
+    }, M7);
+    assert.deepEqual(q.naFila, [true, true, false], 'na fila: aplicada na tela, fora do pacote');
+    assert.deepEqual([q.conf, q.depois], ['gravado', false], 'confirmada');
+    ok('M7a aprovação ainda na fila não vai em aprovadas');
+    await f.click('#mapaEnv'); await f.waitForSelector('#mapaQr svg');
+    const V = await f.evaluate(() => JSON.parse(JSON.stringify(window.__P)));
+    assert.deepEqual(V.aprovadas, [M7]); assert.equal(V.v, 1);
+    const baixou7 = new Promise(r => page.once('download', r)); await f.click('#mapaArq');
+    assert.deepEqual(JSON.parse(fs.readFileSync(await (await baixou7).path(), 'utf8')).aprovadas, [M7], 'o arquivo baixado também leva');
+    await f.click('#mapaFecha');
+    ok('M7 aprovação confirmada vai em aprovadas, no QR e no arquivo');
+
+    // M7b · só as 50 mais recentes, pela data da aprovação (não pela ordem da lista); id sempre texto
+    const R = await f.evaluate(() => {
+      // direto na memória da demonstração, da mais nova para a mais antiga
+      Store.data.cadPropostas = Array.from({ length: 60 }, (_, k) => ({ id: k === 0 ? 990059 : 'F-' + String(59 - k).padStart(2, '0'), em: new Date(Date.UTC(2026, 10, 1, 0, 59 - k)).toISOString() }));
+      return JSON.parse(JSON.stringify(MapaEnv.pacote())).aprovadas;
+    });
+    assert.equal(R.length, 50);
+    assert.deepEqual(R, [...Array.from({ length: 49 }, (_, k) => 'F-' + String(k + 10).padStart(2, '0')), '990059'], 'as 10 mais antigas ficam de fora');
+    ok('M7b com 60 aprovações vão só as 50 mais recentes, como texto');
+
+    // M7c · juiz: 50 aprovadas com o id real (27 caracteres) no tamanho do M6 (313 equipamentos, 40 contornos): o QR continua em até 60 partes e as
+    // partes, juntadas, dão o pacote inteiro (as 50 e o fora); com fora, as 50 mais recentes contam juntas
+    const zlib = require('zlib');
+    const junta = L => { const b = L.map(x => x.split(':').slice(3).join(':')).join(''); return JSON.parse(b[0] === 'Z' ? zlib.inflateRawSync(Buffer.from(b.slice(1), 'base64')).toString('utf8') : Buffer.from(b.slice(1), 'base64').toString('utf8')); };
+    for (const [nome, nFora] of [['50 aprovadas', 0], ['45 aprovadas e 5 com fora (3 fotos fora cada)', 5]]) {
+      const Q = await f.evaluate(async nFora => {
+        const id = k => '20261224-ADM9099XY-' + (1000 + k) + '-' + (k.toString(36) + 'abcd').slice(0, 4);   /* 30 caracteres, perto do maior id */
+        Store.data.cadPropostas = Array.from({ length: 55 }, (_, k) => ({ id: id(k), em: new Date(Date.UTC(2026, 11, 1, 0, k)).toISOString(), fotos: [],
+          ...(k >= 55 - nFora ? { fora: [{ k: 'novo:0', tipo: 'novo', ref: 'N1', motivo: 'pai desativado', passo1: 1 }, { k: 'novo:1', tipo: 'novo', ref: 'N12', motivo: 'o pai N1 ficou de fora', passo1: 1 }, { k: 'foto:0', tipo: 'foto', ref: 'N1', motivo: 'x', passo1: 1, de: 'N1_x_20261224_01.jpg' },
+            /* juiz 2: 3 fotos de equipamento fora do cadastro, com nomes do tamanho real, vão em fotosFora */
+            ...[1, 2, 3].map(j => ({ k: 'foto:' + j, tipo: 'foto', ref: 'EQ-FORA-' + j, motivo: 'equipamento fora do cadastro', de: 'EQ-FORA-' + j + '_Equipamento-ficticio-fora-do-cadastro_20261224_0' + j + '.jpg' }))] } : {}) }));
+        const P = JSON.parse(JSON.stringify(MapaEnv.pacote())); return { P, L: await MapaEnv.partes(P) };
+      }, nFora);
+      assert.equal(Q.P.arv.length, 313, 'no tamanho do M6');
+      assert.equal(Q.P.aprovadas.length, 50 - nFora); assert.equal(Object.keys(Q.P.fora || {}).length, nFora);
+      assert.ok(Q.P.aprovadas.every(x => /^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/.test(x)), 'ids no formato do vacCadProp');
+      if (nFora) assert.ok(Object.values(Q.P.fora).every(v => JSON.stringify(v) === JSON.stringify(['N1', 'N12'])), 'fora só com os N<k> do passo 1');
+      if (nFora) assert.ok(Object.keys(Q.P.fotosFora).length === nFora && Object.values(Q.P.fotosFora).every(v => v.length === 3 && v.every(n => n.startsWith('EQ-FORA-'))), 'fotosFora só com as fotos que não voltam com um N<k>');
+      assert.ok(Q.L.length <= 60, nome + ': partes do QR: ' + Q.L.length);
+      assert.ok(Q.L.every((x, i) => x.startsWith('MT1:' + Q.P.id + ':' + (i + 1) + '/' + Q.L.length + ':')), 'partes numeradas');
+      assert.deepEqual(junta(Q.L), Q.P, nome + ': as partes juntadas dão o pacote inteiro');
+      ok('M7c ' + nome + ' no tamanho do M6: ' + Q.L.length + ' partes de QR (limite 60), ' + JSON.stringify(Q.P).length + ' bytes; as partes juntadas dão o pacote');
+    }
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
     ok('sem erro de JavaScript');

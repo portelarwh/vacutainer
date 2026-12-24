@@ -23,8 +23,8 @@ import {fileURLToPath} from 'node:url';
 
 const RAIZ=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const VER=/^\d+\.\d+\.\d+$/;
-// Marca da entrega em curso (Entrega 5a da árvore). Na próxima entrega que usar o script, troque pelo ID dela.
-export const MARCAS=['EQ-ARV-05a'];
+// Marca da entrega em curso (Entrega 5b da árvore). Na próxima entrega que usar o script, troque pelo ID dela.
+export const MARCAS=['EQ-ARV-05b'];
 const FORA=new Set(['node_modules','.git','.superpowers','_site','test-results','playwright-report']);
 const esc=v=>v.replace(/\./g,'\\.');
 const num=v=>new RegExp('(?<![\\d.])'+esc(v)+'(?![\\d])','g');   // o número inteiro: 3.2.21 não casa com 3.2.213 nem com 13.2.21

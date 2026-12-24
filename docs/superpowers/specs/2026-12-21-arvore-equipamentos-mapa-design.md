@@ -1,6 +1,6 @@
 # Árvore de equipamentos, mapa único e cadastro de campo
 
-Estado: aprovado pelo responsável · 21/12/2026 · pedido do responsável (conversa de 21/12/2026) · Entregas 1 a 4 prontas; Entrega 5a (consulta no celular, EQ-ARV-05a) pronta na plataforma 3.2.213; 5b e 6 pendentes
+Estado: aprovado pelo responsável · 21/12/2026 · pedido do responsável (conversa de 21/12/2026) · Entregas 1 a 4 prontas; Entrega 5a (consulta no celular, EQ-ARV-05a) pronta na plataforma 3.2.213; 5b (cadastro de campo pelo celular ADM, EQ-ARV-05b) pronta na plataforma 3.2.226; 6 pendente
 
 ## Intenção
 
