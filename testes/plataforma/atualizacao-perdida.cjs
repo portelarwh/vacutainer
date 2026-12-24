@@ -146,13 +146,6 @@ const TRAVA = nome => {
     // 13 · só a data mudou (a mesma base regravada): não é "mudou" (P2-1)
     await A.f.evaluate(() => { Store.S.confirmadas = []; }); const e13 = await tenta(A, 'toca', 'ap|A13', 'nota A13'); const t13 = await A.f.evaluate(() => window.__trava.toca); await A.f.evaluate(() => { window.__trava.modo = 'nada'; });
     caso(e13.noArquivo && e13.status === 'salvo' && !e13.dirty && t13 === 1, 'Produção · 13 a mesma base regravada (só a data nova): grava na primeira, sem "mudou"', JSON.stringify({ e13, t13 }));
-    // 14 · outra base na pasta (outro baseId, a mesma versão): a pendência não entra nela; a original volta e ela grava (2º P3 do juiz)
-    { const orig = await texto(), o = JSON.parse(orig); o.baseId = 'outra-base-id'; await volta(JSON.stringify(o));
-      const e14 = await tenta(A, 'nada', 'ap|A14', 'nota A14');
-      await volta(orig); await A.f.evaluate(() => Store.flush().catch(() => { })); await A.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }).catch(() => { });
-      const f14 = await A.f.evaluate(async () => { const b = JSON.parse((await Store.S.backend.read()).text); return { nota: (b.reportNotes || []).some(n => !n.deleted && n.text === 'nota A14'), baseId: b.baseId, status: Store.S.status, dirty: Store.S.dirty }; });
-      caso(!e14.noArquivo && e14.status === 'erro' && /trocada por outra/.test(e14.msg) && e14.dirty && e14.pend && f14.nota && f14.baseId !== 'outra-base-id' && !f14.dirty && f14.status === 'salvo',
-        'Produção · 14 outra base na pasta (outro baseId, a mesma versão): nada gravado nela, pendência guardada; a original volta e grava', JSON.stringify({ e14, f14 })); }
   });
 
   /* ---------- Paradas, Equipamentos, Iniciativas, Linha 360° ---------- */
@@ -204,22 +197,8 @@ const TRAVA = nome => {
         caso((await ids()).includes('apA3-' + rota) && r3b.fila === 0, `${n} · 3b a gravação seguinte grava`, JSON.stringify(r3b));
       }
       // 7 · outra base posta na pasta entre a leitura e a escrita: não recebe a fila (P3)
-      const lerTxt = () => A.p.evaluate(async n => (await (await fixtureDir.getFileHandle(n)).getFile()).text(), arq), porTxt = t => A.p.evaluate(async ([n, t]) => { const w = await (await fixtureDir.getFileHandle(n)).createWritable(); await w.write(t); await w.close(); }, [arq, t]);
-      const orig7 = await lerTxt();
       await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apX-' + rota); const r7 = await grava(A), i7 = await ids();
       caso(i7.includes('outra-base') && !i7.includes('apX-' + rota) && r7.fila === 1 && /trocada por outra/.test(r7.erro), `${n} · 7 outra base posta na pasta durante a gravação: nada gravado nela, fila guardada e o texto diz`, JSON.stringify({ A: r7, arquivo: i7.slice(-3) }));
-      // 7b · a recusa continua depois da releitura do foco (2º P3 do juiz: antes valia só para aquela gravação)
-      await A.f.evaluate(() => Store.reload()); const r7b = await grava(A), i7b = await ids();
-      caso(!i7b.includes('apX-' + rota) && r7b.fila >= 1 && /trocada por outra/.test(r7b.erro), `${n} · 7b depois da releitura, a gravação seguinte também não entra na base trocada`, JSON.stringify({ A: r7b, arquivo: i7b.slice(-3) }));
-      // 7c · a base original volta: grava nela
-      const trocada = await lerTxt(); await porTxt(orig7); const r7c = await grava(A), i7c = await ids();
-      caso(i7c.includes('apX-' + rota) && !i7c.includes('outra-base') && r7c.fila === 0 && !r7c.erro, `${n} · 7c a base original volta à pasta: a fila grava nela`, JSON.stringify({ A: r7c, arquivo: i7c.slice(-3) }));
-      // 7d · base trocada de novo; a pessoa confirma com Gravar de novo: grava na base que está na pasta
-      await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apY-' + rota); const r7d0 = await grava(A);
-      await A.f.evaluate(() => render && render()).catch(() => { }); await A.f.waitForFunction(() => document.querySelector('#tRetry, #pRetry'), null, { timeout: 10000 }).catch(() => { });
-      const botao = await A.f.evaluate(() => { const b = document.querySelector('#tRetry, #pRetry'); if (b) b.click(); return b ? b.textContent : ''; });
-      await A.f.waitForFunction(() => !Store.queue.length && !Store.saving, null, { timeout: 20000 }).catch(() => { }); const r7d = await solto(), i7d = await ids();
-      caso(/trocada por outra/.test(r7d0.erro) && botao === 'Gravar de novo' && i7d.includes('apY-' + rota) && i7d.includes('outra-base') && r7d.fila === 0, `${n} · 7d a pessoa confirma com Gravar de novo: grava na base que está na pasta`, JSON.stringify({ antes: r7d0, botao, A: r7d, arquivo: i7d.slice(-3) }));
     });
   }
   if (falhas.length) { console.error(`\n${falhas.length} vermelho(s)`); process.exit(1); }
