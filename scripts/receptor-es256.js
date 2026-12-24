@@ -3,6 +3,7 @@
    k determinístico (RFC 6979): o mesmo texto e a mesma chave dão sempre a mesma assinatura.
    O tempo de cálculo varia com a chave. Serve ao receptor, que assina poucas vezes por dia; não usar onde alguém possa medir o tempo.
    Prova: testes/plataforma/es256.test.mjs. Copiado para CELULAR/receptor-drive.gs por node scripts/receptor-regras.mjs. */
+// eslint-disable-next-line no-unused-vars
 function contratoES256() {
   const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
   const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;

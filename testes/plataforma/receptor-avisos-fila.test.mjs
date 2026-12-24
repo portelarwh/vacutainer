@@ -129,11 +129,47 @@ test('perto da meia-noite (UTC e da planta) o envio e o avisoNovos usam o mesmo 
   const N = novo(L('2026-12-24T22:00'), x('00:10')); N.at('A1', '2026-12-24T13:00'); N.roda(L('2026-12-24T23:50')); N.roda(L('2026-12-25T00:00')); N.roda(L('2026-12-25T00:10')); assert.deepEqual(chaves(N), [k]); assert.deepEqual(N.novas('A1').map(m => m.k), [k]); assert.ok(N.envio('2026-12-25')); N.roda(L('2026-12-25T01:10')); assert.equal(chaves(N)[1], 'man|2026-12-24|T1|A1|depois');
 });
 
-test('limpeza: só envios-<dia>.json com mais de 7 dias, uma vez por dia, e falha nela não segura o envio', () => {
-  const t = L('2026-12-24T14:00'), prepara = () => { const R = novo(t, { gente: [['A1', 'T1']] }); R.at('A1', '2026-12-24T09:00'); const p = R.pasta('Checklist/avisos'); for (const n of ['envios-2026-12-16.json', 'envios-2026-12-17.json', 'envios-2020-01-01.json', 'envios-2020-01-01 (1).json', 'envios-2020-01-01.json.bak', 'xenvios-2020-01-01.json', 'envios-antigo.json', 'envios-2020.json']) p.createFile(n, '{}'); p.createFolder('envios-2020-01-01.json'); return R; };
-  const R = prepara(); R.roda(); const lixo = R.pasta('Checklist/avisos').arquivos.filter(a => a.lixo).map(a => a.nome); assert.deepEqual(lixo.sort(), ['envios-2020-01-01.json', 'envios-2026-12-16.json']); assert.equal(R.enviados().length, 1);
-  assert.ok(R.sim.gravacoes.filter(g => g.op === 'setTrashed').every(g => g.comTrava)); assert.ok(R.arquivo(AV + 'inscricoes.json')); R.pasta('Checklist/avisos').createFile('envios-2020-01-02.json', '{}'); R.roda(L('2026-12-24T15:30')); assert.equal(R.enviados().length, 2); assert.ok(R.arquivo(AV + 'envios-2020-01-02.json'), 'só ao criar o arquivo do dia');
+test('limpeza: só envios-<dia>.json com mais de 7 dias, uma vez por dia mesmo sem aviso novo, e em pararAvisos; falha nela não segura nada', () => {
+  const t = L('2026-12-24T14:00'), dir = 'Checklist/avisos', suja = R => { const p = R.pasta(dir); for (const n of ['envios-2026-12-16.json', 'envios-2026-12-17.json', 'envios-2020-01-01.json', 'envios-2020-01-01 (1).json', 'envios-2020-01-01.json.bak', 'xenvios-2020-01-01.json', 'envios-antigo.json', 'envios-2020.json']) p.createFile(n, '{}'); p.createFolder('envios-2020-01-01.json'); return R; };
+  const prepara = () => { const R = novo(t, { gente: [['A1', 'T1']] }); R.at('A1', '2026-12-24T09:00'); return suja(R); }, lixo = R => R.pasta(dir).arquivos.filter(a => a.lixo).map(a => a.nome).sort(), velhos = ['envios-2020-01-01.json', 'envios-2026-12-16.json'];
+  const R = prepara(); R.roda(); assert.deepEqual(lixo(R), velhos); assert.equal(R.enviados().length, 1); assert.ok(R.sim.gravacoes.filter(g => g.op === 'setTrashed').every(g => g.comTrava)); assert.ok(R.arquivo(AV + 'inscricoes.json'));
+  R.pasta(dir).createFile('envios-2020-01-02.json', '{}'); R.roda(L('2026-12-24T15:30')); assert.equal(R.enviados().length, 2); assert.equal(lixo(R).length, 2, 'uma vez por dia'); R.roda(L('2026-12-25T03:00')); assert.equal(R.enviados().length, 2); assert.deepEqual(lixo(R), ['envios-2020-01-01.json', 'envios-2020-01-02.json', 'envios-2026-12-16.json', 'envios-2026-12-17.json'], 'no dia seguinte, sem aviso nenhum');
+  for (const x of [{ config: null }, { inscritos: [] }, {}]) { const V = novo(L('2026-12-24T03:00'), { gente: [['A1', 'T1']], ...x }); V.contato('A1', 0); suja(V); V.roda(); assert.deepEqual(lixo(V), velhos); }
   const F = prepara(); F.sim.falha = op => { if (op === 'setTrashed') throw new Error('sem permissão'); }; F.roda(); assert.equal(F.enviados().length, 1);
+  const O = prepara(); O.sim.travaOcupada = true; O.roda(L('2026-12-24T03:00')); assert.equal(lixo(O).length, 0); O.sim.travaOcupada = false; O.roda(L('2026-12-24T03:10')); assert.deepEqual(lixo(O), velhos, 'ocupada não gasta a vez do dia');
+  const S = prepara(); S.ctx.ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(10).create(); S.ctx.pararAvisos(); assert.deepEqual(lixo(S), velhos); assert.equal(S.sim.acionadores.length, 0); const E = prepara(); E.ctx.ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(10).create(); E.sim.falhaLixeira = () => { throw new Error('Drive fora'); }; E.ctx.pararAvisos(); assert.equal(E.sim.acionadores.length, 0, 'para mesmo com o Drive fora');
+});
+
+test('"antes" com poucos minutos: a janela externa abre no mínimo 20 min antes do fim, em qualquer minuto do acionador', () => {
+  for (const antesMin of [5, 8, 10, 19, 20, 30]) for (let m = 0; m < 10; m++) {
+    const R = novo(L('2026-12-24T13:00'), { gente: [['A1', 'T1']], config: { ev: { man: { antesMin, depois: false } } } }), q = []; R.at('A1', '2026-12-24T09:00'); for (let t = L('2026-12-24T13:00') + m * MIN; t < L('2026-12-24T16:00'); t += 10 * MIN) { const n = R.enviados().length; R.roda(t); if (R.enviados().length > n) q.push(t); }
+    assert.equal(q.length, 1, antesMin + ' min, defasagem ' + m); const f = (L('2026-12-24T14:30') - q[0]) / MIN; assert.ok(f <= Math.max(20, antesMin) && f > Math.max(20, antesMin) - 10, f + ' min antes');
+  }
+  const R = novo(L('2026-12-24T14:05'), { gente: [['A1', 'T1']], config: { ev: { man: { antesMin: 5 } } } }); assert.equal(R.ctx.contratoAvisos().horarios({ ini: '2026-12-24T06:00', fim: '2026-12-24T14:30' }, { antesMin: 5 })[0].de, '2026-12-24T14:25', 'a regra comum, que o app usa, não muda');
+});
+
+test('atendimento repetido em dois dias do resumo: vale o de maior _em, em qualquer ordem', () => {
+  const t = L('2026-12-25T05:30'), velho = '2026-12-25T01:00:00.000Z', novoEm = '2026-12-25T06:00:00.000Z';
+  for (const [d1, d2] of [['2026-12-24', '2026-12-25'], ['2026-12-25', '2026-12-24']]) for (const fechou of [true, false]) {
+    const R = novo(t, T3), p = R.raiz.createFolder('Gestao').createFolder('equipe'), x = (fim, _em) => ({ id: 'a1', tecId: 'C1', ini: '2026-12-24T23:30', fim, sit: 'concluida', _em }), dia = (d, y) => p.createFile(d + '.json', JSON.stringify({ a: 'linha-equipe-dia', v: 1, dia: d, rev: 1, mt: [], mm: [y], rt: [] }));
+    dia(d1, x(fechou ? '' : '2026-12-25T02:00', velho)); dia(d2, x(fechou ? '2026-12-25T02:00' : '', novoEm)); R.roda(); assert.equal(R.enviados().length, fechou ? 0 : 1); if (!fechou) assert.equal(R.enviados()[0].dados.fechar, 1);
+  }
+});
+
+test('turno que começa entre 00:00 e 02:00: conta o que abriu nas 2 h antes, ainda no dia anterior; item sem hora segue no texto genérico', () => {
+  const C = { gente: [['C1', 'T3']], config: { jornadas: [jor('T3', '00:30', '08:30')] } }, roda = faz => { const R = novo(L('2026-12-31T22:00'), C); faz(R); R.roda(L('2027-01-01T08:00')); return R.enviados().map(m => [m.k, m.dados]); }, k = 'man|2027-01-01|T3|C1|antes';
+  assert.deepEqual(roda(R => R.at('C1', '2026-12-31T22:45')), [[k, { h: 'antes', fechar: 1 }]]); assert.deepEqual(roda(R => { R.at('C1', '2026-12-31T22:45'); R.at('C1', '2027-01-01T01:00'); }), [[k, { h: 'antes', fechar: 2 }]]); assert.deepEqual(roda(R => R.at('C1', '2026-12-31T22:15')), [], 'antes da folga é do turno anterior');
+  assert.deepEqual(roda(R => R.at('C1', '', { sit: 'pendente' }, '2027-01-01')), [[k, null]]);
+});
+
+test('arquivo ilegível ou que falta deixa rastro sem dado pessoal, e prepararAvisos mostra até ele voltar', () => {
+  const t = L('2026-12-24T14:00');
+  for (const [arq, texto] of [['Checklist/avisos.json', '{'], ['Checklist/cadastro.json', '{'], [AV + 'inscricoes.json', '{'], [AV + 'contatos.json', '{'], [AV + 'envios-2026-12-24.json', '{'], [EQ + '2026-12-24.json', '{'], ['Checklist/avisos.json', null], ['Checklist/cadastro.json', null]]) {
+    const R = novo(t, { gente: [['A1', 'T1']] }), nome = arq.split('/').pop(), mostra = () => { const n = R.sim.registros.length; R.ctx.prepararAvisos(); return R.sim.registros.slice(n).join('\n'); }; R.contato('A1', 0); R.at('A1', '2026-12-24T09:00'); if (/envios/.test(arq)) R.pasta('Checklist/avisos').createFile(nome, ''); const f = R.arquivo(arq), bom = /envios/.test(arq) ? '{"a":"linha-avisos-envios","itens":{}}' : f.c;
+    if (texto == null) f.lixo = true; else f.c = texto; const r = R.roda(); assert.equal(R.enviados().length, 0); assert.ok(R.sim.registros.some(x => x.includes(nome)), arq); assert.ok(!R.sim.registros.join().includes('A1')); assert.ok(!['nada', 'fora-de-hora'].includes(r.motivo)); assert.match(mostra(), new RegExp('Atenção.*' + nome.replace(/[.]/g, '[.]')));
+    if (!/avisos.json/.test(arq)) { R.roda(L('2026-12-24T17:00')); assert.match(mostra(), /Atenção/, 'fora de hora ninguém conferiu o arquivo'); }
+    f.lixo = false; f.c = bom; R.roda(L('2026-12-24T14:10')); assert.equal(R.enviados().length, 1, arq); assert.doesNotMatch(mostra(), /Atenção/, arq);
+  }
 });
 
 test('avisoFila e avisoDespacha: chave repetida não entra; o que sobrou na fila sai na rodada seguinte ou se perde depois de 1 h', () => {
@@ -142,14 +178,16 @@ test('avisoFila e avisoDespacha: chave repetida não entra; o que sobrou na fila
   R.roda(t + 10 * MIN); assert.deepEqual(chaves(R), ['k1', 'k2'], 'fora da hora dos turnos também'); R.roda(t + 20 * MIN); assert.equal(R.enviados().length, 2);
   R.ctx.avisoFila(c(), [m('k3')]); R.roda(t + 90 * MIN); assert.equal(R.enviados().length, 2); R.ctx.avisoDespacha(c(), []); assert.equal(R.enviados().length, 2); assert.equal(R.envio('2026-12-24').itens.k3.estado, 'falhou'); for (const k of ['__proto__', 'constructor']) assert.equal(R.ctx.avisoFila(c(), [m(k)]).novos, k === 'constructor' ? 1 : 0);
   R.sim.cache.clear(); R.ctx.avisoDespacha(c(), [m('k4')]); assert.deepEqual(chaves(R).slice(2).sort(), ['constructor', 'k4']);
+  R.ctx.avisoFila(c(), [m('k5')]); R.sim.cache.clear(); R.roda(); assert.equal(chaves(R).at(-1), 'k5', 'a marca da fila não depende do cache'); const n = R.sim.uso.trava; R.roda(); assert.equal(R.sim.uso.trava, n, 'fila vazia: a marca saiu');
 });
 
 test('custo: leituras do Drive por rodada', () => {
   const t = L('2026-12-24T10:00'), R = novo(t, { gente: [['A1', 'T1'], ['A2', 'T1']] }); R.contato('A2', 0); R.at('A1', '2026-12-24T09:00'); const mede = q => { const n = R.sim.uso.drive, p = R.sim.uso.trava, vi = []; R.sim.leitura = (o, nome) => vi.push(nome); R.roda(q); R.sim.leitura = null; return { n: R.sim.uso.drive - n, trava: R.sim.uso.trava - p, vi }; };
+  const primeira = mede(t); assert.ok(primeira.n <= 18 && primeira.trava === 1, 'a primeira do dia limpa: ' + primeira.n);
   const parada = mede(t); assert.deepEqual(parada, { n: 7, trava: 0, vi: ['', 'raiz', 'Checklist', 'Checklist', 'avisos.json', 'avisos.json', 'avisos.json'] }); assert.equal(mede(L('2026-12-24T14:00')).vi.includes('2026-12-24.json'), true);
   const feito = mede(L('2026-12-24T14:10')); assert.ok(feito.n <= 33, 'uma pessoa já avisada e outra sem nada aberto: ' + feito.n); assert.equal(feito.trava, 0);
-  const D = []; for (let q = L('2026-12-25T00:00'); q < L('2026-12-26T00:00'); q += 10 * MIN) D.push(mede(q).n); assert.equal(D.length, 144); assert.ok(D.filter(n => n === 7).length >= 120 && Math.max(...D) <= 33 && D.reduce((a, b) => a + b) <= 1450, 'um dia sem nada para enviar: ' + D.join());
-  const S = novo(t, { inscritos: [] }); S.at('A1', '2026-12-24T09:00'); const n = S.sim.uso.drive; assert.equal(S.roda(L('2026-12-24T14:00')).motivo, 'sem-inscricao'); assert.ok(S.sim.uso.drive - n <= 12);
+  const D = []; for (let q = L('2026-12-25T00:00'); q < L('2026-12-26T00:00'); q += 10 * MIN) D.push(mede(q).n); assert.equal(D.length, 144); assert.ok(D.filter(n => n === 7).length >= 119 && Math.max(...D) <= 33 && D.reduce((a, b) => a + b) <= 1450, 'um dia sem nada para enviar: ' + D.join());
+  const S = novo(t, { inscritos: [] }); S.at('A1', '2026-12-24T09:00'); S.roda(L('2026-12-24T09:30')); const n = S.sim.uso.drive; assert.equal(S.roda(L('2026-12-24T14:00')).motivo, 'sem-inscricao'); assert.ok(S.sim.uso.drive - n <= 12);
 });
 
 test('prepararAvisos cria um acionador só, de 10 min; pararAvisos tira só o dele; nada sensível no registro', () => {

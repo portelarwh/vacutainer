@@ -121,9 +121,12 @@ Faça o passo 4 antes do 6. Sem `prepararAvisos`, o código responde como na ver
 
 **Aviso que não saiu:** o registro mostra a causa e a quantidade, sem nome nem endereço. `chave`: o serviço recusou a chave. `inscricao`: o celular não existe mais no serviço e sai da lista, ou o endereço guardado não é de um serviço aceito. `limite`, `servico` e `rede`: falha do serviço ou da internet. Nenhum é enviado de novo.
 
-- A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
+- **Hora do lembrete "antes":** o acionador roda de 10 em 10 min, então o aviso externo sai no mínimo 20 min antes do fim do turno, mesmo que a Administração peça menos. Dentro do app, o aviso continua no minuto configurado.
+- Dia sem jornada cadastrada para o turno, como hora extra no sábado, não tem lembrete. Atendimento sem hora de início recebe o texto geral, sem número.
+- **"Continua no próximo turno":** só o técnico dono tira a marca no resumo da equipe. O celular de um colega que reenvia o mesmo atendimento sem ela não a apaga, por até 7 dias.
+- A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. A limpeza roda uma vez por dia com o acionador e ao rodar `pararAvisos`. Depois de parar, sobram os últimos dias, com ID de pessoa: rode `pararAvisos` de novo 8 dias depois. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
 - **Código do aparelho:** o campo `aparelho` dos avisos tem de ser um código sorteado e longo, feito pelo app só para isso. Não use o nome digitado nem o código curto do backup: dois celulares com o mesmo código se derrubam, e a primeira pessoa para de receber sem saber.
-- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
+- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. O registro de execução diz qual arquivo, e `prepararAvisos` mostra "Atenção" até ele voltar; o mesmo vale quando falta `Checklist/avisos.json` ou `Checklist/cadastro.json`. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
   - `avisos.json`: publique de novo pelo celular ADM.
   - `inscricoes.json`: cada pessoa liga os avisos de novo no celular.
   - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.
