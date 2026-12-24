@@ -1716,7 +1716,7 @@ const vacTrocadas = S => S._lida ? S.queue.filter(o => o &amp;&amp; !vacContinua
 /* confirmadas desta pasta (24 h) que a base não registra e cuja âncora ela não continua: não voltam caladas à fila (perdidas) nem somem caladas;
    entram na faixa com as pendentes desta aba. A auditoria registra o id (o qid no Paradas) */
 /* operação da fila que a base já registra na auditoria já foi gravada (a confirmação se perdeu depois da escrita): sai da fila e é confirmada;
-   reaplicada, repetiria a linha da auditoria. Iniciativas e Equipamentos; a Linha 360° tem a dela (jaGravadas); o Paradas mantém a pendência com aviso (PARADAS-5VOLTAS) */
+   reaplicada, repetiria a linha da auditoria. Iniciativas e Equipamentos; o Paradas só na 1ª volta do save() (PARADAS-QUEDA; nas seguintes a pendência segue avisada, PARADAS-5VOLTAS); a Linha 360° tem a dela (jaGravadas) */
 function vacJaGravadas(S, base, chave) { const ids = new Set(((base &amp;&amp; base.auditoria) || []).map(a => a &amp;&amp; a.id).filter(Boolean)); if (!ids.size) return 0;
   const J = S.queue.filter(o => o &amp;&amp; o[chave] &amp;&amp; ids.has(o[chave])); if (!J.length) return 0; const fora = new Set(J);
   S.queue = S.queue.filter(o => !fora.has(o)); vacConfirmou(J, base, base); if (S.fila) S.fila.confirmar(J); if (!S.queue.length) S.lastErr = ''; S.cache(); return J.length; }
@@ -40592,7 +40592,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
       /* LEITURA-CRIA: o aviso diz como criar a base depois (coordenação, item 4): escolher de novo a mesma pasta reabre a página, que pergunta outra vez */
       if(this._criarNao&amp;&amp;this._criarNao===this.origem)throw new Error(this.naoCriar());
       this._perguntaCriar=true;throw vacErroPerguntaCriar()}   /* LEITURA-CRIA r2 (juiz): a pergunta sai com a trava solta (op.fora › vacPerguntarCriar) e, depois da resposta, a base é relida */
-    if(fresh)await this.perdidas(fresh.obj);const n=this.queue.length;let D=completar(fresh?clone(fresh.obj):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio());const revAntes=D.rev||0;
+    if(fresh){if(!volta)vacJaGravadas(this,fresh.obj,'qid');await this.perdidas(fresh.obj)}const n=this.queue.length;   /* PARADAS-QUEDA (juiz, 24/12/2026): só na 1ª volta, o que já estava na fila antes desta gravação e já está na base sai dela (queda entre escrever e confirmar); nas voltas seguintes não, e a pendência sem confirmação segue avisada (PARADAS-5VOLTAS) */
+   let D=completar(fresh?clone(fresh.obj):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio());const revAntes=D.rev||0;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.obj.exports&amp;&amp;fresh.obj.appVersion===APP_VERSION){this.data=D;this.baseFound=true;break}
     const ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
@@ -73941,70 +73942,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "5acb22a069f2f68ef44c9104821159234a9a938d2456ed9a6dcfa3f1d42ef0db",
-      "bytes": 2897041
+      "sha256": "a9a351c0d6f05d5f72e021a80467875d4976adb46fa22f584952b24916163156",
+      "bytes": 2897094
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "63fe49ce1391ba1e8dd06662da6a42efc7d420ba69840ffec1130a9d18c12490",
-      "bytes": 1285242
+      "sha256": "a45e03a0166935ba91d9c5ce52389854e5853c871717988c1ce14e7423670ae1",
+      "bytes": 1285295
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "6f4017e8e338d74310412d47344971a650998a5b7c321b238a02773345d27516",
-      "bytes": 1881974
+      "sha256": "36bda44f3a379e00abff7b149f84f4f6860e6e348cb8efb95f7b4900a9c6a0bd",
+      "bytes": 1882027
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.13",
-      "sha256": "e26e0fa74bc0993d062c46c82b3bbd8fe3bc749bdb33835463e8a11cc9e39d6f",
-      "bytes": 1108938
+      "sha256": "babde681b33438222814b3830094f09d26961774533bc1a45dcf511a02c5c2f4",
+      "bytes": 1109307
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "120e18ad82e3d9197263141b0a3a48ef262ad342b86fa2a8bd93566c6cfcfeac",
-      "bytes": 1018311
+      "sha256": "0f860d225c5618e2fbd84932aa81ef7f2c59d643efb51221160bae790fd03182",
+      "bytes": 1018364
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.10",
-      "sha256": "6a004ed99da52a2a4c1f250f56be46c40278a23e6db0af4323f9aa31986089b2",
-      "bytes": 976228
+      "sha256": "3989cef948390e0df02a3d020abd4ce3c4dbf05845cde46d2d405118d56ed179",
+      "bytes": 976281
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.2",
-      "sha256": "63d3ffabbbc7ba1b88b970ee80cf252c03726010bb8e484a9367e6f923c648d1",
-      "bytes": 1766419
+      "sha256": "9b35f46e68b720755716c5104c1854053dfb8c80fcd61bc1fda2f8db35d0b652",
+      "bytes": 1766472
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2a3dab17946aec82dac0fa312f10f8fa1680cd9ab89611988f663da8e8b64e40",
-      "bytes": 812227
+      "sha256": "ea01e023d96c3ba394e75978bbe148b3c53074a4a0fecee75669a04ddbd97435",
+      "bytes": 812280
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "8a2a5da7fcc39c3178cdca4110d7b1b18ae0850b3f43232d8d67386ef7977291",
-      "bytes": 1863095
+      "sha256": "bef07285f751a04f5b4b0e74b1f417889693a9a0b07f82b6d32a50c837031797",
+      "bytes": 1863148
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c60cf09a746f01556f6a0d738bac82e9c0fe0710e4db2e77600031eb31e95a6b",
+  "enginesSha256": "1d1ea7e484db7daa8f33d2988e39197dcf3fe3502a7141a191b276f05eecacc3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
