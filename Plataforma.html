@@ -61988,7 +61988,7 @@ async function bkEnviar(){
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
- return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+ return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
@@ -66130,7 +66130,7 @@ async function bkEnviar(){
  /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
  let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
  if(j&amp;&amp;j.ok===true)return{ok:true,nome,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
- return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+ return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
 const bkEstado=()=>{const s=LS.get('bk',{});return s&amp;&amp;typeof s==='object'?s:{}};
 function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado();
  if(s.ok===bkHoje())return'Enviado hoje'+(s.hm?' às '+s.hm:'')+'.';return s.ok?'Último envio em '+s.ok.split('-').reverse().join('/')+'. Hoje ainda não.':'Ainda não enviado.'}
@@ -68501,7 +68501,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
    catch(e){throw Error(e&amp;&amp;e.name==='AbortError'?'Drive: o receptor demorou demais':'Drive: sem conexão com o receptor')}finally{clearTimeout(t)}
    if(j&amp;&amp;j.ok===true)return j;if(j&amp;&amp;j.erro==='ausente')return null;
-   throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'Drive: o receptor está sem a pasta configurada (PASTA_ID)':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
+   throw Error(j&amp;&amp;j.erro==='token'?'Drive: o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'Drive: o receptor está sem a pasta configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra':'Drive: o receptor recusou ('+String(j&amp;&amp;j.erro||'resposta inválida').slice(0,60)+')')},
   /* 2.31.0 · PDF do atendimento/rotina na ficha da Equipe: o celular do técnico já manda o PDF para Técnicos/<ID> <nome> (receptor v5 deixa o token de leitura listar e ler só .pdf ali).
      Atendimento com OS: o nome leva AT-<id em hexa>; chamado: CHAMADO-<6 últimos do id>; rotina: DATA_ROTINA.pdf. Devolve {blob,nome}, ou null se o PDF ainda não chegou ao Drive. */
   async pdf(k,x){const c=this.cfg();if(!c.ok)throw Error('Configure o Drive (botão Drive) para abrir o PDF');
@@ -68608,7 +68608,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    if(!x||!/<svg\b/i.test(x.conteudo||''))return{s:'invalido'};
    if(guardar)try{const ca=await caches.open(CH);await ca.put(KEY,new Response(x.conteudo,{headers:{'content-type':'image/svg+xml','x-em':f.em||''}}))}catch(e){}
    return{s:'ok',t:x.conteudo,novo:true}},
-  plantaMarca(s,m){try{ls.set('linha.mapa.est',JSON.stringify({s,m:String(m||'').slice(0,80),em:new Date().toISOString()}))}catch(e){}},
+  plantaMarca(s,m){try{ls.set('linha.mapa.est',JSON.stringify({s,m:String(m||'').slice(0,200),em:new Date().toISOString()}))}catch(e){}},
   plantaEst(){const e=lerLS('linha.mapa.est',null)||{},T={config:'este celular não tem o link e o token do Drive. Abra Dados e envio › Configurar backup.',offline:'sem internet. Abra o Linha com sinal e tente de novo.',
     rede:'sem conexão com o receptor do Drive. Confira o sinal e tente de novo.',token:'o receptor não aceitou o token deste celular. Abra Dados e envio › Configurar backup, digite o token atual e toque em Testar conexão. Se o token estiver certo, o receptor pode estar sem a pasta configurada (PASTA_ID).',
     receptor:'o receptor recusou o pedido'+(e.m?' ('+e.m+')':'')+'.','sem-arquivo':'o arquivo planta_baixa.svg não está na pasta Gestao do Drive (dentro da pasta do receptor).',invalido:'o planta_baixa.svg do Drive não é um SVG válido.'};
@@ -69149,7 +69149,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* o prazo de 30 s vale também para ler o corpo da resposta (o abort do fetch interrompe r.json()) */
   let j=null;try{j=await r.json()}catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':'resposta inválida do receptor (confira se ele está publicado para "Qualquer pessoa")'}}finally{clearTimeout(t)}
   if(j&amp;&amp;j.ok===true)return{ok:true,nome,destino:c.url,mt:pac.mt.length,mm:pac.mm.length,rt:(pac.rt||[]).length,ign:pac.backup.ign||0};
-  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+  return{ok:false,erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token (confira em Configurar) ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  const bkHM=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getHours())+':'+p2(d.getMinutes())};
  function bkTextoStatus(){if(!bkAtivo())return'Desligado. Toque em Configurar e cole o link e o token do receptor.';const s=bkEstado(),c=bkCfg(),a=lerLS('linha.bk.auto',null)||{};
   const falha=BKO.erro?' Falha no envio dos itens: '+BKO.erro+'.':'';
@@ -69211,7 +69211,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,...o}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
   catch(e){return{ok:false,erro:e&amp;&amp;e.name==='AbortError'?'o receptor demorou demais':j===null&amp;&amp;r?'resposta inválida do receptor':'sem conexão com o receptor'}}finally{clearTimeout(t)}
   if(j&amp;&amp;j.ok===true)return{ok:true,nome:j.nome};
-  return{ok:false,token:!!(j&amp;&amp;j.erro==='token'),erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID)':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
+  return{ok:false,token:!!(j&amp;&amp;j.erro==='token'),erro:j&amp;&amp;j.erro==='token'?'o receptor não aceitou o token ou o receptor está sem a pasta configurada (PASTA_ID)':j&amp;&amp;j.erro==='config'?'o receptor está sem a pasta do Drive configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra':'o receptor recusou ('+String(j&amp;&amp;j.erro||'sem motivo').slice(0,80)+')'}}
  /* o que o receptor sabe fazer: GET responde {ok,v,pdf,sub}; v1 não tem v. Guardado por 6 h (20 min enquanto não sabe PDF, para notar a atualização logo) */
  async function bkCap(force){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},idade=Date.now()-(Date.parse(s.em||'')||0);
   if(!force&amp;&amp;s.url===c.url&amp;&amp;s.ok!==undefined&amp;&amp;idade<(s.sub?6*3600e3:20*60e3))return s;
@@ -69807,7 +69807,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   MOT:{'sem-pessoa':'Informe quem usa este celular em Dados e envio.',receptor:'O receptor do Drive precisa ser atualizado para a versão 7.',desligado:'Este celular não está ligado ao Drive. Receba o QR privado da plataforma.',
    regras:'Este app está desatualizado para este checklist. Atualize o app.',rede:'Sem conexão com o Drive.',resposta:'O Drive não confirmou. O app tenta de novo.',prazo:'O Drive demorou demais. O app tenta de novo.',ocupado:'O Drive está ocupado. O app tenta de novo.',falha:'O Drive não gravou. O app tenta de novo.',
    ilegivel:'O arquivo no Drive está ilegível. Avise a Administração.',versao:'O receptor do Drive está mais antigo que o checklist. Avise a Administração.',token:'O receptor não aceitou o token. Receba o QR privado de novo.',
-   'leitura-apenas':'O token deste celular é só de leitura. Receba o QR privado da plataforma.',config:'O receptor está sem a pasta do Drive configurada.',ausente:'O checklist não foi encontrado no Drive.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',
+   'leitura-apenas':'O token deste celular é só de leitura. Receba o QR privado da plataforma.',config:'O receptor está sem a pasta do Drive configurada ou a pasta está na lixeira do Drive: restaure antes de criar outra.',ausente:'O checklist não foi encontrado no Drive.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',
    obs:'Falta a observação. Escreva o que mudou e envie de novo.','obs-longa':'A observação passa de 300 letras.',foto:'Falta a foto ou o motivo de não ter foto.','foto-repetida':'Já existe outra foto com este código. Tire a foto de novo.','foto-ilegivel':'Não foi possível ler esta foto. Use JPG ou PNG.',valor:'Valor inválido ou em branco.',tempo:'Tempo inválido.',
    invalido:'O registro não foi aceito.',conflito:'O checklist mudou antes deste envio. Confira e faça de novo.',cancelado:'O checklist foi cancelado.','ja-existe':'Já existe um checklist para este dia e turno.','ja-concluido':'O checklist já foi concluído.',
    pessoa:'Pessoa fora do cadastro.',item:'Esta pergunta não está mais no checklist.',conferencia:'Esta pergunta é preenchida pela conferência.',desatualizado:'Chegou resposta nova. Confira de novo.','sem-divergencia':'Esta divergência já foi resolvida.',

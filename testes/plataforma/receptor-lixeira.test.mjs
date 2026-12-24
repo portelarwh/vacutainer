@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-const { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const app = createRequire(import.meta.url)('../../scripts/html.cjs').load(), { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T02:00:00Z'), iso = ms => new Date(ms).toISOString();
 const DIA = '2026-12-23', SUB = 'Técnicos/9002 Ana', EQ = 'Gestao/equipe', TURNO = 'Checklist/turno', ID = 'chk-1', b64 = t => Buffer.from(t).toString('base64');
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
@@ -126,4 +126,9 @@ test('chkLer sem mudança sai do cache com 0 chamadas ao Drive; com mudança, va
   const R = novo(false).abre(); certo(R.chk('chkLer', { id: ID, rev: 0 })); R.sim.drive = {}; const r = certo(R.chk('chkLer', { id: ID, rev: 1 }));
   assert.equal(r.semMudanca, true); assert.deepEqual(R.sim.drive, {}, 'nem abrir a pasta'); certo(R.responde('MET-01')); R.sim.drive = {}; assert.equal(certo(R.chk('chkLer', { id: ID, rev: 1 })).rev, 2);
   assert.equal(R.sim.drive.getFolderById, 1); assert.equal(R.sim.drive.isTrashed, 4, 'pasta principal, Checklist, turno e o arquivo'); R.raiz.setTrashed(true); assert.equal(R.chk('chkLer', { id: ID, rev: 1 }).erro, 'config');
+});
+
+test('todo lugar do Linha que traduz "config" manda restaurar a pasta antes de criar outra', () => {
+  const FRASE = 'ou a pasta está na lixeira do Drive: restaure antes de criar outra', T = ['linha', 'meu-turno', 'manutencao'].map(b => app.text('celular/' + b)).join('\n');
+  const L = [...T.matchAll(/erro==='config'\?'([^']+)'/g), ...T.matchAll(/config:'(O receptor[^']+)'/g)].map(m => m[1]); assert.equal(L.length, 6, L.join('|')); for (const t of L) { assert.match(t, /sem a pasta (do Drive )?configurada/); assert.ok(t.includes(FRASE), t); }
 });

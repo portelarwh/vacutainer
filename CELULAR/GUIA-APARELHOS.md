@@ -196,6 +196,7 @@ Só leve aos demais celulares depois de um turno sem perda.
 | "backup desligado" | O celular leu o QR comum. Leia o QR privado. |
 | "Este celular não está ligado ao Drive. Receba o QR privado da plataforma." | Leia o QR privado. |
 | "O receptor NÃO aceitou este token." | A chave mudou. Salve a nova na Administração e leia outro QR privado. |
+| "sem a pasta do Drive configurada … ou a pasta está na lixeira do Drive: restaure antes de criar outra" | Olhe primeiro a lixeira do Drive e restaure a pasta. O Google apaga tudo em 30 dias. Não crie outra pasta. Se ela não está na lixeira, confira o `PASTA_ID` (parte 2.2). O que faltava enviar sai sozinho depois. |
 | "O receptor do Drive precisa ser atualizado para a versão 7." | Faça a parte 2.2. |
 | "O cadastro do checklist não está no Drive. Abra o Linha no celular ADM com internet." | Faça isso e tente de novo. |
 | "O cadastro do checklist não foi publicado." | No celular ADM: leia o motivo ao lado e reabra o app com internet. |
