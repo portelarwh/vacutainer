@@ -29,9 +29,11 @@ const limpa = (f, m) => f.evaluate(async m => { const d = await new Promise((ok,
 const lerArq = (p, n) => p.evaluate(async n => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); d = await d.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text()); }, n);
 const quadro = {};
 const recarregaEGrava = async (p, tit, antes = '') => {
-  await p.reload(); const h = await p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); const f = await h.contentFrame();
+  /* a resposta à pergunta é posta antes de o módulo abrir: trocada depois, com a máquina lenta a pergunta já tinha saído (aceita pelo navegador do teste) e o caso falhava */
+  if (!p.__resp) { p.__resp = true; await p.addInitScript(() => { window.__nconf = 0; window.__cancela = sessionStorage.getItem('__cancela') === '1'; window.confirm = () => { window.__nconf++; return !window.__cancela; }; }); }
+  await p.evaluate(v => sessionStorage.setItem('__cancela', v), antes ? '1' : ''); await p.reload(); const h = await p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); const f = await h.contentFrame();
   await f.waitForFunction(() => typeof Store !== 'undefined' && Store.fila && Store.fila.aba, null, { timeout: 60000, polling: 5 });
-  const qid = await f.evaluate(antes => { window.__nconf = 0; window.confirm = () => { window.__nconf++; return !window.__cancela; }; if (antes) eval(antes); Store.commit({ k: '__durante_teste' }, { silencio: true }); return Store.queue.at(-1).qid; }, antes);
+  const qid = await f.evaluate(() => { Store.commit({ k: '__durante_teste' }, { silencio: true }); return Store.queue.at(-1).qid; });
   await f.waitForFunction(() => window.vacPagina?.pronto() && !Store.saving, null, { timeout: 60000 }); await p.waitForTimeout(1500); quadro.atual = f; return { f, qid };
 };
 (async () => {
