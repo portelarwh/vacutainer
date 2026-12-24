@@ -16,7 +16,7 @@ const CAD = { equipamentos: ['EQ01', 'EQ02', 'EQ03', 'EQ 04/B'].map(c => ({ codi
   const ev = (p, fn, a) => p.evaluate(fn, a);
   const PASTA = { limpa: async () => { const d = await navigator.storage.getDirectory(); for await (const [n] of d.entries()) await d.removeEntry(n, { recursive: true }); },
     grava: async ([nome, j]) => { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases', { create: true }); const fh = await bd.getFileHandle(nome, { create: true }); const w = await fh.createWritable(); await w.write(JSON.stringify(j)); await w.close(); },
-    le: async nome => { try { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await bd.getFileHandle(nome)).getFile()).text()); } catch (e) { return null; } },
+    le: async nome => { try { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases'); return await __lerArquivo(bd, nome); } catch (e) { return null; } },
     conecta: async () => { const d = await navigator.storage.getDirectory(); const s0 = IDB.set; IDB.set = async (k, v) => k === 'pasta' ? undefined : s0.call(IDB, k, v); return Store.usar(d); } };
 
   // ---------- AT-04 · aba aberta na virada do dia: ao voltar, o resumo (exports) passa a ser de hoje

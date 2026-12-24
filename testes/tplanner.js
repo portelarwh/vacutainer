@@ -12,7 +12,7 @@ const CAD = { schema: 'vac-cadastros', rev: 3, equipamentos: [{ codigo: 'EQ03', 
 const LIMPA = async cad => { const d = await navigator.storage.getDirectory(); for await (const [n] of d.entries()) await d.removeEntry(n, { recursive: true }); localStorage.clear(); localStorage.setItem('vac.cadastros', JSON.stringify(cad)); };
 // o OPFS é só a pasta simulada: o Chromium do teste não aguenta guardar a raiz do OPFS no IndexedDB (a pasta real vem do seletor)
 const CONECTA = async () => { const d = await navigator.storage.getDirectory(); const s0 = IDB.set; IDB.set = async (k, v) => k === 'pasta' ? undefined : s0.call(IDB, k, v); await Store.usar(d); await new Promise(r => setTimeout(r, 100)); };
-const LER = async () => { const d = await navigator.storage.getDirectory(); try { const b = await d.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await b.getFileHandle('iniciativas-base.json')).getFile()).text()); } catch (e) { return null; } };
+const LER = async () => { const d = await navigator.storage.getDirectory(); try { return await __lerArquivo(await d.getDirectoryHandle('00. Bases'), 'iniciativas-base.json'); } catch (e) { return null; } };
 const espera = p => p.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 8000 }).catch(() => { });
 
 (async () => {

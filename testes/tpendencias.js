@@ -30,7 +30,7 @@ const BASE = (k, rev, n) => { const b = { schema: PG[k].schema, schemaVersion: 1
   // pasta simulada: escreve/lê/apaga a base em 00. Bases; conecta sem guardar a raiz do OPFS no IndexedDB (o Chromium do teste não aguenta)
   const PASTA = { limpa: async () => { const d = await navigator.storage.getDirectory(); for await (const [n] of d.entries()) await d.removeEntry(n, { recursive: true }); },
     grava: async ([nome, j]) => { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases', { create: true }); const fh = await bd.getFileHandle(nome, { create: true }); const w = await fh.createWritable(); await w.write(typeof j === 'string' ? j : JSON.stringify(j)); await w.close(); },
-    le: async nome => { try { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases'); return await (await (await bd.getFileHandle(nome)).getFile()).text(); } catch (e) { return null; } },
+    le: async nome => { try { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases'); return await __lerTexto(bd, nome); } catch (e) { return null; } },
     apaga: async nome => { const d = await navigator.storage.getDirectory(), bd = await d.getDirectoryHandle('00. Bases'); await bd.removeEntry(nome); },
     conecta: async () => { const d = await navigator.storage.getDirectory(); const s0 = IDB.set; IDB.set = async (k, v) => k === 'pasta' ? undefined : s0.call(IDB, k, v);
       if (typeof Store.usar === 'function') return Store.usar(d); Store.dir = vacRaiz(d); Store.dirName = d.name; Store.perm = true; await Store.reload(); await Store.save(); } };   // Paradas antes da C1 não tinha usar()
