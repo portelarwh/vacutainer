@@ -5600,9 +5600,10 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
     ou trata como conflito). null = gravou. `_lido` é o texto de que saiu esta gravação; leitura fora da fila de gravação (Restaurar) não o muda. nova = a base ainda não existia */
  async writeRemote(nova=false){if(this.formato)throw new Error(this.formato);const day=todayISO(),k='vac.bkp.'+PAGE.id;
   if(localStorage.getItem(k)!==day){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);localStorage.setItem(k,day);await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
-  let ja='';try{ja=(await vacLerFirme(()=>this.readFile(PAGE.baseFile))).text}catch(e){if(!nova||!vacNaoAchou(e))throw e}
+  let ja='',lido=null;try{const r=await vacLerFirme(()=>this.readFile(PAGE.baseFile));ja=r.text;if(r.file.size)lido={m:r.mod,s:r.file.size,t:ja}}catch(e){if(!nova||!vacNaoAchou(e))throw e}
   if(ja!==(nova?'':this._lido))return this.readRemote();
-  await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B));try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}return null},
+  /* RESTAURA-JANELA (24/12/2026): conferida de novo no instante da escrita (vacEscreverSeIgual, como no cadastro). Mudou: nada é escrito e segue o mesmo caminho acima (Restaurar cópia recusa; as outras alterações são reaplicadas sobre a base nova) */
+  if(await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B),lido)==='mudou')return this.readRemote();try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}return null},
  /* 3.2.143 · prova de que a MINHA gravação está no arquivo relido: a última linha da auditoria desta cópia. Vale também se outra estação já gravou a partir da minha */
  minha(d){const a=(this.B.audit||[]).at(-1);if(!a)return false;const k=JSON.stringify(a);return(d.audit||[]).some(x=>JSON.stringify(x)===k)},
  /* pendência que já tinha chegado à pasta (só a conferência falhou): exige que esta estação tenha tentado gravar exatamente esta cópia (prova), para nunca descartar pendência que não foi escrita */
@@ -75649,14 +75650,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.2",
-      "sha256": "3bd4f2ed3979f4ca1c0737746c68a925f9ff57c511843687f1674d55397e6aff",
-      "bytes": 1930215
+      "sha256": "b637397a7fb9a075f32ff6b38fd8b21f1ba6ae6425f2db8a9c14cac1199bd5d0",
+      "bytes": 1930582
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "27c27402bb6167d083135af4e14ecd25c36eeb7512699846b0ba16a083c6320e",
+  "enginesSha256": "d443100826c83cab59845231ad258f292e182e7acfea3c3a906b1dff9b2fb305",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
