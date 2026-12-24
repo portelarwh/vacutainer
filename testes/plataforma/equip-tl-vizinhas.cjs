@@ -13,7 +13,7 @@ const CASOS = [[5, 8, 5], [10, 5, 3], [15, 3, 5], [5, 3, 5]], DIA = '2026-11-09'
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await ctx.newPage(), erros = [];
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort()); page.on('pageerror', e => erros.push(e.message));
     await page.clock.setFixedTime(new Date('2026-11-10T10:00:00')); await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/equip');
-    const f = await (await page.locator('iframe[title="Módulo Equipamentos"]').elementHandle({ timeout: 60000 })).contentFrame(); await f.waitForSelector('.sq-g', { timeout: 30000 });
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Equipamentos'); await f.waitForSelector('.sq-g', { timeout: 30000 });
     const falhas = []; let n = 0;
     for (const w of [1440, 1366, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
