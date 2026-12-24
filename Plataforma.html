@@ -13865,13 +13865,26 @@ const Store = (() => {
   async function abasVivas() {   /* null: navegador sem Web Locks (o dono é incerto) */
     try { if (!navigator.locks || !navigator.locks.query) return null; const q = await Promise.race([navigator.locks.query(), new Promise((_, rej) => setTimeout(() => rej(new Error('sem resposta')), 1500))]);
       return new Set((q.held || []).map(x => x.name).filter(n => n &amp;&amp; n.startsWith('oee-aba-')).map(n => n.slice(8))); } catch (e) { return null; } }
+  /* juiz de 24/12 (P3): o id da pendência antiga vem do conteúdo dela. A migração que repete (interrompida antes de apagar o antigo) cai na
+     mesma chave e não cria uma segunda cópia; e quem grava ou descarta a migrada apaga também o antigo de mesmo conteúdo */
+  const hashTexto = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + t.length.toString(36); };
+  const idVelha = v => 'antiga-' + hashTexto(JSON.stringify(v));
+  const lerAntigas = async () => { const p = await IDB.get('pending').catch(() => null), o = await IDB.get('pending.outras').catch(() => null), L = [];
+    if (p &amp;&amp; p.db) L.push({ k: 'pending', v: p }); if (o &amp;&amp; typeof o === 'object') for (const [c, v] of Object.entries(o)) if (v &amp;&amp; v.db) L.push({ k: 'pending.outras', c, v });
+    return { p, o, L: L.map(x => Object.assign(x, { id: idVelha(x.v) })) }; };
+  /* apaga o antigo ('pending' ou um item de 'pending.outras') cujo id de conteúdo é este */
+  async function apagaAntiga(id) {
+    const { o, L } = await lerAntigas(), dels = [], outras = o &amp;&amp; typeof o === 'object' ? Object.assign({}, o) : null; let mudouO = false;
+    for (const x of L) if (x.id === id) { if (x.k === 'pending') dels.push('pending'); else { delete outras[x.c]; mudouO = true; } }
+    if (mudouO) { if (Object.keys(outras).length) await IDB.set('pending.outras', outras).catch(e => console.warn('pendência', e)); else dels.push('pending.outras'); }
+    if (dels.length) await IDB.troca([], dels).catch(e => console.warn('pendência', e));
+  }
   async function migrarAntigas() {
     const ant = async () => ({ p: await IDB.get('pending').catch(() => null), o: await IDB.get('pending.outras').catch(() => null) });
     const a0 = await ant(); if (!a0.p &amp;&amp; !a0.o) return;
     await travaPend(async () => {
-      const { p, o } = await ant(), L = [];
-      if (p &amp;&amp; p.db) L.push(p); if (o &amp;&amp; typeof o === 'object') for (const v of Object.values(o)) if (v &amp;&amp; v.db) L.push(v);
-      const puts = L.map(v => { const { _outra, ...x } = v, id = 'antiga-' + ABA + '-' + (++pendSeq) + '.0.' + Date.now().toString(36);   /* contador da aba: nunca repete, nem com o relógio parado */ return [PEND + id, Object.assign(x, { id, aba: '' })]; });
+      const { p, o, L: LA } = await lerAntigas(), L = LA.map(x => x.v), ja = new Set((await IDB.chaves(PEND).catch(() => [])) || []);
+      const puts = L.map(v => { const { _outra, ...x } = v, id = idVelha(v); return [PEND + id, Object.assign(x, { id, aba: '' })]; }).filter(([k], i, a) => !ja.has(k) &amp;&amp; a.findIndex(y => y[0] === k) === i);
       if (puts.length) await IDB.troca(puts, []);
       for (const [k, v] of puts) { const r = await IDB.get(k).catch(() => null); if (!r || r.id !== v.id) return; }   /* relê: o antigo só sai com o novo lido */
       const b = await ant(), dels = [];
@@ -13882,14 +13895,21 @@ const Store = (() => {
   }
   const abaDe = id => String(id || '').split('.')[0];
   /* as guardadas que esta aba pode oferecer: de outra sessão desta aba ou de aba que fechou; sem Web Locks, todas (dono incerto). A mais recente primeiro */
+  /* juiz de 24/12 (P3): a antiga cujas alterações a base já tem (mesmo ID de auditoria e mesmo valor) não é oferecida */
+  function jaNaBase(p) {
+    const L = (p &amp;&amp; p.db &amp;&amp; p.db.auditLog) || []; if (!L.length || !S.db || S.mode !== 'pasta' || p.baseId !== S.db.baseId) return false;
+    const m = new Map((S.db.auditLog || []).map(a => [a &amp;&amp; a.id, a])); return L.every(a => { const b = a &amp;&amp; m.get(a.id); return b &amp;&amp; JSON.stringify(b.after ?? null) === JSON.stringify(a.after ?? null) &amp;&amp; JSON.stringify(b.before ?? null) === JSON.stringify(a.before ?? null); });
+  }
   async function orfas() {
     await migrarAntigas().catch(e => console.warn('pendência', e));
     const vivas = await abasVivas(), ks = (await IDB.chaves(PEND).catch(() => [])) || [], out = [];
     for (const k of ks) { const id = k.slice(PEND.length), a = abaDe(id); if (id === S.pendId || (a !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(a))) continue;
       const v = await IDB.get(k).catch(() => null); if (v &amp;&amp; v.db &amp;&amp; v.id === id) out.push(!vivas &amp;&amp; a !== ABA &amp;&amp; !a.startsWith('antiga-') ? Object.assign(v, { donoIncerto: true }) : v); }
-    return out.sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
+    /* juiz de 24/12 (P2-1): com o navegador cheio a migração não grava; a antiga continua oferecida (com Gravar agora) direto da chave antiga */
+    const tem = new Set(ks); for (const x of (await lerAntigas()).L) if (!tem.has(PEND + x.id) &amp;&amp; !out.some(p => p.id === x.id)) { const { _outra, ...v } = x.v; out.push(Object.assign(v, { id: x.id, aba: '', velha: true })); }
+    return out.filter(p => !(String(p.id).startsWith('antiga-') &amp;&amp; jaNaBase(p))).sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
   }
-  async function contaGuardadas() { try { const vivas = await abasVivas(), ks = (await IDB.chaves(PEND)) || []; S.nGuardadas = ks.map(k => k.slice(PEND.length)).filter(id => id !== S.pendId &amp;&amp; !(abaDe(id) !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(abaDe(id)))).length; emit('status'); } catch (e) { } }
+  async function contaGuardadas() { try { S.nGuardadas = (await orfas()).length; emit('status'); } catch (e) { } }   /* juiz de 24/12 (P2-1): a pílula conta o que a lista oferece, antigas não migradas incluídas */
   function pendDados() {
     const naPasta = S.mode === 'pasta' &amp;&amp; S.backend, ids = (S.sessIds || []).slice();
     return { id: S.pendId, aba: ABA, db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode, baseId: S.db.baseId, pastaId: naPasta ? S.backend.pastaId || '' : 'local:' + S.mode,
@@ -13906,7 +13926,7 @@ const Store = (() => {
   function fimSessao(apagar) {
     const id = S.pendId, her = S.herdadas || []; S.pendId = null; S.sessIds = []; S.herdadas = [];
     if (!apagar || !id) return pendQ;
-    return naFila(async () => { const dels = [PEND + id]; for (const h of her) { const x = await IDB.get(PEND + h.id).catch(() => null); if (x &amp;&amp; x.at === h.at &amp;&amp; x.rev === h.rev) dels.push(PEND + h.id); }
+    return naFila(async () => { const dels = [PEND + id]; for (const h of her) { if (h.velha) { await apagaAntiga(h.velha); continue; } const x = await IDB.get(PEND + h.id).catch(() => null); if (x &amp;&amp; x.at === h.at &amp;&amp; x.rev === h.rev) dels.push(PEND + h.id); }
       try { await IDB.troca([], dels); } catch (e) { console.warn('pendência', e); } contaGuardadas(); });
   }
   /* antes de trocar a base da página: guarda o que não foi gravado e confere que nada foi editado durante a escrita (P1-D). Sem espaço: recusa a troca */
@@ -13923,13 +13943,14 @@ const Store = (() => {
   function assumir(p) {
     /* sem id: não veio do armazém (nada a assumir); vira a sessão desta aba e é guardada na chave nova se não gravar */
     if (p &amp;&amp; p.db &amp;&amp; !p.id) return Promise.resolve(Object.assign({}, p, { id: novoIdPend(), aba: ABA, herdadas: [] }));
+    if (p &amp;&amp; p.db &amp;&amp; p.velha) { const { velha, ...x } = p; return Promise.resolve(Object.assign(x, { id: novoIdPend(), aba: ABA, herdadas: [{ velha: p.id }] })); }   /* juiz de 24/12 (P2-1): antiga não migrada; ao gravar, o antigo sai */
     return travaPend(async () => {
       const orig = await IDB.get(PEND + p.id).catch(() => null);
       if (!orig || !orig.db) { const e = new Error('Estas alterações já foram assumidas por outra aba ou descartadas. Nada foi gravado.'); e.assumida = true; throw e; }
       const vivas = await abasVivas(), a = abaDe(orig.id);
       if (a !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(a)) throw new Error('Estas alterações são de outra aba aberta da Produção. Nada foi gravado.');
       const id = novoIdPend(), copia = Object.assign({}, orig, { id, aba: ABA }), sem = !temTravas();
-      const herdadas = (orig.herdadas || []).concat(sem ? [{ id: orig.id, at: orig.at, rev: orig.rev }] : []); copia.herdadas = herdadas;
+      const herdadas = (orig.herdadas || []).concat(sem ? [{ id: orig.id, at: orig.at, rev: orig.rev }] : []).concat(String(orig.id).startsWith('antiga-') ? [{ velha: orig.id }] : []); copia.herdadas = herdadas;
       await IDB.troca([[PEND + id, copia]], sem ? [] : [PEND + orig.id]);
       return copia;
     });
@@ -14318,7 +14339,7 @@ const Store = (() => {
           try { await S.backend.backup(bkN, ext.text); if (bkDia) await vacBackupRegistro.registrar('oee', { ok: true, arquivo: bkN, dir: bkDir }); }
           catch (e) { await vacBackupRegistro.registrar('oee', { erro: e, arquivo: bkN, dir: bkDir }); throw e; }
           if (trocou()) { flushSoon(); return; }
-          S.lastDailyBackup = todayKey; await IDB.set('lastDailyBackup', todayKey);
+          S.lastDailyBackup = todayKey; await IDB.set('lastDailyBackup', todayKey).catch(e => console.warn('marca do backup do dia', e));   /* juiz de 24/12 (P2-3): marca auxiliar do navegador nunca derruba a gravação na pasta */
           /* COPIA-DIA: o que outra estação gravou durante a cópia não pode ser escrito por cima */
           const ag = await lerConhecida();
           if (!ag || ag.text !== ext.text) {
@@ -14550,7 +14571,7 @@ const Store = (() => {
   }
   /* a janela fechada no X não decide: a guardada continua na chave dela (nada é movido); diz se ainda está guardada */
   async function guardarFechada(p) { return !!(p &amp;&amp; p.id &amp;&amp; await IDB.get(PEND + p.id).catch(() => null)); }
-  async function discardPending(p) { if (p &amp;&amp; p.id) await travaPend(async () => { await IDB.del(PEND + p.id); }); contaGuardadas(); }
+  async function discardPending(p) { if (p &amp;&amp; p.id) await travaPend(async () => { if (!p.velha) await IDB.del(PEND + p.id); if (String(p.id).startsWith('antiga-')) await apagaAntiga(p.id); }); contaGuardadas(); }
   /* F5 sem pasta (ajuste 3): a mais recente sem dono vivo, feita fora da pasta, volta direto na tela, sem janela; as outras ficam na lista */
   async function retomarLocal() {
     if (S.mode !== 'local' &amp;&amp; S.mode !== 'arquivo') return null;
@@ -18092,10 +18113,13 @@ function openBadge() { const n = db().productionDays.filter(d => !d.deleted &amp
 function renderBanner() {
   const S = Store.S; let h = '';
   if (S.mode === 'pasta' &amp;&amp; S.cadastroEstado !== 'ok') h += `<div class="banner crit" role="alert" data-vac-cadastro><p><b>${S.cadastroEstado === 'erro' ? 'Cadastro da Administração ilegível.' : 'Cadastro da Administração não encontrado.'}</b> A Produção lê linhas, equipamentos, catálogos, turnos, metas e códigos de parada só da Administração${S.cadastroEstado === 'erro' ? ': não consegui ler o arquivo, então nada é calculado com ele até a leitura funcionar.' : ': cadastre-os lá (ou conecte a pasta certa). Sem cadastro nada é calculado.'}</p></div>`;
+  /* juiz de 24/12 (P2-2): navegador cheio em qualquer modo (pasta, local, arquivo): diz que nada foi guardado e oferece baixar o digitado */
+  const semEspaco = !!(S.erroGuarda &amp;&amp; S.dirty &amp;&amp; S.mode !== 'exemplo'), baixa = semEspaco ? `<button class="btn sm primary" data-act="baixaDigitado">${I.down} Baixar o que foi digitado</button>` : '';
+  if (semEspaco &amp;&amp; S.status !== 'erro') h += `<div class="banner crit" role="alert" data-vac-semespaco><p><b>Sem espaço no navegador: as alterações NÃO ficaram guardadas neste navegador.</b> ${S.mode === 'pasta' ? 'Elas ainda não chegaram à pasta.' : 'Elas existem só nesta página.'} Não feche nem recarregue a página: baixe o que foi digitado.</p>${baixa}</div>`;
   if (S.formato) h += `<div class="banner crit" role="alert" data-vac-formato><p><b>${esc(S.formato)}</b> A base fica só para consulta: nada é gravado nela.</p></div>`;
   if (S.mode === 'exemplo') h += `<div class="banner demo" role="status"><p><b>Demonstração.</b> Você está numa cópia com dados fictícios. Nada é gravado na base da pasta; ao sair, tudo volta como estava.</p><button class="btn sm primary" data-act="exitex">Sair da demonstração</button></div>`;
   else if (S.status === 'conflito') h += `<div class="banner crit" role="alert"><p><b>A base externa foi alterada depois da última leitura.</b> ${S.conflict ? `Versão ${S.conflict.externalVersion} gravada por ${esc(S.conflict.externalBy || '—')} em ${U.brDT(S.conflict.externalAt)}. Sua cópia partiu da versão ${S.conflict.localVersion}.` : ''} Nada foi sobrescrito.</p><button class="btn primary sm" data-act="conflict">Resolver</button></div>`;
-  else if (S.status === 'erro') h += `<div class="banner crit" role="alert"><p><b>Erro ao salvar:</b> ${esc(S.error || '')}${S.erroGuarda ? '' : ' As alterações continuam guardadas neste navegador.'}</p><button class="btn sm" data-act="retry">Tentar de novo</button></div>`;
+  else if (S.status === 'erro') h += `<div class="banner crit" role="alert"${semEspaco ? ' data-vac-semespaco' : ''}><p><b>Erro ao salvar:</b> ${esc(S.error || '')}${S.erroGuarda ? (semEspaco &amp;&amp; !/NÃO ficaram guardadas/.test(S.error || '') ? ' Sem espaço no navegador: as alterações NÃO ficaram guardadas neste navegador.' : '') : ' As alterações continuam guardadas neste navegador.'}</p><button class="btn sm" data-act="retry">Tentar de novo</button>${baixa}</div>`;
   else if (S.mode === 'aguardando' &amp;&amp; S.erroLeitura) {
     /* PROD-ABRE: aviso conforme o motivo (recusa de leitura, arquivo ausente ou de 0 byte, conteúdo que não abre) */
     const bk = S.backupsAusente, tit = S.erroTipo === 'ausente' ? `A pasta está conectada, mas o arquivo da base da Produção (${esc(BASE_FILE)}) não está na pasta ou está vazio.` : S.erroTipo === 'conteudo' ? 'A pasta está conectada, mas a base da Produção na pasta não pôde ser aberta.' : 'A pasta está conectada, mas não deixou ler a base da Produção.';
@@ -18208,13 +18232,13 @@ function conflictModal() {
     });
 }
 /* cabeçalho v2: quem entra pelo ID passa a ser o usuário do OEE */
-function vacAoTrocarUsuario(n) { Store.S.user = n || ''; try { IDB.set('user', n || ''); } catch (e) { } renderTop(); render(); }   /* render: a tela de quem saiu não fica para quem entrou (2ª devolução do juiz) */
+function vacAoTrocarUsuario(n) { Store.S.user = n || ''; try { IDB.set('user', n || '').catch(() => { }); } catch (e) { } renderTop(); render(); }   /* render: a tela de quem saiu não fica para quem entrou (2ª devolução do juiz) */
 function askUser(first) {
   if (typeof vacLogin !== 'undefined' &amp;&amp; !vacLogin.dispensado()) return vacLogin.abrir({ trocar: !!vacLogin.sessao() });
   const known = ((typeof vacCad === 'function' &amp;&amp; vacCad() &amp;&amp; vacCad().usuarios) || []).filter(u => u &amp;&amp; u.nome &amp;&amp; u.ativo !== false).map(u => u.nome);
   modal(first ? 'Quem está usando?' : 'Usuário atual', `<p class="small muted">O nome identifica quem lançou, alterou, fechou ou reabriu registros. Não é uma senha nem autenticação.</p><div class="form"><label class="f wide"><span>Nome</span><input type="text" id="uName" list="uList" maxlength="60" value="${esc(Store.S.user)}" autofocus autocomplete="off"><datalist id="uList">${known.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label></div>${known.length ? `<div class="row" style="margin-top:8px">${known.map(n => `<button class="btn sm" data-pick="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}`,
     `<button class="btn primary" id="uOk">Usar este nome</button><button class="btn" data-vdemo-entrar onclick="vacDemo.entrar()">Demonstração do sistema</button>`, (el, close) => {
-      const save = async () => { const n = el.querySelector('#uName').value.trim(); if (!n) { toast('Informe um nome.', true); return; } Store.S.user = n; await IDB.set('user', n); try { localStorage.setItem('vac.user', n); } catch (e) { } close(); render(); if (first &amp;&amp; first.then) first.then(); };
+      const save = async () => { const n = el.querySelector('#uName').value.trim(); if (!n) { toast('Informe um nome.', true); return; } Store.S.user = n; await IDB.set('user', n).catch(e => console.warn('nome no navegador', e)); try { localStorage.setItem('vac.user', n); } catch (e) { } close(); render(); if (first &amp;&amp; first.then) first.then(); };
       el.querySelector('#uOk').onclick = save; el.querySelector('#uName').addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
       el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { el.querySelector('#uName').value = b.dataset.pick; save(); });
     }, { sticky: !!first });
@@ -18243,6 +18267,7 @@ function bindGlobal() {
     const act = a.dataset.act;
     if (act === 'conflict') conflictModal();
     else if (act === 'retry') run(() => Store.flush(), 'Base gravada.').then(render);
+    else if (act === 'baixaDigitado') { download(`alteracoes-nao-guardadas_${U.stamp()}.json`, Store.pendingExport()); toast('Arquivo baixado com o que foi digitado. Guarde-o até a gravação chegar à pasta.'); }   /* juiz de 24/12 (P2-2) */
     else if (act === 'relerpasta') { Religa.n = 0; await Religa.tenta(); }
     else if (act === 'criarbase') await Religa.criar();
     else if (act === 'reconnect') { const h = await IDB.get('dirHandle'); if (h) run(() => connectFolder(h, true)); else { const d = await run(pickFolder); if (d) run(() => connectFolder(d, true)); } }
@@ -18261,7 +18286,7 @@ function bindGlobal() {
   wireCabecalho();
   $('#opBtn').onclick = () => go('shift');
   Help.bind();
-  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user); } catch (x) { } renderTop(); render(); } else if (e.key === 'vac.userId') render(); });   /* 3ª devolução do juiz: dono pelo ID */
+  window.addEventListener('storage', e => { if (e.key === 'vac.theme') applyTheme(); if (e.key === 'vac.sistemas') renderSysNav(); if (e.key === 'vac.user') { Store.S.user = e.newValue || ''; try { IDB.set('user', Store.S.user).catch(() => { }); } catch (x) { } renderTop(); render(); } else if (e.key === 'vac.userId') render(); });   /* 3ª devolução do juiz: dono pelo ID */
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
@@ -75680,8 +75705,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "5b1e8613c9d8d9a101487d2ffe05a1fe7bed22674a95c690330b626a25f37eb8",
-      "bytes": 2925730
+      "sha256": "9dd5fb8ff0caa1343a39dda21fc46b7440ca1680082bbcc73d569a249876a01c",
+      "bytes": 2930034
     },
     {
       "id": "perdas",
@@ -75743,7 +75768,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "27b7cf03707bd3ced9e8234275fa5c6854ba369512c14e1f8a530ceae2701f35",
+  "enginesSha256": "94914695d190b90bf6d5cda7cf9d0ab35fd136dfa97cf64788d44be2410d83a9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

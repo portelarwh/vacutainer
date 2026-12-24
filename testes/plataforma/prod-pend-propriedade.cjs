@@ -43,7 +43,11 @@ const extra = () => {
       const cp = async (n, f) => { const t = await __lerTexto(b1, n); const w = await (await bq.getFileHandle(n, { create: true })).createWritable(); await w.write(f ? f(t) : t); await w.close(); };
       await cp('vacutainer-cadastros.json'); await cp('oee-vacutainer-base.json', t => { const b = JSON.parse(t); b.baseId = 'base-p2'; b.saveId = 'sv-p2'; b.auditLog = []; return JSON.stringify(b); });
     });
-    let falha = false, cota = false;
+    let falha = false, cota = false, feitasAtual = [], avisadas = new Set();
+    /* navegador cheio (juiz de 24/12): F5 ou fechar com o digitado só na memória perde o que não coube em lugar nenhum. Vale como "avisada"
+       só se a página mostrava a faixa de sem espaço (com o botão de baixar) naquela hora; sem a faixa, conta como perda */
+    const antesDeSair = async X => { if (!cota) return; const a = await X.f.evaluate(() => ({ faixa: !!document.querySelector('[data-vac-semespaco] [data-act="baixaDigitado"]'), mem: __Q.memoria() })).catch(() => null);
+      if (a && a.faixa) for (const m of feitasAtual) if (a.mem.includes(m)) avisadas.add(m); };
     const prepara = async X => { await X.p.evaluate(gancho); await X.f.evaluate(gancho); await X.f.evaluate(util); await X.f.evaluate(extra); await X.f.evaluate(okAuto);
       await X.p.evaluate(v => { window.top.__g = Object.assign(window.top.__g || {}, { falhaBase: v }); }, falha); if (cota) await X.f.evaluate(() => __Y.cota(true)); };
     const quadro = async X => { const h = await X.p.locator('iframe[title="' + TIT + '"]').elementHandle({ timeout: 60000 }); X.f = await h.contentFrame();
@@ -62,8 +66,8 @@ const extra = () => {
       aplica: async X => X.f.evaluate(async () => (await __Y.aplica()) ? 'ok' : 'sem botão'),
       aplicaDuas: async () => { const r = await Promise.all(viva().map(X => X.f.evaluate(async () => { const j = __Y.janela(), b = j && j.querySelector('#pApply'); if (!b) return 'sem botão'; b.click(); await __Y.dorme(1500); return Store.S.dirty ? 'ficou com ela' : 'ok'; }))); return r.join(' / '); },
       pasta: async (X, q) => X.f.evaluate(q => __Q.conecta(q), q),
-      f5: async X => { await X.p.reload(); await quadro(X); return 'ok'; },
-      fecha: async X => { X.viva = false; await X.p.goto('about:blank'); return 'ok'; },
+      f5: async X => { await antesDeSair(X); await X.p.reload(); await quadro(X); return 'ok'; },
+      fecha: async X => { await antesDeSair(X); X.viva = false; await X.p.goto('about:blank'); return 'ok'; },
       abre: async X => { X.viva = true; await X.p.goto(url + '#/oee'); await quadro(X); return 'ok'; },
       restaura: async X => X.f.evaluate(() => __Q.restaura()),
       semLer: async X => X.f.evaluate(() => __Q.semLer()),
@@ -78,12 +82,12 @@ const extra = () => {
       const j = await janela(X), L = [['edita', 6], ['lento', 1], ['falha', 2], ['cai', 1], ['cota', 1], ['pasta', 2], ['restaura', 1], ['semLer', 1], ['local', 1], ['arquivo', 1], ['importa', 1], ['espera', 1]];
       if (j) L.push(['x', 2], ['aplica', 2]);
       if (viva().length === 2 && (await Promise.all(viva().map(janela))).every(Boolean)) L.push(['aplicaDuas', 2]);
-      if (!cota) L.push(['f5', 1], ['fecha', 1]);
+      L.push(['f5', 1], ['fecha', 1]);   /* também com o navegador cheio (juiz de 24/12) */
       return L;
     };
     const sorteia = (r, L) => { let v = r() * L.reduce((s, x) => s + x[1], 0); for (const [n, w] of L) { if ((v -= w) < 0) return n; } return L[0][0]; };
     for (let k = 0; k < N; k++) {
-      const seed = SEED0 + k, r = rng(seed), feitas = [], log = [];
+      const seed = SEED0 + k, r = rng(seed), feitas = [], log = []; feitasAtual = feitas; avisadas = new Set();
       /* começo limpo: as duas abas abertas na p1, gravação e espaço normais, nada guardado */
       falha = false; cota = false;
       for (const X of abas) { if (!X.viva) await passo.abre(X); await X.p.evaluate(() => { Object.assign(window.top.__g, { falhaBase: false, closeErro: false, lento: 0 }); }); await X.f.evaluate(async () => { __Y.cota(false); document.querySelectorAll('.overlay').forEach(o => o.remove()); if (Store.S.conflict) await Store.resolveReload().catch(() => { }); }); }
@@ -106,11 +110,11 @@ const extra = () => {
         const Y = viva()[0], t1 = await Y.f.evaluate(() => __Q.texto(1)), t2 = await Y.f.evaluate(() => __Q.texto(2)), todos = await Y.f.evaluate(async () => (await __Y.pends()).map(p => ({ id: p.v.id, k: p.k, txt: JSON.stringify(p.v.db.auditLog || []) })));
         const g = todos.map(x => x.txt).join(''); let mem = ''; const of = new Set();
         for (const X of viva()) { mem += await X.f.evaluate(() => __Q.memoria()); const o = await X.f.evaluate(() => __Q.oferece()); o.ids.forEach(id => of.add(id)); if (o.sessao) of.add(o.sessao); }
-        const sumiu = feitas.filter(m => !t1.includes(m) && !t2.includes(m) && !g.includes(m) && !mem.includes(m));
+        const fora = feitas.filter(m => !t1.includes(m) && !t2.includes(m) && !g.includes(m) && !mem.includes(m)), sumiu = fora.filter(m => !avisadas.has(m)), perdidasAvisadas = fora.length - sumiu.length;
         const dup = []; for (const m of feitas) for (const q of [1, 2]) { const v = await Y.f.evaluate(([q, m]) => __Q.vezes(q, m), [q, m]); if (v > 1) dup.push(`${m} ${v}x em p${q}`); }
         const esquecida = todos.filter(x => !of.has(x.id)).map(x => x.k);
         if (sumiu.length || dup.length || esquecida.length) { perdas.push({ seed, sumiu, dup, esquecida, log }); console.log(`FALHA semente ${seed}: ${JSON.stringify({ sumiu, dup, esquecida })}\n  ` + log.join('\n  ')); }
-        else console.log(`ok semente ${seed} (${feitas.length} edição(ões), ${n} passos, ${todos.length} guardada(s))`);
+        else console.log(`ok semente ${seed} (${feitas.length} edição(ões), ${n} passos, ${todos.length} guardada(s)${perdidasAvisadas ? ', ' + perdidasAvisadas + ' perdida(s) com a faixa de sem espaço na tela' : ''})`);
       } catch (e) { perdas.push({ seed, erro: e.message, log }); console.log(`ERRO semente ${seed}: ${e.message.slice(0, 300)}\n  ` + log.join('\n  ')); for (const X of abas) { try { if (X.viva) await quadro(X); } catch (e2) { X.viva = false; } } }
     }
     const js = [...A.erros, ...B.erros].filter(m => !/simulada|cota/.test(m));

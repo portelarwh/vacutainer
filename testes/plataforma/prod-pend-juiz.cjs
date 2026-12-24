@@ -101,6 +101,51 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       return { troca, depois, guardado: await __Y.guardado('zzG1') }; });
       caso(r.troca === 'recusou' && r.depois.modo === 'local' && r.depois.dirty && r.depois.tela && r.guardado, 'P4 navegador cheio: passar para "aguardando" recusa a troca e o digitado fica na tela; com espaço, fica guardado', JSON.stringify(r)); }
 
+    /* juiz de 24/12 (887b978), navegador cheio: toda gravação no armazém do navegador falha */
+    const raizJ = "(await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')";
+    /* P5 (P2-3) · a primeira gravação do dia com a pasta boa: a marca do backup no navegador não derruba a gravação */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); Store.S.lastDailyBackup = null; __Y.cota(true);
+      const erros = [], f = w => { if (w === 'save-error') erros.push(Store.S.error); }; Store.S.listeners.add(f);
+      await __Y.edita('zzH1'); await __Y.dorme(1200); Store.S.listeners.delete(f); const st = Store.S.status; __Y.cota(false); return { st, erros, base: await __Y.naBase(raiz, 'zzH1') }; }, raizJ);
+      caso(r.base && r.st !== 'erro' && !r.erros.length, 'P5 navegador cheio: a primeira gravação do dia vai para a pasta (a marca do backup no navegador não derruba)', JSON.stringify(r)); }
+
+    /* P6 (P2-1) · pendência do formato antigo com o navegador cheio: a migração não grava, mas ela continua oferecida e grava; depois não volta */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.morta('pasta', 'zzM1'); __Y.cota(true);
+      const tem = p => JSON.stringify(p.db).includes('zzM1'); await Store.contaGuardadas(); const L = await Store.listaGuardadas(), p = L.find(tem), n = Store.S.nGuardadas;
+      let res = null; if (p) res = await Store.applyPending(p).catch(e => 'erro: ' + e.message); await __Y.dorme(800);
+      const base = await __Y.naBase(raiz, 'zzM1'); __Y.cota(false); const L2 = await Store.listaGuardadas();
+      return { oferece: !!p, n, res, base, volta: L2.filter(tem).length }; }, raizJ);
+      caso(r.oferece && r.n >= 1 && r.base && r.volta === 0, 'P6 navegador cheio: a pendência do formato antigo que não migrou é oferecida (lista e pílula), grava com Gravar agora e não volta', JSON.stringify(r)); }
+
+    /* P7 (P2-2) · modo local e modo arquivo com o navegador cheio: a faixa diz que nada foi guardado e oferece baixar o digitado; também na recusa da troca */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const faixa = () => { const b = document.querySelector('[data-vac-semespaco]'); return !!(b && /NÃO ficaram guardadas/.test(b.textContent) && b.querySelector('[data-act="baixaDigitado"]')); };
+      await Store.startLocal(Store.S.db); __Y.cota(true); await __Y.edita('zzL1'); await __Y.dorme(500); const local = faixa();
+      let recusou = false; try { await Store.startAwaiting(Store.S.db, null); } catch (e) { recusou = true; } await __Y.dorme(300); const naRecusa = faixa();
+      __Y.cota(false); await Store.startLocal(Store.S.db); await Store.openFileFallback(Store.serialize(Store.S.db), 'base-ficticia.json'); __Y.cota(true); await __Y.edita('zzL2'); await __Y.dorme(500);
+      const arquivo = faixa(); __Y.cota(false); await Store.startLocal(Store.S.db).catch(() => { }); return { local, recusou, naRecusa, arquivo }; });
+      caso(r.local && r.recusou && r.naRecusa && r.arquivo, 'P7 navegador cheio no modo local e no modo arquivo: a faixa diz que nada foi guardado e tem o botão de baixar, também na troca recusada', JSON.stringify(r)); }
+
+    /* P8 (P3) · migração interrompida: a mesma pendência antiga não é oferecida duas vezes, nem de novo depois de gravada (a base já tem o ID e o valor) */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.morta('pasta', 'zzR1');
+      const velha = (await __Y.guardaTudo()).filter(([k]) => k === 'pending'), tem = p => JSON.stringify(p.db).includes('zzR1');
+      await Store.listaGuardadas(); await __Y.repoe(velha); const L = await Store.listaGuardadas(), n = L.filter(tem).length;   /* o antigo voltou: a migração repete */
+      const res = await Store.applyPending(L.find(tem)).catch(e => 'erro: ' + e.message); await __Y.dorme(800);
+      await __Y.repoe(velha); const L3 = await Store.listaGuardadas();   /* interrompida de novo, depois de gravada */
+      return { n, res, base: await __Y.naBase(raiz, 'zzR1'), depois: L3.filter(tem).length }; }, raizJ);
+      caso(r.n === 1 && r.base && r.depois === 0, 'P8 migração interrompida: a pendência antiga é oferecida uma vez só e não volta depois de gravada', JSON.stringify(r)); }
+
+    /* P9 (P3) · edição durante a gravação e a página troca de base: a pendência guardada com essa edição não é apagada pela gravação que termina */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.edita('zzT0');   /* a cópia de segurança do dia já foi feita: o close() lento abaixo é o da gravação de T1 */
+      __Y.falha(true); await __Y.edita('zzT1'); __Y.falha(false);   /* a gravação de T1 foi recusada: a sessão já está guardada (com id) */
+      top.__g.lento = 2000; Store.flush().catch(() => { }); await __Y.dorme(500); __Y.editaJa('zzT2'); await Store.startLocal(Store.S.db).catch(e => e); await __Y.dorme(3500); top.__g.lento = 0;
+      return { t0: await __Y.naBase(raiz, 'zzT0'), t1: await __Y.naBase(raiz, 'zzT1'), t2: await __Y.naBase(raiz, 'zzT2'), guardada: await __Y.guardado('zzT2') }; }, raizJ);
+      caso(r.t0 && r.t1 && (r.t2 || r.guardada), 'P9 edição durante a gravação e troca de base: a gravação que termina não apaga a pendência que tem a edição nova', JSON.stringify(r)); }
+
     await volta();
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) console.log('erros', JSON.stringify(js).slice(0, 600));

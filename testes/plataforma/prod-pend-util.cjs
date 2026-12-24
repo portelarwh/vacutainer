@@ -28,7 +28,8 @@ const util = () => {
     falha: v => { top.__g.falhaBase = v; },
     edita: async m => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: m, field: 'x', before: '', after: '1' }); }); await Store.flush().catch(() => { }); await dorme(300); },
     editaJa: m => Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: m, field: 'x', before: '', after: '1' }); }),
-    naBase: async (d, m) => { try { return (await __lerTexto(await d.getDirectoryHandle('00. Bases'), 'oee-vacutainer-base.json')).includes(m); } catch (e) { return false; } },
+    /* a edição m está na base com o valor gravado (juiz de 24/12: não basta o texto aparecer) */
+    naBase: async (d, m) => { try { const b = JSON.parse(await __lerTexto(await d.getDirectoryHandle('00. Bases'), 'oee-vacutainer-base.json')); return (b.auditLog || []).some(a => a && a.entityId === m && a.after === '1'); } catch (e) { return false; } },
     guardado: async m => (await pends()).some(p => tem(p.v, m)),
     copias: async m => (await pends()).filter(p => tem(p.v, m)).length,
     naTela: m => !!(Store.S.db && tem(Store.S.db.auditLog || [], m)),
@@ -38,7 +39,9 @@ const util = () => {
     // pendência de uma aba que fechou, no formato que a versão anterior gravava ('pending'): quem abre lê e oferece
     morta: async (mode, marca, at = '2026-11-15T15:00:00.000Z') => { const db = JSON.parse(Store.serialize(Store.S.db)); db.auditLog = (db.auditLog || []).concat([{ id: 'a-' + marca, ts: at, user: 'Pessoa Fictícia A', action: 'edição', entity: 'prova', entityId: marca, field: 'x', before: '', after: '1', dbVersion: Store.S.baseVersion + 1 }]);
       const p = { db, baseVersion: Store.S.baseVersion, at, mode, baseId: Store.S.db.baseId, rev: 1 }; if (mode === 'pasta') Object.assign(p, { pastaId: Store.S.backend.pastaId || '', pasta: Store.S.backend.dir.name }); await kv('readwrite', st => { st.put(p, 'pending'); }); },
-    cota: liga => { if (liga) { if (!Store.IDB.__set0) Store.IDB.__set0 = Store.IDB.set; Store.IDB.set = async (k, v) => { if (ehPend(k)) throw new DOMException('cota simulada', 'QuotaExceededError'); return Store.IDB.__set0.call(Store.IDB, k, v); }; } else if (Store.IDB.__set0) Store.IDB.set = Store.IDB.__set0; },
+    /* navegador cheio (juiz de 24/12): toda gravação no armazém do navegador falha, pendência ou não (set e troca com gravação); apagar continua valendo */
+    cota: liga => { const I = Store.IDB; if (liga) { if (!I.__set0) { I.__set0 = I.set; I.__troca0 = I.troca; } const cheio = () => { throw new DOMException('cota simulada', 'QuotaExceededError'); };
+      I.set = async () => cheio(); I.troca = async (puts, dels) => { if ((puts || []).length) cheio(); return I.__troca0.call(I, puts, dels); }; } else if (I.__set0) { I.set = I.__set0; I.troca = I.__troca0; delete I.__set0; delete I.__troca0; } },
     janela: () => [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)),
     conecta: async d => { await connectFolder(d, false); await dorme(600); },
     nota: async m => { const d = curDay(), p = d.shifts[0]; Actions.setShiftField(d.id, p.id, 'note', m); await Store.flush().catch(() => { }); await dorme(300); },
