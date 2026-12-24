@@ -34145,12 +34145,12 @@ async function fsPerm(h,ask,mode){if(!h)return false;try{const o={mode:mode||'re
 // known = {mod, rev, by} da última leitura/gravação: igual (data e rev) = não precisa reler o arquivo inteiro
 function fsReadBase(known,dir=FS.base){return vacLerFirme(()=>fsReadBase1(known,dir))}
 async function fsReadBase1(known,dir){let fh;try{fh=await dir.getFileHandle(BASE_FILE)}catch(e){if(vacNaoAchou(e))return null;throw e}   /* C10: erro de leitura (permissão, rede) não é arquivo ausente; quem chamou preserva a fila e tenta de novo */const h=await fsReadHead(fh);const f=h?h.f:await fh.getFile();
-  if(known&amp;&amp;known.mod&amp;&amp;f.lastModified===known.mod&amp;&amp;(!h||h.rev==null||(h.rev===known.rev&amp;&amp;h.by===known.by)))return {same:true,mod:f.lastModified};
+  if(known&amp;&amp;known.mod&amp;&amp;f.lastModified===known.mod&amp;&amp;(!h||h.rev==null||(h.rev===known.rev&amp;&amp;h.by===known.by)))return {same:true,mod:f.lastModified,lido:{m:f.lastModified,s:f.size}};
   if(!f.size)return null;   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
   const txt=await f.text(),data=JSON.parse(txt||'{}');
   /* base limpa (25/11/2026): fifo-base.json sem schemaVersion ou de versão anterior não é lida nem convertida; a página não grava por cima */
   const fm=vacFormatoBase(data,undefined,1);if(fm)throw Object.assign(new Error(BASE_FILE+': '+fm),{formato:1});
-  return {data,mod:f.lastModified,rev:+data.rev||0,by:data.revBy||'',soma:jSoma(txt)}}
+  return {data,mod:f.lastModified,rev:+data.rev||0,by:data.revBy||'',soma:jSoma(txt),lido:{m:f.lastModified,s:f.size,t:txt}}}   /* lido: o arquivo desta leitura, conferido na hora de escrever */
 const fsKnown=()=>({mod:FS.mod,rev:FS.rev||0,by:FS.revBy||''});
 // cópia de segurança diária (ao conectar e antes da primeira gravação do dia); se a subpasta falhar, grava na pasta da base
 async function fsBackup(force){
@@ -34163,7 +34163,7 @@ async function fsBackup(force){
   catch(e){const err=(e&amp;&amp;(e.name+': '+e.message))||String(e);
     try{const r=await put(FS.base);FS.bk={day,where:name+' (pasta da base)',st:r,err};fsLog('Backup em '+PAGE.backupDir+' falhou ('+err+'); gravado na pasta da base');await vacBackupRegistro.registrar('gel',{erro:err+' (cópia gravada na pasta da base)',arquivo:name,dir:dirBk})}catch(e2){FS.bk={day,err:(e2&amp;&amp;e2.message)||String(e2)};fsLog('Backup falhou: '+FS.bk.err);/* 2.36 · falha registrada (Portal › Versões) */await vacBackupRegistro.registrar('gel',{erro:e2,dir:dirBk})}}
   FS.bkDay=day;return FS.bk}
-async function fsWriteBase(obj,lido){   /* lido (Limpar base): só escreve se a pasta ainda tem o que foi lido (vacEscreverSeIgual) */
+async function fsWriteBase(obj,lido=null){   /* GEL-CONFERE (24/12/2026): só escreve se a pasta ainda tem o que foi lido (vacEscreverSeIgual); null = a base ainda não existia. Mudou: nada é escrito e sai vacMudou */
   // Base e resumo são preparados juntos. Qualquer falha mantém a revisão anterior e a fila pendente.
   const rev=(FS.rev||0)+1;const quem=FS_WRITER+(FS.marca||jMarca(FS.revBy)?'~'+(FS.marca||jMarca(FS.revBy)):'');FS.marca='';
   let ex;
@@ -34173,7 +34173,8 @@ async function fsWriteBase(obj,lido){   /* lido (Limpar base): só escreve se a 
   }catch(e){throw new Error('Não consegui gerar o resumo do Gel para as outras páginas.',{cause:e})}
   FS.em=obj.savedAt||'';const json=JSON.stringify({rev,revBy:quem,appVersion:APP_VERSION,...obj,exports:ex});jViVer(rev,quem,jSoma(json));
   await fsBackup();
-  const fh=await FS.base.getFileHandle(BASE_FILE,{create:!lido});if(lido){if(await vacEscreverSeIgual(fh,json,lido)==='mudou')throw vacMudouErro()}else{const w=await fh.createWritable();await w.write(json);await w.close()}FS.mod=(await fh.getFile()).lastModified;FS.rev=rev;FS.revBy=quem;
+  let fh;try{fh=await FS.base.getFileHandle(BASE_FILE,{create:!lido})}catch(e){if(lido&amp;&amp;vacNaoAchou(e))e.vacSumiu=true;throw e}
+  if(await vacEscreverSeIgual(fh,json,lido)==='mudou')throw vacMudouErro();FS.mod=(await fh.getFile()).lastModified;FS.rev=rev;FS.revBy=quem;
 }
 // grava: relê o arquivo (alguém pode ter gravado), aplica por cima as alterações desta pessoa e salva
 // alterações ainda não gravadas na pasta ficam guardadas neste computador até a gravação dar certo
@@ -34485,7 +34486,7 @@ function openConflitos(){const L=FS.conf||[];if(!L.length)return;
 function fsFlush(){if(FS.lendo)return FS.lendo.then(fsFlush);if(FS.busy){FS.again=true;return FS.gravando||Promise.resolve()}return FS.gravando=fsFlush1()}
 async function fsFlush1(){
   FS.busy=true;const hadErr=!!FS.err,lib=hadErr&amp;&amp;libNaFila();
-  let tries=0;
+  let tries=0,mudou=0;
   try{do{FS.again=false;if(!FS.pending.length)break;
       // outra pessoa gravou (data ou rev diferente): carrega a versão nova e junta as alterações desta pessoa
       /* C12 (análise comum): relê até a base ficar estável (no máximo 3 vezes) e só então grava; o que outra estação gravou nesse intervalo é aplicado por baixo desta alteração */
@@ -34493,10 +34494,13 @@ async function fsFlush1(){
          durante a releitura já estava aplicada na memória e sumiria da gravação. A09: base que já foi lida e sumiu da pasta não é recriada
          com a cópia local; a fila fica guardada */
       await fsBackup();   /* COPIA-DIA (23/12/2026): a cópia do dia vem antes da releitura C12 (antes ficava entre ela e a escrita, e o que outra estação gravava ali saía do arquivo) */
-      for(let k=0;k<3;k++){const cur=await fsReadBase(fsKnown());if(!cur&amp;&amp;FS.on)throw new Error(BASE_FILE+' sumiu da pasta: nada foi gravado. As alterações continuam guardadas neste computador; confira a pasta.');if(!cur||cur.same)break;await fsAdotar(cur)}
+      let lido=null;for(let k=0;k<3;k++){const cur=await fsReadBase(fsKnown());if(!cur&amp;&amp;FS.on)throw new Error(BASE_FILE+' sumiu da pasta: nada foi gravado. As alterações continuam guardadas neste computador; confira a pasta.');if(cur&amp;&amp;!(cur.same&amp;&amp;lido&amp;&amp;lido.m===cur.mod))lido=cur.lido;if(!cur||cur.same)break;await fsAdotar(cur)}
       const chs=FS.pending.slice();if(!chs.length){FS.err='';localBackend.save();continue}
       const mr=chs.some(c=>c.restaura)?FS.marca=uid().replace(/\W/g,''):'';
-      await fsWriteBase(snapshotData());if(mr)chs.forEach(c=>{if(c.restaura)c._mr=mr});
+      /* GEL-CONFERE (24/12/2026): outra estação gravou, limpou ou tirou o arquivo depois da leitura acima: nada foi escrito. Relê e reaplica a fila sobre o que ela
+         deixou, como na gravação simultânea; na 3ª vez a fila fica guardada, com aviso, e a gravação é tentada de novo sozinha (30 s) */
+      try{await fsWriteBase(snapshotData(),lido)}catch(e){if(!e||!e.vacMudou&amp;&amp;!e.vacSumiu)throw e;FS.marca='';FS.mod=0;if(++mudou>=VAC_MUDOU_VEZES)throw e.vacMudou?e:vacMudouErro();fsLog('Outra estação gravou na hora da gravação: relendo a base');await vacEsperaMudou(mudou);FS.again=true;continue}
+      if(mr)chs.forEach(c=>{if(c.restaura)c._mr=mr});
       // confere: se outra gravação entrou logo depois desta, relê a base; o que já está nela não é gravado de novo (até 5 vezes)
       const fh=await FS.base.getFileHandle(BASE_FILE);const hd=await fsReadHead(fh);
       // 1.98 · sem releitura válida (arquivo ilegível ou sem rev no início) a gravação não está confirmada: a fila fica
@@ -34839,7 +34843,7 @@ async function fsUse1(h,{create}={}){
     try{const F=vacFila('gel');
       const m=await F.minhas(),pend=Array.isArray(m)&amp;&amp;m.length?m:((await idb.get('fsPending.reserva'))||[]);   /* 2.53 · A09: fila vazia ([]) não pula a reserva */if(Array.isArray(pend)&amp;&amp;pend.length&amp;&amp;!FS.pending.length)FS.pending=pend;FS.conf=(await idb.get('conflitos'))||[];await fsAdotar(cur);if(FS.pending.length)setTimeout(()=>fsFlush(),300)}catch(e){console.warn('fsPending',e)}
     localBackend.save()}
-  else if(create){await fsWriteBase(snapshotData());await idb.set('soLocal',null)}
+  else if(create){try{await fsWriteBase(snapshotData())}catch(e){if(e&amp;&amp;e.vacMudou)return fsUse1(h);throw e}await idb.set('soLocal',null)}   /* outra estação criou a base antes: usa a dela */
   else return false;
   FS.solto=(await idb.get('localSolto'))||[];FS.on=true;S.mode='file';backend=fileBackend;FS.sapOther=await idb.get('sap');FS.lastWatch=Date.now();await fsLoadLogo();render();fsBackup().catch(()=>{});return true;
 }
@@ -75608,8 +75612,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "28ba425a9f14364fee19e6f5c41f385a9f421a256ff00568a999e374889a39a9",
-      "bytes": 1896021
+      "sha256": "0daea7571eef8da81807e80cb77dead331765df3937b3b05a598fa760a4d59bc",
+      "bytes": 1896999
     },
     {
       "id": "paradas",
@@ -75657,7 +75661,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d443100826c83cab59845231ad258f292e182e7acfea3c3a906b1dff9b2fb305",
+  "enginesSha256": "416ddc6d937a55a052bdcfc439a1312c622d59701c1a49ba67435472286c3504",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
