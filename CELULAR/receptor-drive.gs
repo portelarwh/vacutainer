@@ -1469,16 +1469,19 @@ function avPlanoAberto(c) {
   try {
     const f = avLigado(c, 'aberto12h'), h = function (n) { return avLocal(Date.parse(c.agora) - n * 36e5, f.fuso); };
     if (!f) return null;
-    const de = h(AV_ABERTO_ATE), ate = h(AV_ABERTO_H), I = avItens(c, f.fuso, h(AV_ABERTO_ATE - 2), ate.slice(0, 10));
-    if (I.erro) { console.error('Atendimentos abertos há mais de ' + AV_ABERTO_H + ' h: ' + avMotivo(I.erro) + ': ' + I.arquivo + '.'); return null; }
-    // pendente com motivo já diz por que está aberto: vale como "Continua", como no lembrete
-    const A = I.itens.filter(function (x) {
-      return x.k === 'mm' && chkTxt(x.tecId) && /T\d\d:\d\d$/.test(x.ini) && x.ini > de && x.ini < ate && !x.fim && x.sit !== 'cancelada' && !x.continua && !contratoAvisos().motivoPend(x);
-    });
-    if (!A.length) return null;
-    const quem = A.map(function (x) { return chkTxt(x.tecId); }).concat(f.para).filter(function (p, i, L) { return L.indexOf(p) === i; });
+    const de = h(AV_ABERTO_ATE), ate = h(AV_ABERTO_H), ruim = function (r) { console.error('Atendimentos abertos há mais de ' + AV_ABERTO_H + ' h: ' + avMotivo(r.erro) + ': ' + r.arquivo + '.'); return null; };
+    const abertos = function () {
+      const I = avItens(c, f.fuso, h(AV_ABERTO_ATE - 2), ate.slice(0, 10));
+      if (I.erro) return ruim(I);
+      // pendente com motivo já diz por que está aberto: vale como "Continua", como no lembrete
+      return I.itens.filter(function (x) {
+        return x.k === 'mm' && chkTxt(x.tecId) && /T\d\d:\d\d$/.test(x.ini) && x.ini > de && x.ini < ate && !x.fim && x.sit !== 'cancelada' && !x.continua && !contratoAvisos().motivoPend(x);
+      });
+    };
+    let A = abertos();
+    if (!A || !A.length) return null;
     const monta = function (E, gente) {
-      const msgs = [];
+      const msgs = [], quem = A.map(function (x) { return chkTxt(x.tecId); }).concat(f.para).filter(function (p, i, L) { return L.indexOf(p) === i; });
       quem.forEach(function (p) {
         const ditos = {};
         E.L.forEach(function (d) { Object.keys(d.doc.itens).forEach(function (k) { const m = d.doc.itens[k]; if (chkObj(m) && m.ev === 'aberto12h' && m.porId === p && Array.isArray(m.cobre)) m.cobre.forEach(function (id) { ditos[id] = true; }); }); });
@@ -1490,7 +1493,18 @@ function avPlanoAberto(c) {
       return gente ? msgs.filter(function (m) { return gente.some(function (g) { return g.id === m.porId; }); }) : msgs;
     };
     const E0 = avEnvios(c), gente = !E0.erro && monta(E0, null).length ? avGente(c) : [];
-    return gente.length && monta(E0, gente).length ? function (E) { return monta(E, gente); } : null;
+    if (!gente.length || !monta(E0, gente).length) return null;
+    // início corrigido volta à janela dias depois: só agora, que há o que avisar, olha também os envios mais antigos ainda guardados
+    const V = [];
+    for (let i = 2; i <= AV_DIAS_ENVIOS; i++) {
+      const nome = avEnviosNome(chkAntes(c.agora, i)), r = chkAbre(avPasta(c), nome, function (o) { return o.a === 'linha-avisos-envios' && chkObj(o.itens); });
+      if (r.erro === 'ilegivel') return ruim({ erro: r.erro, arquivo: nome });   // sem saber o que já foi dito, perder em vez de repetir
+      if (r.doc) V.push({ doc: r.doc });
+    }
+    const todos = function (E) { return { L: V.concat(E.L) }; };
+    if (!monta(todos(E0), gente).length) return null;
+    // com a trava, relê os atendimentos: o que fechou nesse meio-tempo não avisa. Sem conseguir reler, fica para a próxima rodada
+    return function (E) { c.dias = null; A = abertos(); return A ? monta(todos(E), gente) : []; };
   } catch (x) { console.warn('A conferência dos atendimentos abertos falhou. Tenta de novo na próxima rodada.'); return null; }
 }
 
