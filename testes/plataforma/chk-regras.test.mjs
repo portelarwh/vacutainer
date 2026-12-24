@@ -85,6 +85,7 @@ test('validarEnvio: congela, carimba a revisão 1 e recusa o que não serve', ()
   assert.equal(tenta({ lista: d.lista.filter(i => i.id !== 'GMP-04') }), 'base-fixa'); assert.equal(tenta({ lista: d.lista.filter(i => i.id !== 'MET-02'), grupos: null }), 'vazio');
   assert.equal(tenta({ lista: [...d.lista, d.lista[0]] }), 'invalido', 'código repetido'); assert.equal(tenta({ grupos: [{ id: 'g1', eq: 'X', itens: ['SEG-01'], porIds: [] }] }), 'invalido', 'grupo que esquece item');
   assert.equal(tenta({ respostas: [{ id: 'x', item: 'SEG-01', v: 'ok', porId: 'P1' }] }), undefined);
+  for (const id of ['...', '.ab', '-ab', '_ab', '__proto__', 'ab', 'x'.repeat(41)]) assert.equal(tenta({ id }), 'invalido', id); for (const id of ['chk-0123456789abcdef0123', 'mod-0123456789abcdef0123', 'chk-2', '3.a']) assert.equal(tenta({ id }), undefined, id);
   assert.equal(R.validarEnvio({ ...puro(d), respostas: [{ id: 'x' }], status: 'concluido' }, { agora: T0, gente: GENTE }).doc.respostas.length, 0, 'envio nasce sem resposta');
 });
 

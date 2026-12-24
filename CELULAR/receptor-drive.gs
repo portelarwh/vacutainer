@@ -355,8 +355,8 @@ function chk(d, pastaId, trava, grava, le) {
 function chkNao(erro, x) { return Object.assign({ ok: false, erro: erro }, x); }
 function chkObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
 function chkTxt(v) { return String(v == null ? '' : v).trim(); }
-// 'indice' ficaria com o nome do arquivo do índice; '__proto__' sumiria dentro dele
-function chkId(id) { return typeof id === 'string' && /^[\w.-]{3,40}$/.test(id) && id.toLowerCase() !== 'indice' && id !== '__proto__'; }
+// começa com letra ou número, como no celular e na plataforma ('...' não é nome de pasta); 'indice' ficaria com o nome do arquivo do índice
+function chkId(id) { return typeof id === 'string' && /^[A-Za-z0-9][\w.-]{2,39}$/.test(id) && id.toLowerCase() !== 'indice'; }
 function chkInstante(v) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(chkTxt(v)) && isFinite(Date.parse(v)); }
 function chkAntes(agora, dias) { return new Date(Date.parse(agora) - dias * 864e5).toISOString().slice(0, 10); }
 
@@ -781,7 +781,7 @@ function contratoTurno() {
     const { agora } = op || {}, gente = cadastro((op || {}).gente); if (!obj(d) || d.a !== 'linha-checklist' || +d.v !== 1 || !instante(agora)) return nega('invalido', { campo: 'documento' });
     if (nu(d.regras) > VERSAO) return nega('versao'); if (!gente) return nega('sem-cadastro'); if (!gente.some(g => g.id === d.criadoPorId && g.enviar === true)) return nega('sem-permissao');
     const nome = txt(d.nome), ruim = campo => nega('invalido', { campo });
-    if (!/^[\w.-]{3,40}$/.test(txt(d.id))) return ruim('id'); if (nome.length < 3 || nome.length > 60) return ruim('nome'); if (!diaReal(d.dia)) return ruim('dia');
+    if (!/^[A-Za-z0-9][\w.-]{2,39}$/.test(txt(d.id))) return ruim('id'); if (nome.length < 3 || nome.length > 60) return ruim('nome'); if (!diaReal(d.dia)) return ruim('dia');
     if (!txt(d.turno) || txt(d.turno).length > 20) return ruim('turno'); if (!instante(d.prazo)) return ruim('prazo'); if (!['livre', 'dividido'].includes(d.modo)) return ruim('modo');
     const pessoas = unicos(lst(d.pessoas).map(txt)); if (!pessoas.length) return ruim('pessoas'); const fora = pessoas.filter(p => !gente.some(g => g.id === p)); if (fora.length) return nega('pessoa', { pessoas: fora });
     if ([d.lista, d.cl, d.avulsas].some(L => L != null && (!Array.isArray(L) || L.length > 400 || L.some(x => !obj(x))))) return ruim('lista');
