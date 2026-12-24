@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.221 e Linha 2.53.0 (24/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
+**Versão atual (main):** plataforma 3.2.221 e Linha 2.52.1 (24/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -48,7 +48,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.215 | Equipamentos 3.11.8: a releitura mantém o foco, o clique e o toque no meio valem com a OS de agora, e o comentário não se perde (CLIQUE-REDESENHO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.215.html)) | Em revisão |
 | 3.2.217 | Checklist do turno: a liderança monta e envia, o turno preenche junto no celular, outra pessoa confere e a Linha 360° importa, com Linha 2.52.0, Linha 360° 3.20.0, Administração 3.0.33 e receptor v7 (CHK-TURNO e CHK-RESULTADO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.217.html)) | Pronta, em revisão |
 | 3.2.217 | Linha 2.52.0 no celular: dois toques rápidos no mesmo botão não desmarcam mais, os atalhos do Resumo do turno mostram o bloco e os dias futuros do Histórico ficam claramente desativados, também na virada do dia (TOQUE-POS em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, sai com o checklist |
-| 3.2.221 | Linha 2.53.0 no celular: o segundo toque rápido não atinge o botão que entrou debaixo do dedo, Desfazer em parada e peça, e Incluir sem pergunta repetida (TOQUE-VIZINHO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.221.html)) | Em revisão |
+| 3.2.221 | Linha 2.52.1 no celular: o segundo toque rápido não atinge o botão que entrou debaixo do dedo, Desfazer em parada e peça, e Incluir sem pergunta repetida (TOQUE-VIZINHO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.221.html)) | Em revisão |
 | Seguintes | Árvore, entregas 5b e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
