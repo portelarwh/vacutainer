@@ -14,6 +14,9 @@ export function contrast(a,b){
  const luminance=hex=>{if(!/^#[a-f\d]{6}$/i.test(hex))throw new Error('Cor precisa ser hexadecimal RGB.');const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722};
  const x=luminance(a),y=luminance(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);
 }
+/* alvos dos links locais de um .md. Código não é link (a expressão do nome da foto tem "]("): bloco cercado sai e trecho em crase vira 'x',
+   para o link cujo texto é código ([`docs/X.md`](docs/X.md)) continuar conferido */
+export function docLinks(md){const text=String(md).replace(/```[\s\S]*?```/g,'').replace(/`[^`\n]*`/g,'x');return[...text.matchAll(/(?<!!)\[[^\]]+\]\(([^\s)]+)\)/g)].map(m=>m[1])}
 export function checkSetup(base=app){
  const mandatory=['AGENTS.md','README.md','docs/COMECE-AQUI.md','docs/DESIGN_SYSTEM.md','docs/BD_Dashboard_Brand_Guidelines.md','docs/ARQUITETURA.md','docs/ARQUITETURA-REQUISITOS.md','docs/REGRAS_DE_NEGOCIO.md','docs/CONTRATO-MOTORES.md','docs/PLANO-DE-MELHORIAS.md','docs/CORTE.md'];
  for(const file of mandatory)if(!existsSync(path.join(base,file)))throw new Error('Referência obrigatória ausente: '+file);
@@ -21,7 +24,7 @@ export function checkSetup(base=app){
  for(const folder of ['paginas','fontes','nova-plataforma'])if(existsSync(path.join(base,folder)))throw new Error('Árvore antiga ainda presente: '+folder);
  const md=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?md(path.join(dir,e.name)):/\.md$/i.test(e.name)?[path.join(dir,e.name)]:[]);
  const documents=[path.join(base,'AGENTS.md'),path.join(base,'README.md'),...md(path.join(base,'docs'))];
- for(const file of documents){const text=readFileSync(file,'utf8');for(const m of text.matchAll(/(?<!!)\[[^\]]+\]\(([^\s)]+)\)/g)){const target=m[1].split('#')[0];if(!target||/^[a-z]+:|^\//i.test(target))continue;if(!existsSync(path.resolve(path.dirname(file),target)))throw new Error(path.relative(base,file)+': referência local ausente: '+target)}}
+ for(const file of documents){for(const alvo of docLinks(readFileSync(file,'utf8'))){const target=alvo.split('#')[0];if(!target||/^[a-z]+:|^\//i.test(target))continue;if(!existsSync(path.resolve(path.dirname(file),target)))throw new Error(path.relative(base,file)+': referência local ausente: '+target)}}
  return{colors,documents:documents.length};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

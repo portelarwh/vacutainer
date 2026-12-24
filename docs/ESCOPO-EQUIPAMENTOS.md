@@ -1,6 +1,6 @@
 # Escopo combinado · Equipamentos, Linha 360° e Newsletter (matriz de rastreio)
 
-Estado: vigente · atualizado 2026-12-21
+Estado: vigente · atualizado 2026-12-24
 
 Criado em 03/12/2026, depois que se constatou que parte do desenho combinado para Equipamentos (seletor de visualizações, ficha única) não tinha sido construída. Esta é a lista única do que foi pedido e combinado, linha por linha, com o estado real **conferido no código da main** e o teste que prova. Regra daqui em diante: nenhuma entrega é dada como concluída sem que cada linha desta matriz esteja **Entregue** (com teste) ou **Adiado por decisão** (com data e quem decidiu). Toda PR de Equipamentos atualiza este arquivo.
 
@@ -108,7 +108,7 @@ Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamento
 | AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Parcial (3.2.150): mapa único e por nível, painel com o local e `#foco=`. Falta o local e "Ver no mapa" na árvore da Administração (não entrou na Entrega 4) | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao` |
 | AR-03 | Fotos ligadas ao equipamento | Entregue (3.2.160): dono pela pasta, correção no mapa, filtro, contagem e export. A galeria na ficha veio na Entrega 4 | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-fotos-dono` |
 | AR-04 | Ficha do equipamento › Mapa | Pronta na plataforma 3.2.184 (Equipamentos 3.10.0, Linha 360° 3.17.0): botão Mapa na ficha e na gaveta abre a Linha 360° por cima, com mover ponto, Colocar no mapa e fotos; caminho e galeria na ficha | `modulo/App`, `motor/linha`, `motor/equip`, `comum/bases` (`vacImagens`); `casca-sobre`, `casca-sobre-periodo`, `linha-sobre`, `linha-sobre-colisao`, `equip-mapa` |
-| AR-05 | Celular: cadastro de campo | Parcial (3.2.213): 5a pronta (EQ-ARV-05a), a consulta em todos os celulares (árvore, busca, onde está e mapa por nível, sem sinal). 5b pendente: edição, proposta do ADM, fotos e aprovação | `celular/cadastro`, `celular/linha`, `motor/linha` (`MapaEnv.pacote`), `motor/portal` (caixa do perfil); `cad-celular`, `cad-celular-consulta`, `cad-celular-mapa`, `linha-mapa-pacote`, `mapa-drive` |
+| AR-05 | Celular: cadastro de campo | Pronta (3.2.226): 5a (EQ-ARV-05a, 3.2.213), a consulta em todos os celulares (árvore, busca, onde está e mapa por nível, sem sinal); 5b (EQ-ARV-05b), o celular ADM move pinos, propõe filhos e tira fotos marcadas, envia pelo Drive (receptor v8) ou por arquivos, e a plataforma aprova em dois passos (Administração cria os equipamentos; Linha 360° aplica pontos e fotos) | `celular/cadastro`, `celular/linha`, `comum/bases` (`vacCadProp`), `comum/interface` (`vacCelCaixa`, `vacCelArq`), `motor/linha` (`MapaEnv.pacote`, `CadProp`), `motor/portal` (Importações › 07, `CadPasso1`, caixa do perfil); `cad-celular*`, `cad-caixa`, `cad-aprovar-adm`, `cad-aprovar-linha`, `cad-retomar`, `cad-nfc`, `cad-ponta-a-ponta`, `linha-mapa-pacote`, `mapa-drive` |
 | AR-06 | Análise por área | Pendente | |
 
 ## Rota de implementação (ordem)

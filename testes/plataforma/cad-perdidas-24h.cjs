@@ -22,13 +22,22 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), 
     const falhas = [], caso = async (nome, fn) => { try { await limpa(); await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } };
 
     await caso('B grava por cima da confirmada: avisa, não regrava, fica depois de recarregar e só sai com Entendi', async () => {
-      await B.f.evaluate(() => { const o = Store.writeFile; Store.writeFile = async function (d, n, ...x) { if (n === CAD_FILE) { Store.writeFile = o; parent.__pronta = 1; while (!parent.__solta) await new Promise(r => setTimeout(r, 5)); } return o.call(this, d, n, ...x); }; });
+      /* 5b (junção com a 3.2.223): a gravação do cadastro confere o arquivo antes de escrever (Store.writeFile com o lido, vacEscreverSeIgual) e não
+         grava mais por cima da confirmada. B, aqui, escreve sem a conferência (estação com o código anterior ou cópia de sincronização); com ela,
+         o caso seguinte prova que as duas ficam e não há aviso */
+      await B.f.evaluate(() => { const o = Store.writeFile; Store.writeFile = async function (d, n, ...x) { if (n === CAD_FILE) { Store.writeFile = o; parent.__pronta = 1; while (!parent.__solta) await new Promise(r => setTimeout(r, 5)); return o.call(this, d, n, x[0]); } return o.call(this, d, n, ...x); }; });
       const pB = B.f.evaluate(() => __par('zzB', 'valor B')); await B.p.waitForFunction(() => window.__pronta === 1); assert.equal(await A.f.evaluate(() => __par('zzA', 'valor A')), 'gravado'); await B.p.evaluate(() => { window.__solta = 1; }); assert.equal(await pB, 'gravado');
       let r = await rele(), d = await ler(); assert.match(r.sum, /^1 alteração já gravada[\s\S]*zzA/); assert.deepEqual([d.parametros.zzA, d.parametros.zzB, r.st, r.fila], [undefined, 'valor B', 'salvo', 0]);
       await A.p.evaluate(() => { location.hash = '#/oee'; }); await A.p.waitForTimeout(500); await A.p.reload();   // recarrega fora da Administração: o F5 dentro dela ainda abre no escopo provisório (correção em outra entrega)
       await A.p.evaluate(async () => { const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); window.fixtureDir = dir; window.__ler = async n => __lerArquivo(dir, n); });
       await A.p.locator('.folder-info strong').filter({ hasText: 'Somente-Ficticio' }).waitFor(); await A.p.waitForTimeout(1500); await A.p.evaluate(() => { location.hash = '#/portal'; }); A.f = await require('./quadro-pronto.cjs')(A.p, 'Módulo Administração'); await A.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await prepara(A);
       assert.match(await A.f.evaluate(() => __sum()), /zzA/, 'continua depois de recarregar'); await A.f.click('#sumiuOk'); await A.f.waitForFunction(() => !document.querySelector('#sumiu')); r = await rele(); assert.equal(r.sum, '');
+    });
+    await caso('B com a conferência não grava por cima da confirmada: as duas ficam, sem aviso', async () => {
+      await A.p.evaluate(() => { window.__pronta = 0; window.__solta = 0; });
+      await B.f.evaluate(() => { const o = Store.writeFile; Store.writeFile = async function (d, n, ...x) { if (n === CAD_FILE) { Store.writeFile = o; parent.__pronta = 1; while (!parent.__solta) await new Promise(r => setTimeout(r, 5)); } return o.call(this, d, n, ...x); }; });
+      const pB = B.f.evaluate(() => __par('zzG', 'valor G')); await B.p.waitForFunction(() => window.__pronta === 1); assert.equal(await A.f.evaluate(() => __par('zzF', 'valor F')), 'gravado'); await B.p.evaluate(() => { window.__solta = 1; }); assert.equal(await pB, 'gravado');
+      const r = await rele(), d = await ler(); assert.deepEqual([d.parametros.zzF, d.parametros.zzG, r.st, r.fila, r.sum], ['valor F', 'valor G', 'salvo', 0, '']);
     });
     await caso('percebe também ao gravar outra coisa', async () => { const b = await ler(); await A.f.evaluate(() => __par('zzD', 'valor D')); await poe(deOutra(b, 'o2')); await A.f.evaluate(() => __par('zzE', 'valor E')); const d = await ler(); assert.deepEqual([d.parametros.zzD, d.parametros.zzE], [undefined, 'valor E']); assert.match(await A.f.evaluate(() => __sum()), /zzD/); });
     await caso('acesso: inativação e usuário criado cobertos não voltam; aparecem primeiro e em destaque', async () => {

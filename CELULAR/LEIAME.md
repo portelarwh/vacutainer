@@ -21,6 +21,47 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
+## Cadastro de campo: proposta do ADM (plataforma 3.2.226, Linha 2.53.0, 24/12/2026)
+
+Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. Nada muda na plataforma até alguém aprovar.
+
+**Antes de usar:** plataforma 3.2.226 ou mais nova, Linha 2.53.0 no celular ADM e o mapa com a árvore já recebido (seção abaixo).
+
+**No celular ADM (funciona sem sinal):**
+
+1. **Mover um pino:** Ver no mapa › **Editar** › segure o pino até vibrar e arraste. **Desfazer** volta a última mudança (um arrasto de cada vez).
+2. **Equipamento novo:** na ficha do pai, **+ Filho**, escreva o nome e toque em **Propor**. Ele entra na árvore como `N1`, `N2`…, marcado "Novo no rascunho".
+3. **Pino de quem não tem:** na ficha, **Pôr no mapa** e toque no lugar.
+4. **Foto:** na ficha, **Tirar foto** ou **Da galeria**. Marque na foto o que importa e toque em **Concluir**. A foto sai com as marcas, reduzida e sem localização. O nome é `<código>_<nome>_<AAAAMMDD>_<nn>.jpg`.
+5. Tudo fica no **rascunho**, no próprio celular, também sem sinal. O início do Cadastro mostra quantas mudanças há.
+6. **Enviar:** no início do Cadastro, **Enviar ao Drive** (precisa do receptor v8) ou **Baixar ou compartilhar** (sempre funciona: manda `proposta.json` e as fotos, por exemplo pelo WhatsApp ou e-mail). O envio pelo Drive retoma de onde parou se a rede cair.
+7. Depois do envio, a proposta fica **aguardando aprovação** e não muda mais. Pode começar outro rascunho. O equipamento `N1` enviado não recebe foto, filho nem pino até o mapa trazer o código dele.
+8. **Descartar proposta enviada** tira a proposta e as fotos deste celular, com confirmação. O que a plataforma já criou dela aparece no próximo mapa.
+
+**Na plataforma (quem aprova):**
+
+1. **Importações › 07 Importação via celular:** **Abrir pasta** (a pasta `Cadastro` do Drive para computador) ou **Abrir arquivos do celular (.json e fotos .jpg)** (o que veio por Baixar ou compartilhar). A linha mostra o que veio e a foto que falta, pelo nome.
+2. **Passo 1, Administração:** na linha da proposta, **Criar equipamentos (passo 1)**. Os novos recebem o próximo código, com o pai escolhido. Nome igual sob o mesmo pai pede escolha ("Usar o existente").
+3. **Passo 2, Linha 360°:** Configuração › **Propostas de cadastro** › **Revisar** › **Aprovar**. Entram os pinos movidos, os pinos novos e as fotos, em `IMAGENS/Linha/<código> <nome>/`. A foto de `N1` chega com o código novo. Ponto que mudou na plataforma depois pede escolha. Equipamento novo sem o passo 1 deixa a proposta aberta. O que o passo 1 deixou de fora (pai desativado, por exemplo) aparece com o motivo; para fechar sem ele, marque **Fechar a proposta sem o que o passo 1 deixou de fora**.
+4. **Volta ao celular:** Linha 360° › Configuração › **Enviar mapa ao celular**. O mapa diz quais propostas foram aprovadas. No celular ADM, **Dados e envio › Atualizar cadastro ou dia** e depois **Atualizar**: a proposta aprovada sai da lista, com as fotos, e o mapa novo vai para os outros celulares. O equipamento que a plataforma deixou de fora volta ao rascunho, com o pino e as fotos dele, e um aviso diz qual proposta; corrija e envie de novo, ou toque em Desfazer. Se o equipamento de cima saiu do cadastro (ou era um equipamento novo que foi desfeito), o aviso diz isso, **Enviar ao Drive** e **Baixar ou compartilhar** ficam travados e a ficha do equipamento deixa escolher outro na árvore. Vale também para a proposta cuja resposta do Drive se perdeu (o envio ficou esperando). Não cabe com mais de 50 equipamentos novos ou 60 fotos no rascunho: a proposta fica na lista como "fechada na plataforma" e volta depois. A foto que a plataforma não guardou (equipamento fora do cadastro) fica no celular, com um aviso, **Baixar** e **Apagar** (pede confirmação).
+5. **Arquivar e limpar** (Linha 360° › Propostas de cadastro): confere cada foto em `IMAGENS/Linha` e só então apaga a cópia deste navegador. Foto que não foi para a pasta (equipamento fora do cadastro) aparece com o motivo e **Baixar**; ela só sai com **Apagar essas fotos e arquivar**.
+
+**Limpar o Drive (à mão):** ninguém apaga nada em `Cadastro/` no Drive, nem o receptor, nem o celular, nem a plataforma. Depois que a proposta foi aprovada e arquivada na Linha 360°, apague no Drive a pasta `Cadastro/<id da proposta>` (o id aparece na lista de propostas). Não apague a pasta de proposta ainda pendente: o celular pode estar retomando o envio.
+
+**Mensagens:**
+
+- "Não sei se o Drive aceita: sem resposta do receptor.": sem rede ou receptor fora do ar. Tente de novo ou use Baixar ou compartilhar.
+- "O receptor do Drive ainda não aceita o Cadastro (precisa da versão 8). Use Baixar ou compartilhar.": receptor antigo.
+- "foto perdida": o celular apagou o arquivo (memória cheia). Use **Refazer** ou **Tirar da lista**; Enviar e Baixar esperam.
+- "Falta espaço no celular para terminar a devolução…": a proposta voltou ao rascunho pela metade. Libere espaço e abra o Cadastro de novo; Enviar e Baixar tentam terminar antes e, se não der, esperam (nada se repete).
+- "A devolução da proposta … não cabe no rascunho…": toque em Desfazer até caber, ou em Descartar a proposta. "O mapa recebido não traz mais a proposta…": leia o mapa mais novo ou descarte a proposta.
+- "A devolução terminou e mudou o rascunho; confira a lista e envie de novo.": o Enviar terminou uma devolução que estava pela metade; confira a lista e toque de novo.
+- "A proposta … não voltou ao rascunho: N1 (…) dela não é o N1 (…) da proposta …": são equipamentos diferentes com o mesmo número; nada se perdeu. O aviso tem um botão para cada saída: Descartar a outra proposta (ou desfazer o N1 do rascunho) e a que espera volta na hora; ou Descartar a proposta que espera. A proposta descartada sai do celular, com as fotos, e não volta.
+- "A proposta pode já ter chegado ao Drive…": a resposta do envio se perdeu. Toque em Enviar ao Drive de novo (ou em Baixar ou compartilhar) para terminar. Até lá o rascunho e o Editar do mapa ficam parados.
+- Memória cheia logo depois de enviar: a proposta foi; as mudanças feitas depois dela ficam guardadas à parte no celular e saem da tela.
+
+Regras e testes: docs/FUNCIONALIDADES.md › EQ-ARV-05b. Contrato do receptor: [receptor-v8-cadastro](../docs/receptor-v8-cadastro.md).
+
 ## Cadastro: consulta da árvore e do mapa (plataforma 3.2.213, Linha 2.51.0, 23/12/2026)
 
 5º botão do menu, em todos os celulares. Mostra a árvore de equipamentos, a busca e onde cada um está no mapa. Só consulta: não grava nada e não usa a rede. Funciona sem sinal.
@@ -47,7 +88,7 @@ ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md
 
 **Perfis:** os perfis que já existem passam a ver o Cadastro. Para esconder: Administração › Perfis e permissões › abra o perfil › No celular › desmarque **Cadastro (consulta)**, salve e envie o cadastro ao celular. O Cadastro não conta para "abrir direto no único módulo"; o perfil só com ele vê "Seu perfil só tem a consulta do Cadastro no celular".
 
-**Fica para a 5b:** editar, proposta do ADM, fotos, rascunho e envio ao Drive.
+**Edição do ADM:** seção acima (Entrega 5b).
 
 Regras e testes: docs/FUNCIONALIDADES.md › EQ-ARV-05a.
 
