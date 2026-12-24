@@ -13,6 +13,8 @@
 //   10 (juiz, r3) a pasta desfeita (o "Não" devolve dir = null) durante uma leitura em curso: nenhum "Não consegui ler … Cannot read properties"
 //   11 (juiz, r4) o init() troca a pasta por outro objeto da MESMA pasta enquanto o reload() do usar() lê: não pergunta "Criar?" e fica com a pasta
 //   11b (juiz, r4) a pasta sai (dir = null) enquanto o reload() do usar() lê: "abandonado", sem pergunta e sem voltar à pasta anterior
+//   11c (coordenação, r4) vacMesmaPasta sempre com erro e ninguém mais lendo: o usar() relê a pasta atual uma vez e a tela fica com a base
+//   11d (coordenação, r4) a pasta muda também na releitura: aviso visível, nunca tela sem dado e sem aviso
 //   8 (juiz, caso v4) com a pergunta "Criar uma nova?" aberta, outra estação grava a base (rev 77): o OK não cria por cima; a gravação relê e
 //     sai rev 78 com a base da outra estação e a minha alteração. A pergunta é feita com a trava de gravação solta (LINHA-SAVE-ABAS)
 // Pasta fictícia (OPFS), dados fictícios.
@@ -55,19 +57,22 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
       caso(e2 && r2.perguntas === 1 && r2.fila === 0, `${n} · 2 escolher de novo a mesma pasta pergunta outra vez; OK cria a base com a alteração da fila`, `criou ${e2} · ${JSON.stringify(r2)}`);
 
       // 11 e 11b · (juiz, r4) init() e usar() cruzados: a leitura do usar() termina com outra pasta (11: o mesmo lugar, outro objeto; 11b: nenhuma)
-      for (const [k, troca] of [['11', 'mesma'], ['11b', 'nenhuma']]) {
-        const r = await f.evaluate(async troca => {
-          await __prepara(); __perg.length = 0; __resp = false; const H = await parent.showDirectoryPicker(), nome = 'findBase' in Store ? 'findBase' : 'ler', o = Store[nome];
-          Store[nome] = async function (...a) { const v = await o.apply(this, a); Store[nome] = o; Store.dir = troca === 'mesma' ? vacRaiz(H) : null; return v; };
+      for (const [k, troca, erroSempre, vezes] of [['11', 'mesma', false, 1], ['11b', 'nenhuma', false, 1], ['11c', 'mesma', true, 1], ['11d', 'mesma', true, 9]]) {
+        const r = await f.evaluate(async ([troca, erroSempre, vezes]) => {
+          await __prepara(); __perg.length = 0; __resp = false; const H = await parent.showDirectoryPicker(), nome = 'findBase' in Store ? 'findBase' : 'ler', o = Store[nome], mp = window.vacMesmaPasta;
+          if (erroSempre) window.vacMesmaPasta = async () => { throw new Error('comparação indisponível (teste)'); };
+          let n = 0; Store[nome] = async function (...a) { const v = await o.apply(this, a); if (++n >= vezes) Store[nome] = o; Store.dir = troca === 'mesma' ? vacRaiz(H) : null; return v; };
           Store.baseFound = false;   /* como depois de recarregar a plataforma: nada lido ainda */
-          try { await Store.usar(H); } catch (e) { } finally { Store[nome] = o; }
+          try { await Store.usar(H); } catch (e) { } finally { Store[nome] = o; window.vacMesmaPasta = mp; }
           while (Store.saving) await new Promise(r => setTimeout(r, 50));
           const out = Object.assign(__estado(), { dir: !!Store.dir, achou: !!Store.baseFound });
           if (!Store.dir) { Store.dir = vacRaiz(H); Store.perm = true; }
+          if (vezes > 1) { Store.lastErr = ''; Store.readErr = ''; await Store.reload(); }   /* devolve a base ao próximo caso */
           return out;
-        }, troca);
-        caso(r.perguntas === 0 && !/Cannot read|Não consegui ler/.test(r.erro) && (troca === 'mesma' ? r.dir && r.achou : !r.dir),
-          `${n} · ${k} init() e usar() cruzados (${troca === 'mesma' ? 'outro objeto da mesma pasta' : 'a pasta sai'}): não pergunta "Criar?"${troca === 'mesma' ? ' e fica com a pasta' : ' nem volta à pasta anterior'}`, JSON.stringify(r));
+        }, [troca, erroSempre, vezes]);
+        const okK = k === '11d' ? r.perguntas === 0 && r.dir && /pasta mudou durante a leitura/.test(r.erro)
+          : r.perguntas === 0 && !/Cannot read|Não consegui ler/.test(r.erro) && (troca === 'mesma' ? r.dir && r.achou : !r.dir);
+        caso(okK, `${n} · ${k} init() e usar() cruzados (${troca === 'mesma' ? 'outro objeto da mesma pasta' : 'a pasta sai'}${erroSempre ? ', vacMesmaPasta sempre com erro' : ''}): não pergunta "Criar?"${k === '11d' ? ' e avisa na tela' : troca === 'mesma' ? ' e fica com a pasta e a base' : ' nem volta à pasta anterior'}`, JSON.stringify(r));
       }
 
       // 8 · (juiz, caso v4) a base aparece com a pergunta aberta: o OK relê e grava por cima da base da outra estação, nunca cria rev 1
