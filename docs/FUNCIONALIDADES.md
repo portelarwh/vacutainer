@@ -139,7 +139,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
+## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.212, Administração 3.0.30 (23/12/2026)
 
 - **Origem:** cada alteração do cadastro guarda a pasta (`_pasta`), como nos outros motores (`vacVincularFila`).
 - **Outra pasta:** a pendente sai da tela, fica guardada neste navegador e é gravada quando a pasta dela é conectada. Se havia um conflito aberto, a janela fecha e ele volta com a pasta.
