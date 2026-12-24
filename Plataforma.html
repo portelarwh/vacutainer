@@ -29703,7 +29703,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),
    this.carimbo(op,n0,lotes);feitas.push(op)}
   const tira=new Set([...ja,...saiu.map(x=>x[0]),...nao.map(x=>x[0])].map(o=>o.qid));
   if(nao.length)await this.poeNao(nao.map(([op,motivo,sem])=>({op,motivo,em:nowISO(),...(sem?{sem:true}:{})})));   /* primeiro em "não gravadas", depois sai da fila */
-  let ok=true;if(feitas.length){B.exports=buildExports();try{await writeRemote();ST.err='';for(const o of feitas)tira.add(o.qid)}catch(e){console.warn(e);ok=false;ST.err=String(e.message||e)}
+  let ok=true;if(feitas.length){await WAc.garante();B.exports=buildExports();try{await writeRemote();   /* r5 (juiz): todo caminho que grava o arquivo relê Iniciativas (sincronização e conexão passam por aqui) */ST.err='';for(const o of feitas)tira.add(o.qid)}catch(e){console.warn(e);ok=false;ST.err=String(e.message||e)}
    if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base',ok&amp;&amp;ST.mod?lotes[lotes.length-1]||null:null)}
   this.Q=this.Q.filter(o=>!tira.has(o.qid));await this.salvar();ST.pending=this.pend();await guardarLocal();
   const sumiram=saiu.filter(x=>!x[1]).map(x=>x[0].label);
@@ -29760,14 +29760,14 @@ async function connectBase(dir,{ask=false}={}){
  if(remote){
    if(ST.pending&amp;&amp;!releu){ST.err='Não consegui reler a base da pasta depois da cópia do dia';toast('Não consegui reler a base da pasta. A alteração continua neste computador e será gravada depois de conferir a base.',9000)}
    else if(WF.pend())await WF.reaplicar(remote);   /* WASTE-FILA: cada operação sobre a base lida agora */
-   else if(WF.leg()&amp;&amp;semMudanca(remote.data)){let ok=true;try{await writeRemote()}catch(e){ok=false;ST.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',9000)}if(ok){ST.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}
+   else if(WF.leg()&amp;&amp;semMudanca(remote.data)){let ok=true;await WAc.garante();B.exports=buildExports();try{await writeRemote()}catch(e){ok=false;ST.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',9000)}if(ok){ST.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}
    else{if(WF.leg()){await IDB.set('pendente-legado',B);downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas como arquivo para conferência.',8000)}
      if(WF.leg())await Sumiu.larga();B=fixBase(remote.data);ST.mod=remote.mod;ST.pending=false}
  }else{
    if(await vacBaseVoltou(lerNova,4))return connectBase(dir);
    if(!await vacPerguntaCriar(dir,BASE_FN,!!(B.rev||B.rows.length))){ST.dir=null;ST.mode='local';return false}
    if(await vacBaseVoltou(lerNova,2)){const ok=await connectBase(dir);if(ok)toast('O arquivo da base voltou: nada foi criado. A página está usando a base da pasta.',8000);return ok}   /* nunca grava por cima; se a leitura falha agora, só o aviso da falha */
-   usa();try{await writeRemote()}catch(e){if(fica){ST.dir=antes.dir;ST.mode=antes.mode}throw e}
+   usa();await WAc.garante();B.exports=buildExports();try{await writeRemote()}catch(e){if(fica){ST.dir=antes.dir;ST.mode=antes.mode}throw e}
    /* r3 (juiz, P3): a fila não sai às cegas: a cópia local pode não ter a operação (a página fechou entre guardar na fila e a cópia local). Relê a base
        criada e reaplica: o que já está nela é reconhecido pela linha da auditoria; o resto é gravado */
    await WF.origemAgora();if(WF.pend()){let r=null;try{r=await lerNova()}catch(e){}if(r)await WF.reaplicar(r)}
@@ -29839,7 +29839,7 @@ async function syncBase(silent,copiou){
  {const had=OEE.mod,hg=GEL.mod,ho=ORDX.mod;await Promise.all([loadOEE(!silent),loadGel(!silent),loadOrdens(!silent)]);if(!silent){Logo.load();scanSystems()}if((OEE.mod!==had||GEL.mod!==hg||ORDX.mod!==ho)&amp;&amp;!$('.modal.on'))renderTab(curTab())}
  try{const fh=await ST.dir.getFileHandle(BASE_FN);const f=await fh.getFile();
    if(ST.pending){try{const d=JSON.parse(await f.text());if(fmtPerdas(d)){ST.err=BASE_FN+': '+fmtPerdas(d);return renderMeta()}if(!copiou&amp;&amp;await copiaDia(ST.dir,d))return await syncBase(silent,true);/* COPIA-DIA: depois da cópia, volta ao início e relê */if(WF.pend()){await WF.reaplicar({data:d,mod:f.lastModified});await Sumiu.conferir();if(!$('.modal.on'))renderAll();return renderMeta()}/* WASTE-FILA */if(!semMudanca(d,f.lastModified)){await conflitoPendente(d,f.lastModified);ST.err='';await Sumiu.conferir();renderAll();return renderMeta()}
-     await writeRemote();ST.pending=false;ST.err='';await IDB.set('pending',{p:false});await Sumiu.conferir();if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}catch(e){}return renderMeta()}
+     await WAc.garante();B.exports=buildExports();await writeRemote();ST.pending=false;ST.err='';await IDB.set('pending',{p:false});await Sumiu.conferir();if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}catch(e){}return renderMeta()}
    if(f.lastModified!==ST.mod){const d=JSON.parse(await f.text());const fm=fmtPerdas(d);if(fm){ST.err=BASE_FN+': '+fm;return renderMeta()}if(!mesma(d)){B=fixBase(d);ST.mod=f.lastModified;await IDB.set('base',B);if(!$('.modal.on'))renderAll();else renderMeta();if(!silent)toast('Base atualizada.')}else ST.mod=f.lastModified}
    else if(!silent)toast('A base já está atualizada.');
    ST.err='';await Sumiu.conferir()}catch(e){ST.err=String(e.message||e)}
@@ -71957,8 +71957,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "1165e91703dbcf8f229e12db7987c01d80c6afa6514ba4c91c00bd07f3162b11",
-      "bytes": 1247980
+      "sha256": "300a29ebbac943c1b94b4c97f0b5c9279306fe115b7d28fec0b5069d857e53cd",
+      "bytes": 1248250
     },
     {
       "id": "gel",
@@ -72013,7 +72013,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3f37e4f74ebac293ed294ff9eccb4f261df58f3462b735498d61ef37e6b15002",
+  "enginesSha256": "9d527c07f2ffc4ee9624b7343ecdecb6ffbc3216130383f72a687e479a050c5c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

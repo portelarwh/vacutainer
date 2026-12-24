@@ -156,6 +156,17 @@ const so = process.argv[2], falhas = [];
             return Object.fromEntries(d2.exports.porOrdem.map(o => [o.ordem, o.acoesAbertas])); });
           assert.ok(r[alvo.ordem] === null || r[alvo.ordem] < c0[alvo.ordem], 'a pasta 2 publicou o número da pasta 1: ' + c0[alvo.ordem] + ' → ' + r[alvo.ordem]);
           await grava2(); assert.deepEqual(await conta(), c0, 'de volta à pasta 1'); });
+        await caso('r5: alteração pendente gravada pela sincronização relê Iniciativas', async () => {
+          await grava2(); const c0 = await conta();
+          try {
+            await f.evaluate(async o => { const r0 = readRemote, w0 = writeRemote, s0 = syncBase; readRemote = async () => { throw new Error('pasta fora do ar'); }; writeRemote = async () => { throw new Error('pasta fora do ar'); }; syncBase = async () => {};
+              try { await commit('Comentário', opMut('comentario', { ed: false, id: null, novoId: uid(), ordem: o, v: { tipo: 'comentário', texto: 'r5 pendente' } }), 'ordem ' + o); } finally { readRemote = r0; writeRemote = w0; syncBase = s0; }
+              if (!ST.pending) throw new Error('a alteração não ficou pendente'); }, alvo.ordem);
+            await poeInic(mais1()); await f.evaluate(() => syncNow(true));
+            const d = await p.evaluate(() => __ler('perdas-base.json')); assert.ok(d.comments.some(c => c.texto === 'r5 pendente'), 'a sincronização não gravou a pendente');
+            const c1 = Object.fromEntries(d.exports.porOrdem.map(o => [o.ordem, o.acoesAbertas])); assert.equal(c1[alvo.ordem], c0[alvo.ordem] + 1, 'a sincronização publicou o número velho: ' + c0[alvo.ordem] + ' → ' + c1[alvo.ordem]);
+          } finally { await poeInic(orig); }
+          await grava2(); assert.deepEqual(await conta(), c0, 'de volta'); });
       }
       if (id === 'perdas') await caso('ações abertas por ordem: sem Iniciativas lida agora, null; com ela, a contagem', async () => {
         const ac = R => f.evaluate(async R => { window.__R = R; try { await vacFicha.carregar(true); WAc.lidoEm = 0; await WAc.ler(); } finally { window.__R = {}; } const v = buildExports().porOrdem.map(o => o.acoesAbertas); return { n: v.length, nulos: v.filter(x => x === null).length, nums: v.filter(x => typeof x === 'number').length }; }, R);
