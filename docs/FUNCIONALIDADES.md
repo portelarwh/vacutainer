@@ -193,14 +193,14 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.221, Produção 3.1.29 (24/12/2026)
+## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
 
 - **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
 - **Como ficou:** cada clique anda um dia. A data tem largura fixa e a barra do dia vazio reserva o espaço do botão de recolher.
 - **Tela estreita (até 560 px):** as setas ficam nas pontas da linha, e o botão de recolher vai para depois de "Mais ações".
 - **Só layout:** nenhum número, filtro, quadro ou impressão muda. Teste `lancamento-setas-dia`.
 
-## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.218 (24/12/2026)
+## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.220 (24/12/2026)
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
 - **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
@@ -209,7 +209,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.
 
-## GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO · Limpar base confere a pasta; dia antigo sem código · plataforma 3.2.218, Gel 3.0.11 (24/12/2026)
+## GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO · Limpar base confere a pasta; dia antigo sem código · plataforma 3.2.220, Gel 3.0.11 (24/12/2026)
 
 - **Limpar base (Configuração › Backup)** relê a pasta antes de gravar, como toda gravação do Gel. Nada é limpo, e a janela diz o motivo, quando:
   - o arquivo foi apagado ou está com 0 byte: não é recriado; o botão leva a Pasta da rede, que já pergunta antes de criar;
@@ -694,7 +694,7 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
 - **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
 - **Liberação só na fila:** com a pasta fora do ar, a tela diz "Liberação guardada, ainda não gravada na pasta". O cartão e a ficha do barril mostram que falta gravar, até gravar.
-- **Liberado na fila e bloqueado de novo (item 7, Gel 3.0.12):** o selo "liberação não gravada" sai; vale o bloqueio.
+- **Liberado na fila e bloqueado de novo (item 7, Gel 3.0.11):** o selo "liberação não gravada" sai; vale o bloqueio.
 - **Quem pode liberar:** o aviso de barril que continua bloqueado lista os perfis do cadastro que podem gravar na Gestão de Gel (a permissão que a plataforma já exige; nada mudou nela).
 - **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
 - **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado). A prévia e o aviso da importação dizem o motivo; a ficha do barril mostra "Bloqueado por".
