@@ -222,30 +222,8 @@ const TRAVA = nome => {
         caso((await ids()).includes('apA3-' + rota) && r3b.fila === 0, `${n} · 3b a gravação seguinte grava`, JSON.stringify(r3b));
       }
       // 7 · outra base posta na pasta entre a leitura e a escrita: não recebe a fila (P3)
-      const lerTxt = () => A.p.evaluate(async n => (await (await fixtureDir.getFileHandle(n)).getFile()).text(), arq), porTxt = t => A.p.evaluate(async ([n, t]) => { const w = await (await fixtureDir.getFileHandle(n)).createWritable(); await w.write(t); await w.close(); }, [arq, t]);
-      const orig7 = await lerTxt();
       await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apX-' + rota); const r7 = await grava(A), i7 = await ids();
       caso(i7.includes('outra-base') && !i7.includes('apX-' + rota) && r7.fila === 1 && /trocada por outra/.test(r7.erro), `${n} · 7 outra base posta na pasta durante a gravação: nada gravado nela, fila guardada e o texto diz`, JSON.stringify({ A: r7, arquivo: i7.slice(-3) }));
-      /* TROCA-BASE (3.2.225) */
-      const faixa = () => A.f.evaluate(() => { if (typeof vacFaixaTroca !== 'function') return null; vacFaixaTroca(Store); const el = document.getElementById('vacTroca'); return el ? [...el.querySelectorAll('[data-vac-troca]')].map(x => x.textContent) : null; });
-      const fx7 = await faixa();
-      caso(JSON.stringify(fx7) === JSON.stringify(['Gravar na base que está agora na pasta', 'Baixar as alterações e ler a base atual']), `${n} · 7a a faixa aparece com as duas saídas`, JSON.stringify(fx7));
-      // 7b · a recusa continua depois da releitura do foco e sem a memória da página (F5): está guardada junto da fila
-      await A.f.evaluate(() => Store.reload()); await A.f.evaluate(() => { Store._trocada = ''; }); const r7b = await grava(A), i7b = await ids();
-      caso(!i7b.includes('apX-' + rota) && r7b.fila === 1 && /trocada por outra/.test(r7b.erro), `${n} · 7b depois da releitura e sem a memória da página, a gravação seguinte também não entra na base trocada`, JSON.stringify({ A: r7b, arquivo: i7b.slice(-3) }));
-      // 7c · a base original volta: grava nela e a faixa some
-      await porTxt(orig7); const r7c = await grava(A), i7c = await ids(), fx7c = await faixa();
-      caso(i7c.includes('apX-' + rota) && !i7c.includes('outra-base') && r7c.fila === 0 && !r7c.erro && fx7c === null, `${n} · 7c a base original volta à pasta: a fila grava nela e a faixa some`, JSON.stringify({ A: r7c, fx7c, arquivo: i7c.slice(-3) }));
-      // 7d · trocada de novo; a pessoa confirma "Gravar na base que está agora na pasta": grava nela
-      await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apY-' + rota); const r7d0 = await grava(A);
-      await A.f.evaluate(() => typeof vacTrocaGravar === 'function' && vacTrocaGravar(Store)); await A.f.waitForFunction(() => !Store.saving, null, { timeout: 20000 }).catch(() => { }); const r7d = await solto(), i7d = await ids();
-      caso(/trocada por outra/.test(r7d0.erro) && i7d.includes('apY-' + rota) && i7d.includes('outra-base') && r7d.fila === 0 && !r7d.erro, `${n} · 7d a pessoa confirma: grava na base que está agora na pasta`, JSON.stringify({ antes: r7d0, A: r7d, arquivo: i7d.slice(-3) }));
-      // 7e · trocada de novo; "Baixar as alterações e ler a base atual": baixa, a fila sai, a base não muda e a recusa sai
-      await A.f.evaluate(() => { window.__trava.modo = 'troca'; }); await poe(A, 'apZ-' + rota); const r7e0 = await grava(A), antes7e = await lerTxt();
-      const [dl] = await Promise.all([A.p.waitForEvent('download', { timeout: 15000 }).catch(() => null), A.f.evaluate(() => typeof vacTrocaBaixar === 'function' && vacTrocaBaixar(Store))]);
-      const r7e = await solto(), i7e = await ids(), depois7e = await lerTxt(), guard7e = await A.f.evaluate(() => typeof vacTroca === 'undefined' ? 'sem vacTroca' : vacTroca.esperada(Store));
-      caso(/trocada por outra/.test(r7e0.erro) && !!dl && /recuperacao-/.test(dl ? dl.suggestedFilename() : '') && r7e.fila === 0 && !i7e.includes('apZ-' + rota) && depois7e === antes7e && !guard7e,
-        `${n} · 7e baixar e ler a base atual: arquivo baixado, a fila sai, nada gravado e a recusa sai`, JSON.stringify({ antes: r7e0, A: r7e, dl: dl && dl.suggestedFilename(), guard7e, arquivo: i7e.slice(-3) }));
     });
   }
   if (falhas.length) { console.error(`\n${falhas.length} vermelho(s)`); process.exit(1); }

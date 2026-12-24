@@ -1,0 +1,141 @@
+// TROCA-BASE (2ª rodada do juiz, 24/12/2026): base trocada por outra, pelo caminho real. Dados fictícios.
+//   Cada alteração leva na fila durável a âncora da base sobre a qual foi feita (_anc, comum/bases). A base da pasta que não a continua não
+//   recebe nada, já na primeira leitura do save(); a faixa aparece na tela e as saídas são clicadas de verdade (a resposta das confirmações é
+//   dada por window.confirm, para escolher OK ou Cancelar em cada uma).
+//   Paradas, Equipamentos, Iniciativas e Linha 360°, com duas abas do mesmo computador (A1 e A2):
+//   1 base trocada ANTES do save(): nada gravado, fila guardada, faixa com as duas saídas.   2 F5: nada gravado, a faixa volta.
+//   3 a original volta: grava e a faixa some.   4 duas abas: Baixar em A1 pergunta "O arquivo foi salvo?" (Cancelar: nada sai; OK: sai só
+//   a de A1); A2 continua recusada e a faixa de A1 conta a de A2.   5 Gravar em A2 grava só a de A2 na base de agora.
+//   6 localStorage cheio: a recusa vale.   7 auditoria podada por outra estação (registro da âncora fora, revisão maior): grava, sem falso
+//   positivo.   8 backup antigo copiado à mão (revisão que não sobe): recusa.   9 cópia velha gravada por cima por outra estação (rev+1,
+//   R-01): grava como antes.   10 (Paradas) Restaurar com a fila recusada: recusado e o texto diz a saída.
+//   Produção: 11 base de outro baseId antes da gravação: faixa; 12 clique em Gravar na base de agora; 13 Baixar com "O arquivo foi salvo?";
+//   14 Restaurar recusado com a saída no texto; 15 F5: a janela da pendência diz que ela é de outra base.
+// Uso: node testes/plataforma/troca-base.cjs [producao|paradas|equip|inic|linha]
+const duas = require('./duas-estacoes.cjs'), prod = require('./prod-estacoes.cjs');
+const so = process.argv[2] || '', falhas = [];
+const caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
+const SAIDAS = ['Gravar na base que está agora na pasta', 'Baixar as alterações e ler a base atual'];
+/* respostas das próximas confirmações do quadro (OK = true); sem resposta guardada, OK */
+const responde = (X, r) => X.f.evaluate(r => { window.__resp = r.slice(); window.confirm = () => window.__resp.length ? window.__resp.shift() : true; }, r);
+
+(async () => {
+  const MODS = [['paradas', 'Módulo Paradas', 'paradas-base.json'], ['equip', 'Módulo Equipamentos', 'equipamentos-base.json'], ['inic', 'Módulo Iniciativas / Ações', 'iniciativas-base.json'], ['linha', 'Módulo Linha 360°', 'linha360-base.json']];
+  for (const [rota, titulo, arq] of MODS) {
+    if (so && so !== rota) continue;
+    await duas(rota, titulo, async (A1, A2) => {
+      const n = titulo.replace('Módulo ', '');
+      const ler = () => A1.p.evaluate(async n => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); return (await (await d.getFileHandle(n)).getFile()).text(); }, arq);
+      const por = t => A1.p.evaluate(async ([n, t]) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); const w = await (await d.getFileHandle(n)).createWritable(); await w.write(t); await w.close(); }, [arq, t]);
+      const ids = async () => (JSON.parse(await ler()).auditoria || []).map(a => a.id);
+      const outra = (t, id) => { const b = JSON.parse(t); b.auditoria = [{ id, em: '2026-11-01T00:00:00.000Z', por: 'Outra pasta' }]; b.rev = 1; b.revId = id; return JSON.stringify(b); };
+      const pronto = X => X.f.waitForFunction(() => window.vacPagina?.pronto() && Store.dir && Store.perm && !Store.saving, null, { timeout: 60000 });
+      /* uma alteração pelo commit do módulo (o caminho da tela: carimba a âncora e agenda a gravação) */
+      const faz = (X, tag) => X.f.evaluate(tag => { Store.commit({ k: 'teste-troca-base', tag }); const o = Store.queue[Store.queue.length - 1]; return o.qid || o.id; }, tag);
+      /* espera a gravação agendada (ou a pedida) terminar */
+      const assenta = async X => { await X.f.waitForTimeout(900); await X.f.waitForFunction(() => !Store.saving && (!Store.queue.length || Store.lastErr || Store.readErr), null, { timeout: 30000 }).catch(() => { }); };
+      const grava = async X => { await X.f.evaluate(() => Store.save().catch(() => { })); await assenta(X); };
+      const est = X => X.f.evaluate(() => ({ fila: Store.queue.length, q: Store.queue.map(o => o.k + ':' + (o.tag || '')).join(','), erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 200) }));
+      const faixa = X => X.f.evaluate(() => { const el = document.getElementById('vacTroca'); if (!el) return null; const r = el.getBoundingClientRect(); return { visivel: r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none', botoes: [...el.querySelectorAll('button')].map(b => b.textContent), texto: el.innerText.replace(/\s+/g, ' ') }; });
+      const desenha = X => X.f.evaluate(() => { if (typeof render === 'function') render(); else if (typeof App !== 'undefined' && App.render) App.render(); });
+      const f5 = async X => { await X.p.reload(); const h = await X.p.locator('iframe[title="' + titulo + '"]').elementHandle({ timeout: 60000 }); X.f = await h.contentFrame(); await pronto(X); };
+      for (const X of [A1, A2]) await pronto(X);
+      await grava(A1); await A2.f.evaluate(() => Store.reload()); const orig = await ler();
+      // 1 · base trocada antes da gravação
+      await por(outra(orig, 'outra-base-1')); const id1 = await faz(A1, 't1'); await assenta(A1);
+      const r1 = await est(A1), i1 = await ids(); await desenha(A1); const fx1 = await faixa(A1);
+      caso(!i1.includes(id1) && i1.includes('outra-base-1') && r1.fila === 1 && /trocada por outra/.test(r1.erro) && fx1 && fx1.visivel && JSON.stringify(fx1.botoes) === JSON.stringify(SAIDAS),
+        `${n} · 1 base trocada antes da gravação: nada gravado nela, fila guardada, faixa na tela com as duas saídas`, JSON.stringify({ r1, i1, fx1 }));
+      // 2 · F5: a fila volta do IndexedDB com a âncora; nada grava e a faixa volta
+      await f5(A1); await grava(A1); const r2 = await est(A1), i2 = await ids(); await desenha(A1); const fx2 = await faixa(A1);
+      caso(!i2.includes(id1) && r2.fila === 1 && fx2 && fx2.visivel, `${n} · 2 depois do F5: nada gravado e a faixa volta`, JSON.stringify({ r2, i2, fx2 }));
+      // 3 · a original volta à pasta: grava e a faixa some
+      await por(orig); await grava(A1); const r3 = await est(A1), i3 = await ids(); await desenha(A1); const fx3 = await faixa(A1);
+      caso(i3.includes(id1) && !i3.includes('outra-base-1') && r3.fila === 0 && !r3.erro && !fx3, `${n} · 3 a original volta: a fila grava nela e a faixa some`, JSON.stringify({ r3, i3: i3.slice(-3), fx3 }));
+      // 4 · duas abas: Baixar em A1 (Cancelar no "O arquivo foi salvo?", depois OK); A2 continua recusada
+      await A2.f.evaluate(() => Store.reload()); const orig4 = await ler(); await por(outra(orig4, 'outra-base-4'));
+      const id4a = await faz(A1, 't4a'), id4b = await faz(A2, 't4b'); await assenta(A1); await assenta(A2); await desenha(A1);
+      let conta = true; await A1.f.waitForFunction(() => /Outras abas desta página têm 1 pendente/.test((document.getElementById('vacTroca') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => { conta = false; });
+      await responde(A1, [true, false]); const [d4] = await Promise.all([A1.p.waitForEvent('download', { timeout: 20000 }), A1.f.click('[data-vac-troca="baixar"]')]); await A1.f.waitForTimeout(500);
+      const r4a = await est(A1);
+      await responde(A1, [true, true]); const [d4b] = await Promise.all([A1.p.waitForEvent('download', { timeout: 20000 }), A1.f.click('[data-vac-troca="baixar"]')]);
+      await A1.f.waitForFunction(() => !Store.queue.length, null, { timeout: 15000 }).catch(() => { });
+      const r4b = await est(A1); await grava(A2); const r4c = await est(A2), i4 = await ids(); await desenha(A2); const fx4 = await faixa(A2);
+      caso(conta && d4 && d4b && r4a.fila === 1 && r4b.fila === 0 && r4c.fila === 1 && /trocada por outra/.test(r4c.erro) && !i4.includes(id4a) && !i4.includes(id4b) && fx4 && fx4.visivel,
+        `${n} · 4 duas abas: Baixar pergunta se o arquivo foi salvo (Cancelar não tira nada), tira só a da aba; a outra aba continua recusada`, JSON.stringify({ conta, r4a, r4b, r4c, i4, fx4 }));
+      // 5 · Gravar em A2: confirma e grava só a de A2 na base de agora
+      await responde(A2, [true]); await A2.f.click('[data-vac-troca="gravar"]'); await assenta(A2);
+      const r5 = await est(A2), i5 = await ids(), fx5 = await faixa(A2);
+      caso(i5.includes(id4b) && i5.includes('outra-base-4') && !i5.includes(id4a) && r5.fila === 0 && !r5.erro && !fx5, `${n} · 5 Gravar na base que está agora na pasta: grava só a desta aba`, JSON.stringify({ r5, i5, fx5 }));
+      // 6 · localStorage cheio: a recusa não depende dele
+      const q6a = (await est(A1)).q; await A1.f.evaluate(() => Store.reload()); const orig6 = await ler(); const q6b = (await est(A1)).q, ls6 = await A1.f.evaluate(() => Object.keys(localStorage).filter(k => /fila|reserva/.test(k)).map(k => k + '=' + localStorage.getItem(k).slice(0, 120)));
+      await A1.f.evaluate(() => { window.__setItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('cheio', 'QuotaExceededError'); }; });
+      await por(outra(orig6, 'outra-base-6')); const id6 = await faz(A1, 't6'); await assenta(A1); const r6 = await est(A1), i6 = await ids(); await desenha(A1); const fx6 = await faixa(A1);
+      await por(orig6); await grava(A1); const i6b = await ids(), r6b = await est(A1);
+      await A1.f.evaluate(() => { Storage.prototype.setItem = window.__setItem; });
+      caso(!i6.includes(id6) && r6.fila === 1 && fx6 && fx6.visivel && i6b.includes(id6) && r6b.fila === 0, `${n} · 6 localStorage cheio: a base trocada não recebe e a faixa aparece; a original volta e grava`, JSON.stringify({ q6a, q6b, ls6, r6, i6, r6b }));
+      // 7 · outra estação gravou e podou a auditoria (o registro da âncora saiu): grava, sem falso positivo
+      { const b = JSON.parse(await ler()); b.auditoria = [{ id: 'podada-7', em: '2026-11-15T12:30:00.000Z', por: 'Outra estação' }]; b.rev = (b.rev || 0) + 1; b.revId = 'podada-7'; await por(JSON.stringify(b)); }
+      const id7 = await faz(A1, 't7'); await assenta(A1); const r7 = await est(A1), i7 = await ids();
+      caso(i7.includes(id7) && i7.includes('podada-7') && r7.fila === 0 && !r7.erro, `${n} · 7 auditoria podada por outra estação: grava (sem falso positivo)`, JSON.stringify({ r7, i7 }));
+      // 8 · backup antigo copiado à mão para a pasta (a revisão não sobe): recusa
+      const atual8 = await ler(); await por(orig); const id8 = await faz(A1, 't8'); await assenta(A1); const r8 = await est(A1), i8 = await ids(); await desenha(A1); const fx8 = await faixa(A1);
+      await por(atual8); await grava(A1); const i8b = await ids();
+      caso(!i8.includes(id8) && r8.fila === 1 && /trocada por outra/.test(r8.erro) && fx8 && fx8.visivel && i8b.includes(id8), `${n} · 8 backup antigo copiado à mão: recusa e faixa; a base de antes volta e grava`, JSON.stringify({ r8, i8, fx8 }));
+      // 9 · outra estação grava por cima uma cópia velha (rev+1): R-01, grava como antes
+      { const b = JSON.parse(orig), cur = JSON.parse(await ler()); b.rev = (cur.rev || 0) + 1; b.revId = 'por-cima-9'; await por(JSON.stringify(b)); }
+      const id9 = await faz(A1, 't9'); await assenta(A1); const r9 = await est(A1), i9 = await ids();
+      caso(i9.includes(id9) && r9.fila === 0 && !r9.erro, `${n} · 9 cópia velha gravada por cima por outra estação (R-01): grava como antes`, JSON.stringify({ r9, i9: i9.slice(-4) }));
+      // 10 · Paradas: Restaurar com a fila recusada é recusado, e o texto diz a saída
+      if (rota === 'paradas') {
+        const atual10 = await ler(); await por(outra(atual10, 'outra-base-10')); const id10 = await faz(A1, 't10'); await assenta(A1);
+        const t10 = await A1.f.evaluate(async n => { const msgs = []; const t0 = window.toast; window.toast = (m, e) => { msgs.push(String(m)); return t0 && t0(m, e); };
+          try { const h = await (await Store.dir.getDirectoryHandle('00. Bases')).getFileHandle(n); await Store.restaurar({ nome: n, h, pasta: Store.dir }); } catch (e) { msgs.push('erro: ' + e.message); } finally { window.toast = t0; } return msgs; }, arq);
+        const i10 = await ids(), r10 = await est(A1);
+        caso(t10.some(m => /use a faixa no alto/.test(m)) && !i10.includes(id10) && r10.fila === 1, `${n} · 10 Restaurar com a base trocada e a fila recusada: nada restaurado e o texto diz a saída`, JSON.stringify({ t10, r10 }));
+        await por(atual10); await grava(A1);
+      }
+    }, ['A', 'A']);
+  }
+
+  /* ---------- Produção ---------- */
+  if (!so || so === 'producao') await prod(async ({ A }) => {
+    const texto = () => A.f.evaluate(async () => (await Store.S.backend.read()).text);
+    const volta = t => A.f.evaluate(t => Store.S.backend.write(t), t);
+    const notaNo = t => A.f.evaluate(async t => { const b = JSON.parse((await Store.S.backend.read()).text); return { nota: (b.reportNotes || []).some(n => !n.deleted && n.text === t), baseId: b.baseId }; }, t);
+    const assenta = () => A.f.waitForFunction(() => !Store.S.saving, null, { timeout: 30000 }).catch(() => { });
+    const nota = async (k, t) => { await A.f.evaluate(([k, t]) => { Actions.saveReportNote(k, t); return Store.flush().catch(() => { }); }, [k, t]); await assenta(); };
+    const est = () => A.f.evaluate(() => ({ status: Store.S.status, dirty: Store.S.dirty, msg: String(Store.S.error || '').slice(0, 200) }));
+    const faixa = () => A.f.evaluate(() => { const el = document.getElementById('prodTrocada'); if (!el) return null; const r = el.getBoundingClientRect(); return { visivel: r.width > 0 && r.height > 0, botoes: [...el.querySelectorAll('button')].map(b => b.textContent) }; });
+    const responde = r => A.f.evaluate(r => { window.__resp = r.slice(); window.confirm = () => window.__resp.length ? window.__resp.shift() : true; }, r);
+    const troca = async id => { const o = JSON.parse(await texto()); o.baseId = id; await volta(JSON.stringify(o)); };
+    await A.f.waitForFunction(() => Store.S.mode === 'pasta' && !Store.S.saving, null, { timeout: 30000 });
+    // 11 · outra base (outro baseId) antes da gravação: nada gravado, faixa na tela
+    await troca('outra-11'); await nota('tb|11', 'nota 11'); const e11 = await est(), f11 = await notaNo('nota 11'), fx11 = await faixa();
+    caso(!f11.nota && e11.dirty && /Produção em 00\. Bases é outra/.test(e11.msg) && fx11 && fx11.visivel && JSON.stringify(fx11.botoes) === JSON.stringify(['Gravar na base que está agora na pasta', 'Baixar a alteração e ler a base atual']),
+      'Produção · 11 outra base antes da gravação: nada gravado, faixa na tela com as duas saídas', JSON.stringify({ e11, f11, fx11 }));
+    // 12 · clique em "Gravar na base que está agora na pasta"
+    await responde([true]); await A.f.click('[data-troca-gravar]'); await A.f.waitForFunction(() => !Store.S.dirty, null, { timeout: 20000 }).catch(() => { }); await assenta();
+    const e12 = await est(), f12 = await notaNo('nota 11'), fx12 = await faixa();
+    caso(f12.nota && f12.baseId === 'outra-11' && !e12.dirty && e12.status === 'salvo' && !fx12, 'Produção · 12 clique em Gravar na base que está agora na pasta: grava nela e a faixa some', JSON.stringify({ e12, f12, fx12 }));
+    // 13 · Baixar: Cancelar no "O arquivo foi salvo?" não tira nada; OK tira e lê a base atual
+    await troca('outra-13'); await nota('tb|13', 'nota 13');
+    await responde([true, false]); const [d13] = await Promise.all([A.waitForEvent('download', { timeout: 20000 }), A.f.click('[data-troca-baixar]')]); await A.f.waitForTimeout(500); const e13a = await est();
+    await responde([true, true]); const [d13b] = await Promise.all([A.waitForEvent('download', { timeout: 20000 }), A.f.click('[data-troca-baixar]')]);
+    await A.f.waitForFunction(() => !Store.S.dirty, null, { timeout: 20000 }).catch(() => { }); const e13b = await est(), f13 = await notaNo('nota 13');
+    caso(d13 && d13b && e13a.dirty && !e13b.dirty && !f13.nota && f13.baseId === 'outra-13', 'Produção · 13 Baixar pergunta se o arquivo foi salvo: Cancelar mantém, OK tira e não grava', JSON.stringify({ e13a, e13b, f13 }));
+    // 14 · Restaurar com a alteração recusada: nada restaurado e o texto diz a saída
+    await troca('outra-14'); await nota('tb|14', 'nota 14');
+    const t14 = await A.f.evaluate(async () => { try { const L = await Store.listBackups(); await Store.restoreBackup((L[0] || {}).name || 'x', 'teste'); return 'restaurou'; } catch (e) { return e.message; } });
+    caso(/Use a faixa no alto/.test(t14), 'Produção · 14 Restaurar com a alteração recusada: nada restaurado e o texto diz a saída', t14);
+    // 15 · F5 com a base trocada: a janela da pendência diz que ela é de outra base
+    A.removeAllListeners('dialog'); A.on('dialog', d => (d.type() === 'beforeunload' ? d.accept() : d.dismiss()).catch(() => { }));   /* o aviso de sair com alteração guardada: sai (F5) */
+    await A.reload(); const h = await A.locator('iframe[title="Módulo Produção"]').elementHandle({ timeout: 60000 }); A.f = await h.contentFrame();
+    let viu = true; await A.f.waitForFunction(() => !!document.querySelector('[data-vac-pend-outra]'), null, { timeout: 60000 }).catch(() => { viu = false; });
+    const t15 = await A.f.evaluate(() => (document.querySelector('[data-vac-pend-outra]') || {}).innerText || ''), f15 = await notaNo('nota 14').catch(e => ({ erro: e.message }));
+    caso(viu && /feitas sobre outra base/.test(t15) && !f15.nota, 'Produção · 15 F5 com a base trocada: avisa que a alteração guardada é de outra base e não grava', JSON.stringify({ viu, t15, f15, tela: await A.f.evaluate(async () => ({ modo: Store.S.mode, dirty: Store.S.dirty, trocada: Store.S.trocada, db: Store.S.db && Store.S.db.baseId, pend: await Store.IDB.get('pending').then(p => p && { baseId: p.baseId, mode: p.mode }), outras: await Store.IDB.get('pending.outras').then(m => m && Object.keys(m)), overlay: [...document.querySelectorAll('.overlay')].map(o => o.innerText.replace(/\s+/g, ' ').slice(0, 300)) })).catch(e => e.message) }));
+  });
+
+  console.log(falhas.length ? `\n${falhas.length} VERMELHO(S)` : '\ntroca-base: tudo verde');
+  process.exit(falhas.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
