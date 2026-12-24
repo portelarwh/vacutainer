@@ -133,7 +133,7 @@ const PREP = () => {
     /* r3: turno que não roda na data (fora dos dias ou desativado) não conta para o fim do dia; sem nenhum que rode, vale a regra anterior */
     const wd = new Date(d + 'T12:00:00').getDay(), outros = [0, 1, 2, 3, 4, 5, 6].filter(x => x !== wd), T3 = x => ({ codigo: 'T3', inicio: '22:00', fim: '06:00', ...x });
     const comT = L => { vacTurnosEm = () => [{ codigo: 'T1', inicio: '06:00', fim: '14:00', dias: [0, 1, 2, 3, 4, 5, 6] }, { codigo: 'T2', inicio: '14:00', fim: '22:00', dias: [0, 1, 2, 3, 4, 5, 6] }, ...L]; return ler(d + 'T22:30:00'); };
-    r.foraDias = comT([T3({ dias: outros })]); r.desativado = comT([T3({ ativo: false, dias: [0, 1, 2, 3, 4, 5, 6] })]); r.roda = comT([T3({ dias: [0, 1, 2, 3, 4, 5, 6] })]);
+    r.foraDias = comT([T3({ dias: outros })]); r.diasVazio = comT([T3({ dias: [] })]); r.desativado = comT([T3({ ativo: false, dias: [0, 1, 2, 3, 4, 5, 6] })]); r.roda = comT([T3({ dias: [0, 1, 2, 3, 4, 5, 6] })]);
     vacTurnosEm = () => [{ codigo: 'T1', inicio: '06:00', fim: '14:00', dias: outros }, { codigo: 'T3', inicio: '22:00', fim: '06:00', dias: outros }]; r.nenhum = ler(d + 'T22:30:00');
     ex.eventosCobertura = c0; ex.geradoEm = g0; vacTurnosEm = t0; Reu.dia = d; Reu.rec = r0; App.show('reuniao'); return r; }, D);
   const dm1 = (() => { const x = new Date(D + 'T12:00:00'); x.setDate(x.getDate() + 1); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0'); })();
@@ -143,6 +143,7 @@ const PREP = () => {
   ok(!/parcial/.test(parc.t1) && /parcial: resumo do Paradas das 15:00/.test(parc.t2), `PAR-DIA-ATE: recorte T1 já encerrado está completo; T2 em curso, parcial (${parc.t1} | ${parc.t2})`);
   ok(/sem a hora do resumo/.test(parc.sem) && /sem a hora do resumo/.test(parc.ruim) && !/parcial/.test(parc.sem + parc.ruim), `PAR-DIA-ATE: sem geradoEm válido, "sem a hora do resumo", sem dizer parcial (${parc.sem} | ${parc.ruim})`);
   ok(!/parcial/.test(parc.foraDias) && !/parcial/.test(parc.desativado), `PAR-DIA-ATE: T3 fora dos dias ou desativado não conta; resumo das 22:30 completo (${parc.foraDias} | ${parc.desativado})`);
+  ok(/parcial: resumo do Paradas das 22:30/.test(parc.diasVazio), `PAR-DIA-ATE: T3 com dias vazio ([] = todos os dias) conta (${parc.diasVazio})`);
   ok(/parcial: resumo do Paradas das 22:30/.test(parc.roda) && /parcial: resumo do Paradas das 22:30/.test(parc.nenhum), `PAR-DIA-ATE: T3 que roda conta; sem turno que rode na data, regra anterior (${parc.roda} | ${parc.nenhum})`);
   // 390 px
   const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await c2.newPage(); q.on('pageerror', e => pe.push(e.message)); await q.goto(PG + 'Portal.html'); await q.waitForTimeout(800); await q.evaluate(PREP); await q.waitForTimeout(300); await q.evaluate(USR);
