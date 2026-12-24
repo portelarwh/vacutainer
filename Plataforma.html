@@ -6640,7 +6640,7 @@ const NOVIDADES=[
   ['correção','Administração 3.0.33, Apps de celular: restaurar uma cópia antiga do cadastro não deixa mais o aviso de 1 h ligado aqui e desligado no celular. Envie o cadastro de novo.'],
   ['novo','Administração 3.0.33, Perfis e permissões: a caixa "Envia checklist para o turno" passa a valer no celular.'],
   ['novo','Linha 360° 3.20.0, Limpeza e organização: Importar do celular traz o checklist do turno, com prévia antes de gravar. O mesmo checklist não entra duas vezes.'],
-  ['novo','Antes de usar a importação, atualize a plataforma em TODAS as estações. Uma plataforma anterior, ao mudar o valor de um Center Line importado, apaga o NOK, a observação, quem respondeu, o motivo sem foto e o valor original.'],
+  ['novo','Antes de importar, atualize TODAS as estações e feche ou recarregue as páginas abertas. A página antiga que ficou aberta, ao mudar um Center Line importado, apaga o NOK, a observação, quem respondeu, o motivo sem foto e o valor original. Aberta ou recarregada depois, a estação antiga fica só para consulta na Linha 360°.'],
   ['melhoria','Linha 360° 3.20.0, Limpeza e organização: a importação avisa quando o checklist traz um código que o catálogo não tem. Com categoria desconhecida, diz qual atividade causou a recusa.'],
   ['melhoria','Linha 360° 3.20.0, Limpeza e organização: importar pede Lançar / editar em Equipamentos. Sem essa permissão, a pessoa só vê a prévia.'],
   ['melhoria','Linha 360° 3.20.0, Limpeza e organização: o CSV do histórico tem a coluna "NOK fora das contas", para NOK de Center Line e de pergunta avulsa. As outras colunas não mudaram.'],
@@ -45949,7 +45949,7 @@ function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avis
  if(dif.length)avisos.push(`Respostas diferentes sem decisão: ${dif.slice(0,6).map(id=>`${id} (${V[id].respostas.map(r=>`${r.v.toUpperCase()} por ${r.porId}`).join(', ')})`).join('; ')}${dif.length>6?` e mais ${dif.length-6}`:''}.`);if(pend.length)avisos.push(`Falta conferir: ${cilCelLista(pend)}.`);
  const nc=cilForaConta(e);if(nc.length)avisos.push(`${nc.length} NOK fora das contas da limpeza: ${cilCelLista(nc)}.`);if(ref&amp;&amp;doc.dia>cilSomaDia(ref,7))avisos.push(`O dia do turno, ${cilData(doc.dia)}, está mais de 7 dias no futuro.`);if(longe&amp;&amp;doc.status!=='concluido')avisos.push(`${longe} resposta${longe===1?'':'s'} com data longe do dia do turno: confira início e fim.`);
  const fora=[...new Set([...K.flatMap(autores),...conf.map(x=>x[1].porId),...doc.resolvidas.map(x=>x.porId),e.concluidaPorId].filter(cilForaCad))],fotos=doc.respostas.some(r=>Array.isArray(r.foto)&amp;&amp;r.foto.length),bf=Array.isArray(doc.baseFora)?doc.baseFora.filter(x=>cilCelCod(x)):[],rl=new Set(S.relogio.map(x=>x.aparelho)).size;
- if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);const ci=new Set(cilItens(null,true).map(i=>i.id)),cc=new Set(cilCL(null,true).map(c=>c.id)),fc=[...lista.filter(i=>!ci.has(i.id)).map(i=>i.id),...centerline.filter(c=>!cc.has(c.id)).map(c=>'Center Line '+c.id)];if(fc.length)avisos.push(`Fora do catálogo desta plataforma: ${cilCelLista(fc)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
+ if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);const ci=new Set(cilItens(null,true).map(i=>i.id)),ck=new Set((cilBloco(Store.data).itens||[]).map(i=>i&amp;&amp;i.chave).filter(Boolean)),cc=new Set(cilCL(null,true).map(c=>c.id)),fc=[...lista.filter(i=>!ci.has(i.id)&amp;&amp;!(i.chave&amp;&amp;ck.has(i.chave))/* aprovada com outro código: cilExecRenum a renumera ao gravar */).map(i=>i.id),...centerline.filter(c=>!cc.has(c.id)).map(c=>'Center Line '+c.id)];if(fc.length)avisos.push(`Fora do catálogo desta plataforma: ${cilCelLista(fc)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
  if(e.atrasadas.length)avisos.push(`${e.atrasadas.length} resposta${e.atrasadas.length===1?' chegou':'s chegaram'} depois e não ${e.atrasadas.length===1?'muda':'mudam'} o resultado.`);if(fotos)avisos.push(`Foto no Drive, pasta Checklist/turno/${doc.id}.`);
  e.avisosCelular=avisos.map(a=>a.slice(0,400)).slice(0,20);
  /* totais, verificado (true, false ou 'parcial') e verif (verificadoPor): os das regras, sem ajuste aqui. verif null = a verificação independente (GMP-05) não faz parte do checklist */
@@ -72571,8 +72571,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.0",
-      "sha256": "9b2e37bff8031d06c252c18692901aaf9bd436064657439d3eff3e4238078dd6",
-      "bytes": 1723585
+      "sha256": "1b3ef274636af61dcaf4fbd99526a73d2457d845f40d087caedb0a628840bf14",
+      "bytes": 1723761
     },
     {
       "id": "projetos",
@@ -72585,14 +72585,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "b9e34c7f3ed35b0b7e4ace67492b0bc8578f6051f1a7af220b75c7d906d655b8",
-      "bytes": 1807885
+      "sha256": "c6647f9013a3203952618964ffa10d0c2fb959fd60e58e126848f4e54298f198",
+      "bytes": 1807987
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e548baad5721cc0a8734cd7b2148cd2a5ade60f044da0145a4b3a789978f4b73",
+  "enginesSha256": "8bf82b73c3d2c3cecc43138e2df45362eaa44e0f0530d8cf317cbc2241ac1faa",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
