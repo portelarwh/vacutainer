@@ -31,11 +31,12 @@ const seg = x => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '
 const op = neutro(texto('celular/meu-turno'), 'meu-turno'), man = neutro(texto('celular/manutencao'), 'manutencao');
 if (!/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(op) || !/const CFG_EMB=\/\*CFG\*\/null\/\*CFG\*\//.test(man)) throw new Error('os apps devem sair sem cadastro embutido');
 let h = texto('celular/linha');
-h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('celular/gestao'), chk: texto('celular/checklist'), meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true, ...(publicadoEm ? { publicadoEm } : {}) }), versao } }) + '/*MODS*/', 'linha');
+h = troca(h, '/*MODS*/null/*MODS*/', '/*MODS*/' + seg({ op, man, ges: texto('celular/gestao'), chk: app.assemble('celular/checklist'), meta: { linha: 'Linha no celular', ...(arquivo ? { exigeCadastro: true } : { site: true, ...(publicadoEm ? { publicadoEm } : {}) }), versao } }) + '/*MODS*/', 'linha');
 h = troca(h, '/*JSQR*/null/*JSQR*/', '/*JSQR*/' + seg(texto('biblioteca/jsqr')) + '/*JSQR*/', 'linha');
 h = troca(h, '/*JSPDF*/null/*JSPDF*/', '/*JSPDF*/' + seg(texto('biblioteca/jspdf')) + '/*JSPDF*/', 'linha');   // relatório em PDF da Manutenção
 h = troca(h, '/*MARCAS*/null/*MARCAS*/', '/*MARCAS*/' + seg(texto('comum/marcas')) + '/*MARCAS*/', 'linha');   // paleta e desenho das marcas na foto (MARCAS-01)
 h = troca(h, '/*AVREGRAS*/null/*AVREGRAS*/', '/*AVREGRAS*/' + seg(texto('celular/avisos-regras')) + '/*AVREGRAS*/', 'linha');   // regras dos avisos ao técnico
+h = troca(h, '/*REGRAS*/null/*REGRAS*/', '/*REGRAS*/' + seg(texto('celular/turno-regras')) + '/*REGRAS*/', 'linha');   // regras do checklist por turno, as mesmas do receptor
 if (arquivo) {
   fs.mkdirSync(path.dirname(saida), { recursive: true });
   fs.writeFileSync(saida, h);

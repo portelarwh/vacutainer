@@ -36,7 +36,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Timeline Operacional | [timeline-operacional](timeline-operacional.md), [critérios de aceite](timeline-operacional-acceptance-criteria.md) |
 | Equipamentos e Linha 360° | [ESCOPO-EQUIPAMENTOS](ESCOPO-EQUIPAMENTOS.md), [linha-360-especificacao](linha-360-especificacao.md) (índice de 20 partes) |
 | Limpeza e organização (3 níveis) | [LEIAME](checklist-3-niveis/LEIAME.md), [ESPECIFICACAO-PLATAFORMA](checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md) |
-| Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md) |
+| Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md), [guia por aparelho](../CELULAR/GUIA-APARELHOS.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
 | Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
 | Agentes simulados (auditar e desenvolver) | [ROTEIRO-AGENTES](auditoria/ROTEIRO-AGENTES.md), [ROTEIRO-SIMULACAO-CAMPO](auditoria/ROTEIRO-SIMULACAO-CAMPO.md) |

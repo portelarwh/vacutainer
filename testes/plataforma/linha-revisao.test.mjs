@@ -131,8 +131,8 @@ test('Receptor conserva o anterior se o Drive não aceitar o PDF novo',()=>{
  const gs=fs.readFileSync('CELULAR/receptor-drive.gs','utf8');
  let lixo=false,n=1;
  const pasta={getFilesByName:()=>({hasNext:()=>n>0,next(){n--;return{setTrashed:()=>lixo=true}}}),createFile(){throw Error('quota')}};
- const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'teste'})},limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById(){}},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
- assert.equal(post({postData:{contents:JSON.stringify({nome:'a.pdf',token:'teste',conteudo:'abc',b64:true})}}).ok,false);
+ const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperties:()=>({TOKEN:'teste',PASTA_ID:'teste'})})},chkReservado:()=>false,limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById(){}},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
+ const r=post({postData:{contents:JSON.stringify({nome:'a.pdf',token:'teste',conteudo:'abc',b64:true})}});assert.equal(r.ok,false);assert.match(r.erro,/quota/);
  assert.equal(lixo,false);
 });
 
@@ -286,7 +286,7 @@ test('Receptor exige as duas propriedades privadas e o token configurado antes d
  const cfg={};let acessos=0;
  const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>cfg[k]})},
+  PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...cfg})})},chkReservado:()=>false,
   DriveApp:{getFolderById(){acessos++;return {getFilesByName:()=>({hasNext:()=>false}),createFile(){}}}},
   MAX_BYTES:1000,VERSAO:2,limpa:s=>s,saida:o=>o,subpasta:p=>p
  });

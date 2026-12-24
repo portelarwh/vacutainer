@@ -1,5 +1,5 @@
 /**
- * Receptor Backup Plataforma · versão 6 (21/12/2026; histórico das versões abaixo)
+ * Receptor Backup Plataforma · versão 7 (23/12/2026; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.
@@ -41,11 +41,18 @@
  *    sem assinatura, assinatura que não confere, PDF, apagar ou rev mais antiga que a publicada são recusados com erro claro;
  *  - sem MODELOS_CHAVE, grava como a versão 5; os outros arquivos (backup, itens, PDFs, índice, propostas) não mudam;
  *  - o GET anuncia mdAssinado: true e mdChave (se a chave está configurada; o valor nunca sai).
+ *
+ * Versão 7 (23/12/2026 · checklist por turno):
+ *  - ações chkEnviar, chkLista, chkLer, chkResponder, chkGrupo, chkResolver, chkConferir, chkConcluir, chkEditar, chkFoto, chkModelos e
+ *    chkCadastro, só com o TOKEN: { token, acao, aparelho, porId, enviadoEm, chk: { … } } → { ok, agora, v: 7, … };
+ *  - tudo fica em Checklist/ (o TOKEN_LEITURA não lê): turno/<id>.json, turno/indice.json, turno/<id>/ (fotos), cadastro.json e
+ *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
+ *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 6;
+const VERSAO = 7;
 const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
@@ -53,15 +60,17 @@ const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máx
 
 function doGet() {
   const chave = PropertiesService.getScriptProperties().getProperty('MODELOS_CHAVE');
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()) });
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true });
 }
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
+  let ehChk = false;
   try {
     const d = JSON.parse(e.postData.contents);
-    const props = PropertiesService.getScriptProperties();
-    const TOKEN = props.getProperty('TOKEN'), LEITURA = props.getProperty('TOKEN_LEITURA'), PASTA_ID = props.getProperty('PASTA_ID');
+    ehChk = /^\s*chk/i.test(String(d.acao || ''));
+    const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
+    const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
     if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'config' });   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
@@ -71,9 +80,11 @@ function doPost(e) {
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
     }
+    if (ehChk) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
-    const recusaMd = modelosRecusa(props.getProperty('MODELOS_CHAVE'), nome, d);
+    if (chkReservado(nome, d)) return saida({ ok: false, erro: 'reservado', v: VERSAO });
+    const recusaMd = modelosRecusa(props.MODELOS_CHAVE, nome, d, PASTA_ID);
     if (recusaMd) return saida({ ok: false, erro: recusaMd, v: VERSAO });
     const it = d.item == null ? null : itemOk(d.item);
     if (it === false) return saida({ ok: false, erro: 'item' });
@@ -116,15 +127,15 @@ function doPost(e) {
     }
     if (eq) eq.salvar();
     return saida({ ok: true, nome: nome, v: VERSAO });
-  } catch (err) {
-    return saida({ ok: false, erro: String(err) });
+  } catch (err) {                          // nas ações chk* vai a versão: sem ela o celular entende que o receptor é antigo
+    return saida(Object.assign({ ok: false, erro: String(err) }, ehChk ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
 }
 
 // v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
-function modelosRecusa(chave, nome, d) {
+function modelosRecusa(chave, nome, d, pastaId) {
   if (!chave || !chave.trim()) return '';
   if (partes(d.sub).join('/').toLowerCase() !== PASTA_LEITURA.toLowerCase() || String(nome).toLowerCase() !== 'modelos.json') return '';
   if (d.b64 === true || (d.item && d.item.apagado === true) || typeof d.conteudo !== 'string') return 'modelos.json só como texto assinado pela plataforma';
@@ -135,7 +146,7 @@ function modelosRecusa(chave, nome, d) {
   if (!String(pac.assinatura || '').trim()) return 'modelos.json sem assinatura da plataforma';
   if (!assinaturaOk(pac, chave)) return 'assinatura dos modelos não confere';
   // só o publicado que também confere com a chave serve de comparação: um modelos.json antigo, sem assinatura ou forjado, não trava a plataforma
-  const atual = lerJson(subpasta(DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('PASTA_ID')), PASTA_LEITURA), 'modelos.json');
+  const atual = lerJson(subpasta(DriveApp.getFolderById(pastaId), PASTA_LEITURA), 'modelos.json');
   if (atual && assinaturaOk(atual, chave) && Number.isInteger(atual.rev) && Number.isInteger(pac.rev) &&
       (pac.rev < atual.rev || (pac.rev === atual.rev && Date.parse(pac.geradoEm || '') < Date.parse(atual.geradoEm || '')))) return 'modelos.json mais antigo que o publicado';
   return '';
@@ -306,3 +317,676 @@ function saida(o) {
   return ContentService.createTextOutput(JSON.stringify(o))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+/* ---- v7 · checklist por turno ----
+ * Checklist/turno/<id>.json (documento), Checklist/turno/indice.json, Checklist/turno/<id>/<foto>, Checklist/cadastro.json e Checklist/modelos-turno.json.
+ * O documento só muda por eventos com id único, aplicados pelas regras abaixo, sempre com a trava. JSON ilegível nunca é recriado, salvo o índice e o cadastro, que são derivados. */
+const CHK_PASTA = 'Checklist', CHK_TURNO = 'turno', CHK_INDICE = 'indice.json', CHK_CADASTRO = 'cadastro.json', CHK_MODELOS = 'modelos-turno.json';
+const CHK_DIAS = 60;                    // dias guardados no índice (os arquivos ficam)
+const CHK_EVENTOS = 50;                 // respostas por pedido
+const CHK_MAX_DOC = 1024 * 1024;        // checklist enviado
+const CHK_MAX_FOTO = 1.5 * 1024 * 1024; // foto, em bytes
+const CHK_CACHE_S = 300;                // a revisão fica 5 min no cache; sem ela, o documento é lido
+const CHK_COD = /^[A-Za-z0-9][\w.-]{0,59}$/;
+const CHK_EVENTO = { chkGrupo: 'grupo', chkResolver: 'resolver', chkConferir: 'conferir', chkConcluir: 'concluir', chkEditar: 'editar' };
+const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'image/png' }, { ext: '.webp', tipo: 'image/webp' }];
+
+// o que só as ações chk* podem gravar ou apagar; sem diferenciar maiúsculas
+function chkReservado(nome, d) {
+  const p = partes(d.sub).map(function (x) { return x.toLowerCase(); }), n = String(nome).toLowerCase();
+  if (p[0] !== CHK_PASTA.toLowerCase()) return false;
+  return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS));
+}
+
+function chk(d, pastaId, trava, grava, le) {
+  const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
+  const acoes = { chkEnviar: chkEnviar, chkLista: chkLista, chkLer: chkLer, chkResponder: chkResponder, chkFoto: chkFoto, chkModelos: chkModelos, chkCadastro: chkCadastro };
+  Object.keys(CHK_EVENTO).forEach(function (a) { acoes[a] = chkUmEvento; });
+  if (!Object.prototype.hasOwnProperty.call(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
+  if (!chkObj(d.chk)) return fim(chkNao('invalido', { campo: 'chk' }));
+  try {
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava, regras: contratoTurno() }));
+  } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
+    return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
+  }
+}
+
+function chkNao(erro, x) { return Object.assign({ ok: false, erro: erro }, x); }
+function chkObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+function chkTxt(v) { return String(v == null ? '' : v).trim(); }
+// 'indice' ficaria com o nome do arquivo do índice; '__proto__' sumiria dentro dele
+function chkId(id) { return typeof id === 'string' && /^[\w.-]{3,40}$/.test(id) && id.toLowerCase() !== 'indice' && id !== '__proto__'; }
+function chkInstante(v) { return /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(chkTxt(v)) && isFinite(Date.parse(v)); }
+function chkAntes(agora, dias) { return new Date(Date.parse(agora) - dias * 864e5).toISOString().slice(0, 10); }
+
+function chkTrava(c) {
+  try { c.trava.waitLock(20000); } catch (x) { const e = new Error(String(x)); e.ocupado = true; throw e; }
+}
+
+// o cache só acelera: se falhar, o documento é lido
+function chkCache(op, k, v) {
+  try { const C = CacheService.getScriptCache(); return op === 'get' ? C.get(k) : op === 'put' ? C.put(k, v, CHK_CACHE_S) : C.remove(k); } catch (x) { return null; }
+}
+
+// Checklist/turno (turno = true) ou Checklist; null se não existe e não é para criar
+function chkPasta(c, turno, criar) {
+  let p = c.raiz;
+  for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
+    const it = p.getFoldersByName(nome);
+    if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
+  }
+  return p;
+}
+
+// { doc } | { erro: 'ausente' } | { erro: 'ilegivel' }; serve = confere se o conteúdo é mesmo o esperado
+function chkAbre(pasta, nome, serve) {
+  const it = pasta ? pasta.getFilesByName(nome) : null;
+  if (!it || !it.hasNext()) return { erro: 'ausente' };
+  const s = it.next().getBlob().getDataAsString();
+  let o = null;
+  try { o = JSON.parse(s); } catch (x) { o = null; }
+  return chkObj(o) && serve(o) ? { doc: o } : { erro: 'ilegivel' };
+}
+function chkAbreDoc(pasta, id) {
+  return chkAbre(pasta, id + '.json', function (o) {
+    return o.a === 'linha-checklist' && +o.v === 1 && o.id === id && Number.isInteger(o.rev) && ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos', 'pessoas'].every(function (k) { return Array.isArray(o[k]); });
+  });
+}
+function chkGente(c) {
+  return chkAbre(chkPasta(c), CHK_CADASTRO, function (o) { return o.a === 'linha-checklist-cadastro' && Array.isArray(o.gente); });
+}
+
+/* ---- índice: resumo de cada checklist dos últimos CHK_DIAS dias, refeito dos documentos quando falta ----
+ * 'chk:sujo' no cache guarda os ids cuja gravação começou e não terminou: o próximo que usar o índice confere só esses. */
+function chkResumo(o) {
+  return { id: o.id, nome: o.nome, dia: o.dia, turno: o.turno, prazo: o.prazo, modo: o.modo, status: o.status, pessoas: o.pessoas, criadoPorId: o.criadoPorId, concluidaPorId: o.concluidaPorId || '', concluidaEm: o.concluidaEm || '' };
+}
+// só com a trava; { I, antes }: antes = texto do que está gravado, para gravar só se mudou.
+// Checklist ilegível continua ocupando o turno enquanto está no índice; se o índice também for refeito, deixa de ocupar, porque o dia dele
+// se perdeu (aparece só em ilegiveis).
+// conferir = procura também arquivo da pasta que não está no índice (gravação que parou no meio e cache perdido)
+function chkIndice(c, pasta, conferir) {
+  const r = chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); });
+  const I = r.doc || { a: 'linha-checklist-indice', v: 1, em: '', itens: {}, ilegiveis: [] }, antes = r.doc ? canon([I.itens, I.ilegiveis]) : '';
+  if (!Array.isArray(I.ilegiveis)) I.ilegiveis = [];
+  const ids = [];
+  if (r.doc) String(chkCache('get', 'chk:sujo') || '').split('|').filter(chkId).forEach(function (id) { ids.push(id); });
+  if (!r.doc || conferir) {
+    const it = pasta.getFiles(), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
+    while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim) ids.push(id); }
+  }
+  ids.forEach(function (id) {
+    const o = chkAbreDoc(pasta, id);
+    I.ilegiveis = I.ilegiveis.filter(function (x) { return x !== id; });
+    if (o.doc) I.itens[id] = chkResumo(o.doc); else if (o.erro === 'ausente') delete I.itens[id]; else I.ilegiveis.push(id);
+  });
+  return { I: I, antes: antes };
+}
+function chkIndicePoe(ind, doc) {
+  ind.I.itens[doc.id] = chkResumo(doc);
+  ind.I.ilegiveis = ind.I.ilegiveis.filter(function (x) { return x !== doc.id; });
+}
+function chkIndiceGrava(c, pasta, ind) {
+  const lim = chkAntes(c.agora, CHK_DIAS), T = ind.I.itens;
+  Object.keys(T).forEach(function (id) { if (String(T[id].dia) < lim) delete T[id]; });
+  if (canon([T, ind.I.ilegiveis]) !== ind.antes) { ind.I.em = c.agora; gravaJson(pasta, CHK_INDICE, ind.I); }
+  chkCache('remove', 'chk:sujo');
+}
+// documento, índice (se o resumo mudou) e revisão no cache, nessa ordem. A revisão antiga sai do cache antes: se não sair, nada é gravado,
+// senão os outros celulares leriam "sem mudança"
+function chkGrava(c, pasta, doc, ind) {
+  if (ind) chkCache('put', 'chk:sujo', String(chkCache('get', 'chk:sujo') || '').split('|').filter(function (x) { return x && x !== doc.id; }).concat(doc.id).join('|'));
+  CacheService.getScriptCache().remove('chk:rev:' + doc.id);
+  gravaJson(pasta, doc.id + '.json', doc);
+  if (ind) { chkIndicePoe(ind, doc); chkIndiceGrava(c, pasta, ind); }
+  chkCache('put', 'chk:rev:' + doc.id, String(doc.rev));
+}
+
+/* ---- ações ---- */
+// chk: { documento }. O reenvio responde ok com o status atual, que pode ser 'cancelado' ou 'concluido': a tela olha o status.
+// Um por dia e turno depende de o Drive já mostrar o arquivo recém-criado por outro celular: medir no piloto
+function chkEnviar(c) {
+  const e = c.p.documento;
+  if (!chkObj(e)) return chkNao('invalido', { campo: 'documento' });
+  if (!chkId(e.id)) return chkNao('invalido', { campo: 'id' });
+  if (chkTxt(c.d.porId) !== chkTxt(e.criadoPorId)) return chkNao('invalido', { campo: 'criadoPorId' });
+  const texto = canon(e);
+  if (texto.length > CHK_MAX_DOC) return chkNao('grande');
+  // resumo do que foi enviado: o reenvio compara com ele, não com o documento já respondido
+  const envio = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  chkTrava(c);
+  let pasta = chkPasta(c, true);
+  const ja = chkAbreDoc(pasta, e.id);
+  if (ja.erro === 'ilegivel') return chkNao('ilegivel', { id: e.id });
+  if (ja.doc) {
+    if (ja.doc.envio !== envio) return chkNao('conflito', { id: e.id, rev: ja.doc.rev });
+    chkAcertaIndice(c, pasta, ja.doc);
+    return { id: e.id, rev: ja.doc.rev, status: ja.doc.status, repetido: true };
+  }
+  const cad = chkGente(c);
+  if (cad.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
+  const r = c.regras.validarEnvio(e, { agora: c.agora, gente: cad.doc ? cad.doc.gente : null });
+  if (!r.ok) return r;
+  if (r.doc.dia < chkAntes(c.agora, 7) || r.doc.dia > chkAntes(c.agora, -31)) return chkNao('invalido', { campo: 'dia' });   // celular com data errada
+  pasta = pasta || chkPasta(c, true, true);
+  const ind = chkIndice(c, pasta, true), T = ind.I.itens;
+  for (const id of Object.keys(T)) {    // um por dia e turno; cancelado não conta
+    if (id === e.id || T[id].dia !== r.doc.dia || chkTxt(T[id].turno) !== r.doc.turno || T[id].status === 'cancelado') continue;
+    const o = chkAbreDoc(pasta, id);    // o índice pode estar atrasado: vale o documento
+    if (o.erro === 'ausente') { delete T[id]; continue; }
+    if (o.doc && o.doc.status === 'cancelado') { T[id] = chkResumo(o.doc); continue; }
+    return chkNao('ja-existe', { id: id });
+  }
+  r.doc.envio = envio;
+  chkGrava(c, pasta, r.doc, ind);
+  return { id: r.doc.id, rev: r.doc.rev, status: r.doc.status };
+}
+// no reenvio: a gravação anterior pode ter parado entre o documento e o índice
+function chkAcertaIndice(c, pasta, doc) {
+  const ind = chkIndice(c, pasta);
+  chkIndicePoe(ind, doc);
+  chkIndiceGrava(c, pasta, ind);
+}
+
+// chk: { dias, porId }: os abertos sempre entram, de qualquer dia; dias (7) vale para os encerrados. Trava só para refazer o índice
+function chkLista(c) {
+  const pasta = chkPasta(c, true), dias = Math.min(CHK_DIAS, Math.max(1, Math.floor(+c.p.dias) || 7)), lim = chkAntes(c.agora, dias + 1), quem = chkTxt(c.p.porId);
+  if (!pasta) return { itens: [], ilegiveis: [] };
+  let I = chkCache('get', 'chk:sujo') ? null : chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); }).doc;
+  if (!I) {
+    chkTrava(c);
+    const ind = chkIndice(c, pasta);
+    I = ind.I;
+    try { chkIndiceGrava(c, pasta, ind); } catch (x) { /* a lista está certa; o próximo pedido tenta gravar o índice */ }
+  }
+  const itens = Object.keys(I.itens).map(function (id) { return I.itens[id]; }).filter(function (i) {
+    return (i.dia >= lim || i.status === 'aberto' || i.status === 'aguardando-conferencia') && (!quem || i.criadoPorId === quem || i.pessoas.indexOf(quem) >= 0);
+  }).sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : String(b.prazo).localeCompare(String(a.prazo)); });
+  return { itens: itens, ilegiveis: I.ilegiveis || [] };
+}
+
+// chk: { id, rev }: rev igual = semMudanca; rev anterior = só o que mudou; sem rev, 0 ou maior que a atual = tudo (completo). Sem trava
+function chkLer(c) {
+  const id = c.p.id, rev = Number.isInteger(+c.p.rev) && +c.p.rev > 0 ? +c.p.rev : 0;
+  if (!chkId(id)) return chkNao('invalido', { campo: 'id' });
+  if (rev && chkCache('get', 'chk:rev:' + id) === String(rev)) return { id: id, rev: rev, semMudanca: true };
+  const o = chkAbreDoc(chkPasta(c, true), id);
+  if (o.erro) return chkNao(o.erro, { id: id });
+  if (o.doc.rev === rev) return { id: id, rev: rev, semMudanca: true };
+  const de = rev < o.doc.rev ? rev : 0;
+  return { id: id, rev: o.doc.rev, status: o.doc.status, completo: !de, doc: c.regras.mudancas(o.doc, de) };
+}
+
+// aplica os eventos na ordem recebida e grava uma vez; volta { doc, resultados } ou { erro }
+function chkAplica(c, id, eventos, acao) {
+  chkTrava(c);
+  const pasta = chkPasta(c, true), o = chkAbreDoc(pasta, id);
+  if (o.erro) return { erro: o.erro };
+  const cad = chkGente(c), gente = cad.doc ? cad.doc.gente : null;   // cadastro com problema não segura resposta: só enviar e editar dependem dele
+  let doc = o.doc, mudou = false, repetido = false, geral = '';
+  const um = function (x) {
+    const e = Object.assign({}, chkObj(x) ? x : {}), idEv = e.id == null ? '' : e.id;
+    if (e.acao != null && e.acao !== acao) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'acao' }));
+    // autor e aparelho de quem respondeu, mesmo que outra pessoa esteja usando o celular na hora do envio; a hora de envio é a deste pedido
+    e.acao = acao; e.porId = chkTxt(e.porId) || c.d.porId; e.aparelho = chkTxt(e.aparelho) || c.d.aparelho; delete e.enviadoEm;
+    const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
+    // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
+    if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
+    doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
+    return Object.assign({ id: idEv }, r.resultado);
+  };
+  const resultados = eventos.map(function (x) {   // evento malformado não segura os outros
+    try { return um(x); } catch (err) { return Object.assign({ id: chkObj(x) && x.id != null ? x.id : '' }, chkNao('invalido', { campo: 'evento' })); }
+  });
+  if (geral) return { erro: geral };
+  // só a inclusão de perguntas tem limite: resposta e cancelamento nunca são barrados pelo tamanho
+  if (mudou && acao === 'editar' && eventos[0].incluir != null && eventos[0].cancelar !== true && JSON.stringify(doc).length > CHK_MAX_DOC) return { erro: 'grande' };
+  if (mudou) chkGrava(c, pasta, doc, canon(chkResumo(o.doc)) !== canon(chkResumo(doc)) ? chkIndice(c, pasta) : null);
+  if (repetido) chkAcertaIndice(c, pasta, doc);
+  return { doc: doc, resultados: resultados };
+}
+
+// chk: { id, eventos: [...] }: um resultado por evento; recusado não segura os outros
+function chkResponder(c) {
+  const L = c.p.eventos;
+  if (!chkId(c.p.id)) return chkNao('invalido', { campo: 'id' });
+  if (!Array.isArray(L) || !L.length || L.length > CHK_EVENTOS) return chkNao('invalido', { campo: 'eventos', max: CHK_EVENTOS });
+  const r = chkAplica(c, c.p.id, L, 'responder');
+  return r.erro ? chkNao(r.erro, { id: c.p.id }) : { id: c.p.id, rev: r.doc.rev, status: r.doc.status, resultados: r.resultados };
+}
+
+// chkGrupo, chkResolver, chkConferir, chkConcluir e chkEditar · chk: { id, evento }
+function chkUmEvento(c) {
+  if (!chkId(c.p.id)) return chkNao('invalido', { campo: 'id' });
+  if (!chkObj(c.p.evento)) return chkNao('invalido', { campo: 'evento' });
+  const r = chkAplica(c, c.p.id, [c.p.evento], CHK_EVENTO[c.d.acao]);
+  if (r.erro) return chkNao(r.erro, { id: c.p.id });
+  const x = r.resultados[0], o = { id: c.p.id, rev: r.doc.rev, status: r.doc.status, resultado: x };
+  return x.ok ? o : chkNao(x.erro, o);
+}
+
+// tipo da imagem pelos primeiros bytes (o Apps Script devolve bytes com sinal)
+function chkImagem(b) {
+  const h = b.slice(0, 12).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+  if (h.indexOf('ffd8ff') === 0) return CHK_FOTOS[0];
+  if (h.indexOf('89504e470d0a1a0a') === 0) return CHK_FOTOS[1];
+  return /^52494646.{8}57454250$/.test(h) ? CHK_FOTOS[2] : null;
+}
+// chk: { id, fotoId, b64 } grava; { id, fotoId, ler: true } lê. Não muda a revisão do checklist
+function chkFoto(c) {
+  const p = c.p, id = p.id;
+  if (!chkId(id)) return chkNao('invalido', { campo: 'id' });
+  if (typeof p.fotoId !== 'string' || !CHK_COD.test(p.fotoId)) return chkNao('invalido', { campo: 'fotoId' });
+  const acha = function (turno) {
+    const dir = turno ? turno.getFoldersByName(id) : null, pasta = dir && dir.hasNext() ? dir.next() : null;
+    for (const f of pasta ? CHK_FOTOS : []) { const it = pasta.getFilesByName(p.fotoId + f.ext); if (it.hasNext()) return { pasta: pasta, arq: it.next(), tipo: f.tipo }; }
+    return { pasta: pasta };
+  };
+  if (p.ler === true) {
+    const f = acha(chkPasta(c, true));
+    return f.arq ? { id: id, fotoId: p.fotoId, nome: f.arq.getName(), tipo: f.tipo, b64: Utilities.base64Encode(f.arq.getBlob().getBytes()) } : chkNao('ausente', { id: id, fotoId: p.fotoId });
+  }
+  if (typeof p.b64 !== 'string') return chkNao('invalido', { campo: 'b64' });
+  if (p.b64.length > Math.ceil(CHK_MAX_FOTO / 3) * 4) return chkNao('grande');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(p.b64)) return chkNao('invalido', { campo: 'b64' });
+  let bytes = [];
+  try { bytes = Utilities.base64Decode(p.b64); } catch (x) { bytes = []; }
+  const img = chkImagem(bytes);
+  if (!img) return chkNao('invalido', { campo: 'b64' });
+  if (bytes.length > CHK_MAX_FOTO) return chkNao('grande');
+  chkTrava(c);
+  const turno = chkPasta(c, true);
+  if (!turno || !turno.getFilesByName(id + '.json').hasNext()) return chkNao('ausente', { id: id });
+  const f = acha(turno);
+  if (f.arq) return f.arq.getSize() === bytes.length ? { id: id, fotoId: p.fotoId, nome: f.arq.getName(), repetido: true } : chkNao('conflito', { id: id, fotoId: p.fotoId });
+  const nome = p.fotoId + img.ext, novo = (f.pasta || turno.createFolder(id)).createFile(Utilities.newBlob(bytes, img.tipo, nome));
+  if (novo.getSize() !== bytes.length) { novo.setTrashed(true); throw new Error('Foto sem confirmação de tamanho'); }
+  return { id: id, fotoId: p.fotoId, nome: nome };
+}
+
+// modelo da liderança: só códigos e as perguntas avulsas, sem cópia do catálogo nem nome de pessoa; null = inválido
+function chkModeloOk(m) {
+  if (!chkObj(m) || !chkId(m.id)) return null;
+  const nome = chkTxt(m.nome), lista = function (L) { return L == null ? [] : L; }, cod = function (x) { return typeof x === 'string' && CHK_COD.test(x); };
+  const cel = lista(m.celulas), av = lista(m.avulsas), tirar = lista(m.tirar), ordem = lista(m.ordem);
+  if (nome.length < 3 || nome.length > 60 || ['livre', 'dividido'].indexOf(m.modo) < 0) return null;
+  if ([cel, av, tirar, ordem].some(function (L) { return !Array.isArray(L) || L.length > 400; }) || !(cel.length + av.length)) return null;
+  if (!tirar.every(cod) || !ordem.every(cod)) return null;
+  if (!cel.every(function (x) { return chkObj(x) && chkTxt(x.eq) && chkTxt(x.eq).length <= 80 && [0, 1, 2, 3].indexOf(x.nivel) >= 0; })) return null;
+  if (!av.every(function (x) { return chkObj(x) && cod(x.id) && chkTxt(x.texto) && ['oknok', 'numero', 'texto', 'foto'].indexOf(x.tipo) >= 0; })) return null;
+  return { id: m.id, nome: nome, modo: m.modo, celulas: cel.map(function (x) { return { eq: chkTxt(x.eq), nivel: x.nivel }; }), tirar: tirar, ordem: ordem, avulsas: av.map(function (x) { return { id: x.id, texto: chkTxt(x.texto).slice(0, 300), tipo: x.tipo }; }) };
+}
+// chk: { ler: true } | { modelo: { id, nome, …, rev } } | { apagar: id, rev }; rev = a que o celular leu (0 no modelo novo)
+function chkModelos(c) {
+  const p = c.p, abre = function () { return chkAbre(chkPasta(c), CHK_MODELOS, function (o) { return o.a === 'linha-modelos-turno' && Array.isArray(o.modelos); }); };
+  if (p.ler === true) { const r = abre(); return r.erro === 'ilegivel' ? chkNao('ilegivel', { arquivo: CHK_MODELOS }) : { modelos: r.doc ? r.doc.modelos : [] }; }
+  const novo = p.modelo == null ? null : chkModeloOk(p.modelo), id = novo ? novo.id : p.apagar, rev = novo ? +p.modelo.rev || 0 : +p.rev || 0, quem = chkTxt(c.d.porId);
+  if (!chkId(id) || (p.modelo != null && !novo)) return chkNao('invalido', { campo: p.modelo != null ? 'modelo' : 'apagar' });
+  chkTrava(c);
+  const cad = chkGente(c), eu = cad.doc ? cad.doc.gente.filter(function (g) { return g.id === quem; })[0] : null;
+  if (cad.erro) return cad.erro === 'ausente' ? chkNao('sem-cadastro') : chkNao('ilegivel', { arquivo: CHK_CADASTRO });
+  if (!eu || eu.enviar !== true) return chkNao('sem-permissao');
+  const r = abre();
+  if (r.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_MODELOS });
+  const M = r.doc || { a: 'linha-modelos-turno', v: 1, modelos: [] }, i = M.modelos.map(function (m) { return m.id; }).indexOf(id), atual = M.modelos[i];
+  if (atual && atual.porId !== quem) return chkNao('sem-permissao', { donoId: atual.porId });
+  if (!novo && !atual) return { apagado: id, repetido: true };
+  if (novo) {
+    if (atual && canon(Object.assign({}, atual, { porId: 0, rev: 0, em: 0 })) === canon(Object.assign({}, novo, { porId: 0, rev: 0, em: 0 }))) return { modelo: atual, repetido: true };
+    if (!atual && M.modelos.length >= 200) return chkNao('grande');
+  }
+  if (atual && atual.rev !== rev) return chkNao('conflito', { rev: atual.rev });
+  if (novo) { Object.assign(novo, { porId: quem, rev: atual ? atual.rev + 1 : 1, em: c.agora }); if (atual) M.modelos[i] = novo; else M.modelos.push(novo); } else M.modelos.splice(i, 1);
+  M.em = c.agora;
+  gravaJson(chkPasta(c, false, true), CHK_MODELOS, M);
+  return novo ? { modelo: novo } : { apagado: id };
+}
+
+// chk: { cadastro: { rev, geradoEm, gente } }, publicado pelo celular ADM. Só ids, turno, perfil e enviar: nome, e-mail e o resto são descartados
+function chkCadastro(c) {
+  const e = c.p.cadastro, ruim = function (campo) { return chkNao('invalido', { campo: campo }); };
+  if (!chkObj(e)) return ruim('cadastro');
+  if (!Number.isInteger(e.rev) || e.rev < 0) return ruim('rev');
+  // hora muito adiantada travaria as próximas publicações
+  if (!chkInstante(e.geradoEm) || Date.parse(e.geradoEm) > Date.parse(c.agora) + 864e5) return ruim('geradoEm');
+  if (!Array.isArray(e.gente) || !e.gente.length || e.gente.length > 2000 || !e.gente.every(chkObj)) return ruim('gente');
+  const curto = function (v) { const s = chkTxt(v); return s.length > 20 || s.indexOf('@') >= 0 ? '' : s; };
+  const gente = e.gente.map(function (g) { return { id: chkTxt(g.id), t: curto(g.t), p: curto(g.p), enviar: g.enviar === true }; }), ids = gente.map(function (g) { return g.id; });
+  if (ids.some(function (i) { return !/^[^@]{1,40}$/.test(i); }) || new Set(ids).size < ids.length) return ruim('gente');
+  chkTrava(c);
+  const r = chkGente(c);
+  if (r.doc) {                          // ilegível é trocado: o cadastro é derivado da plataforma. Isso nunca vale para o documento do checklist
+    const dif = Date.parse(e.geradoEm) - Date.parse(r.doc.geradoEm);
+    if (dif < 0 || (dif === 0 && e.rev < r.doc.rev)) return chkNao('conflito', { rev: r.doc.rev, geradoEm: r.doc.geradoEm });
+    if (dif === 0 && e.rev === r.doc.rev && canon(gente) === canon(r.doc.gente)) return { rev: e.rev, geradoEm: r.doc.geradoEm, pessoas: gente.length, repetido: true };
+  }
+  gravaJson(chkPasta(c, false, true), CHK_CADASTRO, { a: 'linha-checklist-cadastro', v: 1, rev: e.rev, geradoEm: e.geradoEm, recebidoEm: c.agora, gente: gente });
+  return { rev: e.rev, geradoEm: e.geradoEm, pessoas: gente.length };
+}
+
+// Regras do checklist: cópia do bloco celular/turno-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
+/* TURNO_REGRAS */
+/* Checklist por turno · regras puras, iguais no celular e no receptor do Drive (Apps Script V8).
+   Sem tela, rede, relógio ou sorteio: hora e códigos entram por parâmetro. Quem chama recebe um documento novo; o recebido não muda.
+   A montagem repete cilMtOpc, cilMtPor e cilDividir do motor/linha; o teste chk-montar prende as duas. */
+function contratoTurno() {
+  const VERSAO = 1;
+  const ABERTURA = ['SEG-01', 'SEG-02', 'SEG-03', 'SEG-04'], FECHAMENTO = ['GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
+  const BASE = ['SEG-01', 'SEG-02', 'SEG-03'].concat(FECHAMENTO), VERIFICACAO = 'GMP-05';   // GMP-05 é a própria conferência
+  const TIPOS = ['oknok', 'numero', 'texto', 'foto'], FECHADO = ['concluido', 'encerrado-falta', 'cancelado'];
+  // listas com registro carimbado: r = revisão em que entrou ou mudou
+  const LISTAS = ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos'];
+  const COD = /^[A-Za-z0-9][\w.-]{0,59}$/, INSTANTE = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
+
+  const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [], unicos = L => Array.from(new Set(L));
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null, tem = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const copia = x => JSON.parse(JSON.stringify(x)), fixa = id => BASE.includes(id);
+  const norm = s => txt(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
+  const instante = v => INSTANTE.test(txt(v)) && Number.isFinite(Date.parse(v));
+  const diaReal = v => { if (!/^\d{4}-\d\d-\d\d$/.test(txt(v))) return false; const d = new Date(v + 'T00:00:00Z'); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v; };
+  const nu = v => typeof v === 'number' || typeof v === 'string' ? +v || 0 : 0, texto = v => typeof v === 'string' ? v : '';
+  const mesmos = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+  /* número digitado: "6,5", "6.5" e "1.250,5"; o que não é número volta null */
+  function num(v) {
+    let s = txt(v).replace(/\u2212/g, '-').replace(/\s/g, ''); const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
+    if (c >= 0 && p >= 0) { const dec = c > p ? ',' : '.', mil = dec === ',' ? '.' : ',', q = s.split(dec); if (q.length !== 2 || !/^[+-]?\d{1,3}([.,]\d{3})+$/.test(q[0]) || q[1].includes(mil)) return null; s = q[0].split(mil).join('') + '.' + q[1]; }
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+  }
+
+  /* ---- montagem ---- */
+  const grupoEq = i => norm(i.eqg) || norm(i.equip) || 'geral', equip = i => texto(i.equip) || 'GERAL', mn = i => Number.isFinite(nu(i.min)) ? nu(i.min) : 0;
+  const fase = i => { const g = grupoEq(i); return ABERTURA.includes(i.id) ? { k: '0', o: 0, n: '' } : FECHAMENTO.includes(i.id) ? { k: '3', o: 3, n: '' } : g === 'geral' ? { k: '2', o: 2, n: '' } : { k: 'e|' + g, o: 1, n: g }; };
+  /* põe cada item no lugar dele (abertura, equipamentos, gerais, fechamento) sem desfazer a ordem que já existe em L */
+  function por(L, novos) {
+    const cmp = (a, b) => a.o - b.o || a.n.localeCompare(b.n);
+    const N = novos.filter(i => !L.some(x => x.id === i.id)).map((i, k) => ({ i, k, f: fase(i) })).sort((a, b) => cmp(a.f, b.f) || a.i.nivel - b.i.nivel || a.k - b.k);
+    for (const x of N) {
+      const F = L.map(fase); let p = -1; F.forEach((f, k) => { if (f.k === x.f.k) p = k; });
+      if (p >= 0) p++; else { p = F.findIndex(f => cmp(f, x.f) > 0); if (p < 0) p = L.length; }
+      L.splice(p, 0, x.i);
+    }
+    return L;
+  }
+  const ordenar = lista => por([], lst(lista));
+  /* soma das durações, esforço (minutos × pessoas) e tempo da equipe, nunca menor que a atividade mais longa */
+  function minutos(lista, pessoas) {
+    const L = lst(lista), soma = L.reduce((s, i) => s + mn(i), 0), esforco = L.reduce((s, i) => s + mn(i) * Math.max(1, nu(i.pessoas)), 0), maior = L.reduce((s, i) => Math.max(s, mn(i)), 0);
+    return { soma, esforco, maior, equipe: Math.max(maior, esforco / Math.max(1, +pessoas || 1)) };
+  }
+  /* o texto e o critério vão junto: mudança posterior no catálogo não altera o enviado */
+  function congelar(i) {
+    const n = { id: txt(i.id), cat: txt(i.cat), o: txt(i.o), como: texto(i.como), crit: texto(i.crit), resp: texto(i.resp), min: mn(i), nivel: nu(i.nivel) || 1, gmp: !!i.gmp, equip: equip(i), pessoas: nu(i.pessoas) || 1 };
+    if (i.criado) n.criado = true;
+    for (const k of ['equipCod', 'chave', 'eqg']) if (texto(i[k])) n[k] = i[k];
+    n.req = { bloqueio: lst((obj(i.req) || {}).bloqueio).map(txt) }; return n;
+  }
+  const congelarCl = c => { const n = { nivel: nu(c.nivel) || 1 }; for (const k of ['id', 'parametro', 'unidade', 'nominal', 'min', 'max']) n[k] = txt(c[k]); return n; };
+  const nivelCl = lista => Math.max(0, ...lista.filter(i => i.cat === 'CL').map(i => +i.nivel || 1));
+  /* parâmetros até o maior nível das atividades de Center Line; sem atividade, nenhum */
+  const centerline = (lista, todos) => { const n = nivelCl(lst(lista)); return lst(todos).filter(c => c && c.id && c.ativo !== false && (+c.nivel || 1) <= n).map(congelarCl); };
+  const lerAvulsas = L => lst(L).map(a => ({ id: txt((a || {}).id), texto: txt((a || {}).texto).slice(0, 300), tipo: txt((a || {}).tipo) }));
+  /* celulas: na ordem em que a pessoa escolheu; eq '*' é a linha toda e nivel 0 são todos. A base fixa entra com a 1ª escolha e não sai;
+     a desativada no catálogo fica fora, como na plataforma, e vai declarada em baseFora */
+  function montar(op) {
+    const itens = lst(op.itens).filter(i => i && i.id && i.o != null && i.ativo !== false), tirar = lst(op.tirar), avulsas = lerAvulsas(op.avulsas), L = [];
+    const opcoes = c => itens.filter(i => !fixa(i.id) && !tirar.includes(i.id) && (c.eq === '*' || grupoEq(i) === norm(c.eq)) && (!+c.nivel || +i.nivel === +c.nivel));
+    const blocos = lst(op.celulas).filter(obj).map(opcoes), base = itens.filter(i => fixa(i.id)), vale = new Map(base.concat(...blocos).map(i => [i.id, i]));
+    for (const id of unicos(lst(op.ordem))) if (vale.has(id)) L.push(vale.get(id));
+    for (const b of blocos) por(L, b);
+    const lista = L.some(i => !fixa(i.id)) || avulsas.length ? por(L, base).map(congelar) : [];
+    return { lista, cl: centerline(lista, op.centerline), avulsas, minutos: minutos(lista), baseFora: BASE.filter(id => !base.some(i => i.id === id)) };
+  }
+  /* mesma conta de cilDividir por equipamento; sem pessoas, um grupo por equipamento sem dono */
+  function dividir(lista, pessoas) {
+    const T = lst(lista), Q = lst(pessoas), n = Math.max(1, Math.min(10, Q.length)), P = Array.from({ length: n }, (_, k) => ({ k, carga: 0, L: [] }));
+    if (Q.length) {
+      const menos = () => P.slice().sort((a, b) => a.carga - b.carga || a.k - b.k), soma = B => B.reduce((x, t) => x + mn(t), 0), pes = t => Math.min(n, Math.max(1, nu(t.pessoas)));
+      for (const t of T.filter(t => pes(t) > 1).sort((a, b) => mn(b) - mn(a))) for (const p of menos().slice(0, pes(t))) { p.L.push(t); p.carga += mn(t); }
+      const justo = T.reduce((x, t) => x + mn(t) * pes(t), 0) / n / 2, blocos = [], G = new Map();
+      for (const t of T.filter(t => pes(t) === 1)) { if (!G.has(equip(t))) G.set(equip(t), []); G.get(equip(t)).push(t); }
+      for (const L of G.values()) { let B = []; for (const t of L) { if (B.length && soma(B) + mn(t) > justo) { blocos.push(B); B = []; } B.push(t); } if (B.length) blocos.push(B); }
+      blocos.sort((a, b) => soma(b) - soma(a)); for (const B of blocos) { const p = menos()[0]; p.L.push(...B); p.carga += soma(B); }
+      // acerto: passa atividade de 1 pessoa da lista mais carregada para a mais leve enquanto isso diminui a diferença
+      for (let v = 0; v < 400 && n > 1; v++) {
+        const o = menos(), leve = o[0], cheia = o[o.length - 1], d = cheia.carga - leve.carga, C = cheia.L.filter(t => pes(t) === 1 && mn(t) > 0 && mn(t) < d); if (!C.length) break;
+        const tenho = new Set(leve.L.map(equip)), junto = g => cheia.L.filter(t => equip(t) === g).length;
+        C.sort((x, y) => tenho.has(equip(y)) - tenho.has(equip(x)) || junto(equip(x)) - junto(equip(y)) || mn(y) - mn(x));
+        const t = C[0]; cheia.L.splice(cheia.L.indexOf(t), 1); leve.L.push(t); cheia.carga -= mn(t); leve.carga += mn(t);
+      }
+    }
+    const R = new Map();
+    for (const t of T) { const quem = Q.length ? P.filter(p => p.L.includes(t)).map(p => Q[p.k]) : [], k = JSON.stringify([equip(t), quem]); if (!R.has(k)) R.set(k, { id: 'g' + (R.size + 1), eq: equip(t), itens: [], porIds: quem }); R.get(k).itens.push(t.id); }
+    return Array.from(R.values());
+  }
+
+  /* ---- documento ---- */
+  const cadastro = gente => Array.isArray(gente) ? gente.filter(g => obj(g) && txt(g.id)) : null;
+  /* o mínimo para as contas não quebrarem: revisão, pessoas e listas de registros */
+  const docRuim = d => !obj(d) || !Number.isSafeInteger(d.rev) || d.rev < 1 || !Array.isArray(d.pessoas) || LISTAS.some(k => !Array.isArray(d[k]) || d[k].some(x => !obj(x)))
+    || d.grupos.some(g => !Array.isArray(g.itens) || !Array.isArray(g.porIds)) || d.resolvidas.some(x => !Array.isArray(x.vistos)) || d.conferencias.some(c => !obj(c.vistos) || Object.keys(c.vistos).some(i => !Array.isArray(c.vistos[i]))) || d.tiradas.some(t => !obj(t.q));
+  const nega = (erro, x) => Object.assign({ ok: false, erro }, x);
+  const avulsaRuim = a => !COD.test(a.id) || !a.texto || !TIPOS.includes(a.tipo), itemRuim = i => !COD.test(i.id) || !i.o || i.min < 0 || ![1, 2, 3].includes(i.nivel);
+  /* pergunta pelo código: atividade, 'cl|<parâmetro>' ou avulsa; volta {tipo, q} ou null */
+  function pergunta(doc, id) {
+    const i = doc.lista.find(x => x.id === id); if (i) return { tipo: i.cat === 'QUA' ? 'qua' : 'item', q: i };
+    const a = doc.avulsas.find(x => x.id === id); if (a) return { tipo: a.tipo, q: a };
+    const c = doc.cl.find(x => 'cl|' + x.id === id); return c ? { tipo: 'cl', q: c } : null;
+  }
+  const chaves = doc => doc.lista.map(i => i.id).concat(doc.cl.map(c => 'cl|' + c.id), doc.avulsas.map(a => a.id));
+  const confere = i => i.id !== VERIFICACAO && (!!i.gmp || i.cat === 'QUA');
+  /* confere e congela o que a liderança enviou; volta {ok, doc} na revisão 1 ou {ok:false, erro} */
+  function validarEnvio(d, op) {
+    const { agora } = op || {}, gente = cadastro((op || {}).gente); if (!obj(d) || d.a !== 'linha-checklist' || +d.v !== 1 || !instante(agora)) return nega('invalido', { campo: 'documento' });
+    if (nu(d.regras) > VERSAO) return nega('versao'); if (!gente) return nega('sem-cadastro'); if (!gente.some(g => g.id === d.criadoPorId && g.enviar === true)) return nega('sem-permissao');
+    const nome = txt(d.nome), ruim = campo => nega('invalido', { campo });
+    if (!/^[\w.-]{3,40}$/.test(txt(d.id))) return ruim('id'); if (nome.length < 3 || nome.length > 60) return ruim('nome'); if (!diaReal(d.dia)) return ruim('dia');
+    if (!txt(d.turno) || txt(d.turno).length > 20) return ruim('turno'); if (!instante(d.prazo)) return ruim('prazo'); if (!['livre', 'dividido'].includes(d.modo)) return ruim('modo');
+    const pessoas = unicos(lst(d.pessoas).map(txt)); if (!pessoas.length) return ruim('pessoas'); const fora = pessoas.filter(p => !gente.some(g => g.id === p)); if (fora.length) return nega('pessoa', { pessoas: fora });
+    if ([d.lista, d.cl, d.avulsas].some(L => L != null && (!Array.isArray(L) || L.length > 400 || L.some(x => !obj(x))))) return ruim('lista');
+    const lista = lst(d.lista).map(congelar), cl = lst(d.cl).map(congelarCl), avulsas = lerAvulsas(d.avulsas), ids = lista.map(i => i.id);
+    const baseFora = BASE.filter(b => !ids.includes(b)), falta = baseFora.filter(b => !lst(d.baseFora).includes(b)); if (falta.length) return nega('base-fixa', { itens: falta }); if (ids.every(fixa) && !avulsas.length) return nega('vazio');
+    if (lista.some(itemRuim)) return ruim('lista'); if (cl.some(c => !COD.test(c.id))) return ruim('cl'); if (avulsas.some(avulsaRuim)) return ruim('avulsas');
+    const todas = chaves({ lista, cl, avulsas }); if (new Set(todas).size < todas.length) return ruim('lista');
+    const grupos = d.grupos == null ? dividir(lista, d.modo === 'dividido' ? pessoas : []) : lst(d.grupos).map(g => ({ id: txt((g || {}).id), eq: txt((g || {}).eq), itens: lst((g || {}).itens).map(txt), porIds: unicos(lst((g || {}).porIds).map(txt)) }));
+    const nosGrupos = grupos.reduce((L, g) => L.concat(g.itens), []);
+    if (grupos.some(g => !COD.test(g.id) || g.porIds.some(p => !pessoas.includes(p))) || new Set(grupos.map(g => g.id)).size < grupos.length || nosGrupos.length !== ids.length || !ids.every(i => nosGrupos.includes(i))) return ruim('grupos');
+    const r1 = L => L.map(x => Object.assign(x, { r: 1 }));
+    return { ok: true, doc: { a: 'linha-checklist', v: 1, regras: VERSAO, id: txt(d.id), rev: 1, nome, dia: d.dia, turno: txt(d.turno), prazo: txt(d.prazo), modo: d.modo, status: 'aberto', criadoPorId: d.criadoPorId, criadoEm: instante(d.criadoEm) ? d.criadoEm : agora, recebidoEm: agora, pessoas, baseFora,
+      linhaToda: null, preenchidaPorId: '', preenchidaEm: '', concluidaPorId: '', concluidaEm: '', lista: r1(lista), cl: r1(cl), avulsas: r1(avulsas), tiradas: [], grupos: r1(grupos), respostas: [], resolvidas: [], conferencias: [], atrasadas: [], faltas: [], passos: [] } };
+  }
+
+  /* divergem: OK, NOK e NA diferentes, ou medidas diferentes com o mesmo OK. Observação, texto e foto diferentes não divergem */
+  const medida = (x, tipo) => { const n = num(x.valor); return ['texto', 'foto'].includes(tipo) ? '' : n != null ? String(n) : tipo === 'item' ? '' : norm(x.valor); };
+  const divergem = (L, tipo) => new Set(L.map(x => x.v)).size > 1 || (L.length > 1 && L[0].v === 'ok' && new Set(L.map(x => medida(x, tipo)).filter(Boolean)).size > 1);
+  /* por pergunta: a resposta que vale de cada pessoa, a resolução, os ids que a tela deve mandar de volta como vistos e a situação.
+     No mesmo aparelho vale o maior seq; entre aparelhos, a última que chegou. A hora do celular nunca decide */
+  function vigentes(doc) {
+    const V = {}, porPergunta = new Map(); for (const r of doc.respostas) { if (!porPergunta.has(r.item)) porPergunta.set(r.item, []); porPergunta.get(r.item).push(r); }
+    for (const id of chaves(doc)) {
+      const tipo = pergunta(doc, id).tipo, todas = porPergunta.get(id) || [], pessoas = new Map();
+      for (const r of todas) { if (!pessoas.has(r.porId)) pessoas.set(r.porId, new Map()); const A = pessoas.get(r.porId), a = A.get(r.aparelho); if (!a || r.seq > a.seq || (r.seq === a.seq && r.r > a.r)) A.set(r.aparelho, r); }
+      const respostas = Array.from(pessoas.values()).map(A => Array.from(A.values()).reduce((a, b) => b.r > a.r ? b : a)).sort((a, b) => a.r - b.r);
+      const resolucoes = doc.resolvidas.filter(x => x.item === id), resolucao = resolucoes.reduce((a, b) => !a || b.r > a.r ? b : a, null);
+      // resposta que quem resolveu não viu, e que difere da resolução, reabre
+      const reabriu = !!resolucao && respostas.some(x => !resolucao.vistos.includes(x.id) && divergem([x, resolucao], tipo));
+      const sit = !respostas.length ? 'falta' : resolucao ? reabriu ? 'divergente' : resolucao.v : divergem(respostas, tipo) ? 'divergente' : respostas[0].v;
+      const vozes = resolucao ? respostas.concat(resolucao) : respostas;
+      V[id] = { sit, respostas, resolucao, vistos: vozes.map(x => x.id), temNok: vozes.some(x => x.v === 'nok'), jaNok: todas.concat(resolucoes).some(x => x.v === 'nok') };
+    }
+    return V;
+  }
+  /* autores: quem respondeu. fizeram: eles e quem resolveu, que também é autor do que vale; nenhum deles confere o item, nem de outro celular */
+  const autores = v => v.respostas.map(r => r.porId), fizeram = v => autores(v).concat(v.resolucao ? v.resolucao.porId : []);
+  /* conferência que vale: feita por quem não é autor e sobre exatamente o que está valendo */
+  const conferencia = (doc, v, id) => doc.conferencias.filter(c => tem(c.vistos, id) && mesmos(c.vistos[id], v.vistos) && !fizeram(v).includes(c.porId)).pop() || null;
+  /* respondeu sem estar no cadastro: a resposta vale, mas a pessoa não conta como conferente */
+  const deFora = (doc, porId) => doc.respostas.some(r => r.porId === porId && r.foraCadastro);
+  /* o que ainda depende de conferência entre o que já foi respondido */
+  const aConferir = (doc, V) => doc.lista.filter(i => confere(i) && ['ok', 'nok', 'na'].includes(V[i.id].sit) && !conferencia(doc, V[i.id], i.id)).map(i => i.id);
+
+  /* totais exclusivos: a soma, sem abertas, é o número de perguntas, sem contar a verificação (GMP-05), que não é resposta de ninguém: ela fica em porItem e em
+     verificado (true, false ou 'parcial') e verificadoPor (quem conferiu). Divergente com NOK conta só em nok; Center Line e avulsa de número, texto ou foto,
+     em valor, não em ok. abertas = divergências a resolver, com ou sem NOK */
+  function situacao(doc) {
+    const V = vigentes(doc), porItem = {}, conferidas = {}, totais = { ok: 0, nok: 0, na: 0, falta: 0, divergente: 0, valor: 0, abertas: 0 }, eraNok = [];
+    for (const i of doc.lista) if (confere(i)) { const c = conferencia(doc, V[i.id], i.id); if (c && V[i.id].sit !== 'divergente') conferidas[i.id] = { porId: c.porId, em: c.em, recebidoEm: c.recebidoEm }; }
+    const motivada = id => doc.faltas.some(f => f.item === id), C = doc.lista.filter(confere);
+    const completa = C.some(i => tem(conferidas, i.id)) && C.every(i => tem(conferidas, i.id) || (V[i.id].sit === 'falta' && motivada(i.id)));
+    for (const id of chaves(doc)) {
+      const v = V[id], s = porItem[id] = id === VERIFICACAO ? completa ? 'ok' : 'falta' : v.sit, t = pergunta(doc, id).tipo; if (id === VERIFICACAO) continue;
+      if (s === 'ok' && ['cl', 'numero', 'texto', 'foto'].includes(t)) totais.valor++; else totais[s === 'divergente' && v.temNok ? 'nok' : s]++;
+      if (s === 'divergente') totais.abertas++;
+      if (v.jaNok && s !== 'nok' && !(s === 'divergente' && v.temNok)) eraNok.push(id);   // houve NOK e ele não aparece na situação
+    }
+    const chegouDepois = doc.atrasadas.map(a => Object.assign({}, a, { difere: !tem(porItem, a.item) || porItem[a.item] !== a.v || divergem(V[a.item].respostas.slice(-1).concat(a), pergunta(doc, a.item).tipo) }));
+    // relógio errado é a diferença entre mandar e receber; tempo parado na fila não conta
+    const relogio = []; for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) for (const x of doc[k]) if (x.enviadoEm) { const min = Math.round((Date.parse(x.recebidoEm) - Date.parse(x.enviadoEm)) / 60000); if (Math.abs(min) > 10) relogio.push({ id: x.id, porId: x.porId, aparelho: x.aparelho, min }); }
+    const verificadoPor = unicos(Object.values(conferidas).map(c => c.porId)).sort();
+    return { porItem, totais, verificado: completa || (verificadoPor.length ? 'parcial' : false), verificadoPor, chegouDepois, eraNok, conferidas, relogio };
+  }
+  /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
+  function podeConferir(doc, porId) {
+    const V = vigentes(doc), pendentes = aConferir(doc, V), G = new Map();
+    if (!FECHADO.includes(doc.status) && !deFora(doc, porId)) for (const id of pendentes) { const A = autores(V[id]); if (fizeram(V[id]).includes(porId)) continue; if (!G.has(A[0])) G.set(A[0], { deId: A[0], itens: [], vistos: {} }); const g = G.get(A[0]); g.itens.push(id); g.vistos[id] = V[id].vistos; }
+    return { pode: G.size > 0, pessoas: Array.from(G.values()), pendentes };
+  }
+  const motivoDe = (doc, e, id) => txt(obj(e.motivos) && tem(e.motivos, id) ? e.motivos[id] : '') || txt(e.motivo) || ((doc.faltas.find(f => f.item === id) || {}).motivo || '');
+  /* e: {motivo, motivos:{[id]:texto}, linhaToda}. Se ninguém do turno pode conferir o que falta, o preenchimento fecha e espera outra pessoa */
+  function podeConcluir(doc, e) {
+    e = obj(e) || {}; const V = vigentes(doc), L = chaves(doc).filter(id => id !== VERIFICACAO), faltam = L.filter(id => V[id].sit === 'falta'), divergentes = L.filter(id => V[id].sit === 'divergente'), conferir = aConferir(doc, V);
+    const turno = unicos(doc.pessoas.concat(doc.respostas.map(r => r.porId))).filter(p => !deFora(doc, p)), linhaToda = typeof e.linhaToda === 'boolean' ? e.linhaToda : doc.linhaToda;
+    const espera = conferir.length > 0 && doc.status === 'aberto' && conferir.every(id => turno.every(p => fizeram(V[id]).includes(p)));
+    const erro = doc.status === 'cancelado' ? 'cancelado' : FECHADO.includes(doc.status) ? 'ja-concluido' : faltam.some(id => !motivoDe(doc, e, id)) ? 'falta-motivo' : divergentes.length ? 'divergente' : conferir.length && !espera ? 'falta-conferir' : typeof linhaToda !== 'boolean' ? 'linha-toda' : '';
+    return { ok: !erro, erro, faltam, divergentes, conferir, linhaToda, status: erro ? doc.status : espera ? 'aguardando-conferencia' : faltam.length ? 'encerrado-falta' : 'concluido' };
+  }
+
+  /* ---- eventos ---- */
+  /* valor, peça, tempo e fotos conforme o tipo da pergunta; volta {erro} ou {campos} */
+  function lerResposta(p, e, resolve) {
+    const c = { v: e.v, obs: txt(e.obs), valor: txt(e.valor), foto: unicos(lst(e.foto).map(txt)), semFoto: txt(e.semFoto) }; if (!['ok', 'nok', 'na'].includes(c.v)) return { erro: 'invalido' };
+    if (c.obs.length > 300) return { erro: 'obs-longa' }; if (c.v === 'nok' && !c.obs) return { erro: 'obs' }; if (c.valor.length > 300) return { erro: 'valor' };
+    if (c.foto.length > 3 || c.foto.some(f => !COD.test(f)) || c.semFoto.length > 300) return { erro: 'foto' };
+    if (!resolve && ((c.v === 'nok' && !c.foto.length && !c.semFoto) || (c.v === 'ok' && p.tipo === 'foto' && !c.foto.length))) return { erro: 'foto' };
+    if (p.tipo === 'cl') {
+      const n = num(c.valor), a = num(p.q.min), b = num(p.q.max), faixa = a != null && b != null; if ((c.v === 'ok' && !c.valor) || (c.valor && faixa && n == null)) return { erro: 'valor' };
+      c.fora = faixa && n != null ? n < a || n > b : null;   // null = sem faixa ou sem valor, nunca "fora"
+    }
+    if ((p.tipo === 'numero' && (c.v === 'ok' || c.valor) && num(c.valor) == null) || (p.tipo === 'texto' && c.v === 'ok' && !c.valor)) return { erro: 'valor' };
+    if (p.tipo === 'qua') { const t = txt(e.tempo), n = num(t); if (t && (n == null || n < 0 || n > 600)) return { erro: 'tempo' }; c.peca = txt(e.peca).slice(0, 300); c.tempo = t; }
+    return { campos: c };
+  }
+  const LISTA_DE = { responder: ['respostas', 'atrasadas'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
+  /* o reenvio traz a mesma resposta: resultado, observação, valor, fotos e medidas */
+  const mesmaResposta = (r, e) => r.item === txt(e.item) && r.v === e.v && ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) && JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) && (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) && r.tempo === txt(e.tempo)));
+  /* evento já recebido: {reg, lista, igual}. O mesmo id com outro conteúdo é conflito */
+  function jaVeio(doc, e) {
+    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === e.porId && (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || mesmaResposta(reg, e)) }; }
+    return null;
+  }
+
+  /* cada ação mexe na cópia d e volta o resultado; m traz {reg: registro comum, rev, gente, conhece} */
+  const ACOES = {
+    responder(d, e, m) {
+      const id = txt(e.item), p = pergunta(d, id), tirada = !p && d.tiradas.find(t => t.item === id && !t.voltou); if (!p && !tirada) return nega('item'); if (id === VERIFICACAO) return nega('conferencia');
+      const x = lerResposta(p || { tipo: tirada.tipo, q: tirada.q }, e); if (x.erro) return nega(x.erro);
+      // chegou atrasada: o mesmo aparelho já mandou uma mais nova, então só entra no histórico
+      const velha = d.respostas.some(r => r.item === id && r.porId === m.reg.porId && r.aparelho === m.reg.aparelho && r.seq > m.reg.seq);
+      const antes = p && !velha && vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes && antes.v === 'nok' && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
+      const reg = Object.assign(m.reg, { item: id }, x.campos); if (antes && x.campos.v !== 'nok' && (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
+      const porque = FECHADO.includes(d.status) ? d.status === 'cancelado' ? 'cancelado' : 'concluido' : tirada ? 'retirada' : '';
+      if (porque) { d.atrasadas.push(Object.assign(reg, { porque })); return { ok: true, atrasada: true, porque }; }
+      d.respostas.push(reg); return { ok: true };
+    },
+    grupo(d, e, m) {
+      const g = d.grupos.find(x => x.id === e.grupo); if (!g) return nega('item'); const porIds = e.porIds == null ? [m.reg.porId] : unicos(lst(e.porIds).map(txt)); if (porIds.some(p => p !== m.reg.porId && !m.conhece(p))) return nega('pessoa');
+      const superado = d.passos.some(x => x.acao === 'grupo' && x.grupo === g.id && x.aparelho === m.reg.aparelho && x.seq > m.reg.seq);
+      if (!superado) Object.assign(g, { porIds, r: m.rev }); d.passos.push(Object.assign(m.reg, { acao: 'grupo', grupo: g.id, porIds })); return superado ? { ok: true, superado } : { ok: true };
+    },
+    resolver(d, e, m) {
+      const id = txt(e.item), p = pergunta(d, id); if (!p) return nega('item'); const v = vigentes(d)[id]; if (v.sit !== 'divergente') return nega('sem-divergencia', { situacao: v.sit });
+      if (!Array.isArray(e.vistos)) return nega('invalido'); if (!mesmos(unicos(e.vistos), v.vistos)) return nega('desatualizado', { itens: [id] });
+      const x = lerResposta(p, e, true); if (x.erro) return nega(x.erro); if (v.temNok && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
+      d.resolvidas.push(Object.assign(m.reg, { item: id }, x.campos, { vistos: v.vistos })); return { ok: true };
+    },
+    conferir(d, e, m) {
+      const itens = unicos(lst(e.itens).map(txt)), deId = txt(e.deId), vistos = obj(e.vistos), V = vigentes(d); if (!itens.length || !deId || !vistos || itens.some(i => !tem(vistos, i) || !Array.isArray(vistos[i]))) return nega('invalido');
+      if (lst(m.gente).length && !m.conhece(m.reg.porId)) return nega('sem-permissao'); const quais = f => itens.filter(f), velho = i => !mesmos(unicos(vistos[i]), V[i].vistos), ruim = quais(i => !d.lista.some(x => x.id === i && confere(x))); if (ruim.length) return nega('item', { itens: ruim });
+      for (const [erro, f] of [['sem-resposta', i => V[i].sit === 'falta'], ['propria-resposta', i => fizeram(V[i]).includes(m.reg.porId)], ['divergente', i => V[i].sit === 'divergente' && !velho(i)], ['invalido', i => !autores(V[i]).includes(deId)]]) { const L = quais(f); if (L.length) return nega(erro, { itens: L }); }
+      const velhos = quais(velho), bons = quais(i => !velho(i)); if (!bons.length) return nega('desatualizado', { itens: velhos });
+      d.conferencias.push(Object.assign(m.reg, { deId, itens: bons, vistos: Object.fromEntries(bons.map(i => [i, V[i].vistos])) })); return velhos.length ? { ok: true, desatualizados: velhos } : { ok: true };
+    },
+    concluir(d, e, m) {
+      const quem = m.reg.porId; if (d.status === 'aguardando-conferencia' && quem === d.preenchidaPorId && aConferir(d, vigentes(d)).length) return { ok: true, semEfeito: true };
+      const p = podeConcluir(d, e); if (p.erro) return nega(p.erro, { faltam: p.faltam, divergentes: p.divergentes, conferir: p.conferir });
+      for (const id of p.faltam) { const motivo = motivoDe(d, e, id).slice(0, 300), f = d.faltas.find(x => x.item === id); if (!f) d.faltas.push({ id, item: id, motivo, porId: quem, r: m.rev }); else if (f.motivo !== motivo) Object.assign(f, { motivo, porId: quem, r: m.rev }); }
+      for (const f of d.faltas) if (!f.respondida && !p.faltam.includes(f.item) && pergunta(d, f.item)) Object.assign(f, { respondida: true, r: m.rev });
+      d.status = p.status; d.linhaToda = p.linhaToda; const espera = p.status === 'aguardando-conferencia'; if (!d.preenchidaPorId) { d.preenchidaPorId = quem; d.preenchidaEm = m.reg.recebidoEm; } if (!espera) { d.concluidaPorId = quem; d.concluidaEm = m.reg.recebidoEm; }
+      d.passos.push(Object.assign(m.reg, { acao: 'concluir', status: p.status })); return { ok: true };
+    },
+    editar(d, e, m) {
+      if (!m.gente) return nega('sem-cadastro'); if (!m.gente.some(g => g.id === m.reg.porId && g.enviar === true)) return nega('sem-permissao');
+      const base = nu(e.base); if (!Number.isInteger(base) || base < 1 || base > d.rev) return nega('invalido', { campo: 'base' }); if (d.passos.some(x => x.acao === 'editar' && x.r > base)) return nega('conflito');
+      const reg = Object.assign(m.reg, { acao: 'editar' }), r = m.rev;
+      if (e.cancelar === true) { d.status = 'cancelado'; d.passos.push(Object.assign(reg, { cancelar: true, motivo: txt(e.motivo).slice(0, 300) })); return { ok: true }; }
+      const inc = obj(e.incluir) || {}, itens = lst(inc.itens).filter(obj).map(congelar), cl = lst(inc.cl).filter(obj).map(congelarCl).filter(c => !d.cl.some(x => x.id === c.id)), avulsas = lerAvulsas(inc.avulsas), tirar = unicos(lst(e.tirar).map(txt));
+      if (!itens.length && !cl.length && !avulsas.length && !tirar.length && e.prazo == null && e.pessoas == null && e.nome == null) return nega('invalido', { campo: 'mudança' });
+      const fixas = tirar.filter(fixa); if (fixas.length) return nega('base-fixa', { itens: fixas }); const respondida = id => d.respostas.some(x => x.item === id), com = tirar.filter(respondida); if (com.length) return nega('respondida', { itens: com });
+      const sai = tirar.filter(id => !d.tiradas.some(t => t.item === id && !t.voltou)), nada = sai.filter(id => !pergunta(d, id)); if (nada.length) return nega('item', { itens: nada });
+      if (itens.some(itemRuim) || cl.some(c => !COD.test(c.id)) || avulsas.some(avulsaRuim)) return nega('invalido', { campo: 'incluir' });
+      const tira = id => { const p = pergunta(d, id), t = d.tiradas.find(x => x.item === id), n = { id, item: id, tipo: p.tipo, q: p.q, porId: reg.porId, voltou: false, r }; if (t) Object.assign(t, n); else d.tiradas.push(n);
+        d.lista = d.lista.filter(x => x.id !== id); d.avulsas = d.avulsas.filter(x => x.id !== id); d.cl = d.cl.filter(x => 'cl|' + x.id !== id); for (const g of d.grupos) if (g.itens.includes(id)) Object.assign(g, { itens: g.itens.filter(i => i !== id), r }); };
+      sai.forEach(tira); const r_ = x => Object.assign(x, { r }), voltam = chaves({ lista: itens, cl, avulsas });
+      d.lista.push(...itens.map(r_)); d.cl.push(...cl.map(r_)); d.avulsas.push(...avulsas.map(r_)); const todas = chaves(d); if (new Set(todas).size < todas.length) return nega('invalido', { campo: 'incluir' });
+      for (const t of d.tiradas) if (voltam.includes(t.item)) Object.assign(t, { voltou: true, r });
+      for (const i of itens) { let g = d.grupos.find(x => x.eq === i.equip); if (!g) d.grupos.push(g = { id: 'g' + (d.grupos.length + 1) + '-' + r, eq: i.equip, itens: [], porIds: [] }); Object.assign(g, { itens: g.itens.concat(i.id), r }); }
+      // sem atividade de Center Line desse nível, o parâmetro sem resposta sai junto
+      const n = nivelCl(d.lista); d.cl.filter(c => c.nivel > n && !respondida('cl|' + c.id)).forEach(c => tira('cl|' + c.id));
+      if (d.lista.every(i => fixa(i.id)) && !d.avulsas.length) return nega('vazio');
+      if (e.nome != null) { const nome = txt(e.nome); if (nome.length < 3 || nome.length > 60) return nega('invalido', { campo: 'nome' }); d.nome = nome; }
+      if (e.prazo != null) { if (!instante(e.prazo)) return nega('invalido', { campo: 'prazo' }); d.prazo = txt(e.prazo); }
+      if (e.pessoas != null) { const P = unicos(lst(e.pessoas).map(txt)); if (!P.length) return nega('invalido', { campo: 'pessoas' }); const fora = P.filter(p => !m.conhece(p)); if (fora.length) return nega('pessoa', { pessoas: fora });
+        const saem = d.pessoas.filter(p => !P.includes(p)); d.pessoas = P; for (const g of d.grupos) if (g.porIds.some(p => saem.includes(p))) Object.assign(g, { porIds: g.porIds.filter(p => !saem.includes(p)), r }); }
+      if (d.status === 'aguardando-conferencia' && voltam.length) Object.assign(d, { status: 'aberto', linhaToda: null, preenchidaPorId: '', preenchidaEm: '' });   // pergunta nova reabre o preenchimento
+      d.passos.push(Object.assign(reg, { tirar: sai, incluir: voltam })); return { ok: true };
+    }
+  };
+  /* um evento por vez, na ordem de chegada. Recusado ou repetido: devolve o mesmo doc, com mudou:false. Nunca lança */
+  function aplicar(doc, evento, op) {
+    try { return aplicarUm(doc, evento, obj(op) || {}); } catch (x) { return { doc, mudou: false, resultado: nega('invalido', { campo: 'interno', detalhe: String(x && x.message) }) }; }
+  }
+  function aplicarUm(doc, evento, op) {
+    const { agora, enviadoEm } = op, gente = cadastro(op.gente), fica = resultado => ({ doc, mudou: false, resultado }), e = obj(evento), limpo = v => typeof v === 'string' && v === v.trim();
+    if (obj(doc) && nu(doc.regras) > VERSAO) return fica(nega('versao')); if (docRuim(doc)) return fica(nega('invalido', { campo: 'documento' }));
+    if (!e || !limpo(e.id) || !COD.test(e.id) || !limpo(e.acao) || !tem(ACOES, e.acao) || !instante(agora) || !limpo(e.porId)) return fica(nega('invalido')); const porId = e.porId; if (!porId || porId.length > 40) return fica(nega('pessoa'));
+    if (!Number.isSafeInteger(e.seq) || e.seq < 0) return fica(nega('invalido', { campo: 'seq' }));
+    const veio = jaVeio(doc, e); if (veio) return fica(veio.igual ? Object.assign({ ok: true, repetido: true, rev: doc.rev, status: doc.status }, veio.lista === 'atrasadas' ? { atrasada: true } : {}) : nega('conflito'));
+    if (FECHADO.includes(doc.status) && e.acao !== 'responder') {
+      if (doc.status === 'cancelado') return fica(nega('cancelado')); if (e.acao === 'concluir' && porId === doc.concluidaPorId) return fica({ ok: true, semEfeito: true, rev: doc.rev, status: doc.status });
+      return fica(nega('ja-concluido', { porId: doc.concluidaPorId, em: doc.concluidaEm }));
+    }
+    const d = copia(doc), rev = doc.rev + 1, env = e.enviadoEm || enviadoEm, noCadastro = p => !gente || gente.some(g => g.id === p);
+    const reg = { id: e.id, porId, em: instante(e.em) ? e.em : '', recebidoEm: agora, aparelho: txt(e.aparelho).slice(0, 60), seq: e.seq, r: rev }; if (instante(env)) reg.enviadoEm = env; if (!noCadastro(porId)) reg.foraCadastro = true;
+    const res = ACOES[e.acao](d, e, { reg, rev, gente, conhece: p => noCadastro(p) || doc.pessoas.includes(p) });
+    if (!res.ok) return fica(res); if (res.semEfeito) return fica(Object.assign(res, { rev: doc.rev, status: doc.status }));
+    d.rev = rev; return { doc: d, mudou: true, resultado: Object.assign(res, { rev, status: d.status }) };
+  }
+  /* o que entrou ou mudou depois de rev: o cabeçalho inteiro e, das listas, só os registros novos. rev 0, inválida ou maior que a atual traz tudo.
+     Para juntar, use juntar(): primeiro sai de lista, cl e avulsas tudo o que veio em tiradas, com ou sem voltou; depois entram os registros */
+  function mudancas(doc, rev) {
+    const m = {}, de = nu(rev) >= 0 && nu(rev) <= doc.rev ? nu(rev) : 0; for (const k of Object.keys(doc)) m[k] = LISTAS.includes(k) ? doc[k].filter(x => x.r > de) : doc[k]; return m;
+  }
+  /* cópia local + mudancas(doc, rev da cópia) = doc, na mesma ordem. Resposta mais velha que a cópia não muda nada. Não altera o recebido */
+  function juntar(local, m) {
+    if (!obj(m) || (obj(local) && local.rev > m.rev)) return obj(local) ? copia(local) : null; const n = obj(local) ? copia(local) : {}, novo = copia(m), sai = lst(novo.tiradas).map(t => t.item);
+    for (const k of Object.keys(novo)) {
+      if (!LISTAS.includes(k)) { n[k] = novo[k]; continue; }
+      const L = lst(n[k]).filter(x => !(k === 'cl' ? sai.includes('cl|' + x.id) : ['lista', 'avulsas'].includes(k) && sai.includes(x.id)));
+      for (const x of novo[k]) { const p = L.findIndex(y => y.id === x.id); if (p < 0) L.push(x); else L[p] = x; } n[k] = L;
+    }
+    return n;
+  }
+  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
+}
+/* /TURNO_REGRAS */

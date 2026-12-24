@@ -90,7 +90,7 @@ async function demonstracao() {
 
 async function comPasta() {
   await pasta('linha', 'Módulo Linha 360°', async (f, p, erros) => {
-    const arq = () => p.evaluate(async () => JSON.parse(await (await (await window.fixtureDir.getFileHandle('linha360-base.json')).getFile()).text())), escrever = o => p.evaluate(async o => { const w = await (await window.fixtureDir.getFileHandle('linha360-base.json')).createWritable(); await w.write(JSON.stringify(o)); await w.close(); }, o);
+    const arq = () => p.evaluate(async () => { for (let i = 1; ; i++) try { return JSON.parse(await (await (await window.fixtureDir.getFileHandle('linha360-base.json')).getFile()).text()); } catch (e) { if (i >= 20 || !['NotFoundError', 'NotReadableError'].includes(e.name)) throw e; await new Promise(r => setTimeout(r, 50)); /* só o arquivo trocado pelo navegador no meio da leitura */ } }), escrever = o => p.evaluate(async o => { const w = await (await window.fixtureDir.getFileHandle('linha360-base.json')).createWritable(); await w.write(JSON.stringify(o)); await w.close(); }, o);
     const gravado = async fn => { for (let i = 0; i < 60; i++) { const b = await arq(); if (fn(b)) return b; await p.waitForTimeout(250); } throw Error('não gravou: ' + fn); };
     await abrir(f, p); const b0 = await arq(), n0 = (b0.exports.cil || { niveis: [] }).niveis; await metro(f); const ordem = await lista(f); await f.click('#cilMtSalvar'); let b = await gravado(b => b.cil && b.cil.montados), mid = b.cil.montados[0].id;
     await f.click('[data-mtv="salvos"]'); await f.click(`[data-mts="${mid}"] [data-mtsa="executar"]`); await f.waitForSelector('#cilItens'); await av(f, 'SEG-02', 'ok'); await av(f, 'MET-02', 'ok'); await f.click('#cilSalvar'); const id = await f.evaluate(() => App.cil.e.id);

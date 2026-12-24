@@ -110,7 +110,7 @@ const pac = (id, rev, em, texto) => ({ a: 'linha-modelos', v: 1, id, rev, gerado
     f = await adm(); await f.check('#sChaveTira'); await f.click('#sGerOk'); await f.waitForFunction(() => !Cad.D.parametros.chaveModelos);
     lin = await linha(); const pk0 = await lin.evaluate(async () => JSON.parse(JSON.stringify(await ModelosEnv.assinado())));
     assert.equal(pk0.assinatura, undefined, 'sem chave: pacote sem assinatura');
-    await lin.evaluate(() => ModelosEnv.abrir()); await lin.waitForSelector('#modelosAssin'); assert.match(await lin.locator('#modelosAssin').innerText(), /Sem chave dos modelos: o receptor v6 com chave recusará este pacote/); await lin.click('#modelosFecha');
+    await lin.evaluate(() => ModelosEnv.abrir()); await lin.waitForSelector('#modelosAssin'); assert.match(await lin.locator('#modelosAssin').innerText(), /Sem chave dos modelos: o receptor do Drive com chave recusará este pacote/); await lin.click('#modelosFecha');
     {
       const R = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x', MODELOS_CHAVE: CHAVE }), A = await celular(R, [], admIni);
       await aplicar(A.p, pk0); const r = await atualizar(A.p); assert.match(String(r.aviso), /sem assinatura da plataforma/); assert.equal(R.json('Gestao/modelos.json'), null);
