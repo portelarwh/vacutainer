@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## WASTE-FILA · Alteração do Waste feita sem a pasta · plataforma 3.2.219, Waste 3.1.19 (24/12/2026)
+## WASTE-FILA · Alteração do Waste feita sem a pasta · plataforma 3.2.218, Waste 3.1.19 (24/12/2026)
 
 Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. Se outra pessoa gravasse nesse meio-tempo, a alteração saía da tela ou ia para um arquivo baixado.
 
