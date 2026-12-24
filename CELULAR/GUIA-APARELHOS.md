@@ -62,13 +62,13 @@ O perfil organiza a tela. Não é senha e não protege informação.
 
 Para quem já usa uma versão anterior. O link e a chave continuam valendo: o link é da implantação e a chave fica nas propriedades do script, fora do código. **Confira no piloto.**
 
-1. Abra o projeto do receptor no Google Apps Script.
+1. Abra script.google.com com a conta dona da pasta do Drive e entre no projeto do receptor.
 2. Guarde uma cópia do código atual.
 3. Apague o código e cole todo o conteúdo de [receptor-drive.gs](receptor-drive.gs). Salve.
 4. Em **Configurações do projeto › Propriedades do script**, confira que `PASTA_ID` e `TOKEN` estão preenchidos. Não mude os outros valores.
 5. Vá em **Implantar › Gerenciar implantações**.
 6. Edite a implantação **atual** e escolha **Nova versão**. Não crie outra implantação: o link mudaria.
-7. Confirme e veja se o link é o mesmo de antes.
+7. Confirme e veja se o link é o mesmo de antes. Abra o link no navegador: deve aparecer `"v":7`. Se aparecer 6, refaça o passo 6.
 
 **A chave antiga já esteve na página pública?** Se você ainda não trocou o `TOKEN` depois disso, troque agora, antes de gerar os QR. Trocar depois obriga a refazer todos os celulares. Em **Gerenciar implantações**, desative as implantações antigas que você não usa mais.
 
@@ -196,6 +196,7 @@ Só leve aos demais celulares depois de um turno sem perda.
 | "backup desligado" | O celular leu o QR comum. Leia o QR privado. |
 | "Este celular não está ligado ao Drive. Receba o QR privado da plataforma." | Leia o QR privado. |
 | "O receptor NÃO aceitou este token." | A chave mudou. Salve a nova na Administração e leia outro QR privado. |
+| "sem a pasta do Drive configurada … ou a pasta está na lixeira do Drive: restaure antes de criar outra" | Olhe primeiro a lixeira do Drive e restaure a pasta. O Google apaga tudo em 30 dias. Não crie outra pasta. Se ela não está na lixeira, confira o `PASTA_ID` (parte 2.2). O que faltava enviar sai sozinho depois. |
 | "O receptor do Drive precisa ser atualizado para a versão 7." | Faça a parte 2.2. |
 | "O cadastro do checklist não está no Drive. Abra o Linha no celular ADM com internet." | Faça isso e tente de novo. |
 | "O cadastro do checklist não foi publicado." | No celular ADM: leia o motivo ao lado e reabra o app com internet. |

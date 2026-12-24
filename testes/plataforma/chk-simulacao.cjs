@@ -76,7 +76,7 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
   const toca = async l => { await l.tap(); conta.toquesNaTela++; };
   // botão que troca de tela: o segundo toque logo depois de a tela abrir é ignorado de propósito pelo app; a pessoa toca de novo
   const vai = async (l, chegou, oque) => { for (let i = 0; i < 4; i++) { if (!i) await toca(l); else await l.tap({ timeout: 500 }).catch(() => {}); for (let k = 0; k < 40; k++) { if (await chegou()) return; await new Promise(r => setTimeout(r, 20)); } if (!await l.isVisible()) break; } await ate(chegou, oque); };
-  const rota = c => c.m.rota(), 
+  const rota = c => c.m.rota(),
     // o endereço muda antes de a tela ser refeita: espera a vez do app
     naRota = (c, h) => () => c.m.evaluate(async h => { if (location.hash !== h) return false; await new Promise(r => { const k = new MessageChannel(); k.port1.onmessage = r; k.port2.postMessage(0); }); return location.hash === h; }, h);
 
@@ -171,7 +171,7 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
         else if (f) { c.arma = f; const q0 = LV.r.length; await manda(pega_); if (LV.r.length === q0) { c.arma = ''; agenda.push(f); } }
         else await manda(pega_);
         feito += pega_.length; if (c.rede === 'ok') { await assenta(c, id, !!tela); await recusados(c); } else if (c !== tarde && S.sim(0.4)) { await volta(c); await recusados(c); }
-        assert.deepEqual(violou, []); 
+        assert.deepEqual(violou, []);
         if (!editou && feito > total * 0.4) { editou = true; await edita(); } if (cen.fim === 'cancelar' && feito > total * 0.5) break;
       }
       async function edita() { await atualiza(lider); const d = D.doc(id), jaTem = new Set(d.lista.map(i => i.id)), novo = S.um(CATALOGO.filter(i => !jaTem.has(i.id) && !BASE.includes(i.id) && i.cat !== 'CL')), semR = S.mistura(perguntas(d).filter(i => !BASE.includes(i) && !i.startsWith('cl|') && !LV.falta.has(i) && !d.respostas.some(r => r.item === i) && tipoDe(i) === 'item' && (CATALOGO.find(x => x.id === i) || {}).cat !== 'CL')), presa = semR.find(i => LV.r.some(e => e.item === i)), sai = d.lista.length + d.avulsas.length > BASE.length + 2 ? presa || semR[0] : null;

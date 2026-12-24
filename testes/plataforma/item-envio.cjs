@@ -134,7 +134,7 @@ const ok = m => console.log('ok ' + m);
 
     // E11 · a pasta do receptor foi para a lixeira do Drive: nada é dado como enviado, e tudo sai quando ela volta
     { const env = id => p.evaluate(id => (JSON.parse(localStorage.getItem('linha.bk.itens')) || {})['mm:' + id], id); R.raiz.setTrashed(true); await criar('cfg-1', 'EQ01', 'Técnico Terceiro'); await ate(() => itensDe('cfg-1').length >= 1, 'tentou enviar', 10000); await p.waitForTimeout(1500);
-      assert.equal(await env('cfg-1'), undefined, 'continua pendente'); assert.match(await p.evaluate(() => VAC_LINHA_BK.erro()), /sem a pasta do Drive configurada/); const { sub, nome } = itensDe('cfg-1')[0]; assert.equal(await p.evaluate(() => AT.some(a => a.id === 'cfg-1')), true);
+      assert.equal(await env('cfg-1'), undefined, 'continua pendente'); assert.match(await p.evaluate(() => VAC_LINHA_BK.erro()), /sem a pasta do Drive configurada.*restaure antes de criar outra/); const { sub, nome } = itensDe('cfg-1')[0]; assert.equal(await p.evaluate(() => AT.some(a => a.id === 'cfg-1')), true);
       R.raiz.setTrashed(false); assert.equal(R.arquivo(sub + '/' + nome), null); await p.evaluate(() => VAC_LINHA_BK.itens()); await ate(() => R.arquivo(sub + '/' + nome), 'sai quando a pasta volta', 12000); }
     ok('E11 pasta do receptor na lixeira: o item fica na fila com o motivo e sai quando ela volta');
 

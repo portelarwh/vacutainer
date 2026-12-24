@@ -153,7 +153,7 @@ test('bordas: índice atrasado, reenvio de cancelado, medida conta como feita, q
   const C = novo({ enviado: false }), e = { documento: documento() }; C.sim.falha = (op, nome) => { if (nome === 'indice.json') throw new Error('Drive fora'); }; C.pede('chkEnviar', e); C.sim.falha = null; certo(C.edita('L2', { cancelar: true })); certo(C.pede('chkEnviar', e)); assert.deepEqual(C.chaves(), []);
   const V = novo({ doc: { avulsas: [{ id: 'av-1', texto: 'Temperatura', tipo: 'numero' }] } }); V.resp('P1', PERG.slice(0, -1)); V.resp('P1', ['av-1'], 'ok', { valor: '6,5' }); V.confere('P2'); certo(V.conclui('P1')); const d = V.env().at(-1).dados; assert.equal(d.feitos, PERG.length); assert.deepEqual(Object.keys(d).sort(), ['feitos', 'id', 'nome', 'sit'], 'zero nem entra na fila');
   const P = novo({ doc: { pessoas: ['P1'] }, ev: { chkConcluido: { para: [...LID, 'P1'] } } }); P.resp('P1', PERG); certo(P.conclui('P1')); assert.deepEqual(P.chaves('chkConcluido'), K('conferir', ['L1', 'L2', 'S1']));
-  const X = novo({ enviado: false }); X.raiz.lixo = true; certo(X.pede('chkEnviar', { documento: documento() })); assert.deepEqual(X.chaves(), []); assert.equal(X.arquivo(AV + 'envios-2026-12-24.json'), null);
+  const X = novo({ enviado: false }); X.raiz.lixo = true; assert.equal(X.pede('chkEnviar', { documento: documento() }).erro, 'config'); assert.deepEqual(X.chaves(), []); assert.equal(X.arquivo(AV + 'envios-2026-12-24.json'), null);
 });
 
 test('envio na hora: espera curta pela trava, e pedido que já demorou deixa para a rodada', () => {

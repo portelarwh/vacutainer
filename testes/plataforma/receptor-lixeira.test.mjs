@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-const { receptor, assinar, chavesAviso } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const app = createRequire(import.meta.url)('../../scripts/html.cjs').load(), { receptor, assinar, chavesAviso } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T02:00:00Z'), iso = ms => new Date(ms).toISOString();
 const DIA = '2026-12-23', SUB = 'Técnicos/9002 Ana', EQ = 'Gestao/equipe', TURNO = 'Checklist/turno', ID = 'chk-1', b64 = t => Buffer.from(t).toString('base64');
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'];
@@ -98,7 +98,7 @@ test('isTrashed falhou: o pedido falha, sem dizer que não existe, sem tratar co
 test('pasta do PASTA_ID na lixeira: erro de configuração em toda ação, sem gravar; o GET continua respondendo', () => {
   for (const [le, K] of [[{}, {}], [{ token: 'le' }, { MODELOS_CHAVE: 'chave-ficticia-de-teste' }]]) {
     const R = novo(false, { ...P, ...K }).abre(); certo(R.item('a1', '2026-12-23T10:00:00Z')); certo(R.chk('chkFoto', { id: ID, fotoId: 'f1', b64: jpg })); certo(R.chk('chkLer', { id: ID, rev: 1 }));
-    const antes = foto(R.raiz), g = R.sim.gravacoes.length; R.raiz.setTrashed(true);
+    const antes = foto(R.raiz); R.raiz.setTrashed(true); const g = R.sim.gravacoes.length;
     const pedidos = { backup: () => R.g({ nome: 'a.json', conteudo: '{}' }), item: () => R.item('a1', '2026-12-23T11:00:00Z'), itemNovo: () => R.item('a2', '2026-12-23T11:00:00Z'), apagar: () => R.apaga('a1'), pdf: () => R.g({ nome: 'a.pdf', sub: SUB, b64: true, conteudo: b64('um') }), ler: () => R.ler('indice.json', EQ, le), listar: () => R.lista(EQ, le),
       modelos: () => R.g({ nome: 'modelos.json', sub: 'Gestao', conteudo: JSON.stringify(assinar({ a: 'linha-modelos', v: 1, rev: 1, geradoEm: iso(T0) }, 'chave-ficticia-de-teste')) }) };
     const e = x => ({ id: ID, evento: { id: 'ev-c' + ++n, em: iso(T0), seq: n, ...x } });
@@ -129,6 +129,11 @@ test('chkLer sem mudança sai do cache com 0 chamadas ao Drive; com mudança, va
   assert.equal(R.sim.drive.getFolderById, 1); assert.equal(R.sim.drive.isTrashed, 4, 'pasta principal, Checklist, turno e o arquivo'); R.raiz.setTrashed(true); assert.equal(R.chk('chkLer', { id: ID, rev: 1 }).erro, 'config');
 });
 
+test('todo lugar do Linha que traduz "config" manda restaurar a pasta antes de criar outra', () => {
+  const FRASE = 'ou a pasta está na lixeira do Drive: restaure antes de criar outra', T = ['linha', 'meu-turno', 'manutencao'].map(b => app.text('celular/' + b)).join('\n');
+  const L = [...T.matchAll(/erro==='config'\?'([^']+)'/g), ...T.matchAll(/config:'(O receptor[^']+)'/g)].map(m => m[1]); assert.equal(L.length, 6, L.join('|')); for (const t of L) { assert.match(t, /sem a pasta (do Drive )?configurada/); assert.ok(t.includes(FRASE), t); }
+});
+
 // ---- v8 · Cadastro de campo e avisos ----
 const CAD = '20261224-7001-1-ab12', DIR = 'Cadastro/' + CAD, F1 = 'EQ01_Tampadora_20261224_01.jpg', sha = b => createHash('sha256').update(Buffer.from(b, 'base64')).digest('hex');
 const cad = (R, x) => R.g({ acao: 'cadEnviar', id: CAD, ...x }), fotoCad = R => cad(R, { nome: F1, conteudo: jpg, b64: true, tipo: 'image/jpeg', sha256: sha(jpg) }), prop = JSON.stringify({ a: 'linha-cadastro-proposta', v: 1, id: CAD, mudancas: { fotos: [{ nome: F1, bytes: 64 }] } }), fecha = R => cad(R, { nome: 'proposta.json', conteudo: prop });
@@ -154,12 +159,12 @@ duas('rodada dos avisos: item, cadastro, envio e pasta da equipe na lixeira não
   const L = monta(), p = L.pasta('Checklist/avisos'), velho = p.createFile('envios-2020-01-01.json', '{}'); velho.setTrashed(true); const g = L.sim.gravacoes.length; L.ctx.avisosRodada(); assert.equal(L.sim.gravacoes.slice(g).filter(x => x.op === 'setTrashed').length, 0, 'a limpeza não mexe no que já está na lixeira');
 });
 
-test('a própria pasta do receptor na lixeira: as ações novas recusam com erro claro e nada é gravado; as antigas não mudam', () => {
+test('a própria pasta do receptor na lixeira: as ações novas recusam com erro claro, as antigas com "config", e nada é gravado', () => {
   const R = novo(false, { ...P, ...chavesAviso() }); certo(av(R, 'avisoConfig', conf(1))); const q = certo(av(R, 'avisoInscrever', { endpoint: URL1 })), antes = foto(R.raiz); R.raiz.setTrashed(true); const g = R.sim.gravacoes.length;
   for (const f of [fotoCad, fecha]) assert.deepEqual(f(R), { ok: false, erro: 'cadastro: a pasta do receptor está na lixeira do Drive', v: 8 });
   for (const [a, p] of [['avisoConfig', conf(2)], ['avisoInscrever', { endpoint: URL1 }], ['avisoSair', { id: q.id }], ['avisoContato', { fila: 0 }]]) assert.equal(semHora(av(R, a, p)).erro, 'pasta-lixeira', a);
   const n = R.post({ acao: 'avisoNovos', av: { id: q.id, chave: q.chave } }); assert.equal(n.erro, 'falha', 'sem token, não diz o motivo'); assert.equal(R.ctx.avisosRodada().motivo, 'pasta-lixeira'); assert.equal(R.sim.registros.length, 1); assert.throws(() => R.ctx.prepararAvisos(), /lixeira/); assert.equal(R.sim.acionadores.length, 0);
-  assert.equal(foto(R.raiz), antes); assert.equal(R.sim.gravacoes.length, g); certo(R.g({ nome: 'x.json', sub: 'Gestao', conteudo: '{}' }));
+  assert.equal(foto(R.raiz), antes); assert.equal(R.sim.gravacoes.length, g); assert.equal(R.g({ nome: 'x.json', sub: 'Gestao', conteudo: '{}' }).erro, 'config'); assert.equal(R.sim.gravacoes.length, g);
 });
 
 test('isTrashed falhou nas ações novas: erro, nunca ausência, e nada é gravado', () => {
