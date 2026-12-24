@@ -258,7 +258,9 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.deepEqual(ch.filter(k => k.startsWith(r5.id + '/')), [r5.id + '/' + F6.nome], 'a foto que a plataforma não guardou fica no celular'); assert.ok(ch.includes(r6.id + '/' + F5.nome));
     await inicio(A);
     assert.match(await A.locator(`#cadRasc [data-fotofora="${r5.id}"]`).innerText(), new RegExp('1 foto que a plataforma não guardou na proposta ' + r5.id + '[\\s\\S]*' + F6.nome.replace(/\./g, '\\.')));
-    assert.match(await A.locator('#cadRascLista').innerText(), new RegExp(N5 + ' · Válvula fictícia reenviada \\(abaixo de ' + Q2 + '\\) · o equipamento de cima não está mais no cadastro'));
+    assert.match(await A.locator('#cadRascLista').innerText(), new RegExp(N5 + ' · Válvula fictícia reenviada \\(abaixo de ' + Q2 + '\\) · o equipamento de cima \\(' + Q2 + '\\) não está mais no cadastro'));
+    assert.match(await A.locator('#cadBloq').innerText(), new RegExp('Antes de enviar, escolha outro equipamento de cima para ' + N5 + ' \\(Válvula fictícia reenviada\\): o equipamento de cima \\(' + Q2 + '\\) não está mais no cadastro'));
+    assert.ok(await A.locator('#cadEnviar').isDisabled() && await A.locator('#cadBaixar').isDisabled(), 'juiz 3: o envio espera a troca do pai');
     await ficha(A, N5); await A.locator('#cadPaiFora').waitFor(); assert.match(await A.locator('#cadPaiFora').innerText(), new RegExp('O equipamento de cima \\(' + Q2 + '\\) não está mais no cadastro'));
     const opc = await A.locator('#cadPaiP option').evaluateAll(o => o.map(x => x.value)); assert.ok(!opc.includes(Q2) && !opc.includes(N5) && opc.includes(pai), 'escolhe na árvore, sem o que saiu nem ele mesmo');
     await A.selectOption('#cadPaiP', pai); await A.click('#cadPaiOk'); await A.locator('#cadPaiFora').waitFor({ state: 'detached' });

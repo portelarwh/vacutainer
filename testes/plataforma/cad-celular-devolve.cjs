@@ -3,7 +3,11 @@
 //  D1 limites: uma enviada com 50 equipamentos novos e 60 fotos volta inteira ao rascunho vazio (os arquivos passam para o id do rascunho);
 //     com 1 novo a mais no rascunho não cabe: nada muda, a enviada fica com "fechada na plataforma; … quando couber" e, depois do Desfazer, volta;
 //  D2 duas abas do mesmo celular: a aba A abre com o mapa novo e devolve N1 ao rascunho que a aba B mostra; B redesenha (evento storage), edita
-//     por cima sem perder nem repetir nada; reabrir B não devolve de novo; duas abas abrindo juntas com o mapa novo devolvem uma vez só.
+//     por cima sem perder nem repetir nada; reabrir B não devolve de novo; duas abas abrindo juntas com o mapa novo devolvem uma vez só;
+//  D2b (juiz 3) o + Filho com o nome digitado, sem foco, fica com o texto quando a outra aba muda o rascunho;
+//  D3 (juiz 3) memória cheia ao registrar as fotos fora e o aviso da devolução: as enviadas ficam com as fotos; com espaço, o próximo abrir conclui, com aviso,
+//     Baixar e Apagar;
+//  D4 (juiz 3) pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados até trocar o pai.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), http = require('http');
 const { chromium, devices } = require('playwright');
@@ -30,7 +34,11 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
     const contexto = async () => { const ctx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
       await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); return r.abort(); });
       await ctx.addInitScript(([m, svg]) => { if (!localStorage.getItem('teste.ini')) { localStorage.setItem('teste.ini', '1'); localStorage.setItem('linha.mapa', JSON.stringify(m)); }
-        window.VAC_LINHA_PLANTA = async () => svg; window.VAC_LINHA_CAD = { ehAdm: () => true, admId: () => '7001', mapa: () => JSON.parse(localStorage.getItem('linha.mapa') || 'null') }; }, [M0, PLANTA]);
+        window.VAC_LINHA_PLANTA = async () => svg; window.__share = [];
+        window.VAC_LINHA_CAD = { ehAdm: () => true, admId: () => '7001', mapa: () => JSON.parse(localStorage.getItem('linha.mapa') || 'null'), compartilhar: async A => { window.__share.push(A.map(x => x.name)); return 'Compartilhado'; } };
+        /* juiz 3: teste.cheio = memória cheia para as chaves novas (o registro das fotos fora e o aviso da devolução) */
+        const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && set && localStorage.getItem('teste.cheio') && /^linha\.cad\.(fotosFora|voltou)$/.test(k)) throw new DOMException('cheio', 'QuotaExceededError'); return set.call(this, k, v); };
+      }, [M0, PLANTA]);
       return ctx; };
     const aba = async ctx => { const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
       await p.goto(base); await p.locator('#cadCab').waitFor({ timeout: 8000 }); await p.evaluate(() => window.VAC_CAD_RASC.pronto); return p; };
@@ -93,6 +101,61 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       assert.deepEqual(await env(A), []); assert.equal((await A.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.voltou')))).length, 1, 'devolvida uma vez');
       await ctx.close(); }
     ok('D2 duas abas: a que abre com o mapa novo devolve; a outra redesenha e edita por cima sem perder nem repetir; abrindo juntas, devolve uma vez só');
+
+    // D2b · juiz 3 (P3-4): o + Filho com o nome digitado, sem foco, não some quando a outra aba muda algo
+    { const ctx = await contexto(), B = await aba(ctx);
+      await B.evaluate(() => { location.hash = '#eq=EQ10'; }); await B.locator('#cadFicha').waitFor(); await B.click('#cadFilho'); await B.fill('#cadFilhoN', 'Nome fictício digitado');
+      await B.locator('#cadCab').click(); assert.notEqual(await B.evaluate(() => document.activeElement && document.activeElement.id), 'cadFilhoN', 'sem foco no campo');
+      const A = await aba(ctx); await A.evaluate(() => window.VAC_CAD_RASC.pino('EQ11', 81, 61)); await B.waitForTimeout(400);
+      assert.equal(await B.locator('#cadFilhoN').inputValue(), 'Nome fictício digitado', 'o formulário e o texto ficam');
+      await B.click('#cadFilhoOk'); await B.locator('#cadFilhoF').waitFor({ state: 'detached' });
+      const r = await rasc(B); assert.deepEqual(r.mudancas.novos.map(v => v.nome), ['Nome fictício digitado'], 'Propor grava'); assert.equal(r.mudancas.posicoes.length, 1, 'e o pino da outra aba fica');
+      await B.evaluate(() => { location.hash = '#inicio'; }); await B.locator('#cadRascLista').waitFor(); assert.equal(await B.locator('#cadRascLista li').count(), 2, 'a tela mostra as duas mudanças');
+      await ctx.close(); ok('D2b o + Filho com o nome digitado e sem foco fica, com o texto, quando a outra aba muda o rascunho; Propor grava por cima'); }
+
+    // D3 · juiz 3 (P2): memória cheia ao guardar o registro das fotos fora e o aviso da devolução: a enviada fica; com espaço, o próximo abrir conclui
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-5-dv05', Y = '20261223-7001-6-dv06';
+      const EX = enviada(X, 1, 2); EX.prop.mudancas.fotos[1] = { nome: 'EQ11_Camera-ficticia_20261223_01.jpg', eq: 'EQ11' }; EX.nomes = EX.prop.mudancas.fotos.map(f => f.nome);
+      const EY = enviada(Y, 2, 2); EY.prop.mudancas.fotos[1] = { nome: 'EQ11_Camera-ficticia_20261223_02.jpg', eq: 'EQ11' }; EY.nomes = EY.prop.mudancas.fotos.map(f => f.nome);
+      await semeia(p, EX); await semeia(p, EY);
+      const M = { ...comFora('mj6', { [Y]: ['N1'] }), aprovadas: [X], fotosFora: { [X]: [EX.nomes[1]], [Y]: [EY.nomes[1]] } };
+      await mapa(p, M); await p.evaluate(() => localStorage.setItem('teste.cheio', '1')); await reabre(p);
+      assert.deepEqual((await env(p)).map(x => x.id).sort(), [X, Y], 'sem espaço, as duas enviadas ficam');
+      let k = await chaves(p); assert.equal(k.filter(x => x.startsWith(X + '/')).length, 2, 'com as fotos da aprovada'); assert.equal(k.filter(x => x.startsWith(Y + '/')).length, 2, 'e da devolvida');
+      assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.fotosFora')), null); assert.equal(await p.locator('[data-fotofora]').count(), 0);
+      const r0 = await rasc(p); await reabre(p); const r1 = await rasc(p);   /* de novo cheio: o que já voltou não repete */
+      assert.deepEqual(r1 && r1.mudancas.novos.map(v => v.prov), r0 && r0.mudancas.novos.map(v => v.prov), 'tentar de novo não repete'); assert.deepEqual((await env(p)).map(x => x.id).sort(), [X, Y]);
+      await p.evaluate(() => localStorage.removeItem('teste.cheio')); await reabre(p);
+      assert.deepEqual(await env(p), [], 'com espaço, as duas saem'); const r = await rasc(p);
+      assert.deepEqual(r.mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'N1 e N2 voltam uma vez'); assert.deepEqual(r.mudancas.fotos.map(f => f.nome), [EY.nomes[0]]);
+      k = await chaves(p); assert.deepEqual(k.filter(x => x.startsWith(X + '/')), [X + '/' + EX.nomes[1]], 'fica só a foto que a plataforma não guardou'); assert.deepEqual(k.filter(x => x.startsWith(Y + '/')), [Y + '/' + EY.nomes[1]]);
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator(`[data-fotofora="${X}"]`).waitFor();
+      assert.match(await p.locator(`[data-fotofora="${X}"]`).innerText(), new RegExp(EX.nomes[1].replace(/\./g, '\\.'))); assert.equal(await p.locator(`[data-fotofora="${Y}"]`).count(), 1);
+      await p.click(`[data-fotofora="${X}"] [data-ffbaixa]`); await p.waitForFunction(() => window.__share.length === 1); assert.deepEqual(await p.evaluate(() => window.__share[0]), [EX.nomes[1]], 'Baixar entrega');
+      await p.click(`[data-fotofora="${X}"] [data-ffapaga]`); await p.locator(`[data-fotofora="${X}"]`).waitFor({ state: 'detached' });
+      assert.ok(!(await chaves(p)).some(x => x.startsWith(X + '/')), 'Apagar tira');
+      await ctx.close(); ok('D3 memória cheia: a aprovada e a devolvida ficam, com as fotos, e tentar de novo não repete; com espaço, saem, a foto fora fica com aviso, Baixar entrega e Apagar tira'); }
+
+    // D4 · juiz 3 (P3-3): pai fora do cadastro ou N<k> desfeito trava o envio até a troca
+    { const ctx = await contexto(), p = await aba(ctx), Z = '20261223-7001-7-dv07', EZ = enviada(Z, 1, 0); EZ.prop.mudancas.novos[0].pai = 'EQ99';
+      await semeia(p, EZ); await mapa(p, comFora('mj7', { [Z]: ['N1'] })); await reabre(p);
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadBloq').waitFor();
+      assert.match(await p.locator('#cadBloq').innerText(), /Antes de enviar, escolha outro equipamento de cima para N1 \(Equipamento fictício 1\): o equipamento de cima \(EQ99\) não está mais no cadastro\./);
+      assert.ok(await p.locator('#cadEnviar').isDisabled() && await p.locator('#cadBaixar').isDisabled(), 'Enviar e Baixar travados');
+      assert.match((await p.evaluate(() => { try { window.VAC_CAD_RASC.proposta(); return ''; } catch (e) { return e.message; } })), /não está mais no cadastro/, 'a chamada direta recusa');
+      await p.evaluate(() => window.VAC_CAD_RASC.trocaPai('N1', 'EQ10')); await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRascLista').waitFor();
+      assert.equal(await p.locator('#cadBloq').count(), 0); assert.ok(!(await p.locator('#cadEnviar').isDisabled()), 'depois da troca, Enviar solta');
+      // N<k> desfeito: N2 sob EQ10, N1 passa para baixo de N2, e Desfazer tira N2
+      await p.evaluate(() => window.VAC_CAD_RASC.novo('Equipamento fictício de cima', 'EQ10'));
+      const n2 = (await rasc(p)).mudancas.novos.at(-1).prov; await p.evaluate(n2 => window.VAC_CAD_RASC.trocaPai('N1', n2), n2); await p.evaluate(() => window.VAC_CAD_RASC.desfazer());
+      await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadBloq').waitFor();
+      assert.match(await p.locator('#cadBloq').innerText(), new RegExp('o equipamento de cima \\(' + n2 + '\\) foi desfeito\\.')); assert.doesNotMatch(await p.locator('#cadBloq').innerText(), /não está mais no cadastro/);
+      assert.match(await p.locator('#cadRascLista').innerText(), new RegExp('N1 · Equipamento fictício 1 \\(abaixo de ' + n2 + '\\) · o equipamento de cima \\(' + n2 + '\\) foi desfeito'));
+      assert.ok(await p.locator('#cadEnviar').isDisabled());
+      await p.evaluate(() => { location.hash = '#eq=N1'; }); await p.locator('#cadPaiFora').waitFor(); assert.match(await p.locator('#cadPaiFora').innerText(), new RegExp('O equipamento de cima \\(' + n2 + '\\) foi desfeito'));
+      await p.selectOption('#cadPaiP', 'EQ01'); await p.click('#cadPaiOk'); await p.locator('#cadPaiFora').waitFor({ state: 'detached' });
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRascLista').waitFor(); assert.equal(await p.locator('#cadBloq').count(), 0); assert.ok(!(await p.locator('#cadEnviar').isDisabled()));
+      await ctx.close(); ok('D4 pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados (e a chamada direta recusa) até trocar o pai; depois, soltos'); }
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'nenhum pedido externo');
   } finally { if (browser) await browser.close(); srv.close(); }
   console.log('ok cad-celular-devolve');

@@ -8,7 +8,8 @@
 //  J5 foto de equipamento fora do cadastro: Arquivar e limpar não apaga nada sem confirmação; Baixar entrega a foto; confirmado, apaga e o
 //     fecho e o arquivado listam a foto;
 //  J6 equipamento renomeado no cadastro entre o envio e a aprovação (e outro com o nome antigo): passo 1 e passo 2 vão pelo código e mostram o
-//     nome atual; nada é ligado pelo nome antigo.
+//     nome atual; nada é ligado pelo nome antigo;
+//  J7 (juiz 3) foto de equipamento desativado (ainda no cadastro): a linha da revisão diz "(desativado)" e a foto é copiada.
 const assert = require('assert/strict');
 const fs = require('fs');
 const abrirPasta = require('./pasta-ficticia.cjs');
@@ -172,6 +173,23 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     const F6 = await arquivos(p); assert.ok(Object.keys(F6).some(k => k.startsWith(X) && k.endsWith('/' + FR) && F6[k] === sha(J[3])), 'a foto na pasta de ' + X);
     assert.ok(!Object.keys(F6).some(k => k.startsWith(W + ' ') || k.startsWith(W + '_')), 'nenhuma pasta de ' + W);
     ok('J6 renomeado entre o envio e a aprovação: passo 1 e 2 pelo código ' + X + ', com o nome atual; nada vai para ' + W + ' (nome antigo)');
+  }
+
+  if (quer('J7')) {
+    // J7) juiz 3: foto de equipamento desativado (ainda no cadastro): a linha da revisão diz "(desativado)" e a foto é copiada
+    const Z = E[4].codigo, nomeZ = E[4].nome, A7 = '20261115-9099-17-jg77', FZ = Z + '_Peca-desativada_20261115_10.jpg';
+    const PZ = prop(A7, '9099', { fotos: [foto(FZ, Z, J[4])] }); await receber(f, PZ, { [FZ]: J[4] });
+    const adm = await portal(p);
+    await adm.evaluate(async z => { Cad.mod = 0; await Cad.ler(); return Cad.confirmar(Cad.ops([{ acao: 'inativação', tipo: 'equipamentos', codigo: z, mudancas: { ativo: { antes: true, depois: false } }, motivo: 'teste: desativado' }]), 'ok'); }, Z);
+    assert.equal((await cadastro(p)).equipamentos.find(e => e.codigo === Z).ativo, false, Z + ' desativado');
+    f = await linha(p); await f.waitForFunction(z => (vacCad().equipamentos || []).some(e => e.codigo === z && e.ativo === false), Z, { timeout: 30000 });
+    await f.evaluate(k => CadProp.abrir(k), K(A7)); await f.waitForSelector('#cdLinhas tr[data-cdl="foto:0"]');
+    const lin = await f.locator('#cdLinhas tr[data-cdl="foto:0"]').innerText();
+    assert.match(lin, new RegExp('Foto ' + FZ.replace(/\./g, '\\.') + ' · ' + Z + ' ' + nomeZ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(desativado\\)'), 'a linha diz (desativado): ' + lin);
+    await f.click('#cdAprovar'); await f.waitForFunction(() => /Gravado\./.test(document.getElementById('cdRes').innerText), null, { timeout: 60000 });
+    await f.click('#cdCaixa [data-cdfecha]'); await f.locator('#cdCaixa').waitFor({ state: 'detached' });
+    const F7 = await arquivos(p); assert.ok(Object.keys(F7).some(k => k.startsWith(Z) && k.endsWith('/' + FZ) && F7[k] === sha(J[4])), 'a foto é copiada para a pasta de ' + Z);
+    ok('J7 foto de ' + Z + ' desativado: a linha da revisão diz "(desativado)" ao lado do nome e a foto é copiada');
   }
 
   assert.deepEqual(erros, [], 'sem erro de JavaScript');

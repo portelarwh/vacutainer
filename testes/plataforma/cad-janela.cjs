@@ -3,7 +3,9 @@
 // tiver). Prova, em 1440×900 e 1366×768:
 //  JA1 Propostas de cadastro com 15 e com 50 equipamentos novos: a janela cabe na parte visível, abaixo das barras da casca, rola por dentro, e o
 //      Aprovar recebe o clique normal do Playwright (sem force e sem clique por script);
-//  JA2 Propostas de modelos com 40 mudanças: o mesmo.
+//  JA2 Propostas de modelos com 40 mudanças: o mesmo;
+//  JA3 (juiz 3) 50 equipamentos que o passo 1 deixou de fora, em 1366×768: o rodapé com a confirmação e os nomes rola por dentro e não cobre a lista;
+//  JA4 (juiz 3) Enviar mapa e Enviar modelos ao celular: o QR inteiro na tela, abaixo das barras da casca, sem rolar, com pelo menos 250 px.
 // Só visual: nenhum número muda.
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 if (!process.env.CAD_JANELA_FONTE) {
@@ -68,6 +70,39 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.match(await f.locator('#mdOk').innerText(), /40 mudança\(s\) aplicada\(s\)/);
     await f.evaluate(() => { const b = document.getElementById('mdCaixa'); if (b) b.remove(); });
     ok(`JA2 Propostas de modelos, ${rot}: a janela cabe, rola por dentro e o Aprovar recebe o clique normal`);
+  }
+  // JA3) juiz 3: 50 equipamentos que o passo 1 deixou de fora. O rodapé (a confirmação e a lista dos nomes) rola por dentro e não cobre a lista
+  { await p.setViewportSize({ width: 1366, height: 768 });
+    const id = '20261115-9099-77-jafo', n = 50;
+    await receber(f, prop(id, '9099', { novos: Array.from({ length: n }, (_, k) => ['N' + (k + 1), 'Equipamento fictício número ' + (k + 1) + ' que ficou de fora', pai]) }));
+    await f.evaluate(([k, n]) => vacCelCaixa.marcar(k, 'pendente', { passo1: { em: '2026-11-15T11:00:00.000Z', fora: Array.from({ length: n }, (_, i) => ({ prov: 'N' + (i + 1), motivo: 'pai desativado' })) } }), [K(id), n]);
+    await f.evaluate(k => CadProp.abrir(k), K(id)); await f.waitForSelector('#cdFora1'); await p.evaluate(() => scrollTo(0, 0)); await f.waitForTimeout(150);
+    const m0 = await mede('#cdCaixa', '#cdAprovar'), rod = await f.evaluate(() => { const a = document.querySelector('#cdCaixa .l3-acoes').getBoundingClientRect(), d = document.querySelector('#cdCaixa .l3-mapamod').getBoundingClientRect(), l = document.getElementById('cdFora1Lista'); return { rod: a.height, jan: d.height, lista: !!l && l.scrollHeight > l.clientHeight + 1 }; });
+    assert.ok(m0.dTop >= m0.topo - 1 && m0.dBot <= m0.vh + 1, 'a janela cabe ' + JSON.stringify(m0));
+    assert.ok(rod.rod < rod.jan / 2, 'o rodapé ocupa menos da metade da janela ' + JSON.stringify(rod)); assert.ok(rod.lista, 'a lista dos nomes no rodapé rola por dentro');
+    /* rola a janela com a roda do mouse, como quem usa: até o fim para a última linha, até o começo para a primeira */
+    const roda = async dy => { const b = await f.locator('#cdCaixa .l3-mapamod').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + 60);   /* boundingBox já é da janela do navegador */
+      for (let k = 0; k < 80; k++) { const t0 = await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop); await p.mouse.wheel(0, dy); await f.waitForTimeout(30);
+        if (await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop) === t0) break; } };
+    for (const i of [n - 1, 0]) { const lin = f.locator(`#cdLinhas tr[data-cdl="novo:${i}"]`); await roda(i ? 400 : -400);
+      const v = await lin.evaluate(e => { const r = e.getBoundingClientRect(), a = document.querySelector('#cdCaixa .l3-acoes').getBoundingClientRect(), d = document.querySelector('#cdCaixa .l3-mapamod').getBoundingClientRect(); return { top: r.top, bot: r.bottom, rodTop: a.top, janTop: d.top }; });
+      assert.ok(v.top >= v.janTop - 1 && v.bot <= v.rodTop + 1, 'a linha ' + (i + 1) + ' aparece acima do rodapé ' + JSON.stringify(v)); }
+    await f.click('#cdSemFora1'); await f.click('#cdAprovar');
+    await f.waitForFunction(() => /Gravado\./.test(document.getElementById('cdRes').innerText), null, { timeout: 30000 });
+    await f.click('#cdCaixa [data-cdfecha]'); await f.locator('#cdCaixa').waitFor({ state: 'detached' });
+    ok(`JA3 1366×768, 50 equipamentos de fora: o rodapé tem ${Math.round(rod.rod)} px de ${Math.round(rod.jan)} e rola por dentro; a primeira e a última linha aparecem acima dele; a confirmação e o Aprovar recebem o clique normal`); }
+  // JA4) juiz 3: o QR do mapa e o dos modelos cabem inteiros na tela, sem rolar
+  for (const [w, h] of [[1366, 768], [1440, 900]]) {
+    await p.setViewportSize({ width: w, height: h });
+    for (const [abre, qr, fecha] of [['MapaEnv', '#mapaQr', '#mapaFecha'], ['ModelosEnv', '#modelosQr', '#modelosFecha']]) {
+      await f.evaluate(a => window[a] ? window[a].abrir() : eval(a).abrir(), abre); await f.waitForSelector(qr + ' svg'); await p.evaluate(() => scrollTo(0, 0)); await f.waitForTimeout(150);
+      const fr = await (await f.frameElement()).boundingBox(), q = await f.locator(qr + ' svg').boundingBox();
+      const topo = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vac-topo-fixo')) || (document.querySelector('.topbar') || { offsetHeight: 0 }).offsetHeight);
+      const caixa = { top: q.y, bot: q.y + q.height, esq: q.x, dir: q.x + q.width }, rot = `${abre} ${w}×${h}`;
+      assert.ok(caixa.top >= topo - 1 && caixa.bot <= h + 1 && caixa.esq >= 0 && caixa.dir <= w + 1, rot + ': o QR inteiro na tela ' + JSON.stringify({ caixa, topo, fr }));
+      assert.ok(q.width >= 250, rot + ': o QR com tamanho para a câmera (' + Math.round(q.width) + ' px)');
+      await f.click(fecha); await f.locator('.l3-mapaenv').waitFor({ state: 'detached' });
+      ok(`JA4 ${rot}: o QR (${Math.round(q.width)} px, de ${Math.round(caixa.top)} a ${Math.round(caixa.bot)}) cabe inteiro abaixo das barras (${Math.round(topo)} px), sem rolar`); }
   }
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exitCode = 1; });
