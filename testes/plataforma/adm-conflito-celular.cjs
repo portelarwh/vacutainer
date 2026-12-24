@@ -7,7 +7,7 @@ const assert = require('assert/strict'), path = require('path'), fs = require('f
     for (const x of [A, B]) { await x.f.waitForFunction(() => Store.mode === 'pasta' && Cad.D && Cad.fonte === 'pasta', null, { timeout: 30000 }); await x.p.waitForTimeout(1200);
       await x.f.evaluate(() => { Cad.podeEditar = () => true; Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar'; localStorage.setItem('vac.bkp.portal', todayISO());
         window.__calmo = async () => { for (let i = 0; i < 100; i++) { await new Promise(r => setTimeout(r, 100)); if (!Cad.gravando && !Cad.fila.length) return true; if (Cad.status === 'conflito') return false; } return false; }; }); }
-    const T = { op: true, man: true, ges: true, chk: true, enviar: false }, ler = () => A.p.evaluate(n => __ler(n), CF), perfil = async c => (await ler()).perfis.find(x => x.codigo === c);
+    const T = { op: true, man: true, ges: true, chk: true, cad: true, enviar: false }, ler = () => A.p.evaluate(n => __ler(n), CF), perfil = async c => (await ler()).perfis.find(x => x.codigo === c);
     await A.f.evaluate(async T => { await Cad.confirmar(Cad.ops(['ZA', 'ZB', 'ZC', 'ZD', 'ZE'].map(codigo => ({ acao: 'criação', tipo: 'perfis', codigo, item: { codigo, nome: 'Perfil ' + codigo, paginaInicial: 'Portal', semSenha: true, permissoes: permDe(['ver']), assuntos: {}, ativo: true, celular: { ...T } }, motivo: 'teste' }))), 'criados'); await __calmo(); }, T);
     // A deixa a mudança na fila (pasta fora), B grava a dela, A volta e encontra o conflito
     const conflito = async (c, minha, dela, mais = {}, maisDela = {}) => {

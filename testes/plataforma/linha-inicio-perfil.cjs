@@ -1,13 +1,13 @@
 // Módulos do Linha por perfil + LINHA-INICIO (23/12/2026): a primeira página continua sem rolagem com quem usa o celular identificado.
 // Prova, em 360×640, 390×664, 390×844 e 412×915, com a letra do sistema e com a DejaVu do CI, claro e escuro:
-//  1. com 4, 2 e 1 módulos visíveis e nome comprido no cabeçalho, sem aviso e com UM aviso (Drive desligado, fila de PDFs, outro nome no módulo
+//  1. com 4, 2 e 1 módulos de trabalho visíveis (mais o Cadastro, que o perfil sem o campo mostra) e nome comprido no cabeçalho, sem aviso e com UM aviso (Drive desligado, fila de PDFs, outro nome no módulo
 //     módulo escondido com dado ou rascunho do Checklist escondido), a tela não rola, nada é cortado, alvos ≥ 48 px e texto ≥ 12 px (dois avisos ou mais podem rolar);
 //  2. com um módulo só, a pílula da versão e Dados e envio continuam no menu e abrem.
 // Dados fictícios. CAPTURAS=<pasta> grava as telas do menu em 360×640 e 390×844.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), DIA = '2026-11-20', CAP = process.env.CAPTURAS || '';
 const TAM = [[360, 640], [390, 664], [390, 844], [412, 915]], DEJAVU = ':root{--f:"DejaVu Sans",sans-serif!important}';
-const cel = (op, man, ges, chk) => ({ op, man, ges, chk, enviar: false });
+const cel = (op, man, ges, chk, cad) => ({ op, man, ges, chk, ...(cad === undefined ? {} : { cad }), enviar: false });   // sem cad, o Cadastro aparece (Entrega 5a)
 const PERFIS = [{ codigo: 'P3', nome: 'Técnico de manutenção', celular: cel(true, true, true, false), ativo: true }, { codigo: 'P4', nome: 'Técnico de manutenção', celular: cel(true, true, true, true), ativo: true }, { codigo: 'P2', nome: 'Especialista de automação', celular: cel(true, false, false, true), ativo: true }, { codigo: 'P1', nome: 'Especialista de automação', celular: cel(false, false, false, true), ativo: true }];
 const NOME = 'Maria Aparecida do Nascimento Albuquerque Fictícia', u = (codigo, nome, perfil) => ({ codigo, nome, perfil, turno: 'T1', email: codigo + '@ficticio.teste', ativo: true });
 const PESSOAS = [u('0805', NOME, 'P3'), u('0804', NOME, 'P4'), u('0802', NOME, 'P2'), u('0801', NOME, 'P1'), u('0803', 'João Sebastião de Albuquerque Cavalcanti Fictício', 'P4')];
@@ -19,8 +19,8 @@ const pend = atend('at9', { sit: 'pendente', fim: '', ini: '2026-11-19T08:00', c
 const SEMDRIVE = { 'linha.backup': '{"url":"","token":"","ap":""}' }, DRIVE = { 'linha.backup': { url: 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', token: 'token-ficticio', ap: 'cel1' }, 'linha.bk.auto': { em: DIA } };
 const OUTRO = { 'mt.operador': '"João Sebastião de Albuquerque Cavalcanti Fictício"', 'mt.operadorId': '"0803"' };
 // o que há nos módulos visíveis (turno aberto, atendimento atrasado); o que está em módulo escondido é um aviso à parte
-const MODS = { 4: ['0804', ['op', 'man', 'ges', 'chk'], { 'mt.turnos': [turno('t1')], 'mm.atend': [pend] }], 2: ['0802', ['op', 'chk'], { 'mt.turnos': [turno('t1')] }], 1: ['0801', ['chk'], {}],
-  3: ['0805', ['op', 'man', 'ges'], { 'mt.turnos': [turno('t1')], 'mm.atend': [pend] }] };
+const MODS = { 4: ['0804', ['op', 'man', 'ges', 'chk', 'cad'], { 'mt.turnos': [turno('t1')], 'mm.atend': [pend] }], 2: ['0802', ['op', 'chk', 'cad'], { 'mt.turnos': [turno('t1')] }], 1: ['0801', ['chk', 'cad'], {}],
+  3: ['0805', ['op', 'man', 'ges', 'cad'], { 'mt.turnos': [turno('t1')], 'mm.atend': [pend] }] };
 const AVISOS = {
   rascunho: n => n === 3 ? { 'linha.modelos.rascunho': { base: 1, baseEm: '', mudancas: varios(12, i => ({ alvo: 'cil.item', ref: i, tipo: 'campo' })) } } : null,
   nenhum: () => ({}), drive: () => ({ 'linha.bk': { ok: '2026-11-19' } }), fila: () => ({}), outro: n => n === 1 ? null : OUTRO,
