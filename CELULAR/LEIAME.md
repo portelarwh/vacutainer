@@ -48,6 +48,10 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 
 Regras e testes: docs/FUNCIONALIDADES.md › CEL-PERFIL.
 
+## Digitar e tocar (plataforma 3.2.210, Linha 2.50.0, 24/12/2026)
+
+Digite e toque direto no próximo botão ou campo: o primeiro toque vale. Totais, duração e avisos mudam na hora. Botão novo (por exemplo, conserto de 1h depois de aumentar a duração) aparece ao sair do campo. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md), TOQUE-LINHA.
+
 ## Aviso para fechar os atendimentos do turno (plataforma 3.2.209, Linha 2.49.0, 23/12/2026)
 
 **Só aparece com o app aberto.** Com o app fechado, o aviso virá depois.
