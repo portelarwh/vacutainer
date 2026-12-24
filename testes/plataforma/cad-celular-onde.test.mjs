@@ -21,7 +21,7 @@ const LINHA360 = [/^const norm=[^\n]*\n/m, /^const numeroPonto=[^\n]*\n/m, /^con
   /^const nivelDoPonto=[^\n]*\n/m, /^const MapaEnv=\{[\s\S]*?\n\};\n/m].map(re => pega(lin, re, 'motor/linha')).join('');
 function plataforma(equip, pts) {
   const ctx = {cad: {equipamentos: equip}, pts};
-  vm.runInNewContext(BASES + 'const vacCad=()=>cad,pontos=()=>pts,P=id=>pts.find(p=>p.id===id),Planta={w:1000,h:500};' + LINHA360
+  vm.runInNewContext(BASES + 'const vacCad=()=>cad,pontos=()=>pts,P=id=>pts.find(p=>p.id===id),Planta={w:1000,h:500},Store={data:{}},CadProp={naFila:()=>false};' + LINHA360
     + ';globalThis.R={pacote:MapaEnv.pacote(),onde:Object.fromEntries(eqs().filter(e=>e.tipo!=="linha"&&e.codigo!=="LINHA").map(e=>[e.codigo,ondeTxt(ondeEq(e.codigo))]))}', ctx);
   return j(ctx.R);
 }
@@ -56,7 +56,7 @@ const P2 = {
 
 test('P2 pacote: p é o ancestral ativo mais próximo; x marca o pai que não foi (v continua 1)', () => {
   const {pacote: A} = plataforma(P2.equip, P2.pts), no = c => A.arv.find(e => e.c === c);
-  assert.equal(A.v, 1);
+  assert.equal(A.v, 1); assert.equal('aprovadas' in A, false, 'sem proposta aprovada (Entrega 5b), sem a chave');
   assert.deepEqual(no('ZI2'), {c: 'ZI2', n: 'Fictício ZI2', p: 'TL'}, 'pai desativado: o avô ativo; o lugar (dentro de TL) é o mesmo, sem aviso');
   assert.deepEqual(no('ZI3'), {c: 'ZI3', n: 'Fictício ZI3', p: 'ZI2'});
   assert.deepEqual(no('ZJ2'), {c: 'ZJ2', n: 'Fictício ZJ2', p: 'TB', x: 2}, 'só o desativado tem ponto: x 2');
