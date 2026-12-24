@@ -193,13 +193,25 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.217 (24/12/2026)
+## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.218 (24/12/2026)
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
 - **Como ficou:** quando a aba da casca muda, por rota ou por perfil, só vale como troca do módulo a que vier depois de ele confirmar a aba nova.
 - **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.
+
+## GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO · Limpar base confere a pasta; dia antigo sem código · plataforma 3.2.218, Gel 3.0.11 (24/12/2026)
+
+- **Limpar base (Configuração › Backup)** relê a pasta antes de gravar, como toda gravação do Gel. Nada é limpo, e a janela diz o motivo, quando:
+  - o arquivo foi apagado ou está com 0 byte: não é recriado; o botão leva a Pasta da rede, que já pergunta antes de criar;
+  - a base é de versão mais nova;
+  - outra estação gravou depois que a janela abriu: mostra o que mudou e pede LIMPAR de novo;
+  - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
+  - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
+- Backup do dia e configurações mantidas: como antes.
+- **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
+- **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
 
 ## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.215, Equipamentos 3.11.8 (24/12/2026)
 
