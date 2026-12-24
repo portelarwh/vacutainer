@@ -46,6 +46,7 @@ const so = process.argv[2], falhas = [];
         return { visivel: !!el && el.checkVisibility() && el.getBoundingClientRect().height > 0, texto: el ? el.innerText : '', pdf: ((/\((Leitura anterior(?:\\.|[^)\\])*)\)/.exec(pdf) || [, pdf.startsWith('sem PDF') ? pdf : ''])[1]).replace(/\\(.)/g, '$1') }; });   // o PDF escapa ( ) dentro do texto
       const avisoVisivel = async (arq, msg) => { const t = await tela(); assert.ok(t.visivel, msg + ': faixa da leitura anterior não está visível: ' + JSON.stringify(t));
         assert.match(t.texto, /Leitura anterior/); assert.ok(t.texto.includes(arq), msg + ': a faixa não diz o arquivo: ' + t.texto); assert.match(t.texto, /leitura das \d\d:\d\d de \d\d\/\d\d/, msg + ': sem a hora: ' + t.texto);
+        assert.equal(t.texto.split('(' + arq + ')').length - 1, 1, msg + ': o arquivo aparece mais de uma vez na faixa: ' + t.texto);
         assert.ok(t.pdf.includes('Leitura anterior') && t.pdf.includes(arq.slice(0, 12)), msg + ': o PDF não leva o aviso: ' + t.pdf.slice(0, 200)); };
       const semAviso = async msg => { const t = await tela(); assert.ok(!t.visivel && !t.texto, msg + ': a faixa ficou depois da leitura boa: ' + t.texto); assert.equal(t.pdf, '', msg + ': o PDF ainda leva o aviso'); };
       const KADM = { 'oee-vacutainer-base.json': 'oee', 'perdas-base.json': 'perdas', 'fifo-base.json': 'gel', 'paradas-base.json': 'paradas', 'equipamentos-base.json': 'equip', 'iniciativas-base.json': 'inic', 'linha360-base.json': 'linha' };
@@ -75,6 +76,26 @@ const so = process.argv[2], falhas = [];
         if (!m.semVelha) await caso(`${arq}: leitura antiga que falha depois da nova não apaga o que foi lido`, async () => {
           const r = await f.evaluate(async ([arq, ler, estado]) => { window.__R = { [arq]: { onde: 'texto', erro: 'NotAllowedError', n: 1, ms: 500 } }; const velha = eval(ler); await new Promise(r => setTimeout(r, 60)); await eval(ler); await velha.catch(() => {}); window.__R = {}; return eval(estado)[arq]; }, [arq, m.ler, estado]);
           assert.deepEqual(r, { tem: true, erro: '' }); });
+      }
+      if (id === 'oee') await caso('perdas-base.json de versão incompatível depois da falha: a faixa não fica (não é leitura anterior)', async () => {
+        await le({ 'perdas-base.json': { onde: 'texto', erro: 'NotReadableError', n: 1e6 } }); await avisoVisivel('perdas-base.json', 'falha');
+        const orig = await p.evaluate(async () => { const h = await window.fixtureDir.getFileHandle('perdas-base.json'), t = await (await h.getFile()).text(), d = JSON.parse(t); d.exports.exportsVersion = 99; const w = await h.createWritable(); await w.write(JSON.stringify(d)); await w.close(); return t; });
+        try { const r = await le({}); assert.equal(r.e['perdas-base.json'].tem, false); const t = await tela(); assert.ok(!t.texto.includes('perdas-base.json'), 'faixa falsa: ' + t.texto); }
+        finally { await p.evaluate(async t => { const w = await (await window.fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(t); await w.close(); }, orig); }
+        cheio(await le({}), 'de volta'); await semAviso('de volta'); });
+      if (id === 'perdas') {   // r3 (juiz): abrir e gravar, sem ler Iniciativas à mão; a ficha da ordem mostra o mesmo
+        const grava = R => f.evaluate(async R => { vacFicha._S.dados = {}; WAc.lidoEm = 0; WAc.x = null; window.__R = R; try { await commit('Teste r3', () => {}); } finally { window.__R = {}; } }, R);   // como recém-aberto: nada lido
+        const arquivo = async () => (await p.evaluate(() => __ler('perdas-base.json'))).exports.porOrdem;
+        const ficha = o => f.evaluate(async o => { vacFicha.abrir('ordem', o, { hist: false }); await vacFicha.carregar(); await new Promise(r => setTimeout(r, 50)); const t = (document.getElementById('vacFicha') || {}).innerText || ''; vacFicha.fechar({ hist: false }); return (/Ações abertas\s*([^\n]*)/.exec(t) || [])[1]; }, o);
+        await caso('abrir: Iniciativas é lida ao conectar', async () => { await f.waitForFunction(() => WAc.lidoEm > 0 && WAc.atual(), null, { timeout: 15000 }); });
+        await caso('abrir e gravar: ações abertas com número no arquivo e na ficha; com Iniciativas sem abrir, null e "—"', async () => {
+          await grava({}); let L = await arquivo(); assert.ok(L.length && L.every(o => typeof o.acoesAbertas === 'number'), 'gravar logo ao abrir: ' + JSON.stringify(L.map(o => o.acoesAbertas)));
+          const o = (L.find(x => x.acoesAbertas > 0) || L[0]); assert.ok(o.acoesAbertas > 0, 'a pasta fictícia tem ação aberta numa ordem');
+          assert.equal(await ficha(o.ordem), String(o.acoesAbertas), 'a ficha mostra o número do arquivo');
+          await grava({ 'iniciativas-base.json': { onde: 'texto', erro: 'NotReadableError', n: 1e6 } }); L = await arquivo();
+          assert.ok(L.every(o => o.acoesAbertas === null), 'Iniciativas sem abrir: ' + JSON.stringify(L.map(o => o.acoesAbertas)));
+          assert.equal(await ficha(o.ordem), '—', 'a ficha não mostra 0');
+          await grava({}); L = await arquivo(); assert.ok(L.every(o => typeof o.acoesAbertas === 'number'), 'de volta: ' + JSON.stringify(L.map(o => o.acoesAbertas))); });
       }
       if (id === 'perdas') await caso('ações abertas por ordem: sem Iniciativas lida agora, null; com ela, a contagem', async () => {
         const ac = R => f.evaluate(async R => { window.__R = R; try { await vacFicha.carregar(true); WAc.lidoEm = 0; await WAc.ler(); } finally { window.__R = {}; } const v = buildExports().porOrdem.map(o => o.acoesAbertas); return { n: v.length, nulos: v.filter(x => x === null).length, nums: v.filter(x => typeof x === 'number').length }; }, R);
