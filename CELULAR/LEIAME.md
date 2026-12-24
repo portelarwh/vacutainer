@@ -19,7 +19,7 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
-## Módulos por perfil (plataforma 3.2.181, Linha 2.47.0, 23/12/2026)
+## Módulos por perfil (plataforma 3.2.206, Linha 2.48.0, 23/12/2026)
 
 Cada celular mostra só os módulos do perfil de quem o usa.
 
@@ -41,11 +41,26 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 - Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo e não foi substituído. Se o código do perfil foi substituído, valem os módulos do código novo. Quem saiu do cadastro é perguntado de novo.
 - Rascunho do Checklist num perfil sem esse módulo (celular ADM): o menu avisa e o rascunho continua guardado.
 - Módulo escondido com turno ou atendimento não enviado: o menu avisa e ele continua nos pendentes. O aviso só diz que vai para o Drive quando o envio automático está ligado e o registro é dos últimos 7 dias; senão, use Dados e envio.
+- Turno, atendimento ou rotina **aberto** num módulo escondido: se é seu ou não tem dono, toque em **Abrir para concluir** no aviso do menu. O módulo abre só para terminar o que está aberto; não dá para começar outro. Se não tem dono, a tela diz de quem é, e só dá para ajustar o que já existe e concluir; nada novo entra nele. Atendimento que também não tem nome é só consulta até você tocar em **É meu, vou concluir**; se foi engano, desfaça antes de mudar qualquer coisa. Se é de outra pessoa, ela mesma se identifica em **Dados e envio › Trocar**. O Enviar, que deixa de fora o que está aberto, conta em separado o que é seu e o que é de outra pessoa e indica o mesmo caminho. Sem o cadastro do módulo no celular, receba-o antes em **Dados e envio › Atualizar cadastro ou dia**.
 - Perfil com um módulo só abre direto nele. Home volta ao menu.
 - **Operador II:** crie o perfil com um código que contenha `OPER` (ex.: `OPER2`). Sem isso, e sem "Produção" na área, a pessoa sai da lista principal da Operação e só aparece em "Não estou na lista".
 - O cadastro no celular leva ID, nome, turno e perfil das pessoas ativas, nunca e-mail ou senha. A página publicada não leva ninguém, e a lista não vai ao Drive. Quem repassa o cadastro (QR ou `.json`) repassa a lista junto.
 
 Regras e testes: docs/FUNCIONALIDADES.md › CEL-PERFIL.
+
+## Aviso para fechar os atendimentos do turno (plataforma 3.2.209, Linha 2.49.0, 23/12/2026)
+
+**Só aparece com o app aberto.** Com o app fechado, o aviso virá depois.
+
+1. Escolha o nome em **Quem usa este celular?**. O turno vem do cadastro da pessoa e o horário, das jornadas do cadastro. Sem isso, a lista diz o que falta.
+2. 30 min antes do fim do turno e 1 h depois, se houver algo aberto, aparece uma faixa com o que falta. **Ver lista** abre **Falta fechar**. A faixa de 1 h depois só sai até 30 min depois dessa hora: quem abrir o app mais tarde vê o card no Início da Manutenção, que continua. Em dia sem jornada do turno (hora extra no sábado), o card vem sem hora.
+3. Em cada item: **Completar**, **Retomar** ou **Abrir rotina**.
+4. Não dá para fechar agora? **Continua no próximo turno**, escolha o motivo e **Confirmar**. O item sai do aviso. **Desfazer** volta atrás. O atendimento não muda.
+5. Liderança: **Indicadores › Equipe › Ficou aberto no turno**. Vale até o último envio de cada celular.
+
+**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção, desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e salve. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem.
+
+Cada pessoa vê só o que é dela, pelo ID. O número "para fechar" do menu não mudou. Regras e testes: docs/FUNCIONALIDADES.md › AVISO-MAN.
 
 ## Mapa, token e acesso: guia rápido (Linha 2.30.2 · plataforma 3.2.97, 17/12/2026)
 

@@ -123,8 +123,9 @@ const ATS = [
     // ---------- P6 · ler código pela câmera ----------
     const { p: c, ctx: cc } = await novoCel({ vazio: true, camera: true });
     await c.click('#novo'); await c.waitForSelector('#troca'); await c.click('[data-troca="1"]'); await c.waitForSelector('[data-pler="0"]');
-    await c.click('[data-pler="0"]'); await c.waitForSelector('#leitor');
-    await c.waitForFunction(() => document.querySelector('#lV') && document.querySelector('#lV').videoWidth > 0, null, { timeout: 5000 }).catch(() => cc.clock.runFor(500));
+    // o leitor lê e fecha sozinho: com a máquina cheia, já pode ter fechado com o código no campo
+    await c.click('[data-pler="0"]'); await c.waitForFunction(() => document.querySelector('#leitor') || document.querySelector('[data-pf=cod]').value);
+    if (await c.locator('#leitor').count()) await c.waitForFunction(() => !document.querySelector('#leitor') || document.querySelector('#lV') && document.querySelector('#lV').videoWidth > 0, null, { timeout: 5000 }).catch(() => cc.clock.runFor(500));
     for (let k = 0; k < 10 && await c.locator('#leitor').count(); k++) await cc.clock.runFor(300);
     await c.waitForSelector('#leitor', { state: 'detached' });
     assert.equal(await c.inputValue('[data-pf=cod]'), 'SKF-6204-2RS', 'código lido preenche o campo, sem espaços das pontas'); assert.equal(await c.evaluate(() => AT[0].pecasT[0].cod), 'SKF-6204-2RS');
