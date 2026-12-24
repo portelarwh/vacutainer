@@ -39,7 +39,11 @@ Segue a nomenclatura atual (`Checklist/proposta-r<base>-<ID do ADM>-<n>.json`, `
 ```
 **Validação por expressão fechada** (ajuste a), antes de qualquer acesso ao Drive:
 - `id`: `^[0-9]{8}-[A-Za-z0-9]{1,20}-[0-9]{1,4}-[a-z0-9]{4}$`. Começa por número, sem `.`, `/` ou espaço.
-- `nome`: `proposta.json` ou `^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$` com a flag `u`, aplicada depois de `nome.normalize('NFC')` (rodada 1 da Task 7, 24/12/2026). É o formato de `vacCadProp.nomeFoto`, que mantém no código letras com acento, números, `.`, `_` e `-` (`limpaCod`). Começa por letra ou número, sem `..`, `/`, `\` ou espaço, até 100 caracteres antes de `_AAAAMMDD_nn`.
+- `nome`: `proposta.json` ou o padrão abaixo, com a flag `u`, aplicada depois de `nome.normalize('NFC')` (rodada 1 da Task 7, 24/12/2026). É o formato de `vacCadProp.nomeFoto`, que mantém no código letras com acento, números, `.`, `_` e `-` (`limpaCod`). Começa por letra ou número, sem `..`, `/`, `\` ou espaço, até 100 caracteres antes de `_AAAAMMDD_nn`.
+
+  ```text
+  ^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$
+  ```
   - **NFC:** o celular manda o nome em NFC (um nome que muda com `normalize('NFC')` é recusado no celular, antes de enviar). O receptor normaliza para NFC o `nome` do pedido, os nomes dos arquivos da pasta e os `mudancas.fotos[].nome` da proposta antes de comparar, e grava em NFC. Assim `MÁQ1_…` em NFC e em NFD é o mesmo arquivo.
   - **Na plataforma** (rodada 1): o receptor não mexe em `fotos[].eq`, e o cadastro guarda o código como foi digitado (contrato 2). Por isso a comparação é que vale em NFC, sem reescrever nada: `vacCadProp.valida` (nome da foto contra `limpaCod(eq)`), o código do equipamento no passo 1 (`CadPasso1.eq`, o pai) e no passo 2 (`CadProp.codigo`/`eqCad`, que devolvem o código com os bytes do cadastro) e o par foto e proposta em Importações › 07 (nome do arquivo em NFC). Teste `cad-nfc`.
   - **Código guardado em NFD** (rodada 2): na proposta o celular manda os códigos em NFC (`fotos[].eq`, `posicoes[].eq` e `novos[].pai`) e monta o nome da foto pelo `nomeFoto` com o código em NFC (`MÁQ1_…`, não `MA-Q1_…`, que vinha do `limpaCod` trocando o acento solto por `-`). O rascunho, o mapa recebido e o cadastro guardam o código como veio. O `valida` aceita o prefixo byte a byte (`limpaCod(eq)+'_'`, o que já foi gerado como `MA-Q1_`) ou em NFC. Teste `cad-nfc` (N5, proposta feita pelo bloco do celular).
