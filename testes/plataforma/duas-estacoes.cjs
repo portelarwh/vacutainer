@@ -23,7 +23,7 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
   // cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME). Nomes iguais = a mesma pessoa.
   const pessoas = [...new Set(nomes)], id = n => String(9099 - 10 * pessoas.indexOf(n)), eu = bases.cad.usuarios.find(u => u.codigo === '9099');
   for (const n of pessoas) if (id(n) !== '9099') bases.cad.usuarios.push({ ...eu, codigo: id(n), nome: 'Pessoa Fictícia ' + n }); eu.nome = 'Pessoa Fictícia ' + pessoas[0];
-  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), E = [];
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), E = []; await require('../ler-arquivo.cjs').instalar(ctx);   /* LEITOR-ARQUIVO */
   try {
     for (const [ix, nome] of nomes.entries()) {
       const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.addInitScript(isola, nome);
