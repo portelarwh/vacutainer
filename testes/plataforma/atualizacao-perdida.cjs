@@ -146,6 +146,31 @@ const TRAVA = nome => {
     // 13 · só a data mudou (a mesma base regravada): não é "mudou" (P2-1)
     await A.f.evaluate(() => { Store.S.confirmadas = []; }); const e13 = await tenta(A, 'toca', 'ap|A13', 'nota A13'); const t13 = await A.f.evaluate(() => window.__trava.toca); await A.f.evaluate(() => { window.__trava.modo = 'nada'; });
     caso(e13.noArquivo && e13.status === 'salvo' && !e13.dirty && t13 === 1, 'Produção · 13 a mesma base regravada (só a data nova): grava na primeira, sem "mudou"', JSON.stringify({ e13, t13 }));
+    /* TROCA-BASE (3.2.228) */
+    const notaNo = t => A.f.evaluate(async t => { const b = JSON.parse((await Store.S.backend.read()).text); return { nota: (b.reportNotes || []).some(n => !n.deleted && n.text === t), baseId: b.baseId }; }, t);
+    const assenta = () => A.f.waitForFunction(() => !Store.S.saving, null, { timeout: 30000 }).catch(() => { });
+    // 14 · outra base na pasta (outro baseId, a mesma versão): a pendência não entra nela; a faixa aparece; a original volta e grava
+    { const orig = await texto(), o = JSON.parse(orig); o.baseId = 'outra-base-id'; await volta(JSON.stringify(o));
+      const e14 = await tenta(A, 'nada', 'ap|A14', 'nota A14'), fx14 = await A.f.evaluate(() => { const el = document.getElementById('prodTrocada'); return el ? [...el.querySelectorAll('button')].map(b => b.textContent) : null; });
+      await A.f.evaluate(() => Store.checkExternal && Store.checkExternal()).catch(() => { }); await assenta(); const e14b = await notaNo('nota A14');
+      await volta(orig); await A.f.evaluate(() => Store.flush().catch(() => { })); await assenta();
+      const f14 = await notaNo('nota A14'), s14 = await A.f.evaluate(() => ({ status: Store.S.status, dirty: Store.S.dirty, faixa: !!document.getElementById('prodTrocada') }));
+      caso(!e14.noArquivo && e14.status === 'erro' && /Produção em 00\. Bases é outra/.test(e14.msg) && e14.dirty && e14.pend && JSON.stringify(fx14) === JSON.stringify(['Gravar na base que está agora na pasta', 'Baixar a alteração e ler a base atual']) && !e14b.nota
+        && f14.nota && f14.baseId !== 'outra-base-id' && !s14.dirty && s14.status === 'salvo' && !s14.faixa,
+        'Produção · 14 outra base na pasta (outro baseId, a mesma versão): nada gravado nela, nem na releitura; faixa com as saídas; a original volta e grava', JSON.stringify({ e14, fx14, e14b, f14, s14 })); }
+    // 15 · trocada de novo; a pessoa confirma "Gravar na base que está agora na pasta": grava nela
+    { const orig = await texto(), o = JSON.parse(orig); o.baseId = 'outra-base-15'; await volta(JSON.stringify(o));
+      const e15 = await tenta(A, 'nada', 'ap|A15', 'nota A15'); await A.f.evaluate(async () => { if (!Store.trocaInfo) return; const i = await Store.trocaInfo(); await Store.trocaGravar(i.baseId); }); await assenta();
+      const f15 = await notaNo('nota A15'), s15 = await A.f.evaluate(() => ({ status: Store.S.status, dirty: Store.S.dirty }));
+      caso(!e15.noArquivo && e15.status === 'erro' && f15.nota && f15.baseId === 'outra-base-15' && !s15.dirty && s15.status === 'salvo', 'Produção · 15 a pessoa confirma: grava na base que está agora na pasta', JSON.stringify({ e15, f15, s15 }));
+      await volta(orig); await A.f.evaluate(() => Store.resolveReload()); }
+    // 16 · Importar a base JSON com outro baseId grava (não é base trocada) e continua depois de reabrir
+    { const o = JSON.parse(await texto()); o.baseId = 'importada-16';
+      const e16 = await A.f.evaluate(async t => { try { await Store.replaceWithImported(t, 'teste TROCA-BASE'); return ''; } catch (e) { return e.message; } }, JSON.stringify(o)); await assenta();
+      const f16 = await A.f.evaluate(async () => { const b = JSON.parse((await Store.S.backend.read()).text); return { baseId: b.baseId, dirty: Store.S.dirty, status: Store.S.status }; });
+      await A.f.evaluate(async () => { await Store.connect(Store.S.backend, { ask: false }); }); await assenta();
+      const e16b = await tenta(A, 'nada', 'ap|A16', 'nota A16');
+      caso(!e16 && f16.baseId === 'importada-16' && !f16.dirty && f16.status === 'salvo' && e16b.noArquivo && e16b.status === 'salvo', 'Produção · 16 Importar a base JSON com outro baseId grava, e depois de reabrir a gravação seguinte também', JSON.stringify({ e16, f16, e16b })); }
   });
 
   /* ---------- Paradas, Equipamentos, Iniciativas, Linha 360° ---------- */
