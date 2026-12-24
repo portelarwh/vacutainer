@@ -52,7 +52,9 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
       const confere = po.every(x => Math.abs(x.minutos - Math.round(esperado[x.ordem] * 10) / 10) < 0.05) && po.length === Object.keys(esperado).length;
       // leitura do OEE com exports de versão desconhecida
       const S0 = { dir: Store.dir, perm: Store.perm, test: Store.test, rj: Store.readJSON };
-      Store.dir = {}; Store.perm = true; Store.test = false; Store.readJSON = async n => n === 'oee-vacutainer-base.json' ? { obj: { exports: { exportsVersion: 2, porDia: [{ dia: 'x' }] } } } : null;
+      const t2 = JSON.stringify({ exports: { exportsVersion: 2, porDia: [{ dia: 'x' }] } });   // como uma pasta de verdade: o arquivo tem nome, tamanho e data
+      Store.dir = { getFileHandle: async n => { if (n !== 'oee-vacutainer-base.json') { const e = new Error('não existe'); e.name = 'NotFoundError'; throw e; } return { getFile: async () => ({ name: n, lastModified: 42, size: t2.length, text: async () => t2 }) }; } };
+      Store.perm = true; Store.test = false; Store.readJSON = async n => n === 'oee-vacutainer-base.json' ? { obj: JSON.parse(t2) } : null;
       try { await Ext.load(); } catch (e) { } const oee = Ext.oee, err = Ext.oeeErr; Object.assign(Store, { dir: S0.dir, perm: S0.perm, test: S0.test, readJSON: S0.rj });
       return { n: po.length, ex1: ex.exportsVersion, confere, campos: po[0] && Object.keys(po[0]), oee, err };
     });
@@ -73,7 +75,7 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
     const p = await nova('Perdas-Ordem.html', 'enterTest()');
     const r = await p.evaluate(async () => {
       const S0 = { mode: ST.mode, dir: ST.dir }; const arq = {};
-      ST.mode = 'pasta'; ST.dir = { getFileHandle: async n => { if (!arq[n]) { const e = new Error('não existe'); e.name = 'NotFoundError'; throw e; } return { getFile: async () => ({ lastModified: Date.now() + Math.random(), text: async () => arq[n] }) }; } };
+      ST.mode = 'pasta'; ST.dir = { getFileHandle: async n => { if (!arq[n]) { const e = new Error('não existe'); e.name = 'NotFoundError'; throw e; } return { getFile: async () => ({ lastModified: Date.now() + Math.random(), size: arq[n].length, text: async () => arq[n] }) }; } };
       // F07: a mesma ordem em duas competências; o tipo do COOIS só na mais antiga, depois só na mais nova
       arq['ordens-base.json'] = JSON.stringify({ exports: { exportsVersion: 1, porOrdem: [
         { ordem: '000930000001', competencia: '2026-08', coois: { tipo: 'ZPRW' }, saldos: [{ um: 'UN' }], materiais: ['A'] },
