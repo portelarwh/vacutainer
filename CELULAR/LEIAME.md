@@ -56,7 +56,7 @@ Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. N
 - "Falta espaço no celular para terminar a devolução…": a proposta voltou ao rascunho pela metade. Libere espaço e abra o Cadastro de novo; Enviar e Baixar tentam terminar antes e, se não der, esperam (nada se repete).
 - "A devolução da proposta … não cabe no rascunho…": toque em Desfazer até caber, ou em Descartar a proposta. "O mapa recebido não traz mais a proposta…": leia o mapa mais novo ou descarte a proposta.
 - "A devolução terminou e mudou o rascunho; confira a lista e envie de novo.": o Enviar terminou uma devolução que estava pela metade; confira a lista e toque de novo.
-- "A proposta … não voltou ao rascunho: N1 (…) dela não é o N1 (…) da proposta …": são equipamentos diferentes com o mesmo número; nada se perdeu. Descarte uma das propostas para ela voltar.
+- "A proposta … não voltou ao rascunho: N1 (…) dela não é o N1 (…) da proposta …": são equipamentos diferentes com o mesmo número; nada se perdeu. O aviso tem um botão para cada saída: Descartar a outra proposta (ou desfazer o N1 do rascunho) e a que espera volta na hora; ou Descartar a proposta que espera. A proposta descartada sai do celular, com as fotos, e não volta.
 - "A proposta pode já ter chegado ao Drive…": a resposta do envio se perdeu. Toque em Enviar ao Drive de novo (ou em Baixar ou compartilhar) para terminar. Até lá o rascunho e o Editar do mapa ficam parados.
 - Memória cheia logo depois de enviar: a proposta foi; as mudanças feitas depois dela ficam guardadas à parte no celular e saem da tela.
 

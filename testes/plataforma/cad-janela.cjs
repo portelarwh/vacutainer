@@ -88,9 +88,12 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
       if (!e) return { erro: 'sem o texto' }; const r = e.getBoundingClientRect(); return { dentroLista: !!(l && l.contains(e)), top: r.top, bot: r.bottom, dTop: d.top, dBot: d.bottom }; });
     assert.ok(!nota.erro && !nota.dentroLista && nota.top >= nota.dTop - 1 && nota.bot <= nota.dBot + 1, 'o texto "O resto entra" se lê sem rolar a lista ' + JSON.stringify(nota));
     /* rola a janela com a roda do mouse, como quem usa: até o fim para a última linha, até o começo para a primeira */
+    /* juiz 5: para só no fim de verdade (com a máquina carregada a roda demora a aplicar); depois de cada passo, espera o scrollTop mudar ou o fim */
     const roda = async dy => { const b = await f.locator('#cdCaixa .l3-mapamod').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + 60);   /* boundingBox já é da janela do navegador */
-      for (let k = 0; k < 80; k++) { const t0 = await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop); await p.mouse.wheel(0, dy); await f.waitForTimeout(30);
-        if (await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop) === t0) break; } };
+      const fim = () => f.evaluate(d => { const e = document.querySelector('#cdCaixa .l3-mapamod'); return d > 0 ? e.scrollTop + e.clientHeight >= e.scrollHeight - 1 : e.scrollTop <= 0; }, dy);
+      for (let k = 0; k < 200 && !(await fim()); k++) { const t0 = await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop); await p.mouse.wheel(0, dy);
+        await f.waitForFunction(([t0, d]) => { const e = document.querySelector('#cdCaixa .l3-mapamod'); return e.scrollTop !== t0 || (d > 0 ? e.scrollTop + e.clientHeight >= e.scrollHeight - 1 : e.scrollTop <= 0); }, [t0, dy], { timeout: 5000 }).catch(() => {}); }
+      assert.ok(await fim(), 'a roda do mouse chegou ao ' + (dy > 0 ? 'fim' : 'começo') + ' da janela'); };
     for (const i of [n - 1, 0]) { const lin = f.locator(`#cdLinhas tr[data-cdl="novo:${i}"]`); await roda(i ? 400 : -400);
       const v = await lin.evaluate(e => { const r = e.getBoundingClientRect(), a = document.querySelector('#cdCaixa .l3-acoes').getBoundingClientRect(), d = document.querySelector('#cdCaixa .l3-mapamod').getBoundingClientRect(); return { top: r.top, bot: r.bottom, rodTop: a.top, janTop: d.top }; });
       assert.ok(v.top >= v.janTop - 1 && v.bot <= v.rodTop + 1, 'a linha ' + (i + 1) + ' aparece acima do rodapé ' + JSON.stringify(v)); }
@@ -101,8 +104,9 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   // JA4) juiz 3: o QR do mapa e o dos modelos cabem inteiros na tela, sem rolar
   for (const [w, h] of [[1366, 768], [1440, 900]]) {
     await p.setViewportSize({ width: w, height: h });
-    for (const [abre, qr, fecha] of [['MapaEnv', '#mapaQr', '#mapaFecha'], ['ModelosEnv', '#modelosQr', '#modelosFecha']]) {
-      await f.evaluate(a => window[a] ? window[a].abrir() : eval(a).abrir(), abre); await f.waitForSelector(qr + ' svg'); await p.evaluate(() => scrollTo(0, 0)); await f.waitForTimeout(150);
+    for (const [abre, qr, fecha, pausa] of [['MapaEnv', '#mapaQr', '#mapaFecha', '#mapaPausa'], ['ModelosEnv', '#modelosQr', '#modelosFecha', '#modelosPausa']]) {
+      await f.evaluate(a => window[a] ? window[a].abrir() : eval(a).abrir(), abre); await f.waitForSelector(qr + ' svg'); await p.evaluate(() => scrollTo(0, 0));
+      await f.evaluate(s => document.querySelector(s).click(), pausa); await f.waitForTimeout(150);   /* juiz 5: o QR parado antes de medir (sem rolar até o botão) */
       const fr = await (await f.frameElement()).boundingBox(), q = await f.locator(qr + ' svg').boundingBox();
       const topo = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vac-topo-fixo')) || (document.querySelector('.topbar') || { offsetHeight: 0 }).offsetHeight);
       const caixa = { top: q.y, bot: q.y + q.height, esq: q.x, dir: q.x + q.width }, rot = `${abre} ${w}×${h}`;
@@ -141,13 +145,13 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
         /* para na parte n (com a máquina carregada a troca pode cair entre a espera e o clique: confere e tenta de novo) */
         const paraEm = async n => { for (let t = 0; t < 20; t++) { await f.waitForFunction(([st, x]) => document.querySelector(st).textContent === x, [st, `Parte ${n} de ${partes.length}`], { timeout: 60000 });
           await clica(pausa); await f.waitForTimeout(150); if (await f.locator(st).textContent() === `Parte ${n} de ${partes.length}`) return; await clica(pausa); } throw Error('não parou na parte ' + n); };
+        await paraEm(1);   /* juiz 5: o QR parado na parte 1 antes de medir (o clique do Pausar já confere o botão no ponto) */
         /* a janela não rola de lado; o QR inteiro dentro da tela; Pausar, Baixar arquivo e Fechar à vista e clicáveis, tudo sem rolar */
         const larg = await f.evaluate(() => { const d = document.querySelector('.l3-mapaenv .l3-mapamod'); return { sw: d.scrollWidth, cw: d.clientWidth, w: d.getBoundingClientRect().width }; });
         assert.ok(larg.sw <= larg.cw, rot + ': a janela não rola de lado ' + JSON.stringify(larg));
         const box = await f.locator(qr + ' svg').boundingBox();
         assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 0.5 && box.y + box.height <= h + 0.5, rot + ': o QR inteiro dentro da tela ' + JSON.stringify(box));
         for (const b of [pausa, arq, fecha]) { const q = await noPonto(b); assert.ok(q.ok, rot + ': o botão aparece na tela e recebe o clique ' + JSON.stringify(q)); }
-        await paraEm(1);
         const mod = await f.evaluate(t => { const q = window.qrcode(0, 'M'); q.addData(t, 'Byte'); q.make(); return q.getModuleCount(); }, partes[0]);
         /* pixels por módulo = largura do SVG na tela × 6 / largura do viewBox (cellSize 6; a margem do SVG, se houver, fica de fora da conta) */
         const vb = await f.locator(qr + ' svg').evaluate(e => +String(e.getAttribute('viewBox')).trim().split(/[\s,]+/)[2]), ppm = box.width * 6 / vb;

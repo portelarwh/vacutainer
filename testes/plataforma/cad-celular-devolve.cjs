@@ -8,7 +8,7 @@
 //  D3 (juiz 3) memória cheia ao registrar as fotos fora e o aviso da devolução: as enviadas ficam com as fotos; com espaço, o próximo abrir conclui, com aviso,
 //     Baixar e Apagar;
 //  D4 (juiz 3) pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados até trocar o pai;
-//  D8 a D11 (juiz 5): desfeito antes do envio, motivos do limite e do mapa, o mesmo N<k> em outra enviada, envio e devolução juntos;
+//  D8 a D12, D8b, D10b (juiz 5): desfeito antes do envio, motivos do limite e do mapa, o mesmo N<k> em outra enviada, envio e devolução juntos;
 //  D5, D5a, D5b (juiz 4) devolução pela metade: Enviar e Baixar terminam antes ou recusam por falta de espaço; nada volta repetido, nem com a nova já enviada;
 //  D6 (juiz 4) o aviso das fotos fora não mostra foto que não está no celular; D7 (juiz 4) abrir sem espaço não acumula cópias de fotos;
 //  D2c (juiz 4) o equipamento de cima escolhido, sem foco, fica quando a outra aba muda o rascunho.
@@ -320,6 +320,44 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       const L = await env(B), r = await rasc(B); assert.equal(L.length, 1); assert.equal(L[0].fim, 'drive'); assert.deepEqual(L[0].prop.mudancas.novos, [], 'o Drive recebeu a proposta de antes');
       assert.deepEqual(r.mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'N1 e N2 no rascunho novo, uma vez'); assert.equal((await chaves(B)).filter(x => x.startsWith(r.id + '/')).length, 2);
       await ctx.close(); ok('D11b envio ao Drive em andamento numa aba e devolução na outra: a devolução espera; nada se perde nem repete'); }
+
+    // D8b · juiz 5 (ajuste b): memória ainda cheia depois de desfazer algo: o primeiro toque já diz "Falta espaço…", não "A devolução terminou"
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-23-dv23', EX = enviada(X, 2, 2);
+      await semeia(p, EX); await mapa(p, comFora('mj21', { [X]: ['N1'] })); await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.voltou$')); await reabre(p); await inicio(p);
+      assert.deepEqual((await env(p)).map(x => x.id), [X], 'pela metade'); await p.click('#cadDesfazer');
+      await p.click('#cadBaixar'); await status(p, /Falta espaço no celular para terminar a devolução/);
+      assert.doesNotMatch(await p.locator('#cadEnvSt').innerText(), /terminou/); assert.equal(await p.evaluate(() => window.__share.length), 0); assert.deepEqual((await env(p)).map(x => x.id), [X]);
+      await ctx.close(); ok('D8b memória cheia depois de desfazer: o primeiro toque diz que falta espaço e nada sai'); }
+
+    // D10b · juiz 5 (ajustes c e d): no aviso do conflito, cada saída com a sua frase e o seu botão; descartar a outra proposta já devolve, sem reabrir
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-24-dv24', Y = '20261223-7001-25-dv25', EX = enviada(X, 2, 2), EY = enviada(Y, 1, 0);
+      EY.prop.mudancas.novos[0] = { prov: 'N1', nome: 'Outro equipamento fictício', pai: 'EQ01' }; EY.prop.mudancas.posicoes = [];
+      await semeia(p, EX); await semeia(p, EY); await mapa(p, comFora('mj22', { [X]: ['N1'] })); await reabre(p); await inicio(p);
+      const c = p.locator(`[data-conflito="${X}"]`), t = await c.innerText();
+      assert.match(t, new RegExp(`Para ela voltar, descarte a proposta ${Y}: ${Y} sai deste celular, com as fotos, e não volta\\.`));
+      assert.match(t, new RegExp(`Ou descarte a proposta ${X}: ${X} sai deste celular, com as fotos, e não volta\\.`));
+      assert.equal(await c.locator(`[data-cdesc="${Y}"]`).count(), 1); assert.equal(await c.locator(`[data-cdesc="${X}"]`).count(), 1);
+      await c.locator(`[data-cdesc="${Y}"]`).click(); await p.locator('[data-conflito]').waitFor({ state: 'detached', timeout: 8000 });
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').length === 0, null, { timeout: 8000 });
+      assert.deepEqual((await rasc(p)).mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'X voltou sem reabrir');
+      await ctx.close(); ok('D10b o aviso do conflito separa as saídas (descartar Y ou X, que não voltam), com botões; descartar a outra devolve na hora'); }
+
+    // D12 · juiz 5 (ajuste a): sem Web Locks, a devolução não mexe no rascunho enquanto um envio está marcado; termina quando o envio acaba
+    { const ctx = await contexto(); await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }));
+      const A = await aba(ctx), X = '20261223-7001-26-dv26', EX = enviada(X, 2, 2);
+      assert.equal(await A.evaluate(() => navigator.locks), undefined, 'sem Web Locks');
+      await semeia(A, EX); await A.evaluate(() => window.VAC_CAD_RASC.pino('EQ11', 82, 62)); await inicio(A);
+      await A.evaluate(() => { window.VAC_LINHA_CAD.compartilhar = L => new Promise(r => { window.__solta = () => { window.__share.push(L.map(x => x.name)); r('Compartilhado'); }; }); });
+      await A.click('#cadBaixar'); await A.waitForFunction(() => typeof window.__solta === 'function', null, { timeout: 8000 });
+      await mapa(A, comFora('mj23', { [X]: ['N1'] }));
+      const B = await ctx.newPage(); B.on('pageerror', e => erros.push(e.message)); B.on('dialog', d => d.accept()); await B.goto(base); await B.locator('#cadCab').waitFor({ timeout: 8000 }); await B.evaluate(() => window.VAC_CAD_RASC.pronto); await B.waitForTimeout(300);
+      assert.deepEqual((await env(B)).map(x => x.id), [X], 'durante o envio, a devolução espera'); const r0 = await rasc(B); assert.deepEqual(r0.mudancas.novos, [], 'o rascunho do envio não muda');
+      assert.equal(r0.mudancas.posicoes.length, 1);
+      await A.evaluate(() => window.__solta()); await A.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 });
+      await B.waitForFunction(X => !JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').some(x => x.id === X), X, { timeout: 8000 });
+      const L = await env(B), r = await rasc(B); assert.equal(L.length, 1); assert.deepEqual(L[0].prop.mudancas.novos, [], 'o envio levou a proposta de antes');
+      assert.deepEqual(r.mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'N1 e N2 no rascunho novo, uma vez'); assert.equal((await chaves(B)).filter(x => x.startsWith(r.id + '/')).length, 2);
+      await ctx.close(); ok('D12 sem Web Locks: durante o envio marcado, a devolução não mexe no rascunho; quando o envio termina, ela volta, sem perder nem repetir'); }
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'nenhum pedido externo');
   } finally { if (browser) await browser.close(); srv.close(); }
