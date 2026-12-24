@@ -45905,7 +45905,9 @@ function cilTurnoVale(doc,v,id,sit,conf){const st=sit==='divergente'?v.temNok?'n
 function cilTurnoRuim(d,R){const ob=x=>!!x&amp;&amp;typeof x==='object'&amp;&amp;!Array.isArray(x);if(!ob(d)||d.a!=='linha-checklist')return'O arquivo não é um checklist do celular';if(+d.v!==1||+d.regras>R.VERSAO)return'Checklist feito numa versão mais nova do app: atualize a plataforma';
  if(!cilCelCod(d.id,40)||d.id.length<3)return'Checklist sem código válido';if(!cilCelData(String(d.dia||'')))return'Dia do turno inválido';if((R.aplicar(d,null,{}).resultado||{}).campo)return'Checklist incompleto ou com estrutura inválida';
  if(!d.lista.length&amp;&amp;!d.avulsas.length)return'Checklist sem perguntas';if(['lista','cl','avulsas'].some(k=>d[k].length>400))return'Checklist com perguntas demais (até 400)';
- const L=d.lista.find(i=>!cilCelCod(i.id,40)||typeof i.o!=='string'||!i.o.trim());if(L||cilListaRuim(d.lista))return'Atividade do checklist inválida (código, categoria ou nível)';if(d.cl.some(c=>!cilCelCod(c.id,40)))return'Parâmetro de Center Line inválido';
+ if(d.lista.some(i=>!cilCelCod(i.id,40)))return'Atividade do checklist sem código válido';const L=d.lista.find(i=>typeof i.o!=='string'||!i.o.trim()||![1,2,3].includes(+i.nivel));if(L)return`Atividade ${L.id} inválida (texto ou nível)`;
+ /* categoria que não existe aqui: recusa o arquivo todo. Tirar só a atividade sumiria com a resposta dela, mudaria os totais e, por ter a mesma rev, a segunda importação diria "Já está" */
+ const sc=d.lista.find(i=>cilOrd()[i.cat]==null);if(sc)return`Atividade ${sc.id}: a categoria "${cilCelTxt(String(sc.cat??''),20)}" não existe nesta plataforma. Aprove a proposta de modelos e importe de novo`;if(cilListaRuim(d.lista))return'Atividade do checklist inválida';if(d.cl.some(c=>!cilCelCod(c.id,40)))return'Parâmetro de Center Line inválido';
  if(d.avulsas.some(a=>!cilCelCod(a.id)||typeof a.texto!=='string'||!['oknok','numero','texto','foto'].includes(a.tipo)))return'Pergunta avulsa inválida';const K=[...d.lista.map(i=>i.id),...d.cl.map(c=>'cl|'+c.id),...d.avulsas.map(a=>a.id)];if(new Set(K).size<K.length)return'Checklist com pergunta repetida';
  const quem=x=>typeof x.porId==='string'&amp;&amp;!!x.porId.trim()&amp;&amp;x.porId.length<=40,hora=x=>[x.em,x.recebidoEm].every(t=>t==null||t===''||typeof t==='string'&amp;&amp;!isNaN(Date.parse(t)))&amp;&amp;!!(x.em||x.recebidoEm);
  for(const k of['respostas','resolvidas','atrasadas'])if(d[k].some(x=>!quem(x)||!hora(x)||!Number.isInteger(x.r)||typeof x.item!=='string'||!['ok','nok','na'].includes(x.v)))return'Resposta inválida no checklist (pessoa, hora ou avaliação)';
@@ -45942,7 +45944,7 @@ function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avis
  if(dif.length)avisos.push(`Respostas diferentes sem decisão: ${dif.slice(0,6).map(id=>`${id} (${V[id].respostas.map(r=>`${r.v.toUpperCase()} por ${r.porId}`).join(', ')})`).join('; ')}${dif.length>6?` e mais ${dif.length-6}`:''}.`);if(pend.length)avisos.push(`Falta conferir: ${cilCelLista(pend)}.`);
  const nc=cilForaConta(e);if(nc.length)avisos.push(`${nc.length} NOK fora das contas da limpeza: ${cilCelLista(nc)}.`);if(ref&amp;&amp;doc.dia>cilSomaDia(ref,7))avisos.push(`O dia do turno, ${cilData(doc.dia)}, está mais de 7 dias no futuro.`);if(longe&amp;&amp;doc.status!=='concluido')avisos.push(`${longe} resposta${longe===1?'':'s'} com data longe do dia do turno: confira início e fim.`);
  const fora=[...new Set([...K.flatMap(autores),...conf.map(x=>x[1].porId),...doc.resolvidas.map(x=>x.porId),e.concluidaPorId].filter(cilForaCad))],fotos=doc.respostas.some(r=>Array.isArray(r.foto)&amp;&amp;r.foto.length),bf=Array.isArray(doc.baseFora)?doc.baseFora.filter(x=>cilCelCod(x)):[],rl=new Set(S.relogio.map(x=>x.aparelho)).size;
- if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
+ if(fora.length)avisos.push(`Fora do cadastro: ${cilCelLista(fora)}.`);const ci=new Set(cilItens(null,true).map(i=>i.id)),cc=new Set(cilCL(null,true).map(c=>c.id)),fc=[...lista.filter(i=>!ci.has(i.id)).map(i=>i.id),...centerline.filter(c=>!cc.has(c.id)).map(c=>'Center Line '+c.id)];if(fc.length)avisos.push(`Fora do catálogo desta plataforma: ${cilCelLista(fc)}.`);if(e.turno&amp;&amp;!turnos().some(t=>t.codigo===e.turno))avisos.push(`O turno ${e.turno} não está no cadastro.`);if(bf.length)avisos.push(`Sem ${cilCelLista(bf)}: fora do catálogo quando o checklist foi enviado.`);if(rl)avisos.push(`${rl===1?'Um celular estava':rl+' celulares estavam'} com o relógio errado em mais de 10 minutos: confira início e fim.`);
  if(e.atrasadas.length)avisos.push(`${e.atrasadas.length} resposta${e.atrasadas.length===1?' chegou':'s chegaram'} depois e não ${e.atrasadas.length===1?'muda':'mudam'} o resultado.`);if(fotos)avisos.push(`Foto no Drive, pasta Checklist/turno/${doc.id}.`);
  e.avisosCelular=avisos.map(a=>a.slice(0,400)).slice(0,20);
  /* totais, verificado (true, false ou 'parcial') e verif (verificadoPor): os das regras, sem ajuste aqui. verif null = a verificação independente (GMP-05) não faz parte do checklist */
@@ -72544,8 +72546,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.0",
-      "sha256": "7099f70cfe2b0dce5f198ba2e3ecb532e3ef7ce5e50c23e22d916016876da2ef",
-      "bytes": 1722758
+      "sha256": "9b2e37bff8031d06c252c18692901aaf9bd436064657439d3eff3e4238078dd6",
+      "bytes": 1723585
     },
     {
       "id": "projetos",
@@ -72565,7 +72567,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5aadc1135b71909ac987999013930f3e8805264b439735dce6bc021cbe56caeb",
+  "enginesSha256": "0bb307429bbb699ed7a8aa55ab493dec949e1123897cfb64d0691dbab0160603",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

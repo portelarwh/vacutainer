@@ -66,6 +66,15 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       const r = await conv(d); assert.ok(r.erro && !r.e, nome + ' devia ser recusado: ' + JSON.stringify(r).slice(0, 200)); assert.ok(r.erro.length < 160 && !/undefined|Cannot|TypeError/.test(r.erro), nome + ': ' + r.erro); }
     { const x = await ok(mexe(d => { d.nome = 'N'.repeat(500); d.respostas.forEach(r => { r.obs = 'o'.repeat(5000); r.valor = { a: 1 }; }); d.lista[0].como = 'c'.repeat(9000); d.turno = 'T'.repeat(500); })); assert.ok(x.e.nome.length <= 60 && x.e.turno.length <= 20 && x.e.lista[0].como.length <= 600); for (const y of Object.values(x.e.itens)) assert.ok((y.obs || '').length <= 300 && y.valor === undefined); }
 
+    // código que o catálogo daqui não tem: entra e conta igual, com aviso na prévia e guardado na execução
+    { const troca = (d, de, para) => JSON.parse(JSON.stringify(d).replaceAll('"' + de + '"', '"' + para + '"')), z = await ok(troca(d1, 'MET-02', 'ZZZ-99')); assert.ok(z.avisos.includes('Fora do catálogo desta plataforma: ZZZ-99.'), JSON.stringify(z.avisos)); assert.deepEqual(z.e.avisosCelular, z.avisos);
+      assert.deepEqual([z.totais, z.e.status, z.e.cheio, z.e.itens['ZZZ-99'].v], [r1.totais, 'concluida', 0, 'ok'], 'conta igual; sem o MET-02 o nível não é cheio'); assert.ok(!r1.avisos.some(a => /catálogo/.test(a)));
+      const c = d1.cl[0].id, y = await ok(troca(troca(d1, 'cl|' + c, 'cl|CL-ZZ'), c, 'CL-ZZ')); assert.ok(y.avisos.includes('Fora do catálogo desta plataforma: Center Line CL-ZZ.'), JSON.stringify(y.avisos));
+      // categoria que não existe aqui: recusa o arquivo e diz qual atividade (tirar só o item mudaria as contas e a segunda importação diria "Já está")
+      const k = d1.lista.findIndex(i => i.id === 'MET-02'), r = await conv(mexe(d => { d.lista[k].cat = 'XXX'; })); assert.ok(!r.e); assert.match(r.erro, /MET-02/); assert.match(r.erro, /categoria "XXX"/); assert.ok(r.erro.length < 160);
+      assert.match((await conv(mexe(d => { d.lista[k].nivel = 7; }))).erro, /MET-02/); }
+    for (const id of ['...', '.ab', '-ab', '_ab']) assert.equal((await conv(mexe(d => { d.id = id; }))).erro, 'Checklist sem código válido', id);
+
     // 7) versões
     { const cmp = await f.evaluate(({ d1 }) => { const n = cilDeTurno(d1).e, base = cilTurnoJunta(null, n), nv = { ...clone(n), origemRev: n.origemRev + 1 }, vl = { ...clone(n), origemRev: n.origemRev - 1 }, ed = clone(base); ed.itens['MET-02'].obs = 'Mudado aqui'; const re = { ...clone(base), status: 'aberta' }, so = clone(base); so.origemRev = 0;
       return { nova: cilTurnoCompara(null, n), igual: cilTurnoCompara(base, n), mais: cilTurnoCompara(base, nv), velha: cilTurnoCompara(base, vl), editada: cilTurnoCompara(ed, nv), igualEd: cilTurnoCompara(ed, n), reaberta: cilTurnoCompara(re, nv), outra: cilTurnoCompara({ id: n.id, nivel: 1, itens: {} }, nv) }; }, { d1 });
