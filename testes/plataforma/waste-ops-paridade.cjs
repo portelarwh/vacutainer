@@ -10,7 +10,7 @@ function normaliza(d) {
   const ids = new Map(), id = s => { if (!ids.has(s)) ids.set(s, 'I' + (ids.size + 1)); return ids.get(s); };
   const ehId = s => /^[0-9a-z]{12,14}$/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s), ehHora = s => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(s);
   const anda = v => { if (typeof v === 'string') return ehHora(v) ? 'T' : ehId(v) ? id(v) : v.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d[:\d.]*Z?/g, 'T');
-    if (Array.isArray(v)) return v.map(anda); if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[ehId(k) ? id(k) : k] = anda(v[k]); return o; } return v; };
+    if (Array.isArray(v)) return v.map(anda); if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[ehId(k) ? id(k) : k] = k === 'appVersion' ? 'V' : anda(v[k]); return o; } return v; };   // a versão do Waste muda a cada entrega; não é comportamento
   return JSON.stringify(anda(d));
 }
 (async () => {
