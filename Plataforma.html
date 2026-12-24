@@ -8916,6 +8916,20 @@ const Sumiu={L:[],
    <ul style="margin:6px 0;max-height:170px;overflow:auto">${I.map(i=>`<li>${i.ac?'<b>Acesso</b> · ':''}${esc(i.t)} <span class="small muted">· ${esc(i.onde)} · ${esc(i.por||'?')} em ${fmtDT(i.em)}</span></li>`).join('')}${n>I.length?`<li class="muted">e mais ${n-I.length}</li>`:''}</ul><button class="b sm" id="sumiuOk">Entendi</button>`;
   $('#sumiuOk').onclick=()=>this.ok(ids)}};
 /* caixas do quadro "No celular" do perfil, com o nome da tela (ficha e janela de conflito) */
+/* CEL-CONFLITO-BLOCO (24/12/2026) · parametros.celular (Apps de celular) campo a campo, para o mesmo quadro de escolha. "Quem recebe" é um campo só: sem ele valem os padrões, e juntar
+   metade das listas mudaria quem recebe. Vazio = padrão (campo ausente). Campo que esta versão não conhece aparece com o nome gravado */
+const CelBloco={
+ folhas(v,p=[],o=new Map()){for(const[k,x]of Object.entries(v||{})){const c=[...p,k];if(x&amp;&amp;typeof x==='object'&amp;&amp;!Array.isArray(x)&amp;&amp;k!=='para')this.folhas(x,c,o);else if(x!=null&amp;&amp;x!=='')o.set(c.join('.'),{p:c,v:x})}return o},
+ rot(p){const F={on:'aviso ligado',antes:'antes do fim do turno',depois:'depois do fim do turno',antesMin:'minutos antes',depoisMin:'minutos depois',para:'quem recebe'},e=p[0]==='avisos'&amp;&amp;p.length===3&amp;&amp;F[p[2]]&amp;&amp;AvCel.EV.find(e=>e[0]===p[1]);
+  return e?e[1]+': '+F[p[2]]:{mensagemWhats:'Mensagem do WhatsApp (Meu Turno)','alertas.horaPct':'Avisos no Meu Turno: hora acima de (% do plano)','alertas.scrapPct':'Avisos no Meu Turno: scrap acima de (%)'}[p.join('.')]||p.join(' › ')},
+ txt(p,v){if(v==null)return'Padrão';if(typeof v==='boolean')return v?'Ligado':'Desligado';if(typeof v==='number')return String(v).replace('.',',');
+  if(p[p.length-1]==='para'&amp;&amp;typeof v==='object'){const L=AvCel.lista(v),t=[['perfis','Perfis'],['turnos','Turnos'],['usuarios','Pessoas',L.pessoas]].map(([g,n,l=L[g]])=>l.length?n+': '+l.map(c=>AvCel.nome(Cad.D||{},g,c)).join(', '):'').filter(Boolean);return t.join('; ')||'Ninguém escolhido'}
+  return audTxt(v)},
+ linhas(at,an,de){const[a,b,d]=[at,an,de].map(v=>this.folhas(v)),val=(m,k)=>m.has(k)?m.get(k).v:null;
+  return[...new Map([...a,...d,...b])].map(([k,{p}])=>({k,p,l:this.rot(p),a:val(a,k),b:val(b,k),d:val(d,k),txt:v=>this.txt(p,v)})).map(r=>({...r,minha:!deq(r.b,r.d)}))},
+ /* o da pasta com as linhas escolhidas por cima; campo vazio sai, com o grupo que ficou sem nada */
+ junta(at,L){const o=clone(at||{});for(const{p,d}of L){const cam=[o];for(const k of p.slice(0,-1)){const x=cam[cam.length-1];if(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k]))x[k]={};cam.push(x[k])}
+   const u=p.length-1;if(d!=null)cam[u][p[u]]=clone(d);else{delete cam[u][p[u]];for(let i=u;i>0&amp;&amp;!Object.keys(cam[i]).length;i--)delete cam[i-1][p[i-1]]}}return o}};
 const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
 const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
@@ -9101,14 +9115,16 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* a pessoa está com uma janela aberta ou digitando: o conflito espera. Abre quando ela terminar, ou quando tentar salvar (podeEditar); a janela dela volta como estava */
  ocupada(){return!!($('.modal.on')||emEdicao())},
  conflitoEspera(){toast('Há um conflito ao gravar o cadastro. Ele abre quando você fechar esta janela ou tentar salvar.',7000,true);clearInterval(this._tConf);this._tConf=setInterval(()=>{if(this.status!=='conflito')return clearInterval(this._tConf);if(!this.ocupada()){clearInterval(this._tConf);this.conflitosAbrir()}},400)},
- /* perfis[].celular em conflito: uma linha por caixa que ficaria diferente da pasta, com o nome da tela. minha = caixa que eu mudei (a escolher); as outras ficam como na pasta */
- celCaixas(c){const x=c.op.tipo==='perfis'&amp;&amp;(c.campos||[]).find(y=>y.campo==='celular');if(!x)return null;const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
+ /* perfis[].celular (caixas) e parametros.celular (campos, por CelBloco) em conflito: uma linha por caixa ou campo que ficaria diferente da pasta, com o nome da tela. minha = caixa que eu mudei (a escolher); as outras ficam como na pasta */
+ celCaixas(c){const x=['perfis','parametros'].includes(c.op.tipo)&amp;&amp;(c.campos||[]).find(y=>y.campo==='celular');if(!x)return null;
+  if(c.op.tipo==='parametros')return CelBloco.linhas(x.atual,x.antes,x.depois).map(r=>({...r,q:(c.escolha||{})[r.k]||''})).filter(r=>!deq(r.a,r.d));
+  const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
   return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* contrato 2: vigências que outra pessoa gravou, corrigiu ou retirou e que a minha alteração tiraria, desfaria ou traria de volta (em qualquer lista com data "de" ou "from"). Com uma delas, não há "Aplicar a minha" */
   const tira=c=>cadVigPerde(c);
-  const mk=v=>v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${r.k}"><td class="small">${r.l}</td><td class="small">${mk(r.a)}</td><td class="small">${mk(r.b)}</td><td class="small"><b>${mk(r.d)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${r.k}" data-q="${q}" aria-label="${t}: ${r.l}">${t}</button>`).join('')}</td></tr>`;
-  const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):t,CX=C.map(c=>this.celCaixas(c));
+  const mk=(v,r)=>r.txt?`<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.txt(v))}</span>`:v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${esc(r.k)}"><td class="small">${esc(r.l)}</td><td class="small">${mk(r.a,r)}</td><td class="small">${mk(r.b,r)}</td><td class="small"><b>${mk(r.d,r)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${esc(r.k)}" data-q="${q}" aria-label="${esc(t+': '+r.l)}">${t}</button>`).join('')}</td></tr>`;
+  const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):c.op.tipo==='parametros'?t.replace(/\bcelular\b/,'Apps de celular'):t,CX=C.map(c=>this.celCaixas(c));
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
    ${C.map((c,i)=>`<div class="card"><h3>${esc(nome(c,opTxt(c.op)))}</h3><p class="small">${esc(nome(c,c.motivo))} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
     ${c.campos?`<div class="tw"><table><tr><th>Campo</th><th>Agora na pasta</th><th>Você mudou de</th><th>Para</th>${CX[i]?'<th>Escolha</th>':''}</tr>${c.campos.map(x=>CX[i]&amp;&amp;x.campo==='celular'?CX[i].map(r=>caixa(i,r)).join(''):`<tr><td class="mono small">${esc(x.campo)}</td><td class="small">${esc(vis(x.campo,x.atual))}</td><td class="small">${esc(vis(x.campo,x.antes))}</td><td class="small"><b>${esc(vis(x.campo,x.depois))}</b></td>${CX[i]?'<td></td>':''}</tr>`).join('')}</table></div>`:''}
@@ -9116,13 +9132,13 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     ${tira(c).map(v=>`<p class="note e" data-tira>A sua alteração ${v.oque} vigência de ${fmtD(v.de)}${v.por?' criada por '+esc(v.por):''}${v.fim||''}, por isso não pode ser aplicada por cima. ${v.faz}</p>`).join('')}
     ${c.tipo==='restauracao'?`<p class="note e" data-apaga><b>Atenção:</b> restaurar agora apaga tudo o que foi gravado no cadastro depois do seu pedido, inclusive vigências (rev ${esc(c.op.baseRev)} até a rev ${esc(b.rev||'?')}). A versão atual vai antes para Backups.</p>`:''}
     ${CadPasso1.soCria(c.op)?'<p class="note e" data-sopasso1>Equipamento da proposta do celular (passo 1). O passo 1 só cria: este código já é de outro equipamento e não pode ser aplicado por cima. Descarte e faça o passo 1 de novo; ele usa o próximo código.</p>':''}
-    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada caixa.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
+    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada ${c.op.tipo==='parametros'?'linha':'caixa'}.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{let a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]'),i=0;const x=e.target.closest('[data-cx]');
    if(x){i=+x.dataset.ci;const c=C[i];if(x.dataset.cx)c.escolha={...c.escolha,[x.dataset.cx]:x.dataset.q};const L=this.celCaixas(c),o=this.fila.find(y=>y.id===c.op.id);if(L.some(r=>r.minha&amp;&amp;!r.q))return this.conflitosAbrir();
     /* todas decididas: grava a da pasta com as minhas escolhidas por cima; os outros campos em conflito seguem na janela */
     if(o){const at=c.campos.find(y=>y.campo==='celular').atual,m=L.filter(r=>r.minha&amp;&amp;r.q==='minha');
-     if(m.length){o.mudancas.celular={antes:clone(at),depois:{...MT_APP.celPerfil({codigo:c.op.codigo,celular:at}),...Object.fromEntries(m.map(r=>[r.k,r.d]))}};c.caixas=true}else delete o.mudancas.celular;
+     if(m.length){o.mudancas.celular={antes:clone(at),depois:c.op.tipo==='parametros'?CelBloco.junta(at,m):{...MT_APP.celPerfil({codigo:c.op.codigo,celular:at}),...Object.fromEntries(m.map(r=>[r.k,r.d]))}};c.caixas=true}else delete o.mudancas.celular;
      c.campos=c.campos.filter(y=>y.campo!=='celular');c.motivo=c.campos.map(y=>`"${y.campo}" foi mudado por outra pessoa`).join('; ');if(c.campos.length)return this.conflitosAbrir();
      a=Object.keys(o.mudancas).length>0}}
    else{if(!a&amp;&amp;!d)return;i=+(a?a.dataset.ca:d.dataset.cd);
@@ -75613,14 +75629,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.1",
-      "sha256": "798c432838e5edc6031f315dc3e50cbbdb841355cb8f6f68dadb2136bea71edf",
-      "bytes": 1927089
+      "sha256": "7ca07b933c8819e3284f66a17fd360961b91bf34cc76c16f9156124cbb8109e0",
+      "bytes": 1929862
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d8421124f19b715834230d1828c9ef8d0d1ee2f499f00f2303cbdc6ed5a9aa81",
+  "enginesSha256": "5b4f926777fa33792a6578137ff96c30f820660928cbfaecb73216e724e5a63a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
