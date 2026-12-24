@@ -354,6 +354,11 @@ Testes com Playwright e `node --test`; receptor simulado em `testes/receptor-sim
 
 ### Task 7: Celular ADM · fotos e envio (celular/cadastro, celular/linha) · **AGUARDA O DONO DE celular/\* E O RECEPTOR v8**
 
+> **Emenda (24/12/2026, contrato aprovado pelo coordenador): [docs/receptor-v8-cadastro.md](../../receptor-v8-cadastro.md) manda sobre o texto abaixo.**
+> - O envio usa a ação própria `acao:'cadEnviar'` com `{token, acao, id, nome, conteudo, b64?, tipo, sha256?}`, não a rota genérica `sub`/`nome`. Ponte: `VAC_LINHA_CAD.enviar(id, nome, conteudo, b64, sha256)` e `listar(id)` (com `bytes`).
+> - Fotos com `sha256` no pedido; `proposta.json` por último; erros e textos exatos da seção 6 do contrato; timeout de 120 s só nas fotos; com `cad:false` o botão chama `bkCap(true)`; "Testar conexão" do ADM ganha a linha Cadastro; colisão de nome para e manda Baixar ou compartilhar; 6ª enviada sem aprovação avisa sem bloquear; sem QR do Cadastro.
+> - O receptor v8 real ainda não existe (o dono de `celular/*` implementa depois da v7). V2 e V3 rodam contra `testes/receptor-cad-sim.cjs`, um substituto de teste que cumpre o contrato por cima de `testes/receptor-sim.cjs` (GET com `cadastro:true`, `cadEnviar`, `listar` com `bytes`, pasta fechada, proposta cortada, faltam fotos, foto não confere). O teste diz em voz alta que roda contra o substituto. Quando a v8 real chegar à `main`, o substituto sai e os mesmos casos rodam contra o `.gs` real.
+
 **Files:**
 - Modify:
   - bloco `celular/cadastro`: fotos e envio;
