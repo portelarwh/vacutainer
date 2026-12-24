@@ -48,7 +48,8 @@
  *  - tudo fica em Checklist/ (o TOKEN_LEITURA não lê): turno/<id>.json, turno/indice.json, turno/<id>/ (fotos), cadastro.json e
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
- *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação.
+ *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação; se a própria
+ *    pasta do PASTA_ID estiver na lixeira, toda ação que lê ou grava no Drive responde "config".
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
@@ -79,7 +80,7 @@ function doPost(e) {
       const lida = partes(d.sub).join('/');
       const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
-      return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
+      return saida(ler(raizDrive(PASTA_ID), d));
     }
     if (ehChk) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
     if (!grava) return saida({ ok: false, erro: 'token' });
@@ -92,7 +93,7 @@ function doPost(e) {
     if (it && it.apagado) {
       if (!nome) return saida({ ok: false, erro: 'vazio' });
       trava.waitLock(20000);
-      const raizA = DriveApp.getFolderById(PASTA_ID), pa = subpasta(raizA, d.sub), fa = vivos(pa.getFilesByName(nome));
+      const raizA = raizDrive(PASTA_ID), pa = subpasta(raizA, d.sub), fa = vivos(pa.getFilesByName(nome));
       while (fa.hasNext()) fa.next().setTrashed(true);
       equipeApagar(raizA, it);
       return saida({ ok: true, nome: nome, v: VERSAO });
@@ -106,7 +107,7 @@ function doPost(e) {
 
     // duas gravações iguais ao mesmo tempo não podem criar o arquivo (ou a pasta) duas vezes
     trava.waitLock(20000);
-    const raiz = DriveApp.getFolderById(PASTA_ID);
+    const raiz = raizDrive(PASTA_ID);
     const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false)) : null;
     if (eq && eq.antigo) return saida({ ok: true, nome: nome, antigo: true, v: VERSAO });
     const pasta = subpasta(raiz, d.sub);
@@ -129,6 +130,7 @@ function doPost(e) {
     if (eq) eq.salvar();
     return saida({ ok: true, nome: nome, v: VERSAO });
   } catch (err) {                          // nas ações chk* vai a versão: sem ela o celular entende que o receptor é antigo
+    if (err && err.config) return saida({ ok: false, erro: 'config' });
     return saida(Object.assign({ ok: false, erro: String(err) }, ehChk ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
@@ -138,10 +140,17 @@ function doPost(e) {
 /* Toda busca do Drive passa por aqui: o Google não garante que ela pule a lixeira, e o que está lá não vale para ler, listar nem gravar.
    A busca desce sempre da pasta do receptor, então pular a pasta apagada basta para o que está dentro dela. Se isTrashed() falhar, o erro
    sobe e o pedido falha: nunca vira "não existe". */
-function vivos(busca) {
+function vivos(busca, serve) {            // serve (opcional): só pergunta da lixeira para o que interessa (cada pergunta é uma chamada ao Drive)
   let x = null;
-  const tem = function () { while (!x && busca.hasNext()) { const y = busca.next(); if (!y.isTrashed()) x = y; } return !!x; };
+  const tem = function () { while (!x && busca.hasNext()) { const y = busca.next(); if ((!serve || serve(y)) && !y.isTrashed()) x = y; } return !!x; };
   return { hasNext: tem, next: function () { tem(); const y = x; x = null; return y; } };
+}
+
+// a pasta do receptor na lixeira responde "config": gravar nela daria ok e o Google apagaria tudo em 30 dias; assim o celular guarda e manda depois
+function raizDrive(id) {
+  const p = DriveApp.getFolderById(id);
+  if (p.isTrashed()) throw Object.assign(new Error('A pasta do PASTA_ID está na lixeira'), { config: true });
+  return p;
 }
 
 // v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
@@ -156,7 +165,7 @@ function modelosRecusa(chave, nome, d, pastaId) {
   if (!String(pac.assinatura || '').trim()) return 'modelos.json sem assinatura da plataforma';
   if (!assinaturaOk(pac, chave)) return 'assinatura dos modelos não confere';
   // só o publicado que também confere com a chave serve de comparação: um modelos.json antigo, sem assinatura ou forjado, não trava a plataforma
-  const atual = lerJson(subpasta(DriveApp.getFolderById(pastaId), PASTA_LEITURA), 'modelos.json');
+  const atual = lerJson(subpasta(raizDrive(pastaId), PASTA_LEITURA), 'modelos.json');
   if (atual && assinaturaOk(atual, chave) && Number.isInteger(atual.rev) && Number.isInteger(pac.rev) &&
       (pac.rev < atual.rev || (pac.rev === atual.rev && Date.parse(pac.geradoEm || '') < Date.parse(atual.geradoEm || '')))) return 'modelos.json mais antigo que o publicado';
   return '';
@@ -355,9 +364,12 @@ function chk(d, pastaId, trava, grava, le) {
   Object.keys(CHK_EVENTO).forEach(function (a) { acoes[a] = chkUmEvento; });
   if (!Object.prototype.hasOwnProperty.call(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
   if (!chkObj(d.chk)) return fim(chkNao('invalido', { campo: 'chk' }));
+  let r = null;                         // a pasta só é aberta (e conferida) quando a ação vai ao Drive: "sem mudança" sai do cache com 0 chamadas
+  const raiz = function () { return r || (r = raizDrive(pastaId)); };
   try {
-    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava, regras: contratoTurno() }));
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: raiz, trava: trava, regras: contratoTurno() }));
   } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
+    if (err && err.config) return fim(chkNao('config'));
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
   }
 }
@@ -381,7 +393,7 @@ function chkCache(op, k, v) {
 
 // Checklist/turno (turno = true) ou Checklist; null se não existe e não é para criar
 function chkPasta(c, turno, criar) {
-  let p = c.raiz;
+  let p = c.raiz();
   for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
     const it = vivos(p.getFoldersByName(nome));
     if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
@@ -423,8 +435,9 @@ function chkIndice(c, pasta, conferir) {
   const ids = [];
   if (r.doc) String(chkCache('get', 'chk:sujo') || '').split('|').filter(chkId).forEach(function (id) { ids.push(id); });
   if (!r.doc || conferir) {
-    const it = vivos(pasta.getFiles()), lim = Date.parse(c.agora) - CHK_DIAS * 864e5;
-    while (it.hasNext()) { const f = it.next(), id = f.getName().replace(/\.json$/, ''); if (id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim) ids.push(id); }
+    const lim = Date.parse(c.agora) - CHK_DIAS * 864e5, idDe = function (f) { return f.getName().replace(/\.json$/, ''); };
+    const it = vivos(pasta.getFiles(), function (f) { const id = idDe(f); return id !== f.getName() && chkId(id) && !I.itens[id] && ids.indexOf(id) < 0 && f.getLastUpdated().getTime() >= lim; });
+    while (it.hasNext()) ids.push(idDe(it.next()));
   }
   ids.forEach(function (id) {
     const o = chkAbreDoc(pasta, id);
