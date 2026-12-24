@@ -30124,7 +30124,7 @@ function donoMudou(bt){toast('A pessoa da sessão mudou enquanto a alteração e
  /* fecha só o formulário de onde saiu o clique, se ele ainda está na tela; o que a pessoa que entrou abriu fica (antes closeModals fechava tudo) */
  if(bt&amp;&amp;bt.isConnected){const m=bt.closest('.modal');if(m){m.classList.remove('on');if(!$('.modal.on')&amp;&amp;location.hash.startsWith('#ordem=')){history.replaceState(null,'',location.pathname+location.search);CUR_ORD=null}}}renderAll();const e=new Error('A pessoa da sessão mudou enquanto a alteração era gravada: nada foi gravado. O que estava preenchido era de quem saiu.');e.name=DONO_MUDOU;return e}
 async function commit(label,mut,det='',dono=donoAgora()){const origem=btClique;if(ST.mode==='teste')return commitBase(label,mut,det,dono,origem);vacEspera.trava();
- const r=await umaVezBotao(btClique,async()=>{ST.gravando=(ST.gravando||0)+1;try{return await vacEditarBase('perdas',()=>WAc.prazo(async()=>{vacGuardaAba('perdas',!!ST.pending);await pendenteAtual();return commitBase(label,mut,det,dono,origem)}),()=>ST.pending)}finally{ST.gravando--}});await WF.perguntaFora();return r}
+ const r=await umaVezBotao(btClique,async()=>{ST.gravando=(ST.gravando||0)+1;try{return await vacEditarBase('perdas',()=>WAc.prazo(async()=>{vacGuardaAba('perdas',!!ST.pending);await pendenteAtual();if(typeof mut.confere==='function')await mut.confere();return commitBase(label,mut,det,dono,origem)}),()=>ST.pending)}finally{ST.gravando--}});await WF.perguntaFora();return r}   /* r3 (WASTE-LEITURA-RESTO): mut.confere, dentro da trava e antes de aplicar (a importação confere a pasta do clique) */
 async function commitBase(label,mut,det='',dono=donoAgora(),origem=null){
  if(ST.mode==='pasta')await WAc.garante();   /* r3/r4: ações abertas do export com Iniciativas lida agora (prazo; a gravação segue sem ela) */
  /* C1 · trava da 2ª aba: outra aba do Waste com alteração não gravada → esta não altera (nada é descartado) */
@@ -30399,19 +30399,23 @@ async function doImport(){
  if(ST.mode==='pasta'&amp;&amp;meta.entrada&amp;&amp;!(await mesmaPasta(meta.pasta,ST.dir))){if(IMP===previa)impTiraPasta();else toast(MUDOU_PASTA);return}
  if(ST.mode==='pasta'&amp;&amp;!meta.entrada&amp;&amp;meta.pastaPrev&amp;&amp;!(await mesmaPasta(meta.pastaPrev,ST.dir))&amp;&amp;!confirm('A pasta mudou depois da prévia. Importar na pasta "'+((ST.dir&amp;&amp;ST.dir.name)||'')+'"?'))return;
  if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;vacNomeLivre(n);renderMeta()}
+ /* r3 (juiz): a pasta conferida no clique recebe a cópia do original e é conferida de novo dentro da trava, antes de aplicar (a cópia espera, fora
+    da trava); mudou, nada é aplicado e só a cópia criada agora é apagada */
+ const pastaClique=ST.mode==='pasta'?ST.dir:null,pastaMudou=new Error('A pasta mudou');
  const impId=uid(), ver=CFG().ver, verKey=r=>impVerKey(r,ver), userMap={...previa.userMap};
  const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
  let original=null;
- if(ST.mode==='pasta'&amp;&amp;meta.raw!=null){try{const d=await subDir(DIR_ORIG);const nome=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;const nm=meta.raw instanceof Blob?nome:nome.replace(/(\.\w+)?$/,'.txt');await writeFile(d,nm,meta.raw);original={d,nm}}catch(e){console.warn(e)}}
+ if(pastaClique&amp;&amp;meta.raw!=null){try{const d=await subDir(DIR_ORIG,true,pastaClique);const nome=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;const nm=meta.raw instanceof Blob?nome:nome.replace(/(\.\w+)?$/,'.txt');await writeFile(d,nm,meta.raw);original={d,nm}}catch(e){console.warn(e)}}
  const desatualizada=new Error('Prévia desatualizada');
  /* WASTE-FILA (c1): a importação vira a operação 'importacao' (OPS), com tudo o que a tela sabia no clique; a prévia trocada na tela continua conferida aqui */
  const opImp={impId,rows,userMap,ver,assinatura:impacto.assinatura,quem:user(),em:nowISO(),reg:{arquivo:meta.arquivo,hash:meta.hash,tamanho:meta.size||null,periodos:pers,
    lidas:R.recs.length+R.rej.length,importadas:rows.length,rejeitadas:R.rej.length,duplicadas:R.dupI,subtotais:R.subt,
    granularidade:R.gran,colunas:previa.headers.filter(Boolean),mapa:previa.list?null:Object.fromEntries(previa.headers.map((h,i)=>[h,previa.map[i]]).filter(x=>x[0])),
    extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:R.grade?'grade KKBC_ORD (controladoria)':previa.list?'lista KKBC_ORD':'grade',moedas:M.cont,substituicaoReduzida:impacto.reducoes.slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo,original:!!original,rejeicoes:R.rej.slice(0,200)}};
- Object.assign(opImp,opAutor(opImp));const mutImp=b=>{if(IMP!==previa||previa.R!==R||previa._impacto!==impacto.assinatura)throw desatualizada;OPS.importacao(b,opImp)};mutImp.op={tipo:'importacao',a:opImp};
- try{await commit('Importação KKBC_ORD',mutImp,`${meta.arquivo} · ${txtOrdens(rows)} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`)}catch(e){if(e!==desatualizada&amp;&amp;e!==OPS_IMP_MUDOU)throw e;if(original)try{await original.d.removeEntry(original.nm)}catch(err){console.warn(err)}refazer();return}
- if(meta.entrada&amp;&amp;ST.mode==='pasta'&amp;&amp;await mesmaPasta(meta.pasta,ST.dir)){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
+ Object.assign(opImp,opAutor(opImp));const mutImp=b=>{if(IMP!==previa||previa.R!==R||previa._impacto!==impacto.assinatura)throw desatualizada;OPS.importacao(b,opImp)};mutImp.op={tipo:'importacao',a:opImp};mutImp.confere=async()=>{if(pastaClique&amp;&amp;!(await mesmaPasta(pastaClique,ST.dir)))throw pastaMudou};
+ try{await commit('Importação KKBC_ORD',mutImp,`${meta.arquivo} · ${txtOrdens(rows)} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`)}catch(e){if(e!==desatualizada&amp;&amp;e!==OPS_IMP_MUDOU&amp;&amp;e!==pastaMudou)throw e;if(original)try{await original.d.removeEntry(original.nm)}catch(err){console.warn(err)}
+  if(e===pastaMudou){if(meta.entrada&amp;&amp;IMP===previa)impTiraPasta();else toast('A pasta mudou durante a importação. Nada foi importado: confira a pasta e importe de novo.',9000);return}refazer();return}
+ if(meta.entrada&amp;&amp;ST.mode==='pasta'&amp;&amp;await mesmaPasta(meta.pasta,ST.dir)){try{const inD=await subDir(DIR_IN,true,meta.pasta);const done=await subDir(DIR_DONE,true,meta.pasta);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
  toast(`Importadas ${rows.length} linhas de ${new Set(rows.map(r=>r.ordem)).size} ordens.`);
  IMP=null;$('#impTxt').value='';$('#impFile').value='';$('#impSrc').textContent='';
  /* 1.8.2: fica na importação (não volta ao Painel); mostra o resultado e já deixa pronto para a próxima */
@@ -32113,7 +32117,7 @@ async function readFile(file,entrada=false,pasta=entrada?ST.dir:null){const n=re
  }catch(e){if(!(await vale()))return;console.error(e);$('#impPrev').innerHTML=`<div class="note e">${esc(e.message||e)}</div>`}}
 function findHeaderSafe(r){try{return findHeader(r.map(x=>x.map(c=>String(c??''))))}catch(e){return-1}}
 function interpretPaste(){readFile.seq=(readFile.seq||0)+1;const t=$('#impTxt').value;if(!t.trim()){toast('Cole os dados ou escolha um arquivo.');return}
- const meta={arquivo:'Colagem '+fmtDT(nowISO()),hash:hash(t),per:$('#impPer').value,raw:t,size:t.length};
+ const meta={arquivo:'Colagem '+fmtDT(nowISO()),hash:hash(t),per:$('#impPer').value,raw:t,size:t.length,pastaPrev:ST.mode==='pasta'?ST.dir:null};   /* r3 (juiz): a colagem também pergunta pela pasta trocada */
  const pt=isKKBCList(t)?null:parseText(t);const r=isKKBCList(t)?interpretList(t,meta):isKKBCGrade(pt)?interpretGrade(pt,meta):interpret(pt,meta);if(r&amp;&amp;r.err)$('#impPrev').innerHTML=`<div class="note e">${esc(r.err)}</div>`;$('#impSrc').textContent='Fonte: texto colado'}
 
 /* ===================== EXPORTAÇÃO ===================== */
@@ -73798,8 +73802,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "dbcb426c527654d260660b853ed264d68217a4b39aabfc14013e55223117dba6",
-      "bytes": 1275349
+      "sha256": "b66e78b8b16c4eb5d1882fed327d1e5915485db81b3f5bb24125b5ab1b8bc1fc",
+      "bytes": 1276298
     },
     {
       "id": "gel",
@@ -73854,7 +73858,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "99ad1c21d2011fdc7c18cc4598c2d705f201480aa11f0cf4021e87a3f10d0586",
+  "enginesSha256": "6e3e174a166dc2a5b4c0957539e33cdb8e06b0d6cbb35ee4b27eb35bef312dd9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -25,12 +25,13 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       window.__segura = () => { const s = {}; s.p = new Promise(r => { s.solta = r; }); return s; };
       window.__espera = ms => new Promise(r => setTimeout(r, ms || 40));
       // pasta fictícia: a pasta de entrada tem um arquivo com o nome da pasta; Logo.png com o nome da pasta; a listagem e a logo podem ser seguradas
-      window.__removidos = [];
+      window.__removidos = []; window.__escritos = [];
       window.__pasta = (nome, seg = {}) => { const arq = 'kkbc-pasta-' + nome + '.csv', falha = seg.falha;
-        const feito = { getFileHandle: async n => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }) };
+        const grava = (pre, seg2) => ({ getFileHandle: async n => ({ createWritable: async () => ({ write: async () => {}, close: async () => { __escritos.push(nome + ':' + pre + n); if (seg2) await seg2.p; } }) }), removeEntry: async n => { __removidos.push(nome + ':' + pre + n); } });
+        const feito = grava('feito/'), orig = grava('orig/', seg.orig);
         const ent = { entries: async function* () { if (falha) nf(); if (seg.lista) await seg.lista.p; yield [arq, { kind: 'file', name: arq, getFile: async () => new File(['x'], arq) }]; },
           removeEntry: async n => { __removidos.push(nome + ':' + n); }, getDirectoryHandle: async n => n === DIR_DONE.split('/')[1] ? feito : nf(), getFileHandle: async () => nf() };
-        return { nome, name: nome, kind: 'directory', isSameEntry: async o => !!o && o.nome === nome, getDirectoryHandle: async n => n === DIR_IN ? ent : nf(),
+        return { nome, name: nome, kind: 'directory', isSameEntry: async o => !!o && o.nome === nome, getDirectoryHandle: async n => { if (n === DIR_IN && window.__trocaEnt) { window.__trocaEnt = 0; ST.dir = __pasta('B'); } return n === DIR_IN ? ent : n === DIR_ORIG ? orig : nf(); },
           getFileHandle: async n => { if (n !== 'Logo.png') nf(); return { getFile: async () => { if (seg.logo) await seg.logo.p; return new File(['logo-' + nome], 'Logo.png', { type: 'image/png' }); } }; } }; };
       window.__av = []; const t0 = toast; toast = (...x) => { __av.push(String(x[0])); return t0(...x); };
       window.__S0 = { mode: ST.mode, dir: ST.dir }; window.__volta = () => Object.assign(ST, __S0);
@@ -117,6 +118,34 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.equal(r[0], 'Importar 1'); assert.equal(r[1], 'Importar', 'o contador ficou com a pasta anterior');
     });
 
+    // r3 (juiz): texto colado também pergunta pela pasta; a pasta é conferida de novo dentro da trava; a retirada da entrada usa a pasta da prévia
+    await caso('r3 texto colado em A, pasta trocada para B: Importar pergunta pela pasta e, sem confirmar, não grava', async () => {
+      const r = await f.evaluate(async L => { const c0 = commit, cf = window.confirm, pr = window.prompt, gravou = []; let pediu = null;
+        commit = async l => { gravou.push(l); }; window.confirm = m => { pediu = m; return false; }; window.prompt = () => 'Pessoa Teste';
+        try { ST.mode = 'pasta'; ST.dir = __pasta('A'); document.getElementById('impPer').value = '2026-11'; document.getElementById('impTxt').value = L; interpretPaste();
+          for (let i = 0; i < 50 && !(IMP && IMP._impacto); i++) await __espera(50); ST.dir = __pasta('B'); await doImport(); return { pediu, gravou };
+        } finally { commit = c0; window.confirm = cf; window.prompt = pr; IMP = null; document.getElementById('btnLimparImp').click(); __volta(); } }, LISTA);
+      assert.match(r.pediu || '', /"B"/, 'não pediu confirmação: ' + JSON.stringify(r)); assert.deepEqual(r.gravou, []);
+    });
+    await caso('r3 pasta trocada enquanto a cópia do original grava: nada é aplicado e só a cópia criada é apagada', async () => {
+      const r = await f.evaluate(async L => { const cb = commitBase, pr = window.prompt, aplicou = []; __removidos.length = 0; __escritos.length = 0; __av.length = 0;
+        commitBase = async l => { aplicou.push(l); }; window.prompt = () => 'Pessoa Teste';
+        try { const s = __segura(); ST.mode = 'pasta'; ST.dir = __pasta('A', { orig: s }); document.getElementById('impPer').value = '2026-11'; await readFile(new File([L], 'do-computador.txt'), false);
+          for (let i = 0; i < 50 && !(IMP && IMP._impacto); i++) await __espera(50); const p = doImport(); await __espera(80); ST.dir = __pasta('B'); s.solta(); await p; await __espera(80);
+          return { aplicou, escritos: [...__escritos], removidos: [...__removidos], av: __av.join(' | ') };
+        } finally { commitBase = cb; window.prompt = pr; IMP = null; __volta(); } }, LISTA);
+      assert.equal(r.escritos.filter(x => /^A:orig\//.test(x)).length, 1, 'a cópia do original não foi criada em A: ' + JSON.stringify(r));
+      assert.deepEqual(r.aplicou, [], 'aplicou na outra pasta: ' + JSON.stringify(r)); assert.deepEqual(r.removidos, r.escritos.filter(x => /^A:orig\//.test(x)), 'não apagou só a cópia criada: ' + JSON.stringify(r));
+      assert.match(r.av, /A pasta mudou/);
+    });
+    await caso('r3 retirada da entrada: a cópia em Processados vai para a pasta da prévia, mesmo que a pasta mude no meio', async () => {
+      const r = await f.evaluate(async L => { const c0 = commit, pr = window.prompt; __removidos.length = 0; __escritos.length = 0;
+        commit = async () => { window.__trocaEnt = 1; }; window.prompt = () => 'Pessoa Teste';
+        try { ST.mode = 'pasta'; ST.dir = __pasta('A'); document.getElementById('impPer').value = '2026-11'; await readFile(new File([L], 'kkbc-pasta-A.txt'), true);
+          for (let i = 0; i < 50 && !(IMP && IMP._impacto); i++) await __espera(50); await doImport(); await __espera(80); return { escritos: __escritos.filter(x => /feito\//.test(x)), removidos: [...__removidos] };
+        } finally { commit = c0; window.prompt = pr; window.__trocaEnt = 0; IMP = null; __volta(); } }, LISTA);
+      assert.deepEqual(r.escritos.filter(x => !/^A:/.test(x)), [], 'Processados foi para outra pasta: ' + JSON.stringify(r));
+    });
     assert.deepEqual(erros, [], 'erro na página: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'pedido externo');
   } catch (e) { falhas.push('geral: ' + e.message); } finally { if (browser) await browser.close(); srv.close(); }
   if (falhas.length) { console.error(falhas.length + ' falha(s):\n' + falhas.join('\n')); process.exit(1); }
