@@ -10,7 +10,8 @@
 //  C7 313 equipamentos em 4 níveis: abrir, buscar e abrir a ficha em menos de 1 s cada; 360×640 com a DejaVu sem rolagem lateral, alvos ≥ 44 px;
 //  C8 sem linha.mapa: "Os pontos do mapa ainda não chegaram…"; nenhum botão de editar, arrastar ou enviar; o módulo não grava nada e não chama a rede;
 //  C9 dentro do Linha (celular-site --arquivo): o Voltar do Android fecha a ficha, depois a lista, e volta ao menu;
-//  C10 (Task 5) a linha (LINHA) num ponto não é equipamento: cadOnde('LINHA') é null, #eq=LINHA diz "não está no mapa" e a árvore vazia não mostra pontos sem nada.
+//  C10 (Task 5) a linha (LINHA) num ponto não é equipamento: cadOnde('LINHA') é null, #eq=LINHA diz "não está no mapa" e a árvore vazia não mostra pontos sem nada;
+//  C11 (devolução 1 do juiz, P2) filho de desativado: p é o ancestral ativo; x (pai fora do pacote) dá o aviso e, com 2, não herda.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -199,6 +200,23 @@ const GRANDE = (() => { const A = [], pad = n => String(n).padStart(3, '0'); let
       assert.deepEqual(await q.evaluate(() => [cadOnde('LINHA'), cadOnde('EQ01') && cadOnde('EQ01').ponto.n]), [null, '1']);
       await q.evaluate(() => { location.hash = '#eq=LINHA'; }); await q.locator('#cadFicha').waitFor(); assert.match(await q.locator('#cadFicha').innerText(), /não está no mapa enviado/);
       await q.context().close(); ok('C10 LINHA num ponto: cadOnde null, #eq=LINHA "não está no mapa", árvore vazia sem título de pontos'); }
+    // C11 · devolução 1 do juiz, P2: filho de desativado. p já é o ancestral ativo (ZI2 dentro do Tray Loader); x 2 = o lugar vem do pai que não veio
+    //      (ZJ2 e o neto ZJ3 sem local, com o aviso, sem herdar o TB); x 1 = sem ancestral ativo (ZK2 na raiz, com o aviso)
+    { const P2 = MAPA({ arv: [{ c: 'TL', n: 'Tray Loader fictício' }, { c: 'ZI2', n: 'Filho fictício', p: 'TL' }, { c: 'TB', n: 'Base fictícia' }, { c: 'ZJ2', n: 'Neto fictício', p: 'TB', x: 2 },
+      { c: 'ZJ3', n: 'Bisneto fictício', p: 'ZJ2' }, { c: 'ZK2', n: 'Órfão fictício', x: 1 }], pontos: [{ id: '1', n: '1', nome: 'Carga fictícia', x: 20, y: 30, eqs: ['TL'], niv: 1 }, { id: '2', n: '2', nome: 'Desativado fictício', x: 60, y: 30, eqs: ['ZJ1'], niv: 1 }] });
+      const p = await celular({ mapa: P2 });
+      assert.deepEqual(await raizes(p), ['TL', 'TB', 'ZK2']);
+      await abre(p, 'TL'); assert.equal(await onde(p, 'ZI2'), 'dentro de Tray Loader fictício');
+      await abre(p, 'TB'); assert.equal(await onde(p, 'ZJ2'), 'sem local · pai fora do cadastro enviado'); await abre(p, 'ZJ2'); assert.equal(await onde(p, 'ZJ3'), 'sem local · pai fora do cadastro enviado');
+      assert.equal(await onde(p, 'ZK2'), 'sem local · pai fora do cadastro enviado');
+      await p.evaluate(() => { location.hash = '#eq=ZJ2'; }); await p.locator('#cadCod:text-is("ZJ2")').waitFor();
+      assert.match(await p.locator('#cadFicha').innerText(), /O pai não está no cadastro enviado\./); assert.equal(await p.locator('#cadOnde').innerText(), 'sem local no mapa: o pai não está no cadastro enviado');
+      await p.evaluate(() => { location.hash = '#eq=ZK2'; }); await p.locator('#cadCod:text-is("ZK2")').waitFor();
+      assert.match(await p.locator('#cadFicha').innerText(), /O pai não está no cadastro enviado\. Aparece na raiz\./);
+      await p.evaluate(() => { location.hash = '#eq=ZI2'; }); await p.locator('#cadCod:text-is("ZI2")').waitFor();
+      assert.doesNotMatch(await p.locator('#cadFicha').innerText(), /não está no cadastro enviado/, 'ZI2: sem aviso'); assert.equal(await p.locator('#cadOnde').innerText(), 'dentro de Tray Loader fictício (Ponto 1)');
+      await semGravar(p, 'C11'); await p.context().close();
+      ok('C11 P2 filho de desativado: dentro do Tray Loader pelo avô ativo; pai que não veio dá o aviso "O pai não está no cadastro enviado" e não herda'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
 
     // C9 · dentro do Linha: Voltar do Android fecha uma camada por vez
