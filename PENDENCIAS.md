@@ -65,6 +65,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **OS-APONTA (P3, 23/12/2026):** na OS (Equipamentos), o apontamento digitado e não enviado some quando a própria página se redesenha. Já existe na main.
   - **Linha só para concluir, menores da revisão da 3.2.206 (P3, 23/12/2026, destino Linha 2.51.0):**
     - **JUNTAR-PECA-AVISO:** ao juntar abas com peça nova ou quantidade mudada, a caixa diz "Há outros campos: baixe a cópia" mesmo com a peça já na lista. Nada se perde; a frase só sobra.
+    - **CHK-FOCO-TIRAR:** na montagem do checklist, depois de Tirar ou Incluir, o foco vai para o título da tela. Quem usa teclado ou leitor de tela recomeça do topo a cada pergunta. Sugestão: focar o mesmo botão da pergunta seguinte.
+    - **ABA-ABERTURA (plataforma, já na 3.2.212):** pedir uma aba da Linha 360° por link (`?tab=cil`) enquanto a página abre pode terminar no Mapa, com o endereço ainda em `cil` por cerca de 1 s. Medido em 9 de 14 aberturas; com clique na aba não aconteceu. Origem provável: o acompanhamento da aba em `modulo/App` (NAV-04).
     - **JUNTAR-ID-REPETIDO:** Juntar abas casa só pelo ID: com dois registros de mesmo ID, um fica em dobro sobre o outro. Já existe na main. A tela não gera IDs repetidos.
     - **JUNTAR-SEM-ID:** com dois registros sem ID, Juntar guarda só um e diz "Nada se perdeu". Já existe na main. A tela não gera registro sem ID.
   - **WASTE-NADA-MUDOU (P3, 23/12/2026):** em Waste › Configurações, Salvar sem mudança responde "salvo" em vez de "Nada mudou".

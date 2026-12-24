@@ -170,7 +170,7 @@ Use o celular ADM, o de um líder e o de um operador. Inclua um iPhone, se a equ
 
 **A plataforma não lê o Drive sozinha.** Sem os passos 8 e 9, o resultado fica só no celular e no Drive.
 
-**Antes do passo 9, atualize a plataforma em todas as estações.** Uma plataforma anterior, ao mudar o valor de um Center Line importado, apaga o NOK, a observação, quem respondeu, o motivo sem foto e o valor original. Pelo mesmo motivo, não volte a plataforma para uma versão anterior depois de importar.
+**Antes do passo 9, atualize a plataforma em todas as estações e feche ou recarregue as páginas abertas.** A página antiga que ficou aberta, ao mudar o valor de um Center Line importado, apaga o NOK, a observação, quem respondeu, o motivo sem foto e o valor original. Depois da primeira gravação da versão nova, a estação antiga que for aberta ou recarregada fica só para consulta na Linha 360°. O mesmo acontece com quem voltar para a versão anterior: a Linha 360° abre só para consulta, até atualizar de novo.
 
 Observe e anote:
 
