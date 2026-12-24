@@ -12,7 +12,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     p.on('dialog', d => d.accept().catch(() => {}));
     await f.waitForFunction(() => Store.mode === 'pasta' && Cad.D && Cad.fonte === 'pasta', null, { timeout: 30000 }); await p.waitForTimeout(1500);
     await f.evaluate(async () => {
-      window.__ler = async () => JSON.parse(await (await (await parent.fixtureDir.getFileHandle('vacutainer-cadastros.json')).getFile()).text());
+      window.__ler = async () => __lerArquivo(parent.fixtureDir, 'vacutainer-cadastros.json');
       const g = [Cad.podeEditar, Cad.podeEditarAssunto, Cad.nivelAssunto], as = o => Object.fromEntries(ADM_ASSUNTOS.map(a => [a.id, o[a.id] || 'ver'])); Cad.podeEditar = Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar';
       const pf = (codigo, assuntos) => ({ acao: 'criação', tipo: 'perfis', codigo, item: { codigo, nome: 'Perfil ' + codigo, paginaInicial: 'Portal', semSenha: true, permissoes: permDe(['ver', 'lancar', 'configurar']), assuntos, ativo: true }, motivo: 'teste' });
       const turno = Cad.D.turnos.find(t => t.ativo !== false && t.vigencias.some(v => v.ativo !== false && !v.naoProdutivo && v.fim > v.inicio)).codigo;

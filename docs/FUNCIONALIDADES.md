@@ -1,8 +1,26 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-23
+Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## WASTE-FILA · Alteração do Waste feita sem a pasta · plataforma 3.2.218, Waste 3.1.19 (24/12/2026)
+
+Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. Se outra pessoa gravasse nesse meio-tempo, a alteração saía da tela ou ia para um arquivo baixado.
+
+- **Fila por operação:** cada alteração vai para a fila do navegador (IndexedDB) com quem, quando, a pasta de origem e o que a pessoa viu. Quando a pasta responde, cada operação é aplicada sobre a base lida agora, na ordem, e o export sai do que foi gravado no arquivo.
+- **Mesma regra da gravação direta:** os 12 comandos do Waste usam o mesmo código pelos dois caminhos (`OPS`), com o teste `waste-ops-paridade`.
+- **Não deu para gravar:** campo mudado por outra pessoa, item excluído, mês fechado, importação repetida ou versão mais nova vão para "Alterações não gravadas", no alto da página, com o motivo. Botões: Gravar o meu (quando faz sentido), Baixar e Descartar. A que depende de outra não gravada espera junto. Sem espaço no navegador, a alteração não sai da fila: fica na lista só desta página, com Baixar e Descartar, e é guardada na sincronização seguinte, sem recarregar. Ela não trava a gravação comum. Descartar uma de que outras dependem: a pergunta diz quantas são; o que ainda vale sem ela grava, e a que mexe num item que a descartada criaria vai para "não gravadas", com o motivo e Baixar. Nada é descartado sozinho.
+- **Duas abas:** "Alterações não gravadas" é um registro por operação no IndexedDB (`nao:<id>`), relido antes de usar; uma aba não apaga a da outra, e a outra aba atualiza a lista sozinha.
+- **Já gravada:** a linha da auditoria leva o id da operação. Reaplicar depois de uma confirmação que falhou não duplica item nem linha; mudança posterior de outra pessoa não é desfeita.
+- **Pasta de origem:** atualizada em toda conexão. A operação de outra pasta espera aquela pasta. Sem pasta definida, a página pergunta "Vincular e gravar?" antes de gravar; Cancelar não grava essas (nem a que depende delas), que ficam na faixa com Baixar e Descartar. As outras alterações da pasta atual continuam gravando. Já cancelado nesta pasta, a faixa mostra as retidas, e as que dependem delas, ao reconectar, sem perguntar de novo.
+- **Fechar a página** pergunta enquanto houver alteração que não coube na fila do navegador.
+- **Restaurar cópia** não roda com fila pendente. Erro inesperado numa operação, ao aplicar ou ao conferir, a manda para "não gravadas" e as seguintes gravam.
+- **Reabrir mês e restaurar ordem:** valem para o fechamento (data e quem fechou) e as exclusões vistos (ao abrir a janela de Restaurar), na operação `viu` e `viuIds`; a base não muda. Outra estação fechou o mês ou excluiu a ordem de novo: nada é desfeito; pela fila vai para "não gravadas" sem Gravar o meu; com a pasta, a página avisa.
+- **Comentário de relatório e nomes padrão:** levam o que a pessoa viu no clique. Se outra estação mudou depois, a tela pergunta antes de gravar por cima; pela fila, vai para "não gravadas" com Gravar o meu.
+- **Base:** campo novo e opcional `op` (id da operação) nas linhas de `audit` de perdas-base.json, aditivo; `schemaVersion` não muda (liberado pela coordenação, 24/12/2026). Sem mudança em fórmulas, números ou export.
+- **Ações abertas no export (r5):** toda gravação do arquivo relê Iniciativas, também a fila aplicada pela sincronização e pela conexão, a alteração antiga pendente e Criar a base. Leitura já em curso que começou antes do pedido, ou em outra pasta, não serve: é esperada e Iniciativas é lida de novo, tudo no mesmo prazo de 3 s por gravação (gravar, sincronizar, conectar), que conta só o tempo esperando Iniciativas, mesmo com duas releituras; sem tempo, null. Leitura pedida antes não conta como leitura feita.
+- **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-reabre-mes` (7 casos), `waste-fila-r4` (14 casos: sem espaço, nota, auditoria cortada, Vincular, erro na conferência, nomes padrão, gravação com alteração presa, prazo de Iniciativas, base lenta, descartada com dependentes (3), fechar a página, outra aba), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
 
@@ -130,7 +148,7 @@ As páginas leem o export das outras (Produção, Waste, Gel, Paradas, Equipamen
 - **Troca do arquivo no meio:** a leitura passa por `vacLerOutra` (comum/bases). NotFoundError por um momento (no nome ou no conteúdo) ou NotReadableError é lido de novo, antes de dizer "não está na pasta".
 - **Falha que continua:** a página mantém os números da última leitura boa **da mesma pasta** e mostra a faixa comum `vacLeituraAnterior` logo antes do conteúdo, em todas as abas, também dentro da plataforma: página, arquivo, motivo e hora da leitura anterior. A faixa some quando a leitura volta. Sem leitura anterior, sem dado (nunca zero).
 - **Relatório e impressão:** os PDFs (`vacPdf`) levam o mesmo texto numa faixa sob a faixa BD (uma linha); o relatório da Administração leva o texto inteiro; a impressão mostra a faixa.
-- **O que sai do módulo não usa a leitura anterior:** `exports.resumo` da Administração fica null para o módulo com aviso; os pacotes do celular (Gestão e Dia) usam só a leitura de agora. No Waste, as Iniciativas são lidas de novo ao conectar e antes de cada gravação, só esse arquivo (sem esperar as outras bases; arquivo sem mudança não é relido), com prazo de 3 s: a gravação nunca falha nem espera mais por causa delas. `acoesAbertas` por ordem é null só se a leitura falhou ou não terminou no prazo; com as Iniciativas ausentes de verdade, conta só as ações do Waste. A ficha da ordem mostra — para null, nunca 0, e a soma de competências com parte null também.
+- **O que sai do módulo não usa a leitura anterior:** `exports.resumo` da Administração fica null para o módulo com aviso; os pacotes do celular (Gestão e Dia) usam só a leitura de agora. No Waste, as Iniciativas são lidas de novo ao conectar e antes de cada gravação, só esse arquivo (sem esperar as outras bases; arquivo sem mudança não é relido), com prazo de 3 s: a gravação nunca falha nem espera mais por causa delas. Vale para todo caminho que grava o arquivo, e a leitura em curso de antes do pedido não serve (ver WASTE-FILA). `acoesAbertas` por ordem é null só se a leitura falhou ou não terminou no prazo; com as Iniciativas ausentes de verdade, conta só as ações do Waste. A ficha da ordem mostra — para null, nunca 0, e a soma de competências com parte null também.
 - **0 byte:** arquivo de outra página com 0 byte é falha de leitura em todas as páginas (antes, no Waste lendo o Gel e no Paradas, contava como ausente). A regra BASE-VAZIA continua só para a base própria.
 - **Uma linha por arquivo:** a Produção lê o arquivo do Waste para o SQDCP e para as Ordens; a faixa mostra uma linha só, com a hora mais antiga. Export de versão incompatível não é leitura anterior: a faixa não fica.
 - **Menos leitura:** Waste e Administração só leem o texto se a data ou o tamanho mudaram; a Administração lê os módulos ao mesmo tempo e confere a pasta pela entrada (`isSameEntry`), não pelo nome da subpasta.
@@ -146,6 +164,8 @@ As páginas leem o export das outras (Produção, Waste, Gel, Paradas, Equipamen
 ## TOQUE-POS · Toque repetido, atalhos e dias futuros · Linha no celular · plataforma 3.2.217 (provisória), Linha 2.52.0
 
 - **Dois toques rápidos (TOQUE-DUPLO-TIPO):** em botão que liga e desliga (tipo, condição, conserto, motivo, situação, atividade da rotina, dia do Histórico, blocos que abrem e fecham, microfone do ditado e, no checklist, Eu faço, Tirar e Manter na edição, o que limpar e Mudar a ordem), o segundo toque no mesmo botão em menos de 300 ms não conta. Outro botão vale na hora, e dois toques com pausa continuam desligando. Contador e chip de tempo ou quantidade aceitam toque rápido. A lista está em `VAC_AVISO.LIGA`.
+- **Segundo toque no vizinho (TOQUE-VIZINHO, 3.2.221, Linha 2.52.1):** quando o toque muda a tela (remover parada ou peça, trocar de passo, abrir uma folha), o segundo toque rápido cairia no botão que entrou no lugar. No mesmo ponto da tela (menos de 30 px, menos de 400 ms), ele não conta se o botão anterior saiu dali ou se era de tirar ou acrescentar item (`VAC_AVISO.TIRA`). O mesmo botão, como mais e menos, vale toque a toque; o vizinho que já estava ao lado e a pergunta que a pessoa trouxe rolando a tela com o dedo, também; a rolagem do próprio app não solta a trava, mesmo num celular lento. Mouse, teclado e campo de escrever ficam fora. A regra é uma só (`VAC_AVISO.vizinho`), inclusive para o checklist do turno. Remover parada e remover peça mostram Desfazer. No mapa do Cadastro, a folha do ponto abre no clique, não ao levantar o dedo, para o clique do mesmo toque não cair nela. Testes `linha-toque-vizinho` e `modelos-editor` (E11).
+- **Pergunta repetida no checklist (3.2.221):** Incluir, na montagem e na edição, não oferece a pergunta cuja `chave` já está no checklist, mesmo com outro código. Teste `chk-enviar`.
 - **A lista muda debaixo do dedo:** ao montar o checklist (Novo checklist › Perguntas), e também em Vão entrar na edição e em Remover foto, depois de Tirar, Incluir, Remover ou das setas de ordem, outro toque no mesmo lugar só vale após 400 ms sem tocar, para não atingir a pergunta vizinha nem desfazer o primeiro. A mesma seta na mesma pergunta vale toque a toque. A tela fica onde está ao tirar ou incluir, então duas perguntas seguidas saem no mesmo lugar, com pausa.
 - **Atalhos do Resumo do turno (ATALHO-MUDO):** Paradas, Scrap, Gel e Foto do quadro aparecem na Operação em Ver tudo numa tela. Levam ao bloco, abrem o que está recolhido e contornam o bloco por quase 2 segundos, também quando ele já está à vista. Sem paradas, Paradas mostra as horas, onde elas são lançadas. Logo depois de digitar uma hora, o redesenho da tela cortava a rolagem e nada acontecia; agora o destino é mantido (`irAoBloco`, `mostraBloco`). Sem animação quando o aparelho pede menos movimento.
 - **Dias futuros do Histórico (DIA-FUTURO):** na Operação e na Manutenção, o dia que ainda não chegou aparece tracejado, sem fundo, e não abre. O leitor de tela diz "ainda não chegou"; antes dizia "sem turno fechado" ou "nada", como um dia sem registro. Com o Histórico aberto na meia-noite, o dia novo abre na batida do relógio dos avisos (60 s) ou ao voltar ao app; com o dedo na tela ou campo em uso, espera (`VAC_VIRADA`).
@@ -254,6 +274,35 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Administração, versões das páginas:** todas as páginas incorporadas entram no histórico já na primeira varredura. Base que está sendo regravada naquele instante é relida. Antes, uma página podia ficar para a segunda varredura, com uma gravação a mais.
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
+
+## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
+
+- **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
+- **Como ficou:** cada clique anda um dia. A data tem largura fixa e a barra do dia vazio reserva o espaço do botão de recolher.
+- **Tela estreita (até 560 px):** as setas têm 44 × 44 px e ficam nas pontas da linha, na mesma altura com o dia cheio ou vazio; o botão de recolher vai para depois de "Mais ações".
+- **Só layout:** nenhum número, filtro, quadro ou impressão muda. Teste `lancamento-setas-dia`.
+
+## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.220 (24/12/2026)
+
+- **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
+- **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
+- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela.
+- **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
+- **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
+- **Teste:** `casca-aba-abertura`.
+
+## GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO · Limpar base confere a pasta; dia antigo sem código · plataforma 3.2.220, Gel 3.0.11 (24/12/2026)
+
+- **Limpar base (Configuração › Backup)** relê a pasta antes de gravar, como toda gravação do Gel. Nada é limpo, e a janela diz o motivo, quando:
+  - o arquivo foi apagado ou está com 0 byte: não é recriado; o botão leva a Pasta da rede, que já pergunta antes de criar;
+  - a base é de versão mais nova ou anterior;
+  - outra estação gravou depois que a janela abriu: mostra o que mudou e pede LIMPAR de novo;
+  - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
+  - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
+- **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia e no instante da escrita (`vacEscreverSeIgual`): o que outra estação gravou nesse meio-tempo fica.
+- Backup do dia e configurações mantidas: como antes.
+- **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
+- **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
 
 ## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.215, Equipamentos 3.11.8 (24/12/2026)
 
@@ -717,7 +766,7 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Limite:** a mesma pessoa, em dois computadores, com a mesma ação e o mesmo detalhe no mesmo milissegundo: as duas bases ficam com a mesma `marca` e a diferença não é percebida.
 - **Limite:** duas pessoas fecham o mesmo mês no mesmo milissegundo: vale o fechamento de uma, sem aviso à outra.
 - **3.2.163 (Waste 3.1.9):** a importação aparece no aviso com o número da ordem (até 5, depois o total); desfazer importação que já saiu da base diz que nada foi desfeito; a cópia não gravada que sai da tela não apaga mais o acompanhamento de outra gravação.
-- **Limite:** pasta fora do ar e outra pessoa grava nesse meio-tempo: ver WASTE-FILA em [PENDENCIAS](../PENDENCIAS.md).
+- **Pasta fora do ar e outra pessoa grava nesse meio-tempo:** ver [WASTE-FILA](#waste-fila--alteração-do-waste-feita-sem-a-pasta--plataforma-32219-waste-3119-24122026).
 - **Teste:** `waste-gravou-por-cima` (duas estações, com importação KKBC_ORD, fechamento e reabertura reais).
 
 ## GEL-PRESO · Gestão de Gel: bloqueio que quem liberou não viu continua valendo · plataforma 3.2.163, Gel 3.0.4 (22/12/2026)
@@ -729,6 +778,7 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
 - **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
 - **Liberação só na fila:** com a pasta fora do ar, a tela diz "Liberação guardada, ainda não gravada na pasta". O cartão e a ficha do barril mostram que falta gravar, até gravar.
+- **Liberado na fila e bloqueado de novo (item 7, Gel 3.0.11):** o selo "liberação não gravada" sai; vale o bloqueio.
 - **Quem pode liberar:** o aviso de barril que continua bloqueado lista os perfis do cadastro que podem gravar na Gestão de Gel (a permissão que a plataforma já exige; nada mudou nela).
 - **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
 - **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado). A prévia e o aviso da importação dizem o motivo; a ficha do barril mostra "Bloqueado por".
