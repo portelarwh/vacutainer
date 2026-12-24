@@ -57,6 +57,7 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 ## TOQUE-POS · Toque repetido, atalhos e dias futuros · Linha no celular
 
 - **Dois toques rápidos (TOQUE-DUPLO-TIPO):** em botão que liga e desliga (tipo, condição, conserto, motivo, situação, atividade da rotina, dia do Histórico, blocos que abrem e fecham), o segundo toque no mesmo botão em menos de 300 ms não conta. Outro botão vale na hora, e dois toques com pausa continuam desligando. Contador e chip de tempo ou quantidade aceitam toque rápido. A lista está em `VAC_AVISO.LIGA`.
+- **Atalhos do Resumo do turno (ATALHO-MUDO):** Paradas, Scrap, Gel e Foto do quadro aparecem na Operação em Ver tudo numa tela. Levam ao bloco, abrem o que está recolhido e contornam o bloco por quase 2 segundos, também quando ele já está à vista. Sem paradas, Paradas mostra as horas, onde elas são lançadas. Logo depois de digitar uma hora, o redesenho da tela cortava a rolagem e nada acontecia; agora o destino é mantido (`irAoBloco`, `mostraBloco`). Sem animação quando o aparelho pede menos movimento.
 - **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
 - **Testes:** `linha-toque-pos`.
 

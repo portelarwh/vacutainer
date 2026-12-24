@@ -58165,6 +58165,7 @@ nav.tabs[hidden]{display:none}nav.tabs a{min-height:62px;display:grid;place-item
 .pbar{height:10px;border-radius:99px;background:var(--sf2);overflow:hidden;border:1px solid var(--ln)}.pbar i{display:block;height:100%;background:var(--ac)}
 /* 2.14.0 · hora pintada (verde/vermelho), resumo do turno B, Meu mês e gráfico por dia */
 .slot .in.hok{background:color-mix(in srgb,var(--ok) 22%,var(--sf));border-color:var(--ok)}.slot .in.hbad{background:color-mix(in srgb,var(--crit) 20%,var(--sf));border-color:var(--crit)}
+[aqui]{outline:4px solid var(--ac);outline-offset:3px;border-radius:12px}@media (prefers-reduced-motion:no-preference){[aqui]{animation:aqui .45s ease-in-out 3 alternate}@keyframes aqui{from{outline-color:transparent}}}
 .rtb{display:grid;gap:6px}.rtl{display:grid;grid-template-columns:auto 1fr 26px;gap:8px;align-items:center;min-height:52px;width:100%;border:1px solid var(--ln);border-radius:12px;background:var(--sf2);color:var(--ink);padding:6px 10px;text-align:left;font-size:14px}
 .rtl i{font-style:normal;font-size:18px;text-align:center}.rtl span{font-weight:700}.rtl b{justify-self:end;font-size:14px;color:var(--mut);font-weight:600}.rtl em{font-style:normal;font-weight:700;text-align:center;border-radius:99px;width:24px;height:24px;line-height:24px;font-size:14px}
 .rtl.k em{background:var(--ok);color:#fff}.rtl.w em{background:var(--crit);color:#fff}.rtl.f em{background:var(--warn);color:#fff}.rtl.w b{color:var(--crit)}
@@ -60880,6 +60881,14 @@ function tabs(rota){$('#tabs').innerHTML=ROTAS.map(([k,t,i])=>`<a href="#${k}" c
 const emUso=()=>{const e=document.activeElement;return!!document.querySelector('.modal,.ov,#vw,#naoJuntou,[aria-modal="true"]')||!!e&amp;&amp;e.matches('#app textarea,#app select,#app input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')};
 /* foco pedido depois de redesenhar: se nesse meio tempo a pessoa já entrou em outro campo, o foco fica onde ela está */
 const focaDepois=acha=>setTimeout(()=>{const a=document.activeElement;if(a&amp;&amp;a!==document.body&amp;&amp;a.matches('input,textarea,select'))return;const e=acha();if(e)e.focus()},0);
+/* atalhos do Resumo do turno: levam ao bloco, abrem o que está recolhido e contornam por instantes, para se ver onde é mesmo que já esteja à vista. Sem paradas, mostra as horas, onde elas são lançadas.
+   Quem acabou de digitar uma hora tem a tela redesenhada logo depois do toque, e isso cortava a rolagem calado: BLOCO guarda o destino e render() vai de novo, até a pessoa tocar em outra coisa. O destaque é atributo, não classe, porque textos() repõe as classes */
+let BLOCO=null;
+function irAoBloco(k){BLOCO={k,ate:Date.now()+1500};document.addEventListener('pointerdown',()=>{BLOCO=null},{once:true});mostraBloco()}
+function mostraBloco(refeita){if(!BLOCO||Date.now()>BLOCO.ate)return;const e=BLOCO.k==='par'?$('.pars')||$('.grade-horas'):$('#'+BLOCO.k);if(!e)return;const d=$('details.rec',e);if(d&amp;&amp;!d.open)d.open=RECAB[d.dataset.rec]=true;
+ const r=e.getBoundingClientRect(),topo=($('#vacBar')?.getBoundingClientRect().bottom||0)+5,base=($('.bar')?.getBoundingClientRect().top||innerHeight)-5,cabe=r.height<=base-topo;
+ if(r.top<topo||r.bottom>base)scrollBy({top:cabe?(r.top+r.bottom-topo-base)/2:r.top-topo,behavior:refeita||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+ const f=$('summary,h2',e)||e;if(f.tabIndex<0)f.tabIndex=-1;f.focus({preventScroll:true});$$('[aqui]').forEach(x=>x.toggleAttribute('aqui',false));e.toggleAttribute('aqui',true);setTimeout(()=>e.toggleAttribute('aqui',false),1800)}
 const depoisDoToque=()=>{const f=ja=>{if(!ja&amp;&amp;emUso())return false;const y=scrollY;render();scrollTo(0,y)};if(window.VAC_AVISO)return window.VAC_AVISO.semToque('campo',f);f(true);return false};
 let TELA='';
 /* a única função que atualiza os textos calculados da Operação: a própria tela, desenhada agora, é a referência. Turno trocado na outra aba é outra tela: espera o redesenho */
@@ -60891,7 +60900,7 @@ const pedeTextos=()=>{if(window.VAC_AVISO)window.VAC_AVISO.semToque('textos',()=
 $('#app').addEventListener('change',e=>{if(e.target.isConnected)pedeTextos()});
 function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
  a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
- ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;scrollTo(0,0)}
+ ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;scrollTo(0,0);if(BLOCO)queueMicrotask(()=>mostraBloco(true))}
 const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
 
 /* ============================ início ============================ */
@@ -61199,7 +61208,7 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id,ant=await antigaDe(id);const fora=()=>{const s=!TURNOS.includes(T);if(s)toast('Este turno não está mais neste celular. Nada foi gravado.');return s||soDono(T)};if(fora())return;await FotoDB.por(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});if(fora()){await voltaFoto(id);return}
   T.foto=id;if(rr())toast('Foto do quadro anexada');else if(!RECUSOU&amp;&amp;conflitoTurnos)toast('Foto pronta. Toque em Juntar para gravar.')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
  if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v)v.src=URL.createObjectURL(b)});
- $$('[data-rtb]').forEach(b=>b.onclick=()=>{const k=b.dataset.rtb,e=k==='par'?($('.pars')||$('.hh')):$('#'+k);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})});
+ $$('[data-rtb]').forEach(b=>b.onclick=()=>irAoBloco(b.dataset.rtb));
  const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
  const eg=$('#etTog');if(eg)eg.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);TUDO_T=!TUDO_T;render();scrollTo(0,0)};
  const brs=$('#bRasc');if(brs)brs.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);if(salvarT(T.id)){toast('Rascunho salvo neste celular');ir('inicio')}};
