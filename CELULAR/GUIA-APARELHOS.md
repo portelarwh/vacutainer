@@ -270,8 +270,8 @@ Siga os 8 passos de [Publicar a versão 8](LEIAME.md#avisos-com-o-app-fechado-no
 | Checklist concluído | Liderança e supervisão |
 | Checklist não concluído no prazo | Quem está no checklist, mais liderança e supervisão |
 | Turno fechado | Liderança e supervisão |
-| Atendimento aberto há mais de 12 h | O próprio técnico, mais a liderança |
-| Versão nova do app | Ninguém, até você escolher |
+| Atendimento aberto há mais de 12 h | **Vem desligado.** Ligado: o próprio técnico, mais a liderança |
+| Versão nova do app | **Vem desligado.** Ligue e escolha quem recebe |
 
 ### 9.3 Em cada celular
 
