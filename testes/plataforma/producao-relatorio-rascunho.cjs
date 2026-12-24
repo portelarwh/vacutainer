@@ -13,6 +13,15 @@ const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
   const quieto = p => p.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
   const grava = async p => { await p.f.evaluate(() => Store.flush().catch(() => { })); await quieto(p); };
+  /* juiz (24/12/2026): a gravação da outra estação tem de estar no arquivo antes do passo seguinte; se não estiver, o teste para e diz
+     o estado dela (status, dirty, ops, rev) e o que o arquivo tem, para a causa aparecer na própria falha */
+  const gravaConfere = async (p, texto) => {
+    await grava(p); const base = await arquivo('oee-vacutainer-base.json'), notas = (base.reportNotes || []).filter(n => !n.deleted).map(n => n.text);
+    if (notas.includes(texto)) return;
+    const st = await p.f.evaluate(async () => ({ status: Store.S.status, mode: Store.S.mode, dirty: Store.S.dirty, saving: !!Store.S.saving, erro: Store.S.error, ops: (Store.S.ops || []).length, rev: Store.S.baseVersion, notasNaTela: (Store.S.db.reportNotes || []).filter(n => !n.deleted).map(n => n.text), pendente: !!(await Store.IDB.get('pending')) }));
+    const aud = (base.auditLog || []).slice(-4).map(a => [a.ts, a.user, a.action, a.entity, a.dbVersion].join(' '));
+    throw new Error('gravação da outra estação não chegou ao arquivo: ' + JSON.stringify({ texto, estacao: st, arquivo: { rev: base.databaseVersion, em: base.lastModifiedAt, por: base.lastModifiedBy, notas, aud } }));
+  };
   const reler = async p => { await p.f.evaluate(() => Store.checkExternal()); await p.f.waitForTimeout(800); };
   const fail = [], caso = (ok, m) => { console.log((ok ? 'ok ' : 'VERMELHO ') + m); if (!ok) fail.push(m); };
   await A.bringToFront();
@@ -71,7 +80,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   caso(t5a.marca && t5.nota === 'Comentário de A e mais' && !t5.marca, '5 Descartar volta ao comentário salvo e tira a marca (' + JSON.stringify({ antes: t5a.marca, t5 }) + ')');
 
   // 7 rascunho aberto em A e B salva outro comentário no mesmo relatório: Salvar de A avisa com o texto de B e não apaga calado
-  await B.bringToFront(); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário salvo por B'); }, await A.f.evaluate(() => App.rep.model.key)); await grava(B);
+  await B.bringToFront(); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário salvo por B'); }, await A.f.evaluate(() => App.rep.model.key)); await gravaConfere(B, 'Comentário salvo por B');
   await A.bringToFront(); await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
   await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' versão A'); await fora();
   await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(1500);

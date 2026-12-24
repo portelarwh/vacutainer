@@ -15,7 +15,7 @@ const PREP = async () => {
   await w(bases, 'ordens-base.json', JSON.stringify({ schema: 'vac-ordens', schemaVersion: 1, rev: 3, revId: 'rA', revBy: 'Estação A', competencias: { '2026-09': { mb51: { arquivo: 'set.txt' }, resultado: null } }, auditoria: [], exports: {} }));
   const bk = await d.getDirectoryHandle('00. Backups', { create: true }); await w(bk, 'oee-vacutainer-base_2026-01-01.json', '{"legado":true}');
   const mod = await bk.getDirectoryHandle('OEE', { create: true }); await w(mod, 'oee-vacutainer-base_2026-02-01.json', '{"modulo":true}');
-  await IDB.set('ordens', null); await IDB.set('ordens.pend', null); try { localStorage.removeItem('ordens.bk'); } catch (e) { }
+  await IDB.set('ordens', null); await IDB.set('ordens.pend', null); await IDB.set('ordens.pends', null); try { localStorage.removeItem('ordens.bk'); } catch (e) { }
   await Store.connect(FolderBackend(d), { ask: false });
   window.__be = Store.S.backend; window.__orig = { ws: __be.writeSibling, bs: __be.backupSub };
   // falha de leitura no próprio acesso ao arquivo (vale para o código antigo e o novo): __falhaLer = n → as próximas leituras de ordens-base.json falham a partir da n-ésima
@@ -47,7 +47,7 @@ const PREP = async () => {
     Ord.carregado = false; await Ord.carregar(true); const errC = Ord.err, fonte = Ord.fonte;
     const antes = await __ler(); __muda('2026-10'); let msg = '';
     try { await Ord.gravar('2026-10', 'importação'); } catch (e) { msg = e.message; }
-    const depois = await __ler(); const pend = await IDB.get('ordens.pend'); window.__falhaLer = 0;
+    const depois = await __ler(); const pend = ((await IDB.get('ordens.pends')) || {})[Ord.chavePasta()] || await IDB.get('ordens.pend');   /* ORD-PEND: pendência por pasta e base */ window.__falhaLer = 0;
     return { errC, fonte, msg, igual: antes === depois, pend: pend && pend.comps };
   });
   ok(/Não consegui ler ordens-base\.json/.test(r.errC) && /Nada será gravado/.test(r.errC), `carregar com erro de leitura: avisa e identifica a cópia (${r.errC.slice(0, 70)}…)`);
@@ -63,7 +63,7 @@ const PREP = async () => {
   });
   ok(r.pend && r.pend.join() === '2026-10' && r.comps.join() === '2026-09,2026-10' && r.aviso, `outra aba: pendência reaplicada sobre a pasta e aviso "Gravar de novo" (${r.comps.join()})`);
   // "Gravar de novo" com a pasta respondendo: mescla e confirma
-  r = await p2.evaluate(async () => { if (Ord.reenviar) await Ord.reenviar(); const bd = await (await navigator.storage.getDirectory()).getDirectoryHandle('00. Bases'); const t = JSON.parse(await (await (await bd.getFileHandle('ordens-base.json')).getFile()).text()); return { comps: Object.keys(t.competencias).sort(), pend: Ord.pend, idb: await IDB.get('ordens.pend'), rev: t.rev }; });
+  r = await p2.evaluate(async () => { if (Ord.reenviar) await Ord.reenviar(); const bd = await (await navigator.storage.getDirectory()).getDirectoryHandle('00. Bases'); const t = JSON.parse(await (await (await bd.getFileHandle('ordens-base.json')).getFile()).text()); return { comps: Object.keys(t.competencias).sort(), pend: Ord.pend, idb: ((await IDB.get('ordens.pends')) || {})[Ord.chavePasta()] || await IDB.get('ordens.pend'), rev: t.rev }; });
   ok(r.comps.join() === '2026-09,2026-10' && !r.pend && !r.idb, `Gravar de novo: competência da outra estação preservada e pendência limpa (rev ${r.rev}; ${r.comps.join()})`);
   await p2.close();
 
