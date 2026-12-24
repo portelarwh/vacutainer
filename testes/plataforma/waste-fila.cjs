@@ -167,7 +167,7 @@ const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await n
       assert.equal(st.nao.length, 2, JSON.stringify(st)); assert.match(st.nao[0], /prévia desta importação não vale mais/); assert.match(st.nao[1], /depende/);
       assert.ok(!d.imports.some(i => i.id === impA), 'a importação de A não foi gravada'); assert.ok(d.imports.some(i => i.status !== 'cancelado' && i.usuario === 'Pessoa Fictícia B' && i.periodos.includes('2026-11')), 'a de B ficou');
       const b = await banda(A); assert.equal(b.meu, 0, JSON.stringify(b)); assert.match(b.txt, /Refaça pela tela/);
-      await clica(A, 'n0', 'baixar'); const dl = await A.f.evaluate(() => __dl.at(-1)); assert.match(dl.n, /NAO-GRAVADO_importacao/); assert.equal(dl.o.a.rows.length, info.n);
+      await clica(A, 'n0', 'baixar'); const dl = await espera(() => A.f.evaluate(() => __dl.at(-1))); assert.match(dl.n, /NAO-GRAVADO_importacao/); assert.equal(dl.o.a.rows.length, info.n);
       await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => WF.nao.length === 1));
       await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => WF.nao.length === 0));
       assert.equal((await A.f.evaluate(() => IDB.get('descartadas'))).length, 2);
