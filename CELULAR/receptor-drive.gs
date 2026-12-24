@@ -1094,3 +1094,105 @@ function contratoTurno() {
   return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
 }
 /* /TURNO_REGRAS */
+
+// Regras dos avisos: cópia do bloco celular/avisos-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
+/* AVISOS_REGRAS */
+/* Avisos do Linha · regras puras, iguais no celular e no receptor do Drive (Apps Script V8).
+   Sem tela, rede ou relógio: a hora entra por parâmetro, sempre local, em texto AAAA-MM-DDTHH:MM. Pessoa sempre pelo ID.
+   Lembrete ao técnico (man): o que ficou aberto no turno dele, antes do fim e depois do fim. */
+function contratoAvisos() {
+  const VERSAO = 1, FOLGA = 120, DURA = 30;   // FOLGA: o turno já conta 2 h antes de começar; DURA: tempo em que o lembrete de depois ainda sai
+  const PADRAO = { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false } };
+  /* "Continua no próximo turno" (mm.continua) e o motivo que o atendimento pendente já guarda (motivoPend, os mesmos códigos de MM.faltas) */
+  const MOTIVOS = [['peca', 'Aguardando peça'], ['parada', 'Parada da linha'], ['terceiro', 'Terceiro'], ['turno', 'Passado ao próximo turno'], ['outro', 'Outro']];
+  const PEND = { peca: 'Aguardando peça', parada: 'Aguardando parada', terceiro: 'Aguardando terceiro', outro: 'Outro' }, MOTIVOS_PEND = Object.keys(PEND);
+
+  const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [];
+  const p2 = n => String(n).padStart(2, '0');
+  const ms = t => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(txt(t)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : NaN; };
+  const jlo = n => { const d = new Date(n); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + 'T' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+  const mais = (t, min) => jlo(ms(t) + min * 60000), dia = t => txt(t).slice(0, 10);
+  const hm = s => { const m = /^(\d{1,2}):(\d\d)/.exec(txt(s)); return m ? +m[1] * 60 + +m[2] : null; };
+
+  /* inícios do turno na data, pela vigência e pelo dia da semana; fim menor ou igual ao início termina no dia seguinte */
+  function turnosDe(jornadas, turno, d) {
+    const sem = new Date(ms(d)).getUTCDay();
+    return lst(jornadas).filter(j => j && txt(j.c) === turno && (!j.de || j.de <= d) && (!j.ate || d <= j.ate) && (!lst(j.dias).length || lst(j.dias).map(Number).includes(sem)))
+      .map(j => { const a = hm(j.i), b = hm(j.f); return a == null || b == null ? null : { dia: d, turno, ini: mais(d, a), fim: mais(d, b + (b <= a ? 1440 : 0)) }; }).filter(Boolean);
+  }
+  /* o turno mais recente da pessoa que já começou (ou começa em até 2 h), até 7 dias para trás */
+  function janela(o) {
+    const turno = txt(o && o.turno), agora = txt(o && o.agora); if (!turno || !Number.isFinite(ms(agora))) return null;
+    const hoje = dia(agora), em = n => turnosDe(o.jornadas, turno, dia(mais(hoje, n * 1440))); let w = null;
+    for (let n = 1; n >= -7 && !w; n--) for (const t of em(n)) if (mais(t.ini, -FOLGA) <= agora && (!w || t.ini > w.ini)) w = t;
+    if (!w) return null;
+    let prox = ''; for (let n = -7; n <= 14 && !prox; n++) for (const t of em(n)) if (t.ini > w.ini && (!prox || t.ini < prox)) prox = t.ini;
+    return { dia: w.dia, turno: w.turno, ini: w.ini, fim: w.fim, prox };
+  }
+
+  const motivoPend = x => { const m = txt(x && x.motivoPend); return x && x.sit === 'pendente' && MOTIVOS_PEND.includes(m) ? m : ''; };
+  /* continua, com motivo em texto: da marca (c) ou do próprio atendimento pendente (x) */
+  const motivoTxt = c => { const k = txt(c && c.motivo), n = (MOTIVOS.find(m => m[0] === k) || [])[1] || '', t = txt(c && c.txt); return n && t ? n + ' · ' + t : n || t; };
+  const motivoPendTxt = x => PEND[motivoPend(x)] || '';
+
+  /* o que a pessoa tem aberto, por grupo. Item sem ID de técnico ou de outra pessoa fica fora.
+     motivo = pendente que já diz por que ficou pendente: vale como "continua" e não entra no aviso. antes = de turnos anteriores. */
+  function abertos(o) {
+    const r = { fechar: [], falta: [], rotina: [], continua: [], motivo: [], antes: [] }, eu = txt(o && o.porId), w = (o && o.janela) || null; if (!eu) return r;
+    /* o turno começa 2 h antes, ou de manhã no mesmo dia (quem trocou de turno no meio do dia leva o que abriu); na noite, só depois do fim da noite anterior */
+    const manha = w && w.dia + 'T' + (dia(w.fim) === w.dia ? '00:00' : w.fim.slice(11)), folga = w && mais(w.ini, -FOLGA), desde = w && (manha < folga ? manha : folga);
+    for (const x of lst(o.itens)) {
+      if (!x || !txt(x.id) || txt(x.tecId) !== eu) continue;
+      const c = x.continua, marcado = !!c && (!w || (c.dia === w.dia && txt(c.turno) === w.turno));   // sem horário do turno no celular, a marca vale enquanto existir
+      if (x.k === 'rt') {
+        if (x.fechada) continue;
+        if (marcado) r.continua.push(x.id);
+        else if (!w || x.d === w.dia) r.rotina.push(x.id);
+        else if (x.d < w.dia) r.antes.push(x.id);
+        else if (x.d === dia(w.fim) && txt(x.criadaEm) && x.criadaEm < w.fim) r.rotina.push(x.id);   // turno que cruza a meia-noite: o app abre outra rotina na data nova
+        continue;
+      }
+      const g = x.sit === 'pendente' || (x.ini && !x.fim) ? 'fechar' : x.fim && x.falta ? 'falta' : ''; if (!g) continue;
+      const quando = txt(x.ini) || txt(x.criadaEm);
+      r[marcado ? 'continua' : motivoPend(x) ? 'motivo' : w && quando && quando < desde ? 'antes' : g].push(x.id);
+    }
+    return r;
+  }
+
+  const minutos = (v, padrao) => v != null && v !== '' && Number.isFinite(+v) && +v > 0 ? +v : padrao;
+  const faixas = (w, man) => { const m = man || {}; return !w ? [] : [
+    { h: 'antes', de: mais(w.fim, -minutos(m.antesMin, PADRAO.man.antesMin)), ate: w.fim, on: m.antes !== false },
+    { h: 'depois', de: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin)), ate: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin) + DURA), on: m.depois !== false }]; };
+  /* só os horários ligados */
+  const horarios = (w, man) => man && man.on === false ? [] : faixas(w, man).filter(f => f.on).map(f => ({ h: f.h, de: f.de, ate: f.ate }));
+
+  function decide(o) {
+    const nao = (motivo, h) => ({ h: h || '', enviar: false, generico: false, motivo }), w = o.janela, man = o.man || PADRAO.man, a = o.abertos || {};
+    if (man.on === false) return nao('desligado');
+    if (!w) return nao('sem-turno');
+    const f = faixas(w, man).find(x => o.agora >= x.de && o.agora <= x.ate);
+    if (!f) return nao('fora-de-hora');
+    if (!f.on) return nao('desligado', f.h);
+    if (lst(o.enviados).includes(f.h)) return nao('ja-enviado', f.h);
+    if (['fechar', 'falta', 'rotina'].some(k => lst(a[k]).length)) return { h: f.h, enviar: true, generico: false, motivo: 'aberto' };
+    const c = o.contato, sabe = c && txt(c.em) >= mais(w.ini, -FOLGA) && typeof c.fila === 'number';   // fila ausente é não saber, não é zero
+    if (!sabe) return nao('sem-contato', f.h);
+    return c.fila > 0 ? { h: f.h, enviar: true, generico: true, motivo: 'fila' } : nao('nada-aberto', f.h);
+  }
+
+  /* partes do texto: grupo zerado ou sem número não aparece */
+  function partes(d) {
+    const n = k => { const v = d && d[k]; return typeof v === 'number' && v > 0 ? v : 0; }, r = [];
+    if (n('fechar')) r.push(n('fechar') + ' para fechar');
+    if (n('falta')) r.push(n('falta') + ' com dado faltando');
+    if (n('rotina')) r.push(n('rotina') > 1 ? n('rotina') + ' rotinas abertas' : 'rotina aberta');
+    return r;
+  }
+  function texto(ev, d) {
+    if (ev !== 'man') return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
+    const p = partes(d);
+    return { titulo: 'Atendimentos do turno', corpo: p.length ? (d.h === 'depois' ? 'Turno terminou: ' : 'Turno terminando: ') + p.join(', ') + '.' : 'Confira os atendimentos do turno no Linha.' };
+  }
+  return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
+}
+/* /AVISOS_REGRAS */
