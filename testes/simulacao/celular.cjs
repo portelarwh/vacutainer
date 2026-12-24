@@ -62,7 +62,7 @@ async function rotina(amb, c, u, p, a) {
   const { pg, m } = await abrir(amb, c, u, 'man', a.quando); await m.toca('#novoFora'); await pg.waitForSelector('#rcats');
   await m.escolhe('#rtec', p.id);
   const n = async () => ((await ler(pg, 'mm.rotinas')).at(-1) || { linhas: [] }).linhas.length;
-  if (a.semHoraAntes) { await m.toca(`[data-rcat="${a.linhas[0].cat}"]`); await m.escreve('#rIni', ''); await m.toca('[data-rm="30"]'); if (!await n()) { u.recusas++; u.recusasDe.push({ de: a.id, n: 1 }); } await m.toca(`[data-rcat="${a.linhas[0].cat}"]`); }
+  if (a.semHoraAntes) { await m.toca(`[data-rcat="${a.linhas[0].cat}"]`); await m.escreve('#rIni', ''); await m.toca('[data-rm="30"]'); if (!await n()) { u.recusas++; u.recusasDe.push({ de: a.id, n: 1 }); } await m.toca(`[data-rcat="${a.linhas[0].cat}"]`); await pg.waitForTimeout(350); /* TOQUE-DUPLO-TIPO: o segundo toque na mesma atividade em menos de 300 ms não conta */ }
   for (const [i, l] of a.linhas.entries()) { await m.toca(`[data-rcat="${l.cat}"]`); await m.escreve('#rTxt', l.txt); await m.escreve('#rIni', l.ini); await m.toca(`[data-rm="${l.min}"]`); if (await n() !== i + 1) throw new Error(`${a.id}: a linha ${l.cat} não entrou`); }
   await m.toca('#rFechar'); u.ids[a.id] = (await ler(pg, 'mm.rotinas')).at(-1).id; await pg.close();
 }

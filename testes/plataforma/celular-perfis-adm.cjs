@@ -33,7 +33,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     assert.ok(!/ficticio\.teste|hashficticio|sal070|Área fictícia/.test(A.txt), 'pacote sem e-mail, senha nem área');
     assert.ok(!/ficticio\.teste|hashficticio|sal070|Área fictícia/.test(A.html), 'Linha.html sem e-mail, senha nem área');
     assert.deepEqual(A.mods.gente, A.pac.gente, 'Linha.html gerado com a mesma gente'); assert.deepEqual(A.mods.perfis, A.pac.perfis, 'e os mesmos perfis');
-    assert.deepEqual(Object.keys(A.pac), ['a', 'v', 'id', 'op', 'man', 'meta', 'gente', 'perfis'], 'o que o app antigo lê continua no mesmo lugar'); assert.equal(A.pac.v, 1);
+    assert.deepEqual(Object.keys(A.pac), ['a', 'v', 'id', 'op', 'man', 'meta', 'gente', 'perfis', 'avisos'], 'o que o app antigo lê continua no mesmo lugar'); assert.deepEqual(A.pac.avisos, { v: 1, ev: { man: { depois: true } } }, 'aviso de 1 h ligado por padrão'); assert.equal(A.pac.v, 1);
     assert.ok(!/celular/.test(JSON.stringify(JSON.parse(A.D)[1])), 'montar o pacote não altera o perfil');
     console.log('ok pacote e Linha.html: gente e perfis ativos, só ID, nome, turno e perfil; perfil sem o campo mostra tudo');
 

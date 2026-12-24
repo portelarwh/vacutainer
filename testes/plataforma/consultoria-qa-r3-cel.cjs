@@ -196,6 +196,16 @@ const CASOS = {
     assert.match(await m.locator('#gesMsg').innerText(), /PASTA_ID/, 'mensagem cita a pasta do receptor');
     assert.deepEqual(semRuido(erros), []); await ctx.close();
   },
+  // pasta do receptor na lixeira do Drive ("config"): a tela manda restaurar antes de criar outra, inteira em 390 px
+  async 'CEL-15 pasta na lixeira: restaurar antes de criar outra'(b) {
+    const receptor = r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(r.request().method() === 'GET' ? { ok: true, v: 7, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, chk: true } : { ok: false, erro: 'config' }) });
+    const { m, ctx, erros } = await celular(b, { receptor, init: u => localStorage.setItem('linha.gestao.cfg', JSON.stringify({ url: u, leitura: 'leitura-ficticia' })), arg: URL_R }); await m.setViewportSize({ width: 390, height: 844 });
+    await m.click('[data-m="ges"]'); await m.locator('#gesMsg').waitFor(); if (await m.locator('#gesAtu').count()) await m.click('#gesAtu');
+    await m.waitForFunction(() => /lixeira/.test(document.getElementById('gesMsg')?.textContent || ''), null, { timeout: 15000 });
+    const x = await m.locator('#gesMsg').evaluate(e => ({ t: e.innerText, corta: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1, fora: document.documentElement.scrollWidth > innerWidth }));
+    assert.match(x.t, /ou a pasta está na lixeira do Drive: restaure antes de criar outra/); assert.deepEqual([x.corta, x.fora], [false, false]); if (process.env.FOTO) await m.screenshot({ path: process.env.FOTO });
+    assert.deepEqual(semRuido(erros), []); await ctx.close();
+  },
   // Observação da Equipe: atendimento aberto ontem às 23:31 e ainda em andamento à 01:31 aparece também hoje, sem mudar a contagem de abertos
   async 'EQ-01 em andamento de ontem aparece hoje'(b) {
     const { m, ctx, erros } = await celular(b, { hora: '2026-12-18T01:31:00-03:00' });
