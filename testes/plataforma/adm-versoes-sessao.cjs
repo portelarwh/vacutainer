@@ -11,14 +11,14 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
   const b = await chromium.launch(require('./chromium.cjs')()), url = 'http://127.0.0.1:' + srv.address().port + '/', erros = [];
   try {
     const ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } });
-    await ctx.addInitScript(() => { if (window === top) return; window.__av = []; new MutationObserver(() => { for (const t of document.querySelectorAll('#toast,.toast,#toasts>*')) { const s = t.innerText.trim(); if (s && !__av.includes(s)) __av.push(s); } }).observe(document, { subtree: true, childList: true, characterData: true }); });
+    await ctx.addInitScript(() => { if (window === top) return; window.__av = []; /* o observador vai para o document do módulo (__avLiga, como no abre-recusa): o script de início às vezes não roda de novo nele */ const varre = () => { for (const t of document.querySelectorAll('#toast,.toast,#toasts>*')) { const s = t.innerText.trim(); if (s && !__av.includes(s)) __av.push(s); } }; window.__avLiga = () => { if (window.__avDoc !== document) { window.__avDoc = document; new MutationObserver(varre).observe(document, { subtree: true, childList: true, characterData: true }); } varre(); }; __avLiga(); });
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept().catch(() => { }));
     await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url);
     await p.evaluate(async ({ bases, files }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Versoes', { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true });
       for (const [i, f] of Object.entries(files)) { if (!bases[i]) continue; const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(JSON.stringify(bases[i])); await w.close(); } window.showDirectoryPicker = async () => r; }, { bases, files });
     const ler = () => p.evaluate(async a => (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Versoes')).getDirectoryHandle('00. Bases')).getFileHandle(a)).getFile()).text(), files.portal);
     const antes = await ler(); await p.goto(url + '#/portal'); await require('./conectar-pasta.cjs')(p, 'Pasta-Versoes');
-    let f = null; for (let i = 0; i < 160 && !f; i++) { for (const q of p.frames().slice(1)) try { if (await q.evaluate(() => typeof Store !== 'undefined' && Store.mode === 'pasta' && !!Vers.dados && !Vers._p)) f = q; } catch (e) { } if (!f) await p.waitForTimeout(250); }
+    let f = null; for (let i = 0; i < 160 && !f; i++) { for (const q of p.frames().slice(1)) try { if (await q.evaluate(() => typeof Store !== 'undefined' && Store.mode === 'pasta' && !!Vers.dados && !Vers._p)) { await q.evaluate(() => window.__avLiga()); f = q; } } catch (e) { } if (!f) await p.waitForTimeout(250); }
     assert.ok(f, 'a Administração conectou e conferiu as versões');
     let s = await f.evaluate(() => ({ pend: Store.pending, pp: vacPagina.pendente(), err: Store.err, av: __av.filter(t => /não consegui gravar/i.test(t)) }));
     assert.deepEqual(s, { pend: false, pp: false, err: '', av: [] }, 'sem sessão: nada pendente e nenhum aviso de gravação'); assert.equal(await ler(), antes, 'sem sessão: o arquivo não muda');

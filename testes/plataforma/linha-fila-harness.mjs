@@ -19,6 +19,8 @@ const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','f
  'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const semSessao=','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
  'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
+/* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila */
+const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */
@@ -54,7 +56,7 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
   const agenda=(fn,ms)=>{if(ms>=600)return 0;pend++;const h=setImmediate(()=>{pend--;if(vivo.v)fn()});return h};
   class Relogio extends Date{constructor(...a){super(...(a.length?a:[relogio.t]))}static now(){return relogio.t}}
   const Math2=Object.create(Math);Math2.random=rnd;
-  const ctx=vm.createContext({console,JSON,Promise,Set,Map,Array,Object,String,Number,Boolean,Error,RegExp,isFinite,structuredClone,setImmediate,Date:Relogio,Math:Math2,
+  const ctx=vm.createContext({console,JSON,Promise,DOMException,Set,Map,Array,Object,String,Number,Boolean,Error,RegExp,isFinite,structuredClone,setImmediate,Date:Relogio,Math:Math2,
    localStorage:E.ls,indexedDB:E.indexedDB,IDBKeyRange:E.IDBKeyRange,setTimeout:agenda,clearTimeout:h=>{if(h){clearImmediate(h);pend--}},setInterval:()=>0,addEventListener:(t,f)=>{if(t==='pagehide')E.sai.push(f)},
    LS:{get:(k,d)=>{const v=E.ls.getItem('ls.'+k);return v==null?d:JSON.parse(v)},set:(k,v)=>E.ls.setItem('ls.'+k,JSON.stringify(v)),del:k=>E.ls.removeItem('ls.'+k)},
    APP_VERSION:'teste',PAGE:{id:'linha',baseFile:'linha360-base.json',backupDir:'00. Backups/Linha 360'},
@@ -64,8 +66,9 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),
    vacBackupRegistro:{registrar:async()=>{}},bkNome:()=>'bk-'+relogio.t+'.json',vacNaoAchou:e=>e&&e.name==='NotFoundError',vacFormatoBase:()=>'',vacDemo:{publicar:()=>{}},
    confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,
+   vacSerialGravar:(pagina,pasta,fn)=>fn(),   /* LINHA-SAVE-ABAS: aqui cada estação é um contexto à parte, sem trava comum */
    vacVincularFila:async(store)=>{store.origem='pasta-ficticia';(store.queue||[]).forEach(o=>{if(!o._pasta)o._pasta=store.origem});if(store.fila){store.fila.origem=store.origem;store.fila.reservar(store.queue);await store.fila.espelhar(store.queue)}}});
-  vm.runInContext(FILA,ctx);vm.runInContext(CODIGO,ctx);E.ctx=ctx;E.S=ctx.__l.Store;
+  vm.runInContext(FILA,ctx);vm.runInContext(LEITURA,ctx);vm.runInContext(CODIGO,ctx);E.ctx=ctx;E.S=ctx.__l.Store;
   const timers=()=>new Promise((r,no)=>{let n=0;const v=()=>{if(!pend&&!E.S.saving)r();else if(++n>2e5)no(new Error(E.nome+': a gravação não termina'));else setImmediate(v)};v()});
   /* idb: espera também a fila durável assentar (a série de operações da vacFila e os pedidos ao IndexedDB) */
   E.quieto=async(idb=true)=>{for(let n=0;n<1e4;n++){await timers();if(!idb)return;const F=ctx.vacFila('linha'),p=F._p;await p;await new Promise(r=>setImmediate(r));if(F._p===p&&!E.emVoo()&&!pend&&!E.S.saving)return}throw new Error(E.nome+': a fila não assenta')};

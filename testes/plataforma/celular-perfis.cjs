@@ -11,7 +11,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', DIA = '2026-11-20';
-const cel = (op, man, ges, chk, enviar = false) => ({ op, man, ges, chk, enviar });
+const cel = (op, man, ges, chk, enviar = false, cad = false) => ({ op, man, ges, chk, cad, enviar });   // Cadastro (Entrega 5a): escondido nestes perfis; o perfil sem o campo o mostra
 const PERFIS = [
   { codigo: 'OPER2', nome: 'Operador II', celular: cel(false, false, false, true), ativo: true }, { codigo: 'OPER', nome: 'Operador', celular: cel(true, false, false, true), ativo: true },
   { codigo: 'LIDER', nome: 'Líder', ativo: true }, { codigo: 'NADA', nome: 'Visitante', celular: cel(false, false, false, false), ativo: true }, { codigo: 'VELHO', nome: 'Perfil antigo', ativo: false }];
@@ -51,7 +51,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
       menu: () => m.locator('.mods2').waitFor({ state: 'attached', timeout: 8000 }), pergunta: () => m.locator('#pfBusca').waitFor({ timeout: 8000 }),
       sou: async id => { await m.locator(`#pfLista [data-pf="${id}"]`).click(); await m.locator('#bkm #pfSim').click(); }, voltar: async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); },
       reabre: async () => { const n = await ctx.newPage(); n.on('pageerror', e => erros.push('celular: ' + e.message)); n.on('dialog', d => d.accept()); await m.close(); Object.assign(n, fabrica(n, ctx)); await n.abre(); return n; } });
-    const TODOS = ['op', 'man', 'ges', 'chk'];
+    const TODOS = ['op', 'man', 'ges', 'chk', 'cad'];
     const versao = async m => { await m.click('#ver'); await m.locator('#bkm #verT').waitFor(); const t = await m.locator('#bkm .vinfo').innerText(); await m.click('#verFecha'); return t; };   // LINHA-INICIO: a versão saiu do rodapé para a pílula
 
     // A) app gerado por plataforma antiga (sem gente): igual a hoje; o cadastro novo recebido pela tela traz as pessoas e pergunta
@@ -130,7 +130,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
     const rede = [], fechado = TURNO('t2', { fechado: true, fechadoEm: DIA + 'T12:00:00.000Z' }), semDrive = { 'linha.eu': '0701', 'mt.turnos': [TURNO('t1')], 'mm.atend': [ATEND, { ...ATEND, id: 'at2' }] };
     m = await celular({ ls: { ...semDrive, 'linha.backup': '{"url":"","token":"","ap":""}' } }); await m.abre(); await m.locator('#vacHome').click(); await m.menu();
     const av = (await m.locator('#pfAviso').innerText()).replace(/\s+/g, ' ');
-    assert.match(av, /Há 1 turno aberto de Operação\. Segue guardado neste celular\. Use Dados e envio\./); assert.match(av, /Há 2 atendimentos não enviados de Manutenção\. Seguem guardados neste celular\. Use Dados e envio\./); assert.equal(await m.locator('#dados .dbad').innerText(), '2', 'a bolinha conta os mesmos 2 (turno aberto não se envia)'); await m.context().close();
+    assert.match(av, /Há 1 turno aberto de Operação\. Segue guardado neste celular\. Abrir para concluir/); assert.match(av, /Há 2 atendimentos não enviados de Manutenção\. Seguem guardados neste celular\. Use Dados e envio\./); assert.equal(await m.locator('#dados .dbad').innerText(), '2', 'a bolinha conta os mesmos 2 (turno aberto não se envia)'); await m.context().close();
     m = await celular({ rede, ls: { 'linha.eu': '0701', 'mt.turnos': [fechado], 'linha.backup': { url: URL_RX, token: 'token-ficticio', ap: 'cel1' } } }); await m.abre(); await m.locator('#vacHome').click(); await m.menu();
     assert.match(await m.locator('#pfAviso').innerText(), /^Há 1 turno não enviado de Operação\. Ele segue guardado e vai para o Drive\.$/); assert.equal(await m.locator('#dados .dbad').innerText(), '1');
     await m.click('#dados'); await m.click('#envp'); assert.match(await m.locator('#vl').innerText(), /Operação · 1 turno/i); await m.locator('#volta, #canc').first().click();
@@ -182,7 +182,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
       const velhos = { 'mt.turnos': [TURNO('t1', { operador: 'Átila Fictício', operadorId: '0702' }), TURNO('t0', { fechado: true, operador: 'Átila Fictício', operadorId: '0702' })], 'mm.atend': [{ ...ATEND, id: 'ab1', fim: '', tec: 'Téo Fictício', tecId: '0708' }], 'mm.rotinas': [{ id: 'r1', data: DIA, tec: 'Téo Fictício', tecId: '0708', linhas: [{ id: 'l1', cat: 'limpeza', min: 10, ini: '08:00' }], fechada: false, enviado: false }] };
       const m = await celular({ ls: { ...deAtila, ...velhos } }); await m.abre(); await m.menu(); const antes = await m.evaluate(() => ['mt.turnos', 'mm.atend', 'mm.rotinas'].map(k => localStorage.getItem(k)));
       const tx = await trocar(m, '0703'); assert.match(tx, /Os próximos registros saem em nome de Lia Fictícia\. O que já foi lançado não muda\./);
-      assert.match(tx, /Manutenção vai pedir o nome: Lia Fictícia não está na lista dela\./); assert.match(tx, /Em aberto, de outra pessoa: 1 turno \(Átila Fictício\) e 1 atendimento \(Téo Fictício\)\./);
+      assert.match(tx, /Manutenção vai pedir o nome: Lia Fictícia não está na lista dela\./); assert.match(tx, /Em aberto, de outra pessoa: 1 turno \(Átila Fictício\), 1 atendimento \(Téo Fictício\) e 1 rotina \(Téo Fictício\)\./);
       await m.click('#bkm #canc'); assert.deepEqual(await quem(m), ['Átila Fictício', '0702', 'Téo Fictício', '0708'], 'Voltar não troca'); await m.locator('#pfLista [data-pf="0703"]').click(); await m.click('#bkm #pfSim'); await m.menu();
       assert.deepEqual(await quem(m), ['Lia Fictícia', '0703', '', ''], 'operadora na lista; técnico volta a não escolhido');
       assert.deepEqual(await m.evaluate(() => ['mt.turnos', 'mm.atend', 'mm.rotinas'].map(k => localStorage.getItem(k))), antes, 'registros existentes iguais'); assert.doesNotMatch(await aviso(m), /está com/);

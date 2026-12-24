@@ -54,7 +54,7 @@ const ok = m => console.log('ok ' + m);
       const novos = [['EQ01'], ['EQ02', 'EQ01'], ['EQ03', 'EQ02'], ['EQ90', '', false], ['EQ91', 'EQ90'], ['EQ99'], ['EQ100']];
       c.equipamentos = c.equipamentos.filter(e => e.codigo !== 'LINHA' && !novos.some(n => n[0] === e.codigo)).concat(
         novos.map(([codigo, pai, ativo]) => ({ codigo, nome: codigo === 'EQ99' ? 'N'.repeat(120) : 'Fictício ' + codigo, tipo: 'equipamento', ativo: ativo !== false, ...(pai ? { pai } : {}) })),
-        { codigo: 'LINHA', nome: 'Linha fictícia', tipo: 'linha', ativo: true });
+        { codigo: 'LINHA', nome: 'Linha fictícia sem tipo', ativo: true }, { codigo: 'LN-B', nome: 'Outra linha fictícia', tipo: 'linha', ativo: true });   // a linha sai pelo código (como no vacArvore) e pelo tipo
       vacDemo.salvar('cad', c);
       for (const id of ['9', '7', '10']) await Store.commit({ k: 'ponto', it: { id, equipamentos: [] } });
       for (const [cod, ponto] of [['EQ01', '9'], ['EQ02', '7'], ['EQ03', '10']]) await Store.commit({ k: 'vinculo', cod, ponto, base: [] });
@@ -68,10 +68,10 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(no('EQ01'), { c: 'EQ01', n: 'Fictício EQ01' });
     assert.deepEqual(no('EQ02'), { c: 'EQ02', n: 'Fictício EQ02', p: 'EQ01' });
     assert.deepEqual(no('EQ03'), { c: 'EQ03', n: 'Fictício EQ03', p: 'EQ02' });
-    for (const e of A.arv) for (const v of Object.values(e)) assert.equal(typeof v, 'string', 'c, n e p são texto');
-    assert.equal(no('LINHA'), undefined, 'a linha fica de fora');
+    for (const e of A.arv) for (const [k, v] of Object.entries(e)) assert.equal(typeof v, k === 'x' ? 'number' : 'string', 'c, n e p são texto; x é número');
+    assert.equal(no('LINHA'), undefined, 'a linha (código LINHA) fica de fora'); assert.equal(no('LN-B'), undefined, 'a linha (tipo linha) fica de fora');
     assert.equal(no('EQ90'), undefined, 'desativado fica de fora');
-    assert.deepEqual(no('EQ91'), { c: 'EQ91', n: 'Fictício EQ91' }, 'filho de pai desativado vem sem p');
+    assert.deepEqual(no('EQ91'), { c: 'EQ91', n: 'Fictício EQ91', x: 1 }, 'filho de pai desativado sem ancestral ativo: sem p, com x 1 (o pai não foi)');
     assert.equal(no('EQ99').n, 'N'.repeat(80), 'nome cortado em 80');
     const cods = A.arv.map(e => e.c);
     assert.deepEqual(cods, [...cods].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })), 'ordem de código');
@@ -92,11 +92,12 @@ const ok = m => console.log('ok ' + m);
     }
     ok('M4b niv e pol iguais ao export; pol só com contorno de 3 ou mais vértices');
 
-    // M5 · aditivo: sem arv, aprovadas, niv e pol, o pacote é o de antes
+    // M5 · aditivo: sem arv, aprovadas, niv, pol e sug, o pacote é o de antes
     const { arv, aprovadas, ...resto } = A;
     assert.equal('aprovadas' in A, false, 'sem aprovação: sem a chave');
     assert.deepEqual(Object.keys(resto), ['a', 'v', 'id', 'geradoEm', 'vb', 'pontos']); assert.equal(A.v, 1); assert.equal(A.a, 'linha-mapa');
-    for (const { niv, pol, ...p } of A.pontos) {
+    for (const { niv, pol, sug, ...p } of A.pontos) {
+      assert.ok(sug === undefined || sug === 1, 'sug (aditivo, ponto só com sugestão): 1 ou ausente');
       assert.deepEqual(Object.keys(p), ['id', 'n', 'nome', 'x', 'y', 'eqs']);
       assert.deepEqual([typeof p.id, typeof p.n, typeof p.nome, typeof p.x, typeof p.y], ['string', 'string', 'string', 'number', 'number']);
     }

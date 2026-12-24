@@ -108,7 +108,7 @@ Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamento
 | AR-02 | Mapa único e por nível; na árvore, local na planta ("Ponto N" ou "sem local") e "Ver no mapa" em cada nó (vieram da entrega 1) | Parcial (3.2.150): mapa único e por nível, painel com o local e `#foco=`. Falta o local e "Ver no mapa" na árvore da Administração (não entrou na Entrega 4) | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-mapa-unico`, `linha-mapa-nivel`, `linha-mapa-achar`, `linha-mapa-vincular`, `linha-mapa-permissao` |
 | AR-03 | Fotos ligadas ao equipamento | Entregue (3.2.160): dono pela pasta, correção no mapa, filtro, contagem e export. A galeria na ficha veio na Entrega 4 | `motor/linha`, `vacMapa`; `vac-mapa`, `linha-fotos-dono` |
 | AR-04 | Ficha do equipamento › Mapa | Pronta na plataforma 3.2.184 (Equipamentos 3.10.0, Linha 360° 3.17.0): botão Mapa na ficha e na gaveta abre a Linha 360° por cima, com mover ponto, Colocar no mapa e fotos; caminho e galeria na ficha | `modulo/App`, `motor/linha`, `motor/equip`, `comum/bases` (`vacImagens`); `casca-sobre`, `casca-sobre-periodo`, `linha-sobre`, `linha-sobre-colisao`, `equip-mapa` |
-| AR-05 | Celular: cadastro de campo | Pendente | |
+| AR-05 | Celular: cadastro de campo | Parcial (3.2.213): 5a pronta (EQ-ARV-05a), a consulta em todos os celulares (árvore, busca, onde está e mapa por nível, sem sinal). 5b pendente: edição, proposta do ADM, fotos e aprovação | `celular/cadastro`, `celular/linha`, `motor/linha` (`MapaEnv.pacote`), `motor/portal` (caixa do perfil); `cad-celular`, `cad-celular-consulta`, `cad-celular-mapa`, `linha-mapa-pacote`, `mapa-drive` |
 | AR-06 | Análise por área | Pendente | |
 
 ## Rota de implementação (ordem)

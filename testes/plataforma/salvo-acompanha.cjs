@@ -4,7 +4,9 @@
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [], caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 500)); } };
 let dia = 15; const vira = f => { dia++; return f.evaluate(d => vacPagina.periodo({ from: '2026-11-01', to: d, turno: '' }, ''), new Date(Date.UTC(2026, 10, dia)).toISOString().slice(0, 10)); };
 const ate = async (f, q) => { let v; for (let i = 0; i < 80; i++) { v = await f(); if (v === q) return v; await new Promise(r => setTimeout(r, 150)); } return v; };
-const ler = async (E, n) => { for (let i = 0; ; i++) try { return await E.p.evaluate(n => __ler(n), n); } catch (e) { if (i > 20 || !/NotReadable|JSON/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 100)); } };
+/* leitura no instante em que a outra estação troca o arquivo (createWritable/close): o OPFS responde NotReadableError ou NotFoundError (medido:
+   ~1 em 3 leituras com escrita contínua); tenta de novo só nesses erros e no JSON pela metade, até 21 vezes */
+const ler = async (E, n) => { for (let i = 0; ; i++) try { return await E.p.evaluate(n => __ler(n), n); } catch (e) { if (i > 20 || !/NotReadable|NotFound|JSON/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 100)); } };
 const poe = async (E, s, t) => { const l = E.f.locator(s); await l.click(); await E.p.keyboard.press('Control+A'); await E.p.keyboard.type(t); }, sai = E => E.f.evaluate(() => document.activeElement.blur()), valor = (E, s) => E.f.locator(s).inputValue(), so = process.argv[2];
 (async () => {
   if (!so || so === 'perdas') await duas('perdas', 'Módulo Waste', async (A, B) => {
