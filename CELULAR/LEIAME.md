@@ -157,7 +157,6 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 | Só falta conferir | liderança | Um pedido. Se o checklist for reaberto e voltar a esperar conferência, avisa de novo, uma vez por reabertura. |
 | Prazo vencido | pessoas do checklist e liderança | Sai em até 10 min. Se só falta conferir, só a liderança recebe. Adiar o prazo permite outro aviso; adiantar, não. |
 | Turno da Operação fechado | liderança | **Um aviso por turno.** Com mais de um operador no mesmo turno, só o primeiro que fecha avisa. Reabrir e fechar de novo não repete. Turno de antes de ontem não avisa. |
-
 | Atendimento aberto há mais de 12 h (desligado até ligar na Administração) | o técnico e a lista | Uma vez por atendimento. Na mesma rodada, um só aviso por pessoa, com a quantidade. Fechado, cancelado, apagado, sem hora de início, com "Continua" ou pendente com motivo não avisa. |
 | Versão nova do app (desligado até ligar na Administração) | só a lista | Uma vez por versão. O receptor lê `versao.json` na página do `AVISO_SITE`, no máximo 1 vez por hora. A primeira leitura só guarda a versão. Versão menor, página fora do ar ou resposta estranha não avisa. |
 
