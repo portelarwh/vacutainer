@@ -6,7 +6,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
   await duas('perdas', 'Módulo Waste', async (A) => {
     const f = A.f; await f.waitForFunction(() => ST.mode === 'pasta');
     await f.evaluate(async () => {
-      window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.confirm = () => true;
+      window.__av = []; window.__alvo = null; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.confirm = () => true;
       const raiz = await navigator.storage.getDirectory(); window.__dirA = ST.dir;
       const base = (await readRemote()).data, marca = (b, m) => ({ ...b, comments: [...(b.comments || []), { id: 'marca-' + m, ordem: '100234567', comp: '', tipo: 'comentário', causa: '', sub: '', texto: 'marca ' + m, user: 'Pessoa Fictícia', data: '2026-11-15T12:00:00.000Z', ativo: true }] });
       const grava = async (dir, caminho, nome, obj) => { let d = dir; for (const p of caminho) d = await d.getDirectoryHandle(p, { create: true }); const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(JSON.stringify(obj)); await w.close(); };
@@ -21,12 +21,13 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const marcas = d => d.comments.filter(c => /^marca-/.test(c.id)).map(c => c.id).sort().join();
     const falhas = [], caso = async (nome, fn) => { try { await fn(); console.log('ok ' + nome); } catch (e) { falhas.push(nome + ': ' + e.message.slice(0, 600)); } finally { await f.evaluate(() => __volta()).catch(() => {}); } };
     const abreLista = async () => { await f.evaluate(async () => { showTab('config'); await renderBackups(); }); await f.locator('[data-bkr]').first().waitFor(); };
-    const botao = () => f.evaluate(() => { const i = BK.findIndex(x => /_teste\.json$/.test(x.nome)); document.querySelector(`[data-bkr="${i}"]`).click(); });
+    /* acha pelo nome do arquivo e clica no mesmo instante: a aba redesenhada esvazia a lista enquanto lê a pasta. __alvo = o arquivo que este clique vai ler */
+    const botao = () => f.waitForFunction(() => { const l = [...document.querySelectorAll('#bkList tr')].find(x => /_teste\.json/.test(x.textContent)), b = l && l.querySelector('[data-bkr]'); if (b) { __alvo = BK.find(x => /_teste\.json$/.test(x.nome)).h; b.click(); } return !!b; }, null, { timeout: 15000 }).catch(e => { throw new Error('a linha do backup de teste não apareceu na lista: ' + e.message); });
 
     await caso('troca de pasta durante a leitura do arquivo: nada é restaurado na pasta nova', async () => {
       await abreLista();
-      await f.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.__soltaLer = null; const p = new Promise(r => { window.__soltaLer = r; });
-        FileSystemFileHandle.prototype.getFile = async function (...a) { if (/_teste\.json$/.test(this.name)) { FileSystemFileHandle.prototype.getFile = g; await p; } return g.apply(this, a); }; __av.length = 0; });
+      await f.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.__soltaLer = null; window.__alvo = null; const p = new Promise(r => { window.__soltaLer = r; });
+        FileSystemFileHandle.prototype.getFile = async function (...a) { if (this === __alvo) { FileSystemFileHandle.prototype.getFile = g; await p; } return g.apply(this, a); }; __av.length = 0; });
       await botao(); await A.p.waitForTimeout(200);
       await f.evaluate(async () => { await connectDir(await __dirB()); __soltaLer(); }); await f.waitForFunction(() => __av.length && !(ST.gravando > 0), null, { timeout: 15000 }); await A.p.waitForTimeout(500);
       const dB = await f.evaluate(async () => __lerDe(await __dirB()));

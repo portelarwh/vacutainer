@@ -10,7 +10,7 @@
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), http = require('http'), crypto = require('crypto');
 const { chromium, devices } = require('playwright');
-const { NOME_RX } = require('../receptor-cad-sim.cjs');
+const NOME_RX = require('vm').runInContext('CAD_FOTO', require('../receptor-cad-sim.cjs').receptorCad({}).ctx);   // a expressão do .gs
 const H = require('../../scripts/html.cjs').current();
 const MOD = H.text('celular/cadastro'), BASES = H.text('comum/bases'), MARCAS = H.text('comum/marcas');
 const ok = m => console.log('ok ' + m);
@@ -38,7 +38,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     /* o que ainda não passa (código começando por - ou _, longo demais): o celular recusa antes de enviar e manda Baixar ou compartilhar (V6 do cad-celular-envio) */
     for (const a of [['-X', 'Hífen no início', '20261221', 1], ['_X', 'Sublinhado no início', '20261221', 2], ['E' + 'Q'.repeat(100), 'Longo demais', '20261221', 3]]) {
       const n = CADPROP.nomeFoto(...a); assert.equal(cel(...a), n); assert.ok(!NOME_RX.test(n), 'fora da expressão: ' + n); }
-    /* a mesma expressão no celular/cadastro (NOME_RX), no celular/linha (CAD_NOME_RX) e no substituto do receptor */
+    /* a mesma expressão no celular/cadastro (NOME_RX), no celular/linha (CAD_NOME_RX) e no receptor */
     const rx = (txt, nome) => { const m = new RegExp(nome + '=(/(?:\\\\.|[^/\\n])+/[a-z]*)').exec(txt); assert.ok(m, nome); return new Function('return ' + m[1])(); };
     for (const [b, nome] of [['celular/cadastro', 'NOME_RX'], ['celular/linha', 'CAD_NOME_RX']]) { const r = rx(H.text(b), nome); assert.equal(r.source, NOME_RX.source, b + ' ' + nome); assert.equal(r.flags, NOME_RX.flags, b + ' ' + nome + ' (flags)'); }
     for (const a of [['EQ1', 'x', '2026-1-1', 1], ['EQ1', 'x', '20261223', 0], ['EQ1', 'x', '20261223', 1.5]]) assert.throws(() => cel(...a), /inválid/, 'recusa ' + JSON.stringify(a));

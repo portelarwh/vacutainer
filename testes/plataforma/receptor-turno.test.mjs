@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import helpers from '../../scripts/html.cjs';
 import { copiaNoReceptor, comRegras } from '../../scripts/receptor-regras.mjs';
-const req = createRequire(import.meta.url), { receptor } = req('../receptor-sim.cjs'), { rodar } = req('./receptor-v6-pedidos.cjs');
+const req = createRequire(import.meta.url), { receptor } = req('../receptor-sim.cjs'), { rodar, PEDIDOS } = req('./receptor-v6-pedidos.cjs');
 
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T02:00:00Z'), iso = ms => new Date(ms).toISOString();
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'], TURNO = 'Checklist/turno/', ID = 'chk-1';
@@ -23,7 +23,7 @@ function novo({ cadastro = true, enviado = false, fonte } = {}) {
   if (enviado) certo(pede('chkEnviar', { documento: documento() }));
   return { ...R, pede, doc: (id = ID) => R.json(TURNO + id + '.json'), indice: () => R.json(TURNO + 'indice.json') };
 }
-function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 7); assert.ok(r.agora); return r; }
+function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 8); assert.ok(r.agora); return r; }
 function nega(r, erro, m) { assert.equal(r.ok, false, m); assert.equal(r.erro, erro, m || JSON.stringify(r)); return r; }
 const responde = (R, porId, item, v = 'ok', x = {}) => R.pede('chkResponder', { id: ID, eventos: [ev({ item, v, ...(v === 'nok' ? { obs: 'vazando', semFoto: 'sem câmera' } : {}), ...x })] }, porId);
 const PERG = [...BASE.filter(i => i !== 'GMP-05'), 'MET-01', 'MET-02', 'av-1'];
@@ -38,11 +38,11 @@ test('regras: a cópia no receptor é igual ao bloco celular/turno-regras; diver
   assert.equal(spawnSync(process.execPath, ['scripts/receptor-regras.mjs', '--verificar'], { cwd: helpers.ROOT }).status, 0);
 });
 
-test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda v e o GET ganha chk', () => {
+test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda v, listar ganha bytes com o TOKEN e o GET ganha chk, cadastro e aviso', () => {
   const antes = req('../amostras/receptor-v6.json'), depois = rodar();
   for (const c of Object.keys(antes)) {
-    const { chk, ...get } = depois[c].get; assert.equal(chk, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
-    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; assert.deepEqual('v' in d ? { ...d, v: d.v === 7 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
+    const { chk, cadastro, aviso, avisoPub, ...get } = depois[c].get; assert.equal(aviso, true); assert.equal(avisoPub, undefined); assert.equal(chk, true); assert.equal(cadastro, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
+    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; if (d.arquivos && PEDIDOS[i].token === 'grava') for (const a of d.arquivos) { assert.ok(Number.isInteger(a.bytes)); delete a.bytes; } assert.deepEqual('v' in d ? { ...d, v: d.v === 8 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
     assert.deepEqual(depois[c].drive, antes[c].drive, c + ' Drive');
   }
 });
@@ -283,7 +283,31 @@ test('seis celulares, 100 rodadas intercaladas com falhas e confirmações perdi
 
 test('cota de propriedades esgotada: a ação chk* responde com a versão; as antigas respondem como na v6', () => {
   const props = { TOKEN: 'grava', PASTA_ID: 'x', get COTA() { throw new Error('cota do dia'); } }, novo = receptor(props), v6 = receptor(props, { fonte: readFileSync(new URL('../amostras/receptor-v6.gs', import.meta.url), 'utf8') });
-  assert.deepEqual(novo.post({ token: 'grava', acao: 'chkLista', chk: {} }), { ok: false, erro: 'Error: cota do dia', v: 7 });
+  assert.deepEqual(novo.post({ token: 'grava', acao: 'chkLista', chk: {} }), { ok: false, erro: 'Error: cota do dia', v: 8 });
   for (const p of [{ token: 'grava', acao: 'listar' }, { token: 'grava', nome: 'a.json', conteudo: '{}' }]) assert.deepEqual(novo.post(p), { ok: false, erro: 'Error: cota do dia' });
   assert.equal(v6.get().v, 6);
+});
+
+test('incluir pergunta com chave repetida é recusado, e o reenvio da inclusão aceita continua repetido', () => {
+  const c = (id, chave) => it(id, chave == null ? {} : { chave }), R = novo({ enviado: true }), edita = x => R.pede('chkEditar', { id: ID, evento: ev({ base: R.doc().rev, ...x }) }), inclui = (...itens) => edita({ incluir: { itens } });
+  const recusa = r => { assert.deepEqual([r.ok, r.erro, r.resultado.erro, r.resultado.campo], [false, 'invalido', 'invalido', 'incluir'], JSON.stringify(r)); };
+  const e = { id: ID, evento: ev({ base: 1, incluir: { itens: [c('MET-31', 'cel-a')] } }) }; certo(R.pede('chkEditar', e)); const rev = R.doc().rev, g = R.sim.gravacoes.length;
+  recusa(inclui(c('MET-32', 'cel-a'))); assert.equal(inclui(c('MET-32', 'cel-a')).resultado.causa, 'chave-repetida'); assert.equal('causa' in inclui(c('MET-01')).resultado, false); recusa(inclui(c('MET-32', 'cel-b'), c('MET-33', 'cel-b'))); recusa(inclui(c('MET-32', 'x'.repeat(60) + '1'), c('MET-33', 'x'.repeat(60) + '2'))); assert.equal(R.doc().rev, rev); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava');
+  recusa(inclui(c('MET-01'))); const criado = documento({ id: 'chk-9', dia: '2026-12-22' }); criado.lista.push(criado.lista.at(-1)); const n = R.pede('chkEnviar', { documento: criado }); assert.deepEqual([n.erro, n.campo], ['invalido', 'lista'], 'código repetido: o mesmo erro na inclusão e na criação');
+  certo(inclui(c('MET-34'), c('MET-35'), c('MET-36', ''), c('MET-37', ''))); certo(edita({ tirar: ['MET-31'], incluir: { itens: [c('MET-38', 'cel-a')] } }));
+  assert.equal(certo(R.pede('chkEditar', e)).resultado.repetido, true, 'reenvio, mesmo com a chave já em outra pergunta');
+  // checklist já gravado com chave repetida: não é conferido; responder, editar outra coisa e incluir outra pergunta seguem
+  const f = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(f.c); d.lista.at(-1).chave = d.lista.at(-2).chave = 'cel-velha'; f.c = JSON.stringify(d); certo(R.pede('chkResponder', { id: ID, eventos: [ev({ item: 'MET-02', v: 'ok' })] }, 'P1')); certo(edita({ nome: 'Outro nome' })); certo(inclui(c('MET-39', 'cel-n'))); recusa(inclui(c('MET-40', 'cel-velha')));
+});
+
+test('criar checklist com chave repetida é recusado como o código repetido; sem chave não conta e o reenvio do que já existe continua repetido', () => {
+  const com = (x, ...chaves) => { const d = documento(x); chaves.forEach((chave, i) => d.lista.push(it('MET-5' + i, chave == null ? {} : { chave }))); return d; }, R = novo(), envia = d => R.pede('chkEnviar', { documento: d });
+  const codigo = documento(); codigo.lista.push(it('MET-01')); const igual = nega(envia(codigo), 'invalido'), g = R.sim.gravacoes.length;
+  for (const d of [com({}, 'cel-a', 'cel-a'), com({}, 'x'.repeat(60) + '1', 'x'.repeat(60) + '2')]) assert.deepEqual(envia(d), { ...igual, causa: 'chave-repetida' }, 'mesmo formato da recusa por código, com a causa');
+  assert.equal(igual.campo, 'lista'); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava'); assert.ok(!R.arquivo(TURNO + ID + '.json'));
+  certo(envia(com({}, null, null, '', '', 'cel-a', 'cel-b')));
+  // checklist criado por versão anterior com chave repetida: o reenvio do mesmo documento não é conferido
+  const gs = readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8'), antes = gs.replace(/.*chkChaveRepetida\(r\.doc\)\) return chkNao.*\n/, ''); assert.notEqual(antes, gs);
+  const velho = novo({ fonte: antes }), d = com({}, 'cel-a', 'cel-a'); certo(velho.pede('chkEnviar', { documento: d })); R.arquivo(TURNO + ID + '.json').c = velho.arquivo(TURNO + ID + '.json').c;
+  const r = certo(envia(d)); assert.deepEqual([r.repetido, r.rev, r.status], [true, 1, 'aberto']); nega(envia(com({}, 'cel-a', 'cel-a', 'cel-c')), 'conflito');
 });
