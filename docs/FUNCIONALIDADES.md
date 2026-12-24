@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.225 (provisório), Paradas, Equipamentos, Iniciativas, Linha 360° e Produção (24/12/2026)
+
+Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
+
+- **Âncora:** cada alteração leva, só na fila do navegador, a base sobre a qual foi feita. Nunca vai para a base, a auditoria, os exports ou o arquivo baixado.
+- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Limites em PENDENCIAS › TROCA-BASE-ID.
+- **Faixa no alto** (também na Linha 360°), só para a aba e as alterações dela: **Gravar na base que está agora na pasta** ou **Baixar as alterações e ler a base atual**.
+- **Já gravadas:** as alterações desta página que estão na base anterior e não nesta entram na faixa. O Gravar pergunta à parte se elas vão também. **Cancelar é definitivo:** elas ficam só na base anterior e não são oferecidas de novo.
+- **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
+- **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
+
 ## WASTE-FILA · Alteração do Waste feita sem a pasta · plataforma 3.2.218, Waste 3.1.19 (24/12/2026)
 
 Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. Se outra pessoa gravasse nesse meio-tempo, a alteração saía da tela ou ia para um arquivo baixado.

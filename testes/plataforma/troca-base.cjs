@@ -1,4 +1,4 @@
-// TROCA-BASE (3ª rodada do juiz, 24/12/2026): base trocada por outra, pelo caminho real. Dados fictícios.
+// TROCA-BASE (24/12/2026): base trocada por outra, pelo caminho real. Dados fictícios.
 //   Cada alteração leva na fila durável a âncora da base sobre a qual foi feita (_anc, comum/bases). A base da pasta que não a continua não
 //   recebe nada, já na primeira leitura do save(); a faixa aparece na tela e as saídas são clicadas de verdade (a resposta das confirmações é
 //   dada por window.confirm, para escolher OK ou Cancelar em cada uma).
@@ -7,10 +7,10 @@
 //   gravado, a faixa volta.   3 a original volta: grava, a faixa some, sem _anc na base.   4 duas abas: Baixar em A1 pergunta "O arquivo foi
 //   salvo?" (Cancelar: nada sai; OK: sai só a de A1, arquivo recuperacao-… só com ela, base idêntica); A2 continua recusada e a faixa de A1
 //   conta a de A2.   5 Gravar em A2 grava só a de A2 na base de agora (sem as já gravadas na anterior) e não duplica.   6 localStorage
-//   cheio.   7 auditoria podada de verdade (5000).   8 backup antigo copiado à mão: recusa.   9 cópia velha gravada por cima (rev+1, R-01):
+//   cheio.   7 auditoria podada de verdade (5000).   8 backup antigo da mesma base copiado à mão: R-01.   9 cópia velha por cima (rev+1, R-01):
 //   grava e a confirmada apagada volta.   10 (Paradas) Restaurar recusado com a saída no texto.   11, 12 revisão empatada por concorrência,
 //   sem e com pendente: grava, sem faixa.   13, 14 base de outra pasta com revisão +1 e +9999, com F5: pergunta (pendente e confirmada).
-//   15 cópia à mão mais velha com a mesma revisão: pergunta.
+//   Regra (coordenação, 24/12/2026): só pergunta quando a base não tem nenhum id da âncora.
 //   Produção: 11 base de outro baseId antes da gravação: faixa; 12 clique em Gravar na base de agora; 13 Baixar com "O arquivo foi salvo?";
 //   14 Restaurar recusado com a saída no texto; 15 F5: a janela da pendência diz que ela é de outra base.
 // Uso: node testes/plataforma/troca-base.cjs [producao|paradas|equip|inic|linha]
@@ -88,14 +88,14 @@ const responde = (X, r) => X.f.evaluate(r => { window.__resp = r.slice(); window
       const id7 = await faz(A1, 't7'); await assenta(A1); const r7 = await est(A1), i7 = await ids();
       caso(i7.includes(id7) && i7.includes('podada-7') && r7.fila === 0 && !r7.erro, `${n} · 7 auditoria podada por outra estação (5000 registros depois do da âncora): grava (sem falso positivo)`, JSON.stringify({ r7, i7: i7.slice(-3) }));
       const snap7 = await ler();
-      // 8 · backup antigo copiado à mão para a pasta (a revisão não sobe): recusa
-      const atual8 = await ler(); await por(orig); const id8 = await faz(A1, 't8'); await assenta(A1); const r8 = await est(A1), i8 = await ids(); await desenha(A1); const fx8 = await faixa(A1);
-      await por(atual8); await grava(A1); const i8b = await ids();
-      caso(!i8.includes(id8) && r8.fila === 1 && /trocada por outra/.test(r8.erro) && fx8 && fx8.visivel && i8b.includes(id8), `${n} · 8 backup antigo copiado à mão: recusa e faixa; a base de antes volta e grava`, JSON.stringify({ r8, i8, fx8 }));
+      // 8 · backup antigo da mesma base copiado à mão (revisão menor, história em comum): R-01 como a main, sem faixa; a confirmada que a cópia apagou volta
+      const atual8 = await ler(); const id8a = await faz(A1, 't8a'); await assenta(A1); { const b = JSON.parse(atual8); b.rev = Math.max(1, (b.rev || 0) - 1); await por(JSON.stringify(b)); }
+      const id8 = await faz(A1, 't8'); await assenta(A1); await A1.f.waitForTimeout(300); await assenta(A1); const r8 = await est(A1), i8 = await ids(); await desenha(A1); const fx8 = await faixa(A1);
+      caso(i8.includes(id8) && i8.includes(id8a) && r8.fila === 0 && !r8.erro && !fx8, `${n} · 8 backup antigo da mesma base copiado à mão: grava como antes (R-01), sem faixa, e a confirmada apagada volta`, JSON.stringify({ r8, i8: i8.slice(-4), fx8 }));
       // 9 · outra estação grava por cima uma cópia velha (rev+1): R-01, grava como antes
       { const b = JSON.parse(snap7), cur = JSON.parse(await ler()); b.rev = (cur.rev || 0) + 1; b.revId = 'por-cima-9'; await por(JSON.stringify(b)); }
       const id9 = await faz(A1, 't9'); await assenta(A1); const r9 = await est(A1), i9 = await ids();
-      caso(i9.includes(id9) && i9.includes(id8) && r9.fila === 0 && !r9.erro, `${n} · 9 cópia velha gravada por cima por outra estação (R-01): grava como antes, e a confirmada que a cópia apagou volta`, JSON.stringify({ r9, i9: i9.slice(-4) }));
+      caso(i9.includes(id9) && i9.includes(id8a) && r9.fila === 0 && !r9.erro, `${n} · 9 cópia velha gravada por cima por outra estação (R-01): grava como antes, e a confirmada que a cópia apagou volta`, JSON.stringify({ r9, i9: i9.slice(-4) }));
       // 11 · revisão empatada sem pendente: A grava a rev R+1; outra estação, que partiu da mesma rev R, grava a rev R+1 dela por cima
       const empata = async tag => { const b = JSON.parse(await ler()); return t => { b.auditoria = (b.auditoria || []).concat([{ id: tag, em: new Date().toISOString(), por: 'Outra estação' }]); b.rev = (b.rev || 0) + 1; b.revId = tag; return JSON.stringify(b); }; };
       { const conc = await empata('concorrente-11'); const idA = await faz(A1, 't11'); await assenta(A1); await por(conc());
@@ -114,11 +114,7 @@ const responde = (X, r) => X.f.evaluate(r => { window.__resp = r.slice(); window
         await por(certo); await grava(A1); const iV = await ids(), rV = await est(A1); await desenha(A1); const fxV = await faixa(A1);
         caso(!i.includes(idA) && !i.includes(idB) && r.fila === 1 && fx && fx.visivel && /já tinha(m)? sido gravada/.test(fx.texto) && !iF.includes(idA) && !iF.includes(idB) && rF.fila === 1 && fxF && fxF.visivel && iV.includes(idB) && rV.fila === 0 && !fxV,
           `${n} · ${k} base de outra pasta com revisão ${mais === 1 ? '1 a mais' : '+9999'}: nem a pendente nem a confirmada entram, a faixa conta as duas, também depois do F5; a certa volta e grava`, JSON.stringify({ r, i, fx, rF, rV, fxV })); }
-      // 15 · cópia à mão mais velha com a mesma revisão (empate sem prova de concorrência): pergunta
-      { const velha = await ler(); const idA = await faz(A1, 't15a'); await assenta(A1); const certo = await ler(), b = JSON.parse(velha); b.rev = JSON.parse(certo).rev; await por(JSON.stringify(b));
-        const idB = await faz(A1, 't15b'); await assenta(A1); const r = await est(A1), i = await ids(); await desenha(A1); const fx = await faixa(A1);
-        await por(certo); await grava(A1); const iV = await ids();
-        caso(!i.includes(idA) && !i.includes(idB) && r.fila === 1 && fx && fx.visivel && iV.includes(idB), `${n} · 15 cópia à mão mais velha com a mesma revisão: recusa e faixa (nada prova concorrência); a certa volta e grava`, JSON.stringify({ r, i: i.slice(-3), fx })); }
+
       // 10 · Paradas: Restaurar com a fila recusada é recusado, e o texto diz a saída
       if (rota === 'paradas') {
         const atual10 = await ler(); await por(outra(atual10, 'outra-base-10')); const id10 = await faz(A1, 't10'); await assenta(A1);
