@@ -43667,6 +43667,7 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
   const ok=confirm(`A pasta "${this.dirName}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`);if(ok){this.aceita=quem;this.criando=true}else this.recusa=this.origem;return ok},
  /* r2 (juiz da junção, 23/12/2026): o arquivo pode faltar ou ficar com 0 byte só por um instante (outra estação gravando, pasta sincronizada). Relê n vezes, a cada
     0,4 s: true se a base voltou ou se a leitura deu outro erro, que também não é prova de ausência */
+ podePerguntar(){return cilGrava()&amp;&amp;this.aceita!==this.origem+'|'+(vacPessoa.eu().id||'')&amp;&amp;this.recusa!==this.origem&amp;&amp;paginaAberta()},
  baseVoltou(n){return vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},n)},
  async usar(h){this._recusouVincular=null;const antes={h:this.h,dir:this.dir,dirName:this.dirName,perm:this.perm},de=this.origem;await vacVincularFila(this,h);this.h=h;this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;this.recusa='';this.adiada=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
@@ -43755,7 +43756,8 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
     /* BASE-PERGUNTA · pasta sem a base: sem o Sim, nada é gravado. Depois do Sim dado agora, relê (outra estação pode ter criado enquanto a pergunta estava na tela) */
-    if(!fresh&amp;&amp;!this._recriar){this.baseFound=false;this.lidoDir=this.dir;const ja=this.aceita===this.origem+'|'+(vacPessoa.eu().id||'');if(!this.criarBase()){if(!n){this.lastErr='';break}throw new Error(semBaseTxt())}if(!ja)continue}
+    if(!fresh&amp;&amp;!this._recriar){this.baseFound=false;this.lidoDir=this.dir;
+     if(this.podePerguntar()){this.pedeCriar=true;throw Object.assign(new Error('Criar a base?: a pergunta é feita fora da trava de gravação'),{vacPerguntar:true})}if(!this.criarBase()){if(!n){this.lastErr='';break}throw new Error(semBaseTxt())}}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
      colRec=new Set(recusadas.filter(o=>o.k==='local'&amp;&amp;o.ponto).map(o=>String(o.ponto.id))),semPonto=recusadas.filter(o=>pontoNaoNasceu(D,o)),
      fora=new Set([...recusadas.filter(o=>o.viaSobre),...semPonto.filter(o=>colRec.has(String(pontoAlvo(o))))]),   /* A0: as do ponto cujo Colocar foi recusado NESTE lote saem junto com ele */
@@ -43774,7 +43776,7 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
-    const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
+    const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);if(this.pedeCriar){this.pedeCriar=false;this.criarBase()}},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -72570,8 +72572,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.0",
-      "sha256": "d5e7ad78759cd16d41005439e26853a712522e5ccd3e888c03f258fd28620214",
-      "bytes": 1727174
+      "sha256": "33e7f7b231630f628351025d23e613dfc993301d35249df61692c78b2ddb9b81",
+      "bytes": 1727457
     },
     {
       "id": "projetos",
@@ -72591,7 +72593,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d5bb3428c7706312e9663438566df145610ec53883a6e8a9361290a6ef0d3fb2",
+  "enginesSha256": "a04ccc9ca5643ae24fdf21018bec8c5374221b6b2052797dd5e1137809180a50",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -41,6 +41,13 @@ const CASOS = {
   async 'volta-liga-logo'(x) { x.sim = true; await x.abre(); await x.zera(1500); await x.liga(); await x.muda('um'); await x.segue(true); },
   async 'volta-grava'(x) { x.sim = true; x.quando = 'depois'; await x.abre(); await x.zera(1500); await x.muda('um'); await x.segue(true); },
   async 'volta-grava-logo'(x) { x.sim = true; await x.abre(); await x.zera(2500); await x.muda('um'); await x.segue(true); },
+  // a pergunta fica na tela o tempo que for: a trava de gravação entre abas (LINHA-SAVE-ABAS) está solta, e a outra aba grava
+  async 'trava'(x) {
+    await x.abre(); await x.f.evaluate(() => { window.__held = 0; window.__naPergunta = []; const req = navigator.locks.request.bind(navigator.locks);
+      navigator.locks.request = (n, ...r) => { const cb = r.pop(), nossa = /^vac-gravar\|/.test(n); return req(n, ...r, async l => { if (l && nossa) window.__held++; try { return await cb(l); } finally { if (l && nossa) window.__held--; } }); };
+      window.confirm = () => { window.__naPergunta.push(window.__held); return true; }; });
+    await x.muda('um'); await ate(async () => (await x.base())?.checklists.some(c => c.id === 'um'), 'criada'); assert.deepEqual(await x.f.evaluate(() => window.__naPergunta), [0], 'uma pergunta, com a trava solta');
+  },
   async 'outra'(x) {   // outra estação cria a base com a pergunta na tela
     await x.abre(); await x.f.evaluate(([n, b]) => { let respondeu = false; const l = Store.ler; window.confirm = () => { respondeu = true; return true; };   // a base chega antes da leitura seguinte à resposta
       Store.ler = async function () { if (respondeu) { respondeu = false; const w = await (await parent.fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.write(b); await w.close(); } return l.call(this); }; }, [ARQ, x.original]);

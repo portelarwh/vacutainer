@@ -53,6 +53,7 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **Por cima do Equipamentos ou fora da vista:** não pergunta; pergunta quando a Linha 360° é aberta.
 - **Contrato 3:** erro de leitura e base que sumiu não contam como base ausente. Depois do Sim, a pasta é relida: base criada por outra estação durante a pergunta é usada.
 - **Arquivo que falta ou fica com 0 byte só por um instante:** a página confere de novo antes de perguntar e, depois do Sim, relê por 2 s antes de criar. Se a base voltou, nada é criado: ela é carregada, a tela diz isso e a fila entra nela.
+- **Duas abas:** a pergunta sai com a trava de gravação solta (`vacSerialGravar`, `fora`), como Vincular e gravar. A outra aba não espera a resposta.
 - Teste `linha-base-pergunta`.
 
 ## PACOTE-A · Ações sem dado, alvos de 24 px, Formulários A4 em 360 px e A4 do Montar sem corte · plataforma 3.2.189, Equipamentos 3.11.0, Linha 360° 3.18.0 (23/12/2026)
