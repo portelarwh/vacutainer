@@ -55,7 +55,7 @@ const esperado = e => { const C = CADS[e.cad], u = C.usuarios.find(x => x.ativo 
       assert.equal(await m.evaluate(() => VAC_PERF.envia()), x.envia, q + ': envia checklist');
       const sub = await m.locator('.cab .sub').innerText();
       if (x.u) assert.ok(sub.startsWith(`${x.u.nome} · ${x.p ? x.p.nome : 'Perfil não encontrado'}`), q + ': ' + sub); else assert.equal(sub, 'Escolha o módulo', q);
-      if (x.u && !x.p) vistos.perfilInativo++; if (!x.trab.length) { assert.match(await m.locator('#pfAviso').innerText(), /não tem módulo no celular/); vistos.semModulo++; }
+      if (x.u && !x.p) vistos.perfilInativo++; if (!x.trab.length) { assert.match(await m.locator('#pfAviso').innerText(), x.mods.includes('cad') ? /só tem a consulta do Cadastro no celular/ : /não tem módulo no celular/, q + ': aviso sem módulo de trabalho'); vistos.semModulo++; }   // só com o Cadastro: devolução 1 do juiz, P3-3
       await m.locator('#dados').waitFor(); };   // Dados e envio sempre acessível
     const escolhe = async (e, id) => { const u = U(CADS[e.cad], id), iguais = CADS[e.cad].usuarios.filter(x => x.ativo && x.nome === u.nome).length;
       await e.m.fill('#pfBusca', u.nome); assert.equal(await e.m.locator('#pfLista [data-pf]').count(), iguais, 'busca por nome: ' + u.nome); if (iguais > 1) vistos.homonimo++;

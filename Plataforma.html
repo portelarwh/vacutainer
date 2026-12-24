@@ -67887,7 +67887,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     linha.gente; linha.eu é o ID de quem usa este celular e linha.eu.depois='1' diz que a pessoa escolheu Agora não. Sem gente, sem pessoa ou com perfil fora
     do cadastro, os quatro módulos aparecem. Quem usa também assina: ao confirmar, os registros novos saem em nome dela (mt.operador, mm.tec). Só organiza a tela, não é trava de segurança. linha.gente nunca vai ao Drive nem a relatório; só a transmissão
     do cadastro entre celulares a leva. */
- const PERF={K:'linha.gente',MODS:['op','man','ges','chk','cad'],TRAB:['op','man','ges','chk'],   /* Entrega 5a: o Cadastro (só consulta) não conta para abrir direto nem para "Seu perfil não tem módulo" */
+ const PERF={K:'linha.gente',MODS:['op','man','ges','chk','cad'],TRAB:['op','man','ges','chk'],   /* Entrega 5a: o Cadastro (só consulta) não conta para abrir direto nem para "Seu perfil não tem módulo" (só com ele, o aviso diz que o perfil só tem a consulta) */
   sa:s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),
   limpa(o,em,rev){o=o&amp;&amp;typeof o==='object'?o:{};const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
    return{geradoEm:s(em),...(rev!=null&amp;&amp;rev!==''&amp;&amp;isFinite(rev)?{cadRev:+rev}:{}),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
@@ -67989,7 +67989,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   nPerfil(g){return(this.base().perfis.find(x=>x.c===g.p)||{}).n||'Perfil não encontrado'},
   sub(){const e=this.eu();return e?[e.n,this.nPerfil(e),this.nTurno(e.t)].filter(Boolean).join(' · '):'Escolha o módulo'},
   /* avisos do menu: perfil sem módulo, outro nome no módulo e o que ficou guardado num módulo que não aparece */
-  avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.TRAB.some(k=>M[k])&amp;&amp;!this.visiveis(this.TRAB).length)t.push(h('Seu perfil não tem módulo no celular. Peça à Administração.'));
+  avisos(){let t=[];const h=x=>'<p>'+esc(x)+'</p>';try{const e=this.eu();if(!e)return'';if(this.TRAB.some(k=>M[k])&amp;&amp;!this.visiveis(this.TRAB).length)t.push(h(this.visiveis(['cad']).length?'Seu perfil só tem a consulta do Cadastro no celular. Para lançar ou atender, peça à Administração.':'Seu perfil não tem módulo no celular. Peça à Administração.'));
     t=[...t,...this.outroNome(e).map(h),...['op','man'].filter(m=>!this.ve(m)).flatMap(m=>{const[P,O]=this.presos(m);return[...P.map(h),...(this.conclui(m)?[`<button type="button" class="bt" data-con="${m}" aria-label="Abrir para concluir: ${NOMES[m]}">Abrir para concluir</button>`]:semCadDe(m)&amp;&amp;this.abertos(m).some(a=>this.meu(a,e))?[h('Para concluir, '+this.CAD)]:[]),...O.map(h)]}),...(M.chk&amp;&amp;!this.ve('chk')?this.rasc().map(h):[])]}catch(x){}
    return t.length?'<div class="aviso pfa" id="pfAviso">'+t.join('')+'</div>':''},
   /* devolve [avisos do que a pessoa resolve, avisos do que é de outra pessoa]; o botão fica entre os dois. pendentes: a mesma lista da bolinha (dadosPendItens). Em aberto: ainda não dá para enviar. Cada grupo diz onde o dado está (bkOnde) */

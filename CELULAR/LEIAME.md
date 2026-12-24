@@ -43,7 +43,7 @@ ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md
 - "A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360° (plataforma 3.2.213 ou mais nova).": o mapa veio de plataforma ou de Linha do ADM antigos. A lista por ponto aparece com os códigos.
 - "Mapa sem a planta: <motivo>": a árvore e a busca continuam. O motivo é o mesmo do 📍 da Manutenção.
 
-**Perfis:** os perfis que já existem passam a ver o Cadastro. Para esconder: Administração › Perfis e permissões › abra o perfil › No celular › desmarque **Cadastro (consulta)**, salve e envie o cadastro ao celular. O Cadastro não conta para "abrir direto no único módulo" nem para "Seu perfil não tem módulo".
+**Perfis:** os perfis que já existem passam a ver o Cadastro. Para esconder: Administração › Perfis e permissões › abra o perfil › No celular › desmarque **Cadastro (consulta)**, salve e envie o cadastro ao celular. O Cadastro não conta para "abrir direto no único módulo"; o perfil só com ele vê "Seu perfil só tem a consulta do Cadastro no celular".
 
 **Fica para a 5b:** editar, proposta do ADM, fotos, rascunho e envio ao Drive.
 

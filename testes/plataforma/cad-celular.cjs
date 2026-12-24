@@ -4,7 +4,7 @@
 //     com N equipamentos (a linha, código LINHA, não conta);
 //  B2 a tela inicial com 5 módulos, Dia e Dados e envio cabe sem rolagem em 360×640 com a DejaVu, sem rolagem lateral, alvos ≥ 48 px;
 //  B3 perfis: um só módulo de trabalho abre direto nele (o Cadastro não conta) e o menu mostra os dois; cad:false esconde o botão; perfil
-//     só com o Cadastro continua com o aviso "Seu perfil não tem módulo";
+//     só com o Cadastro tem o aviso "Seu perfil só tem a consulta do Cadastro no celular" (devolução 1 do juiz, P3-3);
 //  B4 tocar abre o módulo com o cabeçalho "Cadastro · só consulta" e a situação do mapa (ausência nunca vira zero); Home, Voltar do topo
 //     e Voltar do Android voltam ao menu;
 //  B5 os três montadores levam o módulo: Gerar Linha.html (Administração), celular-site --arquivo e a página publicada;
@@ -91,8 +91,9 @@ const modulos = h => { const M = '/*MODS*/', i = h.indexOf(M) + M.length; return
       p = await celular({ linha: ADM, ls: { 'linha.eu': '0902' } }); await menu(p); assert.deepEqual(await mods(p), ['op', 'man', 'ges', 'chk'], 'cad:false esconde o botão'); await p.context().close();
       p = await celular({ linha: ADM, ls: { 'linha.eu': '0903' } }); await menu(p); await p.waitForTimeout(300);
       assert.equal(await p.evaluate(() => !!window.VAC_LINHA), false, 'o Cadastro sozinho não abre direto'); assert.deepEqual(await mods(p), ['cad']);
-      assert.match(await p.locator('#pfAviso').innerText(), /Seu perfil não tem módulo no celular\. Peça à Administração\./, 'o aviso continua'); await p.context().close();
-      ok('B3 perfis: o Cadastro não conta para abrir direto nem para o aviso; cad:false esconde o botão'); }
+      const av = await p.locator('#pfAviso').innerText();   /* devolução 1 do juiz, P3-3: o aviso diz que o perfil só tem a consulta */
+      assert.match(av, /Seu perfil só tem a consulta do Cadastro no celular\. Para lançar ou atender, peça à Administração\./); assert.doesNotMatch(av, /não tem módulo/); await p.context().close();
+      ok('B3 perfis: o Cadastro não conta para abrir direto; só com ele, o aviso diz que o perfil só tem a consulta; cad:false esconde o botão'); }
 
     // B4 · abrir, situações do mapa, Home e Voltar
     { const p = await celular(); await menu(p);
