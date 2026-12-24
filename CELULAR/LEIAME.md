@@ -137,7 +137,7 @@ Digite e toque direto no próximo botão ou campo: o primeiro toque vale. Totais
 4. Não dá para fechar agora? **Continua no próximo turno**, escolha o motivo e **Confirmar**. O item sai do aviso. **Desfazer** volta atrás. O atendimento não muda.
 5. Liderança: **Indicadores › Equipe › Ficou aberto no turno**. Vale até o último envio de cada celular.
 
-**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção, desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e salve. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem: no Início da Manutenção fica só um botão discreto, sem hora, que abre **Falta fechar**.
+**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos do celular › Atendimentos do turno para finalizar › **Mudar**, desmarque **Depois do fim do turno** e toque em **Salvar avisos do celular**. Ali também mudam os minutos. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem: no Início da Manutenção fica só um botão discreto, sem hora, que abre **Falta fechar**.
 
 Cada pessoa vê só o que é dela, pelo ID. O número "para fechar" do menu não mudou. Regras e testes: docs/FUNCIONALIDADES.md › AVISO-MAN.
 

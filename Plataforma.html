@@ -69453,8 +69453,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   eu:()=>ls.get('linha.eu').trim()||String(lerLS('mm.tecId','')??'').trim(),
   /* turno (t) e nome (n) da pessoa no cadastro que este celular tem */
   cad(id,c){for(const L of[PERF.gente(),PERF.cfgDe('man').pessoas,PERF.cfgDe('op').pessoas]){const x=(Array.isArray(L)?L:[]).find(p=>p&amp;&amp;String(p.id)===id);if(x&amp;&amp;x[c])return String(x[c])}return''},turno(id){return this.cad(id,'t')},
-  /* configuração dos avisos vinda do cadastro (parametros.celular.avisos): {v,geradoEm,cadRev,ev,jornadas}. O mais novo vence, como em linha.gente */
-  receber(o,m){if(!o?.ev||typeof o.ev!=='object')return;const n={v:1,geradoEm:String(m.geradoEm||''),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),ev:o.ev,...(Array.isArray(o.jornadas)?{jornadas:o.jornadas}:{})},a=lerLS(this.KC,null);
+  /* configuração dos avisos vinda do cadastro (parametros.celular.avisos): {v,geradoEm,cadRev,ev,fuso,jornadas}, os campos que o avisoConfig do receptor espera. O mais novo vence, como em linha.gente */
+  receber(o,m){if(!o?.ev||typeof o.ev!=='object')return;const n={v:1,geradoEm:String(m.geradoEm||''),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),ev:o.ev,...(typeof o.fuso==='string'&amp;&amp;o.fuso?{fuso:o.fuso}:{}),...(Array.isArray(o.jornadas)?{jornadas:o.jornadas}:{})},a=lerLS(this.KC,null);
    if(a&amp;&amp;cadVelho(n,a))return;localStorage.setItem(this.KC,JSON.stringify(n));this.logo()},
   /* a embutida no Linha.html gerado, quando é mais nova que a guardada */
   iniciar(){try{const a=lerLS(this.KC,null),m=M.meta||{};if(M.avisos&amp;&amp;(!a||cadVelho(a,m)||!cadVelho(m,a)&amp;&amp;String(m.geradoEm||'')>String(a.geradoEm||'')))this.receber(M.avisos,m)}catch(e){}},

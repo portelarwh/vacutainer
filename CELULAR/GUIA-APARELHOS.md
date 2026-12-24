@@ -20,7 +20,7 @@ Conferido no simulador, com dados fictícios. O que depende do Google ou de um a
 | Turnos, produtos, equipamentos, paradas | Sim | Sim |
 | Pessoas (ID, nome, turno, perfil) | Sim | Sim |
 | Perfis e módulos de cada um | Sim | Sim |
-| Opção do aviso 1 hora depois do turno (Manutenção) | Sim | Sim |
+| Horários do aviso de fim de turno (Manutenção) | Sim | Sim |
 | Link e chave do Drive | Sim, com código | Não |
 | Modelos do checklist | Não, mas chegam sozinhos do Drive logo depois | Não |
 
@@ -46,10 +46,10 @@ O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 
 5. Abra **Administração › Usuários**. Confira o nome, o **Perfil** e o **Turno** de cada pessoa. Falta alguém: **+ Novo usuário**.
 6. Confira se quem cuidará do celular ADM tem o perfil **ADMIN**.
 
-**Avisos na Manutenção.** Com o app aberto, o Linha lembra o técnico do que falta fechar 30 minutos antes do fim do turno e 1 hora depois. O de 1 hora depois pode ser desligado, para todos os celulares:
+**Avisos na Manutenção.** Com o app aberto, o Linha lembra o técnico do que falta fechar 30 minutos antes do fim do turno e 1 hora depois. Os minutos podem mudar e cada horário pode ser desligado, para todos os celulares. Exemplo, desligar o de 1 hora depois:
 
-1. Abra **Administração › Apps de celular** e vá até **Avisos na Manutenção**.
-2. Desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e toque em **Salvar aviso da Manutenção**.
+1. Abra **Administração › Apps de celular** e vá até **Avisos do celular**. Em **Atendimentos do turno para finalizar**, toque em **Mudar**.
+2. Desmarque **Depois do fim do turno** e toque em **Salvar avisos do celular**.
 3. Decida antes de gerar os QR. Se mudar depois, leia o QR comum em cada celular da Manutenção.
 
 O horário vem do **Turno** da pessoa e da jornada do cadastro. Sem turno, não há aviso.
