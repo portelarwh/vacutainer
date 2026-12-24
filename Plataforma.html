@@ -71814,7 +71814,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* as mensagens das últimas 24 h, com a chave da inscrição e sem o token; null = não deu para saber */
   async novos(){const i=(await AVISO.pega(['inscricao']).catch(()=>({}))).inscricao,e=this.est();if(!i||i.id!==e.id||i.porId!==(PERF.eu()||{}).id)return null;
    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(i.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'avisoNovos',av:{id:i.id,chave:i.chave}}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
-    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'&amp;&amp;+j.v>=8/* a v7 responde token por não conhecer o pedido */){this.grava({...e,perdida:1});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
+    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'&amp;&amp;+j.v>=8/* a v7 responde token por não conhecer o pedido */){await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,perdida:1})});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
   /* uma mudança de inscrição por vez, também entre abas */
   vez(f){const p=this.fila.then(()=>navigator.locks?.request?navigator.locks.request('linha-avisos-push',f):f());this.fila=p.catch(()=>{});return p},
   bytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))},
@@ -71836,20 +71836,23 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu();
    try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id)await this.tira();return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
    catch(e){return nao('O serviço de notificações do celular não respondeu. Confira o sinal e tente de novo.')}},
-  /* tira do aparelho e do receptor. Sem rede basta tirar do aparelho: o endereço deixa de valer e o receptor o apaga no próximo envio */
-  sair(saiu){return this.vez(async()=>{const e=this.est(),local=await this.tira(),j=e.id&amp;&amp;navigator.onLine!==false&amp;&amp;bkAtivo()?await this.post('avisoSair',{id:e.id},e.porId):{ok:false};
-   if(!local&amp;&amp;j.ok!==true)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(saiu?{saiu:1}:null);return{ok:true,txt:'Avisos desativados neste celular.'}})},
+  /* tira do aparelho e do receptor. O que o Drive não confirmou fica em `deve` e vai de novo em conferir(), até confirmar. Ligar de novo apaga a dívida: o receptor já troca a inscrição deste aparelho */
+  sair(saiu){return this.vez(async()=>{const e=this.est(),deve=e.id?{id:e.id,porId:e.porId}:e.deve,fora={...(saiu||!e.id&amp;&amp;e.saiu?{saiu:1}:{}),...(deve?{deve}:{})},local=await this.tira(),tirou=async()=>{await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(fora.saiu||fora.deve?fora:null)};
+   if(local)await tirou();   /* antes do pedido: fechar o app no meio não perde a saída */
+   const ok=!deve||await this.confirma(deve);if(!local&amp;&amp;!ok)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};if(ok)delete fora.deve;await tirou();return{ok:true,txt:'Avisos desativados neste celular.'}})},
+  async confirma(d){return navigator.onLine!==false&amp;&amp;bkAtivo()&amp;&amp;(await this.post('avisoSair',{id:d.id},d.porId)).ok===true},
+  quita(){return this.vez(async()=>{const{deve,...e}=this.est();if(deve&amp;&amp;!e.id&amp;&amp;await this.confirma(deve))this.grava(e.saiu?e:null)})},
   /* a cada abertura, troca de pessoa e rodada: a inscrição acompanha a pessoa, o perfil, a chave pública e o link do receptor. Só mexe em quem já ativou */
-  async conferir(){if(!this.P)return;const eu=(PERF.eu()||{}).id||'',mods=this.mods(),e=this.est();let antes;if(window.indexedDB)await AVISO.idb('readwrite',t=>{const q=t.get('eu');q.onsuccess=()=>{antes=q.result;t.put(eu,'eu')}}).catch(()=>{});
+  async conferir(){if(!this.P)return;if(this.est().deve)await this.quita();const eu=(PERF.eu()||{}).id||'',mods=this.mods(),e=this.est();let antes;if(window.indexedDB)await AVISO.idb('readwrite',t=>{const q=t.get('eu');q.onsuccess=()=>{antes=q.result;t.put(eu,'eu')}}).catch(()=>{});
    /* trocou a pessoa: os avisos da anterior saem da bandeja */if(antes!==undefined&amp;&amp;antes!==eu||e.porId&amp;&amp;e.porId!==eu)await AVISO.fecha();
    if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
    if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo()){const r=await this.sair(false);return r}
-   if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});this.grava({...e,mods:mods.join()})}
+   if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,mods:mods.join()})})}
    const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}
    if(e.porId===eu&amp;&amp;e.pub===pub&amp;&amp;e.u===u&amp;&amp;e.ep===ep&amp;&amp;!e.perdida)return;
    if(e.u!==u&amp;&amp;!(s.url===bkCfg().url&amp;&amp;s.pub))return;
    if(e.porId===eu&amp;&amp;s.url===bkCfg().url&amp;&amp;+s.v<8)return;   /* receptor que voltou de versão: não inscreve ninguém; a inscrição espera a v8 */
-   const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
+   const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();if(!f.id)return{ok:true};/* desativou enquanto esta conferência andava: não volta */return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
    /* ainda não passou para a pessoa nova: o endereço sai do aparelho já, para nada do outro chegar; a próxima rodada tenta de novo */
    if(!r.ok&amp;&amp;e.porId!==eu)await this.vez(()=>this.tira());return r},
   /* quantos atendimentos e rotinas desta pessoa ainda não subiram, para o receptor saber se o que ele tem está completo. null = não dá para saber (nunca 0) */
