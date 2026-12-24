@@ -272,7 +272,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## FILA-ABA-VIVA · Cada alteração pendente tem uma aba dona, e só uma · próxima versão (24/12/2026)
+## FILA-ABA-VIVA · Cada alteração pendente tem uma aba dona, e só uma · plataforma 3.2.225, Waste 3.1.21, Administração 3.0.35 (24/12/2026)
 
 - **O que era:** o navegador atrasa o sinal de vida de uma aba em segundo plano. Depois de 20 s, outra aba do mesmo módulo, ao abrir, tomava a fila dela. Medido em Equipamentos, Iniciativas e Paradas: a mesma alteração entrava duas vezes na auditoria e a antiga podia voltar por cima da mais nova. Na Linha 360° a fila era tomada, sem repetir. No Waste, a aba dona ficava sem poder gravar até a outra gravar ou fechar.
 - **Como ficou:** cada aba segura uma trava do navegador (Web Lock) enquanto existir. Quem abre depois não toma a fila de aba com a trava, mesmo com o sinal velho. Aba fechada, que caiu ou descartada pelo navegador solta a trava, e a fila é recolhida. F5 na dona: a fila volta para ela, uma vez.
@@ -287,13 +287,13 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **O que era:** o módulo informa a aba à casca com atraso de até 1,8 s. Com duas trocas seguidas na Administração, a casca seguia a aba de passagem e mandava o módulo de volta: Configurações virava Situação da linha e não voltava. Na Linha 360°, quem voltava por um atalho à aba padrão de antes, logo ao entrar, clicava em "Visão da linha" e a tela não mudava (CASCA-ABA-ANTES).
 - **Como ficou:** antes de seguir a Administração, a casca pergunta a aba ao próprio módulo (`vacPagina.aba`) e não a devolve a uma aba de que ela já saiu. O clique na aba da rota também pergunta: se o módulo está em outra, volta; se já está nela, nada é refeito e o texto digitado fica.
 - **Não mudou:** link direto, Voltar e Avançar, e o acompanhamento normal.
-- **Próxima versão (24/12/2026):** a troca por dentro do módulo até 2 s depois do clique na casca também é seguida, nos 7 módulos (CASCA-ABA-PRESA). Em Situação da linha, Pendências, Reunião diária, Relatórios, Importação e Formulários, clicar na aba já marcada traz o módulo de volta (CASCA-ABA-PORTAL). Teste `casca-aba-presa`.
+- **Plataforma 3.2.225 (24/12/2026):** a troca por dentro do módulo até 2 s depois do clique na casca também é seguida, nos 7 módulos (CASCA-ABA-PRESA). Em Situação da linha, Pendências, Reunião diária, Relatórios, Importação e Formulários, clicar na aba já marcada traz o módulo de volta (CASCA-ABA-PORTAL). Teste `casca-aba-presa`.
 - Testes `casca-segue-portal` e `casca-aba-abertura`.
 
 ## LINK-NA-PARTIDA · O link pedido enquanto a casca posiciona o módulo não se perde · plataforma 3.2.222 (24/12/2026)
 
 - **O que era:** o endereço do módulo muda na hora, mas o aviso ao módulo chega milissegundos depois. Se a casca o posicionava nesse meio, a Administração trocava o endereço por `#cadastros` e a ficha pedida não abria. O mesmo valia para Equipamentos, Iniciativas e Linha 360°. Já existia na 3.2.218. A queda do `v3-abono-vig` no CI da 3.2.220 tem o mesmo sintoma; o registro do CI não mostra a ordem dos eventos.
-- **Como ficou:** o endereço que o módulo ainda não tinha lido volta antes da leitura (`irAgora`, comum/interface). O endereço que a própria casca pôs não conta, e o clique da pessoa numa aba da casca, depois do link, vence. Na 3.2.222, em Waste, Gel, Produção e Paradas o link ainda abria por cima do clique; corrigido na próxima versão, em que o mesmo link pedido de novo logo depois do clique também abre. Não cria entrada no histórico; ficha com edição não salva continua perguntando. Teste `casca-link-na-partida`.
+- **Como ficou:** o endereço que o módulo ainda não tinha lido volta antes da leitura (`irAgora`, comum/interface). O endereço que a própria casca pôs não conta, e o clique da pessoa numa aba da casca, depois do link, vence. Na 3.2.222, em Waste, Gel, Produção e Paradas o link ainda abria por cima do clique; corrigido na 3.2.225, em que o mesmo link pedido de novo logo depois do clique também abre. Não cria entrada no histórico; ficha com edição não salva continua perguntando. Teste `casca-link-na-partida`.
 - **Limites:** clicar de novo na mesma aba já pedida, nos milissegundos antes da leitura, não cancela o link. Na Linha 360° aberta sem sessão, se a sessão chega e a aba padrão muda, esse segundo posicionamento ainda pode perder o link pedido naquele instante.
 
 ## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
