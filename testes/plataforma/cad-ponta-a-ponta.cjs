@@ -1,7 +1,6 @@
 // Árvore de equipamentos · Entrega 5b · Task 8 (24/12/2026): cadastro de campo pelo celular ADM, de ponta a ponta, na pasta fictícia.
-// Plataforma (Linha 360° e Administração) e dois celulares (ADM e técnico, Linha de celular-site --arquivo, Pixel 7). O receptor v8 real ainda não está
-// na main: o envio ao Drive roda contra testes/receptor-cad-sim.cjs, o substituto do contrato docs/receptor-v8-cadastro.md (por cima do receptor v6 real,
-// testes/receptor-sim.cjs, que guarda também Gestao/). Prova:
+// Plataforma (Linha 360° e Administração) e dois celulares (ADM e técnico, Linha de celular-site --arquivo, Pixel 7). O envio ao
+// Drive roda contra o receptor v8 real (testes/receptor-cad-sim.cjs, contrato docs/receptor-v8-cadastro.md), que guarda também Gestao/. Prova:
 //  P1 a Linha 360° gera o mapa e o ADM recebe;
 //  P2 o ADM move um pino, propõe N1 com o "+ Filho", põe o pino do N1, tira 2 fotos (pai e N1) e envia ao Drive (Cadastro/<id>/);
 //  P3 os arquivos do Drive entram na plataforma por Importações › 07 › Abrir pasta;
@@ -26,7 +25,7 @@ const quadro = require('./quadro-pronto.cjs');
 const ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-CADPAP/exec', GRAVA = 'grava-ficticio', LE = 'le-ficticio';
 const RVn = r => r ? r.mudancas.posicoes.length + r.mudancas.novos.length + r.mudancas.fotos.length : 0;
-const SUBST = 'roda contra o substituto testes/receptor-cad-sim.cjs (contrato docs/receptor-v8-cadastro.md): o receptor v8 real ainda não está na main';
+const SUBST = 'roda contra o receptor v8 real (CELULAR/receptor-drive.gs)';
 
 abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   p.removeAllListeners('dialog'); p.on('dialog', d => d.accept());

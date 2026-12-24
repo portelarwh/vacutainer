@@ -1,7 +1,7 @@
 // Árvore de equipamentos · Entrega 5b · Task 7 (24/12/2026): Cadastro no celular, envio da proposta do ADM (blocos celular/cadastro e celular/linha).
 // Linha de celular-site --arquivo com a ponte de verdade (VAC_LINHA_CAD.cap/enviar/listar/compartilhar). O receptor v8 real ainda não existe: V2, V3 e V5 rodam
-// contra testes/receptor-cad-sim.cjs, o substituto de teste do contrato docs/receptor-v8-cadastro.md por cima do receptor v6 real (testes/receptor-sim.cjs),
-// e dizem isso em voz alta. Quando a v8 real chegar à main, o substituto sai e os mesmos casos rodam contra o .gs. Prova:
+// contra o receptor v8 real (testes/receptor-cad-sim.cjs acrescenta só a queda de rede; contrato docs/receptor-v8-cadastro.md),
+// e dizem isso em voz alta. Prova:
 //  V1 receptor v6 (GET sem cadastro): Enviar consulta o receptor de novo (bkCap(true)) e diz que precisa da versão 8, sem mandar nada a Cadastro/;
 //     sem resposta: "Não sei se o Drive aceita…"; Testar conexão do ADM mostra "Cadastro: precisa da versão 8"; Baixar ou compartilhar entrega
 //     proposta.json mais 3 JPEGs com os nomes certos num share só (Web Share simulado), a proposta passa no vacCadProp.valida e fica congelada (fim 'arquivo');
@@ -31,7 +31,7 @@ const URL_RX = 'https://script.google.com/macros/s/TESTE-CADENV/exec', GRAVA = '
 const ARV = [{ c: 'EQ01', n: 'Área fictícia de envase' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }, { c: '-X', n: 'Hífen fictício', p: 'EQ01' }];
 const MAPA = { a: 'linha-mapa', v: 1, id: 'mk6', geradoEm: '2026-12-23T10:00:00.000Z', vb: [1000, 600], arv: ARV, pontos: [
   { id: '9', n: '1', nome: 'Envase fictício', x: 20, y: 30, eqs: ['EQ01'], niv: 1 }, { id: '6', n: '2', nome: 'Inspeção fictícia', x: 75, y: 50, eqs: ['EQ10'], niv: 1 }] };
-const SUBST = 'roda contra o substituto testes/receptor-cad-sim.cjs (contrato docs/receptor-v8-cadastro.md): o receptor v8 real ainda não está na main';
+const SUBST = 'roda contra o receptor v8 real (CELULAR/receptor-drive.gs)';
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cad-envio-')), arq = path.join(tmp, 'Linha.html');
@@ -105,7 +105,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       assert.match(await p.locator('#cadEnviadas').innerText(), new RegExp(P.id + '[\\s\\S]*aguardando aprovação'), 'a tela foi redesenhada');
       await ctx.close(); ok('V1 receptor v6: o Drive explica que precisa do v8 (e sem resposta, "Não sei se o Drive aceita"); Baixar ou compartilhar entrega proposta.json + 3 JPEGs e congela'); }
 
-    // V2 · receptor v8 (substituto)
+    // V2 · receptor v8
     console.log('V2 ' + SUBST);
     { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha();
       assert.match(await testar(p), /✅ Cadastro: aceita \(v8\)/, 'Testar conexão do ADM: aceita (v8)');
@@ -117,7 +117,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       for (const f of P.mudancas.fotos) { const b = S.R.bytes('Cadastro/' + r.id + '/' + f.nome); assert.equal(sha(b), f.sha256); assert.equal(b.length, f.bytes); }
       assert.equal(await rasc(p), null, 'congelada'); const E = await enviadas(p); assert.equal(E.length, 1); assert.equal(E[0].fim, 'drive'); assert.deepEqual(E[0].prop, P);
       assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.envios')), '1'); assert.equal(await p.evaluate(() => localStorage.getItem('linha.cad.enviando')), null);
-      await ctx.close(); ok('V2 receptor v8 (substituto): Cadastro/<id>/ com as fotos e proposta.json por último; a proposta fica congelada'); }
+      await ctx.close(); ok('V2 receptor v8: Cadastro/<id>/ com as fotos e proposta.json por último; a proposta fica congelada'); }
 
     // V3 · a rede cai
     console.log('V3 ' + SUBST);

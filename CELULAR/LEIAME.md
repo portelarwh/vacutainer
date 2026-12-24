@@ -125,7 +125,7 @@ Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node sc
 
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 
-Ainda não publicado: o lado do celular vem em outra entrega. O receptor v8 inclui tudo o que a v7 faz. Também recusa (`invalido`) criar checklist com duas perguntas de mesma `chave`, ou incluir num já enviado uma com a `chave` de outra dele: a plataforma recusaria o arquivo na importação. O que já estava gravado não é conferido.
+O lado do celular é o Cadastro de campo do ADM (seção acima, Linha 2.53.0). O receptor v8 inclui tudo o que a v7 faz. Também recusa (`invalido`) criar checklist com duas perguntas de mesma `chave`, ou incluir num já enviado uma com a `chave` de outra dele: a plataforma recusaria o arquivo na importação. O que já estava gravado não é conferido.
 
 O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG de até 8 MB) e, por último, `proposta.json`, que fecha a pasta. O receptor só cria: não regrava nem apaga. Reenvio igual responde "já recebido". O que o Drive gravou cortado muda de nome quando o completo chega: `proposta.cortado-<data e hora>.json` ou `<foto>.cortada-<data e hora>`. O token de leitura não abre a pasta.
 
