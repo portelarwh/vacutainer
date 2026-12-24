@@ -7,7 +7,7 @@ const addDaysN = n => { const d = new Date(); d.setDate(d.getDate() + n); return
 const SAI = RAIZ + 'testes/saida/fila/'; fs.mkdirSync(SAI, { recursive: true });
 
 const PREP = () => {
-  enterTest(); const h = todayISO(), ontem = addDays(h, -1), D = ontem, mes = D.slice(0, 7);
+  enterTest(); const h = todayISO(), ontem = addDays(h, -1), D = ontem, mes = D.slice(0, 7); window.__tfD = D;   /* a Reunião abre neste dia, mesmo que o relógio vire a meia-noite no meio do teste */
   const C = vacCad() || JSON.parse(JSON.stringify(Cad.base || {})); C.usuarios = [{ codigo: '1', nome: 'J. Lima', area: 'Manutenção', ativo: true }, { codigo: '2', nome: 'R. Nunes', area: 'Manutenção', ativo: true }, { codigo: '3', nome: 'A. Souza', area: 'Produção', ativo: true }];
   C.metasArea = [{ codigo: 'WASTE-MES', ativo: true, vigencias: [{ de: '2020-01-01', valor: 20000 }] }];
   if (Cad.base) { Cad.base.usuarios = C.usuarios; Cad.base.metasArea = C.metasArea; } localStorage.setItem('vac.cadastros', JSON.stringify(C)); localStorage.setItem('vac.user', 'J. Lima'); localStorage.setItem('vac.userId', '1');
@@ -70,7 +70,7 @@ const PREP = () => {
   ok(L.length === 1 && L[0] === 'Classificar 4 eventos', 'clicar no contador filtra a página');
   await p.click('#flCont [data-fc="paradas"]'); await p.evaluate(() => { Fila.agr = 'prazo'; Fila.todas = false; Fila.seg = 'minhas'; App.render(); }); await p.waitForTimeout(150);
   // E10b
-  await p.evaluate(() => App.show('reuniao')); await p.waitForTimeout(250);
+  await p.evaluate(() => { Reu.dia = window.__tfD; App.show('reuniao'); }); await p.waitForTimeout(250);   // o dia dos dados da preparação (TESTE-MEIA-NOITE)
   const k = () => p.evaluate(() => [...document.querySelectorAll('.reu-k .kpi')].map(x => x.querySelector('.l').textContent.replace(/\s+/g, ' ').trim() + '=' + x.querySelector('.v').textContent));
   let K = await k();
   ok(K.includes('OEE dia=71,4%') && K.includes('Produzido (boas) dia=412.000') && K.includes('Paradas dia=116 min'), `dia: OEE, produzido e paradas do dia (${K.slice(0, 3).join(' · ')})`);
@@ -80,6 +80,10 @@ const PREP = () => {
   ok(K.includes('OEE turno T2=62,0%') && K.includes('Paradas turno T2=32 min'), `turno T2: números do turno (${K.slice(0, 3).join(' · ')})`);
   const top = await p.evaluate(() => [...document.querySelectorAll('.reu-par > div')].map(x => x.children[0].textContent));
   ok(top[0] === 'EQ05 · TRB' && top.length === 2, `maiores paradas do turno (${top.join(', ')})`);
+  // contrato 1: sem os dados do Paradas, o cartão mostra "–" e "sem dado do Paradas", nunca 0 min
+  const semPar = await p.evaluate(() => { const sv = MOD.data.paradas.ex; MOD.data.paradas.ex = null; App.render(); const c = [...document.querySelectorAll('.reu-k .kpi')].find(x => /^Paradas/.test(x.querySelector('.l').textContent.trim()));
+    const r = c ? { v: c.querySelector('.v').textContent, s: c.querySelector('.s').textContent } : null; MOD.data.paradas.ex = sv; App.render(); return r; });
+  ok(semPar && semPar.v === '–' && /sem dado do Paradas/.test(semPar.s), `sem dados do Paradas: cartão "–" e "sem dado do Paradas", não 0 min (${JSON.stringify(semPar)})`);
   await p.click('[data-rr="dia"]'); await p.waitForTimeout(150);
   await p.fill('#rNovo', 'EQ03 de novo no topo'); await p.click('#rAdd'); await p.waitForTimeout(300);
   await p.fill('.reu-dec', 'Manutenção avalia mola hoje'); await p.click('[data-dec]'); await p.waitForTimeout(300);
