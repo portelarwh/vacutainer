@@ -1,5 +1,5 @@
 /**
- * Receptor Backup Plataforma · versão 7 (23/12/2026; histórico das versões abaixo)
+ * Receptor Backup Plataforma · versão 8 (24/12/2026; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.
@@ -48,11 +48,18 @@
  *  - tudo fica em Checklist/ (o TOKEN_LEITURA não lê): turno/<id>.json, turno/indice.json, turno/<id>/ (fotos), cadastro.json e
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
+ *
+ * Versão 8 (24/12/2026 · Cadastro de campo):
+ *  - ação cadEnviar, só com o TOKEN, um arquivo por pedido: { token, acao, id, nome, conteudo, b64, tipo, sha256 }. As fotos (JPEG até 8 MB) e,
+ *    por último, proposta.json vão para Cadastro/<id>/; repetição igual responde ja: true e nada é regravado nem apagado;
+ *  - gravar ou apagar em Cadastro/ pelo POST comum é recusado ("cadastro: use cadEnviar"); o TOKEN_LEITURA não abre a pasta;
+ *  - "listar" com o TOKEN devolve também bytes (tamanho do arquivo); o GET anuncia cadastro: true.
+ *  - as outras ações respondem como na versão 7.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 7;
+const VERSAO = 8;
 const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
@@ -60,30 +67,32 @@ const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máx
 
 function doGet() {
   const chave = PropertiesService.getScriptProperties().getProperty('MODELOS_CHAVE');
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true });
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true });
 }
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
-  let ehChk = false;
+  let nova = '';                           // família da ação desde a v7: 'chk' ou 'cad'
   try {
     const d = JSON.parse(e.postData.contents);
-    ehChk = /^\s*chk/i.test(String(d.acao || ''));
+    nova = (/^\s*(chk|cad)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
     const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
-    if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'config' });   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
+    if (!PASTA_ID || !PASTA_ID.trim()) return saida(Object.assign({ ok: false, erro: 'config' }, nova === 'cad' ? { v: VERSAO } : {}));   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
       const lida = partes(d.sub).join('/');
       const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
-      return saida(ler(DriveApp.getFolderById(PASTA_ID), d));
+      return saida(ler(DriveApp.getFolderById(PASTA_ID), d, grava));
     }
-    if (ehChk) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
+    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le));   // v7
+    if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
-    if (chkReservado(nome, d)) return saida({ ok: false, erro: 'reservado', v: VERSAO });
+    const recusa = chkReservado(nome, d);
+    if (recusa) return saida({ ok: false, erro: recusa, v: VERSAO });
     const recusaMd = modelosRecusa(props.MODELOS_CHAVE, nome, d, PASTA_ID);
     if (recusaMd) return saida({ ok: false, erro: recusaMd, v: VERSAO });
     const it = d.item == null ? null : itemOk(d.item);
@@ -127,8 +136,8 @@ function doPost(e) {
     }
     if (eq) eq.salvar();
     return saida({ ok: true, nome: nome, v: VERSAO });
-  } catch (err) {                          // nas ações chk* vai a versão: sem ela o celular entende que o receptor é antigo
-    return saida(Object.assign({ ok: false, erro: String(err) }, ehChk ? { v: VERSAO } : {}));
+  } catch (err) {                          // nas ações novas vai a versão: sem ela o celular entende que o receptor é antigo
+    return saida(Object.assign({ ok: false, erro: String(err) }, nova ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
   }
@@ -198,7 +207,7 @@ function partes(sub) {
 }
 
 // listar e ler (v3): sem criar pasta; pasta que não existe = vazia
-function ler(raiz, d) {
+function ler(raiz, d, grava) {
   let pasta = raiz;
   for (const nome of partes(d.sub)) {
     const it = pasta.getFoldersByName(nome);
@@ -207,7 +216,7 @@ function ler(raiz, d) {
   }
   if (d.acao === 'listar') {
     const it = pasta.getFiles(), arquivos = [];
-    while (it.hasNext()) { const f = it.next(); arquivos.push({ nome: f.getName(), em: f.getLastUpdated().toISOString() }); }
+    while (it.hasNext()) { const f = it.next(); arquivos.push(Object.assign({ nome: f.getName(), em: f.getLastUpdated().toISOString() }, grava ? { bytes: f.getSize() } : {})); }   // bytes: v8, só com o TOKEN
     return { ok: true, arquivos: arquivos, v: VERSAO };
   }
   const bruto = String(d.nome || '');
@@ -331,11 +340,12 @@ const CHK_COD = /^[A-Za-z0-9][\w.-]{0,59}$/;
 const CHK_EVENTO = { chkGrupo: 'grupo', chkResolver: 'resolver', chkConferir: 'conferir', chkConcluir: 'concluir', chkEditar: 'editar' };
 const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'image/png' }, { ext: '.webp', tipo: 'image/webp' }];
 
-// o que só as ações chk* podem gravar ou apagar; sem diferenciar maiúsculas
+// o que o POST comum não pode gravar nem apagar, sem diferenciar maiúsculas: devolve o erro ou ''
 function chkReservado(nome, d) {
   const p = partes(d.sub).map(function (x) { return x.toLowerCase(); }), n = String(nome).toLowerCase();
-  if (p[0] !== CHK_PASTA.toLowerCase()) return false;
-  return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS));
+  if (nomeBase(p[0] || '') === nomeBase(CAD_PASTA)) return 'cadastro: use cadEnviar';
+  if (p[0] !== CHK_PASTA.toLowerCase()) return '';
+  return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS)) ? 'reservado' : '';
 }
 
 function chk(d, pastaId, trava, grava, le) {
@@ -663,6 +673,100 @@ function chkCadastro(c) {
   }
   gravaJson(chkPasta(c, false, true), CHK_CADASTRO, { a: 'linha-checklist-cadastro', v: 1, rev: e.rev, geradoEm: e.geradoEm, recebidoEm: c.agora, gente: gente });
   return { rev: e.rev, geradoEm: e.geradoEm, pessoas: gente.length };
+}
+
+/* ---- v8 · Cadastro de campo ----
+ * Cadastro/<id>/: as fotos e, por último, proposta.json, que fecha a pasta. Só cria: nada é regravado nem apagado. A única troca de nome é a do
+ * proposta.json vazio ou cortado, que vira proposta.cortado-<AAAAMMDDhhmmss>.json (hora UTC) quando chega o completo.
+ * O celular compara os textos de erro: não mudar. */
+const CAD_PASTA = 'Cadastro', CAD_PROPOSTA = 'proposta.json';
+const CAD_ID = /^[0-9]{8}-[A-Za-z0-9]{1,20}-[0-9]{1,4}-[a-z0-9]{4}$/;
+const CAD_FOTO = /^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$/u;   // sobre o nome em NFC (cadNome)
+const CAD_MAX_FOTO = 8 * 1024 * 1024, CAD_MAX_PROPOSTA = 1024 * 1024, CAD_FOTOS = 60;   // bytes, bytes, fotos por proposta
+
+// letras e números sem acento e em minúsculas: "CADASTRO", " Cadástro_" e "Cadastro." são a mesma pasta para o Drive ou para limpa()
+function nomeBase(s) { return String(s).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function hex(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+
+// o mesmo acento pode vir em NFC ou NFD, do celular ou do Drive: compara, grava e responde sempre em NFC. Sem limpa(): ela conserta o nome em vez de recusar
+function cadNome(s) { return typeof s === 'string' ? s.normalize('NFC') : ''; }
+
+// { token, acao: 'cadEnviar', id, nome, conteudo, b64, tipo, sha256 }
+function cad(d, pastaId, trava, grava) {
+  const nao = function (erro) { return { ok: false, erro: erro, v: VERSAO }; };
+  if (!grava) return nao('token');
+  if (d.acao !== 'cadEnviar') return nao('cadastro: ação inválida');
+  if (typeof d.id !== 'string' || !CAD_ID.test(d.id)) return nao('cadastro: pasta inválida');
+  const nome = cadNome(d.nome), ehProposta = nome === CAD_PROPOSTA;
+  if (!ehProposta && !CAD_FOTO.test(nome)) return nao('cadastro: nome inválido');
+  const x = ehProposta ? cadProposta(d) : cadFoto(d);   // tudo o que não depende do Drive fica fora da trava
+  if (x.erro) return nao(x.erro);
+  trava.waitLock(20000);
+  const r = cadGrava(DriveApp.getFolderById(pastaId), d.id, nome, x);
+  trava.releaseLock();
+  if (r.erro) return nao(r.erro);
+  // arquivo daqui não muda depois de gravado: a comparação do conteúdo não precisa da trava
+  if (r.iguais && !r.iguais.some(function (f) { return f.getSize() === x.bytes.length && hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, f.getBlob().getBytes())) === x.sha; })) return nao('cadastro: arquivo já existe com outro conteúdo');
+  return Object.assign({ ok: true, nome: nome }, r.iguais || r.ja ? { ja: true } : {}, { v: VERSAO });
+}
+
+function cadFoto(d) {
+  const s = d.conteudo, tipo = { erro: 'cadastro: tipo de arquivo não aceito' }, difere = { erro: 'cadastro: foto não confere' }, grande = { erro: 'cadastro: arquivo grande (máx. 8 MB)' };
+  if (d.b64 !== true || d.tipo !== 'image/jpeg') return tipo;
+  if (s == null || s === '') return { erro: 'vazio' };
+  if (typeof s !== 'string') return tipo;
+  if (s.length > Math.ceil(CAD_MAX_FOTO / 3) * 4) return grande;
+  const fim = s.indexOf('=');
+  if (s.length % 4 || /[^A-Za-z0-9+/=]/.test(s) || (fim >= 0 && !/^={1,2}$/.test(s.slice(fim)))) return difere;   // chegou cortada ou estragada
+  const bytes = Utilities.base64Decode(s);
+  if (hex(bytes.slice(0, 3)) !== 'ffd8ff') return tipo;
+  if (bytes.length > CAD_MAX_FOTO) return grande;
+  const sha = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
+  return typeof d.sha256 === 'string' && d.sha256.toLowerCase() === sha ? { bytes: bytes, sha: sha } : difere;
+}
+
+// o objeto da proposta, ou null se o texto está vazio, cortado ou é de outra pasta
+function cadLe(texto, id) {
+  let o = null;
+  try { o = JSON.parse(texto); } catch (x) { o = null; }
+  return chkObj(o) && o.a === 'linha-cadastro-proposta' && o.v === 1 && o.id === id ? o : null;
+}
+// só o que o receptor precisa conferir; a validação completa é da plataforma (vacCadProp.valida)
+function cadProposta(d) {
+  const s = d.conteudo, ruim = { erro: 'cadastro: proposta inválida' };
+  if (d.b64 !== undefined) return ruim;
+  if (d.tipo != null && d.tipo !== 'application/json') return { erro: 'cadastro: tipo de arquivo não aceito' };
+  if (s == null || s === '') return { erro: 'vazio' };
+  if (typeof s !== 'string' || s.length > CAD_MAX_PROPOSTA) return ruim;
+  const bytes = Utilities.newBlob(s, 'application/json', CAD_PROPOSTA).getBytes(), o = cadLe(s, d.id), L = o && chkObj(o.mudancas) ? o.mudancas.fotos : null;
+  if (bytes.length > CAD_MAX_PROPOSTA || !Array.isArray(L) || L.length > CAD_FOTOS) return ruim;
+  const fotos = L.map(function (f) { return chkObj(f) ? { nome: cadNome(f.nome), bytes: f.bytes } : { nome: '' }; });
+  if (!fotos.every(function (f) { return CAD_FOTO.test(f.nome) && Number.isInteger(f.bytes) && f.bytes > 0; })) return ruim;
+  if (new Set(fotos.map(function (f) { return f.nome; })).size < fotos.length) return ruim;
+  return { bytes: bytes, texto: s, fotos: fotos };
+}
+
+// só com a trava: { erro } | { iguais: arquivos com o mesmo nome, a comparar } | { ja: true } | {} (gravado)
+function cadGrava(raiz, id, nome, x) {
+  let pasta = raiz;
+  for (const n of [CAD_PASTA, id]) { const it = pasta ? pasta.getFoldersByName(n) : null; pasta = it && it.hasNext() ? it.next() : null; }
+  const it = pasta ? pasta.getFiles() : null, tem = [];   // a pasta inteira: getFilesByName não acha o nome que está em NFD
+  while (it && it.hasNext()) { const f = it.next(); tem.push({ arq: f, nome: cadNome(f.getName()) }); }
+  const propostas = tem.filter(function (f) { return f.nome === CAD_PROPOSTA; }).map(function (f) { const s = f.arq.getBlob().getDataAsString(); return { arq: f.arq, texto: s, ok: !!cadLe(s, id) }; });
+  const fechada = propostas.some(function (p) { return p.ok; });
+  if (x.fotos) {
+    if (fechada) return propostas.some(function (p) { return p.texto === x.texto; }) ? { ja: true } : { erro: 'cadastro: arquivo já existe com outro conteúdo' };
+    if (!x.fotos.every(function (f) { return tem.some(function (t) { return t.nome === f.nome && t.arq.getSize() === f.bytes; }); })) return { erro: 'cadastro: faltam fotos' };
+    propostas.forEach(function (p) { p.arq.setName('proposta.cortado-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '.json'); });
+  } else {
+    const iguais = tem.filter(function (f) { return f.nome === nome; }).map(function (f) { return f.arq; });
+    if (iguais.length) return { iguais: iguais };
+    if (fechada) return { erro: 'cadastro: pasta fechada' };
+  }
+  pasta = pasta || subpasta(raiz, [CAD_PASTA, id]);
+  const novo = x.fotos ? pasta.createFile(nome, x.texto, 'application/json') : pasta.createFile(Utilities.newBlob(x.bytes, 'image/jpeg', nome));
+  if (!novo || novo.getSize() !== x.bytes.length) throw new Error('Arquivo do Cadastro sem confirmação de tamanho');   // não apaga: o reenvio decide pelo que ficou
+  return {};
 }
 
 // Regras do checklist: cópia do bloco celular/turno-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs

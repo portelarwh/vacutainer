@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import helpers from '../../scripts/html.cjs';
 import { copiaNoReceptor, comRegras } from '../../scripts/receptor-regras.mjs';
-const req = createRequire(import.meta.url), { receptor } = req('../receptor-sim.cjs'), { rodar } = req('./receptor-v6-pedidos.cjs');
+const req = createRequire(import.meta.url), { receptor } = req('../receptor-sim.cjs'), { rodar, PEDIDOS } = req('./receptor-v6-pedidos.cjs');
 
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T02:00:00Z'), iso = ms => new Date(ms).toISOString();
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'], TURNO = 'Checklist/turno/', ID = 'chk-1';
@@ -23,7 +23,7 @@ function novo({ cadastro = true, enviado = false, fonte } = {}) {
   if (enviado) certo(pede('chkEnviar', { documento: documento() }));
   return { ...R, pede, doc: (id = ID) => R.json(TURNO + id + '.json'), indice: () => R.json(TURNO + 'indice.json') };
 }
-function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 7); assert.ok(r.agora); return r; }
+function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 8); assert.ok(r.agora); return r; }
 function nega(r, erro, m) { assert.equal(r.ok, false, m); assert.equal(r.erro, erro, m || JSON.stringify(r)); return r; }
 const responde = (R, porId, item, v = 'ok', x = {}) => R.pede('chkResponder', { id: ID, eventos: [ev({ item, v, ...(v === 'nok' ? { obs: 'vazando', semFoto: 'sem câmera' } : {}), ...x })] }, porId);
 const PERG = [...BASE.filter(i => i !== 'GMP-05'), 'MET-01', 'MET-02', 'av-1'];
@@ -38,11 +38,11 @@ test('regras: a cópia no receptor é igual ao bloco celular/turno-regras; diver
   assert.equal(spawnSync(process.execPath, ['scripts/receptor-regras.mjs', '--verificar'], { cwd: helpers.ROOT }).status, 0);
 });
 
-test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda v e o GET ganha chk', () => {
+test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda v, listar ganha bytes com o TOKEN e o GET ganha chk e cadastro', () => {
   const antes = req('../amostras/receptor-v6.json'), depois = rodar();
   for (const c of Object.keys(antes)) {
-    const { chk, ...get } = depois[c].get; assert.equal(chk, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
-    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; assert.deepEqual('v' in d ? { ...d, v: d.v === 7 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
+    const { chk, cadastro, ...get } = depois[c].get; assert.equal(chk, true); assert.equal(cadastro, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
+    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; if (d.arquivos && PEDIDOS[i].token === 'grava') for (const a of d.arquivos) { assert.ok(Number.isInteger(a.bytes)); delete a.bytes; } assert.deepEqual('v' in d ? { ...d, v: d.v === 8 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
     assert.deepEqual(depois[c].drive, antes[c].drive, c + ' Drive');
   }
 });
@@ -283,7 +283,7 @@ test('seis celulares, 100 rodadas intercaladas com falhas e confirmações perdi
 
 test('cota de propriedades esgotada: a ação chk* responde com a versão; as antigas respondem como na v6', () => {
   const props = { TOKEN: 'grava', PASTA_ID: 'x', get COTA() { throw new Error('cota do dia'); } }, novo = receptor(props), v6 = receptor(props, { fonte: readFileSync(new URL('../amostras/receptor-v6.gs', import.meta.url), 'utf8') });
-  assert.deepEqual(novo.post({ token: 'grava', acao: 'chkLista', chk: {} }), { ok: false, erro: 'Error: cota do dia', v: 7 });
+  assert.deepEqual(novo.post({ token: 'grava', acao: 'chkLista', chk: {} }), { ok: false, erro: 'Error: cota do dia', v: 8 });
   for (const p of [{ token: 'grava', acao: 'listar' }, { token: 'grava', nome: 'a.json', conteudo: '{}' }]) assert.deepEqual(novo.post(p), { ok: false, erro: 'Error: cota do dia' });
   assert.equal(v6.get().v, 6);
 });

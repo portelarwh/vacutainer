@@ -52,6 +52,14 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 
 Quem muda `celular/turno-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
 
+## Cadastro de campo no Drive (receptor v8, 24/12/2026)
+
+Ainda não publicado: o lado do celular vem em outra entrega. O receptor v8 inclui tudo o que a v7 faz.
+
+O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG de até 8 MB) e, por último, `proposta.json`, que fecha a pasta. O receptor só cria: não regrava nem apaga. Reenvio igual responde "já recebido". Um `proposta.json` que chegou cortado ganha o nome `proposta.cortado-<data e hora>.json` quando o completo chega. O token de leitura não abre a pasta.
+
+**Limpeza (passo do responsável):** nada em `Cadastro/` é apagado sozinho. Depois de importar e aprovar a proposta na plataforma, apague a pasta `<id>` à mão no Drive. "Arquivar e limpar" libera só o navegador. Teste: `receptor-cadastro`.
+
 ## Resultado do checklist do turno na plataforma (plataforma 3.2.215, Linha 360° 3.20.0, 23/12/2026)
 
 A plataforma não lê o Drive. Para levar o resultado à Limpeza:
