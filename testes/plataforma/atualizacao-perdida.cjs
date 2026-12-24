@@ -146,7 +146,7 @@ const TRAVA = nome => {
     // 13 · só a data mudou (a mesma base regravada): não é "mudou" (P2-1)
     await A.f.evaluate(() => { Store.S.confirmadas = []; }); const e13 = await tenta(A, 'toca', 'ap|A13', 'nota A13'); const t13 = await A.f.evaluate(() => window.__trava.toca); await A.f.evaluate(() => { window.__trava.modo = 'nada'; });
     caso(e13.noArquivo && e13.status === 'salvo' && !e13.dirty && t13 === 1, 'Produção · 13 a mesma base regravada (só a data nova): grava na primeira, sem "mudou"', JSON.stringify({ e13, t13 }));
-    /* TROCA-BASE (3.2.225) */
+    /* TROCA-BASE (3.2.228) */
     const notaNo = t => A.f.evaluate(async t => { const b = JSON.parse((await Store.S.backend.read()).text); return { nota: (b.reportNotes || []).some(n => !n.deleted && n.text === t), baseId: b.baseId }; }, t);
     const assenta = () => A.f.waitForFunction(() => !Store.S.saving, null, { timeout: 30000 }).catch(() => { });
     // 14 · outra base na pasta (outro baseId, a mesma versão): a pendência não entra nela; a faixa aparece; a original volta e grava

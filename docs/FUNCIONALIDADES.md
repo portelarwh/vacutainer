@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.225 (provisório), Paradas, Equipamentos, Iniciativas, Linha 360° e Produção (24/12/2026)
+## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.228, Paradas 3.1.13, Equipamentos 3.11.11, Iniciativas 3.0.10, Linha 360° 3.21.1 e Produção 3.1.31 (24/12/2026)
 
 Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
 
