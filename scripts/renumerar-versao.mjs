@@ -1,5 +1,6 @@
 // Troca o número provisório da plataforma de uma entrega por outro, num comando só (regra 3 de branches e PRs: o número é
 // reservado pelo chat administrador e pode mudar antes do CI).
+// Renumere antes de juntar a main: depois da junção, outra entrega pode ter o mesmo número (o script recusa NOVIDADES com ele duas vezes).
 // Uso:
 //   node scripts/renumerar-versao.mjs <de> <para>             troca e depois roda atualizar:metadados e o gerador da homologação
 //   node scripts/renumerar-versao.mjs --verificar [<de>]      numa cópia da pasta, troca <de> → 3.2.999 → <de> e confere que a árvore
@@ -8,9 +9,11 @@
 //   - Plataforma.html: VERSION (modulo/App), a 1ª entrada de NOVIDADES (motor/portal) e o aviso "plataforma <de> ou mais nova" do celular/cadastro;
 //   - package.json e package-lock.json (raiz);
 //   - homologacao/<de>.json vira <para>.json (com o número trocado dentro), e os HTML gerados de <de> saem e são gerados de novo;
-//   - os .md da pasta (fora de node_modules, .git e .superpowers) que citam <de>.
+//   - os .md da pasta (fora de node_modules, .git e .superpowers) que citam <de> junto com uma marca da entrega: MARCAS (o ID da
+//     funcionalidade em FUNCIONALIDADES) ou os arquivos da homologação de <de>. O .md sem marca fica como está (é de outra entrega).
 // O VERSOES de ferramenta/verificar guarda as versões dos módulos, não a da plataforma: não muda aqui.
-// Recusa: <de> que não é a VERSION atual, NOVIDADES que não começa por <de>, <para> que já está em NOVIDADES ou com .json de homologação.
+// Recusa: <de> que não é a VERSION atual, NOVIDADES que não começa por <de> ou que tem <de> mais de uma vez, <para> que já está em
+// NOVIDADES ou com .json de homologação.
 import {readFileSync,writeFileSync,existsSync,readdirSync,renameSync,rmSync,mkdtempSync,cpSync,symlinkSync,statSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -20,6 +23,8 @@ import {fileURLToPath} from 'node:url';
 
 const RAIZ=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const VER=/^\d+\.\d+\.\d+$/;
+// Marca da entrega em curso (Entrega 5a da árvore). Na próxima entrega que usar o script, troque pelo ID dela.
+export const MARCAS=['EQ-ARV-05a'];
 const FORA=new Set(['node_modules','.git','.superpowers','_site','test-results','playwright-report']);
 const esc=v=>v.replace(/\./g,'\\.');
 const num=v=>new RegExp('(?<![\\d.])'+esc(v)+'(?![\\d])','g');   // o número inteiro: 3.2.21 não casa com 3.2.213 nem com 13.2.21
@@ -44,7 +49,7 @@ function mds(dir,lista=[]){
  return lista;
 }
 
-export function renumerar(de,para,{raiz=RAIZ,gerar=true,diz=console.log}={}){
+export function renumerar(de,para,{raiz=RAIZ,gerar=true,diz=console.log,marcas=MARCAS}={}){
  if(!VER.test(de)||!VER.test(para))throw new Error('Uso: node scripts/renumerar-versao.mjs <de> <para> (números como 3.2.213)');
  if(de===para)throw new Error('<de> e <para> são iguais');
  // Plataforma.html
@@ -54,6 +59,8 @@ export function renumerar(de,para,{raiz=RAIZ,gerar=true,diz=console.log}={}){
  const portal=bloco(raiz,'motor/portal');
  const topo=(portal.match(/const NOVIDADES=\[\s*\{v:'([^']+)'/)||[])[1];
  if(topo!==de)throw new Error('NOVIDADES começa por '+topo+', não por '+de);
+ const vezes=portal.split("{v:'"+de+"'").length-1;
+ if(vezes>1)throw new Error('NOVIDADES tem a versão '+de+' mais de uma vez ('+vezes+'): outra entrega já usa o número. Renumere antes de juntar a main; agora, separe as entradas à mão.');
  if(portal.includes("{v:'"+para+"'"))throw new Error('NOVIDADES já tem a versão '+para);
  const hjDe=path.join(raiz,'homologacao',de+'.json'),hjPara=path.join(raiz,'homologacao',para+'.json');
  if(existsSync(hjPara))throw new Error('homologacao/'+para+'.json já existe');
@@ -61,6 +68,7 @@ export function renumerar(de,para,{raiz=RAIZ,gerar=true,diz=console.log}={}){
  gravaBloco(raiz,'motor/portal',troca1(portal,"const NOVIDADES=[\n {v:'"+de+"'","const NOVIDADES=[\n {v:'"+para+"'",'motor/portal'));
  const cad=bloco(raiz,'celular/cadastro'),aviso=new RegExp('(\\(plataforma )'+esc(de)+'( ou mais nova\\))','g');
  if(aviso.test(cad))gravaBloco(raiz,'celular/cadastro',cad.replace(aviso,'$1'+para+'$2'));
+ else diz('Aviso "(plataforma '+de+' ou mais nova)" não encontrado no celular/cadastro: nada trocado ali.');
  const mudou=['Plataforma.html'];
  // package.json e lock: só a versão da raiz
  const pj=path.join(raiz,'package.json'),pl=path.join(raiz,'package-lock.json');
@@ -79,8 +87,11 @@ export function renumerar(de,para,{raiz=RAIZ,gerar=true,diz=console.log}={}){
   mudou.push('homologacao/'+para+'.json');
  }
  // documentação
+ const marca=[...marcas,'Homologacao-'+de+'.html','Implantacao-'+de+'.html'];
  for(const f of mds(raiz)){
-  const t=readFileSync(f,'utf8'),n=t.replace(num(de),para);
+  const t=readFileSync(f,'utf8');
+  if(!marca.some(m=>t.includes(m)))continue;   // o número sem a marca da entrega é de outra entrega
+  const n=t.replace(num(de),para);
   if(n!==t){writeFileSync(f,n);mudou.push(path.relative(raiz,f));}
  }
  if(gerar){

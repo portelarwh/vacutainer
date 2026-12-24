@@ -19,14 +19,14 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
-## Cadastro: consulta da árvore e do mapa (plataforma 3.2.213, Linha 2.50.0, 23/12/2026)
+## Cadastro: consulta da árvore e do mapa (plataforma 3.2.213, Linha 2.51.0, 23/12/2026)
 
 5º botão do menu, em todos os celulares. Mostra a árvore de equipamentos, a busca e onde cada um está no mapa. Só consulta: não grava nada e não usa a rede. Funciona sem sinal.
 
 **Para a árvore chegar aos celulares (nesta ordem):**
 
 1. Plataforma 3.2.213 ou mais nova.
-2. Linha 2.50.0 no **celular ADM**. Com o Linha antigo, o ADM publica o mapa sem a árvore.
+2. Linha 2.51.0 no **celular ADM**. Com o Linha antigo, o ADM publica o mapa sem a árvore.
 3. **Linha 360° › Configuração › Enviar mapa ao celular**, gerado de novo. O pacote `linha-mapa` continua o mesmo e ganha a árvore (`arv`), o contorno (`pol`, só com 3 ou mais vértices) e o nível (`niv`) de cada ponto.
 4. No celular ADM: **Dados e envio › Atualizar cadastro ou dia** (QR ou `mapa-linha.json`) e depois **Atualizar**, que publica `Gestao/mapa.json`. Os outros celulares baixam sozinhos, também os que só leem.
 
