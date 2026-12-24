@@ -1,14 +1,14 @@
-// ORD-PEND (3.2.210, coordenação 23/12/2026; achados do juiz da 3.2.201). Pendência das Ordens e troca de pasta durante a cópia.
+// ORD-PEND (3.2.212, coordenação 23/12/2026; achados do juiz da 3.2.201). Pendência das Ordens e troca de pasta durante a cópia.
 //   1 pendente + F5 + "Gravar de novo": a importação que B gravou na mesma competência ia embora sem cópia nem aviso (o carregar já via a de B).
 //     Agora a pendência guarda o que A tinha visto (pend.visto): a versão de B vai para 00. Backups/Ordens e o aviso diz.
 //   1b pendência antiga, sem os campos novos (visto, pasta), continua sendo lida e gravada.
 //   2 substituir a mesma competência que B mudou: uma cópia só (antes eram duas iguais, antes-sobrepor e antes-substituir).
 //   3 B mudou outra competência: nenhum aviso. 3b B grava a mesma competência e depois outra, durante as cópias: o aviso sai uma vez.
-//   4 Ordens, pasta trocada durante a cópia: nada vai para a pasta nova; lá a pendência não é aplicada, importação nova segue (juiz da 3.2.210)
+//   4 Ordens, pasta trocada durante a cópia: nada vai para a pasta nova; lá a pendência não é aplicada, importação nova segue (juiz da 3.2.212)
 //     e, de volta à pasta de origem, a pendência é gravada nela.
 //   5 Produção, pasta trocada durante a cópia: a alteração de A não vai para a pasta nova, não fica "salvo" sem ela e é oferecida (exportar
 //     ou descartar); de volta à pasta de origem, é gravada nela.
-// Devolução do juiz da 3.2.210 (23/12/2026):
+// Devolução do juiz da 3.2.212 (23/12/2026):
 //   6 F5 com a base da Produção "aguardando": a pendência não é dita de outra pasta; ao conectar, as Ordens releem, "Gravar de novo" volta e
 //     importação nova é aceita.
 //   7 mesma pasta com a base criada de novo (outro baseId): a pendência sai como de outra base, importação nova segue, Exportar e Descartar
