@@ -1,7 +1,7 @@
-// WASTE-FILA r4 (juiz, 24/12/2026): sem espaço para "não gravadas", nota de relatório com o texto visto, auditoria cortada, "Vincular e gravar?" que
+// WASTE-FILA r4/r5 (juiz, 24/12/2026): sem espaço para "não gravadas", nota de relatório com o texto visto, auditoria cortada, "Vincular e gravar?" que
 // não trava as outras, erro na conferência e a outra aba que atualiza a lista sozinha. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
-const { caso, fim, prep, banda, clica, espera, recoloca, naoIDB, meio } = require('./waste-fila-aux.cjs');
+const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = require('./waste-fila-aux.cjs');
 
 (async () => {
   await duas('perdas', 'Módulo Waste', async (A, B) => {
@@ -18,7 +18,8 @@ const { caso, fim, prep, banda, clica, espera, recoloca, naoIDB, meio } = requir
       assert.equal(st.q, 1, 'saiu da fila sem estar guardada: ' + JSON.stringify(st)); assert.equal(st.nao.length, 1, JSON.stringify(st));
       assert.ok(b && b.bt.includes('n0:baixar') && b.bt.includes('n0:desc') && !b.bt.includes('n0:meu'), JSON.stringify(b)); assert.match(b.txt, /Não coube neste navegador/);
       assert.deepEqual(await naoIDB(A), [], 'nada guardado');
-      await A.f.evaluate(() => syncNow(true)); st = await A.f.evaluate(() => __st()); assert.equal(st.q, 1, 'a sincronização seguinte perdeu a alteração: ' + JSON.stringify(st));
+      // r5: com espaço de novo, a sincronização seguinte guarda a presa em "não gravadas" e só então ela sai da fila
+      await A.f.evaluate(() => syncNow(true)); st = await A.f.evaluate(() => __st()); assert.equal(st.q, 0, JSON.stringify(st)); assert.deepEqual(await naoIDB(A), ['ordem 940'], 'a sincronização seguinte perdeu a alteração');
       await clica(A, 'n0', 'desc'); await espera(async () => { const s = await A.f.evaluate(() => __st()); return s.q === 0 && !s.nao.length; });
       // erro inesperado sem espaço: fica na fila e na faixa; a seguinte grava
       await A.f.evaluate(async () => { await syncNow(true); __off(); await __com('941', 'c1'); await __com('942', 'c2'); window.__oc = OPS.comentario; OPS.comentario = (b, a) => { if (a.v && a.v.texto === 'c1') throw new Error('falha simulada'); return __oc(b, a); }; });
@@ -64,6 +65,49 @@ const { caso, fim, prep, banda, clica, espera, recoloca, naoIDB, meio } = requir
       assert.ok(textos(d).includes('j2') && !textos(d).includes('j1'), JSON.stringify(textos(d).slice(-4)));
       assert.equal(st.q, 0, JSON.stringify(st)); assert.equal(st.nao.length, 1); assert.match(st.nao[0], /erro inesperado/); assert.equal((await banda(A)).meu, 0);
       await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
+    });
+    // r5 (juiz): nomes, cota4, wac, dbg2
+    const naBase = fn => A.p.evaluate(async fn => { const d = await __ler('perdas-base.json'); eval(fn)(d); d.rev = (d.rev || 0) + 1; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, fn);
+    const restaura = (conf) => A.f.evaluate(async conf => { const v = __av.length; window.confirm = m => /Restaurar os nomes padrão/.test(m) || (conf && /Outra estação mudou os nomes/.test(m)); document.querySelector('#btnResetAlias').click();
+      for (let i = 0; i < 100 && __av.length === v && !WF.Q.length; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 500)); window.confirm = () => true; }, conf);
+    await caso('nomes / P2) "Restaurar nomes padrão" com nomes mudados por outra estação depois do clique: com pasta pergunta (Cancelar não grava); sem pasta vai para "não gravadas"', async () => {
+      await A.f.evaluate(() => syncNow(true)); await naBase('(d => { d.config.alias = { ...(d.config.alias || {}), r5teste: "Nome B" }; })');
+      await restaura(false);
+      assert.equal((await ler()).config.alias.r5teste, 'Nome B', 'apagou o nome mudado por outra estação');
+      await restaura(true); assert.equal((await ler()).config.alias.r5teste, undefined, 'OK não restaurou');
+      await A.f.evaluate(async () => { await syncNow(true); __off(); }); await restaura(false); assert.equal(await A.f.evaluate(() => WF.Q.length), 1);
+      await naBase('(d => { d.config.alias = { ...(d.config.alias || {}), r5teste: "Nome B2" }; })');
+      await A.f.evaluate(async () => { __on(); await syncNow(true); });
+      const st = await A.f.evaluate(() => __st());
+      assert.equal((await ler()).config.alias.r5teste, 'Nome B2', 'a fila apagou o nome mudado por outra estação'); assert.equal(st.nao.length, 1, JSON.stringify(st)); assert.match(st.nao[0], /nomes de cabeçalho/);
+      await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
+    });
+    await caso('cota4 / P3) com uma alteração presa por falta de espaço, a gravação comum grava direto; a presa é guardada na sincronização seguinte, sem F5', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); __off(); await __com('950', 'presa'); }); await recoloca(A, '2026-08-08');
+      await A.f.evaluate(async () => { window.__is = IDB.set; IDB.set = async (k, v) => String(k).startsWith('nao:') ? false : __is.call(IDB, k, v); __on(); try { await syncNow(true); } finally { IDB.set = __is; } __av.length = 0; });
+      assert.equal(await A.f.evaluate(() => WF.mem.size), 1);
+      await A.f.evaluate(() => __com('951', 'direto'));
+      const av = await avs(A); assert.ok(textos(await ler()).includes('direto'), 'não gravou direto: ' + av); assert.doesNotMatch(av, /Não consegui ler a base/);
+      await A.f.evaluate(() => syncNow(true));
+      const st = await A.f.evaluate(() => __st()); assert.equal(st.q, 0, JSON.stringify(st)); assert.deepEqual(await naoIDB(A), ['ordem 950']);
+      await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
+    });
+    await caso('wac / P3) dois garante na mesma trava somam no máximo 3 s; leitura pedida antes de um garante não marca vale', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); __off(); await __com('952', 'w1'); __on(); window.__cu = vacFicha.carregarUma; vacFicha.carregarUma = (...a) => new Promise(r => setTimeout(() => r(__cu(...a)), 8000)); });
+      const ms = await A.f.evaluate(async () => { const t = performance.now(); await __com('953', 'w2'); return performance.now() - t; });
+      assert.ok(textos(await ler()).includes('w1') && textos(await ler()).includes('w2'));
+      assert.ok(ms < 5000, 'a gravação esperou ' + Math.round(ms) + ' ms por Iniciativas');
+      const v = await A.f.evaluate(async () => { WAc._p = null; vacFicha.carregarUma = (...a) => new Promise(r => setTimeout(() => r(__cu(...a)), a[2] == null ? 1500 : 8000)); WAc.ler(); await WAc.garante(500); const v0 = WAc.vale; await new Promise(r => setTimeout(r, 2000)); vacFicha.carregarUma = __cu; return [v0, WAc.vale]; });
+      assert.deepEqual(v, [false, false], 'a leitura de antes do garante marcou vale');
+    });
+    await caso('dbg2 / P3) descartada a que outra depende: a dependente não grava e o aviso diz que dependia de uma descartada', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); WF.ab = ''; WF.origem = ''; WF.abrindo = null; WF._recusou = ''; localStorage.removeItem('perdas.origem'); __off(); await __com('956', 'pai'); await __ed(__id('pai'), { texto: 'filho' }); });
+      await A.f.evaluate(async () => { window.confirm = m => !/Vincular e gravar/.test(m); __on(); await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); window.confirm = () => true; });
+      assert.equal(await A.f.evaluate(() => WF.semPasta().length), 2);
+      const qid = await A.f.evaluate(() => WF.semPasta()[0].qid); await clica(A, 'q' + qid, 'desc'); await espera(() => A.f.evaluate(() => WF.semPasta().length === 1)); await avs(A);
+      await A.f.evaluate(async () => { WF._recusou = ''; await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); });
+      await espera(() => A.f.evaluate(() => !WF.Q.length)); const av = await avs(A), d = await ler();
+      assert.ok(!textos(d).includes('filho') && !textos(d).includes('pai'), JSON.stringify(textos(d).slice(-3))); assert.match(av, /depende de uma alteração que foi descartada/); assert.doesNotMatch(av, /outra estação excluiu/);
     });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript em A'); assert.deepEqual(B.erros, [], 'sem erro de JavaScript em B');
   });
