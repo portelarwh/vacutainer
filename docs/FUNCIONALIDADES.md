@@ -196,7 +196,8 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 ## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.218 (24/12/2026)
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
-- **Como ficou:** quando a aba da casca muda, por rota ou por perfil, só vale como troca do módulo a que vier depois de ele confirmar a aba nova.
+- **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
+- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela.
 - **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.
@@ -205,10 +206,11 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 - **Limpar base (Configuração › Backup)** relê a pasta antes de gravar, como toda gravação do Gel. Nada é limpo, e a janela diz o motivo, quando:
   - o arquivo foi apagado ou está com 0 byte: não é recriado; o botão leva a Pasta da rede, que já pergunta antes de criar;
-  - a base é de versão mais nova;
+  - a base é de versão mais nova ou anterior;
   - outra estação gravou depois que a janela abriu: mostra o que mudou e pede LIMPAR de novo;
   - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
   - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
+- **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, nada é limpo. A pasta é conferida de novo depois da cópia.
 - Backup do dia e configurações mantidas: como antes.
 - **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
 - **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
