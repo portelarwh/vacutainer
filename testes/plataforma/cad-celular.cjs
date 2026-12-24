@@ -9,7 +9,9 @@
 //     e Voltar do Android voltam ao menu;
 //  B5 os três montadores levam o módulo: Gerar Linha.html (Administração), celular-site --arquivo e a página publicada;
 //  B6 Administração: caixa "Cadastro (consulta)" no quadro No celular; desmarcar e salvar grava perfis[].celular.cad=false pela fila do
-//     cadastro (com auditoria) e o pacote do QR do cadastro leva cad:false nesse perfil.
+//     cadastro (com auditoria) e o pacote do QR do cadastro leva cad:false nesse perfil;
+//  B7 menu no extremo (5 botões, faixa de aviso da Manutenção, fila de PDFs, nome comprido, DejaVu): sem rolagem e com folga ≥ 8 px em 360×640, 390×664,
+//     390×844 e 412×915; alvos ≥ 44 px.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright'), abrirPasta = require('./pasta-ficticia.cjs');
@@ -144,6 +146,26 @@ const modulos = h => { const M = '/*MODS*/', i = h.indexOf(M) + M.length; return
     assert.deepEqual(err, [], 'sem erro de JavaScript na Administração');
     ok('B6 Administração: caixa Cadastro (consulta), gravação de cad:false pela fila do cadastro e pacote do QR com cad:false');
   });
+  // B7 · menu no extremo com o 5º botão (depois do merge com a AVISO-MAN, Linha 2.49.0): 5 botões, faixa de aviso da Manutenção, fila de PDFs e nome
+  //      comprido, com a DejaVu. O menu não rola em 360×640, 390×664, 390×844 e 412×915, sobra pelo menos 8 px e todo botão tem pelo menos 44 px
+  { const { montar, at, rot, PESSOAS } = require('./avisos-base.cjs'), T = await montar();
+    try {
+      const nome = 'Maria Aparecida das Dores Fictícia de Albuquerque Cavalcanti e Vasconcelos', eu = { tecId: '9030', tec: nome };
+      const G = { geradoEm: '2026-12-14T00:00:00Z', gente: [...PESSOAS, { id: '9030', n: nome, t: 'T1' }].map(x => ({ ...x, p: 'P1' })), perfis: [{ c: 'P1', n: 'Técnico fictício', celular: { op: true, man: true, ges: true, chk: true, enviar: false } }] };
+      const p = await T.abrir({ hora: '2026-12-14T14:02', w: 360, h: 640, ls: { 'linha.eu': '9030', 'linha.gente': G, 'linha.dia': { dia: '2026-12-14' }, 'mm.atend': [at('a', { ...eu, ini: '2026-12-14T10:00', fim: '' }), at('b', { ...eu, ini: '2026-12-14T11:00', fim: '' }), at('c', { ...eu, causa: '', sint: '', acao: '' })], 'mm.rotinas': [rot('r', eu)] } });
+      await p.locator('#avFaixa').waitFor(); assert.equal(await p.locator('.mods2 [data-m]').count(), 5, '5 botões');
+      await p.evaluate(() => { const f = document.getElementById('filaAlerta'); f.textContent = '51 PDFs esperando envio ao Drive, 51 há mais de 30 dias. Veja em Dados e envio.'; f.hidden = false; });
+      await p.addStyleTag({ content: DEJAVU + '#avFaixa,#avFaixa *{font-family:"DejaVu Sans",sans-serif!important}' });
+      const ruim = [], folgas = [];
+      for (const [w, h] of [[360, 640], [390, 664], [390, 844], [412, 915]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(100);
+        const m = await p.evaluate(() => { const d = document.documentElement, v = document.getElementById('vl'), o = v.style.paddingBottom, pb = parseFloat(getComputedStyle(v).paddingBottom), rola = d.scrollHeight - innerHeight;
+          v.style.paddingBottom = (pb + 8) + 'px'; const com8 = d.scrollHeight - innerHeight; v.style.paddingBottom = o;   /* 8 px a mais embaixo ainda cabem: folga ≥ 8 */
+          return { rola, com8, alvo: Math.min(...[...document.querySelectorAll('.mods2 .mod, #dia, #dados, #avFaixa button')].filter(e => e.getClientRects().length).map(e => Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width))) }; });
+        folgas.push(w + '×' + h); if (m.rola > 0 || m.com8 > 0 || m.alvo < 44) ruim.push([w, h, m]); }
+      assert.deepEqual(ruim, [], 'menu no extremo: sem rolagem, folga ≥ 8 px, alvos ≥ 44 px');
+      assert.deepEqual(T.erros, [], 'sem erro de JavaScript no Linha'); await p.context().close();
+      ok('B7 menu no extremo (5 botões, faixa de aviso, fila de PDFs, nome comprido, DejaVu): sem rolagem e com folga ≥ 8 px em ' + folgas.join(', ') + '; alvos ≥ 44 px');
+    } finally { await T.fim(); } }
   assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));
   console.log('ok cad-celular');
 })().catch(e => { console.error(e.message ? e.message.slice(0, 5000) : e); process.exit(1); });
