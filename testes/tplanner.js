@@ -17,7 +17,7 @@ const espera = p => p.waitForFunction(() => !Store.saving && !Store.queue.length
 
 (async () => {
   await new Promise(r => srv.listen(0, r)); const U = `http://127.0.0.1:${srv.address().port}/__modulos__/Iniciativas.html`;
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const pe = [];
+  const b = require('./relogio-meio-dia.cjs')(await chromium.launch());   /* TESTE-MEIA-NOITE */ const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const pe = [];
   const abre = async (h = '') => { const p = await ctx.newPage(); p.on('pageerror', e => pe.push(e.message)); p.on('dialog', d => d.accept()); await p.goto(U + h); await p.waitForTimeout(700); return p; };
 
   // 1. modo de teste: quadro, detalhe, tempos do exemplo
