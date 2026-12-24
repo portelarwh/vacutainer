@@ -54,6 +54,25 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 - **Comentário e resumo do relatório (RP-RASC, juiz da coordenação, 22/12/2026):** na Produção › Relatórios, o comentário e o resumo editados ficam como rascunho de cada relatório (tipo e período) até salvar ou descartar, marcados "Rascunho não salvo" com Descartar. Antes, sair do campo e mudar o período (ou o dia virar, ou a outra estação gravar) apagava o que foi escrito. Trocar de relatório avisa; o rascunho nunca vai para outro relatório, nem pelo Salvar de lá. Salvar relê a pasta e, se a outra estação salvou outro comentário depois que o rascunho começou, nada é salvo e o aviso mostra o dela. F5 pergunta; PDF, Excel, cópia e impressão levam o que está no campo e avisam que não está salvo. Só da pessoa e da pasta (`rpDono`): trocar de pessoa refaz a tela, e Salvar e digitar conferem o dono.
 - **Testes:** `producao-relatorio-rascunho` (RP-RASC, 14 casos; 1, 1b, 2 e 4 vermelhos na 3.2.172 e 10b antes da 2ª devolução), `producao-rascunho-dono` (2ª devolução do juiz: troca de pessoa com SQ, observação e hora extra, troca de pasta com SQ, marca e Descartar, digitar depois de Salvar, Concluir com SQ não salva e com a outra estação, F5; 11 casos vermelhos antes da correção; 3ª devolução, casos 19 a 26 com a pasta lenta de 0,4, 1 e 2 s: 17 vermelhos antes), `producao-rascunho-registro` (devolução do juiz do #385: troca de data, turno, "Turno atual" e linha com rascunho e com gravação recusada, Concluir e Fechar turno com o foco no campo, SQ, ordem e lote com duas estações, hora extra incluída; 9 casos vermelhos no #385 antes da correção), `producao-redesenho-virada` (7 campos na virada) e `producao-redesenho-formularios` (casos 1 a 9c; 9 e 9b vermelhos antes do cursor no fim; 1, 1b, 2, 3, 4, 5, 6, 7, 7b e 8 vermelhos em 3.2.169; 3b e 8b guardam o que já valia), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
 
+## EXPORT-LEITURA-FIRME · Leitura do arquivo de outra página · plataforma 3.2.210, Linha 360° 3.19.1, Equipamentos 3.11.7, Paradas 3.1.10, Produção 3.1.28, Waste 3.1.18, Administração 3.0.31; Gel e Iniciativas pela ficha comum (24/12/2026)
+
+As páginas leem o export das outras (Produção, Waste, Gel, Paradas, Equipamentos, Iniciativas, Linha 360°, Ordens). Números provisórios até a reserva da coordenação.
+
+- **Troca do arquivo no meio:** a leitura passa por `vacLerOutra` (comum/bases). NotFoundError por um momento (no nome ou no conteúdo) ou NotReadableError é lido de novo, antes de dizer "não está na pasta".
+- **Falha que continua:** a página mantém os números da última leitura boa **da mesma pasta** e mostra a faixa comum `vacLeituraAnterior` logo antes do conteúdo, em todas as abas, também dentro da plataforma: página, arquivo, motivo e hora da leitura anterior. A faixa some quando a leitura volta. Sem leitura anterior, sem dado (nunca zero).
+- **Relatório e impressão:** os PDFs (`vacPdf`) levam o mesmo texto numa faixa sob a faixa BD (uma linha); o relatório da Administração leva o texto inteiro; a impressão mostra a faixa.
+- **O que sai do módulo não usa a leitura anterior:** `exports.resumo` da Administração fica null para o módulo com aviso; os pacotes do celular (Gestão e Dia) usam só a leitura de agora. No Waste, `acoesAbertas` por ordem é null até ler as Iniciativas da pasta; com as Iniciativas ausentes de verdade, conta só as ações do Waste.
+- **0 byte:** arquivo de outra página com 0 byte é falha de leitura em todas as páginas (antes, no Waste lendo o Gel e no Paradas, contava como ausente). A regra BASE-VAZIA continua só para a base própria.
+- **Menos leitura:** Waste e Administração só leem o texto se a data ou o tamanho mudaram; a Administração lê os módulos ao mesmo tempo e confere a pasta pela entrada (`isSameEntry`), não pelo nome da subpasta.
+- **Só a leitura mais nova vale:** uma leitura antiga que termina depois da nova não apaga nem volta o dado.
+- **Não mudou:** números, fórmulas, filtros e formato das bases.
+- **Testes:** `export-leitura-firme` (um só, por módulo e arquivo: troca passageira, falha contínua com a faixa visível, o PDF, o relatório e o pacote da Administração, 0 byte, leitura antiga, ausência de verdade e ações abertas do Waste) e `gel-base-vazia-conectar` (0 byte do Gel lido pelo Waste).
+
+## GEL-DIA-ABERTO · Registro do dia só aberto acompanha a outra estação · plataforma 3.2.210, Gel 3.0.10 (24/12/2026)
+
+- Na Produção do dia do Gel, ao reler a base, o registro aberto sem nada digitado é refeito com o que outra estação gravou no mesmo dia. Antes era preciso trocar de dia e voltar.
+- O que a pessoa está digitando continua (GEL-DIGITA). Teste `gel-dia-aberto`.
+
 ## AVISO-MAN · Atendimentos do turno para fechar · Linha no celular · plataforma 3.2.209, Linha 2.49.0, Administração 3.0.28 (23/12/2026)
 
 Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
