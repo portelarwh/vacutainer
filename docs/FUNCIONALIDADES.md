@@ -10,14 +10,15 @@ Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. 
 
 - **Fila por operação:** cada alteração vai para a fila do navegador (IndexedDB) com quem, quando, a pasta de origem e o que a pessoa viu. Quando a pasta responde, cada operação é aplicada sobre a base lida agora, na ordem, e o export sai do que foi gravado no arquivo.
 - **Mesma regra da gravação direta:** os 12 comandos do Waste usam o mesmo código pelos dois caminhos (`OPS`), com o teste `waste-ops-paridade`.
-- **Não deu para gravar:** campo mudado por outra pessoa, item excluído, mês fechado, importação repetida ou versão mais nova vão para "Alterações não gravadas", no alto da página, com o motivo. Botões: Gravar o meu (quando faz sentido), Baixar e Descartar. A que depende de outra não gravada espera junto.
-- **Duas abas:** "Alterações não gravadas" é um registro por operação no IndexedDB (`nao:<id>`), relido antes de usar; uma aba não apaga a da outra.
+- **Não deu para gravar:** campo mudado por outra pessoa, item excluído, mês fechado, importação repetida ou versão mais nova vão para "Alterações não gravadas", no alto da página, com o motivo. Botões: Gravar o meu (quando faz sentido), Baixar e Descartar. A que depende de outra não gravada espera junto. Sem espaço no navegador, a alteração não sai da fila: fica na lista só desta página, com Baixar e Descartar.
+- **Duas abas:** "Alterações não gravadas" é um registro por operação no IndexedDB (`nao:<id>`), relido antes de usar; uma aba não apaga a da outra, e a outra aba atualiza a lista sozinha.
 - **Já gravada:** a linha da auditoria leva o id da operação. Reaplicar depois de uma confirmação que falhou não duplica item nem linha; mudança posterior de outra pessoa não é desfeita.
-- **Pasta de origem:** atualizada em toda conexão. A operação de outra pasta espera aquela pasta. Sem pasta definida, a página pergunta "Vincular e gravar?" antes de gravar; Cancelar não grava.
-- **Restaurar cópia** não roda com fila pendente. Erro inesperado numa operação a manda para "não gravadas" e as seguintes gravam.
+- **Pasta de origem:** atualizada em toda conexão. A operação de outra pasta espera aquela pasta. Sem pasta definida, a página pergunta "Vincular e gravar?" antes de gravar; Cancelar não grava essas (nem a que depende delas), que ficam na faixa com Baixar e Descartar. As outras alterações da pasta atual continuam gravando.
+- **Restaurar cópia** não roda com fila pendente. Erro inesperado numa operação, ao aplicar ou ao conferir, a manda para "não gravadas" e as seguintes gravam.
+- **Comentário de relatório e nomes padrão:** levam o que a pessoa viu no clique. Se outra estação mudou depois, a tela pergunta antes de gravar por cima; pela fila, vai para "não gravadas" com Gravar o meu.
 - **Base:** campo novo e opcional `op` (id da operação) nas linhas de `audit` de perdas-base.json, aditivo; `schemaVersion` não muda (liberado pela coordenação, 24/12/2026). Sem mudança em fórmulas, números ou export.
 - **Ações abertas no export (r5):** toda gravação do arquivo relê Iniciativas, também a fila aplicada pela sincronização e pela conexão, a alteração antiga pendente e Criar a base. Leitura já em curso que começou antes do pedido, ou em outra pasta, não serve: é esperada e Iniciativas é lida de novo, tudo no mesmo prazo de 3 s; sem tempo, null.
-- **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
+- **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-fila-r4` (6 casos: sem espaço, nota, auditoria cortada, Vincular, erro na conferência, outra aba), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
 
