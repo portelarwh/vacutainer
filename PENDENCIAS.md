@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.228 e Linha 2.54.0 (24/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
+**Versão atual (main):** plataforma 3.2.230 e Linha 2.54.1 (24/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -59,6 +59,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.227 | Avisos do Linha com o app fechado: painel na Administração 3.1.1, Ativar avisos no Linha 2.54.0 e receptor 8, que também recebe o Cadastro de campo (AVISO-MAN em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [guia por aparelho](CELULAR/GUIA-APARELHOS.md); [checklist](homologacao/Homologacao-3.2.227.html) e [implantação](homologacao/Implantacao-3.2.227.html)) | Pronta, em revisão. Nada testado no Google nem em celular real |
 | 3.2.228 | Recusa de base trocada que dura até a pessoa decidir, com faixa e duas saídas, nos 5 motores com fila (TROCA-BASE: Paradas 3.1.13, Equipamentos 3.11.11, Iniciativas 3.0.10, Linha 360° 3.21.1, Produção 3.1.31); no Paradas, a queda entre gravar e confirmar não volta o valor de outra estação (PARADAS-QUEDA). | na main |
 | 3.2.229 | Linha 2.54.1: checklist com memória cheia (CHK-MEMORIA); Administração 3.1.2: conflito de Apps de celular campo a campo (CEL-CONFLITO-BLOCO); Paradas 3.1.14 e Waste 3.1.22: Restaurar não passa por cima (RESTAURA-JANELA). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.229.html) | Em revisão |
+| 3.2.230 | Produção 3.1.32: pendências guardadas uma por chave, sem uma aba apagar a de outra; lista "guardadas neste navegador"; nova tentativa automática em 15 s; navegador sem espaço com faixa e botão de baixar, sem descartar o digitado (PROD-PEND-PASTA, PROD-RETENTA). |
 | Seguintes | Árvore, entrega 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
