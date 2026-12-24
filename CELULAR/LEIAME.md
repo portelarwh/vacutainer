@@ -104,10 +104,13 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
 2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha. Não mude `PASTA_ID`, `TOKEN` nem as outras.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
+   Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
 5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
 6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":8` e `avisoPub`. Se pedir permissão ou der erro, não siga.
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
 8. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
+
+**Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
 
 **Voltar atrás, nesta ordem:**
 
@@ -122,6 +125,8 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
 - `chave`: recusou a assinatura ou o `AVISO_SITE`;
 - `servico`, `limite` ou `rede`: tente de novo no próximo aviso antes de concluir.
 
+**Meça também a espera**, no piloto, com um cronômetro ou gravando a tela: do toque em **Enviar** até o checklist aparecer como enviado, e do toque em **Concluir** até aparecer concluído. Faça 5 vezes de cada, com os avisos ligados, e mais 5 depois de rodar `pararAvisos`; religue com `prepararAvisos`. Repita no fim do turno, com mais gente usando. Anote os tempos e diga se algum passou de 10 s: aos 40 s o celular desiste e tenta de novo.
+
 **Chave dos avisos:**
 
 - `prepararAvisos` cria `AVISO_PRIV` e `AVISO_PUB` nas propriedades do script. Nunca copie `AVISO_PRIV` para mensagem, arquivo ou print. Rodar de novo não troca a chave nem repete o acionador.
@@ -135,18 +140,18 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
 |---|---|---|
 | Checklist enviado | pessoas do checklist | Quem é incluído depois recebe o dele. |
 | Concluído ou encerrado com falta | liderança | Leva feitos, NOK, N/A e sem resposta. O que é zero não aparece. |
-| Só falta conferir | liderança | Um pedido, na primeira vez. Se o checklist for reaberto e preenchido de novo, não repete; a conclusão avisa. |
+| Só falta conferir | liderança | Um pedido. Se o checklist for reaberto e voltar a esperar conferência, avisa de novo, uma vez por reabertura. |
 | Prazo vencido | pessoas do checklist e liderança | Sai em até 10 min. Se só falta conferir, só a liderança recebe. Adiar o prazo permite outro aviso; adiantar, não. |
-| Turno da Operação fechado | liderança | Reabrir e fechar de novo não repete. Turno de antes de ontem não avisa. |
+| Turno da Operação fechado | liderança | **Um aviso por turno.** Com mais de um operador no mesmo turno, só o primeiro que fecha avisa. Reabrir e fechar de novo não repete. Turno de antes de ontem não avisa. |
 
-Resposta, conferência, resposta atrasada e cancelamento não avisam. O aviso sai logo depois da gravação; se não der, sai na rodada seguinte, em até 10 min, e depois de 1 h se perde. Falha no aviso não muda a gravação nem a resposta. Só o pedido que envia, inclui pessoa, conclui ou fecha o turno espera o envio.
+Resposta, conferência, resposta atrasada e cancelamento não avisam. O aviso sai logo depois da gravação; se não der, sai na rodada seguinte, em até 10 min, e depois de 1 h se perde. Se a gravação foi feita e o aviso não entrou na fila, o reenvio do celular repõe o que faltou, sem repetir o que já entrou. Se o celular recebeu a confirmação, ele não reenvia, e esse aviso se perde. Falha no aviso não muda a gravação nem a resposta. Só o pedido que envia, inclui pessoa, conclui ou fecha o turno espera o envio.
 
 - **Hora do lembrete "antes":** o acionador roda de 10 em 10 min, então, se a Administração pedir menos de 20 min, o aviso externo sai entre 10 e 20 min antes do fim do turno. Dentro do app, o aviso continua no minuto configurado.
 - Dia sem jornada cadastrada para o turno, como hora extra no sábado, não tem lembrete. Atendimento sem hora de início recebe o texto geral, sem número.
 - **"Continua no próximo turno":** só o técnico dono tira a marca no resumo da equipe. O celular de um colega que reenvia o mesmo atendimento sem ela não a apaga, por até 7 dias. Limite: se o celular do dono usa outro ID na Operação, a retirada dele também não vale nesse prazo.
-- A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. A limpeza roda uma vez por dia com o acionador e ao rodar `pararAvisos`. Depois de parar, sobram os últimos dias, com ID de pessoa: rode `pararAvisos` de novo 8 dias depois. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
+- A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. A limpeza roda uma vez por dia com o acionador e ao rodar `pararAvisos`. Depois de parar, sobram os últimos dias, com ID de pessoa: para apagá-los, rode `pararAvisos` de novo 8 dias depois. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
 - **Código do aparelho:** o campo `aparelho` dos avisos tem de ser um código sorteado e longo, feito pelo app só para isso. Não use o nome digitado nem o código curto do backup: dois celulares com o mesmo código se derrubam, e a primeira pessoa para de receber sem saber.
-- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. O registro de execução diz qual arquivo, e `prepararAvisos` mostra "Atenção" até ele voltar; o mesmo vale quando falta `Checklist/cadastro.json`. Sem `Checklist/avisos.json`, os avisos só não saem, sem erro no registro: publique pelo celular ADM. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
+- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. O registro de execução diz qual arquivo, e `prepararAvisos` mostra "Atenção" até ele voltar; o mesmo vale quando `Checklist/cadastro.json` falta ou está ilegível, e aí ninguém recebe aviso do checklist nem do turno. Sem `Checklist/avisos.json`, os avisos só não saem, sem erro no registro: publique pelo celular ADM. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
   - `avisos.json`: publique de novo pelo celular ADM.
   - `inscricoes.json`: cada pessoa liga os avisos de novo no celular.
   - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.
