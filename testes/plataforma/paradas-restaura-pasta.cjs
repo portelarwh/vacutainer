@@ -58,6 +58,25 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
       assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    /* RESTAURA-JANELA (24/12/2026): a outra estação grava depois da última releitura, no instante em que o Restaurar vai escrever a base. modo 'grava' = conteúdo novo; 'toca' = o mesmo conteúdo, data nova */
+    const naEscrita = modo => f.evaluate(([modo, nome]) => { const P = FileSystemFileHandle.prototype, cw = window.__cwO = window.__cwO || P.createWritable; window.__entrou = 0;
+      P.createWritable = async function (...a) { if (this.name !== nome || __entrou) return cw.apply(this, a); __entrou = 1; const t = await (await this.getFile()).text(); let n = t;
+        if (modo === 'grava') { const b = JSON.parse(t); b.auditoria = [...(b.auditoria || []), { em: '2026-11-15T12:00:00.000Z', por: 'Outra Pessoa Fictícia', acao: 'marca-na-janela', txt: '' }]; b.rev = (b.rev || 0) + 1; b.revId = 'r-na-janela'; n = JSON.stringify(b); }
+        await new Promise(r => setTimeout(r, 20)); const w = await cw.apply(this, []); await w.write(n); await w.close(); return cw.apply(this, a); }; __av.length = 0; }, [modo, 'paradas-base.json']);
+    await caso('outra estação grava entre a última releitura e a escrita: nada é restaurado, o dado dela fica e a operação já confirmada continua acompanhada', async () => {
+      await f.evaluate(async () => { const h = await (await __rawA.getDirectoryHandle('00. Bases')).getFileHandle(PAGE.baseFile), b = JSON.parse(await (await h.getFile()).text()); b.auditoria = [...(b.auditoria || []), { em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia', acao: 'teste', txt: '', id: 'q-janela' }]; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); await Store.reload(); await Store.fila.confirmar([{ qid: 'q-janela', k: 'teste', _pasta: Store.origem }]); });
+      await abreLista(); await naEscrita('grava'); await clica('[data-br$="_teste.json"]'); await f.waitForFunction(() => __av.some(x => /Restaurado|restaurado/.test(x)), null, { timeout: 15000 });
+      const av = await f.evaluate(() => __av.join(' | ')), d = await f.evaluate(() => __lerDe(__rawA)), dA = marcas(d); assert.equal(await f.evaluate(() => __entrou), 1);
+      assert.ok(dA.includes('marca-na-janela'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av); assert.ok(!dA.includes('backup-de-A') && !d.auditoria.some(a => a.acao === 'restauração'), dA);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av); assert.ok(!marcas(await f.evaluate(() => Store.data)).includes('backup-de-A'), 'a tela ficou com o backup');
+      assert.ok(await f.evaluate(async () => (await Store.fila.confirmadas(864e5)).some(o => o.qid === 'q-janela')), 'a confirmada deixou de ser acompanhada');
+    });
+    await caso('a base só muda de data na hora da escrita (mesmo conteúdo): restaura', async () => {
+      const t0 = await f.evaluate(async () => { const d = await __rawA.getDirectoryHandle('00. Bases'), h = await d.getFileHandle(PAGE.baseFile); return (await h.getFile()).text(); });
+      await abreLista(); await naEscrita('toca'); await clica('[data-br$="_teste.json"]'); await f.waitForFunction(() => __av.some(x => /Restaurado|restaurado/.test(x)), null, { timeout: 15000 });
+      assert.match(await f.evaluate(() => __av.join(' | ')), /Restaurado: /); assert.ok(marcas(await f.evaluate(() => __lerDe(__rawA))).includes('marca-backup-de-A'));
+      await f.evaluate(async t => { const h = await (await __rawA.getDirectoryHandle('00. Bases')).getFileHandle(PAGE.baseFile), w = await h.createWritable(); await w.write(t); await w.close(); await Store.reload(); }, t0);
+    });
     await caso('pasta fora durante o Restaurar: avisa que nada foi restaurado', async () => {
       await abreLista(); await f.evaluate(() => { window.__fbO = Store.findBase; Store.findBase = async function () { throw new Error('a pasta não respondeu'); }; __av.length = 0; });
       await clica('[data-br$="_teste.json"]'); await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }).catch(() => {});

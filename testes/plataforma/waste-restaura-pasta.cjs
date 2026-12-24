@@ -56,6 +56,24 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
       assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    /* RESTAURA-JANELA (24/12/2026): a outra estação grava depois da última releitura, no instante em que o Restaurar vai escrever a base. modo 'grava' = conteúdo novo; 'toca' = o mesmo conteúdo, data nova */
+    const naEscrita = modo => f.evaluate(([modo, nome]) => { const P = FileSystemFileHandle.prototype, cw = window.__cwO = window.__cwO || P.createWritable; window.__entrou = 0;
+      P.createWritable = async function (...a) { if (this.name !== nome || __entrou) return cw.apply(this, a); __entrou = 1; const t = await (await this.getFile()).text(); let n = t;
+        if (modo === 'grava') { const b = JSON.parse(t); b.comments = [...(b.comments || []), { id: 'marca-na-janela', ordem: '100234567', comp: '', tipo: 'comentário', causa: '', sub: '', texto: 'na janela', user: 'Outra Pessoa Fictícia', data: '2026-11-15T12:00:00.000Z', ativo: true }]; b.rev = (b.rev || 0) + 1; b.revId = 'r-na-janela'; n = JSON.stringify(b); }
+        await new Promise(r => setTimeout(r, 20)); const w = await cw.apply(this, []); await w.write(n); await w.close(); return cw.apply(this, a); }; __av.length = 0; }, [modo, 'perdas-base.json']);
+    await caso('outra estação grava entre a última releitura e a escrita: nada é restaurado, o dado dela fica e não há aviso falso', async () => {
+      await abreLista(); await naEscrita('grava'); await botao(); await f.waitForFunction(() => __av.some(x => /restaurad|aplicada neste computador/.test(x)) && !(ST.gravando > 0), null, { timeout: 15000 }); await A.p.waitForTimeout(500);
+      const av = await f.evaluate(() => __av.join(' | ')), d = await f.evaluate(() => __lerDe(__dirA)), dA = marcas(d); assert.equal(await f.evaluate(() => __entrou), 1);
+      assert.ok(dA.includes('marca-na-janela'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av); assert.ok(!dA.includes('backup-de-A') && !(d.audit || []).some(x => x.a === 'Base restaurada de cópia'), dA);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av); const tela = await f.evaluate(async () => { await syncNow(true); return { m: B.comments.map(c => c.id), p: ST.pending, s: !!document.querySelector('#sumiu') }; });
+      assert.ok(tela.m.includes('marca-na-janela') && !tela.m.includes('marca-backup-de-A'), 'a tela mostra a base da pasta'); assert.deepEqual([tela.p, tela.s], [false, false], 'nada pendente e sem aviso de alteração que sumiu');
+    });
+    await caso('a base só muda de data na hora da escrita (mesmo conteúdo): restaura', async () => {
+      const t0 = await f.evaluate(async () => { const h = await (await __dirA.getDirectoryHandle('00. Bases')).getFileHandle('perdas-base.json'); return (await h.getFile()).text(); });
+      await abreLista(); await naEscrita('toca'); await botao(); await f.waitForFunction(() => __av.some(x => /restaurada|restaurado/.test(x)) && !(ST.gravando > 0), null, { timeout: 15000 });
+      assert.match(await f.evaluate(() => __av.join(' | ')), /Base restaurada/); assert.ok(marcas(await f.evaluate(() => __lerDe(__dirA))).includes('marca-backup-de-A'));
+      await f.evaluate(async t => { const h = await (await __dirA.getDirectoryHandle('00. Bases')).getFileHandle('perdas-base.json'), w = await h.createWritable(); await w.write(t); await w.close(); await syncNow(true); }, t0);
+    });
     await caso('com alteração própria ainda não gravada: diz que é dela, não "Outra estação gravou agora"; nada é restaurado', async () => {
       await abreLista(); const b0 = marcas(await f.evaluate(() => __lerDe(__dirA)));
       await f.evaluate(() => { ST.pending = true; __av.length = 0; }); await botao(); await f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }); await A.p.waitForTimeout(300);

@@ -30474,7 +30474,7 @@ const IDB={db:null,
 async function subDir(path,create=true,base=ST.dir){let d=base;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d}
 /* base limpa (25/11/2026): perdas-base.json sem schemaVersion ou de versão anterior não é lida nem convertida (a página não grava por cima) */
 const fmtPerdas=d=>vacFormatoBase(d,'perdas-base',1);
-async function readRemote(dir=ST.dir){const{f,tx}=await vacLerFirme(async()=>{const f=await (await dir.getFileHandle(BASE_FN)).getFile();return{f,tx:f.size?await f.text():''}});if(!f.size)throw vacBaseVazia(BASE_FN);const data=JSON.parse(tx);const fm=fmtPerdas(data);if(fm)throw new Error(BASE_FN+': '+fm);return{data,mod:f.lastModified}}
+async function readRemote(dir=ST.dir){const{f,tx}=await vacLerFirme(async()=>{const f=await (await dir.getFileHandle(BASE_FN)).getFile();return{f,tx:f.size?await f.text():''}});if(!f.size)throw vacBaseVazia(BASE_FN);const data=JSON.parse(tx);const fm=fmtPerdas(data);if(fm)throw new Error(BASE_FN+': '+fm);return{data,mod:f.lastModified,lido:{m:f.lastModified,s:f.size,t:tx}}}
 /* HIST-2: fonte do histórico da auditoria do Waste */
 if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>subDir(PAGE.backupDir),ativas:async()=>(await readRemote()).data.audit,de3152:/PAGE\.backupDir/});
 async function writeFile(dir,name,content){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(content);await w.close()}
@@ -30486,8 +30486,9 @@ const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),
    nem registra falha a cada sincronização). Devolve true quando gravou a cópia: quem chamou relê a base. */
 async function copiaDia(raiz,dados){const day=todayISO();if(!raiz||!dados||localStorage.getItem('perdas.bkp')===day)return false;
  const nm=bkNome('diario'),dir=()=>subDir(PAGE.backupDir,true,raiz);try{await writeFile(await dir(),nm,JSON.stringify(dados));localStorage.setItem('perdas.bkp',day);await vacBackupRegistro.registrar('perdas',{ok:true,arquivo:nm,dir});return true}catch(e){/* 1.12.9 · falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar('perdas',{erro:e,dir});return true}}   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
-async function writeRemote(){
- await Sumiu.intencao();const txt=JSON.stringify(B);await writeFile(ST.dir,BASE_FN,txt);
+/* RESTAURA-JANELA (24/12/2026): lido (só o Restaurar) = o arquivo da última releitura; se ele mudou, nada é escrito (vacEscreverSeIgual) e sai BASE_MUDOU */
+async function writeRemote(lido){
+ await Sumiu.intencao();const txt=JSON.stringify(B);if(!lido)await writeFile(ST.dir,BASE_FN,txt);else if(await vacEscreverSeIgual(await ST.dir.getFileHandle(BASE_FN),txt,lido)==='mudou')throw BASE_MUDOU;
  /* a data só vale se o arquivo ainda é o que acabei de gravar; se outra estação já gravou por cima, fica 0 e a próxima leitura confere o conteúdo */
  ST.mod=0;try{const f=await (await ST.dir.getFileHandle(BASE_FN)).getFile();if(await f.text()===txt)ST.mod=f.lastModified}catch(e){}
 }
@@ -30787,7 +30788,9 @@ async function commitBase(label,mut,det='',dono=donoAgora(),origem=null){
     no meio, ela é reaplicada sobre a base relida na próxima vez, sem repetir o que já gravou (WF.jaFeito) */
  let guardou=true;if(op){WF.Q.push(op);guardou=await WF.salvar()}
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';WF.pendente(op,before,guardou,'Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.')}
- else if(ST.mode==='pasta'){try{await writeRemote();ST.err='';if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar()}ST.pending=WF.pend()}catch(e){console.warn(e);ST.err=String(e.message||e);WF.pendente(op,before,guardou,'Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.')}}
+ else if(ST.mode==='pasta'){try{await writeRemote(label===RESTAURA?lida.lido:null);ST.err='';if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar()}ST.pending=WF.pend()}catch(e){
+  if(e===BASE_MUDOU){await Sumiu.larga();let r=null;try{r=await readRemote()}catch(x){}B=fixBase(r?r.data:JSON.parse(lida.lido.t));ST.mod=r?r.mod:0;await Sumiu.conferir();throw e}   /* RESTAURA-JANELA: a tela volta ao que está na pasta; sem conseguir ler, ao que tinha sido lido, e a próxima sincronização confere */
+  console.warn(e);ST.err=String(e.message||e);WF.pendente(op,before,guardou,'Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.')}}
  else WF.pendente(op,before,guardou,'');
  if(ST.mode==='pasta')vacHistoricoAuditoria.confirmar('base',ST.pending||!ST.mod?null:lotes[lotes.length-1]);   /* releitura que não achou o que gravei (ST.mod 0): resolvido pela base */   /* P4 e HIST-2: arquivo histórico (12 meses); com pendência fica guardado até a linha sair da base */
  await guardarLocal();await Sumiu.conferir();
@@ -41143,10 +41146,16 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   {const vistos=new Set(D.auditoria.map(a=>JSON.stringify(a)));for(const a of(cur?.obj.auditoria||[]))if(!vistos.has(JSON.stringify(a)))D.auditoria.push(a);D.auditoria.sort((a,b)=>String(a.em||'').localeCompare(String(b.em||'')));if(D.auditoria.length>5000)D.auditoria.splice(0,D.auditoria.length-5000)}
   D.auditoria.push({em:D.revAt,por:user(),acao:'restauração',txt:bk.nome});D.exports=calcExports(D);
   /* RESTAURA-RELER (juiz da coordenação, 23/12/2026): outra estação pode gravar depois da leitura (por exemplo enquanto a cópia "antes" é escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê no ponto mais tardio e, se a base mudou, não restaura */
+  let lido=null,M=[];   /* RESTAURA-JANELA (24/12/2026): o arquivo desta releitura é conferido de novo na hora de escrever */
   {let ag;try{ag=await this.findBase()}catch(e){toast('Não consegui ler a base de novo antes de restaurar ('+(e.message||e.name)+'). Nada foi restaurado; tente de novo.',1);App.render();return}if(await mudou())return;   /* PARADAS-LEITURA-TROCA: a releitura do fim que não abre não restaura */
-  if((ag?.obj.revId||'')!==(cur?.obj.revId||'')||(ag?.obj.rev||0)!==(cur?.obj.rev||0)){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',1);App.render();return}}
-  if(this.fila){try{const C=await this.fila.confirmadas(864e5);const M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
-  if(await mudou())return;await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir);   /* a pasta é conferida logo antes: o destino é o da pasta em que começou */
+  if((ag?.obj.revId||'')!==(cur?.obj.revId||'')||(ag?.obj.rev||0)!==(cur?.obj.rev||0)){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',1);App.render();return}
+   if(ag&amp;&amp;ag.file&amp;&amp;ag.file.size)lido={m:ag.file.lastModified,s:ag.file.size,t:ag.t}}
+  if(this.fila){try{const C=await this.fila.confirmadas(864e5);M=C.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem);if(M.length)await this.fila.esquecer(M.map(o=>o.qid).filter(Boolean))}catch(e){console.warn('fila',e)}}
+  /* RESTAURA-JANELA: outra estação gravou depois da releitura (ou não deu para conferir): nada foi escrito, e as confirmadas desta estação voltam a ser acompanhadas (R-01) */
+  const volta=()=>this.fila&amp;&amp;M.length?this.fila.confirmar(M.map(({_c,...o})=>o)):null;
+  if(await mudou()){await volta();return}   /* a pasta é conferida logo antes: o destino é o da pasta em que começou */
+  let esc;try{esc=await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir,lido)}catch(e){if(e&amp;&amp;e.vacConferir)await volta();throw e}
+  if(esc==='mudou'){await volta();toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',1);App.render();return}
   if(!(await vacMesmaPasta(this.dir,pasta))){toast('Restaurado na pasta anterior: '+bk.nome+'. A pasta conectada mudou no fim da gravação; esta tela continua com a pasta nova.',1);App.render();return}
   this.queue=[];this.data=D;this._lida=vacInfoBase(D);this.cache();App.render();toast('Restaurado: '+bk.nome)},{nada:'Nada foi restaurado. Tente de novo.'})}};
 /* PER-07 (consultoria QA r3, 21/12/2026): a cópia _antes-restaurar_ tinha nome por minuto e a gravação trunca o arquivo: duas restaurações no mesmo
@@ -75580,8 +75589,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.21",
-      "sha256": "f17c7de2bb43da37811737daddb3963f88fd0cca41ed530505868c1a2d68223b",
-      "bytes": 1304677
+      "sha256": "3393ff15c5cac1ea34288ef19394210edccdc8b86f447e47f23219d7e62dcf7a",
+      "bytes": 1305350
     },
     {
       "id": "gel",
@@ -75594,8 +75603,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.13",
-      "sha256": "f9e2196492b50977b7e01e0f645e3628f645a11b143b271ae46e74ace8fb9830",
-      "bytes": 1123301
+      "sha256": "0fe003e0ffa023e4cd3200c5500a80284c9ccf31a493a6ec25a273a3a1725456",
+      "bytes": 1124009
     },
     {
       "id": "equip",
@@ -75636,7 +75645,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5b4f926777fa33792a6578137ff96c30f820660928cbfaecb73216e724e5a63a",
+  "enginesSha256": "85ff1544ebd5d93ab0a4e345d7ae3015914f44f8fe95d33b0a04ccd9548b6e8f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
