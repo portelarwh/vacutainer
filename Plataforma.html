@@ -9090,6 +9090,9 @@ const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',lendo:false,
  ONDE:{app:['ok','Já vale no app'],drive:['info','Precisa do receptor 8 e de Ativar avisos no celular']},
  FIXO:{man:'O próprio técnico',chkEnviado:'Quem foi escolhido no checklist',chkPrazo:'Quem está no checklist',aberto12h:'O próprio técnico'},
  NOTA:{chkConcluido:'Desligar este aviso desliga também o pedido de conferência à liderança.'},
+ /* módulo do Linha em que o aviso abre para quem está na lista. Quem tem perfil sem ele no celular não teria o que ver: fica fora da lista. Versão nova não depende de módulo */
+ MOD:{chkConcluido:'chk',chkPrazo:'chk',turnoFechado:'ges',aberto12h:'ges'},
+ vePor(D,k,u){const c=MT_APP.perfilAtual(D,String(u.perfil||'')),p=(D.perfis||[]).find(p=>p&amp;&amp;p.ativo!==false&amp;&amp;String(p.codigo)===c);return!this.MOD[k]||!p||MT_APP.celPerfil(p)[this.MOD[k]]},
  PARA:{chkConcluido:{perfis:['LIDER','SUP']},chkPrazo:{perfis:['LIDER','SUP']},turnoFechado:{perfis:['LIDER','SUP']},aberto12h:{perfis:['LIDER']},versao:{}},
  regras(){return this._r=this._r||new Function(vacCodigo.celular('avisos-regras')+'\nreturn contratoAvisos()')()},
  salvo(D){return((D.parametros||{}).celular||{}).avisos||{}},
@@ -9110,7 +9113,7 @@ const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',lendo:false,
   return(D.turnos||[]).filter(at).flatMap(t=>(t.vigencias||[]).filter(at).map(v=>({c:String(t.codigo??'').trim(),i:String(v.inicio||''),f:String(v.fim||''),de:v.de||'',ate:v.ate||'',dias:(v.dias||[]).map(Number).filter(n=>Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=6)})))
    .filter(j=>j.c&amp;&amp;j.c.length<=20&amp;&amp;h.test(j.i)&amp;&amp;h.test(j.f)&amp;&amp;d.test(j.de)&amp;&amp;d.test(j.ate)).sort((a,b)=>a.i.localeCompare(b.i))},
  fuso(){return Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo'},
- pacote(D){const ev={};for(const[k]of this.EV){const v=this.valor(D,k);ev[k]=v.para?{on:v.on,para:this.pessoas(D,v.para).map(u=>String(u.codigo))}:v}return{v:1,fuso:this.fuso(),jornadas:this.jornadas(D),ev}},
+ pacote(D){const ev={};for(const[k]of this.EV){const v=this.valor(D,k);ev[k]=v.para?{on:v.on,para:this.pessoas(D,v.para).filter(u=>this.vePor(D,k,u)).map(u=>String(u.codigo))}:v}return{v:1,fuso:this.fuso(),jornadas:this.jornadas(D),ev}},
  /* ---- tela ---- */
  junta(L){return L.length<2?L.join(''):L.slice(0,-1).join(', ')+' e '+L[L.length-1]},
  nome(D,tipo,c){const x=(D[tipo]||[]).find(x=>x&amp;&amp;String(x.codigo)===c);return x?String(x.nome||c):c},
@@ -9122,10 +9125,10 @@ const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',lendo:false,
    return{txt:`${fx} (${this.conta(com.length)} com turno) · ${q.length?this.junta(q):'nenhum horário ligado'}`,nomes:com.map(p=>p.n),obs:sem?`${this.conta(sem)} da Manutenção sem turno com horário no cadastro: o lembrete não tem hora para sair.`:'',
     alerta:!com.length?'Ninguém vai receber na hora: nenhum técnico tem turno com horário no cadastro.':q.length?'':'Nenhum horário está ligado: o lembrete não sai.'}}
   if(!v.para)return{txt:fx,nomes:[],obs:'',alerta:''};
-  const p=v.para,L=this.pessoas(D,p),t=[];if(p.perfis.length)t.push(this.junta(p.perfis.map(c=>this.nome(D,'perfis',c))));if(p.turnos.length)t.push((t.length?'só ':'')+this.junta(p.turnos.map(c=>this.nome(D,'turnos',c))));
+  const p=v.para,T=this.pessoas(D,p),L=T.filter(u=>this.vePor(D,k,u)),n=T.length-L.length,t=[];if(p.perfis.length)t.push(this.junta(p.perfis.map(c=>this.nome(D,'perfis',c))));if(p.turnos.length)t.push((t.length?'só ':'')+this.junta(p.turnos.map(c=>this.nome(D,'turnos',c))));
   if(p.pessoas.length)t.push((t.length?'mais ':'')+(p.pessoas.length>2?this.conta(p.pessoas.length):this.junta(p.pessoas.map(c=>this.nome(D,'usuarios',c)))));
   const s=t.length?`${t.join(' · ')} (${this.conta(L.length)})`:'';
-  return{txt:fx?fx+(s?', mais '+s:''):s||'Ninguém escolhido',nomes:L.map(u=>String(u.nome||u.codigo)),obs:'',alerta:L.length?'':fx?`Além de ${fx[0].toLowerCase()+fx.slice(1)}, ninguém vai receber.`:'Ninguém vai receber. Escolha quem recebe ou desligue este aviso.'}},
+  return{txt:fx?fx+(s?', mais '+s:''):s||'Ninguém escolhido',nomes:L.map(u=>String(u.nome||u.codigo)),obs:n?`${this.conta(n)} ${n===1?'escolhida não recebe: o perfil':'escolhidas não recebem: o perfil'} não mostra ${CEL_CAIXAS.find(x=>x[0]===this.MOD[k])[1]} no celular.`:'',alerta:L.length?'':fx?`Além de ${fx[0].toLowerCase()+fx.slice(1)}, ninguém vai receber.`:'Ninguém vai receber. Escolha quem recebe ou desligue este aviso.'}},
  previa(k,v){const R=this.regras(),L=k==='man'?[v.antes&amp;&amp;'antes',v.depois&amp;&amp;'depois'].filter(Boolean).map(h=>R.texto('man',{h,fechar:2,falta:1,rotina:h==='antes'?1:0})):[R.texto(k,{})];
   return L.length?`<div class="av-pre"><span class="small muted">Como chega no celular${k==='man'?' (números de exemplo)':''}</span>${L.map(x=>`<div class="av-msg"><b>${esc(x.titulo)}</b><span>${esc(x.corpo)}</span></div>`).join('')}</div>`:''},
  detalhe(D,k,v,q,dis){const cx=(g,c,n,on)=>`<label class="av-cx"><input type="checkbox" data-avg="${g}" value="${esc(c)}"${on?' checked':''}${dis}> <span>${esc(n)}</span></label>`,
@@ -9187,9 +9190,10 @@ const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',lendo:false,
   if(!Object.keys(this.ras).length)return parAviso('mmAvOk','Nada mudou.');
   /* a pasta pode ter mudado desde a última leitura: lê de novo, para juntar com o que outra pessoa gravou em vez de abrir conflito do bloco inteiro.
      Quem sai da tela durante a leitura não perde: grava do mesmo jeito, ou fica sabendo que não gravou */
-  const dono=this.dono;this.lendo=true;this.pinta();try{await Cad.ler()}finally{this.lendo=false}
+  const dono=this.dono;this.lendo=true;this.pinta();let falha=null;try{await Cad.ler()}catch(e){falha=e;console.warn('avisos do celular',e)}finally{this.lendo=false}
   if(dono!==String(uidAtual()||'')){this.limpa();this.pinta();return parAviso('mmAvOk','Os avisos do celular não foram salvos: a pessoa que entrou mudou.',true)}
-  if(!Cad.podeEditarAssunto('sistema')){this.pinta();return}
+  if(falha){this.pinta();return parAviso('mmAvOk','Nada foi gravado: não consegui ler o cadastro da pasta. A sua mudança continua aqui. Tente de novo.',true)}
+  if(!Cad.podeEditarAssunto('sistema',true)){this.pinta();return parAviso('mmAvOk','Os avisos do celular não foram salvos. '+(Cad._m||'A edição não está disponível agora.'),true)}
   if(!this.confere()){this.pinta();return parAviso('mmAvOk','Nada foi gravado: outra pessoa mudou o mesmo aviso. '+($('#avCel')?'Veja acima.':'Volte a Avisos do celular para decidir.'),true)}
   if(!Object.keys(this.ras).length){this.pinta();return parAviso('mmAvOk','Nada mudou.')}
   const P=Cad.D.parametros||{},an=P.celular?clone(P.celular):null,av={...((an||{}).avisos||{})},{ras,de}=this;
@@ -73708,14 +73712,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "8c1df840b0567b1761700951f5825f8bfc515ab9a2000ddad3ccbba4e3efa60a",
-      "bytes": 1855867
+      "sha256": "ab299c39aa6ae17455236a002dc154dd507c6df8eb304e8edb7c8680dd3df953",
+      "bytes": 1856924
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "bbc7a8229f0a5e5ebb617ffb26540b20f4f52c6bdeff55e768fc53d31c696992",
+  "enginesSha256": "2ba12bf15919dfe06cc3e8332058c20514ec3c3210dfbeb7bfc3692fad0e9811",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
