@@ -153,7 +153,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
-## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.214, Equipamentos 3.11.8 (24/12/2026)
+## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.217, Equipamentos 3.11.8 (24/12/2026)
 
 - **Foco:** cadastro mudado em outra aba e troca de pessoa redesenham guardando foco e rolagem (`renderGuardando`), como a releitura da pasta já fazia.
 - **Clique:** com o botão do mouse apertado, o redesenho espera soltar (`vacPagina.aoSoltar`, em `comum/interface`, sobre a detecção da virada do dia). Se o navegador não avisa que o botão foi solto, espera no máximo 10 s.
