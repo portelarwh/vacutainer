@@ -193,6 +193,14 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.217 (24/12/2026)
+
+- **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
+- **Como ficou:** quando a aba da casca muda, por rota ou por perfil, só vale como troca do módulo a que vier depois de ele confirmar a aba nova.
+- **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
+- **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
+- **Teste:** `casca-aba-abertura`.
+
 ## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.215, Equipamentos 3.11.8 (24/12/2026)
 
 - **Foco:** cadastro mudado em outra aba e troca de pessoa redesenham guardando foco e rolagem (`renderGuardando`), como a releitura da pasta já fazia.

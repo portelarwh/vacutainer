@@ -45,6 +45,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.211 | Administração 3.0.30: alteração pendente guarda a pasta de origem (CAD-FILA-PASTA), fila de aba que caiu volta sozinha (CAD-QUEDA-20S) e Trocar pasta vê o formulário em segundo plano (TROCA-FORM-FUNDO); em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md), [checklist](homologacao/Homologacao-3.2.211.html) | Em revisão |
 | 3.2.213 (provisório) | Árvore de equipamentos, entrega 5a: Cadastro no celular (consulta da árvore, busca, onde está e mapa), com Linha 2.51.0, Linha 360° 3.19.0 e Administração 3.0.31 (EQ-ARV-05a em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)) | Pronta, em revisão |
 | 3.2.215 | Equipamentos 3.11.8: a releitura mantém o foco, o clique e o toque no meio valem com a OS de agora, e o comentário não se perde (CLIQUE-REDESENHO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.215.html)) | Em revisão |
+| 3.2.217 (provisório) | O link pedido no primeiro segundo da página abre a aba certa (ABA-ABERTURA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.217.html)) | Em revisão |
 | Seguintes | Árvore, entregas 5b e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
