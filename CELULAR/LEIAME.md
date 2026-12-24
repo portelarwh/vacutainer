@@ -33,7 +33,7 @@ ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md
 **No celular:**
 
 - **Árvore**, **Por ponto** e **Sem local**. Busca por nome ou código, sem acento e sem maiúscula (até 50 resultados).
-- **Ficha:** código, nome, caminho e onde está: "Ponto N · nome", "dentro de <pai> (Ponto N)" ou "sem local no mapa". É a mesma regra da Linha 360°.
+- **Ficha:** código, nome, caminho e onde está: "Ponto N · nome", "dentro de <pai> (Ponto N)", "Ponto N · nome · sugerido" (vínculo ainda não gravado) ou "sem local no mapa". É a mesma regra da Linha 360°. Pai desativado que não veio no mapa: o aviso "O pai não está no cadastro enviado".
 - **Ver no mapa:** abre perto do equipamento, com o pino marcado. O zoom mostra os níveis como na Linha 360° (150, 300 e 500 %). O marcado aparece em qualquer zoom. Tocar num pino abre a lista do ponto.
 - **Voltar do Android:** fecha uma camada por vez (lista do ponto, mapa, ficha, lista, menu). Escape e ✕ fazem o mesmo.
 

@@ -30,7 +30,7 @@ function plataforma(equip, pts, id, zoom = 1) {
   vm.runInNewContext(MAPA_SRC[0] + ARV_SRC[0] + ';const arvEq=()=>vacArvore(eqs());' + src + ';enquadrarPonto(' + JSON.stringify(id) + ')', ctx);
   return {z: ctx.App.zoom, x: ctx.App.centro[0], y: ctx.App.centro[1]};
 }
-/* o pacote linha-mapa que o celular recebe, montado como o MapaEnv.pacote (niv = nivelPonto; arv sem pai fora da lista) */
+/* o pacote linha-mapa que o celular recebe, montado como o MapaEnv.pacote (niv = nivelPonto; aqui todos ativos, então p é o pai; x e sug: cad-celular-onde.test.mjs) */
 function pacote(equip, pts) {
   const vacMapa = vm.runInNewContext(MAPA_SRC[0] + ';vacMapa', {}), arv = vm.runInNewContext(ARV_SRC[0] + ';vacArvore', {})(equip), tem = new Set(equip.map(e => e.codigo));
   return {arv: equip.map(e => ({c: e.codigo, n: e.nome, ...(arv.pai(e.codigo) && tem.has(arv.pai(e.codigo)) ? {p: arv.pai(e.codigo)} : {})})),
