@@ -11,7 +11,8 @@
 //     sem internet, e o Voltar fecha o mapa, a ficha, a lista e volta ao menu;
 //  K9 (fix round 1) foco pela regra da Linha 360° (enquadrarPonto + scrollIntoView do pino): filho de nível 3 e de nível 4 sob contornos grandes abrem
 //     com o zoom da plataforma e o pino marcado inteiro na tela, no Pixel 7, em 360×640 e em 390×844 (sem rolagem lateral, alvos ≥ 44 px);
-//  K10 (devolução 1 do juiz, P3-2) a folha do ponto com 35 equipamentos mostra 30 e "e mais 5".
+//  K10 (devolução 1 do juiz, P3-2) a folha do ponto com 35 equipamentos mostra 30 e "e mais 5";
+//  K11 (revisão visual) o contorno (normal e marcado) tem a mesma espessura na tela em zoom 1 e 6; o rótulo não fica embaixo do pino do próprio ponto.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -236,6 +237,22 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"><
       await p.click('#cadMapaC [data-pt="4"]'); await p.locator('#cadFolha').waitFor();
       assert.equal(await p.locator('#cadFolha li').count(), 30); assert.equal((await p.locator('#cadFolha [data-mais]').innerText()).trim(), 'e mais 5');
       await semGravar(p, 'K10'); await p.context().close(); ok('K10 P3-2 folha do ponto com 35 equipamentos: 30 e "e mais 5"; o 35º abre marcado no ponto'); }
+    // K11 · revisão visual (capturas a 2x): a espessura do contorno na tela não cresce com o zoom (o normal e o marcado, laranja), e o rótulo do contorno
+    //       não fica embaixo do pino do próprio ponto (ponto 30, como o Cap Placer: pino perto da borda de cima)
+    { const m11 = { ...MAPA, id: 'mk11', pontos: [...MAPA.pontos, { id: '30', n: '30', nome: 'Tampador fictício', x: 40, y: 72, eqs: ['EQ12'], niv: 1, pol: '20,70 60,70 60,90 20,90' }] };
+      const p = await celular({ mapa: m11, hash: '#mapa=EQ01' }); await mapaPronto(p);
+      const traco = () => p.evaluate(() => { const k = +document.querySelector('#cadMapaC').dataset.k, w = s => parseFloat(getComputedStyle(document.querySelector(s)).strokeWidth) * k;
+        return { k, normal: w('#cadMapaC polygon[data-pol="6"]'), on: w('#cadMapaC polygon.on') }; });
+      const sobre = () => p.evaluate(() => { const r = e => e.getBoundingClientRect(), L = r(document.querySelector('[data-rot="30"]')), P = r(document.querySelector('[data-pt="30"] span'));
+        return !(L.right <= P.left || P.right <= L.left || L.bottom <= P.top || P.bottom <= L.top); });
+      const t1 = await traco(); assert.equal(await sobre(), false, 'zoom ' + t1.k + ': rótulo e pino do ponto 30 não se cobrem');
+      while (await p.locator('#cadMapaMais').isEnabled()) await p.click('#cadMapaMais');
+      const t6 = await traco(); assert.equal(t6.k, 6, 'zoom máximo');
+      assert.ok(Math.abs(t6.normal - t1.normal) <= 1, `contorno: ${t1.normal.toFixed(2)} px em ${t1.k} e ${t6.normal.toFixed(2)} px em 6`);
+      assert.ok(Math.abs(t6.on - t1.on) <= 1, `contorno marcado: ${t1.on.toFixed(2)} px em ${t1.k} e ${t6.on.toFixed(2)} px em 6`);
+      assert.equal(await sobre(), false, 'zoom 6: rótulo e pino do ponto 30 não se cobrem');
+      await semGravar(p, 'K11'); await p.context().close();
+      ok(`K11 contorno com a mesma espessura na tela em ${t1.k} e 6 (${t1.normal.toFixed(2)} e ${t6.normal.toFixed(2)} px; marcado ${t1.on.toFixed(2)} e ${t6.on.toFixed(2)} px); rótulo fora do pino do ponto`); }
     // K8 · dentro do Linha, com o VAC_LINHA_PLANTA do lançador
     { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cad-mapa-')), arq = path.join(tmp, 'Linha.html');
       execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), '--arquivo', arq], { stdio: 'pipe' });
