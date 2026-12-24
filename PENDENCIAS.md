@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.209 e Linha 2.49.0 (23/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
+**Versão atual (main):** plataforma 3.2.210 e Linha 2.50.0 (24/12/2026). O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.154](homologacao/Implantacao-3.2.154.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -40,6 +40,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.206 | Módulos por perfil: registro aberto num módulo escondido tem Abrir para concluir, e conflito do quadro "No celular" escolhido por caixa, com Linha 2.48.0 e Administração 3.0.26 (CEL-PERFIL em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.206.html)) | Pronta, em revisão |
 | 3.2.207 | Administração 3.0.27: a reserva da fila do cadastro é lida ao abrir e a fila grava ao conectar (CAD-FILA-RESERVA), Restaurar sem a cópia "antes" (CAD-RESTAURA-SEM-ANTES) e aba fora da faixa (NAV-ABA-MESMA); em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md), [checklist](homologacao/Homologacao-3.2.207.html) | Em revisão |
 | 3.2.209 | Aviso dentro do app para o técnico fechar os atendimentos do turno, lista Falta fechar e Continua no próximo turno, com Linha 2.49.0 e Administração 3.0.28 (AVISO-MAN em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.209.html)) | Pronta, em revisão |
+| 3.2.210 | Linha no celular: o toque logo depois de digitar vale e os números calculados mudam na hora, com Linha 2.50.0 (TOQUE-LINHA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.210.html)) | Pronta, em revisão |
 | 3.2.211 | Administração 3.0.30: alteração pendente guarda a pasta de origem (CAD-FILA-PASTA), fila de aba que caiu volta sozinha (CAD-QUEDA-20S) e Trocar pasta vê o formulário em segundo plano (TROCA-FORM-FUNDO); em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md), [checklist](homologacao/Homologacao-3.2.211.html) | Em revisão |
 | Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
@@ -62,9 +63,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **NAV-SETA (P3, 23/12/2026):** no Lançamento, a seta "Dia anterior" do dia com dados fica cerca de 48 px mais à direita que a do dia vazio. O segundo clique no mesmo ponto cai na data e não muda o dia. Correção na Produção.
   - **OS-APONTA (P3, 23/12/2026):** na OS (Equipamentos), o apontamento digitado e não enviado some quando a própria página se redesenha. Já existe na main.
   - **Linha só para concluir, menores da revisão da 3.2.206 (P3, 23/12/2026, destino Linha 2.51.0):**
-    - **JUNTAR-CAMPOS:** o aviso de Juntar abas não lista ponto, peça, parada nem scrap desfeitos; eles só estão na cópia baixada. Dizer "o restante está na cópia".
-    - **ASSUMIR-ENVIADO:** "Não é meu, desfazer" ainda aparece depois do envio, e a cópia enviada segue com o nome da pessoa. Esconder ou avisar.
-    - **ASSUMIR-DUAS-PESSOAS:** se outra pessoa assume algo no mesmo celular, a primeira perde o desfazer do dela. Nada é tirado de ninguém.
+    - **JUNTAR-PECA-AVISO:** ao juntar abas com peça nova ou quantidade mudada, a caixa diz "Há outros campos: baixe a cópia" mesmo com a peça já na lista. Nada se perde; a frase só sobra.
     - **JUNTAR-ID-REPETIDO:** Juntar abas casa só pelo ID: com dois registros de mesmo ID, um fica em dobro sobre o outro. Já existe na main. A tela não gera IDs repetidos.
     - **JUNTAR-SEM-ID:** com dois registros sem ID, Juntar guarda só um e diz "Nada se perdeu". Já existe na main. A tela não gera registro sem ID.
   - **WASTE-NADA-MUDOU (P3, 23/12/2026):** em Waste › Configurações, Salvar sem mudança responde "salvo" em vez de "Nada mudou".

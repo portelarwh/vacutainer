@@ -54,6 +54,20 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 - **Comentário e resumo do relatório (RP-RASC, juiz da coordenação, 22/12/2026):** na Produção › Relatórios, o comentário e o resumo editados ficam como rascunho de cada relatório (tipo e período) até salvar ou descartar, marcados "Rascunho não salvo" com Descartar. Antes, sair do campo e mudar o período (ou o dia virar, ou a outra estação gravar) apagava o que foi escrito. Trocar de relatório avisa; o rascunho nunca vai para outro relatório, nem pelo Salvar de lá. Salvar relê a pasta e, se a outra estação salvou outro comentário depois que o rascunho começou, nada é salvo e o aviso mostra o dela. F5 pergunta; PDF, Excel, cópia e impressão levam o que está no campo e avisam que não está salvo. Só da pessoa e da pasta (`rpDono`): trocar de pessoa refaz a tela, e Salvar e digitar conferem o dono.
 - **Testes:** `producao-relatorio-rascunho` (RP-RASC, 14 casos; 1, 1b, 2 e 4 vermelhos na 3.2.172 e 10b antes da 2ª devolução), `producao-rascunho-dono` (2ª devolução do juiz: troca de pessoa com SQ, observação e hora extra, troca de pasta com SQ, marca e Descartar, digitar depois de Salvar, Concluir com SQ não salva e com a outra estação, F5; 11 casos vermelhos antes da correção; 3ª devolução, casos 19 a 26 com a pasta lenta de 0,4, 1 e 2 s: 17 vermelhos antes), `producao-rascunho-registro` (devolução do juiz do #385: troca de data, turno, "Turno atual" e linha com rascunho e com gravação recusada, Concluir e Fechar turno com o foco no campo, SQ, ordem e lote com duas estações, hora extra incluída; 9 casos vermelhos no #385 antes da correção), `producao-redesenho-virada` (7 campos na virada) e `producao-redesenho-formularios` (casos 1 a 9c; 9 e 9b vermelhos antes do cursor no fim; 1, 1b, 2, 3, 4, 5, 6, 7, 7b e 8 vermelhos em 3.2.169; 3b e 8b guardam o que já valia), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
 
+## TOQUE-LINHA · O toque vale logo depois de digitar · Linha no celular · plataforma 3.2.210, Linha 2.50.0 (24/12/2026)
+
+Na Operação e na Manutenção do celular, sair de um campo refazia a tela no meio do toque, e o botão saía de baixo do dedo.
+
+- **Redesenho espera o toque:** o que um campo pede ao mudar só acontece depois do clique, ou 350 ms depois de o dedo sair. Com a pessoa em outro campo ou com uma folha aberta, espera até ela sair (`depoisDoToque`, `VAC_AVISO.semToque`).
+- **Número calculado não espera:** cada tela tem uma função `textos()`, que desenha a própria tela à parte e passa para a aberta texto, cor, aviso e valor dos campos que ninguém está usando. O campo em uso, o foco e o que ainda não é valor (hora pela metade, minutos acima do limite) ficam como estão.
+- **Espera sair do campo:** botão, campo e linha de lista novos, porque só o redesenho liga o toque deles. Botão que não vale mais some na hora.
+- **Conserto:** o botão de um tempo maior que o total atual é recusado, com aviso, e nada muda.
+- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda, espera o dedo sair.
+- **Duas abas:** Descartar devolve a imagem trocada nesta aba. A caixa do Juntar diz "Há outros campos: baixe a cópia" só para o que a lista dela não mostra.
+- **Abrir para concluir:** o desfazer do "assumi" some depois do envio e é guardado por pessoa.
+- **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
+- **Testes:** `linha-toque-campo` (todos os campos, tela com o foco preso comparada com a tela redesenhada) e `celular-perfis-dono`, casos 20 a 23.
+
 ## AVISO-MAN · Atendimentos do turno para fechar · Linha no celular · plataforma 3.2.209, Linha 2.49.0, Administração 3.0.28 (23/12/2026)
 
 Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
