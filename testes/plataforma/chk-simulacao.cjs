@@ -73,7 +73,7 @@ require('./chk-telas-base.cjs')('chk-simulacao', ({ browser, assert, ok, ate, ce
   const sorteiaMontagem = cen => { const av = [['numero', 'Anotar o peso'], ['texto', 'Descrever o ruído'], ['foto', 'Registrar a bancada'], ['oknok', 'Conferir a etiqueta']].map(([tipo, t], i) => ({ id: 'av-' + (nTexto + 1) + '-' + i, texto: texto(t), tipo }));
     if (cen.tipo === 'linha') return { celulas: [{ eq: '*', nivel: cen.nivel }], avulsas: S.sim(0.5) ? [S.um(av)] : [] }; if (cen.tipo === 'avulsas') return { celulas: [], avulsas: av };
     const E = S.mistura(equipe).slice(0, cen.tipo === 'um' ? 1 : S.int(2, 3)); return { celulas: E.map(e => S.um(celulas.filter(c => c.eq === e))), avulsas: !cen.tela && S.sim(0.3) ? [S.um(av)] : [] }; };
-  const toca = async l => { await l.tap(); conta.toquesNaTela++; };
+  const toca = async l => { await l.tap(); conta.toquesNaTela++; await new Promise(r => setTimeout(r, 420)); /* TOQUE-VIZINHO: em menos de 400 ms no mesmo ponto, o toque que cairia no botão que acabou de aparecer (Também responder abre OK e NOK) não conta */ };
   // botão que troca de tela: o segundo toque logo depois de a tela abrir é ignorado de propósito pelo app; a pessoa toca de novo
   const vai = async (l, chegou, oque) => { for (let i = 0; i < 4; i++) { if (!i) await toca(l); else await l.tap({ timeout: 500 }).catch(() => {}); for (let k = 0; k < 40; k++) { if (await chegou()) return; await new Promise(r => setTimeout(r, 20)); } if (!await l.isVisible()) break; } await ate(chegou, oque); };
   const rota = c => c.m.rota(),

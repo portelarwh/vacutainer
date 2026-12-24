@@ -182,6 +182,8 @@ As páginas leem o export das outras (Produção, Waste, Gel, Paradas, Equipamen
 ## TOQUE-POS · Toque repetido, atalhos e dias futuros · Linha no celular · plataforma 3.2.217 (provisória), Linha 2.52.0
 
 - **Dois toques rápidos (TOQUE-DUPLO-TIPO):** em botão que liga e desliga (tipo, condição, conserto, motivo, situação, atividade da rotina, dia do Histórico, blocos que abrem e fecham, microfone do ditado e, no checklist, Eu faço, Tirar e Manter na edição, o que limpar e Mudar a ordem), o segundo toque no mesmo botão em menos de 300 ms não conta. Outro botão vale na hora, e dois toques com pausa continuam desligando. Contador e chip de tempo ou quantidade aceitam toque rápido. A lista está em `VAC_AVISO.LIGA`.
+- **Segundo toque no vizinho (TOQUE-VIZINHO, 3.2.221, Linha 2.52.1):** quando o toque muda a tela (remover parada ou peça, trocar de passo, abrir uma folha), o segundo toque rápido cairia no botão que entrou no lugar. No mesmo ponto da tela (menos de 30 px, menos de 400 ms), ele não conta se o botão anterior saiu dali ou se era de tirar ou acrescentar item (`VAC_AVISO.TIRA`). O mesmo botão, como mais e menos, vale toque a toque; o vizinho que já estava ao lado e a pergunta que a pessoa trouxe rolando a tela com o dedo, também; a rolagem do próprio app não solta a trava, mesmo num celular lento. Mouse, teclado e campo de escrever ficam fora. A regra é uma só (`VAC_AVISO.vizinho`), inclusive para o checklist do turno. Remover parada e remover peça mostram Desfazer. No mapa do Cadastro, a folha do ponto abre no clique, não ao levantar o dedo, para o clique do mesmo toque não cair nela. Testes `linha-toque-vizinho` e `modelos-editor` (E11).
+- **Pergunta repetida no checklist (3.2.221):** Incluir, na montagem e na edição, não oferece a pergunta cuja `chave` já está no checklist, mesmo com outro código. Teste `chk-enviar`.
 - **A lista muda debaixo do dedo:** ao montar o checklist (Novo checklist › Perguntas), e também em Vão entrar na edição e em Remover foto, depois de Tirar, Incluir, Remover ou das setas de ordem, outro toque no mesmo lugar só vale após 400 ms sem tocar, para não atingir a pergunta vizinha nem desfazer o primeiro. A mesma seta na mesma pergunta vale toque a toque. A tela fica onde está ao tirar ou incluir, então duas perguntas seguidas saem no mesmo lugar, com pausa.
 - **Atalhos do Resumo do turno (ATALHO-MUDO):** Paradas, Scrap, Gel e Foto do quadro aparecem na Operação em Ver tudo numa tela. Levam ao bloco, abrem o que está recolhido e contornam o bloco por quase 2 segundos, também quando ele já está à vista. Sem paradas, Paradas mostra as horas, onde elas são lançadas. Logo depois de digitar uma hora, o redesenho da tela cortava a rolagem e nada acontecia; agora o destino é mantido (`irAoBloco`, `mostraBloco`). Sem animação quando o aparelho pede menos movimento.
 - **Dias futuros do Histórico (DIA-FUTURO):** na Operação e na Manutenção, o dia que ainda não chegou aparece tracejado, sem fundo, e não abre. O leitor de tela diz "ainda não chegou"; antes dizia "sem turno fechado" ou "nada", como um dia sem registro. Com o Histórico aberto na meia-noite, o dia novo abre na batida do relógio dos avisos (60 s) ou ao voltar ao app; com o dedo na tela ou campo em uso, espera (`VAC_VIRADA`).
@@ -287,6 +289,47 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Administração, versões das páginas:** todas as páginas incorporadas entram no histórico já na primeira varredura. Base que está sendo regravada naquele instante é relida. Antes, uma página podia ficar para a segunda varredura, com uma gravação a mais.
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
+
+## CASCA-ABA-AGORA · A casca pergunta ao módulo em que aba ele está · plataforma 3.2.222 (24/12/2026)
+
+- **O que era:** o módulo informa a aba à casca com atraso de até 1,8 s. Com duas trocas seguidas na Administração, a casca seguia a aba de passagem e mandava o módulo de volta: Configurações virava Situação da linha e não voltava. Na Linha 360°, quem voltava por um atalho à aba padrão de antes, logo ao entrar, clicava em "Visão da linha" e a tela não mudava (CASCA-ABA-ANTES).
+- **Como ficou:** antes de seguir a Administração, a casca pergunta a aba ao próprio módulo (`vacPagina.aba`) e não a devolve a uma aba de que ela já saiu. O clique na aba da rota também pergunta: se o módulo está em outra, volta; se já está nela, nada é refeito e o texto digitado fica.
+- **Não mudou:** link direto, Voltar e Avançar, e o acompanhamento normal.
+- **Limite:** nos 7 módulos, a troca por dentro do módulo até cerca de 300 ms depois do clique na casca deixa o endereço e o destaque na aba do clique; o clique seguinte acerta (CASCA-ABA-PRESA em PENDENCIAS). Testes `casca-segue-portal` e `casca-aba-abertura`.
+
+## LINK-NA-PARTIDA · O link pedido enquanto a casca posiciona o módulo não se perde · plataforma 3.2.222 (24/12/2026)
+
+- **O que era:** o endereço do módulo muda na hora, mas o aviso ao módulo chega milissegundos depois. Se a casca o posicionava nesse meio, a Administração trocava o endereço por `#cadastros` e a ficha pedida não abria. O mesmo valia para Equipamentos, Iniciativas e Linha 360°. Já existia na 3.2.218. A queda do `v3-abono-vig` no CI da 3.2.220 tem o mesmo sintoma; o registro do CI não mostra a ordem dos eventos.
+- **Como ficou:** o endereço que o módulo ainda não tinha lido volta antes da leitura (`irAgora`, comum/interface). O endereço que a própria casca pôs não conta, e o clique da pessoa numa aba da casca, depois do link, vence. Não cria entrada no histórico; ficha com edição não salva continua perguntando. Teste `casca-link-na-partida`.
+
+## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
+
+- **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
+- **Como ficou:** cada clique anda um dia. A data tem largura fixa e a barra do dia vazio reserva o espaço do botão de recolher.
+- **Tela estreita (até 560 px):** as setas têm 44 × 44 px e ficam nas pontas da linha, na mesma altura com o dia cheio ou vazio; o botão de recolher vai para depois de "Mais ações".
+- **Só layout:** nenhum número, filtro, quadro ou impressão muda. Teste `lancamento-setas-dia`.
+
+## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.220 (24/12/2026)
+
+- **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
+- **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
+- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela.
+- **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
+- **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
+- **Teste:** `casca-aba-abertura`.
+
+## GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO · Limpar base confere a pasta; dia antigo sem código · plataforma 3.2.220, Gel 3.0.11 (24/12/2026)
+
+- **Limpar base (Configuração › Backup)** relê a pasta antes de gravar, como toda gravação do Gel. Nada é limpo, e a janela diz o motivo, quando:
+  - o arquivo foi apagado ou está com 0 byte: não é recriado; o botão leva a Pasta da rede, que já pergunta antes de criar;
+  - a base é de versão mais nova ou anterior;
+  - outra estação gravou depois que a janela abriu: mostra o que mudou e pede LIMPAR de novo;
+  - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
+  - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
+- **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia e no instante da escrita (`vacEscreverSeIgual`): o que outra estação gravou nesse meio-tempo fica.
+- Backup do dia e configurações mantidas: como antes.
+- **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
+- **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
 
 ## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.215, Equipamentos 3.11.8 (24/12/2026)
 
@@ -762,6 +805,7 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Aviso:** quem bloqueou e quem liberou veem "continua bloqueado: motivo, por pessoa". O aviso sai quando alguém libera. A ficha do barril mostra o mesmo para todos.
 - **Liberar barril:** a janela mostra os bloqueios em vigor. Liberado vendo o motivo, o bloqueio não volta (página recarregada, fila reenviada, relógio adiantado ou atrasado, restauração).
 - **Liberação só na fila:** com a pasta fora do ar, a tela diz "Liberação guardada, ainda não gravada na pasta". O cartão e a ficha do barril mostram que falta gravar, até gravar.
+- **Liberado na fila e bloqueado de novo (item 7, Gel 3.0.11):** o selo "liberação não gravada" sai; vale o bloqueio.
 - **Quem pode liberar:** o aviso de barril que continua bloqueado lista os perfis do cadastro que podem gravar na Gestão de Gel (a permissão que a plataforma já exige; nada mudou nela).
 - **Liberação feita sem ver um bloqueio que já chegou:** não entra, e a recusa diz o motivo e a pessoa.
 - **Barril já retirado ou finalizado:** o consumo não muda. O bloqueio fica no histórico, avisa quem bloqueou e aparece em "Confira o barril" por 30 dias. Se o barril finalizado voltar ao estoque, volta preso (como já voltava o que saiu bloqueado). A prévia e o aviso da importação dizem o motivo; a ficha do barril mostra "Bloqueado por".
