@@ -114,7 +114,7 @@ Na Operação e na Manutenção do celular, sair de um campo refazia a tela no m
 - **Número calculado não espera:** cada tela tem uma função `textos()`, que desenha a própria tela à parte e passa para a aberta texto, cor, aviso e valor dos campos que ninguém está usando. O campo em uso, o foco e o que ainda não é valor (hora pela metade, minutos acima do limite) ficam como estão.
 - **Espera sair do campo:** botão, campo e linha de lista novos, porque só o redesenho liga o toque deles. Botão que não vale mais some na hora.
 - **Conserto:** o botão de um tempo maior que o total atual é recusado, com aviso, e nada muda.
-- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda, espera o dedo sair.
+- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda ou o campo recebe o foco, espera o dedo sair (no máximo 30 s). Sem dedo, sai em 60 ms, como antes.
 - **Duas abas:** Descartar devolve a imagem trocada nesta aba. A caixa do Juntar diz "Há outros campos: baixe a cópia" só para o que a lista dela não mostra.
 - **Abrir para concluir:** o desfazer do "assumi" some depois do envio e é guardado por pessoa.
 - **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
