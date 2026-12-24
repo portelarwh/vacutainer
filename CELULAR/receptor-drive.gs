@@ -519,6 +519,7 @@ function chkEnviar(c) {
   if (cad.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
   const r = c.regras.validarEnvio(e, { agora: c.agora, gente: cad.doc ? cad.doc.gente : null });
   if (!r.ok) return r;
+  if (chkChaveRepetida(r.doc)) return chkNao('invalido', { campo: 'lista' });
   if (r.doc.dia < chkAntes(c.agora, 7) || r.doc.dia > chkAntes(c.agora, -31)) return chkNao('invalido', { campo: 'dia' });   // celular com data errada
   pasta = pasta || chkPasta(c, true, true);
   const ind = chkIndice(c, pasta, true), T = ind.I.itens;
@@ -570,8 +571,8 @@ function chkLer(c) {
   return { id: id, rev: o.doc.rev, status: o.doc.status, completo: !de, doc: c.regras.mudancas(o.doc, de) };
 }
 
-// pergunta incluída agora com a mesma chave de outra da lista: a plataforma recusaria o arquivo na importação. Só olha o que esta edição incluiu
-// (r = rev atual): o que já estava gravado não é conferido. Compara 60 letras, como a plataforma
+// pergunta nova (na criação ou incluída agora) com a mesma chave de outra da lista: a plataforma recusaria o arquivo na importação.
+// Só olha o que entrou nesta rev (r = rev atual): o que já estava gravado não é conferido. Compara 60 letras, como a plataforma
 function chkChaveRepetida(doc) {
   const chave = function (i) { return i.chave ? String(i.chave).slice(0, 60) : ''; };
   return doc.lista.some(function (i) { return i.r === doc.rev && chave(i) && doc.lista.some(function (x) { return x !== i && chave(x) === chave(i); }); });

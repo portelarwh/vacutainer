@@ -299,3 +299,15 @@ test('incluir pergunta com chave repetida é recusado, e o reenvio da inclusão 
   // checklist já gravado com chave repetida: não é conferido; responder, editar outra coisa e incluir outra pergunta seguem
   const f = R.arquivo(TURNO + ID + '.json'), d = JSON.parse(f.c); d.lista.at(-1).chave = d.lista.at(-2).chave = 'cel-velha'; f.c = JSON.stringify(d); certo(R.pede('chkResponder', { id: ID, eventos: [ev({ item: 'MET-02', v: 'ok' })] }, 'P1')); certo(edita({ nome: 'Outro nome' })); certo(inclui(c('MET-39', 'cel-n'))); recusa(inclui(c('MET-40', 'cel-velha')));
 });
+
+test('criar checklist com chave repetida é recusado como o código repetido; sem chave não conta e o reenvio do que já existe continua repetido', () => {
+  const com = (x, ...chaves) => { const d = documento(x); chaves.forEach((chave, i) => d.lista.push(it('MET-5' + i, chave == null ? {} : { chave }))); return d; }, R = novo(), envia = d => R.pede('chkEnviar', { documento: d });
+  const codigo = documento(); codigo.lista.push(it('MET-01')); const igual = nega(envia(codigo), 'invalido'), g = R.sim.gravacoes.length;
+  for (const d of [com({}, 'cel-a', 'cel-a'), com({}, 'x'.repeat(60) + '1', 'x'.repeat(60) + '2')]) assert.deepEqual(envia(d), igual, 'mesmo formato da recusa por código');
+  assert.equal(igual.campo, 'lista'); assert.equal(R.sim.gravacoes.length, g, 'recusado não grava'); assert.ok(!R.arquivo(TURNO + ID + '.json'));
+  certo(envia(com({}, null, null, '', '', 'cel-a', 'cel-b')));
+  // checklist criado por versão anterior com chave repetida: o reenvio do mesmo documento não é conferido
+  const gs = readFileSync(new URL('../../CELULAR/receptor-drive.gs', import.meta.url), 'utf8'), antes = gs.replace(/.*chkChaveRepetida\(r\.doc\)\) return chkNao.*\n/, ''); assert.notEqual(antes, gs);
+  const velho = novo({ fonte: antes }), d = com({}, 'cel-a', 'cel-a'); certo(velho.pede('chkEnviar', { documento: d })); R.arquivo(TURNO + ID + '.json').c = velho.arquivo(TURNO + ID + '.json').c;
+  const r = certo(envia(d)); assert.deepEqual([r.repetido, r.rev, r.status], [true, 1, 'aberto']); nega(envia(com({}, 'cel-a', 'cel-a', 'cel-c')), 'conflito');
+});
