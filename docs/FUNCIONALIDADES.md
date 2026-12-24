@@ -270,6 +270,13 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CASCA-ABA-AGORA · A casca pergunta ao módulo em que aba ele está (24/12/2026)
+
+- **O que era:** o módulo informa a aba à casca com atraso de até 1,8 s. Com duas trocas seguidas na Administração, a casca seguia a aba de passagem e mandava o módulo de volta: Configurações virava Situação da linha e não voltava. Na Linha 360°, quem voltava por um atalho à aba padrão de antes, logo ao entrar, clicava em "Visão da linha" e a tela não mudava (CASCA-ABA-ANTES).
+- **Como ficou:** antes de seguir a Administração, a casca pergunta a aba ao próprio módulo (`vacPagina.aba`) e não a devolve a uma aba de que ela já saiu. O clique na aba da rota também pergunta: se o módulo está em outra, volta; se já está nela, nada é refeito e o texto digitado fica.
+- **Não mudou:** link direto, Voltar e Avançar, e o acompanhamento normal.
+- **Limite:** no caso da Linha 360°, o destaque só se acerta no clique. Testes `casca-segue-portal` e `casca-aba-abertura`.
+
 ## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
 
 - **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.

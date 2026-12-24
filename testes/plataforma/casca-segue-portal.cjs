@@ -1,0 +1,22 @@
+// CASCA-ABA-AGORA · a Administração troca de aba por dentro e a casca a segue pela última aba informada (a cada 1,8 s ou 250 ms depois de um clique).
+// Se o módulo já saiu dessa aba, a casca não o manda de volta. O instante é forçado aqui: a troca acontece logo depois do aviso, ou entre a navegação da casca e
+// o reposicionamento do módulo. Antes: a tela Configurações era trocada pela Situação da linha e não voltava (adm-digitacao, CI do #422). Dados fictícios.
+const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [];
+const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 400)); } };
+(async () => { await duas('portal', 'Módulo Administração', async A => {
+  const f = A.f, p = A.p, onde = async () => [await f.evaluate(() => App.tab), await f.evaluate(() => !!document.querySelector('#mDias')), await p.evaluate(() => location.hash.split('?')[0])];
+  const espera = async (q, m) => { const t = Date.now(); let v; for (;;) { v = await onde(); if (q(v)) return v; if (Date.now() - t > 10000) throw new Error(m + ': ' + JSON.stringify(v)); await p.waitForTimeout(50); } };
+  /* duas informações novas do módulo à casca, sem tempo fixo (ver casca-aba-abertura) */
+  await f.evaluate(() => { window.__inf = 0; const o = vacPagina.info; vacPagina.info = function (...a) { __inf++; const v = o.apply(this, a); if (window.__troca && v.aba === 'geral') { const t = __troca; __troca = null; t(); } return v; }; });
+  const ouviu = async () => { const n = await f.evaluate(() => { for (let i = 0; i < 2; i++) document.documentElement.dispatchEvent(new MouseEvent('click', { bubbles: true })); return __inf + 3; }); await f.waitForFunction(n => __inf >= n, n, { timeout: 30000 }); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+  const inicio = async () => { await p.evaluate(() => { location.hash = '#/portal?tab=config'; }); await espera(v => v[0] === 'config' && v[1] && v[2] === '#/portal', 'não abriu Configurações'); await ouviu(); await ouviu(); };
+  await f.waitForFunction(() => vacPagina.pronto() && vacPagina.conectado() && !Store.pending);
+  await caso('saiu da aba logo depois de o módulo a informar: Configurações fica na tela', async () => { await inicio(); await f.evaluate(() => { window.__troca = () => App.show('config'); App.show('geral'); });
+    await f.waitForFunction(() => !window.__troca); await ouviu(); await ouviu(); assert.deepEqual(await onde(), ['config', true, '#/portal']); });
+  await caso('saiu da aba com a casca já a caminho dela: Configurações fica, e o endereço volta à Administração', async () => { await inicio(); await f.evaluate(() => { const H = parent.history, o = H.pushState; H.pushState = function (...a) { H.pushState = o; const r = o.apply(this, a); window.__foi = 1; App.show('config'); return r; }; App.show('geral'); });
+    await f.waitForFunction(() => window.__foi); await ouviu(); await ouviu(); await espera(v => v[2] === '#/portal', 'o endereço não voltou'); assert.deepEqual(await onde(), ['config', true, '#/portal']); });
+  await caso('ficou na aba: a casca segue o módulo, como antes', async () => { await inicio(); await f.evaluate(() => App.show('geral')); await espera(v => v[0] === 'geral' && v[2] !== '#/portal', 'a casca não seguiu'); await ouviu(); await ouviu(); const v = await onde(); assert.equal(v[0], 'geral'); assert.notEqual(v[2], '#/portal');
+    await p.goBack(); await espera(v => v[0] === 'config' && v[1] && v[2] === '#/portal', 'Voltar não abriu Configurações'); await ouviu(); await p.goForward(); await espera(x => x[0] === 'geral' && x[2] === v[2], 'Avançar não abriu a Visão geral'); });
+  await caso('a pessoa pede a Visão geral pela casca com o módulo em Configurações: abre a Visão geral', async () => { const visao = await p.evaluate(() => location.hash); await inicio(); await p.evaluate(h => { location.hash = h; }, visao); await espera(v => v[0] === 'geral' && v[2] === visao.split('?')[0], 'não abriu a Visão geral'); });
+  await caso('sem erros na página', async () => assert.deepEqual(A.erros, []));
+}, ['A']); if (falhas.length) { console.error('FALHA casca-segue-portal: ' + falhas.length + ' caso(s)'); process.exit(1); } console.log('casca-segue-portal: ok'); })().catch(e => { console.error(e); process.exit(1); });
