@@ -37,6 +37,29 @@ const assert = require('assert/strict'), path = require('path'), fs = require('f
 
     // 4. as duas desmarcaram a mesma caixa: nada a escolher, um botão só
     await conflito('ZE', { man: false }, { man: false, chk: false }); assert.equal(await A.f.locator('#coreModal [data-cd],#coreModal [data-ca]').count(), 0); assert.equal((await A.f.locator('#coreModal [data-cx]').innerText()).trim(), 'Manter a da pasta'); await A.f.click('#coreModal [data-cx]'); await fecha(); assert.deepEqual((await perfil('ZE')).celular, { ...T, man: false, chk: false }); console.log('ok mesma mudança nas duas estações: fica a pasta');
+
+    // 5 a 8. CEL-CONFLITO-BLOCO (24/12/2026): Apps de celular (parametros.celular) é escolhido campo a campo, pelo mesmo quadro. A guarda sem pasta, B grava, A volta
+    const cel = async () => (await ler()).parametros.celular, base = { mensagemWhats: 'Mensagem de antes', alertas: { horaPct: 140 }, avisos: { versao: { on: true, extra: 1 } }, futuro: { a: 1 } };
+    const poe = (x, v) => x.f.evaluate(async v => { Cad.mod = 0; await Cad.ler(); const r = await Cad.confirmar(Cad.op({ acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { celular: { antes: clone(Cad.D.parametros.celular ?? null), depois: v } }, motivo: 'teste' }), 'ok'); await __calmo(); return r; }, v);
+    const bloco = async (minha, dela) => {
+      assert.equal(await poe(B, base), 'gravado'); await A.f.evaluate(async v => { Cad.mod = 0; await Cad.ler(); const wf = Store.writeFile; Store.writeFile = async () => { throw new Error('fora'); }; await Cad.op({ acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { celular: { antes: clone(Cad.D.parametros.celular), depois: v } }, motivo: 'teste A' }); Store.writeFile = wf; }, { ...base, ...minha });
+      assert.equal(await poe(B, { ...base, ...dela }), 'gravado'); await A.f.evaluate(async () => { await Cad.gravar(); }); await A.f.locator('#coreModal [data-cd],#coreModal [data-cx]').first().waitFor(); return A.f.locator('#coreModal').innerText(); };
+
+    // 5. eu mudei a mensagem; ela, os limites e um aviso: aplicar a minha não desfaz os dela. O texto longo aparece inteiro
+    const longa = 'Mensagem nova de A. ' + 'Texto comprido. '.repeat(20) + 'FIM DA MENSAGEM', dela = { alertas: { horaPct: 120, scrapPct: 4 }, avisos: { versao: { on: false, extra: 1 }, turnoFechado: { on: true, para: { perfis: [], turnos: [], pessoas: ['P-NOVA'] } } } };
+    t = await bloco({ mensagemWhats: longa }, dela); assert.equal(await A.f.locator('#coreModal [data-ca]').count(), 0, 'nada aplica o bloco inteiro'); assert.doesNotMatch(t, /[{}]|"celular"|"on"/, 'sem texto cru: ' + t); assert.match(t, /FIM DA MENSAGEM/);
+    { const L = await linhas(), de = r => L.find(l => l[0].includes(r)); assert.equal(de('Mensagem do WhatsApp').at(-1), 'escolher'); assert.deepEqual(de('ora acima de').slice(1), ['120', '140', '140', 'Fica como na pasta']); assert.deepEqual(de('Versão nova do app').slice(1), ['Desligado', 'Ligado', 'Ligado', 'Fica como na pasta']); assert.match(de('quem recebe')[1], /P-NOVA/); assert.equal(L.length, 6, JSON.stringify(L)); }
+    if (process.env.CAPTURAS) await A.p.screenshot({ path: path.join(process.env.CAPTURAS, 'conflito-apps-celular.png') });
+    await toca('mensagemWhats', 'minha'); await fecha(); assert.deepEqual(await cel(), { ...base, ...dela, mensagemWhats: longa }); console.log('ok Apps de celular: aplicar a minha mensagem mantém os limites e os avisos da outra pessoa');
+
+    // 6. o mesmo aviso, campos diferentes, e um campo que as duas mudaram: uma escolha por linha
+    await bloco({ alertas: { horaPct: 150, scrapPct: 2 }, avisos: { versao: { on: false, extra: 1 }, man: { antes: false } } }, { alertas: { horaPct: 130 }, avisos: { versao: { on: true, extra: 1 }, man: { depois: false, antesMin: 45 } } });
+    for (const [k, q] of [['alertas.horaPct', 'pasta'], ['alertas.scrapPct', 'minha'], ['avisos.versao.on', 'pasta'], ['avisos.man.antes', 'minha']]) await toca(k, q); await fecha();
+    assert.deepEqual(await cel(), { ...base, alertas: { horaPct: 130, scrapPct: 2 }, avisos: { versao: { on: true, extra: 1 }, man: { depois: false, antesMin: 45, antes: false } } }); console.log('ok uma escolha por campo, também dentro do mesmo aviso');
+
+    // 7. voltar ao padrão (campo apagado) também é escolha; 8. tudo descartado: nada é gravado
+    { const { mensagemWhats, alertas, ...sem } = base; await bloco({ mensagemWhats: '', alertas: undefined }, { futuro: { a: 2 } }); assert.match((await linhas()).find(l => /Mensagem/.test(l[0]))[3], /Padrão/); await toca('mensagemWhats', 'minha'); await toca('alertas.horaPct', 'minha'); await fecha(); assert.deepEqual(await cel(), { ...sem, futuro: { a: 2 } }); }
+    { await bloco({ mensagemWhats: 'De A' }, { mensagemWhats: 'De B' }); const r = (await ler()).rev; await toca('mensagemWhats', 'pasta'); await fecha(); assert.equal((await ler()).rev, r); assert.deepEqual(await cel(), { ...base, mensagemWhats: 'De B' }); } console.log('ok campo que volta ao padrão e tudo descartado');
     assert.deepEqual([...A.erros, ...B.erros], []);
   });
 })().catch(e => { console.error(e.message ? e.message.slice(0, 3000) : e); process.exit(1); });
