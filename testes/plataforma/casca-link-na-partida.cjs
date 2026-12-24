@@ -36,9 +36,9 @@ const M = [
     await caso('portal: link para outra aba (#config) logo antes de a casca posicionar abre e fica', P, T, 'antes', "'#config'", fica("App.tab==='config'"));
     /* já posicionado: a pessoa clica numa aba da casca logo depois do link, antes de o módulo ler o endereço. O clique é o mais novo e vence */
     const C = { from: '2026-11-01', to: '2026-11-27', turno: '' };
-    for (const [rota, titulo, link, , outra] of [[...M[0], 'config'], [...M[1], 'tags'], [...M[3], 's5'], [...M[4], 'config']]) await caso(rota.split('?')[0] + ': clique numa aba da casca depois do link vence', rota, titulo, '', "''", async (f, p) => { await p.waitForTimeout(2300);
+    for (const [rota, titulo, link, , outra] of [[...M[0], 'config'], [...M[1], 'tags'], [...M[3], 's5'], [...M[4], 'config'], [...M[5], 'pareto'], [...M[6], 'plan'], [...M[7], 'op'], [...M[8], 'comp']]) await caso(rota.split('?')[0] + ': clique numa aba da casca depois do link vence', rota, titulo, '', "''", async (f, p) => { await p.waitForTimeout(2300);
       const n = await f.evaluate(() => history.length), d = await f.evaluate(([link, outra, C]) => { location.hash = (0, eval)(link); vacPagina.ir(outra, '', C); return history.length; }, [link, outra, C]); await p.waitForTimeout(600);
-      assert.equal(await f.evaluate(() => App.tab), outra); assert.ok(await f.evaluate(() => history.length) <= d && d <= n + 1, 'entrada a mais no histórico'); });
+      assert.equal(await f.evaluate(() => vacPagina.aba()), outra); assert.equal(await f.evaluate(() => !!document.querySelector('.mod-bg,.modal.on,#ov')), false, 'o link abriu por cima'); assert.ok(await f.evaluate(() => history.length) <= d && d <= n + 1, 'entrada a mais no histórico'); });
     /* dois pedidos da casca seguidos (posicionar e, logo atrás, o clique) */
     await caso('portal: link, casca posiciona e clique em outra aba, tudo antes da leitura: o clique vence', P, T, '', "''", async (f, p) => { await p.waitForTimeout(2300);
       await f.evaluate(([l, C]) => { location.hash = (0, eval)(l); vacPagina.ir('cadastros', '', { ...C, from: '2026-11-02' }); vacPagina.ir('config', '', C); }, [L, C]); await p.waitForTimeout(600); assert.equal(await f.evaluate(() => App.tab), 'config'); });
