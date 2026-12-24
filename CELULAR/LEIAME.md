@@ -51,7 +51,7 @@ ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md
 
 Regras e testes: docs/FUNCIONALIDADES.md › EQ-ARV-05a.
 
-## Checklist do turno (plataforma 3.2.215, Linha 2.52.0, receptor v7, 23/12/2026)
+## Checklist do turno (plataforma 3.2.217, Linha 2.52.0, receptor v7, 23/12/2026)
 
 A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche junto, cada um no seu celular. Fica em **Checklist e formulários**. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-TURNO.
 
@@ -82,7 +82,7 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 
 Quem muda `celular/turno-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
 
-## Resultado do checklist do turno na plataforma (plataforma 3.2.215, Linha 360° 3.20.0, 23/12/2026)
+## Resultado do checklist do turno na plataforma (plataforma 3.2.217, Linha 360° 3.20.0, 23/12/2026)
 
 A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 

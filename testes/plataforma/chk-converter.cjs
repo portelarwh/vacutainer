@@ -76,7 +76,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.ok((await ok(prov)).avisos.includes('Fora do catálogo desta plataforma: MET-901.'), 'chave que ninguém aprovou: avisa');
       // categoria que não existe aqui: recusa o arquivo e diz qual atividade (tirar só o item mudaria as contas e a segunda importação diria "Já está")
       const k = d1.lista.findIndex(i => i.id === 'MET-02'), r = await conv(mexe(d => { d.lista[k].cat = 'XXX'; })); assert.ok(!r.e); assert.match(r.erro, /MET-02/); assert.match(r.erro, /categoria "XXX"/); assert.ok(r.erro.length < 160);
-      assert.match((await conv(mexe(d => { d.lista[k].nivel = 7; }))).erro, /MET-02/); }
+      assert.match((await conv(mexe(d => { d.lista[k].nivel = 7; }))).erro, /MET-02/);
+      // duas perguntas com a mesma chave: uma ficaria com o código e a resposta da outra ao gravar; recusa e diz quais. Sem chave não conta
+      const rep = await conv(mexe(d => { d.lista[k].chave = 'cel-fic-2'; d.lista.find(i => i.id === 'SEG-01').chave = 'cel-fic-2'; })); assert.ok(!rep.e, 'chave repetida entrou'); assert.match(rep.erro, /cel-fic-2/); assert.match(rep.erro, /MET-02/); assert.match(rep.erro, /SEG-01/); assert.ok(rep.erro.length < 160);
+      await ok(mexe(d => { d.lista[k].chave = ''; d.lista.find(i => i.id === 'SEG-01').chave = ''; })); }
     for (const id of ['...', '.ab', '-ab', '_ab']) assert.equal((await conv(mexe(d => { d.id = id; }))).erro, 'Checklist sem código válido', id);
 
     // 7) versões

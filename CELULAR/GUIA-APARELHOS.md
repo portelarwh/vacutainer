@@ -40,7 +40,7 @@ O QR é uma sequência de partes que se repete. No **Rápido**, cada parte fica 
 ### 2.1 Perfis e pessoas
 
 1. Abra **Administração › Perfis e permissões** e toque em **Editar** no perfil.
-2. No quadro **No celular**, marque o que o perfil vê: **Operação**, **Manutenção**, **Indicadores**, **Checklist e formulários**.
+2. No quadro **No celular**, marque o que o perfil vê: **Operação**, **Manutenção**, **Indicadores**, **Checklist e formulários**, **Cadastro (consulta)**. O Cadastro mostra a árvore de equipamentos e o mapa, sem editar. Nos perfis que já existem, ele vem marcado: desmarque para esconder.
 3. Marque **Envia checklist para o turno** só para quem monta e envia.
 4. Toque em **Salvar alterações**. Repita nos outros perfis.
 5. Abra **Administração › Usuários**. Confira o nome, o **Perfil** e o **Turno** de cada pessoa. Falta alguém: **+ Novo usuário**.
@@ -203,6 +203,7 @@ Só leve aos demais celulares depois de um turno sem perda.
 | "Este ID não é ADM na plataforma." | Confira o perfil ADMIN na Administração e leia o cadastro novo. |
 | "Seu perfil não envia checklist" | Marque **Envia checklist para o turno** no perfil. Atualize o ADM e depois este celular. |
 | "Seu perfil não tem módulo no celular. Peça à Administração." | Marque ao menos um módulo no perfil e leia o cadastro novo. |
+| "Seu perfil só tem a consulta do Cadastro no celular. Para lançar ou atender, peça à Administração." | O perfil só tem **Cadastro (consulta)**. Se a pessoa lança, atende ou responde checklist, marque o módulo dela no perfil e leia o cadastro novo. Se ela só consulta, está certo. |
 | O aviso de fim de turno não aparece | Confira o **Turno** da pessoa em Usuários, se há algo aberto no nome dela e se o app estava aberto. A faixa sai só até 30 minutos depois da hora. |
 | O nome da pessoa não está na lista | Confira o usuário na Administração e leia o cadastro novo. |
 
