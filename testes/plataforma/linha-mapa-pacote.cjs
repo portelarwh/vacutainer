@@ -172,17 +172,20 @@ const ok = m => console.log('ok ' + m);
     // partes, juntadas, dão o pacote inteiro (as 50 e o fora); com fora, as 50 mais recentes contam juntas
     const zlib = require('zlib');
     const junta = L => { const b = L.map(x => x.split(':').slice(3).join(':')).join(''); return JSON.parse(b[0] === 'Z' ? zlib.inflateRawSync(Buffer.from(b.slice(1), 'base64')).toString('utf8') : Buffer.from(b.slice(1), 'base64').toString('utf8')); };
-    for (const [nome, nFora] of [['50 aprovadas', 0], ['45 aprovadas e 5 com fora', 5]]) {
+    for (const [nome, nFora] of [['50 aprovadas', 0], ['45 aprovadas e 5 com fora (3 fotos fora cada)', 5]]) {
       const Q = await f.evaluate(async nFora => {
         const id = k => '20261224-ADM9099XY-' + (1000 + k) + '-' + (k.toString(36) + 'abcd').slice(0, 4);   /* 30 caracteres, perto do maior id */
         Store.data.cadPropostas = Array.from({ length: 55 }, (_, k) => ({ id: id(k), em: new Date(Date.UTC(2026, 11, 1, 0, k)).toISOString(), fotos: [],
-          ...(k >= 55 - nFora ? { fora: [{ k: 'novo:0', tipo: 'novo', ref: 'N1', motivo: 'pai desativado', passo1: 1 }, { k: 'novo:1', tipo: 'novo', ref: 'N12', motivo: 'o pai N1 ficou de fora', passo1: 1 }, { k: 'foto:0', tipo: 'foto', ref: 'N1', motivo: 'x', passo1: 1, de: 'N1_x_20261224_01.jpg' }] } : {}) }));
+          ...(k >= 55 - nFora ? { fora: [{ k: 'novo:0', tipo: 'novo', ref: 'N1', motivo: 'pai desativado', passo1: 1 }, { k: 'novo:1', tipo: 'novo', ref: 'N12', motivo: 'o pai N1 ficou de fora', passo1: 1 }, { k: 'foto:0', tipo: 'foto', ref: 'N1', motivo: 'x', passo1: 1, de: 'N1_x_20261224_01.jpg' },
+            /* juiz 2: 3 fotos de equipamento fora do cadastro, com nomes do tamanho real, vão em fotosFora */
+            ...[1, 2, 3].map(j => ({ k: 'foto:' + j, tipo: 'foto', ref: 'EQ-FORA-' + j, motivo: 'equipamento fora do cadastro', de: 'EQ-FORA-' + j + '_Equipamento-ficticio-fora-do-cadastro_20261224_0' + j + '.jpg' }))] } : {}) }));
         const P = JSON.parse(JSON.stringify(MapaEnv.pacote())); return { P, L: await MapaEnv.partes(P) };
       }, nFora);
       assert.equal(Q.P.arv.length, 313, 'no tamanho do M6');
       assert.equal(Q.P.aprovadas.length, 50 - nFora); assert.equal(Object.keys(Q.P.fora || {}).length, nFora);
       assert.ok(Q.P.aprovadas.every(x => /^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/.test(x)), 'ids no formato do vacCadProp');
       if (nFora) assert.ok(Object.values(Q.P.fora).every(v => JSON.stringify(v) === JSON.stringify(['N1', 'N12'])), 'fora só com os N<k> do passo 1');
+      if (nFora) assert.ok(Object.keys(Q.P.fotosFora).length === nFora && Object.values(Q.P.fotosFora).every(v => v.length === 3 && v.every(n => n.startsWith('EQ-FORA-'))), 'fotosFora só com as fotos que não voltam com um N<k>');
       assert.ok(Q.L.length <= 60, nome + ': partes do QR: ' + Q.L.length);
       assert.ok(Q.L.every((x, i) => x.startsWith('MT1:' + Q.P.id + ':' + (i + 1) + '/' + Q.L.length + ':')), 'partes numeradas');
       assert.deepEqual(junta(Q.L), Q.P, nome + ': as partes juntadas dão o pacote inteiro');

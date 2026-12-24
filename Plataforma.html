@@ -7043,6 +7043,10 @@ const NOVIDADES=[
   ['melhoria','Linha 360° 3.21.0, Enviar mapa ao celular: o mapa diz quais propostas foram aprovadas, e o celular ADM tira essas propostas da lista. O equipamento que o passo 1 deixou de fora volta ao rascunho do celular.'],
   ['melhoria','Propostas de cadastro: fechar sem o que o passo 1 deixou de fora pede confirmação. Arquivar e limpar mostra as fotos que não foram para a pasta, com Baixar, e só as apaga depois de confirmar.'],
   ['melhoria','Linha 2.53.0, Cadastro › mapa: Desfazer volta um arrasto de cada vez.'],
+  ['melhoria','Linha 2.53.0, Cadastro: quando o equipamento de cima saiu do cadastro, o equipamento que voltou ao rascunho mostra o aviso e o ADM escolhe outro na árvore, sem desfazer.'],
+  ['melhoria','Linha 2.53.0, Cadastro: a foto que a plataforma não guardou (equipamento fora do cadastro) fica no celular, com aviso, Baixar e Apagar.'],
+  ['correção','Linha 2.53.0, Cadastro: a proposta enviada sem resposta do Drive e fechada na plataforma devolve ao rascunho o que ficou de fora.'],
+  ['correção','Linha 360° 3.21.0, Propostas de cadastro e Propostas de modelos: com muitas linhas, a janela rola por dentro e o botão Aprovar fica visível na tela.'],
  ]},
  {v:'3.2.218',d:'2026-12-24',itens:[
   ['correção','Waste 3.1.19: alteração feita com a pasta fora do ar é guardada uma a uma. Quando a pasta volta, cada uma é gravada sobre a base de agora: o que outra pessoa gravou nesse meio-tempo continua.'],
@@ -44351,7 +44355,9 @@ img.vac-img-falta{visibility:hidden}
 .l3-lk{display:grid;gap:var(--sp-4,4px)}.l3-lk a,.l3-lk button{display:flex;align-items:center;gap:var(--sp-8,8px);justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:var(--sp-8,8px) var(--sp-12,12px);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600;font-size:13.5px;cursor:pointer;min-height:40px}
 .l3-lk a:hover,.l3-lk button:hover{border-color:var(--accent);color:var(--accent)}
 .l3-lk span{display:inline-flex;align-items:center;gap:var(--sp-8,8px)}
-.l3-mapaenv{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:900;padding:16px}.l3-mapamod{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto}.l3-mapamod h3{margin:0 0 6px}
+/* juiz 2 (P1): dentro da casca o quadro tem a altura do conteúdo e 92vh passava da tela; como no #cilMovDlg, a janela usa a parte visível (--l3-vh e
+   --l3-topo do l3Visivel) e rola por dentro. Só visual */
+.l3-mapaenv{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:900;padding:16px;padding-top:calc(var(--l3-topo,0px) + 16px);box-sizing:border-box}.l3-mapamod{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:18px;max-width:520px;width:100%;box-sizing:border-box;max-height:calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 32px);overflow:auto;overscroll-behavior:contain}.l3-mapamod h3{margin:0 0 6px}.l3-mapamod .l3-acoes{position:sticky;bottom:0;margin:8px -18px -18px;padding:8px 18px 18px;background:var(--surface,#fff);border-top:1px solid var(--line,#e5e7eb);z-index:1}.l3-mapamod .l3-acoes>.row{margin-top:8px}
 .l3-av{border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:var(--sp-8,8px) var(--sp-12,12px);font-size:13px;margin:0 0 var(--sp-12,12px)}
 .l3-av a{color:inherit;font-weight:700}
 .l3-g3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-12,12px)}
@@ -44936,15 +44942,19 @@ const MapaEnv={
     aprovadas: aditivo (Entrega 5b): ids das propostas de cadastro com a aprovação já confirmada na pasta (50 mais recentes), para o ADM limpar o rascunho; sem
     nenhuma, sem a chave. A que ainda está na fila fica de fora: o celular apagaria o rascunho antes da gravação.
     fora: aditivo (juiz P3.1): {<id>: [N<k>...]} da proposta fechada sem o que o passo 1 deixou de fora (fecho.fora com passo1); ela não vai em aprovadas: o
-    celular tira a enviada e põe esses N<k> (com pinos e fotos deles) de volta no rascunho. As 50 mais recentes contam juntas; sem nenhuma, sem a chave */
+    celular tira a enviada e põe esses N<k> (com pinos e fotos deles) de volta no rascunho. As 50 mais recentes contam juntas; sem nenhuma, sem a chave.
+    fotosFora: aditivo (juiz 2, P2): {<id>: [nome da foto]} das fotos que não foram para a pasta (fecho.fora) e não voltam com um N<k>; só nomes, até 60 por
+    proposta. O celular guarda essas fotos com aviso, Baixar e Apagar, em vez de apagar com a enviada */
  pacote(){arvCache=nomeCache=null;const arv=arvEq(),E=eqs().filter(e=>e.tipo!=='linha'&amp;&amp;e.codigo!=='LINHA'),tem=new Set(E.map(e=>e.codigo)),T=new Map(eqsTodos().map(e=>[e.codigo,e])),linha=c=>c==='LINHA'||T.get(c)?.tipo==='linha',L=pontos().filter(p=>p.x!==''&amp;&amp;p.y!==''&amp;&amp;p.x!=null&amp;&amp;p.y!=null&amp;&amp;Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>{const q=eqDoPonto(p);return{id:String(p.id),n:String(numeroPonto(p)),nome:String(p.nome||''),x:Math.round(+p.x*100)/100,y:Math.round(+p.y*100)/100,eqs:q.lista.map(String),niv:nivelDoPonto(p),...(q.sugerido?{sug:1}:{}),...(lerVertices(p.pol).length>=3?{pol:p.pol}:{})}});
   const ult=(Store.data.cadPropostas||[]).filter(x=>x&amp;&amp;x.id!=null&amp;&amp;!CadProp.naFila(x.id)).sort((a,b)=>String(a.em||'').localeCompare(String(b.em||''))).slice(-50),
    volta=x=>[...new Set((Array.isArray(x.fora)?x.fora:[]).filter(y=>y&amp;&amp;y.passo1&amp;&amp;y.tipo==='novo'&amp;&amp;CadProp.ehProv(y.ref)).map(y=>String(y.ref)))],
-   ap=ult.filter(x=>!volta(x).length).map(x=>String(x.id)),fo=Object.fromEntries(ult.filter(x=>volta(x).length).map(x=>[String(x.id),volta(x)]));
+   ap=ult.filter(x=>!volta(x).length).map(x=>String(x.id)),fo=Object.fromEntries(ult.filter(x=>volta(x).length).map(x=>[String(x.id),volta(x)])),
+   /* juiz 2 (P2): as fotos que ficaram de fora (equipamento fora do cadastro) e não voltam com um N<k>: o celular as guarda em vez de apagar */
+   ff=Object.fromEntries(ult.map(x=>{const V=volta(x);return[String(x.id),[...new Set((Array.isArray(x.fora)?x.fora:[]).filter(y=>y&amp;&amp;y.tipo==='foto'&amp;&amp;typeof y.de==='string'&amp;&amp;!V.includes(String(y.ref))).map(y=>y.de))].slice(0,60)]}).filter(([,v])=>v.length));
   return{a:'linha-mapa',v:1,id:Math.random().toString(36).slice(2,8),geradoEm:new Date().toISOString(),vb:[Math.round(Planta.w*100)/100,Math.round(Planta.h*100)/100],pontos:L,
    arv:E.map(e=>{const c=e.codigo,b=e.pai==null?'':String(e.pai),p=arv.caminho(c).slice(0,-1).reverse().find(a=>tem.has(a)),
      fora=!!b&amp;&amp;!linha(b)&amp;&amp;!(arv.pai(c)===b&amp;&amp;tem.has(b)),h=fora?localDoEq(c).herdado:null,x=!fora?0:h&amp;&amp;!tem.has(h)?2:p?0:1;
-     return{c,n:String(e.nome).slice(0,80),...(p?{p}:{}),...(x?{x}:{})}}),...(ap.length?{aprovadas:ap}:{}),...(Object.keys(fo).length?{fora:fo}:{})}},
+     return{c,n:String(e.nome).slice(0,80),...(p?{p}:{}),...(x?{x}:{})}}),...(ap.length?{aprovadas:ap}:{}),...(Object.keys(fo).length?{fora:fo}:{}),...(Object.keys(ff).length?{fotosFora:ff}:{})}},
  async partes(obj,tam=700){const js=JSON.stringify(obj);let b64;
   try{const cs=new Blob([js]).stream().pipeThrough(new CompressionStream('deflate-raw'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());let bin='';for(const x of buf)bin+=String.fromCharCode(x);b64='Z'+btoa(bin)}
   catch(e){b64='J'+btoa(unescape(encodeURIComponent(js)))}
@@ -47383,7 +47393,7 @@ Object.assign(ModProp,{
   if(m.alvo==='form.modelo')return m.tipo==='novo'?`Modelo de formulário novo · ${c('nome')}`:ac?`${ac}modelo ${m.ref}`:`Modelo ${m.ref} · ${this.camposTxt(m)}`;return'Mudança desconhecida'},
  abrir(k){if(!k&amp;&amp;document.getElementById('mdCaixa'))return;   /* o endereço #caixa=celular chega por mais de um caminho: uma janela só */
   const C=vacCelCaixa,bg=document.getElementById('mdCaixa')||document.createElement('div'),H=esc;bg.id='mdCaixa';bg.className='l3-mapaenv';
-  const fecha=()=>{bg.remove();render()},pinta=h=>{bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Propostas de modelos" style="max-width:780px;width:96vw;max-height:90vh;overflow:auto">${h}</div>`;
+  const fecha=()=>{bg.remove();render()},pinta=h=>{bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Propostas de modelos" style="max-width:780px;width:96vw">${h}</div>`;
    if(!bg.isConnected){document.body.appendChild(bg);l3Visivel(bg)}bg.querySelectorAll('[data-mdfecha]').forEach(b=>b.onclick=fecha);bg.onkeydown=e=>{if(e.key==='Escape')fecha()}};
   const lista=()=>{const L=C.pendentes('md');pinta(`<h3>Propostas de modelos</h3>${L.length?`<p class="small muted">Enviadas pelo celular ADM (Importações › 07). Revise cada mudança antes de aprovar.</p>
     <table class="t" id="mdTab"><tr><th>Recebida</th><th>Quem propôs</th><th>Mudanças</th><th></th></tr>${L.map(i=>{const r=C.resumo(i);return`<tr data-mdk="${H(i.k)}"><td class="small">${H(cilHora(i.recebidoEm))}</td><td>${H(r.quem)}</td><td class="small">${H(r.oque)}</td><td><button class="b sm p" data-mdrev="${H(i.k)}">Revisar</button></td></tr>`}).join('')}</table>`
@@ -47397,7 +47407,7 @@ Object.assign(ModProp,{
    pinta(`<h3>Proposta ${H(P.id)}</h3><p class="small muted">De <b>${H(nome||P.porId||'—')}</b> · gerada em ${H(cilHora(P.geradoEm))} · feita sobre a versão ${A.base} dos modelos (a desta plataforma é a ${A.rev}).</p>
     <table class="t" id="mdLinhas"><tr><th>Mudança</th><th>Situação</th><th>Escolha</th></tr>${A.linhas.map(l=>`<tr data-mdl="${l.i}"><td class="small">${H(this.rotulo(l.m))}</td><td><span class="pill ${PL[l.estado][0]}">${PL[l.estado][1]}</span>${l.motivo?`<br><span class="small">${H(l.motivo)}</span>`:''}</td>
      <td class="small">${l.estado==='conflito'?`Aqui hoje: ${H(Object.entries(l.atual||{}).map(([a,b])=>a+': '+this.txt(b)).join(' · '))}<br><select data-mdesc="${l.i}" aria-label="Escolha"><option value="recusar">Manter o da plataforma</option><option value="aceitar">Aplicar o do celular</option></select>`:l.estado==='ok'?'Entra':'Fica de fora'}</td></tr>`).join('')}</table>
-    <div class="row" style="justify-content:space-between;margin-top:8px"><span><button class="b" type="button" id="mdVolta">Voltar</button> <button class="b" type="button" id="mdDescartar">Descartar proposta</button></span><button class="b p" type="button" id="mdAprovar"${A.repetida?' disabled':''}>Aprovar${A.repetida?' (já aprovada)':''}</button></div>`);
+    <div class="l3-acoes"><div class="row" style="justify-content:space-between"><span><button class="b" type="button" id="mdVolta">Voltar</button> <button class="b" type="button" id="mdDescartar">Descartar proposta</button></span><button class="b p" type="button" id="mdAprovar"${A.repetida?' disabled':''}>Aprovar${A.repetida?' (já aprovada)':''}</button></div></div>`);
    bg.querySelector('#mdVolta').onclick=lista;bg.querySelector('#mdDescartar').onclick=()=>{if(confirm('Descartar esta proposta? Ela sai da caixa e nada é aplicado.')){C.remover(kk);lista()}};
    bg.querySelector('#mdAprovar').onclick=()=>{const esc={};bg.querySelectorAll('[data-mdesc]').forEach(s=>{esc[+s.dataset.mdesc]=s.value});const r=this.aplicar(P,esc);if(r===false)return;
     if(r.repetida){C.gravado(kk,0,null,'Versão '+r.rev+' (já aprovada)');return lista()}
@@ -47579,7 +47589,7 @@ const CadProp={
   return`Foto ${l.f.nome}${l.destino?' → '+l.destino:''}`},
  abrir(k){if(!k&amp;&amp;document.getElementById('cdCaixa'))return;
   const C=vacCelCaixa,H=esc,bg=document.getElementById('cdCaixa')||document.createElement('div');bg.id='cdCaixa';bg.className='l3-mapaenv';
-  const fecha=()=>{bg.remove();render()},pinta=h=>{bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Propostas de cadastro" style="max-width:880px;width:96vw;max-height:90vh;overflow:auto">${h}</div>`;
+  const fecha=()=>{bg.remove();render()},pinta=h=>{bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Propostas de cadastro" style="max-width:880px;width:96vw">${h}</div>`;
    if(!bg.isConnected){document.body.appendChild(bg);l3Visivel(bg)}bg.querySelectorAll('[data-cdfecha]').forEach(b=>b.onclick=fecha);bg.onkeydown=e=>{if(e.key==='Escape')fecha()}};
   const arqs=()=>C.lista('cd').filter(i=>i.st==='gravado'&amp;&amp;!i.arquivado&amp;&amp;i.p&amp;&amp;(Store.data.cadPropostas||[]).some(x=>x&amp;&amp;x.id===i.p.id));
   const lista=()=>{const L=C.pendentes('cd'),AR=arqs();pinta(`<h3>Propostas de cadastro</h3>${L.length?`<p class="small muted">Enviadas pelo celular ADM (Importações › 07). O passo 1, na Administração, cria os equipamentos novos; aqui entram os pontos e as fotos.</p>
@@ -47615,9 +47625,9 @@ const CadProp={
    pinta(`<h3>Proposta ${H(P.id)}</h3><p class="small muted">De <b>${H(nome||P.porId||'—')}</b> · gerada em ${H(cilHora(P.geradoEm))}${it.passo1?' · passo 1 feito em '+H(cilHora(it.passo1.em)):''}</p>
     ${A.repetida?`<div class="note" id="cdJa">${A.aguardando?'Proposta aprovada, aguardando gravação na pasta.':'Proposta já aprovada nesta pasta. Nada novo a aplicar.'}</div>`:''}
     ${A.linhas.length?`<table class="t" id="cdLinhas"><tr><th>Mudança</th><th>Situação</th><th>Escolha</th></tr>${A.linhas.map(l=>`<tr data-cdl="${H(l.k)}"><td class="small">${H(this.rotulo(l))}</td><td><span class="pill ${PL[l.estado][0]}">${PL[l.estado][1]}</span>${l.motivo?`<br><span class="small">${H(l.motivo)}</span>`:''}</td><td class="small">${esc1(l)}</td></tr>`).join('')}</table>`:'<p class="small muted" id="cdLinhas">A proposta não tem pontos nem fotos.</p>'}
-    ${A.linhas.some(l=>l.fora1)&amp;&amp;!A.repetida?`<p class="note w" id="cdFora1"><label><input type="checkbox" id="cdSemFora1"> Fechar a proposta sem o que o passo 1 deixou de fora</label><br><span class="small">${H(A.linhas.filter(l=>l.fora1).map(l=>this.rotulo(l)).join('; '))}. O resto entra; o celular ADM recebe esses equipamentos de volta no rascunho com o próximo mapa.</span></p>`:''}
-    <div id="cdRes" role="status" style="margin-top:8px"></div>
-    <div class="row" style="justify-content:space-between;margin-top:8px"><span><button class="b" type="button" id="cdVolta">Voltar</button> <button class="b" type="button" data-cdfecha>Fechar</button></span><button class="b p" type="button" id="cdAprovar"${!pode||A.aguardando?' disabled':''}${pode?'':` title="${ptMotivo()}"`}>${A.repetida?(A.aguardando?'Aguardando gravação':'Concluir (já aprovada)'):'Aprovar'}</button></div>`);
+    <div class="l3-acoes">${A.linhas.some(l=>l.fora1)&amp;&amp;!A.repetida?`<p class="note w" id="cdFora1"><label><input type="checkbox" id="cdSemFora1"> Fechar a proposta sem o que o passo 1 deixou de fora</label><br><span class="small">${H(A.linhas.filter(l=>l.fora1).map(l=>this.rotulo(l)).join('; '))}. O resto entra; o celular ADM recebe esses equipamentos de volta no rascunho com o próximo mapa.</span></p>`:''}
+    <div id="cdRes" role="status" style="max-height:30vh;max-height:calc(var(--l3-vh,100vh) * .3);overflow:auto"></div>
+    <div class="row" style="justify-content:space-between"><span><button class="b" type="button" id="cdVolta">Voltar</button> <button class="b" type="button" data-cdfecha>Fechar</button></span><button class="b p" type="button" id="cdAprovar"${!pode||A.aguardando?' disabled':''}${pode?'':` title="${ptMotivo()}"`}>${A.repetida?(A.aguardando?'Aguardando gravação':'Concluir (já aprovada)'):'Aprovar'}</button></div></div>`);
    bg.querySelector('#cdVolta').onclick=lista;bg.querySelectorAll('[data-cdesc]').forEach(s=>s.onchange=()=>{esc0[s.dataset.cdesc]=s.value});
    const ok=bg.querySelector('#cdAprovar'),res=bg.querySelector('#cdRes'),diz=(c,h)=>{res.className=c;res.innerHTML=h};
    ok.onclick=async()=>{ok.disabled=true;diz('','Conferindo…');let r;
@@ -68782,7 +68792,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
     Juiz P3.1: o mapa com fora {id:[N<k>]} (fechada na plataforma sem o que o passo 1 deixou de fora) tira a enviada e põe esses N<k>, com os pinos e as
     fotos deles, de volta no rascunho (devolve); o aviso fica em linha.cad.voltou enquanto eles estiverem no rascunho. */
  const CB=window.VAC_LINHA_CAD,ehAdm=()=>{try{return!!(CB&amp;&amp;CB.ehAdm&amp;&amp;CB.ehAdm())}catch(e){return false}},ADM=!!MAPA&amp;&amp;ehAdm();
- const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou';   /* FK (Task 8, M4): maior número de foto por código, no dia */
+ const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou',FFK='linha.cad.fotosFora';   /* FFK (juiz 2, P2): fotos que a plataforma não guardou, mantidas aqui com aviso */   /* FK (Task 8, M4): maior número de foto por código, no dia */
  const CAD_ID_RX=/^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/;   /* cópia do vacCadProp.ID_RX (comum/bases), conferida por cad-celular-editar */
  const idAdm=v=>String(v??'').replace(/[^A-Za-z0-9]/g,'').slice(0,20);   /* vacCadProp.idAdm */
  /*cad-nomefoto:inicio*/
@@ -68939,16 +68949,43 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   descartar(id){this.guarda();const L=this.enviadas();if(!L.some(x=>x.id===id))return false;this.salvaRuim(EK);try{localStorage.setItem(EK,JSON.stringify(L.filter(x=>x.id!==id)))}catch(e){throw Error(CHEIO)}
    monta();return IDB.tiraMenos(id,this.aparte(id)).then(()=>true,()=>true)},
   /* aprovadas do mapa recebido: a enviada aprovada sai, com as fotos; o rascunho atual e as enviadas de outro id ficam */
-  conciliar(){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],FO=(MAPA&amp;&amp;MAPA.fora)||{},L=this.enviadas(),fora=L.filter(x=>A.includes(x.id)),
-    volta=ADM?L.filter(x=>!A.includes(x.id)&amp;&amp;Array.isArray(FO[x.id])&amp;&amp;FO[x.id].length):[];if(!fora.length&amp;&amp;!volta.length)return Promise.resolve([]);
-   if(fora.length)try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(L.filter(x=>!A.includes(x.id))))}catch(e){return Promise.resolve([])}
-   return Promise.all(fora.map(x=>IDB.tiraMenos(x.id,this.aparte(x.id)).catch(()=>{}))).then(async()=>{const V=[];
-    for(const x of volta)try{if(await this.devolve(x,FO[x.id]))V.push(x.id)}catch(e){}   /* não coube ou envio em andamento: a enviada fica e o próximo mapa tenta de novo */
-    if(V.length){monta();try{tela()}catch(e){}}return[...fora.map(x=>x.id),...V]})},
+  /* juiz 2: uma aba de cada vez (Web Lock), para duas abas abertas não devolverem a mesma enviada duas vezes; as outras abas relêem pelo evento storage */
+  conciliar(){const f=()=>this.conciliar1();try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-cad-conciliar',f)}catch(e){}return f()},
+  async conciliar1(){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],FO=(MAPA&amp;&amp;MAPA.fora)||{},FF=(MAPA&amp;&amp;MAPA.fotosFora)||{};
+   if(ADM)try{this.congelaPerdida()}catch(e){}
+   const L=this.enviadas(),fora=L.filter(x=>A.includes(x.id)),volta=ADM?L.filter(x=>!A.includes(x.id)&amp;&amp;Array.isArray(FO[x.id])&amp;&amp;FO[x.id].length):[];if(!fora.length&amp;&amp;!volta.length)return[];
+   const G=new Map(fora.map(x=>[x.id,this.mantem(x,FF[x.id])]));   /* antes de a enviada sair: as fotos que a plataforma não guardou ficam registradas */
+   if(fora.length)try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(L.filter(x=>!A.includes(x.id))))}catch(e){return[]}
+   await Promise.all(fora.map(x=>IDB.tiraMenos(x.id,G.get(x.id)).catch(()=>{})));const V=[];
+   for(const x of volta)try{if(await this.devolve(x,FO[x.id],FF[x.id]))V.push(x.id)}catch(e){}   /* não coube ou envio em andamento: a enviada fica e o próximo mapa tenta de novo */
+   if(fora.length||V.length){monta();try{tela()}catch(e){}}return[...fora.map(x=>x.id),...V]},
+  /* juiz 2 (P2): nomes das fotos da enviada x que a plataforma não guardou (fotosFora do mapa): registradas em FFK e fora do que é apagado; devolve o conjunto que fica */
+  mantem(x,F){const N=new Set(((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;x.prop.mudancas.fotos)||[]).map(f=>f&amp;&amp;f.nome)),g=(Array.isArray(F)?F:[]).filter(n=>N.has(n));
+   if(g.length){const L=this.fotosFora(),o=L.find(y=>y.id===x.id);if(o)o.nomes=[...new Set([...o.nomes,...g])];else L.push({id:x.id,nomes:g,em:agora()});try{localStorage.setItem(FFK,JSON.stringify(L))}catch(e){}}
+   return new Set([...this.aparte(x.id),...g])},
+  fotosFora(){let L=null;try{L=JSON.parse(lsLe(FFK)||'[]')}catch(e){}return Array.isArray(L)?L.filter(y=>y&amp;&amp;typeof y.id==='string'&amp;&amp;Array.isArray(y.nomes)).map(y=>({id:y.id,nomes:y.nomes.filter(n=>typeof n==='string'),em:String(y.em||'')})):[]},
+  /* Baixar: os arquivos das fotos guardadas; Apagar (a tela pede confirmação): tira o registro e os arquivos */
+  async arqsFora(id){const o=this.fotosFora().find(y=>y.id===id),A=[];if(!o)return A;for(const n of o.nomes){const b=await IDB.le(id,n).catch(()=>null);if(b&amp;&amp;b.size)A.push(new File([b],n,{type:'image/jpeg'}))}return A},
+  async apagaFora(id){this.guarda();const L=this.fotosFora(),o=L.find(y=>y.id===id);if(!o)return false;try{localStorage.setItem(FFK,JSON.stringify(L.filter(y=>y.id!==id)))}catch(e){throw Error(CHEIO)}
+   for(const n of o.nomes)await IDB.tira1(id,n).catch(()=>{});return true},
+  /* juiz 2 (P3-1): a proposta.json foi mandada, a resposta se perdeu (o rascunho não congelou) e o mapa diz que a plataforma já fechou essa proposta: o rascunho
+     vira a enviada (é o que foi mandado: com o envio pendente nada muda nele), para a devolução e a limpeza valerem para ela */
+  congelaPerdida(){const s=envLe();if(!s||!s.proposta)return false;let r=null;try{r=JSON.parse(lsLe(RK))}catch(e){return false}
+   if(!r||r.v!==1||r.id!==s.id||!r.mudancas||![r.mudancas.posicoes,r.mudancas.novos,r.mudancas.fotos].every(Array.isArray)||!this.fechada(r.id)||this.enviadas().some(x=>x.id===r.id))return false;
+   const P={a:'linha-cadastro-proposta',v:1,id:r.id,baseMapa:r.baseMapa,geradoEm:r.em,porId:r.porId,mudancas:JSON.parse(JSON.stringify(paraProp(r.mudancas)))};
+   this.salvaRuim(EK);const L=this.enviadas();L.push({id:P.id,em:agora(),nomes:P.mudancas.fotos.map(f=>f.nome),fim:'drive',prop:P});
+   localStorage.setItem(EK,JSON.stringify(L));try{localStorage.setItem(NK,String(Math.max(+lsLe(NK)||0,+P.id.split('-')[2]||0)));localStorage.removeItem(RK);localStorage.removeItem(SK)}catch(e){}return true},
+  /* juiz 2 (P3-2): o pai do N<k> do rascunho não está no mapa recebido (saiu do cadastro); trocaPai escolhe outro na árvore (nem ele mesmo nem um que está abaixo dele) */
+  paiFora(v){const p=String(v&amp;&amp;v.pai||'');if(!ARV0||!p)return false;if(/^N\d+$/.test(p)){const r=this.ler();return!(r&amp;&amp;r.mudancas.novos.some(y=>y.prov===p))&amp;&amp;!CONG.has(p)}return!ARV0.tem(p)},   /* só a árvore: um código que ainda está num ponto do mapa pode ter saído do cadastro (o + Filho só oferece a árvore) */
+  descendentes(r,prov){const D=new Set([String(prov)]);for(let m=true;m;){m=false;for(const y of r.mudancas.novos)if(!D.has(y.prov)&amp;&amp;D.has(String(y.pai))){D.add(y.prov);m=true}}return D},
+  trocaPai(prov,pai){this.guarda();this.editavel();const r=this.ler(),v=r&amp;&amp;r.mudancas.novos.find(x=>x.prov===String(prov));if(!v)throw Error(prov+' não está no rascunho.');
+   const p=String(pai??'').trim();if(!p||!ARV||!ARV.tem(p)||this.paiFora({pai:p}))throw Error('Escolha o equipamento de cima (pai).');this.livre(p);
+   if(this.descendentes(r,v.prov).has(p))throw Error('O equipamento de cima não pode ser ele mesmo nem um que está abaixo dele.');
+   v.pai=p;return this.gravar(r)},
   /* juiz P3.1: a enviada x foi fechada na plataforma sem os N<k> de S. Eles (e os filhos deles, que o passo 1 também deixa de fora) voltam ao rascunho atual
      (ou a um novo), com os pinos e as fotos deles (arquivos copiados para o id do rascunho, antes de a enviada sair), na ordem do Desfazer; o que já está no
      rascunho não repete. Depois a enviada sai, com as fotos. Nada muda durante o envio nem passando de 50 novos ou 60 fotos. true = devolveu */
-  async devolve(x,S){try{this.guarda()}catch(e){return false}if(this.travado())return false;
+  async devolve(x,S,FF){try{this.guarda()}catch(e){return false}if(this.travado())return false;
    const M=(x.prop&amp;&amp;x.prop.mudancas)||{},T=new Set(S.map(String)),NV=Array.isArray(M.novos)?M.novos:[];
    for(let m=true;m;){m=false;for(const v of NV)if(!T.has(String(v.prov))&amp;&amp;T.has(String(v.pai))){T.add(String(v.prov));m=true}}
    const prov=c=>/^N\d+$/.test(String(c)),novos=NV.filter(v=>T.has(String(v.prov))).map(v=>({...v,pai:prov(v.pai)?String(v.pai):doMapa(v.pai)}));
@@ -68961,8 +68998,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    for(const q of pos)if(!R2.posicoes.some(y=>y.eq===q.eq)){R2.posicoes.push(q);this.topo(r2,'e:'+q.eq)}
    for(const f of fn)if(!R2.fotos.some(y=>y.nome===f.nome)){R2.fotos.push(f);this.topo(r2,'f:'+f.nome)}
    r2.prox=Math.max(+r2.prox||1,1+Math.max(0,...novos.map(v=>+String(v.prov).slice(1)||0)));this.gravar(r2);
+   const G=this.mantem(x,FF);   /* juiz 2 (P2): a foto que não é de um N<k> devolvido e que a plataforma não guardou fica, com aviso */
    try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(this.enviadas().filter(y=>y.id!==x.id)))}catch(e){return false}
-   IDB.tiraMenos(x.id,this.aparte(x.id)).catch(()=>{});
+   await IDB.tiraMenos(x.id,G).catch(()=>{});
    try{let a=null;try{a=JSON.parse(lsLe(VK)||'[]')}catch(e){}a=Array.isArray(a)?a.filter(y=>y&amp;&amp;y.id!==x.id):[];a.push({id:x.id,em:agora(),provs:novos.map(v=>v.prov)});localStorage.setItem(VK,JSON.stringify(a.slice(-10)))}catch(e){}
    return true},
   /* aviso da devolução: as entradas com algum N<k> ainda no rascunho */
@@ -69099,7 +69137,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   if(!m)return'Nada foi compartilhado. A proposta continua no rascunho.';await RV.congelar('arquivo',P);
   return m+'. A proposta '+P.id+' ficou guardada como enviada, aguardando aprovação (na plataforma: Importações › 07).'}
  /* rodada 1 (C1): durante o envio, os botões que mexem no rascunho ficam travados (data-trava); o RV.editavel recusa também a chamada direta */
- const TRAVA='#cadEnviar,#cadBaixar,#cadDesfazer,#cadFoto,#cadGaleria,#cadFilho,#cadPor,#cadFilhoOk,#cadMapaEd,#cadMapaDesf,[data-refaz],[data-tirafoto]';
+ const TRAVA='#cadPaiOk,#cadEnviar,#cadBaixar,#cadDesfazer,#cadFoto,#cadGaleria,#cadFilho,#cadPor,#cadFilhoOk,#cadMapaEd,#cadMapaDesf,[data-refaz],[data-tirafoto]';
  const trv=()=>ENV.ocupado?' disabled data-trava':'';   /* botão desenhado durante o envio: travado e solto no fim */
  const trava=()=>{document.querySelectorAll(TRAVA).forEach(b=>{if(!b.disabled){b.disabled=true;b.dataset.trava=''}})};
  async function envAcao(f){if(ENV.ocupado)return ENV.msg;ENV.ocupado=true;trava();let m;
@@ -69144,15 +69182,16 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  function rascCard(){if(!ADM)return'';const h='<section class="rc" id="cadRasc" aria-labelledby="cadRascT"><h2 class="tit" id="cadRascT">Rascunho do ADM</h2>';
   if(RV.estado()==='futuro')return h+`<p class="nota" id="cadRascFuturo">${esc(FUT)}</p></section>`;
   const r=RV.ler(),n=RV.n(r),E=RV.enviadas(),M=r?r.mudancas:null,nmP=id=>{const q=MAPA.pontos.find(x=>String(x.id)===String(id));return'Ponto '+(q?q.n:id)};
-  const txt=k=>{const t=k.slice(0,1),ref=k.slice(2);return t==='p'?nmP(ref)+' movido':t==='e'?'Pino novo de '+ref+(nm(ref)!==ref?' · '+nm(ref):''):t==='n'?(v=>v?ref+' · '+v.nome+' (abaixo de '+v.pai+')':ref)(M.novos.find(x=>x.prov===ref)):'Foto '+ref};
+  const txt=k=>{const t=k.slice(0,1),ref=k.slice(2);return t==='p'?nmP(ref)+' movido':t==='e'?'Pino novo de '+ref+(nm(ref)!==ref?' · '+nm(ref):''):t==='n'?(v=>v?ref+' · '+v.nome+' (abaixo de '+v.pai+')'+(RV.paiFora(v)?' · o equipamento de cima não está mais no cadastro':''):ref)(M.novos.find(x=>x.prov===ref)):'Foto '+ref};
   return h+`<p class="msg" id="cadRascN">${esc(n?plural(n,'mudança','mudanças')+' neste celular, ainda não enviadas.':'Nenhuma mudança. No mapa, toque em Editar; na ficha de um equipamento, + Filho ou Pôr no mapa.')}</p>`
    +(n?`<ul class="rl" id="cadRascLista">${[...new Set((r.ordem||[]).slice().reverse())].reverse().map(k=>`<li${k.slice(0,1)==='f'?` data-foto="${esc(k.slice(2))}"`:''}>${esc(txt(k))}</li>`).join('')}</ul>`:'')
    +`<button type="button" class="bt" id="cadDesfazer"${n&amp;&amp;!RV.pendente()?(ENV.ocupado?' disabled data-trava':''):' disabled'}>Desfazer a última mudança</button>`
    +(RV.pendente()?`<p class="nota" id="cadPend">${esc(PEND)}</p>`:'')
+   +RV.fotosFora().map(y=>`<div class="nota" data-fotofora="${esc(y.id)}"><p>${esc(plural(y.nomes.length,'foto','fotos'))} que a plataforma não guardou na proposta ${esc(y.id)} (o equipamento não está no cadastro): ${esc(y.nomes.join(', '))}. Ficaram neste celular: baixe as que quiser guardar.</p><div class="eds"><button type="button" class="bt" data-ffbaixa="${esc(y.id)}">Baixar</button><button type="button" class="bt" data-ffapaga="${esc(y.id)}">Apagar</button></div></div>`).join('')
    +RV.voltou().map(y=>`<p class="nota" data-voltou="${esc(y.id)}">${esc(y.provs.map(p=>(v=>v?p+' · '+v.nome:p)(M.novos.find(x=>x.prov===p))).join(', '))}: a plataforma fechou a proposta ${esc(y.id)} sem ${y.provs.length>1?'eles':'ele'} (o passo 1 deixou de fora; o motivo está na plataforma). ${y.provs.length>1?'Voltaram':'Voltou'} para este rascunho: corrija na plataforma e envie de novo, ou toque em Desfazer.</p>`).join('')
    +(n?`<div class="eds" id="cadEnvBox"><button type="button" class="bt pri" id="cadEnviar"${ENV.ocupado?' disabled':''}>Enviar ao Drive</button><button type="button" class="bt" id="cadBaixar"${ENV.ocupado?' disabled':''}>Baixar ou compartilhar</button></div><p class="nota" id="cadPerdida" hidden></p>`:'')
    +`<p class="msg" id="cadEnvSt" role="status">${esc(ENV.msg)}</p>`
-   +(E.length?`<h3 class="tit">Enviadas, aguardando aprovação</h3>${E.length>5?'<p class="nota">Mais de 5 propostas aguardando aprovação. Peça a aprovação na plataforma.</p>':''}<ul class="rl" id="cadEnviadas">${E.map(x=>`<li data-env="${esc(x.id)}"><span>${esc(x.id)} · ${esc(dia(x.em))}${x.fim==='drive'?' · no Drive':x.fim==='arquivo'?' · baixada ou compartilhada':''} · aguardando aprovação</span><button type="button" class="bt" data-desc="${esc(x.id)}">Descartar proposta enviada</button></li>`).join('')}</ul>`:'')+'</section>'}
+   +(E.length?`<h3 class="tit">Enviadas, aguardando aprovação</h3>${E.length>5?'<p class="nota">Mais de 5 propostas aguardando aprovação. Peça a aprovação na plataforma.</p>':''}<ul class="rl" id="cadEnviadas">${E.map(x=>`<li data-env="${esc(x.id)}"><span>${esc(x.id)} · ${esc(dia(x.em))}${x.fim==='drive'?' · no Drive':x.fim==='arquivo'?' · baixada ou compartilhada':''} · ${RV.fechada(x.id)?'fechada na plataforma; o que ficou de fora volta ao rascunho quando couber (até 50 equipamentos novos e 60 fotos)':'aguardando aprovação'}</span><button type="button" class="bt" data-desc="${esc(x.id)}">Descartar proposta enviada</button></li>`).join('')}</ul>`:'')+'</section>'}
  function ficha(cod){const c=String(cod),tem=!!ARV&amp;&amp;ARV.tem(c),noMapa=PONTO.has(c);let corpo;
   if(!tem&amp;&amp;!noMapa)corpo=`<section class="fi" id="cadFicha"><h2><span id="cadCod">${esc(c)}</span></h2><p class="nota">O código ${esc(c)} não está no mapa enviado.</p></section>`;
   else{const F=tem?ARV.filhos(c):[],av=tem&amp;&amp;ARV.aviso(c),n=tem?ARV.nome(c):'';
@@ -69168,7 +69207,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  function edFicha(c){if(!ADM)return'';if(RV.estado()==='futuro')return`<p class="nota" id="cadRascFuturo">${esc(FUT)}</p>`;
   const cong=CONG.has(c)&amp;&amp;!NOVOS.has(c),pr=PINR.get(c),pode=!!ARV&amp;&amp;ARV.tem(c),proprio=PTS.grav.has(c),dis=cong?' disabled aria-describedby="cadCongelado"':ENV.ocupado?' disabled data-trava':'';
   const rr=RV.ler(),F=rr?rr.mudancas.fotos.filter(f=>f.eq===c):[],fm=FOTOMSG;FOTOMSG='';   /* fotos deste código no rascunho (Task 7) */
+  const vn=NOVOS.has(c)&amp;&amp;rr?rr.mudancas.novos.find(x=>x.prov===c):null,pf=!!vn&amp;&amp;RV.paiFora(vn),D=pf?RV.descendentes(rr,c):null,LP=pf?ARV.ordem().filter(x=>!(CONG.has(x)&amp;&amp;!NOVOS.has(x))&amp;&amp;!D.has(x)&amp;&amp;!RV.paiFora({pai:x})):[];
   return'<section class="ed" id="cadEd" aria-label="Edição do ADM">'+(NOVOS.has(c)?'<p class="nota" id="cadNovoRasc">Novo no rascunho: ainda não está na plataforma.</p>':'')
+   +(pf?`<form class="fm nota" id="cadPaiFora"><p>O equipamento de cima (${esc(vn.pai)}) não está mais no cadastro. Escolha outro para enviar de novo:</p><label>Fica abaixo de<select id="cadPaiP">${LP.map(x=>`<option value="${esc(x)}">${esc(x+(ARV.nome(x)?' · '+ARV.nome(x):''))}</option>`).join('')}</select></label><p class="msg erro" id="cadPaiMsg" role="alert"></p><div class="eds"><button type="submit" class="bt pri" id="cadPaiOk"${ENV.ocupado?' disabled data-trava':''}>Trocar o equipamento de cima</button></div></form>`:'')
    +(cong?`<p class="nota" id="cadCongelado">${esc(c+' está aguardando aprovação: a proposta já foi enviada. Espere o mapa com o código.')}</p>`:'')
    +(pr?`<p class="nota" id="cadPinoRasc">${pr.cong?'Pino enviado, aguardando aprovação.':'Pino novo no rascunho.'}</p>`:'')
    +'<div class="eds">'+(pode?`<button type="button" class="bt" id="cadFilho"${dis}>+ Filho</button>`:'')+(!proprio?`<button type="button" class="bt" id="cadPor"${dis}>${pr&amp;&amp;!pr.cong?'Mudar o pino':'Pôr no mapa'}</button>`:'')+'</div><div id="cadFilhoBox"></div>'
@@ -69307,6 +69348,16 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   if(t.id==='cadDesfazer'){try{RV.desfazer()}catch(x){alert(x.message)}return tela()}
   const id=t.dataset.desc;if(!confirm('Descartar a proposta enviada '+id+'? Ela sai deste celular, com as fotos. O que a plataforma já criou dela aparece no próximo mapa.'))return;
   try{RV.descartar(id)}catch(x){alert(x.message)}tela()});
+ /* juiz 2 (P2): Baixar e Apagar das fotos que a plataforma não guardou */
+ el.addEventListener('click',async e=>{const t=e.target.closest('[data-ffbaixa],[data-ffapaga]');if(!t||t.disabled)return;
+  if(t.dataset.ffbaixa!=null){const A=await RV.arqsFora(t.dataset.ffbaixa);ENV.msg=!A.length?'As fotos não estão mais neste celular.':(CB&amp;&amp;CB.compartilhar?await CB.compartilhar(A):'')||'Nada foi compartilhado. As fotos continuam neste celular.';return tela()}
+  const id=t.dataset.ffapaga;if(!confirm('Apagar deste celular as fotos que a plataforma não guardou na proposta '+id+'? Não dá para desfazer.'))return;
+  try{await RV.apagaFora(id);ENV.msg='Fotos apagadas deste celular.'}catch(x){ENV.msg=x.message}tela()});
+ /* juiz 2 (P3-2): trocar o equipamento de cima do N<k> cujo pai saiu do cadastro */
+ el.addEventListener('submit',e=>{if(e.target.id!=='cadPaiFora')return;e.preventDefault();const c=codFicha(),m=document.getElementById('cadPaiMsg');
+  try{RV.trocaPai(c,document.getElementById('cadPaiP').value);ficha(c);AO='O equipamento de cima de '+c+' foi trocado.'}catch(x){m.textContent=x.message}});
+ /* juiz 2: outra aba mudou o rascunho, as enviadas ou os avisos: monta de novo e redesenha (o RV relê o localStorage a cada chamada) */
+ addEventListener('storage',e=>{if(e.key!=null&amp;&amp;![RK,EK,VK,FFK,SK].includes(e.key))return;monta();const a=document.activeElement;if(a&amp;&amp;el.contains(a)&amp;&amp;/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return;try{tela()}catch(x){}});
  el.addEventListener('submit',e=>{if(e.target.id!=='cadFilhoF')return;e.preventDefault();const c=codFicha(),m=document.getElementById('cadFilhoMsg');
   try{const prov=RV.novo(document.getElementById('cadFilhoN').value,document.getElementById('cadFilhoP').value);ficha(c);AO=prov+' proposto no rascunho.';const f=document.getElementById('cadFilho');if(f)f.focus()}
   catch(x){m.textContent=x.message}});
@@ -70351,7 +70402,9 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   const ap=(Array.isArray(o&amp;&amp;o.aprovadas)?o.aprovadas:[]).filter(x=>typeof x==='string'&amp;&amp;CAD_ID_RX.test(x)).slice(0,50);
   /* fora (juiz P3.1): {id: [N<k>...]} da proposta fechada sem o que o passo 1 deixou de fora; o celular põe esses N<k> de volta no rascunho. Até 50 ids, 50 N<k> cada */
   const fo=o&amp;&amp;o.fora&amp;&amp;typeof o.fora==='object'&amp;&amp;!Array.isArray(o.fora)?Object.fromEntries(Object.entries(o.fora).filter(([k,v])=>CAD_ID_RX.test(k)&amp;&amp;!ap.includes(k)&amp;&amp;Array.isArray(v)).map(([k,v])=>[k,[...new Set(v.filter(x=>typeof x==='string'&amp;&amp;/^N\d{1,4}$/.test(x)))].slice(0,50)]).filter(([,v])=>v.length).slice(0,50)):{};
-  return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos,...(arv?{arv}:{}),...(ap.length?{aprovadas:ap}:{}),...(Object.keys(fo).length?{fora:fo}:{})}}
+  /* fotosFora (juiz 2, P2): {id: [nome]} das fotos que a plataforma não guardou; o celular as mantém com aviso. Só ids de aprovadas ou fora, até 60 nomes */
+  const ff=o&amp;&amp;o.fotosFora&amp;&amp;typeof o.fotosFora==='object'&amp;&amp;!Array.isArray(o.fotosFora)?Object.fromEntries(Object.entries(o.fotosFora).filter(([k,v])=>(ap.includes(k)||k in fo)&amp;&amp;Array.isArray(v)).map(([k,v])=>[k,[...new Set(v.filter(x=>typeof x==='string'&amp;&amp;/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(x)))].slice(0,60)]).filter(([,v])=>v.length)):{};
+  return{a:'linha-mapa',v:1,id:String(o&amp;&amp;o.id||''),geradoEm:String(o&amp;&amp;o.geradoEm||''),vb:vb.length>=2?[vb[0],vb[1]]:vb,pontos,...(arv?{arv}:{}),...(ap.length?{aprovadas:ap}:{}),...(Object.keys(fo).length?{fora:fo}:{}),...(Object.keys(ff).length?{fotosFora:ff}:{})}}
 /* contorno do ponto: 3 a 200 pares x,y, cada número preso a 0–100; qualquer outra coisa, sem pol */
 function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q=>q.split(',').map(n=>n.trim()?+n:NaN));
   return v.length>=3&amp;&amp;v.length<=200&amp;&amp;v.every(q=>q.length===2&amp;&amp;q.every(Number.isFinite))?{pol:v.map(q=>q.map(n=>Math.max(0,Math.min(100,n))).join(',')).join(' ')}:{}}
@@ -74591,8 +74644,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.0",
-      "sha256": "04d0ca04b6a8f563c8badc0578677cb9a4421c5746cec723da2b688113faeedd",
-      "bytes": 1791166
+      "sha256": "bea94992efd84fa290abc7406ce8f94a435ddef086da23bc156a206c939d46d6",
+      "bytes": 1792495
     },
     {
       "id": "projetos",
@@ -74605,14 +74658,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.0",
-      "sha256": "bcee30f329046b930bd9b9633b9bf0ebab690c72abcae6f83eda549168dfcaf8",
-      "bytes": 1870708
+      "sha256": "2ebdb48dba756913c6b70ee47795d05e40e759870cc1be1b8efbce110e5edef1",
+      "bytes": 1871374
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1fa788becc1b002eacd9004a6f6218dcb4a5a910f966f7bbe25a49e6a07dcc3b",
+  "enginesSha256": "8ed4a2999da22a6081b84de69563159240e43cd5ae85cf576ce35dcf2778bd58",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

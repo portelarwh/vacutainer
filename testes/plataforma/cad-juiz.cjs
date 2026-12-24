@@ -114,6 +114,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.ok(fx4.fora.every(x => /passo 1 deixou/.test(x.motivo)), 'com o motivo');
     const pk4 = await pacote(f);
     assert.ok(!(pk4.aprovadas || []).includes(A4), 'fechada com sobra não vai em aprovadas'); assert.deepEqual(pk4.fora[A4], ['N1', 'N2'], 'os N<k> de fora vão ao celular');
+    assert.ok(!(pk4.fotosFora || {})[A4], 'a foto do N1 volta com ele: não vai em fotosFora');
     assert.deepEqual(await arquivos(p).then(F => Object.keys(F).filter(k => k.includes('Bomba-orfa'))), [], 'nenhuma foto sem código na pasta');
     ok('J4 o passo 1 deixa N1 e N2 de fora: motivo na revisão; sem confirmação não fecha; confirmada fecha, o fecho lista e o pacote leva fora:{id:[N1,N2]}');
   }
@@ -125,6 +126,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     await receber(f, PE, { [FX]: J[1], [FF]: J[2] });
     const r5 = await aprovar(f, A5); assert.equal(r5.estado, 'gravado', JSON.stringify(r5)); assert.deepEqual(r5.est, ['foto:0=ok', 'foto:1=ausente']);
     let b5 = await baseLinha(p); assert.deepEqual(b5.cadPropostas.find(x => x.id === A5).fora.map(x => [x.de, x.motivo]), [[FF, 'equipamento fora do cadastro']], 'o fecho lista a foto que não foi');
+    { const pk5 = await pacote(f); assert.ok(pk5.aprovadas.includes(A5)); assert.deepEqual(pk5.fotosFora && pk5.fotosFora[A5], [FF], 'juiz 2: o mapa leva o nome da foto que ficou de fora, para o celular não a apagar'); }
     const r5b = await f.evaluate(async k => { const r = await CadProp.arquivar(k); return { estado: r.estado, semCopia: r.semCopia }; }, K(A5));
     assert.deepEqual(r5b, { estado: 'confirmar', semCopia: [{ de: FF, motivo: 'equipamento fora do cadastro' }] });
     assert.deepEqual((await f.evaluate(id => vacCelArq.nomes(id), A5)).sort(), [FF, FX].sort(), 'sem confirmação nada é apagado');

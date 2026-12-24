@@ -12,6 +12,10 @@
 //  P8 variante sem receptor novo (GET sem cadastro): Enviar diz que precisa da v8; Baixar ou compartilhar → Abrir arquivos → mesmo resultado;
 //  P9 juiz P3.1: o pai do N<k> sai do cadastro antes do passo 1; o passo 1 o deixa de fora; o passo 2 fecha com a confirmação; o mapa leva fora:{id:[N<k>]}
 //     (não aprovadas) e o ADM recebe o N<k>, o pino e a foto de volta no rascunho, com o aviso; Desfazer tira.
+//  P10 juiz 2: a resposta da proposta.json se perde e a plataforma fecha com o N<k> de fora: ele volta com pino e foto; o aviso diz que o de cima saiu do
+//      cadastro e o ADM escolhe outro; a reenviada (mesmo N<k>, outro id) passa nos passos 1 e 2 sem equipamento, pino ou foto repetidos; a foto de
+//      equipamento fora do cadastro fica no celular, com aviso (fotosFora);
+//  P11 juiz 2: aprovada com foto de equipamento fora do cadastro: o celular guarda a foto, avisa, Baixar entrega e Apagar (com confirmação) tira.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { devices } = require('playwright');
@@ -30,14 +34,15 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), '--arquivo', arq], { stdio: 'pipe' });
   const LINHA = fs.readFileSync(arq, 'utf8');
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(LINHA); }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const R = receptorCad({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' }), S = { v6: false }, errC = [], externos = [], ctxs = [];
+  const R = receptorCad({ TOKEN: GRAVA, TOKEN_LEITURA: LE, PASTA_ID: 'x' }), S = { v6: false, perde: false }, errC = [], externos = [], ctxs = [];
   /* um celular: ADM (grava) ou técnico (só lê o Gestao/); S.v6 = o receptor responde como o v6 (sem Cadastro/) */
   const celular = async adm => {
     const ctx = await p.context().browser().newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }); ctxs.push(ctx);
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { if (r.request().url().startsWith(URL_RX)) return r.fallback(); externos.push(r.request().url()); return r.abort(); });
     await ctx.route(URL_RX + '*', async r => { const q = r.request(); let j;
       try { if (q.method() === 'GET') { j = R.get(); if (S.v6) { j = { ...j, v: 6 }; delete j.cadastro; } }
-        else { const o = JSON.parse(q.postData()); j = S.v6 && o.acao === 'cadEnviar' ? { ok: false, erro: 'ação desconhecida' } : R.post(o); } }
+        else { const o = JSON.parse(q.postData()); j = S.v6 && o.acao === 'cadEnviar' ? { ok: false, erro: 'ação desconhecida' } : R.post(o);
+          if (S.perde && o.nome === 'proposta.json') return r.abort('failed'); } }   /* S.perde: a proposta.json chega ao Drive e a resposta se perde */
       catch (e) { return r.abort('failed'); }
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
     await ctx.addInitScript(([u, adm]) => {
@@ -213,9 +218,103 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     assert.equal(RVn(await rasc(A)), 0, 'Desfazer tira o que voltou'); assert.equal(await A.locator('#cadRasc [data-voltou]').count(), 0, 'e o aviso sai');
     ok('P9 o passo 1 deixa ' + N3 + ' de fora (pai ' + Q + ' desativado); a plataforma fecha com confirmação; o mapa leva fora e o ADM recebe ' + N3 + ', o pino e a foto de volta no rascunho');
 
+    // P10 · juiz 2 (P3-1, P3-2, P2): a resposta da proposta.json se perde; a plataforma fecha com o N<k> de fora (pai desativado) e uma foto de equipamento
+    // fora do cadastro; o celular devolve o N<k> com pino e foto, avisa que o de cima saiu, o ADM escolhe outro e reenvia; a foto fora fica com aviso
+    const folhas = M4.arv.filter(a => ![pai, COD, COD2, Q].includes(a.c) && !M4.arv.some(b => b.p === a.c) && !/^LINHA$/.test(a.c)).map(a => a.c);
+    const Q2 = folhas[0]; assert.ok(Q2, 'uma folha no cadastro fictício');
+    /* dois códigos que o mapa do celular ainda tem e o cadastro não (saíram do cadastro depois do mapa): as fotos deles a plataforma não guarda */
+    const Q3 = 'EQX91', Q5 = 'EQX92';
+    await A.evaluate(m => VAC_LINHA_QR.aplicar(m), { ...M4, id: M4.id + 'x', arv: [...M4.arv, { c: Q3, n: 'Peça fictícia que saiu do cadastro', p: pai }, { c: Q5, n: 'Outra peça fictícia que saiu', p: pai }] });
+    await A.reload(); await abreCad(A);
+    const N5 = await filhoUI(A, Q2, 'Válvula fictícia reenviada'); await A.evaluate(p => window.VAC_CAD_RASC.pino(p, 44.5, 55.25), N5);
+    const F5 = await fotoUI(A, N5, '#0b7285'), F6 = await fotoUI(A, Q3, '#c2255c'), r5 = await rasc(A);
+    S.perde = true; await inicio(A); await A.locator('#cadEnviar:not([disabled])').waitFor(); await A.click('#cadEnviar');
+    assert.match(await envSt(A, /Não enviou|Enviado/), /^Não enviou, tente de novo/); S.perde = false;
+    assert.equal((await rasc(A)).id, r5.id, 'sem a resposta o rascunho não congela'); assert.equal((await enviadas(A)).length, 0);
+    assert.equal((await A.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.enviando')))).proposta, true, 'a proposta.json ficou sem resposta');
+    const dir5 = path.join(tmp, 'Cadastro5', r5.id); fs.mkdirSync(dir5, { recursive: true });
+    const nomes5 = R.pasta('Cadastro/' + r5.id).arquivos.filter(a => !a.lixo).map(a => a.nome); assert.ok(nomes5.includes('proposta.json'), 'mas a proposta chegou ao Drive');
+    for (const n of nomes5) fs.writeFileSync(path.join(dir5, n), R.bytes('Cadastro/' + r5.id + '/' + n));
+    f = await imp07();
+    await f.evaluate(async Q => { Cad.mod = 0; await Cad.ler(); return Cad.confirmar(Cad.ops(Q.map(q => ({ acao: 'inativação', tipo: 'equipamentos', codigo: q, mudancas: { ativo: { antes: true, depois: false } }, motivo: 'teste: sai do cadastro' }))), 'ok'); }, [Q2]);
+    await f.setInputFiles('#icPasta', path.join(tmp, 'Cadastro5')); await f.waitForSelector('#icOk');
+    { const k = 'linha-cadastro-proposta:' + r5.id; await f.locator(`[data-iccad="${k}"]`).waitFor(); await f.click(`[data-iccad="${k}"]`); await f.waitForSelector('#cp1Tab');
+      await f.click('#cp1Ok'); await f.waitForFunction(() => /Passo 1 gravado/.test(document.getElementById('cp1Res').innerText), null, { timeout: 30000 });
+      await f.locator('#coreModal.on').getByRole('button', { name: /^(×|Fechar)/ }).first().click(); await f.locator('#coreModal.on').waitFor({ state: 'detached' }); }
+    { const g = await linha(p); await propostas(p, g); const k = 'linha-cadastro-proposta:' + r5.id;
+      await g.waitForFunction(k => !!document.getElementById('cdLinhas') || !!document.querySelector(`[data-cdrev="${k}"]`), k, { timeout: 30000 });
+      if (await g.locator(`[data-cdrev="${k}"]`).count()) await g.click(`[data-cdrev="${k}"]`);
+      await g.waitForSelector('#cdFora1'); await g.check('#cdSemFora1'); await g.click('#cdAprovar'); await g.waitForFunction(() => /Gravado\./.test(document.getElementById('cdRes').innerText), null, { timeout: 60000 });
+      await g.click('#cdCaixa [data-cdfecha]'); await g.locator('#cdCaixa').waitFor({ state: 'detached' }); }
+    const M5 = await mapaNovo('2026-11-15T12:20:00Z'); 
+    assert.deepEqual(M5.fora[r5.id], [N5], 'fora leva o N<k>'); assert.deepEqual(M5.fotosFora[r5.id], [F6.nome], 'fotosFora leva só a foto do equipamento fora do cadastro');
+    await A.evaluate(m => VAC_LINHA_QR.aplicar(m), M5); assert.deepEqual((await A.evaluate(() => JSON.parse(localStorage.getItem('linha.mapa')))).fotosFora, { [r5.id]: [F6.nome] }, 'o celular guarda fotosFora');
+    await A.reload(); await abreCad(A);
+    const r6 = await rasc(A); assert.ok(r6 && r6.id !== r5.id, 'a proposta sem resposta virou enviada e o N<k> volta num rascunho novo');
+    assert.deepEqual(r6.mudancas.novos.map(v => [v.prov, v.pai]), [[N5, Q2]]); assert.deepEqual(r6.mudancas.posicoes, [{ eq: N5, para: { x: 44.5, y: 55.25 } }]);
+    assert.deepEqual(r6.mudancas.fotos.map(x => x.nome), [F5.nome], 'com a foto dele (a do ' + Q3 + ' não volta)');
+    assert.equal(await A.evaluate(() => localStorage.getItem('linha.cad.enviando')), null, 'o envio pendente sai'); assert.deepEqual(await enviadas(A), []);
+    let ch = await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves());
+    assert.deepEqual(ch.filter(k => k.startsWith(r5.id + '/')), [r5.id + '/' + F6.nome], 'a foto que a plataforma não guardou fica no celular'); assert.ok(ch.includes(r6.id + '/' + F5.nome));
+    await inicio(A);
+    assert.match(await A.locator(`#cadRasc [data-fotofora="${r5.id}"]`).innerText(), new RegExp('1 foto que a plataforma não guardou na proposta ' + r5.id + '[\\s\\S]*' + F6.nome.replace(/\./g, '\\.')));
+    assert.match(await A.locator('#cadRascLista').innerText(), new RegExp(N5 + ' · Válvula fictícia reenviada \\(abaixo de ' + Q2 + '\\) · o equipamento de cima não está mais no cadastro'));
+    await ficha(A, N5); await A.locator('#cadPaiFora').waitFor(); assert.match(await A.locator('#cadPaiFora').innerText(), new RegExp('O equipamento de cima \\(' + Q2 + '\\) não está mais no cadastro'));
+    const opc = await A.locator('#cadPaiP option').evaluateAll(o => o.map(x => x.value)); assert.ok(!opc.includes(Q2) && !opc.includes(N5) && opc.includes(pai), 'escolhe na árvore, sem o que saiu nem ele mesmo');
+    await A.selectOption('#cadPaiP', pai); await A.click('#cadPaiOk'); await A.locator('#cadPaiFora').waitFor({ state: 'detached' });
+    assert.deepEqual((await rasc(A)).mudancas.novos.map(v => [v.prov, v.pai]), [[N5, pai]], 'o ADM trocou o de cima sem Desfazer');
+    await inicio(A); assert.doesNotMatch(await A.locator('#cadRascLista').innerText(), /não está mais no cadastro/);
+    await A.locator('#cadEnviar:not([disabled])').waitFor(); await A.click('#cadEnviar'); assert.match(await envSt(A, /Enviado ao Drive|Não|não/), /^Enviado ao Drive: 1 foto/);
+    const dir6 = path.join(tmp, 'Cadastro6', r6.id); fs.mkdirSync(dir6, { recursive: true });
+    for (const n of R.pasta('Cadastro/' + r6.id).arquivos.filter(a => !a.lixo).map(a => a.nome)) fs.writeFileSync(path.join(dir6, n), R.bytes('Cadastro/' + r6.id + '/' + n));
+    f = await imp07(); await f.setInputFiles('#icPasta', path.join(tmp, 'Cadastro6')); await f.waitForSelector('#icOk');
+    const novos6 = await passo1UI(f, r6.id); assert.deepEqual(novos6.map(e => [e.pai, e.nome, e.propostaCel]), [[pai, 'Válvula fictícia reenviada', { id: r6.id, prov: N5 }]], 'o passo 1 da reenviada cria sob o de cima novo');
+    const c6 = await cadastro(p); assert.equal(c6.equipamentos.filter(e => e.nome === 'Válvula fictícia reenviada').length, 1, 'sem equipamento repetido'); const COD5 = novos6[0].codigo;
+    await passo2UI(r6.id, 1);
+    const IM6 = await arquivos(p); assert.equal(Object.values(IM6).filter(s => s === F5.sha256).length, 1, 'a foto do ' + N5 + ' entra uma vez: ' + Object.keys(IM6).join(' | '));
+    assert.ok(Object.keys(IM6).some(k => k.startsWith(COD5 + ' ') && IM6[k] === F5.sha256)); assert.ok(!Object.values(IM6).includes(F6.sha256), 'a do equipamento fora do cadastro não entra');
+    assert.equal((await baseLinha(p)).pontos.filter(q => q.ativo !== false && (q.equipamentos || []).map(String).includes(COD5)).length, 1, 'um pino só');
+    ok('P10 resposta perdida e fechada com ' + N5 + ' de fora: o celular devolve ' + N5 + ' com pino e foto, avisa que ' + Q2 + ' saiu; o ADM escolhe ' + pai + ' e reenvia; passo 1 e 2 sem repetir; a foto do ' + Q3 + ' fica no celular com aviso');
+
+    // P11 · juiz 2 (P2): proposta aprovada com uma foto de equipamento fora do cadastro (só o mapa do celular ainda tem o código): o celular guarda, avisa, Baixar entrega e Apagar (com confirmação) tira
+    const M6 = await mapaNovo('2026-11-15T12:22:00Z'); assert.ok(M6.aprovadas.includes(r6.id)); assert.ok(!(M6.fotosFora || {})[r6.id], 'a reenviada não tem foto de fora');
+    await A.evaluate(m => VAC_LINHA_QR.aplicar(m), { ...M6, arv: [...M6.arv, { c: Q5, n: 'Outra peça fictícia que saiu', p: pai }] }); await A.reload(); await abreCad(A);
+    await A.waitForFunction(id => !JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').some(x => x.id === id), r6.id);
+    assert.ok((await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves())).includes(r5.id + '/' + F6.nome), 'a foto fora da outra proposta continua');
+    const F7 = await fotoUI(A, Q5, '#5f3dc4'), r7 = await rasc(A); await inicio(A); await A.locator('#cadEnviar:not([disabled])').waitFor(); await A.click('#cadEnviar');
+    assert.match(await envSt(A, /Enviado ao Drive|Não|não/), /^Enviado ao Drive: 1 foto/);
+    const dir7 = path.join(tmp, 'Cadastro7', r7.id); fs.mkdirSync(dir7, { recursive: true });
+    for (const n of R.pasta('Cadastro/' + r7.id).arquivos.filter(a => !a.lixo).map(a => a.nome)) fs.writeFileSync(path.join(dir7, n), R.bytes('Cadastro/' + r7.id + '/' + n));
+    f = await imp07(); await f.setInputFiles('#icPasta', path.join(tmp, 'Cadastro7')); await f.waitForSelector('#icOk');
+    { const k = 'linha-cadastro-proposta:' + r7.id; await f.locator(`[data-iccad="${k}"]`).waitFor(); await f.click(`[data-iccad="${k}"]`); await f.waitForSelector('#cp1Tab');
+      await f.click('#cp1Ok'); await f.waitForFunction(() => /Passo 1 gravado/.test(document.getElementById('cp1Res').innerText), null, { timeout: 30000 });
+      await f.locator('#coreModal.on').getByRole('button', { name: /^(×|Fechar)/ }).first().click(); await f.locator('#coreModal.on').waitFor({ state: 'detached' }); }
+    { const g = await linha(p); await cadNaLinha(g, r7.id, 0); await propostas(p, g); const k = 'linha-cadastro-proposta:' + r7.id;
+      await g.waitForFunction(k => !!document.getElementById('cdLinhas') || !!document.querySelector(`[data-cdrev="${k}"]`), k, { timeout: 30000 });
+      if (await g.locator(`[data-cdrev="${k}"]`).count()) await g.click(`[data-cdrev="${k}"]`);
+      await g.waitForSelector('#cdLinhas'); assert.match(await g.locator('#cdLinhas').innerText(), new RegExp(F7.nome.replace(/\./g, '\\.'))); await g.click('#cdAprovar');
+      await g.waitForFunction(() => /Gravado\./.test(document.getElementById('cdRes').innerText), null, { timeout: 60000 });
+      assert.match(await g.locator('#cdLinhas').innerText(), /equipamento fora do cadastro/);
+      await g.click('#cdCaixa [data-cdfecha]'); await g.locator('#cdCaixa').waitFor({ state: 'detached' }); }
+    const M7 = await mapaNovo('2026-11-15T12:25:00Z'); assert.ok(M7.aprovadas.includes(r7.id)); assert.deepEqual(M7.fotosFora[r7.id], [F7.nome]);
+    await A.evaluate(m => VAC_LINHA_QR.aplicar(m), M7); await A.reload(); await abreCad(A);
+    await A.waitForFunction(id => !JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').some(x => x.id === id), r7.id);
+    ch = await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves()); assert.ok(ch.includes(r7.id + '/' + F7.nome), 'aprovada: a foto fora do cadastro fica no celular');
+    await inicio(A); const av = A.locator(`#cadRasc [data-fotofora="${r7.id}"]`); assert.match(await av.innerText(), new RegExp(F7.nome.replace(/\./g, '\\.')));
+    await av.locator('[data-ffbaixa]').click(); await A.waitForFunction(n => (window.__share.at(-1) || []).some(x => x.nome === n), F7.nome);
+    const sh7 = (await A.evaluate(() => window.__share)).at(-1); assert.deepEqual(sh7.map(x => x.nome), [F7.nome]); assert.equal(sha(Buffer.from(sh7[0].b64, 'base64')), F7.sha256, 'Baixar entrega a foto');
+    let perg = ''; A.removeAllListeners('dialog'); A.once('dialog', d => { perg = d.message(); d.dismiss(); });
+    await A.locator(`#cadRasc [data-fotofora="${r7.id}"] [data-ffapaga]`).click(); await A.waitForTimeout(200);
+    assert.match(perg, /Apagar deste celular as fotos que a plataforma não guardou/); assert.ok((await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves())).includes(r7.id + '/' + F7.nome), 'sem confirmar, nada sai');
+    A.on('dialog', d => d.accept()); await A.locator(`#cadRasc [data-fotofora="${r7.id}"] [data-ffapaga]`).click();
+    await A.locator(`#cadRasc [data-fotofora="${r7.id}"]`).waitFor({ state: 'detached' });
+    assert.ok(!(await A.evaluate(() => window.VAC_CAD_RASC.idb.chaves())).some(k => k.startsWith(r7.id + '/')), 'confirmado, a foto sai');
+    assert.equal(await A.locator(`#cadRasc [data-fotofora="${r5.id}"]`).count(), 1, 'o aviso da outra proposta fica');
+    ok('P11 aprovada com foto de ' + Q5 + ' (fora do cadastro): o celular guarda ' + F7.nome + ' com aviso; Baixar entrega; Apagar pede confirmação e tira');
+
     assert.deepEqual(errC, [], 'sem erro de JavaScript nos celulares: ' + errC.join(' | '));
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
   } finally { for (const c of ctxs) await c.close().catch(() => {}); srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   assert.deepEqual(erros, [], 'sem erro de JavaScript na plataforma: ' + erros.join(' | '));
   console.log('ok cad-ponta-a-ponta');
-}).catch(e => { console.error(e.message ? e.message.slice(0, 5000) : e); process.exit(1); });
+}).catch(e => { console.error(e.message ? e.message.slice(0, 5000) : e); if (process.env.DBG) console.error(e.stack); process.exit(1); });
