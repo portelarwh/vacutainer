@@ -124,11 +124,19 @@ const PREP = () => {
   await p.click('#rRel'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !!document.querySelector('.modal.on, .rep, #repModal, [id^="rep"]')), 'relatório da reunião (PDF, Outlook, texto) abre a prévia');
   await p.keyboard.press('Escape');
-  // PAR-DIA-ATE (24/12/2026): o dia em que o Paradas gerou o resumo (eventosCobertura.ate) sai como parcial, com a hora do resumo; o dia anterior, completo
-  const parc = await p.evaluate(d => { const ex = MOD.data.paradas.ex, c0 = ex.eventosCobertura, g0 = ex.geradoEm; ex.eventosCobertura = { de: addDays(d, -30), ate: d }; ex.geradoEm = d + 'T09:30:00';
-    const ler = dia => { Reu.dia = dia; Reu.rec = 'dia'; App.show('reuniao'); const k = [...document.querySelectorAll('.reu-k .kpi')].find(x => /Paradas/.test(x.querySelector('.l').textContent)); return { t: k && k.innerText, warn: !!k && k.classList.contains('warn'), v: k && k.querySelector('.v').textContent }; };
-    const r = { ate: ler(d), antes: ler(addDays(d, -1)) }; ex.eventosCobertura = c0; ex.geradoEm = g0; Reu.dia = d; App.show('reuniao'); return r; }, D);
-  ok(/parcial/i.test(parc.ate.t) && /09:30/.test(parc.ate.t) && parc.ate.warn && /min$/.test(parc.ate.v) && !/parcial/i.test(parc.antes.t), `PAR-DIA-ATE: o dia do resumo do Paradas aparece como parcial, com a hora (${JSON.stringify(parc)})`);
+  // PAR-DIA-ATE (24/12/2026, r2): parcial só se o resumo do Paradas foi gerado antes do fim do que se consulta (último turno do dia, que pode
+  // passar da meia-noite, ou o turno do recorte); de outro dia, com data e hora; sem geradoEm, "sem a hora do resumo". Turnos T1 06–14, T2 14–22, T3 22–06.
+  const parc = await p.evaluate(d => { const ex = MOD.data.paradas.ex, c0 = ex.eventosCobertura, g0 = ex.geradoEm, t0 = vacTurnosEm, r0 = Reu.rec; ex.eventosCobertura = { de: addDays(d, -30), ate: d };
+    vacTurnosEm = () => [{ codigo: 'T1', inicio: '06:00', fim: '14:00' }, { codigo: 'T2', inicio: '14:00', fim: '22:00' }, { codigo: 'T3', inicio: '22:00', fim: '06:00' }];
+    const ler = (g, rec = 'dia') => { ex.geradoEm = g; Reu.dia = d; Reu.rec = rec; App.show('reuniao'); const k = [...document.querySelectorAll('.reu-k .kpi')].find(x => /Paradas/.test(x.querySelector('.l').textContent)); return (k ? k.querySelector('.s').textContent : '?') + (k && k.classList.contains('warn') ? ' [warn]' : ''); };
+    const r = { emCurso: ler(d + 'T09:30:00'), t3: ler(addDays(d, 1) + 'T00:30:00'), manha: ler(addDays(d, 1) + 'T08:00:00'), tres: ler(addDays(d, 3) + 'T10:00:00'), t1: ler(d + 'T15:00:00', 'T1'), t2: ler(d + 'T15:00:00', 'T2'), sem: ler(undefined), ruim: ler('ontem') };
+    ex.eventosCobertura = c0; ex.geradoEm = g0; vacTurnosEm = t0; Reu.dia = d; Reu.rec = r0; App.show('reuniao'); return r; }, D);
+  const dm1 = (() => { const x = new Date(D + 'T12:00:00'); x.setDate(x.getDate() + 1); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0'); })();
+  ok(/parcial: resumo do Paradas das 09:30/.test(parc.emCurso) && /\[warn\]/.test(parc.emCurso), `PAR-DIA-ATE: dia em curso é parcial, com a hora (${parc.emCurso})`);
+  ok(new RegExp('parcial: resumo do Paradas de ' + dm1 + ' 00:30').test(parc.t3), `PAR-DIA-ATE: 00:30 do dia seguinte, com o T3 em curso, é parcial, com data e hora (${parc.t3})`);
+  ok(!/parcial|sem a hora/.test(parc.manha) && !/parcial|sem a hora/.test(parc.tres), `PAR-DIA-ATE: na manhã seguinte e 3 dias depois o dia está completo (${parc.manha} | ${parc.tres})`);
+  ok(!/parcial/.test(parc.t1) && /parcial: resumo do Paradas das 15:00/.test(parc.t2), `PAR-DIA-ATE: recorte T1 já encerrado está completo; T2 em curso, parcial (${parc.t1} | ${parc.t2})`);
+  ok(/sem a hora do resumo/.test(parc.sem) && /sem a hora do resumo/.test(parc.ruim) && !/parcial/.test(parc.sem + parc.ruim), `PAR-DIA-ATE: sem geradoEm válido, "sem a hora do resumo", sem dizer parcial (${parc.sem} | ${parc.ruim})`);
   // 390 px
   const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await c2.newPage(); q.on('pageerror', e => pe.push(e.message)); await q.goto(PG + 'Portal.html'); await q.waitForTimeout(800); await q.evaluate(PREP); await q.waitForTimeout(300); await q.evaluate(USR);
   for (const t of ['fila', 'reuniao']) { await q.evaluate(t => App.show(t), t); await q.waitForTimeout(200); const sw = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(sw <= 1, `${t} a 390 px sem rolagem horizontal (${sw}px)`); await q.screenshot({ path: SAI + t + '-390.png', fullPage: true }); }

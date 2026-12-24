@@ -11014,12 +11014,21 @@ function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;
   const cb=p.eventosCobertura&amp;&amp;p.eventosCobertura.de?p.eventosCobertura:null,fora=cb?(dia<cb.de||dia>cb.ate):dia<addDays(h,-90);
   par=fora?{min:null,n:null,semCod:0,top:[],fora:true,motivo:cb?(cb.cortado&amp;&amp;dia<cb.de?`o Paradas publicou só os últimos eventos (a partir de ${fmtD(cb.de)})`:dia>cb.ate?`o Paradas tem eventos só até ${fmtD(cb.ate)}`:`o Paradas publica de ${fmtD(cb.de)} a ${fmtD(cb.ate)}`):'fora dos 90 dias publicados'}
    :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false,
-    /* PAR-DIA-ATE (24/12/2026): o dia "ate" é o dia em que o Paradas gerou o resumo; o que foi lançado nele depois disso não está aqui */
-    parcial:!!(cb&amp;&amp;dia===cb.ate)?(p.geradoEm&amp;&amp;!isNaN(new Date(p.geradoEm))?'parcial: resumo do Paradas das '+fmtDT(p.geradoEm).slice(11):'parcial: resumo do Paradas gerado neste dia'):''}}
+    parcial:reuParcial(p,dia,tu,cb)}}
  const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,venc:(g.vencendo||[]).filter(v=>v.dias!=null&amp;&amp;v.dias<=7).length}:null;
  const mes=dia.slice(0,7);let ws=null;if(w&amp;&amp;Array.isArray(w.porMes)){const x=w.porMes.find(y=>y.per===mes),mt=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',mes):null;ws={mes,liq:x?(x.muv!=null?x.muv:x.liquido):null,muv:!!(x&amp;&amp;x.muv!=null),meta:x&amp;&amp;x.meta!=null?x.meta:mt?mt.valor:null,pond:!!(mt&amp;&amp;mt.ponderada)}}
  let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>filaConta(a)&amp;&amp;a.prazo===h).length,abertas:A.length}}
  return{oee,par,gel,ws,ac,iex:i}}
+/* PAR-DIA-ATE (24/12/2026, r2): os números do dia ou do turno são parciais quando o resumo do Paradas (geradoEm, hora local) foi gerado antes
+   do fim do que se consulta: o fim do último turno do dia (pode passar da meia-noite) ou o do turno do recorte, pelos turnos vigentes na data;
+   sem turno cadastrado, 24:00. Resumo de outro dia sai com data e hora. Sem geradoEm válido não se sabe: "sem a hora do resumo", no último dia publicado. */
+function reuFimMin(dia,tu){const m=x=>{const q=/^(\d{1,2}):(\d{2})/.exec(String(x||''));return q?+q[1]*60+ +q[2]:null};let T=[],fim=null;try{T=typeof vacTurnosEm==='function'?vacTurnosEm(dia)||[]:[]}catch(e){}
+ for(const t of T){if(t.naoProdutivo||(tu&amp;&amp;String(t.codigo)!==String(tu)))continue;const a=m(t.inicio),f0=m(t.fim);if(a==null||f0==null)continue;const f=f0>a?f0:f0+1440;if(fim==null||f>fim)fim=f}
+ return fim==null?1440:fim}
+function reuParcial(p,dia,tu,cb){const g=p&amp;&amp;p.geradoEm?new Date(p.geradoEm):null;if(!g||isNaN(g))return cb&amp;&amp;dia===cb.ate?'sem a hora do resumo do Paradas':'';
+ const[y,mo,d]=dia.split('-').map(Number);if(g>=new Date(y,mo-1,d,0,reuFimMin(dia,tu)))return'';
+ const z=n=>String(n).padStart(2,'0'),dg=g.getFullYear()+'-'+z(g.getMonth()+1)+'-'+z(g.getDate()),h=z(g.getHours())+':'+z(g.getMinutes());
+ return'parcial: resumo do Paradas '+(dg===dia?'das '+h:'de '+z(g.getDate())+'/'+z(g.getMonth()+1)+' '+h)}
 const reuChave=(dia,rec)=>dia+'|'+rec;
 /* Pauta automática (homologação 10/11/2026): cada item da pauta tem várias ações (o quê, responsável, prazo), gravadas na reunião (portal-base.json).
    O Portal publica exports.acoesReuniao; Iniciativas cria as ações ao abrir (id AC-R-<id>, sem duplicar) e a reunião mostra a situação lida do exports de Iniciativas. */
@@ -73629,14 +73638,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "0f4a28a4bf1ca27da23812439a53f1b9f11538edad2b41d4e6decee8aa55d6c7",
-      "bytes": 1840686
+      "sha256": "6adb37109b6bc9444f77dfe89e093e923a6891cb0258ae40a38eb7a0e6421a92",
+      "bytes": 1841779
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "89e8dcc8fcd7d8c55460ee1c17751369a0f9e2acec9bda0d813e5dcc5686218e",
+  "enginesSha256": "dd8ebe397b48e8a92717c2d8873ec6770c8b155d09ca4bba47d05f4eb587dcb0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
