@@ -1718,7 +1718,11 @@ async function vacLerFirme(ler){for(let i=0;;i++){try{return await ler()}catch(e
    adota a base), vacEspera recusa edição: ela sairia da tela ou iria para a pasta errada. */
 function vacUmaVez(){let atual=null;const F=async(dir,modo,fn)=>{while(atual){const a=atual;let igual=a.modo===modo;if(igual&amp;&amp;a.dir!==dir)try{igual=await a.dir.isSameEntry(dir)}catch(e){igual=false}if(igual)return a.p;await a.p.catch(()=>{})}
   const a=atual={dir,modo};a.p=Promise.resolve().then(fn).finally(()=>{if(atual===a)atual=null});return a.p};F.ativa=()=>!!atual;return F}
-const vacEspera=(()=>{let E=null,t=0,n=0,indo=null;const conecta=vacUmaVez();
+const vacEspera=(()=>{let E=null,t=0,n=0,indo=null,livre=0;const uma=vacUmaVez();
+ /* PENDENTE-FANTASMA (24/12/2026): a pasta não abriu porque outra aba desta página tem alteração por gravar. Quando ela grava ou fecha, esta conecta sozinha e leva o que a outra
+    deixou; antes ficava sem a pasta até o F5. Com formulário aberto, espera. Teste pendente-fantasma */
+ const aguarda=dir=>{clearInterval(livre);livre=setInterval(()=>{if(uma.ativa()||vacFila(PAGE.id).outraComPendencia()||vacPagina.formularioAberto())return;clearInterval(livre);vacPagina.conectar(dir).catch(e=>console.warn('vacEspera',e))},3000)};
+ const conecta=(dir,modo,fn)=>{clearInterval(livre);return uma(dir,modo,fn).catch(e=>{if(e&amp;&amp;e.name==='VacAbaBloqueada')aguarda(dir);throw e})};conecta.ativa=uma.ativa;
  const presa=()=>/Base de versão anterior|versão mais nova da página/i.test(E.motivo);   /* não é recusa passageira: o arquivo é de outra versão */
  const nome=()=>({gel:'da Gestão de Gel',perdas:'do Waste',portal:'da Administração'})[PAGE.id]||'';
  const motivo=e=>e&amp;&amp;e.name==='NotReadableError'?'o arquivo está sendo usado ou mudou durante a leitura':e&amp;&amp;e.name==='NotAllowedError'?'o navegador não deu permissão para ler':String(e&amp;&amp;(e.message||e.name)||e);
@@ -1770,7 +1774,8 @@ const vacFila = (() => {
        presas = abas com a trava e com o sinal, mesmo velho: a que fechou ou recebeu F5 apaga o sinal ao sair, e a trava dela pode demorar um instante para soltar.
        Navegador sem Web Locks: null, vale só o sinal, como antes. Teste fila-aba-viva */
     try { navigator.locks.request(chaveLS, () => new Promise(() => { })).catch(() => { }); } catch (e) { }
-    F.presas = async () => { try { const L = (await navigator.locks.query()).held.map(x => x.name), p = 'vac.aba.' + pagina + '.'; return new Set(L.filter(n => n.includes(p)).map(n => n.slice(n.indexOf(p) + p.length)).filter(x => x !== aba &amp;&amp; localStorage.getItem(p + x) != null)); } catch (e) { return null; } };
+    /* prazo de 1,5 s: navegador que não responde não segura a abertura; vencido, vale o sinal */
+    F.presas = async () => { try { const L = (await Promise.race([navigator.locks.query(), dorme(1500).then(() => { throw new Error('sem resposta'); })])).held.map(x => x.name), p = 'vac.aba.' + pagina + '.'; return new Set(L.filter(n => n.includes(p)).map(n => n.slice(n.indexOf(p) + p.length)).filter(x => x !== aba &amp;&amp; localStorage.getItem(p + x) != null)); } catch (e) { return null; } };
     let presas = null; setInterval(() => F.presas().then(x => { presas = x; }), 5000);   /* as da última leitura da fila (minhas) ou dos últimos 5 s; reservas(), chamada logo depois, e vivas() usam as mesmas */
     const serie = fn => (F._p = F._p.then(fn, fn));          /* uma operação de cada vez, na ordem pedida */
     const falhou = e => { F.erro = 'alterações pendentes não estão protegidas neste navegador (' + ((e &amp;&amp; (e.name || e.message)) || e) + ')'; console.warn('[vacFila]', pagina, e); return null; };
@@ -3802,16 +3807,18 @@ window.vacPagina = (() => {
   /* LINK-NA-PARTIDA (24/12/2026): o endereço muda na hora, mas o aviso (hashchange) chega depois. Se a casca posiciona o módulo nesse meio, a aba troca o endereço
      (ex.: #cadastros) e o link pedido no módulo se perdia. Endereço ainda não lido volta antes de o módulo ler; o que a própria casca pôs não conta, e a aba nova pedida nela
      (clique da pessoa depois do link) vence: só vale quando a casca posiciona pela 1ª vez, repete a mesma aba ou acompanha a do módulo. Teste casca-link-na-partida */
-  let trocou = '', daCasca = '', pedida = '', venceu = '', venceuT = 0;   /* venceu: link ainda não lido quando a pessoa clicou na casca. O endereço sai na hora (Gel e Waste ouvem o hashchange antes deste bloco e leem location.hash) e o aviso atrasado não chega aos que ouvem depois (Paradas, Produção), que abririam o link por cima do clique. Vale 1 s */
+  let trocou = '', daCasca = '', pedida = '', venceu = '', venceuT = 0, lido = location.hash;   /* lido: endereço que o módulo já conhece (aviso entregue ou posto por ele mesmo); só o ainda não lido é descartado */
+  for (const k of ['pushState', 'replaceState']) { const o = history[k]; history[k] = function (...a) { const r = o.apply(this, a); lido = location.hash; return r; }; }
+    /* venceu: link ainda não lido quando a pessoa clicou na casca. O endereço sai na hora (Gel e Waste ouvem o hashchange antes deste bloco e leem location.hash) e o aviso atrasado não chega aos que ouvem depois (Paradas, Produção), que abririam o link por cima do clique. Vale 1 s */
   window.addEventListener('hashchange', e => {
-    const era = trocou, h = '#' + String(e.newURL || '').split('#').slice(1).join('#'), perdeu = venceu; trocou = ''; venceu = '';
+    const era = trocou, h = '#' + String(e.newURL || '').split('#').slice(1).join('#'), perdeu = venceu; trocou = ''; venceu = ''; lido = location.hash;
     if (perdeu &amp;&amp; h === perdeu &amp;&amp; performance.now() - venceuT < 1000) { e.stopImmediatePropagation(); return; }
     if (era &amp;&amp; h === era &amp;&amp; location.hash !== era) history.replaceState(history.state, '', era);
   }, true);
   function irAgora(aba, hash, contexto, repetido, religou) {
     const antes = location.hash, nova = !!hash || !!aba &amp;&amp; !!pedida &amp;&amp; aba !== pedida &amp;&amp; aba !== abaAtual();
     if (nova) trocou = '';
-    if (nova &amp;&amp; !hash &amp;&amp; antes &amp;&amp; antes !== daCasca) { venceu = antes; venceuT = performance.now(); history.replaceState(history.state, '', location.href.split('#')[0]); }
+    if (nova &amp;&amp; !hash &amp;&amp; antes &amp;&amp; antes !== daCasca &amp;&amp; antes !== lido) { venceu = antes; venceuT = performance.now(); history.replaceState(history.state, '', location.href.split('#')[0]); }
     if (aba) pedida = aba;
     try { return irJa(aba, hash, contexto, repetido, religou); }
     finally { if (location.hash !== antes) { if (!nova &amp;&amp; antes &amp;&amp; antes !== daCasca) trocou = antes; daCasca = location.hash; } }
@@ -8523,7 +8530,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
  ui:{sec:'inicio',q:'',sit:'ativos',imp:null,aud:{t:'',q:''}},
  async init(){try{const c=await Store.idb.get('cad');if(c&amp;&amp;!cadValida(c).length){this.base=cadFix(c);this.fonte='copia'}this.fq=vacFila('portal-cad');
-   await this.recolher();
+   await this.recolher(2000);
    /* CAD-QUEDA-20S: o navegador caiu e reabriu antes de a aba antiga deixar de contar como aberta (20 s): recolhe de novo depois disso, uma vez. A de aba aberta continua com ela */
    if(this.fq.vivas().length)setTimeout(()=>this.colher(),21000);this.vigiaAbas()}catch(e){console.warn('cadFila',e)}
   if(this.fila.length)this.status='pendente';this.recompute()},
@@ -8535,10 +8542,13 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const olha=()=>olhando||(olhando=(async()=>{const presas=await this.fq.presas();if(!presas)return;for(const id of[...presas,...this.fq.vivas().map(v=>v.id)])if(id!==this.fq.aba)viu.add(id);if(!viu.size)return;
    const vivas=new Set(this.fq.vivas().map(v=>v.id)),foi=[...viu].filter(id=>!vivas.has(id)&amp;&amp;!presas.has(id));if(!foi.length)return;foi.forEach(id=>viu.delete(id));await this.colher();if(this.fq.erro)foi.forEach(id=>viu.add(id))})().catch(e=>console.warn('cadFila',e)).finally(()=>{olhando=null}));
   window.addEventListener('storage',e=>{if(!e.key||!e.key.startsWith(P))return;const id=e.key.slice(P.length);if(id===this.fq.aba)return;viu.add(id);if(e.newValue==null)setTimeout(olha,300)});olha();setInterval(olha,5000)},
- /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram. Uma aba por vez, nunca no meio de uma gravação; o que entrou é guardado de novo como desta aba */
- async recolher(){const f=async()=>{const solto=async()=>{while(this.gravando)await sleep(200)};await solto();
-   const m=(await this.fq.minhas(true))||[];await solto();const R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
-   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};return navigator.locks?navigator.locks.request('vac-fila-recolhe|portal-cad',f):f()},
+ /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram. Uma aba por vez, nunca no meio de uma gravação; o que entrou é guardado de novo como desta aba.
+    A gravação em curso é esperada fora da trava, para não segurar quem abre. prazo (na abertura): a trava ocupada por outra aba não para a página; tenta de novo em 5 s */
+ async recolher(prazo){const f=async()=>{if(this.gravando)return null;const g=this._ngrav;
+   const m=(await this.fq.minhas(true))||[];if(this.gravando||g!==this._ngrav)return null;/* gravou enquanto lia: lê de novo */const R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
+   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};
+  for(;;){while(this.gravando)await sleep(200);let r;try{r=await(navigator.locks?navigator.locks.request('vac-fila-recolhe|portal-cad',prazo?{signal:AbortSignal.timeout(prazo)}:{},f):f())}catch(e){if(!prazo||!e||e.name!=='TimeoutError'&amp;&amp;e.name!=='AbortError')throw e;setTimeout(()=>this.colher(),5000);return 0}
+   if(r!==null)return r}},
  recompute(){let d=this.base?clone(this.base):null;
   for(const o of this.fila){o._erro=null;if(o.acao==='carga'){if(!d)d=cadFix(clone(o.doc));else o._erro='já existe um cadastro';continue}if(!d){o._erro='o cadastro não existe';continue}const r=aplicarOp(d,o,null);if(!r.ok)o._erro=r.motivo}
   this.D=d;this._probD=null},
@@ -8640,7 +8650,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(Store.mode==='teste')return this.gravarTeste();
   if(Store.mode!=='pasta'||!Store.dir||Store.troca){this.status='pendente';this.render();return}
   if(this.status==='conflito')return;
-  this.gravando=true;this.denovo=false;this.falhou=false;this.status='gravando';renderTop();let reapl=false;
+  this.gravando=true;this._ngrav=(this._ngrav||0)+1;this.denovo=false;this.falhou=false;this.status='gravando';renderTop();let reapl=false;
   /* CAD-FILA-PASTA: a gravação é toda na pasta em que começou; se a Administração mudou de pasta no meio, para, e a alteração segue pendente com a pasta dela */
   const dir=Store.dir,mudou=()=>Store.dir!==dir;
   const lerCad=async()=>{if(!(await (await dir.getFileHandle(CAD_FILE)).getFile()).size)throw vacBaseVazia(CAD_FILE)};
@@ -73828,70 +73838,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.30",
-      "sha256": "e40e3161d0867d526c23b05a07c367fda41e818503d897c457121b98b335c119",
-      "bytes": 2881097
+      "sha256": "bc7b9cb37425d12fcdf3c3f2ce186cd6f5814e77ddaa1c6ea8920dd94c4e34ea",
+      "bytes": 2882344
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "fd77eccaea6ad98a499439f64761a2ca68b2c612ad93b9bfd38d7bbd65438d24",
-      "bytes": 1275391
+      "sha256": "8653de84406825637f6795d5d02a10f5c17861e98fe93856c85ce9bb9840e813",
+      "bytes": 1276638
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "3744adae88665138f6d5b1bfda8b474780d280f027a93e7e4dd1e63dbb1fc352",
-      "bytes": 1872083
+      "sha256": "d55f7b25adb88c15529ae406ef89815257215a8642af43ca6596097d09419603",
+      "bytes": 1873330
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.12",
-      "sha256": "aa440b6e3a170ccabdaca5d590461836351f446f1f051152308a3f9ab910146f",
-      "bytes": 1098268
+      "sha256": "efc74fa1b44ae459b708d389820029304c6ad8f7b24e88bcc5f83fbd086d9664",
+      "bytes": 1099515
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.10",
-      "sha256": "108ef6f1d296d3f01e62b178ef8ce416991e1c4e72ac03240ccfca6d9bee8aeb",
-      "bytes": 1007897
+      "sha256": "8aa992ca464ae0cec25caa3db7302f7c1dee6ee07e5820f555d983acb2f09580",
+      "bytes": 1009144
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.9",
-      "sha256": "67c0bcfeb32aff6d37e7bf7e3f59ca6a65166c12100cf5aa65ef2ffd2fa78b1f",
-      "bytes": 965813
+      "sha256": "eb6ac9af17d70d2158b47a1ef8c128c2640a69b1ea870c6c3780559b8ab014ad",
+      "bytes": 967060
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.1",
-      "sha256": "7af440be4bf641807e8b44c37a266f0c0a3fea69cddf90b691f52c8397c76afc",
-      "bytes": 1755909
+      "sha256": "89d33db0d8c1514bd5ad98735a58d849616683b79738398d18e11fc800ad46b6",
+      "bytes": 1757156
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "6a04f7f92830bb50dbd4792498c2ed9fd9bf3f495d05817b0194d0f3285dcb4d",
-      "bytes": 802336
+      "sha256": "4af35ceb4250acb4e793c43134b5c7c6d7e7d1237fad7823a4cb9bef306fef06",
+      "bytes": 803583
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "e3e7c1404b8665cd24b794984e42f8461ad69eaa8cd6b1b2b848b26d0500db09",
-      "bytes": 1853764
+      "sha256": "a8e41f3d89a572ecae27a17a883de21134dabbdf73e86d8b5fa6c563bc02a13d",
+      "bytes": 1855526
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "37a7eb8b1804fd120c8752692e8967459e80c3f098a89ae27a0b03d014807d24",
+  "enginesSha256": "04d0afae3fd71f00e6fd993b7bff5e5c6803e732f74e37ba0339746e7c5b19e1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -74791,9 +74801,9 @@ function App() {
      muda, a de antes (abaVelha) não conta até o módulo confirmar a nova; qualquer outra aba é troca feita por ele e é seguida */
   useEffect(() => { const a = abaDe.current; abaDe.current = { p: route.page, t: route.tab, c: currentTab }; setAbaSeguida(null);
     if (a.p === route.page &amp;&amp; a.t === route.tab &amp;&amp; abaSinc.current) abaVelha.current = a.c; else { abaSinc.current = false; abaVelha.current = null; } }, [route.page, route.tab, currentTab]);
-  /* CASCA-ABA-PRESA (24/12/2026): o módulo trocou de aba por dentro logo depois do clique na casca, antes de ter informado a aba do clique. A casca pergunta a ele uma vez:
-     se já ficou na aba pedida (rumo.posta) e está em outra, a troca foi dele. Teste casca-aba-presa */
-  useEffect(() => { if (!current || embedded || current.id === "portal" || !currentTab) return; const id = current.id, t = setTimeout(() => { const a = abaAgora(id, ""); if (!a || a === currentTab || rumo.current.posta[id] !== currentTab || !statuses[id]?.tabs?.some((x) => x.id === a)) return; abaSinc.current = true; abaVelha.current = null; setAbaSeguida(a); }, 700); return () => clearTimeout(t); }, [route, currentTab]);
+  /* CASCA-ABA-PRESA (24/12/2026): o módulo trocou de aba por dentro logo depois do clique na casca, antes de ter informado a aba do clique (informa a cada 1,8 s).
+     A casca pergunta a ele a cada 200 ms, por 2 s: se já ficou na aba pedida (rumo.posta) e está em outra, a troca foi dele. Teste casca-aba-presa */
+  useEffect(() => { if (!current || embedded || current.id === "portal" || !currentTab) return; const id = current.id; let n = 0; const t = setInterval(() => { if (++n >= 10) clearInterval(t); const a = abaAgora(id, ""); if (!a || a === currentTab || rumo.current.posta[id] !== currentTab || !statuses[id]?.tabs?.some((x) => x.id === a)) return; clearInterval(t); abaSinc.current = true; abaVelha.current = null; setAbaSeguida(a); }, 200); return () => clearInterval(t); }, [route, currentTab]);
   useEffect(() => { if (abaMod &amp;&amp; abaMod === currentTab) abaSinc.current = true; if (abaMod &amp;&amp; abaMod !== abaVelha.current) abaVelha.current = null; setAbaSeguida(abaSinc.current &amp;&amp; abaMod &amp;&amp; abaMod !== abaVelha.current &amp;&amp; abaMod !== currentTab &amp;&amp; statuses[current.id].tabs?.some((t) => t.id === abaMod) ? abaMod : null); }, [abaMod, currentTab]);   /* NAV-ABA-MESMA: vale também a aba que o perfil não mostra na faixa (nenhuma fica destacada e a de antes volta a funcionar no clique) */   /* chegou na aba pedida: o destaque volta a ser o da casca. NAV-03: a subida até as abas no atalho interno do módulo vem do scrollTo(0, 0) do próprio módulo (comum/interface), não deste efeito: a aba informada pelo módulo chega com atraso e confundiria atraso com troca */
   /* NAV-04 (consultoria QA r3, 21/12/2026) · o endereço acompanha a aba que o módulo abriu sozinho (Explorar dados, atalhos), sem entrada nova
      no histórico: recarregar, Voltar a esta entrada ou copiar o link abre a aba que estava na tela. A rota da casca não muda (o módulo não

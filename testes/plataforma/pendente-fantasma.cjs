@@ -13,20 +13,26 @@ const pend = () => PAGE.id === 'portal' ? Store.pending : ST.pending, grava = ()
   for (const [mod, tit, arq] of MOD) { if (so && so !== mod) continue;
     const caso = async (n, f) => { try { await f(); console.log('ok ' + mod + ': ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + mod + ': ' + n + ': ' + e.message.slice(0, 400).replace(/\s+/g, ' ')); } };
     /* cada caso com pasta, navegador e abas novos: um não herda o bloqueio do outro */
-    for (const cena of ['frente', 'fundo', 'fecha']) await duas(mod, tit, async (A, B) => {
+    for (const cena of ['frente', 'fundo', 'fecha', 'aberta', 'parada']) await duas(mod, tit, async (A, B) => {
       const quadro = async X => { const h = await X.p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); X.f = await h.contentFrame(); await X.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await X.p.waitForTimeout(2500); };   /* passa da marca de pendente, a cada 2 s */
       const fora = (X, v) => X.p.evaluate(v => sessionStorage.setItem('__fora', v ? '1' : ''), v), ler = () => B.p.evaluate(async a => { const r = await navigator.storage.getDirectory(), d = await (await r.getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle(a)).getFile()).text()); }, arq);
       const valor = b => mod === 'portal' ? b.config.zzTeste : b.comments.find(c => c.id === 'COM-F')?.texto, vezes = (b, t) => b.audit.filter(a => a.a === 'Teste ' + t).length;
       const salva = async X => { let r; for (let i = 0; i < 20; i++) { r = await X.f.evaluate(grava); if (!r && !(await X.f.evaluate(pend))) return; await X.p.waitForTimeout(400); } throw new Error('não gravou: ' + r); };
       for (const X of [A, B]) { await X.p.addInitScript(trava); await X.p.reload(); await quadro(X); }
       assert.equal(await A.f.evaluate(faz, 'V0'), ''); await salva(A); assert.equal(valor(await ler()), 'V0', 'preparo');
-      const velho = cena === 'fundo'; if (cena !== 'fecha') await caso('a 2ª abre com a 1ª pendente' + (velho ? ' e em segundo plano' : '') + ': a 1ª grava e continua alterando', async () => {
+      const velho = cena === 'fundo'; if (cena === 'frente' || velho) await caso('a 2ª abre com a 1ª pendente' + (velho ? ' e em segundo plano' : '') + ': a 1ª grava e continua alterando', async () => {
         const v = velho ? 'S' : 'F'; await fora(A, true); assert.equal(await A.f.evaluate(faz, v + '1'), ''); assert.equal(await A.f.evaluate(pend), true);
         if (velho) await A.f.evaluate(() => { const F = vacFila(PAGE.id), s = localStorage.setItem.bind(localStorage), g = () => s('vac.aba.' + PAGE.id + '.' + F.aba, JSON.stringify({ t: Date.now() - 60000, pend: F.pend })); g(); setInterval(g, 40); });
         await B.p.reload(); await quadro(B); const copiou = await B.f.evaluate(pend); await fora(A, false); await salva(A); assert.equal(valor(await ler()), v + '1');
         const recusa = await A.f.evaluate(faz, v + '2'); assert.deepEqual({ copiou, recusa }, { copiou: false, recusa: '' }); await salva(A);
         await B.p.waitForTimeout(2500); const b = await ler(); assert.deepEqual([valor(b), vezes(b, v + '1'), vezes(b, v + '2')], [v + '2', 1, 1]);
         await B.p.reload(); await quadro(B); assert.equal(await B.f.evaluate(faz, v + '3'), ''); await salva(B); assert.equal(valor(await ler()), v + '3'); await A.f.evaluate(grava); });
+      else if (cena !== 'fecha') await caso('a 2ª já aberta quando a dona fecha sem gravar: ' + (cena === 'parada' ? 'sem ninguém mexer, ela grava a pendência da dona; depois altera' : 'a 2ª altera e grava, e a pendência da dona vai junto'), async () => { await fora(A, true); await fora(B, true); assert.equal(await A.f.evaluate(faz, 'P1'), ''); await A.p.waitForTimeout(500);
+        await B.p.reload(); await quadro(B); assert.equal(await B.f.evaluate(pend), false, 'copiou a marca'); await A.p.close(); await fora(B, false);
+        if (cena === 'parada') { for (let i = 0; i < 60 && valor(await ler()) !== 'P1'; i++) await B.p.waitForTimeout(500); assert.equal(valor(await ler()), 'P1', 'não gravou sozinha'); } else await B.p.waitForTimeout(500);
+        /* outro campo, para a alteração da dona não ser trocada pela da 2ª de propósito */
+        const p2 = () => B.f.evaluate(async () => { try { if (PAGE.id === 'portal') await Store.commit('Teste P2', b => { b.config.zzOutro = 'P2'; }); else await commit('Teste P2', opMut('comentario', { ed: false, id: null, novoId: 'COM-G', ordem: '901', v: { tipo: 'comentário', texto: 'P2' } }), 'ordem 901'); return ''; } catch (e) { return e.name; } }); let r = await p2(); for (let i = 0; i < 20 && r === 'VacSemLeitura'; i++) { await B.p.waitForTimeout(500); r = await p2(); }   /* clique bem na hora em que ela conecta: recusado com aviso, a pessoa clica de novo */ assert.equal(r, ''); await salva(B);
+        const b = await ler(); assert.deepEqual([valor(b), mod === 'portal' ? b.config.zzOutro : b.comments.find(c => c.id === 'COM-G')?.texto, vezes(b, 'P1'), vezes(b, 'P2')], ['P1', 'P2', 1, 1]); });
       else await caso('a dona fecha sem gravar: quem abre recebe a pendência e grava uma vez', async () => { await fora(A, true); assert.equal(await A.f.evaluate(faz, 'Q1'), ''); await A.p.waitForTimeout(500); await A.p.close();
         await fora(B, true); await B.p.reload(); await quadro(B); assert.equal(await B.f.evaluate(pend), true, 'não recebeu'); await fora(B, false); await salva(B); const b = await ler(); assert.deepEqual([valor(b), vezes(b, 'Q1')], ['Q1', 1]); });
     }, ['A', 'A']).catch(e => { falhas.push(mod); console.error('FALHA ' + mod + ': ' + e.message.slice(0, 500)); });
