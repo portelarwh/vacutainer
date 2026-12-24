@@ -1,0 +1,22 @@
+// Equipamentos › Linha do tempo: o cadastro mudou em outra aba, a pessoa trocou ou a página releu a pasta. A rolagem e o foco ficam no lugar e o
+// clique que estava no meio (botão do mouse apertado) vale (CLIQUE-REDESENHO). Dados fictícios.
+const assert = require('assert/strict'), falhas = [];
+const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 500)); } };
+require('./pasta-ficticia.cjs')('equip', 'Módulo Equipamentos', async (f, p, erros) => {
+  const DIA = '2026-11-14', eq = await f.evaluate(() => eqs()[0].codigo);
+  await p.evaluate(async ({ DIA, eq }) => { const h = await fixtureDir.getFileHandle('oee-vacutainer-base.json'), j = JSON.parse(await (await h.getFile()).text()), T = (e, a, b, ev) => ({ dia: DIA, equipamento: eq, estado: e, ini: DIA + 'T' + a, fim: DIA + 'T' + b, min: 60, ...(ev ? { evento: ev, codigo: 'C1' } : {}) });
+    j.exports.estadosEquipamento = { ...(j.exports.estadosEquipamento || { dias: 14, itens: [] }), trechosDias: 1, turnos: [{ dia: DIA, turno: '1º Turno', ini: DIA + 'T06:00', fim: DIA + 'T23:00' }], trechos: [T('prod', '06:00', '10:00'), T('parada', '10:00', '11:00', 'EV-A'), T('prod', '11:00', '14:00'), T('parada', '14:00', '15:00', 'EV-B'), T('prod', '15:00', '23:00')] };
+    const w = await h.createWritable(); await w.write(JSON.stringify(j)); await w.close(); }, { DIA, eq });
+  await f.evaluate(DIA => { App.tab = 'saude'; App.viz = 'tempo'; App.tlDia = DIA; App.tlSel = ''; return vacPagina.atualizar(); }, DIA); await f.waitForSelector('button.tl-s', { timeout: 15000 });
+  const COMO = { cadastro: () => window.dispatchEvent(new StorageEvent('storage', { key: 'vac.cadastros' })), pessoa: () => vacAoTrocarUsuario(), releitura: () => vacAoVoltar() };
+  const marca = i => f.evaluate(i => { window.__velho = document.querySelectorAll('button.tl-s')[i]; }, i), trocou = () => f.waitForFunction(() => !__velho.isConnected, null, { timeout: 8000 });
+  for (const w of [1440, 390]) { await p.setViewportSize({ width: w, height: 700 }); await p.waitForTimeout(400);
+    for (const [nome, fn] of Object.entries(COMO)) await caso(w + ' px, ' + nome + ': foco e rolagem ficam', async () => { await marca(1); await f.evaluate(() => { __velho.scrollIntoView({ block: 'center' }); __velho.focus({ preventScroll: true }); });
+      const est = () => Promise.all([p.evaluate(() => document.scrollingElement.scrollTop), f.evaluate(() => [scrollY, document.activeElement?.dataset?.tls || document.activeElement?.tagName].join())]), a = await est(); await f.evaluate(fn); await trocou(); assert.deepEqual(await est(), a); assert.match(a[1], /T14:00$/); });
+    for (const nome of ['cadastro', 'releitura']) await caso(w + ' px, ' + nome + ' com o botão do mouse apertado: o clique vale e a tela se atualiza ao soltar', async () => { await f.evaluate(() => { App.tlSel = ''; render(); }); const b = f.locator('button.tl-s').first(); await b.scrollIntoViewIfNeeded(); const q = await b.boundingBox();
+      await f.evaluate(() => { window.__r = 0; if (!window.__rg) { window.__rg = renderGuardando; renderGuardando = function () { __r++; return __rg.apply(this, arguments); }; } }); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await f.evaluate(COMO[nome]); await p.waitForTimeout(1200); await p.mouse.up();
+      await f.waitForFunction(() => __r === 1, null, { timeout: 5000 }).catch(() => { }); assert.match(await f.evaluate(() => App.tlSel), /T10:00$/, 'clique perdido'); await p.waitForTimeout(200); assert.equal(await f.evaluate(() => __r), 1, 'redesenhos ao soltar'); }); }
+  await caso('botão apertado e a janela perde o foco: a atualização não fica presa', async () => { const q = await f.locator('button.tl-s').first().boundingBox(); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await marca(0); await f.evaluate(COMO.cadastro); await p.waitForTimeout(200); assert.equal(await f.evaluate(() => __velho.isConnected), true); await f.evaluate(() => window.dispatchEvent(new Event('blur'))); await trocou(); await p.mouse.up(); });
+  await caso('sem erros na página', async () => { assert.deepEqual(erros, []); });
+  if (falhas.length) throw new Error(falhas.length + ' caso(s)'); console.log('ok equip-foco-releitura');
+}).catch(e => { console.error('FALHA equip-foco-releitura:', e.message); process.exit(1); });

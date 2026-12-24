@@ -3474,12 +3474,17 @@ window.vacPagina = (() => {
   /* nunca fica preso: vale até soltar, cancelar (toque, arrasto), a janela perder o foco ou o ponteiro passar sem botão apertado; e no máximo 10 s */
   let apertado = 0, onde = null;
   /* na hora: pointerup e click saem na mesma tarefa do navegador, então o redesenho (sempre de um temporizador ou da casca) não entra no meio do clique */
-  const solta = () => { apertado = 0; if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 0); };
+  /* CLIQUE-REDESENHO (24/12/2026): aoSoltar(f) redesenha já ou, com o botão apertado, logo depois do clique (só o último pedido); mesma soltura e mesmo limite de 10 s acima */
+  let espera = null, esperaT = 0;
+  const rodaEspera = () => { clearTimeout(esperaT); const f = espera; espera = null; if (f) f(); };
+  function aoSoltar(f) { const ha = performance.now() - apertado; if (!apertado || ha >= 10000) return f(); espera = f; clearTimeout(esperaT); esperaT = setTimeout(rodaEspera, 10000 - ha); }
+  const livre = () => { apertado = 0; if (espera) setTimeout(rodaEspera, 0); };
+  const solta = () => { livre(); if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 0); };
   document.addEventListener('pointerdown', e => { apertado = performance.now(); onde = e; }, true);
   for (const t of ['pointerup', 'pointercancel', 'dragstart', 'dragend', 'contextmenu']) document.addEventListener(t, solta, true);
-  document.addEventListener('pointermove', e => { if (apertado &amp;&amp; !e.buttons &amp;&amp; e.pointerType === onde.pointerType &amp;&amp; (e.screenX !== onde.screenX || e.screenY !== onde.screenY)) apertado = 0; }, true);   /* o navegador simula um movimento parado, sem botão, quando a tela muda: esse não conta */
-  window.addEventListener('blur', () => { apertado = 0; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) apertado = 0; });
+  document.addEventListener('pointermove', e => { if (apertado &amp;&amp; !e.buttons &amp;&amp; e.pointerType === onde.pointerType &amp;&amp; (e.screenX !== onde.screenX || e.screenY !== onde.screenY)) livre(); }, true);   /* o navegador simula um movimento parado, sem botão, quando a tela muda: esse não conta */
+  window.addEventListener('blur', livre);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) livre(); });
   function ocupado() {
     if (apertado &amp;&amp; performance.now() - apertado < 10000) return true;
     const a = document.activeElement;
@@ -3795,7 +3800,7 @@ window.vacPagina = (() => {
   const semVinculo = () => { try { const S = id() === 'portal' ? Cad._v : Store; return !!S._semVinculo &amp;&amp; !!(S.queue || []).length; } catch (e) { return false; } };
   /* P2 do juiz (#401): formulário aberto e não salvo, para o aviso do Trocar pasta não omiti-lo */
   const formularioAberto = rascunhoAberto;
-  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, digitado: () => guardaDigitado(true), marcaGravado, abas, comandos,
+  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), marcaGravado, abas, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial, filaRecria, validarDocumentoRecriado,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -41272,10 +41277,12 @@ function bkNome(t){const d=new Date(),p=n=>String(n).padStart(2,'0');return`equi
 const Ext={par:null,parErr:'',parEm:null,ini:null,iniErr:'',oee:null,oeeErr:'',lin:null,linErr:''};   /* 3.1.0 · EST-EQ: + exports da Produção (tempo por estado de cada equipamento) */   /* 1.0.21 · EQP-01: + exports de Iniciativas (ações ligadas ao equipamento) */
 function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* AT-04 · aba aberta na virada do dia: ao voltar, relê e, se o resumo (exports) é de outro dia, grava de novo (mesma regra do init) */
-function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();vacImagens.esquecer();renderGuardando()})}
+function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();vacImagens.esquecer();telaReler()})}
 /* Entrega 4 · redesenho de releitura (voltar à janela, Atualizar, inclusive logo depois de fechar o Mapa): guarda e devolve o foco, o cursor e
    a rolagem (da página e das listas), para a releitura não tirar a pessoa do lugar nem do campo em que digita. As fotos são lidas de novo
    (esquecer: foto trocada com o mesmo nome aparece). */
+/* com o botão do mouse apertado, espera soltar: trocar o botão no meio do clique perdia o clique */
+const telaReler=()=>vacPagina.aoSoltar(()=>renderGuardando());
 function renderGuardando(){const m=$('#main'),a=document.activeElement,sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
  const de=a&amp;&amp;a!==document.body&amp;&amp;m.contains(a)?(a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})()):'';
  let cur=null;try{if(de&amp;&amp;typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
@@ -42078,12 +42085,12 @@ PAGE.busca=q=>{const k=norm(q),R=[];for(const o of Store.data.os)if(norm(o.id+' 
  for(const t of Store.data.tags)if(norm(t.codigo+' '+t.proposito+' '+((vigDe(t)||{}).nomeMes||'')).includes(k))R.push({tipo:'TAG',txt:t.codigo,sub:t.proposito,go:()=>{App.eq=t.equipamento;ir('equip')}});return R.slice(0,20)};
 /* busca comum (Ctrl K): equipamento abre a ficha aqui */
 function vacEquipHref(c){return'#eq='+encodeURIComponent(c)}
-function vacAoTrocarUsuario(){render()}
+function vacAoTrocarUsuario(){renderGuardando()}
 (async()=>{applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  /* C4 · ação principal no cabeçalho, como em Iniciativas (+ Nova ação) */
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b pri" id="btNovaOS">+ Nova OS</button>';$('.vpage .wrap').appendChild(va);$('#btNovaOS').onclick=()=>{const eq=App.tab==='equip'?App.eq:'';ir('os');formOS(null,eq?{equipamento:eq}:{})};const btOS=$('#btNovaOS');window.eqNovaOS=()=>{const esconde=App.tab==='equip'||(App.tab==='saude'&amp;&amp;App.gav);/* a casca monta a barra de comandos lendo os botões da página: tirar do DOM tira também de lá */
   if(esconde&amp;&amp;btOS.isConnected)btOS.remove();else if(!esconde&amp;&amp;!btOS.isConnected)va.appendChild(btOS)};
- window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')render()});
+ window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')telaReler()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(ABAS.some(a=>a[0]===t))App.tab=t}else if(!h0&amp;&amp;typeof vacAbaInicial==='function'){const ai=vacAbaInicial('equip');const m=ai&amp;&amp;/^aba=(\w+)$/.exec(ai);if(m&amp;&amp;ABAS.some(a=>a[0]===m[1]))App.tab=m[1]}
  render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';if(!sobreAberta())render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
 </script>
@@ -71180,70 +71187,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.26",
-      "sha256": "db0faf8d666fbd583bdbd79ece873fbb3cbb0f8abd8169c3f58e01e5b36d8897",
-      "bytes": 2825384
+      "sha256": "8fc81c2b5c4c9344d99d1b929b694a7d3e437e3e33870a3f0459d32785403eb3",
+      "bytes": 2825947
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.17",
-      "sha256": "dccbd8e8dc26021d11509872bd0455afab05da3b9c4a91b8a59d64edbca7ff74",
-      "bytes": 1210952
+      "sha256": "868479ae253b459d67394a2a305d2612fe33cd891a7201ad65134f14b03409a2",
+      "bytes": 1211515
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.9",
-      "sha256": "cdff9f7cd0ef1ed4d2994287798ce10700d1b3a55ae28dcbc8b9de9b8dee0da3",
-      "bytes": 1841837
+      "sha256": "4cd2b07222b8d500efcd97162d11b67e0087dd89e04e299fbb34320a55c8a28f",
+      "bytes": 1842400
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.8",
-      "sha256": "79c2a590913745547c3c34cd8ebb375795ced640387b6eb4db95b8764e6d7405",
-      "bytes": 1068297
+      "sha256": "f24b98d66d70c1004aab702a70dd110ff300a039e924b8dd4fd12fc708ac14d8",
+      "bytes": 1068860
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.5",
-      "sha256": "c469299f75c8719d08340498b34234106d1a2c0375f75a290ecd28c63e4f7d94",
-      "bytes": 977994
+      "sha256": "2125c0d929a1e2a34edbe61b5ca1bcc7f428585985bcd755309fc99295478f3e",
+      "bytes": 978729
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "c2ad2e2105f6142ba087711463c2911a5ece31315e221069ff5fa327044144af",
-      "bytes": 937314
+      "sha256": "759fee933addffd6bc3b681b4c27d4738e12a185cfd4beb7173431ca6567db2d",
+      "bytes": 937877
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.18.6",
-      "sha256": "1f25290efdb1e5128b05a7f5d4981b086ee8e2d7491173e3328261352dfd6104",
-      "bytes": 1685206
+      "sha256": "5e8d3ae5ff6affd3b35879f0ee511453403232a16744a7b195ee57a78c5f93a9",
+      "bytes": 1685769
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "959ffb0ea8c275d3d7109b16bc27a4563c0623d2a302a1839603a0d2a0184ded",
-      "bytes": 778587
+      "sha256": "0ef856d42e4b0c5b67e8b831cedfd75e5b4cf491d3e9cc346cc7dd66c49e5b6d",
+      "bytes": 779150
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.30",
-      "sha256": "481393e01f75ea4ebc242e0a66dd8e7c651f562484653bf944b82fe2d6d501ee",
-      "bytes": 1808134
+      "sha256": "847f982803e053b92e88a4b67b890503ac844a317cf1f9a8dc9518db73e17cee",
+      "bytes": 1808697
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b84745accf4d106ccc926247acf80d7275794d5a68487d4c10415913f228cdb4",
+  "enginesSha256": "0ad12297d69b553d5a4de4628db3292e01c86e5ea837cf74e0391b9c7bc44595",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
