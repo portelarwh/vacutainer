@@ -29982,16 +29982,16 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
    case'acao':return a.ed?cortada&amp;&amp;tem(b.actions,c=>c.id===a.id&amp;&amp;tem(c.hist,h=>h.data===a.em&amp;&amp;h.user===a.quem)):tem(b.actions,c=>c.id===a.novoId);
    case'notaRelatorio':{const n=(b.config.notas||{})[a.notaKey];return cortada&amp;&amp;!!n&amp;&amp;n.t===a.em&amp;&amp;n.u===a.quem&amp;&amp;n.texto===a.texto}
    case'desfazerImport':return tem(b.imports,i=>i.id===a.id&amp;&amp;i.canceladoEm===a.em);
-   case'fecharMes':return tem(b.closings,c=>c.per===a.p&amp;&amp;c.data===a.em&amp;&amp;c.user===a.quem);
+   case'fecharMes':return tem(b.closings,c=>c.per===a.p&amp;&amp;c.data===a.em&amp;&amp;mesmoQuem(c.user,c.userId,a.quem,a.quemId));
    case'reabrirMes':return tem(b.closings,c=>c.per===a.p&amp;&amp;c.reabertoEm===a.em);
    case'cfg':{if(!a.viu)return false;const at=cfgTela(b.config);return a.ids.every(id=>(a.viu[id].t!==null&amp;&amp;a.V[id]===a.viu[id].e)||at[id]===a.V[id])}
    case'aliasPadrao':return JSON.stringify(b.config.alias)===JSON.stringify({...DEFAULT_ALIAS})&amp;&amp;!Object.keys(b.config.layouts||{}).length;
    default:return false}},
  motivo(e){if(!e)return'';if(e.name===CONFLITO)return'outra estação mudou o mesmo campo ('+(e.lista||[]).map(x=>x.ks.join('/')).join(', ')+')';
-  if(e.vacMes==='outroFech')return'o mês foi fechado de novo depois do clique'+(e.outro&amp;&amp;e.outro.user?' por '+e.outro.user:'')+'; nada foi reaberto';
+  if(e.vacMes==='outroFech')return'o mês foi fechado de novo depois do clique'+(quemFech(e&amp;&amp;e.outro)?' por '+quemFech(e.outro):'')+'; nada foi reaberto';
   if(e.vacExcl)return'a ordem foi excluída de novo depois do clique'+(e.outro&amp;&amp;e.outro.por?' por '+e.outro.por:'')+'; nada foi restaurado';
   if(e.vacMes==='fechouDepois')return'o mês '+(e.pers||[]).map(fmtM).join(', ')+' foi fechado depois do clique; desfazer importação de mês fechado pede motivo';
-  if(e.vacMes)return e.vacMes==='ja'?'o mês já foi fechado'+(e.jaFechado&amp;&amp;e.jaFechado.user?' por '+e.jaFechado.user:'')+'; nada foi fechado de novo':'os números do mês mudaram na pasta depois da conferência';
+  if(e.vacMes)return e.vacMes==='ja'?'o mês já foi fechado'+(quemFech(e.jaFechado)?' por '+quemFech(e.jaFechado):'')+'; nada foi fechado de novo':'os números do mês mudaram na pasta depois da conferência';
   if(e.vacCfg)return'outra estação mudou a mesma configuração ('+e.conf.map(x=>x[0]).join(', ')+')';
   if(e.vacNota)return'outra estação mudou o mesmo comentário de relatório'+(e.outro&amp;&amp;e.outro.u?' ('+e.outro.u+')':'');
   if(e.vacNomes)return'outra estação mudou os nomes de cabeçalho ou as escolhas das prévias';
@@ -31459,6 +31459,11 @@ function porCampo(x,viu,viuF,v,grupos,quem){const nv=a=>a??'',gr=k=>grupos.find(
    mudar regra (teste waste-ops-paridade). Lançam SAIU, NADA, CONFLITO, OPS_IMP_MUDOU, OPS_IMP_SAIU e os erros com vacMes/vacCfg, como antes */
 const OPS_IMP_MUDOU=new Error('Prévia desatualizada'),OPS_IMP_SAIU=new Error('importação saiu da base');
 const NUM_MES=(m,L)=>JSON.stringify([m,L.map(o=>[o.ordem,Object.entries(o).filter(x=>!/^(comentarios|acoesAbertas|score)$/.test(x[0])&amp;&amp;typeof x[1]==='number')])]);   /* só valores: comentário e ação de outra pessoa não impedem fechar */
+/* WASTE-FECHADO-ID (24/12/2026): quem fechou ou reabriu o mês vai pelo ID do cadastro ao lado do nome (userId, reabertoPorId; contrato 8).
+   Compara pelo ID quando os dois lados têm (o nome pode mudar no cadastro); registro ou operação sem ID (fechamento antigo) compara pelo nome, só para
+   saber se é o mesmo fechamento, sem ligá-lo a ninguém. ID de um lado só: pessoas diferentes. quemFech mostra o nome atual pelo ID, ou o gravado */
+const mesmoQuem=(n1,i1,n2,i2)=>i1!==undefined&amp;&amp;i2!==undefined&amp;&amp;(i1||i2)?String(i1||'')===String(i2||''):(n1||'')===(n2||''),
+ quemFech=c=>c?vacPessoa.nome(c.userId,c.user):'';
 const opAutor=a=>({quem:a.quem??user(),quemId:a.quemId??vacPessoa.eu().id,em:a.em||nowISO()});
 function opMut(tipo,a){Object.assign(a,opAutor(a));const f=b=>OPS[tipo](b,a);f.op={tipo,a};return f}   /* f.op: a mesma operação vai para a fila (WF) se a pasta não responder */
 /* WASTE-FILA · "Gravar o meu": grava todos os campos da alteração, também os que outra estação mudou */
@@ -31504,10 +31509,10 @@ const OPS={
   for(const iid of restored){const y=b.imports.find(z=>z.id===iid);if(y&amp;&amp;y.status==='substituído por versão posterior')y.status='importado'}},
  fecharMes(b,a){const p=a.p,pm=a.pm;{const u=b.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();if(u&amp;&amp;u.status==='fechado')throw Object.assign(new Error('mês já fechado'),{vacMes:'ja',jaFechado:u})}   /* WASTE-AVISO (3) · outra pessoa já fechou: diz isso, não que os números mudaram */
   /* a base da pasta pode ter mudado depois da confirmação: não congela número que não está mais nela */wcLimpa();const ag=buildExports(),pa=ag.porMes.find(x=>x.per===p),oa=ag.porOrdem.filter(o=>o.per===p);if(NUM_MES(pa,oa)!==a.num)throw Object.assign(new Error('mês mudou'),{vacMes:'mudou'});const v=b.closings.filter(x=>x.per===p).length+1;b.closings.forEach(x=>{if(x.per===p&amp;&amp;x.status==='reaberto')x.status='substituído'});
-  b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:a.em,user:a.quem,perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens,obs:a.obs,snapshot:oa})},
+  b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:a.em,user:a.quem,...(a.quemId?{userId:String(a.quemId)}:{}),perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens,obs:a.obs,snapshot:oa})},
  /* WASTE-REABRE-MES: com viu (o fechamento visto no clique: data e quem; o v muda quando a fila renumera), um fechamento novo de outra estação não é reaberto: conflito */
  reabrirMes(b,a){const c=b.closings.filter(x=>x.per===a.p&amp;&amp;x.status==='fechado').pop();if(!c)throw SAIU;
-  if(a.viu&amp;&amp;!(c.data===a.viu.data&amp;&amp;(c.user||'')===(a.viu.user||'')))throw Object.assign(new Error('mês fechado de novo'),{vacMes:'outroFech',outro:c});c.status='reaberto';c.reabertoEm=a.em;c.reabertoPor=a.quem;c.motivo=a.m},
+  if(a.viu&amp;&amp;!(c.data===a.viu.data&amp;&amp;mesmoQuem(c.user,c.userId,a.viu.user,a.viu.userId)))throw Object.assign(new Error('mês fechado de novo'),{vacMes:'outroFech',outro:c});c.status='reaberto';c.reabertoEm=a.em;c.reabertoPor=a.quem;if(a.quemId)c.reabertoPorId=String(a.quemId);c.motivo=a.m},
  cfg(b,a){const viu=a.viu,V=a.V,at=cfgTela(b.config),conf=a.ids.filter(id=>viu[id].t!==null&amp;&amp;V[id]!==viu[id].e&amp;&amp;at[id]!==viu[id].t&amp;&amp;at[id]!==V[id]&amp;&amp;at[id]!==a.aceito[id]).map(id=>[id,at[id]]);
   if(conf.length&amp;&amp;!a.forca)throw Object.assign(new Error('configuração mudou'),{vacCfg:true,conf});
   const mexeu=id=>viu[id].t===null||V[id]!==viu[id].e;CFG_APLICA[a.tipo](b,V,mexeu)},
@@ -32030,7 +32035,7 @@ function renderFechamento(){
  const ps=[...new Set([...allPers(),...B.closings.map(c=>c.per)])].sort().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
  $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
  ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null, atual=ofM!=null?cur.muv:cur.liquido, oficial=ofM??c?.liquido, dif=Number.isFinite(atual)&amp;&amp;Number.isFinite(oficial)?atual-oficial:null;const chg=c?.status==='fechado'&amp;&amp;dif!=null&amp;&amp;Math.abs(dif)>0.5;
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: ' +fmtC(dif)+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(c.user)+' · '+fmtDT(c.data):''}</td>
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n">${cur.muv==null?'–':fmtC(cur.muv)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: ' +fmtC(dif)+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(quemFech(c))+' · '+fmtDT(c.data):''}</td>
   <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sem meses.</td></tr>'}</table></div>`}
 async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);if(!pm){toast('A competência não tem ordens vigentes para fechar.');return}const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
@@ -32039,12 +32044,12 @@ async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x
  const pend=[sem?`${sem} ordens altas/críticas sem causa`:'',abertas?`${abertas} ordens ainda abertas (valores provisórios)`:'',qual?`${qual} alertas na aba Qualidade dos dados`:'',venc?`${venc} ações vencidas`:''].filter(Boolean);
  if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel)}, favorável ${fmtC(pm.muvFavoravel)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
- let jaFechado=null;try{await commit('Mês fechado',opMut('fecharMes',{p,num:NUM_MES(pm,ords),obs,pm:{perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens}}),fmtM(p))}catch(e){if(!e||!e.vacMes)throw e;jaFechado=e.jaFechado||null;renderAll();toast(jaFechado?fmtM(p)+' já foi fechado'+(jaFechado.user?' por '+jaFechado.user:'')+(jaFechado.data?' em '+fmtDT(jaFechado.data):'')+'. Nada foi fechado de novo.':'Os números de '+fmtM(p)+' mudaram na pasta. Nada foi fechado: confira e feche de novo.',9000)}}
+ let jaFechado=null;try{await commit('Mês fechado',opMut('fecharMes',{p,num:NUM_MES(pm,ords),obs,pm:{perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens}}),fmtM(p))}catch(e){if(!e||!e.vacMes)throw e;jaFechado=e.jaFechado||null;renderAll();toast(jaFechado?fmtM(p)+' já foi fechado'+(quemFech(jaFechado)?' por '+quemFech(jaFechado):'')+(jaFechado.data?' em '+fmtDT(jaFechado.data):'')+'. Nada foi fechado de novo.':'Os números de '+fmtM(p)+' mudaram na pasta. Nada foi fechado: confira e feche de novo.',9000)}}
 /* WASTE-REABRE-MES: leva o fechamento visto no clique */
-const opReabre=(p,m)=>{const c=B.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();return opMut('reabrirMes',{p,m,viu:c?{data:c.data,user:c.user||''}:null})};
+const opReabre=(p,m)=>{const c=B.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();return opMut('reabrirMes',{p,m,viu:c?{data:c.data,user:c.user||'',userId:c.userId}:null})};
 async function reopenMonth(p){const m=prompt(`Motivo para reabrir ${fmtM(p)}:`);if(!m)return;
  try{await gravaItem('Mês reaberto',opReabre(p,m),`${fmtM(p)} · ${m}`,`${fmtM(p)} não está mais fechado na base da pasta: outra estação já o reabriu ou restaurou um backup. Nada foi reaberto.`)}
- catch(e){if(!e||e.vacMes!=='outroFech')throw e;renderAll();toast(fmtM(p)+' foi fechado de novo'+(e.outro&amp;&amp;e.outro.user?' por '+e.outro.user:'')+' depois que você abriu a tela. Nada foi reaberto.',9000)}}
+ catch(e){if(!e||e.vacMes!=='outroFech')throw e;renderAll();toast(fmtM(p)+' foi fechado de novo'+(quemFech(e&amp;&amp;e.outro)?' por '+quemFech(e.outro):'')+' depois que você abriu a tela. Nada foi reaberto.',9000)}}
 const aliasTxt=c=>FIELDS.map(f=>`${f.k}: ${c.alias[f.k]||''}`).join('\n')+(Object.keys(c.layouts).length?'\n# escolhas feitas na prévia (cabeçalho = campo):\n'+Object.entries(c.layouts).map(([h,k])=>`= ${h} = ${k||'(ignorar)'}`).join('\n'):'');
 /* WASTE-DIGITA: o que cada campo mostrava da base quando a pessoa começou a mexer. Ao salvar, compara com a base relida: campo não mexido fica como está na pasta;
    campo mexido aqui e mudado por outra estação pergunta antes */
@@ -73781,8 +73786,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "b789bcdaa44ad55ee6b06b40fcbd1773deccd111980b89c85c166ba2b25ee4dd",
-      "bytes": 1272534
+      "sha256": "ffcc693e182f92607f0151367760589fc9113731a7efd2cf2d752a669e71b937",
+      "bytes": 1273330
     },
     {
       "id": "gel",
@@ -73837,7 +73842,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "61dfeb22ab641d151575438894a831263b762828e6526b0683e55ff915c721bc",
+  "enginesSha256": "b4801666e7f0e3344be2b1d491252ea8a43a02e7e3d8b9cdb0f2e5abdb9159fb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
