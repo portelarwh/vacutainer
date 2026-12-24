@@ -1815,9 +1815,9 @@ async function vacTrocaGravar(S) {
   /* confirmadas: já estão na base que a aba leu; só voltam se a pessoa disser que esta é a mesma base (restaurada ou copiada por cima). Cancelar as tira da lista */
   const comC = m > 0 &amp;&amp; confirm(`${m === 1 ? '1 alteração desta página já foi gravada' : m + ' alterações desta página já foram gravadas'} na base que esta aba leu e não ${m === 1 ? 'está' : 'estão'} nesta.\n\nOK grava ${m === 1 ? 'ela' : 'elas'} também ${onde}: só se esta for a mesma base, restaurada ou copiada por cima. ${m === 1 ? 'Ela é aplicada' : 'Elas são aplicadas'} de novo e pode${m === 1 ? '' : 'm'} substituir o que você gravou depois nos mesmos registros. Cancele se for outra base: ${m === 1 ? 'ela fica' : 'elas ficam'} só na base que esta aba leu.`);
   if (S._lida !== L) { vacToast('A base da pasta mudou durante a confirmação. Nada foi gravado; confira a faixa de novo.', true); vacRedesenha(); return; }
-  for (const o of T) o._anc = L.anc;   /* só as desta aba, e só para a base que a pessoa viu: outra troca no meio é recusada de novo */
+  for (const o of T) { o._anc = L.anc; if (o._viu) o._viu.troca = 1; }   /* LINHA-R01-VELHA: a pessoa mandou gravar nesta base; entra, e a Linha 360° avisa o que substituiu */   /* só as desta aba, e só para a base que a pessoa viu: outra troca no meio é recusada de novo */
   if (comC) { const naFila = new Set(S.queue.map(o => o.qid)), V = C.filter(o => !naFila.has(o.qid)).sort((x, y) => (+x._seq || 0) - (+y._seq || 0));   /* voltam na ordem em que foram feitas (a do IndexedDB é a do qid); a já registrada nesta base saiu em vacConfTrocadas: nada duplica */
-    S.queue = V.map(({ _c, ...o }) => ({ ...o, _anc: L.anc, _conf: _c })).concat(S.queue); if (typeof ordenarFila === 'function') S.queue = ordenarFila(S.queue); }
+    S.queue = V.map(({ _c, ...o }) => ({ ...o, ...(o._viu ? { _viu: { ...o._viu, troca: 1 } } : {}), _anc: L.anc, _conf: _c })).concat(S.queue); if (typeof ordenarFila === 'function') S.queue = ordenarFila(S.queue); }
   S.lastErr = ''; await S.cache();   /* a fila fica gravada antes de as confirmadas saírem: fechar a página no meio não perde nada */
   if (m &amp;&amp; S.fila) { await S.fila.esquecer(C.map(o => o.qid)); S._trocConf = []; }   /* Cancelar é definitivo: ficam só na base que esta aba leu */
   await S.save(); vacRedesenha();
@@ -1825,7 +1825,7 @@ async function vacTrocaGravar(S) {
 async function vacTrocaBaixar(S) {
   const T = vacTrocadas(S), C = S._trocConf || [], n = T.length + C.length; if (!n) { vacRedesenha(); return; }
   if (!confirm(`Baixar ${n === 1 ? 'a alteração desta aba' : 'as ' + n + ' alterações desta aba'} num arquivo e ler a base que está agora na pasta?\n\nO arquivo é para conferência e redigitação: ele não é importado de volta.`)) return;
-  try { await vacBaixarRecuperacao(S, T.map(({ _anc, ...o }) => o), C.map(({ _anc, _c, ...o }) => o)); } catch (e) { vacToast('Não consegui baixar o arquivo (' + e.message + '). Nada saiu da fila.', true); return; }
+  try { await vacBaixarRecuperacao(S, T.map(({ _anc, _viu, ...o }) => o), C.map(({ _anc, _viu, _c, ...o }) => o)); } catch (e) { vacToast('Não consegui baixar o arquivo (' + e.message + '). Nada saiu da fila.', true); return; }
   if (!confirm(`O arquivo foi salvo?\n\nOK tira ${n === 1 ? 'a alteração' : 'as ' + n + ' alterações'} da fila deste navegador. Cancele se o arquivo não chegou: nada sai da fila.`)) return;
   const fora = new Set(T); S.queue = S.queue.filter(o => !fora.has(o)); S.lastErr = ''; await S.cache(); if (C.length &amp;&amp; S.fila) { await S.fila.esquecer(C.map(o => o.qid)); S._trocConf = []; } await S.reload(); vacRedesenha();
 }
@@ -45230,7 +45230,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   this.lidoDir=this.dir;   /* Entrega 4 · leitura desta pasta concluída (com ou sem base): o modo sobre distingue "lendo" de "sem base" */
   await lerExt();lerPlanta();lerFotos(true)},
  async recarga(r){const k=this.conhecida();
-  if(r){this.jaGravadas(r);const n=await this.perdidas(r);if(n){toast(n+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
+  if(r){this.jaGravadas(r);let n=await this.perdidas(r);n-=this.conflitos(r);if(n>0){toast(n+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
    this.sumiu=false;this.data=completar(r);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op));vacLeu(this,r);this.conhecer(r);this.cache();cilExecConfere(this.queue)}
   else{this.baseFound=false;this.sumiu=!!(k&amp;&amp;(!k.origem||k.origem===this.origem));if(this.sumiu)this.readErr=`${PAGE.baseFile} não está mais em 00. Bases (a última lida neste computador era a rev ${k.rev}, de ${brh(k.em)}). Nada será gravado: recrie a base com a cópia deste navegador ou escolha a pasta certa.`}},
  cache(){if(this.test){vacDemo.publicar('linha');return}const c=clone(this.data);c.exports=null;LS.set('linha.cache',c);
@@ -45238,13 +45238,45 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* R-01 · operações confirmadas nas últimas 24 h (fila durável do kit) que não estão na auditoria da base: outra estação gravou por
     cima depois da nossa releitura. Voltam para a fila (as operações são idempotentes) e a página avisa. */
  async perdidas(base){if(!base||!this.fila)return 0;const iB=vacInfoBase(base);   /* TROCA-BASE: só volta à fila a confirmada cuja âncora esta base continua; o que foi gravado na original não vai para outra */
- const todas=await this.fila.confirmadas(864e5);vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=ordenarFila(todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o)));   /* classe da fila: as confirmadas vêm do IndexedDB na ordem do qid; voltam na ordem em que foram feitas */if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
+ const todas=await this.fila.confirmadas(864e5);this._minhas=new Map(todas.map(o=>[String(o.id),o]));vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=ordenarFila(todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o)));   /* classe da fila: as confirmadas vêm do IndexedDB na ordem do qid; voltam na ordem em que foram feitas */if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=ordenarFila(L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>({...o,_conf:_c})).concat(this.queue));   /* _conf: quando foi confirmada (o prazo da espera conta daí) */this.cache();return L.length},
  /* classe da fila (#386): operação da fila que a base já registra na auditoria já foi gravada (a confirmação se perdeu: a página fechou entre a
     gravação e o IndexedDB). Sai da fila e é confirmada; aplicada de novo, voltaria atrás o que foi feito depois dela */
- jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;o.k!=='cil'&amp;&amp;ids.has(o.id));if(!J.length)return 0;   /* limpeza (cil) fora: a reaplicação dela mostra o conflito (op.conf) */
+ jaGravadas(base){const ids=new Set(((base&amp;&amp;base.auditoria)||[]).map(a=>a&amp;&amp;a.id).filter(Boolean));if(!ids.size)return 0;const J=this.queue.filter(o=>o&amp;&amp;o.id&amp;&amp;(o.k!=='cil'||velhaAlvo(o))&amp;&amp;ids.has(o.id));if(!J.length)return 0;   /* limpeza (cil) fora: a reaplicação dela mostra o conflito (op.conf); as de um registro só (item, Center Line, feito...), que não têm op.conf, saem como as outras */
   this.queue=this.queue.filter(o=>!J.includes(o));vacConfirmou(J,base,base);if(this.fila)this.fila.confirmar(J);if(!this.queue.length)this.lastErr='';this.cache();return J.length},   /* fila vazia: sem selo vermelho de gravação pendente */
+ /* LINHA-R01-VELHA (24/12/2026): antes de reaplicar a fila sobre a base relida, compara cada registro e campo com o que esta estação via quando a
+    alteração foi feita (op._viu, só na fila). Só há conflito se a auditoria da base tem alteração desse registro que ela não tinha visto e o
+    campo não está como ela viu. No conflito vale a mais nova: a hora só decide quando não contradiz a ordem conhecida; na dúvida, a que voltou
+    pelo R-01 cede ao que está na base; a que ainda não tinha sido gravada, ou que a pessoa mandou gravar pela faixa da base trocada (_viu.troca), entra com o aviso do que substituiu. Quem perde nunca some calado: vai para a lista da faixa. Volta quantas confirmadas (R-01) saíram da fila. */
+ conflitos(base){if(!base||this.test||!this.queue.some(o=>o&amp;&amp;o._viu))return 0;vacAncorar(this);
+  const info=vacInfoBase(base),E=sobreEsperam(this.queue,base),naFila=new Set(this.queue.map(o=>String(o.id))),G=new Map(),N=[],novos=[],tirar=[];
+  for(const o of this.queue){if(!o||!o._viu||E.has(o)||info.ids.has(String(o.id))||!vacContinua(o._anc,info))continue;const al=velhaAlvo(o);if(al)for(const g of Object.keys(o._viu.f)){const k=JSON.stringify([al.k,al.id,g]);if(!G.has(k))G.set(k,{al,g,L:[]});G.get(k).L.push(o)}}
+  for(const{al,g,L}of G.values()){const on=L[L.length-1],rec=velhaReg(base,on,al),val=o=>velhaValores(o,al,null)[g],naBase=o=>velhaValores(o,al,rec||{},base)[g],igual=(a,b)=>velhaSel(a)===velhaSel(b);
+   const vistos=new Set(L.flatMap(o=>o._viu.s)),A0=velhaEntradas(base,al,rec).filter(a=>!vistos.has(String(a.id))&amp;&amp;!naFila.has(String(a.id))),A=A0.filter(a=>a.k!=='local');
+   if(g==='pts'&amp;&amp;A.length<A0.length){const mais=A0.filter(a=>a.k==='local').map(a=>String(a.ref));for(const o of L)o.it.pts=(o.it.pts||[]).concat(mais.filter(x=>!(o.it.pts||[]).map(String).includes(x)))}   /* o ponto que um Colocar pôs na área nesse meio-tempo fica: soma, não conflita */
+   if(!A.length)continue;
+   const b=naBase(on);if(igual(b,val(on)))continue;
+   if(al.k==='ponto'&amp;&amp;Object.values(b).every(v=>v===null))continue;   /* ponto sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
+   if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de)))continue;   /* aplicada, não mexe no que está na base */
+   const minha=a=>(this._minhas&amp;&amp;this._minhas.get(String(a.id)))||null;
+   if(A.some(a=>{const m=minha(a);return m&amp;&amp;m._viu&amp;&amp;m._viu.f[g]&amp;&amp;m._viu.s.includes(String(on.id))})){tirar.push([L,g]);continue}   /* a desta estação que está na base foi feita depois de ver esta */
+   if(L.every(o=>velhaSel(val(o))===o._viu.f[g][0])){tirar.push([L,g]);continue}   /* campo que a pessoa não mudou: vai junto no formulário e não desfaz o de outra estação */
+   const item=(t,duv)=>{const u=A[A.length-1];N.push({t,k:al.k,id:al.id,g,op:on.id,em:new Date().toISOString(),txt:velhaTexto(t,duv,{base,al,g,on,meu:val(on),dele:b,quem:[...new Set(A.map(a=>a.por||'pessoa não identificada'))].join(', '),quando:u.em})})};
+   const como=L.some(o=>velhaSel(naBase(o))===o._viu.f[g][0]||igual(naBase(o),val(o)));
+   if(como&amp;&amp;!VELHA_UM.has(al.k)){if(velhaResto(rec,g)!==on._viu.f[g][1])continue;   /* a outra estação mexeu em outro campo: nada em conflito */
+    item('volta');novos.push([L,g,A]);continue}
+   const T=o=>Date.parse(o.em||0)||0,contradiz=!!on._viu.t&amp;&amp;T(on)<on._viu.t||A.some(a=>T(a)>Date.now()),   /* feita depois de ver uma alteração com hora maior, ou a outra tem hora que ainda não chegou: algum relógio está errado */
+    antes=a=>{const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq<on._seq:!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq>on._seq:!contradiz&amp;&amp;T(a)>T(on)};
+   const nova=A.every(depois);if(A.every(antes)||!nova&amp;&amp;(!on._conf||L.some(o=>o._viu.troca))){item('entra');novos.push([L,g,A])}else{item('fora',!nova);tirar.push([L,g])}}
+  if(!N.length&amp;&amp;!tirar.length)return 0;
+  velhaAnotar(this.origem,N);   /* a lista fica gravada antes de a alteração sair da fila: fechar a página no meio não a esconde */
+  for(const[L,g,A]of novos){const ids=A.map(a=>String(a.id));for(const o of L){o._viu.s=[...new Set(o._viu.s.concat(ids))];const al=velhaAlvo(o),rec=velhaReg(base,o,al);o._viu.f[g]=[velhaSel(velhaValores(o,al,rec||{},base)[g]),velhaResto(rec,g)]}}
+  const fora=new Set();for(const[L,g]of tirar)for(const o of L){delete o._viu.f[g];if(!VELHA_UM.has(velhaAlvo(o).k))for(const f of Object.keys(o.it))if(velhaGrupo(f)===g){delete o.it[f];if(o.h&amp;&amp;o.h.mudou)delete o.h.mudou[f]}if(!Object.keys(o._viu.f).length)fora.add(o)}
+  const rec=App.recusados||(App.recusados=new Set());for(const o of fora)rec.add(o.qid);
+  this.queue=this.queue.filter(o=>!fora.has(o));if(!this.queue.length)this.lastErr='';if(fora.size&amp;&amp;this.fila)this.fila.esquecer([...fora].map(o=>o.qid));this._redesenhar=true;this.cache();
+  if(N.length>3)toast(`${N.length} alterações esbarraram no que outra estação gravou no mesmo registro: ${N.filter(x=>x.t==='fora').length} não foram gravadas. Veja a lista no alto da página.`,1);else for(const x of N)toast(x.txt,1);
+  return[...fora].filter(o=>o._conf).length},
  /* classe da fila 2 · saída da espera do ponto ausente (regra exata, lida a cada gravação, com a base relida):
     alteração que espera um ponto criado na planta que não está na base e cujo Colocar não vem antes na fila sai da fila, sem auditoria,
     com aviso que diz o quê e por quê, quando (1) o Colocar desse ponto foi recusado nesta pasta, neste lote ou antes (registro durável,
@@ -45273,7 +45305,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=D.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)+' (de '+autor(o)+')').join('\n');
   if(!confirm(`Descartar ${D.length>1?'as '+D.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.${F.length?`\n\n${F.length>1?F.length+' alterações':'1 alteração'} de ${nomes(F)} ${F.length>1?'ficam':'fica'} na fila: descartar a de outra pessoa exige permissão para configurar.`:''}`))return;
   this.descartarEspera(new Map(D.map(o=>[o,'manual'])));if(!F.length)this.lastErr='';topo();render();this.save()},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';if(!op._anc&amp;&amp;this._lida&amp;&amp;this._lida.anc)op._anc=this._lida.anc;this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';if(!op._anc&amp;&amp;this._lida&amp;&amp;this._lida.anc)op._anc=this._lida.anc;{const v=velhaViu(op,this.data,this.queue);if(v)op._viu=v}this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -45294,7 +45326,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
       /* LEITURA-CRIA: o aviso diz como criar a base depois (coordenação, item 4): escolher de novo a mesma pasta reabre a página, que pergunta outra vez */
       if(this._criarNao&amp;&amp;this._criarNao===this.origem||sobreCasca())throw new Error(this.naoCriar());
       this._perguntaCriar=true;throw vacErroPerguntaCriar()}   /* LEITURA-CRIA r2 (juiz): a pergunta sai com a trava solta (op.fora › vacPerguntarCriar) e, depois da resposta, a base é relida */
-    if(fresh){this.jaGravadas(fresh);await this.perdidas(fresh);this.esperaSaida(fresh)}const n=this.queue.length;
+    if(fresh){this.jaGravadas(fresh);await this.perdidas(fresh);this.esperaSaida(fresh);this.conflitos(fresh)}const n=this.queue.length;
     /* rodada final da entrega 4 · Mover ponto e Colocar no mapa (modo sobre) esperam na fila quem pode configurar, como a CIL-08: quem não pode
        grava o resto da fila; nada é recusado nem sai da fila, e a auditoria só registra o que valeu */
     const E0=sobreEsperam(this.queue,fresh||vazio());if(n&amp;&amp;this.queue.every(o=>E0.has(o))){if(fresh){this.data=completar(fresh);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op))}this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(fresh||vazio());break}
@@ -45318,13 +45350,13 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh);if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
+    for(const o of ops)if(o._viu)delete o._viu.troca;vacConfirmou(ops,D,fresh);if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
-  this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
+  this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this._redesenhar){this._redesenhar=false;telaRedesenhar()}if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(cilSoMover())return fmSemPerm('lancar');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
   let r;try{r=await this.ler()}catch(e){return toast('Não consegui ler a base: '+e.message,1)}if(!r)return toast('Ainda não existe base gravada');const d=await this.sub(PAGE.backupDir,true);const nm=bkNome('botao');await this.escrever(r,d,nm);toast('Backup criado: '+PAGE.backupDir+'/'+nm)}};
@@ -45354,16 +45386,18 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato
 /* a fila é do navegador, não da pessoa: se nada nela é de quem está na sessão, os avisos dizem de quem é. null = há algo dela (ou a fila está vazia) */
 function filaDeOutro(Q){const eu=user(),id=vacPessoa.eu().id;return Q.length&amp;&amp;eu&amp;&amp;Q.every(o=>o.por&amp;&amp;o.por!==eu&amp;&amp;!(id&amp;&amp;o.it&amp;&amp;String(o.it.porId||'')===String(id)))?{n:Q.length,nomes:[...new Set(Q.map(o=>o.por))].join(', ')}:null}
 function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m||desenhando())return;vacFaixaTroca(S);   /* TROCA-BASE (juiz P1-2): a Linha 360° também mostra a faixa da base trocada */let el=$('#l3Fila');
- if(S.test||!erro||!S.queue.length){el?.remove();return}
+ const V=S.test?[]:velhaLer(S.origem),F=!!erro&amp;&amp;!!S.queue.length;   /* LINHA-R01-VELHA: a mesma faixa lista o que não entrou, até a pessoa tocar em Entendi */
+ if(S.test||!F&amp;&amp;!V.length){el?.remove();return}
  if(S.saving)return;
- const G=new Map();for(const op of S.queue){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
+ const G=new Map();for(const op of F?S.queue:[]){const k=JSON.stringify([op.por||'pessoa não identificada','não gravou: '+erro]);G.set(k,(G.get(k)||0)+1)}
  if(!el){el=document.createElement('div');el.id='l3Fila';el.className='l3-av no-print';el.setAttribute('role','status');m.before(el)}
  const h=[...G].map(([k,n])=>{const[por,motivo]=JSON.parse(k);return`<p data-fila>${n>1?n+' alterações':'Alteração'} de ${esc(por)} aguardando (${esc(motivo)})</p>`}).join('')
   /* a casca esconde o cabeçalho (#stBase): o botão do selo "aguardando o ponto voltar" fica também aqui */
-  +(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA?`<p><button class="b sm" id="l3DescEspera" title="${esc(PONTO_ESPERA_DICA)}">Descartar as que esperam o ponto</button></p>`:'')+vacRecuperacaoBotao(S);
+  +(F&amp;&amp;!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA?`<p><button class="b sm" id="l3DescEspera" title="${esc(PONTO_ESPERA_DICA)}">Descartar as que esperam o ponto</button></p>`:'')+(F?vacRecuperacaoBotao(S):'')
+  +(V.length?`<p><b>${V.length>1?V.length+' alterações do mesmo registro e campo':'Uma alteração do mesmo registro e campo'} em mais de uma estação</b></p>${V.slice(0,5).map(x=>`<p data-velha>${esc(x.txt)}</p>`).join('')}${V.length>5?`<details><summary>Ver mais ${V.length-5}</summary>${V.slice(5).map(x=>`<p data-velha>${esc(x.txt)}</p>`).join('')}</details>`:''}<p><button class="b sm" id="l3VelhaOk">Entendi, limpar a lista</button></p>`:'');
  /* FILA-AVISO-FIRME (23/12/2026): só reescreve o aviso quando muda; antes cada atualização do topo (a cada tentativa de gravar) recriava o botão, e o toque podia cair num botão já trocado */
  if(el._h!==h){el._h=h;el.innerHTML=h}
- const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
+ const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam();const vo=$('#l3VelhaOk');if(vo)vo.onclick=()=>{velhaAnotar(S.origem,[],new Set(V.map(x=>x.op+x.g)));topo()}}
 function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
@@ -46022,6 +46056,46 @@ function ordenarFila(Q){let ult=-Infinity;const L=(Q||[]).map((o,i)=>{const real
  const R=L.map(x=>x.o);
  for(let i=0;i<R.length;i++){const o=R[i];if(!o||o.k!=='local'||!o.ponto)continue;const id=String(o.ponto.id),j=R.findIndex((x,k)=>k<i&amp;&amp;x&amp;&amp;dependeDoPonto(x,id));if(j>=0){R.splice(i,1);R.splice(j,0,o)}}
  return R}
+/* LINHA-R01-VELHA (24/12/2026) · o que esta estação via quando fez a alteração. op._viu fica só na fila deste navegador (como _anc): nunca vai para a
+   base, a auditoria nem os exports. f = por campo, o valor de antes e uma marca do resto do registro; s = os registros da auditoria (e da fila) desse
+   registro que ela já tinha visto; t = a maior hora entre os últimos registros vistos (uma alteração feita depois de vê-los não pode ser mais velha
+   que eles: se a hora dela diz isso, o relógio não serve para decidir). Só os tipos de um registro; limpeza com conflito próprio (op.conf) fica fora */
+const VELHA_LS='linha.naoEntrou',VELHA_UM=new Set(['vinculo','feito']),VELHA_VISTOS=60;
+const velhaSel=v=>{const j=JSON.stringify(v??null);if(j.length<160)return j;let a=5381,b=52711;for(let i=0;i<j.length;i++){const c=j.charCodeAt(i);a=a*33^c;b=b*31^c}return j.length+':'+(a>>>0).toString(36)+(b>>>0).toString(36)};
+/* campo como a pessoa o vê: x e y são a posição; o ID vai com o nome; identificação e carimbo de quem fez não são campo */
+const velhaGrupo=f=>/^(id|chave|arq|em|por|porId)$|(Em|Por|PorId)$/.test(f)?'':f==='x'||f==='y'?'posicao':f.replace(/Ids?$/,'');
+function velhaAlvo(o){const it=o&amp;&amp;o.it||{};if(!o)return null;if(o.k==='vinculo')return o.cod==null?null:{k:'vinculo',id:String(o.cod)};
+ if(o.k==='desfeito')return o.alvo==null?null:{k:'feito',id:String(o.alvo)};if(it.id==null)return null;const id=String(it.id);
+ if(o.k==='cil')return['item','cl','cat','feito','val','auto'].includes(o.t)?{k:'cil.'+o.t,id}:null;
+ return o.k==='form'?{k:o.t==='modelo'?'modelo':'form',id}:['ponto','area','posto','chk','foto','fotoDono','feito'].includes(o.k)?{k:o.k,id}:null}
+function velhaReg(D,o,al){const C=D.cil||{},c=o.it&amp;&amp;o.it.chave,L={ponto:D.pontos,area:D.areas,posto:D.postos,chk:D.checklists,form:D.formularios,modelo:D.modelosForm,foto:D.fotos,fotoDono:D.fotosDono,feito:D.feitos,
+  'cil.item':C.itens,'cil.cl':C.centerline,'cil.cat':C.categorias,'cil.feito':C.feitos,'cil.val':C.validades,'cil.auto':C.autoclave}[al.k];
+ return(Array.isArray(L)?L:[]).find(x=>x&amp;&amp;(String(x.id)===al.id||c&amp;&amp;x.chave===c))||null}
+/* os valores que a alteração toca, por campo: os dela (reg null) ou os do registro na base D */
+function velhaValores(o,al,reg,D){if(al.k==='vinculo'){const p=reg&amp;&amp;(D.pontos||[]).find(p=>p.ativo!==false&amp;&amp;(Array.isArray(p.equipamentos)?p.equipamentos:[]).some(c=>String(c)===al.id));return{local:{local:reg?(p?String(p.id):null):o.ponto==null?null:String(o.ponto)}}}
+ if(al.k==='feito')return{marca:{marca:reg?!!reg.id&amp;&amp;!reg.anulado:o.k==='feito'}};
+ const R={};for(const f of Object.keys(o.it).sort()){const g=velhaGrupo(f);if(!g)continue;let v=(reg||o.it)[f];if(reg&amp;&amp;al.k==='ponto'&amp;&amp;f==='nome'&amp;&amp;reg.numero!=null&amp;&amp;/^\S+ \d+$/.test(v||'')&amp;&amp;v.endsWith(' '+reg.numero))v=null;   /* nome dado pelo Colocar (muda com o número): ninguém o escreveu */(R[g]||(R[g]={}))[f]=f==='ativo'?v!==false:v??null}return R}
+function velhaResto(reg,g){return reg?velhaSel(Object.keys(reg).sort().filter(f=>f!=='equipamentos'&amp;&amp;velhaGrupo(f)&amp;&amp;velhaGrupo(f)!==g).map(f=>[f,reg[f]])):''}
+/* o que a auditoria da base diz desse registro (a área também recebe pontos pelo Colocar; o desfeito não leva a
+   referência na auditoria: é achado pela hora gravada na marcação) */
+function velhaEntradas(D,al,reg,todos){const pts=al.k==='area'&amp;&amp;(reg||todos)?new Set(((reg||{}).pts||[]).map(String)):null,k=al.k.split('.')[0];
+ return(D.auditoria||[]).filter(a=>a&amp;&amp;a.id&amp;&amp;(k==='feito'?(a.k==='feito'&amp;&amp;String(a.ref)===al.id)||(a.k==='desfeito'&amp;&amp;!!reg&amp;&amp;!!a.em&amp;&amp;reg.anuladoEm===a.em):(a.k===(k==='modelo'?'form':k)&amp;&amp;String(a.ref)===al.id)||(pts&amp;&amp;a.k==='local'&amp;&amp;(todos||pts.has(String(a.ref))))))}
+function velhaViu(o,D,Q){const al=velhaAlvo(o);if(!al||!D)return null;const reg=velhaReg(D,o,al),f={},V=velhaValores(o,al,reg||{},D);for(const g of Object.keys(V))f[g]=[velhaSel(V[g]),velhaResto(reg,g)];if(!Object.keys(f).length)return null;
+ const s=velhaEntradas(D,al,reg,1).map(a=>String(a.id)).concat((Q||[]).filter(x=>{const y=velhaAlvo(x);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id||al.k==='area'&amp;&amp;x.k==='local'}).map(x=>String(x.id)));
+ return{f,s,t:Math.max(0,...(D.auditoria||[]).slice(-VELHA_VISTOS).map(a=>a&amp;&amp;Date.parse(a.em||0)||0))}}
+/* a lista da faixa, por pasta, neste navegador; só sai quando a pessoa toca em "Entendi" */
+function velhaLer(origem){const m=LS.get(VELHA_LS,{})||{};return Array.isArray(m[origem||''])?m[origem||'']:[]}
+function velhaAnotar(origem,N,tirar){if(!N.length&amp;&amp;!tirar)return;const m=LS.get(VELHA_LS,{})||{},L=velhaLer(origem).filter(x=>!(tirar&amp;&amp;tirar.has(x.op+x.g))).concat(N);if(L.length)m[origem||'']=L;else delete m[origem||''];LS.set(VELHA_LS,m)}
+const VELHA_CAMPO={posicao:'posição',nome:'nome',pol:'contorno',ativo:'situação',fluxo:'fluxo',pts:'pontos da área',eq:'equipamento da foto',local:'local no mapa',marca:'marcação',feito:'marcação',pessoas:'pessoas',area:'área',ponto:'ponto',nota:'observação',titulo:'título',frequencia:'frequência'};
+function velhaNome(D,al){const r=(L,p)=>(L||[]).concat(p||[]).find(x=>x&amp;&amp;String(x.id)===al.id)||{};
+ return al.k==='ponto'?'Ponto '+(r(D.pontos,PONTOS_PADRAO).numero||al.id):al.k==='area'?'Área '+(r(D.areas,AREAS_PADRAO).nome||al.id):al.k==='vinculo'?al.id:al.k==='foto'||al.k==='fotoDono'?'Foto '+al.id.split('/').pop():al.k==='posto'?'Posto '+(r(D.postos).op||al.id):
+  al.k==='chk'?'Checklist '+(r(D.checklists).titulo||al.id):al.k==='form'?'Formulário '+(r(D.formularios).titulo||al.id):al.k==='modelo'?'Modelo '+(r(D.modelosForm).nome||al.id):al.k==='feito'?'Checklist '+al.id.split('|').join(' '):'Limpeza '+al.id.split('|').join(' ')}
+function velhaValor(D,g,v){const L=Object.values(v||{}),n=x=>Math.round(+x*10)/10;if(g==='posicao')return L[0]==null?'sem posição':`${n(v.x)} × ${n(v.y)}`;if(g==='pol')return L[0]?'contorno de '+String(L[0]).trim().split(/\s+/).length+' cantos':'sem contorno';
+ if(g==='ativo')return L[0]?'ativo':'desativado';if(g==='marca'||g==='feito')return L[0]?'feito':'não feito';if(g==='local')return L[0]==null?'sem local':velhaNome(D,{k:'ponto',id:L[0]});
+ const x=L[0];if(x==null||x==='')return'vazio';const t=Array.isArray(x)&amp;&amp;x.every(y=>typeof y!=='object')?x.join(', ')||'vazio':typeof x==='object'?'':String(x);return t?`“${t.length>80?t.slice(0,79)+'…':t}”`:'o que foi preenchido'}
+function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNome(base,al)+', '+(VELHA_CAMPO[g]||g),m=`${velhaValor(base,g,meu)} (${on.por||'pessoa não identificada'}, ${brh(on.em)})`,d=velhaValor(base,g,dele),q=`${quem} (${brh(quando)})`;
+ return t==='entra'?`${reg}: ${m} entra no lugar de ${d}, de ${q}, que esta estação ainda não tinha visto. Confira.`:t==='volta'?`${reg}: ${m} entra de novo; ${q} alterou este registro nesse meio-tempo. Confira.`:
+  `${reg}: ${m} não foi gravado. Vale ${d}, de ${q}${duv?'. A hora dos computadores não diz com certeza qual é a mais nova: confira':', mais novo pela hora dos computadores'}.`}
 function pontoConfere(recusadas,ops,antes,D){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
@@ -75554,70 +75628,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "f7c9214f6ebf15fc0bd66f4b1fdd42652d0a5d37814314b6e35d964be1a5280f",
-      "bytes": 2911087
+      "sha256": "0e5440b1faae05c26c7b9464eb5b99d6afbd3b55250e86a9f2faaae8d29eb0ee",
+      "bytes": 2911293
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.21",
-      "sha256": "f17c7de2bb43da37811737daddb3963f88fd0cca41ed530505868c1a2d68223b",
-      "bytes": 1304677
+      "sha256": "edde4b09aee5d6a891104ccbb9f5233640b30c1505bb8903f3dd170bb87488c9",
+      "bytes": 1304883
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "4856e4e6a2831bbff81185208bb43ddf087c5a833fb7e79e3561328aff6d1a7a",
-      "bytes": 1896021
+      "sha256": "3f8c38efe2cde4aa6323ba93d7683f470640811a0541ff229019ecc3fedf6940",
+      "bytes": 1896227
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.13",
-      "sha256": "f9e2196492b50977b7e01e0f645e3628f645a11b143b271ae46e74ace8fb9830",
-      "bytes": 1123301
+      "sha256": "76ad0d63e13a1a7a172bf78541cd00b0181a121cbfa4d90d10376142ee163bad",
+      "bytes": 1123507
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "5444ff47ea6c233cf07ba2642378a8e6e6f5a0910c5ce6f69b34c13a343d2af5",
-      "bytes": 1032358
+      "sha256": "78e80ec22108766d798e599ad4ea6647ade02fabbd45fc10092972e2ed8c8e66",
+      "bytes": 1032564
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.10",
-      "sha256": "d7f8de96be035140eab52d7aa2dc6d5e65f311bceb4f65c54e8ef232501d9c73",
-      "bytes": 990275
+      "sha256": "b12c7ef5fcd0146e8dc764987a6189a092f5311d38fa2a586722f08d4c1e1653",
+      "bytes": 990481
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "240d4d8c9cdb3adaa8eeb3c86f49186a9571e296e72387351b07a4d1aa58a4cd",
-      "bytes": 1818931
+      "sha256": "50c626b3149ad256c08fa15db1b955c11ee4c33ce754ddfebeba7da69fe30309",
+      "bytes": 1832441
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "ca6f498b15fddd313b80c4271807290a1ec591c4507f731890ee8fe21baaee14",
-      "bytes": 826274
+      "sha256": "80e91b6cb3e1511a8d2fa50e2f9ed768677285f0f49d6c8598c13d24e91d506f",
+      "bytes": 826480
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.1",
-      "sha256": "798c432838e5edc6031f315dc3e50cbbdb841355cb8f6f68dadb2136bea71edf",
-      "bytes": 1927089
+      "sha256": "76eba6512a18facd1bd73b60d6b1b35b83125c302c3a4a9b7a1cb3c27d9d999c",
+      "bytes": 1927295
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d8421124f19b715834230d1828c9ef8d0d1ee2f499f00f2303cbdc6ed5a9aa81",
+  "enginesSha256": "46dd2c9b7c5bb57af0c14725a74e0820760f3a64b77fc5bc12347f547581b120",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

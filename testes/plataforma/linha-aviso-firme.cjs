@@ -39,6 +39,28 @@ const LINHA = 'Módulo Linha 360°';
     await b.click(); await f.waitForFunction(() => !Store.queue.length && !Store.saving, null, { timeout: 20000 });
     ok('o toque no botão dado durante uma nova tentativa de gravar descarta as que esperam o ponto');
     await c.close();
+    /* LINHA-R01-VELHA: outra estação grava por cima e, no mesmo ponto, um nome mais novo. O desta estação não volta: a mesma faixa diz o que
+       não entrou e quem gravou depois, continua depois do F5 e sai no botão; a fila fica vazia e a base não muda */
+    for (const largura of [1440, 390]) {
+      const { c, pg } = await abrir('ADM', largura); let f = await linha(pg);
+      const grava = (id, nome) => f.evaluate(([id, nome]) => { Store.commit({ k: 'ponto', it: { id, nome } }, { silencio: true }); clearTimeout(Store.t); return Store.save(); }, [id, nome]);
+      await grava('1', 'Um'); await f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
+      await f.evaluate(async () => { window.velha = JSON.parse(JSON.stringify(await Store.ler())); });
+      await grava('4', 'Nome desta estação'); await f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
+      await f.evaluate(async () => { const b = window.velha; b.rev += 1; b.revId = 'r-outra'; b.pontos = b.pontos.filter(p => p.id !== '4').concat([{ ...(b.pontos.find(p => p.id === '4') || { id: '4' }), nome: 'Nome mais novo' }]);
+        b.auditoria.push({ em: new Date(Date.now() + 60000).toISOString(), por: 'Bia Fictícia', k: 'ponto', id: 'op-bia', ref: '4' }); await Store.escrever(b); await Store.reload(); await Store.save(); render(); });
+      await f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
+      const naBase = () => f.evaluate(async () => { const b = await Store.ler(); return [b.pontos.find(p => p.id === '4').nome, JSON.stringify(b).includes('_viu')]; });
+      assert.deepEqual(await naBase(), ['Nome mais novo', false], 'fica o mais novo');
+      const linhaAviso = () => f.locator('#l3Fila [data-velha]');
+      await linhaAviso().waitFor({ state: 'visible', timeout: 10000 });
+      assert.match(await linhaAviso().textContent(), /Ponto 4, nome: “Nome desta estação” \(.*\) não foi gravado\. Vale “Nome mais novo”, de Bia Fictícia/);
+      if (process.env.PRINT) await pg.screenshot({ path: process.env.PRINT + '-' + largura + '.png' });
+      await pg.reload(); f = await linha(pg); await linhaAviso().waitFor({ state: 'visible', timeout: 10000 });
+      const bt = f.locator('#l3Fila #l3VelhaOk'); await bt.scrollIntoViewIfNeeded(); const cx = await bt.boundingBox(); assert.ok(cx && cx.x >= 0 && cx.x + cx.width <= largura + 1, 'botão dentro da tela em ' + largura + ' px');
+      await bt.click(); await f.waitForSelector('#l3Fila', { state: 'detached', timeout: 10000 }); assert.deepEqual(await naBase(), ['Nome mais novo', false]);
+      await c.close(); ok('mais velha não volta por cima da mais nova; a faixa diz o que não entrou, fica no F5 e sai no botão (' + largura + ' px)');
+    }
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     ok('linha-aviso-firme');
   } catch (e) { console.error('FALHA linha-aviso-firme:', e); process.exitCode = 1; }

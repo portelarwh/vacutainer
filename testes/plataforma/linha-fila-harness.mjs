@@ -17,7 +17,7 @@ function trecho(src,prefixo){const L=src.split('\n'),i=L.findIndex(l=>l.startsWi
 const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
  'const pontoInativo=','function vinculoAplicar(','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
  'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const semSessao=','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
- 'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
+ 'const VELHA_LS=','const velhaSel=','const velhaGrupo=','function velhaAlvo(','function velhaReg(','function velhaValores(','function velhaResto(','function velhaEntradas(','function velhaViu(','function velhaLer(','function velhaAnotar(','const VELHA_CAMPO=','function velhaNome(','function velhaValor(','function velhaTexto(','const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 /* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila.
    LEITURA-CRIA (3.2.216): também VAC_BASES e vacPastaEmUso, que o save() consulta antes de criar a base, e vacPastaMudou/vacMesmaPasta, do reload(); r5: os arquivos de 00. Bases e o módulo na tela (vacNaTela) */
@@ -82,11 +82,25 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
 /* ---------- modelo simples ---------- */
 /* Pontos de cada estação (DONO), pontos de fábrica em comum (COMUM) e equipamentos em comum (XC1, XC2, que duas estações podem colocar).
    Cada campo de ponto guarda o último valor de CADA estação: a base tem de terminar com um deles (dentro da estação, a última edição vence).
-   Entre estações, o valor final pode ser o de uma edição mais velha (LINHA-R01-VELHA, limite conhecido): é só medido (cruzado). */
+   LINHA-R01-VELHA: entre estações, o valor final só pode ser o de uma edição mais velha, e uma edição que a vencedora não tinha visto só pode
+   ficar de fora, com aviso que diz o registro e o campo (velhaCalada e perdaCalada têm de dar vazio). Cada edição guarda o valor que a estação
+   via antes dela (viu): a que a vencedora viu, direta ou indiretamente, foi trocada de propósito e não é perda. */
 const DONO=[['1','2','3'],['6','7','8'],['12','14','15']],COMUM=['4','5','9'],XC=['XC1','XC2'],AREA=['preparo','montagem','embalagem'];
 const DESC=/não (foi|foram) gravad|não gravado|substituíd|descartad/;
 function modelo(){return{pt:new Map(),dono:new Map(),contest:new Set(),campo:new Map(),loc:new Map(),foto:new Map(),area:new Map(),conflito:false}}
-const marca=(M,id,f,s,v)=>{const k=id+'|'+f;let c=M.campo.get(k);if(!c)M.campo.set(k,c={por:new Map(),ult:undefined});c.por.set(s,v);c.ult=v};
+const marca=(M,id,f,s,v,viu=null)=>{const k=id+'|'+f;let c=M.campo.get(k);if(!c)M.campo.set(k,c={por:new Map(),ult:undefined,eds:[]});c.por.set(s,v);c.ult=v;c.eds.push({s,v,viu})};
+/* a lista de "não entrou / entrou no lugar de" que a pessoa lê na faixa (localStorage da estação) */
+const notas=e=>Object.values(JSON.parse(e.ls.getItem('ls.linha.naoEntrou')||'{}')).flat();
+const CAMPO={pos:'posicao',nome:'nome',ativo:'ativo'};
+function medeVelha(M,b,L,E){const N=E.flatMap(notas),J=x=>JSON.stringify(x),R={velha:[],velhaCalada:[],perdaCalada:[],avisada:[]};
+ for(const[k,c]of M.campo){const[id,f]=k.split('|'),p0=(b.pontos||[]).find(q=>q.id===id);if(!p0&&M.contest.has(id))continue;
+  const p={...(L.PONTOS_PADRAO.find(q=>q.id===id)||{}),...(p0||{})},v=J(f==='pos'?(L.temXY(p)?[p.x,p.y]:null):f==='ativo'?p.ativo!==false:p[f]);
+  const av=N.some(n=>n.k==='ponto'&&n.id===id&&n.g===CAMPO[f])||M.contest.has(id)&&E[M.dono.get(id)].avisos.some(a=>/Colocar no mapa não gravado/.test(a));   /* ponto em disputa: o Colocar recusado já avisa das alterações do ponto dele */if(av)R.avisada.push(k);
+  if(v!==J(c.ult)){R.velha.push(k);if(!av)R.velhaCalada.push(k)}
+  let i=c.eds.map(e=>J(e.v)).lastIndexOf(v);const viu=new Set();while(i>=0&&!viu.has(i)){viu.add(i);const w=J(c.eds[i].viu),de=i;i=-1;for(let j=de-1;j>=0;j--)if(J(c.eds[j].v)===w){i=j;break}}
+  const venc=[...viu][0];if(venc==null)continue;
+  for(const s of c.por.keys()){if(s===c.eds[venc].s)continue;const u=c.eds.map(e=>e.s).lastIndexOf(s);if(!viu.has(u)&&J(c.eds[u].v)!==v&&!av){R.perdaCalada.push(k);break}}}
+ return R}
 /* chave do próprio registro de cada operação (para o oráculo da espera; independente do sobreEsperam do produto) */
 const propria=(o,opChaves)=>o.k==='local'?['ponto:'+o.it.id,...(o.soSemLocal!=null?['eq:'+o.soSemLocal]:[]),...(o.area?['area:'+o.area]:[])]:o.k==='vinculo'?['eq:'+o.cod]:o.k==='ponto'?['ponto:'+o.it.id]:o.k==='area'?['area:'+o.it.id]:o.k==='fotoDono'?['fotoDono:'+o.it.id]:opChaves(o).slice(0,1);
 function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO),cruz=[],base=id=>(b.pontos||[]).find(q=>q.id===id),fab=id=>L.PONTOS_PADRAO.find(q=>q.id===id);
@@ -108,7 +122,7 @@ function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO
 const J2=x=>JSON.stringify(x);
 
 /* ---------- uma sequência ---------- */
-async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false}={}){
+async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false,medir=false}={}){
  const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},log=[],err=[];
  const P=pasta(),M=modelo(),sorteio=1+r(3),nE=estacoes||sorteio,E=[];
  for(let s=0;s<nE;s++){E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));}
@@ -155,7 +169,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
    return`colocar ${q} em ${id}${ar?' (área '+ar+')':''}${disputa?' (equipamento em comum)':''}`};
   if(a.t==='colocar'){if(!livre(a.q))return'';const H=M.loc.get(a.q)||[],d=H.some(h=>h.fora);return novo(a.id,a.q,d?null:a.ar,d)}   /* equipamento que já esteve em ponto de outra estação: o Colocar pode ser recusado (em disputa) */
   if(a.t==='colocarComum')return novo(a.id,a.q,null,true);
-  const ponto=(p,campos,via,txt)=>{e.commit({k:'ponto',it:{id:p,...campos},...(via?{viaSobre:1}:{})});for(const[f,v]of Object.entries(campos))if(f==='x')marca(M,p,'pos',s,[campos.x,campos.y]);else if(f!=='y')marca(M,p,f,s,v);if('ativo'in campos)M.pt.set(p,{ativo:campos.ativo});return txt};
+  const ponto=(p,campos,via,txt)=>{const q0={...(L().PONTOS_PADRAO.find(q=>q.id===p)||{}),...((e.S.data.pontos||[]).find(q=>q.id===p)||{})};e.commit({k:'ponto',it:{id:p,...campos},...(via?{viaSobre:1}:{})});for(const[f,v]of Object.entries(campos))if(f==='x')marca(M,p,'pos',s,[campos.x,campos.y],[q0.x,q0.y]);else if(f!=='y')marca(M,p,f,s,v,f==='ativo'?q0.ativo!==false:q0[f]);if('ativo'in campos)M.pt.set(p,{ativo:campos.ativo});return txt};
   if(a.t==='mover'){if(!pts.includes(a.p))return'';const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p}${via?' (modo sobre)':''}`)}
   if(a.t==='moverComum'){const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p} (ponto em comum)${via?' (modo sobre)':''}`)}
   if(a.t==='renomear'){if(!pts.includes(a.p))return'';return ponto(a.p,{nome:a.n},false,`renomear ${a.p} = ${a.n}`)}
@@ -209,8 +223,13 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
  const b=P.base()||{pontos:[],areas:[],fotosDono:[]},avisos=E.map(e=>e.avisos),R=erraModelo(M,b,L(),avisos);err.push(...R.err);
  for(const e of E){const n=await e.perdidas();if(n)err.push(e.nome+': perdidas() = '+n);if(e.S.queue.length)err.push(e.nome+': fila presa com '+e.S.queue.length+' ('+e.S.queue.map(o=>o.k).join(', ')+') · selo: '+(e.S.lastErr||'nenhum'))}
  /* sem conflito (cada estação no que é dela, só equipamento sem local): aviso de recusa é falso */
- if(!M.conflito)for(const e of E)for(const a of e.avisos)if(DESC.test(a))err.push(e.nome+': aviso falso: '+a);
- return{err,log,acoes,cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
+ if(!M.conflito)for(const e of E)for(const a of e.avisos)if(DESC.test(a)&&!notas(e).some(n=>a.includes(n.txt)))err.push(e.nome+': aviso falso: '+a);
+ /* LINHA-R01-VELHA: nada velho por cima do novo, nem perda, sem aviso; e o aviso só fala de registro e campo que outra estação também editou */
+ const velha=medeVelha(M,b,L(),E);
+ if(!medir){for(const k of velha.velhaCalada)err.push('edição mais velha por cima da mais nova, sem aviso: '+k);for(const k of velha.perdaCalada)err.push('edição perdida sem aviso: '+k);
+  for(const e of E)for(const n of notas(e)){const c=n.k==='ponto'&&M.campo.get(n.id+'|'+Object.keys(CAMPO).find(x=>CAMPO[x]===n.g)),v=n.k==='vinculo'&&M.loc.get(n.id);
+   if(!(c&&new Set(c.eds.map(x=>x.s)).size>1||v&&new Set(v.map(x=>x.s)).size>1))err.push(`${e.nome}: aviso falso de conflito: ${JSON.stringify(n)}`)}}
+ return{err,log,acoes,velha,notas:E.map(notas),cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
 
 /* encolhe a sequência que falha (ddmin): tira blocos de ações enquanto ainda falha; devolve o roteiro mínimo */
 async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{const x=await sequencia(semente,{roteiro:R});return x.err.length>0&&(!igual||igual(x))};let R=(await sequencia(semente,{passos,...op})).acoes,n=2;
@@ -218,4 +237,4 @@ async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{c
   for(let i=0;i<R.length;i+=t){const sem=R.slice(0,i).concat(R.slice(i+t));if(sem.length&&await falha(sem)){R=sem;n=Math.max(n-1,2);cortou=true;break}}
   if(!cortou){if(n>=R.length)break;n=Math.min(n*2,R.length)}}
  return R}
-export {sequencia,menor,estacao,pasta,prng};
+export {notas,sequencia,menor,estacao,pasta,prng};
