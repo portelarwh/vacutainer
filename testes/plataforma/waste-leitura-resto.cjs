@@ -25,10 +25,14 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       window.__segura = () => { const s = {}; s.p = new Promise(r => { s.solta = r; }); return s; };
       window.__espera = ms => new Promise(r => setTimeout(r, ms || 40));
       // pasta fictícia: a pasta de entrada tem um arquivo com o nome da pasta; Logo.png com o nome da pasta; a listagem e a logo podem ser seguradas
-      window.__pasta = (nome, seg = {}) => { const arq = 'kkbc-pasta-' + nome + '.csv';
-        const ent = { entries: async function* () { if (seg.lista) await seg.lista.p; yield [arq, { kind: 'file', name: arq, getFile: async () => new File(['x'], arq) }]; } };
-        const sobe = async (d, n) => { if (n === DIR_IN.split('/')[0]) { const resto = DIR_IN.split('/').slice(1); let h = ent; for (let i = resto.length; i > 0; i--) { const dentro = h, k = resto[i - 1]; h = { getDirectoryHandle: async m => m === k ? dentro : nf() }; } return resto.length ? h : ent; } return nf(); };
-        return { nome, kind: 'directory', getDirectoryHandle: async n => sobe(null, n), getFileHandle: async n => { if (n !== 'Logo.png') nf(); return { getFile: async () => { if (seg.logo) await seg.logo.p; return new File(['logo-' + nome], 'Logo.png', { type: 'image/png' }); } }; } }; };
+      window.__removidos = [];
+      window.__pasta = (nome, seg = {}) => { const arq = 'kkbc-pasta-' + nome + '.csv', falha = seg.falha;
+        const feito = { getFileHandle: async n => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }) };
+        const ent = { entries: async function* () { if (falha) nf(); if (seg.lista) await seg.lista.p; yield [arq, { kind: 'file', name: arq, getFile: async () => new File(['x'], arq) }]; },
+          removeEntry: async n => { __removidos.push(nome + ':' + n); }, getDirectoryHandle: async n => n === DIR_DONE.split('/')[1] ? feito : nf(), getFileHandle: async () => nf() };
+        return { nome, name: nome, kind: 'directory', isSameEntry: async o => !!o && o.nome === nome, getDirectoryHandle: async n => n === DIR_IN ? ent : nf(),
+          getFileHandle: async n => { if (n !== 'Logo.png') nf(); return { getFile: async () => { if (seg.logo) await seg.logo.p; return new File(['logo-' + nome], 'Logo.png', { type: 'image/png' }); } }; } }; };
+      window.__av = []; const t0 = toast; toast = (...x) => { __av.push(String(x[0])); return t0(...x); };
       window.__S0 = { mode: ST.mode, dir: ST.dir }; window.__volta = () => Object.assign(ST, __S0);
     });
 
@@ -75,6 +79,42 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
           out.pasta = WAc.x && WAc.x.d.v; out.lidoEmMudou = WAc.lidoEm !== lido; return out;
         } finally { vacFicha.carregarUma = cu; vacFicha.dados = da; WAc.x = x0; WAc.lidoEm = l0; __volta(); } });
       assert.equal(r.ordem, 'nova', 'a leitura antiga trocou as ações'); assert.equal(r.pasta, 'nova', 'entraram as ações da pasta anterior'); assert.equal(r.lidoEmMudou, false, 'a leitura da pasta anterior contou como lida');
+    });
+
+    // r2 (juiz): a prévia montada com o arquivo da pasta de entrada fica presa à pasta; leitura que some avisa; mesma pasta reconectada não é troca
+    const LISTA = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_grupos.txt'), 'utf8').replace(/USD/g, 'BRL');
+    const importa = (entrada, conf) => f.evaluate(async ({ L, entrada, conf }) => { const c0 = commit, cf = window.confirm, pr = window.prompt, gravou = []; __removidos.length = 0; __av.length = 0; let pediu = null;
+      commit = async (l) => { gravou.push(l); }; window.confirm = m => { pediu = m; return conf; }; window.prompt = () => 'Pessoa Teste';
+      try { ST.mode = 'pasta'; ST.dir = __pasta('A'); document.getElementById('impPer').value = '2026-11'; await readFile(new File([L], 'kkbc-pasta-A.txt'), entrada); for (let i = 0; i < 50 && !(IMP && IMP._impacto); i++) await __espera(50);
+        const montou = !!(IMP && IMP.R && IMP.R.recs.length) && !document.getElementById('btnDoImp').disabled; ST.dir = __pasta('B'); await renderEntrada(); await doImport(); await __espera(80);
+        return { montou, gravou, removidos: [...__removidos], pediu, av: __av.join(' | '), previa: !!IMP };
+      } finally { commit = c0; window.confirm = cf; window.prompt = pr; IMP = null; __volta(); } }, { L: LISTA, entrada, conf });
+    await caso('r2 prévia da pasta de entrada: trocou a pasta, a prévia sai com aviso e a importação não grava nem tira arquivo da entrada', async () => {
+      const r = await importa(true, true); assert.ok(r.montou, 'a prévia não montou');
+      assert.deepEqual([r.gravou, r.removidos], [[], []], 'gravou na outra pasta: ' + JSON.stringify(r)); assert.equal(r.previa, false, 'a prévia da pasta anterior ficou'); assert.match(r.av, /A pasta mudou\. Escolha o arquivo de novo\./);
+    });
+    await caso('r2 prévia de arquivo do computador: com a pasta trocada, a confirmação mostra a pasta que recebe e nada sai da entrada', async () => {
+      let r = await importa(false, false); assert.ok(r.montou); assert.match(r.pediu || '', /"B"/, 'não pediu confirmação com a pasta: ' + JSON.stringify(r)); assert.deepEqual([r.gravou, r.removidos], [[], []]);
+      r = await importa(false, true); assert.equal(r.gravou.length, 1, 'confirmado, importa: ' + JSON.stringify(r)); assert.deepEqual(r.removidos, []);
+    });
+    await caso('r2 "Interpretar": pasta trocada durante a leitura avisa; a mesma pasta reconectada não é troca', async () => {
+      const r = await f.evaluate(async () => { const csv = 'Ordem;Componente\n1;2\n', out = {}; const lento = (n, s) => ({ name: n, size: csv.length, lastModified: 1, text: async () => { await s.p; return csv; } });
+        try { ST.mode = 'pasta'; __av.length = 0; let s = __segura(); ST.dir = __pasta('A'); let p = readFile(lento('outra.csv', s), true); await __espera(); ST.dir = __pasta('B'); s.solta(); await p; await __espera(); out.troca = __av.join(' | ');
+          s = __segura(); ST.dir = __pasta('A'); p = readFile(lento('mesma-pasta.csv', s), true); await __espera(); ST.dir = __pasta('A'); s.solta(); await p; await __espera(); out.mesma = document.getElementById('impSrc').textContent; return out; } finally { __volta(); } });
+      assert.match(r.troca, /A pasta mudou\. Escolha o arquivo de novo\./); assert.equal(r.mesma, 'Arquivo: mesma-pasta.csv', 'a mesma pasta reconectada foi tratada como troca');
+    });
+    await caso('r2 Limpar ou colar durante uma leitura lenta: a leitura antiga não volta com a prévia', async () => {
+      const r = await f.evaluate(async () => { const csv = 'Ordem;Componente\n1;2\n', out = {};
+        for (const k of ['limpar', 'colar']) { const s = __segura(), p = readFile({ name: 'lenta-' + k + '.csv', size: csv.length, lastModified: 1, text: async () => { await s.p; return csv; } }); await __espera();
+          if (k === 'limpar') document.getElementById('btnLimparImp').click(); else { document.getElementById('impTxt').value = 'Ordem;Componente\n9;9\n'; interpretPaste(); }
+          s.solta(); await p; await __espera(); out[k] = document.getElementById('impSrc').textContent; }
+        document.getElementById('btnLimparImp').click(); return out; });
+      assert.equal(r.limpar, '', 'voltou depois de Limpar: ' + r.limpar); assert.equal(r.colar, 'Fonte: texto colado', 'trocou o texto colado: ' + r.colar);
+    });
+    await caso('r2 contador da aba Importar: zera quando a pasta de entrada não pode ser lida', async () => {
+      const r = await f.evaluate(async () => { const nav = () => document.querySelector('#nav [data-t=importar]').textContent.trim();
+        try { ST.mode = 'pasta'; ST.dir = __pasta('A'); await renderEntrada(); const antes = nav(); ST.dir = __pasta('C', { falha: true }); await renderEntrada(); return [antes, nav()]; } finally { __volta(); } });
+      assert.equal(r[0], 'Importar 1'); assert.equal(r[1], 'Importar', 'o contador ficou com a pasta anterior');
     });
 
     assert.deepEqual(erros, [], 'erro na página: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'pedido externo');

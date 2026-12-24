@@ -30394,6 +30394,10 @@ async function doImport(){
  const mot=$('#impMotivo'), motivo=mot?.value.trim()||'';
  if(impacto.fechados.length&amp;&amp;!motivo){toast('Informe o motivo para alterar um mês fechado.');mot?.focus();return}
  {const b=$('#btnDoImp');if(b?.disabled&amp;&amp;!b._grava)return}
+ /* r2 (juiz): a prévia do arquivo da pasta de entrada só importa na mesma pasta; a de arquivo do computador ou de texto colado, com a pasta trocada
+    desde a prévia, pergunta pela pasta que vai receber. Nada sai da pasta de entrada de outra pasta */
+ if(ST.mode==='pasta'&amp;&amp;meta.entrada&amp;&amp;!(await mesmaPasta(meta.pasta,ST.dir))){if(IMP===previa)impTiraPasta();else toast(MUDOU_PASTA);return}
+ if(ST.mode==='pasta'&amp;&amp;!meta.entrada&amp;&amp;meta.pastaPrev&amp;&amp;!(await mesmaPasta(meta.pastaPrev,ST.dir))&amp;&amp;!confirm('A pasta mudou depois da prévia. Importar na pasta "'+((ST.dir&amp;&amp;ST.dir.name)||'')+'"?'))return;
  if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;vacNomeLivre(n);renderMeta()}
  const impId=uid(), ver=CFG().ver, verKey=r=>impVerKey(r,ver), userMap={...previa.userMap};
  const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
@@ -30407,7 +30411,7 @@ async function doImport(){
    extras:R.extra,outrosGrupos:R.outros||null,dataExtracao:R.dataExtr||null,formato:R.grade?'grade KKBC_ORD (controladoria)':previa.list?'lista KKBC_ORD':'grade',moedas:M.cont,substituicaoReduzida:impacto.reducoes.slice(0,50),status:R.rej.length?'importado com alertas':'importado',motivo,original:!!original,rejeicoes:R.rej.slice(0,200)}};
  Object.assign(opImp,opAutor(opImp));const mutImp=b=>{if(IMP!==previa||previa.R!==R||previa._impacto!==impacto.assinatura)throw desatualizada;OPS.importacao(b,opImp)};mutImp.op={tipo:'importacao',a:opImp};
  try{await commit('Importação KKBC_ORD',mutImp,`${meta.arquivo} · ${txtOrdens(rows)} · ${rows.length} linhas · ${pers.map(fmtM).join(', ')}`)}catch(e){if(e!==desatualizada&amp;&amp;e!==OPS_IMP_MUDOU)throw e;if(original)try{await original.d.removeEntry(original.nm)}catch(err){console.warn(err)}refazer();return}
- if(meta.entrada&amp;&amp;ST.mode==='pasta'){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
+ if(meta.entrada&amp;&amp;ST.mode==='pasta'&amp;&amp;await mesmaPasta(meta.pasta,ST.dir)){try{const inD=await subDir(DIR_IN);const done=await subDir(DIR_DONE);await writeFile(done,meta.arquivo,meta.raw);await inD.removeEntry(meta.arquivo)}catch(e){console.warn(e)}}
  toast(`Importadas ${rows.length} linhas de ${new Set(rows.map(r=>r.ordem)).size} ordens.`);
  IMP=null;$('#impTxt').value='';$('#impFile').value='';$('#impSrc').textContent='';
  /* 1.8.2: fica na importação (não volta ao Painel); mostra o resultado e já deixa pronto para a próxima */
@@ -31461,7 +31465,8 @@ const OPS_IMP_MUDOU=new Error('Prévia desatualizada'),OPS_IMP_SAIU=new Error('i
 const NUM_MES=(m,L)=>JSON.stringify([m,L.map(o=>[o.ordem,Object.entries(o).filter(x=>!/^(comentarios|acoesAbertas|score)$/.test(x[0])&amp;&amp;typeof x[1]==='number')])]);   /* só valores: comentário e ação de outra pessoa não impedem fechar */
 /* WASTE-FECHADO-ID (24/12/2026): quem fechou ou reabriu o mês vai pelo ID do cadastro ao lado do nome (userId, reabertoPorId; contrato 8).
    Compara pelo ID quando os dois lados têm (o nome pode mudar no cadastro); registro ou operação sem ID (fechamento antigo) compara pelo nome, só para
-   saber se é o mesmo fechamento, sem ligá-lo a ninguém. ID de um lado só: pessoas diferentes. quemFech mostra o nome atual pelo ID, ou o gravado */
+   saber se é o mesmo fechamento, sem ligá-lo a ninguém. ID vazio de um lado e preenchido do outro: pessoas diferentes (a operação ou o viu
+   antigo, sem a chave do ID, compara pelo nome). quemFech mostra o nome atual pelo ID, ou o gravado */
 const mesmoQuem=(n1,i1,n2,i2)=>i1!==undefined&amp;&amp;i2!==undefined&amp;&amp;(i1||i2)?String(i1||'')===String(i2||''):(n1||'')===(n2||''),
  quemFech=c=>c?vacPessoa.nome(c.userId,c.user):'';
 const opAutor=a=>({quem:a.quem??user(),quemId:a.quemId??vacPessoa.eu().id,em:a.em||nowISO()});
@@ -32077,30 +32082,37 @@ function renderConfig(){{const l=$('#lnkMetasWaste');if(l)l.href=typeof vacPorta
  :ST.mode==='teste'?'<p class="warn">Modo de teste: nada é gravado. Recarregue a página para sair.</p>'
  :`<p><span class="dot wn"></span>Sem pasta da rede: os dados ficam só neste navegador. Escolha a pasta (a mesma do OEE e do Gel) para compartilhar a base.</p>`;
 }
-/* WASTE-LEITURA-RESTO: a lista só é desenhada pela leitura mais nova, da pasta conectada; "Interpretar" com a pasta trocada não lê */
-const ENT={seq:0};
-async function renderEntrada(){const box=$('#entradaBox');const n=++ENT.seq,pasta=ST.dir;box.innerHTML='';if(ST.mode!=='pasta')return;
+/* WASTE-LEITURA-RESTO: a lista só é desenhada pela leitura mais nova, da pasta conectada; "Interpretar" com a pasta trocada não lê.
+   r2 (juiz): compara a pasta (isSameEntry), não o objeto: reconectar a mesma pasta não é troca. A prévia de um arquivo da pasta de entrada
+   fica presa à pasta em que foi lida: trocou, sai com aviso (doImport também recusa). Sem ler a pasta de entrada, o contador da aba zera */
+const ENT={seq:0},MUDOU_PASTA='A pasta mudou. Escolha o arquivo de novo.',entNav=k=>{const e=$('#nav [data-t=importar]');if(e)e.innerHTML='Importar'+(k?` <span class="badge">${k}</span>`:'')},
+ impTiraPasta=()=>{IMP=null;$('#impPrev').innerHTML=`<div class="note e">${MUDOU_PASTA}</div>`;$('#impSrc').textContent='';toast(MUDOU_PASTA)};
+async function renderEntrada(){const box=$('#entradaBox');const n=++ENT.seq,pasta=ST.dir;box.innerHTML='';if(ST.mode!=='pasta'){entNav(0);return}
+ if(IMP&amp;&amp;IMP.meta&amp;&amp;IMP.meta.entrada&amp;&amp;!(await mesmaPasta(IMP.meta.pasta,pasta))&amp;&amp;n===ENT.seq&amp;&amp;IMP&amp;&amp;IMP.meta.entrada)impTiraPasta();
  try{const d=await subDir(DIR_IN,false,pasta);const fs=[];for await(const[k,h]of d.entries())if(h.kind==='file'&amp;&amp;/\.(xlsx|xls|xlsm|csv|txt)$/i.test(k))fs.push(h);
-  if(n!==ENT.seq||pasta!==ST.dir)return;
+  if(n!==ENT.seq||!(await mesmaPasta(pasta,ST.dir))||n!==ENT.seq)return;
   if(fs.length)box.innerHTML=`<label>Na pasta de entrada <select id="entSel">${fs.map(h=>`<option>${esc(h.name)}</option>`).join('')}</select></label> <button class="b" id="entGo">Interpretar arquivo</button>`;
-  const g=$('#entGo');if(g)g.onclick=async()=>{if(pasta!==ST.dir){toast('A pasta mudou. Escolha o arquivo de novo.');renderEntrada();return}const h=fs.find(x=>x.name===$('#entSel').value);const fl=await h.getFile();if(pasta!==ST.dir){toast('A pasta mudou. Escolha o arquivo de novo.');renderEntrada();return}readFile(fl,true,pasta)};
-  $('#nav [data-t=importar]').innerHTML='Importar'+(fs.length?` <span class="badge">${fs.length}</span>`:'');
- }catch(e){}}
+  const g=$('#entGo');if(g)g.onclick=async()=>{if(!(await mesmaPasta(pasta,ST.dir))){toast(MUDOU_PASTA);renderEntrada();return}const h=fs.find(x=>x.name===$('#entSel').value);const fl=await h.getFile();if(!(await mesmaPasta(pasta,ST.dir))){toast(MUDOU_PASTA);renderEntrada();return}readFile(fl,true,pasta)};
+  entNav(fs.length);
+ }catch(e){if(n===ENT.seq)entNav(0)}}
 
 /* ===================== IMPORTAÇÃO: entrada ===================== */
 /* WASTE-LEITURA-RESTO: só o arquivo escolhido por último monta a prévia; o da pasta de entrada, só se a pasta continua a mesma */
-async function readFile(file,entrada=false,pasta=entrada?ST.dir:null){const n=readFile.seq=(readFile.seq||0)+1,vale=()=>n===readFile.seq&amp;&amp;(!entrada||pasta===ST.dir);
+/* r2: a pasta trocada durante a leitura avisa (a mesma pasta reconectada não é troca); colar ou Limpar avançam readFile.seq; meta.pasta prende a prévia
+   do arquivo da pasta de entrada à pasta, meta.pastaPrev guarda a pasta conectada na prévia (para a confirmação da importação) */
+async function readFile(file,entrada=false,pasta=entrada?ST.dir:null){const n=readFile.seq=(readFile.seq||0)+1,pastaPrev=ST.mode==='pasta'?ST.dir:null,
+ vale=async()=>{if(n!==readFile.seq)return false;if(!entrada||await mesmaPasta(pasta,ST.dir))return n===readFile.seq;if(n===readFile.seq){readFile.seq++;toast(MUDOU_PASTA);renderEntrada()}return false};
  try{let rows,raw=file;
   if(/\.(xlsx|xls|xlsm)$/i.test(file.name)){const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true});
     let best=null;for(const n of wb.SheetNames){const r=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(findHeaderSafe(r)>=0){best=r;break}if(!best)best=r}rows=best.map(r=>r.map(c=>c instanceof Date?c.toISOString().slice(0,10):c))}
   else{const t=await file.text();if(isKKBCList(t))rows={list:t};else rows=parseText(t)}
   if(Array.isArray(rows)&amp;&amp;!isKKBCGrade(rows)){const lt=rowsToListText(rows);if(isKKBCList(lt))rows={list:lt}}
-  if(!vale())return;
-  const meta={arquivo:file.name,size:file.size,hash:hash(file.name+file.size+file.lastModified),per:$('#impPer').value,raw,entrada};
+  if(!(await vale()))return;
+  const meta={arquivo:file.name,size:file.size,hash:hash(file.name+file.size+file.lastModified),per:$('#impPer').value,raw,entrada,pasta:entrada?pasta:null,pastaPrev};
   $('#impSrc').textContent='Arquivo: '+file.name;IMP=null;const r=rows.list!=null?interpretList(rows.list,meta):isKKBCGrade(rows)?interpretGrade(rows,meta):interpret(rows,meta);if(r&amp;&amp;r.err)$('#impPrev').innerHTML=`<div class="note e">${esc(r.err)}</div>`;
- }catch(e){if(!vale())return;console.error(e);$('#impPrev').innerHTML=`<div class="note e">${esc(e.message||e)}</div>`}}
+ }catch(e){if(!(await vale()))return;console.error(e);$('#impPrev').innerHTML=`<div class="note e">${esc(e.message||e)}</div>`}}
 function findHeaderSafe(r){try{return findHeader(r.map(x=>x.map(c=>String(c??''))))}catch(e){return-1}}
-function interpretPaste(){const t=$('#impTxt').value;if(!t.trim()){toast('Cole os dados ou escolha um arquivo.');return}
+function interpretPaste(){readFile.seq=(readFile.seq||0)+1;const t=$('#impTxt').value;if(!t.trim()){toast('Cole os dados ou escolha um arquivo.');return}
  const meta={arquivo:'Colagem '+fmtDT(nowISO()),hash:hash(t),per:$('#impPer').value,raw:t,size:t.length};
  const pt=isKKBCList(t)?null:parseText(t);const r=isKKBCList(t)?interpretList(t,meta):isKKBCGrade(pt)?interpretGrade(pt,meta):interpret(pt,meta);if(r&amp;&amp;r.err)$('#impPrev').innerHTML=`<div class="note e">${esc(r.err)}</div>`;$('#impSrc').textContent='Fonte: texto colado'}
 
@@ -32235,7 +32247,7 @@ $('#btnExpCsv').onclick=()=>exportCsv(tableAOA(),`Waste_${F.view}_${todayISO()}.
 for(const[id,k]of[['cBy','by'],['cMet','met'],['cTipo','tipo'],['cCat','cat'],['cDe','de'],['cAte','ate']])$('#'+id).onchange=e=>{C[k]=e.target.value;C.cell=null;renderComp()};
 $('#cLimpar').onclick=()=>{C.tipo='';C.cat='';C.de='';C.ate='';C.cell=null;renderComp()};   /* 1.12.18 · Limpar filtros (o mesmo que escolher todos/— em cada campo) */
 $('#btnInterp').onclick=interpretPaste;
-$('#btnLimparImp').onclick=()=>{$('#impTxt').value='';$('#impPrev').innerHTML='';$('#impFile').value='';$('#impSrc').textContent='';IMP=null};
+$('#btnLimparImp').onclick=()=>{readFile.seq=(readFile.seq||0)+1;$('#impTxt').value='';$('#impPrev').innerHTML='';$('#impFile').value='';$('#impSrc').textContent='';IMP=null};
 /* 3.2.54 · botão Importar ao lado de Interpretar/Limpar: espelha o do fim da prévia (mesmo texto, mesmo bloqueio) e clica nele, então vale a mesma validação */
 {const top=$('#btnImpTop'),prev=$('#impPrev');const dica='Interprete os dados para liberar. Faz o mesmo que o botão Importar do fim da prévia.';
  const syncTop=()=>{const bt=$('#btnDoImp');top.disabled=!bt||bt.disabled;top.textContent=bt?bt.textContent:'Importar';top.title=bt?(bt.title||'Grava a prévia na base do Waste (o mesmo botão do fim da prévia).'):dica};
@@ -73786,8 +73798,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "ffcc693e182f92607f0151367760589fc9113731a7efd2cf2d752a669e71b937",
-      "bytes": 1273330
+      "sha256": "dbcb426c527654d260660b853ed264d68217a4b39aabfc14013e55223117dba6",
+      "bytes": 1275349
     },
     {
       "id": "gel",
@@ -73842,7 +73854,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b4801666e7f0e3344be2b1d491252ea8a43a02e7e3d8b9cdb0f2e5abdb9159fb",
+  "enginesSha256": "99ad1c21d2011fdc7c18cc4598c2d705f201480aa11f0cf4021e87a3f10d0586",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
