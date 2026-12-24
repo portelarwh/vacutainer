@@ -94,7 +94,7 @@ Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e
 
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
-Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
+Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico, do checklist e do turno fechado, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 
@@ -129,6 +129,18 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
 
 **Aviso que não saiu:** o registro mostra a causa e a quantidade, sem nome nem endereço. `chave`: o serviço recusou a chave. `inscricao`: o celular não existe mais no serviço e sai da lista, ou o endereço guardado não é de um serviço aceito. `limite`, `servico` e `rede`: falha do serviço ou da internet. Nenhum é enviado de novo.
 
+**Avisos do checklist e do turno fechado.** Quem recebe é a lista publicada em Administração › Avisos do celular. Quem fez a ação e quem saiu do cadastro não recebem. No máximo um aviso por pessoa em cada linha:
+
+| Quando | Quem recebe | Regra |
+|---|---|---|
+| Checklist enviado | pessoas do checklist | Quem é incluído depois recebe o dele. |
+| Concluído ou encerrado com falta | liderança | Leva feitos, NOK, N/A e sem resposta. O que é zero não aparece. |
+| Só falta conferir | liderança | Um pedido, na primeira vez. Se o checklist for reaberto e preenchido de novo, não repete; a conclusão avisa. |
+| Prazo vencido | pessoas do checklist e liderança | Sai em até 10 min. Se só falta conferir, só a liderança recebe. Adiar o prazo permite outro aviso; adiantar, não. |
+| Turno da Operação fechado | liderança | Reabrir e fechar de novo não repete. Turno de antes de ontem não avisa. |
+
+Resposta, conferência, resposta atrasada e cancelamento não avisam. O aviso sai logo depois da gravação; se não der, sai na rodada seguinte, em até 10 min, e depois de 1 h se perde. Falha no aviso não muda a gravação nem a resposta. Só o pedido que envia, inclui pessoa, conclui ou fecha o turno espera o envio.
+
 - **Hora do lembrete "antes":** o acionador roda de 10 em 10 min, então, se a Administração pedir menos de 20 min, o aviso externo sai entre 10 e 20 min antes do fim do turno. Dentro do app, o aviso continua no minuto configurado.
 - Dia sem jornada cadastrada para o turno, como hora extra no sábado, não tem lembrete. Atendimento sem hora de início recebe o texto geral, sem número.
 - **"Continua no próximo turno":** só o técnico dono tira a marca no resumo da equipe. O celular de um colega que reenvia o mesmo atendimento sem ela não a apaga, por até 7 dias. Limite: se o celular do dono usa outro ID na Operação, a retirada dele também não vale nesse prazo.
@@ -140,7 +152,7 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
   - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.
   - `envios-<dia>.json`: não apague. Os avisos voltam sozinhos dois dias depois da data do nome. Apagado antes, um aviso já enviado pode sair outra vez.
 
-Testes: `receptor-avisos`, `receptor-avisos-fila`, `receptor-push` e `es256`.
+Testes: `receptor-avisos`, `receptor-avisos-fila`, `receptor-avisos-chk`, `receptor-push` e `es256`.
 
 ## Resultado do checklist do turno na plataforma (plataforma 3.2.217, Linha 360° 3.20.0, 23/12/2026)
 

@@ -58,7 +58,8 @@
  *  - ações avisoConfig, avisoInscrever, avisoSair e avisoContato, só com o TOKEN, e avisoNovos, com a chave da inscrição:
  *    { token, acao, aparelho, porId, enviadoEm, av: { … } } → { ok, agora, v: 8, … }. Tudo fica em Checklist/avisos.json e Checklist/avisos/,
  *    que nem o TOKEN lista, lê, grava ou apaga pelas ações comuns. A função avisosRodada, no acionador que
- *    prepararAvisos cria (pararAvisos tira), envia o lembrete do técnico por Web Push, sem texto: o celular busca a mensagem com avisoNovos;
+ *    prepararAvisos cria (pararAvisos tira), envia por Web Push, sem texto: o celular busca a mensagem com avisoNovos. Avisa o
+ *    técnico (atendimento aberto) e, conforme a lista publicada, checklist enviado, concluído ou vencido e turno fechado;
  *  - o GET anuncia aviso: true e, depois de prepararAvisos, avisoPub (a chave pública dos avisos);
  *  - rode prepararAvisos no editor ANTES de publicar (crie antes a propriedade AVISO_SITE, o endereço https da página do Linha). Ela cria AVISO_PRIV e
  *    AVISO_PUB, que não se copiam para lugar nenhum. Sem ela, a versão 8 funciona e só os avisos não saem. Passo a passo e volta: CELULAR/LEIAME.md;
@@ -81,6 +82,7 @@ function doGet() {
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
+  const av = { props: null, c: null, inicio: Date.now() };   // c: preenchido quando o pedido pôs aviso na fila
   let nova = '';                           // família da ação desde a v7: 'chk', 'cad' ou 'aviso'
   try {
     const d = JSON.parse(e.postData.contents);
@@ -97,7 +99,8 @@ function doPost(e) {
       if (avReservado(d.sub, d.acao === 'ler' ? d.nome : '')) return saida({ ok: false, erro: 'reservado', v: VERSAO });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d, grava));
     }
-    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le));   // v7
+    av.props = props;
+    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le, av));   // v7
     if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
     if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props)));
     if (!grava) return saida({ ok: false, erro: 'token' });
@@ -146,11 +149,13 @@ function doPost(e) {
       else pasta.createFile(nome, d.conteudo, String(d.tipo || 'application/json'));
     }
     if (eq) eq.salvar();
+    if (eq && eq.fechou) avTurnoFila({ agora: new Date().toISOString(), raiz: raiz, trava: trava, aviso: av }, it, pac);
     return saida({ ok: true, nome: nome, v: VERSAO });
   } catch (err) {                          // nas ações novas vai a versão: sem ela o celular entende que o receptor é antigo
     return saida(Object.assign({ ok: false, erro: String(err) }, nova ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
+    if (av.c) avisoJa(av);                 // a resposta já está pronta e a trava, solta
   }
 }
 
@@ -317,7 +322,7 @@ function equipe(raiz, it, x, completo, de) {
   const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, diaAnt = I.itens[ch];
   const D0 = diaAnt ? eqDia(pasta, diaAnt) : null, achou = D0 ? D0[it.k].filter(function (y) { return y && String(y.id) === it.id; })[0] : null;
   if (achou && it.editadoEm < String(achou._em || '')) return { antigo: true };
-  return { antigo: false, salvar: function () {
+  return { antigo: false, fechou: it.k === 'mt' && x.f === true && !(achou && achou.f === true), salvar: function () {
     const agora = new Date().toISOString(), novo = JSON.parse(JSON.stringify(x));
     novo.id = x.id == null ? it.id : x.id; novo._em = it.editadoEm; delete novo._andamento;
     if (!completo) novo._andamento = true;
@@ -367,6 +372,7 @@ const CHK_EVENTOS = 50;                 // respostas por pedido
 const CHK_MAX_DOC = 1024 * 1024;        // checklist enviado
 const CHK_MAX_FOTO = 1.5 * 1024 * 1024; // foto, em bytes
 const CHK_CACHE_S = 300;                // a revisão fica 5 min no cache; sem ela, o documento é lido
+const CHK_ABERTO = ['aberto', 'aguardando-conferencia'];
 const CHK_COD = /^[A-Za-z0-9][\w.-]{0,59}$/;
 const CHK_EVENTO = { chkGrupo: 'grupo', chkResolver: 'resolver', chkConferir: 'conferir', chkConcluir: 'concluir', chkEditar: 'editar' };
 const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'image/png' }, { ext: '.webp', tipo: 'image/webp' }];
@@ -380,7 +386,7 @@ function chkReservado(nome, d) {
   return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS)) ? 'reservado' : '';
 }
 
-function chk(d, pastaId, trava, grava, le) {
+function chk(d, pastaId, trava, grava, le, av) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
   const acoes = { chkEnviar: chkEnviar, chkLista: chkLista, chkLer: chkLer, chkResponder: chkResponder, chkFoto: chkFoto, chkModelos: chkModelos, chkCadastro: chkCadastro };
@@ -388,7 +394,7 @@ function chk(d, pastaId, trava, grava, le) {
   if (!Object.prototype.hasOwnProperty.call(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
   if (!chkObj(d.chk)) return fim(chkNao('invalido', { campo: 'chk' }));
   try {
-    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava, regras: contratoTurno() }));
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava, regras: contratoTurno(), aviso: av }));
   } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
   }
@@ -504,6 +510,7 @@ function chkEnviar(c) {
   if (ja.doc) {
     if (ja.doc.envio !== envio) return chkNao('conflito', { id: e.id, rev: ja.doc.rev });
     chkAcertaIndice(c, pasta, ja.doc);
+    avChkFila(c, null, ja.doc, null, ja.doc.criadoPorId);
     return { id: e.id, rev: ja.doc.rev, status: ja.doc.status, repetido: true };
   }
   const cad = chkGente(c);
@@ -522,6 +529,7 @@ function chkEnviar(c) {
   }
   r.doc.envio = envio;
   chkGrava(c, pasta, r.doc, ind);
+  avChkFila(c, null, r.doc, cad.doc.gente, r.doc.criadoPorId);
   return { id: r.doc.id, rev: r.doc.rev, status: r.doc.status };
 }
 // no reenvio: a gravação anterior pode ter parado entre o documento e o índice
@@ -586,6 +594,7 @@ function chkAplica(c, id, eventos, acao) {
   if (mudou && acao === 'editar' && eventos[0].incluir != null && eventos[0].cancelar !== true && JSON.stringify(doc).length > CHK_MAX_DOC) return { erro: 'grande' };
   if (mudou) chkGrava(c, pasta, doc, canon(chkResumo(o.doc)) !== canon(chkResumo(doc)) ? chkIndice(c, pasta) : null);
   if (repetido) chkAcertaIndice(c, pasta, doc);
+  if (mudou || (repetido && acao === 'concluir')) avChkFila(c, o.doc, doc, gente, chkTxt(eventos[0].porId) || chkTxt(c.d.porId), !mudou);
   return { doc: doc, resultados: resultados };
 }
 
@@ -873,7 +882,9 @@ function cadGrava(raiz, id, nome, x, fora, cortadas) {
 const AV_CONFIG = 'avisos.json', AV_PASTA = 'avisos', AV_INSCRICOES = 'inscricoes.json', AV_CONTATOS = 'contatos.json';
 const AV_DIAS_CONTATO = 30, AV_MAX_INSCRICOES = 1000;
 const AV_SERVICOS = ['fcm.googleapis.com', '*.push.apple.com', 'updates.push.services.mozilla.com', '*.notify.windows.com'];
-const AV_DADOS = ['fechar', 'falta', 'rotina', 'h', 'id', 'dia', 'turno', 'prazo'];   // o que avisoNovos devolve de dados: sem nome de pessoa
+// o que avisoNovos devolve de dados em cada evento: números e o nome do checklist, nunca nome de pessoa
+const AV_RESULTADO = ['feitos', 'nok', 'na', 'faltas'], AV_NOME = 60;
+const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'] };
 
 function avReservado(sub, nome) {
   const p = partes(sub).map(nomeBase);
@@ -1035,7 +1046,7 @@ function avisoNovos(c) {
       const x = e.doc.itens[k];
       if (!chkObj(x) || x.porId !== eu.porId || x.estado === 'fila' || !(String(x.em) >= de)) return;
       const dados = chkObj(x.dados) ? {} : null;
-      if (dados) AV_DADOS.forEach(function (n) { if (avTem(x.dados, n) && ['number', 'string'].indexOf(typeof x.dados[n]) >= 0) dados[n] = x.dados[n]; });
+      if (dados) (avTem(AV_DADOS, x.ev) ? AV_DADOS[x.ev] : []).forEach(function (n) { const v = avTem(x.dados, n) ? x.dados[n] : ''; if (v && ['number', 'string'].indexOf(typeof v) >= 0) dados[n] = n === 'nome' ? avNome(v) : v; });
       L.push({ k: k, ev: chkTxt(x.ev), dados: dados, rota: ['man', 'chk', 'ges'].indexOf(x.rota) >= 0 ? x.rota : '', em: x.em });
     });
   }
@@ -1092,7 +1103,7 @@ function avProp(k, v) {
 // põe na fila sem enviar; quem chama já está com a trava e depois de soltar chama avisoDespacha(c, []). msgs: [{ k, ev, porId, dados, rota }]
 function avisoFila(c, msgs) {
   const E = avEnvios(c);
-  if (E.erro) return { novos: 0, erro: E.erro };
+  if (E.erro) return { novos: 0, erro: E.erro, arquivo: E.arquivo };
   const n = avPoe(c, E, msgs);
   if (n) { avEnviosGrava(c, E); avProp('AVISO_FILA', '1'); }
   return { novos: n };
@@ -1102,8 +1113,8 @@ function avisoDespacha(c, msgs) {
   if (!c.par) return { motivo: 'sem-chave', enviados: 0 };   // antes de marcar: nada se perde
   const trava = function (ms) { try { c.trava.waitLock(ms); } catch (x) { const e = new Error('trava'); e.ocupado = true; throw e; } };
   let itens = {};
-  const vai = [], lim = new Date(Date.parse(c.agora) - AV_VALE_MIN * 6e4).toISOString();
-  trava(AV_TRAVA_MS);
+  const espera = c.espera || [AV_TRAVA_MS, 20000], vai = [], lim = new Date(Date.parse(c.agora) - AV_VALE_MIN * 6e4).toISOString();
+  trava(espera[0]);
   try {
     const E = avEnvios(c);              // relê com a trava: outra rodada pode ter posto as mesmas chaves
     if (E.erro) return { motivo: E.erro, enviados: 0, arquivo: E.arquivo };
@@ -1126,7 +1137,7 @@ function avisoDespacha(c, msgs) {
   } finally { c.trava.releaseLock(); }
   if (!vai.length) return { motivo: 'nada', enviados: 0 };
   const res = avisoEnvia(vai, itens, c.par) || {}, saem = [];
-  trava(20000);
+  trava(espera[1]);
   try {
     vai.forEach(function (m) { const r = avTem(res, m.k) && res[m.k]; if (r && r.saem) r.saem.forEach(function (x) { saem.push(x); }); });
     if (saem.length) avSaem(c, saem);
@@ -1231,10 +1242,16 @@ function avResumo(texto) { return Utilities.computeDigest(Utilities.DigestAlgori
 function avLocal(ms, fuso) { return Utilities.formatDate(new Date(ms), fuso, "yyyy-MM-dd'T'HH:mm"); }
 function avHoraItem(v, fuso) { const t = chkTxt(v); return chkInstante(t) ? avLocal(Date.parse(t), fuso) : t.slice(0, 16); }
 
+// a configuração publicada, lida uma vez por rodada ou pedido
+function avConfig(c) {
+  if (!c.cfg) c.cfg = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso) && Array.isArray(o.jornadas) && chkObj(o.ev); });
+  return c.cfg;
+}
+
 // lembrete do técnico (man): { msgs } ou { motivo }. Para na primeira resposta que decide, porque roda a cada 10 min. Sem trava
 function avPlano(c) {
   const nao = function (motivo, arquivo) { return { motivo: motivo, msgs: [], arquivo: arquivo || '' }; }, li = function (nome) { c.lidos.push(nome); };
-  const r = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso) && Array.isArray(o.jornadas) && chkObj(o.ev); });
+  const r = avConfig(c);
   if (r.erro) return r.erro === 'ausente' ? nao('sem-config') : nao(r.erro, AV_CONFIG);   // ainda não publicada: em silêncio
   li(AV_CONFIG);
   const R = contratoAvisos(), fuso = r.doc.fuso, man = Object.assign({}, R.PADRAO.man, r.doc.ev.man), antes = +man.antesMin, agora = avLocal(Date.parse(c.agora), fuso), J = {};
@@ -1306,6 +1323,96 @@ function avContato(T, porId, w, fuso) {
   return L.length ? { em: L.map(function (x) { return x.em; }).sort().pop(), fila: L.reduce(function (s, x) { return s + x.fila; }, 0) } : null;
 }
 
+/* ---- v8 · avisos do checklist e do turno fechado ----
+ * Entram na fila na mesma trava da gravação; o envio é depois de soltá-la. Falha aqui nunca muda a resposta. Quem recebe é a lista publicada em
+ * ev.<evento>.para, só quem está no cadastro e nunca o autor. Um aviso por pessoa e chave:
+ *   chk|<id>|enviado|<porId>        às pessoas do checklist, ao enviar ou ao serem incluídas depois;
+ *   chk|<id>|concluido|<porId>      concluído ou encerrado com falta, com o resultado;
+ *   chk|<id>|conferir|<porId>       ninguém do turno pode conferir: pedido à liderança, só na primeira vez, mesmo que o checklist seja reaberto;
+ *   chk|<id>|prazo|<prazo>|<porId>  venceu aberto; adiar permite outro, adiantar não. Se só falta conferir, o turno não recebe;
+ *   turno|<dia>|<turno>|<porId>     na passagem para fechado.
+ * Resposta, conferência feita ou que deixou de valer, resposta atrasada e cancelamento não avisam. */
+const AV_JA_MS = 8000;                  // pedido que já demorou isto não envia na hora: fica para a rodada
+
+function avNome(s) { return Array.from(chkTxt(s)).slice(0, AV_NOME).join(''); }
+// { fuso, para } se o evento está ligado; senão null
+function avLigado(c, ev) {
+  const r = avConfig(c), e = r.doc && chkObj(r.doc.ev[ev]) ? r.doc.ev[ev] : {};
+  return r.doc && (typeof e.on === 'boolean' ? e.on : contratoAvisos().PADRAO[ev].on) ? { fuso: r.doc.fuso, para: Array.isArray(e.para) ? e.para : [] } : null;
+}
+function avMsgs(ev, chave, dados, rota, quem, gente, autores) {
+  const ids = gente.map(function (g) { return g.id; });
+  return quem.filter(function (p) { return ids.indexOf(p) >= 0 && autores.indexOf(p) < 0; }).map(function (p) { return { k: chave + '|' + p, ev: ev, porId: p, dados: dados, rota: rota }; });
+}
+// o resultado em números; o que é zero não entra
+function avResultado(regras, doc, dados) {
+  const t = regras.situacao(doc).totais, v = { feitos: t.ok + t.valor, nok: t.nok, na: t.na, faltas: t.falta };
+  AV_RESULTADO.forEach(function (k) { if (v[k] > 0) dados[k] = v[k]; });
+  return dados;
+}
+// com a trava e a gravação já feita. Sem a chave dos avisos não lê nada
+function avFilaSegura(c, monta) {
+  try {
+    c.par = avPar(c.aviso.props);
+    if (!c.par) return;
+    const msgs = monta();
+    if (!msgs.length || c.raiz.isTrashed()) return;
+    const r = avisoFila(c, msgs);
+    if (r.erro) console.error('Aviso que não entrou na fila. Arquivo ilegível: ' + r.arquivo + '.');
+    if (r.novos) c.aviso.c = c;
+  } catch (x) { console.warn('Aviso que não entrou na fila. A gravação foi feita.'); }
+}
+// antes: o documento anterior, ou null no envio. reenvio: a gravação anterior pode ter parado antes da fila; vale enquanto a chave ainda é conferida
+function avChkFila(c, antes, doc, gente, porId, reenvio) {
+  avFilaSegura(c, function () {
+    const recente = function (em) { return String(em).slice(0, 10) >= chkAntes(c.agora, 1); }, id = 'chk|' + doc.id + '|', dados = { id: doc.id, nome: avNome(doc.nome) };
+    const novas = CHK_ABERTO.indexOf(doc.status) < 0 || (!antes && !recente(doc.recebidoEm)) ? [] : doc.pessoas.filter(function (p) { return !antes || antes.pessoas.indexOf(p) < 0; });
+    const espera = doc.status === 'aguardando-conferencia', fechou = doc.status === 'concluido' || doc.status === 'encerrado-falta';
+    const mudou = !!antes && (reenvio ? recente(espera ? doc.preenchidaEm : doc.concluidaEm) : antes.status !== doc.status);
+    const primeira = doc.passos.filter(function (x) { return x.acao === 'concluir' && x.status === 'aguardando-conferencia'; }).length === 1;
+    const e = novas.length ? avLigado(c, 'chkEnviado') : null, f = mudou && (fechou || (espera && primeira)) ? avLigado(c, 'chkConcluido') : null;
+    if (!e && !(f && f.para.length)) return [];
+    const L = gente || (chkGente(c).doc || { gente: [] }).gente;
+    return (e ? avMsgs('chkEnviado', id + 'enviado', Object.assign({ dia: doc.dia, turno: doc.turno, prazo: avLocal(Date.parse(doc.prazo), e.fuso) }, dados), 'chk', novas, L, [porId]) : [])
+      .concat(f ? avMsgs('chkConcluido', id + (fechou ? 'concluido' : 'conferir'), avResultado(c.regras, doc, Object.assign({ sit: doc.status }, dados)), 'chk', f.para, L, [fechou ? doc.concluidaPorId : doc.preenchidaPorId]) : []);
+  });
+}
+// turno da Operação que passou a fechado. Turno de antes de ontem não avisa: a chave dele não é mais conferida
+function avTurnoFila(c, it, pac) {
+  avFilaSegura(c, function () {
+    const x = pac.mt[0], turno = chkTxt(x.t);
+    if (!turno || turno.length > 20 || it.dia < chkAntes(c.agora, 1) || it.dia > chkAntes(c.agora, -1)) return [];
+    const f = avLigado(c, 'turnoFechado'), cad = f && f.para.length ? chkGente(c) : {};
+    return cad.doc ? avMsgs('turnoFechado', ['turno', it.dia, turno].join('|'), { dia: it.dia, turno: turno }, 'ges', f.para, cad.doc.gente, [chkTxt(x.opId), chkTxt(pac.origem && pac.origem.id)]) : [];
+  });
+}
+// checklists que venceram na última hora e continuam abertos. O índice escolhe, o documento decide. Sem trava; falha aqui não segura o resto da rodada
+function avPlanoPrazo(c) {
+  try {
+    const f = avLigado(c, 'chkPrazo'), pasta = f ? chkPasta(c, true) : null, agora = Date.parse(c.agora);
+    const venceu = function (o) { const p = Date.parse(o.prazo); return CHK_ABERTO.indexOf(o.status) >= 0 && p <= agora && p > agora - AV_VALE_MIN * 6e4; };
+    const I = pasta ? chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); }).doc : null;
+    const D = (I ? Object.keys(I.itens) : []).filter(function (id) { return chkId(id) && venceu(I.itens[id]); }).map(function (id) { return chkAbreDoc(pasta, id).doc; })
+      .filter(function (o) { return o && venceu(o) && Date.parse(o.recebidoEm) < Date.parse(o.prazo); });   // enviado já vencido não avisa
+    const cad = D.length ? chkGente(c).doc : null, E = cad ? avEnvios(c) : null, msgs = [];
+    if (!E || E.erro) return [];
+    D.forEach(function (doc) {
+      const id = 'chk|' + doc.id + '|prazo|', prazo = Date.parse(doc.prazo), quem = (doc.status === 'aberto' ? doc.pessoas : []).concat(f.para);
+      // já avisado num prazo mais tarde: adiantar o prazo não avisa de novo
+      if (E.L.some(function (x) { return Object.keys(x.doc.itens).some(function (k) { return k.indexOf(id) === 0 && Date.parse(k.slice(id.length).split('|')[0]) > prazo; }); })) return;
+      avMsgs('chkPrazo', id + new Date(prazo).toISOString(), avResultado(contratoTurno(), doc, { id: doc.id, nome: avNome(doc.nome), sit: doc.status, prazo: avLocal(prazo, f.fuso) }), 'chk', quem, cad.gente, [])
+        .forEach(function (m) { if (!avEnvio(E, m.k)) msgs.push(m); });
+    });
+    return msgs;
+  } catch (x) { console.warn('A conferência dos prazos falhou. Tenta de novo na próxima rodada.'); return []; }
+}
+// logo depois da gravação, sem a trava e com espera curta; o que não sair agora sai na rodada
+function avisoJa(av) {
+  if (Date.now() - av.inicio > AV_JA_MS) return;
+  av.c.espera = [1000, 3000];
+  try { avisoDespacha(av.c, []); } catch (x) { /* fica na fila; se já tinha saído, só falta anotar o resultado */ }
+}
+
 // 'envios-2026-12-24.json' e 'equipe/2026-12-24.json' sem o dia: outro dia legível mostra que voltou
 function avSemDia(nome) { return nome.replace(/\d{4}-\d\d-\d\d\.json$/, ''); }
 // arquivo ilegível ou ausente para os lembretes de todos: fica no registro e em AVISO_ESTADO até a rodada conseguir lê-lo. Só motivo, arquivo e hora
@@ -1337,9 +1444,9 @@ function avisosRodada() {
     const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock(), par: par, lidos: [] };
     let r = null;
     try {
-      const p = avPlano(c);
-      r = !p.arquivo && (p.msgs.length || props.AVISO_FILA) ? avisoDespacha(c, p.msgs) : { motivo: p.motivo, enviados: 0, arquivo: p.arquivo };
-      avEstado(props, c, r);
+      const p = avPlano(c), L = p.msgs.concat(avPlanoPrazo(c));   // arquivo com problema no lembrete não segura os avisos do checklist
+      r = L.length || props.AVISO_FILA ? avisoDespacha(c, L) : { motivo: p.motivo, enviados: 0 };
+      avEstado(props, c, p.arquivo ? p : r);
     } finally { avLimpaDoDia(props, c); }
     return { motivo: r.motivo, enviados: r.enviados };
   } catch (err) {

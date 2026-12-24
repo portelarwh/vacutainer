@@ -183,11 +183,11 @@ test('avisoFila e avisoDespacha: chave repetida não entra; o que sobrou na fila
 
 test('custo: leituras do Drive por rodada', () => {
   const t = L('2026-12-24T10:00'), R = novo(t, { gente: [['A1', 'T1'], ['A2', 'T1']] }); R.contato('A2', 0); R.at('A1', '2026-12-24T09:00'); const mede = q => { const n = R.sim.uso.drive, p = R.sim.uso.trava, vi = []; R.sim.leitura = (o, nome) => vi.push(nome); R.roda(q); R.sim.leitura = null; return { n: R.sim.uso.drive - n, trava: R.sim.uso.trava - p, vi }; };
-  const primeira = mede(t); assert.ok(primeira.n <= 18 && primeira.trava === 1, 'a primeira do dia limpa: ' + primeira.n);
-  const parada = mede(t); assert.deepEqual(parada, { n: 7, trava: 0, vi: ['', 'raiz', 'Checklist', 'Checklist', 'avisos.json', 'avisos.json', 'avisos.json'] }); assert.equal(mede(L('2026-12-24T14:00')).vi.includes('2026-12-24.json'), true);
-  const feito = mede(L('2026-12-24T14:10')); assert.ok(feito.n <= 33, 'uma pessoa já avisada e outra sem nada aberto: ' + feito.n); assert.equal(feito.trava, 0);
-  const D = []; for (let q = L('2026-12-25T00:00'); q < L('2026-12-26T00:00'); q += 10 * MIN) D.push(mede(q).n); assert.equal(D.length, 144); assert.ok(D.filter(n => n === 7).length >= 119 && Math.max(...D) <= 33 && D.reduce((a, b) => a + b) <= 1450, 'um dia sem nada para enviar: ' + D.join());
-  const S = novo(t, { inscritos: [] }); S.at('A1', '2026-12-24T09:00'); S.roda(L('2026-12-24T09:30')); const n = S.sim.uso.drive; assert.equal(S.roda(L('2026-12-24T14:00')).motivo, 'sem-inscricao'); assert.ok(S.sim.uso.drive - n <= 12);
+  const primeira = mede(t); assert.ok(primeira.n <= 21 && primeira.trava === 1, 'a primeira do dia limpa: ' + primeira.n);
+  const parada = mede(t); assert.deepEqual(parada, { n: 10, trava: 0, vi: ['', 'raiz', 'Checklist', 'Checklist', 'avisos.json', 'avisos.json', 'avisos.json', 'Checklist', 'Checklist', 'turno'] }); assert.equal(mede(L('2026-12-24T14:00')).vi.includes('2026-12-24.json'), true);
+  const feito = mede(L('2026-12-24T14:10')); assert.ok(feito.n <= 36, 'uma pessoa já avisada e outra sem nada aberto: ' + feito.n); assert.equal(feito.trava, 0);
+  const D = []; for (let q = L('2026-12-25T00:00'); q < L('2026-12-26T00:00'); q += 10 * MIN) D.push(mede(q).n); assert.equal(D.length, 144); assert.ok(D.filter(n => n === 10).length >= 119 && Math.max(...D) <= 36 && D.reduce((a, b) => a + b) <= 1882, 'um dia sem nada para enviar: ' + D.join());
+  const S = novo(t, { inscritos: [] }); S.at('A1', '2026-12-24T09:00'); S.roda(L('2026-12-24T09:30')); const n = S.sim.uso.drive; assert.equal(S.roda(L('2026-12-24T14:00')).motivo, 'sem-inscricao'); assert.ok(S.sim.uso.drive - n <= 15);
 });
 
 test('prepararAvisos cria um acionador só, de 10 min; pararAvisos tira só o dele; nada sensível no registro', () => {
