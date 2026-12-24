@@ -73,6 +73,20 @@ Juiz da coordenação (22/12/2026). Quando outra estação grava, a tela da Prod
 - **Comentário e resumo do relatório (RP-RASC, juiz da coordenação, 22/12/2026):** na Produção › Relatórios, o comentário e o resumo editados ficam como rascunho de cada relatório (tipo e período) até salvar ou descartar, marcados "Rascunho não salvo" com Descartar. Antes, sair do campo e mudar o período (ou o dia virar, ou a outra estação gravar) apagava o que foi escrito. Trocar de relatório avisa; o rascunho nunca vai para outro relatório, nem pelo Salvar de lá. Salvar relê a pasta e, se a outra estação salvou outro comentário depois que o rascunho começou, nada é salvo e o aviso mostra o dela. F5 pergunta; PDF, Excel, cópia e impressão levam o que está no campo e avisam que não está salvo. Só da pessoa e da pasta (`rpDono`): trocar de pessoa refaz a tela, e Salvar e digitar conferem o dono.
 - **Testes:** `producao-relatorio-rascunho` (RP-RASC, 14 casos; 1, 1b, 2 e 4 vermelhos na 3.2.172 e 10b antes da 2ª devolução), `producao-rascunho-dono` (2ª devolução do juiz: troca de pessoa com SQ, observação e hora extra, troca de pasta com SQ, marca e Descartar, digitar depois de Salvar, Concluir com SQ não salva e com a outra estação, F5; 11 casos vermelhos antes da correção; 3ª devolução, casos 19 a 26 com a pasta lenta de 0,4, 1 e 2 s: 17 vermelhos antes), `producao-rascunho-registro` (devolução do juiz do #385: troca de data, turno, "Turno atual" e linha com rascunho e com gravação recusada, Concluir e Fechar turno com o foco no campo, SQ, ordem e lote com duas estações, hora extra incluída; 9 casos vermelhos no #385 antes da correção), `producao-redesenho-virada` (7 campos na virada) e `producao-redesenho-formularios` (casos 1 a 9c; 9 e 9b vermelhos antes do cursor no fim; 1, 1b, 2, 3, 4, 5, 6, 7, 7b e 8 vermelhos em 3.2.169; 3b e 8b guardam o que já valia), `producao-redesenho-outros` e `producao-tela-edicao` ajustados ao novo comportamento.
 
+## TOQUE-LINHA · O toque vale logo depois de digitar · Linha no celular · plataforma 3.2.210, Linha 2.50.0 (24/12/2026)
+
+Na Operação e na Manutenção do celular, sair de um campo refazia a tela no meio do toque, e o botão saía de baixo do dedo.
+
+- **Redesenho espera o toque:** o que um campo pede ao mudar só acontece depois do clique, ou 350 ms depois de o dedo sair. Com a pessoa em outro campo ou com uma folha aberta, espera até ela sair (`depoisDoToque`, `VAC_AVISO.semToque`).
+- **Número calculado não espera:** cada tela tem uma função `textos()`, que desenha a própria tela à parte e passa para a aberta texto, cor, aviso e valor dos campos que ninguém está usando. O campo em uso, o foco e o que ainda não é valor (hora pela metade, minutos acima do limite) ficam como estão.
+- **Espera sair do campo:** botão, campo e linha de lista novos, porque só o redesenho liga o toque deles. Botão que não vale mais some na hora.
+- **Conserto:** o botão de um tempo maior que o total atual é recusado, com aviso, e nada muda.
+- **Dedo na tela:** a rolagem até o campo em uso, quando a altura muda ou o campo recebe o foco, espera o dedo sair (no máximo 30 s). Sem dedo, sai em 60 ms, como antes.
+- **Duas abas:** Descartar devolve a imagem trocada nesta aba. A caixa do Juntar diz "Há outros campos: baixe a cópia" só para o que a lista dela não mostra.
+- **Abrir para concluir:** o desfazer do "assumi" some depois do envio e é guardado por pessoa.
+- **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
+- **Testes:** `linha-toque-campo` (todos os campos, tela com o foco preso comparada com a tela redesenhada) e `celular-perfis-dono`, casos 20 a 23.
+
 ## AVISO-MAN · Atendimentos do turno para fechar · Linha no celular · plataforma 3.2.209, Linha 2.49.0, Administração 3.0.28 (23/12/2026)
 
 Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
@@ -158,6 +172,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Administração, versões das páginas:** todas as páginas incorporadas entram no histórico já na primeira varredura. Base que está sendo regravada naquele instante é relida. Antes, uma página podia ficar para a segunda varredura, com uma gravação a mais.
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
+
+## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
+
+- **Origem:** cada alteração do cadastro guarda a pasta (`_pasta`), como nos outros motores (`vacVincularFila`).
+- **Outra pasta:** a pendente sai da tela, fica guardada neste navegador e é gravada quando a pasta dela é conectada. Se havia um conflito aberto, a janela fecha e ele volta com a pasta.
+- **Sem origem:** pergunta "Vincular e gravar?". Cancelar não grava nada, e a faixa diz como sair. A alteração feita no meio de uma troca de pasta também pergunta.
+- **Troca no meio da gravação:** nada começa durante a troca. Se a pasta mudar antes da escrita, a gravação para e a alteração segue pendente.
+- **CAD-QUEDA-20S:** se outra aba ainda conta como aberta, a página recolhe a fila de novo 21 s depois de abrir, uma vez. Só no cadastro.
+- **TROCA-FORM-FUNDO:** o formulário digitado e não salvo conta também com o módulo em segundo plano, nos oito módulos. Painel sem nada digitado, fechado ou salvo não dá aviso.
+- **Testes:** `cad-fila-pasta`, `cad-fila-pasta-abas`, `cad-fila-reserva`, `troca-form-fundo` e `cad-duas-falha`.
 
 ## CAD-FILA-RESERVA · Alteração pendente do cadastro que o navegador não guardou · plataforma 3.2.207, Administração 3.0.27 (23/12/2026)
 
@@ -579,6 +603,7 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Versões lê todas as pastas de backup:** a Linha 360° (`00. Backups/Linha360`) e as ordens da Produção (`00. Backups/Ordens`, `ordens-base.json`) entram no quadro. Falha aberta vira aviso urgente e pendência sev 1, como nos outros módulos. Erro ao ler o registro vira aviso de atenção.
 - **Ordens:** o backup diário roda ao gravar MB51 ou COOIS (`Ord.gravar`) ou ao reenviar uma pendência, não ao abrir a Produção. O que dá certo também vai para `vacBackupRegistro` e fecha a falha anterior. O aviso das ordens diz o que fazer: some na próxima importação de MB51/COOIS gravada. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
 - **Cópia sem perder gravação (COPIA-DIA-ORDENS, 3.2.201):** depois da cópia de segurança (diária, ou antes de substituir uma competência), `Ord.gravar` e a gravação da base da Produção (`flush`) releem o arquivo, também quando a cópia falha. Se outra estação gravou durante a cópia, voltam ao começo e reaplicam sobre a versão nova, sem aviso novo quando não há conflito; até 3 voltas, depois a alteração fica pendente neste navegador.
+- **Pendência das Ordens e troca de pasta (ORD-PEND, TROCA-NA-COPIA, 3.2.212):** a pendência das Ordens guarda o que a estação tinha visto de cada competência e a pasta em que nasceu. Competência que outra estação mudou depois disso vai para `00. Backups/Ordens` (`antes-sobrepor`) antes de ser trocada, também depois de um F5, com aviso uma vez; uma cópia só por volta. Noutra pasta, a pendência de lá não é aplicada nem impede importação nova, que é gravada normalmente; ela é oferecida para Exportar, Descartar ou Gravar nesta pasta (recusado se esta pasta já tem pendência da mesma competência). A cópia deste navegador vale só para a pasta em que foi guardada; sem `ordens-base.json`, a pendência da pasta é aplicada sobre ela e só sai depois que a releitura confere o conteúdo. Pendência antiga, sem o que foi visto, conta como não vista. Na Produção, fechar no X a janela da pendência não a apaga: ela fica guardada e volta a ser oferecida. Pasta trocada durante a gravação (Ordens ou Produção): nada vai para a pasta nova; na Produção, a alteração fica como pendência da base de origem e é oferecida.
 - **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
