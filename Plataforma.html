@@ -6784,7 +6784,8 @@ const NOVIDADES=[
   ['correção','Waste: duas abas abertas não apagam as alterações não gravadas uma da outra, e a lista da outra aba se atualiza sozinha.'],
   ['correção','Waste: alteração feita em outra pasta espera aquela pasta. Sem pasta definida, a página pergunta "Vincular e gravar?" antes de gravar; Cancelar segura só essas, com Baixar e Descartar, e as outras alterações continuam gravando.'],
   ['correção','Waste: as ações abertas por ordem são lidas de novo a cada gravação, também na sincronização e ao criar a base; leitura antiga, ou de outra pasta, não entra no arquivo.'],
-  ['correção','Waste: comentário de relatório e "Restaurar nomes padrão" conferem se outra estação mudou depois que você abriu a tela; se mudou, a página pergunta antes de gravar por cima.']]},
+  ['correção','Waste: comentário de relatório e "Restaurar nomes padrão" conferem se outra estação mudou depois que você abriu a tela; se mudou, a página pergunta antes de gravar por cima.'],
+  ['correção','Waste: reabrir um mês ou restaurar uma ordem vale para o fechamento e a exclusão que você viu. Se outra estação fechou o mês ou excluiu a ordem de novo, nada é desfeito e a página avisa.']]},
  {v:'3.2.217',d:'2026-12-24',itens:[
   ['novo','Linha 2.52.0, celular: a liderança monta o checklist de limpeza, escolhe turno, prazo e pessoas, e envia. Precisa do receptor do Drive na versão 7.'],
   ['novo','Linha 2.52.0, celular: o turno preenche o mesmo checklist em vários celulares. Cada um toca em Eu faço e vê o que os outros responderam.'],
@@ -29827,6 +29828,8 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
    case'aliasPadrao':return JSON.stringify(b.config.alias)===JSON.stringify({...DEFAULT_ALIAS})&amp;&amp;!Object.keys(b.config.layouts||{}).length;
    default:return false}},
  motivo(e){if(!e)return'';if(e.name===CONFLITO)return'outra estação mudou o mesmo campo ('+(e.lista||[]).map(x=>x.ks.join('/')).join(', ')+')';
+  if(e.vacMes==='outroFech')return'o mês foi fechado de novo depois do clique'+(e.outro&amp;&amp;e.outro.user?' por '+e.outro.user:'')+'; nada foi reaberto';
+  if(e.vacExcl)return'a ordem foi excluída de novo depois do clique'+(e.outro&amp;&amp;e.outro.por?' por '+e.outro.por:'')+'; nada foi restaurado';
   if(e.vacMes==='fechouDepois')return'o mês '+(e.pers||[]).map(fmtM).join(', ')+' foi fechado depois do clique; desfazer importação de mês fechado pede motivo';
   if(e.vacMes)return e.vacMes==='ja'?'o mês já foi fechado'+(e.jaFechado&amp;&amp;e.jaFechado.user?' por '+e.jaFechado.user:'')+'; nada foi fechado de novo':'os números do mês mudaram na pasta depois da conferência';
   if(e.vacCfg)return'outra estação mudou a mesma configuração ('+e.conf.map(x=>x[0]).join(', ')+')';
@@ -29860,7 +29863,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
        descartada criaria, e que por isso nunca existiu na pasta, vai para "não gravadas" com o motivo e Baixar. Nunca é descartada sozinha */
     if(e===SAIU&amp;&amp;(op.dep||[]).some(q=>desc.has(q))){nao.push([op,'depende de uma alteração que foi descartada (o item dela nunca chegou à pasta)',true]);falhou.add(op.qid);continue}
     if(e===SAIU||e===NADA||e===OPS_IMP_SAIU){saiu.push([op,e===NADA]);continue}
-    const m=this.motivo(e);if(m){nao.push([op,m,!!e.vacMes]);falhou.add(op.qid);continue}
+    const m=this.motivo(e);if(m){nao.push([op,m,!!(e.vacMes||e.vacExcl)]);falhou.add(op.qid);continue}
     return isola(op,e)}
    this.carimbo(op,n0,lotes);feitas.push(op)}
   const g=nao.length?await this.poeNao(nao.map(([op,motivo,sem])=>({op,motivo,em:nowISO(),...(sem?{sem:true}:{})}))):new Set();   /* primeiro em "não gravadas", depois sai da fila */
@@ -31230,8 +31233,10 @@ function justForm(titulo,txt,btn,cb){$('#mFormBody').innerHTML=`<h3>${esc(titulo
 function excluirOrdem(ordem){justForm('Excluir ordem '+ordem,'A ordem sai de todos os totais, painéis, relatórios e do que as outras páginas leem. Nada é apagado: custos, comentários, ações e importações continuam guardados, e a ordem pode ser restaurada na aba <b>Excluídas</b> do Painel.','Excluir ordem',async m=>{
   await commit('Ordem excluída',opMut('excluirOrdem',{ordem,motivo:m,novoId:uid()}),`ordem ${ordem} · ${m}`);
   toast('Ordem '+ordem+' excluída. Restaure em Visão Geral › Excluídas.',5000);openOrder(ordem)})}
+/* WASTE-REABRE-MES: leva as exclusões vistas no clique */
+const opRestaura=(ordem,m)=>opMut('restaurarOrdem',{ordem,motivo:m,viuIds:(B.exclusoes||[]).filter(e=>e.ordem===ordem&amp;&amp;e.ativo!==false).map(e=>e.id)});
 function restaurarOrdem(ordem){justForm('Restaurar ordem '+ordem,'A ordem volta a contar em todos os totais, painéis e relatórios.','Restaurar',async m=>{
-  await commit('Ordem restaurada',opMut('restaurarOrdem',{ordem,motivo:m}),`ordem ${ordem} · ${m}`);
+  try{await commit('Ordem restaurada',opRestaura(ordem,m),`ordem ${ordem} · ${m}`)}catch(e){if(!e||!e.vacExcl)throw e;renderAll();toast('Ordem '+ordem+' foi excluída de novo'+(e.outro&amp;&amp;e.outro.por?' por '+e.outro.por:'')+' depois que você abriu a tela. Nada foi restaurado.',9000);return}
   toast('Ordem '+ordem+' restaurada.');if(CUR_ORD===ordem)openOrder(ordem)})}
 function copyLink(o){const u=location.href.split('#')[0]+'#ordem='+encodeURIComponent(o);navigator.clipboard?.writeText(u).then(()=>toast('Link copiado.'),()=>prompt('Copie o link:',u))}
 /* C1 · estado de alteração pendente desta aba, para a trava da 2ª aba (vacGuardaAba) */
@@ -31311,7 +31316,10 @@ const OPS={
    extras:g.extras,outrosGrupos:g.outrosGrupos,dataExtracao:g.dataExtracao,formato:g.formato,moedas:g.moedas,substituicaoReduzida:g.substituicaoReduzida,status:g.status,motivo:g.motivo,original:g.original,rejeicoes:g.rejeicoes});
   for(const i of supImps){const imp=imps.get(i);if(imp&amp;&amp;!b.rows.some(r=>r.imp===i&amp;&amp;!r.sup))imp.status='substituído por versão posterior'}},
  excluirOrdem(b,a){b.exclusoes=b.exclusoes||[];b.exclusoes.push({id:a.novoId,ordem:a.ordem,em:a.em,por:a.quem,porId:a.quemId,motivo:a.motivo,ativo:true})},
- restaurarOrdem(b,a){for(const e of b.exclusoes||[])if(e.ordem===a.ordem&amp;&amp;e.ativo!==false){e.ativo=false;e.restauradoEm=a.em;e.restauradoPor=a.quem;e.motivoRestauro=a.motivo}},
+ /* WASTE-REABRE-MES: com viuIds (as exclusões vistas no clique), uma exclusão nova de outra estação não é desfeita: conflito, nada é restaurado */
+ restaurarOrdem(b,a){const at=(b.exclusoes||[]).filter(e=>e.ordem===a.ordem&amp;&amp;e.ativo!==false);
+  if(Array.isArray(a.viuIds)){const nova=at.find(e=>!a.viuIds.includes(e.id));if(nova)throw Object.assign(new Error('ordem excluída de novo'),{vacExcl:true,outro:nova})}
+  for(const e of at){e.ativo=false;e.restauradoEm=a.em;e.restauradoPor=a.quem;e.motivoRestauro=a.motivo}},
  comentario(b,a){const v=a.v;
   if(a.ed){const x=b.comments.find(y=>y.id===a.id);if(!x||x.ativo===false)throw SAIU;const ap=a.forca?opForca(x,v):porCampo(x,a.viu,a.viuF,v,[['causa','sub']],quemCm);{x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});for(const k of ap)x[k]=v[k];Object.assign(x,{alteradoEm:a.em,alteradoPor:a.quem,alteradoPorId:a.quemId})}}
   else b.comments.push({id:a.novoId,ordem:a.ordem,...v,user:a.quem,userId:a.quemId,data:a.em,ativo:true})},   /* 1.12.10 · R-02: autor pelo ID */
@@ -31335,7 +31343,9 @@ const OPS={
  fecharMes(b,a){const p=a.p,pm=a.pm;{const u=b.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();if(u&amp;&amp;u.status==='fechado')throw Object.assign(new Error('mês já fechado'),{vacMes:'ja',jaFechado:u})}   /* WASTE-AVISO (3) · outra pessoa já fechou: diz isso, não que os números mudaram */
   /* a base da pasta pode ter mudado depois da confirmação: não congela número que não está mais nela */wcLimpa();const ag=buildExports(),pa=ag.porMes.find(x=>x.per===p),oa=ag.porOrdem.filter(o=>o.per===p);if(NUM_MES(pa,oa)!==a.num)throw Object.assign(new Error('mês mudou'),{vacMes:'mudou'});const v=b.closings.filter(x=>x.per===p).length+1;b.closings.forEach(x=>{if(x.per===p&amp;&amp;x.status==='reaberto')x.status='substituído'});
   b.closings.push({per:p,fy:fyOf(p),v,status:'fechado',data:a.em,user:a.quem,perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens,obs:a.obs,snapshot:oa})},
- reabrirMes(b,a){const c=b.closings.filter(x=>x.per===a.p&amp;&amp;x.status==='fechado').pop();if(!c)throw SAIU;c.status='reaberto';c.reabertoEm=a.em;c.reabertoPor=a.quem;c.motivo=a.m},
+ /* WASTE-REABRE-MES: com viu (o fechamento visto no clique), um fechamento novo de outra estação não é reaberto: conflito, nada é reaberto */
+ reabrirMes(b,a){const c=b.closings.filter(x=>x.per===a.p&amp;&amp;x.status==='fechado').pop();if(!c)throw SAIU;
+  if(a.viu&amp;&amp;!(c.v===a.viu.v&amp;&amp;c.data===a.viu.data))throw Object.assign(new Error('mês fechado de novo'),{vacMes:'outroFech',outro:c});c.status='reaberto';c.reabertoEm=a.em;c.reabertoPor=a.quem;c.motivo=a.m},
  cfg(b,a){const viu=a.viu,V=a.V,at=cfgTela(b.config),conf=a.ids.filter(id=>viu[id].t!==null&amp;&amp;V[id]!==viu[id].e&amp;&amp;at[id]!==viu[id].t&amp;&amp;at[id]!==V[id]&amp;&amp;at[id]!==a.aceito[id]).map(id=>[id,at[id]]);
   if(conf.length&amp;&amp;!a.forca)throw Object.assign(new Error('configuração mudou'),{vacCfg:true,conf});
   const mexeu=id=>viu[id].t===null||V[id]!==viu[id].e;CFG_APLICA[a.tipo](b,V,mexeu)},
@@ -31868,8 +31878,11 @@ async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x
  if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel)}, favorável ${fmtC(pm.muvFavoravel)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
  let jaFechado=null;try{await commit('Mês fechado',opMut('fecharMes',{p,num:NUM_MES(pm,ords),obs,pm:{perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens}}),fmtM(p))}catch(e){if(!e||!e.vacMes)throw e;jaFechado=e.jaFechado||null;renderAll();toast(jaFechado?fmtM(p)+' já foi fechado'+(jaFechado.user?' por '+jaFechado.user:'')+(jaFechado.data?' em '+fmtDT(jaFechado.data):'')+'. Nada foi fechado de novo.':'Os números de '+fmtM(p)+' mudaram na pasta. Nada foi fechado: confira e feche de novo.',9000)}}
+/* WASTE-REABRE-MES: leva o fechamento visto no clique */
+const opReabre=(p,m)=>{const c=B.closings.filter(x=>x.per===p&amp;&amp;x.status==='fechado').pop();return opMut('reabrirMes',{p,m,viu:c?{v:c.v,data:c.data}:null})};
 async function reopenMonth(p){const m=prompt(`Motivo para reabrir ${fmtM(p)}:`);if(!m)return;
- await gravaItem('Mês reaberto',opMut('reabrirMes',{p,m}),`${fmtM(p)} · ${m}`,`${fmtM(p)} não está mais fechado na base da pasta: outra estação já o reabriu ou restaurou um backup. Nada foi reaberto.`)}
+ try{await gravaItem('Mês reaberto',opReabre(p,m),`${fmtM(p)} · ${m}`,`${fmtM(p)} não está mais fechado na base da pasta: outra estação já o reabriu ou restaurou um backup. Nada foi reaberto.`)}
+ catch(e){if(!e||e.vacMes!=='outroFech')throw e;renderAll();toast(fmtM(p)+' foi fechado de novo'+(e.outro&amp;&amp;e.outro.user?' por '+e.outro.user:'')+' depois que você abriu a tela. Nada foi reaberto.',9000)}}
 const aliasTxt=c=>FIELDS.map(f=>`${f.k}: ${c.alias[f.k]||''}`).join('\n')+(Object.keys(c.layouts).length?'\n# escolhas feitas na prévia (cabeçalho = campo):\n'+Object.entries(c.layouts).map(([h,k])=>`= ${h} = ${k||'(ignorar)'}`).join('\n'):'');
 /* WASTE-DIGITA: o que cada campo mostrava da base quando a pessoa começou a mexer. Ao salvar, compara com a base relida: campo não mexido fica como está na pasta;
    campo mexido aqui e mudado por outra estação pergunta antes */
@@ -73562,8 +73575,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "d4d11ff2d5742612251fab04f1fb366c3cffbf14f0e97bd3b342189fc51a827a",
-      "bytes": 1265061
+      "sha256": "4a8cc21d239f260db3d4e2190e9e65f138d0e46c0627081243a572ccfac5ad8a",
+      "bytes": 1266815
     },
     {
       "id": "gel",
@@ -73611,14 +73624,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "25454956d062bd778bb0f1dc900fa8482538f3eb1790998d4e0c815adfd1fd95",
-      "bytes": 1840083
+      "sha256": "ace989825ce75969fffdcafd0e46b361109feae91a566c91c0c64d877c851e54",
+      "bytes": 1840298
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d0dc8abb569c7f26d46007b2d73cffbb33c5a18b6030a3693ab4a2708af1c223",
+  "enginesSha256": "6689ddbdee5e09de39f16d6a62b3dcee44c7e66d7623fc927b18ebf1d8c829a6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
