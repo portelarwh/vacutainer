@@ -21,7 +21,7 @@ const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','f
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 /* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila.
    LEITURA-CRIA (3.2.216): também VAC_BASES e vacPastaEmUso, que o save() consulta antes de criar a base, e vacPastaMudou/vacMesmaPasta, do reload(); r5: os arquivos de 00. Bases e o módulo na tela (vacNaTela) */
-const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_BASES_DIR = ','const VAC_BASES = ','const VAC_ARQ_SISTEMA = ','const vacNomeSo = ','const VAC_SUBPASTAS_SISTEMA = ','async function vacArquivosBases(','async function vacBaseParecida(','async function vacPastaEmUso(','const vacParecidoTexto = ','function vacNaTela(','function vacTelaParar(','function vacNaoNaTela(','const VAC_PASTA_MUDOU = ','async function vacPastaMudou(','async function vacMesmaPasta(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','const vacConferirErro = ','async function vacBaseAgora(','async function vacMudouDesde(','async function vacEscreverSeIgual(','const vacUltAud = ','const vacMesmaLinhagem = ','const VAC_BASE_TROCADA = ','const vacAncora = ','function vacInfoBase(','function vacContinua(','function vacAncorar(','function vacLeu(','const vacTrocadas = ','function vacRecusaTroca(','function vacGravou(','function vacConfirmou(','function vacMudouErro(','function vacMudouAgendar(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
+const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_BASES_DIR = ','const VAC_BASES = ','const VAC_ARQ_SISTEMA = ','const vacNomeSo = ','const VAC_SUBPASTAS_SISTEMA = ','async function vacArquivosBases(','async function vacBaseParecida(','async function vacPastaEmUso(','const vacParecidoTexto = ','function vacNaTela(','function vacTelaParar(','function vacNaoNaTela(','const VAC_PASTA_MUDOU = ','async function vacPastaMudou(','async function vacMesmaPasta(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','const vacConferirErro = ','async function vacBaseAgora(','async function vacMudouDesde(','async function vacEscreverSeIgual(','const vacUltAud = ','const vacMesmaLinhagem = ','const VAC_BASE_TROCADA = ','const vacAncora = ','function vacInfoBase(','function vacContinua(','function vacAncorar(','function vacLeu(','const vacTrocadas = ','function vacConfTrocadas(','const vacRedesenha = ','async function vacTrocaGravar(','async function vacRecusaTroca(','function vacGravou(','function vacConfirmou(','function vacMudouErro(','function vacMudouAgendar(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */
@@ -114,7 +114,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null}={}){
  for(let s=0;s<nE;s++){E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));}
  const L=()=>E[0].ctx.__l,DIA=864e5;
  for(const e of E)await e.abrir();
- const historico=[];const foto=()=>{const b=P.base();if(b)historico.push({t:relogio.t,b})};
+ const historico=[];let porCimaJa=false;const foto=()=>{const b=P.base();if(b)historico.push({t:relogio.t,b})};
  let nPt=0;
  const ativo=id=>(M.pt.get(id)||{}).ativo!==false;
  const meusPontos=s=>[...DONO[s],...[...M.dono].filter(([id,d])=>d===s).map(([id])=>id)].filter(ativo);
@@ -179,7 +179,12 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null}={}){
   S.queue.forEach((o,i)=>{const t=alvo(o),raiz=(o.viaSobre&&!e.adm)||(t!=null&&!fab(t)&&!naBase(t)&&!S.queue.slice(0,i).some(l=>l.k==='local'&&l.ponto&&String(l.ponto.id)===String(t)));
    const ks=ctx.opChaves(o);if(raiz||ks.some(k=>K.has(k)))propria(o,ctx.opChaves).forEach(k=>K.add(k));
    else err.push(`${e.nome}: a espera segurou alteração de registro não relacionado (${o.k} ${ks.join(' ')})`)})};
- const salvaConfere=async(e,idb)=>{const antes=e.S.queue.slice(),nAv=e.avisos.length;await e.salvar(idb);confere(e,antes,nAv)};
+ /* TROCA-BASE (3ª rodada): recusa de base trocada só depois de uma cópia velha gravada por cima (ela pode apagar a história que provaria a
+    mesma base); aí a pessoa vê a faixa e grava na base que está agora na pasta. Sem cópia por cima, a recusa é falsa e reprova */
+ const decideTroca=async(e,idb)=>{const TXT=vm.runInContext('typeof VAC_BASE_TROCADA=="string"?VAC_BASE_TROCADA:""',e.ctx),recusa=!!TXT&&e.S.lastErr===TXT,conf=(e.S._trocConf||[]).length;if(!recusa&&!conf)return;
+  if(!porCimaJa){err.push(e.nome+': faixa de base trocada sem cópia velha por cima'+(conf?' ('+conf+' confirmada(s))':''));return}
+  e.trocas=(e.trocas||0)+1;await vm.runInContext('vacTrocaGravar',e.ctx)(e.S);await e.quieto(idb)};   /* a pessoa clica em Gravar na base que está agora na pasta */
+ const salvaConfere=async(e,idb)=>{const antes=e.S.queue.slice(),nAv=e.avisos.length;await e.salvar(idb);await decideTroca(e,idb);confere(e,antes,nAv)};
  const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';
   if(a.t==='adm'){e.adm=!e.adm;return e.adm?'ganha configurar':'perde configurar'}
   if(a.t==='grava'){await salvaConfere(e);foto();return'grava'}
@@ -190,7 +195,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null}={}){
   if(a.t==='ilegivel'){P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'}
   if(a.t==='volta'){relogio.t-=a.ms;return`o relógio volta ${a.ms} ms`}
   if(a.t==='dia'){if(P.ilegivel)return'';for(const x of E){relogio.t+=50;await x.abrir();await salvaConfere(x)}foto();relogio.t+=DIA+36e5;return'todas gravam; passa um dia'}
-  if(a.t==='porCima'){const h=historico[Math.min(a.h,historico.length-1)],b=P.base();if(!h||!b||relogio.t-h.t>=DIA)return'';const v=JSON.parse(JSON.stringify(h.b));v.rev=(b.rev||0)+1;v.revId='por-cima-'+log.length;P.gravar(v);return'outra estação grava por cima (rev velha)'}
+  if(a.t==='porCima'){const h=historico[Math.min(a.h,historico.length-1)],b=P.base();if(!h||!b||relogio.t-h.t>=DIA)return'';const v=JSON.parse(JSON.stringify(h.b));v.rev=(b.rev||0)+1;v.revId='por-cima-'+log.length;porCimaJa=true;P.gravar(v);return'outra estação grava por cima (rev velha)'}
   return editar(a)};
  const acoes=[],N=roteiro?roteiro.length:passos;
  for(let i=0;i<N;i++){const a=roteiro?roteiro[i]:gerar();relogio.t+=a.dt||0;const e=E[a.s];const feito=await executa(a);if(!feito)continue;acoes.push(a);
