@@ -48,6 +48,26 @@ const { caso, fim, prep, banda, clica, espera } = require('./waste-fila-aux.cjs'
       await A.f.evaluate(async o => { await syncNow(true); __off(); await commit('Ordem restaurada', (typeof opRestaura === 'function' ? opRestaura(o, 'motivo de A') : opMut('restaurarOrdem', { ordem: o, motivo: 'motivo de A' })), 'ordem ' + o); __on(); await syncNow(true); }, ordem);
       assert.deepEqual((await ler()).exclusoes.filter(e => e.ordem === ordem && e.ativo !== false), []);
     });
+    await caso('renum / P3) A fecha e reabre sem a pasta; B fecha e reabre no meio: o fechamento de A é renumerado e a reabertura dela grava', async () => {
+      await A.p.clock.setFixedTime(new Date('2026-11-15T13:00:00Z'));   /* relógio fixo: a reabertura de reabre-ok tem o mesmo horário e pareceria já gravada */
+      await A.f.evaluate(() => syncNow(true));
+      await A.f.evaluate(async () => { __off(); const ag = buildExports(), pa = ag.porMes[0], p = pa.per, oa = ag.porOrdem.filter(o => o.per === p);
+        await commit('Mês fechado', opMut('fecharMes', { p, num: NUM_MES(pa, oa), obs: '', pm: { perda: pa.perda, ganho: pa.ganho, liquido: pa.liquido, muv: pa.muv, ordens: pa.ordens } }), p); });
+      await reabre(A); assert.equal(await A.f.evaluate(() => WF.Q.length), 2);
+      await naBase(`(d => { const P = ${JSON.stringify(p)}; d.closings.push({ per: P, fy: 'FY27', v: d.closings.filter(x => x.per === P).length + 1, status: 'reaberto', data: '2026-10-07T10:00:00.000Z', user: 'Pessoa Fictícia B', perda: 0, ganho: 0, liquido: 0, muv: 0, ordens: 0, obs: '', snapshot: [] }); })`);
+      await A.f.evaluate(async () => { __on(); await syncNow(true); });
+      const d = await ler(), st = await A.f.evaluate(() => __st());
+      assert.equal(st.nao.length, 0, 'a reabertura de A foi recusada pelo próprio fechamento: ' + JSON.stringify(st)); assert.deepEqual(fechados(d), []);
+    });
+    await caso('janela / P3) com a janela Restaurar aberta, B restaura e exclui de novo e A sincroniza: o clique não desfaz a exclusão nova', async () => {
+      await A.f.evaluate(async o => { await syncNow(true); await commit('Ordem excluída', opMut('excluirOrdem', { ordem: o, motivo: 'teste', novoId: uid() }), 'ordem ' + o); restaurarOrdem(o); }, ordem);
+      await naBase(`(d => { for (const e of d.exclusoes) if (e.ordem === ${JSON.stringify(ordem)} && e.ativo !== false) { e.ativo = false; e.restauradoEm = '2026-10-08T10:00:00.000Z'; e.restauradoPor = 'Pessoa Fictícia B'; e.motivoRestauro = 'b'; }
+        d.exclusoes.push({ id: 'exB2', ordem: ${JSON.stringify(ordem)}, em: '2026-10-09T10:00:00.000Z', por: 'Pessoa Fictícia B', motivo: 'de novo', ativo: true }); })`);
+      await A.f.evaluate(async () => { await syncNow(true); __av.length = 0; $('#jfTxt').value = 'motivo de A'; const u = $('#jfUser'); if (u) u.value = 'Pessoa Fictícia A'; $('#jfOk').click(); });
+      await espera(async () => (await ler()).rev && !(await A.f.evaluate(() => ST.gravando > 0)) && (await A.f.evaluate(() => __av.length > 0)));
+      assert.deepEqual((await ler()).exclusoes.filter(e => e.ordem === ordem && e.ativo !== false).map(e => e.id), ['exB2'], 'o clique desfez a exclusão nova de B');
+      assert.match(await A.f.evaluate(() => __av.join(' | ')), /excluída de novo/);
+    });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript em A'); assert.deepEqual(B.erros, [], 'sem erro de JavaScript em B');
   });
   fim('waste-reabre-mes');
