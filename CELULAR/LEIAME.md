@@ -60,6 +60,15 @@ O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG d
 
 **Limpeza (passo do responsável):** nada em `Cadastro/` é apagado sozinho. Depois de importar e aprovar a proposta na plataforma, apague a pasta `<id>` à mão no Drive. "Arquivar e limpar" libera só o navegador. Teste: `receptor-cadastro`.
 
+## Avisos com o app fechado no receptor (v8, 24/12/2026)
+
+Ainda não publicado, e nenhum aviso sai: falta o envio de rede. O receptor já monta a fila do lembrete do técnico.
+
+- `prepararAvisos`, rodada uma vez no editor do Apps Script, cria o acionador de 10 em 10 min. Rodar de novo não cria outro. `pararAvisos` tira só o acionador.
+- A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
+
+Teste: `receptor-avisos-fila`.
+
 ## Resultado do checklist do turno na plataforma (plataforma 3.2.215, Linha 360° 3.20.0, 23/12/2026)
 
 A plataforma não lê o Drive. Para levar o resultado à Limpeza:
