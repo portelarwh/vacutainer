@@ -125,6 +125,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.214, Administração 3.0.30 (23/12/2026)
+
+- **Origem:** cada alteração do cadastro guarda a pasta (`_pasta`), como nos outros motores (`vacVincularFila`).
+- **Outra pasta:** a pendente sai da tela, fica guardada neste navegador e é gravada quando a pasta dela é conectada. Se havia um conflito aberto, a janela fecha e ele volta com a pasta.
+- **Sem origem:** pergunta "Vincular e gravar?". Cancelar não grava nada, e a faixa diz como sair. A alteração feita no meio de uma troca de pasta também pergunta.
+- **Troca no meio da gravação:** nada começa durante a troca. Se a pasta mudar antes da escrita, a gravação para e a alteração segue pendente.
+- **CAD-QUEDA-20S:** se outra aba ainda conta como aberta, a página recolhe a fila de novo 21 s depois de abrir, uma vez. Só no cadastro.
+- **TROCA-FORM-FUNDO:** o formulário digitado e não salvo conta também com o módulo em segundo plano, nos oito módulos. Painel sem nada digitado, fechado ou salvo não dá aviso.
+- **Testes:** `cad-fila-pasta`, `cad-fila-pasta-abas`, `cad-fila-reserva`, `troca-form-fundo` e `cad-duas-falha`.
+
 ## CAD-FILA-RESERVA · Alteração pendente do cadastro que o navegador não guardou · plataforma 3.2.207, Administração 3.0.27 (23/12/2026)
 
 - **Reserva:** quando o navegador recusa a fila durável, cada alteração do cadastro vai para `vac.reserva.portal-cad|<id>`, com a aba dona. É a reserva do kit, a mesma dos outros motores.
