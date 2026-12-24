@@ -2,13 +2,16 @@
 // e token de leitura (só Gestao e Gestao/equipe). Drive, propriedades e saída do Apps Script em memória (testes/receptor-sim.cjs). Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import helpers from '../../scripts/html.cjs';
+import { comRegras } from '../../scripts/receptor-regras.mjs';
 const { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
-test('GET anuncia a versão 7 com leitura e leitura de PDF', () => {
+test('GET anuncia a versão 8 com leitura e leitura de PDF', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 7); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
+  assert.equal(r.v, 8); assert.equal(r.pdfLer, true); assert.equal(r.ler, true); assert.equal(r.sub, true);
 });
 
 test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
@@ -18,7 +21,7 @@ test('token de gravação lista e lê a raiz e a pasta Gestao', () => {
   const L = post({ token: 'grava', acao: 'listar' });
   assert.equal(L.ok, true); assert.deepEqual(L.arquivos.map(a => a.nome), ['backup-linha-a.json']);
   assert.match(L.arquivos[0].em, /^2026-12-14T/);
-  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 7 });
+  assert.deepEqual(post({ token: 'grava', acao: 'ler', nome: 'backup-linha-a.json' }), { ok: true, nome: 'backup-linha-a.json', conteudo: '{"a":1}', v: 8 });
   assert.equal(post({ token: 'grava', acao: 'ler', nome: 'indice.json', sub: 'Gestao' }).conteudo, '{"d":2}');
 });
 
@@ -53,9 +56,9 @@ const D = '2026-12-15', SUB = 'Técnicos/9002 João';
 const pac = (id, ed, completo, extra) => JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-' + id, mt: [], rt: [], mm: [{ a: 'manutencao', id, editadoEm: ed, tec: 'João', tecId: '9002', ...(extra || {}) }], alteracoes: [], item: { k: 'mm', id, dia: D, editadoEm: ed, completo } });
 const envia = (post, id, ed, completo, dia, extra) => post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: pac(id, ed, completo, extra), tipo: 'application/json', item: { k: 'mm', id, dia: dia || D, editadoEm: ed } });
 
-test('GET anuncia a versão 7 com resumo da equipe', () => {
+test('GET anuncia a versão 8 com resumo da equipe', () => {
   const r = receptor(P).get();
-  assert.equal(r.v, 7); assert.equal(r.equipe, true);
+  assert.equal(r.v, 8); assert.equal(r.equipe, true);
 });
 
 test('item grava o arquivo e entra no resumo do dia', () => {
@@ -174,7 +177,7 @@ const gravaMd = (post, o, extra) => post({ token: 'grava', nome: 'modelos.json',
 
 test('v6: GET anuncia mdAssinado e se a chave está configurada, sem o valor', () => {
   const a = receptor(PK).get(), b = receptor(P).get();
-  assert.equal(a.v, 7); assert.equal(a.mdAssinado, true); assert.equal(a.mdChave, true); assert.equal(b.mdChave, false);
+  assert.equal(a.v, 8); assert.equal(a.mdAssinado, true); assert.equal(a.mdChave, true); assert.equal(b.mdChave, false);
   assert.ok(!JSON.stringify(a).includes(CHAVE), 'a chave nunca sai');
 });
 
@@ -268,4 +271,28 @@ test('sem PASTA_ID o receptor recusa com "config", não com "token" (CEL-15)', (
   assert.equal(post({ token: 'le', acao: 'listar', sub: 'Gestao' }).erro, 'config');
   assert.equal(post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'config');
   assert.equal(receptor({ TOKEN: 'grava', PASTA_ID: 'x' }).post({ token: 'errado', nome: 'a.json', conteudo: '{}' }).erro, 'token');
+});
+
+// ---- v8 · marca "Continua no próximo turno" no resumo da equipe (24/12/2026) ----
+const T8 = Date.parse('2026-12-15T12:00:00Z'), MARCA = { dia: D, turno: 'T1', motivo: 'peca', txt: '', em: '2026-12-15T11:00:00.000Z' };
+const manda = (R, quem, x = {}, ed = '2026-12-15T10:00:00Z', id = 'a1') => R.post({ token: 'grava', nome: 'item-mm-' + id + '.json', sub: SUB, conteudo: JSON.stringify({ ...JSON.parse(pac(id, ed, false, x)), ...(quem === undefined ? {} : { origem: { n: 'Pessoa', id: quem } }) }), tipo: 'application/json', item: { k: 'mm', id, dia: x.dia || D, editadoEm: ed } });
+const marcaDe = (R, dia = D) => R.json('Gestao/equipe/' + dia + '.json').mm.find(x => x.id === 'a1')._continua;
+
+test('Continua: o reenvio de um colega sem a marca não a apaga; o dono tira e troca', () => {
+  const novo8 = () => { const R = receptor({ TOKEN: 'grava', PASTA_ID: 'x' }, { agora: T8 }); assert.equal(manda(R, '9002', { _continua: MARCA }).ok, true); return R; };
+  for (const quem of ['7777', '', undefined, null, 9]) { const R = novo8(); assert.deepEqual(manda(R, quem), { ok: true, nome: 'item-mm-a1.json', v: 8 }); assert.deepEqual(marcaDe(R), MARCA, String(quem)); assert.equal('_continua' in JSON.parse(R.arquivo(SUB + '/item-mm-a1.json').c).mm[0], false, 'o arquivo do item fica como veio'); }
+  const R = novo8(); manda(R, '7777', { sint: 'outro' }, '2026-12-15T11:30:00Z'); assert.deepEqual(marcaDe(R), MARCA, 'edição do colega'); manda(R, '7777', { dia: '2026-12-14' }, '2026-12-15T11:40:00Z'); assert.deepEqual(marcaDe(R, '2026-12-14'), MARCA, 'mudou de dia'); manda(R, '9002', { dia: '2026-12-14' }, '2026-12-15T11:40:00Z'); assert.equal(marcaDe(R, '2026-12-14'), undefined, 'o dono tirou');
+  const outra = { ...MARCA, motivo: 'turno' }, Q = novo8(); manda(Q, '9002', { _continua: outra }); assert.deepEqual(marcaDe(Q), outra); manda(Q, '7777', { _continua: null }); assert.equal(marcaDe(Q), null, 'campo presente vale como veio');
+  const T = novo8(); manda(T, '7777', { tecId: '7777' }); assert.equal(marcaDe(T), undefined, 'mudou de técnico: a marca era do outro');
+  const O = novo8(); manda(O, '8888', { tecId: '7777' }); assert.equal(marcaDe(O), undefined, 'um terceiro reenvia já com o técnico novo'); const G = novo8(); manda(G, '9002', { tecId: '', _continua: MARCA }); manda(G, '8888', { tecId: '' }); assert.equal(marcaDe(G), undefined, 'sem ID de técnico não há dono');
+  const rt = (R, x) => R.post({ token: 'grava', nome: 'item-rt-r1.json', sub: SUB, conteudo: JSON.stringify({ rt: [{ id: 'r1', tecId: '9002', ...x }], origem: { id: '7777' }, item: { completo: true } }), item: { k: 'rt', id: 'r1', dia: D, editadoEm: 'x' } }), W = novo8(); rt(W, { _continua: MARCA }); rt(W, {}); assert.equal('_continua' in W.json('Gestao/equipe/' + D + '.json').rt[0], false, 'só no atendimento');
+  const V = novo8(); V.sim.agora = T8 + 8 * 864e5; manda(V, '7777'); assert.equal(marcaDe(V), undefined, 'passou de 7 dias, como no celular'); const N = novo8(); manda(N, '7777', {}, '2026-12-15T09:00:00Z'); assert.deepEqual(marcaDe(N), MARCA, 'versão antiga nem entra');
+});
+
+test('itens da v4 à v7: 600 envios sorteados dão a mesma resposta e o mesmo Drive da v7, fora v e a marca mantida', () => {
+  const v7 = comRegras(fs.readFileSync(new URL('../amostras/receptor-v7.gs', import.meta.url), 'utf8'), helpers.load().text('celular/turno-regras')), A = receptor({ TOKEN: 'grava', PASTA_ID: 'x' }, { agora: T8, fonte: v7 }), B = receptor({ TOKEN: 'grava', PASTA_ID: 'x' }, { agora: T8 }); let s = 7, mantidas = 0; const n = k => { s = s * 48271 % 2147483647; return s % k; };
+  const tira = (p, soB) => p.arquivos.map(a => [a.nome, a.lixo, a.c.replace(/,"_continua":\{[^}]*\}/g, () => { if (soB) mantidas++; return ''; })]).concat(p.pastas.map(x => [x.nome, tira(x, soB)]));
+  for (let i = 0; i < 600; i++) { const k = ['mm', 'rt', 'mt'][n(3)], id = 'i' + n(8), dia = '2026-12-1' + (3 + n(3)), ed = '2026-12-15T1' + n(3) + ':00:00Z', nome = 'item-' + k + '-' + id + '.json', corpo = { [k]: [{ id, tecId: ['9002', '7777'][n(2)], v: n(5), ...(n(3) ? {} : { _continua: MARCA }) }], origem: { id: ['9002', '7777', ''][n(3)] }, item: { completo: !!n(2) } };
+    const p = n(6) ? { token: 'grava', nome, sub: SUB, conteudo: JSON.stringify(corpo), item: { k, id, dia, editadoEm: ed } } : { token: 'grava', nome, sub: SUB, item: { k, id, apagado: true } }, a = A.post(p), b = B.post(p); if ('v' in a) { assert.equal(a.v, 7); assert.equal(b.v, 8); } assert.deepEqual({ ...b, v: 7 }, { ...a, v: 7 }); }
+  assert.deepEqual(tira(B.raiz, true), tira(A.raiz)); assert.ok(mantidas > 0);
 });

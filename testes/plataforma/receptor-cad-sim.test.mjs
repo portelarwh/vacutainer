@@ -1,13 +1,15 @@
-// Entrega 5b · Task 7 (24/12/2026): o substituto de teste testes/receptor-cad-sim.cjs cumpre a parte do Cadastro do contrato docs/receptor-v8-cadastro.md
-// (seções 3, 5 e 6) por cima do receptor v6 real (testes/receptor-sim.cjs). Sai junto com o substituto quando a v8 real estiver na main.
+// Entrega 5b · Task 7 (24/12/2026): o receptor v8 real (CELULAR/receptor-drive.gs) cumpre o que o celular usa do contrato docs/receptor-v8-cadastro.md
+// (seções 3, 5 e 6). Escrito antes, para um substituto da v8, e mantido igual: é a prova de que ela atende a 5b.
 // Prova: GET com cadastro:true (e sem, simulando v6/v7); cadEnviar com as expressões fechadas, JPEG, 8 MB, sha256, só criar, ja:true, pasta fechada,
 // faltam fotos, proposta cortada (renomeada, nunca apagada); listar com bytes; a rota genérica recusa Cadastro/; a rede cai pelo contador. Dados fictícios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-const { receptorCad, NOME_RX, ID_RX } = createRequire(import.meta.url)('../receptor-cad-sim.cjs');
+import vm from 'node:vm';
+const { receptorCad } = createRequire(import.meta.url)('../receptor-cad-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, ID = '20261224-7001-1-ab12';
+const [ID_RX, NOME_RX] = vm.runInContext('[CAD_ID, CAD_FOTO]', receptorCad(P).ctx);   // as expressões do .gs
 const jpeg = (n = 64, semente = 1) => { const b = Buffer.alloc(n, semente); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return b; };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const foto = (nome, b = jpeg(), extra = {}) => ({ token: 'grava', acao: 'cadEnviar', id: ID, nome, conteudo: b.toString('base64'), b64: true, tipo: 'image/jpeg', sha256: sha(b), ...extra });
@@ -51,7 +53,7 @@ test('token, config e só gravação', () => {
   assert.deepEqual(receptorCad(P).post({ ...foto(F1), token: 'le' }), { ok: false, erro: 'token', v: 8 });
   assert.deepEqual(receptorCad(P).post({ ...foto(F1), token: 'outro' }), { ok: false, erro: 'token', v: 8 });
   assert.deepEqual(receptorCad({ TOKEN: 'grava' }).post(foto(F1)), { ok: false, erro: 'config', v: 8 });
-  assert.equal(receptorCad(P).post(envProp(prop(), { tipo: 'text/plain' })).erro, 'cadastro: proposta inválida', 'proposta.json só com tipo application/json');
+  assert.equal(receptorCad(P).post(envProp(prop(), { tipo: 'text/plain' })).erro, 'cadastro: tipo de arquivo não aceito', 'proposta.json só com tipo application/json');
   assert.equal(receptorCad(P).post({ ...foto(F1), conteudo: '' }).erro, 'vazio');
 });
 

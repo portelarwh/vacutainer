@@ -1,5 +1,5 @@
 /**
- * Receptor Backup Plataforma · versão 7 (23/12/2026; histórico das versões abaixo)
+ * Receptor Backup Plataforma · versão 8 (24/12/2026; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.
@@ -50,42 +50,66 @@
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
  *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação; se a própria
  *    pasta do PASTA_ID estiver na lixeira, toda ação que lê ou grava no Drive responde "config".
+ *
+ * Versão 8 (24/12/2026 · Cadastro de campo e avisos):
+ *  - ação cadEnviar, só com o TOKEN, um arquivo por pedido: { token, acao, id, nome, conteudo, b64, tipo, sha256 }. As fotos (JPEG até 8 MB) e,
+ *    por último, proposta.json vão para Cadastro/<id>/; repetição igual responde ja: true e nada é regravado nem apagado;
+ *  - gravar ou apagar em Cadastro/ pelo POST comum é recusado ("cadastro: use cadEnviar"); o TOKEN_LEITURA não abre a pasta;
+ *  - "listar" com o TOKEN devolve também bytes (tamanho do arquivo); o GET anuncia cadastro: true;
+ *  - ações avisoConfig, avisoInscrever, avisoSair e avisoContato, só com o TOKEN, e avisoNovos, com a chave da inscrição:
+ *    { token, acao, aparelho, porId, enviadoEm, av: { … } } → { ok, agora, v: 8, … }. Tudo fica em Checklist/avisos.json e Checklist/avisos/,
+ *    que nem o TOKEN lista, lê, grava ou apaga pelas ações comuns. A função avisosRodada, no acionador que
+ *    prepararAvisos cria, envia por Web Push, sem texto: o celular busca a mensagem com avisoNovos. Avisa o
+ *    técnico (atendimento aberto) e, conforme a lista publicada, checklist enviado, concluído ou vencido e turno fechado. Desligados
+ *    até alguém ligar na Administração: atendimento aberto há mais de 12 h e versão nova do app (lê versao.json na página do Linha, 1 vez por hora);
+ *  - pararAvisos, no editor, desliga todos os avisos sem trocar a versão publicada; prepararAvisos religa;
+ *  - o GET anuncia aviso: true e, depois de prepararAvisos, avisoPub (a chave pública dos avisos);
+ *  - rode prepararAvisos no editor ANTES de publicar (crie antes a propriedade AVISO_SITE, o endereço https da página do Linha). Ela cria AVISO_PRIV e
+ *    AVISO_PUB, que não se copiam para lugar nenhum. Sem ela, a versão 8 funciona e só os avisos não saem. Passo a passo e volta: CELULAR/LEIAME.md;
+ *  - as outras ações respondem como na versão 7.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 7;
+const VERSAO = 8;
 const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  const chave = PropertiesService.getScriptProperties().getProperty('MODELOS_CHAVE');
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true });
+  const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, par = avPar(props);
+  return saida(Object.assign({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
+    aviso: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
 }
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
-  let ehChk = false;
+  const av = { props: null, c: null, inicio: Date.now() };   // c: preenchido quando o pedido pôs aviso na fila
+  let nova = '';                           // família da ação desde a v7: 'chk', 'cad' ou 'aviso'
   try {
     const d = JSON.parse(e.postData.contents);
-    ehChk = /^\s*chk/i.test(String(d.acao || ''));
+    nova = (/^\s*(chk|cad|aviso)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
     const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
-    if (!PASTA_ID || !PASTA_ID.trim()) return saida({ ok: false, erro: 'config' });   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
+    if (!PASTA_ID || !PASTA_ID.trim()) return saida(Object.assign({ ok: false, erro: 'config' }, nova && nova !== 'chk' ? { v: VERSAO } : {}));   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
       const lida = partes(d.sub).join('/');
       const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
-      return saida(ler(raizDrive(PASTA_ID), d));
+      if (avReservado(d.sub, d.acao === 'ler' ? d.nome : '')) return saida({ ok: false, erro: 'reservado', v: VERSAO });
+      return saida(ler(raizDrive(PASTA_ID), d, grava));
     }
-    if (ehChk) return saida(chk(d, PASTA_ID, trava, grava, le));   // v7 · nome desconhecido também para aqui, sem gravar
+    av.props = props;
+    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le, av));   // v7
+    if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
+    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props)));
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
-    if (chkReservado(nome, d)) return saida({ ok: false, erro: 'reservado', v: VERSAO });
+    const recusa = chkReservado(nome, d);
+    if (recusa) return saida({ ok: false, erro: recusa, v: VERSAO });
     const recusaMd = modelosRecusa(props.MODELOS_CHAVE, nome, d, PASTA_ID);
     if (recusaMd) return saida({ ok: false, erro: recusaMd, v: VERSAO });
     const it = d.item == null ? null : itemOk(d.item);
@@ -108,7 +132,7 @@ function doPost(e) {
     // duas gravações iguais ao mesmo tempo não podem criar o arquivo (ou a pasta) duas vezes
     trava.waitLock(20000);
     const raiz = raizDrive(PASTA_ID);
-    const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false)) : null;
+    const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false), pac.origem && pac.origem.id != null ? String(pac.origem.id).trim() : '') : null;
     if (eq && eq.antigo) return saida({ ok: true, nome: nome, antigo: true, v: VERSAO });
     const pasta = subpasta(raiz, d.sub);
 
@@ -128,12 +152,14 @@ function doPost(e) {
       else pasta.createFile(nome, d.conteudo, String(d.tipo || 'application/json'));
     }
     if (eq) eq.salvar();
+    if (eq && eq.fechou) avTurnoFila({ agora: new Date().toISOString(), raiz: raiz, trava: trava, aviso: av }, it, pac);
     return saida({ ok: true, nome: nome, v: VERSAO });
-  } catch (err) {                          // nas ações chk* vai a versão: sem ela o celular entende que o receptor é antigo
+  } catch (err) {                          // nas ações novas vai a versão: sem ela o celular entende que o receptor é antigo
     if (err && err.config) return saida({ ok: false, erro: 'config' });
-    return saida(Object.assign({ ok: false, erro: String(err) }, ehChk ? { v: VERSAO } : {}));
+    return saida(Object.assign({ ok: false, erro: String(err) }, nova ? { v: VERSAO } : {}));
   } finally {
     try { trava.releaseLock(); } catch (x) { /* sem trava */ }
+    if (av.c) avisoJa(av);                 // a resposta já está pronta e a trava, solta
   }
 }
 
@@ -152,6 +178,8 @@ function raizDrive(id) {
   if (p.isTrashed()) throw Object.assign(new Error('A pasta do PASTA_ID está na lixeira'), { config: true });
   return p;
 }
+// v8 · a pasta do receptor, ou null se ela mesma está na lixeira: o Cadastro e os avisos recusam com o próprio erro
+function raizViva(id) { const r = DriveApp.getFolderById(id); return r.isTrashed() ? null : r; }
 
 // v6 · Gestao/modelos.json só com a assinatura da plataforma quando MODELOS_CHAVE está configurada; devolve o motivo da recusa ou ''
 function modelosRecusa(chave, nome, d, pastaId) {
@@ -217,7 +245,7 @@ function partes(sub) {
 }
 
 // listar e ler (v3): sem criar pasta; pasta que não existe = vazia
-function ler(raiz, d) {
+function ler(raiz, d, grava) {
   let pasta = raiz;
   for (const nome of partes(d.sub)) {
     const it = vivos(pasta.getFoldersByName(nome));
@@ -226,7 +254,7 @@ function ler(raiz, d) {
   }
   if (d.acao === 'listar') {
     const it = vivos(pasta.getFiles()), arquivos = [];
-    while (it.hasNext()) { const f = it.next(); arquivos.push({ nome: f.getName(), em: f.getLastUpdated().toISOString() }); }
+    while (it.hasNext()) { const f = it.next(); arquivos.push(Object.assign({ nome: f.getName(), em: f.getLastUpdated().toISOString() }, grava ? { bytes: f.getSize() } : {})); }   // bytes: v8, só com o TOKEN
     return { ok: true, arquivos: arquivos, v: VERSAO };
   }
   const bruto = String(d.nome || '');
@@ -292,15 +320,23 @@ function eqGravaIndice(pasta, I, agora) {
   gravaJson(pasta, 'indice.json', I);
 }
 
-// item novo ou editado: antigo = editadoEm anterior ao guardado (nada muda); salvar() grava o dia (e tira do dia antigo) e o índice
-function equipe(raiz, it, x, completo) {
+// v8 · "Continua no próximo turno" fica à parte no celular do técnico: o de um colega reenvia o mesmo atendimento sem ela. Só o dono tira. Reenvio sem a
+// marca, de outra pessoa ou de não se sabe quem (de = ID de quem enviou), mantém a do mesmo técnico por 7 dias, o prazo do celular
+function eqMantem(achou, novo, de) {
+  const c = achou && achou._continua, dono = novo.tecId == null ? '' : String(novo.tecId).trim();
+  return !!c && typeof c === 'object' && !avTem(novo, '_continua') && dono !== '' && String(achou.tecId).trim() === dono && de !== dono && Date.parse(c.em) >= Date.now() - 7 * 864e5;
+}
+
+// item novo ou editado: antigo = editadoEm anterior ao guardado (nada muda); fechou = turno que passou a fechado, ou o mesmo pedido de novo; salvar() grava o dia (e tira do dia antigo) e o índice
+function equipe(raiz, it, x, completo, de) {
   const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, diaAnt = I.itens[ch];
   const D0 = diaAnt ? eqDia(pasta, diaAnt) : null, achou = D0 ? D0[it.k].filter(function (y) { return y && String(y.id) === it.id; })[0] : null;
   if (achou && it.editadoEm < String(achou._em || '')) return { antigo: true };
-  return { antigo: false, salvar: function () {
+  return { antigo: false, fechou: it.k === 'mt' && x.f === true && !(achou && achou.f === true && it.editadoEm !== achou._em), salvar: function () {
     const agora = new Date().toISOString(), novo = JSON.parse(JSON.stringify(x));
     novo.id = x.id == null ? it.id : x.id; novo._em = it.editadoEm; delete novo._andamento;
     if (!completo) novo._andamento = true;
+    if (it.k === 'mm' && eqMantem(achou, novo, de)) novo._continua = achou._continua;
     if (D0 && diaAnt !== it.dia) {
       D0[it.k] = D0[it.k].filter(function (y) { return !(y && String(y.id) === it.id); });
       eqTroca(pasta, I, D0, agora);
@@ -346,18 +382,21 @@ const CHK_EVENTOS = 50;                 // respostas por pedido
 const CHK_MAX_DOC = 1024 * 1024;        // checklist enviado
 const CHK_MAX_FOTO = 1.5 * 1024 * 1024; // foto, em bytes
 const CHK_CACHE_S = 300;                // a revisão fica 5 min no cache; sem ela, o documento é lido
+const CHK_ABERTO = ['aberto', 'aguardando-conferencia'];
 const CHK_COD = /^[A-Za-z0-9][\w.-]{0,59}$/;
 const CHK_EVENTO = { chkGrupo: 'grupo', chkResolver: 'resolver', chkConferir: 'conferir', chkConcluir: 'concluir', chkEditar: 'editar' };
 const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'image/png' }, { ext: '.webp', tipo: 'image/webp' }];
 
-// o que só as ações chk* podem gravar ou apagar; sem diferenciar maiúsculas
+// o que o POST comum não pode gravar nem apagar, sem diferenciar maiúsculas: devolve o erro ou ''
 function chkReservado(nome, d) {
   const p = partes(d.sub).map(function (x) { return x.toLowerCase(); }), n = String(nome).toLowerCase();
-  if (p[0] !== CHK_PASTA.toLowerCase()) return false;
-  return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS));
+  if (nomeBase(p[0] || '') === nomeBase(CAD_PASTA)) return 'cadastro: use cadEnviar';
+  if (avReservado(d.sub, nome)) return 'reservado';
+  if (p[0] !== CHK_PASTA.toLowerCase()) return '';
+  return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS)) ? 'reservado' : '';
 }
 
-function chk(d, pastaId, trava, grava, le) {
+function chk(d, pastaId, trava, grava, le, av) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
   const acoes = { chkEnviar: chkEnviar, chkLista: chkLista, chkLer: chkLer, chkResponder: chkResponder, chkFoto: chkFoto, chkModelos: chkModelos, chkCadastro: chkCadastro };
@@ -367,7 +406,7 @@ function chk(d, pastaId, trava, grava, le) {
   let r = null;                         // a pasta só é aberta (e conferida) quando a ação vai ao Drive: "sem mudança" sai do cache com 0 chamadas
   const raiz = function () { return r || (r = raizDrive(pastaId)); };
   try {
-    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: raiz, trava: trava, regras: contratoTurno() }));
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, get raiz() { return raiz(); }, trava: trava, regras: contratoTurno(), aviso: av }));
   } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
     if (err && err.config) return fim(chkNao('config'));
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
@@ -393,7 +432,7 @@ function chkCache(op, k, v) {
 
 // Checklist/turno (turno = true) ou Checklist; null se não existe e não é para criar
 function chkPasta(c, turno, criar) {
-  let p = c.raiz();
+  let p = c.raiz;
   for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
     const it = vivos(p.getFoldersByName(nome));
     if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
@@ -485,12 +524,14 @@ function chkEnviar(c) {
   if (ja.doc) {
     if (ja.doc.envio !== envio) return chkNao('conflito', { id: e.id, rev: ja.doc.rev });
     chkAcertaIndice(c, pasta, ja.doc);
+    avChkFila(c, null, ja.doc, null, ja.doc.criadoPorId);
     return { id: e.id, rev: ja.doc.rev, status: ja.doc.status, repetido: true };
   }
   const cad = chkGente(c);
   if (cad.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: CHK_CADASTRO });
   const r = c.regras.validarEnvio(e, { agora: c.agora, gente: cad.doc ? cad.doc.gente : null });
   if (!r.ok) return r;
+  if (chkChaveRepetida(r.doc)) return chkNao('invalido', { campo: 'lista', causa: 'chave-repetida' });
   if (r.doc.dia < chkAntes(c.agora, 7) || r.doc.dia > chkAntes(c.agora, -31)) return chkNao('invalido', { campo: 'dia' });   // celular com data errada
   pasta = pasta || chkPasta(c, true, true);
   const ind = chkIndice(c, pasta, true), T = ind.I.itens;
@@ -503,6 +544,7 @@ function chkEnviar(c) {
   }
   r.doc.envio = envio;
   chkGrava(c, pasta, r.doc, ind);
+  avChkFila(c, null, r.doc, cad.doc.gente, r.doc.criadoPorId);
   return { id: r.doc.id, rev: r.doc.rev, status: r.doc.status };
 }
 // no reenvio: a gravação anterior pode ter parado entre o documento e o índice
@@ -541,6 +583,13 @@ function chkLer(c) {
   return { id: id, rev: o.doc.rev, status: o.doc.status, completo: !de, doc: c.regras.mudancas(o.doc, de) };
 }
 
+// pergunta nova (na criação ou incluída agora) com a mesma chave de outra da lista: a plataforma recusaria o arquivo na importação.
+// Só olha o que entrou nesta rev (r = rev atual): o que já estava gravado não é conferido. Compara 60 letras, como a plataforma
+function chkChaveRepetida(doc) {
+  const chave = function (i) { return i.chave ? String(i.chave).slice(0, 60) : ''; };
+  return doc.lista.some(function (i) { return i.r === doc.rev && chave(i) && doc.lista.some(function (x) { return x !== i && chave(x) === chave(i); }); });
+}
+
 // aplica os eventos na ordem recebida e grava uma vez; volta { doc, resultados } ou { erro }
 function chkAplica(c, id, eventos, acao) {
   chkTrava(c);
@@ -556,6 +605,7 @@ function chkAplica(c, id, eventos, acao) {
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
     // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
     if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
+    if (r.mudou && acao === 'editar' && chkChaveRepetida(r.doc)) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'incluir', causa: 'chave-repetida' }));
     doc = r.doc; mudou = mudou || r.mudou; repetido = repetido || !!r.resultado.repetido;
     return Object.assign({ id: idEv }, r.resultado);
   };
@@ -563,10 +613,17 @@ function chkAplica(c, id, eventos, acao) {
     try { return um(x); } catch (err) { return Object.assign({ id: chkObj(x) && x.id != null ? x.id : '' }, chkNao('invalido', { campo: 'evento' })); }
   });
   if (geral) return { erro: geral };
+  if (mudou && acao === 'editar' && avPar(c.aviso.props)) {     // quem esta edição incluiu, para o reenvio saber a quem falta avisar. Sem a chave dos avisos, o documento fica igual ao da v7
+    const novas = doc.pessoas.filter(function (p) { return o.doc.pessoas.indexOf(p) < 0; });
+    if (novas.length) doc.passos[doc.passos.length - 1].novas = novas;
+  }
   // só a inclusão de perguntas tem limite: resposta e cancelamento nunca são barrados pelo tamanho
   if (mudou && acao === 'editar' && eventos[0].incluir != null && eventos[0].cancelar !== true && JSON.stringify(doc).length > CHK_MAX_DOC) return { erro: 'grande' };
   if (mudou) chkGrava(c, pasta, doc, canon(chkResumo(o.doc)) !== canon(chkResumo(doc)) ? chkIndice(c, pasta) : null);
   if (repetido) chkAcertaIndice(c, pasta, doc);
+  // sem gravação nova, a anterior pode ter parado antes da fila: repõe o reenvio e, na conclusão, também quem chega depois
+  const de = repetido && acao === 'editar' ? doc.passos.filter(function (x) { return x.id === eventos[0].id; })[0] : null;
+  if (mudou || de || (acao === 'concluir' && (resultados[0].ok || resultados[0].erro === 'ja-concluido'))) avChkFila(c, o.doc, doc, gente, chkTxt(eventos[0].porId) || chkTxt(c.d.porId), !mudou, de);
   return { doc: doc, resultados: resultados };
 }
 
@@ -687,6 +744,1066 @@ function chkCadastro(c) {
   gravaJson(chkPasta(c, false, true), CHK_CADASTRO, { a: 'linha-checklist-cadastro', v: 1, rev: e.rev, geradoEm: e.geradoEm, recebidoEm: c.agora, gente: gente });
   return { rev: e.rev, geradoEm: e.geradoEm, pessoas: gente.length };
 }
+
+/* ---- v8 · Cadastro de campo ----
+ * Cadastro/<id>/: as fotos e, por último, proposta.json, que fecha a pasta. Só cria: nada é regravado nem apagado. Só muda de nome, com a pasta
+ * aberta e quando chega o completo, o que o Drive gravou cortado (hora UTC; se o nome já existe, o segundo seguinte livre):
+ * proposta.json vira proposta.cortado-<AAAAMMDDhhmmss>.json e a foto vira <foto>.cortada-<AAAAMMDDhhmmss>.
+ * O celular compara os textos de erro: não mudar. */
+const CAD_PASTA = 'Cadastro', CAD_PROPOSTA = 'proposta.json';
+const CAD_ID = /^[0-9]{8}-[A-Za-z0-9]{1,20}-[0-9]{1,4}-[a-z0-9]{4}$/;
+const CAD_FOTO = /^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$/u;   // sobre o nome em NFC (cadNome)
+const CAD_MAX_FOTO = 8 * 1024 * 1024, CAD_MAX_PROPOSTA = 1024 * 1024, CAD_FOTOS = 60;   // bytes, bytes, fotos por proposta
+
+// letras e números sem acento e em minúsculas: "CADASTRO", " Cadástro_" e "Cadastro." são a mesma pasta para o Drive ou para limpa()
+function nomeBase(s) { return String(s).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function hex(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+
+// o mesmo acento pode vir em NFC ou NFD, do celular ou do Drive: compara, grava e responde sempre em NFC. Sem limpa(): ela conserta o nome em vez de recusar
+function cadNome(s) { return typeof s === 'string' ? s.normalize('NFC') : ''; }
+
+// { token, acao: 'cadEnviar', id, nome, conteudo, b64, tipo, sha256 }
+function cad(d, pastaId, trava, grava) {
+  const nao = function (erro) { return { ok: false, erro: erro, v: VERSAO }; };
+  if (!grava) return nao('token');
+  if (d.acao !== 'cadEnviar') return nao('cadastro: ação inválida');
+  if (typeof d.id !== 'string' || !CAD_ID.test(d.id)) return nao('cadastro: pasta inválida');
+  const nome = cadNome(d.nome), ehProposta = nome === CAD_PROPOSTA;
+  if (!ehProposta && !CAD_FOTO.test(nome)) return nao('cadastro: nome inválido');
+  const x = ehProposta ? cadProposta(d) : cadFoto(d);   // tudo o que não depende do Drive fica fora da trava
+  if (x.erro) return nao(x.erro);
+  if (!ehProposta) x.blob = Utilities.newBlob(x.bytes, 'image/jpeg', nome);
+  const raiz = raizViva(pastaId);
+  if (!raiz) return nao('cadastro: a pasta do receptor está na lixeira do Drive');
+  const fora = cadOlha(cadPastas(raiz, d.id).L, nome, x);
+  let r = null;
+  for (let vez = 0, cortadas = []; ; vez++) {
+    trava.waitLock(20000);
+    r = cadGrava(raiz, d.id, nome, x, fora, cortadas);
+    trava.releaseLock();
+    if (!r.iguais) break;
+    // já existe foto com esse nome: comparar até 8 MB não segura a trava. Se for cortada, volta à trava, que confere se ela ainda é a mesma
+    const c = r.iguais.map(function (f) { return cadCompara(f.arq, x.bytes); });
+    if (c.indexOf('igual') >= 0) { r = { ja: true }; break; }
+    if (!r.aberta || c.indexOf('outro') >= 0) return nao('cadastro: arquivo já existe com outro conteúdo');
+    if (vez === 2) throw new Error('A foto no Drive mudou durante a conferência');
+    cortadas = r.iguais.map(function (f) { return f.marca; });
+  }
+  if (r.erro) return nao(r.erro);
+  return Object.assign({ ok: true, nome: nome }, r.ja ? { ja: true } : {}, { v: VERSAO });
+}
+
+// 'igual', 'comeco' (o Drive gravou só o começo, ou nada) ou 'outro'
+function cadCompara(arq, bytes) {
+  if (arq.getSize() > bytes.length) return 'outro';
+  const b = arq.getBlob().getBytes();
+  if (b.length > bytes.length) return 'outro';
+  for (let i = 0; i < b.length; i++) if ((b[i] ^ bytes[i]) & 255) return 'outro';
+  return b.length === bytes.length ? 'igual' : 'comeco';
+}
+
+function cadFoto(d) {
+  const s = d.conteudo, tipo = { erro: 'cadastro: tipo de arquivo não aceito' }, difere = { erro: 'cadastro: foto não confere' }, grande = { erro: 'cadastro: arquivo grande (máx. 8 MB)' };
+  if (d.b64 !== true || d.tipo !== 'image/jpeg') return tipo;
+  if (s == null || s === '') return { erro: 'vazio' };
+  if (typeof s !== 'string') return tipo;
+  if (s.length > Math.ceil(CAD_MAX_FOTO / 3) * 4) return grande;
+  const fim = s.indexOf('=');
+  if (s.length % 4 || /[^A-Za-z0-9+/=]/.test(s) || (fim >= 0 && !/^={1,2}$/.test(s.slice(fim)))) return difere;   // chegou cortada ou estragada
+  const bytes = Utilities.base64Decode(s);
+  if (hex(bytes.slice(0, 3)) !== 'ffd8ff') return tipo;
+  if (bytes.length > CAD_MAX_FOTO) return grande;
+  const sha = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
+  return typeof d.sha256 === 'string' && d.sha256.toLowerCase() === sha ? { bytes: bytes, tamanho: bytes.length } : difere;
+}
+
+// o objeto da proposta, ou null se o texto está vazio, cortado ou é de outra pasta
+function cadLe(texto, id) {
+  let o = null;
+  try { o = JSON.parse(texto); } catch (x) { o = null; }
+  return chkObj(o) && o.a === 'linha-cadastro-proposta' && o.v === 1 && o.id === id ? o : null;
+}
+// só o que o receptor precisa conferir; a validação completa é da plataforma (vacCadProp.valida)
+function cadProposta(d) {
+  const s = d.conteudo, ruim = { erro: 'cadastro: proposta inválida' };
+  if (d.b64 !== undefined) return ruim;
+  if (d.tipo != null && d.tipo !== 'application/json') return { erro: 'cadastro: tipo de arquivo não aceito' };
+  if (s == null || s === '') return { erro: 'vazio' };
+  if (typeof s !== 'string' || s.length > CAD_MAX_PROPOSTA) return ruim;
+  const conta = function (c) { return Utilities.newBlob(c, 'application/json', CAD_PROPOSTA).getBytes().length; };
+  const o = cadLe(s, d.id), L = o && chkObj(o.mudancas) ? o.mudancas.fotos : null;
+  if (conta(s) > CAD_MAX_PROPOSTA || !Array.isArray(L) || L.length > CAD_FOTOS) return ruim;
+  const fotos = L.map(function (f) { return chkObj(f) ? { nome: cadNome(f.nome), bytes: f.bytes } : { nome: '' }; });
+  if (!fotos.every(function (f) { return CAD_FOTO.test(f.nome) && Number.isInteger(f.bytes) && f.bytes > 0; })) return ruim;
+  if (new Set(fotos.map(function (f) { return f.nome; })).size < fotos.length) return ruim;
+  // o nome vai ao Drive em NFC: o da proposta tem de ser igual, porque a plataforma compara o texto exato. Sem nome a trocar, o texto fica como veio
+  let texto = s;
+  if (L.some(function (f, i) { return f.nome !== fotos[i].nome; })) { L.forEach(function (f, i) { f.nome = fotos[i].nome; }); texto = JSON.stringify(o); }
+  return { tamanho: conta(texto), texto: texto, fotos: fotos };
+}
+
+// as pastas Cadastro e, nelas, todas as <id>, da mais antiga para a mais nova (no empate, pelo id do Drive). O receptor cria uma só; a repetida viria de
+// mão humana ou de atraso do Drive. Grava sempre na primeira, e a proposta em qualquer uma fecha todas
+function cadPastas(raiz, id) {
+  const acha = function (pais, n) {
+    const L = [];
+    pais.forEach(function (p) { const it = vivos(p.getFoldersByName(n)); while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } });
+    if (L.length < 2) return L;
+    return L.map(function (f) { return { f: f, em: f.getDateCreated().getTime(), id: f.getId() }; }).sort(function (a, b) { return a.em - b.em || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.f; });
+  };
+  const cads = acha([raiz], CAD_PASTA);
+  return { cads: cads, L: acha(cads, id) };
+}
+// sem a trava, o que é demorado: percorrer a pasta. nomes = como o nome da foto está escrito no Drive (getFilesByName não acha em NFC o que está em NFD);
+// faltam = fotos da proposta que não estão na pasta com o tamanho certo. Vale depois, já na trava: foto com o tamanho certo não muda nem sai dali
+function cadOlha(L, nome, x) {
+  const nomes = [nome], tem = {};
+  (x.fotos ? L.slice(0, 1) : L).forEach(function (p) {
+    const it = vivos(p.getFiles());
+    while (it.hasNext()) {
+      const f = it.next(), n = f.getName(), nfc = cadNome(n);
+      if (nfc === nome && nomes.indexOf(n) < 0) nomes.push(n);
+      if (x.fotos && CAD_FOTO.test(nfc)) (tem[nfc] = tem[nfc] || []).push(f);
+    }
+  });
+  return { pasta: L.length ? L[0].getId() : '', nomes: nomes, faltam: !!x.fotos && !x.fotos.every(function (f) { return avTem(tem, f.nome) && tem[f.nome].some(function (a) { return a.getSize() === f.bytes; }); }) };
+}
+
+// só com a trava: { erro } | { iguais: [{ arq, marca }] com o mesmo nome, a comparar, aberta } | { ja: true } | {} (gravado).
+// fora = cadOlha; cortadas = marcas das fotos que já foram comparadas e são só o começo da nova
+function cadGrava(raiz, id, nome, x, fora, cortadas) {
+  const P = cadPastas(raiz, id), acha = function (pasta, n) { const it = vivos(pasta.getFilesByName(n)), L = []; while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } return L; };
+  let pasta = P.L[0] || null;
+  const propostas = [];
+  P.L.forEach(function (p, i) { acha(p, CAD_PROPOSTA).forEach(function (f) { const s = f.getBlob().getDataAsString(); propostas.push({ arq: f, daqui: i === 0, texto: s, ok: !!cadLe(s, id) }); }); });
+  const usados = [], poeCortado = function (arq, antes, depois) {   // sem repetir nome que já está na pasta
+    let quando = Date.now(), novo = '';
+    do { novo = antes + new Date(quando).toISOString().replace(/\D/g, '').slice(0, 14) + depois; quando += 1000; } while (usados.indexOf(novo) >= 0 || acha(pasta, novo).length);
+    arq.setName(novo);
+    usados.push(novo);
+  };
+  const fechada = propostas.some(function (p) { return p.ok; });
+  if (x.fotos) {
+    if (fechada) return propostas.some(function (p) { return p.texto === x.texto; }) ? { ja: true } : { erro: 'cadastro: arquivo já existe com outro conteúdo' };
+    if (fora.faltam) return { erro: 'cadastro: faltam fotos' };
+    if (fora.pasta !== (pasta ? pasta.getId() : '')) throw new Error('A pasta do Cadastro mudou durante a conferência');   // conferiu as fotos de outra
+    propostas.forEach(function (p) { if (p.daqui) poeCortado(p.arq, 'proposta.cortado-', '.json'); });
+  } else {
+    const iguais = [];
+    (fechada ? P.L : P.L.slice(0, 1)).forEach(function (p) {
+      fora.nomes.forEach(function (n) { acha(p, n).forEach(function (f) { iguais.push({ arq: f, marca: [f.getId(), f.getSize(), f.getLastUpdated().getTime()].join('|') }); }); });
+    });
+    if (iguais.length && (fechada || !iguais.every(function (f) { return cortadas.indexOf(f.marca) >= 0; }))) return { iguais: iguais, aberta: !fechada };
+    if (fechada) return { erro: 'cadastro: pasta fechada' };
+    iguais.forEach(function (f) { poeCortado(f.arq, nome + '.cortada-', ''); });
+  }
+  pasta = pasta || (P.cads[0] || raiz.createFolder(CAD_PASTA)).createFolder(id);
+  const novo = x.fotos ? pasta.createFile(nome, x.texto, 'application/json') : pasta.createFile(x.blob);
+  if (!novo || novo.getSize() !== x.tamanho) throw new Error('Arquivo do Cadastro sem confirmação de tamanho');   // não apaga: o reenvio troca o nome do cortado
+  return {};
+}
+
+/* ---- v8 · avisos do Linha ----
+ * Checklist/avisos.json (configuração publicada pelo celular ADM) e Checklist/avisos/: inscricoes.json, contatos.json e envios-<dia>.json.
+ * { token, acao, aparelho, porId, enviadoEm, av: { … } }; avisoNovos dispensa o token e usa a chave da inscrição. Só estas ações abrem os arquivos:
+ * listar, ler e o POST comum são recusados ali até com o TOKEN. Arquivo ilegível nunca é recriado por cima, nem o da configuração.
+ * Endereço de inscrição não aparece em resposta, nem dentro de texto de erro. */
+const AV_CONFIG = 'avisos.json', AV_PASTA = 'avisos', AV_INSCRICOES = 'inscricoes.json', AV_CONTATOS = 'contatos.json';
+const AV_DIAS_CONTATO = 30, AV_MAX_INSCRICOES = 1000;
+const AV_SERVICOS = ['fcm.googleapis.com', '*.push.apple.com', 'updates.push.services.mozilla.com', '*.notify.windows.com'];
+// o que avisoNovos devolve de dados em cada evento: números e o nome do checklist, nunca nome de pessoa
+const AV_RESULTADO = ['feitos', 'nok', 'na', 'faltas'], AV_NOME = 60;
+const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'], aberto12h: ['abertos', 'seus'], versao: ['versao'] };
+
+function avReservado(sub, nome) {
+  const p = partes(sub).map(nomeBase);
+  return p[0] === nomeBase(CHK_PASTA) && (p.length === 1 ? nomeBase(nome) : p[1]).indexOf(AV_PASTA) === 0;
+}
+function avTem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function avPessoa(id) { return /^[\p{L}\p{N}][^@\p{C}]{0,39}$/u.test(id); }
+function avSha(texto) { return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8)); }
+
+function aviso(d, pastaId, trava, grava, le, par) {
+  const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  const novos = d.acao === 'avisoNovos', acoes = { avisoConfig: avisoConfig, avisoInscrever: avisoInscrever, avisoSair: avisoSair, avisoContato: avisoContato };
+  if (!novos && !grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
+  if (!novos && !avTem(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
+  if (!chkObj(d.av)) return fim(novos ? chkNao('token') : chkNao('invalido', { campo: 'av' }));
+  try {
+    const raiz = raizViva(pastaId);
+    if (!raiz) return fim(novos ? chkNao('falha', { tentar: true }) : chkNao('pasta-lixeira'));   // sem token não diz o motivo
+    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava, par: par }));
+  } catch (err) {                       // sem o texto do erro: ele pode trazer o endereço da inscrição
+    return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
+  }
+}
+
+// Checklist/avisos; null se não existe e não é para criar
+function avPasta(c, criar) {
+  if (c.av) return c.av;
+  const p = chkPasta(c, false, criar), it = p ? vivos(p.getFoldersByName(AV_PASTA)) : null;
+  c.av = it && it.hasNext() ? it.next() : criar ? p.createFolder(AV_PASTA) : null;   // uma procura por pedido
+  return c.av;
+}
+// { doc } com itens, vazio se o arquivo ainda não existe | { erro: 'ilegivel' }
+function avAbre(c, nome, a) {
+  const r = chkAbre(avPasta(c), nome, function (o) { return o.a === a && chkObj(o.itens); });
+  return r.erro === 'ausente' ? { doc: { a: a, v: 1, itens: {} } } : r;
+}
+function avInscricoes(c) { return avAbre(c, AV_INSCRICOES, 'linha-avisos-inscricoes'); }
+
+// um evento da configuração, só com os campos conhecidos; null = inválido. Campo ausente fica ausente: valem os padrões das regras
+function avEvento(k, e) {
+  const r = {}, liga = k === 'man' ? ['on', 'antes', 'depois'] : ['on'];
+  if (!chkObj(e)) return null;
+  for (const c of liga) if (e[c] !== undefined) { if (typeof e[c] !== 'boolean') return null; r[c] = e[c]; }
+  for (const c of k === 'man' ? ['antesMin', 'depoisMin'] : []) if (e[c] !== undefined) { if (!Number.isInteger(e[c]) || e[c] < 5 || e[c] > 120) return null; r[c] = e[c]; }
+  if (e.para !== undefined) {           // já resolvido em IDs pela plataforma
+    if (!Array.isArray(e.para) || e.para.length > 2000 || !e.para.every(function (i) { return typeof i === 'string' && avPessoa(i); })) return null;
+    r.para = e.para.slice();
+  }
+  return r;
+}
+function avJornada(j) {
+  const hora = /^([01]?\d|2[0-3]):[0-5]\d$/, dia = /^(\d{4}-\d\d-\d\d)?$/;
+  if (!chkObj(j)) return null;
+  const r = { c: chkTxt(j.c), i: chkTxt(j.i), f: chkTxt(j.f), de: chkTxt(j.de), ate: chkTxt(j.ate), dias: j.dias == null ? [] : j.dias };
+  const ok = r.c && r.c.length <= 20 && hora.test(r.i) && hora.test(r.f) && dia.test(r.de) && dia.test(r.ate) && Array.isArray(r.dias) && r.dias.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 6; });
+  return ok ? r : null;
+}
+function avFuso(f) {
+  if (typeof f !== 'string' || !/^[A-Za-z][A-Za-z0-9_+\-\/]{1,59}$/.test(f)) return false;
+  if (typeof Intl === 'undefined') return true;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: f }); return true; } catch (x) { return false; }
+}
+// av: { config: { rev, geradoEm, fuso, jornadas, ev } }, publicado pelo celular ADM junto com o chkCadastro
+function avisoConfig(c) {
+  const e = c.p.config, ruim = function (campo) { return chkNao('invalido', { campo: campo }); };
+  if (!chkObj(e)) return ruim('config');
+  if (!Number.isInteger(e.rev) || e.rev < 0) return ruim('rev');
+  if (!chkInstante(e.geradoEm) || Date.parse(e.geradoEm) > Date.parse(c.agora) + 864e5) return ruim('geradoEm');
+  if (!avFuso(e.fuso)) return ruim('fuso');
+  const jornadas = Array.isArray(e.jornadas) && e.jornadas.length <= 500 ? e.jornadas.map(avJornada) : [null];
+  if (jornadas.indexOf(null) >= 0) return ruim('jornadas');
+  if (!chkObj(e.ev)) return ruim('ev');
+  const ev = {};
+  for (const k of Object.keys(contratoAvisos().PADRAO)) if (avTem(e.ev, k)) { ev[k] = avEvento(k, e.ev[k]); if (!ev[k]) return ruim('ev'); }
+  chkTrava(c);
+  const r = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && Number.isInteger(o.rev) && chkInstante(o.geradoEm); });
+  if (r.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: AV_CONFIG });
+  const novo = { a: 'linha-avisos', v: 1, rev: e.rev, geradoEm: e.geradoEm, recebidoEm: c.agora, fuso: e.fuso, jornadas: jornadas, ev: ev };
+  if (r.doc) {
+    const dif = Date.parse(e.geradoEm) - Date.parse(r.doc.geradoEm);
+    if (dif < 0 || (dif === 0 && e.rev < r.doc.rev)) return chkNao('conflito', { rev: r.doc.rev, geradoEm: r.doc.geradoEm });
+    if (canon(Object.assign({}, r.doc, { recebidoEm: 0 })) === canon(Object.assign({}, novo, { recebidoEm: 0 }))) return { rev: e.rev, geradoEm: e.geradoEm, repetido: true };
+  }
+  gravaJson(chkPasta(c, false, true), AV_CONFIG, novo);
+  return { rev: e.rev, geradoEm: e.geradoEm };
+}
+
+// só https de um serviço de push conhecido, sem porta, usuário nem fragmento (o Apps Script não tem URL)
+function avEndereco(s) {
+  const m = typeof s === 'string' && s.length <= 2000 ? /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/(?:[A-Za-z0-9_\-.~:\/?=&+,;@!$'()*]|%[0-9A-Fa-f]{2})+$/.exec(s) : null;
+  return !!m && AV_SERVICOS.some(function (h) { return h[0] === '*' ? m[1].length > h.length - 1 && m[1].endsWith(h.slice(1)) : m[1] === h; });
+}
+function avQuem(c) {
+  const q = { porId: chkTxt(c.d.porId), aparelho: chkTxt(c.d.aparelho) };
+  return !avPessoa(q.porId) ? { erro: 'porId' } : !CHK_COD.test(q.aparelho) ? { erro: 'aparelho' } : q;
+}
+// av: { endpoint }. A chave só sai aqui; o Drive guarda o resumo dela. Mesmo aparelho ou mesmo endereço troca a inscrição anterior
+function avisoInscrever(c) {
+  const q = avQuem(c), url = c.p.endpoint;
+  if (q.erro) return chkNao('invalido', { campo: q.erro });
+  if (!avEndereco(url)) return chkNao('invalido', { campo: 'endpoint' });
+  const id = Utilities.getUuid().replace(/-/g, ''), chave = avSha([1, 2, 3, 4].map(function () { return Utilities.getUuid(); }).join(''));
+  chkTrava(c);
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_INSCRICOES });
+  const T = r.doc.itens;
+  Object.keys(T).forEach(function (k) { if (T[k].aparelho === q.aparelho || T[k].endpoint === url) delete T[k]; });
+  if (Object.keys(T).length >= AV_MAX_INSCRICOES) return chkNao('grande');
+  T[id] = { porId: q.porId, aparelho: q.aparelho, endpoint: url, chaveHash: avSha(chave), em: c.agora };
+  if (c.par) T[id].pub = avPubId(c.par);   // com qual chave pública nasceu: depois da troca, o serviço de push recusa
+  gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+  return { id: id, chave: chave };
+}
+function avId(v) { return typeof v === 'string' && /^[0-9a-f]{32}$/.test(v); }
+// av: { id }
+function avisoSair(c) {
+  const id = c.p.id;
+  if (!avId(id)) return chkNao('invalido', { campo: 'id' });
+  chkTrava(c);
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_INSCRICOES });
+  if (!avTem(r.doc.itens, id)) return { id: id, repetido: true };
+  delete r.doc.itens[id];
+  gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+  return { id: id };
+}
+// av: { fila }: quantos itens o celular ainda tem para enviar. A hora é a do receptor; fila ausente é recusada, porque não saber não é zero
+function avisoContato(c) {
+  const q = avQuem(c), fila = c.p.fila;
+  if (q.erro) return chkNao('invalido', { campo: q.erro });
+  if (!Number.isInteger(fila) || fila < 0) return chkNao('invalido', { campo: 'fila' });
+  chkTrava(c);
+  const r = avAbre(c, AV_CONTATOS, 'linha-avisos-contatos');
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_CONTATOS });
+  const T = r.doc.itens, lim = new Date(Date.parse(c.agora) - AV_DIAS_CONTATO * 864e5).toISOString();
+  if (!avTem(T, q.porId)) T[q.porId] = {};
+  T[q.porId][q.aparelho] = { em: c.agora, fila: fila };
+  Object.keys(T).forEach(function (p) {
+    Object.keys(T[p]).forEach(function (a) { if (String(T[p][a].em) < lim) delete T[p][a]; });
+    if (!Object.keys(T[p]).length) delete T[p];
+  });
+  gravaJson(avPasta(c, true), AV_CONTATOS, r.doc);
+  return { fila: fila };
+}
+
+// av: { id, chave }, sem token: o service worker consulta ao receber o push. id que não existe e chave errada dão a mesma resposta.
+// O que ainda está na fila não aparece
+function avisoNovos(c) {
+  const id = c.p.id, chave = c.p.chave;
+  if (!avId(id) || typeof chave !== 'string' || !/^[0-9a-f]{64}$/.test(chave)) return chkNao('token');
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro);
+  const eu = avTem(r.doc.itens, id) ? r.doc.itens[id] : null;
+  if (!igualSeguro(avSha(chave), String(eu ? eu.chaveHash : avSha('')))) return chkNao('token');
+  const E = avEnvios(c), de = new Date(Date.parse(c.agora) - 864e5).toISOString(), L = [];
+  if (E.erro) return chkNao(E.erro);
+  for (const e of E.L) {
+    Object.keys(e.doc.itens).forEach(function (k) {
+      const x = e.doc.itens[k];
+      if (!chkObj(x) || x.porId !== eu.porId || x.estado === 'fila' || !(String(x.em) >= de)) return;
+      const dados = chkObj(x.dados) ? {} : null;
+      if (dados) (avTem(AV_DADOS, x.ev) ? AV_DADOS[x.ev] : []).forEach(function (n) { const v = avTem(x.dados, n) ? x.dados[n] : ''; if (v && ['number', 'string'].indexOf(typeof v) >= 0) dados[n] = n === 'nome' ? avNome(v) : v; });
+      L.push({ k: k, ev: chkTxt(x.ev), dados: dados, rota: ['man', 'chk', 'ges'].indexOf(x.rota) >= 0 ? x.rota : '', em: x.em });
+    });
+  }
+  return { mensagens: L.sort(function (a, b) { return a.em < b.em ? -1 : a.em > b.em ? 1 : 0; }) };
+}
+
+/* ---- v8 · fila dos avisos e acionador ----
+ * Checklist/avisos/envios-<dia>.json: { a, v, dia, itens: { [chave]: { ev, porId, dados, rota, estado: 'fila'|'tentando'|'enviado'|'falhou', em } } }.
+ * dia = data UTC de em, o mesmo critério do avisoNovos. A chave é única por evento e pessoa: man|<dia>|<turno>|<porId>|antes ou depois. Quem confere é o
+ * arquivo de hoje e o de ontem: um evento não pode ser refeito depois disso.
+ * Perder em vez de repetir: 'tentando' é gravado antes do envio e nada volta para 'fila'. A trava nunca fica presa durante o envio de rede. */
+const AV_ENVIOS = 'envios-', AV_DIAS_ENVIOS = 7, AV_VALE_MIN = 60;   // o que ficou na fila mais de AV_VALE_MIN não sai mais
+const AV_TRAVA_MS = 5000, AV_MINUTOS = 10, AV_ANTES_MIN = 2 * AV_MINUTOS;   // com menos, o "antes" cairia entre duas rodadas
+
+function avEnviosNome(dia) { return AV_ENVIOS + dia + '.json'; }
+// os arquivos de ontem e de hoje (UTC): { L: [{ dia, doc, novo }] } | { erro: 'ilegivel' }
+function avEnvios(c) {
+  const L = [];
+  for (const dia of [chkAntes(c.agora, 1), chkAntes(c.agora, 0)]) {
+    const r = chkAbre(avPasta(c), avEnviosNome(dia), function (o) { return o.a === 'linha-avisos-envios' && chkObj(o.itens); });
+    if (r.erro === 'ilegivel') return { erro: 'ilegivel', arquivo: avEnviosNome(dia) };
+    L.push({ dia: dia, mudou: false, doc: r.doc || { a: 'linha-avisos-envios', v: 1, dia: dia, itens: {} } });
+  }
+  return { L: L };
+}
+function avEnvio(E, k) { const f = E.L.filter(function (x) { return avTem(x.doc.itens, k); })[0]; return f ? { arq: f, x: f.doc.itens[k] } : null; }
+// só com a trava
+function avEnviosGrava(c, E) {
+  E.L.forEach(function (f) { if (f.mudou) gravaJson(avPasta(c, true), avEnviosNome(f.dia), f.doc); f.mudou = false; });
+}
+// com a trava: só envios-<dia>.json vencido vai para o lixo
+function avLimpa(c) {
+  const pasta = avPasta(c);
+  if (!pasta) return;
+  const it = vivos(pasta.getFiles()), lim = chkAntes(c.agora, AV_DIAS_ENVIOS), velhos = [];
+  while (it.hasNext()) { const f = it.next(), m = /^envios-(\d{4}-\d\d-\d\d)\.json$/.exec(f.getName()); if (m && m[1] < lim) velhos.push(f); }
+  velhos.forEach(function (f) { f.setTrashed(true); });
+}
+function avPoe(c, E, msgs) {
+  let n = 0;
+  msgs.forEach(function (m) {
+    if (!/^[A-Za-z]/.test(m.k) || avEnvio(E, m.k)) return;
+    E.L[1].doc.itens[m.k] = { ev: m.ev, porId: m.porId, dados: m.dados, rota: m.rota, estado: 'fila', em: c.agora };
+    if (m.cobre) E.L[1].doc.itens[m.k].cobre = m.cobre;
+    E.L[1].mudou = true; n++;
+  });
+  return n;
+}
+// propriedades de serviço, que a rodada já lê sem custo: AVISO_FILA (há aviso na fila; sem ela a rodada parada não abre os envios),
+// AVISO_LIMPEZA (dia UTC da última limpeza), AVISO_VERSAO (versão do app já vista) e AVISO_ESTADO (arquivo que parou os lembretes). Falhar aqui não segura o aviso
+function avProp(k, v) {
+  try { const S = PropertiesService.getScriptProperties(); if (v == null) S.deleteProperty(k); else { const o = {}; o[k] = v; S.setProperties(o, false); } } catch (x) { /* fica para a próxima */ }
+}
+
+// AVISO_PARADO: gravada por pararAvisos e apagada por prepararAvisos. Lida na hora, porque o pedido pode ter começado antes
+function avParado() { return !!PropertiesService.getScriptProperties().getProperty('AVISO_PARADO'); }
+
+// põe na fila sem enviar; quem chama já está com a trava e depois de soltar chama avisoDespacha(c, []). msgs: [{ k, ev, porId, dados, rota }]
+function avisoFila(c, msgs) {
+  const E = avEnvios(c);
+  if (E.erro) return { novos: 0, erro: E.erro, arquivo: E.arquivo };
+  const n = avPoe(c, E, msgs);
+  if (n) { avEnviosGrava(c, E); avProp('AVISO_FILA', '1'); }
+  return { novos: n };
+}
+// põe msgs na fila e envia tudo o que está nela. Pega e solta a trava duas vezes: para marcar 'tentando' e para anotar o resultado.
+// planos: funções que recebem os envios já com a trava e devolvem os avisos que ainda valem; a que falha fica para a próxima rodada
+function avisoDespacha(c, msgs, planos) {
+  if (!c.par) return { motivo: 'sem-chave', enviados: 0 };   // antes de marcar: nada se perde
+  const trava = function (ms) { try { c.trava.waitLock(ms); } catch (x) { const e = new Error('trava'); e.ocupado = true; throw e; } };
+  let itens = {};
+  const espera = c.espera || [AV_TRAVA_MS, 20000], vai = [], lim = new Date(Date.parse(c.agora) - AV_VALE_MIN * 6e4).toISOString();
+  trava(espera[0]);
+  try {
+    if (avParado()) return { motivo: 'parado', enviados: 0 };
+    const E = avEnvios(c);              // relê com a trava: outra rodada pode ter posto as mesmas chaves
+    if (E.erro) return { motivo: E.erro, enviados: 0, arquivo: E.arquivo };
+    const ins = avInscricoes(c);
+    if (ins.erro) return { motivo: ins.erro, enviados: 0, arquivo: AV_INSCRICOES };
+    itens = ins.doc.itens;
+    avTiraVelhas(c, ins.doc);
+    avPoe(c, E, msgs);
+    (planos || []).forEach(function (f) { let L = []; try { L = f(E); } catch (x) { console.warn('Avisos que não puderam ser conferidos. Tenta de novo na próxima rodada.'); } avPoe(c, E, L); });
+    E.L.forEach(function (f) {
+      Object.keys(f.doc.itens).forEach(function (k) {
+        const x = f.doc.itens[k];
+        if (!chkObj(x) || x.estado !== 'fila') return;
+        x.estado = String(x.em) < lim ? 'falhou' : 'tentando'; f.mudou = true;
+        if (x.estado === 'falhou') x.causa = 'tarde';
+        if (x.estado === 'tentando') vai.push({ k: k, ev: x.ev, porId: x.porId, dados: x.dados, rota: x.rota });
+      });
+    });
+    avEnviosGrava(c, E);                // se falhar, nada saiu e nada é enviado
+    avProp('AVISO_FILA', null);
+  } finally { c.trava.releaseLock(); }
+  if (!vai.length) return { motivo: 'nada', enviados: 0 };
+  const res = avisoEnvia(vai, itens, c.par) || {}, saem = [];
+  trava(espera[1]);
+  try {
+    vai.forEach(function (m) { const r = avTem(res, m.k) && res[m.k]; if (r && r.saem) r.saem.forEach(function (x) { saem.push(x); }); });
+    if (saem.length) avSaem(c, saem);
+    const E = avEnvios(c);
+    if (E.erro) return { motivo: E.erro, enviados: vai.length };
+    vai.forEach(function (m) {
+      const e = avEnvio(E, m.k), r = avTem(res, m.k) && res[m.k] || {}, s = +r.status || 0;
+      if (!e) return;
+      e.x.estado = s >= 200 && s < 300 ? 'enviado' : 'falhou'; e.arq.mudou = true;
+      if (e.x.estado === 'falhou') e.x.causa = r.causa || avCausa(s);
+    });
+    avEnviosGrava(c, E);
+  } finally { c.trava.releaseLock(); }
+  return { motivo: 'enviado', enviados: vai.length };
+}
+// tira as inscrições feitas com uma chave que já foi trocada. Só com a trava; se não gravar, a próxima tenta de novo
+function avTiraVelhas(c, doc) {
+  const T = doc.itens, velhas = Object.keys(T).filter(function (id) { return chkObj(T[id]) && T[id].pub && T[id].pub !== avPubId(c.par); });
+  velhas.forEach(function (id) { delete T[id]; });
+  if (velhas.length) try { gravaJson(avPasta(c, true), AV_INSCRICOES, doc); } catch (x) { /* o envio segue sem elas */ }
+}
+// tira as inscrições que o serviço de push disse não existir mais. Só com a trava; a que foi refeita nesse meio-tempo tem outro id e fica
+function avSaem(c, L) {
+  const r = avInscricoes(c);
+  if (r.erro) return;
+  let mudou = false;
+  L.forEach(function (id) { if (avTem(r.doc.itens, id)) { delete r.doc.itens[id]; mudou = true; } });
+  if (mudou) gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+}
+
+/* ---- v8 · Web Push com VAPID (RFC 8030 e 8292) ----
+ * AVISO_PRIV, AVISO_PUB e AVISO_SITE ficam só nas propriedades do script. O pedido vai sem corpo: o serviço de push não vê texto, nome nem ID.
+ * Chave privada, JWT e endereço de inscrição não aparecem em registro, resposta, arquivo de envios nem erro. O texto de erro do UrlFetchApp traz a URL: nunca é usado. */
+const AV_TTL_S = 1800, AV_JWT_S = 12 * 3600, AV_JWT_CACHE_S = 5 * 3600, AV_LOTE = 50;
+
+// { privada, publica, sub } | null. Só o formato: a conta fica para a hora de assinar
+function avPar(props) {
+  const p = { privada: String(props.AVISO_PRIV || '').trim(), publica: String(props.AVISO_PUB || '').trim(), sub: String(props.AVISO_SITE || '').trim() };
+  return avPrivada(p.privada) && /^B[A-Za-z0-9_-]{86}$/.test(p.publica) && avSite(p.sub) ? p : null;
+}
+function avPubId(par) { return par.publica.slice(1, 17); }
+function avPrivada(s) { return /^[A-Za-z0-9_-]{43}$/.test(s); }
+function avSite(s) { return /^https:\/\/[^\s\/]+\.[^\s]+$/.test(s); }
+function avCausa(s) { return s === 404 || s === 410 ? 'inscricao' : s === 401 || s === 403 ? 'chave' : s === 429 ? 'limite' : s >= 400 && s < 500 ? 'pedido' : s ? 'servico' : 'rede'; }
+
+// o mesmo JWT serve a todos os aparelhos de um serviço; o guardado de uma chave trocada não serve, porque a pública vai no fim dele
+function avJwt(E, origem, par) {
+  const k = 'av:jwt:' + origem, serve = function (v) { return typeof v === 'string' && /^vapid t=[\w-]+\.[\w-]+\.[\w-]{86}, k=/.test(v) && v.endsWith(', k=' + par.publica); };
+  let v = null;
+  try { v = CacheService.getScriptCache().get(k); } catch (x) { v = null; }
+  if (serve(v)) return v;
+  const agora = Math.floor(Date.now() / 1000);
+  v = E.vapid({ aud: origem, sub: par.sub, agora: agora, exp: agora + AV_JWT_S }, { privada: par.privada, publica: par.publica });
+  try { CacheService.getScriptCache().put(k, v, AV_JWT_CACHE_S); } catch (x) { /* assina de novo na próxima */ }
+  return v;
+}
+// envio de rede, sempre sem a trava e uma vez só: { [k]: { status, causa, saem: [id da inscrição] } }. Um aparelho que aceitou basta para 'enviado'
+function avisoEnvia(msgs, itens, par) {
+  const res = {}, lotes = {}, conta = {}, E = contratoES256();
+  const anota = function (q, status, causa) {
+    const r = res[q.k], ok = status >= 200 && status < 300;
+    if (!ok) conta[causa] = (conta[causa] || 0) + 1;
+    if (causa === 'inscricao' && status) r.saem.push(q.id);
+    if (!(r.status >= 200 && r.status < 300)) { r.status = status; r.causa = ok ? '' : causa; }
+  };
+  msgs.forEach(function (m) {
+    res[m.k] = { status: 0, causa: 'sem-inscricao', saem: [] };
+    const topico = E.b64u(avResumo(m.k)).slice(0, 32);
+    Object.keys(itens).forEach(function (id) {
+      const i = itens[id];
+      if (!chkObj(i) || i.porId !== m.porId) return;
+      const q = { k: m.k, id: id, url: i.endpoint, topico: topico };
+      if (!avEndereco(q.url)) return anota(q, 0, 'inscricao');   // conferido de novo aqui: o arquivo pode ter sido mexido à mão
+      const origem = /^https:\/\/[^\/]+/.exec(q.url)[0];
+      (lotes[origem] = lotes[origem] || []).push(q);
+    });
+  });
+  Object.keys(lotes).forEach(function (origem) {
+    let auth = '';
+    try { auth = avJwt(E, origem, par); } catch (x) { lotes[origem].forEach(function (q) { anota(q, 0, 'chave'); }); return; }
+    // o que o UrlFetchApp recusa sai antes, um a um: getRequest só monta o pedido, não envia. Assim ele não derruba o lote dos outros
+    const bons = lotes[origem].filter(function (q) {
+      q.pedido = { method: 'post', headers: { Authorization: auth, TTL: String(AV_TTL_S), Urgency: 'high', Topic: q.topico }, followRedirects: false, muteHttpExceptions: true };
+      try { if (typeof UrlFetchApp.getRequest === 'function') UrlFetchApp.getRequest(q.url, q.pedido); return true; } catch (x) { anota(q, 0, 'pedido'); return false; }
+    });
+    for (let i = 0; i < bons.length; i += AV_LOTE) {
+      const L = bons.slice(i, i + AV_LOTE);
+      let S = null;
+      try {
+        S = UrlFetchApp.fetchAll(L.map(function (q) { return Object.assign({ url: q.url }, q.pedido); })).map(function (r) { return r.getResponseCode(); });
+      } catch (x) { S = null; }         // não se sabe quais saíram: o lote inteiro conta como falho e não repete
+      L.forEach(function (q, n) { const s = S ? S[n] : 0; anota(q, s, avCausa(s)); });
+    }
+  });
+  const falhas = Object.keys(conta).sort().map(function (k) { return k + ' ' + conta[k]; });
+  if (falhas.length) console.warn('Avisos que não saíram, por causa: ' + falhas.join(', ') + '.');
+  return res;
+}
+function avResumo(texto) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8).map(function (b) { return b & 255; }); }
+
+// hora local da planta, em texto, pelo fuso do pacote; nunca pelo fuso do projeto
+function avLocal(ms, fuso) { return Utilities.formatDate(new Date(ms), fuso, "yyyy-MM-dd'T'HH:mm"); }
+function avHoraItem(v, fuso) { const t = chkTxt(v); return chkInstante(t) ? avLocal(Date.parse(t), fuso) : t.slice(0, 16); }
+
+// a configuração publicada, lida uma vez por rodada ou pedido
+function avConfig(c) {
+  if (!c.cfg) c.cfg = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso) && Array.isArray(o.jornadas) && chkObj(o.ev); });
+  return c.cfg;
+}
+
+// lembrete do técnico (man): { msgs } ou { motivo }. Para na primeira resposta que decide, porque roda a cada 10 min. Sem trava
+function avPlano(c) {
+  const nao = function (motivo, arquivo) { return { motivo: motivo, msgs: [], arquivo: arquivo || '' }; }, li = function (nome) { c.lidos.push(nome); };
+  const r = avConfig(c);
+  if (r.erro) return r.erro === 'ausente' ? nao('sem-config') : nao(r.erro, AV_CONFIG);   // ainda não publicada: em silêncio
+  li(AV_CONFIG);
+  const R = contratoAvisos(), fuso = r.doc.fuso, man = Object.assign({}, R.PADRAO.man, r.doc.ev.man), antes = +man.antesMin, agora = avLocal(Date.parse(c.agora), fuso), J = {};
+  if (antes < AV_ANTES_MIN) man.antesMin = AV_ANTES_MIN;   // só aqui: dentro do app o aviso continua no minuto configurado
+  r.doc.jornadas.map(function (j) { return chkTxt(j && j.c); }).forEach(function (t) {
+    const w = t && !avTem(J, t) ? R.janela({ jornadas: r.doc.jornadas, turno: t, agora: agora }) : null, h = w ? R.horarios(w, man).filter(function (f) { return agora >= f.de && agora <= f.ate; })[0] : null;
+    if (h) J[t] = { w: w, h: h.h };
+  });
+  if (!Object.keys(J).length) return nao('fora-de-hora');
+  const ins = avInscricoes(c);
+  if (ins.erro) return nao(ins.erro, AV_INSCRICOES);
+  li(AV_INSCRICOES);
+  const inscritos = Object.keys(ins.doc.itens).map(function (k) { return chkTxt(ins.doc.itens[k] && ins.doc.itens[k].porId); });
+  if (!inscritos.length) return nao('sem-inscricao');
+  const cad = chkGente(c);
+  if (cad.erro) return nao(cad.erro === 'ausente' ? 'sem-cadastro' : cad.erro, 'cadastro.json');
+  li('cadastro.json');
+  const chave = function (g) { const t = J[g.t]; return ['man', t.w.dia, g.t, g.id, t.h].join('|'); };
+  let P = cad.doc.gente.filter(function (g) { return chkObj(g) && inscritos.indexOf(g.id) >= 0 && avTem(J, g.t); });
+  if (!P.length) return nao('nada');
+  const E = avEnvios(c);
+  if (E.erro) return nao(E.erro, E.arquivo);
+  li(avSemDia(AV_ENVIOS));
+  P = P.filter(function (g) { return !avEnvio(E, chave(g)); });
+  if (!P.length) return nao('nada');
+  const con = avAbre(c, AV_CONTATOS, 'linha-avisos-contatos');
+  if (con.erro) return nao(con.erro, AV_CONTATOS);
+  li(AV_CONTATOS);
+  const I = avItens(c, fuso, P.map(function (g) { return J[g.t].w.ini; }).sort()[0], agora.slice(0, 10));
+  if (I.erro) return nao(I.erro, I.arquivo);
+  li(avSemDia('equipe/'));
+  const msgs = [];
+  P.forEach(function (g) {
+    const w = J[g.t].w, contato = avContato(con.doc.itens, g.id, w, fuso), a = R.abertos({ itens: I.itens, porId: g.id, janela: w });
+    const d = R.decide({ janela: w, man: man, agora: agora, abertos: a, contato: contato, enviados: [] });
+    if (!d.enviar) return;
+    // sem número quando a conta pode estar incompleta: item sem hora de início, ou celular com item ainda por enviar
+    const semHora = I.itens.some(function (x) { return x.k === 'mm' && !x.ini && a.fechar.concat(a.falta).indexOf(x.id) >= 0; });
+    let dados = null;
+    if (!d.generico && !semHora && !(contato && contato.fila > 0)) { dados = { h: d.h }; ['fechar', 'falta', 'rotina'].forEach(function (k) { if (a[k].length) dados[k] = a[k].length; }); }
+    msgs.push({ k: chave(g), ev: 'man', porId: g.id, dados: dados, rota: 'man' });
+  });
+  return msgs.length ? { msgs: msgs } : nao('nada');
+}
+// um dia do resumo da equipe, lido uma vez por rodada
+function avDia(c, d) {
+  if (!c.dias) {
+    let pasta = c.raiz;
+    for (const n of [PASTA_LEITURA, 'equipe']) { const it = pasta ? vivos(pasta.getFoldersByName(n)) : null; pasta = it && it.hasNext() ? it.next() : null; }
+    c.dias = {}; c.equipe = pasta;
+  }
+  if (!c.dias[d]) c.dias[d] = chkAbre(c.equipe, d + '.json', function (o) { return o.a === 'linha-equipe-dia' && Array.isArray(o.mm) && Array.isArray(o.rt); });
+  return c.dias[d];
+}
+// atendimentos e rotinas do resumo da equipe, no formato das regras, do início do turno (com as 2 h de folga) até hoje
+function avItens(c, fuso, ini, hoje) {
+  const itens = [], vistos = {};
+  // o mesmo atendimento em dois dias (índice da equipe perdido): vale o editado por último
+  const poe = function (x, em) { const e = String(em || ''); if (!avTem(vistos, x.id)) { vistos[x.id] = { n: itens.length, em: e }; itens.push(x); } else if (e >= vistos[x.id].em) { itens[vistos[x.id].n] = x; vistos[x.id].em = e; } };
+  for (let d = new Date(Date.parse(ini + ':00Z') - 72e5).toISOString().slice(0, 10); d <= hoje; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) {
+    const r = avDia(c, d);
+    if (r.erro === 'ilegivel') return { erro: r.erro, arquivo: 'equipe/' + d + '.json' };
+    if (!r.doc) continue;
+    r.doc.mm.filter(chkObj).forEach(function (x) {
+      poe({ k: 'mm', id: 'mm:' + chkTxt(x.id), tecId: x.tecId, ini: avHoraItem(x.ini, fuso), fim: avHoraItem(x.fim, fuso), sit: x.sit, falta: x._andamento === true, motivoPend: x.motivoPend, continua: chkObj(x._continua) ? x._continua : null }, x._em);
+    });
+    r.doc.rt.filter(function (x) { return chkObj(x) && Array.isArray(x.l) && x.l.length; }).forEach(function (x) {   // rotina sem atividade não é cobrada
+      poe({ k: 'rt', id: 'rt:' + chkTxt(x.id), tecId: x.tecId, d: chkTxt(x.d), fechada: x.fechada === true, criadaEm: avHoraItem(x._criadaEm, fuso) }, x._em);
+    });
+  }
+  return { itens: itens };
+}
+// soma a fila dos aparelhos que falaram neste turno (com a folga); nenhum = null, que é não saber
+function avContato(T, porId, w, fuso) {
+  const de = new Date(Date.parse(w.ini + ':00Z') - 72e5).toISOString().slice(0, 16), A = avTem(T, porId) && chkObj(T[porId]) ? T[porId] : {};
+  const L = Object.keys(A).map(function (a) { return A[a]; }).filter(function (x) { return chkObj(x) && Number.isInteger(x.fila) && chkInstante(x.em); }).map(function (x) { return { em: avLocal(Date.parse(x.em), fuso), fila: x.fila }; }).filter(function (x) { return x.em >= de; });
+  return L.length ? { em: L.map(function (x) { return x.em; }).sort().pop(), fila: L.reduce(function (s, x) { return s + x.fila; }, 0) } : null;
+}
+
+/* ---- v8 · avisos do checklist e do turno fechado ----
+ * Entram na fila na mesma trava da gravação; o envio é depois de soltá-la. Falha aqui nunca muda a resposta. Quem recebe é a lista publicada em
+ * ev.<evento>.para, só quem está no cadastro e nunca o autor. Um aviso por pessoa e chave:
+ *   chk|<id>|enviado|<porId>        às pessoas do checklist, ao enviar ou ao serem incluídas depois;
+ *   chk|<id>|concluido|<porId>      concluído ou encerrado com falta, com o resultado;
+ *   chk|<id>|conferir|<porId>       ninguém do turno pode conferir: pedido à liderança;
+ *   chk|<id>|conferir|<n>|<porId>   reaberto e preenchido de novo: outro pedido, um por reabertura (n = 2, 3, …);
+ *   chk|<id>|prazo|<prazo>|<porId>  venceu aberto; adiar permite outro, adiantar não. Se só falta conferir, o turno não recebe;
+ *   turno|<dia>|<turno>|<porId>     na passagem para fechado: um por turno, mesmo com mais de um operador.
+ * Resposta, conferência feita ou que deixou de valer, resposta atrasada e cancelamento não avisam. */
+const AV_JA_MS = 8000;                  // pedido que já demorou isto não envia na hora: fica para a rodada
+
+function avNome(s) { return Array.from(chkTxt(s)).slice(0, AV_NOME).join(''); }
+// { fuso, para } se o evento está ligado; senão null
+function avLigado(c, ev) {
+  const r = avConfig(c), e = r.doc && chkObj(r.doc.ev[ev]) ? r.doc.ev[ev] : {};
+  return r.doc && (typeof e.on === 'boolean' ? e.on : contratoAvisos().PADRAO[ev].on) ? { fuso: r.doc.fuso, para: Array.isArray(e.para) ? e.para : [] } : null;
+}
+function avMsgs(ev, chave, dados, rota, quem, gente, autores) {
+  const ids = gente.map(function (g) { return g.id; });
+  return quem.filter(function (p) { return ids.indexOf(p) >= 0 && autores.indexOf(p) < 0; }).map(function (p) { return { k: chave + '|' + p, ev: ev, porId: p, dados: dados, rota: rota }; });
+}
+// o resultado em números; o que é zero não entra
+function avResultado(regras, doc, dados) {
+  const t = regras.situacao(doc).totais, v = { feitos: t.ok + t.valor, nok: t.nok, na: t.na, faltas: t.falta };
+  AV_RESULTADO.forEach(function (k) { if (v[k] > 0) dados[k] = v[k]; });
+  return dados;
+}
+// as pessoas do cadastro; ilegível ou ausente fica no registro, só com o nome do arquivo
+function avGente(c) {
+  const r = chkGente(c);
+  if (r.erro) console.error('Aviso que não entrou na fila. ' + avMotivo(r.erro) + ': ' + CHK_CADASTRO + '.');
+  return r.doc ? r.doc.gente : [];
+}
+// quantas vezes o checklist passou a esperar conferência. Enquanto espera, concluir de novo não grava outro passo: só cresce se uma pergunta nova o reabrir
+function avVezConferir(doc) { return doc.passos.filter(function (x) { return x.acao === 'concluir' && x.status === 'aguardando-conferencia'; }).length; }
+// com a trava e a gravação já feita. Sem a chave dos avisos, ou com os avisos parados, não lê nada
+function avFilaSegura(c, monta) {
+  try {
+    c.par = c.aviso.props.AVISO_PARADO ? null : avPar(c.aviso.props);
+    if (!c.par) return;
+    const msgs = monta();
+    if (!msgs.length || c.raiz.isTrashed() || avParado()) return;   // de novo: pararAvisos pode ter rodado no meio do pedido
+    const r = avisoFila(c, msgs);
+    if (r.erro) console.error('Aviso que não entrou na fila. Arquivo ilegível: ' + r.arquivo + '.');
+    if (r.novos) c.aviso.c = c;
+  } catch (x) { console.warn('Aviso que não entrou na fila. A gravação foi feita.'); }
+}
+// antes: o documento anterior, ou null no envio. reenvio: a gravação anterior pode ter parado antes da fila; vale enquanto a chave ainda é conferida.
+// de: o passo da edição repetida, com quem ela incluiu
+function avChkFila(c, antes, doc, gente, porId, reenvio, de) {
+  avFilaSegura(c, function () {
+    const recente = function (em) { return String(em).slice(0, 10) >= chkAntes(c.agora, 1); }, id = 'chk|' + doc.id + '|', dados = { id: doc.id, nome: avNome(doc.nome) };
+    // a conclusão que não chegou à fila só é reposta na primeira hora, como tudo o que espera na fila: religar ou ampliar a lista não avisa um fato antigo
+    const nova = function (x) { return !!x && Date.parse(c.agora) - Date.parse(x.recebidoEm) <= AV_VALE_MIN * 6e4; };
+    const novas = CHK_ABERTO.indexOf(doc.status) < 0 || (!antes && !recente(doc.recebidoEm)) ? [] : doc.pessoas.filter(function (p) { return !antes || antes.pessoas.indexOf(p) < 0 || (de && recente(de.recebidoEm) && (de.novas || []).indexOf(p) >= 0); });
+    const espera = doc.status === 'aguardando-conferencia', fechou = doc.status === 'concluido' || doc.status === 'encerrado-falta';
+    const mudou = !!antes && (reenvio ? nova(doc.passos.filter(function (x) { return x.acao === 'concluir' && x.status === doc.status; }).pop()) : antes.status !== doc.status);
+    const e = novas.length ? avLigado(c, 'chkEnviado') : null, f = mudou && (fechou || espera) ? avLigado(c, 'chkConcluido') : null;
+    if (!e && !(f && f.para.length)) return [];
+    const L = gente || avGente(c), vez = espera ? avVezConferir(doc) : 0;
+    return (e ? avMsgs('chkEnviado', id + 'enviado', Object.assign({ dia: doc.dia, turno: doc.turno, prazo: avLocal(Date.parse(doc.prazo), e.fuso) }, dados), 'chk', novas, L, [porId]) : [])
+      .concat(f ? avMsgs('chkConcluido', id + (fechou ? 'concluido' : vez > 1 ? 'conferir|' + vez : 'conferir'), avResultado(c.regras, doc, Object.assign({ sit: doc.status }, dados)), 'chk', f.para, L, [fechou ? doc.concluidaPorId : doc.preenchidaPorId]) : []);
+  });
+}
+// turno da Operação que passou a fechado, ou o mesmo pedido de novo: a gravação anterior pode ter parado antes da fila. Turno, ou edição, de antes de ontem
+// não avisa: a chave dele não é mais conferida
+function avTurnoFila(c, it, pac) {
+  avFilaSegura(c, function () {
+    const x = pac.mt[0], turno = chkTxt(x.t);
+    if (!turno || turno.length > 20 || [it.dia, String(it.editadoEm).slice(0, 10)].some(function (d) { return d < chkAntes(c.agora, 1); }) || it.dia > chkAntes(c.agora, -1)) return [];
+    const f = avLigado(c, 'turnoFechado');
+    return f && f.para.length ? avMsgs('turnoFechado', ['turno', it.dia, turno].join('|'), { dia: it.dia, turno: turno }, 'ges', f.para, avGente(c), [chkTxt(x.opId), chkTxt(pac.origem && pac.origem.id)]) : [];
+  });
+}
+// checklists que venceram na última hora e continuam abertos: função que monta os avisos com a trava, ou null. O índice escolhe, o documento decide,
+// e decide de novo com a trava: quem concluiu nesse meio-tempo não gera "venceu". Falha aqui não segura o resto da rodada
+function avPlanoPrazo(c) {
+  try {
+    const f = avLigado(c, 'chkPrazo'), pasta = f ? chkPasta(c, true) : null, agora = Date.parse(c.agora);
+    const venceu = function (o) { const p = Date.parse(o.prazo); return CHK_ABERTO.indexOf(o.status) >= 0 && p <= agora && p > agora - AV_VALE_MIN * 6e4; };
+    const I = pasta ? chkAbre(pasta, CHK_INDICE, function (o) { return o.a === 'linha-checklist-indice' && chkObj(o.itens); }).doc : null;
+    const le = function (ids) {         // enviado já vencido não avisa
+      return ids.map(function (id) { return chkAbreDoc(pasta, id).doc; }).filter(function (o) { return o && venceu(o) && Date.parse(o.recebidoEm) < Date.parse(o.prazo); });
+    };
+    const D = le((I ? Object.keys(I.itens) : []).filter(function (id) { return chkId(id) && venceu(I.itens[id]); })), gente = D.length ? avGente(c) : [];
+    const E0 = gente.length ? avEnvios(c) : null;
+    const monta = function (E, docs) {
+      const msgs = [];
+      docs.forEach(function (doc) {
+        const id = 'chk|' + doc.id + '|prazo|', prazo = Date.parse(doc.prazo), quem = (doc.status === 'aberto' ? doc.pessoas : []).concat(f.para);
+        // já avisado num prazo mais tarde: adiantar o prazo não avisa de novo
+        if (E.L.some(function (x) { return Object.keys(x.doc.itens).some(function (k) { return k.indexOf(id) === 0 && Date.parse(k.slice(id.length).split('|')[0]) > prazo; }); })) return;
+        avMsgs('chkPrazo', id + new Date(prazo).toISOString(), avResultado(contratoTurno(), doc, { id: doc.id, nome: avNome(doc.nome), sit: doc.status, prazo: avLocal(prazo, f.fuso) }), 'chk', quem, gente, [])
+          .forEach(function (m) { if (!avEnvio(E, m.k)) msgs.push(m); });
+      });
+      return msgs;
+    };
+    if (!E0 || E0.erro || !monta(E0, D).length) return null;
+    return function (E) { return monta(E, le(D.map(function (o) { return o.id; }))); };
+  } catch (x) { console.warn('A conferência dos prazos falhou. Tenta de novo na próxima rodada.'); return null; }
+}
+/* ---- v8 · atendimento aberto há mais de 12 h e versão nova do app; os dois desligados por padrão ----
+ *   aberto12h|<id do primeiro>|<porId>   ao técnico e a ev.aberto12h.para: um aviso por rodada e pessoa, com a quantidade. Os atendimentos dele ficam
+ *                                        em cobre: cada um entra uma vez só por pessoa;
+ *   versao|<versão>|<porId>              a ev.versao.para, quando <AVISO_SITE>/versao.json traz versão maior que a guardada em AVISO_VERSAO. */
+// Só quem começou entre AV_ABERTO_H e AV_ABERTO_ATE horas atrás: são menos de 24 h, então o aviso já dado está sempre no arquivo de hoje ou no de ontem
+const AV_ABERTO_H = 12, AV_ABERTO_ATE = 35, AV_VERSAO_MS = 36e5, AV_VERSAO_MAX = 2000;
+
+// função que monta os avisos com a trava, ou null. Falha aqui não segura o resto da rodada
+function avPlanoAberto(c) {
+  try {
+    const f = avLigado(c, 'aberto12h'), h = function (n) { return avLocal(Date.parse(c.agora) - n * 36e5, f.fuso); };
+    if (!f) return null;
+    const de = h(AV_ABERTO_ATE), ate = h(AV_ABERTO_H), ruim = function (r) { console.error('Atendimentos abertos há mais de ' + AV_ABERTO_H + ' h: ' + avMotivo(r.erro) + ': ' + r.arquivo + '.'); return null; };
+    const abertos = function () {
+      const I = avItens(c, f.fuso, h(AV_ABERTO_ATE - 2), ate.slice(0, 10));
+      if (I.erro) return ruim(I);
+      // pendente com motivo já diz por que está aberto: vale como "Continua", como no lembrete
+      return I.itens.filter(function (x) {
+        return x.k === 'mm' && chkTxt(x.tecId) && /T\d\d:\d\d$/.test(x.ini) && x.ini > de && x.ini < ate && !x.fim && x.sit !== 'cancelada' && !x.continua && !contratoAvisos().motivoPend(x);
+      });
+    };
+    let A = abertos();
+    if (!A || !A.length) return null;
+    const monta = function (E, gente) {
+      const msgs = [], quem = A.map(function (x) { return chkTxt(x.tecId); }).concat(f.para).filter(function (p, i, L) { return L.indexOf(p) === i; });
+      quem.forEach(function (p) {
+        const ditos = {};
+        E.L.forEach(function (d) { Object.keys(d.doc.itens).forEach(function (k) { const m = d.doc.itens[k]; if (chkObj(m) && m.ev === 'aberto12h' && m.porId === p && Array.isArray(m.cobre)) m.cobre.forEach(function (id) { ditos[id] = true; }); }); });
+        const novos = A.filter(function (x) { return !avTem(ditos, x.id) && (f.para.indexOf(p) >= 0 || chkTxt(x.tecId) === p); }), seus = novos.filter(function (x) { return chkTxt(x.tecId) === p; }).length;
+        if (!novos.length) return;
+        const dados = seus ? { abertos: novos.length, seus: seus } : { abertos: novos.length };
+        msgs.push({ k: ['aberto12h', novos[0].id, p].join('|'), ev: 'aberto12h', porId: p, dados: dados, rota: seus ? 'man' : 'ges', cobre: novos.map(function (x) { return x.id; }) });
+      });
+      return gente ? msgs.filter(function (m) { return gente.some(function (g) { return g.id === m.porId; }); }) : msgs;
+    };
+    const E0 = avEnvios(c), gente = !E0.erro && monta(E0, null).length ? avGente(c) : [];
+    if (!gente.length || !monta(E0, gente).length) return null;
+    // início corrigido volta à janela dias depois: só agora, que há o que avisar, olha também os envios mais antigos ainda guardados
+    const V = [];
+    for (let i = 2; i <= AV_DIAS_ENVIOS; i++) {
+      const nome = avEnviosNome(chkAntes(c.agora, i)), r = chkAbre(avPasta(c), nome, function (o) { return o.a === 'linha-avisos-envios' && chkObj(o.itens); });
+      if (r.erro === 'ilegivel') return ruim({ erro: r.erro, arquivo: nome });   // sem saber o que já foi dito, perder em vez de repetir
+      if (r.doc) V.push({ doc: r.doc });
+    }
+    const todos = function (E) { return { L: V.concat(E.L) }; };
+    if (!monta(todos(E0), gente).length) return null;
+    // com a trava, relê os atendimentos: o que fechou nesse meio-tempo não avisa. Sem conseguir reler, fica para a próxima rodada
+    return function (E) { c.dias = null; A = abertos(); return A ? monta(todos(E), gente) : []; };
+  } catch (x) { console.warn('A conferência dos atendimentos abertos falhou. Tenta de novo na próxima rodada.'); return null; }
+}
+
+// 1 se a é maior que b, -1 se menor, 0 se igual; null se alguma não é 'n.n.n'
+function avCompara(a, b) {
+  const n = function (v) { return typeof v === 'string' && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null; }, x = n(a), y = n(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  return 0;
+}
+// a versão publicada, ou '' se não deu para saber. O erro do UrlFetchApp traz o endereço: não é usado
+function avVersaoSite(site) {
+  const base = site.replace(/[?#].*$/, '').replace(/^(https:\/\/[^\/]+.*)\/[^\/]*\.html?$/i, '$1/').replace(/\/*$/, '/');
+  try {
+    const r = UrlFetchApp.fetch(base + 'versao.json', { method: 'get', followRedirects: false, muteHttpExceptions: true }), H = r.getHeaders() || {};
+    if (r.getResponseCode() !== 200 || Object.keys(H).some(function (k) { return k.toLowerCase() === 'content-length' && +H[k] > AV_VERSAO_MAX; })) return '';
+    const s = r.getContentText(), o = s.length <= AV_VERSAO_MAX ? JSON.parse(s) : null;
+    return chkObj(o) && avCompara(o.versao, o.versao) === 0 ? o.versao : '';
+  } catch (x) { return ''; }
+}
+// no fim da rodada, para a página fora do ar não segurar os outros avisos. AVISO_VERSAO = { v, em }: a versão guardada e a hora da última consulta, anotada
+// antes dela. A versão só troca depois que os avisos entraram na fila. Desligado, a propriedade sai: religar começa de novo, sem avisar
+function avVersao(c, props) {
+  try {
+    const f = avLigado(c, 'versao'), le = function (t) { try { const o = JSON.parse(t || 'null'); return chkObj(o) ? o : {}; } catch (x) { return {}; } };
+    const cedo = function (g) { const d = Date.parse(c.agora) - Date.parse(g.em); return d >= 0 && d < AV_VERSAO_MS; };
+    const S = PropertiesService.getScriptProperties(), poe = function (v) { S.setProperties({ AVISO_VERSAO: JSON.stringify({ v: v, em: c.agora }) }, false); };
+    if (!f || !f.para.length) { if (c.cfg.doc && props.AVISO_VERSAO) avProp('AVISO_VERSAO', null); return; }
+    if (cedo(le(props.AVISO_VERSAO))) return;
+    let g = null;
+    try { c.trava.waitLock(AV_TRAVA_MS); } catch (x) { return; }
+    try {
+      g = le(S.getProperty('AVISO_VERSAO'));   // outra rodada pode ter consultado agora
+      if (cedo(g) || avParado()) return;
+      g.v = avCompara(g.v, g.v) === 0 ? g.v : '';
+      poe(g.v);
+    } finally { c.trava.releaseLock(); }
+    const v = avVersaoSite(props.AVISO_SITE.trim());
+    if (!v) { console.warn('A versão publicada do Linha não pôde ser lida. Tenta de novo em 1 h.'); return; }
+    if (!g.v) return poe(v);
+    if (avCompara(v, g.v) !== 1) return;
+    const gente = avGente(c);
+    if (gente.length && ['enviado', 'nada'].indexOf(avisoDespacha(c, avMsgs('versao', 'versao|' + v, { versao: v }, '', f.para, gente, [])).motivo) >= 0) poe(v);
+  } catch (x) { console.warn('A conferência da versão do Linha não terminou. Tenta de novo em 1 h.'); }
+}
+// logo depois da gravação, sem a trava e com espera curta; o que não sair agora sai na rodada
+function avisoJa(av) {
+  if (Date.now() - av.inicio > AV_JA_MS) return;
+  av.c.espera = [1000, 3000];
+  try { avisoDespacha(av.c, []); } catch (x) { /* fica na fila; se já tinha saído, só falta anotar o resultado */ }
+}
+
+// 'envios-2026-12-24.json' e 'equipe/2026-12-24.json' sem o dia: outro dia legível mostra que voltou
+function avSemDia(nome) { return nome.replace(/\d{4}-\d\d-\d\d\.json$/, ''); }
+// arquivo ilegível ou ausente para os lembretes de todos: fica no registro e em AVISO_ESTADO até a rodada conseguir lê-lo. Só motivo, arquivo e hora
+function avEstado(props, c, r) {
+  let antes = null;
+  try { antes = JSON.parse(props.AVISO_ESTADO || 'null'); } catch (x) { antes = null; }
+  if (r.arquivo) {
+    console.error('avisosRodada: lembretes parados. ' + avMotivo(r.motivo) + ': ' + r.arquivo + '.');
+    if (!antes || antes.arquivo !== r.arquivo || antes.motivo !== r.motivo) avProp('AVISO_ESTADO', JSON.stringify({ motivo: r.motivo, arquivo: r.arquivo, desde: c.agora }));
+  } else if (props.AVISO_ESTADO && (!antes || c.lidos.indexOf(avSemDia(String(antes.arquivo))) >= 0)) avProp('AVISO_ESTADO', null);
+}
+function avMotivo(m) { return m === 'ilegivel' ? 'Arquivo ilegível' : 'Arquivo que falta'; }
+// uma tentativa por dia; com a trava ocupada, a próxima rodada tenta
+function avLimpaDoDia(props, c) {
+  const hoje = chkAntes(c.agora, 0);
+  if (props.AVISO_LIMPEZA === hoje) return;
+  try { c.trava.waitLock(AV_TRAVA_MS); } catch (x) { return; }
+  try { avProp('AVISO_LIMPEZA', hoje); avLimpa(c); } catch (x) { console.warn('A limpeza dos envios antigos falhou. Tenta de novo amanhã.'); } finally { c.trava.releaseLock(); }
+}
+
+// função do acionador. Não lança erro nem escreve endereço, chave ou pessoa no registro
+function avisosRodada() {
+  try {
+    const props = PropertiesService.getScriptProperties().getProperties(), PASTA_ID = props.PASTA_ID, par = avPar(props);
+    if (!PASTA_ID || !PASTA_ID.trim()) return { motivo: 'config', enviados: 0 };
+    if (props.AVISO_PARADO) return { motivo: 'parado', enviados: 0 };
+    if (!par) { console.error('avisosRodada: falta a chave dos avisos. Rode prepararAvisos.'); return { motivo: 'sem-chave', enviados: 0 }; }
+    const raiz = raizViva(PASTA_ID);
+    if (!raiz) { console.error('avisosRodada: a pasta do receptor está na lixeira do Drive.'); return { motivo: 'pasta-lixeira', enviados: 0 }; }
+    const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock(), par: par, lidos: [] };
+    let r = null;
+    try {
+      const p = avPlano(c), L = p.msgs, planos = [avPlanoPrazo(c), avPlanoAberto(c)].filter(Boolean);   // arquivo com problema no lembrete não segura os outros avisos
+      r = L.length || planos.length || props.AVISO_FILA ? avisoDespacha(c, L, planos) : { motivo: p.motivo, enviados: 0 };
+      avEstado(props, c, p.arquivo ? p : r);
+      avVersao(c, props);
+    } finally { avLimpaDoDia(props, c); }
+    return { motivo: r.motivo, enviados: r.enviados };
+  } catch (err) {
+    if (err && err.ocupado) return { motivo: 'ocupado', enviados: 0 };
+    console.error('avisosRodada: não terminou; a próxima tenta de novo o que não saiu.');
+    return { motivo: 'falha', enviados: 0 };
+  }
+}
+function avAcionadores() { return ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'avisosRodada'; }); }
+/* Origem da chave: 8 Utilities.getUuid(). Cada UUID v4 tem 122 bits de acaso (976 no total). Dois SHA-256 com começos diferentes dão 64 bytes, dos quais
+   ficam 48: 384 bits, mais que os 256 da chave, e os 16 bytes a mais tiram o desvio do resto da divisão (FIPS 186-4, B.4.1). O Google descreve getUuid
+   como o UUID.randomUUID do Java, que usa sorteio forte. É a única fonte de acaso do Apps Script: Math.random não serve. */
+function avParNovo(E) {
+  const U = [];
+  for (let i = 0; i < 8; i++) U.push(String(Utilities.getUuid()).toLowerCase());
+  if (new Set(U).size < 8 || !U.every(function (u) { return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(u); })) throw new Error('O sorteio do Apps Script não serve para criar a chave dos avisos.');
+  return E.chaves(avResumo('1|' + U.join('|')).concat(avResumo('2|' + U.join('|'))).slice(0, 48));
+}
+// a conta do Apps Script confere? Chave de teste = número 1, sem segredo; a resposta certa foi aceita pelo crypto do Node (receptor-push.test.mjs)
+const AV_TESTE = '47H4iK3TWZGq9dCzgSONJVvPNIbNabfNtqgn9GJpdpZ8B7WdzMC54AhWpfvN-4jr5AaV1QiZTDckmlgaf8qnwg';
+function avConfere(E) {
+  const um = []; for (let i = 0; i < 32; i++) um.push(i === 31 ? 1 : 0);
+  if (E.b64u(E.assina(E.utf8('receptor'), E.b64u(um))) !== AV_TESTE) throw new Error('A assinatura de teste não conferiu neste Apps Script. Os avisos não foram ligados.');
+}
+function avComTrava(faz) {
+  const trava = LockService.getScriptLock();
+  try { trava.waitLock(20000); } catch (x) { throw new Error('Receptor ocupado. Rode de novo daqui a um minuto.'); }
+  try { return faz(PropertiesService.getScriptProperties()); } finally { trava.releaseLock(); }
+}
+
+// rodar no editor do Apps Script antes de publicar; rodar de novo não troca a chave nem repete o acionador. O registro não leva chave nem endereço
+function prepararAvisos() {
+  // o Google para aqui e pede o que falta; sem isso, uma permissão desmarcada só apareceria no primeiro envio. Fora de try: a parada tem de subir
+  if (typeof ScriptApp.requireAllScopes !== 'function') throw new Error('Não deu para conferir as permissões neste Apps Script. Os avisos não foram ligados: não publique.');
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  const p = PropertiesService.getScriptProperties().getProperties(), E = contratoES256();
+  ['PASTA_ID', 'TOKEN'].forEach(function (k) { if (!p[k] || !p[k].trim()) throw new Error('Falta ' + k + ' nas propriedades do script.'); });
+  if (!avSite(String(p.AVISO_SITE || '').trim())) throw new Error('Falta AVISO_SITE nas propriedades do script: o endereço https da página do Linha.');
+  const raiz = raizViva(p.PASTA_ID);
+  if (!raiz) throw new Error('A pasta do receptor está na lixeira do Drive.');
+  avConfere(E);
+  const privada = avComTrava(function (S) {
+    const q = S.getProperties(), priv = String(q.AVISO_PRIV || '').trim(), pub = String(q.AVISO_PUB || '').trim();
+    if (!priv && !pub) { const n = avParNovo(E); S.setProperties({ AVISO_PRIV: n.privada, AVISO_PUB: n.publica }, false); return n.privada; }
+    let certa = '';
+    try { certa = avPrivada(priv) ? E.publica(priv) : ''; } catch (x) { certa = ''; }
+    // chave nova invalidaria todas as inscrições: nunca é criada aqui por cima de uma que existe
+    if (!certa || (pub && pub !== certa)) throw new Error('AVISO_PRIV e AVISO_PUB não combinam. Volte os valores antigos. Se eles se perderam, use trocarChaveAvisos.');
+    if (!pub) S.setProperties({ AVISO_PUB: certa }, false);
+    return priv;
+  });
+  const t0 = Date.now(), vezes = 3;
+  for (let i = 0; i < vezes; i++) E.assina(E.utf8('teste ' + i), privada);
+  const ms = Math.round((Date.now() - t0) / vezes), L = avAcionadores(), cfg = chkAbre(chkPasta({ raiz: raiz }), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && avFuso(o.fuso); });
+  L.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  if (!L.length) ScriptApp.newTrigger('avisosRodada').timeBased().everyMinutes(AV_MINUTOS).create();
+  PropertiesService.getScriptProperties().deleteProperty('AVISO_PARADO');
+  console.log('Avisos prontos. Assinatura: ' + ms + ' ms cada. Acionador: a cada ' + AV_MINUTOS + ' min. Fuso: ' + (cfg.doc ? cfg.doc.fuso : cfg.erro === 'ausente' ? 'ainda não publicado pelo celular ADM' : 'arquivo avisos.json ilegível') + '.');
+  let e = null;
+  try { e = JSON.parse(p.AVISO_ESTADO || 'null'); } catch (x) { e = null; }
+  if (e) console.warn('Atenção: os lembretes pararam em ' + e.desde + '. ' + avMotivo(e.motivo) + ': ' + e.arquivo + '. O que fazer está no LEIAME.');
+  if (!(e && e.arquivo === CHK_CADASTRO) && chkGente({ raiz: raiz }).erro === 'ilegivel') console.warn('Atenção: ninguém recebe aviso do checklist nem do turno. Arquivo ilegível: ' + CHK_CADASTRO + '. O que fazer está no LEIAME.');
+}
+// só quando a chave se perdeu ou vazou. Exige a propriedade AVISO_TROCAR = SIM, que vale uma vez, para não ser rodada por engano no editor
+function trocarChaveAvisos() {
+  const E = contratoES256();
+  avComTrava(function (S) {
+    if (S.getProperties().AVISO_TROCAR !== 'SIM') throw new Error('Nada foi trocado. Para trocar, crie a propriedade AVISO_TROCAR com o valor SIM e rode de novo. Depois disso, todos os celulares param de receber até ligarem os avisos outra vez.');
+    avConfere(E);
+    const n = avParNovo(E);
+    S.deleteProperty('AVISO_TROCAR');    // antes da troca: se parar no meio, rodar de novo não troca outra vez
+    S.setProperties({ AVISO_PRIV: n.privada, AVISO_PUB: n.publica }, false);
+  });
+  console.log('Chave trocada. Agora todos os celulares precisam ligar os avisos de novo.');
+}
+// para todos os avisos, também os do checklist e do turno, com a versão 8 publicada: nada entra na fila e nada sai até prepararAvisos rodar de novo.
+// A chave e as inscrições ficam. Tira os envios com mais de 7 dias; os mais novos ficam, para nada repetir se os avisos voltarem
+function pararAvisos() {
+  const agora = new Date().toISOString();
+  try { PropertiesService.getScriptProperties().setProperties({ AVISO_PARADO: agora }, false); } catch (x) { throw new Error('Os avisos não pararam. Rode pararAvisos de novo.'); }
+  try { avAcionadores().forEach(function (t) { ScriptApp.deleteTrigger(t); }); } catch (x) { console.warn('O acionador não foi tirado, mas não envia mais nada. Rode pararAvisos de novo.'); }
+  try {
+    avComTrava(function (S) { const id = S.getProperties().PASTA_ID, raiz = id ? raizViva(id) : null; if (raiz) avLimpa({ agora: agora, raiz: raiz }); });
+  } catch (x) { console.warn('Os envios antigos não foram apagados. Rode pararAvisos de novo mais tarde.'); }
+  console.log('Avisos parados.');
+}
+
+// Assinatura ES256: cópia de scripts/receptor-es256.js. Não editar aqui: node scripts/receptor-regras.mjs
+/* AVISOS_ES256 */
+/* Assinatura ES256 (P-256 com SHA-256) para o Web Push do receptor do Drive.
+   Só JavaScript com BigInt: o Apps Script não tem crypto.subtle nem Buffer. Sem tela, rede, relógio ou sorteio: tudo entra por parâmetro.
+   k determinístico (RFC 6979): o mesmo texto e a mesma chave dão sempre a mesma assinatura.
+   O tempo de cálculo varia com a chave. Serve ao receptor, que assina poucas vezes por dia; não usar onde alguém possa medir o tempo.
+   Prova: testes/plataforma/es256.test.mjs. Copiado para CELULAR/receptor-drive.gs por node scripts/receptor-regras.mjs. */
+// eslint-disable-next-line no-unused-vars
+function contratoES256() {
+  const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+  const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  const G = [0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296n, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5n];
+  const mod = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
+  const inverso = (a, m) => { let x = mod(a, m), y = m, u = 1n, v = 0n; while (x > 1n) { const q = y / x; [x, y] = [y - q * x, x]; [u, v] = [v - q * u, u]; } return mod(u, m); };
+
+  // ---- textos e bytes (0 a 255) ----
+  const utf8 = s => { const o = []; for (const c of String(s)) { let n = c.codePointAt(0); if (n >= 0xd800 && n <= 0xdfff) n = 0xfffd; if (n < 128) o.push(n); else if (n < 2048) o.push(192 | n >> 6, 128 | n & 63); else if (n < 65536) o.push(224 | n >> 12, 128 | n >> 6 & 63, 128 | n & 63); else o.push(240 | n >> 18, 128 | n >> 12 & 63, 128 | n >> 6 & 63, 128 | n & 63); } return o; };
+  const numero = b => b.reduce((n, x) => n << 8n | BigInt(x), 0n);
+  const bytes32 = n => { const o = new Array(32); for (let i = 31; i >= 0; i--) { o[i] = Number(n & 255n); n >>= 8n; } return o; };
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const b64u = b => { let s = ''; for (let i = 0; i < b.length; i += 3) { const n = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0), q = Math.min(4, b.length - i + 1); for (let j = 0; j < q; j++) s += ABC[n >> 18 - 6 * j & 63]; } return s; };
+  const deB64u = s => { const o = []; let n = 0, k = 0; for (const c of String(s)) { const v = ABC.indexOf(c); if (v < 0) throw new Error('base64url inválido'); n = (n << 6 | v) & 0xffff; k += 6; if (k >= 8) { k -= 8; o.push(n >> k & 255); } } return o; };
+
+  // ---- SHA-256 e HMAC ----
+  const primos = []; for (let i = 2; primos.length < 64; i++) if (primos.every(p => i % p)) primos.push(i);
+  const raiz = (n, e) => { let a = 0n, b = 1n << 40n; while (b - a > 1n) { const m = (a + b) / 2n; if (m ** e <= n) a = m; else b = m; } return Number(a & 0xffffffffn) | 0; };
+  const K = primos.map(p => raiz(BigInt(p) << 96n, 3n)), H0 = primos.slice(0, 8).map(p => raiz(BigInt(p) << 64n, 2n));
+  function sha256(msg) {
+    const m = msg.slice(), bits = msg.length * 8, H = H0.slice(), w = new Array(64), g = (x, n) => x >>> n | x << 32 - n;
+    m.push(128); while (m.length % 64 !== 56) m.push(0);
+    for (let i = 7; i >= 0; i--) m.push(Math.floor(bits / 2 ** (8 * i)) % 256);
+    for (let p = 0; p < m.length; p += 64) {
+      for (let i = 0; i < 64; i++) {
+        if (i < 16) w[i] = m[p + 4 * i] << 24 | m[p + 4 * i + 1] << 16 | m[p + 4 * i + 2] << 8 | m[p + 4 * i + 3];
+        else { const x = w[i - 15], y = w[i - 2]; w[i] = w[i - 16] + (g(x, 7) ^ g(x, 18) ^ x >>> 3) + w[i - 7] + (g(y, 17) ^ g(y, 19) ^ y >>> 10) | 0; }
+      }
+      let [a, b, c, d, e, f, q, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = h + (g(e, 6) ^ g(e, 11) ^ g(e, 25)) + (e & f ^ ~e & q) + K[i] + w[i] | 0, t2 = (g(a, 2) ^ g(a, 13) ^ g(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+        h = q; q = f; f = e; e = d + t1 | 0; d = c; c = b; b = a; a = t1 + t2 | 0;
+      }
+      [a, b, c, d, e, f, q, h].forEach((x, i) => { H[i] = H[i] + x | 0; });
+    }
+    return H.flatMap(x => [x >>> 24, x >>> 16 & 255, x >>> 8 & 255, x & 255]);
+  }
+  function hmac(chave, msg) {
+    const k = (chave.length > 64 ? sha256(chave) : chave).slice(); while (k.length < 64) k.push(0);
+    return sha256(k.map(x => x ^ 92).concat(sha256(k.map(x => x ^ 54).concat(msg))));
+  }
+
+  // ---- curva, em coordenadas jacobianas [X, Y, Z]; Z = 0 é o ponto no infinito ----
+  function dobra([x, y, z]) {
+    if (!z || !y) return [1n, 1n, 0n];
+    const zz = z * z % P, yy = y * y % P, s = 4n * x * yy % P, m = 3n * (x - zz) * (x + zz) % P, a = mod(m * m - 2n * s, P);
+    return [a, mod(m * (s - a) - 8n * yy * yy, P), 2n * y * z % P];
+  }
+  function soma(p, q) {
+    if (!p[2]) return q; if (!q[2]) return p;
+    const z1 = p[2] * p[2] % P, z2 = q[2] * q[2] % P, u1 = p[0] * z2 % P, s1 = p[1] * z2 * q[2] % P, h = mod(q[0] * z1 - u1, P), r = mod(q[1] * z1 * p[2] - s1, P);
+    if (!h) return r ? [1n, 1n, 0n] : dobra(p);
+    const hh = h * h % P, hhh = h * hh % P, v = u1 * hh % P, x = mod(r * r - hhh - 2n * v, P);
+    return [x, mod(r * (v - x) - s1 * hhh, P), h * p[2] * q[2] % P];
+  }
+  function vezes(k, ponto) {
+    let r = [1n, 1n, 0n], q = [ponto[0], ponto[1], 1n];
+    for (; k; k >>= 1n) { if (k & 1n) r = soma(r, q); q = dobra(q); }
+    const i = inverso(r[2], P), ii = i * i % P;
+    return [r[0] * ii % P, r[1] * ii * i % P];
+  }
+
+  // ---- chaves: privada = 32 bytes, pública = 0x04 + X + Y, as duas em base64url (formato do Web Push) ----
+  function escalar(privada) {
+    const b = deB64u(privada), d = numero(b);
+    if (b.length !== 32 || d < 1n || d >= N) throw new Error('chave privada inválida');
+    return d;
+  }
+  const publica = privada => { const [x, y] = vezes(escalar(privada), G); return b64u([4].concat(bytes32(x), bytes32(y))); };
+  // semente = 48 bytes ou mais de sorteio forte; os 16 a mais tiram o desvio do resto da divisão (FIPS 186-4, B.4.1)
+  function chaves(semente) {
+    if (!Array.isArray(semente) || semente.length < 48 || semente.some(x => !Number.isInteger(x) || x < 0 || x > 255)) throw new Error('semente curta ou inválida');
+    const privada = b64u(bytes32(numero(semente) % (N - 1n) + 1n));
+    return { privada, publica: publica(privada) };
+  }
+
+  // k da RFC 6979, seção 3.2; chama usa(k) até dar certo
+  function comK(d, h, usa) {
+    const x = bytes32(d), z = bytes32(mod(numero(h), N));
+    let V = new Array(32).fill(1), C = new Array(32).fill(0);
+    for (const s of [0, 1]) { C = hmac(C, V.concat(s, x, z)); V = hmac(C, V); }
+    for (;;) {
+      V = hmac(C, V);
+      const k = numero(V), r = k >= 1n && k < N ? usa(k) : null;
+      if (r) return r;
+      C = hmac(C, V.concat(0)); V = hmac(C, V);
+    }
+  }
+  // 64 bytes: r e s, como o JWT pede (sem DER)
+  function assina(msg, privada) {
+    const d = escalar(privada), h = sha256(msg), z = numero(h);
+    return comK(d, h, k => { const r = mod(vezes(k, G)[0], N), s = r ? inverso(k, N) * (z + r * d) % N : 0n; return s ? bytes32(r).concat(bytes32(s)) : null; });
+  }
+  // valor do cabeçalho Authorization (RFC 8292). exp em segundos, no máximo 24 h à frente de agora; sub = https: ou mailto:
+  function vapid({ aud, sub, agora, exp }, par) {
+    if (!/^https:\/\/[^/?#\s]+$/.test(aud)) throw new Error('aud deve ser a origem do serviço de aviso');
+    if (!/^(https:\/\/|mailto:)\S+$/.test(sub)) throw new Error('sub deve ser https: ou mailto:');
+    if (!Number.isInteger(agora) || !Number.isInteger(exp) || exp <= agora || exp - agora > 86400) throw new Error('exp fora de 24 h');
+    const parte = o => b64u(utf8(JSON.stringify(o))), t = parte({ typ: 'JWT', alg: 'ES256' }) + '.' + parte({ aud, exp, sub });
+    return 'vapid t=' + t + '.' + b64u(assina(utf8(t), par.privada)) + ', k=' + par.publica;
+  }
+  return { VERSAO: 1, utf8, b64u, deB64u, sha256, hmac, chaves, publica, assina, vapid };
+}
+/* /AVISOS_ES256 */
 
 // Regras do checklist: cópia do bloco celular/turno-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
 /* TURNO_REGRAS */
@@ -1013,3 +2130,121 @@ function contratoTurno() {
   return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar };
 }
 /* /TURNO_REGRAS */
+
+// Regras dos avisos: cópia do bloco celular/avisos-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
+/* AVISOS_REGRAS */
+/* Avisos do Linha · regras puras, iguais no celular e no receptor do Drive (Apps Script V8).
+   Sem tela, rede ou relógio: a hora entra por parâmetro, sempre local, em texto AAAA-MM-DDTHH:MM. Pessoa sempre pelo ID.
+   Lembrete ao técnico (man): o que ficou aberto no turno dele, antes do fim e depois do fim. */
+function contratoAvisos() {
+  const VERSAO = 1, FOLGA = 120, DURA = 30;   // FOLGA: o turno já conta 2 h antes de começar; DURA: tempo em que o lembrete de depois ainda sai
+  const PADRAO = { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false } };
+  /* "Continua no próximo turno" (mm.continua) e o motivo que o atendimento pendente já guarda (motivoPend, os mesmos códigos de MM.faltas) */
+  const MOTIVOS = [['peca', 'Aguardando peça'], ['parada', 'Parada da linha'], ['terceiro', 'Terceiro'], ['turno', 'Passado ao próximo turno'], ['outro', 'Outro']];
+  const PEND = { peca: 'Aguardando peça', parada: 'Aguardando parada', terceiro: 'Aguardando terceiro', outro: 'Outro' }, MOTIVOS_PEND = Object.keys(PEND);
+
+  const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [];
+  const p2 = n => String(n).padStart(2, '0');
+  const ms = t => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(txt(t)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : NaN; };
+  const jlo = n => { const d = new Date(n); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + 'T' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+  const mais = (t, min) => jlo(ms(t) + min * 60000), dia = t => txt(t).slice(0, 10);
+  const hm = s => { const m = /^(\d{1,2}):(\d\d)/.exec(txt(s)); return m ? +m[1] * 60 + +m[2] : null; };
+
+  /* inícios do turno na data, pela vigência e pelo dia da semana; fim menor ou igual ao início termina no dia seguinte */
+  function turnosDe(jornadas, turno, d) {
+    const sem = new Date(ms(d)).getUTCDay();
+    return lst(jornadas).filter(j => j && txt(j.c) === turno && (!j.de || j.de <= d) && (!j.ate || d <= j.ate) && (!lst(j.dias).length || lst(j.dias).map(Number).includes(sem)))
+      .map(j => { const a = hm(j.i), b = hm(j.f); return a == null || b == null ? null : { dia: d, turno, ini: mais(d, a), fim: mais(d, b + (b <= a ? 1440 : 0)) }; }).filter(Boolean);
+  }
+  /* o turno mais recente da pessoa que já começou (ou começa em até 2 h), até 7 dias para trás */
+  function janela(o) {
+    const turno = txt(o && o.turno), agora = txt(o && o.agora); if (!turno || !Number.isFinite(ms(agora))) return null;
+    const hoje = dia(agora), em = n => turnosDe(o.jornadas, turno, dia(mais(hoje, n * 1440))); let w = null;
+    for (let n = 1; n >= -7 && !w; n--) for (const t of em(n)) if (mais(t.ini, -FOLGA) <= agora && (!w || t.ini > w.ini)) w = t;
+    if (!w) return null;
+    let prox = ''; for (let n = -7; n <= 14 && !prox; n++) for (const t of em(n)) if (t.ini > w.ini && (!prox || t.ini < prox)) prox = t.ini;
+    return { dia: w.dia, turno: w.turno, ini: w.ini, fim: w.fim, prox };
+  }
+
+  const motivoPend = x => { const m = txt(x && x.motivoPend); return x && x.sit === 'pendente' && MOTIVOS_PEND.includes(m) ? m : ''; };
+  /* continua, com motivo em texto: da marca (c) ou do próprio atendimento pendente (x) */
+  const motivoTxt = c => { const k = txt(c && c.motivo), n = (MOTIVOS.find(m => m[0] === k) || [])[1] || '', t = txt(c && c.txt); return n && t ? n + ' · ' + t : n || t; };
+  const motivoPendTxt = x => PEND[motivoPend(x)] || '';
+
+  /* o que a pessoa tem aberto, por grupo. Item sem ID de técnico ou de outra pessoa fica fora.
+     motivo = pendente que já diz por que ficou pendente: vale como "continua" e não entra no aviso. antes = de turnos anteriores. */
+  function abertos(o) {
+    const r = { fechar: [], falta: [], rotina: [], continua: [], motivo: [], antes: [] }, eu = txt(o && o.porId), w = (o && o.janela) || null; if (!eu) return r;
+    /* o turno começa 2 h antes, ou de manhã no mesmo dia (quem trocou de turno no meio do dia leva o que abriu); na noite, só depois do fim da noite anterior */
+    const manha = w && w.dia + 'T' + (dia(w.fim) === w.dia ? '00:00' : w.fim.slice(11)), folga = w && mais(w.ini, -FOLGA), desde = w && (manha < folga ? manha : folga);
+    for (const x of lst(o.itens)) {
+      if (!x || !txt(x.id) || txt(x.tecId) !== eu) continue;
+      const c = x.continua, marcado = !!c && (!w || (c.dia === w.dia && txt(c.turno) === w.turno));   // sem horário do turno no celular, a marca vale enquanto existir
+      if (x.k === 'rt') {
+        if (x.fechada) continue;
+        if (marcado) r.continua.push(x.id);
+        else if (!w || x.d === w.dia) r.rotina.push(x.id);
+        else if (x.d < w.dia) r.antes.push(x.id);
+        else if (x.d === dia(w.fim) && txt(x.criadaEm) && x.criadaEm < w.fim) r.rotina.push(x.id);   // turno que cruza a meia-noite: o app abre outra rotina na data nova
+        continue;
+      }
+      const g = x.sit === 'pendente' || (x.ini && !x.fim) ? 'fechar' : x.fim && x.falta ? 'falta' : ''; if (!g) continue;
+      const quando = txt(x.ini) || txt(x.criadaEm);
+      r[marcado ? 'continua' : motivoPend(x) ? 'motivo' : w && quando && quando < desde ? 'antes' : g].push(x.id);
+    }
+    return r;
+  }
+
+  const minutos = (v, padrao) => v != null && v !== '' && Number.isFinite(+v) && +v > 0 ? +v : padrao;
+  const faixas = (w, man) => { const m = man || {}; return !w ? [] : [
+    { h: 'antes', de: mais(w.fim, -minutos(m.antesMin, PADRAO.man.antesMin)), ate: w.fim, on: m.antes !== false },
+    { h: 'depois', de: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin)), ate: mais(w.fim, minutos(m.depoisMin, PADRAO.man.depoisMin) + DURA), on: m.depois !== false }]; };
+  /* só os horários ligados */
+  const horarios = (w, man) => man && man.on === false ? [] : faixas(w, man).filter(f => f.on).map(f => ({ h: f.h, de: f.de, ate: f.ate }));
+
+  function decide(o) {
+    const nao = (motivo, h) => ({ h: h || '', enviar: false, generico: false, motivo }), w = o.janela, man = o.man || PADRAO.man, a = o.abertos || {};
+    if (man.on === false) return nao('desligado');
+    if (!w) return nao('sem-turno');
+    const f = faixas(w, man).find(x => o.agora >= x.de && o.agora <= x.ate);
+    if (!f) return nao('fora-de-hora');
+    if (!f.on) return nao('desligado', f.h);
+    if (lst(o.enviados).includes(f.h)) return nao('ja-enviado', f.h);
+    if (['fechar', 'falta', 'rotina'].some(k => lst(a[k]).length)) return { h: f.h, enviar: true, generico: false, motivo: 'aberto' };
+    const c = o.contato, sabe = c && txt(c.em) >= mais(w.ini, -FOLGA) && typeof c.fila === 'number';   // fila ausente é não saber, não é zero
+    if (!sabe) return nao('sem-contato', f.h);
+    return c.fila > 0 ? { h: f.h, enviar: true, generico: true, motivo: 'fila' } : nao('nada-aberto', f.h);
+  }
+
+  /* partes do texto: grupo zerado ou sem número não aparece */
+  function partes(d) {
+    const n = k => { const v = d && d[k]; return typeof v === 'number' && v > 0 ? v : 0; }, r = [];
+    if (n('fechar')) r.push(n('fechar') + ' para fechar');
+    if (n('falta')) r.push(n('falta') + ' com dado faltando');
+    if (n('rotina')) r.push(n('rotina') > 1 ? n('rotina') + ' rotinas abertas' : 'rotina aberta');
+    return r;
+  }
+  /* o texto aparece na tela bloqueada: números, nome do checklist, turno e prazo; nunca pessoa. O que não veio, ou é zero, não aparece.
+     d.turnoNome é o nome do turno neste celular; sem ele vale o código */
+  const RESULTADO = [['feitos', 'feito', 'feitos'], ['nok', 'NOK', 'NOK'], ['na', 'N/A', 'N/A'], ['faltas', 'sem resposta', 'sem resposta']];
+  const SITUACAO = { concluido: 'Checklist concluído', 'encerrado-falta': 'Checklist encerrado com falta', 'aguardando-conferencia': 'Checklist aguardando conferência' };
+  const ddmm = t => /^\d{4}-\d\d-\d\d/.test(txt(t)) ? txt(t).slice(8, 10) + '/' + txt(t).slice(5, 7) : '';
+  const hora = t => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(txt(t)) ? txt(t).slice(11, 16) + ' de ' + ddmm(t) : '';
+  function texto(ev, d) {
+    const x = d || {}, nome = txt(x.nome), turno = txt(x.turnoNome) || (txt(x.turno) ? 'turno ' + txt(x.turno) : ''), veja = 'Abra o Linha para ver.';
+    const res = RESULTADO.filter(r => typeof x[r[0]] === 'number' && x[r[0]] > 0).map(r => x[r[0]] + ' ' + (x[r[0]] === 1 ? r[1] : r[2])).join(', '), dito = [nome, res].filter(Boolean).join(': ');
+    if (ev === 'man') { const p = partes(d); return { titulo: 'Atendimentos do turno', corpo: p.length ? (d.h === 'depois' ? 'Turno terminou: ' : 'Turno terminando: ') + p.join(', ') + '.' : 'Confira os atendimentos do turno no Linha.' }; }
+    if (ev === 'chkEnviado') { const p = [nome, turno, hora(x.prazo) && 'até ' + hora(x.prazo)].filter(Boolean).join(', '); return { titulo: 'Novo checklist', corpo: p ? p + '.' : veja }; }
+    if (ev === 'chkConcluido') return { titulo: SITUACAO[txt(x.sit)] || 'Checklist do turno', corpo: dito ? dito + '.' : veja };
+    if (ev === 'chkPrazo') return { titulo: 'Checklist com prazo vencido', corpo: [dito, txt(x.sit) === 'aguardando-conferencia' ? 'Falta conferir' : '', hora(x.prazo) && 'Prazo era ' + hora(x.prazo)].filter(Boolean).map(t => t + '.').join(' ') || veja };
+    if (ev === 'turnoFechado') return { titulo: 'Turno fechado', corpo: turno ? 'Operação: ' + turno + (ddmm(x.dia) ? ' de ' + ddmm(x.dia) : '') + '.' : veja };
+    if (ev === 'aberto12h') {
+      const q = v => typeof v === 'number' && v > 0 ? v : 0, n = q(x.abertos), s = q(x.seus), fim = n === 1 ? ' atendimento aberto há mais de 12 h' : ' atendimentos abertos há mais de 12 h';
+      return { titulo: 'Atendimento aberto', corpo: !n ? 'Há atendimento aberto há mais de 12 h.' : s >= n ? 'Você tem ' + n + fim + '.' : n + fim + (s ? ', ' + s + (s === 1 ? ' seu' : ' seus') : ' na equipe') + '.' };
+    }
+    if (ev === 'versao') return { titulo: 'Versão nova do Linha', corpo: (txt(x.versao) ? 'Versão ' + txt(x.versao) + ' publicada. ' : '') + 'Abra o app e toque em Atualizar agora.' };
+    return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
+  }
+  return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
+}
+/* /AVISOS_REGRAS */

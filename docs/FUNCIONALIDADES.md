@@ -204,19 +204,22 @@ Na Operação e na Manutenção do celular, sair de um campo refazia a tela no m
 - **Não mudou:** número gravado, fórmula, formato das bases e telas da plataforma no computador.
 - **Testes:** `linha-toque-campo` (todos os campos, tela com o foco preso comparada com a tela redesenhada) e `celular-perfis-dono`, casos 20 a 23.
 
-## AVISO-MAN · Atendimentos do turno para fechar · Linha no celular · plataforma 3.2.209, Linha 2.49.0, Administração 3.0.28 (23/12/2026)
+## AVISO-MAN · Avisos do Linha: atendimentos do turno e avisos com o app fechado · plataforma 3.2.209 e 3.2.227, Linha 2.49.0 e 2.54.0, Administração 3.0.28 e 3.1.1 (24/12/2026)
 
 Aviso dentro do app para o técnico fechar o que abriu no turno. Passo a passo: [CELULAR/LEIAME.md › Aviso para fechar os atendimentos do turno](../CELULAR/LEIAME.md). Regras completas: [desenho](superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md), seção 5.
 
 - **Só com o app aberto.** O aviso com o app fechado é a próxima etapa (AVISO-MAN em [PENDENCIAS](../PENDENCIAS.md)).
 - **Quando:** 30 min antes do fim do turno e 1 h depois, uma vez por pessoa e horário, só com algo aberto. Fechar numa aba tira a faixa da outra. Em dia sem jornada do turno, o card sai sem hora.
-- **Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção (`parametros.celular.avisos.man.depois`, aditivo; sem o campo, ligado). Vai no Linha.html gerado, no QR comum e privado, no arquivo e na transmissão entre celulares (`linha.avisos`, o mais novo vence), sempre com o valor em vigor. Celular antigo ignora; cadastro de plataforma antiga, sem o campo, mantém o que o celular tem. O de 30 min antes não muda. Desligado, depois do fim do turno um botão discreto no Início da Manutenção ainda leva a Falta fechar.
+- **Desligar ou mudar os minutos:** Administração › Apps de celular › Avisos do celular › Atendimentos do turno para finalizar (`parametros.celular.avisos.man`, aditivo; sem o campo, 30 min antes e 60 depois, ligados). Vai no Linha.html gerado, no QR comum e privado, no arquivo e na transmissão entre celulares (`linha.avisos`, o mais novo vence), sempre com o valor em vigor. Celular antigo ignora; cadastro de plataforma antiga, sem o campo, mantém o que o celular tem. Cada horário tem o próprio liga e desliga, de 5 a 120 min. Desligado o de depois, depois do fim do turno um botão discreto no Início da Manutenção ainda leva a Falta fechar.
+- **Painel Avisos do celular:** sete eventos (atendimentos do turno; checklist enviado, concluído e fora do prazo; turno fechado; atendimento aberto há mais de 12 h; versão nova do app), cada um com liga e desliga, quem recebe e prévia do texto. Perfis e turnos se cruzam (Liderança do 1º turno); as pessoas somam. Mostra quantas vão receber e avisa quando não há ninguém. Grava só o que mudou em `parametros.celular.avisos`. Se outra pessoa mudou o mesmo aviso até o Salvar, nada é gravado: a tela diz quem e quando, mostra a versão gravada e guarda a sua para **Aplicar a minha** ou **Descartar a minha**. Em avisos diferentes, ficam os dois. Quem recebe vai no cadastro enviado: mudou perfil, turno ou pessoa, envie o cadastro de novo aos celulares do ADM.
+- **Com o app fechado (3.2.227):** precisa do receptor 8 e de Ativar avisos em cada celular; sem isso vale só o lembrete dos atendimentos, com o app aberto. A notificação sai do Google sem texto, e o celular busca a mensagem no Drive. Menos de 20 min antes do fim do turno vira 20. Instalação: [guia por aparelho](../CELULAR/GUIA-APARELHOS.md), parte 9. Nada testado ainda no Google nem em celular real.
+- **Pacote do celular:** `avisos = {v, fuso, jornadas, ev}`, com quem recebe já em IDs e os turnos não produtivos, no formato que o `avisoConfig` do receptor 8 confere. O fuso é o do computador que envia o cadastro.
 - **O que entra:** atendimento em andamento ou pendente sem motivo, atendimento com dado faltando e rotina não fechada. Pendente com motivo registrado aparece à parte e não avisa.
 - **Continua no próximo turno:** marca à parte (`mm.continua`), com motivo. Não altera o atendimento, some depois de 7 dias e vai ao Drive junto do atendimento.
 - **Dono pelo ID:** vale quem usa o celular. Item sem ID fica em grupo próprio e diz o que fazer. Na Rotina, quem está fora da lista escolhe o nome por dia.
 - **Liderança:** Indicadores › Equipe › Ficou aberto no turno, até o último envio de cada celular.
 - **Não mudou:** situação, tempos, o número "para fechar" do menu e o formato das bases.
-- **Testes:** `avisos-regras`, `avisos-base`, `avisos-man-app`, `avisos-man-lista`, `avisos-man-juiz` e `avisos-adm`.
+- **Testes:** `avisos-regras`, `avisos-base`, `avisos-man-app`, `avisos-man-lista`, `avisos-man-juiz`, `avisos-adm`, `avisos-painel` e `avisos-painel-duas`.
 
 ## CEL-PERFIL · Módulos do Linha por perfil · Administração e Linha no celular · plataforma 3.2.206, Linha 2.48.0, Administração 3.0.26 (23/12/2026)
 

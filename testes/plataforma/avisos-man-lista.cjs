@@ -80,7 +80,12 @@ const DOIS = [ATS[0], ATS[1]], base = { 'mm.atend': ATS, 'mm.rotinas': [rot('r1'
     const [a, b] = mm().map(c => JSON.parse(c.conteudo)), { _continua, ...resto } = b.mm[0]; assert.deepEqual(resto, a.mm[0]); assert.equal(a.mm[0]._continua, undefined); assert.equal(b.item.editadoEm, a.item.editadoEm);
     assert.equal(_continua.motivo, 'peca'); assert.equal(_continua.dia, '2026-12-14'); assert.equal(_continua.turno, 'T1'); assert.ok(_continua.em); assert.equal(mm()[1].resp.ok, true); assert.equal(mm()[1].resp.antigo, undefined);
     assert.equal(R.json('Gestao/equipe/2026-12-14.json').mm.find(x => x.id === 'an1')._continua.motivo, 'peca'); assert.equal(R.json('Gestao/equipe/2026-12-14.json').rt[0]._criadaEm, '2026-12-14T09:00');
-    await p.click('[data-avi="an1"] [data-avd]'); await espera(() => mm().length === 3); assert.deepEqual(JSON.parse(mm()[2].conteudo).mm[0], a.mm[0]); await p.context().close(); ok('L5 item da equipe muda só por _continua, com o mesmo editadoEm; Desfazer volta ao que era');
+    await p.click('[data-avi="an1"] [data-avd]'); await espera(() => mm().length === 3); assert.deepEqual(JSON.parse(mm()[2].conteudo).mm[0], { ...a.mm[0], _continua: null }, 'o dono desmarcou: diz ao Drive uma vez'); assert.equal(R.json('Gestao/equipe/2026-12-14.json').mm.find(x => x.id === 'an1')._continua || null, null);
+    await p.clock.runFor(20000); await p.waitForTimeout(200); assert.equal(mm().length, 3, 'não repete'); assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('mm.continua.tiradas'))), {});
+    /* marca que venceu, marca de outra pessoa e colega que nunca marcou não apagam nada */
+    await p.evaluate(() => { localStorage.setItem('mm.continua', JSON.stringify({ an1: { dia: '2026-12-01', turno: 'T1', motivo: 'peca', porId: '9002', em: '2026-12-01T10:00:00Z' }, pe1: { dia: '2026-12-14', turno: 'T1', motivo: 'peca', porId: '9003', em: '2026-12-14T10:00:00Z' } })); VAC_AVISO.marcar('pe1', null); VAC_AVISO.marcar('an1', null); });
+    await p.clock.runFor(20000); await p.waitForTimeout(200); assert.ok(corpos.filter(c => c.item && c.conteudo).slice(3).every(c => !/"_continua":null/.test(c.conteudo) || c === mm()[2])); assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('mm.continua.tiradas'))), {});
+    await p.context().close(); ok('L5 item da equipe muda só por _continua, com o mesmo editadoEm; Desfazer do dono manda _continua nulo uma vez; ninguém mais apaga a marca');
 
     // L6
     p = await T.abrir({ ls: { 'mm.atend': DOIS } }); const q = await p.context().newPage(); await q.goto(p.url()); await q.locator('.mods2').waitFor();
