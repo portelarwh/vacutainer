@@ -11013,7 +11013,9 @@ function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;
   /* AT-06 · sem dado não é zero: fora da cobertura publicada pelo Paradas (eventosCobertura; exports antigo: 90 dias) não há número */
   const cb=p.eventosCobertura&amp;&amp;p.eventosCobertura.de?p.eventosCobertura:null,fora=cb?(dia<cb.de||dia>cb.ate):dia<addDays(h,-90);
   par=fora?{min:null,n:null,semCod:0,top:[],fora:true,motivo:cb?(cb.cortado&amp;&amp;dia<cb.de?`o Paradas publicou só os últimos eventos (a partir de ${fmtD(cb.de)})`:dia>cb.ate?`o Paradas tem eventos só até ${fmtD(cb.ate)}`:`o Paradas publica de ${fmtD(cb.de)} a ${fmtD(cb.ate)}`):'fora dos 90 dias publicados'}
-   :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false}}
+   :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false,
+    /* PAR-DIA-ATE (24/12/2026): o dia "ate" é o dia em que o Paradas gerou o resumo; o que foi lançado nele depois disso não está aqui */
+    parcial:!!(cb&amp;&amp;dia===cb.ate)?(p.geradoEm&amp;&amp;!isNaN(new Date(p.geradoEm))?'parcial: resumo do Paradas das '+fmtDT(p.geradoEm).slice(11):'parcial: resumo do Paradas gerado neste dia'):''}}
  const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,venc:(g.vencendo||[]).filter(v=>v.dias!=null&amp;&amp;v.dias<=7).length}:null;
  const mes=dia.slice(0,7);let ws=null;if(w&amp;&amp;Array.isArray(w.porMes)){const x=w.porMes.find(y=>y.per===mes),mt=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',mes):null;ws={mes,liq:x?(x.muv!=null?x.muv:x.liquido):null,muv:!!(x&amp;&amp;x.muv!=null),meta:x&amp;&amp;x.meta!=null?x.meta:mt?mt.valor:null,pond:!!(mt&amp;&amp;mt.ponderada)}}
  let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>filaConta(a)&amp;&amp;a.prazo===h).length,abertas:A.length}}
@@ -11043,7 +11045,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  const K=[
   ['OEE',D.oee&amp;&amp;D.oee.oee!=null?pct(D.oee.oee):'–',rot,D.oee?(D.oee.meta!=null?'meta '+pct(D.oee.meta):''):'sem dado da Produção',D.oee&amp;&amp;D.oee.meta!=null&amp;&amp;D.oee.oee!=null?(D.oee.oee>=D.oee.meta?'good':'bad'):''],
   ['Produzido (boas)',D.oee&amp;&amp;D.oee.boa!=null?fmtN(D.oee.boa):'–',rot,D.oee&amp;&amp;D.oee.metaOp?'meta '+fmtN(D.oee.metaOp):'',''],
-  ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código`):'sem dado do Paradas',D.par&amp;&amp;D.par.semCod?'warn':''],
+  ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código${D.par.parcial?' · '+D.par.parcial:''}`):'sem dado do Paradas',D.par&amp;&amp;(D.par.semCod||D.par.parcial)?'warn':''],
   ['Gel disponível',D.gel?fmtN(D.gel.kg,0)+' kg':'–','agora',D.gel?`${D.gel.dias!=null?D.gel.dias+' dia(s) de cobertura · ':''}${D.gel.venc} barril(is) vencem em 7 d`:'sem dado do Gel',D.gel&amp;&amp;D.gel.venc?'warn':''],
   [D.ws&amp;&amp;D.ws.muv?'Waste · MUV':'Waste',D.ws&amp;&amp;D.ws.liq!=null?fmtR(D.ws.liq):'–','competência '+(D.ws?D.ws.mes.split('-').reverse().join('/'):Reu.dia.slice(0,7)),D.ws?(D.ws.meta!=null?'meta '+fmtR(D.ws.meta)+(D.ws.pond?' (ponderada)':''):'sem meta'):'sem dado do Waste',D.ws&amp;&amp;D.ws.meta!=null&amp;&amp;D.ws.liq!=null?(D.ws.liq<=D.ws.meta?'good':'bad'):''],
   ['Ações',D.ac?`${D.ac.atr} · ${D.ac.hoje}`:'–','hoje',D.ac?`atrasadas · vencem hoje (${D.ac.abertas} abertas)`:'sem dado de Iniciativas',D.ac&amp;&amp;D.ac.atr?'bad':'']];
@@ -73625,14 +73627,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "ace989825ce75969fffdcafd0e46b361109feae91a566c91c0c64d877c851e54",
-      "bytes": 1840298
+      "sha256": "0f4a28a4bf1ca27da23812439a53f1b9f11538edad2b41d4e6decee8aa55d6c7",
+      "bytes": 1840686
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "50e89b911c68f6dde56e5568e4ad44ef4fff08ff5fe3e6da7e45ca7a369b97e7",
+  "enginesSha256": "89e8dcc8fcd7d8c55460ee1c17751369a0f9e2acec9bda0d813e5dcc5686218e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

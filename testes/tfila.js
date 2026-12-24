@@ -124,6 +124,11 @@ const PREP = () => {
   await p.click('#rRel'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !!document.querySelector('.modal.on, .rep, #repModal, [id^="rep"]')), 'relatório da reunião (PDF, Outlook, texto) abre a prévia');
   await p.keyboard.press('Escape');
+  // PAR-DIA-ATE (24/12/2026): o dia em que o Paradas gerou o resumo (eventosCobertura.ate) sai como parcial, com a hora do resumo; o dia anterior, completo
+  const parc = await p.evaluate(d => { const ex = MOD.data.paradas.ex, c0 = ex.eventosCobertura, g0 = ex.geradoEm; ex.eventosCobertura = { de: addDays(d, -30), ate: d }; ex.geradoEm = d + 'T09:30:00';
+    const ler = dia => { Reu.dia = dia; Reu.rec = 'dia'; App.show('reuniao'); const k = [...document.querySelectorAll('.reu-k .kpi')].find(x => /Paradas/.test(x.querySelector('.l').textContent)); return { t: k && k.innerText, warn: !!k && k.classList.contains('warn'), v: k && k.querySelector('.v').textContent }; };
+    const r = { ate: ler(d), antes: ler(addDays(d, -1)) }; ex.eventosCobertura = c0; ex.geradoEm = g0; Reu.dia = d; App.show('reuniao'); return r; }, D);
+  ok(/parcial/i.test(parc.ate.t) && /09:30/.test(parc.ate.t) && parc.ate.warn && /min$/.test(parc.ate.v) && !/parcial/i.test(parc.antes.t), `PAR-DIA-ATE: o dia do resumo do Paradas aparece como parcial, com a hora (${JSON.stringify(parc)})`);
   // 390 px
   const c2 = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await c2.newPage(); q.on('pageerror', e => pe.push(e.message)); await q.goto(PG + 'Portal.html'); await q.waitForTimeout(800); await q.evaluate(PREP); await q.waitForTimeout(300); await q.evaluate(USR);
   for (const t of ['fila', 'reuniao']) { await q.evaluate(t => App.show(t), t); await q.waitForTimeout(200); const sw = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(sw <= 1, `${t} a 390 px sem rolagem horizontal (${sw}px)`); await q.screenshot({ path: SAI + t + '-390.png', fullPage: true }); }
