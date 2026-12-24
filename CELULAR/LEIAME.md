@@ -94,7 +94,7 @@ Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e
 
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
-Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico, do checklist e do turno fechado, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
+Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor já monta a fila do lembrete do técnico, do checklist, do turno fechado, do atendimento aberto há mais de 12 h e da versão nova do app, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 
@@ -143,6 +143,11 @@ Ainda não publicado: falta a tela no celular para ligar os avisos. O receptor j
 | Só falta conferir | liderança | Um pedido. Se o checklist for reaberto e voltar a esperar conferência, avisa de novo, uma vez por reabertura. |
 | Prazo vencido | pessoas do checklist e liderança | Sai em até 10 min. Se só falta conferir, só a liderança recebe. Adiar o prazo permite outro aviso; adiantar, não. |
 | Turno da Operação fechado | liderança | **Um aviso por turno.** Com mais de um operador no mesmo turno, só o primeiro que fecha avisa. Reabrir e fechar de novo não repete. Turno de antes de ontem não avisa. |
+
+| Atendimento aberto há mais de 12 h (desligado até ligar na Administração) | o técnico e a lista | Uma vez por atendimento. Na mesma rodada, um só aviso por pessoa, com a quantidade. Fechado, cancelado, apagado, sem hora de início, com "Continua" ou pendente com motivo não avisa. |
+| Versão nova do app (desligado até ligar na Administração) | só a lista | Uma vez por versão. O receptor lê `versao.json` na página do `AVISO_SITE`, no máximo 1 vez por hora. A primeira leitura só guarda a versão. Versão menor, página fora do ar ou resposta estranha não avisa. |
+
+**Limites do aviso de 12 h:** vale para quem começou entre 12 h e 35 h atrás. O que passou de 35 h quando o aviso foi ligado, ou quando o item chegou ao Drive, não avisa. O receptor conta o que está no Drive: atendimento já fechado num celular sem sinal ainda aparece como aberto. Ligado, o acionador lê a mais, em média, cerca de 14 vezes o Drive por rodada; desligado, nada.
 
 Resposta, conferência, resposta atrasada e cancelamento não avisam. O aviso sai logo depois da gravação; se não der, sai na rodada seguinte, em até 10 min, e depois de 1 h se perde. Se a gravação foi feita e o aviso não entrou na fila, o reenvio do celular repõe o que faltou, sem repetir o que já entrou. Se o celular recebeu a confirmação, ele não reenvia, e esse aviso se perde. Falha no aviso não muda a gravação nem a resposta. Só o pedido que envia, inclui pessoa, conclui ou fecha o turno espera o envio.
 

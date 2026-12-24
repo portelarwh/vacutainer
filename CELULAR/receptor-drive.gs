@@ -59,7 +59,8 @@
  *    { token, acao, aparelho, porId, enviadoEm, av: { … } } → { ok, agora, v: 8, … }. Tudo fica em Checklist/avisos.json e Checklist/avisos/,
  *    que nem o TOKEN lista, lê, grava ou apaga pelas ações comuns. A função avisosRodada, no acionador que
  *    prepararAvisos cria, envia por Web Push, sem texto: o celular busca a mensagem com avisoNovos. Avisa o
- *    técnico (atendimento aberto) e, conforme a lista publicada, checklist enviado, concluído ou vencido e turno fechado;
+ *    técnico (atendimento aberto) e, conforme a lista publicada, checklist enviado, concluído ou vencido e turno fechado. Desligados
+ *    até alguém ligar na Administração: atendimento aberto há mais de 12 h e versão nova do app (lê versao.json na página do Linha, 1 vez por hora);
  *  - pararAvisos, no editor, desliga todos os avisos sem trocar a versão publicada; prepararAvisos religa;
  *  - o GET anuncia aviso: true e, depois de prepararAvisos, avisoPub (a chave pública dos avisos);
  *  - rode prepararAvisos no editor ANTES de publicar (crie antes a propriedade AVISO_SITE, o endereço https da página do Linha). Ela cria AVISO_PRIV e
@@ -891,7 +892,7 @@ const AV_DIAS_CONTATO = 30, AV_MAX_INSCRICOES = 1000;
 const AV_SERVICOS = ['fcm.googleapis.com', '*.push.apple.com', 'updates.push.services.mozilla.com', '*.notify.windows.com'];
 // o que avisoNovos devolve de dados em cada evento: números e o nome do checklist, nunca nome de pessoa
 const AV_RESULTADO = ['feitos', 'nok', 'na', 'faltas'], AV_NOME = 60;
-const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'] };
+const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'], aberto12h: ['abertos', 'seus'], versao: ['versao'] };
 
 function avReservado(sub, nome) {
   const p = partes(sub).map(nomeBase);
@@ -1097,12 +1098,13 @@ function avPoe(c, E, msgs) {
   msgs.forEach(function (m) {
     if (!/^[A-Za-z]/.test(m.k) || avEnvio(E, m.k)) return;
     E.L[1].doc.itens[m.k] = { ev: m.ev, porId: m.porId, dados: m.dados, rota: m.rota, estado: 'fila', em: c.agora };
+    if (m.cobre) E.L[1].doc.itens[m.k].cobre = m.cobre;
     E.L[1].mudou = true; n++;
   });
   return n;
 }
 // propriedades de serviço, que a rodada já lê sem custo: AVISO_FILA (há aviso na fila; sem ela a rodada parada não abre os envios),
-// AVISO_LIMPEZA (dia UTC da última limpeza) e AVISO_ESTADO (arquivo que parou os lembretes). Falhar aqui não segura o aviso
+// AVISO_LIMPEZA (dia UTC da última limpeza), AVISO_VERSAO (versão do app já vista) e AVISO_ESTADO (arquivo que parou os lembretes). Falhar aqui não segura o aviso
 function avProp(k, v) {
   try { const S = PropertiesService.getScriptProperties(); if (v == null) S.deleteProperty(k); else { const o = {}; o[k] = v; S.setProperties(o, false); } } catch (x) { /* fica para a próxima */ }
 }
@@ -1309,15 +1311,23 @@ function avPlano(c) {
   });
   return msgs.length ? { msgs: msgs } : nao('nada');
 }
+// um dia do resumo da equipe, lido uma vez por rodada
+function avDia(c, d) {
+  if (!c.dias) {
+    let pasta = c.raiz;
+    for (const n of [PASTA_LEITURA, 'equipe']) { const it = pasta ? vivos(pasta.getFoldersByName(n)) : null; pasta = it && it.hasNext() ? it.next() : null; }
+    c.dias = {}; c.equipe = pasta;
+  }
+  if (!c.dias[d]) c.dias[d] = chkAbre(c.equipe, d + '.json', function (o) { return o.a === 'linha-equipe-dia' && Array.isArray(o.mm) && Array.isArray(o.rt); });
+  return c.dias[d];
+}
 // atendimentos e rotinas do resumo da equipe, no formato das regras, do início do turno (com as 2 h de folga) até hoje
 function avItens(c, fuso, ini, hoje) {
   const itens = [], vistos = {};
   // o mesmo atendimento em dois dias (índice da equipe perdido): vale o editado por último
   const poe = function (x, em) { const e = String(em || ''); if (!avTem(vistos, x.id)) { vistos[x.id] = { n: itens.length, em: e }; itens.push(x); } else if (e >= vistos[x.id].em) { itens[vistos[x.id].n] = x; vistos[x.id].em = e; } };
-  let pasta = c.raiz;
-  for (const n of [PASTA_LEITURA, 'equipe']) { const it = pasta ? vivos(pasta.getFoldersByName(n)) : null; pasta = it && it.hasNext() ? it.next() : null; }
-  for (let d = new Date(Date.parse(ini + ':00Z') - 72e5).toISOString().slice(0, 10); pasta && d <= hoje; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) {
-    const r = chkAbre(pasta, d + '.json', function (o) { return o.a === 'linha-equipe-dia' && Array.isArray(o.mm) && Array.isArray(o.rt); });
+  for (let d = new Date(Date.parse(ini + ':00Z') - 72e5).toISOString().slice(0, 10); d <= hoje; d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10)) {
+    const r = avDia(c, d);
     if (r.erro === 'ilegivel') return { erro: r.erro, arquivo: 'equipe/' + d + '.json' };
     if (!r.doc) continue;
     r.doc.mm.filter(chkObj).forEach(function (x) {
@@ -1436,6 +1446,85 @@ function avPlanoPrazo(c) {
     return function (E) { return monta(E, le(D.map(function (o) { return o.id; }))); };
   } catch (x) { console.warn('A conferência dos prazos falhou. Tenta de novo na próxima rodada.'); return null; }
 }
+/* ---- v8 · atendimento aberto há mais de 12 h e versão nova do app; os dois desligados por padrão ----
+ *   aberto12h|<id do primeiro>|<porId>   ao técnico e a ev.aberto12h.para: um aviso por rodada e pessoa, com a quantidade. Os atendimentos dele ficam
+ *                                        em cobre: cada um entra uma vez só por pessoa;
+ *   versao|<versão>|<porId>              a ev.versao.para, quando <AVISO_SITE>/versao.json traz versão maior que a guardada em AVISO_VERSAO. */
+// Só quem começou entre AV_ABERTO_H e AV_ABERTO_ATE horas atrás: são menos de 24 h, então o aviso já dado está sempre no arquivo de hoje ou no de ontem
+const AV_ABERTO_H = 12, AV_ABERTO_ATE = 35, AV_VERSAO_MS = 36e5, AV_VERSAO_MAX = 2000;
+
+// função que monta os avisos com a trava, ou null. Falha aqui não segura o resto da rodada
+function avPlanoAberto(c) {
+  try {
+    const f = avLigado(c, 'aberto12h'), h = function (n) { return avLocal(Date.parse(c.agora) - n * 36e5, f.fuso); };
+    if (!f) return null;
+    const de = h(AV_ABERTO_ATE), ate = h(AV_ABERTO_H), I = avItens(c, f.fuso, h(AV_ABERTO_ATE - 2), ate.slice(0, 10));
+    if (I.erro) { console.error('Atendimentos abertos há mais de ' + AV_ABERTO_H + ' h: ' + avMotivo(I.erro) + ': ' + I.arquivo + '.'); return null; }
+    // pendente com motivo já diz por que está aberto: vale como "Continua", como no lembrete
+    const A = I.itens.filter(function (x) {
+      return x.k === 'mm' && chkTxt(x.tecId) && /T\d\d:\d\d$/.test(x.ini) && x.ini > de && x.ini < ate && !x.fim && x.sit !== 'cancelada' && !x.continua && !contratoAvisos().motivoPend(x);
+    });
+    if (!A.length) return null;
+    const quem = A.map(function (x) { return chkTxt(x.tecId); }).concat(f.para).filter(function (p, i, L) { return L.indexOf(p) === i; });
+    const monta = function (E, gente) {
+      const msgs = [];
+      quem.forEach(function (p) {
+        const ditos = {};
+        E.L.forEach(function (d) { Object.keys(d.doc.itens).forEach(function (k) { const m = d.doc.itens[k]; if (chkObj(m) && m.ev === 'aberto12h' && m.porId === p && Array.isArray(m.cobre)) m.cobre.forEach(function (id) { ditos[id] = true; }); }); });
+        const novos = A.filter(function (x) { return !avTem(ditos, x.id) && (f.para.indexOf(p) >= 0 || chkTxt(x.tecId) === p); }), seus = novos.filter(function (x) { return chkTxt(x.tecId) === p; }).length;
+        if (!novos.length) return;
+        const dados = seus ? { abertos: novos.length, seus: seus } : { abertos: novos.length };
+        msgs.push({ k: ['aberto12h', novos[0].id, p].join('|'), ev: 'aberto12h', porId: p, dados: dados, rota: seus ? 'man' : 'ges', cobre: novos.map(function (x) { return x.id; }) });
+      });
+      return gente ? msgs.filter(function (m) { return gente.some(function (g) { return g.id === m.porId; }); }) : msgs;
+    };
+    const E0 = avEnvios(c), gente = !E0.erro && monta(E0, null).length ? avGente(c) : [];
+    return gente.length && monta(E0, gente).length ? function (E) { return monta(E, gente); } : null;
+  } catch (x) { console.warn('A conferência dos atendimentos abertos falhou. Tenta de novo na próxima rodada.'); return null; }
+}
+
+// 1 se a é maior que b, -1 se menor, 0 se igual; null se alguma não é 'n.n.n'
+function avCompara(a, b) {
+  const n = function (v) { return typeof v === 'string' && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null; }, x = n(a), y = n(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  return 0;
+}
+// a versão publicada, ou '' se não deu para saber. O erro do UrlFetchApp traz o endereço: não é usado
+function avVersaoSite(site) {
+  const base = site.replace(/[?#].*$/, '').replace(/^(https:\/\/[^\/]+.*)\/[^\/]*\.html?$/i, '$1/').replace(/\/*$/, '/');
+  try {
+    const r = UrlFetchApp.fetch(base + 'versao.json', { method: 'get', followRedirects: false, muteHttpExceptions: true }), H = r.getHeaders() || {};
+    if (r.getResponseCode() !== 200 || Object.keys(H).some(function (k) { return k.toLowerCase() === 'content-length' && +H[k] > AV_VERSAO_MAX; })) return '';
+    const s = r.getContentText(), o = s.length <= AV_VERSAO_MAX ? JSON.parse(s) : null;
+    return chkObj(o) && avCompara(o.versao, o.versao) === 0 ? o.versao : '';
+  } catch (x) { return ''; }
+}
+// no fim da rodada, para a página fora do ar não segurar os outros avisos. AVISO_VERSAO = { v, em }: a versão guardada e a hora da última consulta, anotada
+// antes dela. A versão só troca depois que os avisos entraram na fila. Desligado, a propriedade sai: religar começa de novo, sem avisar
+function avVersao(c, props) {
+  try {
+    const f = avLigado(c, 'versao'), le = function (t) { try { const o = JSON.parse(t || 'null'); return chkObj(o) ? o : {}; } catch (x) { return {}; } };
+    const cedo = function (g) { const d = Date.parse(c.agora) - Date.parse(g.em); return d >= 0 && d < AV_VERSAO_MS; };
+    const S = PropertiesService.getScriptProperties(), poe = function (v) { S.setProperties({ AVISO_VERSAO: JSON.stringify({ v: v, em: c.agora }) }, false); };
+    if (!f || !f.para.length) { if (c.cfg.doc && props.AVISO_VERSAO) avProp('AVISO_VERSAO', null); return; }
+    if (cedo(le(props.AVISO_VERSAO))) return;
+    let g = null;
+    try { c.trava.waitLock(AV_TRAVA_MS); } catch (x) { return; }
+    try {
+      g = le(S.getProperty('AVISO_VERSAO'));   // outra rodada pode ter consultado agora
+      if (cedo(g) || avParado()) return;
+      g.v = avCompara(g.v, g.v) === 0 ? g.v : '';
+      poe(g.v);
+    } finally { c.trava.releaseLock(); }
+    const v = avVersaoSite(props.AVISO_SITE.trim());
+    if (!v) { console.warn('A versão publicada do Linha não pôde ser lida. Tenta de novo em 1 h.'); return; }
+    if (!g.v) return poe(v);
+    if (avCompara(v, g.v) !== 1) return;
+    const gente = avGente(c);
+    if (gente.length && ['enviado', 'nada'].indexOf(avisoDespacha(c, avMsgs('versao', 'versao|' + v, { versao: v }, '', f.para, gente, [])).motivo) >= 0) poe(v);
+  } catch (x) { console.warn('A conferência da versão do Linha não terminou. Tenta de novo em 1 h.'); }
+}
 // logo depois da gravação, sem a trava e com espera curta; o que não sair agora sai na rodada
 function avisoJa(av) {
   if (Date.now() - av.inicio > AV_JA_MS) return;
@@ -1475,9 +1564,10 @@ function avisosRodada() {
     const c = { agora: new Date().toISOString(), raiz: raiz, trava: LockService.getScriptLock(), par: par, lidos: [] };
     let r = null;
     try {
-      const p = avPlano(c), L = p.msgs, planos = [avPlanoPrazo(c)].filter(Boolean);   // arquivo com problema no lembrete não segura os outros avisos
+      const p = avPlano(c), L = p.msgs, planos = [avPlanoPrazo(c), avPlanoAberto(c)].filter(Boolean);   // arquivo com problema no lembrete não segura os outros avisos
       r = L.length || planos.length || props.AVISO_FILA ? avisoDespacha(c, L, planos) : { motivo: p.motivo, enviados: 0 };
       avEstado(props, c, p.arquivo ? p : r);
+      avVersao(c, props);
     } finally { avLimpaDoDia(props, c); }
     return { motivo: r.motivo, enviados: r.enviados };
   } catch (err) {
