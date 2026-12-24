@@ -57,6 +57,7 @@ const aceita = (a, m) => { const R = novoDrive(), r = publica(R, a, m); assert.o
     ok('2 o pacote padrão passa pelo avisoConfig do receptor 8 e é gravado igual');
 
     // 3
+    assert.match(await ev('chkConcluido').innerText(), /desliga também o pedido de conferência/); assert.match(await f.locator('#avCel + p').innerText(), /^Mudou perfil, turno ou pessoa\? Envie o cadastro de novo aos celulares do ADM\.$/);
     await abre('chkConcluido'); await cxG('turnos', T[0]).check(); assert.match(await txt('chkConcluido'), /só [^(]*\(1 pessoa\)/); assert.match(await ev('chkConcluido').innerText(), /Recebem: Lia Líder\./);
     await cxG('perfis', 'LIDER').uncheck(); await cxG('perfis', 'SUP').uncheck(); assert.match(await txt('chkConcluido'), /2 pessoas/, 'só o turno marcado: todos dele'); await cxG('turnos', T[0]).uncheck();
     assert.match(await ev('chkConcluido').locator('.note.w').innerText(), /Ninguém vai receber/); if (CAP) { fs.mkdirSync(CAP, { recursive: true }); await ev('man').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(CAP, 'painel-1440-ninguem.png') }); }

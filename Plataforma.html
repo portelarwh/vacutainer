@@ -8911,16 +8911,19 @@ Object.assign(SimLinha,{
 });
 /* Avisos do celular (Task 4 do plano 2026-12-23-linha-avisos): o quê, quando e para quem. Grava em parametros.celular.avisos = {man:{on,antes,depois,antesMin,depoisMin},
    <evento>:{on,para:{perfis,turnos,pessoas}}}, só o que mudou; sem o campo valem os padrões (os de celular/avisos-regras e PARA, abaixo). Ao celular vai tudo resolvido, no
-   formato que o avisoConfig do receptor confere: um campo fora da regra faria o Drive recusar a configuração inteira. ras = o que foi mexido e ainda não foi salvo, por campo. */
-const AvCel={ras:{},dono:'',ab:'',
+   formato que o avisoConfig do receptor confere: um campo fora da regra faria o Drive recusar a configuração inteira. ras = o que foi mexido e ainda não foi salvo, por campo.
+   de = o evento como estava gravado quando a pessoa começou a mexer nele: se mudou até o Salvar, nada é gravado e o rascunho vai para outro[evento] = {ras,por,em}, para reaplicar. */
+const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',
  /* [evento, nome, onde vale]: app = já funciona com o Linha aberto; drive = depende do receptor 8; nada = ainda não sai */
  EV:[['man','Atendimentos do turno para finalizar','app'],['chkEnviado','Checklist enviado','drive'],['chkConcluido','Checklist concluído','drive'],['chkPrazo','Checklist não concluído no prazo','drive'],
   ['turnoFechado','Turno fechado','drive'],['aberto12h','Atendimento aberto há mais de 12 h','nada'],['versao','Versão nova do app','nada']],
  ONDE:{app:['ok','Já vale no app'],drive:['info','Precisa do receptor 8'],nada:['','Ainda não avisa']},
  FIXO:{man:'O próprio técnico',chkEnviado:'Quem foi escolhido no checklist',chkPrazo:'Quem está no checklist',aberto12h:'O próprio técnico'},
+ NOTA:{chkConcluido:'Desligar este aviso desliga também o pedido de conferência à liderança.'},
  PARA:{chkConcluido:{perfis:['LIDER','SUP']},chkPrazo:{perfis:['LIDER','SUP']},turnoFechado:{perfis:['LIDER','SUP']},aberto12h:{perfis:['LIDER']},versao:{}},
  regras(){return this._r=this._r||new Function(vacCodigo.celular('avisos-regras')+'\nreturn contratoAvisos()')()},
  salvo(D){return((D.parametros||{}).celular||{}).avisos||{}},
+ cru(D,k){return clone(this.salvo(D)[k]??null)},
  lista(p){const L=x=>[...new Set((Array.isArray(x)?x:[]).map(String))].sort();return{perfis:L(p?.perfis),turnos:L(p?.turnos),pessoas:L(p?.pessoas)}},
  minuto(v,padrao){const n=v==null||v===''?NaN:+v;return Number.isInteger(n)&amp;&amp;n>=5&amp;&amp;n<=120?n:padrao},
  /* o que está valendo para o evento; com ras, já com o que foi mexido na tela */
@@ -8965,13 +8968,26 @@ const AvCel={ras:{},dono:'',ab:'',
     +`<fieldset><legend>Mais estas pessoas</legend>${v.para.pessoas.map(c=>{const u=U.find(u=>String(u.codigo)===c),n=(u&amp;&amp;u.nome||c)+(u&amp;&amp;u.ativo!==false?'':' (inativa: não recebe)');return`<span class="av-p">${esc(n)}${dis?'':`<button type="button" class="b" data-avx="${esc(c)}" aria-label="Tirar ${esc(n)}">Tirar</button>`}</span>`}).join('')}
      ${dis?'':`<span class="av-add"><select id="avPes" aria-label="Pessoa para incluir"><option value="">Escolha a pessoa</option>${L.map(u=>`<option value="${esc(u.codigo)}">${esc((u.nome||u.codigo)+' · '+u.codigo)}</option>`).join('')}</select><button type="button" class="b" data-avadd>Incluir</button></span>`}</fieldset>`}
   const N=q.nomes,ate=12;return`<div class="av-det" id="avDet-${k}">${h}${N.length?`<p class="small">${this.FIXO[k]&amp;&amp;v.para?'Além do fixo, recebem':'Recebem'}: ${esc(this.junta(N.length>ate?[...N.slice(0,ate),'mais '+(N.length-ate)]:N))}.</p>`:''}${q.obs?`<p class="small muted">${esc(q.obs)}</p>`:''}${this.previa(k,v)}</div>`},
- miolo(){const D=Cad.D,pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled';if(this.dono!==String(uidAtual()||'')){this.dono=String(uidAtual()||'');this.ras={}}
+ /* outra pessoa gravou o mesmo aviso: a versão que está na tela é a dela; a minha espera aqui */
+ avisoOutro(D,k){const o=this.outro[k];if(!o)return'';const v=this.valor(D,k,o.ras),nomeEv=esc(this.EV.find(e=>e[0]===k)[1]);
+  return`<div class="note w" role="status" data-avoutro="${k}"><b>${o.por?`${esc(o.por)} mudou este aviso em ${esc(fmtDT(o.em))}.`:'Este aviso mudou no cadastro depois que você começou.'}</b> A tela mostra a versão que está gravada.<br>A sua, não gravada: ${v.on?'ligado':'desligado'} · ${esc(this.quem(D,k,v).txt)}.
+   <span class="row" style="margin-top:6px"><button type="button" class="b" data-avminha="${k}" aria-label="Aplicar a minha: ${nomeEv}">Aplicar a minha</button><button type="button" class="b" data-avdela="${k}" aria-label="Descartar a minha: ${nomeEv}">Descartar a minha</button></span></div>`},
+ limpa(){this.ras={};this.de={};this.outro={}},
+ /* antes de gravar: o que mudou por baixo sai do rascunho e vira aviso. true = pode gravar */
+ confere(){const D=Cad.D;let livre=true;for(const k in this.ras){const agora=this.cru(D,k);if(deq(agora,this.de[k]))continue;const ras=this.ras[k];delete this.ras[k];delete this.de[k];
+   if(deq(this.junto(agora,ras),agora))continue;   /* a outra pessoa já deixou como eu queria */
+   const a=(D.auditoria||[]).filter(a=>a.tipo==='parametros'&amp;&amp;a.campo==='celular'&amp;&amp;!deq(a.antes?.avisos?.[k]??null,a.depois?.avisos?.[k]??null)).pop(),certa=a&amp;&amp;deq(a.depois?.avisos?.[k]??null,agora);
+   this.outro[k]={ras,por:certa?String(a.por||''):'',em:certa?a.em:''};this.ab=k;livre=false}
+  return livre},
+ /* o evento gravado com o que foi mexido; o que não é da tela fica como está, também dentro de para */
+ junto(cru,ras){const n={...cru,...ras};if(ras.para)n.para={...(cru&amp;&amp;cru.para&amp;&amp;typeof cru.para==='object'&amp;&amp;!Array.isArray(cru.para)?cru.para:{}),...ras.para};for(const c of['antesMin','depoisMin'])if(c in ras){if(ras[c]==='')delete n[c];else n[c]=+ras[c]}return n},
+ miolo(){const D=Cad.D,pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled';if(this.dono!==String(uidAtual()||'')){this.dono=String(uidAtual()||'');this.limpa()}
   const mexeu=pe&amp;&amp;Object.keys(this.ras).length>0;
   return this.EV.map(([k,nome,onde])=>{const v=this.valor(D,k,pe?this.ras[k]:null),q=this.quem(D,k,v),ab=this.ab===k,[cor,sel]=this.ONDE[onde],muda=pe&amp;&amp;(k==='man'||v.para);
     return`<div class="av-ev${v.on?'':' off'}" data-ev="${k}"><label class="av-on"><input type="checkbox" data-avon="${k}"${v.on?' checked':''}${dis}> <span>${esc(nome)}</span></label><button type="button" class="b" data-avab="${k}" aria-expanded="${ab}"${ab?` aria-controls="avDet-${k}"`:''} aria-label="${ab?'Fechar':muda?'Mudar':'Ver'}: ${esc(nome)}">${ab?'Fechar':muda?'Mudar':'Ver'}</button>
-     <div class="av-q"><span class="pill ${cor}">${sel}</span> <span>${esc(q.txt)}</span></div>${v.on&amp;&amp;q.alerta?`<div class="note w" role="status">${esc(q.alerta)}</div>`:''}${ab?this.detalhe(D,k,v,q,dis):''}</div>`}).join('')
+     <div class="av-q"><span class="pill ${cor}">${sel}</span> <span>${esc(q.txt)}</span></div>${this.NOTA[k]?`<div class="av-nota small muted">${esc(this.NOTA[k])}</div>`:''}${pe?this.avisoOutro(D,k):''}${v.on&amp;&amp;q.alerta?`<div class="note w" role="status">${esc(q.alerta)}</div>`:''}${ab?this.detalhe(D,k,v,q,dis):''}</div>`}).join('')
    +`<div class="row" style="margin-top:12px">${pe?`<button type="button" class="b pri" id="mmAvOk">Salvar avisos do celular</button>${mexeu?'<button type="button" class="b" data-avdesc>Descartar</button><span class="small" id="avMexeu">Mudança ainda não salva.</span>':''}`:'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mmAvOkMsg"></span></div>`},
- cartao(){return`<style>#avCel{max-width:860px}#avCel .av-ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#avCel .av-ev>.av-q,#avCel .av-ev>.note,#avCel .av-det{grid-column:1/-1;margin:0}
+ cartao(){return`<style>#avCel{max-width:860px}#avCel .av-ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#avCel .av-ev>.av-q,#avCel .av-ev>.av-nota,#avCel .av-ev>.note,#avCel .av-det{grid-column:1/-1;margin:0}
   #avCel label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin:0;font-size:14px;color:var(--ink)}#avCel .av-on{font-weight:600}#avCel input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}#avCel .off .av-q{color:var(--muted)}
   #avCel .av-q{font-size:13.5px;overflow-wrap:anywhere}#avCel .b,#avCel select,#avCel .av-min input{min-height:44px}#avCel .b{justify-content:center}#avCel .av-ev>.b{min-width:80px}#avCel .av-det{display:grid;gap:10px;padding:8px 0 4px}
   #avCel fieldset{border:1px solid var(--line);border-radius:8px;padding:2px 12px 6px;margin:0;min-width:0;display:flex;flex-wrap:wrap;gap:0 18px;align-items:center}#avCel fieldset p{margin:0 0 6px;flex-basis:100%}#avCel legend{font-size:13px;color:var(--muted);padding:0 4px}
@@ -8979,12 +8995,12 @@ const AvCel={ras:{},dono:'',ab:'',
   #avCel .av-pre{display:grid;gap:6px;justify-items:start}#avCel .av-msg{display:grid;gap:2px;max-width:340px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13.5px}</style>
   <h4 style="margin:18px 0 6px">Avisos do celular ${ib('Avisos do celular','Escolha o que avisa e quem recebe. Quem fez a ação não recebe o próprio aviso. Com o lembrete dos atendimentos desligado, a Manutenção mostra só um botão discreto, sem hora, que abre a lista Falta fechar. Depois de salvar, envie o cadastro aos celulares (QR), inclusive ao do ADM, ou gere o Linha.html de novo.')}</h4>
   <div class="note"><b>Já vale dentro do app:</b> o lembrete dos atendimentos do turno, com o Linha aberto.<br><b>Com o app fechado e nos avisos de checklist e de turno:</b> só com o receptor 8 no Drive e "Ativar avisos" em cada celular. Até lá, a escolha fica guardada e nada é enviado.</div>
-  <div id="avCel">${this.miolo()}</div><p class="small muted">Horários pelo fuso deste computador: ${esc(this.fuso())}.</p>`},
+  <div id="avCel">${this.miolo()}</div><p class="small"><b>Mudou perfil, turno ou pessoa?</b> Envie o cadastro de novo aos celulares do ADM.</p><p class="small muted">Horários pelo fuso deste computador: ${esc(this.fuso())}.</p>`},
  /* redesenha só o painel e devolve o foco: o resto da página pode ter campo pela metade */
  pinta(){const el=$('#avCel');if(!el)return;const a=document.activeElement,s=a&amp;&amp;el.contains(a)?a.id?'#'+a.id:['avon','avab','avg','avadd'].filter(x=>a.dataset[x]!=null).map(x=>`[data-${x}="${a.dataset[x]}"]`+(x==='avg'?`[value="${CSS.escape(a.value)}"]`:''))[0]:'';
   el.innerHTML=this.miolo();if(s){const x=el.querySelector(s);if(x)x.focus({preventScroll:true})}},
  /* guarda o que foi mexido; voltar ao que já vale tira do rascunho */
- mexe(k,c,v){const D=Cad.D,r={...this.ras[k]},igual=/Min$/.test(c)?String(this.salvo(D)[k]?.[c]??'')===v:deq(this.valor(D,k)[c],v);if(igual)delete r[c];else r[c]=v;if(Object.keys(r).length)this.ras[k]=r;else delete this.ras[k]},
+ mexe(k,c,v){const D=Cad.D;if(!this.ras[k])this.de[k]=this.cru(D,k);const r={...this.ras[k]},igual=/Min$/.test(c)?String(this.salvo(D)[k]?.[c]??'')===v:deq(this.valor(D,k)[c],v);if(igual)delete r[c];else r[c]=v;if(Object.keys(r).length)this.ras[k]=r;else{delete this.ras[k];delete this.de[k]}},
  para(f){const k=this.ab,p=this.valor(Cad.D,k,this.ras[k]).para;f(p);this.mexe(k,'para',this.lista(p));this.pinta()},
  ligar(){const el=$('#avCel');if(!el)return;
   el.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.avon)this.mexe(d.avon,'on',x.checked);else if(d.avh)this.mexe('man',d.avh,x.checked);else if(d.avg)return this.para(p=>{p[d.avg]=x.checked?[...p[d.avg],x.value]:p[d.avg].filter(c=>c!==x.value)});else return;this.pinta()});
@@ -8992,15 +9008,20 @@ const AvCel={ras:{},dono:'',ab:'',
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
    if(b.id==='mmAvOk')return this.salvar();
    if(d.avab){this.ab=this.ab===d.avab?'':d.avab;return this.pinta()}
-   if(d.avdesc!=null){this.ras={};return this.pinta()}
+   if(d.avdesc!=null){this.ras={};this.de={};return this.pinta()}
+   if(d.avminha||d.avdela){const k=d.avminha||d.avdela,o=this.outro[k];delete this.outro[k];if(d.avminha&amp;&amp;o){this.de[k]=this.cru(Cad.D,k);this.ras[k]={...o.ras,...this.ras[k]};this.ab=k}this.pinta();const f=$(`#avCel [data-avab="${k}"]`);if(f)f.focus({preventScroll:true});return}
    if(d.avx)return this.para(p=>{p.pessoas=p.pessoas.filter(c=>c!==d.avx)});
    if(d.avadd!=null){const c=$('#avPes').value;if(c)this.para(p=>p.pessoas.push(c))}})},
- salvar(){if(!Cad.podeEditarAssunto('sistema'))return;const m=this.ras.man||{};
+ async salvar(){if(!Cad.podeEditarAssunto('sistema'))return;const m=this.ras.man||{};
   for(const c of['antesMin','depoisMin'])if(m[c]!=null&amp;&amp;m[c]!==''&amp;&amp;!(/^\d{1,3}$/.test(m[c])&amp;&amp;this.minuto(m[c],0))){this.ab='man';this.pinta();return parAviso('mmAvOk',(c==='antesMin'?'Antes':'Depois')+' do fim do turno: use um número inteiro de 5 a 120 (min), ou deixe vazio.',true)}
   if(!Object.keys(this.ras).length)return parAviso('mmAvOk','Nada mudou.');
-  const P=Cad.D.parametros||{},an=P.celular?clone(P.celular):null,av={...((an||{}).avisos||{})},ras=this.ras;
-  for(const k in ras){const n={...av[k],...ras[k]};for(const c of['antesMin','depoisMin'])if(c in ras[k]){if(ras[k][c]==='')delete n[c];else n[c]=+ras[k][c]}av[k]=n}
-  this.ras={};const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),avisos:av}}},motivo:null});if(r===false)this.ras=ras;
+  /* a pasta pode ter mudado desde a última leitura: lê de novo, para juntar com o que outra pessoa gravou em vez de abrir conflito do bloco inteiro */
+  await Cad.ler();if(!$('#avCel')||!Cad.podeEditarAssunto('sistema'))return;
+  if(!this.confere()){this.pinta();return parAviso('mmAvOk','Nada foi gravado: outra pessoa mudou o mesmo aviso. Veja acima.',true)}
+  if(!Object.keys(this.ras).length){this.pinta();return parAviso('mmAvOk','Nada mudou.')}
+  const P=Cad.D.parametros||{},an=P.celular?clone(P.celular):null,av={...((an||{}).avisos||{})},{ras,de}=this;
+  for(const k in ras)av[k]=this.junto(av[k],ras[k]);
+  this.ras={};this.de={};const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),avisos:av}}},motivo:null});if(r===false)Object.assign(this,{ras,de});
   this.pinta();Cad.confirmar(r,'Avisos do celular salvos. Envie o cadastro aos celulares (QR) ou gere o Linha.html de novo.',{par:'mmAvOk'})}};
 function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&amp;&amp;c.cats.length;
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
@@ -73160,14 +73181,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "a2a1435a00d370e7703b11c01492decefeb523e5eabdd577f8a741c914c4e560",
-      "bytes": 1829519
+      "sha256": "25ef5c3283b0c29471d8f7b5193ce05955e5f14b4f7a4a00e1d8b49e84f11ffc",
+      "bytes": 1832795
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fed9a15689dccc4645ab66d62cbaa24de0ec483d74aba9b3d0c35873de67e258",
+  "enginesSha256": "e48c3c83678a8674fa1d1d828f694b79329396788f3443e19cbd01726e0b9411",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
