@@ -116,6 +116,7 @@ const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = r
       await espera(() => A.f.evaluate(() => !WF.Q.length)); const av = await avs(A), d = await ler(), st = await A.f.evaluate(() => __st()), b = await banda(A);
       assert.ok(!textos(d).includes('filho') && !textos(d).includes('pai'), JSON.stringify(textos(d).slice(-3))); assert.doesNotMatch(av, /outra estação excluiu/);
       assert.equal(st.nao.length, 1, JSON.stringify(st)); assert.match(st.nao[0], /depende de uma alteração que foi descartada/); assert.ok(b.bt.includes('n0:baixar'), JSON.stringify(b));
+      await A.f.evaluate(() => { __dl.length = 0; });   /* o arquivo chega depois do clique: não vale o de um caso anterior */
       await clica(A, 'n0', 'baixar'); const dl = await espera(() => A.f.evaluate(() => __dl.at(-1))); assert.equal(dl.o.a ? dl.o.a.v.texto : JSON.stringify(dl.o).includes('filho') && 'filho', 'filho');
       await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
     });
