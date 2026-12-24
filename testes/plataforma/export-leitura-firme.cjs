@@ -3,6 +3,9 @@
 // "não está na pasta". Uma falha que continua mantém o dado anterior, com o aviso de leitura, nunca vazio nem zero; uma leitura antiga que
 // termina depois da nova não apaga o que esta leu; ausência de verdade segue como antes. Um teste para todas as páginas, com a recusa
 // simulada só no quadro da página. Pasta fictícia (OPFS), dados fictícios. Uso: node export-leitura-firme.cjs [linha|equip|perdas|...]
+// r2 (juiz, 24/12/2026): o aviso da leitura anterior é lido como a pessoa vê: a faixa comum visível na página (com o arquivo e a hora), o PDF e,
+// na Administração, o relatório; o que sai do módulo (exports.resumo, pacotes do celular) não leva a leitura anterior. Arquivo com 0 byte é
+// falha de leitura. No Waste, ações abertas por ordem sem Iniciativas lida agora saem null.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const ficha = id => [`['pasta','cache'].includes((vacFicha._S.dados.${id}||{}).estado)`, `(d=>d.estado==='pasta'?'':(d.motivo||d.estado||''))(vacFicha._S.dados.${id}||{})`];
 const adm = id => [`!!(MOD.data.${id}&&!MOD.data.${id}.erro&&MOD.data.${id}.kpis)`, `(MOD.data.${id}||{}).erro||(MOD.data.${id}||{}).aviso||''`];
@@ -20,7 +23,7 @@ const M = {
       'fifo-base.json': ['!!(Sqdcp.fontes.gel&&Sqdcp.fontes.gel.ex)', '(Sqdcp.fontes.gel||{}).erro||(Sqdcp.fontes.gel||{}).aviso||""'], 'iniciativas-base.json': ['!!(Sqdcp.fontes.inic&&Sqdcp.fontes.inic.ex)', '(Sqdcp.fontes.inic||{}).erro||(Sqdcp.fontes.inic||{}).aviso||""'] } },
   portal: { titulo: 'Módulo Administração', pronto: "Store.mode==='pasta'&&MOD.data.oee&&MOD.data.oee.kpis", ler: '(async()=>{while(MOD.busy)await new Promise(r=>setTimeout(r,20));await readModules(true)})()', ausente: /Não encontrei/, semVelha: true,
     fontes: { 'oee-vacutainer-base.json': adm('oee'), 'perdas-base.json': adm('perdas'), 'fifo-base.json': adm('gel'), 'paradas-base.json': adm('paradas'), 'equipamentos-base.json': adm('equip'), 'iniciativas-base.json': adm('inic'), 'linha360-base.json': adm('linha'), 'ordens-base.json': ['!!MOD.ordensEx', 'MOD.ordensErr||""'] } },
-  gel: { titulo: 'Módulo Gestão de Gel', pronto: "S.mode==='file'&&FS.on&&!FS.busy", ler: 'vacFicha.carregar(true)', ausente: null, semVelha: true,
+  gel: { titulo: 'Módulo Gestão de Gel', pronto: "S.mode==='file'&&FS.on&&!FS.busy", ler: 'vacFicha.carregar(true).then(()=>vacFicha.FONTES.forEach(x=>vacFicha.dados(x.id)))', ausente: null, semVelha: true,
     fontes: { 'oee-vacutainer-base.json': ficha('oee'), 'ordens-base.json': ficha('ordens'), 'perdas-base.json': ficha('perdas'), 'paradas-base.json': ficha('paradas'), 'iniciativas-base.json': ficha('inic'), 'portal-base.json': ficha('portal') } },
 };
 const so = process.argv[2], falhas = [];
@@ -37,6 +40,19 @@ const so = process.argv[2], falhas = [];
         D.getFileHandle = function (n, o) { return (!(o && o.create) && nega(n, 'nome')) || gh.call(this, n, o); }; Blob.prototype.text = function () { return (this instanceof File && nega(this.name, 'texto')) || tx.call(this); }; });
       const F = Object.entries(m.fontes), estado = `({${F.map(([arq, [t, e]], i) => `'${arq}':{tem:!!(${t}),erro:String((${e})||'')}`).join(',')}})`;
       const le = R => f.evaluate(async ([R, ler, estado]) => { window.__R = R; try { await eval(ler); } finally { window.__R = {}; } return { e: eval(estado), sobrou: Object.values(R).reduce((s, r) => s + r.n, 0) }; }, [R, m.ler, estado]);
+      // o que a pessoa vê: a faixa comum (visível, dentro da plataforma), o PDF, o relatório e o pacote da Administração
+      const tela = () => f.evaluate(async () => { const el = document.getElementById('vacLeituraAnterior'); let pdf = '';
+        try { if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'jspdf.umd.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); vacPdf.instalar(); pdf = new window.jspdf.jsPDF().output(); } catch (e) { pdf = 'sem PDF: ' + e; }
+        return { visivel: !!el && el.checkVisibility() && el.getBoundingClientRect().height > 0, texto: el ? el.innerText : '', pdf: ((/\((Leitura anterior(?:\\.|[^)\\])*)\)/.exec(pdf) || [, pdf.startsWith('sem PDF') ? pdf : ''])[1]).replace(/\\(.)/g, '$1') }; });   // o PDF escapa ( ) dentro do texto
+      const avisoVisivel = async (arq, msg) => { const t = await tela(); assert.ok(t.visivel, msg + ': faixa da leitura anterior não está visível: ' + JSON.stringify(t));
+        assert.match(t.texto, /Leitura anterior/); assert.ok(t.texto.includes(arq), msg + ': a faixa não diz o arquivo: ' + t.texto); assert.match(t.texto, /leitura das \d\d:\d\d de \d\d\/\d\d/, msg + ': sem a hora: ' + t.texto);
+        assert.ok(t.pdf.includes('Leitura anterior') && t.pdf.includes(arq.slice(0, 12)), msg + ': o PDF não leva o aviso: ' + t.pdf.slice(0, 200)); };
+      const semAviso = async msg => { const t = await tela(); assert.ok(!t.visivel && !t.texto, msg + ': a faixa ficou depois da leitura boa: ' + t.texto); assert.equal(t.pdf, '', msg + ': o PDF ainda leva o aviso'); };
+      const KADM = { 'oee-vacutainer-base.json': 'oee', 'perdas-base.json': 'perdas', 'fifo-base.json': 'gel', 'paradas-base.json': 'paradas', 'equipamentos-base.json': 'equip', 'iniciativas-base.json': 'inic', 'linha360-base.json': 'linha' };
+      const admSai = arq => f.evaluate(async ([arq, k]) => { await Report.open(relDoc()); const rel = (document.querySelector('#coreModal .rep') || {}).innerText || ''; Modal.close();
+        const tira = o => JSON.stringify(o, (n, v) => n === 'id' || n === 'geradoEm' ? undefined : v), pac = () => { try { return tira([APP.pacoteGestao(), APP.pacoteDia()]); } catch (e) { return 'erro: ' + e.message; } };
+        const agora = pac(); let semEle = agora; if (k) { const x = MOD.data[k]; MOD.data[k] = { sys: x.sys, erro: 'sem dado' }; semEle = pac(); MOD.data[k] = x; }
+        return { rel, resumo: k ? PAGE.exports(Store.B).resumo[k] : null, agora, semEle }; }, [arq, KADM[arq] || '']);
       const cheio = (r, msg) => { for (const [arq] of F) assert.deepEqual(r.e[arq], { tem: true, erro: '' }, msg + ' · ' + arq); };
       const caso = async (nome, fn) => { try { await fn(); console.log('ok ' + id + ': ' + nome); } catch (e) { falhas.push(id + ': ' + nome + ': ' + e.message.slice(0, 400)); console.log('VERMELHO ' + id + ': ' + nome + ': ' + e.message.slice(0, 400)); } };
       cheio(await le({}), 'ponto de partida');
@@ -46,11 +62,27 @@ const so = process.argv[2], falhas = [];
         await caso(`${arq}: conteúdo que continua sem abrir mantém o dado anterior, com aviso de leitura`, async () => {
           const r = await le({ [arq]: { onde: 'texto', erro: 'NotReadableError', n: 1e6 } }); assert.equal(r.e[arq].tem, true, 'o dado anterior sumiu: ' + JSON.stringify(r.e[arq]));
           assert.match(r.e[arq].erro, /não consegui ler/i, 'sem aviso de leitura: ' + JSON.stringify(r.e[arq])); assert.doesNotMatch(r.e[arq].erro, /não está na pasta|Não encontrei|não encontrada|Ainda não há/i, 'erro de leitura dito como ausência');
-          cheio(await le({}), 'a leitura seguinte não limpou o aviso'); });
+          await avisoVisivel(arq, 'falha contínua');
+          if (id === 'portal') { const a = await admSai(arq); assert.ok(a.rel.includes('Leitura anterior') && a.rel.includes(arq), 'o relatório da Administração não leva o aviso: ' + a.rel.slice(0, 300));
+            assert.equal(a.resumo, null, 'exports.resumo leva a leitura anterior'); assert.equal(a.agora, a.semEle, 'o pacote do celular leva a leitura anterior'); }
+          cheio(await le({}), 'a leitura seguinte não limpou o aviso'); await semAviso('leitura boa de novo'); });
+        await caso(`${arq}: arquivo com 0 byte é falha de leitura (mantém o anterior, com o aviso), nunca ausência nem zero`, async () => {
+          const orig = await p.evaluate(async n => { const h = await window.fixtureDir.getFileHandle(n), t = await (await h.getFile()).text(), w = await h.createWritable(); await w.write(''); await w.close(); return t; }, arq);
+          try { const r = await le({}); assert.equal(r.e[arq].tem, true, '0 byte apagou o dado: ' + JSON.stringify(r.e[arq])); assert.match(r.e[arq].erro, /não consegui ler/i, '0 byte sem aviso: ' + JSON.stringify(r.e[arq]));
+            await avisoVisivel(arq, '0 byte'); }
+          finally { await p.evaluate(async ([n, t]) => { const w = await (await window.fixtureDir.getFileHandle(n)).createWritable(); await w.write(t); await w.close(); }, [arq, orig]); }
+          cheio(await le({}), 'depois de voltar o conteúdo'); await semAviso('conteúdo de volta'); });
         if (!m.semVelha) await caso(`${arq}: leitura antiga que falha depois da nova não apaga o que foi lido`, async () => {
           const r = await f.evaluate(async ([arq, ler, estado]) => { window.__R = { [arq]: { onde: 'texto', erro: 'NotAllowedError', n: 1, ms: 500 } }; const velha = eval(ler); await new Promise(r => setTimeout(r, 60)); await eval(ler); await velha.catch(() => {}); window.__R = {}; return eval(estado)[arq]; }, [arq, m.ler, estado]);
           assert.deepEqual(r, { tem: true, erro: '' }); });
       }
+      if (id === 'perdas') await caso('ações abertas por ordem: sem Iniciativas lida agora, null; com ela, a contagem', async () => {
+        const ac = R => f.evaluate(async R => { window.__R = R; try { await vacFicha.carregar(true); WAc.lidoEm = 0; await WAc.ler(); } finally { window.__R = {}; } const v = buildExports().porOrdem.map(o => o.acoesAbertas); return { n: v.length, nulos: v.filter(x => x === null).length, nums: v.filter(x => typeof x === 'number').length }; }, R);
+        const bom = await ac({}); assert.ok(bom.n > 0 && bom.nums === bom.n, 'leitura boa: ' + JSON.stringify(bom));
+        const ruim = await ac({ 'iniciativas-base.json': { onde: 'texto', erro: 'NotReadableError', n: 1e6 } }); assert.equal(ruim.nulos, ruim.n, 'Iniciativas sem leitura agora: ' + JSON.stringify(ruim));
+        await avisoVisivel('iniciativas-base.json', 'Iniciativas pela ficha');
+        const antes = await f.evaluate(() => { WAc.lidoEm = 0; return buildExports().porOrdem.filter(o => o.acoesAbertas !== null).length; }); assert.equal(antes, 0, 'antes de ler Iniciativas');
+        const volta = await ac({}); assert.equal(volta.nums, volta.n, 'de volta: ' + JSON.stringify(volta)); await semAviso('Iniciativas de volta'); });
       await caso('ausência de verdade continua dita como ausência, sem dado', async () => {
         await p.evaluate(async L => { for (const n of L) await window.fixtureDir.removeEntry(n); }, F.map(x => x[0])); const r = await le({});
         for (const [arq] of F) { assert.equal(r.e[arq].tem, false, arq + ' ausente ainda mostra dado'); if (m.ausente) assert.match(r.e[arq].erro, m.ausente, arq); } });
