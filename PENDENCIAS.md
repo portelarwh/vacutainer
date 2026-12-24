@@ -447,6 +447,7 @@ Encerrados por decisão do responsável em 21/11/2026: TL-02 (as duas regras da 
 ## Manutenção condicionada a evidência
 
 - **PERF-01 — A fazer quando medido:** índice de comentários/ações do Waste se o painel ultrapassar 300 ms ou 2 mil comentários. Fixar referência antes de refatorar funções grandes ou o parser Meta FY27 duplicado.
+- **AVISO-12H-ROTA — A avaliar:** no aviso de atendimento aberto há mais de 12 h, quem está na lista e também tem atendimento próprio aberto recebe a rota da Manutenção. Se o perfil dessa pessoa tem Indicadores e não tem Manutenção, o celular mostra só o aviso geral, sem som. Tratar se acontecer no piloto.
 - **GEL-01 — Parcial:** locais de estoque continuam no Gel. Scrap “Dia (sem turno)” não tem equivalente na Produção; não converter automaticamente.
 - **REL-03 — A avaliar:** unificar geradores somente com prova de equivalência de números, filtros e conteúdo. Não é pré-requisito para melhorar a aparência dos relatórios existentes.
 

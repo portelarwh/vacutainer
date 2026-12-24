@@ -67568,7 +67568,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* ---- pessoas: sempre pelo ID; o nome é o do cadastro agora ---- */
  const pessoa=id=>P.gente().find(g=>g.id===id),homonimo=g=>P.gente().filter(x=>P.sa(x.n)===P.sa(g.n)).length>1,nomeP=id=>{const g=pessoa(id);return g?g.n+(homonimo(g)?' (ID '+g.id+')':''):'ID '+id};
  const gente=()=>P.gente().map(g=>({id:g.id,t:g.t,p:g.p,enviar:((P.base().perfis.find(x=>x.c===g.p)||{}).celular||{}).enviar===true})),nomes=L=>L.map(nomeP).join(', ');
- const itemP=(g,on,m)=>`<label class="tn-p"><input type="checkbox" data-m="${m}" data-id="${esc(g.id)}" id="tnP-${m}-${esc(g.id)}"${on?' checked':''}><span><b>${esc(g.n)}</b> <small>${esc([P.nPerfil(g),homonimo(g)?'ID '+g.id:''].filter(Boolean).join(' · '))}</small></span></label>`;
+ const itemP=(g,on,m)=>`<label class="tn-p"><input type="checkbox" data-m="${m}" data-id="${esc(g.id)}" id="tnP-${m}-${esc(g.id)}"${on?' checked':''}><span><b>${esc(g.n)}</b> <small>${esc([P.nPerfil(g),homonimo(g)?'ID '+g.id:'',semChk([g.id]).length?'sem Checklist no celular':''].filter(Boolean).join(' · '))}</small></span></label>`;
  const acharP=q=>{const Q=P.sa(q).split(/\s+/).filter(Boolean);return P.gente().filter(g=>Q.every(p=>P.sa(g.n+' '+g.id).includes(p)))};
 
  /* ---- catálogo oficial ---- */
@@ -68476,7 +68476,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
 .cm{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}
 .cmt{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#060A3D;border-bottom:3px solid #FF6E00}
 .cmt b{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cmb{flex:none;width:48px;height:48px;padding:0;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:22px;font-weight:800;line-height:1;cursor:pointer}.cmb:disabled{opacity:.35;cursor:default}
+.cmb{flex:none;width:48px;height:48px;padding:0;border:2px solid #fff;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:22px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation}.cmb:disabled{opacity:.35;cursor:default}
 .cmf{flex:none;margin:0;padding:8px 12px;background:#f1ecf7;color:#060A3D;font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .cmv{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;background:#1b1e24;user-select:none;-webkit-user-select:none}
 .cmc{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff}.cmc img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
@@ -68665,9 +68665,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   const enquadra=p=>{const q=cadEnquadra(p,S.k,MAPA.pontos,ARV);foca(q.x,q.y,q.z)};
   const passo=m=>{const c=centro(),k=m>0?Math.min(ZMAX,+(S.k+(S.k>=2?.5:.25)).toFixed(2)):Math.max(1,+(S.k-(S.k>2?.5:.25)).toFixed(2));foca(c.x,c.y,k)};
   /* o toque sem clique (logo depois de um deslize rápido) vale 300 ms depois; o clique, quando vem, vale na hora e cancela a espera */
-  const barrado=e=>{const a=window.VAC_AVISO;return!!a&amp;&amp;a.ult.v>=e.timeStamp};
+  const barrado=t=>{const a=window.VAC_AVISO;return!!a&amp;&amp;a.ult.v>=t};
   for(const[b,m]of[[mais,1],[menos,-1]]){let w=0,f=null;b.onclick=()=>{clearTimeout(w);f=null;passo(m)};
-   b.onpointerup=e=>{if(e.pointerType==='mouse'||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return;clearTimeout(w);if(f)f();f=()=>{f=null;if(b.isConnected&amp;&amp;!b.disabled&amp;&amp;!barrado(e))passo(m)};w=setTimeout(()=>f&amp;&amp;f(),300)}}
+   b.onpointerup=e=>{if(e.pointerType==='mouse'||!b.contains(document.elementFromPoint(e.clientX,e.clientY)))return;const t=e.timeStamp;clearTimeout(w);if(f)f();f=()=>{f=null;if(b.isConnected&amp;&amp;!b.disabled&amp;&amp;!barrado(t))passo(m)};w=setTimeout(()=>f&amp;&amp;f(),300)}}
   const pino=p=>{if(!MV)return;const h=hashMapa(foco,p.id);if(MV.pt!=null)location.replace(h);else location.hash=h};
   /* toque: o pino mais perto em até 23 px (o alvo do pino) abre a folha; senão o contorno de cima que contém o ponto enquadra */
   const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;let pt=null,m=23.5;
@@ -68682,7 +68682,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(T.size>=2&amp;&amp;g.d0){const[a,b]=[...T.values()],r=V.getBoundingClientRect(),dd=Math.hypot(a.x-b.x,a.y-b.y)||1,k=Math.max(1,Math.min(ZMAX,g.k0*dd/g.d0));S.k=k;S.tx=(a.x+b.x)/2-r.left-g.wx*k;S.ty=(a.y+b.y)/2-r.top-g.wy*k;g.moved=true;aplica();return}
    if(T.size===1&amp;&amp;!g.multi){const dx=q.x-q.x0,dy=q.y-q.y0;if(g.moved||Math.hypot(dx,dy)>8){g.moved=true;S.tx=g.tx+dx;S.ty=g.ty+dy;aplica()}}};
   const solta=e=>{const q=T.get(e.pointerId);if(!q)return;T.delete(e.pointerId);
-   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800){const x=e.clientX,y=e.clientY;solto=()=>{solto=null;clearTimeout(tS);toque(x,y)};tS=setTimeout(()=>{if(solto&amp;&amp;V.isConnected&amp;&amp;!barrado(e))solto();solto=null},300)}
+   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800){const x=e.clientX,y=e.clientY,t=e.timeStamp;solto=()=>{solto=null;clearTimeout(tS);toque(x,y)};tS=setTimeout(()=>{if(solto&amp;&amp;V.isConnected&amp;&amp;!barrado(t))solto();solto=null},300)}
    if(T.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
   /* a folha abre no clique, não ao levantar o dedo: aberta antes, o clique do mesmo toque caía num equipamento dela. O toque logo depois de um deslize
      rápido e o de quem segura o dedo podem não gerar clique: aí vale 300 ms depois, a não ser que a trava do toque vizinho (VAC_AVISO) tenha segurado o clique */
