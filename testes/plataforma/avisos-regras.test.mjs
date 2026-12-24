@@ -180,3 +180,13 @@ test('texto: ausente, zero, ilegível e evento desconhecido nunca mostram 0, und
   assert.deepEqual(R.texto('chkConcluido', null).corpo, 'Abra o Linha para ver.');
   assert.deepEqual(R.texto('outro', {}), { titulo: 'Linha', corpo: 'Há novidade no Linha.' });
 });
+
+test('texto do atendimento aberto há mais de 12 h e da versão nova; sem número, texto geral', () => {
+  const C = (ev, d) => R.texto(ev, d).corpo, A = d => C('aberto12h', d);
+  assert.equal(R.texto('aberto12h', {}).titulo, 'Atendimento aberto'); assert.equal(R.texto('versao', {}).titulo, 'Versão nova do Linha');
+  assert.equal(A({ abertos: 1, seus: 1 }), 'Você tem 1 atendimento aberto há mais de 12 h.'); assert.equal(A({ abertos: 3, seus: 3 }), 'Você tem 3 atendimentos abertos há mais de 12 h.');
+  assert.equal(A({ abertos: 3, seus: 1 }), '3 atendimentos abertos há mais de 12 h, 1 seu.'); assert.equal(A({ abertos: 5, seus: 2 }), '5 atendimentos abertos há mais de 12 h, 2 seus.');
+  assert.equal(A({ abertos: 1 }), '1 atendimento aberto há mais de 12 h na equipe.'); assert.equal(A({ abertos: 4 }), '4 atendimentos abertos há mais de 12 h na equipe.');
+  for (const d of [null, {}, { abertos: 0 }, { abertos: '3' }, { seus: 2 }]) assert.equal(A(d), 'Há atendimento aberto há mais de 12 h.', JSON.stringify(d));
+  assert.equal(C('versao', { versao: '3.2.218' }), 'Versão 3.2.218 publicada. Abra o app e toque em Atualizar agora.'); assert.equal(C('versao', null), 'Abra o app e toque em Atualizar agora.');
+});

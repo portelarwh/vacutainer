@@ -2075,6 +2075,11 @@ function contratoAvisos() {
     if (ev === 'chkConcluido') return { titulo: SITUACAO[txt(x.sit)] || 'Checklist do turno', corpo: dito ? dito + '.' : veja };
     if (ev === 'chkPrazo') return { titulo: 'Checklist com prazo vencido', corpo: [dito, txt(x.sit) === 'aguardando-conferencia' ? 'Falta conferir' : '', hora(x.prazo) && 'Prazo era ' + hora(x.prazo)].filter(Boolean).map(t => t + '.').join(' ') || veja };
     if (ev === 'turnoFechado') return { titulo: 'Turno fechado', corpo: turno ? 'Operação: ' + turno + (ddmm(x.dia) ? ' de ' + ddmm(x.dia) : '') + '.' : veja };
+    if (ev === 'aberto12h') {
+      const q = v => typeof v === 'number' && v > 0 ? v : 0, n = q(x.abertos), s = q(x.seus), fim = n === 1 ? ' atendimento aberto há mais de 12 h' : ' atendimentos abertos há mais de 12 h';
+      return { titulo: 'Atendimento aberto', corpo: !n ? 'Há atendimento aberto há mais de 12 h.' : s >= n ? 'Você tem ' + n + fim + '.' : n + fim + (s ? ', ' + s + (s === 1 ? ' seu' : ' seus') : ' na equipe') + '.' };
+    }
+    if (ev === 'versao') return { titulo: 'Versão nova do Linha', corpo: (txt(x.versao) ? 'Versão ' + txt(x.versao) + ' publicada. ' : '') + 'Abra o app e toque em Atualizar agora.' };
     return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
   }
   return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };

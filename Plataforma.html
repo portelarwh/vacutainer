@@ -65857,7 +65857,7 @@ let AV_R=null;
 function vFalta(){const r=avR();if(!r)return vInicio();AV_R=r;const X=new Map(r.itens.map(x=>[x.k+x.id,x])),de=id=>X.get('mm'+id)||X.get('rt'+id),
   H=AVG.map(([g,t])=>{const L=(r.grupos[g]||[]).map(id=>g==='rotina'||g==='semIdRt'?X.get('rt'+id):de(id)).filter(Boolean).map(x=>avItem(x,g)).join('');return L?`<section class="card" data-avg="${g}"><h2>${t}</h2>${L}</section>`:''}).join('');
  return topo('Falta fechar',r.janela&amp;&amp;!r.semHora?'Turno '+(r.fase==='depois'||r.agora>=r.janela.fim?'terminou ':'termina ')+avQuando(r):'','<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main id="avLista">${r.janela&amp;&amp;!r.semHora?'':`<p class="small muted">${r.semHora?'Hoje não há jornada do seu turno no cadastro: a lista não tem horário.':r.turno?'Horário do turno não está neste celular. Peça o cadastro atualizado.':r.eu?'Você está sem turno no cadastro: a lista não tem horário.':'Escolha quem usa este celular para ver o que é seu.'}</p>`}${H||'<div class="card">Nada para fechar.</div>'}</main>`}
-function ligFalta(){if(!avR())return ligInicio();comum();window.VAC_AVISO.tirar();const de=b=>b.closest('[data-avi]').dataset.avi;
+function ligFalta(){if(!avR())return ligInicio();comum();window.VAC_AVISO.tirar();if(window.VAC_AVISO.oferece)window.VAC_AVISO.oferece();const de=b=>b.closest('[data-avi]').dataset.avi;
  $$('[data-avab]').forEach(b=>b.onclick=()=>{const id=de(b);if(b.dataset.avab==='mm')return ir('at/'+id);
   const r=ROT.find(x=>String(x.id)===id);if(!r||rotAchar(r.data)!==r)return toast('Esta rotina não está no nome de quem usa este celular.');ROTD=r.data;ir('rot')});
  $$('[data-avc]').forEach(b=>b.onclick=()=>avFolha(de(b)));
@@ -66310,6 +66310,11 @@ function contratoAvisos() {
     if (ev === 'chkConcluido') return { titulo: SITUACAO[txt(x.sit)] || 'Checklist do turno', corpo: dito ? dito + '.' : veja };
     if (ev === 'chkPrazo') return { titulo: 'Checklist com prazo vencido', corpo: [dito, txt(x.sit) === 'aguardando-conferencia' ? 'Falta conferir' : '', hora(x.prazo) &amp;&amp; 'Prazo era ' + hora(x.prazo)].filter(Boolean).map(t => t + '.').join(' ') || veja };
     if (ev === 'turnoFechado') return { titulo: 'Turno fechado', corpo: turno ? 'Operação: ' + turno + (ddmm(x.dia) ? ' de ' + ddmm(x.dia) : '') + '.' : veja };
+    if (ev === 'aberto12h') {
+      const q = v => typeof v === 'number' &amp;&amp; v > 0 ? v : 0, n = q(x.abertos), s = q(x.seus), fim = n === 1 ? ' atendimento aberto há mais de 12 h' : ' atendimentos abertos há mais de 12 h';
+      return { titulo: 'Atendimento aberto', corpo: !n ? 'Há atendimento aberto há mais de 12 h.' : s >= n ? 'Você tem ' + n + fim + '.' : n + fim + (s ? ', ' + s + (s === 1 ? ' seu' : ' seus') : ' na equipe') + '.' };
+    }
+    if (ev === 'versao') return { titulo: 'Versão nova do Linha', corpo: (txt(x.versao) ? 'Versão ' + txt(x.versao) + ' publicada. ' : '') + 'Abra o app e toque em Atualizar agora.' };
     return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
   }
   return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
@@ -66796,7 +66801,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
   for(const k of rascKs()){const G=ler(k,null)||{},S=Object.keys(G).filter(velho),F=S.flatMap(id=>Object.values(G[id]).flatMap(x=>x&amp;&amp;x.novas||[]));if(!S.length)continue;for(const id of S)delete G[id];try{Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);jogaFotos(F)}catch(e){}}
   for(const x of L)if(C[x.id]&amp;&amp;FECHADO.includes(x.status)&amp;&amp;!FECHADO.includes(C[x.id].status))T.abrir(x.id).catch(()=>{})}
  /* uma leitura por vez; o que chegou ao celular durante ela (LST.viu) é mais novo que o índice lido e vale por cima. O progresso dos abertos vem do documento de cada um */
- async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;LST.viu=new Set();try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});limpaRasc(L,C);for(const id of LST.viu)await andaLista(id);repintaSo('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
+ async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;LST.viu=new Set();try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});if(!L.offline&amp;&amp;deLista(rotaAtual())&amp;&amp;window.VAC_AVISO&amp;&amp;window.VAC_AVISO.vistaLista)window.VAC_AVISO.vistaLista(L);limpaRasc(L,C);for(const id of LST.viu)await andaLista(id);repintaSo('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
   catch(e){Object.assign(LST,{L:LST.L||[],offline:true,motivo:'Não foi possível ler a lista.'})}finally{LST.lendo=false}repintaSo('lista')}
  async function carregaModelos(){try{MOD.L=await T.modelos()}catch(e){MOD.L=Object.assign([],{offline:true,motivo:'Não foi possível ler os modelos.'})}repintaSo('lista')}
 
@@ -69321,7 +69326,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   if(!force&amp;&amp;s.url===c.url&amp;&amp;s.ok!==undefined&amp;&amp;idade<(s.sub?6*3600e3:20*60e3))return s;
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
   try{const r=await fetch(c.url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
-   const cap={url:c.url,em:new Date().toISOString(),ok:!!(j&amp;&amp;j.ok===true),v:+(j&amp;&amp;j.v)||1,sub:!!(j&amp;&amp;j.ok===true&amp;&amp;j.pdf===true&amp;&amp;j.sub===true),chk:!!(j&amp;&amp;j.ok===true&amp;&amp;j.chk===true)};
+   const cap={url:c.url,em:new Date().toISOString(),ok:!!(j&amp;&amp;j.ok===true),v:+(j&amp;&amp;j.v)||1,sub:!!(j&amp;&amp;j.ok===true&amp;&amp;j.pdf===true&amp;&amp;j.sub===true),chk:!!(j&amp;&amp;j.ok===true&amp;&amp;j.chk===true),pub:j&amp;&amp;j.ok===true&amp;&amp;j.aviso===true&amp;&amp;/^B[A-Za-z0-9_-]{86}$/.test(j.avisoPub)?j.avisoPub:''};
    try{localStorage.setItem('linha.bk.cap',JSON.stringify(cap))}catch(e){}return cap}
   catch(e){return{url:c.url,semResp:true,sub:false}}finally{clearTimeout(t)}}
  /* fila de arquivos (PDF) no aparelho: IndexedDB guarda o arquivo até o receptor receber */
@@ -69416,10 +69421,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     dentro=(d,ate)=>!!d&amp;&amp;d>=addDias(ate,-6)&amp;&amp;d<=ate;
    if(m&amp;&amp;(m.h===y.h||m.ed&amp;&amp;m.ed===y.ed&amp;&amp;m.u===bkHash(c.url))||x.completo&amp;&amp;y.ed&amp;&amp;E.ok&amp;&amp;Date.parse(y.ed)<=Date.parse(E.em)&amp;&amp;dentro(x.dia,E.ok))return'no';
    const cap=lerLS('linha.bk.cap',null)||{};return c.auto&amp;&amp;dentro(x.dia,h)&amp;&amp;(x.completo||c.arq&amp;&amp;cap.sub===true&amp;&amp;cap.url===c.url)?'vai':''}catch(e){return''}}
- function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,ruins=new Set(),
+ function bkItensLista(){const h=hojeISO(),de=addDias(h,-6),L=[],ids=new Set(),dentro=d=>!!d&amp;&amp;d>=de&amp;&amp;d<=h,ruins=new Set(),Z=AVISO.tiradas(),
    lista=(k,tipo)=>{let v=null;try{const t=localStorage.getItem(k);if(t==null)return[];v=JSON.parse(t)}catch(e){ruins.add(tipo);return[]}if(!Array.isArray(v)){ruins.add(tipo);return[]}return v},
    T0=lista('mt.turnos','mt'),A0=lista('mm.atend','mm'),R0=lista('mm.rotinas','rt'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[],C=AVISO.marcas();   /* AVISO-MAN · _continua e _criadaEm vão só no item da equipe, fora do pacote da plataforma */
-  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{const x=bkItemDe('mm',a,Cm,Cq,A,h),c=C[a.id];if(c&amp;&amp;String(c.porId)===String(a.tecId))x.p={...x.p,_continua:{dia:c.dia,turno:c.turno,motivo:c.motivo,txt:c.txt,em:c.em}};L.push(x)}catch(e){}}
+  for(const a of A){if(!a||!a.id)continue;ids.add('mm:'+a.id);const d=diaAt(a);if(!dentro(d))continue;try{const x=bkItemDe('mm',a,Cm,Cq,A,h),c=C[a.id];if(c&amp;&amp;String(c.porId)===String(a.tecId))x.p={...x.p,_continua:{dia:c.dia,turno:c.turno,motivo:c.motivo,txt:c.txt,em:c.em}};else if(!c&amp;&amp;Z[a.id]&amp;&amp;Z[a.id].porId===String(a.tecId||''))x.p={...x.p,_continua:null};L.push(x)}catch(e){}}
   for(const r of Array.isArray(R0)?R0:[]){if(!r||!r.id)continue;ids.add('rt:'+r.id);if(!dentro(r.data)||!(r.linhas||[]).length)continue;try{const x=bkItemDe('rt',r,Cm,Cq,A,h),em=AVISO.jl(r.criadoEm);if(em)x.p={...x.p,_criadaEm:em};L.push(x)}catch(e){}}
   for(const t of Array.isArray(T0)?T0:[]){if(!t||!t.id)continue;ids.add('mt:'+t.id);if(!dentro(t.data))continue;try{L.push(bkItemDe('mt',t,Cm,Cq,A,h))}catch(e){}}
   return{L,ids,ruins}}
@@ -69439,11 +69444,14 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     if(ant&amp;&amp;ant.nome&amp;&amp;ant.sub&amp;&amp;ant.sub!==y.sub&amp;&amp;+cap.v>=4)await bkPost({nome:ant.nome,sub:ant.sub,item:{k:y.x.k,id:y.x.id,apagado:true}},40000,c.url);   /* pasta mudou (nome da pessoa): o arquivo antigo vai para o lixo; se falhar, o novo sai do mesmo jeito */
     const corpo={a:'linha-plataforma',v:1,id:'item-'+y.x.k+'-'+y.x.id,geradoEm:new Date().toISOString(),...meta,mt:[],mm:[],rt:[],alteracoes:[],item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed,completo:y.x.completo}};corpo[y.x.k]=[y.x.p];
     const r=await bkPost({nome:y.nome,sub:y.sub,conteudo:JSON.stringify(corpo),tipo:'application/json',item:{k:y.x.k,id:y.x.id,dia:y.x.dia,editadoEm:y.ed}},40000,c.url);
-    if(!r.ok){BKO.erro=r.erro;if(r.token||++seg>=3)break;continue}seg=0;mapa[y.ch]={h:y.h,nome:y.nome,sub:y.sub,ed:y.ed,u:bkHash(c.url)};n++;grava()}}
+    if(!r.ok){BKO.erro=r.erro;if(r.token||++seg>=3)break;continue}seg=0;let h=y.h;
+    /* o Drive já sabe que o dono tirou a marca: dito uma vez, para um reenvio daqui não apagar a marca que ele fizer em outro celular */
+    if(y.x.p._continua===null){const{_continua,...p}=y.x.p;h=bkItemEnv(c,{...y.x,p}).h;AVISO.tirada(y.x.id,null)}
+    mapa[y.ch]={h,nome:y.nome,sub:y.sub,ed:y.ed,u:bkHash(c.url)};n++;grava()}}
   catch(e){BKO.erro='envio interrompido'}
   finally{BKO.ocupado=false;const st=document.getElementById('bkst');if(st)st.textContent=bkTextoStatus();if(BKI.outra){BKI.outra=false;setTimeout(()=>{bkItens().catch(()=>{})},500)}}
   if(n){const s=lerLS('linha.bk.arq',null)||{};try{localStorage.setItem('linha.bk.arq',JSON.stringify({...s,itens:(+s.itens||0)+n,em:new Date().toISOString()}))}catch(e){}}}
- function bkItensAgendar(){AVISO.logo();clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{})},3000)}
+ function bkItensAgendar(){AVISO.logo();clearTimeout(BKI.t);BKI.t=setTimeout(()=>{bkItens().catch(()=>{}).then(()=>AVP.contato())},3000)}
  /* backup automático: devido quando passaram BK_AUTO_MIN min do último envio e há algo completo para mandar; no máximo uma tentativa a cada 15 min */
  function bkAutoDevido(){if(!bkAtivo()||!bkCfg().auto||BKS.ocupado||BKS.todos||navigator.onLine===false)return null;
   const s=bkEstado(),a=lerLS('linha.bk.auto',null)||{},agora=Date.now();
@@ -69459,7 +69467,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   bkStatus()}
  let bkUltTick=0;
  async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();TURNO.tick();
-  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}}
+  try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}try{await AVP.contato();await AVP.conferir()}catch(e){}}
  /* AVISO-MAN (23/12/2026) · o que o técnico deste celular tem aberto no turno dele, pelas regras de celular/avisos-regras. Uma conta só para a lista da
     Manutenção (VAC_MAN_AVISO) e para o lembrete. Só lê os registros; o "N para fechar" do menu (abertoMM) é outra conta e não muda. Pessoa sempre pelo ID.
     mm.continua = {[id do atendimento]:{dia,turno,motivo,txt,porId,em}}: marca à parte, nunca dentro do atendimento; some depois de 7 dias. */
@@ -69469,8 +69477,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   eu:()=>ls.get('linha.eu').trim()||String(lerLS('mm.tecId','')??'').trim(),
   /* turno (t) e nome (n) da pessoa no cadastro que este celular tem */
   cad(id,c){for(const L of[PERF.gente(),PERF.cfgDe('man').pessoas,PERF.cfgDe('op').pessoas]){const x=(Array.isArray(L)?L:[]).find(p=>p&amp;&amp;String(p.id)===id);if(x&amp;&amp;x[c])return String(x[c])}return''},turno(id){return this.cad(id,'t')},
-  /* configuração dos avisos vinda do cadastro (parametros.celular.avisos): {v,geradoEm,cadRev,ev,jornadas}. O mais novo vence, como em linha.gente */
-  receber(o,m){if(!o?.ev||typeof o.ev!=='object')return;const n={v:1,geradoEm:String(m.geradoEm||''),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),ev:o.ev,...(Array.isArray(o.jornadas)?{jornadas:o.jornadas}:{})},a=lerLS(this.KC,null);
+  /* configuração dos avisos vinda do cadastro (parametros.celular.avisos): {v,geradoEm,cadRev,ev,fuso,jornadas}, os campos que o avisoConfig do receptor espera. O mais novo vence, como em linha.gente */
+  receber(o,m){if(!o?.ev||typeof o.ev!=='object')return;const n={v:1,geradoEm:String(m.geradoEm||''),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),ev:o.ev,...(typeof o.fuso==='string'&amp;&amp;o.fuso?{fuso:o.fuso}:{}),...(Array.isArray(o.jornadas)?{jornadas:o.jornadas}:{})},a=lerLS(this.KC,null);
    if(a&amp;&amp;cadVelho(n,a))return;localStorage.setItem(this.KC,JSON.stringify(n));this.logo()},
   /* a embutida no Linha.html gerado, quando é mais nova que a guardada */
   iniciar(){try{const a=lerLS(this.KC,null),m=M.meta||{};if(M.avisos&amp;&amp;(!a||cadVelho(a,m)||!cadVelho(m,a)&amp;&amp;String(m.geradoEm||'')>String(a.geradoEm||'')))this.receber(M.avisos,m)}catch(e){}},
@@ -69479,7 +69487,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* data no futuro (relógio adiantado e corrigido depois) também expira */
   marcas(){const m=lerLS(this.K,null),lim=Date.now()-7*864e5,ate=Date.now()+36e5,o={};for(const[k,v]of Object.entries(m&amp;&amp;typeof m==='object'&amp;&amp;!Array.isArray(m)?m:{}))if(v&amp;&amp;Date.parse(v.em)>=lim&amp;&amp;Date.parse(v.em)<=ate)o[k]=v;return o},
   /* relê antes de gravar: outra aba pode ter marcado outro atendimento. m nulo desfaz */
-  marcar(id,m){const o=this.marcas();if(m)o[id]=m;else delete o[id];try{localStorage.setItem(this.K,JSON.stringify(o))}catch(e){return false}bkItensAgendar();return true},
+  marcar(id,m){const o=this.marcas(),a=o[id];if(m)o[id]=m;else delete o[id];try{localStorage.setItem(this.K,JSON.stringify(o))}catch(e){return false}this.tirada(id,!m&amp;&amp;a&amp;&amp;String(a.porId||'')===this.eu()?{porId:this.eu(),em:new Date().toISOString()}:null);bkItensAgendar();return true},
+  /* o dono desmarcou: vai um _continua:null ao Drive. Marca vencida, de outra pessoa ou que este celular nunca teve não diz nada. {[id]:{porId,em}}, 7 dias */
+  KT:'mm.continua.tiradas',tiradas(){const t=lerLS(this.KT,null),lim=Date.now()-7*864e5,o={};for(const[k,v]of Object.entries(t&amp;&amp;typeof t==='object'?t:{}))if(v&amp;&amp;v.porId&amp;&amp;Date.parse(v.em)>=lim)o[k]=v;return o},
+  tirada(id,v){const o=this.tiradas();if(!v&amp;&amp;!(id in o))return;if(v)o[id]=v;else delete o[id];try{localStorage.setItem(this.KT,JSON.stringify(o))}catch(e){}},
   itens(){const C=this.marcas(),de=addDias(hojeISO(),-6),L=[];
    for(const a of this.lista('mm.atend')){let f=[];try{f=MM.faltas(a)}catch(e){}const c=C[a.id];
     L.push({k:'mm',id:String(a.id),tecId:String(a.tecId||''),ini:String(a.ini||'').slice(0,16),fim:String(a.fim||'').slice(0,16),sit:a.sit,falta:f.length>0,faltas:f,d:'',fechada:false,criadaEm:this.jl(a.criadoEm),motivoPend:a.motivoPend,continua:c&amp;&amp;String(c.porId)===String(a.tecId)?c:null})}
@@ -69505,8 +69516,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.(eu|avisos))$/.test(e.key))this.logo()};
    if(a&amp;&amp;a.duplo)window.removeEventListener('click',a.duplo,true);const duplo=e=>this.duplo(e);window.addEventListener('click',duplo,true);
    this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,duplo,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
-   let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
-   const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
+   this.trazer();AVP.conferir().catch(()=>{});let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
+   const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);const r=AVP.P&amp;&amp;AVP.P.rota(ja);if(r&amp;&amp;r.id){if((window.VAC_LINHA||{}).modulo==='chk')location.hash=r.r}else if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
   /* tocar duas vezes rápido num botão que liga e desliga marcava e desmarcava: o segundo toque no MESMO botão em menos de 300 ms não conta (cada toque repetido renova a espera).
      Só o que está em LIGA; contador e chip que soma tempo ou quantidade aceitam toque rápido. O botão é reconhecido pelo que ele é (id e data-*), porque a tela é refeita entre os toques */
   LIGA:'[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#qrp,[data-mic],[data-pmic],#pMic,[data-a=euFaco],[data-a=soltar],[data-a=edTira],[data-a=edVolta],[data-a=celula],[data-a=mexer],[data-a=verTudo],.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
@@ -69537,7 +69548,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    filhos(app,novo.content)},
   largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{this.tS=0;if(this.dedo)return;const L=[...this.fila];this.fila.clear();for(const[k,f]of L)try{if(f()===false&amp;&amp;!this.fila.has(k))this.fila.set(k,f)}catch(e){}},350)},
   logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
-  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());if(window.VAC_VIRADA)window.VAC_VIRADA();/* o Histórico aberto troca de dia junto com o relógio dos avisos */const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
+  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());if(window.VAC_VIRADA)window.VAC_VIRADA();/* o Histórico aberto troca de dia junto com o relógio dos avisos */this.novidades().catch(()=>{});const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
    /* a faixa é da pessoa, do turno e do horário em que saiu: mudou um deles, acabou o "terminando" ou não há mais nada aberto, ela some; senão, os números de agora */
@@ -69549,26 +69560,71 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
      /* quem está com a lista aberta já está vendo o que falta */
      if(document.getElementById('avLista'))this.visto(pre+d.h);else this.vez={k:pre+d.h,eu:r.eu,dia:J.dia,turno:J.turno,h:d.h,txt:R.texto('man',{h:d.h,...r.dados}).corpo}}}
    this.por()},
-  visto(k){const V=lerLS(this.VIS,null),lim=Date.now()-7*864e5,n={};if(V&amp;&amp;typeof V==='object')for(const x in V)if(Date.parse(V[x])>=lim)n[x]=V[x];n[k]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}},
+  visto(k){const V=lerLS(this.VIS,null),lim=Date.now()-7*864e5,n={};if(V&amp;&amp;typeof V==='object')for(const x in V)if(Date.parse(V[x])>=lim)n[x]=V[x];n[k]=new Date().toISOString();try{localStorage.setItem(this.VIS,JSON.stringify(n))}catch(e){}this.saiDaBandeja(k)},
   /* o lembrete só conta como visto com a faixa inteira na tela: com a página rolada ela entra no alto, fora da vista */
-  viu(){const z=this.vez,v=z&amp;&amp;!z.ok&amp;&amp;document.getElementById('avFaixa');if(!v||document.visibilityState!=='visible')return;const r=v.getBoundingClientRect(),b=document.getElementById('vacBar');if(r.height&amp;&amp;r.top>=(b?b.getBoundingClientRect().bottom-1:-1)&amp;&amp;r.bottom<=innerHeight+1){z.ok=true;this.visto(z.k)}},
-  tirar(){this.vez=null;this.por()},
+  viu(){const z=this.daVez(),v=z&amp;&amp;!z.ok&amp;&amp;document.getElementById('avFaixa');if(!v||document.visibilityState!=='visible')return;const r=v.getBoundingClientRect(),b=document.getElementById('vacBar');if(r.height&amp;&amp;r.top>=(b?b.getBoundingClientRect().bottom-1:-1)&amp;&amp;r.bottom<=innerHeight+1){z.ok=true;this.visto(z.k)}},
+  tirar(){this.vez=null;this.EVS=this.EVS.filter(x=>x.rota!=='man');this.por()},
   /* fechar (ou Ver lista) numa aba tira a faixa das outras. Só aparecer não tira: por isso a marca é à parte de linha.av.vistos */
-  outraFechou(){if(this.vez&amp;&amp;ls.get(this.FEC)===this.vez.k)this.tirar()},
+  outraFechou(){const z=this.daVez();if(z&amp;&amp;ls.get(this.FEC)===z.k){if(z===this.vez)this.tirar();else this.passou(z.k)}},
   /* a faixa entra no fluxo da tela e empurra o conteúdo, nunca cobre: no alto do módulo, abaixo da barra; no menu, embaixo dos botões, numa linha e no lugar do "Abrir direto", que volta quando ela sai: o menu continua sem rolagem. Fica de fora com um campo em foco,
      no Início da Manutenção com o card do turno e na lista, que já dizem o mesmo */
   por(){if(this.dedo)return this.semDedo('por',()=>this.por());let v=document.getElementById('avFaixa');const ae=document.activeElement,vl=document.querySelector('#vl:has(>.mods2)'),b=document.getElementById('vacBar'),
-    campo=!!ae&amp;&amp;ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]),textarea,select');
-   if(!this.vez||campo||!(b||vl)||document.getElementById('avCard')||document.getElementById('avLista')){if(v)v.remove();return}
-   if(v){const t=v.firstChild;if(t.textContent!==this.vez.txt)t.textContent=this.vez.txt;this.viu();return}
-   const bt='min-height:48px;min-width:48px;flex-shrink:0;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';v=document.createElement('div');v.id='avFaixa';v.setAttribute('role','status');
-   v.style.cssText=(b?'margin:8px auto 0;width:calc(100% - 16px);max-width:640px;display:grid;gap:8px;padding:10px 12px;font:600 15px/1.35 system-ui,sans-serif':'margin-top:auto;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 12px;font:600 14px/1.25 system-ui,sans-serif')+';box-sizing:border-box;background:#162033;color:#fff;border:1px solid #e0a43a;border-radius:12px';
-   v.innerHTML='<span style="flex:1;min-width:0">'+esc(this.vez.txt)+'</span><div style="display:flex;gap:6px"><button type="button" id="avVer" style="'+bt+'flex:1;border:0;background:#e0a43a;color:#14202b">Ver lista</button><button type="button" id="avFecha" style="'+bt+'border:1px solid #6b7a90;background:transparent;color:#fff"'+(b?'>Fechar':' aria-label="Fechar">✕')+'</button></div>';
-   if(b)b.after(v);else vl.insertBefore(v,vl.querySelector('.lembra'));this.viu();const sai=()=>{if(this.vez){this.visto(this.vez.k);ls.set(this.FEC,this.vez.k)}this.tirar()};v.querySelector('#avFecha').onclick=sai;/* quem tocou na faixa viu, mesmo com ela cortada */
-   v.querySelector('#avVer').onclick=()=>{sai();if(window.VAC_MAN_AVISO)return window.VAC_MAN_AVISO.abrir();try{sessionStorage.setItem('linha.av.abrir','1')}catch(e){}if(window.VAC_LINHA)window.VAC_LINHA.ir('man');else abrir('man')}},
+    campo=!!ae&amp;&amp;ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]),textarea,select'),z=this.daVez();
+   if(!z||campo||!(b||vl)){if(v)v.remove();return}
+   const tx=z.titulo?z.titulo+': '+z.txt:z.txt;
+   if(v&amp;&amp;v.dataset.k===z.k&amp;&amp;v.dataset.b===(b?'1':'')){const t=v.firstChild.firstChild;if(t.textContent!==tx)t.textContent=tx;this.viu();return}
+   if(v)v.remove();
+   const bt='min-height:48px;min-width:48px;flex-shrink:0;border-radius:10px;font:700 15px/1.2 system-ui,sans-serif;padding:0 14px;cursor:pointer;';v=document.createElement('div');v.id='avFaixa';v.dataset.k=z.k;v.dataset.b=b?'1':'';v.setAttribute('role','status');
+   v.style.cssText=(b?'margin:8px auto 0;width:calc(100% - 16px);max-width:640px;display:grid;gap:8px;padding:10px 12px;font:600 15px/1.35 system-ui,sans-serif':'margin-top:auto;display:flex;align-items:center;gap:8px;padding:5px 5px 5px 12px;font:600 14px/1.25 system-ui,sans-serif')+';box-sizing:border-box;background:#162033;color:#fff;border:1px solid #e0a43a;border-radius:12px;overflow-wrap:anywhere';
+   /* no menu, o texto do checklist fica em duas linhas, para o menu seguir sem rolagem */
+   v.innerHTML='<span style="flex:1;min-width:0"><span'+(!b&amp;&amp;z!==this.vez?' style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden"':'')+'>'+esc(tx)+'</span></span><div style="display:flex;gap:6px"><button type="button" id="avVer"'+(z.oferta||z===this.vez||z.rota?'':' hidden')+' style="'+bt+(z.oferta||z===this.vez||z.rota?'':'display:none;')+'flex:1;border:0;background:#e0a43a;color:#14202b">'+(z.oferta?'Ativar avisos':z===this.vez||z.rota==='man'?'Ver lista':'Abrir')+'</button><button type="button" id="avFecha" style="'+bt+'border:1px solid #6b7a90;background:transparent;color:#fff"'+(z.oferta?'>Agora não':b?'>Fechar':' aria-label="Fechar">✕')+'</button></div>';
+   if(b)b.after(v);else vl.insertBefore(v,vl.querySelector('.lembra'));if(z.oferta){ls.set(this.OFE,new Date().toISOString());v.querySelector('#avFecha').onclick=()=>{this.ofe='';this.por()};v.querySelector('#avVer').onclick=()=>{this.ofe='';this.por();AVP.ativar().then(r=>bkToast(r.txt,r.ok?4000:9000))};return}
+   this.viu();const sai=()=>{const z=this.daVez();if(z){this.visto(z.k);ls.set(this.FEC,z.k);if(z!==this.vez)return this.passou(z.k)}this.tirar()};v.querySelector('#avFecha').onclick=sai;/* quem tocou na faixa viu, mesmo com ela cortada */
+   v.querySelector('#avVer').onclick=()=>{const r=z===this.vez?'man':z.rota;sai();this.abrir(r)}},
+  /* uma faixa por vez: o lembrete do técnico, depois os avisos do checklist e, sem nenhum, a oferta de ativar os avisos. O lembrete fica de fora no Início da Manutenção com o card do turno e na lista, que já dizem o mesmo */
+  EVS:[],ofe:'',OFE:'linha.av.oferta',daVez(){const lista=!!document.getElementById('avLista'),eu=this.eu();if(this.vez&amp;&amp;!lista&amp;&amp;!document.getElementById('avCard'))return this.vez;
+   const aqui=(window.VAC_LINHA||{}).modulo==='chk'?'chk/'+(location.hash.split('/')[1]||''):'',e=this.EVS.find(x=>x.eu===eu&amp;&amp;x.rota!==aqui&amp;&amp;!(x.rota==='man'&amp;&amp;lista));
+   return e||(this.ofe&amp;&amp;this.ofe===(window.VAC_LINHA||{}).modulo+location.hash?{k:'oferta',oferta:true,txt:'Quer receber os avisos também com o app fechado?'}:null)},
+  passou(k){this.EVS=this.EVS.filter(x=>x.k!==k);this.por()},
+  /* leva ao que o aviso diz: man = lista do que falta; chk/<id> = o checklist; chk e ges = o módulo */
+  abrir(rota){const r=AVP.P&amp;&amp;AVP.P.rota(rota);if(!r)return;const V=window.VAC_LINHA;if(r.mod==='man'&amp;&amp;window.VAC_MAN_AVISO&amp;&amp;V&amp;&amp;V.modulo==='man')return window.VAC_MAN_AVISO.abrir();
+   if(V&amp;&amp;V.modulo===r.mod){if(r.id)location.hash=r.r;return}
+   if(M[r.mod]&amp;&amp;!PERF.acessa(r.mod))return PERF.foraDoPerfil(r.mod);if(r.mod==='man'||r.id)try{sessionStorage.setItem('linha.av.abrir',r.id?r.r:'1')}catch(e){}if(V)V.ir(r.mod);else abrir(r.mod)},
+  /* avisos novos do checklist e do turno viram faixa, um por vez; o já visto não volta */
+  novos(L){const V=lerLS(this.VIS,null)||{},eu=this.eu(),mods=AVP.mods();if(!AVP.P)return;let n=0;
+   for(const m of AVP.P.dentro({mensagens:L,vistos:V,mods}))if(!this.EVS.some(x=>x.k===m.k)){const t=AVP.texto(m);this.EVS.push({k:m.k,eu,rota:AVP.P.rotaDe(m),titulo:t.titulo,txt:t.corpo});n++}if(n)this.por()},
+  /* a lista de checklists na tela já mostra tudo: conta como visto. ev = os que ela traz */
+  vistaLista(itens){if(!AVP.P)return;const K=AVP.daLista(itens).map(m=>m.k),V=lerLS(this.VIS,null)||{};for(const k of K)if(!V[k])this.visto(k);if(this.EVS.some(x=>K.includes(x.k))){this.EVS=this.EVS.filter(x=>!K.includes(x.k));this.por()}
+   if(itens.some(x=>x&amp;&amp;x.status==='aberto'&amp;&amp;(x.pessoas||[]).includes(this.eu())&amp;&amp;x.criadoPorId!==this.eu()))this.oferece()},
+  /* oferta única, na lista do turno ou no primeiro checklist recebido, e só quando um toque resolve */
+  oferece(){if(ls.get(this.OFE)||this.ofe||!AVP.podeOferecer())return;this.ofe=(window.VAC_LINHA||{}).modulo+location.hash;this.por()},
+  /* os mesmos avisos com ou sem push: com inscrição, as mensagens do receptor; sem ela, a lista de checklists. No máximo de 10 em 10 min; o que já chegou fica guardado para não sumir ao recarregar */
+  NOV:'linha.av.nov',async novidades(){const eu=(PERF.eu()||{}).id,mods=AVP.mods(),cap=lerLS('linha.bk.cap',null)||{},c=bkCfg();if(!AVP.P||!eu||document.visibilityState!=='visible')return;
+   const q=eu+'|'+bkHash(c.url),g=lerLS(this.NOV,null)||{};if(g.q===q&amp;&amp;Array.isArray(g.L)&amp;&amp;!this.EVS.length&amp;&amp;Date.now()-Date.parse(g.em)<864e5)this.novos(g.L);
+   if(this.lendo||g.q===q&amp;&amp;Math.abs(Date.now()-Date.parse(g.em))<6e5||!bkAtivo()||navigator.onLine===false||cap.url!==c.url||cap.chk!==true)return;
+   if((window.VAC_LINHA||{}).modulo==='chk'||!mods.includes('chk')&amp;&amp;!AVP.ligado())return;this.lendo=true;
+   try{let L=AVP.ligado()?await AVP.novos():null;if(!L&amp;&amp;mods.includes('chk')){const T=await TURNO.lista();if(T.offline)L=null;else{L=AVP.daLista(T);const V=lerLS(this.VIS,null)||{};for(const m of[...L])if(m.numeros&amp;&amp;!V[m.k]&amp;&amp;await AVP.numeros(m).catch(()=>false)===true)L=L.filter(x=>x!==m)}}
+    if((PERF.eu()||{}).id!==eu)return;ls.set(this.NOV,JSON.stringify({q,em:new Date().toISOString(),L:L||(g.q===q?g.L:[])||[]}));if(L)this.novos(L)}finally{this.lendo=false}},
+  /* o service worker conversa com o app aberto: {avisos} = chegou push e o app diz se cuida; {av} = tocaram na notificação */
+  daSW(e){const d=e.data||{};if(Array.isArray(d.avisos)){const p=e.ports&amp;&amp;e.ports[0];if(!p||!AVP.P||document.visibilityState!=='visible')return;const eu=this.eu();let sim=d.avisos.length>0;
+     for(const n of d.avisos){const m=AVP.P.partesMan(n.k),r=AVP.P.rota(n.rota);if(m){const k=AVP.P.chaveApp(n.k),V=lerLS(this.VIS,null)||{};if(m.porId!==eu)sim=false;else if(!V[k]&amp;&amp;!(this.vez&amp;&amp;this.vez.k===k)&amp;&amp;!document.getElementById('avLista')){this.vez={k,eu,dia:m.dia,turno:m.turno,h:m.h,txt:n.corpo};this.tick();
+       if(!this.vez&amp;&amp;!(this.resumo()||{}).janela)this.EVS.push({k,eu,rota:'man',titulo:'',txt:n.corpo})}}   /* sem o horário do turno neste celular, a faixa sai com o que o aviso trouxe */
+      else if(r?!AVP.mods().includes(r.mod):n.rota)sim=false;else if(!(lerLS(this.VIS,null)||{})[n.k]&amp;&amp;!this.EVS.some(x=>x.k===n.k))this.EVS.push({k:n.k,eu,rota:n.rota,titulo:n.titulo,txt:n.corpo})}
+     this.por();p.postMessage(sim);return}
+   const r=AVP.P&amp;&amp;AVP.P.rota(d.av);if(!r)return;const k=String(d.k||r.r),ka=AVP.P.chaveApp(k);if(this.vez&amp;&amp;this.vez.k===ka){return this.por()}this.EVS=[{k:ka,eu:this.eu(),rota:r.r,titulo:r.mod==='man'?'':String(d.titulo||''),txt:String(d.corpo||'Há novidade no Linha.')},...this.EVS.filter(x=>x.k!==ka)];this.por()},   /* a tela de quem está digitando não muda: a faixa traz o botão */
+  /* o visto vale nos dois lados: o app escreve no IndexedDB para o service worker e traz de lá o que foi tocado na notificação */
+  async trazer(){if(!AVP.P)return;try{const x=await this.pega(['vistos']),V=lerLS(this.VIS,null)||{},N=Object.entries(x.vistos||{}).filter(([k])=>!V[AVP.P.chaveApp(k)]);if(N.length){for(const[k,em]of N)V[AVP.P.chaveApp(k)]=em;localStorage.setItem(this.VIS,JSON.stringify(V));this.EVS=this.EVS.filter(x=>!V[x.k]);this.por()}}catch(e){}},
+  saiDaBandeja(k){if(!AVP.P)return;const p=/^([^|]+)\|(\d{4}-\d\d-\d\d)\|([^|]+)\|(antes|depois)$/.exec(k),kr=p?AVP.P.chaveMan({porId:p[1],dia:p[2],turno:p[3],h:p[4]}):k;
+   this.idb('readwrite',s=>{const q=s.get('vistos');q.onsuccess=()=>{const o={},lim=Date.now()-7*864e5;for(const[x,v]of Object.entries(q.result||{}))if(Date.parse(v)>=lim)o[x]=v;o[kr]=new Date().toISOString();s.put(o,'vistos')}}).catch(()=>{});
+   try{navigator.serviceWorker?.getRegistration?.().then(r=>r&amp;&amp;r.getNotifications&amp;&amp;r.getNotifications({tag:kr})).then(L=>(L||[]).forEach(n=>n.close())).catch(()=>{})}catch(e){}},
   /* resumo no aparelho (IndexedDB linha-avisos › local › man), para o texto do aviso com o app fechado. Não sai do celular. Sem pessoa identificada, sem número (nulo, nunca 0) */
   async guardar(r){const j=r.janela||{},n=v=>r.eu?v:null,o={porId:r.eu,dia:j.dia||'',turno:j.turno||'',ini:j.ini||'',fim:j.fim||'',fechar:n(r.dados.fechar),falta:n(r.dados.falta),rotina:n(r.dados.rotina),em:new Date().toISOString()};
-   try{const db=await(this.DB||(this.DB=new Promise((ok,no)=>{const q=indexedDB.open('linha-avisos',1);q.onupgradeneeded=()=>q.result.createObjectStore('local');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})));db.transaction('local','readwrite').objectStore('local').put(o,'man')}catch(e){this.DB=null}},
+   /* cfg vai à parte: antes e depois do lembrete e o nome dos turnos, para o texto */
+   const T={};for(const t of[...this.jornadas(),...(PERF.cfgDe('op').turnos||[])])if(t&amp;&amp;t.c!=null)T[String(t.c)]=PERF.nTurno(String(t.c));
+   await this.idb('readwrite',s=>{s.put(o,'man');s.put({man:r.man,turnos:T},'cfg')}).catch(()=>{})},
+  async idb(modo,fn){try{const db=await(this.DB||(this.DB=new Promise((ok,no)=>{const q=indexedDB.open('linha-avisos',1);q.onupgradeneeded=()=>q.result.createObjectStore('local');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})));
+    return await new Promise((ok,no)=>{const r={},t=db.transaction('local',modo);t.oncomplete=()=>ok(r);t.onerror=t.onabort=()=>no(t.error);fn(t.objectStore('local'),r)})}catch(e){this.DB=null;throw e}},
+  pega(K){return this.idb('readonly',(s,r)=>{for(const k of K){const q=s.get(k);q.onsuccess=()=>{r[k]=q.result}}})},
   /* Indicadores › Equipe: o que continua aberto do turno de cada técnico no dia (turno do cadastro, pelo ID). O item da madrugada é do dia em que o turno começou.
      Só turno que já terminou. nulo = sem dados da equipe (o dia guardado nasce com listas vazias: quem diz que chegou é equipeEm) */
   equipeDia(dia,DIAS){const R=this.regras(),tem=d=>DIAS.some(x=>x.dia===d&amp;&amp;x.equipe&amp;&amp;x.equipeEm);if(!R||!tem(dia))return null;
@@ -69588,6 +69644,86 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const T=[...G.values()].flatMap(P=>[...P.values()]).filter(p=>p.id),nomes=T.map(p=>[p.id,p.n]);for(const p of T)if(nomes.some(([i,n])=>i!==p.id&amp;&amp;PERF.sa(n)===PERF.sa(p.n)))p.n+=' · ID '+p.id;
    const fim=g=>/^(Sem turno no|Fora do) /.test(g)?1:0;return{curso,em:Object.keys(em).sort().map(ddmm),grupos:[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}}};
  window.VAC_AVISO=AVISO;
+ /* avisos com o app fechado (24/12/2026) · a inscrição deste aparelho. linha.av.push = {id,porId,pub,u,ep} diz o que o receptor tem; a chave da consulta fica só no IndexedDB, para o
+    service worker. O aparelho é um código sorteado e longo, só dos avisos (linha.av.aparelho), nunca o do backup. Uma pessoa por aparelho: trocou a pessoa, a inscrição passa para ela
+    ou sai; enquanto não passa, o service worker compara linha.eu com o dono e não diz nada do outro */
+ const AVP={K:'linha.av.push',P:AVISO.regras()?contratoPush(AVISO.regras()):null,fila:Promise.resolve(),
+  est(){const e=lerLS(this.K,null);return e&amp;&amp;typeof e==='object'?e:{}},grava(o){try{if(o)localStorage.setItem(this.K,JSON.stringify(o));else localStorage.removeItem(this.K);return true}catch(e){return false}},
+  ligado(){const e=this.est(),eu=PERF.eu();return!!(e.id&amp;&amp;eu&amp;&amp;e.porId===eu.id)},
+  mods(){return PERF.visiveis(['man','chk','ges'])},
+  aparelho(){let a=ls.get('linha.av.aparelho');if(!/^av-[0-9a-f]{32}$/.test(a)){a=TURNO.cod('av');ls.set('linha.av.aparelho',a)}return a},
+  texto(m){const d=m.dados||{},n=d.turno?PERF.nTurno(String(d.turno)):'';return AVISO.regras().texto(m.ev,n&amp;&amp;n!==String(d.turno)?{...d,turnoNome:n}:d)},
+  daLista(itens){return this.P?this.P.daLista({itens,ev:(lerLS(AVISO.KC,null)||{}).ev,eu:(PERF.eu()||{}).id,agora:Date.now(),local:t=>AVISO.jl(t)}):[]},
+  /* feitos, NOK, N/A e sem resposta do documento, a mesma conta do receptor; zero e o que não se sabe ficam de fora. true = foi a própria pessoa que preencheu: não é aviso para ela */
+  async numeros(m){const d=await TURNO.abrir(m.dados.id),t=REG&amp;&amp;d&amp;&amp;REG.situacao(d).totais;if(!t)return;for(const[k,v]of[['feitos',t.ok+t.valor],['nok',t.nok],['na',t.na],['faltas',t.falta]])if(v>0)m.dados[k]=v;return/\|conferir\|/.test(m.k)&amp;&amp;String(d.preenchidaPorId||'')===(PERF.eu()||{}).id},
+  /* o que se sabe agora, sem pedido: serve para a oferta e para a tela */
+  estado(){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},sabe=s.url===c.url&amp;&amp;s.ok!==undefined;
+   return{site:!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;window.isSecureContext,ios:PWA.ios(),tela:navigator.standalone===true||(()=>{try{return matchMedia('(display-mode: standalone)').matches}catch(e){return false}})(),suporta:'serviceWorker'in navigator&amp;&amp;'PushManager'in window&amp;&amp;'Notification'in window,
+    drive:bkAtivo(),eu:(PERF.eu()||{}).id||'',mods:this.mods(),permissao:'Notification'in window?Notification.permission:'',v:sabe?+s.v||1:null,pub:sabe?s.pub||'':''}},
+  motivo(){return this.P?this.P.motivo(this.estado()):{cod:'site',txt:''}},
+  podeOferecer(){return!this.est().id&amp;&amp;!this.est().saiu&amp;&amp;!!this.P&amp;&amp;!this.motivo().cod},
+  async post(acao,av,porId){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
+   try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao,aparelho:this.aparelho(),porId:String(porId||''),enviadoEm:new Date().toISOString(),av}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
+    return j&amp;&amp;typeof j==='object'&amp;&amp;(j.ok===true||typeof j.erro==='string')?j:{ok:false,erro:'resposta',tentar:true}}catch(e){return{ok:false,erro:'rede',tentar:true}}finally{clearTimeout(t)}},
+  /* as mensagens das últimas 24 h, com a chave da inscrição e sem o token; null = não deu para saber */
+  async novos(){const i=(await AVISO.pega(['inscricao']).catch(()=>({}))).inscricao,e=this.est();if(!i||i.id!==e.id||i.porId!==(PERF.eu()||{}).id)return null;
+   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(i.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'avisoNovos',av:{id:i.id,chave:i.chave}}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
+    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'){this.grava({...e,perdida:1});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
+  /* uma mudança de inscrição por vez, também entre abas */
+  vez(f){const p=this.fila.then(()=>navigator.locks?.request?navigator.locks.request('linha-avisos-push',f):f());this.fila=p.catch(()=>{});return p},
+  bytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))},
+  async reg(){const r=await Promise.race([navigator.serviceWorker.ready,new Promise(ok=>setTimeout(()=>ok(null),8000))]);if(!r)throw new Error('sw');return r},
+  async tira(){try{const s=await(await this.reg()).pushManager.getSubscription();return!s||await s.unsubscribe()}catch(e){return false}},
+  /* inscreve quem usa o celular agora; o receptor troca a inscrição anterior deste aparelho. nova = chave trocada: o endereço antigo não serve */
+  async inscreve(eu,pub){const pm=(await this.reg()).pushManager,e=this.est();let s=await pm.getSubscription();if(s&amp;&amp;(e.pub!==pub||e.perdida)){await s.unsubscribe();s=null}
+   if(!s)s=await pm.subscribe({userVisibleOnly:true,applicationServerKey:this.bytes(pub)});const url=bkCfg().url,j=await this.post('avisoInscrever',{endpoint:s.endpoint},eu);
+   if(j.ok!==true||!/^[0-9a-f]{32}$/.test(j.id)||!/^[0-9a-f]{64}$/.test(j.chave))return{ok:false,erro:j.ok?'resposta':j.erro};
+   if((PERF.eu()||{}).id!==eu)return{ok:false,erro:'trocou'};   /* trocaram a pessoa durante o pedido: a próxima conferência acerta */
+   const mods=this.mods();await AVISO.idb('readwrite',t=>{t.put({id:j.id,chave:j.chave,url,porId:eu,mods},'inscricao');t.put(eu,'eu')});
+   return this.grava({id:j.id,porId:eu,pub,u:bkHash(url),ep:bkHash(s.endpoint),mods:mods.join()})?{ok:true}:{ok:false,erro:'armazenamento'}},
+  FALHA:{rede:'Sem conexão com o Drive. Tente de novo com sinal.',resposta:'O Drive não confirmou. Tente de novo.',ocupado:'O Drive está ocupado. Tente de novo.',falha:'O Drive não gravou. Tente de novo.',token:'O receptor não aceitou o token. Receba o QR privado de novo.','leitura-apenas':'O token deste celular é só de leitura. Receba o QR privado da plataforma.',
+   ilegivel:'O arquivo dos avisos no Drive está ilegível. Avise a Administração.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',trocou:'A pessoa deste celular mudou. Ative de novo.'},
+  /* no toque: a permissão vem antes de qualquer espera, porque o iPhone só aceita o pedido dentro do toque */
+  async ativar(){const nao=txt=>({ok:false,txt}),a=this.motivo();if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
+   if(p!=='granted')return nao(p==='denied'?this.motivo().txt||'As notificações não foram permitidas.':'Os avisos continuam desligados. Para ligar, toque em Ativar avisos e em Permitir.');
+   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu();
+   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id)await this.tira();return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
+   catch(e){return nao('O serviço de notificações do celular não respondeu. Confira o sinal e tente de novo.')}},
+  /* tira do aparelho e do receptor. Sem rede basta tirar do aparelho: o endereço deixa de valer e o receptor o apaga no próximo envio */
+  sair(saiu){return this.vez(async()=>{const e=this.est(),local=await this.tira(),j=e.id&amp;&amp;navigator.onLine!==false&amp;&amp;bkAtivo()?await this.post('avisoSair',{id:e.id},e.porId):{ok:false};
+   if(!local&amp;&amp;j.ok!==true)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(saiu?{saiu:1}:null);return{ok:true,txt:'Avisos desativados neste celular.'}})},
+  /* a cada abertura, troca de pessoa e rodada: a inscrição acompanha a pessoa, o perfil, a chave pública e o link do receptor. Só mexe em quem já ativou */
+  async conferir(){if(!this.P)return;const eu=(PERF.eu()||{}).id||'',mods=this.mods();if(window.indexedDB)await AVISO.idb('readwrite',t=>{t.put(eu,'eu')}).catch(()=>{});
+   const e=this.est();if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
+   if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo()){const r=await this.sair(false);return r}
+   if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});this.grava({...e,mods:mods.join()})}
+   const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}
+   if(e.porId===eu&amp;&amp;e.pub===pub&amp;&amp;e.u===u&amp;&amp;e.ep===ep&amp;&amp;!e.perdida)return;
+   if(e.u!==u&amp;&amp;!(s.url===bkCfg().url&amp;&amp;s.pub))return;
+   const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
+   /* ainda não passou para a pessoa nova: o endereço sai do aparelho já, para nada do outro chegar; a próxima rodada tenta de novo */
+   if(!r.ok&amp;&amp;e.porId!==eu)await this.vez(()=>this.tira());return r},
+  /* quantos atendimentos e rotinas desta pessoa ainda não subiram, para o receptor saber se o que ele tem está completo. null = não dá para saber (nunca 0) */
+  faltaSubir(eu){const{L,ruins}=bkItensLista();if(ruins.has('mm')||ruins.has('rt'))return null;const c=bkCfg(),mapa=lerLS('linha.bk.itens',null)||{};return L.filter(x=>x.k!=='mt'&amp;&amp;String(x.p.tecId||'')===eu&amp;&amp;(mapa[x.k+':'+x.id]||{}).h!==bkItemEnv(c,x).h).length},
+  async contato(){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},eu=(PERF.eu()||{}).id;if(!eu||!bkAtivo()||navigator.onLine===false||s.url!==c.url||!s.pub||!M.man||!PERF.ve('man')||this.falando)return;
+   const fila=this.faltaSubir(eu),q=eu+'|'+bkHash(c.url),a=lerLS('linha.av.contato',null)||{};if(fila==null||a.q===q&amp;&amp;a.fila===fila&amp;&amp;Math.abs(Date.now()-Date.parse(a.em))<18e5)return;
+   this.falando=true;try{const j=await this.post('avisoContato',{fila},eu);if(j.ok===true)ls.set('linha.av.contato',JSON.stringify({q,fila,em:new Date().toISOString()}))}finally{this.falando=false}},
+  /* configuração dos avisos, publicada pelo celular ADM junto do cadastro do checklist. Cadastro sem fuso espera o novo, sem pedido nem erro repetido */
+  cfgDevida(){if(!GD.adm()||!this.P)return null;const s=lerLS('linha.bk.cap',null)||{},x=this.P.config(lerLS(AVISO.KC,null));if(!x.config||s.url!==bkCfg().url||!(+s.v>=8))return null;const h=bkHash(JSON.stringify([bkCfg().url,x.config])),a=lerLS('linha.av.cfg',null)||{};
+   return a.h===h&amp;&amp;Math.abs(Date.now()-Date.parse(a.em))<TURNO.DIA?null:{h,config:x.config}},
+  async publicar(p){const j=await this.post('avisoConfig',{config:p.config},ls.get('linha.gestao.admId')),ok=j.ok===true&amp;&amp;j.rev===p.config.rev,mais=j.erro==='conflito',fica=!ok&amp;&amp;!mais&amp;&amp;(j.ok||j.tentar||['rede','resposta','token','leitura-apenas'].includes(j.erro));   /* conflito: outro ADM já publicou uma mais nova. Recusa de vez espera 1 dia ou outro cadastro */
+   ls.set('linha.av.cfg',JSON.stringify({...(fica?lerLS('linha.av.cfg',null):{h:p.h,em:new Date().toISOString()}),erro:ok||mais?'':j.ok?'resposta':j.erro}))},
+  /* o que o ADM precisa saber sobre a configuração; vazio = em dia */
+  cfgTxt(){const s=lerLS('linha.bk.cap',null)||{};if(!GD.adm()||s.url!==bkCfg().url||!(+s.v>=8)||!this.P)return'';if(this.P.config(lerLS(AVISO.KC,null)).falta)return'Os avisos ainda não foram publicados: o cadastro deste celular é de uma plataforma antiga. Receba o cadastro novo por QR ou arquivo.';
+   const e=(lerLS('linha.av.cfg',null)||{}).erro;return e?'A configuração dos avisos não foi publicada. '+(this.FALHA[e]||'O Drive não aceitou. Receba o cadastro novo por QR ou arquivo.'):''},
+  /* ---- Dados e envio ---- */
+  async info(el,dito){if(!this.P)return;const RX=['rede','receptor','chave'];let busca=RX.includes(this.motivo().cod)&amp;&amp;navigator.onLine!==false;const pinta=()=>{if(!el.isConnected)return;const on=this.ligado(),m=busca?{cod:'busca',txt:'Consultando o Drive.'}:this.motivo(),eu=PERF.eu(),c=this.cfgTxt(),pode=!m.cod||[...RX,'busca'].includes(m.cod)&amp;&amp;on;el.hidden=false;
+     el.innerHTML='<div class="pfq"><span>Avisos com o app fechado: <b>'+(on&amp;&amp;pode?'ativos'+(eu?' para '+esc(eu.n):''):'desativados')+'</b></span>'+(on?'<button class="bt" id="avSai">Desativar</button>':m.cod?'':'<button class="bt" id="avLiga">Ativar avisos</button>')+'</div>'+(m.txt&amp;&amp;!(on&amp;&amp;pode)?'<p class="sub" id="avMotivo">'+esc(m.txt)+'</p>':'')+(c?'<p class="sub" id="avCfg">'+esc(c)+'</p>':'')+'<p class="sub" id="avDito" role="status">'+esc(dito||'')+'</p>';
+     const vai=(b,f)=>{b.disabled=true;b.textContent='Aguarde…';f().then(r=>{dito=r.txt;pinta()})},l=el.querySelector('#avLiga'),x=el.querySelector('#avSai');if(l)l.onclick=()=>vai(l,()=>this.ativar());if(x)x.onclick=()=>vai(x,()=>this.sair(true))};
+   pinta();if(busca){await bkCap(true);busca=false;pinta()}}
+ };
+ window.VAC_AVISO_PUSH=AVP;
+ try{if(navigator.serviceWorker&amp;&amp;!window.__avMsg){window.__avMsg=1;navigator.serviceWorker.addEventListener('message',e=>AVISO.daSW(e));navigator.serviceWorker.startMessages?.()}}catch(e){}
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
  function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
@@ -69675,10 +69811,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    <button class="mod c" id="bkEnv"><i style="background:var(--ok)">☁</i><div><b>Enviar backup</b><span id="bkst">${esc(bkTextoStatus())} Botão: envia agora os últimos 7 dias.</span></div></button>
    <button class="mod c" id="tx"><i style="background:#2f9e6e">⇄</i><div><b>Transmissão</b><span>Transmitir ou receber pelo QR</span></div></button>
    <button class="mod c" id="atu"><i style="background:var(--mut)">⟳</i><div><b>Atualizar cadastro ou dia</b><span>Pelo QR da plataforma ou arquivo</span></div></button>
-   ${PERF.linha()}
+   ${PERF.linha()}<div id="avPush" hidden></div>
    <div class="g2"><button class="bt" id="bkTudo" title="Envia tudo o que está guardado neste celular, não só os últimos 7 dias">Backup do histórico completo</button><button class="bt" id="bkCfg">Configurar backup</button></div>
    <div id="turnoInfo" class="sub" hidden></div><div id="filaInfo" class="sub"></div><div class="g2"><button class="bt" id="arqLocal">Arquivar histórico</button><button class="bt" id="dFecha">Fechar</button></div></div>`),g=i=>m.querySelector('#'+i);
-  PERF.ligarLinha(m);g('arqLocal').onclick=arquivoLocal;TURNO.info(g('turnoInfo'));verFila(g('filaInfo'));g('dFecha').onclick=bkFecha;
+  PERF.ligarLinha(m);AVP.info(g('avPush'));g('arqLocal').onclick=arquivoLocal;TURNO.info(g('turnoInfo'));verFila(g('filaInfo'));g('dFecha').onclick=bkFecha;
   g('envp').onclick=()=>{bkFecha();ENVP.todos=false;ENVP.fora.clear();ENVP.so=null;enviar()};
   g('bkEnv').onclick=()=>bkIniciar();g('bkTudo').onclick=()=>bkIniciar(true);
   g('tx').onclick=()=>{bkFecha();transmissao()};g('atu').onclick=()=>{bkFecha();receber()};g('bkCfg').onclick=()=>bkConfig()}
@@ -69754,7 +69890,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   naLista(m,id){const L=this.cfgDe(m).pessoas;return(Array.isArray(L)?L:[]).find(x=>x&amp;&amp;String(x.id)===id)||null},
   /* grava quem usa e quem assina juntos: ou tudo ou nada. Turnos, atendimentos e rotinas existentes não são tocados */
   assinar(id){const N={'linha.eu':id},V={};for(const m of['op','man'])if(M[m]){const x=this.naLista(m,id),[n,i]=this.ASS[m];N[n]=JSON.stringify(x?String(x.n||''):'');N[i]=JSON.stringify(x?String(x.id):'')}
-   try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');AVISO.logo();return true}
+   try{for(const k in N)V[k]=localStorage.getItem(k);for(const k in N)localStorage.setItem(k,N[k]);localStorage.removeItem('linha.eu.depois');AVISO.logo();AVP.conferir().catch(()=>{});return true}
    catch(e){for(const k in V)try{if(V[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,V[k])}catch(x){}return false}},
   regs(k){const v=lerLS(k,[]);return Array.isArray(v)?v.filter(x=>x&amp;&amp;x.id):[]},
   /* nome repetido no cadastro leva o ID */
@@ -70011,14 +70147,15 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    this.prox=p;this.atual=p;return p},
   /* sobrou algo na fila: tenta de novo em 30 s, dobrando até 5 min; sem sinal, espera o aviso de rede */
   agendar(r){clearTimeout(this.t);this.t=0;if(r.cadastro)return void this.esvaziar();if(r.feitos)this.espera=0;if(!this.q.n||navigator.onLine===false||!bkAtivo())return;this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.t=setTimeout(()=>{this.t=0;this.esvaziar()},this.espera)},
-  async rodada(){const R={feitos:0,erro:''},[F,P,ap]=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll()),q(S('conf').get('aparelho'))])),cad=this.cadDevido(),
+  async rodada(){const R={feitos:0,erro:''},[F,P,ap]=await this.tx('readonly',(S,q)=>Promise.all([q(S('fila').getAll()),q(S('fotos').getAll()),q(S('conf').get('aparelho'))])),cad=this.cadDevido(),cfg=AVP.cfgDevida(),
     L=this.ordem(F.filter(x=>x.est==='fila')),fotos=this.ordem(P.filter(x=>x.est==='fila')),orfaos=new Set(F.filter(x=>x.est==='confirmado').map(x=>x.chk));
-   if(!L.length&amp;&amp;!fotos.length&amp;&amp;!cad&amp;&amp;!orfaos.size)return R;
+   if(!L.length&amp;&amp;!fotos.length&amp;&amp;!cad&amp;&amp;!cfg&amp;&amp;!orfaos.size)return R;
    if(navigator.onLine===false)return{...R,erro:'rede'};const c=await this.capaz(false);if(!c.ok)return{...R,erro:c.erro};
    const para=e=>{if(e)R.erro=e;return this.PARA.includes(e)};
    if(cad){const e=await this.publicar(cad,ap);if(para(e))return R;
     /* publicado (ou recusado de vez): a edição que esperava o cadastro tem mais uma tentativa. Falha passageira não gasta a tentativa */
     if(!this.RETEM.includes(e))await this.tx('readwrite',S=>{for(const x of L)if(x.erro==='sem-cadastro')S('fila').put({...x,republicou:true})})}
+   if(cfg)await AVP.publicar(cfg);   /* falha aqui não segura a fila do checklist */
    /* um grupo por checklist e um por foto. Quem falhou menos vai antes, para o que está preso não ser sempre o primeiro; no empate, resposta antes de foto */
    const grupos=[...[...new Set(L.map(x=>x.chk))].map(id=>{const M=L.filter(x=>x.chk===id);return{tent:M[0].tent,vai:()=>this.mandarChk(id,M,R,cad)}}),...fotos.map(f=>({tent:f.tent,vai:()=>this.mandarFoto(f,ap,R)}))].sort((a,b)=>a.tent-b.tent);
    let seguidas=0;for(const g of grupos){const e=await g.vai();if(para(e))return R;seguidas=this.LENTO.includes(e)?seguidas+1:0;if(seguidas>1)return R}
@@ -70204,6 +70341,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  try{if(history.state&amp;&amp;history.state.vacCam)history.replaceState(null,'',location.href)}catch(e){}
  try{const ob=new MutationObserver(()=>CAMADA.sinc());ob.observe(document.body,{childList:true});const vl=document.getElementById('vl');if(vl)ob.observe(vl,{childList:true})}catch(e){}
  PERF.iniciar();AVISO.iniciar();bkPreparar();
+ /* toque na notificação com o app fechado: ./?av=man, chk, chk/<id> ou ges. O parâmetro sai do endereço antes de NAV.url(), senão Home e recarregar abririam o aviso de novo */
+ try{const q=new URLSearchParams(location.search);if(q.has('av')){const r=AVP.P&amp;&amp;AVP.P.rota(q.get('av'));q.delete('av');history.replaceState(history.state,'',location.pathname+(q.size||[...q].length?'?'+q:''));
+  if(r&amp;&amp;M[r.mod]){sessionStorage.setItem('linha.ir',r.mod);if(r.mod==='man'||r.id)sessionStorage.setItem('linha.av.abrir',r.id?r.r:'1')}}}catch(e){}
  /* 2.26.0 · seleção em lote da Manutenção: "☁ Plataforma" volta ao menu e abre o Enviar só com os atendimentos escolhidos */
  let envSo=null;try{envSo=JSON.parse(sessionStorage.getItem('linha.envp.so')||'null');sessionStorage.removeItem('linha.envp.so')}catch(e){}
  if(Array.isArray(envSo)&amp;&amp;envSo.length){ENVP.todos=false;ENVP.fora.clear();ENVP.so=new Set(envSo.map(String));menu();enviar();bkAutoLigar();GD.ligar();return}

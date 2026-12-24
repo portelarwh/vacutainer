@@ -22,6 +22,7 @@ async function montar() {
     const ctx = await browser.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', colorScheme: o.tema || 'light' });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); return r.abort(); });
     if (o.R) await ctx.route(URL_RX + '*', r => { const q = r.request(); let j; if (q.method() === 'GET') j = o.R.get(); else { const c = JSON.parse(q.postData()); j = o.R.post(c); (o.corpos || []).push({ ...c, resp: j }); } return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); });
+    if (o.init) await ctx.addInitScript(o.init[0], o.init[1]);
     await ctx.clock.install({ time: new Date((o.hora || '2026-12-14T14:05') + ':00-03:00') });
     const ls = { 'linha.instalado': '1', 'linha.eu.depois': '1', 'mm.cfg': CFGM, 'mt.cfg': CFGO, 'mm.tec': '"João"', 'mm.tecId': '"9002"', ...(o.R ? { 'linha.backup': { url: URL_RX, token: GRAVA, ap: 'cel1', auto: true, arq: true }, 'linha.bk': { ok: '2026-12-14', em: '2026-12-14T17:00:00.000Z' } } : {}), ...(o.ls || {}) };
     await ctx.addInitScript(s => { if (localStorage.getItem('teste.semente')) return; localStorage.setItem('teste.semente', '1'); for (const [k, v] of Object.entries(s)) if (v != null) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, ls);
