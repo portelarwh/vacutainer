@@ -16,7 +16,7 @@ const MOD = H.text('celular/cadastro'), BASES = H.text('comum/bases'), MARCAS = 
 const ok = m => console.log('ok ' + m);
 const CADPROP = (() => { const i = BASES.indexOf('const vacCadProp = Object.freeze({'), f = BASES.indexOf('\n});', i); assert.ok(i >= 0 && f > i, 'achar vacCadProp'); return new Function(BASES.slice(i, f + 4) + '\nreturn vacCadProp;')(); })();
 const ARV = [{ c: 'EQ01', n: 'Área fictícia de envase' }, { c: 'EQ02', n: 'Esteira fictícia', p: 'EQ01' }, { c: 'EQ..5', n: 'Dois pontos', p: 'EQ01' }, { c: '.X', n: 'Ponto', p: 'EQ01' },
-  { c: '-X', n: 'Hífen', p: 'EQ01' }, { c: '_X', n: 'Sublinhado', p: 'EQ01' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }];
+  { c: '-X', n: 'Hífen', p: 'EQ01' }, { c: '_X', n: 'Sublinhado', p: 'EQ01' }, { c: 'E' + 'Q'.repeat(95), n: 'Longo', p: 'EQ01' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }];
 const MAPA = { a: 'linha-mapa', v: 1, id: 'mk6', geradoEm: '2026-12-23T10:00:00.000Z', vb: [1000, 600], arv: ARV, pontos: [
   { id: '9', n: '1', nome: 'Envase fictício', x: 20, y: 30, eqs: ['EQ01'], niv: 1 }, { id: '6', n: '2', nome: 'Inspeção fictícia', x: 75, y: 50, eqs: ['EQ10'], niv: 1 }] };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -139,6 +139,9 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
         assert.equal(DLG.msgs.length, 1, c + ': um aviso'); assert.match(DLG.msgs[0], new RegExp('O Drive não aceita o nome desta foto: o código ' + c.replace(/\./g, '\\.') + ' ' + mot + '\\..*só por Baixar ou compartilhar'), c);
         DLG.msgs = []; assert.equal(await abre(), true, c + ': tirar assim mesmo abre a câmera'); }
       await ficha('EQ10'); DLG.msgs = []; assert.equal(await abre(), true); assert.deepEqual(DLG.msgs, [], 'código bom: sem aviso');
+      /* longo demais: o motivo certo (não um genérico) */
+      const longo = 'E' + 'Q'.repeat(95); await ficha(longo); DLG.msgs = []; DLG.sim = false; assert.equal(await abre(), false); DLG.sim = true;
+      assert.match(DLG.msgs[0] || '', new RegExp('o código ' + longo + ' é longo demais para o nome da foto \\(até 100 letras com o nome do equipamento\\)'), 'longo demais');
       /* a 100ª foto de EQ11 no dia: 99 nas enviadas deste celular */
       const nomes99 = Array.from({ length: 99 }, (_, i) => 'EQ11_Camera-ficticia_20261223_' + String(i + 1).padStart(2, '0') + '.jpg');
       await p.evaluate(L => localStorage.setItem('linha.cad.enviadas', JSON.stringify([...JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]'),

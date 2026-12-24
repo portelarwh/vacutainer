@@ -13,7 +13,9 @@
 //  V6 rodada 1 da revisão: (a) durante o envio nada muda no rascunho (chamada direta e botões travados) e congela exatamente o que foi ao Drive;
 //     (b) o que o rascunho ganhar entre a montagem e o congelar vai para um rascunho novo, com outro id e a foto copiada, e fica depois do aprovadas;
 //     (c) envio parcial, tirar da lista e refazer: o nome da foto não volta e o Drive termina sem "outro conteúdo"; (d) proposta.json de 0 bytes no Drive
-//     com foto faltando: o reenvio confere as fotos e termina; (e) corpo que não é JSON explica o receptor; código que o Drive recusa (-X): recusa antes de enviar.
+//     com foto faltando: o reenvio confere as fotos e termina; (e) corpo que não é JSON explica o receptor; código que o Drive recusa (-X): recusa antes de enviar;
+//     (f, rodada 2) Editar e Desfazer do mapa, Refazer e Tirar da lista desenhados durante o envio ficam travados e voltam no fim;
+//     (g, rodada 2) memória cheia ao gravar o rascunho novo no congelar: o rascunho com a diferença fica guardado à parte, não é sobrescrito.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const { execFileSync } = require('child_process'), { chromium, devices } = require('playwright');
@@ -256,6 +258,47 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
         await p.evaluate(n => window.VAC_CAD_RASC.tiraFoto(n), nome); }
       assert.deepEqual(S.resps.slice(de2), [], 'nada foi mandado'); await ctx.close();
       ok('V6e corpo que não é JSON explica o receptor; nome que o Drive recusa (código -X) para antes de enviar e manda Baixar ou compartilhar'); }
+
+    // V6f/g · rodada 2 (M3, M1)
+    { S.R = receptorCad(PROPS); S.resps = []; const { ctx, p } = await linha(); await abreCad(p);
+      /* f) envio parado na 2ª foto; a 3ª some do IndexedDB; o redesenho põe Refazer e Tirar da lista travados; o mapa abre com Editar travado */
+      await p.evaluate(() => { window.VAC_LINHA_PLANTA = async () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600"/>'; });   /* planta local para o mapa abrir */
+      let r = await monta(p, 3); await paraInicio(p); let solta; const parou = new Promise(ok2 => { S.espera = o => (o.acao === 'cadEnviar' && o.nome === r.mudancas.fotos[1].nome ? new Promise(res => { solta = res; ok2(); }) : null); });
+      await p.click('#cadEnviar'); await parou;
+      await p.evaluate(([id, n]) => window.VAC_CAD_RASC.idb.tira1(id, n), [r.id, r.mudancas.fotos[2].nome]);
+      await p.evaluate(() => { location.hash = '#eq=EQ10'; }); await p.locator('#cadCod').waitFor(); await p.evaluate(() => { location.hash = '#inicio'; });
+      const f3 = r.mudancas.fotos[2].nome; await p.locator(`[data-refaz="${f3}"]`).waitFor();
+      assert.ok(await p.locator(`[data-refaz="${f3}"]`).isDisabled() && await p.locator(`[data-tirafoto="${f3}"]`).isDisabled(), 'Refazer e Tirar da lista travados durante o envio');
+      await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor();
+      await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled);
+      assert.ok(await p.locator('#cadMapaEd').isDisabled(), 'Editar do mapa travado durante o envio');
+      S.espera = null; solta(); await p.waitForFunction(() => !document.querySelector('#cadMapaEd').disabled, null, { timeout: 30000 });
+      await p.click('#cadMapaEd'); await p.locator('#cadMapaDesf').waitFor(); assert.ok(!(await p.locator('#cadMapaDesf').isDisabled()), 'Desfazer do mapa solto depois do envio');
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator(`[data-refaz="${f3}"]`).waitFor(); assert.ok(!(await p.locator(`[data-tirafoto="${f3}"]`).isDisabled()), 'Tirar da lista solto depois');
+      await p.click(`[data-tirafoto="${f3}"]`); await p.locator(`[data-foto="${f3}"]`).waitFor({ state: 'detached' });
+      /* Desfazer do mapa durante o envio: começa o envio com o mapa em edição */
+      r = await rasc(p); solta = null; const parou2 = new Promise(ok2 => { S.espera = o => (o.acao === 'cadEnviar' && o.nome === 'proposta.json' ? new Promise(res => { solta = res; ok2(); }) : null); });
+      await p.click('#cadEnviar'); await parou2; await p.evaluate(() => { location.hash = '#mapa'; }); await p.locator('#cadMapaEd').waitFor();
+      await p.waitForFunction(() => document.querySelector('#cadMapaMais') && !document.querySelector('#cadMapaMais').disabled); assert.ok(await p.locator('#cadMapaEd').isDisabled());
+      S.espera = null; solta(); await p.waitForFunction(() => !document.querySelector('#cadMapaEd').disabled, null, { timeout: 30000 }); await p.evaluate(() => { location.hash = '#inicio'; });
+      ok('V6f Editar do mapa, Refazer e Tirar da lista desenhados durante o envio ficam travados e voltam no fim');
+      /* g) memória cheia ao gravar o rascunho novo no congelar */
+      r = await monta(p, 1, '#9a3'); await paraInicio(p); const extra = 'EQ10_Area-Trayloader_20261224_66.jpg';
+      S.espera = async o => { if (o.acao !== 'cadEnviar' || o.nome !== 'proposta.json') return; S.espera = null;
+        await p.evaluate(async nome => { const RV = window.VAC_CAD_RASC, x = JSON.parse(localStorage.getItem('linha.cad.rascunho')), c = document.createElement('canvas'); c.width = 20; c.height = 20;
+          const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8)), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('');
+          await RV.idb.poe(x.id, nome, b); x.mudancas.fotos.push({ nome, eq: 'EQ10', w: 20, h: 20, bytes: b.size, sha256: h, marcas: [], em: new Date().toISOString() }); x.ordem.push('f:' + nome);
+          localStorage.setItem('linha.cad.rascunho', JSON.stringify(x));
+          const o = Storage.prototype.setItem; window.__cheio = true; Storage.prototype.setItem = function (k, v) { if (window.__cheio && String(k).startsWith('linha.cad.rascunho')) { const e = new Error('cheio (simulado)'); e.name = 'QuotaExceededError'; throw e; } return o.call(this, k, v); };
+        }, extra); };
+      assert.match(await enviar(p, /memória cheia|Enviado/), /memória cheia/);
+      await p.evaluate(() => { window.__cheio = false; });
+      assert.ok((await enviadas(p)).some(x => x.id === r.id), 'a enviada congelou');
+      await p.evaluate(() => window.VAC_CAD_RASC.mover('9', 44, 44));
+      const guard = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('linha.cad.rascunho.defeito-')).map(k => JSON.parse(localStorage.getItem(k))));
+      assert.ok(guard.some(x => x && x.id === r.id && x.mudancas.fotos.some(f => f.nome === extra)), 'o rascunho com a diferença ficou guardado à parte');
+      assert.notEqual((await rasc(p)).id, r.id, 'a edição abriu outro rascunho'); await ctx.close();
+      ok('V6g memória cheia no congelar: o rascunho com a diferença fica guardado à parte (não é sobrescrito)'); }
     assert.deepEqual(externos, [], 'nenhum pedido externo: ' + externos.join(' | '));
   } finally { if (browser) await browser.close(); srv.close(); }
   assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | '));

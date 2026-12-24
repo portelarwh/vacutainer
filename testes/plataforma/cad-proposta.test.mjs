@@ -234,3 +234,11 @@ test('P-NFC (Task 7, rodada 1): eq em NFD ou NFC com o nome da foto na outra for
   const antes = JSON.stringify(P); assert.equal(c.valida(P), P); assert.equal(JSON.stringify(P), antes, 'a proposta não muda');
   recusa((_, M) => { M.fotos = [f('EQ3_Bomba_20261223_01.jpg', nfd)]; }, 'Nome da foto não bate com o equipamento: EQ3_Bomba_20261223_01.jpg');
 });
+
+test('P-NFC2 (rodada 2): nome já gerado com o código em NFD (MA-Q1_, limpaCod da marca vira -) continua aceito, eq em NFD', () => {
+  const c = api(), nfd = 'MA\u0301Q1', P = boa();
+  P.mudancas.fotos = [{nome: c.nomeFoto(nfd, 'Máquina', '20261223', 1), eq: nfd, w: 1, h: 1, bytes: 1, sha256: 'a1'.repeat(32), marcas: [], em: '2026-12-23T10:02:00.000Z'},
+    {nome: c.nomeFoto(nfd.normalize('NFC'), 'Máquina', '20261223', 2), eq: nfd, w: 1, h: 1, bytes: 1, sha256: 'a1'.repeat(32), marcas: [], em: '2026-12-23T10:02:00.000Z'}];
+  assert.equal(P.mudancas.fotos[0].nome, 'MA-Q1_Maquina_20261223_01.jpg'); assert.equal(P.mudancas.fotos[1].nome, 'M\u00c1Q1_Maquina_20261223_02.jpg');
+  assert.equal(c.valida(P), P, 'as duas formas do prefixo passam');
+});

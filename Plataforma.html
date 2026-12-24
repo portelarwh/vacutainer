@@ -762,8 +762,10 @@ const vacCadProp = Object.freeze({
     for(const f of M.fotos){
       if(!obj(f)||typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||![f.eq,f.em].every(txt)||![f.w,f.h,f.bytes].every(pos)||typeof f.sha256!=='string'||!/^[0-9a-f]{64}$/.test(f.sha256)||!Array.isArray(f.marcas))nao('Foto incompleta na proposta');
       if(nomes.has(f.nome))nao('Foto repetida: '+f.nome);
-      // o receptor v8 grava o nome em NFC e não mexe em eq: a comparação é em NFC (nada é reescrito)
-      if(!f.nome.normalize('NFC').startsWith(vacCadProp.limpaCod(String(f.eq).normalize('NFC'))+'_'))nao('Nome da foto não bate com o equipamento: '+f.nome);
+      // o prefixo vale byte a byte (limpaCod(eq): nome já gerado com o código em NFD, MA-Q1_) ou em NFC (o receptor v8 grava o nome em NFC e não
+      // mexe em eq; o celular manda eq em NFC). Nada é reescrito
+      const pre=c=>vacCadProp.limpaCod(c)+'_';
+      if(!f.nome.startsWith(pre(f.eq))&amp;&amp;!f.nome.normalize('NFC').startsWith(pre(String(f.eq).normalize('NFC'))))nao('Nome da foto não bate com o equipamento: '+f.nome);
       nomes.add(f.nome);
     }
     // N<k> só vale dentro da própria proposta.
@@ -67388,6 +67390,10 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
     Rodada 1: a expressão aceita acento, ponto e código longo (seção 3), aplicada ao nome em NFC; o celular só manda nome que já está em NFC */
  const NOME_RX=/^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$/u,MAX_FOTO=8*1024*1024,SK='linha.cad.enviando';
  const nomeOk=n=>typeof n==='string'&amp;&amp;n===n.normalize('NFC')&amp;&amp;NOME_RX.test(n);
+ /* rodada 2: o código vai na proposta em NFC (eq, pai, pino) e o nome da foto sai do nomeFoto com o código em NFC; o rascunho e o mapa guardam o
+    código como veio do cadastro (nada é reescrito; a plataforma volta do NFC aos bytes do cadastro) */
+ const nfc=c=>String(c).normalize('NFC');
+ const paraProp=M=>({posicoes:M.posicoes.map(q=>q.eq!=null?{...q,eq:nfc(q.eq)}:{...q}),novos:M.novos.map(v=>({...v,pai:nfc(v.pai)})),fotos:M.fotos.map(f=>({...f,eq:nfc(f.eq)}))});
  const OCUP='Envio em andamento: espere terminar para mexer no rascunho.';
  const SEM_V8='O receptor do Drive ainda não aceita o Cadastro (precisa da versão 8). Use Baixar ou compartilhar.',OUTRO='Já há outro arquivo com esse nome no Drive. Use Baixar ou compartilhar.';
  const PEND='A proposta pode já ter chegado ao Drive. Toque em Enviar ao Drive para terminar o envio (ou em Baixar ou compartilhar) antes de mexer no rascunho.';
@@ -67426,7 +67432,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   base(){const e=this.estado();if(e==='ok')return this.ler();
    if(e==='defeito')this.salvaRuim(RK,true);   /* ilegível: guarda à parte, não apaga */
    else{const s0=lsLe(RK);let r0=null;try{r0=JSON.parse(s0)}catch(x){}   /* Task 7: escondido por já aprovado, sem ter congelado (a resposta da proposta.json se perdeu): guarda à parte, nunca por cima */
-    if(r0&amp;&amp;typeof r0.id==='string'&amp;&amp;!this.enviadas().some(x=>x.id===r0.id)&amp;&amp;!Object.keys(localStorage).some(k=>k.startsWith(RK+'.defeito-')&amp;&amp;localStorage.getItem(k)===s0))this.salvaRuim(RK,true)}
+    /* rodada 2 (M1): congelado, mas com algo a mais que a enviada (o rascunho novo não coube no congelar): também guarda à parte */
+    const en=r0&amp;&amp;typeof r0.id==='string'?this.enviadas().find(x=>x.id===r0.id):null,amais=(()=>{if(!en)return false;try{return!!this.resto(r0,en.prop)}catch(x){return true}})();
+    if(r0&amp;&amp;typeof r0.id==='string'&amp;&amp;(!en||amais)&amp;&amp;!Object.keys(localStorage).some(k=>k.startsWith(RK+'.defeito-')&amp;&amp;localStorage.getItem(k)===s0))this.salvaRuim(RK,true)}
    const adm=String(CB.admId()||''),E=this.enviadas();if(!idAdm(adm))throw Error('O ID do ADM não tem letras nem números.');
    const d=new Date(),id=this.novoId(adm,E),kE=E.flatMap(x=>((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;x.prop.mudancas.novos)||[]).map(v=>+String(v.prov).slice(1)||0));
    try{const s=navigator.storage;if(s&amp;&amp;s.persist)s.persist().catch(()=>{})}catch(x){}   /* pede ao navegador para não despejar o rascunho e as fotos */
@@ -67454,7 +67462,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   fotoEq(f){const c=String(f&amp;&amp;f.eq||'');if(!this.conhece(c))throw Error('O código '+c+' não está no mapa enviado.');this.livre(c);return c},
   fotoChk(r,f,troca){if(!troca&amp;&amp;r.mudancas.fotos.length>=60)throw Error('O rascunho já tem 60 fotos. Envie este e comece outro.');
    const pos=v=>Number.isFinite(v)&amp;&amp;v>0;if(typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||!pos(f.w)||!pos(f.h)||!pos(f.bytes)||typeof f.sha256!=='string'||!/^[0-9a-f]{64}$/.test(f.sha256)||!Array.isArray(f.marcas)||typeof f.em!=='string'||!f.em)throw Error('Foto incompleta: '+(f.nome||'sem nome')+'.');
-   if(!f.nome.startsWith(cadLimpaCod(f.eq)+'_'))throw Error('Nome da foto não bate com o equipamento: '+f.nome+'.');
+   if(!f.nome.startsWith(cadLimpaCod(f.eq)+'_')&amp;&amp;!f.nome.normalize('NFC').startsWith(cadLimpaCod(nfc(f.eq))+'_'))throw Error('Nome da foto não bate com o equipamento: '+f.nome+'.');
    if(!troca&amp;&amp;r.mudancas.fotos.some(x=>x.nome===f.nome))throw Error('Foto repetida: '+f.nome+'.')},
   foto(f){this.guarda();this.editavel();const c=this.fotoEq(f),r=this.base();this.fotoChk(r,f);r.mudancas.fotos.push({...f,eq:c});this.topo(r,'f:'+f.nome);return this.gravar(r)},
   /* Task 7: guarda o arquivo e a foto juntos; troca = nome da foto refeita (Refazer). Rodada 1 (I2, M4): a refeita ganha nome novo (o antigo pode já
@@ -67484,7 +67492,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   n(r){return r?r.mudancas.posicoes.length+r.mudancas.novos.length+r.mudancas.fotos.length:0},
   /* a proposta linha-cadastro-proposta v1; geradoEm = a última mexida: o mesmo rascunho dá sempre os mesmos bytes */
   proposta(){this.guarda();const r=this.ler();if(!this.n(r))throw Error('Nenhuma mudança no rascunho.');
-   return{a:'linha-cadastro-proposta',v:1,id:r.id,baseMapa:r.baseMapa,geradoEm:r.em,porId:r.porId,mudancas:JSON.parse(JSON.stringify(r.mudancas))}},
+   return{a:'linha-cadastro-proposta',v:1,id:r.id,baseMapa:r.baseMapa,geradoEm:r.em,porId:r.porId,mudancas:JSON.parse(JSON.stringify(paraProp(r.mudancas)))}},
   /* a Task 7 chama ao fim do envio (Drive ou arquivo): o rascunho vira enviada congelada e o contador sobe (o próximo rascunho tem outro id).
      Rodada 1 (C1): P = a proposta que foi ao Drive (ou foi baixada); é ela que congela, não o rascunho relido. O que o rascunho tiver a mais (ou diferente)
      vai para um rascunho novo, com outro id e as fotos copiadas para ele: o aprovadas da enviada nunca apaga o que não foi enviado */
@@ -67499,8 +67507,8 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(rk&amp;&amp;rk.id===P.id)try{if(novo)localStorage.setItem(RK,JSON.stringify(novo));else localStorage.removeItem(RK)}catch(e){try{localStorage.setItem(RK+'.defeito-'+Date.now(),lr)}catch(x){}throw Error(CHEIO)}
    monta();return L.find(x=>x.id===P.id)},
   /* o que o rascunho tem e a proposta enviada não (posição com outro destino, novo, foto); null se nada */
-  resto(r,P){const M=r.mudancas,S=P.mudancas,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-   const posicoes=M.posicoes.filter(q=>!S.posicoes.some(x=>eq(x,q))),novos=M.novos.filter(v=>!S.novos.some(x=>eq(x,v))),fotos=M.fotos.filter(f=>!S.fotos.some(x=>eq(x,f)));
+  resto(r,P){const M=r.mudancas,N=paraProp(M),S=P.mudancas,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);   /* compara na forma da proposta (NFC); guarda o item como está no rascunho */
+   const posicoes=M.posicoes.filter((q,i)=>!S.posicoes.some(x=>eq(x,N.posicoes[i]))),novos=M.novos.filter((v,i)=>!S.novos.some(x=>eq(x,N.novos[i]))),fotos=M.fotos.filter((f,i)=>!S.fotos.some(x=>eq(x,N.fotos[i])));
    return posicoes.length+novos.length+fotos.length?{posicoes,novos,fotos}:null},
   temChave(M,k){const t=k.slice(0,1),ref=k.slice(2);return t==='p'?M.posicoes.some(q=>q.ponto===ref):t==='e'?M.posicoes.some(q=>q.eq===ref):t==='n'?M.novos.some(v=>v.prov===ref):t==='f'?M.fotos.some(f=>f.nome===ref):false},
   /* "Descartar proposta enviada" (a tela pede confirmação): sai deste celular com as fotos */
@@ -67510,9 +67518,11 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   conciliar(){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],L=this.enviadas(),fora=L.filter(x=>A.includes(x.id));if(!fora.length)return Promise.resolve([]);
    try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(L.filter(x=>!A.includes(x.id))))}catch(e){return Promise.resolve([])}
    return Promise.all(fora.map(x=>IDB.tira(x.id).catch(()=>{}))).then(()=>fora.map(x=>x.id))}};
+ /* código da enviada (em NFC desde a rodada 2) de volta ao código do mapa recebido */
+ function doMapa(c){const s=String(c);if((ARV0&amp;&amp;ARV0.tem(s))||PONTO.has(s))return s;const n=nfc(s);return(ARV0?ARV0.ordem():[]).concat([...PONTO.keys()]).find(x=>nfc(x)===n)||s}
  function monta(){NOVOS=new Set();CONG=new Set();POS=new Map();PINR=new Map();const ex=[];
-  if(ADM){const r=RV.ler(),pos=(L,cong)=>{for(const q of L||[]){if(q.ponto!=null)POS.set(String(q.ponto),{x:q.para.x,y:q.para.y});else if(q.eq!=null)PINR.set(String(q.eq),{x:q.para.x,y:q.para.y,cong})}};
-   for(const x of RV.enviadas()){const M=(x.prop&amp;&amp;x.prop.mudancas)||{};for(const v of M.novos||[]){CONG.add(String(v.prov));ex.push({c:String(v.prov),n:String(v.nome),p:String(v.pai)})}pos(M.posicoes,true)}
+  if(ADM){const r=RV.ler(),pos=(L,cong)=>{for(const q of L||[]){if(q.ponto!=null)POS.set(String(q.ponto),{x:q.para.x,y:q.para.y});else if(q.eq!=null)PINR.set(cong?doMapa(q.eq):String(q.eq),{x:q.para.x,y:q.para.y,cong})}};
+   for(const x of RV.enviadas()){const M=(x.prop&amp;&amp;x.prop.mudancas)||{};for(const v of M.novos||[]){CONG.add(String(v.prov));ex.push({c:String(v.prov),n:String(v.nome),p:doMapa(v.pai)})}pos(M.posicoes,true)}
    if(r){for(const v of r.mudancas.novos){NOVOS.add(v.prov);ex.push({c:v.prov,n:v.nome,p:v.pai})}pos(r.mudancas.posicoes,false)}}
   ARV=ex.length&amp;&amp;ARV0?cadArv({arv:[...MAPA.arv,...ex]}):ARV0;IDX=ARV?ARV.ordem().map(c=>[c,norm(c+' '+ARV.nome(c))]):[]}
  window.VAC_CAD_RASC=RV;
@@ -67521,15 +67531,17 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  /* nn: sequência de 2 dígitos por código e dia, no rascunho e nas enviadas guardadas */
  /* rodada 1 (I2): também o que o envio em andamento já mandou ou tentou (enviando.feitos e .tent) e as fotos das enviadas: tirar da lista, desfazer ou
     refazer uma foto que já está no Drive não repete o nome. Passa de 99 (o Drive recusa; avisoNome avisa antes da câmera) e para em 999 */
- function nomeNovo(eq){const c=String(eq),dia=hojeDia(),pre=cadLimpaCod(c)+'_',r=RV.ler(),s0=envLe();let m=0;
+ function nomeNovo(eq){const c=String(eq),dia=hojeDia(),pre=cadLimpaCod(nfc(c))+'_',r=RV.ler(),s0=envLe();let m=0;
   const L=[...(r?r.mudancas.fotos.map(f=>f.nome):[]),...(s0?[...s0.feitos,...(Array.isArray(s0.tent)?s0.tent:[])]:[]),
    ...RV.enviadas().flatMap(x=>[...(Array.isArray(x.nomes)?x.nomes:[]),...((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;Array.isArray(x.prop.mudancas.fotos))?x.prop.mudancas.fotos.map(f=>f&amp;&amp;f.nome):[])])];
   for(const s of L){if(typeof s!=='string'||!s.startsWith(pre))continue;
-   const q=/^[A-Za-z0-9-]*_(\d{8})_(\d{2,3})\.jpe?g$/.exec(s.slice(pre.length));if(q&amp;&amp;q[1]===dia)m=Math.max(m,+q[2])}
-  if(m>=999)throw Error('Já há 999 fotos de '+c+' hoje neste celular.');return cadNomeFoto(c,(ARV&amp;&amp;ARV.nome(c))||'',dia,m+1)}
+   const q=/^[A-Za-z0-9-]*_(\d{8})_(\d{2,3})\.jpe?g$/.exec(s.normalize('NFC').slice(pre.length));if(q&amp;&amp;q[1]===dia)m=Math.max(m,+q[2])}
+  if(m>=999)throw Error('Já há 999 fotos de '+c+' hoje neste celular.');return cadNomeFoto(nfc(c),(ARV&amp;&amp;ARV.nome(c))||'',dia,m+1)}
  /* rodada 1: antes de abrir a câmera, avisa quando o nome da foto não passaria no receptor (seção 3), com o motivo e a saída (Baixar ou compartilhar) */
- function avisoNome(eq){const c=String(eq),k=cadLimpaCod(c),n=nomeNovo(c);if(nomeOk(n))return'';
-  const q=/_(\d+)\.jpe?g$/.exec(n),mot=/^[._-]/.test(k)?'o código '+c+' começa com "'+k[0]+'"':k.includes('..')?'o código '+c+' tem ".."':q&amp;&amp;+q[1]>99?'já há 99 fotos de '+c+' hoje neste celular (o número da foto tem 2 dígitos)':'o código '+c+' é longo demais para o nome da foto';
+ function avisoNome(eq){const c=String(eq),k=cadLimpaCod(nfc(c)),n=nomeNovo(c);if(nomeOk(n))return'';
+  const q=/^(.*)_\d{8}_(\d+)\.jpe?g$/.exec(n)||[],mot=n!==n.normalize('NFC')?'o nome da foto não fica em NFC':/^[._-]/.test(k)?'o código '+c+' começa com "'+k[0]+'"'
+   :k.includes('..')?'o código '+c+' tem ".."':+q[2]>99?'já há 99 fotos de '+c+' hoje neste celular (o número da foto tem 2 dígitos)'
+   :String(q[1]||'').length>100?'o código '+c+' é longo demais para o nome da foto (até 100 letras com o nome do equipamento)':'o nome da foto fica fora do padrão do Drive';
   return'O Drive não aceita o nome desta foto: '+mot+'. O rascunho com esta foto não vai pelo Enviar ao Drive, só por Baixar ou compartilhar.'}
  /* cópia mínima do reduzirFoto do Manutenção: 1280 px no lado maior, JPEG 0,7, sem EXIF (o canvas não leva os metadados) */
  const fotoIlegivel=f=>{const n=String(f&amp;&amp;f.name||'').slice(0,60),heic=/\.(heic|heif)$/i.test(n)||/hei[cf]/i.test(String(f&amp;&amp;f.type||''));
@@ -67583,7 +67595,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  const PERDIDA=L=>'Foto perdida: '+L.join(', ')+'. Refaça ou tire da lista antes de enviar ou baixar.';
  let PTK=0;
  async function marcaPerdidas(){if(!ADM)return;const r=RV.ler();if(!r||!r.mudancas.fotos.length)return;const tk=++PTK,L=await perdidas(r.id,r.mudancas.fotos);if(tk!==PTK||!L.length)return;
-  for(const li of el.querySelectorAll('[data-foto]'))if(L.includes(li.dataset.foto)&amp;&amp;!li.querySelector('.perd'))li.insertAdjacentHTML('beforeend',`<span class="perd">foto perdida</span><button type="button" class="bt" data-refaz="${esc(li.dataset.foto)}">Refazer</button><button type="button" class="bt" data-tirafoto="${esc(li.dataset.foto)}">Tirar da lista</button>`);
+  for(const li of el.querySelectorAll('[data-foto]'))if(L.includes(li.dataset.foto)&amp;&amp;!li.querySelector('.perd'))li.insertAdjacentHTML('beforeend',`<span class="perd">foto perdida</span><button type="button" class="bt" data-refaz="${esc(li.dataset.foto)}"${trv()}>Refazer</button><button type="button" class="bt" data-tirafoto="${esc(li.dataset.foto)}"${trv()}>Tirar da lista</button>`);
   el.querySelectorAll('#cadEnviar,#cadBaixar').forEach(b=>{b.disabled=true});const n=document.getElementById('cadPerdida');if(n){n.hidden=false;n.textContent=PERDIDA(L)}}
  const blobB64=b=>new Promise((ok,nao)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]||'');f.onerror=()=>nao(f.error);f.readAsDataURL(b)});
  /* textos da seção 6 do contrato do receptor v8 */
@@ -67629,7 +67641,8 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   if(!m)return'Nada foi compartilhado. A proposta continua no rascunho.';await RV.congelar('arquivo',P);
   return m+'. A proposta '+P.id+' ficou guardada como enviada, aguardando aprovação (na plataforma: Importações › 07).'}
  /* rodada 1 (C1): durante o envio, os botões que mexem no rascunho ficam travados (data-trava); o RV.editavel recusa também a chamada direta */
- const TRAVA='#cadEnviar,#cadBaixar,#cadDesfazer,#cadFoto,#cadGaleria,#cadFilho,#cadPor,#cadFilhoOk,#cadMapaEd,[data-refaz],[data-tirafoto]';
+ const TRAVA='#cadEnviar,#cadBaixar,#cadDesfazer,#cadFoto,#cadGaleria,#cadFilho,#cadPor,#cadFilhoOk,#cadMapaEd,#cadMapaDesf,[data-refaz],[data-tirafoto]';
+ const trv=()=>ENV.ocupado?' disabled data-trava':'';   /* botão desenhado durante o envio: travado e solto no fim */
  const trava=()=>{document.querySelectorAll(TRAVA).forEach(b=>{if(!b.disabled){b.disabled=true;b.dataset.trava=''}})};
  async function envAcao(f){if(ENV.ocupado)return ENV.msg;ENV.ocupado=true;trava();let m;
   try{m=await f()}catch(x){m=x.message||String(x)}finally{ENV.ocupado=false;document.querySelectorAll('[data-trava]').forEach(b=>{b.disabled=false;delete b.dataset.trava})}
@@ -67792,12 +67805,12 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   const reposiciona=()=>{for(const[e,p]of PINOS){const o=MAPA.pontos.find(q=>String(q.id)===String(p.id)),v=POS.get(String(p.id))||o;p.x=v.x;p.y=v.y;e.style.left=pc(p.x)+'%';e.style.top=pc(p.y)+'%'}provDesenha();edTexto()};
   const ed=d.querySelector('#cadMapaEd');let EDMSG='';
   const edTexto=()=>{const t=document.getElementById('cadEdTxt'),b=document.getElementById('cadMapaDesf');if(!t)return;const n=RV.n(RV.ler());
-   t.textContent=EDMSG||((MV.por?'Toque no mapa onde fica '+MV.por+'. ':'Segure um pino para mover. ')+(n?plural(n,'mudança','mudanças')+' no rascunho.':'Rascunho vazio.'));if(b)b.disabled=!n};
+   t.textContent=EDMSG||((MV.por?'Toque no mapa onde fica '+MV.por+'. ':'Segure um pino para mover. ')+(n?plural(n,'mudança','mudanças')+' no rascunho.':'Rascunho vazio.'));if(b){b.disabled=!n||RV.travado();if(n&amp;&amp;ENV.ocupado)b.dataset.trava=''}};
   function edGrava(f){EDMSG='';try{f()}catch(x){EDMSG=x.message||String(x)}reposiciona()}
   const edLiga=on=>{MV.ed=on;if(!ed)return;ed.setAttribute('aria-pressed',on?'true':'false');const b=document.getElementById('cadEdBar');
    if(on&amp;&amp;!b){d.querySelector('#cadMapaV').insertAdjacentHTML('afterend','<div class="cme" id="cadEdBar"><p id="cadEdTxt" role="status"></p><button type="button" class="bt" id="cadMapaDesf">Desfazer</button></div>');
     document.getElementById('cadMapaDesf').onclick=()=>edGrava(()=>RV.desfazer())}else if(!on&amp;&amp;b){b.remove();MV.por=''}EDMSG='';edTexto();remede()};
-  if(ed){ed.disabled=RV.estado()==='futuro';ed.onclick=()=>edLiga(!MV.ed)}
+  if(ed){ed.disabled=RV.estado()==='futuro'||RV.travado();if(ENV.ocupado&amp;&amp;RV.estado()!=='futuro')ed.dataset.trava='';ed.onclick=()=>edLiga(!MV.ed)}   /* rodada 2: travado durante o envio */
   provDesenha();
   const remede=()=>{const c=centro(),k=S.k;medir();foca(c.x,c.y,k)};MV.rs=remede;addEventListener('resize',remede);   /* girar a tela mantém o centro e o zoom */
   MV.vista=()=>{const c=centro();return{k:S.k,x:c.x,y:c.y}};
@@ -72501,70 +72514,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.27",
-      "sha256": "fd6dee08b498288eeee84cecf8a9446e23383a632769dfe9dd2609b26aa2318b",
-      "bytes": 2853783
+      "sha256": "bec943208b12a631a748584a59b27331edfb65c4aa023f5fe62838bc5bec860b",
+      "bytes": 2853950
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.17",
-      "sha256": "a079d813b54aa165a7928cf0d551bbec9bd37527e16e2fe43c16e517e4358e1a",
-      "bytes": 1220809
+      "sha256": "712e3a927da54c2cfcfadde4e52511910a1988ac5fd4775a6ce5fbad27cc53e2",
+      "bytes": 1220976
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.9",
-      "sha256": "9d7c65f73c2dce5621f0153c8a98ef174d01e901f17ec3252682393ed1ac0b4b",
-      "bytes": 1851694
+      "sha256": "0106356c78103b6f3a1c0172b708b88c0634f7ea06eadac4dfe3b8952ea8b850",
+      "bytes": 1851861
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.8",
-      "sha256": "5ec70b8ec7f8dce9ae18cea5c8b18dcc51aa7b1eef4a0ae19c36bd8be5aca63e",
-      "bytes": 1078154
+      "sha256": "5e0cf1e8e90a05de986f43c8dcc795ccb8b723f9689ad6786559fab8fc8dfbd3",
+      "bytes": 1078321
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.5",
-      "sha256": "465937acb3a28007f1f59735d32e7696a970cde952bebadbb06a24fbd3d6a8e3",
-      "bytes": 987851
+      "sha256": "df84655d6386b58b868820386e19392ed3bb0d3ed335e507590a22f7f401f7f5",
+      "bytes": 988018
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "b24f517a4be8c6d0ad83743af7f9d477f35fbb097db4134c760f80c16c48a0a3",
-      "bytes": 947171
+      "sha256": "cc71c99ab14ba5acbf48bb3765b4fdf0e35dc6646d1d1773fb84890d649321ed",
+      "bytes": 947338
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.19.0",
-      "sha256": "25a6a49200c310dcd7e3ea890cee165b884d70abeac1dca25c96f59ec237d048",
-      "bytes": 1724233
+      "sha256": "525f658ddff327a2b1773dd12ba9ee14dc6a7eaa67057811666d8a2e2512a64e",
+      "bytes": 1724400
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a4bf134214e0a6889195f613795eec0be0838e1a84578dbf2cf1210866f980df",
-      "bytes": 788444
+      "sha256": "175fe8675801bd3a3fe28679d238960c76fcae223e649f18d464b90faa6ece70",
+      "bytes": 788611
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.31",
-      "sha256": "98993fedd6a378379cd94becfa77764abe87327c7ea59f72f52fd07da62afd86",
-      "bytes": 1840007
+      "sha256": "40368d5820af1fc2e34b908e1e46566f998aae7d288890eb71c0028f6c367864",
+      "bytes": 1840174
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "23135d29cc8d2788e7fd52c68497a92db1e55c31bacf446b8ada1c08587b931f",
+  "enginesSha256": "ee1beaca9a08338c210358e9235786819ae29d95a37eb2fb3d754c9585906628",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
