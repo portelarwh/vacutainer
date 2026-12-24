@@ -209,3 +209,6 @@ test('prazo e conclusão no mesmo instante: o documento é relido com a trava; c
   const E = corre(R => { R.resp('P1', PERG); certo(R.conclui('P1')); }, { doc: { pessoas: ['P1'] } }); assert.deepEqual(E.chaves('chkPrazo'), K('prazo', ['L1', 'L2', 'S1'], PZ), 'só falta conferir: o turno não recebe'); assert.equal(corre(() => {}).chaves('chkPrazo').length, 6);
   const F = corre(R => { R.sim.leitura = (op, nome) => { if (op === 'getBlob' && nome === ID + '.json') throw new Error('Drive fora'); }; }); assert.deepEqual(F.chaves(), []); F.sim.leitura = null; F.roda(PRAZO + 15 * MIN); assert.equal(F.chaves('chkPrazo').length, 6, 'não deu para reler: tenta na rodada seguinte');
 });
+test('sem a chave dos avisos, a edição grava o mesmo passo da v7: nada de "novas"', () => {
+  for (const avisos of [false, true]) { const R = novo({ avisos, doc: { pessoas: ['P1'] } }); certo(R.edita('L1', { pessoas: ['P1', 'P3'] })); assert.deepEqual(R.doc().passos.at(-1).novas, avisos ? ['P3'] : undefined); assert.equal('novas' in certo(R.pede('chkLer', { id: ID })).doc.passos.at(-1), avisos); }
+});

@@ -601,7 +601,7 @@ function chkAplica(c, id, eventos, acao) {
     try { return um(x); } catch (err) { return Object.assign({ id: chkObj(x) && x.id != null ? x.id : '' }, chkNao('invalido', { campo: 'evento' })); }
   });
   if (geral) return { erro: geral };
-  if (mudou && acao === 'editar') {     // quem esta edição incluiu, para o reenvio saber a quem falta avisar
+  if (mudou && acao === 'editar' && avPar(c.aviso.props)) {     // quem esta edição incluiu, para o reenvio saber a quem falta avisar. Sem a chave dos avisos, o documento fica igual ao da v7
     const novas = doc.pessoas.filter(function (p) { return o.doc.pessoas.indexOf(p) < 0; });
     if (novas.length) doc.passos[doc.passos.length - 1].novas = novas;
   }
