@@ -124,6 +124,25 @@ const responde = (X, r) => X.f.evaluate(r => { window.__resp = r.slice(); window
         caso(t10.some(m => /use a faixa no alto/.test(m)) && !i10.includes(id10) && r10.fila === 1, `${n} · 10 Restaurar com a base trocada e a fila recusada: nada restaurado e o texto diz a saída`, JSON.stringify({ t10, r10 }));
         await por(atual10); await grava(A1);
       }
+      // 15 · outra base entra e a faixa conta a já gravada; sem clicar, a pessoa grava uma nova nela (relógio andando): a nova grava, a antiga não entra e continua na faixa; Gravar com Cancelar na 2ª pergunta não a põe
+      { const idA = await faz(A1, 't15a'); await assenta(A1); const certo = await ler(); await por(outra(certo, 'outra-base-15'));
+        await A1.f.waitForTimeout(1200); await A1.f.evaluate(() => Store.reload()); await A1.f.waitForTimeout(400); await desenha(A1); const fx0 = await faixa(A1);
+        await A1.f.waitForTimeout(1200); const idB = await faz(A1, 't15b'); await assenta(A1); await A1.f.waitForTimeout(1200);
+        await A1.f.evaluate(() => Store.reload()); await assenta(A1); await A1.f.waitForTimeout(400); await assenta(A1);
+        const r = await est(A1), i = await ids(); await desenha(A1); const fx = await faixa(A1);
+        await responde(A1, [false]); await A1.f.click('[data-vac-troca="gravar"]'); await assenta(A1); const i2 = await ids(); await desenha(A1); const fx2 = await faixa(A1);
+        caso(fx0 && /já tinham? sido gravada/.test(fx0.texto) && i.includes(idB) && !i.includes(idA) && r.fila === 0 && !r.erro && fx && /já tinham? sido gravada/.test(fx.texto) && !i2.includes(idA) && !fx2,
+          `${n} · 15 outra base com a faixa; a pessoa grava uma nova nela sem clicar: a nova grava, a já gravada na original não entra (nem pela hora) e a 2ª pergunta continua`, JSON.stringify({ fx0, r, i, fx, i2, fx2 })); }
+      // 16 · outra base entra; ela é apagada e a página cria a base de novo (Recriar, com a cópia deste navegador): a já gravada na original não entra
+      { const idA = await faz(A1, 't16a'); await assenta(A1); await por(outra(await ler(), 'outra-base-16'));
+        await A1.f.waitForTimeout(1200); await A1.f.evaluate(() => Store.reload()); await A1.f.waitForTimeout(400);
+        await A1.p.evaluate(async n => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); await d.removeEntry(n); }, arq);
+        await A1.f.waitForTimeout(1200); await A1.f.evaluate(() => Store.reload()).catch(() => { }); await responde(A1, [true, true]);
+        const rec = await A1.f.evaluate(async () => { try { await Store.recriar(); return 'ok'; } catch (e) { return 'erro: ' + e.message; } }); await assenta(A1);
+        await A1.f.waitForTimeout(1200); const idB = await faz(A1, 't16b'); await assenta(A1); await A1.f.waitForTimeout(1200);
+        await A1.f.evaluate(() => Store.reload()).catch(() => { }); await assenta(A1); await A1.f.waitForTimeout(400); await assenta(A1);
+        let i = []; try { i = await ids(); } catch (e) { i = ['sem base: ' + e.message]; } const r = await est(A1); await desenha(A1); const fx = await faixa(A1);
+        caso(i.includes(idB) && i.includes('outra-base-16') && !i.includes(idA) && r.fila === 0 && fx && /já tinham? sido gravada/.test(fx.texto), `${n} · 16 outra base apagada e criada de novo pela página (Recriar): a nova grava e a já gravada na original não entra`, JSON.stringify({ rec, r, i: i.slice(-4), fx })); }
     }, ['A', 'A']);
   }
 

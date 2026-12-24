@@ -179,3 +179,12 @@ test('TROCA-BASE · Gravar na faixa: a confirmada velha não passa por cima do v
  A.confirma=true;await vm.runInContext('vacTrocaGravar',A.ctx)(A.S);await A.quieto();
  const p=(P.base().pontos||[]).find(q=>String(q.id)==='9');assert.equal(p&&p.nome,'NOVO');assert.equal(A.S.queue.length,0);
 });
+test('TROCA-BASE · outra base com a faixa; a pessoa grava NOVO nela sem clicar (relógio andando): ponto 9 fica NOVO e a ANTIGO continua na faixa',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('A',P,rel,prng(32));await A.abrir();await A.salvar();const antes=JSON.parse(JSON.stringify(P.base()));
+ rel.t+=60000;A.commit({k:'ponto',it:{id:'9',nome:'ANTIGO'}});await A.salvar();
+ antes.auditoria=[{id:'outra-base',em:'2026-11-01T00:00:00.000Z',por:'Outra pasta'}];antes.rev=1;antes.revId='outra-base';P.gravar(antes);
+ rel.t+=60000;await A.abrir();assert.equal((A.S._trocConf||[]).length,1,'a ANTIGO na faixa');
+ rel.t+=60000;A.commit({k:'ponto',it:{id:'9',nome:'NOVO'}});await A.salvar();assert.equal(A.S.queue.length,0,'a NOVO grava na outra base');assert.equal(A.S.lastErr,'');
+ rel.t+=60000;await A.abrir();await A.salvar();
+ const p=(P.base().pontos||[]).find(q=>String(q.id)==='9');assert.equal(p&&p.nome,'NOVO');assert.equal((A.S._trocConf||[]).length,1,'a ANTIGO continua na faixa');
+});
