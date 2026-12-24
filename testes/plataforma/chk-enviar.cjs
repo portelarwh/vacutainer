@@ -57,6 +57,24 @@ require('./chk-telas-base.cjs')('chk-enviar', ({ browser, base, LINHA, H, assert
         await m.goBack(); await m.locator('#dados').waitFor(); await m.context().close(); }
         ok('montar e enviar em 390 e 360; prazo 05:00 do 3º turno é dia seguinte; Voltar, recarregar e sem rede mantêm o rascunho'); },
 
+      // a lista muda debaixo do dedo: o segundo toque no mesmo ponto não pega a pergunta vizinha nem desfaz o primeiro; depois da pausa, vale. No iPhone o botão tocado não recebe o foco e a tela corre de outro jeito
+      async toqueVizinho() { for (const semFoco of [false, true]) {
+        const ms = t => new Promise(r => setTimeout(r, t)), onde = semFoco ? 'sem foco, ' : 'com foco, ', { m } = await pronto(); await m.a('novo').click(); await cel(m, 'METRO', 1).click(); await cel(m, 'KALLFASS', 1).click(); await passo(m, 2); for (const b of await m.a('verMais').all()) await b.click();
+        for (const t of ['Avulsa um', 'Avulsa dois', 'Avulsa três']) { await m.fill('#tnAv', t); await m.a('avulsa').click(); await m.locator('#tnAvs', { hasText: t }).waitFor(); }
+        if (semFoco) await m.evaluate(() => document.addEventListener('mousedown', e => e.preventDefault(), true));
+        const ids = q => m.locator(q + ' [data-q]').evaluateAll(L => L.map(x => x.dataset.q)), lista = () => ids('[data-bloco]'), fora = () => ids('#tnFora'), metro = () => ids('[data-bloco="e|metro"]');
+        const toca = async (l, pausas, fx = .5) => { await ms(500); await l.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await ms(150); const r = await l.boundingBox(), x = r.x + r.width * fx, y = r.y + r.height / 2; await m.touchscreen.tap(x, y); for (const p of pausas) { await ms(p); await m.touchscreen.tap(x, y); } await ms(150); };
+        const tira = m.locator('[data-bloco="e|metro"] [data-a="tirar"]'), inteira = await lista(), M = await metro(), repoe = async () => { while (await m.a('volta').count()) { const n = await m.a('volta').count(); await m.a('volta').first().click(); await ate(async () => await m.a('volta').count() < n, 'incluída de volta'); } }; assert.ok(M.length > 3);
+        for (const z of [40, 90, 150, 220, 280, 350]) { await toca(tira.nth(1), [z]); assert.deepEqual([await lista(), await fora()], [inteira.filter(i => i !== M[1]), [M[1]]], onde + 'Tirar, ' + z + ' ms: sai só a tocada'); await repoe(); }
+        await toca(tira.nth(1), [150, 150, 150, 150]); assert.deepEqual(await fora(), [M[1]], onde + 'cinco toques seguidos: sai só a tocada'); await repoe();
+        await toca(tira.nth(1), [550]); assert.deepEqual((await fora()).sort(), [M[1], M[2]].sort(), onde + 'duas seguidas de propósito, no mesmo lugar');
+        await toca(tira.first(), []); await toca(m.a('volta').first(), [150]); assert.equal((await fora()).length, 2, onde + 'Incluir: volta só a tocada'); await toca(m.a('volta').first(), [550]); assert.equal(await m.a('volta').count(), 0, onde + 'Incluir duas de propósito'); assert.deepEqual((await lista()).sort(), [...inteira].sort());
+        const av = await ids('#tnAvs'); await toca(m.a('tirarAv').nth(1), [150]); assert.deepEqual(await ids('#tnAvs'), [av[0], av[2]], onde + 'avulsa: sai só a tocada');
+        for (const z of [40, 350]) { const o = await metro(); await m.a('mexer', `[data-id="${o[0]}"]`).click(); await toca(m.a('descer'), [z], .95); assert.deepEqual([await fora(), (await metro()).filter(i => i !== o[0])], [[], o.slice(1)], onde + 'Descer, ' + z + ' ms: nada sai e as vizinhas ficam na ordem'); assert.notEqual((await metro())[0], o[0]); await m.a('mexer', `[data-id="${o[0]}"]`).click(); }
+        const o = await metro(); await m.a('mexer', `[data-id="${o[0]}"]`).click(); for (let i = 1; i < 3; i++) { await toca(m.a('descer'), []); assert.equal((await metro()).indexOf(o[0]), i, onde + 'Descer, toque ' + i); }
+        await m.context().close(); }
+        ok('na montagem, dois toques rápidos em Tirar, Incluir e nas setas não mexem na vizinha; com pausa, valem'); },
+
       async envio() {
         const { D, m } = await pronto(); await monta(m); D.modo = 'perde'; await envia(m); await m.diz(/^Envio não confirmado/); const id = D.ids()[0], a = D.pedidos.filter(o => o.acao === 'chkEnviar')[0]; assert.equal(D.ids().length, 1, 'o Drive gravou e a resposta se perdeu'); assert.ok(!/Enviado ao/.test(await m.locator('#c').innerText()));
         await m.menu(); await m.chk(); assert.match(await m.locator('#tnRasc').innerText(), /sem confirmação/); await m.a('continuar').click(); D.modo = ''; await envia(m); await m.diz(/^Enviado/); const E = D.pedidos.filter(o => o.acao === 'chkEnviar'); assert.deepEqual(E.at(-1).documento, a.documento, 'o mesmo documento'); assert.equal(D.ids().length, 1, 'não duplica');
