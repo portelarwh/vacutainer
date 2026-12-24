@@ -42,7 +42,7 @@ function receptor(props, op = {}) {
   const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
   const le = (o, nome) => { sim.uso.drive++; if (sim.leitura) sim.leitura(o, nome); }, raiz = drive({ le, hora: sim.agora == null ? null : () => sim.agora, vivoAntes: () => sim.vivoAntes, lixeira: nome => { if (sim.falhaLixeira) sim.falhaLixeira(nome); }, conta: o => { sim.drive[o] = (sim.drive[o] || 0) + 1; }, antes: (o, nome) => { if (sim.falha) sim.falha(o, nome); sim.gravacoes.push({ op: o, nome, comTrava: presa }); } });
   const ctx = {
-    DriveApp: { getFolderById: () => { le('getFolderById', ''); return raiz; } },
+    DriveApp: { getFolderById: () => { le('getFolderById', ''); sim.drive.getFolderById = (sim.drive.getFolderById || 0) + 1; return raiz; } },
     console: Object.fromEntries(['log', 'info', 'warn', 'error'].map(n => [n, (...a) => { sim.registros.push(a.join(' ')); }])),
     ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: m => { if (m !== 'FULL') throw new Error('modo'); if (sim.recusaEscopo) throw new Error('Authorization is required to perform that action.'); }, getProjectTriggers: () => sim.acionadores.slice(), deleteTrigger: t => { sim.acionadores.splice(sim.acionadores.indexOf(t), 1); },
       newTrigger: f => ({ timeBased: () => ({ everyMinutes: min => ({ create() { const t = { min, getHandlerFunction: () => f }; sim.acionadores.push(t); return t; } }) }) }) },

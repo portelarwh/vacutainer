@@ -6625,7 +6625,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.217',d:'2026-12-23',itens:[
+ {v:'3.2.217',d:'2026-12-24',itens:[
   ['novo','Linha 2.52.0, celular: a liderança monta o checklist de limpeza, escolhe turno, prazo e pessoas, e envia. Precisa do receptor do Drive na versão 7.'],
   ['novo','Linha 2.52.0, celular: o turno preenche o mesmo checklist em vários celulares. Cada um toca em Eu faço e vê o que os outros responderam.'],
   ['novo','Linha 2.52.0, celular: NOK pede observação e foto, ou o motivo de ir sem foto. Respostas diferentes ficam as duas à vista até alguém resolver.'],
@@ -8577,10 +8577,9 @@ const MT_APP={
     Só avisam no celular; não bloqueiam nem mudam número. Vazio = padrão do app: hora acima de 150% do plano e scrap acima de 2,5%. */
  ALERTA_PADRAO:{horaPct:150,scrapPct:2.5},
  alertas(D){const a=((D.parametros||{}).celular||{}).alertas||{},n=v=>{const x=+v;return v!=null&amp;&amp;v!==''&amp;&amp;x>0?x:null};return{horaPct:n(a.horaPct)??this.ALERTA_PADRAO.horaPct,scrapPct:n(a.scrapPct)??this.ALERTA_PADRAO.scrapPct}},
- /* 23/12/2026 · avisos ao técnico no Linha (parametros.celular.avisos = {man:{depois}}, aditivo; o formato completo está na parte B do plano
-    2026-12-23-linha-avisos). Vai sempre ao celular com o valor em vigor (sem o campo, ligado): restaurar uma cópia
-    anterior à escolha também religa o celular. Pacote de plataforma antiga, sem avisos, mantém o que o celular tem. */
- avisosCel(D){const m=(((D.parametros||{}).celular||{}).avisos||{}).man;return{avisos:{v:1,ev:{man:{depois:m?.depois!==false}}}}},
+ /* avisos do Linha (parametros.celular.avisos) prontos para o celular e para o receptor. Vai sempre com o valor em vigor, também o que está no padrão: restaurar uma cópia
+    anterior à escolha também muda o celular. Pacote de plataforma antiga, sem avisos, mantém o que o celular tem. */
+ avisosCel(D){return{avisos:AvCel.pacote(D)}},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
@@ -8910,6 +8909,120 @@ Object.assign(SimLinha,{
    try{Q.aplicar({a:'linha-os',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),geradoEm:new Date().toISOString(),os:[0,1,2].map(i=>{const e=eqs[i%eqs.length];return{id:'OS-DEMO-'+(i+1),eq:String(e.c),sint:['Vazamento','Ruído na guia','Sensor sujo'][i]+' (demonstração)',status:'aberta',ab:ontem,resp:p2.nome}})})}catch(e){}}
   return{turnos:TT.length,atend:AT.length,rotinas:RT.length,dia,os:3}}
 });
+/* Avisos do celular (Task 4 do plano 2026-12-23-linha-avisos): o quê, quando e para quem. Grava em parametros.celular.avisos = {man:{on,antes,depois,antesMin,depoisMin},
+   <evento>:{on,para:{perfis,turnos,pessoas}}}, só o que mudou; sem o campo valem os padrões (os de celular/avisos-regras e PARA, abaixo). Ao celular vai tudo resolvido, no
+   formato que o avisoConfig do receptor confere: um campo fora da regra faria o Drive recusar a configuração inteira. ras = o que foi mexido e ainda não foi salvo, por campo.
+   de = o evento como estava gravado quando a pessoa começou a mexer nele: se mudou até o Salvar, nada é gravado e o rascunho vai para outro[evento] = {ras,por,em}, para reaplicar. */
+const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',
+ /* [evento, nome, onde vale]: app = já funciona com o Linha aberto; drive = depende do receptor 8; nada = ainda não sai */
+ EV:[['man','Atendimentos do turno para finalizar','app'],['chkEnviado','Checklist enviado','drive'],['chkConcluido','Checklist concluído','drive'],['chkPrazo','Checklist não concluído no prazo','drive'],
+  ['turnoFechado','Turno fechado','drive'],['aberto12h','Atendimento aberto há mais de 12 h','drive'],['versao','Versão nova do app','drive']],
+ ONDE:{app:['ok','Já vale no app'],drive:['info','Precisa do receptor 8 e de Ativar avisos no celular']},
+ FIXO:{man:'O próprio técnico',chkEnviado:'Quem foi escolhido no checklist',chkPrazo:'Quem está no checklist',aberto12h:'O próprio técnico'},
+ NOTA:{chkConcluido:'Desligar este aviso desliga também o pedido de conferência à liderança.'},
+ PARA:{chkConcluido:{perfis:['LIDER','SUP']},chkPrazo:{perfis:['LIDER','SUP']},turnoFechado:{perfis:['LIDER','SUP']},aberto12h:{perfis:['LIDER']},versao:{}},
+ regras(){return this._r=this._r||new Function(vacCodigo.celular('avisos-regras')+'\nreturn contratoAvisos()')()},
+ salvo(D){return((D.parametros||{}).celular||{}).avisos||{}},
+ cru(D,k){return clone(this.salvo(D)[k]??null)},
+ lista(p){const L=x=>[...new Set((Array.isArray(x)?x:[]).map(String))].sort();return{perfis:L(p?.perfis),turnos:L(p?.turnos),pessoas:L(p?.pessoas)}},
+ minuto(v,padrao){const n=v==null||v===''?NaN:+v;return Number.isInteger(n)&amp;&amp;n>=5&amp;&amp;n<=120?n:padrao},
+ /* o que está valendo para o evento; com ras, já com o que foi mexido na tela */
+ valor(D,k,ras){const P=this.regras().PADRAO[k],a={...this.salvo(D)[k],...ras},b=c=>typeof a[c]==='boolean'?a[c]:P[c],r={on:b('on')};
+  if(k==='man')Object.assign(r,{antes:b('antes'),depois:b('depois'),antesMin:this.minuto(a.antesMin,P.antesMin),depoisMin:this.minuto(a.depoisMin,P.depoisMin)});
+  if(this.PARA[k]){r.para=this.lista(a.para||{perfis:(this.PARA[k].perfis||[]).filter(c=>(D.perfis||[]).some(p=>p&amp;&amp;String(p.codigo)===c))});r.para.perfis=[...new Set(r.para.perfis.map(c=>MT_APP.perfilAtual(D,c)))].sort()}
+  return r},
+ /* perfis e turnos se cruzam (Liderança do T1); as pessoas somam. Só ativos, com ID que o receptor aceita */
+ pessoas(D,p){const P=new Set(p.perfis),T=new Set(p.turnos),X=new Set(p.pessoas);
+  return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;u.codigo!=null&amp;&amp;/^[\p{L}\p{N}][^@\p{C}]{0,39}$/u.test(String(u.codigo))&amp;&amp;(X.has(String(u.codigo))
+   ||(P.size||T.size)&amp;&amp;(!P.size||P.has(MT_APP.perfilAtual(D,String(u.perfil||''))))&amp;&amp;(!T.size||T.has(String(u.turno||''))))).sort((a,b)=>String(a.nome||a.codigo).localeCompare(String(b.nome||b.codigo),'pt-BR'))},
+ /* horário dos turnos, também dos não produtivos: o técnico pode estar num deles */
+ jornadas(D){const at=x=>x&amp;&amp;x.ativo!==false,h=/^([01]?\d|2[0-3]):[0-5]\d$/,d=/^(\d{4}-\d\d-\d\d)?$/;
+  return(D.turnos||[]).filter(at).flatMap(t=>(t.vigencias||[]).filter(at).map(v=>({c:String(t.codigo??'').trim(),i:String(v.inicio||''),f:String(v.fim||''),de:v.de||'',ate:v.ate||'',dias:(v.dias||[]).map(Number).filter(n=>Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=6)})))
+   .filter(j=>j.c&amp;&amp;j.c.length<=20&amp;&amp;h.test(j.i)&amp;&amp;h.test(j.f)&amp;&amp;d.test(j.de)&amp;&amp;d.test(j.ate)).sort((a,b)=>a.i.localeCompare(b.i))},
+ fuso(){return Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo'},
+ pacote(D){const ev={};for(const[k]of this.EV){const v=this.valor(D,k);ev[k]=v.para?{on:v.on,para:this.pessoas(D,v.para).map(u=>String(u.codigo))}:v}return{v:1,fuso:this.fuso(),jornadas:this.jornadas(D),ev}},
+ /* ---- tela ---- */
+ junta(L){return L.length<2?L.join(''):L.slice(0,-1).join(', ')+' e '+L[L.length-1]},
+ nome(D,tipo,c){const x=(D[tipo]||[]).find(x=>x&amp;&amp;String(x.codigo)===c);return x?String(x.nome||c):c},
+ conta(n){return n===1?'1 pessoa':n+' pessoas'},
+ tempo(m){return m===60?'1 h':m===120?'2 h':m+' min'},
+ /* quem recebe em texto curto, os nomes e o aviso quando não há ninguém */
+ quem(D,k,v){const fx=this.FIXO[k]||'';
+  if(k==='man'){const T=new Set(this.jornadas(D).map(j=>j.c)),L=MT_APP.cfgMan(D).pessoas,com=L.filter(p=>T.has(p.t)),sem=L.length-com.length,q=[v.antes&amp;&amp;this.tempo(v.antesMin)+' antes do fim do turno',v.depois&amp;&amp;this.tempo(v.depoisMin)+' depois'].filter(Boolean);
+   return{txt:`${fx} (${this.conta(com.length)} com turno) · ${q.length?this.junta(q):'nenhum horário ligado'}`,nomes:com.map(p=>p.n),obs:sem?`${this.conta(sem)} da Manutenção sem turno com horário no cadastro: o lembrete não tem hora para sair.`:'',
+    alerta:!com.length?'Ninguém vai receber na hora: nenhum técnico tem turno com horário no cadastro.':q.length?'':'Nenhum horário está ligado: o lembrete não sai.'}}
+  if(!v.para)return{txt:fx,nomes:[],obs:'',alerta:''};
+  const p=v.para,L=this.pessoas(D,p),t=[];if(p.perfis.length)t.push(this.junta(p.perfis.map(c=>this.nome(D,'perfis',c))));if(p.turnos.length)t.push((t.length?'só ':'')+this.junta(p.turnos.map(c=>this.nome(D,'turnos',c))));
+  if(p.pessoas.length)t.push((t.length?'mais ':'')+(p.pessoas.length>2?this.conta(p.pessoas.length):this.junta(p.pessoas.map(c=>this.nome(D,'usuarios',c)))));
+  const s=t.length?`${t.join(' · ')} (${this.conta(L.length)})`:'';
+  return{txt:fx?fx+(s?', mais '+s:''):s||'Ninguém escolhido',nomes:L.map(u=>String(u.nome||u.codigo)),obs:'',alerta:L.length?'':fx?`Além de ${fx[0].toLowerCase()+fx.slice(1)}, ninguém vai receber.`:'Ninguém vai receber. Escolha quem recebe ou desligue este aviso.'}},
+ previa(k,v){const R=this.regras(),L=k==='man'?[v.antes&amp;&amp;'antes',v.depois&amp;&amp;'depois'].filter(Boolean).map(h=>R.texto('man',{h,fechar:2,falta:1,rotina:h==='antes'?1:0})):[R.texto(k,{})];
+  return L.length?`<div class="av-pre"><span class="small muted">Como chega no celular${k==='man'?' (números de exemplo)':''}</span>${L.map(x=>`<div class="av-msg"><b>${esc(x.titulo)}</b><span>${esc(x.corpo)}</span></div>`).join('')}</div>`:''},
+ detalhe(D,k,v,q,dis){const cx=(g,c,n,on)=>`<label class="av-cx"><input type="checkbox" data-avg="${g}" value="${esc(c)}"${on?' checked':''}${dis}> <span>${esc(n)}</span></label>`,
+   grupo=(g,tipo,tit)=>{const S=v.para[g],T=(D[tipo]||[]).filter(x=>x&amp;&amp;x.codigo!=null),L=[...T.filter(x=>x.ativo!==false||S.includes(String(x.codigo))),...S.filter(c=>!T.some(x=>String(x.codigo)===c)).map(c=>({codigo:c,nome:c+' (fora do cadastro)'}))];return`<fieldset><legend>${tit}</legend>${L.map(x=>cx(g,String(x.codigo),(x.nome||x.codigo)+(x.ativo===false?' (inativo)':''),S.includes(String(x.codigo)))).join('')}</fieldset>`};
+  let h='';
+  if(k==='man'){const r=this.ras.man||{},s=this.salvo(D).man||{},P=this.regras().PADRAO.man,hora=(c,id,t)=>`<div class="av-h"><label class="av-cx"><input type="checkbox" id="mmAv${id}" data-avh="${c}"${v[c]?' checked':''}${dis}> <span>${t}</span></label><label class="av-min"><input type="text" inputmode="numeric" maxlength="3" id="mmAv${id}Min" data-avm="${c}Min" aria-label="Minutos ${c} do fim do turno" placeholder="${P[c+'Min']}" value="${esc(String((dis?s:{...s,...r})[c+'Min']??''))}"${dis}> min</label></div>`;
+   h=`<fieldset><legend>Quando</legend><p class="small muted">De 5 a 120 min. Vazio = ${P.antesMin} antes e ${P.depoisMin} depois.</p>${hora('antes','A','Antes do fim do turno')}<p class="small muted" id="mmAvANota">Abaixo de 20 min, com o app fechado o aviso sai a partir de 20 min antes: o Drive confere de 10 em 10 min. Com o app aberto, vale o minuto escolhido.</p>${hora('depois','D','Depois do fim do turno')}</fieldset>`}
+  if(v.para){const U=(D.usuarios||[]).filter(u=>u&amp;&amp;u.codigo!=null),L=U.filter(u=>u.ativo!==false&amp;&amp;!v.para.pessoas.includes(String(u.codigo))).sort((a,b)=>String(a.nome||a.codigo).localeCompare(String(b.nome||b.codigo),'pt-BR'));
+   h=grupo('perfis','perfis','Perfis')+grupo('turnos','turnos','Só destes turnos (nenhum marcado = todos)')
+    +`<fieldset><legend>Mais estas pessoas</legend>${v.para.pessoas.map(c=>{const u=U.find(u=>String(u.codigo)===c),n=(u&amp;&amp;u.nome||c)+(u&amp;&amp;u.ativo!==false?'':' (inativa: não recebe)');return`<span class="av-p">${esc(n)}${dis?'':`<button type="button" class="b" data-avx="${esc(c)}" aria-label="Tirar ${esc(n)}">Tirar</button>`}</span>`}).join('')}
+     ${dis?'':`<span class="av-add"><select id="avPes" aria-label="Pessoa para incluir"><option value="">Escolha a pessoa</option>${L.map(u=>`<option value="${esc(u.codigo)}">${esc((u.nome||u.codigo)+' · '+u.codigo)}</option>`).join('')}</select><button type="button" class="b" data-avadd>Incluir</button></span>`}</fieldset>`}
+  const N=q.nomes,ate=12;return`<div class="av-det" id="avDet-${k}">${h}${N.length?`<p class="small">${this.FIXO[k]&amp;&amp;v.para?'Além do fixo, recebem':'Recebem'}: ${esc(this.junta(N.length>ate?[...N.slice(0,ate),'mais '+(N.length-ate)]:N))}.</p>`:''}${q.obs?`<p class="small muted">${esc(q.obs)}</p>`:''}${this.previa(k,v)}</div>`},
+ /* outra pessoa gravou o mesmo aviso: a versão que está na tela é a dela; a minha espera aqui */
+ avisoOutro(D,k){const o=this.outro[k];if(!o)return'';const v=this.valor(D,k,o.ras),nomeEv=esc(this.EV.find(e=>e[0]===k)[1]);
+  return`<div class="note w" role="status" data-avoutro="${k}"><b>${o.por?`${esc(o.por)} mudou este aviso em ${esc(fmtDT(o.em))}.`:'Este aviso mudou no cadastro depois que você começou.'}</b> A tela mostra a versão que está gravada.<br>A sua, não gravada: ${v.on?'ligado':'desligado'} · ${esc(this.quem(D,k,v).txt)}.
+   <span class="row" style="margin-top:6px"><button type="button" class="b" data-avminha="${k}" aria-label="Aplicar a minha: ${nomeEv}">Aplicar a minha</button><button type="button" class="b" data-avdela="${k}" aria-label="Descartar a minha: ${nomeEv}">Descartar a minha</button></span></div>`},
+ limpa(){this.ras={};this.de={};this.outro={}},
+ /* antes de gravar: o que mudou por baixo sai do rascunho e vira aviso. true = pode gravar */
+ confere(){const D=Cad.D;let livre=true;for(const k in this.ras){const agora=this.cru(D,k);if(deq(agora,this.de[k]))continue;const ras=this.ras[k];delete this.ras[k];delete this.de[k];
+   if(deq(this.junto(agora,ras),agora))continue;   /* a outra pessoa já deixou como eu queria */
+   const a=(D.auditoria||[]).filter(a=>a.tipo==='parametros'&amp;&amp;a.campo==='celular'&amp;&amp;!deq(a.antes?.avisos?.[k]??null,a.depois?.avisos?.[k]??null)).pop(),certa=a&amp;&amp;deq(a.depois?.avisos?.[k]??null,agora);
+   this.outro[k]={ras,por:certa?String(a.por||''):'',em:certa?a.em:''};this.ab=k;livre=false}
+  return livre},
+ /* o evento gravado com o que foi mexido; o que não é da tela fica como está, também dentro de para */
+ junto(cru,ras){const n={...cru,...ras};if(ras.para)n.para={...(cru&amp;&amp;cru.para&amp;&amp;typeof cru.para==='object'&amp;&amp;!Array.isArray(cru.para)?cru.para:{}),...ras.para};for(const c of['antesMin','depoisMin'])if(c in ras){if(ras[c]==='')delete n[c];else n[c]=+ras[c]}return n},
+ miolo(){const D=Cad.D,pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled';if(this.dono!==String(uidAtual()||'')){this.dono=String(uidAtual()||'');this.limpa()}
+  const mexeu=pe&amp;&amp;Object.keys(this.ras).length>0;
+  return this.EV.map(([k,nome,onde])=>{const v=this.valor(D,k,pe?this.ras[k]:null),q=this.quem(D,k,v),ab=this.ab===k,[cor,sel]=this.ONDE[onde],muda=pe&amp;&amp;(k==='man'||v.para);
+    return`<div class="av-ev${v.on?'':' off'}" data-ev="${k}"><label class="av-on"><input type="checkbox" data-avon="${k}"${v.on?' checked':''}${dis}> <span>${esc(nome)}</span></label><button type="button" class="b" data-avab="${k}" aria-expanded="${ab}"${ab?` aria-controls="avDet-${k}"`:''} aria-label="${ab?'Fechar':muda?'Mudar':'Ver'}: ${esc(nome)}">${ab?'Fechar':muda?'Mudar':'Ver'}</button>
+     <div class="av-q"><span class="pill ${cor}">${sel}</span> <span>${esc(q.txt)}</span></div>${this.NOTA[k]?`<div class="av-nota small muted">${esc(this.NOTA[k])}</div>`:''}${pe?this.avisoOutro(D,k):''}${v.on&amp;&amp;q.alerta?`<div class="note w" role="status">${esc(q.alerta)}</div>`:''}${ab?this.detalhe(D,k,v,q,dis):''}</div>`}).join('')
+   +`<div class="row" style="margin-top:12px">${pe?`<button type="button" class="b pri" id="mmAvOk">Salvar avisos do celular</button>${mexeu?'<button type="button" class="b" data-avdesc>Descartar</button><span class="small" id="avMexeu">Mudança ainda não salva.</span>':''}`:'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mmAvOkMsg"></span></div>`},
+ cartao(){return`<style>#avCel{max-width:860px}#avCel .av-q .pill{white-space:normal;border-radius:12px}#avCel .av-ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#avCel .av-ev>.av-q,#avCel .av-ev>.av-nota,#avCel .av-ev>.note,#avCel .av-det{grid-column:1/-1;margin:0}
+  #avCel label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin:0;font-size:14px;color:var(--ink)}#avCel .av-on{font-weight:600}#avCel input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}#avCel .off .av-q{color:var(--muted)}
+  #avCel .av-q{font-size:13.5px;overflow-wrap:anywhere}#avCel .b,#avCel select,#avCel .av-min input{min-height:44px}#avCel .b{justify-content:center}#avCel .av-ev>.b{min-width:80px}#avCel .av-det{display:grid;gap:10px;padding:8px 0 4px}
+  #avCel fieldset{border:1px solid var(--line);border-radius:8px;padding:2px 12px 6px;margin:0;min-width:0;display:flex;flex-wrap:wrap;gap:0 18px;align-items:center}#avCel fieldset p{margin:0 0 6px;flex-basis:100%}#avCel legend{font-size:13px;color:var(--muted);padding:0 4px}
+  #avCel .av-h{display:flex;flex-wrap:wrap;gap:0 14px;flex-basis:100%}#avCel .av-h .av-cx{min-width:200px}#avCel .av-min input{width:72px;text-align:right}#avCel .av-p{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px}#avCel .av-add{display:flex;gap:8px;flex:1 1 280px;min-width:0;margin:4px 0}#avCel .av-add select{flex:1;min-width:0;width:auto}
+  #avCel .av-pre{display:grid;gap:6px;justify-items:start}#avCel .av-msg{display:grid;gap:2px;max-width:340px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13.5px}</style>
+  <h4 style="margin:18px 0 6px">Avisos do celular ${ib('Avisos do celular','Escolha o que avisa e quem recebe. Quem fez a ação não recebe o próprio aviso. Com o lembrete dos atendimentos desligado, a Manutenção mostra só um botão discreto, sem hora, que abre a lista Falta fechar. Depois de salvar, envie o cadastro aos celulares (QR), inclusive ao do ADM, ou gere o Linha.html de novo.')}</h4>
+  <div class="note"><b>Já vale dentro do app:</b> o lembrete dos atendimentos do turno, com o Linha aberto.<br><b>Com o app fechado e nos outros avisos:</b> só com o receptor 8 no Drive e "Ativar avisos" em cada celular. Até lá, a escolha fica guardada e nada é enviado.</div>
+  <div id="avCel">${this.miolo()}</div><p class="small"><b>Mudou perfil, turno ou pessoa?</b> Envie o cadastro de novo aos celulares do ADM.</p><p class="small muted">Horários pelo fuso deste computador: ${esc(this.fuso())}.</p>`},
+ /* redesenha só o painel e devolve o foco: o resto da página pode ter campo pela metade */
+ pinta(){const el=$('#avCel');if(!el)return;const a=document.activeElement,s=a&amp;&amp;el.contains(a)?a.id?'#'+a.id:['avon','avab','avg','avadd'].filter(x=>a.dataset[x]!=null).map(x=>`[data-${x}="${a.dataset[x]}"]`+(x==='avg'?`[value="${CSS.escape(a.value)}"]`:''))[0]:'';
+  el.innerHTML=this.miolo();if(s){const x=el.querySelector(s);if(x)x.focus({preventScroll:true})}},
+ /* guarda o que foi mexido; voltar ao que já vale tira do rascunho */
+ mexe(k,c,v){const D=Cad.D;if(!this.ras[k])this.de[k]=this.cru(D,k);const r={...this.ras[k]},igual=/Min$/.test(c)?String(this.salvo(D)[k]?.[c]??'')===v:deq(this.valor(D,k)[c],v);if(igual)delete r[c];else r[c]=v;if(Object.keys(r).length)this.ras[k]=r;else{delete this.ras[k];delete this.de[k]}},
+ para(f){const k=this.ab,p=this.valor(Cad.D,k,this.ras[k]).para;f(p);this.mexe(k,'para',this.lista(p));this.pinta()},
+ ligar(){const el=$('#avCel');if(!el)return;
+  el.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.avon)this.mexe(d.avon,'on',x.checked);else if(d.avh)this.mexe('man',d.avh,x.checked);else if(d.avg)return this.para(p=>{p[d.avg]=x.checked?[...p[d.avg],x.value]:p[d.avg].filter(c=>c!==x.value)});else return;this.pinta()});
+  el.addEventListener('input',e=>{const c=e.target.dataset.avm;if(c)this.mexe('man',c,e.target.value.trim())});
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+   if(b.id==='mmAvOk')return this.salvar();
+   if(d.avab){this.ab=this.ab===d.avab?'':d.avab;return this.pinta()}
+   if(d.avdesc!=null){this.ras={};this.de={};return this.pinta()}
+   if(d.avminha||d.avdela){const k=d.avminha||d.avdela,o=this.outro[k];delete this.outro[k];if(d.avminha&amp;&amp;o){this.de[k]=this.cru(Cad.D,k);this.ras[k]={...o.ras,...this.ras[k]};this.ab=k}this.pinta();const f=$(`#avCel [data-avab="${k}"]`);if(f)f.focus({preventScroll:true});return}
+   if(d.avx)return this.para(p=>{p.pessoas=p.pessoas.filter(c=>c!==d.avx)});
+   if(d.avadd!=null){const c=$('#avPes').value;if(c)this.para(p=>p.pessoas.push(c))}})},
+ async salvar(){if(!Cad.podeEditarAssunto('sistema'))return;const m=this.ras.man||{};
+  for(const c of['antesMin','depoisMin'])if(m[c]!=null&amp;&amp;m[c]!==''&amp;&amp;!(/^\d{1,3}$/.test(m[c])&amp;&amp;this.minuto(m[c],0))){this.ab='man';this.pinta();return parAviso('mmAvOk',(c==='antesMin'?'Antes':'Depois')+' do fim do turno: use um número inteiro de 5 a 120 (min), ou deixe vazio.',true)}
+  if(!Object.keys(this.ras).length)return parAviso('mmAvOk','Nada mudou.');
+  /* a pasta pode ter mudado desde a última leitura: lê de novo, para juntar com o que outra pessoa gravou em vez de abrir conflito do bloco inteiro */
+  await Cad.ler();if(!$('#avCel')||!Cad.podeEditarAssunto('sistema'))return;
+  if(!this.confere()){this.pinta();return parAviso('mmAvOk','Nada foi gravado: outra pessoa mudou o mesmo aviso. Veja acima.',true)}
+  if(!Object.keys(this.ras).length){this.pinta();return parAviso('mmAvOk','Nada mudou.')}
+  const P=Cad.D.parametros||{},an=P.celular?clone(P.celular):null,av={...((an||{}).avisos||{})},{ras,de}=this;
+  for(const k in ras)av[k]=this.junto(av[k],ras[k]);
+  this.ras={};this.de={};const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),avisos:av}}},motivo:null});if(r===false)Object.assign(this,{ras,de});
+  this.pinta();Cad.confirmar(r,'Avisos do celular salvos. Envie o cadastro aos celulares (QR) ou gere o Linha.html de novo.',{par:'mmAvOk'})}};
 function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&amp;&amp;c.cats.length;
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
  el.innerHTML=`<div class="card"><h3>Apps de celular ${ib('Apps de celular','Gera o app com o cadastro de hoje embutido. Envie o arquivo aos celulares (WhatsApp, Teams ou cabo) e abra no Chrome. Quando o cadastro mudar, gere de novo e reenvie com o mesmo nome: o histórico de cada celular continua.')}</h3>
@@ -8942,9 +9055,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o Linha.html de novo e reenvie.')}</h4>
   <div class="fg" id="mtAl"><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
   <div class="row">${pe?'<button class="b pri" id="mtAlOk">Salvar avisos</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mtAlOkMsg"></span></div>`})()}
-  ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),on=(((D.parametros||{}).celular||{}).avisos||{}).man?.depois!==false;return`<h4 style="margin:18px 0 6px">Avisos na Manutenção ${ib('Avisos na Manutenção','O Linha lembra o técnico do que falta fechar 30 min antes do fim do turno e 1 h depois. Desmarcado, o de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem: fica só um botão discreto, sem hora, que abre a lista Falta fechar. Depois de salvar, envie o cadastro ao celular (QR) ou gere o Linha.html de novo.')}</h4>
-  <label class="kvrow" style="min-height:44px"><input type="checkbox" id="mmAvD"${on?' checked':''}${pe?'':' disabled'}> <span>Aviso 1 hora depois do fim do turno (Manutenção)</span></label>
-  <div class="row">${pe?'<button class="b pri" id="mmAvOk">Salvar aviso da Manutenção</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mmAvOkMsg"></span></div>`})()}
+  ${AvCel.cartao()}
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
   ${m.maqs.length?'':'<p class="small muted">Cadastre equipamentos para ligar a Manutenção no Linha.html.</p>'}`})()}</div>`;
@@ -8956,9 +9067,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    const ok=$('#mtWaOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,nv=ta.value.replace(/\r\n/g,'\n').replace(/\s+$/,'');
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
     Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null}),nv?'Mensagem salva. Gere o Linha.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o Linha.html de novo e reenvie.',{par:'mtWaOk'});}}}
- {const ok=$('#mmAvOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,av=(an&amp;&amp;an.avisos)||{},on=$('#mmAvD').checked;
-   if((av.man?.depois!==false)===on)return parAviso('mmAvOk','Nada mudou.');
-   Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),avisos:{...av,man:{...av.man,depois:on}}}}},motivo:null}),(on?'Aviso de 1 hora depois ligado.':'Aviso de 1 hora depois desligado.')+' Envie o cadastro ao celular (QR) ou gere o Linha.html de novo.',{par:'mmAvOk'})}}
+ AvCel.ligar();
  {const ok=$('#mtAlOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,
    ler=(id,min)=>{const t=String($(id).value).trim().replace(',','.');if(t==='')return{v:null};const v=+t;return Number.isFinite(v)&amp;&amp;v>=min?{v}:{erro:1}},h=ler('#mtAlH',101),sc=ler('#mtAlS',0.1);
    if(h.erro)return parAviso('mtAlOk','Hora acima de: use um número maior que 100 (% do plano), ou deixe vazio.',true);
@@ -73320,14 +73429,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "0b003674b2c059cf080cd3776a3a3146401319d5f751285b9c2f4f24627d71ec",
-      "bytes": 1815192
+      "sha256": "be447649e309f8174c3efe7507167d32b74065a3af4dc136656e50c3de9bb2d2",
+      "bytes": 1832686
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0be88e9d416ef41c771549196c68274b26415a62cc98238c472e828c303dfe7f",
+  "enginesSha256": "dca125cd4f3dc4c04d44f1228016bc18bb783b61ee3a7eb8467bbcb13bd20b12",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
