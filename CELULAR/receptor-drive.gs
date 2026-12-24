@@ -2061,10 +2061,21 @@ function contratoAvisos() {
     if (n('rotina')) r.push(n('rotina') > 1 ? n('rotina') + ' rotinas abertas' : 'rotina aberta');
     return r;
   }
+  /* o texto aparece na tela bloqueada: números, nome do checklist, turno e prazo; nunca pessoa. O que não veio, ou é zero, não aparece.
+     d.turnoNome é o nome do turno neste celular; sem ele vale o código */
+  const RESULTADO = [['feitos', 'feito', 'feitos'], ['nok', 'NOK', 'NOK'], ['na', 'N/A', 'N/A'], ['faltas', 'sem resposta', 'sem resposta']];
+  const SITUACAO = { concluido: 'Checklist concluído', 'encerrado-falta': 'Checklist encerrado com falta', 'aguardando-conferencia': 'Checklist aguardando conferência' };
+  const ddmm = t => /^\d{4}-\d\d-\d\d/.test(txt(t)) ? txt(t).slice(8, 10) + '/' + txt(t).slice(5, 7) : '';
+  const hora = t => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(txt(t)) ? txt(t).slice(11, 16) + ' de ' + ddmm(t) : '';
   function texto(ev, d) {
-    if (ev !== 'man') return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
-    const p = partes(d);
-    return { titulo: 'Atendimentos do turno', corpo: p.length ? (d.h === 'depois' ? 'Turno terminou: ' : 'Turno terminando: ') + p.join(', ') + '.' : 'Confira os atendimentos do turno no Linha.' };
+    const x = d || {}, nome = txt(x.nome), turno = txt(x.turnoNome) || (txt(x.turno) ? 'turno ' + txt(x.turno) : ''), veja = 'Abra o Linha para ver.';
+    const res = RESULTADO.filter(r => typeof x[r[0]] === 'number' && x[r[0]] > 0).map(r => x[r[0]] + ' ' + (x[r[0]] === 1 ? r[1] : r[2])).join(', '), dito = [nome, res].filter(Boolean).join(': ');
+    if (ev === 'man') { const p = partes(d); return { titulo: 'Atendimentos do turno', corpo: p.length ? (d.h === 'depois' ? 'Turno terminou: ' : 'Turno terminando: ') + p.join(', ') + '.' : 'Confira os atendimentos do turno no Linha.' }; }
+    if (ev === 'chkEnviado') { const p = [nome, turno, hora(x.prazo) && 'até ' + hora(x.prazo)].filter(Boolean).join(', '); return { titulo: 'Novo checklist', corpo: p ? p + '.' : veja }; }
+    if (ev === 'chkConcluido') return { titulo: SITUACAO[txt(x.sit)] || 'Checklist do turno', corpo: dito ? dito + '.' : veja };
+    if (ev === 'chkPrazo') return { titulo: 'Checklist com prazo vencido', corpo: [dito, txt(x.sit) === 'aguardando-conferencia' ? 'Falta conferir' : '', hora(x.prazo) && 'Prazo era ' + hora(x.prazo)].filter(Boolean).map(t => t + '.').join(' ') || veja };
+    if (ev === 'turnoFechado') return { titulo: 'Turno fechado', corpo: turno ? 'Operação: ' + turno + (ddmm(x.dia) ? ' de ' + ddmm(x.dia) : '') + '.' : veja };
+    return { titulo: 'Linha', corpo: 'Há novidade no Linha.' };
   }
   return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
 }

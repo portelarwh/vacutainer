@@ -155,3 +155,28 @@ test('o Linha recebe o mesmo bloco pela página publicada e pela Administração
   assert.equal(app.text('celular/linha').split('/*AVREGRAS*/null/*AVREGRAS*/').length, 2);
   assert.match(app.text('motor/portal'), /AR='\/\*AVREGRAS\*\/'[\s\S]{0,120}celular\('avisos-regras'\)/);
 });
+
+test('texto do checklist: nome, turno, prazo e resultado; o que não veio não aparece, nunca vira 0', () => {
+  const T = (ev, d) => R.texto(ev, d), env = { id: 'c1', nome: 'Seladora 2 · N1', dia: '2026-12-23', turno: '3', prazo: '2026-12-24T05:30' };
+  assert.deepEqual(T('chkEnviado', env), { titulo: 'Novo checklist', corpo: 'Seladora 2 · N1, turno 3, até 05:30 de 24/12.' });
+  assert.equal(T('chkEnviado', { ...env, turno: 'T1' }).corpo, 'Seladora 2 · N1, turno T1, até 05:30 de 24/12.');
+  assert.equal(T('chkEnviado', { ...env, turnoNome: '3º turno' }).corpo, 'Seladora 2 · N1, 3º turno, até 05:30 de 24/12.');
+  assert.equal(T('chkEnviado', { nome: 'X' }).corpo, 'X.');
+  const res = { id: 'c1', nome: 'Seladora 2 · N1', sit: 'concluido', feitos: 12, nok: 1, na: 2 };
+  assert.deepEqual(T('chkConcluido', res), { titulo: 'Checklist concluído', corpo: 'Seladora 2 · N1: 12 feitos, 1 NOK, 2 N/A.' });
+  assert.deepEqual(T('chkConcluido', { nome: 'X', sit: 'encerrado-falta', feitos: 1, faltas: 3 }), { titulo: 'Checklist encerrado com falta', corpo: 'X: 1 feito, 3 sem resposta.' });
+  assert.equal(T('chkConcluido', { nome: 'X', sit: 'aguardando-conferencia', feitos: 9 }).titulo, 'Checklist aguardando conferência');
+  assert.equal(T('chkConcluido', { nome: 'X', sit: 'nova-situacao' }).titulo, 'Checklist do turno');
+  assert.deepEqual(T('chkPrazo', { ...res, sit: 'aberto', faltas: 4, prazo: '2026-12-24T05:30' }), { titulo: 'Checklist com prazo vencido', corpo: 'Seladora 2 · N1: 12 feitos, 1 NOK, 2 N/A, 4 sem resposta. Prazo era 05:30 de 24/12.' });
+  assert.deepEqual(T('chkPrazo', { nome: 'X', sit: 'aguardando-conferencia' }), { titulo: 'Checklist com prazo vencido', corpo: 'X. Falta conferir.' });
+  assert.deepEqual(T('turnoFechado', { dia: '2026-12-23', turno: '3' }), { titulo: 'Turno fechado', corpo: 'Operação: turno 3 de 23/12.' });
+});
+
+test('texto: ausente, zero, ilegível e evento desconhecido nunca mostram 0, undefined nem travessão', () => {
+  const ruim = [null, undefined, {}, { nome: '' }, { nome: 'X', feitos: 0, nok: 0, na: null, faltas: undefined, prazo: 'x', turno: null, dia: '' }, { nome: {}, feitos: '7', nok: -1 }];
+  for (const ev of ['man', 'chkEnviado', 'chkConcluido', 'chkPrazo', 'turnoFechado', 'aberto12h', 'outro', '']) for (const d of ruim) {
+    const t = R.texto(ev, d); assert.ok(t.titulo && t.corpo, ev); assert.doesNotMatch(t.titulo + ' ' + t.corpo, /\b0\b|undefined|null|NaN|object|—|7|-1|: *\.|, *\.|  /, ev + ' ' + JSON.stringify([d, t]));
+  }
+  assert.deepEqual(R.texto('chkConcluido', null).corpo, 'Abra o Linha para ver.');
+  assert.deepEqual(R.texto('outro', {}), { titulo: 'Linha', corpo: 'Há novidade no Linha.' });
+});
