@@ -742,7 +742,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 - A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
 - **Caminho em uso (o único):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
-- **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_LINHA` (e `PUBLICAR_APP_RAMO`) = `nao`. À mão: Actions › App da linha (página) › Run workflow.
+- **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_RAMO` = `nao`. À mão: Actions › App da linha (página) › Run workflow.
 - **Quem já instalou o app:** com internet, a página busca a versão nova sozinha ao abrir (service worker busca primeiro na rede); sem internet, usa a última guardada. Ninguém precisa receber o HTML de novo.
 - **O que a página não leva:** o cadastro (decisão da TI, 27/11/2026: página pública só com o código). Dados novos chegam por Administração › Apps de celular › Enviar cadastro/dia (QR ou arquivo), ou pelo `Linha.html` gerado, que é o mesmo código com o cadastro dentro.
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
