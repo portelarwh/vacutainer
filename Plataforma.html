@@ -42727,13 +42727,13 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* LEITURA-CRIA: o aviso diz como criar a base depois (coordenação, item 4); r2 (juiz): guardado em _msgCriar para a faixa fixa */
  naoCriar(){return this._msgCriar=`A base de ${PAGE.tituloCurto} não está nesta pasta; nada foi gravado. As alterações ficam pendentes neste navegador.`+(` Para criar a base aqui, ${window.__vacEmbedded?'toque em Trocar pasta, no alto da plataforma,':'toque em Trocar pasta'} e escolha esta mesma pasta: a página pergunta de novo.`)},
  async usar(h){const tela0=vacNaTela(),vez=this._usarVez=(this._usarVez||0)+1;vacTelaParar(this);this._recusouVincular=null;await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;this._criarOk=null;this._criarNao=null;if((await this.reload())==='abandonado'){if(this.dir&amp;&amp;this.perm&amp;&amp;!this._lendoN&amp;&amp;(await this.reload())==='abandonado'&amp;&amp;!this._lendoN)this.readErr=VAC_PASTA_MUDOU;   /* LEITURA-CRIA r4 (coordenação): ninguém mais lê a pasta atual, então relê uma vez; se mudar de novo, avisa na tela */
-  render();return}   /* LEITURA-CRIA r4 (juiz): a pasta mudou durante a leitura (o init() ou outra escolha): não pergunta nem volta à pasta anterior */
+  renderGuardando();return}   /* LEITURA-CRIA r4 (juiz): a pasta mudou durante a leitura (o init() ou outra escolha): não pergunta nem volta à pasta anterior */
   
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){render();return}if(!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);render();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela: não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){renderGuardando();return}if(!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);renderGuardando();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela: não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
    if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
-    toast('Pasta não conectada: nada foi criado.');render();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
-  await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
+    toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
+  await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();renderGuardando()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
@@ -42823,15 +42823,22 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=
 const telaReler=()=>vacPagina.aoSoltar(()=>renderGuardando());
 /* o comentário digitado e ainda não apontado volta ao campo quando a OS e a pessoa são as mesmas */
 const apChave=()=>JSON.stringify([App.osSel,vacPessoa.eu().id||'',user()||'']);
-function renderGuardando(){const m=$('#main'),a=document.activeElement,sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
- const de=a&amp;&amp;a!==document.body&amp;&amp;m.contains(a)?(a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})()):'';
- let cur=null;try{if(de&amp;&amp;typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
+/* EQUIP-MAPA-FOCO (24/12/2026): o redesenho troca os botões; quem estava com o foco devolve ao equivalente (mesmo id ou mesmos data-*), sem rolar e com o
+   cursor do campo. Só se o foco estava nesta página (nunca o tira da casca ou de outro quadro) e ninguém o levou para outro lugar no meio.
+   soBotao: no render() comum, campo fica de fora (quem redesenha a partir do campo cuida dele; campo com foco segura a virada do dia, ver ocupado) */
+const focoNoQuadro=()=>{if(document.hasFocus())return true;try{return!!frameElement&amp;&amp;parent.document.activeElement===frameElement}catch(e){return false}};
+function guardaFoco(soBotao){const a=document.activeElement,r=a&amp;&amp;a.closest('#main,#nav');if(!r||!focoNoQuadro()||(soBotao&amp;&amp;a.matches('input:not([type=checkbox],[type=radio],[type=button]),select,textarea')))return()=>{};
+ const de=a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})();if(!de)return()=>{};
+ const i=[...r.querySelectorAll(de)].indexOf(a);let cur=null;try{if(typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
+ return()=>{const L=r.querySelectorAll(de),n=L[i]||L[0],b=document.activeElement;if(!n||(b&amp;&amp;b!==document.body&amp;&amp;b!==n)||!focoNoQuadro())return;
+  if(b!==n)n.focus({preventScroll:true});if(cur&amp;&amp;n!==a)try{n.setSelectionRange(...cur)}catch(e){}}}
+function renderGuardando(){const m=$('#main'),voltaFoco=guardaFoco(),sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
  const rol=[];for(const e of m.querySelectorAll('*'))if(e.scrollTop||e.scrollLeft){const s=sel(e);rol.push([s,[...m.querySelectorAll(s)].indexOf(e),e.scrollTop,e.scrollLeft])}
  const ap0=$('#apNovo'),apTxt=ap0?ap0.value:'',apDe=App.apDe;
  const wx=scrollX,wy=scrollY;render();
  if(apTxt&amp;&amp;$('#apNovo')&amp;&amp;App.apDe===apDe)$('#apNovo').value=apTxt;
  for(const[s,i,t,l]of rol){const e=m.querySelectorAll(s)[i];if(e){e.scrollTop=t;e.scrollLeft=l}}
- if(de){const n=m.querySelector(de);if(n&amp;&amp;document.activeElement!==n){n.focus({preventScroll:true});if(cur)try{n.setSelectionRange(...cur)}catch(e){}}}
+ voltaFoco();
  if(scrollX!==wx||scrollY!==wy)scrollTo(wx,wy)}
 
 /* ---------- MAN-TEMPO (pedido do responsável, 22/12/2026) · dois tempos do atendimento ----------
@@ -42908,7 +42915,7 @@ function topo(){const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.leng
  if(S.fila&amp;&amp;S.fila.erro)h+=` <span class="pill crit" title="${esc(S.fila.erro)}">alterações não protegidas</span>`;
  h+=vacRecuperacaoBotao(S);el.innerHTML=h;vacFaixaSemVinculo(S);const c=$('#tConn');if(c)c.onclick=()=>S.dir?S.reconnect():S.pick();const r=$('#tRetry');if(r)r.onclick=async()=>{await S.reload();await S.save();render()};const rc=$('#tRecriar');if(rc)rc.onclick=()=>S.recriar();const ou=$('#tOutra');if(ou)ou.onclick=()=>S.pick()}
 function navHtml(){const h=hoje(),at=Store.data.os.filter(o=>osAtrasadaEm(o,h)).length;   /* 3.1.3 · EQ-TROCA: "hoje" uma vez, não uma por OS */return ABAS.map(([id,n])=>`<button data-t="${id}" class="${App.tab===id?'on':''}">${esc(n)}${id==='os'&amp;&amp;at?` <span class="cnt" title="OS atrasadas">${at}</span>`:''}</button>`).join('')}
-function ir(tab){if(App.tab!==tab)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+function ir(tab){const mesma=App.tab===tab;if(!mesma)App.limOS=0;App.tab=tab;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);if(mesma)renderGuardando();else render()}   /* EQUIP-MAPA-FOCO: a casca repõe a mesma aba (a pasta conectou): foco e rolagem da lista ficam */
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 /* Entrega 4 · Mapa e galeria: por delegação, para valerem também na atualização parcial (mapaAtualizar) */
 document.addEventListener('click',e=>{const m=e.target.closest('button[data-mapa]');if(m){abrirMapa(m.dataset.mapa,m.dataset.mapaFoto);return}
@@ -43102,7 +43109,7 @@ function galPreencher(){const g=$('#eqGal');if(!g||!g.querySelector('img[data-va
 /* as miniaturas da ficha anterior são liberadas (vacImagens.esquecer) ao trocar de equipamento, sair da ficha ou trocar de pasta; antes do
    desenho, para a ficha nova não nascer com uma URL liberada */
 function galTroca(){const k=App.tab==='equip'&amp;&amp;App.eq?App.eq:null;if((App.galEq&amp;&amp;App.galEq!==k)||(App.galDir!==undefined&amp;&amp;App.galDir!==Store.dir))vacImagens.esquecer();App.galEq=k;App.galDir=Store.dir}
-function galAtualizar(){const g=$('#eqGal');if(g&amp;&amp;App.eq){g.outerHTML=mapaGal(App.eq);galPreencher()}}
+function galAtualizar(){const g=$('#eqGal');if(g&amp;&amp;App.eq){const voltaFoco=guardaFoco();g.outerHTML=mapaGal(App.eq);galPreencher();voltaFoco()}}
 /* ao fechar a sobreposição (casca): relê o export da Linha 360° e troca só o local e a galeria (na ficha); nas outras abas, redesenha (sem campos de texto) */
 function mapaAtualizar(){if(App.tab!=='equip')return renderGuardando();   /* gaveta e listas do Quadro: rolagem e foco ficam */
 const t=$('[data-eqmapa="topo"]');if(t&amp;&amp;App.eq)t.outerHTML=mapaTopo(App.eq);galAtualizar()}
@@ -43269,9 +43276,9 @@ function viewConfig(){const S=Store,D=S.data;return`<div class="grid g2"><div cl
  <div class="row">${S.test?'<button class="b" id="cSairT">Sair do modo de teste</button>':`<button class="b pri" id="cConn">${S.dir?S.perm?'Trocar pasta':'Reconectar':'Conectar pasta'}</button><button class="b" id="cSave"${S.dir&amp;&amp;S.perm?'':' disabled'}>Gravar agora</button><button class="b" id="cBk"${S.dir&amp;&amp;S.perm?'':' disabled'}>Backup agora</button><button class="b" id="cTeste">Ver com dados de teste</button>`}</div></div>
  <div class="card"><h2 class="ttl">Como funciona</h2><ul class="lst small"><li>Equipamentos e apelidos vêm do cadastro da Administração; aqui ficam as OS, as TAGs, as anomalias e os padrões AM/TPM (estrutura).</li><li>O histórico de falhas é lido do resumo do Paradas (exports): é histórico, não estado atual.</li><li>OS aberta a partir de um evento do Paradas guarda só a referência do evento; o Paradas mostra a OS no evento, lendo o resumo desta página.</li><li>Situação da OS: aberta · programada · em execução · concluída · cancelada. A nota/OS do SAP PM é um campo opcional.</li></ul></div></div>`}
 
-function render(){galTroca();$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
+function render(){const voltaFoco=guardaFoco(true);galTroca();$('#nav').innerHTML=navHtml();topo();const v={saude:viewSaude,equip:viewEquip,os:viewOS,rot:viewRot,tags:viewTags,am:viewAM,config:viewConfig}[App.tab]||viewEquip;/* defesa: erro ao montar a tela não pode deixar a ficha "trocando" para sempre (parecia travada); mostra o aviso e deixa trocar de novo */
  try{$('#main').innerHTML=v()}catch(err){console.error('Equipamentos: erro ao montar a tela',err);$('#main').innerHTML='<div class="card"><p><b>Não consegui montar esta tela.</b> Escolha outro item ou recarregue a página.</p><p class="small muted">'+esc(String(err&amp;&amp;err.message||err))+'</p></div>';try{ligar()}catch(e2){}return}
- ligar();if(window.eqNovaOS)window.eqNovaOS();galPreencher()}
+ ligar();if(window.eqNovaOS)window.eqNovaOS();galPreencher();voltaFoco()}
 function janela({titulo,corpo,ok='Gravar',acao,aoAbrir}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
  bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});let indo=false;bg.querySelector('[data-ok]').onclick=()=>{if(indo||!bg.isConnected)return;indo=true;try{if(acao(bg)!==false)fecha()}finally{indo=false}};   /* INIC-NOVA-3X: clique duplo não grava duas vezes */aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
@@ -43638,7 +43645,7 @@ function vacAoTrocarUsuario(){renderGuardando()}
   if(esconde&amp;&amp;btOS.isConnected)btOS.remove();else if(!esconde&amp;&amp;!btOS.isConnected)va.appendChild(btOS)};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')telaReler()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(ABAS.some(a=>a[0]===t))App.tab=t}else if(!h0&amp;&amp;typeof vacAbaInicial==='function'){const ai=vacAbaInicial('equip');const m=ai&amp;&amp;/^aba=(\w+)$/.exec(ai);if(m&amp;&amp;ABAS.some(a=>a[0]===m[1]))App.tab=m[1]}
- render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';if(!sobreAberta())render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();render();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
+ render();if(vacDemo.ativo){Store.test=true;vacDemo.registrar('equip',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.par=vacDemo.exports('paradas');Ext.parErr='';Ext.ini=vacDemo.exports('inic');Ext.iniErr='';Ext.oee=vacDemo.exports('oee');Ext.oeeErr='';Ext.lin=vacDemo.exports('linha');Ext.linErr='';if(!sobreAberta())render()});vacDemo.publicar('equip');rota();return}if(h0==='#teste')return enterTest();await Store.init();renderGuardando();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/&amp;eq=/.test(h0)))rota()})();
 </script>
 <script>
 /* ===== UX-02 · guia por aba (briefing 09/11/2026): conteúdo do painel "?" do kit (vacGuia). Editar aqui quando a tela mudar. ===== */
@@ -75614,8 +75621,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "fcc34c7982f2b895acafcc3f58e6eba1b88238eb9d271b2fbf80ed70a597a9cc",
-      "bytes": 1032358
+      "sha256": "df1571a4421c2d33e8ce9045ff6d650e07d0d06e8e2bf6dfca84e24cfe1b0c8c",
+      "bytes": 1033602
     },
     {
       "id": "inic",
@@ -75649,7 +75656,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c6ac5ca16bc30b4b3636088f09fa1d61ddeea30e21e8d6099e06a94bfb45e099",
+  "enginesSha256": "27c27402bb6167d083135af4e14ecd25c36eeb7512699846b0ba16a083c6320e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
