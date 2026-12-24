@@ -83,3 +83,8 @@ test('configuração do ADM: cadastro antigo, sem fuso, espera o novo; com ele, 
   for (const k of ['fuso', 'jornadas', 'geradoEm']) assert.deepEqual(P.config({ ...c, [k]: undefined }), { falta: 'antigo' }, k);
   assert.deepEqual(P.config(null), { falta: 'sem-avisos' });
 });
+test('pedido de conferência depois de reabrir: outra chave, a mesma do receptor', () => {
+  const c = n => Array(n).fill({ acao: 'concluir', status: 'aguardando-conferencia' }), k = 'chk|c1|conferir|L2';
+  assert.deepEqual([P.chaveConferir(k, []), P.chaveConferir(k, null), P.chaveConferir(k, c(1)), P.chaveConferir(k, [...c(1), { acao: 'editar' }, ...c(1)]), P.chaveConferir(k, c(3))], [k, k, k, 'chk|c1|conferir|2|L2', 'chk|c1|conferir|3|L2']);
+  assert.equal(P.chaveConferir('chk|c1|concluido|L2', c(2)), 'chk|c1|concluido|L2');
+});

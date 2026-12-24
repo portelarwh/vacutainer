@@ -68535,6 +68535,8 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      }
      return V;
    }
+   /* reaberto que volta a esperar conferência é outro pedido, com a mesma chave do receptor: chk|id|conferir|2|pessoa */
+   const chaveConferir = (k, passos) => { const n = lst(passos).filter(x => x &amp;&amp; x.acao === 'concluir' &amp;&amp; x.status === 'aguardando-conferencia').length; return n > 1 ? k.replace(/^(chk\|[^|]+\|conferir)\|(?!\d+\|)/, '$1|' + n + '|') : k; };
    /* o que vira faixa no app: o que ainda não foi visto, de módulo que o perfil mostra. O lembrete do técnico tem a conta própria do app e não entra aqui */
    const dentro = o => { const S = new Set(); return lst(o.mensagens).filter(m => { const k = m &amp;&amp; txt(m.k), q = m &amp;&amp; txt(m.rota); if (!k || m.ev === 'man' || S.has(k) || obj(o.vistos)[k] || q &amp;&amp; !lst(o.mods).includes(q)) return false; S.add(k); return true; }); };
    /* a configuração que o celular ADM publica no receptor, junto do cadastro. c = linha.avisos. Cadastro sem fuso ou sem jornadas é de plataforma antiga: não vai, espera o novo */
@@ -68542,7 +68544,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      c = obj(c); if (!c.ev || typeof c.ev !== 'object') return { falta: 'sem-avisos' }; if (!txt(c.fuso) || !Array.isArray(c.jornadas) || !Number.isFinite(Date.parse(c.geradoEm))) return { falta: 'antigo' };
      return { config: { rev: Number.isInteger(c.cadRev) &amp;&amp; c.cadRev >= 0 ? c.cadRev : 0, geradoEm: c.geradoEm, fuso: txt(c.fuso), jornadas: c.jornadas, ev: c.ev } };
    }
-   return { MODS, MOTIVO, motivo, rota, rotaDe, partesMan, chaveApp, chaveMan, textoDe, escolhe, daLista, dentro, config };
+   return { MODS, MOTIVO, motivo, rota, rotaDe, partesMan, chaveApp, chaveMan, textoDe, escolhe, daLista, chaveConferir, dentro, config };
  }
  /* AVISO_PUSH */
  if(M.meta&amp;&amp;M.meta.site){
@@ -69603,7 +69605,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const q=eu+'|'+bkHash(c.url),g=lerLS(this.NOV,null)||{};if(g.q===q&amp;&amp;Array.isArray(g.L)&amp;&amp;!this.EVS.length&amp;&amp;Date.now()-Date.parse(g.em)<864e5)this.novos(g.L);
    if(this.lendo||g.q===q&amp;&amp;Math.abs(Date.now()-Date.parse(g.em))<6e5||!bkAtivo()||navigator.onLine===false||cap.url!==c.url||cap.chk!==true)return;
    if((window.VAC_LINHA||{}).modulo==='chk'||!mods.includes('chk')&amp;&amp;!AVP.ligado())return;this.lendo=true;
-   try{let L=AVP.ligado()?await AVP.novos():null;if(!L&amp;&amp;mods.includes('chk')){const T=await TURNO.lista();if(T.offline)L=null;else{L=AVP.daLista(T);const V=lerLS(this.VIS,null)||{};for(const m of[...L])if(m.numeros&amp;&amp;!V[m.k]&amp;&amp;await AVP.numeros(m).catch(()=>false)===true)L=L.filter(x=>x!==m)}}
+   try{let L=AVP.ligado()?await AVP.novos():null;if(!L&amp;&amp;mods.includes('chk')){const T=await TURNO.lista();if(T.offline)L=null;else{L=AVP.daLista(T);const V=lerLS(this.VIS,null)||{};for(const m of[...L])if(m.numeros&amp;&amp;(!V[m.k]||/\|conferir\|/.test(m.k))&amp;&amp;await AVP.numeros(m).catch(()=>false)===true)L=L.filter(x=>x!==m)}}
     if((PERF.eu()||{}).id!==eu)return;ls.set(this.NOV,JSON.stringify({q,em:new Date().toISOString(),L:L||(g.q===q?g.L:[])||[]}));if(L)this.novos(L)}finally{this.lendo=false}},
   /* o service worker conversa com o app aberto: {avisos} = chegou push e o app diz se cuida; {av} = tocaram na notificação */
   daSW(e){const d=e.data||{};if(Array.isArray(d.avisos)){const p=e.ports&amp;&amp;e.ports[0];if(!p||!AVP.P||document.visibilityState!=='visible')return;const eu=this.eu();let sim=d.avisos.length>0;
@@ -69655,7 +69657,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   texto(m){const d=m.dados||{},n=d.turno?PERF.nTurno(String(d.turno)):'';return AVISO.regras().texto(m.ev,n&amp;&amp;n!==String(d.turno)?{...d,turnoNome:n}:d)},
   daLista(itens){return this.P?this.P.daLista({itens,ev:(lerLS(AVISO.KC,null)||{}).ev,eu:(PERF.eu()||{}).id,agora:Date.now(),local:t=>AVISO.jl(t)}):[]},
   /* feitos, NOK, N/A e sem resposta do documento, a mesma conta do receptor; zero e o que não se sabe ficam de fora. true = foi a própria pessoa que preencheu: não é aviso para ela */
-  async numeros(m){const d=await TURNO.abrir(m.dados.id),t=REG&amp;&amp;d&amp;&amp;REG.situacao(d).totais;if(!t)return;for(const[k,v]of[['feitos',t.ok+t.valor],['nok',t.nok],['na',t.na],['faltas',t.falta]])if(v>0)m.dados[k]=v;return/\|conferir\|/.test(m.k)&amp;&amp;String(d.preenchidaPorId||'')===(PERF.eu()||{}).id},
+  async numeros(m){await TURNO.baixar(m.dados.id);/* a cópia deste celular pode ser de antes da conclusão */const d=await TURNO.visao(m.dados.id),t=REG&amp;&amp;d&amp;&amp;REG.situacao(d).totais;if(!t)return;m.k=this.P.chaveConferir(m.k,d.passos);
+   for(const[k,v]of[['feitos',t.ok+t.valor],['nok',t.nok],['na',t.na],['faltas',t.falta]])if(v>0)m.dados[k]=v;return/\|conferir\|/.test(m.k)&amp;&amp;String(d.preenchidaPorId||'')===(PERF.eu()||{}).id},
   /* o que se sabe agora, sem pedido: serve para a oferta e para a tela */
   estado(){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},sabe=s.url===c.url&amp;&amp;s.ok!==undefined;
    return{site:!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;window.isSecureContext,ios:PWA.ios(),tela:navigator.standalone===true||(()=>{try{return matchMedia('(display-mode: standalone)').matches}catch(e){return false}})(),suporta:'serviceWorker'in navigator&amp;&amp;'PushManager'in window&amp;&amp;'Notification'in window,
