@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## CHK-MEMORIA, CEL-CONFLITO-BLOCO e RESTAURA-JANELA · plataforma 3.2.229, Linha 2.54.1, Administração 3.1.2, Paradas 3.1.14 e Waste 3.1.22 (24/12/2026; em revisão)
+
+Limites de cada item em PENDENCIAS.
+
+- **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; fechar ou recarregar ainda perde.
+- **Apps de celular:** o conflito mostra uma linha por campo, com o texto inteiro, e a escolha é por linha; "Quem recebe" é uma escolha só.
+- **Restaurar em Paradas e Waste:** se outra estação gravou depois da última leitura, nada é restaurado e a tela pede para conferir e restaurar de novo.
+
 ## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.228, Paradas 3.1.13, Equipamentos 3.11.11, Iniciativas 3.0.10, Linha 360° 3.21.1 e Produção 3.1.31 (24/12/2026)
 
 Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
