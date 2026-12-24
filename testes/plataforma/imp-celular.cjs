@@ -47,6 +47,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.match(await cel.locator('#vl').innerText(), /1 turno\(s\) aberto\(s\) não vão/);
     assert.match(await cel.locator('#envQR').innerText(), /Gerar QR \(2\)/);
     await cel.uncheck('[data-env="mt:tnovo"]'); assert.match(await cel.locator('#envQR').innerText(), /Gerar QR \(1\)\s*0 turno/, 'dá para tirar item');
+    await cel.waitForTimeout(350);   /* TOQUE-DUPLO-TIPO: o segundo toque na mesma caixa em menos de 300 ms não conta */
     await cel.check('[data-env="mt:tnovo"]'); assert.match(await cel.locator('#envQR').innerText(), /Gerar QR \(2\)/);
     console.log('ok celular: lista só o que não foi enviado (turno aberto e atendimento incompleto não vão) e deixa tirar item');
 
