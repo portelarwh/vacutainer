@@ -17,6 +17,11 @@
 //   11d (coordenação, r4) a pasta muda também na releitura: aviso visível, nunca tela sem dado e sem aviso
 //   8 (juiz, caso v4) com a pergunta "Criar uma nova?" aberta, outra estação grava a base (rev 77): o OK não cria por cima; a gravação relê e
 //     sai rev 78 com a base da outra estação e a minha alteração. A pergunta é feita com a trava de gravação solta (LINHA-SAVE-ABAS)
+//   12 (juiz, r5, P2-2) 00. Bases sem esta base e só com "<base> - Copia.json" ou "leia-me.txt": pergunta (a cópia é citada); só arquivos do
+//     sistema (desktop.ini, Thumbs.db, ~$…, .tmp): cria sem perguntar
+//   13 (juiz, r5, P2-1) o módulo escondido (outra página aberta na plataforma): escolher a pasta e gravar não perguntam, a fila fica e a faixa diz
+//     que a pergunta aparece ao abrir a página; aberta a página, pergunta uma vez e cria. Nenhum "Cannot read"
+//   14 (juiz, r5, P3) usar(B) lento, usar(C) sem a base e "Não": volta para B e relê (base na tela), sem tela antiga muda
 // Pasta fictícia (OPFS), dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const MODS = [
@@ -40,7 +45,7 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         window.__prepara = async () => { localStorage.removeItem(ls + '.bases.conhecidas'); localStorage.removeItem(ls + '.base.conhecida'); Store.sumiu = false; Store._criarOk = null; Store._criarNao = null;
           await Store.reload(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); Store.sumiu = false; Store.lastErr = ''; Store.readErr = ''; __perg.length = 0;
           Store.queue.push({ k: 'teste-leitura-cria', id: 'lc-' + Date.now(), qid: 'lc-' + Date.now(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem }); };
-        window.__estado = () => ({ perguntas: __perg.filter(m => /Criar/.test(m)).length, pergunta: __perg.join(' | ').slice(0, 300), erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), fila: Store.queue.length });
+        window.__estado = () => ({ perguntas: __perg.filter(m => /Criar/.test(m)).length, pergunta: __perg.join(' | ').slice(0, 700), erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), fila: Store.queue.length });
       }, ls);
       const n = titulo.replace('Módulo ', '');
 
@@ -140,6 +145,58 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         const pr = Store.reload(); await Promise.resolve(); Store.dir = null; try { await pr; } catch (e) { } const erro = [Store.readErr, Store.lastErr].filter(Boolean).join(' · '); Store.dir = d0; return erro;
       });
       caso(!/Cannot read|of null|undefined/.test(r10), `${n} · 10 pasta desfeita durante uma leitura em curso: nenhum "Não consegui ler … Cannot read properties"`, r10);
+
+      // 13 · (juiz, r5, P2-1) com o módulo escondido não pergunta; ao abrir a página, pergunta uma vez
+      {
+        await tira(); await A.p.evaluate(async () => { const w = await (await fixtureDir.getFileHandle('leia-me.txt', { create: true })).createWritable(); await w.write('pasta em uso (teste)'); await w.close(); });   /* os casos 7 e 9b tiraram as outras bases: a pasta continua em uso */
+        await A.p.evaluate(r => { location.hash = r === 'paradas' ? '#/equip' : '#/paradas'; }, rota);
+        await f.waitForFunction(() => !!frameElement.closest('[hidden]'), null, { timeout: 15000 });
+        const r13 = await f.evaluate(async () => { await __prepara(); __resp = true; Store.baseFound = false; await Store.usar(await parent.showDirectoryPicker()); while (Store.saving) await new Promise(r => setTimeout(r, 50));
+          try { await Store.save(); } catch (e) { } while (Store.saving) await new Promise(r => setTimeout(r, 50)); return __estado(); });
+        const e13 = await existe();
+        await A.p.evaluate(r => { location.hash = '#/' + r; }, rota);
+        await f.waitForFunction(() => !frameElement.closest('[hidden]'), null, { timeout: 15000 });
+        await f.waitForFunction(() => __perg.some(m => /Criar/.test(m)) && !Store.saving && !Store.queue.length, null, { timeout: 15000 }).catch(() => { });
+        await A.p.waitForTimeout(1500);
+        const r13b = await f.evaluate(() => Object.assign(__estado(), { lista: __perg.filter(m => /Criar/.test(m)).map(m => m.slice(0, 60)) }));
+        const e13b = await existe();
+        caso(!e13 && r13.perguntas === 0 && r13.fila >= 1 && /aparece quando você abrir/.test(r13.erro) && !/Cannot read|of null/.test(r13.erro) && r13b.perguntas === 1 && e13b && r13b.fila === 0 && !/Cannot read|of null/.test(r13b.erro),
+          `${n} · 13 escondido: escolher a pasta e gravar não perguntam (a faixa diz quando aparece); aberta a página, pergunta uma vez e cria`, `antes: criou ${e13} · ${JSON.stringify(r13)} · depois: criou ${e13b} · ${JSON.stringify(r13b)}`);
+        await A.p.evaluate(() => fixtureDir.removeEntry('leia-me.txt').catch(() => { }));
+      }
+
+      // 14 · (juiz, r5, P3) usar(B) lento, depois usar(C) sem base e "Não": volta para B e a relê
+      {
+        const r14 = await f.evaluate(async () => {
+          await __prepara(); Store.queue.length = 0; __perg.length = 0; __resp = false;
+          const B = await parent.showDirectoryPicker(), C = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-C-Ficticia', { create: true }));
+          await C.getDirectoryHandle('00. Bases', { create: true });
+          const nome = 'findBase' in Store ? 'findBase' : 'ler', o = Store[nome];
+          Store[nome] = async function (...a) { const atraso = Store.dirName === B.name ? 800 : 1500; const v = await o.apply(this, a); await new Promise(r => setTimeout(r, atraso)); return v; };
+          Store.baseFound = false;
+          try { const p1 = Store.usar(B).catch(() => { }); await new Promise(r => setTimeout(r, 100)); await Store.usar(C).catch(() => { }); await p1; } finally { Store[nome] = o; }
+          while (Store.saving) await new Promise(r => setTimeout(r, 50));
+          return Object.assign(__estado(), { pasta: Store.dirName, achou: !!Store.baseFound });
+        });
+        caso(r14.pasta === 'Somente-Ficticio' && r14.achou && r14.perguntas === 1 && !/Cannot read|of null/.test(r14.erro),
+          `${n} · 14 usar(B) lento, usar(C) sem base e "Não": volta para B e relê (base na tela)`, JSON.stringify(r14));
+      }
+
+      // 12 · (juiz, r5, P2-2) qualquer arquivo em 00. Bases leva à pergunta, menos os do sistema
+      {
+        const poe = nomes => A.p.evaluate(async nomes => { for (const [k, h] of [...await Array.fromAsync(fixtureDir.entries())]) if (h.kind === 'file' && !/\.json$/.test(k)) await fixtureDir.removeEntry(k);
+          for (const n of nomes) { const w = await (await fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.write('{"ficticio":true}'); await w.close(); } }, nomes);
+        const copia = arq.replace(/\.json$/, ' - Copia.json');
+        for (const [k, nomes, pergunta] of [['12 cópia renomeada', [copia], true], ['12b leia-me.txt', ['leia-me.txt'], true], ['12c só arquivos do sistema', ['desktop.ini', 'Thumbs.db', '~$planilha.xlsx', 'sync.tmp'], false]]) {
+          await tira(true); await poe(nomes);
+          const r = await f.evaluate(async () => { await __prepara(); __resp = false; try { await Store.save(); } catch (e) { } while (Store.saving) await new Promise(r => setTimeout(r, 50)); return __estado(); });
+          const e = await existe();
+          const okK = pergunta ? !e && r.perguntas === 1 && PERGUNTA.test(r.pergunta) && (k.includes('cópia') ? r.pergunta.includes(copia) && r.pergunta.includes('renomeie-o para ' + arq) : !r.pergunta.includes('nome parecido')) && r.fila >= 1
+            : e && r.perguntas === 0 && r.fila === 0;
+          caso(okK, `${n} · ${k}: ${pergunta ? 'pergunta antes de criar' + (k.includes('cópia') ? ' e cita o arquivo' : '') : 'cria sem perguntar'}`, `criou ${e} · ${JSON.stringify(r)}`);
+          await A.p.evaluate(async nomes => { for (const n of nomes) await fixtureDir.removeEntry(n).catch(() => { }); }, [copia, ...nomes]);
+        }
+      }
 
       // 4 · pasta sem nenhuma base: cria como antes
       await tira(true);
