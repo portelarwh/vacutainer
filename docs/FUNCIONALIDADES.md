@@ -275,6 +275,18 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CASCA-ABA-AGORA · A casca pergunta ao módulo em que aba ele está · plataforma 3.2.222 (24/12/2026)
+
+- **O que era:** o módulo informa a aba à casca com atraso de até 1,8 s. Com duas trocas seguidas na Administração, a casca seguia a aba de passagem e mandava o módulo de volta: Configurações virava Situação da linha e não voltava. Na Linha 360°, quem voltava por um atalho à aba padrão de antes, logo ao entrar, clicava em "Visão da linha" e a tela não mudava (CASCA-ABA-ANTES).
+- **Como ficou:** antes de seguir a Administração, a casca pergunta a aba ao próprio módulo (`vacPagina.aba`) e não a devolve a uma aba de que ela já saiu. O clique na aba da rota também pergunta: se o módulo está em outra, volta; se já está nela, nada é refeito e o texto digitado fica.
+- **Não mudou:** link direto, Voltar e Avançar, e o acompanhamento normal.
+- **Limite:** nos 7 módulos, a troca por dentro do módulo até cerca de 300 ms depois do clique na casca deixa o endereço e o destaque na aba do clique; o clique seguinte acerta (CASCA-ABA-PRESA em PENDENCIAS). Testes `casca-segue-portal` e `casca-aba-abertura`.
+
+## LINK-NA-PARTIDA · O link pedido enquanto a casca posiciona o módulo não se perde · plataforma 3.2.222 (24/12/2026)
+
+- **O que era:** o endereço do módulo muda na hora, mas o aviso ao módulo chega milissegundos depois. Se a casca o posicionava nesse meio, a Administração trocava o endereço por `#cadastros` e a ficha pedida não abria. O mesmo valia para Equipamentos, Iniciativas e Linha 360°. Já existia na 3.2.218. A queda do `v3-abono-vig` no CI da 3.2.220 tem o mesmo sintoma; o registro do CI não mostra a ordem dos eventos.
+- **Como ficou:** o endereço que o módulo ainda não tinha lido volta antes da leitura (`irAgora`, comum/interface). O endereço que a própria casca pôs não conta, e o clique da pessoa numa aba da casca, depois do link, vence. Não cria entrada no histórico; ficha com edição não salva continua perguntando. Teste `casca-link-na-partida`.
+
 ## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
 
 - **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
