@@ -50,7 +50,7 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 | `cadastro.json` | Pessoas que podem participar (ID e permissão) |
 | `modelos-turno.json` | Modelos salvos pela liderança |
 
-Quem muda `celular/turno-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
+Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
 
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 

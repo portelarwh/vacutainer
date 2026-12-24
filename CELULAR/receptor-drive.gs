@@ -49,11 +49,15 @@
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
  *
- * Versão 8 (24/12/2026 · Cadastro de campo):
+ * Versão 8 (24/12/2026 · Cadastro de campo e avisos):
  *  - ação cadEnviar, só com o TOKEN, um arquivo por pedido: { token, acao, id, nome, conteudo, b64, tipo, sha256 }. As fotos (JPEG até 8 MB) e,
  *    por último, proposta.json vão para Cadastro/<id>/; repetição igual responde ja: true e nada é regravado nem apagado;
  *  - gravar ou apagar em Cadastro/ pelo POST comum é recusado ("cadastro: use cadEnviar"); o TOKEN_LEITURA não abre a pasta;
- *  - "listar" com o TOKEN devolve também bytes (tamanho do arquivo); o GET anuncia cadastro: true.
+ *  - "listar" com o TOKEN devolve também bytes (tamanho do arquivo); o GET anuncia cadastro: true;
+ *  - ações avisoConfig, avisoInscrever, avisoSair e avisoContato, só com o TOKEN, e avisoNovos, com a chave da inscrição:
+ *    { token, acao, aparelho, porId, enviadoEm, av: { … } } → { ok, agora, v: 8, … }. Tudo fica em Checklist/avisos.json e Checklist/avisos/,
+ *    que nem o TOKEN lista, lê, grava ou apaga pelas ações comuns. O receptor ainda não envia aviso nenhum;
+ *  - o GET anuncia aviso: true e avisoPub (propriedade AVISO_PUB, a chave pública dos avisos, ou vazio);
  *  - as outras ações respondem como na versão 7.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
@@ -66,29 +70,32 @@ const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos p
 const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máxima da subpasta)
 
 function doGet() {
-  const chave = PropertiesService.getScriptProperties().getProperty('MODELOS_CHAVE');
-  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true });
+  const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, pub = String(props.AVISO_PUB || '').trim();
+  return saida({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
+    aviso: true, avisoPub: /^B[A-Za-z0-9_-]{86}$/.test(pub) ? pub : '' });   // só o formato da chave pública (65 bytes): uma privada colada ali por engano não sai
 }
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
-  let nova = '';                           // família da ação desde a v7: 'chk' ou 'cad'
+  let nova = '';                           // família da ação desde a v7: 'chk', 'cad' ou 'aviso'
   try {
     const d = JSON.parse(e.postData.contents);
-    nova = (/^\s*(chk|cad)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
+    nova = (/^\s*(chk|cad|aviso)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
     const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
-    if (!PASTA_ID || !PASTA_ID.trim()) return saida(Object.assign({ ok: false, erro: 'config' }, nova === 'cad' ? { v: VERSAO } : {}));   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
+    if (!PASTA_ID || !PASTA_ID.trim()) return saida(Object.assign({ ok: false, erro: 'config' }, nova && nova !== 'chk' ? { v: VERSAO } : {}));   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
     const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
     const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
       const lida = partes(d.sub).join('/');
       const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
       if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
+      if (avReservado(d.sub, d.acao === 'ler' ? d.nome : '')) return saida({ ok: false, erro: 'reservado', v: VERSAO });
       return saida(ler(DriveApp.getFolderById(PASTA_ID), d, grava));
     }
     if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le));   // v7
     if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
+    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le));
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     const recusa = chkReservado(nome, d);
@@ -344,6 +351,7 @@ const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'im
 function chkReservado(nome, d) {
   const p = partes(d.sub).map(function (x) { return x.toLowerCase(); }), n = String(nome).toLowerCase();
   if (nomeBase(p[0] || '') === nomeBase(CAD_PASTA)) return 'cadastro: use cadEnviar';
+  if (avReservado(d.sub, nome)) return 'reservado';
   if (p[0] !== CHK_PASTA.toLowerCase()) return '';
   return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS)) ? 'reservado' : '';
 }
@@ -767,6 +775,179 @@ function cadGrava(raiz, id, nome, x) {
   const novo = x.fotos ? pasta.createFile(nome, x.texto, 'application/json') : pasta.createFile(Utilities.newBlob(x.bytes, 'image/jpeg', nome));
   if (!novo || novo.getSize() !== x.bytes.length) throw new Error('Arquivo do Cadastro sem confirmação de tamanho');   // não apaga: o reenvio decide pelo que ficou
   return {};
+}
+
+/* ---- v8 · avisos do Linha ----
+ * Checklist/avisos.json (configuração publicada pelo celular ADM) e Checklist/avisos/: inscricoes.json, contatos.json e envios-<dia>.json.
+ * { token, acao, aparelho, porId, enviadoEm, av: { … } }; avisoNovos dispensa o token e usa a chave da inscrição. Só estas ações abrem os arquivos:
+ * listar, ler e o POST comum são recusados ali até com o TOKEN. Arquivo ilegível nunca é recriado por cima, nem o da configuração.
+ * Endereço de inscrição não aparece em resposta, nem dentro de texto de erro. */
+const AV_CONFIG = 'avisos.json', AV_PASTA = 'avisos', AV_INSCRICOES = 'inscricoes.json', AV_CONTATOS = 'contatos.json';
+const AV_DIAS_CONTATO = 30, AV_MAX_INSCRICOES = 1000;
+const AV_SERVICOS = ['fcm.googleapis.com', '*.push.apple.com', 'updates.push.services.mozilla.com', '*.notify.windows.com'];
+const AV_DADOS = ['fechar', 'falta', 'rotina', 'h', 'id', 'dia', 'turno', 'prazo'];   // o que avisoNovos devolve de dados: sem nome de pessoa
+
+function avReservado(sub, nome) {
+  const p = partes(sub).map(nomeBase);
+  return p[0] === nomeBase(CHK_PASTA) && (p.length === 1 ? nomeBase(nome) : p[1]).indexOf(AV_PASTA) === 0;
+}
+function avTem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function avPessoa(id) { return /^[\p{L}\p{N}][^@\p{C}]{0,39}$/u.test(id); }
+function avSha(texto) { return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8)); }
+
+function aviso(d, pastaId, trava, grava, le) {
+  const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  const novos = d.acao === 'avisoNovos', acoes = { avisoConfig: avisoConfig, avisoInscrever: avisoInscrever, avisoSair: avisoSair, avisoContato: avisoContato };
+  if (!novos && !grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
+  if (!novos && !avTem(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
+  if (!chkObj(d.av)) return fim(novos ? chkNao('token') : chkNao('invalido', { campo: 'av' }));
+  try {
+    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: DriveApp.getFolderById(pastaId), trava: trava }));
+  } catch (err) {                       // sem o texto do erro: ele pode trazer o endereço da inscrição
+    return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
+  }
+}
+
+// Checklist/avisos; null se não existe e não é para criar
+function avPasta(c, criar) {
+  const p = chkPasta(c, false, criar), it = p ? p.getFoldersByName(AV_PASTA) : null;
+  return it && it.hasNext() ? it.next() : criar ? p.createFolder(AV_PASTA) : null;
+}
+// { doc } com itens, vazio se o arquivo ainda não existe | { erro: 'ilegivel' }
+function avAbre(c, nome, a) {
+  const r = chkAbre(avPasta(c), nome, function (o) { return o.a === a && chkObj(o.itens); });
+  return r.erro === 'ausente' ? { doc: { a: a, v: 1, itens: {} } } : r;
+}
+function avInscricoes(c) { return avAbre(c, AV_INSCRICOES, 'linha-avisos-inscricoes'); }
+
+// um evento da configuração, só com os campos conhecidos; null = inválido. Campo ausente fica ausente: valem os padrões das regras
+function avEvento(k, e) {
+  const r = {}, liga = k === 'man' ? ['on', 'antes', 'depois'] : ['on'];
+  if (!chkObj(e)) return null;
+  for (const c of liga) if (e[c] !== undefined) { if (typeof e[c] !== 'boolean') return null; r[c] = e[c]; }
+  for (const c of k === 'man' ? ['antesMin', 'depoisMin'] : []) if (e[c] !== undefined) { if (!Number.isInteger(e[c]) || e[c] < 5 || e[c] > 120) return null; r[c] = e[c]; }
+  if (e.para !== undefined) {           // já resolvido em IDs pela plataforma
+    if (!Array.isArray(e.para) || e.para.length > 2000 || !e.para.every(function (i) { return typeof i === 'string' && avPessoa(i); })) return null;
+    r.para = e.para.slice();
+  }
+  return r;
+}
+function avJornada(j) {
+  const hora = /^([01]?\d|2[0-3]):[0-5]\d$/, dia = /^(\d{4}-\d\d-\d\d)?$/;
+  if (!chkObj(j)) return null;
+  const r = { c: chkTxt(j.c), i: chkTxt(j.i), f: chkTxt(j.f), de: chkTxt(j.de), ate: chkTxt(j.ate), dias: j.dias == null ? [] : j.dias };
+  const ok = r.c && r.c.length <= 20 && hora.test(r.i) && hora.test(r.f) && dia.test(r.de) && dia.test(r.ate) && Array.isArray(r.dias) && r.dias.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= 6; });
+  return ok ? r : null;
+}
+function avFuso(f) {
+  if (typeof f !== 'string' || !/^[A-Za-z][A-Za-z0-9_+\-\/]{1,59}$/.test(f)) return false;
+  if (typeof Intl === 'undefined') return true;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: f }); return true; } catch (x) { return false; }
+}
+// av: { config: { rev, geradoEm, fuso, jornadas, ev } }, publicado pelo celular ADM junto com o chkCadastro
+function avisoConfig(c) {
+  const e = c.p.config, ruim = function (campo) { return chkNao('invalido', { campo: campo }); };
+  if (!chkObj(e)) return ruim('config');
+  if (!Number.isInteger(e.rev) || e.rev < 0) return ruim('rev');
+  if (!chkInstante(e.geradoEm) || Date.parse(e.geradoEm) > Date.parse(c.agora) + 864e5) return ruim('geradoEm');
+  if (!avFuso(e.fuso)) return ruim('fuso');
+  const jornadas = Array.isArray(e.jornadas) && e.jornadas.length <= 500 ? e.jornadas.map(avJornada) : [null];
+  if (jornadas.indexOf(null) >= 0) return ruim('jornadas');
+  if (!chkObj(e.ev)) return ruim('ev');
+  const ev = {};
+  for (const k of Object.keys(contratoAvisos().PADRAO)) if (avTem(e.ev, k)) { ev[k] = avEvento(k, e.ev[k]); if (!ev[k]) return ruim('ev'); }
+  chkTrava(c);
+  const r = chkAbre(chkPasta(c), AV_CONFIG, function (o) { return o.a === 'linha-avisos' && Number.isInteger(o.rev) && chkInstante(o.geradoEm); });
+  if (r.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: AV_CONFIG });
+  const novo = { a: 'linha-avisos', v: 1, rev: e.rev, geradoEm: e.geradoEm, recebidoEm: c.agora, fuso: e.fuso, jornadas: jornadas, ev: ev };
+  if (r.doc) {
+    const dif = Date.parse(e.geradoEm) - Date.parse(r.doc.geradoEm);
+    if (dif < 0 || (dif === 0 && e.rev < r.doc.rev)) return chkNao('conflito', { rev: r.doc.rev, geradoEm: r.doc.geradoEm });
+    if (canon(Object.assign({}, r.doc, { recebidoEm: 0 })) === canon(Object.assign({}, novo, { recebidoEm: 0 }))) return { rev: e.rev, geradoEm: e.geradoEm, repetido: true };
+  }
+  gravaJson(chkPasta(c, false, true), AV_CONFIG, novo);
+  return { rev: e.rev, geradoEm: e.geradoEm };
+}
+
+// só https de um serviço de push conhecido, sem porta, usuário nem fragmento (o Apps Script não tem URL)
+function avEndereco(s) {
+  const m = typeof s === 'string' && s.length <= 2000 ? /^https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)\/[A-Za-z0-9_\-.~%:\/?=&+,;@!$'()*]+$/.exec(s) : null;
+  return !!m && AV_SERVICOS.some(function (h) { return h[0] === '*' ? m[1].length > h.length - 1 && m[1].endsWith(h.slice(1)) : m[1] === h; });
+}
+function avQuem(c) {
+  const q = { porId: chkTxt(c.d.porId), aparelho: chkTxt(c.d.aparelho) };
+  return !avPessoa(q.porId) ? { erro: 'porId' } : !CHK_COD.test(q.aparelho) ? { erro: 'aparelho' } : q;
+}
+// av: { endpoint }. A chave só sai aqui; o Drive guarda o resumo dela. Mesmo aparelho ou mesmo endereço troca a inscrição anterior
+function avisoInscrever(c) {
+  const q = avQuem(c), url = c.p.endpoint;
+  if (q.erro) return chkNao('invalido', { campo: q.erro });
+  if (!avEndereco(url)) return chkNao('invalido', { campo: 'endpoint' });
+  const id = Utilities.getUuid().replace(/-/g, ''), chave = avSha([1, 2, 3, 4].map(function () { return Utilities.getUuid(); }).join(''));
+  chkTrava(c);
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_INSCRICOES });
+  const T = r.doc.itens;
+  Object.keys(T).forEach(function (k) { if (T[k].aparelho === q.aparelho || T[k].endpoint === url) delete T[k]; });
+  if (Object.keys(T).length >= AV_MAX_INSCRICOES) return chkNao('grande');
+  T[id] = { porId: q.porId, aparelho: q.aparelho, endpoint: url, chaveHash: avSha(chave), em: c.agora };
+  gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+  return { id: id, chave: chave };
+}
+function avId(v) { return typeof v === 'string' && /^[0-9a-f]{32}$/.test(v); }
+// av: { id }
+function avisoSair(c) {
+  const id = c.p.id;
+  if (!avId(id)) return chkNao('invalido', { campo: 'id' });
+  chkTrava(c);
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_INSCRICOES });
+  if (!avTem(r.doc.itens, id)) return { id: id, repetido: true };
+  delete r.doc.itens[id];
+  gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
+  return { id: id };
+}
+// av: { fila }: quantos itens o celular ainda tem para enviar. A hora é a do receptor; fila ausente é recusada, porque não saber não é zero
+function avisoContato(c) {
+  const q = avQuem(c), fila = c.p.fila;
+  if (q.erro) return chkNao('invalido', { campo: q.erro });
+  if (!Number.isInteger(fila) || fila < 0) return chkNao('invalido', { campo: 'fila' });
+  chkTrava(c);
+  const r = avAbre(c, AV_CONTATOS, 'linha-avisos-contatos');
+  if (r.erro) return chkNao(r.erro, { arquivo: AV_CONTATOS });
+  const T = r.doc.itens, lim = new Date(Date.parse(c.agora) - AV_DIAS_CONTATO * 864e5).toISOString();
+  if (!avTem(T, q.porId)) T[q.porId] = {};
+  T[q.porId][q.aparelho] = { em: c.agora, fila: fila };
+  Object.keys(T).forEach(function (p) {
+    Object.keys(T[p]).forEach(function (a) { if (String(T[p][a].em) < lim) delete T[p][a]; });
+    if (!Object.keys(T[p]).length) delete T[p];
+  });
+  gravaJson(avPasta(c, true), AV_CONTATOS, r.doc);
+  return { fila: fila };
+}
+
+// av: { id, chave }, sem token: o service worker consulta ao receber o push. id que não existe e chave errada dão a mesma resposta.
+// envios-<dia>.json: dia = data UTC do campo em. O que ainda está na fila não aparece
+function avisoNovos(c) {
+  const id = c.p.id, chave = c.p.chave;
+  if (!avId(id) || typeof chave !== 'string' || !/^[0-9a-f]{64}$/.test(chave)) return chkNao('token');
+  const r = avInscricoes(c);
+  if (r.erro) return chkNao(r.erro);
+  const eu = avTem(r.doc.itens, id) ? r.doc.itens[id] : null;
+  if (!igualSeguro(avSha(chave), String(eu ? eu.chaveHash : avSha('')))) return chkNao('token');
+  const pasta = avPasta(c), de = new Date(Date.parse(c.agora) - 864e5).toISOString(), L = [];
+  for (const dia of [chkAntes(c.agora, 1), chkAntes(c.agora, 0)]) {
+    const e = chkAbre(pasta, 'envios-' + dia + '.json', function (o) { return o.a === 'linha-avisos-envios' && chkObj(o.itens); });
+    if (e.erro === 'ilegivel') return chkNao('ilegivel');
+    Object.keys(e.doc ? e.doc.itens : {}).forEach(function (k) {
+      const x = e.doc.itens[k];
+      if (!chkObj(x) || x.porId !== eu.porId || x.estado === 'fila' || !(String(x.em) >= de)) return;
+      const dados = chkObj(x.dados) ? {} : null;
+      if (dados) AV_DADOS.forEach(function (n) { if (avTem(x.dados, n) && ['number', 'string'].indexOf(typeof x.dados[n]) >= 0) dados[n] = x.dados[n]; });
+      L.push({ k: k, ev: chkTxt(x.ev), dados: dados, rota: ['man', 'chk', 'ges'].indexOf(x.rota) >= 0 ? x.rota : '', em: x.em });
+    });
+  }
+  return { mensagens: L.sort(function (a, b) { return a.em < b.em ? -1 : a.em > b.em ? 1 : 0; }) };
 }
 
 // Regras do checklist: cópia do bloco celular/turno-regras da Plataforma.html. Não editar aqui: node scripts/receptor-regras.mjs
