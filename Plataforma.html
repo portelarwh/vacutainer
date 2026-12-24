@@ -68447,6 +68447,99 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   async instalar(){const e=this.ev;if(!e)return;this.ev=null;try{await e.prompt();const r=await e.userChoice;if(r&amp;&amp;r.outcome==='accepted'){ls.set('linha.instalado','1');this.fechar();return}}catch(x){}this.adiar()}
  };
  window.VAC_LINHA_PWA=PWA;
+ /* AVISO_PUSH */
+ /* avisos com o app fechado (24/12/2026): decisões puras, as mesmas no app e no service worker (sw.js da página publicada). Sem tela, rede ou relógio.
+    REGRA DE NÃO RECEBER EM DOBRO. Um evento tem uma chave só (k, a do receptor), e os vistos ficam no aparelho (IndexedDB linha-avisos).
+    1. App à vista e respondendo: quem avisa é a faixa dentro dele. A notificação que o navegador exige sai calada e é tirada na hora.
+    2. App fechado, oculto ou sem responder: sai a notificação, uma por evento.
+    3. Ao abrir o app, a faixa mostra o que ainda não foi visto; quando ela aparece inteira, a notificação do mesmo evento sai da bandeja.
+    4. Tocar na notificação ou ver a faixa conta como visto: não volta em nenhum dos dois. Outro push sem nada novo reaproveita a última notificação, calada. */
+ function contratoPush(R) {
+   const txt = v => v == null || typeof v === 'object' ? '' : String(v).trim(), lst = v => Array.isArray(v) ? v : [], obj = v => v &amp;&amp; typeof v === 'object' &amp;&amp; !Array.isArray(v) ? v : {};
+   const MODS = ['man', 'chk', 'ges'], COD = /^[A-Za-z0-9][\w.-]{0,59}$/, ABERTO = ['aberto', 'aguardando-conferencia'], VELHO_MAN = 2 * 36e5, DIA = 864e5;
+   const MOTIVO = {
+     site: 'Avisos com o app fechado só funcionam no app aberto pela página publicada do Linha. Aqui eles aparecem dentro do app.',
+     iphone: 'No iPhone, os avisos só funcionam com o app na Tela de Início. No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra o Linha por ela.',
+     navegador: 'Este navegador não recebe avisos. No Android, use o Chrome. No iPhone, é preciso iOS 16.4 ou mais novo.',
+     drive: 'Este celular não está ligado ao Drive. Receba o QR privado da plataforma.',
+     pessoa: 'Informe acima quem usa este celular para receber avisos.',
+     perfil: 'Seu perfil não tem no celular nenhum módulo com avisos.',
+     'negado-android': 'As notificações do Linha estão bloqueadas neste celular. Segure o ícone do Linha, toque em Informações do app, depois em Notificações, e permita. Se o Linha abre no navegador, toque no cadeado ao lado do endereço, em Permissões. Depois volte aqui.',
+     'negado-iphone': 'As notificações do Linha estão bloqueadas neste iPhone. Abra Ajustes, Notificações, Linha, e ligue Permitir Notificações. Depois volte aqui.',
+     rede: 'Sem resposta do Drive. Com sinal, abra Dados e envio de novo.',
+     receptor: 'O receptor do Drive ainda não envia avisos. Ele precisa ser atualizado para a versão 8. Avise a Administração.',
+     chave: 'O receptor do Drive está sem a chave dos avisos. Avise a Administração.' };
+   /* por que não dá para ligar, na ordem em que a pessoa resolve; cod vazio = dá.
+      e: { site, ios, tela (instalado), suporta, drive, eu, mods, permissao, v (versão do receptor; null = não respondeu), pub } */
+   function motivo(e) {
+     const cod = !e.site ? 'site' : e.ios &amp;&amp; !e.tela ? 'iphone' : !e.suporta ? 'navegador' : !e.drive ? 'drive' : !e.eu ? 'pessoa' : !lst(e.mods).length ? 'perfil'
+       : e.permissao === 'denied' ? (e.ios ? 'negado-iphone' : 'negado-android') : e.pub ? '' : e.v == null ? 'rede' : e.v < 8 ? 'receptor' : 'chave';
+     return { cod, txt: MOTIVO[cod] || '' };
+   }
+ 
+   /* para onde o toque leva: man (lista do que falta), chk, chk/<id> ou ges. Outra coisa não leva a lugar nenhum */
+   function rota(r) {
+     const p = txt(r).split('/'); if (!MODS.includes(p[0]) || p.length > 2 || p.length === 2 &amp;&amp; (p[0] !== 'chk' || !COD.test(p[1]))) return null;
+     return { mod: p[0], id: p[1] || '', r: p.join('/') };
+   }
+   const rotaDe = m => { const id = txt(obj(m.dados).id), r = txt(m.rota); return r === 'chk' &amp;&amp; COD.test(id) ? 'chk/' + id : MODS.includes(r) ? r : ''; };
+   /* o lembrete do técnico tem duas chaves: a do receptor (man|dia|turno|ID|horário) e a do app (ID|dia|turno|horário) */
+   const partesMan = k => { const m = /^man\|(\d{4}-\d\d-\d\d)\|([^|]+)\|([^|]+)\|(antes|depois)$/.exec(txt(k)); return m &amp;&amp; { dia: m[1], turno: m[2], porId: m[3], h: m[4] }; };
+   const chaveApp = k => { const m = partesMan(k); return m ? [m.porId, m.dia, m.turno, m.h].join('|') : txt(k); };
+   const chaveMan = z => ['man', z.dia, z.turno, z.porId, z.h].join('|');
+ 
+   /* números do celular para este turno e esta pessoa; null = não há (outra pessoa, outro turno, ou algum número que não se sabe) */
+   const doCelular = (local, z) => { const l = obj(local), n = k => typeof l[k] === 'number' &amp;&amp; l[k] >= 0; return z &amp;&amp; txt(l.porId) === z.porId &amp;&amp; l.dia === z.dia &amp;&amp; txt(l.turno) === z.turno &amp;&amp; n('fechar') &amp;&amp; n('falta') &amp;&amp; n('rotina') ? { h: z.h, fechar: l.fechar, falta: l.falta, rotina: l.rotina } : null; };
+   /* texto de um evento neste aparelho: no lembrete valem os números do celular, que são mais novos que os do Drive; sobra zero = texto geral */
+   function textoDe(m, a) {
+     const d = m.ev === 'man' &amp;&amp; doCelular(a.local, partesMan(m.k)) || obj(m.dados), n = txt(obj(a.turnos)[txt(d.turno)]);
+     return R.texto(m.ev, n ? { ...d, turnoNome: n } : d);
+   }
+   /* sem resposta do receptor: só o que este celular sabe, e só na hora do lembrete. O acionador roda de 10 em 10 min e o "antes" sai com 20 min ou mais */
+   function sozinho(a) {
+     const l = obj(a.local), man = { ...R.PADRAO.man, ...obj(a.man) }; if (!l.fim || !a.hora) return null;
+     const f = R.horarios({ dia: l.dia, turno: l.turno, ini: l.ini, fim: l.fim }, { ...man, antesMin: Math.max(+man.antesMin || 30, 20) }).find(x => a.hora >= x.de &amp;&amp; a.hora <= x.ate); if (!f) return null;
+     const z = { dia: l.dia, turno: txt(l.turno), porId: txt(a.ins.porId), h: f.h }, d = doCelular(l, z); return d &amp;&amp; d.fechar + d.falta + d.rotina > 0 ? { k: chaveMan(z), ev: 'man', dados: d, rota: 'man' } : null;
+   }
+ 
+   /* o que o service worker mostra num push: sempre ao menos uma. mensagens null = o receptor não respondeu.
+      a: { mensagens, ins (inscrição), eu (quem usa agora), local, man, turnos, vistos, mostrados, agora (ms), hora (local, AAAA-MM-DDTHH:MM) } */
+   function escolhe(a) {
+     const geral = calada => [{ k: '', tag: 'linha', ...R.texto('', null), rota: '', calada }];
+     if (!a.ins || !txt(a.ins.porId)) return geral(false);
+     if (txt(a.eu) !== txt(a.ins.porId)) return geral(true);   // trocou a pessoa e a inscrição ainda não acompanhou: nada é dito do outro
+     const mods = lst(a.ins.mods), poe = (m, calada) => ({ k: m.k, tag: m.k, ...textoDe(m, a), rota: rotaDe(m), calada });
+     if (!Array.isArray(a.mensagens)) { const m = mods.includes('man') &amp;&amp; sozinho(a), V = m &amp;&amp; (obj(a.vistos)[m.k] || obj(a.mostrados)[m.k]); return m ? [poe(m, !!V)] : geral(false); }
+     const L = a.mensagens.filter(m => m &amp;&amp; txt(m.k) &amp;&amp; (!txt(m.rota) || mods.includes(m.rota)) &amp;&amp; !(m.ev === 'man' &amp;&amp; !(a.agora - Date.parse(m.em) <= VELHO_MAN))).sort((x, y) => txt(x.em) < txt(y.em) ? -1 : 1);
+     const N = L.filter(m => !obj(a.vistos)[m.k] &amp;&amp; !obj(a.mostrados)[m.k]);
+     return N.length ? N.map(m => poe(m, false)) : L.length ? [poe(L[L.length - 1], true)] : geral(false);
+   }
+ 
+   /* os mesmos eventos do checklist, tirados da lista que o app já lê do Drive: aparecem no app com ou sem push.
+      o: { itens, ev (linha.avisos.ev), eu, agora (ms), local: ms => AAAA-MM-DDTHH:MM } */
+   function daLista(o) {
+     const V = [], liga = k => { const e = obj(obj(o.ev)[k]); return (typeof e.on === 'boolean' ? e.on : R.PADRAO[k].on) ? { para: lst(e.para).map(txt) } : null; }, meu = L => lst(L).map(txt).includes(txt(o.eu)), recente = t => o.agora >= t &amp;&amp; o.agora - t < DIA;
+     if (!txt(o.eu)) return V;
+     for (const x of lst(o.itens)) {
+       if (!x || !COD.test(txt(x.id))) continue;
+       const id = 'chk|' + x.id + '|', p = Date.parse(x.prazo), eu = '|' + txt(o.eu), base = { id: x.id, nome: txt(x.nome) }, E = liga('chkEnviado'), C = liga('chkConcluido'), P = liga('chkPrazo');
+       if (E &amp;&amp; x.status === 'aberto' &amp;&amp; p > o.agora &amp;&amp; meu(x.pessoas) &amp;&amp; txt(x.criadoPorId) !== txt(o.eu)) V.push({ k: id + 'enviado' + eu, ev: 'chkEnviado', rota: 'chk', dados: { ...base, dia: x.dia, turno: x.turno, prazo: o.local(p) } });
+       const fim = ['concluido', 'encerrado-falta'].includes(x.status) &amp;&amp; recente(Date.parse(x.concluidaEm)) &amp;&amp; txt(x.concluidaPorId) !== txt(o.eu), espera = x.status === 'aguardando-conferencia' &amp;&amp; o.agora - p < DIA;
+       if (C &amp;&amp; C.para.includes(txt(o.eu)) &amp;&amp; (fim || espera)) V.push({ k: id + (fim ? 'concluido' : 'conferir') + eu, ev: 'chkConcluido', rota: 'chk', dados: { ...base, sit: x.status }, numeros: true });
+       if (P &amp;&amp; ABERTO.includes(x.status) &amp;&amp; recente(p) &amp;&amp; (x.status === 'aberto' &amp;&amp; meu(x.pessoas) || P.para.includes(txt(o.eu)))) V.push({ k: id + 'prazo|' + new Date(p).toISOString() + eu, ev: 'chkPrazo', rota: 'chk', dados: { ...base, sit: x.status, prazo: o.local(p) }, numeros: true });
+     }
+     return V;
+   }
+   /* o que vira faixa no app: o que ainda não foi visto, de módulo que o perfil mostra. O lembrete do técnico tem a conta própria do app e não entra aqui */
+   const dentro = o => { const S = new Set(); return lst(o.mensagens).filter(m => { const k = m &amp;&amp; txt(m.k), q = m &amp;&amp; txt(m.rota); if (!k || m.ev === 'man' || S.has(k) || obj(o.vistos)[k] || q &amp;&amp; !lst(o.mods).includes(q)) return false; S.add(k); return true; }); };
+   /* a configuração que o celular ADM publica no receptor, junto do cadastro. c = linha.avisos. Cadastro sem fuso ou sem jornadas é de plataforma antiga: não vai, espera o novo */
+   function config(c) {
+     c = obj(c); if (!c.ev || typeof c.ev !== 'object') return { falta: 'sem-avisos' }; if (!txt(c.fuso) || !Array.isArray(c.jornadas) || !Number.isFinite(Date.parse(c.geradoEm))) return { falta: 'antigo' };
+     return { config: { rev: Number.isInteger(c.cadRev) &amp;&amp; c.cadRev >= 0 ? c.cadRev : 0, geradoEm: c.geradoEm, fuso: txt(c.fuso), jornadas: c.jornadas, ev: c.ev } };
+   }
+   return { MODS, MOTIVO, motivo, rota, rotaDe, partesMan, chaveApp, chaveMan, textoDe, escolhe, daLista, dentro, config };
+ }
+ /* AVISO_PUSH */
  if(M.meta&amp;&amp;M.meta.site){
   try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)ls.set('linha.instalado','1')}catch(e){}
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA.ev=e;if(document.getElementById('pwa'))PWA.render();else PWA.agendar()});

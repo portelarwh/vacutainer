@@ -78,13 +78,53 @@ const manifesto = { name: 'Linha no celular', short_name: 'Linha', start_url: '.
 // (linha-*); só resposta 200 da própria origem vai para o cache (um 503 não substitui a cópia boa); a página (index.html) só responde por
 // navegação, nunca no lugar de ícone, manifesto ou outro arquivo. 3.2.178 · LINHA-INICIO: versao.json vai sempre direto à rede, sem cópia
 // guardada: "Verificar agora" só diz "em dia" com o site respondendo agora (cópia velha com o site fora diria "em dia" e apagaria o aviso de versão nova)
+// 24/12/2026 · avisos com o app fechado. O push chega sem texto: o service worker lê o que o celular guardou (IndexedDB linha-avisos), pergunta ao receptor
+// com a chave da inscrição (nunca o token) e mostra SEMPRE ao menos uma notificação, porque o Safari tira a permissão de quem recebe e não mostra.
+// As decisões são as de contratoPush (celular/linha) e contratoAvisos (celular/avisos-regras), as mesmas do app. Falha aqui nunca chega ao cache nem ao fetch.
+// ?av= é só o destino do toque: não entra no cache, para cada aviso não guardar outra cópia da página.
+const regrasPush = texto('celular/linha').split('/* AVISO_PUSH */');
+if (regrasPush.length !== 3) throw new Error('trecho AVISO_PUSH não encontrado em celular/linha');
+const avisos = `
+/* ---- avisos com o app fechado ---- */
+const AV=(()=>{try{
+${texto('celular/avisos-regras').trim()}
+${regrasPush[1].trim()}
+return contratoPush(contratoAvisos())}catch(e){return null}})();
+const avGeral={k:'',tag:'linha',titulo:'Linha',corpo:'Há novidade no Linha.',rota:'',calada:false};
+const avEspera=(p,ms)=>new Promise(ok=>{const t=setTimeout(()=>ok(null),ms);p.then(v=>{clearTimeout(t);ok(v)},()=>{clearTimeout(t);ok(null)})});
+const avDB=()=>new Promise((ok,no)=>{const q=indexedDB.open('linha-avisos',1);q.onupgradeneeded=()=>q.result.createObjectStore('local');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(q.error)});
+async function avTx(modo,fn){const db=await avDB();return new Promise((ok,no)=>{const r={},t=db.transaction('local',modo);t.oncomplete=()=>{db.close();ok(r)};t.onerror=t.onabort=()=>{db.close();no(t.error)};fn(t.objectStore('local'),r)})}
+const avLe=()=>avTx('readonly',(s,r)=>{for(const k of['man','inscricao','eu','cfg','vistos','mostrados']){const q=s.get(k);q.onsuccess=()=>{r[k]=q.result}}});
+const avMarca=(nome,ks)=>avTx('readwrite',s=>{const q=s.get(nome);q.onsuccess=()=>{const lim=Date.now()-7*864e5,o={};for(const[k,v]of Object.entries(q.result||{}))if(Date.parse(v)>=lim)o[k]=v;for(const k of ks)o[k]=new Date().toISOString();s.put(o,nome)}}).catch(()=>{});
+/* null = não respondeu, recusou ou respondeu outra coisa */
+async function avNovos(i){if(!i||!i.url||!i.id||!i.chave)return null;
+ const r=await fetch(i.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'avisoNovos',av:{id:i.id,chave:i.chave}}),redirect:'follow',cache:'no-store',signal:AbortSignal.timeout(3000)}),j=await r.json();
+ return j&&j.ok===true&&Array.isArray(j.mensagens)?j.mensagens:null}
+const avJanelas=async()=>(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>c.url.startsWith(self.registration.scope));   /* no GitHub Pages a origem é a mesma para outros sites */
+/* o app à vista diz se vai mostrar a faixa; sem resposta em 700 ms, quem avisa é a notificação */
+const avApp=(c,L)=>avEspera(new Promise(ok=>{const m=new MessageChannel();m.port1.onmessage=e=>ok(e.data===true);c.postMessage({avisos:L},[m.port2])}),700);
+const avMostra=n=>self.registration.showNotification(n.titulo,{body:n.corpo,tag:n.tag,silent:!!n.calada,lang:'pt-BR',icon:'icone-192.png',badge:'icone-192.png',data:{rota:n.rota,k:n.k,titulo:n.titulo,corpo:n.corpo}});
+async function avPush(){
+ const x=await avEspera(avLe(),1500)||{},i=x.inscricao,dono=!!i&&i.porId===x.eu,msgs=dono?await avEspera(avNovos(i),3500):null,d=new Date(),p=n=>String(n).padStart(2,'0'),cfg=x.cfg||{};let L=[avGeral];
+ try{L=AV.escolhe({mensagens:msgs,ins:i,eu:x.eu,local:x.man,man:cfg.man,turnos:cfg.turnos,vistos:x.vistos,mostrados:x.mostrados,agora:+d,hora:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())})}catch(e){}
+ let app=false;if(L.every(n=>n.k))try{for(const c of await avJanelas())if(c.visibilityState==='visible'&&await avApp(c,L)){app=true;break}}catch(e){}
+ let ok=0;for(const n of L)try{await avMostra(app?{...n,calada:true}:n);ok++}catch(e){}
+ if(!ok)await avMostra(avGeral).catch(()=>{});
+ if(app)for(const n of L)try{for(const v of await self.registration.getNotifications({tag:n.tag}))v.close()}catch(e){}
+ else{const ks=L.map(n=>n.k).filter(Boolean);if(ks.length)await avEspera(avMarca('mostrados',ks),1500)}}
+self.addEventListener('push',e=>{e.waitUntil(avPush().catch(()=>avMostra(avGeral)).catch(()=>{}))});
+self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{},r=AV&&AV.rota(d.rota);n.close();e.waitUntil((async()=>{if(d.k)avEspera(avMarca('vistos',[d.k]),1500);
+ const J=await avJanelas().catch(()=>[]),c=J.find(c=>c.visibilityState==='visible')||J[0];
+ if(c)try{const f=await c.focus();if(r)(f||c).postMessage({av:r.r,k:d.k,titulo:d.titulo,corpo:d.corpo});return}catch(x){}
+ await self.clients.openWindow('./'+(r?'?av='+r.r:''))})())});
+`;
 const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest',${ICONES.map(f=>"'"+f+"'").join(',')}];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^linha-/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('/versao.json'))return;
  const guardada=()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('index.html'):Response.error()));
- e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type==='basic'){const c=r.clone();caches.open(C).then(x=>x.put(e.request,c))}else if(!r.ok)return guardada().then(g=>g.type==='error'?r:g);return r}).catch(guardada))});
-`;
+ e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type==='basic'){if(u.searchParams.has('av'))return r;const c=r.clone();caches.open(C).then(x=>x.put(e.request,c))}else if(!r.ok)return guardada().then(g=>g.type==='error'?r:g);return r}).catch(guardada))});
+${avisos}`;
 fs.mkdirSync(saida, { recursive: true });
 fs.writeFileSync(path.join(saida, 'index.html'), h);
 fs.writeFileSync(path.join(saida, 'manifest.webmanifest'), JSON.stringify(manifesto, null, 1));
