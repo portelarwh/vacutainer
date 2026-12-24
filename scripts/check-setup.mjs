@@ -21,7 +21,7 @@ export function checkSetup(base=app){
  for(const folder of ['paginas','fontes','nova-plataforma'])if(existsSync(path.join(base,folder)))throw new Error('Árvore antiga ainda presente: '+folder);
  const md=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?md(path.join(dir,e.name)):/\.md$/i.test(e.name)?[path.join(dir,e.name)]:[]);
  const documents=[path.join(base,'AGENTS.md'),path.join(base,'README.md'),...md(path.join(base,'docs'))];
- for(const file of documents){const text=readFileSync(file,'utf8');for(const m of text.matchAll(/(?<!!)\[[^\]]+\]\(([^\s)]+)\)/g)){const target=m[1].split('#')[0];if(!target||/^[a-z]+:|^\//i.test(target))continue;if(!existsSync(path.resolve(path.dirname(file),target)))throw new Error(path.relative(base,file)+': referência local ausente: '+target)}}
+ for(const file of documents){const text=readFileSync(file,'utf8').replace(/```[\s\S]*?```/g,'').replace(/`[^`\n]*`/g,'');/* código não é link (a expressão do nome da foto tem "](") */for(const m of text.matchAll(/(?<!!)\[[^\]]+\]\(([^\s)]+)\)/g)){const target=m[1].split('#')[0];if(!target||/^[a-z]+:|^\//i.test(target))continue;if(!existsSync(path.resolve(path.dirname(file),target)))throw new Error(path.relative(base,file)+': referência local ausente: '+target)}}
  return{colors,documents:documents.length};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

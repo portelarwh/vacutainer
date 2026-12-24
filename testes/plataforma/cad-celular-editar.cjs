@@ -60,7 +60,7 @@ const SO_ADM = /Só o celular ADM edita o cadastro\./;
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
       await p.goto(base + '/' + hash); await p.locator('#cadCab').waitFor({ timeout: 8000 }); return p; };
     const rasc = p => p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.rascunho') || 'null'));
-    const RV = (p, f, ...a) => p.evaluate(([f, a]) => { try { return { v: window.VAC_CAD_RASC[f](...a) }; } catch (e) { return { erro: e.message }; } }, [f, a]);
+    const RV = (p, f, ...a) => p.evaluate(async ([f, a]) => { try { return { v: await window.VAC_CAD_RASC[f](...a) }; } catch (e) { return { erro: e.message }; } }, [f, a]);
     const mapaPronto = async p => { await p.locator('#cadMapa #cadMapaImg').waitFor(); await p.waitForFunction(() => { const i = document.querySelector('#cadMapaImg'); return i && i.complete && i.naturalWidth > 0; }); };
     const est = p => p.evaluate(() => { const c = document.querySelector('#cadMapaC'); return { k: +c.dataset.k, cx: +c.dataset.cx, cy: +c.dataset.cy }; });
     const verMapa = async (p, c) => { await p.evaluate(c => { location.hash = '#eq=' + c; }, c); await p.locator(`#cadCod:text-is("${c}")`).waitFor(); await p.click('#cadVerMapa'); await mapaPronto(p); };

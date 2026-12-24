@@ -77,6 +77,20 @@ const ok = m => console.log('ok ' + m);
     assert.match(await adm.locator('#icBad').innerText(), /foto fora da proposta/);
     assert.deepEqual(await guardadas(C2), [nomes()[0]]);
     ok('C2b proposta recusada: as fotos da pasta dela não entram em outra');
+    // C2c (Task 7, rodada 1): o receptor v8 renomeia a foto cortada (<foto>.cortada-<AAAAMMDDhhmmss>) e a proposta cortada (proposta.cortado-…json);
+    // "Abrir pasta" e "Abrir arquivos" ignoram os dois; o nome da foto vale em NFC e em NFD (Drive para computador no macOS grava em NFD)
+    { await zerar(); const D = '20261202-ADM-5-jk90', acento = 'MÁQ1_Maquina_20261202_01.jpg', nfd = acento.normalize('NFD'), pD = path.join(tmp, 'Cortada', D);
+      const P = prop(D, [nomes()[0], acento]); fs.mkdirSync(pD, { recursive: true }); fs.writeFileSync(path.join(pD, 'proposta.json'), JSON.stringify(P));
+      const cortadas = [[nomes()[0] + '.cortada-20261202093000', jpg.subarray(0, 100)], ['proposta.cortado-20261202093000.json', Buffer.from('{"a":"linha-cad')]];
+      fs.writeFileSync(path.join(pD, nomes()[0]), jpg); for (const [n, b] of cortadas) fs.writeFileSync(path.join(pD, n), b);
+      await adm.evaluate(() => { ImpCel.msg = ''; App.render(); }); await adm.setInputFiles('#icPasta', path.join(tmp, 'Cortada')); await adm.waitForSelector('#icOk');
+      assert.equal(await adm.locator('#icBad').count(), 0, 'Abrir pasta: cortadas ignoradas, sem "foto fora da proposta": ' + await adm.evaluate(() => ImpCel.msg));
+      assert.deepEqual(await guardadas(D), [nomes()[0]]); assert.deepEqual((await item(D)).faltam, [acento]);   /* em disco só nomes ASCII: o Chromium sem locale UTF-8 não lê arquivo de nome acentuado */
+      /* Abrir arquivos, com a foto de acento em NFD (o arquivo vem do Drive no macOS) */
+      await zerar(); const t = await abrir([arqJson(P), arqJpg(nomes()[0]), arqJpg(nfd), ...cortadas.map(([n, b]) => ({ name: n, mimeType: 'application/octet-stream', buffer: b }))]);
+      assert.equal(await adm.locator('#icBad').count(), 0, 'Abrir arquivos: cortadas ignoradas e NFD = NFC: ' + t);
+      assert.deepEqual(await guardadas(D), [nomes()[0], acento].sort(), 'a foto de nome NFD guardada pelo nome NFC da proposta'); assert.deepEqual((await item(D)).faltam, []);
+      ok('C2c foto e proposta cortadas pelo receptor v8 ficam de fora em "Abrir pasta" e "Abrir arquivos"; o nome da foto em NFD vale como o NFC da proposta'); }
     await zerar();
 
     // C3) proposta antes, fotos depois: a mesma linha completa; a proposta de novo não duplica

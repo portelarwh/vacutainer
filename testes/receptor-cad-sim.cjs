@@ -3,7 +3,8 @@
 // Cadastro do contrato (seções 3, 5 e 6) por cima de testes/receptor-sim.cjs, que roda o .gs v6 real: usa o mesmo Drive em memória e a mesma trava.
 //  - GET: o do .gs com cadastro:true e v:8; com {sem:['cadastro']}, o GET do .gs como está (simula v6/v7: o celular decide por cadastro:true, não por v);
 //  - POST acao 'cadEnviar' {token, acao, id, nome, conteudo, b64?, tipo, sha256?}: expressões fechadas, JPEG (FF D8 FF), 8 MB, sha256, só cria, ja:true na
-//    repetição igual, pasta fechada por proposta.json, proposta cortada (renomeada, nunca apagada), faltam fotos; respostas {ok, nome, ja?, v:8} ou {ok:false, erro, v:8};
+//    repetição igual, pasta fechada por proposta.json, proposta cortada e foto cortada (prefixo exato na pasta aberta; renomeadas, nunca apagadas), faltam fotos,
+//    nomes comparados e gravados em NFC; respostas {ok, nome, ja?, v:8} ou {ok:false, erro, v:8} (também token e config);
 //  - POST acao 'listar': o do .gs, com bytes em cada arquivo (decisão 8);
 //  - rota genérica (sem acao) com sub em Cadastro/: 'cadastro: use cadEnviar' (decisão 1);
 //  - cair({apos, depois}) e voltar(): a rede cai depois de 'apos' pedidos; depois:true = o pedido que cai ainda grava e só a resposta se perde.
@@ -13,7 +14,7 @@ const crypto = require('crypto');
 const { receptor } = require('./receptor-sim.cjs');
 // as expressões da seção 3 do contrato, iguais no celular e no receptor
 const ID_RX = /^[0-9]{8}-[A-Za-z0-9]{1,20}-[0-9]{1,4}-[a-z0-9]{4}$/;
-const NOME_RX = /^[A-Za-z0-9][A-Za-z0-9_\-]{0,79}_[0-9]{8}_[0-9]{2}\.jpe?g$/;
+const NOME_RX = /^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$/u;   // aplicada depois de normalize('NFC') (rodada 1)
 const MAX_FOTO = 8 * 1024 * 1024, MAX_PROPOSTA = 1024 * 1024, V = 8;
 const E = { pasta: 'cadastro: pasta inválida', nome: 'cadastro: nome inválido', prop: 'cadastro: proposta inválida', tipo: 'cadastro: tipo de arquivo não aceito',
   grande: 'cadastro: arquivo grande (máx. 8 MB)', outro: 'cadastro: arquivo já existe com outro conteúdo', fechada: 'cadastro: pasta fechada',
@@ -26,21 +27,21 @@ const carimbo = d => d.toISOString().replace(/\D/g, '').slice(0, 14);
 function receptorCad(props, opc = {}) {
   const R = receptor(props), sem = new Set(opc.sem || []), cad = !sem.has('cadastro'), rede = { apos: null, depois: false, caiu: false }, pedidos = [];
   const raizCad = () => { let p = R.raiz.pastas.find(x => x.nome === 'Cadastro'); if (!p) p = R.raiz.createFolder('Cadastro'); return p; };
-  const vivo = (pasta, nome) => pasta.arquivos.find(a => a.nome === nome && !a.lixo) || null;
+  const nfc = n => String(n).normalize('NFC'), vivo = (pasta, nome) => pasta.arquivos.find(a => nfc(a.nome) === nfc(nome) && !a.lixo) || null;
   const partes = sub => (Array.isArray(sub) ? sub : String(sub || '').split('/')).map(s => String(s).trim()).filter(Boolean);
   function cadEnviar(d) {
     const TOKEN = props.TOKEN, PASTA_ID = props.PASTA_ID;
-    if (!PASTA_ID || !String(PASTA_ID).trim()) return { ok: false, erro: 'config' };
-    if (!(TOKEN && String(TOKEN).trim() && d.token === TOKEN)) return { ok: false, erro: 'token' };
+    if (!PASTA_ID || !String(PASTA_ID).trim()) return { ok: false, erro: 'config', v: V };
+    if (!(TOKEN && String(TOKEN).trim() && d.token === TOKEN)) return { ok: false, erro: 'token', v: V };
     // fora da trava: expressões, base64, JPEG, tamanho e digest
-    const id = String(d.id ?? ''), nome = String(d.nome ?? '');
+    const id = String(d.id ?? ''), nome = String(d.nome ?? '').normalize('NFC');
     if (!ID_RX.test(id)) return { ok: false, erro: E.pasta, v: V };
     const ehProp = nome === 'proposta.json';
     if (!ehProp && !NOME_RX.test(nome)) return { ok: false, erro: E.nome, v: V };
     if (d.conteudo == null || d.conteudo === '') return { ok: false, erro: 'vazio', v: V };
     let bytes = null, texto = null;
     if (ehProp) {
-      if (d.b64 === true) return { ok: false, erro: E.prop, v: V };
+      if (d.b64 === true || d.tipo !== 'application/json') return { ok: false, erro: E.prop, v: V };
       texto = String(d.conteudo);
       if (Buffer.byteLength(texto, 'utf8') > MAX_PROPOSTA || !propostaOk(texto, id)) return { ok: false, erro: E.prop, v: V };
     } else {
@@ -55,17 +56,22 @@ function receptorCad(props, opc = {}) {
     const raiz = raizCad(); let pasta = raiz.pastas.find(x => x.nome === id); if (!pasta) pasta = raiz.createFolder(id);
     const pj = vivo(pasta, 'proposta.json'), fechada = !!pj && propostaOk(bytesDe(pj).toString('utf8'), id), cortada = !!pj && !fechada;
     const ja = vivo(pasta, nome);
+    let fotoCortada = false;
     if (ja && !(ehProp && cortada)) {
-      const igual = ehProp ? bytesDe(ja).toString('utf8') === texto : sha(bytesDe(ja)) === sha(bytes);
-      return igual ? { ok: true, nome, ja: true, v: V } : { ok: false, erro: E.outro, v: V };
+      const velho = bytesDe(ja), igual = ehProp ? velho.toString('utf8') === texto : sha(velho) === sha(bytes);
+      if (igual) return { ok: true, nome, ja: true, v: V };
+      // foto cortada: na pasta aberta, a velha é um prefixo exato da nova (gravação que parou no meio)
+      fotoCortada = !ehProp && !fechada && velho.length < bytes.length && bytes.subarray(0, velho.length).equals(velho);
+      if (!fotoCortada) return { ok: false, erro: E.outro, v: V };
     }
     if (fechada) return { ok: false, erro: E.fechada, v: V };
     if (ehProp) {
       const P = JSON.parse(texto), F = P.mudancas && Array.isArray(P.mudancas.fotos) ? P.mudancas.fotos : [];
       for (const f of F) { const a = f && typeof f.nome === 'string' ? vivo(pasta, f.nome) : null; if (!a || bytesDe(a).length !== f.bytes) return { ok: false, erro: E.faltam, v: V }; }
-      if (cortada) pj.nome = 'proposta.cortado-' + carimbo(new Date()) + '.json';   // a única troca de nome permitida; o conteúdo cortado fica
+      if (cortada) pj.nome = 'proposta.cortado-' + carimbo(new Date()) + '.json';   // uma das duas trocas de nome permitidas (a outra é a foto cortada); o conteúdo fica
       pasta.createFile(nome, texto, 'application/json');
     } else {
+      if (fotoCortada) ja.nome = nome + '.cortada-' + carimbo(new Date());   // a velha fica, com outro nome; só então a nova é gravada
       const novo = pasta.createFile({ nome, bytes: [...bytes].map(b => (b > 127 ? b - 256 : b)) });
       if (!novo || novo.getSize() !== bytes.length) throw new Error('foto sem confirmação de tamanho');
     }

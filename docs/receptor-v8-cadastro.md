@@ -39,7 +39,11 @@ Segue a nomenclatura atual (`Checklist/proposta-r<base>-<ID do ADM>-<n>.json`, `
 ```
 **Validação por expressão fechada** (ajuste a), antes de qualquer acesso ao Drive:
 - `id`: `^[0-9]{8}-[A-Za-z0-9]{1,20}-[0-9]{1,4}-[a-z0-9]{4}$`. Começa por número, sem `.`, `/` ou espaço.
-- `nome`: `proposta.json` ou `^[A-Za-z0-9][A-Za-z0-9_\-]{0,79}_[0-9]{8}_[0-9]{2}\.jpe?g$` (o formato de `vacCadProp.nomeFoto` com os acentos trocados por `limpa`). Começa por letra ou número, sem `..`, `/`, `\` ou espaço. O celular e o receptor usam a mesma expressão, e o teste confere que todo nome gerado por `vacCadProp.nomeFoto` passa.
+- `nome`: `proposta.json` ou `^[\p{L}\p{N}](?!.*\.\.)[\p{L}\p{N}_.\-]{0,99}_[0-9]{8}_[0-9]{2}\.jpe?g$` com a flag `u`, aplicada depois de `nome.normalize('NFC')` (rodada 1 da Task 7, 24/12/2026). É o formato de `vacCadProp.nomeFoto`, que mantém no código letras com acento, números, `.`, `_` e `-` (`limpaCod`). Começa por letra ou número, sem `..`, `/`, `\` ou espaço, até 100 caracteres antes de `_AAAAMMDD_nn`.
+  - **NFC:** o celular manda o nome em NFC (um nome que muda com `normalize('NFC')` é recusado no celular, antes de enviar). O receptor normaliza para NFC o `nome` do pedido, os nomes dos arquivos da pasta e os `mudancas.fotos[].nome` da proposta antes de comparar, e grava em NFC. Assim `MÁQ1_…` em NFC e em NFD é o mesmo arquivo.
+  - **Na plataforma** (rodada 1): o receptor não mexe em `fotos[].eq`, e o cadastro guarda o código como foi digitado (contrato 2). Por isso a comparação é que vale em NFC, sem reescrever nada: `vacCadProp.valida` (nome da foto contra `limpaCod(eq)`), o código do equipamento no passo 1 (`CadPasso1.eq`, o pai) e no passo 2 (`CadProp.codigo`/`eqCad`, que devolvem o código com os bytes do cadastro) e o par foto e proposta em Importações › 07 (nome do arquivo em NFC). Teste `cad-nfc`.
+  - O celular (`NOME_RX` em celular/cadastro, `CAD_NOME_RX` em celular/linha), o receptor e o substituto de teste usam a mesma expressão. O teste (`cad-celular-fotos`, F4) confere que os nomes do `vacCadProp.nomeFoto` com acento, ponto e código longo passam.
+  - **O que ainda não passa:** código que começa por `.`, `-` ou `_`, que tem `..`, longo demais, ou a 100ª foto do mesmo código no mesmo dia (`nn` com 2 dígitos). O `nomeFoto` não muda. O celular avisa antes de abrir a câmera, com o motivo, e o rascunho com essa foto vai só por Baixar ou compartilhar (o Enviar ao Drive recusa antes de mandar qualquer arquivo).
 - Fora disso: `cadastro: pasta inválida` ou `cadastro: nome inválido`.
 **Respostas:** `{ok:true, nome, v:8}`; repetição igual `{ok:true, nome, ja:true, v:8}`; recusa `{ok:false, erro, v:8}`.
 
@@ -80,8 +84,14 @@ Segue a nomenclatura atual (`Checklist/proposta-r<base>-<ID do ADM>-<n>.json`, `
 - **`proposta.json` vazio ou cortado** (ajuste c). Dentro da trava, o receptor lê o `proposta.json` que existe e classifica a pasta:
   - **fechada**: o arquivo faz `JSON.parse`, tem `a==='linha-cadastro-proposta'`, `v===1` e `id` igual ao da pasta;
   - **aberta com proposta cortada**: o arquivo existe mas está vazio (0 bytes), não faz `JSON.parse` ou não tem esses campos.
-  Na pasta aberta com proposta cortada, o receptor aceita fotos que faltam e aceita um `proposta.json` completo e válido. O cortado não é apagado: ganha o nome `proposta.cortado-<AAAAMMDDhhmmss>.json`, e o novo é gravado. Essa é a única troca de nome permitida, e ela fica registrada. Assim, o reenvio completo do celular sempre termina, e a proposta não trava para sempre.
+  Na pasta aberta com proposta cortada, o receptor aceita fotos que faltam e aceita um `proposta.json` completo e válido. O cortado não é apagado: ganha o nome `proposta.cortado-<AAAAMMDDhhmmss>.json`, e o novo é gravado. Assim, o reenvio completo do celular sempre termina, e a proposta não trava para sempre.
+- **Foto cortada** (rodada 1 da Task 7, 24/12/2026). Dentro da trava, com a pasta ainda **aberta** (sem `proposta.json` válido): se a foto que já existe com o mesmo nome tem bytes que são um **prefixo exato** dos bytes da foto nova (gravação que parou no meio, inclusive 0 bytes), o receptor não recusa. A foto velha ganha o nome `<foto>.cortada-<AAAAMMDDhhmmss>`, e a nova é gravada. Qualquer outro conteúdo continua `cadastro: arquivo já existe com outro conteúdo`. Na pasta fechada, nada muda de nome.
+  - Essas duas são as únicas trocas de nome permitidas. O arquivo renomeado nunca é apagado.
+  - A plataforma ignora os arquivos com `.cortada-` e os `proposta.cortado-…json` em Importações › 07 ("Abrir arquivos" e "Abrir pasta"): eles não viram "foto fora da proposta" nem erro de leitura.
+- **Nome da foto que não volta** (rodada 1 da Task 7). O `nn` de uma foto nova olha o rascunho, as enviadas e o que o envio em andamento já mandou ou tentou mandar (`enviando.feitos` e `enviando.tent`). O Refazer também dá um nome novo. Assim, tirar da lista, desfazer ou refazer uma foto que já chegou ao Drive não repete o nome com outro conteúdo.
 - **Envio parcial no celular:** `enviando.feitos` guarda cada foto aceita (`ok` ou `ja`). Para retomar, o celular confere com `listar` e começa pelo que falta. A proposta só entra em `linha.cad.enviadas` (congelada) depois do `ok` ou `ja` de `proposta.json`.
+  - **Durante o envio (ou o Baixar), o rascunho não muda** (rodada 1 da Task 7): Desfazer, foto, + Filho, pino e arrastar ficam travados com "Envio em andamento…".
+  - O que fica congelado é exatamente a proposta que foi ao Drive (ou foi baixada), não o rascunho relido. Se, mesmo assim, o rascunho tiver algo a mais, isso vai para um rascunho novo, com outro `id` (e as fotos dele copiadas para esse `id`): o `aprovadas` da proposta enviada nunca apaga o que não foi enviado.
 - **Pasta parcial na plataforma:** sem `proposta.json`, as fotos da pasta dão "foto fora da proposta: X" (e5b, `donoDaFoto`), a não ser que a proposta já esteja na caixa.
   - Mesma proposta de novo: `vacCelCaixa.receber` conta como igual.
   - Mesmo `id` com outro conteúdo: "Esta proposta já está na caixa com outro conteúdo…".
@@ -95,14 +105,14 @@ O celular lê `erro` como está. `GD.post` corta o texto em 60 caracteres, e tod
 |---|---|---|
 | `ok:true` | conta a foto ("enviada") | marca em `enviando.feitos` |
 | `ok:true, ja:true` | "já recebido" | marca em `enviando.feitos` |
-| sem resposta, timeout, corpo que não é JSON | "Não enviou, tente de novo." (`GD.post`: "sem conexão com o receptor" / "demorou demais") | tudo; retoma do que falta |
+| sem resposta, timeout, corpo que não é JSON | "Não enviou, tente de novo." ("sem conexão com o receptor" / "demorou demais"; corpo que não é JSON: "resposta inválida do receptor: confira se ele está publicado para Qualquer pessoa") | tudo; retoma do que falta |
 | `token` | texto atual: "o receptor não aceitou o token… ou… sem a pasta configurada (PASTA_ID)" | tudo; encerra a rodada |
 | `config` | "o receptor está sem a pasta configurada (PASTA_ID)" | tudo; encerra a rodada |
 | `cadastro: pasta inválida` | "O Drive recusou a pasta da proposta. Use Baixar ou compartilhar." | tudo; encerra (defeito do app) |
 | `cadastro: proposta inválida` | idem, com "proposta" | tudo; encerra |
 | `cadastro: tipo de arquivo não aceito` | "O Drive recusou a foto X (tipo)." | tudo; encerra |
 | `cadastro: arquivo grande (máx. 8 MB)` | "A foto X passou de 8 MB. Refaça a foto." | tudo; bloqueia o envio até trocar a foto (o rascunho ainda não está congelado) |
-| `cadastro: arquivo já existe com outro conteúdo` | "Já há outro arquivo com esse nome no Drive. Use Baixar ou compartilhar." | tudo; encerra (ponto aberto 5) |
+| `cadastro: arquivo já existe com outro conteúdo` | "Já há outro arquivo com esse nome no Drive. Use Baixar ou compartilhar." | tudo; encerra (ponto aberto 5). Não vem para a foto cortada (prefixo exato na pasta aberta), que o receptor renomeia para `<foto>.cortada-<AAAAMMDDhhmmss>` e responde `ok:true` |
 | `cadastro: nome inválido` | "O Drive recusou o nome da foto X. Use Baixar ou compartilhar." | tudo; encerra (defeito do app) |
 | `cadastro: use cadEnviar` | (não deve acontecer: app antigo) | tudo; encerra |
 | `cadastro: pasta fechada` | confere com `listar`: com `proposta.json` lá e reenvio igual `ja`, marca como enviada; senão, mesma mensagem do item anterior | tudo |

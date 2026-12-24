@@ -4,7 +4,7 @@
 //     arquivo guardado no IndexedDB linha-cadastro; a 2ª do dia → _02;
 //  F2 seta vermelha (Emergência) no editor de marcas → o pixel sob a seta é vermelho no JPEG guardado; marcas no JSON com 1 item;
 //  F3 foto de N1 → N1_…; foto listada sem o arquivo no IndexedDB → "foto perdida", Enviar e Baixar ficam bloqueados (também na chamada direta) até
-//     tirar da lista ou refazer (Refazer guarda com o mesmo nome);
+//     tirar da lista ou refazer (Refazer guarda com um nome novo, no mesmo lugar, e o arquivo antigo sai: rodada 1, I2);
 //  F5 rascunho cujo id já foi aprovado sem ter congelado fica guardado à parte antes de a edição abrir outro (achado a da revisão da Task 6);
 //  F4 nomeFoto do celular igual ao vacCadProp.nomeFoto (comum/bases) numa tabela de 20 nomes; os nomes gerados passam na expressão fechada do receptor v8.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
@@ -15,7 +15,8 @@ const H = require('../../scripts/html.cjs').current();
 const MOD = H.text('celular/cadastro'), BASES = H.text('comum/bases'), MARCAS = H.text('comum/marcas');
 const ok = m => console.log('ok ' + m);
 const CADPROP = (() => { const i = BASES.indexOf('const vacCadProp = Object.freeze({'), f = BASES.indexOf('\n});', i); assert.ok(i >= 0 && f > i, 'achar vacCadProp'); return new Function(BASES.slice(i, f + 4) + '\nreturn vacCadProp;')(); })();
-const ARV = [{ c: 'EQ01', n: 'Área fictícia de envase' }, { c: 'EQ02', n: 'Esteira fictícia', p: 'EQ01' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }];
+const ARV = [{ c: 'EQ01', n: 'Área fictícia de envase' }, { c: 'EQ02', n: 'Esteira fictícia', p: 'EQ01' }, { c: 'EQ..5', n: 'Dois pontos', p: 'EQ01' }, { c: '.X', n: 'Ponto', p: 'EQ01' },
+  { c: '-X', n: 'Hífen', p: 'EQ01' }, { c: '_X', n: 'Sublinhado', p: 'EQ01' }, { c: 'EQ10', n: 'Área Trayloader' }, { c: 'EQ11', n: 'Câmera fictícia', p: 'EQ10' }];
 const MAPA = { a: 'linha-mapa', v: 1, id: 'mk6', geradoEm: '2026-12-23T10:00:00.000Z', vb: [1000, 600], arv: ARV, pontos: [
   { id: '9', n: '1', nome: 'Envase fictício', x: 20, y: 30, eqs: ['EQ01'], niv: 1 }, { id: '6', n: '2', nome: 'Inspeção fictícia', x: 75, y: 50, eqs: ['EQ10'], niv: 1 }] };
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -27,11 +28,21 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       ['EQ45', 'Esteira 2', '20261224', 10], ['EQ7', 'Ação · Ç ã õ é', '20261201', 99], ['EQ8', '  espaços   demais  ', '20261202', 4], ['EQ9', '---traços---', '20261203', 5],
       ['EQ100', 'x'.repeat(70), '20261204', 6], ['EQ101', 'Nome/com\\barras', '20261205', 7], ['EQ102', 'Ünïcödé Ñandú', '20261206', 8], ['EQ103', 'Ponto.final.', '20261207', 9],
       ['EQ104', '123 números 456', '20261208', 11], ['EQ105', 'a'.repeat(39) + 'çb', '20261209', 12], ['EQ106', null, '20261210', 13], ['EQ107', 'Emoji 😀 fim', '20261211', 14],
-      ['EQ108', 'Tab\tE\nLinha', '20261212', 15], ['EQ109', 'Só-um', '20261213', 16], ['EQ-11', 'Código com hífen', '20261214', 17], ['EQ_12', 'Sublinhado', '20261215', 18]];
-    assert.equal(T.length, 20);
-    for (const a of T) { const n = CADPROP.nomeFoto(...a); assert.equal(cel(...a), n, 'nomeFoto ' + JSON.stringify(a)); assert.ok(NOME_RX.test(n), 'expressão fechada do receptor: ' + n); }
+      ['EQ108', 'Tab\tE\nLinha', '20261212', 15], ['EQ109', 'Só-um', '20261213', 16], ['EQ-11', 'Código com hífen', '20261214', 17], ['EQ_12', 'Sublinhado', '20261215', 18],
+      /* rodada 1 (I1): códigos legais no cadastro com acento, ponto e comprimento grande */
+      ['MÁQ1', 'Máquina fictícia', '20261216', 1], ['EQ.01', 'Ponto no código', '20261217', 2], ['Ção-ÿ.2', 'Acentos', '20261218', 3], ['E' + 'Q'.repeat(59), 'Código longo', '20261219', 4],
+      ['MA\u0301Q2', 'Código em NFD', '20261220', 5]];
+    assert.equal(T.length, 25);
+    for (const a of T) { const n = CADPROP.nomeFoto(...a); assert.equal(cel(...a), n, 'nomeFoto ' + JSON.stringify(a)); assert.ok(NOME_RX.test(n), 'expressão fechada do receptor: ' + n);
+      assert.equal(n, n.normalize('NFC'), 'nome em NFC: ' + n); }
+    /* o que ainda não passa (código começando por - ou _, longo demais): o celular recusa antes de enviar e manda Baixar ou compartilhar (V6 do cad-celular-envio) */
+    for (const a of [['-X', 'Hífen no início', '20261221', 1], ['_X', 'Sublinhado no início', '20261221', 2], ['E' + 'Q'.repeat(100), 'Longo demais', '20261221', 3]]) {
+      const n = CADPROP.nomeFoto(...a); assert.equal(cel(...a), n); assert.ok(!NOME_RX.test(n), 'fora da expressão: ' + n); }
+    /* a mesma expressão no celular/cadastro (NOME_RX), no celular/linha (CAD_NOME_RX) e no substituto do receptor */
+    const rx = (txt, nome) => { const m = new RegExp(nome + '=(/(?:\\\\.|[^/\\n])+/[a-z]*)').exec(txt); assert.ok(m, nome); return new Function('return ' + m[1])(); };
+    for (const [b, nome] of [['celular/cadastro', 'NOME_RX'], ['celular/linha', 'CAD_NOME_RX']]) { const r = rx(H.text(b), nome); assert.equal(r.source, NOME_RX.source, b + ' ' + nome); assert.equal(r.flags, NOME_RX.flags, b + ' ' + nome + ' (flags)'); }
     for (const a of [['EQ1', 'x', '2026-1-1', 1], ['EQ1', 'x', '20261223', 0], ['EQ1', 'x', '20261223', 1.5]]) assert.throws(() => cel(...a), /inválid/, 'recusa ' + JSON.stringify(a));
-    ok('F4 nomeFoto do celular = vacCadProp.nomeFoto em 20 nomes; todos passam na expressão fechada do receptor v8'); }
+    ok('F4 nomeFoto do celular = vacCadProp.nomeFoto em 25 nomes (acento, ponto, código longo); todos passam na expressão fechada do receptor v8, em NFC; -X, _X e longo demais não'); }
 
   let atual = MOD; const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(atual); });
   let browser; const erros = [], externos = [];
@@ -48,7 +59,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
       window.VAC_LINHA_CAD = { ehAdm: () => true, admId: () => '7001', mapa: () => JSON.parse(localStorage.getItem('linha.mapa') || 'null'),
         cap: async () => ({ cad: true }), listar: async () => ({ ok: true, arquivos: [] }), enviar: async () => ({ ok: false, erro: 'não devia enviar' }), compartilhar: async () => { window.__share++; return 'Arquivo compartilhado'; } };
     }, [MAPA, MARCAS]);
-    const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
+    const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); const DLG = { sim: true, msgs: [] }; p.on('dialog', d => { DLG.msgs.push(d.message()); return DLG.sim ? d.accept() : d.dismiss(); });
     await p.goto(base + '/'); await p.locator('#cadCab').waitFor();
     const rasc = () => p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.rascunho') || 'null'));
     /* JPEG de w x h por canvas, com um segmento APP1 Exif (GPS fictício) logo depois do SOI */
@@ -108,17 +119,39 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
     assert.equal(await p.evaluate(() => window.__share), 0, 'nada compartilhado'); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]').length), 0, 'nada congelado');
     await p.click(`[data-tirafoto="${f4.nome}"]`); await p.locator(`[data-foto="${f4.nome}"]`).waitFor({ state: 'detached' });
     assert.ok(!(await rasc()).mudancas.fotos.some(f => f.nome === f4.nome), 'tirada da lista');
-    await p.locator(`[data-refaz="${f1.nome}"]`).waitFor(); assert.ok(await p.locator('#cadEnviar').isDisabled(), 'ainda falta a outra'); await p.click(`[data-refaz="${f1.nome}"]`);
+    await p.locator(`[data-refaz="${f1.nome}"]`).waitFor(); assert.ok(await p.locator('#cadEnviar').isDisabled(), 'ainda falta a outra'); const i1 = (await rasc()).mudancas.fotos.findIndex(x => x.nome === f1.nome), n0 = (await rasc()).mudancas.fotos.length; await p.click(`[data-refaz="${f1.nome}"]`);
     const novo = await (async () => { await p.locator('#cadFotoRef').setInputFiles({ name: 'IMG_0002.jpg', mimeType: 'image/jpeg', buffer: await jpeg(1280, 960, '#159') }); await p.locator('#cadMk #cadMkImg').waitFor();
       await p.waitForFunction(() => { const i = document.querySelector('#cadMkImg'); return i && i.getBoundingClientRect().width > 50; }); await p.click('#cadMkOk'); await p.locator('#cadMk').waitFor({ state: 'detached' });
-      await p.waitForFunction(([n, s]) => { const r = JSON.parse(localStorage.getItem('linha.cad.rascunho')); const f = r.mudancas.fotos.find(x => x.nome === n); return f && f.sha256 !== s; }, [f1.nome, f1.sha256]);
-      return (await rasc()).mudancas.fotos.find(x => x.nome === f1.nome); })();
-    assert.equal(novo.nome, f1.nome, 'Refazer guarda com o mesmo nome'); r = await rasc(); g = await guardado(r.id, f1.nome); assert.equal(novo.sha256, sha(Buffer.from(g.b64, 'base64')));
-    assert.equal(r.mudancas.fotos.filter(x => x.nome === f1.nome).length, 1, 'sem foto em dobro');
+      await p.waitForFunction(n => { const r = JSON.parse(localStorage.getItem('linha.cad.rascunho')); return !r.mudancas.fotos.some(x => x.nome === n); }, f1.nome);
+      const r1 = await rasc(); return { r1, f: r1.mudancas.fotos[i1] }; })();
+    /* rodada 1 (I2): Refazer dá um nome novo (o antigo pode já estar no Drive), no mesmo lugar da lista; o arquivo antigo sai */
+    assert.equal(novo.f.nome, 'EQ10_Area-Trayloader_20261223_04.jpg', 'Refazer guarda com um nome novo'); r = novo.r1; g = await guardado(r.id, novo.f.nome); assert.equal(novo.f.sha256, sha(Buffer.from(g.b64, 'base64')));
+    assert.equal(r.mudancas.fotos.length, n0, 'sem foto em dobro'); assert.equal(await guardado(r.id, f1.nome), null, 'o arquivo antigo saiu');
+    assert.ok(!r.ordem.includes('f:' + f1.nome) && r.ordem.at(-1) === 'f:' + novo.f.nome, 'o Desfazer conhece o nome novo');
     await p.locator('#cadEnviar:not([disabled])').waitFor(); assert.equal(await p.locator('#cadPerdida').isVisible(), false);
     ok('F3 foto de N1 → N1_…; foto sem o arquivo → "foto perdida", Enviar e Baixar bloqueados até tirar da lista ou refazer');
+    // F6 · rodada 1: nome que o receptor recusaria (código com "..", começando por ".", "-" ou "_", ou a 100ª foto do código no dia): avisa antes da câmera,
+    // com o motivo e a saída (Baixar ou compartilhar); desistir não abre a câmera; tirar assim mesmo guarda a foto e o Enviar ao Drive recusa antes de mandar
+    { const abre = async () => { let aberta = false; const h = () => { aberta = true; }; p.on('filechooser', h); await p.click('#cadFoto'); await p.waitForTimeout(300); p.off('filechooser', h); return aberta; };
+      for (const [c, mot] of [['EQ..5', 'tem ".."'], ['.X', 'começa com "."'], ['-X', 'começa com "-"'], ['_X', 'começa com "_"']]) {
+        await ficha(c); DLG.msgs = []; DLG.sim = false;
+        assert.equal(await abre(), false, c + ': desistir não abre a câmera'); DLG.sim = true;
+        assert.equal(DLG.msgs.length, 1, c + ': um aviso'); assert.match(DLG.msgs[0], new RegExp('O Drive não aceita o nome desta foto: o código ' + c.replace(/\./g, '\\.') + ' ' + mot + '\\..*só por Baixar ou compartilhar'), c);
+        DLG.msgs = []; assert.equal(await abre(), true, c + ': tirar assim mesmo abre a câmera'); }
+      await ficha('EQ10'); DLG.msgs = []; assert.equal(await abre(), true); assert.deepEqual(DLG.msgs, [], 'código bom: sem aviso');
+      /* a 100ª foto de EQ11 no dia: 99 nas enviadas deste celular */
+      const nomes99 = Array.from({ length: 99 }, (_, i) => 'EQ11_Camera-ficticia_20261223_' + String(i + 1).padStart(2, '0') + '.jpg');
+      await p.evaluate(L => localStorage.setItem('linha.cad.enviadas', JSON.stringify([...JSON.parse(localStorage.getItem('linha.cad.enviadas') || '[]'),
+        { id: '20261223-7001-90-zz99', em: '2026-12-23T12:00:00.000Z', nomes: L, fim: 'arquivo', prop: { a: 'linha-cadastro-proposta', v: 1, id: '20261223-7001-90-zz99', baseMapa: 'mk6', geradoEm: '2026-12-23T12:00:00.000Z', porId: '7001', mudancas: { posicoes: [], novos: [], fotos: [] } } }])), nomes99);
+      await ficha('EQ11'); DLG.msgs = []; DLG.sim = false; assert.equal(await abre(), false); DLG.sim = true;
+      assert.match(DLG.msgs[0] || '', /já há 99 fotos de EQ11 hoje neste celular \(o número da foto tem 2 dígitos\)\..*Baixar ou compartilhar/, '100ª foto');
+      const f100 = await tirar('#cadFotoCam', await jpeg(320, 240, '#5a5')); assert.equal(f100.nome, 'EQ11_Camera-ficticia_20261223_100.jpg', 'tirada assim mesmo');
+      assert.match(await p.evaluate(() => window.VAC_CAD_ENVIO.drive()), /^O Drive recusou o nome da foto .+\. Use Baixar ou compartilhar\.$/, 'o Enviar ao Drive recusa antes de mandar');
+      await p.evaluate(n => window.VAC_CAD_RASC.tiraFoto(n), f100.nome);
+      ok('F6 código com "..", ".", "-" ou "_" no início e a 100ª foto do dia: aviso antes da câmera com o motivo e Baixar ou compartilhar; desistir não abre a câmera'); }
 
     await ctx.close();
+
 
     // F5 · achado (a) da revisão da Task 6: rascunho cujo id já foi aprovado sem ter congelado (a resposta da proposta.json se perdeu) não é sobrescrito
     { const apr = { v: 1, id: '20261223-7001-1-abcd', baseMapa: 'mk6', criadoEm: '2026-12-23T10:00:00.000Z', em: '2026-12-23T10:00:00.000Z', porId: '7001', prox: 1, ordem: ['p:9'],

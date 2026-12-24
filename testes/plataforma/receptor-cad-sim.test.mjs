@@ -26,16 +26,32 @@ test('expressões fechadas antes de tocar no Drive', () => {
   const R = receptorCad(P);
   for (const id of ['../x', '2026122-7001-1-ab12', '20261224-70 01-1-ab12', '20261224-7001-1-AB12', '20261224-7001-1-ab12/..', 'a20261224-7001-1-ab12'])
     assert.equal(R.post(foto(F1, jpeg(), { id })).erro, 'cadastro: pasta inválida', id);
-  for (const nome of ['../EQ10_x_20261224_01.jpg', 'EQ10_x_20261224_1.jpg', 'EQ10 x_20261224_01.jpg', '_EQ10_x_20261224_01.jpg', 'EQ10_x_20261224_01.png', 'EQ10/x_20261224_01.jpg', 'Proposta.json', 'É10_x_20261224_01.jpg', 'EQ10_' + 'x'.repeat(80) + '_20261224_01.jpg'])
+  for (const nome of ['../EQ10_x_20261224_01.jpg', 'EQ10_x_20261224_1.jpg', 'EQ10 x_20261224_01.jpg', '_EQ10_x_20261224_01.jpg', 'EQ10_x_20261224_01.png', 'EQ10/x_20261224_01.jpg', 'Proposta.json', 'EQ10_' + 'x'.repeat(100) + '_20261224_01.jpg',
+    '-X_Nome_20261224_01.jpg', '.EQ_Nome_20261224_01.jpg', 'EQ..01_Nome_20261224_01.jpg', 'EQ\\01_Nome_20261224_01.jpg', 'EQ\u00a001_Nome_20261224_01.jpg'])
     assert.equal(R.post(foto(nome)).erro, 'cadastro: nome inválido', nome);
   assert.equal(R.raiz.pastas.length, 0, 'nada criado no Drive');
   assert.ok(NOME_RX.test(F1) && NOME_RX.test('N1_Esteira-nova_20261224_02.jpeg') && ID_RX.test(ID));
 });
 
+test('nome da foto: o que o vacCadProp.nomeFoto gera (acento, ponto, código longo) passa; comparado em NFC', () => {
+  const R = receptorCad(P), longo = 'E' + 'Q'.repeat(86);
+  for (const nome of ['MÁQ1_Maquina_20261224_01.jpg', 'É10_x_20261224_01.jpg', 'EQ.01_Nome_20261224_01.jpg', 'EQ-01.A_Nome_20261224_01.jpg', longo + '_Nome_20261224_01.jpg'])
+    { assert.ok(NOME_RX.test(nome), nome); assert.deepEqual(R.post(foto(nome)), { ok: true, nome, v: 8 }, nome); }
+  /* o mesmo nome em NFD é o mesmo arquivo: a repetição igual responde ja:true e grava em NFC */
+  const nfc = 'MÁQ1_Maquina_20261224_01.jpg', nfd = nfc.normalize('NFD');
+  assert.notEqual(nfd, nfc); assert.deepEqual(R.post(foto(nfd)), { ok: true, nome: nfc, ja: true, v: 8 }, 'NFD = NFC');
+  assert.equal(R.post(foto(nfd, jpeg(64, 9))).erro, 'cadastro: arquivo já existe com outro conteúdo');
+  assert.equal(nomes(R).filter(n => n.normalize('NFC') === nfc).length, 1, 'sem arquivo em dobro'); assert.ok(nomes(R).includes(nfc), 'gravado em NFC');
+  /* a proposta lista o nome em NFD: a foto em NFC conta */
+  const R2 = receptorCad(P), b = jpeg(); R2.post(foto(nfc, b));
+  assert.deepEqual(R2.post(envProp(prop([{ nome: nfd, eq: 'MÁQ1', w: 1, h: 1, bytes: b.length, sha256: sha(b), marcas: [], em: 'x' }]))), { ok: true, nome: 'proposta.json', v: 8 });
+});
+
 test('token, config e só gravação', () => {
-  assert.equal(receptorCad(P).post({ ...foto(F1), token: 'le' }).erro, 'token');
-  assert.equal(receptorCad(P).post({ ...foto(F1), token: 'outro' }).erro, 'token');
-  assert.equal(receptorCad({ TOKEN: 'grava' }).post(foto(F1)).erro, 'config');
+  assert.deepEqual(receptorCad(P).post({ ...foto(F1), token: 'le' }), { ok: false, erro: 'token', v: 8 });
+  assert.deepEqual(receptorCad(P).post({ ...foto(F1), token: 'outro' }), { ok: false, erro: 'token', v: 8 });
+  assert.deepEqual(receptorCad({ TOKEN: 'grava' }).post(foto(F1)), { ok: false, erro: 'config', v: 8 });
+  assert.equal(receptorCad(P).post(envProp(prop(), { tipo: 'text/plain' })).erro, 'cadastro: proposta inválida', 'proposta.json só com tipo application/json');
   assert.equal(receptorCad(P).post({ ...foto(F1), conteudo: '' }).erro, 'vazio');
 });
 
@@ -123,4 +139,24 @@ test('a rede cai pelo contador: antes (não chega) ou depois (gravou e a respost
   assert.throws(() => R2.post(foto(F1)), /rede/); assert.deepEqual(nomes(R2), [F1], 'depois: gravou');
   R2.voltar(); assert.equal(R2.post(foto(F1)).ja, true, 'o reenvio responde ja:true');
   assert.deepEqual(R2.pedidos.map(o => o.nome), [F1, F1], 'os pedidos que chegaram ficam registrados');
+});
+
+test('foto cortada: prefixo exato na pasta aberta é renomeado e a nova grava; outro conteúdo e pasta fechada não', () => {
+  const R = receptorCad(P), b = jpeg(200, 3), meio = b.subarray(0, 120);
+  R.criar('Cadastro/' + ID + '/' + F1, meio);
+  assert.deepEqual(R.post(foto(F1, b)), { ok: true, nome: F1, v: 8 }, 'a foto nova grava');
+  const N = nomes(R), cort = N.find(n => n.startsWith(F1 + '.cortada-'));
+  assert.ok(cort && /^.+\.jpg\.cortada-\d{14}$/.test(cort), 'a velha vira <foto>.cortada-<AAAAMMDDhhmmss>: ' + N.join(','));
+  assert.deepEqual(R.bytes('Cadastro/' + ID + '/' + cort), Buffer.from(meio), 'o conteúdo cortado fica'); assert.deepEqual(R.bytes('Cadastro/' + ID + '/' + F1), b);
+  assert.deepEqual(R.post(foto(F1, b)), { ok: true, nome: F1, ja: true, v: 8 }, 'depois, a repetição igual é ja:true');
+  /* 0 bytes também é prefixo */
+  R.criar('Cadastro/' + ID + '/' + F2, Buffer.alloc(0)); assert.deepEqual(R.post(foto(F2, b)), { ok: true, nome: F2, v: 8 });
+  /* não é prefixo (ou é maior): continua outro conteúdo */
+  const R2 = receptorCad(P), x = Buffer.from(b); x[150] ^= 1; R2.criar('Cadastro/' + ID + '/' + F1, x.subarray(0, 160));
+  assert.equal(R2.post(foto(F1, b)).erro, 'cadastro: arquivo já existe com outro conteúdo');
+  const R3 = receptorCad(P); R3.criar('Cadastro/' + ID + '/' + F1, Buffer.concat([b, Buffer.from([1])]));
+  assert.equal(R3.post(foto(F1, b)).erro, 'cadastro: arquivo já existe com outro conteúdo', 'o velho maior que o novo não é prefixo');
+  /* pasta fechada: nada muda de nome */
+  const R4 = receptorCad(P); R4.criar('Cadastro/' + ID + '/' + F1, meio); R4.criar('Cadastro/' + ID + '/proposta.json', JSON.stringify(prop()));
+  assert.equal(R4.post(foto(F1, b)).erro, 'cadastro: arquivo já existe com outro conteúdo'); assert.ok(!nomes(R4).some(n => n.includes('.cortada-')));
 });

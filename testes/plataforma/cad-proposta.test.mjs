@@ -226,3 +226,11 @@ test('P5: ordemNovos acusa prov repetido sem perder o item', () => {
   const R = j(api().ordemNovos([{prov: 'N1', pai: 'EQ10', nome: 'a'}, {prov: 'N1', pai: 'EQ11', nome: 'b'}, {prov: 'N2', pai: 'N1', nome: 'c'}]));
   assert.deepEqual(R.map(x => [x.prov, x.nome, x.erro ?? null]), [['N1', 'a', null], ['N2', 'c', null], ['N1', 'b', 'id provisório N1 repetido']]);
 });
+
+test('P-NFC (Task 7, rodada 1): eq em NFD ou NFC com o nome da foto na outra forma passa; nada é reescrito', () => {
+  const c = api(), f = (nome, eq) => ({nome, eq, w: 1, h: 1, bytes: 1, sha256: 'a1'.repeat(32), marcas: [], em: '2026-12-23T10:02:00.000Z'});
+  const nfd = 'E\u0301Q2', nfc = '\u00c9Q2', P = boa();
+  P.mudancas.fotos = [f(nfc + '_Bomba_20261223_01.jpg', nfd), f('MA\u0301Q1'.normalize('NFC') + '_X_20261223_01.jpg', 'M\u00c1Q1'), f(nfc + '_Bomba_20261223_02.jpg', nfc)];
+  const antes = JSON.stringify(P); assert.equal(c.valida(P), P); assert.equal(JSON.stringify(P), antes, 'a proposta não muda');
+  recusa((_, M) => { M.fotos = [f('EQ3_Bomba_20261223_01.jpg', nfd)]; }, 'Nome da foto não bate com o equipamento: EQ3_Bomba_20261223_01.jpg');
+});
