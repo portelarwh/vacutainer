@@ -62,13 +62,13 @@ O perfil organiza a tela. Não é senha e não protege informação.
 
 Para quem já usa uma versão anterior. O link e a chave continuam valendo: o link é da implantação e a chave fica nas propriedades do script, fora do código. **Confira no piloto.**
 
-1. Abra o projeto do receptor no Google Apps Script.
+1. Abra script.google.com com a conta dona da pasta do Drive e entre no projeto do receptor.
 2. Guarde uma cópia do código atual.
 3. Apague o código e cole todo o conteúdo de [receptor-drive.gs](receptor-drive.gs). Salve.
 4. Em **Configurações do projeto › Propriedades do script**, confira que `PASTA_ID` e `TOKEN` estão preenchidos. Não mude os outros valores.
 5. Vá em **Implantar › Gerenciar implantações**.
 6. Edite a implantação **atual** e escolha **Nova versão**. Não crie outra implantação: o link mudaria.
-7. Confirme e veja se o link é o mesmo de antes.
+7. Confirme e veja se o link é o mesmo de antes. Abra o link no navegador: deve aparecer `"v":7`. Se aparecer 6, refaça o passo 6.
 
 **A chave antiga já esteve na página pública?** Se você ainda não trocou o `TOKEN` depois disso, troque agora, antes de gerar os QR. Trocar depois obriga a refazer todos os celulares. Em **Gerenciar implantações**, desative as implantações antigas que você não usa mais.
 
