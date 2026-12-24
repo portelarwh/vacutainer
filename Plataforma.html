@@ -69959,7 +69959,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
      else if(t==='focusin'||t==='focusout'||t==='hashchange'){if(t==='focusout'&amp;&amp;!this.dedo&amp;&amp;!this.tS&amp;&amp;this.fila.size)this.largou();setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0)}   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
      else if(t==='storage'&amp;&amp;e.key===this.FEC)this.outraFechou();
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.(eu|avisos))$/.test(e.key))this.logo()};
-   const duplo=e=>this.duplo(e);for(const t of['click','scroll']){if(a&amp;&amp;a.duplo)window.removeEventListener(t,a.duplo,true);window.addEventListener(t,duplo,true)}
+   const duplo=e=>this.duplo(e);for(const t of['click','pointercancel']){if(a&amp;&amp;a.duplo)window.removeEventListener(t,a.duplo,true);window.addEventListener(t,duplo,true)}
    this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,duplo,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
    let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
@@ -69969,15 +69969,15 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   qualLiga(b){const d=b.matches('summary')?b.parentNode:b;return b.tagName+' '+(/^(euFaco|soltar|edTira|edVolta)$/.test(b.dataset.a)?'par '+b.dataset.id/* Eu faço vira Soltar no mesmo lugar, e Tirar vira Manter */:b.closest('#pchips')&amp;&amp;b.dataset.troca!=null?'troca':[...d.attributes].filter(x=>x.name==='id'||/^data-/.test(x.name)).map(x=>x.name+'='+x.value).join(' ')||[...document.querySelectorAll(b.tagName)].indexOf(b)+b.className+b.textContent.replace(/[▸▾]/g,'').trim())},
   /* a lista muda debaixo do dedo: o segundo toque no mesmo lugar (menos de 30 px, menos de 400 ms; cada toque repetido renova a espera) cairia no botão vizinho ou no que acabou de aparecer. Não vale se o que
      estava ali saiu do lugar, ou se o primeiro tirou ou acrescentou item (TIRA). O mesmo botão (seta, mais e menos) vale toque a toque, e o vizinho que já estava ao lado também. Só dedo: mouse, teclado e
-     clique do código ficam fora, e campo de escrever sempre vale. A pessoa que rola a tela e toca na pergunta seguinte também vale: a rolagem dela segue mais de 100 ms depois do toque (ult.r); a do app,
-     junto com ele. Atalho que rola (ROLA) e teclado que abre num campo não contam como rolagem da pessoa. ult.v = hora do último toque segurado */
-  TIRA:'[data-delp],[data-pdel],#pAdd,[data-rat],[data-rx],[data-tirafoto],'+['tirar','volta','tirarAv','edTira','edVolta','edNaoInclui','tiraFoto','avulsa'].map(a=>'[data-a='+a+']').join(),ROLA:'[data-rtb],input,select,textarea',ult:{k:'',t:0,v:0},
+     clique do código ficam fora, e campo de escrever sempre vale. A pessoa que rola a tela e toca na pergunta seguinte também vale: quem rola arrasta o dedo, e aí o navegador
+     avisa pointercancel (ult.r). A rolagem do próprio app não tem dedo, demore quanto demorar no celular lento. ult.v = hora do último toque segurado */
+  TIRA:'[data-delp],[data-pdel],#pAdd,[data-rat],[data-rx],[data-tirafoto],'+['tirar','volta','tirarAv','edTira','edVolta','edNaoInclui','tiraFoto','avulsa'].map(a=>'[data-a='+a+']').join(),ult:{k:'',t:0,v:0},
   vizinho(e){if(!e.isTrusted||!e.detail||e.pointerType==='mouse'||!e.target.closest)return false;
    const dono=x=>{const c=x&amp;&amp;x.closest('button,a,summary,label,input,select,textarea');return c&amp;&amp;c.matches('label')&amp;&amp;c.control||c},b=dono(e.target),nome=x=>x?this.qualLiga(x):'',k=nome(b),u=this.ult,dx=e.screenX-u.x,dy=e.screenY-u.y,
-    era=()=>nome(dono(document.elementFromPoint(e.clientX-dx,e.clientY-dy)))===u.k,rolou=()=>u.r>100&amp;&amp;scrollY!==u.sy&amp;&amp;!!u.b&amp;&amp;!u.b.matches(this.ROLA);
+    era=()=>nome(dono(document.elementFromPoint(e.clientX-dx,e.clientY-dy)))===u.k,rolou=()=>!!u.r&amp;&amp;scrollY!==u.sy;
    if(b&amp;&amp;e.timeStamp-u.t<400&amp;&amp;Math.hypot(dx,dy)<30&amp;&amp;!b.matches('select,textarea,input:not([type=checkbox],[type=radio])')&amp;&amp;(u.tira||b!==u.b&amp;&amp;k!==u.k&amp;&amp;!era()&amp;&amp;!rolou())){u.t=u.v=e.timeStamp;return true}
    this.ult={k,b,v:u.v,tira:!!b&amp;&amp;b.matches(this.TIRA),t:e.timeStamp,x:e.screenX,y:e.screenY,sy:scrollY};return false},
-  duplo(e){if(e.type==='scroll'){this.ult.r=e.timeStamp-this.ult.t;return}if(this.vizinho(e)){e.preventDefault();e.stopImmediatePropagation();return}const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
+  duplo(e){if(e.type==='pointercancel'){if(e.pointerType==='touch')this.ult.r=true;return}if(this.vizinho(e)){e.preventDefault();e.stopImmediatePropagation();return}const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
    const k=this.qualLiga(b),u=this.ultLiga,igual=u.k===k&amp;&amp;(u.b===b||!u.b.isConnected)&amp;&amp;e.timeStamp-u.t<300;this.ultLiga={k,b,t:e.timeStamp};if(igual){e.preventDefault();e.stopImmediatePropagation()}},
   /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
      e roda quando o dedo sai, quando a página fica oculta, ou 30 s depois de encostar, porque o navegador pode nunca avisar que saiu */
