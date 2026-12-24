@@ -41080,7 +41080,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   /* 1.0.9 · bases em 00. Bases: o Paradas move a dele (paradas-base), uma vez por sessão; lê/grava por vacRaiz */
   try{await this.preparar();const r=await this.findBase();if(await vacPastaMudou(this,dir0))return 'abandonado';if(r){const e=validarBase(r.obj);if(e.length){this.lastErr='Base com problema: '+e.join('; ');toast(this.lastErr,1);return}
    const nP=await this.perdidas(r.obj);if(nP){toast(nP+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
-   this.sumiu=false;if(this._lerErr){this.lastErr='';this._lerErr=false}   /* 2ª rodada do juiz (#403): achada a base, o erro de leitura sai da tela */
+   this.sumiu=false;if(this._lerErr||!this.queue.length){this.lastErr='';this._lerErr=false}   /* 2ª rodada do juiz (#403): achada a base, o erro de leitura sai da tela */   /* LEITURA-ERRO-VELHO (24/12/2026): leu a base e não há nada a gravar: o aviso da gravação que falhou antes não vale mais */
    this.data=completar(r.obj);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op));vacLeu(this,r.obj);this.conhecer(r.obj);this.cache()}
   else{this.baseFound=false;const k=this.conhecida();this.sumiu=!!(k&amp;&amp;(!k.origem||k.origem===this.origem));if(this.sumiu){this._lerErr=true;this.lastErr=`${PAGE.baseFile} não está mais em 00. Bases (a última lida neste computador era a rev ${k.rev}). Nada será gravado: recrie a base com a cópia deste navegador ou escolha a pasta certa.`}}
    await Ext.load();}catch(e){if(await vacPastaMudou(this,dir0))return 'abandonado';this._lerErr=true;this.lastErr=e.message;console.warn(e);toast(e.message,1)}},
@@ -42363,10 +42363,10 @@ async function vacAoVoltar(){
  if(Store.test||!Store.dir||!Store.perm||Store.saving||atualizandoParadas)return;
  atualizandoParadas=true;
  try{
-  const inic=Ext.inic?.geradoEm,oee=Ext.oee?.geradoEm,revisao=Store.data.rev;
+  const inic=Ext.inic?.geradoEm,oee=Ext.oee?.geradoEm,revisao=Store.data.rev,erro=Store.lastErr;
   if(Store.queue.length)await Store.save();
   await Store.reload();
-  if(inic!==Ext.inic?.geradoEm||oee!==Ext.oee?.geradoEm||revisao!==Store.data.rev)App.render();
+  if(inic!==Ext.inic?.geradoEm||oee!==Ext.oee?.geradoEm||revisao!==Store.data.rev||erro!==Store.lastErr)App.render();
  }finally{atualizandoParadas=false}
 }
 function rota(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(!h)return;if(h.startsWith('pareto='))return abrirPareto(h.slice(7));const[k,v]=h.split('=');
@@ -42766,6 +42766,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  lerInic(){return this.lerOutra('ini','iniciativas-base.json')},
  async recarga(r){const k=this.conhecida();
   if(r){const n=await this.perdidas(r);if(n){toast(n+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
+   if(!this.queue.length)this.lastErr='';   /* LEITURA-ERRO-VELHO (24/12/2026): leu a base e não há nada a gravar: o aviso da gravação que falhou antes não vale mais */
    this.sumiu=false;this.data=completar(r);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op));vacLeu(this,r);this.conhecer(r);this.cache()}
   else{this.baseFound=false;this.sumiu=!!(k&amp;&amp;(!k.origem||k.origem===this.origem));if(this.sumiu)this.readErr=`${PAGE.baseFile} não está mais em 00. Bases (a última lida neste computador era a rev ${k.rev}, de ${brh(k.em)}). Nada será gravado: recrie a base com a cópia deste navegador ou escolha a pasta certa.`}},
  cache(){if(this.test){vacDemo.publicar('equip');return}const c=clone(this.data);c.exports=null;LS.set('equip.cache',c);
@@ -43945,6 +43946,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   catch(e){if(await vacPastaMudou(this,dir0))return 'abandonado';this.readErr='Não consegui ler '+PAGE.baseFile+' ('+(e.message||e.name)+'). Nada será gravado até a leitura voltar; as alterações ficam pendentes neste navegador.';toast(this.readErr,1)}},
  async recarga(r){const k=this.conhecida();
   if(r){const n=await this.perdidas(r);if(n){toast(n+' alteração(ões) sua(s) que outra estação gravou por cima voltaram para a fila e serão gravadas de novo.');setTimeout(()=>this.save(),50)}
+   if(!this.queue.length)this.lastErr='';   /* LEITURA-ERRO-VELHO (24/12/2026): leu a base e não há nada a gravar: o aviso da gravação que falhou antes não vale mais */
    this.sumiu=false;this.data=completar(r);this.baseFound=true;this.queue.forEach(op=>applyOp(this.data,op));vacLeu(this,r);this.conhecer(r);this.cache()}
   else{this.baseFound=false;this.sumiu=!!(k&amp;&amp;(!k.origem||k.origem===this.origem));if(this.sumiu)this.readErr=`${PAGE.baseFile} não está mais em 00. Bases (a última lida neste computador era a rev ${k.rev}, de ${brh(k.em)}). Nada será gravado: recrie a base com a cópia deste navegador ou escolha a pasta certa.`}},
  cache(){if(this.test){vacDemo.publicar('inic');return}const c=clone(this.data);c.exports=null;LS.set('inic.cache',c);
@@ -75619,22 +75621,22 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.14",
-      "sha256": "5a4c4ed5e145094afcdd65b954735f93565b7ef1012ee189e0c4d24b2424f70f",
-      "bytes": 1124009
+      "sha256": "024eba93c2383782bb001ec4f9cc134262ceeb69442f7c9e7f0f47a43cfb59ae",
+      "bytes": 1124202
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "df1571a4421c2d33e8ce9045ff6d650e07d0d06e8e2bf6dfca84e24cfe1b0c8c",
-      "bytes": 1033602
+      "sha256": "55d127dfc2edd2c8ec000522291fdfd8d63abd3c01fe10b7b318faa40380ff8a",
+      "bytes": 1033776
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.10",
-      "sha256": "1363a9f60eea9d55c5f0a84f15823e250071a296d4f1ca07d8bef949f603d629",
-      "bytes": 990275
+      "sha256": "1fe6c3133955311257dc753fe8328bfd59221e01054a5a05ca29c0f960690315",
+      "bytes": 990449
     },
     {
       "id": "linha",
@@ -75661,7 +75663,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "416ddc6d937a55a052bdcfc439a1312c622d59701c1a49ba67435472286c3504",
+  "enginesSha256": "4674c7ab5b28c450ab62e9c2d4f0a95f11cf3c28dd31a54ccef98d4151f2a362",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
