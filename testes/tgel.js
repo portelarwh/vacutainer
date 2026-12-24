@@ -3,7 +3,7 @@
 const SP = require('path').resolve(__dirname, '..') + '/'; const S = 'file://' + SP + '__modulos__/';
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); const errs = [];
+  const b = require('./relogio-meio-dia.cjs')(await chromium.launch());   /* TESTE-MEIA-NOITE */ const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); const errs = [];
   const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FALHA ') + msg); if (!c) errs.push('falhou: ' + msg); };
   // As entradas históricas das regressões são reapresentadas no formato do cadastro atual.
   const cadastroGelTeste = doc => {
