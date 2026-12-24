@@ -77,12 +77,14 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
       assert.equal(r.on, false);
       console.log('ok "Usar a base da pasta" sem base: sem aviso falso de base carregada');
       await ctx.close(); }
-    // 5) o Waste, lendo o Gel, trata fifo-base.json de 0 bytes como "não encontrei" (não "Unexpected end of JSON input")
+    // 5) o Waste, lendo o Gel, não diz "Unexpected end of JSON input" para fifo-base.json de 0 bytes. EXPORT-LEITURA-FIRME r2 (24/12/2026, juiz P3):
+    //    export de outra página com 0 byte é falha de leitura (relê; sem leitura anterior, sem dado), uma regra só em todas as páginas
     { const { ctx, f } = await abrir({ gel: '', aceitar: false, alvo: 'perdas' });
       await f.waitForFunction(() => typeof ST !== 'undefined' && ST.dir, null, { timeout: 60000 });
       const err = await f.evaluate(async () => { await loadGel(true); return GEL.err; });
-      assert.match(err, /Não encontrei fifo-base\.json/, 'Waste: 0 bytes do Gel = não encontrado: ' + err);
-      console.log('ok Waste lendo o Gel: 0 bytes conta como não encontrado');
+      assert.match(err, /Não consegui ler fifo-base\.json .*0 byte/, 'Waste: 0 bytes do Gel = falha de leitura, sem dado: ' + err); assert.doesNotMatch(err, /Unexpected end/);
+      assert.equal(await f.evaluate(() => GEL.src), null, 'sem leitura anterior, sem dado');
+      console.log('ok Waste lendo o Gel: 0 bytes é falha de leitura, sem dado');
       await ctx.close(); }
   } finally { await b.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
