@@ -193,6 +193,13 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.221, Produção 3.1.29 (24/12/2026)
+
+- **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
+- **Como ficou:** cada clique anda um dia. A data tem largura fixa e a barra do dia vazio reserva o espaço do botão de recolher.
+- **Tela estreita (até 560 px):** as setas ficam nas pontas da linha, e o botão de recolher vai para depois de "Mais ações".
+- **Só layout:** nenhum número, filtro, quadro ou impressão muda. Teste `lancamento-setas-dia`.
+
 ## ABA-ABERTURA · O link pedido na abertura abre a aba certa · plataforma 3.2.218 (24/12/2026)
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.

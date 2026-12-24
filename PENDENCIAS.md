@@ -46,6 +46,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.213 (provisório) | Árvore de equipamentos, entrega 5a: Cadastro no celular (consulta da árvore, busca, onde está e mapa), com Linha 2.51.0, Linha 360° 3.19.0 e Administração 3.0.31 (EQ-ARV-05a em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)) | Pronta, em revisão |
 | 3.2.215 | Equipamentos 3.11.8: a releitura mantém o foco, o clique e o toque no meio valem com a OS de agora, e o comentário não se perde (CLIQUE-REDESENHO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.215.html)) | Em revisão |
 | 3.2.218 (provisório) | O link pedido no primeiro segundo da página abre a aba certa (ABA-ABERTURA); Gel: Limpar base confere a pasta e dia antigo sem código não contamina os próximos (GEL-LIMPAR-AUSENTE e GEL-PES-VAZIO em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.218.html)) | Em revisão |
+| 3.2.221 (provisório) | Setas do dia do Lançamento no mesmo ponto (NAV-SETA) e selo do Gel depois de bloquear de novo (GEL-PRESO, item 7), em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.221.html) | Em revisão |
 | Seguintes | Árvore, entregas 5b e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
@@ -64,7 +65,6 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
   - **VIRA-LIMITE (P3, 23/12/2026):** na virada do dia, em três campos o texto não salvo não volta e só aparece o aviso, porque a data do próprio cartão muda: verificação nova (Linha 360°), Quando termino? (Gel) e o texto da mensagem em Apps (Administração).
   - **FOCO-VIRADA (P3, juiz do #369, 22/12/2026):** com o cursor parado num filtro, sem ninguém mexer, o dia da tela não vira até a pessoa clicar fora do campo.
-  - **NAV-SETA (P3, 23/12/2026):** no Lançamento, a seta "Dia anterior" do dia com dados fica cerca de 48 px mais à direita que a do dia vazio. O segundo clique no mesmo ponto cai na data e não muda o dia. Correção na Produção.
   - **OS-APONTA (P3, 23/12/2026):** na OS (Equipamentos), o apontamento digitado e não enviado some quando a própria página se redesenha. Já existe na main.
   - **Linha só para concluir, menores da revisão da 3.2.206 (P3, 23/12/2026, destino Linha 2.51.0):**
     - **JUNTAR-PECA-AVISO:** ao juntar abas com peça nova ou quantidade mudada, a caixa diz "Há outros campos: baixe a cópia" mesmo com a peça já na lista. Nada se perde; a frase só sobra.
