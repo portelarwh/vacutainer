@@ -50,7 +50,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     D = await espera(D => !D.parametros.celular.avisos); assert.ok(D.auditoria.some(a => a.acao === 'restauração')); await f.waitForFunction(r => !Cad.gravando && Cad.D.rev === r, D.rev); await f.evaluate(() => __quem('8801')); await f.locator('#mmAvOk').waitFor(); await abre(); assert.ok(await cx.isChecked(), 'cópia restaurada: a tela mostra ligado'); R.volta = await pacote(); R.htmlVolta = await gerar();
     /* o que uma versão futura gravar ao lado (parte B) fica como está */
     await f.evaluate(() => { window.__c = [Cad.confirmar, Cad.op]; Cad.op = o => { window.__op = o; }; Cad.confirmar = () => {}; Cad.D.parametros.celular.avisos = { chkPrazo: { on: false }, man: { depois: true, antesMin: 20 } }; Cad.ui.sec = 'apps'; App.show('cad'); });
-    await cx.uncheck(); await f.click('#mmAvOk'); assert.deepEqual(await f.evaluate(() => { [Cad.confirmar, Cad.op] = window.__c; return window.__op.mudancas.celular.depois.avisos; }), { chkPrazo: { on: false }, man: { depois: false, antesMin: 20 } });
+    await cx.uncheck(); await f.click('#mmAvOk'); await f.waitForFunction(() => window.__op); assert.deepEqual(await f.evaluate(() => { [Cad.confirmar, Cad.op] = window.__c; return window.__op.mudancas.celular.depois.avisos; }), { chkPrazo: { on: false }, man: { depois: false, antesMin: 20 } });
     assert.deepEqual(erros, []); ok('2 grava no arquivo com auditoria e preserva o que já existe; QR comum, QR privado e Linha.html levam a escolha');
   });
 
