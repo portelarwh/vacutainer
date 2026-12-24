@@ -79841,7 +79841,9 @@ async function pendingRecordsOf(name) {
   try {
     for (const store of [...db.objectStoreNames]) {
       if (store !== "ops" &amp;&amp; store !== "kv") continue;
-      for (const key of store === "ops" ? [null] : ["pending", "cadFila", "fsPending.reserva"]) {
+      /* PROD-PEND-PASTA (3.2.230): as pendências da Produção em chaves próprias ('pend:' + id) */
+      const pend = store === "kv" ? await new Promise((ok) => { try { const req = db.transaction(store).objectStore(store).getAllKeys(); req.onsuccess = () => ok((req.result || []).filter((k) => typeof k === "string" &amp;&amp; k.startsWith("pend:"))); req.onerror = () => ok([]); } catch { ok([]); } }) : [];
+      for (const key of store === "ops" ? [null] : ["pending", "cadFila", "fsPending.reserva", ...pend]) {
         const value = await new Promise((ok, no) => {
           const tx = db.transaction(store);
           const req = key === null ? tx.objectStore(store).getAll() : tx.objectStore(store).get(key);
@@ -80010,8 +80012,9 @@ async function listarProvisorias(folder) {
     const novas = (p.db.auditLog || []).filter((a) => a.dbVersion > (+p.baseVersion || 0));
     daBase("oee|outra" + (i ? "|" + (i + 1) : ""), "oee", "outra pasta" + (p.pasta ? " (" + p.pasta + ")" : ""), novas, 1, p.at, false, p.db);
   }
-  const pend = await lerChave("oee-vacutainer-app", "kv", "pending");
-  if (pend &amp;&amp; pend.db) {
+  /* PROD-PEND-PASTA (3.2.230): a Produção guarda cada pendência numa chave própria ('pend:' + id); a 'pending' antiga ainda é lida */
+  const pendsOee = [await lerChave("oee-vacutainer-app", "kv", "pending"), ...(await comBanco("oee-vacutainer-app", "kv", (s) => s.getAll(IDBKeyRange.bound("pend:", "pend:\uffff"))) || [])].filter((p) => p &amp;&amp; p.db);
+  for (const [ip, pend] of pendsOee.entries()) {
     let origem = null, naBase = /* @__PURE__ */ new Set();
     try {
       const base = await lerDaPasta(folder, "oee-vacutainer-base.json");
@@ -80035,7 +80038,7 @@ async function listarProvisorias(folder) {
       }
     }
     const novas = (pend.db.auditLog || []).filter((a) => a.dbVersion > (+pend.baseVersion || 0) &amp;&amp; !naBase.has(a.id));
-    daBase("oee", "oee", "", novas.map((a) => ({ ...a, onde: onde[a.entityId] || "" })), 1, pend.at, origem, pend.db);
+    daBase(ip ? "oee|guardada|" + (ip + 1) : "oee", "oee", ip ? "guardada" + (pend.pasta ? " (" + pend.pasta + ")" : "") : "", novas.map((a) => ({ ...a, onde: onde[a.entityId] || "" })), 1, pend.at, origem, pend.db);
   }
   const ord = await lerChave("oee-vacutainer-app", "kv", "ordens.pend"), ordens = ord &amp;&amp; ord.comps?.length ? await lerChave("oee-vacutainer-app", "kv", "ordens") : null;
   if (ordens) daBase("ordens", "oee", "ordens de produ\xE7\xE3o", ord.aud || [], ord.comps.length, ord.em, null, ordens);
