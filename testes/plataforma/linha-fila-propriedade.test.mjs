@@ -13,7 +13,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {notas,sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
+import {incoerente,sequenciaForm,notas,sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
 
 const N=+(process.env.FILA_PROP_N||300),SEED=process.env.FILA_PROP_SEED?+process.env.FILA_PROP_SEED:20261223;
 const relato=(titulo,R)=>titulo+'\n'+R.log.join('\n')+'\n--- diferenças:\n'+R.err.join('\n')+'\n--- avisos:\n'+R.avisos.join('\n');
@@ -249,4 +249,58 @@ test('R01-VELHA 7 · na dúvida (mesma hora), a alteração que ainda não tinha
  const{P,A,B,passa}=await duas();B.commit(nome('4','Da Bia'));await B.salvar();A.commit(nome('4','Da Ana'));await A.salvar();
  assert.equal(nomeDe(P,'4'),'Da Ana');assert.deepEqual(notas(A).map(x=>[x.t,x.id,x.g]),[['entra','4','nome']]);passa();
  const R=await sequencia(2630);assert.deepEqual(R.err,[],'semente 2630: a área guarda o ponto do Colocar');
+});
+
+/* ---------- 2ª rodada: o visto vem do que o editor mostrava ao abrir ---------- */
+/* o formulário FM-1 aberto nas estações de Ana, Bia e Caio; a tela normaliza exec e desvio vazios, como o fmLerExec */
+async function comForm(){const X=await duas(),{P,A,B,rel}=X,C=estacao('Caio',P,rel,prng(63));A.commit({k:'form',it:{id:'FM-1',titulo:'Inspeção',ponto:'1',status:'aberto',exec:null,confId:'',tarefas:[],fotos:[],criadoEm:'2026-12-23T09:00:00.000Z'}});await A.salvar();rel.t+=1000;
+ for(const e of[A,B,C]){await e.abrir();e.ctx.App.fm={d:null,filtro:'abertos'};e.ctx.fmAbrir('FM-1')}
+ const parado=e=>{clearTimeout(e.S.t);rel.t+=1000};
+ return{...X,C,form:()=>P.base().formularios.find(x=>x.id==='FM-1'),
+  rascunho:(e,o)=>{Object.assign(e.ctx.App.fm.d,o,{exec:e.ctx.App.fm.d.exec||{aval:{},pend:''},desvio:e.ctx.App.fm.d.desvio||{plano:'',acao:''}});e.ctx.App.fm.sujo=true},
+  salva:e=>{e.ctx.fmSalvar();parado(e)},status:async(e,st)=>{await e.S.reload();await e.quieto();e.ctx.render();e.ctx.fmStatus(st,'');parado(e);await e.salvar()}}}
+
+test('R01-VELHA 8 · formulário: Ana muda só o título com o rascunho aberto; Bia conclui e Caio confirma; fica confirmado, com quem e quando, sem releitura e com releitura no meio',async()=>{
+ for(const rele of[false,true]){const{A,B,C,form,rascunho,salva,status}=await comForm();rascunho(A,{titulo:'Inspeção revista'});await status(B,'concluido');await status(C,'confirmado');
+  if(rele){await A.S.reload();await A.quieto();A.ctx.render();assert.equal(A.ctx.App.fm.d.titulo,'Inspeção revista','o rascunho fica')}
+  salva(A);await A.salvar();const f=form();
+  assert.deepEqual([f.titulo,f.status,f.concluidoPorId,f.confirmadoPorId,!!f.concluidoEm,!!f.confirmadoEm,f.exec.porId],['Inspeção revista','confirmado','Bia','Caio',true,true,'Bia'],'releitura no meio: '+rele);
+  assert.equal(incoerente(f),'');assert.deepEqual(notas(A),[]);A.ctx.render();assert.equal(A.ctx.App.fm.d.status,'confirmado','o editor salvo acompanha a base')}
+});
+
+test('R01-VELHA 9 · formulário: título que as duas mudaram, com releitura no meio, entra com aviso; quem concluiu com a tela velha não apaga a devolução calado',async()=>{
+ const X=await comForm(),{A,B,form,rascunho,salva}=X;rascunho(A,{titulo:'Da Ana'});rascunho(B,{titulo:'Da Bia'});salva(B);await B.salvar();await A.S.reload();await A.quieto();salva(A);await A.salvar();
+ assert.equal(form().titulo,'Da Ana');assert.deepEqual(notas(A).map(n=>[n.t,n.g]),[['entra','titulo']]);assert.match(notas(A)[0].txt,/título: “Da Ana” .*“Da Bia”, de Bia/);
+ const Y=await comForm();Y.A.ctx.fmStatus('concluido','');clearTimeout(Y.A.S.t);Y.passa();await Y.status(Y.B,'concluido');await Y.status(Y.B,'devolvido');await Y.A.salvar();const f=Y.form();
+ assert.equal(incoerente(f),'');assert.equal(f.devolucoes.length,1);assert.ok(notas(Y.A).some(n=>n.g==='status'&&/Concluído/.test(n.txt)&&/Aberto/.test(n.txt)),JSON.stringify(notas(Y.A)));
+});
+
+test('R01-VELHA 10 · registro de fábrica sem linha na base: o visto é o valor padrão da tela (SEG-01 e a área preparo)',async()=>{
+ const{P,A,B}=await duas(),i0=vm.runInContext("CIL_SEMENTE.itens.find(i=>i.id==='SEG-01')",A.ctx),fa=vm.runInContext('velhaFoto()',A.ctx);
+ B.commit({k:'cil',t:'item',it:{id:'SEG-01',min:12}});B.commit({k:'area',it:{id:'preparo',nome:'Preparo novo'}});await B.salvar();
+ A.S.commit({k:'cil',t:'item',it:{id:'SEG-01',min:i0.min,crit:'Critério da Ana'}},{silencio:true,foto:fa});A.commit({k:'area',it:{id:'preparo',nome:'Preparação e aplicação',pts:['1','2']}});clearTimeout(A.S.t);await A.salvar();
+ const x=P.base().cil.itens.find(i=>i.id==='SEG-01'),a=P.base().areas.find(i=>i.id==='preparo');assert.deepEqual([x.min,x.crit],[12,'Critério da Ana']);assert.deepEqual([a.nome,a.pts],['Preparo novo',['1','2']]);assert.deepEqual(notas(A),[]);
+});
+
+test('R01-VELHA 11 · campo que a pessoa não mudou vai junto no formulário e não desfaz o de outra estação, sem editor e sem aviso',async()=>{
+ const{P,A,B}=await duas();A.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'turno',ativo:true}});await A.salvar();await B.abrir();
+ B.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'semana',ativo:true}});await B.salvar();A.commit({k:'chk',it:{id:'CK1',titulo:'Nível de gel',frequencia:'turno',ativo:true}});await A.salvar();
+ const c=P.base().checklists.find(x=>x.id==='CK1');assert.deepEqual([c.titulo,c.frequencia],['Nível de gel','semana']);assert.deepEqual(notas(A),[]);
+});
+
+test('R01-VELHA 12 · a faixa fala com os nomes da tela; a alteração de área não guarda todos os Colocar da auditoria',async()=>{
+ const{A}=await duas(),r=s=>vm.runInContext(s,A.ctx);
+ for(const[k,F]of[['form',['titulo','tipo','rec','freq','area','ponto','pontos','equipamento','equipamentos','emissor','emissao','prazo','turno','resp','conf','obs','porPag','tarefas','fotos','status','exec','desvio','devolucoes']],['cil.item',['cat','o','como','crit','resp','min','nivel','gmp','ativo','equip','equipCod','sub','area','freq','vezes','periodo','freqTxt','diaSemana','evento','criticidade','efetividade','pessoas','req','parada','essencial','est']],['cil.cl',['parametro','unidade','nominal','min','max','nivel','ativo']],['cil.cat',['nome','ordem','ativo']],['cil.val',['componente','local','inicio','validade','obs','ativo']],['cil.auto',['data','ciclo','carga','indicador','validade','obs','executor']],['posto',['pessoas','area','ponto','nota','posicao']],['chk',['titulo','ponto','posto','frequencia','ativo']],['modelo',['nome','tipo','freq','prazoDias','equipCod','pontoId','tarefas','ativo']]])
+  for(const g of F){const t=r(`velhaCampo({k:'${k}'},'${g}')`);assert.ok(t!=='outro campo','sem nome: '+k+'.'+g);if(!['nome','tipo','ponto','posto','pontos','equipamento','equipamentos','prazo','turno','obs','tarefas','fotos','status','evento','criticidade','efetividade','pessoas','parametro','unidade','nominal','componente','local','validade','carga','ordem','executor'].includes(g))assert.notEqual(t,g,k+'.'+g)}
+ const diz=(g,v)=>{A.ctx.v=v;return r(`velhaValor({},'${g}',v,{k:'form'})`)};
+ assert.equal(diz('exec',{exec:{aval:{a:'ok',b:'nc'},pend:'falta peça'}}),'2 itens avaliados (1 não conforme), pendência “falta peça”');assert.equal(diz('desvio',{desvio:{acao:'trocar vedação',plano:'AC-7'}}),'ação “trocar vedação”, plano “AC-7”');
+ assert.equal(diz('pessoas',{pessoas:{T1:'Ana',T2:''}}),'T1: Ana');assert.equal(diz('min',{min:12}),'“12”');
+ r("Store.data.auditoria=Array.from({length:5000},(_,i)=>({em:'2026-12-23T09:00:00.000Z',por:'x',k:'local',id:'op'+i,ref:'pt'+i}))");
+ const n=r("JSON.stringify(velhaViu({k:'area',it:{id:'preparo',pts:['1','pt7']}},Store.data,[])).length");assert.ok(n<2000,'_viu de área com '+n+' caracteres');
+});
+
+const NF=+(process.env.FORM_PROP_N||200);
+test(`R01-VELHA 13 · editor com rascunho aberto e formulário inteiro: ${NF} sequências; status com quem e quando, nada velho nem perdido calado`,async()=>{
+ let nt=0;for(let s=1;s<=NF;s++){const R=await sequenciaForm(s);nt+=R.notas.flat().length;if(R.err.length)assert.fail(`semente ${s}\n${R.log.join('\n')}\n--- ${R.err.join('\n')}`)}
+ assert.ok(nt>0,'houve conflito nas sequências');
 });

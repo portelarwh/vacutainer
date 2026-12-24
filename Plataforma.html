@@ -45252,27 +45252,32 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  conflitos(base){if(!base||this.test||!this.queue.some(o=>o&amp;&amp;o._viu))return 0;vacAncorar(this);
   const info=vacInfoBase(base),E=sobreEsperam(this.queue,base),naFila=new Set(this.queue.map(o=>String(o.id))),G=new Map(),N=[],novos=[],tirar=[];
   for(const o of this.queue){if(!o||!o._viu||E.has(o)||info.ids.has(String(o.id))||!vacContinua(o._anc,info))continue;const al=velhaAlvo(o);if(al)for(const g of Object.keys(o._viu.f)){const k=JSON.stringify([al.k,al.id,g]);if(!G.has(k))G.set(k,{al,g,L:[]});G.get(k).L.push(o)}}
-  for(const{al,g,L}of G.values()){const on=L[L.length-1],rec=velhaReg(base,on,al),val=o=>velhaValores(o,al,null)[g],naBase=o=>velhaValores(o,al,rec||{},base)[g],igual=(a,b)=>velhaSel(a)===velhaSel(b);
-   const vistos=new Set(L.flatMap(o=>o._viu.s)),A0=velhaEntradas(base,al,rec).filter(a=>!vistos.has(String(a.id))&amp;&amp;!naFila.has(String(a.id))),A=A0.filter(a=>a.k!=='local');
+  for(const{al,g,L}of G.values()){const on=L[L.length-1],cru=velhaReg(base,on,al),rec=velhaTela(base,on,al),val=o=>velhaValores(o,al,null)[g],naBase=o=>velhaValores(o,al,rec||{},base)[g],igual=(a,b)=>velhaSel(a)===velhaSel(b);
+   const vistos=new Set(L.flatMap(o=>o._viu.s)),lo=al.k==='area'?velhaLocais(base):[];
+   for(const o of L){delete o._viu.p;const l=o._viu.l,i=l?lo.indexOf(l[0]):-1;if(i>=0&amp;&amp;velhaSel(lo.slice(0,i+1))===l[1])for(const x of lo.slice(0,i+1))vistos.add(x)}
+   const A0=velhaEntradas(base,al,rec).filter(a=>!vistos.has(String(a.id))&amp;&amp;!naFila.has(String(a.id))),A=A0.filter(a=>a.k!=='local');
    if(g==='pts'&amp;&amp;A.length<A0.length){const mais=A0.filter(a=>a.k==='local').map(a=>String(a.ref));for(const o of L)o.it.pts=(o.it.pts||[]).concat(mais.filter(x=>!(o.it.pts||[]).map(String).includes(x)))}   /* o ponto que um Colocar pôs na área nesse meio-tempo fica: soma, não conflita */
    if(!A.length)continue;
-   const b=naBase(on);if(igual(b,val(on)))continue;
-   if(al.k==='ponto'&amp;&amp;Object.values(b).every(v=>v===null))continue;   /* ponto sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
+   if(g==='devolucoes'){const J=x=>JSON.stringify([x.em,x.porId,x.comentario]);for(const o of L){const M=new Map([...(rec&amp;&amp;rec.devolucoes||[]),...(o.it.devolucoes||[])].map(x=>[J(x),x]));o.it.devolucoes=[...M.values()].sort((x,y)=>String(x.em).localeCompare(String(y.em)))}continue}   /* lista de devoluções: soma as das duas estações */
+   const b=naBase(on),mesmo=L.every(o=>velhaSel(val(o))===o._viu.f[g][0]);if(igual(b,val(on))){if(mesmo&amp;&amp;!(g==='exec'&amp;&amp;L.some(o=>(o.it.exec||{}).em)))tirar.push([L,g]);continue}   /* igual, mas com o carimbo de quem executou: grava */
+   if((al.k==='ponto'||velhaPad(al))&amp;&amp;Object.values(velhaValores(on,al,cru||{},base)[g]).every(v=>v===null))continue;   /* registro sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
    if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de)))continue;   /* aplicada, não mexe no que está na base */
    const minha=a=>(this._minhas&amp;&amp;this._minhas.get(String(a.id)))||null;
    if(A.some(a=>{const m=minha(a);return m&amp;&amp;m._viu&amp;&amp;m._viu.f[g]&amp;&amp;m._viu.s.includes(String(on.id))})){tirar.push([L,g]);continue}   /* a desta estação que está na base foi feita depois de ver esta */
-   if(L.every(o=>velhaSel(val(o))===o._viu.f[g][0])){tirar.push([L,g]);continue}   /* campo que a pessoa não mudou: vai junto no formulário e não desfaz o de outra estação */
+   if(mesmo){tirar.push([L,g]);continue}   /* campo que a pessoa não mudou: vai junto no formulário e não desfaz o de outra estação */
    const item=(t,duv)=>{const u=A[A.length-1];N.push({t,k:al.k,id:al.id,g,op:on.id,em:new Date().toISOString(),txt:velhaTexto(t,duv,{base,al,g,on,meu:val(on),dele:b,quem:[...new Set(A.map(a=>a.por||'pessoa não identificada'))].join(', '),quando:u.em})})};
-   const como=L.some(o=>velhaSel(naBase(o))===o._viu.f[g][0]||igual(naBase(o),val(o)));
-   if(como&amp;&amp;!VELHA_UM.has(al.k)){if(velhaResto(rec,g)!==on._viu.f[g][1])continue;   /* a outra estação mexeu em outro campo: nada em conflito */
+   const como=L.find(o=>(velhaSel(naBase(o))===o._viu.f[g][0]||igual(naBase(o),val(o)))&amp;&amp;(g!=='status'||o._viu.f[g][2]===velhaIda(rec)));
+   if(como&amp;&amp;!VELHA_UM.has(al.k)){if(velhaResto(rec,g)!==como._viu.f[g][1])continue;   /* a outra estação mexeu em outro campo: nada em conflito */
     item('volta');novos.push([L,g,A]);continue}
    const T=o=>Date.parse(o.em||0)||0,contradiz=!!on._viu.t&amp;&amp;T(on)<on._viu.t||A.some(a=>T(a)>Date.now()),   /* feita depois de ver uma alteração com hora maior, ou a outra tem hora que ainda não chegou: algum relógio está errado */
     antes=a=>{const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq<on._seq:!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq>on._seq:!contradiz&amp;&amp;T(a)>T(on)};
    const nova=A.every(depois);if(A.every(antes)||!nova&amp;&amp;(!on._conf||L.some(o=>o._viu.troca))){item('entra');novos.push([L,g,A])}else{item('fora',!nova);tirar.push([L,g])}}
   if(!N.length&amp;&amp;!tirar.length)return 0;
   velhaAnotar(this.origem,N);   /* a lista fica gravada antes de a alteração sair da fila: fechar a página no meio não a esconde */
-  for(const[L,g,A]of novos){const ids=A.map(a=>String(a.id));for(const o of L){o._viu.s=[...new Set(o._viu.s.concat(ids))];const al=velhaAlvo(o),rec=velhaReg(base,o,al);o._viu.f[g]=[velhaSel(velhaValores(o,al,rec||{},base)[g]),velhaResto(rec,g)]}}
-  const fora=new Set();for(const[L,g]of tirar)for(const o of L){delete o._viu.f[g];if(!VELHA_UM.has(velhaAlvo(o).k))for(const f of Object.keys(o.it))if(velhaGrupo(f)===g){delete o.it[f];if(o.h&amp;&amp;o.h.mudou)delete o.h.mudou[f]}if(!Object.keys(o._viu.f).length)fora.add(o)}
+  for(const[L,g,A]of novos){const ids=A.map(a=>String(a.id));for(const o of L){o._viu.s=[...new Set(o._viu.s.concat(ids))];const al=velhaAlvo(o),rec=velhaTela(base,o,al);
+   if(g==='status'&amp;&amp;rec&amp;&amp;o===L[L.length-1])for(const f of Object.keys(rec))if(velhaGrupo(f)===g&amp;&amp;!L.some(x=>f in x.it))o.it[f]=null;   /* o status que entra leva os pares dele: não fica o quem/quando do status que saiu */
+   o._viu.f[g]=velhaVisto(velhaValores(o,al,rec||{},base)[g],rec,g)}}
+  const fora=new Set();for(const[L,g]of tirar)for(const o of L){delete o._viu.f[g];if(!VELHA_UM.has(velhaAlvo(o).k))velhaTira(o,g);if(!Object.keys(o._viu.f).length)fora.add(o)}
   const rec=App.recusados||(App.recusados=new Set());for(const o of fora)rec.add(o.qid);
   this.queue=this.queue.filter(o=>!fora.has(o));if(!this.queue.length)this.lastErr='';if(fora.size&amp;&amp;this.fila)this.fila.esquecer([...fora].map(o=>o.qid));this._redesenhar=true;this.cache();
   if(N.length>3)toast(`${N.length} alterações esbarraram no que outra estação gravou no mesmo registro: ${N.filter(x=>x.t==='fora').length} não foram gravadas. Veja a lista no alto da página.`,1);else for(const x of N)toast(x.txt,1);
@@ -45305,7 +45310,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=D.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)+' (de '+autor(o)+')').join('\n');
   if(!confirm(`Descartar ${D.length>1?'as '+D.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.${F.length?`\n\n${F.length>1?F.length+' alterações':'1 alteração'} de ${nomes(F)} ${F.length>1?'ficam':'fica'} na fila: descartar a de outra pessoa exige permissão para configurar.`:''}`))return;
   this.descartarEspera(new Map(D.map(o=>[o,'manual'])));if(!F.length)this.lastErr='';topo();render();this.save()},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';if(!op._anc&amp;&amp;this._lida&amp;&amp;this._lida.anc)op._anc=this._lida.anc;{const v=velhaViu(op,this.data,this.queue);if(v)op._viu=v}this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio,foto}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';if(!op._anc&amp;&amp;this._lida&amp;&amp;this._lida.anc)op._anc=this._lida.anc;if(velhaMarca(this,op,foto)===false){if(!silencio)render();return}this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -46062,8 +46067,13 @@ function ordenarFila(Q){let ult=-Infinity;const L=(Q||[]).map((o,i)=>{const real
    que eles: se a hora dela diz isso, o relógio não serve para decidir). Só os tipos de um registro; limpeza com conflito próprio (op.conf) fica fora */
 const VELHA_LS='linha.naoEntrou',VELHA_UM=new Set(['vinculo','feito']),VELHA_VISTOS=60;
 const velhaSel=v=>{const j=JSON.stringify(v??null);if(j.length<160)return j;let a=5381,b=52711;for(let i=0;i<j.length;i++){const c=j.charCodeAt(i);a=a*33^c;b=b*31^c}return j.length+':'+(a>>>0).toString(36)+(b>>>0).toString(36)};
-/* campo como a pessoa o vê: x e y são a posição; o ID vai com o nome; identificação e carimbo de quem fez não são campo */
-const velhaGrupo=f=>/^(id|chave|arq|em|por|porId)$|(Em|Por|PorId)$/.test(f)?'':f==='x'||f==='y'?'posicao':f.replace(/Ids?$/,'');
+/* campo como a pessoa o vê: x e y são a posição; o ID vai com o nome; quem e quando concluiu, confirmou, cancelou ou baixou andam com o status ou a
+   situação, como um campo só; identificação e carimbo de criação e de atualização não são campo */
+const velhaGrupo=f=>/^(concluid|confirmad|cancelad)[oa](Em|Por|PorId)$|^confComentario$/.test(f)?'status':/^(tirada|baixada|substituida)(Em|Por|PorId)$/.test(f)?'ativo':
+ /^(id|chave|arq|em|por|porId)$|(Em|Por|PorId)$/.test(f)?'':f==='x'||f==='y'?'posicao':f.replace(/Ids?$/,'');
+/* vazio é vazio: null, '', lista ou bloco sem nada dentro (o editor troca exec null por {aval:{},pend:''}) não são edição */
+const velhaLimpo=v=>{if(v==null||v==='')return null;if(Array.isArray(v))return v.length?v:null;if(typeof v!=='object')return v;const R={};for(const k of Object.keys(v).sort()){const x=velhaLimpo(v[k]);if(x!==null)R[k]=x}return Object.keys(R).length?R:null};
+const velhaExec=(f,v)=>{if(f!=='exec'||!v||typeof v!=='object')return v;const{em,por,porId,...x}=v;return x};   /* quem executou e quando são do status (concluidoPor, concluidoEm), não da avaliação */
 function velhaAlvo(o){const it=o&amp;&amp;o.it||{};if(!o)return null;if(o.k==='vinculo')return o.cod==null?null:{k:'vinculo',id:String(o.cod)};
  if(o.k==='desfeito')return o.alvo==null?null:{k:'feito',id:String(o.alvo)};if(it.id==null)return null;const id=String(it.id);
  if(o.k==='cil')return['item','cl','cat','feito','val','auto'].includes(o.t)?{k:'cil.'+o.t,id}:null;
@@ -46071,29 +46081,72 @@ function velhaAlvo(o){const it=o&amp;&amp;o.it||{};if(!o)return null;if(o.k==='v
 function velhaReg(D,o,al){const C=D.cil||{},c=o.it&amp;&amp;o.it.chave,L={ponto:D.pontos,area:D.areas,posto:D.postos,chk:D.checklists,form:D.formularios,modelo:D.modelosForm,foto:D.fotos,fotoDono:D.fotosDono,feito:D.feitos,
   'cil.item':C.itens,'cil.cl':C.centerline,'cil.cat':C.categorias,'cil.feito':C.feitos,'cil.val':C.validades,'cil.auto':C.autoclave}[al.k];
  return(Array.isArray(L)?L:[]).find(x=>x&amp;&amp;(String(x.id)===al.id||c&amp;&amp;x.chave===c))||null}
+/* o registro como a tela o mostra: o valor de fábrica (ponto, área, posto, checklist de limpeza) por baixo do que a base guarda */
+const velhaPad=al=>({ponto:PONTOS_PADRAO,area:AREAS_PADRAO,posto:POSTOS_PADRAO,'cil.item':CIL_SEMENTE.itens,'cil.cl':CIL_SEMENTE.centerline,'cil.cat':CIL_SEMENTE.categorias}[al.k]||[]).find(x=>String(x.id)===al.id)||null;
+const velhaTela=(D,o,al)=>{const reg=velhaReg(D,o,al),pad=velhaPad(al),x=pad?{...pad,...(reg||{})}:reg;return x&amp;&amp;al.k==='cil.item'?cilDef(x):x};
 /* os valores que a alteração toca, por campo: os dela (reg null) ou os do registro na base D */
 function velhaValores(o,al,reg,D){if(al.k==='vinculo'){const p=reg&amp;&amp;(D.pontos||[]).find(p=>p.ativo!==false&amp;&amp;(Array.isArray(p.equipamentos)?p.equipamentos:[]).some(c=>String(c)===al.id));return{local:{local:reg?(p?String(p.id):null):o.ponto==null?null:String(o.ponto)}}}
  if(al.k==='feito')return{marca:{marca:reg?!!reg.id&amp;&amp;!reg.anulado:o.k==='feito'}};
- const R={};for(const f of Object.keys(o.it).sort()){const g=velhaGrupo(f);if(!g)continue;let v=(reg||o.it)[f];if(reg&amp;&amp;al.k==='ponto'&amp;&amp;f==='nome'&amp;&amp;reg.numero!=null&amp;&amp;/^\S+ \d+$/.test(v||'')&amp;&amp;v.endsWith(' '+reg.numero))v=null;   /* nome dado pelo Colocar (muda com o número): ninguém o escreveu */(R[g]||(R[g]={}))[f]=f==='ativo'?v!==false:v??null}return R}
-function velhaResto(reg,g){return reg?velhaSel(Object.keys(reg).sort().filter(f=>f!=='equipamentos'&amp;&amp;velhaGrupo(f)&amp;&amp;velhaGrupo(f)!==g).map(f=>[f,reg[f]])):''}
+ const R={};for(const f of Object.keys(o.it).sort()){const g=velhaGrupo(f);if(!g)continue;let v=(reg||o.it)[f];if(reg&amp;&amp;al.k==='ponto'&amp;&amp;f==='nome'&amp;&amp;reg.numero!=null&amp;&amp;/^\S+ \d+$/.test(v||'')&amp;&amp;v.endsWith(' '+reg.numero))v=null;   /* nome dado pelo Colocar (muda com o número): ninguém o escreveu */(R[g]||(R[g]={}))[f]=f==='ativo'?v!==false:velhaLimpo(velhaExec(f,v))}return R}
+function velhaResto(reg,g){return reg?velhaSel(Object.keys(reg).sort().filter(f=>f!=='equipamentos'&amp;&amp;velhaGrupo(f)&amp;&amp;velhaGrupo(f)!==g).map(f=>[f,velhaLimpo(velhaExec(f,reg[f]))]).filter(x=>x[1]!==null)):''}
 /* o que a auditoria da base diz desse registro (a área também recebe pontos pelo Colocar; o desfeito não leva a
    referência na auditoria: é achado pela hora gravada na marcação) */
-function velhaEntradas(D,al,reg,todos){const pts=al.k==='area'&amp;&amp;(reg||todos)?new Set(((reg||{}).pts||[]).map(String)):null,k=al.k.split('.')[0];
- return(D.auditoria||[]).filter(a=>a&amp;&amp;a.id&amp;&amp;(k==='feito'?(a.k==='feito'&amp;&amp;String(a.ref)===al.id)||(a.k==='desfeito'&amp;&amp;!!reg&amp;&amp;!!a.em&amp;&amp;reg.anuladoEm===a.em):(a.k===(k==='modelo'?'form':k)&amp;&amp;String(a.ref)===al.id)||(pts&amp;&amp;a.k==='local'&amp;&amp;(todos||pts.has(String(a.ref))))))}
-function velhaViu(o,D,Q){const al=velhaAlvo(o);if(!al||!D)return null;const reg=velhaReg(D,o,al),f={},V=velhaValores(o,al,reg||{},D);for(const g of Object.keys(V))f[g]=[velhaSel(V[g]),velhaResto(reg,g)];if(!Object.keys(f).length)return null;
- const s=velhaEntradas(D,al,reg,1).map(a=>String(a.id)).concat((Q||[]).filter(x=>{const y=velhaAlvo(x);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id||al.k==='area'&amp;&amp;x.k==='local'}).map(x=>String(x.id)));
- return{f,s,t:Math.max(0,...(D.auditoria||[]).slice(-VELHA_VISTOS).map(a=>a&amp;&amp;Date.parse(a.em||0)||0))}}
+function velhaEntradas(D,al,reg,mais){const pts=al.k==='area'?new Set(((reg||{}).pts||[]).concat(mais||[]).map(String)):null,k=al.k.split('.')[0];
+ return(D.auditoria||[]).filter(a=>a&amp;&amp;a.id&amp;&amp;(k==='feito'?(a.k==='feito'&amp;&amp;String(a.ref)===al.id)||(a.k==='desfeito'&amp;&amp;!!reg&amp;&amp;!!a.em&amp;&amp;reg.anuladoEm===a.em):(a.k===(k==='modelo'?'form':k)&amp;&amp;String(a.ref)===al.id)||(pts&amp;&amp;a.k==='local'&amp;&amp;pts.has(String(a.ref)))))}
+/* os Colocar da auditoria, na ordem: a área guarda só o último e o hash de todos até ele (com 5.000, a lista pesava 90 KB por alteração) */
+const velhaLocais=D=>(D.auditoria||[]).filter(a=>a&amp;&amp;a.id&amp;&amp;a.k==='local').map(a=>String(a.id));
+/* o que uma alteração de editor ainda na fila (_viu.p) não tinha visto continua não visto por quem olha a tela agora: a gravação ainda vai comparar e avisar */
+function velhaCega(D,Q){const C=new Set();for(const o of Q||[])if(o&amp;&amp;o._viu&amp;&amp;o._viu.p){const al=velhaAlvo(o),s=new Set(o._viu.s);for(const a of velhaEntradas(D,al,velhaTela(D,o,al)))if(!s.has(String(a.id)))C.add(String(a.id))}return C}
+/* foto do que a tela mostra, tirada quando um editor abre (formulário A4, área, posto, checklist, item do catálogo, contorno). É a única origem do
+   "visto" de quem grava por um editor: a base relida com o rascunho aberto não conta como vista. N = o que a tela passou a mostrar nos campos que
+   a pessoa não mexeu (redesenho com o rascunho mantido). O applyOp troca o registro inteiro; só os pontos da área mudam no lugar */
+function velhaFoto(){const D=Store.data,c=L=>Array.isArray(L)?L.slice():L,C=D.cil||{};return{cega:velhaCega(D,Store.queue),D:{auditoria:c(D.auditoria),pontos:c(D.pontos),areas:clone(D.areas||[]),postos:c(D.postos),checklists:c(D.checklists),formularios:c(D.formularios),
+ cil:{itens:c(C.itens),centerline:c(C.centerline),categorias:c(C.categorias)}}}}
+/* o visto de um campo: valor, marca do resto do registro e, no status do formulário, a marca de que houve conclusão ou devolução no meio
+   (concluir e devolver volta a "aberto": o valor é o mesmo, mas não é o que a pessoa viu) */
+const velhaIda=reg=>velhaSel([velhaLimpo((reg||{}).devolucoes),((reg||{}).exec||{}).em]);
+const velhaVisto=(v,reg,g)=>[velhaSel(v),velhaResto(reg,g),...(g==='status'?[velhaIda(reg)]:[])];
+function velhaViu(o,D,Q,F){const al=velhaAlvo(o);if(!al||!D)return null;const reg=velhaTela(D,o,al),f={},V=velhaValores(o,al,reg||{},D);for(const g of Object.keys(V))f[g]=velhaVisto(V[g],reg,g);if(!Object.keys(f).length)return null;
+ if(F&amp;&amp;F.N){const n=velhaTela(F.N.D,o,al),W=velhaValores(o,al,n||{},F.N.D),M=velhaValores(o,al,null);for(const g of Object.keys(f))if(velhaSel(M[g])===velhaSel(W[g]))f[g]=velhaVisto(W[g],n,g)}
+ const cega=F?F.cega:velhaCega(D,Q),s=velhaEntradas(D,al,reg,o.it&amp;&amp;o.it.pts).map(a=>String(a.id)).filter(x=>!cega.has(x)).concat((Q||[]).filter(x=>{const y=velhaAlvo(x);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id||al.k==='area'&amp;&amp;x.k==='local'}).map(x=>String(x.id)),(Store._fiz||[]).filter(x=>x[0]===al.k&amp;&amp;x[1]===al.id).map(x=>x[2])),
+  lo=al.k==='area'?velhaLocais(D):[];
+ return{f,s:[...new Set(s)],...(lo.length&amp;&amp;!lo.some(x=>cega.has(x))?{l:[lo[lo.length-1],velhaSel(lo)]}:{}),t:Math.max(0,...(D.auditoria||[]).slice(-VELHA_VISTOS).map(a=>a&amp;&amp;Date.parse(a.em||0)||0))}}
+function velhaTira(o,g){for(const f of Object.keys(o.it))if(velhaGrupo(f)===g){delete o.it[f];if(o.h&amp;&amp;o.h.mudou)delete o.h.mudou[f]}}
+/* na gravação pela tela (Store.commit): guarda o que a pessoa via. Com a foto do editor, o campo que ela não mudou e que outra estação já mudou
+   nem entra na alteração: a tela continua com o valor atual */
+function velhaMarca(S,op,F){const v=velhaViu(op,F?F.D:S.data,S.queue,F),al=velhaAlvo(op);if(al)(S._fiz||(S._fiz=[])).push([al.k,al.id,op.id]);if(!v)return true;
+ if(F){const reg=velhaTela(S.data,op,al),s=new Set(v.s),M=velhaValores(op,al,null);if(Object.keys(v.f).every(g=>velhaSel(M[g])===v.f[g][0]))return false;
+  const A=velhaValores(op,al,reg||{},S.data);
+  if(velhaEntradas(S.data,al,reg).some(a=>!s.has(String(a.id))))v.p=1;
+  if(velhaReg(S.data,op,al))for(const g of Object.keys(v.f))if(velhaSel(M[g])===v.f[g][0]&amp;&amp;velhaSel(A[g])!==v.f[g][0]){velhaTira(op,g);delete v.f[g]}}
+ if(!Object.keys(v.f).length)return false;op._viu=v;return true}   /* false: a pessoa não mudou nada; não há o que gravar */
 /* a lista da faixa, por pasta, neste navegador; só sai quando a pessoa toca em "Entendi" */
 function velhaLer(origem){const m=LS.get(VELHA_LS,{})||{};return Array.isArray(m[origem||''])?m[origem||'']:[]}
 function velhaAnotar(origem,N,tirar){if(!N.length&amp;&amp;!tirar)return;const m=LS.get(VELHA_LS,{})||{},L=velhaLer(origem).filter(x=>!(tirar&amp;&amp;tirar.has(x.op+x.g))).concat(N);if(L.length)m[origem||'']=L;else delete m[origem||''];LS.set(VELHA_LS,m)}
-const VELHA_CAMPO={posicao:'posição',nome:'nome',pol:'contorno',ativo:'situação',fluxo:'fluxo',pts:'pontos da área',eq:'equipamento da foto',local:'local no mapa',marca:'marcação',feito:'marcação',pessoas:'pessoas',area:'área',ponto:'ponto',nota:'observação',titulo:'título',frequencia:'frequência'};
+/* nome de cada campo como está na tela; o que muda de nome conforme o registro vai com o tipo na frente */
+const VELHA_CAMPO={posicao:'posição',nome:'nome',pol:'contorno',ativo:'situação',fluxo:'fluxo',numero:'número',tipo:'tipo',pts:'pontos da área',eq:'equipamento da foto',local:'local no mapa',marca:'marcação',feito:'marcação',pessoas:'pessoas',area:'área',ponto:'ponto',posto:'posto',nota:'observação',titulo:'título',frequencia:'frequência',
+ status:'status',exec:'avaliação dos itens',desvio:'tratamento de desvios',devolucoes:'devoluções para ajuste',rec:'tipo de tarefa',freq:'frequência',equipamento:'equipamento',equipamentos:'equipamentos',pontos:'pontos do formulário',emissor:'aberto por',emissao:'data de abertura',prazo:'conclusão esperada',turno:'turno responsável',resp:'responsável',conf:'quem confirma a execução',obs:'observações',porPag:'fotos por página',tarefas:'tarefas',fotos:'fotos',versao:'versão da folha',origem:'emissão de origem',prazoDias:'prazo em dias',pontoId:'ponto',
+ cat:'categoria',o:'atividade (o que fazer)',como:'como fazer',crit:'critério de aceite',min:'tempo previsto (min)',nivel:'nível mínimo',gmp:'GMP',equip:'equipamento (texto)',equipCod:'equipamento do cadastro',sub:'subequipamento',vezes:'quantas vezes',periodo:'período',freqTxt:'frequência (texto)',diaSemana:'dia fixo da semana',evento:'evento',criticidade:'criticidade',efetividade:'efetividade',req:'requisitos (bloqueio, ferramentas, autorizações)',parada:'linha parada',essencial:'item essencial',est:'campos estimados',
+ 'cil.cl.min':'mínimo','cil.cl.max':'máximo','cil.cl.nominal':'nominal','cil.cl.unidade':'unidade','cil.cl.parametro':'parâmetro','cil.cat.ordem':'ordem','cil.val.componente':'componente','cil.val.local':'local','cil.val.inicio':'início','cil.val.validade':'validade','cil.auto.data':'data do ciclo','cil.auto.ciclo':'número do ciclo','cil.auto.carga':'carga','cil.auto.indicador':'indicador do ciclo','cil.auto.validade':'validade','cil.auto.executor':'executor','form.tipo':'tipo de formulário','modelo.tipo':'tipo de formulário'};
+const velhaCampo=(al,g)=>VELHA_CAMPO[al.k+'.'+g]||VELHA_CAMPO[g]||'outro campo';
 function velhaNome(D,al){const r=(L,p)=>(L||[]).concat(p||[]).find(x=>x&amp;&amp;String(x.id)===al.id)||{};
  return al.k==='ponto'?'Ponto '+(r(D.pontos,PONTOS_PADRAO).numero||al.id):al.k==='area'?'Área '+(r(D.areas,AREAS_PADRAO).nome||al.id):al.k==='vinculo'?al.id:al.k==='foto'||al.k==='fotoDono'?'Foto '+al.id.split('/').pop():al.k==='posto'?'Posto '+(r(D.postos).op||al.id):
   al.k==='chk'?'Checklist '+(r(D.checklists).titulo||al.id):al.k==='form'?'Formulário '+(r(D.formularios).titulo||al.id):al.k==='modelo'?'Modelo '+(r(D.modelosForm).nome||al.id):al.k==='feito'?'Checklist '+al.id.split('|').join(' '):'Limpeza '+al.id.split('|').join(' ')}
-function velhaValor(D,g,v){const L=Object.values(v||{}),n=x=>Math.round(+x*10)/10;if(g==='posicao')return L[0]==null?'sem posição':`${n(v.x)} × ${n(v.y)}`;if(g==='pol')return L[0]?'contorno de '+String(L[0]).trim().split(/\s+/).length+' cantos':'sem contorno';
- if(g==='ativo')return L[0]?'ativo':'desativado';if(g==='marca'||g==='feito')return L[0]?'feito':'não feito';if(g==='local')return L[0]==null?'sem local':velhaNome(D,{k:'ponto',id:L[0]});
- const x=L[0];if(x==null||x==='')return'vazio';const t=Array.isArray(x)&amp;&amp;x.every(y=>typeof y!=='object')?x.join(', ')||'vazio':typeof x==='object'?'':String(x);return t?`“${t.length>80?t.slice(0,79)+'…':t}”`:'o que foi preenchido'}
-function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNome(base,al)+', '+(VELHA_CAMPO[g]||g),m=`${velhaValor(base,g,meu)} (${on.por||'pessoa não identificada'}, ${brh(on.em)})`,d=velhaValor(base,g,dele),q=`${quem} (${brh(quando)})`;
+/* o valor em palavras; bloco (avaliação, desvio, tarefas, fotos, pessoas por turno) diz o que tem dentro, sem nome interno */
+function velhaValor(D,g,v,al){v=v||{};const L=Object.values(v),n=x=>Math.round(+x*10)/10,asp=t=>`“${t.length>80?t.slice(0,79)+'…':t}”`,pl=(q,um,muitos)=>q+' '+(q===1?um:muitos);
+ if(g==='posicao')return L[0]==null?'sem posição':`${n(v.x)} × ${n(v.y)}`;if(g==='pol')return L[0]?'contorno de '+String(L[0]).trim().split(/\s+/).length+' cantos':'sem contorno';
+ if(g==='ativo')return v.ativo?'ativo':'desativado';if(g==='marca'||g==='feito')return L[0]?'feito':'não feito';if(al.k==='vinculo')return v.local==null?'sem local':velhaNome(D,{k:'ponto',id:v.local});
+ if(g==='status'){const st=v.status,q={concluido:v.concluidoPor,confirmado:v.confirmadoPor,cancelado:v.canceladoPor}[st];return asp(st==='concluido'?'Concluído':(FM_ST[st]||[st||'Aberto'])[0])+(q?', por '+q:'')}
+ if(g==='exec'){const e=v.exec||{},A=Object.values(e.aval||{}).filter(Boolean),nc=A.filter(x=>x==='nc').length,t=[A.length?pl(A.length,'item avaliado','itens avaliados')+(nc?' ('+pl(nc,'não conforme','não conformes')+')':''):'',e.pend?'pendência '+asp(String(e.pend)):''].filter(Boolean);return t.join(', ')||'sem avaliação'}
+ if(g==='desvio'){const d=v.desvio||{};return[d.acao?'ação '+asp(String(d.acao)):'',d.plano?'plano '+asp(String(d.plano)):'',d.resp?'responsável '+d.resp:''].filter(Boolean).join(', ')||'sem tratamento'}
+ if(g==='tarefas'){const T=v.tarefas||[];return T.length?pl(T.length,'tarefa','tarefas')+': '+asp(T.map(x=>x&amp;&amp;x.txt||x).filter(x=>typeof x==='string').join('; ')):'sem tarefas'}
+ if(g==='fotos')return pl((v.fotos||[]).length,'foto','fotos')+((v.fotos||[]).length?' com '+pl((v.fotos||[]).reduce((q,f)=>q+((f&amp;&amp;f.itens||[]).length),0),'marcação','marcações'):'');
+ if(g==='pessoas'){const P=Object.entries(v.pessoas||{}).filter(x=>x[1]);return P.map(([t,x])=>`${t}: ${x}`).join(', ')||'ninguém'}
+ if(g==='req'){const r=v.req||{},t=[['bloqueio',r.bloqueio],['ferramentas',r.ferramentas],['autorizações',r.autorizacao]].filter(x=>(x[1]||[]).length).map(x=>x[0]+' '+x[1].join(', '));return t.join('; ')||'nenhum'}
+ if((g==='ponto'||g==='pontoId')&amp;&amp;L[0])return velhaNome(D,{k:'ponto',id:String(L[0])});if((g==='pts'||g==='pontos')&amp;&amp;(L[0]||[]).length)return L[0].map(x=>velhaNome(D,{k:'ponto',id:String(x)})).join(', ').slice(0,160);if(g==='area'&amp;&amp;al.k==='form'&amp;&amp;L[0])return velhaNome(D,{k:'area',id:String(L[0])});
+ const k=Object.keys(v).find(f=>!/Id$/.test(f)&amp;&amp;v[f]!=null&amp;&amp;v[f]!==''),x=k?v[k]:L.find(y=>y!=null&amp;&amp;y!=='');if(x==null)return'vazio';if(typeof x==='boolean')return x?'sim':'não';
+ if(Array.isArray(x))return x.every(y=>typeof y!=='object')?asp(x.join(', ')):pl(x.length,'item','itens');return typeof x==='object'?pl(Object.keys(x).length,'dado','dados'):asp(String(x))}
+function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNome(base,al)+', '+velhaCampo(al,g),m=`${velhaValor(base,g,meu,al)} (${on.por||'pessoa não identificada'}, ${brh(on.em)})`,d=velhaValor(base,g,dele,al),q=`${quem} (${brh(quando)})`;
  return t==='entra'?`${reg}: ${m} entra no lugar de ${d}, de ${q}, que esta estação ainda não tinha visto. Confira.`:t==='volta'?`${reg}: ${m} entra de novo; ${q} alterou este registro nesse meio-tempo. Confira.`:
   `${reg}: ${m} não foi gravado. Vale ${d}, de ${q}${duv?'. A hora dos computadores não diz com certeza qual é a mais nova: confira':', mais novo pela hora dos computadores'}.`}
 function pontoConfere(recusadas,ops,antes,D){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
@@ -46423,7 +46476,7 @@ const fmPaginasHtml=(d,modo)=>fmFolhas(d,modo).join('');
 function fmFolhas(d,modo){modo=modo||fmModo();const pags=modo==='res'?fmPaginasRes(d):fmPaginas(d),N=pags.length,C=pags.corpos||fmCorpos(d,modo,pags);
  return C.map((c,k)=>`<article class="fm-pg${modo==='res'?' fm-res':''}" data-pp="${+d.porPag||2}">${fmCabecalho(d,k+1,N,modo)}${k?fmCont(d):fmDados(d)}${c}
   <footer class="fm-rod"><span>BD Vacutainer® · Linha 360° · ${esc(d.id)}</span><span>Emitido em ${fmData(d.emissao)} &amp;nbsp;|&amp;nbsp; ${k+1}/${N}</span></footer></article>`)}
-function fmCorpos(d,modo,pags){const nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),E=d.exec||{},Dv=d.desvio||{},F=d.fotos||[],pil=pags.pil||fmPilulas(d);
+function fmCorpos(d,modo,pags){const nb=fmNumeros(d).base,T=fmItensTodos(d).filter(i=>i.tarefa),E=fmExecDe(d),Dv=d.desvio||{},F=d.fotos||[],pil=pags.pil||fmPilulas(d);
  const quando=iso=>iso?brh(iso).replace(' ',' · '):'';
  return pags.map((B,k)=>`<div class="fm-corpo" style="height:${fmCorpoPg(k)}mm">${B.map(b=>{
   if(b.k==='orient')return`<section class="fm-orient"><small>Orientação geral</small><p>${esc(d.obs||'')||'<span class="fm-vz">—</span>'}</p></section>`;
@@ -46449,7 +46502,9 @@ function fmCorpos(d,modo,pags){const nb=fmNumeros(d).base,T=fmItensTodos(d).filt
    Gravado no próprio formulário (operação {k:'form'}): exec {aval:{item:'ok'|'nc'|'na'}, pend, porId, por, em}, desvio {plano, acaoId,
    respId, resp, acao}, confComentario e devolucoes [{em, porId, por, comentario}]. Item = id da marcação ou da tarefa (estável).
    A ação corretiva nasce em Iniciativas (vacNovaAcaoHref); aqui fica só o número/plano informado. */
-function fmExecHtml(d){if(d.novo)return'';const pil=fmPilulas(d),L=fmItensTodos(d),E=d.exec||{},Dv=d.desvio||{},podeExec=d.status==='aberto',nc=L.filter(i=>fmAval(d,i.k)==='nc'),falta=L.filter(i=>!fmAval(d,i.k)).length;
+/* quem executou e quando vêm do status (concluidoPor, concluidoEm): a tela e a folha não mostram outra pessoa quando a avaliação é de quem gravou por último */
+const fmExecDe=d=>({...(d.exec||{}),...(d.concluidoEm?{em:d.concluidoEm,porId:d.concluidoPorId||'',por:d.concluidoPor||''}:{})});
+function fmExecHtml(d){if(d.novo)return'';const pil=fmPilulas(d),L=fmItensTodos(d),E=fmExecDe(d),Dv=d.desvio||{},podeExec=d.status==='aberto',nc=L.filter(i=>fmAval(d,i.k)==='nc'),falta=L.filter(i=>!fmAval(d,i.k)).length;
  const eu=vacPessoa.eu(),podeConf=d.status==='concluido'&amp;&amp;(!d.confId||vacPessoa.mesma(eu.id,eu.nome,d.confId,d.conf)),dev=d.devolucoes||[];
  const novaAc=typeof vacNovaAcaoHref==='function'?vacNovaAcaoHref({titulo:`${d.id} · não conformidade: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`.slice(0,200),descricao:`Formulário ${d.id} (${d.titulo}). Itens não conformes: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`,
   origem:{tipo:'formulario',ref:'formulario|'+d.id,resumo:'Formulário '+d.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=form'):''},vinculos:[d.ponto?{tipo:'ponto',cod:d.ponto}:null,d.equipamento?{tipo:'equipamento',cod:d.equipamento}:null].filter(Boolean)}):'';
@@ -46486,6 +46541,7 @@ function ligarExec(){const d=App.fm.d,on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};i
  on('#fmDevolver','onclick',()=>{const c=(($('#fxCom')||{}).value||'').trim();if(!c)return toast('Escreva no comentário o que precisa ser ajustado',1),$('#fxCom')?.focus();if(confirm('Devolver para ajuste? O formulário volta para aberto com o seu comentário.'))fmStatus('devolvido',c)});
  on('#fmReabrir','onclick',()=>{if(confirm('Reabrir o formulário? A marcação de executado é desfeita.'))fmStatus('aberto')})}
 function fmStatus(st,comentario){const fnSt={concluido:'lancar',confirmado:'fechar',devolvido:'fechar',aberto:'fechar',cancelado:'configurar'}[st];if(!fmPode(fnSt))return fmSemPerm(fnSt);const d=App.fm.d,eu=vacPessoa.eu(),agora=new Date().toISOString(),quem={porId:eu.id||'',por:eu.nome||user()||''},it={id:d.id};
+ for(const f of Object.keys(d))if(f!=='status'&amp;&amp;velhaGrupo(f)==='status'&amp;&amp;d[f])it[f]=d[f];   /* o status leva os pares que já tinha (quem e quando concluiu, confirmou) */
  if(st==='concluido'){it.status='concluido';it.exec={...(d.exec||{aval:{}}),...quem,em:agora};it.desvio=d.desvio||{};it.concluidoEm=agora;it.concluidoPorId=quem.porId;it.concluidoPor=quem.por}
  if(st==='confirmado'){it.status='confirmado';it.confirmadoEm=agora;it.confirmadoPorId=quem.porId;it.confirmadoPor=quem.por;it.confComentario=String(comentario||'').trim()}
  if(st==='devolvido'){it.status='aberto';it.devolucoes=(d.devolucoes||[]).concat([{em:agora,...quem,comentario:String(comentario||'').trim()}]);it.concluidoEm=null;it.concluidoPorId='';it.concluidoPor=''}
@@ -46496,7 +46552,7 @@ function fmStatus(st,comentario){const fnSt={concluido:'lancar',confirmado:'fech
 /* ---------- tela ---------- */
 function fmNovo(){const eu=vacPessoa.eu(),p=App.sel&amp;&amp;P(App.sel)?App.sel:'';return{id:fmCodigo(),tipo:'checklist',titulo:'',rec:'pontual',freq:'dia',area:p?fmAreaDoPonto(p):'',ponto:p,equipamento:'',
  emissorId:eu.id||'',emissor:eu.nome||user()||'',emissao:hoje(),prazo:'',turno:'',respId:'',resp:'',confId:'',conf:'',obs:'',porPag:2,tarefas:[],fotos:[],status:'aberto',ativo:true,novo:true}}
-function vForm(){const fm=App.fm||(App.fm={sel:null,d:null,filtro:'abertos'});if(fm.d)return vFormEd();const L=fmLista(),h=hoje();
+function vForm(){const fm=App.fm||(App.fm={sel:null,d:null,filtro:'abertos'});if(fm.d){fmSegue();return vFormEd()}const L=fmLista(),h=hoje();
  const ab=L.filter(f=>f.status==='aberto'),atr=ab.filter(fmAtrasado),conc=L.filter(f=>f.status==='concluido'),cf=L.filter(f=>f.status==='confirmado');
  const F={abertos:x=>x.status==='aberto'||x.status==='concluido',atrasados:fmAtrasado,confirmar:x=>x.status==='concluido',todos:x=>true}[fm.filtro]||(()=>true);
  const V=L.filter(F).sort((a,b)=>(a.prazo||'9').localeCompare(b.prazo||'9')||String(b.emissao).localeCompare(String(a.emissao)));
@@ -46625,11 +46681,14 @@ function fmCilHoje(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmL
  if(!novas.length)return toast('As '+L.length+' atividades que vencem em '+fmData(ref)+' já estão na lista.');
  d.tarefas=[...(d.tarefas||[]),...novas.map(fmTarCil)];
  App.fm.sujo=true;render();toast(novas.length+' atividade(s) que vencem em '+fmData(ref)+' entraram como tarefas'+(ja.size?' ('+(L.length-novas.length)+' já estavam)':'')+'. Remova (✕) o que não vale para este formulário.')}
-function fmGravar(it,msg){Store.commit({k:'form',it:clone(it)});if(msg)toast(msg);return true}
+/* sem rascunho, o editor acompanha a base (o que outra estação gravou aparece e passa a contar como visto); com rascunho, fica o que a pessoa
+   digitou e a foto da abertura (velhaFoto), que é o que a gravação compara */
+function fmSegue(){const fm=App.fm;if(!fm||!fm.d||fm.d.novo||fm.ed||fm.sujo||fm.execSujo)return;const f=(Store.data.formularios||[]).find(x=>x.id===fm.d.id);if(!f)return;const v=fm.foto&amp;&amp;(fm.foto.D.formularios||[]).find(x=>x.id===f.id);if(!v||JSON.stringify(v)!==JSON.stringify(f)){fm.d=clone(f);fm.d.novo=false}fm.foto=velhaFoto()}
+function fmGravar(it,msg){const fm=App.fm;Store.commit({k:'form',it:clone(it)},{foto:fm&amp;&amp;fm.d&amp;&amp;fm.d.id===it.id?fm.foto:null});if(fm&amp;&amp;fm.foto&amp;&amp;(fm.sujo||fm.execSujo))fm.foto.N=velhaFoto();if(msg)toast(msg);return true}
 function fmSalvar(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmLerCampos();fmLerExec();fmPrevJa();const d=App.fm.d;if(!d.titulo)return toast('Dê um título ao formulário',1),$('#fmTitulo')?.focus();
  if(d.prazo&amp;&amp;d.emissao&amp;&amp;d.prazo<d.emissao)return toast('A conclusão esperada é anterior à data de abertura',1);
  if(!d.ponto&amp;&amp;!d.area)return toast('Escolha o ponto/máquina ou a área do formulário',1);
- const it={...d};delete it.novo;d.novo=false;App.fm.sujo=false;it.atualizadoEm=new Date().toISOString();if(!it.criadoEm)it.criadoEm=it.atualizadoEm;fmGravar(it,'Formulário salvo');d.criadoEm=it.criadoEm}
+ const it={...d};delete it.novo;d.novo=false;App.fm.sujo=App.fm.execSujo=false;it.atualizadoEm=new Date().toISOString();if(!it.criadoEm)it.criadoEm=it.atualizadoEm;fmGravar(it,'Formulário salvo');d.criadoEm=it.criadoEm}
 function fmDuplicar(){if(!fmPode('configurar'))return fmSemPerm('configurar');const o=App.fm.d,eu=vacPessoa.eu(),h=hoje(),f=FM_FREQ.find(x=>x[0]===o.freq),dias=o.rec==='recorrente'&amp;&amp;f?f[2]:(o.prazo&amp;&amp;o.emissao?Math.max(0,Math.round((new Date(o.prazo)-new Date(o.emissao))/864e5)):0);
  const d=clone(o);Object.assign(d,{id:fmCodigo(),emissorId:eu.id||'',emissor:eu.nome||user()||'',emissao:h,prazo:o.prazo||o.rec==='recorrente'?addDias(h,dias):'',status:'aberto',novo:true,origem:o.id,
   exec:null,desvio:null,confComentario:'',devolucoes:[],concluidoEm:null,concluidoPor:'',concluidoPorId:'',confirmadoEm:null,confirmadoPor:'',confirmadoPorId:'',canceladoEm:null,canceladoPor:'',canceladoPorId:'',criadoEm:null});
@@ -46638,7 +46697,7 @@ function fmDuplicar(){if(!fmPode('configurar'))return fmSemPerm('configurar');co
     As digitadas ficam. Se a Limpeza e organização não puder ser lida, a lista antiga é mantida e o aviso diz isso. */
  let renov='';if((d.tarefas||[]).some(t=>t.cil)){try{const novas=cilVencemHoje(h,Store.data).map(fmTarCil),i0=d.tarefas.findIndex(t=>t.cil),antes=d.tarefas.slice(0,i0).filter(t=>!t.cil),depois=d.tarefas.slice(i0).filter(t=>!t.cil);
    d.tarefas=[...antes,...novas,...depois];if(d.tarefas[0])d.tarefas[0].sub=false;renov=' · '+novas.length+' tarefa(s) da Limpeza e organização renovada(s) para hoje'}catch(e){renov=' · não foi possível renovar as tarefas da Limpeza e organização: a lista antiga foi mantida'}}
- App.fm.d=d;App.fm.sujo=true;render();toast('Nova emissão criada a partir de '+o.id+renov+': revise e salve')}
+ App.fm.d=d;App.fm.foto=null;App.fm.sujo=true;render();toast('Nova emissão criada a partir de '+o.id+renov+': revise e salve')}
 /* 3.1.0 · impressão das folhas A4 (Formulários e Limpeza em 3 níveis): só as folhas (#fmPrint, página nomeada A4); o nome sugerido do PDF vem do título da página */
 function imprimirFolhas(html,nome,preparar){let pr=$('#fmPrint');if(!pr){pr=document.createElement('div');pr.id='fmPrint';document.body.appendChild(pr)}pr.innerHTML=html;nome=String(nome||'').replace(/[\\/:*?"<>|]+/g,' ');
  const t0=document.title,tp=(()=>{try{return parent!==window?parent.document.title:null}catch(e){return null}})();
@@ -46646,9 +46705,9 @@ function imprimirFolhas(html,nome,preparar){let pr=$('#fmPrint');if(!pr){pr=docu
  Promise.resolve(preparar?preparar(pr):0).then(()=>Promise.all([...pr.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>{document.body.classList.add('fm-imprimindo');
   const fim=()=>{document.body.classList.remove('fm-imprimindo');removeEventListener('afterprint',fim)};addEventListener('afterprint',fim);try{window.print()}finally{setTimeout(fim,1500)}})}
 function fmImprimir(){fmLerCampos();fmPrevJa();const d=App.fm.d,modo=fmModo();imprimirFolhas(fmPaginasHtml(d,modo),[d.id,d.titulo,modo==='res'?'resumido':'detalhado'].filter(Boolean).join(' - '),pr=>fmCarregarFotos(pr).then(()=>fmFotosParaPdf(pr)))}
-function fmAbrir(id){const f=fmLista().find(x=>x.id===id);if(!f)return;App.fm.d=clone(f);App.fm.sujo=false;App.fm.d.novo=false;render();scrollTo(0,0)}
+function fmAbrir(id){const f=fmLista().find(x=>x.id===id);if(!f)return;App.fm.d=clone(f);App.fm.sujo=App.fm.execSujo=false;App.fm.d.novo=false;App.fm.foto=velhaFoto();render();scrollTo(0,0)}
 function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};
- on('#fmNovo','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');fm.d=fmNovo();fm.sujo=false;render();setTimeout(()=>$('#fmTitulo')?.focus(),0)});on('#fmFiltro','onchange',e=>{fm.filtro=e.target.value;render()});
+ on('#fmNovo','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');fm.d=fmNovo();fm.foto=null;fm.sujo=fm.execSujo=false;render();setTimeout(()=>$('#fmTitulo')?.focus(),0)});on('#fmFiltro','onchange',e=>{fm.filtro=e.target.value;render()});
  $$('[data-fmab]').forEach(b=>b.onclick=()=>fmAbrir(b.dataset.fmab));$$('#fmTab tbody tr').forEach(r=>r.ondblclick=()=>fmAbrir(r.dataset.fm));
  if(!fm.d)return;const d=fm.d;fmCarregarFotos();
  on('#fmVolta','onclick',()=>{if(fm.sujo&amp;&amp;!confirm('Sair sem salvar as alterações deste formulário?'))return;fm.d=null;fm.sujo=false;render()});
@@ -47978,12 +48037,12 @@ function cilCriarItem(x){if(!cilPode('configurar'))return fmSemPerm('configurar'
  for(const k of CIL_CAMPOS)mudou[k]=['',it[k]];Store.commit({k:'cil',t:'novo',it,h:{id:uid('ch'),em,porId,por,tipo:'novo',alvo:'',mudou}},{silencio:true});return chave}
 /* edita (ou desativa) um item: criado aqui (todos os campos menos a categoria) ou da semente (tempo, critério, nível, GMP, ativo e planejamento);
    de → para no histórico; o campo mudado deixa de ser estimativa (~) */
-function cilEditarItem(id,x,extra){if(!cilPode('configurar'))return fmSemPerm('configurar');const a0=cilItens(null,true).find(i=>i.id===id),a=a0&amp;&amp;{...a0,ativo:a0.ativo!==false,gmp:!!a0.gmp};if(!a)return toast('Item não encontrado',1),false;
+function cilEditarItem(id,x,extra,foto){if(!cilPode('configurar'))return fmSemPerm('configurar');const a0=cilItens(null,true).find(i=>i.id===id),a=a0&amp;&amp;{...a0,ativo:a0.ativo!==false,gmp:!!a0.gmp};if(!a)return toast('Item não encontrado',1),false;
  const C=a.criado?CIL_CAMPOS:CIL_CAMPOS_SEM_EDIT,nv={...a};for(const k of C)if(x[k]!==undefined)nv[k]=x[k];nv.cat=a.cat;if(nv.ativo==null)nv.ativo=a.ativo!==false;const er=cilItemValidar(nv);if(er)return toast(er,1),false;
  const mudou={};for(const k of C)if(cilCmp(a[k])!==cilCmp(nv[k]))mudou[k]=[a[k]??'',nv[k]];if(!Object.keys(mudou).length)return toast('Nada mudou no item'),0;
  const eu=vacPessoa.eu(),em=new Date().toISOString(),porId=eu.id||'',por=eu.nome||user()||'',novo={};for(const k of Object.keys(mudou))novo[k]=nv[k];
  const est=(a.est||[]).filter(k=>!(k in mudou)&amp;&amp;!(k==='req'&amp;&amp;('req' in mudou)));if(est.length!==(a.est||[]).length)novo.est=est;
- Store.commit({k:'cil',t:'item',it:{id,...(a.chave?{chave:a.chave}:{}),...novo,atualizadoEm:em,atualizadoPorId:porId,atualizadoPor:por},h:{id:uid('ch'),em,porId,por,tipo:'item',alvo:id,mudou,...(extra||{})}},{silencio:true});return Object.keys(mudou).length}
+ Store.commit({k:'cil',t:'item',it:{id,...(a.chave?{chave:a.chave}:{}),...novo,atualizadoEm:em,atualizadoPorId:porId,atualizadoPor:por},h:{id:uid('ch'),em,porId,por,tipo:'item',alvo:id,mudou,...(extra||{})}},{silencio:true,foto});return Object.keys(mudou).length}
 /* Checklist e formulários (fase 1) · aprovação de proposta `linha-modelos-proposta` (vinda do celular ADM pela caixa 07). P = {a,v:1,id,base,baseEm,geradoEm,porId,
    mudancas:[{alvo:'cil.item'|'cil.cl'|'cil.cat'|'form.modelo',ref,tipo:'novo'|'item'|'desativar'|'ativar',chave?,campos:{campo:[de,para]},em}]}.
    analisar(P,D) → {id,base,rev,baseEm,repetida,linhas:[{i,m,estado:'ok'|'conflito'|'repetida'|'ausente'|'invalida',motivo?,atual?}]}: conflito = o alvo foi mudado aqui depois de
@@ -48549,8 +48608,8 @@ function cilFoco(){const a=document.activeElement;if(!a||!a.closest||!a.closest(
  return()=>{const n=s&amp;&amp;$(s);if(!n||n===document.activeElement)return;if(n.tagName===a.tagName&amp;&amp;a.type!=='checkbox'&amp;&amp;n.value!==a.value&amp;&amp;n.value===a.value.trim())n.value=a.value;n.focus({preventScroll:true});if(i&amp;&amp;i[0]!=null)try{n.setSelectionRange(...i)}catch(e){}}}
 /* ao voltar à janela, os formulários de posto, checklist e área mantêm o que foi digitado e ainda não salvo (só o campo mexido) */
 function telaGuarda(){const foco=cilFoco(),F=['#fPosto','#fChk','#fArea'].map(q=>$(q)).filter(Boolean).map(f=>[f.getAttribute('id'),[...f.elements].filter(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)&amp;&amp;(x.type==='hidden'||(x.type==='checkbox'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?x.selectedIndex!==Math.max(0,[...x.options].findIndex(o=>o.defaultSelected)):x.value!==x.defaultValue))).map(x=>[x.name,x.value,x.checked,x.type==='checkbox'])]),
-  b=$('#chkSalvar'),d=$('#chkDesativar'),bt=b&amp;&amp;[b.textContent,d.hidden];
- return()=>{for(const[id,L]of F){const f=$('#'+id);if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}foco()}}
+  b=$('#chkSalvar'),d=$('#chkDesativar'),bt=b&amp;&amp;[b.textContent,d.hidden],V=App.vistas||{};
+ return()=>{for(const[id,L]of F){const f=$('#'+id),n=App.vistas;if(f&amp;&amp;n&amp;&amp;V[id]&amp;&amp;L.some(x=>x[3]?1:x[1]||x[0]!=='id'))n[id]={...V[id],N:id==='fChk'?null:n[id]};if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}foco()}}
 let cilRascT=0;for(const ev of['input','change'])document.addEventListener(ev,x=>{if(App.tab==='cil'&amp;&amp;App.cil&amp;&amp;App.cil.e&amp;&amp;x.target.closest&amp;&amp;x.target.closest('#main')){cilRascJa()}});
 function cilRascJa(){clearTimeout(cilRascT);cilRascT=setTimeout(()=>{cilRascSalva();cilExecAviso()},300)}
 window.addEventListener('pagehide',()=>cilRascSalva());window.addEventListener('beforeunload',ev=>{cilRascSalva();if(cilExecSujo()||cilRsMem){ev.preventDefault();ev.returnValue=''}});
@@ -48569,7 +48628,7 @@ function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');cilTroca
  e.novo=false;Object.assign(e,clone(it));S.lido={id:e.id,f,st:it.status};S.sujo=false;cilExecGravar(it,de,st);cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));if(ab.length)cilRascSalva();render();return true}
 function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configurar');const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
  const grava=(t,id,atual,novo,extra)=>{const mudou={};for(const k of Object.keys(novo))if(String(atual[k]??'')!==String(novo[k]??''))mudou[k]=[atual[k]??'',novo[k]];if(!Object.keys(mudou).length)return;n++;
-  Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true})};
+  Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true,foto:App.cil.fotoCat})};
  const I=cilItens(null,true);for(const tr of $$('tr[data-cilit]')){const a=I.find(x=>x.id===tr.dataset.cilit);if(!a)continue;const min=Math.max(0,Math.round(+$('[data-c=min]',tr).value||0));
   grava('item',a.id,{min:+a.min||0,crit:a.crit||'',nivel:+a.nivel||1,ativo:a.ativo!==false},{min,crit:$('[data-c=crit]',tr).value.trim(),nivel:+$('[data-c=nivel]',tr).value,ativo:$('[data-c=ativo]',tr).checked},a.chave?{chave:a.chave}:null)}
  const C=cilCL(null,true);for(const tr of $$('tr[data-cilcl]')){const a=C.find(x=>x.id===tr.dataset.cilcl);if(!a)continue;const nv={};for(const k of['unidade','nominal','min','max'])nv[k]=$(`[data-c=${k}]`,tr).value.trim();nv.ativo=$('[data-c=ativo]',tr).checked;
@@ -48806,6 +48865,8 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  const sub=$('#cilCatSubir');if(sub)sub.onchange=async()=>{const f=sub.files[0];sub.value='';if(!f)return;if(!cilPode('configurar'))return fmSemPerm('configurar');const r=cilCatalogoLer(await f.text());if(r.erro)return toast(r.erro,1);S.prev={...r,nome:f.name};S.catAberto=true;render();const p=$('#cilPrev');if(p)p.scrollIntoView({block:'nearest'})};
  on('#cilPrevCanc','onclick',()=>{S.prev=null;render()});
  on('#cilPrevAplicar','onclick',()=>{const P=S.prev;if(!P)return;const r=cilCatalogoAplicar(P);if(r===false)return;S.prev=null;S.catAberto=true;render();toast(`Catálogo atualizado: ${r.a} alterado${r.a===1?'':'s'}, ${r.n} novo${r.n===1?'':'s'}${r.f?`, ${r.f} não gravado${r.f===1?'':'s'}`:''}. Baixe a lista de novo para ver os códigos.`,r.f?1:0)});
+ /* foto do que a tela mostra: nova a cada redesenho sem rascunho; com rascunho, fica a da abertura (N = o que aparece nos campos não mexidos) */
+ {const R=S.rasc||{},foto=(k,f)=>f&amp;&amp;R[k]?{...f,N:velhaFoto()}:velhaFoto();if(S.form&amp;&amp;S.form.id)S.form.foto=foto('item:'+S.form.id,S.form.foto);S.fotoCat=$('[data-cilrasc="cat"]')?foto('cat',S.fotoCat):null}
  on('#cilNovoItem','onclick',()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={};render();const x=$('#cilNfO');if(x)x.focus()});
  $$('[data-cilited]').forEach(b=>b.onclick=()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={id:b.dataset.cilited};render();const f=$('#cilItemForm');if(f)cilAoTopo(f)});
  on('#cilItemCanc','onclick',()=>{cilRascFim('item:'+(S.form&amp;&amp;S.form.id||'novo'));S.form=null;render()});
@@ -48815,7 +48876,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  const nl=$('#cilNivLista');if(nl)nl.ontoggle=()=>{S.nivAberto=nl.open};
  /* a execução em andamento é lida antes de redesenhar: resposta, observação e foco ficam */
  $$('[data-cilgrupo]').forEach(s=>s.onchange=()=>{const id=s.id;cilLer();S.catGrupo=s.value;if(id==='cilCatGrupo')S.catAberto=true;else if(id==='cilGrupoN')S.nivAberto=true;render();const x=$('#'+id);if(x)x.focus({preventScroll:true})});
- on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x):cilCriarItem(x);if(r===false)return;
+ on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x,null,F.foto):cilCriarItem(x);if(r===false)return;
   if(!F.id){const it=cilItens(null,true).find(i=>i.chave===r);toast('Item '+(it?it.id:'')+' criado no catálogo')}else if(r)toast('Item '+F.id+' salvo');cilRascFim('item:'+(F.id||'novo'));S.form=null;S.catAberto=true;render()});
  const imp=$('#cilImp');if(imp)imp.onchange=async()=>{const f=imp.files[0];imp.value='';if(!f)return;const tx=await f.text();let o=null;try{o=JSON.parse(tx)}catch(x){}if(o&amp;&amp;o.a==='linha-checklist')return cilCelAbrir([f]);const r=cilLerJson(tx);if(r.erro)return toast(r.erro,1);
   if(!cilPode('lancar'))return fmSemPerm('lancar');const ja=cilExecs().find(x=>x.id===r.e.id);if(ja&amp;&amp;!confirm(`A execução ${r.e.id} já existe nesta base. Gravar por cima com o conteúdo do arquivo?`))return;
@@ -49251,7 +49312,7 @@ function iniciarContorno(item,ajustar,alvo='area'){
  if(!item||!fmPode('configurar'))return;
  if(alvo==='area')App.areaSel=item.id;else App.cfFotos=false;
  App.edit=false;
- App.desenho={id:item.id,alvo,ajustar,pts:ajustar?lerVertices(item.pol):[],historico:[]};
+ App.desenho={id:item.id,alvo,ajustar,pts:ajustar?lerVertices(item.pol):[],historico:[],foto:velhaFoto()};
  render();
  if(alvo==='ponto')toast('Clique nos cantos do equipamento e depois em Salvar contorno');
 }
@@ -49359,16 +49420,17 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,xy=>{const p=P(b.dataset.pin);Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true});toast(`Ponto ${numeroPonto(p)} movido`)})});
  $$('button[data-posto]').forEach(b=>{b.onclick=()=>{if(App.edit)return;App.posto=b.dataset.posto;render()};arrastar(b,xy=>{Store.commit({k:'posto',it:{id:b.dataset.posto,x:xy[0],y:xy[1]}},{silencio:true});toast(`Posto ${b.dataset.posto} movido`)})});
  $$('tr[data-posto]').forEach(r=>r.onclick=()=>{App.posto=r.dataset.posto;render()});
+ App.vistas={fPosto:$('#fPosto')?velhaFoto():null,fArea:$('#fArea')?velhaFoto():null,fChk:null};   /* o que cada formulário mostra ao abrir (velhaFoto); o telaGuarda mantém a foto do que tem rascunho */
  const fp=$('#fPosto');if(fp)fp.onsubmit=e=>{e.preventDefault();const f=new FormData(fp),p=postos().find(x=>x.id===App.posto),pes={},ids={};for(const t of turnos()){const v=String(f.get('t_'+t.codigo)||'').trim(),i0=(p.pessoasIds||{})[t.codigo]||'',n0=(p.pessoas||{})[t.codigo]||'';
    /* nome mostrado e não mudado mantém o ID; digitado (nome ou ID) passa pelo cadastro */
    const P=v&amp;&amp;v===pesNome(p,t.codigo)?{nome:v,id:vacPessoa.id(n0,i0)}:vacPessoa.deTexto(v);pes[t.codigo]=P.nome;ids[t.codigo]=P.id}
-  Store.commit({k:'posto',it:{id:p.id,pessoas:pes,pessoasIds:ids,area:String(f.get('area')||'').trim(),ponto:String(f.get('ponto')||'')||null,nota:String(f.get('nota')||'').trim()}});toast('Posto salvo')};
+  Store.commit({k:'posto',it:{id:p.id,pessoas:pes,pessoasIds:ids,area:String(f.get('area')||'').trim(),ponto:String(f.get('ponto')||'')||null,nota:String(f.get('nota')||'').trim()}},{foto:App.vistas.fPosto});toast('Posto salvo')};
  on('#ckTurno','onchange',e=>{App.chkTurno=e.target.value;render()});
  $$('[data-feito]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.feito),tn=App.chkTurno||turnoAgora(),h=chkDia(tn);Store.commit({k:'feito',it:{id:c.id+'|'+(c.frequencia==='semana'?semanaDe(h):h)+'|'+(c.frequencia==='turno'?tn:''),checklist:c.id,dia:h,turno:tn,por:user()||'',porId:vacPessoa.eu().id,em:new Date().toISOString()}})});
  $$('[data-desf]').forEach(b=>b.onclick=()=>{if(confirm('Desfazer a marcação deste checklist?'))Store.commit({k:'desfeito',alvo:b.dataset.desf})});
- const fc=$('#fChk');if(fc){fc.onsubmit=e=>{e.preventDefault();const f=new FormData(fc),id=String(f.get('id')||'')||uid('CK');Store.commit({k:'chk',it:{id,titulo:String(f.get('titulo')).trim(),ponto:String(f.get('ponto')||'')||null,posto:String(f.get('posto')||'')||null,frequencia:String(f.get('frequencia')||'turno'),ativo:true}});toast('Checklist salvo')};
-  $$('[data-chked]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.chked);if(!c)return;fc.id.value=c.id;fc.titulo.value=c.titulo;fc.ponto.value=c.ponto||'';fc.posto.value=c.posto||'';fc.frequencia.value=c.frequencia||'turno';$('#chkSalvar').textContent='Salvar alteração';$('#chkDesativar').hidden=false;fc.scrollIntoView({block:'center'});fc.titulo.focus()});
-  on('#chkDesativar','onclick',()=>{const id=fc.id.value;if(id&amp;&amp;confirm('Desativar este checklist? O histórico continua guardado.'))Store.commit({k:'chk',it:{id,ativo:false}})});on('#chkLimpar','onclick',()=>{fc.id.value='';$('#chkSalvar').textContent='Adicionar checklist';$('#chkDesativar').hidden=true})}
+ const fc=$('#fChk');if(fc){fc.onsubmit=e=>{e.preventDefault();const f=new FormData(fc),id=String(f.get('id')||'')||uid('CK');Store.commit({k:'chk',it:{id,titulo:String(f.get('titulo')).trim(),ponto:String(f.get('ponto')||'')||null,posto:String(f.get('posto')||'')||null,frequencia:String(f.get('frequencia')||'turno'),ativo:true}},{foto:App.vistas.fChk});toast('Checklist salvo')};
+  $$('[data-chked]').forEach(b=>b.onclick=()=>{const c=Store.data.checklists.find(x=>x.id===b.dataset.chked);if(!c)return;App.vistas.fChk=velhaFoto();fc.id.value=c.id;fc.titulo.value=c.titulo;fc.ponto.value=c.ponto||'';fc.posto.value=c.posto||'';fc.frequencia.value=c.frequencia||'turno';$('#chkSalvar').textContent='Salvar alteração';$('#chkDesativar').hidden=false;fc.scrollIntoView({block:'center'});fc.titulo.focus()});
+  on('#chkDesativar','onclick',()=>{const id=fc.id.value;if(id&amp;&amp;confirm('Desativar este checklist? O histórico continua guardado.'))Store.commit({k:'chk',it:{id,ativo:false}},{foto:App.vistas.fChk})});on('#chkLimpar','onclick',()=>{App.vistas.fChk=null;fc.id.value='';$('#chkSalvar').textContent='Adicionar checklist';$('#chkDesativar').hidden=true})}
  /* configuração */
  on('#cfEdit','onclick',()=>{App.edit=!App.edit;App.desenho=null;if(App.edit)App.cfFotos=false;render()});on('#cfFotos','onclick',()=>{App.cfFotos=!App.cfFotos;App.fotoAlvo=null;if(App.cfFotos){App.edit=false;if(!Fotos.r)lerFotos()}render()});on('#cfArea','onchange',e=>{App.areaSel=e.target.value;render()});
  const areaAtual=()=>areas().find(x=>x.id===App.areaSel)||areas()[0];
@@ -49381,13 +49443,14 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
   const d=App.desenho;if(d.pts.length<3)return toast('Marque pelo menos 3 cantos',1);
   /* no ponto vai só o contorno: a operação não toca nos equipamentos vinculados */
   App.desenho=null;const it={id:d.id,pol:d.pts.map(q=>q.join(',')).join(' ')};
-  if(d.alvo!=='ponto'){Store.commit({k:'area',it});return toast('Contorno salvo')}
+  if(d.alvo!=='ponto'){Store.commit({k:'area',it},{foto:d.foto});return toast('Contorno salvo')}
   if(!P(d.id)){toast(`Ponto ${numInativo(d.id)} desativado: o contorno não foi gravado.`,1);return render()}
-  const op={k:'ponto',it};Store.commit(op);avisarGravacao('Contorno salvo.',[op.qid]);
+  const op={k:'ponto',it};Store.commit(op,{foto:d.foto});avisarGravacao('Contorno salvo.',[op.qid]);
  });
  on('#cfAreaNova','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');const n=(prompt('Nome da nova área:')||'').trim();if(!n)return;const a={id:uid('ar'),nome:n.slice(0,60),pts:[],pol:''};Store.commit({k:'area',it:a},{silencio:true});iniciarContorno(a,false);toast('Marque os cantos da área na planta')});
  if(App.tab==='config'&amp;&amp;App.desenho)ligarContorno(App.desenho);
- const fa=$('#fArea');if(fa){fa.onsubmit=e=>{e.preventDefault();if(!fmPode('configurar'))return fmSemPerm('configurar');const a=areas().find(x=>x.id===App.areaSel)||areas()[0];Store.commit({k:'area',it:{id:a.id,nome:String(new FormData(fa).get('nome')).trim(),pts:$$('input[name=pt]:checked',fa).map(i=>i.value)}});toast('Área salva')};
+ const fa=$('#fArea');if(fa){fa.onsubmit=e=>{e.preventDefault();if(!fmPode('configurar'))return fmSemPerm('configurar');const a=areas().find(x=>x.id===App.areaSel)||areas()[0];const F=App.vistas.fArea,C=$$('input[name=pt]',fa),v=F&amp;&amp;junta((F.N||F).D.areas,AREAS_PADRAO).find(x=>x.id===a.id);
+   Store.commit({k:'area',it:{id:a.id,nome:String(new FormData(fa).get('nome')).trim(),pts:v&amp;&amp;C.every(i=>i.checked===i.defaultChecked)?v.pts||[]:C.filter(i=>i.checked).map(i=>i.value)}},{foto:F});toast('Área salva')};
   on('#cfAreaDes','onclick',()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');const a=areas().find(x=>x.id===App.areaSel)||areas()[0];if(confirm(`Desativar a área "${a.nome}"? Ela some da planta; nada é apagado.`)){App.areaSel=null;Store.commit({k:'area',it:{id:a.id,ativo:false}})}})}
  /* 1.4.1 · pedido do responsável (22/11/2026): os pontos se editam todos e gravam de uma vez em "Salvar alterações". O que é digitado fica
     num rascunho (App.ptRasc) até gravar ou descartar, mesmo que a tela seja redesenhada (sincronização, outra gravação, troca de aba). */
@@ -75670,8 +75733,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "50c626b3149ad256c08fa15db1b955c11ee4c33ce754ddfebeba7da69fe30309",
-      "bytes": 1832441
+      "sha256": "5ca98ac99b989f1e959c1b22660dbc77b248ba03943c2359780d8ca451c669bd",
+      "bytes": 1844571
     },
     {
       "id": "projetos",
@@ -75691,7 +75754,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "46dd2c9b7c5bb57af0c14725a74e0820760f3a64b77fc5bc12347f547581b120",
+  "enginesSha256": "f3b17fcaaab83219b5fbf50502a3344369c41073d93606a721d9a6ea08638c20",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
