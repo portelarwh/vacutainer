@@ -34034,6 +34034,8 @@ async function limpaPasta(viu,esvazia){
     };
     /* a base inteira vai para uma cópia antes; e é conferida de novo depois dela, que pode demorar */
     await confere();let copia;try{copia=await fsBackupCopy('limpar')}catch(e){throw limpaErro('Nada foi limpo. Não consegui guardar a cópia de antes da limpeza: '+(e.message||e)+'.')}await confere();
+    /* a pasta pode gravar a cópia com 0 byte ou pela metade sem dar erro: relê e compara com a base */
+    {const le=async(d,n)=>(await(await d.getFileHandle(n)).getFile()).text();let igual=false,m='ela ficou incompleta';try{igual=await le(await fsSub(PAGE.backupDir,false),copia.split('/').pop())===await le(FS.base,BASE_FILE)}catch(e){m=e.message||e}if(!igual)throw limpaErro('Nada foi limpo. A cópia de antes da limpeza não confere com a base: '+m+'. Confira o espaço e a pasta de backup e tente de novo.')}
     const antes=JSON.stringify(snapshotData());
     try{esvazia();FS.marca=uid().replace(/\W/g,'');await fsWriteBase(snapshotData());
       const h=await fsReadHead(await FS.base.getFileHandle(BASE_FILE));
@@ -71819,8 +71821,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "f455b6afbbc189f9d8db958d726618f87ea5564a22b14b9d59205447c6545314",
-      "bytes": 1854810
+      "sha256": "47f27e8c6bdcf84203378e8bcc188ec38588057e97145b2d13e39265df22f2f5",
+      "bytes": 1855327
     },
     {
       "id": "paradas",
@@ -71868,7 +71870,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "37a6f499f9466cf4fcea2b9721f573dbf9ca96fee246303f64d8e26656dd090f",
+  "enginesSha256": "e38f14430de12e4af3db06cc3ce5cc1a9069f2c73787213db6af84f4d39d3c5d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

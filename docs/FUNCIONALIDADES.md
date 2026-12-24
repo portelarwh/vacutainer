@@ -217,7 +217,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
   - outra estação gravou depois que a janela abriu: mostra o que mudou e pede LIMPAR de novo;
   - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
   - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
-- **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, nada é limpo. A pasta é conferida de novo depois da cópia.
+- **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia.
 - Backup do dia e configurações mantidas: como antes.
 - **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
 - **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
