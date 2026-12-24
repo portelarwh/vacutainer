@@ -279,6 +279,11 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Não mudou:** link direto, Voltar e Avançar, e o acompanhamento normal.
 - **Limite:** no caso da Linha 360°, o destaque só se acerta no clique. Testes `casca-segue-portal` e `casca-aba-abertura`.
 
+## LINK-NA-PARTIDA · O link pedido enquanto a casca posiciona o módulo não se perde · plataforma 3.2.222 (24/12/2026)
+
+- **O que era:** o endereço do módulo muda na hora, mas o aviso ao módulo chega milissegundos depois. Se a casca o posicionava nesse meio, a Administração trocava o endereço por `#cadastros` e a ficha pedida não abria. Já existia na 3.2.218.
+- **Como ficou:** o endereço que o módulo ainda não tinha lido volta antes da leitura (`irAgora`, comum/interface). O endereço que a própria casca pôs não conta. Teste `casca-link-na-partida`.
+
 ## NAV-SETA · As setas do dia ficam no mesmo ponto · plataforma 3.2.220, Produção 3.1.30 (24/12/2026)
 
 - **O que era:** no Lançamento, a seta "Dia anterior" mudava de lugar entre o dia com dados e o vazio, e a "Próximo dia" também com o dia da semana. O segundo clique no mesmo ponto caía na data e o dia não mudava.
