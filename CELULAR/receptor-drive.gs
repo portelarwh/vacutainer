@@ -1408,9 +1408,11 @@ function avFilaSegura(c, monta) {
 function avChkFila(c, antes, doc, gente, porId, reenvio, de) {
   avFilaSegura(c, function () {
     const recente = function (em) { return String(em).slice(0, 10) >= chkAntes(c.agora, 1); }, id = 'chk|' + doc.id + '|', dados = { id: doc.id, nome: avNome(doc.nome) };
+    // a conclusão que não chegou à fila só é reposta na primeira hora, como tudo o que espera na fila: religar ou ampliar a lista não avisa um fato antigo
+    const nova = function (x) { return !!x && Date.parse(c.agora) - Date.parse(x.recebidoEm) <= AV_VALE_MIN * 6e4; };
     const novas = CHK_ABERTO.indexOf(doc.status) < 0 || (!antes && !recente(doc.recebidoEm)) ? [] : doc.pessoas.filter(function (p) { return !antes || antes.pessoas.indexOf(p) < 0 || (de && recente(de.recebidoEm) && (de.novas || []).indexOf(p) >= 0); });
     const espera = doc.status === 'aguardando-conferencia', fechou = doc.status === 'concluido' || doc.status === 'encerrado-falta';
-    const mudou = !!antes && (reenvio ? recente(espera ? doc.preenchidaEm : doc.concluidaEm) : antes.status !== doc.status);
+    const mudou = !!antes && (reenvio ? nova(doc.passos.filter(function (x) { return x.acao === 'concluir' && x.status === doc.status; }).pop()) : antes.status !== doc.status);
     const e = novas.length ? avLigado(c, 'chkEnviado') : null, f = mudou && (fechou || espera) ? avLigado(c, 'chkConcluido') : null;
     if (!e && !(f && f.para.length)) return [];
     const L = gente || avGente(c), vez = espera ? avVezConferir(doc) : 0;

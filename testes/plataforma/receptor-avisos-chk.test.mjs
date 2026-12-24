@@ -108,7 +108,8 @@ test('turno fechado: só na passagem para fechado, sem o autor; gravação, reen
 });
 
 // o mesmo roteiro com avisos ligados, desligados e com falhas: a resposta do checklist é sempre a mesma
-const roteiro = R => { n = 1000; const o = [R.pede('chkEnviar', { documento: documento() })]; o.push(R.resp('P1', PERG), ...R.confere('P2'), R.edita('L1', { pessoas: ['P1', 'P4'] }), R.conclui('P1'), R.conclui('P2'), R.post(turno('T1')), R.pede('chkLista', { dias: 7 }), R.pede('chkLer', { id: ID })); return o; };
+const roteiro = R => { n = 1000; const o = [R.pede('chkEnviar', { documento: documento() })]; o.push(R.resp('P1', PERG), ...R.confere('P2'), R.edita('L1', { pessoas: ['P1', 'P4'] }), R.conclui('P1'), R.conclui('P2'), R.post(turno('T1')), R.pede('chkLista', { dias: 7 }), R.pede('chkLer', { id: ID }));
+  /* única diferença combinada: com a chave dos avisos, o passo da edição diz quem ela incluiu */ for (const p of o.at(-1).doc ? o.at(-1).doc.passos : []) delete p.novas; return o; };
 test('o aviso nunca muda a resposta: push, Drive, propriedades, trava e arquivos com falha', () => {
   const certa = roteiro(novo({ avisos: false, enviado: false })); assert.ok(certa.filter(r => r.ok).length >= 8);
   const F = { nenhuma() {}, push(R) { R.sim.envia = () => { throw new Error('fora'); }; }, recusado(R) { R.sim.envia = m => Object.fromEntries(m.map(x => [x.k, { status: 500 }])); }, gravar(R) { R.sim.falha = (op, nome) => { if (/envios/.test(nome)) throw new Error('Drive fora'); }; },
@@ -211,4 +212,10 @@ test('prazo e conclusão no mesmo instante: o documento é relido com a trava; c
 });
 test('sem a chave dos avisos, a edição grava o mesmo passo da v7: nada de "novas"', () => {
   for (const avisos of [false, true]) { const R = novo({ avisos, doc: { pessoas: ['P1'] } }); certo(R.edita('L1', { pessoas: ['P1', 'P3'] })); assert.deepEqual(R.doc().passos.at(-1).novas, avisos ? ['P3'] : undefined); assert.equal('novas' in certo(R.pede('chkLer', { id: ID })).doc.passos.at(-1), avisos); }
+});
+test('concluído ou pedido de conferência com mais de 1 h não é avisado por quem tenta concluir de novo, nem depois de religar ou ampliar a lista', () => {
+  for (const [min, sai] of [[59, 3], [61, 0], [20 * 60, 0]]) { const R = novo(); cheio(R); R.limpa(); R.ctx.pararAvisos(); certo(R.conclui('P1')); R.P.AVISO_SITE ||= 'https://exemplo.invalid/linha/'; R.ctx.prepararAvisos(); R.sim.agora += min * MIN; assert.equal(R.conclui('L2').erro, 'ja-concluido'); R.roda(); assert.equal(R.env().length, sai, 'religado depois de ' + min + ' min'); }
+  const A = novo({ ev: { ...EV, chkConcluido: { para: ['L1'] } } }); cheio(A); A.limpa(); certo(A.conclui('P1')); assert.equal(A.env().length, 1); A.sim.agora += 2 * H; certo(A.pede('avisoConfig', undefined, 'L1', { av: { config: { rev: 2, geradoEm: iso(A.sim.agora), fuso: 'America/Sao_Paulo', jornadas: [], ev: EV } } })); A.conclui('L2'); A.roda(); assert.equal(A.env().length, 1, 'lista ampliada depois');
+  const E = novo({ doc: { pessoas: ['P1'] } }); E.resp('P1', PERG); E.limpa(); semFila(E, () => certo(E.conclui('P1'))); assert.equal(E.doc().status, 'aguardando-conferencia'); E.sim.agora += 61 * MIN; certo(E.conclui('P1')); assert.deepEqual(E.chaves(), []);
+  const B = novo({ doc: { pessoas: ['P1'] } }); B.resp('P1', PERG); B.limpa(); semFila(B, () => certo(B.conclui('P1'))); B.sim.agora += 50 * MIN; certo(B.conclui('P1')); assert.deepEqual(B.chaves(), K('conferir', ['L1', 'L2', 'S1']));
 });
