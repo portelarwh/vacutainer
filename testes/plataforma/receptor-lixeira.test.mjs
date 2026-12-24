@@ -100,7 +100,10 @@ test('pasta do PASTA_ID na lixeira: erro de configuração em toda ação, sem g
     const antes = foto(R.raiz), g = R.sim.gravacoes.length; R.raiz.setTrashed(true);
     const pedidos = { backup: () => R.g({ nome: 'a.json', conteudo: '{}' }), item: () => R.item('a1', '2026-12-23T11:00:00Z'), itemNovo: () => R.item('a2', '2026-12-23T11:00:00Z'), apagar: () => R.apaga('a1'), pdf: () => R.g({ nome: 'a.pdf', sub: SUB, b64: true, conteudo: b64('um') }), ler: () => R.ler('indice.json', EQ, le), listar: () => R.lista(EQ, le),
       modelos: () => R.g({ nome: 'modelos.json', sub: 'Gestao', conteudo: JSON.stringify(assinar({ a: 'linha-modelos', v: 1, rev: 1, geradoEm: iso(T0) }, 'chave-ficticia-de-teste')) }) };
-    for (const a of ['chkEnviar', 'chkLista', 'chkLer', 'chkResponder', 'chkGrupo', 'chkResolver', 'chkConferir', 'chkConcluir', 'chkEditar', 'chkFoto', 'chkModelos', 'chkCadastro']) pedidos[a] = () => R.chk(a, { id: ID, rev: 1 });
+    const e = x => ({ id: ID, evento: { id: 'ev-c' + ++n, em: iso(T0), seq: n, ...x } });
+    const chks = { chkEnviar: { documento: documento({ id: 'chk-2' }) }, chkLista: {}, chkLer: { id: ID, rev: 0 }, chkResponder: { id: ID, eventos: [e({ item: 'MET-01', v: 'ok' }).evento] }, chkGrupo: e({ grupo: 'g1' }), chkResolver: e({ item: 'MET-01', v: 'ok', obs: 'visto', vistos: [] }), chkConferir: e({ deId: 'P1', itens: ['MET-01'], vistos: [] }), chkConcluir: e({ linhaToda: false }), chkEditar: e({ base: 1, nome: 'Outro nome' }),
+      chkFoto: { id: ID, fotoId: 'f2', b64: jpg }, chkModelos: { ler: true }, chkCadastro: { cadastro: { rev: 4, geradoEm: iso(T0 + 1000), gente: [{ id: 'L1', t: '3', p: 'LID', enviar: true }] } } };
+    assert.equal(Object.keys(chks).length, 12); for (const [a, p] of Object.entries(chks)) pedidos[a] = () => R.chk(a, p); pedidos.lerFoto = () => R.chk('chkFoto', { id: ID, fotoId: 'f1', ler: true });
     for (const [k, f] of Object.entries(pedidos)) { const r = f(); assert.equal(r.ok, false, k); assert.equal(r.erro, 'config', k + ' ' + JSON.stringify(r)); }
     assert.equal(R.g({ nome: 'a.json', conteudo: '{}', token: 'errado' }).erro, 'token', 'token errado não fica sabendo da pasta'); assert.equal(R.get().ok, true);
     assert.equal(foto(R.raiz), antes); assert.equal(R.sim.gravacoes.length, g); R.raiz.setTrashed(false); certo(R.item('a1', '2026-12-23T11:00:00Z')); certo(R.responde('MET-01'));
@@ -117,4 +120,10 @@ test('enviar checklist: a pergunta da lixeira não cresce com os checklists que 
   // o arquivo que falta no índice continua sendo achado, e o apagado continua fora
   const R = novo(false).abre(), t = R.pasta(TURNO), d = R.json(`${TURNO}/${ID}.json`); t.createFile('chk-solto.json', JSON.stringify({ ...d, id: 'chk-solto', turno: '2' })); t.createFile('chk-lixo.json', JSON.stringify({ ...d, id: 'chk-lixo', turno: '1' })).setTrashed(true);
   certo(R.chk('chkEnviar', { documento: documento({ id: 'chk-3', turno: '1' }) })); assert.deepEqual(Object.keys(R.json(TURNO + '/indice.json').itens).sort(), [ID, 'chk-3', 'chk-solto'].sort());
+});
+
+test('chkLer sem mudança sai do cache com 0 chamadas ao Drive; com mudança, vai ao Drive e confere a pasta', () => {
+  const R = novo(false).abre(); certo(R.chk('chkLer', { id: ID, rev: 0 })); R.sim.drive = {}; const r = certo(R.chk('chkLer', { id: ID, rev: 1 }));
+  assert.equal(r.semMudanca, true); assert.deepEqual(R.sim.drive, {}, 'nem abrir a pasta'); certo(R.responde('MET-01')); R.sim.drive = {}; assert.equal(certo(R.chk('chkLer', { id: ID, rev: 1 })).rev, 2);
+  assert.equal(R.sim.drive.getFolderById, 1); assert.equal(R.sim.drive.isTrashed, 4, 'pasta principal, Checklist, turno e o arquivo'); R.raiz.setTrashed(true); assert.equal(R.chk('chkLer', { id: ID, rev: 1 }).erro, 'config');
 });

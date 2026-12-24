@@ -37,7 +37,7 @@ function receptor(props, op = {}) {
   const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
   const raiz = drive({ hora: sim.agora == null ? null : () => sim.agora, vivoAntes: () => sim.vivoAntes, lixeira: nome => { if (sim.falhaLixeira) sim.falhaLixeira(nome); }, conta: o => { sim.drive[o] = (sim.drive[o] || 0) + 1; }, antes: (o, nome) => { if (sim.falha) sim.falha(o, nome); sim.gravacoes.push({ op: o, nome, comTrava: presa }); } });
   const ctx = {
-    DriveApp: { getFolderById: () => raiz },
+    DriveApp: { getFolderById: () => { sim.drive.getFolderById = (sim.drive.getFolderById || 0) + 1; return raiz; } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => { sim.uso.propriedade++; return props[k] ?? null; }, getProperties: () => { sim.uso.propriedades++; return { ...props }; } }) },
     LockService: { getScriptLock: () => ({ waitLock() { sim.uso.trava++; if (sim.travaOcupada) throw new Error('Lock timeout: another process was holding the lock for too long.'); presa = true; }, releaseLock() { presa = false; } }) },
     CacheService: { getScriptCache: () => ({ get: k => { cacheAntes('get', k); return sim.cache.get(k) ?? null; }, put: (k, v) => { cacheAntes('put', k); sim.cache.set(k, String(v)); }, remove: k => { cacheAntes('remove', k); sim.cache.delete(k); } }) },

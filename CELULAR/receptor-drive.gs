@@ -49,7 +49,7 @@
  *    modelos-turno.json; gravar ou apagar esses arquivos pelo POST comum é recusado com erro "reservado";
  *  - as outras ações respondem como na versão 6; o GET anuncia chk: true.
  *  - o que está na lixeira do Drive (arquivo ou pasta) não é lido, listado nem gravado, em nenhuma ação; se a própria
- *    pasta do PASTA_ID estiver na lixeira, toda ação que lê ou grava responde "config".
+ *    pasta do PASTA_ID estiver na lixeira, toda ação que lê ou grava no Drive responde "config".
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
@@ -364,8 +364,10 @@ function chk(d, pastaId, trava, grava, le) {
   Object.keys(CHK_EVENTO).forEach(function (a) { acoes[a] = chkUmEvento; });
   if (!Object.prototype.hasOwnProperty.call(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
   if (!chkObj(d.chk)) return fim(chkNao('invalido', { campo: 'chk' }));
+  let r = null;                         // a pasta só é aberta (e conferida) quando a ação vai ao Drive: "sem mudança" sai do cache com 0 chamadas
+  const raiz = function () { return r || (r = raizDrive(pastaId)); };
   try {
-    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: raizDrive(pastaId), trava: trava, regras: contratoTurno() }));
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, raiz: raiz, trava: trava, regras: contratoTurno() }));
   } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
     if (err && err.config) return fim(chkNao('config'));
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
@@ -391,7 +393,7 @@ function chkCache(op, k, v) {
 
 // Checklist/turno (turno = true) ou Checklist; null se não existe e não é para criar
 function chkPasta(c, turno, criar) {
-  let p = c.raiz;
+  let p = c.raiz();
   for (const nome of turno ? [CHK_PASTA, CHK_TURNO] : [CHK_PASTA]) {
     const it = vivos(p.getFoldersByName(nome));
     if (it.hasNext()) p = it.next(); else if (criar) p = p.createFolder(nome); else return null;
