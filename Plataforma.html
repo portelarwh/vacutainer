@@ -6830,6 +6830,8 @@ const NOVIDADES=[
   ['correção','Linha 2.52.1, celular: dois toques rápidos no mesmo lugar não atingem mais o botão que entrou debaixo do dedo. Antes, remover uma parada ou uma peça podia levar a seguinte junto.'],
   ['correção','Linha 2.52.1, celular: um toque a mais em Retomar, Só salvar ou no botão de novo atendimento não escolhe mais nada na tela que abre.'],
   ['novo','Linha 2.52.1, celular: Remover parada, na Operação, e Remover peça, na Manutenção, mostram Desfazer.'],
+  ['correção','Linha 2.52.1, celular: no Cadastro, um toque num ponto do mapa sempre abre a lista do ponto. Às vezes abria direto a ficha de um equipamento.'],
+  ['correção','Linha 2.52.1, celular: ao editar um modelo de formulário, dois toques em Remover não tiram mais duas tarefas. Vale também para Desfazer no Rascunho.'],
   ['correção','Linha 2.52.1, celular: no checklist, Incluir não oferece uma pergunta que já está nele com outro código.']]},
  {v:'3.2.220',d:'2026-12-24',itens:[
   ['correção','Produção › Lançamento: as setas do dia ficam no mesmo lugar. Clicar várias vezes no mesmo ponto anda um dia por clique.'],
@@ -68536,15 +68538,17 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(pt)return pino(pt);const x=(cx-r.left)/r.width*100,y=(cy-r.top)/r.height*100;let po=null;
    for(const p of POL)if((p===marc||CADMAPA.visivel(niv(p),S.k,ZMAX))&amp;&amp;CADMAPA.dentro(x,y,p.pol))po=p;if(po)enquadra(po)};
   C.addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b&amp;&amp;e.detail===0)pino(porId.get(b.dataset.pt))});   /* teclado (Enter); o toque passa pelo V */
-  V.onpointerdown=e=>{T.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()});try{V.setPointerCapture(e.pointerId)}catch(x){}
+  V.onpointerdown=e=>{solto=null;clearTimeout(tS);T.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()});try{V.setPointerCapture(e.pointerId)}catch(x){}
    if(T.size===1)g={multi:false,moved:false,tx:S.tx,ty:S.ty};
    else if(T.size===2&amp;&amp;g){const[a,b]=[...T.values()],r=V.getBoundingClientRect();g.multi=true;g.d0=Math.hypot(a.x-b.x,a.y-b.y)||1;g.k0=S.k;g.wx=((a.x+b.x)/2-r.left-S.tx)/S.k;g.wy=((a.y+b.y)/2-r.top-S.ty)/S.k}};
   V.onpointermove=e=>{const q=T.get(e.pointerId);if(!q||!g)return;q.x=e.clientX;q.y=e.clientY;
    if(T.size>=2&amp;&amp;g.d0){const[a,b]=[...T.values()],r=V.getBoundingClientRect(),dd=Math.hypot(a.x-b.x,a.y-b.y)||1,k=Math.max(1,Math.min(ZMAX,g.k0*dd/g.d0));S.k=k;S.tx=(a.x+b.x)/2-r.left-g.wx*k;S.ty=(a.y+b.y)/2-r.top-g.wy*k;g.moved=true;aplica();return}
    if(T.size===1&amp;&amp;!g.multi){const dx=q.x-q.x0,dy=q.y-q.y0;if(g.moved||Math.hypot(dx,dy)>8){g.moved=true;S.tx=g.tx+dx;S.ty=g.ty+dy;aplica()}}};
   const solta=e=>{const q=T.get(e.pointerId);if(!q)return;T.delete(e.pointerId);
-   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800)toque(e.clientX,e.clientY);
+   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800){const x=e.clientX,y=e.clientY;solto=()=>{solto=null;clearTimeout(tS);toque(x,y)};if(Date.now()-q.t>400)tS=setTimeout(()=>solto&amp;&amp;solto(),300)}
    if(T.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
+  /* a folha abre no clique, não ao levantar o dedo: aberta antes, o clique do mesmo toque caía num equipamento dela. Quem segura o dedo pode não gerar clique: abre 300 ms depois */
+  let solto=null,tS=0;V.addEventListener('click',e=>{if(e.detail&amp;&amp;solto)solto()});
   V.onpointerup=solta;V.onpointercancel=solta;
   const remede=()=>{const c=centro(),k=S.k;medir();foca(c.x,c.y,k)};MV.rs=remede;addEventListener('resize',remede);   /* girar a tela mantém o centro e o zoom */
   MV.vista=()=>{const c=centro();return{k:S.k,x:c.x,y:c.y}};
@@ -70170,13 +70174,13 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
      estava ali saiu do lugar, ou se o primeiro tirou ou acrescentou item (TIRA). O mesmo botão (seta, mais e menos) vale toque a toque, e o vizinho que já estava ao lado também. Só dedo: mouse, teclado e
      clique do código ficam fora, e campo de escrever sempre vale. A pessoa que rola a tela e toca na pergunta seguinte também vale: quem rola arrasta o dedo, e aí o navegador
      avisa pointercancel (ult.r). A rolagem do próprio app não tem dedo, demore quanto demorar no celular lento. ult.v = hora do último toque segurado */
-  TIRA:'[data-delp],[data-pdel],#pAdd,[data-rat],[data-rx],[data-tirafoto],'+['tirar','volta','tirarAv','edTira','edVolta','edNaoInclui','tiraFoto','avulsa'].map(a=>'[data-a='+a+']').join(),ult:{k:'',t:0,v:0},
+  TIRA:'[data-delp],[data-pdel],[data-ptdel],[data-tdel],[data-rdes],#pAdd,[data-rat],[data-rx],[data-tirafoto],'+['tirar','volta','tirarAv','edTira','edVolta','edNaoInclui','tiraFoto','avulsa'].map(a=>'[data-a='+a+']').join(),ult:{k:'',t:0,v:0},
   vizinho(e){if(!e.isTrusted||!e.detail||e.pointerType==='mouse'||!e.target.closest)return false;
    const dono=x=>{const c=x&amp;&amp;x.closest('button,a,summary,label,input,select,textarea');return c&amp;&amp;c.matches('label')&amp;&amp;c.control||c},b=dono(e.target),nome=x=>x?this.qualLiga(x):'',k=nome(b),u=this.ult,dx=e.screenX-u.x,dy=e.screenY-u.y,
     era=()=>nome(dono(document.elementFromPoint(e.clientX-dx,e.clientY-dy)))===u.k,rolou=()=>!!u.r&amp;&amp;scrollY!==u.sy;
    if(b&amp;&amp;e.timeStamp-u.t<400&amp;&amp;Math.hypot(dx,dy)<30&amp;&amp;!b.matches('select,textarea,input:not([type=checkbox],[type=radio])')&amp;&amp;(u.tira||b!==u.b&amp;&amp;k!==u.k&amp;&amp;!era()&amp;&amp;!rolou())){u.t=u.v=e.timeStamp;return true}
    this.ult={k,b,v:u.v,tira:!!b&amp;&amp;b.matches(this.TIRA),t:e.timeStamp,x:e.screenX,y:e.screenY,sy:scrollY};return false},
-  duplo(e){if(e.type==='pointercancel'){if(e.pointerType==='touch')this.ult.r=true;return}if(this.vizinho(e)){e.preventDefault();e.stopImmediatePropagation();return}const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
+  duplo(e){if(e.type==='pointercancel'){if(e.pointerType!=='mouse')this.ult.r=true;return}if(this.vizinho(e)){e.preventDefault();e.stopImmediatePropagation();return}const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
    const k=this.qualLiga(b),u=this.ultLiga,igual=u.k===k&amp;&amp;(u.b===b||!u.b.isConnected)&amp;&amp;e.timeStamp-u.t<300;this.ultLiga={k,b,t:e.timeStamp};if(igual){e.preventDefault();e.stopImmediatePropagation()}},
   /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
      e roda quando o dedo sai, quando a página fica oculta, ou 30 s depois de encostar, porque o navegador pode nunca avisar que saiu */
@@ -73841,14 +73845,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "1bd4442226c3262a3757f790717f73397c46e8c16ecb5a60886ea11294f54798",
-      "bytes": 1847275
+      "sha256": "e276eb628cfe1eb12f250416c57e865e321307be2e8cc9e6749482fc69d12267",
+      "bytes": 1847610
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "601c52f0133c93ef489739a1b5683554143b204f390a44aadb2fbefc7c5ceffc",
+  "enginesSha256": "7a21789c31a33205e3b470ff779aae86c7ec3e89bb42f43f8342ab2e65cb584a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
