@@ -3462,7 +3462,7 @@ window.vacPagina = (() => {
       switch (id()) {
         case 'oee': return !!Store.S.dirty || !!Store.S.saving;
         case 'portal': return !!Store.pending || Store.emCurso > 0 || !!Cad.fila.length || !!Cad.gravando;
-        case 'perdas': return !!ST.pending || ST.gravando > 0;   /* também durante a gravação: recarregar no meio avisa */
+        case 'perdas': return !!ST.pending || ST.gravando > 0 || WF.Q.some(o => WF.semGuarda.has(o.qid));   /* também durante a gravação: recarregar no meio avisa; r6: fila que não coube no navegador também */
         case 'gel': return !!FS.pending.length || !!FS.busy;
         case 'projetos': return false;
         default: return !!Store.queue.length || !!Store.saving;
@@ -29627,6 +29627,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  daqui:op=>!!op.pasta&amp;&amp;op.pasta===WF.origem,
  /* r4 (juiz, P3): pendente desta pasta é só o que é dela; a sem pasta de origem espera "Vincular e gravar?" sem travar as outras */
  /* r5 (juiz, P3): presas = as que esperam "Vincular e gravar?" (e as que dependem delas) e as que não couberam em "não gravadas": reaplicar as pula */
+ dependentes(qid){const L=this.Q.concat(this.nao.map(x=>x.op)),s=new Set([qid]);for(let mud=true;mud;){mud=false;for(const o of L)if(!s.has(o.qid)&amp;&amp;(o.dep||[]).some(q=>s.has(q))){s.add(o.qid);mud=true}}return s.size-1},
  presas(){const e=new Set(this.semPasta().map(o=>o.qid));for(const o of this.Q)if((o.dep||[]).some(q=>e.has(q)))e.add(o.qid);for(const q of this.mem.keys())e.add(q);return e},
  pend(){const e=this.presas();return this.Q.some(op=>this.conhece(op)&amp;&amp;this.daqui(op)&amp;&amp;!e.has(op.qid))},
  /* r5: a que não coube tenta de novo guardar em "não gravadas" (sem F5); guardada, sai da fila */
@@ -29711,7 +29712,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  /* dentro da trava de edição, com a base da pasta já lida (e a cópia do dia feita): reaplica a fila sobre ela e grava numa escrita só.
     Volta false se a escrita falhou (a fila continua, a tela mostra a base lida com a fila aplicada) */
  async reaplicar(lida){await this.origemAgora();await this.retentaMem();await this.lerNao();this.vinculo();
-  const desc=new Set(((await IDB.get('descartadas'))||[]).map(d=>d.qid).filter(Boolean)),dd=[];
+  const desc=new Set(((await IDB.get('descartadas'))||[]).map(d=>d.qid).filter(Boolean));
   const id0=lida.data.createdAt||'',falhou=new Set(this.nao.map(x=>x.op.qid)),espera=new Set(this.semPasta().map(o=>o.qid)),feitas=[],ja=[],saiu=[],nao=[],lotes=[];
   B=fixBase(lida.data);ST.mod=lida.mod;wcLimpa();
   /* r3/r4 (juiz, P3): erro inesperado (ao aplicar ou ao conferir) não trava as seguintes: a operação vai para "não gravadas" (sem "Gravar o meu") e a
@@ -29721,25 +29722,27 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
     let r=null;try{r=await readRemote()}catch(x){}if(!r){ST.pending=this.pend();this.mostra();toast('1 alteração feita sem a pasta não foi gravada (erro inesperado): veja "Alterações não gravadas", no alto da página.',9000);return false}return this.reaplicar(r)};
   for(const op of this.Q){if(!this.conhece(op)||!this.daqui(op)||falhou.has(op.qid))continue;
    if((op.dep||[]).some(q=>espera.has(q))){espera.add(op.qid);continue}   /* r4: depende da que espera "Vincular e gravar?": espera junto, na fila */
-   if((op.dep||[]).some(q=>desc.has(q))){await this.descarte(op,'depende de uma alteração que foi descartada');desc.add(op.qid);dd.push(op);continue}   /* r5 (juiz, P3): o motivo certo, não "outra estação excluiu" */
    if((op.dep||[]).some(q=>falhou.has(q))){nao.push([op,'depende de outra alteração que não foi gravada']);falhou.add(op.qid);continue}
    if(op.baseId&amp;&amp;id0&amp;&amp;op.baseId!==id0){nao.push([op,'a base da pasta não é mais a mesma em que ela foi feita (recriada ou recolocada de outra cópia)']);falhou.add(op.qid);continue}
    let jf=false;try{jf=this.jaFeito(B,op)}catch(e){return isola(op,e)}
    if(jf){ja.push(op);continue}
    const n0=LISTAS.map(k=>B[k].length);
-   try{OPS[op.tipo](B,op.a)}catch(e){if(e===SAIU||e===NADA||e===OPS_IMP_SAIU){saiu.push([op,e===NADA]);continue}
+   try{OPS[op.tipo](B,op.a)}catch(e){
+    /* r6 (juiz, P2): dependente de uma descartada é aplicada como qualquer outra (o que ainda vale sem ela grava); só a que mexe num item que a
+       descartada criaria, e que por isso nunca existiu na pasta, vai para "não gravadas" com o motivo e Baixar. Nunca é descartada sozinha */
+    if(e===SAIU&amp;&amp;(op.dep||[]).some(q=>desc.has(q))){nao.push([op,'depende de uma alteração que foi descartada (o item dela nunca chegou à pasta)',true]);falhou.add(op.qid);continue}
+    if(e===SAIU||e===NADA||e===OPS_IMP_SAIU){saiu.push([op,e===NADA]);continue}
     const m=this.motivo(e);if(m){nao.push([op,m,!!e.vacMes]);falhou.add(op.qid);continue}
     return isola(op,e)}
    this.carimbo(op,n0,lotes);feitas.push(op)}
   const g=nao.length?await this.poeNao(nao.map(([op,motivo,sem])=>({op,motivo,em:nowISO(),...(sem?{sem:true}:{})}))):new Set();   /* primeiro em "não gravadas", depois sai da fila */
-  const tira=new Set([...ja,...dd,...saiu.map(x=>x[0])].map(o=>o.qid).concat(nao.map(x=>x[0].qid).filter(q=>g.has(q))));   /* r4 (juiz, P2-1): só sai o que "não gravadas" guardou */
+  const tira=new Set([...ja,...saiu.map(x=>x[0])].map(o=>o.qid).concat(nao.map(x=>x[0].qid).filter(q=>g.has(q))));   /* r4 (juiz, P2-1): só sai o que "não gravadas" guardou */
   let ok=true;if(feitas.length){await WAc.garante();B.exports=buildExports();try{await writeRemote();   /* r5 (juiz): todo caminho que grava o arquivo relê Iniciativas (sincronização e conexão passam por aqui) */ST.err='';for(const o of feitas)tira.add(o.qid)}catch(e){console.warn(e);ok=false;ST.err=String(e.message||e)}
    if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base',ok&amp;&amp;ST.mod?lotes[lotes.length-1]||null:null)}
   this.Q=this.Q.filter(o=>!tira.has(o.qid));await this.salvar();ST.pending=this.pend();await guardarLocal();
   const sumiram=saiu.filter(x=>!x[1]).map(x=>x[0].label);
   if(nao.length)toast((nao.length>1?nao.length+' alterações feitas sem a pasta não foram gravadas':'1 alteração feita sem a pasta não foi gravada')+': veja "Alterações não gravadas", no alto da página.',9000);
   else if(feitas.length&amp;&amp;ok)toast(feitas.length>1?feitas.length+' alterações feitas sem a pasta foram gravadas.':'A alteração feita sem a pasta foi gravada.');
-  if(dd.length)toast('Não gravado, porque depende de uma alteração que foi descartada: '+[...new Set(dd.map(o=>o.label))].join(', ')+'. Fica registrado neste navegador.',9000);
   if(sumiram.length)toast('Não gravado, porque o item já não está na base (outra estação excluiu): '+[...new Set(sumiram)].join(', ')+'.',9000);
   this.outras();
   this.mostra();return ok},
@@ -29758,7 +29761,8 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
   const x=r?this.nao.find(y=>y.op.qid===r.op.qid):null,op0=r?x&amp;&amp;x.op:this.Q.find(o=>o.qid===k.slice(1));if(!op0){this.mostra();return}
   if(a==='baixar')return this.baixar(op0,x?x.motivo:'');
   const txt=`"${op0.label}"${op0.det?' ('+op0.det+')':''}`;
-  if(a==='desc'){if(!confirm('Descartar '+txt+'? Ela não será gravada na pasta. Fica registrado neste navegador.'))return;
+  if(a==='desc'){const nd=this.dependentes(op0.qid);   /* r6 (juiz, P2): quantas dependem dela */
+   if(!confirm('Descartar '+txt+'? Ela não será gravada na pasta. Fica registrado neste navegador.'+(nd?'\n\n'+(nd>1?nd+' alterações dependem':'1 alteração depende')+' dela: o que ainda vale sem ela é gravado; o que não vale vai para "Alterações não gravadas", com o motivo e Baixar.':'')))return;
    await vacEditarBase('perdas',async()=>{await this.descarte(op0,x?x.motivo:'versão mais nova da página');/* registrada antes de sair da lista */if(x){await this.tiraNao([op0.qid]);if(x.mem){this.Q=this.Q.filter(o=>o.qid!==op0.qid);await this.salvar()}}else{this.Q=this.Q.filter(o=>o!==op0);await this.salvar()}ST.pending=this.pend()},()=>ST.pending);this.mostra();return}
   /* r3 (juiz, P2-1): entra na fila primeiro e só depois sai de "não gravadas"; fechar no meio não perde nada (carregar tira a cópia pelo qid) */
   if(a==='meu'&amp;&amp;x&amp;&amp;this.forcavel(x)){let guardou=true;await vacEditarBase('perdas',async()=>{op0.a.forca=true;op0.baseId='';op0._meu=nowISO();this.Q.push(op0);guardou=await this.salvar();
@@ -29766,12 +29770,13 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
    if(!guardou){toast('Este navegador não conseguiu guardar a alteração (sem espaço): ela continua em "Alterações não gravadas". Baixe o arquivo.',9000);this.mostra();return}
    this.mostra();if(ST.mode==='pasta')await syncNow(true);renderAll()}},
  mostra(){const m=$('main');if(!m)return;let el=$('#naoGrav');const Qx=this.Q.filter(o=>!this.conhece(o)||this.semGuarda.has(o.qid));
-  const sp=this._recusou===this.origem?this.semPasta():[],sv=sp.length;this._nv=this.nao.slice();
+  const sp0=this._recusou===this.origem?this.semPasta():[],ps=sp0.length?this.presas():new Set(),s0=new Set(sp0.map(o=>o.qid));
+  const sp=sp0.concat(this.Q.filter(o=>ps.has(o.qid)&amp;&amp;!s0.has(o.qid)&amp;&amp;!this.mem.has(o.qid))),sv=sp.length;this._nv=this.nao.slice();   /* r6: e as que dependem delas */
   if(!this.nao.length&amp;&amp;!Qx.length&amp;&amp;!sv){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='naoGrav';el.className='note e no-print';el.setAttribute('role','alert');m.prepend(el)}
   const bt=(k,a,t)=>`<button class="b sm" data-ng="${k}" data-nga="${a}">${t}</button>`,
    li=(op,motivo,acoes)=>`<li><b>${esc(op.label||op.tipo||'?')}</b>${op.det?': '+esc(op.det):''} <span class="small muted">· ${esc(op.u||'?')}${op.a&amp;&amp;op.a.em?' em '+fmtDT(op.a.em):''}</span><br><span class="small">${esc(motivo)}</span> ${acoes}</li>`;
-  const h=(sv?`<p style="margin:0 0 6px"><b>${sv>1?sv+' alterações aguardando':'1 alteração aguardando'}</b> </p><p style="margin:0 0 6px">${esc(WF_SEM_VINCULO)}</p><ul style="margin:0 0 6px">${sp.map(o=>li(o,'Sem pasta de origem: escolha a pasta de novo para vincular, baixe o arquivo ou descarte.',bt('q'+o.qid,'baixar','Baixar')+bt('q'+o.qid,'desc','Descartar'))).join('')}</ul>`:'')+(!this.nao.length&amp;&amp;!Qx.length?'':`<b>Alterações não gravadas na pasta</b> · nada foi gravado por cima de outra pessoa. Para cada uma: grave a sua versão, baixe o arquivo para conferir ou descarte.
+  const h=(sv?`<p style="margin:0 0 6px"><b>${sv>1?sv+' alterações aguardando':'1 alteração aguardando'}</b> </p><p style="margin:0 0 6px">${esc(WF_SEM_VINCULO)}</p><ul style="margin:0 0 6px">${sp.map(o=>li(o,s0.has(o.qid)?'Sem pasta de origem: escolha a pasta de novo para vincular, baixe o arquivo ou descarte.':'Depende de uma alteração sem pasta de origem: espera junto com ela.',bt('q'+o.qid,'baixar','Baixar')+bt('q'+o.qid,'desc','Descartar'))).join('')}</ul>`:'')+(!this.nao.length&amp;&amp;!Qx.length?'':`<b>Alterações não gravadas na pasta</b> · nada foi gravado por cima de outra pessoa. Para cada uma: grave a sua versão, baixe o arquivo para conferir ou descarte.
    <ul style="margin:6px 0;max-height:220px;overflow:auto">${this.nao.map((x,i)=>li(x.op,x.motivo+(x.mem?'. Não coube neste navegador (sem espaço): continua na fila só enquanto esta página estiver aberta; baixe o arquivo.':this.forcavel(x)?'.':'. Refaça pela tela se ainda valer.'),(this.forcavel(x)?bt('n'+i,'meu','Gravar o meu'):'')+bt('n'+i,'baixar','Baixar')+bt('n'+i,'desc','Descartar'))).join('')}${Qx.map(o=>li(o,this.conhece(o)?'Não coube neste navegador (sem espaço): se esta página fechar antes de a pasta responder, ela se perde. Baixe o arquivo.':'Feita numa versão mais nova da página: fica guardada até esta página ser atualizada.',bt('q'+o.qid,'baixar','Baixar')+(this.conhece(o)?'':bt('q'+o.qid,'desc','Descartar')))).join('')}</ul>`);
   if(el._h===h)return;el._h=h;el.innerHTML=h;el.querySelectorAll('[data-ng]').forEach(b=>b.onclick=()=>this.acao(b.dataset.ng,b.dataset.nga))}};
 if(WF.canal)WF.canal.onmessage=()=>{WF.lerNao().then(()=>WF.mostra()).catch(()=>{})};   /* r4 (juiz, P3): a lista da outra aba mudou */
@@ -30402,12 +30407,12 @@ const WAc={x:null,lendo:false,lidoEm:0,
     que se recupera, arquivo que aparece, outra pasta), com prazo. A gravação do Waste nunca falha nem espera mais que o prazo por causa dela;
     sem leitura no prazo, ou com falha, as ações abertas saem null */
  /* r5 (juiz, P3): dentro da mesma trava (gravar, sincronizar, conectar), um prazo único de 3 s para todas as releituras */
- async prazo(fn,ms=3000){const dono=!this.ate;if(dono)this.ate=performance.now()+ms;   /* relógio monotônico: a hora do computador pode mudar */
- try{return await fn()}finally{if(dono)this.ate=0}},
+ async prazo(fn,ms=3000){const dono=this.resta==null;if(dono)this.resta=ms;   /* r6 (juiz): o prazo conta só o tempo dentro de garante (base lenta não o consome) */
+ try{return await fn()}finally{if(dono)this.resta=null}},
  async garante(ms=3000){if(typeof vacFicha==='undefined')return;const m=vacFicha.marca?vacFicha.marca():0;this.pede=m;this.vale=false;this.g=(this.g||0)+1;let fim=false;
-  ms=this.ate?Math.max(0,this.ate-performance.now()):ms;
+  if(this.resta!=null)ms=Math.max(0,this.resta);const t0=performance.now();   /* relógio monotônico: a hora do computador pode mudar */
   /* r5: o prazo vale para tudo: esperar a leitura velha e ler de novo; sem tempo, null */
-  try{await Promise.race([this.ler(m).then(()=>{fim=true}),new Promise(r=>setTimeout(r,ms))])}catch(e){}if(this.pede===m){this.vale=fim;this.pede=null}},
+  try{await Promise.race([this.ler(m).then(()=>{fim=true}),new Promise(r=>setTimeout(r,ms))])}catch(e){}if(this.resta!=null)this.resta-=performance.now()-t0;if(this.pede===m){this.vale=fim;this.pede=null}},
  talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000)this.ler().then(()=>{if(this.x&amp;&amp;typeof renderAll==='function')try{renderAll()}catch(e){}})},
  brutas(){const x=this.x||(typeof vacFicha!=='undefined'&amp;&amp;vacFicha.dados?vacFicha.dados('inic'):null);return x&amp;&amp;x.d&amp;&amp;Array.isArray(x.d.acoes)?x.d.acoes:[]},
  ordemDe(a){const v=(a.vinculos||[]).find(v=>v&amp;&amp;v.tipo==='ordem'&amp;&amp;v.cod);if(v)return String(v.cod);const r=/^ordem\|(.+)$/.exec((a.origem||{}).ref||'');return r?r[1]:''},
@@ -72001,70 +72006,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.28",
-      "sha256": "c81d4890a7e4336c0024bd214bcf78747faa618779ed5c104c649ccaf0fdbd77",
-      "bytes": 2853180
+      "sha256": "bff67a03343bc593e4407ed3c75ce7aa61bf782ab77dea80b5b88e61e7bf766b",
+      "bytes": 2853269
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "e2d5493848c4413d094ba7ecd037e0a8844f2f25f3980c1fc8c8917a44c8933b",
-      "bytes": 1255616
+      "sha256": "d135678454368cc8d02447f9d17e9ca9a05120f9143c6bb9904574a3bb613958",
+      "bytes": 1256719
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.10",
-      "sha256": "f246e06146e44e0be381ffd71d1c992ce066c8629fb4e65965ac49bcfd7c2e90",
-      "bytes": 1848996
+      "sha256": "48dfc2fbb8a89c960f647f78a954a06657659f3168267e8153c6d3600301c6d3",
+      "bytes": 1849085
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.10",
-      "sha256": "512fbee9cc12bc11669c374ebabc0e903fe952d6f7d131e0f7d6a78bde6e8315",
-      "bytes": 1076971
+      "sha256": "651924e22e5f5f5298334f2ceb53f5be4a6ef4f2dc864e7f3ceddacf7ded61da",
+      "bytes": 1077060
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.7",
-      "sha256": "4b5de7c1ad59a500ec360f9362ea296061c5f72cffde22c5e99afa671e74a1f1",
-      "bytes": 984689
+      "sha256": "7e1a31d2bf424c3ff7bacdf45c8274fa7be3ed5585fc63cc4bfcce3db4aaaf1c",
+      "bytes": 984778
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "31914fde9593534064c85630b901cfd8608678a5476ec5976e68c7d0852feda8",
-      "bytes": 944295
+      "sha256": "69df8ab951f4bf2f9b1f55b5d5d2848d46c5099cb3a6c6ce548d8610e70820c4",
+      "bytes": 944384
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.19.1",
-      "sha256": "680724e6af6aaf08ca65460769c354154f1272743d43bea04cc012cdee7bee62",
-      "bytes": 1694435
+      "sha256": "70ec781488d8d709ee6cccf85d2aeae969cafc72eafbc14771762addc344cb00",
+      "bytes": 1694524
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "7a0ea6df19bf0e8f5c9e5f624030c3a81d9644d93a38573648a021aef3a02b43",
-      "bytes": 785568
+      "sha256": "25bdf0d14e6f8b879a42713b65567f7dcc8210b57a393a944f6e5b497ebba960",
+      "bytes": 785657
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.32",
-      "sha256": "876b7209398c9dfd71c22fbbe289a4bf1a2e980d13dd2fa129f931845512078d",
-      "bytes": 1823970
+      "sha256": "991a181fb60e5c94ddeaf7bce940e559b1310b288cf1665b4bcf6ef5ad0b9338",
+      "bytes": 1824059
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "87cfb69f2c722bb3d8e0ecd6831422c6d21d0d6a3f4214f1eea18b76866ae5d2",
+  "enginesSha256": "20e636e197900235db490110ed4bb415f18fe86aa107e89f7836e35d8c20a085",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

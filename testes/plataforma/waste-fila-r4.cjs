@@ -1,4 +1,4 @@
-// WASTE-FILA r4/r5 (juiz, 24/12/2026): sem espaço para "não gravadas", nota de relatório com o texto visto, auditoria cortada, "Vincular e gravar?" que
+// WASTE-FILA r4/r5/r6 (juiz, 24/12/2026): sem espaço para "não gravadas", nota de relatório com o texto visto, auditoria cortada, "Vincular e gravar?" que
 // não trava as outras, erro na conferência e a outra aba que atualiza a lista sozinha. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = require('./waste-fila-aux.cjs');
@@ -46,6 +46,9 @@ const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = r
       await A.f.evaluate(() => syncNow(true));
       const d = await ler(), st = await A.f.evaluate(() => __st());
       assert.equal(d.config.notas.r4c.texto, 'cortada A'); assert.equal(d.audit.filter(l => l.d === 'r4c').length, 0, 'entrou de novo'); assert.equal(st.q, 0, JSON.stringify(st)); assert.equal(st.nao.length, 0, JSON.stringify(st));
+      // tira a linha "do futuro" (o relógio do teste é fixo): senão toda operação seguinte conta como de auditoria cortada
+      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.audit = d.audit.filter(l => l.a !== 'Auditoria cortada (teste)'); d.rev++; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
+      await A.f.evaluate(() => syncNow(true)); await B.f.evaluate(() => syncNow(true));
     });
     await caso('vincula / P3) Cancelar "Vincular e gravar?" não trava: a alteração da pasta atual grava; a retida tem Baixar e Descartar', async () => {
       await A.f.evaluate(async () => { WF.ab = ''; WF.origem = ''; WF.abrindo = null; localStorage.removeItem('perdas.origem'); __off(); await __com('945', 'retida'); });
@@ -100,14 +103,55 @@ const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = r
       const v = await A.f.evaluate(async () => { WAc._p = null; vacFicha.carregarUma = (...a) => new Promise(r => setTimeout(() => r(__cu(...a)), a[2] == null ? 1500 : 8000)); WAc.ler(); await WAc.garante(500); const v0 = WAc.vale; await new Promise(r => setTimeout(r, 2000)); vacFicha.carregarUma = __cu; return [v0, WAc.vale]; });
       assert.deepEqual(v, [false, false], 'a leitura de antes do garante marcou vale');
     });
-    await caso('dbg2 / P3) descartada a que outra depende: a dependente não grava e o aviso diz que dependia de uma descartada', async () => {
+    // r6 (juiz, P2): a dependente de uma descartada nunca é descartada sozinha. O dbg2 da r5 exigia o descarte (errado): a edição do comentário
+    // novo descartado vai para "não gravadas", com Baixar e o texto, porque o item nunca chegou à pasta
+    await caso('dbg2 / P2) descartado o comentário novo de que uma edição depende: a edição vai para "não gravadas" com o motivo e Baixar; a pergunta diz quantas dependem', async () => {
       await A.f.evaluate(async () => { await syncNow(true); WF.ab = ''; WF.origem = ''; WF.abrindo = null; WF._recusou = ''; localStorage.removeItem('perdas.origem'); __off(); await __com('956', 'pai'); await __ed(__id('pai'), { texto: 'filho' }); });
       await A.f.evaluate(async () => { window.confirm = m => !/Vincular e gravar/.test(m); __on(); await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); window.confirm = () => true; });
       assert.equal(await A.f.evaluate(() => WF.semPasta().length), 2);
-      const qid = await A.f.evaluate(() => WF.semPasta()[0].qid); await clica(A, 'q' + qid, 'desc'); await espera(() => A.f.evaluate(() => WF.semPasta().length === 1)); await avs(A);
+      const qid = await A.f.evaluate(() => WF.semPasta()[0].qid); await A.f.evaluate(() => { window.confirm = m => { window.__cm = m; return true; }; });
+      await clica(A, 'q' + qid, 'desc'); await espera(() => A.f.evaluate(() => WF.semPasta().length === 1)); await avs(A);
+      assert.match(await A.f.evaluate(() => __cm), /1 alteração depende dela/);
+      await A.f.evaluate(async () => { window.confirm = () => true; WF._recusou = ''; await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); });
+      await espera(() => A.f.evaluate(() => !WF.Q.length)); const av = await avs(A), d = await ler(), st = await A.f.evaluate(() => __st()), b = await banda(A);
+      assert.ok(!textos(d).includes('filho') && !textos(d).includes('pai'), JSON.stringify(textos(d).slice(-3))); assert.doesNotMatch(av, /outra estação excluiu/);
+      assert.equal(st.nao.length, 1, JSON.stringify(st)); assert.match(st.nao[0], /depende de uma alteração que foi descartada/); assert.ok(b.bt.includes('n0:baixar'), JSON.stringify(b));
+      await clica(A, 'n0', 'baixar'); const dl = await espera(() => A.f.evaluate(() => __dl.at(-1))); assert.equal(dl.o.a ? dl.o.a.v.texto : JSON.stringify(dl.o).includes('filho') && 'filho', 'filho');
+      await clica(A, 'n0', 'desc'); await espera(() => A.f.evaluate(() => !WF.nao.length));
+    });
+    await caso('descb / P2) descartada uma edição seguida de exclusão do mesmo comentário: a exclusão grava', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); await __com('957', 'alvo b'); WF.ab = ''; WF.origem = ''; WF.abrindo = null; WF._recusou = ''; localStorage.removeItem('perdas.origem'); __off(); const id = __id('alvo b'); await __ed(id, { texto: 'editado b' }); await __del(__id('editado b')); });
+      await A.f.evaluate(async () => { window.confirm = m => !/Vincular e gravar/.test(m); __on(); await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); window.confirm = () => true; });
+      const sp = await A.f.evaluate(() => WF.semPasta().map(o => o.qid + '|' + o.tipo + '|' + o.dep)); assert.equal(sp.length, 2, JSON.stringify(sp));
+      await clica(A, 'q' + sp[0].split('|')[0], 'desc'); await espera(() => A.f.evaluate(() => WF.semPasta().length === 1));
       await A.f.evaluate(async () => { WF._recusou = ''; await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); });
-      await espera(() => A.f.evaluate(() => !WF.Q.length)); const av = await avs(A), d = await ler();
-      assert.ok(!textos(d).includes('filho') && !textos(d).includes('pai'), JSON.stringify(textos(d).slice(-3))); assert.match(av, /depende de uma alteração que foi descartada/); assert.doesNotMatch(av, /outra estação excluiu/);
+      await espera(() => A.f.evaluate(() => !WF.Q.length)); const d = await ler();
+      assert.ok(!textos(d).includes('alvo b') && !textos(d).includes('editado b'), 'a exclusão sumiu: ' + JSON.stringify(textos(d).slice(-3))); assert.equal((await A.f.evaluate(() => __st())).nao.length, 0);
+    });
+    await caso('descc / P2) edição e exclusão em "não gravadas": descartar a edição e "Gravar o meu" na exclusão grava a exclusão', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); await __com('958', 'alvo c'); __off(); const id = __id('alvo c'); await __ed(id, { texto: 'de A' }); await __del(id); });
+      await B.f.evaluate(async () => { await syncNow(true); const x = B.comments.find(c => c.texto === 'alvo c'); await __ed(x.id, { texto: 'de B' }); });
+      await espera(async () => textos(await ler()).includes('de B'), 8000).catch(async () => { throw new Error('B não gravou: ' + JSON.stringify(await B.f.evaluate(() => __st()))); });
+      await A.f.evaluate(async () => { __on(); await syncNow(true); });
+      let st = await A.f.evaluate(() => __st()); assert.equal(st.nao.length, 2, JSON.stringify(st));
+      const ie = await A.f.evaluate(() => WF._nv.findIndex(x => x.op.tipo === 'comentario')); await A.f.evaluate(() => { window.confirm = m => { window.__cm = m; return true; }; });
+      await clica(A, 'n' + ie, 'desc'); await espera(() => A.f.evaluate(() => WF.nao.length === 1)); assert.match(await A.f.evaluate(() => __cm), /1 alteração depende dela/);
+      await A.f.evaluate(() => { window.confirm = () => true; }); assert.equal((await banda(A)).meu, 1, 'a exclusão ficou sem "Gravar o meu"');
+      await clica(A, 'n0', 'meu'); await espera(async () => !textos(await ler()).includes('de B'));
+      st = await A.f.evaluate(() => __st()); assert.equal(st.nao.length, 0, JSON.stringify(st)); assert.equal(st.q, 0, JSON.stringify(st));
+    });
+    await caso('lenta / P3) base lenta (3,5 s) não consome o prazo de Iniciativas: as ações abertas saem com número', async () => {
+      await A.f.evaluate(async () => { await syncNow(true); __off(); await __com('959', 'l1'); __on(); window.__rr = readRemote; readRemote = async (...a) => { await new Promise(r => setTimeout(r, 3500)); return __rr(...a); }; });
+      try { await A.f.evaluate(() => __com('960', 'l2')); } finally { await A.f.evaluate(() => { readRemote = __rr; }); }
+      const d = await ler(); assert.ok(textos(d).includes('l1') && textos(d).includes('l2'));
+      const ab = d.exports.porOrdem.map(o => o.acoesAbertas); assert.ok(ab.length && ab.every(v => typeof v === 'number'), 'ações abertas null com a base lenta: ' + JSON.stringify(ab.slice(0, 5)));
+    });
+    await caso('saida / P3) sem espaço nem para a fila: fechar a página pergunta, também com a alteração que não conta como pendente (sem pasta de origem)', async () => {
+      const r = await A.f.evaluate(async () => { await syncNow(true); WF.ab = ''; WF.origem = ''; WF.abrindo = null; WF._recusou = ''; localStorage.removeItem('perdas.origem'); __off();
+        window.__fe = WF.fila; WF.fila = () => ({ minhas: () => __fe().minhas(), espelhar: async () => false }); window.confirm = m => !/Vincular e gravar/.test(m); try { await __com('961', 'sem fila'); __on(); await syncNow(true); } finally { WF.fila = __fe; window.confirm = () => true; } return [vacPagina.pendente(), ST.pending, WF.Q.length, WF.semGuarda.size]; });
+      assert.deepEqual(r.slice(1), [false, 1, 1], 'cenário: ' + JSON.stringify(r)); assert.equal(r[0], true, 'fechar a página não pergunta');
+      await A.f.evaluate(async () => { WF._recusou = ''; await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); });
+      await espera(() => A.f.evaluate(() => !WF.Q.length)); assert.ok(textos(await ler()).includes('sem fila')); assert.equal(await A.f.evaluate(() => vacPagina.pendente()), false);
     });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript em A'); assert.deepEqual(B.erros, [], 'sem erro de JavaScript em B');
   });
