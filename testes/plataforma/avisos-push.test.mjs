@@ -50,10 +50,12 @@ test('outra pessoa no aparelho: nada é dito da anterior', () => {
   const L = E({ mensagens: [man(), env()], local, eu: 'P2' }); assert.equal(L.length, 1); assert.deepEqual([L[0].corpo, L[0].rota, L[0].calada, L[0].k], ['Há novidade no Linha.', '', true, '']);
 });
 test('perfil sem o módulo não recebe convite para ele', () => {
-  const L = E({ mensagens: [env()], ins: { porId: 'P1', mods: ['man'] } }); assert.deepEqual([L.length, L[0].corpo, L[0].rota], [1, 'Há novidade no Linha.', '']);
+  const L = E({ mensagens: [env()], ins: { porId: 'P1', mods: ['man'] } }); assert.deepEqual([L.length, L[0].corpo, L[0].rota, L[0].calada], [1, 'Há novidade no Linha.', '', true], 'não há nada para ver: sai calada');
+  assert.equal(E({ mensagens: [env(), man()], ins: { porId: 'P1', mods: ['man'] } })[0].calada, false); assert.equal(E({ mensagens: [] })[0].calada, false);
 });
 test('uma por evento; o já visto ou já mostrado não volta com som; lembrete velho fica de fora', () => {
-  let L = E({ mensagens: [man(), env()] }); assert.deepEqual(L.map(n => [n.tag, n.rota, n.calada]), [['chk|c1|enviado|P1', 'chk/c1', false], [KM, 'man', false]]);
+  let L = E({ mensagens: [man(), env()] }); assert.deepEqual(L.map(n => [n.tag, n.rota, n.calada]), [['chk|c1|enviado|P1', 'chk/c1', true], [KM, 'man', false]], 'um som só, no mais novo'); assert.deepEqual(L.map(n => n.porId), ['P1', 'P1']);
+  assert.deepEqual(E({ mensagens: Array.from({ length: 12 }, (_, i) => env({ k: 'chk|c' + i + '|enviado|P1', em: '2026-12-14T' + (10 + i % 6) + ':0' + (i % 10) + ':00Z', dados: { id: 'c' + i, nome: 'x' } })) }).map(n => n.calada), [...Array(11).fill(true), false]);
   L = E({ mensagens: [man(), env()], mostrados: { 'chk|c1|enviado|P1': 'x' } }); assert.deepEqual(L.map(n => n.tag), [KM]);
   L = E({ mensagens: [man(), env()], mostrados: { 'chk|c1|enviado|P1': 'x' }, vistos: { [KM]: 'x' } }); assert.deepEqual(L.map(n => [n.tag, n.calada]), [[KM, true]]);
   assert.equal(E({ mensagens: [man({ em: '2026-12-14T09:00:00Z' })] })[0].corpo, 'Há novidade no Linha.');

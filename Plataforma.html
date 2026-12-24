@@ -68894,11 +68894,12 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      const geral = calada => [{ k: '', tag: 'linha', ...R.texto('', null), rota: '', calada }];
      if (!a.ins || !txt(a.ins.porId)) return geral(false);
      if (txt(a.eu) !== txt(a.ins.porId)) return geral(true);   // trocou a pessoa e a inscrição ainda não acompanhou: nada é dito do outro
-     const mods = lst(a.ins.mods), poe = (m, calada) => ({ k: m.k, tag: m.k, ...textoDe(m, a), rota: rotaDe(m), calada });
+     const mods = lst(a.ins.mods), poe = (m, calada) => ({ k: m.k, porId: txt(a.ins.porId), tag: m.k, ...textoDe(m, a), rota: rotaDe(m), calada });
      if (!Array.isArray(a.mensagens)) { const m = mods.includes('man') &amp;&amp; sozinho(a), V = m &amp;&amp; (obj(a.vistos)[m.k] || obj(a.mostrados)[m.k]); return m ? [poe(m, !!V)] : geral(false); }
      const L = a.mensagens.filter(m => m &amp;&amp; txt(m.k) &amp;&amp; (!txt(m.rota) || mods.includes(m.rota)) &amp;&amp; !(m.ev === 'man' &amp;&amp; !(a.agora - Date.parse(m.em) <= VELHO_MAN))).sort((x, y) => txt(x.em) < txt(y.em) ? -1 : 1);
      const N = L.filter(m => !obj(a.vistos)[m.k] &amp;&amp; !obj(a.mostrados)[m.k]);
-     return N.length ? N.map(m => poe(m, false)) : L.length ? [poe(L[L.length - 1], true)] : geral(false);
+     /* um som por push, no mais novo. Só avisos de módulo que o perfil não mostra (a pessoa foi escolhida num checklist, por exemplo): sai calada, porque não há nada para ela abrir */
+     return N.length ? N.map((m, i) => poe(m, i < N.length - 1)) : L.length ? [poe(L[L.length - 1], true)] : geral(a.mensagens.some(m => m &amp;&amp; txt(m.rota) &amp;&amp; !mods.includes(m.rota)));
    }
  
    /* os mesmos eventos do checklist, tirados da lista que o app já lê do Drive: aparecem no app com ou sem push.
@@ -69893,13 +69894,13 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   VIS:'linha.av.vistos',vez:null,EV:['focus','pageshow','visibilitychange','storage','hashchange','focusin','focusout','scroll','pointerdown','pointerup','pointercancel','click'],
   /* a conta é refeita a cada batida, ao voltar ao app, ao gravar (bkItensAgendar), ao trocar de pessoa e quando outra aba grava. A faixa só muda de lugar (por) ao trocar de tela e ao entrar e sair de um campo */
   ligar(){const a=window.__avGat;if(a){clearInterval(a.t);clearTimeout(a.j);for(const e of this.EV)window.removeEventListener(e,a.ev)}const vai=()=>{try{this.tick()}catch(e){}},
-    ev=e=>{const t=e.type;if(t==='scroll')this.viu();else if(t==='click')this.clicou=true;else if(t==='pointerdown'){this.dedo=true;this.clicou=false;clearTimeout(this.tD);this.tD=setTimeout(()=>this.largou(),3e4)}else if(t==='pointerup'||t==='pointercancel')this.largou();else if(t==='visibilitychange'&amp;&amp;document.visibilityState==='hidden'){if(this.dedo)this.largou()}   /* trocou de aplicativo com o dedo na tela: o aviso de que saiu não chega */
+    ev=e=>{const t=e.type;if(t==='visibilitychange'&amp;&amp;document.visibilityState==='visible')this.fecha({tag:'linha'});if(t==='scroll')this.viu();else if(t==='click')this.clicou=true;else if(t==='pointerdown'){this.dedo=true;this.clicou=false;clearTimeout(this.tD);this.tD=setTimeout(()=>this.largou(),3e4)}else if(t==='pointerup'||t==='pointercancel')this.largou();else if(t==='visibilitychange'&amp;&amp;document.visibilityState==='hidden'){if(this.dedo)this.largou()}   /* trocou de aplicativo com o dedo na tela: o aviso de que saiu não chega */
      else if(t==='focusin'||t==='focusout'||t==='hashchange'){if(t==='focusout'&amp;&amp;!this.dedo&amp;&amp;!this.tS&amp;&amp;this.fila.size)this.largou();setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0)}   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
      else if(t==='storage'&amp;&amp;e.key===this.FEC)this.outraFechou();
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.(eu|avisos))$/.test(e.key))this.logo()};
    if(a&amp;&amp;a.duplo)window.removeEventListener('click',a.duplo,true);const duplo=e=>this.duplo(e);window.addEventListener('click',duplo,true);
    this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,duplo,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
-   this.trazer();AVP.conferir().catch(()=>{});let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
+   this.trazer();this.fecha({tag:'linha'});AVP.conferir().catch(()=>{});let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);const r=AVP.P&amp;&amp;AVP.P.rota(ja);if(r&amp;&amp;r.id){if((window.VAC_LINHA||{}).modulo==='chk')location.hash=r.r}else if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
   /* tocar duas vezes rápido num botão que liga e desliga marcava e desmarcava: o segundo toque no MESMO botão em menos de 300 ms não conta (cada toque repetido renova a espera).
      Só o que está em LIGA; contador e chip que soma tempo ou quantidade aceitam toque rápido. O botão é reconhecido pelo que ele é (id e data-*), porque a tela é refeita entre os toques */
@@ -69989,17 +69990,21 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    try{let L=AVP.ligado()?await AVP.novos():null;if(!L&amp;&amp;mods.includes('chk')){const T=await TURNO.lista();if(T.offline)L=null;else{L=AVP.daLista(T);const V=lerLS(this.VIS,null)||{};for(const m of[...L])if(m.numeros&amp;&amp;(!V[m.k]||/\|conferir\|/.test(m.k))&amp;&amp;await AVP.numeros(m).catch(()=>false)===true)L=L.filter(x=>x!==m)}}
     if((PERF.eu()||{}).id!==eu)return;ls.set(this.NOV,JSON.stringify({q,em:new Date().toISOString(),L:L||(g.q===q?g.L:[])||[]}));if(L)this.novos(L)}finally{this.lendo=false}},
   /* o service worker conversa com o app aberto: {avisos} = chegou push e o app diz se cuida; {av} = tocaram na notificação */
-  daSW(e){const d=e.data||{};if(Array.isArray(d.avisos)){const p=e.ports&amp;&amp;e.ports[0];if(!p||!AVP.P||document.visibilityState!=='visible')return;const eu=this.eu();let sim=d.avisos.length>0;
+  daSW(e){const d=e.data||{};if(Array.isArray(d.avisos)){const p=e.ports&amp;&amp;e.ports[0];if(!p||!AVP.P||document.visibilityState!=='visible')return;
+     /* chegou no meio da troca de pessoa: sim = nada aparece. Continua não visto, e volta se a dona voltar */
+     if(d.avisos.some(n=>n.porId&amp;&amp;n.porId!==(PERF.eu()||{}).id)){AVP.conferir().catch(()=>{});return p.postMessage(true)}const eu=this.eu();let sim=d.avisos.length>0;
      for(const n of d.avisos){const m=AVP.P.partesMan(n.k),r=AVP.P.rota(n.rota);if(m){const k=AVP.P.chaveApp(n.k),V=lerLS(this.VIS,null)||{};if(m.porId!==eu)sim=false;else if(!V[k]&amp;&amp;!(this.vez&amp;&amp;this.vez.k===k)&amp;&amp;!document.getElementById('avLista')){this.vez={k,eu,dia:m.dia,turno:m.turno,h:m.h,txt:n.corpo};this.tick();
        if(!this.vez&amp;&amp;!(this.resumo()||{}).janela)this.EVS.push({k,eu,rota:'man',titulo:'',txt:n.corpo})}}   /* sem o horário do turno neste celular, a faixa sai com o que o aviso trouxe */
       else if(r?!AVP.mods().includes(r.mod):n.rota)sim=false;else if(!(lerLS(this.VIS,null)||{})[n.k]&amp;&amp;!this.EVS.some(x=>x.k===n.k))this.EVS.push({k:n.k,eu,rota:n.rota,titulo:n.titulo,txt:n.corpo})}
      this.por();p.postMessage(sim);return}
-   const r=AVP.P&amp;&amp;AVP.P.rota(d.av);if(!r)return;const k=String(d.k||r.r),ka=AVP.P.chaveApp(k);if(this.vez&amp;&amp;this.vez.k===ka){return this.por()}this.EVS=[{k:ka,eu:this.eu(),rota:r.r,titulo:r.mod==='man'?'':String(d.titulo||''),txt:String(d.corpo||'Há novidade no Linha.')},...this.EVS.filter(x=>x.k!==ka)];this.por()},   /* a tela de quem está digitando não muda: a faixa traz o botão */
+   const r=AVP.P&amp;&amp;AVP.P.rota(d.av);if(!r||!d.porId||d.porId!==(PERF.eu()||{}).id)return;/* aviso de outra pessoa não vira faixa */const k=String(d.k||r.r),ka=AVP.P.chaveApp(k);if(this.vez&amp;&amp;this.vez.k===ka){return this.por()}this.EVS=[{k:ka,eu:this.eu(),rota:r.r,titulo:r.mod==='man'?'':String(d.titulo||''),txt:String(d.corpo||'Há novidade no Linha.')},...this.EVS.filter(x=>x.k!==ka)];this.por()},   /* a tela de quem está digitando não muda: a faixa traz o botão */
   /* o visto vale nos dois lados: o app escreve no IndexedDB para o service worker e traz de lá o que foi tocado na notificação */
   async trazer(){if(!AVP.P)return;try{const x=await this.pega(['vistos']),V=lerLS(this.VIS,null)||{},N=Object.entries(x.vistos||{}).filter(([k])=>!V[AVP.P.chaveApp(k)]);if(N.length){for(const[k,em]of N)V[AVP.P.chaveApp(k)]=em;localStorage.setItem(this.VIS,JSON.stringify(V));this.EVS=this.EVS.filter(x=>!V[x.k]);this.por()}}catch(e){}},
   saiDaBandeja(k){if(!AVP.P)return;const p=/^([^|]+)\|(\d{4}-\d\d-\d\d)\|([^|]+)\|(antes|depois)$/.exec(k),kr=p?AVP.P.chaveMan({porId:p[1],dia:p[2],turno:p[3],h:p[4]}):k;
    this.idb('readwrite',s=>{const q=s.get('vistos');q.onsuccess=()=>{const o={},lim=Date.now()-7*864e5;for(const[x,v]of Object.entries(q.result||{}))if(Date.parse(v)>=lim)o[x]=v;o[kr]=new Date().toISOString();s.put(o,'vistos')}}).catch(()=>{});
-   try{navigator.serviceWorker?.getRegistration?.().then(r=>r&amp;&amp;r.getNotifications&amp;&amp;r.getNotifications({tag:kr})).then(L=>(L||[]).forEach(n=>n.close())).catch(()=>{})}catch(e){}},
+   this.fecha({tag:kr})},
+  /* tira da bandeja: {tag} = só aquele aviso ('linha' = o geral, que não diz nada a quem já abriu o app); sem nada = todos os do Linha */
+  async fecha(q){try{const r=await navigator.serviceWorker?.getRegistration?.();for(const n of await r?.getNotifications?.(q)||[])n.close()}catch(e){}},
   /* resumo no aparelho (IndexedDB linha-avisos › local › man), para o texto do aviso com o app fechado. Não sai do celular. Sem pessoa identificada, sem número (nulo, nunca 0) */
   async guardar(r){const j=r.janela||{},n=v=>r.eu?v:null,o={porId:r.eu,dia:j.dia||'',turno:j.turno||'',ini:j.ini||'',fim:j.fim||'',fechar:n(r.dados.fechar),falta:n(r.dados.falta),rotina:n(r.dados.rotina),em:new Date().toISOString()};
    /* cfg vai à parte: antes e depois do lembrete e o nome dos turnos, para o texto */
@@ -70066,6 +70071,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const mods=this.mods();await AVISO.idb('readwrite',t=>{t.put({id:j.id,chave:j.chave,url,porId:eu,mods},'inscricao');t.put(eu,'eu')});
    return this.grava({id:j.id,porId:eu,pub,u:bkHash(url),ep:bkHash(s.endpoint),mods:mods.join()})?{ok:true}:{ok:false,erro:'armazenamento'}},
   FALHA:{rede:'Sem conexão com o Drive. Tente de novo com sinal.',resposta:'O Drive não confirmou. Tente de novo.',ocupado:'O Drive está ocupado. Tente de novo.',falha:'O Drive não gravou. Tente de novo.',token:'O receptor não aceitou o token. Receba o QR privado de novo.','leitura-apenas':'O token deste celular é só de leitura. Receba o QR privado da plataforma.',
+   'pasta-lixeira':'A pasta do Linha no Drive está na lixeira. Avise a Administração para restaurar a pasta e tente de novo.',
    ilegivel:'O arquivo dos avisos no Drive está ilegível. Avise a Administração.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',trocou:'A pessoa deste celular mudou. Ative de novo.'},
   /* no toque: a permissão vem antes de qualquer espera, porque o iPhone só aceita o pedido dentro do toque */
   async ativar(){const nao=txt=>({ok:false,txt}),a=this.motivo();if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
@@ -70077,8 +70083,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   sair(saiu){return this.vez(async()=>{const e=this.est(),local=await this.tira(),j=e.id&amp;&amp;navigator.onLine!==false&amp;&amp;bkAtivo()?await this.post('avisoSair',{id:e.id},e.porId):{ok:false};
    if(!local&amp;&amp;j.ok!==true)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(saiu?{saiu:1}:null);return{ok:true,txt:'Avisos desativados neste celular.'}})},
   /* a cada abertura, troca de pessoa e rodada: a inscrição acompanha a pessoa, o perfil, a chave pública e o link do receptor. Só mexe em quem já ativou */
-  async conferir(){if(!this.P)return;const eu=(PERF.eu()||{}).id||'',mods=this.mods();if(window.indexedDB)await AVISO.idb('readwrite',t=>{t.put(eu,'eu')}).catch(()=>{});
-   const e=this.est();if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
+  async conferir(){if(!this.P)return;const eu=(PERF.eu()||{}).id||'',mods=this.mods(),e=this.est();let antes;if(window.indexedDB)await AVISO.idb('readwrite',t=>{const q=t.get('eu');q.onsuccess=()=>{antes=q.result;t.put(eu,'eu')}}).catch(()=>{});
+   /* trocou a pessoa: os avisos da anterior saem da bandeja */if(antes!==undefined&amp;&amp;antes!==eu||e.porId&amp;&amp;e.porId!==eu)await AVISO.fecha();
+   if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
    if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo()){const r=await this.sair(false);return r}
    if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});this.grava({...e,mods:mods.join()})}
    const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}

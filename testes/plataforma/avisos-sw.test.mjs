@@ -54,10 +54,22 @@ test('número do celular vence o do Drive; zerado no celular não mostra 0', asy
   s = sobe({ dados: base({ man: LOCAL }) }); await s.push(); assert.deepEqual([s.notas[0].body, s.notas[0].tag], ['Turno terminando: 3 para fechar.', KM], 'sem rede');
 });
 test('o mesmo aviso duas vezes ocupa um lugar só, e a segunda sai calada', async () => {
-  const s = sobe({ dados: base(), fetch: com(MAN, CHK) }); await s.push(); assert.deepEqual(s.notas.map(n => n.silent), [false, false]); await s.push(); assert.equal(s.notas.length, 2); assert.deepEqual(s.hist.map(n => n.silent), [false, false, true]);
+  const s = sobe({ dados: base(), fetch: com(MAN, CHK) }); await s.push(); assert.deepEqual(s.notas.map(n => n.silent), [true, false], 'dois avisos no mesmo push: um som só'); await s.push(); assert.equal(s.notas.length, 2); assert.deepEqual(s.hist.map(n => n.silent), [true, false, true]);
 });
 test('trocou a pessoa do aparelho: não consulta nem mostra o que é da anterior', async () => {
   const s = sobe({ dados: base({ eu: 'P2', man: LOCAL }), fetch: com(MAN, CHK) }); await s.push(); assert.equal(s.pedidos.length, 0); assert.deepEqual(s.notas.map(n => [n.body, n.silent]), [['Há novidade no Linha.', true]]);
+});
+test('trocou a pessoa durante a consulta: o texto da anterior não sai', async () => {
+  const s = sobe({ dados: base({ man: LOCAL }), fetch: async () => { s.dados.eu = 'P2'; return new Response(JSON.stringify({ ok: true, mensagens: [CHK] })); } }); await s.push(); assert.deepEqual(s.hist.map(n => [n.body, n.silent]), [['Há novidade no Linha.', true]]);
+});
+test('toque na notificação da pessoa anterior: só abre o Linha, sem o texto, o destino nem o visto', async () => {
+  for (const eu of ['P2', '', undefined]) for (const janelas of [[], [{ visibilityState: 'hidden' }]]) {
+    const s = sobe({ dados: base(), fetch: com(CHK), janelas }); await s.push(); assert.equal(s.notas[0].data.porId, 'P1'); s.dados.eu = eu; await s.toque(s.notas[0]); assert.equal(s.notas.length, 0); assert.equal(s.dados.vistos, undefined);
+    if (janelas.length) { assert.equal(s.janelas[0].focou, true); assert.deepEqual(s.janelas[0].recebeu, []); } else assert.deepEqual(s.abertas, ['./']); }
+  const s = sobe({ dados: base(), fetch: com(CHK) }); await s.push(); s.est.idb = 'cai'; await s.toque(s.notas[0]); assert.deepEqual(s.abertas, ['./'], 'sem saber quem usa');
+});
+test('o aviso geral sai da bandeja quando chega o certo', async () => {
+  let vez = 0; const s = sobe({ dados: base(), fetch: async () => { if (!vez++) throw new Error('demorou'); return new Response(JSON.stringify({ ok: true, mensagens: [CHK] })); } }); await s.push(); assert.deepEqual(s.notas.map(n => n.tag), ['linha']); await s.push(); assert.deepEqual(s.notas.map(n => n.tag), [KC]);
 });
 test('app à vista e respondendo: só a faixa; a notificação sai calada e é tirada', async () => {
   const s = sobe({ dados: base(), fetch: com(MAN), janelas: [{ visibilityState: 'visible', responde: true }] }); await s.push();

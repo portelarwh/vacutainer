@@ -103,19 +103,22 @@ async function avNovos(i){if(!i||!i.url||!i.id||!i.chave)return null;
 const avJanelas=async()=>(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>c.url.startsWith(self.registration.scope));   /* no GitHub Pages a origem é a mesma para outros sites */
 /* o app à vista diz se vai mostrar a faixa; sem resposta em 700 ms, quem avisa é a notificação */
 const avApp=(c,L)=>avEspera(new Promise(ok=>{const m=new MessageChannel();m.port1.onmessage=e=>ok(e.data===true);c.postMessage({avisos:L},[m.port2])}),700);
-const avMostra=n=>self.registration.showNotification(n.titulo,{body:n.corpo,tag:n.tag,silent:!!n.calada,lang:'pt-BR',icon:'icone-192.png',badge:'icone-192.png',data:{rota:n.rota,k:n.k,titulo:n.titulo,corpo:n.corpo}});
+const avMostra=n=>self.registration.showNotification(n.titulo,{body:n.corpo,tag:n.tag,silent:!!n.calada,lang:'pt-BR',icon:'icone-192.png',badge:'icone-192.png',data:{rota:n.rota,k:n.k,porId:n.porId||'',titulo:n.titulo,corpo:n.corpo}});
 async function avPush(){
- const x=await avEspera(avLe(),1500)||{},i=x.inscricao,dono=!!i&&i.porId===x.eu,msgs=dono?await avEspera(avNovos(i),3500):null,d=new Date(),p=n=>String(n).padStart(2,'0'),cfg=x.cfg||{};let L=[avGeral];
+ let x=await avEspera(avLe(),1500)||{};const i=x.inscricao,dono=!!i&&i.porId===x.eu,msgs=dono?await avEspera(avNovos(i),3500):null;if(dono)x=await avEspera(avLe(),1500)||x;   /* de novo: podem ter trocado a pessoa durante a consulta */
+ const d=new Date(),p=n=>String(n).padStart(2,'0'),cfg=x.cfg||{};let L=[avGeral];
  try{L=AV.escolhe({mensagens:msgs,ins:i,eu:x.eu,local:x.man,man:cfg.man,turnos:cfg.turnos,vistos:x.vistos,mostrados:x.mostrados,agora:+d,hora:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())})}catch(e){}
  let app=false;if(L.every(n=>n.k))try{for(const c of await avJanelas())if(c.visibilityState==='visible'&&await avApp(c,L)){app=true;break}}catch(e){}
  let ok=0;for(const n of L)try{await avMostra(app?{...n,calada:true}:n);ok++}catch(e){}
  if(!ok)await avMostra(avGeral).catch(()=>{});
  if(app)for(const n of L)try{for(const v of await self.registration.getNotifications({tag:n.tag}))v.close()}catch(e){}
- else{const ks=L.map(n=>n.k).filter(Boolean);if(ks.length)await avEspera(avMarca('mostrados',ks),1500)}}
+ else{if(ok&&L.some(n=>n.k))try{for(const v of await self.registration.getNotifications({tag:'linha'}))v.close()}catch(e){}   /* o certo toma o lugar do geral */
+  const ks=L.map(n=>n.k).filter(Boolean);if(ks.length)await avEspera(avMarca('mostrados',ks),1500)}}
 self.addEventListener('push',e=>{e.waitUntil(avPush().catch(()=>avMostra(avGeral)).catch(()=>{}))});
-self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{},r=AV&&AV.rota(d.rota);n.close();e.waitUntil((async()=>{if(d.k)avEspera(avMarca('vistos',[d.k]),1500);
+/* o texto e o destino são de quem recebeu: com outra pessoa no aparelho, ou sem saber quem usa, o toque só abre o Linha */
+self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{};n.close();e.waitUntil((async()=>{const x=await avEspera(avLe(),1000)||{},meu=!!d.porId&&d.porId===x.eu,r=meu&&AV?AV.rota(d.rota):null;if(d.k&&meu)avEspera(avMarca('vistos',[d.k]),1500);
  const J=await avJanelas().catch(()=>[]),c=J.find(c=>c.visibilityState==='visible')||J[0];
- if(c)try{const f=await c.focus();if(r)(f||c).postMessage({av:r.r,k:d.k,titulo:d.titulo,corpo:d.corpo});return}catch(x){}
+ if(c)try{const f=await c.focus();if(r)(f||c).postMessage({av:r.r,k:d.k,porId:d.porId,titulo:d.titulo,corpo:d.corpo});return}catch(x){}
  await self.clients.openWindow('./'+(r?'?av='+r.r:''))})())});
 `;
 const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest',${ICONES.map(f=>"'"+f+"'").join(',')}];
