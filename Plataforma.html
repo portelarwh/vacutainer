@@ -67773,9 +67773,16 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      else if(t==='focusin'||t==='focusout'||t==='hashchange'){if(t==='focusout'&amp;&amp;!this.dedo&amp;&amp;!this.tS&amp;&amp;this.fila.size)this.largou();setTimeout(()=>this.por(),t==='focusin'?120:t==='focusout'?500:0)}   /* a espera deixa o toque em curso terminar antes de o conteúdo mudar de lugar */
      else if(t==='storage'&amp;&amp;e.key===this.FEC)this.outraFechou();
      else if(t!=='storage'||e.key===null||/^(mm\.(atend|rotinas|continua|tecId)|linha\.(eu|avisos))$/.test(e.key))this.logo()};
-   this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
+   if(a&amp;&amp;a.duplo)window.removeEventListener('click',a.duplo,true);const duplo=e=>this.duplo(e);window.addEventListener('click',duplo,true);
+   this.dedo=false;this.fila.clear();clearTimeout(this.tD);window.__avGat={ev,duplo,t:setInterval(vai,60000),j:setTimeout(vai,800)};for(const e of this.EV)window.addEventListener(e,ev);this.por();
    let ja='';try{ja=sessionStorage.getItem('linha.av.abrir');if(ja)sessionStorage.removeItem('linha.av.abrir')}catch(e){}/* só depois de carregar: antes disso o navegador troca a entrada do histórico e o Voltar pularia o Início */
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
+  /* tocar duas vezes rápido num botão que liga e desliga marcava e desmarcava: o segundo toque no MESMO botão em menos de 300 ms não conta (cada toque repetido renova a espera).
+     Só o que está em LIGA; contador e chip que soma tempo ou quantidade aceitam toque rápido. O botão é reconhecido pelo que ele é (id e data-*), porque a tela é refeita entre os toques */
+  LIGA:'[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#mVer,#qrp,.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
+  qualLiga(b){const d=b.matches('summary')?b.parentNode:b;return b.tagName+' '+(b.closest('#pchips')&amp;&amp;b.dataset.troca!=null?'troca':[...d.attributes].filter(x=>x.name==='id'||/^data-/.test(x.name)).map(x=>x.name+'='+x.value).join(' ')||b.className+b.textContent.replace(/[▸▾]/g,'').trim())},
+  duplo(e){const b=e.target.closest&amp;&amp;e.target.closest(this.LIGA);if(!b){if(e.target.closest&amp;&amp;e.target.closest('button'))this.ultLiga.k='';return}
+   const k=this.qualLiga(b),u=this.ultLiga,igual=u.k===k&amp;&amp;(u.b===b||!u.b.isConnected)&amp;&amp;e.timeStamp-u.t<300;this.ultLiga={k,b,t:e.timeStamp};if(igual){e.preventDefault();e.stopImmediatePropagation()}},
   /* com o dedo na tela nada é refeito nem muda de lugar: o botão sairia de baixo do dedo e o toque se perderia calado. O desenho pedido fica na fila (um por motivo, o último vale)
      e roda quando o dedo sai, quando a página fica oculta, ou 30 s depois de encostar, porque o navegador pode nunca avisar que saiu */
   dedo:false,clicou:false,fila:new Map(),tD:0,tS:0,semDedo(k,f){if(this.dedo)this.fila.set(k,f);else f()},
