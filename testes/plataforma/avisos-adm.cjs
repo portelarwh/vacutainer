@@ -1,7 +1,7 @@
 // Avisos do Linha · desligar o de 1 h depois na Administração (AVISO-MAN, 23/12/2026). Dados fictícios. CAPTURAS=<pasta> grava a tela. O que este teste prova, de ponta a ponta:
-//  1. Apps de celular › "Aviso 1 hora depois do fim do turno (Manutenção)": ligado por padrão; sem o campo, nada novo vai no pacote; Consulta não edita; sem mudança, "Nada mudou.";
+//  1. Apps de celular › "Aviso 1 hora depois do fim do turno (Manutenção)": ligado por padrão; sem o campo, o pacote leva ligado; Consulta não edita; sem mudança, "Nada mudou.";
 //  2. salvar grava no arquivo parametros.celular.avisos.man.depois, com auditoria, e preserva os irmãos (mensagem do WhatsApp, limites e o resto de avisos);
-//  3. Linha.html gerado: desligado, a faixa de 30 min antes continua e a de 1 h depois não sai; ligado de novo e recebido por arquivo, ela volta;
+//  3. Linha.html gerado: desligado, a faixa de 30 min antes continua e a de 1 h depois não sai; ligado de novo e recebido por arquivo, ela volta; restaurar cópia do cadastro anterior à escolha também religa o celular;
 //  4. pacote por QR (comum e privado) leva a escolha sem somar QR; pacote mais antigo não troca; pacote sem avisos mantém; a transmissão entre celulares leva; a página pública não leva.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { execFileSync } = require('child_process'), { inflateRawSync } = require('zlib');
 const { chromium } = require('playwright'), abrir = require('./pasta-ficticia.cjs'), CAP = process.env.CAPTURAS || '', ok = m => console.log('ok ' + m);
@@ -30,20 +30,24 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     // 1
     await f.evaluate(() => __quem('8802')); await cx.waitFor(); assert.ok(await cx.isChecked() && await cx.isDisabled(), 'Consulta: vê ligado e não edita'); assert.equal(await f.locator('#mmAvOk').count(), 0);
     await f.evaluate(() => __quem('8801')); await f.locator('#mmAvOk').waitFor(); assert.ok(await cx.isChecked() && await cx.isEnabled(), 'ligado por padrão');
-    const P0 = await pacote(); assert.ok(!('avisos' in P0.c), 'nunca configurado: o pacote não muda'); await f.click('#mmAvOk'); assert.match(await msg(), /^Nada mudou\.$/); assert.ok(!('avisos' in (await arq()).parametros.celular));
+    const P0 = await pacote(); assert.deepEqual(P0.c.avisos, { v: 1, ev: { man: { depois: true } } }, 'nunca configurado: vai ligado'); await f.click('#mmAvOk'); assert.match(await msg(), /^Nada mudou\.$/); assert.ok(!('avisos' in (await arq()).parametros.celular));
     if (CAP) { fs.mkdirSync(CAP, { recursive: true }); await cx.scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(CAP, 'adm-aviso-1h.png') }); }
-    ok('1 ligado por padrão; Consulta só vê; sem mudança não grava; pacote igual ao de sempre');
+    ok('1 ligado por padrão; Consulta só vê; sem mudança não grava; o pacote leva ligado');
 
     // 2
     await cx.uncheck(); await f.click('#mmAvOk'); let D = await espera(D => D.parametros.celular.avisos); assert.deepEqual(D.parametros.celular, { mensagemWhats: 'Mensagem fictícia', alertas: { horaPct: 140 }, futuro: { a: 1 }, avisos: { man: { depois: false } } });
     const au = D.auditoria.filter(a => a.tipo === 'parametros' && a.campo === 'celular').pop(); assert.equal(au.depois.avisos.man.depois, false); assert.ok(/8801/.test(JSON.stringify(au)), 'auditoria com quem mudou');
     await f.waitForFunction(() => !document.querySelector('#mmAvD').checked && /desligado/.test(document.querySelector('#mmAvOkMsg').innerText)); await f.waitForFunction(r => !Cad.gravando && Cad.D.rev === r && Cad.D.parametros.celular.avisos.man.depois === false, D.rev); assert.match(await msg(), /desligado/);
     R.off = await pacote(); assert.deepEqual(R.off.c.avisos, { v: 1, ev: { man: { depois: false } } }); assert.deepEqual(juntar(R.off.partes), R.off.c, 'os QR juntos dão o mesmo pacote');
-    console.log(`medido: ${P0.partes.length} QR sem a escolha, ${R.off.partes.length} com ela; ${P0.partes.join('').length} e ${R.off.partes.join('').length} letras`); assert.ok(R.off.partes.length - P0.partes.length <= 1 && R.off.partes.join('').length - P0.partes.join('').length < 120);
+    const S0 = await f.evaluate(c => { delete c.avisos; return MT_APP.partes(c); }, { ...R.off.c });
+    console.log(`medido: ${S0.length} QR sem o campo, ${R.off.partes.length} com ele; ${S0.join('').length} e ${R.off.partes.join('').length} letras`); assert.ok(R.off.partes.length - S0.length <= 1 && R.off.partes.join('').length - S0.join('').length < 120);
     R.priv = await f.evaluate(async () => { const api = new Function(vacCodigo.celular('linha').split('/* LINHA_DRIVE_PRIVADO */')[1] + ';return drivePrivado()')(); return (await api.proteger(MT_APP.pacoteCad(Cad.D), { url: 'https://script.google.com/macros/s/TESTE/exec', token: 'ficticio' })).pacote.avisos; }); assert.deepEqual(R.priv, R.off.c.avisos, 'QR privado (Drive) também leva');
     R.html = await gerar();
     await cx.check(); await f.click('#mmAvOk'); D = await espera(D => D.parametros.celular.avisos.man.depois === true); assert.equal(D.parametros.celular.mensagemWhats, 'Mensagem fictícia');
     await f.waitForFunction(r => !Cad.gravando && Cad.D.rev === r && Cad.D.parametros.celular.avisos.man.depois === true, D.rev); R.on = await pacote(); assert.deepEqual(R.on.c.avisos, { v: 1, ev: { man: { depois: true } } });
+    /* Backups do cadastro › Restaurar: a cópia de antes da escolha não tem o campo, e a rev é nova */
+    await f.evaluate(() => { window.prompt = () => 'teste'; Cad.ui.sec = 'backups'; App.show('cad'); }); await f.locator('tr', { hasText: '_rev' + (R.off.c.meta.cadRev - 1) + '.json' }).locator('[data-br]').click();
+    D = await espera(D => !D.parametros.celular.avisos); assert.ok(D.auditoria.some(a => a.acao === 'restauração')); await f.waitForFunction(r => !Cad.gravando && Cad.D.rev === r, D.rev); await f.evaluate(() => __quem('8801')); await f.locator('#mmAvOk').waitFor(); assert.ok(await cx.isChecked(), 'cópia restaurada: a tela mostra ligado'); R.volta = await pacote(); R.htmlVolta = await gerar();
     /* o que uma versão futura gravar ao lado (parte B) fica como está */
     await f.evaluate(() => { window.__c = [Cad.confirmar, Cad.op]; Cad.op = o => { window.__op = o; }; Cad.confirmar = () => {}; Cad.D.parametros.celular.avisos = { chkPrazo: { on: false }, man: { depois: true, antesMin: 20 } }; Cad.ui.sec = 'apps'; App.show('cad'); });
     await cx.uncheck(); await f.click('#mmAvOk'); assert.deepEqual(await f.evaluate(() => { [Cad.confirmar, Cad.op] = window.__c; return window.__op.mudancas.celular.depois.avisos; }), { chkPrazo: { on: false }, man: { depois: false, antesMin: 20 } });
@@ -73,6 +77,9 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     /* celular do colega: recebe o cadastro por transmissão */
     await p.evaluate(() => { navigator.canShare = () => false; }); await p.click('#dados'); await p.click('#tx'); await p.getByRole('button', { name: /^.?\s*Transmitir/ }).first().click(); await p.click('[data-o="cad"]'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#txArq')]), tx = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.deepEqual(tx.avisos?.ev, { man: { depois: false } }, 'a transmissão leva a escolha'); assert.equal(tx.avisos.cadRev, R.on.c.meta.cadRev + 1);
+    /* a cópia restaurada chega ao celular que estava desligado: ele faz o que a Administração mostra */
+    assert.ok(R.volta.c.meta.cadRev > R.on.c.meta.cadRev); const vt = { ...R.volta.c, meta: { ...R.volta.c.meta, cadRev: nv.meta.cadRev + 1, geradoEm: '2026-11-16T23:30:00Z' } }; assert.ok((await aplica(vt)).ok); assert.equal((await guard()).ev.man.depois, true, 'cópia restaurada: o celular volta a ligar');
+    { const M = '/*MODS*/', i = R.htmlVolta.indexOf(M) + M.length; assert.deepEqual(JSON.parse(R.htmlVolta.slice(i, R.htmlVolta.indexOf(M, i))).avisos, { v: 1, ev: { man: { depois: true } } }, 'Linha.html gerado também'); }
     assert.deepEqual(erros, []); await ctx.close();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avisos-adm-')); try { execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' }); const h = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), M = '/*MODS*/', i = h.indexOf(M) + M.length; assert.ok(!('avisos' in JSON.parse(h.slice(i, h.indexOf(M, i)))), 'página pública sem a configuração'); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     ok('4 mais antigo não troca, sem avisos mantém, transmissão leva, página pública não leva');

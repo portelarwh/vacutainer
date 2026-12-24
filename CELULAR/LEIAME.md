@@ -2,9 +2,11 @@
 
 Estado: vigente · atualizado 2026-12-23
 
+**Vai configurar os celulares da equipe?** Siga o [guia de configuração por aparelho](GUIA-APARELHOS.md).
+
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 6 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários) e `celular/cadastro` (Cadastro, só consulta). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 8 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários), `celular/cadastro` (Cadastro, só consulta), `celular/checklist-turno` (telas do checklist do turno, incluído dentro de `celular/checklist`) e `celular/turno-regras` (regras do checklist do turno, usadas no celular, na Linha 360° e no receptor). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Testar no simulador (plataforma 3.2.130, 21/12/2026)
 
@@ -49,13 +51,56 @@ ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md
 
 Regras e testes: docs/FUNCIONALIDADES.md › EQ-ARV-05a.
 
+## Checklist do turno (plataforma 3.2.217, Linha 2.52.0, receptor v7, 23/12/2026)
+
+A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche junto, cada um no seu celular. Fica em **Checklist e formulários**. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-TURNO.
+
+**Antes de usar:**
+
+1. Atualize o receptor para a **versão 7**: cole `receptor-drive.gs` no Apps Script e edite a implantação que já existe (Nova versão). O link e as propriedades não mudam. Com o receptor antigo, o resto do app funciona e o checklist avisa que precisa da versão 7.
+2. Na plataforma, marque **Envia checklist para o turno** no perfil de quem monta (Administração › Perfis e permissões › No celular). Liderança, Supervisor e Administrador já vêm com ela.
+3. Envie o cadastro e os modelos ao celular ADM. Ele publica as pessoas em `Checklist/cadastro.json`, só com o ID e a permissão de enviar.
+4. Cada pessoa escolhe o próprio nome em **Quem usa este celular?**.
+
+**Liderança:** Montar checklist › o que limpar › perguntas › turno, dia, prazo e pessoas › Enviar. Depois, no próprio checklist: Editar ou Cancelar (pede o motivo).
+
+**Equipe:** abra o checklist, toque em **Eu faço** e em **Preencher**. NOK pede observação e foto, ou o motivo de ir sem foto. Respostas diferentes para a mesma pergunta aparecem juntas e alguém decide em **Resolver**.
+
+**Fechar:** em **Conferir e concluir**, outra pessoa confere os itens de GMP e Qualidade. Sem resposta nunca vira OK: com motivo, sai como **Encerrado com falta**. Se ninguém do turno pode conferir, fica **Aguardando conferência**, e outra pessoa do cadastro confere.
+
+**Sem sinal:** enviar um checklist precisa de rede; o rascunho fica guardado. As respostas ficam guardadas no celular e saem sozinhas quando o sinal volta. O que o Drive recusar aparece com o motivo.
+
+**No Drive**, pasta `Checklist/` (o token de leitura não abre):
+
+| Arquivo | O que é |
+|---|---|
+| `turno/<id>.json` | Um checklist, com todas as respostas |
+| `turno/<id>/` | Fotos |
+| `turno/indice.json` | Lista dos checklists |
+| `cadastro.json` | Pessoas que podem participar (ID e permissão) |
+| `modelos-turno.json` | Modelos salvos pela liderança |
+
+Quem muda `celular/turno-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
+
+## Resultado do checklist do turno na plataforma (plataforma 3.2.217, Linha 360° 3.20.0, 23/12/2026)
+
+A plataforma não lê o Drive. Para levar o resultado à Limpeza:
+
+1. No celular de quem envia checklist, abra o resultado e toque em **Baixar arquivo para a plataforma**. Ou, no Drive, abra `Checklist/turno/` e baixe o `.json` (pode ser mais de um).
+2. Na plataforma, Linha 360° › Limpeza e organização › **Importar do celular**. Confira a prévia e toque em **Importar**.
+3. Para NOK que precisa de ação ou OS, abra na página Iniciativas ou Equipamentos. O celular ainda não tem tela para pedir (ver CHK-PEDIDOS em [PENDENCIAS](../PENDENCIAS.md)).
+
+Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
+
+**Não volte a plataforma para uma versão anterior depois de importar.** A versão antiga não conhece o NOK do Center Line: se alguém editar ali a execução que veio do celular, a avaliação, a observação, o autor e a hora desse item se perdem na base. O arquivo no Drive continua inteiro. Se precisar voltar, não edite essas execuções.
+
 ## Módulos por perfil (plataforma 3.2.206, Linha 2.48.0, 23/12/2026)
 
 Cada celular mostra só os módulos do perfil de quem o usa.
 
 **Configurar, na plataforma:**
 
-1. Administração › Perfis e permissões › abra o perfil › **No celular**. Marque os módulos e, se for o caso, **Envia checklist para o turno** (fica gravado, mas só passa a valer na próxima versão). Salve.
+1. Administração › Perfis e permissões › abra o perfil › **No celular**. Marque os módulos e, se for o caso, **Envia checklist para o turno** (libera Montar checklist, ver Checklist do turno). Salve.
 2. Confira o perfil e o turno de cada pessoa em Usuários.
 3. Administração › Apps de celular › **Enviar cadastro ao celular (QR)**, ou gere o Linha.html de novo. A mudança só vale no celular depois disso.
 
@@ -67,7 +112,7 @@ Cada celular mostra só os módulos do perfil de quem o usa.
 
 **Bom saber:**
 
-- **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não.
+- **Não é trava de segurança.** Organiza a tela e não pede senha: qualquer pessoa pode escolher outro nome ou Agora não. Quem tem o token de gravação consegue agir em nome de outra pessoa no checklist (responder, conferir, concluir, cancelar); perdeu o celular, troque o token no mesmo dia.
 - Todos os módulos aparecem quando o cadastro veio de plataforma antiga ou quando o perfil da pessoa está inativo e não foi substituído. Se o código do perfil foi substituído, valem os módulos do código novo. Quem saiu do cadastro é perguntado de novo.
 - Rascunho do Checklist num perfil sem esse módulo (celular ADM): o menu avisa e o rascunho continua guardado.
 - Módulo escondido com turno ou atendimento não enviado: o menu avisa e ele continua nos pendentes. O aviso só diz que vai para o Drive quando o envio automático está ligado e o registro é dos últimos 7 dias; senão, use Dados e envio.
@@ -92,7 +137,7 @@ Digite e toque direto no próximo botão ou campo: o primeiro toque vale. Totais
 4. Não dá para fechar agora? **Continua no próximo turno**, escolha o motivo e **Confirmar**. O item sai do aviso. **Desfazer** volta atrás. O atendimento não muda.
 5. Liderança: **Indicadores › Equipe › Ficou aberto no turno**. Vale até o último envio de cada celular.
 
-**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção, desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e salve. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem.
+**Desligar o de 1 h depois:** Administração › Apps de celular › Avisos na Manutenção, desmarque **Aviso 1 hora depois do fim do turno (Manutenção)** e salve. Depois envie o cadastro ao celular (QR) ou gere o Linha.html de novo. O de 30 min antes continua; depois do fim do turno, nem a faixa nem o card aparecem: no Início da Manutenção fica só um botão discreto, sem hora, que abre **Falta fechar**.
 
 Cada pessoa vê só o que é dela, pelo ID. O número "para fechar" do menu não mudou. Regras e testes: docs/FUNCIONALIDADES.md › AVISO-MAN.
 
@@ -197,7 +242,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 - **Datas (CEL-11):** carimbos UTC aparecem na data local (às 22:30 não vira o dia seguinte).
 - **Ícones (CEL-09):** ⌂ só leva ao menu do Linha (o "Trocar de módulo" do Operação também usa ⌂); o Início dos módulos tem ícone próprio; Manutenção e Atender com chave de boca desenhada; ⚙ só para ajustes; ⇄ só Transmissão.
 - **Tema (CEL-14):** uma escolha só para o Linha inteiro (`linha.tema`). A escolha antiga (`mt.tema`, depois `mm.tema`) vale até a primeira troca.
-- **Receptor (CEL-15):** a recusa por token também lembra o receptor sem pasta configurada (PASTA_ID). Se o receptor passar a responder `erro:'config'`, o app já mostra "sem a pasta configurada".
+- **Receptor (CEL-15):** a recusa por token também lembra o receptor sem pasta configurada (PASTA_ID). Com `erro:'config'` (sem PASTA_ID ou, no receptor v7, com a pasta dele na lixeira), o app guarda tudo na fila e diz: "sem a pasta configurada (PASTA_ID) ou a pasta está na lixeira do Drive: restaure antes de criar outra".
 - **PDF da Manutenção:** OS da plataforma sem "OS-OS-" no nome nem "OS OS-" no texto; equipamento longo é cortado antes do nº da OS (ANX-13). PDF de vários atendimentos do mesmo técnico vai para `Técnicos/<ID> <nome>`; técnicos diferentes, para a pasta de quem gerou (ANX-06). Na ficha da Equipe abre o PDF mais recente do atendimento (ANX-06). Título "Fotos" sempre junto da 1ª linha de fotos (ANX-11).
 - **Prévia e impressão (ANX-07):** palavra longa quebra; foto inteira (sem corte); quebras de linha de Sintoma, Causa, Ação e Observação ficam; na impressão, 3 fotos por linha (45 mm).
 - **Fotos (ANX-08, ANX-14):** PNG transparente fica com fundo branco. Foto que não abre mostra o nome do arquivo e o motivo (HEIC: escolher JPG na câmera).
@@ -688,14 +733,14 @@ Só layout: nenhum campo, valor, ID ou regra mudou; o que falta continua vindo d
 
 ## Checklist e formulários · modelos (Linha 2.36.0 · plataforma 3.2.109, 18/12/2026)
 
-4º botão do Linha, bloco `celular/checklist`. **Fase 1: o editor dos modelos e a sincronização.** Execução no celular (plano do dia, OK/NOK/N/A, foto antes/depois, carimbo de assinatura) é a fase 2.
+4º botão do Linha, bloco `celular/checklist`. **Fase 1: o editor dos modelos e a sincronização.** A execução em equipe está em Checklist do turno.
 Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](../docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md). Detalhe das funções: [docs/FUNCIONALIDADES.md › MOD-01](../docs/FUNCIONALIDADES.md).
 
 **Decisões do responsável (18/12/2026).** Só o celular ADM edita (ID em `meta.adms` + token de gravação). A edição só vale depois de **proposta e aprovação na plataforma**. A assinatura da fase 2 será só o carimbo (ID do cadastro + data/hora + código do conteúdo). Liberados: pergunta da semente editável em tudo menos código e categoria; o ADM cria categorias e parâmetros de Center Line; Formulários ganham o conceito de **modelo**. Nada é apagado: pergunta antiga é desativada.
 
 **Fluxo.**
 1. Linha 360° › Configuração › **Enviar modelos ao celular** (QR em partes `MT1` ou `modelos-linha.json`) → celular ADM: Dados e envio › Atualizar cadastro ou dia. O pacote oficial é `linha-modelos` (perguntas, categorias, Center Line, modelos de formulário, `rev`, `aprovadas`); fica em `linha.modelos`. Pacote mais antigo ou corrompido é recusado e o guardado fica intacto.
-2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam ao abrir e a cada 1 h, guardam e consultam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
+2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam sozinhos, só leitura e em qualquer perfil: ao gravar a configuração do Drive, ao abrir o app e ao entrar no Checklist sem modelos. Com modelos no aparelho, a conferência é no máximo 1 vez a cada 6 h depois que o Drive responde (quem usa os Indicadores confere também com eles); se o Drive não responde, ou sem modelos no aparelho, a espera dobra a cada tentativa, de 1 min até 1 h (`linha.modelos.auto`). Ficam guardados e funcionam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
 3. O ADM edita em **Checklist e formulários**: tudo vai para o **Rascunho** (só a diferença sobre a oficial, em `linha.modelos.rascunho`, sobrevive sem sinal e a fechar o app). Chip "Rascunho (n)", desfazer por linha, descartar tudo.
 4. **Enviar ao Drive** grava `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (mesmo rascunho reenviado reusa o arquivo). Plano B: **Gerar QR** (partes `MT1`, lidas em qualquer ordem) e **Baixar arquivo** (`proposta-modelos.json`).
 5. Na plataforma (que não lê o Drive): Importações › Importação via celular recebe a proposta, pelo arquivo `Checklist/proposta-….json` baixado do Drive, pelo `proposta-modelos.json` ou pelo QR; Linha 360° › Configuração › **Propostas na caixa** mostra o que muda, pede escolha onde a plataforma mudou depois da base e **aprova** (sobe `cil.rev`, dá o código `<CAT>-1xx` à pergunta nova, registra o histórico). Aprovar duas vezes a mesma proposta não duplica.

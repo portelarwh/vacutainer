@@ -172,7 +172,7 @@ const CFG_MAN = { linha: 'Linha Fictícia 3', maqs: [{ c: 'EQ1', n: 'Seladora' }
     await L.evaluate(h => { const A = JSON.parse(localStorage.getItem('mm.atend')); for (let i = 0; i < 4; i++) A.push({ ...A[0], id: 'x' + i, ini: h + 'T0' + (3 + i) + ':00', fim: h + 'T0' + (3 + i) + ':30', criadoEm: h + 'T0' + (3 + i) + ':00:00.000Z' }); localStorage.setItem('mm.atend', JSON.stringify(A)); }, HOJE);
     await L.click('[data-m="man"]'); await L.waitForSelector('#novo');
     assert.equal(await L.locator('[data-at]').count(), 3, 'só os 3 últimos atendimentos na tela inicial'); await L.click('#verTodos'); assert.ok(await L.locator('[data-at]').count() > 3, 'Ver todos mostra a lista inteira');
-    await L.click('#verTodos'); assert.equal(await L.locator('[data-at]').count(), 3);
+    await L.waitForTimeout(350); await L.click('#verTodos');   /* TOQUE-DUPLO-TIPO: o segundo toque em menos de 300 ms não conta */ assert.equal(await L.locator('[data-at]').count(), 3);
     await L.click('#vacHome'); await L.waitForSelector('[data-m="op"]');
     ok('Linha: menu e folha Dados e envio cabem em 360×640 sem rolagem; Manutenção mostra os 3 últimos atendimentos e Ver todos');
     // módulo dentro do Linha: quieto
