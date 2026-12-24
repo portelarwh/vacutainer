@@ -156,6 +156,12 @@ test('bordas: índice atrasado, reenvio de cancelado, medida conta como feita, q
   const X = novo({ enviado: false }); X.raiz.lixo = true; assert.equal(X.pede('chkEnviar', { documento: documento() }).erro, 'config'); assert.deepEqual(X.chaves(), []); assert.equal(X.arquivo(AV + 'envios-2026-12-24.json'), null);
 });
 
+test('pasta apagada no meio do pedido: a gravação vale e nenhum aviso entra na fila', () => {
+  for (const lixo of [false, true]) {
+    const R = novo({ enviado: false }); R.sim.falha = (op, nome) => { if (nome === ID + '.json') R.raiz.lixo = lixo; }; certo(R.pede('chkEnviar', { documento: documento() })); R.sim.falha = null; R.raiz.lixo = false;
+    assert.equal(R.doc().status, 'aberto'); assert.equal(R.env().length, lixo ? 0 : 3); assert.equal(R.arquivo(AV + 'envios-2026-12-24.json') === null, lixo); }
+});
+
 test('envio na hora: espera curta pela trava, e pedido que já demorou deixa para a rodada', () => {
   const R = novo({ enviado: false }), esperas = [], G = R.ctx.LockService.getScriptLock; R.ctx.LockService = { getScriptLock: () => { const L = G(); return { waitLock(ms) { esperas.push(ms); L.waitLock(ms); }, releaseLock: () => L.releaseLock() }; } }; certo(R.pede('chkEnviar', { documento: documento() })); assert.deepEqual(esperas, [20000, 1000, 3000]);
   const D = novo({ enviado: false }); D.sim.leitura = (op, nome) => { if (op === 'getFilesByName' && nome === 'envios-2026-12-24.json' && D.sim.agora < T0 + 9000) D.sim.agora = T0 + 9000; }; certo(D.pede('chkEnviar', { documento: documento() })); D.sim.leitura = null; assert.equal(D.env().length, 0); D.roda(T0 + 10 * MIN); assert.equal(D.env().length, 3);
