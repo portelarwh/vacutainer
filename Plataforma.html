@@ -77883,10 +77883,10 @@ import { Button, Empty } from "vac:modulo/components/ui";
 /* Entrega 4 · prazo para o quadro ficar pronto: depois dele, a página mostra o quadro como está e a sobreposição fecha dizendo o motivo */
 const PRAZO_ABRIR = 15e3;
 function ModuleFrame({ id, tab, hash, active, session, status, context, folder, leitura, reler, sobre = null, inerte = false, rumo = null }) {
-  const ref = useRef(null), [html, setHtml] = useState(""), [error, setError] = useState(""), [tentativa, setTentativa] = useState(0), attached = useRef(false), [visivel, setVisivel] = useState(false), [lerFalhou, setLerFalhou] = useState(false);
+  const ref = useRef(null), [html, setHtml] = useState(""), [error, setError] = useState(""), [tentativa, setTentativa] = useState(0), attached = useRef(false), [visivel, setVisivel] = useState(false), [lerFalhou, setLerFalhou] = useState(false), [vez, setVez] = useState(0);
   /* PARADAS-LEITURA-TROCA, 3ª rodada (juiz, 23/12/2026): a base está na pasta e não abriu agora (NotReadableError: troca por outra estação ou
      arquivo em uso). O erro fica na tela com o botão, e a casca tenta de novo sozinha a cada 3 s enquanto for esse erro */
-  const falha = (e) => { setLerFalhou(e?.name === "NotReadableError"); setError(e?.message || String(e)); };
+  const falha = (e) => { setLerFalhou(e?.name === "NotReadableError"); setError(e?.message || String(e)); setVez((n) => n + 1); };
   const setFrame = useCallback((node) => {
     const previous = ref.current;
     if (previous &amp;&amp; previous !== node) {
@@ -77900,7 +77900,7 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
     let alive = true;
     /* sobreposição: o quadro nasce sem rota (a rota de entrada, posta no carregamento, criava uma entrada no histórico); a rota vem ao ficar pronto */
     engineHtml(id, sobre ? "" : hash || "").then((t) => {
-      if (alive) setHtml(t);
+      if (alive) { setHtml(t); if (!html) setError(""); }
     }).catch((e) => { if (alive) falha(e); });
     return () => {
       alive = false;
@@ -77954,16 +77954,17 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
     return () => clearTimeout(t);
   }, [status?.ready, folder]);
   /* CASCA-F5: 1.8.109 · A16: sem o módulo criado (a conferência da pasta falhou), refaz o módulo; com ele, só a conexão */
+  /* ABRE-TENTA-AVISO (24/12/2026): na tentativa automática o aviso e o botão (com o foco) ficam na tela; saem quando ela dá certo.
+     vez = conta as falhas: o mesmo erro de novo marca a tentativa seguinte */
   const tentar = () => {
-    setError("");
     if (!html) setTentativa((n) => n + 1);
-    else connectEngine(id).catch(falha);
+    else connectEngine(id).then(() => setError("")).catch(falha);
   };
   useEffect(() => {
     if (!error || !lerFalhou) return;
     const t = setTimeout(tentar, 3e3);
     return () => clearTimeout(t);
-  }, [error, lerFalhou]);
+  }, [error, lerFalhou, vez]);
   /* a casca voltou a ler a pasta (leitura muda): refaz sozinho a tentativa que falhou ou relê o que o módulo leu com a pasta fora */
   useEffect(() => {
     if (!leitura) return;
