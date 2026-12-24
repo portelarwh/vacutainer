@@ -41,7 +41,7 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.207 | Administração 3.0.27: a reserva da fila do cadastro é lida ao abrir e a fila grava ao conectar (CAD-FILA-RESERVA), Restaurar sem a cópia "antes" (CAD-RESTAURA-SEM-ANTES) e aba fora da faixa (NAV-ABA-MESMA); em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md), [checklist](homologacao/Homologacao-3.2.207.html) | Em revisão |
 | 3.2.209 | Aviso dentro do app para o técnico fechar os atendimentos do turno, lista Falta fechar e Continua no próximo turno, com Linha 2.49.0 e Administração 3.0.28 (AVISO-MAN em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.209.html)) | Pronta, em revisão |
 | 3.2.210 | Linha no celular: o toque logo depois de digitar vale e os números calculados mudam na hora, com Linha 2.50.0 (TOQUE-LINHA em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.210.html)) | Pronta, em revisão |
-| A definir | Linha no celular: dois toques rápidos no mesmo botão não desmarcam mais, e os atalhos do Resumo do turno mostram o bloco (TOQUE-POS em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, sai com o checklist |
+| A definir | Linha no celular: dois toques rápidos no mesmo botão não desmarcam mais, os atalhos do Resumo do turno mostram o bloco e os dias futuros do Histórico ficam claramente desativados (TOQUE-POS em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)) | Pronta, sai com o checklist |
 | Seguintes | Árvore, entregas 5 e 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
