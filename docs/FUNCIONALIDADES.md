@@ -193,6 +193,16 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Trocar de pasta com o módulo aberto:** a casca espera o módulo novo ficar pronto antes de conectar. Antes, um aviso atrasado do módulo antigo podia deixar a página sem a pasta, com "Contrato indisponível".
 - **Teste:** `abre-recusa`, `base-ok-cria`, `adm-digitacao` e `casca-pronto-tardio`.
 
+## CLIQUE-REDESENHO · A releitura não tira o foco nem perde o clique · plataforma 3.2.215, Equipamentos 3.11.8 (24/12/2026)
+
+- **Foco:** cadastro mudado em outra aba e troca de pessoa redesenham guardando foco e rolagem (`renderGuardando`), como a releitura da pasta já fazia.
+- **Clique e toque:** com o mouse, a caneta ou o dedo apertado, o redesenho espera soltar (`vacPagina.aoSoltar`, em `comum/interface`, sobre a detecção da virada do dia). No dedo o clique chega depois de soltar: espera por ele, até 350 ms; isso vale também para a virada do dia em todas as páginas. Arrastar a tela solta na hora. Se o navegador não avisa que soltou, espera no máximo 10 s.
+- **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
+- **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
+- **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
+- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço ou Enter segurado num botão durante a releitura ainda se perde (TECLA-REDESENHO em PENDENCIAS).
+- **Teste:** `equip-foco-releitura` e `equip-clique-base`.
+
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
 
 - **Origem:** cada alteração do cadastro guarda a pasta (`_pasta`), como nos outros motores (`vacVincularFila`).
