@@ -1,4 +1,4 @@
-// LEITURA-CRIA (3.2.215, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
+// LEITURA-CRIA (3.2.216, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
 // Iniciativas e Linha 360° criavam a base vazia na 1ª gravação, sem perguntar, mesmo numa pasta que já tem outras bases da plataforma
 // (sinal de pasta em uso: a base pode estar em outra pasta). Regra:
 //   1 pasta em uso: não cria sem perguntar; pergunta uma vez ("A base de <página> não está nesta pasta. Criar uma nova?"); "Cancelar" mantém a
@@ -18,7 +18,8 @@
 //   8 (juiz, caso v4) com a pergunta "Criar uma nova?" aberta, outra estação grava a base (rev 77): o OK não cria por cima; a gravação relê e
 //     sai rev 78 com a base da outra estação e a minha alteração. A pergunta é feita com a trava de gravação solta (LINHA-SAVE-ABAS)
 //   12 (juiz, r5, P2-2) 00. Bases sem esta base e só com "<base> - Copia.json" ou "leia-me.txt": pergunta (a cópia é citada); só arquivos do
-//     sistema (desktop.ini, Thumbs.db, ~$…, .tmp): cria sem perguntar
+//     sistema (desktop.ini, Thumbs.db, ~$…, .tmp): cria sem perguntar; só uma subpasta (Antigas/) pergunta; só Preferencias/, que a plataforma
+//     cria, não conta (P3-1 do juiz, 3.2.216)
 //   13 (juiz, r5, P2-1) o módulo escondido (outra página aberta na plataforma): escolher a pasta e gravar não perguntam, a fila fica e a faixa diz
 //     que a pergunta aparece ao abrir a página; aberta a página, pergunta uma vez e cria. Nenhum "Cannot read"
 //   14 (juiz, r5, P3) usar(B) lento, usar(C) sem a base e "Não": volta para B e relê (base na tela), sem tela antiga muda
@@ -184,17 +185,18 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
 
       // 12 · (juiz, r5, P2-2) qualquer arquivo em 00. Bases leva à pergunta, menos os do sistema
       {
-        const poe = nomes => A.p.evaluate(async nomes => { for (const [k, h] of [...await Array.fromAsync(fixtureDir.entries())]) if (h.kind === 'file' && !/\.json$/.test(k)) await fixtureDir.removeEntry(k);
-          for (const n of nomes) { const w = await (await fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.write('{"ficticio":true}'); await w.close(); } }, nomes);
+        const poe = nomes => A.p.evaluate(async nomes => { for (const [k, h] of [...await Array.fromAsync(fixtureDir.entries())]) if (h.kind === 'directory' || !/\.json$/.test(k)) await fixtureDir.removeEntry(k, { recursive: true });
+          for (const n of nomes) { const [d, a] = n.endsWith('/') ? [await fixtureDir.getDirectoryHandle(n.slice(0, -1), { create: true }), 'x.json'] : [fixtureDir, n];   /* subpasta: com um arquivo dentro */
+            const w = await (await d.getFileHandle(a, { create: true })).createWritable(); await w.write('{"ficticio":true}'); await w.close(); } }, nomes);
         const copia = arq.replace(/\.json$/, ' - Copia.json');
-        for (const [k, nomes, pergunta] of [['12 cópia renomeada', [copia], true], ['12b leia-me.txt', ['leia-me.txt'], true], ['12c só arquivos do sistema', ['desktop.ini', 'Thumbs.db', '~$planilha.xlsx', 'sync.tmp'], false]]) {
+        for (const [k, nomes, pergunta] of [['12 cópia renomeada', [copia], true], ['12b leia-me.txt', ['leia-me.txt'], true], ['12c só arquivos do sistema', ['desktop.ini', 'Thumbs.db', '~$planilha.xlsx', 'sync.tmp'], false], ['12d só uma subpasta (Antigas/)', ['Antigas/'], true], ['12e só a subpasta que a plataforma cria (Preferencias/)', ['Preferencias/'], false]]) {
           await tira(true); await poe(nomes);
           const r = await f.evaluate(async () => { await __prepara(); __resp = false; try { await Store.save(); } catch (e) { } while (Store.saving) await new Promise(r => setTimeout(r, 50)); return __estado(); });
           const e = await existe();
           const okK = pergunta ? !e && r.perguntas === 1 && PERGUNTA.test(r.pergunta) && (k.includes('cópia') ? r.pergunta.includes(copia) && r.pergunta.includes('renomeie-o para ' + arq) : !r.pergunta.includes('nome parecido')) && r.fila >= 1
             : e && r.perguntas === 0 && r.fila === 0;
           caso(okK, `${n} · ${k}: ${pergunta ? 'pergunta antes de criar' + (k.includes('cópia') ? ' e cita o arquivo' : '') : 'cria sem perguntar'}`, `criou ${e} · ${JSON.stringify(r)}`);
-          await A.p.evaluate(async nomes => { for (const n of nomes) await fixtureDir.removeEntry(n).catch(() => { }); }, [copia, ...nomes]);
+          await A.p.evaluate(async nomes => { for (const n of nomes) await fixtureDir.removeEntry(n.replace(/\/$/, ''), { recursive: true }).catch(() => { }); }, [copia, ...nomes]);
         }
       }
 

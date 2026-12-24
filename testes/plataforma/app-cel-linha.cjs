@@ -35,7 +35,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const m = await cel.newPage(); m.on('pageerror', e => erros.push('celular: ' + e.message)); m.on('dialog', d => d.accept());
     await m.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/Linha.html');
-    await m.locator('[data-m="op"]').waitFor(); assert.equal(await m.locator('[data-m]').count(), 4, 'escolha entre Operação, Manutenção, Gestão e Checklist e formulários (4º botão, 18/12/2026)'); assert.ok(!(await m.locator('[data-m="ges"]').isDisabled()), 'Gestão sempre ligada');
+    await m.locator('[data-m="op"]').waitFor(); assert.equal(await m.locator('[data-m]').count(), 5, 'escolha entre Operação, Manutenção, Gestão, Checklist e formulários (4º botão, 18/12/2026) e Cadastro (5º, Entrega 5a)'); assert.ok(!(await m.locator('[data-m="ges"]').isDisabled()), 'Gestão sempre ligada');
     const cadVer = async p => { await p.click('#ver'); await p.locator('#bkm #verT').waitFor(); const t = await p.locator('#bkm .vinfo').innerText(); await p.click('#verFecha'); return t; };   // 2.46.0 · LINHA-INICIO: cadastro na folha "Sobre a versão"
     assert.match(await cadVer(m), /Cadastro\s+\d\d\/\d\d\/\d{4} · rev \d+/);
     // 2.17.0 · menu B ajustada (14/12/2026): lista grande, um módulo por linha com faixa de cor da paleta BD; Gestão com ícone de KPI subindo; separador "Dia e dados" antes de Dados e envio

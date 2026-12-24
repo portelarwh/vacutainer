@@ -1,10 +1,10 @@
-# CELULAR · Linha no celular (Operação, Manutenção, Gestão e Checklist)
+# CELULAR · Linha no celular (Operação, Manutenção, Gestão, Checklist e Cadastro)
 
 Estado: vigente · atualizado 2026-12-23
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 5 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão) e `celular/checklist` (Checklist e formulários). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 6 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários) e `celular/cadastro` (Cadastro, só consulta). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Testar no simulador (plataforma 3.2.130, 21/12/2026)
 
@@ -18,6 +18,36 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 6. **Zerar** limpa só o celular simulado e a caixa fictícia.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
+
+## Cadastro: consulta da árvore e do mapa (plataforma 3.2.213, Linha 2.51.0, 23/12/2026)
+
+5º botão do menu, em todos os celulares. Mostra a árvore de equipamentos, a busca e onde cada um está no mapa. Só consulta: não grava nada e não usa a rede. Funciona sem sinal.
+
+**Para a árvore chegar aos celulares (nesta ordem):**
+
+1. Plataforma 3.2.213 ou mais nova.
+2. Linha 2.51.0 no **celular ADM**. Com o Linha antigo, o ADM publica o mapa sem a árvore.
+3. **Linha 360° › Configuração › Enviar mapa ao celular**, gerado de novo. O pacote `linha-mapa` continua o mesmo e ganha a árvore (`arv`), o contorno (`pol`, só com 3 ou mais vértices) e o nível (`niv`) de cada ponto.
+4. No celular ADM: **Dados e envio › Atualizar cadastro ou dia** (QR ou `mapa-linha.json`) e depois **Atualizar**, que publica `Gestao/mapa.json`. Os outros celulares baixam sozinhos, também os que só leem.
+
+**No celular:**
+
+- **Árvore**, **Por ponto** e **Sem local**. Busca por nome ou código, sem acento e sem maiúscula (até 50 resultados).
+- **Ficha:** código, nome, caminho e onde está: "Ponto N · nome", "dentro de <pai> (Ponto N)", "Ponto N · nome · sugerido" (vínculo ainda não gravado) ou "sem local no mapa". É a mesma regra da Linha 360°. Pai desativado que não veio no mapa: o aviso "O pai não está no cadastro enviado".
+- **Ver no mapa:** abre perto do equipamento, com o pino marcado. O zoom mostra os níveis como na Linha 360° (150, 300 e 500 %). O marcado aparece em qualquer zoom. Tocar num pino abre a lista do ponto.
+- **Voltar do Android:** fecha uma camada por vez (lista do ponto, mapa, ficha, lista, menu). Escape e ✕ fazem o mesmo.
+
+**Mensagens (ausência nunca vira zero):**
+
+- "Os pontos do mapa ainda não chegaram…": o ADM ainda não enviou e publicou o mapa.
+- "A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360° (plataforma 3.2.213 ou mais nova).": o mapa veio de plataforma ou de Linha do ADM antigos. A lista por ponto aparece com os códigos.
+- "Mapa sem a planta: <motivo>": a árvore e a busca continuam. O motivo é o mesmo do 📍 da Manutenção.
+
+**Perfis:** os perfis que já existem passam a ver o Cadastro. Para esconder: Administração › Perfis e permissões › abra o perfil › No celular › desmarque **Cadastro (consulta)**, salve e envie o cadastro ao celular. O Cadastro não conta para "abrir direto no único módulo"; o perfil só com ele vê "Seu perfil só tem a consulta do Cadastro no celular".
+
+**Fica para a 5b:** editar, proposta do ADM, fotos, rascunho e envio ao Drive.
+
+Regras e testes: docs/FUNCIONALIDADES.md › EQ-ARV-05a.
 
 ## Módulos por perfil (plataforma 3.2.206, Linha 2.48.0, 23/12/2026)
 
