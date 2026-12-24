@@ -5475,7 +5475,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.29',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.0.33',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:1,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -6622,7 +6622,7 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
- {v:'3.2.212',d:'2026-12-23',itens:[
+ {v:'3.2.215',d:'2026-12-23',itens:[
   ['novo','Linha 2.52.0, celular: a liderança monta o checklist de limpeza, escolhe turno, prazo e pessoas, e envia. Precisa do receptor do Drive na versão 7.'],
   ['novo','Linha 2.52.0, celular: o turno preenche o mesmo checklist em vários celulares. Cada um toca em Eu faço e vê o que os outros responderam.'],
   ['novo','Linha 2.52.0, celular: NOK pede observação e foto, ou o motivo de ir sem foto. Respostas diferentes ficam as duas à vista até alguém resolver.'],
@@ -6634,8 +6634,8 @@ const NOVIDADES=[
   ['novo','Linha 2.52.0, celular: o Center Line avisa na hora quando o valor está fora da faixa, também com ponto de milhar, como 1.250,5.'],
   ['melhoria','Linha 2.52.0, celular: os modelos do checklist chegam sozinhos do Drive, em qualquer perfil.'],
   ['melhoria','Linha 2.52.0, Manutenção: com o aviso de 1 h desligado, um botão discreto no Início leva a Falta fechar quando há algo aberto depois do fim do turno.'],
-  ['correção','Administração 3.0.29, Apps de celular: restaurar uma cópia antiga do cadastro não deixa mais o aviso de 1 h ligado aqui e desligado no celular. Envie o cadastro de novo.'],
-  ['novo','Administração 3.0.29, Perfis e permissões: a caixa "Envia checklist para o turno" passa a valer no celular.'],
+  ['correção','Administração 3.0.33, Apps de celular: restaurar uma cópia antiga do cadastro não deixa mais o aviso de 1 h ligado aqui e desligado no celular. Envie o cadastro de novo.'],
+  ['novo','Administração 3.0.33, Perfis e permissões: a caixa "Envia checklist para o turno" passa a valer no celular.'],
   ['novo','Linha 360° 3.20.0, Limpeza e organização: Importar do celular traz o checklist do turno, com prévia antes de gravar. O mesmo checklist não entra duas vezes.'],
   ['melhoria','Linha 360° 3.20.0, Limpeza e organização: importar pede Lançar / editar em Equipamentos. Sem essa permissão, a pessoa só vê a prévia.'],
   ['melhoria','Linha 360° 3.20.0, Limpeza e organização: o CSV do histórico tem a coluna "NOK fora das contas", para NOK de Center Line e de pergunta avulsa. As outras colunas não mudaram.'],
@@ -43639,15 +43639,11 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
 /* ---------- Store: igual ao de Equipamentos e Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
 /* HIST-2: fonte do histórico da auditoria desta página */
 if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
-/* o que vale numa pasta sem a base: depois do Não e para quem não pode gravar (sem sessão ou sem permissão não se oferece criar; diz o motivo e o que fazer) */
-const semBaseTxt=()=>'Esta pasta ainda não tem a base da Linha 360°. '+(cilGrava()?'As alterações ficam neste navegador até você criar a base.':
- (window.__vacEmbedded&amp;&amp;!(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo)&amp;&amp;!vacLogin.sessao()||!user()?'Entre com o seu ID para criar a base.':'Seu perfil não permite criar a base: peça a quem lança ou configura a Linha 360°.')+(Store.queue.length?' As alterações ficam neste navegador.':''));
-const semBaseHtml=()=>`${ic('info','sm')} ${esc(semBaseTxt())}${cilGrava()?' <a href="#" data-criabase>Criar a base</a>':''}`;
-const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
+const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),queue:[],fila:null,sumiu:false,saving:false,again:false,lastErr:'',readErr:'',test:false,baseFound:false,lastSaved:null,
  async init(){this.fila=vacFila('linha');const c=LS.get('linha.cache',null);if(c)this.data=completar(c);this._lendoFila=true;const tela0=clone(this.data);   /* FILA-INIT r2: enquanto a fila guardada é lida, o que se grava fica na reserva e não apaga a fila durável */
   /* C1 · fila durável do kit (um registro por alteração no IndexedDB); se o IndexedDB falhar, a reserva em localStorage */
   const leg=null;const m=await this.fila.minhas();/* C1 · revisão do PR #18: a reserva (IndexedDB falhou antes) e a fila antiga que não migrou entram junto, sem repetir; a reserva só sai depois que a fila durável aceitar tudo (cache) *//* FILA-INIT (23/12/2026): o que foi gravado enquanto a fila guardada era lida (já aplicado na tela) continua na fila, depois do que estava guardado e sem repetir. Antes esta atribuição o descartava: "Ação criada" e a ação sumia da base e da fila */const durante=this.queue||[];let lidas=[];{const vis=new Set();lidas=[].concat(leg||[],LS.get('linha.fila.reserva',[])||[],this.fila.reservas(),m||[]).filter(o=>{if(!o)return false;const k=o.qid||o.id;if(!k)return true;if(vis.has(k))return false;vis.add(k);return true});this.queue=ordenarFila(lidas.concat(durante.filter(o=>{if(!o)return false;const k=o.qid||o.id;if(!k)return true;if(vis.has(k))return false;vis.add(k);return true})))}this._leg=!!(leg&amp;&amp;leg.length);/* FILA-INIT r2 (juiz da coordenação, 23/12/2026): a fila vale na ordem em que as alterações foram feitas (_seq), não na ordem de leitura: a alteração feita durante a abertura também volta na reserva, antes das guardadas, e o valor antigo vencia. A tela é refeita nessa ordem. Logo depois, a fila inteira vai para a reserva e para a fila durável: antes o espelho da gravação feita durante a leitura apagava do IndexedDB a alteração adotada de uma aba fechada, e um F5 a perdia */this.data=tela0;this.queue.forEach(op=>applyOp(this.data,op));this._lendoFila=false;await this.cache();this.confirmadasSemOrigem=(await this.fila.confirmadas()).filter(o=>!o._pasta).length;
-  try{const h=await IDB.get('pasta');if(h){this._pastaAbertura=vacRaiz(h);if(!this.h){this.h=h;this.dir=this._pastaAbertura;this.dirName=h.name;this.perm=(await h.queryPermission({mode:'readwrite'}))==='granted'}}}catch(e){}
+  try{const h=await IDB.get('pasta');if(h){this.dir=vacRaiz(h);this.dirName=h.name;this._pastaAbertura=this.dir;this.perm=(await h.queryPermission({mode:'readwrite'}))==='granted'}}catch(e){}
   if(this.perm){await this.reload();if(!this.sumiu&amp;&amp;(this.queue.length||(this.baseFound&amp;&amp;!this.readErr&amp;&amp;diaLocal((this.data.exports||{}).geradoEm)!==hoje())))this.save()}},
  /* AT-02 · a última base lida nesta estação (por pasta): se ela some, nada é gravado até a pessoa decidir */
  conhecida(){const mapa=LS.get('linha.bases.conhecidas',{}),leg=LS.get('linha.base.conhecida',null);return mapa[this.origem]||((leg&amp;&amp;(!leg.origem?leg.pasta===this.dirName:leg.origem===this.origem))?leg:null)},
@@ -43658,25 +43654,11 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
  async pick(){if(!window.showDirectoryPicker){toast('Este navegador não permite acesso à pasta (use Chrome ou Edge).',1);return}
   try{const h=await showDirectoryPicker({id:'vac-sistemas',mode:'readwrite'});await this.usar(h);toast('Pasta conectada: '+h.name)}catch(e){if(e.name!=='AbortError')toast('Não foi possível abrir a pasta: '+e.message,1)}},
  async preparar(semPerguntar){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir,semPerguntar)},
- /* BASE-PERGUNTA (23/12/2026) · antes de criar a base pela primeira vez numa pasta, a página sempre pergunta, venha a pasta de onde vier (escolhida, guardada
-    neste navegador ou ligada pela casca). O "Não" vale até a pessoa pedir (Criar a base): a pasta serve para ler as outras páginas e as alterações ficam na
-    fila deste navegador. Só ausência comprovada conta (ler() devolve null); erro de leitura e base que sumiu têm o caminho deles. SOBRE-CRIA: por cima da
-    ficha do Equipamentos ou com a página fora da vista não pergunta nem cria; pergunta quando a Linha 360° é aberta (ir) */
- semBase(){return!this.test&amp;&amp;!!this.dir&amp;&amp;this.perm&amp;&amp;this.lidoDir===this.dir&amp;&amp;!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu},
- criarBase(){if(!cilGrava())return null;const quem=this.origem+'|'+(vacPessoa.eu().id||'');if(this.aceita===quem)return true;if(this.recusa===this.origem)return false;if(!paginaAberta()){this.adiada=true;return null}
-  const ok=confirm(`A pasta "${this.dirName}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`);if(ok){this.aceita=quem;this.criando=true}else this.recusa=this.origem;return ok},
- /* r2 (juiz da junção, 23/12/2026): o arquivo pode faltar ou ficar com 0 byte só por um instante (outra estação gravando, pasta sincronizada). Relê n vezes, a cada
-    0,4 s: true se a base voltou ou se a leitura deu outro erro, que também não é prova de ausência */
- podePerguntar(){return cilGrava()&amp;&amp;this.aceita!==this.origem+'|'+(vacPessoa.eu().id||'')&amp;&amp;this.recusa!==this.origem&amp;&amp;paginaAberta()},
- baseVoltou(n){return vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},n)},
- async usar(h){this._recusouVincular=null;const antes={h:this.h,dir:this.dir,dirName:this.dirName,perm:this.perm},de=this.origem;await vacVincularFila(this,h);this.h=h;this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;this.recusa='';this.adiada=false;fotosEsquecer();await this.reload();
+ async usar(h){this._recusouVincular=null;await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;fotosEsquecer();await this.reload();
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(this.semBase()&amp;&amp;await this.baseVoltou(2))await this.reload();
-  if(this.semBase()){const r=this.criarBase();if(r==null){render();return}
-   if(!r){if(antes.dir&amp;&amp;de!==this.origem){Object.assign(this,antes);fotosEsquecer();await this.reload();toast('Pasta não conectada: nada foi criado.')}   /* volta à pasta de antes */
-    else toast('Nada foi criado. '+semBaseTxt());render();return}}
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(sobreCasca()){render();return}   /* SOBRE-CRIA (23/12/2026): no Mapa aberto por cima da ficha não pergunta nem cria; sobreConferir diz o motivo e fecha */
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`)){Object.assign(this,antes);fotosEsquecer();lerFotos(true);toast('Pasta não conectada: nada foi criado.');render();return}}
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
- pedirBase(){return this.usar(this.h).catch(e=>toast('Não foi possível abrir a pasta: '+e.message,1))},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
@@ -43739,7 +43721,7 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
    /* Entrega 3 · a primeira leitura das fotos ainda em andamento entra no export (espera no máximo 5 s); pasta que já falhou não atrasa */
    if(Fotos.lendo&amp;&amp;Fotos.r==null)await Promise.race([Fotos.lendo,new Promise(ok=>setTimeout(ok,5000))]);
    await vacSerialGravar(PAGE.id,this.dir,async()=>{for(let volta=0;volta<5;volta++){
-    let fresh;try{await this.preparar(true);fresh=await this.ler()}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;if(fresh&amp;&amp;this.criando){this.criando=false;this.aceita='';toast('A base apareceu na pasta: nada foi criado. Suas alterações entram nela.')}   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
+    let fresh;try{await this.preparar(true);fresh=await this.ler()}catch(e){if(e&amp;&amp;e.vacPerguntar)throw e;this._lerErr=true;throw new Error('não consegui ler a base antes de gravar ('+(e.message||e.name)+'); nada foi gravado')}this._lerErr=false;   /* 3ª rodada do juiz (#403): leu a base; o erro que aparecer daqui em diante é de escrita e a releitura não o apaga */
     if(fresh&amp;&amp;this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}   /* 2ª rodada do juiz (#403): a base voltou antes de recriar; a gravação segue sobre ela */
     if(!fresh&amp;&amp;(this._recriar||this.queue.length||cilGrava())&amp;&amp;await vacBaseVoltou(async()=>{if(!(await this.ler()))throw vacBaseVazia(PAGE.baseFile)},2)){if(this._recriar){this._recriar=false;this.dataRecriar=null;this.sumiu=false;toast('A base voltou para 00. Bases: nada foi recriado. A página leu a base de novo; confira antes de continuar.',1)}continue} /* PARADAS-LEITURA-TROCA (também no Recriar, 2ª rodada do juiz): sem base e com o que gravar (como o AT-02 abaixo), antes de montar a base vazia, confere de novo se o arquivo existe (troca de outra estação): nunca grava vazio por cima */
     /* AT-02 · base que já existiu nesta pasta e sumiu: nada é gravado (sem recriar vazia) até "Recriar a base" */
@@ -43755,9 +43737,6 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
-    /* BASE-PERGUNTA · pasta sem a base: sem o Sim, nada é gravado. Depois do Sim dado agora, relê (outra estação pode ter criado enquanto a pergunta estava na tela) */
-    if(!fresh&amp;&amp;!this._recriar){this.baseFound=false;this.lidoDir=this.dir;
-     if(this.podePerguntar()){this.pedeCriar=true;throw Object.assign(new Error('Criar a base?: a pergunta é feita fora da trava de gravação'),{vacPerguntar:true})}if(!this.criarBase()){if(!n){this.lastErr='';break}throw new Error(semBaseTxt())}}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=D.rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
      colRec=new Set(recusadas.filter(o=>o.k==='local'&amp;&amp;o.ponto).map(o=>String(o.ponto.id))),semPonto=recusadas.filter(o=>pontoNaoNasceu(D,o)),
      fora=new Set([...recusadas.filter(o=>o.viaSobre),...semPonto.filter(o=>colRec.has(String(pontoAlvo(o))))]),   /* A0: as do ponto cujo Colocar foi recusado NESTE lote saem junto com ele */
@@ -43767,16 +43746,13 @@ const Store={aceita:'',criando:false,recusa:'',adiada:false,h:null,origem:'',dir
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
-    /* BASE-PERGUNTA r2 · o Sim pode ter vindo com o arquivo ainda ausente ou em 0 byte: antes de criar, relê por 2 s. Voltou: segue com a fila sobre ela, nunca vazia por cima */
-    if(!fresh&amp;&amp;await this.baseVoltou(6))continue;
     try{await this.escrever(D)}catch(e){if(soMover&amp;&amp;e.name==='InvalidStateError')continue;throw e}   /* outra estação gravou no meio: relê e aplica de novo */
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
-    this.criando=false;
     vacHistoricoAuditoria.confirmar('base',lote);
     if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
-    const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);if(this.pedeCriar){this.pedeCriar=false;this.criarBase()}},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
+    const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO)},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -43819,14 +43795,12 @@ function filaAviso(){const S=Store,erro=S.readErr||S.lastErr,m=$('#main');if(!m|
  /* FILA-AVISO-FIRME (23/12/2026): só reescreve o aviso quando muda; antes cada atualização do topo (a cada tentativa de gravar) recriava o botão, e o toque podia cair num botão já trocado */
  if(el._h!==h){el._h=h;el.innerHTML=h}
  const dsc=$('#l3DescEspera');if(dsc)dsc.onclick=()=>S.descartarAsQueEsperam()}
-document.addEventListener('click',e=>{if(e.target.closest('[data-criabase]')){e.preventDefault();Store.pedirBase()}});
-function topo(){for(const x of document.querySelectorAll('[data-sembase]')){if(!Store.semBase()){x.remove();continue}const h=semBaseHtml();if(x._h!==h){x._h=h;x.innerHTML=h}}cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
+function topo(){cilMtAviso();cilExecAviso();const el=$('#stBase');if(!el)return;const S=Store,n=S.queue.length,de=filaDeOutro(S.queue);let h='';
  if(S.test)h='<span class="pill" style="--tc:var(--hold)">modo de teste · nada é gravado</span>';
  else if(!S.dir)h='<span class="pill warn">só neste navegador</span> <button class="b sm" id="tConn">Conectar pasta</button>';
  else if(!S.perm)h=`<span class="pill warn">pasta ${esc(S.dirName)} sem permissão</span> <button class="b sm" id="tConn">Reconectar</button>`;
  else h=`<span>pasta <b>${esc(S.dirName)}</b> · rev ${S.data.rev||0}</span>${S.saving?' <span class="pill info">gravando…</span>':n?` <span class="pill warn"${de?` title="De ${esc(de.nomes)}"`:''}>${n} alteração(ões) ${de?'de outra pessoa ':''}pendente(s)</span>`:S.lastSaved?` <span class="small">gravado ${brh(S.lastSaved.toISOString())}</span>`:''}`;
  if(S.sumiu)h+=` <span class="pill crit" title="${esc(S.readErr)}">base sumiu da pasta</span> <button class="b sm" id="tRecriar">Recriar a base</button> <button class="b sm" id="tOutra">Escolher outra pasta</button>`;
- else if(S.semBase())h+=` <span class="pill warn" title="${esc(semBaseTxt())}">pasta sem a base</span>${cilGrava()?' <button class="b sm" data-criabase>Criar a base</button>':''}`;
  else if(!S.readErr&amp;&amp;S.lastErr===SOBRE_ESPERA)h+=' <span class="pill info" title="'+esc(SOBRE_ESPERA)+'">aguardando quem pode configurar</span>';
  else if(!S.readErr&amp;&amp;S.lastErr===PONTO_ESPERA)h+=' <span class="pill info" title="'+esc(PONTO_ESPERA+'. '+PONTO_ESPERA_DICA)+'">aguardando o ponto voltar</span> <button class="b sm" id="tDescEspera" title="'+esc(PONTO_ESPERA_DICA)+'">Descartar as que esperam o ponto</button>';
  else if(S.readErr||S.lastErr)h+=`${de&amp;&amp;!S.readErr?'':` <span class="pill crit" title="${esc(S.readErr||S.lastErr)}">${S.readErr?'erro de leitura':'gravação pendente'}</span>`} ${S.dir&amp;&amp;S.perm?'<button class="b sm" id="tRetry">Gravar de novo</button>':''}`;
@@ -45671,7 +45645,7 @@ const cilConfTxt=(item,dia)=>{const f=cilFeitos().find(f=>f.item===item&amp;&amp
 /* itens da lista: os que faltam e, ao corrigir, os que a resposta confirmou e os motivos já dados */
 function cilOntLista(x,r){const A=new Map(cilItens().map(i=>[i.id,i])),L=new Map(x.pend.map(i=>[i.id,i]));if(r)for(const id of[...r.feitas,...r.nao.map(n=>n.item)])if(A.has(id))L.set(id,A.get(id));if(r)for(const id of cilAvalNoDia(x.dia))L.delete(id);return[...L.values()]}
 const cilOntProprio=n=>`<b>${n} precisa${n===1?'':'m'} de registro próprio</b>`;
-function cilOntHtml(){const S=App.cil;if(semPasta(1))return'';const ref=cilDiaTurnoAgora(),pode=cilPode('lancar'),Q=cilOntDias(ref);let o=S.ont;if(o&amp;&amp;(!pode||!o.viu&amp;&amp;cilRespDe(o.dia)||o.viu&amp;&amp;(cilRespDe(o.dia)||{}).em!==o.viu||!o.viu&amp;&amp;!Q.dias.some(x=>x.dia===o.dia)))o=S.ont=null;
+function cilOntHtml(){const S=App.cil;if(semPasta())return'';const ref=cilDiaTurnoAgora(),pode=cilPode('lancar'),Q=cilOntDias(ref);let o=S.ont;if(o&amp;&amp;(!pode||!o.viu&amp;&amp;cilRespDe(o.dia)||o.viu&amp;&amp;(cilRespDe(o.dia)||{}).em!==o.viu||!o.viu&amp;&amp;!Q.dias.some(x=>x.dia===o.dia)))o=S.ont=null;
  const x=o&amp;&amp;o.viu?cilOntDia(o.dia,null,{ref}):o?Q.dias.find(x=>x.dia===o.dia):Q.dias[0],adia=!o&amp;&amp;(S.ontAdia||vacLS.get('vac.linha.ontAdia',''))===cilOntQuem(),curto=!!x&amp;&amp;pode&amp;&amp;!o&amp;&amp;!adia&amp;&amp;S.ontMais!==x.dia&amp;&amp;matchMedia('(max-width:600px)').matches,rs=cilOntResHtml(ref,pode,curto),   /* celular: só a pergunta, Sim e Responder; o resto abre em Responder (S.ontMais = dia aberto) */
   mais=Q.antigos?` Há mais ${Q.antigos} dia${Q.antigos===1?'':'s'} antes, sem resposta; não são perguntados.`:'';
  if(!x)return rs?`<section class="card cil-ont" id="cilOntem" aria-label="Atividades de ontem">${rs}</section>`:'';
@@ -46960,11 +46934,11 @@ const ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
 const abaOk=t=>ABAS.some(a=>a[0]===t);
 function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
 /* Entrega 4 · outra aba tira o modo sobre; a que a casca entrega junto com a rota sobre=1 (vacPagina.ir: rota() e depois ir(aba)) não */
-function ir(tab){if(Store.adiada&amp;&amp;paginaAberta())Store.pedirBase();if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
+function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
  App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dado", nunca como zero.</p>`}
-function semPasta(so){if(!so&amp;&amp;Store.semBase())return`<p class="l3-av" role="status" data-sembase>${semBaseHtml()}</p>`;return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
+function semPasta(){return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
 const dado=(fonte,v)=>fonte?v:'<span class="muted" title="A página de origem não foi lida">sem dado</span>';
 
 /* planta: imagem + áreas + fluxos + pinos. modo: 'mapa' | 'pessoas' | 'config' */
@@ -47526,7 +47500,7 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  {const mb=document.getElementById('modelosEnv');if(mb)mb.onclick=()=>ModelosEnv.abrir();const mp=document.getElementById('modelosProp');if(mp)mp.onclick=()=>ModProp.abrir()}
  $$('[data-ptbase]').forEach(b=>b.onclick=()=>{delete App.ptRasc[b.dataset.ptbase];render()});$$('[data-ptmeu]').forEach(b=>b.onclick=()=>{ptUsarMeu(b.dataset.ptmeu);render()});
  $$('[data-ptdesc]').forEach(b=>b.onclick=()=>{const n=Object.keys(App.ptRasc||{}).length;if(n&amp;&amp;!confirm(`Descartar as alterações de ${n} ponto(s)?`))return;App.ptRasc={};render()});
- const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{if(Store.semBase()&amp;&amp;cilGrava())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+semBaseTxt():'Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
+ const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();on('#cSave','onclick',async()=>{await Store.reload();await Store.save();render();toast('Sincronizado')});on('#cBk','onclick',()=>Store.backupAgora());
  on('#cTeste','onclick',()=>enterTest());on('#cSairT','onclick',()=>{location.hash='';location.reload()})}
 
 /* ---------- modo de teste (dados fictícios; nada é gravado) ---------- */
@@ -47567,8 +47541,6 @@ window.addEventListener('hashchange',e=>{if(App.sobre&amp;&amp;e.newURL&amp;&amp
    com viaSobre:1 (não confundir com op.sobre da limpeza) e só com "configurar", conferido também ao aplicar a fila (applyOp). Dentro da sobreposição o endereço muda só por replaceState
    (o Voltar da casca fica a um passo) e o Esc fecha uma coisa por vez; com nada aberto, pede à casca para fechar. */
 const SOBRE_APP=['tab','sel','zoom','camada','fluxo','zona','zonas','cart','eqPainel','eqQ','eqf','eqDest','edit','desenho','cfFotos','fotoAlvo'];
-/* a Linha 360° é a página à vista (fora da plataforma, sempre); atrás de outra página ou por cima dela (sobreposição), não */
-const paginaAberta=()=>{try{return parent===window||!sobreCasca()&amp;&amp;!window.frameElement?.closest('[hidden]')}catch(e){return true}};
 const sobreCasca=()=>{try{const H=parent!==window&amp;&amp;parent.vacAppHost;return H&amp;&amp;H.sobre?.()?.id==='linha'?H:null}catch(e){return null}};
 /* campo mudado pela pessoa (valor diferente do desenhado): guardado pelo seletor estável da tela (telaSeletor) */
 const sobreMudou=x=>x.type==='checkbox'||x.type==='radio'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?[...x.options].some(o=>o.selected!==o.defaultSelected):x.value!==x.defaultValue;
@@ -47715,7 +47687,7 @@ PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
 /* sai do campo da tabela antes: removido no redesenho, ele dispararia o change e refaria o rascunho já descartado */
 function vacAoTrocarUsuario(){const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();render()}
 /* o login é feito no quadro do Portal: aqui só chega o "storage" (as três chaves da sessão são gravadas em seguida, por isso o setTimeout) */
-window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario();else if(Store.semBase())topo()},0)});
+window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario()},0)});
 /* outra pessoa entrou (ou saiu, ou a sessão venceu): a execução aberta fecha e o que não foi salvo fica como rascunho de quem digitou, com o ID dela;
    a montagem e as caixas do catálogo em edição também saem da tela e voltam quando ela entrar de novo (só nesta página) */
 function cilTroca(){const S=App.cil;if(!S)return;const u=vacPessoa.eu(),id=u.id||(u.nome?'~'+u.nome:''),ant=S.dono;if(ant===id)return;S.dono=id;if(ant==null)return;const G=S.deQuem||(S.deQuem={}),K=['mont','rasc','form','valTroca','ont','ontMais'];
@@ -47725,7 +47697,7 @@ function cilTroca(){const S=App.cil;if(!S)return;const u=vacPessoa.eu(),id=u.id|
 function vacGuiaAba(){return App.tab}
 (async()=>{App.quem=ptQuem();applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
- $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();if(Store.semBase()&amp;&amp;cilGrava())return Store.pedirBase();await Store.reload();await Store.save();render();toast(Store.semBase()?'Nada foi gravado. '+semBaseTxt():'Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
+ $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();await Store.reload();await Store.save();render();toast('Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
  window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){const v=cilFoco();render();v()}if(e.key==='vac.userId'&amp;&amp;App.cil&amp;&amp;App.cil.dono!=null)render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
@@ -72572,8 +72544,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.0",
-      "sha256": "33e7f7b231630f628351025d23e613dfc993301d35249df61692c78b2ddb9b81",
-      "bytes": 1727457
+      "sha256": "7099f70cfe2b0dce5f198ba2e3ecb532e3ef7ce5e50c23e22d916016876da2ef",
+      "bytes": 1722758
     },
     {
       "id": "projetos",
@@ -72585,15 +72557,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.0.29",
-      "sha256": "df41c924b067d83a1f08f8a1028cec7220ee1c30cba9f6e37614d49533d7dad7",
+      "version": "3.0.33",
+      "sha256": "2c6fa217d6c74d71879c2bf724e7ecdda1daf60259a6c0b4a4d674ad22578d64",
       "bytes": 1806918
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a04ccc9ca5643ae24fdf21018bec8c5374221b6b2052797dd5e1137809180a50",
+  "enginesSha256": "5aadc1135b71909ac987999013930f3e8805264b439735dce6bc021cbe56caeb",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -72664,7 +72636,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 /* ---------- referência (atualizar quando a plataforma mudar de versão) ---------- */
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const VAC_CAD_FORMATO = 2;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.1.26","perdas":"3.1.17","gel":"3.0.9","paradas":"3.1.8","equip":"3.11.5","inic":"3.0.7","linha":"3.20.0","projetos":"3.0.0","portal":"3.0.29"};
+const VERSOES = {"oee":"3.1.26","perdas":"3.1.17","gel":"3.0.9","paradas":"3.1.8","equip":"3.11.5","inic":"3.0.7","linha":"3.20.0","projetos":"3.0.0","portal":"3.0.33"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 1 },
@@ -73277,7 +73249,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "3.2.212";
+const VERSION = "3.2.215";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## CHK-TURNO · Checklist preenchido em equipe no celular · plataforma 3.2.212, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
+## CHK-TURNO · Checklist preenchido em equipe no celular · plataforma 3.2.215, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
 
 A liderança monta e envia; o turno preenche junto, cada um no seu celular; outra pessoa confere. O Drive guarda pelo receptor v7. Passo a passo em [CELULAR](../CELULAR/LEIAME.md) › Checklist do turno.
 
@@ -24,7 +24,7 @@ A liderança monta e envia; o turno preenche junto, cada um no seu celular; outr
 
 Testes: `chk-regras`, `chk-montar`, `chk-fila`, `chk-fila-falhas`, `chk-enviar`, `chk-parecer`, `chk-juntos`, `chk-concluir`, `chk-parecer-t5`, `receptor-turno` e `chk-cadeia` (do celular à importação, com os mesmos números).
 
-## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · plataforma 3.2.212, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
+## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · plataforma 3.2.215, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
 
 O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 360° › Limpeza e organização como execução montada, uma vez só.
 
@@ -44,17 +44,6 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **Base:** campos aditivos na execução (`origemCelular`, `origemRev`, `origemSel`, `importadoEm`, `importadoPorId`, `avulsas`, `atrasadas`, `faltas`, `pedidos`, `avisosCelular`) e por item (`porId`, `em`, `confId`, `confEm`, `tambemIds`, `resId`, `resEm`, `eraNok`, `nokObs`, `fotos`, `semFoto`, `vCel`; no Center Line, também `valorCel`). `schemaVersion`, fórmulas e níveis não mudam.
 - **Limites:** a mesma `rev` do documento conta como igual, então pedido novo precisa subir a `rev`. Quem mantém a versão da plataforma não recebe as respostas atrasadas do arquivo novo. Plataforma anterior a esta entrega que mude um valor de Center Line apaga quem respondeu, a avaliação e o valor do celular daquele parâmetro (o resto fica): atualize todos os computadores juntos.
 - **Testes:** `chk-converter`, `chk-importar` e `chk-ressalvas`.
-
-## BASE-PERGUNTA · Linha 360° pergunta antes de criar a base (23/12/2026)
-
-- **Regra:** numa pasta sem `linha360-base.json`, a Linha 360° pergunta antes de criar a base, venha a pasta da casca, da escolha da pessoa ou guardada no navegador. Antes, com a pasta guardada, a primeira gravação criava a base sem perguntar.
-- **O Não vale:** nada é gravado nem criado. As alterações ficam na fila do navegador, a tela diz isso e oferece **Criar a base**. A página não pergunta de novo sozinha; conectar a pasta outra vez ou abrir a página de novo volta a perguntar.
-- **Quem não pode gravar:** sem sessão ou sem permissão, a página não pergunta nem oferece Criar a base; diz para entrar com o ID ou pedir a quem lança ou configura. O Sim vale só para quem respondeu.
-- **Por cima do Equipamentos ou fora da vista:** não pergunta; pergunta quando a Linha 360° é aberta.
-- **Contrato 3:** erro de leitura e base que sumiu não contam como base ausente. Depois do Sim, a pasta é relida: base criada por outra estação durante a pergunta é usada.
-- **Arquivo que falta ou fica com 0 byte só por um instante:** a página confere de novo antes de perguntar e, depois do Sim, relê por 2 s antes de criar. Se a base voltou, nada é criado: ela é carregada, a tela diz isso e a fila entra nela.
-- **Duas abas:** a pergunta sai com a trava de gravação solta (`vacSerialGravar`, `fora`), como Vincular e gravar. A outra aba não espera a resposta.
-- Teste `linha-base-pergunta`.
 
 ## PACOTE-A · Ações sem dado, alvos de 24 px, Formulários A4 em 360 px e A4 do Montar sem corte · plataforma 3.2.189, Equipamentos 3.11.0, Linha 360° 3.18.0 (23/12/2026)
 
