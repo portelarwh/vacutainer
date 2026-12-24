@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-23
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.29 (23/12/2026)
+## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
 
 Entrega 5, parte a (só consulta). Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 5. Passo a passo: [CELULAR/LEIAME.md › Cadastro](../CELULAR/LEIAME.md).
 
