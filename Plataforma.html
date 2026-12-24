@@ -30689,10 +30689,10 @@ const WAc={x:null,lendo:false,lidoEm:0,
     antes de ler, com erro, com a cópia anterior ou com versão incompatível, as ações abertas por ordem saem null */
  /* r4: vale = a última leitura pedida terminou (garante zera no começo; sem terminar no prazo, null) */
  atual(){const x=typeof vacFicha!=='undefined'&amp;&amp;vacFicha._S?vacFicha._S.dados.inic:null;return !!(this.vale&amp;&amp;this.lidoEm&amp;&amp;x&amp;&amp;(x.estado==='pasta'||x.estado==='ausente'))},
- ler(desde){if(typeof vacFicha==='undefined')return Promise.resolve();if(desde==null&amp;&amp;this._p)return this._p;this.lendo=true;const g=this.g||0;   /* r5: pedida antes de um garante não vale */   /* r3: leitura em andamento devolve a mesma promessa (quem espera recebe o resultado) */
+ ler(desde){if(typeof vacFicha==='undefined')return Promise.resolve();if(desde==null&amp;&amp;this._p)return this._p;this.lendo=true;const g=this.g||0,n=this.seq=(this.seq||0)+1,pasta=ST.dir;   /* WASTE-LEITURA-RESTO: só a leitura mais nova, da pasta em que começou, troca as ações */   /* r5: pedida antes de um garante não vale */   /* r3: leitura em andamento devolve a mesma promessa (quem espera recebe o resultado) */
   /* r4: só Iniciativas (a Produção lenta, antes na ordem das bases, não atrasa esta leitura); o arquivo sem mudança não é lido de novo
      r5 (juiz): garante pede uma leitura que comece depois do pedido (desde): a que já estava em curso, de antes ou de outra pasta, não serve */
-  const p=vacFicha.carregarUma('inic',false,desde).then(()=>{const x=vacFicha.dados('inic');this.x=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();if(desde==null&amp;&amp;this.pede==null&amp;&amp;(this.g||0)===g)this.vale=true}).catch(e=>console.warn('WAc',e)).finally(()=>{if(this._p===p){this.lendo=false;this._p=null}});
+  const p=vacFicha.carregarUma('inic',false,desde).then(()=>{if(n!==this.seq||pasta!==ST.dir)return;const x=vacFicha.dados('inic');this.x=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();if(desde==null&amp;&amp;this.pede==null&amp;&amp;(this.g||0)===g)this.vale=true}).catch(e=>console.warn('WAc',e)).finally(()=>{if(this._p===p){this.lendo=false;this._p=null}});
   return this._p=p},
  /* EXPORT-LEITURA-FIRME r3/r4 (juiz, 24/12/2026): ao conectar e antes de cada gravação, Iniciativas é lida de novo (mudança depois de abrir, falha
     que se recupera, arquivo que aparece, outra pasta), com prazo. A gravação do Waste nunca falha nem espera mais que o prazo por causa dela;
@@ -31230,7 +31230,8 @@ function oeeBlock(ordem){
 /* ===================== LOGO (igual ao OEE: Logo.png na pasta ou imagem enviada) ===================== */
 const Logo={url:null,
  src(){return portalCad().logo||this.url||CFG().logo||null},
- async load(){if(ST.mode!=='pasta'||!ST.dir)return this.apply();try{const fh=await ST.dir.getFileHandle('Logo.png');const f=await fh.getFile();if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(f)}catch(e){this.url=null}this.apply()},
+ async load(){const n=this.seq=(this.seq||0)+1,pasta=ST.dir;if(ST.mode!=='pasta'||!pasta)return this.apply();   /* WASTE-LEITURA-RESTO: só a leitura mais nova, da pasta conectada, troca a logo */
+  try{const fh=await pasta.getFileHandle('Logo.png');const f=await fh.getFile();if(n!==this.seq||pasta!==ST.dir)return;if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(f)}catch(e){if(n!==this.seq||pasta!==ST.dir)return;if(this.url)URL.revokeObjectURL(this.url);this.url=null}this.apply()},
  async dataUrl(){const s0=this.src();if(!s0)return null;if(s0.startsWith('data:'))return s0;return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);try{ok(c.toDataURL('image/png'))}catch(e){ok(null)}};im.onerror=()=>ok(null);im.src=s0})},
  apply(){$$('.brandLogo').forEach(i=>{const s0=this.src();if(s0){i.src=s0;i.hidden=false}else i.hidden=true});const img=$('#brandLogo');if(!img)return;const s=this.src();if(s){if(img.getAttribute('src')!==s)img.src=s;img.hidden=false}else{img.hidden=true;img.removeAttribute('src')}},
  toDataUrl(file){return new Promise((ok,ko)=>{if(file.size>5e6)return ko(new Error('Arquivo muito grande (máx. 5 MB).'));const fr=new FileReader();fr.onerror=()=>ko(new Error('Não foi possível ler o arquivo.'));
@@ -32071,23 +32072,28 @@ function renderConfig(){{const l=$('#lnkMetasWaste');if(l)l.href=typeof vacPorta
  :ST.mode==='teste'?'<p class="warn">Modo de teste: nada é gravado. Recarregue a página para sair.</p>'
  :`<p><span class="dot wn"></span>Sem pasta da rede: os dados ficam só neste navegador. Escolha a pasta (a mesma do OEE e do Gel) para compartilhar a base.</p>`;
 }
-async function renderEntrada(){const box=$('#entradaBox');box.innerHTML='';if(ST.mode!=='pasta')return;
- try{const d=await subDir(DIR_IN,false);const fs=[];for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;/\.(xlsx|xls|xlsm|csv|txt)$/i.test(n))fs.push(h);
+/* WASTE-LEITURA-RESTO: a lista só é desenhada pela leitura mais nova, da pasta conectada; "Interpretar" com a pasta trocada não lê */
+const ENT={seq:0};
+async function renderEntrada(){const box=$('#entradaBox');const n=++ENT.seq,pasta=ST.dir;box.innerHTML='';if(ST.mode!=='pasta')return;
+ try{const d=await subDir(DIR_IN,false,pasta);const fs=[];for await(const[k,h]of d.entries())if(h.kind==='file'&amp;&amp;/\.(xlsx|xls|xlsm|csv|txt)$/i.test(k))fs.push(h);
+  if(n!==ENT.seq||pasta!==ST.dir)return;
   if(fs.length)box.innerHTML=`<label>Na pasta de entrada <select id="entSel">${fs.map(h=>`<option>${esc(h.name)}</option>`).join('')}</select></label> <button class="b" id="entGo">Interpretar arquivo</button>`;
-  const g=$('#entGo');if(g)g.onclick=async()=>{const h=fs.find(x=>x.name===$('#entSel').value);readFile(await h.getFile(),true)};
+  const g=$('#entGo');if(g)g.onclick=async()=>{if(pasta!==ST.dir){toast('A pasta mudou. Escolha o arquivo de novo.');renderEntrada();return}const h=fs.find(x=>x.name===$('#entSel').value);const fl=await h.getFile();if(pasta!==ST.dir){toast('A pasta mudou. Escolha o arquivo de novo.');renderEntrada();return}readFile(fl,true,pasta)};
   $('#nav [data-t=importar]').innerHTML='Importar'+(fs.length?` <span class="badge">${fs.length}</span>`:'');
  }catch(e){}}
 
 /* ===================== IMPORTAÇÃO: entrada ===================== */
-async function readFile(file,entrada=false){
+/* WASTE-LEITURA-RESTO: só o arquivo escolhido por último monta a prévia; o da pasta de entrada, só se a pasta continua a mesma */
+async function readFile(file,entrada=false,pasta=entrada?ST.dir:null){const n=readFile.seq=(readFile.seq||0)+1,vale=()=>n===readFile.seq&amp;&amp;(!entrada||pasta===ST.dir);
  try{let rows,raw=file;
   if(/\.(xlsx|xls|xlsm)$/i.test(file.name)){const X=await loadXLSX();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true});
     let best=null;for(const n of wb.SheetNames){const r=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(findHeaderSafe(r)>=0){best=r;break}if(!best)best=r}rows=best.map(r=>r.map(c=>c instanceof Date?c.toISOString().slice(0,10):c))}
   else{const t=await file.text();if(isKKBCList(t))rows={list:t};else rows=parseText(t)}
   if(Array.isArray(rows)&amp;&amp;!isKKBCGrade(rows)){const lt=rowsToListText(rows);if(isKKBCList(lt))rows={list:lt}}
+  if(!vale())return;
   const meta={arquivo:file.name,size:file.size,hash:hash(file.name+file.size+file.lastModified),per:$('#impPer').value,raw,entrada};
   $('#impSrc').textContent='Arquivo: '+file.name;IMP=null;const r=rows.list!=null?interpretList(rows.list,meta):isKKBCGrade(rows)?interpretGrade(rows,meta):interpret(rows,meta);if(r&amp;&amp;r.err)$('#impPrev').innerHTML=`<div class="note e">${esc(r.err)}</div>`;
- }catch(e){console.error(e);$('#impPrev').innerHTML=`<div class="note e">${esc(e.message||e)}</div>`}}
+ }catch(e){if(!vale())return;console.error(e);$('#impPrev').innerHTML=`<div class="note e">${esc(e.message||e)}</div>`}}
 function findHeaderSafe(r){try{return findHeader(r.map(x=>x.map(c=>String(c??''))))}catch(e){return-1}}
 function interpretPaste(){const t=$('#impTxt').value;if(!t.trim()){toast('Cole os dados ou escolha um arquivo.');return}
  const meta={arquivo:'Colagem '+fmtDT(nowISO()),hash:hash(t),per:$('#impPer').value,raw:t,size:t.length};
@@ -73775,8 +73781,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "283f99e7ed3e946efc7befa5b0810e6a966a5996fe833fd2de63dd334a277adf",
-      "bytes": 1271369
+      "sha256": "b789bcdaa44ad55ee6b06b40fcbd1773deccd111980b89c85c166ba2b25ee4dd",
+      "bytes": 1272534
     },
     {
       "id": "gel",
@@ -73831,7 +73837,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5a9d33de899d64fa4934d1c6681dfb972c2e38e64ecdcd1ea223520bf031caa2",
+  "enginesSha256": "61dfeb22ab641d151575438894a831263b762828e6526b0683e55ff915c721bc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
