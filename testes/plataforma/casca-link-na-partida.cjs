@@ -34,11 +34,15 @@ const M = [
     const [P, T, L, Q] = M[0];
     await caso('portal: link pedido logo depois de a casca posicionar abre e fica', P, T, 'depois', L, fica(Q));
     await caso('portal: link para outra aba (#config) logo antes de a casca posicionar abre e fica', P, T, 'antes', "'#config'", fica("App.tab==='config'"));
+    /* juiz de 24/12/2026: o link já lido, pedido de novo logo depois do clique na casca, abre (o descarte de 1 s vale só para o endereço ainda não lido) */
+    for (const como of ['link', 'tela']) await caso('inic: o mesmo link de ação, já aberto pelo ' + (como === 'link' ? 'link' : 'clique na tela') + ', pedido de novo logo depois do clique na casca abre', M[3][0], M[3][1], '', "''", async (f, p) => { await p.waitForTimeout(2300);
+      if (como === 'link') await f.evaluate(l => { location.hash = (0, eval)(l); }, M[3][2]); else await f.evaluate(l => { history.replaceState(history.state, '', (0, eval)(l)); rota(); }, M[3][2]); await f.waitForFunction(M[3][3]); await p.waitForTimeout(300);
+      await f.evaluate(() => vacPagina.ir('s5', '', { from: '2026-11-01', to: '2026-11-27', turno: '' })); await p.waitForTimeout(300); assert.equal(await f.evaluate(() => App.tab), 's5'); await f.evaluate(l => { location.hash = (0, eval)(l); }, M[3][2]); await f.waitForFunction(M[3][3], null, { timeout: 5000 }); });
     /* já posicionado: a pessoa clica numa aba da casca logo depois do link, antes de o módulo ler o endereço. O clique é o mais novo e vence */
     const C = { from: '2026-11-01', to: '2026-11-27', turno: '' };
-    for (const [rota, titulo, link, , outra] of [[...M[0], 'config'], [...M[1], 'tags'], [...M[3], 's5'], [...M[4], 'config']]) await caso(rota.split('?')[0] + ': clique numa aba da casca depois do link vence', rota, titulo, '', "''", async (f, p) => { await p.waitForTimeout(2300);
+    for (const [rota, titulo, link, , outra] of [[...M[0], 'config'], [...M[1], 'tags'], [...M[3], 's5'], [...M[4], 'config'], [...M[5], 'pareto'], [...M[6], 'plan'], [...M[7], 'op'], [...M[8], 'comp']]) await caso(rota.split('?')[0] + ': clique numa aba da casca depois do link vence', rota, titulo, '', "''", async (f, p) => { await p.waitForTimeout(2300);
       const n = await f.evaluate(() => history.length), d = await f.evaluate(([link, outra, C]) => { location.hash = (0, eval)(link); vacPagina.ir(outra, '', C); return history.length; }, [link, outra, C]); await p.waitForTimeout(600);
-      assert.equal(await f.evaluate(() => App.tab), outra); assert.ok(await f.evaluate(() => history.length) <= d && d <= n + 1, 'entrada a mais no histórico'); });
+      assert.equal(await f.evaluate(() => vacPagina.aba()), outra); assert.equal(await f.evaluate(() => !!document.querySelector('.mod-bg,.modal.on,#ov')), false, 'o link abriu por cima'); assert.ok(await f.evaluate(() => history.length) <= d && d <= n + 1, 'entrada a mais no histórico'); });
     /* dois pedidos da casca seguidos (posicionar e, logo atrás, o clique) */
     await caso('portal: link, casca posiciona e clique em outra aba, tudo antes da leitura: o clique vence', P, T, '', "''", async (f, p) => { await p.waitForTimeout(2300);
       await f.evaluate(([l, C]) => { location.hash = (0, eval)(l); vacPagina.ir('cadastros', '', { ...C, from: '2026-11-02' }); vacPagina.ir('config', '', C); }, [L, C]); await p.waitForTimeout(600); assert.equal(await f.evaluate(() => App.tab), 'config'); });
