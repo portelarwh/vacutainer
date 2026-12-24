@@ -4,6 +4,7 @@
 //   2 (Produção e Equipamentos) a base muda antes de cada conferência: na 3ª vez nada é escrito, a fila fica guardada e o texto diz isso;
 //     solta a trava, a gravação seguinte grava.
 //   3 (Produção e Equipamentos) a conferência não consegue ler o arquivo: erro de leitura, nada escrito, fila guardada (nunca "igual").
+//   4 (Equipamentos, Iniciativas, Linha 360°) uma releitura paralela durante a gravação não vira "mudou" (achado da bateria: 3 vezes "mudou" sem ninguém gravar).
 // ATUALIZACAO-PERDIDA (b), só a Produção: as confirmadas ficam no IndexedDB e o que sumiu da base enquanto a página estava fechada é avisado.
 //   4 B grava e confirma, fecha; outra gravação volta a base para antes da de B; B reabre a pasta: faixa com o item, o valor e quem; "Entendi"
 //     tira a faixa e ela não volta.
@@ -122,6 +123,15 @@ const TRAVA = nome => {
       const i1 = await ids(), rA = await A.f.evaluate(() => ({ fila: Store.queue.length, erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300) }));
       caso(i1b.includes('apB-' + rota) && i1.includes('apA-' + rota) && i1.includes('apB-' + rota) && rA.fila === 0 && !rA.erro,
         `${n} · 1 B grava e confirma entre a leitura e a escrita de A: A relê e o arquivo fica com as duas`, JSON.stringify({ B: rB, antes: i1b.slice(-3), depois: i1.slice(-3), A: rA }));
+      // 4 · uma releitura paralela (a de voltar à janela) durante a gravação não vira "mudou" (o que ler() viu fica preso ao objeto lido, VAC_LIDO)
+      if (rota !== 'paradas') {
+        await poe(A, 'apA4-' + rota);
+        const r4 = await A.f.evaluate(async () => { const o = Store.ler; let dentro = false, vezes = 0;
+          Store.ler = async function (...a) { const v = await o.apply(this, a); if (!dentro) { dentro = true; vezes++; o.apply(this, a).catch(() => { }).finally(() => { dentro = false; }); } return v; };
+          try { await Store.save(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); } finally { Store.ler = o; }
+          return { fila: Store.queue.length, erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), vezes }; });
+        caso((await ids()).includes('apA4-' + rota) && r4.fila === 0 && !r4.erro && r4.vezes >= 1, `${n} · 4 uma releitura paralela durante a gravação não vira "mudou"`, JSON.stringify(r4));
+      }
       if (rota !== 'equip') return;
       // 2
       await A.f.evaluate(() => { window.__trava.modo = 'mexe'; window.__trava.mexe = 0; }); await poe(A, 'apA2-' + rota); const r2 = await grava(A), i2 = await ids(), mx = await A.f.evaluate(() => window.__trava.mexe);
