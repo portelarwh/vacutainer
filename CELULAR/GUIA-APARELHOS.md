@@ -168,7 +168,9 @@ Use o celular ADM, o de um líder e o de um operador. Inclua um iPhone, se a equ
 11. No fim do turno, confira o Drive: respostas e backup chegaram.
 12. Se houver um técnico no piloto, ele deixa um atendimento aberto e o app na tela. Nos 30 minutos finais do turno, deve aparecer a faixa com o botão **Ver lista**.
 
-**A plataforma não lê o Drive sozinha.** Sem os passos 8 e 9, o resultado fica só no celular e no Drive. Depois de importar, não volte a plataforma para uma versão anterior: ela pode apagar o NOK do Center Line ao editar a execução.
+**A plataforma não lê o Drive sozinha.** Sem os passos 8 e 9, o resultado fica só no celular e no Drive.
+
+**Antes do passo 9, atualize a plataforma em todas as estações.** Uma plataforma anterior, ao mudar o valor de um Center Line importado, apaga o NOK, a observação, quem respondeu, o motivo sem foto e o valor original. Pelo mesmo motivo, não volte a plataforma para uma versão anterior depois de importar.
 
 Observe e anote:
 
