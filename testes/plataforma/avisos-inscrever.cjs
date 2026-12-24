@@ -1,6 +1,6 @@
 // Avisos com o app fechado · a inscrição deste celular em Dados e envio, a oferta única, a troca de pessoa, o contato e a configuração publicada pelo ADM.
 // Página publicada, receptor v8 de verdade em Node. O serviço de push do navegador é simulado (o service worker de verdade está em avisos-sw). Dados fictícios.
-const assert = require('assert/strict'), { montar, at, rot, PESSOAS, CFGO, JOR, GRAVA } = require('./avisos-base.cjs'), { receptor, chavesAviso } = require('../receptor-sim.cjs');
+const assert = require('assert/strict'), { montar, at, rot, PESSOAS, JOR, GRAVA } = require('./avisos-base.cjs'), { receptor, chavesAviso, codigo } = require('../receptor-sim.cjs');
 const ok = m => console.log('ok ' + m), PAR = chavesAviso(), PAR2 = chavesAviso(), HORA = '2026-12-14T10:00', AGORA = Date.parse(HORA + ':00-03:00');
 const novo = (par = PAR) => receptor({ TOKEN: GRAVA, TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x', ...par }, { agora: AGORA });
 const cel = o => ({ op: true, man: true, ges: true, chk: true, enviar: false, ...o }), GENTE = { geradoEm: '2026-12-14T00:00:00Z', perfis: [{ c: 'P1', n: 'Técnico', celular: cel() }, { c: 'P2', n: 'Só produção', celular: cel({ man: false, ges: false, chk: false }) }], gente: PESSOAS.map(x => ({ ...x, p: x.id === '9005' ? 'P2' : 'P1' })) };
@@ -64,6 +64,16 @@ const init = [S => {
       const R = novo(); await abre({ R }); await ativa(); await p.evaluate(async k => { const c = JSON.parse(localStorage.getItem('linha.bk.cap')); c.pub = k; localStorage.setItem('linha.bk.cap', JSON.stringify(c)); await VAC_AVISO_PUSH.conferir(); }, PAR2.AVISO_PUB); assert.equal(await p.evaluate(() => __push.sub.chave.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')), PAR2.AVISO_PUB); assert.equal(insc(R).length, 1);
       await p.evaluate(async () => { localStorage.setItem('teste.perm', 'denied'); await VAC_AVISO_PUSH.conferir(); }); assert.equal(insc(R).length, 0); });
 
+    await caso('F2 receptor voltou da v8 para a v7: não se inscreve em laço, o endereço fica e, com a v8 de volta, tudo segue; inscrição perdida de verdade refaz uma vez', async () => {
+      const R8 = novo(), R7 = receptor({ TOKEN: GRAVA, TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x' }, { agora: AGORA, fonte: codigo('v7') }); let R = R8; const corpos = []; await abre({ R: { get: () => R.get(), post: o => R.post(o) }, corpos }); await ativa();
+      const ep = () => p.evaluate(() => (__push.sub || {}).ep), n = () => corpos.filter(c => c.acao === 'avisoInscrever').length, novos = () => corpos.filter(c => c.acao === 'avisoNovos'), e0 = await ep(), n0 = n(), vez = async () => { await p.evaluate(() => VAC_AVISO_PUSH.novos()); await p.waitForTimeout(60); await p.evaluate(() => VAC_AVISO_PUSH.conferir()); await p.waitForTimeout(40); };
+      R = R7; const q0 = novos().length; for (let i = 0; i < 5; i++) await vez(); assert.ok(novos().length >= q0 + 5, 'perguntou'); assert.equal(novos().at(-1).resp.erro, 'token'); assert.equal(n(), n0, 'v7: nenhuma inscrição nova'); assert.equal(await ep(), e0, 'v7: mesmo endereço');
+      /* celular que já tinha marcado a perda antes: com a v7 conhecida, também espera */
+      await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('linha.bk.cap')); c.v = 7; delete c.pub; localStorage.setItem('linha.bk.cap', JSON.stringify(c)); const k = Object.keys(localStorage).find(k => /"ep":.*"mods":/.test(localStorage[k])), e = JSON.parse(localStorage[k]); localStorage.setItem(k, JSON.stringify({ ...e, perdida: 1 })); }); await vez(); await vez(); assert.equal(n(), n0, 'perda antiga + v7: espera'); assert.equal(await ep(), e0);
+      /* a v8 volta: a marca antiga refaz a inscrição uma vez só */
+      R = R8; await p.evaluate(k => { const c = JSON.parse(localStorage.getItem('linha.bk.cap')); c.v = 8; c.pub = k; localStorage.setItem('linha.bk.cap', JSON.stringify(c)); }, PAR.AVISO_PUB); for (let i = 0; i < 3; i++) await vez(); assert.equal(n(), n0 + 1); assert.equal(insc(R8).length, 1);
+      /* tirada do Drive: a v8 diz que não conhece, e o celular refaz */
+      R8.arquivo('Checklist/avisos/inscricoes.json').c = JSON.stringify({ ...R8.json('Checklist/avisos/inscricoes.json'), itens: {} }); for (let i = 0; i < 3; i++) await vez(); assert.equal(n(), n0 + 2); assert.equal(insc(R8).length, 1); });
     await caso('G contato: diz quantos da própria pessoa ainda não subiram; ilegível não diz nada', async () => {
       const R = novo(), corpos = []; await abre({ R, corpos, ls: { 'mm.atend': [at('a', {}), at('b', { tecId: '9003', tec: 'Bia' })], 'mm.rotinas': [rot('r')] } }); const C = () => corpos.filter(c => c.acao === 'avisoContato'); await ate(() => C().length, 'contato'); assert.deepEqual([C().at(-1).porId, C().at(-1).av, C().at(-1).resp.ok], ['9002', { fila: 0 }, true]);
       const n = C().length; await p.clock.runFor(60000); await p.waitForTimeout(100); assert.equal(C().length, n, 'nada mudou: não repete');

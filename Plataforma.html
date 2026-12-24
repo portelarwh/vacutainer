@@ -70590,7 +70590,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* as mensagens das últimas 24 h, com a chave da inscrição e sem o token; null = não deu para saber */
   async novos(){const i=(await AVISO.pega(['inscricao']).catch(()=>({}))).inscricao,e=this.est();if(!i||i.id!==e.id||i.porId!==(PERF.eu()||{}).id)return null;
    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(i.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'avisoNovos',av:{id:i.id,chave:i.chave}}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
-    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'){this.grava({...e,perdida:1});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
+    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'&amp;&amp;+j.v>=8/* a v7 responde token por não conhecer o pedido */){this.grava({...e,perdida:1});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
   /* uma mudança de inscrição por vez, também entre abas */
   vez(f){const p=this.fila.then(()=>navigator.locks?.request?navigator.locks.request('linha-avisos-push',f):f());this.fila=p.catch(()=>{});return p},
   bytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))},
@@ -70624,6 +70624,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}
    if(e.porId===eu&amp;&amp;e.pub===pub&amp;&amp;e.u===u&amp;&amp;e.ep===ep&amp;&amp;!e.perdida)return;
    if(e.u!==u&amp;&amp;!(s.url===bkCfg().url&amp;&amp;s.pub))return;
+   if(e.porId===eu&amp;&amp;s.url===bkCfg().url&amp;&amp;+s.v<8)return;   /* receptor que voltou de versão: não inscreve ninguém; a inscrição espera a v8 */
    const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
    /* ainda não passou para a pessoa nova: o endereço sai do aparelho já, para nada do outro chegar; a próxima rodada tenta de novo */
    if(!r.ok&amp;&amp;e.porId!==eu)await this.vez(()=>this.tira());return r},

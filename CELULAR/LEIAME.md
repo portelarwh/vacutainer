@@ -144,6 +144,17 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 
 **Meça também a espera**, no piloto, com um cronômetro ou gravando a tela: do toque em **Enviar** até o checklist aparecer como enviado, e do toque em **Concluir** até aparecer concluído. Faça 5 vezes de cada, com os avisos ligados, e mais 5 depois de rodar `pararAvisos`; religue com `prepararAvisos`. Repita no fim do turno, com mais gente usando. Anote os tempos e diga se algum passou de 10 s: aos 40 s o celular desiste e tenta de novo.
 
+**Celular perdido ou roubado:**
+
+1. No Drive, abra `Checklist/avisos/` e baixe `inscricoes.json`.
+2. Abra num editor de texto. Cada registro tem `porId` (o ID da pessoa) e `em` (quando ligou). Se a pessoa já usa um celular novo, o registro dele é o mais recente.
+3. Apague só o registro do celular perdido, com a vírgula que sobrar. Guarde uma cópia do original.
+4. No Drive, clique com o botão direito no arquivo › **Informações do arquivo** › **Gerenciar versões** › **Fazer upload de nova versão**. Não crie um segundo arquivo com o mesmo nome.
+5. Espere 15 minutos e rode **prepararAvisos**. Se aparecer "Atenção" com `inscricoes.json`, o arquivo ficou ilegível: volte a versão anterior.
+6. **Troque também o `TOKEN`** e passe o QR privado novo aos outros celulares. Sem isso, o celular perdido se inscreve de novo quando alguém abre o Linha nele, e continua podendo gravar no Drive.
+
+Para parar todos de uma vez: **pararAvisos** (volta com `prepararAvisos`) ou, se a chave vazou, **trocarChaveAvisos**, logo abaixo.
+
 **Chave dos avisos:**
 
 - `prepararAvisos` cria `AVISO_PRIV` e `AVISO_PUB` nas propriedades do script. Nunca copie `AVISO_PRIV` para mensagem, arquivo ou print. Rodar de novo não troca a chave nem repete o acionador.
