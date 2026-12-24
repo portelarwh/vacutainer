@@ -20,7 +20,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   await B.f.evaluate(t => Actions.submitShift(t.d, t.ps), t); await grava(B);
   await A.f.evaluate(() => { window.__recusa = false; document.querySelectorAll('.toast').forEach(x => x.remove()); });
   for (let i = 0; i < 3; i++) { await A.f.evaluate(() => Store.flush().catch(() => { })); await A.f.waitForTimeout(1200); }
-  const e = await A.f.evaluate(() => ({ conflito: !!Store.S.conflict, status: Store.S.status, ops: Store.S.ops.length, dirty: Store.S.dirty, avisos: [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | ') }));
+  const e = await A.f.evaluate(() => ({ conflito: !!Store.S.conflict, status: Store.S.status, ops: Store.S.ops.length, dirty: Store.S.dirty, avisos: [...document.querySelectorAll('.toast, .overlay')].map(x => x.textContent).join(' | ') }));   /* 3.2.192: o aviso da recusada é o diálogo "Alterações suas que a base não aceitou" (PROD-FILA-RECUSA) */
   const f = await arquivo('oee-vacutainer-base.json'), ps = f.productionDays.find(d => d.id === t.d).shifts.find(s => s.id === t.ps), iv = ps.intervals.find(i => i.id === t.iv);
   const r = { e, good: iv.good, note: ps.note, por: ps.submitted && ps.submitted.by, status: ps.status };
   console.log(JSON.stringify(r));

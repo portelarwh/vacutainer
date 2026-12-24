@@ -11,6 +11,7 @@ const semRuido = erros => erros.filter(e => !/404|Failed to load/.test(e));
 // Casca aberta direto na rota, esperando o módulo (título do iframe) ficar pronto.
 async function abrir(browser, porta, hash, titulo, op = {}) {
   const ctx = await browser.newContext({ viewport: { width: op.largura || 1440, height: op.altura || 900 }, timezoneId: TZ });
+  if (op.v1) await ctx.addInitScript(() => { try { localStorage.setItem('vac.visao', 'V1'); } catch (e) { } });
   const page = await ctx.newPage(), erros = [];
   page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
   if (op.cpu) { const c = await ctx.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: op.cpu }); }
@@ -102,6 +103,18 @@ const CASOS = {
     await page.waitForFunction(() => document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId === 'cons', null, { timeout: 10000 }).catch(() => {});
     const r = await page.evaluate(() => ({ destaque: document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId, hash: location.hash }));
     assert.deepEqual(r, { destaque: 'cons', hash: '#/gel?tab=cons' }, 'destaque e endereço na aba do atalho');
+    assert.deepEqual(semRuido(erros), []); await ctx.close();
+  },
+  // NAV-ABA-MESMA: atalho interno para uma aba que o perfil não mostra na faixa (Paradas › Recorrência na visão V1): a de antes não fica destacada, e clicar nela volta
+  async 'NAV-ABA-MESMA atalho para aba fora da faixa'(b, porta) {
+    const { page, erros, ctx } = await abrir(b, porta, '#/paradas', 'Paradas', { v1: true });
+    const f = await quadro(page, 'Paradas'), faixa = () => page.evaluate(() => ({ abas: [...document.querySelectorAll('.module-tabs [data-tab-id]')].map(x => x.dataset.tabId), destaque: document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId || '', hash: location.hash }));
+    const antes = await faixa(); assert.ok(antes.abas.includes('geral') && !antes.abas.includes('recor'), 'o teste precisa da visão V1 · ' + JSON.stringify(antes)); assert.equal(antes.destaque, 'geral');
+    await f.evaluate(() => App.go('recor')); await page.waitForFunction(() => !document.querySelector('.module-tabs [aria-current="page"]'), null, { timeout: 8000 }).catch(() => {});
+    const r = await faixa(); assert.equal(await f.evaluate(() => App.tab), 'recor');
+    await page.click('.module-tabs [data-tab-id="geral"]'); await f.waitForFunction(() => App.tab === 'geral', null, { timeout: 8000 }).catch(() => {});
+    assert.equal(await f.evaluate(() => App.tab), 'geral', 'clicar na aba de antes volta a ela'); assert.equal(r.destaque, '', 'a aba de antes não fica destacada · ' + JSON.stringify(r)); assert.match(r.hash, /tab=recor/, 'o endereço acompanha');
+    await page.waitForFunction(() => document.querySelector('.module-tabs [aria-current="page"]')?.dataset.tabId === 'geral', null, { timeout: 8000 }); assert.doesNotMatch((await faixa()).hash, /recor/);
     assert.deepEqual(semRuido(erros), []); await ctx.close();
   },
   // NAV-04 (revisão): depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (antes não fazia nada)

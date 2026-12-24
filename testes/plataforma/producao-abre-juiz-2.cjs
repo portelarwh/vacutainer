@@ -92,6 +92,10 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
     await p.goto(base + '#/oee'); await seletor();
     await require('./conectar-pasta.cjs')(p, PASTA); await sessao();
     let f = await quadroNovo();
+    /* pronto() vem antes do fim da conexão: os casos usam a pasta lembrada (IDB dirHandle), gravada no fim do connectFolder.
+       Com a máquina carregada, o caso 10 chegou a começar antes dela (dir undefined em ausenteJa). Espera a conexão terminar. */
+    for (const t0 = Date.now(); !(await f.evaluate(async () => Store.S.mode === 'pasta' && !!(await IDB.get('dirHandle').catch(() => null)))); await p.waitForTimeout(200))
+      if (Date.now() - t0 > 45000) throw new Error('a Produção não terminou de conectar a pasta em 45 s: ' + JSON.stringify(await estado(f)).slice(0, 300));
     const dias0 = (await arquivo()).productionDays.length; let tamanho0 = JSON.stringify(await arquivo()).length, texto0 = JSON.stringify(await arquivo());
     assert.ok(dias0 > 0, 'a base fictícia tem dias de produção: ' + dias0);
     const SV = JSON.parse(texto0).schemaVersion;

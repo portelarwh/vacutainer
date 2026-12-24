@@ -12,7 +12,8 @@ const HTML = process.env.EQ_MAPA_HTML ? path.resolve(process.env.EQ_MAPA_HTML) :
 const html = fs.readFileSync(HTML);
 const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
 const ok = m => console.log('ok ' + m);
-const DEJAVU = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
+/* na janela, não no documento: sob carga o script roda no documento em branco do quadro, que é trocado em seguida */
+const DEJAVU = () => window.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = "*{font-family:'DejaVu Sans'!important}"; document.head.appendChild(s); });
 const menu = (page, nome) => page.locator('nav[aria-label="Navegação principal"] button[aria-label="' + nome + '"]').click();
 const aberta = (f, cod) => f.waitForFunction(c => typeof App !== 'undefined' && App.sobre === c && !!document.querySelector('#l3Sobre'), cod, { timeout: 20000 });
 const fechada = page => page.waitForFunction(() => !document.querySelector('.module-sobre') && !window.vacAppHost.sobre(), null, { timeout: 10000 });
@@ -382,6 +383,9 @@ async function pasta() {
     ok('P condição 1 no modo pasta, relógio andando: a releitura ao voltar o foco não tira o foco do Mapa nem do campo, nem o texto, o cursor e a rolagem da lista');
     // export ausente
     await A.p.evaluate(() => window.fixtureDir.removeEntry('linha360-base.json')); await lf.evaluate(() => vacAoVoltar());
+    /* 3.2.198: a releitura da Linha 360° termina antes do Mapa (o leitor confere de novo um arquivo que não acha, 50 ms). Sem esperar, o Mapa
+       podia abrir ainda com a base de antes na Linha 360° e não fechar: o caso é "export ausente", não a corrida com a releitura */
+    await lf.waitForFunction(() => !Store.baseFound, null, { timeout: 10000 });
     await indisponivel('L3 export ausente', /Linha 360°: (esta pasta ainda não tem a base|a base sumiu da pasta)/);
     assert.deepEqual(A.erros, []);
   }, ['A']);
