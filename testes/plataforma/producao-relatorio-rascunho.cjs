@@ -18,7 +18,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const gravaConfere = async (p, texto) => {
     await grava(p); const base = await arquivo('oee-vacutainer-base.json'), notas = (base.reportNotes || []).filter(n => !n.deleted).map(n => n.text);
     if (notas.includes(texto)) return;
-    const st = await p.f.evaluate(async () => ({ status: Store.S.status, mode: Store.S.mode, dirty: Store.S.dirty, saving: !!Store.S.saving, erro: Store.S.error, ops: (Store.S.ops || []).length, rev: Store.S.baseVersion, notasNaTela: (Store.S.db.reportNotes || []).filter(n => !n.deleted).map(n => n.text), pendente: !!(await Store.IDB.get('pending')) }));
+    const st = await p.f.evaluate(async () => ({ status: Store.S.status, mode: Store.S.mode, dirty: Store.S.dirty, saving: !!Store.S.saving, erro: Store.S.error, ops: (Store.S.ops || []).length, rev: Store.S.baseVersion, notasNaTela: (Store.S.db.reportNotes || []).filter(n => !n.deleted).map(n => n.text), pendente: (await Store.IDB.chaves('pend:')).length > 0 }));
     const aud = (base.auditLog || []).slice(-4).map(a => [a.ts, a.user, a.action, a.entity, a.dbVersion].join(' '));
     throw new Error('gravação da outra estação não chegou ao arquivo: ' + JSON.stringify({ texto, estacao: st, arquivo: { rev: base.databaseVersion, em: base.lastModifiedAt, por: base.lastModifiedBy, notas, aud } }));
   };

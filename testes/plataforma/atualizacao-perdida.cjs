@@ -51,12 +51,12 @@ const TRAVA = nome => {
   /* ---------- Produção ---------- */
   if (!so || so === 'producao') await prod(async ({ A, B, arquivo }) => {
     const notas = async () => ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text);
-    const est = X => X.f.evaluate(async () => ({ status: Store.S.status, dirty: Store.S.dirty, ops: (Store.S.ops || []).length, voltaram: Store.S.voltaram || 0, pend: !!(await Store.IDB.get('pending')) }));
+    const est = X => X.f.evaluate(async () => ({ status: Store.S.status, dirty: Store.S.dirty, ops: (Store.S.ops || []).length, voltaram: Store.S.voltaram || 0, pend: (await Store.IDB.chaves('pend:')).length > 0 }));
     /* o estado e o arquivo no instante em que o flush volta (a nova tentativa agendada pode gravar logo depois) */
     const tenta = (X, modo, chave, texto) => X.f.evaluate(async ([modo, chave, texto]) => {
       window.__trava.modo = modo; window.__trava.mexe = 0; Actions.saveReportNote(chave, texto); await Store.flush().catch(() => { });
       const f = await Store.S.backend.read(), base = f ? JSON.parse(f.text) : {};
-      return { noArquivo: (base.reportNotes || []).some(n => !n.deleted && n.text === texto), mexe: window.__trava.mexe, status: Store.S.status, dirty: Store.S.dirty, ops: (Store.S.ops || []).length, pend: !!(await Store.IDB.get('pending')), msg: String(Store.S.error || '').slice(0, 300) };   /* o texto que a página mostra na faixa de status */
+      return { noArquivo: (base.reportNotes || []).some(n => !n.deleted && n.text === texto), mexe: window.__trava.mexe, status: Store.S.status, dirty: Store.S.dirty, ops: (Store.S.ops || []).length, pend: (await Store.IDB.chaves('pend:')).length > 0, msg: String(Store.S.error || '').slice(0, 300) };   /* o texto que a página mostra na faixa de status */
     }, [modo, chave, texto]);
     await A.f.evaluate(TRAVA, 'oee-vacutainer-base.json');
     // 1

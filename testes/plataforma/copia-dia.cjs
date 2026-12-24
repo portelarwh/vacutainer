@@ -59,7 +59,7 @@ const c = (marca, d) => ({ planta: 'PF01', linhas: [{ ordem: '1000' + marca.leng
     const bNoMeio = JSON.stringify((await lerP()).auditLog).includes('zzB' + n);
     const nome = await solta(A), rA = await A.f.evaluate(() => __pA), st = await A.f.evaluate(() => Store.S.status + ' ' + (Store.S.error || ''));
     if (!falha) await A.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 20000 }).catch(() => {});
-    const log = JSON.stringify((await lerP()).auditLog), guardada = await A.f.evaluate(async n => Store.S.dirty && JSON.stringify(Store.S.db.auditLog).includes('zzA' + n) && !!(await Store.IDB.get('pending')), n);
+    const log = JSON.stringify((await lerP()).auditLog), guardada = await A.f.evaluate(async n => Store.S.dirty && JSON.stringify(Store.S.db.auditLog).includes('zzA' + n) && (await Store.IDB.chaves('pend:')).length > 0, n);
     const ok = falha ? bNoMeio && log.includes('zzB' + n) && !log.includes('zzA' + n) && guardada && Store_naoSalvo(st) : bNoMeio && log.includes('zzA' + n) && log.includes('zzB' + n);
     caso(ok, falha ? 'Produção 6 cópia diária que falha com B gravando no meio: A não grava por cima, a de B fica e a de A continua guardada' : 'Produção 5 alteração de B durante a cópia diária de A: as duas ficam no arquivo, sem esperar B reler',
       `cópia presa ${nome} · A ${rA} ${st} · B no meio ${bNoMeio} · tem A ${log.includes('zzA' + n)} · tem B ${log.includes('zzB' + n)} · guardada ${guardada}`);
