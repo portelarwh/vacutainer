@@ -19,7 +19,7 @@
 //   P2-1 "Gravar agora" com o navegador sem espaço: a pendência não some.
 //   P2-2 backup mais velho restaurado depois da pendência: ela é oferecida (os IDs ficam na auditoria, o valor não).
 //   P3a pendência antiga sem id e edição nova: as duas ficam guardadas.
-// O que está guardado é lido direto do IndexedDB (prod-pend-util.cjs): o teste vale antes e depois do armazém da 3.2.229.
+// O que está guardado é lido direto do IndexedDB (prod-pend-util.cjs): o teste vale antes e depois do armazém da 3.2.230.
 // Pastas fictícias (OPFS): a da estação, "p2" com outra base e "p6" só com o cadastro. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };

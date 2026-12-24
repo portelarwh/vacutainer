@@ -47,4 +47,4 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
     return await fn(...E);
   } finally { await b.close(); srv.close(); }
 };
-module.exports.isola = isola;   /* prod-pend-229: estação sem pasta na casca */
+module.exports.isola = isola;   /* prod-pend-juiz: estação sem pasta na casca */

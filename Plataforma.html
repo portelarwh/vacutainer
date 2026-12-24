@@ -13615,12 +13615,12 @@ const IDB = (() => {
     });
   }
   // falha do IndexedDB nunca impede a aplicação de abrir: cai para memória
-  const safe = async (f, memF) => { try { const db = await open(); if (!db) return memF(); return await f(); } catch (e) { if (e &amp;&amp; (e.name === 'DataCloneError' || e.name === 'QuotaExceededError')) throw e;   /* PROD-PEND-PASTA (3.2.229): sem espaço não vira memória calada */ console.warn('Cache do navegador indisponível; usando memória.', e); useMem(); dbp = Promise.resolve(null); return memF(); } };
+  const safe = async (f, memF) => { try { const db = await open(); if (!db) return memF(); return await f(); } catch (e) { if (e &amp;&amp; (e.name === 'DataCloneError' || e.name === 'QuotaExceededError')) throw e;   /* PROD-PEND-PASTA (3.2.230): sem espaço não vira memória calada */ console.warn('Cache do navegador indisponível; usando memória.', e); useMem(); dbp = Promise.resolve(null); return memF(); } };
   return {
     get: k => safe(() => tx('readonly', st => st.get(k)), () => mem.get(k)),
     set: (k, v) => safe(() => tx('readwrite', st => st.put(v, k)), () => { mem.set(k, v); }),
     del: k => safe(() => tx('readwrite', st => st.delete(k)), () => { mem.delete(k); }),
-    /* PROD-PEND-PASTA (3.2.229): chaves com um prefixo, e gravar e apagar várias chaves numa transação só (tudo ou nada) */
+    /* PROD-PEND-PASTA (3.2.230): chaves com um prefixo, e gravar e apagar várias chaves numa transação só (tudo ou nada) */
     chaves: pre => safe(async () => ((await tx('readonly', st => st.getAllKeys())) || []).filter(k => typeof k === 'string' &amp;&amp; k.startsWith(pre)), () => [...mem.keys()].filter(k => typeof k === 'string' &amp;&amp; k.startsWith(pre))),
     troca: (puts, dels) => safe(() => tx('readwrite', st => { for (const [k, v] of puts || []) st.put(v, k); for (const k of dels || []) st.delete(k); }), () => { for (const [k, v] of puts || []) mem.set(k, v); for (const k of dels || []) mem.delete(k); }),
     _useMemory: () => { mem = new Map(); dbp = Promise.resolve(null); }
@@ -13846,7 +13846,7 @@ const Store = (() => {
   const savePendingSoon = U.debounce(() => savePending(), 400);
 
   function setStatus(st, err) { S.status = st; S.error = err || null; emit('status'); }
-  /* PROD-PEND-PASTA (3.2.229, juiz da coordenação): armazém da pendência. Cada sessão de edição guarda a sua numa chave própria ('pend:' + id)
+  /* PROD-PEND-PASTA (3.2.230, juiz da coordenação): armazém da pendência. Cada sessão de edição guarda a sua numa chave própria ('pend:' + id)
      do IndexedDB e cada aba grava só as suas. O id (aba + contador + hora) nasce com a sessão e morre com ela: a gravação confirmada apaga a
      chave; trocar a base em uso (ler uma pasta, modo local, abrir arquivo, importar, exemplo) fecha a sessão e a pendência fica guardada,
      para ser oferecida. A trava 'oee-pend' serve só para assumir, descartar e migrar. A aba viva (trava 'oee-aba-<aba>') nunca tem a sua
@@ -13945,7 +13945,7 @@ const Store = (() => {
     for (const id of ids) { const a = m.get(id); if (!a || !ACHA_DIA[a.entity]) continue; const x = acharReg(p.db, a), y = acharReg(db, a); if (!x || !y || JSON.stringify(x, replacer) !== JSON.stringify(y, replacer)) return false; }
     return true;
   }
-  async function saveCache() { if (S.mode === 'exemplo') return; if (S.db) try { await IDB.set('cache', { db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode }); } catch (e) { console.warn('cópia do navegador', e); } }   /* 3.2.229: a cópia de recuperação sem espaço não derruba a gravação */
+  async function saveCache() { if (S.mode === 'exemplo') return; if (S.db) try { await IDB.set('cache', { db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode }); } catch (e) { console.warn('cópia do navegador', e); } }   /* 3.2.230: a cópia de recuperação sem espaço não derruba a gravação */
 
   function audit(db, e) {
     /* 2.4.78 · R-02: a auditoria guarda também o ID da pessoa (o nome é informativo) */
@@ -14341,7 +14341,7 @@ const Store = (() => {
         /* prova numa versão maior: os IDs de auditoria das nossas alterações e o último registro do que gravamos (vale também sem fila, depois de
            reabrir com pendência, restaurar ou importar) */
         const un = ultimoId(next), prova = [...new Set(nossas.flatMap(o => o.ids || []).concat(un &amp;&amp; un !== anchor ? [un] : []))];   /* o último registro só prova se for nosso, posterior à base lida */
-        /* PER-04 · PROD-RETENTA (3.2.229): registrada ANTES de escrever. Se a escrita grava e lança erro (ex.: close() que cai depois de gravar),
+        /* PER-04 · PROD-RETENTA (3.2.230): registrada ANTES de escrever. Se a escrita grava e lança erro (ex.: close() que cai depois de gravar),
            a nova tentativa reconhece a nossa gravação pelo saveId e não reaplica (antes, a alteração entrava duas vezes) */
         S.ultimaEscrita = { saveId: next.saveId, version: next.databaseVersion, rev0, anchor, anc, nRest, baseId: next.baseId, prova };
         if ((be0.writeSeIgual ? await be0.writeSeIgual(text, ext ? ext.lido : null) : (await be0.write(text), 'ok')) === 'mudou') {   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura */
@@ -14350,7 +14350,7 @@ const Store = (() => {
         }
         const check = await readExternal(be0);   /* ORD-PEND (juiz da 3.2.212): confere na pasta em que gravou, mesmo que a página já esteja noutra */
         if (trocou()) {   /* a pasta foi trocada durante a escrita: a página já é da outra pasta e não é dada como salva; a pendência guardada da origem só sai se a origem confirmou */
-          if (check &amp;&amp; check.db.saveId === next.saveId &amp;&amp; idSess) await naFila(async () => { const x = await IDB.get(PEND + idSess).catch(() => null); if (x &amp;&amp; x.rev === rev0) await IDB.del(PEND + idSess).catch(() => { }); });   /* 3.2.229: a sessão que a troca guardou, se nada mudou depois do gravado */   /* só se nada foi alterado depois do que foi gravado */
+          if (check &amp;&amp; check.db.saveId === next.saveId &amp;&amp; idSess) await naFila(async () => { const x = await IDB.get(PEND + idSess).catch(() => null); if (x &amp;&amp; x.rev === rev0) await IDB.del(PEND + idSess).catch(() => { }); });   /* 3.2.230: a sessão que a troca guardou, se nada mudou depois do gravado */   /* só se nada foi alterado depois do que foi gravado */
           flushSoon(); return;
         }
         const sobreANossa = !!(check &amp;&amp; check.db.databaseVersion > next.databaseVersion);   /* PER-04: outra estação já gravou sobre a nossa versão */
@@ -14382,7 +14382,7 @@ const Store = (() => {
         await savePending();
         const msg = e &amp;&amp; e.name === 'NotAllowedError' ? 'Sem permissão para gravar na pasta da rede.' : e &amp;&amp; e.name === 'NotFoundError' ? 'A pasta da rede não está acessível.' : (e &amp;&amp; e.message) || String(e);
         setStatus('erro', msg + (S.erroGuarda ? ' ' + SEM_ESPACO : '')); emit('save-error');
-        /* PROD-RETENTA (3.2.229): tenta de novo sozinha em 15 s (antes, só no arquivo ausente); a base trocada espera a pessoa decidir na faixa */
+        /* PROD-RETENTA (3.2.230): tenta de novo sozinha em 15 s (antes, só no arquivo ausente); a base trocada espera a pessoa decidir na faixa */
         if (!S.trocada) { const be = S.backend; setTimeout(() => { if (S.dirty &amp;&amp; S.mode === 'pasta' &amp;&amp; S.backend === be &amp;&amp; !S.saving &amp;&amp; !S.conflict) flush().catch(() => { }); }, 15000); }   /* PROD-ABRE (P0): ao voltar, reaplica sobre a base da outra estação */
         throw e;
       } finally { S.saving = false; }
@@ -14502,7 +14502,7 @@ const Store = (() => {
       return 'created';
     }
     if (opts.vez != null &amp;&amp; opts.vez !== conVez) return 'superada';
-    /* PROD-PEND-PASTA (3.2.229): ler a pasta fecha a sessão de edição da página. O que não foi gravado (modo local, arquivo, outra pasta ou
+    /* PROD-PEND-PASTA (3.2.230): ler a pasta fecha a sessão de edição da página. O que não foi gravado (modo local, arquivo, outra pasta ou
        base, ou esta pasta depois de uma falha) fica guardado com a origem e é oferecido abaixo; nunca é escrito na base lida nem dado como
        salvo. Guarda de novo se houve edição durante a escrita (P1-D); daqui até a troca não há espera. Sem espaço no navegador: não troca. */
     await guardaAntesDeTrocar();
@@ -18178,7 +18178,7 @@ function pendLista(p) {
     return `<p><b>Digitado neste navegador:</b></p><ul data-vac-pend-itens>${out.slice(0, 12).map(t => `<li>${t}</li>`).join('')}${out.length > 12 ? `<li>e mais ${out.length - 12}</li>` : ''}</ul>`;
   } catch (e) { return ''; }
 }
-/* PROD-PEND-PASTA (3.2.229, ajuste 6): as alterações guardadas neste navegador, com data, pasta e número de alterações; nada sai sozinho */
+/* PROD-PEND-PASTA (3.2.230, ajuste 6): as alterações guardadas neste navegador, com data, pasta e número de alterações; nada sai sozinho */
 async function verGuardadas() {
   const L = await Store.listaGuardadas(); Store.contaGuardadas();
   if (!L.length) { toast('Nenhuma alteração guardada neste navegador.'); return; }
@@ -27642,7 +27642,7 @@ async function boot() {
     started = true;
   }
   if (!started) await Store.startLocal(Model.emptyBase(Store.S.user || 'Administrador'));
-  /* PROD-PEND-PASTA (3.2.229, ajuste 3): F5 sem pasta: a alteração guardada mais recente sem aba dona viva, feita fora da pasta, volta direto na
+  /* PROD-PEND-PASTA (3.2.230, ajuste 3): F5 sem pasta: a alteração guardada mais recente sem aba dona viva, feita fora da pasta, volta direto na
      tela (antes, a vaga única podia ser de outra aba, ou ter sido trocada); as outras ficam na pílula "guardadas" */
   if (Store.S.mode === 'local' || Store.S.mode === 'arquivo') { try { await Store.retomarLocal(); } catch (e) { console.warn('pendência', e); } } else Store.contaGuardadas();
   App.sel.lineId = 'line_vac';
@@ -75680,7 +75680,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "64d8b3fe70605c7cfa60045c12e2d02c9655e8683e7e4e2bc30b44f649b7b70a",
+      "sha256": "5b1e8613c9d8d9a101487d2ffe05a1fe7bed22674a95c690330b626a25f37eb8",
       "bytes": 2925730
     },
     {
@@ -75743,7 +75743,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "90ea3e8bda0c099c9680a2b982272e932fa65c0b3f73fc3e1eb04e5f00ee74bc",
+  "enginesSha256": "27b7cf03707bd3ced9e8234275fa5c6854ba369512c14e1f8a530ceae2701f35",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -79750,7 +79750,7 @@ async function pendingRecords(scope) {
     try {
       for (const store of [...db.objectStoreNames]) {
         if (store !== "ops" &amp;&amp; store !== "kv") continue;
-        /* PROD-PEND-PASTA (3.2.229): a Produção guarda cada pendência numa chave própria ('pend:' + id) */
+        /* PROD-PEND-PASTA (3.2.230): a Produção guarda cada pendência numa chave própria ('pend:' + id) */
         const pend = store === "kv" ? await new Promise((ok) => { try { const req = db.transaction(store).objectStore(store).getAllKeys(); req.onsuccess = () => ok((req.result || []).filter((k) => typeof k === "string" &amp;&amp; k.startsWith("pend:"))); req.onerror = () => ok([]); } catch { ok([]); } }) : [];
         const keys = store === "ops" ? [null] : ["pending", "cadFila", "fsPending.reserva", ...pend];
         for (const key of keys) {

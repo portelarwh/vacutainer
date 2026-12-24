@@ -1,4 +1,4 @@
-// PROD-PEND-PROP (juiz da coordenação, 24/12/2026; 3.2.229): teste de propriedade da pendência da Produção. Duas abas do mesmo computador
+// PROD-PEND-PROP (juiz da coordenação, 24/12/2026; 3.2.230): teste de propriedade da pendência da Produção. Duas abas do mesmo computador
 // (mesmo IndexedDB) e duas pastas fictícias (p1 com a base da estação, p2 com outra base). Cada sequência sorteia de 6 a 12 passos, só entre
 // os possíveis no estado de cada aba: editar, editar durante uma gravação lenta, gravação falhar ou voltar, close() que grava e cai, sem espaço
 // no navegador (liga e desliga), fechar no X a janela "Alterações não gravadas", "Gravar agora" nela (nas duas abas ao mesmo tempo, quando as
