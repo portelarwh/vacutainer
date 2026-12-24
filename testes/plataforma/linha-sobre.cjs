@@ -463,7 +463,7 @@ async function pasta() {
     const b1 = await ler(A.p), q1 = b1.pontos.find(p => p.id === PX);
     assert.deepEqual([q1.x, q1.y], [JSON.parse(antes).x, JSON.parse(antes).y], 'o Mover ponto não entra sem configurar');
     assert.ok(b1.pontos.some(p => p.id !== PX && p.nome === 'Renomeado na espera'), 'o resto da fila grava');
-    assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && /77/.test(JSON.stringify(a))) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
+    assert.ok(!b1.auditoria.slice(aud0).some(a => a.k === 'ponto' && a.ref === String(PX)) && b1.auditoria.length === aud0 + 1, 'a auditoria registra só o que valeu: ' + JSON.stringify(b1.auditoria.slice(aud0)));
     assert.deepEqual(await A.f.evaluate(() => Store.queue.map(o => [o.k, o.it.x, !!o.viaSobre])), [['ponto', 77, true]], 'o Mover ponto continua na fila');
     assert.match(await avisos(A.f), /aguardando/); assert.doesNotMatch(await avisos(A.f), /não permite/);
     await A.f.evaluate(async () => { await Store.save(); }); assert.equal(await A.f.evaluate(() => Store.queue.length), 1, 'outra gravação sem configurar: continua esperando');
