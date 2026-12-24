@@ -1783,6 +1783,8 @@ const vacFila = (() => {
     } catch (e) { falhou(e); } };
     F.reservas = () => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
     F.vivas = () => { const L = abas(pagina).filter(x => x.id !== aba); for (const id of presas || []) if (!L.some(x => x.id === id)) try { const v = JSON.parse(localStorage.getItem('vac.aba.' + pagina + '.' + id)); if (v) L.push({ id, pend: !!v.pend }); } catch (e) { } return L; };
+    /* PENDENTE-FANTASMA (24/12/2026): a cópia pendente (base inteira) é de outra aba ainda aberta? Quem abre depois não copia a marca dela. Teste pendente-fantasma */
+    F.donaAberta = async copia => { if (!copia || !copia.p || !copia.aba || copia.aba === aba) return false; presas = await F.presas(); return F.vivas().some(x => x.id === copia.aba); };
     F.marcarPendente = v => { if (F.pend !== !!v) { F.pend = !!v; sinal(); } };
     F.outraComPendencia = () => F.vivas().some(x => x.pend);
     F.espelhar = lista => serie(async () => { try { const L = (lista || []).filter(Boolean), registros = L.map(reg); const ks = new Set(registros.map(r => r.k));
@@ -5363,7 +5365,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* base limpa (24/11/2026): portal-base sem schemaVersion ou de versão anterior abre só para consulta (texto exato de VAC_BASE_ANTERIOR),
     sem conversão; base mais nova também não grava. '' = pode gravar. */
  get formato(){return this.B?vacFormatoBase(this.B,'portal-base',1):''},
- async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p){this.pending=!!p.p;this.pendFrom=p.from||0;this.prova=p.prova||''}}catch(e){this.B=this.fix(PAGE.vazio())}
+ async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p&amp;&amp;!await vacFila('portal').donaAberta(p)){this.pending=!!p.p;this.pendFrom=p.from||0;this.prova=p.prova||''}}catch(e){this.B=this.fix(PAGE.vazio())}
   try{const h=await this.idb.get('dir');if(h&amp;&amp;!(await this.connect(h)))this.waiting=true}catch(e){this.waiting=true}},
  fix(b){const e=PAGE.vazio();if(b)delete e.schemaVersion;b=Object.assign(e,b||{});b.config=Object.assign(PAGE.vazio().config||{},b.config||{});if(!Array.isArray(b.audit))b.audit=[];return b},
  async sub(path,create=true,dir=this.dir){let d=dir;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d},
@@ -32377,7 +32379,7 @@ function kkbcPedRender(){const sec=$('#t-importar');if(!sec)return;let el=$('#kk
     e desenha uma vez; a 1ª vez que a casca pede a mesma aba, sem nada mudado desde esse desenho, não redesenha. Nenhum cálculo muda. */
  let abreL=null;ABRE.on=true;
  if(vacDemo.ativo){ST.mode='teste';ST.dir=vacDemo.pasta;vacDemo.registrar('perdas',()=>({...B,exports:buildExports()}),d=>{B=fixBase(d)},()=>{const L=Promise.all([loadOEE(true),loadGel(true),loadOrdens(true)]);if(ABRE.on){abreL=L;return}renderAll()});vacDemo.publicar('perdas')}else{
- try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p){ST.pending=!!p.p;ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}await WF.carregar()}catch(e){console.warn(e)}
+ try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p&amp;&amp;!await vacFila('perdas').donaAberta(p)){ST.pending=!!p.p;ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}await WF.carregar()}catch(e){console.warn(e)}
  try{const h=await IDB.get('dir');if(h){WF.abrindo=h;if(!(await connectDir(h)))ST.handleWaiting=true}}catch(e){console.warn(e);ST.handleWaiting=true}
  }
  /* 3.2.28 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
@@ -73826,70 +73828,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.30",
-      "sha256": "8abf74e560797a690ae138cf65c774add52ca94f8fcc58a66e3408e835bfb4a7",
-      "bytes": 2880739
+      "sha256": "e40e3161d0867d526c23b05a07c367fda41e818503d897c457121b98b335c119",
+      "bytes": 2881097
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "c96e58ac9ee0042538270429eeac00c08a66cbfb12d0900a69cb3a8b997ca3af",
-      "bytes": 1274993
+      "sha256": "fd77eccaea6ad98a499439f64761a2ca68b2c612ad93b9bfd38d7bbd65438d24",
+      "bytes": 1275391
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "c72792d714d00855b9512f4e0dc37a874241bc9835e5a0289be54ef6556b49b8",
-      "bytes": 1871725
+      "sha256": "3744adae88665138f6d5b1bfda8b474780d280f027a93e7e4dd1e63dbb1fc352",
+      "bytes": 1872083
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.12",
-      "sha256": "5c7a4d61996b0ed04d62a563a797307c26e40372f03b8ef6affafa2fa846f16e",
-      "bytes": 1097910
+      "sha256": "aa440b6e3a170ccabdaca5d590461836351f446f1f051152308a3f9ab910146f",
+      "bytes": 1098268
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.10",
-      "sha256": "477362e9af1326c841b5551f9c0368156829908349a8263a0eacfbf963aeabb8",
-      "bytes": 1007539
+      "sha256": "108ef6f1d296d3f01e62b178ef8ce416991e1c4e72ac03240ccfca6d9bee8aeb",
+      "bytes": 1007897
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.9",
-      "sha256": "208a64fbd85a713a5faf6a9759e6595952a9cd91c10dd7d77c7feb53c1c4ad8f",
-      "bytes": 965455
+      "sha256": "67c0bcfeb32aff6d37e7bf7e3f59ca6a65166c12100cf5aa65ef2ffd2fa78b1f",
+      "bytes": 965813
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.1",
-      "sha256": "62f8e765d5f00426a696bfe8b09c22d650295c67ee23fe9d1fe5665423d3c794",
-      "bytes": 1755551
+      "sha256": "7af440be4bf641807e8b44c37a266f0c0a3fea69cddf90b691f52c8397c76afc",
+      "bytes": 1755909
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "15b5a9a90da7766cdd914fd12a75401d20794455d332792c006dc7130d8333c7",
-      "bytes": 801978
+      "sha256": "6a04f7f92830bb50dbd4792498c2ed9fd9bf3f495d05817b0194d0f3285dcb4d",
+      "bytes": 802336
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "875e9d537dda2ecb08cd2d6ef752807c66d583c756eb700f1280ee56d6e61dd4",
-      "bytes": 1853366
+      "sha256": "e3e7c1404b8665cd24b794984e42f8461ad69eaa8cd6b1b2b848b26d0500db09",
+      "bytes": 1853764
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "425cc65252bfa51eb7375bbe557eb40936f2f81688e4d10dcbedd80cb9a644e3",
+  "enginesSha256": "37a7eb8b1804fd120c8752692e8967459e80c3f098a89ae27a0b03d014807d24",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
