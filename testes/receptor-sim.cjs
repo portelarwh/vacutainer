@@ -8,16 +8,16 @@ const fonte = fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-dr
 function drive(ctl = {}) {
   let t = Date.parse('2026-12-14T10:00:00Z'), ids = 0;
   const hora = () => new Date(ctl.hora ? ctl.hora() : (t += 60000)), antes = (op, nome) => { if (ctl.antes) ctl.antes(op, nome); }, le = (op, nome) => { if (ctl.le) ctl.le(op, nome); };
-  const pasta = nome => ({ nome, pastas: [], arquivos: [],
+  const pasta = nome => ({ nome, pastas: [], arquivos: [], id: 'pasta-' + String(++ids).padStart(4, '0'), criada: ids, getId() { return this.id; }, getName() { return this.nome; }, getDateCreated() { return new Date(this.criada); },
     getFoldersByName(n) { le('getFoldersByName', n); const L = this.pastas.filter(p => p.nome === n); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
     createFolder(n) { const p = pasta(n); this.pastas.push(p); return p; },
     getFilesByName(n) { le('getFilesByName', n); const L = this.arquivos.filter(a => a.nome === n && !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
     getFiles() { le('getFiles', nome); const L = this.arquivos.filter(a => !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
-    createFile(n, c) { antes('createFile', n && typeof n === 'object' ? n.nome : n); if (n && typeof n === 'object') { const a = arquivo(n.nome, ''); a.bytes = n.bytes; a.getSize = () => n.bytes.length; this.arquivos.push(a); return a; } const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
+    createFile(n, c) { antes('createFile', n && typeof n === 'object' ? n.nome : n); if (n && typeof n === 'object') { const a = arquivo(n.nome, ''); a.bytes = n.bytes; a.getSize = () => { le('getSize', a.nome); return a.bytes.length; }; this.arquivos.push(a); return a; } const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
   const arquivo = (nome, c) => { const a = { nome, c, em: hora(), lixo: false, id: 'arq-' + (++ids),
-    getId: () => a.id, getName: () => a.nome, setContent(x) { antes('setContent', nome); a.c = x; a.em = hora(); }, getLastUpdated: () => a.em,
+    getId: () => a.id, getName: () => { le('getName', a.nome); return a.nome; }, setContent(x) { antes('setContent', nome); a.c = x; a.em = hora(); }, getLastUpdated: () => a.em,
     setName(x) { antes('setName', x); a.nome = x; },
-    getBlob: () => { le('getBlob', a.nome); return { getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }; }, setTrashed(v) { antes('setTrashed', a.nome); a.lixo = v; }, getSize: () => Buffer.byteLength(a.c) }; return a; };
+    getBlob: () => { le('getBlob', a.nome); return { getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }; }, setTrashed(v) { antes('setTrashed', a.nome); a.lixo = v; }, getSize: () => { le('getSize', a.nome); return Buffer.byteLength(a.c); } }; return a; };
   return pasta('raiz');
 }
 
@@ -28,10 +28,10 @@ function arquivoEm(raiz, caminho) { const i = caminho.lastIndexOf('/'), p = past
 /* op (tudo opcional): sem = indicadores que o GET não anuncia, para simular receptor antigo (ex.: ['cadastro']); agora = ms do relógio do Apps Script (muda por R.sim.agora; sem ele vale o relógio real); fonte = outro código .gs.
    R.sim: uso = contagem de trava e propriedades; cache = CacheService; falha(op, nome) e falhaCache(op, chave) lançam para simular Drive ou cache fora; travaOcupada = waitLock estoura;
    gravacoes = [{ op, nome, comTrava }]; presa() = trava em uso agora;
-   uso.drive = chamadas de leitura ao Drive; leitura(op, nome) = gancho em cada uma; envia(msgs) → {[k]:{status}} troca o envio de rede (avisoEnvia); envios = [{ msgs, comTrava }]; acionadores e registros (console) do projeto.
+   uso.drive = chamadas de leitura ao Drive; leitura(op, nome) = gancho em cada uma; envia(msgs) → {[k]:{status}} troca o envio de rede (avisoEnvia); envios = [{ msgs, comTrava }]; blobs = trava presa em cada newBlob; acionadores e registros (console) do projeto.
    R.ctx = o projeto (funções do .gs) */
 function receptor(props, op = {}) {
-  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaCache: null, travaOcupada: false, gravacoes: [], leitura: null, envia: null, envios: [], acionadores: [], registros: [] };
+  const sim = { agora: op.agora == null ? null : +op.agora, uso: { drive: 0, trava: 0, propriedade: 0, propriedades: 0 }, cache: new Map(), falha: null, falhaCache: null, travaOcupada: false, gravacoes: [], leitura: null, envia: null, envios: [], blobs: [], acionadores: [], registros: [] };
   let presa = false;
   sim.presa = () => presa;
   const cacheAntes = (o, k) => { if (sim.falhaCache) sim.falhaCache(o, k); };
@@ -45,7 +45,7 @@ function receptor(props, op = {}) {
     LockService: { getScriptLock: () => ({ waitLock() { sim.uso.trava++; if (sim.travaOcupada) throw new Error('Lock timeout: another process was holding the lock for too long.'); presa = true; }, releaseLock() { presa = false; } }) },
     CacheService: { getScriptCache: () => ({ get: k => { cacheAntes('get', k); return sim.cache.get(k) ?? null; }, put: (k, v) => { cacheAntes('put', k); sim.cache.set(k, String(v)); }, remove: k => { cacheAntes('remove', k); sim.cache.delete(k); } }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType: () => JSON.parse(s) }) },
-    Utilities: { newBlob: (c, tipo, nome) => { const bytes = typeof c === 'string' ? [...Buffer.from(c, 'utf8')] : c; return { bytes, tipo, nome, getBytes: () => bytes }; }, base64Decode: b => Array.from(new Int8Array(Buffer.from(String(b), 'base64'))), getUuid: () => crypto.randomUUID(),
+    Utilities: { newBlob: (c, tipo, nome) => { sim.blobs.push(presa); const bytes = typeof c === 'string' ? [...Buffer.from(c, 'utf8')] : c; return { bytes, tipo, nome, getBytes: () => bytes }; }, base64Decode: b => Array.from(new Int8Array(Buffer.from(String(b), 'base64'))), getUuid: () => crypto.randomUUID(),
       formatDate(d, fuso, formato) { if (formato !== "yyyy-MM-dd'T'HH:mm") throw new Error('formato não simulado: ' + formato); const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(+d).map(x => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute; }, base64Encode: bytes => Buffer.from(bytes).toString('base64'),
       // v6 · como no Apps Script: bytes com sinal (-128..127); o texto e a chave em UTF-8
       DigestAlgorithm: { SHA_256: 'SHA_256' }, computeDigest: (_alg, v) => [...crypto.createHash('sha256').update(Array.isArray(v) ? Buffer.from(v) : Buffer.from(String(v), 'utf8')).digest()].map(b => (b > 127 ? b - 256 : b)),

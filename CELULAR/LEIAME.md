@@ -58,6 +58,8 @@ Ainda não publicado: o lado do celular vem em outra entrega. O receptor v8 incl
 
 O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG de até 8 MB) e, por último, `proposta.json`, que fecha a pasta. O receptor só cria: não regrava nem apaga. Reenvio igual responde "já recebido". O que o Drive gravou cortado muda de nome quando o completo chega: `proposta.cortado-<data e hora>.json` ou `<foto>.cortada-<data e hora>`. O token de leitura não abre a pasta.
 
+Se houver duas pastas com o mesmo `<id>`, o receptor usa sempre a mais antiga, e a proposta em qualquer uma fecha todas.
+
 **Limpeza (passo do responsável):** nada em `Cadastro/` é apagado sozinho. Depois de importar e aprovar a proposta na plataforma, apague a pasta `<id>` à mão no Drive. "Arquivar e limpar" libera só o navegador. Teste: `receptor-cadastro`.
 
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
@@ -66,8 +68,14 @@ Ainda não publicado, e nenhum aviso sai: falta o envio de rede. O receptor já 
 
 - `prepararAvisos`, rodada uma vez no editor do Apps Script, cria o acionador de 10 em 10 min. Rodar de novo não cria outro. `pararAvisos` tira só o acionador.
 - A fila fica em `Checklist/avisos/envios-<dia>.json`, por 7 dias. Cada aviso sai no máximo uma vez: se o envio cair no meio, ele se perde e não repete.
+- **Código do aparelho:** o campo `aparelho` dos avisos tem de ser um código sorteado e longo, feito pelo app só para isso. Não use o nome digitado nem o código curto do backup: dois celulares com o mesmo código se derrubam, e a primeira pessoa para de receber sem saber.
+- **Arquivo ilegível** (`Checklist/avisos.json`, ou `inscricoes.json`, `contatos.json` e `envios-<dia>.json` em `Checklist/avisos/`): os avisos param e o receptor não grava por cima. Primeiro, no Drive, tente **Gerenciar versões** e volte à última que abre. Se não der, baixe uma cópia e apague o arquivo à mão:
+  - `avisos.json`: publique de novo pelo celular ADM.
+  - `inscricoes.json`: cada pessoa liga os avisos de novo no celular.
+  - `contatos.json`: volta sozinho quando os celulares falarem com o Drive.
+  - `envios-<dia>.json`: não apague. Os avisos voltam sozinhos dois dias depois da data do nome. Apagado antes, um aviso já enviado pode sair outra vez.
 
-Teste: `receptor-avisos-fila`.
+Testes: `receptor-avisos` e `receptor-avisos-fila`.
 
 ## Resultado do checklist do turno na plataforma (plataforma 3.2.215, Linha 360° 3.20.0, 23/12/2026)
 

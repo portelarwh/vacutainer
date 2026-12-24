@@ -711,10 +711,12 @@ function cad(d, pastaId, trava, grava) {
   if (!ehProposta && !CAD_FOTO.test(nome)) return nao('cadastro: nome inválido');
   const x = ehProposta ? cadProposta(d) : cadFoto(d);   // tudo o que não depende do Drive fica fora da trava
   if (x.erro) return nao(x.erro);
+  if (!ehProposta) x.blob = Utilities.newBlob(x.bytes, 'image/jpeg', nome);
+  const raiz = DriveApp.getFolderById(pastaId), fora = cadOlha(cadPastas(raiz, d.id).L, nome, x);
   let r = null;
   for (let vez = 0, cortadas = []; ; vez++) {
     trava.waitLock(20000);
-    r = cadGrava(DriveApp.getFolderById(pastaId), d.id, nome, x, cortadas);
+    r = cadGrava(raiz, d.id, nome, x, fora, cortadas);
     trava.releaseLock();
     if (!r.iguais) break;
     // já existe foto com esse nome: comparar até 8 MB não segura a trava. Se for cortada, volta à trava, que confere se ela ainda é a mesma
@@ -749,7 +751,7 @@ function cadFoto(d) {
   if (hex(bytes.slice(0, 3)) !== 'ffd8ff') return tipo;
   if (bytes.length > CAD_MAX_FOTO) return grande;
   const sha = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
-  return typeof d.sha256 === 'string' && d.sha256.toLowerCase() === sha ? { bytes: bytes } : difere;
+  return typeof d.sha256 === 'string' && d.sha256.toLowerCase() === sha ? { bytes: bytes, tamanho: bytes.length } : difere;
 }
 
 // o objeto da proposta, ou null se o texto está vazio, cortado ou é de outra pasta
@@ -765,42 +767,76 @@ function cadProposta(d) {
   if (d.tipo != null && d.tipo !== 'application/json') return { erro: 'cadastro: tipo de arquivo não aceito' };
   if (s == null || s === '') return { erro: 'vazio' };
   if (typeof s !== 'string' || s.length > CAD_MAX_PROPOSTA) return ruim;
-  const bytes = Utilities.newBlob(s, 'application/json', CAD_PROPOSTA).getBytes(), o = cadLe(s, d.id), L = o && chkObj(o.mudancas) ? o.mudancas.fotos : null;
-  if (bytes.length > CAD_MAX_PROPOSTA || !Array.isArray(L) || L.length > CAD_FOTOS) return ruim;
+  const conta = function (c) { return Utilities.newBlob(c, 'application/json', CAD_PROPOSTA).getBytes().length; };
+  const o = cadLe(s, d.id), L = o && chkObj(o.mudancas) ? o.mudancas.fotos : null;
+  if (conta(s) > CAD_MAX_PROPOSTA || !Array.isArray(L) || L.length > CAD_FOTOS) return ruim;
   const fotos = L.map(function (f) { return chkObj(f) ? { nome: cadNome(f.nome), bytes: f.bytes } : { nome: '' }; });
   if (!fotos.every(function (f) { return CAD_FOTO.test(f.nome) && Number.isInteger(f.bytes) && f.bytes > 0; })) return ruim;
   if (new Set(fotos.map(function (f) { return f.nome; })).size < fotos.length) return ruim;
-  return { bytes: bytes, texto: s, fotos: fotos };
+  // o nome vai ao Drive em NFC: o da proposta tem de ser igual, porque a plataforma compara o texto exato. Sem nome a trocar, o texto fica como veio
+  let texto = s;
+  if (L.some(function (f, i) { return f.nome !== fotos[i].nome; })) { L.forEach(function (f, i) { f.nome = fotos[i].nome; }); texto = JSON.stringify(o); }
+  return { tamanho: conta(texto), texto: texto, fotos: fotos };
+}
+
+// as pastas Cadastro e, nelas, todas as <id>, da mais antiga para a mais nova (no empate, pelo id do Drive). O receptor cria uma só; a repetida viria de
+// mão humana ou de atraso do Drive. Grava sempre na primeira, e a proposta em qualquer uma fecha todas
+function cadPastas(raiz, id) {
+  const acha = function (pais, n) {
+    const L = [];
+    pais.forEach(function (p) { const it = p.getFoldersByName(n); while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } });
+    if (L.length < 2) return L;
+    return L.map(function (f) { return { f: f, em: f.getDateCreated().getTime(), id: f.getId() }; }).sort(function (a, b) { return a.em - b.em || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.f; });
+  };
+  const cads = acha([raiz], CAD_PASTA);
+  return { cads: cads, L: acha(cads, id) };
+}
+// sem a trava, o que é demorado: percorrer a pasta. nomes = como o nome da foto está escrito no Drive (getFilesByName não acha em NFC o que está em NFD);
+// faltam = fotos da proposta que não estão na pasta com o tamanho certo. Vale depois, já na trava: foto com o tamanho certo não muda nem sai dali
+function cadOlha(L, nome, x) {
+  const nomes = [nome], tem = {};
+  (x.fotos ? L.slice(0, 1) : L).forEach(function (p) {
+    const it = p.getFiles();
+    while (it.hasNext()) {
+      const f = it.next(), n = f.getName(), nfc = cadNome(n);
+      if (nfc === nome && nomes.indexOf(n) < 0) nomes.push(n);
+      if (x.fotos && CAD_FOTO.test(nfc)) (tem[nfc] = tem[nfc] || []).push(f);
+    }
+  });
+  return { pasta: L.length ? L[0].getId() : '', nomes: nomes, faltam: !!x.fotos && !x.fotos.every(function (f) { return avTem(tem, f.nome) && tem[f.nome].some(function (a) { return a.getSize() === f.bytes; }); }) };
 }
 
 // só com a trava: { erro } | { iguais: [{ arq, marca }] com o mesmo nome, a comparar, aberta } | { ja: true } | {} (gravado).
-// cortadas = marcas das fotos que já foram comparadas e são só o começo da nova
-function cadGrava(raiz, id, nome, x, cortadas) {
-  let pasta = raiz;
-  for (const n of [CAD_PASTA, id]) { const it = pasta ? pasta.getFoldersByName(n) : null; pasta = it && it.hasNext() ? it.next() : null; }
-  const it = pasta ? pasta.getFiles() : null, tem = [];   // a pasta inteira: getFilesByName não acha o nome que está em NFD
-  while (it && it.hasNext()) { const f = it.next(); tem.push({ arq: f, nome: cadNome(f.getName()) }); }
-  const propostas = tem.filter(function (f) { return f.nome === CAD_PROPOSTA; }).map(function (f) { const s = f.arq.getBlob().getDataAsString(); return { arq: f.arq, texto: s, ok: !!cadLe(s, id) }; });
-  const poeCortado = function (arq, antes, depois) {   // sem repetir nome que já está na pasta
+// fora = cadOlha; cortadas = marcas das fotos que já foram comparadas e são só o começo da nova
+function cadGrava(raiz, id, nome, x, fora, cortadas) {
+  const P = cadPastas(raiz, id), acha = function (pasta, n) { const it = pasta.getFilesByName(n), L = []; while (it.hasNext()) { const f = it.next(); if (f.getName() === n) L.push(f); } return L; };
+  let pasta = P.L[0] || null;
+  const propostas = [];
+  P.L.forEach(function (p, i) { acha(p, CAD_PROPOSTA).forEach(function (f) { const s = f.getBlob().getDataAsString(); propostas.push({ arq: f, daqui: i === 0, texto: s, ok: !!cadLe(s, id) }); }); });
+  const usados = [], poeCortado = function (arq, antes, depois) {   // sem repetir nome que já está na pasta
     let quando = Date.now(), novo = '';
-    do { novo = antes + new Date(quando).toISOString().replace(/\D/g, '').slice(0, 14) + depois; quando += 1000; } while (tem.some(function (f) { return f.nome === novo; }));
+    do { novo = antes + new Date(quando).toISOString().replace(/\D/g, '').slice(0, 14) + depois; quando += 1000; } while (usados.indexOf(novo) >= 0 || acha(pasta, novo).length);
     arq.setName(novo);
-    tem.push({ arq: arq, nome: novo });
+    usados.push(novo);
   };
   const fechada = propostas.some(function (p) { return p.ok; });
   if (x.fotos) {
     if (fechada) return propostas.some(function (p) { return p.texto === x.texto; }) ? { ja: true } : { erro: 'cadastro: arquivo já existe com outro conteúdo' };
-    if (!x.fotos.every(function (f) { return tem.some(function (t) { return t.nome === f.nome && t.arq.getSize() === f.bytes; }); })) return { erro: 'cadastro: faltam fotos' };
-    propostas.forEach(function (p) { poeCortado(p.arq, 'proposta.cortado-', '.json'); });
+    if (fora.faltam) return { erro: 'cadastro: faltam fotos' };
+    if (fora.pasta !== (pasta ? pasta.getId() : '')) throw new Error('A pasta do Cadastro mudou durante a conferência');   // conferiu as fotos de outra
+    propostas.forEach(function (p) { if (p.daqui) poeCortado(p.arq, 'proposta.cortado-', '.json'); });
   } else {
-    const iguais = tem.filter(function (f) { return f.nome === nome; }).map(function (f) { return { arq: f.arq, marca: [f.arq.getId(), f.arq.getSize(), f.arq.getLastUpdated().getTime()].join('|') }; });
+    const iguais = [];
+    (fechada ? P.L : P.L.slice(0, 1)).forEach(function (p) {
+      fora.nomes.forEach(function (n) { acha(p, n).forEach(function (f) { iguais.push({ arq: f, marca: [f.getId(), f.getSize(), f.getLastUpdated().getTime()].join('|') }); }); });
+    });
     if (iguais.length && (fechada || !iguais.every(function (f) { return cortadas.indexOf(f.marca) >= 0; }))) return { iguais: iguais, aberta: !fechada };
-    iguais.forEach(function (f) { poeCortado(f.arq, nome + '.cortada-', ''); });
     if (fechada) return { erro: 'cadastro: pasta fechada' };
+    iguais.forEach(function (f) { poeCortado(f.arq, nome + '.cortada-', ''); });
   }
-  pasta = pasta || subpasta(raiz, [CAD_PASTA, id]);
-  const novo = x.fotos ? pasta.createFile(nome, x.texto, 'application/json') : pasta.createFile(Utilities.newBlob(x.bytes, 'image/jpeg', nome));
-  if (!novo || novo.getSize() !== x.bytes.length) throw new Error('Arquivo do Cadastro sem confirmação de tamanho');   // não apaga: o reenvio troca o nome do cortado
+  pasta = pasta || (P.cads[0] || raiz.createFolder(CAD_PASTA)).createFolder(id);
+  const novo = x.fotos ? pasta.createFile(nome, x.texto, 'application/json') : pasta.createFile(x.blob);
+  if (!novo || novo.getSize() !== x.tamanho) throw new Error('Arquivo do Cadastro sem confirmação de tamanho');   // não apaga: o reenvio troca o nome do cortado
   return {};
 }
 

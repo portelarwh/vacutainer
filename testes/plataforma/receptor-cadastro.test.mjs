@@ -179,6 +179,47 @@ test('foto cortada: a comparação é fora da trava, e o que mudou nesse meio-te
   const M = abre(); corta(M, 100); let v = 0; const a = M.arquivo(DIR + '/' + F1); a.getLastUpdated = () => new Date(T0 + ++v); const r = M.post(foto(F1, b)); assert.equal(r.ok, false); assert.match(r.erro, /mudou/); assert.deepEqual(nomes(M), [F2, F1], 'não fica em laço');
 });
 
+// duas pastas de mesmo nome, como as deixaria uma mão humana ou um atraso do Drive; [antiga, nova]
+const dupla = (R, onde, n) => { const p = R.pasta(onde) || R.raiz, a = p.createFolder(n), b = p.createFolder(n); return [a, b]; };
+const vale = (R, p) => { const r = R.post(p); assert.equal(r.ok, true, JSON.stringify(r)); return r; }, daPasta = p => p.arquivos.map(a => a.nome);
+
+test('duas pastas com o mesmo id: usa sempre a mais antiga, em qualquer ordem da busca, e fechada em uma vale para todas', () => {
+  for (const inverte of [false, true]) {
+    const R = novo(); R.raiz.createFolder('Cadastro'); const [a, b] = dupla(R, 'Cadastro', ID), vira = () => { if (inverte) R.pasta('Cadastro').pastas.reverse(); };
+    vira(); vale(R, foto(F1)); vira(); vale(R, foto(F2)); assert.deepEqual([daPasta(a), daPasta(b)], [[F1, F2], []]); b.createFile('EQ01_Tampadora_20261224_09.jpg', 'x');
+    nega(R.post(proposta(texto([['EQ01_Tampadora_20261224_09.jpg', 1]]))), 'cadastro: faltam fotos', 'foto só na mais nova não conta'); vira(); const p = proposta(texto([[F1, 64], [F2, 64]])); vale(R, p); assert.equal(vale(R, p).ja, true); assert.deepEqual([daPasta(a).length, daPasta(b).length], [3, 1]);
+  }
+  const F = novo(); F.raiz.createFolder('Cadastro'); const [a, b] = dupla(F, 'Cadastro', ID), t = texto([[F1, 64]]); b.createFile({ nome: F1, bytes: [...jpg()] }); b.createFile(PROP, t);
+  nega(F.post(foto(F2)), 'cadastro: pasta fechada'); assert.equal(vale(F, foto(F1)).ja, true, 'a foto que está na pasta fechada'); assert.equal(vale(F, proposta(t)).ja, true); nega(F.post(proposta(texto())), OUTRO); assert.deepEqual(daPasta(a), []);
+  const E = novo(); E.raiz.createFolder('Cadastro'); const [e1, e2] = dupla(E, 'Cadastro', ID); e1.criada = e2.criada = 5; E.pasta('Cadastro').pastas.reverse(); vale(E, foto()); assert.deepEqual([daPasta(e1), daPasta(e2)], [[F1], []], 'no empate, o menor id');
+});
+
+test('duas pastas com o mesmo id: na aberta só a mais antiga conta; pasta trocada durante a conferência é erro, e o reenvio termina', () => {
+  const abre = () => { const R = novo(); R.raiz.createFolder('Cadastro'); return [R, ...dupla(R, 'Cadastro', ID)]; }, [R, a, b] = abre();
+  b.createFile({ nome: F1, bytes: [...jpg()] }); b.createFile(PROP, '{'); assert.equal('ja' in vale(R, foto(F1)), false, 'a foto da mais nova não conta como recebida'); a.createFile(PROP, '{'); vale(R, proposta(texto([[F1, 64]])));
+  assert.deepEqual([daPasta(a), daPasta(b)], [[F1, 'proposta.cortado-20261224120000.json', PROP], [F1, PROP]], 'na outra pasta nada muda de nome');
+  const [Q, c, d] = abre(); c.createFile({ nome: F1, bytes: [...jpg()] }); Q.sim.leitura = op => { if (op === 'getFiles') { Q.sim.leitura = null; Q.pasta('Cadastro').pastas.shift(); } };
+  const r = Q.post(proposta(texto([[F1, 64]]))); assert.equal(r.ok, false); assert.match(r.erro, /mudou durante/); assert.deepEqual(daPasta(d), []); vale(Q, foto(F1)); vale(Q, proposta(texto([[F1, 64]])));
+  const [T, e] = abre(); for (const n of [10, 20]) e.createFile({ nome: F1, bytes: [...jpg()].slice(0, n) }); const busca = e.getFilesByName; e.getFilesByName = function (n) { return n.includes('.cortada-') ? { hasNext: () => false } : busca.call(this, n); }; vale(T, foto(F1)); assert.equal(new Set(daPasta(e)).size, 3, 'busca atrasada do Drive não repete o nome');
+});
+
+test('duas pastas Cadastro: acha a do id em qualquer uma e cria só na mais antiga', () => {
+  const R = novo(), [a, b] = dupla(R, '', 'Cadastro'); R.raiz.pastas.reverse(); vale(R, foto()); assert.deepEqual([a.pastas.length, b.pastas.length], [1, 0]);
+  const B = novo(), [c, d] = dupla(B, '', 'Cadastro'); d.createFolder(ID); vale(B, foto()); assert.deepEqual([c.pastas.length, daPasta(d.pastas[0])], [0, [F1]], 'a única pasta do id está na Cadastro mais nova');
+});
+
+test('com a trava presa só procura e grava: montar o arquivo, listar a pasta e conferir tamanhos ficam fora', () => {
+  const R = novo(), L = Array.from({ length: 60 }, (_, i) => 'EQ' + (100 + i) + '_Bomba_20261224_01.jpg'); for (const n of L) vale(R, foto(n)); const visto = []; R.sim.leitura = (op, nome) => { if (R.sim.presa()) visto.push(op + ' ' + nome); };
+  vale(R, foto(F1)); assert.equal(visto.filter(v => v.startsWith('getFiles ')).length, 0); assert.ok(visto.length <= 8, visto.join()); visto.length = 0;
+  vale(R, proposta(texto([...L, F1].slice(0, 60).map(n => [n, 64])))); assert.ok(visto.length <= 8, visto.join()); assert.ok(R.sim.blobs.length && R.sim.blobs.every(p => p === false), 'newBlob com a trava presa');
+});
+
+test('proposta com nome de foto em NFD é gravada em NFC, igual ao arquivo; o resto do texto não muda e o reenvio é "já recebido"', () => {
+  const nfc = 'MÁQ-1_Calção_20261224_01.jpg', nfd = nfc.normalize('NFD'), R = novo(); assert.notEqual(nfc, nfd); assert.equal(vale(R, foto(nfd)).nome, nfc);
+  const obs = 'observação'.normalize('NFD'), p = proposta(texto([[nfd, 64]], { obs })); vale(R, p); const g = JSON.parse(R.arquivo(DIR + '/' + PROP).c); assert.equal(g.mudancas.fotos[0].nome, nfc); assert.equal(g.obs, obs); assert.deepEqual(nomes(R), [nfc, PROP]);
+  assert.equal(vale(R, p).ja, true); assert.equal(vale(R, proposta(texto([[nfc, 64]], { obs }))).ja, true); const Q = novo(), t = '{ ' + texto().slice(1); vale(Q, proposta(t)); assert.equal(Q.arquivo(DIR + '/' + PROP).c, t, 'sem nome a trocar, o texto fica como veio');
+});
+
 test('trava ocupada responde com a versão e não grava; a leitura do conteúdo repetido é fora da trava', () => {
   const R = novo(); R.sim.travaOcupada = true; const r = R.post(foto()); assert.match(r.erro, /Lock timeout/); assert.equal(r.v, 8); assert.equal(R.raiz.pastas.length, 0);
   R.sim.travaOcupada = false; R.post(foto()); const a = R.arquivo(DIR + '/' + F1), blob = a.getBlob; let presa = null; a.getBlob = () => { presa = R.sim.presa(); return blob(); };
