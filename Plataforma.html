@@ -2335,36 +2335,45 @@ const vacFicha = (() => {
      NV-03: a cópia do IndexedDB guarda a identidade comprovada da origem, não só o nome final. */
   async function prep() {
     const dir = pasta();
-    if (dir) { let mesma = false; try { mesma = !!S.pasta &amp;&amp; await dir.isSameEntry(S.pasta); } catch (e) { } if (S.pasta &amp;&amp; !mesma) { S.dados = {}; S.idx = null; } S.pasta = dir; }
+    if (dir) { let mesma = false; try { mesma = !!S.pasta &amp;&amp; await dir.isSameEntry(S.pasta); } catch (e) { } if (S.pasta &amp;&amp; !mesma) { S.dados = {}; S.idx = null; S.gen = (S.gen || 0) + 1; } S.pasta = dir; }
     let origem = ''; if (dir) { try { origem = await vacOrigemPasta(dir); } catch (e) { } }
-    return { dir, nomeP: dir ? String(dir.name || '') : '', origem };
+    return { dir, nomeP: dir ? String(dir.name || '') : '', origem, gen: S.gen || 0 };
   }
-  async function lerFonte(f, { dir, nomeP, origem }, forcar) {
+  async function lerFonte(f, { dir, nomeP, origem, gen }, forcar) {
+    /* r5 (juiz, 24/12/2026): leitura que começou antes de outra da mesma fonte, ou antes da troca de pasta, não escreve por cima */
+    const n = S.n = (S.n || 0) + 1; S.ult = S.ult || {}; S.ult[f.id] = n;
+    const poe = x => { if (S.ult[f.id] === n &amp;&amp; (S.gen || 0) === (gen || 0)) S.dados[f.id] = x; };
     const atual = S.dados[f.id];
     try {
       if (!dir) throw { semPasta: true };
-      let lido; try { lido = await vacLerFirme(() => vacLerSemTroca(() => dir.getFileHandle(f.base))); } catch (e) { if (naoAchou(e)) { S.dados[f.id] = { estado: 'ausente' }; return; } throw e; }   /* EXPORT-LEITURA-FIRME: troca do arquivo no meio é lida de novo */
+      let lido; try { lido = await vacLerFirme(() => vacLerSemTroca(() => dir.getFileHandle(f.base))); } catch (e) { if (naoAchou(e)) { poe({ estado: 'ausente' }); return; } throw e; }   /* EXPORT-LEITURA-FIRME: troca do arquivo no meio é lida de novo */
       const arq = lido.f;
       if (!forcar &amp;&amp; atual &amp;&amp; atual.estado === 'pasta' &amp;&amp; atual.mod === arq.lastModified &amp;&amp; atual.tam === arq.size) return;
       const j = JSON.parse(lido.t), ex = j &amp;&amp; j.exports, v = vacExportsOk(ex, 1, f.nome);
-      if (!v.ok) { S.dados[f.id] = { estado: ex ? 'versao' : 'semexports', motivo: v.motivo || 'a base ainda não publica o resumo (exports)' }; return; }
+      if (!v.ok) { poe({ estado: ex ? 'versao' : 'semexports', motivo: v.motivo || 'a base ainda não publica o resumo (exports)' }); return; }
       const x = { estado: 'pasta', mod: arq.lastModified, tam: arq.size, lidoEm: new Date().toISOString(), geradoEm: ex.geradoEm || null, pasta: nomeP, origem, d: f.pega(ex) };
-      S.dados[f.id] = x; try { await idbSet(f.id, x); } catch (e) { }
+      poe(x); if (S.dados[f.id] === x) try { await idbSet(f.id, x); } catch (e) { }
     } catch (e) {
       let c = atual &amp;&amp; atual.d ? atual : null; if (!c) { try { c = await idbGet(f.id); } catch (x) { } } if (c &amp;&amp; dir &amp;&amp; (!origem || !c.origem || c.origem !== origem)) c = null;   // cópia de outra pasta não vale para esta
       const motivo = e &amp;&amp; e.semPasta ? 'pasta da rede não conectada nesta página' : `não consegui ler ${f.base} (${(e &amp;&amp; (e.name || e.message)) || e})`;
-      S.dados[f.id] = c &amp;&amp; c.d ? { ...c, estado: 'cache', motivo } : { estado: e &amp;&amp; e.semPasta ? 'sempasta' : 'erro', motivo };
+      poe(c &amp;&amp; c.d ? { ...c, estado: 'cache', motivo } : { estado: e &amp;&amp; e.semPasta ? 'sempasta' : 'erro', motivo });
     }
     S.idx = null;
   }
   /* EXPORT-LEITURA-FIRME r4 (juiz, 24/12/2026): lê só uma fonte, com as mesmas regras (pasta trocada, cópia de outra pasta não vale, arquivo sem
      mudança é pulado). O Waste lê só Iniciativas antes de cada gravação, sem esperar as outras seis bases */
-  function carregarUma(id, forcar) {
+  /* r5 (juiz, 24/12/2026): com desde (marca() do pedido), a leitura em curso só serve se começou depois do pedido; a mais velha é esperada e a fonte é lida de novo */
+  function carregarUma(id, forcar, desde) {
     const f = F(id); if (!f) return Promise.resolve();
     if (vacDemo.ativo) return carregar(forcar);
-    S.uma = S.uma || {}; if (S.uma[id]) return S.uma[id];
-    return S.uma[id] = (async () => { await lerFonte(f, await prep(), forcar); })().finally(() => { S.uma[id] = null; });
+    S.uma = S.uma || {}; const em = S.uma[id];
+    if (em &amp;&amp; (desde == null || em.k > desde)) return em;
+    if (em) return em.catch(() => { }).then(() => carregarUma(id, forcar, desde));
+    const k = S.n = (S.n || 0) + 1;
+    const p = (async () => { await lerFonte(f, await prep(), forcar); })().finally(() => { if (S.uma[id] === p) S.uma[id] = null; });
+    p.k = k; return S.uma[id] = p;
   }
+  const marca = () => S.n || 0;
   /* índice da busca: o que existe de verdade nos exports e no cadastro (não adivinha pelo número de dígitos) */
   function indice() {
     if (S.idx) return S.idx;
@@ -2629,7 +2638,7 @@ const vacFicha = (() => {
   /* Fase 4 · 4d: o que foi lido de uma página (estado, geradoEm, d), para quem precisa do exports de outra (ex.: o Gel lê a Produção) */
   /* EXPORT-LEITURA-FIRME r2: a página que usa a cópia anterior (estado cache) mostra o aviso comum; a leitura boa tira */
   const dados = id => { const x = S.dados[id] || null, f = F(id); try { if (f &amp;&amp; typeof vacLeituraAnterior !== 'undefined') { if (x &amp;&amp; x.estado === 'cache' &amp;&amp; x.d) vacLeituraAnterior.falhou('ficha:' + id, f.nome, f.base, x.motivo, x.lidoEm); else if (x &amp;&amp; x.estado === 'pasta') vacLeituraAnterior.leu('ficha:' + id); else vacLeituraAnterior.esquece('ficha:' + id); } } catch (e) { } return x; };
-  return { abrir, fechar, carregar, carregarUma, buscar, indice, dados, _S: S, FONTES };
+  return { abrir, fechar, carregar, carregarUma, marca, buscar, indice, dados, _S: S, FONTES };
 })();
 /* botão "Ficha" para as páginas porem ao lado de um número de ordem (abre a ficha comum) */
 function vacFichaBotao(ordem, tipo = 'ordem') { const v = String(ordem ?? '').replace(/[&amp;<>"']/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' }[c])); return `<button type="button" class="vficha-bt" data-vac-${tipo}="${v}" title="Ficha: tudo sobre ${tipo === 'lp' ? 'o barril' : 'a ' + tipo} ${v} em todas as páginas">Ficha</button>`; }
@@ -30351,13 +30360,17 @@ const WAc={x:null,lendo:false,lidoEm:0,
     antes de ler, com erro, com a cópia anterior ou com versão incompatível, as ações abertas por ordem saem null */
  /* r4: vale = a última leitura pedida terminou (garante zera no começo; sem terminar no prazo, null) */
  atual(){const x=typeof vacFicha!=='undefined'&amp;&amp;vacFicha._S?vacFicha._S.dados.inic:null;return !!(this.vale&amp;&amp;this.lidoEm&amp;&amp;x&amp;&amp;(x.estado==='pasta'||x.estado==='ausente'))},
- ler(){if(typeof vacFicha==='undefined')return Promise.resolve();if(this._p)return this._p;this.lendo=true;   /* r3: leitura em andamento devolve a mesma promessa (quem espera recebe o resultado) */
-  /* r4: só Iniciativas (a Produção lenta, antes na ordem das bases, não atrasa esta leitura); o arquivo sem mudança não é lido de novo */
-  return this._p=vacFicha.carregarUma('inic').then(()=>{const x=vacFicha.dados('inic');this.x=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();this.vale=true}).catch(e=>console.warn('WAc',e)).finally(()=>{this.lendo=false;this._p=null})},
+ ler(desde){if(typeof vacFicha==='undefined')return Promise.resolve();if(desde==null&amp;&amp;this._p)return this._p;this.lendo=true;   /* r3: leitura em andamento devolve a mesma promessa (quem espera recebe o resultado) */
+  /* r4: só Iniciativas (a Produção lenta, antes na ordem das bases, não atrasa esta leitura); o arquivo sem mudança não é lido de novo
+     r5 (juiz): garante pede uma leitura que comece depois do pedido (desde): a que já estava em curso, de antes ou de outra pasta, não serve */
+  const p=vacFicha.carregarUma('inic',false,desde).then(()=>{const x=vacFicha.dados('inic');this.x=x&amp;&amp;x.d?x:null;this.lidoEm=Date.now();if(desde==null&amp;&amp;this.pede==null)this.vale=true}).catch(e=>console.warn('WAc',e)).finally(()=>{if(this._p===p){this.lendo=false;this._p=null}});
+  return this._p=p},
  /* EXPORT-LEITURA-FIRME r3/r4 (juiz, 24/12/2026): ao conectar e antes de cada gravação, Iniciativas é lida de novo (mudança depois de abrir, falha
     que se recupera, arquivo que aparece, outra pasta), com prazo. A gravação do Waste nunca falha nem espera mais que o prazo por causa dela;
     sem leitura no prazo, ou com falha, as ações abertas saem null */
- async garante(ms=3000){if(typeof vacFicha==='undefined')return;this.vale=false;let fim=false;try{await Promise.race([this.ler().then(()=>{fim=true}),new Promise(r=>setTimeout(r,ms))])}catch(e){}this.vale=fim},
+ async garante(ms=3000){if(typeof vacFicha==='undefined')return;const m=vacFicha.marca?vacFicha.marca():0;this.pede=m;this.vale=false;let fim=false;
+  /* r5: o prazo vale para tudo: esperar a leitura velha e ler de novo; sem tempo, null */
+  try{await Promise.race([this.ler(m).then(()=>{fim=true}),new Promise(r=>setTimeout(r,ms))])}catch(e){}if(this.pede===m){this.vale=fim;this.pede=null}},
  talvez(){if(!this.lendo&amp;&amp;Date.now()-this.lidoEm>60000)this.ler().then(()=>{if(this.x&amp;&amp;typeof renderAll==='function')try{renderAll()}catch(e){}})},
  brutas(){const x=this.x||(typeof vacFicha!=='undefined'&amp;&amp;vacFicha.dados?vacFicha.dados('inic'):null);return x&amp;&amp;x.d&amp;&amp;Array.isArray(x.d.acoes)?x.d.acoes:[]},
  ordemDe(a){const v=(a.vinculos||[]).find(v=>v&amp;&amp;v.tipo==='ordem'&amp;&amp;v.cod);if(v)return String(v.cod);const r=/^ordem\|(.+)$/.exec((a.origem||{}).ref||'');return r?r[1]:''},
@@ -71937,70 +71950,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.28",
-      "sha256": "80e073e3f1e37a40ca8f43b2c2bcb7ab6f1ff487e6f290cb2fe1641460e1d8cb",
-      "bytes": 2852412
+      "sha256": "c81d4890a7e4336c0024bd214bcf78747faa618779ed5c104c649ccaf0fdbd77",
+      "bytes": 2853180
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "556453b5651b0b85077a7ec3bb354bef31f8d73afb1aa4614b54a93a31408e2a",
-      "bytes": 1246793
+      "sha256": "1165e91703dbcf8f229e12db7987c01d80c6afa6514ba4c91c00bd07f3162b11",
+      "bytes": 1247980
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.10",
-      "sha256": "0b27344869688ab292cceb45ff4787cd913cb3c9832f362772523f6dc5ac4ed9",
-      "bytes": 1848228
+      "sha256": "f246e06146e44e0be381ffd71d1c992ce066c8629fb4e65965ac49bcfd7c2e90",
+      "bytes": 1848996
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.10",
-      "sha256": "f82a8340649cf034b5a5009473433c943b822b16492955fa63bb26e139077b28",
-      "bytes": 1076203
+      "sha256": "512fbee9cc12bc11669c374ebabc0e903fe952d6f7d131e0f7d6a78bde6e8315",
+      "bytes": 1076971
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.7",
-      "sha256": "f4faa03976de5afeab423c043ecfb41267bb3a2f4526943ddaee49fe1e08957c",
-      "bytes": 983921
+      "sha256": "4b5de7c1ad59a500ec360f9362ea296061c5f72cffde22c5e99afa671e74a1f1",
+      "bytes": 984689
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.7",
-      "sha256": "3738ec75a9c2ee223f7474ad3b3e8f9d31154989cd006c5bcbdb706171d66d8f",
-      "bytes": 943527
+      "sha256": "31914fde9593534064c85630b901cfd8608678a5476ec5976e68c7d0852feda8",
+      "bytes": 944295
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.19.1",
-      "sha256": "cc9a0448e958b3bcae49c9dd6c2a4f311fea0a7a72f9dc61e5a11494f3f9b9d4",
-      "bytes": 1693667
+      "sha256": "680724e6af6aaf08ca65460769c354154f1272743d43bea04cc012cdee7bee62",
+      "bytes": 1694435
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "6467ce40a94d2b27e094a2748c168d78d18faaa6a78ff0b27f52fb32252c9cfa",
-      "bytes": 784800
+      "sha256": "7a0ea6df19bf0e8f5c9e5f624030c3a81d9644d93a38573648a021aef3a02b43",
+      "bytes": 785568
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.32",
-      "sha256": "b8fc372bdca54279f5ade02c1a724fde9ceff79ce3488a3d1f8d6b92ecf75263",
-      "bytes": 1821850
+      "sha256": "ff4fbcbc82b3421e8a2a256a186e6810d943b14a1faf94d96bd09bac44854020",
+      "bytes": 1822618
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "44952fa645dc9da063efea321cc082f946fe8036ab00b157dfab0ea7ab1e304f",
+  "enginesSha256": "3f37e4f74ebac293ed294ff9eccb4f261df58f3462b735498d61ef37e6b15002",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -36,8 +36,9 @@ const so = process.argv[2], falhas = [];
       await f.waitForFunction(m.pronto, null, { timeout: 60000 });
       // recusa simulada só no quadro da página: getFileHandle (nome) e File.text (conteúdo) do arquivo pedido, n vezes, na hora ou depois de ms
       await f.evaluate(() => { const D = FileSystemDirectoryHandle.prototype, gh = D.getFileHandle, tx = Blob.prototype.text; window.__R = {};
-        const nega = (n, onde) => { const r = __R[n]; if (!r || r.onde !== onde || r.n <= 0) return null; r.n--; const e = new DOMException('troca do arquivo (simulada)', r.erro); return r.ms ? new Promise((_, no) => setTimeout(() => no(e), r.ms)) : Promise.reject(e); };
-        D.getFileHandle = function (n, o) { return (!(o && o.create) && nega(n, 'nome')) || gh.call(this, n, o); }; Blob.prototype.text = function () { return (this instanceof File && nega(this.name, 'texto')) || tx.call(this); }; });
+        // sem erro: leitura lenta que dá certo, com o conteúdo do momento em que começou
+        const nega = (n, onde, real) => { const r = __R[n]; if (!r || r.onde !== onde || r.n <= 0) return null; r.n--; if (!r.erro) { const v = real(); return new Promise(ok => setTimeout(() => ok(v), r.ms || 0)); } const e = new DOMException('troca do arquivo (simulada)', r.erro); return r.ms ? new Promise((_, no) => setTimeout(() => no(e), r.ms)) : Promise.reject(e); };
+        D.getFileHandle = function (n, o) { return (!(o && o.create) && nega(n, 'nome', () => gh.call(this, n, o))) || gh.call(this, n, o); }; Blob.prototype.text = function () { return (this instanceof File && nega(this.name, 'texto', () => tx.call(this))) || tx.call(this); }; });
       const F = Object.entries(m.fontes), estado = `({${F.map(([arq, [t, e]], i) => `'${arq}':{tem:!!(${t}),erro:String((${e})||'')}`).join(',')}})`;
       const le = R => f.evaluate(async ([R, ler, estado]) => { window.__R = R; try { await eval(ler); } finally { window.__R = {}; } return { e: eval(estado), sobrou: Object.values(R).reduce((s, r) => s + r.n, 0) }; }, [R, m.ler, estado]);
       // o que a pessoa vê: a faixa comum (visível, dentro da plataforma), o PDF, o relatório e o pacote da Administração
@@ -132,6 +133,28 @@ const so = process.argv[2], falhas = [];
             await connectDir(dois); await commit('Teste r4', () => {}); const d2 = JSON.parse(await (await (await b2.getFileHandle('perdas-base.json')).getFile()).text());
             await connectDir(um); return Object.fromEntries(d2.exports.porOrdem.map(o => [o.ordem, o.acoesAbertas])); });
           assert.ok(r[alvo.ordem] < c0[alvo.ordem], 'a pasta 2 publicou o número da pasta 1: ' + c0[alvo.ordem] + ' → ' + r[alvo.ordem]);
+          await grava2(); assert.deepEqual(await conta(), c0, 'de volta à pasta 1'); });
+        // r5 (juiz): leitura de Iniciativas já em curso (de antes da mudança, ou da outra pasta) não serve para a gravação; a sincronização também relê
+        const mais1 = () => { const d = JSON.parse(orig), a = d.exports.acoes.find(x => x.id === alvo.id); d.exports.acoes.push({ ...a, id: a.id + '-r5' }); return JSON.stringify(d); };
+        await caso('r5: leitura lenta em curso (WAc) e ação criada no meio: a gravação lê de novo; sem tempo no prazo, null', async () => {
+          await grava2(); const c0 = await conta();
+          try {
+            await f.evaluate(async t => { window.__R = { 'iniciativas-base.json': { onde: 'texto', n: 1, ms: 1500 } }; WAc.ler(); await new Promise(r => setTimeout(r, 150));
+              const bs = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'), w = await (await bs.getFileHandle('iniciativas-base.json')).createWritable(); await w.write(t); await w.close();
+              try { await commit('Teste r5', () => {}); } finally { window.__R = {}; } }, mais1());
+            const c1 = await conta(); assert.equal(c1[alvo.ordem], c0[alvo.ordem] + 1, 'a leitura de antes da mudança foi publicada: ' + c0[alvo.ordem] + ' → ' + c1[alvo.ordem]);
+            await f.evaluate(async () => { window.__R = { 'iniciativas-base.json': { onde: 'texto', n: 1, ms: 4500 } }; WAc.ler(); await new Promise(r => setTimeout(r, 150)); try { await commit('Teste r5', () => {}); } finally { window.__R = {}; } });
+            assert.ok((await arquivo()).every(o => o.acoesAbertas === null), 'sem leitura nova no prazo, null');
+          } finally { await poeInic(orig); }
+          await new Promise(r => setTimeout(r, 4600)); await grava2(); assert.deepEqual(await conta(), c0, 'de volta'); });
+        await caso('r5: leitura da ficha em curso na pasta 1 e troca de pasta: a 1ª gravação na pasta 2 não publica o número da pasta 1', async () => {
+          await grava2(); const c0 = await conta();
+          const r = await f.evaluate(async () => { const raiz = await navigator.storage.getDirectory(), um = await raiz.getDirectoryHandle('Somente-Ficticio'), dois = await raiz.getDirectoryHandle('Outra-Ficticia-r4'), b2 = await dois.getDirectoryHandle('00. Bases');
+            window.__R = { 'iniciativas-base.json': { onde: 'texto', n: 1, ms: 1500 } }; vacFicha.carregarUma('inic'); await new Promise(r => setTimeout(r, 150));
+            try { await connectDir(dois); await commit('Teste r5', () => {}); } finally { window.__R = {}; }
+            const d2 = JSON.parse(await (await (await b2.getFileHandle('perdas-base.json')).getFile()).text()); await new Promise(r => setTimeout(r, 1500)); await connectDir(um);
+            return Object.fromEntries(d2.exports.porOrdem.map(o => [o.ordem, o.acoesAbertas])); });
+          assert.ok(r[alvo.ordem] === null || r[alvo.ordem] < c0[alvo.ordem], 'a pasta 2 publicou o número da pasta 1: ' + c0[alvo.ordem] + ' → ' + r[alvo.ordem]);
           await grava2(); assert.deepEqual(await conta(), c0, 'de volta à pasta 1'); });
       }
       if (id === 'perdas') await caso('ações abertas por ordem: sem Iniciativas lida agora, null; com ela, a contagem', async () => {
