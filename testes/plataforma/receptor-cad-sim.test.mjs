@@ -18,7 +18,7 @@ const nomes = R => (R.pasta('Cadastro/' + ID) || { arquivos: [] }).arquivos.filt
 
 test('GET anuncia cadastro:true (v8); com sem:[cadastro] fica como o v6/v7', () => {
   const g = receptorCad(P).get(); assert.equal(g.cadastro, true); assert.equal(g.v, 8); assert.equal(g.ok, true);
-  const v6 = receptorCad(P, { sem: ['cadastro'] }).get(); assert.equal(v6.cadastro, undefined); assert.equal(v6.v, 6);
+  const v6 = receptorCad(P, { sem: ['cadastro'] }).get(); assert.equal(v6.cadastro, undefined); assert.ok(v6.v >= 6 && v6.v < 8, 'GET do .gs como está (v6 ou v7), sem cadastro');
   const V6 = receptorCad(P, { sem: ['cadastro'] }); V6.post(foto(F1)); assert.equal(V6.pasta('Cadastro/' + ID), null, 'o v6 não conhece cadEnviar: não há pasta Cadastro');
 });
 
