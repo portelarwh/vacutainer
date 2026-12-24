@@ -56,7 +56,7 @@ Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node sc
 
 Ainda não publicado: o lado do celular vem em outra entrega. O receptor v8 inclui tudo o que a v7 faz.
 
-O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG de até 8 MB) e, por último, `proposta.json`, que fecha a pasta. O receptor só cria: não regrava nem apaga. Reenvio igual responde "já recebido". Um `proposta.json` que chegou cortado ganha o nome `proposta.cortado-<data e hora>.json` quando o completo chega. O token de leitura não abre a pasta.
+O celular ADM grava cada proposta em `Cadastro/<id>/`: primeiro as fotos (JPEG de até 8 MB) e, por último, `proposta.json`, que fecha a pasta. O receptor só cria: não regrava nem apaga. Reenvio igual responde "já recebido". O que o Drive gravou cortado muda de nome quando o completo chega: `proposta.cortado-<data e hora>.json` ou `<foto>.cortada-<data e hora>`. O token de leitura não abre a pasta.
 
 **Limpeza (passo do responsável):** nada em `Cadastro/` é apagado sozinho. Depois de importar e aprovar a proposta na plataforma, apague a pasta `<id>` à mão no Drive. "Arquivar e limpar" libera só o navegador. Teste: `receptor-cadastro`.
 

@@ -6,7 +6,7 @@ const fonte = fs.readFileSync(path.join(__dirname, '..', 'CELULAR', 'receptor-dr
 
 // ctl (opcional): { hora() → ms, antes(op, nome) } — hora do arquivo e gancho antes de cada gravação (pode lançar para simular falha do Drive)
 function drive(ctl = {}) {
-  let t = Date.parse('2026-12-14T10:00:00Z');
+  let t = Date.parse('2026-12-14T10:00:00Z'), ids = 0;
   const hora = () => new Date(ctl.hora ? ctl.hora() : (t += 60000)), antes = (op, nome) => { if (ctl.antes) ctl.antes(op, nome); };
   const pasta = nome => ({ nome, pastas: [], arquivos: [],
     getFoldersByName(n) { const L = this.pastas.filter(p => p.nome === n); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
@@ -14,8 +14,8 @@ function drive(ctl = {}) {
     getFilesByName(n) { const L = this.arquivos.filter(a => a.nome === n && !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
     getFiles() { const L = this.arquivos.filter(a => !a.lixo); return { hasNext: () => L.length > 0, next: () => L.shift() }; },
     createFile(n, c) { antes('createFile', n && typeof n === 'object' ? n.nome : n); if (n && typeof n === 'object') { const a = arquivo(n.nome, ''); a.bytes = n.bytes; a.getSize = () => n.bytes.length; this.arquivos.push(a); return a; } const a = arquivo(n, typeof c === 'string' ? c : ''); this.arquivos.push(a); return a; } });
-  const arquivo = (nome, c) => { const a = { nome, c, em: hora(), lixo: false,
-    getName: () => a.nome, setContent(x) { antes('setContent', nome); a.c = x; a.em = hora(); }, getLastUpdated: () => a.em,
+  const arquivo = (nome, c) => { const a = { nome, c, em: hora(), lixo: false, id: 'arq-' + (++ids),
+    getId: () => a.id, getName: () => a.nome, setContent(x) { antes('setContent', nome); a.c = x; a.em = hora(); }, getLastUpdated: () => a.em,
     setName(x) { antes('setName', x); a.nome = x; },
     getBlob: () => ({ getDataAsString: () => a.c, getBytes: () => a.bytes || [...Buffer.from(a.c)] }), setTrashed(v) { a.lixo = v; }, getSize: () => Buffer.byteLength(a.c) }; return a; };
   return pasta('raiz');

@@ -80,7 +80,7 @@ test('sha256: diferente, ausente ou base64 estragado dá "foto não confere"; ma
 
 test('mesmo nome com outro conteúdo é recusado, até com o mesmo tamanho; o primeiro fica', () => {
   const R = novo(); R.post(foto());
-  nega(R.post(foto(F1, jpg(64, 9))), OUTRO); nega(R.post(foto(F1, jpg(65))), OUTRO);
+  nega(R.post(foto(F1, jpg(64, 9))), OUTRO); nega(R.post(foto(F1, jpg(65, 9))), OUTRO); nega(R.post(foto(F1, jpg(63))), OUTRO, 'a gravada é maior que a nova');
   assert.deepEqual(nomes(R), [F1]); assert.ok(Buffer.from(R.arquivo(DIR + '/' + F1).bytes).equals(jpg()));
 });
 
@@ -91,7 +91,7 @@ test('acento em NFC e em NFD é a mesma foto; acento e ponto do código ficam co
     nega(R.post(proposta(texto([[a, 64], [b, 64]]))), 'cadastro: proposta inválida', 'a mesma foto duas vezes'); assert.equal(R.post(proposta(texto([[b, 64]]))).ok, true); assert.equal(R.post(foto(b)).ja, true);
   }
   const D = novo(); D.post(foto()); D.pasta(DIR).createFile({ nome: nfd, bytes: [...jpg()] });   // o que já está no Drive pode estar em NFD
-  assert.deepEqual(D.post(foto(nfc)), { ok: true, nome: nfc, ja: true, v: 8 }); nega(D.post(foto(nfc, jpg(65))), OUTRO); assert.equal(D.post(proposta(texto([[F1, 64], [nfc, 64]]))).ok, true); assert.deepEqual(nomes(D), [F1, nfd, PROP]);
+  assert.deepEqual(D.post(foto(nfc)), { ok: true, nome: nfc, ja: true, v: 8 }); nega(D.post(foto(nfc, jpg(65, 9))), OUTRO); assert.equal(D.post(proposta(texto([[F1, 64], [nfc, 64]]))).ok, true); assert.deepEqual(nomes(D), [F1, nfd, PROP]);
 });
 
 test('proposta: só texto JSON do contrato, do mesmo id, até 1 MB', () => {
@@ -142,6 +142,41 @@ test('gravação sem confirmação de tamanho é erro, sem apagar nada', () => {
   dir.createFile = function (...a) { const f = cria.apply(this, a); f.getSize = () => 1; return f; };
   for (const x of [foto(F2), proposta()]) { const r = R.post(x); assert.equal(r.ok, false); assert.match(r.erro, /sem confirmação de tamanho/); assert.equal(r.v, 8); }
   assert.ok(dir.arquivos.every(a => !a.lixo));
+});
+
+// foto gravada só até o byte n, como se o Drive caísse no meio
+const corta = (R, n, nome = F1, b = jpg(5000)) => { const p = R.pasta(DIR), cria = p.createFile; p.createFile = function (...a) { p.createFile = cria; const f = cria.apply(this, a); f.bytes = f.bytes.slice(0, n); f.getSize = () => n; return f; }; const r = R.post(foto(nome, b)); assert.match(r.erro, /sem confirmação de tamanho/); };
+const CORT = F1 + '.cortada-20261224120000', abre = () => { const R = novo(); R.post(foto(F2)); return R; };
+
+test('foto cortada: o reenvio troca o nome da velha e entra; o seguinte é "já recebido"', () => {
+  for (const n of [0, 1, 4, 4999]) {
+    const R = abre(), b = jpg(5000); corta(R, n); nega(R.post(proposta(texto([[F1, 5000], [F2, 64]]))), 'cadastro: faltam fotos');
+    assert.deepEqual(R.post(foto(F1, b)), { ok: true, nome: F1, v: 8 }, n + ' bytes'); assert.deepEqual(R.post(foto(F1, b)), { ok: true, nome: F1, ja: true, v: 8 });
+    assert.deepEqual(nomes(R), [F2, CORT, F1]); assert.equal(R.arquivo(DIR + '/' + CORT).bytes.length, n); assert.ok(Buffer.from(R.arquivo(DIR + '/' + F1).bytes).equals(b));
+    assert.ok(R.sim.gravacoes.every(g => g.comTrava)); assert.equal(R.post(proposta(texto([[F1, 5000], [F2, 64]]))).ok, true); assert.equal(R.post(foto(F1, b)).ja, true);
+  }
+});
+
+test('foto cortada: outro conteúdo, pasta fechada ou uma segunda cópia diferente continuam recusados', () => {
+  const R = abre(); corta(R, 2000); nega(R.post(foto(F1, jpg(5000, 9))), OUTRO); const c = jpg(5000); c[1999] = 0; nega(R.post(foto(F1, c)), OUTRO, 'difere só no último byte gravado'); assert.deepEqual(nomes(R), [F2, F1]);
+  R.pasta(DIR).createFile({ nome: F1, bytes: [...jpg(10, 9)] }); nega(R.post(foto(F1, jpg(5000))), OUTRO, 'uma das cópias é outro conteúdo');
+  const P2 = abre(); corta(P2, 2000); assert.equal(P2.post(proposta(texto([[F2, 64]]))).ok, true); nega(P2.post(foto(F1, jpg(5000))), OUTRO, 'pasta fechada'); assert.deepEqual(nomes(P2), [F2, F1, PROP]);
+});
+
+test('foto cortada: nome já usado no mesmo segundo não colide, nem com duas cópias cortadas; queda depois da troca de nome se recupera', () => {
+  const R = abre(); corta(R, 100); corta(R, 200); corta(R, 300); assert.equal(R.post(foto(F1, jpg(5000))).ok, true);
+  assert.deepEqual(nomes(R), [F2, CORT, F1 + '.cortada-20261224120001', F1 + '.cortada-20261224120002', F1]);
+  const D = abre(); corta(D, 100); D.pasta(DIR).createFile({ nome: F1, bytes: [...jpg(5000)].slice(0, 50) }); let n = 0; D.sim.falha = op => { if (op === 'createFile' && ++n === 1) throw new Error('Drive fora'); };
+  assert.equal(D.post(foto(F1, jpg(5000))).ok, false); assert.equal(D.post(foto(F1, jpg(5000))).ok, true); assert.equal(D.post(foto(F1, jpg(5000))).ja, true); assert.equal(new Set(nomes(D)).size, 4);
+  const V = comCortado('{'); V.pasta(DIR).createFile(PROP, ''); assert.equal(V.post(proposta(texto([[F1, 64]]))).ok, true); assert.equal(new Set(nomes(V)).size, 4, 'duas propostas cortadas também não colidem');
+});
+
+test('foto cortada: a comparação é fora da trava, e o que mudou nesse meio-tempo é conferido de novo', () => {
+  const b = jpg(5000), espia = (R, faz) => { const a = R.arquivo(DIR + '/' + F1), blob = a.getBlob; a.getBlob = () => { assert.equal(R.sim.presa(), false, 'leitura com a trava presa'); a.getBlob = blob; faz(a); return blob(); }; };
+  const A = abre(); corta(A, 100); espia(A, () => assert.equal(A.post(foto(F1, b)).ok, true)); assert.equal(A.post(foto(F1, b)).ja, true, 'outro pedido igual completou antes'); assert.deepEqual(nomes(A), [F2, CORT, F1]);
+  const C = abre(); corta(C, 100); espia(C, a => { a.bytes = [...jpg(5000, 9)]; a.getSize = () => 5000; }); nega(C.post(foto(F1, b)), OUTRO, 'trocada por outro conteúdo'); assert.deepEqual(nomes(C), [F2, F1]);
+  const F = abre(); corta(F, 100); espia(F, () => assert.equal(F.post(proposta(texto([[F2, 64]]))).ok, true)); nega(F.post(foto(F1, b)), OUTRO, 'a pasta fechou'); assert.deepEqual(nomes(F), [F2, F1, PROP]);
+  const M = abre(); corta(M, 100); let v = 0; const a = M.arquivo(DIR + '/' + F1); a.getLastUpdated = () => new Date(T0 + ++v); const r = M.post(foto(F1, b)); assert.equal(r.ok, false); assert.match(r.erro, /mudou/); assert.deepEqual(nomes(M), [F2, F1], 'não fica em laço');
 });
 
 test('trava ocupada responde com a versão e não grava; a leitura do conteúdo repetido é fora da trava', () => {
