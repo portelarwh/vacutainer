@@ -97,6 +97,43 @@ const so = process.argv[2], falhas = [];
           assert.equal(await ficha(o.ordem), '—', 'a ficha não mostra 0');
           await grava({}); L = await arquivo(); assert.ok(L.every(o => typeof o.acoesAbertas === 'number'), 'de volta: ' + JSON.stringify(L.map(o => o.acoesAbertas))); });
       }
+      if (id === 'perdas') {   // r4 (juiz): Iniciativas é lida de novo a cada gravação, não só a primeira vez
+        const grava2 = R => f.evaluate(async R => { window.__R = R; try { await commit('Teste r4', () => {}); } finally { window.__R = {}; } }, R || {});   // sem zerar nada: como a página aberta há tempo
+        const arquivo = async () => (await p.evaluate(() => __ler('perdas-base.json'))).exports.porOrdem;
+        const conta = async () => Object.fromEntries((await arquivo()).map(o => [o.ordem, o.acoesAbertas]));
+        const inicTxt = () => p.evaluate(async () => (await (await (await fixtureDir.getFileHandle('iniciativas-base.json')).getFile()).text()));
+        const poeInic = t => p.evaluate(async t => { const w = await (await fixtureDir.getFileHandle('iniciativas-base.json', { create: true })).createWritable(); await w.write(t); await w.close(); }, t);
+        const orig = await inicTxt();
+        // uma ação aberta de Iniciativas ligada a uma ordem do Waste, e a ordem dela
+        const alvo = await f.evaluate(async t => { const d = JSON.parse(t), ords = new Set(buildExports().porOrdem.map(o => o.ordem)); const a = d.exports.acoes.find(a => ords.has(WAc.ordemDe(a)) && !/conclu|cancel/i.test(a.status || '')); return a ? { id: a.id, ordem: WAc.ordemDe(a) } : null; }, orig);
+        await caso('r4: ação criada em Iniciativas depois de abrir entra na 1ª gravação seguinte', async () => {
+          assert.ok(alvo, 'a pasta fictícia tem ação aberta de Iniciativas ligada a ordem do Waste');
+          await grava2(); const c0 = await conta(); assert.equal(typeof c0[alvo.ordem], 'number', JSON.stringify(c0));
+          const d = JSON.parse(orig), a = d.exports.acoes.find(x => x.id === alvo.id); d.exports.acoes.push({ ...a, id: a.id + '-r4' }); await poeInic(JSON.stringify(d));
+          try { await grava2(); const c1 = await conta(); assert.equal(c1[alvo.ordem], c0[alvo.ordem] + 1, 'número velho como se fosse atual: ' + c0[alvo.ordem] + ' → ' + c1[alvo.ordem]); }
+          finally { await poeInic(orig); } await grava2(); assert.deepEqual(await conta(), c0, 'arquivo de volta'); });
+        await caso('r4: falha de Iniciativas que se recupera volta ao número na gravação seguinte', async () => {
+          await grava2(); const c0 = await conta();
+          await grava2({ 'iniciativas-base.json': { onde: 'texto', erro: 'NotReadableError', n: 1e6 } }); assert.ok((await arquivo()).every(o => o.acoesAbertas === null), 'com falha, null');
+          await grava2(); assert.deepEqual(await conta(), c0, 'recuperou: número de novo'); });
+        await caso('r4: Iniciativas ausente conta só as do Waste; quando o arquivo aparece, conta as dela de novo', async () => {
+          await grava2(); const c0 = await conta();
+          await p.evaluate(() => fixtureDir.removeEntry('iniciativas-base.json'));
+          try { await grava2(); const c1 = await conta(); assert.ok(Object.values(c1).every(v => typeof v === 'number'), JSON.stringify(c1)); assert.ok(c1[alvo.ordem] < c0[alvo.ordem], 'ausente: só as do Waste (' + c0[alvo.ordem] + ' → ' + c1[alvo.ordem] + ')'); }
+          finally { await poeInic(orig); }
+          await grava2(); assert.deepEqual(await conta(), c0, 'o arquivo apareceu: contagem com Iniciativas'); });
+        await caso('r4: Produção lenta (antes na ordem das bases) não faz as ações abertas saírem null', async () => {
+          await f.evaluate(async () => { vacFicha._S.dados = {}; WAc.lidoEm = 0; WAc.x = null; window.__R = { 'oee-vacutainer-base.json': { onde: 'texto', erro: 'NotReadableError', n: 1, ms: 4000 } }; try { await commit('Teste r4', () => {}); } finally { window.__R = {}; } });
+          const L = await arquivo(); assert.ok(L.every(o => typeof o.acoesAbertas === 'number'), 'Produção lenta: ' + JSON.stringify(L.map(o => o.acoesAbertas))); });
+        await caso('r4: troca de pasta sem recarregar: a 1ª gravação na pasta 2 usa as Iniciativas da pasta 2', async () => {
+          await grava2(); const c0 = await conta();
+          const r = await f.evaluate(async t => { const raiz = await navigator.storage.getDirectory(), um = await raiz.getDirectoryHandle('Somente-Ficticio'), b1 = await um.getDirectoryHandle('00. Bases'), dois = await raiz.getDirectoryHandle('Outra-Ficticia-r4', { create: true }), b2 = await dois.getDirectoryHandle('00. Bases', { create: true });
+            for await (const [n, h] of b1.entries()) { if (h.kind !== 'file' || !n.endsWith('.json')) continue; let tx = await (await h.getFile()).text(); if (n === 'iniciativas-base.json') { const d = JSON.parse(tx); d.exports.acoes = []; tx = JSON.stringify(d); } const w = await (await b2.getFileHandle(n, { create: true })).createWritable(); await w.write(tx); await w.close(); }
+            await connectDir(dois); await commit('Teste r4', () => {}); const d2 = JSON.parse(await (await (await b2.getFileHandle('perdas-base.json')).getFile()).text());
+            await connectDir(um); return Object.fromEntries(d2.exports.porOrdem.map(o => [o.ordem, o.acoesAbertas])); });
+          assert.ok(r[alvo.ordem] < c0[alvo.ordem], 'a pasta 2 publicou o número da pasta 1: ' + c0[alvo.ordem] + ' → ' + r[alvo.ordem]);
+          await grava2(); assert.deepEqual(await conta(), c0, 'de volta à pasta 1'); });
+      }
       if (id === 'perdas') await caso('ações abertas por ordem: sem Iniciativas lida agora, null; com ela, a contagem', async () => {
         const ac = R => f.evaluate(async R => { window.__R = R; try { await vacFicha.carregar(true); WAc.lidoEm = 0; await WAc.ler(); } finally { window.__R = {}; } const v = buildExports().porOrdem.map(o => o.acoesAbertas); return { n: v.length, nulos: v.filter(x => x === null).length, nums: v.filter(x => typeof x === 'number').length }; }, R);
         const bom = await ac({}); assert.ok(bom.n > 0 && bom.nums === bom.n, 'leitura boa: ' + JSON.stringify(bom));
