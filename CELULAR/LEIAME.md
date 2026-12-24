@@ -53,6 +53,7 @@ Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. N
 - "Não sei se o Drive aceita: sem resposta do receptor.": sem rede ou receptor fora do ar. Tente de novo ou use Baixar ou compartilhar.
 - "O receptor do Drive ainda não aceita o Cadastro (precisa da versão 8). Use Baixar ou compartilhar.": receptor antigo.
 - "foto perdida": o celular apagou o arquivo (memória cheia). Use **Refazer** ou **Tirar da lista**; Enviar e Baixar esperam.
+- "Falta espaço no celular para terminar a devolução…": a proposta voltou ao rascunho pela metade. Libere espaço e abra o Cadastro de novo; Enviar e Baixar tentam terminar antes e, se não der, esperam (nada se repete).
 - "A proposta pode já ter chegado ao Drive…": a resposta do envio se perdeu. Toque em Enviar ao Drive de novo (ou em Baixar ou compartilhar) para terminar. Até lá o rascunho e o Editar do mapa ficam parados.
 - Memória cheia logo depois de enviar: a proposta foi; as mudanças feitas depois dela ficam guardadas à parte no celular e saem da tela.
 

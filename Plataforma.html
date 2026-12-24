@@ -7048,7 +7048,9 @@ const NOVIDADES=[
   ['melhoria','Linha 360° 3.21.0, Propostas de cadastro: a foto de um equipamento desativado mostra "(desativado)" ao lado do nome.'],
   ['correção','Linha 2.53.0, Cadastro: a proposta enviada sem resposta do Drive e fechada na plataforma devolve ao rascunho o que ficou de fora.'],
   ['correção','Linha 360° 3.21.0, Propostas de cadastro e Propostas de modelos: com muitas linhas, a janela rola por dentro e o botão Aprovar fica visível na tela.'],
-  ['correção','Linha 360° 3.21.0, Enviar mapa e Enviar modelos ao celular: o QR cabe inteiro na tela, também em 1366×768.'],
+  ['correção','Linha 360° 3.21.0, Enviar mapa e Enviar modelos ao celular: o QR fica maior e nítido e cabe inteiro na tela, também em 1280×720 e 1366×768.'],
+  ['correção','Linha 2.53.0, Cadastro: se a devolução ao rascunho não termina por falta de espaço, o Enviar e o Baixar tentam terminá-la antes; se não der, avisam e esperam, sem repetir equipamentos.'],
+  ['correção','Linha 2.53.0, Cadastro: o equipamento de cima escolhido na lista não se perde quando outra aba muda o rascunho; o aviso da foto que a plataforma não guardou some quando a foto não existe mais.'],
  ]},
  {v:'3.2.218',d:'2026-12-24',itens:[
   ['correção','Waste 3.1.19: alteração feita com a pasta fora do ar é guardada uma a uma. Quando a pasta volta, cada uma é gravada sobre a base de agora: o que outra pessoa gravou nesse meio-tempo continua.'],
@@ -44359,8 +44361,10 @@ img.vac-img-falta{visibility:hidden}
 .l3-lk span{display:inline-flex;align-items:center;gap:var(--sp-8,8px)}
 /* juiz 2 (P1): dentro da casca o quadro tem a altura do conteúdo e 92vh passava da tela; como no #cilMovDlg, a janela usa a parte visível (--l3-vh e
    --l3-topo do l3Visivel) e rola por dentro. Só visual */
-/* juiz 3 (P3-2): o QR ao lado das instruções, no tamanho que cabe na parte visível (até 420 px), inteiro na tela sem rolar. Só visual */
-.l3-qrgrid{display:grid;grid-template-columns:auto minmax(200px,1fr);gap:16px;align-items:start}.l3-qr{box-sizing:border-box;width:clamp(240px,calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 140px),420px);background:#fff;padding:8px;border-radius:12px}.l3-qr svg{display:block;width:100%;height:auto;aspect-ratio:1}
+/* juiz 3 (P3-2) e juiz 4: o QR ao lado das instruções, no maior tamanho que cabe na parte visível (até 560 px), inteiro na tela sem rolar; a margem
+   branca de 16 px é a zona de silêncio do QR. Só visual */
+.l3-qrmod{max-width:940px}.l3-qrmod h3{margin-top:0}
+.l3-qrgrid{display:grid;grid-template-columns:auto minmax(200px,1fr);gap:16px;align-items:start}.l3-qr{box-sizing:border-box;width:clamp(240px,calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 68px),560px);aspect-ratio:1;background:#fff;padding:16px;border-radius:12px;display:grid;place-items:center}.l3-qr svg{display:block;width:100%;height:auto;aspect-ratio:1}
 @media (max-width:640px){.l3-qrgrid{grid-template-columns:1fr}.l3-qr{margin:0 auto}}
 .l3-mapaenv{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:900;padding:16px;padding-top:calc(var(--l3-topo,0px) + 16px);box-sizing:border-box}.l3-mapamod{background:var(--surface,#fff);color:inherit;border-radius:14px;padding:18px;max-width:520px;width:100%;box-sizing:border-box;max-height:calc(var(--l3-vh,100vh) - var(--l3-topo,0px) - 32px);overflow:auto;overscroll-behavior:contain}.l3-mapamod h3{margin:0 0 6px}.l3-mapamod .l3-acoes{position:sticky;bottom:-18px;margin:8px -18px -18px;padding:8px 18px 18px;background:var(--surface,#fff);border-top:1px solid var(--line,#e5e7eb);z-index:1}.l3-mapamod .l3-acoes>.row{margin-top:8px}
 .l3-av{border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:var(--sp-8,8px) var(--sp-12,12px);font-size:13px;margin:0 0 var(--sp-12,12px)}
@@ -44967,14 +44971,14 @@ const MapaEnv={
  /* o mesmo qrcode-generator (MIT) que vai no app, lido do modelo do Meu Turno (uma cópia só) */
  qrSvg(txt){if(!window.qrcode){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('meu-turno'):null,i=t?t.indexOf('/* qrcode-generator'):-1,j=i>=0?t.indexOf('</'+'script>',i):-1;
    if(j<0)throw new Error('Gerador de QR não encontrado nesta plataforma.');(0,eval)(t.slice(i,j));if(!window.qrcode)throw new Error('Gerador de QR não carregou.')}
-  const q=window.qrcode(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:4,scalable:true})},
+  const q=window.qrcode(0,'M');q.addData(txt,'Byte');q.make();return q.createSvgTag({cellSize:6,margin:0,scalable:true})},   /* juiz 4: sem margem no SVG; a margem branca é a da caixa (.l3-qr), e o l3QrNitido põe cada módulo num número inteiro de pixels */
  async abrir(){const P=this.pacote();if(!P.pontos.length){toast('Nenhum ponto da planta tem posição para enviar',1);return}let partes,svgs;try{partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
-  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar mapa ao celular" style="max-width:860px"><h3>Enviar mapa ao celular</h3>
-   <div class="l3-qrgrid"><div><div id="mapaQr" class="l3-qr"></div><p class="small muted" id="mapaSt" style="text-align:center"></p></div><div>
+  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod l3-qrmod" role="dialog" aria-label="Enviar mapa ao celular">
+   <div class="l3-qrgrid"><div id="mapaQr" class="l3-qr"></div><div><h3>Enviar mapa ao celular</h3><p class="small" id="mapaSt"></p>
    <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica o mapa no Drive e os outros celulares recebem em Atualizar.</p>
    <div class="row"><button class="b" id="mapaPausa" type="button">Pausar</button><button class="b" id="mapaArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="mapaFecha" type="button">Fechar</button></div>
-   <p class="small muted">${P.pontos.length} ponto(s) · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div></div></div>`;document.body.appendChild(bg);l3Visivel(bg);
-  let k=0,tm=0;const box=bg.querySelector('#mapaQr'),st=bg.querySelector('#mapaSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);bg.remove()};
+   <p class="small muted">${P.pontos.length} ponto(s) · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div></div></div>`;document.body.appendChild(bg);const volta=l3QrSobe(bg);l3Visivel(bg);
+  let k=0,tm=0;const box=bg.querySelector('#mapaQr'),st=bg.querySelector('#mapaSt'),nitido=l3QrNitido(box),mostra=()=>{box.innerHTML=svgs[k];nitido();st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);nitido.fim();bg.remove();volta()};
   mostra();if(svgs.length>1)tm=setInterval(passo,900);
   bg.querySelector('#mapaPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
   bg.querySelector('#mapaArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -45005,13 +45009,13 @@ const ModelosEnv={
    form:{modelos:modelosFormLista(D).map(m=>clone(m))}}},
  partes:(obj,tam)=>MapaEnv.partes(obj,tam),qrSvg:txt=>MapaEnv.qrSvg(txt),
  async abrir(){let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
-  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod" role="dialog" aria-label="Enviar modelos ao celular" style="max-width:860px"><h3>Enviar modelos ao celular</h3>
-   <div class="l3-qrgrid"><div><div id="modelosQr" class="l3-qr"></div><p class="small muted" id="modelosSt" style="text-align:center"></p></div><div>
+  const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod l3-qrmod" role="dialog" aria-label="Enviar modelos ao celular">
+   <div class="l3-qrgrid"><div id="modelosQr" class="l3-qr"></div><div><h3>Enviar modelos ao celular</h3><p class="small" id="modelosSt"></p>
    ${P.assinatura?'<p class="small muted" id="modelosAssin">Assinado com a chave dos modelos: o receptor do Drive aceita este pacote.</p>':'<p class="note w small" id="modelosAssin">Sem chave dos modelos: o receptor do Drive com chave recusará este pacote. Configure em Administração › Parâmetros › Chave dos modelos.</p>'}
    <p class="small muted">No celular ADM: abra o <b>Linha</b> › <b>Atualizar cadastro ou dia</b> e aponte a câmera para esta tela até ler todas as partes. O ADM publica os modelos no Drive e os outros celulares recebem em Atualizar.</p>
    <div class="row"><button class="b" id="modelosPausa" type="button">Pausar</button><button class="b" id="modelosArq" type="button">Baixar arquivo (.json)</button><button class="b pri" id="modelosFecha" type="button">Fechar</button></div>
-   <p class="small muted">Versão ${P.rev} · ${P.cil.itens.length} pergunta(s) · ${P.form.modelos.length} modelo(s) de formulário · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div></div></div>`;document.body.appendChild(bg);l3Visivel(bg);
-  let k=0,tm=0;const box=bg.querySelector('#modelosQr'),st=bg.querySelector('#modelosSt'),mostra=()=>{box.innerHTML=svgs[k];st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);bg.remove()};
+   <p class="small muted">Versão ${P.rev} · ${P.cil.itens.length} pergunta(s) · ${P.form.modelos.length} modelo(s) de formulário · ${partes.length} parte(s). Sem câmera: envie o arquivo pelo WhatsApp e abra no Linha › Atualizar cadastro ou dia › Abrir arquivo.</p></div></div></div>`;document.body.appendChild(bg);const volta=l3QrSobe(bg);l3Visivel(bg);
+  let k=0,tm=0;const box=bg.querySelector('#modelosQr'),st=bg.querySelector('#modelosSt'),nitido=l3QrNitido(box),mostra=()=>{box.innerHTML=svgs[k];nitido();st.textContent=`Parte ${k+1} de ${svgs.length}`},passo=()=>{k=(k+1)%svgs.length;mostra()},fecha=()=>{if(tm)clearInterval(tm);nitido.fim();bg.remove();volta()};
   mostra();if(svgs.length>1)tm=setInterval(passo,900);
   bg.querySelector('#modelosPausa').onclick=e=>{if(tm){clearInterval(tm);tm=0;e.target.textContent='Continuar'}else if(svgs.length>1){tm=setInterval(passo,900);e.target.textContent='Pausar'}};
   bg.querySelector('#modelosArq').onclick=()=>{const b=new Blob([JSON.stringify(P)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='modelos-linha.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -45238,6 +45242,14 @@ function fotoSugerir(arq,xy){fotoSugFechar();const d=donoFoto(arq);if(d.eq||d.or
  App.tSug=setTimeout(fotoSugFechar,15000)}
 /* janelas de foto na parte visível da tela: o quadro da página tem a altura do conteúdo, então "fixo" centralizaria no meio do quadro
    (mesma ideia dos avisos na casca, 1.8.10). Acompanha a rolagem da casca enquanto a janela está aberta. */
+/* juiz 4 (QR legível): ao abrir a janela do QR, a página da casca sobe até o quadro encostar nas barras fixas (mais altura para o QR); fechar volta
+   onde estava. Só visual */
+function l3QrSobe(el){let y0=null;try{const fe=window.frameElement;if(fe){const tb=parent.document.querySelector('.topbar'),fixo=parseFloat(parent.getComputedStyle(parent.document.documentElement).getPropertyValue('--vac-topo-fixo'))-8||(tb?tb.offsetHeight:0),dy=fe.getBoundingClientRect().top-fixo;
+  if(dy>1){y0=parent.scrollY;parent.scrollBy(0,dy)}}}catch(e){}return()=>{try{if(y0!=null)parent.scrollTo(0,y0)}catch(e){}}}
+/* o QR com cada módulo num número inteiro de pixels (a câmera lê melhor bordas nítidas); refaz quando a caixa muda de tamanho */
+function l3QrNitido(box){const f=()=>{const s=box.querySelector('svg');if(!s)return;const vb=String(s.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number),n=Math.round((vb[2]||0)/6);if(!n)return;
+  const cs=getComputedStyle(box),w=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),u=Math.max(1,Math.floor(w/n));s.style.width=s.style.height=u*n+'px';s.style.shapeRendering='crispEdges'};
+ const ro=typeof ResizeObserver==='function'?new ResizeObserver(f):null;if(ro)ro.observe(box);f.fim=()=>{if(ro)ro.disconnect()};return f}
 function l3Visivel(el){const pos=()=>{if(!document.body.contains(el))return fim();let t=0,h=innerHeight;try{const fe=window.frameElement;if(fe){const q=fe.getBoundingClientRect();t=Math.max(0,-q.top);h=Math.min(innerHeight-t,parent.innerHeight-Math.max(0,q.top))}}catch(e){}
   el.style.top=t+'px';el.style.height=Math.max(240,h)+'px';el.style.bottom='auto';el.style.setProperty('--l3-vh',Math.max(240,h)+'px');
   /* CIL-08 · quanto as barras fixas da casca (--vac-topo-fixo, com 8 px de folga) cobrem do topo da janela */
@@ -47631,7 +47643,7 @@ const CadProp={
    pinta(`<h3>Proposta ${H(P.id)}</h3><p class="small muted">De <b>${H(nome||P.porId||'—')}</b> · gerada em ${H(cilHora(P.geradoEm))}${it.passo1?' · passo 1 feito em '+H(cilHora(it.passo1.em)):''}</p>
     ${A.repetida?`<div class="note" id="cdJa">${A.aguardando?'Proposta aprovada, aguardando gravação na pasta.':'Proposta já aprovada nesta pasta. Nada novo a aplicar.'}</div>`:''}
     ${A.linhas.length?`<table class="t" id="cdLinhas"><tr><th>Mudança</th><th>Situação</th><th>Escolha</th></tr>${A.linhas.map(l=>`<tr data-cdl="${H(l.k)}"><td class="small">${H(this.rotulo(l))}</td><td><span class="pill ${PL[l.estado][0]}">${PL[l.estado][1]}</span>${l.motivo?`<br><span class="small">${H(l.motivo)}</span>`:''}</td><td class="small">${esc1(l)}</td></tr>`).join('')}</table>`:'<p class="small muted" id="cdLinhas">A proposta não tem pontos nem fotos.</p>'}
-    <div class="l3-acoes">${A.linhas.some(l=>l.fora1)&amp;&amp;!A.repetida?`<p class="note w" id="cdFora1"><label><input type="checkbox" id="cdSemFora1"> Fechar a proposta sem o que o passo 1 deixou de fora</label><br><span class="small" id="cdFora1Lista" style="display:block;max-height:4.5em;max-height:calc(var(--l3-vh,100vh) * .12);overflow:auto">${H(A.linhas.filter(l=>l.fora1).map(l=>this.rotulo(l)).join('; '))}. O resto entra; o celular ADM recebe esses equipamentos de volta no rascunho com o próximo mapa.</span></p>`:''}
+    <div class="l3-acoes">${A.linhas.some(l=>l.fora1)&amp;&amp;!A.repetida?`<p class="note w" id="cdFora1"><label><input type="checkbox" id="cdSemFora1"> Fechar a proposta sem o que o passo 1 deixou de fora</label><br><span class="small" id="cdFora1Lista" style="display:block;max-height:4.5em;max-height:calc(var(--l3-vh,100vh) * .12);overflow:auto">${H(A.linhas.filter(l=>l.fora1).map(l=>this.rotulo(l)).join('; '))}.</span><span class="small" id="cdFora1Nota">O resto entra; o celular ADM recebe esses equipamentos de volta no rascunho com o próximo mapa.</span></p>`:''}
     <div id="cdRes" role="status" style="max-height:30vh;max-height:calc(var(--l3-vh,100vh) * .3);overflow:auto"></div>
     <div class="row" style="justify-content:space-between"><span><button class="b" type="button" id="cdVolta">Voltar</button> <button class="b" type="button" data-cdfecha>Fechar</button></span><button class="b p" type="button" id="cdAprovar"${!pode||A.aguardando?' disabled':''}${pode?'':` title="${ptMotivo()}"`}>${A.repetida?(A.aguardando?'Aguardando gravação':'Concluir (já aprovada)'):'Aprovar'}</button></div></div>`);
    bg.querySelector('#cdVolta').onclick=lista;bg.querySelectorAll('[data-cdesc]').forEach(s=>s.onchange=()=>{esc0[s.dataset.cdesc]=s.value});
@@ -68798,7 +68810,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
     Juiz P3.1: o mapa com fora {id:[N<k>]} (fechada na plataforma sem o que o passo 1 deixou de fora) tira a enviada e põe esses N<k>, com os pinos e as
     fotos deles, de volta no rascunho (devolve); o aviso fica em linha.cad.voltou enquanto eles estiverem no rascunho. */
  const CB=window.VAC_LINHA_CAD,ehAdm=()=>{try{return!!(CB&amp;&amp;CB.ehAdm&amp;&amp;CB.ehAdm())}catch(e){return false}},ADM=!!MAPA&amp;&amp;ehAdm();
- const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou',FFK='linha.cad.fotosFora';   /* FFK (juiz 2, P2): fotos que a plataforma não guardou, mantidas aqui com aviso */   /* FK (Task 8, M4): maior número de foto por código, no dia */
+ const RK='linha.cad.rascunho',EK='linha.cad.enviadas',NK='linha.cad.envios',FK='linha.cad.fotoN',VK='linha.cad.voltou',FFK='linha.cad.fotosFora',DK='linha.cad.devolvendo';   /* DK (juiz 4): ids com devolução começada e não terminada */   /* FFK (juiz 2, P2): fotos que a plataforma não guardou, mantidas aqui com aviso */   /* FK (Task 8, M4): maior número de foto por código, no dia */
  const CAD_ID_RX=/^\d{8}-[A-Za-z0-9]{1,20}-\d{1,4}-[a-z0-9]{4}$/;   /* cópia do vacCadProp.ID_RX (comum/bases), conferida por cad-celular-editar */
  const idAdm=v=>String(v??'').replace(/[^A-Za-z0-9]/g,'').slice(0,20);   /* vacCadProp.idAdm */
  /*cad-nomefoto:inicio*/
@@ -68931,7 +68943,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    this.gravar(r);return tirou},
   n(r){return r?r.mudancas.posicoes.length+r.mudancas.novos.length+r.mudancas.fotos.length:0},
   /* a proposta linha-cadastro-proposta v1; geradoEm = a última mexida: o mesmo rascunho dá sempre os mesmos bytes */
-  proposta(){this.guarda();const r=this.ler();if(!this.n(r))throw Error('Nenhuma mudança no rascunho.');const bq=this.bloqueio(r);if(bq)throw Error(bq);
+  proposta(){this.guarda();const r=this.ler();if(!this.n(r))throw Error('Nenhuma mudança no rascunho.');const bq=this.faltaDev()||this.bloqueio(r);if(bq)throw Error(bq);
    return{a:'linha-cadastro-proposta',v:1,id:r.id,baseMapa:r.baseMapa,geradoEm:r.em,porId:r.porId,mudancas:JSON.parse(JSON.stringify(paraProp(r.mudancas)))}},
   /* a Task 7 chama ao fim do envio (Drive ou arquivo): o rascunho vira enviada congelada e o contador sobe (o próximo rascunho tem outro id).
      Rodada 1 (C1): P = a proposta que foi ao Drive (ou foi baixada); é ela que congela, não o rascunho relido. O que o rascunho tiver a mais (ou diferente)
@@ -68956,23 +68968,36 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    monta();return IDB.tiraMenos(id,this.aparte(id)).then(()=>true,()=>true)},
   /* aprovadas do mapa recebido: a enviada aprovada sai, com as fotos; o rascunho atual e as enviadas de outro id ficam */
   /* juiz 2: uma aba de cada vez (Web Lock), para duas abas abertas não devolverem a mesma enviada duas vezes; as outras abas relêem pelo evento storage */
-  conciliar(){const f=()=>this.conciliar1();try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-cad-conciliar',f)}catch(e){}return f()},
-  async conciliar1(){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],FO=(MAPA&amp;&amp;MAPA.fora)||{},FF=(MAPA&amp;&amp;MAPA.fotosFora)||{};
+  conciliar(o){const f=()=>this.conciliar1(o);try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-cad-conciliar',f)}catch(e){}return f()},
+  async conciliar1(o){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],FO=(MAPA&amp;&amp;MAPA.fora)||{},FF=(MAPA&amp;&amp;MAPA.fotosFora)||{};
    if(ADM)try{this.congelaPerdida()}catch(e){}
-   const L=this.enviadas(),fora=L.filter(x=>A.includes(x.id)),volta=ADM?L.filter(x=>!A.includes(x.id)&amp;&amp;Array.isArray(FO[x.id])&amp;&amp;FO[x.id].length):[];if(!fora.length&amp;&amp;!volta.length)return[];
+   const podou=ADM?await this.podaFora().catch(()=>false):false;   /* juiz 4 (P3-2): registro de foto fora sem o arquivo sai */
+   const L=this.enviadas(),fora=L.filter(x=>A.includes(x.id)),volta=ADM?L.filter(x=>!A.includes(x.id)&amp;&amp;Array.isArray(FO[x.id])&amp;&amp;FO[x.id].length):[];if(!fora.length&amp;&amp;!volta.length){if(podou)try{tela()}catch(e){}return[]}
    /* antes de a enviada sair: as fotos que a plataforma não guardou ficam registradas. Juiz 3 (P2): sem espaço para o registro, a enviada fica (com as fotos)
       e o próximo mapa, ou abrir o módulo de novo, tenta outra vez */
-   const G=new Map();for(const x of fora){const g=this.mantem(x,FF[x.id]);if(g)G.set(x.id,g)}const sai=fora.filter(x=>G.has(x.id));
+   const G=new Map();for(const x of fora){const g=await this.mantem(x,FF[x.id]);if(g)G.set(x.id,g)}const sai=fora.filter(x=>G.has(x.id));
    if(sai.length)try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(L.filter(x=>!G.has(x.id))))}catch(e){return[]}
    await Promise.all(sai.map(x=>IDB.tiraMenos(x.id,G.get(x.id)).catch(()=>{})));const V=[];
-   for(const x of volta)try{if(await this.devolve(x,FO[x.id],FF[x.id]))V.push(x.id)}catch(e){}   /* não coube ou envio em andamento: a enviada fica e o próximo mapa tenta de novo */
-   if(sai.length||V.length){monta();try{tela()}catch(e){}}return[...sai.map(x=>x.id),...V]},
+   for(const x of volta)try{if(await this.devolve(x,FO[x.id],FF[x.id],o))V.push(x.id)}catch(e){}   /* não coube ou envio em andamento: a enviada fica e o próximo mapa tenta de novo */
+   if(sai.length||V.length||podou){monta();try{tela()}catch(e){}}return[...sai.map(x=>x.id),...V]},
   /* juiz 2 (P2): nomes das fotos da enviada x que a plataforma não guardou (fotosFora do mapa): registradas em FFK e fora do que é apagado; devolve o conjunto que fica.
-     Juiz 3 (P2): o registro não gravou (memória cheia): null, e quem chama não tira a enviada */
-  mantem(x,F){const N=new Set(((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;x.prop.mudancas.fotos)||[]).map(f=>f&amp;&amp;f.nome)),g=(Array.isArray(F)?F:[]).filter(n=>N.has(n));
+     Juiz 3 (P2): o registro não gravou (memória cheia): null, e quem chama não tira a enviada. Juiz 4 (P3-2): só entra a foto que ainda tem o arquivo */
+  async mantem(x,F){const N=new Set(((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;x.prop.mudancas.fotos)||[]).map(f=>f&amp;&amp;f.nome)),g=[];
+   for(const n of (Array.isArray(F)?F:[]).filter(n=>N.has(n))){const b=await IDB.le(x.id,n).catch(()=>null);if(b&amp;&amp;b.size)g.push(n)}
    if(g.length){const L=this.fotosFora(),o=L.find(y=>y.id===x.id);if(o)o.nomes=[...new Set([...o.nomes,...g])];else L.push({id:x.id,nomes:g,em:agora()});try{localStorage.setItem(FFK,JSON.stringify(L))}catch(e){return null}}
    return new Set([...this.aparte(x.id),...g])},
-  fotosFora(){let L=null;try{L=JSON.parse(lsLe(FFK)||'[]')}catch(e){}return Array.isArray(L)?L.filter(y=>y&amp;&amp;typeof y.id==='string'&amp;&amp;Array.isArray(y.nomes)).map(y=>({id:y.id,nomes:y.nomes.filter(n=>typeof n==='string'),em:String(y.em||'')})):[]},
+  fotosFora(){let L=null;try{L=JSON.parse(lsLe(FFK)||'[]')}catch(e){}return Array.isArray(L)?L.filter(y=>y&amp;&amp;typeof y.id==='string'&amp;&amp;Array.isArray(y.nomes)).map(y=>({id:y.id,nomes:y.nomes.filter(n=>typeof n==='string'&amp;&amp;!SEMARQ.has(y.id+'/'+n)),em:String(y.em||'')})).filter(y=>y.nomes.length):[]},
+  /* juiz 4 (P3-2): o aviso nunca mostra foto sem o arquivo no IndexedDB (apagada, despejada): tira do registro; sem espaço para regravar, só esconde (SEMARQ) */
+  async podaFora(){let L=null;try{L=JSON.parse(lsLe(FFK)||'[]')}catch(e){}if(!Array.isArray(L)||!L.length)return false;let mud=false;const N=[];
+   for(const y of L){if(!y||typeof y.id!=='string'||!Array.isArray(y.nomes)){mud=true;continue}const nomes=[];
+    for(const n of y.nomes){const b=typeof n==='string'?await IDB.le(y.id,n).catch(()=>null):null;if(b&amp;&amp;b.size)nomes.push(n);else{mud=true;SEMARQ.add(y.id+'/'+n)}}if(nomes.length)N.push({...y,nomes})}
+   if(mud)try{localStorage.setItem(FFK,JSON.stringify(N))}catch(e){}return mud},
+  /* juiz 4 (P2): devolução começada e não terminada (o rascunho gravou e o resto não); Enviar e Baixar tentam terminar antes e, se não der, recusam */
+  devMetade(){let a=null;try{a=JSON.parse(lsLe(DK)||'[]')}catch(e){}const E=this.enviadas().map(x=>x.id);return Array.isArray(a)?a.filter(i=>E.includes(i)):[]},
+  async terminaDev(){if(this.devMetade().length)await this.conciliar({noEnvio:true});return this.devMetade()},
+  marcaDev(id,poe){let a=null;try{a=JSON.parse(lsLe(DK)||'[]')}catch(e){}a=Array.isArray(a)?a.filter(i=>i!==id&amp;&amp;typeof i==='string'):[];if(poe)a.push(id);
+   if(!poe&amp;&amp;!a.length){localStorage.removeItem(DK);return}localStorage.setItem(DK,JSON.stringify(a))},
+  faltaDev(){const d=this.devMetade();return d.length?'Falta espaço no celular para terminar a devolução da proposta '+d.join(', ')+'; libere espaço e abra o Cadastro de novo.':''},
   /* Baixar: os arquivos das fotos guardadas; Apagar (a tela pede confirmação): tira o registro e os arquivos */
   async arqsFora(id){const o=this.fotosFora().find(y=>y.id===id),A=[];if(!o)return A;for(const n of o.nomes){const b=await IDB.le(id,n).catch(()=>null);if(b&amp;&amp;b.size)A.push(new File([b],n,{type:'image/jpeg'}))}return A},
   async apagaFora(id){this.guarda();const L=this.fotosFora(),o=L.find(y=>y.id===id);if(!o)return false;try{localStorage.setItem(FFK,JSON.stringify(L.filter(y=>y.id!==id)))}catch(e){throw Error(CHEIO)}
@@ -68998,24 +69023,33 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* juiz P3.1: a enviada x foi fechada na plataforma sem os N<k> de S. Eles (e os filhos deles, que o passo 1 também deixa de fora) voltam ao rascunho atual
      (ou a um novo), com os pinos e as fotos deles (arquivos copiados para o id do rascunho, antes de a enviada sair), na ordem do Desfazer; o que já está no
      rascunho não repete. Depois a enviada sai, com as fotos. Nada muda durante o envio nem passando de 50 novos ou 60 fotos. true = devolveu */
-  async devolve(x,S,FF){try{this.guarda()}catch(e){return false}if(this.travado())return false;
+  async devolve(x,S,FF,o){try{this.guarda()}catch(e){return false}if(o&amp;&amp;o.noEnvio?this.pendente():this.travado())return false;   /* noEnvio: o Enviar/Baixar termina a devolução antes */
    const M=(x.prop&amp;&amp;x.prop.mudancas)||{},T=new Set(S.map(String)),NV=Array.isArray(M.novos)?M.novos:[];
    for(let m=true;m;){m=false;for(const v of NV)if(!T.has(String(v.prov))&amp;&amp;T.has(String(v.pai))){T.add(String(v.prov));m=true}}
    const prov=c=>/^N\d+$/.test(String(c)),novos=NV.filter(v=>T.has(String(v.prov))).map(v=>({...v,pai:prov(v.pai)?String(v.pai):doMapa(v.pai)}));
-   const pos=(M.posicoes||[]).filter(q=>q&amp;&amp;q.eq!=null&amp;&amp;T.has(String(q.eq))).map(q=>({...q,eq:String(q.eq)})),fotos=(M.fotos||[]).filter(f=>f&amp;&amp;T.has(String(f.eq))).map(f=>({...f,eq:String(f.eq)}));
-   const r=this.base(),R=r.mudancas,nn=novos.filter(v=>!R.novos.some(y=>y.prov===v.prov)),fn=fotos.filter(f=>!R.fotos.some(y=>y.nome===f.nome));
+   /* juiz 4 (P2): o que já está noutra enviada ainda aberta (a proposta nova levou o que voltou) não volta de novo: N<k> pelo prov, pino pelo equipamento,
+      foto pelo nome. A enviada que o mapa já fechou não conta (sai ou volta por conta própria) */
+   const OM=this.enviadas().filter(y=>y.id!==x.id&amp;&amp;!this.fechada(y.id)).map(y=>(y.prop&amp;&amp;y.prop.mudancas)||{}),oN=new Set(OM.flatMap(m=>(m.novos||[]).map(v=>String(v&amp;&amp;v.prov)))),
+    oP=new Set(OM.flatMap(m=>(m.posicoes||[]).filter(q=>q&amp;&amp;q.eq!=null).map(q=>String(q.eq)))),oF=new Set(OM.flatMap(m=>(m.fotos||[]).map(f=>String(f&amp;&amp;f.nome))));
+   const pos=(M.posicoes||[]).filter(q=>q&amp;&amp;q.eq!=null&amp;&amp;T.has(String(q.eq))&amp;&amp;!oP.has(String(q.eq))).map(q=>({...q,eq:String(q.eq)})),fotos=(M.fotos||[]).filter(f=>f&amp;&amp;T.has(String(f.eq))&amp;&amp;!oF.has(String(f.nome))).map(f=>({...f,eq:String(f.eq)}));
+   const r=this.base(),R=r.mudancas,nn=novos.filter(v=>!oN.has(String(v.prov))&amp;&amp;!R.novos.some(y=>y.prov===v.prov)),fn=fotos.filter(f=>!R.fotos.some(y=>y.nome===f.nome)),pn=pos.filter(q=>!R.posicoes.some(y=>y.eq===q.eq));
    if(R.novos.length+nn.length>50||R.fotos.length+fn.length>60)return false;
-   for(const f of fn){const b=await IDB.le(x.id,f.nome).catch(()=>null);if(b&amp;&amp;b.size)await IDB.poe(r.id,f.nome,b)}   /* falta de arquivo fica como "foto perdida" */
-   const r2=this.estado()==='ok'?this.ler():r;if(r2.id!==r.id)return false;const R2=r2.mudancas;
-   for(const v of nn)if(!R2.novos.some(y=>y.prov===v.prov)){R2.novos.push(v);this.topo(r2,'n:'+v.prov)}
-   for(const q of pos)if(!R2.posicoes.some(y=>y.eq===q.eq)){R2.posicoes.push(q);this.topo(r2,'e:'+q.eq)}
-   for(const f of fn)if(!R2.fotos.some(y=>y.nome===f.nome)){R2.fotos.push(f);this.topo(r2,'f:'+f.nome)}
-   r2.prox=Math.max(+r2.prox||1,1+Math.max(0,...novos.map(v=>+String(v.prov).slice(1)||0)));this.gravar(r2);
+   if(nn.length||fn.length||pn.length){
+    try{this.marcaDev(x.id,true)}catch(e){return false}   /* juiz 4: devolução começada; sai quando a enviada sai */
+    /* juiz 4 (P3-3): as cópias desta tentativa saem se o rascunho não gravar (o id de um rascunho novo pode nunca existir) */
+    const cop=[],limpa=()=>Promise.all(cop.map(n=>IDB.tira1(r.id,n).catch(()=>{})));
+    for(const f of fn){const b=await IDB.le(x.id,f.nome).catch(()=>null);if(b&amp;&amp;b.size){await IDB.poe(r.id,f.nome,b);cop.push(f.nome)}}   /* falta de arquivo fica como "foto perdida" */
+    const r2=this.estado()==='ok'?this.ler():r;if(r2.id!==r.id){await limpa();return false}const R2=r2.mudancas;
+    for(const v of nn)if(!R2.novos.some(y=>y.prov===v.prov)){R2.novos.push(v);this.topo(r2,'n:'+v.prov)}
+    for(const q of pn)if(!R2.posicoes.some(y=>y.eq===q.eq)){R2.posicoes.push(q);this.topo(r2,'e:'+q.eq)}
+    for(const f of fn)if(!R2.fotos.some(y=>y.nome===f.nome)){R2.fotos.push(f);this.topo(r2,'f:'+f.nome)}
+    r2.prox=Math.max(+r2.prox||1,1+Math.max(0,...novos.map(v=>+String(v.prov).slice(1)||0)));try{this.gravar(r2)}catch(e){await limpa();throw e}}
    /* juiz 3 (P2): a enviada só sai depois de tudo o que a substitui gravar (rascunho, aviso da devolução e fotos fora); senão fica e o próximo mapa tenta
       de novo (o que já voltou ao rascunho não repete) */
-   const G=this.mantem(x,FF);if(!G)return false;   /* juiz 2 (P2): a foto que não é de um N<k> devolvido e que a plataforma não guardou fica, com aviso */
+   const G=await this.mantem(x,FF);if(!G)return false;   /* juiz 2 (P2): a foto que não é de um N<k> devolvido e que a plataforma não guardou fica, com aviso */
    try{let a=null;try{a=JSON.parse(lsLe(VK)||'[]')}catch(e){}a=Array.isArray(a)?a.filter(y=>y&amp;&amp;y.id!==x.id):[];a.push({id:x.id,em:agora(),provs:novos.map(v=>v.prov)});localStorage.setItem(VK,JSON.stringify(a.slice(-10)))}catch(e){return false}
    try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(this.enviadas().filter(y=>y.id!==x.id)))}catch(e){return false}
+   try{this.marcaDev(x.id,false)}catch(e){}   /* sem espaço para limpar a marca: ela só vale enquanto a enviada existe */
    await IDB.tiraMenos(x.id,G).catch(()=>{});
    return true},
   /* aviso da devolução: as entradas com algum N<k> ainda no rascunho */
@@ -69117,13 +69151,13 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    'cadastro: arquivo já existe com outro conteúdo':OUTRO,'cadastro: nome inválido':'O Drive recusou o nome da foto '+x+'. Use Baixar ou compartilhar.',
    'cadastro: foto não confere':'A foto '+x+' chegou diferente. Tente de novo.','cadastro: faltam fotos':'Faltam fotos no Drive. Tente de novo.','Só o celular ADM envia o cadastro.':e};
   return T[e]||'Não enviou, tente de novo. ('+e+')'}
- const ENV={ocupado:false,msg:''};let ADIADO=false;   /* juiz 3 (P3-4): redesenho adiado pelo evento storage */
+ const ENV={ocupado:false,msg:''},SEMARQ=new Set();let ADIADO=false;   /* SEMARQ (juiz 4): fotos fora sem arquivo, escondidas do aviso */   /* juiz 3 (P3-4): redesenho adiado pelo evento storage */
  /* aviso antes da câmera: o ADM pode tirar a foto assim mesmo (vai por Baixar ou compartilhar) ou desistir */
  function podeNome(eq){let a='';try{a=avisoNome(eq)}catch(x){alert(x.message);return false}return!a||confirm(a+' Tirar a foto assim mesmo?')}
  const diz=t=>{ENV.msg=t;const s=document.getElementById('cadEnvSt');if(s)s.textContent=t};
  /* Enviar ao Drive: confere fotos e receptor; fotos uma por vez (pula as já aceitas que o listar confirma), proposta.json por último; congela no ok/ja dela */
  async function enviarDrive(){RV.guarda();if(!CB||!CB.cap||!CB.enviar||!CB.listar)return'Atualize o app Linha para enviar ao Drive. Use Baixar ou compartilhar.';
-  const P=RV.proposta(),F=P.mudancas.fotos,n=F.length,per=await perdidas(P.id,F);if(per.length)return PERDIDA(per);
+  await RV.terminaDev();const P=RV.proposta(),F=P.mudancas.fotos,n=F.length,per=await perdidas(P.id,F);if(per.length)return PERDIDA(per);
   const gr=F.find(f=>f.bytes>MAX_FOTO);if(gr)return'A foto '+gr.nome+' passou de 8 MB. Refaça a foto.';
   const ruim=F.find(f=>!nomeOk(f.nome));if(ruim)return'O Drive recusou o nome da foto '+ruim.nome+'. Use Baixar ou compartilhar.';
   diz('Conferindo o receptor do Drive…');let cap=await CB.cap(false);if(!cap.semResp&amp;&amp;!cap.cad)cap=await CB.cap(true);   /* decisão 2: com cad:false, pergunta de novo */
@@ -69145,7 +69179,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    return r.erro==='cadastro: pasta fechada'?OUTRO:erroTxt(r)}
   return erroTxt({erro:'cadastro: faltam fotos'})}
  /* Baixar ou compartilhar: proposta.json e as fotos com os nomes da pasta do Drive, num share só; congela quando os arquivos foram entregues */
- async function baixar(){RV.guarda();const P=RV.proposta(),F=P.mudancas.fotos,per=await perdidas(P.id,F);if(per.length)return PERDIDA(per);
+ async function baixar(){RV.guarda();await RV.terminaDev();const P=RV.proposta(),F=P.mudancas.fotos,per=await perdidas(P.id,F);if(per.length)return PERDIDA(per);
   const A=[new File([JSON.stringify(P,null,1)],'proposta.json',{type:'application/json'})];
   for(const f of F){const b=await IDB.le(P.id,f.nome);if(!b||!b.size)return PERDIDA([f.nome]);A.push(new File([b],f.nome,{type:'image/jpeg'}))}
   diz('Preparando '+plural(A.length,'arquivo','arquivos')+'…');const m=CB&amp;&amp;CB.compartilhar?await CB.compartilhar(A):'';
@@ -69204,6 +69238,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    +(RV.pendente()?`<p class="nota" id="cadPend">${esc(PEND)}</p>`:'')
    +RV.fotosFora().map(y=>`<div class="nota" data-fotofora="${esc(y.id)}"><p>${esc(plural(y.nomes.length,'foto','fotos'))} que a plataforma não guardou na proposta ${esc(y.id)} (o equipamento não está no cadastro): ${esc(y.nomes.join(', '))}. Ficaram neste celular: baixe as que quiser guardar.</p><div class="eds"><button type="button" class="bt" data-ffbaixa="${esc(y.id)}">Baixar</button><button type="button" class="bt" data-ffapaga="${esc(y.id)}">Apagar</button></div></div>`).join('')
    +RV.voltou().map(y=>`<p class="nota" data-voltou="${esc(y.id)}">${esc(y.provs.map(p=>(v=>v?p+' · '+v.nome:p)(M.novos.find(x=>x.prov===p))).join(', '))}: a plataforma fechou a proposta ${esc(y.id)} sem ${y.provs.length>1?'eles':'ele'} (o passo 1 deixou de fora; o motivo está na plataforma). ${y.provs.length>1?'Voltaram':'Voltou'} para este rascunho: corrija na plataforma e envie de novo, ou toque em Desfazer.</p>`).join('')
+   +(RV.devMetade().length?`<p class="nota" id="cadDevMetade">${esc(RV.faltaDev())} Enviar e Baixar tentam terminar antes.</p>`:'')
    +(n&amp;&amp;bq?`<p class="nota" id="cadBloq">${esc(bq)}</p>`:'')
    +(n?`<div class="eds" id="cadEnvBox"><button type="button" class="bt pri" id="cadEnviar"${ENV.ocupado||bq?' disabled':''}${bq?' aria-describedby="cadBloq"':''}>Enviar ao Drive</button><button type="button" class="bt" id="cadBaixar"${ENV.ocupado||bq?' disabled':''}${bq?' aria-describedby="cadBloq"':''}>Baixar ou compartilhar</button></div><p class="nota" id="cadPerdida" hidden></p>`:'')
    +`<p class="msg" id="cadEnvSt" role="status">${esc(ENV.msg)}</p>`
@@ -69375,8 +69410,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  /* juiz 2: outra aba mudou o rascunho, as enviadas ou os avisos: monta de novo e redesenha (o RV relê o localStorage a cada chamada) */
  /* juiz 3 (P3-4): com texto digitado num formulário (com ou sem foco) ou um campo com foco, o redesenho espera: monta já, e a tela volta no próximo
     desenho (Propor, Cancelar ou navegar) */
- const digitado=()=>[...el.querySelectorAll('form input:not([type=checkbox]):not([type=radio]),form textarea')].some(i=>i.value.trim()!=='');
- addEventListener('storage',e=>{if(e.key!=null&amp;&amp;![RK,EK,VK,FFK,SK].includes(e.key))return;monta();const a=document.activeElement;
+ const digitado=()=>[...el.querySelectorAll('form input:not([type=checkbox]):not([type=radio]),form textarea')].some(i=>i.value.trim()!=='')
+  ||[...el.querySelectorAll('form select')].some(s=>{const d=[...s.options].findIndex(o=>o.defaultSelected);return s.selectedIndex!==(d<0?0:d)});   /* juiz 4: a escolha mudada num select também segura o redesenho */
+ addEventListener('storage',e=>{if(e.key!=null&amp;&amp;![RK,EK,VK,FFK,SK,DK].includes(e.key))return;monta();const a=document.activeElement;
   if((a&amp;&amp;el.contains(a)&amp;&amp;/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))||digitado()){ADIADO=true;return}try{tela()}catch(x){}});
  el.addEventListener('submit',e=>{if(e.target.id!=='cadFilhoF')return;e.preventDefault();const c=codFicha(),m=document.getElementById('cadFilhoMsg');
   try{const prov=RV.novo(document.getElementById('cadFilhoN').value,document.getElementById('cadFilhoP').value);ficha(c);AO=prov+' proposto no rascunho.';const f=document.getElementById('cadFilho');if(f)f.focus()}
@@ -74664,8 +74700,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.0",
-      "sha256": "c205028a407284b2e22b0c33ac919db7ec42215b055ab597e6a8125fedde88ff",
-      "bytes": 1793300
+      "sha256": "ec22325abb9ed91b12f77e7bf195a29cfac2fd4a030f234889dc32ddb33211ec",
+      "bytes": 1794993
     },
     {
       "id": "projetos",
@@ -74678,14 +74714,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.0",
-      "sha256": "2ee82b6c16901840880de01b258435264febf7a1a2e241bcd3325df1f3077588",
-      "bytes": 1871742
+      "sha256": "12cd529215c9d02053ac29cd3f2e9ba80acc43368d00e1370af6206041e5da85",
+      "bytes": 1872204
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "8290333dd3589540b696bf6c9534d9818e4f4d2ea41c745bb3c96612bd86b99f",
+  "enginesSha256": "bcd3c90fb24552464cfd345e104209f4c902de539c44a9f58be8c8e408a53414",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

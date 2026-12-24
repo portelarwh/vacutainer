@@ -7,7 +7,10 @@
 //  D2b (juiz 3) o + Filho com o nome digitado, sem foco, fica com o texto quando a outra aba muda o rascunho;
 //  D3 (juiz 3) memória cheia ao registrar as fotos fora e o aviso da devolução: as enviadas ficam com as fotos; com espaço, o próximo abrir conclui, com aviso,
 //     Baixar e Apagar;
-//  D4 (juiz 3) pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados até trocar o pai.
+//  D4 (juiz 3) pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados até trocar o pai;
+//  D5, D5a, D5b (juiz 4) devolução pela metade: Enviar e Baixar terminam antes ou recusam por falta de espaço; nada volta repetido, nem com a nova já enviada;
+//  D6 (juiz 4) o aviso das fotos fora não mostra foto que não está no celular; D7 (juiz 4) abrir sem espaço não acumula cópias de fotos;
+//  D2c (juiz 4) o equipamento de cima escolhido, sem foco, fica quando a outra aba muda o rascunho.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
 const assert = require('assert/strict'), http = require('http');
 const { chromium, devices } = require('playwright');
@@ -36,8 +39,8 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       await ctx.addInitScript(([m, svg]) => { if (!localStorage.getItem('teste.ini')) { localStorage.setItem('teste.ini', '1'); localStorage.setItem('linha.mapa', JSON.stringify(m)); }
         window.VAC_LINHA_PLANTA = async () => svg; window.__share = [];
         window.VAC_LINHA_CAD = { ehAdm: () => true, admId: () => '7001', mapa: () => JSON.parse(localStorage.getItem('linha.mapa') || 'null'), compartilhar: async A => { window.__share.push(A.map(x => x.name)); return 'Compartilhado'; } };
-        /* juiz 3: teste.cheio = memória cheia para as chaves novas (o registro das fotos fora e o aviso da devolução) */
-        const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && set && localStorage.getItem('teste.cheio') && /^linha\.cad\.(fotosFora|voltou)$/.test(k)) throw new DOMException('cheio', 'QuotaExceededError'); return set.call(this, k, v); };
+        /* juiz 3: teste.cheio = memória cheia para as chaves novas (o registro das fotos fora e o aviso da devolução); juiz 4: teste.cheioRx = só as chaves dessa expressão */
+        const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && set && ((localStorage.getItem('teste.cheio') && /^linha\.cad\.(fotosFora|voltou)$/.test(k)) || (localStorage.getItem('teste.cheioRx') && new RegExp(localStorage.getItem('teste.cheioRx')).test(k)))) throw new DOMException('cheio', 'QuotaExceededError'); return set.call(this, k, v); };
       }, [M0, PLANTA]);
       return ctx; };
     const aba = async ctx => { const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept());
@@ -51,6 +54,7 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       for (const f of E.prop.mudancas.fotos) await window.VAC_CAD_RASC.idb.poe(E.id, f.nome, new Blob([new Uint8Array([255, 216, 255, 224, ...new TextEncoder().encode(f.nome)])], { type: 'image/jpeg' })); }, E);
     const mapa = (p, M) => p.evaluate(M => localStorage.setItem('linha.mapa', JSON.stringify(M)), M);
     const reabre = async p => { await p.reload(); await p.locator('#cadCab').waitFor(); await p.evaluate(() => window.VAC_CAD_RASC.pronto); };
+    const RVn = r => r ? r.mudancas.posicoes.length + r.mudancas.novos.length + r.mudancas.fotos.length : 0;
     const unico = (L, n) => assert.equal(new Set(L).size, L.length, n + ' sem repetição: ' + L.join(','));
 
     // D1 · limites: 50 novos e 60 fotos
@@ -156,6 +160,83 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       await p.selectOption('#cadPaiP', 'EQ01'); await p.click('#cadPaiOk'); await p.locator('#cadPaiFora').waitFor({ state: 'detached' });
       await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRascLista').waitFor(); assert.equal(await p.locator('#cadBloq').count(), 0); assert.ok(!(await p.locator('#cadEnviar').isDisabled()));
       await ctx.close(); ok('D4 pai fora do cadastro e N<k> desfeito: textos próprios, Enviar e Baixar travados (e a chamada direta recusa) até trocar o pai; depois, soltos'); }
+    // D5 · juiz 4 (P2): devolução pela metade (o rascunho gravou, o aviso não): Enviar e Baixar tentam terminar antes; sem espaço, recusam; com espaço,
+    // terminam e enviam; ao reabrir, nada volta repetido
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-8-dv08', EX = enviada(X, 2, 2);
+      await semeia(p, EX); await mapa(p, comFora('mj8', { [X]: ['N1'] }));
+      await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.voltou$')); await reabre(p);
+      assert.deepEqual((await rasc(p)).mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'o rascunho gravou'); assert.deepEqual((await env(p)).map(x => x.id), [X], 'a enviada ficou (o aviso não gravou)');
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadDevMetade').waitFor();
+      assert.match(await p.locator('#cadDevMetade').innerText(), /falta espaço no celular para terminar a devolução/i);
+      await p.click('#cadBaixar'); await p.waitForFunction(() => /falta espaço no celular para terminar a devolução/i.test(document.getElementById('cadEnvSt').textContent), null, { timeout: 8000 });
+      assert.equal(await p.evaluate(() => window.__share.length), 0, 'sem espaço, nada é enviado'); assert.deepEqual((await env(p)).map(x => x.id), [X]);
+      assert.match(await p.evaluate(() => { try { window.VAC_CAD_RASC.proposta(); return ''; } catch (e) { return e.message; } }), /falta espaço no celular/i, 'a chamada direta recusa');
+      await p.evaluate(() => localStorage.removeItem('teste.cheioRx'));   /* libera espaço sem reabrir e envia */
+      await p.click('#cadBaixar'); await p.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 });
+      const L = await env(p); assert.deepEqual(L.map(x => x.id).filter(i => i === X), [], 'a devolução terminou antes do envio'); assert.equal(L.length, 1);
+      assert.deepEqual(L[0].prop.mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'a proposta nova leva N1 e N2');
+      await reabre(p); const r = await rasc(p), provs = [...(r ? r.mudancas.novos : []), ...(await env(p)).flatMap(x => x.prop.mudancas.novos)].map(v => v.prov);
+      assert.deepEqual(provs.sort(), ['N1', 'N2'], 'ao reabrir nada volta repetido');
+      await ctx.close(); ok('D5 devolução pela metade: sem espaço, Baixar diz que falta espaço e nada sai; com espaço, termina a devolução e envia; ao reabrir, N1 e N2 não se repetem'); }
+
+    // D5a · juiz 4 (P2), o ciclo do juiz: o aviso da devolução não grava; libera espaço sem reabrir e envia; ao reabrir, nada repetido e nada mais a enviar de novo
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-15-dv15', EX = enviada(X, 2, 2);
+      await semeia(p, EX); await mapa(p, comFora('mj13', { [X]: ['N1'] }));
+      await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.voltou$')); await reabre(p);
+      assert.deepEqual((await env(p)).map(x => x.id), [X], 'a devolução ficou pela metade');
+      await p.evaluate(() => localStorage.removeItem('teste.cheioRx')); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadBaixar').waitFor();
+      await p.click('#cadBaixar'); await p.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 });
+      await reabre(p); const r = await rasc(p), L = await env(p), provs = [...(r ? r.mudancas.novos : []), ...L.flatMap(x => x.prop.mudancas.novos)].map(v => v.prov);
+      assert.deepEqual(provs.sort(), ['N1', 'N2'], 'N1 e N2 uma vez só: ' + provs); assert.ok(!L.some(x => x.id === X), 'a antiga saiu');
+      assert.equal(RVn(r), 0, 'nada voltou ao rascunho para enviar de novo');
+      await ctx.close(); ok('D5a o ciclo do juiz (aviso não grava, libera espaço sem reabrir, envia, reabre): N1 e N2 uma vez só e nada para reenviar'); }
+
+    // D5b · juiz 4 (P2): o segundo envio já aconteceu (versão anterior): a enviada antiga sai sem devolver de novo o que está na nova
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-9-dv09', Y = '20261223-7001-10-dv10', EX = enviada(X, 2, 2), EY = enviada(Y, 2, 2);
+      await semeia(p, EX); await semeia(p, EY); await mapa(p, comFora('mj9', { [X]: ['N1'] })); await reabre(p);
+      assert.deepEqual((await env(p)).map(x => x.id), [Y], 'a antiga sai, a nova fica'); const r = await rasc(p);
+      assert.deepEqual(r ? r.mudancas.novos.map(v => v.prov) : [], [], 'nada repetido no rascunho'); assert.deepEqual(r ? r.mudancas.fotos : [], []); assert.deepEqual(r ? r.mudancas.posicoes : [], []);
+      assert.ok(!(await chaves(p)).some(k => k.startsWith(X + '/')), 'as fotos da antiga saem'); assert.equal((await chaves(p)).filter(k => k.startsWith(Y + '/')).length, 2);
+      await ctx.close(); ok('D5b com a proposta nova já enviada: a antiga sai sem devolver N1, N2, o pino e as fotos de novo'); }
+
+    // D6 · juiz 4 (P3-2): o aviso das fotos fora nunca mostra foto que não existe
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-11-dv11', EX = enviada(X, 1, 2); EX.prop.mudancas.fotos[1] = { nome: 'EQ11_Camera-ficticia_20261223_03.jpg', eq: 'EQ11' }; EX.nomes = EX.prop.mudancas.fotos.map(f => f.nome);
+      await semeia(p, EX); await mapa(p, { ...comFora('mj10', { [X]: ['N1'] }), fotosFora: { [X]: [EX.nomes[1]] } });
+      await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.voltou$')); await reabre(p);
+      await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator(`[data-fotofora="${X}"]`).waitFor();
+      await p.click(`[data-fotofora="${X}"] [data-ffapaga]`); await p.locator(`[data-fotofora="${X}"]`).waitFor({ state: 'detached' });
+      assert.ok(!(await chaves(p)).includes(X + '/' + EX.nomes[1]), 'a foto saiu');
+      await p.evaluate(() => localStorage.removeItem('teste.cheioRx')); await reabre(p); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor();
+      assert.deepEqual(await env(p), [], 'a devolução termina'); assert.equal(await p.locator(`[data-fotofora="${X}"]`).count(), 0, 'sem aviso da foto apagada');
+      assert.ok(!JSON.stringify(await p.evaluate(() => localStorage.getItem('linha.cad.fotosFora'))).includes(EX.nomes[1]));
+      /* registro de uma foto cujo arquivo sumiu (limpeza do navegador): sai ao abrir */
+      await p.evaluate(() => localStorage.setItem('linha.cad.fotosFora', JSON.stringify([{ id: '20261223-7001-12-dv12', nomes: ['EQ11_Camera-ficticia_20261223_04.jpg'], em: '2026-12-23T10:00:00.000Z' }])));
+      await reabre(p); await p.evaluate(() => { location.hash = '#inicio'; }); await p.locator('#cadRasc').waitFor();
+      assert.equal(await p.locator('[data-fotofora]').count(), 0, 'sem aviso de foto que não está no celular'); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('linha.cad.fotosFora') || '[]').length), 0);
+      await ctx.close(); ok('D6 o aviso das fotos fora não volta para a foto apagada nem mostra registro sem arquivo'); }
+
+    // D7 · juiz 4 (P3-3): sem espaço para o rascunho, abrir de novo não acumula cópias das fotos
+    { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-13-dv13', EX = enviada(X, 1, 2);
+      await semeia(p, EX); await mapa(p, comFora('mj11', { [X]: ['N1'] }));
+      await p.evaluate(() => localStorage.setItem('teste.cheioRx', '^linha\\.cad\\.rascunho$'));
+      for (let i = 0; i < 3; i++) { await reabre(p); assert.equal((await chaves(p)).length, 2, 'abertura ' + (i + 1) + ': só as 2 fotos da enviada: ' + (await chaves(p)).join(' | ')); }
+      assert.deepEqual((await env(p)).map(x => x.id), [X]); assert.equal(await rasc(p), null);
+      await p.evaluate(() => localStorage.removeItem('teste.cheioRx')); await reabre(p);
+      const r = await rasc(p), k = await chaves(p); assert.deepEqual(r.mudancas.novos.map(v => v.prov), ['N1']); assert.equal(k.length, 2, 'as 2 fotos agora no rascunho: ' + k.join(' | ')); assert.ok(k.every(x => x.startsWith(r.id + '/')));
+      await ctx.close(); ok('D7 três aberturas sem espaço para o rascunho: o IndexedDB continua com as 2 fotos; com espaço, elas passam para o rascunho'); }
+
+    // D2c · juiz 4 (P3-1): o equipamento de cima escolhido (select, sem foco) não volta ao primeiro quando a outra aba muda algo
+    { const ctx = await contexto(), B = await aba(ctx), Z = '20261223-7001-14-dv14', EZ = enviada(Z, 1, 0); EZ.prop.mudancas.novos[0].pai = 'EQ99';
+      await semeia(B, EZ); await mapa(B, comFora('mj12', { [Z]: ['N1'] })); await reabre(B);
+      await B.evaluate(() => { location.hash = '#eq=N1'; }); await B.locator('#cadPaiFora').waitFor();
+      const ops = await B.locator('#cadPaiP option').evaluateAll(o => o.map(x => x.value)); assert.ok(ops.length >= 3, 'opções: ' + ops); const esc = ops[2];
+      await B.selectOption('#cadPaiP', esc); await B.locator('#cadCab').click();
+      const A = await aba(ctx); await A.evaluate(() => window.VAC_CAD_RASC.pino('EQ11', 82, 62)); await B.waitForTimeout(400);
+      assert.equal(await B.locator('#cadPaiP').inputValue(), esc, 'a escolha fica');
+      await B.click('#cadPaiOk'); await B.locator('#cadPaiFora').waitFor({ state: 'detached' });
+      const r = await rasc(B); assert.equal(r.mudancas.novos.find(v => v.prov === 'N1').pai, esc, 'Trocar grava o escolhido'); assert.ok(r.mudancas.posicoes.some(q => q.eq === 'EQ11'), 'o pino da outra aba fica');
+      await ctx.close(); ok('D2c a escolha do equipamento de cima (sem foco) fica quando a outra aba muda o rascunho; Trocar grava o escolhido'); }
+
     assert.deepEqual(erros, [], 'sem erro de JavaScript: ' + erros.join(' | ')); assert.deepEqual(externos, [], 'nenhum pedido externo');
   } finally { if (browser) await browser.close(); srv.close(); }
   console.log('ok cad-celular-devolve');

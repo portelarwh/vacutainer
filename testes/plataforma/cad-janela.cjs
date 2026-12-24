@@ -5,7 +5,9 @@
 //      Aprovar recebe o clique normal do Playwright (sem force e sem clique por script);
 //  JA2 Propostas de modelos com 40 mudanças: o mesmo;
 //  JA3 (juiz 3) 50 equipamentos que o passo 1 deixou de fora, em 1366×768: o rodapé com a confirmação e os nomes rola por dentro e não cobre a lista;
-//  JA4 (juiz 3) Enviar mapa e Enviar modelos ao celular: o QR inteiro na tela, abaixo das barras da casca, sem rolar, com pelo menos 250 px.
+//  JA4 (juiz 3) Enviar mapa e Enviar modelos ao celular: o QR inteiro na tela, abaixo das barras da casca, sem rolar, com pelo menos 250 px;
+//  JA5 (juiz 4) o QR do mapa mais pesado (313 equipamentos, 50 fechadas, fora e fotosFora) e o dos modelos: pelo menos 3 px por módulo em 1280×720, 1366×768 e
+//      1440×900; em 1280×720, a captura da tela lida pelo jsQR (biblioteca/jsqr), a parte mais densa e a última. JA3 também lê o "O resto entra" sem rolar.
 // Só visual: nenhum número muda.
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 if (!process.env.CAD_JANELA_FONTE) {
@@ -80,6 +82,10 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
     const m0 = await mede('#cdCaixa', '#cdAprovar'), rod = await f.evaluate(() => { const a = document.querySelector('#cdCaixa .l3-acoes').getBoundingClientRect(), d = document.querySelector('#cdCaixa .l3-mapamod').getBoundingClientRect(), l = document.getElementById('cdFora1Lista'); return { rod: a.height, jan: d.height, lista: !!l && l.scrollHeight > l.clientHeight + 1 }; });
     assert.ok(m0.dTop >= m0.topo - 1 && m0.dBot <= m0.vh + 1, 'a janela cabe ' + JSON.stringify(m0));
     assert.ok(rod.rod < rod.jan / 2, 'o rodapé ocupa menos da metade da janela ' + JSON.stringify(rod)); assert.ok(rod.lista, 'a lista dos nomes no rodapé rola por dentro');
+    /* juiz 4: "O resto entra; o celular ADM recebe…" se lê sem rolar a lista (fora da parte que rola, dentro do rodapé visível) */
+    const nota = await f.evaluate(() => { const e = [...document.querySelectorAll('#cdFora1 *')].find(x => x.children.length === 0 && /O resto entra; o celular ADM recebe/.test(x.textContent)), l = document.getElementById('cdFora1Lista'), d = document.querySelector('#cdCaixa .l3-mapamod').getBoundingClientRect();
+      if (!e) return { erro: 'sem o texto' }; const r = e.getBoundingClientRect(); return { dentroLista: !!(l && l.contains(e)), top: r.top, bot: r.bottom, dTop: d.top, dBot: d.bottom }; });
+    assert.ok(!nota.erro && !nota.dentroLista && nota.top >= nota.dTop - 1 && nota.bot <= nota.dBot + 1, 'o texto "O resto entra" se lê sem rolar a lista ' + JSON.stringify(nota));
     /* rola a janela com a roda do mouse, como quem usa: até o fim para a última linha, até o começo para a primeira */
     const roda = async dy => { const b = await f.locator('#cdCaixa .l3-mapamod').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + 60);   /* boundingBox já é da janela do navegador */
       for (let k = 0; k < 80; k++) { const t0 = await f.evaluate(() => document.querySelector('#cdCaixa .l3-mapamod').scrollTop); await p.mouse.wheel(0, dy); await f.waitForTimeout(30);
@@ -104,5 +110,44 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
       await f.click(fecha); await f.locator('.l3-mapaenv').waitFor({ state: 'detached' });
       ok(`JA4 ${rot}: o QR (${Math.round(q.width)} px, de ${Math.round(caixa.top)} a ${Math.round(caixa.bot)}) cabe inteiro abaixo das barras (${Math.round(topo)} px), sem rolar`); }
   }
+  // JA5) juiz 4: o QR legível. O mapa mais pesado testado (313 equipamentos, 50 propostas fechadas, fora e fotosFora) em partes de QR; em cada tela, os
+  // pixels por módulo (largura do SVG na tela × 6 / largura do viewBox) e, em 1280×720, a captura da tela lida pelo jsQR da plataforma (biblioteca/jsqr)
+  { const JSQR = require('../../scripts/html.cjs').current().text('biblioteca/jsqr'), leitor = await p.context().newPage(); await leitor.setContent('<!doctype html><body></body>'); await leitor.addScriptTag({ content: JSQR });
+    const le = async buf => leitor.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0); const q = window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); return q ? q.data : null; }, buf.toString('base64'));
+    await f.evaluate(() => { if (window.__pacoteOriginal) return; const o = MapaEnv.pacote.bind(MapaEnv), op = MapaEnv.partes.bind(MapaEnv); window.__pacoteOriginal = o; window.__partesOriginal = op;
+      MapaEnv.partes = async (...a) => { const r = await op(...a); window.__partes = r; return r; };   /* as partes que a janela mostra (o pacote tem id e hora novos a cada vez) */
+      MapaEnv.pacote = () => { const P = o(), ids = Array.from({ length: 50 }, (_, k) => '20261115-9099-' + (100 + k) + '-q' + String(k).padStart(3, '0'));
+        P.arv = Array.from({ length: 313 }, (_, k) => ({ c: 'EQF' + String(k + 1).padStart(3, '0'), n: 'Equipamento fictício número ' + (k + 1) + ' da linha de envase', ...(k ? { p: 'EQF' + String(Math.floor(k / 4) + 1).padStart(3, '0') } : {}) }));
+        P.aprovadas = ids.slice(0, 45); P.fora = Object.fromEntries(ids.slice(45).map(i => [i, ['N1', 'N12']])); P.fotosFora = Object.fromEntries(ids.slice(45).map(i => [i, [1, 2, 3].map(j => 'EQ-FORA-' + j + '_Equipamento-ficticio-fora-do-cadastro_20261224_0' + j + '.jpg')]));
+        return P; }; });
+    /* o aviso "Pasta conectada" da casca some em poucos segundos; a captura espera, para ler só o QR */
+    await p.waitForFunction(() => ![...document.querySelectorAll('body *')].some(x => [...x.childNodes].some(n => n.nodeType === 3 && /Pasta conectada/.test(n.textContent)) && x.checkVisibility()), null, { timeout: 30000 });
+    const R = [];
+    for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900]]) {
+      await p.setViewportSize({ width: w, height: h });
+      for (const [env, qr, st, pausa, fecha] of [['MapaEnv', '#mapaQr', '#mapaSt', '#mapaPausa', '#mapaFecha'], ['ModelosEnv', '#modelosQr', '#modelosSt', '#modelosPausa', '#modelosFecha']]) {
+        await f.evaluate(e => eval(e).abrir(), env); await f.waitForSelector(qr + ' svg'); const partes = await f.evaluate(() => window.__partes);
+        /* para na parte n (com a máquina carregada a troca pode cair entre a espera e o clique: confere e tenta de novo) */
+        const paraEm = async n => { for (let t = 0; t < 20; t++) { await f.waitForFunction(([st, x]) => document.querySelector(st).textContent === x, [st, `Parte ${n} de ${partes.length}`], { timeout: 60000 });
+          await f.click(pausa); await f.waitForTimeout(150); if (await f.locator(st).textContent() === `Parte ${n} de ${partes.length}`) return; await f.click(pausa); } throw Error('não parou na parte ' + n); };
+        await paraEm(1);
+        const mod = await f.evaluate(t => { const q = window.qrcode(0, 'M'); q.addData(t, 'Byte'); q.make(); return q.getModuleCount(); }, partes[0]);
+        /* pixels por módulo = largura do SVG na tela × 6 / largura do viewBox (cellSize 6; a margem do SVG, se houver, fica de fora da conta) */
+        const box = await f.locator(qr + ' svg').boundingBox(), vb = await f.locator(qr + ' svg').evaluate(e => +String(e.getAttribute('viewBox')).trim().split(/[\s,]+/)[2]), ppm = box.width * 6 / vb, rot = `${env} ${w}×${h}`;
+        R.push(`${rot}: ${partes.length} parte(s), ${mod} módulos, QR ${Math.round(box.width)} px, ${ppm.toFixed(2)} px por módulo`);
+        assert.ok(box.y >= 0 && box.y + box.height <= h + 1, rot + ': o QR inteiro na tela ' + JSON.stringify(box)); assert.ok(ppm >= 3, rot + ': pelo menos 3 px por módulo (' + ppm.toFixed(2) + ')');
+        if (w === 1280) {   /* a parte 1 (cheia, a mais densa) e a última, lidas da captura da tela */
+          const lidas = []; for (const k of partes.length > 1 ? [0, partes.length - 1] : [0]) {
+            if (k) { await f.click(pausa); await paraEm(partes.length); }
+            assert.equal(await f.locator(st).textContent(), `Parte ${k + 1} de ${partes.length}`);
+            const txt = await le(await f.locator(qr).screenshot());
+            assert.equal(txt, partes[k], rot + ': a parte ' + (k + 1) + ' lida pelo jsQR da captura da tela'); lidas.push(k + 1); }
+          R.push(`${rot}: jsQR leu da captura da tela a(s) parte(s) ${lidas.join(' e ')}`); }
+        await f.click(fecha); await f.locator('.l3-mapaenv').waitFor({ state: 'detached' }); }
+    }
+    for (const x of R) console.log('   ' + x);
+    await leitor.close(); await f.evaluate(() => { MapaEnv.pacote = window.__pacoteOriginal; MapaEnv.partes = window.__partesOriginal; delete window.__pacoteOriginal; delete window.__partesOriginal; });
+    ok('JA5 o QR do mapa mais pesado e o dos modelos com pelo menos 3 px por módulo em 1280×720, 1366×768 e 1440×900; em 1280×720 o jsQR lê da captura da tela a parte mais densa e a última'); }
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exitCode = 1; });
