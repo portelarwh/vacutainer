@@ -81,7 +81,8 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     //    export de outra página com 0 byte é falha de leitura (relê; sem leitura anterior, sem dado), uma regra só em todas as páginas
     { const { ctx, f } = await abrir({ gel: '', aceitar: false, alvo: 'perdas' });
       await f.waitForFunction(() => typeof ST !== 'undefined' && ST.dir, null, { timeout: 60000 });
-      const err = await f.evaluate(async () => { await loadGel(true); return GEL.err; });
+      // outra leitura do Gel (da conexão ou da sincronização) pode começar depois desta; só a mais nova grava: espera o resultado, não a chamada
+      await f.evaluate(() => loadGel(true)); await f.waitForFunction(() => !!GEL.err, null, { timeout: 30000 }); const err = await f.evaluate(() => GEL.err);
       assert.match(err, /Não consegui ler fifo-base\.json .*0 byte/, 'Waste: 0 bytes do Gel = falha de leitura, sem dado: ' + err); assert.doesNotMatch(err, /Unexpected end/);
       assert.equal(await f.evaluate(() => GEL.src), null, 'sem leitura anterior, sem dado');
       console.log('ok Waste lendo o Gel: 0 bytes é falha de leitura, sem dado');

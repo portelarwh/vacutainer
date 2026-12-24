@@ -27,7 +27,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await m.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)
     await m.goto(base + '/Linha.html'); await m.locator('[data-m="op"]').waitFor();
     const voltar = async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); };
-    const noMenu = async () => { await m.locator('[data-m="op"]').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 4, 'menu com os 4 módulos'); };
+    const noMenu = async () => { await m.locator('[data-m="op"]').waitFor({ timeout: 8000 }); assert.equal(await m.locator('[data-m]').count(), 5, 'menu com os 5 módulos'); };
 
     // Operação: Voltar do celular na tela inicial do módulo volta ao menu (não sai do app)
     await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor();

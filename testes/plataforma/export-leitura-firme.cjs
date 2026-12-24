@@ -43,7 +43,7 @@ const so = process.argv[2], falhas = [];
       // o que a pessoa vê: a faixa comum (visível, dentro da plataforma), o PDF, o relatório e o pacote da Administração
       const tela = () => f.evaluate(async () => { const el = document.getElementById('vacLeituraAnterior'); let pdf = '';
         try { if (!window.jspdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'jspdf.umd.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); vacPdf.instalar(); pdf = new window.jspdf.jsPDF().output(); } catch (e) { pdf = 'sem PDF: ' + e; }
-        return { visivel: !!el && el.checkVisibility() && el.getBoundingClientRect().height > 0, texto: el ? el.innerText : '', pdf: ((/\((Leitura anterior(?:\\.|[^)\\])*)\)/.exec(pdf) || [, pdf.startsWith('sem PDF') ? pdf : ''])[1]).replace(/\\(.)/g, '$1') }; });   // o PDF escapa ( ) dentro do texto
+        return { visivel: !!el && el.checkVisibility() && el.getBoundingClientRect().height > 0, texto: el ? el.innerText : '', pdf: ((/\((Leitura anterior(?:\\.|[^)\\])*)\)/.exec(pdf) || [null, pdf.startsWith('sem PDF') ? pdf : ''])[1]).replace(/\\(.)/g, '$1') }; });   // o PDF escapa ( ) dentro do texto
       const avisoVisivel = async (arq, msg) => { const t = await tela(); assert.ok(t.visivel, msg + ': faixa da leitura anterior não está visível: ' + JSON.stringify(t));
         assert.match(t.texto, /Leitura anterior/); assert.ok(t.texto.includes(arq), msg + ': a faixa não diz o arquivo: ' + t.texto); assert.match(t.texto, /leitura das \d\d:\d\d de \d\d\/\d\d/, msg + ': sem a hora: ' + t.texto);
         assert.equal(t.texto.split('(' + arq + ')').length - 1, 1, msg + ': o arquivo aparece mais de uma vez na faixa: ' + t.texto);
