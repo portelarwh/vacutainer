@@ -1,30 +1,7 @@
 // WASTE-FILA (24/12/2026): a alteração feita sem a pasta fica como operação (fila durável) e é reaplicada sobre a base relida, em ordem e com o
 // autor de quando foi feita. Choque de verdade vai para "Alterações não gravadas", com saída (Gravar o meu, Baixar, Descartar). Dados fictícios.
-const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), fs = require('fs'), path = require('path');
-const kkbc = fs.readFileSync(path.join(__dirname, '../amostras/kkbc_lista_grupos.txt'), 'utf8');
-const lista = o => kkbc.replaceAll('114562781', o).replaceAll('USD', 'BRL');
-const falhas = []; let nCasos = 0;
-async function caso(nome, fn) { nCasos++; try { await fn(); console.log('ok', nome); } catch (e) { falhas.push(nome + ': ' + (e && e.message || e)); console.log('FALHOU', nome, e && e.message); } }
-async function prep(x) {
-  await x.f.waitForFunction(() => ST.mode === 'pasta');
-  await x.f.evaluate(() => {
-    window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.__dl = []; downloadJSON = (o, n) => { __dl.push({ n, o: JSON.parse(JSON.stringify(o)) }); }; window.confirm = () => true;
-    window.__r = readRemote; window.__w = writeRemote; window.__s = syncBase;
-    // pasta fora do ar: ler e gravar falham; a sincronização de fundo não roda
-    window.__off = () => { readRemote = async () => { throw new Error('pasta fora do ar'); }; writeRemote = async () => { throw new Error('pasta fora do ar'); }; syncBase = async () => {}; };
-    window.__on = () => { readRemote = __r; writeRemote = __w; syncBase = __s; };
-    window.__com = (o, txt) => commit('Comentário', opMut('comentario', { ed: false, id: null, novoId: uid(), ordem: o, v: { tipo: 'comentário', texto: txt } }), 'ordem ' + o);
-    window.__ed = (id, v) => { const x = B.comments.find(c => c.id === id); return commit('Comentário editado', opMut('comentario', { ed: true, id, novoId: uid(), ordem: x.ordem, v, viu: { ...x }, viuF: Object.fromEntries(Object.keys(v).map(k => [k, x[k]])) }), 'ordem ' + x.ordem); };
-    window.__del = id => commit('Comentário excluído', opMut('comentarioExcluir', { id }), '');
-    window.__id = txt => (B.comments.find(c => c.texto === txt && c.ativo !== false) || {}).id;
-    window.__imp = async (t, per) => { document.querySelector('#impPer').value = per; document.querySelector('#impTxt').value = t; await interpretPaste(); for (let i = 0; i < 100 && !document.querySelector('#btnDoImp'); i++) await new Promise(r => setTimeout(r, 20)); for (const c of document.querySelectorAll('#impPrev input[type=checkbox]')) c.checked = true; await doImport(); };
-    window.__st = () => ({ p: ST.pending, q: WF.Q.length, nao: WF.nao.map(x => x.op.label + ' | ' + x.motivo), av: __av.slice(-6).join(' | ') });
-  });
-}
-const avs = x => x.f.evaluate(() => { const a = __av.join(' | '); __av.length = 0; return a; });
-const banda = x => x.f.evaluate(() => { const e = document.getElementById('naoGrav'); return e ? { txt: e.textContent, meu: e.querySelectorAll('[data-nga=meu]').length, bt: [...e.querySelectorAll('[data-ng]')].map(b => b.dataset.ng + ':' + b.dataset.nga) } : null; });
-const clica = (x, ng, a) => x.f.evaluate(([ng, a]) => document.querySelector(`#naoGrav [data-ng="${ng}"][data-nga="${a}"]`).click(), [ng, a]);
-const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await new Promise(r => setTimeout(r, 150))) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('tempo esgotado'); } };
+const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
+const { lista, caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, pasta, lerEm, meio } = require('./waste-fila-aux.cjs');
 
 (async () => {
   // ---------- 1ª rodada: comentários (casos a, b, c, h; condições 1, 2, 5, 6, 7; troca de pasta)
@@ -209,15 +186,9 @@ const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await n
   }, ['A', 'A']);
 
   // ---------- 4ª rodada (r3 do juiz, 24/12/2026): prova gravada, mês fechado, erro, "Gravar o meu" com F5, Restaurar, base sumida, origem da pasta
-  const recoloca = (x, c) => x.p.evaluate(async c => { const d = await __ler('perdas-base.json'); d.createdAt = c; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, c);
-  const naoIDB = x => x.f.evaluate(async () => { const L = typeof IDB.lista === 'function' ? await IDB.lista('nao:') : (await IDB.get('nao-gravadas')) || []; return L.map(y => y.op.det).sort(); });
-  const pasta = n => `(async () => { const r = await navigator.storage.getDirectory(), o = await r.getDirectoryHandle(${JSON.stringify(n)}, { create: true }), b = await o.getDirectoryHandle('00. Bases', { create: true }), um = await (await r.getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases');
-    for await (const [k, h] of um.entries()) { if (h.kind !== 'file' || !k.endsWith('.json')) continue; const w = await (await b.getFileHandle(k, { create: true })).createWritable(); await w.write(await (await h.getFile()).text()); await w.close(); } return o; })()`;
-  const lerEm = (x, n) => x.f.evaluate(async n => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(n)).getDirectoryHandle('00. Bases')).getFileHandle('perdas-base.json')).getFile()).text()), n);
   await duas('perdas', 'Módulo Waste', async (A, B) => {
     const ler = () => A.p.evaluate(() => __ler('perdas-base.json')), textos = d => d.comments.filter(c => c.ativo !== false).map(c => c.texto);
     for (const x of [A, B]) await prep(x);
-    const meio = async (x, fn, ...a) => x.f.evaluate(async ([fn, a]) => { writeRemote = async () => { await __w(); throw new Error('confirmação falhou'); }; try { await eval(fn)(...a); } finally { writeRemote = __w; } }, [fn, a]);   // grava, mas a confirmação falha: a op fica na fila
 
     await caso('revertida / P2-2) A gravou sem confirmar, B voltou o texto: A sincroniza e não desfaz o de B; outro texto de B também fica', async () => {
       await B.f.evaluate(() => __com('985', 'rv')); await A.f.evaluate(() => syncNow(true)); const id = await A.f.evaluate(() => __id('rv'));
@@ -291,7 +262,7 @@ const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await n
       await A.f.evaluate(async () => { WF.ab = ''; WF.origem = ''; WF.abrindo = null; localStorage.removeItem('perdas.origem'); __off(); await __com('976', 'sem origem'); });
       await A.f.evaluate(async p => { window.__perg = []; window.confirm = m => { __perg.push(m); return !/Vincular e gravar/.test(m); }; __on(); window.__p3 = await eval(p); await connectDir(__p3); }, pasta('Pasta-3-Ficticia'));
       assert.ok(await A.f.evaluate(() => __perg.some(m => /Vincular e gravar/.test(m))), 'gravou sem perguntar');
-      assert.ok(!textos(await lerEm(A, 'Pasta-3-Ficticia')).includes('sem origem')); assert.equal(await A.f.evaluate(() => ST.pending), true);
+      assert.ok(!textos(await lerEm(A, 'Pasta-3-Ficticia')).includes('sem origem')); assert.equal(await A.f.evaluate(() => WF.semPasta().length), 1, 'a retida saiu da fila');
       assert.match((await banda(A) || {}).txt || '', /aguardando/);
       await A.f.evaluate(async () => { window.confirm = m => { __perg.push(m); return true; }; await connectDir(__p3, { ask: true }); });
       assert.ok(textos(await lerEm(A, 'Pasta-3-Ficticia')).includes('sem origem')); assert.equal(await A.f.evaluate(() => WF.Q.length), 0);
@@ -310,11 +281,11 @@ const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await n
       await T2.p.waitForTimeout(2500);
       await T2.f.evaluate(async () => { __off(); await __com('961', 't2'); }); await recoloca(T2, '2026-04-04'); await T2.f.evaluate(async () => { __on(); await syncNow(true); });
       assert.deepEqual(await naoIDB(T1), ['ordem 960', 'ordem 961'], 'a 2ª aba apagou a da 1ª');
-      await clica(T1, 'n0', 'desc'); await espera(async () => !(await naoIDB(T1)).includes('ordem 960'));
+      // a ordem da lista entre abas no mesmo instante (o relógio do teste é fixo) não é garantida: clica pela ordem
+      const i = await T1.f.evaluate(() => WF._nv.findIndex(x => x.op.det === 'ordem 960')); await clica(T1, 'n' + i, 'desc'); await espera(async () => !(await naoIDB(T1)).includes('ordem 960'));
       assert.deepEqual(await naoIDB(T1), ['ordem 961'], 'descartar na 1ª apagou a da 2ª');
     });
   }, ['A', 'A']);
 
-  if (falhas.length) throw new Error(falhas.length + ' de ' + nCasos + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
-  console.log('ok waste-fila (' + nCasos + ' casos)');
+  fim('waste-fila');
 })().catch(e => { console.error(e); process.exit(1); });
