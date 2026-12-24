@@ -1,4 +1,4 @@
-// LEITURA-CRIA (3.2.210, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
+// LEITURA-CRIA (3.2.212, coordenação 23/12/2026). Numa estação que não conhece a base, sem o arquivo na pasta, Paradas, Equipamentos,
 // Iniciativas e Linha 360° criavam a base vazia na 1ª gravação, sem perguntar, mesmo numa pasta que já tem outras bases da plataforma
 // (sinal de pasta em uso: a base pode estar em outra pasta). Regra:
 //   1 pasta em uso: não cria sem perguntar; pergunta uma vez ("A base de <página> não está nesta pasta. Criar uma nova?"); "Cancelar" mantém a
