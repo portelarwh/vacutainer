@@ -67330,7 +67330,8 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  /* o texto do ondeTxt da Linha 360° */
  const cadOndeTxt=(o,arv)=>o.herdado?'dentro de '+((arv&amp;&amp;arv.nome(o.herdado))||o.herdado):o.ponto?'Ponto '+o.ponto.n+(o.sugerido?' · sugerido':''):'sem local';
  /*cad-mapa-puro:fim*/
- const MAPA=cadMapa(),ARV0=cadArv(MAPA),PTS=cadIdx(MAPA),PONTO=new Map();let ARV=ARV0;   /* PONTO: os códigos que estão em algum ponto do mapa; ARV0 = a árvore enviada, ARV = com os novos do ADM (monta) */
+ const MAPA=cadMapa(),ARV0=cadArv(MAPA),PTS=cadIdx(MAPA),PONTO=new Map();let ARV=ARV0;
+ if(MAPA)MAPA.pontos.forEach(p=>{if(p&amp;&amp;typeof p==='object')Object.freeze(p)});   /* o mapa recebido não muda na memória: o de da posição sai sempre dele (rodada 1) */   /* PONTO: os códigos que estão em algum ponto do mapa; ARV0 = a árvore enviada, ARV = com os novos do ADM (monta) */
  if(MAPA)for(const p of MAPA.pontos)for(const c of(Array.isArray(p.eqs)?p.eqs:[]))if(String(c)!=='LINHA'&amp;&amp;!PONTO.has(String(c)))PONTO.set(String(c),p);   /* a linha não é equipamento */
  const SEM_ARV='A árvore ainda não chegou. O ADM envia o mapa de novo pela Linha 360° (plataforma 3.2.213 ou mais nova).';   /* número trocado por scripts/renumerar-versao.mjs */
  const nm=c=>(ARV&amp;&amp;ARV.nome(c))||c;
@@ -67338,7 +67339,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  const LOC=c=>cadLocal(c,ARV,PTS);
  function cadOnde(cod){const o=LOC(cod);return o.ponto?o:null}
  const ondeCurto=c=>{const pr=PINR.get(c);if(pr)return pr.cong?'pino enviado, aguardando aprovação':'pino novo no rascunho';const o=LOC(c);return!o.ponto&amp;&amp;o.semPai?'sem local · pai fora do cadastro enviado':cadOndeTxt(o,ARV)};
- const ondeLongo=c=>{const o=LOC(c);return!o.ponto?(o.semPai?'sem local no mapa: o pai não está no cadastro enviado':'sem local no mapa'):o.herdado?'dentro de '+nm(o.herdado)+' (Ponto '+o.ponto.n+')':'Ponto '+o.ponto.n+(o.ponto.nome?' · '+o.ponto.nome:'')+(o.sugerido?' · sugerido':'')};
+ const ondeLongo=c=>{const pr=PINR.get(c);if(pr)return pr.cong?'pino enviado, aguardando aprovação (ainda não está no mapa da plataforma)':'pino novo no rascunho (ainda não está no mapa da plataforma)';const o=LOC(c);return!o.ponto?(o.semPai?'sem local no mapa: o pai não está no cadastro enviado':'sem local no mapa'):o.herdado?'dentro de '+nm(o.herdado)+' (Ponto '+o.ponto.n+')':'Ponto '+o.ponto.n+(o.ponto.nome?' · '+o.ponto.nome:'')+(o.sugerido?' · sugerido':'')};
  /* busca por código ou nome, sem acento e sem diferença de caixa, na ordem da árvore */
  let IDX=[];
  /* ---------- Entrega 5b · Task 6: edição do celular ADM (arrastar pinos, propor filhos, pôr o pino de quem não tem) com rascunho neste celular ----------
@@ -67358,7 +67359,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  const IDB={db(){return this._d||(this._d=new Promise((ok,nao)=>{const q=indexedDB.open('linha-cadastro',1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('fotos'))q.result.createObjectStore('fotos')};
    q.onsuccess=()=>ok(q.result);q.onerror=()=>nao(q.error)}).catch(e=>{this._d=null;throw e}))},
   async tx(modo,f){const d=await this.db();return new Promise((ok,nao)=>{const t=d.transaction('fotos',modo),q=f(t.objectStore('fotos'));let v;if(q)q.onsuccess=()=>{v=q.result};t.oncomplete=()=>ok(v);t.onerror=t.onabort=()=>nao(t.error||Error('IndexedDB'))})},
-  poe(id,nome,blob){return this.tx('readwrite',s=>s.put(blob,id+'/'+nome))},le(id,nome){return this.tx('readonly',s=>s.get(id+'/'+nome))},
+  poe(id,nome,blob){return ehAdm()?this.tx('readwrite',s=>s.put(blob,id+'/'+nome)):Promise.reject(Error('Só o celular ADM edita o cadastro.'))},le(id,nome){return this.tx('readonly',s=>s.get(id+'/'+nome))},
   tira1(id,nome){return this.tx('readwrite',s=>s.delete(id+'/'+nome))},tira(id){return this.tx('readwrite',s=>s.delete(IDBKeyRange.bound(id+'/',id+'/\uffff')))},
   chaves(){return this.tx('readonly',s=>s.getAllKeys())}};
  /* o que o ADM vê por cima do mapa: novos (rascunho e enviadas) na árvore, posições movidas e pinos novos (cong = da enviada) */
@@ -67366,22 +67367,27 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  const RV={idb:IDB,
   estado(){const s=lsLe(RK);if(s==null)return'';let r=null;try{r=JSON.parse(s)}catch(e){return'defeito'}if(!r||typeof r!=='object')return'defeito';
    if(r.v!==1)return Number(r.v)>1?'futuro':'defeito';const M=r.mudancas;if(typeof r.id!=='string'||!M||![M.posicoes,M.novos,M.fotos].every(Array.isArray))return'defeito';
-   return this.enviadas().some(x=>x.id===r.id)?'':'ok'},   /* congelada e o rascunho ainda lá (a gravação parou no meio): conta como sem rascunho */
+   /* congelada (ou já aprovada) e o rascunho ainda lá (a gravação parou no meio): conta como sem rascunho */
+   return this.enviadas().some(x=>x.id===r.id)||(Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)&amp;&amp;MAPA.aprovadas.includes(r.id))?'':'ok'},
   ler(){return this.estado()==='ok'?JSON.parse(lsLe(RK)):null},
   enviadas(){let L=null;try{L=JSON.parse(lsLe(EK)||'[]')}catch(e){}return Array.isArray(L)?L.filter(x=>x&amp;&amp;typeof x.id==='string'):[]},
-  guarda(){if(!ehAdm())throw Error('Só o celular ADM edita o cadastro.');if(!MAPA)throw Error('Receba antes o mapa da plataforma.');if(this.estado()==='futuro')throw Error(FUT)},
+  /* antes de regravar a lista: se estava ilegível (ou com item ruim), guarda a original à parte, com data, sem apagar */
+  salvaRuim(k,forca){const s=lsLe(k);if(s==null)return;let L=null;try{L=JSON.parse(s)}catch(e){}
+   const bom=!forca&amp;&amp;Array.isArray(L)&amp;&amp;L.every(x=>x&amp;&amp;typeof x.id==='string');if(!bom)try{localStorage.setItem(k+'.defeito-'+Date.now(),s)}catch(x){throw Error(CHEIO)}},
+  guarda(){if(!ehAdm())throw Error('Só o celular ADM edita o cadastro.');if(!MAPA)throw Error('Receba antes o mapa da plataforma.');if(this.estado()==='futuro')throw Error(FUT);
+   const r=this.ler(),eu=String(CB.admId()||'');if(r&amp;&amp;String(r.porId)!==eu)throw Error('O rascunho deste celular é do ADM '+r.porId+'. Entre como esse ADM para continuar.')},
   conhece(c){return(!!ARV&amp;&amp;ARV.tem(c))||PONTO.has(c)},
   livre(c){if(CONG.has(c)&amp;&amp;!NOVOS.has(c))throw Error(c+' está aguardando aprovação: a proposta já foi enviada. Espere o mapa com o código.')},
   /* o rascunho atual ou um novo (ainda não gravado): id com o contador local e r4 sorteado, para reinstalar o app não repetir o id */
   base(){const e=this.estado();if(e==='ok')return this.ler();
-   if(e==='defeito'){try{localStorage.setItem(RK+'.defeito',lsLe(RK))}catch(x){throw Error(CHEIO)}}   /* ilegível: guarda à parte, não apaga */
+   if(e==='defeito')this.salvaRuim(RK,true);   /* ilegível: guarda à parte, não apaga */
    const adm=String(CB.admId()||''),E=this.enviadas();if(!idAdm(adm))throw Error('O ID do ADM não tem letras nem números.');
    const n=Math.min(9999,Math.max(+lsLe(NK)||0,...E.map(x=>+x.id.split('-')[2]||0))+1),d=new Date(),dia=d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
    const r4=()=>[...crypto.getRandomValues(new Uint8Array(4))].map(b=>(b%36).toString(36)).join('');let id;do{id=dia+'-'+idAdm(adm)+'-'+n+'-'+r4()}while(E.some(x=>x.id===id));
    const kE=E.flatMap(x=>((x.prop&amp;&amp;x.prop.mudancas&amp;&amp;x.prop.mudancas.novos)||[]).map(v=>+String(v.prov).slice(1)||0));
    try{const s=navigator.storage;if(s&amp;&amp;s.persist)s.persist().catch(()=>{})}catch(x){}   /* pede ao navegador para não despejar o rascunho e as fotos */
    return{v:1,id,baseMapa:String(MAPA.id||''),criadoEm:d.toISOString(),em:d.toISOString(),porId:adm,prox:1+Math.max(0,...kE),ordem:[],mudancas:{posicoes:[],novos:[],fotos:[]}}},
-  gravar(r){r.em=agora();try{localStorage.setItem(RK,JSON.stringify(r))}catch(e){throw Error(CHEIO)}monta();return r},
+  gravar(r){if(!ehAdm())throw Error('Só o celular ADM edita o cadastro.');r.em=agora();try{localStorage.setItem(RK,JSON.stringify(r))}catch(e){throw Error(CHEIO)}monta();return r},
   topo(r,k){r.ordem=(Array.isArray(r.ordem)?r.ordem:[]).filter(x=>x!==k);r.ordem.push(k)},
   /* segurar e arrastar o pino de um ponto: de = posição no mapa recebido (a primeira, se mover de novo) */
   mover(id,x,y){this.guarda();const pt=MAPA.pontos.find(q=>String(q.id)===String(id));if(!pt)throw Error('O ponto '+id+' não está no mapa.');
@@ -67401,7 +67407,9 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* foto já pronta (Task 7: nome, eq, w, h, bytes, sha256, marcas, em); o arquivo vai ao IndexedDB por idb.poe */
   foto(f){this.guarda();const c=String(f&amp;&amp;f.eq||'');if(!this.conhece(c))throw Error('O código '+c+' não está no mapa enviado.');this.livre(c);
    const r=this.base();if(r.mudancas.fotos.length>=60)throw Error('O rascunho já tem 60 fotos. Envie este e comece outro.');
-   if(!f.nome||r.mudancas.fotos.some(x=>x.nome===f.nome))throw Error('Foto sem nome ou repetida.');r.mudancas.fotos.push({...f,eq:c});this.topo(r,'f:'+f.nome);return this.gravar(r)},
+   const pos=v=>Number.isFinite(v)&amp;&amp;v>0;if(typeof f.nome!=='string'||!/^[\p{L}\p{N}_.\-]{1,120}\.jpe?g$/u.test(f.nome)||!pos(f.w)||!pos(f.h)||!pos(f.bytes)||typeof f.sha256!=='string'||!/^[0-9a-f]{64}$/.test(f.sha256)||!Array.isArray(f.marcas)||typeof f.em!=='string'||!f.em)throw Error('Foto incompleta: '+(f.nome||'sem nome')+'.');
+   if(!f.nome.startsWith(c.replace(/[^\p{L}\p{N}_.\-]+/gu,'-')+'_'))throw Error('Nome da foto não bate com o equipamento: '+f.nome+'.');   /* vacCadProp.limpaCod */
+   if(r.mudancas.fotos.some(x=>x.nome===f.nome))throw Error('Foto repetida: '+f.nome+'.');r.mudancas.fotos.push({...f,eq:c});this.topo(r,'f:'+f.nome);return this.gravar(r)},
   desfazer(){this.guarda();const r=this.ler();if(!r||!(r.ordem||[]).length)return null;const k=r.ordem.pop(),t=k.slice(0,1),ref=k.slice(2),M=r.mudancas;let tirou=null;
    const tira=(L,f)=>{const i=L.findIndex(f);if(i>=0)tirou=L.splice(i,1)[0]};
    if(t==='p')tira(M.posicoes,q=>q.ponto===ref);else if(t==='e')tira(M.posicoes,q=>q.eq===ref);else if(t==='n')tira(M.novos,q=>q.prov===ref);
@@ -67412,16 +67420,16 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   proposta(){this.guarda();const r=this.ler();if(!this.n(r))throw Error('Nenhuma mudança no rascunho.');
    return{a:'linha-cadastro-proposta',v:1,id:r.id,baseMapa:r.baseMapa,geradoEm:r.em,porId:r.porId,mudancas:JSON.parse(JSON.stringify(r.mudancas))}},
   /* a Task 7 chama ao fim do envio (Drive ou arquivo): o rascunho vira enviada congelada e o contador sobe (o próximo rascunho tem outro id) */
-  congelar(fim){this.guarda();const P=this.proposta(),L=this.enviadas();
+  congelar(fim){this.guarda();const P=this.proposta();this.salvaRuim(EK);const L=this.enviadas();
    if(!L.some(x=>x.id===P.id))L.push({id:P.id,em:agora(),nomes:P.mudancas.fotos.map(f=>f.nome),fim:String(fim||''),prop:P});
    try{localStorage.setItem(EK,JSON.stringify(L));localStorage.setItem(NK,String(Math.max(+lsLe(NK)||0,+P.id.split('-')[2]||0)));localStorage.removeItem(RK)}catch(e){throw Error(CHEIO)}
    monta();return L.find(x=>x.id===P.id)},
   /* "Descartar proposta enviada" (a tela pede confirmação): sai deste celular com as fotos */
-  descartar(id){this.guarda();const L=this.enviadas();if(!L.some(x=>x.id===id))return false;try{localStorage.setItem(EK,JSON.stringify(L.filter(x=>x.id!==id)))}catch(e){throw Error(CHEIO)}
+  descartar(id){this.guarda();const L=this.enviadas();if(!L.some(x=>x.id===id))return false;this.salvaRuim(EK);try{localStorage.setItem(EK,JSON.stringify(L.filter(x=>x.id!==id)))}catch(e){throw Error(CHEIO)}
    monta();return IDB.tira(id).then(()=>true,()=>true)},
   /* aprovadas do mapa recebido: a enviada aprovada sai, com as fotos; o rascunho atual e as enviadas de outro id ficam */
   conciliar(){const A=Array.isArray(MAPA&amp;&amp;MAPA.aprovadas)?MAPA.aprovadas:[],L=this.enviadas(),fora=L.filter(x=>A.includes(x.id));if(!fora.length)return Promise.resolve([]);
-   try{localStorage.setItem(EK,JSON.stringify(L.filter(x=>!A.includes(x.id))))}catch(e){return Promise.resolve([])}
+   try{this.salvaRuim(EK);localStorage.setItem(EK,JSON.stringify(L.filter(x=>!A.includes(x.id))))}catch(e){return Promise.resolve([])}
    return Promise.all(fora.map(x=>IDB.tira(x.id).catch(()=>{}))).then(()=>fora.map(x=>x.id))}};
  function monta(){NOVOS=new Set();CONG=new Set();POS=new Map();PINR=new Map();const ex=[];
   if(ADM){const r=RV.ler(),pos=(L,cong)=>{for(const q of L||[]){if(q.ponto!=null)POS.set(String(q.ponto),{x:q.para.x,y:q.para.y});else if(q.eq!=null)PINR.set(String(q.eq),{x:q.para.x,y:q.para.y,cong})}};
@@ -67524,7 +67532,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   mapaPlanta().then(r=>{if(!MV||MV.tok!==tok)return;if(!r.svg)return msg(r.msg);mapaDesenha(d,r.svg,foco,marc);folha(MV.pt)})}
  function mapaDesenha(d,svg,foco,marc){const W=MAPA.vb[0],HH=MAPA.vb[1],S={k:1,tx:0,ty:0},pc=v=>Math.max(0,Math.min(100,+v||0));
   const eM=p=>!!marc&amp;&amp;String(p.id)===String(marc.id);   /* o ponto marcado (o ADM vê o ponto na posição do rascunho: outro objeto, mesmo id) */
-  const P=MAPA.pontos.filter(p=>Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>POS.has(String(p.id))?{...p,...POS.get(String(p.id))}:p),POL=P.filter(p=>CADMAPA.vertices(p.pol).length>=3).sort((a,b)=>niv(a)-niv(b));   /* o pai é desenhado antes: o filho fica por cima */
+  const P=MAPA.pontos.filter(p=>Number.isFinite(+p.x)&amp;&amp;Number.isFinite(+p.y)).map(p=>({...p,...(POS.get(String(p.id))||{})})),POL=P.filter(p=>CADMAPA.vertices(p.pol).length>=3).sort((a,b)=>niv(a)-niv(b));   /* o pai é desenhado antes: o filho fica por cima */
   MV.url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));d.querySelector('#cadMapaAbre').remove();
   /* rótulo na borda de cima; com o pino do ponto na metade de cima do contorno, na borda de baixo (cmrb), para o pino não cobrir o nome */
   const rot=p=>{const v=CADMAPA.vertices(p.pol).map(q=>q.map(pc)),y0=Math.min(...v.map(q=>q[1])),y1=Math.max(...v.map(q=>q[1])),baixo=pc(p.y)<(y0+y1)/2;
@@ -67549,8 +67557,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   mais.onclick=()=>passo(1);menos.onclick=()=>passo(-1);
   const pino=p=>{if(!MV)return;const h=hashMapa(foco,p.id);if(MV.pt!=null)location.replace(h);else location.hash=h};
   /* toque: o pino mais perto em até 23 px (o alvo do pino) abre a folha; senão o contorno de cima que contém o ponto enquadra */
-  const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;let pt=null,m=23.5;
-   for(const[e,p]of PINOS){if(e.classList.contains('off'))continue;const b=e.getBoundingClientRect(),q=Math.hypot(b.left+b.width/2-cx,b.top+b.height/2-cy);if(q<m){m=q;pt=p}}
+  const toque=(cx,cy)=>{const r=C.getBoundingClientRect();if(!r.width||!r.height)return;const a=perto(cx,cy,PINOS),pt=a&amp;&amp;a[1];
    if(pt)return pino(pt);const x=(cx-r.left)/r.width*100,y=(cy-r.top)/r.height*100;let po=null;
    for(const p of POL)if((eM(p)||CADMAPA.visivel(niv(p),S.k,ZMAX))&amp;&amp;CADMAPA.dentro(x,y,p.pol))po=p;if(po)enquadra(po)};
   C.addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b&amp;&amp;e.detail===0)pino(porId.get(b.dataset.pt))});   /* teclado (Enter); o toque passa pelo V */
@@ -67570,7 +67577,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(g&amp;&amp;g.drag){const[el,p]=g.drag,ok=e.type==='pointerup'&amp;&amp;T.size===0&amp;&amp;g.dx!=null;el.classList.remove('arr');g.drag=null;clearTimeout(g.tm);
     if(ok)edGrava(()=>p.eq!=null?RV.pino(p.eq,g.dx,g.dy):RV.mover(p.id,g.dx,g.dy));else{el.style.left=pc(p.x)+'%';el.style.top=pc(p.y)+'%'}if(T.size===0)g=null;return}
    if(g)clearTimeout(g.tm);
-   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800){if(MV.ed&amp;&amp;MV.por){const r=C.getBoundingClientRect(),m=MV.por;if(r.width&amp;&amp;r.height)edGrava(()=>RV.pino(m,(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100))}else toque(e.clientX,e.clientY)}
+   if(e.type==='pointerup'&amp;&amp;g&amp;&amp;!g.multi&amp;&amp;!g.moved&amp;&amp;T.size===0&amp;&amp;Date.now()-q.t<800){if(MV&amp;&amp;MV.ed&amp;&amp;MV.por){const r=C.getBoundingClientRect(),m=MV.por;if(r.width&amp;&amp;r.height)edGrava(()=>RV.pino(m,(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100))}else toque(e.clientX,e.clientY)}
    if(T.size===0)g=null;else if(g){g.moved=true;g.multi=true}};   /* o dedo que ficou depois da pinça não vira toque nem arrasto */
   V.onpointerup=solta;V.onpointercancel=solta;
   /* pinos novos (rascunho e enviadas), por cima; não abrem folha */
