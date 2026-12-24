@@ -1765,9 +1765,13 @@ const vacFila = (() => {
     const F = { pagina, aba, origem: '', erro: '', meus: new Set(), reservasMinhas: new Set(), seq: 0, pend: false, _p: Promise.resolve() };
     const sinal = () => { try { localStorage.setItem(chaveLS, JSON.stringify({ t: Date.now(), pend: F.pend })); } catch (e) { } };
     sinal(); setInterval(sinal, 5000); addEventListener('pagehide', () => { try { localStorage.removeItem(chaveLS); } catch (e) { } });
-    /* ADM-FILA-FECHADA: a trava dura enquanto a aba existir, mesmo em segundo plano, com o sinal de vida atrasado pelo navegador; some quando ela fecha ou cai */
+    /* FILA-ABA-VIVA (24/12/2026): a trava dura enquanto a aba existir, mesmo em segundo plano, com o sinal de vida atrasado pelo navegador; some quando ela fecha, cai ou é descartada.
+       Antes, quem abria depois tomava a fila dessa aba viva: as duas gravavam a mesma alteração, e a antiga podia voltar por cima da mais nova.
+       presas = abas com a trava e com o sinal, mesmo velho: a que fechou ou recebeu F5 apaga o sinal ao sair, e a trava dela pode demorar um instante para soltar.
+       Navegador sem Web Locks: null, vale só o sinal, como antes. Teste fila-aba-viva */
     try { navigator.locks.request(chaveLS, () => new Promise(() => { })).catch(() => { }); } catch (e) { }
-    F.presas = async () => { try { const L = (await navigator.locks.query()).held.map(x => x.name), p = 'vac.aba.' + pagina + '.'; return new Set(L.filter(n => n.includes(p)).map(n => n.slice(n.indexOf(p) + p.length))); } catch (e) { return null; } };
+    F.presas = async () => { try { const L = (await navigator.locks.query()).held.map(x => x.name), p = 'vac.aba.' + pagina + '.'; return new Set(L.filter(n => n.includes(p)).map(n => n.slice(n.indexOf(p) + p.length)).filter(x => x !== aba &amp;&amp; localStorage.getItem(p + x) != null)); } catch (e) { return null; } };
+    let presas = null; setInterval(() => F.presas().then(x => { presas = x; }), 5000);   /* as da última leitura da fila (minhas) ou dos últimos 5 s; reservas(), chamada logo depois, e vivas() usam as mesmas */
     const serie = fn => (F._p = F._p.then(fn, fn));          /* uma operação de cada vez, na ordem pedida */
     const falhou = e => { F.erro = 'alterações pendentes não estão protegidas neste navegador (' + ((e &amp;&amp; (e.name || e.message)) || e) + ')'; console.warn('[vacFila]', pagina, e); return null; };
     const q = op => op.qid || (op.qid = uidq());
@@ -1777,21 +1781,21 @@ const vacFila = (() => {
     F.reservar = lista => { try { const ks = new Set(); for (const op of lista) { reg(op); const k = chaveReserva(q(op)); localStorage.setItem(k, JSON.stringify({ pagina, aba, op })); ks.add(k); F.reservasMinhas.add(k); }
       for (const k of F.reservasMinhas) if (!ks.has(k)) { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x &amp;&amp; x.aba === aba) localStorage.removeItem(k); } F.reservasMinhas = ks;
     } catch (e) { falhou(e); } };
-    F.reservas = presas => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
-    F.vivas = () => abas(pagina).filter(x => x.id !== aba);
+    F.reservas = () => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
+    F.vivas = () => { const L = abas(pagina).filter(x => x.id !== aba); for (const id of presas || []) if (!L.some(x => x.id === id)) try { const v = JSON.parse(localStorage.getItem('vac.aba.' + pagina + '.' + id)); if (v) L.push({ id, pend: !!v.pend }); } catch (e) { } return L; };
     F.marcarPendente = v => { if (F.pend !== !!v) { F.pend = !!v; sinal(); } };
     F.outraComPendencia = () => F.vivas().some(x => x.pend);
     F.espelhar = lista => serie(async () => { try { const L = (lista || []).filter(Boolean), registros = L.map(reg); const ks = new Set(registros.map(r => r.k));
       await tx('ops', 'readwrite', s => { for (const r of registros) s.put(r); for (const k of F.meus) if (!ks.has(k)) s.delete(k); }); F.meus = ks;
       for (const r of registros) { const k = chaveReserva(r.qid); try { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x &amp;&amp; x.aba === aba &amp;&amp; JSON.stringify(x.op) === JSON.stringify(r.op)) localStorage.removeItem(k); } catch (e) { } }
       F.erro = ''; return true; } catch (e) { falhou(e); return false; } });
-    /* presas (opcional): abas com a trava, que não perdem a fila; nesse modo a página guarda de novo o que recolheu, e só então uma alteração recolhida pode ser apagada por espelhar */
-    F.minhas = presas => serie(async () => { try {
+    /* aberta: a página já estava em uso e recolhe a fila de uma aba que fechou; ela guarda de novo o que recolheu, e só então uma alteração recolhida pode ser apagada por espelhar */
+    F.minhas = aberta => serie(async () => { try { presas = await F.presas();
       const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])]));
       const orfas = todos.filter(r => r.aba !== aba &amp;&amp; !vivas.has(r.aba));
       if (orfas.length) { await tx('ops', 'readwrite', s => { for (const r of orfas) s.put({ ...r, aba }); }); await dorme(400); }
       const agora = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); const meus = agora.filter(r => r.aba === aba).sort((a, b) => a.seq - b.seq);
-      if (!presas) F.meus = new Set(meus.map(r => r.k)); F.erro = ''; return meus.map(r => Object.assign(r.op, { qid: r.qid, _seq: r.seq }));
+      if (!aberta) F.meus = new Set(meus.map(r => r.k)); F.erro = ''; return meus.map(r => Object.assign(r.op, { qid: r.qid, _seq: r.seq }));
     } catch (e) { falhou(e); return null; } });
     F.outras = () => serie(async () => { try { const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); return todos.filter(r => r.aba !== aba).length; } catch (e) { return 0; } });
     F.confirmar = ops => serie(async () => { try { const c = Date.now(); await tx('conf', 'readwrite', s => { for (const o of ops || []) s.put({ k: pagina + '|' + q(o), pagina, qid: o.qid, _c: c, op: JSON.parse(JSON.stringify(o)) }); }); return true; } catch (e) { return false; } });
@@ -8530,8 +8534,8 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
    const vivas=new Set(this.fq.vivas().map(v=>v.id)),foi=[...viu].filter(id=>!vivas.has(id)&amp;&amp;!presas.has(id));if(!foi.length)return;foi.forEach(id=>viu.delete(id));await this.colher();if(this.fq.erro)foi.forEach(id=>viu.add(id))})().catch(e=>console.warn('cadFila',e)).finally(()=>{olhando=null}));
   window.addEventListener('storage',e=>{if(!e.key||!e.key.startsWith(P))return;const id=e.key.slice(P.length);if(id===this.fq.aba)return;viu.add(id);if(e.newValue==null)setTimeout(olha,300)});olha();setInterval(olha,5000)},
  /* traz para esta página as alterações guardadas dela e as de aba já fechada; devolve quantas entraram. Uma aba por vez, nunca no meio de uma gravação; o que entrou é guardado de novo como desta aba */
- async recolher(){const f=async()=>{const solto=async()=>{while(this.gravando)await sleep(200)};await solto();const presas=await this.fq.presas();
-   const m=(await this.fq.minhas(presas))||[];await solto();const R=new Map(this.fq.reservas(presas).map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
+ async recolher(){const f=async()=>{const solto=async()=>{while(this.gravando)await sleep(200)};await solto();
+   const m=(await this.fq.minhas(true))||[];await solto();const R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
    const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};return navigator.locks?navigator.locks.request('vac-fila-recolhe|portal-cad',f):f()},
  recompute(){let d=this.base?clone(this.base):null;
   for(const o of this.fila){o._erro=null;if(o.acao==='carga'){if(!d)d=cadFix(clone(o.doc));else o._erro='já existe um cadastro';continue}if(!d){o._erro='o cadastro não existe';continue}const r=aplicarOp(d,o,null);if(!r.ok)o._erro=r.motivo}
@@ -73822,70 +73826,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.30",
-      "sha256": "3bced932cc45671d03a7f850d4b4a6c58291c7c00dc01e577d0570b05af81a6b",
-      "bytes": 2879794
+      "sha256": "8abf74e560797a690ae138cf65c774add52ca94f8fcc58a66e3408e835bfb4a7",
+      "bytes": 2880739
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.19",
-      "sha256": "32a0c62da61632d7642d62f96b52a44e8a8d73c27b48e4d9b944f70997ca02d5",
-      "bytes": 1274048
+      "sha256": "c96e58ac9ee0042538270429eeac00c08a66cbfb12d0900a69cb3a8b997ca3af",
+      "bytes": 1274993
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "80031e8b0c5aea5556f8dc8b64a1c84bfb5f181e2d1cea69a6b5e4039711af56",
-      "bytes": 1870780
+      "sha256": "c72792d714d00855b9512f4e0dc37a874241bc9835e5a0289be54ef6556b49b8",
+      "bytes": 1871725
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.12",
-      "sha256": "19eddd6ffc278f0bca4a2f4a588ab5859510dc1899673d722a98f4c83fd3b4a0",
-      "bytes": 1096965
+      "sha256": "5c7a4d61996b0ed04d62a563a797307c26e40372f03b8ef6affafa2fa846f16e",
+      "bytes": 1097910
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.10",
-      "sha256": "1cf26f55e2b8cbe7aad5ea5ba6c3cd32e7236461681a0f0586dc6048bb9d32a0",
-      "bytes": 1006594
+      "sha256": "477362e9af1326c841b5551f9c0368156829908349a8263a0eacfbf963aeabb8",
+      "bytes": 1007539
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.9",
-      "sha256": "c21cfc33dd2e10299954ab714c96df00ae7f633a217e7ccec24dd10931ca960e",
-      "bytes": 964510
+      "sha256": "208a64fbd85a713a5faf6a9759e6595952a9cd91c10dd7d77c7feb53c1c4ad8f",
+      "bytes": 965455
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.20.1",
-      "sha256": "227bad785aea13a11cb5cb6bf4b48cd628915f1cc5d8cd069834f6cb4fdc91b2",
-      "bytes": 1754606
+      "sha256": "62f8e765d5f00426a696bfe8b09c22d650295c67ee23fe9d1fe5665423d3c794",
+      "bytes": 1755551
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "11723218e7b48e74f48a4897ef18153f43d795dcff46e7dda4197c8c0011b9d5",
-      "bytes": 801033
+      "sha256": "15b5a9a90da7766cdd914fd12a75401d20794455d332792c006dc7130d8333c7",
+      "bytes": 801978
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.0.33",
-      "sha256": "d71833492e084e0dcfc4fc406baf7650c15f6afcc23df505962aa0b63aec059f",
-      "bytes": 1852465
+      "sha256": "875e9d537dda2ecb08cd2d6ef752807c66d583c756eb700f1280ee56d6e61dd4",
+      "bytes": 1853366
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9113bb8edd42bd9a89ac1703c02d5db0f10609fd3cdcb48ff5915b1326740481",
+  "enginesSha256": "425cc65252bfa51eb7375bbe557eb40936f2f81688e4d10dcbedd80cb9a644e3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
