@@ -21,11 +21,11 @@ Sem celular: Administração › Apps de celular › **Abrir o simulador**.
 
 ADM não roda no simulador (precisa do Drive). Regras em docs/FUNCIONALIDADES.md › SIM-LIN-01.
 
-## Cadastro de campo: proposta do ADM (plataforma 3.2.222, Linha 2.53.0, 24/12/2026)
+## Cadastro de campo: proposta do ADM (plataforma 3.2.226, Linha 2.53.0, 24/12/2026)
 
 Só o **celular ADM** edita. Os outros celulares continuam só com a consulta. Nada muda na plataforma até alguém aprovar.
 
-**Antes de usar:** plataforma 3.2.222 ou mais nova, Linha 2.53.0 no celular ADM e o mapa com a árvore já recebido (seção abaixo).
+**Antes de usar:** plataforma 3.2.226 ou mais nova, Linha 2.53.0 no celular ADM e o mapa com a árvore já recebido (seção abaixo).
 
 **No celular ADM (funciona sem sinal):**
 
