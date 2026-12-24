@@ -11,7 +11,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', DIA = '2026-11-20';
-const cel = (op, man, ges, chk, enviar = false) => ({ op, man, ges, chk, enviar });
+const cel = (op, man, ges, chk, enviar = false, cad = false) => ({ op, man, ges, chk, cad, enviar });   // Cadastro (Entrega 5a): escondido nestes perfis; o perfil sem o campo o mostra
 const PERFIS = [
   { codigo: 'OPER2', nome: 'Operador II', celular: cel(false, false, false, true), ativo: true }, { codigo: 'OPER', nome: 'Operador', celular: cel(true, false, false, true), ativo: true },
   { codigo: 'LIDER', nome: 'Líder', ativo: true }, { codigo: 'NADA', nome: 'Visitante', celular: cel(false, false, false, false), ativo: true }, { codigo: 'VELHO', nome: 'Perfil antigo', ativo: false }];
@@ -51,7 +51,7 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
       menu: () => m.locator('.mods2').waitFor({ state: 'attached', timeout: 8000 }), pergunta: () => m.locator('#pfBusca').waitFor({ timeout: 8000 }),
       sou: async id => { await m.locator(`#pfLista [data-pf="${id}"]`).click(); await m.locator('#bkm #pfSim').click(); }, voltar: async () => { await m.evaluate(() => history.back()); await m.waitForTimeout(400); },
       reabre: async () => { const n = await ctx.newPage(); n.on('pageerror', e => erros.push('celular: ' + e.message)); n.on('dialog', d => d.accept()); await m.close(); Object.assign(n, fabrica(n, ctx)); await n.abre(); return n; } });
-    const TODOS = ['op', 'man', 'ges', 'chk'];
+    const TODOS = ['op', 'man', 'ges', 'chk', 'cad'];
     const versao = async m => { await m.click('#ver'); await m.locator('#bkm #verT').waitFor(); const t = await m.locator('#bkm .vinfo').innerText(); await m.click('#verFecha'); return t; };   // LINHA-INICIO: a versão saiu do rodapé para a pílula
 
     // A) app gerado por plataforma antiga (sem gente): igual a hoje; o cadastro novo recebido pela tela traz as pessoas e pergunta

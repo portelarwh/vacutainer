@@ -1,7 +1,7 @@
 // Linha no celular 2.46.0 (plataforma 3.2.178, LINHA-INICIO, pedido do responsável em 23/12/2026): "Faça a primeira página caber sem rolagem.
 // Deixe a informação da versão dentro de uma pílula no canto superior. Ao clicar na versão pode mostrar mais detalhes."
 // Prova: (1) a tela inicial cabe sem rolagem em 360×640, 390×664, 390×844 e 412×915, com cadastro, cartão do Dia, turno aberto, atendimento
-// atrasado, 4 módulos, Dados e envio e "Abrir direto", e também sem cadastro (página publicada), com a letra do sistema e com a DejaVu do CI;
+// atrasado, 5 módulos (com o Cadastro, Entrega 5a), Dados e envio e "Abrir direto", e também sem cadastro (página publicada), com a letra do sistema e com a DejaVu do CI;
 // alvos ≥ 48 px e texto ≥ 12 px; (2) a versão fica numa pílula no canto superior direito do cabeçalho (12 px semibold, números tabulares,
 // contraste ≥ 4,5:1, toque de 44 px); (3) o toque abre "Sobre a versão" só com o que existe, e o Voltar do Android fecha; (4) na página publicada,
 // Verificar agora diz se está em dia, marca a pílula quando há versão nova sem recarregar, e sem internet diz que não dá para verificar; só
@@ -68,7 +68,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
     };
 
     for (const [rot, css] of [['letra do sistema', ''], ['DejaVu Sans (CI)', DEJAVU]]) {
-      await caso(`cabe sem rolagem com cadastro, Dia, turno aberto, atendimento atrasado e 4 módulos (${rot})`, async () => {
+      await caso(`cabe sem rolagem com cadastro, Dia, turno aberto, atendimento atrasado e 5 módulos (${rot})`, async () => {
         for (const [w, h, dpr] of [...TAM, [360, 640, 2]]) { const { ctx, p } = await celular(w, h, { css, dpr }); const m = await p.evaluate(medir);
           // o título fica em uma linha, com folga para a letra de outro aparelho (no CI a DejaVu quebrava em 2 linhas a 1 px do limite)
           const ti = await p.evaluate(() => { const h = document.querySelector('header.cab h1'), r = document.createRange(); r.selectNodeContents(h);
@@ -76,7 +76,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
           await ctx.close();
           const t = `${w}×${h}${dpr ? ' DPR ' + dpr : ''}`;
           assert.equal(ti.linhas, 1, t + ' título em uma linha'); assert.ok(ti.folga >= 10, t + ' folga do título ' + ti.folga + ' px');
-          assert.equal(m.mods, 4, t + ' 4 módulos'); assert.ok(m.dia && m.dados && m.lem, t + ' Dia, Dados e envio e Abrir direto');
+          assert.equal(m.mods, 5, t + ' 5 módulos'); assert.ok(m.dia && m.dados && m.lem, t + ' Dia, Dados e envio e Abrir direto');
           assert.match(m.op, /Turno aberto · 3 de 8 horas/, t + ' turno aberto'); assert.match(m.man, /1 para fechar · 1 atrasado/, t + ' atendimento atrasado');
           assert.ok(m.alt <= m.tela, `${t}: rola ${m.alt - m.tela} px`); assert.equal(m.lat, 0, t + ' sem rolagem lateral');
           assert.deepEqual(m.corte, [], t + ' nada cortado'); assert.deepEqual(m.alvos, [], t + ' alvos ≥ 48 px'); assert.deepEqual(m.letra, [], t + ' texto ≥ 12 px');
@@ -160,7 +160,7 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
       for (const [w, h, o, rot] of [[320, 640, {}, '320 px'], [390, 844, { zoom: '1.3' }, 'letra a 130%'], [844, 390, {}, 'deitada'], [360, 640, { zoom: '1.3', css: DEJAVU }, 'letra a 130% com DejaVu']]) {
         const { ctx, p } = await celular(w, h, o); const m = await p.evaluate(medir); await ctx.close();
         assert.deepEqual(m.corte, [], rot + ' nada cortado'); assert.ok(m.lat <= 0, rot + ' sem rolagem lateral ' + m.lat); assert.equal(m.esc, false, rot + ' a página rola (sem overflow hidden)');
-        assert.equal(m.mods, 4, rot + ' todos os módulos'); assert.ok(m.dia && m.dados && m.lem, rot + ' tudo aparece');
+        assert.equal(m.mods, 5, rot + ' todos os módulos'); assert.ok(m.dia && m.dados && m.lem, rot + ' tudo aparece');
       }
     });
 
