@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · 25/12/2026, a publicar
+## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · plataforma 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
 
 A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado em `partialOut`.
 
@@ -16,7 +16,7 @@ A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado e
 - **Limite:** o que já estava gravado errado não é recalculado; o próximo relatório do SAP acerta a quantidade.
 - **Teste:** `gel-restaura-saldo`, casos 21 a 31, 35 e 36, e o sorteio com desfazer, editar e relatório parcial.
 
-## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · 25/12/2026, a publicar
+## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · plataforma 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
 
 O saldo do barril restaurado é o do backup mais o que o histórico diz que foi feito depois dele. Nenhum registro sai do histórico. Vale para a lista da pasta e para o arquivo.
 
@@ -956,11 +956,11 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Computador ainda na versão anterior:** a página que já estava aberta continua gravando até ser recarregada. A que abre depois da primeira gravação da 3.0.4 só consulta ("Base mais nova que o motor") e guarda a fila até atualizar. Nos dois casos o bloqueio e a liberação ficam certos: se ela gravar por cima, a liberação volta com o `libOk`; o que ela liberar ou bloquear entra pela regra da dúvida. Conferido com a página da 3.2.152 aberta na mesma pasta. O aviso de bloqueio atrasado não sai para o que ela gravar. Atualize e recarregue todos os computadores no mesmo momento.
 - **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
 
-## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: o bloqueio feito depois do backup continua · plataforma 3.2.145 e 3.2.163, Gel 3.0.4 (22/12/2026); bloqueio mantido em 25/12/2026, a publicar
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: o bloqueio feito depois do backup continua · plataforma 3.2.145 e 3.2.163, Gel 3.0.4 (22/12/2026); bloqueio mantido na 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
-- **Restaurar não libera barril (25/12/2026):** o bloqueio posterior ao backup, de pessoa ou do SAP, continua no barril restaurado, com o motivo. É a regra do GEL-PRESO. Liberar é em Liberar barril; o do SAP sai com o relatório novo.
+- **Restaurar não libera barril (3.2.239):** o bloqueio posterior ao backup, de pessoa ou do SAP, continua no barril restaurado, com o motivo. É a regra do GEL-PRESO. Liberar é em Liberar barril; o do SAP sai com o relatório novo.
 - **Antes de confirmar:** a tela relê a pasta e lista esses barris: LP, motivo, quem, quando e como fica. O barril bloqueado que já foi finalizado também aparece; se voltar ao estoque, volta bloqueado. Vale para restaurar por arquivo e pela lista da pasta.
 - **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril". Vale para o barril que voltou ao estoque já bloqueado (o texto do registro de retorno traz o status). Um relatório mais novo com o barril livre tira o aviso.
 - **Os itens de aviso abaixo** valem quando uma estação ainda em versão anterior restaura e libera o barril.
