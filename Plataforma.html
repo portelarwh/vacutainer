@@ -69798,28 +69798,38 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const SD={},SR={},semLugar=()=>!!(dono&amp;&amp;SD[RK()]||eu()&amp;&amp;SR[QK()]);
  const RK=()=>'linha.turno.rasc.'+dono,mexeuEd=e=>e.nome!=null||!!e.hora||!!e.avTexto||['fora','extra','incluir','tirar','avulsas'].some(k=>e[k].length),tudo=()=>{const r=SD[RK()]||ler(RK(),null)||{};return{novo:r.novo||null,ed:r.ed||{}}};
  let D={novo:null,ed:{}},dono='';
- function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());delete SD[RK()];SB.mudou();return true}catch(e){SD[RK()]=D;SB.mudou();return false}}
+ function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());SB.solta(RK());SB.mudou();return true}catch(e){SD[RK()]=D;SB.b[RK()]=cru(RK());delete SB.her[RK()];SB.mudou();return false}}
  const temSobra=()=>Object.keys(SD).length+Object.keys(SR).length>0,cru=k=>{try{return localStorage.getItem(k)}catch(e){return null}},limpoD=d=>({novo:d.novo,ed:Object.fromEntries(Object.entries(d.ed).filter(x=>mexeuEd(x[1])))});
  /* o rascunho das respostas com o que não coube por cima */
  const comSobra=(k,M)=>{const G=ler(k,null)||{};for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}return G};
  /* SB · área reserva do que não coube. Cada chave leva o que havia no celular na hora (b): se isso mudou depois, a reserva é velha e não volta por cima. ok = tudo o que não coube está na reserva.
-    A nova tentativa é sozinha: ao voltar para a tela, quando outra aba mexe na memória e por tempo (5 s dobrando até 1 min), só com algo a guardar e a tela à vista */
- const SB={ok:true,tem:false,Ks:new Set(),indo:false,de:false,espera:5e3,t:0,
+    A nova tentativa é sozinha: ao voltar para a tela, quando outra aba mexe na memória e por tempo (5 s dobrando até 1 min), só com algo a guardar e a tela à vista.
+    Duas abas: b fica com o que havia quando a sobra nasceu; mudou depois, há coisa mais nova e a sobra é descartada (vence). her = o que veio da reserva e ninguém mexeu nesta página: é só cópia, então não regrava a reserva e só vai para o celular depois de conferir que a reserva ainda diz o mesmo (confere) */
+ const SB={b:{},her:{},ok:true,tem:false,Ks:new Set(),indo:false,de:false,espera:5e3,t:0,
   abre:()=>new Promise((ok,no)=>{const q=indexedDB.open('linha-turno-sobra',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>no(q.error);q.onsuccess=()=>ok(q.result)}),
   async usa(modo,f){const db=await this.abre();try{return await new Promise((ok,no)=>{const t=db.transaction('s',modo),r=f(t.objectStore('s'));t.oncomplete=()=>ok(r&amp;&amp;r());t.onabort=t.onerror=()=>no(t.error)})}finally{db.close()}},
-  monta(){const o={};for(const k in SD)o[k]={b:cru(k),v:limpoD(SD[k])};for(const k in SR){const G=ler(k,null)||{},b={};for(const i in SR[k]){b[i]={};for(const q in SR[k][i])b[i][q]=(G[i]||{})[q]||null}o[k]={b,v:SR[k]}}return o},
-  async grava(){if(this.indo){this.de=true;return}this.indo=true;let certo=true;do{this.de=false;try{const o=this.monta(),fora=[...this.Ks].filter(k=>!o[k]);await this.usa('readwrite',S=>{for(const k of fora)S.delete(k);for(const k in o)S.put(JSON.stringify(o[k]),k)});this.Ks=new Set(Object.keys(o));certo=true}catch(e){certo=false}}while(this.de);this.indo=false;if(certo!==this.ok){this.ok=certo;this.porta();if(temSobra())repintaSo()}else this.porta()},
+  monta(){const o={};for(const k in SD)if(!this.her[k])o[k]={b:this.b[k],v:limpoD(SD[k])};for(const k in SR)if(!this.her[k])o[k]={b:this.b[k],v:SR[k]};return o},
+  solta(k){delete SD[k];delete SR[k];delete this.b[k];delete this.her[k]},
+  /* descartada a cópia, a reserva fica com quem escreveu o mais novo */
+  larga(k){if(this.her[k])this.Ks.delete(k);this.solta(k);if(dono&amp;&amp;k===RK())D=tudo()},
+  vence(){let foi=false;for(const k of Object.keys(SD))if(cru(k)!==this.b[k]){this.larga(k);foi=true}
+   for(const k of Object.keys(SR)){const G=ler(k,null)||{},M=SR[k],b=this.b[k];for(const i in M){for(const q in M[i])if(!igual((G[i]||{})[q]||null,b[i][q])){delete M[i][q];delete b[i][q];foi=true}if(!Object.keys(M[i]).length)delete M[i]}if(!Object.keys(M).length)this.larga(k)}return foi},
+  async grava(){if(this.indo){this.de=true;return}this.indo=true;let certo=true;do{this.de=false;try{const o=this.monta(),fora=[...this.Ks].filter(k=>!o[k]&amp;&amp;!this.her[k]);await this.usa('readwrite',S=>{for(const k of fora)S.delete(k);for(const k in o)S.put(JSON.stringify(o[k]),k)});this.Ks=new Set([...Object.keys(o),...Object.keys(this.her)]);certo=true}catch(e){certo=false}}while(this.de);this.indo=false;if(certo!==this.ok){this.ok=certo;this.porta();if(temSobra())repintaSo()}else this.porta()},
   sai:e=>{e.preventDefault();e.returnValue=''},
   porta(){const falta=temSobra()&amp;&amp;(!this.ok||this.indo);if(falta!==!!this.lig){this.lig=falta;(falta?addEventListener:removeEventListener)('beforeunload',this.sai)}},
   mudou(){const tem=temSobra();if(!tem&amp;&amp;!this.tem&amp;&amp;!this.Ks.size)return;if(tem&amp;&amp;!this.tem)this.espera=5e3;this.tem=tem;this.grava();this.porta();if(tem)this.agenda();else{clearTimeout(this.t);this.t=0}},
   agenda(){if(this.t||!temSobra()||document.visibilityState==='hidden')return;this.t=setTimeout(()=>{this.t=0;this.tenta()},this.espera);this.espera=Math.min(this.espera*2,6e4)},
-  tenta(){if(!temSobra()||!el.isConnected)return;const n=Object.keys(SD).length+Object.keys(SR).length;for(const k in SD)try{localStorage.setItem(k,JSON.stringify(limpoD(SD[k])));delete SD[k]}catch(e){}for(const k in SR)try{localStorage.setItem(k,JSON.stringify(comSobra(k,SR[k])));delete SR[k]}catch(e){}
-   if(Object.keys(SD).length+Object.keys(SR).length===n){if(!this.ok)this.grava();return this.agenda()}this.mudou();if(!semLugar())repintaSo()},
+  tenta(){if(!temSobra()||!el.isConnected)return;const foi=this.vence(),n=this.leva([...Object.keys(SD),...Object.keys(SR)].filter(k=>!this.her[k]));this.feito(foi,n);this.confere()},
+  leva(K){let n=0;for(const k of K)try{localStorage.setItem(k,JSON.stringify(SD[k]?limpoD(SD[k]):comSobra(k,SR[k])));this.solta(k);n++}catch(e){}return n},
+  feito(foi,n){if(!foi&amp;&amp;!n){if(!this.ok)this.grava();return this.agenda()}this.mudou();if(foi||!semLugar())repintaSo()},
+  /* a outra aba pode ter escrito de novo, ou enviado, sem o celular mudar: quem sabe é a reserva */
+  async confere(){const K=Object.keys(this.her);if(!K.length||this.vendo)return;this.vendo=true;let L;try{L=await this.usa('readonly',S=>{const r=K.map(k=>S.get(k));return()=>r.map(x=>x.result)})}catch(e){return}finally{this.vendo=false}if(!el.isConnected)return;
+   let foi=this.vence();K.forEach((k,i)=>{if(!this.her[k]||this.her[k]===L[i])return;foi=true;this.larga(k);if(L[i])this.adota(k,L[i])});this.feito(foi,this.leva(K.filter(k=>this.her[k])))},
+  adota(k,s){this.Ks.add(k);let x;try{x=JSON.parse(s)}catch(e){return}if(k.startsWith('linha.turno.rasc.')){if(!SD[k]&amp;&amp;x.b===cru(k)){SD[k]={novo:x.v.novo||null,ed:x.v.ed||{}};this.b[k]=x.b;this.her[k]=s;if(dono&amp;&amp;k===RK())D=SD[k]}return}
+   const G=ler(k,null)||{},so=!SR[k];for(const i in x.v)for(const q in x.v[i]){const b=(x.b[i]||{})[q]||null;if(!igual((G[i]||{})[q]||null,b))continue;const m=(SR[k]=SR[k]||{})[i]=(SR[k]||{})[i]||{};if(!(q in m)){m[q]=x.v[i][q];const B=this.b[k]=this.b[k]||{};(B[i]=B[i]||{})[q]=b}}if(so&amp;&amp;SR[k])this.her[k]=s},
   /* ao abrir: devolve a reserva que ainda vale. O que a pessoa já mexeu nesta página fica por cima */
-  async volta(){let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;const mexeu=SD[RK()];
-   for(const[k,s]of L){this.Ks.add(k);let x;try{x=JSON.parse(s)}catch(e){continue}if(k.startsWith('linha.turno.rasc.')){if(!SD[k]&amp;&amp;x.b===cru(k))SD[k]=x.v;continue}
-    const G=ler(k,null)||{};for(const i in x.v)for(const q in x.v[i])if(igual((G[i]||{})[q]||null,(x.b[i]||{})[q]||null)){const m=(SR[k]=SR[k]||{})[i]=(SR[k]||{})[i]||{};if(!(q in m))m[q]=x.v[i][q]}}
-   this.tem=temSobra();if(!mexeu&amp;&amp;SD[RK()]){D={novo:SD[RK()].novo||null,ed:SD[RK()].ed||{}};SD[RK()]=D}if(this.tem)this.tenta();this.mudou();if(ultima!==null)repintaSo()}};
+  async volta(){let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;for(const[k,s]of L)this.adota(k,s);
+   this.tem=temSobra();if(this.tem)this.tenta();this.mudou();if(ultima!==null)repintaSo()}};
  const textoSobra=()=>SB.ok?'A memória deste celular está cheia. O rascunho está numa área reserva deste celular. Libere espaço.':'O rascunho não coube neste celular. Não feche esta página: ele se perde. Libere espaço.';
  const zero=x=>({id:cod('chk'),criadoEm:new Date().toISOString(),celulas:[],tirar:[],ordem:[],avulsas:[],nome:null,turno:String(turnoAgora(cfgT()).t??''),dia:'',hora:'',fora:[],extra:[],modo:'livre',grupos:null,modelo:null,envio:null,avTexto:'',avTipo:'oknok',...x});
  const avulsas=L=>(L||[]).map(a=>({id:cod('av',6),texto:a.texto,tipo:a.tipo}));
@@ -70058,7 +70068,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho da resposta, da resolução e do fechamento: linha.turno.resp.<ID da pessoa> = {<checklist>:{<pergunta>:…}} ---- */
  const QK=()=>'linha.turno.resp.'+eu().id,rascs=()=>{const c={...(ler(QK(),null)||{})[CHK.id],...copia((SR[QK()]||{})[CHK.id]||{})};for(const k in c)if(!c[k])delete c[k];return c},rasc=k=>rascs()[k]||null;
- function poeRasc(k,x){const M=copia(SR[QK()]||{});(M[CHK.id]=M[CHK.id]||{})[k]=x||null;try{localStorage.setItem(QK(),JSON.stringify(comSobra(QK(),M)));delete SR[QK()]}catch(e){SR[QK()]=M}SB.mudou()}
+ function poeRasc(k,x){SB.vence();const Q=QK(),i=CHK.id,M=copia(SR[Q]||{});(M[i]=M[i]||{})[k]=x||null;try{localStorage.setItem(Q,JSON.stringify(comSobra(Q,M)));SB.solta(Q)}catch(e){SR[Q]=M;const B=SB.b[Q]=SB.b[Q]||{};(B[i]=B[i]||{})[k]=((ler(Q,null)||{})[i]||{})[k]||null;delete SB.her[Q]}SB.mudou()}
  const mudaR=(k,f)=>{const x=rasc(k)||{};f(x);poeRasc(k,x)},jogaFotos=L=>{for(const i of L||[])banco('readwrite',S=>S.delete(i)).catch(()=>{})};
  function comecaR(p,v){const x=rasc(p.id),m=minha(R.vigentes(CHK.doc)[p.id]),mesmo=m&amp;&amp;m.v===v;poeRasc(p.id,x?{...x,v}:{v,obs:mesmo?m.obs:'',valor:m?m.valor:'',peca:m&amp;&amp;m.peca||'',tempo:m&amp;&amp;m.tempo||'',semFoto:mesmo?m.semFoto:'',foto:mesmo?m.foto:[],novas:[],viu:CHK.doc.rev})}
  const rotaQ=(s,k)=>'#chk/'+CHK.id+'/'+s+(k?'/'+encodeURIComponent(k):''),itemK=()=>{const k=rotaAtual().split('/')[3]||'';try{return decodeURIComponent(k)}catch(e){return k}};
@@ -70343,7 +70353,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  addEventListener('hashchange',e=>{if(e.isTrusted)rota()});
  const volta=()=>{if(document.visibilityState==='hidden')return clearTimeout(rel);if(!ativa())return;verCap();if(naTela()&amp;&amp;eu())return void consulta().then(marca);if(deLista(rotaAtual())&amp;&amp;eu())carrega()};
  addEventListener('online',()=>{repintaSo();volta()});addEventListener('offline',()=>repintaSo());document.addEventListener('visibilitychange',volta);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta()});addEventListener('pagehide',()=>SB.tenta());addEventListener('storage',e=>{if(e.newValue===null||(e.oldValue||'').length>e.newValue.length)SB.tenta()});SB.volta();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta()});addEventListener('pagehide',()=>SB.tenta());addEventListener('storage',e=>{if(e.newValue===null||SD[e.key]||SR[e.key]||(e.oldValue||'').length>e.newValue.length)SB.tenta()});SB.volta();
  return{rota,ativa,repinta:()=>{if(!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)))repinta()},comDedo:()=>dedo};
 };
 </textarea>
