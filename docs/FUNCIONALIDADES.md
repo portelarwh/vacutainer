@@ -20,7 +20,8 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **O que acontece:** duas estações conferem o arquivo e gravam no mesmo instante; a última a fechar cobre a outra. A coberta volta à fila sozinha, com aviso, e é gravada uma vez, com o autor e a hora de quem fez. Uma alteração seguinte espera a coberta entrar antes.
 - **Mesmo campo mudado pela outra estação:** fica o da pasta, e a minha vai para "Alterações não gravadas". Quem já tinha escolhido "Gravar o meu" responde de novo.
 - **Quando é corrida:** a base da pasta tem linhas da auditoria que eu também tinha e termina numa que eu não tinha, com data a até 2 min da minha gravação e a mesma última restauração. Fora disso (cópia recolocada, restauração, auditoria esvaziada) só aparece o aviso da WASTE-AVISO.
-- **Não voltam sozinhos:** Restaurar e importação. Só avisam. Mês fechado volta só se os números ainda forem os mesmos.
+- **Só lançamento simples volta sozinho:** comentário, ação, comentário de relatório e Configuração. Restaurar, importar, desfazer importação, excluir e restaurar ordem, fechar e reabrir mês só avisam. Fechar e reabrir têm o botão Refazer no aviso: abre a confirmação de sempre, com os números de agora.
+- **Mês fechado:** a alteração coberta não entra sozinha em mês fechado. Fica em "Alterações não gravadas", com o motivo.
 - **Guardado só no navegador** (24 h, `vacFila('perdas').confirmar`); a alteração vista na pasta mais de 2 min depois de gravada deixa de ser acompanhada. Nada novo na base.
 - **Teste:** `waste-corrida` (corridas forçadas e um sorteio de 5 s; mais tempo: `node testes/plataforma/waste-corrida.cjs 20 100 5 so`).
 

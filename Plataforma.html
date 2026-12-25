@@ -31919,12 +31919,16 @@ const Sumiu={L:[],p:'',refs:new Map(),
   if(!el){el=document.createElement('div');el.id='sumiu';el.className='note e';el.setAttribute('role','alert');$('main').prepend(el)}
   const K=new Set(V.map(x=>x.p+x.l)),k=[...K].join();if(el._k===k)return;el._k=k;   /* igual ao que está na tela: não redesenha (foco e leitor de tela) */
   /* WASTE-AVISO (2): i = 1, interrompida: não se sabe se chegou à pasta; i = 2, gravada, mas a página fechou antes de conferir. Nenhuma é "já gravada" confirmada */
-  const ul=L=>`<ul style="margin:6px 0;max-height:170px;overflow:auto">${L.map(x=>JSON.parse(x.l)).sort((a,b)=>a.t<b.t?1:-1).map(a=>`<li>${esc(a.a)}${a.d?': '+esc(a.d):''} <span class="small muted">· ${esc(a.u||'?')} em ${fmtDT(a.t)}</span></li>`).join('')}</ul>`,J=V.filter(x=>!x.i),T=V.filter(x=>x.i&amp;&amp;x.i!==2),N=V.filter(x=>x.i===2),j=J.length,t=T.length,n=N.length;
+  const ul=L=>`<ul style="margin:6px 0;max-height:170px;overflow:auto">${L.map(x=>({...JSON.parse(x.l),x})).sort((a,b)=>a.t<b.t?1:-1).map(a=>`<li>${esc(a.a)}${a.d?': '+esc(a.d):''} <span class="small muted">· ${esc(a.u||'?')} em ${fmtDT(a.t)}</span>${this.mes(a.x)?` <button class="b sm" data-refaz="${esc(a.x.p+a.x.l)}">Refazer</button>`:''}</li>`).join('')}</ul>`,J=V.filter(x=>!x.i),T=V.filter(x=>x.i&amp;&amp;x.i!==2),N=V.filter(x=>x.i===2),j=J.length,t=T.length,n=N.length;
   el.innerHTML=(j?`<b>${j===1?'1 alteração já gravada não está':j+' alterações já gravadas não estão'} mais na base do Waste.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.
    ${ul(J)}`:'')+(t?`<b>${t===1?'1 alteração não está':t+' alterações não estão'} na base do Waste: a gravação foi interrompida.</b> A página fechou ou a pasta falhou no meio, e pode não ter chegado à pasta. Nada foi refeito. Confira e refaça o que ainda valer.
    ${ul(T)}`:'')+(n?`<b>Não foi possível confirmar ${n===1?'1 alteração':n+' alterações'} na base do Waste.</b> ${n===1?'Ela foi gravada':'Elas foram gravadas'}, mas a página fechou antes da conferência, e agora não ${n===1?'está':'estão'} na base. Outra estação pode ter gravado por cima. Nada foi refeito. Confira e refaça o que ainda valer.
    ${ul(N)}`:'')+'<button class="b sm" id="sumiuOk">Entendi</button>';
-  $('#sumiuOk').onclick=()=>this.entendi(K)}};
+  $('#sumiuOk').onclick=()=>this.entendi(K);
+  el.querySelectorAll('[data-refaz]').forEach(b=>b.onclick=()=>{const x=V.find(y=>y.p+y.l===b.dataset.refaz);if(x)umaVezBotao(b,()=>this.refaz(x))})},
+ /* fechar ou reabrir mês que saiu da base: refeito só pela pessoa, na janela de sempre, com os números de agora. Feito, a linha sai do aviso */
+ mes(x){const r=x.r;return Array.isArray(r)?r[0]==='closings'&amp;&amp;{p:r[1].split('|')[0],fecha:true}:r&amp;&amp;r.tipo==='reabrirMes'&amp;&amp;{p:r.a.p,fecha:false}},
+ async refaz(x){const m=this.mes(x),fe=()=>closedPers().has(m.p);if(ST.mode==='pasta')await syncNow(true);if(fe()!==m.fecha){await(m.fecha?closeMonth(m.p):reopenMonth(m.p));if(fe()!==m.fecha)return}else toast(fmtM(m.p)+(m.fecha?' já está fechado':' já está aberto')+' na base da pasta. Nada foi refeito.',7000);await this.entendi(new Set([x.p+x.l]))}};
 /* WASTE-FILA (c2, 24/12/2026): a alteração que não chegou à pasta fica como operação (tipo e argumentos, OPS) na fila durável da página
    (vacFila('perdas'), IndexedDB; a importação leva as linhas junto, nunca no localStorage), não mais como base inteira pendente. Na volta da
    pasta, a base é lida de novo e cada operação é reaplicada sobre ela, em ordem e com o autor de quando foi feita: o que outra estação gravou
@@ -32049,10 +32053,15 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  /* WASTE-CORRIDA (25/12/2026), como no Gel: a alteração gravada fica guardada até ser vista na pasta mais de 2 min depois. Entre a conferência e o close() cabe a
     escrita de outra estação: a que ela cobriu volta sozinha à fila e é aplicada como qualquer outra (o mesmo campo mudado pergunta). Só é corrida se a base de
     agora: tem linhas da auditoria que eu também tinha e termina numa que eu não tinha (quem cobriu leu antes de mim e gravou a dele; cópia recolocada
-    termina numa linha antiga); tem data a até 2 min da minha gravação; e a mesma última restauração. Na dúvida, só o aviso (Sumiu). Restaurar e importação não
-    são guardadas: nunca voltam sozinhas */
+    termina numa linha antiga); tem data a até 2 min da minha gravação; e a mesma última restauração. Na dúvida, só o aviso (Sumiu). Só lançamento
+    simples volta (VOLTA): Restaurar, importação, fechar e reabrir mês, excluir e restaurar ordem e desfazer importação nunca voltam sozinhos, só avisam.
+    A que volta não entra em mês fechado: fica em "Alterações não gravadas" */
+ VOLTA:['comentario','comentarioExcluir','acao','notaRelatorio','cfg','aliasPadrao'],
+ /* mês fechado, na base de agora, em que esta alteração entraria: os meses da ordem ou, no comentário de relatório, os do relatório */
+ mesFechado(op){if(!this.VOLTA.slice(0,4).includes(op.tipo))return'';const a=op.a||{},x=(op.tipo==='acao'?B.actions:B.comments).find(y=>y.id===a.id)||{},[k,de,ate]=String(a.notaKey||'').split(':'),nota=k&amp;&amp;k!=='ordem',o=k==='ordem'?de:a.ordem||(a.v||{}).ordem||x.ordem||'';
+  return[...closedPers()].sort().find(p=>nota?p>=String(de).slice(0,7)&amp;&amp;p<=String(ate||de).slice(0,7):!!o&amp;&amp;B.rows.some(r=>!r.sup&amp;&amp;r.ordem===o&amp;&amp;r.per===p))||''},
  CIMA:12e4,confEm:0,fora:'',rest(d){const l=(d.audit||[]).findLast(l=>l&amp;&amp;l.a===RESTAURA);return l?JSON.stringify(l):''},
- async lembra(L){L=L.filter(o=>o.tipo!=='importacao');if(!L.length)return;const c={_m:ST.arq,_em:Date.now(),_b:B.createdAt||'',_r:this.rest(B),_l:B.audit.slice(-40).map(this.chave)};
+ async lembra(L){L=L.filter(o=>this.VOLTA.includes(o.tipo));if(!L.length)return;const c={_m:ST.arq,_em:Date.now(),_b:B.createdAt||'',_r:this.rest(B),_l:B.audit.slice(-40).map(this.chave)};
   await this.fila().confirmar(L.map(({_cob,_meu,...o})=>({...o,...c,_ord:this._o=Math.max(Date.now()*1000,(this._o||0)+1)})));this.confEm=this.confEm||c._em;
   /* quem gravou por cima costuma aparecer em segundos */(this._rever||[]).forEach(clearTimeout);this._rever=[4e3,15e3].map(ms=>setTimeout(()=>{if(ST.mode==='pasta')syncNow(true)},ms))},
  /* confere as guardadas com a base lida; devolve quantas voltaram à fila */
@@ -32088,6 +32097,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
    if(op.baseId&amp;&amp;id0&amp;&amp;op.baseId!==id0){nao.push([op,'a base da pasta não é mais a mesma em que ela foi feita (recriada ou recolocada de outra cópia)']);falhou.add(op.qid);continue}
    let jf=false;try{jf=this.jaFeito(B,op)}catch(e){return isola(op,e)}
    if(jf){ja.push(op);continue}
+   const mf=op._cob&amp;&amp;!op.a.forca?this.mesFechado(op):'';if(mf){nao.push([op,'outra estação gravou por cima dela, e o mês '+fmtM(mf)+' está fechado']);falhou.add(op.qid);continue}
    const n0=LISTAS.map(k=>B[k].length);
    try{OPS[op.tipo](B,op.a)}catch(e){
     /* r6 (juiz, P2): dependente de uma descartada é aplicada como qualquer outra (o que ainda vale sem ela grava); só a que mexe num item que a
@@ -32107,7 +32117,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
   if(ok)await this.lembra([...ja,...feitas]);
   this.Q=this.Q.filter(o=>!tira.has(o.qid));await this.salvar();if(saiu.length)await Sumiu.esquece(saiu.map(x=>x[0].qid));ST.pending=this.pend();await guardarLocal();
   const sumiram=saiu.filter(x=>!x[1]).map(x=>x[0].label);
-  const nNao=nao.length+naoAntes;if(nNao)toast((nNao>1?nNao+' alterações feitas sem a pasta não foram gravadas':'1 alteração feita sem a pasta não foi gravada')+': veja "Alterações não gravadas", no alto da página.',9000);
+  const nNao=nao.length+naoAntes;if(nNao)toast((nNao>1?nNao+' alterações não foram gravadas':'1 alteração não foi gravada')+': veja "Alterações não gravadas", no alto da página.',9000);
   else if(feitas.length&amp;&amp;ok&amp;&amp;feitas.every(o=>o._cob))toast(feitas.length>1?feitas.length+' alterações foram gravadas de novo.':'A alteração foi gravada de novo.');
   else if(feitas.length&amp;&amp;ok)toast(feitas.length>1?feitas.length+' alterações feitas sem a pasta foram gravadas.':'A alteração feita sem a pasta foi gravada.');
   if(sumiram.length)toast('Não gravado, porque o item já não está na base (outra estação excluiu): '+[...new Set(sumiram)].join(', ')+'.',9000);
@@ -77680,8 +77690,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "d2cdf844feadbdf05734a91a13b0db624b924e85ae01169afee878c9d7ce9a30",
-      "bytes": 1350356
+      "sha256": "83263e6ad830b68cce2aa392a247e24a172d8265df541caef38e85f375d059bf",
+      "bytes": 1352258
     },
     {
       "id": "gel",
@@ -77736,7 +77746,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a13d9d321625f6406e092724d79cec99a116119707a76686e41286c5ad239671",
+  "enginesSha256": "989b10ed65a8f1bd3ee45c23b7f478bc0303928c08350ca804036332ac45cfc9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
