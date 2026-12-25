@@ -82,7 +82,7 @@ const PASTA = 'Pasta-Mesma', TITULO = 'Módulo Produção';
     await f.evaluate(() => Store.mutate((db, audit) => { db.settings.testeMesmaPasta = 'x1'; audit({ action: 'edição', entity: 'config', entityId: 'testeMesmaPasta', field: 'testeMesmaPasta', before: null, after: 'x1' }); }));
     await f.waitForFunction(() => window.vacPagina.pendente(), null, { timeout: 20000 });
     /* a gravação falhou e a alteração ficou guardada neste navegador (o que o diálogo da casca promete devolver) */
-    { const t0 = Date.now(); let ok = false; while (Date.now() - t0 < 20000 && !(ok = await f.evaluate(async () => Store.S.status === 'erro' && !!(await Store.IDB.get('pending'))))) await p.waitForTimeout(250); assert.ok(ok, 'a alteração ficou guardada no navegador depois da falha'); }
+    { const t0 = Date.now(); let ok = false; while (Date.now() - t0 < 20000 && !(ok = await f.evaluate(async () => Store.S.status === 'erro' && (await Store.IDB.chaves('pend:')).length > 0))) await p.waitForTimeout(250); assert.ok(ok, 'a alteração ficou guardada no navegador depois da falha'); }
     assert.notEqual((await arquivo()).settings.testeMesmaPasta, 'x1', 'a gravação bloqueada não chegou ao arquivo');
     await marcaVelho(f); await escolherDeNovo({ comPendencia: true });
     const trocar = p.getByRole('button', { name: 'Trocar mesmo assim' });

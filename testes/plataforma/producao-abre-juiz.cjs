@@ -153,7 +153,7 @@ const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo
     caso(!!fl.pend && fl.pend.mode === 'local' && fl.pend.db.settings.digitadoAntes === 'antes', '3 flush aguardando: não grava na pasta e não troca a pendência guardada (' + (fl.pend && fl.pend.mode) + ')');
     await f.evaluate(() => { Religa.n = 0; return Religa.tenta(); });
     caso(await espera(f, () => /Alterações não gravadas encontradas/.test(document.body.innerText), 20000) && !(await f.$('#pApply')) && !!(await f.$('#pDl')), '3 a pendência de "aguardando" é oferecida para exportar ou descartar, sem gravar');
-    await f.evaluate(async () => { await IDB.del('pending'); Store.S.dirty = false; document.querySelectorAll('.overlay').forEach(o => o.remove()); });
+    await f.evaluate(async () => { await IDB.troca([], (await IDB.chaves('pend:')).concat(['pending'])); Store.S.dirty = false; document.querySelectorAll('.overlay').forEach(o => o.remove()); });
     await intacto('3 depois de ler');
 
     // 4 primeira conexão (sem pasta lembrada, base vazia local) e troca de pasta com recusas: aguardando, sem edição; volta sozinha
@@ -202,7 +202,7 @@ const PASTA = 'Pasta-Abre-Juiz', PASTA2 = 'Pasta-Abre-Juiz-2', TITULO = 'Módulo
     let a9 = await arquivo();
     caso(a9.databaseVersion === vOutra + 1 && a9.settings.autoReloadSec === 61, '9 0 byte UMA vez no flush: relê e grava sobre a versão da outra estação (versão ' + a9.databaseVersion + ', esperada ' + (vOutra + 1) + ', ' + r9a.status + ')');
     vOutra = await outra();
-    const r9b = await f.evaluate(async () => { window.__vazioOee = 999; Store.mutate(d => { d.settings.autoReloadSec = 62; }); let erro = ''; try { await Store.flush(); } catch (e) { erro = e.message; } return { erro, status: Store.S.status, pend: !!(await IDB.get('pending')), dirty: Store.S.dirty }; });
+    const r9b = await f.evaluate(async () => { window.__vazioOee = 999; Store.mutate(d => { d.settings.autoReloadSec = 62; }); let erro = ''; try { await Store.flush(); } catch (e) { erro = e.message; } return { erro, status: Store.S.status, pend: (await IDB.chaves('pend:')).length > 0, dirty: Store.S.dirty }; });
     a9 = await arquivo();
     caso(a9.databaseVersion === vOutra && a9.lastModifiedBy === 'Outra Estação Fictícia', '9 0 byte que continua: nada é gravado por cima (versão ' + a9.databaseVersion + '/' + vOutra + ', ' + a9.lastModifiedBy + ')');
     caso(r9b.status === 'erro' && /não está na pasta ou está vazio/.test(r9b.erro) && r9b.pend && r9b.dirty, '9 0 byte que continua: avisa e guarda o digitado (' + r9b.status + ', ' + r9b.erro.slice(0, 60) + ')');

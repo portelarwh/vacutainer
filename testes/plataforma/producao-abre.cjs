@@ -128,7 +128,7 @@ const PASTA = 'Pasta-Abre', TITULO = 'Módulo Produção';
     assert.ok(await f.$('[data-vac-pend-local]'), 'explica que foram feitas só neste navegador');
     assert.ok(await f.$('#pDl'), 'oferece exportar');
     assert.equal(await f.$('#pApply'), null, 'não oferece gravar por cima da base da pasta');
-    assert.equal((await f.evaluate(() => IDB.get('pending'))).mode, 'local', 'a alteração continua guardada até a pessoa decidir');
+    assert.equal((await f.evaluate(async () => IDB.get((await IDB.chaves('pend:'))[0]))).mode, 'local', 'a alteração continua guardada até a pessoa decidir');
     assert.equal(JSON.stringify(await arquivo()).length, tamanho0, 'o arquivo da pasta não foi tocado');
     console.log('ok E alteração só deste navegador: oferecida para exportar ou descartar, sem gravar na pasta');
 
