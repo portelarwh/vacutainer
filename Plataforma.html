@@ -10566,7 +10566,10 @@ const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'
 const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
- abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
+ abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){
+  /* o conflito está na tela: outra ficha (endereço da página) não abre por cima dele nem troca a ficha guardada embaixo; o endereço volta */
+  if(Modal.owner==='conflito'){const F=Modal.fora&amp;&amp;Modal.fora.owner==='ficha'&amp;&amp;this.t;if(F&amp;&amp;Cad.ui.sec!==F){Cad.ui.sec=F;App.render()}cadHash(F&amp;&amp;!this.novo?this.cod:null);toast('Decida primeiro o conflito do cadastro; depois abra a outra ficha.',6000,true);return}
+  if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
   const it=novo?null:cadItem(t,cod);if(!novo&amp;&amp;!it)return toast('Não encontrei '+cod+' em '+CAD_T[t].nome+'.',4000,true);
   this.t=t;this.novo=novo;this.cod=novo?null:String(cod);this.orig=it?clone(it):null;this.W=novo?Object.assign(cadModelo(t),preset||{}):clone(it);if(novo&amp;&amp;Array.isArray(this.W.vigencias))this.W.vigencias.forEach(v=>{v._nova=true;v.criadoPor=user()||null;v.criadoEm=isoLocal();v.origem=v.origem||'cadastro manual'});this.prep();this.dirty=false;
   if(Cad.ui.sec!==t){Cad.ui.sec=t;App.render()}this.mostrar()},
@@ -77076,14 +77079,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "332918691debbdc0aa7d004f35ee959cc5b2b442335d1759e9f0818839d12d54",
-      "bytes": 1973999
+      "sha256": "cc1716fbb07e34253c77620d85212e2e2bca2ae9c83f68b0d9935289a8240005",
+      "bytes": 1974414
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "27ccb239facede59195b99636cc8a5bc995766b2a1f4e64be3d0a38b42ce8b33",
+  "enginesSha256": "041714ca530c41a2081ba343713c85916d0a7bf1e1e62d3996aff63845297dd9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

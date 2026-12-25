@@ -112,7 +112,6 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Parâmetro digitado direto na página, com um conflito esperando: ao salvar, o conflito abre e o campo volta ao valor antigo. Digite de novo. Já era assim.
     - "Recriar cadastro" coberto por outra estação não gera aviso.
     - Conflito da própria gravação com outra janela aberta (importação, senha): só a ficha com alteração volta depois; as outras precisam ser abertas de novo. Já era assim.
-    - Conflito aberto por cima de uma ficha e troca do endereço da página para outra ficha: o conflito fica vazio. Feche a janela; ele abre de novo ao editar.
     - Fechar a página no instante entre a gravação confirmada e o arquivo de histórico perde a linha que saiu da lista de 20.000. A alteração em si fica gravada. Já era assim.
   - **Administração, defeitos que já existiam** (achados na revisão da 3.2.143; não corrigidos):
     - Em revisão (3.2.188): no conflito em vigências, "Aplicar a minha" não é oferecido quando tiraria a vigência da outra pessoa ou traria de volta a que ela retirou; descarte a sua e faça de novo.
