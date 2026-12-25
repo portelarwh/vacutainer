@@ -20,7 +20,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
       await Cad.confirmar(Cad.ops([pf('ZSIS', as({ sistema: 'editar' })), pf('ZVE', as({ pessoas: 'editar' })), us('8801', 'ZSIS'), us('8802', 'ZVE'), us('8803', 'ZVE', { turno, area: 'Manutenção' }),
         { acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { celular: { antes: Cad.D.parametros.celular ?? null, depois: { mensagemWhats: 'Mensagem fictícia', alertas: { horaPct: 140 }, futuro: { a: 1 } } } }, motivo: 'teste' }]), 'criados');
       [Cad.podeEditar, Cad.podeEditarAssunto, Cad.nivelAssunto] = g;
-      window.__quem = id => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); Cad.ui.sec = 'apps'; App.show('cad'); };
+      window.__quem = id => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; /* o quadro continua: a casca não refaz por troca de pessoa (teste troca-pessoa) */ localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); Cad.ui.sec = 'apps'; App.show('cad'); };
     });
     const arq = () => f.evaluate(() => __ler()), espera = async ok => { let D; for (let i = 0; i < 75; i++) { D = await arq(); if (ok(D)) return D; await p.waitForTimeout(200); } assert.fail('a gravação não chegou ao arquivo'); };
     await espera(D => D.usuarios.some(u => u.codigo === '8803')); await f.waitForFunction(() => !Cad.gravando && Cad.D.parametros.celular?.futuro);

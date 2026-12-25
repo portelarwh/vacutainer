@@ -28,7 +28,8 @@ async function estacao(browser, url, bases, disco, [id, nome]) {
   await p.goto(url); await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
     for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const h = await dir.getFileHandle(file, { create: true }); if (id === 'linha') continue; const w = await h.createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); } window.showDirectoryPicker = async () => root; }, { bases, files });
   await p.goto(url + '#/oee'); await require('./conectar-pasta.cjs')(p, 'Somente-Ficticio');
-  await p.evaluate(([id, nome]) => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', nome); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [id, nome]);
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  await p.evaluate(([id, nome]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', nome); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [id, nome]);
   s.abrir = async () => { await p.evaluate(() => { location.hash = '#/linha'; }); const f = s.f = await require('./quadro-pronto.cjs')(p, 'Módulo Linha 360°'); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await f.waitForSelector('#ficha,.cil-subs'); await f.evaluate(() => { window.print = () => {}; window.__t = []; const t = window.vacToast; window.vacToast = (m, e) => { __t.push(m); return t(m, e); }; });
     await s.aba(); await p.waitForTimeout(1200); await s.aba(); return f; };
   // a rota da casca às vezes devolve a planta logo depois de abrir
@@ -122,7 +123,7 @@ const papel = f => f.evaluate(() => document.querySelector('#fmPrint').textConte
         await cq(K).locator('[data-cilcf="dela"]').click(); assert.equal(await q.inputValue(O), 'base 2'); await q.click('#cilVolta');
       }
       if (SO.includes('9')) {
-        const troca = (i, n) => q.evaluate(([i, n]) => { for (const [k, v] of [['vac.userId', i], ['vac.user', n]]) v ? localStorage.setItem(k, v) : localStorage.removeItem(k); if (i) localStorage.setItem('vac.sessao', JSON.stringify({ id: i, ate: Date.now() + 36e5 })); else localStorage.removeItem('vac.sessao'); vacAoTrocarUsuario(n); }, [i, n]);
+        const troca = (i, n) => q.evaluate(([i, n]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = i; for (const [k, v] of [['vac.userId', i], ['vac.user', n]]) v ? localStorage.setItem(k, v) : localStorage.removeItem(k); if (i) localStorage.setItem('vac.sessao', JSON.stringify({ id: i, ate: Date.now() + 36e5 })); else localStorage.removeItem('vac.sessao'); vacAoTrocarUsuario(n); }, [i, n]);
         const eu = ['9099', 'Pessoa Fictícia de Verificação'], outra = await q.evaluate(() => { const u = vacPessoa.lista().find(u => u.ativo !== false && String(u.codigo) !== '9099' && vacPodeComum(vacCad(), u, 'linha', 'lancar')); return [String(u.codigo), u.nome]; });
         for (const passo of ['direto', 'saindo']) {
           id = await A.nova(modo); await A.salva(); await q.evaluate(() => { cilMtAbrir([]); App.cil.mont.L = ['MET-02']; }); await obs(q, 'MET-04', 'SEGREDO DE A'); if (passo === 'saindo') await troca('', ''); await troca(...outra);

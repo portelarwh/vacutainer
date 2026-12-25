@@ -20,7 +20,8 @@ bases.linha.cil = { feitos: [], blocoDeOutraVersao: { a: 1 } };
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.startsWith('/antiga') ? antiga : q.url.split('?')[0] === '/' ? html : ''); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}/`, browser = await chromium.launch(require('./chromium.cjs')()), erros = [];
-  const entrar = (pg, p) => pg.evaluate(([id, nome]) => { const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, quem[p]);
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  const entrar = (pg, p) => pg.evaluate(([id, nome]) => { for (const q of document.querySelectorAll('iframe')) q._vacDono = id; const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, quem[p]);
   const troca = async (pg, f, p) => { await entrar(pg, p); await f.waitForFunction(id => App.quem === id, quem[p][0]); };
   const quieto = f => f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
   async function pronto(pg, url) { await pg.goto(url); const f = await quadro(pg, 'Módulo Linha 360°'); await f.waitForFunction(() => window.vacPagina?.pronto() && Store.perm && Store.dir && !Store.saving && Store.baseFound, null, { timeout: 60000 }); await f.evaluate(() => { ir('cil'); App.cil.sub = 'agenda'; render(); }); await f.waitForSelector(url.includes('antiga') ? '.cil-ag' : '#cilCal'); return f; }

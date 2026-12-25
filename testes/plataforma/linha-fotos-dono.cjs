@@ -142,7 +142,8 @@ async function estacoes() {
     // 6 · sem "configurar"
     await A.f.evaluate(() => {
       const c = JSON.parse(localStorage.getItem('vac.cadastros')); c.usuarios.push({ codigo: '9102', nome: 'Líder Fictício', perfil: 'LIDER', turno: 'T1', ativo: true });
-      localStorage.setItem('vac.cadastros', JSON.stringify(c)); localStorage.setItem('vac.userId', '9102'); localStorage.setItem('vac.user', 'Líder Fictício');
+      /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+      localStorage.setItem('vac.cadastros', JSON.stringify(c)); for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = '9102'; localStorage.setItem('vac.userId', '9102'); localStorage.setItem('vac.user', 'Líder Fictício');
       localStorage.setItem('vac.sessao', JSON.stringify({ id: '9102', ate: Date.now() + 36e5 })); vacAoTrocarUsuario();
     });
     await A.f.waitForFunction(() => !fmPode('configurar'));
@@ -409,7 +410,7 @@ async function janela() {
     // 4 · sem "configurar"
     await A.f.evaluate(() => {
       const c = JSON.parse(localStorage.getItem('vac.cadastros')); c.usuarios.push({ codigo: '9102', nome: 'Líder Fictício', perfil: 'LIDER', turno: 'T1', ativo: true });
-      localStorage.setItem('vac.cadastros', JSON.stringify(c)); localStorage.setItem('vac.userId', '9102'); localStorage.setItem('vac.user', 'Líder Fictício');
+      localStorage.setItem('vac.cadastros', JSON.stringify(c)); for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = '9102'; localStorage.setItem('vac.userId', '9102'); localStorage.setItem('vac.user', 'Líder Fictício');
       localStorage.setItem('vac.sessao', JSON.stringify({ id: '9102', ate: Date.now() + 36e5 })); vacAoTrocarUsuario();
     });
     await A.f.waitForFunction(() => !fmPode('configurar'));

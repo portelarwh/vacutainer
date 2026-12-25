@@ -7,7 +7,8 @@ aux('cad-fila-permissao', async ({ A, B, E, ler, ate, base, guarda, calmo, caso,
   /* outra estação muda o cadastro na pasta */
   const muda = async f => { const d = await ler(); f(d); d.rev++; d.revId = 'm' + d.rev; await poe(d); return d; }, eu = (d, id) => d.usuarios.find(u => u.codigo === id);
   /* troca a pessoa que usa a estação, como o login faz */
-  const entra = (X, id, n) => X.p.evaluate(([id, n]) => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [id, n]);
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  const entra = (X, id, n) => X.p.evaluate(([id, n]) => { for (const q of document.querySelectorAll('iframe')) q._vacDono = id; const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [id, n]);
   const volta = X => X.f.evaluate(async () => { __fora = false; await App.onSync(); }), nota = X => X.f.evaluate(() => { App.show('cad'); App.render(); return document.querySelector('#cadRetidas')?.innerText || ''; });
   const durável = X => X.f.evaluate(() => new Promise((ok, no) => { const r = indexedDB.open('vac-fila'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('ops').objectStore('ops').getAll(); q.onsuccess = () => { r.result.close(); ok(JSON.stringify(q.result.filter(x => x.pagina === 'portal-cad'))); }; }; }));
   /* o que fica só na memória some; a fila guardada volta, como no F5 */

@@ -24,10 +24,11 @@ const isola = E => {
 };
 module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B'], opc = {}) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações; opc.hora: outro instante do relógio fixo (o padrão, 15/11/2026, é domingo)
   const H0 = opc.hora || '2026-11-15T12:00:00Z';
-  const { bases: B0 } = await generate(H0), bases = structuredClone(B0), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  const { bases: B0 } = await generate(H0), bases = structuredClone(B0), html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   // cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME). Nomes iguais = a mesma pessoa.
   const pessoas = [...new Set(nomes)], id = n => String(9099 - 10 * pessoas.indexOf(n)), eu = bases.cad.usuarios.find(u => u.codigo === '9099');
   for (const n of pessoas) if (id(n) !== '9099') bases.cad.usuarios.push({ ...eu, codigo: id(n), nome: 'Pessoa Fictícia ' + n }); eu.nome = 'Pessoa Fictícia ' + pessoas[0];
+  if (opc.bases) opc.bases(bases);   // o teste completa as bases (ex.: senha no cadastro)
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), E = []; await require('../ler-arquivo.cjs').instalar(ctx);   /* LEITOR-ARQUIVO */
   try {
     for (const [ix, nome] of nomes.entries()) {
