@@ -30735,7 +30735,9 @@ function emptyBase(){return{schema:'perdas-base',schemaVersion:1,appVersion:APP_
 function fixBase(b){const e=emptyBase();b=Object.assign(e,b||{});b.config=Object.assign(e.config,b.config||{});b.config.thr=Object.assign(emptyBase().config.thr,b.config.thr||{});
  for(const k of ['imports','rows','comments','actions','closings','audit','exclusoes'])if(!Array.isArray(b[k]))b[k]=[];return b}
 let B=emptyBase();
-const ST={mode:'local',dir:null,mod:0,pending:false,err:'',pendFrom:0,pendMarca:''};
+const ST={mode:'local',dir:null,mod:0,err:'',pendFrom:0,pendMarca:'',
+ /* leg: há alteração sem operação (base inteira) por gravar. Dito na hora em que ela fica pendente, não deduzido da fila: a fila pode ter alteração de outra pasta */
+ leg:false,_pend:false,get pending(){return this._pend},set pending(v){this._pend=!!v;if(!v)this.leg=false}};
 /* E5 · pasta conectada para a ficha comum (kit) ler os exports das outras páginas */
 function vacPastaAtual(){return ST.mode==='pasta'?ST.dir:null}
 /* 1.8.6 · do cadastro geral do Portal: meta mensal (Metas da área › WASTE-MES), tipo dos materiais e logo (cache de 10 s) */
@@ -30877,7 +30879,7 @@ const mesma=d=>marca(d)===marca(B);
 function horaNova(){const T=new Set(B.audit.map(a=>a.t));let t=nowISO();while(T.has(t))t=new Date(Date.parse(t)+1).toISOString();return t}
 /* navegador sem espaço: um aviso por página aberta */
 let semCota=false;function avisoSemCota(){if(semCota)return;semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000)}
-async function guardarLocal(){const a=await IDB.set('base',B),b=await IDB.set('pending',{p:ST.pending,from:ST.pendFrom,marca:ST.pendMarca,aba:vacFila('perdas').aba,...(ST.pending&amp;&amp;!WF.leg()&amp;&amp;!WF.semGuarda.size?{ops:1}:{})});
+async function guardarLocal(){const a=await IDB.set('base',B),b=await IDB.set('pending',{p:ST.pending,from:ST.pendFrom,marca:ST.pendMarca,aba:vacFila('perdas').aba,...(!ST.pending?{}:ST.leg?{leg:1}:!WF.leg()&amp;&amp;!WF.semGuarda.size?{ops:1}:{})});
  if(ST.pending&amp;&amp;(a===false||b===false))toast('Este navegador está sem espaço e a alteração ainda não foi para a pasta. Não feche esta página até a pasta responder.',12000);await Sumiu.deNovo()}
 /* 3.2.148 · o que foi gravado neste navegador e saiu da base da pasta: aviso no alto da página até "Entendi". Nada volta sozinho.
    Guarda só a linha da auditoria e o código do item (7 dias), nunca cópia da base. "Entendi" de outra pessoa não apaga o aviso de quem gravou */
@@ -30894,7 +30896,7 @@ const Sumiu={L:[],p:'',refs:new Map(),
     A que não coube no navegador mantém o rastro: depois do F5 é a única notícia dela */
  opDe(l){try{return JSON.parse(l).op||''}catch(e){return''}},
  async guardadas(){const q=(await WF.fila().guardadas())||new Set();for(const x of(await IDB.lista('nao:'))||[])if(x&amp;&amp;x.op)q.add(x.op.qid);
-  const p=await IDB.get('pending'),b=p&amp;&amp;p.p?await IDB.get('base'):null,L=new Set(((b&amp;&amp;b.audit)||[]).map(a=>JSON.stringify(a)));return l=>{const o=this.opDe(l);return o?q.has(o):L.has(l)}},
+  const p=await IDB.get('pending'),b=WF.legDe(p)?await IDB.get('base'):null,L=new Set(((b&amp;&amp;b.audit)||[]).map(a=>JSON.stringify(a)));return l=>{const o=this.opDe(l);return o?q.has(o):L.has(l)}},
  async tira(f){await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[],R=G.filter(x=>!f(x));if(R.length<G.length)await IDB.set('confirmadas',R)})},
  async nunca(it){if(!it||!it.l.size)return;this.resta=it;try{const g=await this.guardadas();await this.tira(x=>x.i===1&amp;&amp;x.p===it.p&amp;&amp;it.l.has(x.l)&amp;&amp;g(x.l))}catch(e){console.warn('waste sumiu',e)}},
  /* pendência sem operação (base inteira): só fica guardada depois da tentativa (guardarLocal); confere de novo ali */
@@ -30961,7 +30963,10 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  async retentaMem(){if(!this.mem.size)return;const g=await this.poeNao([...this.mem.values()].map(({mem,...x})=>x));if(g.size){this.Q=this.Q.filter(o=>!g.has(o.qid));await this.salvar();this.mostra()}},
  semPasta(){return this.Q.filter(o=>this.conhece(o)&amp;&amp;!o.pasta)},
  /* pendência antiga (base inteira pendente, sem operação na fila): segue o caminho de antes */
- leg(){return !!ST.pending&amp;&amp;!this.Q.some(op=>this.conhece(op))},
+ leg(){return !!ST.pending&amp;&amp;(ST.leg||!this.Q.some(op=>this.conhece(op)))},
+ /* a marca guardada é de base inteira: dita (leg) ou, sem marca, quando a fila não tem alteração desta pasta (a de outra pasta não decide) */
+ legDe(p){return !!(p&amp;&amp;p.p)&amp;&amp;(!!p.leg||!p.ops&amp;&amp;!this.Q.some(o=>this.conhece(o)&amp;&amp;(!o.pasta||this.daqui(o))))},
+ fica(){return this.pend()||!!(ST.pending&amp;&amp;ST.leg)},
  /* FILA-RECOLHE-ABERTA: a marca diz que a pendência está toda na fila durável (ops) e nenhuma ficou aqui: outra aba já recolheu e grava. Não é pendência
     antiga: tratada como base inteira, a alteração seguinte ficava fora da fila e se perdia com a base da pasta já mudada */
  deOutra(p){return !!(p&amp;&amp;p.p&amp;&amp;p.ops)&amp;&amp;!this.fila().erro&amp;&amp;!this.Q.length},
@@ -31054,6 +31059,11 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  /* dentro da trava de edição, com a base da pasta já lida (e a cópia do dia feita): reaplica a fila sobre ela e grava numa escrita só.
     Volta false se a escrita falhou (a fila continua, a tela mostra a base lida com a fila aplicada) */
  async reaplicar(lida,vez=1,naoAntes=0){await this.origemAgora();await this.retentaMem();await this.lerNao();this.vinculo();
+  /* base inteira pendente (sem operação) e alteração desta pasta na fila: a base inteira vai antes. Se a base da pasta mudou, a cópia é baixada, com aviso */
+  if(ST.pending&amp;&amp;ST.leg){if(semMudanca(lida.data,lida.mod)){await WAc.garante();B.exports=buildExports();try{await writeRemote(lida.lido)}catch(e){ST.err=String((e===BASE_MUDOU?mudouSempre():e).message||e);return false}
+    ST.err='';ST.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.');
+    try{lida=await readRemote()}catch(e){ST.pending=this.pend();await guardarLocal();return false}}
+   else await conflitoPendente(lida.data,lida.mod)}
   const desc=new Set(((await IDB.get('descartadas'))||[]).map(d=>d.qid).filter(Boolean));
   const id0=lida.data.createdAt||'',falhou=new Set(this.nao.map(x=>x.op.qid)),espera=new Set(this.semPasta().map(o=>o.qid)),feitas=[],ja=[],saiu=[],nao=[],lotes=[];
   B=fixBase(lida.data);ST.mod=lida.mod;wcLimpa();
@@ -31093,7 +31103,7 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
   this.mostra();return ok},
  outras(){const n=this.Q.filter(o=>this.conhece(o)&amp;&amp;o.pasta&amp;&amp;!this.daqui(o)).length;if(n&amp;&amp;this._outras!==this.origem){this._outras=this.origem;toast(n+' alteração(ões) feita(s) com outra pasta continuam neste navegador. Conecte a pasta de origem para gravá-las.',9000)}},
  /* a escrita não aconteceu: a operação fica na fila (ou, sem operação, a base inteira fica pendente, como antes) */
- pendente(op,before,guardou,msg){if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}
+ pendente(op,before,guardou,msg){if(!ST.pending){ST.pending=true;ST.pendFrom=before.rev;ST.pendMarca=before.marca}if(!op)ST.leg=true;
   if(op&amp;&amp;!guardou)toast('A pasta não respondeu e este navegador não conseguiu guardar a alteração (sem espaço): ela NÃO está guardada. Baixe o arquivo em "Alterações não gravadas", no alto da página, ou não feche esta página até a pasta responder.',12000);
   else if(msg)toast(msg,6000);this.mostra()},
  async junto(op){const g=await this.poeNao([{op,motivo:'depende de outra alteração que não foi gravada (nesta lista)',em:nowISO()}]);
@@ -31108,10 +31118,10 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
   const txt=`"${op0.label}"${op0.det?' ('+op0.det+')':''}`;
   if(a==='desc'){const nd=this.dependentes(op0.qid);   /* r6 (juiz, P2): quantas dependem dela */
    if(!confirm('Descartar '+txt+'? Ela não será gravada na pasta. Fica registrado neste navegador.'+(nd?'\n\n'+(nd>1?nd+' alterações dependem':'1 alteração depende')+' dela: o que ainda vale sem ela é gravado; o que não vale vai para "Alterações não gravadas", com o motivo e Baixar.':'')))return;
-   await vacEditarBase('perdas',async()=>{await this.descarte(op0,x?x.motivo:'versão mais nova da página');/* registrada antes de sair da lista */if(x){await this.tiraNao([op0.qid]);if(x.mem){this.Q=this.Q.filter(o=>o.qid!==op0.qid);await this.salvar()}}else{this.Q=this.Q.filter(o=>o!==op0);await this.salvar()}ST.pending=this.pend()},()=>ST.pending);this.mostra();return}
+   await vacEditarBase('perdas',async()=>{await this.descarte(op0,x?x.motivo:'versão mais nova da página');/* registrada antes de sair da lista */if(x){await this.tiraNao([op0.qid]);if(x.mem){this.Q=this.Q.filter(o=>o.qid!==op0.qid);await this.salvar()}}else{this.Q=this.Q.filter(o=>o!==op0);await this.salvar()}ST.pending=this.fica()},()=>ST.pending);this.mostra();return}
   /* r3 (juiz, P2-1): entra na fila primeiro e só depois sai de "não gravadas"; fechar no meio não perde nada (carregar tira a cópia pelo qid) */
   if(a==='meu'&amp;&amp;x&amp;&amp;this.forcavel(x)){let guardou=true;await vacEditarBase('perdas',async()=>{op0.a.forca=true;op0.baseId='';op0._meu=nowISO();this.Q.push(op0);guardou=await this.salvar();
-    if(guardou)await this.tiraNao([op0.qid]);else{this.Q=this.Q.filter(o=>o!==op0);await this.salvar()}ST.pending=this.pend()},()=>ST.pending);
+    if(guardou)await this.tiraNao([op0.qid]);else{this.Q=this.Q.filter(o=>o!==op0);await this.salvar()}ST.pending=this.fica()},()=>ST.pending);
    if(!guardou){toast('Este navegador não conseguiu guardar a alteração (sem espaço): ela continua em "Alterações não gravadas". Baixe o arquivo.',9000);this.mostra();return}
    this.mostra();if(ST.mode==='pasta')await syncNow(true);renderAll()}},
  retidas(){return ST.mode==='pasta'&amp;&amp;ST.dir&amp;&amp;this.origem?this.Q.filter(o=>this.conhece(o)&amp;&amp;o.pasta&amp;&amp;!this.daqui(o)):[]},
@@ -31169,7 +31179,7 @@ const semMudanca=(d,mod)=>(!!ST.mod&amp;&amp;mod===ST.mod)||mesma(d)||(ST.pendMa
 async function conflitoPendente(d,mod){await IDB.set('pendente-legado',B);downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');
  toast('A base da pasta foi alterada por outra pessoa enquanto a sua alteração não tinha sido gravada. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página agora mostra a base da pasta.',9000);
  await Sumiu.larga();B=fixBase(d);ST.mod=mod;ST.pending=false;await IDB.set('base',B);await IDB.set('pending',{p:false})}
-async function pendenteAtual(){await WF.carregar();const p=await IDB.get('pending');vacGuardaAba('perdas',!!ST.pending,p);if(p&amp;&amp;p.p&amp;&amp;p.aba&amp;&amp;p.aba!==vacFila('perdas').aba)await WF.recolhe();/* FILA-RECOLHE-ABERTA: a marca é de uma aba que fechou: as operações dela, não a base inteira */if(WF.deOutra(p)){ST.pending=false;await IDB.set('pending',{p:false})}else if(p&amp;&amp;p.p){const b=await IDB.get('base');if(b&amp;&amp;!fmtPerdas(b)){B=fixBase(b);ST.pending=true;ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}}}
+async function pendenteAtual(){await WF.carregar();const p=await IDB.get('pending');vacGuardaAba('perdas',!!ST.pending,p);if(p&amp;&amp;p.p&amp;&amp;p.aba&amp;&amp;p.aba!==vacFila('perdas').aba)await WF.recolhe();/* FILA-RECOLHE-ABERTA: a marca é de uma aba que fechou: as operações dela, não a base inteira */if(WF.deOutra(p)){ST.pending=false;await IDB.set('pending',{p:false})}else if(p&amp;&amp;p.p){const b=await IDB.get('base');if(b&amp;&amp;!fmtPerdas(b)){B=fixBase(b);ST.pending=true;ST.leg=ST.leg||WF.legDe(p);ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}}}
 const RESTAURA='Base restaurada de cópia';
 /* CLIQUE-DUPLO (22/12/2026): o botão clicado fica travado até a gravação terminar; o 2º clique não grava de novo */
 let btClique=null;document.addEventListener('click',e=>{btClique=e.target.closest?e.target.closest('button'):null;setTimeout(()=>{btClique=null},0)},true);
@@ -31215,7 +31225,8 @@ async function commitBase(label,mut,det='',dono=donoAgora(),origem=null){
  else if(ST.mode==='pasta'){let recusa=null;try{for(let vez=1;;vez++){try{await writeRemote(lida.lido);break}catch(e){if(e!==BASE_MUDOU||label===RESTAURA)throw e;
     /* WASTE-CONFERE: outra estação gravou depois da última leitura: relê e refaz esta alteração sobre a base dela. Recusada ao refazer (mesmo campo, item que saiu, pessoa trocada): sai da fila e quem clicou é avisado, como na primeira aplicação */
     if(vez>=VAC_MUDOU_VEZES){await Sumiu.larga(ST.dir,true);throw mudouSempre()}
-    lida=await releMudou(vez);B=fixBase(lida.data);ST.mod=lida.mod;if(op)op.baseId=B.createdAt||'';try{before=aplicar()}catch(x){B=fixBase(JSON.parse(lida.lido.t));if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar();await Sumiu.esquece([op.qid])}ST.pending=WF.pend();recusa=x;throw x}}}
+    lida=await releMudou(vez);if(WF.leg())await conflitoPendente(lida.data,lida.mod);   /* havia base inteira pendente: a cópia é baixada antes de adotar a base da pasta */
+    B=fixBase(lida.data);ST.mod=lida.mod;if(op)op.baseId=B.createdAt||'';try{before=aplicar()}catch(x){B=fixBase(JSON.parse(lida.lido.t));if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar();await Sumiu.esquece([op.qid])}ST.pending=WF.pend();recusa=x;throw x}}}
   ST.err='';if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar()}ST.pending=WF.pend()}catch(e){if(recusa)throw e;
   if(e===BASE_MUDOU){await Sumiu.larga();let r=null;try{r=await readRemote()}catch(x){}B=fixBase(r?r.data:JSON.parse(lida.lido.t));ST.mod=r?r.mod:0;await Sumiu.conferir();throw e}   /* RESTAURA-JANELA: a tela volta ao que está na pasta; sem conseguir ler, ao que tinha sido lido, e a próxima sincronização confere */
   console.warn(e);ST.err=String(e.message||e);WF.pendente(op,before,guardou,e.vacMudou||/ sumiu da pasta /.test(ST.err)?ST.err:'Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.')}}
@@ -33431,7 +33442,7 @@ function kkbcPedRender(){const sec=$('#t-importar');if(!sec)return;let el=$('#kk
     e desenha uma vez; a 1ª vez que a casca pede a mesma aba, sem nada mudado desde esse desenho, não redesenha. Nenhum cálculo muda. */
  let abreL=null;ABRE.on=true;
  if(vacDemo.ativo){ST.mode='teste';ST.dir=vacDemo.pasta;vacDemo.registrar('perdas',()=>({...B,exports:buildExports()}),d=>{B=fixBase(d)},()=>{const L=Promise.all([loadOEE(true),loadGel(true),loadOrdens(true)]);if(ABRE.on){abreL=L;return}renderAll()});vacDemo.publicar('perdas')}else{
- try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p&amp;&amp;!await vacFila('perdas').donaAberta(p)){ST.pending=!!p.p;ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}await WF.carregar();if(WF.deOutra(p))ST.pending=false}catch(e){console.warn(e)}
+ try{const cached=await IDB.get('base');if(cached&amp;&amp;!fmtPerdas(cached))B=fixBase(cached);const p=await IDB.get('pending');if(p&amp;&amp;!await vacFila('perdas').donaAberta(p)){ST.pending=!!p.p;ST.pendFrom=p.from||0;ST.pendMarca=p.marca||''}const meu=ST.pending;await WF.carregar();if(meu)ST.leg=WF.legDe(p);if(WF.deOutra(p))ST.pending=false}catch(e){console.warn(e)}
  try{const h=await IDB.get('dir');if(h){WF.abrindo=h;if(!(await connectDir(h)))ST.handleWaiting=true}}catch(e){console.warn(e);ST.handleWaiting=true}
  }
  /* 3.2.28 · primeira visita: a aba aberta aparece com "Carregando…" e o desenho pesado vem no quadro seguinte (a página responde e pinta antes);
@@ -76443,8 +76454,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "7c1e5887749fd7299d6ff07bf6c6e3c83bc00159e70cd73ce62ec5d81bc5cca8",
-      "bytes": 1332600
+      "sha256": "84f3059d3bd3b157d786bcdbd47d8b9854fb30b9e1270c3e82d1a8a814c2a404",
+      "bytes": 1334153
     },
     {
       "id": "gel",
@@ -76499,7 +76510,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "50524cce6dacc7fefc802fcc0d0088f519ff1783305b640bc9e450701bf57d92",
+  "enginesSha256": "a03d59c287e0bd4196991fe532ed0608830603c52476b1e010100d753f6de769",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

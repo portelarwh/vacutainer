@@ -11,6 +11,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Gravação interrompida** (página fechada ou erro ao fechar o arquivo): se a alteração não está na base e não está na fila nem em "Alterações não gravadas", o aviso diz que a gravação foi interrompida e pode não ter chegado à pasta. "Já gravada" só aparece para a que foi confirmada. A que foi gravada, mas a página fechou antes da conferência, aparece como "Não foi possível confirmar".
 - **Refeita pela fila:** a mesma operação com outra linha na auditoria conta como a mesma, uma vez só.
 - **Auditoria esvaziada à mão:** sem linha tão antiga quanto a alteração, vale o efeito dela na base (campos da Configuração, ordem restaurada, comentário editado). O que continua valendo não vira aviso.
+- **Pendência da base inteira** (Restaurar que não chegou à pasta): fica marcada como tal no navegador e não depende da fila. Alteração de outra pasta retida na fila não a descarta: ela grava quando a pasta responde. Se a base da pasta mudou, a cópia é baixada (`_NAO-GRAVADO`), com aviso. Havendo também alteração desta pasta na fila, a base inteira vai antes.
 - **Guardado só no navegador:** a linha da auditoria, o código do item e, para edição sem item novo, os valores da operação (7 dias). Nada novo na base.
 - **Teste:** `waste-aviso`.
 
