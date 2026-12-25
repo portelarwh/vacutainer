@@ -45645,8 +45645,14 @@ function telaRetrato(){const S=Store;return JSON.stringify([S.data.rev,S.data.re
 /* redesenho que não vem de um gesto da pessoa: espera o menu ou a escolha fecharem e mantém abertas as linhas da tabela */
 function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()||cilCalArr||arrastando!=null){App.tRedesenho=setTimeout(telaRedesenhar,500);return}telaPinta()}
 function telaPinta(){
- const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;const gv=telaGuarda();App.fica=1;try{render()}finally{App.fica=0}gv();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
- const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}}
+ const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;const gv=telaGuarda(),rl=telaRola();App.fica=1;try{render()}finally{App.fica=0}gv();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
+ const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}rl()}
+/* ROLAGEM-INTERNA (24/12/2026): o que rola por dentro (árvore do formulário A4, tabelas largas, banco de fotos) fica onde estava. A planta tem a regra dela, no
+   render(). Cada caixa é achada pelo id dela ou da tabela; sem id, pela classe e a ordem, e só se a quantidade é a mesma */
+function telaRola(){const m=$('#main');if(!m)return()=>{};const chave=e=>{const t=e.id?'':(e.querySelector(':scope>table[id]')||{}).id;return e.id?'#'+CSS.escape(e.id):t?'>#'+CSS.escape(t):e.tagName+[...e.classList].map(c=>'.'+CSS.escape(c)).join('')},
+  acha=k=>k[0]==='>'?[($(k.slice(1))||{}).parentElement].filter(Boolean):$$('#main '+k),
+  L=[...m.querySelectorAll('*')].filter(e=>(e.scrollTop||e.scrollLeft)&amp;&amp;!e.matches('.l3-vp')).map(e=>{const k=chave(e),A=acha(k);return[k,A.indexOf(e),A.length,e.scrollTop,e.scrollLeft]}),ab=[...m.querySelectorAll('#fmArv>details')].map(d=>d.open);
+ return()=>{const D=$$('#fmArv>details');if(D.length===ab.length)D.forEach((d,i)=>{d.open=ab[i]});for(const[k,i,n,y,x]of L){const A=acha(k),e=A.length===n&amp;&amp;A[i];if(e){e.scrollTop=y;e.scrollLeft=x}}}}
 /* ABRE-FOCO-CAMPO (24/12/2026): redesenho que a pessoa não pediu e que não pode esperar (a pasta conectou, a casca repôs a mesma aba, o cadastro mudou em
    outra aba): foco, cursor, digitado e rolagem ficam. Os editores seguem a regra deles (telaGuarda e rascunhos, dentro do telaPinta) */
 function renderGuardando(){if(arrastando!=null)return telaRedesenhar();vacPagina.guardando(telaPinta)}
@@ -47041,7 +47047,7 @@ function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$
  on('#fmPonto','onchange',e=>{fmLerCampos();d.ponto=e.target.value;d.equipamento='';if(d.ponto)d.area=fmAreaDoPonto(d.ponto)||d.area;fm.sujo=true;render()});
  /* FORM-03 · área → todos os pontos e equipamentos dela; ponto marcado traz os seus equipamentos; desmarcado leva os seus */
  const fa0=$('#fmArea');if(fa0)fa0.onchange=()=>{fmLerCampos();d.area=fa0.value;const a=areas().find(x=>x.id===d.area);if(a){d.pontos=(a.pts||[]).map(String).filter(id=>P(id));d.equipamentos=[...new Set(d.pontos.flatMap(id=>eqDoPonto(P(id)).lista))]}fmSyncLocal(d,!!a);fm.sujo=true;render()};
- $$('[data-fmpt]').forEach(c=>c.onchange=()=>{fmLerCampos();const id=c.dataset.fmpt,L=eqDoPonto(P(id)).lista;let pt=fmPts(d),eq=fmEqs(d);if(c.checked){pt=[...new Set([...pt,id])];eq=[...new Set([...eq,...L])]}else{pt=pt.filter(x=>x!==id);eq=eq.filter(x=>!L.includes(x)||pt.some(o=>eqDoPonto(P(o)).lista.includes(x)))}d.pontos=pt;d.equipamentos=eq;if(!d.area&amp;&amp;id)d.area=fmAreaDoPonto(id)||'';fmSyncLocal(d,1);fm.sujo=true;render()});
+ $$('[data-fmpt]').forEach(c=>c.onchange=()=>{fmLerCampos();const id=c.dataset.fmpt,L=eqDoPonto(P(id)).lista;let pt=fmPts(d),eq=fmEqs(d);if(c.checked){pt=[...new Set([...pt,id])];eq=[...new Set([...eq,...L])]}else{pt=pt.filter(x=>x!==id);eq=eq.filter(x=>!L.includes(x)||pt.some(o=>eqDoPonto(P(o)).lista.includes(x)))}d.pontos=pt;d.equipamentos=eq;if(!d.area&amp;&amp;id)d.area=fmAreaDoPonto(id)||'';fmSyncLocal(d,1);fm.sujo=true;const rl=telaRola();render();rl()});   /* a árvore continua onde a pessoa estava marcando */
  $$('[data-fmeq]').forEach(c=>c.onchange=()=>{fmLerCampos();let eq=fmEqs(d);eq=c.checked?[...new Set([...eq,c.dataset.fmeq])]:eq.filter(x=>x!==c.dataset.fmeq);d.equipamentos=eq;d.pontos=fmPts(d);fmSyncLocal(d,1);fm.sujo=true;fmPrevAtualizar()});
  /* orientação cresce com o texto */
  const ob=$('#fmObs');if(ob){const cresce=()=>{ob.style.height='auto';ob.style.height=(ob.scrollHeight+2)+'px'};ob.addEventListener('input',cresce);cresce()}
@@ -76070,8 +76076,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "deb5e64b16a1a2ced5610cb99dcd4ce34431e3b12494749a93e6468cc6cfb324",
-      "bytes": 1859021
+      "sha256": "8cc8f2799f61bba2ab88e7e260e43432a2a078e3bdd0bf20c187a855eef4faa8",
+      "bytes": 1860203
     },
     {
       "id": "projetos",
@@ -76091,7 +76097,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "004ac768e8212801c215e3c37dc8a0b7530b2500ba97bfdcb8798c776e836d9d",
+  "enginesSha256": "c738a5103775522ffdf2f732c06dbf67172f1739fa669f5d983c476d05e47e59",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
