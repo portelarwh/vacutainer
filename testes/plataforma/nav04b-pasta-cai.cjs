@@ -55,6 +55,14 @@ duas(async ({ A, arquivo, erros }) => {
   await f2.waitForFunction(() => typeof Store !== 'undefined' && Store.S && Store.S.mode === 'aguardando', null, { timeout: 60000 }).catch(async e => { console.log('DIAG', JSON.stringify(await f2.evaluate(() => ({ st: typeof Store !== 'undefined' && Store.S ? [Store.S.mode, Store.S.status, Store.S.error, Store.S.erroTipo] : 'sem Store', vp: typeof vacPagina, ov: [...document.querySelectorAll('.overlay')].map(o => o.innerText.slice(0, 150)) })).catch(x => x.message)), JSON.stringify(erros.A).slice(0, 600), await B.evaluate(async n => { try { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Duas-Estacoes')).getDirectoryHandle('00. Bases'); await (await (await d.getFileHandle(n)).getFile()).text(); return 'leu'; } catch (x) { return x.name; } }, BASE)); throw e; });
   await f2.evaluate(() => { localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 30 * 864e5 })); if (typeof vacTravas !== 'undefined' && vacTravas.aplicar) vacTravas.aplicar(); });
   await f2.waitForFunction(() => App.route === 'overview' && document.querySelector('#gFilters [data-qp="7"]'), null, { timeout: 30000 });
+  /* a conexão da casca confere 3 vezes que o arquivo não está na pasta (0,9 s ou mais) e abre a pergunta "Criar base nova nesta pasta?", que cobre a tela. O teste
+     clicava em "7 dias" antes de ela abrir; com a máquina carregada ela já estava aberta e barrava o clique. Como a pessoa: responde Cancelar (nada é criado) e escolhe
+     "7 dias". A pergunta que fecha sozinha quando o arquivo volta é o caso 8 de producao-redesenho-formularios */
+  const perguntas = fr => fr.evaluate(() => [...document.querySelectorAll('.overlay')].filter(o => /Criar base (nova )?nesta pasta\?/.test(o.innerText)).length);
+  const pergunta = f2.locator('.overlay').filter({ hasText: /Criar base (nova )?nesta pasta\?/ });
+  await pergunta.waitFor({ timeout: 60000 }); assert.equal(await perguntas(f2), 1, 'uma pergunta só');
+  await pergunta.locator('button').filter({ hasText: /^Cancelar$/ }).click(); await pergunta.waitFor({ state: 'detached' });
+  await assert.rejects(arquivo(BASE), /NotFoundError|could not be found/, 'Cancelar não cria a base');
   await f2.locator('#gFilters [data-qp="7"]').first().click(); await espera(600);
   const sete = await f2.evaluate(() => ({ de: App.filters.from, ate: App.filters.to, modo: Store.S.mode, motivo: Store.S.erroTipo }));
   await f2.evaluate(() => { const ir = vacPagina.ir; window.__ir = []; vacPagina.ir = (a, h, c, o) => { const el = document.activeElement; window.__ir.push({ a, religou: !!(o && o.religou), campo: !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName) }); return ir(a, h, c, o); }; });   /* a reconexão só pode vir depois que o arquivo volta */

@@ -1,4 +1,5 @@
 // Ajuda dos testes do passo 2 da proposta de cadastro (cad-aprovar-linha e cad-retomar). Dados fictícios; as fotos são desenhadas em canvas.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const crypto = require('crypto');
 const quadro = require('./quadro-pronto.cjs');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');

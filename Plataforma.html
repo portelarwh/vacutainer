@@ -3996,9 +3996,16 @@ window.vacPagina = (() => {
   /* CLIQUE-REDESENHO (24/12/2026): aoSoltar(f) redesenha já ou, com o botão apertado, logo depois do clique (só o último pedido); mesma soltura e mesmo limite de 10 s acima */
   let espera = null, esperaT = 0;
   const rodaEspera = () => { clearTimeout(esperaT); const f = espera; espera = null; if (f) f(); };
-  function aoSoltar(f) { const ha = performance.now() - apertado; if (!apertado || ha >= 10000) return f(); espera = f; clearTimeout(esperaT); esperaT = setTimeout(rodaEspera, 10000 - ha); }
-  const livre = () => { apertado = 0; if (espera) setTimeout(rodaEspera, 0); };
-  const solta = () => { livre(); if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 0); };
+  /* TECLA-REDESENHO (25/12/2026): Espaço apertado num botão (ou caixa de marcar) vale o mesmo: o navegador só clica ao soltar a tecla. O Enter clica na hora e não precisa */
+  let tecla = 0;
+  function aoSoltar(f) { const de = Math.max(apertado, tecla), ha = performance.now() - de; if (!de || ha >= 10000) return f(); espera = f; clearTimeout(esperaT); esperaT = setTimeout(rodaEspera, 10000 - ha); }
+  const livre = () => { apertado = 0; if (espera &amp;&amp; !tecla) setTimeout(rodaEspera, 0); };
+  const solta = () => { livre(); if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !segura()) aplicarPeriodo(); }, 0); };
+  const soltaTecla = () => { if (!tecla) return; tecla = 0; if (!apertado) solta(); };
+  window.addEventListener('keydown', e => { if (e.key === ' ' &amp;&amp; !e.repeat &amp;&amp; e.target.closest &amp;&amp; e.target.closest('button,summary,[role=button],input[type=checkbox],input[type=radio],input[type=button],input[type=submit]')) tecla = performance.now(); }, true);
+  window.addEventListener('keyup', e => { if (e.key === ' ') soltaTecla(); }, true);
+  window.addEventListener('blur', soltaTecla);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) soltaTecla(); });
   /* dedo: ali o click sai numa tarefa depois do pointerup (e o menu do toque longo pode vir antes dele). Só solta no click; sem click em 350 ms (toque que não virou clique), solta assim mesmo */
   let toqueT = 0;
   const dedo = () => !!onde &amp;&amp; onde.pointerType === 'touch', semToque = () => { clearTimeout(toqueT); toqueT = 0; };
@@ -4011,12 +4018,26 @@ window.vacPagina = (() => {
   window.addEventListener('blur', livre);
   document.addEventListener('visibilitychange', () => { if (document.hidden) livre(); });
   function ocupado() {
-    if (apertado &amp;&amp; performance.now() - apertado < 10000) return true;
+    if (apertado &amp;&amp; performance.now() - apertado < 10000 || tecla &amp;&amp; performance.now() - tecla < 10000) return true;
     const a = document.activeElement;
     if (!a || a === document.body || a === document.documentElement || !a.isConnected) return false;
     if (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
     return a.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|reset|file|range|color|hidden|image)$/i.test(a.type);
   }
+  /* FOCO-VIRADA (25/12/2026): cursor parado num filtro ou busca, sem nada digitado nele e sem ninguém mexer há 5 s, não segura o período novo (o cursor volta ao campo
+     depois do redesenho). Digitado no filtro, lista aberta e campo de formulário continuam segurando até o foco sair */
+  let mexeu = 0, digitou = '';
+  for (const t of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input', 'focusin']) document.addEventListener(t, e => {
+    if (t === 'pointermove' &amp;&amp; !e.movementX &amp;&amp; !e.movementY) return; mexeu = performance.now(); const c = e.target; if (!c.matches || !c.matches(CAMPO)) return;
+    if (t === 'focusin') { if (sigCampo(c) !== digitou) digitou = ''; } else if (c.tagName !== 'SELECT' &amp;&amp; (t === 'input' || t === 'keydown' &amp;&amp; /^(.|Backspace|Delete|Process|Unidentified|ArrowUp|ArrowDown)$/.test(e.key))) digitou = sigCampo(c);
+  }, { capture: true, passive: true });
+  document.addEventListener('focusout', e => { const c = e.target; setTimeout(() => { if (c.isConnected &amp;&amp; c !== document.activeElement) digitou = ''; }, 0); }, true);   /* saiu do campo (não foi o redesenho que o trocou): a próxima visita começa sem nada digitado */
+  function parado() {
+    const a = document.activeElement; if (apertado || tecla || !a || !a.matches(CAMPO) || performance.now() - mexeu < 5000 || digitou &amp;&amp; digitou === sigCampo(a)) return false;
+    try { if (a.matches(':open')) return false; } catch (e) { if (a.tagName === 'SELECT') return false; }   /* sem como saber se a lista está aberta: espera, como antes */
+    return a.tagName !== 'TEXTAREA' &amp;&amp; !a.closest('form,dialog,[role=dialog],.overlay,.vac-fs-pan') &amp;&amp; (a.type === 'search' || !!a.closest('.filters,[class*="filtros"]') || /^(buscar|filtrar|pesquisar)/i.test(a.getAttribute('aria-label') || a.labels?.[0]?.textContent.trim() || a.placeholder || ''));
+  }
+  const segura = () => ocupado() &amp;&amp; !parado();
   function abaAtual() {
     try {
       switch (id()) {
@@ -4110,11 +4131,21 @@ window.vacPagina = (() => {
      outro lugar no meio. Usado por Paradas e Iniciativas; o Equipamentos tem o dele (renderGuardando, EQUIP-MAPA-FOCO). */
   let voltaIr = null;   /* o digitado que irJa já guardou: quem redesenha primeiro devolve, uma vez só */
   function focoNoQuadro() { if (document.hasFocus()) return true; try { return !!window.frameElement &amp;&amp; parent.document.activeElement === window.frameElement; } catch (e) { return false; } }
+  /* FOCO-SEM-ID (25/12/2026) · como achar o mesmo elemento depois do redesenho: pelo id, pelos data-* da página ou, sem eles, pelo rótulo (nome, etiqueta, texto do botão e
+     1ª célula da linha) e pela ordem entre os iguais, só se a quantidade de iguais não mudou. Usado aqui, no Equipamentos (guardaFoco) e na Produção (desenhaAgora) */
+  function achaFoco(a, r) {
+    const dados = [...a.attributes].filter(x => /^data-(?!vdf|dfx|mexeu|vac-)/.test(x.name)).map(x => '[' + x.name + '="' + CSS.escape(x.value) + '"]').join(''), sel = a.id ? '#' + CSS.escape(a.id) : dados &amp;&amp; a.tagName.toLowerCase() + dados;
+    if (sel) { const i = [...r.querySelectorAll(sel)].indexOf(a); return () => { const l = r.querySelectorAll(sel); return l[i] || l[0] || null; }; }
+    const cx = a.closest('.vdf,.dfield'), nat = cx &amp;&amp; cx.querySelector('input.vdf-s[id],input.dsrc[id]'), datas = () => { if (typeof vacDatas !== 'undefined') vacDatas.aplicar(r); };   /* a data visível (dd/mm/aaaa) só é posta na tela logo depois do redesenho */
+    if (nat &amp;&amp; nat !== a) { const t = a.tagName, id = '#' + CSS.escape(nat.id); return () => { datas(); return r.querySelector(id)?.closest('.vdf,.dfield')?.querySelector(t) || null; }; }
+    const rotulo = e => { const l = e.labels &amp;&amp; e.labels[0], c = e.closest('tr')?.cells[0]; return [l ? [...l.childNodes].filter(n => !n.contains(e)).map(n => n.textContent.trim()).join(' ') : '', /^(BUTTON|A|SUMMARY)$/.test(e.tagName) ? e.textContent.trim() : '', c &amp;&amp; !c.contains(e) ? c.textContent.trim() : '']; };
+    const chave = e => JSON.stringify([e.type, e.getAttribute('name'), e.getAttribute('aria-label'), e.getAttribute('placeholder'), ...rotulo(e)]), k = chave(a), iguais = () => [...r.querySelectorAll(a.tagName)].filter(e => !e.id &amp;&amp; chave(e) === k), L = iguais(), i = L.indexOf(a);
+    return () => { datas(); const l = iguais(); return i >= 0 &amp;&amp; l.length === L.length ? l[i] : null; };
+  }
   function guardaFoco() {
     const a = document.activeElement, r = a &amp;&amp; a.closest('#main,#nav'); if (!r || !focoNoQuadro()) return () => { };
-    const dados = [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => '[' + x.name + '="' + CSS.escape(x.value) + '"]').join(''), sel = a.id ? '#' + CSS.escape(a.id) : dados &amp;&amp; a.tagName.toLowerCase() + dados; if (!sel) return () => { };
-    const i = [...r.querySelectorAll(sel)].indexOf(a); let cur = null; try { if (typeof a.selectionStart === 'number') cur = [a.selectionStart, a.selectionEnd, a.selectionDirection]; } catch (e) { }
-    return () => { const l = r.querySelectorAll(sel), n = l[i] || l[0], b = document.activeElement; if (!n || n === a || (b &amp;&amp; b !== document.body &amp;&amp; b !== n) || !focoNoQuadro()) return;
+    const acha = achaFoco(a, r); let cur = null; try { if (typeof a.selectionStart === 'number') cur = [a.selectionStart, a.selectionEnd, a.selectionDirection]; } catch (e) { }
+    return () => { const n = acha(), b = document.activeElement; if (!n || n === a || (b &amp;&amp; b !== document.body &amp;&amp; b !== n) || !focoNoQuadro()) return;
       if (b !== n) n.focus({ preventScroll: true }); if (cur) try { n.setSelectionRange(...cur); } catch (e) { } };
   }
   function guardando(desenha) {
@@ -4131,21 +4162,22 @@ window.vacPagina = (() => {
     if (!contexto) return;
     if (irProx) { const a = irProx; clearTimeout(irT); irProx = ''; irUlt = JSON.stringify([a, contexto]); return irAgora(a, '', contexto); }   /* a volta ao módulo (40 ms) leva o período novo */
     periodoPend = { contexto, hash: hash || '' };
-    if (ocupado()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!ocupado()) aplicarPeriodo(); }, 1000); return; }
+    if (segura()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!segura()) aplicarPeriodo(); }, 1000); return; }
     aplicarPeriodo();
   }
   function aplicarPeriodo() {
     const p = periodoPend; periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0;
     if (!p) return;
+    const foco = parado() ? guardaFoco() : null;
     try {
       if (id() === 'oee') {
         Object.assign(App.filters, { from: p.contexto.from, to: p.contexto.to }); const sh = db().shifts.find(s => s.code === p.contexto.turno); App.filters.shiftId = (sh || {}).id || ''; App.turnoCasca = p.contexto.turno &amp;&amp; !sh ? p.contexto.turno : '';
         if (['launch','hourly'].includes(App.route) &amp;&amp; !LINK_FIXO.test(p.hash)) App.sel.date = p.contexto.to;
       }
-      redesenhar();
+      redesenhar(); if (foco) foco();
     } catch (e) { console.warn('vacPagina.periodo', e); }
   }
-  document.addEventListener('focusout', () => setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 400), true);   /* depois do "change" que grava o digitado e das buscas com espera (ex.: 150 ms no Plano), para o redesenho não levar as últimas letras */
+  document.addEventListener('focusout', () => setTimeout(() => { if (periodoPend &amp;&amp; !segura()) aplicarPeriodo(); }, 400), true);   /* depois do "change" que grava o digitado e das buscas com espera (ex.: 150 ms no Plano), para o redesenho não levar as últimas letras */
   /* PROD-ABRE (juiz, 22/12/2026) · repetido = a pasta voltou e a casca chama de novo com a mesma aba e o mesmo período (só a reconexão
      automática): o período que a pessoa escolheu dentro da página fica; só o turno ainda não encontrado (base não lida) é aplicado.
      Clique da pessoa (mesma aba, mesmo período, volta de outro módulo) aplica o período da casca, e o Lançamento volta para o dia dela. */
@@ -4317,12 +4349,12 @@ window.vacPagina = (() => {
     if (canon(negocio(esperado)) !== canon(negocio(proximo)) || proximo.rev !== 1 || proximo.appVersion !== 'Portal ' + PAGE.versao || proximo.schema !== 'vac-cadastros' || proximo.schemaVersion !== VAC_CAD_VERSAO)
       throw new DOMException('O documento contém mais do que o cadastro inicial.', 'NotAllowedError');
   }
-  /* CAD-SUMIU-CASCA · recriar o cadastro que saiu da pasta: na fila, só a recriação (cópia local ou backup) e a linha do desbloqueio; a senha de edição é a da cópia local */
+  /* CAD-SUMIU-CASCA · recriar o cadastro que saiu da pasta: só o documento da recriação (cópia local ou backup) e a linha do desbloqueio; as edições que esperam na fila não saem por aqui, entram depois pela gravação comum (CAD-SUMIU-RECRIA); a senha de edição é a da cópia local */
   function filaRecria() {
     try {
       if (id() !== 'portal' || Store.mode !== 'pasta' || !Cad.base || Cad.formato || !Cad.gravando) return false;
       const C = Cad.fila.filter(o => o.acao === 'carga'), d = C[0] &amp;&amp; C[0].doc;
-      return C.length === 1 &amp;&amp; C[0].origem !== 'bootstrap' &amp;&amp; Cad.fila.every(o => o === C[0] || o.acao === 'desbloqueio') &amp;&amp; !!d &amp;&amp; !cadValida(d).length &amp;&amp; canon(d.seguranca || null) === canon(Cad.base.seguranca || null);
+      return C.length === 1 &amp;&amp; C[0].origem !== 'bootstrap' &amp;&amp; !!d &amp;&amp; !cadValida(d).length &amp;&amp; canon(d.seguranca || null) === canon(Cad.base.seguranca || null);
     } catch (e) { return false; }
   }
   async function validarDocumentoRecriado(texto) {
@@ -4349,7 +4381,7 @@ window.vacPagina = (() => {
     try {
       if (Cad.fila.length &amp;&amp; !filaSoContaPropria()) throw new DOMException('Resolva as outras alterações antes de gravar sua conta.', 'NotAllowedError');
       await operacao();
-      if (Cad.fila.length || (Store.mode !== 'teste' &amp;&amp; Cad.status !== 'salvo')) throw new Error('A conta não foi confirmada na pasta. A alteração continua pendente neste navegador.');
+      if (Cad.fila.length || Cad.retidas.some(o => ['login', 'autocadastro'].includes(o.origem) &amp;&amp; String(o.codigo) === String(codigo)) || (Store.mode !== 'teste' &amp;&amp; Cad.status !== 'salvo')) throw new Error('A conta não foi confirmada na pasta. A alteração continua pendente neste navegador.');
       if (Store.mode !== 'teste') {
         const salvo = JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());
         const usuario = (salvo.usuarios || []).find(u => String(u.codigo) === String(codigo));
@@ -4361,7 +4393,7 @@ window.vacPagina = (() => {
   const semVinculo = () => { try { const S = id() === 'portal' ? Cad._v : Store; return !!S._semVinculo &amp;&amp; !!(S.queue || []).length; } catch (e) { return false; } };
   /* P2 do juiz (#401): formulário aberto e não salvo, para o aviso do Trocar pasta não omiti-lo */
   const formularioAberto = rascunhoAberto;
-  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, comandos,
+  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, achaFoco, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial, filaRecria, validarDocumentoRecriado,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -9018,6 +9050,7 @@ function aplicarOp(D,o,aud){
  const oculto=c=>(o.tipo==='seguranca'&amp;&amp;/senha|salt/i.test(c||''))||(o.tipo==='usuarios'&amp;&amp;c==='senha')||(o.tipo==='parametros'&amp;&amp;c==='chaveModelos');   /* REP-09: a chave dos modelos não vai para a auditoria */
  const L=(campo,antes,depois,acao=o.acao,tipo=o.tipo,codigo=o.codigo)=>{if(!aud)return;const a={em:o.em,por:o.por,acao,tipo,codigo:codigo??null,campo:campo??null,antes:oculto(campo)?'(oculto)':antes??null,depois:oculto(campo)?'(oculto)':depois??null,motivo:o.motivo||null};if(o.origem)a.origem=o.origem;aud.push(a)};
  if(o.acao==='desbloqueio'){L(null,null,null);return{ok:true}}
+ if(o.acao==='descarte'){L(null,o.detalhe,null);return{ok:true}}   /* só a linha da auditoria: nada do que foi descartado é aplicado */
  if(o.acao==='restauração'){if(D.rev!==o.baseRev||('baseRevId'in o&amp;&amp;(D.revId||'')!==o.baseRevId))return{ok:false,tipo:'restauracao',motivo:`o cadastro mudou (agora rev ${D.rev}) depois que a restauração foi pedida sobre a rev ${o.baseRev}`};
   for(const t of CAD_ORD)D[t]=clone(o.doc[t]||[]);if(o.doc.parametros)D.parametros=clone(o.doc.parametros);if(o.doc.gel)D.gel=clone(o.doc.gel);L(null,'rev '+D.rev,'conteúdo do backup '+(o.origem||''));return{ok:true}}
  if(o.tipo==='seguranca'||o.tipo==='parametros'||o.tipo==='gel'){if(!D[o.tipo]||typeof D[o.tipo]!=='object')D[o.tipo]={};return aplicarMud(D[o.tipo],o,L)}
@@ -9049,6 +9082,8 @@ function cadVigPerde(c){if(c.tipo!=='campos'&amp;&amp;c.tipo!=='existe')return[]
   return tira.concat(volta)})}
 const opTxt=o=>{const T=CAD_T[o.tipo];const alvo=o.tipo==='seguranca'?'segurança':o.tipo==='parametros'?'parâmetros':o.tipo==='gel'?'Gel (formato e locais)':o.tipo==='*'?'cadastro inteiro':(T?T.um:o.tipo)+' '+(o.codigo||'');
  const campos=o.mudancas?Object.keys(o.mudancas).filter(c=>!/senha|salt/i.test(c)).join(', '):'';return`${o.acao==='carga'&amp;&amp;o.origem!=='bootstrap'?'recriação':o.acao} · ${alvo}${campos?' ('+campos+')':''}`};
+/* o que a alteração faria, para a pergunta e a auditoria do descarte; senha e chave nunca */
+const opDetalhe=o=>{const v=x=>audTxt(x)||'vazio',s=opTxt(o)+(o.item?`: ${o.item.nome||o.codigo||''}`:o.mudancas?': '+Object.entries(o.mudancas).map(([c,m])=>/senha|salt|chaveModelos/i.test(c)?c+' (oculto)':`${c}: ${v(m.antes)} → ${v(m.depois)}`).join('; '):'');return s.length>800?s.slice(0,800)+'…':s};
 const audVal=y=>y&amp;&amp;typeof y==='object'?'('+Object.entries(y).map(([k,v])=>k+' '+audVal(v)).join(', ')+')':typeof y==='number'?fmtN(y,Number.isInteger(y)?0:3):String(y??'–');
 const audTxt=v=>{if(v==null)return'';if(Array.isArray(v)&amp;&amp;v.length&amp;&amp;v[0]&amp;&amp;typeof v[0]==='object'&amp;&amp;'de'in v[0])return v.map(x=>`${fmtD(x.de)}→${x.ate?fmtD(x.ate):'…'}`+Object.entries(x).filter(([k])=>!['de','ate','itens','pausas'].includes(k)&amp;&amp;x[k]!=null).map(([k,y])=>` ${k}=${Array.isArray(y)?y.map(audVal).join('/'):audVal(y)}`).join('')+(x.itens?` ${x.itens.length} itens`:'')+(x.estrutura&amp;&amp;x.estrutura.length?` +${x.estrutura.length} estrutura`:'')+(x.fonte?` ${x.fonte}`:'')+(x.pausas&amp;&amp;x.pausas.length?` pausas ${x.pausas.map(p=>p.inicio+'–'+p.fim).join(',')}`:'')).join(' | ');
  if(typeof v==='object'){const s=JSON.stringify(v);return s.length>160?s.slice(0,160)+'…':s}return String(v)};
@@ -9141,7 +9176,15 @@ const CelBloco={
  junta(at,L){const o=clone(at||{});for(const{p,d}of L){const cam=[o];for(const k of p.slice(0,-1)){const x=cam[cam.length-1];if(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k]))x[k]={};cam.push(x[k])}
    const u=p.length-1;if(d!=null)cam[u][p[u]]=clone(d);else{delete cam[u][p[u]];for(let i=u;i>0&amp;&amp;!Object.keys(cam[i]).length;i--)delete cam[i-1][p[i-1]]}}return o}};
 const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
-const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
+/* contrato 4 · conta própria (origem login): só a edição da própria senha, e nada mais */
+const soSenhaPropria=(o,id)=>o.origem==='login'&amp;&amp;o.acao==='edição'&amp;&amp;o.tipo==='usuarios'&amp;&amp;!!id&amp;&amp;String(o.codigo)===String(id)&amp;&amp;Object.keys(o.mudancas||{}).join()==='senha';
+/* autocadastro (contrato 4): só a criação da própria pessoa, que ainda não existe, em Consulta, e do perfil Consulta padrão (criação nunca muda o que já existe: perfil criado por outra estação no meio não prende a pessoa) */
+const AUTOCAD_CAMPOS=['codigo','nome','perfil','turno','especialidade','email','paginaInicial','ativo','origem','primeiroAcessoEm','senha'];
+const soAutocadastro=(o,id,D)=>{const i=o.item;if(o.origem!=='autocadastro'||o.acao!=='criação'||!i||o.mudancas||!id||String(i.codigo)!==String(o.codigo))return false;
+ if(o.tipo==='perfis')return o.codigo==='CONSULTA'&amp;&amp;deq(i,DEFAULT_PERFIS.find(p=>p.codigo==='CONSULTA'));
+ if(o.tipo!=='usuarios'||String(o.codigo)!==String(id)||i.perfil!=='CONSULTA'||i.ativo!==true||Object.keys(i).some(k=>!AUTOCAD_CAMPOS.includes(k)))return false;
+ const u=cadItem('usuarios',o.codigo,D);return!u||deq(u,i)};
+const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],retidas:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
  ui:{sec:'inicio',q:'',sit:'ativos',imp:null,aud:{t:'',q:''}},
@@ -9162,12 +9205,50 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     A gravação em curso é esperada fora da trava, para não segurar quem abre. prazo (na abertura): a trava ocupada por outra aba não para a página; tenta de novo em 5 s */
  async recolher(prazo){const f=async()=>{if(this.gravando)return null;const g=this._ngrav;
    const m=(await this.fq.minhas(true))||[];if(this.gravando||g!==this._ngrav)return null;/* gravou enquanto lia: lê de novo */const R=new Map(this.fq.reservas().map(o=>[o.id,o])),n=new Set(m.map(o=>o.id));   /* CAD-FILA-RESERVA: a reserva só existe quando a fila não foi guardada; vale a versão dela */
-   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};
+   const L=vacOrdemFila(m.map(o=>R.get(o.id)||o).concat([...R.values()].filter(o=>!n.has(o.id))))/* na ordem em que foram feitas */,tem=new Set(this.fila.concat(this._v.outrasFilas,this.retidas).map(o=>o.id)),novas=L.filter(o=>!tem.has(o.id));this.fila=novas.concat(this.fila)/* o que entrou enquanto lia continua */;if(R.size||novas.length)await this.persistFila();return novas.length};
   for(;;){while(this.gravando)await sleep(200);let r;try{r=await(navigator.locks?navigator.locks.request('vac-fila-recolhe|portal-cad',prazo?{signal:AbortSignal.timeout(prazo)}:{},f):f())}catch(e){if(!prazo||!e||e.name!=='TimeoutError'&amp;&amp;e.name!=='AbortError')throw e;setTimeout(()=>this.colher(),5000);return 0}
    if(r!==null)return r}},
  recompute(){let d=this.base?clone(this.base):null;
   for(const o of this.fila){o._erro=null;if(o.acao==='carga'){if(!d)d=cadFix(clone(o.doc));else o._erro='já existe um cadastro';continue}if(!d){o._erro='o cadastro não existe';continue}const r=aplicarOp(d,o,null);if(!r.ok)o._erro=r.motivo}
   this.D=d;this._probD=null},
+ /* CAD-FILA-PERM (25/12/2026) · a alteração vale com a permissão de quem a fez (porId, só na fila deste navegador), conferida contra o cadastro relido na gravação. Sem ela, não grava:
+    fica em retidas, guardada na fila durável, aparece com o motivo e volta sozinha se a permissão voltar. Outra pessoa logada não a perde nem a assina. '' = pode.
+    Alteração antiga, sem o ID: vale a permissão de quem está usando. Conta própria (a senha da própria pessoa; o autocadastro dela em Consulta), primeiro uso e a linha do desbloqueio seguem as regras delas */
+ negada(o,D){if(o.origem==='bootstrap'&amp;&amp;o.acao==='carga'||o.acao==='desbloqueio'||o.acao==='descarte'/* só a linha da auditoria (aplicarOp não aplica mais nada): a permissão foi conferida ao descartar, e o registro nunca fica preso */)return'';
+  const id=o.porId||uidAtual();if(!id||!D||soAutocadastro(o,id,D))return'';
+  const u=cadItem('usuarios',id,D),q=`${(u&amp;&amp;u.nome)||(o.porId&amp;&amp;o.por)||'a pessoa'} (ID ${id})`,pre=o.porId?'':'sem o ID de quem fez, e ';
+  /* autor desativado ou fora do cadastro: marcada (_ausente, guardada na fila). De volta ao cadastro, só vale quando essa pessoa entrar */
+  if(!u){if(o.porId)o._ausente=true;return o.porId?q+' não está mais no cadastro':''}if(u.ativo===false){if(o.porId)o._ausente=true;return pre+q+' foi desativada no cadastro'}
+  if(o._ausente){if(id!==uidAtual()||!vacSessaoValida())return q+' voltou ao cadastro, e a alteração espera essa pessoa entrar';delete o._ausente}
+  if(soSenhaPropria(o,id))return'';
+  if(!['lancar','fechar','importar','excluir','configurar'].some(a=>vacPodeComum(D,u,'portal',a)))return pre+q+' não grava na Administração';
+  const p=cadItem('perfis',u.perfil,D),a=admAssuntosOp(o).find(a=>this.nivelAssunto(p,a)!=='editar');return a?pre+q+' não edita o assunto '+((ADM_ASSUNTOS.find(x=>x.id===a)||{}).nome||a):''},
+ /* o que não pode gravar agora, com o motivo: Map alteração → [motivo, depende de outra]. Salvas juntas (_lote) ficam juntas, e a que mexe em item que só existe numa retida espera com ela.
+    Se essa criação foi descartada, a edição que dependia dela segue retida, com o motivo, e não trava a fila */
+ presas(lote,D){const R=new Map(),T=[...new Set([...lote,...this.fila,...this.retidas])],chave=o=>o.tipo+'|'+o.codigo,edita=o=>!o.item&amp;&amp;o.codigo!=null&amp;&amp;o.acao!=='descarte';for(const o of T){const m=this.negada(o,D);if(m)R.set(o,[m,false])}
+  if(D){const cria=new Set(T.filter(o=>o.item&amp;&amp;o.acao!=='descarte').map(chave));for(const o of T)if(o._dep&amp;&amp;!R.has(o)&amp;&amp;edita(o)&amp;&amp;!cadItem(o.tipo,o.codigo,D)&amp;&amp;!cria.has(chave(o)))R.set(o,['o item que ela altera não existe no cadastro',true])}
+  for(let n=-1;n!==R.size;){n=R.size;const L=new Set([...R.keys()].map(o=>o._lote).filter(Boolean)),C=new Set([...R.keys()].filter(o=>o.item&amp;&amp;!cadItem(o.tipo,o.codigo,D)).map(chave));
+   for(const o of T)if(!R.has(o)&amp;&amp;(o._lote&amp;&amp;L.has(o._lote)||edita(o)&amp;&amp;C.has(chave(o))))R.set(o,['depende de outra alteração que não pôde ser gravada',true])}
+  return new Map(lote.filter(o=>R.has(o)).map(o=>[o,R.get(o)]))},
+ /* tira da fila o que não pode gravar agora e devolve o que pode */
+ reter(lote,D){const R=this.presas(lote,D);if(!R.size)return lote;
+  const L=[...R.keys()],novas=L.filter(o=>!o._retida&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(o.id)));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
+  this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros.`,9000,true);
+  return lote.filter(o=>!R.has(o))},
+ /* autor desativado ou fora do cadastro: quem edita os assuntos da alteração pode descartar (nunca aplicar em nome dele) */
+ autorFora(o){const u=o.porId&amp;&amp;this.base?cadItem('usuarios',o.porId,this.base):null;return!!o.porId&amp;&amp;!!this.base&amp;&amp;(!u||u.ativo===false)},
+ podeDescartar(o){if(o.acao==='descarte'||!vacSessaoValida())return false;if(o.porId&amp;&amp;o.porId===uidAtual())return true;const p=usuarioAtual(this.D)&amp;&amp;perfilAtual(this.D);return this.autorFora(o)&amp;&amp;!!p&amp;&amp;admAssuntosOp(o).every(a=>this.nivelAssunto(p,a)==='editar')},
+ descartar(o){if(!o||!this.podeDescartar(o))return;const meu=o.porId===uidAtual(),det=opDetalhe(o),de=`${o.por||'?'} (ID ${o.porId})`,em=fmtDT(o.em);
+  if(!meu&amp;&amp;!admAssuntosOp(o).every(a=>this.podeEditarAssunto(a)))return;
+  if(!confirm(meu?`Descartar esta alteração? ${det}. Ela não foi gravada e não volta.`:`Descartar a alteração de ${de}, feita em ${em}?\n\n${det}\n\nMotivo de não ter gravado: ${o._retida||''}.\nEla não volta. O descarte fica na auditoria, no seu nome.`))return;
+  if(!this.retidas.includes(o)||!this.podeDescartar(o))return;const era=this.retidas;this.retidas=era.filter(x=>x!==o);
+  if(meu){const solta=this.soltar();this.persistFila();this.recompute();App.render();return solta?this.gravar():undefined}
+  /* sai da fila e entra a linha da auditoria na mesma guarda; sem o registro, não descarta */
+  const r=this.ops([{acao:'descarte',tipo:o.tipo,codigo:o.codigo??null,mudancas:o.mudancas?Object.fromEntries(Object.keys(o.mudancas).map(k=>[k,{}])):null,detalhe:det,motivo:`descartada alteração não gravada de ${de}, feita em ${em}: ${o._retida||''}`}]);
+  if(r===false){this.retidas=era;App.render();return}if(this.soltar()){this.persistFila();this.recompute();this.gravar()}return this.confirmar(r,'Alteração descartada. O descarte ficou na auditoria.')},
+ /* as retidas que já podem gravar, as dependentes também, voltam para a fila; a gravação confere de novo */
+ soltar(){const marca=()=>this.retidas.map(o=>o._ausente?1:0).join(''),era=marca();const R=this.presas(this.retidas,this.base),livres=this.retidas.filter(o=>!R.has(o));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
+  if(!livres.length){if(marca()!==era)this.persistFila();return false}this.fila=livres.concat(this.fila);this.retidas=this.retidas.filter(o=>R.has(o));if(this.status==='salvo')this.status='pendente';return true},
  salvarCopia(){const b=this.base;if(!b)return;Store.idb.set('cad',b);try{const{auditoria,seguranca,...rest}=b;localStorage.setItem('vac.cadastros',JSON.stringify({...rest,copiaEm:isoLocal()}))}catch(e){console.warn('vac.cadastros',e)}},
  /* CAD-FILA-PASTA (23/12/2026): cada alteração guarda a pasta de origem, como nos outros motores (vacVincularFila, FILA-INIT). A de outra pasta sai da tela, fica guardada
     neste navegador e volta com a pasta dela; a sem origem pergunta "Vincular e gravar?". _v é a fila do cadastro no formato que o kit usa */
@@ -9176,12 +9257,13 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  vincular(){return this._vp=(this._vp||Promise.resolve()).catch(()=>{}).then(async()=>{const v=this._v,dir=Store.dir;if(Store.mode!=='pasta'||!dir||!this.fq)return;
   const troca=v.dir!==dir;if(!troca&amp;&amp;this.fila.every(o=>o._pasta===v.origem))return;
   if(troca){v.origem='';v._recusouVincular=null;v._avisouOutrasFilas=false}v._pastaAbertura=v._pastaAbertura||dir;
+  if(troca&amp;&amp;this.retidas.length){this.fila=this.retidas.concat(this.fila);this.retidas=[]}   /* cada uma volta para a pasta dela; a gravação confere de novo */
   const antes=this.fila.map(o=>o.id).join();await vacVincularFila(v,dir);v.dir=dir;v.lastErr=v._semVinculo?VAC_SEM_VINCULO:'';
   if(this.fila.map(o=>o.id).join()!==antes){this.conflitos=null;if(Modal.owner==='conflito'){Modal.guard=null;Modal.close(true)}/* o conflito é da outra pasta: volta com ela */this.status=this.fila.length?'pendente':'salvo';this.recompute()}})},
  /* C1 · cada alteração do cadastro é um registro na fila durável do kit; esta aba só grava e apaga as dela (as de outra aba ficam) */
  persistFila(){if(Store.mode==='teste')return Promise.resolve();if(!this.fq)return Store.idb.set('cadFila',this.fila.map(o=>{const{_erro,...x}=o;return x}));
   /* CAD-FILA-RESERVA: fila que não coube no navegador vai para a reserva do kit, uma por alteração e com a aba dona; guardada de novo, a reserva desta aba sai */
-  const L=this.fila.concat(this._v.outrasFilas).map(o=>{const{_erro,...x}=o;return x});return this.fq.espelhar(L).then(ok=>this.fq.reservar(ok?[]:L))},
+  const L=this.fila.concat(this._v.outrasFilas,this.retidas).map(o=>{const{_erro,...x}=o;return x});return this.fq.espelhar(L).then(ok=>this.fq.reservar(ok?[]:L))},
  render(){if(App.tab==='cad'&amp;&amp;!emEdicao())App.render();else renderTop()},
  /* lê o arquivo da pasta; devolve true se mudou */
  async ler(){if(Store.mode==='teste'||this.gravando)return false;const vez=++this._vez;if(Store.mode!=='pasta'||!Store.dir){if(this.base&amp;&amp;this.fonte==='pasta')this.fonte='copia';return false}
@@ -9193,10 +9275,10 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
    if(this.fonte==='pasta'&amp;&amp;this._dirLido===Store.dir)return false;   /* já lido nesta pasta: segue com ele; a fila confere antes de gravar */
    const novo=!this.recusa;this.recusa='Não consegui ler o cadastro da pasta agora ('+(e.message||e.name||e)+'). Nada foi alterado. A página está tentando de novo sozinha.';this.fonte=this.base?'copia':'nenhum';this.mod=0;
    clearTimeout(this._rt);this._rt=setTimeout(async()=>{await this.ler();if(!this.recusa&amp;&amp;!$('.modal.on')&amp;&amp;!emEdicao())App.render()},[2000,4000,8000][this._rn++]||15000);return novo}
-  if(igual)return false
+  if(igual){if(this.soltar())this.recompute();return false}
   let d;try{/* leitura lenta que cruzou com a minha gravação ou com uma leitura mais nova: descarta; a próxima lê de novo */if(this.gravando||vez<this._vista)return false;this._vista=vez;d=JSON.parse(x)}catch(e){this.fonte='erro';this.err=CAD_FILE+' não é um JSON válido ('+e.message+'). Restaure um backup em Cadastros › Backups.';return true}
   const v=cadValida(d);if(v.length){this.fonte='erro';this.err=CAD_FILE+': '+v.join('; ');return true}
-  const mudou=!this.base||d.rev!==this.base.rev||d.revId!==this.base.revId||this.fonte!=='pasta';this.base=cadFix(d);this.mod=f.lastModified;this.fonte='pasta';this.err='';if((mudou||this._refaz||this._dirLido!==Store.dir)&amp;&amp;!this.formato)await this.perdidas(d);this._dirLido=Store.dir;this.salvarCopia();this.recompute();return mudou},
+  const mudou=!this.base||d.rev!==this.base.rev||d.revId!==this.base.revId||this.fonte!=='pasta';this.base=cadFix(d);this.mod=f.lastModified;this.fonte='pasta';this.err='';if((mudou||this._refaz||this._dirLido!==Store.dir)&amp;&amp;!this.formato)await this.perdidas(d);this._dirLido=Store.dir;this.salvarCopia();this.soltar();this.recompute();return mudou},
  motivoEdicao(){const ok=this.podeEditar(true);return ok?'':this._m},
  podeEditar(silent){let m='';const D=this.D;
   if(this.recusa&amp;&amp;Store.mode==='pasta')m=this.recusa;else if(!D)m='O cadastro ainda não existe.';else if(Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste')m='Conecte a pasta da rede para editar o cadastro.';
@@ -9224,21 +9306,22 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const E=this._esperando=this._esperando||new Set();ids.forEach(i=>E.add(i));   /* quem já espera o resultado não recebe também o aviso geral do conflito */
   try{await r;const falta=()=>this.fila.concat(this._v.outrasFilas).some(o=>ids.includes(o.id));
   while(falta()){if(!this.gravando){await sleep(80);if(!this.gravando)break}else await sleep(80)}
-  if(!falta()){const D=ids.filter(i=>this._descartadas&amp;&amp;this._descartadas.has(i)),g=ids.length-D.length;if(D.length){toast(ids.length===1?'Sua alteração foi descartada. Vale o que está na pasta.':(g?`${g} ${g>1?'alterações gravadas':'alteração gravada'}. `:'')+`Descartada${D.length>1?'s':''}: ${D.map(i=>this._descartadas.get(i)).join('; ')}. Vale o que está na pasta.`,8000);return'recusado'}if(msg){if(par)parAviso(par,msg);else toast(msg,ms)}return'gravado'}
+  const ret=this.retidas.find(o=>ids.includes(o.id));
+  if(!falta()&amp;&amp;!ret){const D=ids.filter(i=>this._descartadas&amp;&amp;this._descartadas.has(i)),g=ids.length-D.length;if(D.length){toast(ids.length===1?'Sua alteração foi descartada. Vale o que está na pasta.':(g?`${g} ${g>1?'alterações gravadas':'alteração gravada'}. `:'')+`Descartada${D.length>1?'s':''}: ${D.map(i=>this._descartadas.get(i)).join('; ')}. Vale o que está na pasta.`,8000);return'recusado'}if(msg){if(par)parAviso(par,msg);else toast(msg,ms)}return'gravado'}
   /* a janela do conflito decide; depois dela, conflitosAbrir chama confirmar de novo com estes dados e avisa o resultado por depois(estado) */
   if(this.status==='conflito'){(this._aposConf=this._aposConf||[]).push({ids,msg,ms,depois});return'conflito'}
-  const outra=this._v.outrasFilas.some(o=>ids.includes(o.id)),g=outra?'Alteração não gravada: ela é da pasta de antes. Continua guardada neste navegador e será gravada quando essa pasta for conectada de novo.':'Alteração guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder.';
+  const outra=this._v.outrasFilas.some(o=>ids.includes(o.id)),g=ret?`Alteração não gravada: ${ret._retida}. Continua guardada neste navegador e entra se a permissão voltar.`:outra?'Alteração não gravada: ela é da pasta de antes. Continua guardada neste navegador e será gravada quando essa pasta for conectada de novo.':'Alteração guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder.';
   if(par){const x=$('#'+par+'Msg');if(x){x.className='par-msg note e';x.textContent=g}}
-  if(outra||!this.falhou)toast(g,8000,true);return'fila'}finally{ids.forEach(i=>E.delete(i))}},
+  if(ret||outra||!this.falhou)toast(g,8000,true);return'fila'}finally{ids.forEach(i=>E.delete(i))}},
  ops(list){
   /* ABRE-OUTROS: base da pasta ainda não lida: nada entra, nem importação nem restauração. Entrar e criar a própria conta seguem na fila (contrato 4) */
   if(Store.mode!=='teste'&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')&amp;&amp;(vacEspera.ativo()||Store.mode!=='pasta'||Store.troca)&amp;&amp;vacEspera.avisa())return false;
   /* ADM-CENTRAL (bloco 1): o assunto de cada operação decide, em um só lugar, quem grava; login e autocadastro são a transação restrita de conta própria */
   if(this.formato){this._m=this.formato;toast(this.formato,6000,true);return false}
   if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
-  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>o.origem==='login'||o.origem==='autocadastro'||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
+  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>soSenhaPropria(o,uidAtual())||soAutocadastro(o,uidAtual(),this.D)||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
-  const em=isoLocal(),por=user(),v=this._v,marca=o=>{if(Store.mode==='pasta'&amp;&amp;v.origem&amp;&amp;v.dir===Store.dir)o._pasta=v.origem;else if(!v.dir){v._pastaAbertura=v._pastaAbertura||Store.dir;o._abertura=vacAbertura}/* feita no meio de uma troca de pasta: sem marca, pergunta */};for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;marca(o);this.fila.push(o)}this._ids=list.map(o=>o.id);
+  const em=isoLocal(),por=user(),v=this._v,marca=o=>{if(Store.mode==='pasta'&amp;&amp;v.origem&amp;&amp;v.dir===Store.dir)o._pasta=v.origem;else if(!v.dir){v._pastaAbertura=v._pastaAbertura||Store.dir;o._abertura=vacAbertura}/* feita no meio de uma troca de pasta: sem marca, pergunta */};const porId=uidAtual();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;if(porId)o.porId=porId;if(list.length>1)o._lote=list[0].id;marca(o);this.fila.push(o)}this._ids=list.map(o=>o.id);
   if(list.some(o=>o.acao==='carga')&amp;&amp;this.recriaValida()){const d=this._recria.op;this._recria.op=null;if(d){d.id=uid('op');d.qid=d.id;marca(d);this.fila.push(d)}}this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
   /* o formulário salvo deixa de estar em edição e é redesenhado já com o valor novo (a próxima gravação dele parte daqui); o que está pela metade em outro cartão continua */
   const c=salvoEm.c;salvoEm.c=null;if(App.tab==='cad'&amp;&amp;c&amp;&amp;c.isConnected&amp;&amp;!campoEmUso()){c.querySelectorAll('input,select,textarea').forEach(e=>{e._dig=false});if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado(c);App.refaz()}else this.render();return this.gravar()},
@@ -9271,15 +9354,22 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const dir=Store.dir,mudou=()=>Store.dir!==dir;
   const lerCad=async()=>{if(!(await (await dir.getFileHandle(CAD_FILE)).getFile()).size)throw vacBaseVazia(CAD_FILE)};
   try{await this.vincular();if(this._v._semVinculo){this.denovo=false;/* espera o sim da pessoa: não tenta de novo sozinha */this.status='pendente';return}
-   for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;if(mudou())break;const lote=this.fila.slice();
+   for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;if(mudou())break;
+    /* CAD-SUMIU-RECRIA (25/12/2026): a recriação grava primeiro, sozinha (com a linha do desbloqueio); as edições que esperavam entram na volta seguinte, sobre o cadastro já recriado */
+    const rec=this.fila.find(o=>o.acao==='carga'&amp;&amp;o.origem!=='bootstrap'),todas=rec?[rec,...this.fila.filter(o=>o.acao==='desbloqueio')]:this.fila.slice();let lote=todas;
     /* 1. versão atual da pasta */
     let txt=null,remoto=null,fC=null;   /* fC: o arquivo lido (data e tamanho), para a conferência de vacEscreverSeIgual */
     try{txt=await vacLerFirme(async()=>{fC=await (await dir.getFileHandle(CAD_FILE)).getFile();return fC.text()});if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
     catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e;if(await vacBaseVoltou(lerCad,4))continue}   /* BASE-OK-CRIA: sumiu ou 0 bytes só por um instante não é cadastro ausente: lê de novo antes de decidir */
     if(remoto)await this.perdidas(remoto);
+    /* sem o arquivo e sem recriação: não é conflito. A alteração espera o arquivo voltar ou alguém recriar */
+    else if(this.base&amp;&amp;!lote.some(o=>o.acao==='carga')){this.denovo=false;this.status='pendente';this.mod=0;if(this.fonte!=='sumiu'){this.fonte='sumiu';this.falhou=true;toast('O arquivo do cadastro não está na pasta. A alteração ficou guardada neste navegador e entra quando o arquivo voltar ou for recriado.',9000,true)}return}
     /* gravada antes, mas a conferência falhou (pasta caiu): sai da fila sem gravar de novo */
     const ja=remoto?new Set(this.provadas(lote,remoto).map(o=>o.id)):new Set();
     if(ja.size){await this.lembrar(lote.filter(o=>ja.has(o.id)));this._vista=++this._vez;this.fila=this.fila.filter(o=>!ja.has(o.id));this.arquivarCortadas();this.base=cadFix(remoto);this.fonte='pasta';this.err='';await this.persistFila();this.salvarCopia();this.recompute();continue}
+    /* CAD-FILA-PERM: a permissão é a de quem fez, no cadastro relido agora (na recriação, no último lido) */
+    lote=this.reter(lote,remoto||this.base);
+    if(lote.length<todas.length){if(remoto){this.base=cadFix(remoto);this.fonte='pasta';this.err='';this.salvarCopia()}await this.persistFila();this.recompute();if(!lote.length)continue}
     if(remoto&amp;&amp;this.base&amp;&amp;(remoto.rev!==this.base.rev||remoto.revId!==this.base.revId))reapl=true;
     /* 2. reaplicar a fila sobre ela */
     let novo=remoto?cadFix(clone(remoto)):null;const aud=[],conf=[];
@@ -9309,7 +9399,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     if(chk.revId!==novo.revId&amp;&amp;this.provadas(lote,chk).length!==lote.length){reapl=true;continue}
     this.arquivarCortadas();await this.lembrar(lote);this._vista=++this._vez;
     const ids=new Set(lote.map(o=>o.id));this.fila=this.fila.filter(o=>!ids.has(o.id));
-    this.base=cadFix(chk);this.mod=f2.lastModified;this.fonte='pasta';this.err='';await this.persistFila();this.salvarCopia();this.recompute()}
+    this.base=cadFix(chk);this.mod=f2.lastModified;this.fonte='pasta';this.err='';this.soltar();await this.persistFila();this.salvarCopia();this.recompute()}
    this.status=this.fila.length?'pendente':'salvo';
    if(reapl&amp;&amp;this.status==='salvo')toast('O cadastro tinha sido alterado por outra pessoa; suas alterações foram reaplicadas sobre a versão mais nova.',6000)}
   catch(e){console.error(e);this.err='';this.status='pendente';this.falhou=true;
@@ -9447,11 +9537,13 @@ function cadBarra(){const D=Cad.D,b=Cad.base,lk=Lock.ok();const dm=x=>{const s=f
  if(Cad.fonte==='erro')notes+=`<div class="note e"><b>Cadastro com problema:</b> ${esc(Cad.err)}</div>`;
  if(Cad.fonte==='sumiu')notes+=`<div class="note e">O arquivo <span class="mono">${CAD_FILE}</span> não está na pasta. Mostrando a cópia deste navegador (rev ${b?b.rev:'?'}). ${Cad.podeRecriar()?'Restaure um backup em Backups ou recrie o arquivo a partir da cópia.':esc(cadNaoLibera(true)||'Desbloqueie a edição com a senha para recriar o arquivo ou restaurar um backup.')} ${Cad.podeRecriar()?'<button class="b sm" id="cadRecriar">Recriar a partir da cópia local</button>':''}</div>`;
  if(Cad.fonte==='copia'&amp;&amp;Store.mode!=='pasta')notes+=`<div class="note w">Sem a pasta da rede: mostrando a cópia guardada neste navegador.${Store.motivo?` Motivo: ${esc(Store.motivo)}.`:''} Conecte a pasta para ver a versão atual e editar. <button class="b sm p" onclick="Store.pick().then(ok=>ok&amp;&amp;App.onConnect())">Conectar agora</button></div>`;
+ if(Cad.retidas.length)notes+=`<div class="note w" id="cadRetidas"><b>Alterações guardadas neste navegador, sem gravar</b><ul style="margin:6px 0">${Cad.retidas.map(o=>`<li>${esc(opTxt(o))} <span class="small muted">· feita por ${esc(o.por||'?')} em ${fmtDT(o.em)}</span><br><span class="small">Motivo: ${esc(o._retida||'')}.</span>${Cad.podeDescartar(o)?(o.porId!==uidAtual()&amp;&amp;Cad.motivoEdicao()?`<br><span class="small">Para descartar: ${esc(Cad.motivoEdicao())}</span>`:'')+` <button class="b sm" data-retida="${esc(o.id)}"${o.porId!==uidAtual()&amp;&amp;Cad.motivoEdicao()?' disabled':''} aria-label="${o.porId===uidAtual()?'Descartar a minha':'Descartar'}: ${esc(opTxt(o))}">${o.porId===uidAtual()?'Descartar a minha':'Descartar'}</button>`:''}</li>`).join('')}</ul><span class="small">Cada uma vale com a permissão de quem fez. Se a permissão voltar, ela grava sozinha. Se a pessoa foi desativada ou saiu do cadastro, só grava quando ela voltar e entrar; até lá, quem edita o assunto pode descartar.</span></div>`;
  if(Cad.formato)notes+=`<div class="note e" id="cadFormato"><b>${esc(Cad.formato)}</b> O cadastro fica só para consulta.</div>`;
  if(lk&amp;&amp;D&amp;&amp;D.seguranca&amp;&amp;D.seguranca.trocar)notes+='<div class="note w"><b>Troque a senha inicial</b> em <a href="#cadastros/seguranca">Segurança</a>. Até lá a edição fica travada.</div>';
  return`<div class="cadbar">${selo} ${st}<span class="sp"></span>${lock}</div>${notes}`}
 function wireCadBarra(){const on=(id,f)=>{const x=$('#'+id);if(x)x.onclick=f};
  on('cadUnlock',()=>cadDesbloquear(()=>App.render()));on('cadLock',()=>{Lock.off();App.render();if(Ficha.aberta()){Ficha.edit=false;Ficha.draw()}toast('Edição bloqueada.')});
+ $$('#cadRetidas [data-retida]').forEach(b=>b.onclick=()=>Cad.descartar(Cad.retidas.find(x=>x.id===b.dataset.retida)));
  on('cadGravar',()=>Cad.gravar());on('cadConf',()=>Cad.conflitosAbrir());
  on('cadRecriar',()=>{if(!Cad.podeRecriar())return;if(confirm(`Recriar ${CAD_FILE} na pasta a partir da cópia deste navegador (rev ${Cad.base.rev})?`))Cad.recriar(clone(Cad.base),'arquivo recriado a partir da cópia local')})}
 function viewCad(m){const D=Cad.D,sec=Cad.ui.sec||'inicio';
@@ -10789,7 +10881,7 @@ function cadDesbloquear(next){const D=Cad.D;if(!D)return toast('O cadastro ainda
   const s=Cad.D.seguranca,h=await sha256hex(s.salt+v.pwS);if(h!==s.senhaHash){err('Senha incorreta.');$('#pwS').select();return}
   const n=cadNaoLibera(true);if(n)return err(n);   /* mudou com a janela aberta */
   const ed=(s.editores||[]).map(norm),fora=ed.length>0&amp;&amp;!ed.includes(norm(user())),o={acao:'desbloqueio',tipo:'seguranca',codigo:null,motivo:fora?'desbloqueio por pessoa fora da lista de editores':'desbloqueio com senha'};
-  if(Store.mode==='pasta'&amp;&amp;Cad.fonte==='sumiu'){Cad._recria={h,uid:uidAtual(),t:Date.now(),op:{...o,em:isoLocal(),por:user()}};Modal.close(true);App.render();return toast('Senha conferida pela cópia local. Agora só dá para recriar ou restaurar o cadastro; o resto da edição volta quando o arquivo voltar.',9000)}
+  if(Store.mode==='pasta'&amp;&amp;Cad.fonte==='sumiu'){Cad._recria={h,uid:uidAtual(),t:Date.now(),op:{...o,em:isoLocal(),por:user(),porId:uidAtual()}};Modal.close(true);App.render();return toast('Senha conferida pela cópia local. Agora só dá para recriar ou restaurar o cadastro; o resto da edição volta quando o arquivo voltar.',9000)}
   const r=Cad.op(o);
   if(r===false)return err('A edição continua bloqueada: o desbloqueio não pôde ser registrado. '+(Cad._m||'Tente de novo em instantes.'));   /* sem registro, não libera */
   Lock.on(h);Modal.close(true);toast('Edição liberada em todas as abas deste navegador.');if(fora)toast(`Atenção: ${user()} não está na lista de editores do cadastro. O desbloqueio fica registrado na auditoria.`,8000,true);
@@ -18695,7 +18787,7 @@ function desenhaAgora() {
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null;
-  const semFk = !fk &amp;&amp; ae &amp;&amp; ae !== document.body &amp;&amp; $('#main') &amp;&amp; $('#main').contains(ae) ? idCampo(ae) : null;   /* PROD-REDESENHO-OUTROS: campo sem data-fk (minutos, segurança e qualidade, ordem, lote) não perde o foco */ const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae &amp;&amp; ae.selectionStart != null ? selDe(ae) : null);
+  const semFk = !fk &amp;&amp; ae &amp;&amp; ae !== document.body &amp;&amp; $('#main') &amp;&amp; $('#main').contains(ae) ? idCampo(ae) || { acha: vacPagina.achaFoco(ae, $('#main')) } : null;   /* PROD-REDESENHO-OUTROS: campo sem data-fk (minutos, segurança e qualidade, ordem, lote) não perde o foco */ const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae &amp;&amp; ae.selectionStart != null ? selDe(ae) : null);
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -18713,7 +18805,7 @@ function desenhaAgora() {
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk || (semFk &amp;&amp; chaveRasc === chaveTela ? '\u0000' : null); App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
-  if (want) { const el = want === '\u0000' ? main.querySelectorAll(semFk.sel)[semFk.k] : document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; (want === fk || want === '\u0000') &amp;&amp; el.selectionStart != null) {
+  if (want) { const el = want === '\u0000' ? semFk.acha ? semFk.acha() : main.querySelectorAll(semFk.sel)[semFk.k] : document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; (want === fk || want === '\u0000') &amp;&amp; el.selectionStart != null) {
       /* P0 (juiz, 22/12/2026) · campo de NÚMERO (hora, total, scrap): valor marcado inteiro (Tab), campo vazio com o foco ou valor trocado
          por baixo do cursor (outra estação) volta marcado inteiro, e o que se digita o substitui. Antes a seleção voltava pelos índices antigos
          (só o "1" de "180") e digitar 2 dava "280", 2 no campo vazio que a outra estação preencheu dava "218" e os dígitos se misturavam.
@@ -43834,9 +43926,8 @@ const apChave=()=>JSON.stringify([App.osSel,vacPessoa.eu().id||'',user()||'']);
    soBotao: no render() comum, campo fica de fora (quem redesenha a partir do campo cuida dele; campo com foco segura a virada do dia, ver ocupado) */
 const focoNoQuadro=()=>{if(document.hasFocus())return true;try{return!!frameElement&amp;&amp;parent.document.activeElement===frameElement}catch(e){return false}};
 function guardaFoco(soBotao){const a=document.activeElement,r=a&amp;&amp;a.closest('#main,#nav');if(!r||!focoNoQuadro()||(soBotao&amp;&amp;a.matches('input:not([type=checkbox],[type=radio],[type=button]),select,textarea')))return()=>{};
- const de=a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})();if(!de)return()=>{};
- const i=[...r.querySelectorAll(de)].indexOf(a);let cur=null;try{if(typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
- return()=>{const L=r.querySelectorAll(de),n=L[i]||L[0],b=document.activeElement;if(!n||(b&amp;&amp;b!==document.body&amp;&amp;b!==n)||!focoNoQuadro())return;
+ const acha=vacPagina.achaFoco(a,r);let cur=null;try{if(typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
+ return()=>{const n=acha(),b=document.activeElement;if(!n||(b&amp;&amp;b!==document.body&amp;&amp;b!==n)||!focoNoQuadro())return;
   if(b!==n)n.focus({preventScroll:true});if(cur&amp;&amp;n!==a)try{n.setSelectionRange(...cur)}catch(e){}}}
 function renderGuardando(){const m=$('#main'),voltaFoco=guardaFoco(),sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
  const rol=[];for(const e of m.querySelectorAll('*'))if(e.scrollTop||e.scrollLeft){const s=sel(e);rol.push([s,[...m.querySelectorAll(s)].indexOf(e),e.scrollTop,e.scrollLeft])}
@@ -76874,70 +76965,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.0",
-      "sha256": "cfe62a99acf00d985aa8622a4a524c4a7f9c8dc362a16e717c71e07bf66828d8",
-      "bytes": 3005053
+      "sha256": "cba63082f4271757c748a200910321353ae2fbc60156012762e6163df38bfdff",
+      "bytes": 3009726
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "d3d73a2de1471c12d539dd51f58830db7bec690e98d123106e2f9b0ebee91a1a",
-      "bytes": 1327130
+      "sha256": "849a2e55761406bdf8bec97724a0bd7d1ea9ddd8cdd8321396360da91b878143",
+      "bytes": 1331727
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.0",
-      "sha256": "b309ea26ae53c1ec78718709364f01a95e029c0510ca08546b31b5584e88761e",
-      "bytes": 1934146
+      "sha256": "4a99761d4d35788b15f79dd9c85cb1f615f4e92d0255ffd636a54a4fd51c2fbd",
+      "bytes": 1938743
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "f9dd11726da6fabfb95660cfd81026268ad47a37cb09d4a651800bd9a0b30006",
-      "bytes": 1144619
+      "sha256": "5ef1eff439b5fb384846577eb981bea3da94cde63dcb4c2864b141fd12ca6da5",
+      "bytes": 1149216
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.1",
-      "sha256": "1a7fa381ee8d4337370bcac7c5d370e46ab5d44c4a9d070799ef2caa7113ad3f",
-      "bytes": 1063229
+      "sha256": "1e9ee03960291ea75c1c3a2d31359cef992f2e782d15d995698d93eb4dfb1175",
+      "bytes": 1067558
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "d4f13d55f9c630d71fa95196871f5e836b4610ab2f72ee9fae076af630ce7acf",
-      "bytes": 1006654
+      "sha256": "9b7004efce0150405b9973a9ec913b1532d29e08fd5216884b15f37de51e32ee",
+      "bytes": 1011251
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.3",
-      "sha256": "a7ff270dff3240a4092c4ef04d6e73d583cd83f5f8984c217692a589127700fd",
-      "bytes": 1876441
+      "sha256": "e26fc6c40b7ceecd54cb54a3c31b9fcbe3b7d5e91f76312b6bb075ec33dead7e",
+      "bytes": 1881038
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "d6f3cca28b31771319369e38702788ede6f1d347206d56d23bb3b527d02b3ded",
-      "bytes": 841646
+      "sha256": "0e02e60b6176e07507403f3248fa03d60a0d67b7cd585f367d7a529fb6f78433",
+      "bytes": 846243
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "3dcd784aa7cee6e2ed9f2b9a5f37c20f92c796d8ca4ec7c86f6757575d8c165a",
-      "bytes": 1955719
+      "sha256": "a261005d1b317af8394422f95e0b740868c69b954f3c29a128a9a905f123d891",
+      "bytes": 1970953
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d3e20a381ea09ddf0b67ccf03c9d7d06ec8c550c0168b722b296074fe6d796cc",
+  "enginesSha256": "b2c12b12820e51598c4ceaad0fac33658a69eaa614355bffdeec4a17a089eb07",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -77822,7 +77913,7 @@ function App() {
      (na casca ou no módulo), a aba padrão que ela está usando fica fixa naquela página: a chegada da sessão (visão V1 → completa) não a troca
      sozinha nem perde o que foi digitado. Aba escolhida na rota continua valendo; troca de pasta ou de sessão limpa. Teste linha-sessao-guardada */
   const abaFixa = useRef({}), abaVista = useRef(null), padraoAba = (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "", fixaAba = current &amp;&amp; abaFixa.current[current.id];
-  const currentTab = embedded ? shellTab[2] : route.tab || (fixaAba &amp;&amp; currentTabs.some((t) => t.id === fixaAba) ? fixaAba : padraoAba);
+  const abaSemRota = fixaAba &amp;&amp; currentTabs.some((t) => t.id === fixaAba) ? fixaAba : padraoAba, currentTab = embedded ? shellTab[2] : route.tab || abaSemRota;
   abaVista.current = current &amp;&amp; !embedded &amp;&amp; !route.tab &amp;&amp; currentTab ? { id: current.id, tab: currentTab } : null;
   /* 1.8.14 · a página trocou de aba por conta própria (ex.: Produção: um link abre Semanal dentro de Resultados): o destaque da aba acompanha.
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
@@ -77852,8 +77943,10 @@ function App() {
     try { history.replaceState(estadoHist(), "", alvo); abaEscrita.current = alvo; } catch (e) { } }, [abaSeguida]);
   /* Entrega 4 · o endereço desta página (com a aba que o módulo abriu sozinho, como no NAV-04 acima): a entrada de volta de uma sobreposição
      fica com ele (o acompanhamento da aba pode ter caído na entrada da sobreposição) */
-  /* CASCA-ROTA-MESMA (24/12/2026): link para a aba da rota depois de o módulo ter saído dela por dentro: a rota não muda, então o módulo é levado aqui (como no clique da aba) */
-  const rotaMesma = useRef(null); rotaMesma.current = (r) => { if (!abaSeguida || !current || embedded || r.page !== route.page || r.tab !== route.tab || r.hash !== route.hash) return; try { routeEngine(current.id, currentTab, r.hash, { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } };
+  /* CASCA-ROTA-MESMA (24/12/2026): link para a aba da rota depois de o módulo ter saído dela por dentro: a rota não muda, então o módulo é levado aqui (como no clique da aba).
+     25/12/2026: a aba em que ele está é perguntada a ele agora (a informada chega com atraso); vale para link, Voltar e navegação da plataforma. Se já está na aba pedida, nada acontece (redesenhar tiraria a edição da planta e o contorno) */
+  const rotaMesma = useRef(null); rotaMesma.current = (r) => { if (!current || r.page !== route.page || r.hash !== route.hash || (embedded ? r.tab !== route.tab : (r.tab || abaSemRota) !== currentTab)) return;
+    if (!abaSeguida &amp;&amp; rumo.current.posta[current.id] !== currentTab || abaAgora(current.id, abaSeguida || currentTab) === currentTab) return; try { routeEngine(current.id, currentTab, r.hash, { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } };
   const enderecoPagina = useRef(null); enderecoPagina.current = !current || embedded || route.page !== current.id ? null : enderecoDe(abaSeguida ? { page: route.page, tab: abaSeguida, hash: "" } : route);
   /* Entrega 4 · sobreposição: o quadro já existente de um módulo (a Linha 360° no Mapa da ficha do Equipamentos) fica fixo por cima do
      módulo ativo, que fica inerte. Estado só da casca (fora da URL: o módulo de baixo não é reposicionado). Uma entrada no histórico,
@@ -77875,6 +77968,7 @@ function App() {
     if (naSobre) history.replaceState({ vacK: novaChave() }, "", target);   /* a entrada da sobreposição vira a da página nova: Voltar volta ao módulo de baixo */
     else history.pushState({ vacK: novaChave() }, "", target);
     chaveAtual = estadoHist().vacK;
+    rotaMesma.current?.({ page, tab, hash });
     setRoute({ page, tab, hash });
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
@@ -77953,7 +78047,7 @@ function App() {
       }, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
-  }, navigate: (id, tab, hash) => navigate(id, tab, hash), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
+  }, navigate: (id, tab, hash) => navigate(id, tab, hash), rotaAtual: () => rotaMesma.current(routeFromHash()), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
     if (!demo &amp;&amp; await queuePending(session) || hasPending()) {
       setMessage("Existem altera\xE7\xF5es pendentes. Resolva a grava\xE7\xE3o antes de trocar de ambiente.");
       return;
@@ -78060,7 +78154,7 @@ function App() {
         return;
       }
       if (e &amp;&amp; e.type === "hashchange" &amp;&amp; ig &amp;&amp; location.hash === ig) return;
-      const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); if (e &amp;&amp; e.type === "hashchange") rotaMesma.current(r); setRoute(r); };
+      const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); if (e) rotaMesma.current(r); setRoute(r); };
     if (trocou()) fn();   // link antigo aberto direto (Portal, oee?tab=equip): o endereço passa a ser o novo
     /* NAV-02 · posição por entrada do histórico; o F5 volta à posição gravada na saída */
     try { history.scrollRestoration = "manual"; } catch (e) { }
@@ -78799,7 +78893,7 @@ function App() {
         current &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsxs("div", { className: "module-toolbar", children: [
             /* NAV-07 (consultoria QA r3): até o módulo informar as abas, a faixa delas já ocupa o seu lugar (o quadro não desce quando elas chegam) */ !embedded &amp;&amp; !statuses[current.id]?.ready &amp;&amp; !statuses[current.id]?.error &amp;&amp; jsx("div", { className: "module-tabs-wrap module-tabs-esqueleto", "aria-hidden": "true" }),
-            /* @__PURE__ */ !embedded &amp;&amp; currentTabs.length > 1 &amp;&amp; jsx(ModuleTabs, { tabs: currentTabs, active: abaSeguida || currentTab, onSelect: (id) => { navigate(current.id, id); if (id === currentTab &amp;&amp; (abaSeguida || current.id !== "portal" &amp;&amp; rumo.current.posta[current.id] === id &amp;&amp; abaAgora(current.id, id) !== id)) { try { routeEngine(current.id, id, "", { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } } } }),   /* NAV-04: depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (antes não fazia nada) */
+            /* @__PURE__ */ !embedded &amp;&amp; currentTabs.length > 1 &amp;&amp; jsx(ModuleTabs, { tabs: currentTabs, active: abaSeguida || currentTab, onSelect: (id) => navigate(current.id, id) }),   /* NAV-04: depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (rotaMesma, no navigate) */
             /* @__PURE__ */ jsxs("div", { className: "engine-commands", children: [
               /* 1.8.13 · sem o botão "Imprimir módulo": a impressão certa fica em Relatórios (pedido do responsável)
                  LANC-03 (item 0) · barra de ações: Voltar e Lançar meu turno à esquerda; Sincronizar, Backup e Modo TV à direita; ícone e altura iguais.
@@ -80258,7 +80352,8 @@ function navigateHref(href, origin) {
       return;
     }
     if (u.hash.startsWith("#/")) {
-      location.hash = u.hash;
+      if (location.hash === u.hash) callbacks.rotaAtual?.();   /* CASCA-ROTA-MESMA: o endereço já é este e não gera evento */
+      else location.hash = u.hash;
       return;
     }
     if (file === "Demonstracao.html") {
@@ -81176,6 +81271,29 @@ async function lerDaPasta(folder, arquivo) {
   }
   return JSON.parse(await (await (await dir.getFileHandle(arquivo)).getFile()).text());
 }
+/* RESGATE-JA-GRAVADA (25/12/2026) · a pendência da Produção já entrou nesta base? O mesmo critério dela (naBase, em motor/oee): todos os IDs de auditoria na base, nenhuma restauração ou
+   importação da base depois deles e cada registro igual ao guardado. Só com certeza; qualquer dúvida, continua na lista */
+function pendenciaNaBase(pend, base) {
+  const aud = pend.db.auditLog || [], porId = new Map(aud.map((a) => [a.id, a])), ids = pend.ids ? pend.ids : aud.filter((a) => a.dbVersion > (+pend.baseVersion || 0)).map((a) => a.id);
+  const log = base?.auditLog || [], pos = new Map(log.map((a, i) => [a.id, i])), novas = aud.filter((a) => a.dbVersion > (+pend.baseVersion || 0));
+  if (!ids.length || base.baseId !== pend.baseId || ![...ids, ...novas.map((a) => a.id)].every((id) => id &amp;&amp; pos.has(id))) return false;
+  const ult = Math.max(...ids.map((id) => pos.get(id)));
+  if (log.some((a, i) => i > ult &amp;&amp; (a.action === "restaura\xE7\xE3o de backup" || a.action === "importa\xE7\xE3o" &amp;&amp; a.entity === "base"))) return false;
+  const acha = (db, a) => {
+    for (const d of db.productionDays || []) {
+      const L = { dia: [d], turno: d.shifts, intervalo: (d.shifts || []).flatMap((s) => s.intervals || []), parada: d.events, abono: d.events }[a.entity], x = (L || []).find((r) => r.id === a.entityId);
+      if (x) return JSON.stringify(x, (k, v) => k[0] === "_" ? void 0 : v);
+    }
+    return "";
+  };
+  return ids.every((id) => {
+    const a = porId.get(id);
+    if (!a) return false;
+    if (!["dia", "turno", "intervalo", "parada", "abono"].includes(a.entity)) return true;
+    const x = acha(pend.db, a);
+    return !!x &amp;&amp; x === acha(base, a);
+  });
+}
 /* itens guardados: { id, pagina, modulo, extra, quantidade, em, por[], origem: true | false | null, marcas[] (o que "Já conferi" cobre), ops[], copia } */
 async function listarProvisorias(folder) {
   const itens = [], grupos = /* @__PURE__ */ new Map(), nomes = (L) => [...new Set(L.filter((u) => u &amp;&amp; u !== "Sem nome"))];
@@ -81211,13 +81329,15 @@ async function listarProvisorias(folder) {
   /* PROD-PEND-PASTA (3.2.231): a Produção guarda cada pendência numa chave própria ('pend:' + id); a 'pending' antiga ainda é lida */
   const pendsOee = [await lerChave("oee-vacutainer-app", "kv", "pending"), ...(await comBanco("oee-vacutainer-app", "kv", (s) => s.getAll(IDBKeyRange.bound("pend:", "pend:\uffff"))) || [])].filter((p) => p &amp;&amp; p.db);
   for (const [ip, pend] of pendsOee.entries()) {
-    let origem = null, naBase = /* @__PURE__ */ new Set();
+    let origem = null, naBase = /* @__PURE__ */ new Set(), entrou = false;
     try {
       const base = await lerDaPasta(folder, "oee-vacutainer-base.json");
       origem = base.baseId === pend.baseId;
       naBase = new Set((base.auditLog || []).map((a) => a.id));
+      entrou = pendenciaNaBase(pend, base);
     } catch {
     }
+    if (entrou) continue;
     /* o dia, o turno e o intervalo de cada linha, para a lista dizer onde foi */
     const onde = {};
     for (const d of pend.db.productionDays || []) {

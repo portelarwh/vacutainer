@@ -1,5 +1,6 @@
 // CAD-FILA-PASTA: a alteração pendente do cadastro guarda a pasta de origem. Ligar o módulo a outra pasta não a grava lá nem a mostra; ela volta com a pasta dela.
 // Alteração sem origem (guardada por versão anterior) pergunta "Vincular e gravar?"; Cancelar não grava nada, com a faixa que diz a saída. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs'), falhas = [];
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 900)); } };
 (async () => {
