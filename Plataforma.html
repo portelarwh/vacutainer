@@ -73344,7 +73344,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const T=[...G.values()].flatMap(P=>[...P.values()]).filter(p=>p.id),nomes=T.map(p=>[p.id,p.n]);for(const p of T)if(nomes.some(([i,n])=>i!==p.id&amp;&amp;PERF.sa(n)===PERF.sa(p.n)))p.n+=' · ID '+p.id;
    const fim=g=>/^(Sem turno no|Fora do) /.test(g)?1:0;return{curso,em:Object.keys(em).sort().map(ddmm),grupos:[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}}};
  window.VAC_AVISO=AVISO;
- /* avisos com o app fechado (24/12/2026) · a inscrição deste aparelho. linha.av.push = {id,porId,pub,u,ep} diz o que o receptor tem; a chave da consulta fica só no IndexedDB, para o
+ /* avisos com o app fechado (24/12/2026) · a inscrição deste aparelho. linha.av.push = {id,porId,pub,u,ep} diz o que o receptor tem; pede = pedido de inscrição sem o número ainda (AVISO-RESPOSTA): vai de novo em conferir(), até tê-lo; a chave da consulta fica só no IndexedDB, para o
     service worker. O aparelho é um código sorteado e longo, só dos avisos (linha.av.aparelho), nunca o do backup. Uma pessoa por aparelho: trocou a pessoa, a inscrição passa para ela
     ou sai; enquanto não passa, o service worker compara linha.eu com o dono e não diz nada do outro */
  const AVP={K:'linha.av.push',P:AVISO.regras()?contratoPush(AVISO.regras()):null,fila:Promise.resolve(),
@@ -73362,7 +73362,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    return{site:!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;window.isSecureContext,ios:PWA.ios(),tela:navigator.standalone===true||(()=>{try{return matchMedia('(display-mode: standalone)').matches}catch(e){return false}})(),suporta:'serviceWorker'in navigator&amp;&amp;'PushManager'in window&amp;&amp;'Notification'in window,
     drive:bkAtivo(),eu:(PERF.eu()||{}).id||'',mods:this.mods(),permissao:'Notification'in window?Notification.permission:'',v:sabe?+s.v||1:null,pub:sabe?s.pub||'':''}},
   motivo(){return this.P?this.P.motivo(this.estado()):{cod:'site',txt:''}},
-  podeOferecer(){return!this.est().id&amp;&amp;!this.est().saiu&amp;&amp;!!this.P&amp;&amp;!this.motivo().cod},
+  podeOferecer(){return!this.est().id&amp;&amp;!this.est().pede&amp;&amp;!this.est().saiu&amp;&amp;!!this.P&amp;&amp;!this.motivo().cod},
   async post(acao,av,porId){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
    try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao,aparelho:this.aparelho(),porId:String(porId||''),enviadoEm:new Date().toISOString(),av}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
     return j&amp;&amp;typeof j==='object'&amp;&amp;(j.ok===true||typeof j.erro==='string')?j:{ok:false,erro:'resposta',tentar:true}}catch(e){return{ok:false,erro:'rede',tentar:true}}finally{clearTimeout(t)}},
@@ -73377,7 +73377,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   async tira(){try{const s=await(await this.reg()).pushManager.getSubscription();return!s||await s.unsubscribe()}catch(e){return false}},
   /* inscreve quem usa o celular agora; o receptor troca a inscrição anterior deste aparelho. nova = chave trocada: o endereço antigo não serve */
   async inscreve(eu,pub){const pm=(await this.reg()).pushManager,e=this.est();let s=await pm.getSubscription();if(s&amp;&amp;(e.pub!==pub||e.perdida)){await s.unsubscribe();s=null}
-   if(!s)s=await pm.subscribe({userVisibleOnly:true,applicationServerKey:this.bytes(pub)});const url=bkCfg().url,j=await this.post('avisoInscrever',{endpoint:s.endpoint},eu);
+   if(!s)s=await pm.subscribe({userVisibleOnly:true,applicationServerKey:this.bytes(pub)});const url=bkCfg().url;
+   /* o pedido fica guardado antes de sair: se a resposta se perder, ou o app fechar, o Drive pode ter gravado. O receptor troca pela inscrição nova deste aparelho */
+   if(!e.id&amp;&amp;!this.grava({...e,pede:1}))return{ok:false,erro:'armazenamento'};const j=await this.post('avisoInscrever',{endpoint:s.endpoint},eu);
    if(j.ok!==true||!/^[0-9a-f]{32}$/.test(j.id)||!/^[0-9a-f]{64}$/.test(j.chave))return{ok:false,erro:j.ok?'resposta':j.erro};
    if((PERF.eu()||{}).id!==eu)return{ok:false,erro:'trocou'};   /* trocaram a pessoa durante o pedido: a próxima conferência acerta */
    const mods=this.mods();await AVISO.idb('readwrite',t=>{t.put({id:j.id,chave:j.chave,url,porId:eu,mods},'inscricao');t.put(eu,'eu')});
@@ -73388,19 +73390,20 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* no toque: a permissão vem antes de qualquer espera, porque o iPhone só aceita o pedido dentro do toque */
   async ativar(){const nao=txt=>({ok:false,txt}),a=this.motivo();if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
    if(p!=='granted')return nao(p==='denied'?this.motivo().txt||'As notificações não foram permitidas.':'Os avisos continuam desligados. Para ligar, toque em Ativar avisos e em Permitir.');
-   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu();
-   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id)await this.tira();return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
+   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu(),tinha=!!this.est().pede;   /* recusa certa do Drive não deixa pedido novo; o que já estava pendente continua */
+   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id){await this.tira();if(['rede','resposta','falha'].includes(r.erro)&amp;&amp;this.est().pede)return nao('O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.');if(!tinha)await this.vez(()=>this.esquece())}return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
    catch(e){return nao('O serviço de notificações do celular não respondeu. Confira o sinal e tente de novo.')}},
+  esquece(){const{pede,...e}=this.est();if(pede&amp;&amp;!e.id)this.grava(Object.keys(e).length?e:null)},
   /* tira do aparelho e do receptor. O que o Drive não confirmou fica em `deve` e vai de novo em conferir(), até confirmar. Ligar de novo apaga a dívida: o receptor já troca a inscrição deste aparelho */
   sair(saiu){return this.vez(async()=>{const e=this.est(),deve=e.id?{id:e.id,porId:e.porId}:e.deve,fora={...(saiu||!e.id&amp;&amp;e.saiu?{saiu:1}:{}),...(deve?{deve}:{})},local=await this.tira(),tirou=async()=>{await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(fora.saiu||fora.deve?fora:null)};
    if(local)await tirou();   /* antes do pedido: fechar o app no meio não perde a saída */
    const ok=!deve||await this.confirma(deve);if(!local&amp;&amp;!ok)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};if(ok)delete fora.deve;await tirou();return{ok:true,txt:'Avisos desativados neste celular.'}})},
   async confirma(d){return navigator.onLine!==false&amp;&amp;bkAtivo()&amp;&amp;(await this.post('avisoSair',{id:d.id},d.porId)).ok===true},
-  quita(){return this.vez(async()=>{const{deve,...e}=this.est();if(deve&amp;&amp;!e.id&amp;&amp;await this.confirma(deve))this.grava(e.saiu?e:null)})},
+  quita(){return this.vez(async()=>{const{deve,...e}=this.est();if(deve&amp;&amp;!e.id&amp;&amp;await this.confirma(deve))this.grava(e.saiu||e.pede?e:null)})},
   /* a cada abertura, troca de pessoa e rodada: a inscrição acompanha a pessoa, o perfil, a chave pública e o link do receptor. Só mexe em quem já ativou */
   async conferir(){if(!this.P)return;if(this.est().deve)await this.quita();const eu=(PERF.eu()||{}).id||'',mods=this.mods(),e=this.est();let antes;if(window.indexedDB)await AVISO.idb('readwrite',t=>{const q=t.get('eu');q.onsuccess=()=>{antes=q.result;t.put(eu,'eu')}}).catch(()=>{});
    /* trocou a pessoa: os avisos da anterior saem da bandeja */if(antes!==undefined&amp;&amp;antes!==eu||e.porId&amp;&amp;e.porId!==eu)await AVISO.fecha();
-   if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
+   if(!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;if(!e.id)return e.pede?this.repete(eu,mods):undefined;
    if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo()){const r=await this.sair(false);return r}
    if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,mods:mods.join()})})}
    const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}
@@ -73410,6 +73413,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();if(!f.id)return{ok:true};/* desativou enquanto esta conferência andava: não volta */return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
    /* ainda não passou para a pessoa nova: o endereço sai do aparelho já, para nada do outro chegar; a próxima rodada tenta de novo */
    if(!r.ok&amp;&amp;e.porId!==eu)await this.vez(()=>this.tira());return r},
+  /* pedido sem número: repete para quem usa o celular agora, sem perguntar nada. Sem pessoa, módulo ou permissão, encerra; o endereço já saiu do aparelho, e o Drive o tira no envio seguinte */
+  async repete(eu,mods){if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo())return this.vez(async()=>{await this.tira();this.esquece()});const s=lerLS('linha.bk.cap',null)||{};if(navigator.onLine===false||s.url!==bkCfg().url||!s.pub||!(+s.v>=8))return;
+   return this.vez(async()=>{const f=this.est();if(f.id||!f.pede)return{ok:true};const r=await this.inscreve(eu,s.pub).catch(()=>({ok:false}));if(!r.ok)await this.tira();return r})},
   /* quantos atendimentos e rotinas desta pessoa ainda não subiram, para o receptor saber se o que ele tem está completo. null = não dá para saber (nunca 0) */
   faltaSubir(eu){const{L,ruins}=bkItensLista();if(ruins.has('mm')||ruins.has('rt'))return null;const c=bkCfg(),mapa=lerLS('linha.bk.itens',null)||{};return L.filter(x=>x.k!=='mt'&amp;&amp;String(x.p.tecId||'')===eu&amp;&amp;(mapa[x.k+':'+x.id]||{}).h!==bkItemEnv(c,x).h).length},
   async contato(){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},eu=(PERF.eu()||{}).id;if(!eu||!bkAtivo()||navigator.onLine===false||s.url!==c.url||!s.pub||!M.man||!PERF.ve('man')||this.falando)return;
@@ -73424,8 +73430,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   cfgTxt(){const s=lerLS('linha.bk.cap',null)||{};if(!GD.adm()||s.url!==bkCfg().url||!(+s.v>=8)||!this.P)return'';if(this.P.config(lerLS(AVISO.KC,null)).falta)return'Os avisos ainda não foram publicados: o cadastro deste celular é de uma plataforma antiga. Receba o cadastro novo por QR ou arquivo.';
    const e=(lerLS('linha.av.cfg',null)||{}).erro;return e?'A configuração dos avisos não foi publicada. '+(this.FALHA[e]||'O Drive não aceitou. Receba o cadastro novo por QR ou arquivo.'):''},
   /* ---- Dados e envio ---- */
-  async info(el,dito){if(!this.P)return;const RX=['rede','receptor','chave'];let busca=RX.includes(this.motivo().cod)&amp;&amp;navigator.onLine!==false;const pinta=()=>{if(!el.isConnected)return;const on=this.ligado(),m=busca?{cod:'busca',txt:'Consultando o Drive.'}:this.motivo(),eu=PERF.eu(),c=this.cfgTxt(),pode=!m.cod||[...RX,'busca'].includes(m.cod)&amp;&amp;on;el.hidden=false;
-     el.innerHTML='<div class="avq"><span>Avisos com o app fechado: <b>'+(on&amp;&amp;pode?'ativos'+(eu?' para '+esc(eu.n):''):'desativados')+'</b></span>'+(on?'<button class="bt" id="avSai">Desativar</button>':m.cod?'':'<button class="bt" id="avLiga">Ativar avisos</button>')+'</div>'+(m.txt&amp;&amp;!(on&amp;&amp;pode)?'<p class="sub" id="avMotivo" style="text-align:left">'+esc(m.txt)+'</p>':'')+(c?'<p class="sub" id="avCfg" style="text-align:left">'+esc(c)+'</p>':'')+'<p class="sub" id="avDito" role="status" style="text-align:left">'+esc(dito||'')+'</p>';
+  async info(el,dito){if(!this.P)return;const RX=['rede','receptor','chave'];let busca=RX.includes(this.motivo().cod)&amp;&amp;navigator.onLine!==false;const pinta=()=>{if(!el.isConnected)return;const on=this.ligado(),pede=!on&amp;&amp;!!this.est().pede,m=busca?{cod:'busca',txt:'Consultando o Drive.'}:this.motivo(),eu=PERF.eu(),c=this.cfgTxt(),pode=!m.cod||[...RX,'busca'].includes(m.cod)&amp;&amp;on;el.hidden=false;
+     el.innerHTML='<div class="avq"><span>Avisos com o app fechado: <b>'+(on&amp;&amp;pode?'ativos'+(eu?' para '+esc(eu.n):''):pede?'esperando o Drive confirmar':'desativados')+'</b></span>'+(on||m.cod?'':'<button class="bt" id="avLiga">'+(pede?'Tentar agora':'Ativar avisos')+'</button>')+(on||pede?'<button class="bt" id="avSai"'+(pede?' style="grid-column:2"':'')+'>Desativar</button>':'')+'</div>'+(m.txt&amp;&amp;!(on&amp;&amp;pode)?'<p class="sub" id="avMotivo" style="text-align:left">'+esc(m.txt)+'</p>':'')+(c?'<p class="sub" id="avCfg" style="text-align:left">'+esc(c)+'</p>':'')+'<p class="sub" id="avDito" role="status" style="text-align:left">'+esc(dito||(pede&amp;&amp;!m.cod?'O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.':''))+'</p>';
      const vai=(b,f)=>{b.disabled=true;b.textContent='Aguarde…';f().then(r=>{dito=r.txt;pinta()})},l=el.querySelector('#avLiga'),x=el.querySelector('#avSai');if(l)l.onclick=()=>vai(l,()=>this.ativar());if(x)x.onclick=()=>vai(x,()=>this.sair(true))};
    pinta();if(busca){await bkCap(true);busca=false;pinta()}}
  };
