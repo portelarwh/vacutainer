@@ -34627,7 +34627,7 @@ function jBarril(a,cur,d,viu){const conf=[],o={...cur};
     else if(k==='pendingBaixa'){/* as duas somam; editar uma retirada antiga não tira a mais nova do lugar */if(b&amp;&amp;m&amp;&amp;!b.total&amp;&amp;!m.total)o[k]=v&amp;&amp;v.eventId===m.eventId?b:m;else return{motivo:'outra estação também registrou ou desfez retirada deste barril'}}
     else o[k]=jMescla(v,b,m,conf,k)}
   if(conf.length)return{motivo:'outra estação mudou o mesmo dado ('+[...new Set(conf.map(c=>({inUse:'cabeçote ou linha',audit:'auditoria',noLoc:'local'}[c.split(' › ')[0]]||c.split(' › ')[0])))].join(', ')+')'};
-  if(o.partialOut>(+cur.partialOut||0)&amp;&amp;o.partialOut>(+cur.qtyKg||0)+0.5){if((+cur.partialOut||0)!==(+a.partialOut||0))return{motivo:'a soma das retiradas das duas estações passa do saldo do barril'};
+  if(o.partialOut>(+cur.partialOut||0)&amp;&amp;o.partialOut>(+o.qtyKg||0)+0.5){if((+cur.partialOut||0)!==(+a.partialOut||0))return{motivo:'a soma das retiradas das duas estações passa do saldo do barril'};
     if(viu&amp;&amp;(+cur.qtyKg||0)!==viu.kg)return{motivo:'o saldo do barril mudou para '+kg1(cur.qtyKg)+' kg no relatório do SAP; a retirada não cabe nele'}}
   return{doc:o}}
 /* fila de versão anterior (alteração sem o "antes"): não dá para saber o que a pessoa viu, então o barril guardado nunca entra inteiro. Entram os registros novos e só
@@ -34729,7 +34729,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
     ch.lps=n.lps;ch.closed=n.closed;ch.events=n.events;ch.imports=n.imports;ch.config=n.config;ch.ant={...A,nov:n.events.map(e=>e.id),ult:(ult||{}).id||null};applyLocal(ch);return{avisos}}
   const x=newCh(),rej=new Map(),meus=new Set(ch.lps.set.map(d=>d.lp)),P=barrelsPerHead();
   const E=Object.keys(A.ev).length?new Map(S.events.map(e=>[e.id,e])):null,evs=new Map();
-  for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
+  for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){if(ch.restaura)evs.set(e.id,e);else rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
   const cont=[],mortos=[],meusBl=new Map(),IB=new Map(S.events.map((e,i)=>[e.id,i]));   /* bloqueios desta alteração que a base ainda não tem */
   if(!ch.restaura)for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;if(A.nov.includes(e.id))delete e.libSem;else e.libSem='';delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
   const marca=(e,k,v)=>{e[k]=v;const o=evs.get(e.id);if(o)o[k]=v};   /* registro editado: a marca vai também na versão que entra na base */
@@ -34737,7 +34737,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   const chegouTarde=(e,q)=>{marca(e,'tarde',true);cont.push({lp:e.lp,cont:e.id,tarde:true,motivo:`seu bloqueio (${blQuem(e)}) chegou depois de o barril ser ${q}. O consumo não mudou. Confira o que foi feito com o produto`})};
   const docs=[];for(const d of ch.lps.set){if(rej.has(d.lp))continue;const mb=ch.restaura?null:meusBl.get(d.lp);const volta=ch.closed.del.includes(d.lp),a=A.lps[d.lp],c=S.lps.get(d.lp)||(volta?S.closed.get(d.lp):null);
     if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e)||e.type==='obs'||e.type==='remix')){const o={...S.closed.get(d.lp)};mb.forEach(e=>{chegouTarde(e,'finalizado');poe(o,e,d);o.lastObs=e.text;o.obsCount=(+o.obsCount||0)+1});mortos.push(o);continue}   /* se voltar ao estoque, volta bloqueado, como o que já saiu bloqueado */
-    if(!c){if(a&amp;&amp;!ch.restaura)rej.set(d.lp,'o barril não está mais no estoque');else docs.push(d);continue}
+    if(!c){if(a&amp;&amp;(!ch.restaura||S.closed.has(d.lp)))rej.set(d.lp,ch.restaura?'o barril saiu do estoque em outra estação depois que você confirmou a restauração; continua finalizado':'o barril não está mais no estoque');else docs.push(d);continue}
     const nb=a&amp;&amp;jUsa(ch,A,d.lp)?jBloqNovo((A.bl||{})[d.lp],c):'';if(nb){rej.set(d.lp,nb);continue}
     const r=jBarril(a||{},c,a?d:{...c,...d},(A.bl||{})[d.lp]);if(r.motivo){rej.set(d.lp,r.motivo);continue}
     const h=d.inUse&amp;&amp;d.inUse.head;if(h&amp;&amp;!primeira&amp;&amp;a&amp;&amp;'inUse'in a&amp;&amp;+((a.inUse||{}).head||0)!==+h&amp;&amp;+((c.inUse||{}).head||0)!==+h&amp;&amp;jNoCab(d.material,h,meus)>=P){rej.set(d.lp,'o cabeçote '+HN(h)+' foi ocupado por outra estação');continue}
@@ -34756,7 +34756,7 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
   if(tudo)return{avisos,tudo:true};
   const fica=e=>!rej.has(e.lp)&amp;&amp;!rej.has(e.id);
   x.lps.set=docs.filter(d=>!jIgual(d,S.lps.get(d.lp)));x.closed.set=fech.filter(d=>!jIgual(d,S.closed.get(d.lp)));x.lps.del=ch.lps.del.filter(q=>!rej.has(q)&amp;&amp;S.lps.has(q));x.closed.del=ch.closed.del.filter(q=>!rej.has(q)&amp;&amp;S.closed.has(q));
-  x.events=ch.events.filter(fica).map(e=>A.ev[e.id]&amp;&amp;evs.has(e.id)?evs.get(e.id):e).filter(Boolean);x.imports=ch.imports;
+  x.events=ch.events.filter(fica).map(e=>A.ev[e.id]&amp;&amp;evs.has(e.id)?evs.get(e.id):e).filter(Boolean);if(ch.mant)x.events=x.events.concat(ch.mant.filter(e=>!IB.has(e.id)&amp;&amp;fica(e)));/* GEL-RESTAURA-SALDO: a base foi limpa por outra estação antes de a restauração entrar: o que foi mantido volta com ela */x.imports=ch.imports;
   const conf=[];if(ch.config){const o={};for(const k of Object.keys(ch.config)){const v=jMescla(A.config[k],S.config[k],ch.config[k],conf,k);if(!jIgual(v,S.config[k]))o[k]=v===undefined?null:v}if(Object.keys(o).length)x.config=o}
   if(ch.plan){const v=jMescla(A.plan,S.plan,ch.plan,conf,'plano');if(!jIgual(v,S.plan))x.plan=v}
   if(ch.catalogs){const v=jMescla(A.catalogs,S.catalogs,ch.catalogs,conf,'catálogos');if(!jIgual(v,S.catalogs))x.catalogs=v}
@@ -35154,10 +35154,10 @@ const blTipos=l=>({status:isAvail(l)?'':'Status SAP: '+(l.status||'sem status'),
 const jPreso=(l,n)=>{const m=blMan(l)&amp;&amp;!(n&amp;&amp;blMan(n)),k=blTipos(l);if(n){const q=blTipos(n);for(const i in k)if(q[i])k[i]=''}const s=blJunta(k);if(!m&amp;&amp;!s)return null;const e=m?jEvBl(S.events,l.lp):null,tm=m?(e&amp;&amp;e.text)||l.blockReasonType||l.lastObs||'':'';
   return{lp:l.lp,m,s,k,tm,ls:l.lastSeen||'',resta:n?blResta(n):'',ids:m?jEvsBl(S.events,l.lp):[],t:[tm,s].filter(Boolean).join(' · '),obs:!!(e&amp;&amp;e.type==='obs'),resp:m?pQ(e):'SAP',at:m?(e&amp;&amp;e.at)||'':(k.status&amp;&amp;l.holdSince)||'',ats:(k.status&amp;&amp;l.holdSince)||''}};
 // relê a pasta antes de listar: bloqueio feito agora em outra estação também aparece
-async function restConferir(d){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');while(FS.lendo)await FS.lendo;await fsRefresh();return restSoltos(d)}
+async function restConferir(d){if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');while(FS.lendo)await FS.lendo;await fsRefresh();return Object.assign(restSoltos(d),{lanc:restLanc(d)})}
 const restLivres=L=>L.filter(x=>!x.resta).length,restBtn=L=>restLivres(L)?`Restaurar e liberar ${restLivres(L)}`:L.length?'Restaurar assim mesmo':'Confirmar restauração';
-const restHtml=L=>{const n=restLivres(L),k=L.length-n;return L.length?`<div class="alert" role="alert"><b>${[n&amp;&amp;`Este backup libera ${n} barril(is) bloqueado(s) hoje.`,k&amp;&amp;`${n?'Outros ':'Este backup tira um dos bloqueios de '}${k}${n?' perdem um dos bloqueios e':' barril(is), que'} continuam bloqueados pelo outro.`].filter(Boolean).join(' ')}</b> Depois de restaurar, o aviso no topo mostra a lista.</div>
-  <div class="tw" style="max-height:260px;overflow:auto"><table id="bkSoltos"><caption class="cv"><span>Bloqueios que a restauração tira</span></caption><thead><tr><th scope="col">LP</th><th scope="col">Bloqueio que sai</th><th scope="col">Quem</th><th scope="col">Quando</th><th scope="col">Como fica</th></tr></thead><tbody>${L.map(x=>`<tr><td class="mono">${esc(x.lp)}</td><td class="wrap">${esc(x.t||'—')}</td><td>${esc(x.resp||'—')}</td><td>${x.at?fmtDT(x.at):'—'}</td><td class="wrap">${x.resta?'Continua: '+esc(x.resta):'Liberado'}</td></tr>`).join('')}</tbody></table></div>`:''};
+const restHtml=L=>{const n=restLivres(L),k=L.length-n;return(L.length?`<div class="alert" role="alert"><b>${[n&amp;&amp;`Este backup libera ${n} barril(is) bloqueado(s) hoje.`,k&amp;&amp;`${n?'Outros ':'Este backup tira um dos bloqueios de '}${k}${n?' perdem um dos bloqueios e':' barril(is), que'} continuam bloqueados pelo outro.`].filter(Boolean).join(' ')}</b> Depois de restaurar, o aviso no topo mostra a lista.</div>
+  <div class="tw" style="max-height:260px;overflow:auto"><table id="bkSoltos"><caption class="cv"><span>Bloqueios que a restauração tira</span></caption><thead><tr><th scope="col">LP</th><th scope="col">Bloqueio que sai</th><th scope="col">Quem</th><th scope="col">Quando</th><th scope="col">Como fica</th></tr></thead><tbody>${L.map(x=>`<tr><td class="mono">${esc(x.lp)}</td><td class="wrap">${esc(x.t||'—')}</td><td>${esc(x.resp||'—')}</td><td>${x.at?fmtDT(x.at):'—'}</td><td class="wrap">${x.resta?'Continua: '+esc(x.resta):'Liberado'}</td></tr>`).join('')}</tbody></table></div>`:'')+restLancHtml(L.lanc)};
 // barris que estavam bloqueados (L) e a base restaurada deixou livres
 const jSoltos=(L,lib=()=>false)=>L.map(x=>{const l=S.lps.get(x.lp);if(!l)return null;const m=x.m&amp;&amp;!blMan(l)&amp;&amp;!lib(x,''),q=blTipos(l),k={};
   for(const i in x.k)k[i]=x.k[i]&amp;&amp;!q[i]&amp;&amp;!(x.ls&amp;&amp;l.lastSeen>x.ls)&amp;&amp;!lib(x,i)?x.k[i]:'';   /* relatório mais novo do SAP já trouxe o barril sem esse bloqueio: não foi a restauração */
@@ -35166,15 +35166,96 @@ const restMot=a=>`estava bloqueado ${a.perdas.map(p=>[p.p,p.at&amp;&amp;'em '+fm
 /* restauração em cima de restauração: um aviso só por barril, com tudo o que se perdeu */
 async function restAvisar(av){for(const n of av){const o=(FS.conf||[]).filter(c=>c.perda===2).flatMap(c=>c.avisos).filter(a=>a.lp===n.lp&amp;&amp;a.perdas).flatMap(a=>a.perdas).filter(p=>!n.perdas.some(q=>!!q.s===!!p.s&amp;&amp;(!p.s||(p.k||[]).every(i=>(q.k||[]).includes(i)))));if(!o.length)continue;n.perdas=o.concat(n.perdas);if(n.perdas.some(p=>!p.s))delete n.sap;n.bl.t=n.perdas.map(p=>p.t).filter(Boolean).join(' · ');n.motivo=restMot(n)}
   const q=new Set(av.map(a=>a.lp));FS.conf=(FS.conf||[]).map(c=>c.perda===2?{...c,avisos:c.avisos.filter(a=>!q.has(a.lp))}:c).filter(c=>c.avisos.length);await jGuardar({events:[]},av,2)}
+/* GEL-RESTAURA-SALDO (25/12/2026, decisão da coordenação delegada pelo responsável): o saldo do barril restaurado é o do backup mais o que o histórico diz que foi
+   feito depois dele. Restaurar não apaga lançamento: a janela lista os posteriores ao backup (o que não está nele, não a data) e a pessoa mantém ou cancela.
+   k: nova = retirada feita depois; mudou = retirada do backup com os kg alterados depois; desfeita = retirada do backup desfeita depois (continua desfeita);
+   destino = destino registrado no barril que saiu do relatório (continua finalizado). decide = sem escolha pronta: o barril não está no estoque do backup (fora)
+   ou o lançamento não cabe no saldo dele (nega) */
+const RS_TOL=0.5;   /* a mesma folga da janela Registrar retirada */
+const rs3=v=>Math.round(v*1000)/1000;
+/* quanto da retirada parcial id ainda está em "já retirado" (P): o relatório do SAP baixa primeiro as mais antigas */
+function rsPend(evs,P,id){for(let i=evs.length;i--;){const e=evs[i];if(e.type!=='baixa'||e.total||e.deleted)continue;const v=Math.min(P,+e.kg||0);if(e.id===id)return v;P-=v}return 0}
+const rsPb=e=>({eventId:e.id,at:e.at,kg:+e.kg||0,mov:e.mov,...pesCopia('resp',e,'resp'),total:!!e.total,dev:!!e.dev});
+/* a baixa desfeita deixa de ser a última do barril: vale a parcial anterior que ainda desconta */
+const rsUlt=(evs,sai,P)=>{const e=P>0.0005&amp;&amp;evs.filter(x=>x.type==='baixa'&amp;&amp;!x.total&amp;&amp;!x.deleted&amp;&amp;!sai.has(x.id)).at(-1);return e?rsPb(e):null};
+/* barril do backup (x) com os lançamentos posteriores mantidos, na ordem de gravação. passa = quanto as retiradas passam do saldo do backup */
+function rsBarril(x,g,sai){let P=+x.partialOut||0,q=+x.qtyKg||0,pb=x.pendingBaixa||null,T=pendTotal(x)?+pb.kg||0:0,passa=0,perdeu=false,uso=x.inUse;const P0=P;
+  for(const e of g.evs){const b=g.B.get(e.id);if(e.type==='retorno'&amp;&amp;!b){P=T=passa=0;pb=null;if(+e.kg>0)q=+e.kg;continue}   /* voltou ao estoque depois do backup: vale o que o relatório trouxe, como na importação */
+    if(e.type!=='baixa')continue;const viva=!e.deleted&amp;&amp;!sai.has(e.id),era=!!b&amp;&amp;!b.deleted,kgE=+e.kg||0,meu=pb&amp;&amp;pb.eventId===e.id;
+    if(era&amp;&amp;!viva){if(b.total)T=0;else P=Math.max(0,P-rsPend(g.evB,P0,e.id));if(meu){pb=null;perdeu=true}}
+    else if(era){if(!b.total&amp;&amp;rsPend(g.evB,P0,e.id)>0){P=Math.max(0,P-(+b.kg||0)+kgE);if(kgE>(+b.kg||0))passa=Math.max(passa,P+T-q)}else if(b.total&amp;&amp;meu)T=kgE;if(meu)pb={...pb,at:e.at,kg:kgE,mov:e.mov}}
+    else if(viva){if(e.total){T+=kgE;uso=null}else P+=kgE;pb=rsPb(e);passa=Math.max(passa,P+T-q)}}
+  P=rs3(P);if(perdeu&amp;&amp;!pb)pb=rsUlt(g.evs,sai,P);if(pb&amp;&amp;!pb.total&amp;&amp;P<=0.0005&amp;&amp;P!==P0)pb=null;
+  const d={...x};if(q!==(+x.qtyKg||0))d.qtyKg=q;if(P!==P0)d.partialOut=P;if(pb!==(x.pendingBaixa||null))d.pendingBaixa=pb;if(uso!==x.inUse)d.inUse=uso;return{d,passa}}
+/* barril que fica como está hoje: só sai o efeito dos lançamentos cancelados */
+function rsHoje(g,sai){const c=S.lps.get(g.lp);if(c){let P=+c.partialOut||0;const P0=P,pb=c.pendingBaixa;for(const i of sai)P-=rsPend(g.evs,P0,i);P=rs3(Math.max(0,P));
+    const d={...c};if(P!==P0)d.partialOut=P;if(pb&amp;&amp;sai.has(pb.eventId))d.pendingBaixa=rsUlt(g.evs,sai,P);return d}
+  const f=S.closed.get(g.lp);if(!f)return null;const d={...f},s={closeReason:'Não localizado na última atualização'};
+  if(f.regularized&amp;&amp;sai.has(f.regularized.eventId))Object.assign(d,s,{regularized:null,pendResolved:false});if(f.pendingBaixa&amp;&amp;sai.has(f.pendingBaixa.eventId))Object.assign(d,f.regularized?{}:s,{pendingBaixa:null,confirmed:false});return d}
+/* finalizado hoje por uma retirada total que fica, ou com destino registrado: não volta ao estoque */
+const rsFim=(g,sai)=>{const f=!S.lps.has(g.lp)&amp;&amp;S.closed.get(g.lp);if(!f)return false;const t=[pendTotal(f)&amp;&amp;f.pendingBaixa.eventId,f.regularized&amp;&amp;f.regularized.eventId].filter(Boolean);
+  return g.its.some(i=>i.k==='destino'||((i.k==='nova'||i.k==='mudou')&amp;&amp;t.includes(i.id)&amp;&amp;!sai.has(i.id)))};
+function restLanc(d){const B=new Map((d.events||[]).map(e=>[e.id,e])),X=new Map(d.lps.map(l=>[l.lp,l])),F=new Set((d.closed||[]).map(l=>l.lp)),G=new Map(),por=new Map(),porB=new Map();
+  const junta=(m,e)=>{if(e.lp){if(!m.has(e.lp))m.set(e.lp,[]);m.get(e.lp).push(e)}};
+  for(const e of S.events){if(!e.lp)continue;const b=B.get(e.id);let k='';
+    if(e.type==='baixa'){if(!b||b.deleted)k=e.deleted||b?'':'nova';else if(e.deleted)k='desfeita';else if((+e.kg||0)!==(+b.kg||0))k='mudou'}
+    else if(e.type==='resolucao'&amp;&amp;!b&amp;&amp;!S.lps.has(e.lp)&amp;&amp;S.closed.has(e.lp))k='destino';
+    if(!k)continue;let g=G.get(e.lp);if(!g)G.set(e.lp,g={lp:e.lp,batch:e.batch||'',x:X.get(e.lp)||null,its:[],B});g.its.push({id:e.id,k,e,kg0:b?+b.kg||0:null,fixa:k==='desfeita'||k==='destino'})}
+  if(!G.size)return[];
+  for(const e of S.events)if(G.has(e.lp))junta(por,e);for(const e of d.events||[])if(G.has(e.lp))junta(porB,e);
+  return[...G.values()].map(g=>{g.evs=por.get(g.lp);g.evB=porB.get(g.lp)||[];
+    g.fora=!g.x&amp;&amp;(S.lps.has(g.lp)||!F.has(g.lp));   /* finalizado aqui e no backup: só o registro da baixa, sem saldo em jogo */
+    const nada=new Set();g.nega=!!g.x&amp;&amp;!rsFim(g,nada)&amp;&amp;rsBarril(g.x,g,nada).passa>RS_TOL;g.decide=(g.fora||g.nega)&amp;&amp;g.its.some(i=>!i.fixa);return g}).sort((a,b)=>b.decide-a.decide)}
+const rsChave=(g,i)=>[i.id,i.k,+i.e.kg||0,!!i.e.total].join('|');
+const rsEsc=(L,g,i)=>i.fixa?'m':(L.esc&amp;&amp;L.esc[i.id])||(g.decide?'':'m');
+const rsSai=(L,g)=>new Set(g.its.filter(i=>rsEsc(L,g,i)==='c').map(i=>i.id));
+/* o que entra na base: barris, registros cancelados (a linha fica, marcada como excluída, com a pessoa e o motivo, e a "Baixa desfeita" no histórico, como em Desfazer baixa) */
+function restPlano(d,L){const G=new Map(L.map(g=>[g.lp,g])),p={lps:[],closed:[],del:[],events:[],mant:[]},feito=new Set(),q=L.quem||pesDe('n',lastResp()),at=nowDT(),EV=new Map(S.events.map(e=>[e.id,e]));
+  /* última retirada com data ou movimento corrigidos depois do backup: o barril mostra a correção */
+  const rot=x=>{const b=x.pendingBaixa,e=b&amp;&amp;EV.get(b.eventId);return e&amp;&amp;!e.deleted&amp;&amp;(e.at!==b.at||e.mov!==b.mov)?{...x,pendingBaixa:{...b,at:e.at,mov:e.mov}}:x};
+  for(const x of d.lps){const g=G.get(x.lp),sai=g&amp;&amp;rsSai(L,g);if(g&amp;&amp;rsFim(g,sai))continue;feito.add(x.lp);p.lps.push(g?rsBarril(x,g,sai).d:rot(x));if(S.closed.has(x.lp))p.del.push(x.lp)}   /* volta ao estoque: sai dos finalizados (antes ficava nos dois) */
+  for(const x of d.closed||[])if(!feito.has(x.lp)&amp;&amp;!S.lps.has(x.lp)&amp;&amp;!G.has(x.lp))p.closed.push(x);   /* no estoque hoje: continua como está */
+  for(const g of L){const sai=rsSai(L,g);for(const i of g.its)if(!sai.has(i.id))p.mant.push(i.e);if(!sai.size)continue;
+    if(!feito.has(g.lp)){const h=rsHoje(g,sai);if(h)(S.lps.has(g.lp)?p.lps:p.closed).push(h)}
+    for(const i of g.its)if(sai.has(i.id)){const e=i.e,t='Cancelada ao restaurar um backup'+(L.arq?' ('+L.arq+')':'');
+      p.events.push({...e,deleted:true,deletedAt:at,deletedBy:q.n,deletedById:q.nId,deleteReason:t},{id:uid(),type:'cancel',at,lp:e.lp,batch:e.batch,material:e.material,resp:q.n,respId:q.nId,text:`${t}: retirada ${e.total?'total':'parcial'} de ${kg1(e.kg)} kg`})}}
+  return p}
+/* ---- a lista na janela ---- */
+const rsTem=l=>pendTotal(l)?'retirada total registrada':kg1(Math.max(0,(+l.qtyKg||0)-(+l.partialOut||0)))+' kg';
+function rsSaldo(L,g){const sai=rsSai(L,g),falta=g.its.some(i=>!rsEsc(L,g,i));if(rsFim(g,sai))return'Continua finalizado.';
+  if(g.x){const r=rsBarril(g.x,g,sai);return`No backup: ${rsTem(g.x)}. ${falta?'Com tudo mantido':'Depois de restaurar'}: ${rsTem(r.d)}${r.passa>RS_TOL?`; as retiradas passam do saldo em ${kg1(r.passa)} kg`:''}.`}
+  const c=S.lps.get(g.lp);return c?`Não está no estoque deste backup. Hoje: ${rsTem(c)}. ${falta?'Se mantiver, continua assim':'Depois de restaurar: '+rsTem(rsHoje(g,sai))}.`:S.closed.has(g.lp)?g.fora?'Não existe neste backup. Hoje está finalizado.':'Finalizado hoje e no backup.':'Não existe neste backup nem na base de hoje: só o registro no histórico.'}
+const rsManter=g=>g.fora?'Manter (barril continua como está)':g.nega?'Manter (saldo fica zero)':g.x?'Manter (descontar do saldo)':'Manter (continua finalizado)';
+function restLancHtml(L){if(!L||!L.length)return'';const N=L.reduce((n,g)=>n+g.its.length,0),sec=(D,id,tit,txt)=>{const K=L.filter(g=>g.decide===D);return!K.length?'':`<fieldset class="radios" data-rstodos="${id}" style="border:0;padding:0;margin:12px 0 8px;align-items:center"><legend style="padding:0;font-weight:700;font-size:14px">${tit}</legend><span style="flex-basis:100%">${txt}</span><b>Para todos:</b>
+   <label><input type="radio" name="rsT${id}" value="m" ${D?'':'checked'}> ${D?'Manter':'Manter (descontar do saldo)'}</label><label><input type="radio" name="rsT${id}" value="c"> Cancelar o lançamento</label></fieldset>
+   <div class="tw" style="max-height:340px;overflow:auto"><table id="bkLan${id}" style="table-layout:fixed;width:100%;min-width:0"><caption class="cv"><span>${tit}</span></caption><thead><tr><th scope="col">Lançamento</th><th scope="col" class="n" style="width:21%">Quantidade</th><th scope="col" style="width:43%">O que fazer</th></tr></thead><tbody>
+   ${K.map(g=>`<tr><td colspan="3" class="wrap" style="white-space:normal;font-weight:700;background:var(--surface-2)">Barril <span class="mono">${esc(g.lp)}</span>${g.batch?' · lote '+esc(g.batch):''}<br><span data-rssaldo="${esc(g.lp)}" style="font-weight:400">${esc(rsSaldo(L,g))}</span></td></tr>`+g.its.map(i=>{const e=i.e,w=i.k==='desfeita'&amp;&amp;e.deletedBy?[pQ(e,'deletedBy'),e.deletedAt]:i.k==='mudou'&amp;&amp;e.editedBy?[pQ(e,'editedBy'),e.editedAt]:[pQ(e),e.at];
+     return`<tr><td class="wrap">${i.k==='destino'?'Destino registrado: '+esc(e.text||''):`Retirada ${e.total?'total':'parcial'} · ${esc(e.mov||'')}${i.k==='mudou'?' · alterada depois do backup':i.k==='desfeita'?' · desfeita depois do backup':''}`}<br><span style="color:var(--muted)">${esc(w[0]||'pessoa não informada')}${w[1]?' · '+fmtDT(w[1]):''}</span></td><td class="n">${i.k==='mudou'?kg1(i.kg0)+' → ':''}<span style="white-space:nowrap">${kg1(e.kg)} kg</span></td><td>${i.fixa?i.k==='destino'?'Continua finalizado':'Continua desfeita':
+      `<select data-rsesc="${esc(i.id)}" style="width:100%;max-width:330px" aria-label="O que fazer com a retirada de ${kg1(e.kg)} kg do barril ${esc(g.lp)}">${D?'<option value="">Escolha…</option>':''}<option value="m">${rsManter(g)}</option><option value="c">Cancelar o lançamento</option></select>`}</td></tr>`}).join('')).join('')}</tbody></table></div>`};
+  return`<div id="bkLanc" style="margin-top:8px"><div class="alert"><b>${N} lançamento${N>1?'s':''} depois deste backup, em ${L.length} ${L.length>1?'barris':'barril'}.</b> Nenhum sai do histórico. O que for mantido entra no saldo restaurado. O que for cancelado fica no histórico como baixa desfeita, com a pessoa e a hora.</div>
+   ${sec(true,'D','Precisam da sua decisão','O barril não está no estoque deste backup, ou a retirada não cabe no saldo dele.')}${sec(false,'N','Lançamentos posteriores ao backup','Mude só os que forem diferentes.')}
+   <label class="f" id="bkLanR" style="margin-top:8px;max-width:360px" hidden><span>Responsável pelo cancelamento *</span><input type="text" id="bkLanQ" value="${esc(lastResp())}" autocomplete="name"></label><div id="bkLanErr" role="alert"></div></div>`}
+function restLancLiga(L){const el=$('#bkLanc');if(!el||!L)return;L.esc=L.esc||{};
+  const mostra=()=>{let c=false;for(const g of L){const s=el.querySelector(`[data-rssaldo="${CSS.escape(g.lp)}"]`);if(s)s.textContent=rsSaldo(L,g);if(rsSai(L,g).size)c=true}$('#bkLanR').hidden=!c;$('#bkLanErr').innerHTML=''};
+  el.addEventListener('change',e=>{const t=e.target,i=t.dataset.rsesc;if(i){L.esc[i]=t.value;const r=t.closest('.tw').previousElementSibling;r.querySelectorAll('input').forEach(x=>{x.checked=[...t.closest('table').querySelectorAll('[data-rsesc]')].every(y=>y.value===x.value)})}
+    else if(t.name==='rsTD'||t.name==='rsTN')t.closest('fieldset').nextElementSibling.querySelectorAll('[data-rsesc]').forEach(x=>{x.value=t.value;L.esc[x.dataset.rsesc]=t.value});else return;mostra()})}
+/* falta decidir, ou dizer quem cancela: nada segue */
+function restLancPronto(L){if(!L||!L.length||!$('#bkLanc'))return true;const er=(m,s)=>{$('#bkLanErr').innerHTML=`<div class="alert" style="margin-top:8px">${m}</div>`;const x=$(s);if(x){x.scrollIntoView({block:'center'});x.focus()}return false};
+  const f=L.flatMap(g=>g.its.filter(i=>!rsEsc(L,g,i)));if(f.length)return er(`Nada foi restaurado. ${f.length>1?`Faltam ${f.length} decisões`:'Falta 1 decisão'}: escolha manter ou cancelar em cada lançamento da lista "Precisam da sua decisão".`,`[data-rsesc="${CSS.escape(f[0].id)}"]`);
+  if(L.some(g=>rsSai(L,g).size)){const v=$('#bkLanQ').value.trim();if(!v)return er('Nada foi restaurado. Informe quem está cancelando os lançamentos.','#bkLanQ');L.quem=pesDe('n',v)}return true}
+/* lançamento que apareceu ou mudou depois da lista, ou que passou a precisar de decisão */
+function restLancNovo(L,V){const v=new Set((V||[]).flatMap(g=>g.its.map(i=>rsChave(g,i))));L.esc=(V&amp;&amp;V.esc)||{};L.quem=V&amp;&amp;V.quem;L.arq=V&amp;&amp;V.arq;return L.flatMap(g=>g.its.filter(i=>!v.has(rsChave(g,i))||!rsEsc(L,g,i)))}
 // aplica um backup (mesma regra do "Restaurar backup" por arquivo). vistos = bloqueios que a pessoa viu na lista antes de confirmar
 async function restoreData(d,vistos,pasta){if(!ui.demo)vacEspera.trava();if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
   {const fm=vacFormatoBase(d,undefined,1);if(fm)throw new Error(fm)}
   if(ui.demo&amp;&amp;!vacDemo.ativo)exitDemo(true);
   const soltos=await restConferir(d),novo=soltos.filter(x=>{const v=(vistos||[]).find(y=>y.lp===x.lp);return!v||x.ids.some(i=>!v.ids.includes(i))||(x.s&amp;&amp;x.s!==v.s)});
   if(novo.length)throw new Error('Nada foi restaurado. O backup tira bloqueio que você ainda não viu: '+novo.slice(0,5).map(x=>x.lp+(x.t?' ('+x.t+')':'')).join(', ')+(novo.length>5?' e mais '+(novo.length-5):'')+'. Clique em Restaurar de novo para ver a lista.');
+  const lanc=soltos.lanc,nv=restLancNovo(lanc,vistos&amp;&amp;vistos.lanc);
+  if(nv.length)throw new Error('Nada foi restaurado. Há lançamento depois do backup que você ainda não viu ou não decidiu: '+nv.slice(0,5).map(i=>`barril ${i.e.lp} (${kg1(i.e.kg)} kg)`).join(', ')+(nv.length>5?' e mais '+(nv.length-5):'')+'. Clique em Restaurar de novo para ver a lista.');
   /* RESTAURA-PASTA (23/12/2026): conferida logo antes de gravar, também depois da releitura (restConferir); a gravação começa sem outra espera */
   if(pasta){const b0=FS.base;if(!(await vacMesmaPasta(b0,pasta))||FS.base!==b0)throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')}
-  const ch=newCh();ch.lps.set=d.lps;ch.closed.set=d.closed||[];ch.events=(d.events||[]).filter(x=>!S.events.some(y=>y.id===x.id));ch.imports=(d.imports||[]).filter(x=>!S.imports.some(y=>y.id===x.id));ch.config=d.config||null;
+  const pl=restPlano(d,lanc),ja=new Set(S.events.map(e=>e.id)),ch=newCh();ch.lps.set=pl.lps;ch.closed.set=pl.closed;ch.closed.del=pl.del;if(pl.mant.length)ch.mant=pl.mant.map(clean);ch.events=(d.events||[]).filter(x=>!ja.has(x.id)).concat(pl.events);ch.imports=(d.imports||[]).filter(x=>!S.imports.some(y=>y.id===x.id));ch.config=d.config||null;
   const antes=S.mode==='file'?JSON.stringify(snapshotData()):'',naFila=new Set(FS.pending.map(c=>c.qid));
   ch.restaura=true;if(d.plan)ch.plan=d.plan;if(d.catalogs)ch.catalogs=d.catalogs;if(d.prodlog)ch.prodlog=Object.values(d.prodlog);if(d.supply)ch.supply={supply:d.supply,supplyOn:!!d.supplyOn,supplyCfg:d.supplyCfg||{}};
   await backend.commit(ch);
@@ -35192,9 +35273,9 @@ function backupListWire(){
   $$('[data-bkdl]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkdl];if(!x)return;if(!(await vacMesmaPasta(FS.base,x.pasta))){toast('A pasta conectada mudou: esta lista de backups é da pasta anterior. Nada foi baixado.');return}try{offerFile(x.n,await (await x.h.getFile()).text())}catch(e){toast('Não consegui ler o backup.')}}));
   $$('[data-bkrs]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkrs];if(!x||!ui.demo&amp;&amp;vacEspera.avisa())return;
     if(b.dataset.ok!=='1'){$$('[data-bkrs]').forEach(o=>{o.dataset.ok='';o.textContent='Restaurar';o.classList.remove('danger')});b.disabled=true;const m=$('#bkLMsg');m.innerHTML='<div class="info">Conferindo o backup…</div>';
-      try{if(!(await vacMesmaPasta(FS.base,x.pasta)))throw new Error('A pasta conectada mudou: esta lista de backups é da pasta anterior. Feche e abra Backups de novo.');ui.bkSol=await restConferir(JSON.parse(await (await x.h.getFile()).text()));if(!b.isConnected)return;m.innerHTML=restHtml(ui.bkSol);b.dataset.ok='1';b.textContent=restBtn(ui.bkSol);b.classList.add('danger')}
+      try{if(!(await vacMesmaPasta(FS.base,x.pasta)))throw new Error('A pasta conectada mudou: esta lista de backups é da pasta anterior. Feche e abra Backups de novo.');ui.bkSol=await restConferir(JSON.parse(await (await x.h.getFile()).text()));if(!b.isConnected)return;ui.bkSol.lanc.arq=x.n;m.innerHTML=restHtml(ui.bkSol);restLancLiga(ui.bkSol.lanc);if(ui.bkSol.lanc.length){const o=document.createElement('button');o.className='btn danger';o.id='bkLanGo';o.style.marginTop='8px';o.textContent=restBtn(ui.bkSol);o.addEventListener('click',()=>b.click());m.append(o);m.scrollIntoView({block:'start'})}b.dataset.ok='1';b.textContent=restBtn(ui.bkSol);b.classList.add('danger')}
       catch(e){m.innerHTML=`<div class="alert">${esc(e.message||'Falha ao ler o backup.')}</div>`}finally{b.disabled=false}return}
-    const msg=$('#bkLMsg');msg.innerHTML='<div class="info">Restaurando…</div>';
+    if(!restLancPronto(ui.bkSol&amp;&amp;ui.bkSol.lanc))return;const msg=$('#bkLMsg');msg.innerHTML='<div class="info">Restaurando…</div>';
     /* RESTAURA-PASTA (23/12/2026): o Restaurar fica preso à pasta em que a lista foi lida; trocada durante a leitura do arquivo ou a cópia "antes"
        (que vai para essa pasta), nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior */
     try{const pasta=x.pasta||FS.base,mudou=async()=>{if(!(await vacMesmaPasta(FS.base,pasta)))throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')};await mudou();
@@ -37823,7 +37904,7 @@ function openConfig(sec){
      <label><input type="checkbox" id="clKeep" checked> Manter as configurações (catálogos, parâmetros de processo, preço, zonas, cabeçotes)</label>
      <label class="f"><span>Para confirmar, digite LIMPAR</span><input type="text" id="clTxt" autocomplete="off" style="max-width:200px"></label>
      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="clBk">Exportar backup antes</button><button class="btn danger" id="clGo" disabled>Limpar base de dados</button></div><div id="clMsg"></div></div>`}
-   <div class="info">${ui.demo?'Demonstração ativa: o backup exporta os dados simulados.':S.mode==='db'?'Os dados ficam numa base compartilhada desta página: quem tem acesso vê e registra as mesmas informações. O backup é uma cópia de segurança extra.':S.mode==='local'?'Os dados estão salvos só neste navegador. Exporte o backup com frequência.':'Exemplo ativo: nada é gravado.'}</div>
+   <div class="info">${ui.demo?'Demonstração ativa: o backup exporta os dados simulados.':S.mode==='db'?'Os dados ficam numa base compartilhada desta página: quem tem acesso vê e registra as mesmas informações. O backup é uma cópia de segurança extra.':S.mode==='local'?'Os dados estão salvos só neste navegador. Exporte o backup com frequência.':S.mode==='file'?'Os dados ficam na base da pasta da rede, para todas as estações. O backup é uma cópia de segurança extra.':'Exemplo ativo: nada é gravado.'}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bkE">Exportar backup (JSON)</button><label class="btn">Restaurar backup<input type="file" id="bkI" accept=".json" hidden></label><button class="btn" data-act="exportFifo">Fila FIFO (CSV)</button><button class="btn" data-act="exportHist">Histórico (CSV)</button></div><div id="bkMsg"></div><div id="bkList"></div>`;
   modal('Configuração',nav+`<div class="cfgbody">${body}</div>`,'',()=>{
     {const d=$('#ov .dlg');if(d)d.style.width='min(1280px,97vw)'}
@@ -37859,8 +37940,8 @@ function openConfig(sec){
       $('#bkE').addEventListener('click',()=>offerFile(`backup_fifo_${stamp()}.json`,JSON.stringify({version:2,exportedAt:nowDT(),lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg})));
       $('#bkI').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!ui.demo&amp;&amp;vacEspera.avisa())return;try{const d=JSON.parse(await f.text());if(!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
         /* 2.04 · pede confirmação antes de substituir e, se a cópia da base atual falhar, só continua com decisão explícita (antes restaurava direto e ignorava a falha) */
-        const sol=await restConferir(d);if(sol.length){$('#bkMsg').innerHTML=restHtml(sol)+`<p style="margin:8px 0">Substituir os dados atuais pelo backup "${esc(f.name)}"? Antes, a base atual é copiada para ${esc(PAGE.backupDir)}.</p><button class="btn" id="bkNao">Cancelar</button> <button class="btn danger" id="bkSim">${restBtn(sol)}</button>`;
-          const sim=await new Promise(r=>{$('#bkSim').addEventListener('click',()=>r(true));$('#bkNao').addEventListener('click',()=>r(false))});if(!sim){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}
+        const sol=await restConferir(d);sol.lanc.arq=f.name;if(sol.length||sol.lanc.length){$('#bkMsg').innerHTML=restHtml(sol)+`<p style="margin:8px 0">Substituir os dados atuais pelo backup "${esc(f.name)}"? Antes, a base atual é copiada para ${esc(PAGE.backupDir)}.</p><button class="btn" id="bkNao">Cancelar</button> <button class="btn danger" id="bkSim">${restBtn(sol)}</button>`;
+          const sim=await new Promise(r=>{restLancLiga(sol.lanc);$('#bkSim').addEventListener('click',()=>{if(restLancPronto(sol.lanc))r(true)});$('#bkNao').addEventListener('click',()=>r(false))});if(!sim){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}
         else if(!confirm(`Substituir os dados atuais pelo backup "${f.name}"? Antes, a base atual é copiada para ${PAGE.backupDir}.`))return;
         $('#bkMsg').innerHTML='<div class="info">Restaurando…</div>';let pre='';if(S.mode==='file'&amp;&amp;FS.base&amp;&amp;!ui.demo){try{pre=await fsBackupCopy('antes')}catch(e){if(!confirm(`Não consegui salvar a cópia da base atual antes de restaurar (${e.message||e}).\n\nSem essa cópia, os dados atuais não poderão ser recuperados. Restaurar mesmo assim?`)){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}}
         await restoreData(d,sol);closeModal();toast('Backup restaurado.'+(pre?' Cópia anterior: '+pre:''));render()}catch(err){$('#bkMsg').innerHTML=`<div class="alert">${esc(err.message||'Falha ao restaurar.')}</div>`}});
@@ -76296,8 +76377,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "cdedf5fa2a7fa5d938e9b801b2ab171cad3a9dd493b7a5c6bce637c7f4b67d22",
-      "bytes": 1913678
+      "sha256": "df8c20da860796b23aba81c834b41ab6fd142dd8048ea17b2db756093bf7eecb",
+      "bytes": 1928374
     },
     {
       "id": "paradas",
@@ -76345,7 +76426,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c3d2d23dc724e81dc69ee908351e425213ebe96a12a6cb902daeb9d1fd1a1694",
+  "enginesSha256": "89bb570ce580f8414da1e50cc0e7ae21d695f6555eb14776b62e5a8ca462d83f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

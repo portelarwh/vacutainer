@@ -4,6 +4,22 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · 25/12/2026, a publicar
+
+O saldo do barril restaurado é o do backup mais o que o histórico diz que foi feito depois dele. Nenhum registro sai do histórico. Vale para a lista da pasta e para o arquivo.
+
+- **Quando aparece:** só se há lançamento posterior. "Posterior" é o que não está no backup, seja qual for a data digitada. Sem isso, a janela é a de antes.
+- **O que a lista mostra, por barril:** a retirada, quem, quando, os kg e o saldo antes e depois. A escolha vale para todos, com ajuste em cada linha.
+  - **Manter** (padrão): desconta do saldo restaurado.
+  - **Cancelar o lançamento:** o mesmo registro de "Desfazer baixa" (a linha fica marcada, com pessoa, hora e motivo). Pede o Responsável, já preenchido.
+- **Exige decisão, sem escolha pronta:** retirada que passa do saldo do backup (folga de 0,5 kg, a da janela de retirada) e barril fora do estoque do backup. Mantido, esse barril continua como está hoje.
+- **Retirada do backup desfeita depois:** continua desfeita. **Kg corrigidos depois:** vale o corrigido.
+- **Barril finalizado depois do backup** por retirada total mantida ou com destino registrado: continua finalizado. Os outros voltam ao estoque, como antes, e saem dos finalizados (antes ficavam nos dois).
+- **Barril que voltou ao estoque pelo SAP depois do backup:** vale a quantidade que voltou, se ele está na lista.
+- **Outra estação:** lançamento feito com a lista aberta recusa a restauração e refaz a lista. O gravado no instante da escrita soma. Barril que ela finalizou antes de a restauração entrar continua finalizado.
+- **Base:** nenhum campo novo; exports, FIFO e consumo usam as mesmas contas.
+- **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas).
+
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
 - **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
