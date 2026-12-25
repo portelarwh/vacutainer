@@ -46619,9 +46619,9 @@ const kEst=o=>{const at=o.P+o.D,tot=at+o.B+o.O;return{itp:at?o.P/at:null,util:to
 function estadosNum(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!ex||!Array.isArray(ex.itens))return null;
  const[de,ate]=periodo(),m=mapaEq(),porEq={},R={},fora=new Set(),z=()=>({P:0,D:0,B:0,O:0,L:0,eqs:[]});
  for(const i of ex.itens){if(i.dia<de||i.dia>ate)continue;const o=porEq[i.equipamento]||(porEq[i.equipamento]=z());o.P+=+i.prodMin||0;o.D+=+i.paradaMin||0;o.B+=+i.bloqMin||0;o.O+=+i.ociosaMin||0;o.L+=+i.limitouMin||0}
- /* EQ-ARV-06 (25/12/2026) · gargalo, limitante e espera comparam só os equipamentos sem pai; no ponto com o pai e o subsistema dele vale o estado do pai (não soma duas vezes a mesma máquina) */
- const A=vacArea.de(((typeof vacCad==='function'&amp;&amp;vacCad())||{}).equipamentos),paiNoPonto=(c,k)=>{for(let p=A.pai(c);p!=null;p=A.pai(p))if(porEq[p]&amp;&amp;m[p]===k)return true;return false};
- for(const[c,o]of Object.entries(porEq)){Object.assign(o,kEst(o));const k=m[c];if(!k){fora.add(c);continue}if(paiNoPonto(c,k))continue;const r=R[k]||(R[k]=z());r.P+=o.P;r.D+=o.D;r.B+=o.B;r.O+=o.O;r.L+=o.L;r.eqs.push(c)}
+ /* EQ-ARV-06 (25/12/2026) · gargalo, limitante e espera comparam só os equipamentos sem pai; os valores dos pontos nas camadas não mudam com a árvore */
+ const A=vacArea.de(((typeof vacCad==='function'&amp;&amp;vacCad())||{}).equipamentos);
+ for(const[c,o]of Object.entries(porEq)){Object.assign(o,kEst(o));const k=m[c];if(!k){fora.add(c);continue}const r=R[k]||(R[k]=z());r.P+=o.P;r.D+=o.D;r.B+=o.B;r.O+=o.O;r.L+=o.L;r.eqs.push(c)}
  for(const r of Object.values(R)){Object.assign(r,kEst(r));r.principal=r.eqs.some(A.principal);r.espera=r.principal&amp;&amp;r.itp!=null&amp;&amp;r.itp>=ITP_META&amp;&amp;r.util!=null&amp;&amp;r.util<UTIL_ESPERA}
  /* gargalo: menor ITP entre os equipamentos com tempo ativo suficiente; limitante: o que mais segurou as outras máquinas (soma em minutos-máquina) */
  const L=Object.entries(porEq).filter(([c,o])=>m[c]&amp;&amp;A.principal(c));
@@ -76153,8 +76153,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "9c062e4fe8eedd5d3314f3f0a4f40fa6b4eb1b1f5e07a96c99cb83b9b46200ff",
-      "bytes": 1856681
+      "sha256": "42c032774db92663fc066eed066150328e3d2dd8829663877adf59fd84516fff",
+      "bytes": 1856507
     },
     {
       "id": "projetos",
@@ -76174,7 +76174,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "400d2066614c7876f06b0364e144bc7b236a010988da462e65013c2a37c724cd",
+  "enginesSha256": "76fead79f35f60883aaa9e2638e1d46e3f5044409bd9d5771d1cc9d3dc45b5a9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

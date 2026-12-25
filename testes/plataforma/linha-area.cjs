@@ -1,5 +1,5 @@
-// EQ-ARV-06 · Linha 360°: gargalo, limitante, espera e maior tempo produzindo comparam só equipamentos sem pai; no ponto com o pai e o
-// subsistema vale o estado do pai. 30 cenários sorteados contra a conta feita aqui, metade sem árvore (tudo como antes). Dados fictícios.
+// EQ-ARV-06 · Linha 360°: gargalo, limitante, espera e maior tempo produzindo comparam só equipamentos sem pai; os
+// valores dos pontos nas camadas não mudam com a árvore. 30 cenários sorteados contra a conta feita aqui, metade sem árvore (tudo como antes). Dados fictícios.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const quadro = require('./quadro-pronto.cjs'), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 let s = 77; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.floor(s / 2147483648 * n));
@@ -23,7 +23,7 @@ let s = 77; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.fl
       const K = it.map(i => ({ c: i.equipamento, P: i.prodMin, D: i.paradaMin, B: i.bloqMin, O: i.ociosaMin, L: i.limitouMin })), noMapa = K.filter(x => onde[x.c]), pr = noMapa.filter(x => !pai[x.c]);
       const itp = x => x.P / (x.P + x.D), tot = x => x.P + x.D + x.B + x.O;
       const g = pr.filter(x => (x.P + x.D) / tot(x) >= .5).sort((a, b) => itp(a) - itp(b) || b.D - a.D)[0], l = pr.filter(x => x.L > 0).sort((a, b) => b.L - a.L)[0], R = {};
-      for (const id of ids) { const L = noMapa.filter(x => onde[x.c] === id), tem = c => L.some(x => x.c === c), fica = L.filter(x => { for (let p = pai[x.c]; p; p = pai[p]) if (tem(p)) return false; return true; }); if (!fica.length) continue;
+      for (const id of ids) { const fica = noMapa.filter(x => onde[x.c] === id); if (!fica.length) continue;
         const o = fica.reduce((t, x) => ({ P: t.P + x.P, D: t.D + x.D, B: t.B + x.B, O: t.O + x.O, L: t.L + x.L }), { P: 0, D: 0, B: 0, O: 0, L: 0 }); R[id] = [o.P, o.D, o.B, o.O, o.L, fica.some(x => !pai[x.c]) && itp(o) >= .92 && o.P / tot(o) < .9]; }
       assert.deepEqual([r.g, r.l, r.R], [g ? g.c : null, l ? l.c : null, R], 'cenário ' + k + (arv ? ' com árvore' : ' sem árvore'));
       assert.match(r.html, /Gargalo do período/);
