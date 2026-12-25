@@ -4,6 +4,30 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## WASTE-BASE-INTEIRA · Waste: a base inteira pendente só grava sobre o arquivo de que partiu · plataforma 3.2.243, Waste 3.1.24 (25/12/2026; em revisão)
+
+Vale para o que espera a pasta sem ser operação da fila: Restaurar, e a alteração que não coube na fila. As operações da fila continuam reaplicadas sobre a base relida.
+
+- **Um registro só:** a pendência guarda a base, as linhas da auditoria por gravar e a partida (a pasta e o conteúdo do arquivo de que ela saiu). A cópia de consulta do navegador só tem partida conhecida se as duas marcas baterem.
+- **Uma porta só** (`gravaInteira`): grava se o arquivo da pasta agora for o da partida. Se as linhas dela já estão na pasta, não grava de novo: usa a base da pasta, sem aviso.
+- **Dúvida:** arquivo mudado, outra pasta (mesmo com cópia idêntica), partida desconhecida ou pendência salva por versão anterior. Nada é gravado por cima; a cópia é baixada (`_NAO-GRAVADO`), com aviso, e a página usa a base da pasta. A data do arquivo não decide.
+- **Base criada em outra pasta, vazia, com os dados deste navegador:** a pendência entra só na pasta nova. A cópia é baixada e o aviso diz que ela não foi gravada na pasta de origem. Na mesma pasta, com a base recriada, não há cópia nem aviso.
+- **Pendência da versão anterior marcada como "tudo na fila":** se a cópia do navegador tem alteração fora da fila que não está na pasta (entre as 200 últimas linhas da auditoria), a cópia é baixada, com aviso, uma vez.
+- **Navegador sem espaço:** nada fica para gravar depois do F5. No Restaurar, a cópia é baixada na hora, com aviso; a alteração com operação tem Baixar em "Alterações não gravadas". Com a página aberta, ela ainda grava quando a pasta responde, pela mesma regra.
+- **Duas abas:** a aba que assume a pendência de outra assume também a partida dela.
+- **Testes:** `waste-aviso` (P1-a, P1-b, P3) e `waste-base-sorteio` (sorteado, sementes fixas; mais sementes: `node testes/plataforma/waste-base-sorteio.cjs 1 40 20`).
+
+## WASTE-AVISO · Waste: o aviso de alteração que saiu da base só fala do que sabe · plataforma 3.2.243, Waste 3.1.24 (25/12/2026; em revisão)
+
+- **Escrita que falhou antes de trocar o arquivo:** nunca chegou à pasta e deixa de ser procurada nela, se está mesmo guardada na fila deste navegador (conferido uma a uma). A que não coube no navegador mantém o rastro: se a página fechar, o aviso diz que a gravação foi interrompida.
+- **Por pasta:** descartar uma cópia não gravada só mexe no acompanhamento da pasta conectada.
+- **Gravação interrompida** (página fechada ou erro ao fechar o arquivo): se a alteração não está na base e não está na fila nem em "Alterações não gravadas", o aviso diz que a gravação foi interrompida e pode não ter chegado à pasta. "Já gravada" só aparece para a que foi confirmada. A que foi gravada, mas a página fechou antes da conferência, aparece como "Não foi possível confirmar".
+- **Refeita pela fila:** a mesma operação com outra linha na auditoria conta como a mesma, uma vez só.
+- **Auditoria esvaziada à mão:** sem linha tão antiga quanto a alteração, vale o efeito dela na base (campos da Configuração, ordem restaurada, comentário editado). O que continua valendo não vira aviso. Limite: se o mesmo campo da Configuração foi mudado de novo depois, a primeira mudança ainda gera aviso, porque não há registro que prove a troca. O mesmo vale para o que foi gravado antes desta versão.
+- **Pendência da base inteira** (Restaurar que não chegou à pasta): fica marcada como tal no navegador e não depende da fila. Alteração de outra pasta retida na fila não a descarta: ela grava quando a pasta responde. A regra de gravar está em WASTE-BASE-INTEIRA. Havendo também alteração desta pasta na fila, a base inteira vai antes.
+- **Guardado só no navegador:** a linha da auditoria, o código do item e, para edição sem item novo, os valores da operação (7 dias). Nada novo na base.
+- **Teste:** `waste-aviso`.
+
 ## Avisos, checklist com memória cheia e impressão · plataforma 3.2.242, Linha 2.54.2 (25/12/2026; em revisão)
 
 - **Avisos com o app fechado (AVISO-RESPOSTA):** se o Drive não confirma a ativação, o celular guarda o pedido e repete sozinho na próxima abertura e a cada rodada com sinal, até ter o número, sempre com o mesmo endereço de push. Se o Drive recusa de vez (token, por exemplo), aparece "recusados pelo Drive" com o motivo, e o celular para: tenta de novo em Tentar agora, com outra configuração ou em nova abertura do app. O receptor troca a inscrição anterior do mesmo aparelho, então fica uma só. Em Dados e envio aparece "esperando o Drive confirmar", com Tentar agora e Desativar. Teste `avisos-inscrever` (I a I5).
@@ -193,6 +217,7 @@ Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. 
 - **Comentário de relatório e nomes padrão:** levam o que a pessoa viu no clique. Se outra estação mudou depois, a tela pergunta antes de gravar por cima; pela fila, vai para "não gravadas" com Gravar o meu.
 - **Base:** campo novo e opcional `op` (id da operação) nas linhas de `audit` de perdas-base.json, aditivo; `schemaVersion` não muda (liberado pela coordenação, 24/12/2026). Sem mudança em fórmulas, números ou export.
 - **Ações abertas no export (r5):** toda gravação do arquivo relê Iniciativas, também a fila aplicada pela sincronização e pela conexão, a alteração antiga pendente e Criar a base. Leitura já em curso que começou antes do pedido, ou em outra pasta, não serve: é esperada e Iniciativas é lida de novo, tudo no mesmo prazo de 3 s por gravação (gravar, sincronizar, conectar), que conta só o tempo esperando Iniciativas, mesmo com duas releituras; sem tempo, null. Leitura pedida antes não conta como leitura feita.
+- **Auditoria cortada (WASTE-RELOGIO-CORTADA, 25/12/2026, a publicar):** a conferência "já gravada" não usa hora de computador. A alteração guarda na fila qual era a última linha da auditoria. Só se essa linha saiu da base o histórico do item vale como prova; na dúvida, a alteração não conta como gravada.
 - **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-reabre-mes` (7 casos), `waste-fila-r4` (14 casos: sem espaço, nota, auditoria cortada, Vincular, erro na conferência, nomes padrão, gravação com alteração presa, prazo de Iniciativas, base lenta, descartada com dependentes (3), fechar a página, outra aba), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
@@ -497,6 +522,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
   - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
   - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
 - **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia e no instante da escrita (`vacEscreverSeIgual`): o que outra estação gravou nesse meio-tempo fica.
+- **GEL-LIMPAR-COPIA (25/12/2026, a publicar):** se a base foi regravada sem gravação nova, a cópia é refeita uma vez e a limpeza segue. Se outra estação gravou, o motivo diz isso (antes podia dizer "cópia incompleta"). Quem gravou no instante da limpeza recebe "Confira suas alterações" com o que registrou; nada volta sozinho. Limite medido em [PENDENCIAS](../PENDENCIAS.md). Teste `gel-limpar-copia`.
 - Backup do dia e configurações mantidas: como antes.
 - **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
 - **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
