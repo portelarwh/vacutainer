@@ -15,6 +15,15 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **ADM-RESTAURA-F5 (Administração, base portal-base.json).** A alteração, inclusive Restaurar cópia, fica guardada no navegador antes de ir para a pasta. Se a página recarrega no meio e outra estação gravou por cima, a sua cópia é baixada (_NAO-GRAVADO) e o aviso cita a alteração, por exemplo "Base restaurada de cópia (arquivo.json)".
 - **ADM-SEM-ESPACO (Administração, base portal-base.json).** Pasta fora e página recarregada: a alteração guardada é gravada quando a pasta volta, se a base dela não mudou, inclusive Restaurar cópia. Se este navegador estiver sem espaço, a alteração não fica guardada: a página avisa na hora e mostra uma faixa vermelha com Baixar, que sai quando a gravação na pasta dá certo. Se a página recarregar antes disso, a mensagem seguinte diz qual alteração não ficou.
 
+## WASTE-CORRIDA · Waste: a alteração que outra estação cobriu no mesmo instante volta sozinha · 25/12/2026, a publicar
+
+- **O que acontece:** duas estações conferem o arquivo e gravam no mesmo instante; a última a fechar cobre a outra. A coberta volta à fila sozinha, com aviso, e é gravada uma vez, com o autor e a hora de quem fez. Uma alteração seguinte espera a coberta entrar antes.
+- **Mesmo campo mudado pela outra estação:** fica o da pasta, e a minha vai para "Alterações não gravadas". Quem já tinha escolhido "Gravar o meu" responde de novo.
+- **Quando é corrida:** a base da pasta tem linhas da auditoria que eu também tinha e termina numa que eu não tinha, com data a até 2 min da minha gravação e a mesma última restauração. Fora disso (cópia recolocada, restauração, auditoria esvaziada) só aparece o aviso da WASTE-AVISO.
+- **Não voltam sozinhos:** Restaurar e importação. Só avisam. Mês fechado volta só se os números ainda forem os mesmos.
+- **Guardado só no navegador** (24 h, `vacFila('perdas').confirmar`); a alteração vista na pasta mais de 2 min depois de gravada deixa de ser acompanhada. Nada novo na base.
+- **Teste:** `waste-corrida` (corridas forçadas e um sorteio de 5 s; mais tempo: `node testes/plataforma/waste-corrida.cjs 20 100 5 so`).
+
 ## WASTE-BASE-INTEIRA · Waste: a base inteira pendente só grava sobre o arquivo de que partiu · plataforma 3.2.243, Waste 3.1.24 (25/12/2026; em revisão)
 
 Vale para o que espera a pasta sem ser operação da fila: Restaurar, e a alteração que não coube na fila. As operações da fila continuam reaplicadas sobre a base relida.
@@ -997,7 +1006,7 @@ Antes, o Waste comparava só o número da revisão. Duas estações podiam grava
 - **Identidade da base (`marca`):** revisão, última linha da auditoria, tamanho e último item das listas. Nenhum campo novo na base.
 - **Base diferente na pasta:** a página adota a da pasta e reaplica só a operação em curso.
 - **Mesmo milissegundo (`horaNova`):** cada linha nova da auditoria tem hora própria.
-- **Aviso (`Sumiu`):** o que foi gravado neste navegador nos últimos 7 dias e saiu da base aparece no alto, com a ação, o detalhe, quem e quando, até "Entendi". Vale por pasta. "Entendi" de outra pessoa não apaga o aviso de quem gravou. Nada volta sozinho.
+- **Aviso (`Sumiu`):** o que foi gravado neste navegador nos últimos 7 dias e saiu da base aparece no alto, com a ação, o detalhe, quem e quando, até "Entendi". Vale por pasta. "Entendi" de outra pessoa não apaga o aviso de quem gravou. O aviso não refaz nada; a coberta no mesmo instante volta pela WASTE-CORRIDA.
 - **Guardado no navegador:** só a linha da auditoria e o código do item. Sem espaço, a página avisa.
 - **Sem aviso falso:** linha arquivada pelo corte da auditoria e restauração feita pela própria pessoa neste navegador (em outro computador, o primeiro avisa).
 - **Feita com a pasta fora do ar e enviada depois:** também é acompanhada. A intenção é guardada antes de gravar (`Sumiu.intencao`), para o caso de a página fechar no meio.
