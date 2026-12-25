@@ -46623,15 +46623,15 @@ function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNo
 function colocouAvisa(D){const E=colocEst(D),ja=new Set(),nome=q=>q&amp;&amp;(q.porId&amp;&amp;q.porId===vacPessoa.eu().id?'você':vacPessoa.nome(q.porId,q.por))||'pessoa não identificada';
  for(const{velho,o}of E.ev.splice(0)){const c=String(o.cod),p=(D.pontos||[]).find(q=>String(q.id)===velho),onde=pontoDoEq(c);if(!p||p.ativo===false||!onde||String(onde)===velho||ja.has(velho+'|'+c))continue;ja.add(velho+'|'+c);
   toast(`${c}: fica no Ponto ${numeroPonto(P(onde))}, colocado por ${nome(colocouMeu(D,c,String(onde)))} depois, neste computador. O Ponto ${numeroPonto(p)}, onde ${nome(o)} o tinha colocado, continua no mapa sem ele. Confira.`,1)}}
-/* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador) ou sem nome, não diz "outra estação" */
-const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!!por&amp;&amp;por!==user()}};
+/* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador), não diz "outra estação" */
+const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!por||por!==user()}};
 function pontoConfere(recusadas,ops,antes,D){if(D)colocouAvisa(D);if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
  const junto=id=>{const n=J.get(String(id));if(!n)return'';J.delete(String(id));return n>1?` ${n} alterações desse ponto também não foram gravadas.`:' 1 alteração desse ponto também não foi gravada.'};
  let semPerm=false;for(const o of recusadas){if(D&amp;&amp;pontoNaoNasceu(D,o))continue;if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
-  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c),u=colocQuem(D||{},c,d),onde=d?'Ponto '+numeroPonto(P(d)):'mapa';if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. ${u.outra?`Outra estação (${u.por}) já tinha colocado no ${onde}`:`Já estava no ${onde}${u.por?', colocado por '+u.por:''}`}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c),u=colocQuem(D||{},c,d),onde=d?'Ponto '+numeroPonto(P(d)):'mapa';if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. ${u.outra?`Outra estação${u.por?' ('+u.por+')':''} já tinha colocado no ${onde}`:`Já estava no ${onde}, colocado por ${u.por}`}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
@@ -50136,7 +50136,7 @@ async function sobreColocarEm(xy,area){const c=App.sobre;App.sobreCol=false;
  toast(msg+' Aguardando gravação.');if(!Store.dir||!Store.perm)return;
  const falta=()=>Store.queue.some(o=>ids.includes(o.qid));clearTimeout(Store.t);const av=App.sobreAvisa||(App.sobreAvisa=new Set());ids.forEach(q=>av.add(q));try{await Store.save();
  for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));}finally{ids.forEach(q=>av.delete(q))}
- const d=pontoDoEq(c);if(falta())toast(msg+' Ainda não gravado.',1);else if(d&amp;&amp;d!==id){if(App.sobre===c)App.sel=d;if(App.recusados&amp;&amp;App.recusados.has(q1)){const u=colocQuem(Store.data,c,d);toast(u.outra?`${c} já tinha sido colocado no Ponto ${numeroPonto(P(d))} por outra estação (${u.por}); nenhum ponto novo foi criado.`:`${c} já estava no Ponto ${numeroPonto(P(d))}${u.por?', colocado por '+u.por:''}; nenhum ponto novo foi criado.`,1)}render()}   /* não recusado: outro Colocar deste navegador, mais novo, ficou com o equipamento; colocouAvisa já disse */else toast(msg+' Gravado.');
+ const d=pontoDoEq(c);if(falta())toast(msg+' Ainda não gravado.',1);else if(d&amp;&amp;d!==id){if(App.sobre===c)App.sel=d;if(App.recusados&amp;&amp;App.recusados.has(q1)){const u=colocQuem(Store.data,c,d);toast(u.outra?`${c} já tinha sido colocado no Ponto ${numeroPonto(P(d))} por outra estação${u.por?' ('+u.por+')':''}; nenhum ponto novo foi criado.`:`${c} já estava no Ponto ${numeroPonto(P(d))}, colocado por ${u.por}; nenhum ponto novo foi criado.`,1)}render()}   /* não recusado: outro Colocar deste navegador, mais novo, ficou com o equipamento; colocouAvisa já disse */else toast(msg+' Gravado.');
  sobreRefazer()}
 /* Esc (fase de captura): primeiro o que está aberto dentro da Linha 360°, uma coisa por Esc; com nada aberto, a casca fecha a sobreposição */
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented)return;const H=sobreCasca();if(!H)return;
@@ -76235,8 +76235,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "a5db1374c01b79b41d50af5e834eef38ba615c8e5bf3f0276854eb2c971e2a2a",
-      "bytes": 1877869
+      "sha256": "b482ff28809d285d9e7a0bbc626bb80581e4e07775202fdbd2216aad0bb58bbb",
+      "bytes": 1877862
     },
     {
       "id": "projetos",
@@ -76256,7 +76256,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e54ebd46ce4ffc0baafc4b39cbad5c272d319082519eb845fef7806752430a31",
+  "enginesSha256": "1936cefeae43522a950c2c49070f2ddd88aa1fca31c8fdbac1105a5587c54399",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
