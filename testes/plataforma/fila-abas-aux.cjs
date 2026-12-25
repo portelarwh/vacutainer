@@ -6,6 +6,9 @@ const MOD = [
   ['paradas', 'Módulo Paradas', 'paradas-base.json', t => { Store.commit({ k: 'cfg', key: 'zz' + t, v: t }); return [Store.queue.at(-1).qid, Store.origem]; }, fila, fora, () => Store.save(), (b, id) => (b.auditoria || []).filter(a => a.id === id || a.op === id || a.qid === id).length],
   ['equip', 'Módulo Equipamentos', 'equipamentos-base.json', t => { Store.commit({ k: 'osc', ac: Store.data.os[0].id, f: { descricao: t } }); return [Store.queue.at(-1).qid, Store.origem]; }, fila, fora, () => Store.save(), (b, id) => (b.auditoria || []).filter(a => a.id === id).length],
   ['inic', 'Módulo Iniciativas / Ações', 'iniciativas-base.json', t => { Store.commit({ k: 'campos', ac: Store.data.acoes[0].id, f: { titulo: t } }); return [Store.queue.at(-1).qid, Store.origem]; }, fila, fora, () => Store.save(), (b, id) => (b.auditoria || []).filter(a => a.id === id).length],
+  /* Linha 360°: o 9º é o mesmo campo do mesmo ponto, para conferir também o valor que fica (última alteração feita, em qualquer aba) */
+  ['linha', 'Módulo Linha 360°', 'linha360-base.json', t => { Store.commit({ k: 'chk', it: { id: 'CK-' + t, titulo: t, ponto: null, posto: null, frequencia: 'turno', ativo: true } }); return [Store.queue.at(-1).qid, Store.origem]; }, fila, fora, () => Store.save(), (b, id) => (b.auditoria || []).filter(a => a.id === id).length,
+    { faz: t => { Store.commit({ k: 'ponto', it: { id: '1', nome: 'Nome ' + t } }); const o = Store.queue.at(-1); return [o._seq, Store.origem, o.it.nome]; }, le: b => ((b.pontos || []).find(p => p.id === '1') || {}).nome }],
   ['perdas', 'Módulo Waste', 'perdas-base.json', async t => { await commit('Comentário', opMut('comentario', { ed: false, id: null, novoId: 'com-' + t, ordem: '900', v: { tipo: 'comentário', texto: t } }), 'ordem 900'); return ['com-' + t, WF.origem]; }, 'WF.Q.filter(o=>WF.daqui(o))', 'WF.retidas()', () => syncNow(true), (b, id) => b.comments.filter(c => c.id === id).length + 100 * Math.max(0, b.audit.filter(a => a.op && b.audit.filter(x => x.op === a.op).length > 1).length)],
   ['gel', 'Módulo Gestão de Gel', 'fifo-base.json', async t => { const ch = newCh(), o = FS.pasta; ch.events.push({ id: 'ev-' + t, type: 'obs', at: nowDT(), text: t }); await backend.commit(ch); return ['ev-' + t, o]; }, 'FS.pending', '(FS.outras||[])', () => fsFlush(), (b, id) => b.events.filter(e => e.id === id).length],
 ];
@@ -14,7 +17,7 @@ const inicio = () => { const o = FileSystemFileHandle.prototype.createWritable; 
   /* duas-estacoes separa as estações por prefixo; a lista de bancos também sai sem ele, como no navegador */
   const l = IDBFactory.prototype.databases, P = window.__est + '::'; IDBFactory.prototype.databases = async function () { return (await l.call(this)).filter(x => x.name.startsWith(P)).map(x => ({ ...x, name: x.name.slice(P.length) })); };
   if (window === top) window.showDirectoryPicker = async () => { window.__pegou = 1; return (await navigator.storage.getDirectory()).getDirectoryHandle(sessionStorage.getItem('__alvo') || 'Somente-Ficticio'); }; };
-module.exports = async function abas(mod, n, fn) {
+module.exports = async function abas(mod, n, fn, nomes = Array(n).fill('A')) {
   const [rota, tit, arq, faz, Q, R, grava, vezes] = mod;
   await duas(rota, tit, async (...X) => {
     const url = X[0].p.url(), P1 = 'Somente-Ficticio', P2 = 'Pasta Dois', ate = async (f, m, ms = 40000) => { for (const t = Date.now(); ; await new Promise(r => setTimeout(r, 200))) { let v = null; try { v = await f(); } catch (e) { if (Date.now() - t > ms) throw e; } if (v) return v; if (Date.now() - t > ms) throw new Error(m); } };
@@ -44,6 +47,6 @@ module.exports = async function abas(mod, n, fn) {
       for await (const [k, h] of um.entries()) { if (h.kind !== 'file') continue; const w = await (await dois.getFileHandle(k, { create: true })).createWritable(); await w.write(await (await h.getFile()).text()); await w.close(); } }, [P1, P2]);
     for (const x of X) { await x.p.addInitScript(inicio); await T.f5(x); }
     await fn(T, X);
-  }, Array(n).fill('A'));
+  }, nomes);
 };
 module.exports.MOD = MOD;

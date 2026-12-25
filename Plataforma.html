@@ -45599,7 +45599,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
   if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){renderGuardando();return}if(sobreCasca()||!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);renderGuardando();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela (escondido ou aberto por cima de outra página, também quando a sobreposição fechou durante a leitura): não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
      /* SOBRE-CRIA (23/12/2026): no Mapa aberto por cima da ficha não pergunta nem cria; sobreConferir diz o motivo e fecha */
-   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();fotosEsquecer();if(this.dir&amp;&amp;this.perm)await this.reload();else lerFotos(true);   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
+   const origem0=antes.dir?await vacOrigemPasta(antes.dir).catch(()=>''):'';
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);vacVoltaOrigem(this,origem0);/* LEITURA-CRIA-ORIGEM */this._criarNao=recusou;if(this.queue.length&amp;&amp;this.origem===recusou)this.lastErr=this.naoCriar();fotosEsquecer();if(this.dir&amp;&amp;this.perm)await this.reload();else lerFotos(true);   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();renderGuardando()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();renderGuardando()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
@@ -76194,8 +76195,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "879abc7b621c8267b25cf6ae97b1251db50603804eec30d21d6414a3197ead97",
-      "bytes": 1869831
+      "sha256": "27f5da27788097e0a5963106d707d647eaf5d6702811aa73ce29aef551146c51",
+      "bytes": 1869985
     },
     {
       "id": "projetos",
@@ -76215,7 +76216,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2dfe13e84d26905f3cc0fd7b2748a8ade7274ddebb71f1a72da0225431c6b04d",
+  "enginesSha256": "a68a820403af71c9faae9bbcccae474d73460d714f1294f590ab92de6e06ce70",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
