@@ -9436,10 +9436,17 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(c.op.tipo==='parametros')return CelBloco.linhas(x.atual,x.antes,x.depois).map(r=>({...r,q:(c.escolha||{})[r.k]||''})).filter(r=>!deq(r.a,r.d));
   const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
   return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
+ /* CEL-CONFLITO-BLOCO: alterações seguidas da mesma pessoa no mesmo campo são decididas na ordem. espera = a de cima ainda não foi decidida.
+    Aplicada a de cima, a de baixo passa a comparar com o que ela grava: se era só a continuação, não há mais o que perguntar */
+ esperaOutra(C,i){const c=C[i];return!!c.campos&amp;&amp;C.slice(0,i).some(d=>d.op.tipo===c.op.tipo&amp;&amp;String(d.op.codigo)===String(c.op.codigo)&amp;&amp;(d.tipo==='existe'||(d.campos||[]).some(x=>c.campos.some(y=>y.campo===x.campo))))},
+ seguidas(C,op){const o=this.fila.find(x=>x.id===op.id);if(!o)return;
+  for(let j=0;j<C.length;j++){const y=C[j];if(!y.campos||y.op.tipo!==op.tipo||String(y.op.codigo)!==String(op.codigo))continue;const n=y.campos.length;
+   y.campos=y.campos.filter(x=>{const m=(o.mudancas||{})[x.campo];if(!m)return true;x.atual=clone(m.depois);return!deq(x.atual,x.antes)&amp;&amp;!deq(x.atual,x.depois)});
+   if(!y.campos.length){this._resolvidas.push(y.op.id);C.splice(j--,1)}else if(y.campos.length<n)y.motivo=y.campos.map(x=>`"${x.campo}" foi mudado por outra pessoa`).join('; ')}},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* contrato 2: vigências que outra pessoa gravou, corrigiu ou retirou e que a minha alteração tiraria, desfaria ou traria de volta (em qualquer lista com data "de" ou "from"). Com uma delas, não há "Aplicar a minha" */
   const tira=c=>cadVigPerde(c);
-  const mk=(v,r)=>r.txt?`<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.txt(v))}</span>`:v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${esc(r.k)}"><td class="small">${esc(r.l)}</td><td class="small">${mk(r.a,r)}</td><td class="small">${mk(r.b,r)}</td><td class="small"><b>${mk(r.d,r)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${esc(r.k)}" data-q="${q}" aria-label="${esc(t+': '+r.l)}">${t}</button>`).join('')}</td></tr>`;
+  const mk=(v,r)=>r.txt?`<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.txt(v))}</span>`:v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${esc(r.k)}"><td class="small">${esc(r.l)}</td><td class="small">${mk(r.a,r)}</td><td class="small">${mk(r.b,r)}</td><td class="small"><b>${mk(r.d,r)}</b></td><td class="small">${!r.minha?'Fica como na pasta':this.esperaOutra(C,i)?'':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${esc(r.k)}" data-q="${q}" aria-label="${esc(t+': '+r.l)}">${t}</button>`).join('')}</td></tr>`;
   const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):c.op.tipo==='parametros'?t.replace(/\bcelular\b/,'Apps de celular'):t,CX=C.map(c=>this.celCaixas(c));
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
    ${C.map((c,i)=>`<div class="card"><h3>${esc(nome(c,opTxt(c.op)))}</h3><p class="small">${esc(nome(c,c.motivo))} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
@@ -9448,7 +9455,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     ${tira(c).map(v=>`<p class="note e" data-tira>A sua alteração ${v.oque} vigência de ${fmtD(v.de)}${v.por?' criada por '+esc(v.por):''}${v.fim||''}, por isso não pode ser aplicada por cima. ${v.faz}</p>`).join('')}
     ${c.tipo==='restauracao'?`<p class="note e" data-apaga><b>Atenção:</b> restaurar agora apaga tudo o que foi gravado no cadastro depois do seu pedido, inclusive vigências (rev ${esc(c.op.baseRev)} até a rev ${esc(b.rev||'?')}). A versão atual vai antes para Backups.</p>`:''}
     ${CadPasso1.soCria(c.op)?'<p class="note e" data-sopasso1>Equipamento da proposta do celular (passo 1). O passo 1 só cria: este código já é de outro equipamento e não pode ser aplicado por cima. Descarte e faça o passo 1 de novo; ele usa o próximo código.</p>':''}
-    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada ${c.op.tipo==='parametros'?'linha':'caixa'}.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
+    ${this.esperaOutra(C,i)?'<p class="small muted" data-espera>Decida antes a sua alteração anterior deste mesmo campo, acima.</p></div>':CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada ${c.op.tipo==='parametros'?'linha':'caixa'}.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{let a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]'),i=0;const x=e.target.closest('[data-cx]');
    if(x){i=+x.dataset.ci;const c=C[i];if(x.dataset.cx)c.escolha={...c.escolha,[x.dataset.cx]:x.dataset.q};const L=this.celCaixas(c),o=this.fila.find(y=>y.id===c.op.id);if(L.some(r=>r.minha&amp;&amp;!r.q))return this.conflitosAbrir();
@@ -9460,7 +9467,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
    else{if(!a&amp;&amp;!d)return;i=+(a?a.dataset.ca:d.dataset.cd);
     if(!a&amp;&amp;C[i].caixas){const o=this.fila.find(y=>y.id===C[i].op.id);if(o){o.mudancas={celular:o.mudancas.celular};C[i].campos=[];a=true}}}   /* descarta o resto e mantém as caixas escolhidas */
    const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
-   if(a)this.forcar(c);else if(CadPasso1.soCria(c.op)){   /* passo 1: saem todas as ops da mesma proposta, e o item da caixa avisa */
+   if(a){this.forcar(c);this.seguidas(C,c.op)}else if(CadPasso1.soCria(c.op)){   /* passo 1: saem todas as ops da mesma proposta, e o item da caixa avisa */
     const sai=CadPasso1.irmas(this.fila,c.op),ids=new Set(sai.map(o=>o.id));this._descartadas=this._descartadas||new Map();sai.forEach(o=>this._descartadas.set(o.id,opTxt(o)));this.fila=this.fila.filter(o=>!ids.has(o.id));
     for(let j=C.length-1;j>=0;j--)if(ids.has(C[j].op.id)){this._resolvidas.push(C[j].op.id);C.splice(j,1)}CadPasso1.ocupado(c.op)}
    else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
@@ -77079,14 +77086,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "cc1716fbb07e34253c77620d85212e2e2bca2ae9c83f68b0d9935289a8240005",
-      "bytes": 1974414
+      "sha256": "7c31b91f1f3dd5fb9496a2fcf058826e820f71513dd731606a997f4a0ac0354a",
+      "bytes": 1975662
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "041714ca530c41a2081ba343713c85916d0a7bf1e1e62d3996aff63845297dd9",
+  "enginesSha256": "31742fa0f32d980dc3436a85a7cb2ffdf71c5d1acd445b835b85be71a00152bc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
