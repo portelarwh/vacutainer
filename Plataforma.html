@@ -13900,7 +13900,6 @@ const Store = (() => {
     return { p, o, L: L.map(x => Object.assign(x, { id: idVelha(x.v) })) }; };
   /* apaga o antigo ('pending' ou um item de 'pending.outras') cujo id de conteúdo é este */
   async function apagaAntiga(id) {
-    if (memConta) memConta.antigas.delete(id);
     const { o, L } = await lerAntigas(), dels = [], outras = o &amp;&amp; typeof o === 'object' ? Object.assign({}, o) : null; let mudouO = false;
     for (const x of L) if (x.id === id) { if (x.k === 'pending') dels.push('pending'); else { delete outras[x.c]; mudouO = true; } }
     if (mudouO) { if (Object.keys(outras).length) await IDB.set('pending.outras', outras).catch(e => console.warn('pendência', e)); else dels.push('pending.outras'); }
@@ -13932,7 +13931,7 @@ const Store = (() => {
     return ids.length > 0 &amp;&amp; naBase(Object.assign({}, p, { ids }), S.db);
   }
   /* juiz de 25/12 (P2): a pílula conta pelas chaves, sem ler as pendências (cada uma pode ter MB). A leitura inteira (orfas: a lista e a abertura)
-     deixa aqui as chaves que ela não oferece (inválidas ou já na base) e as antigas que não migraram; contaGuardadas usa isso */
+     deixa aqui as chaves que ela não oferece (inválidas ou já na base); contaGuardadas usa isso */
   let memConta = null;
   async function orfas() {
     await migrarAntigas().catch(e => console.warn('pendência', e));
@@ -13943,7 +13942,7 @@ const Store = (() => {
     /* juiz de 24/12 (P2-1): com o navegador cheio a migração não grava; a antiga continua oferecida (com Gravar agora) direto da chave antiga */
     const tem = new Set(ks); for (const x of (await lerAntigas()).L) if (!tem.has(PEND + x.id) &amp;&amp; !out.some(p => p.id === x.id)) { const { _outra, ...v } = x.v; out.push(Object.assign(v, { id: x.id, aba: '', velha: true })); }
     const R = out.filter(p => { const ja = String(p.id).startsWith('antiga-') &amp;&amp; jaNaBase(p); if (ja &amp;&amp; !p.velha) fora.add(PEND + p.id); return !ja; }).sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
-    memConta = { fora, antigas: new Set(R.filter(p => p.velha).map(p => p.id)) };
+    memConta = { fora };
     return R;
   }
   /* juiz de 24/12 (P2-1): a pílula conta o que a lista oferece, antigas não migradas incluídas. Juiz de 25/12 (P2): pelas chaves (sem ler as pendências);
@@ -13951,9 +13950,10 @@ const Store = (() => {
   async function contaGuardadas() {
     try {
       if (!memConta) { S.nGuardadas = (await orfas()).length; emit('status'); return; }
-      const vivas = await abasVivas(), ks = (await IDB.chaves(PEND).catch(() => [])) || [], tem = new Set(ks); let n = 0;
+      const vivas = await abasVivas(), todas = (await IDB.chaves('').catch(() => [])) || [], ks = todas.filter(k => k.startsWith(PEND)), tem = new Set(ks); let n = 0;
       for (const k of ks) { const id = k.slice(PEND.length), a = abaDe(id); if (id === S.pendId || (a !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(a)) || memConta.fora.has(k)) continue; n++; }
-      for (const id of memConta.antigas) if (!tem.has(PEND + id)) n++;
+      /* a antiga que não migrou (navegador cheio) ou que outra aba da versão anterior gravou depois da última leitura: lê só as chaves antigas, se existirem */
+      if (todas.includes('pending') || todas.includes('pending.outras')) { const vistas = new Set(); for (const x of (await lerAntigas()).L) if (!vistas.has(x.id) &amp;&amp; !tem.has(PEND + x.id) &amp;&amp; !jaNaBase(Object.assign({}, x.v, { id: x.id }))) { vistas.add(x.id); n++; } }
       S.nGuardadas = n; emit('status');
     } catch (e) { }
   }
@@ -75769,8 +75769,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "8d52087ca2b67cefe4850b744b8233d77fdd8b20350ff71a21415ee93450f673",
-      "bytes": 2932455
+      "sha256": "cc5a76453e1c4929c52cbe44edbee58472d99e0180206459ddd5d47d1c3de47d",
+      "bytes": 2932729
     },
     {
       "id": "perdas",
@@ -75832,7 +75832,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "db9661e3a6ed073266e9aab46f4b09c1e161e05b1e54567890d0f57c0c8aa7af",
+  "enginesSha256": "c99f1c2edae2d4cb2e3112ae8f634b9f47f43ec9ba9eebc84fa74e54dff70733",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
