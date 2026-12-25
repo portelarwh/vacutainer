@@ -41584,20 +41584,23 @@ const Origem={_k:null,_ix:null,_c:new Map(),
 function origemAvisos(L){L=L||eventosTodos();return{semOrdem:L.filter(e=>{const o=Origem.de(e);return o.loteDigitado&amp;&amp;!o.ordem&amp;&amp;!!o.fonte}).length,soProducao:EVENTO_OEE.soProducao||0}}
 const ORIGEM_TXT={apontada:'apontada',lote:'pelo lote',horário:'pelo horário (trecho do MES)','lote em várias ordens':'lote em várias ordens: conferir o plano','lote sem ordem no plano':'lote sem ordem no plano da Produção','lote não encontrado':'lote não encontrado na Produção'};
 /* filtro global (período, equipamento, turno, classe) */
-const F={de:null,ate:null,eq:'',turno:'',cls:'',grupo:'',q:'',
+/* EQ-ARV-06 (25/12/2026) · Área = equipamento com filhos e os descendentes (vacArea, comum/bases). Minutos somados são minutos-máquina: não são tempo de linha parada.
+   Área que deixou de existir no cadastro não filtra nada; sem árvore, o filtro nem aparece. */
+const MM='minutos-máquina',areaEq=()=>vacArea.de((Ext.cad||(typeof vacCad==='function'&amp;&amp;vacCad())||{}).equipamentos),areaSel=()=>F.area&amp;&amp;areaEq().ehArea(F.area)?F.area:'';
+const F={de:null,ate:null,eq:'',area:'',turno:'',cls:'',grupo:'',q:'',
  init(){const ev=eventosTodos();const last=ev.reduce((m,e)=>e.dia>m?e.dia:m,'');const ate=last||todayISO();this.ate=ate;this.de=addDays(ate,-90)},
- apply(L,skip={}){const ig=Store.data.config.ignorarAntesDe;return L.filter(e=>(!ig||e.dia>=ig)&amp;&amp;(skip.de||!this.de||e.dia>=this.de)&amp;&amp;(!this.ate||e.dia<=this.ate)&amp;&amp;(skip.eq||!this.eq||e.equipamento===this.eq)&amp;&amp;(!this.turno||e.turno===this.turno)
+ apply(L,skip={}){const ig=Store.data.config.ignorarAntesDe,a=skip.area?'':areaSel(),S=a?areaEq().codigos(a):null;return L.filter(e=>(!S||S.has(String(e.equipamento)))&amp;&amp;(!ig||e.dia>=ig)&amp;&amp;(skip.de||!this.de||e.dia>=this.de)&amp;&amp;(!this.ate||e.dia<=this.ate)&amp;&amp;(skip.eq||!this.eq||e.equipamento===this.eq)&amp;&amp;(!this.turno||e.turno===this.turno)
   &amp;&amp;(skip.cls||!this.cls||classe(e)===this.cls)&amp;&amp;(skip.grupo||!this.grupo||String(Cad.code(codigoEf(e))?.grupo)===this.grupo))}};
-function filtrosHTML(opts={}){const eqs=Cad.eqs.filter(e=>e.ativo);
+function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,eqs=Cad.eqs.filter(e=>e.ativo&amp;&amp;(!S||S.has(String(e.codigo))));
  return`<div class="filters"><label>De<input type="date" id="fDe" value="${F.de||''}"></label><label>Até<input type="date" id="fAte" value="${F.ate||''}"></label>
  <label class="vk-opt">Atalho<select id="fAt"><option value="">—</option><option value="30">últimos 30 dias</option><option value="90">últimos 90 dias</option><option value="180">últimos 180 dias</option><option value="365">últimos 12 meses</option><option value="all">tudo</option></select></label>
- <label>Equipamento<select id="fEq"><option value="">Todos</option>${eqs.map(e=>`<option value="${esc(e.codigo)}"${F.eq===e.codigo?' selected':''}>${esc(e.nome)}${e.prov?' (provisório)':''}</option>`).join('')}</select></label>
+ ${areaEq().lista.length?`<label>Área<select id="fAr"><option value="">Linha inteira</option>${areaEq().opcoes(aS,esc)}</select></label>`:''}<label>Equipamento<select id="fEq"><option value="">Todos</option>${eqs.map(e=>`<option value="${esc(e.codigo)}"${F.eq===e.codigo?' selected':''}>${esc(e.nome)}${e.prov?' (provisório)':''}</option>`).join('')}</select></label>
  <label class="vk-opt">Turno<select id="fTu"><option value="">Todos</option>${Cad.turnos().map(t=>`<option${F.turno===t.codigo?' selected':''} value="${t.codigo}">${esc(t.codigo)}</option>`).join('')}</select></label>
  <label class="vk-opt">Classe<select id="fCl"><option value="">Todas</option>${Object.entries(CLASSE).filter(([k])=>!['velocidade','qualidade'].includes(k)).map(([k,v])=>`<option value="${k}"${F.cls===k?' selected':''}>${v[0]}</option>`).join('')}</select></label>
  <button type="button" class="b sm vk-mais" aria-expanded="false">Mais filtros ▾</button>${opts.busca?`<label style="flex:1;min-width:200px">Busca<input id="fQ" placeholder="descrição, peça, OS, técnico…" value="${esc(F.q)}"></label>`:''}
  <span class="sp"></span><span class="muted small">${opts.info||''}</span></div>`}
 function wireFiltros(){const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{fn(el.value);App.render()}};
- on('#fDe',v=>F.de=v);on('#fAte',v=>F.ate=v);on('#fEq',v=>F.eq=v);on('#fTu',v=>F.turno=v);on('#fCl',v=>F.cls=v);
+ on('#fDe',v=>F.de=v);on('#fAte',v=>F.ate=v);on('#fEq',v=>F.eq=v);on('#fAr',v=>{F.area=v;if(v&amp;&amp;F.eq&amp;&amp;!areaEq().codigos(v).has(F.eq))F.eq='';if(!v&amp;&amp;VIEWS.pareto.dim==='subs')VIEWS.pareto.dim='codigo'});on('#fTu',v=>F.turno=v);on('#fCl',v=>F.cls=v);
  on('#fAt',v=>{if(!v)return;const ev=eventosTodos();if(v==='all'){F.de=ev.reduce((m,e)=>!m||e.dia<m?e.dia:m,'')||null;F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||null}else{F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();F.de=addDays(F.ate,-(+v))}});
  const q=$('#fQ');if(q)q.oninput=()=>{F.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{if(!q.isConnected)return;const p=q.selectionStart;App.render();const n=$('#fQ');if(n){n.focus();n.setSelectionRange(p,p)}},300)}}
 /* =====================================================================================
@@ -41753,7 +41756,7 @@ function coberturaTempo(P){
  return P.fonte+conta;
 }
 function perdasNoRecorte(all=eventosTodos()){
- return F.apply(all,{eq:1,cls:1,grupo:1}).filter(e=>!NAO_PERDA.has(classe(e)));
+ return F.apply(all,{eq:1,area:1,cls:1,grupo:1}).filter(e=>!NAO_PERDA.has(classe(e)));
 }
 function temposTecnicos(quebras){
  const medir=campo=>{
@@ -42094,7 +42097,7 @@ function abrirAcao(id,pre={}){const a=id?Store.data.acoes.find(x=>x.id===id):{id
 /* ---------- equipamento (detalhe) ---------- */
 function abrirEquip(eq){const all=eventosTodos().filter(e=>e.equipamento===eq);const ate=all.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();const meses=[...new Set(all.map(e=>e.dia.slice(0,7)))].sort().slice(-13);
  const linha=eq==='LINHA'?[]:eventosTodos().filter(e=>e.equipamento==='LINHA');
- const S=meses.map(m=>statsEquip(all.filter(e=>e.dia.slice(0,7)===m),m+'-01',fimMesAteHoje(m),'',all.concat(linha).filter(e=>e.dia.slice(0,7)===m))[0]||{});const L=F.apply(all,{eq:1}),codigos=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min);
+ const S=meses.map(m=>statsEquip(all.filter(e=>e.dia.slice(0,7)===m),m+'-01',fimMesAteHoje(m),'',all.concat(linha).filter(e=>e.dia.slice(0,7)===m))[0]||{});const L=F.apply(all,{eq:1,area:1}),codigos=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min);
  const cls=['quebra','operacional','micro','setup','consumivel','organizacao','planejada','partida','outros'];
  const body=`<div class="grid g2"><div class="card"><b>Tempo de parada por mês e classe</b>${vbars(meses.map(m=>({k:m,label:brM(m)})),cls.map(c=>({nome:CLASSE[c][0],cor:CLASSE[c][1],v:meses.map(m=>all.filter(e=>e.dia.slice(0,7)===m&amp;&amp;classe(e)===c).reduce((s,e)=>s+e.minutos,0))})),{fmt:fmtMin})}</div>
  <div class="card"><b>MTBF (h) e MTTR histórico (min) por mês</b>${tabela([{h:'Mês',f:(r,i)=>brM(r.m)},{h:'Quebras',n:1,f:r=>n0(r.s.nQ)},{h:'MTBF h',n:1,f:r=>n1(r.s.mtbf)},{h:'MTTR min',n:1,f:r=>n0(r.s.mttr)},{h:'Parada',n:1,f:r=>fmtMin(r.s.min)}],meses.map((m,i)=>({m,s:S[i]})).reverse())}</div>
@@ -42120,16 +42123,16 @@ VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio()
  const op=Math.max(0,P.min-minExpostos);const nMic=perda.filter(e=>classe(e)==='micro').reduce((s,e)=>s+(e.ocorrencias||1),0);const tmp=perda.filter(e=>/^(OUT|NDI)$/.test(codigoEf(e))).length;
  const s1=pend.filter(p=>p.sev===1);const ac=s1[0]||pend[0];
  const meses=[...new Set(L.map(e=>e.dia.slice(0,7)))].sort();const cls=['quebra','operacional','micro','setup','consumivel','organizacao','planejada','partida','outros'];
- const pc=P.min>0?min/P.min:null;
+ const aS=areaSel(),pc=P.min>0&amp;&amp;!aS?min/P.min:null;   /* com área, a soma é de minutos-máquina: não se compara com o tempo programado da linha nem gera MTBF da linha */
  return`<div class="vk-hd"><div><h2>Visão geral das paradas</h2><p>Tempo parado, quebras e confiabilidade da linha</p></div></div>
  <div class="pux-faixa" data-pux-faixa="filtros">${filtrosHTML({info:`${n0(L.length)} registros · tempo programado ${coberturaTempo(P)}`})}${ativosHTML()}</div>
  ${vacLayout.sec('01','Indicadores principais','Tempo parado, quebras e confiabilidade com os filtros acima')}
- <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências','','clock')}${kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
- ${kpi('MTBF da linha',nQ&amp;&amp;P.min?n1(op/nQ/60)+' h':'—','entre quebras · '+P.fonte,'','gauge')}${kpi('MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra','','clock')}
+ <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências'+(aS?' · '+MM:''),'','clock')}${kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
+ ${kpi('MTBF da linha',nQ&amp;&amp;P.min&amp;&amp;!aS?n1(op/nQ/60)+' h':'—',aS?'não se aplica a uma área':'entre quebras · '+P.fonte,'','gauge')}${kpi('MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra','','clock')}
  ${kpi('Máquina crítica',SE[0]?.nome||'—',SE[0]?fmtMin(SE[0].min):'','','machine')}</div>
  ${SE[0]?`<div class="pux-kpi-act"><button type="button" class="b sm" data-vk-f="eq|${esc(SE[0].eq)}" title="Filtrar a página por ${esc(SE[0].nome)}">${ico('machine',15)} Filtrar ${esc(SE[0].nome)}</button></div>`:''}</div>
  <div class="pux-faixa" data-pux-faixa="secundarios"><div class="kpis pux-kpis-sec">${kpi('Microparadas',n0(nMic),'abaixo de '+Cad.limite+' min',nMic?'':'warn','repeat')}${kpi('Código temporário',n0(tmp),'OUT / NDI a classificar',tmp?'warn':'good','flag')}
- <div class="pux-sit"><span class="l">Parado em relação ao tempo programado</span><b>${pc==null?'—':pct(pc)}</b>${pc==null?'':`<div class="vk-bar" role="progressbar" aria-label="Tempo parado em relação ao tempo programado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(1,pc)*100)}"><i class="${pc>0.2?'crit':''}" style="width:${(Math.min(1,pc)*100).toFixed(1)}%"></i></div>`}${vacLayout.estado('none','Sem meta cadastrada para paradas')}</div></div>
+ <div class="pux-sit"><span class="l">Parado em relação ao tempo programado</span><b>${pc==null?'—':pct(pc)}</b>${pc==null?'':`<div class="vk-bar" role="progressbar" aria-label="Tempo parado em relação ao tempo programado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(1,pc)*100)}"><i class="${pc>0.2?'crit':''}" style="width:${(Math.min(1,pc)*100).toFixed(1)}%"></i></div>`}${vacLayout.estado('none',aS?'Não se aplica a uma área ('+MM+')':'Sem meta cadastrada para paradas')}</div></div>
  ${nMic<perda.length*0.05&amp;&amp;perda.length>50?`<div class="tint small pux-aviso" style="--tc:var(--warn)">Quase não há microparadas registradas (${n0(nMic)} de ${n0(perda.length)}). No Forms novo, use o campo <b>Quantas vezes aconteceu?</b> para contar as paradas curtas.</div>`:''}</div>
  ${vacLayout.sec('02','Prioridades','O que resolver agora')}
  <div class="pux-faixa pux-prio" data-pux-faixa="prioridades"><div class="acao tint ${s1.length?'vm':pend.length?'am':''}"><span class="t">Ação prioritária</span><span class="f">${esc(ac?ac.txt:'Nada urgente. Classificação em dia.')}</span>${ac?`<div><button class="b pri" data-go="${ac.go}">Resolver</button></div>`:''}</div>
@@ -42162,9 +42165,9 @@ function mapaCalor(L,modo){const hm=s=>{const m=/^(\d{1,2}):/.exec(s||'');return
 function parMeses(perda,meses){const T=meses.map(m=>({m,v:perda.filter(e=>e.dia.slice(0,7)===m).reduce((s,e)=>s+e.minutos,0)})),pior=T.length?T.reduce((a,b)=>b.v>a.v?b:a):null,melhor=T.length?T.reduce((a,b)=>b.v<a.v?b:a):null;
  if(T.length<2)return'';return`<div class="pux-meses"><button type="button" class="vk-dc" data-vk-f="mes|${pior.m}"><span class="l">Mês com mais parada</span><span class="v">${fmtMin(pior.v)}</span><span class="s">${esc(brM(pior.m))} · filtrar o mês</span></button><button type="button" class="vk-dc" data-vk-f="mes|${melhor.m}"><span class="l">Mês com menos parada</span><span class="v">${fmtMin(melhor.v)}</span><span class="s">${esc(brM(melhor.m))} · filtrar o mês</span></button></div>`}
 /* filtros ativos em pílulas (Equipamento, Turno, Classe, Grupo de código), com X para tirar; o período fica nos campos De/Até */
-function ativosHTML(){const A=[];if(F.eq)A.push(['eq','Equipamento',Cad.eqNome(F.eq)]);if(F.turno)A.push(['turno','Turno',F.turno]);if(F.cls)A.push(['cls','Classe',(CLASSE[F.cls]||[F.cls])[0]]);if(F.grupo)A.push(['grupo','Grupo',F.grupo+'xx '+(GRUPOS[F.grupo]||'')]);
+function ativosHTML(){const A=[];if(areaSel())A.push(['area','Área',(areaEq().lista.find(a=>a.codigo===areaSel())||{}).rotulo]);if(F.eq)A.push(['eq','Equipamento',Cad.eqNome(F.eq)]);if(F.turno)A.push(['turno','Turno',F.turno]);if(F.cls)A.push(['cls','Classe',(CLASSE[F.cls]||[F.cls])[0]]);if(F.grupo)A.push(['grupo','Grupo',F.grupo+'xx '+(GRUPOS[F.grupo]||'')]);
  return`<div class="pux-ativos" aria-live="polite">${A.length?`<span class="pux-at-l">Filtros ativos:</span>${A.map(([k,l,v])=>`<span class="pux-chip">${esc(l)}: <b>${esc(v)}</b><button type="button" data-pux-tira="${k}" aria-label="Tirar o filtro ${esc(l)}" title="Tirar o filtro">×</button></span>`).join('')}<button type="button" class="b sm" data-pux-tira="*">Limpar filtros</button>`:'<span class="pux-at-l muted">Sem filtro de equipamento, turno ou classe: a linha inteira no período.</span>'}</div>`}
-function wireAtivos(){$$('#main [data-pux-tira]').forEach(b=>b.onclick=()=>{const k=b.dataset.puxTira;if(k==='*'){F.eq='';F.turno='';F.cls='';F.grupo=''}else F[k]='';App.render()})}
+function wireAtivos(){$$('#main [data-pux-tira]').forEach(b=>b.onclick=()=>{const k=b.dataset.puxTira;if(k==='*'){F.eq='';F.area='';F.turno='';F.cls='';F.grupo=''}else F[k]='';App.render()})}
 /* 1.0.32 · Visão geral no padrão comum (vacLayout do kit): só apresentação dos números já calculados na tela */
 function parSit(L,perda,min,P,SE){const oc=perda.reduce((s,e)=>s+(e.ocorrencias||1),0),pc=P.min>0?min/P.min:null;
  return`<section class="vk-card vk-main" aria-label="Tempo de parada no período"><span class="l">Tempo de parada no período</span>
@@ -42229,10 +42232,11 @@ VIEWS.pareto={dim:'codigo',med:'min',html(){const all=F.apply(eventosTodos()).fi
  const K={codigo:['Código',e=>codigoEf(e),k=>codLabel(k)+' '+(Cad.code(k)?.nome||''),k=>GRUPO_COR(Cad.code(k)?.grupo)],grupo:['Grupo',e=>String(Cad.code(codigoEf(e))?.grupo??'?'),k=>k+'xx '+(GRUPOS[k]||'?'),k=>GRUPO_COR(k)],
   equip:['Equipamento',e=>e.equipamento,k=>Cad.eqNome(k)],classe:['Classe',e=>classe(e),k=>CLASSE[k][0],k=>CLASSE[k][1]],comp:['Componente',e=>D.tecnico[e.id]?.componente||e.peca||null,k=>k],modo:['Modo de falha',e=>D.tecnico[e.id]?.modo||null,k=>k],
   turno:['Turno',e=>e.turno,k=>k],eqcod:['Equipamento × código',e=>e.equipamento+'|'+codigoEf(e),k=>{const[a,b]=k.split('|');return Cad.eqNome(a)+' · '+codLabel(b)}],desc:['Palavras da descrição',e=>[...new Set(norm(e.descricao).split(/[^a-z0-9]+/).filter(w=>w.length>4&amp;&amp;!STOP.has(w)))],k=>k]};
+ const AR=areaEq(),aS=areaSel();if(AR.lista.length)K.area=['Área',e=>areaDe(e.equipamento),k=>k?AR.nome(k):'Fora de área'];if(aS)K.subs=['Subsistema',e=>AR.sub(aS,e.equipamento),k=>AR.nomeSub(aS,k)];if(!K[this.dim])this.dim='codigo';
  const[nm,kf,lf,cf]=K[this.dim];const G=agg(all,kf).sort((a,b)=>this.med==='min'?b.min-a.min:b.n-a.n);this.G=G;const sel=App.sel.par;const L=sel?(G.find(g=>g.k===sel)?.ev||[]):[];this.L=L;
  /* 1.1.0 · só apresentação: seletores agrupados (quebram linha no celular), legenda barra × % acumulado, referência de 80 % opcional
     (marca onde o acumulado passa de 80 %; não é meta), seleção ativa numa faixa própria. Agregação, ordenação e % acumulado como antes. */
- const r80=p80(),med=this.med==='min'?'tempo de parada':'ocorrências';
+ const r80=p80(),med=this.med==='min'?'tempo de parada'+(aS||this.dim==='area'?', '+MM:''):'ocorrências';
  return`${secH('bar','Pareto','tempo ou ocorrências por qualquer dimensão · clique numa barra para ver as paradas')}${filtrosHTML({info:`${n0(all.length)} paradas`})}${ativosHTML()}
  <div class="card pux-pctl"><div class="pux-pg"><span class="pux-pl">Dimensão</span><div class="seg pux-seg" id="pDim" role="group" aria-label="Dimensão do Pareto">${Object.entries(K).map(([k,v])=>`<button data-d="${k}" class="${this.dim===k?'on':''}" aria-pressed="${this.dim===k}">${v[0]}</button>`).join('')}</div></div>
  <div class="pux-pg"><span class="pux-pl">Medida</span><div class="seg" id="pMed" role="group" aria-label="Medida"><button data-m="min" class="${this.med==='min'?'on':''}" aria-pressed="${this.med==='min'}">Minutos</button><button data-m="n" class="${this.med==='n'?'on':''}" aria-pressed="${this.med==='n'}">Ocorrências</button></div></div>
@@ -42584,16 +42588,26 @@ function svgToPng(svg,width=1400){return new Promise((ok,ko)=>{const el=document
  const rt=document.documentElement,t0=rt.getAttribute('data-theme');rt.setAttribute('data-theme','light');const cs=getComputedStyle(rt);let txt;try{txt=new XMLSerializer().serializeToString(s).replace(/var\((--[\w-]+)\)/g,(m,v)=>cs.getPropertyValue(v).trim()||'#888')}finally{if(t0==null)rt.removeAttribute('data-theme');else rt.setAttribute('data-theme',t0)}if(!/xmlns=/.test(txt))txt=txt.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');txt=txt.replace(/<svg([^>]*)>/,'<svg$1><style>text{font-family:Arial,Helvetica,sans-serif}</style>');
  const vb=(s.getAttribute('viewBox')||'0 0 800 300').split(/\s+/).map(Number);const h=Math.round(width*vb[3]/vb[2]);const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=width;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,h);g.drawImage(im,0,0,width,h);ok(c.toDataURL('image/png'))};im.onerror=ko;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(txt)})}
 
+/* EQ-ARV-06 · Paradas por área no relatório: cada área principal (ou a do filtro) com os subsistemas dela; o que não é de área fecha a conta em "Fora de área".
+   Fora do relatório quando não há árvore ou quando a tela está filtrada por um equipamento. */
+function blocoArea(L){const A=areaEq(),aS=areaSel();if(!A.lista.length||F.eq)return[];
+ const T=L.reduce((s,e)=>s+e.minutos,0),pc=m=>T&amp;&amp;m!=null?pct(m/T):'—',R=(aS?[aS]:A.lista.filter(a=>a.nivel===1).map(a=>a.codigo)).map(c=>({c,p:A.paradas(L,c)})).filter(x=>x.p.n).sort((a,b)=>(b.p.min||0)-(a.p.min||0)),nm=m=>m==null?'—':n0(m);
+ const fora=aS?[]:L.filter(e=>!areaDe(e.equipamento)),fm=fora.reduce((s,e)=>s+e.minutos,0);
+ if(!R.length)return[{tipo:'texto',titulo:'Paradas por área',texto:'Sem paradas em área no período.'}];
+ return[{tipo:'tabela',titulo:'Paradas por área ('+MM+', não é tempo de linha parada)',cab:['Área','Subsistema','Minutos-máquina','Ocorrências','% do tempo'],num:[2,3,4],
+  linhas:[...R.flatMap(({c,p})=>[[A.nome(c),'Total',nm(p.min),n0(p.n),pc(p.min)],...p.porSubsistema.map(s=>['',A.nomeSub(c,s.cod),nm(s.min),n0(s.n),pc(s.min)])]),
+   ...(fora.length?[['Fora de área','',n0(fm),n0(fora.reduce((s,e)=>s+(e.ocorrencias||1),0)),pc(fm)]]:[])]}]}
 /* conteúdo do relatório: mesmos filtros (período, equipamento, turno, classe) da tela */
 function relParadas(){const all=eventosTodos(),L=F.apply(all).filter(e=>!NAO_PERDA.has(classe(e))),exp=perdasNoRecorte(all),P=programado(exp,F.de,F.ate,F.turno);const per=`${F.de?br(F.de):'início'} a ${F.ate?br(F.ate):'hoje'}`;
  const min=L.reduce((s,e)=>s+e.minutos,0),n=L.reduce((s,e)=>s+(e.ocorrencias||1),0),S=statsEquip(L,F.de,F.ate,F.turno,exp),nQ=S.reduce((s,x)=>s+x.nQ,0),mQ=S.reduce((s,x)=>s+x.mQ,0);
  const G=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min),{de,ate,R,acoes}=recorrenciasNoRecorte(all),Rc=R.slice(0,30);
- const filt=[F.eq?'equipamento '+Cad.eqNome(F.eq):'',F.turno?'turno '+F.turno:'',F.cls?'classe '+(CLASSE[F.cls]||[F.cls])[0]:'',F.grupo?'grupo '+F.grupo+'xx':''].filter(Boolean).join(' · ');
+ const filt=[areaSel()?'área '+areaEq().nome(areaSel())+' ('+MM+')':'',F.eq?'equipamento '+Cad.eqNome(F.eq):'',F.turno?'turno '+F.turno:'',F.cls?'classe '+(CLASSE[F.cls]||[F.cls])[0]:'',F.grupo?'grupo '+F.grupo+'xx':''].filter(Boolean).join(' · ');
  return{titulo:'Paradas da linha',subtitulo:'Paradas'+(filt?' · '+filt:''),periodo:per,arquivo:'Paradas_'+(F.de||'')+'_'+(F.ate||todayISO()),blocos:[
   {tipo:'kpis',itens:[['Tempo de parada',fmtMin(min),n0(n)+' ocorrências',''],['Quebras',n0(nQ),fmtMin(mQ)+' de quebra',nQ?'bad':'good'],['MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra',''],['Máquina crítica',S[0]?.nome||'—',S[0]?fmtMin(S[0].min):'','']]},
   {tipo:'svg',titulo:'Pareto por código (tempo de parada e % acumulado)',svg:hbars(G.slice(0,12).map(g=>({k:g.k,label:codLabel(g.k)+' '+(Cad.code(g.k)?.nome||''),v:g.min,n:g.n})),{pareto:1,w:900,lw:330,fmt:fmtMin,total:min})},
   {tipo:'tabela',titulo:'Pareto por código',cab:['Código','Nome','Minutos','Ocorrências','% do tempo'],num:[2,3,4],linhas:G.slice(0,25).map(g=>[codLabel(g.k),Cad.code(g.k)?.nome||'',n0(g.min),n0(g.n),min?pct(g.min/min):'—'])},
   {tipo:'tabela',titulo:'Equipamentos',cab:['Equipamento','Parada','Ocorrências','Quebras','MTBF (h)','MTTR histórico (min)','Espera média (min)','Reparo médio (min)','Disponibilidade'],num:[1,2,3,4,5,6,7,8],linhas:S.map(s=>[s.nome,fmtMin(s.min),n0(s.n),n0(s.nQ),n1(s.mtbf),n0(s.mttr),fmtTempoTecnico(s.espera,s.nQ),fmtTempoTecnico(s.reparo,s.nQ),pct(s.disp)])},
+  ...blocoArea(L),
   {tipo:'texto',titulo:'Cobertura do tempo programado',texto:coberturaTempo(P)},
   {tipo:'tabela',titulo:'Recorrência · '+br(de)+' a '+br(ate),cab:['Equipamento','Código','Componente','Na janela','Meses seguidos','Última','Ação · eficácia','Antes → depois / 100 h'],linhas:Rc.map(r=>{
    const A=acoes.get(r.k)||[],C=comparacaoEficacia(r,A,all,ate);
@@ -42603,7 +42617,7 @@ function relParadas(){const all=eventosTodos(),L=F.apply(all).filter(e=>!NAO_PER
   }),destaque:Rc.map(r=>r.n30>=6?'hl3':r.meses>=3?'hl2':'')}]}}
 /* E8 · ação no Planner (Iniciativas) com a fotografia do que motivou e o link para reconsultar; o Paradas não grava lá */
 function acaoPlanner(onde,dim,k,rot,L,x={}){const min=L.reduce((s,e)=>s+(+e.minutos||0),0),n=L.reduce((s,e)=>s+(e.ocorrencias||1),0),dias=L.map(e=>e.dia).sort();
- let eq=x.eq,cod=x.cod;if(onde==='pareto'){if(dim==='equip')eq=k;if(dim==='codigo')cod=k;if(dim==='eqcod'){[eq,cod]=String(k).split('|')}}
+ let eq=x.eq,cod=x.cod;if(onde==='pareto'){if(dim==='equip'||((dim==='area'||dim==='subs')&amp;&amp;k))eq=k;if(dim==='codigo')cod=k;if(dim==='eqcod'){[eq,cod]=String(k).split('|')}}
  const per=dias.length?(dias[0]===dias[dias.length-1]?br(dias[0]):br(dias[0])+'–'+br(dias[dias.length-1])):'';
  const vs=[];if(eq)vs.push({tipo:'equipamento',cod:String(eq)});if(cod)vs.push({tipo:'codigo',cod:String(cod)});if(x.ordem)vs.push({tipo:'ordem',cod:String(x.ordem)});if(onde==='evento')vs.push({tipo:'evento',cod:String(k)});
  const rotulo={pareto:'Pareto',recor:'Recorrência',evento:'Parada'}[onde];
@@ -42611,10 +42625,12 @@ function acaoPlanner(onde,dim,k,rot,L,x={}){const min=L.reduce((s,e)=>s+(+e.minu
   link:vacAquiHref(onde==='evento'?'evento='+k:onde==='pareto'?paretoHash(dim,k):eq?'equipamento='+eq:'aba='+(onde==='recor'?'recor':'pareto')),foto:{período:per,minutos:Math.round(min),paradas:n,em:new Date().toISOString()}},vinculos:vs}}
 /* AT-09 · link do Pareto que reproduz a tela: período, equipamento, turno, classe, grupo, dimensão e a barra escolhida.
    #pareto=de|ate|eq|turno|cls|grupo|dim|k (k por último: o "equipamento × código" tem | dentro) */
-const PARETO_DIMS=['codigo','grupo','equip','classe','comp','modo','turno','eqcod','desc'];
-function paretoHash(dim,k){return'pareto='+encodeURIComponent([F.de||'',F.ate||'',F.eq||'',F.turno||'',F.cls||'',F.grupo||'',dim||'',k??''].join('|'))}
+const PARETO_DIMS=['codigo','grupo','equip','classe','comp','modo','turno','eqcod','desc','area','subs'];
+/* EQ-ARV-06 · área principal do equipamento ('' = fora de área); nos links, a área vai no lugar do equipamento como area:CODIGO */
+const areaDe=c=>{const A=areaEq(),r=A.raiz(c);return A.ehArea(r)?r:''},eqDoLink=v=>{const a=/^area:(.+)$/.exec(v||'');F.area=a?a[1]:'';F.eq=a?'':v||''};
+function paretoHash(dim,k){return'pareto='+encodeURIComponent([F.de||'',F.ate||'',F.eq||(areaSel()?'area:'+areaSel():''),F.turno||'',F.cls||'',F.grupo||'',dim||'',k??''].join('|'))}
 function abrirPareto(v){const p=String(v||'').split('|'),dt=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:null;
- F.de=dt(p[0]);F.ate=dt(p[1]);F.eq=p[2]||'';F.turno=p[3]||'';F.cls=p[4]||'';F.grupo=p[5]||'';if(PARETO_DIMS.includes(p[6]))VIEWS.pareto.dim=p[6];const k=p.slice(7).join('|');App.sel.par=k||null;App.go('pareto');
+ F.de=dt(p[0]);F.ate=dt(p[1]);eqDoLink(p[2]);F.turno=p[3]||'';F.cls=p[4]||'';F.grupo=p[5]||'';if(PARETO_DIMS.includes(p[6]))VIEWS.pareto.dim=p[6];const k=p.slice(7).join('|');App.sel.par=k||null;App.go('pareto');
  if(k&amp;&amp;!(VIEWS.pareto.G||[]).some(g=>g.k===k))toast('O detalhe desse período não está mais nesta base (ou o filtro mudou). A fotografia guardada na ação continua valendo.',1)}
 /* E5 · pasta conectada para a ficha comum (kit) */
 function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
@@ -42634,7 +42650,7 @@ function rota(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e
  if(k==='relatorio'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return setTimeout(()=>{const r=$('#btnRel');if(r)r.click()},900)}   /* 1.2.11 · Portal › Relatórios (compilado) */
  if(k==='tv')return TV.abrir();if(k==='teste')return modoTeste();if(k==='aba'&amp;&amp;VIEWS[v])return App.go(v);if(k==='equipamento'&amp;&amp;v)return abrirEquip(v);if(k==='evento'&amp;&amp;v)return abrirEvento(v);
  /* 3.1.0 · EQ-LINHA-TEMPO (E-18): #janela=EQUIPAMENTO|DE|ATE|EVENTO abre a lista de paradas já no equipamento e no período, e a parada marcada (EVENTO é opcional) */
- if(k==='janela'&amp;&amp;v){const[eq,de,ate,id]=v.split('|');F.eq=eq||'';F.de=de||null;F.ate=ate||de||null;App.go('eventos');return id?setTimeout(()=>abrirEvento(id),0):undefined}
+ if(k==='janela'&amp;&amp;v){const[eq,de,ate,id]=v.split('|');eqDoLink(eq);F.de=de||null;F.ate=ate||de||null;App.go('eventos');return id?setTimeout(()=>abrirEvento(id),0):undefined}
  if(k==='codigo'&amp;&amp;v){App.sel.guiaCod=v;return App.go('guia')}if(k==='formulario'&amp;&amp;v){App.go('forms');return imprimirForms([v])}if(VIEWS[k])App.go(k)}
 /* 1.2.22 · CAD-CONS (pedido do responsável, 22/11/2026): na Configuração, os cadastros da Administração que o Paradas usa, só para consulta, com ficha lateral */
 {const h0=VIEWS.config.html;VIEWS.config.html=function(){return h0.apply(this,arguments)+`<div class="card" style="margin-top:var(--sp-16,16px)">${vacConsultaCad.html(['equipamentos','paradas','modosFalha','turnos'],{sub:'Cadastros da Administração que o Paradas usa. Clique num item para ver tudo; para mudar, use "Editar na Administração" na ficha.'})}</div>`}}
@@ -42661,6 +42677,7 @@ window.VAC_GUIA = window.VAC_GUIA || {};
     { sel: '#fDe', nome: 'De / Até', o: 'Período das paradas mostradas.', ex: 'Mês atual para a reunião mensal.' },
     { sel: '#fAt', nome: 'Atalho', o: 'Períodos prontos (últimos 30 dias, 90 dias…).' },
     { sel: '#fEq', nome: 'Equipamento', o: 'Uma máquina ou a linha inteira.' },
+    { sel: '#fAr', nome: 'Área', o: 'Aparece quando há equipamento com subsistemas no cadastro. Soma a máquina principal e os subsistemas dela, em minutos-máquina (não é tempo de linha parada).' },
     { sel: '#fTu', nome: 'Turno', o: 'Filtra por turno.' },
     { sel: '#fCl', nome: 'Classe', o: 'Quebra, parada operacional, microparada…' }];
   window.VAC_GUIA.paradas = {
@@ -76103,8 +76120,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.15",
-      "sha256": "9b634ab5713a6c74bba32043960ddae410761033aa154491fc8573f5db352143",
-      "bytes": 1130744
+      "sha256": "349419e17c192cf61db131552f206e4f1e76b41fef7d5c227bc51540dfc89746",
+      "bytes": 1134170
     },
     {
       "id": "equip",
@@ -76145,7 +76162,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4505d9a595ac602a3d0f98bf2607eb69c76584712145a161141834eedef2ba02",
+  "enginesSha256": "fe664379dcb6df77d178bfa3ed9cad2a41eb7af9c71bf21ecbd3b48b0aacf61c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
