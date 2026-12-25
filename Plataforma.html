@@ -9352,6 +9352,8 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* CAD-LER-TROCA (25/12/2026): outra estação trocando o arquivo no meio da leitura (NotFoundError por um instante) é lida de novo; antes o cadastro aparecia como sumido, a edição
     travava até a próxima leitura e a conferência dizia que não gravou. Ausente de verdade custa só 50 ms a mais. pula(f): não lê o texto. Devolve {f,t} */
  lerArq(dir=Store.dir,pula){return vacLerFirme(()=>vacLerSemTroca(()=>dir.getFileHandle(CAD_FILE),3,pula))},
+ /* a casca (parent) já tem o cadastro? Sem ele, pede que releia e espera até 5 s. Fora da casca, sempre sim */
+ async cascaLeu(){let h=null;try{h=window.__vacEmbedded&amp;&amp;parent.vacAppHost}catch(e){}if(!h||h.cadastro){this._avCasca=false;return true}h.changed();for(let i=0;i<50&amp;&amp;!h.cadastro;i++)await sleep(100);if(h.cadastro)this._avCasca=false;return!!h.cadastro},
  /* lê o arquivo da pasta; devolve true se mudou */
  async ler(){if(Store.mode==='teste'||this.gravando)return false;const vez=++this._vez;if(Store.mode!=='pasta'||!Store.dir){if(this.base&amp;&amp;this.fonte==='pasta')this.fonte='copia';return false}
   try{await this.vincular()}catch(e){console.warn('cadPasta',e)}if(this.gravando)return false;   /* sem pasta identificada, gravar() recusa e diz por quê */
@@ -9448,6 +9450,9 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     let txt=null,remoto=null,fC=null;   /* fC: o arquivo lido (data e tamanho), para a conferência de vacEscreverSeIgual */
     try{txt=await vacLerFirme(async()=>{fC=await (await dir.getFileHandle(CAD_FILE)).getFile();return fC.text()});if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
     catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e;if(await vacBaseVoltou(lerCad,4))continue}   /* BASE-OK-CRIA: sumiu ou 0 bytes só por um instante não é cadastro ausente: lê de novo antes de decidir */
+    /* CAD-VOLTA (25/12/2026): o arquivo voltou, mas a casca ainda está sem o cadastro e recusaria a gravação como se ninguém tivesse entrado. Pede a releitura e espera; quem decide se pode gravar continua sendo ela */
+    if(remoto&amp;&amp;!await this.cascaLeu()){this.denovo=false;this.status='pendente';this.falhou=true;clearTimeout(this._tCasca);this._tCasca=setTimeout(()=>{if(this.fila.length&amp;&amp;this.status!=='conflito')this.gravar()},10000);
+     if(!this._avCasca){this._avCasca=true;toast('O cadastro está na pasta, mas a plataforma ainda não releu o arquivo. A alteração ficou guardada neste navegador e entra sozinha quando ela reler.',9000,true)}return}
     if(remoto)await this.perdidas(remoto);
     /* sem o arquivo e sem recriação: não é conflito. A alteração espera o arquivo voltar ou alguém recriar */
     else if(this.base&amp;&amp;!lote.some(o=>o.acao==='carga')){this.denovo=false;this.status='pendente';this.mod=0;if(this.fonte!=='sumiu'){this.fonte='sumiu';this.falhou=true;toast('O arquivo do cadastro não está na pasta. A alteração ficou guardada neste navegador e entra quando o arquivo voltar ou for recriado.',9000,true)}return}
@@ -36186,8 +36191,8 @@ const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),
 // abre (e cria, se faltar) uma subpasta pelo caminho "a/b"
 async function fsSub(path,create=true,base=FS.base){let d=base;for(const p of String(path).split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create});return d}
 // copia o fifo-base.json atual para a pasta de backups do módulo
-async function fsBackupCopy(tipo,base=FS.base){const name=bkNome(tipo);const cur=await (await base.getFileHandle(BASE_FILE)).getFile();const dir=await fsSub(PAGE.backupDir,true,base);   /* RESTAURA-PASTA: a cópia vai para a pasta dada, mesmo que a conectada mude no meio */
-  const bf=await dir.getFileHandle(name,{create:true});const w=await bf.createWritable();await w.write(await cur.text());await w.close();fsLog('Backup criado: '+PAGE.backupDir+'/'+name);return PAGE.backupDir+'/'+name}
+async function fsBackupCopy(tipo,base=FS.base){const name=bkNome(tipo);let txt;try{txt=(await vacLerSemTroca(()=>base.getFileHandle(BASE_FILE))).t}catch(e){throw vacNaoAchou(e)?new Error(BASE_FILE+' não está na pasta'):e}/* BASE-LER-TROCA: troca do arquivo no meio é lida de novo */const dir=await fsSub(PAGE.backupDir,true,base);   /* RESTAURA-PASTA: a cópia vai para a pasta dada, mesmo que a conectada mude no meio */
+  const bf=await dir.getFileHandle(name,{create:true});const w=await bf.createWritable();await w.write(txt);await w.close();fsLog('Backup criado: '+PAGE.backupDir+'/'+name);return PAGE.backupDir+'/'+name}
 async function backupNow(){
   if(S.mode==='file'&amp;&amp;FS.base){try{if(FS.pending.length)await fsFlush();const w=await fsBackupCopy('manual');toast('Backup criado: '+w)}catch(e){toast('Não consegui criar o backup: '+(e.message||e))}return}
   if(ui.demo){toast('Demonstração: nada é gravado.');return}
@@ -36354,7 +36359,7 @@ function backupListWire(){
     /* RESTAURA-PASTA (23/12/2026): o Restaurar fica preso à pasta em que a lista foi lida; trocada durante a leitura do arquivo ou a cópia "antes"
        (que vai para essa pasta), nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior */
     try{const pasta=x.pasta||FS.base,mudou=async()=>{if(!(await vacMesmaPasta(FS.base,pasta)))throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')};await mudou();
-      const d=JSON.parse(await (await x.h.getFile()).text());await mudou();const pre=await fsBackupCopy('antes',pasta);await mudou();await restoreData(d,ui.bkSol,pasta);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
+      const d=JSON.parse(await (await x.h.getFile()).text());await mudou();let pre;try{pre=await fsBackupCopy('antes',pasta)}catch(e){throw new Error('Nada foi restaurado nem mudado. Não consegui guardar a cópia da base atual: '+(vacNaoAchou(e)?'a pasta de backups não respondeu':e.message||e)+'. Tente de novo em instantes.')}await mudou();await restoreData(d,ui.bkSol,pasta);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
     catch(e){b.dataset.ok='';b.textContent='Restaurar';b.classList.remove('danger');msg.innerHTML=`<div class="alert">${esc(e.message||'Falha ao restaurar.')}</div>`}}))}
 
 /* ABRE-OUTROS (22/12/2026): leitura recusada ao abrir. Antes a página seguia com a cópia do navegador, editável, e o que fosse digitado sumia ao ler a
@@ -77661,8 +77666,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "77164c5abe40b8994b82de9e1924cd25b39663710912828949c4b04be2013765",
-      "bytes": 1942466
+      "sha256": "3c69b7e500606ec08675ed62a4645c03f7874fb70ad2b6fe91bde9fefb32a202",
+      "bytes": 1942814
     },
     {
       "id": "paradas",
@@ -77703,14 +77708,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "50e127ca1a109526fde63417c6204623e05fccb7c175ab7afcf9945d72f1b61d",
-      "bytes": 1988944
+      "sha256": "c3d6453bb8c032aeff8a423b3d8aa4ef614163ee2e22e62fb6de0b3915ab89d0",
+      "bytes": 1989978
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c33fbc88e1bc608facf93a456d0d4e80e6ab0b8e8c7c5e76ff85b8e00b66aab4",
+  "enginesSha256": "22888081b3b786ebf0e86a6cf2ff112852953335a33463e96ba0a391a504d5da",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
