@@ -9185,10 +9185,15 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(o.origem==='login'&amp;&amp;id===String(o.codigo))return'';
   if(!['lancar','fechar','importar','excluir','configurar'].some(a=>vacPodeComum(D,u,'portal',a)))return pre+q+' não grava na Administração';
   const p=cadItem('perfis',u.perfil,D),a=admAssuntosOp(o).find(a=>this.nivelAssunto(p,a)!=='editar');return a?pre+q+' não edita o assunto '+((ADM_ASSUNTOS.find(x=>x.id===a)||{}).nome||a):''},
- /* tira da fila o que não pode gravar agora; salvas juntas (_lote) ficam juntas, e a que mexe em item que só existe numa retida espera com ela. Devolve o que pode gravar */
- reter(lote,D){const R=new Map(),chave=o=>o.tipo+'|'+o.codigo;for(const o of lote){const m=this.negada(o,D);if(m)R.set(o,[m,false])}if(!R.size)return lote;
+ /* o que não pode gravar agora, com o motivo: Map alteração → [motivo, depende de outra]. Salvas juntas (_lote) ficam juntas, e a que mexe em item que só existe numa retida espera com ela.
+    Se essa criação foi descartada, a edição que dependia dela segue retida, com o motivo, e não trava a fila */
+ presas(lote,D){const R=new Map(),T=[...new Set([...lote,...this.fila,...this.retidas])],chave=o=>o.tipo+'|'+o.codigo,edita=o=>!o.item&amp;&amp;o.codigo!=null&amp;&amp;o.acao!=='descarte';for(const o of T){const m=this.negada(o,D);if(m)R.set(o,[m,false])}
+  if(D){const cria=new Set(T.filter(o=>o.item).map(chave));for(const o of T)if(o._dep&amp;&amp;!R.has(o)&amp;&amp;edita(o)&amp;&amp;!cadItem(o.tipo,o.codigo,D)&amp;&amp;!cria.has(chave(o)))R.set(o,['o item que ela altera não existe no cadastro',true])}
   for(let n=-1;n!==R.size;){n=R.size;const L=new Set([...R.keys()].map(o=>o._lote).filter(Boolean)),C=new Set([...R.keys()].filter(o=>o.item&amp;&amp;!cadItem(o.tipo,o.codigo,D)).map(chave));
-   for(const o of lote)if(!R.has(o)&amp;&amp;(o._lote&amp;&amp;L.has(o._lote)||!o.item&amp;&amp;o.codigo!=null&amp;&amp;C.has(chave(o))))R.set(o,['depende de outra alteração que não pôde ser gravada',true])}
+   for(const o of T)if(!R.has(o)&amp;&amp;(o._lote&amp;&amp;L.has(o._lote)||edita(o)&amp;&amp;C.has(chave(o))))R.set(o,['depende de outra alteração que não pôde ser gravada',true])}
+  return new Map(lote.filter(o=>R.has(o)).map(o=>[o,R.get(o)]))},
+ /* tira da fila o que não pode gravar agora e devolve o que pode */
+ reter(lote,D){const R=this.presas(lote,D);if(!R.size)return lote;
   const L=[...R.keys()],novas=L.filter(o=>!o._retida&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(o.id)));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
   this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros.`,9000,true);
   return lote.filter(o=>!R.has(o))},
@@ -9199,13 +9204,13 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(!meu&amp;&amp;!admAssuntosOp(o).every(a=>this.podeEditarAssunto(a)))return;
   if(!confirm(meu?`Descartar esta alteração? ${det}. Ela não foi gravada e não volta.`:`Descartar a alteração de ${de}, feita em ${em}?\n\n${det}\n\nMotivo de não ter gravado: ${o._retida||''}.\nEla não volta. O descarte fica na auditoria, no seu nome.`))return;
   if(!this.retidas.includes(o)||!this.podeDescartar(o))return;const era=this.retidas;this.retidas=era.filter(x=>x!==o);
-  if(meu){this.persistFila();App.render();return}
+  if(meu){const solta=this.soltar();this.persistFila();this.recompute();App.render();return solta?this.gravar():undefined}
   /* sai da fila e entra a linha da auditoria na mesma guarda; sem o registro, não descarta */
   const r=this.ops([{acao:'descarte',tipo:o.tipo,codigo:o.codigo??null,mudancas:o.mudancas?Object.fromEntries(Object.keys(o.mudancas).map(k=>[k,{}])):null,detalhe:det,motivo:`descartada alteração não gravada de ${de}, feita em ${em}: ${o._retida||''}`}]);
-  if(r===false){this.retidas=era;App.render();return}return this.confirmar(r,'Alteração descartada. O descarte ficou na auditoria.')},
- /* alguma retida já pode gravar: todas voltam para a fila e a gravação confere de novo */
- soltar(){const marca=()=>this.retidas.map(o=>o._ausente?1:0).join(''),era=marca();let pode=false;for(const o of this.retidas)if(!o._dep){const m=this.negada(o,this.base);if(m)o._retida=m;else pode=true}
-  if(!pode){if(marca()!==era)this.persistFila();return false}this.fila=this.retidas.concat(this.fila);this.retidas=[];if(this.status==='salvo')this.status='pendente';return true},
+  if(r===false){this.retidas=era;App.render();return}if(this.soltar()){this.persistFila();this.recompute();this.gravar()}return this.confirmar(r,'Alteração descartada. O descarte ficou na auditoria.')},
+ /* as retidas que já podem gravar, as dependentes também, voltam para a fila; a gravação confere de novo */
+ soltar(){const marca=()=>this.retidas.map(o=>o._ausente?1:0).join(''),era=marca();const R=this.presas(this.retidas,this.base),livres=this.retidas.filter(o=>!R.has(o));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
+  if(!livres.length){if(marca()!==era)this.persistFila();return false}this.fila=livres.concat(this.fila);this.retidas=this.retidas.filter(o=>R.has(o));if(this.status==='salvo')this.status='pendente';return true},
  salvarCopia(){const b=this.base;if(!b)return;Store.idb.set('cad',b);try{const{auditoria,seguranca,...rest}=b;localStorage.setItem('vac.cadastros',JSON.stringify({...rest,copiaEm:isoLocal()}))}catch(e){console.warn('vac.cadastros',e)}},
  /* CAD-FILA-PASTA (23/12/2026): cada alteração guarda a pasta de origem, como nos outros motores (vacVincularFila, FILA-INIT). A de outra pasta sai da tela, fica guardada
     neste navegador e volta com a pasta dela; a sem origem pergunta "Vincular e gravar?". _v é a fila do cadastro no formato que o kit usa */
@@ -76416,14 +76421,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "1273d254e9851c19902feb05d8f930a148d9bfe3eb377ffba0bf50cfca710765",
-      "bytes": 1965472
+      "sha256": "32a3adec2a12aa86389d5bfd51abd1cbfb4d790ae0970cbe3c8db2ee6123da97",
+      "bytes": 1966308
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "51d1be29c3bbc610ca6f16e4f430ab820a8607d487e9899cc86e8c6cbb19a92d",
+  "enginesSha256": "67ca70a89ce6562f4334ead3c1998fa515f2900e9f3f71622c1401abb320ea1b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
