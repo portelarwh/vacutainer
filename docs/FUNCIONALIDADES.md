@@ -12,6 +12,7 @@ Vale para o que espera a pasta sem ser operação da fila: Restaurar, e a altera
 - **Uma porta só** (`gravaInteira`): grava se o arquivo da pasta agora for o da partida. Se as linhas dela já estão na pasta, não grava de novo: usa a base da pasta, sem aviso.
 - **Dúvida:** arquivo mudado, outra pasta (mesmo com cópia idêntica), partida desconhecida ou pendência salva por versão anterior. Nada é gravado por cima; a cópia é baixada (`_NAO-GRAVADO`), com aviso, e a página usa a base da pasta. A data do arquivo não decide.
 - **Base criada em outra pasta, vazia, com os dados deste navegador:** a pendência entra só na pasta nova. A cópia é baixada e o aviso diz que ela não foi gravada na pasta de origem. Na mesma pasta, com a base recriada, não há cópia nem aviso.
+- **Pendência da versão anterior marcada como "tudo na fila":** se a cópia do navegador tem alteração fora da fila que não está na pasta (entre as 200 últimas linhas da auditoria), a cópia é baixada, com aviso, uma vez.
 - **Navegador sem espaço:** nada fica para gravar depois do F5. No Restaurar, a cópia é baixada na hora, com aviso; a alteração com operação tem Baixar em "Alterações não gravadas". Com a página aberta, ela ainda grava quando a pasta responde, pela mesma regra.
 - **Duas abas:** a aba que assume a pendência de outra assume também a partida dela.
 - **Testes:** `waste-aviso` (P1-a, P1-b, P3) e `waste-base-sorteio` (sorteado, sementes fixas; mais sementes: `node testes/plataforma/waste-base-sorteio.cjs 1 40 20`).

@@ -30737,7 +30737,7 @@ function fixBase(b){const e=emptyBase();b=Object.assign(e,b||{});b.config=Object
 let B=emptyBase();
 /* WASTE-BASE-INTEIRA: de = de que arquivo da pasta a base desta página partiu (null = não sei); lin = linhas da auditoria feitas sem operação e ainda por gravar;
    reg = o último registro de pendência que esta página salvou; naoCoube = a pendência só existe na memória desta página */
-const ST={mode:'local',dir:null,mod:0,err:'',de:null,lin:[],reg:'',naoCoube:false,
+const ST={mode:'local',dir:null,mod:0,err:'',de:null,lin:[],reg:'',naoCoube:false,velha:null,
  /* leg: há alteração sem operação (base inteira) por gravar. Dito na hora em que ela fica pendente, não deduzido da fila: a fila pode ter alteração de outra pasta */
  leg:false,_pend:false,get pending(){return this._pend},set pending(v){this._pend=!!v;if(!v){this.leg=false;this.lin=[];this.naoCoube=false}}};
 /* E5 · pasta conectada para a ficha comum (kit) ler os exports das outras páginas */
@@ -30900,6 +30900,10 @@ async function guardarLocal(){const id=uid(),aba=vacFila('perdas').aba,inteira=S
  /* faltou espaço: nada fica para gravar depois do F5; a cópia sai em arquivo (a alteração com operação já tem Baixar em "Alterações não gravadas") */
  if(ST.naoCoube){await IDB.set('pending',{p:false,id,aba});if(ST.leg&amp;&amp;ST.baixada!==marca(B)){ST.baixada=marca(B);downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json')}}
  if(ST.pending&amp;&amp;falta)toast('Este navegador está sem espaço e a alteração ainda não foi para a pasta. '+(ST.naoCoube&amp;&amp;ST.leg?'Sua cópia foi baixada (_NAO-GRAVADO). ':'')+'Não feche esta página até a pasta responder.',12000);await Sumiu.deNovo()}
+/* marca da versão anterior que dizia "está tudo na fila" (ops) com uma alteração sem operação (Restaurar) só na base inteira: linha sem operação da cópia
+   que não está na pasta = cópia baixada, com aviso, uma vez. Só as 200 últimas linhas: as mais velhas podem ter sido arquivadas */
+function copiaAntiga(d){const v=ST.velha;ST.velha=null;if(!v||fmtPerdas(v))return;const L=new Set((d.audit||[]).map(a=>JSON.stringify(a)));if(!(v.audit||[]).slice(-200).some(a=>!a.op&amp;&amp;!L.has(JSON.stringify(a))))return;
+ downloadJSON(v,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('Há alteração salva por uma versão anterior desta página que não está na base da pasta. Nada foi gravado por cima. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página mostra a base da pasta.',9000)}
 /* a cópia salva neste navegador. minha = a pendência é (ou passa a ser) desta página. Sem a mesma identidade entre a base e o registro, a partida é desconhecida */
 async function usaCopia(p,minha){const junto=minha&amp;&amp;p&amp;&amp;p.p&amp;&amp;p.base,b=junto||await IDB.get('base');if(!b||fmtPerdas(b))return false;const igual=!!junto||!!p&amp;&amp;p.m===marca(b);
  if(minha&amp;&amp;p&amp;&amp;p.id&amp;&amp;!igual)return false;B=fixBase(b);ST.de=igual&amp;&amp;(minha||!p.p)&amp;&amp;p.de||null;return true}
@@ -31174,7 +31178,7 @@ async function connectBase(dir,{ask=false}={}){
  let releu=true;if(remote&amp;&amp;ST.pending&amp;&amp;await copiaDia(nova,remote.data)){try{remote=await lerNova()}catch(e){releu=false}}   /* COPIA-DIA: relê depois da cópia, antes de decidir gravar */
  vacEspera.leu();ST.handleWaiting=false;const usa=()=>{ST.dir=nova;ST.mode='pasta'};if(remote)usa();
  if(remote){await WF.origemAgora();WF.mostra();if(WF.Q.length){if(WF.pend())ST.pending=true;else WF.outras()}}   /* WASTE-FILA: a fila de outra pasta espera a pasta dela; r3: a origem é atualizada em toda conexão */
- if(remote){
+ if(remote){copiaAntiga(remote.data);
    if(ST.pending&amp;&amp;!releu){ST.err='Não consegui reler a base da pasta depois da cópia do dia';toast('Não consegui reler a base da pasta. A alteração continua neste computador e será gravada depois de conferir a base.',9000)}
    else if(WF.pend()){if(!await WF.reaplicar(remote)&amp;&amp;WF.pend())vacMudouAgendar(TENTA)}   /* WASTE-FILA: cada operação sobre a base lida agora; não gravou: tenta de novo em segundos */
    else if(WF.leg()){try{if(await gravaInteira(remote)!=='mudou'){ST.err='';if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}
@@ -31204,8 +31208,9 @@ async function conflitoPendente(r){await IDB.set('pendente-legado',B);downloadJS
  toast((sabe?'A base da pasta foi alterada por outra pessoa enquanto a sua alteração não tinha sido gravada.':'Não foi possível confirmar que a base da pasta é a mesma de que a sua alteração não gravada partiu.')+' Nada foi gravado por cima. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página agora mostra a base da pasta.',9000);
  await Sumiu.larga();await adota(r);ST.pending=false;await guardarLocal()}
 async function pendenteAtual(){await WF.carregar();const p=await IDB.get('pending');vacGuardaAba('perdas',!!ST.pending,p);if(p&amp;&amp;p.p&amp;&amp;p.aba&amp;&amp;p.aba!==vacFila('perdas').aba)await WF.recolhe();/* FILA-RECOLHE-ABERTA: a marca é de uma aba que fechou: as operações dela, não a base inteira */
+ if(p&amp;&amp;p.p&amp;&amp;p.ops&amp;&amp;!p.id)ST.velha=await IDB.get('base');
  if(ST.naoCoube)return;   /* a pendência desta página não coube no navegador: vale a da memória */
- if(WF.deOutra(p)){ST.pending=false;ST.de=null;await IDB.set('pending',{p:false})}
+ if(WF.deOutra(p)){ST.pending=false;ST.de=null;if(!ST.velha)await IDB.set('pending',{p:false})}
  else if(p&amp;&amp;p.p){if(await usaCopia(p,true)){ST.pending=true;if(p.id!==ST.reg||!p.id){ST.leg=ST.leg||WF.legDe(p);ST.lin=p.lin||[]}}}
  else if(p&amp;&amp;p.id!==ST.reg&amp;&amp;ST.pending&amp;&amp;ST.leg){ST.pending=WF.pend();ST.leg=false;ST.lin=[];ST.de=null}}   /* outra aba já resolveu a mesma pendência */
 const RESTAURA='Base restaurada de cópia';
@@ -31270,7 +31275,7 @@ async function syncBase(silent,copiou){
  if((ST.mode!=='pasta'&amp;&amp;!vacDemo.ativo)||!ST.dir)return;
  await WF.retentaMem();if(ST.pending&amp;&amp;!WF.pend()&amp;&amp;!WF.leg())ST.pending=false;   /* WASTE-FILA: só fila de outra pasta: nada pendente aqui */
  {const had=OEE.mod,hg=GEL.mod,ho=ORDX.mod;await Promise.all([loadOEE(!silent),loadGel(!silent),loadOrdens(!silent)]);if(!silent){Logo.load();scanSystems()}if((OEE.mod!==had||GEL.mod!==hg||ORDX.mod!==ho)&amp;&amp;!$('.modal.on'))renderTab(curTab())}
- try{const fh=await ST.dir.getFileHandle(BASE_FN);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(BASE_FN);
+ try{const fh=await ST.dir.getFileHandle(BASE_FN);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(BASE_FN);if(ST.velha){copiaAntiga(JSON.parse(await f.text()));ST.de=null}
    if(ST.pending){try{const t=await f.text(),lido={m:f.lastModified,s:f.size,t},d=JSON.parse(t);if(fmtPerdas(d)){ST.err=BASE_FN+': '+fmtPerdas(d);return renderMeta()}if(!copiou&amp;&amp;await copiaDia(ST.dir,d))return await syncBase(silent,true);/* COPIA-DIA: depois da cópia, volta ao início e relê */if(WF.pend()){await WF.reaplicar({data:d,mod:f.lastModified,lido});await Sumiu.conferir();if(!$('.modal.on'))renderAll();return renderMeta()}/* WASTE-FILA */const v=await gravaInteira({data:d,mod:f.lastModified,lido});ST.err='';if(v!=='mudou'){await guardarLocal();if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}await Sumiu.conferir();if(v!=='ok')renderAll()}catch(e){if(e===BASE_MUDOU)ST.err=mudouSempre().message}return renderMeta()}
    if(f.lastModified!==ST.mod||!ST.de){const t=await f.text(),d=JSON.parse(t);const fm=fmtPerdas(d);if(fm){ST.err=BASE_FN+': '+fm;return renderMeta()}const r={data:d,mod:f.lastModified,lido:{t}},de=await partida(r),era=mesma(d);if(era&amp;&amp;mesmaPartida(ST.de,de))ST.mod=r.mod;else{await adota(r,de);await guardarLocal();if(!era){if(!$('.modal.on'))renderAll();else renderMeta();if(!silent)toast('Base atualizada.')}}}
    else if(!silent)toast('A base já está atualizada.');
@@ -76481,8 +76486,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "d51b355d3f9b4dbcd8d301fc54724a70c8c77626b74a6e645126e409d4040bbd",
-      "bytes": 1337434
+      "sha256": "58338a9230bbecc36f9917de3d6a7e88f03a46d96746ec4a2ff7ce08010e94aa",
+      "bytes": 1338415
     },
     {
       "id": "gel",
@@ -76537,7 +76542,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f3e8f400a1a51fa16b7e26b936d239bc926543205f4c44058610c030b6b372ab",
+  "enginesSha256": "61caef83dbf081a5a82424ae81454416f8590868a6b03a2855d5e7fce7c7b3b2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
