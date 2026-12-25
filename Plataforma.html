@@ -35445,7 +35445,7 @@ async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS
   FS.mod=cur.mod;FS.rev=cur.rev;FS.revBy=cur.by;jViVer(cur.rev,cur.by,cur.soma);const rg=ui.rgDraft&amp;&amp;ui.rgDraft._mexeu?ui.rgDraft:null;loadData(cur.data);ui.rgDraft=rg;/* GEL-DIA-ABERTO: o registro só aberto, sem nada digitado, é refeito com a base relida (mostra o que outra estação gravou no dia) *//* GEL-DIGITA: o registro de produção que a pessoa está digitando não some quando a base é relida; ao salvar, a junção compara com o que ela viu (_visto) */const naFila=new Set(FS.pending.map(c=>c.qid)),D=C.filter(c=>c._pasta===pasta&amp;&amp;!naFila.has(c.qid)).sort((a,b)=>a._ord-b._ord),ids=jIds();
   const sit=jSituacao(D.concat(FS.pending),ids),feitas=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr?c._mr===jMarca(cur.by):sit.get(c)==='sim'),perdR=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr&amp;&amp;c._mr!==jMarca(cur.by)),volta=[],restos=[],larga=[],esp=new Map();
   for(const c of D){if(c.restaura){if(jMarca(cur.by)!==jMarca(c._by)){restos.push(c);larga.push(c.qid)}continue}
-    if(!(c._raiz?ids.has(c._raiz):S.events.length>0))continue;const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
+    if(!(c._raiz?ids.has(c._raiz):S.events.some(e=>e.type!=='limpeza')))continue;const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
     if(s==='espera'&amp;&amp;cima){const d=w||performance.now();if(performance.now()-d<6e4){esp.set(c.qid,d);continue}}larga.push(c.qid);/* plano e configuração não têm histórico: o valor antigo pode ter sido escolha de alguém. Nunca voltam sozinhos, só avisa */(s==='nao'&amp;&amp;cima?volta:restos).push(c)}
   FS.esp=esp;(FS.espT||[]).forEach(clearTimeout);if(esp.size){FS.espT=[5e3,2e4,61e3].map(ms=>setTimeout(fsRefresh,ms))}
   /* restauração gravada e coberta por outra estação antes da conferência: a prova é a marca, não os registros (os do backup já estavam na base) */
@@ -36358,7 +36358,9 @@ async function limpaPasta(viu,esvazia){
 // limpa a base (dados), com opção de manter as configurações
 async function clearDatabase(keepCfg,viu=limpaViu()){
   if(!ui.demo)vacEspera.trava();
-  if(S.mode==='file'){try{return await limpaPasta(viu,()=>{const c={...S.config},k=S.catalogs.slice();resetState();if(keepCfg){S.config=c;S.catalogs=k}ui.rgDraft=null})}finally{render()}}
+  /* GEL-LIMPAR-QUEM: a base limpa nasce com um registro no histórico, com quem limpou (nome e ID da sessão) e quando */
+  const ev={id:uid(),type:'limpeza',at:nowDT(),resp:pesSessao().n,respId:pesSessao().i||'',text:'Base de dados limpa'+(keepCfg?', com as configurações mantidas':', com as configurações')};
+  if(S.mode==='file'){try{return await limpaPasta(viu,()=>{const c={...S.config},k=S.catalogs.slice();resetState();if(keepCfg){S.config=c;S.catalogs=k}ev.at=nowDT();S.events=[ev];ui.rgDraft=null})}finally{render()}}
   const cfg={...S.config},cats=S.catalogs.slice();
   if(S.mode==='db'&amp;&amp;dbRef){
     for(const col of ['lps','closed','events','imports','prodlog']){
@@ -36369,7 +36371,7 @@ async function clearDatabase(keepCfg,viu=limpaViu()){
     await Promise.allSettled(del.map(p=>dbRef.doc(p).delete()));
   }
   resetState();if(keepCfg){S.config=cfg;S.catalogs=cats}
-  if(S.mode!=='db'){backend=localBackend;S.mode='local';localBackend.save();await soltoMarca()}
+  if(S.mode!=='db'){backend=localBackend;S.mode='local';S.events=[ev];localBackend.save();await soltoMarca()}
   ui.rgDraft=null;render();
 }
 
@@ -37835,7 +37837,7 @@ function renderLotes(){
 }
 
 /* ================= histórico ================= */
-const EVT={sapx:'Transação SAP (histórico)',sap:'Alteração SAP',zona:'Zona',producao:'Produção',linha:'Linha',remix:'REMIX',baixa:'Retirada',obs:'Observação',desvio:'Desvio detectado',bloqueio:'Bloqueio',liberacao:'Liberação',retorno:'Retorno ao estoque',resolucao:'Pendência resolvida',cancel:'Baixa desfeita',import:'Importação',audit:'Auditoria',auditround:'Rodada de auditoria',localerr:'Local incorreto'};
+const EVT={sapx:'Transação SAP (histórico)',sap:'Alteração SAP',zona:'Zona',producao:'Produção',linha:'Linha',remix:'REMIX',baixa:'Retirada',obs:'Observação',desvio:'Desvio detectado',bloqueio:'Bloqueio',liberacao:'Liberação',retorno:'Retorno ao estoque',resolucao:'Pendência resolvida',cancel:'Baixa desfeita',import:'Importação',audit:'Auditoria',auditround:'Rodada de auditoria',localerr:'Local incorreto',limpeza:'Limpeza da base'};
 function renderHist(){
   const since=ui.histDays==='all'?'0000':sinceDays(+ui.histDays);
   let ev=S.events.filter(e=>e.at>=since&amp;&amp;(ui.histType?e.type===ui.histType:e.type!=='sapx'));
@@ -77044,8 +77046,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.0",
-      "sha256": "7826054a4ded6fcfec753856fc3295d9d03275e7a35e5b05ab57a5e4d1b1a125",
-      "bytes": 1938743
+      "sha256": "3b85827f7ad4dea5f4b8e285f2861d2485de93d372faad4a0755612c5f42bdaf",
+      "bytes": 1939146
     },
     {
       "id": "paradas",
@@ -77093,7 +77095,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "31742fa0f32d980dc3436a85a7cb2ffdf71c5d1acd445b835b85be71a00152bc",
+  "enginesSha256": "9de6af1414285491d8748a9411d4540b67757508812654fe0a2314591c6d232b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
