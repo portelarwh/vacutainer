@@ -1747,6 +1747,11 @@ async function vacEscreverSeIgual(fh, texto, lido) {
     await w.close(); return 'ok';
   } catch (e) { try { await w.abort(); } catch (x) { } throw e; }
 }
+/* SUMIU-NA-ESCRITA (24/12/2026): escreve em pasta/nome só se o arquivo ainda é o lido. Com lido, o arquivo tinha de existir: se saiu da pasta depois da
+   leitura, não é criado (create:true deixava um arquivo de 0 byte) e volta 'mudou'; quem chama relê e segue o caminho de base que sumiu */
+async function vacEscreverSeLido(dir, nome, texto, lido) {
+  try { return await vacEscreverSeIgual(await dir.getFileHandle(nome, { create: !lido }), texto, lido); } catch (e) { if (lido &amp;&amp; vacNaoAchou(e)) return 'mudou'; throw e; }
+}
 /* P2-2 do juiz (24/12/2026): depois da 3ª vez "mudou", a gravação é tentada de novo sozinha, com espera que varia (cresce até 20 s se
    continuar esbarrando): o texto de vacMudouTexto diz isso. */
 /* P3 do juiz (24/12/2026): depois de "mudou", a base relida tem de ser continuação da que foi lida (o último registro de auditoria dela
@@ -5611,16 +5616,18 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  async sub(path,create=true,dir=this.dir){let d=dir;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d},
  async readFile(name,dir=this.dir){const fh=await dir.getFileHandle(name);const f=await fh.getFile();return{text:await f.text(),mod:f.lastModified,file:f}},
  /* lido ({m,s,t} do arquivo lido): escreve só se o arquivo ainda é o lido (vacEscreverSeIgual, comum/bases) e devolve 'ok' ou 'mudou' (junção com a 3.2.223) */
- async writeFile(dir,name,content,lido){const fh=await dir.getFileHandle(name,{create:true});if(lido!==undefined)return vacEscreverSeIgual(fh,content,lido);const w=await fh.createWritable();await w.write(content);await w.close()},
+ async writeFile(dir,name,content,lido){if(lido!==undefined)return vacEscreverSeLido(dir,name,content,lido);const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(content);await w.close()},
  async readRemote(dir=this.dir,fora=false){const r=await vacLerFirme(()=>this.readFile(PAGE.baseFile,dir));if(!r.file.size)throw vacBaseVazia(PAGE.baseFile);if(!fora)this._lido=r.text;return{data:JSON.parse(r.text),mod:r.mod}},   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  /* ADM-GRAVA-JANELA (23/12/2026): a cópia do dia fica entre a última leitura e a escrita e pode demorar na rede. Relê logo antes de gravar: se a base mudou, não grava e devolve a nova (quem chamou reaplica
     ou trata como conflito). null = gravou. `_lido` é o texto de que saiu esta gravação; leitura fora da fila de gravação (Restaurar) não o muda. nova = a base ainda não existia */
+ /* SUMIU-NA-ESCRITA (24/12/2026): a base saiu da pasta (ou ficou com 0 byte): nada é criado no lugar dela, a alteração fica pendente e o motivo aparece em português */
+ sumiu:e=>vacNaoAchou(e)?new Error(PAGE.baseFile+' sumiu da pasta ou está com 0 byte: nada foi gravado. A alteração continua guardada neste computador; confira a pasta.'):e,
  async writeRemote(nova=false){if(this.formato)throw new Error(this.formato);const day=todayISO(),k='vac.bkp.'+PAGE.id;
   if(localStorage.getItem(k)!==day){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);localStorage.setItem(k,day);await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
   let ja='',lido=null;try{const r=await vacLerFirme(()=>this.readFile(PAGE.baseFile));ja=r.text;if(r.file.size)lido={m:r.mod,s:r.file.size,t:ja}}catch(e){if(!nova||!vacNaoAchou(e))throw e}
   if(ja!==(nova?'':this._lido))return this.readRemote();
   /* RESTAURA-JANELA (24/12/2026): conferida de novo no instante da escrita (vacEscreverSeIgual, como no cadastro). Mudou: nada é escrito e segue o mesmo caminho acima (Restaurar cópia recusa; as outras alterações são reaplicadas sobre a base nova) */
-  if(await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B),lido)==='mudou')return this.readRemote();try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}return null},
+  if(await this.writeFile(this.dir,PAGE.baseFile,JSON.stringify(this.B),lido)==='mudou')try{return await this.readRemote()}catch(e){throw this.sumiu(e)}try{this.mod=(await (await this.dir.getFileHandle(PAGE.baseFile)).getFile()).lastModified}catch(e){}return null},
  /* 3.2.143 · prova de que a MINHA gravação está no arquivo relido: a última linha da auditoria desta cópia. Vale também se outra estação já gravou a partir da minha */
  minha(d){const a=(this.B.audit||[]).at(-1);if(!a)return false;const k=JSON.stringify(a);return(d.audit||[]).some(x=>JSON.stringify(x)===k)},
  /* pendência que já tinha chegado à pasta (só a conferência falhou): exige que esta estação tenha tentado gravar exatamente esta cópia (prova), para nunca descartar pendência que não foi escrita */
@@ -5708,13 +5715,13 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  sync(silent){const run=()=>this.mode==='teste'?this._sync(silent):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._sync(silent)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run);return this._q},
  async _sync(silent){const m=await this._sync1(silent);if(m)await this.conferirPerdas();return m},
  async _sync1(silent){if(this.mode!=='pasta'||!this.dir)return;
-  try{const fh=await this.dir.getFileHandle(PAGE.baseFile);const f=await fh.getFile();
+  try{const fh=await this.dir.getFileHandle(PAGE.baseFile);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(PAGE.baseFile);
    if(this.pending){const x=await f.text(),d=JSON.parse(x);this._lido=x;const fm=vacFormatoBase(d,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;return false}   /* C11: base de outra versão não é sobrescrita pela pendência */
     if(this.jaGravada(d)){this.B=this.fix(d);this.mod=f.lastModified;this.pending=false;this.err='';await this.idb.set('base',this.B);await this.idb.set('pending',{p:false});if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.');return true}   /* já estava gravada: só a conferência tinha falhado */
     if(!this.semMudanca(d,f.lastModified)){this.conflito(d,f.lastModified);this.err='';return true}
     const r=await this.gravarConferido();if(r){this.conflito(r.data,r.mod);this.err='';return true}this.pending=false;this.err='';await this.idb.set('pending',{p:false});if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações pendentes gravadas.')}
    else if(f.lastModified!==this.mod){const d=JSON.parse(await f.text());this.mod=f.lastModified;if(!this.mesma(d)){this.B=this.fix(d);await this.idb.set('base',this.B);if(!silent)toast('Base atualizada.');return true}}
-   else if(!silent)toast('A base já está atualizada.');this.err=''}catch(e){this.err=String(e.message||e)}return false},
+   else if(!silent)toast('A base já está atualizada.');this.err=''}catch(e){if(this.pending)e=this.sumiu(e);this.err=String(e.message||e)}return false},
  async backupNow(){if(this.mode!=='pasta')return toast('Conecte a pasta da rede para fazer backup.');const n=PAGE.baseFile.replace('.json','')+'_'+todayISO()+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.json';
   await this.writeFile(await this.sub(PAGE.backupDir),n,JSON.stringify(this.B));toast('Backup criado: '+PAGE.backupDir+'/'+n)},
  download(){downloadBlob(new Blob([JSON.stringify(this.B,null,1)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_copia_'+todayISO()+'.json')}};
@@ -41086,7 +41093,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async readJSON(name,dir){try{const{f,t}=await vacLerSemTroca(()=>this.fh(name,false,dir));   /* PARADAS-LEITURA-TROCA: NotFoundError na troca do arquivo é lido de novo antes de dizer ausente */if(t==='')return null;   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
   return{obj:JSON.parse(t),file:f,t}}catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e}},
- async writeJSON(name,obj,dir,lido){const h=await this.fh(name,true,dir);if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
+ async writeJSON(name,obj,dir,lido){if(lido!==undefined)return vacEscreverSeLido(dir||this.dir,name,JSON.stringify(obj),lido);const h=await this.fh(name,true,dir),w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  async exists(name,dir){try{await this.fh(name,false,dir);return true}catch(e){return false}},
  /* procura a base só na pasta das bases */
  async findBase(){const fmt=x=>{const m=typeof vacFormatoBase==='function'?vacFormatoBase(x.obj,'vac-paradas',1):'';if(m)throw new Error(PAGE.baseFile+': '+m);return x};let r=await this.readJSON(PAGE.baseFile);if(r){this.legacy=false;this.baseDir=this.dir;return fmt(r)}
@@ -42763,8 +42770,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-equipamentos',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
- async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
-  const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
+ async escrever(obj,dir,nome,lido){if(lido!==undefined)return vacEscreverSeLido(dir||this.dir,nome||PAGE.baseFile,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
+  const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true}),w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  /* EXPORT-LEITURA-FIRME (23/12/2026): leitura do export de outra página (troca do arquivo no meio lida de novo; só a leitura mais nova, da pasta
     atual, vale; falha de leitura mantém o dado anterior com o aviso; ausência de verdade como antes) */
  async lerOutra(k,arq){if(this.test||!this.dir||!this.perm)return;const dir=this.dir,V=this._vez||(this._vez={}),vez=V[k]=(V[k]||0)+1,vale=()=>V[k]===vez&amp;&amp;this.dir===dir;const nm={par:'Paradas',oee:'Produção',ini:'Iniciativas',lin:'Linha 360°'}[k]||k,la='equip:'+k;if(Ext[k+'Dir']!==dir){Ext[k+'Dir']=dir;Ext[k]=null;vacLeituraAnterior.esquece(la)}
@@ -43957,8 +43964,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* leitura estrita: só "não encontrado" é base ausente (vacNaoAchou); JSON inválido ou erro de rede = erro */
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-iniciativas',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
- async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
-  const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
+ async escrever(obj,dir,nome,lido){if(lido!==undefined)return vacEscreverSeLido(dir||this.dir,nome||PAGE.baseFile,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
+  const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true}),w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  async reload(){this._lendoN=(this._lendoN||0)+1;try{return await this._reload()}finally{this._lendoN--}},   /* LEITURA-CRIA r4 (coordenação): quantas leituras estão em curso; o usar() abandonado só relê se ninguém mais lê */
  async _reload(){if(this.test||!this.dir||!this.perm)return;const dir0=this.dir;   /* LEITURA-CRIA r3/r4: a pasta trocada ou desfeita ("Não") durante a leitura não vira erro de leitura da pasta nova; outro objeto da mesma pasta não conta (vacPastaMudou) e quem chamou recebe 'abandonado' */
   try{await this.preparar();const r=await this.ler();if(await vacPastaMudou(this,dir0))return 'abandonado';this.readErr='';if(this._lerErr){this._lerErr=false;this.lastErr=''}   /* 2ª rodada do juiz (#403): leu a base, o erro de leitura da gravação sai da tela */
@@ -75623,70 +75630,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "a97e67e8f18bda154bda3d9aaa58c03ff3fcf3e86526652c12b1b45aaa8a4dc4",
-      "bytes": 2913111
+      "sha256": "f768acf335e3991ce0bbb727fa572025e68239765e3365491030e5ebd23b6651",
+      "bytes": 2913643
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "c4f1621185576e2e4797001e6e13ed0068f2dde90132a6e0b9a0408ba9d204c1",
-      "bytes": 1307421
+      "sha256": "dae39d68ffeca43b09b5c870e2ad34c75bd6d4a89f4802b3b4fd0082d494c486",
+      "bytes": 1307953
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "536729d4ae973e3881a8a4d53e25cba3796fd117f48ea8ca02aea69709380943",
-      "bytes": 1899023
+      "sha256": "75deb3b9689759b54c0e8c459da9fcad963cb0ebfe683e2ac5c6d15465886cad",
+      "bytes": 1899555
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.14",
-      "sha256": "c081c8d90271c27395f48cba5d275e1b3c12a8b391c1318a3819f471326c4322",
-      "bytes": 1126706
+      "sha256": "bc22c306790dfac70f9e99cfbb5af837638f270f2c5ab24180309538366dd28f",
+      "bytes": 1127248
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "afd4cd3b0d85b32a59b8ae757aa14cc4c9a0fa9f2a65b1d031b22ba48f316ab7",
-      "bytes": 1035800
+      "sha256": "4b01e9bf9b11da174eb0950815c6b3d3e552ee40fea8eee3852e98eb2545ddeb",
+      "bytes": 1036357
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.10",
-      "sha256": "12f0124e418afcdceb819670a39271b8438cfb9366c13f4798002525e7bc8feb",
-      "bytes": 992982
+      "sha256": "fe0e9ffcb3531ebe1fb9395e136c0173ad70518163292eee40d544db67966245",
+      "bytes": 993539
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "cd6581fa144b6ae2fd9c938ed4c2053c729adb6b98fce4da8deb038c5c2801f3",
-      "bytes": 1820955
+      "sha256": "79c299adc81177aa203c6c122b3a7f9b43d7c479c2faee14c5168b446d28b1b2",
+      "bytes": 1821487
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "6047fde2e0a19d6e38fde15496ab510be062e531f76b77eedf37e5ff7177d347",
-      "bytes": 828298
+      "sha256": "95968e566d0d3ef48e75ce8d6ef3869787d11938d27d83f1c2723f5726eb7538",
+      "bytes": 828830
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.2",
-      "sha256": "b29d81382f0fe571fd0526040fb7303ca805561efdd2d60f97db93132f52f4c6",
-      "bytes": 1932606
+      "sha256": "27a0ddc367211cfdb0f3360f15923272090ab3edee1869848dc169e4416436d3",
+      "bytes": 1933603
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "89e3ab36154bc0fa85b6106debe9967f4f62599ac3d38a5419dc1665261143e9",
+  "enginesSha256": "72b6389855409b2b4df9bd0ad7cf1cdec5a8d71746d8d0cf5ff74c7e5656903a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
