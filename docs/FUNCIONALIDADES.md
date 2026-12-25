@@ -11,6 +11,7 @@ Limites de cada item em PENDENCIAS.
 - **Cadastro que some com edição na fila (CAD-SUMIU-RECRIA):** a edição espera guardada no navegador. Recriar ou Restaurar, com a senha e a permissão de sempre, grava primeiro o cadastro e depois as edições que esperavam. Teste `cad-recria-fila`.
 - **Permissão na fila do cadastro (CAD-FILA-PERM):** a alteração vale com a permissão de quem a fez, conferida contra o cadastro relido na gravação. Se essa pessoa perdeu a permissão, foi desativada ou saiu do cadastro, nada é gravado: a alteração fica guardada neste navegador, aparece em Cadastros com o motivo e entra sozinha se a permissão voltar. Outra pessoa logada não a descarta nem a assina; só quem fez pode descartar. A auditoria fica no nome de quem fez. Alterações salvas juntas ficam juntas. Teste `cad-fila-permissao`.
 - **Aviso de resgate (RESGATE-JA-GRAVADA):** a pendência da Produção que já entrou na base não é listada. Só quando é certo; na dúvida, ela aparece. Teste `casca-resgate-gravada`.
+- **Aba pedida pelo endereço (CASCA-ROTA-MESMA):** link, Voltar ou pedidos seguidos levam o módulo à aba do endereço, também quando ele tinha saído dela por dentro. Se já está nela, nada é redesenhado: a edição da planta e o contorno continuam. Teste `casca-rota-mesma`.
 
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
@@ -406,7 +407,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
 - **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
-- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela.
+- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela. Desde 25/12/2026 vale também logo depois da saída, no Voltar e em pedidos seguidos (teste `casca-rota-mesma`).
 - **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.

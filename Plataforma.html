@@ -77260,7 +77260,7 @@ function App() {
      (na casca ou no módulo), a aba padrão que ela está usando fica fixa naquela página: a chegada da sessão (visão V1 → completa) não a troca
      sozinha nem perde o que foi digitado. Aba escolhida na rota continua valendo; troca de pasta ou de sessão limpa. Teste linha-sessao-guardada */
   const abaFixa = useRef({}), abaVista = useRef(null), padraoAba = (currentTabs.find((t) => t.inicial) || currentTabs[0])?.id || "", fixaAba = current &amp;&amp; abaFixa.current[current.id];
-  const currentTab = embedded ? shellTab[2] : route.tab || (fixaAba &amp;&amp; currentTabs.some((t) => t.id === fixaAba) ? fixaAba : padraoAba);
+  const abaSemRota = fixaAba &amp;&amp; currentTabs.some((t) => t.id === fixaAba) ? fixaAba : padraoAba, currentTab = embedded ? shellTab[2] : route.tab || abaSemRota;
   abaVista.current = current &amp;&amp; !embedded &amp;&amp; !route.tab &amp;&amp; currentTab ? { id: current.id, tab: currentTab } : null;
   /* 1.8.14 · a página trocou de aba por conta própria (ex.: Produção: um link abre Semanal dentro de Resultados): o destaque da aba acompanha.
      Só o destaque: não navega de novo. Um clique numa aba volta a mandar. */
@@ -77290,8 +77290,10 @@ function App() {
     try { history.replaceState(estadoHist(), "", alvo); abaEscrita.current = alvo; } catch (e) { } }, [abaSeguida]);
   /* Entrega 4 · o endereço desta página (com a aba que o módulo abriu sozinho, como no NAV-04 acima): a entrada de volta de uma sobreposição
      fica com ele (o acompanhamento da aba pode ter caído na entrada da sobreposição) */
-  /* CASCA-ROTA-MESMA (24/12/2026): link para a aba da rota depois de o módulo ter saído dela por dentro: a rota não muda, então o módulo é levado aqui (como no clique da aba) */
-  const rotaMesma = useRef(null); rotaMesma.current = (r) => { if (!abaSeguida || !current || embedded || r.page !== route.page || r.tab !== route.tab || r.hash !== route.hash) return; try { routeEngine(current.id, currentTab, r.hash, { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } };
+  /* CASCA-ROTA-MESMA (24/12/2026): link para a aba da rota depois de o módulo ter saído dela por dentro: a rota não muda, então o módulo é levado aqui (como no clique da aba).
+     25/12/2026: a aba em que ele está é perguntada a ele agora (a informada chega com atraso); vale para link, Voltar e navegação da plataforma. Se já está na aba pedida, nada acontece (redesenhar tiraria a edição da planta e o contorno) */
+  const rotaMesma = useRef(null); rotaMesma.current = (r) => { if (!current || r.page !== route.page || r.hash !== route.hash || (embedded ? r.tab !== route.tab : (r.tab || abaSemRota) !== currentTab)) return;
+    if (!abaSeguida &amp;&amp; rumo.current.posta[current.id] !== currentTab || abaAgora(current.id, abaSeguida || currentTab) === currentTab) return; try { routeEngine(current.id, currentTab, r.hash, { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } };
   const enderecoPagina = useRef(null); enderecoPagina.current = !current || embedded || route.page !== current.id ? null : enderecoDe(abaSeguida ? { page: route.page, tab: abaSeguida, hash: "" } : route);
   /* Entrega 4 · sobreposição: o quadro já existente de um módulo (a Linha 360° no Mapa da ficha do Equipamentos) fica fixo por cima do
      módulo ativo, que fica inerte. Estado só da casca (fora da URL: o módulo de baixo não é reposicionado). Uma entrada no histórico,
@@ -77313,6 +77315,7 @@ function App() {
     if (naSobre) history.replaceState({ vacK: novaChave() }, "", target);   /* a entrada da sobreposição vira a da página nova: Voltar volta ao módulo de baixo */
     else history.pushState({ vacK: novaChave() }, "", target);
     chaveAtual = estadoHist().vacK;
+    rotaMesma.current?.({ page, tab, hash });
     setRoute({ page, tab, hash });
     setNavOpen(false);
     requestAnimationFrame(() => { if (page !== antes) window.scrollTo(0, 0); else subirAteAbas(); });   /* NAV-01: página nova abre no topo */
@@ -77391,7 +77394,7 @@ function App() {
       }, sairConsulta: () => sairConsulta(), search: () => {
     setQuery("");
     setSearch(true);
-  }, navigate: (id, tab, hash) => navigate(id, tab, hash), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
+  }, navigate: (id, tab, hash) => navigate(id, tab, hash), rotaAtual: () => rotaMesma.current(routeFromHash()), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
     if (!demo &amp;&amp; await queuePending(session) || hasPending()) {
       setMessage("Existem altera\xE7\xF5es pendentes. Resolva a grava\xE7\xE3o antes de trocar de ambiente.");
       return;
@@ -77498,7 +77501,7 @@ function App() {
         return;
       }
       if (e &amp;&amp; e.type === "hashchange" &amp;&amp; ig &amp;&amp; location.hash === ig) return;
-      const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); if (e &amp;&amp; e.type === "hashchange") rotaMesma.current(r); setRoute(r); };
+      const r = routeFromHash(); if (!estadoHist().vacK) marcarEntrada(); if (trocou()) history.replaceState(estadoHist(), "", enderecoDe(r)); if (e) rotaMesma.current(r); setRoute(r); };
     if (trocou()) fn();   // link antigo aberto direto (Portal, oee?tab=equip): o endereço passa a ser o novo
     /* NAV-02 · posição por entrada do histórico; o F5 volta à posição gravada na saída */
     try { history.scrollRestoration = "manual"; } catch (e) { }
@@ -78237,7 +78240,7 @@ function App() {
         current &amp;&amp; /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsxs("div", { className: "module-toolbar", children: [
             /* NAV-07 (consultoria QA r3): até o módulo informar as abas, a faixa delas já ocupa o seu lugar (o quadro não desce quando elas chegam) */ !embedded &amp;&amp; !statuses[current.id]?.ready &amp;&amp; !statuses[current.id]?.error &amp;&amp; jsx("div", { className: "module-tabs-wrap module-tabs-esqueleto", "aria-hidden": "true" }),
-            /* @__PURE__ */ !embedded &amp;&amp; currentTabs.length > 1 &amp;&amp; jsx(ModuleTabs, { tabs: currentTabs, active: abaSeguida || currentTab, onSelect: (id) => { navigate(current.id, id); if (id === currentTab &amp;&amp; (abaSeguida || current.id !== "portal" &amp;&amp; rumo.current.posta[current.id] === id &amp;&amp; abaAgora(current.id, id) !== id)) { try { routeEngine(current.id, id, "", { from: rangeFrom, to: rangeTo, turno }); } catch (e) { } } } }),   /* NAV-04: depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (antes não fazia nada) */
+            /* @__PURE__ */ !embedded &amp;&amp; currentTabs.length > 1 &amp;&amp; jsx(ModuleTabs, { tabs: currentTabs, active: abaSeguida || currentTab, onSelect: (id) => navigate(current.id, id) }),   /* NAV-04: depois de um atalho interno, clicar na aba de antes (a mesma da rota) leva o módulo de volta a ela (rotaMesma, no navigate) */
             /* @__PURE__ */ jsxs("div", { className: "engine-commands", children: [
               /* 1.8.13 · sem o botão "Imprimir módulo": a impressão certa fica em Relatórios (pedido do responsável)
                  LANC-03 (item 0) · barra de ações: Voltar e Lançar meu turno à esquerda; Sincronizar, Backup e Modo TV à direita; ícone e altura iguais.
@@ -79696,7 +79699,8 @@ function navigateHref(href, origin) {
       return;
     }
     if (u.hash.startsWith("#/")) {
-      location.hash = u.hash;
+      if (location.hash === u.hash) callbacks.rotaAtual?.();   /* CASCA-ROTA-MESMA: o endereço já é este e não gera evento */
+      else location.hash = u.hash;
       return;
     }
     if (file === "Demonstracao.html") {
