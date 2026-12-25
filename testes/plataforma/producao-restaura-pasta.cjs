@@ -88,6 +88,35 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok(dA.includes('marca-B-gravou'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
       assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    /* RESTAURA-JANELA (coordenação, 25/12/2026), como Paradas e Waste: a outra estação grava depois da última releitura, no instante em que o
+       Restaurar vai escrever a base. 'grava' = conteúdo novo (nada é restaurado, o dado dela fica); 'toca' = o mesmo conteúdo com data nova (restaura) */
+    const naEscrita = modo => f.evaluate(modo => { const P = FileSystemFileHandle.prototype, cw = window.__cwO = window.__cwO || P.createWritable; window.__entrou = 0;
+      P.createWritable = async function (...a) { if (this.name !== 'oee-vacutainer-base.json' || __entrou) return cw.apply(this, a); __entrou = 1; P.createWritable = cw; const t = await (await this.getFile()).text(); let n = t;
+        if (modo === 'grava') { const b = JSON.parse(t); b.auditLog = [...(b.auditLog || []), { id: 'marca-na-janela', at: '2026-11-15T12:00:00.000Z', user: 'Outra Pessoa Fictícia', action: 'marca-na-janela', entity: 'base', entityId: '', before: '', after: '', reason: '' }]; b.databaseVersion = (b.databaseVersion || 0) + 1; b.saveId = 'sv-na-janela'; n = JSON.stringify(b); }
+        await new Promise(r => setTimeout(r, 20)); const w = await cw.apply(this, []); await w.write(n); await w.close(); return cw.apply(this, a); }; __av.length = 0; }, modo);
+    await caso('outra estação grava entre a última releitura e a escrita da base restaurada: nada é restaurado e o dado dela fica', async () => {
+      await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
+      const nRest = d => (d.auditLog || []).filter(a => a.action === 'restauração de backup').length, r0 = nRest(await f.evaluate(() => __lerDe(__rawA)));
+      await f.locator('#rsOk').waitFor({ timeout: 15000 }); await naEscrita('grava'); await clicaOk();
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Backup restaurado/.test(x)), null, { timeout: 20000 });
+      const av = await f.evaluate(() => __av.join(' | ')), d = await f.evaluate(() => __lerDe(__rawA)), dA = marcas(d); assert.equal(await f.evaluate(() => __entrou), 1, 'o gancho da escrita não rodou');
+      assert.ok(dA.includes('marca-na-janela'), 'o dado da outra estação sumiu da base: ' + dA + ' · ' + av);
+      assert.equal(nRest(d), r0, 'restaurou por cima do dado da outra estação: ' + av);
+      assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
+      assert.ok(nRest(await f.evaluate(() => Store.S.db)) <= r0, 'a tela ficou com o backup restaurado');
+      await f.evaluate(() => Store.checkExternal().catch(() => { }));
+    });
+    await caso('a base só muda de data na hora da escrita (mesmo conteúdo): restaura', async () => {
+      const t0 = await f.evaluate(async () => (await (await (await __rawA.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json')).getFile()).text());
+      await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
+      await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
+      await f.locator('#rsOk').waitFor({ timeout: 15000 }); await naEscrita('toca'); await clicaOk();
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Backup restaurado/.test(x)), null, { timeout: 20000 });
+      const av = await f.evaluate(() => __av.join(' | ')); assert.equal(await f.evaluate(() => __entrou), 1, 'o gancho da escrita não rodou');
+      assert.match(av, /Backup restaurado/, av); assert.ok(marcas(await f.evaluate(() => __lerDe(__rawA))).includes('marca-backup-de-A'));
+      await f.evaluate(async t => { const h = await (await __rawA.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json'), w = await h.createWritable(); await w.write(t); await w.close(); await Store.checkExternal().catch(() => { }); }, t0);
+    });
     await caso('lançar durante o Restaurar é recusado com aviso; nada some calado', async () => {
       await abreLista(); await A.p.waitForTimeout(1500); await abreLista();
       await f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 15000 });
