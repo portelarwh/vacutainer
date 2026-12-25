@@ -79399,8 +79399,12 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   };
   useEffect(() => {
     if (!error || !lerFalhou) return;
-    const t = setTimeout(tentar, 3e3);
-    return () => clearTimeout(t);
+    /* ABRE-TENTA-OCULTA: com a página oculta não tenta (leituras à toa na rede); ao reaparecer, tenta na hora. Uma tentativa por falha: a próxima só depois de esta terminar */
+    let t = 0, feita = false;
+    const vai = () => { if (feita || document.hidden) return; feita = true; tentar(); }, muda = () => { clearTimeout(t); vai(); };
+    if (!document.hidden) t = setTimeout(vai, 3e3);
+    document.addEventListener("visibilitychange", muda);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", muda); };
   }, [error, lerFalhou, vez]);
   /* a casca voltou a ler a pasta (leitura muda): refaz sozinho a tentativa que falhou ou relê o que o módulo leu com a pasta fora */
   useEffect(() => {
