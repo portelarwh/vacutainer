@@ -18,7 +18,7 @@ const RESTAURA = 'Base restaurada de cópia', PASTAS = ['Somente-Ficticio', 'Was
       window.__viu = {}; const c0 = commit; window.__c0 = c0;
       // o que a página tinha lido no instante em que a restauração foi aplicada (a última aplicação vale)
       commit = (l, f, d, ...r) => c0(l, l === RESTAURA ? Object.assign(b => { const v = b.comments.map(c => c.ordem); f(b); __viu[d] = v; }, f) : f, d, ...r);
-      window.__rest = (bk, nome, tela) => tela ? restoreBase(JSON.parse(bk), nome) : commit(RESTAURA, b => { const keep = b.rev, n = fixBase(JSON.parse(bk)); for (const k in n) b[k] = n[k]; b.rev = keep; }, nome);
+      window.__rest = (bk, nome, tela) => tela ? restoreBase(JSON.parse(bk), nome) : ST.pending ? 'recusado' : commit(RESTAURA, b => { const keep = b.rev, n = fixBase(JSON.parse(bk)); for (const k in n) b[k] = n[k]; b.rev = keep; }, nome);   // a tela recusa Restaurar com alteração pendente: o caminho direto também
       const P = FileSystemFileHandle.prototype, cw = P.createWritable, s = IDB.set.bind(IDB), esp = WF.fila().espelhar;
       window.__cai = onde => { P.createWritable = async function (...a) { const w = await cw.apply(this, a); if (this.name !== BASE_FN) return w; const e = () => Promise.reject(new DOMException('a rede caiu (teste)', 'NetworkError'));
         return { write: t => onde === 'antes' ? w.abort().then(e) : w.write(t), abort: () => w.abort().catch(() => {}), close: async () => { if (onde === 'depois') await w.close(); else await w.abort(); return e(); } }; }; };
@@ -50,7 +50,7 @@ const RESTAURA = 'Base restaurada de cópia', PASTAS = ['Somente-Ficticio', 'Was
         if (!trecho.length && R() < .2) { const a = R() < .6 ? 0 : 1, o = 1 - a, c = p => R() < p; trecho = [c(.4) && [a, COTA], [2, COM], c(.6) && [a, SINC], c(.5) && [o, SINC], [a, c(.5) ? CAI : FORA], [a, c(.7) ? REST : COM], c(.3) && [2, COM], c(.3) && [a, VOLTA], [a, F5], c(.5) && [o, SINC]].filter(Boolean); }
         const t0 = trecho.shift(), q = t0 ? t0[1] : R(), ix = t0 ? t0[0] : R() < (q < .27 ? .5 : .12) ? 2 : R() < .7 ? 0 : 1, x = E[ix]; let n = nomes[ix] + ': ', t;   // B quase só comenta; as falhas ficam mais em A
         if (q < .27) { t = `com${id}n${i}.`; log.push(n + 'comentário'); await faz(x, t, 'c', [async o => { await __com(o, 'texto ' + o); if (!B.comments.some(c => c.ordem === o) && !WF.Q.some(z => z.a.ordem === o)) return 'recusado'; }, t]); }
-        else if (q < .44) { t = `res${id}n${i}.`; const bk = um(copias.slice(-8)), tela = R() < .6; log.push(n + 'Restaurar' + (tela ? ' (tela)' : '')); await faz(x, t, 'r', [async ([bk, o, tela]) => { const r = await __rest(bk, o, tela); if (tela && !r && !B.audit.some(a => a.d === o)) return 'recusado'; }, [bk, t, tela]]); }
+        else if (q < .44) { t = `res${id}n${i}.`; const bk = um(copias.slice(-8)), tela = R() < .6; log.push(n + 'Restaurar' + (tela ? ' (tela)' : '')); await faz(x, t, 'r', [async ([bk, o, tela]) => { const r = await __rest(bk, o, tela); if (r === 'recusado') return r; if (tela && !r && !B.audit.some(a => a.d === o)) return 'recusado'; }, [bk, t, tela]]); }
         else if (q < .60) { log.push(n + 'sincroniza'); await x.f.evaluate(() => syncNow(true).catch(() => {})); }
         else if (q < .70) { const o = um(['antes', 'fechar', 'depois']); log.push(n + 'a escrita passa a falhar (' + o + ')'); await x.f.evaluate(o => __cai(o), o); }
         else if (q < .75) { log.push(n + 'pasta fora do ar'); await x.f.evaluate(() => __off()); }
