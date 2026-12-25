@@ -117,7 +117,7 @@ process.chdir(ROOT);
         be.write = async t => { await wr(t); if (armar) { armar = false; gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y'); gravaB(be, be.files.base, 42, s => { s.w = 'B2'; }, 'w'); } };
         const imp = JSON.parse(t40); imp.settings.imp = 'IMPORTADA'; armar = true;   /* importação (sem fila de alterações) e B grava por cima antes da conferência */
         try { await Store.replaceWithImported(JSON.stringify(imp), 'teste'); } catch (e) { }
-        const f = arq(be); out.J = { st: Store.S.status, dirty: Store.S.dirty, imp: f.settings.imp ?? null, tela: Store.S.db.settings.imp ?? null }; }
+        const f = arq(be); out.J = { st: Store.S.status, dirty: Store.S.dirty, imp: f.settings.imp ?? null, tela: Store.S.db.settings.imp ?? null, copiaB: [...be.files.backups.values()].some(t => { const s = JSON.parse(t).settings; return s.y === 'B1' && s.w === 'B2'; }) }; }
 
       if (quer('M')) { const be = await nova(40, 3); const t40 = be.files.base, wr = be.write.bind(be); let armar = false;   /* pendência reaberta sem registro de auditoria próprio */
         be.write = async t => { await wr(t); if (armar) { armar = false; gravaB(be, t40, 41, s => { s.y = 'B1'; }, 'y'); gravaB(be, be.files.base, 42, s => { s.w = 'B2'; }, 'w'); } };
@@ -218,7 +218,7 @@ process.chdir(ROOT);
     ver('G', a => assert.deepEqual(a, { n: 1, y: 'B', contagens: 1, status: 'salvo' }, 'reaplicar não soma duas vezes · ' + JSON.stringify(a)));
     ver('H', a => { assert.equal(a.antes, 1); assert.equal(a.depois, 0); });
     ver('I', a => { assert.deepEqual({ x: a.x, y: a.y }, { x: 'A1', y: 'B1' }); assert.ok(a.aud > 60000, 'auditoria não é cortada'); assert.ok(a.ms < 3000, 'revisão em ' + a.ms + ' ms'); });
-    ver('J', a => { assert.notEqual(a.st, 'salvo', 'importação sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); assert.equal(a.tela, 'IMPORTADA', 'o importado fica na tela'); });
+    ver('J', a => { /* PROD-IMPORTA-DIRETO: a importação coberta antes da conferência recomeça com cópia nova; só é "salvo" com ela mesma no arquivo, e o que B gravou fica na cópia */ assert.equal(a.imp, 'IMPORTADA', 'só é "salvo" com a importação no arquivo · ' + JSON.stringify(a)); assert.equal(a.st, 'salvo'); assert.ok(!a.dirty); assert.equal(a.tela, 'IMPORTADA', 'o importado fica na tela'); assert.ok(a.copiaB, 'o que B gravou está numa cópia'); });
     ver('Kaviso', a => { assert.match(a, /já estão sendo gravadas de novo/, 'o aviso diz que já está gravando de novo: ' + a); assert.match(a, /· x/, 'o aviso diz o campo: ' + a); assert.match(a, /· z/); });
     ver('P', a => { console.log('peso 60 mil auditorias: ' + JSON.stringify(a)); assert.equal(a.x, 'P1'); assert.ok(a.mutate < 200, 'digitar não espera a auditoria grande'); });
     ver('M', a => { assert.notEqual(a.st, 'salvo', 'pendência sem auditoria própria sobrescrita antes da conferência não é "salvo" · ' + JSON.stringify(a)); assert.ok(a.dirty, 'continua pendente'); });
