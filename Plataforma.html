@@ -14822,7 +14822,7 @@ const Store = (() => {
       esquecer: ks => serie(async () => { const s = new Set(ks); await gravar((await ler()).filter(x => !s.has(x.ids[0]))); }),
     };
   })();
-  /* PROD-IMPORTA-PERDA: com a página aberta, a importação confirmada que saiu da base da pasta aparece na mesma faixa das perdidas */
+  /* PROD-IMPORTA-PERDA e PROD-RESTAURA-VIGIA: com a página aberta, a importação ou restauração confirmada que saiu da base da pasta aparece na mesma faixa das perdidas */
   async function confereInteira(ext) {
     const x = S.inteira; if (!x || !x.ok || !ext || temIds(ext.db, x.ids)) return;
     S.inteira = null; S.perdidas = await Duraveis.revisar(ext.db, chaveP(ext.db.baseId, S.backend &amp;&amp; S.backend.pastaId)); emit('perdidas');
@@ -15262,7 +15262,11 @@ const Store = (() => {
         audit(db, { action: 'criação', entity: 'base', entityId: db.baseId, after: BASE_FILE, origin: 'pasta da rede' });
         // primeira gravação: não há versão externa para comparar
         const next = JSON.parse(serialize(db)); next.databaseVersion = 1; next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user;
-        await backend.write(serialize(next));   /* se a escrita falhar, nada mudou na página */
+        /* PROD-CRIA-JANELA: só cria se o arquivo continua ausente (ou com 0 byte) na hora de escrever, e confere na releitura; a base que apareceu é a que vale.
+           Se a escrita falhar, nada mudou na página */
+        const txt = serialize(next), rel = async () => { const x = await lerConhecido(() => readExternal(backend), true, 'A base da pasta não foi encontrada na releitura. Nada mudou nesta página; conecte a pasta de novo.').catch(e => { try { e.naLeitura = true; } catch (z) { } throw e; }); return x; };
+        if (backend.writeSeIgual ? (await backend.writeSeIgual(txt, null)) === 'mudou' : (await backend.write(txt), false)) return { ext: await rel() };
+        const conf = await rel(); if (conf.text !== txt) return { ext: conf };
         db.databaseVersion = 1; db.lastModifiedAt = next.lastModifiedAt; db.lastModifiedBy = next.lastModifiedBy;
         return { db, comDigitado: daMemoria &amp;&amp; !vinhaAguardando };
       });
@@ -15433,11 +15437,11 @@ const Store = (() => {
       await mudou();
       await be.backup(bkNome('antes'), ext.text);
       await mudou();
-      const prevLog = S.db.auditLog || [];
+      const prevLog = ext.db.auditLog || [];   /* a da base da pasta (e não a da tela, que pode não ter o que outra estação gravou depois) */
       // a auditoria da base atual é preservada: nada do histórico de alterações se perde ao restaurar
       const known = new Set(rdb.auditLog.map(a => a.id));
       rdb.auditLog = rdb.auditLog.concat(prevLog.filter(a => !known.has(a.id)));
-      audit(rdb, { action: 'restauração de backup', entity: 'base', entityId: rdb.baseId, before: 'versão ' + ext.db.databaseVersion, after: name, reason });
+      const vigia = { ids: [audit(rdb, { action: 'restauração de backup', entity: 'base', entityId: rdb.baseId, before: 'versão ' + ext.db.databaseVersion, after: name, reason }).id], inteira: 'Restauração de backup' };   /* PROD-RESTAURA-VIGIA: como a importação, por 24 h */
       const next = JSON.parse(serialize(rdb));
       if (typeof Exports !== 'undefined') { try { next.exports = Exports.build(rdb); rdb.exports = next.exports; } catch (e) { console.warn('exports', e); } }
       next.databaseVersion = (ext.db.databaseVersion || 0) + 1; next.saveId = U.uid('sv');
@@ -15448,11 +15452,14 @@ const Store = (() => {
       if (!agora || agora.db.saveId !== ext.db.saveId || (agora.db.databaseVersion || 0) !== (ext.db.databaseVersion || 0)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
       /* RESTAURA-JANELA (coordenação, 25/12/2026), como Paradas e Waste: a escrita confere o arquivo logo antes e de novo antes do close()
          (vacEscreverSeIgual); se outra estação gravou depois desta releitura, nada é escrito e o dado dela fica */
+      await Duraveis.intencao([vigia], { pasta: chaveP(next.baseId, be.pastaId), baseId: next.baseId });
       if (be.writeSeIgual ? (await be.writeSeIgual(serialize(next), agora.lido)) === 'mudou' : (await be.write(serialize(next)), false)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
       const check = await readExternal(be);
       if (!check || check.db.saveId !== next.saveId) throw new Error('A restauração não foi confirmada na releitura do arquivo da pasta. Confira a base antes de continuar.');
+      await Duraveis.ok([vigia]); vigia.ok = true;
       if (!(await vacMesmaPasta(S.backend &amp;&amp; S.backend.dir, be &amp;&amp; be.dir))) return { outraPasta: true };   /* gravou na pasta em que começou; a tela já é de outra pasta e fica como está */
       rdb.databaseVersion = next.databaseVersion; rdb.saveId = next.saveId; rdb.lastModifiedAt = next.lastModifiedAt; rdb.lastModifiedBy = next.lastModifiedBy;
+      S.inteira = vigia;
       S.db = rdb; S.baseVersion = rdb.databaseVersion; S.pastaBaseId = rdb.baseId; S.trocada = null; S.formato = '';   /* backup atual substitui a base bloqueada pela gravação normal */
       S.dirty = false; S.pendingSince = null; S._needBackup = []; S.ops = []; S.opsOk = true; S.confirmadas = []; S.ultimaEscrita = null; S.conflict = null; S.rev++;
       S.lastSavedAt = U.nowIso(); S.lastReadAt = S.lastSavedAt; Engine.bumpConfig();
@@ -77186,8 +77193,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "259adf4e959ff771164e016c482ea0c7f93d0e3885ce13af3b2aa680cc70ea50",
-      "bytes": 3038467
+      "sha256": "76ea04b4b5262ddcca700f23433355c07740df23e8474758c5792029116f66b4",
+      "bytes": 3039575
     },
     {
       "id": "perdas",
@@ -77249,7 +77256,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "95f73ff44be77452c14953fce0e94a35b8bda882bb98fc41ebb5b74fdc4ee7c7",
+  "enginesSha256": "f7fb49177f34306057115e0701f0849f25b310058a709cbc1ea9c0abdcb83b61",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
