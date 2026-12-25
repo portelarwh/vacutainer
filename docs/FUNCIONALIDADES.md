@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Avisos, checklist com memória cheia e impressão · plataforma 3.2.242, Linha 2.54.2 (25/12/2026; em revisão)
+
+- **Avisos com o app fechado (AVISO-RESPOSTA):** se o Drive não confirma a ativação, o celular guarda o pedido e repete sozinho na próxima abertura e a cada rodada com sinal, até ter o número, sempre com o mesmo endereço de push. Se o Drive recusa de vez (token, por exemplo), aparece "recusados pelo Drive" com o motivo, e o celular para: tenta de novo em Tentar agora, com outra configuração ou em nova abertura do app. O receptor troca a inscrição anterior do mesmo aparelho, então fica uma só. Em Dados e envio aparece "esperando o Drive confirmar", com Tentar agora e Desativar. Teste `avisos-inscrever` (I a I5).
+- **Checklist do turno com a memória cheia (CHK-MEMORIA):** o que não coube vai para uma área reserva do celular (IndexedDB) e volta depois de fechar ou recarregar. O app tenta guardar de novo sozinho: ao voltar para a tela, quando outra aba libera espaço e em intervalos de 5 s a 1 min, só com a tela visível. Se nem a área reserva aceitar, o aviso pede para não fechar a página e o navegador pergunta antes de sair (o iPhone pode não perguntar). Com o Linha em duas abas, o rascunho da montagem é juntado campo a campo: fica o que só uma mudou e, no mesmo campo, o mais novo, com aviso. Na resposta, vale a última da pergunta. A aba parada não grava a cópia velha nem traz de volta o que foi enviado ou descartado. A limpeza do checklist encerrado alcança a área reserva. Teste `chk-parecer-t5` (`memoriaReserva`, `memoriaDuasAbas`, `limpaReserva`).
+- **Impressão pela plataforma (Ctrl+P):** no computador, o quadro do módulo toma a altura do conteúdo ao imprimir, e o fim da página sai no papel. SQDCP e impressões próprias não mudam. Teste `impressao-casca`.
+
 ## Colocar no mapa da Linha 360° · plataforma 3.2.241, Linha 360° 3.22.4 (25/12/2026; em revisão)
 
 - **Mesmo equipamento em dois pontos (LINHA-COLOCAR-VOLTA):** quando o mesmo navegador coloca o mesmo equipamento em dois pontos (o primeiro voltou pelo R-01 ou veio de outra aba), vale o feito por último. O outro ponto continua no mapa, sem o equipamento e com o que foi feito nele, e o aviso diz quem colocou.
@@ -29,7 +35,7 @@ Limites:
 - **Aviso de resgate (RESGATE-JA-GRAVADA):** a pendência da Produção que já entrou na base não é listada. Só quando é certo; na dúvida, ela aparece. Teste `casca-resgate-gravada`.
 - **Aba pedida pelo endereço (CASCA-ROTA-MESMA):** link, Voltar ou pedidos seguidos levam o módulo à aba do endereço, também quando ele tinha saído dela por dentro. Se já está nela, nada é redesenhado: a edição da planta e o contorno continuam. Teste `casca-rota-mesma`.
 - **Espaço num botão (TECLA-REDESENHO):** em Equipamentos, a tela não se redesenha enquanto o Espaço está apertado num botão. O clique vale ao soltar e a tela se atualiza em seguida (limite de 10 s, o mesmo do mouse). Teste `equip-foco-releitura`.
-- **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Teste `foco-virada`.
+- **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Quem sai do filtro na hora em que a tela se atualiza começa a próxima visita sem nada digitado (3.2.242). Teste `foco-virada`.
 - **Campo sem identificação (FOCO-SEM-ID):** quando a pasta reconecta, o cursor volta também aos campos sem `id`, como a data dd/mm/aaaa, em Produção, Paradas, Equipamentos, Linha 360° e Iniciativas. O campo é achado pelo rótulo e pela ordem; se a quantidade de campos iguais mudou, o cursor não vai para outro. Teste `foco-sem-id`.
 
 ## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · plataforma 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
@@ -119,7 +125,7 @@ Limites do item em PENDENCIAS.
 
 Limites de cada item em PENDENCIAS.
 
-- **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; fechar ou recarregar ainda perde.
+- **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; ao fechar ou recarregar, vale a área reserva (ver "Avisos, checklist com memória cheia e impressão").
 - **Apps de celular:** o conflito mostra uma linha por campo, com o texto inteiro, e a escolha é por linha; "Quem recebe" é uma escolha só.
 - **Restaurar em Paradas, Waste e Produção** (Produção em 25/12/2026): se outra estação gravou depois da última leitura, nada é restaurado e a tela pede para conferir e restaurar de novo.
 
