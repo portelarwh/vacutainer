@@ -9020,6 +9020,7 @@ function aplicarOp(D,o,aud){
  const oculto=c=>(o.tipo==='seguranca'&amp;&amp;/senha|salt/i.test(c||''))||(o.tipo==='usuarios'&amp;&amp;c==='senha')||(o.tipo==='parametros'&amp;&amp;c==='chaveModelos');   /* REP-09: a chave dos modelos não vai para a auditoria */
  const L=(campo,antes,depois,acao=o.acao,tipo=o.tipo,codigo=o.codigo)=>{if(!aud)return;const a={em:o.em,por:o.por,acao,tipo,codigo:codigo??null,campo:campo??null,antes:oculto(campo)?'(oculto)':antes??null,depois:oculto(campo)?'(oculto)':depois??null,motivo:o.motivo||null};if(o.origem)a.origem=o.origem;aud.push(a)};
  if(o.acao==='desbloqueio'){L(null,null,null);return{ok:true}}
+ if(o.acao==='descarte'){L(null,o.detalhe,null);return{ok:true}}   /* só a linha da auditoria: nada do que foi descartado é aplicado */
  if(o.acao==='restauração'){if(D.rev!==o.baseRev||('baseRevId'in o&amp;&amp;(D.revId||'')!==o.baseRevId))return{ok:false,tipo:'restauracao',motivo:`o cadastro mudou (agora rev ${D.rev}) depois que a restauração foi pedida sobre a rev ${o.baseRev}`};
   for(const t of CAD_ORD)D[t]=clone(o.doc[t]||[]);if(o.doc.parametros)D.parametros=clone(o.doc.parametros);if(o.doc.gel)D.gel=clone(o.doc.gel);L(null,'rev '+D.rev,'conteúdo do backup '+(o.origem||''));return{ok:true}}
  if(o.tipo==='seguranca'||o.tipo==='parametros'||o.tipo==='gel'){if(!D[o.tipo]||typeof D[o.tipo]!=='object')D[o.tipo]={};return aplicarMud(D[o.tipo],o,L)}
@@ -9051,6 +9052,8 @@ function cadVigPerde(c){if(c.tipo!=='campos'&amp;&amp;c.tipo!=='existe')return[]
   return tira.concat(volta)})}
 const opTxt=o=>{const T=CAD_T[o.tipo];const alvo=o.tipo==='seguranca'?'segurança':o.tipo==='parametros'?'parâmetros':o.tipo==='gel'?'Gel (formato e locais)':o.tipo==='*'?'cadastro inteiro':(T?T.um:o.tipo)+' '+(o.codigo||'');
  const campos=o.mudancas?Object.keys(o.mudancas).filter(c=>!/senha|salt/i.test(c)).join(', '):'';return`${o.acao==='carga'&amp;&amp;o.origem!=='bootstrap'?'recriação':o.acao} · ${alvo}${campos?' ('+campos+')':''}`};
+/* o que a alteração faria, para a pergunta e a auditoria do descarte; senha e chave nunca */
+const opDetalhe=o=>{const v=x=>audTxt(x)||'vazio',s=opTxt(o)+(o.item?`: ${o.item.nome||o.codigo||''}`:o.mudancas?': '+Object.entries(o.mudancas).map(([c,m])=>/senha|salt|chaveModelos/i.test(c)?c+' (oculto)':`${c}: ${v(m.antes)} → ${v(m.depois)}`).join('; '):'');return s.length>800?s.slice(0,800)+'…':s};
 const audVal=y=>y&amp;&amp;typeof y==='object'?'('+Object.entries(y).map(([k,v])=>k+' '+audVal(v)).join(', ')+')':typeof y==='number'?fmtN(y,Number.isInteger(y)?0:3):String(y??'–');
 const audTxt=v=>{if(v==null)return'';if(Array.isArray(v)&amp;&amp;v.length&amp;&amp;v[0]&amp;&amp;typeof v[0]==='object'&amp;&amp;'de'in v[0])return v.map(x=>`${fmtD(x.de)}→${x.ate?fmtD(x.ate):'…'}`+Object.entries(x).filter(([k])=>!['de','ate','itens','pausas'].includes(k)&amp;&amp;x[k]!=null).map(([k,y])=>` ${k}=${Array.isArray(y)?y.map(audVal).join('/'):audVal(y)}`).join('')+(x.itens?` ${x.itens.length} itens`:'')+(x.estrutura&amp;&amp;x.estrutura.length?` +${x.estrutura.length} estrutura`:'')+(x.fonte?` ${x.fonte}`:'')+(x.pausas&amp;&amp;x.pausas.length?` pausas ${x.pausas.map(p=>p.inicio+'–'+p.fim).join(',')}`:'')).join(' | ');
  if(typeof v==='object'){const s=JSON.stringify(v);return s.length>160?s.slice(0,160)+'…':s}return String(v)};
@@ -9176,7 +9179,9 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  negada(o,D){if(o.origem==='autocadastro'||o.origem==='bootstrap'||o.acao==='desbloqueio')return'';
   const id=o.porId||(o.origem==='login'?String(o.codigo):uidAtual());if(!id||!D)return'';
   const u=cadItem('usuarios',id,D),q=`${(u&amp;&amp;u.nome)||(o.porId&amp;&amp;o.por)||'a pessoa'} (ID ${id})`,pre=o.porId?'':'sem o ID de quem fez, e ';
-  if(!u)return o.porId?q+' não está mais no cadastro':'';if(u.ativo===false)return pre+q+' foi desativada no cadastro';
+  /* autor desativado ou fora do cadastro: marcada (_ausente, guardada na fila). De volta ao cadastro, só vale quando essa pessoa entrar */
+  if(!u){if(o.porId)o._ausente=true;return o.porId?q+' não está mais no cadastro':''}if(u.ativo===false){if(o.porId)o._ausente=true;return pre+q+' foi desativada no cadastro'}
+  if(o._ausente){if(id!==uidAtual()||!vacSessaoValida())return q+' voltou ao cadastro, e a alteração espera essa pessoa entrar';delete o._ausente}
   if(o.origem==='login'&amp;&amp;id===String(o.codigo))return'';
   if(!['lancar','fechar','importar','excluir','configurar'].some(a=>vacPodeComum(D,u,'portal',a)))return pre+q+' não grava na Administração';
   const p=cadItem('perfis',u.perfil,D),a=admAssuntosOp(o).find(a=>this.nivelAssunto(p,a)!=='editar');return a?pre+q+' não edita o assunto '+((ADM_ASSUNTOS.find(x=>x.id===a)||{}).nome||a):''},
@@ -9187,8 +9192,20 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const L=[...R.keys()],novas=L.filter(o=>!o._retida&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(o.id)));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
   this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros.`,9000,true);
   return lote.filter(o=>!R.has(o))},
+ /* autor desativado ou fora do cadastro: quem edita os assuntos da alteração pode descartar (nunca aplicar em nome dele) */
+ autorFora(o){const u=o.porId&amp;&amp;this.base?cadItem('usuarios',o.porId,this.base):null;return!!o.porId&amp;&amp;!!this.base&amp;&amp;(!u||u.ativo===false)},
+ podeDescartar(o){if(!vacSessaoValida())return false;if(o.porId&amp;&amp;o.porId===uidAtual())return true;const p=usuarioAtual(this.D)&amp;&amp;perfilAtual(this.D);return this.autorFora(o)&amp;&amp;!!p&amp;&amp;admAssuntosOp(o).every(a=>this.nivelAssunto(p,a)==='editar')},
+ descartar(o){if(!o||!this.podeDescartar(o))return;const meu=o.porId===uidAtual(),det=opDetalhe(o),de=`${o.por||'?'} (ID ${o.porId})`,em=fmtDT(o.em);
+  if(!meu&amp;&amp;!admAssuntosOp(o).every(a=>this.podeEditarAssunto(a)))return;
+  if(!confirm(meu?`Descartar esta alteração? ${det}. Ela não foi gravada e não volta.`:`Descartar a alteração de ${de}, feita em ${em}?\n\n${det}\n\nMotivo de não ter gravado: ${o._retida||''}.\nEla não volta. O descarte fica na auditoria, no seu nome.`))return;
+  if(!this.retidas.includes(o)||!this.podeDescartar(o))return;const era=this.retidas;this.retidas=era.filter(x=>x!==o);
+  if(meu){this.persistFila();App.render();return}
+  /* sai da fila e entra a linha da auditoria na mesma guarda; sem o registro, não descarta */
+  const r=this.ops([{acao:'descarte',tipo:o.tipo,codigo:o.codigo??null,mudancas:o.mudancas?Object.fromEntries(Object.keys(o.mudancas).map(k=>[k,{}])):null,detalhe:det,motivo:`descartada alteração não gravada de ${de}, feita em ${em}: ${o._retida||''}`}]);
+  if(r===false){this.retidas=era;App.render();return}return this.confirmar(r,'Alteração descartada. O descarte ficou na auditoria.')},
  /* alguma retida já pode gravar: todas voltam para a fila e a gravação confere de novo */
- soltar(){if(!this.retidas.some(o=>!o._dep&amp;&amp;!this.negada(o,this.base)))return false;this.fila=this.retidas.concat(this.fila);this.retidas=[];if(this.status==='salvo')this.status='pendente';return true},
+ soltar(){const marca=()=>this.retidas.map(o=>o._ausente?1:0).join(''),era=marca();let pode=false;for(const o of this.retidas)if(!o._dep){const m=this.negada(o,this.base);if(m)o._retida=m;else pode=true}
+  if(!pode){if(marca()!==era)this.persistFila();return false}this.fila=this.retidas.concat(this.fila);this.retidas=[];if(this.status==='salvo')this.status='pendente';return true},
  salvarCopia(){const b=this.base;if(!b)return;Store.idb.set('cad',b);try{const{auditoria,seguranca,...rest}=b;localStorage.setItem('vac.cadastros',JSON.stringify({...rest,copiaEm:isoLocal()}))}catch(e){console.warn('vac.cadastros',e)}},
  /* CAD-FILA-PASTA (23/12/2026): cada alteração guarda a pasta de origem, como nos outros motores (vacVincularFila, FILA-INIT). A de outra pasta sai da tela, fica guardada
     neste navegador e volta com a pasta dela; a sem origem pergunta "Vincular e gravar?". _v é a fila do cadastro no formato que o kit usa */
@@ -9477,13 +9494,13 @@ function cadBarra(){const D=Cad.D,b=Cad.base,lk=Lock.ok();const dm=x=>{const s=f
  if(Cad.fonte==='erro')notes+=`<div class="note e"><b>Cadastro com problema:</b> ${esc(Cad.err)}</div>`;
  if(Cad.fonte==='sumiu')notes+=`<div class="note e">O arquivo <span class="mono">${CAD_FILE}</span> não está na pasta. Mostrando a cópia deste navegador (rev ${b?b.rev:'?'}). ${Cad.podeRecriar()?'Restaure um backup em Backups ou recrie o arquivo a partir da cópia.':esc(cadNaoLibera(true)||'Desbloqueie a edição com a senha para recriar o arquivo ou restaurar um backup.')} ${Cad.podeRecriar()?'<button class="b sm" id="cadRecriar">Recriar a partir da cópia local</button>':''}</div>`;
  if(Cad.fonte==='copia'&amp;&amp;Store.mode!=='pasta')notes+=`<div class="note w">Sem a pasta da rede: mostrando a cópia guardada neste navegador.${Store.motivo?` Motivo: ${esc(Store.motivo)}.`:''} Conecte a pasta para ver a versão atual e editar. <button class="b sm p" onclick="Store.pick().then(ok=>ok&amp;&amp;App.onConnect())">Conectar agora</button></div>`;
- if(Cad.retidas.length)notes+=`<div class="note w" id="cadRetidas"><b>Alterações guardadas neste navegador, sem gravar</b><ul style="margin:6px 0">${Cad.retidas.map(o=>`<li>${esc(opTxt(o))} <span class="small muted">· feita por ${esc(o.por||'?')} em ${fmtDT(o.em)}</span><br><span class="small">Motivo: ${esc(o._retida||'')}.</span>${o.porId&amp;&amp;o.porId===uidAtual()&amp;&amp;vacSessaoValida()?` <button class="b sm" data-retida="${esc(o.id)}" aria-label="Descartar a minha: ${esc(opTxt(o))}">Descartar a minha</button>`:''}</li>`).join('')}</ul><span class="small">Cada uma vale com a permissão de quem fez. Se a permissão voltar, ela grava sozinha.</span></div>`;
+ if(Cad.retidas.length)notes+=`<div class="note w" id="cadRetidas"><b>Alterações guardadas neste navegador, sem gravar</b><ul style="margin:6px 0">${Cad.retidas.map(o=>`<li>${esc(opTxt(o))} <span class="small muted">· feita por ${esc(o.por||'?')} em ${fmtDT(o.em)}</span><br><span class="small">Motivo: ${esc(o._retida||'')}.</span>${Cad.podeDescartar(o)?` <button class="b sm" data-retida="${esc(o.id)}" aria-label="${o.porId===uidAtual()?'Descartar a minha':'Descartar'}: ${esc(opTxt(o))}">${o.porId===uidAtual()?'Descartar a minha':'Descartar'}</button>`:''}</li>`).join('')}</ul><span class="small">Cada uma vale com a permissão de quem fez. Se a permissão voltar, ela grava sozinha. Se a pessoa foi desativada ou saiu do cadastro, só grava quando ela voltar e entrar; até lá, quem edita o assunto pode descartar.</span></div>`;
  if(Cad.formato)notes+=`<div class="note e" id="cadFormato"><b>${esc(Cad.formato)}</b> O cadastro fica só para consulta.</div>`;
  if(lk&amp;&amp;D&amp;&amp;D.seguranca&amp;&amp;D.seguranca.trocar)notes+='<div class="note w"><b>Troque a senha inicial</b> em <a href="#cadastros/seguranca">Segurança</a>. Até lá a edição fica travada.</div>';
  return`<div class="cadbar">${selo} ${st}<span class="sp"></span>${lock}</div>${notes}`}
 function wireCadBarra(){const on=(id,f)=>{const x=$('#'+id);if(x)x.onclick=f};
  on('cadUnlock',()=>cadDesbloquear(()=>App.render()));on('cadLock',()=>{Lock.off();App.render();if(Ficha.aberta()){Ficha.edit=false;Ficha.draw()}toast('Edição bloqueada.')});
- $$('#cadRetidas [data-retida]').forEach(b=>b.onclick=()=>{const o=Cad.retidas.find(x=>x.id===b.dataset.retida);if(!o||o.porId!==uidAtual()||!vacSessaoValida()||!confirm('Descartar esta alteração? '+opTxt(o)+'. Ela não foi gravada e não volta.'))return;Cad.retidas=Cad.retidas.filter(x=>x!==o);Cad.persistFila();App.render()});
+ $$('#cadRetidas [data-retida]').forEach(b=>b.onclick=()=>Cad.descartar(Cad.retidas.find(x=>x.id===b.dataset.retida)));
  on('cadGravar',()=>Cad.gravar());on('cadConf',()=>Cad.conflitosAbrir());
  on('cadRecriar',()=>{if(!Cad.podeRecriar())return;if(confirm(`Recriar ${CAD_FILE} na pasta a partir da cópia deste navegador (rev ${Cad.base.rev})?`))Cad.recriar(clone(Cad.base),'arquivo recriado a partir da cópia local')})}
 function viewCad(m){const D=Cad.D,sec=Cad.ui.sec||'inicio';
@@ -76399,14 +76416,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "7e36c1d3f925bf604902d195707515c833cda51ae1c9f885c62ab390d1c8c4fb",
-      "bytes": 1962770
+      "sha256": "1273d254e9851c19902feb05d8f930a148d9bfe3eb377ffba0bf50cfca710765",
+      "bytes": 1965472
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9373998e91046edb8338bc1bc1ceca24752d358a14a4de1060f49df425db7770",
+  "enginesSha256": "51d1be29c3bbc610ca6f16e4f430ab820a8607d487e9899cc86e8c6cbb19a92d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
