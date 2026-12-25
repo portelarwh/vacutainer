@@ -6,14 +6,14 @@
 // mesmo milissegundo) e que volta; um dia que passa; duas estações colocando o mesmo equipamento (Colocar recusado); estações editando os
 // mesmos pontos (de fábrica em comum e o ponto criado por outra). No fim todos podem configurar e gravam até assentar (e, se ainda sobra
 // fila, passa o prazo de 24 h), e a base é comparada com um MODELO SIMPLES: dentro de cada estação, a última alteração de cada registro vale
-// (entre estações vale a de alguma delas: LINHA-R01-VELHA, só medido); nenhum ponto ativo sem posição; nenhum equipamento em dois pontos;
+// (entre estações vale a de alguma delas e, se não for a mais nova ou se ficar de fora uma que a vencedora não viu, há aviso: LINHA-R01-VELHA); nenhum ponto ativo sem posição; nenhum equipamento em dois pontos;
 // nada sai da fila sem gravar e sem aviso; fila parada tem selo verdadeiro; a espera nunca segura alteração de registro não relacionado;
 // perdidas() === 0 e nenhuma fila presa.
 // FILA_PROP_N=5000 roda mais sequências; FILA_PROP_SEED=<n> começa em outra semente; FILA_PROP_HTML=<arquivo> roda contra outro Plataforma.html.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
+import {incoerente,sequenciaEditor,sequenciaForm,notas,sequencia,menor,estacao,pasta,prng} from './linha-fila-harness.mjs';
 
 const N=+(process.env.FILA_PROP_N||300),SEED=process.env.FILA_PROP_SEED?+process.env.FILA_PROP_SEED:20261223;
 const relato=(titulo,R)=>titulo+'\n'+R.log.join('\n')+'\n--- diferenças:\n'+R.err.join('\n')+'\n--- avisos:\n'+R.avisos.join('\n');
@@ -187,4 +187,143 @@ test('TROCA-BASE · outra base com a faixa; a pessoa grava NOVO nela sem clicar 
  rel.t+=60000;A.commit({k:'ponto',it:{id:'9',nome:'NOVO'}});await A.salvar();assert.equal(A.S.queue.length,0,'a NOVO grava na outra base');assert.equal(A.S.lastErr,'');
  rel.t+=60000;await A.abrir();await A.salvar();
  const p=(P.base().pontos||[]).find(q=>String(q.id)==='9');assert.equal(p&&p.nome,'NOVO');assert.equal((A.S._trocConf||[]).length,1,'a ANTIGO continua na faixa');
+});
+
+/* ---------- LINHA-R01-VELHA: a mais nova do mesmo registro e campo vence; a que não entra aparece na lista da faixa ---------- */
+/* duas estações com a mesma base; porCima(): outra estação grava por cima com a cópia de antes das duas */
+async function duas(){const P=pasta(),rel={t:T0},A=estacao('Ana',P,rel,prng(61)),B=estacao('Bia',P,rel,prng(62));await A.abrir();await B.abrir();A.commit({k:'ponto',it:{id:'1',nome:'Um'}});await A.salvar();   /* com história em comum: não é base trocada */rel.t+=1000;await B.abrir();const v=P.base();let n=0;
+ return{P,rel,A,B,porCima:()=>{const x=JSON.parse(JSON.stringify(v));x.rev=P.base().rev+1;x.revId='por-cima-'+(++n);P.gravar(x);rel.t+=1000},passa:(ms=1000)=>{rel.t+=ms}}}
+const nome=(id,n)=>({k:'ponto',it:{id,nome:n}});
+const pontoDe=(P,id)=>(P.base().pontos||[]).find(x=>x.id===id)||{};
+
+test('R01-VELHA 1 · Ana renomeia, Bia vê e renomeia de novo, as duas somem: fica o nome de Bia, em qualquer ordem de volta, com aviso só quando a de Ana não entra',async()=>{
+ for(const antes of['A','B']){const{P,A,B,porCima,passa}=await duas();
+  A.commit(nome('4','Velho'));await A.salvar();passa();await B.abrir();passa();B.commit(nome('4','Novo'));await B.salvar();passa();porCima();
+  for(const e of antes==='A'?[A,B]:[B,A]){await e.abrir();await e.salvar();passa()}
+  assert.equal(nomeDe(P,'4'),'Novo','volta primeiro: '+antes);assert.equal(A.S.queue.length+B.S.queue.length,0);assert.equal(await A.perdidas(),0);
+  if(antes==='B'){const[x]=notas(A);assert.equal(x&&x.t,'fora');assert.match(x.txt,/Ponto 4, nome: “Velho” \(Ana, .*não foi gravado\. Vale “Novo”, de Bia/);assert.ok(A.avisos.some(a=>a.includes(x.txt)))}else assert.deepEqual(notas(A),[]);
+  assert.deepEqual(notas(B),[],'a mais nova não tem aviso')}
+});
+
+test('R01-VELHA 2 · outro campo e outro registro continuam voltando, sem aviso; na alteração com dois campos só sai o que conflita',async()=>{
+ const{P,A,B,porCima,passa}=await duas();
+ A.commit(nome('4','Nome da Ana'));A.commit(nome('9','Nove'));A.commit({k:'posto',it:{id:'OP1',area:'Área A',nota:'da Ana'}});await A.salvar();passa();porCima();
+ B.commit({k:'ponto',it:{id:'4',x:11,y:22}});B.commit({k:'posto',it:{id:'OP1',nota:'da Bia'}});await B.salvar();passa();await A.abrir();await A.salvar();
+ const p=pontoDe(P,'4');assert.deepEqual([p.nome,p.x,p.y,nomeDe(P,'9')],['Nome da Ana',11,22,'Nove']);
+ const o=P.base().postos.find(x=>x.id==='OP1');assert.deepEqual([o.area,o.nota],['Área A','da Bia']);
+ assert.deepEqual(notas(A).map(x=>[x.t,x.k,x.id,x.g]),[['fora','posto','OP1','nota']]);
+});
+
+test('R01-VELHA 3 · a mais nova que volta entra no lugar da mais velha que outra estação gravou depois, com aviso',async()=>{
+ const{P,rel,A,B,porCima,passa}=await duas();
+ P.ilegivel=true;B.commit(nome('4','Velho'));await B.quieto();P.ilegivel=false;passa();A.commit(nome('4','Novo'));await A.salvar();passa();porCima();await B.salvar();assert.equal(nomeDe(P,'4'),'Velho');
+ passa();await A.abrir();await A.salvar();assert.equal(nomeDe(P,'4'),'Novo');
+ assert.match(notas(A)[0].txt,/“Novo” \(Ana, .*entra no lugar de “Velho”, de Bia/);assert.equal(notas(A).length,1);
+ rel.t+=1000;await A.abrir();await A.salvar();assert.equal(notas(A).length,1,'não repete');
+});
+
+test('R01-VELHA 4 · relógio errado: a hora que contradiz o que a estação já tinha visto não decide; fica o que está na base, com aviso',async()=>{
+ const{P,rel,A,B,porCima,passa}=await duas();
+ B.commit(nome('9','Visto'));await B.salvar();passa();await A.abrir();const certa=rel.t;rel.t-=36e5;   /* o computador de Ana está uma hora atrasado */
+ A.commit(nome('4','Da Ana'));await A.salvar();rel.t=certa+1000;porCima();
+ B.commit(nome('4','Da Bia'));await B.salvar();passa();await A.abrir();await A.salvar();
+ assert.equal(nomeDe(P,'4'),'Da Bia');assert.match(notas(A)[0].txt,/não foi gravado.*A hora dos computadores não diz com certeza/);
+});
+
+test('R01-VELHA 5 · vínculo: o equipamento fica no ponto mais novo; o nome que voltou ao de antes por outra estação gera aviso',async()=>{
+ {const{P,A,B,porCima,passa}=await duas();A.commit(vin('EQ1','4'));await A.salvar();passa();await B.abrir();B.commit(vin('EQ1','9'));await B.salvar();passa();porCima();
+  await B.abrir();await B.salvar();passa();await A.abrir();await A.salvar();assert.deepEqual(onde(P,'EQ1'),['9']);assert.deepEqual(notas(A).map(x=>[x.t,x.k,x.id]),[['fora','vinculo','EQ1']])}
+ {const{P,A,B,porCima,passa}=await duas();A.commit(nome('4','Zero'));await A.salvar();passa();await B.abrir();const v=P.base();passa();
+  A.commit(nome('4','Um'));await A.salvar();passa();await B.abrir();passa();B.commit(nome('4','Zero'));await B.salvar();passa();
+  const x=JSON.parse(JSON.stringify(v));x.rev=P.base().rev+1;x.revId='por-cima';P.gravar(x);await B.abrir();await B.salvar();passa();await A.abrir();await A.salvar();
+  assert.equal(notas(A).length,1,'a base não diz qual campo Bia mexeu: avisa');assert.match(notas(A)[0].txt,/Bia .*alterou este registro nesse meio-tempo/)}
+});
+
+test('R01-VELHA 6 · nada novo na base: o que a estação via fica só na fila deste navegador; a lista fica depois do F5 e sai pelo botão',async()=>{
+ const{P,A,B,porCima,passa}=await duas();A.commit(nome('4','Velho'));await A.salvar();passa();porCima();B.commit(nome('4','Novo'));await B.salvar();passa();await A.abrir();await A.salvar();
+ assert.ok(!/_viu|naoEntrou/.test(JSON.stringify(P.base())));assert.deepEqual(Object.keys(P.base().auditoria[0]).sort(),['em','id','k','por','ref']);
+ await A.abrir();assert.equal(notas(A).length,1);A.ctx.x=new Set(notas(A).map(n=>n.op+n.g));vm.runInContext('velhaAnotar(Store.origem,[],x)',A.ctx);assert.equal(notas(A).length,0);
+});
+
+test('R01-VELHA 7 · na dúvida (mesma hora), a alteração que ainda não tinha sido gravada entra, com aviso; o ponto que um Colocar pôs na área fica',async()=>{
+ const{P,A,B,passa}=await duas();B.commit(nome('4','Da Bia'));await B.salvar();A.commit(nome('4','Da Ana'));await A.salvar();
+ assert.equal(nomeDe(P,'4'),'Da Ana');assert.deepEqual(notas(A).map(x=>[x.t,x.id,x.g]),[['entra','4','nome']]);passa();
+ const R=await sequencia(2630);assert.deepEqual(R.err,[],'semente 2630: a área guarda o ponto do Colocar');
+});
+
+/* ---------- 2ª rodada: o visto vem do que o editor mostrava ao abrir ---------- */
+/* o formulário FM-1 aberto nas estações de Ana, Bia e Caio; a tela normaliza exec e desvio vazios, como o fmLerExec */
+async function comForm(){const X=await duas(),{P,A,B,rel}=X,C=estacao('Caio',P,rel,prng(63));A.commit({k:'form',it:{id:'FM-1',titulo:'Inspeção',ponto:'1',status:'aberto',exec:null,confId:'',tarefas:[],fotos:[],criadoEm:'2026-12-23T09:00:00.000Z'}});await A.salvar();rel.t+=1000;
+ for(const e of[A,B,C]){await e.abrir();e.ctx.App.fm={d:null,filtro:'abertos'};e.ctx.fmAbrir('FM-1')}
+ const parado=e=>{clearTimeout(e.S.t);rel.t+=1000};
+ return{...X,C,form:()=>P.base().formularios.find(x=>x.id==='FM-1'),
+  rascunho:(e,o)=>{for(const k of Object.keys(o))if(e.ctx.velhaToque)e.ctx.velhaToque(e.ctx.App.fm.foto,k);Object.assign(e.ctx.App.fm.d,o,{exec:e.ctx.App.fm.d.exec||{aval:{},pend:''},desvio:e.ctx.App.fm.d.desvio||{plano:'',acao:''}});e.ctx.App.fm.sujo=true},
+  salva:e=>{e.ctx.fmSalvar();parado(e)},status:async(e,st)=>{await e.S.reload();await e.quieto();e.ctx.render();e.ctx.fmStatus(st,'');parado(e);await e.salvar()}}}
+
+test('R01-VELHA 8 · formulário: Ana muda só o título com o rascunho aberto; Bia conclui e Caio confirma; fica confirmado, com quem e quando, sem releitura e com releitura no meio',async()=>{
+ for(const rele of[false,true]){const{A,B,C,form,rascunho,salva,status}=await comForm();rascunho(A,{titulo:'Inspeção revista'});await status(B,'concluido');await status(C,'confirmado');
+  if(rele){await A.S.reload();await A.quieto();A.ctx.render();assert.equal(A.ctx.App.fm.d.titulo,'Inspeção revista','o rascunho fica')}
+  salva(A);await A.salvar();const f=form();
+  assert.deepEqual([f.titulo,f.status,f.concluidoPorId,f.confirmadoPorId,!!f.concluidoEm,!!f.confirmadoEm,f.exec.porId],['Inspeção revista','confirmado','Bia','Caio',true,true,'Bia'],'releitura no meio: '+rele);
+  assert.equal(incoerente(f),'');assert.deepEqual(notas(A),[]);A.ctx.render();assert.equal(A.ctx.App.fm.d.status,'confirmado','o editor salvo acompanha a base')}
+});
+
+test('R01-VELHA 9 · formulário: título que as duas mudaram, com releitura no meio, entra com aviso; quem concluiu com a tela velha não apaga a devolução calado',async()=>{
+ const X=await comForm(),{A,B,form,rascunho,salva}=X;rascunho(A,{titulo:'Da Ana'});rascunho(B,{titulo:'Da Bia'});salva(B);await B.salvar();await A.S.reload();await A.quieto();salva(A);await A.salvar();
+ assert.equal(form().titulo,'Da Ana');assert.deepEqual(notas(A).map(n=>[n.t,n.g]),[['entra','titulo']]);assert.match(notas(A)[0].txt,/título: “Da Ana” .*“Da Bia”, de Bia/);
+ const Y=await comForm();Y.A.ctx.fmStatus('concluido','');clearTimeout(Y.A.S.t);Y.passa();await Y.status(Y.B,'concluido');await Y.status(Y.B,'devolvido');await Y.A.salvar();const f=Y.form();
+ assert.equal(incoerente(f),'');assert.equal(f.devolucoes.length,1);assert.ok(notas(Y.A).some(n=>n.g==='status'&&/Concluído/.test(n.txt)&&/Aberto/.test(n.txt)),JSON.stringify(notas(Y.A)));
+});
+
+test('R01-VELHA 10 · registro de fábrica sem linha na base: o visto é o valor padrão da tela (SEG-01 e a área preparo)',async()=>{
+ const{P,A,B}=await duas(),i0=vm.runInContext("CIL_SEMENTE.itens.find(i=>i.id==='SEG-01')",A.ctx),fa=vm.runInContext('velhaFoto()',A.ctx);
+ B.commit({k:'cil',t:'item',it:{id:'SEG-01',min:12}});B.commit({k:'area',it:{id:'preparo',nome:'Preparo novo'}});await B.salvar();
+ A.S.commit({k:'cil',t:'item',it:{id:'SEG-01',min:i0.min,crit:'Critério da Ana'}},{silencio:true,foto:fa});A.S.commit({k:'area',it:{id:'preparo',nome:'Preparação e aplicação',pts:['1','2']}},{silencio:true,foto:fa});clearTimeout(A.S.t);await A.salvar();
+ const x=P.base().cil.itens.find(i=>i.id==='SEG-01'),a=P.base().areas.find(i=>i.id==='preparo');assert.deepEqual([x.min,x.crit],[12,'Critério da Ana']);assert.deepEqual([a.nome,a.pts],['Preparo novo',['1','2']]);assert.deepEqual(notas(A),[]);
+});
+
+test('R01-VELHA 11 · campo que a pessoa não mudou vai junto no formulário e não desfaz o de outra estação, sem aviso',async()=>{
+ const{P,A,B}=await duas();A.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'turno',ativo:true}});await A.salvar();await B.abrir();
+ B.commit({k:'chk',it:{id:'CK1',titulo:'Gel',frequencia:'semana',ativo:true}});await B.salvar();A.S.commit({k:'chk',it:{id:'CK1',titulo:'Nível de gel',frequencia:'turno',ativo:true}},{silencio:true,foto:vm.runInContext("velhaFoto('CK1')",A.ctx)});clearTimeout(A.S.t);await A.salvar();
+ const c=P.base().checklists.find(x=>x.id==='CK1');assert.deepEqual([c.titulo,c.frequencia],['Nível de gel','semana']);assert.deepEqual(notas(A),[]);
+});
+
+test('R01-VELHA 12 · a faixa fala com os nomes da tela; a alteração de área não guarda todos os Colocar da auditoria',async()=>{
+ const{A}=await duas(),r=s=>vm.runInContext(s,A.ctx);
+ for(const[k,F]of[['form',['titulo','tipo','rec','freq','area','ponto','pontos','equipamento','equipamentos','emissor','emissao','prazo','turno','resp','conf','obs','porPag','tarefas','fotos','status','exec','desvio','devolucoes']],['cil.item',['cat','o','como','crit','resp','min','nivel','gmp','ativo','equip','equipCod','sub','area','freq','vezes','periodo','freqTxt','diaSemana','evento','criticidade','efetividade','pessoas','req','parada','essencial','est']],['cil.cl',['parametro','unidade','nominal','min','max','nivel','ativo']],['cil.cat',['nome','ordem','ativo']],['cil.val',['componente','local','inicio','validade','obs','ativo']],['cil.auto',['data','ciclo','carga','indicador','validade','obs','executor']],['posto',['pessoas','area','ponto','nota','posicao']],['chk',['titulo','ponto','posto','frequencia','ativo']],['modelo',['nome','tipo','freq','prazoDias','equipCod','pontoId','tarefas','ativo']]])
+  for(const g of F){const t=r(`velhaCampo({k:'${k}'},'${g}')`);assert.ok(t!=='outro campo','sem nome: '+k+'.'+g);if(!['nome','tipo','ponto','posto','pontos','equipamento','equipamentos','prazo','turno','obs','tarefas','fotos','status','evento','criticidade','efetividade','pessoas','parametro','unidade','nominal','componente','local','validade','carga','ordem','executor'].includes(g))assert.notEqual(t,g,k+'.'+g)}
+ const diz=(g,v)=>{A.ctx.v=v;return r(`velhaValor({},'${g}',v,{k:'form'})`)};
+ assert.equal(diz('exec',{exec:{aval:{a:'ok',b:'nc'},pend:'falta peça'}}),'2 itens avaliados (1 não conforme), pendência “falta peça”');assert.equal(diz('desvio',{desvio:{acao:'trocar vedação',plano:'AC-7'}}),'ação “trocar vedação”, plano “AC-7”');
+ assert.equal(diz('pessoas',{pessoas:{T1:'Ana',T2:''}}),'T1: Ana');assert.equal(diz('min',{min:12}),'“12”');
+ r("Store.data.auditoria=Array.from({length:5000},(_,i)=>({em:'2026-12-23T09:00:00.000Z',por:'x',k:'local',id:'op'+i,ref:'pt'+i}))");
+ const n=r("JSON.stringify(velhaViu({k:'area',it:{id:'preparo',pts:['1','pt7']}},Store.data,[])).length");assert.ok(n<2000,'_viu de área com '+n+' caracteres');
+});
+
+test('R01-VELHA 13 · uma estação só, título em rascunho: avaliar, salvar, desmarcar, salvar; NC, OK, NC; pendência apagada: a base fica com o que a tela mostra',async()=>{
+ const{A,form,rascunho}=await comForm(),e=A,fm=()=>e.ctx.App.fm,x=()=>form().exec||{};rascunho(A,{titulo:'Em rascunho'});
+ const avalia=async(v,pend)=>{const d=fm().d;d.exec={...(d.exec||{}),aval:{...((d.exec||{}).aval||{}),i1:v},...(pend===undefined?{}:{pend})};if(e.ctx.velhaToque)e.ctx.velhaToque(fm().foto,'exec');fm().execSujo=false;e.ctx.fmGravarExec('Avaliação salva');clearTimeout(e.S.t);await e.salvar();
+  assert.equal(fm().d.titulo,'Em rascunho');assert.equal((x().aval||{}).i1||'',v,'avaliação na base: '+(v||'desmarcada'));if(pend!==undefined)assert.equal(x().pend||'',pend)};
+ for(const v of['ok','','nc','ok','nc',''])await avalia(v);await avalia('ok','falta peça');await avalia('ok','');assert.deepEqual(notas(A),[]);assert.equal(form().titulo,'Inspeção','o rascunho não foi salvo');
+});
+
+test('R01-VELHA 14 · A lê o y de B e volta para x: x é gravado, sem aviso (a pessoa viu o y); tocado e devolvido ao valor de antes sem ler o y entra com aviso',async()=>{
+ for(const rele of[true,false]){const{P,A,B}=await duas();A.commit({k:'posto',it:{id:'OP1-A',nota:'x',area:'G0'}});await A.salvar();await B.abrir();const foto=a=>{A.ctx.a=a;return vm.runInContext("velhaFoto('OP1-A',a)",A.ctx)};
+  let F=foto();A.ctx.velhaToque(F,'area');B.commit({k:'posto',it:{id:'OP1-A',nota:'y'}});await B.salvar();if(!rele)A.ctx.velhaToque(F,'nota');await A.S.reload();await A.quieto();F=foto(F);if(rele)A.ctx.velhaToque(F,'nota');
+  A.S.commit({k:'posto',it:{id:'OP1-A',nota:'x',area:'G1'}},{silencio:true,foto:F});clearTimeout(A.S.t);await A.salvar();const p=P.base().postos.find(x=>x.id==='OP1-A');
+  assert.deepEqual([p.nota,p.area],['x','G1'],'leu o y: '+rele);assert.deepEqual(notas(A).map(n=>[n.t,n.g]),rele?[]:[['entra','nota']])}
+});
+
+test('R01-VELHA 15 · salvar pelo editor sem tocar em nada não grava; tocar grava, mesmo com o valor de antes',async()=>{
+ const{A}=await duas();A.commit({k:'posto',it:{id:'OP1-A',nota:'x'}});await A.salvar();const F=vm.runInContext("velhaFoto('OP1-A')",A.ctx),op=()=>({k:'posto',it:{id:'OP1-A',nota:'x'}});
+ A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,0);A.ctx.velhaToque(F,'nota');A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,1);A.S.commit(op(),{silencio:true,foto:F});assert.equal(A.S.queue.length,1,'gravado, deixa de estar tocado');clearTimeout(A.S.t);
+});
+
+const NF=+(process.env.FORM_PROP_N||200),relatoE=(s,R)=>`semente ${s}${R.qual?' ('+R.qual+')':''}\n${R.log.join('\n')}\n--- ${R.err.join('\n')}`;
+test(`R01-VELHA 16 · formulário A4 com rascunho aberto, 1 a 3 estações: ${NF} sequências; "salvo" na tela é o que está na fila, status com quem e quando, nada velho nem perdido calado`,async()=>{
+ let nt=0,uma=0;for(let s=1;s<=NF;s++){const R=await sequenciaForm(s);nt+=R.notas.flat().length;uma+=R.nE===1;if(R.err.length)assert.fail(relatoE(s,R))}
+ assert.ok(nt>0&&uma>0,'houve conflito, e sequências de uma estação só');
+});
+test(`R01-VELHA 17 · posto, área, checklist, item e tabela do catálogo: ${NF} sequências de 1 e 2 estações, com valores que vão e voltam e releitura no meio`,async()=>{
+ const q=new Set();let nt=0;for(let s=1;s<=NF;s++){const R=await sequenciaEditor(s);q.add(R.qual);nt+=R.notas.flat().length;if(R.err.length)assert.fail(relatoE(s,R))}
+ assert.equal(q.size,5);assert.ok(nt>0);
 });
