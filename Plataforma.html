@@ -31184,10 +31184,13 @@ async function connectBase(dir,{ask=false}={}){
    if(await vacBaseVoltou(lerNova,4))return connectBase(dir);
    if(!await vacPerguntaCriar(dir,BASE_FN,!!(B.rev||B.rows.length))){ST.dir=null;ST.mode='local';return false}
    if(await vacBaseVoltou(lerNova,2)){const ok=await connectBase(dir);if(ok)toast('O arquivo da base voltou: nada foi criado. A página está usando a base da pasta.',8000);return ok}   /* nunca grava por cima; se a leitura falha agora, só o aviso da falha */
+   /* WASTE-BASE-INTEIRA: a restauração que esperava outra pasta entra só nesta; a de origem não a recebe, e a pessoa é avisada com a cópia */
+   const orig=ST.leg&amp;&amp;(ST.de&amp;&amp;ST.de.p||WF.origem),fora=!!orig&amp;&amp;orig!==await vacOrigemPasta(nova).catch(()=>'');
    usa();await WAc.garante();B.exports=buildExports();try{await writeRemote(null)}catch(e){if(fica||e===BASE_MUDOU){ST.dir=antes.dir;ST.mode=antes.mode}
     if(e===BASE_MUDOU){await Sumiu.larga(nova);const ok=await connectBase(dir);if(ok)toast('O arquivo da base voltou: nada foi criado. A página está usando a base da pasta.',8000);return ok}throw e}   /* WASTE-CONFERE: o arquivo apareceu na hora de criar */
    /* r3 (juiz, P3): a fila não sai às cegas: a cópia local pode não ter a operação (a página fechou entre guardar na fila e a cópia local). Relê a base
        criada e reaplica: o que já está nela é reconhecido pela linha da auditoria; o resto é gravado */
+   if(fora){downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('A alteração que esperava a outra pasta foi gravada só nesta, que é nova: não foi gravada na pasta de origem. Sua cópia foi baixada (_NAO-GRAVADO) para conferência.',12000)}
    if(ST.leg)ST.pending=false;await WF.origemAgora();WF.mostra();if(WF.pend()){ST.pending=true;let r=null;try{r=await lerNova()}catch(e){}if(r)await WF.reaplicar(r)}
  }
  await guardarLocal();await Sumiu.conferir();
@@ -76478,8 +76481,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "e20a9c9267903be78909493e2bde2870bf5d971d49bbfa36c5a9bde076a709f0",
-      "bytes": 1336912
+      "sha256": "d51b355d3f9b4dbcd8d301fc54724a70c8c77626b74a6e645126e409d4040bbd",
+      "bytes": 1337434
     },
     {
       "id": "gel",
@@ -76534,7 +76537,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2def6bbe3fb937b13a62fe52463c72f8f10c698b18326708513ae4977b3d1020",
+  "enginesSha256": "f3e8f400a1a51fa16b7e26b936d239bc926543205f4c44058610c030b6b372ab",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
