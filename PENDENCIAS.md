@@ -16,7 +16,7 @@ Só itens em aberto: o que está pronto e conferido sai daqui (histórico no Git
 
 Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026. Quem mesclar um PR ou encerrar uma sessão ajusta as linhas abaixo no mesmo PR. O estado das entregas continua nas tabelas mais abaixo.
 
-**Versão atual (main):** plataforma 3.2.242 e Linha 2.54.2 (25/12/2026). As versões 3.2.243 e 3.2.244 ainda não entraram na main. O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
+**Versão atual (main):** plataforma 3.2.244 e Linha 2.54.2 (25/12/2026). A 4.0.0 (Linha 3.0.0) está montada e ainda não entrou na main. O que entrou em cada versão está em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Implantação do Linha: [3.2.221](homologacao/Implantacao-3.2.221.html).
 
 **Fila de entregas.** Uma por vez na main, com CI verde e dois juízes. O responsável autorizou PR, CI e merge em 22/12/2026.
 
@@ -71,8 +71,9 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.240 | Cadastro e navegação: recriar o cadastro que sumiu grava as edições que esperavam (CAD-SUMIU-RECRIA); a fila do cadastro vale com a permissão de quem fez (CAD-FILA-PERM); resgate, aba pedida pelo endereço, Espaço, virada do dia e foco (RESGATE-JA-GRAVADA, CASCA-ROTA-MESMA, TECLA-REDESENHO, FOCO-VIRADA, FOCO-SEM-ID). Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2. [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.240.html) | na main |
 | 3.2.241 | Linha 360° 3.22.4: Colocar no mapa do mesmo equipamento vale o último e só passa por cima com a prova da base (LINHA-COLOCAR-VOLTA); duas abas no mesmo instante têm um desempate só (LINHA-EMPATE-ABAS). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.241.html) | na main |
 | 3.2.242 | Linha 2.54.2: checklist com memória cheia e duas abas (CHK-MEMORIA), avisos sem resposta ou recusados pelo Drive (AVISO-RESPOSTA); casca: impressão pelo menu do navegador. [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.242.html) | na main |
-| 3.2.243 | Waste 3.1.24: a base inteira pendente só grava sobre o arquivo de que partiu (WASTE-BASE-INTEIRA), avisos, relógio e Configuração sem mudança; Gel 3.1.1: Limpar só sobre a base copiada (GEL-LIMPAR-COPIA). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.243.html) | Em revisão |
-| 3.2.244 | Produção 3.2.3: importação das Ordens e da base JSON e Restaurar sem perda (ORD-*, PROD-IMPORTA-*, PROD-RESTAURA-VIGIA); Administração 3.1.6: restauração e falta de espaço (ADM-RESTAURA-F5, ADM-SEM-ESPACO). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.244.html) | Em revisão |
+| 3.2.243 | Waste 3.1.24: a base inteira pendente só grava sobre o arquivo de que partiu (WASTE-BASE-INTEIRA), avisos, relógio e Configuração sem mudança; Gel 3.1.1: Limpar só sobre a base copiada (GEL-LIMPAR-COPIA). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.243.html) | na main |
+| 3.2.244 | Produção 3.2.3: importação das Ordens e da base JSON e Restaurar sem perda (ORD-*, PROD-IMPORTA-*, PROD-RESTAURA-VIGIA); Administração 3.1.6: restauração e falta de espaço (ADM-RESTAURA-F5, ADM-SEM-ESPACO). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.244.html) | na main |
+| 4.0.0 | Plataforma 4.0.0 e Linha do celular 3.0.0: rodada final de correções. [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-4.0.0.html) | Em revisão |
 | Seguintes | NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).

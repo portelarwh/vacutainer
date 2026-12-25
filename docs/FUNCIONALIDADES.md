@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Fechamento das correções · plataforma 4.0.0, Linha 3.0.0 (25/12/2026; em revisão)
+
+- Gravação entre computadores: Waste não perde alteração gravada junto, cadastro que volta grava o que esperava e some o falso "não consegui gravar".
+- Produção e Gel: o digitado e recusado fica no campo; outra estação não é coberta calada; importação não confirmada fica guardada.
+- Administração: primeiro uso pergunta uma vez depois da entrada; conflito do mesmo campo em um clique; prazo da Reunião diária aceito.
+- Menu e tela: a aba pedida abre e fica destacada; sem folha de impressão só com aviso nem aviso falso de fila pendente.
+- Linha 3.0.0: duas abas no checklist, Juntar, foto do quadro e cadastro não apagam nem trazem de volta o que a outra fez.
+- Linha 360°, Equipamentos, Gel e Paradas: ponto desativado avisa, F5 volta à ficha, o cursor fica onde se digita e a limpeza do Gel registra quem fez.
+- Ao trocar de pessoa, o app pergunta sobre texto não salvo e a tela começa limpa.
+- **Limites:** em [PENDENCIAS](../PENDENCIAS.md).
+
 ## PRAZO-REUNIAO · Administração: prazo da ação na Reunião diária (25/12/2026; em revisão)
 
 - **O que era:** o "+ Ação" lia o texto do prazo (20/11/2026) no lugar da data e recusava todo prazo digitado, com "Prazo inválido". Reconectar a pasta ou sincronizar apagava a ação digitada e não salva; e a data digitada, ainda com o cursor nela, sumia quando uma gravação terminava.
