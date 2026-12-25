@@ -5742,7 +5742,9 @@ const ib=(t,txt)=>`<button type="button" class="ib" data-help="${esc(txt?t+'|'+t
 /* ---------- IndexedDB (cópia local + pasta escolhida) ---------- */
 function makeIDB(name){let p=null;const open=()=>p||(p=new Promise(ok=>{try{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}}));
  return{async get(k){const d=await open();if(!d)return;return new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()})},
-  async set(k,v){const d=await open();if(!d)return false;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false)})}}}
+  async set(k,v){const d=await open();if(!d)return false;return new Promise(ok=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false)})},
+  /* ADM-SEM-ESPACO: várias chaves numa transação só: ou entram todas, ou nenhuma */
+  async setTodas(o){const d=await open();if(!d)return false;return new Promise(ok=>{try{const t=d.transaction('kv','readwrite'),s=t.objectStore('kv');t.oncomplete=()=>ok(true);t.onerror=t.onabort=()=>ok(false);for(const k in o)s.put(o[k],k)}catch(e){ok(false)}})}}}
 
 /* ---------- base da página na pasta da rede ---------- */
 /* E5 · pasta conectada para a ficha comum (kit) */
@@ -5753,7 +5755,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* base limpa (24/11/2026): portal-base sem schemaVersion ou de versão anterior abre só para consulta (texto exato de VAC_BASE_ANTERIOR),
     sem conversão; base mais nova também não grava. '' = pode gravar. */
  get formato(){return this.B?vacFormatoBase(this.B,'portal-base',1):''},
- async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p&amp;&amp;!await vacFila('portal').donaAberta(p)){this.pending=!!p.p;this.pendFrom=p.from||0;this.prova=p.prova||''}}catch(e){this.B=this.fix(PAGE.vazio())}
+ async init(){this.idb=makeIDB(PAGE.idb);try{const c=await this.idb.get('base');this.B=this.fix(c||PAGE.vazio());const p=await this.idb.get('pending');if(p&amp;&amp;!await vacFila('portal').donaAberta(p)){this.pending=!!p.p;this.pendFrom=p.from||0;this.pendUlt=p.ult;this.prova=p.prova||''}}catch(e){this.B=this.fix(PAGE.vazio())}
   try{const h=await this.idb.get('dir');if(h&amp;&amp;!(await this.connect(h)))this.waiting=true}catch(e){this.waiting=true}},
  fix(b){const e=PAGE.vazio();if(b)delete e.schemaVersion;b=Object.assign(e,b||{});b.config=Object.assign(PAGE.vazio().config||{},b.config||{});if(!Array.isArray(b.audit))b.audit=[];return b},
  async sub(path,create=true,dir=this.dir){let d=dir;for(const p of path.split('/'))d=await d.getDirectoryHandle(p,{create});return d},
@@ -5790,9 +5792,17 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
  /* ADM-RESTAURA-F5 (25/12/2026): a base e a pendência vão para este navegador ANTES da escrita na pasta. Página recarregada no meio, com outra estação por cima antes da
     conferência: a cópia é baixada e o aviso diz qual alteração não ficou (antes, a restauração sumia calada) */
- guardaBase(p=this.pending,from=this.pendFrom){const B=this.B,x={p,from,prova:this.prova||'',aba:vacFila('portal').aba};return this.idb.set('base',B).then(()=>this.idb.set('pending',x))},
+ /* ADM-SEM-ESPACO (25/12/2026): a base e a marca de pendência entram juntas ou nenhuma entra. Antes, sem espaço, ficava a base velha com a marca de pendente: ao recarregar, a base
+    velha era gravada e a página dizia "foram gravadas". guardou=false com alteração pendente: a faixa avisa e oferece Baixar */
+ async guardaBase(p=this.pending,from=this.pendFrom,ult=this.pendUlt){this.guardou=await this.idb.setTodas({base:this.B,pending:{p,from,ult,prova:this.prova||'',aba:vacFila('portal').aba}});if(!this.guardou&amp;&amp;!p)await this.idb.set('pending',{p:false});return this.guardou},
+ ultDe(b){const u=((b&amp;&amp;b.audit)||[]).at(-1);return u?JSON.stringify(u):''},
+ naoGravou(por){return this.guardou===false?por+' e este navegador está sem espaço: a alteração NÃO está guardada. Baixe-a na faixa no alto da página ou não feche esta página até a pasta responder.':por+'. A alteração ficou neste computador e será gravada quando a pasta responder.'},
+ mostraGuarda(){let el=$('#admGuarda');if(!(this.pending&amp;&amp;this.guardou===false)||this.mode==='teste'){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='admGuarda';el.className='note e';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
+  el.innerHTML=`<b>Alteração não guardada: ${esc(this.oQue())}.</b> Ela ainda não foi para a pasta e este navegador está sem espaço. Se esta página fechar ou recarregar, ela se perde. Esta página tenta gravar de novo quando a pasta responder. <button type="button" class="b sm" data-baixar>Baixar</button>`;
+  el.querySelector('[data-baixar]').onclick=()=>downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json')},
  oQue(){const a=(this.B.audit||[]).at(-1);return a?`"${a.a}${a.d?' ('+a.d+')':''}"`:'a alteração'},
- async gravarConferido(from=this.pendFrom){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.guardaBase(true,from);const m=await this.writeRemote();if(m)return m;await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
+ async gravarConferido(from=this.pendFrom,ult=this.pendUlt){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.guardaBase(true,from,ult);const m=await this.writeRemote();if(m)return m;await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
  async connect(dir,opts={}){return vacEspera.conecta(dir,opts.ask?'pede':'',()=>{this.troca=this.mode==='pasta';return vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._connect(dir,opts)},()=>this.pending).finally(()=>{this.troca=false})})},
  async _connect(dir,{ask=false}={}){if(!dir)return false;this.motivo='';let p=await dir.queryPermission({mode:'readwrite'});if(p!=='granted'&amp;&amp;ask)p=await dir.requestPermission({mode:'readwrite'});if(p!=='granted'){this.motivo='o navegador não deu permissão de gravação na pasta';return false}
   /* 1.8.9 · bases em 00. Bases: o Portal lê/grava as dele (portal-base e cadastros) por vacRaiz */
@@ -5802,8 +5812,8 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   this.troca=fica&amp;&amp;!await antes.dir.isSameEntry(dir).catch(()=>false);for(let i=0;this.troca&amp;&amp;Cad.gravando;i++){if(i>=400){this.motivo='a gravação do cadastro na pasta de antes ainda não terminou';toast('Não troquei de pasta: '+this.motivo+'. Tente de novo.',8000,true);return false}await sleep(50)}
   let remote=null;try{remote=await this.readRemote(nova)}catch(e){/* 1.8.10 · só "não encontrado" é base ausente; outro erro (rede, permissão, JSON) não oferece criar base nova por cima */if(!vacNaoAchou(e)){this.motivo='não consegui ler 00. Bases/'+PAGE.baseFile+' ('+(e.message||e.name||e)+')';if(!vacEspera.ativo())toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: '+(fica?'a Administração continua na pasta de antes.':'confira a pasta e tente de novo.'),9000,true);if(fica)return false;this.dir=null;this.mode='local';/* ABRE-OUTROS: sem edição até ler; tenta de novo sozinha */this.waiting=true;vacEspera.falhou(dir,e,this.B&amp;&amp;this.B.rev);return false}}
   vacEspera.leu();this.waiting=false;const usa=()=>{this.dir=nova;this.mode='pasta'};if(remote)usa();
-  if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}
-    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
+  let falta='';if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}
+    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);falta='Não consegui gravar na pasta'}}
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso e não tem a sua alteração '+this.oQue()+'. Nada foi gravado por cima dela: a sua cópia foi baixada (_NAO-GRAVADO) para conferência. Confira e refaça o que ainda valer.',20000,true)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
@@ -5813,7 +5823,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    /* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
    /* BASE-VAZIA (22/12/2026): a base nova já sai com o resumo, como em toda gravação; sem ele a casca lia a base recém-criada como "não publica um resumo compatível" e ficava em "Erro a conferir" até a próxima gravação */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}usa();try{if(await this.writeRemote(true))return this._connect(dir)/* outra estação criou a base antes: usa a dela */}catch(e){/* primeiro uso (contrato 4): sem sessão esta base não é gravada, mas a pasta continua conectada para criar só o cadastro */if(fica){this.dir=antes.dir;this.mode=antes.mode}throw e}}
-  await this.guardaBase();this.waiting=false;await this.conferirPerdas();return true},
+  await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),6000,true);this.waiting=false;await this.conferirPerdas();return true},
  async pick(){if(!window.showDirectoryPicker){alert('Este navegador não permite acessar pastas. Use o Chrome ou o Edge.');return false}
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){if(vacEspera.ativo())return vacEspera.tenta();const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
@@ -5821,9 +5831,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* 3.2.133 · recusa por versão da base: avisa uma vez e volta um erro com nome, que não vira erro solto quando o botão não o trata */
  recusa(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);const e=new Error(fm);e.name='VacBaseRecusada';return e},
  /* 3.2.133 · confirma na tela só o que está na base da pasta. Falha de gravação já foi avisada por _commit; sem pasta, diz que ficou neste computador */
- confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast('Alteração guardada neste computador. Ainda não está na pasta.',5000)},
+ confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast(this.guardou===false?this.naoGravou('Sem a pasta'):'Alteração guardada neste computador. Ainda não está na pasta.',5000)},
  commit(label,mut,det=''){if(this.mode!=='teste'){try{vacEspera.trava()}catch(e){return Promise.reject(e)}}if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const quem={u:user(),id:userId()};/* quem clicou, mesmo que a pessoa mude antes de a pasta responder */if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado();const run=()=>this.mode==='teste'?this._commit(label,mut,det,quem):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det,quem)},()=>this.pending);this.emCurso=(this.emCurso||0)+1;/* até gravar, a alteração só existe na memória: recarregar no meio avisa (contrato pendente) */this._q=(this._q||Promise.resolve()).then(run,run).finally(()=>{this.emCurso--}).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
- async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0;this.prova=p.prova||''}}},
+ async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p&amp;&amp;!(this.pending&amp;&amp;this.guardou===false)/* a desta página não coube no navegador: a de lá é mais velha */){const b=await this.idb.get('base');if(b){this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0;this.pendUlt=p.ult;this.prova=p.prova||''}}},
  async _commit(label,mut,det='',quem={u:user(),id:userId()}){
   if(this.mode==='teste'){mut(this.B);this.B.rev=(this.B.rev||0)+1;vacDemo.publicar('portal');return App.afterChange()}
   /* 1.8.6 · sem conseguir ler a base da pasta antes, não grava (gravaria por cima do que outra pessoa gravou): a alteração fica pendente
@@ -5836,7 +5846,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base',1);if(fm)throw this.recusa(fm)}
   const copiaPendente=this.pending?JSON.stringify(this.B):'';
-  const aplicar=()=>{const b0=this.B.rev||0;mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=quem.u;this.B.appVersion=PAGE.versao;
+  let ult='';const aplicar=()=>{const b0=this.B.rev||0;ult=this.ultDe(this.B);mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=quem.u;this.B.appVersion=PAGE.versao;
    this.B.audit.push({t:this.B.updatedAt,u:quem.u,uid:quem.id,a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
   let cortadas=[];const lotes=[];
@@ -5844,23 +5854,25 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   /* C12 (análise comum): outra estação pode gravar entre a releitura e a gravação. Relê logo antes de gravar; se a base mudou, adota a nova e reaplica esta alteração sobre ela (até 3 vezes).
      3.2.133 · também com pendência local: base de versão mais nova recusa esta alteração (a pendência continua); base de outra estação segue o caminho de conflito (cópia _NAO-GRAVADO, já com esta alteração: ela pode depender da pendência) e recebe só esta alteração */
   if(this.mode==='pasta'&amp;&amp;lida){for(let k=0;k<3;k++){let chk=null;try{chk=await this.readRemote()}catch(e){chk=null}if(!chk){lida=null;break}/* 1.9.108 · A02 (auditoria 28/11/2026): releitura final que falhou não confirma a base; a alteração fica pendente neste computador */if(chk.data.rev===lida.data.rev&amp;&amp;(chk.mod===lida.mod||JSON.stringify(chk.data)===JSON.stringify(lida.data))){this.mod=chk.mod;break}/* só a data do arquivo mudou (OneDrive, SMB): não é outra pessoa */const fm=vacFormatoBase(chk.data,'portal-base',1);if(fm){if(this.pending)this.B=this.fix(JSON.parse(copiaPendente));else{this.B=this.fix(chk.data);this.mod=chk.mod}throw this.recusa(fm)}lida=chk;if(this.pending)this.conflito(chk.data,chk.mod);else{this.B=this.fix(chk.data);this.mod=chk.mod}before=aplicar()}}
-  if(this.mode==='pasta'&amp;&amp;!lida){this.err='Não consegui ler a base da pasta antes de gravar';if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.',6000,true)}
+  let falta='';if(this.mode==='pasta'&amp;&amp;!lida){this.err='Não consegui ler a base da pasta antes de gravar';if(!this.pending){this.pending=true;this.pendFrom=before;this.pendUlt=ult}falta='Não consegui ler a base da pasta'}
   else if(this.mode==='pasta'){try{/* outra estação gravou por cima antes da conferência: reaplica sobre a base dela (até 5 vezes). Com pendência, baixa a cópia, como no conflito */
-   const de=()=>this.pending?this.pendFrom:before;let r=await this.gravarConferido(de());for(let k=0;r&amp;&amp;k<5;k++){const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw new Error(fm);if(this.pending)this.conflito(r.data,r.mod);else{this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}before=aplicar();r=await this.gravarConferido(de())}
-   if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;(e.name==='VacBaseRecusada'||e.name==='VacRestMudou')){await this.guardaBase();throw e}this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before}toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',6000,true)}}
-  else if(!this.pending){this.pending=true;this.pendFrom=before}
+   const de=()=>this.pending?[this.pendFrom,this.pendUlt]:[before,ult];let r=await this.gravarConferido(...de());for(let k=0;r&amp;&amp;k<5;k++){const fm=vacFormatoBase(r.data,'portal-base',1);if(fm)throw new Error(fm);if(this.pending)this.conflito(r.data,r.mod);else{this.B=this.fix(r.data);this.mod=r.mod;sobreNova=true}before=aplicar();r=await this.gravarConferido(...de())}
+   if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;(e.name==='VacBaseRecusada'||e.name==='VacRestMudou')){await this.guardaBase();throw e}this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before;this.pendUlt=ult}falta='Não consegui gravar na pasta'}}
+  else if(!this.pending){this.pending=true;this.pendFrom=before;this.pendUlt=ult}
   if(this.mode==='pasta')vacHistoricoAuditoria.confirmar('base',this.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: com a gravação conferida, o lote vai para o arquivo histórico (12 meses); com pendência, ou do aplicar anterior, fica guardado até a linha sair da base */
-  await this.guardaBase();await this.conferirPerdas();App.afterChange()},
+  await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),this.guardou?6000:12000,true);await this.conferirPerdas();App.afterChange()},
  /* 1.8.3 · alteração pendente (gravação que falhou) só vai para a pasta se a base de lá não mudou desde então;
     se mudou, a cópia local é baixada (_NAO-GRAVADO) e a página passa a usar a base da pasta: nunca grava por cima de outra pessoa */
  semMudanca(d,mod){return(this.mod!=null&amp;&amp;mod===this.mod)||this.descende(d)},
  /* a cópia pendente saiu desta base: mesma revisão de partida e a última linha dela está na minha cópia (a mesma revisão pode ser de outra estação) */
- descende(d){const u=(d.audit||[]).at(-1),k=u?JSON.stringify(u):'';if(d.rev!==this.pendFrom&amp;&amp;!(k&amp;&amp;k===this.prova))return false;/* a última linha é a prova da minha gravação anterior, cuja conferência falhou */if(!u)return true;return(this.B.audit||[]).some(a=>JSON.stringify(a)===k)},
+ descende(d){const u=(d.audit||[]).at(-1),k=u?JSON.stringify(u):'';
+  /* ADM-RESTAURA-F5: a base da pasta é a de que a pendência saiu (mesma revisão e mesma última linha). Restaurar troca a auditoria pela da cópia: procurar a linha nela dava "a base mudou" sem ter mudado */
+  if(this.pendUlt!=null&amp;&amp;d.rev===this.pendFrom)return k===this.pendUlt;if(d.rev!==this.pendFrom&amp;&amp;!(k&amp;&amp;k===this.prova))return false;/* a última linha é a prova da minha gravação anterior, cuja conferência falhou */if(!u)return true;return(this.B.audit||[]).some(a=>JSON.stringify(a)===k)},
  conflito(d,mod){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');
   toast('A base da pasta foi alterada por outra pessoa enquanto a sua alteração '+this.oQue()+' não tinha sido gravada. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página agora mostra a base da pasta.',9000,true);
   this.B=this.fix(d);this.mod=mod;this.pending=false;this.idb.set('base',this.B);this.idb.set('pending',{p:false})},
  sync(silent){const run=()=>this.mode==='teste'?this._sync(silent):vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._sync(silent)},()=>this.pending);this._q=(this._q||Promise.resolve()).then(run,run);return this._q},
- async _sync(silent){const m=await this._sync1(silent);if(m)await this.conferirPerdas();return m},
+ async _sync(silent){const m=await this._sync1(silent);this.mostraGuarda();if(m)await this.conferirPerdas();return m},
  async _sync1(silent){if(this.mode!=='pasta'||!this.dir)return;
   try{const fh=await this.dir.getFileHandle(PAGE.baseFile);const f=await fh.getFile();if(!f.size)throw vacBaseVazia(PAGE.baseFile);
    if(this.pending){const x=await f.text(),d=JSON.parse(x);this._lido=x;const fm=vacFormatoBase(d,'portal-base',1);if(fm){this.err=PAGE.baseFile+': '+fm;return false}   /* C11: base de outra versão não é sobrescrita pela pendência */
@@ -6041,7 +6053,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
   if(await mudou())return;
   await Store.commit('Base restaurada de cópia',b=>{if(Store.mode==='pasta'&amp;&amp;id0!=null&amp;&amp;idB(b)!==id0){const e=new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');e.name='VacRestMudou';throw e}const n=Store.fix(d);const r=b.rev;for(const k in n)b[k]=n[k];b.rev=r},f.name);
   /* ADM-RESTAURA-OK (juiz do #399, 23/12/2026): diz que restaurou (antes nada aparecia quando dava certo) */
-  toast(Store.pending?`A cópia "${f.name}" foi aplicada neste computador e será gravada na pasta quando ela responder.`:`Base restaurada da cópia "${f.name}".`)}catch(x){if(x.name==='VacRestMudou'){toast(x.message,9000,true);App.afterChange();return}if(x.name!=='VacBaseRecusada'&amp;&amp;x.name!=='VacSemLeitura')alert('Arquivo inválido: '+x.message)}}}
+  toast(Store.pending&amp;&amp;Store.guardou===false?Store.naoGravou(`A cópia "${f.name}" foi aplicada só nesta página: a pasta não respondeu`):Store.pending?`A cópia "${f.name}" foi aplicada neste computador e será gravada na pasta quando ela responder.`:`Base restaurada da cópia "${f.name}".`)}catch(x){if(x.name==='VacRestMudou'){toast(x.message,9000,true);App.afterChange();return}if(x.name!=='VacBaseRecusada'&amp;&amp;x.name!=='VacSemLeitura')alert('Arquivo inválido: '+x.message)}}}
 
 /* =====================================================================
    PORTAL · Linha Vacutainer
@@ -77111,14 +77123,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "167f6f36e4c5b8557cbaaecab755e660ba6c1d728a0544ee58e52350eef6a0c1",
-      "bytes": 1972461
+      "sha256": "611bd821bbe7a410661c7697dd544ae8b2c5a858eb82d3d02dd7b861af04964e",
+      "bytes": 1975067
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fe7e3ea7d24dfe0160e6665b7c873d925aed08211b2ebc4ae62504d07bf19666",
+  "enginesSha256": "1d6c11ad62bd2b72f69007cd375dac2f19ec9ee70e78f341cedeabca62d8a532",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
