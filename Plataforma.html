@@ -5805,13 +5805,18 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
    const ler=()=>this.readRemote(nova);if(await vacBaseVoltou(ler,4))return this._connect(dir);
    /* ADM-PORTAL-AUSENTE-2X (25/12/2026): sem sessão a plataforma recusa criar esta base, então não pergunta (a resposta não valia e recusar soltava a pasta, sem a qual o cadastro inicial não é criado). A pergunta vem depois da entrada, uma vez */
-   if(window.__vacEmbedded&amp;&amp;!vacDemo.ativo&amp;&amp;!vacLogin.sessao()&amp;&amp;!window.parent.vacAppHost.canWrite('portal')){if(!fica)usa();this.motivo='falta 00. Bases/'+PAGE.baseFile;throw new DOMException('Esta pasta ainda não tem 00. Bases/'+PAGE.baseFile+'. Para criar, entre com o seu ID e a sua senha.','NotAllowedError')}
+   if(window.__vacEmbedded&amp;&amp;!vacDemo.ativo&amp;&amp;!vacLogin.sessao()&amp;&amp;!window.parent.vacAppHost.canWrite('portal')){this.motivo='falta 00. Bases/'+PAGE.baseFile;if(this.troca)throw new DOMException('Esta pasta ainda não tem 00. Bases/'+PAGE.baseFile+'.','NotAllowedError');
+    usa();toast('Esta pasta ainda não tem 00. Bases/'+PAGE.baseFile+'. Quem pode editar a Administração responde se cria, depois de entrar.',8000);this.perguntarAoEntrar(dir);return true}   /* a pasta fica conectada: o cadastro é lido, e o do 1º administrador só é oferecido se ele não existe */
    if(!await vacPerguntaCriar(dir,'00. Bases/'+PAGE.baseFile,!this.formato&amp;&amp;!!(this.B&amp;&amp;this.B.rev),'É a base da Administração (configuração da Administração e da plataforma); o cadastro fica em vacutainer-cadastros.json. Se você tem o backup dela, cancele, copie o arquivo para a pasta 00. Bases e conecte de novo.')){this.motivo='falta 00. Bases/'+PAGE.baseFile+' (restaure o backup ou permita criar uma nova)';this.dir=null;this.mode='local';return false}
    if(await vacBaseVoltou(ler,2)){const ok=await this._connect(dir);if(ok)toast('O arquivo da base voltou: nada foi criado. A Administração está usando a base da pasta.',8000);return ok}   /* nunca grava por cima; se a leitura falha agora, só o aviso da falha */
    /* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
    /* BASE-VAZIA (22/12/2026): a base nova já sai com o resumo, como em toda gravação; sem ele a casca lia a base recém-criada como "não publica um resumo compatível" e ficava em "Erro a conferir" até a próxima gravação */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}usa();try{if(await this.writeRemote(true))return this._connect(dir)/* outra estação criou a base antes: usa a dela */}catch(e){/* primeiro uso (contrato 4): sem sessão esta base não é gravada, mas a pasta continua conectada para criar só o cadastro */if(fica){this.dir=antes.dir;this.mode=antes.mode}throw e}}
   await this.idb.set('base',this.B);await this.idb.set('pending',{p:this.pending,from:this.pendFrom,prova:this.prova||'',aba:vacFila('portal').aba});this.waiting=false;await this.conferirPerdas();return true},
+ /* a pessoa entrou e pode gravar: a pergunta vem sozinha, uma vez, com a Administração à vista e sem janela nem digitação em curso */
+ perguntarAoEntrar(dir){clearInterval(this._tEntra);const de=this.dir;this._tEntra=setInterval(()=>{if(this.dir!==de)return clearInterval(this._tEntra);const q=window.frameElement;
+   if(!vacLogin.sessao()||!window.parent.vacAppHost.canWrite('portal')||vacLogin.aberto||Cad.gravando||q&amp;&amp;!q.getClientRects().length||$('.modal.on')||emEdicao())return;
+   clearInterval(this._tEntra);vacPagina.conectar(dir).catch(e=>toast('Não consegui criar 00. Bases/'+PAGE.baseFile+' ('+(e.message||e)+'). Recarregue a página para tentar de novo.',9000,true))},500)},
  async pick(){if(!window.showDirectoryPicker){alert('Este navegador não permite acessar pastas. Use o Chrome ou o Edge.');return false}
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){if(vacEspera.ativo())return vacEspera.tenta();const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
@@ -77094,14 +77099,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "f2771fb88ad79f2a969d3b20ec5c467792dc5200204711eed47a0b9118fac4d1",
-      "bytes": 1977220
+      "sha256": "e1c1e4c6870204604b6b8d1f8a32c46956788e44cdd049113eceea767c7f1ab6",
+      "bytes": 1978171
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e8a7f35b70ddf9d957676b25bceda4aadcdeb699afd9c20bb21f85bc086d915a",
+  "enginesSha256": "41fedcf0b9a5edd30f682be818fff06d9ca6f0510113c5b744bd1eeba840ab0a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

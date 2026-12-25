@@ -133,6 +133,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
     - Bloqueio e liberação feitos com a pasta fora do ar: se outra pessoa só anotou no barril nesse meio tempo, a liberação não entra e o barril fica bloqueado, com aviso. Libere de novo.
     - Barril finalizado: excluir observação impeditiva dele não confere se outra estação criou outra ao mesmo tempo. Só importa se o barril voltar ao estoque (lido no código, não reproduzido).
     - Estação com versão anterior à 3.2.138 ainda pode apagar o bloqueio feito por outra e a marca de restauração. Sem a marca, uma restauração de até 2 min atrás pode ser desfeita, ou aparecer aviso sem perda. Atualize todas.
+    - Limpar a base (limite aceito, 25/12/2026): estação com versão anterior à do registro de limpeza no histórico, em base sem nenhuma importação, pode reapresentar alteração das últimas 24 h logo após a limpeza. Atualize todas.
   - **Testes:** tempo da 1ª visita ao Waste em `desempenho-abas` sob carga.
 
 **Simulador do Linha e roteiro de implantação (plataforma 3.2.130, mesclado no #346):**
