@@ -1,8 +1,18 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-24
+Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## GEL-CONFERE, SUMIU-NA-ESCRITA e avisos · plataforma 3.2.232, Gel 3.0.12, Administração 3.1.3, Paradas 3.1.15, Equipamentos 3.11.13 e Iniciativas / Ações 3.0.11 (25/12/2026; em revisão)
+
+Limites de cada item em PENDENCIAS.
+
+- **Gel:** toda gravação confere o arquivo; se o outro computador gravou, relê e refaz a alteração sobre a base dele (Limpar não limpa e avisa).
+- **Restaurar na Administração:** se outra estação gravou agora, nada é restaurado.
+- **Base que some durante a gravação** (Administração, cadastro, Paradas, Equipamentos, Iniciativas / Ações): não é criada vazia; a alteração fica guardada, com o motivo.
+- **Paradas, Equipamentos, Iniciativas / Ações:** o aviso de erro de leitura sai quando a leitura volta com a fila vazia.
+- **Pasta que conecta** (Paradas, Iniciativas / Ações): cursor e texto digitado ficam no lugar.
 
 ## EQUIP-MAPA-FOCO · Foco do teclado no Equipamentos · plataforma 3.2.230, Equipamentos 3.11.12 (24/12/2026; em revisão)
 
