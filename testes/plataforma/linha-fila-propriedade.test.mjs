@@ -327,3 +327,43 @@ test(`R01-VELHA 17 · posto, área, checklist, item e tabela do catálogo: ${NF}
  const q=new Set();let nt=0;for(let s=1;s<=NF;s++){const R=await sequenciaEditor(s);q.add(R.qual);nt+=R.notas.flat().length;if(R.err.length)assert.fail(relatoE(s,R))}
  assert.equal(q.size,5);assert.ok(nt>0);
 });
+
+/* FILA-RECOLHE-ABERTA (25/12/2026) · duas abas (A e B) do mesmo navegador e a estação C, com relógio adiantado, certo ou atrasado, mexem no mesmo ponto. A aba A fecha com a
+   fila dela por gravar e a B a recolhe. O que a A via viaja com a alteração: a de C que a vencedora não tinha visto só sai da base com aviso, e o valor que fica é o da última
+   alteração, ou há aviso. Nenhuma alteração entra duas vezes nem some calada */
+const recolheN=+(process.env.FILA_RECOLHE_N||300);
+async function recolhe(s,passos,ordemErrada){const r=prng(s),P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},rc={t:rel.t+[0,-6e5,6e5][Math.floor(r()*3)]},A=estacao('Ana',P,rel,prng(s+1)),B=estacao('Ana',P,rel,prng(s+2),A),C=estacao('Bia',P,rc,prng(s+3)),eds=[],log=[];
+ for(const E of[A,B,C]){await E.abrir();await E.salvar()}await A.S.reload();await B.S.reload();
+ const campo=['nome','pos'],le=(D,f)=>{const p=(D.pontos||[]).find(x=>x.id==='1')||{};return f==='nome'?p.nome:p.x},anda=()=>{const d=500+Math.floor(r()*4000);rel.t+=d;rc.t+=d};
+ const edita=E=>{anda();const f=campo[r()<.6?0:1],n=eds.length+1,v=f==='nome'?'Nome '+n:10+n,viu=new Set((E.S.data.auditoria||[]).map(a=>a.id));
+  for(const o of E.S.queue)viu.add(o.id);E.commit({k:'ponto',it:f==='nome'?{id:'1',nome:v}:{id:'1',x:v,y:20}});const id=E.S.queue.at(-1).id;eds.push({E,f,v,id,viu});log.push((E===A?'A':E===B?'B':'C')+' '+f+'='+v)};
+ for(let i=0;i<passos;i++){const x=r();if(x<.3)edita(A);else if(x<.55)edita(B);else if(x<.75){await C.S.reload();edita(C);await C.salvar();log.push('C grava')}else if(x<.85){await B.salvar();log.push('B grava')}else{const E=r()<.5?A:B;await E.S.reload();await E.quieto();log.push((E===A?'A':'B')+' lê')}}
+ anda();const na=A.S.queue.length;await A.quieto();for(const f of A.sai)f();A.vivo.v=false;log.push('A fecha com '+na);
+ const antes=B.S.queue.length;assert.equal(await B.S.colher(),true);for(let i=0;i<3;i++){await B.salvar();await C.S.reload();await C.salvar()}
+ const b=P.base(),err=[],notas0=[...notas(B),...notas(C)];if(B.S.queue.length)err.push('fila não esvaziou');
+ for(const f of campo){const L=eds.filter(e=>e.f===f),tem=notas0.some(n=>n.k==='ponto'&&n.g===(f==='nome'?'nome':'posicao'));if(!L.length)continue;const v=le(b,f),w=L.find(e=>e.v===v);if(!w){err.push(f+': valor '+v+' não é de ninguém');continue}
+  if(w.E!==C&&L.slice(L.indexOf(w)+1).some(e=>e.E!==C&&(b.auditoria||[]).some(a=>a.id===e.id)))err.push(f+': ficou '+v+', e este navegador fez outra depois');   /* entre as abas daqui a ordem é conhecida: nem com aviso a mais velha fica sobre a que foi gravada */
+  if(w!==L.at(-1)&&!tem)err.push(f+': ficou '+v+', e não o último ('+L.at(-1).v+'), sem aviso');
+  for(const e of L)if(e!==w&&e.E===C&&w.E!==C&&!w.viu.has(e.id)&&L.indexOf(e)<L.indexOf(w)&&!L.some(x=>x!==w&&x!==e&&w.viu.has(x.id)&&x.viu.has(e.id))&&!tem)err.push(f+': '+v+' cobriu '+e.v+' de C, que não tinha visto, sem aviso')}
+ for(const e of eds){const n=(b.auditoria||[]).filter(a=>a.id===e.id).length;if(n>1)err.push(e.v+' na auditoria '+n+' vezes');if(!n&&!notas0.some(x=>x.op===e.id||x.k==='ponto'&&x.g===(e.f==='nome'?'nome':'posicao')))err.push(e.v+' sumiu calada')}
+ return{err,log,na,antes}}
+test(`fila recolhida: ${recolheN} sequências de duas abas e outra estação no mesmo ponto`,async()=>{let com=0,junto=0;
+ for(let k=0;k<recolheN;k++){const s=20261225+k*7,R=await recolhe(s,3+k%8);if(R.na){com++;if(R.antes)junto++}if(R.err.length)assert.fail('semente '+s+'\n'+R.log.join('\n')+'\n--- '+R.err.join('\n--- '))}
+ assert.ok(com>recolheN/3&&junto>recolheN/8,'o sorteio recolhe de verdade: '+com+', '+junto)});
+test('fila recolhida: o que só a aba aberta tinha visto de outra estação não conta como visto pela aba que fechou, com o relógio de lá certo ou adiantado',async()=>{
+ for(const dif of[0,6e5]){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},rc={t:rel.t+dif},A=estacao('Ana',P,rel,prng(21)),B=estacao('Ana',P,rel,prng(22),A),C=estacao('Bia',P,rc,prng(23)),anda=()=>{rel.t+=2000;rc.t+=2000},nome=n=>({k:'ponto',it:{id:'1',nome:n}});
+  for(const E of[A,B,C]){await E.abrir();await E.salvar()}await A.S.reload();await B.S.reload();
+  anda();await C.S.reload();C.commit(nome('de Bia'));await C.salvar();   /* a aba A não relê; a B relê e altera; depois a A altera por último e fecha */
+  await B.S.reload();anda();B.commit(nome('da aba B'));anda();A.commit(nome('da aba A'));await A.quieto();for(const f of A.sai)f();A.vivo.v=false;
+  await B.S.colher();await B.salvar();assert.equal(P.base().pontos.find(p=>p.id==='1').nome,'da aba A');assert.equal(B.S.queue.length,0);
+  const N=notas(B);assert.equal(N.length,1,'um aviso, relógio +'+dif/6e4+' min');assert.match(N[0].txt,/da aba A.*entra no lugar de.*de Bia/);}
+});
+test('duas abas abertas: a alteração mais velha, gravada depois, não volta o campo por haver outra ainda mais antiga entre as não vistas, em outro campo',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(31)),B=estacao('Ana',P,rel,prng(32),A),faz=(E,it)=>{rel.t+=2000;E.commit({k:'ponto',it:{id:'1',...it}})};
+ for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();faz(B,{x:33,y:20});faz(A,{nome:'velho'});faz(B,{nome:'novo'});await B.salvar();await A.salvar();
+ assert.equal(P.base().pontos.find(p=>p.id==='1').nome,'novo');const N=notas(A);assert.equal(N.length,1);assert.match(N[0].txt,/velho.*não foi gravado/);
+});
+/* o _aba muda no F5: as alterações de antes dele, que a nova já tinha visto, continuam valendo para o que a pessoa via (o ponto que ela tirou da área não volta) */
+test('fila recolhida: semente 20263309, F5 no meio e cópia por cima, nas duas variantes',async()=>{
+ for(const revLida of [false,true]){const R=await sequencia(20263309,{revLida});assert.equal(R.err.length,0,relato('semente 20263309'+(revLida?' (rev lida + 1)':''),R))}
+});
