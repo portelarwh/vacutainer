@@ -35,7 +35,7 @@ Limites:
 - **Aviso de resgate (RESGATE-JA-GRAVADA):** a pendência da Produção que já entrou na base não é listada. Só quando é certo; na dúvida, ela aparece. Teste `casca-resgate-gravada`.
 - **Aba pedida pelo endereço (CASCA-ROTA-MESMA):** link, Voltar ou pedidos seguidos levam o módulo à aba do endereço, também quando ele tinha saído dela por dentro. Se já está nela, nada é redesenhado: a edição da planta e o contorno continuam. Teste `casca-rota-mesma`.
 - **Espaço num botão (TECLA-REDESENHO):** em Equipamentos, a tela não se redesenha enquanto o Espaço está apertado num botão. O clique vale ao soltar e a tela se atualiza em seguida (limite de 10 s, o mesmo do mouse). Teste `equip-foco-releitura`.
-- **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Teste `foco-virada`.
+- **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Quem sai do filtro na hora em que a tela se atualiza começa a próxima visita sem nada digitado (3.2.242). Teste `foco-virada`.
 - **Campo sem identificação (FOCO-SEM-ID):** quando a pasta reconecta, o cursor volta também aos campos sem `id`, como a data dd/mm/aaaa, em Produção, Paradas, Equipamentos, Linha 360° e Iniciativas. O campo é achado pelo rótulo e pela ordem; se a quantidade de campos iguais mudou, o cursor não vai para outro. Teste `foco-sem-id`.
 
 ## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · plataforma 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
