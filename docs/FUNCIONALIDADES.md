@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Filas da Linha 360° · plataforma 3.2.238, Linha 360° 3.22.3 (25/12/2026; em revisão)
+
+- **Aba fechada (FILA-RECOLHE-ABERTA):** a aba aberta recolhe a alteração pendente em cerca de 10 s, uma única vez. A recolhida leva o que a aba que fechou via: o que outra estação gravou e ela não tinha visto só é coberto com aviso.
+- **Outra pasta (FILA-OUTRA-PASTA):** aviso fixo diz quantas alterações esperam e o nome da pasta; nada é gravado na pasta errada.
+- **Duas abas:** a alteração mais velha de uma aba não volta o campo que outra já gravou depois.
+- **Criar base recusado (LEITURA-CRIA-ORIGEM):** volta à pasta anterior e à origem dela.
+- **Limites:** sem Web Locks, a aba olha uma vez, e a que abriu sozinha não recolhe até o F5. Com duas abas alteradas no mesmo instante, fica uma, e as duas aparecem na auditoria.
+
 ## Waste confere antes de gravar e filas de aba fechada · plataforma 3.2.236, Waste 3.1.23, Gel 3.0.13, Paradas 3.2.1, Equipamentos 3.12.1, Iniciativas / Ações 3.0.12 (25/12/2026; em revisão)
 
 - **Waste (WASTE-CONFERE):** toda gravação confere a base antes de escrever. Se ela mudou, relê e refaz a alteração, até 3 vezes; depois a alteração espera na fila, com aviso. Base que sumiu não é recriada.
@@ -13,7 +21,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Navegador com muitos dados (FILA-CHAVES):** olhar as abas abertas e as reservas lê as chaves do navegador uma vez só. Antes, com 2.000 chaves, a página parava de 4 a 5 s a cada olhada (já era assim). Teste `historico-auditoria-lotes`.
 - **Outra pasta (FILA-OUTRA-PASTA):** aviso fixo diz quantas alterações esperam e o nome da pasta; nada é gravado na pasta errada.
 - **Criar base recusado (LEITURA-CRIA-ORIGEM):** volta à pasta anterior e à origem dela.
-- **Linha 360°:** ainda não tem a parte de aba fechada, outra pasta e criar base recusado (PENDENCIAS).
+- **Linha 360°:** a parte dela entrou na 3.2.238.
 
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
