@@ -342,6 +342,7 @@ async function recolhe(s,passos,ordemErrada){const r=prng(s),P=pasta(),rel={t:Da
  const antes=B.S.queue.length;assert.equal(await B.S.colher(),true);for(let i=0;i<3;i++){await B.salvar();await C.S.reload();await C.salvar()}
  const b=P.base(),err=[],notas0=[...notas(B),...notas(C)];if(B.S.queue.length)err.push('fila não esvaziou');
  for(const f of campo){const L=eds.filter(e=>e.f===f),tem=notas0.some(n=>n.k==='ponto'&&n.g===(f==='nome'?'nome':'posicao'));if(!L.length)continue;const v=le(b,f),w=L.find(e=>e.v===v);if(!w){err.push(f+': valor '+v+' não é de ninguém');continue}
+  if(w.E!==C&&L.slice(L.indexOf(w)+1).some(e=>e.E!==C&&(b.auditoria||[]).some(a=>a.id===e.id)))err.push(f+': ficou '+v+', e este navegador fez outra depois');   /* entre as abas daqui a ordem é conhecida: nem com aviso a mais velha fica sobre a que foi gravada */
   if(w!==L.at(-1)&&!tem)err.push(f+': ficou '+v+', e não o último ('+L.at(-1).v+'), sem aviso');
   for(const e of L)if(e!==w&&e.E===C&&w.E!==C&&!w.viu.has(e.id)&&L.indexOf(e)<L.indexOf(w)&&!L.some(x=>x!==w&&x!==e&&w.viu.has(x.id)&&x.viu.has(e.id))&&!tem)err.push(f+': '+v+' cobriu '+e.v+' de C, que não tinha visto, sem aviso')}
  for(const e of eds){const n=(b.auditoria||[]).filter(a=>a.id===e.id).length;if(n>1)err.push(e.v+' na auditoria '+n+' vezes');if(!n&&!notas0.some(x=>x.op===e.id||x.k==='ponto'&&x.g===(e.f==='nome'?'nome':'posicao')))err.push(e.v+' sumiu calada')}
@@ -356,4 +357,9 @@ test('fila recolhida: o que só a aba aberta tinha visto de outra estação não
   await B.S.reload();anda();B.commit(nome('da aba B'));anda();A.commit(nome('da aba A'));await A.quieto();for(const f of A.sai)f();A.vivo.v=false;
   await B.S.colher();await B.salvar();assert.equal(P.base().pontos.find(p=>p.id==='1').nome,'da aba A');assert.equal(B.S.queue.length,0);
   const N=notas(B);assert.equal(N.length,1,'um aviso, relógio +'+dif/6e4+' min');assert.match(N[0].txt,/da aba A.*entra no lugar de.*de Bia/);}
+});
+test('duas abas abertas: a alteração mais velha, gravada depois, não volta o campo por haver outra ainda mais antiga entre as não vistas, em outro campo',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(31)),B=estacao('Ana',P,rel,prng(32),A),faz=(E,it)=>{rel.t+=2000;E.commit({k:'ponto',it:{id:'1',...it}})};
+ for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();faz(B,{x:33,y:20});faz(A,{nome:'velho'});faz(B,{nome:'novo'});await B.salvar();await A.salvar();
+ assert.equal(P.base().pontos.find(p=>p.id==='1').nome,'novo');const N=notas(A);assert.equal(N.length,1);assert.match(N[0].txt,/velho.*não foi gravado/);
 });
