@@ -71023,9 +71023,13 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* a Task 7 chama ao fim do envio (Drive ou arquivo): o rascunho vira enviada congelada e o contador sobe (o próximo rascunho tem outro id).
      Rodada 1 (C1): P = a proposta que foi ao Drive (ou foi baixada); é ela que congela, não o rascunho relido. O que o rascunho tiver a mais (ou diferente)
      vai para um rascunho novo, com outro id e as fotos copiadas para ele: o aprovadas da enviada nunca apaga o que não foi enviado */
-  async congelar(fim,P){this.guarda();if(!P)P=this.proposta();const r=this.ler(),resto=r&amp;&amp;r.id===P.id?this.resto(r,P):null;let novo=null;
-   if(resto){novo={...r,id:this.novoId(r.porId,[...this.enviadas(),{id:P.id}]),criadoEm:agora(),em:agora(),mudancas:resto,ordem:(r.ordem||[]).filter(k=>this.temChave(resto,k))};
-    for(const f of resto.fotos){const b=await IDB.le(r.id,f.nome);if(b&amp;&amp;b.size)await IDB.poe(novo.id,f.nome,b)}}   /* falta de arquivo fica como "foto perdida" no rascunho novo */
+  async congelar(fim,P){this.guarda();if(!P)P=this.proposta();let novo=null,id='';const foi=new Set();
+   /* CAD-CONGELAR-ABAS: outra aba pode mexer no rascunho enquanto as fotos são copiadas. Mudou, monta de novo com o que está gravado agora; daqui até gravar não há espera */
+   for(;;){const s=lsLe(RK),r=this.ler(),resto=r&amp;&amp;r.id===P.id?this.resto(r,P):null;novo=null;
+    if(resto){id=id||this.novoId(r.porId,[...this.enviadas(),{id:P.id}]);novo={...r,id,criadoEm:agora(),em:agora(),mudancas:resto,ordem:(r.ordem||[]).filter(k=>this.temChave(resto,k))};
+     for(const f of resto.fotos)if(!foi.has(f.nome)){const b=await IDB.le(r.id,f.nome);if(b&amp;&amp;b.size)await IDB.poe(id,f.nome,b);foi.add(f.nome)}}   /* falta de arquivo fica como "foto perdida" no rascunho novo */
+    if(lsLe(RK)===s)break}
+   for(const n of foi)if(!novo||!novo.mudancas.fotos.some(f=>f.nome===n))IDB.tira1(id,n).catch(()=>{});
    this.salvaRuim(EK);const L=this.enviadas();
    if(!L.some(x=>x.id===P.id))L.push({id:P.id,em:agora(),nomes:P.mudancas.fotos.map(f=>f.nome),fim:String(fim||''),prop:P});
    try{localStorage.setItem(EK,JSON.stringify(L));localStorage.setItem(NK,String(Math.max(+lsLe(NK)||0,+P.id.split('-')[2]||0)))}catch(e){throw Error(CHEIO)}
@@ -71106,7 +71110,10 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   paiFora(v){const p=String(v&amp;&amp;v.pai||'');if(!ARV0||!p)return'';if(/^N\d+$/.test(p)){const r=this.ler();return(r&amp;&amp;r.mudancas.novos.some(y=>y.prov===p))||CONG.has(p)?'':'desfeito'}return ARV0.tem(p)?'':'fora'},   /* só a árvore: um código que ainda está num ponto do mapa pode ter saído do cadastro (o + Filho só oferece a árvore) */
   motivoPai(v){const k=this.paiFora(v);return k==='fora'?'o equipamento de cima ('+v.pai+') não está mais no cadastro':k==='desfeito'?'o equipamento de cima ('+v.pai+') foi desfeito':''},
   /* o envio (Drive, Baixar) espera a troca do pai: o texto diz qual equipamento e qual pai */
-  bloqueio(r){r=r||this.ler();const v=r&amp;&amp;r.mudancas.novos.find(x=>this.paiFora(x));return v?'Antes de enviar, escolha outro equipamento de cima para '+v.prov+' ('+v.nome+'): '+this.motivoPai(v)+'.':''},
+  bloqueio(r){r=r||this.ler();const v=r&amp;&amp;r.mudancas.novos.find(x=>this.paiFora(x));if(v)return'Antes de enviar, escolha outro equipamento de cima para '+v.prov+' ('+v.nome+'): '+this.motivoPai(v)+'.';
+   /* CAD-CONGELAR-ABAS: o que é de um N<k> que foi noutra proposta não vai sozinho: a plataforma recusaria o arquivo */
+   const M=r&amp;&amp;r.mudancas,n=M&amp;&amp;[...M.novos.map(y=>y.pai),...M.posicoes.map(q=>q.eq),...M.fotos.map(f=>f.eq)].find(c=>/^N\d+$/.test(String(c??''))&amp;&amp;!M.novos.some(y=>y.prov===c)&amp;&amp;!(ARV0&amp;&amp;ARV0.tem(c))&amp;&amp;!PONTO.has(c));
+   return!n?'':CONG.has(n)?'Antes de enviar, espere a aprovação de '+n+', que foi em outra proposta: este rascunho tem mudança que depende dele.':'Antes de enviar, desfaça a mudança de '+n+': ele não está neste rascunho.'},
   descendentes(r,prov){const D=new Set([String(prov)]);for(let m=true;m;){m=false;for(const y of r.mudancas.novos)if(!D.has(y.prov)&amp;&amp;D.has(String(y.pai))){D.add(y.prov);m=true}}return D},
   trocaPai(prov,pai){this.guarda();this.editavel();const r=this.ler(),v=r&amp;&amp;r.mudancas.novos.find(x=>x.prov===String(prov));if(!v)throw Error(prov+' não está no rascunho.');
    const p=String(pai??'').trim();if(!p||!ARV||!ARV.tem(p)||this.paiFora({pai:p}))throw Error('Escolha o equipamento de cima (pai).');this.livre(p);
