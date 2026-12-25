@@ -20,7 +20,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   const conferi = () => A.f.evaluate(() => { const b = document.querySelector('#rcOk'); if (b) b.click(); });
   const dia = async () => (await arquivo('oee-vacutainer-base.json')).productionDays.find(x => x.id === t.d);
   const IDS = { 'Pessoa Fictícia A': '9099', 'Pessoa Fictícia Z': '9098' };
-  const pessoa = (p, n) => p.f.evaluate(([n, id]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n); vacAoTrocarUsuario(n); }, [n, IDS[n]]);
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  const pessoa = (p, n) => p.f.evaluate(([n, id]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n); vacAoTrocarUsuario(n); }, [n, IDS[n]]);
   const falhas = [];
   const caso = (ok, msg) => { if (!ok) falhas.push(msg); console.log((ok ? 'ok ' : 'VERMELHO ') + msg); };
 

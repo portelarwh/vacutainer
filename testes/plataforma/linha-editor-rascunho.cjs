@@ -36,7 +36,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const abreItem = id => f.evaluate(id => document.querySelector(`[data-cilited="${id}"]`).click(), id);
     const linhaT = (id, c) => `tr[data-cilit="${id}"] [data-c=${c}]`;
     const poe = (q, v) => f.evaluate(([q, v]) => { const x = document.querySelector(q); x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, [q, String(v)]), ve = q => f.evaluate(q => (document.querySelector(q) || {}).value, q);
-    const pessoa = (id, nome) => f.evaluate(([id, nome]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.user', nome); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e6 })); vacAoTrocarUsuario(); }, [id, nome]);
+    /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+    const pessoa = (id, nome) => f.evaluate(([id, nome]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.user', nome); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e6 })); vacAoTrocarUsuario(); }, [id, nome]);
     const Caio = () => pessoa('9204', 'Caio Fictício'), volta = () => pessoa('9001', 'Pessoa de demonstração');
     const form = async (id, extra) => { await f.evaluate(([id, extra]) => { Store.commit({ k: 'form', it: { ...fmNovo(), novo: undefined, id, titulo: 'Inspeção', ponto: '1', pontos: ['1'], exec: null, tarefas: [{ id: 't1', txt: 'Um' }], fotos: [], ...extra } }); }, [id, extra || {}]); await quieta(); await f.evaluate(id => { App.tab = 'form'; render(); fmAbrir(id); }, id); };
     /* escolhe q fotos e, com a cópia parada, faz o que o caso pede; depois solta e fecha o editor de marcações */

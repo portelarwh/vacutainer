@@ -61,7 +61,8 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     // 4) quadro na ficha do perfil, com gravação no arquivo do cadastro
     await f.evaluate(async () => {
       window.__ler = async () => __lerArquivo(parent.fixtureDir, 'vacutainer-cadastros.json');
-      window.__quem = id => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); App.render(); };
+      /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+      window.__quem = id => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); App.render(); };
       const as = o => Object.fromEntries(ADM_ASSUNTOS.map(a => [a.id, o[a.id] || 'ver'])), g = [Cad.podeEditar, Cad.podeEditarAssunto, Cad.nivelAssunto];
       Cad.podeEditar = Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar';
       const pf = (codigo, assuntos, x = {}) => ({ acao: 'criação', tipo: 'perfis', codigo, item: { codigo, nome: 'Perfil ' + codigo, paginaInicial: 'Portal', semSenha: true, permissoes: permDe(['ver', 'lancar', 'configurar']), assuntos, ativo: true, ...x }, motivo: 'teste' });

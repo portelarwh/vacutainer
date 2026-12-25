@@ -3625,7 +3625,15 @@ const vacLogin = (() => {
   }
   /* TROCA-PESSOA (25/12/2026) · antes de Trocar usuário ou Sair, com texto não salvo em qualquer módulo aberto (vacPagina.temDigitado de cada um, reunido pela casca), pergunta. Voltar é o
      padrão. Descartar só segue: o texto sai de fato quando outra pessoa entra (runtime, conferePessoa); se a mesma voltar, sem ninguém no meio, ele ainda está lá */
-  function antesDeTrocar(segue) {
+  async function antesDeTrocar(segue) {
+    /* gravação em curso termina antes, com quem gravou: há módulo que confere a pessoa no meio da escrita e não grava se ela mudou. Até 20 s; Voltar desiste da troca */
+    const grava = () => { try { return window.__vacEmbedded ? parent.vacAppHost.gravando() : window.vacPagina.escrita() === 'gravando'; } catch (x) { return false; } };
+    if (grava()) {
+      const meu = el; el.dataset.passo = 'gravando';
+      corpo('<p role="status"><b>Terminando de gravar</b></p><p class="vl-s">A troca segue quando a gravação em curso terminar.</p><div class="vl-a"><button type="button" class="vl-btn p" id="vlVolta">Voltar</button></div>');
+      el.querySelector('#vlVolta').onclick = fechar; el.querySelector('#vlVolta').focus();
+      for (const t0 = Date.now(); grava() &amp;&amp; Date.now() - t0 < 20000;) { await new Promise(r => setTimeout(r, 100)); if (el !== meu) return; }
+    }
     let L = []; try { L = window.__vacEmbedded ? parent.vacAppHost.textoNaoSalvo() : window.vacPagina.temDigitado() ? [nomePagina()] : []; } catch (x) { }
     if (!L.length) return segue();
     el.dataset.passo = 'texto';
@@ -77728,70 +77736,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "9411613072d6c803729a977c0b132e3e98b70b99cdd480e54b5587ee6dc65162",
-      "bytes": 3063653
+      "sha256": "3aa896bf6933df6fc391c3f36aba1929fda7744d813d2dd4a0116bab5b5c4baf",
+      "bytes": 3064544
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "f7e8e5b6979bf55a70a60692d0fa22d826970fefeba953496ea0e1e0c62fab9f",
-      "bytes": 1353765
+      "sha256": "117c863416a255e60f51e7be4409adc117c7238bf99c0600ac83de34d2ac1e49",
+      "bytes": 1354656
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "0b97064c0f4a46679a1459d0da22b26cf31173244e4b871458b1a510ade667b0",
-      "bytes": 1952192
+      "sha256": "b17cb19aae44b9668efd8ec26eff5e2b43f10552c7dbcdd00a9d1f8d981130b5",
+      "bytes": 1953083
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "d0b42eb6f358b03b9e7b327aaa245b6503a1cc2166e4e581b87ecad810d6700e",
-      "bytes": 1159346
+      "sha256": "23f2aeac60c3b5cb0e3b70bd9253a571603fa739bff2acc143a0bedbc7f425d5",
+      "bytes": 1160237
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "1d1dedc7f5801ddb82788d57430282bad3c54158c5afb0fef8cc4933b351a5ae",
-      "bytes": 1077687
+      "sha256": "8e342d441340a6db3a0f73e6707e0c83e694ed309abdb5efcd058c1579a64c9c",
+      "bytes": 1078578
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "a24dd60b810e25c1c446c2ebb57fcbb424eb8bba6d92f6feef7655d121948cc7",
-      "bytes": 1021788
+      "sha256": "7648565a0b3dd878e9f9e51035dc69ab53e0cbc6666a12e993ac925fba902bd5",
+      "bytes": 1022679
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "6b3f71dc70dd595a6923adb325dccf5489c2f595388d6433acfabe095d50d38f",
-      "bytes": 1900075
+      "sha256": "093cd5a70c61d36466b6f12903212290260ffd9a22c33d21e4eac95dc284fd99",
+      "bytes": 1900966
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "7cab6829ea8bea58065b855f6d0b18bbe1b00048f64486f9d92374116c4be6a5",
-      "bytes": 856187
+      "sha256": "84cfd08074bf55f8c3da1bd7904b5d74202e30587f9a68aa0934a661e1ec5ff5",
+      "bytes": 857078
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "599e2e8b94c9b7a59ce761a77c7ab1983bc33e713e8cf92ab4e45ca5c3df6ac9",
-      "bytes": 1997010
+      "sha256": "48b73222a55db75c25abf89aedf8257cb8ca8bb0e40815919926d591262bbec2",
+      "bytes": 1997901
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0963f194375ea524c2601cd86c9e71d13d2b8524794e1b23d16bdaa4a850c122",
+  "enginesSha256": "2e97e3787d08e95dd57f230d76b1bc41f51f7e63806b78bbcb7f2672df18afe7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -81117,7 +81125,7 @@ function configureRuntime(demo, folder, identity, c, cb, sumiu = null) {
     /* CASCA-RELATO (23/12/2026): o estado vale só se vier da janela que hoje é o quadro do módulo. Ao trocar de pasta a casca zera os estados
      e refaz os quadros; um relato do quadro antigo que caía nesse meio ficava como "pronto" para o quadro novo, que tentava conectar a
      pasta antes de abrir ("Contrato indisponível.") e não tentava de novo: o módulo ficava sem a pasta, só no navegador. */
-    if (w &amp;&amp; frames.get(id)?.contentWindow !== w) return; callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }); }, changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity, conferePessoa, boasVindas: (t) => { boas = t; }, textoNaoSalvo: () => [...frames].filter(([, f]) => digitadoNo(f)).map(([id]) => moduleOf(id)?.name || id) };
+    if (w &amp;&amp; frames.get(id)?.contentWindow !== w) return; callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }); }, changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity, conferePessoa, gravando: () => [...frames.values()].some((f) => { try { return f.contentWindow?.vacPagina?.escrita() === "gravando"; } catch { return false; } }), boasVindas: (t) => { boas = t; }, textoNaoSalvo: () => [...frames].filter(([, f]) => digitadoNo(f)).map(([id]) => moduleOf(id)?.name || id) };
   window.vacAppHost = host;
   if (demo) window.vacDemoHost = { id: identity, storage: { get length() {
     return memory.size;

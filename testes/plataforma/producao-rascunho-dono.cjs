@@ -28,10 +28,12 @@ duas(async ({ A, B, erros, arquivo }) => {
   const fechaModal = p => p.f.evaluate(() => document.querySelectorAll('.overlay').forEach(o => { const b = [...o.querySelectorAll('button')].find(x => /Cancelar|Fechar|Voltar/.test(x.textContent)) || o.querySelector('[data-close]'); if (b) b.click(); }));
   /* trocar de pessoa como a casca: ID do cadastro, nome e sessão; sem nome = saiu (sem ID) */
   const IDS = { 'Pessoa Fictícia A': '9099', 'Pessoa Fictícia Z': '9098', 'Pessoa Fictícia Y': '9097' };
-  const pessoa = (p, n, id) => p.f.evaluate(([n, id]) => { if (id) { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); } else localStorage.removeItem('vac.userId');
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  const pessoa = (p, n, id) => p.f.evaluate(([n, id]) => { if (id) { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); } else localStorage.removeItem('vac.userId');
     if (n) localStorage.setItem('vac.user', n); else localStorage.removeItem('vac.user'); vacAoTrocarUsuario(n); }, [n, id === undefined ? (IDS[n] || '') : id]);
   /* troca vinda de outra aba: o navegador avisa pelo evento storage, sem chamar vacAoTrocarUsuario */
-  const pessoaOutraAba = (p, n, id) => p.f.evaluate(([n, id]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n);
+  const pessoaOutraAba = (p, n, id) => p.f.evaluate(([n, id]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n);
     window.dispatchEvent(new StorageEvent('storage', { key: 'vac.userId', newValue: id })); window.dispatchEvent(new StorageEvent('storage', { key: 'vac.user', newValue: n })); }, [n, id]);
   /* pasta lenta: cada leitura de arquivo (getFile) espera ms, na página e no módulo */
   const lenta = async (p, ms) => { const f = ms => { const P = FileSystemFileHandle.prototype; if (!P.__gf) { const g = P.getFile; P.__gf = g; P.getFile = async function () { if (window.__lento) await new Promise(r => setTimeout(r, window.__lento)); return g.call(this); }; } window.__lento = ms; };

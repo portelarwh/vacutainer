@@ -14,7 +14,7 @@ const LINHA = 'Módulo Linha 360°';
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(q.url.split('?')[0] === '/' ? html : ''); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}/`, browser = await chromium.launch(require('./chromium.cjs')()), erros = [], externos = [];
-  const entrar = (pg, p) => pg.evaluate(([id, nome]) => { const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, quem[p]);
+  const entrar = (pg, p) => pg.evaluate(([id, nome]) => { /* o quadro continua (_vacDono): a casca o refaz quando entra outra pessoa (teste troca-pessoa) */ for (const q of document.querySelectorAll('iframe')) q._vacDono = id; const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, quem[p]);
   async function linha(pg) { await pg.goto(base + '#/linha'); const f = await quadro(pg, LINHA); await f.waitForFunction(() => window.vacPagina?.pronto() && Store.perm && Store.dir && Store.baseFound, null, { timeout: 60000 }); return f; }
   async function abrir(p, largura) {
     const c = await browser.newContext({ viewport: { width: largura, height: largura > 500 ? 1000 : 844 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }), pg = await c.newPage(), dialogos = [];

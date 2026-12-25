@@ -59,6 +59,16 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
   const OS = { titulo: 'OS da Ana', descricao: '' }, grava = E => E.f.evaluate(o => { Store.commit({ k: 'os', it: { id: novoId('OS'), equipamento: eqs()[0].codigo, tipo: 'corretiva', prioridade: 'media', status: 'aberta', criadaEm: new Date().toISOString(), ...o } }); }, OS);
   const gravadas = p => p.evaluate(async () => { const b = await __ler('equipamentos-base.json'); return { n: b.os.filter(o => o.titulo === 'OS da Ana').length, por: b.auditoria.filter(a => a.k === 'os').map(a => a.por) }; });
   const some = async E => { const f = E.f; for (let i = 0; i < 150 && !f.isDetached(); i++) await E.p.waitForTimeout(100); assert.ok(f.isDetached(), 'o quadro não recomeçou'); };
+  /* Waste confere a pessoa no meio da escrita e não grava se ela mudou: por isso a troca espera a gravação */
+  if (so.includes('geral')) await duas('perdas', 'Módulo Waste', async A => {
+    A.p.setDefaultTimeout(25000); await quieta(A); await forca(A.p); await A.p.waitForTimeout(2500);
+    await caso('Waste: a Ana salva o comentário e pede a troca com a gravação em curso: a troca espera, e o comentário fica com o nome dela, uma vez só', async () => {
+      const nome = await A.f.evaluate(() => vacPessoa.eu().nome); await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'COM-ANA');
+      await A.f.evaluate(() => { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { await new Promise(r => setTimeout(r, 1500)); return o.apply(this, a); }; });
+      await A.f.locator('#cmSave').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); await troca(A.p, BIA); await vai(A, 'perdas'); assert.equal(await eu(A), BIA);
+      const L = await A.p.evaluate(async () => (await __ler('perdas-base.json')).comments.filter(c => c.texto === 'COM-ANA').map(c => [c.user, c.userId])); assert.deepEqual(L, [[nome, ANA]]); });
+    assert.deepEqual(A.erros, []);
+  }, ['A'], { bases });
   if (so.includes('geral')) await duas('equip', 'Módulo Equipamentos', async (A, A2) => {
     for (const E of [A, A2]) { E.p.setDefaultTimeout(12000); await quieta(E); await forca(E.p); await vigia(E.p); } await A.p.waitForTimeout(2500); const c = CAMPOS.equip[0];
     await caso('outra aba: Bia entra nela e a tela da Ana nesta aba recomeça, na mesma página, com um aviso só', async () => {
@@ -69,10 +79,10 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
       for (const [id, texto] of [[ANA, true], [BIA, false]]) { await vai(A, 'equip'); if (texto) { await abre(A, c); await digita(A, c[2], T); } await avisos(A.p); const antes = A.f;
         await A.p.evaluate(() => { const k = 'vac.app.' + vacAppHost.scope + '.vac.sessao'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), ate: Date.now() - 1000 })); });
         await A.p.waitForFunction(() => location.hash.startsWith('#/portal'), null, { timeout: 15000 }); const f = await quadro(A.p, 'portal'); await f.locator('#vlId').waitFor(); await digitaConta(A.p, f, id); await vai(A, 'equip'); assert.ok(antes.isDetached()); assert.equal(await eu(A), id); assert.deepEqual(await acha(A, T), []); await A.p.waitForTimeout(500); assert.equal(conta1(await avisos(A.p), AVISO), texto ? 1 : 0); } });
-    await caso('a Ana salva e troca no meio da gravação: termina com o nome dela, uma vez só, e só então recomeça', async () => {
+    await caso('a Ana salva e outra pessoa entra em outra aba no meio da gravação: termina com o nome dela, uma vez só, e só então recomeça', async () => {
       if (await eu(A) !== ANA) { await troca(A.p, ANA); await vai(A, 'equip'); } const nome = await A.f.evaluate(() => vacPessoa.eu().nome), n0 = (await gravadas(A.p)).n;
-      await A.f.evaluate(() => { const o = Store.escrever; Store.escrever = async function (...a) { await new Promise(r => setTimeout(r, 6000)); return o.apply(this, a); }; }); await grava(A); await A.f.waitForFunction(() => Store.saving); const velho = A.f; await troca(A.p, BIA);
-      assert.equal(await velho.evaluate(() => Store.saving), true, 'a gravação já tinha acabado'); assert.equal(await A.p.evaluate(() => { const i = document.querySelector('iframe[title="Módulo Equipamentos"]'); return i.inert && i.className === 'abrindo'; }), true, 'a tela da Ana continua em uso');
+      await A.f.evaluate(() => { const o = Store.escrever; Store.escrever = async function (...a) { await new Promise(r => setTimeout(r, 6000)); return o.apply(this, a); }; }); await grava(A); await A.f.waitForFunction(() => Store.saving); const velho = A.f; await troca(A2.p, BIA);
+      assert.equal(await velho.evaluate(() => Store.saving), true, 'a gravação já tinha acabado'); await A.p.waitForFunction(() => { const i = document.querySelector('iframe[title="Módulo Equipamentos"]'); return i.inert && i.className === 'abrindo'; }, null, { timeout: 2000 }).catch(() => assert.fail('a tela da Ana continua em uso')); assert.equal(await velho.evaluate(() => Store.saving), true, 'recomeçou antes de a gravação acabar');
       await some(A); await vai(A, 'equip'); await A.p.waitForTimeout(1000); const g = await gravadas(A.p); assert.equal(g.n, n0 + 1); assert.equal(g.por.at(-1), nome); assert.equal(await A.f.evaluate(() => Store.queue.length), 0); });
     await caso('na fila (a pasta não grava): recomeça, a fila fica com o nome da Ana e vai uma vez só quando a pasta volta', async () => {
       await troca(A.p, ANA); await vai(A, 'equip'); const nome = await A.f.evaluate(() => vacPessoa.eu().nome), n0 = (await gravadas(A.p)).n;
