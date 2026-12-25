@@ -64490,13 +64490,22 @@ function exportarTurnos(){baixar(JSON.stringify({app:'meu-turno',versao:1,cfg:CF
 /* junção de três versões: base (o que esta aba leu), local (esta aba) e outra (o que está gravado agora).
    Só o que mudou de um lado entra; o que mudou dos dois lados vai para `conf` e vale o lado `pref`. Listas com id juntam por id. */
 const estavel=v=>JSON.stringify(v,(k,x)=>ehObj(x)?Object.fromEntries(Object.keys(x).sort().map(y=>[y,x[y]])):x),igualJ=(a,b)=>estavel(a)===estavel(b);
+/* JUNTAR-ID-REPETIDO: ID repetido em algum dos lados: o registro é do ID e do dono; repetiu até no dono, casa pelo conteúdo. Volta [chave, base, desta aba, da outra] na ordem da outra aba */
+const gruposId=(b,l,o,dono)=>{const T=[b||[],l,o],rep=new Set();for(const X of T){const v=new Set();for(const y of X)v.has(y.id)?rep.add(y.id):v.add(y.id)}
+ const G=new Map();[2,1,0].forEach(n=>{for(const y of T[n]){const k=rep.has(y.id)?JSON.stringify([y.id,dono(y)]):y.id;if(!G.has(k))G.set(k,[y.id,[],[],[]]);G.get(k)[n+1].push(y)}});return[...G.values()]};
+function juntarRep(b,l,o,pref,conf,cam){
+ const par=X=>{const us=new Set(),r=X.map((x,i)=>i<b.length&amp;&amp;igualJ(x,b[i])?(us.add(i),i):-1);X.forEach((x,i)=>{if(r[i]<0)r[i]=b.findIndex((y,j)=>!us.has(j)&amp;&amp;igualJ(x,y));if(r[i]>=0)us.add(r[i])});return r},pl=par(l),po=par(o);
+ if(l.length===b.length&amp;&amp;o.length===b.length&amp;&amp;[pl,po].every(r=>r.every((j,i)=>j<0||j===i)))return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam));
+ if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push({cam,l,o});return pref==='l'?l:o}
+ /* o que entrou igual nas duas entra uma vez só */
+ const ig=o.filter((x,i)=>po[i]<0),so=x=>{const j=ig.findIndex(y=>igualJ(x,y));if(j>=0)ig.splice(j,1);return j<0};
+ return[...o.filter((x,i)=>po[i]<0||pl.includes(po[i])),...l.filter((x,i)=>pl[i]<0&amp;&amp;so(x))]}
 function juntar3(b,l,o,pref,conf,cam){
  if(igualJ(l,b))return o;if(igualJ(o,b))return l;if(igualJ(l,o))return l;
  if(ehObj(l)&amp;&amp;ehObj(o)&amp;&amp;(b===undefined||ehObj(b))){const B=b||{},r={};
   for(const k of new Set([...Object.keys(o),...Object.keys(l)])){const v=juntar3(B[k],l[k],o[k],pref,conf,cam.concat(k));if(v!==undefined)r[k]=v}return r}
  const comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObj(y)&amp;&amp;typeof y.id==='string'&amp;&amp;y.id);
- if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b))){const B=new Map((b||[]).map(y=>[y.id,y])),Lm=new Map(l.map(y=>[y.id,y])),Om=new Map(o.map(y=>[y.id,y])),r=[];
-  for(const id of [...o.map(y=>y.id),...l.map(y=>y.id).filter(id=>!Om.has(id))]){const v=juntar3(B.get(id),Lm.get(id),Om.get(id),pref,conf,cam.concat(id));if(v!==undefined)r.push(v)}return r}
+ if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b)))return gruposId(b,l,o,y=>String(y.operadorId??y.opId??'')).flatMap(([id,B,L,O])=>{const c=cam.concat(id);if([B,L,O].some(X=>X.length>1))return juntarRep(B,L,O,pref,conf,c);const v=juntar3(B[0],L[0],O[0],pref,conf,c);return v===undefined?[]:[v]});
  if(Array.isArray(l)&amp;&amp;Array.isArray(o)&amp;&amp;Array.isArray(b)&amp;&amp;l.length===o.length&amp;&amp;o.length===b.length)return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam.concat(i)));
  conf.push({cam,l,o});return pref==='l'?l:o
 }
@@ -64530,7 +64539,7 @@ function juntarAbas(){
  /* turno já enviado que muda na junção volta marcado como alterado (a plataforma avisa para conferir) */
  r=JSON.parse(JSON.stringify(r));   /* em cópia: se não gravar, a memória fica como estava */
  const agora=new Date().toISOString();
- for(const t of r){const o=outra.find(x=>x.id===t.id);if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
+ for(const t of r){const I=outra.filter(x=>x.id===t.id),o=I.find(x=>semEnvio(x)===semEnvio(t))||I.find(x=>x.operadorId===t.operadorId)||I[0];if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
  if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
  const copia=JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1);if(window.VAC_LINHA&amp;&amp;VAC_LINHA.caixaLimpa)VAC_LINHA.caixaLimpa();recusado(txt,r,'',true);const D=DESFEITO;for(const q of D){const de=L=>{const t=L.filter(x=>x.id===q.id).pop();return t&amp;&amp;JSON.parse(JSON.stringify(t))};q.troca=[(q.antes||{}).foto].filter(i=>ANTIGA.has(i));q.meu=de(TURNOS);q.base=de(base)}
  if(!LS.set('turnos',r)){if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,false,()=>{},true);return}
@@ -64579,6 +64588,12 @@ const itemDe=(L,i)=>{let p=(L()||[])[i],era=JSON.stringify(p),gem=(L()||[]).filt
 let RECUSOU=false,DESFEITO=[];const ANTIGA=new Map();
 /* a imagem é gravada antes do registro. ANTIGA guarda {ant: a de antes, nova: a que esta aba gravou}: só volta se a do aparelho ainda é a desta aba, para não passar por cima da que outra aba gravou */
 const mesmaImg=async(a,b)=>{if(!a||!b||a.size!==b.size)return false;const[x,y]=(await Promise.all([a.arrayBuffer(),b.arrayBuffer()])).map(v=>new Uint8Array(v));return x.every((v,k)=>v===y[k])};
+/* VISTA = a última foto do quadro que esta aba mostrou ou gravou, por foto */
+const VISTA=new Map(),somaImg=async b=>{let h=2166136261;for(const v of new Uint8Array(await b.arrayBuffer()))h=Math.imul(h^v,16777619);return b.size+'.'+(h>>>0).toString(36)};
+/* a que esta aba gravou é lembrada depois do F5 (sessionStorage): se o registro do turno não coube, a imagem ficou no celular e não é de outra aba */
+const minhaFoto=async(i,b)=>{VISTA.set(i,b);try{sessionStorage.setItem('mt.vista.'+i,await somaImg(b))}catch(e){}},jaViFoto=async(i,b)=>{if(VISTA.has(i))return mesmaImg(b,VISTA.get(i));try{return sessionStorage.getItem('mt.vista.'+i)===await somaImg(b)}catch(e){return false}};
+/* a outra aba com a vez (guardando, ou com a pergunta aberta): esta diz que espera */
+const naVezFoto=(i,f)=>{let t=0,d=null;const g=()=>{clearTimeout(t);if(d)d.remove();d=null};try{if(navigator.locks&amp;&amp;navigator.locks.request){t=setTimeout(()=>{d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent='Espere: a outra aba está guardando ou perguntando sobre a foto deste turno. Responda lá.';document.body.appendChild(d)},700);return navigator.locks.request('linha-mt-foto-'+i,()=>{g();return f()}).finally(g)}}catch(e){g()}return f()};
 const antigaDe=async i=>{const b=await FotoDB.ler(i),f=ANTIGA.get(i);return f&amp;&amp;(!b||await mesmaImg(b,f.nova))?f.ant:b};
 const voltaFoto=async i=>{const f=ANTIGA.get(i);if(!f)return;const b=await FotoDB.ler(i);if(!b||await mesmaImg(b,f.nova))await FotoDB.por(i,f.ant);if(ANTIGA.get(i)===f)ANTIGA.delete(i)};
 const devolve=D=>{for(const q of D)for(const i of [(q.antes||{}).foto])if(ANTIGA.has(i)){voltaFoto(i).catch(()=>toast('Não consegui voltar a foto anterior.'));ANTIGA.delete(i)}};
@@ -65060,9 +65075,12 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  numero($('#gA'),false,v=>T.gel.aplicadoKg=v);
  $$('[data-sg]').forEach(i=>numero(i,false,v=>T.gel.itens[i.dataset.sg]=v));
  $('#obs').oninput=e=>{T.obs=e.target.value;sv()};
- const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id,ant=await antigaDe(id);const fora=()=>{const s=!TURNOS.includes(T);if(s)toast('Este turno não está mais neste celular. Nada foi gravado.');return s||soDono(T)};if(fora())return;await FotoDB.por(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});if(fora()){await voltaFoto(id);return}
+ const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id;const fora=()=>{const s=!TURNOS.includes(T);if(s)toast('Este turno não está mais neste celular. Nada foi gravado.');return s||soDono(T)};if(fora())return;
+  /* QUADRO-DUAS-ABAS: uma aba por vez confere e grava; a foto que esta tela não mostrou só é trocada com a pessoa dizendo que sim */
+  if(!await naVezFoto(id,async()=>{const cur=await FotoDB.ler(id),ant=await antigaDe(id);if(cur&amp;&amp;!await jaViFoto(id,cur)&amp;&amp;!confirm('Este turno já tem outra foto do quadro, guardada em outra aba. Trocar pela nova?\n\nOK: fica a nova.\nCancelar: fica a que está guardada.')){if(fora())return false;/* a imagem pode estar no celular sem o registro do turno: ficar com ela é pôr no turno */let ok=true;if(T.foto)render();else{T.foto=id;ok=rr()}if(ok)toast('Ficou a foto que já estava guardada.');else if(!RECUSOU&amp;&amp;conflitoTurnos)toast('Ficou a foto que já estava guardada. Toque em Juntar para gravar.');return false}
+   if(fora())return false;await FotoDB.por(id,b);await minhaFoto(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});return true}))return;if(fora()){await voltaFoto(id);return}
   T.foto=id;if(rr())toast('Foto do quadro anexada');else if(!RECUSOU&amp;&amp;conflitoTurnos)toast('Foto pronta. Toque em Juntar para gravar.')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
- if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v)v.src=URL.createObjectURL(b)});
+ if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v){v.src=URL.createObjectURL(b);VISTA.set(T.foto,b)}});
  $$('[data-rtb]').forEach(b=>b.onclick=()=>irAoBloco(b.dataset.rtb));
  const ot=$('#otabs');if(ot)ot.onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);ETAPA=b.dataset.et;render();scrollTo(0,0)};
  const eg=$('#etTog');if(eg)eg.onclick=()=>{const invalido=$('#app input:invalid');if(invalido){invalido.reportValidity();return}FLUSH&amp;&amp;FLUSH(true);TUDO_T=!TUDO_T;render();scrollTo(0,0)};
@@ -68238,15 +68256,19 @@ function juntarSemId(b,l,o,pref,conf){
   mesma=(x,y)=>{const[c,C,d,D]=[x.cod,y.cod,x.desc,y.desc].map(v=>String(v??'').trim());return!!C&amp;&amp;c===C||d.startsWith(D)||D.startsWith(d)};   /* outra peça no lugar desta não se mistura com ela */
  if(l.length===b.length&amp;&amp;o.length===b.length&amp;&amp;[[l,pl],[o,po]].every(([X,r])=>X.every((x,i)=>r[i]<0?mesma(x,b[i]):r[i]===i)))return l.map((x,i)=>{const c=[],v=juntar3M(b[i],x,o[i],pref,c);if(!c.length)return v;conf.push(1);return pref==='l'?x:o[i]});
  if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push(1);return pref==='l'?l:o}
- const r=o.filter((x,i)=>po[i]<0||pl.includes(po[i]));l.forEach((x,i)=>{if(pl[i]<0)r.splice(Math.min(i,r.length),0,x)});return r
+ const r=o.filter((x,i)=>po[i]<0||pl.includes(po[i])),/* registro com ID que entrou igual nas duas entra uma vez só; peça não tem ID: duas iguais são duas */ig=o.filter((x,i)=>po[i]<0&amp;&amp;x.id!=null),so=x=>{const j=ig.findIndex(y=>igualM(x,y));if(j>=0)ig.splice(j,1);return j<0};l.forEach((x,i)=>{if(pl[i]<0&amp;&amp;so(x))r.splice(Math.min(i,r.length),0,x)});return r
 }
+/* JUNTAR-ID-REPETIDO: ID repetido em algum dos lados: o registro é do ID e do técnico; repetiu até no técnico, casa pelo conteúdo (juntarSemId). Volta [base, desta aba, da outra] na ordem da outra aba */
+const gruposIdM=(b,l,o)=>{const T=[b||[],l,o],rep=new Set();for(const X of T){const v=new Set();for(const y of X)v.has(y.id)?rep.add(y.id):v.add(y.id)}
+ const G=new Map();[2,1,0].forEach(n=>{for(const y of T[n]){const k=rep.has(y.id)?JSON.stringify([y.id,String(y.tecId??'')]):y.id;if(!G.has(k))G.set(k,[[],[],[]]);G.get(k)[n].push(y)}});return[...G.values()]};
 function juntar3M(b,l,o,pref,conf){
  if(igualM(l,b))return o;if(igualM(o,b))return l;if(igualM(l,o))return l;
  if(ehObjM(l)&amp;&amp;ehObjM(o)&amp;&amp;(b===undefined||ehObjM(b))){const B=b||{},r={};for(const k of new Set([...Object.keys(o),...Object.keys(l)])){const v=juntar3M(B[k],l[k],o[k],pref,conf);if(v!==undefined)r[k]=v}return r}
- const comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObjM(y)&amp;&amp;typeof y.id==='string'&amp;&amp;y.id);
- if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b))){const B=new Map((b||[]).map(y=>[y.id,y])),Lm=new Map(l.map(y=>[y.id,y])),Om=new Map(o.map(y=>[y.id,y])),r=[];
-  for(const id of [...o.map(y=>y.id),...l.map(y=>y.id).filter(id=>!Om.has(id))]){const v=juntar3M(B.get(id),Lm.get(id),Om.get(id),pref,conf);if(v!==undefined)r.push(v)}return r}
+ const temId=y=>typeof y.id==='string'&amp;&amp;!!y.id,comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObjM(y)&amp;&amp;temId(y));
+ if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b)))return gruposIdM(b,l,o).flatMap(([B,L,O])=>{if([B,L,O].some(X=>X.length>1))return juntarSemId(B,L,O,pref,conf);const v=juntar3M(B[0],L[0],O[0],pref,conf);return v===undefined?[]:[v]});
  if([b,l,o].every(X=>Array.isArray(X)&amp;&amp;X.every(y=>ehObjM(y)&amp;&amp;y.id==null)))return juntarSemId(b,l,o,pref,conf);
+ /* JUNTAR-SEM-ID: lista com registro com ID e sem ID: cada parte junta do seu jeito, e os sem ID ficam no fim */
+ if([b||[],l,o].every(X=>Array.isArray(X)&amp;&amp;X.every(ehObjM))&amp;&amp;[...l,...o].some(temId)){const com=X=>(X||[]).filter(temId),sem=X=>(X||[]).filter(y=>!temId(y));return[...juntar3M(com(b),com(l),com(o),pref,conf),...juntar3M(sem(b),sem(l),sem(o),pref,conf)]}
  if(Array.isArray(l)&amp;&amp;Array.isArray(o)&amp;&amp;Array.isArray(b)&amp;&amp;l.length===o.length&amp;&amp;o.length===b.length)return l.map((x,i)=>juntar3M(b[i],x,o[i],pref,conf));
  conf.push(1);return pref==='l'?l:o
 }
@@ -70216,9 +70238,13 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
     SR = por pessoa, checklist e pergunta (null = apagado) e vale por cima do que está no celular. Sai quando a gravação dá certo; enquanto houver algo aqui, o aviso continua.
     25/12/2026: o mesmo conteúdo vai para uma área reserva (IndexedDB linha-turno-sobra), que volta depois de fechar ou recarregar; ver SB */
  const SD={},SR={},semLugar=()=>!!(dono&amp;&amp;SD[RK()]||eu()&amp;&amp;SR[QK()]);
- const RK=()=>'linha.turno.rasc.'+dono,mexeuEd=e=>e.nome!=null||!!e.hora||!!e.avTexto||['fora','extra','incluir','tirar','avulsas'].some(k=>e[k].length),tudo=()=>{const r=SD[RK()]||ler(RK(),null)||{};return{novo:r.novo||null,ed:r.ed||{}}};
- let D={novo:null,ed:{}},dono='';
- function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());SB.solta(RK());SB.mudou();return true}catch(e){SD[RK()]=D;if(!(RK() in SB.b))SB.b[RK()]=cru(RK());delete SB.her[RK()];SB.mudou();return false}}
+ const RK=()=>'linha.turno.rasc.'+dono,mexeuEd=e=>e.nome!=null||!!e.hora||!!e.avTexto||['fora','extra','incluir','tirar','avulsas'].some(k=>e[k].length),tudo=()=>{VI=cru(RK());const r=SD[RK()]||ler(RK(),null)||{};return{novo:r.novo||null,ed:r.ed||{}}};
+ /* CHK-ABA-PARADA (25/12/2026): VI = o texto do celular em que esta aba se baseia, o último que ela leu ou gravou. Diferente do que está lá, outra aba mexeu: junta antes de gravar, mesmo com a memória normal */
+ let D={novo:null,ed:{}},dono='',VI=null,largado=null,saindo=false;
+ const largaNovo=()=>{const n=D.novo;D.novo=null;guarda();if(n)SB.diz({k:RK(),novo:n.id,v:n})},largaEd=id=>{const v=D.ed[id];delete D.ed[id];guarda();SB.diz({k:RK(),ed:id,v})};
+ /* outra aba pode ter mudado, enviado ou descartado antes: junta primeiro. false = não coube, ou o que ficou não é o que estava na tela */
+ function guarda(){const k=RK(),era=D,b=k in SB.b?SB.b[k]:VI;let junto=false;if(cru(k)!==b){SB.b[k]=b;SD[k]=D;SB.junta(k);junto=!igual(limpoD(era),limpoD(D));if(junto)setTimeout(()=>SB.feito(true,0));else{D=era;if(SD[k])SD[k]=D}}
+  const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());SB.solta(RK());SB.mudou();return!junto}catch(e){SD[RK()]=D;if(!(RK() in SB.b))SB.b[RK()]=cru(RK());delete SB.her[RK()];SB.mudou();return false}}
  const temSobra=()=>Object.keys(SD).length+Object.keys(SR).length>0,cru=k=>{try{return localStorage.getItem(k)}catch(e){return null}},limpoD=d=>({novo:d.novo,ed:Object.fromEntries(Object.entries(d.ed).filter(x=>mexeuEd(x[1])))});
  /* o rascunho das respostas com o que não coube por cima */
  const comSobra=(k,M)=>{const G=ler(k,null)||{};for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}return G};
@@ -70226,40 +70252,65 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
     A nova tentativa é sozinha: ao voltar para a tela, quando outra aba mexe na memória e por tempo (5 s dobrando até 1 min), só com algo a guardar e a tela à vista.
     Duas abas: b fica com o que havia quando a sobra nasceu; mudou depois, há coisa mais nova. Resposta: a sobra daquela pergunta é descartada (vence). Montagem: junta campo a campo (funde): o que só esta aba mudou fica; no mesmo campo vale o que está no celular, com aviso. her = o que veio da reserva e ninguém mexeu nesta página: é só cópia, então não regrava a reserva e só vai para o celular depois de conferir que a reserva ainda diz o mesmo (confere) */
  const ROTULO={nome:'nome',turno:'turno',dia:'data',hora:'horário',celulas:'equipamentos',tirar:'perguntas',incluir:'perguntas',ordem:'ordem das perguntas',avulsas:'perguntas avulsas',avTexto:'pergunta avulsa',fora:'pessoas',extra:'pessoas',modo:'divisão',grupos:'divisão'};
- /* B = o que havia, M = desta aba, N = o que está no celular agora. Devolve {novo,ed}, os campos perdidos e se um rascunho inteiro saiu */
- function funde(B,M,N){const per=new Set(),vz=v=>v==null||v===''||Array.isArray(v)&amp;&amp;!v.length?null:v;let saiu=false;
-  const um=(b,m,n)=>{const r={...m,...n};for(const c in m)if(!igual(vz(m[c]),vz(b[c]))&amp;&amp;!igual(vz(m[c]),vz(n[c]))){if(igual(vz(n[c]),vz(b[c])))r[c]=m[c];else if(ROTULO[c])per.add(ROTULO[c])}return r};
-  const par=(b,m,n)=>{b=b||null;m=m||null;n=n||null;if(igual(n,b))return m;if(!m||igual(m,b)||igual(m,n))return n;if(n&amp;&amp;m.id===n.id)return um(b&amp;&amp;b.id===m.id?b:{},m,n);if(b||n)saiu=true;return n};
-  const ed={};for(const i of new Set([...Object.keys(M.ed),...Object.keys(N.ed||{})])){const x=par((B.ed||{})[i],M.ed[i],(N.ed||{})[i]);if(x)ed[i]=x}return{r:{novo:par(B.novo,M.novo,N.novo),ed},per:[...per],saiu}}
+ /* B = o que havia, M = desta aba, N = o que está no celular agora. Devolve {novo,ed}, os campos perdidos, se um rascunho inteiro saiu e o que esta aba tinha nele (fora) */
+ const semNada=v=>v==null||v===''||Array.isArray(v)&amp;&amp;!v.length?null:v;
+ function funde(B,M,N){const per=new Set(),fora=[],vz=semNada;let saiu=false;
+  const um=(b,m,n)=>{const r={...m,...n};for(const c in m)if(!igual(vz(m[c]),vz(b[c]))&amp;&amp;!igual(vz(m[c]),vz(n[c]))){if(igual(vz(n[c]),vz(b[c])))r[c]=m[c];else if(ROTULO[c])per.add(ROTULO[c])}if('passo'in m)r.passo=m.passo/* o passo é o da tela de cada aba */;return r};
+  const par=(b,m,n)=>{b=b||null;m=m||null;n=n||null;if(igual(n,b)||b&amp;&amp;(!m||m.id!==b.id)&amp;&amp;(!n||n.id===b.id)/* esta aba já largou ou trocou aquele rascunho */)return m;if(!m||igual(m,b)||igual(m,n))return n;if(n&amp;&amp;m.id===n.id)return um(b&amp;&amp;b.id===m.id?b:{},m,n);if(b||n){saiu=true;fora.push({b,m})}return n};
+  const ed={};for(const i of new Set([...Object.keys(M.ed),...Object.keys(N.ed||{})])){const x=par((B.ed||{})[i],M.ed[i],(N.ed||{})[i]);if(x)ed[i]=x}return{r:{novo:par(B.novo,M.novo,N.novo),ed},per:[...per],saiu,fora}}
+ const SAIU0='Este rascunho foi enviado ou descartado em outra aba.',NAOG=' O que você mudou aqui não foi guardado.',SAIU=SAIU0+NAOG,canal=typeof BroadcastChannel==='function'?new BroadcastChannel('linha-turno-sobra'):null;
  const SB={b:{},her:{},visto:{},ok:true,tem:false,Ks:new Set(),indo:false,de:false,espera:5e3,t:0,
   abre:()=>new Promise((ok,no)=>{const q=indexedDB.open('linha-turno-sobra',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>no(q.error);q.onsuccess=()=>ok(q.result)}),
   async usa(modo,f){const db=await this.abre();try{return await new Promise((ok,no)=>{const t=db.transaction('s',modo),r=f(t.objectStore('s'));t.oncomplete=()=>ok(r&amp;&amp;r());t.onabort=t.onerror=()=>no(t.error)})}finally{db.close()}},
   monta(){const o={};for(const k in SD)if(!this.her[k])o[k]={b:this.b[k],v:limpoD(SD[k])};for(const k in SR)if(!this.her[k])o[k]={b:this.b[k],v:SR[k]};return o},
-  solta(k){delete SD[k];delete SR[k];delete this.b[k];delete this.her[k]},
+  solta(k){delete SD[k];delete SR[k];delete this.b[k];delete this.her[k];if(dono&amp;&amp;k===RK())VI=cru(k)},
   /* descartada a cópia, a reserva fica com quem escreveu o mais novo */
   larga(k){if(this.her[k])this.Ks.delete(k);this.solta(k);if(dono&amp;&amp;k===RK())D=tudo()},
-  junta(k){let B={};try{B=JSON.parse(this.b[k])||{}}catch(e){}const N=ler(k,null)||{},{r,per,saiu}=funde(B,copia({novo:SD[k].novo||null,ed:SD[k].ed||{}}),N),meu=dono&amp;&amp;k===RK();this.solta(k);if(meu)D=r;if(!igual(limpoD(r),{novo:N.novo||null,ed:N.ed||{}})){SD[k]=r;this.b[k]=cru(k)}
-   if(meu&amp;&amp;(saiu||per.length))aviso(saiu?'Este rascunho foi enviado ou descartado em outra aba. O que você mudou aqui não foi guardado.':'Este rascunho mudou em outra aba. No que as duas mudaram, vale o mais novo: '+per.join(', ')+'.',!saiu)/* o aviso comum continua ao voltar para a lista */},
+  junta(k){let B={};try{B=JSON.parse(this.b[k])||{}}catch(e){}const N=ler(k,null)||{},{r,per,saiu,fora}=funde(B,copia({novo:SD[k].novo||null,ed:SD[k].ed||{}}),N),meu=dono&amp;&amp;k===RK();this.solta(k);if(meu)D=r;if(!igual(limpoD(r),{novo:N.novo||null,ed:N.ed||{}})){SD[k]=r;this.b[k]=cru(k)}
+   if(meu&amp;&amp;saiu)saiuD(fora[0]);if(meu&amp;&amp;(saiu||per.length))aviso(saiu?SAIU:'Este rascunho mudou em outra aba. No que as duas mudaram, vale o mais novo: '+per.join(', ')+'.',!saiu)/* o aviso comum continua ao voltar para a lista */},
   vence(){let foi=false;for(const k of Object.keys(SD))if(!this.her[k]&amp;&amp;cru(k)!==this.b[k]){this.junta(k);foi=true}
-   for(const k of Object.keys(SR)){const G=ler(k,null)||{},M=SR[k],b=this.b[k];for(const i in M){for(const q in M[i])if(!igual((G[i]||{})[q]||null,b[i][q])){delete M[i][q];delete b[i][q];foi=true}if(!Object.keys(M[i]).length)delete M[i]}if(!Object.keys(M).length)this.larga(k)}return foi},
+   for(const k of Object.keys(SR)){const G=ler(k,null)||{},M=SR[k],b=this.b[k];for(const i in M){for(const q in M[i])if(!igual((G[i]||{})[q]||null,b[i][q])){foi=true;if(!(G[i]||{})[q]&amp;&amp;M[i][q]&amp;&amp;!this.her[k]){this.mantem(k,i,q);continue}delete M[i][q];delete b[i][q]}if(!Object.keys(M[i]).length)delete M[i]}if(!Object.keys(M).length)this.larga(k)}return foi},
   async grava(){if(this.indo){this.de=true;return}this.indo=true;let certo=true;do{this.de=false;try{const o=this.monta(),fora=[...this.Ks].filter(k=>!o[k]&amp;&amp;!this.her[k]);await this.usa('readwrite',S=>{for(const k of fora)S.delete(k);for(const k in o)S.put(JSON.stringify(o[k]),k)});for(const k of fora)this.Ks.delete(k);for(const k in o)this.Ks.add(k);certo=true}catch(e){certo=false}}while(this.de);this.indo=false;if(certo!==this.ok){this.ok=certo;this.porta();if(temSobra())repintaSo()}else this.porta()},
   sai:e=>{e.preventDefault();e.returnValue=''},
   porta(){const falta=temSobra()&amp;&amp;(!this.ok||this.indo);if(falta!==!!this.lig){this.lig=falta;(falta?addEventListener:removeEventListener)('beforeunload',this.sai)}},
   mudou(){const tem=temSobra();if(!tem&amp;&amp;!this.tem&amp;&amp;!this.Ks.size)return;if(tem&amp;&amp;!this.tem)this.espera=5e3;this.tem=tem;this.grava();this.porta();if(tem)this.agenda();else{clearTimeout(this.t);this.t=0}},
   agenda(){if(this.t||!temSobra()||document.visibilityState==='hidden')return;this.t=setTimeout(()=>{this.t=0;this.tenta()},this.espera);this.espera=Math.min(this.espera*2,6e4)},
-  tenta(){if(!temSobra()||!el.isConnected)return;const foi=this.vence(),n=this.leva([...Object.keys(SD),...Object.keys(SR)].filter(k=>!this.her[k]));this.feito(foi,n);this.confere()},
+  /* uma aba de cada vez confere e grava (Web Lock); quem gravou segura a vez 150 ms, que é o tempo de as outras verem o que mudou. Aba congelada com a vez não prende as outras: 3 s e segue. Sem Web Locks, um sorteio de até 0,4 s separa as abas */
+  async naVez(f){const pausa=t=>new Promise(r=>setTimeout(r,t)),g=async()=>{if(await f())await pausa(150)};let foi=false;
+   try{if(navigator.locks&amp;&amp;navigator.locks.request){const c=new AbortController(),t=setTimeout(()=>c.abort(),3e3);try{return await navigator.locks.request('linha-turno-sobra',{signal:c.signal},()=>{foi=true;clearTimeout(t);return g()})}finally{clearTimeout(t)}}}catch(e){if(foi)return}
+   await pausa(Math.random()*400);return g()},
+  tenta1(){this.vez=false;if(!temSobra()||!el.isConnected)return 0;const foi=this.vence(),n=this.leva([...Object.keys(SD),...Object.keys(SR)].filter(k=>!this.her[k]));this.feito(foi,n);return n},
+  /* ja = a página está saindo: não dá para esperar a vez */
+  tenta(ja){if(!temSobra()||!el.isConnected)return;if(ja)return void this.tenta1();if(!this.vez){this.vez=true;this.naVez(()=>this.tenta1())}this.confere()},
+  /* rascunho ou resposta que saiu de propósito (enviado, descartado) aqui: a outra aba que ainda o tem como sobra larga também, senão ele volta quando houver espaço */
+  diz(m){try{canal&amp;&amp;canal.postMessage(m)}catch(e){}},
+  /* a outra aba guardou ou descartou a resposta, e a daqui, que não coube, tem o que ela não viu: fica inteira, com aviso. volto: ficou antes de saber o que a outra viu; ouve confere */
+  volto:new Set(),mantem(k,i,q){const b=this.b[k];(b[i]=b[i]||{})[q]=((ler(k,null)||{})[i]||{})[q]||null;this.volto.add(k+'|'+i+'|'+q);if(eu()&amp;&amp;k===QK()&amp;&amp;i===CHK.id&amp;&amp;q===qAqui())aviso(CONT)},
+  /* v = o que a outra aba tinha quando largou */
+  ouve({k,novo,ed,i,q,v}){if(!el.isConnected)return;const d=SD[k],M=SR[k],meu=dono&amp;&amp;k===RK(),dela=this.her[k],semP=x=>({...x,passo:0});
+   if(d&amp;&amp;(novo?(d.novo||{}).id===novo:ed&amp;&amp;d.ed[ed])){const tinha=novo?d.novo:d.ed[ed];if(novo)d.novo=null;else delete d.ed[ed];if(meu)D=d;if(!d.novo&amp;&amp;!Object.keys(limpoD(d).ed).length){this.larga(k);if(meu){if(D.novo&amp;&amp;D.novo.id===novo)D.novo=null;delete D.ed[ed]}}if(meu&amp;&amp;!dela){if(v&amp;&amp;!igual(semP(tinha),semP(v)))saiuD({b:v,m:tinha});aviso(SAIU)}}
+   else if(M&amp;&amp;i&amp;&amp;(M[i]||{})[q]){if(v&amp;&amp;!igual(M[i][q],v)){this.mantem(k,i,q);return this.feito(true,0)}const b=this.b[k];delete M[i][q];if(b[i])delete b[i][q];if(!Object.keys(M[i]).length)delete M[i];if(!Object.keys(M).length)this.larga(k)}
+   else if(i&amp;&amp;v&amp;&amp;this.volto.has(k+'|'+i+'|'+q)&amp;&amp;igual(((ler(k,null)||{})[i]||{})[q]||null,v))try{localStorage.setItem(k,JSON.stringify(comSobra(k,{[i]:{[q]:null}})));if(eu()&amp;&amp;k===QK())viuR()}catch(e){}
+   else return;this.volto.delete(k+'|'+i+'|'+q);this.feito(true,0)},
+  /* com a memória normal: a outra aba enviou ou descartou o rascunho desta. Sai antes de a pessoa digitar */
+  viu(k){const rk=RK();if(!dono||k!=null&amp;&amp;k!==rk||rk in this.b||enviando||!el.isConnected||cru(rk)===VI)return;let B={};try{B=JSON.parse(VI)||{}}catch(e){}const N=ler(rk,null)||{},[r,x]=rotaAtual().split('/'),novo=!!(B.novo&amp;&amp;D.novo&amp;&amp;(N.novo||{}).id!==B.novo.id),ed=Object.keys(B.ed||{}).filter(i=>!(N.ed||{})[i]);if(!novo&amp;&amp;!ed.length)return;
+   this.b[rk]=VI;SD[rk]=D;this.junta(rk);if(novo&amp;&amp;r==='montar'||ed.includes(x)&amp;&amp;r==='editar'){fecha();if(!largado){aviso(SAIU0);saiuD(null)}}this.feito(true,0)},
   leva(K){let n=0;for(const k of K)try{localStorage.setItem(k,JSON.stringify(SD[k]?limpoD(SD[k]):comSobra(k,SR[k])));this.solta(k);n++}catch(e){}return n},
   feito(foi,n){if(!foi&amp;&amp;!n){if(!this.ok)this.grava();return this.agenda()}this.mudou();/* sem rascunho não há campo a esperar: a tela sai mesmo com o cursor nele */if(foi&amp;&amp;!D.novo&amp;&amp;/^montar/.test(rotaAtual()))repinta();else if(foi||!semLugar())repintaSo()},
   /* a outra aba pode ter escrito de novo, ou enviado, sem o celular mudar: quem sabe é a reserva */
-  async confere(){const K=Object.keys(this.her);if(!K.length||this.vendo)return;this.vendo=true;let L;try{L=await this.usa('readonly',S=>{const r=K.map(k=>S.get(k));return()=>r.map(x=>x.result)})}catch(e){return}finally{this.vendo=false}if(!el.isConnected)return;
+  confere(){if(!Object.keys(this.her).length||this.vendo)return;this.vendo=true;this.naVez(()=>this.confere1())},
+  async confere1(){const K=Object.keys(this.her);let L;try{L=await this.usa('readonly',S=>{const r=K.map(k=>S.get(k));return()=>r.map(x=>x.result)})}catch(e){return}finally{this.vendo=false}if(!el.isConnected)return;
    let foi=this.vence();const vai=[];K.forEach((k,i)=>{const s=L[i],v=this.visto[k];delete this.visto[k];if(!this.her[k])return;if(this.her[k]!==s){foi=true;this.larga(k);if(s)this.adota(k,s);if(!this.her[k])return}if(!SD[k]||cru(k)===this.b[k])return vai.push(k);
     /* o celular mudou e a reserva não: se quem mudou foi a dona da sobra, ela apaga a reserva em seguida. Continua lá depois de 1 s: a dona fechou, e o texto dela é juntado */
-    if(!v||v.s!==s){this.visto[k]={s,t:Date.now()};setTimeout(()=>this.confere(),1e3)}else if(Date.now()-v.t<900)this.visto[k]=v;else{this.junta(k);foi=true}});this.feito(foi,this.leva(vai))},
+    if(!v||v.s!==s){this.visto[k]={s,t:Date.now()};setTimeout(()=>this.confere(),1e3)}else if(Date.now()-v.t<900)this.visto[k]=v;else{this.junta(k);foi=true}});const n=this.leva(vai);this.feito(foi,n);return n},
   adota(k,s){this.Ks.add(k);let x;try{x=JSON.parse(s)}catch(e){return}if(k.startsWith('linha.turno.rasc.')){if(!SD[k]){SD[k]={novo:x.v.novo||null,ed:x.v.ed||{}};this.b[k]=x.b;this.her[k]=s;if(dono&amp;&amp;k===RK())D=SD[k]}return}
    const G=ler(k,null)||{},so=!SR[k];for(const i in x.v)for(const q in x.v[i]){const b=(x.b[i]||{})[q]||null;if(!igual((G[i]||{})[q]||null,b))continue;const m=(SR[k]=SR[k]||{})[i]=(SR[k]||{})[i]||{};if(!(q in m)){m[q]=x.v[i][q];const B=this.b[k]=this.b[k]||{};(B[i]=B[i]||{})[q]=b}}if(so&amp;&amp;SR[k])this.her[k]=s},
   /* ao abrir: devolve a reserva que ainda vale. O que a pessoa já mexeu nesta página fica por cima */
-  async volta(){let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;for(const[k,s]of L)this.adota(k,s);
+  async volta(){if(canal)canal.onmessage=e=>this.ouve(e.data||{});let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;for(const[k,s]of L)this.adota(k,s);
    this.tem=temSobra();if(this.tem)this.tenta();this.mudou();if(ultima!==null)repintaSo()}};
+ /* o rascunho saiu por outra aba: a tela é refeita já, e o que a pessoa tinha acabado de mudar aqui fica à vista. Enquanto isso (saindo), o campo que some não grava nada */
+ const saiuD=x=>{largado=x;saindo=true;setTimeout(()=>{try{repinta();if(!x)return;const{b,m}=x,de=b||{},mud=Object.keys(ROTULO).filter(c=>!igual(semNada(m[c]),semNada(de[c]))),novo='celulas'in m,av=(m.avulsas||[]).filter(a=>!(de.avulsas||[]).some(y=>y.id===a.id)),L=[...(mud.includes('nome')?[['Nome',m.nome||'']]:[]),...(mud.includes('avTexto')?[['Pergunta avulsa',m.avTexto]]:[]),...av.map(a=>['Pergunta incluída',a.texto])],out=[...new Set(mud.filter(c=>!['nome','avTexto','avulsas'].includes(c)).map(c=>ROTULO[c]))];
+   if(mud.length)folha('Rascunho enviado ou descartado',`<p class="tx">Isso foi feito em outra aba. O que você acabou de mudar aqui não foi guardado.</p>${L.length?kv(L):''}${out.length?`<p class="tx">Mudou também: ${esc(out.join(', '))}.</p>`:''}`+(novo?bt('outroDaqui','Começar outro com isto',{c:'bt pri'}):''))}finally{saindo=false}})};
  const textoSobra=()=>SB.ok?'A memória deste celular está cheia. O rascunho está numa área reserva deste celular. Libere espaço.':'O rascunho não coube neste celular. Não feche esta página: ele se perde. Libere espaço.';
  const zero=x=>({id:cod('chk'),criadoEm:new Date().toISOString(),celulas:[],tirar:[],ordem:[],avulsas:[],nome:null,turno:String(turnoAgora(cfgT()).t??''),dia:'',hora:'',fora:[],extra:[],modo:'livre',grupos:null,modelo:null,envio:null,avTexto:'',avTipo:'oknok',...x});
  const avulsas=L=>(L||[]).map(a=>({id:cod('av',6),texto:a.texto,tipo:a.tipo}));
@@ -70299,14 +70350,16 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
   if(c.value.trim()!==nc.value.trim()&amp;&amp;!c.validity.badInput)c.value=nc.value;return true}
  /* a pergunta que acabou de sair ou voltar não puxa a tela com ela: a lista fica onde está */
  let saiu='';
- function pinta(tit,sub,corpo,pe=''){const c=document.activeElement,txt=deTexto(c),cy=txt&amp;&amp;c.getBoundingClientRect().top;const r=rotaAtual(),nova=ultima!==r,f=nova?'':chaveFoco(document.activeElement),y=scrollY,trava=enviando||ocupado,vis=x=>{const q=x.getBoundingClientRect();return q.bottom>140&amp;&amp;q.top<innerHeight-100},Q=nova?[]:[...el.querySelectorAll('[data-q]')],an=Q.find(x=>x.contains(document.activeElement)&amp;&amp;x.dataset.q!==saiu&amp;&amp;vis(x))||Q.find(x=>x.dataset.q!==saiu&amp;&amp;vis(x)),at=an&amp;&amp;an.getBoundingClientRect().top;
+ /* CHK-FOCO-TIRAR: o botão da pergunta some ao Tirar ou Incluir: o foco vai para o mesmo botão da seguinte, da anterior ou, sem outra, para o da própria pergunta no lugar novo */
+ const vizinhos=c=>{const q=c&amp;&amp;c.dataset&amp;&amp;c.dataset.a&amp;&amp;el.contains(c)&amp;&amp;c.closest('[data-q]');if(!q)return[];const L=[...el.querySelectorAll('[data-q] [data-a="'+c.dataset.a+'"]')],i=L.indexOf(c);return[...L.slice(i+1),...L.slice(0,i).reverse()].map(chaveFoco).concat('[data-q="'+CSS.escape(q.dataset.q)+'"] .tn-t:not(.al)')};
+ function pinta(tit,sub,corpo,pe=''){const c=document.activeElement,txt=deTexto(c),cy=txt&amp;&amp;c.getBoundingClientRect().top;const r=rotaAtual(),nova=ultima!==r,f=nova?'':chaveFoco(document.activeElement),VZ=f?vizinhos(c):[],y=scrollY,trava=enviando||ocupado,vis=x=>{const q=x.getBoundingClientRect();return q.bottom>140&amp;&amp;q.top<innerHeight-100},Q=nova?[]:[...el.querySelectorAll('[data-q]')],an=Q.find(x=>x.contains(document.activeElement)&amp;&amp;x.dataset.q!==saiu&amp;&amp;vis(x))||Q.find(x=>x.dataset.q!==saiu&amp;&amp;vis(x)),at=an&amp;&amp;an.getBoundingClientRect().top;
   const html=`<header class="cab"><h1 tabindex="-1">${esc(tit)}</h1><p>${sub}</p></header><div class="tn-c"${trava?' inert':''}>${semLugar()?'<div class="tn-av er" role="alert">'+textoSobra()+'</div>':''}${corpo}</div>`
    +(pe||msg?`<footer class="tn-pe"${trava?' inert':''}>${msg?`<div class="tn-av${msg.erro?' er':''}" id="tnMsg" role="${msg.erro?'alert':'status'}">${esc(msg.t)}</div>`:''}${pe}</footer>`:'');
   let cur=null;if(txt&amp;&amp;!nova)try{cur=[c.selectionStart,c.selectionEnd,c.selectionDirection,c.scrollTop]}catch(e){}
   const fica=txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;emVolta(c,html);if(sozinha&amp;&amp;txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;!fica){deve=true;return vivo()}el.className='tn';if(!fica)el.innerHTML=html;
   if(nova){if(ultima!==null){scrollTo(0,pos[r]||0);delete pos[r];el.querySelector('h1').focus({preventScroll:true})}ultima=r}
   else if(fica){scrollTo(0,y);scrollBy(0,c.getBoundingClientRect().top-cy)}
-  else{scrollTo(0,y);const b=an&amp;&amp;el.querySelector('[data-q="'+CSS.escape(an.dataset.q)+'"]');if(b)scrollBy(0,b.getBoundingClientRect().top-at);if(f){const a=el.querySelector(f)||el.querySelector('h1');a.focus({preventScroll:true});if(cur&amp;&amp;cur[0]!=null&amp;&amp;deTexto(a))try{a.setSelectionRange(cur[0],cur[1],cur[2]);a.scrollTop=cur[3]}catch(e){}}}
+  else{scrollTo(0,y);const b=an&amp;&amp;el.querySelector('[data-q="'+CSS.escape(an.dataset.q)+'"]');if(b)scrollBy(0,b.getBoundingClientRect().top-at);if(f){const a=[f,...VZ].reduce((a,k)=>a||el.querySelector(k),null)||el.querySelector('h1');a.focus({preventScroll:true});if(cur&amp;&amp;cur[0]!=null&amp;&amp;deTexto(a))try{a.setSelectionRange(cur[0],cur[1],cur[2]);a.scrollTop=cur[3]}catch(e){}}}
   const pf=el.querySelector('.tn-pe');document.documentElement.style.scrollPaddingBottom=(pf?pf.offsetHeight+12:24)+'px';poeFotos(el)}
  const bt=(a,t,o={})=>`<button type="button" class="${o.c||'bt'}" data-a="${a}"${Object.entries(o.d||{}).map(([k,v])=>` data-${k}="${esc(v)}"`).join('')}${o.id?` id="${o.id}"`:''}${o.l?` aria-label="${esc(o.l)}"`:''}${o.p!=null?` aria-pressed="${!!o.p}"`:''}${o.x!=null?` aria-expanded="${!!o.x}"`:''}${o.off?' disabled':''}>${t}</button>`;
  const seg=(a,L,v,rot)=>`<div class="seg" role="group" aria-label="${esc(rot)}">${L.map(([k,t])=>bt(a,esc(t),{c:k===v?'on':'',d:{k},p:k===v})).join('')}</div>`;
@@ -70419,10 +70472,10 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  async function manda(){if(enviando)return;const d=D.novo;if(!d)return;const v=vista(d,cat()),doc=conf,agora=monta(d,v),e=eu();if(!doc||!e||(d.porId&amp;&amp;e.id!==d.porId&amp;&amp;autorOk!==e.id)||acabou(d))return pedeEnvio();if(!igual(doc,agora))return pedeEnvio(mudouDoc(doc,agora));conf=null;const erro=confere(d,v,doc);if(erro){aviso(erro,true);return repinta()}enviando=true;aviso();repinta();let fim=null;
   try{if(d.envio&amp;&amp;!igual(d.envio.doc,doc)){let ja=null;const id=d.envio.doc.id;try{await T.abrir(id);const s=await T.sincronizar(id);if(!s.ok)throw Object.assign(new Error(s.motivo||''),{erro:s.erro});ja=await T.abrir(id)}catch(e){if(e.erro!=='ausente'){aviso('Preciso conferir o último envio antes de mandar o que mudou. '+e.message+' O rascunho está guardado.',true);return}}
     if(ja){fim=()=>jaChegou(ja,doc);return}d.envio=null}
-   const incerto=!!d.envio;d.envio={doc,em:new Date().toISOString()};if(!guarda()){d.envio=incerto?d.envio:null;return}
+   const incerto=!!d.envio;d.envio={doc,em:new Date().toISOString()};if(!guarda()){const n=D.novo,e=incerto?d.envio:null;if(n&amp;&amp;n!==d&amp;&amp;igual(n.envio,d.envio))n.envio=e;d.envio=e;if(!msg&amp;&amp;!semLugar())aviso('Este rascunho mudou em outra aba. Confira e envie de novo.',true);return}
    const fora=navigator.onLine===false,r=await T.enviarDoc(doc);
    if(r.ok&amp;&amp;r.status==='cancelado'){fim=()=>jaChegou({...doc,status:'cancelado'},doc);return}
-   if(r.ok){const nome=r.repetido?await T.abrir(doc.id).then(x=>x.nome,()=>doc.nome):doc.nome;D.novo=null;guarda();fim=()=>{aviso('Enviado ao '+nomeT(doc.turno)+': '+nome+'.');abaL='env';LST.L=null;sair()};return}
+   if(r.ok){const nome=r.repetido?await T.abrir(doc.id).then(x=>x.nome,()=>doc.nome):doc.nome;largaNovo();fim=()=>{aviso('Enviado ao '+nomeT(doc.turno)+': '+nome+'.');abaL='env';LST.L=null;sair()};return}
    if(r.erro==='conflito'){fim=()=>jaChegou({...doc,status:'aberto'},doc);return}
    if(!SEM_RESPOSTA.includes(r.erro)&amp;&amp;!incerto)d.envio=null;
    if(r.erro==='ja-existe'){d.envio=null;fim=()=>folha('Já existe um checklist',`<p class="tx">${esc(nomeT(doc.turno))} de ${dm(doc.dia)} já tem um checklist. Nada foi enviado e o rascunho está guardado.</p>`+bt('abrir','Abrir o existente',{c:'bt pri',d:{id:r.id}}));return}
@@ -70500,8 +70553,15 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho da resposta, da resolução e do fechamento: linha.turno.resp.<ID da pessoa> = {<checklist>:{<pergunta>:…}} ---- */
  const QK=()=>'linha.turno.resp.'+eu().id,rascs=()=>{const c={...(ler(QK(),null)||{})[CHK.id],...copia((SR[QK()]||{})[CHK.id]||{})};for(const k in c)if(!c[k])delete c[k];return c},rasc=k=>rascs()[k]||null;
- function poeRasc(k,x){SB.vence();const Q=QK(),i=CHK.id,M=copia(SR[Q]||{});(M[i]=M[i]||{})[k]=x||null;try{localStorage.setItem(Q,JSON.stringify(comSobra(Q,M)));SB.solta(Q)}catch(e){SR[Q]=M;const B=SB.b[Q]=SB.b[Q]||{};(B[i]=B[i]||{})[k]=((ler(Q,null)||{})[i]||{})[k]||null;delete SB.her[Q]}SB.mudou()}
- const mudaR=(k,f)=>{const x=rasc(k)||{};f(x);poeRasc(k,x)},jogaFotos=L=>{for(const i of L||[])banco('readwrite',S=>S.delete(i)).catch(()=>{})};
+ /* MR = a resposta que esta tela mostrou por último. Sumiu do celular sem ser por aqui: outra aba guardou ou descartou, e ela não volta */
+ const MR={},mk=k=>QK()+'|'+CHK.id+'|'+k,visto=k=>{const x=rasc(k);if(x)MR[mk(k)]=x;else delete MR[mk(k)];return x};
+ /* uma regra só: a outra aba viu tudo o que está aqui, a resposta sai; esta aba escreveu algo que a outra não viu, a resposta fica inteira (OK ou NOK, texto, valor e fotos), com aviso */
+ const CONT='Isto já foi enviado ou descartado em outra aba. O que você escreveu aqui continua: salve de novo ou descarte.',qAqui=()=>{const[r,x,s]=rotaAtual().split('/');return r!=='chk'||x!==CHK.id?'':s==='item'?itemK():s==='resolver'?'r|'+itemK():s==='concluir'?'_fim':''};
+ function saiuR(k,era,f){const y=copia(era);delete y.foi;const de=copia(y);if(f)f(y);const fica=!igual(y,de);if(fica)poeRasc(k,y);else{delete MR[mk(k)];saindo=true}
+  setTimeout(()=>{try{if(fica){aviso(CONT);return repintaSo()}fecha();aviso('O que estava aqui foi enviado ou descartado em outra aba.');repinta()}finally{saindo=false}})}
+ function viuR(q){if(!eu()||q!=null&amp;&amp;q!==QK()||ocupado||!el.isConnected)return;const k=qAqui();if(k&amp;&amp;MR[mk(k)]&amp;&amp;!rasc(k))saiuR(k,MR[mk(k)])}
+ function poeRasc(k,x){const v=x?null:rasc(k);if(x)MR[mk(k)]=copia(x);else delete MR[mk(k)];SB.vence();const Q=QK(),i=CHK.id,M=copia(SR[Q]||{});(M[i]=M[i]||{})[k]=x||null;try{localStorage.setItem(Q,JSON.stringify(comSobra(Q,M)));SB.solta(Q)}catch(e){SR[Q]=M;const B=SB.b[Q]=SB.b[Q]||{};(B[i]=B[i]||{})[k]=((ler(Q,null)||{})[i]||{})[k]||null;delete SB.her[Q]}SB.mudou();if(!x)SB.diz({k:Q,i,q:k,v})}
+ const mudaR=(k,f)=>{SB.vence();const x=rasc(k),era=MR[mk(k)];if(!x&amp;&amp;era)return saiuR(k,era,f);const y=x||{};f(y);poeRasc(k,y)},jogaFotos=L=>{for(const i of L||[])banco('readwrite',S=>S.delete(i)).catch(()=>{})};
  function comecaR(p,v){const x=rasc(p.id),m=minha(R.vigentes(CHK.doc)[p.id]),mesmo=m&amp;&amp;m.v===v;poeRasc(p.id,x?{...x,v}:{v,obs:mesmo?m.obs:'',valor:m?m.valor:'',peca:m&amp;&amp;m.peca||'',tempo:m&amp;&amp;m.tempo||'',semFoto:mesmo?m.semFoto:'',foto:mesmo?m.foto:[],novas:[],viu:CHK.doc.rev})}
  const rotaQ=(s,k)=>'#chk/'+CHK.id+'/'+s+(k?'/'+encodeURIComponent(k):''),itemK=()=>{const k=rotaAtual().split('/')[3]||'';try{return decodeURIComponent(k)}catch(e){return k}};
  /* da subtela para o resumo do checklist, sem deixar as telas do meio no caminho do Voltar */
@@ -70563,7 +70623,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const voto=(p,v,off,a='resp')=>`<div class="tn-v" role="group" aria-label="Resposta: ${esc(p.t)}">${['ok','nok','na'].map(k=>bt(a,ROT[k],{c:'v-'+k,d:{id:p.id,k},p:v===k,off})).join('')}</div>`;
 
  /* tela 12: NOK, valor, foto e correção de NOK */
- function telaItem(d,k){const p=perg(d,k),x=rasc(k);if(!p||!x)return pinta('Pergunta',esc(d.nome),vazio('Nada para preencher aqui','Volte para a lista.'));
+ function telaItem(d,k){const p=perg(d,k),x=visto(k);if(!p||!x)return pinta('Pergunta',esc(d.nome),vazio('Nada para preencher aqui','Volte para a lista.'));
   const m=minha(R.vigentes(d)[k]),nok=x.v==='nok',F0=[...(x.foto||[]),...(x.novas||[])],pedeO=nok?'O que encontrou? (obrigatório)':(m&amp;&amp;m.v==='nok')||x.obsPede?'O que mudou? (obrigatório)':'Observação',obrig=x.v==='ok'&amp;&amp;p.tipo!=='qua'?' (obrigatório)':'';
   const campoT=(id,m,rot,v,o='')=>`<label class="fd" for="${id}">${rot}<input class="in" id="${id}" data-m="${m}" maxlength="300" autocomplete="off" ${o}value="${esc(v)}"></label>`;
   pinta(nok?'Registrar NOK':p.tipo==='cl'?'Center Line':'Responder',esc(p.tipo==='cl'?p.cod:p.rot+' · '+p.cod),vivoH()+`<div class="tn-cx"><h3>${esc(p.t)}</h3>${p.crit&amp;&amp;p.tipo!=='cl'?`<p>${esc(p.crit)}</p>`:''}${p.como?`<p>${esc(p.como)}</p>`:''}${voto(p,x.v,false,'vItem')}${avisoAutor(d,k)}</div>`
@@ -70581,10 +70641,10 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  async function guardaEv(ev){if(ocupado)return false;ocupado=true;try{await T.evento(CHK.id,ev);await leLocal(CHK.id).catch(()=>{});ocupado=false;return true}catch(e){await leLocal(CHK.id).catch(()=>{});ocupado=false;recusaR(e);return false}}
  /* guardou: volta à tela anterior com o aviso. Se a pessoa já saiu durante a gravação, só avisa onde ela está */
  const voltaCom=(de,f)=>{if(rotaAtual()===de){depoisDaRota=()=>{voltou=agoraT();voltouA=rotaAtual();f()};history.back()}else{f();if(!topo())repinta()}};
- async function salvaR(k){const d=CHK.doc,x=rasc(k),p=perg(d,k);if(!x||!p||ocupado)return;const novas=x.v==='na'?[]:x.novas||[],foto=x.v==='na'?[]:[...(x.foto||[]),...novas],ev={acao:'responder',item:k,v:x.v,obs:x.obs.trim(),foto};if(comValor(p)&amp;&amp;x.v!=='na')ev.valor=x.valor.trim();if(p.tipo==='qua'&amp;&amp;x.v!=='na')Object.assign(ev,{peca:x.peca.trim(),tempo:x.tempo.trim()});if(x.v==='nok'&amp;&amp;!foto.length)ev.semFoto=x.semFoto.trim();
+ async function salvaR(k){const d=CHK.doc,x=rasc(k),p=perg(d,k);if(!x)viuR();if(!x||!p||ocupado)return;const novas=x.v==='na'?[]:x.novas||[],foto=x.v==='na'?[]:[...(x.foto||[]),...novas],ev={acao:'responder',item:k,v:x.v,obs:x.obs.trim(),foto};if(comValor(p)&amp;&amp;x.v!=='na')ev.valor=x.valor.trim();if(p.tipo==='qua'&amp;&amp;x.v!=='na')Object.assign(ev,{peca:x.peca.trim(),tempo:x.tempo.trim()});if(x.v==='nok'&amp;&amp;!foto.length)ev.semFoto=x.semFoto.trim();
   if(x.obsPede&amp;&amp;!ev.obs)return recusaR({erro:'obs'});const agora=new Date().toISOString(),t=R.aplicar(d,{...ev,id:cod('ev'),porId:eu().id,em:agora,seq:2**50},{agora,gente:gente()}).resultado;if(!t.ok)return recusaR({...t,motivo:t.motivo||'O checklist não aceita esta resposta ('+t.erro+').'});
   const m=minha(R.vigentes(d)[k]),nada=m&amp;&amp;!x.sub&amp;&amp;m.v===ev.v&amp;&amp;igual(m.foto,foto)&amp;&amp;['obs','valor','peca','tempo','semFoto'].every(c=>(m[c]||'')===(ev[c]||'')),de=rotaAtual(),feito=()=>{poeRasc(k,null);jogaFotos(x.novas);voltaCom(de,()=>aviso(t.atrasada?'Guardada como resposta que chegou depois.':nada?'Nada mudou.':'Resposta guardada.'))};if(nada)return feito();
-  ocupado=true;desenha();try{for(const f of novas){const b=await banco('readonly',S=>S.get(f));if(!b){mudaR(k,y=>{y.novas=y.novas.filter(i=>i!==f)});throw new Error('A foto se perdeu. Tire de novo.')}await T.foto(CHK.id,f,b)}}catch(e){ocupado=false;return recusaR({motivo:e.message})}
+  ocupado=true;desenha();try{for(const f of novas){const b=await banco('readonly',S=>S.get(f));if(!b&amp;&amp;await T.verFoto(CHK.id,f).catch(()=>null))continue;/* a outra aba já guardou esta foto */if(!b){mudaR(k,y=>{y.novas=y.novas.filter(i=>i!==f)});throw new Error('A foto se perdeu. Tire de novo.')}await T.foto(CHK.id,f,b)}}catch(e){ocupado=false;return recusaR({motivo:e.message})}
   ocupado=false;if(await guardaEv(x.sub?{...ev,substitui:x.sub}:ev))feito()}
  /* um toque: OK e N/A de pergunta simples. O resto abre a tela da pergunta. Toque repetido na mesma resposta não gera outra */
  const indo=new Set();
@@ -70593,7 +70653,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* tela 13: respostas diferentes */
  function telaResolver(d,k){const p=perg(d,k),v=R.vigentes(d)[k],z=v&amp;&amp;v.resolucao;if(!p||!v||v.sit!=='divergente'||fechou(d))return pinta('Respostas diferentes',esc(d.nome),vivoH()+(z?vazio('Já foi resolvida',esc('Como '+ROT[z.v]+', por '+quem(z.porId)+' às '+horaR(z)+'.')):vazio('Nada para resolver','Volte para a lista.')));
-  if(!CHK.vis||CHK.vis.k!==k)CHK.vis={k,vistos:[...v.vistos]};CHK.mostra={vistos:{[k]:[...v.vistos]}};const N=v.vistos.filter(i=>!CHK.vis.vistos.includes(i)),nv=r=>N.includes(r.id),x=rasc('r|'+k)||{obs:'',valor:''},b=(t,s,c)=>bt('resolve',t,{c,d:{id:k,k:s},off:!!N.length});if(!N.length)CHK.vis.vistos=[...v.vistos];
+  if(!CHK.vis||CHK.vis.k!==k)CHK.vis={k,vistos:[...v.vistos]};CHK.mostra={vistos:{[k]:[...v.vistos]}};const N=v.vistos.filter(i=>!CHK.vis.vistos.includes(i)),nv=r=>N.includes(r.id),x=visto('r|'+k)||{obs:'',valor:''},b=(t,s,c)=>bt('resolve',t,{c,d:{id:k,k:s},off:!!N.length});if(!N.length)CHK.vis.vistos=[...v.vistos];
   pinta('Respostas diferentes',esc(p.rot+' · '+p.cod),vivoH()+`<div class="tn-cx"><h3>${esc(p.t)}</h3>${p.crit?`<p>${esc(p.crit)}</p>`:''}<p>${v.temNok?'Até alguém resolver, vale o NOK.':'Alguém precisa dizer qual vale.'}</p>${p.tipo==='qua'||p.q.gmp?'<p data-autor><b>Quem resolve passa a ser autor, e outra pessoa precisa conferir este item.</b></p>':''}</div>`+v.respostas.map(r=>`<div class="tn-cx" data-voz="${esc(r.porId)}"${nv(r)?' data-novo':''}>${nv(r)?'<div class="tn-l"><span class="tn-s lj">Resposta nova</span></div>':''}${linhaR(r,p)}${nv(r)?viuB(k,quem(r.porId),r.id):''}</div>`).join('')+(z?`<div class="tn-cx"${nv(z)?' data-novo':''}>${linhasQ(d,p,{...v,respostas:[]})}${nv(z)?viuB(k,'resolução',z.id):''}</div>`:'')
    +`<div class="tn-cx">${comValor(p)?`<label class="fd" for="tnVal">${p.tipo==='texto'?'Resposta que vale':'Valor que vale'}<input class="in" id="tnVal" data-m="zValor" ${p.tipo==='texto'?'':'inputmode="decimal" '}maxlength="300" autocomplete="off" value="${esc(x.valor)}"></label>${p.tipo==='texto'?'':lidoH(x.valor)}${p.tipo==='cl'?`<p id="tnFx" role="status">${foraH(p,x.valor)}</p>`:''}`:''}<label class="fd" for="tnObs">O que foi visto ou feito${v.temNok?' (obrigatório para OK e N/A)':''}<textarea class="in" id="tnObs" data-m="zObs" rows="3" maxlength="300">${esc(x.obs)}&lt;/textarea></label></div><p class="rod">As respostas ficam no histórico.</p>`,
    `${N.length?`<p id="tnPorque">${TX_NOVO(N.length)}</p>`:''}${ocupado?'<p>Guardando…</p>':''}<div>${b('Ficou OK','ok')}${b('N/A','na')}${b(v.temNok?'Continua NOK':'É NOK','nok','bt tn-rn')}</div>`)}
@@ -70608,7 +70668,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* NOK com respostas diferentes já conta em NOK; as outras diferenças são uma parcela própria. A soma é o número de perguntas */
  const totaisT=t=>[t.ok+' OK',t.nok+' NOK'+(t.abertas>t.divergente?` (${t.abertas-t.divergente} a resolver)`:''),t.na+' N/A',t.valor?pl(t.valor,'valor','valores'):'',t.falta?t.falta+' sem resposta':'',t.divergente?t.divergente+' com respostas diferentes':''].filter(Boolean).join(' · ');
  function telaFim(d){if(fechou(d))return pinta('Concluir checklist',esc(d.nome),faixas(d)+`<div class="tn-av" id="tnFechou">${esc(estado(d))}</div>`,`<div>${bt('irResultado','Ver o resultado',{c:'bt pri'})}</div>`);
-  const x=lerFim(),S=R.situacao(d),Vg=R.vigentes(d),g=andou(d),C=R.podeConferir(d,eu().id),p=possoFim(d,x),posso=new Set(C.pessoas.flatMap(q=>q.itens)),naoPosso=C.pendentes.filter(i=>!posso.has(i)),J=new Map(),espera=d.status==='aguardando-conferencia'&amp;&amp;C.pendentes.length>0,porq=porqueFim(d,p),t=S.totais;
+  visto('_fim');const x=lerFim(),S=R.situacao(d),Vg=R.vigentes(d),g=andou(d),C=R.podeConferir(d,eu().id),p=possoFim(d,x),posso=new Set(C.pessoas.flatMap(q=>q.itens)),naoPosso=C.pendentes.filter(i=>!posso.has(i)),J=new Map(),espera=d.status==='aguardando-conferencia'&amp;&amp;C.pendentes.length>0,porq=porqueFim(d,p),t=S.totais;
   for(const[i,c]of Object.entries(S.conferidas)){const de=Vg[i].respostas[0].porId,k=de+'|'+c.porId,y=J.get(k)||{de,por:c.porId,n:0};y.n++;y.em=c;J.set(k,y)}
   pinta('Concluir checklist',esc(d.nome),faixas(d)+`<div class="tn-cx"><b>${g[0]} de ${g[1]} respondidas</b>${barra(g,g[0]===g[1]?';background:#197A4A':'')}<p id="tnTotais">${esc(totaisT(t))}</p></div>`
    +(p.divergentes.length?'<h2>Respostas diferentes</h2>'+p.divergentes.map(i=>`<div class="tn-cx"><b>${esc(nQ(d,i))}</b>${bt('irResolver','Resolver',{d:{id:i},l:'Resolver '+nQ(d,i)})}</div>`).join(''):'')
@@ -70666,7 +70726,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  async function mandaEv(id,ev){let k;try{k=await T.evento(id,ev)}catch(e){return{ok:false,erro:e.erro,motivo:e.message,...(e.resultado||{})}}const s=await T.sincronizar(id),f=(await T.fila(id)).find(x=>x.id===k);if(!f)return{ok:true};
   if(f.est==='recusado'){await T.descartar(k);return{ok:false,motivo:f.motivo,...(f.resultado||{}),erro:f.erro}}return{ok:true,pendente:true,motivo:f.motivo||s.motivo}}
  async function salvaEv(id,ev,feito,partes){if(ocupado)return;ocupado=true;aviso();repinta();let r;try{r=await mandaEv(id,ev)}catch(e){r={ok:false,motivo:'Não foi possível guardar a mudança.'}}ocupado=false;clearTimeout(CHK.t);
-  if(r.ok){delete D.ed[id];guarda();if(partes&amp;&amp;partes.length){try{for(const p of partes)await T.evento(id,{acao:'grupo',grupo:p.id,porIds:[p.para]});await T.sincronizar(id)}catch(e){feito='Mudanças enviadas. A nova divisão não foi guardada: use Quem faz o quê.'}}const volta=/^editar/.test(rotaAtual());if(volta)history.back();await leDoc(id);aviso(r.pendente?'Mudança guardada, para enviar. '+(r.motivo||'Vai sozinha quando houver rede.'):feito);if(r.pendente&amp;&amp;CHK.id===id)CHK.edPend=msg.t;LST.L=null;return repinta()}
+  if(r.ok){largaEd(id);if(partes&amp;&amp;partes.length){try{for(const p of partes)await T.evento(id,{acao:'grupo',grupo:p.id,porIds:[p.para]});await T.sincronizar(id)}catch(e){feito='Mudanças enviadas. A nova divisão não foi guardada: use Quem faz o quê.'}}const volta=/^editar/.test(rotaAtual());if(volta)history.back();await leDoc(id);aviso(r.pendente?'Mudança guardada, para enviar. '+(r.motivo||'Vai sozinha quando houver rede.'):feito);if(r.pendente&amp;&amp;CHK.id===id)CHK.edPend=msg.t;LST.L=null;return repinta()}
   await leDoc(id);if(r.erro==='conflito')return conflito(id,ev);if(FECHADO.includes((CHK.doc||{}).status)){delete D.ed[id];guarda()}aviso('Não salvo. '+dizErro(r),true);repinta()}
  /* outra pessoa editou antes: mostra a versão nova e o que se queria mudar; refazer é por cima dela, nada é sobrescrito */
  async function conflito(id,ev){let d=CHK.id===id&amp;&amp;CHK.doc;if(!d||!editou(d,ev)){await leDoc(id);d=CHK.doc}if(!d)return repinta();const m=R.mudancas(d,ev.base),P1=m.passos.filter(x=>x.acao==='editar'&amp;&amp;!(ev.viu||[]).includes(x.id)),li=L=>'<ul class="tx" style="padding-left:20px">'+L.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';repinta();
@@ -70690,8 +70750,9 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  function move(id,k){const d=D.novo,v=vista(d,cat()),av=d.avulsas.findIndex(a=>a.id===id),L=av>=0?d.avulsas:v.lista,p=L.findIndex(i=>i.id===id),b=av<0&amp;&amp;bloco(L[p])[0];let q=p+k;while(av<0&amp;&amp;L[q]&amp;&amp;(bloco(L[q])[0]!==b||fixa(L[q].id)))q+=k;if(!L[q])return;[L[p],L[q]]=[L[q],L[p]];if(av<0)d.ordem=L.map(i=>i.id);guarda();repinta()}
  const AO={
   aba(b){const k=b.dataset.k;if(k==='perg')return ir('#perguntas');abaL=k;aviso();repinta();if(k==='mod')carregaModelos();else carrega()},perguntas(){ir('#perguntas')},receber(){window.VAC_LINHA.receber()},
-  novo(){semRasc(()=>comeca(zero()))},continuar(){fecha();fixaDia(D.novo);vaiMontar(D.novo.passo||1)},trocar(){const f=depois;fecha();D.novo=null;guarda();if(f)f()},
-  descartar(){folha('Descartar o rascunho?',`<p class="tx">${D.novo.envio?'O último envio não foi confirmado e pode ter chegado ao Drive. ':''}O que está montado será apagado deste celular.</p>`+bt('descartaSim','Descartar',{c:'bt pri'}),'Voltar')},descartaSim(){fecha();D.novo=null;guarda();aviso('Rascunho descartado.');repinta()},
+  novo(){semRasc(()=>comeca(zero()))},continuar(){fecha();fixaDia(D.novo);vaiMontar(D.novo.passo||1)},trocar(){const f=depois;fecha();largaNovo();if(f)f()},
+  outroDaqui(){const m=largado&amp;&amp;largado.m;fecha();if(m)semRasc(()=>{aviso();comeca({...copia(m),id:cod('chk'),criadoEm:new Date().toISOString(),envio:null},m.passo||1);repinta()})},
+  descartar(){folha('Descartar o rascunho?',`<p class="tx">${D.novo.envio?'O último envio não foi confirmado e pode ter chegado ao Drive. ':''}O que está montado será apagado deste celular.</p>`+bt('descartaSim','Descartar',{c:'bt pri'}),'Voltar')},descartaSim(){fecha();largaNovo();aviso('Rascunho descartado.');repinta()},
   abrir(b){fecha();const id=b.dataset.id;ir('#chk/'+id)},reler(){CHK.erro='';repinta();leDoc(CHK.id)},
   usarModelo(b){const m=MOD.L.find(x=>x.id===b.dataset.id);semRasc(()=>{const C=cat(),d=deModelo(m,C),t=sumiuModelo(m,C,d);comeca(d);if(t)depoisDaRota=()=>aviso(t,true)})},
   apagarModelo(b){const m=MOD.L.find(x=>x.id===b.dataset.id);folha('Apagar o modelo?',`<p class="tx">${esc(m.nome)} deixa de aparecer para toda a liderança.</p>`+bt('apagaSim','Apagar',{c:'bt pri',d:{id:m.id}}),'Voltar')},
@@ -70715,7 +70776,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
   editar(b){ir('#editar/'+b.dataset.id)},edTira(b){mudaEd(e=>{e.tirar.push(b.dataset.id)})},edVolta(b){mudaEd(e=>{e.tirar=e.tirar.filter(i=>i!==b.dataset.id)})},edNaoInclui(b){mudaEd(e=>{e.incluir=e.incluir.filter(i=>i!==b.dataset.id)})},
   verMudou(){conflito(CHK.id,edEvento(ed(),CHK.doc,cat()))},
   catalogo(){comBusca('Incluir do catálogo',listaC(''),listaC)},
-  edDescarta(){folha('Descartar as mudanças?','<p class="tx">O checklist enviado continua como está.</p>'+bt('edDescSim','Descartar',{c:'bt pri'}),'Voltar')},edDescSim(){fecha();delete D.ed[CHK.id];guarda();history.back()},
+  edDescarta(){folha('Descartar as mudanças?','<p class="tx">O checklist enviado continua como está.</p>'+bt('edDescSim','Descartar',{c:'bt pri'}),'Voltar')},edDescSim(){fecha();largaEd(CHK.id);history.back()},
   edSalva(){const e=ed(),d=CHK.doc;if(e.avTexto.trim()){aviso('Inclua a pergunta avulsa ou apague o texto.',true);return repinta()}const ev=edEvento(e,d,cat());let er=Object.keys(ev).length<4?'Nada mudou.':ev.nome!=null&amp;&amp;ev.nome.length<3?CAMPO.nome:ev.pessoas&amp;&amp;!ev.pessoas.length?CAMPO.pessoas:ev.prazo&amp;&amp;Date.parse(ev.prazo)<=Date.now()?'O prazo já passou. Escolha outro horário.':'';if(er){aviso(er,true);return repinta()}const S=semDono(d,ev);if(!S.length)return salvaEv(d.id,ev,'Mudanças enviadas.');edPend={id:d.id,ev,S};
    folha('Partes sem dono',`<p class="tx">${esc(nomes(d.pessoas.filter(p=>!ev.pessoas.includes(p))))} sai do checklist e estas partes ficam sem dono. Dividir entre os que ficam dá assim:</p>${kv(S.map(s=>[s.rot,nomeP(s.para)]))}`+bt('edRedivide','Dividir assim',{c:'bt pri'})+bt('edEquipe','Deixar com a equipe'),'Voltar')},
   edRedivide(){const p=edPend;fecha();salvaEv(p.id,p.ev,'Mudanças enviadas.',p.S)},edEquipe(){const p=edPend;fecha();salvaEv(p.id,p.ev,'Mudanças enviadas.')},
@@ -70763,7 +70824,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  };
  function clique(e){const b=e.target.closest('[data-a]');if(b&amp;&amp;!b.disabled&amp;&amp;!enviando&amp;&amp;!ocupado&amp;&amp;AO[b.dataset.a])AO[b.dataset.a](b)}
  /* ao voltar com o cursor no campo, o navegador ainda avisa a mudança dele, já na outra tela: o texto foi guardado enquanto era digitado */
- function campo(e){const m=e.target.dataset&amp;&amp;e.target.dataset.m;if(m&amp;&amp;/^[rz][A-Z]/.test(m)&amp;&amp;ultima!==rotaAtual())return;if(m&amp;&amp;MUDA[m]&amp;&amp;!enviando&amp;&amp;!ocupado){e.target.removeAttribute('aria-invalid');e.target.removeAttribute('aria-describedby');if(msg&amp;&amp;msg.erro&amp;&amp;/^chk/.test(rotaAtual())){aviso();const x=el.querySelector('#tnMsg');if(x)x.remove()}MUDA[m](e.target,e.type==='change')}}
+ function campo(e){const m=e.target.dataset&amp;&amp;e.target.dataset.m;if(saindo||m&amp;&amp;/^[rz][A-Z]/.test(m)&amp;&amp;ultima!==rotaAtual()||!D.novo&amp;&amp;/^montar/.test(rotaAtual())||/^editar/.test(rotaAtual())&amp;&amp;!ed()/* o rascunho saiu por outra aba e o campo avisa ao sumir */)return;if(m&amp;&amp;MUDA[m]&amp;&amp;!enviando&amp;&amp;!ocupado){e.target.removeAttribute('aria-invalid');e.target.removeAttribute('aria-describedby');if(msg&amp;&amp;msg.erro&amp;&amp;/^chk/.test(rotaAtual())){aviso();const x=el.querySelector('#tnMsg');if(x)x.remove()}MUDA[m](e.target,e.type==='change')}}
  el.addEventListener('click',clique);el.addEventListener('change',campo);el.addEventListener('input',campo);
 
  /* ---- rotas ---- */
@@ -70785,7 +70846,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  addEventListener('hashchange',e=>{if(e.isTrusted)rota()});
  const volta=()=>{if(document.visibilityState==='hidden')return clearTimeout(rel);if(!ativa())return;verCap();if(naTela()&amp;&amp;eu())return void consulta().then(marca);if(deLista(rotaAtual())&amp;&amp;eu())carrega()};
  addEventListener('online',()=>{repintaSo();volta()});addEventListener('offline',()=>repintaSo());document.addEventListener('visibilitychange',volta);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta()});addEventListener('pagehide',()=>SB.tenta());addEventListener('storage',e=>{if(e.newValue===null||SD[e.key]||SR[e.key]||(e.oldValue||'').length>e.newValue.length)SB.tenta()});SB.voltou=SB.volta();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta();SB.viu();viuR()});addEventListener('pagehide',()=>SB.tenta(true));addEventListener('storage',e=>{if(e.newValue===null||SD[e.key]||SR[e.key]||(e.oldValue||'').length>e.newValue.length)SB.tenta();SB.viu(e.key);viuR(e.key)});SB.voltou=SB.volta();
  return{rota,ativa,repinta:()=>{if(!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)))repinta()},comDedo:()=>dedo};
 };
 </textarea>
@@ -71413,10 +71474,13 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* Task 7: tira uma foto do rascunho (a "foto perdida" ou outra), com o arquivo */
   tiraFoto(nome){this.guarda();this.editavel();const r=this.ler();if(!r)return false;const i=r.mudancas.fotos.findIndex(x=>x.nome===nome);if(i<0)return false;
    r.mudancas.fotos.splice(i,1);r.ordem=(r.ordem||[]).filter(k=>k!=='f:'+nome);this.gravar(r);IDB.tira1(r.id,nome).catch(()=>{});return true},
+  /* tira do rascunho só a mudança k (a chave da ordem), em qualquer lugar da lista. Usado no que é de um N<k> que não está mais aqui */
+  tiraItem(k){this.guarda();this.editavel();const r=this.ler();if(!r||!this.orfaos(r).includes(k))return false;const M=r.mudancas,ref=k.slice(2);if(k[0]==='f')return this.tiraFoto(ref);
+   M.posicoes=M.posicoes.filter(q=>q.eq!==ref);r.ordem=(r.ordem||[]).filter(x=>x!==k);if(r.hist)delete r.hist[k];this.gravar(r);return true},
   desfazer(){this.guarda();this.editavel();const r=this.ler();if(!r||!(r.ordem||[]).length)return null;const k=r.ordem.pop(),t=k.slice(0,1),ref=k.slice(2),M=r.mudancas;let tirou=null;
    const tira=(L,f)=>{const i=L.findIndex(f);if(i>=0)tirou=L.splice(i,1)[0]},H=r.hist&amp;&amp;Array.isArray(r.hist[k])&amp;&amp;r.hist[k].length&amp;&amp;r.ordem.includes(k)?r.hist[k]:null;
    if(H&amp;&amp;(t==='p'||t==='e')){const q=M.posicoes.find(q=>t==='p'?q.ponto===ref:q.eq===ref),a=H.pop();if(!H.length)delete r.hist[k];if(q){tirou={...q};q.para={x:a.x,y:a.y}}}   /* volta ao arrasto anterior */
-   else if(t==='p')tira(M.posicoes,q=>q.ponto===ref);else if(t==='e')tira(M.posicoes,q=>q.eq===ref);else if(t==='n')tira(M.novos,q=>q.prov===ref);
+   else if(t==='p')tira(M.posicoes,q=>q.ponto===ref);else if(t==='e')tira(M.posicoes,q=>q.eq===ref);else if(t==='n'){tira(M.novos,q=>q.prov===ref);if(tirou)r.desf=[...(Array.isArray(r.desf)?r.desf:[]),ref]}
    else if(t==='f'){tira(M.fotos,q=>q.nome===ref);if(tirou)IDB.tira1(r.id,ref).catch(()=>{})}
    if(r.hist&amp;&amp;!r.ordem.includes(k))delete r.hist[k];
    this.gravar(r);return tirou},
@@ -71427,9 +71491,13 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* a Task 7 chama ao fim do envio (Drive ou arquivo): o rascunho vira enviada congelada e o contador sobe (o próximo rascunho tem outro id).
      Rodada 1 (C1): P = a proposta que foi ao Drive (ou foi baixada); é ela que congela, não o rascunho relido. O que o rascunho tiver a mais (ou diferente)
      vai para um rascunho novo, com outro id e as fotos copiadas para ele: o aprovadas da enviada nunca apaga o que não foi enviado */
-  async congelar(fim,P){this.guarda();if(!P)P=this.proposta();const r=this.ler(),resto=r&amp;&amp;r.id===P.id?this.resto(r,P):null;let novo=null;
-   if(resto){novo={...r,id:this.novoId(r.porId,[...this.enviadas(),{id:P.id}]),criadoEm:agora(),em:agora(),mudancas:resto,ordem:(r.ordem||[]).filter(k=>this.temChave(resto,k))};
-    for(const f of resto.fotos){const b=await IDB.le(r.id,f.nome);if(b&amp;&amp;b.size)await IDB.poe(novo.id,f.nome,b)}}   /* falta de arquivo fica como "foto perdida" no rascunho novo */
+  async congelar(fim,P){this.guarda();if(!P)P=this.proposta();let novo=null,id='';const foi=new Set();
+   /* CAD-CONGELAR-ABAS: outra aba pode mexer no rascunho enquanto as fotos são copiadas. Mudou, monta de novo com o que está gravado agora; daqui até gravar não há espera */
+   for(;;){const s=lsLe(RK),r=this.ler(),resto=r&amp;&amp;r.id===P.id?this.resto(r,P):null;novo=null;
+    if(resto){id=id||this.novoId(r.porId,[...this.enviadas(),{id:P.id}]);novo={...r,id,criadoEm:agora(),em:agora(),mudancas:resto,ordem:(r.ordem||[]).filter(k=>this.temChave(resto,k))};
+     for(const f of resto.fotos)if(!foi.has(f.nome)){const b=await IDB.le(r.id,f.nome);if(b&amp;&amp;b.size)await IDB.poe(id,f.nome,b);foi.add(f.nome)}}   /* falta de arquivo fica como "foto perdida" no rascunho novo */
+    if(lsLe(RK)===s)break}
+   for(const n of foi)if(!novo||!novo.mudancas.fotos.some(f=>f.nome===n))IDB.tira1(id,n).catch(()=>{});
    this.salvaRuim(EK);const L=this.enviadas();
    if(!L.some(x=>x.id===P.id))L.push({id:P.id,em:agora(),nomes:P.mudancas.fotos.map(f=>f.nome),fim:String(fim||''),prop:P});
    try{localStorage.setItem(EK,JSON.stringify(L));localStorage.setItem(NK,String(Math.max(+lsLe(NK)||0,+P.id.split('-')[2]||0)))}catch(e){throw Error(CHEIO)}
@@ -71493,7 +71561,10 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(m==='limite')return'A devolução da proposta '+id+' não cabe no rascunho (até 50 equipamentos novos e 60 fotos). Toque em Desfazer até caber, ou em Descartar a proposta '+id+'.';
    return'Falta espaço no celular para terminar a devolução da proposta '+d.join(', ')+'; libere espaço e abra o Cadastro de novo.'},
   /* juiz 5 (P3-3): o mesmo N<k> noutra enviada aberta (ou no rascunho) com outro nome ou pai: é outro equipamento; a devolução espera, com aviso, e nada se perde */
-  conflitos(){const E=new Set(this.enviadas().map(x=>x.id));return[...CONF].filter(([id])=>E.has(id)).map(([id,L])=>({id,L}))},
+  conflitos(){const E=new Set(this.enviadas().map(x=>x.id));return[...CONF].filter(([id])=>E.has(id)).map(([id,L])=>({id,L:this.onde(id,L)}))},
+  /* CAD-CONFLITO-RASC: o outro N<k> pode ter saído do rascunho (enviado ou desfeito) depois da última tentativa: diz onde ele está agora. '-' = em lugar nenhum: a proposta volta na próxima tentativa */
+  onde(id,L){const r=this.ler(),tem=(M,c)=>((M||{}).novos||[]).some(v=>String(v.prov)===c.prov&amp;&amp;String(v.nome||'').trim()===c.outro),E=this.enviadas().filter(y=>y.id!==id&amp;&amp;!this.fechada(y.id));
+   return L.map(c=>{const y=E.find(y=>tem(y.prop&amp;&amp;y.prop.mudancas,c));return{...c,de:tem(r&amp;&amp;r.mudancas,c)?'':y?y.id:'-'}})},
   /* Baixar: os arquivos das fotos guardadas; Apagar (a tela pede confirmação): tira o registro e os arquivos */
   async arqsFora(id){const o=this.fotosFora().find(y=>y.id===id),A=[];if(!o)return A;for(const n of o.nomes){const b=await IDB.le(id,n).catch(()=>null);if(b&amp;&amp;b.size)A.push(new File([b],n,{type:'image/jpeg'}))}return A},
   async apagaFora(id){this.guarda();const L=this.fotosFora(),o=L.find(y=>y.id===id);if(!o)return false;try{localStorage.setItem(FFK,JSON.stringify(L.filter(y=>y.id!==id)))}catch(e){throw Error(CHEIO)}
@@ -71508,9 +71579,17 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
   /* juiz 2 (P3-2): o pai do N<k> do rascunho não está no mapa recebido (saiu do cadastro); trocaPai escolhe outro na árvore (nem ele mesmo nem um que está abaixo dele) */
   /* juiz 3 (P3-3): '' (pai bom), 'fora' (código fora da árvore recebida) ou 'desfeito' (N<k> que não está no rascunho nem numa enviada); motivoPai dá o texto */
   paiFora(v){const p=String(v&amp;&amp;v.pai||'');if(!ARV0||!p)return'';if(/^N\d+$/.test(p)){const r=this.ler();return(r&amp;&amp;r.mudancas.novos.some(y=>y.prov===p))||CONG.has(p)?'':'desfeito'}return ARV0.tem(p)?'':'fora'},   /* só a árvore: um código que ainda está num ponto do mapa pode ter saído do cadastro (o + Filho só oferece a árvore) */
-  motivoPai(v){const k=this.paiFora(v);return k==='fora'?'o equipamento de cima ('+v.pai+') não está mais no cadastro':k==='desfeito'?'o equipamento de cima ('+v.pai+') foi desfeito':''},
+  motivoPai(v){const k=this.paiFora(v);return k==='fora'?'o equipamento de cima ('+v.pai+') não está mais no cadastro':k==='desfeito'?'o equipamento de cima ('+v.pai+') '+this.sumiuN(v.pai):''},
+  /* desf = os N<k> desfeitos neste rascunho. Fora dele e das enviadas: a proposta dele foi aprovada (o mapa traz outro código, sem dizer qual) ou descartada */
+  sumiuN(n){const r=this.ler();return r&amp;&amp;Array.isArray(r.desf)&amp;&amp;r.desf.includes(String(n))?'foi desfeito':'não está mais neste rascunho nem nas propostas enviadas (aprovado com outro código, descartado ou desfeito)'},
+  semDono(r,c){return/^N\d+$/.test(String(c??''))&amp;&amp;!r.mudancas.novos.some(y=>y.prov===c)&amp;&amp;!(ARV0&amp;&amp;ARV0.tem(c))&amp;&amp;!PONTO.has(c)},
+  /* pino e foto de um N<k> que não está mais aqui: as chaves deles */
+  orfaos(r){r=r||this.ler();if(!r)return[];const sem=c=>this.semDono(r,c)&amp;&amp;!CONG.has(c);return[...r.mudancas.posicoes.filter(q=>q.eq!=null&amp;&amp;sem(q.eq)).map(q=>'e:'+q.eq),...r.mudancas.fotos.filter(f=>sem(f.eq)).map(f=>'f:'+f.nome)]},
   /* o envio (Drive, Baixar) espera a troca do pai: o texto diz qual equipamento e qual pai */
-  bloqueio(r){r=r||this.ler();const v=r&amp;&amp;r.mudancas.novos.find(x=>this.paiFora(x));return v?'Antes de enviar, escolha outro equipamento de cima para '+v.prov+' ('+v.nome+'): '+this.motivoPai(v)+'.':''},
+  bloqueio(r){r=r||this.ler();const v=r&amp;&amp;r.mudancas.novos.find(x=>this.paiFora(x));if(v)return'Antes de enviar, escolha outro equipamento de cima para '+v.prov+' ('+v.nome+'): '+this.motivoPai(v)+'.';
+   /* CAD-CONGELAR-ABAS: o que é de um N<k> que foi noutra proposta não vai sozinho: a plataforma recusaria o arquivo */
+   const M=r&amp;&amp;r.mudancas,n=M&amp;&amp;[...M.novos.map(y=>y.pai),...M.posicoes.map(q=>q.eq),...M.fotos.map(f=>f.eq)].find(c=>this.semDono(r,c));
+   return!n?'':CONG.has(n)?'Antes de enviar, espere a aprovação de '+n+', que foi em outra proposta: este rascunho tem mudança que depende dele.':'Antes de enviar, tire o que é de '+n+'. '+n+' '+this.sumiuN(n)+'. Se foi aprovado, refaça a mudança no código novo.'},
   descendentes(r,prov){const D=new Set([String(prov)]);for(let m=true;m;){m=false;for(const y of r.mudancas.novos)if(!D.has(y.prov)&amp;&amp;D.has(String(y.pai))){D.add(y.prov);m=true}}return D},
   trocaPai(prov,pai){this.guarda();this.editavel();const r=this.ler(),v=r&amp;&amp;r.mudancas.novos.find(x=>x.prov===String(prov));if(!v)throw Error(prov+' não está no rascunho.');
    const p=String(pai??'').trim();if(!p||!ARV||!ARV.tem(p)||this.paiFora({pai:p}))throw Error('Escolha o equipamento de cima (pai).');this.livre(p);
@@ -71750,12 +71829,13 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    +RV.voltou().map(y=>`<p class="nota" data-voltou="${esc(y.id)}">${esc(y.provs.map(p=>(v=>v?p+' · '+v.nome:p)(M.novos.find(x=>x.prov===p))).join(', '))}: a plataforma fechou a proposta ${esc(y.id)} sem ${y.provs.length>1?'eles':'ele'} (o passo 1 deixou de fora; o motivo está na plataforma). ${y.provs.length>1?'Voltaram':'Voltou'} para este rascunho: corrija na plataforma e envie de novo, ou toque em Desfazer.</p>`).join('')
    +(RV.devMetade().length?`<p class="nota" id="cadDevMetade">${esc(RV.faltaDev())}${RV.devMotivo(RV.devMetade()[0])==='espaco'?' Enviar e Baixar tentam terminar antes.':''}</p>`:'')
    /* juiz 5: as duas saídas separadas, cada uma com o seu botão; descartar apaga a proposta deste celular e ela não volta */
-   +RV.conflitos().map(({id,L})=>{const de=[...new Set(L.map(c=>c.de).filter(Boolean))],rs=L.filter(c=>!c.de).map(c=>c.prov);
+   +RV.conflitos().map(({id,L:T})=>{const L=T.filter(c=>c.de!=='-');if(!L.length)return`<div class="nota" data-conflito="${esc(id)}"><p>${esc('A proposta '+id+' já pode voltar ao rascunho: o que impedia saiu dele. Abra o Cadastro de novo.')}</p></div>`;
+    const de=[...new Set(L.map(c=>c.de).filter(Boolean))],rs=L.filter(c=>!c.de).map(c=>c.prov);
     return`<div class="nota" data-conflito="${esc(id)}"><p>${esc('A proposta '+id+' não voltou ao rascunho: '+L.map(c=>c.prov+' ('+c.nome+') dela não é o '+c.prov+' ('+c.outro+') '+(c.de?'da proposta '+c.de:'deste rascunho')).join('; ')+'. Nada se perdeu: ela continua na lista.')}</p>`
      +de.map(y=>`<p>${esc('Para ela voltar, descarte a proposta '+y+': '+y+' sai deste celular, com as fotos, e não volta.')} <button type="button" class="bt" data-cdesc="${esc(y)}">${esc('Descartar a proposta '+y)}</button></p>`).join('')
      +(rs.length?`<p>${esc('Para ela voltar, desfaça '+rs.join(', ')+' deste rascunho (Desfazer a última mudança).')}</p>`:'')
      +`<p>${esc('Ou descarte a proposta '+id+': '+id+' sai deste celular, com as fotos, e não volta.')} <button type="button" class="bt" data-cdesc="${esc(id)}">${esc('Descartar a proposta '+id)}</button></p></div>`}).join('')
-   +(n&amp;&amp;bq?`<p class="nota" id="cadBloq">${esc(bq)}</p>`:'')
+   +(n&amp;&amp;bq?`<p class="nota" id="cadBloq">${esc(bq)}</p>`+RV.orfaos(r).map(k=>`<button type="button" class="bt" data-tiraitem="${esc(k)}"${RV.pendente()?' disabled':ENV.ocupado?' disabled data-trava':''}>${esc('Tirar só: '+txt(k))}</button>`).join(''):'')
    +(n?`<div class="eds" id="cadEnvBox"><button type="button" class="bt pri" id="cadEnviar"${ENV.ocupado||bq?' disabled':''}${bq?' aria-describedby="cadBloq"':''}>Enviar ao Drive</button><button type="button" class="bt" id="cadBaixar"${ENV.ocupado||bq?' disabled':''}${bq?' aria-describedby="cadBloq"':''}>Baixar ou compartilhar</button></div><p class="nota" id="cadPerdida" hidden></p>`:'')
    +`<p class="msg" id="cadEnvSt" role="status">${esc(ENV.msg)}</p>`
    +(E.length?`<h3 class="tit">Enviadas, aguardando aprovação</h3>${E.length>5?'<p class="nota">Mais de 5 propostas aguardando aprovação. Peça a aprovação na plataforma.</p>':''}<ul class="rl" id="cadEnviadas">${E.map(x=>`<li data-env="${esc(x.id)}"><span>${esc(x.id)} · ${esc(dia(x.em))}${x.fim==='drive'?' · no Drive':x.fim==='arquivo'?' · baixada ou compartilhada':''} · ${RV.fechada(x.id)?'fechada na plataforma; o que ficou de fora volta ao rascunho quando couber (até 50 equipamentos novos e 60 fotos)':'aguardando aprovação'}</span><button type="button" class="bt" data-desc="${esc(x.id)}">Descartar proposta enviada</button></li>`).join('')}</ul>`:'')+'</section>'}
@@ -71914,11 +71994,12 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
  el.addEventListener('input',e=>{if(e.target.id==='cadQ'){Q=e.target.value;relista()}});
  /* edição do ADM: a tela só chama o RV, que confere de novo quem é ADM e o que está congelado */
  const codFicha=()=>{const c=document.getElementById('cadCod');return c?c.textContent:''};
- el.addEventListener('click',e=>{const t=e.target.closest('#cadFilho,#cadFilhoX,#cadPor,#cadDesfazer,[data-desc],[data-cdesc]');if(!t||t.disabled)return;
+ el.addEventListener('click',e=>{const t=e.target.closest('[data-tiraitem],#cadFilho,#cadFilhoX,#cadPor,#cadDesfazer,[data-desc],[data-cdesc]');if(!t||t.disabled)return;
   if(t.id==='cadFilho')return filhoForm(codFicha());
   if(t.id==='cadFilhoX'){if(ADIADO)return tela();document.getElementById('cadFilhoBox').innerHTML='';return document.getElementById('cadFilho').focus()}
   if(t.id==='cadPor'){POR=codFicha();location.hash=href('mapa',POR);return}
   if(t.id==='cadDesfazer'){try{RV.desfazer()}catch(x){alert(x.message)}return tela()}
+  if(t.dataset.tiraitem!=null){const k=t.dataset.tiraitem;if(k[0]==='f'&amp;&amp;!confirm('Tirar a foto '+k.slice(2)+' do rascunho? Ela é apagada deste celular.'))return;try{RV.tiraItem(k)}catch(x){alert(x.message)}tela();const f=document.querySelector('[data-tiraitem]')||document.getElementById('cadEnviar');if(f)f.focus();return}
   const id=t.dataset.desc||t.dataset.cdesc;if(!confirm('Descartar a proposta enviada '+id+'? Ela sai deste celular, com as fotos, e não volta. O que a plataforma já criou dela aparece no próximo mapa.'))return;
   try{RV.descartar(id)}catch(x){alert(x.message)}tela();RV.conciliar().catch(()=>{})});   /* juiz 5: sem a outra proposta, a devolução que esperava tenta logo */
  /* juiz 2 (P2): Baixar e Apagar das fotos que a plataforma não guardou */

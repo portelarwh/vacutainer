@@ -343,6 +343,13 @@ const enviada = (id, n, f) => { const novos = Array.from({ length: n }, (_, k) =
       assert.deepEqual((await rasc(p)).mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'X voltou sem reabrir');
       await ctx.close(); ok('D10b o aviso do conflito separa as saídas (descartar Y ou X, que não voltam), com botões; descartar a outra devolve na hora'); }
 
+    // D10c · CAD-CONFLITO-RASC (25/12/2026): o rascunho do conflito foi enviado, ou o N1 dele foi desfeito: o aviso diz onde o outro N1 está agora
+    for (const enviou of [true, false]) { const ctx = await contexto(), p = await aba(ctx), X = '20261223-7001-27-dv27'; await p.evaluate(() => window.VAC_CAD_RASC.novo('Outro equipamento fictício', 'EQ01'));
+      await semeia(p, enviada(X, 2, 2)); await mapa(p, comFora('mj24', { [X]: ['N1'] })); await reabre(p); await inicio(p); const c = p.locator(`[data-conflito="${X}"]`); assert.match(await c.innerText(), /deste rascunho/);
+      if (enviou) { const Y = (await rasc(p)).id; await p.click('#cadBaixar'); await p.waitForFunction(() => window.__share.length === 1, null, { timeout: 8000 }); await p.locator(`[data-env="${Y}"]`).waitFor(); const t = await c.innerText(); assert.ok(!/deste rascunho/.test(t), 'texto velho: ' + t); assert.ok(t.includes('(Outro equipamento fictício) da proposta ' + Y)); assert.equal(await c.locator(`[data-cdesc="${Y}"]`).count(), 1); }
+      else { await p.click('#cadDesfazer'); const t = await c.innerText(); assert.ok(!/deste rascunho/.test(t), 'texto velho: ' + t); assert.match(t, /já pode voltar/); await reabre(p); assert.deepEqual((await rasc(p)).mudancas.novos.map(v => v.prov), ['N1', 'N2'], 'voltou'); }
+      await ctx.close(); ok('D10c o aviso do conflito acompanha o rascunho ' + (enviou ? 'enviado' : 'desfeito')); }
+
     // D12 · juiz 5 (ajuste a): sem Web Locks, a devolução não mexe no rascunho enquanto um envio está marcado; termina quando o envio acaba
     { const ctx = await contexto(); await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { get: () => undefined, configurable: true }));
       const A = await aba(ctx), X = '20261223-7001-26-dv26', EX = enviada(X, 2, 2);
