@@ -5794,10 +5794,17 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
     conferência: a cópia é baixada e o aviso diz qual alteração não ficou (antes, a restauração sumia calada) */
  /* ADM-SEM-ESPACO (25/12/2026): a base e a marca de pendência entram juntas ou nenhuma entra. Antes, sem espaço, ficava a base velha com a marca de pendente: ao recarregar, a base
     velha era gravada e a página dizia "foram gravadas". guardou=false com alteração pendente: a faixa avisa e oferece Baixar */
- async guardaBase(p=this.pending,from=this.pendFrom,ult=this.pendUlt){this.guardou=await this.idb.setTodas({base:this.B,pending:{p,from,ult,prova:this.prova||'',aba:vacFila('portal').aba}});if(!this.guardou&amp;&amp;!p)await this.idb.set('pending',{p:false});return this.guardou},
+ async guardaBase(p=this.pending,from=this.pendFrom,ult=this.pendUlt){this.guardou=await this.idb.setTodas({base:this.B,pending:{p,from,ult,prova:this.prova||'',aba:vacFila('portal').aba}});if(!this.guardou&amp;&amp;!p)await this.idb.set('pending',{p:false});this.marcaNaoCoube(!!p&amp;&amp;!this.guardou);return this.guardou},
+ /* ADM-SEM-ESPACO-F5 (25/12/2026, juiz): a alteração que não coube no navegador deixa o nome dela (poucos bytes, localStorage). Se a página recarregar, a mensagem diz que ela não
+    ficou, em vez de só "foram gravadas" (que vale para as anteriores). Sai quando ela é guardada ou gravada */
+ marcaNaoCoube(sim){const k='vac.portal.naoCoube';try{const aba=vacFila('portal').aba,x=JSON.parse(localStorage.getItem(k)||'null');if(!sim){if(x&amp;&amp;x.aba===aba)localStorage.removeItem(k);return}
+  const L=x&amp;&amp;x.aba===aba?x.L:[],l=this.ultDe(this.B);if(!L.some(y=>y.l===l))L.push({l,o:this.oQue()});localStorage.setItem(k,JSON.stringify({p:true,aba,L:L.slice(-20)}))}catch(e){/* nem isso coube: a faixa já avisou */}},
+ /* texto das que não ficaram (vazio: nenhuma); d = base da pasta: a que chegou a ela não é perda */
+ async naoFicaram(d){const k='vac.portal.naoCoube';try{const x=JSON.parse(localStorage.getItem(k)||'null');if(!x||await vacFila('portal').donaAberta(x)||x.aba===vacFila('portal').aba&amp;&amp;this.pending&amp;&amp;this.guardou===false)return'';localStorage.removeItem(k);
+   const tem=new Set(((d&amp;&amp;d.audit)||[]).map(a=>JSON.stringify(a))),L=(x.L||[]).filter(y=>!tem.has(y.l));return L.length?(L.length===1?'A última alteração, '+L[0].o+', não ficou':'As últimas '+L.length+' alterações ('+L.map(y=>y.o).join('; ')+') não ficaram')+': o navegador estava sem espaço e a página foi fechada ou recarregada. Refaça-a'+(L.length===1?'.':'s.'):''}catch(e){return''}},
  ultDe(b){const u=((b&amp;&amp;b.audit)||[]).at(-1);return u?JSON.stringify(u):''},
  naoGravou(por){return this.guardou===false?por+' e este navegador está sem espaço: a alteração NÃO está guardada. Baixe-a na faixa no alto da página ou não feche esta página até a pasta responder.':por+'. A alteração ficou neste computador e será gravada quando a pasta responder.'},
- mostraGuarda(){let el=$('#admGuarda');if(!(this.pending&amp;&amp;this.guardou===false)||this.mode==='teste'){if(el)el.remove();return}
+ mostraGuarda(){let el=$('#admGuarda');if(!(this.pending&amp;&amp;this.guardou===false)||this.mode==='teste'){if(el)el.remove();if(this.mode!=='teste')this.marcaNaoCoube(false);return}
   if(!el){el=document.createElement('div');el.id='admGuarda';el.className='note e';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
   el.innerHTML=`<b>Alteração não guardada: ${esc(this.oQue())}.</b> Ela ainda não foi para a pasta e este navegador está sem espaço. Se esta página fechar ou recarregar, ela se perde. Esta página tenta gravar de novo quando a pasta responder. <button type="button" class="b sm" data-baixar>Baixar</button>`;
   el.querySelector('[data-baixar]').onclick=()=>downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json')},
@@ -5816,8 +5823,8 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   this.troca=fica&amp;&amp;!await antes.dir.isSameEntry(dir).catch(()=>false);for(let i=0;this.troca&amp;&amp;Cad.gravando;i++){if(i>=400){this.motivo='a gravação do cadastro na pasta de antes ainda não terminou';toast('Não troquei de pasta: '+this.motivo+'. Tente de novo.',8000,true);return false}await sleep(50)}
   let remote=null;try{remote=await this.readRemote(nova)}catch(e){/* 1.8.10 · só "não encontrado" é base ausente; outro erro (rede, permissão, JSON) não oferece criar base nova por cima */if(!vacNaoAchou(e)){this.motivo='não consegui ler 00. Bases/'+PAGE.baseFile+' ('+(e.message||e.name||e)+')';if(!vacEspera.ativo())toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: '+(fica?'a Administração continua na pasta de antes.':'confira a pasta e tente de novo.'),9000,true);if(fica)return false;this.dir=null;this.mode='local';/* ABRE-OUTROS: sem edição até ler; tenta de novo sozinha */this.waiting=true;vacEspera.falhou(dir,e,this.B&amp;&amp;this.B.rev);return false}}
   vacEspera.leu();this.waiting=false;const usa=()=>{this.dir=nova;this.mode='pasta'};if(remote)usa();
-  let falta='';if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}
-    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}catch(e){this.err=String(e.message||e);falta='Não consegui gravar na pasta'}}
+  let falta='',gravou=false;const perdidas=remote?await this.naoFicaram(remote.data):'';if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');gravou=true}
+    else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');gravou=true}}catch(e){this.err=String(e.message||e);falta='Não consegui gravar na pasta'}}
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso e não tem a sua alteração '+this.oQue()+'. Nada foi gravado por cima dela: a sua cópia foi baixada (_NAO-GRAVADO) para conferência. Confira e refaça o que ainda valer.',20000,true)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
@@ -5827,7 +5834,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    /* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
    /* BASE-VAZIA (22/12/2026): a base nova já sai com o resumo, como em toda gravação; sem ele a casca lia a base recém-criada como "não publica um resumo compatível" e ficava em "Erro a conferir" até a próxima gravação */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}usa();try{if(await this.writeRemote(true))return this._connect(dir)/* outra estação criou a base antes: usa a dela */}catch(e){/* primeiro uso (contrato 4): sem sessão esta base não é gravada, mas a pasta continua conectada para criar só o cadastro */if(fica){this.dir=antes.dir;this.mode=antes.mode}throw e}}
-  await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),6000,true);this.waiting=false;await this.conferirPerdas();return true},
+  if(gravou||perdidas)toast((gravou?(perdidas?'As alterações que estavam guardadas foram gravadas na pasta. ':'Alterações feitas sem a pasta foram gravadas.'):'')+perdidas,perdidas?20000:3500,!!perdidas);await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),6000,true);this.waiting=false;await this.conferirPerdas();return true},
  async pick(){if(!window.showDirectoryPicker){alert('Este navegador não permite acessar pastas. Use o Chrome ou o Edge.');return false}
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){if(vacEspera.ativo())return vacEspera.tenta();const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
@@ -77272,14 +77279,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "fd214de5d3a5e72d8f24b212bbb7b6e0709315752c1e2d14b39eeb600f5038e5",
-      "bytes": 1975851
+      "sha256": "1ba60c4b1a2ad9d928243cd657daaa941f4ddd105b8eddab9695212078590372",
+      "bytes": 1977604
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f2aae67df2a9729f44b40ff775e1c8af886a4a53dcf91c4fcc2042e4203152d9",
+  "enginesSha256": "5d9347d73a30c3e04c981ef7b10fa45a3f6bc89366542cb9416e1d7749d9b3af",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
