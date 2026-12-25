@@ -1,0 +1,32 @@
+// ROTA-PEDIDO (devolução do juiz, 25/12/2026) · (a) o módulo sai da aba, a casca percebe e ele volta sozinho: destaque e endereço voltam com ele, com ou sem link; (b) Administração: link para a seção
+// que já está no endereço, com o módulo em outra seção; (c) o mesmo link #aba= repetido depois da saída. Dados fictícios.
+const assert = require('assert/strict'), quadro = require('./quadro-pronto.cjs'), falhas = [];
+const T = { linha: 'Módulo Linha 360°', equip: 'Módulo Equipamentos', paradas: 'Módulo Paradas', perdas: 'Módulo Waste', oee: 'Módulo Produção', gel: 'Módulo Gestão de Gel', inic: 'Módulo Iniciativas / Ações', portal: 'Módulo Administração' };
+const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 300).replace(/\s+/g, ' ')); } };
+require('./pasta-ficticia.cjs')('oee', T.oee, async (f0, p, erros) => {
+  const url = p.url().split('#')[0]; let n = 0; const atual = f => f.evaluate(() => vacPagina.aba()), hash = () => p.evaluate(() => location.hash), marca = async () => (await p.locator('.module-tabs button.active').allTextContents()).join().trim();
+  const espera = async (f, q, m, ms = 5000) => { const t = Date.now(); let v; for (;;) { v = await f(); if (q(v)) return v; if (Date.now() - t > ms) throw new Error(m + ': ' + JSON.stringify(v)); await p.waitForTimeout(40); } };
+  const vai = h => p.evaluate(h => { location.hash = h; }, h);
+  const abre = async (mod, rota = mod) => { await p.goto(url + '?n=' + ++n + '#/' + rota); const f = await quadro(p, T[mod]); await f.waitForFunction(() => vacPagina.pronto() && vacPagina.conectado(), null, { timeout: 30000 }); await p.waitForTimeout(1500);
+    await f.evaluate(() => { window.__dentro = a => { switch (PAGE.id) { case 'oee': App.route = a; renderNow(); break; case 'perdas': showTab(a); break; case 'paradas': App.go(a); break; case 'gel': ui.tab = a; render({ aba: true }); break; default: ir(a); } }; });
+    const nomes = (await p.locator('.module-tabs button').allTextContents()).map(x => x.trim()), de = await atual(f), abas = await f.evaluate(() => vacPagina.abas().map(t => [t.id, t.label.trim()])), usa = abas.filter(([i, l]) => i !== de && !['config', 'relatorios'].includes(i) && nomes.includes(l));
+    return { f, C: usa[0]?.[0], rot: usa[0]?.[1], X: usa[1]?.[0], rotX: usa[1]?.[1] }; };
+  /* 20 ms depois de a casca perceber a saída para X, faz(w). Conta quantas vezes a casca ainda pergunta a aba (a cada 200 ms) com o destaque ou o endereço errados: até 5 = até 1 s, em qualquer máquina */
+  const noInstante = (mod, x, acao, arg) => p.evaluate(({ titulo, x, acao, arg }) => { const w = [...document.querySelectorAll('iframe')].find(q => q.title === titulo).contentWindow, V = w.vacPagina, o = V.aba; window.__fez = 0; window.__errado = 0;
+    const faz = () => { if (acao !== 'link') w.__dentro(arg.C); if (acao !== 'sozinho') window.vacAppHost.ir(arg.h); __fez = 1; };
+    let viu = 0; V.aba = function () { const a = o.apply(this, arguments); if (__fez && ((document.querySelector('.module-tabs button.active')?.textContent || '').trim() !== arg.rot || location.hash !== arg.h)) __errado++; if (a === x && !viu) { viu = 1; setTimeout(faz, 20); } return a; }; w.__dentro(x); }, { titulo: T[mod], x, acao, arg });
+  const confere = async ({ f, C, rot }, h) => { await espera(() => p.evaluate(() => window.__fez), v => v === 1, 'a casca não percebeu a saída'); await espera(async () => [await atual(f), await marca(), await hash()], v => v[0] === C && v[1] === rot && v[2] === h, 'tela, destaque e endereço não ficaram na mesma aba'); assert.ok(await p.evaluate(() => __errado) <= 5, 'demorou mais de 1 s'); await p.waitForTimeout(2300); assert.deepEqual([await atual(f), await marca(), await hash()], [C, rot, h]); };
+  for (const mod of ['linha', 'equip', 'paradas', 'perdas', 'oee', 'gel', 'inic']) for (const acao of ['sozinho', 'voltou e link']) await caso(`${mod}: volta sozinho à aba (${acao}): destaque e endereço voltam`, async () => { const a = await abre(mod), h = `#/${mod}?tab=${a.C}`; await vai(h); await espera(() => atual(a.f), v => v === a.C, 'não abriu'); await p.waitForTimeout(400); await noInstante(mod, a.X, acao, { ...a, f: 0, h }); await confere(a, h);
+    /* saiu de novo por dentro: a casca volta a acompanhar */
+    await a.f.evaluate(x => __dentro(x), a.X); await espera(async () => [await marca(), await hash()], v => v[0] === a.rotX && v[1] === `#/${mod}?tab=${a.X}`, 'a casca não acompanhou a 2ª saída'); });
+  for (const mod of ['gel', 'inic']) await caso(`${mod}: o mesmo link #aba= repetido 20 ms depois da saída`, async () => { const a = await abre(mod), h = `#/${mod}?` + new URLSearchParams({ rota: '#aba=' + a.C }); await vai(h); await espera(async () => [await atual(a.f), await marca()], v => v[0] === a.C && v[1] === a.rot, 'não abriu'); await p.waitForTimeout(400); await noInstante(mod, a.X, 'link', { ...a, f: 0, h }); await confere(a, h); });
+  await caso('Administração: link para a seção do endereço, com o módulo em outra; na mesma seção nada é redesenhado', async () => {
+    const { f } = await abre('portal', 'portal?tab=cadastros'), SEC = { cadastros: 'inicio', usuarios: 'usuarios', parametros: 'parametros' }, sec = () => f.evaluate(() => [App.tab, Cad.ui.sec].join());
+    for (const [a, b] of [['cadastros', 'usuarios'], ['usuarios', 'parametros'], ['parametros', 'cadastros']]) for (const como of ['link', 'endereço']) {
+      const h = '#/portal?tab=' + a, pede = () => como === 'link' ? p.evaluate(h => window.vacAppHost.ir(h), h) : p.evaluate(h => { location.hash = h + '&x=1'; location.hash = h; }, h);
+      await vai(h); await espera(sec, v => v === 'cad,' + SEC[a], 'não abriu ' + a); await p.waitForTimeout(300);
+      await f.evaluate(s => { Cad.ui.sec = s; App.show('cad'); }, SEC[b]); await pede(); await espera(sec, v => v === 'cad,' + SEC[a], `${como} para ${a}`); assert.equal(await hash(), h);
+      await p.waitForTimeout(300); await f.evaluate(() => { window.__shows = 0; const o = App.show; App.show = function () { __shows++; return o.apply(this, arguments); }; }); await pede(); await p.waitForTimeout(500); assert.equal(await f.evaluate(() => __shows), 0, 'redesenhou a mesma seção'); } });
+  await caso('sem erros na página', async () => assert.deepEqual(erros, []));
+  if (falhas.length) throw new Error(falhas.length + ' caso(s)'); console.log('ok casca-rota-volta');
+}).catch(e => { console.error('FALHA casca-rota-volta:', e.message); process.exit(1); });

@@ -526,6 +526,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
 - **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
 - **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela. Desde 25/12/2026 vale também logo depois da saída, no Voltar e em pedidos seguidos (teste `casca-rota-mesma`).
+- **Volta por dentro (ROTA-PEDIDO):** se o módulo volta sozinho à aba da rota, o destaque e o endereço voltam com ele em até 1 s. O endereço que só escolhe a aba (`#aba=`) vale como aba pedida, também quando repetido. Na Administração, o link para a seção do endereço leva a ela mesmo com outra seção aberta. Teste `casca-rota-volta`.
 - **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.
