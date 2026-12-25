@@ -33,6 +33,7 @@ O saldo do barril restaurado é o do backup mais o que o histórico diz que foi 
 - **Outra estação:** lançamento feito com a lista aberta recusa a restauração e refaz a lista. O gravado no instante da escrita soma. Barril que ela finalizou antes de a restauração entrar continua finalizado.
 - **Consumo dos relatórios do SAP:** a saída já contada num relatório posterior ao backup não conta de novo. O barril restaurado guarda, no campo opcional `qtyCont`, a quantidade que aquele relatório deixou; o próximo relatório conta a partir dela e o campo some. O saldo não usa esse campo.
 - **Base:** fora o `qtyCont`, nenhum campo novo. Base sem ele é lida como antes.
+- **Limites:** o que não é retirada (cabeçote, local, auditoria, observação) volta ao estado do backup, como antes, e a janela diz. Estação em versão anterior que importar o relatório ainda conta o consumo em dobro e não apaga o `qtyCont`, que pode ficar velho até o próximo relatório importado na versão nova (só afeta o consumo, não o saldo). Atualizar todas as estações resolve.
 - **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas).
 
 ## Filas da Linha 360° · plataforma 3.2.238, Linha 360° 3.22.3 (25/12/2026; em revisão)
