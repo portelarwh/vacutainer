@@ -7,6 +7,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 ## Avisos, checklist com memória cheia e impressão · a publicar (25/12/2026; em revisão)
 
 - **Avisos com o app fechado (AVISO-RESPOSTA):** se o Drive não confirma a ativação, o celular guarda o pedido e repete sozinho na próxima abertura e a cada rodada com sinal, até ter o número. O receptor troca a inscrição anterior do mesmo aparelho, então fica uma só. Em Dados e envio aparece "esperando o Drive confirmar", com Tentar agora e Desativar. Teste `avisos-inscrever` (I e I2).
+- **Checklist do turno com a memória cheia (CHK-MEMORIA):** o que não coube vai para uma área reserva do celular (IndexedDB) e volta depois de fechar ou recarregar. O app tenta guardar de novo sozinho: ao voltar para a tela, quando outra aba libera espaço e em intervalos de 5 s a 1 min, só com a tela visível. Se nem a área reserva aceitar, o aviso pede para não fechar a página e o navegador pergunta antes de sair (o iPhone pode não perguntar). Teste `chk-parecer-t5` (`memoriaReserva`).
 
 ## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
 
@@ -113,7 +114,7 @@ Limites do item em PENDENCIAS.
 
 Limites de cada item em PENDENCIAS.
 
-- **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; fechar ou recarregar ainda perde.
+- **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; ao fechar ou recarregar, vale a área reserva (seção no topo).
 - **Apps de celular:** o conflito mostra uma linha por campo, com o texto inteiro, e a escolha é por linha; "Quem recebe" é uma escolha só.
 - **Restaurar em Paradas, Waste e Produção** (Produção em 25/12/2026): se outra estação gravou depois da última leitura, nada é restaurado e a tela pede para conferir e restaurar de novo.
 

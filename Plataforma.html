@@ -69793,11 +69793,34 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho: {novo, ed:{<id do checklist>:…}} por pessoa ---- */
  /* CHK-MEMORIA (24/12/2026): o que a memória cheia do celular não deixou guardar fica aqui enquanto a página viver: SD = o rascunho da montagem por pessoa;
-    SR = por pessoa, checklist e pergunta (null = apagado) e vale por cima do que está no celular. Sai quando a gravação dá certo; enquanto houver algo aqui, o aviso continua */
+    SR = por pessoa, checklist e pergunta (null = apagado) e vale por cima do que está no celular. Sai quando a gravação dá certo; enquanto houver algo aqui, o aviso continua.
+    25/12/2026: o mesmo conteúdo vai para uma área reserva (IndexedDB linha-turno-sobra), que volta depois de fechar ou recarregar; ver SB */
  const SD={},SR={},semLugar=()=>!!(dono&amp;&amp;SD[RK()]||eu()&amp;&amp;SR[QK()]);
  const RK=()=>'linha.turno.rasc.'+dono,mexeuEd=e=>e.nome!=null||!!e.hora||!!e.avTexto||['fora','extra','incluir','tirar','avulsas'].some(k=>e[k].length),tudo=()=>{const r=SD[RK()]||ler(RK(),null)||{};return{novo:r.novo||null,ed:r.ed||{}}};
  let D={novo:null,ed:{}},dono='';
- function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());delete SD[RK()];return true}catch(e){SD[RK()]=D;return false}}
+ function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());delete SD[RK()];SB.mudou();return true}catch(e){SD[RK()]=D;SB.mudou();return false}}
+ const temSobra=()=>Object.keys(SD).length+Object.keys(SR).length>0,cru=k=>{try{return localStorage.getItem(k)}catch(e){return null}},limpoD=d=>({novo:d.novo,ed:Object.fromEntries(Object.entries(d.ed).filter(x=>mexeuEd(x[1])))});
+ /* o rascunho das respostas com o que não coube por cima */
+ const comSobra=(k,M)=>{const G=ler(k,null)||{};for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}return G};
+ /* SB · área reserva do que não coube. Cada chave leva o que havia no celular na hora (b): se isso mudou depois, a reserva é velha e não volta por cima. ok = tudo o que não coube está na reserva.
+    A nova tentativa é sozinha: ao voltar para a tela, quando outra aba mexe na memória e por tempo (5 s dobrando até 1 min), só com algo a guardar e a tela à vista */
+ const SB={ok:true,tem:false,Ks:new Set(),indo:false,de:false,espera:5e3,t:0,
+  abre:()=>new Promise((ok,no)=>{const q=indexedDB.open('linha-turno-sobra',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>no(q.error);q.onsuccess=()=>ok(q.result)}),
+  async usa(modo,f){const db=await this.abre();try{return await new Promise((ok,no)=>{const t=db.transaction('s',modo),r=f(t.objectStore('s'));t.oncomplete=()=>ok(r&amp;&amp;r());t.onabort=t.onerror=()=>no(t.error)})}finally{db.close()}},
+  monta(){const o={};for(const k in SD)o[k]={b:cru(k),v:limpoD(SD[k])};for(const k in SR){const G=ler(k,null)||{},b={};for(const i in SR[k]){b[i]={};for(const q in SR[k][i])b[i][q]=(G[i]||{})[q]||null}o[k]={b,v:SR[k]}}return o},
+  async grava(){if(this.indo){this.de=true;return}this.indo=true;let certo=true;do{this.de=false;try{const o=this.monta(),fora=[...this.Ks].filter(k=>!o[k]);await this.usa('readwrite',S=>{for(const k of fora)S.delete(k);for(const k in o)S.put(JSON.stringify(o[k]),k)});this.Ks=new Set(Object.keys(o));certo=true}catch(e){certo=false}}while(this.de);this.indo=false;if(certo!==this.ok){this.ok=certo;this.porta();if(temSobra())repintaSo()}else this.porta()},
+  sai:e=>{e.preventDefault();e.returnValue=''},
+  porta(){const falta=temSobra()&amp;&amp;(!this.ok||this.indo);if(falta!==!!this.lig){this.lig=falta;(falta?addEventListener:removeEventListener)('beforeunload',this.sai)}},
+  mudou(){const tem=temSobra();if(!tem&amp;&amp;!this.tem&amp;&amp;!this.Ks.size)return;if(tem&amp;&amp;!this.tem)this.espera=5e3;this.tem=tem;this.grava();this.porta();if(tem)this.agenda();else{clearTimeout(this.t);this.t=0}},
+  agenda(){if(this.t||!temSobra()||document.visibilityState==='hidden')return;this.t=setTimeout(()=>{this.t=0;this.tenta()},this.espera);this.espera=Math.min(this.espera*2,6e4)},
+  tenta(){if(!temSobra()||!el.isConnected)return;const n=Object.keys(SD).length+Object.keys(SR).length;for(const k in SD)try{localStorage.setItem(k,JSON.stringify(limpoD(SD[k])));delete SD[k]}catch(e){}for(const k in SR)try{localStorage.setItem(k,JSON.stringify(comSobra(k,SR[k])));delete SR[k]}catch(e){}
+   if(Object.keys(SD).length+Object.keys(SR).length===n){if(!this.ok)this.grava();return this.agenda()}this.mudou();if(!semLugar())repintaSo()},
+  /* ao abrir: devolve a reserva que ainda vale. O que a pessoa já mexeu nesta página fica por cima */
+  async volta(){let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;const mexeu=SD[RK()];
+   for(const[k,s]of L){this.Ks.add(k);let x;try{x=JSON.parse(s)}catch(e){continue}if(k.startsWith('linha.turno.rasc.')){if(!SD[k]&amp;&amp;x.b===cru(k))SD[k]=x.v;continue}
+    const G=ler(k,null)||{};for(const i in x.v)for(const q in x.v[i])if(igual((G[i]||{})[q]||null,(x.b[i]||{})[q]||null)){const m=(SR[k]=SR[k]||{})[i]=(SR[k]||{})[i]||{};if(!(q in m))m[q]=x.v[i][q]}}
+   this.tem=temSobra();if(!mexeu&amp;&amp;SD[RK()]){D={novo:SD[RK()].novo||null,ed:SD[RK()].ed||{}};SD[RK()]=D}if(this.tem)this.tenta();this.mudou();if(ultima!==null)repintaSo()}};
+ const textoSobra=()=>SB.ok?'A memória deste celular está cheia. O rascunho está numa área reserva deste celular. Libere espaço.':'O rascunho não coube neste celular. Não feche esta página: ele se perde. Libere espaço.';
  const zero=x=>({id:cod('chk'),criadoEm:new Date().toISOString(),celulas:[],tirar:[],ordem:[],avulsas:[],nome:null,turno:String(turnoAgora(cfgT()).t??''),dia:'',hora:'',fora:[],extra:[],modo:'livre',grupos:null,modelo:null,envio:null,avTexto:'',avTipo:'oknok',...x});
  const avulsas=L=>(L||[]).map(a=>({id:cod('av',6),texto:a.texto,tipo:a.tipo}));
  /* modelo da liderança: célula de linha toda ou de todos os níveis vira células comuns */
@@ -69837,7 +69860,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* a pergunta que acabou de sair ou voltar não puxa a tela com ela: a lista fica onde está */
  let saiu='';
  function pinta(tit,sub,corpo,pe=''){const c=document.activeElement,txt=deTexto(c),cy=txt&amp;&amp;c.getBoundingClientRect().top;const r=rotaAtual(),nova=ultima!==r,f=nova?'':chaveFoco(document.activeElement),y=scrollY,trava=enviando||ocupado,vis=x=>{const q=x.getBoundingClientRect();return q.bottom>140&amp;&amp;q.top<innerHeight-100},Q=nova?[]:[...el.querySelectorAll('[data-q]')],an=Q.find(x=>x.contains(document.activeElement)&amp;&amp;x.dataset.q!==saiu&amp;&amp;vis(x))||Q.find(x=>x.dataset.q!==saiu&amp;&amp;vis(x)),at=an&amp;&amp;an.getBoundingClientRect().top;
-  const html=`<header class="cab"><h1 tabindex="-1">${esc(tit)}</h1><p>${sub}</p></header><div class="tn-c"${trava?' inert':''}>${semLugar()?'<div class="tn-av er" role="alert">Não foi possível guardar o rascunho neste celular. Libere espaço.</div>':''}${corpo}</div>`
+  const html=`<header class="cab"><h1 tabindex="-1">${esc(tit)}</h1><p>${sub}</p></header><div class="tn-c"${trava?' inert':''}>${semLugar()?'<div class="tn-av er" role="alert">'+textoSobra()+'</div>':''}${corpo}</div>`
    +(pe||msg?`<footer class="tn-pe"${trava?' inert':''}>${msg?`<div class="tn-av${msg.erro?' er':''}" id="tnMsg" role="${msg.erro?'alert':'status'}">${esc(msg.t)}</div>`:''}${pe}</footer>`:'');
   let cur=null;if(txt&amp;&amp;!nova)try{cur=[c.selectionStart,c.selectionEnd,c.selectionDirection,c.scrollTop]}catch(e){}
   const fica=txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;emVolta(c,html);if(sozinha&amp;&amp;txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;!fica){deve=true;return vivo()}el.className='tn';if(!fica)el.innerHTML=html;
@@ -69886,7 +69909,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const rascKs=()=>Object.keys(localStorage).filter(k=>k.startsWith('linha.turno.resp.')),fecha_=x=>x.ev&amp;&amp;(x.ev.acao==='concluir'||x.ev.cancelar);
  async function copias(){const C={};for(const id of new Set(rascKs().flatMap(k=>Object.keys(ler(k,null)||{}))))try{const d=await T.visao(id);if(d&amp;&amp;!(await T.fila(id)).some(fecha_))C[id]=d}catch(e){}return C}
  function limpaRasc(L,C){if(L.offline)return;const acabou_=x=>!!x&amp;&amp;FECHADO.includes(x.status)&amp;&amp;Date.parse(x.prazo)+7*864e5<=Date.parse(L.agora),velho=id=>acabou_(L.find(x=>x.id===id)||C[id]);
-  for(const k of rascKs()){const G=ler(k,null)||{},S=Object.keys(G).filter(velho),F=S.flatMap(id=>Object.values(G[id]).flatMap(x=>x&amp;&amp;x.novas||[]));if(!S.length)continue;for(const id of S){delete G[id];if(SR[k]){delete SR[k][id];if(!Object.keys(SR[k]).length)delete SR[k]}}try{Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);jogaFotos(F)}catch(e){}}
+  for(const k of rascKs()){const G=ler(k,null)||{},S=Object.keys(G).filter(velho),F=S.flatMap(id=>Object.values(G[id]).flatMap(x=>x&amp;&amp;x.novas||[]));if(!S.length)continue;for(const id of S){delete G[id];if(SR[k]){delete SR[k][id];if(!Object.keys(SR[k]).length)delete SR[k]}}try{Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);jogaFotos(F)}catch(e){}SB.mudou()}
   for(const x of L)if(C[x.id]&amp;&amp;FECHADO.includes(x.status)&amp;&amp;!FECHADO.includes(C[x.id].status))T.abrir(x.id).catch(()=>{})}
  /* uma leitura por vez; o que chegou ao celular durante ela (LST.viu) é mais novo que o índice lido e vale por cima. O progresso dos abertos vem do documento de cada um */
  async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;LST.viu=new Set();try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});if(!L.offline&amp;&amp;deLista(rotaAtual())&amp;&amp;window.VAC_AVISO&amp;&amp;window.VAC_AVISO.vistaLista)window.VAC_AVISO.vistaLista(L);limpaRasc(L,C);for(const id of LST.viu)await andaLista(id);repintaSo('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
@@ -70035,7 +70058,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho da resposta, da resolução e do fechamento: linha.turno.resp.<ID da pessoa> = {<checklist>:{<pergunta>:…}} ---- */
  const QK=()=>'linha.turno.resp.'+eu().id,rascs=()=>{const c={...(ler(QK(),null)||{})[CHK.id],...copia((SR[QK()]||{})[CHK.id]||{})};for(const k in c)if(!c[k])delete c[k];return c},rasc=k=>rascs()[k]||null;
- function poeRasc(k,x){const G=ler(QK(),null)||{},M=copia(SR[QK()]||{});(M[CHK.id]=M[CHK.id]||{})[k]=x||null;for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}try{localStorage.setItem(QK(),JSON.stringify(G));delete SR[QK()]}catch(e){SR[QK()]=M}}
+ function poeRasc(k,x){const M=copia(SR[QK()]||{});(M[CHK.id]=M[CHK.id]||{})[k]=x||null;try{localStorage.setItem(QK(),JSON.stringify(comSobra(QK(),M)));delete SR[QK()]}catch(e){SR[QK()]=M}SB.mudou()}
  const mudaR=(k,f)=>{const x=rasc(k)||{};f(x);poeRasc(k,x)},jogaFotos=L=>{for(const i of L||[])banco('readwrite',S=>S.delete(i)).catch(()=>{})};
  function comecaR(p,v){const x=rasc(p.id),m=minha(R.vigentes(CHK.doc)[p.id]),mesmo=m&amp;&amp;m.v===v;poeRasc(p.id,x?{...x,v}:{v,obs:mesmo?m.obs:'',valor:m?m.valor:'',peca:m&amp;&amp;m.peca||'',tempo:m&amp;&amp;m.tempo||'',semFoto:mesmo?m.semFoto:'',foto:mesmo?m.foto:[],novas:[],viu:CHK.doc.rev})}
  const rotaQ=(s,k)=>'#chk/'+CHK.id+'/'+s+(k?'/'+encodeURIComponent(k):''),itemK=()=>{const k=rotaAtual().split('/')[3]||'';try{return decodeURIComponent(k)}catch(e){return k}};
@@ -70320,6 +70343,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  addEventListener('hashchange',e=>{if(e.isTrusted)rota()});
  const volta=()=>{if(document.visibilityState==='hidden')return clearTimeout(rel);if(!ativa())return;verCap();if(naTela()&amp;&amp;eu())return void consulta().then(marca);if(deLista(rotaAtual())&amp;&amp;eu())carrega()};
  addEventListener('online',()=>{repintaSo();volta()});addEventListener('offline',()=>repintaSo());document.addEventListener('visibilitychange',volta);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta()});addEventListener('pagehide',()=>SB.tenta());addEventListener('storage',e=>{if(e.newValue===null||(e.oldValue||'').length>e.newValue.length)SB.tenta()});SB.volta();
  return{rota,ativa,repinta:()=>{if(!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)))repinta()},comDedo:()=>dedo};
 };
 </textarea>
