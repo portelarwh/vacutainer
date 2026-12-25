@@ -9184,7 +9184,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* CAD-FILA-PERM (25/12/2026) · a alteração vale com a permissão de quem a fez (porId, só na fila deste navegador), conferida contra o cadastro relido na gravação. Sem ela, não grava:
     fica em retidas, guardada na fila durável, aparece com o motivo e volta sozinha se a permissão voltar. Outra pessoa logada não a perde nem a assina. '' = pode.
     Alteração antiga, sem o ID: vale a permissão de quem está usando. Conta própria (a senha da própria pessoa; o autocadastro dela em Consulta), primeiro uso e a linha do desbloqueio seguem as regras delas */
- negada(o,D){if(o.origem==='bootstrap'&amp;&amp;o.acao==='carga'||o.acao==='desbloqueio')return'';
+ negada(o,D){if(o.origem==='bootstrap'&amp;&amp;o.acao==='carga'||o.acao==='desbloqueio'||o.acao==='descarte'/* só a linha da auditoria (aplicarOp não aplica mais nada): a permissão foi conferida ao descartar, e o registro nunca fica preso */)return'';
   const id=o.porId||uidAtual();if(!id||!D||soAutocadastro(o,id,D))return'';
   const u=cadItem('usuarios',id,D),q=`${(u&amp;&amp;u.nome)||(o.porId&amp;&amp;o.por)||'a pessoa'} (ID ${id})`,pre=o.porId?'':'sem o ID de quem fez, e ';
   /* autor desativado ou fora do cadastro: marcada (_ausente, guardada na fila). De volta ao cadastro, só vale quando essa pessoa entrar */
@@ -9196,7 +9196,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* o que não pode gravar agora, com o motivo: Map alteração → [motivo, depende de outra]. Salvas juntas (_lote) ficam juntas, e a que mexe em item que só existe numa retida espera com ela.
     Se essa criação foi descartada, a edição que dependia dela segue retida, com o motivo, e não trava a fila */
  presas(lote,D){const R=new Map(),T=[...new Set([...lote,...this.fila,...this.retidas])],chave=o=>o.tipo+'|'+o.codigo,edita=o=>!o.item&amp;&amp;o.codigo!=null&amp;&amp;o.acao!=='descarte';for(const o of T){const m=this.negada(o,D);if(m)R.set(o,[m,false])}
-  if(D){const cria=new Set(T.filter(o=>o.item).map(chave));for(const o of T)if(o._dep&amp;&amp;!R.has(o)&amp;&amp;edita(o)&amp;&amp;!cadItem(o.tipo,o.codigo,D)&amp;&amp;!cria.has(chave(o)))R.set(o,['o item que ela altera não existe no cadastro',true])}
+  if(D){const cria=new Set(T.filter(o=>o.item&amp;&amp;o.acao!=='descarte').map(chave));for(const o of T)if(o._dep&amp;&amp;!R.has(o)&amp;&amp;edita(o)&amp;&amp;!cadItem(o.tipo,o.codigo,D)&amp;&amp;!cria.has(chave(o)))R.set(o,['o item que ela altera não existe no cadastro',true])}
   for(let n=-1;n!==R.size;){n=R.size;const L=new Set([...R.keys()].map(o=>o._lote).filter(Boolean)),C=new Set([...R.keys()].filter(o=>o.item&amp;&amp;!cadItem(o.tipo,o.codigo,D)).map(chave));
    for(const o of T)if(!R.has(o)&amp;&amp;(o._lote&amp;&amp;L.has(o._lote)||edita(o)&amp;&amp;C.has(chave(o))))R.set(o,['depende de outra alteração que não pôde ser gravada',true])}
   return new Map(lote.filter(o=>R.has(o)).map(o=>[o,R.get(o)]))},
@@ -9207,7 +9207,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   return lote.filter(o=>!R.has(o))},
  /* autor desativado ou fora do cadastro: quem edita os assuntos da alteração pode descartar (nunca aplicar em nome dele) */
  autorFora(o){const u=o.porId&amp;&amp;this.base?cadItem('usuarios',o.porId,this.base):null;return!!o.porId&amp;&amp;!!this.base&amp;&amp;(!u||u.ativo===false)},
- podeDescartar(o){if(!vacSessaoValida())return false;if(o.porId&amp;&amp;o.porId===uidAtual())return true;const p=usuarioAtual(this.D)&amp;&amp;perfilAtual(this.D);return this.autorFora(o)&amp;&amp;!!p&amp;&amp;admAssuntosOp(o).every(a=>this.nivelAssunto(p,a)==='editar')},
+ podeDescartar(o){if(o.acao==='descarte'||!vacSessaoValida())return false;if(o.porId&amp;&amp;o.porId===uidAtual())return true;const p=usuarioAtual(this.D)&amp;&amp;perfilAtual(this.D);return this.autorFora(o)&amp;&amp;!!p&amp;&amp;admAssuntosOp(o).every(a=>this.nivelAssunto(p,a)==='editar')},
  descartar(o){if(!o||!this.podeDescartar(o))return;const meu=o.porId===uidAtual(),det=opDetalhe(o),de=`${o.por||'?'} (ID ${o.porId})`,em=fmtDT(o.em);
   if(!meu&amp;&amp;!admAssuntosOp(o).every(a=>this.podeEditarAssunto(a)))return;
   if(!confirm(meu?`Descartar esta alteração? ${det}. Ela não foi gravada e não volta.`:`Descartar a alteração de ${de}, feita em ${em}?\n\n${det}\n\nMotivo de não ter gravado: ${o._retida||''}.\nEla não volta. O descarte fica na auditoria, no seu nome.`))return;
@@ -76429,14 +76429,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "7a5dc85e0963de6e4985b4a1ee941868525b104c76ad8d008accbf6208d28e9f",
-      "bytes": 1967496
+      "sha256": "386cc4b8328a14ef07fbcc87e3b780ed409e68bef4260c217e8228bcabec83dc",
+      "bytes": 1967695
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "efe72aa722f97922dad18f8db1c2be32c00ac0a00f099a2c552dca22060d4f14",
+  "enginesSha256": "ef65abb29d32c68e9d1033979a00aa6f581ff3a1c6ba45176bbb058aedf77e31",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
