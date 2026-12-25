@@ -45293,8 +45293,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-linha360',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
- async escrever(obj,dir,nome,lido){const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true});if(lido!==undefined)return vacEscreverSeIgual(h,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou') */
-  const w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
+ async escrever(obj,dir,nome,lido){if(lido!==undefined)return vacEscreverSeLido(dir||this.dir,nome||PAGE.baseFile,JSON.stringify(obj),lido);   /* ATUALIZACAO-PERDIDA (a): a base da gravação, conferida antes de escrever ('ok' ou 'mudou'); SUMIU-NA-ESCRITA: base lida que sumiu não é criada de novo */
+  const h=await(dir||this.dir).getFileHandle(nome||PAGE.baseFile,{create:true}),w=await h.createWritable();await w.write(JSON.stringify(obj));await w.close()},
  async reload(){this._lendoN=(this._lendoN||0)+1;try{return await this._reload()}finally{this._lendoN--}},   /* LEITURA-CRIA r4 (coordenação): quantas leituras estão em curso; o usar() abandonado só relê se ninguém mais lê */
  async _reload(){if(this.test||!this.dir||!this.perm)return;const dir0=this.dir;   /* LEITURA-CRIA r3/r4: a pasta trocada ou desfeita ("Não") durante a leitura não vira erro de leitura da pasta nova; outro objeto da mesma pasta não conta (vacPastaMudou) e quem chamou recebe 'abandonado' */
   try{await this.preparar();const r=await this.ler();if(await vacPastaMudou(this,dir0))return 'abandonado';this.readErr='';if(this._lerErr){this._lerErr=false;this.lastErr=''}   /* 2ª rodada do juiz (#403): leu a base, o erro de leitura da gravação sai da tela */
@@ -75843,8 +75843,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "a70a2bb8fa22c3eb2782402ef70548bb3507cf030785c00b5ac1e906af4c5587",
-      "bytes": 1852514
+      "sha256": "013ea61beb756da7ba41e3ac0224d26f68160ee8a52c33e9b107c3f6bfc511f3",
+      "bytes": 1852601
     },
     {
       "id": "projetos",
@@ -75864,7 +75864,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f9c868ae258cbf3a7b83c894298dbe05b7455758e35eef11b4a368d19a121019",
+  "enginesSha256": "2d5cc0f9c2af60468469419e7ae9b25d225a814847348e0913aaee491734302e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
