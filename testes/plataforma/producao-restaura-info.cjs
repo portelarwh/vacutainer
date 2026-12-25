@@ -4,7 +4,7 @@
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
 (async () => {
   await duas('oee', 'Módulo Produção', async (A) => {
-    const f = A.f, clica = () => f.waitForFunction(() => { const b = document.querySelector('[data-brs$="_teste.json"]'); if (!b) return false; b.click(); return true; }, null, { timeout: 20000 });   // a casca pode redesenhar a tela ao conectar e a lista fica vazia por um instante: espera o botão e clica no mesmo passo
+    const f = A.f, clica = (fim = '_teste.json') => f.waitForFunction(x => { const b = document.querySelector(`[data-brs$="${x}"]`); if (!b) return false; b.click(); return true; }, fim, { timeout: 20000 });   // a casca pode redesenhar a tela ao conectar e a lista fica vazia por um instante: espera o botão e clica no mesmo passo
     await f.waitForFunction(() => Store.S.mode === 'pasta' && Store.S.backend && Store.S.db);
     await f.evaluate(async () => {
       window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
@@ -15,6 +15,10 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       window.__raiz = raiz; App.cfgSec = 'base'; App.route = 'config'; renderNow();
     });
     await f.locator('[data-brs$="_teste.json"]').waitFor({ timeout: 20000 });
+    // 25/12/2026: a tela redesenhada (releitura da base, reconexão) não troca a lista por "Carregando…" enquanto a pasta responde: o clique em Restaurar se perdia
+    { const r = await f.evaluate(async () => { const be = Store.S.backend, lb = be.listBackups; be.listBackups = async () => { await new Promise(r => setTimeout(r, 1200)); return lb.call(be); };
+        const b = () => document.querySelector('[data-brs$="_teste.json"]'); renderNow(); const b0 = b(), logo = !!b0; await new Promise(r => setTimeout(r, 1800)); be.listBackups = lb; return { logo, mesmo: b() === b0 && !!b0 }; });
+      assert.deepEqual(r, { logo: true, mesmo: true }, 'a lista de backups some no redesenho e o clique se perde: ' + JSON.stringify(r)); }
     await clica();
     await f.locator('#rsOk').waitFor({ timeout: 15000 }).catch(async () => { throw new Error('sem confirmação: ' + await f.evaluate(() => __av.join(' | '))); });
     assert.match(await f.evaluate(() => document.querySelector('#rsOk').closest('.overlay,.modal,[role="dialog"]')?.innerText || document.body.innerText), /_teste\.json[\s\S]*dias/);
@@ -29,8 +33,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       const w = await (await d.getFileHandle('oee-vacutainer-base_2026-11-13_antigo.json', { create: true })).createWritable(); await w.write(JSON.stringify(base)); await w.close();
       __av.length = 0; App.cfgSec = 'base'; App.route = 'config'; renderNow();
     });
-    await f.locator('[data-brs$="_antigo.json"]').waitFor({ timeout: 20000 });
-    await f.evaluate(() => document.querySelector('[data-brs$="_antigo.json"]').click()); await f.waitForTimeout(1500);
+    await clica('_antigo.json'); await f.waitForTimeout(1500);
     assert.equal(await f.locator('#rsOk').isVisible().catch(() => false), false, 'pediu o motivo para um backup de versão anterior');
     assert.ok(await f.evaluate(() => __av.some(x => /versão anterior/i.test(x))), 'sem aviso de versão anterior: ' + await f.evaluate(() => __av.join(' | ')));
     // juiz próprio do #399: com conflito de gravação aberto, Restaurar recusa (apagaria as alterações sem cópia e deixaria a tela incoerente)
