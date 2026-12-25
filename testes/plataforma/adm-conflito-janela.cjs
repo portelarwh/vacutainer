@@ -32,6 +32,15 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), 
       await A.f.evaluate(() => __fora(async () => { await __ed('familias', 'F3', 'nome', 'A um'); await __ed('familias', 'F3', 'nome', 'A dois'); })); await B1('familias', 'F3', 'nome', 'De B'); await abertas();
       await A.f.evaluate(() => Cad.gravar()); await A.f.waitForSelector('#coreModal [data-cd]'); assert.equal(await A.f.locator('#coreModal [data-ca]').count(), 1, 'uma decisão de cada vez, na ordem'); await A.f.click('#coreModal [data-ca]');
       assert.deepEqual(await janelas(), { conf: 'salvo', aberta: false }, 'uma janela só'); assert.equal((await ler()).familias.find(x => x.codigo === 'F3').nome, 'A dois');
+      // três ou mais: a resolvida sozinha leva o valor dela adiante; um clique grava a última
+      await A.f.evaluate(() => __fora(async () => { for (const v of ['A um', 'A dois', 'A três', 'A quatro']) await __ed('familias', 'F2', 'nome', v); })); await B1('familias', 'F2', 'nome', 'De B');
+      await A.f.evaluate(() => Cad.gravar()); await A.f.waitForSelector('#coreModal [data-ca]'); await A.f.click('#coreModal [data-ca]');
+      assert.deepEqual(await janelas(), { conf: 'salvo', aberta: false }, 'um clique resolve as quatro'); assert.equal((await ler()).familias.find(x => x.codigo === 'F2').nome, 'A quatro');
+      // a do meio ainda depende de outro campo: a de baixo espera por ela, e nada diz que o próprio valor é de outra pessoa
+      await A.f.evaluate(() => __fora(async () => { await __ed('familias', 'F2', 'nome', 'N um'); await Cad.op({ acao: 'edição', tipo: 'familias', codigo: 'F2', mudancas: { nome: { antes: 'N um', depois: 'N dois' }, cor: { antes: '#112233', depois: '#aa0000' } }, motivo: 'teste' }); await __ed('familias', 'F2', 'nome', 'N três'); }));
+      await B1('familias', 'F2', 'nome', 'Outro de B'); await B1('familias', 'F2', 'cor', '#00bb00'); await A.f.evaluate(() => Cad.gravar()); await A.f.waitForSelector('#coreModal [data-ca]'); await A.f.click('#coreModal [data-ca]');
+      const meio = await A.f.evaluate(() => ({ n: document.querySelectorAll('#coreModal [data-ca]').length, espera: document.querySelectorAll('#coreModal [data-espera]').length, t: document.querySelector('#coreModal .card').innerText })); assert.deepEqual([meio.n, meio.espera], [1, 1]); assert.match(meio.t, /"cor" foi mudado/); assert.doesNotMatch(meio.t, /"nome" foi mudado/);
+      await A.f.click('#coreModal [data-ca]'); assert.deepEqual(await janelas(), { conf: 'salvo', aberta: false }); assert.deepEqual((({ nome, cor }) => [nome, cor])((await ler()).familias.find(x => x.codigo === 'F2')), ['N três', '#aa0000']);
       // descartar a 1ª: a 2ª ainda é uma escolha, na mesma janela
       await A.f.evaluate(() => __fora(async () => { await __ed('familias', 'F4', 'nome', 'A um'); await __ed('familias', 'F4', 'nome', 'A dois'); })); await B1('familias', 'F4', 'nome', 'De B');
       await A.f.evaluate(() => Cad.gravar()); await A.f.waitForSelector('#coreModal [data-cd]'); await A.f.click('#coreModal [data-cd]'); assert.match(await A.f.locator('#coreModal').innerText(), /A dois/); await A.f.click('#coreModal [data-ca]');

@@ -9440,11 +9440,13 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
  /* CEL-CONFLITO-BLOCO: alterações seguidas da mesma pessoa no mesmo campo são decididas na ordem. espera = a de cima ainda não foi decidida.
     Aplicada a de cima, a de baixo passa a comparar com o que ela grava: se era só a continuação, não há mais o que perguntar */
- esperaOutra(C,i){const c=C[i];return!!c.campos&amp;&amp;C.slice(0,i).some(d=>d.op.tipo===c.op.tipo&amp;&amp;String(d.op.codigo)===String(c.op.codigo)&amp;&amp;(d.tipo==='existe'||(d.campos||[]).some(x=>c.campos.some(y=>y.campo===x.campo))))},
- seguidas(C,op){const o=this.fila.find(x=>x.id===op.id);if(!o)return;
+ esperaOutra(C,i){const c=C[i];return!!c.campos&amp;&amp;C.slice(0,i).some(d=>d.op.tipo===c.op.tipo&amp;&amp;String(d.op.codigo)===String(c.op.codigo)&amp;&amp;(d.tipo==='existe'||c.campos.some(y=>y.campo in(d.op.mudancas||{})||(d.campos||[]).some(x=>x.campo===y.campo))))},
+ seguidas(C,op){const o=this.fila.find(x=>x.id===op.id);if(!o)return;const vale=new Map(),leva=p=>{for(const[k,m]of Object.entries(p.mudancas||{}))vale.set(k,m.depois)};leva(o);   /* vale = como cada campo fica até aqui; a alteração resolvida sozinha leva o valor dela para a seguinte */
   for(let j=0;j<C.length;j++){const y=C[j];if(!y.campos||y.op.tipo!==op.tipo||String(y.op.codigo)!==String(op.codigo))continue;const n=y.campos.length;
-   y.campos=y.campos.filter(x=>{const m=(o.mudancas||{})[x.campo];if(!m)return true;x.atual=clone(m.depois);return!deq(x.atual,x.antes)&amp;&amp;!deq(x.atual,x.depois)});
-   if(!y.campos.length){this._resolvidas.push(y.op.id);C.splice(j--,1)}else if(y.campos.length<n)y.motivo=y.campos.map(x=>`"${x.campo}" foi mudado por outra pessoa`).join('; ')}},
+   y.campos=y.campos.filter(x=>{if(!vale.has(x.campo))return true;x.atual=clone(vale.get(x.campo));return!deq(x.atual,x.antes)&amp;&amp;!deq(x.atual,x.depois)});
+   if(!y.campos.length){this._resolvidas.push(y.op.id);C.splice(j--,1);leva(y.op);continue}
+   for(const k of Object.keys(y.op.mudancas||{}))vale.delete(k);   /* ainda a decidir: as de baixo esperam por ela */
+   if(y.campos.length<n)y.motivo=y.campos.map(x=>`"${x.campo}" foi mudado por outra pessoa`).join('; ')}},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* contrato 2: vigências que outra pessoa gravou, corrigiu ou retirou e que a minha alteração tiraria, desfaria ou traria de volta (em qualquer lista com data "de" ou "from"). Com uma delas, não há "Aplicar a minha" */
   const tira=c=>cadVigPerde(c);
@@ -77092,14 +77094,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "064ddf2ecf6160444b0605e30dc47ec0722da928ee7d28b89966abef47fa4952",
-      "bytes": 1976840
+      "sha256": "f2771fb88ad79f2a969d3b20ec5c467792dc5200204711eed47a0b9118fac4d1",
+      "bytes": 1977220
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b3060f3ebca54600624ee752eca7c0ed3de1ad971d8124a1dba24bfb78f77729",
+  "enginesSha256": "e8a7f35b70ddf9d957676b25bceda4aadcdeb699afd9c20bb21f85bc086d915a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
