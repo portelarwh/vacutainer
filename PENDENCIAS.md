@@ -174,7 +174,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - A lista de ações de "configurar" do kit comum ainda cita `[data-ptsalvar]`, que não existe mais (o botão é `[data-ptgravar]`; a Linha 360° confere a permissão no próprio módulo).
   - Estação antiga (Linha 3.11.2) na mesma pasta pode deixar um equipamento em dois pontos, e o export sem `semLocal`, até a versão nova gravar.
   - Arrastar um pino com o dedo rola a página (já existia).
-  - Ponto desativado por outra estação: o vínculo recusado continua na auditoria como `vinculo`; nome/fluxo editado na fila entra no ponto desativado sem aviso; separar só recusa quando a tela já sabe que a origem está desativada; contorno de área desativada nesse meio tempo ainda é gravado.
+  - Ponto desativado por outra estação: separar só recusa quando a tela já sabe que a origem está desativada. Nome, fluxo e contorno de área desativada nesse meio tempo são gravados, com aviso (25/12/2026).
 - **Limites da entrega 3:**
   - Janela da foto aberta não é atualizada quando outra estação troca o dono; reabra.
   - Arrastar um pino de foto não mostra sugestão.

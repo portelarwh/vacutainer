@@ -46726,8 +46726,8 @@ const pontoInativo=(D,id)=>(D.pontos||[]).some(p=>String(p.id)===String(id)&amp;
 function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
- if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
- if(op.det===VINC_NADA||op.det===VINC_JA)delete op.det;
+ if([VINC_NADA,VINC_JA,VINC_NAO].includes(op.det))delete op.det;
+ if(alvo!==null&amp;&amp;pontoInativo(D,alvo)){const ja=D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod));op.det=ja?VINC_JA:VINC_NAO;return ja?undefined:false}
  if(cod&amp;&amp;op.seLivre){const p=D.pontos.find(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)),m=p&amp;&amp;op.viaSobre&amp;&amp;op._seq?colocouMeu(D,cod,String(p.id)):null,vence=m&amp;&amp;seqAntes(colocPar(m),colocPar(op));
   if(m)colocEst(D).ev.push({velho:vence?String(p.id):alvo,o:vence?m:op});if(p&amp;&amp;!vence){op.det=VINC_NADA;return}}   /* LINHA-COLOCAR-VOLTA: só tira o equipamento de onde uma alteração mais velha deste navegador o pôs */
  /* LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO (25/12/2026): já estava só nesse ponto, ou já não estava no ponto a desvincular: nada muda, e a alteração não passa a ser quem o pôs lá */
@@ -46748,10 +46748,11 @@ const colocEst=D=>{let x=COLOCOU.get(D);if(!x)COLOCOU.set(D,x={pos:new Map(),ev:
 const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto, o desvincular de onde ele já não está): vai para a auditoria e não conta como quem o pôs */
 const colocMinha=id=>(Store._minhas&amp;&amp;Store._minhas.get(String(id)))||Store.queue.find(o=>String(o.id)===String(id))||null;
 const VINC_JA='já estava nesse ponto';   /* idem, do vínculo ao ponto em que o equipamento já estava: o deste navegador não prova que foi ele quem o pôs lá; o de outra estação vale como dela */
+const VINC_NAO='não gravado: ponto desativado';   /* EQ-ARV-02: o vínculo e o contorno recusados ficam na auditoria com o motivo, e não como feitos */
 /* o Colocar são duas alterações (o ponto e o vínculo, _seq + 1): com outro Colocar do mesmo instante, compara-se o ponto dos dois, e o par anda junto */
 const colocPar=o=>o.viaSobre&amp;&amp;o.seLivre&amp;&amp;[...Store.queue,...(Store._minhas?Store._minhas.values():[])].find(l=>l.k==='local'&amp;&amp;l._seq&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto))||o;
 /* a última entrada do equipamento na auditoria, sem as que não tiveram efeito */
-function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA)continue;const m=colocMinha(a.id);if(m&amp;&amp;a.det===VINC_JA||m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
+function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA||a.det===VINC_NAO)continue;const m=colocMinha(a.id);if(m&amp;&amp;a.det===VINC_JA||m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
 function colocouMeu(D,cod,ponto){const x=colocEst(D).pos.get(cod);if(x)return x.ponto===ponto?x.o:null;const a=colocouPor(D,cod,ponto),m=a&amp;&amp;a.id?colocMinha(a.id):null;
  return m&amp;&amp;m.k==='vinculo'&amp;&amp;m._seq&amp;&amp;m._pasta&amp;&amp;m._pasta===Store.origem&amp;&amp;String(m.cod)===cod&amp;&amp;String(m.ponto)===ponto?m:null}
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
@@ -46766,7 +46767,7 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
   if(p&amp;&amp;!(op._seq&amp;&amp;colocouMeu(D,c,String(p.id))))return false}
  if(op.cadProp&amp;&amp;!fmPode('configurar'))return false;   /* Entrega 5b · aprovação da proposta de cadastro: só quem configura, também na fila */
  if(pontoNaoNasceu(D,op))return false;   /* A0: renomear, contorno ou vínculo de um ponto que não está na base (o Colocar que o criaria foi recusado) */
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.det===VINC_NAO)delete op.det;if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol)){op.det=VINC_NAO;return false}up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='cadProp'&amp;&amp;op.t==='foto'){const x=(D.cadPropostas||[]).find(y=>y&amp;&amp;y.id===op.it.id),f=x&amp;&amp;(x.fotos||[]).find(g=>g.de===op.it.de);if(!f)return false;
   if(f.para!==op.it.para){f.trocas=(f.trocas||[]).concat([{antes:f.para,para:op.it.para,em:op.it.em,porId:op.it.porId}]);f.para=op.it.para;f.sha256=op.it.sha256}}
  else if(op.k==='cadProp'){if(!Array.isArray(D.cadPropostas))D.cadPropostas=[];if(!D.cadPropostas.some(x=>x&amp;&amp;x.id===op.it.id))D.cadPropostas.push(clone(op.it))}
@@ -47440,9 +47441,14 @@ function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNo
 function colocouAvisa(D){const E=colocEst(D),ja=new Set(),nome=q=>q&amp;&amp;(q.porId&amp;&amp;q.porId===vacPessoa.eu().id?'você':vacPessoa.nome(q.porId,q.por))||'pessoa não identificada';
  for(const{velho,o}of E.ev.splice(0)){const c=String(o.cod),p=(D.pontos||[]).find(q=>String(q.id)===velho),onde=pontoDoEq(c);if(!p||p.ativo===false||!onde||String(onde)===velho||ja.has(velho+'|'+c))continue;ja.add(velho+'|'+c);
   toast(`${c}: fica no Ponto ${numeroPonto(P(onde))}, colocado por ${nome(colocouMeu(D,c,String(onde)))} depois, neste computador. O Ponto ${numeroPonto(p)}, onde ${nome(o)} o tinha colocado, continua no mapa sem ele. Confira.`,1)}}
+/* EQ-ARV-02: alteração que entrou num ponto ou área que outra estação desativou enquanto ela esperava. Nada se perde, mas não aparece no mapa: diz uma vez por registro. Quem desativou por aqui já sabe */
+function inativoAvisa(D,ops,recusadas){const ja=new Set(),des=(x,o)=>x&amp;&amp;x.k===o.k&amp;&amp;x.it&amp;&amp;x.it.id===o.it.id&amp;&amp;x.it.ativo===false;
+ for(const o of ops){if(o.k!=='ponto'&amp;&amp;o.k!=='area'||recusadas.includes(o)||!o.it||'ativo'in o.it||ja.has(o.k+o.it.id))continue;const r=((o.k==='ponto'?D.pontos:D.areas)||[]).find(x=>x.id===o.it.id);
+  if(!r||r.ativo!==false||[...ops,...(Store._minhas?Store._minhas.values():[])].some(x=>des(x,o)))continue;ja.add(o.k+r.id);
+  toast(o.k==='ponto'?`Ponto ${numeroPonto(r)} está desativado: a sua alteração foi gravada nele, mas ele não aparece no mapa.`:`A área “${r.nome||(AREAS_PADRAO.find(x=>x.id===r.id)||{}).nome||r.id}” está desativada: a sua alteração foi gravada nela, mas ela não aparece no mapa.`,1)}}
 /* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador), não diz "outra estação" */
 const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!por||por!==user()}};
-function pontoConfere(recusadas,ops,antes,D){if(D)colocouAvisa(D);if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+function pontoConfere(recusadas,ops,antes,D){if(D){colocouAvisa(D);inativoAvisa(D,ops,recusadas)}if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
@@ -77057,8 +77063,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "9b82290264e5b90985d2b4eed393e8c1db7c29e0506bfa4241e48143a8faa79d",
-      "bytes": 1887298
+      "sha256": "315c5c5a7162264e915fc4658d9911715842709dfe5c97264ae9793709b9abea",
+      "bytes": 1888566
     },
     {
       "id": "projetos",
@@ -77078,7 +77084,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "881ea7cbbe126bbadfefb57dfe9e5c17d3e0e905a61da9d96edcc5c7fd339c23",
+  "enginesSha256": "bd3778a6ac75ee376ce6989a1b13a8826fbd19dfd0365335c87bef03063e1e5d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

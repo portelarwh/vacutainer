@@ -451,3 +451,17 @@ test('LINHA-SEM-EFEITO: desvincular o que já não estava lá fica "sem efeito",
  coloca(K,rel,'pt-k','X01');await K.salvar();assert.match(dosX(K)[0],recusado);
  vincula(C,rel,'X01',null,'5');await C.salvar();assert.deepEqual([eqDe(P,'5'),detX(P).at(-1)],[[],['Bia','']],'desvincular de verdade não leva a marca');
 });
+
+/* EQ-ARV-02 (25/12/2026): ponto ou área que outra estação desativou enquanto a alteração esperava na fila */
+test('EQ-ARV-02: nome e fluxo de ponto desativado, e contorno de área desativada, gravam com aviso; vínculo e contorno de ponto recusados não ficam na auditoria como feitos',async()=>{
+ const aud=(P,k,ref)=>P.base().auditoria.filter(a=>a.k===k&&String(a.ref)===ref).map(a=>a.det||''),des=(E,k,id)=>E.commit({k,it:{id,ativo:false}}),av=(E,re)=>E.avisos.filter(a=>re.test(a));
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',nome:'Novo nome'}});A.commit({k:'ponto',it:{id:'3',fluxo:'vidro'}});A.commit({k:'area',it:{id:'preparo',pol:'1,1 9,1 9,9'}});A.commit({k:'vinculo',cod:'X01',ponto:'3'});A.commit({k:'ponto',it:{id:'2',nome:'Dois'}});
+  des(C,'ponto','3');des(C,'area','preparo');await C.salvar();await A.salvar();assert.equal(A.S.queue.length,0);
+  const p=P.base().pontos.find(x=>x.id==='3');assert.deepEqual([p.nome,p.fluxo,p.ativo],['Novo nome','vidro',false]);
+  assert.equal(av(A,/^Ponto 3 está desativado/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^A área “.+” está desativada/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^Ponto 2/).length,0);
+  assert.deepEqual(aud(P,'vinculo','X01'),['não gravado: ponto desativado'])}
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',pol:'1,1 9,1 9,9'}});des(C,'ponto','3');await C.salvar();await A.salvar();assert.deepEqual(aud(P,'ponto','3'),['','não gravado: ponto desativado']);assert.equal(av(A,/contorno não foi gravado/).length,1)}
+ /* quem desativa, ou reativa, sabe: sem aviso */
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',nome:'N'}});des(A,'ponto','3');await A.salvar();assert.deepEqual(av(A,/desativad/),[]);
+  await C.S.reload();C.commit({k:'ponto',it:{id:'3',nome:'Voltou'}});C.commit({k:'ponto',it:{id:'3',ativo:true}});await C.salvar();assert.deepEqual(av(C,/desativad/),[]);assert.equal(P.base().pontos.find(x=>x.id==='3').ativo,true)}
+});
