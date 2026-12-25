@@ -730,6 +730,8 @@ const vacNaoAchou = e => !!e &amp;&amp; (e.name === 'NotFoundError' || e.name ==
 /* LEITURA-CRIA r4 (juiz): a pasta mudou durante uma leitura? Outro objeto da MESMA pasta (o init() troca o handle) não é mudança. Na dúvida
    (erro ao comparar) conta como mudada: quem lia não conclui nada sobre a pasta nova, nem que a base falta. */
 const VAC_PASTA_MUDOU = 'A pasta mudou durante a leitura e a base não foi lida. Toque em Trocar pasta e escolha a pasta de novo.';   /* LEITURA-CRIA r4 (coordenação): nunca tela sem dado e sem aviso */
+/* LEITURA-CRIA-MOTIVO (25/12/2026): a pasta saiu no meio da gravação (Cancelar em "Criar a base nesta pasta?"): o motivo é esse, e não o erro técnico de ler sem pasta */
+const vacErroSemPasta = (S, e) => S.dir ? e : new Error(S._criarNao ? S.naoCriar() : VAC_PASTA_MUDOU);
 async function vacPastaMudou(S, dir0) { if (S.dir === dir0) return false; if (!S.dir || !dir0) return true; try { return !(await vacMesmaPasta(S.dir, dir0)); } catch (e) { return true; } }
 async function vacMesmaPasta(a, b) {
   if (a === b) return true;
@@ -3767,7 +3769,7 @@ VAC_PODE_MAPA.linha = {
   lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"],#cilOntem button:not([data-cilontdia])',
   montar: '[data-mt-ed],#cilCalPux',
   fechar: '#fmConfirmar,#fmDevolver,#fmReabrir,#cilReabrir',
-  configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,[data-ptsalvar],#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
+  configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
 };
 /* 1.4.0 · FORM-01: formulários. configurar = criar, editar e emitir o formulário (como o cadastro de checklist); lancar = avaliar
    OK/NC/N/A e marcar como executado (rotina do turno); fechar = confirmar, devolver para ajuste ou reabrir. As gravações conferem
@@ -4067,6 +4069,8 @@ window.vacPagina = (() => {
   /* o mesmo texto, só formatado pela página: espaços, separador de milhar (grupos de 3, só em campo de texto; em campo numérico o ponto é decimal) ou o ID que virou o nome da pessoa */
   const mesmoTexto = (a, b, num) => { if (num &amp;&amp; a !== '' &amp;&amp; b !== '') return +a === +b; const n = s => { const k = String(s).replace(/\s+/g, ' ').trim(); return !num &amp;&amp; /^\d{1,3}(?:[. ]\d{3})+(,\d+)?$/.test(k) ? k.replace(/[. ]/g, '') : k; }; if (n(a) === n(b)) return true; try { const p = vacPessoa.deTexto(a).id; return !!p &amp;&amp; p === vacPessoa.deTexto(b).id || !!p &amp;&amp; vacPessoa.nome(p, '') === n(b); } catch (e) { return false; } };
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
+  /* o valor com que o campo foi desenhado; lista não tem defaultValue (25/12/2026) */
+  const veioCom = c => c.type === 'checkbox' ? !c.checked : c.tagName === 'SELECT' ? ([...c.options].find(o => o.defaultSelected) || c.options[0] || {}).value ?? '' : c.defaultValue;
   const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
   /* de quem é o campo: a escolha da página (App, ui, Cad.ui, Reu, com o que há dentro delas), os botões e linhas marcados, as datas e listas à volta dele (as de outro cartão só valem para o cartão delas),
@@ -4093,7 +4097,7 @@ window.vacPagina = (() => {
     /* a página se redesenhou no meio da digitação e passou o texto para este campo novo: o valor de antes é o do campo antigo, não o pedaço já digitado */
     const i = irmaos.indexOf(c), velho = ultCampo &amp;&amp; ultCampo.c === c ? [...tocados].find(([x, u]) => !x.isConnected &amp;&amp; !u.segredo &amp;&amp; u.k === k &amp;&amp; u.i === i &amp;&amp; u.n === irmaos.length &amp;&amp; u.v === ultCampo.v &amp;&amp; (c.type === 'checkbox' ? c.defaultChecked : c.defaultValue) !== u.v) : null;
     if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); return tocados.set(c, velho[1]); }
-    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue, r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase() });
+    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : veioCom(c), r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase() });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
      e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
@@ -4103,15 +4107,15 @@ window.vacPagina = (() => {
   function guardaDigitado(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
     const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
-    for (const [c, t] of [...tocados]) {
-      let e = c;
-      if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
-        tocados.delete(c); const l = antes.get(t.k); e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
-        if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : e.defaultValue) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
-      }
+    /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
+    for (const [c, t] of [...tocados]) if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
+      tocados.delete(c); const l = antes.get(t.k), e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
+      if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : veioCom(e)) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
+    }
+    for (const [e, t] of [...tocados]) {
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, nome: v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
@@ -4124,7 +4128,7 @@ window.vacPagina = (() => {
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
         tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
-      const T = fora.map(x => typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
+      const T = fora.map(x => typeof x.v === 'string' ? (x.nome ?? x.v).trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
       const O = outro.map(x => String(x.v).trim()).filter(Boolean);
       if (O.length &amp;&amp; typeof toast === 'function') toast('O valor deste campo mudou na pasta. O que você digitou e não salvou não foi levado: "' + O.join('" · "').slice(0, 300) + '"', 15000);
@@ -42591,7 +42595,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacConfirmou(ops,D,fresh&amp;&amp;fresh.obj);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh&amp;&amp;fresh.obj,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.findBase())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
     if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;   /* PARADAS-5VOLTAS (juiz da coordenação): como nos outros motores, as 5 tentativas sem confirmação não deixam a pendência sem mensagem */
-  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
+  }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');if(!(await this.exists(nm,d))){await this.writeJSON(nm,obj,d);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* 1.2.12 · falha registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
   /* 3ª rodada do juiz (#403): leitura ou gravação que falha avisa, sem erro solto na página */
@@ -44299,7 +44303,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
-  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -44671,7 +44675,9 @@ function quadroCorpo(est,L){const cn=k=>k==='todas'?L.length:L.filter(x=>x.nv===
  ${aS?`<h3 class="sq-gt">Área ${esc((A.lista.find(a=>a.codigo===aS)||{}).rotulo)} <small class="muted">${L.length}</small></h3>`:''}${App.agr==='fluxo'&amp;&amp;!Ext.lin?`<p class="sq-av">Sem os pontos da Linha 360° para agrupar por fluxo${Ext.linErr?': '+esc(Ext.linErr):''}. Mostrando por saúde.</p>`:''}
  ${G.every(g=>!g[1].length)?'<p class="small muted">Nenhum equipamento neste filtro.</p>':G.map(([t,l])=>`${t?`<h3 class="sq-gt">${esc(t)} <small class="muted">${l.length}</small></h3>`:''}<div class="sq-g">${l.map(x=>peca(x,est,L,abrir)).join('')}</div>`).join('')}`}
 
-function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
+/* o F5 volta ao equipamento aberto: guardado só nesta aba do navegador */
+function fichaAberta(c){try{if(c)sessionStorage.setItem('equip.ficha',c);return sessionStorage.getItem('equip.ficha')||''}catch(e){return''}}
+function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=(E.find(x=>x.codigo===fichaAberta())||E[0]).codigo;if(E.some(x=>x.codigo===App.eq))fichaAberta(App.eq);const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
  const lista=`<div class="card lista">${areaSelect()}<input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>naArea(x.codigo)&amp;&amp;(!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q))).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length,sx=saudeEq(x,est0,hj0,jn0);return`<button type="button" class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"${x.codigo===App.eq?' aria-current="true"':''} aria-label="${esc(x.nome+' ('+x.codigo+'), '+sx.rot+(n?', '+n+' OS aberta'+(n>1?'s':''):''))}"><i class="fs-d ${sx.nv}" aria-hidden="true"></i><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</button>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
  if(!e)return`<div class="lay2">${lista}<div class="card"><p>Os equipamentos vêm do cadastro da Administração (Administração › Equipamentos). <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir na Administração ↗</a></p></div></div>`;
  const ehA=areaEq().ehArea(e.codigo),falA=ehA&amp;&amp;App.fsub==='falhas'&amp;&amp;(App.falArea??areaSel()===e.codigo),aS=ehA?areaEq().codigos(e.codigo):null;   /* EQ-ARV-06 */
@@ -45527,7 +45533,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
-  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -46855,6 +46861,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
    const b=naBase(on);if(igual(b,val(on)))continue;
    if((al.k==='ponto'||velhaPad(al))&amp;&amp;Object.values(velhaValores(on,al,cru||{},base)[g]).every(v=>v===null))continue;   /* registro sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
    if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de))&amp;&amp;!L.some(o=>o!==on&amp;&amp;!o.seLivre&amp;&amp;(o.ponto!=null||o.de==null||String(o.de)===b.local)))continue;   /* aplicada, não mexe no que está na base; com outro vínculo antes na fila, mexe: vincular e desvincular (ou desvincular e colocar) na mesma leva tirava calado o de outra estação */
+   if(on.k==='vinculo'&amp;&amp;on.ponto!=null&amp;&amp;inativoNaFila(base,this.queue,on))continue;   /* EQ-ARV-02: o ponto está desativado e o vínculo vai ser recusado: não entra no lugar de nada, e quem diz é avisoInativo */
    const minha=a=>(this._minhas&amp;&amp;this._minhas.get(String(a.id)))||null;
    /* a auditoria não diz o campo, mas das alterações deste navegador ele é conhecido: a que mexeu só em outro campo do registro não entra na conta de quem é mais nova */
    const toca=a=>{const m=minha(a),y=m&amp;&amp;velhaAlvo(m);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id?g in velhaValores(m,al,null):null},Ac=A.filter(a=>toca(a)!==false),Ag=Ac.length?Ac:A;
@@ -46955,7 +46962,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
-  }catch(e){if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
+  }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
   this.lastErr=e.message;const o=filaDeOutro(this.queue);toast(o?`${o.n>1?o.n+' alterações':'Alteração'} de ${o.nomes}, neste navegador, ainda não gravada${o.n>1?'s':''}: ${e.message}`:'Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this._redesenhar){this._redesenhar=false;telaRedesenhar()}if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
@@ -46993,7 +47000,7 @@ const desenhando=()=>App.tab==='config'&amp;&amp;!!App.desenho;
 /* como achar de novo, depois do redesenho, o que estava com o foco */
 function telaSeletor(a){if(!a||a===document.body)return'';if(a.id)return'#'+CSS.escape(a.id);const q=v=>'"'+CSS.escape(v)+'"',tr=a.closest('tr[data-pt]');
  if(tr)return`tr[data-pt=${q(tr.dataset.pt)}] `+(a.dataset.c?`[data-c=${q(a.dataset.c)}]`:a.matches('[data-eq]')?`[data-eq][value=${q(a.value)}]`:'summary');
- if(a.dataset.pin)return`[data-pin=${q(a.dataset.pin)}]`;
+ for(const k of['pin','eqfoco','eqfotos'])if(a.dataset[k])return`[data-${k}=${q(a.dataset[k])}]`;
  const fid=a.form&amp;&amp;a.form.getAttribute('id');   /* getAttribute: um campo name="id" esconde form.id */
  return a.name&amp;&amp;fid?`#${CSS.escape(fid)} [name=${q(a.name)}]`+(a.type==='checkbox'?`[value=${q(a.value)}]`:''):''}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato();Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();if(telaRetrato()===antes&amp;&amp;(App.tab==='config'||App.tab==='mapa'))topo();else telaRedesenhar()})}   /* sem mudança, só a planta deixa de redesenhar (menu e lista abertos); as outras abas redesenham como antes (Limpeza: a execução aberta acompanha a outra estação) */
@@ -47107,13 +47114,17 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
 const pontoAlvo=op=>op.k==='ponto'?op.it&amp;&amp;op.it.id:op.k==='vinculo'?op.ponto:null;
 const pontoNaoNasceu=(D,op)=>{const id=pontoAlvo(op);return id!=null&amp;&amp;!PONTOS_PADRAO.some(q=>String(q.id)===String(id))&amp;&amp;!(D.pontos||[]).some(p=>String(p.id)===String(id))};
 const pontoInativo=(D,id)=>(D.pontos||[]).some(p=>String(p.id)===String(id)&amp;&amp;p.ativo===false);
+/* o ponto do vínculo estará desativado quando ele for aplicado: conta o que a própria fila desativa ou reativa antes dele */
+const inativoNaFila=(D,Q,op)=>{const m=Q.slice(0,Q.indexOf(op)).filter(o=>o.k==='ponto'&amp;&amp;o.it&amp;&amp;String(o.it.id)===String(op.ponto)&amp;&amp;'ativo'in o.it).pop();return m?m.it.ativo===false:pontoInativo(D,op.ponto)};
 function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
- if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
- if(op.det===VINC_NADA)delete op.det;
+ if([VINC_NADA,VINC_JA,VINC_NAO].includes(op.det))delete op.det;
+ if(alvo!==null&amp;&amp;pontoInativo(D,alvo)){const ja=D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod));op.det=ja?VINC_JA:VINC_NAO;return ja?undefined:false}
  if(cod&amp;&amp;op.seLivre){const p=D.pontos.find(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)),m=p&amp;&amp;op.viaSobre&amp;&amp;op._seq?colocouMeu(D,cod,String(p.id)):null,vence=m&amp;&amp;seqAntes(colocPar(m),colocPar(op));
   if(m)colocEst(D).ev.push({velho:vence?String(p.id):alvo,o:vence?m:op});if(p&amp;&amp;!vence){op.det=VINC_NADA;return}}   /* LINHA-COLOCAR-VOLTA: só tira o equipamento de onde uma alteração mais velha deste navegador o pôs */
+ /* LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO (25/12/2026): já estava só nesse ponto, ou já não estava no ponto a desvincular: nada muda, e a alteração não passa a ser quem o pôs lá */
+ if(cod){const em=D.pontos.filter(p=>tem(p,cod));if(alvo!==null?em.length===1&amp;&amp;String(em[0].id)===alvo:!em.some(p=>op.de==null||p.id===String(op.de))){op.det=alvo===null?VINC_NADA:VINC_JA;return}}
  if(cod&amp;&amp;op._seq)colocEst(D).pos.set(cod,{ponto:alvo,o:op});
  if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
  if(alvo===null)return;
@@ -47127,12 +47138,14 @@ function vinculoAplicar(D,op){
    equipamento, com aviso (colocouAvisa). Sem a prova (outra estação por último, auditoria sem a linha, dúvida), o Colocar é recusado com aviso: nunca tira o que outra estação fez */
 const COLOCOU=new WeakMap();   /* cópia da base → {pos: equipamento → {ponto, o} posto pela fila aplicada nela; ev: pontos que ficaram sem o equipamento}; só na memória */
 const colocEst=D=>{let x=COLOCOU.get(D);if(!x)COLOCOU.set(D,x={pos:new Map(),ev:[]});return x};
-const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto): vai para a auditoria e não conta como quem o pôs */
+const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto, o desvincular de onde ele já não está): vai para a auditoria e não conta como quem o pôs */
 const colocMinha=id=>(Store._minhas&amp;&amp;Store._minhas.get(String(id)))||Store.queue.find(o=>String(o.id)===String(id))||null;
+const VINC_JA='já estava nesse ponto';   /* idem, do vínculo ao ponto em que o equipamento já estava: o deste navegador não prova que foi ele quem o pôs lá; o de outra estação vale como dela */
+const VINC_NAO='não gravado: ponto desativado';   /* EQ-ARV-02: o vínculo e o contorno recusados ficam na auditoria com o motivo, e não como feitos */
 /* o Colocar são duas alterações (o ponto e o vínculo, _seq + 1): com outro Colocar do mesmo instante, compara-se o ponto dos dois, e o par anda junto */
 const colocPar=o=>o.viaSobre&amp;&amp;o.seLivre&amp;&amp;[...Store.queue,...(Store._minhas?Store._minhas.values():[])].find(l=>l.k==='local'&amp;&amp;l._seq&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto))||o;
 /* a última entrada do equipamento na auditoria, sem as que não tiveram efeito */
-function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA)continue;const m=colocMinha(a.id);if(m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
+function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA||a.det===VINC_NAO)continue;const m=colocMinha(a.id);if(m&amp;&amp;a.det===VINC_JA||m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
 function colocouMeu(D,cod,ponto){const x=colocEst(D).pos.get(cod);if(x)return x.ponto===ponto?x.o:null;const a=colocouPor(D,cod,ponto),m=a&amp;&amp;a.id?colocMinha(a.id):null;
  return m&amp;&amp;m.k==='vinculo'&amp;&amp;m._seq&amp;&amp;m._pasta&amp;&amp;m._pasta===Store.origem&amp;&amp;String(m.cod)===cod&amp;&amp;String(m.ponto)===ponto?m:null}
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
@@ -47147,7 +47160,7 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
   if(p&amp;&amp;!(op._seq&amp;&amp;colocouMeu(D,c,String(p.id))))return false}
  if(op.cadProp&amp;&amp;!fmPode('configurar'))return false;   /* Entrega 5b · aprovação da proposta de cadastro: só quem configura, também na fila */
  if(pontoNaoNasceu(D,op))return false;   /* A0: renomear, contorno ou vínculo de um ponto que não está na base (o Colocar que o criaria foi recusado) */
- if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
+ if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.det===VINC_NAO)delete op.det;if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol)){op.det=VINC_NAO;return false}up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
  else if(op.k==='cadProp'&amp;&amp;op.t==='foto'){const x=(D.cadPropostas||[]).find(y=>y&amp;&amp;y.id===op.it.id),f=x&amp;&amp;(x.fotos||[]).find(g=>g.de===op.it.de);if(!f)return false;
   if(f.para!==op.it.para){f.trocas=(f.trocas||[]).concat([{antes:f.para,para:op.it.para,em:op.it.em,porId:op.it.porId}]);f.para=op.it.para;f.sha256=op.it.sha256}}
  else if(op.k==='cadProp'){if(!Array.isArray(D.cadPropostas))D.cadPropostas=[];if(!D.cadPropostas.some(x=>x&amp;&amp;x.id===op.it.id))D.cadPropostas.push(clone(op.it))}
@@ -47413,8 +47426,8 @@ function atualizarEq(){cancelarBusca();const res=$('#eqRes');if(!App.eqPainel||!
  eqRows=L;res.outerHTML=eqListaHtml();ligarLinhasEq();anunciarEq()}
 function ligarLinhasEq(){$$('[data-eqfoco]').forEach(b=>b.onclick=()=>focarEq(b.dataset.eqfoco,true));$$('[data-eqfotos]').forEach(b=>b.onclick=()=>abrirFotosDoEq(b.dataset.eqfotos))}
 /* a pasta de fotos terminou de ser lida: só a lista muda (redesenhar a página perderia a rolagem até o pino) */
-function eqListaRefazer(){const res=$('#eqRes');if(!res)return;const t=$('#eqLista')?.scrollTop,c=document.activeElement?.dataset?.eqfoco;res.outerHTML=eqListaHtml();ligarLinhasEq();
- const l=$('#eqLista');if(!l)return;if(t)l.scrollTop=t;if(c)$$('[data-eqfoco]',l).find(b=>b.dataset.eqfoco===c)?.focus({preventScroll:true})}
+function eqListaRefazer(){const res=$('#eqRes');if(!res)return;const t=$('#eqLista')?.scrollTop,a=document.activeElement,c=a&amp;&amp;(a.dataset.eqfoco||a.dataset.eqfotos)?telaSeletor(a):'';res.outerHTML=eqListaHtml();ligarLinhasEq();
+ const l=$('#eqLista');if(!l)return;if(t)l.scrollTop=t;if(c)$(c,l)?.focus({preventScroll:true})}
 function ligarEq(){const abre=$('#eqPainelAbre');if(abre)abre.onclick=()=>{if(App.eqPainel)return fecharEq();App.eqPainel=true;render();const i=$('#eqBusca');i.focus({preventScroll:true});$('#eqPainel').scrollIntoView({block:'nearest'})};
  const x=$('#eqPainelFecha');if(x)x.onclick=fecharEq;
  const i=$('#eqBusca');if(i){const busca=e=>{if(e.isComposing||App.eqQ===i.value)return;App.eqQ=i.value;App.eqDest=null;cancelarBusca();App.eqTimer=setTimeout(atualizarEq,150)};i.oninput=busca;i.addEventListener('compositionend',busca);
@@ -47554,7 +47567,7 @@ function ligarFotos(){if(!fotosAtivo())return;const cv=$('#cv'),ed=fotosEdita();
  $$('[data-ffil]').forEach(b=>b.onclick=()=>{Fotos.filtro=b.dataset.ffil;render()});
  const fp=$('#fPasta');if(fp)fp.onchange=()=>{Fotos.pasta=fp.value;render()};
  const fe=$('#fEq');if(fe)fe.onchange=()=>{Fotos.eq=fe.value;render();$('#fEq')?.focus({preventScroll:true})};
- $$('[data-forf]').forEach(b=>b.onclick=()=>{if(confirm(`Remover a correção de ${b.dataset.forf}? A foto não está mais na pasta.`))fotoDonoGravar(b.dataset.forf,null,'Correção removida')});
+ $$('[data-forf]').forEach(b=>b.onclick=()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');if(confirm(`Remover a correção de ${b.dataset.forf}? A foto não está mais na pasta.`))fotoDonoGravar(b.dataset.forf,null,'Correção removida')});
  const fb=$('#fBusca');if(fb){fb.value=Fotos.busca||'';const filtra=()=>{Fotos.busca=fb.value;const q=norm(fb.value);$$('[data-fimg]').forEach(x=>x.hidden=!!q&amp;&amp;!x.dataset.busca.includes(q))};fb.oninput=filtra;if(fb.value)filtra()}
  const fa=$('#fAtual');if(fa)fa.onclick=async()=>{fa.disabled=true;vacImagens.esquecer();await lerFotos(true);toast('Pasta lida de novo')};
  $$('[data-fdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();if(confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))tirarFoto(b.dataset.fdel)});
@@ -47821,9 +47834,15 @@ function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNo
 function colocouAvisa(D){const E=colocEst(D),ja=new Set(),nome=q=>q&amp;&amp;(q.porId&amp;&amp;q.porId===vacPessoa.eu().id?'você':vacPessoa.nome(q.porId,q.por))||'pessoa não identificada';
  for(const{velho,o}of E.ev.splice(0)){const c=String(o.cod),p=(D.pontos||[]).find(q=>String(q.id)===velho),onde=pontoDoEq(c);if(!p||p.ativo===false||!onde||String(onde)===velho||ja.has(velho+'|'+c))continue;ja.add(velho+'|'+c);
   toast(`${c}: fica no Ponto ${numeroPonto(P(onde))}, colocado por ${nome(colocouMeu(D,c,String(onde)))} depois, neste computador. O Ponto ${numeroPonto(p)}, onde ${nome(o)} o tinha colocado, continua no mapa sem ele. Confira.`,1)}}
+/* EQ-ARV-02: alteração que entrou num ponto ou área que outra estação desativou enquanto ela esperava. Nada se perde, mas não aparece no mapa: diz uma vez por registro. Quem desativou por aqui já sabe */
+function inativoAvisa(D,ops,recusadas){const ja=new Set(),des=(x,o)=>x&amp;&amp;x.k===o.k&amp;&amp;x.it&amp;&amp;x.it.id===o.it.id&amp;&amp;x.it.ativo===false;
+ for(const o of ops){if(o.k!=='ponto'&amp;&amp;o.k!=='area'||recusadas.includes(o)||!o.it||'ativo'in o.it||ja.has(o.k+o.it.id))continue;const r=((o.k==='ponto'?D.pontos:D.areas)||[]).find(x=>x.id===o.it.id);
+  if(!r||r.ativo!==false||[...ops,...(Store._minhas?Store._minhas.values():[])].some(x=>des(x,o)))continue;ja.add(o.k+r.id);
+  toast(o.k==='ponto'?`Ponto ${numeroPonto(r)} está desativado: a sua alteração foi gravada nele, mas ele não aparece no mapa.`:`A área “${r.nome||(AREAS_PADRAO.find(x=>x.id===r.id)||{}).nome||r.id}” está desativada: a sua alteração foi gravada nela, mas ela não aparece no mapa.`,1)}}
 /* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador), não diz "outra estação" */
 const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!por||por!==user()}};
-function pontoConfere(recusadas,ops,antes,D){if(D)colocouAvisa(D);if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+function pontoConfere(recusadas,ops,antes,D){if(D){colocouAvisa(D);inativoAvisa(D,ops,recusadas)}if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+ {const R=new Set(recusadas.filter(o=>o.k==='vinculo').map(o=>o.id)),E=velhaLer(Store.origem).filter(x=>x.t==='entra'&amp;&amp;R.has(x.op));if(E.length)velhaAnotar(Store.origem,[],new Set(E.map(x=>x.op+x.g)))}   /* "entra no lugar de" posto na lista do alto antes de o ponto ser desativado: o vínculo não entrou */
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
@@ -50823,8 +50842,9 @@ function vPessoas(){const p=postos().find(x=>x.id===App.posto)||postos()[0],T=tu
  ${vacLayout.sec('02','Quadro de postos','Todos os postos, por turno')}
  <div class="tw"><table class="t"><caption class="small muted" style="text-align:left;padding:6px 8px">Posto, área e pessoa em cada turno</caption><thead><tr><th scope="col">Posto</th><th scope="col">Área / atividade</th><th scope="col">Ponto</th>${T.map(t=>`<th scope="col">${esc(t.nome)}</th>`).join('')}</tr></thead><tbody>${postos().map(x=>`<tr class="clk${App.posto===x.id?' on':''}" data-posto="${esc(x.id)}"><td class="code">${esc(x.id)}</td><td>${esc(x.area||'')}</td><td>${x.ponto&amp;&amp;P(x.ponto)?esc(x.ponto+' · '+P(x.ponto).nome):'—'}</td>${T.map(t=>`<td>${esc(pesNome(x,t.codigo))||'<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 
+/* data-vira-caixa (VIRA-LIMITE): o turno da lista não diz de quem é a verificação que se está cadastrando; o texto dela fica na troca de turno */
 function vChecklists(){const tn=App.chkTurno||turnoAgora(),h=chkDia(tn),L=chkAtivos(),pen=chkPendentes(h,tn);
- return`<div class="vk-hd"><div><h2>Checklists</h2><p>Verificações de rotina ligadas a um ponto da planta. Marque o que foi feito no turno.</p></div><span class="sp"></span><label class="small">Turno <select id="ckTurno">${turnos().map(t=>`<option value="${esc(t.codigo)}"${tn===t.codigo?' selected':''}>${esc(t.nome)}</option>`).join('')}</select></label></div>${semPasta()}
+ return`<div class="vk-hd"><div><h2>Checklists</h2><p>Verificações de rotina ligadas a um ponto da planta. Marque o que foi feito no turno.</p></div><span class="sp"></span><label class="small" data-vira-caixa>Turno <select id="ckTurno">${turnos().map(t=>`<option value="${esc(t.codigo)}"${tn===t.codigo?' selected':''}>${esc(t.nome)}</option>`).join('')}</select></label></div>${semPasta()}
  <div class="l3-top"><div class="l3-k ${pen.length?'warn':'ok'}"><span class="l">${ic('inic','sm')} Pendentes agora</span><span class="v">${pen.length}</span><span class="s">de ${L.length} checklist(s) · ${br(h)} · ${esc((turnos().find(t=>t.codigo===tn)||{}).nome||tn)}</span></div></div>
  ${vacLayout.sec('01','Hoje','O que falta e o que já foi feito')}
  <div class="l3-ckl">${L.length?L.map(c=>{const f=chkFeito(c,h,tn),p=c.ponto&amp;&amp;P(c.ponto);return`<div class="l3-ck${f?' feito':''}"><span class="pill ${f?'ok':'warn'}">${f?'Feito':'Pendente'}</span><span class="t">${esc(c.titulo)}</span><span class="small muted">${p?esc('ponto '+numeroPonto(p)+' · '+p.nome):'sem ponto'} · ${esc((FREQ.find(x=>x[0]===c.frequencia)||FREQ[0])[1].toLowerCase())}${f?' · '+esc(f.por||'?')+' em '+brh(f.em):''}</span><span class="sp"></span>
@@ -77538,70 +77558,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "f7af1e1af4c5284448dede327455ecf0e9e7e66ed2ba13fb8c4444a986b444c4",
-      "bytes": 3043605
+      "sha256": "ad0f137e2ebe3560c9b7df81de04a5419dda16baa3b752a72d0fa73263c6edab",
+      "bytes": 3044361
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "431454ffe0fc2cae7eeeb44f48b5722cfddba449805068fbec1c381fea30106e",
-      "bytes": 1344991
+      "sha256": "00d5aba5adafa46fe8d0dff99c904941b395f871fd4e6c55af5d1c3c46f28513",
+      "bytes": 1345747
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "f63b859cff9cd5f9bc5a343741ef3979c6e04a82e2855844ced5c6cfb47da261",
-      "bytes": 1941104
+      "sha256": "b765c83ccf328888ab7ec9cd60666ff1e516514f498bfcf9998fe2e75b0a8d8d",
+      "bytes": 1941860
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "e48657e25ec969d46ce28b0910a9db299256df949c9e74e75bc058db4670e38f",
-      "bytes": 1150546
+      "sha256": "3b61a9813ac8ec9371fe8e910ad8bf9153da0d7bf7f00e11c3a56cb76c29c2fa",
+      "bytes": 1151328
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "8ee8c6399d4b8dc693ee81b3cde74f9fd9b07ca017bcae56fe65f0b0509efd8a",
-      "bytes": 1068728
+      "sha256": "0a74f408d95f1c841edb20f268ec19481b816a5d200b7d5a21a411ca27568708",
+      "bytes": 1069819
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "93ee7e4753ce0bfe91e45c9b8c9b5368f55e8461081771afdd9f723656b664e4",
-      "bytes": 1012851
+      "sha256": "9d00188a753f9943843c6a18ab0d8bf876e3afe80e7205022ce9363efd1bcf61",
+      "bytes": 1013633
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "9045078e12755fcb7aa1848e1e9d434a24eb6156bf5e8997985b46d4b8ef36a1",
-      "bytes": 1887798
+      "sha256": "09f591ca7a15611b1cf7341ef1839defb724e046b809da1e13d4cd07056a2065",
+      "bytes": 1891642
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "cd2c6c5acb9bd39b83ecb38b3977f55ca37d8292f3cd3f653582a9df59dc305b",
-      "bytes": 847413
+      "sha256": "ff93d6711036f2985b8f10e1aeed3bd5dd24d81cce59b8bf61ba4c3d635fade7",
+      "bytes": 848169
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "4504e4f4d8a61d73e3c0fef265b6d009e29c0405f01d69d38653155abcc45bf1",
-      "bytes": 1987479
+      "sha256": "771a15562eb89fa22fc46ab0ce43a8836e6c4df48d088335956bd21ae50a9f39",
+      "bytes": 1988235
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b9600c5192c4789af61df5b2217802437a57526e2b3af7b6af3c2667ccbf220f",
+  "enginesSha256": "c93b5d232c266c2940a9bd01f14a37c82434f992230cd78807a0048087182abd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78716,12 +78736,13 @@ function App() {
   }, []);
   useEffect(() => {
     const trocou = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "inicio") !== routeFromHash().page;
+    let nova = false;   /* endereço digitado ou link: entrada nova do histórico, sem o estado da casca (posto em voltou, abaixo) */
     const fn = (e) => {
       /* Entrega 4 · voltar de uma sobreposição (o Voltar do próprio fechamento, o Voltar do navegador com ela aberta ou o Avançar até a entrada dela)
          não é troca de rota: a página é a mesma e o módulo de baixo não recebe a rota de novo (redesenharia a tela, perderia o que se digita e o
          foco). O endereço da entrada passa a ser o da página (voltarEndereco); o hashchange que vem depois dessa volta também não conta. */
       const ig = ignorarHash.current; ignorarHash.current = null;
-      if (e &amp;&amp; e.type === "popstate" &amp;&amp; (voltaSobre.current || estadoHist().vacSobre || sobreRef.current &amp;&amp; routeFromHash().page === sobreRef.current.origem)) {
+      if (e &amp;&amp; e.type === "popstate" &amp;&amp; (voltaSobre.current || estadoHist().vacSobre || sobreRef.current &amp;&amp; !nova &amp;&amp; routeFromHash().page === sobreRef.current.origem)) {
         if (!estadoHist().vacK) marcarEntrada();
         if (!voltaSobre.current &amp;&amp; !estadoHist().vacSobre) voltarEndereco();
         return;
@@ -78735,7 +78756,7 @@ function App() {
     if (estadoHist().vacY > 0) restaurarPosicao(estadoHist().vacY);
     const rolou = () => { if (!restaurando &amp;&amp; chaveAtual) posicoes.set(chaveAtual, posReal()); };
     const voltou = () => { if (!restaurando &amp;&amp; chaveAtual) posicoes.set(chaveAtual, posReal());   /* a página de onde saiu, antes de trocar */
-      const k = estadoHist().vacK; if (!k) { marcarEntrada(); return; } chaveAtual = k; restaurarPosicao(posicoes.has(k) ? posicoes.get(k) : estadoHist().vacY || 0); };
+      const k = estadoHist().vacK; nova = !k; if (!k) { marcarEntrada(); return; } chaveAtual = k; restaurarPosicao(posicoes.has(k) ? posicoes.get(k) : estadoHist().vacY || 0); };
     window.addEventListener("scroll", rolou, { passive: true });
     window.addEventListener("pagehide", guardarPosicao);
     window.addEventListener("popstate", voltou);

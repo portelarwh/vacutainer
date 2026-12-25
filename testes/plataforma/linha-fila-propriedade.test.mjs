@@ -431,3 +431,42 @@ test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado 
  {const{P,rel,A,C}=await tresAbas();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','2');await C.salvar();vincula(A,rel,'X01',null,'2');coloca(A,rel,'pt-a','X01');await A.salvar();   /* desvincula e coloca, sem ver o de Bia */
   assert.ok((eqDe(P,'2')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'desvincular e colocar: some calado')}
 });
+
+/* LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO (25/12/2026): o vínculo que não mudou nada (o equipamento já estava lá, ou já não estava) vai para a auditoria como "sem efeito" e não prova de quem é o lugar */
+const detX=P=>P.base().auditoria.filter(a=>a.k==='vinculo'&&a.ref==='X01').map(a=>[a.por,a.det||'']),barrado=/não foi gravado\. Vale Ponto 3, de Bia|Outra estação \(Bia\) já tinha colocado/;
+test('LINHA-COLOCAR-ORDEM: outra estação pôs o equipamento no mesmo ponto depois; a gravação atrasada da outra aba não dá ao Colocar o direito de tirá-lo, nem com a auditoria esvaziada',async()=>{
+ for(const vazia of[false,true]){const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await C.salvar();
+  if(vazia){const b=P.base();b.auditoria=b.auditoria.filter(a=>a.ref!=='X01');P.gravar(b)}
+  await A.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null],'auditoria esvaziada: '+vazia);assert.equal(dosX(B).length,1);assert.match(dosX(B)[0],vazia?/^X01: Colocar no mapa não gravado/:recusado);assert.deepEqual(detX(P).at(-1),['Ana','já estava nesse ponto'])}
+ /* na mesma leva: a aba B recolhe a fila da A */
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await C.salvar();await fecha(A);await B.S.colher();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],barrado)}
+ /* Bia confirma o ponto em que a Ana já o tinha posto: passa a ser também dela */
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await A.salvar();await C.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],barrado)}
+ /* sem ninguém no meio, vale o Colocar, feito por último */
+ {const{P,rel,A,B}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');await A.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[[],['X01']])}
+});
+test('LINHA-SEM-EFEITO: desvincular o que já não estava lá fica "sem efeito", e a recusa cita quem pôs o equipamento',async()=>{
+ const{P,rel,A,C}=await tresAbas(),K=estacao('Caio',P,rel,prng(76));await K.abrir();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','5');await C.salvar();
+ vincula(A,rel,'X01',null,'2');await A.salvar();assert.deepEqual(eqDe(P,'5'),['X01']);assert.deepEqual(detX(P),[['Ana',''],['Bia',''],['Ana','sem efeito']]);
+ coloca(K,rel,'pt-k','X01');await K.salvar();assert.match(dosX(K)[0],recusado);
+ vincula(C,rel,'X01',null,'5');await C.salvar();assert.deepEqual([eqDe(P,'5'),detX(P).at(-1)],[[],['Bia','']],'desvincular de verdade não leva a marca');
+});
+
+/* EQ-ARV-02 (25/12/2026): ponto ou área que outra estação desativou enquanto a alteração esperava na fila */
+test('EQ-ARV-02: nome e fluxo de ponto desativado, e contorno de área desativada, gravam com aviso; vínculo e contorno de ponto recusados não ficam na auditoria como feitos',async()=>{
+ const aud=(P,k,ref)=>P.base().auditoria.filter(a=>a.k===k&&String(a.ref)===ref).map(a=>a.det||''),des=(E,k,id)=>E.commit({k,it:{id,ativo:false}}),av=(E,re)=>E.avisos.filter(a=>re.test(a));
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',nome:'Novo nome'}});A.commit({k:'ponto',it:{id:'3',fluxo:'vidro'}});A.commit({k:'area',it:{id:'preparo',pol:'1,1 9,1 9,9'}});A.commit({k:'vinculo',cod:'X01',ponto:'3'});A.commit({k:'ponto',it:{id:'2',nome:'Dois'}});
+  des(C,'ponto','3');des(C,'area','preparo');await C.salvar();await A.salvar();assert.equal(A.S.queue.length,0);
+  const p=P.base().pontos.find(x=>x.id==='3');assert.deepEqual([p.nome,p.fluxo,p.ativo],['Novo nome','vidro',false]);
+  assert.equal(av(A,/^Ponto 3 está desativado/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^A área “.+” está desativada/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^Ponto 2/).length,0);
+  assert.deepEqual(aud(P,'vinculo','X01'),['não gravado: ponto desativado'])}
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',pol:'1,1 9,1 9,9'}});des(C,'ponto','3');await C.salvar();await A.salvar();assert.deepEqual(aud(P,'ponto','3'),['','não gravado: ponto desativado']);assert.equal(av(A,/contorno não foi gravado/).length,1)}
+ /* o vínculo recusado não fica na lista do alto como "entra no lugar de": desativado antes de esta estação reler, ou depois de ela já ter posto a frase */
+ for(const antes of[true,false]){const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','5');await C.salvar();vincula(A,rel,'X01','3');if(antes)des(C,'ponto','3');else{await A.S.reload();assert.match(notas(A).map(n=>n.txt).join(),/entra no lugar de/);des(C,'ponto','3')}await C.salvar();if(antes)A.avisos.length=0;await A.salvar();
+  assert.deepEqual([eqDe(P,'5'),notas(A)],[['X01'],[]],antes?'antes':'depois');assert.equal(av(A,/desativado: X01 continua no Ponto/).length,1,A.avisos.join(' | '));if(antes)assert.equal(av(A,/entra no lugar/).length,0)}
+ /* ponto que volta a valer: o vínculo entra e a frase fica */
+ {const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','5');des(C,'ponto','3');await C.salvar();A.commit({k:'ponto',it:{id:'3',ativo:true}});vincula(A,rel,'X01','3');await A.salvar();assert.ok((eqDe(P,'3')||[]).includes('X01'));assert.equal(notas(A).filter(n=>n.k==='vinculo'&&/entra no lugar de/.test(n.txt)).length,1)}
+ /* quem desativa, ou reativa, sabe: sem aviso */
+ {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',nome:'N'}});des(A,'ponto','3');await A.salvar();assert.deepEqual(av(A,/desativad/),[]);
+  await C.S.reload();C.commit({k:'ponto',it:{id:'3',nome:'Voltou'}});C.commit({k:'ponto',it:{id:'3',ativo:true}});await C.salvar();assert.deepEqual(av(C,/desativad/),[]);assert.equal(P.base().pontos.find(x=>x.id==='3').ativo,true)}
+});

@@ -304,3 +304,10 @@ test('Rotina fora da máquina viaja pelo menu do Linha: o contrato da Manutenç�
  assert.deepEqual(l.map(x=>x.eqn),['Limpeza e organização','nova','Máquina 1']);assert.equal(l[0].cat,'limpeza');assert.equal(l[0].min,30);
  assert.equal(MM.pacoteRotina(r,{foraCats:[{c:'limpeza',n:'5S'}]}).l[0].eqn,'5S','categoria do cadastro vale também no envio pelo menu');
 });
+
+test('Linha 360°: a trava por permissão só cita botões que existem na página',()=>{
+ const ui=app.text('comum/interface'),l360=app.text('motor/linha'),i=ui.indexOf('VAC_PODE_MAPA.linha = {'),m=ui.slice(i,ui.indexOf('\n};',i)),nomes=[...m.matchAll(/\[(data-[\w-]+)|#([A-Za-z][\w-]*)/g)].map(x=>x[1]||x[2]);
+ assert.ok(i>0&&nomes.length>50);assert.deepEqual(nomes.filter(n=>!l360.includes(n)),[]);
+ /* o "Salvar alterações" dos pontos tem trava própria: desabilitado com o motivo ao desenhar e recusa no clique (na tela: linha-mapa-permissao) */
+ assert.ok(l360.includes("data-ptgravar ${n>c&&pode?'':'disabled'}${trava}"));assert.ok(l360.includes("$$('[data-ptgravar]').forEach(b=>b.onclick=async()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');"));
+});
