@@ -46384,7 +46384,8 @@ const fmLinhas=(t,cpl)=>Math.max(1,Math.ceil(String(t||'').length/cpl));
    - orientação geral em campo livre que cresce com o texto (também na folha A4). */
 const fmPts=d=>Array.isArray(d.pontos)&amp;&amp;d.pontos.length?d.pontos.map(String):(d.ponto?[String(d.ponto)]:[]);
 const fmEqs=d=>Array.isArray(d.equipamentos)&amp;&amp;d.equipamentos.length?d.equipamentos.map(String):(d.equipamento?[String(d.equipamento)]:[]);
-function fmSyncLocal(d){const pt=fmPts(d),eq=fmEqs(d);d.pontos=pt;d.equipamentos=eq;d.ponto=pt[0]||'';d.equipamento=eq.length===1?eq[0]:''}
+/* escolha = as listas acabaram de ser marcadas na tela: vazia vale vazia, e ponto/equipamento antigos acompanham (o formulário pode ficar sem equipamento) */
+function fmSyncLocal(d,escolha){const pt=escolha?d.pontos:fmPts(d),eq=escolha?d.equipamentos:fmEqs(d);d.pontos=pt;d.equipamentos=eq;d.ponto=pt[0]||'';d.equipamento=eq.length===1?eq[0]:''}
 function fmLocalMulti(d){const pt=fmPts(d),eq=fmEqs(d);if(pt.length<=1)return[fmLocal(pt[0]||'',eq.length===1?eq[0]:''),eq.length>1?eq.length+' equipamentos':''].filter(Boolean).join(' · ');
  return pt.length+' máquinas: '+pt.map(id=>{const q=P(id);return q?numeroPonto(q):id}).join(', ')+(eq.length?' · '+eq.length+' equipamento(s)':'')}
 function fmTarRot(d){const R={};let n=fmNumeros(d).total,pai=0,j=0;for(const t of d.tarefas||[]){if(t.sub&amp;&amp;pai){R[t.id]=pai+'.'+(++j)}else{pai=++n;j=0;R[t.id]=String(pai)}}return R}
@@ -46742,9 +46743,9 @@ function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$
  on('#fmRec','onchange',()=>{fmLerCampos();fm.sujo=true;render()});
  on('#fmPonto','onchange',e=>{fmLerCampos();d.ponto=e.target.value;d.equipamento='';if(d.ponto)d.area=fmAreaDoPonto(d.ponto)||d.area;fm.sujo=true;render()});
  /* FORM-03 · área → todos os pontos e equipamentos dela; ponto marcado traz os seus equipamentos; desmarcado leva os seus */
- const fa0=$('#fmArea');if(fa0)fa0.onchange=()=>{fmLerCampos();d.area=fa0.value;const a=areas().find(x=>x.id===d.area);if(a){d.pontos=(a.pts||[]).map(String).filter(id=>P(id));d.equipamentos=[...new Set(d.pontos.flatMap(id=>eqDoPonto(P(id)).lista))]}fmSyncLocal(d);fm.sujo=true;render()};
- $$('[data-fmpt]').forEach(c=>c.onchange=()=>{fmLerCampos();const id=c.dataset.fmpt,L=eqDoPonto(P(id)).lista;let pt=fmPts(d),eq=fmEqs(d);if(c.checked){pt=[...new Set([...pt,id])];eq=[...new Set([...eq,...L])]}else{pt=pt.filter(x=>x!==id);eq=eq.filter(x=>!L.includes(x)||pt.some(o=>eqDoPonto(P(o)).lista.includes(x)))}d.pontos=pt;d.equipamentos=eq;if(!d.area&amp;&amp;id)d.area=fmAreaDoPonto(id)||'';fmSyncLocal(d);fm.sujo=true;render()});
- $$('[data-fmeq]').forEach(c=>c.onchange=()=>{fmLerCampos();let eq=fmEqs(d);eq=c.checked?[...new Set([...eq,c.dataset.fmeq])]:eq.filter(x=>x!==c.dataset.fmeq);d.equipamentos=eq;d.pontos=fmPts(d);fmSyncLocal(d);fm.sujo=true;fmPrevAtualizar()});
+ const fa0=$('#fmArea');if(fa0)fa0.onchange=()=>{fmLerCampos();d.area=fa0.value;const a=areas().find(x=>x.id===d.area);if(a){d.pontos=(a.pts||[]).map(String).filter(id=>P(id));d.equipamentos=[...new Set(d.pontos.flatMap(id=>eqDoPonto(P(id)).lista))]}fmSyncLocal(d,!!a);fm.sujo=true;render()};
+ $$('[data-fmpt]').forEach(c=>c.onchange=()=>{fmLerCampos();const id=c.dataset.fmpt,L=eqDoPonto(P(id)).lista;let pt=fmPts(d),eq=fmEqs(d);if(c.checked){pt=[...new Set([...pt,id])];eq=[...new Set([...eq,...L])]}else{pt=pt.filter(x=>x!==id);eq=eq.filter(x=>!L.includes(x)||pt.some(o=>eqDoPonto(P(o)).lista.includes(x)))}d.pontos=pt;d.equipamentos=eq;if(!d.area&amp;&amp;id)d.area=fmAreaDoPonto(id)||'';fmSyncLocal(d,1);fm.sujo=true;render()});
+ $$('[data-fmeq]').forEach(c=>c.onchange=()=>{fmLerCampos();let eq=fmEqs(d);eq=c.checked?[...new Set([...eq,c.dataset.fmeq])]:eq.filter(x=>x!==c.dataset.fmeq);d.equipamentos=eq;d.pontos=fmPts(d);fmSyncLocal(d,1);fm.sujo=true;fmPrevAtualizar()});
  /* orientação cresce com o texto */
  const ob=$('#fmObs');if(ob){const cresce=()=>{ob.style.height='auto';ob.style.height=(ob.scrollHeight+2)+'px'};ob.addEventListener('input',cresce);cresce()}
  /* tarefas: subtarefa, colar várias linhas */
@@ -75764,8 +75765,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "3372af5240b8cbd85580c2bdeae93f082cd963210abf0adeac29ca6c71e7ab11",
-      "bytes": 1849568
+      "sha256": "083c3381c150a40cad80ff4a4a5100a19af567e980d2f790a184f210f6f006dc",
+      "bytes": 1849784
     },
     {
       "id": "projetos",
@@ -75785,7 +75786,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f9f1a3c00ff89fbb173f9eadbcadb457bd5e4ec8a33032a1360d477352dcbc2c",
+  "enginesSha256": "590a01ffed3502d202abc40b8f76cb14006ee6279b4a4fb1c201b198d01bf892",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
