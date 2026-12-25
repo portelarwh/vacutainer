@@ -3,6 +3,7 @@
 // Uso: node fila-recolhe-sorteio.cjs [módulo] [semente] [rodadas] [passos]
 const assert = require('assert/strict'), abas = require('./fila-abas-aux.cjs'), falhas = [], [, , so, semente = '20261225', rodadas = '1', passos = '12'] = process.argv;
 const sorteio = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+if (so && so !== 'todos' && !abas.MOD.some(m => m[0] === so)) { console.error('Módulo desconhecido: ' + so); process.exit(1); }   /* nome errado não passa sem testar nada */
 (async () => {
   for (const mod of abas.MOD) { if (so && so !== 'todos' && so !== mod[0]) continue;
     for (let rod = 0; rod < +rodadas; rod++) for (const n of [2, 3]) { const sem = +semente + rod * 10 + n, r = sorteio(sem), um = L => L[Math.floor(r() * L.length)], feitas = [], recusadas = [], passo = [], nome = mod[0] + ' com ' + n + ' abas, semente ' + sem;

@@ -2014,6 +2014,9 @@ function vacEditarBase(pagina, editar, pendente) {
   });
 }
 const vacFila = (() => {
+  /* FILA-CHAVES (25/12/2026): as chaves deste navegador numa leitura só. No quadro da plataforma, length e key(i) releem todas a cada chamada: com 2.000 chaves,
+     o olhar das abas abertas (a cada 5 s) parava a página por 4 a 5 s */
+  const vacChaves = () => { if (typeof localStorage.chaves === 'function') return localStorage.chaves(); const L = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) L.push(k); } return L; };
   let dbP = null; const filas = {}, VIVA = 20000;
   const abre = () => dbP || (dbP = new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('ops')) d.createObjectStore('ops', { keyPath: 'k' }); if (!d.objectStoreNames.contains('conf')) d.createObjectStore('conf', { keyPath: 'k' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => { dbP = null; no(r.error); }; }).catch(e => { dbP = null; throw e; }));
   const tx = async (st, modo, fn) => { const d = await abre(); return new Promise((ok, no) => { const t = d.transaction(st, modo), s = t.objectStore(st); let v; Promise.resolve(fn(s)).then(x => v = x); t.oncomplete = () => ok(v); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('transação abortada')); }); };
@@ -2021,7 +2024,7 @@ const vacFila = (() => {
   const faixa = p => IDBKeyRange.bound(p + '|', p + '|\uffff');
   const uidq = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const dorme = ms => new Promise(r => setTimeout(r, ms));
-  function abas(pagina) { const L = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('vac.aba.' + pagina + '.')) continue; let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { } if (v &amp;&amp; Date.now() - (+v.t || 0) < VIVA) L.push({ id: k.slice(('vac.aba.' + pagina + '.').length), pend: !!v.pend }); } } catch (e) { } return L; }
+  function abas(pagina) { const L = []; try { for (const k of vacChaves()) { if (!k || !k.startsWith('vac.aba.' + pagina + '.')) continue; let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { } if (v &amp;&amp; Date.now() - (+v.t || 0) < VIVA) L.push({ id: k.slice(('vac.aba.' + pagina + '.').length), pend: !!v.pend }); } } catch (e) { } return L; }
   function cria(pagina) {
     const aba = 'a' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), chaveLS = 'vac.aba.' + pagina + '.' + aba;
     const F = { pagina, aba, origem: '', erro: '', meus: new Set(), reservasMinhas: new Set(), seq: 0, pend: false, _p: Promise.resolve() };
@@ -2044,7 +2047,7 @@ const vacFila = (() => {
     F.reservar = lista => { try { const ks = new Set(); for (const op of lista) { reg(op); const k = chaveReserva(q(op)); localStorage.setItem(k, JSON.stringify({ pagina, aba, op })); ks.add(k); F.reservasMinhas.add(k); }
       for (const k of F.reservasMinhas) if (!ks.has(k)) { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x &amp;&amp; x.aba === aba) localStorage.removeItem(k); } F.reservasMinhas = ks;
     } catch (e) { falhou(e); } };
-    F.reservas = () => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
+    F.reservas = () => { const L = []; try { const vivas = new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (const k of vacChaves()) { if (!k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k)); if (x.aba === aba || !vivas.has(x.aba)) { localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); L.push(x.op); } } } catch (e) { falhou(e); } return L; };
     F.vivas = () => { const L = abas(pagina).filter(x => x.id !== aba); for (const id of presas || []) if (!L.some(x => x.id === id)) try { const v = JSON.parse(localStorage.getItem('vac.aba.' + pagina + '.' + id)); if (v) L.push({ id, pend: !!v.pend }); } catch (e) { } return L; };
     /* PENDENTE-FANTASMA (24/12/2026): a cópia pendente (base inteira) é de outra aba ainda aberta? Quem abre depois não copia a marca dela. Teste pendente-fantasma */
     F.donaAberta = async copia => { if (!copia || !copia.p || !copia.aba || copia.aba === aba) return false; presas = await F.presas(); return F.vivas().some(x => x.id === copia.aba); };
@@ -2068,14 +2071,14 @@ const vacFila = (() => {
     /* recolher: com a página aberta, o que uma aba fechada deixou (fila durável e reserva), só o que é novo aqui. Quem chama põe na fila e guarda de novo */
     F.recolher = () => { const f = () => serie(async () => { const N = new Map(); let a = null; presas = await F.presas();
       try { a = await adota(); for (const r of a.L) N.set(r.qid, Object.assign(r.op, { qid: r.qid, _seq: r.seq })); } catch (e) { falhou(e); }
-      try { const v = a ? a.vivas : new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); for (const k of ks) { if (!k || !k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k) || 'null'); if (!x || !x.op || x.aba === aba || v.has(x.aba)) continue;
+      try { const v = a ? a.vivas : new Set(abas(pagina).map(x => x.id).concat([...(presas || [])])); for (const k of vacChaves()) { if (!k || !k.startsWith('vac.reserva.' + pagina + '|')) continue; const x = JSON.parse(localStorage.getItem(k) || 'null'); if (!x || !x.op || x.aba === aba || v.has(x.aba)) continue;
         const dona = a &amp;&amp; a.donos.get(x.op.qid); if (dona &amp;&amp; dona !== aba) continue; localStorage.setItem(k, JSON.stringify({ ...x, aba })); F.reservasMinhas.add(k); N.set(x.op.qid, x.op); } } catch (e) { falhou(e); }
       return vacOrdemFila([...N.values()]); }); return navigator.locks ? navigator.locks.request('vac-fila-adota|' + pagina, f) : f(); };
     /* vigia: olha a cada 3 s se há alteração cuja dona não está mais aberta (sem sinal e sem trava) e, em 4 olhadas seguidas, chama colher(): quem apertou F5
        volta antes e fica com a própria fila. colher() que volta false é chamado de novo. Sem Web Locks não dá para saber: olha uma vez, depois dos 20 s do sinal */
     const donasFora = async () => { const D = new Set(), ks = (await tx('ops', 'readonly', s => req(s.getAllKeys(faixa(pagina))))).filter(k => !F.meus.has(k));
       if (ks.length) for (const r of await tx('ops', 'readonly', s => Promise.all(ks.map(k => req(s.get(k)))))) if (r) D.add(r.aba);
-      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k &amp;&amp; k.startsWith('vac.reserva.' + pagina + '|')) try { D.add(JSON.parse(localStorage.getItem(k)).aba); } catch (e) { } }
+      for (const k of vacChaves()) { if (k &amp;&amp; k.startsWith('vac.reserva.' + pagina + '|')) try { D.add(JSON.parse(localStorage.getItem(k)).aba); } catch (e) { } }
       D.delete(aba); if (!D.size) return D; const p = await F.presas(); if (!p) return new Set(); for (const id of p) D.delete(id); for (const x of F.vivas()) D.delete(x.id); return D; };
     F.vigia = colher => { if (F._vig) return; F._vig = true; const chama = async () => { try { return await colher(); } catch (e) { console.warn('[vacFila]', pagina, e); return false; } };
       if (!navigator.locks) { if (F.vivas().length) setTimeout(chama, 21000); return; }
@@ -2098,7 +2101,7 @@ const vacFila = (() => {
   /* NV-05: leitura dos estados locais, inclusive cópias inteiras. Não cria bases nem stores alheios. */
   fn.saude = async () => {
     const lerCopia = nome => new Promise(resolve => { let inexistente=false; try { const r = indexedDB.open(nome); r.onupgradeneeded = () => {inexistente=true;r.transaction.abort()}; r.onerror = () => resolve(inexistente ? false : null); r.onblocked = () => resolve(null); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('kv')) { db.close(); return resolve(null); } const t = db.transaction('kv'), q = t.objectStore('kv').get('pending'); q.onsuccess = () => resolve(!!(q.result &amp;&amp; q.result.p)); q.onerror = () => resolve(null); t.oncomplete = () => db.close(); }; } catch (e) { resolve(null); } });
-    let reservas = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('vac.reserva.')) { const x = JSON.parse(localStorage.getItem(k)); reservas[x.pagina] = (reservas[x.pagina] || 0) + 1; } else if (/^(inic|equip|paradas)\.fila\.reserva$/.test(k)) { const L = JSON.parse(localStorage.getItem(k)); if (L &amp;&amp; L.length) reservas[k.split('.')[0]] = (reservas[k.split('.')[0]] || 0) + L.length; } } } catch (e) { reservas = null; }
+    let reservas = {}; try { for (const k of vacChaves()) { if (k.startsWith('vac.reserva.')) { const x = JSON.parse(localStorage.getItem(k)); reservas[x.pagina] = (reservas[x.pagina] || 0) + 1; } else if (/^(inic|equip|paradas)\.fila\.reserva$/.test(k)) { const L = JSON.parse(localStorage.getItem(k)); if (L &amp;&amp; L.length) reservas[k.split('.')[0]] = (reservas[k.split('.')[0]] || 0) + L.length; } } } catch (e) { reservas = null; }
     const [portal, perdas] = await Promise.all([lerCopia('vac-portal'), lerCopia('perdas-ordem')]);
     return { reservas, copias: { portal, perdas } };
   };
@@ -7355,7 +7358,8 @@ const NOVIDADES=[
   ['melhoria','Lançamento pendente de outra pasta aparece num aviso com o nome da pasta.'],
   ['correção','Recusar criar a base mantém a pasta anterior.'],
   ['correção','Waste: recarregar a página no meio da gravação grava logo.'],
-  ['correção','Waste: excluir um comentário que outra estação acabou de editar não exclui e avisa.']]},
+  ['correção','Waste: excluir um comentário que outra estação acabou de editar não exclui e avisa.'],
+  ['melhoria','A página não para mais por alguns segundos quando o navegador guarda muitos dados.']]},
  {v:'3.2.235',d:'2026-12-25',itens:[
   ['novo','Filtro Área: a máquina principal e os subsistemas dela, no Equipamentos 3.12.0, no Paradas 3.2.0 e na Linha do tempo da Produção 3.1.33.'],
   ['novo','Quadro de saúde: a máquina com subsistemas vira uma peça de área, com paradas, OS e ações; Abrir mostra os subsistemas.'],
@@ -76297,70 +76301,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "f43ac7c6b5c42e3e00f1cff4e5566189d27d54fe66477c6e221147715d47c9e7",
-      "bytes": 2949148
+      "sha256": "b9ba6168b4ed11d3ce1462b80c6b28eaa07971d22aa4b0f02fed329c0c588a74",
+      "bytes": 2949343
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "ff3250cf4a8ac624c41f55180e41a01b0408922270220c358385cd02a8608c31",
-      "bytes": 1326815
+      "sha256": "3c7b82dea1d887f0a968382d1151adbc4ec416347117bb14f078b8fe1b0cfd37",
+      "bytes": 1327010
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.13",
-      "sha256": "dd6410eaaf1c687825767b7fb5abbd07d13ce3d7750ed101a05e1f27f29b853f",
-      "bytes": 1913768
+      "sha256": "0a71cb7bf5fd99b90bd584ed2625cda6a8ae68c7493b5012a2c39b4c1a1a537f",
+      "bytes": 1913963
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "5d69126f1c661ad13797e6e91661e6497371f2ba9dee2acc2c0cbfd7638adc57",
-      "bytes": 1144304
+      "sha256": "cf2f1b722eccbd32ef26f50b58589ba221ac43d0e01a681db984e714468379b9",
+      "bytes": 1144499
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.1",
-      "sha256": "047292341afeefb47e3fc6813bead7e6ce09a6a043bb310a0e8fc6871746a36c",
-      "bytes": 1062914
+      "sha256": "db2807de7bb1d44088cd8d340894cd901d4fc54e72c3d9a51b04777d79a654f8",
+      "bytes": 1063109
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "2ed0292876a50012cf2cbd30cc7787519ff7431f3b48b34bc1e646c2239ea9d7",
-      "bytes": 1006339
+      "sha256": "adedd514be89959b234adac830ed35b84a03cc34f6d24fee95c96ca1dffce70d",
+      "bytes": 1006534
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "e56d02aa4d56c96701cf4a96a71ac669f79de832a19d2887c03a941abfa188c4",
-      "bytes": 1873807
+      "sha256": "71e8a3d200b45d486c0c54bb3511c9c055628870bd6a0857626115ffe5ef1f63",
+      "bytes": 1874002
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "aba5667f87d2c7e55de0417e2d4aec859984bb3a1b600eda4a4a1ff1e3f31d1e",
-      "bytes": 841331
+      "sha256": "89ba49d22401566ae3b271b597ac44fcb1f4754eb420346f3b012f297830c7da",
+      "bytes": 841526
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "dcf6af76fd0d01f910a85a1e3bfa9434a0905b932aed12c324d85415e0360732",
-      "bytes": 1953328
+      "sha256": "0968e0b1d94f9a63ea67a65f77cf34982a5b44552596dad76db69ea143f9caa7",
+      "bytes": 1953626
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e12d798aeaed2098aeeec4ab53c3788b626e143e582bdd208745e20905b48786",
+  "enginesSha256": "55331f54141d7f8b81e99e96d00286b1c80076c6c4250402fe43a53821ddb938",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
