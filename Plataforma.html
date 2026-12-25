@@ -4068,21 +4068,28 @@ window.vacPagina = (() => {
   const revBase = () => [() => Store.data.rev, () => Store.B.rev, () => Cad.D.rev, () => FS.rev, () => id() === 'oee' ? Store.S.baseVersion + '/' + (Store.S.db.saveId || '') : ''].map(f => { try { return f() ?? ''; } catch (e) { return ''; } }).join('|');
   /* o mesmo texto, só formatado pela página: espaços, separador de milhar (grupos de 3, só em campo de texto; em campo numérico o ponto é decimal) ou o ID que virou o nome da pessoa */
   const mesmoTexto = (a, b, num) => { if (num &amp;&amp; a !== '' &amp;&amp; b !== '') return +a === +b; const n = s => { const k = String(s).replace(/\s+/g, ' ').trim(); return !num &amp;&amp; /^\d{1,3}(?:[. ]\d{3})+(,\d+)?$/.test(k) ? k.replace(/[. ]/g, '') : k; }; if (n(a) === n(b)) return true; try { const p = vacPessoa.deTexto(a).id; return !!p &amp;&amp; p === vacPessoa.deTexto(b).id || !!p &amp;&amp; vacPessoa.nome(p, '') === n(b); } catch (e) { return false; } };
+  const rotuloCampo = e => ((e.labels &amp;&amp; e.labels[0] || {}).textContent || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
   /* o valor com que o campo foi desenhado; lista não tem defaultValue (25/12/2026) */
   const veioCom = c => c.type === 'checkbox' ? !c.checked : c.tagName === 'SELECT' ? ([...c.options].find(o => o.defaultSelected) || c.options[0] || {}).value ?? '' : c.defaultValue;
-  const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
+  const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|') + (e.type === 'checkbox' &amp;&amp; e.hasAttribute('value') ? '|' + e.getAttribute('value') : '');   /* caixas da mesma lista: pelo valor, não pela posição */
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
   /* de quem é o campo: a escolha da página (App, ui, Cad.ui, Reu, com o que há dentro delas), os botões e linhas marcados, as datas e listas à volta dele (as de outro cartão só valem para o cartão delas),
      os títulos e as datas escritas no cartão e o texto da linha da tabela. Mudou qualquer um = outro registro. data-vira-caixa: data que só vale para a própria caixa */
   const CAIXA = 'form,.card,fieldset,dialog,[role=dialog],[data-vira-caixa]';
   const escolhas = () => { const L = [], junta = (n, o, f) => { if (o) for (const [k, v] of Object.entries(o)) if (typeof v === 'string') L.push(n + k + '=' + v.length + v.slice(0, 200)); else if (f &amp;&amp; v &amp;&amp; Object.getPrototypeOf(v) === Object.prototype) junta(n + k + '.', v, f - 1); };
     try { junta('app.', App, 3); } catch (e) { } try { junta('ui.', ui, 3); } catch (e) { } try { junta('cad.', Cad.ui, 3); } catch (e) { } try { junta('reu.', Reu, 1); } catch (e) { } return L.join('\n'); };
+  /* CENA-CAMPO (25/12/2026) · data-vira-de, posto pela página no quadro do registro ao desenhá-lo, diz de quem é o campo (ex.: "os|OS-1|pessoa", "reuniao|dia|turno"). Com ele só isso
+     conta: comentário novo, contador, "há 2 dias" ou lista que outra estação mudou não são outro registro. É lido do que está desenhado, não da escolha atual. Sem ele vale a reserva,
+     pela tela; nela o botão ou a linha marcada vale pelo id ou data-* (sem os números soltos do texto) e a barra dos gráficos e a lista de sistemas (completadas depois do desenho) não contam */
+  const marcado = c => { const k = sigCampo(c), t = c.textContent.slice(0, 200), firme = [...c.attributes].some(a => /^(id$|data-)/.test(a.name) &amp;&amp; /[^\d\s]|\d{4}/.test(a.value)); return !firme ? k + t : c.tagName === 'TR' ? k : k + (t.match(DATAS) || []).join() + t.replace(DATAS, '').replace(/(^|[\s(])\d+(?=$|[\s)])/g, '$1').replace(/\s+/g, ' ').trim(); };
+  const DATAS = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}(?:-\d{2})?/g;
   function cenaCampo(e, geral) {
+    const dono = e.closest('[data-vira-de]'); if (dono) { const tr = e.id || [...e.attributes].some(a => a.name.startsWith('data-') &amp;&amp; a.value) ? null : e.closest('tr,li'); return ['de ' + dono.dataset.viraDe, tr &amp;&amp; dono.contains(tr) ? tr.textContent : '']; }
     const caixa = e.closest(CAIXA), linha = e.closest('tr,li'), L = [geral];
     for (const c of document.querySelectorAll('input[type=date],input[type=month],input[type=datetime-local],input[type=week],input[type=hidden],select')) { if (c === e) continue; const x = c.closest(CAIXA); if (!x || x.contains(e)) { const t = tocados.get(c), n = sigCampo(c) + '='; L.push(t ? [n + c.value, n + t.v0] : n + c.value); } }   /* data ou lista que a própria pessoa mexeu: vale a dela ou a de antes */
-    for (const c of document.querySelectorAll('[aria-pressed="true"],[aria-selected="true"],[aria-current]:not([aria-current="false"]),button.on,tr.on,tr.sel')) { const x = c.closest(CAIXA); if (!x || x.contains(e)) L.push('*' + c.textContent.slice(0, 200)); }
-    if (caixa) { for (const h of caixa.querySelectorAll('h1,h2,h3,h4,h5,legend')) L.push(h.textContent); L.push((caixa.textContent.match(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}(?:-\d{2})?/g) || []).join()); }
+    for (const c of document.querySelectorAll('[aria-pressed="true"],[aria-selected="true"],[aria-current]:not([aria-current="false"]),button.on,tr.on,tr.sel')) { if (c.closest('.vg-barra,#sysNav')) continue; const x = c.closest(CAIXA); if (!x || x.contains(e)) L.push('*' + marcado(c)); }
+    if (caixa) { for (const h of caixa.querySelectorAll('h1,h2,h3,h4,h5,legend')) L.push(h.textContent); L.push((caixa.textContent.match(DATAS) || []).join()); }
     if (linha) L.push(linha.textContent);
     return L;
   }
@@ -4112,9 +4119,10 @@ window.vacPagina = (() => {
       vacDatas.aplicar(e.parentNode); const x = e.closest('.vdf')?.querySelector('.vdf-t'), f = document.activeElement; if (!x) return; x.value = v; if (f &amp;&amp; f !== document.body &amp;&amp; f !== x) return; x.focus({ preventScroll: true }); x.setSelectionRange(a, b); };
   }
   function guardaDigitado(gravou) { const data = guardaData(gravou), volta = guardaCampos(gravou); return () => { try { volta(); } finally { data(); } }; }
+  const pessoa = () => { try { return vacPessoa.eu().id || ''; } catch (e) { return ''; } };
   function guardaCampos(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
-    const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
+    const eu = pessoa(), L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
     /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
     for (const [c, t] of [...tocados]) if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
       tocados.delete(c); const l = antes.get(t.k), e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
@@ -4123,7 +4131,7 @@ window.vacPagina = (() => {
     for (const [e, t] of [...tocados]) {
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, nome: v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, nome: e.type === 'checkbox' ? (rotuloCampo(e) || 'caixa') + (v ? ' (marcada)' : ' (desmarcada)') : v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
@@ -4136,8 +4144,8 @@ window.vacPagina = (() => {
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
         tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
-      const T = fora.map(x => typeof x.v === 'string' ? (x.nome ?? x.v).trim() : '').filter(Boolean);
-      if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
+      const T = fora.map(x => String(x.nome ?? x.v).trim()).filter(Boolean), quem = pessoa();   /* entrou outra pessoa: o aviso não mostra a ela o que a anterior digitou */
+      if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado' + (eu &amp;&amp; quem &amp;&amp; eu !== quem ? '.' : ': "' + T.join('" · "').slice(0, 300) + '"'), 15000);
       const O = outro.map(x => String(x.v).trim()).filter(Boolean);
       if (O.length &amp;&amp; typeof toast === 'function') toast('O valor deste campo mudou na pasta. O que você digitou e não salvou não foi levado: "' + O.join('" · "').slice(0, 300) + '"', 15000);
       poeFoco();
@@ -12128,7 +12136,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   <button class="b sm" id="rFoto" title="Guarda os números de agora junto com a pauta">Fotografar números</button>${ib('Fotografar números','Grava os seis números da tela neste instante (OEE, produzido, paradas, gel, waste e ações), com data, hora e quem gravou, junto da pauta deste dia e recorte. Serve para saber com que números a decisão foi tomada, já que os das páginas mudam depois (lançamento atrasado, reimportação do SAP). Não altera nenhuma base; tirar de novo substitui a anterior desta pauta.')}<button class="b sm" id="rRel">PDF · Outlook · texto</button></div>
   <div class="kpis reu-k">${K.map(([l,v,g,s,c])=>`<div class="kpi ${c}"><div class="l">${esc(l)} ${gr(g)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('')}</div>
   ${P.foto?`<p class="small muted">Fotografia de ${fmtDT(P.foto.em)} por ${esc(P.foto.por||'—')}: ${P.foto.k.map(x=>esc(x[0]+' '+x[1])).join(' · ')}</p>`:''}
-  <div class="reu-lay"><div class="card"><h3>Maiores paradas ${gr(rot)}</h3>${D.par&amp;&amp;D.par.top.length?`<div class="reu-par">${D.par.top.map(x=>{const lb=(x.eq||'?')+' · '+(x.cod||'sem código');return`<div><span>${esc(lb)}<span class="reu-b" style="width:${Math.max(4,Math.round(100*x.min/D.par.top[0].min))}%"></span></span><span class="n">${fmtN(x.min)} min</span><span class="small muted">${x.n}×</span>${typeof vacNovaAcaoBotao==='function'?vacNovaAcaoBotao({titulo:'Reunião: '+lb,origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.eq+'|'+x.cod,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot}) · ${lb} · ${fmtN(x.min)} min em ${x.n}×`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec)),foto:{dia:Reu.dia,recorte:rot,minutos:x.min,ocorrencias:x.n,em:nowISO()}},vinculos:[x.eq&amp;&amp;{tipo:'equipamento',cod:x.eq},x.cod&amp;&amp;{tipo:'codigo',cod:x.cod},...[...x.ordens].map(o=>({tipo:'ordem',cod:o}))].filter(Boolean)},'+ Ação','b sm'):''}</div>`}).join('')}</div>`:sd(D.par&amp;&amp;D.par.fora?'Sem dado de paradas para esse dia: '+esc(D.par.motivo)+'.':D.par?'Nenhuma parada apontada '+(Reu.rec==='dia'?'no dia':'no turno')+'.':'O Paradas ainda não publicou eventos (ou a pasta não está conectada).')}
+  <div class="reu-lay" data-vira-de="reuniao|${esc(Reu.dia)}|${esc(Reu.rec)}"><div class="card"><h3>Maiores paradas ${gr(rot)}</h3>${D.par&amp;&amp;D.par.top.length?`<div class="reu-par">${D.par.top.map(x=>{const lb=(x.eq||'?')+' · '+(x.cod||'sem código');return`<div><span>${esc(lb)}<span class="reu-b" style="width:${Math.max(4,Math.round(100*x.min/D.par.top[0].min))}%"></span></span><span class="n">${fmtN(x.min)} min</span><span class="small muted">${x.n}×</span>${typeof vacNovaAcaoBotao==='function'?vacNovaAcaoBotao({titulo:'Reunião: '+lb,origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.eq+'|'+x.cod,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot}) · ${lb} · ${fmtN(x.min)} min em ${x.n}×`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec)),foto:{dia:Reu.dia,recorte:rot,minutos:x.min,ocorrencias:x.n,em:nowISO()}},vinculos:[x.eq&amp;&amp;{tipo:'equipamento',cod:x.eq},x.cod&amp;&amp;{tipo:'codigo',cod:x.cod},...[...x.ordens].map(o=>({tipo:'ordem',cod:o}))].filter(Boolean)},'+ Ação','b sm'):''}</div>`}).join('')}</div>`:sd(D.par&amp;&amp;D.par.fora?'Sem dado de paradas para esse dia: '+esc(D.par.motivo)+'.':D.par?'Nenhuma parada apontada '+(Reu.rec==='dia'?'no dia':'no turno')+'.':'O Paradas ainda não publicou eventos (ou a pasta não está conectada).')}
    <p class="small muted">Cada página dona tem o detalhe: <a href="${esc(sysHref(sysP,'aba=eventos'))}">Paradas ›</a> · <a href="${esc(sysHref(sysOf('oee'),'dia='+Reu.dia))}">Produção do dia ›</a>. Waste fica na competência (a KKBC é mensal).</p></div>
   <div class="card"><h3>Pauta e decisões ${ib('Pauta e decisões',"Ficam na Administração (portal-base.json), por dia e recorte (dia ou turno). Cada item aceita várias ações (o quê, responsável e prazo): ficam gravadas na reunião e Iniciativas cria cada uma automaticamente quando é aberta (sem duplicar). Aqui aparece a situação de cada ação lida de Iniciativas. Exemplo: item \"Vazamento no EQ03\" → ação \"Trocar a vedação\", Manutenção, prazo 14/11. \"Encaminhar ao Planner\" continua abrindo o formulário de Iniciativas para conferir antes de criar.")}</h3>
    <div class="reu-pauta">${it.map(x=>`<div class="reu-it" data-it="${esc(x.id)}"><div class="t">${esc(x.txt)}</div><div class="row"><input class="reu-dec" value="${esc(x.decisao||'')}" placeholder="Decisão"><button class="b sm" data-dec="${esc(x.id)}">Gravar</button>${typeof vacNovaAcaoHref==='function'?`<a class="b sm" target="_blank" rel="noopener" href="${esc(vacNovaAcaoHref({titulo:x.txt,descricao:x.decisao||'',origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.id,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot})`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec))},vinculos:[]}))}">Encaminhar ao Planner</a>`:''}</div><div class="small muted">${esc(x.por||'')} · ${fmtDT(x.em)}</div>
@@ -44431,8 +44439,6 @@ function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=
    (esquecer: foto trocada com o mesmo nome aparece). */
 /* com o botão do mouse apertado, espera soltar: trocar o botão no meio do clique perdia o clique */
 const telaReler=()=>vacPagina.aoSoltar(()=>renderGuardando());
-/* o comentário digitado e ainda não apontado volta ao campo quando a OS e a pessoa são as mesmas */
-const apChave=()=>JSON.stringify([App.osSel,vacPessoa.eu().id||'',user()||'']);
 /* EQUIP-MAPA-FOCO (24/12/2026): o redesenho troca os botões; quem estava com o foco devolve ao equivalente (mesmo id ou mesmos data-*), sem rolar e com o
    cursor do campo. Só se o foco estava nesta página (nunca o tira da casca ou de outro quadro) e ninguém o levou para outro lugar no meio.
    soBotao: no render() comum, campo fica de fora (quem redesenha a partir do campo cuida dele; campo com foco segura a virada do dia, ver ocupado) */
@@ -44443,9 +44449,7 @@ function guardaFoco(soBotao){const a=document.activeElement,r=a&amp;&amp;a.close
   if(b!==n)n.focus({preventScroll:true});if(cur&amp;&amp;n!==a)try{n.setSelectionRange(...cur)}catch(e){}}}
 function renderGuardando(){const m=$('#main'),voltaFoco=guardaFoco(),sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
  const rol=[];for(const e of m.querySelectorAll('*'))if(e.scrollTop||e.scrollLeft){const s=sel(e);rol.push([s,[...m.querySelectorAll(s)].indexOf(e),e.scrollTop,e.scrollLeft])}
- const ap0=$('#apNovo'),apTxt=ap0?ap0.value:'',apDe=App.apDe;
- const wx=scrollX,wy=scrollY;render();
- if(apTxt&amp;&amp;$('#apNovo')&amp;&amp;App.apDe===apDe)$('#apNovo').value=apTxt;
+ const wx=scrollX,wy=scrollY;vacPagina.guardando(()=>render());   /* CENA-CAMPO: todo campo digitado e não salvo volta, se a OS e a pessoa são as mesmas (data-vira-de); senão, aviso */
  for(const[s,i,t,l]of rol){const e=m.querySelectorAll(s)[i];if(e){e.scrollTop=t;e.scrollLeft=l}}
  voltaFoco();
  if(scrollX!==wx||scrollY!==wy)scrollTo(wx,wy)}
@@ -44850,7 +44854,7 @@ function viewOS(){if(String(App.f.eq||'').startsWith('area:')&amp;&amp;!areaEq()
  const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
  return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
   <select id="fEq"><option value="">Equipamento: todos</option>${areaEq().lista.length?`<optgroup label="Área (com subsistemas)">${areaEq().lista.map(a=>`<option value="area:${esc(a.codigo)}"${App.f.eq==='area:'+a.codigo?' selected':''}>Área ${esc(a.rotulo)}</option>`).join('')}</optgroup>`:''}${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osEnvCel" title="Manda ao celular a lista das OS abertas (QR ou arquivo): o app avisa quando já existe OS aberta no equipamento">Enviar OS ao celular</button><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
- <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det">${osDetalhe(sel)}</aside>`:''}</div>`}
+ <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det" data-vira-de="os|${esc(sel.id)}|${esc(vacPessoa.eu().id||user()||'')}">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
  <h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
@@ -45258,7 +45262,7 @@ function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  const tag=(c,f)=>{const t=Store.data.tags.find(t=>t.codigo===c);if(!t)return mudouFora('A TAG '+c+' não está mais na base. Nada foi alterado.');f(t)};$$('[data-tagv]').forEach(x=>x.onclick=()=>tag(x.dataset.tagv,formTagVig));$$('[data-tagh]').forEach(x=>x.onclick=()=>tag(x.dataset.tagh,tagHist));
  $$('[data-ospz]').forEach(x=>x.onclick=()=>{const k=x.dataset.ospz;App.f.pz=App.f.pz===k?'':k;if(k)App.f.st='abertas';render()});
  const fs=$('#fSt');if(fs){fs.onchange=()=>{App.f.st=fs.value;render()};$('#fEq').onchange=e=>{App.f.eq=e.target.value;render()};const q2=$('#fQ2');q2.oninput=()=>{App.f.q2=q2.value;clearTimeout(q2._t);q2._t=setTimeout(()=>{render();const x=$('#fQ2');x.focus();x.setSelectionRange(x.value.length,x.value.length)},250)}}
- const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=f=>{const n=O(id);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');f(n)};App.apDe=apChave();
+ const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=f=>{const n=O(id);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');f(n)};
   $$('.det [data-st]').forEach(b=>b.onclick=()=>agora(n=>n.status!==visto?mudouFora(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`):mudaOS(n,b.dataset.st)));$('.det [data-fx]').onclick=()=>{App.osSel=null;render()};$('.det [data-ed]').onclick=()=>agora(n=>formOS(n));
   const ap=()=>{const t=$('#apNovo').value.trim();if(t)Store.commit({k:'apont',ac:id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||''}})};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();const cs=$('#cSave');if(cs)cs.onclick=async()=>{await Store.reload();await Store.save();render()};const cb=$('#cBk');if(cb)cb.onclick=()=>Store.backupAgora();
@@ -45785,7 +45789,7 @@ function euDia(D){const md=pesDe().meuDia,ids=meuDiaIds(),L=ids.map(i=>D.A.find(
   <div class="sec2"><h3>Sugestões para hoje <span class="pill">${sug.length}</span></h3><p class="small muted">Atrasadas, em risco ou esperando suporte.</p><div class="cards">${sug.map(cartaoEu).join('')||'<div class="vz">Nada atrasado, em risco ou esperando suporte.</div>'}</div></div>`}
 function euCaixa(){const C=pesDe().caixa||[];
  return`<div class="sec2"><h3>Caixa de entrada <span class="pill">${C.length}</span></h3><p class="small muted">Anote rápido o que apareceu; depois transforme em atividade pessoal ou descarte. Só você vê.</p>
-  <div class="row"><input id="cxTxt" placeholder="O que apareceu? (Enter guarda)" style="flex:1;min-width:0" maxlength="160" aria-label="Nova anotação"><button class="b sm pri" id="cxAdd">Guardar</button></div>
+  <div class="row" data-vira-de="caixa|${esc(euId())}"><input id="cxTxt" placeholder="O que apareceu? (Enter guarda)" style="flex:1;min-width:0" maxlength="160" aria-label="Nova anotação"><button class="b sm pri" id="cxAdd">Guardar</button></div>
   <div class="tw"><table class="t">${C.map(c=>`<tr><td>${esc(c.txt)}</td><td class="small muted">${brh(c.em)}</td><td style="white-space:nowrap"><button class="b sm" data-cxvira="${esc(c.id)}">Virar atividade</button> <button class="b sm" data-cxdel="${esc(c.id)}">Descartar</button></td></tr>`).join('')||'<tr><td class="muted">Caixa vazia.</td></tr>'}</table></div></div>`}
 function euMatriz(D){const L=D.ab.map(a=>({a,m:matrizDe(a)}));
  const Q=[['Urgente e importante','Fazer agora',m=>m.urg&amp;&amp;m.imp,'crit'],['Importante, não urgente','Planejar',m=>!m.urg&amp;&amp;m.imp,'ok'],['Urgente, não importante','Pedir ajuda ou combinar',m=>m.urg&amp;&amp;!m.imp,'warn'],['Nem urgente nem importante','Deixar para depois',m=>!m.urg&amp;&amp;!m.imp,'']];
@@ -45998,7 +46002,7 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
   <label class="small"><input type="checkbox" id="fFe"${App.f.fechadas?' checked':''}> concluídas e canceladas</label>
   ${euId()?`<select id="fSalvos" title="Filtros salvos (só você vê)" aria-label="Filtros salvos"><option value="">Filtros salvos</option>${(pesDe().filtros||[]).map(x=>`<option value="${esc(x.id)}"${App.fSel===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select><button class="b sm" id="fSalvar" title="Guardar os filtros de agora com um nome">Salvar filtro</button>${App.fSel&amp;&amp;(pesDe().filtros||[]).some(x=>x.id===App.fSel)?'<button class="b sm" id="fApagar" title="Apagar o filtro escolhido">Apagar filtro</button>':''}`:''}
   </div>
- <div class="lay${sel?' comdet':''}"><div class="corpo">${corpo}</div>${sel?`<aside class="card det" id="det">${detalheHtml(sel)}</aside>`:''}</div>`}
+ <div class="lay${sel?' comdet':''}"><div class="corpo">${corpo}</div>${sel?`<aside class="card det" id="det" data-vira-de="acao|${esc(sel.id)}|${esc(euId())}">${detalheHtml(sel)}</aside>`:''}</div>`}
 
 function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>e.acao===a.id).sort((x,y)=>String(y.em).localeCompare(String(x.em))),o=a.origem||{},ab=aberta(a);
  const evTxt=e=>e.tipo==='criação'?`criada${o.tipo&amp;&amp;o.tipo!=='manual'?' a partir de '+esc(orNome(o.tipo)):''}${e.resp?' · responsável '+esc(e.resp):''}`:e.tipo==='status'?`${esc(stNome(e.de))} → <b>${esc(stNome(e.para))}</b>`:e.tipo==='responsável'?`transferida de ${esc(e.de||'(ninguém)')} para <b>${esc(e.para||'(ninguém)')}</b>`:e.tipo==='prazo'?`prazo ${br(e.de)} → <b>${br(e.para)}</b>`:e.tipo==='prioridade'?`prioridade ${esc(prNome(e.de))} → ${esc(prNome(e.para))}`:esc(e.tipo==='eficácia'?'Eficácia/Confirmação de Processo':e.tipo)+(e.para?': '+esc(e.para):'');
@@ -46112,7 +46116,7 @@ const L=(Store.data.projetos||[]).slice().sort((a,b)=>(a.status==='ativo'?0:1)-(
  return`<div class="row barra"><span class="small muted">${L.length} projeto(s) · ${L.filter(p=>(p.status||'ativo')==='ativo').length} ativo(s)</span><span class="sp"></span><span class="seg" role="group" aria-label="Visão dos projetos"><button class="b sm${App.pjVis!=='port'?' pri':''}" data-pjvis="lista" aria-pressed="${App.pjVis!=='port'}">Lista</button><button class="b sm${App.pjVis==='port'?' pri':''}" data-pjvis="port" aria-pressed="${App.pjVis==='port'}">Portfólio de entregas</button></span><button class="b pri" id="pjNovo">+ Novo projeto</button></div>
  <p class="small muted">Primeira parte do módulo Projetos (E15): a lista e as ações ligadas. Progresso = média das ações do projeto, sem as canceladas e sem as atividades pessoais; ação sem progresso conta 0.</p>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${L.length?`<div class="tw"><table class="t" id="pjTab"><tr><th>Projeto</th><th>Nome</th><th>Situação</th><th>Dono</th><th>Prazo</th><th class="n">Progresso</th><th class="n">Ações abertas</th><th class="n">Atrasadas</th></tr>${L.map(p=>{const r=resumoProj(p.id);return`<tr class="clk${App.projSel===p.id?' on':''}" data-pj="${esc(p.id)}"><td class="code">${esc(p.id)}</td><td>${esc(p.nome)}</td><td><span class="pill ${p.status==='concluido'?'ok':p.status==='cancelado'?'':p.status==='pausado'?'warn':'info'}">${esc(pjNome(p.status||'ativo'))}</span></td><td>${esc(vacPessoa.nome(p.donoId,p.dono)||'—')}</td><td>${p.prazo?br(p.prazo):'—'}</td><td class="n">${pc(r.progresso)}</td><td class="n">${r.abertas} de ${r.total}</td><td class="n${r.atrasadas?' atr':''}">${r.atrasadas}</td></tr>`}).join('')}</table></div>`:'<div class="card empty"><p>Nenhum projeto ainda. Crie o primeiro e ligue as ações a ele (no formulário da ação, campo Projeto).</p></div>'}</div>
- ${sel?(()=>{const r=resumoProj(sel.id),A=acoesDoProj(sel.id).filter(visivel);return`<aside class="card det" id="pjDet"><div class="row"><span class="pill info">Projeto</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-pjx aria-label="Fechar">✕</button></div><h2 class="dt">${esc(sel.nome)}</h2>
+ ${sel?(()=>{const r=resumoProj(sel.id),A=acoesDoProj(sel.id).filter(visivel);return`<aside class="card det" id="pjDet" data-vira-de="projeto|${esc(sel.id)}|${esc(euId())}"><div class="row"><span class="pill info">Projeto</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-pjx aria-label="Fechar">✕</button></div><h2 class="dt">${esc(sel.nome)}</h2>
   <div class="row btns"><button class="b sm" data-pjed>Editar</button><button class="b sm pri" data-pjac>+ Ação do projeto</button><button class="b sm" data-pjrel>Relatório do projeto</button></div>
   <div class="sec2"><h4>Objetivo</h4><div class="small">${esc(sel.objetivo||'—')}</div></div>
   <div class="sec2"><h4>Dono e prazo</h4><div class="small">${esc(vacPessoa.nome(sel.donoId,sel.dono)||'—')} · ${sel.prazo?'prazo '+br(sel.prazo):'sem prazo'} · ${esc(pjNome(sel.status||'ativo'))}</div></div>
@@ -46185,7 +46189,7 @@ function viewKas(){const K=(Store.data.kas||[]).slice().sort((a,b)=>String(b.cri
  const nAc=k=>Store.data.acoes.filter(a=>(a.origem||{}).tipo==='kas'&amp;&amp;(a.origem||{}).ref===k.id);
  return`<div class="row barra"><span class="small muted">${K.length} KAS · ${K.filter(k=>k.status==='implantada').length} implantado(s)</span><span class="sp"></span><button class="b" data-importar="kas">Importar dados</button><button class="b pri" id="kNovo">+ Novo KAS</button></div>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${K.length?`<div class="tw"><table class="t"><tr><th>KAS</th><th>Título</th><th>Situação</th><th>Dono</th><th>Área</th><th class="n">Ações</th><th>Linha de base → resultado</th></tr>${K.map(k=>{const A=nAc(k);return`<tr class="clk${App.kasSel===k.id?' on':''}" data-kas="${esc(k.id)}"><td class="code">${esc(k.id)}</td><td>${esc(k.titulo)}</td><td><span class="pill ${k.status==='implantada'?'ok':k.status==='cancelada'?'':'info'}">${esc((KAS_ST.find(x=>x[0]===k.status)||[0,k.status])[1])}</span></td><td>${esc(k.dono||'—')}</td><td>${esc(k.area||'—')}</td><td class="n">${A.filter(aberta).length}/${A.length}</td><td class="small">${esc(k.baseline||'—')} → ${esc(k.resultado||'—')}</td></tr>`}).join('')}</table></div>`:'<div class="card empty">Nenhum KAS ainda. Registre a ideia ou o kaizen com o problema, a proposta e a linha de base; as ações dele aparecem no quadro de Ações com a origem KAS.</div>'}</div>
- ${sel?`<aside class="card det"><div class="row"><span class="pill ok">KAS</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-kx>✕</button></div><h2 class="dt">${esc(sel.titulo)}</h2>
+ ${sel?`<aside class="card det" data-vira-de="kas|${esc(sel.id)}|${esc(euId())}"><div class="row"><span class="pill ok">KAS</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-kx>✕</button></div><h2 class="dt">${esc(sel.titulo)}</h2>
   <div class="row btns"><button class="b sm" data-ked>Editar</button><button class="b sm pri" data-kac>+ Ação deste KAS</button></div>
   ${[['Problema',sel.problema],['Proposta',sel.proposta],['Linha de base',sel.baseline],['Meta',sel.meta],['Resultado',sel.resultado]].map(([l,v])=>`<div class="sec2"><h4>${l}</h4><div class="small">${esc(v||'—')}</div></div>`).join('')}
   <div class="sec2"><h4>Ações</h4>${nAc(sel).map(a=>`<div class="small"><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.id)}</a> ${esc(a.titulo)} · <span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span></div>`).join('')||'<div class="small muted">Nenhuma ação ainda.</div>'}</div></aside>`:''}</div>`}
@@ -48317,7 +48321,7 @@ function fmExecHtml(d){if(d.novo)return'';const pil=fmPilulas(d),L=fmItensTodos(
  const eu=vacPessoa.eu(),podeConf=d.status==='concluido'&amp;&amp;(!d.confId||vacPessoa.mesma(eu.id,eu.nome,d.confId,d.conf)),dev=d.devolucoes||[];
  const novaAc=typeof vacNovaAcaoHref==='function'?vacNovaAcaoHref({titulo:`${d.id} · não conformidade: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`.slice(0,200),descricao:`Formulário ${d.id} (${d.titulo}). Itens não conformes: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`,
   origem:{tipo:'formulario',ref:'formulario|'+d.id,resumo:'Formulário '+d.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=form'):''},vinculos:[d.ponto?{tipo:'ponto',cod:d.ponto}:null,d.equipamento?{tipo:'equipamento',cod:d.equipamento}:null].filter(Boolean)}):'';
- return`<section class="card fm-exec" id="fmExec"><h3>Execução <span class="small muted">· avaliação de cada item</span></h3>
+ return`<section class="card fm-exec" id="fmExec" data-vira-de="formulario|${esc(d.id)}|${esc(eu.id||'')}"><h3>Execução <span class="small muted">· avaliação de cada item</span></h3>
   ${L.length?`<ol class="fm-xl">${L.map(i=>{const v=fmAval(d,i.k);return`<li class="${v==='nc'?'nc':''}">${fmNb(i.n,i.cor)}<span class="fm-tx">${esc(i.txt)||'<span class="muted">(sem descrição)</span>'}${pil(i)}${i.tarefa?' <span class="small muted">· sem foto</span>':''}</span>
    <span class="fm-seg" role="radiogroup" aria-label="Item ${i.n}">${FM_AV.map(([k,t,dsc])=>`<button type="button" role="radio" class="fm-sb ${k}${v===k?' on':''}" data-av="${esc(i.k)}" data-v="${k}" aria-checked="${v===k}" title="${dsc}"${podeExec?'':' disabled'}>${t}</button>`).join('')}</span></li>`}).join('')}</ol>
    <p class="small ${falta?'muted':''}">${falta?`${falta} de ${L.length} item(ns) sem avaliação.`:'Todos os itens avaliados.'}${nc.length?` <b class="fm-ncq">${nc.length} não conforme(s): a tratativa é obrigatória.</b>`:''}</p>`:'<p class="small muted">O formulário ainda não tem itens (marcações nas fotos ou tarefas).</p>'}
@@ -50944,7 +50948,7 @@ function vPessoas(){const p=postos().find(x=>x.id===App.posto)||postos()[0],T=tu
  <div class="l3-lay"><section class="card l3-map" data-vg-nao><div class="l3-mh"><div><h3>Postos na planta</h3><p>O número é o grupo do operador (1 = OP1, 2 = OP2, 3 = OP3)</p></div></div>${plantaHtml('pessoas')}
   <div class="l3-leg">${Object.entries(OP_COR).map(([o,c])=>`<span><i style="background:${c};border-radius:3px"></i>${o}</span>`).join('')}<span>Hachurado = sem pessoa definida</span></div></section>
   <aside class="card l3-fi">${p?`<div><div class="eb">Posto ${esc(p.id)}</div><h3>${esc(p.area||p.id)}</h3><div class="small muted">Ponto da planta: ${p.ponto&amp;&amp;P(p.ponto)?esc(p.ponto+' · '+P(p.ponto).nome):'sem vínculo'}</div></div>
-   <form id="fPosto" class="fgrid" style="grid-template-columns:1fr">${T.map(t=>`<label>${esc(t.nome)}<input name="t_${esc(t.codigo)}" list="dlNomes" maxlength="80" placeholder="Não definido" value="${esc(pesNome(p,t.codigo)||'')}"></label>`).join('')}
+   <form id="fPosto" data-vira-de="posto|${esc(p.id)}" class="fgrid" style="grid-template-columns:1fr">${T.map(t=>`<label>${esc(t.nome)}<input name="t_${esc(t.codigo)}" list="dlNomes" maxlength="80" placeholder="Não definido" value="${esc(pesNome(p,t.codigo)||'')}"></label>`).join('')}
     <label>Área / atividade<input name="area" maxlength="80" value="${esc(p.area||'')}"></label>
     <label>Ponto da planta<select name="ponto"><option value="">Sem vínculo</option>${pontos().map(x=>`<option value="${esc(x.id)}"${p.ponto===x.id?' selected':''}>${esc(numeroPonto(x)+' · '+x.nome)}</option>`).join('')}</select></label>
     <label>Observação<input name="nota" maxlength="160" value="${esc(p.nota||'')}"></label><datalist id="dlNomes">${vacPessoa.opcoes(esc)}</datalist>
@@ -51201,7 +51205,7 @@ function vConfig(){const ro=fmPode('configurar')?'':` disabled title="${ptMotivo
    <label>Área <select id="cfArea" ${App.desenho?'disabled':''}>${areas().map(x=>`<option value="${esc(x.id)}"${a&amp;&amp;a.id===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>
    ${App.desenho?`<button type="button" id="cfDesFim" ${App.desenho.pts.length<3?'disabled':''}>Salvar contorno (${App.desenho.pts.length} pontos)</button><button type="button" id="cfDesVolta" ${App.desenho.historico.length?'':'disabled'}>Desfazer</button><button type="button" id="cfDesCanc">Cancelar</button>`:`${a&amp;&amp;lerVertices(a.pol).length>=3?`<button type="button" id="cfAjustar" ${fmPode('configurar')?'':'disabled'}>Redimensionar área</button>`:''}${a?'<button type="button" id="cfDes">Redesenhar esta área</button>':''}<button type="button" id="cfAreaNova">+ Área</button>`}
    <span class="small muted">${App.desenho?(App.desenho.ajustar?'Arraste os vértices para ajustar a área. Clique numa borda para adicionar um vértice.':'Clique para adicionar cantos ou arraste os vértices para ajustar.'):App.edit?'Arraste e solte; cada ponto movido é gravado.':App.cfFotos?'Arraste as fotos do banco até o local; arraste o pino para mover; clique para ver.':''}</span><span class="sp"></span><span class="row"><button class="b sm" id="zMenos" aria-label="Diminuir a planta">−</button><span class="small" style="min-width:42px;text-align:center">${Math.round(App.zoom*100)}%</span><button class="b sm" id="zMais" aria-label="Aumentar a planta">+</button></span>${eqBotao()}</div>${plantaHtml('config')}</section>${comLado?(App.eqPainel?`<div class="l3-lado">${eqPainelHtml()}${fotos?fotosPainel(false):''}</div>`:fotosPainel(false))+'</div>':''}
- ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
+ ${a&amp;&amp;!App.desenho?`<form class="card fgrid mt" id="fArea" data-vira-de="area|${esc(a.id)}"><label>Nome da área<input name="nome" maxlength="60" required value="${esc(a.nome)}"></label><label class="wf">Pontos desta área<span class="l3-eqs">${pontos().map(p=>`<label><input type="checkbox" name="pt" value="${esc(p.id)}"${(a.pts||[]).includes(p.id)?' checked':''}> ${esc(numeroPonto(p)+' · '+p.nome)}</label>`).join('')}</span></label><div class="row wf"><button class="b pri" type="submit">Salvar área</button><button class="b" type="button" id="cfAreaDes">Desativar área</button></div></form>`:''}
  ${vacLayout.sec('02','Pontos e equipamentos',"O equipamento do cadastro da Administração é o que liga o ponto às paradas, às OS e às ações")}
  <div class="row wf mt"><button class="b" type="button" id="mapaEnv">Enviar mapa ao celular</button><span class="small muted">Pontos, contornos e árvore de equipamentos para os apps Manutenção e Cadastro.</span></div>
  ${nSug?`<div class="row wf mt"><button class="b" type="button" id="cfGravarSug">Gravar vínculos sugeridos (${nSug})</button><span class="small muted">Os equipamentos sugeridos pelo cadastro e pelo nome passam a valer como vínculo do ponto.</span></div>`:''}
@@ -77668,70 +77672,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "0af9f5fa3d5b3bb41a35fe4a29dcde9ba76df9300f471a1fe5f55af9f46b2a0d",
-      "bytes": 3056819
+      "sha256": "fd457f9199407e18332d26853e764d00aa24e294c5c2fdaea34de2f03a19559a",
+      "bytes": 3058692
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "bff16adff04e1dcdcfd8d343e1dd8cb10b30aac98492732a359cb3b81c33ecf8",
-      "bytes": 1347104
+      "sha256": "7b05193b59ff2be8045c8dc65f1d8bda13e33692cbd3e8f4653ae54b78a5a3e0",
+      "bytes": 1348977
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "f180212f2fdf530046cfc57a85365adcdceeaa3f039e37cf1638fa0b2558baad",
-      "bytes": 1945357
+      "sha256": "435a9d6cbb6db5e7701f817d61a8839408efafd902756d8882ec7af34b98c878",
+      "bytes": 1947230
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "86ceaa58e63adc99cb107f588bcaaf02800ad71c86bdfdac1c700e5a7d7c8f59",
-      "bytes": 1152685
+      "sha256": "5951c1715def65481bcd7a46a0f90eb110f1053b1bfee5a2f312c22b03659877",
+      "bytes": 1154558
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "e89c5ba4e1368f2937dda1e78056359ee41cf18677c6aab072ebef477a25d054",
-      "bytes": 1071176
+      "sha256": "3d7240665f09c4dd5ceac0f8ec534eb8a89f06e0feb571fa92264c983a33c01f",
+      "bytes": 1072937
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "61225b3aec7b74d995c6b0bbf3a8223eddc4cd7f1aabedc7d091a1042300dc38",
-      "bytes": 1014990
+      "sha256": "61556eda92b3596f1198dfece6c80d1703d1c8b1b32c30d955af1293fbe71439",
+      "bytes": 1017051
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "c9b48f48b7b380a4673d7ad7a54a1f8f3f21a177e8ec8e7d17956f5a20b1d1c0",
-      "bytes": 1892999
+      "sha256": "8cf5ea00c52a556a12d802694cef92663411a3de235cb39675676a3ec958dd41",
+      "bytes": 1894996
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "093c17ad8e4cc48fb9646dc73b9d225445c835f24deea3f50dfbecdf5d4d97b4",
-      "bytes": 849526
+      "sha256": "b6715e03f59e7f28d440120f7ce1089fdc3cb25adc2a777fa9de7fec3f5c4c30",
+      "bytes": 851399
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "bb023b3264485302d31e83772e061c33e9c5d7016e4a64690a7e6d51440e0e57",
-      "bytes": 1990088
+      "sha256": "b3d4ab9a10818cfba04ce48d541fabcb8f1719395627323f698867adf6d85b50",
+      "bytes": 1992016
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d45bba5027421ca127eb8d918a5bfed619c32347b31579426724b30435c293a9",
+  "enginesSha256": "79019e012e9035333513ab24e254fd63e9ce90b196898b5c7b647ddde4cb5f8d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
