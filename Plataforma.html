@@ -45696,7 +45696,17 @@ const ModelosEnv={
    cil:{categorias:cilCats(D).map(c=>({id:c.id,nome:c.nome,ordem:c.ordem,ativo:c.ativo!==false})),itens:cilItens(D,true).map(i=>{const q=cilEqGrupo(i.equip);return{...pick(i,MOD_CAMPOS_ITEM),ativo:i.ativo!==false,gmp:!!i.gmp,...(q.n!==norm(i.equip||'GERAL')?{eqg:q.rot}:{})}}),centerline:cilCL(D,true).map(c=>clone(c))},
    form:{modelos:modelosFormLista(D).map(m=>clone(m))}}},
  partes:(obj,tam)=>MapaEnv.partes(obj,tam),qrSvg:txt=>MapaEnv.qrSvg(txt),
- async abrir(){let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
+ /* MODELOS-FILA (24/12/2026): o que muda o pacote e ainda está na fila deste navegador. O celular só recebe o que está na base: antes, com a gravação
+    pendente (ou a base por criar), saía uma versão que as outras estações não viam */
+ naFila:()=>Store.test?[]:Store.queue.filter(o=>o&amp;&amp;(o.k==='cil'&amp;&amp;['item','novo','cl','clnovo','cat','aprov'].includes(o.t)||o.k==='form'&amp;&amp;o.t==='modelo')),
+ async esperaGravar(){const S=Store,fim=performance.now()+30000;if(!S.dir||!S.perm)return;if(!S.saving){clearTimeout(S.t);await S.save()}while(S.saving&amp;&amp;performance.now()<fim)await new Promise(ok=>setTimeout(ok,50))},
+ naoEnviou(){const S=Store,n=this.naFila().length,m=!S.dir?'a pasta não está conectada':!S.perm?'a pasta está sem permissão de gravação':S.readErr||S.lastErr||'a gravação ainda não terminou',bg=document.createElement('div');bg.className='l3-mapaenv';
+  bg.innerHTML=`<div class="l3-mapamod" role="alertdialog" aria-label="Modelos não enviados"><h3>Modelos não enviados</h3><div class="note w" id="modelosFila">${n===1?'Uma mudança de modelos ainda não está':n+' mudanças de modelos ainda não estão'} na base: ${esc(m)}</div>
+   <p class="small muted">O celular receberia uma versão que as outras estações não veem. ${n===1?'A mudança continua guardada':'As mudanças continuam guardadas'} neste navegador; envie os modelos depois de gravar.</p>
+   <div class="row" style="justify-content:flex-end"><button class="b" type="button" id="modelosFilaFecha">Fechar</button><button class="b pri" type="button" id="modelosFilaTenta">Gravar e enviar</button></div></div>`;document.body.appendChild(bg);l3Visivel(bg);
+  const fecha=()=>bg.remove();bg.querySelector('#modelosFilaFecha').onclick=fecha;bg.querySelector('#modelosFilaTenta').onclick=()=>{fecha();this.abrir()};bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});bg.querySelector('#modelosFilaTenta').focus()},
+ async abrir(){if(this._indo)return;if(this.naFila().length){this._indo=true;try{await this.esperaGravar()}finally{this._indo=false}if(this.naFila().length)return this.naoEnviou()}
+  let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
   const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod l3-qrmod" role="dialog" aria-label="Enviar modelos ao celular">
    <div class="l3-qrgrid"><div id="modelosQr" class="l3-qr"></div><div><h3>Enviar modelos ao celular</h3><p class="small" id="modelosSt"></p>
    ${P.assinatura?'<p class="small muted" id="modelosAssin">Assinado com a chave dos modelos: o receptor do Drive aceita este pacote.</p>':'<p class="note w small" id="modelosAssin">Sem chave dos modelos: o receptor do Drive com chave recusará este pacote. Configure em Administração › Parâmetros › Chave dos modelos.</p>'}
@@ -75850,8 +75860,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "48f0f6d356e96be1ef78fbb9189b4ea4e5e184bca22528b47d394bbbe2d4eb9c",
-      "bytes": 1853846
+      "sha256": "8c453f35315c4bc53d4331b8c8fc095249f9761fd0f6c139a2955728f62dd16c",
+      "bytes": 1855933
     },
     {
       "id": "projetos",
@@ -75871,7 +75881,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d7db8c4eac453daf4e9eab93c533bd38ac3b007bdbb7e6b4d80298c11563d37e",
+  "enginesSha256": "8cbe202194ec2976612fdbf325ad11eb625f2a7d1f0d6dde13b4c8900342982d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
