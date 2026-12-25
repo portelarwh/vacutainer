@@ -46135,9 +46135,8 @@ const VELHA_CAMPO_ID={fmTitulo:'titulo',fmTipo:'tipo',fmRec:'rec',fmFreq:'freq',
  cilNfMin:'min',cilNfNiv:'nivel',cilNfResp:'resp',cilNfO:'o',cilNfComo:'como',cilNfCrit:'crit',cilNfEq:'equip',cilNfSub:'sub',cilNfArea:'area',cilNfCad:'equipCod',cilNfVezes:'vezes',cilNfPor:'periodo',cilNfFreq:'freq',cilNfFreqTxt:'freqTxt',cilNfDia:'diaSemana',cilNfEv:'evento',cilNfCrit3:'criticidade',cilNfEf:'efetividade',cilNfPes:'pessoas',cilNfFer:'req',cilNfAut:'req',cilNfPar:'parada',cilNfEss:'essencial',cilNfGmp:'gmp',cilNfAtivo:'ativo'};
 function velhaTocou(x){if(!x||!x.closest)return;const id=x.getAttribute('id')||'',f=x.closest('#fPosto,#fArea,#fChk');
  if(f)return velhaToque((App.vistas||{})[f.getAttribute('id')],/^t_/.test(x.name)?'pessoas':x.name==='pt'?'pts':x.name==='id'?'':x.name);
- if(x.closest('#cilItemForm'))return velhaToque(((App.cil||{}).form||{}).foto,x.dataset.cilnfbl?'req':VELHA_CAMPO_ID[id]);
- if(x.closest('[data-cilrasc="cat"]'))return velhaToque((App.cil||{}).fotoCat,cilRascK(x));
- if(x.closest('.fm-ed'))velhaToque((App.fm||{}).foto,x.dataset.tar?'tarefas':VELHA_CAMPO_ID[id])}
+ const c=x.closest('[data-cilrasc]');if(c)return velhaToque((((App.cil||{}).rasc||{})[c.dataset.cilrasc]||{}).foto,cilRascG(c,x));
+ if(x.closest('.fm-ed'))velhaToque((App.fm||{}).foto,x.dataset.tar?'tarefas':x.dataset.fmeq?'equipamentos':x.dataset.fmpt?'pontos':VELHA_CAMPO_ID[id])}
 for(const ev of['input','change'])document.addEventListener(ev,e=>velhaTocou(e.target),true);
 /* a lista da faixa, por pasta, neste navegador; só sai quando a pessoa toca em "Entendi" */
 function velhaLer(origem){const m=LS.get(VELHA_LS,{})||{};return Array.isArray(m[origem||''])?m[origem||'']:[]}
@@ -46703,7 +46702,7 @@ function fmCilHoje(){if(!fmPode('configurar'))return fmSemPerm('configurar');fmL
 /* sem rascunho, o editor acompanha a base (o que outra estação gravou aparece e passa a contar como visto); com rascunho, fica o que a pessoa
    digitou e a foto da abertura (velhaFoto), que é o que a gravação compara */
 const fmMudou=fm=>fm.foto?velhaMudou({k:'form',it:fm.d},fm.foto):[];
-function fmSegue(){const fm=App.fm;if(!fm||!fm.d||fm.d.novo||fm.ed)return;const f=(Store.data.formularios||[]).find(x=>x.id===fm.d.id);if(!f)return;
+function fmSegue(){const fm=App.fm;if(!fm||!fm.d||fm.d.novo||fm.ed||fm.copia)return;const f=(Store.data.formularios||[]).find(x=>x.id===fm.d.id);if(!f)return;
  for(const g of fmMudou(fm))velhaToque(fm.foto,g);if(fm.foto&amp;&amp;(fm.sujo||fm.execSujo||Object.keys(fm.foto.t).length))return;fm.d=clone(f);fm.d.novo=false;fm.foto=velhaFoto(f.id)}
 /* tudo = a alteração já é só o que a pessoa fez (concluir, confirmar, devolver, reabrir, cancelar) */
 function fmGravar(it,msg,tudo){const fm=App.fm,F=fm&amp;&amp;fm.d&amp;&amp;fm.d.id===it.id?fm.foto:null;if(F&amp;&amp;tudo)for(const g of Object.keys(velhaValores({it},{k:'form'},null)))velhaToque(F,g);Store.commit({k:'form',it:clone(it)},{foto:F});if(msg)toast(msg);return true}
@@ -46761,8 +46760,11 @@ function ligarForm(){const fm=App.fm;if(!fm)return;const on=(s,ev,f)=>{const e=$
  $$('[data-fted]').forEach(b=>b.onclick=()=>{fmLerCampos();fmEditor(b.dataset.fted)});
  $$('[data-ftdel]').forEach(b=>b.onclick=()=>{if(!confirm('Remover esta foto do formulário? As marcações dela saem da lista.'))return;fmLerCampos();d.fotos=d.fotos.filter(f=>f.id!==b.dataset.ftdel);fm.sujo=true;render()});
  $$('[data-ftup]').forEach(b=>b.onclick=()=>{fmLerCampos();const i=d.fotos.findIndex(f=>f.id===b.dataset.ftup);if(i>0){[d.fotos[i-1],d.fotos[i]]=[d.fotos[i],d.fotos[i-1]];fm.sujo=true;render()}});
- const fmAdd=async L=>{let pri=null;for(const file of L){const fid=uid('ft');try{const r=await fmGuardarFoto(d.id,fid,file);d.fotos.push({id:fid,arq:r.arq,w:r.w,h:r.h,ponto:'',eq:'',marcas:[]});if(!pri)pri=fid}catch(e){toast(file.name+': '+e.message,1)}}
-  fm.sujo=true;render();if(pri)fmEditor(pri)};
+ /* a cópia demora: enquanto ela corre o formulário não é trocado pelo da base (fm.copia) e cada foto entra no rascunho de agora, não no de quando foi escolhida */
+ const fmAdd=async L=>{const aqui=()=>fm.d&amp;&amp;fm.d.id===d.id&amp;&amp;fm.d.status==='aberto'?fm.d:null;let pri=null,fora=0;fm.copia=(fm.copia||0)+1;
+  try{for(const file of L){const fid=uid('ft');if(!aqui()){fora++;continue}try{const r=await fmGuardarFoto(d.id,fid,file),x=aqui();if(!x){fora++;continue}
+   velhaToque(fm.foto,'fotos');(x.fotos||(x.fotos=[])).push({id:fid,arq:r.arq,w:r.w,h:r.h,ponto:'',eq:'',marcas:[]});fm.sujo=true;if(!pri)pri=fid}catch(e){toast(file.name+': '+e.message,1)}}}finally{fm.copia--}
+  if(fora)toast(`${fora} foto(s) não entraram: o formulário ${d.id} foi fechado durante a cópia.`,1);render();if(pri&amp;&amp;aqui())fmEditor(pri)};
  const arq=$('#fmArq');if(arq)arq.onchange=async()=>{fmLerCampos();const L=[...arq.files];if(!L.length)return;arq.value='';await fmAdd(L)};
  const fbb=$('#fmBanco');if(fbb)fbb.onclick=()=>{fmLerCampos();fmBanco(fmAdd)}}
 /* exports: resumo para o Portal (pendência sev 2 = atenção quando há conclusão vencida) */
@@ -48654,7 +48656,7 @@ function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');cilTroca
  e.novo=false;Object.assign(e,clone(it));S.lido={id:e.id,f,st:it.status};S.sujo=false;cilExecGravar(it,de,st);cilRascFora(e.id);if(S.pend)cilRs(e.id,r=>Object.assign(r,clone(S.pend)));if(ab.length)cilRascSalva();render();return true}
 function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configurar');const eu=vacPessoa.eu(),em=new Date().toISOString();let n=0;
  const grava=(t,id,atual,novo,extra)=>{const mudou={};for(const k of Object.keys(novo))if(String(atual[k]??'')!==String(novo[k]??''))mudou[k]=[atual[k]??'',novo[k]];if(!Object.keys(mudou).length)return;n++;
-  Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true,foto:App.cil.fotoCat})};
+  Store.commit({k:'cil',t,it:{id,...(extra||{}),...novo,atualizadoEm:em,atualizadoPorId:eu.id||'',atualizadoPor:eu.nome||user()||''},h:{id:uid('ch'),em,porId:eu.id||'',por:eu.nome||user()||'',tipo:t,alvo:id,mudou}},{silencio:true,foto:((App.cil.rasc||{}).cat||{}).foto})};
  const I=cilItens(null,true);for(const tr of $$('tr[data-cilit]')){const a=I.find(x=>x.id===tr.dataset.cilit);if(!a)continue;const min=Math.max(0,Math.round(+$('[data-c=min]',tr).value||0));
   grava('item',a.id,{min:+a.min||0,crit:a.crit||'',nivel:+a.nivel||1,ativo:a.ativo!==false},{min,crit:$('[data-c=crit]',tr).value.trim(),nivel:+$('[data-c=nivel]',tr).value,ativo:$('[data-c=ativo]',tr).checked},a.chave?{chave:a.chave}:null)}
  const C=cilCL(null,true);for(const tr of $$('tr[data-cilcl]')){const a=C.find(x=>x.id===tr.dataset.cilcl);if(!a)continue;const nv={};for(const k of['unidade','nominal','min','max'])nv[k]=$(`[data-c=${k}]`,tr).value.trim();nv.ativo=$('[data-c=ativo]',tr).checked;
@@ -48662,12 +48664,15 @@ function cilSalvarCatalogo(){if(!cilPode('configurar'))return fmSemPerm('configu
   grava('cl',a.id,{unidade:a.unidade??'',nominal:a.nominal??'',min:a.min??'',max:a.max??'',ativo:a.ativo!==false},nv)}
  cilRascFim('cat');App.cil.catAberto=true;render();toast(n?n+' alteração(ões) do catálogo salva(s)':'Nada mudou no catálogo');return n}
 /* digitado e ainda não salvo nas caixas [data-cilrasc] (catálogo, item, validade, autoclave): sobrevive a qualquer redesenho da aba.
-   Fica só na memória (App.cil.rasc); salvar ou cancelar a caixa descarta (cilRascFim). A execução tem o rascunho dela (cilLer). */
+   Fica só na memória (App.cil.rasc); salvar ou cancelar a caixa descarta (cilRascFim). A execução tem o rascunho dela (cilLer).
+   rasc[caixa] = {campos, foto}: a foto (velhaFoto) e os campos tocados moram no rascunho; fechar a caixa, trocar de item, de aba ou de pessoa leva tudo junto */
+const cilRascG=(c,x)=>c.id==='cilItemForm'?(x.dataset.cilnfbl?'req':VELHA_CAMPO_ID[x.id]):cilRascK(x);   /* o nome do campo na foto */
+function cilRascFoto(k,id,tabela){const R=App.cil.rasc||(App.cil.rasc={}),r=R[k]||(R[k]={campos:{}});r.foto=velhaFoto(id,r.foto);if(tabela)r.foto.tabela=1}
 const cilRascK=x=>{const tr=x.closest('tr[data-cilit],tr[data-cilcl]');return tr?x.dataset.c&amp;&amp;(tr.dataset.cilit||'cl:'+tr.dataset.cilcl)+'|'+x.dataset.c:x.dataset.cilnfbl?'bl|'+x.dataset.cilnfbl:x.id};
 const cilRascV=x=>x.type==='checkbox'?x.checked:x.value,cilRascD=x=>x.type==='checkbox'?x.defaultChecked:x.options?([...x.options].find(o=>o.defaultSelected)||x.options[0]||{}).value:x.defaultValue;
 const cilRascX=c=>$$('input,select,textarea',c).filter(x=>x.type!=='file'&amp;&amp;!x.disabled&amp;&amp;cilRascK(x));
-function cilRascLer(){const S=App.cil;if(!S)return;const R=S.rasc||(S.rasc={});for(const c of $$('[data-cilrasc]')){const m={};for(const x of cilRascX(c))if(cilRascV(x)!==cilRascD(x))m[cilRascK(x)]=[cilRascV(x),x.dataset.tocado];if(Object.keys(m).length)R[c.dataset.cilrasc]=m;else delete R[c.dataset.cilrasc]}}
-function cilRascPor(){const R=App.cil.rasc||{};for(const c of $$('[data-cilrasc]')){const m=R[c.dataset.cilrasc];if(m)for(const x of cilRascX(c)){const v=m[cilRascK(x)];if(!v)continue;if(x.type==='checkbox')x.checked=v[0];else x.value=v[0];if(v[1])x.dataset.tocado=v[1]}}cilRascConta()}
+function cilRascLer(){const S=App.cil;if(!S)return;const R=S.rasc||(S.rasc={});for(const c of $$('[data-cilrasc]')){const k=c.dataset.cilrasc,foto=(R[k]||{}).foto,m={};for(const x of cilRascX(c))if(cilRascV(x)!==cilRascD(x)||foto&amp;&amp;foto.t[cilRascG(c,x)])m[cilRascK(x)]=[cilRascV(x),x.dataset.tocado];if(Object.keys(m).length)R[k]={campos:m,foto};else delete R[k]}}
+function cilRascPor(){const R=App.cil.rasc||{};for(const c of $$('[data-cilrasc]')){const m=(R[c.dataset.cilrasc]||{}).campos;if(m)for(const x of cilRascX(c)){const v=m[cilRascK(x)];if(!v)continue;if(x.type==='checkbox')x.checked=v[0];else x.value=v[0];if(v[1])x.dataset.tocado=v[1]}}cilRascConta()}
 function cilRascFim(k){$$('[data-cilrasc]').forEach(c=>{if(c.dataset.cilrasc.startsWith(k))delete c.dataset.cilrasc});const R=App.cil.rasc||{};for(const x of Object.keys(R))if(x.startsWith(k))delete R[x]}
 function cilRascConta(){const e=$('#cilCatNs');if(!e)return;const n=cilRascX($('#cilCat')).filter(x=>cilRascV(x)!==cilRascD(x)).length;e.textContent=n?`${n} campo${n===1?' alterado e não salvo':'s alterados e não salvos'}`:''}
 /* ---------- Montar checklist (22/12/2026) ----------
@@ -48892,7 +48897,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  on('#cilPrevCanc','onclick',()=>{S.prev=null;render()});
  on('#cilPrevAplicar','onclick',()=>{const P=S.prev;if(!P)return;const r=cilCatalogoAplicar(P);if(r===false)return;S.prev=null;S.catAberto=true;render();toast(`Catálogo atualizado: ${r.a} alterado${r.a===1?'':'s'}, ${r.n} novo${r.n===1?'':'s'}${r.f?`, ${r.f} não gravado${r.f===1?'':'s'}`:''}. Baixe a lista de novo para ver os códigos.`,r.f?1:0)});
  /* o que a tela mostra agora (velhaFoto); o campo tocado e ainda não salvo fica com a referência de quando foi tocado */
- if(S.form&amp;&amp;S.form.id&amp;&amp;$('#cilItemForm'))S.form.foto=velhaFoto(S.form.id,S.form.foto);if($('[data-cilrasc="cat"]'))S.fotoCat={...velhaFoto('cat',S.fotoCat),tabela:1};else if(!(S.rasc||{}).cat)S.fotoCat=null;
+ if(S.form&amp;&amp;S.form.id&amp;&amp;$('#cilItemForm'))cilRascFoto('item:'+S.form.id,S.form.id);if($('[data-cilrasc="cat"]'))cilRascFoto('cat','cat',1);
  on('#cilNovoItem','onclick',()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={};render();const x=$('#cilNfO');if(x)x.focus()});
  $$('[data-cilited]').forEach(b=>b.onclick=()=>{if(!cilPode('configurar'))return fmSemPerm('configurar');S.form={id:b.dataset.cilited};render();const f=$('#cilItemForm');if(f)cilAoTopo(f)});
  on('#cilItemCanc','onclick',()=>{cilRascFim('item:'+(S.form&amp;&amp;S.form.id||'novo'));S.form=null;render()});
@@ -48902,7 +48907,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  const nl=$('#cilNivLista');if(nl)nl.ontoggle=()=>{S.nivAberto=nl.open};
  /* a execução em andamento é lida antes de redesenhar: resposta, observação e foco ficam */
  $$('[data-cilgrupo]').forEach(s=>s.onchange=()=>{const id=s.id;cilLer();S.catGrupo=s.value;if(id==='cilCatGrupo')S.catAberto=true;else if(id==='cilGrupoN')S.nivAberto=true;render();const x=$('#'+id);if(x)x.focus({preventScroll:true})});
- on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x,null,F.foto):cilCriarItem(x);if(r===false)return;
+ on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x,null,((S.rasc||{})['item:'+F.id]||{}).foto):cilCriarItem(x);if(r===false)return;
   if(!F.id){const it=cilItens(null,true).find(i=>i.chave===r);toast('Item '+(it?it.id:'')+' criado no catálogo')}else if(r)toast('Item '+F.id+' salvo');cilRascFim('item:'+(F.id||'novo'));S.form=null;S.catAberto=true;render()});
  const imp=$('#cilImp');if(imp)imp.onchange=async()=>{const f=imp.files[0];imp.value='';if(!f)return;const tx=await f.text();let o=null;try{o=JSON.parse(tx)}catch(x){}if(o&amp;&amp;o.a==='linha-checklist')return cilCelAbrir([f]);const r=cilLerJson(tx);if(r.erro)return toast(r.erro,1);
   if(!cilPode('lancar'))return fmSemPerm('lancar');const ja=cilExecs().find(x=>x.id===r.e.id);if(ja&amp;&amp;!confirm(`A execução ${r.e.id} já existe nesta base. Gravar por cima com o conteúdo do arquivo?`))return;
@@ -75759,8 +75764,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "06a30a87a10b6b8a0b88b646e1eb8ede0ed4c9d87e3b3aa5efa79c52aaa12f82",
-      "bytes": 1848577
+      "sha256": "3372af5240b8cbd85580c2bdeae93f082cd963210abf0adeac29ca6c71e7ab11",
+      "bytes": 1849568
     },
     {
       "id": "projetos",
@@ -75780,7 +75785,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "99653c5202af06d7832aabca3f108717c8822d85c5fd2b2736d27ff92352cdac",
+  "enginesSha256": "f9f1a3c00ff89fbb173f9eadbcadb457bd5e4ec8a33032a1360d477352dcbc2c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
