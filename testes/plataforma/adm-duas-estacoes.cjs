@@ -55,8 +55,9 @@ const semErro = (A, B) => assert.deepEqual([...A.erros, ...B.erros], []);
     assert.match(r, /não mostrada/); assert.doesNotMatch(r, /HASH|SALT/); await A.f.click('.modal [data-cd]'); await A.f.evaluate(() => __calmo());
     console.log('ok conflito de senha: nenhum dado da senha na janela');
     // 6. portal-base: B gravou a MESMA revisão por cima da confirmada de A
+    /* RESTAURA-JANELA: B escreve sem conferir o arquivo (sem o lido), como a versão anterior da Administração; a gravação conferida está em adm-restaura-pasta */
     for (const x of [A, B]) await x.f.evaluate(async () => { await Store.sync(true); __av.length = 0; });
-    await B.f.evaluate(() => { const o = Store.writeFile; Store.writeFile = async function (d, n, ...y) { if (n === 'portal-base.json') { Store.writeFile = o; parent.__pr = 1; while (!parent.__so) await new Promise(r => setTimeout(r, 5)); } return o.call(this, d, n, ...y); }; });
+    await B.f.evaluate(() => { const o = Store.writeFile; Store.writeFile = async function (d, n, ...y) { if (n === 'portal-base.json') { Store.writeFile = o; parent.__pr = 1; while (!parent.__so) await new Promise(r => setTimeout(r, 5)); return o.call(this, d, n, y[0]); } return o.call(this, d, n, ...y); }; });
     const pB = B.f.evaluate(() => __com('Ajuste B', 'zzB', 1)); await B.p.waitForFunction(() => window.__pr === 1); assert.equal(await A.f.evaluate(() => __com('Ajuste A', 'zzA', 1)), true); await B.p.evaluate(() => { window.__so = 1; }); assert.equal(await pB, true);
     r = await A.f.evaluate(async () => { await Store.sync(true); await Store.sync(true); return { b: Store.B.zzB, a: Store.B.zzA ?? null, sum: __sum() }; }); assert.deepEqual([r.a, r.b], [null, 1], 'A mostra o que está na pasta'); assert.match(r.sum, /1 alteração[\s\S]*Ajuste A[\s\S]*Administração/); assert.equal((r.sum.match(/Ajuste A/g) || []).length, 1);
     assert.equal(await A.f.evaluate(() => __com('Ajuste A2', 'zzA2', 1)), true); d = await ler(PF); assert.deepEqual([d.zzB, d.zzA2], [1, 1], 'a gravação seguinte de A não apaga a de B');

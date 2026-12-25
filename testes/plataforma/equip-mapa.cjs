@@ -381,6 +381,22 @@ async function pasta() {
     await fe.evaluate(() => { App.f.q = ''; render(); });
     await A.p.setViewportSize({ width: 1440, height: 900 });
     ok('P condição 1 no modo pasta, relógio andando: a releitura ao voltar o foco não tira o foco do Mapa nem do campo, nem o texto, o cursor e a rolagem da lista');
+    /* Q · EQUIP-MAPA-FOCO: a casca às vezes só fica sabendo que a pasta conectou (aviso do módulo, a cada 1,8 s) depois de fechar o Mapa, e posiciona o
+       módulo de novo (religou): a ficha era redesenhada e o foco caía no corpo da página (3 falhas de L1 no CI). Aqui o aviso é segurado até o foco voltar */
+    const aviso = v => fe.evaluate(v => { if (!window.__con) { window.__con = vacPagina.conectado; window.__ir = []; const ir0 = vacPagina.ir; vacPagina.ir = function (a, h, c, o) { window.__ir.push(!!(o && o.religou)); return ir0.apply(this, arguments); }; }
+      vacPagina.conectado = v ? window.__con : () => false; window.__ir.length = 0; window.__no = document.activeElement; }, v);
+    await A.p.setViewportSize({ width: 1000, height: 900 });
+    await aviso(false); await A.p.waitForTimeout(2500);
+    await fe.evaluate(() => { const l = document.querySelector('.card.lista'); l.scrollTop = l.scrollHeight; }); const lista0 = (await estado()).lista; assert.ok(lista0 > 40, 'a lista rola');
+    await mapa(); await aberta(lf, Y); await fecharBotao(A.p); await fechada(A.p);
+    await focoEm(A.p, fe, '.ficha [data-mapa-de="ficha"]');
+    const y0 = await A.p.evaluate(() => scrollY);
+    await aviso(true);
+    await fe.waitForFunction(() => window.__ir.includes(true) && !window.__no.isConnected, null, { timeout: 8000 });
+    await focoEm(A.p, fe, '.ficha [data-mapa-de="ficha"]');
+    assert.deepEqual([await A.p.evaluate(() => scrollY), (await estado()).lista], [y0, lista0], 'nem a tela nem a lista rolam');
+    await A.p.setViewportSize({ width: 1440, height: 900 });
+    ok('Q aviso de conexão que chega depois de fechar o Mapa: a ficha é redesenhada e o foco continua no Mapa');
     // export ausente
     await A.p.evaluate(() => window.fixtureDir.removeEntry('linha360-base.json')); await lf.evaluate(() => vacAoVoltar());
     /* 3.2.198: a releitura da Linha 360° termina antes do Mapa (o leitor confere de novo um arquivo que não acha, 50 ms). Sem esperar, o Mapa

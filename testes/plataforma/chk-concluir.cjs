@@ -5,10 +5,10 @@
 //  4. dois concluem ao mesmo tempo: um registro, e o outro vê quem foi; resposta atrasada entra como "chegou depois";
 //  5. sem sinal a conclusão fica para enviar, nunca como confirmada; resultado com NOK primeiro e o arquivo da plataforma.
 const fs = require('fs');
-require('./chk-telas-base.cjs')('chk-concluir', ({ assert, ok, ate, cabe, celular, pronto, monta, envia, volta }) => {
+require('./chk-telas-base.cjs')('chk-concluir', ({ mira, assert, ok, ate, cabe, celular, pronto, monta, envia, volta }) => {
   const txt = m => m.locator('#c').innerText(), q = (m, i) => m.locator(`[data-q="${i}"]`), voto = (m, i, v) => q(m, i).locator(`.tn-v [data-k="${v}"]`);
   const novo = async x => { const { D, m } = await pronto(x); await monta(m); await envia(m); await m.diz(/^Enviado/); return { D, m, id: D.ids()[0] }; }, abre = async (m, id) => { await m.a('abrir', `[data-id="${id}"]`).click(); await m.locator('#tnDoc').waitFor(); await ate(async () => (await m.t('sincronizar', id)).ok, 'lido'); };
-  const chaves = d => [...d.lista.map(i => i.id), ...d.cl.map(c => 'cl|' + c.id)].filter(i => i !== 'GMP-05'), anda = async (m, s) => { for (let i = 0; i < s; i++) { await m.clock.runFor(1000); await new Promise(r => setTimeout(r, 12)); } };
+  const chaves = d => [...d.lista.map(i => i.id), ...d.cl.map(c => 'cl|' + c.id)].filter(i => i !== 'GMP-05'), anda = async (m, s) => { const t0 = Date.now(); for (let i = 0; i < s; i++) { await m.clock.runFor(1000); await new Promise(r => setTimeout(r, 12)); } /* passa dos 400 ms da proteção contra toque duplo, como em chk-parecer-t5 */ const falta = 450 - (Date.now() - t0); if (falta > 0) await new Promise(r => setTimeout(r, falta)); };
   // responde pela API do lançador: aqui o que se testa são as telas de conferir e concluir
   const responde = async (c, D, id, L, x = {}) => { await c.t('abrir', id); for (const i of L) assert.match(await c.t('evento', id, { acao: 'responder', item: i, v: 'ok', valor: /^cl/.test(i) ? '6' : '', ...x }), /^ev-/); await c.t('sincronizar', id); await ate(() => L.every(i => D.doc(id).respostas.some(r => r.item === i)), 'respondidas'); };
   const fim = async m => { await m.a('irFim').click(); await m.h('Concluir'); }, conclui = async m => { await m.a('linhaT', '[data-k="1"]').click(); await m.a('fim', ':not(:disabled)').click(); await m.a('fimSim').click(); };
@@ -46,7 +46,7 @@ require('./chk-telas-base.cjs')('chk-concluir', ({ assert, ok, ate, cabe, celula
 
     // dois toques no mesmo ponto em Conferi, Sim/Não, Concluir e na confirmação, do rápido ao lento: um registro de cada, e nada da tela seguinte é tocado
     async toqueRapido() {
-      const ms = t => new Promise(r => setTimeout(r, t)), ponto = async l => { let r; for (let i = 0; i < 20; i++) { await l.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await ms(150); r = await l.evaluate(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; }); if (r[2]) break; } return r; }, dois = async (m, l, z) => { const [x, y] = await ponto(l); await m.touchscreen.tap(x, y); await ms(z); await m.touchscreen.tap(x, y); await ms(350); };
+      const ms = t => new Promise(r => setTimeout(r, t)), ponto = async l => { const p = await mira(l); return [p.x, p.y]; }, dois = async (m, l, z) => { const [x, y] = await ponto(l); await m.touchscreen.tap(x, y); await ms(z); await m.touchscreen.tap(x, y); await ms(350); };
       for (const z of [40, 150, 220, 280, 350]) { const { D, m, id } = await novo(), a = await celular(D, { eu: 'P1' }), n = z + ' ms: '; await responde(a, D, id, chaves(D.doc(id))); await a.context().close(); await abre(m, id); await fim(m);
         await dois(m, m.a('irConferir'), z); assert.match(await m.rota(), /conferir/, n + 'Abrir a lista não confere sozinho'); assert.equal(await m.a('confere').count(), 1); assert.equal(D.doc(id).conferencias.length, 0);
         await ms(450); await dois(m, m.a('confere'), z); await m.diz(/^Conferência guardada/); await m.h('Concluir'); await ate(() => D.doc(id).conferencias.length === 1, 'conferida'); assert.equal(await m.locator('.ov').count(), 0, n + 'nada aberto'); await ms(1100);

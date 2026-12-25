@@ -75,6 +75,26 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       assert.ok((b.audit || []).some(x => x.a === 'marca-B-gravou') && b.config.lembrete === 'gravado pela outra estação', 'o dado da outra estação sumiu da base · ' + av);
       assert.notEqual(b.config.avisoDias, 66, 'restaurou por cima'); assert.match(av, /Outra estação gravou agora\. Nada foi restaurado/, av);
     });
+    /* RESTAURA-JANELA (24/12/2026): a outra estação grava no instante em que a Administração vai escrever a base (depois da última leitura). modo 'grava' = conteúdo novo; 'toca' = o mesmo conteúdo, data nova */
+    const naEscrita = modo => f.evaluate(modo => { const P = FileSystemFileHandle.prototype, cw = window.__cwO = window.__cwO || P.createWritable; window.__entrou = 0;
+      P.createWritable = async function (...a) { if (this.name !== PAGE.baseFile || __entrou) return cw.apply(this, a); __entrou = 1; let n = await (await this.getFile()).text();
+        if (modo === 'grava') { const b = JSON.parse(n); b.config.lembrete = 'gravado na janela'; b.rev = (b.rev || 0) + 1; b.audit = [...(b.audit || []), { t: '2026-11-15T12:00:00.000Z', u: 'Outra Pessoa Fictícia', uid: '', a: 'marca-na-janela', d: '' }]; n = JSON.stringify(b); }
+        await new Promise(r => setTimeout(r, 20)); const w = await cw.apply(this, []); await w.write(n); await w.close(); return cw.apply(this, a); }; __av.length = 0; }, modo);
+    const restauraCopia = async (dias, modo) => { await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
+      const copia = await f.evaluate(d => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = d; return JSON.stringify(b); }, dias); await naEscrita(modo);
+      await f.locator('#cRest').setInputFiles({ name: 'portal-base_janela.json', mimeType: 'application/json', buffer: Buffer.from(copia) });
+      await f.waitForFunction(() => __av.some(x => /Outra estação gravou agora|Base restaurada|aplicada/.test(x)), null, { timeout: 20000 });
+      return f.evaluate(async () => ({ av: __av.join(' | '), entrou: __entrou, b: await __lerDe(__rawA, PAGE.baseFile), tela: Store.B.config.avisoDias, lembrete: Store.B.config.lembrete, pend: !!Store.pending })); };
+    await caso('Restaurar cópia: outra estação grava entre a última leitura e a escrita, nada é restaurado e o dado dela fica', async () => {
+      const r = await restauraCopia(33, 'grava'); assert.equal(r.entrou, 1);
+      assert.ok((r.b.audit || []).some(x => x.a === 'marca-na-janela') && r.b.config.lembrete === 'gravado na janela', 'o dado da outra estação sumiu da base · ' + r.av);
+      assert.notEqual(r.b.config.avisoDias, 33, 'restaurou por cima'); assert.match(r.av, /Outra estação gravou agora\. Nada foi restaurado/, r.av); assert.doesNotMatch(r.av, /Base restaurada|aplicada/);
+      assert.deepEqual([r.tela === 33, r.lembrete, r.pend], [false, 'gravado na janela', false], 'a tela mostra a base da pasta, sem pendência');
+    });
+    await caso('Restaurar cópia: a base só muda de data na hora da escrita (mesmo conteúdo), restaura', async () => { const r = await restauraCopia(34, 'toca'); assert.equal(r.entrou, 1); assert.equal(r.b.config.avisoDias, 34, r.av); assert.match(r.av, /Base restaurada da cópia/); });
+    await caso('gravação comum: outra estação grava entre a última leitura e a escrita, as duas alterações ficam', async () => {
+      await naEscrita('grava'); const r = await f.evaluate(async () => { await Store.commit('teste comum', b => { b.config.avisoDias = 35; }); return { b: await __lerDe(__rawA, PAGE.baseFile), pend: !!Store.pending, entrou: __entrou }; });
+      assert.equal(r.entrou, 1); assert.deepEqual([r.b.config.avisoDias, r.pend], [35, false]); assert.ok(r.b.audit.some(x => x.a === 'teste comum') && r.b.audit.filter(x => x.a === 'marca-na-janela').length >= 1 && r.b.audit.at(-2).a === 'marca-na-janela', 'o dado da outra estação sumiu'); });
     await caso('Restaurar cópia com alteração própria ainda não gravada: diz que é dela; nada é restaurado', async () => {
       await f.evaluate(() => App.show('config')); await f.locator('#cRest').waitFor({ state: 'attached', timeout: 15000 });
       const copia = await f.evaluate(() => { const b = JSON.parse(JSON.stringify(Store.B)); b.config.avisoDias = 44; return JSON.stringify(b); });

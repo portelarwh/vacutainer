@@ -56,13 +56,21 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
       Store.escrever = esc; Store.ler = ler;
       let L = null; for (let i = 0; i < 40; i++) { try { const d = await Store.sub(PAGE.backupDir, false); L = (await (await (await d.getFileHandle('historico-auditoria_2026-06.jsonl')).getFile()).text()).trim().split('\n').map(x => JSON.parse(x).id); if (L.length >= 2) break; } catch (e) { L = 'ERRO ' + e.message; } await new Promise(r => setTimeout(r, 250)); }
       await vacHistoricoAuditoria.retomar();
-      return { falhas, fila: Store.queue.length, hist: L, guardados: localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length };
+      let L2; try { const d = await Store.sub(PAGE.backupDir, false); L2 = (await (await (await d.getFileHandle('historico-auditoria_2026-06.jsonl')).getFile()).text()).trim().split('\n').map(x => JSON.parse(x).id); } catch (e) { L2 = 'ERRO ' + e.message; }
+      const aud = (await Store.ler()).auditoria || [], naBase = aud.map(a => a.id).filter(x => /^v[0-9]+$/.test(x));
+      return { falhas, fila: Store.queue.length, hist: L, hist2: L2, linhas: aud.filter(a => /__teste-historico/.test(JSON.stringify(a))).length, n: aud.length, naBase: naBase.slice(0, 2), todas: Array.isArray(L2) ? L2.concat(naBase) : [], guardados: localStorage.chaves().filter(k => k.startsWith('vac.historicoAuditoria.lote.')).length };
     });
     assert.equal(r.falhas, 0, 'G2: a releitura de confirmação falhou uma vez: ' + JSON.stringify(r));
     assert.equal(r.fila, 0, 'G2: a operação foi gravada: ' + JSON.stringify(r));
-    assert.deepEqual(r.hist, ['v0', 'v1'], 'G2: a linha da gravação cuja confirmação falhou (v0) também vai para o histórico: ' + JSON.stringify(r));
+    /* 3.2.228: a reaplicação depois da confirmação que falha não repete a linha do commit na auditoria (antes eram 2 linhas e saíam v0 e v1).
+       Uma linha só, 5000 registros: sai só v0, que vai para o histórico; v1 continua na base. Toda velha está na base ou no histórico, uma vez só. */
+    const { todas, ...rr } = r;
+    assert.equal(r.linhas, 1, 'G2: a linha do commit entra uma vez só na auditoria: ' + JSON.stringify(rr));
+    assert.deepEqual([r.hist, r.hist2], [['v0'], ['v0']], 'G2: a linha cortada (v0) vai para o histórico, também depois do retomar: ' + JSON.stringify(rr));
+    assert.deepEqual([r.n, r.naBase], [5000, ['v1', 'v2']], 'G2: v1 continua na base: ' + JSON.stringify(rr));
+    assert.deepEqual([todas.length, new Set(todas).size], [4999 + 1, 5000], 'G2: das 5000 velhas, nenhuma some nem se repete entre a base e o histórico: ' + JSON.stringify(rr));
     assert.equal(r.guardados, 0, 'G2: nada fica guardado: ' + JSON.stringify(r));
-    console.log('ok G2 Iniciativas: releitura de confirmação que falha não perde a linha cortada (v0 e v1 no histórico)');
+    console.log('ok G2 Iniciativas: releitura de confirmação que falha não perde a linha cortada (v0 no histórico, v1 na base) nem repete a do commit');
   });
 
   /* G3, maior quantidade por lote, R2 e R5 · Administração */
