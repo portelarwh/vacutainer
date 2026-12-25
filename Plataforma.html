@@ -64070,13 +64070,20 @@ function exportarTurnos(){baixar(JSON.stringify({app:'meu-turno',versao:1,cfg:CF
 /* junção de três versões: base (o que esta aba leu), local (esta aba) e outra (o que está gravado agora).
    Só o que mudou de um lado entra; o que mudou dos dois lados vai para `conf` e vale o lado `pref`. Listas com id juntam por id. */
 const estavel=v=>JSON.stringify(v,(k,x)=>ehObj(x)?Object.fromEntries(Object.keys(x).sort().map(y=>[y,x[y]])):x),igualJ=(a,b)=>estavel(a)===estavel(b);
+/* JUNTAR-ID-REPETIDO: ID repetido em algum dos lados: o registro é do ID e do dono; repetiu até no dono, casa pelo conteúdo. Volta [chave, base, desta aba, da outra] na ordem da outra aba */
+const gruposId=(b,l,o,dono)=>{const T=[b||[],l,o],rep=new Set();for(const X of T){const v=new Set();for(const y of X)v.has(y.id)?rep.add(y.id):v.add(y.id)}
+ const G=new Map();[2,1,0].forEach(n=>{for(const y of T[n]){const k=rep.has(y.id)?JSON.stringify([y.id,dono(y)]):y.id;if(!G.has(k))G.set(k,[y.id,[],[],[]]);G.get(k)[n+1].push(y)}});return[...G.values()]};
+function juntarRep(b,l,o,pref,conf,cam){
+ const par=X=>{const us=new Set(),r=X.map((x,i)=>i<b.length&amp;&amp;igualJ(x,b[i])?(us.add(i),i):-1);X.forEach((x,i)=>{if(r[i]<0)r[i]=b.findIndex((y,j)=>!us.has(j)&amp;&amp;igualJ(x,y));if(r[i]>=0)us.add(r[i])});return r},pl=par(l),po=par(o);
+ if(l.length===b.length&amp;&amp;o.length===b.length&amp;&amp;[pl,po].every(r=>r.every((j,i)=>j<0||j===i)))return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam));
+ if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push({cam,l,o});return pref==='l'?l:o}
+ return[...o.filter((x,i)=>po[i]<0||pl.includes(po[i])),...l.filter((x,i)=>pl[i]<0)]}
 function juntar3(b,l,o,pref,conf,cam){
  if(igualJ(l,b))return o;if(igualJ(o,b))return l;if(igualJ(l,o))return l;
  if(ehObj(l)&amp;&amp;ehObj(o)&amp;&amp;(b===undefined||ehObj(b))){const B=b||{},r={};
   for(const k of new Set([...Object.keys(o),...Object.keys(l)])){const v=juntar3(B[k],l[k],o[k],pref,conf,cam.concat(k));if(v!==undefined)r[k]=v}return r}
  const comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObj(y)&amp;&amp;typeof y.id==='string'&amp;&amp;y.id);
- if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b))){const B=new Map((b||[]).map(y=>[y.id,y])),Lm=new Map(l.map(y=>[y.id,y])),Om=new Map(o.map(y=>[y.id,y])),r=[];
-  for(const id of [...o.map(y=>y.id),...l.map(y=>y.id).filter(id=>!Om.has(id))]){const v=juntar3(B.get(id),Lm.get(id),Om.get(id),pref,conf,cam.concat(id));if(v!==undefined)r.push(v)}return r}
+ if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b)))return gruposId(b,l,o,y=>String(y.operadorId??y.opId??'')).flatMap(([id,B,L,O])=>{const c=cam.concat(id);if([B,L,O].some(X=>X.length>1))return juntarRep(B,L,O,pref,conf,c);const v=juntar3(B[0],L[0],O[0],pref,conf,c);return v===undefined?[]:[v]});
  if(Array.isArray(l)&amp;&amp;Array.isArray(o)&amp;&amp;Array.isArray(b)&amp;&amp;l.length===o.length&amp;&amp;o.length===b.length)return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam.concat(i)));
  conf.push({cam,l,o});return pref==='l'?l:o
 }
@@ -64110,7 +64117,7 @@ function juntarAbas(){
  /* turno já enviado que muda na junção volta marcado como alterado (a plataforma avisa para conferir) */
  r=JSON.parse(JSON.stringify(r));   /* em cópia: se não gravar, a memória fica como estava */
  const agora=new Date().toISOString();
- for(const t of r){const o=outra.find(x=>x.id===t.id);if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
+ for(const t of r){const I=outra.filter(x=>x.id===t.id),o=I.find(x=>semEnvio(x)===semEnvio(t))||I.find(x=>x.operadorId===t.operadorId)||I[0];if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
  if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
  const copia=JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1);if(window.VAC_LINHA&amp;&amp;VAC_LINHA.caixaLimpa)VAC_LINHA.caixaLimpa();recusado(txt,r,'',true);const D=DESFEITO;for(const q of D){const de=L=>{const t=L.filter(x=>x.id===q.id).pop();return t&amp;&amp;JSON.parse(JSON.stringify(t))};q.troca=[(q.antes||{}).foto].filter(i=>ANTIGA.has(i));q.meu=de(TURNOS);q.base=de(base)}
  if(!LS.set('turnos',r)){if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,false,()=>{},true);return}
@@ -67820,13 +67827,17 @@ function juntarSemId(b,l,o,pref,conf){
  if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push(1);return pref==='l'?l:o}
  const r=o.filter((x,i)=>po[i]<0||pl.includes(po[i]));l.forEach((x,i)=>{if(pl[i]<0)r.splice(Math.min(i,r.length),0,x)});return r
 }
+/* JUNTAR-ID-REPETIDO: ID repetido em algum dos lados: o registro é do ID e do técnico; repetiu até no técnico, casa pelo conteúdo (juntarSemId). Volta [base, desta aba, da outra] na ordem da outra aba */
+const gruposIdM=(b,l,o)=>{const T=[b||[],l,o],rep=new Set();for(const X of T){const v=new Set();for(const y of X)v.has(y.id)?rep.add(y.id):v.add(y.id)}
+ const G=new Map();[2,1,0].forEach(n=>{for(const y of T[n]){const k=rep.has(y.id)?JSON.stringify([y.id,String(y.tecId??'')]):y.id;if(!G.has(k))G.set(k,[[],[],[]]);G.get(k)[n].push(y)}});return[...G.values()]};
 function juntar3M(b,l,o,pref,conf){
  if(igualM(l,b))return o;if(igualM(o,b))return l;if(igualM(l,o))return l;
  if(ehObjM(l)&amp;&amp;ehObjM(o)&amp;&amp;(b===undefined||ehObjM(b))){const B=b||{},r={};for(const k of new Set([...Object.keys(o),...Object.keys(l)])){const v=juntar3M(B[k],l[k],o[k],pref,conf);if(v!==undefined)r[k]=v}return r}
- const comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObjM(y)&amp;&amp;typeof y.id==='string'&amp;&amp;y.id);
- if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b))){const B=new Map((b||[]).map(y=>[y.id,y])),Lm=new Map(l.map(y=>[y.id,y])),Om=new Map(o.map(y=>[y.id,y])),r=[];
-  for(const id of [...o.map(y=>y.id),...l.map(y=>y.id).filter(id=>!Om.has(id))]){const v=juntar3M(B.get(id),Lm.get(id),Om.get(id),pref,conf);if(v!==undefined)r.push(v)}return r}
+ const temId=y=>typeof y.id==='string'&amp;&amp;!!y.id,comId=x=>Array.isArray(x)&amp;&amp;x.every(y=>ehObjM(y)&amp;&amp;temId(y));
+ if(comId(l)&amp;&amp;comId(o)&amp;&amp;(b===undefined||comId(b)))return gruposIdM(b,l,o).flatMap(([B,L,O])=>{if([B,L,O].some(X=>X.length>1))return juntarSemId(B,L,O,pref,conf);const v=juntar3M(B[0],L[0],O[0],pref,conf);return v===undefined?[]:[v]});
  if([b,l,o].every(X=>Array.isArray(X)&amp;&amp;X.every(y=>ehObjM(y)&amp;&amp;y.id==null)))return juntarSemId(b,l,o,pref,conf);
+ /* JUNTAR-SEM-ID: lista com registro com ID e sem ID: cada parte junta do seu jeito, e os sem ID ficam no fim */
+ if([b||[],l,o].every(X=>Array.isArray(X)&amp;&amp;X.every(ehObjM))&amp;&amp;[...l,...o].some(temId)){const com=X=>(X||[]).filter(temId),sem=X=>(X||[]).filter(y=>!temId(y));return[...juntar3M(com(b),com(l),com(o),pref,conf),...juntar3M(sem(b),sem(l),sem(o),pref,conf)]}
  if(Array.isArray(l)&amp;&amp;Array.isArray(o)&amp;&amp;Array.isArray(b)&amp;&amp;l.length===o.length&amp;&amp;o.length===b.length)return l.map((x,i)=>juntar3M(b[i],x,o[i],pref,conf));
  conf.push(1);return pref==='l'?l:o
 }
