@@ -38,7 +38,7 @@ process.chdir(ROOT);
       const muda = (campo, valor) => Store.mutate((db, audit) => { const antes = db.settings[campo] ?? null; db.settings[campo] = valor; audit({ action: 'edição', entity: 'config', entityId: campo, field: campo, before: antes, after: valor }); });
       const nova = async (v = 40, aud = 0, ajuste) => { const b0 = Model.emptyBase('teste'); b0.databaseVersion = v; if (ajuste) ajuste(b0);
         for (let i = 0; i < aud; i++) b0.auditLog.push({ id: 'au_old' + i, ts: '2026-11-01T00:00:00Z', user: 'Antiga', action: 'edição', entity: 'config', entityId: 'z', field: 'z', before: i, after: i + 1, dbVersion: 1 });
-        const be = MemoryBackend(JSON.stringify(b0)); Object.assign(Store.S, { conflict: null, dirty: false, ops: [], opsOk: true, ultimaEscrita: null }); await Store.IDB.del('pending'); await Store.connect(be); Store.S.lastDailyBackup = Store.S.db.baseId + '|' + U.today(); eventos.length = 0; return be; };
+        const be = MemoryBackend(JSON.stringify(b0)); Object.assign(Store.S, { conflict: null, dirty: false, ops: [], opsOk: true, ultimaEscrita: null }); await Store.IDB.troca([], (await Store.IDB.chaves('pend:')).concat(['pending'])); await Store.connect(be); Store.S.lastDailyBackup = Store.S.db.baseId + '|' + U.today(); eventos.length = 0; return be; };
       const arq = be => JSON.parse(be.files.base);
       const mudaC = (campo, valor) => Store.mutate((db, audit) => { const antes = db.settings[campo] ?? null; db.settings[campo] = valor; audit({ action: 'edição', entity: 'config', entityId: campo, field: campo, before: antes, after: valor, coalesce: true }); });
       const quieto = () => ate(() => !Store.S.dirty && !Store.S.saving);
