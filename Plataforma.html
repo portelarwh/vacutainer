@@ -21091,8 +21091,8 @@ const Timeline = (() => {
     if (f.b - f.a > MAX_DIAS * 1440) throw new Error('Período maior que ' + MAX_DIAS + ' dias. Reduza o intervalo.');
     const agora = f.agora != null ? f.agora : relogio(), C = coletar(db, f.a, f.b, f.lineId, agora), J = janelas(db, f.lineId, diaDe(f.a - 1440), diaDe(f.b));
     const passa = e => (!f.origem || e.src === f.origem) &amp;&amp; (!f.tipo || e.state === 'prod' || e.code === f.tipo);
-    const maqs = (db.machines || []).filter(m => !m.deleted &amp;&amp; m.lineId === f.lineId &amp;&amp; m.role !== 'oee' &amp;&amp; m.status !== 'inativo' &amp;&amp; m.active !== false &amp;&amp; (!f.machineId || m.id === f.machineId));
-    const evL = C.linha.filter(e => passa(e) &amp;&amp; (!f.machineId || !e.machineId || e.machineId === f.machineId));
+    const maqs = (db.machines || []).filter(m => !m.deleted &amp;&amp; m.lineId === f.lineId &amp;&amp; m.role !== 'oee' &amp;&amp; m.status !== 'inativo' &amp;&amp; m.active !== false &amp;&amp; (!f.machineId || m.id === f.machineId) &amp;&amp; (!f.maquinas || f.maquinas.has(m.id)));   /* EQ-ARV-06: f.maquinas (Set de ids) = filtro Área, a mesma regra do filtro Máquina para várias */
+    const evL = C.linha.filter(e => passa(e) &amp;&amp; (!f.machineId || !e.machineId || e.machineId === f.machineId) &amp;&amp; (!f.maquinas || !e.machineId || f.maquinas.has(e.machineId)));
     const ate = Math.min(f.b, Math.max(f.a, agora));   /* TLV-01 */
     const linha = { evs: evL, segs: consolidar(evL, J.prod, f.a, ate) };
     const rows = maqs.map(m => { const evs = (C.porMaq.get(m.id) || []).filter(passa); return { m, evs, segs: consolidar(evs, J.prod, f.a, ate) }; });
@@ -21149,7 +21149,7 @@ const Timeline = (() => {
 /* ---------- Timeline Operacional · tela (2.5.0) ----------
    Filtros → Timeline.modelo → KPIs, faixa da linha (nível 1), faixa de cada máquina (nível 2), tooltip, detalhes e lista de ocorrências.
    O desenho é num canvas do tamanho da área visível (a rolagem só muda o trecho desenhado): 100 mil eventos não viram 100 mil elementos. */
-App.tl = { modo: 'dia', date: null, shiftId: '', de: '', ate: '', lineId: 'line_vac', machineId: '', tipo: '', origem: '', estado: '', zoom: 'fit', rec: false, sx: 0, n: 50, ordem: '', lote: '' };   /* 2.6.33 · TL-03: ordem e lote */
+App.tl = { modo: 'dia', date: null, shiftId: '', de: '', ate: '', lineId: 'line_vac', machineId: '', tipo: '', origem: '', estado: '', zoom: 'fit', rec: false, sx: 0, n: 50, ordem: '', lote: '', area: '' };   /* 2.6.33 · TL-03: ordem e lote */
 const TLV = (() => {
   const T = Timeline, AX = 26, MC = 48, HH = AX + MC + 6, RH = 28, LAB = 190;
   const p2 = n => String(n).padStart(2, '0');
@@ -21185,8 +21185,10 @@ const TLV = (() => {
     return { a, b, rot: (S.lote ? 'Lote ' + S.lote : 'Ordem ' + S.ordem + ' · ' + xs.length + ' lote(s)') + (S.lote &amp;&amp; ords.length ? ' · OP ' + ords.join(', ') : '') + ' · ' + dh(a) + ' → ' + dh(b) };
   }
   const maquinas = () => (db().machines || []).filter(m => !m.deleted &amp;&amp; m.lineId === App.tl.lineId &amp;&amp; m.role !== 'oee' &amp;&amp; m.status !== 'inativo' &amp;&amp; m.active !== false);
+  /* EQ-ARV-06 (25/12/2026) · filtro Área: equipamento com filhos e os descendentes (vacArea, comum/bases); sem árvore no cadastro, não aparece e não filtra */
+  const areas = () => vacArea.de(simCad().equipamentos), areaMaq = () => { const A = areas(), a = App.tl.area; if (!a || !A.ehArea(a)) return null; const S = A.codigos(a); return new Set((db().machines || []).filter(m => S.has(String(m.code))).map(m => m.id)); };
   function filtros(P) {
-    const S = App.tl, d = db(), linhas = (d.lines || []).filter(l => !l.deleted), cods = (d.downtimeCodes || []).filter(c => c.active !== false);
+    const AM = areaMaq(), S = App.tl, d = db(), linhas = (d.lines || []).filter(l => !l.deleted), cods = (d.downtimeCodes || []).filter(c => c.active !== false);
     const tags = [...new Set(T.store(d).tagEvents.filter(g => !g.deleted).map(g => g.t))].sort();
     const sg = (k, l) => `<button type="button" data-tlmodo="${k}" aria-pressed="${S.modo === k}">${l}</button>`;
     const op = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(l)}</option>`;
@@ -21196,7 +21198,8 @@ const TLV = (() => {
       ${S.modo === 'turno' ? `<label class="f"><span>Turno</span><select data-tlf="shiftId">${(P.turnos || []).map(w => op(w.id, w.nome + ' (' + hora(w.a) + '–' + hora(w.b) + ')', S.shiftId)).join('') || '<option value="">sem turno</option>'}</select></label>` : ''}
       ${S.modo === 'periodo' ? `<label class="f"><span>Início</span><input type="datetime-local" data-tlf="de" value="${esc(S.de)}"></label><label class="f"><span>Fim</span><input type="datetime-local" data-tlf="ate" value="${esc(S.ate)}"></label>` : ''}
       <label class="f"><span>Linha</span><select data-tlf="lineId">${linhas.map(l => op(l.id, l.name, S.lineId)).join('')}</select></label>
-      <label class="f"><span>Máquina</span><select data-tlf="machineId">${op('', 'Todas', S.machineId)}${maquinas().map(m => op(m.id, m.name, S.machineId)).join('')}</select></label>
+      ${areas().lista.length ? `<label class="f"><span>Área</span><select data-tlf="area" title="Máquina principal e os subsistemas dela">${op('', 'Linha inteira', S.area)}${areas().opcoes(S.area, esc)}</select></label>` : ''}
+      <label class="f"><span>Máquina</span><select data-tlf="machineId">${op('', 'Todas', S.machineId)}${maquinas().filter(m => !AM || AM.has(m.id)).map(m => op(m.id, m.name, S.machineId)).join('')}</select></label>
       ${(() => { const LT = lotesPerto(d, S), ords = [...new Set(LT.map(x => x.ord).filter(Boolean))].sort();
         return `<label class="f"><span>Ordem</span><select data-tlx="ordem" title="Mostra só o tempo em que os lotes da ordem correram (caixas do MES)">${op('', 'Todas', S.ordem)}${ords.map(o => op(o, o, S.ordem)).join('')}</select></label>
       <label class="f"><span>Lote</span><select data-tlx="lote" title="Mostra só o tempo em que o lote correu: da 1ª à última caixa do MES">${op('', 'Todos', S.lote)}${LT.filter(x => !S.ordem || x.ord === String(S.ordem)).map(x => op(x.lot, x.lot + (x.ord ? ' · OP ' + x.ord : '') + (x.cat ? ' · ' + x.cat : ''), S.lote)).join('')}</select></label>`; })()}   <!-- 2.6.33 · TL-03 -->
@@ -21407,15 +21410,15 @@ const TLV = (() => {
     const S = App.tl, re = () => { S.n = 50; render(); };
     root.querySelectorAll('[data-tlmodo]').forEach(b => b.onclick = () => { S.modo = b.dataset.tlmodo; S.ordem = ''; S.lote = ''; S.zoom = 'fit'; S.sx = 0; S.sy = 0; re(); });
     root.querySelectorAll('[data-tlx]').forEach(i => i.onchange = () => { const k = i.dataset.tlx; S[k] = i.value; if (k === 'ordem') S.lote = ''; S.modo = S.lote || S.ordem ? 'lote' : 'dia'; S.zoom = 'fit'; S.sx = 0; re(); });   /* 2.6.33 · TL-03 */
-    root.querySelectorAll('[data-tlf]').forEach(i => i.onchange = () => { S[i.dataset.tlf] = i.value; if (i.dataset.tlf === 'date') { S.shiftId = S.shiftId; App.sel.date = i.value; } if (i.dataset.tlf === 'lineId') S.machineId = ''; S.sx = 0; re(); });
+    root.querySelectorAll('[data-tlf]').forEach(i => i.onchange = () => { S[i.dataset.tlf] = i.value; if (i.dataset.tlf === 'date') { S.shiftId = S.shiftId; App.sel.date = i.value; } if (i.dataset.tlf === 'lineId') S.machineId = S.area = ''; if (i.dataset.tlf === 'area') { const AM = areaMaq(); if (AM &amp;&amp; !AM.has(S.machineId)) S.machineId = ''; } S.sx = 0; re(); });
     const q = id => root.querySelector(id);
-    if (q('#tlLimpar')) q('#tlLimpar').onclick = () => { Object.assign(S, { modo: 'dia', shiftId: '', de: '', ate: '', machineId: '', tipo: '', origem: '', estado: '', zoom: 'fit', sx: 0, ordem: '', lote: '' }); re(); };
+    if (q('#tlLimpar')) q('#tlLimpar').onclick = () => { Object.assign(S, { modo: 'dia', shiftId: '', de: '', ate: '', machineId: '', tipo: '', origem: '', estado: '', zoom: 'fit', sx: 0, ordem: '', lote: '', area: '' }); re(); };
     if (q('#tlTags')) q('#tlTags').onclick = importarTags;
     if (q('#tlMapa')) q('#tlMapa').onclick = () => { App.cfgSec = 'tags'; go('config'); };
   }
   function montar(root) {
     const alvoEl = root.querySelector('#tloBody'); if (!alvoEl) return; let P;
-    try { P = periodo(); M = T.modelo(db(), { a: P.a, b: P.b, lineId: App.tl.lineId, machineId: App.tl.machineId, tipo: App.tl.tipo, origem: App.tl.origem }); }
+    try { P = periodo(); M = T.modelo(db(), { a: P.a, b: P.b, lineId: App.tl.lineId, machineId: App.tl.machineId, maquinas: areaMaq(), tipo: App.tl.tipo, origem: App.tl.origem }); }
     catch (e) { M = null; alvoEl.removeAttribute('aria-busy'); alvoEl.innerHTML = `<div class="banner crit" data-tlav="erro"><b>Não foi possível montar a linha do tempo.</b> ${esc(e.message || String(e))}</div>`; return; }
     alvoEl.removeAttribute('aria-busy'); alvoEl.innerHTML = corpo();
     box = alvoEl.querySelector('#tloBox'); cv = alvoEl.querySelector('#tloCv'); pats = null;
@@ -23888,6 +23891,7 @@ window.VAC_GUIA.oee = {
     para: 'Mostra, minuto a minuto, quando a linha e cada máquina estiveram <b>Produzindo</b>, <b>Paradas</b>, <b>Bloqueadas</b> ou <b>Ociosas</b>, juntando o que o operador lançou, o que veio do MES e as tags dos equipamentos. Não muda o OEE nem nenhum lançamento.',
     itens: [
       { sel: '[data-tlmodo]', nome: 'Período', o: 'Dia de produção (do início do 1º turno até 24 h depois), um turno ou um período com data e hora de início e fim (até 31 dias).' },
+      { sel: '[data-tlf="area"]', nome: 'Área', o: 'Aparece quando há equipamento com subsistemas no cadastro. Mostra só a máquina principal e os subsistemas dela, como o filtro Máquina.' },
       { sel: '[data-tlf="tipo"]', nome: 'Tipo de parada e Origem', o: 'Deixam na linha do tempo só as ocorrências daquele tipo ou daquela origem; o resto volta ao estado padrão do turno, e os tempos são recalculados.' },
       { sel: '.tlo-k', nome: 'Tempos do período', o: 'Produzindo + Parada + Bloqueada + Ociosa somam exatamente o tempo já decorrido do período (até agora, se ele ainda não terminou). Produção útil é só o tempo Produzindo. Sem nenhum registro no período, as porcentagens ficam em "—".' },
       { sel: '.tlo-leg', nome: 'Legenda', o: 'Verde liso = Produzindo; vermelho com riscos = Parada; laranja com listras = Bloqueada; cinza pontilhado = Ociosa. Canto branco = parada sem comentário; contorno tracejado = tag sem classificação.' },
@@ -76106,8 +76110,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "f20d258bcb4fb59fccd4c04d5c8db45ca471c247ecf763f377456aef4a1d79e6",
-      "bytes": 2938781
+      "sha256": "1e28c3ae66db3184d45334ef1361413ba89cc1adce8b5ec562ebf18351868194",
+      "bytes": 2940050
     },
     {
       "id": "perdas",
@@ -76169,7 +76173,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0a5a9537c6affea196ea7b1d8c787255effd69794faea8406ed88f7b4426730e",
+  "enginesSha256": "b6736ec8a07b403f61e9c832a99c7b8764660a4e5f69469a9c8efe9a58578d67",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
