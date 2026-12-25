@@ -15090,6 +15090,21 @@ const Store = (() => {
   }
 
   // aplica uma alteração: fn(db, audit) muda a base em memória; a gravação externa vem em seguida
+  /* PROD-CONF-MENOR (4), 25/12/2026: a tela ainda não se redesenhou e a base dela (dbTela) já é outra (releitura). O que esta aba acabou de
+     mudar a pessoa já viu: a diferença antes → depois entra em dbTela. Sem isso, corrigir logo o mesmo campo avisava "outra estação gravou"
+     com o valor da própria pessoa. O que outra estação mudou não entra aqui e continua avisando. */
+  function vistoNaTela(antes, depois, tela) {
+    const obj = x => x &amp;&amp; typeof x === 'object', porId = L => Array.isArray(L) &amp;&amp; L.length > 0 &amp;&amp; L.every(x => obj(x) &amp;&amp; x.id != null);
+    for (const k of new Set([...Object.keys(antes), ...Object.keys(depois)])) {
+      if (k === 'auditLog') continue;
+      const a = antes[k], d = depois[k], t = tela[k]; if (a === d) continue;
+      if (porId(a) &amp;&amp; porId(d) &amp;&amp; porId(t)) {
+        const A = new Map(a.map(x => [x.id, x])), T = new Map(t.map(x => [x.id, x]));
+        for (const x of d) { const x0 = A.get(x.id), y = T.get(x.id); if (x0 &amp;&amp; y) vistoNaTela(x0, x, y); else if (!x0 &amp;&amp; !y) t.push(U.clone(x)); }
+      } else if (obj(a) &amp;&amp; obj(d) &amp;&amp; obj(t) &amp;&amp; !Array.isArray(a) &amp;&amp; !Array.isArray(d) &amp;&amp; !Array.isArray(t)) vistoNaTela(a, d, t);
+      else if (JSON.stringify(a) !== JSON.stringify(d)) { if (d === undefined) delete tela[k]; else tela[k] = obj(d) ? U.clone(d) : d; }
+    }
+  }
   function mutate(fn, opts = {}) {
     if (S.lote) return fn(S.lote.db, S.lote.audit);   /* PROD-ABRE-REAPLICAR: função da tela chamada pela reaplicação, dentro da gravação dela */
     if (!S.db) throw new Error('Nenhuma base carregada.');
@@ -15105,7 +15120,8 @@ const Store = (() => {
     const quem = quemAgora();
     try { S.focoConfirmado = typeof document !== 'undefined' ? document.activeElement : null; } catch (e) { }   /* o campo que confirmou não é "digitado" no redesenho */
     try { ap = aplicaOp(S.db, fn, { quem, semReserva: true }); r = ap.r; }
-    catch (e) { S.db = snap; Engine.bumpConfig(); emit('data'); throw e; }
+    catch (e) { if (S.dbTela === S.db) S.dbTela = snap; S.db = snap; Engine.bumpConfig(); emit('data'); throw e; }   /* a tela mostra o que havia antes da recusa */
+    if (S.dbTela &amp;&amp; S.dbTela !== S.db) try { vistoNaTela(snap, S.db, S.dbTela); } catch (e) { console.warn('tela', e); }
     if (!ap.ids.length &amp;&amp; S.mode === 'pasta') {   /* PROD-CONF: sem registro próprio; se nada mudou, não há o que gravar nem auditar */
       if (JSON.stringify(snap) === JSON.stringify(S.db)) return r;
       const qAnt = S.quem; S.quem = quem; try { ap.ids.push(audit(S.db, { action: 'alteração', entity: 'base', entityId: S.db.baseId || null, origin: 'interface' }).id); } finally { S.quem = qAnt; }
@@ -77784,8 +77800,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "fcffe0aedbb44c66bce2488800b820bfa5ea16473d28a7b87e819bfb5b86b81e",
-      "bytes": 3064991
+      "sha256": "c43e4bd95f349014bedf5e73499b77232b27cb8ad0eb925868434c6f3ad5c48d",
+      "bytes": 3066532
     },
     {
       "id": "perdas",
@@ -77847,7 +77863,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "490fcd4fb49dc00d60456de1a9b88cf06db5e3e7bf381a982d648bc4a4570abc",
+  "enginesSha256": "026dd5fa4fdb01e96ab3de8ca3003c3a669b387d00f616785cea3bff4e414137",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
