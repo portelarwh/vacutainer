@@ -428,4 +428,6 @@ test('LINHA-COLOCAR-VOLTA: dois Colocar no mesmo instante: o mesmo vence em qual
 });
 test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado o que outra estação vinculou',async()=>{
  const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','6');await C.salvar();vincula(A,rel,'X01','2');vincula(A,rel,'X01',null,'2');await A.salvar();assert.ok((eqDe(P,'6')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'some calado');
+ {const{P,rel,A,C}=await tresAbas();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','2');await C.salvar();vincula(A,rel,'X01',null,'2');coloca(A,rel,'pt-a','X01');await A.salvar();   /* desvincula e coloca, sem ver o de Bia */
+  assert.ok((eqDe(P,'2')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'desvincular e colocar: some calado')}
 });
