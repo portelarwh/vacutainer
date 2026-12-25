@@ -116,10 +116,10 @@ async function avPush(){
   const ks=L.map(n=>n.k).filter(Boolean);if(ks.length)await avEspera(avMarca('mostrados',ks),1500)}}
 self.addEventListener('push',e=>{e.waitUntil(avPush().catch(()=>avMostra(avGeral)).catch(()=>{}))});
 /* o texto e o destino são de quem recebeu: com outra pessoa no aparelho, ou sem saber quem usa, o toque só abre o Linha */
-self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{};n.close();e.waitUntil((async()=>{const x=await avEspera(avLe(),1000)||{},meu=!!d.porId&&d.porId===x.eu,r=meu&&AV?AV.rota(d.rota):null;if(d.k&&meu)avEspera(avMarca('vistos',[d.k]),1500);
- const J=await avJanelas().catch(()=>[]),c=J.find(c=>c.visibilityState==='visible')||J[0];
+self.addEventListener('notificationclick',e=>{const n=e.notification,d=n.data||{};n.close();e.waitUntil((async()=>{const x=await avEspera(avLe(),1000)||{},meu=!!d.porId&&d.porId===x.eu,r=meu&&AV?AV.rota(d.rota):null,visto=d.k&&meu?avEspera(avMarca('vistos',[d.k]),1500):null; /* a janela abre sem esperar; o toque so termina com o visto gravado */
+ try{const J=await avJanelas().catch(()=>[]),c=J.find(c=>c.visibilityState==='visible')||J[0];
  if(c)try{const f=await c.focus();if(r)(f||c).postMessage({av:r.r,k:d.k,porId:d.porId,titulo:d.titulo,corpo:d.corpo});return}catch(x){}
- await self.clients.openWindow('./'+(r?'?av='+r.r:''))})())});
+ await self.clients.openWindow('./'+(r?'?av='+r.r:''))}finally{await visto}})())});
 `;
 const sw = `const C='linha-${versao}',A=['./','index.html','manifest.webmanifest',${ICONES.map(f=>"'"+f+"'").join(',')}];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting()))});

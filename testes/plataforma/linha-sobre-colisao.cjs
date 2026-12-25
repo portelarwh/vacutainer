@@ -114,7 +114,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       await c.close();
     }
     if (faz('b')) {
-      const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha');
+      const { c, pg } = await abrir('PROC'); let f = await linha(pg, base + '#/linha'); await quieto(f);   /* como no caso acima: com a gravação da abertura em curso, a fila injetada já saía gravada antes de o teste olhar */
       assert.equal(await f.evaluate(() => fmPode('configurar')), true, 'Processo configura');
       const n0 = (await ler(pg)).pontos.length;
       assert.ok(await injeta(f, [{ k: 'ponto', it: { id: '2', x: 12, y: 23 }, sobre: 1 },
