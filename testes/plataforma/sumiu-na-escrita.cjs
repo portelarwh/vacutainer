@@ -1,6 +1,6 @@
 // SUMIU-NA-ESCRITA (24/12/2026): a base (ou o cadastro) some da pasta entre a última leitura e a escrita. Nada é criado no lugar dela (antes ficava um
 // arquivo de 0 byte), a alteração continua pendente com um motivo em português e entra quando o arquivo volta. Administração (base e cadastro), Paradas,
-// Equipamentos e Iniciativas; o Gel está em gel-grava-conferida. Pasta fictícia (OPFS), dados fictícios.
+// Equipamentos, Iniciativas e Linha 360°; o Gel está em gel-grava-conferida. Pasta fictícia (OPFS), dados fictícios.
 const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs'), falhas = [];
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.replace(/\n+/g, ' ').slice(0, 500)); } };
 const prepara = (f, arq, metodo) => f.evaluate(({ arq, metodo }) => {
@@ -12,7 +12,7 @@ const prepara = (f, arq, metodo) => f.evaluate(({ arq, metodo }) => {
   window.__some = () => { const o = Store[metodo]; Store[metodo] = async function (...a) { if (metodo === 'escrever' ? a[2] && a[2] !== arq : !a.includes(arq)) return   /* a cópia do dia também passa por aqui */ o.apply(this, a); Store[metodo] = o; __txt = await (await (await parent.fixtureDir.getFileHandle(arq)).getFile()).text(); await parent.fixtureDir.removeEntry(arq); return o.apply(this, a); }; };
 }, { arq, metodo });
 (async () => {
-  for (const [rota, titulo, arq, metodo] of [['paradas', 'Módulo Paradas', 'paradas-base.json', 'writeJSON'], ['equip', 'Módulo Equipamentos', 'equipamentos-base.json', 'escrever'], ['inic', 'Módulo Iniciativas / Ações', 'iniciativas-base.json', 'escrever']]) await abrir(rota, titulo, async (f, p, erros) => {
+  for (const [rota, titulo, arq, metodo] of [['paradas', 'Módulo Paradas', 'paradas-base.json', 'writeJSON'], ['equip', 'Módulo Equipamentos', 'equipamentos-base.json', 'escrever'], ['inic', 'Módulo Iniciativas / Ações', 'iniciativas-base.json', 'escrever'], ['linha', 'Módulo Linha 360°', 'linha360-base.json', 'escrever']]) await abrir(rota, titulo, async (f, p, erros) => {
     await f.waitForFunction(() => Store.dir && Store.perm && Store.baseFound && !Store.saving); await prepara(f, arq, metodo);
     await caso(titulo + ': a base some na hora da escrita; nada é criado, a fila fica e entra quando ela volta', async () => {
       const r = await f.evaluate(async () => { const q = async () => { do { await __pausa(50); } while (Store.saving); }; await q(); __some(); Store.queue.push({ k: '__teste', id: 'sne-1', qid: 'sne-1', em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia', _pasta: Store.origem }); await Store.save(); await q(); const a = [await __arq(), Store.queue.length, Store.lastErr]; await __repoe(); await Store.reload(); await Store.save(); await q(); return [a, Store.queue.length, Store.lastErr, (await __le()).auditoria.filter(x => x.id === 'sne-1').length]; });

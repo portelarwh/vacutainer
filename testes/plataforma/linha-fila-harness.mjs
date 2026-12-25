@@ -14,14 +14,15 @@ const app=process.env.FILA_PROP_HTML?helpers.load(process.env.FILA_PROP_HTML):he
 /* trecho de nível 0 do bloco: a linha que começa com o prefixo e as seguintes até a próxima declaração de nível 0 */
 function trecho(src,prefixo){const L=src.split('\n'),i=L.findIndex(l=>l.startsWith(prefixo));assert.ok(i>=0,'trecho ausente: '+prefixo);
  let j=i+1;while(j<L.length&&(/^[ \t}\])]/.test(L[j])||L[j]===''))j++;return L.slice(i,j).join('\n')+'\n'}
-const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
+const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','const POSTOS_PADRAO=','const CIL_SEMENTE=','const CIL_FREQ_NIVEL=','const CIL_PERIODOS=','function cilFreq(','const cilDef=','const FM_ST=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
  'const pontoInativo=','function vinculoAplicar(','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
  'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const semSessao=','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','function ordenarFila(','function pontoConfere(',
- 'const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','const Store=','const diaLocal='];
+ 'const VELHA_LS=','const velhaSel=','const velhaGrupo=','const velhaLimpo=','const velhaExec=','function velhaAlvo(','function velhaReg(','const velhaPad=','const velhaTela=','function velhaValores(','function velhaResto(','function velhaEntradas(','const velhaLocais=','const velhaIda=','const velhaVisto=','function velhaCega(','function velhaBase(','const velhaFoto=','function velhaFoto(','const velhaRef=','function velhaToque(','const velhaCampoF=','function velhaMudou(','function velhaViu(','function velhaTira(','function velhaMarca(','function velhaAvanca(','function velhaLer(','function velhaAnotar(','const VELHA_CAMPO=','const velhaCampo=','function velhaNome(','function velhaValor(','function velhaTexto(','const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','function cilAplicar(','const Store=','const diaLocal=',
+ 'const fmLista=','const fmMudou=','function fmSegue(','function fmAbrir(','function fmGravar(','function fmSalvar(','function fmGravarExec(','function fmStatus('];   /* editor do Formulário A4: o código do produto, sem tela */
 const CODIGO=PEDACOS.filter(p=>LINHA.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(LINHA,p)).join('')+';globalThis.__l={Store,applyOp,junta,PONTOS_PADRAO,AREAS_PADRAO,temXY,SOBRE_ESPERA,PONTO_ESPERA:typeof PONTO_ESPERA=="undefined"?null:PONTO_ESPERA};';
 /* PARADAS-LEITURA-TROCA (3.2.198): os leitores da base (vacLerSemTroca, vacBaseVoltou, vacBaseVazia) vêm de comum/bases, como a vacFila.
    LEITURA-CRIA (3.2.216): também VAC_BASES e vacPastaEmUso, que o save() consulta antes de criar a base, e vacPastaMudou/vacMesmaPasta, do reload(); r5: os arquivos de 00. Bases e o módulo na tela (vacNaTela) */
-const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_BASES_DIR = ','const VAC_BASES = ','const VAC_ARQ_SISTEMA = ','const vacNomeSo = ','const VAC_SUBPASTAS_SISTEMA = ','async function vacArquivosBases(','async function vacBaseParecida(','async function vacPastaEmUso(','const vacParecidoTexto = ','function vacNaTela(','function vacTelaParar(','function vacNaoNaTela(','const VAC_PASTA_MUDOU = ','async function vacPastaMudou(','async function vacMesmaPasta(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','const vacConferirErro = ','async function vacBaseAgora(','async function vacMudouDesde(','async function vacEscreverSeIgual(','const vacUltAud = ','const vacMesmaLinhagem = ','const VAC_BASE_TROCADA = ','const vacAncora = ','function vacInfoBase(','function vacContinua(','function vacAncorar(','function vacLeu(','const vacTrocadas = ','function vacConfTrocadas(','const vacRedesenha = ','async function vacTrocaGravar(','async function vacRecusaTroca(','const vacAncJunta = ','function vacGravou(','function vacConfirmou(','function vacMudouErro(','function vacMudouAgendar(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
+const LEITURA=['const vacBaseVazia = ','async function vacLerSemTroca(','async function vacBaseVoltou(','const VAC_BASES_DIR = ','const VAC_BASES = ','const VAC_ARQ_SISTEMA = ','const vacNomeSo = ','const VAC_SUBPASTAS_SISTEMA = ','async function vacArquivosBases(','async function vacBaseParecida(','async function vacPastaEmUso(','const vacParecidoTexto = ','function vacNaTela(','function vacTelaParar(','function vacNaoNaTela(','const VAC_PASTA_MUDOU = ','async function vacPastaMudou(','async function vacMesmaPasta(','const VAC_LIDO = ','const VAC_MUDOU_VEZES = ','const vacMudouTexto = ','const vacConferirErro = ','async function vacBaseAgora(','async function vacMudouDesde(','async function vacEscreverSeIgual(','async function vacEscreverSeLido(','const vacUltAud = ','const vacMesmaLinhagem = ','const VAC_BASE_TROCADA = ','const vacAncora = ','function vacInfoBase(','function vacContinua(','function vacAncorar(','function vacLeu(','const vacTrocadas = ','function vacConfTrocadas(','const vacRedesenha = ','async function vacTrocaGravar(','async function vacRecusaTroca(','const vacAncJunta = ','function vacGravou(','function vacConfirmou(','function vacMudouErro(','function vacMudouAgendar(','function vacEsperaMudou('].filter(p=>BASES.split('\n').some(l=>l.startsWith(p))).map(p=>trecho(BASES,p)).join('');
 const FILA=(()=>{const m=BASES.match(/const vacFila = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);assert.ok(m,'vacFila ausente');return m[0]+';globalThis.vacFila=vacFila;'})();
 
 /* ---------- PRNG (mulberry32) ---------- */
@@ -61,12 +62,12 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
    localStorage:E.ls,indexedDB:E.indexedDB,IDBKeyRange:E.IDBKeyRange,setTimeout:agenda,clearTimeout:h=>{if(h){clearImmediate(h);pend--}},setInterval:()=>0,addEventListener:(t,f)=>{if(t==='pagehide')E.sai.push(f)},
    LS:{get:(k,d)=>{const v=E.ls.getItem('ls.'+k);return v==null?d:JSON.parse(v)},set:(k,v)=>E.ls.setItem('ls.'+k,JSON.stringify(v)),del:k=>E.ls.removeItem('ls.'+k)},
    APP_VERSION:'teste',PAGE:{id:'linha',baseFile:'linha360-base.json',backupDir:'00. Backups/Linha 360'},
-   toast:(m,erro)=>E.avisos.push(String(m)),render:()=>{},topo:()=>{},telaRedesenhar:()=>{},fmSemPerm:()=>{},lerExt:async()=>{},lerPlanta:()=>{},lerFotos:()=>{},fotosEsquecer:()=>{},
+   toast:(m,erro)=>E.avisos.push(String(m)),render:()=>{if(ctx.fmSegue)ctx.fmSegue()},topo:()=>{},telaRedesenhar:()=>ctx.render(),renderGuardando:()=>ctx.render(),$:()=>null,scrollTo:()=>{},fmLerCampos:()=>{},fmLerExec:()=>{},fmPrevJa:()=>{},fmSemPerm:()=>{},lerExt:async()=>{},lerPlanta:()=>{},lerFotos:()=>{},fotosEsquecer:()=>{},
    fmPode:fn=>fn==='configurar'?E.adm:true,cilGrava:()=>true,cilSoMover:()=>false,cilPodeMover:()=>true,cilExecConfere:()=>{},cilMovConfere:()=>{},filaDeOutro:()=>null,
    user:()=>E.nome,window:{},vacPessoa:{eu:()=>({id:E.nome}),nome:(id,n)=>n||id},uid:p=>(p||'')+relogio.t.toString(36)+rnd().toString(36).slice(2,7),clone:o=>JSON.parse(JSON.stringify(o)),hoje:()=>'2026-12-23',
    Fotos:{lendo:null,r:1},vacHistoricoAuditoria:{preparar:()=>null,confirmar:()=>{}},calcExports:D=>({exportsVersion:1,geradoEm:new Date(relogio.t).toISOString(),pontos:ctx.__l.junta(D.pontos,ctx.__l.PONTOS_PADRAO).map(p=>({id:p.id,x:p.x,y:p.y,equipamentos:p.equipamentos}))}),
    vacBackupRegistro:{registrar:async()=>{}},bkNome:()=>'bk-'+relogio.t+'.json',vacNaoAchou:e=>e&&e.name==='NotFoundError',vacFormatoBase:()=>'',vacDemo:{publicar:()=>{}},
-   confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},brh:String,numeroPonto:p=>p.numero||p.id,
+   confirm:()=>E.confirma!==false,vacRaiz:h=>h,IDB:{get:async k=>k==='pasta'?P.dir:null,set:async()=>{}},App:{},cilEqM:null,brh:String,numeroPonto:p=>p.numero||p.id,
    vacSerialGravar:(pagina,pasta,fn)=>fn(),   /* LINHA-SAVE-ABAS: aqui cada estação é um contexto à parte, sem trava comum */
    vacVincularFila:async(store)=>{store.origem='pasta-ficticia';(store.queue||[]).forEach(o=>{if(!o._pasta)o._pasta=store.origem});if(store.fila){store.fila.origem=store.origem;store.fila.reservar(store.queue);await store.fila.espelhar(store.queue)}}});
   vm.runInContext(FILA,ctx);vm.runInContext(LEITURA,ctx);vm.runInContext(CODIGO,ctx);E.ctx=ctx;E.S=ctx.__l.Store;
@@ -82,11 +83,25 @@ function estacao(nome,P,relogio,rnd){const E={nome,adm:true,avisos:[],ls:lsMemor
 /* ---------- modelo simples ---------- */
 /* Pontos de cada estação (DONO), pontos de fábrica em comum (COMUM) e equipamentos em comum (XC1, XC2, que duas estações podem colocar).
    Cada campo de ponto guarda o último valor de CADA estação: a base tem de terminar com um deles (dentro da estação, a última edição vence).
-   Entre estações, o valor final pode ser o de uma edição mais velha (LINHA-R01-VELHA, limite conhecido): é só medido (cruzado). */
+   LINHA-R01-VELHA: entre estações, o valor final só pode ser o de uma edição mais velha, e uma edição que a vencedora não tinha visto só pode
+   ficar de fora, com aviso que diz o registro e o campo (velhaCalada e perdaCalada têm de dar vazio). Cada edição guarda o valor que a estação
+   via antes dela (viu): a que a vencedora viu, direta ou indiretamente, foi trocada de propósito e não é perda. */
 const DONO=[['1','2','3'],['6','7','8'],['12','14','15']],COMUM=['4','5','9'],XC=['XC1','XC2'],AREA=['preparo','montagem','embalagem'];
 const DESC=/não (foi|foram) gravad|não gravado|substituíd|descartad/;
 function modelo(){return{pt:new Map(),dono:new Map(),contest:new Set(),campo:new Map(),loc:new Map(),foto:new Map(),area:new Map(),conflito:false}}
-const marca=(M,id,f,s,v)=>{const k=id+'|'+f;let c=M.campo.get(k);if(!c)M.campo.set(k,c={por:new Map(),ult:undefined});c.por.set(s,v);c.ult=v};
+const marca=(M,id,f,s,v,viu=null)=>{const k=id+'|'+f;let c=M.campo.get(k);if(!c)M.campo.set(k,c={por:new Map(),ult:undefined,eds:[]});c.por.set(s,v);c.ult=v;c.eds.push({s,v,viu})};
+/* a lista de "não entrou / entrou no lugar de" que a pessoa lê na faixa (localStorage da estação) */
+const notas=e=>Object.values(JSON.parse(e.ls.getItem('ls.linha.naoEntrou')||'{}')).flat();
+const CAMPO={pos:'posicao',nome:'nome',ativo:'ativo'};
+function medeVelha(M,b,L,E){const N=E.flatMap(notas),J=x=>JSON.stringify(x),R={velha:[],velhaCalada:[],perdaCalada:[],avisada:[]};
+ for(const[k,c]of M.campo){const[id,f]=k.split('|'),p0=(b.pontos||[]).find(q=>q.id===id);if(!p0&&M.contest.has(id))continue;
+  const p={...(L.PONTOS_PADRAO.find(q=>q.id===id)||{}),...(p0||{})},v=J(f==='pos'?(L.temXY(p)?[p.x,p.y]:null):f==='ativo'?p.ativo!==false:p[f]);
+  const av=N.some(n=>n.k==='ponto'&&n.id===id&&n.g===CAMPO[f])||M.contest.has(id)&&E[M.dono.get(id)].avisos.some(a=>/Colocar no mapa não gravado/.test(a));   /* ponto em disputa: o Colocar recusado já avisa das alterações do ponto dele */if(av)R.avisada.push(k);
+  if(v!==J(c.ult)){R.velha.push(k);if(!av)R.velhaCalada.push(k)}
+  let i=c.eds.map(e=>J(e.v)).lastIndexOf(v);const viu=new Set();while(i>=0&&!viu.has(i)){viu.add(i);const w=J(c.eds[i].viu),de=i;i=-1;for(let j=de-1;j>=0;j--)if(J(c.eds[j].v)===w){i=j;break}}
+  const venc=[...viu][0];if(venc==null)continue;
+  for(const s of c.por.keys()){if(s===c.eds[venc].s)continue;const u=c.eds.map(e=>e.s).lastIndexOf(s);if(!viu.has(u)&&J(c.eds[u].v)!==v&&!av){R.perdaCalada.push(k);break}}}
+ return R}
 /* chave do próprio registro de cada operação (para o oráculo da espera; independente do sobreEsperam do produto) */
 const propria=(o,opChaves)=>o.k==='local'?['ponto:'+o.it.id,...(o.soSemLocal!=null?['eq:'+o.soSemLocal]:[]),...(o.area?['area:'+o.area]:[])]:o.k==='vinculo'?['eq:'+o.cod]:o.k==='ponto'?['ponto:'+o.it.id]:o.k==='area'?['area:'+o.it.id]:o.k==='fotoDono'?['fotoDono:'+o.it.id]:opChaves(o).slice(0,1);
 function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO),cruz=[],base=id=>(b.pontos||[]).find(q=>q.id===id),fab=id=>L.PONTOS_PADRAO.find(q=>q.id===id);
@@ -108,7 +123,7 @@ function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO
 const J2=x=>JSON.stringify(x);
 
 /* ---------- uma sequência ---------- */
-async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false}={}){
+async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false,medir=false}={}){
  const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},log=[],err=[];
  const P=pasta(),M=modelo(),sorteio=1+r(3),nE=estacoes||sorteio,E=[];
  for(let s=0;s<nE;s++){E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));}
@@ -155,7 +170,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
    return`colocar ${q} em ${id}${ar?' (área '+ar+')':''}${disputa?' (equipamento em comum)':''}`};
   if(a.t==='colocar'){if(!livre(a.q))return'';const H=M.loc.get(a.q)||[],d=H.some(h=>h.fora);return novo(a.id,a.q,d?null:a.ar,d)}   /* equipamento que já esteve em ponto de outra estação: o Colocar pode ser recusado (em disputa) */
   if(a.t==='colocarComum')return novo(a.id,a.q,null,true);
-  const ponto=(p,campos,via,txt)=>{e.commit({k:'ponto',it:{id:p,...campos},...(via?{viaSobre:1}:{})});for(const[f,v]of Object.entries(campos))if(f==='x')marca(M,p,'pos',s,[campos.x,campos.y]);else if(f!=='y')marca(M,p,f,s,v);if('ativo'in campos)M.pt.set(p,{ativo:campos.ativo});return txt};
+  const ponto=(p,campos,via,txt)=>{const q0={...(L().PONTOS_PADRAO.find(q=>q.id===p)||{}),...((e.S.data.pontos||[]).find(q=>q.id===p)||{})};e.commit({k:'ponto',it:{id:p,...campos},...(via?{viaSobre:1}:{})});for(const[f,v]of Object.entries(campos))if(f==='x')marca(M,p,'pos',s,[campos.x,campos.y],[q0.x,q0.y]);else if(f!=='y')marca(M,p,f,s,v,f==='ativo'?q0.ativo!==false:q0[f]);if('ativo'in campos)M.pt.set(p,{ativo:campos.ativo});return txt};
   if(a.t==='mover'){if(!pts.includes(a.p))return'';const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p}${via?' (modo sobre)':''}`)}
   if(a.t==='moverComum'){const via=a.via||!e.adm;return ponto(a.p,{x:a.px,y:a.py},via,`mover ${a.p} (ponto em comum)${via?' (modo sobre)':''}`)}
   if(a.t==='renomear'){if(!pts.includes(a.p))return'';return ponto(a.p,{nome:a.n},false,`renomear ${a.p} = ${a.n}`)}
@@ -209,8 +224,13 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
  const b=P.base()||{pontos:[],areas:[],fotosDono:[]},avisos=E.map(e=>e.avisos),R=erraModelo(M,b,L(),avisos);err.push(...R.err);
  for(const e of E){const n=await e.perdidas();if(n)err.push(e.nome+': perdidas() = '+n);if(e.S.queue.length)err.push(e.nome+': fila presa com '+e.S.queue.length+' ('+e.S.queue.map(o=>o.k).join(', ')+') · selo: '+(e.S.lastErr||'nenhum'))}
  /* sem conflito (cada estação no que é dela, só equipamento sem local): aviso de recusa é falso */
- if(!M.conflito)for(const e of E)for(const a of e.avisos)if(DESC.test(a))err.push(e.nome+': aviso falso: '+a);
- return{err,log,acoes,cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
+ if(!M.conflito)for(const e of E)for(const a of e.avisos)if(DESC.test(a)&&!notas(e).some(n=>a.includes(n.txt)))err.push(e.nome+': aviso falso: '+a);
+ /* LINHA-R01-VELHA: nada velho por cima do novo, nem perda, sem aviso; e o aviso só fala de registro e campo que outra estação também editou */
+ const velha=medeVelha(M,b,L(),E);
+ if(!medir){for(const k of velha.velhaCalada)err.push('edição mais velha por cima da mais nova, sem aviso: '+k);for(const k of velha.perdaCalada)err.push('edição perdida sem aviso: '+k);
+  for(const e of E)for(const n of notas(e)){const c=n.k==='ponto'&&M.campo.get(n.id+'|'+Object.keys(CAMPO).find(x=>CAMPO[x]===n.g)),v=n.k==='vinculo'&&M.loc.get(n.id);
+   if(!(c&&new Set(c.eds.map(x=>x.s)).size>1||v&&new Set(v.map(x=>x.s)).size>1))err.push(`${e.nome}: aviso falso de conflito: ${JSON.stringify(n)}`)}}
+ return{err,log,acoes,velha,notas:E.map(notas),cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
 
 /* encolhe a sequência que falha (ddmin): tira blocos de ações enquanto ainda falha; devolve o roteiro mínimo */
 async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{const x=await sequencia(semente,{roteiro:R});return x.err.length>0&&(!igual||igual(x))};let R=(await sequencia(semente,{passos,...op})).acoes,n=2;
@@ -218,4 +238,91 @@ async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{c
   for(let i=0;i<R.length;i+=t){const sem=R.slice(0,i).concat(R.slice(i+t));if(sem.length&&await falha(sem)){R=sem;n=Math.max(n-1,2);cortou=true;break}}
   if(!cortou){if(n>=R.length)break;n=Math.min(n*2,R.length)}}
  return R}
-export {sequencia,menor,estacao,pasta,prng};
+/* ---------- editor com rascunho aberto e formulário inteiro (LINHA-R01-VELHA, 2ª rodada) ----------
+   De 2 a 3 estações no mesmo formulário: abrir, mexer no rascunho, outra estação concluir, confirmar, devolver ou reabrir, releitura no meio, salvar,
+   F5, base ilegível, cópia velha por cima e relógio que volta. As funções do editor (fmAbrir, fmSalvar, fmStatus...) são as do produto.
+   Oráculos: (1) coerência: confirmado ou concluído exige quem e quando, aberto não tem data de conclusão; (2) a base termina com a última edição de
+   cada campo que alguém mudou, ou a lista da faixa diz o que ficou de fora; (3) edição que a vencedora não tinha visto só se perde com aviso. */
+const FM_PARES={concluido:['concluidoEm','concluidoPor','concluidoPorId'],confirmado:['concluidoEm','concluidoPor','concluidoPorId','confirmadoEm','confirmadoPor','confirmadoPorId']};
+function incoerente(f){const faltam=(FM_PARES[f.status]||[]).filter(k=>!f[k]);if(faltam.length)return`status ${f.status} sem ${faltam.join(', ')}`;
+ if(f.status==='aberto'&&f.concluidoEm)return'status aberto com data de conclusão';if(f.status!=='confirmado'&&f.confirmadoEm)return`status ${f.status} com data de confirmação`;return''}
+async function sequenciaForm(semente,{passos=30,roteiro=null,vaivem=semente%2===0}={}){
+ const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},P=pasta(),log=[],err=[],E=[],nE=1+r(3),hist=[];
+ for(let s=0;s<nE;s++)E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));
+ for(const e of E)await e.abrir();
+ const J=x=>JSON.stringify(x??null),FM=e=>e.ctx.App.fm||(e.ctx.App.fm={d:null,filtro:'abertos'}),vz=v=>v==null||v===''?null:v,
+  st=f=>[f.status,vz(f.concluidoEm),vz(f.confirmadoEm)],ex=x=>{const a=((x||{}).aval||{}).i1||'',p=(x||{}).pend||'';return a||p?a+'·'+p:null},val=(f,k)=>k==='status'?st(f):k==='exec'?ex(f.exec):vz(f[k]);
+ E[0].commit({k:'form',it:{id:'FM-1',titulo:'T0',status:'aberto',obs:'',confId:'',exec:null,ponto:'1',tarefas:[],fotos:[],devolucoes:[],criadoEm:'2026-12-23T09:00:00.000Z'}});await E[0].salvar();
+ for(const e of E)await e.abrir();const foto=()=>{const b=P.base();if(b)hist.push({t:relogio.t,b})};foto();
+ const campo=new Map(),edita=(k,s,v,viu,nada)=>{let c=campo.get(k);if(!c)campo.set(k,c=[]);c.push({s,v:J(v),viu:J(viu),nada})};
+ const gerar=()=>{const dt=r(3000),s=r(nE),x=r(100);
+  if(x<11)return{t:'abre',s,dt};if(x<30)return{t:'digita',s,dt,k:um(['titulo','titulo','obs']),v:vaivem?'T'+r(3):'V'+r(1e6)};if(x<34)return{t:'clicaExec',s,dt};if(x<40)return{t:'avalia',s,dt,v:um(['ok','nc',''])};if(x<43)return{t:'pend',s,dt,v:um(['','','P1','P2'])};
+  if(x<50)return{t:'salvaExec',s,dt};if(x<62)return{t:'salva',s,dt};
+  if(x<66)return{t:'conclui',s,dt};if(x<70)return{t:'confirma',s,dt};if(x<73)return{t:'devolve',s,dt};if(x<76)return{t:'reabre',s,dt};
+  if(x<83)return{t:'rele',s,dt};if(x<90)return{t:'grava',s,dt};if(x<92)return{t:'F5',s,dt};if(x<94)return{t:'ilegivel',s,dt};if(x<98)return{t:'porCima',s,dt,h:r(hist.length)};return{t:'volta',s,dt,ms:1000+r(9000)}};
+ const abre=e=>{e.ctx.fmAbrir('FM-1');e.toc={};return!!FM(e).d};
+ const toca=(e,k)=>{const fm=FM(e);if(!(k in e.toc))e.toc[k]=val(fm.d,k);if(e.ctx.velhaToque)e.ctx.velhaToque(fm.foto,k)};   /* o que o ouvinte de digitação faz na tela */
+ /* regra dura: "salvo" na tela e a fila (Store.data) tem o que a tela mostrava nos campos mexidos */
+ const salvou=(e,s,ks,d)=>{const f=e.S.data.formularios.find(x=>x.id==='FM-1');for(const k of ks){if(!(k in e.toc))continue;if(J(val(f,k))!==J(val(d,k)))err.push(`${e.nome}: a tela disse salvo com ${k} = ${J(val(d,k))} e a fila ficou com ${J(val(f,k))}`);edita(k,s,val(d,k),e.toc[k],J(val(d,k))===J(e.toc[k])&&J(val(d,k))===J(val(e.antes||{},k)));delete e.toc[k]}};
+ const status=(e,s,de,para)=>{const fm=FM(e);if(!fm.d&&!abre(e))return'';e.ctx.render();const d=JSON.parse(J(fm.d));if(fm.sujo||!de.includes(d.status))return'';const antes=st(d);e.antes=null;fm.execSujo=false;e.ctx.fmStatus(para,'x');clearTimeout(e.S.t);
+  const f=e.S.data.formularios.find(x=>x.id==='FM-1');edita('status',s,st(f),antes);if(para==='concluido'){salvou(e,s,['exec'],d);if(!campo.has('exec')||!campo.get('exec').some(c=>c.s===s))edita('exec',s,val(d,'exec'),val(d,'exec'),true)}e.ctx.render();return para};
+ const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';const fm=FM(e);e.toc=e.toc||{};
+  if(a.t==='abre')return abre(e)?'abre o formulário':'';
+  if(['digita','avalia','pend'].includes(a.t)){if(!fm.d&&!abre(e))return'';if(fm.d.status!=='aberto')return'';if(!Object.keys(e.toc).length)e.ctx.render();if(fm.d.status!=='aberto')return'';
+   if(a.t==='digita'){toca(e,a.k);fm.d[a.k]=a.v;fm.sujo=true;return`digita ${a.k} = ${a.v} (rascunho)`}
+   toca(e,'exec');fm.d.exec=JSON.parse(J(fm.d.exec||{aval:{}}));if(a.t==='avalia')fm.d.exec.aval={...fm.d.exec.aval,i1:a.v};else fm.d.exec.pend=a.v;fm.execSujo=true;return a.t==='avalia'?`avalia o item: ${a.v||'desmarca'}`:`pendência: ${a.v||'apaga'}`}
+  if(a.t==='clicaExec'){if(!fm.d)return'';fm.d.exec=fm.d.exec||{aval:{},pend:''};fm.d.desvio=fm.d.desvio||{plano:'',acao:''};return'a tela normaliza exec e desvio vazios'}
+  if(a.t==='salva'){if(!fm.d)return'';const d=JSON.parse(J(fm.d));e.antes=JSON.parse(J(e.S.data.formularios.find(x=>x.id==='FM-1')));e.ctx.fmSalvar();clearTimeout(e.S.t);salvou(e,s,['titulo','obs','exec'],d);return'salva o formulário inteiro'}
+  if(a.t==='salvaExec'){if(!fm.d||fm.d.status!=='aberto')return'';const d=JSON.parse(J(fm.d));e.antes=JSON.parse(J(e.S.data.formularios.find(x=>x.id==='FM-1')));fm.execSujo=false;e.ctx.fmGravarExec('Avaliação salva');clearTimeout(e.S.t);salvou(e,s,['exec'],d);return'salva a avaliação'}
+  if(a.t==='conclui')return status(e,s,['aberto'],'concluido');if(a.t==='confirma')return status(e,s,['concluido'],'confirmado');
+  if(a.t==='devolve')return status(e,s,['concluido'],'devolvido');if(a.t==='reabre')return status(e,s,['concluido'],'aberto');
+  if(a.t==='rele'){await e.S.reload();await e.quieto();e.ctx.render();return'a página relê a base (rascunho aberto fica)'}
+  if(a.t==='grava'){await e.salvar();foto();return'grava'}
+  if(a.t==='F5'){relogio.t+=50;await e.abrir();e.toc={};return'F5'}
+  if(a.t==='ilegivel'){P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'}
+  if(a.t==='volta'){relogio.t-=a.ms;return`o relógio volta ${a.ms} ms`}
+  if(a.t==='porCima'){const h=hist[Math.min(a.h,hist.length-1)],b=P.base();if(!h||!b)return'';const v=JSON.parse(J(h.b));v.rev=(b.rev||0)+1;v.revId='por-cima-'+log.length;P.gravar(v);return'outra estação grava por cima (cópia velha)'}
+  return''};
+ const acoes=[],confere=q=>{const f=((P.base()||{}).formularios||[]).find(x=>x.id==='FM-1'),t=f&&incoerente(f);if(t)err.push(q+': '+t)};
+ for(let i=0;i<(roteiro?roteiro.length:passos);i++){const a=roteiro?roteiro[i]:gerar();relogio.t+=a.dt||0;const feito=await executa(a);if(!feito)continue;acoes.push(a);log.push(`${acoes.length-1} · ${E[a.s].nome}: ${feito}`);if(a.t==='grava')confere('passo '+(acoes.length-1))}
+ P.ilegivel=false;for(let volta=0;volta<6;volta++){for(const e of E){relogio.t+=50;await e.abrir();await e.salvar()}let ok=true;for(const e of E)if(e.S.queue.length||await e.perdidas())ok=false;if(ok)break}
+ confere('fim');const f=(P.base().formularios||[]).find(x=>x.id==='FM-1')||{};return{log,acoes,base:f,nE,vaivem,...confereFim({campo,val:k=>val(f,k),E,err,vaivem,k:'form'})}}
+/* mexer e deixar o campo como a tela e a página já tinham não é edição: a de outra estação, que ela ainda não leu, segue valendo */
+/* fim comum aos editores: a base termina com a última edição de cada campo, ou há aviso; edição que a vencedora não viu só se perde com aviso (só
+   com valores únicos: no vai e volta o valor não identifica a edição); o aviso só fala do que duas estações mexeram */
+function confereFim({campo,val,E,err,vaivem,k:tipo}){const J=x=>JSON.stringify(x??null),N=E.flatMap(notas),R={velhaCalada:[],perdaCalada:[],voltou:[]};
+ for(const e of E)if(e.S.queue.length)err.push(e.nome+': fila presa');
+ for(const[k,c0]of campo){const c=c0.filter(x=>!x.nada);if(!c.length)continue;const v=J(val(k)),av=N.some(n=>n.k===tipo&&n.g===k);if(av)continue;
+  /* limite conhecido: a última edição devolveu o campo ao valor que a outra estação já via, e ela mexeu em outro campo; a base não diz que o campo foi e voltou */
+  if(v!==c[c.length-1].v&&c.some(x=>x.v===v&&x.s!==c[c.length-1].s&&c.some(y=>y.s===x.s&&y.viu===c[c.length-1].v))){R.voltou.push(k);continue}
+  if(v!==c[c.length-1].v){R.velhaCalada.push(k);err.push(`${k}: a base ficou com ${v}, a última edição foi ${c[c.length-1].v}, sem aviso`);continue}
+  if(vaivem||k==='exec')continue;const viu=new Set();let i=c.length-1;while(i>=0&&!viu.has(i)){viu.add(i);const w=c[i].viu,de=i;i=-1;for(let j=de-1;j>=0;j--)if(c[j].v===w){i=j;break}}
+  const dono=c[c.length-1].s;c.forEach((x,j)=>{if(x.s!==dono&&!viu.has(j)&&x.v!==v&&x.v!==x.viu&&!c.slice(j+1).some(y=>y.viu===x.v)){R.perdaCalada.push(k);err.push(`${k}: a edição ${x.v} se perdeu sem aviso`)}})}
+ for(const n of N){if(n.t==='volta')continue;const c=campo.get(n.g);if(!(c&&new Set(c.map(x=>x.s)).size>1))err.push('aviso falso de conflito: '+J([n.g,n.txt]))}   /* 'volta' é a dúvida declarada */
+ return{err,notas:E.map(notas),E,...R}}
+/* ---------- os outros editores que usam a foto: posto, área, checklist, item e tabela do catálogo da limpeza ----------
+   A tela é imitada: pinta com o que a página tem, o campo tocado mantém o digitado, salvar manda o registro inteiro. Valores que vão e voltam */
+const EDITORES={posto:{k:'posto',id:'OP1-A',f:['nota','area'],op:it=>({k:'posto',it})},area:{k:'area',id:'embalagem',f:['nome'],op:it=>({k:'area',it})},chk:{k:'chk',id:'CK-1',f:['titulo','frequencia'],op:it=>({k:'chk',it:{ativo:true,...it}})},
+ item:{k:'cil.item',id:'SEG-01',f:['min','crit'],op:it=>({k:'cil',t:'item',it})},tabela:{k:'cil.item',id:'SEG-01',f:['min','crit'],op:it=>({k:'cil',t:'item',it}),tabela:1}};
+async function sequenciaEditor(semente,{passos=26,roteiro=null,vaivem=semente%2===0}={}){
+ const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},P=pasta(),log=[],err=[],E=[],qual=um(Object.keys(EDITORES)),ed=EDITORES[qual],nE=1+r(2);
+ for(let s=0;s<nE;s++)E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));for(const e of E)await e.abrir();
+ const J=x=>JSON.stringify(x??null),um0=ed.k==='chk'?{id:ed.id,titulo:'V0',frequencia:'turno',ativo:true}:null;E[0].commit(um0?{k:'chk',it:um0}:{k:'ponto',it:{id:'1',nome:'Um'}});await E[0].salvar();for(const e of E)await e.abrir();
+ const al={k:ed.k,id:ed.id},op0=ed.op({id:ed.id}),tela=(e,D)=>{e.ctx.x=[D,op0,al];return JSON.parse(vm.runInContext('JSON.stringify(velhaTela(...x)||{})',e.ctx))},
+  val=(e,D,k)=>{const v=tela(e,D)[k];return v===''?null:v??null},campo=new Map(),chave=g=>ed.tabela?ed.id+'|'+g:g;
+ const pinta=e=>{const t=e.ed;if(!t)return;t.F=vm.runInContext('(i,a)=>velhaFoto(i,a)',e.ctx)(ed.id,t.F);if(ed.tabela)t.F.tabela=1;for(const k of ed.f)if(!(k in t.toc))t.v[k]=val(e,e.S.data,k)};
+ const gerar=()=>{const dt=r(3000),s=r(nE),x=r(100),k=um(ed.f);
+  if(x<8)return{t:'abre',s,dt};if(x<42)return{t:'digita',s,dt,k,v:k==='min'?(vaivem?5+r(3):100+r(1e6)):vaivem?'V'+r(3):'V'+r(1e6)};if(x<62)return{t:'salva',s,dt};if(x<78)return{t:'rele',s,dt};if(x<94)return{t:'grava',s,dt};if(x<97)return{t:'F5',s,dt};return{t:'ilegivel',s,dt}};
+ const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';
+  if(a.t==='abre'){e.ed={F:null,toc:{},v:{}};pinta(e);return'abre '+qual}
+  if(a.t==='digita'){if(!e.ed){e.ed={F:null,toc:{},v:{}};pinta(e)}const t=e.ed;if(!(a.k in t.toc))t.toc[a.k]=t.v[a.k];if(e.ctx.velhaToque)e.ctx.velhaToque(t.F,chave(a.k));t.v[a.k]=a.v;return`digita ${a.k} = ${a.v}`}
+  if(a.t==='salva'){const t=e.ed;if(!t)return'';const it={id:ed.id,...t.v},antes=Object.fromEntries(ed.f.map(k=>[k,val(e,e.S.data,k)]));e.S.commit(ed.op(JSON.parse(J(it))),{silencio:true,foto:t.F});clearTimeout(e.S.t);
+   for(const k of Object.keys(t.toc)){const v=val(e,e.S.data,k);if(J(v)!==J(t.v[k]))err.push(`${e.nome}: a tela disse salvo com ${k} = ${J(t.v[k])} e a fila ficou com ${J(v)}`);if(!campo.has(k))campo.set(k,[]);campo.get(k).push({s,v:J(t.v[k]),viu:J(t.toc[k]),nada:J(t.v[k])===J(t.toc[k])&&J(t.v[k])===J(antes[k])})}t.toc={};pinta(e);
+   for(const k of ed.f)if(J(t.v[k])!==J(val(e,e.S.data,k)))err.push(`${e.nome}: depois de salvo a tela mostra ${k} = ${J(t.v[k])} e a fila tem outro`);return'salva '+J(it)}
+  if(a.t==='rele'){await e.S.reload();await e.quieto();pinta(e);return'a página relê a base'}
+  if(a.t==='grava'){await e.salvar();return'grava'}if(a.t==='F5'){relogio.t+=50;await e.abrir();e.ed=null;return'F5'}
+  P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'};
+ const acoes=[];for(let i=0;i<(roteiro?roteiro.length:passos);i++){const a=roteiro?roteiro[i]:gerar();relogio.t+=a.dt||0;const feito=await executa(a);if(feito){acoes.push(a);log.push(`${acoes.length-1} · ${E[a.s].nome}: ${feito}`)}}
+ P.ilegivel=false;for(let volta=0;volta<6;volta++){for(const e of E){relogio.t+=50;await e.abrir();await e.salvar()}let ok=true;for(const e of E)if(e.S.queue.length||await e.perdidas())ok=false;if(ok)break}
+ return{log,acoes,qual,nE,vaivem,...confereFim({campo,val:k=>val(E[0],P.base(),k),E,err,vaivem,k:ed.k})}}
+export {sequenciaEditor,sequenciaForm,incoerente,notas,sequencia,menor,estacao,pasta,prng};

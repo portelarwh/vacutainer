@@ -30,12 +30,16 @@ const so = process.argv[2], falhas = [];
       await f.evaluate(([arq, ls]) => {
         const P = FileSystemFileHandle.prototype, g = P.getFile, B = Blob.prototype, tx = B.text, D = FileSystemDirectoryHandle.prototype, gh = D.getFileHandle;
         const N = window.__nf = { getFile: 0, text: 0, handle: 0 }, troca = () => Promise.reject(new DOMException('troca do arquivo (simulada)', 'NotFoundError'));
-        P.getFile = function () { if (this.name === arq && N.getFile > 0) { N.getFile--; return troca(); } return g.call(this); };
-        B.text = function () { if (this instanceof File && this.name === arq && N.text > 0) { N.text--; return troca(); } return tx.call(this); };
+        /* getFile e text: N falhas em CADA leitura (vacLerSemTroca), não N no total. Com um total só, outra leitura do mesmo arquivo em curso gastava parte das
+           falhas, a 4ª tentativa desta abria e não havia erro nenhum (CI, 24/12/2026, Iniciativas). Fora de uma leitura, falha enquanto o caso durar */
+        const DE = new WeakMap(), ler0 = vacLerSemTroca, falha = (x, q) => { if (!(N[q] > 0)) return false; const c = DE.get(x); if (!c) return true; if (c[q] >= N[q]) return false; c[q]++; return true; };
+        vacLerSemTroca = (abrir, ...r) => { const c = { getFile: 0, text: 0 }; return ler0(async () => { const h = await abrir(); DE.set(h, c); return h; }, ...r); };
+        P.getFile = async function () { if (this.name === arq && falha(this, 'getFile')) return troca(); const x = await g.call(this); if (DE.has(this)) DE.set(x, DE.get(this)); return x; };
+        B.text = function () { if (this instanceof File && this.name === arq && falha(this, 'text')) return troca(); return tx.call(this); };
         D.getFileHandle = function (nome, o) { if (nome === arq && !(o && o.create) && N.handle > 0) { N.handle--; return troca(); } return gh.call(this, nome, o); };
         window.__esquece = () => { localStorage.removeItem(ls + '.bases.conhecidas'); localStorage.removeItem(ls + '.base.conhecida'); for (const k of Object.keys(localStorage)) if (/bases?\.conhecidas?$/.test(k) && k.includes(ls)) localStorage.removeItem(k); Store.sumiu = false; };
         window.__erro = () => [Store.lastErr, Store.readErr].filter(Boolean).join(' · ');
-        window.__limpa = async () => { N.getFile = N.text = N.handle = 0; await Store.reload(); Store.lastErr = ''; Store.readErr = ''; };
+        window.__limpa = async () => { N.getFile = N.text = N.handle = 0; await Store.reload(); while (Store._lendoN || Store.saving) await new Promise(r => setTimeout(r, 20)); Store.lastErr = ''; Store.readErr = ''; };
         window.__perguntas = []; window.confirm = m => { __perguntas.push(String(m)); return true; };
       }, [arq, ls]);
       const LEU = /não consegui ler|não abriu/i;
@@ -49,12 +53,13 @@ const so = process.argv[2], falhas = [];
       }
 
       // 2 · abrir numa estação que conhece a base
-      for (const [onde, n] of [['text', 4], ['getFile', 999]]) {
-        const r = await f.evaluate(async ([onde, n]) => { await __limpa(); __perguntas.length = 0; __nf[onde] = n; await Store.reload(); const a = { sumiu: !!Store.sumiu, erro: __erro() };
+      /* fundo: outra leitura do mesmo arquivo (a releitura ao voltar à janela, por exemplo) começa 60 ms depois e atravessa as duas tentativas */
+      for (const [onde, n, fundo] of [['text', 4], ['getFile', 999], ['text', 4, true]]) {
+        const r = await f.evaluate(async ([onde, n, fundo]) => { await __limpa(); __perguntas.length = 0; __nf[onde] = n; const outra = fundo && new Promise(ok => setTimeout(() => ok(Store.reload()), 60)); await Store.reload(); const a = { sumiu: !!Store.sumiu, erro: __erro() };
           __nf[onde] = n; Store.lastErr = ''; Store.readErr = ''; await Store.usar(Store.dir.raiz || Store.dir).catch(e => { a.usar = e.message; }); __nf[onde] = 0;
-          return { ...a, sumiu2: !!Store.sumiu, erro2: __erro(), perguntas: __perguntas.slice() }; }, [onde, n]);
+          return { ...a, sumiu2: !!Store.sumiu, erro2: __erro(), perguntas: __perguntas.slice() }; }, [onde, n, fundo]);
         caso(!r.sumiu && !r.sumiu2 && LEU.test(r.erro) && LEU.test(r.erro2) && !/não está mais/.test(r.erro + r.erro2) && !r.perguntas.some(p => /Criar a base/.test(p)),
-          `2 abrir com ${onde}() ${n === 999 ? 'sempre' : n + ' vezes'}: erro de leitura, sem "não está mais" e sem perguntar "Criar a base"`, JSON.stringify(r).slice(0, 500));
+          `2 abrir com ${onde}() ${n === 999 ? 'sempre' : n + ' vezes'}${fundo ? ', com outra leitura do arquivo em curso' : ''}: erro de leitura, sem "não está mais" e sem perguntar "Criar a base"`, JSON.stringify(r).slice(0, 500));
       }
 
       // 3 · Recriar com a base de volta (outra estação)

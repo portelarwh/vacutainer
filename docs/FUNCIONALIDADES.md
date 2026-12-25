@@ -1,8 +1,40 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-24
+Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
+
+- **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
+- **Aviso antigo (LEITURA-ERRO-VELHO):** a releitura boa com a fila vazia tira o aviso da gravação que falhou antes. Com alteração na fila, ou se a releitura falha, ele fica.
+- **Redesenho que a pessoa não pediu (ABRE-FOCO-CAMPO, ROLAGEM-INTERNA):** pasta que conecta, base relida ou aba reposta pela casca mantêm foco, cursor, texto não salvo e rolagem, também a de dentro da árvore e das tabelas largas. Na Limpeza, o Tempo e as Pessoas digitados e não confirmados ficam.
+- **Arrasto na planta (ARRASTO-REDESENHO):** o redesenho espera soltar o ponto, posto ou foto. Se outra estação moveu o mesmo item no meio, a faixa avisa; se desativou o ponto, nada é gravado e a tela diz.
+- **Modelos para o celular (MODELOS-FILA):** o envio grava antes o que está pendente e relê a base. Se não gravar ou não ler, uma janela diz o motivo e nada é enviado.
+
+## LINHA-R01-VELHA e FORM-EQ-VAZIO · plataforma 3.2.233, Linha 360° 3.22.0 (25/12/2026; em revisão)
+
+Limites de cada item em PENDENCIAS.
+
+- **Mesmo registro e campo:** a edição mais nova vence; a que não entra aparece na faixa da fila (o que não entrou, o que vale e quem gravou). Outro registro ou outro campo continua voltando sem aviso.
+- **Fotos do formulário A4:** entram no rascunho atual mesmo com a tela redesenhada ou salvando durante a cópia; se o formulário foi fechado, um aviso diz quantas não entraram.
+- **Formulário A4 sem equipamento:** a lista vazia vale (ponto ou área continua obrigatório).
+
+## GEL-CONFERE, SUMIU-NA-ESCRITA e avisos · plataforma 3.2.232, Gel 3.0.12, Administração 3.1.3, Paradas 3.1.15, Equipamentos 3.11.13 e Iniciativas / Ações 3.0.11 (25/12/2026; em revisão)
+
+Limites de cada item em PENDENCIAS.
+
+- **Gel:** toda gravação confere o arquivo; se o outro computador gravou, relê e refaz a alteração sobre a base dele (Limpar não limpa e avisa).
+- **Restaurar na Administração:** se outra estação gravou agora, nada é restaurado.
+- **Base que some durante a gravação** (Administração, cadastro, Paradas, Equipamentos, Iniciativas / Ações): não é criada vazia; a alteração fica guardada, com o motivo.
+- **Paradas, Equipamentos, Iniciativas / Ações:** o aviso de erro de leitura sai quando a leitura volta com a fila vazia.
+- **Pasta que conecta** (Paradas, Iniciativas / Ações): cursor e texto digitado ficam no lugar.
+
+## EQUIP-MAPA-FOCO · Foco do teclado no Equipamentos · plataforma 3.2.230, Equipamentos 3.11.12 (24/12/2026; em revisão)
+
+Limites do item em PENDENCIAS.
+
+- **Botões e links:** ao fechar o mapa, trocar de aba ou quando a pasta conecta, o foco do teclado volta ao botão em que a pessoa estava.
 
 ## CHK-MEMORIA, CEL-CONFLITO-BLOCO e RESTAURA-JANELA · plataforma 3.2.229, Linha 2.54.1, Administração 3.1.2, Paradas 3.1.14 e Waste 3.1.22 (24/12/2026; em revisão)
 
@@ -808,6 +840,7 @@ Correção de dois contratos do CLAUDE.md achados na auditoria: o 9 (registro do
 - **Ordens:** o backup diário roda ao gravar MB51 ou COOIS (`Ord.gravar`) ou ao reenviar uma pendência, não ao abrir a Produção. O que dá certo também vai para `vacBackupRegistro` e fecha a falha anterior. O aviso das ordens diz o que fazer: some na próxima importação de MB51/COOIS gravada. Sem retenção em `00. Backups/Ordens` (`limpar:false`): nenhuma cópia é apagada ali.
 - **Cópia sem perder gravação (COPIA-DIA-ORDENS, 3.2.201):** depois da cópia de segurança (diária, ou antes de substituir uma competência), `Ord.gravar` e a gravação da base da Produção (`flush`) releem o arquivo, também quando a cópia falha. Se outra estação gravou durante a cópia, voltam ao começo e reaplicam sobre a versão nova, sem aviso novo quando não há conflito; até 3 voltas, depois a alteração fica pendente neste navegador.
 - **Pendência das Ordens e troca de pasta (ORD-PEND, TROCA-NA-COPIA, 3.2.212):** a pendência das Ordens guarda o que a estação tinha visto de cada competência e a pasta em que nasceu. Competência que outra estação mudou depois disso vai para `00. Backups/Ordens` (`antes-sobrepor`) antes de ser trocada, também depois de um F5, com aviso uma vez; uma cópia só por volta. Noutra pasta, a pendência de lá não é aplicada nem impede importação nova, que é gravada normalmente; ela é oferecida para Exportar, Descartar ou Gravar nesta pasta (recusado se esta pasta já tem pendência da mesma competência). A cópia deste navegador vale só para a pasta em que foi guardada; sem `ordens-base.json`, a pendência da pasta é aplicada sobre ela e só sai depois que a releitura confere o conteúdo. Pendência antiga, sem o que foi visto, conta como não vista. Na Produção, fechar no X a janela da pendência não a apaga: ela fica guardada e volta a ser oferecida. Pasta trocada durante a gravação (Ordens ou Produção): nada vai para a pasta nova; na Produção, a alteração fica como pendência da base de origem e é oferecida.
+- **Pendências guardadas da Produção (PROD-PEND-PASTA, PROD-RETENTA, 3.2.231, Produção 3.1.32):** cada pendência fica numa chave própria do navegador (`pend:` + id) e cada aba grava só a sua; assumir, descartar e passar do formato anterior acontecem dentro da trava. Ao abrir uma pasta, é oferecida a pendência desta base e pasta, depois a do modo local, depois a desta aba e, por último, a de outra base na mesma pasta; a de uma aba ainda aberta não é oferecida. F5 sem pasta traz de volta a mais recente sem dono vivo. Sem Web Locks, a janela diz que não se sabe se a outra aba está aberta, e assumir copia sem apagar até gravar. Nada sai por idade nem por quantidade: o botão "N guardada(s) neste navegador" lista data, pasta e número de alterações, com Abrir, Exportar e Descartar (com confirmação). Sem espaço no navegador, o aviso diz isso e não diz que a alteração ficou guardada. Depois de qualquer erro de gravação, nova tentativa em 15 s; a gravação que escreveu e caiu é reconhecida e não se repete.
 - **Primeiro uso:** uma falha antiga, que antes não aparecia, pode surgir mesmo com cópias boas depois dela (antes da 3.2.139 o sucesso das ordens não era registrado). Some no próximo backup que der certo.
 - **Waste › Qualidade dos dados:** a gravidade interna passa a seguir a escala da plataforma (sev 1 = urgente, sev 2 = atenção). A versão anterior usava a escala invertida também na leitura, então cores, ordem, contador e exports não mudam para quem usa.
 - **Testes:** `versoes-backup-pastas`, `ordens-backup-registro` e `waste-qualidade-sev`.
