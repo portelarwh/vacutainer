@@ -182,11 +182,11 @@ const ok = m => console.log('ok ' + m);
     // desfaz o vínculo de teste do ponto 1, que mudaria os valores das camadas
     await f.evaluate(() => { Store.data.pontos.find(p => p.id === '1').equipamentos = window.__ponto1; render(); });
 
-    // G · as camadas não mudam: só escondem pinos
-    const agora = await ler();
+    // G · os valores das camadas não mudam: só escondem pinos. As marcas de gargalo e limitante podem mudar de ponto (EQ-ARV-06: só os sem pai disputam; teste linha-area)
+    const agora = await ler(), semMarca = v => JSON.parse(JSON.stringify(v).replace(/ · (gargalo|mais limitante|limitante)(?= )/g, ''));
     for (const k of camadas) {
       assert.ok(Object.keys(agora[k]).length >= Object.keys(antes[k]).length - 2, k);
-      for (const [id, v] of Object.entries(agora[k])) assert.deepEqual(v, antes[k][id], k + ' ponto ' + id);
+      for (const [id, v] of Object.entries(agora[k])) assert.deepEqual(semMarca(v), semMarca(antes[k][id]), k + ' ponto ' + id);
     }
     ok('G valores das camadas iguais nos pinos visíveis');
 

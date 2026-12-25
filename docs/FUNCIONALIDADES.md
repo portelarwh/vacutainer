@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
+
+- **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
+- **Aviso antigo (LEITURA-ERRO-VELHO):** a releitura boa com a fila vazia tira o aviso da gravação que falhou antes. Com alteração na fila, ou se a releitura falha, ele fica.
+- **Redesenho que a pessoa não pediu (ABRE-FOCO-CAMPO, ROLAGEM-INTERNA):** pasta que conecta, base relida ou aba reposta pela casca mantêm foco, cursor, texto não salvo e rolagem, também a de dentro da árvore e das tabelas largas. Na Limpeza, o Tempo e as Pessoas digitados e não confirmados ficam.
+- **Arrasto na planta (ARRASTO-REDESENHO):** o redesenho espera soltar o ponto, posto ou foto. Se outra estação moveu o mesmo item no meio, a faixa avisa; se desativou o ponto, nada é gravado e a tela diz.
+- **Modelos para o celular (MODELOS-FILA):** o envio grava antes o que está pendente e relê a base. Se não gravar ou não ler, uma janela diz o motivo e nada é enviado.
+
 ## LINHA-R01-VELHA e FORM-EQ-VAZIO · plataforma 3.2.233, Linha 360° 3.22.0 (25/12/2026; em revisão)
 
 Limites de cada item em PENDENCIAS.
@@ -46,6 +54,25 @@ Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava
 - **Já gravadas:** as alterações desta página que estão na base anterior e não nesta entram na faixa. O Gravar pergunta à parte se elas vão também. **Cancelar é definitivo:** elas ficam só na base anterior e não são oferecidas de novo.
 - **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
 - **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
+
+## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
+
+Entrega 6 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 6. Sem árvore no cadastro, nenhum controle novo aparece e os números são os de antes.
+
+- **Área:** equipamento com filhos e todos os descendentes. A regra única é o `vacArea` (comum/bases). Pai ausente, ciclo ou pai desativado deixam o item como principal, como na árvore da Administração. Filho desativado sai da tela, e as paradas antigas dele continuam na soma.
+- **Números:** ITP, utilização e estados da área são os da máquina principal; nada é somado. Paradas, OS e ações somam a principal e os subsistemas. A soma de paradas é em **minutos-máquina**, sempre com esse nome: não é tempo de linha parada.
+- **Gargalo, limitante e espera** comparam só equipamentos sem pai, no Equipamentos, na Linha 360° e na Newsletter. O mesmo vale para "Mais tempo produzindo" e para os 8 menores ITP da Newsletter. Na Linha 360°, os valores dos pontos nas camadas não mudam com a árvore; já "Perdendo tempo por espera" e "Mais tempo produzindo" usam só o tempo dos principais do ponto, como no Equipamentos.
+- **Equipamentos › Quadro:** a principal vira peça de área, com paradas, OS e ações da área e um botão para cada subsistema que pede atenção. **Abrir** mostra os subsistemas embaixo. O filtro **Área** vale para Quadro, Linha do tempo, planta e lista; as respostas do período continuam da linha inteira. Com filtro de saúde, pais e subsistemas aparecem lado a lado.
+- **Equipamentos › ficha da principal:** seção **Área** com Pareto por subsistema e por motivo, ITP de cada subsistema (só informação), OS e ações. Em Falhas, **Incluir subsistemas**. Em Ordens de serviço, o filtro Equipamento aceita a área.
+- **Paradas:** filtro **Área** e dimensões Área e Subsistema no Pareto. Com área, o MTBF da linha e o % do tempo programado ficam "—", porque não valem para minutos-máquina. Os links `#janela=` e `#pareto=` aceitam `area:CODIGO` no lugar do equipamento; se a área não existe mais no cadastro, a tela mostra a linha inteira e avisa.
+- **Relatórios:** "Paradas por área" no relatório do Paradas (some com filtro de equipamento) e na Newsletter, como opção desligada por padrão. A linha "Fora de área" fecha a conta com o total.
+- **Produção › Linha do tempo:** filtro **Área**, com a mesma regra do filtro Máquina. OEE, lançamentos e exports não mudam.
+- **Ausência não é zero:** sem o Paradas ou as Iniciativas, "sem dado"; parada sem minutos fica fora da soma e é contada à parte.
+- **Export do Equipamentos (aditivo; `exportsVersion` continua 1):** `areas: [{pai, filhos, de, ate, paradasMin, paradasN, porSubsistema: [{cod, min, n}]}]`, dos últimos 14 dias. Sem o Paradas, os três últimos são `null`; sem árvore, a lista é vazia.
+- **Limite:** o campo `pai` não tem vigência no cadastro. A árvore de hoje vale para todas as datas; trocar o pai muda a área das paradas antigas.
+- **Impressão A4:** a tabela de ordens de serviço (ficha e aba geral) cabe na folha, sem partir OS, tipo, data programada e nota SAP.
+- **Linha 360°, mesma aba reaberta (ARRASTO-CASCA e CONTORNO-CASCA):** quando a plataforma reabre a aba em que a pessoa já está, a edição da planta continua ligada e o contorno em desenho fica; o redesenho espera o contorno terminar. Só o clique da pessoa na aba encerra a edição. Teste `linha-redesenho`.
+- **Testes:** `vac-area`, `equip-area`, `linha-area`, `paradas-area`, `newsletter-area`, `timeline-area`.
 
 ## EQ-ARV-05b · Cadastro de campo pelo celular ADM · plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0 (24/12/2026)
 
