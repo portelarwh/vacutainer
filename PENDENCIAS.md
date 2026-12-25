@@ -154,6 +154,8 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Produção: filtro Área na Linha do tempo.
   - Linha 360°: gargalo, limitante e espera só entre equipamentos sem pai.
 - **Limite da entrega 6:** o campo `pai` não tem vigência; a árvore de hoje vale para todas as datas. Vigência do pai depende de decisão do responsável.
+- **Código com espaço sobrando (EQ-ARV-06):** uma parada cujo código de equipamento tem espaço nas pontas fica em "Fora de área". A leitura do Paradas não tira esse espaço (o cadastro recusa códigos assim). A correção é na leitura, para todos os números, e não só na área.
+- **Impressão pela plataforma (Ctrl+P, antiga):** no computador, o quadro do módulo mantém a altura da tela ao imprimir em A4. Conteúdo que cresce no papel pode ter o fim cortado, em qualquer página.
 - **Limites da entrega 5a:**
   - A busca do celular acha só o que está na árvore enviada. Código num ponto e fora da árvore aparece só em Por ponto.
   - Arquivo editado à mão com código repetido na árvore: o menu conta as entradas e o módulo conta os códigos.

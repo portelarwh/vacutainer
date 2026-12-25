@@ -32,7 +32,7 @@ let s = 4242; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.
       const L = V.filter(v => v.dia >= de && v.dia <= ate), soma = X => [X.reduce((t, e) => t + e.minutos, 0), X.reduce((t, e) => t + e.ocorrencias, 0)], grupo = (X, kf) => { const o = {}; for (const e of X) (o[kf(e)] = o[kf(e)] || []).push(e); return Object.fromEntries(Object.entries(o).map(([q, x]) => [q, soma(x)])); };
       assert.equal(r.n, areas.length + 1); assert.deepEqual(r.tudo, soma(L), 'sem filtro, a linha inteira');
       const raizArea = v => { const t = sobe(v.equipamento).at(-1); return areas.includes(t) ? t : 'fora'; }, pa = grupo(L, raizArea);
-      assert.deepEqual(Object.fromEntries(Object.entries(r.porArea).map(([q, v]) => [q || 'fora', v])), pa, 'Pareto por área ' + k);
+      assert.deepEqual(Object.fromEntries(Object.entries(r.porArea).map(([q, v]) => [q === '(fora)' ? 'fora' : q, v])), pa, 'Pareto por área ' + k);
       const tot = r.rel.linhas.filter(l => l[1] === 'Total' || l[0] === 'Fora de área');
       assert.deepEqual(Object.fromEntries(tot.map(l => [l[0] === 'Fora de área' ? 'fora' : l[0].replace('Nome ', ''), [l[2], l[3]]])), Object.fromEntries(Object.entries(pa).map(([q, v]) => [q, v.map(n0)])), 'o relatório fecha com o total');
       for (const a of areas) { conferidas++; const X = L.filter(v => sobe(v.equipamento).includes(a)); assert.deepEqual(r.A[a].t, soma(X)); assert.deepEqual(r.A[a].cod, grupo(X, v => v.codigo));
@@ -40,6 +40,9 @@ let s = 4242; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.
         if (X.length) assert.deepEqual(r.A[a].rel.linhas.filter(l => l[1] !== 'Total').map(l => l[2]).sort(), Object.values(sub).map(v => n0(v[0])).sort()); }
     }
     console.log('ok 30 cenários de 3 níveis: ' + conferidas + ' áreas (filtro, Pareto e relatório)');
+    // "Fora de área" é uma barra como as outras: clicar mostra as paradas dela e a ação não leva a chave interna
+    r = await f.evaluate(() => { VIEWS.pareto.dim = 'area'; App.sel.par = null; F.area = ''; App.go('pareto'); document.querySelector('#pCh [data-k="(fora)"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); const g = VIEWS.pareto.G.find(g => g.k === '(fora)'), a = acaoPlanner('pareto', 'area', '(fora)', 'Fora de área', g.ev); const x = [document.querySelector('.pux-selbar b')?.innerText, VIEWS.pareto.L.length === g.ev.length && g.ev.length > 0, a.vinculos.length]; App.sel.par = null; VIEWS.pareto.dim = 'codigo'; return x; });
+    assert.deepEqual(r, ['Fora de área', true, 0], 'clicar em Fora de área');
     // tela: filtro, pílula, indicadores que não valem para área, link e equipamento fora da área
     await f.evaluate(() => { Ext.cad = { ...Ext.cad, equipamentos: [{ codigo: 'P0', nome: 'Principal' }, { codigo: 'P0F0', nome: 'Filho', pai: 'P0' }, { codigo: 'P1', nome: 'Outra' }].map(e => ({ tipo: 'equipamento', ativo: true, ...e })) }; Cad.build(); F.eq = 'P1'; App.go('geral'); });
     await f.selectOption('#fAr', 'P0'); assert.equal(await f.evaluate(() => F.eq), '', 'equipamento fora da área sai do filtro');
@@ -51,6 +54,16 @@ let s = 4242; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.
     await f.click('[data-pux-tira="area"]'); assert.equal(await f.evaluate(() => F.area), '');
     r = await f.evaluate(() => { location.hash = encodeURIComponent('janela=area:P0|2026-11-04|2026-11-10|'); rota(); const a = [F.area, F.eq, F.de, F.ate, App.tab]; const h = paretoHash('codigo', ''); F.area = ''; abrirPareto(decodeURIComponent(h.slice(7))); a.push(F.area, F.eq); location.hash = encodeURIComponent('janela=P1|2026-11-04|2026-11-10|'); rota(); a.push(F.area, F.eq); Ext.cad.equipamentos = Ext.cad.equipamentos.map(e => ({ ...e, pai: undefined })); F.area = 'P0'; F.eq = ''; a.push(F.apply(eventosTodos()).length === eventosTodos().filter(e => e.dia >= F.de && e.dia <= F.ate).length); return a; });
     assert.deepEqual(r, ['P0', '', '2026-11-04', '2026-11-10', 'eventos', 'P0', '', '', 'P1', true], 'link com área, link do Pareto e área que deixou de existir');
+    // link com área que não existe: a linha inteira, com aviso que fica na tela e sai pelo botão
+    r = await f.evaluate(() => { location.hash = encodeURIComponent('janela=area:P0|2026-11-04|2026-11-10|'); rota(); return document.querySelector('#main [data-area-falta]')?.innerText || ''; });
+    assert.match(r, /P0/); assert.match(r, /linha inteira/); await f.click('[data-area-falta] button'); assert.equal(await f.locator('[data-area-falta]').count(), 0);
+    // relatório: linha grave legível na tela, nos dois temas, no PDF e no Outlook (AA = 4,5:1)
+    for (const tema of ['light', 'dark']) { const c = await f.evaluate(async t => { document.documentElement.dataset.theme = t; const d = document.createElement('div'); d.innerHTML = Report.html({ titulo: 'x', blocos: [{ tipo: 'tabela', cab: ['a', 'b'], linhas: [['x', 'y']], destaque: ['hl3'] }] }); document.body.append(d);
+        const lum = s => { const [r, g, b] = s.match(/[\d.]+/g).map(Number).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+        const L = [...d.querySelectorAll('td')].map(x => { const s = getComputedStyle(x), a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); d.remove(); return L; }, tema);
+      assert.ok(c.every(x => x >= 4.5), 'contraste da linha grave, tema ' + tema + ': ' + c.map(x => x.toFixed(1))); }
+    const mail = await f.evaluate(async () => vacEmail.html(await vacEmail.deDoc({ titulo: 'x', blocos: [{ tipo: 'tabela', titulo: 't', cab: ['a', 'b'], linhas: [['LINHA GRAVE', 'y']], destaque: ['hl3'] }] }, { img: false })));
+    assert.ok(!/background:#(c22a2a|bf3b3a)[^"]*"[^>]*>LINHA GRAVE/i.test(mail), 'Outlook sem fundo vermelho cheio');
     assert.deepEqual(erros, []); console.log('paradas-area: ok');
   } catch (e) { console.error('FALHA paradas-area:', e.message); process.exitCode = 1; }
   finally { if (browser) await browser.close(); srv.close(); }

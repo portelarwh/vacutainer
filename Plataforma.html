@@ -41058,6 +41058,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rep .rk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.rep .rk div{border:1px solid #d3dae2;border-radius:6px;padding:8px 10px}
 .rep .rk b{display:block;font-family:var(--f-display);font-size:22px}.rep .rk b.bad{color:#c22a2a}.rep .rk b.good{color:#1d8048}.rep .rk span{font-family:var(--f-display);text-transform:uppercase;font-size:12px;color:#5b6979;letter-spacing:.05em}
 .rep table{width:100%;border-collapse:collapse}.rep table th{background:#f6f8fa;color:#5b6979;position:static;text-align:left;padding:4px 6px;font-size:11px;text-transform:uppercase}.rep table td,.rep table th{color:#15222f;border-bottom:1px solid #d3dae2;padding:4px 6px}
+.rep table tr.hl3 td{background:#FDEDED;color:#15222f}.rep table tr.hl3 td:first-child{color:#B32A2A;font-weight:700;box-shadow:inset 3px 0 0 #C94645}/* linha grave: fundo claro, como no PDF e na impressão */
+.aviso-area{border:1px dashed var(--warn);border-radius:8px;padding:var(--sp-8,8px) var(--sp-12,12px);margin:var(--sp-8,8px) 0}
 .rep .cm{border-left:4px solid #1d4b73;background:#e3ecf5;padding:8px 12px;margin:10px 0;white-space:pre-wrap}.rep svg{max-width:100%;height:auto}.rep svg text{fill:#15222f}
 .repbar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 @media print{body:has(.mod-bg .rep)>*:not(.mod-bg){display:none!important}body:has(.mod-bg .rep) .mod-bg{position:static;background:none;padding:0}body:has(.mod-bg .rep) .mod{border:0;box-shadow:none;width:100%}body:has(.mod-bg .rep) .mod .mh,.repbar,label:has(#repCm){display:none!important}}
@@ -42185,7 +42187,9 @@ function parMeses(perda,meses){const T=meses.map(m=>({m,v:perda.filter(e=>e.dia.
  if(T.length<2)return'';return`<div class="pux-meses"><button type="button" class="vk-dc" data-vk-f="mes|${pior.m}"><span class="l">Mês com mais parada</span><span class="v">${fmtMin(pior.v)}</span><span class="s">${esc(brM(pior.m))} · filtrar o mês</span></button><button type="button" class="vk-dc" data-vk-f="mes|${melhor.m}"><span class="l">Mês com menos parada</span><span class="v">${fmtMin(melhor.v)}</span><span class="s">${esc(brM(melhor.m))} · filtrar o mês</span></button></div>`}
 /* filtros ativos em pílulas (Equipamento, Turno, Classe, Grupo de código), com X para tirar; o período fica nos campos De/Até */
 function ativosHTML(){const A=[];if(areaSel())A.push(['area','Área',(areaEq().lista.find(a=>a.codigo===areaSel())||{}).rotulo]);if(F.eq)A.push(['eq','Equipamento',Cad.eqNome(F.eq)]);if(F.turno)A.push(['turno','Turno',F.turno]);if(F.cls)A.push(['cls','Classe',(CLASSE[F.cls]||[F.cls])[0]]);if(F.grupo)A.push(['grupo','Grupo',F.grupo+'xx '+(GRUPOS[F.grupo]||'')]);
- return`<div class="pux-ativos" aria-live="polite">${A.length?`<span class="pux-at-l">Filtros ativos:</span>${A.map(([k,l,v])=>`<span class="pux-chip">${esc(l)}: <b>${esc(v)}</b><button type="button" data-pux-tira="${k}" aria-label="Tirar o filtro ${esc(l)}" title="Tirar o filtro">×</button></span>`).join('')}<button type="button" class="b sm" data-pux-tira="*">Limpar filtros</button>`:'<span class="pux-at-l muted">Sem filtro de equipamento, turno ou classe: a linha inteira no período.</span>'}</div>`}
+ /* EQ-ARV-06: área pedida (link antigo ou árvore que mudou) que não existe no cadastro: a linha inteira, dito na tela */
+ const falta=F.area&amp;&amp;!areaSel()?`<p class="aviso-area" data-area-falta role="status">A área <b>${esc(F.area)}</b> não existe mais no cadastro. Mostrando ${F.eq?'sem o filtro de área':'a linha inteira'}. <button type="button" class="b sm" data-pux-tira="area">Entendi</button></p>`:'';
+ return falta+`<div class="pux-ativos" aria-live="polite">${A.length?`<span class="pux-at-l">Filtros ativos:</span>${A.map(([k,l,v])=>`<span class="pux-chip">${esc(l)}: <b>${esc(v)}</b><button type="button" data-pux-tira="${k}" aria-label="Tirar o filtro ${esc(l)}" title="Tirar o filtro">×</button></span>`).join('')}<button type="button" class="b sm" data-pux-tira="*">Limpar filtros</button>`:'<span class="pux-at-l muted">Sem filtro de equipamento, turno ou classe: a linha inteira no período.</span>'}</div>`}
 function wireAtivos(){$$('#main [data-pux-tira]').forEach(b=>b.onclick=()=>{const k=b.dataset.puxTira;if(k==='*'){F.eq='';F.area='';F.turno='';F.cls='';F.grupo=''}else F[k]='';App.render()})}
 /* 1.0.32 · Visão geral no padrão comum (vacLayout do kit): só apresentação dos números já calculados na tela */
 function parSit(L,perda,min,P,SE){const oc=perda.reduce((s,e)=>s+(e.ocorrencias||1),0),pc=P.min>0?min/P.min:null;
@@ -42251,7 +42255,7 @@ VIEWS.pareto={dim:'codigo',med:'min',html(){const all=F.apply(eventosTodos()).fi
  const K={codigo:['Código',e=>codigoEf(e),k=>codLabel(k)+' '+(Cad.code(k)?.nome||''),k=>GRUPO_COR(Cad.code(k)?.grupo)],grupo:['Grupo',e=>String(Cad.code(codigoEf(e))?.grupo??'?'),k=>k+'xx '+(GRUPOS[k]||'?'),k=>GRUPO_COR(k)],
   equip:['Equipamento',e=>e.equipamento,k=>Cad.eqNome(k)],classe:['Classe',e=>classe(e),k=>CLASSE[k][0],k=>CLASSE[k][1]],comp:['Componente',e=>D.tecnico[e.id]?.componente||e.peca||null,k=>k],modo:['Modo de falha',e=>D.tecnico[e.id]?.modo||null,k=>k],
   turno:['Turno',e=>e.turno,k=>k],eqcod:['Equipamento × código',e=>e.equipamento+'|'+codigoEf(e),k=>{const[a,b]=k.split('|');return Cad.eqNome(a)+' · '+codLabel(b)}],desc:['Palavras da descrição',e=>[...new Set(norm(e.descricao).split(/[^a-z0-9]+/).filter(w=>w.length>4&amp;&amp;!STOP.has(w)))],k=>k]};
- const AR=areaEq(),aS=areaSel();if(AR.lista.length)K.area=['Área',e=>areaDe(e.equipamento),k=>k?AR.nome(k):'Fora de área'];if(aS)K.subs=['Subsistema',e=>AR.sub(aS,e.equipamento),k=>AR.nomeSub(aS,k)];if(!K[this.dim])this.dim='codigo';
+ const AR=areaEq(),aS=areaSel();if(AR.lista.length)K.area=['Área',e=>areaDe(e.equipamento)||FORA,k=>k===FORA?'Fora de área':AR.nome(k)];if(aS)K.subs=['Subsistema',e=>AR.sub(aS,e.equipamento),k=>AR.nomeSub(aS,k)];if(!K[this.dim])this.dim='codigo';
  const[nm,kf,lf,cf]=K[this.dim];const G=agg(all,kf).sort((a,b)=>this.med==='min'?b.min-a.min:b.n-a.n);this.G=G;const sel=App.sel.par;const L=sel?(G.find(g=>g.k===sel)?.ev||[]):[];this.L=L;
  /* 1.1.0 · só apresentação: seletores agrupados (quebram linha no celular), legenda barra × % acumulado, referência de 80 % opcional
     (marca onde o acumulado passa de 80 %; não é meta), seleção ativa numa faixa própria. Agregação, ordenação e % acumulado como antes. */
@@ -42266,7 +42270,7 @@ VIEWS.pareto={dim:'codigo',med:'min',html(){const all=F.apply(eventosTodos()).fi
  wire(){$$('#pDim button').forEach(b=>b.onclick=()=>{this.dim=b.dataset.d;App.sel.par=null;App.render()});$$('#pMed button').forEach(b=>b.onclick=()=>{this.med=b.dataset.m;App.render()});
   const r=$('#pRef80');if(r)r.onclick=()=>{try{localStorage.setItem('vac.paradas.p80',p80()?'0':'1')}catch(e){}App.render()};wireAtivos();
   bindChart($('#pCh'),k=>{App.sel.par=App.sel.par===k?null:k;App.render()});const c=$('#pClr');if(c)c.onclick=()=>{App.sel.par=null;App.render()};bindRows('#pTab',this.L,e=>abrirEvento(e.id));
-  const a=$('#pAcao');if(a)a.onclick=()=>{const k=App.sel.par;const pre={titulo:'Pareto: '+k};if(this.dim==='equip')pre.equipamento=k;if(this.dim==='codigo')pre.codigo=k;if(this.dim==='eqcod'){const[x,y]=k.split('|');pre.equipamento=x;pre.codigo=y}abrirAcao(null,pre)}}};
+  const a=$('#pAcao');if(a)a.onclick=()=>{const k=App.sel.par;const pre={titulo:'Pareto: '+(k===FORA?'Fora de área':k)};if(this.dim==='equip')pre.equipamento=k;if(this.dim==='codigo')pre.codigo=k;if(this.dim==='eqcod'){const[x,y]=k.split('|');pre.equipamento=x;pre.codigo=y}abrirAcao(null,pre)}}};
 /* referência de 80 % no Pareto: escolha deste computador (desligada por padrão) */
 function p80(){try{return localStorage.getItem('vac.paradas.p80')==='1'}catch(e){return false}}
 const STOP=new Set(['tullip','parada','linha','maquina','troca','falha','sendo','estava','apos','durante','quando','porque','packout','realizado','realizar','necessario','problema']);
@@ -42636,7 +42640,7 @@ function relParadas(){const all=eventosTodos(),L=F.apply(all).filter(e=>!NAO_PER
   }),destaque:Rc.map(r=>r.n30>=6?'hl3':r.meses>=3?'hl2':'')}]}}
 /* E8 · ação no Planner (Iniciativas) com a fotografia do que motivou e o link para reconsultar; o Paradas não grava lá */
 function acaoPlanner(onde,dim,k,rot,L,x={}){const min=L.reduce((s,e)=>s+(+e.minutos||0),0),n=L.reduce((s,e)=>s+(e.ocorrencias||1),0),dias=L.map(e=>e.dia).sort();
- let eq=x.eq,cod=x.cod;if(onde==='pareto'){if(dim==='equip'||((dim==='area'||dim==='subs')&amp;&amp;k))eq=k;if(dim==='codigo')cod=k;if(dim==='eqcod'){[eq,cod]=String(k).split('|')}}
+ let eq=x.eq,cod=x.cod;if(onde==='pareto'){if(dim==='equip'||((dim==='area'||dim==='subs')&amp;&amp;k!==FORA))eq=k;if(dim==='codigo')cod=k;if(dim==='eqcod'){[eq,cod]=String(k).split('|')}}
  const per=dias.length?(dias[0]===dias[dias.length-1]?br(dias[0]):br(dias[0])+'–'+br(dias[dias.length-1])):'';
  const vs=[];if(eq)vs.push({tipo:'equipamento',cod:String(eq)});if(cod)vs.push({tipo:'codigo',cod:String(cod)});if(x.ordem)vs.push({tipo:'ordem',cod:String(x.ordem)});if(onde==='evento')vs.push({tipo:'evento',cod:String(k)});
  const rotulo={pareto:'Pareto',recor:'Recorrência',evento:'Parada'}[onde];
@@ -42646,7 +42650,7 @@ function acaoPlanner(onde,dim,k,rot,L,x={}){const min=L.reduce((s,e)=>s+(+e.minu
    #pareto=de|ate|eq|turno|cls|grupo|dim|k (k por último: o "equipamento × código" tem | dentro) */
 const PARETO_DIMS=['codigo','grupo','equip','classe','comp','modo','turno','eqcod','desc','area','subs'];
 /* EQ-ARV-06 · área principal do equipamento ('' = fora de área); nos links, a área vai no lugar do equipamento como area:CODIGO */
-const areaDe=c=>{const A=areaEq(),r=A.raiz(c);return A.ehArea(r)?r:''},eqDoLink=v=>{const a=/^area:(.+)$/.exec(v||'');F.area=a?a[1]:'';F.eq=a?'':v||''};
+const FORA='(fora)',areaDe=c=>{const A=areaEq(),r=A.raiz(c);return A.ehArea(r)?r:''},eqDoLink=v=>{const a=/^area:(.+)$/.exec(v||'');F.area=a?a[1]:'';F.eq=a?'':v||''};
 function paretoHash(dim,k){return'pareto='+encodeURIComponent([F.de||'',F.ate||'',F.eq||(areaSel()?'area:'+areaSel():''),F.turno||'',F.cls||'',F.grupo||'',dim||'',k??''].join('|'))}
 function abrirPareto(v){const p=String(v||'').split('|'),dt=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:null;
  F.de=dt(p[0]);F.ate=dt(p[1]);eqDoLink(p[2]);F.turno=p[3]||'';F.cls=p[4]||'';F.grupo=p[5]||'';if(PARETO_DIMS.includes(p[6]))VIEWS.pareto.dim=p[6];const k=p.slice(7).join('|');App.sel.par=k||null;App.go('pareto');
@@ -42792,7 +42796,7 @@ table.t tr.on td{background:var(--accent-soft)}
 .sq-d{margin-top:var(--sp-16,16px)}.sq-d summary{cursor:pointer;font-weight:700}.sq-d dt{font-weight:700;margin-top:8px}.sq-d dd{margin:2px 0 0;color:var(--muted)}
 .sq-lg{display:flex;flex-wrap:wrap;gap:6px var(--sp-16,16px);align-items:center;font-size:12.5px;margin:var(--sp-8,8px) 0}.sq-lg .sq-m{display:inline-flex;width:28px;vertical-align:middle;margin-right:4px}.sq-lg .sq-fm{flex-basis:100%;color:var(--muted)}.sq-lg .sq-fm b{color:var(--ink)}
 .sq-fb{align-items:center;margin-bottom:var(--sp-8,8px)}.sq-fq{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.sq-fq button{border:0;background:var(--surface);color:var(--muted);padding:7px 14px;font:600 13px var(--f-body);cursor:pointer;border-right:1px solid var(--line)}.sq-fq button:last-child{border-right:0}.sq-fq button b{color:var(--ink);margin-left:2px}.sq-fq button.on{background:var(--brand,#1A62E8);color:#fff}.sq-fq button.on b{color:#fff}
-/* EQ-ARV-06 · peça de área aberta nos subsistemas */.sq-af{grid-column:1/-1;padding:var(--sp-12,12px);background:var(--surface-2);border:1px solid var(--line);border-left:4px solid var(--brand,#1A62E8);border-radius:10px;min-width:0}.sq-af>.sq-gt{margin-top:0}.sq-ab{align-self:flex-start;margin-top:auto}.lista label:has(#fArea){display:block;margin-bottom:var(--sp-8,8px)}.lista #fArea{display:block;width:100%;min-width:0;max-width:100%}.tw .lk{text-align:left}@media(max-width:1100px){[data-area-sub] .pb,[data-area-mot] .pb,[data-area-sub] th:last-child,[data-area-mot] th:last-child{display:none}}@media print{.sq-ab{display:none!important}}
+/* EQ-ARV-06 · peça de área aberta nos subsistemas */.sq-af{grid-column:1/-1;padding:var(--sp-12,12px);background:var(--surface-2);border:1px solid var(--line);border-left:4px solid var(--brand,#1A62E8);border-radius:10px;min-width:0}.sq-af>.sq-gt{margin-top:0}.sq-ab{align-self:flex-start;margin-top:auto}.sq-ch .sq-nm{display:inline-block;max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}.lista label:has(#fArea){display:block;margin-bottom:var(--sp-8,8px)}.lista #fArea{display:block;width:100%;min-width:0;max-width:100%}.tw .lk{text-align:left}@media(max-width:1100px){[data-area-sub] .pb,[data-area-mot] .pb,[data-area-sub] th:last-child,[data-area-mot] th:last-child{display:none}}@media print{.sq-ab{display:none!important}.ficha .tw:has(tr[data-os]){overflow:visible}.ficha table:has(tr[data-os]) :is(th,td){font-size:9.5px;padding:4px 3px;white-space:normal;overflow-wrap:anywhere;letter-spacing:0}.ficha table:has(tr[data-os]) :is(.pill,.lk,.small){font-size:9px;padding-inline:3px}}
 .sq-gt{margin:var(--sp-12,12px) 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tblw{overflow-x:auto}.pl-t .sq-rn{font-size:15px}.eqi{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}.eqi:focus-visible,.lk:focus-visible,.os-ch:focus-visible{outline:2px solid var(--brand,#1A62E8);outline-offset:2px}.lk{border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:24px}.pb{min-width:120px}.fs-vz{margin-top:var(--sp-8,8px)}
 .os-k{display:flex;gap:var(--sp-8,8px);flex-wrap:wrap;margin-bottom:var(--sp-8,8px)}.os-ch{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:10px;padding:8px 14px;font:600 13px var(--f-body);cursor:pointer}.os-ch b{font:800 20px var(--f-body);color:var(--ink)}.os-ch:hover{border-color:var(--muted)}.os-ch.on{border-color:var(--brand,#1A62E8);box-shadow:inset 0 0 0 1px var(--brand,#1A62E8)}.os-ch.crit b{color:var(--crit)}
@@ -43355,7 +43359,7 @@ function tileSaude(x,est,ar,em){const e=x.e,c=x.c,pc=x.nv==='crit'?'crit':x.nv==
 function tileArea(x,est,L,abrir){const cod=x.e.codigo,r=areaRes(cod),p=r.par,F=areaFilhos(cod),ab=App.areaAb.has(cod)||areaSel()===cod,at=(n)=>n?` (${n} atrasada${n>1?'s':''})`:'',
   ruim=L.filter(y=>y.nv!=='ok'&amp;&amp;y.e.codigo!==cod&amp;&amp;r.S.has(y.e.codigo));
  const linhas=`<ul class="sq-r"><li data-area-par>${!p?'<span class="muted" title="O resumo do Paradas não foi lido">Paradas da área: sem dado</span>':p.n?`<a href="${esc(hrefParadas('area:'+cod,...spJanela()))}" title="Abre o Paradas nesta área e neste período">Paradas da área ${p.n} · ${minA(p.min)} (${MM})</a>`:'<span class="muted">Sem paradas na área</span>'}</li><li data-area-os class="${r.osAtr?'atr':''}"><a href="#" data-eqos="area:${esc(cod)}">OS da área ${r.os.length}${at(r.osAtr)}</a></li><li data-area-ac class="${r.acAtr?'atr':''}"><button type="button" class="lk" data-eqarea="${esc(cod)}">Ações da área ${nAc(r.ac&amp;&amp;r.ac.length)}${at(r.acAtr)}</button></li></ul>`;
- const abre=(ruim.length?`<div class="sq-ch">${ruim.map(y=>`<button type="button" class="pill ${y.nv==='crit'?'crit':'warn'}" data-eqgav="${esc(y.e.codigo)}" title="${esc(y.e.nome+': '+y.m.join('; '))}">${esc(y.e.codigo)} · ${y.rot}</button>`).join('')}</div>`:'')+(abrir&amp;&amp;F.length?`<button type="button" class="b sm sq-ab" data-areaab="${esc(cod)}" aria-expanded="${ab}">${ab?'▾ Fechar':'▸ Abrir'} ${nSubs(F.length)}</button>`:'');
+ const abre=(ruim.length?`<div class="sq-ch">${ruim.map(y=>`<button type="button" class="pill ${y.nv==='crit'?'crit':'warn'}" data-eqgav="${esc(y.e.codigo)}" title="${esc(y.e.nome+': '+y.m.join('; '))}"><span class="sq-nm">${esc(y.e.nome||y.e.codigo)}</span> ${y.e.nome?`<span class="code">${esc(y.e.codigo)}</span> `:''}· ${y.rot}</button>`).join('')}</div>`:'')+(abrir&amp;&amp;F.length?`<button type="button" class="b sm sq-ab" data-areaab="${esc(cod)}" aria-expanded="${ab}">${ab?'▾ Fechar':'▸ Abrir'} ${nSubs(F.length)}</button>`:'');
  return tileSaude(x,est,{linhas,abre},abrir?'':emArea(cod))+(abrir&amp;&amp;ab&amp;&amp;F.length?`<div class="sq-af" data-de="${esc(cod)}" role="group" aria-label="Subsistemas de ${esc(x.e.nome||cod)}"><h3 class="sq-gt">Subsistemas de ${esc(x.e.nome||cod)} <small class="muted">${F.length}</small></h3><div class="sq-g">${F.map(c=>L.find(y=>y.e.codigo===c)).filter(Boolean).map(y=>peca(y,est,L,abrir)).join('')}</div></div>`:'')}
 const emArea=c=>areaEq().principal(c)?'':areaEq().nome(areaEq().raiz(c));
 const peca=(x,est,L,abrir)=>areaEq().ehArea(x.e.codigo)?tileArea(x,est,L,abrir):tileSaude(x,est,null,abrir?'':emArea(x.e.codigo));
@@ -43519,7 +43523,8 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
  ${CORPO}
  </div></div>`}
 /* seção Área da ficha do pai: Pareto por subsistema e por motivo, os subsistemas (ITP só como informação), OS e ações da área */
-const motNome=c=>{const p=(((typeof vacCad==='function'&amp;&amp;vacCad())||{}).paradas||[]).find(p=>String(p.codigo)===String(c));return p&amp;&amp;p.nome||''};
+/* nome do motivo como no Paradas: o cadastro vence; sem ele, o catálogo que o Paradas publica */
+const motNome=c=>{for(const L of[((typeof vacCad==='function'&amp;&amp;vacCad())||{}).paradas,((Ext.par||{}).cadastros||{}).paradas]){const p=(L||[]).find(p=>String(p.codigo)===String(c));if(p&amp;&amp;p.nome)return p.nome}return''};
 function secaoArea(e,r,est,[de,ate],h){const A=areaEq(),p=r.par,per=br(de)+(de!==ate?' a '+br(ate):''),F=areaFilhos(e.codigo),nI=A.filhos(e.codigo).length-F.length;
  const par=(tit,cab,L,nome,at)=>{let ac=0;const t=p.min||0;return`<div class="card" ${at}><div class="row"><h3 class="ttl2">${tit}</h3><span class="small muted">${esc(per)} · ${MM}</span></div><div class="tw"><table class="t"><tr><th>${cab}</th><th class="n">Ocorrências</th><th class="n">Minutos-máquina</th><th class="n">% · acumulado</th><th><span class="sr-only">Barra</span></th></tr>${L.map(x=>{ac+=x.min||0;return`<tr data-k="${esc(x.cod)}" data-min="${x.min??''}"><td>${nome(x.cod)}</td><td class="n">${nf(x.n)}</td><td class="n">${x.min==null?'—':nf(x.min)}</td><td class="n">${t?nf((x.min||0)/t*100)+' % · '+nf(ac/t*100)+' %':'—'}</td><td class="pb" aria-hidden="true"><span class="gv-b"><i class="eD" style="width:${x.min?Math.max(x.min/(L[0].min||1)*100,2):0}%"></i></span></td></tr>`}).join('')}</table></div></div>`};
  const bt=c=>`<button type="button" class="lk" data-eq="${esc(c)}">${esc(A.nome(c))}</button> <span class="code">${esc(c)}</span>`;
@@ -43531,7 +43536,8 @@ function secaoArea(e,r,est,[de,ate],h){const A=areaEq(),p=r.par,per=br(de)+(de!=
 const sysHrefDe=(id,h)=>{const s=systems().find(x=>x.id===id);return s?sysHref(s,h):'#'};
 function tagTabela(T){return T.length?`<div class="tw"><table class="t"><tr><th>TAG</th><th>Propósito</th><th>Nome no MES</th><th>Tipo</th><th>Unidade</th><th>Vigência</th><th></th></tr>${T.map(t=>{const v=vigDe(t);return`<tr><td class="code">${esc(t.codigo)}</td><td>${esc(t.proposito||'')}</td><td class="code">${v&amp;&amp;v.nomeMes?esc(v.nomeMes):'<span class="muted">a definir</span>'}</td><td>${esc(v?((TAG_TIPO.find(x=>x[0]===v.tipo)||[0,v.tipo||''])[1]):'')}</td><td>${esc(v&amp;&amp;v.unidade||'—')}</td><td>${v?'desde '+br(v.de):'<span class="muted">sem vigência hoje</span>'}${(t.vigencias||[]).length>1?` <span class="small muted">(${t.vigencias.length} vigências)</span>`:''}</td><td><button class="b sm" data-tagv="${esc(t.codigo)}">Nova vigência</button> <button class="b sm" data-tagh="${esc(t.codigo)}">Histórico</button></td></tr>`}).join('')}</table></div>`:'<p class="small muted">Nenhuma TAG. Cadastre o propósito, o nome no MES, o tipo e a unidade (vigência a partir de uma data), para preparar a leitura do MES.</p>'}
 function padTabela(P){return`<div class="tw"><table class="t"><tr><th>Tipo</th><th>Ponto</th><th>Periodicidade</th><th>Faixa / critério</th><th>Quem executa</th></tr>${P.map(p=>`<tr><td>${esc((PAD_TIPO.find(x=>x[0]===p.tipo)||[0,p.tipo])[1])}</td><td>${esc(p.ponto||'')}</td><td>${esc(p.periodicidade||'')}</td><td>${esc(p.faixa||'')}</td><td>${esc(p.habilitacao||'')}</td></tr>`).join('')}</table></div>`}
-function viewOS(){const D=Store.data,q=norm(App.f.q2||'');let L=D.os.slice();
+function viewOS(){if(String(App.f.eq||'').startsWith('area:')&amp;&amp;!areaEq().ehArea(App.f.eq.slice(5)))App.f.eq='';   /* a área deixou de existir: a lista segue o seletor (todos) */
+ const D=Store.data,q=norm(App.f.q2||'');let L=D.os.slice();
  /* 3.6.0 · faixa de prazos: abertas, atrasadas, vencem em 7 dias e sem data (respeita o filtro de equipamento); cada uma filtra a lista */
  const h=hoje(),h7=addDias(h,7),ab0=D.os.filter(o=>eqCabe(App.f.eq,o.equipamento)&amp;&amp;osAberta(o)),venc=o=>o.programadaPara&amp;&amp;o.programadaPara>=h&amp;&amp;o.programadaPara<=h7,
   PZ={atr:o=>osAtrasadaEm(o,h),sete:venc,sem:o=>!o.programadaPara},C={'':ab0.length,atr:ab0.filter(PZ.atr).length,sete:ab0.filter(venc).length,sem:ab0.filter(PZ.sem).length};if(App.f.st==='abertas')L=L.filter(osAberta);else if(App.f.st)L=L.filter(o=>o.status===App.f.st);if(App.f.eq)L=L.filter(o=>eqCabe(App.f.eq,o.equipamento));if(App.f.pz&amp;&amp;PZ[App.f.pz])L=L.filter(o=>osAberta(o)&amp;&amp;PZ[App.f.pz](o));
@@ -46659,7 +46665,10 @@ function estadosNum(){const ex=Ext.oee&amp;&amp;Ext.oee.estadosEquipamento;if(!e
  /* EQ-ARV-06 (25/12/2026) · gargalo, limitante e espera comparam só os equipamentos sem pai; os valores dos pontos nas camadas não mudam com a árvore */
  const A=vacArea.de(((typeof vacCad==='function'&amp;&amp;vacCad())||{}).equipamentos);
  for(const[c,o]of Object.entries(porEq)){Object.assign(o,kEst(o));const k=m[c];if(!k){fora.add(c);continue}const r=R[k]||(R[k]=z());r.P+=o.P;r.D+=o.D;r.B+=o.B;r.O+=o.O;r.L+=o.L;r.eqs.push(c)}
- for(const r of Object.values(R)){Object.assign(r,kEst(r));r.principal=r.eqs.some(A.principal);r.espera=r.principal&amp;&amp;r.itp!=null&amp;&amp;r.itp>=ITP_META&amp;&amp;r.util!=null&amp;&amp;r.util<UTIL_ESPERA}
+ for(const r of Object.values(R)){Object.assign(r,kEst(r));
+  /* respostas do ponto (espera e mais tempo produzindo): só o tempo dos principais dele, como no Equipamentos; ponto só com subsistemas não responde */
+  const p=r.eqs.filter(A.principal);r.pr=!p.length?null:p.length===r.eqs.length?r:(q=>Object.assign(q,kEst(q)))(p.reduce((t,c)=>{for(const x of['P','D','B','O'])t[x]+=porEq[c][x];return t},{P:0,D:0,B:0,O:0}));
+  r.espera=!!r.pr&amp;&amp;r.pr.itp!=null&amp;&amp;r.pr.itp>=ITP_META&amp;&amp;r.pr.util!=null&amp;&amp;r.pr.util<UTIL_ESPERA}
  /* gargalo: menor ITP entre os equipamentos com tempo ativo suficiente; limitante: o que mais segurou as outras máquinas (soma em minutos-máquina) */
  const L=Object.entries(porEq).filter(([c,o])=>m[c]&amp;&amp;A.principal(c));
  const g=L.filter(([c,o])=>o.ativo>=ATIVO_MIN&amp;&amp;o.itp!=null).sort((a,b)=>(a[1].itp-b[1].itp)||(b[1].D-a[1].D))[0],l=L.filter(([c,o])=>o.L>0).sort((a,b)=>b[1].L-a[1].L)[0];
@@ -49383,7 +49392,7 @@ const hrefSis=(id,hash)=>{const x=(typeof systems==='function'?systems():[]).fin
 function leituraEst(EN,id,e){const t=[];
  if(EN.gp===id)t.push(['g',`<b>Gargalo do período.</b> Menor ITP entre os equipamentos com tempo ativo suficiente (${esc(EN.ge)}): mesmo sem contar bloqueada e ociosa, foi o que menos produziu.`]);
  if(EN.lp===id)t.push(['l',`<b>Mais limitante.</b> Nas paradas de ${esc(EN.le)}, as outras máquinas somaram ${durM(EN.porEq[EN.le].L)} bloqueadas ou ociosas.`]);
- if(e.espera)t.push(['e',`<b>Perdendo tempo por espera.</b> ITP dentro da meta, mas ${pctF((e.B+e.O)/e.tot)} do tempo bloqueada ou ociosa: a perda vem de outro ponto da linha.`]);
+ if(e.espera)t.push(['e',`<b>Perdendo tempo por espera.</b> ITP dentro da meta, mas ${pctF((e.pr.B+e.pr.O)/e.pr.tot)} do tempo bloqueada ou ociosa: a perda vem de outro ponto da linha.`]);
  if(e.itp!=null&amp;&amp;e.itp<ITP_META&amp;&amp;EN.gp!==id)t.push(['w',`<b>Perda própria.</b> ITP ${pctF(e.itp)} abaixo da meta de ${Math.round(ITP_META*100)}%.`]);
  if(!t.length)t.push(['ok','Sem destaque no período: ITP na meta e pouco tempo de espera.']);return t}
 function cartaoEst(EN){const p=App.cart&amp;&amp;P(App.cart);if(!p)return'';const e=EN.R[p.id];if(!e||e.tot<=0)return'';
@@ -49396,7 +49405,7 @@ function cartaoEst(EN){const p=App.cart&amp;&amp;P(App.cart);if(!p)return'';cons
   <ul class="l3-lt">${leituraEst(EN,p.id,e).map(x=>`<li class="${x[0]}">${x[1]}</li>`).join('')}</ul>
   <footer>${eq1?`<a class="b pri" href="${esc(hrefSis('paradas','equipamento='+encodeURIComponent(eq1)))}">${ic('paradas','sm')} Abrir no Paradas</a>`:''}<a class="b" href="#ficha" data-fficha="1">Ficha do ponto</a></footer></aside>`}
 function faixaEst(){const EN=estadosNum();if(!EN)return`<p class="l3-av">${ic('info','sm')} ${Ext.oee?'A Produção ainda não publicou o tempo por estado dos equipamentos. Abra a Produção e grave para gerar o resumo.':'Produção não lido: sem tempo por estado.'}</p>`;
- const nome=c=>c?`${esc(eqNome(c))} <span class="code">${esc(c)}</span>`:'—',top=Object.entries(EN.R).filter(([k,r])=>r.principal).sort((a,b)=>(b[1].util||0)-(a[1].util||0))[0],esp=Object.entries(EN.R).filter(([k,r])=>r.espera);
+ const nome=c=>c?`${esc(eqNome(c))} <span class="code">${esc(c)}</span>`:'—',top=Object.entries(EN.R).filter(([k,r])=>r.pr).map(([k,r])=>[k,r.pr]).sort((a,b)=>(b[1].util||0)-(a[1].util||0))[0],esp=Object.entries(EN.R).filter(([k,r])=>r.espera);
  return`${vacLayout.sec('02a','Respostas do período','Gargalo, mais limitante, espera e maior tempo produzindo: tempo por estado de cada equipamento')}
  <div class="l3-top"><div class="l3-k ${EN.ge?'crit':'none'}"><span class="l">Gargalo do período</span><span class="v">${nome(EN.ge)}</span><span class="s">${EN.ge?'ITP '+pctF(EN.porEq[EN.ge].itp)+' · menos produziu mesmo sem contar bloqueada e ociosa':'nenhum equipamento com tempo ativo suficiente'}</span></div>
   <div class="l3-k ${EN.le?'warn':'none'}"><span class="l">Mais limitante</span><span class="v">${nome(EN.le)}</span><span class="s">${EN.le?'suas paradas seguraram as outras por '+durM(EN.porEq[EN.le].L)+' (soma)':'nenhuma parada travou outra máquina'}</span></div>
@@ -76175,15 +76184,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.15",
-      "sha256": "31cf7f15aec79c7b05960eb493637437a71475553e52811af4ee9cbb3d5d9248",
-      "bytes": 1134170
+      "sha256": "b9476c8ab50cb02792137eba6e8fd25d2b879d3a63183f52004fa00bb4f18523",
+      "bytes": 1134989
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.13",
-      "sha256": "863076c5fc84a49e283987d5e74578292d22478b7282d143be9fa01d8d5741a6",
-      "bytes": 1052544
+      "sha256": "1f4e3c1c6eb1562db8911103964c49b63178cf48da9b83be16d4729340ef8b85",
+      "bytes": 1053368
     },
     {
       "id": "inic",
@@ -76196,8 +76205,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "f30be3fd16446d8adbedd81c6528a572a797a2850fe138d373debb910d1ec32f",
-      "bytes": 1864041
+      "sha256": "b38be6eb01809499bb4e9e759a733865af62797d2dc4e1cf352185dcdcf6a9a7",
+      "bytes": 1864406
     },
     {
       "id": "projetos",
@@ -76217,7 +76226,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "20e75303923bb05a2ab294713879566f399b10e2e4903bbe01d57a19585a9bf9",
+  "enginesSha256": "940f21c62095f9e4908cfbf683bb56167804ef94436220b4fd5bb58f371473de",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

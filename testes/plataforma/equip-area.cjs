@@ -33,7 +33,7 @@ function oraculo(C, de = DIA(6), ate = HOJE) {
     for (const e of V) { const k = e.equipamento === a ? a : C.E.find(x => x.pai === a && dentro(x.codigo, e.equipamento)).codigo; S[k] = (S[k] || 0) + e.minutos; M[e.codigo] = (M[e.codigo] || 0) + e.minutos; }
     areas[a] = { min: V.reduce((t, e) => t + e.minutos, 0), n: V.reduce((t, e) => t + e.ocorrencias, 0), S, M, os: C.os.filter(o => o.status === 'aberta' && dentro(a, o.equipamento)).map(o => o.id).sort(), ac: C.ac.filter(x => x.status !== 'concluída' && dentro(a, x.vinculos[0].cod)).length };
   }
-  return { g: g ? g.c : null, l: l ? l.c : null, esp: K.filter(k => k.itp >= .92 && k.itp != null && k.util < .9).map(k => k.c).sort(), R, areas };
+  return { g: g ? g.c : null, l: l ? l.c : null, top: K.filter(k => k.util != null).sort((a, b) => b.util - a.util)[0], esp: K.filter(k => k.itp >= .92 && k.itp != null && k.util < .9).map(k => k.c).sort(), R, areas };
 }
 const poe = (f, C) => f.evaluate(C => { const c = JSON.parse(JSON.stringify(vacCad())); c.equipamentos = C.E; vacDemo.salvar('cad', c);
   Ext.par = { exportsVersion: 1, eventos: C.ev, porEquipamentoMes: [], porComponente: [] }; Ext.parErr = ''; Ext.oee = { ...Ext.oee, estadosEquipamento: { ...Ext.oee.estadosEquipamento, dias: 14, itens: C.est } };
@@ -64,9 +64,11 @@ const semLateral = (p, m) => p.evaluate(() => document.documentElement.scrollWid
     for (let k = 0; k < 30; k++) {
       const C = sorteio(true), O = oraculo(C); await poe(f, C);
       const r = await f.evaluate(() => { const e = estEq(), t = {}; document.querySelectorAll('.sq-t[data-area]').forEach(x => { t[x.dataset.area] = { par: x.querySelector('[data-area-par]').innerText, os: x.querySelector('[data-area-os]').innerText, ac: x.querySelector('[data-area-ac]').innerText, itp: x.querySelector('.sq-n dd.g').innerText }; });
-        return { g: e.ge, l: e.le, esp: Object.keys(e.R).filter(c => e.R[c].espera).sort(), pecas: [...document.querySelectorAll('.sq-t .code:first-child')].map(x => x.textContent).sort(), t, exp: calcExports(Store.data).areas }; });
+        return { top: [...document.querySelectorAll('.sq-resp .sq-c')].find(x => /Mais tempo produzindo/i.test(x.innerText)).innerText, links: [...document.querySelectorAll('.sq-t[data-area] [data-area-par] a')].map(a => decodeURIComponent(decodeURIComponent(a.getAttribute('href')))), g: e.ge, l: e.le, esp: Object.keys(e.R).filter(c => e.R[c].espera).sort(), pecas: [...document.querySelectorAll('.sq-t .code:first-child')].map(x => x.textContent).sort(), t, exp: calcExports(Store.data).areas }; });
       assert.deepEqual([r.g, r.l, r.esp], [O.g, O.l, O.esp], 'respostas só entre os principais, cenário ' + k);
       assert.deepEqual(r.pecas, C.E.filter(e => !e.pai).map(e => e.codigo).sort(), 'o quadro mostra só os principais');
+      if (O.top) { assert.ok(r.top.includes(C.E.find(e => e.codigo === O.top.c).nome), 'mais tempo produzindo só entre os principais, cenário ' + k + ': ' + r.top); }
+      for (const [a, o] of Object.entries(O.areas)) if (!C.E.find(e => e.codigo === a).pai && o.n) assert.ok(r.links.some(h => h.includes('janela=area:' + a + '|')), 'a peça de área abre o Paradas na área ' + a);
       const O14 = oraculo(C, DIA(13));
       assert.deepEqual(r.exp.map(x => x.pai).sort(), Object.keys(O.areas).sort());
       for (const x of r.exp) { const o = O14.areas[x.pai]; assert.deepEqual([x.paradasMin, x.paradasN, Object.fromEntries(x.porSubsistema.map(q => [q.cod, q.min]))], [o.min, o.n, o.S], 'export ' + x.pai); }
@@ -92,6 +94,13 @@ const semLateral = (p, m) => p.evaluate(() => document.documentElement.scrollWid
     assert.equal(await f.locator('.sq-t').count(), 3, 'ciclo e pai ausente: as três peças na tela'); assert.equal(await f.locator('#fArea').count(), 0);
     console.log('ok ausência = sem dado; ciclo e pai ausente não travam');
 
+    // paradas sem minutos: fora da soma, com aviso
+    await poe(f, { ...C, ev: C.ev.concat([{ ...C.ev[0], id: 'SM1', dia: HOJE, equipamento: 'EQ11', classe: 'operacional', minutos: null }, { ...C.ev[0], id: 'SM2', dia: HOJE, equipamento: 'EQ10', classe: 'operacional', minutos: null }]) });
+    r = await f.evaluate(() => { App.eq = 'EQ10'; App.fsub = 'area'; App.tab = 'equip'; render(); return document.querySelector('.ficha').innerText; });
+    assert.match(r, /2 parada\(s\) sem minutos, fora da soma/); assert.ok(r.includes(dur(O.areas.EQ10.min) + ' (minutos-máquina)'), 'a soma não muda');
+    // motivo com o nome do Paradas (catálogo publicado), mesmo fora do cadastro; o cadastro vence
+    r = await f.evaluate(C => { const c = JSON.parse(JSON.stringify(vacCad())); c.paradas = [{ codigo: 'FME', nome: 'Nome do cadastro' }]; vacDemo.salvar('cad', c); Ext.par = { ...Ext.par, cadastros: { paradas: [{ codigo: 'FME', nome: 'x' }, { codigo: 'SNS', nome: 'Sensor fictício' }] } }; return [motNome('FME'), motNome('SNS'), motNome('NADA')]; }, C);
+    assert.deepEqual(r, ['Nome do cadastro', 'Sensor fictício', '']);
     // 4) uso: abrir a área, filtro, alerta do filho, Linha do tempo, Falhas, OS
     await poe(f, C); const cod = 'EQ10', noA = c => { for (let x = C.E.find(e => e.codigo === c); x; x = C.E.find(e => e.codigo === x.pai)) if (x.codigo === cod) return true; return false; }, dentro = C.E.filter(e => noA(e.codigo)).map(e => e.codigo).sort();
     await f.click('[data-areaab="EQ10"]'); assert.equal(await f.locator('[data-areaab="EQ10"]').getAttribute('aria-expanded'), 'true');
@@ -114,6 +123,16 @@ const semLateral = (p, m) => p.evaluate(() => document.documentElement.scrollWid
     await page.emulateMedia({ media: 'print' }); assert.ok(await f.locator('[data-area-sub]').isVisible(), 'a seção Área sai na impressão'); await page.emulateMedia({ media: 'screen' });
     await f.locator('[data-eqos="area:EQ10"]').first().click(); assert.equal(await f.locator('#fEq').inputValue(), 'area:EQ10');
     assert.deepEqual((await f.locator('tr[data-os]').evaluateAll(L => L.map(x => x.dataset.os))).sort(), O.areas[cod].os, 'OS da área');
+    // etiqueta de alerta com nome e código
+    await poe(f, { ...C, os: [{ ...C.os[0], id: 'OS-AT', equipamento: 'EQ11', status: 'aberta', programadaPara: DIA(3) }] }); assert.match(await f.locator('.sq-t[data-area="EQ10"] .sq-ch [data-eqgav="EQ11"]').innerText(), /Sub EQ11.*EQ11/s);
+    // OS de área que deixou de existir: seletor e lista dizem a mesma coisa
+    r = await f.evaluate(() => { const c = JSON.parse(JSON.stringify(vacCad())); c.equipamentos = c.equipamentos.map(e => ({ ...e, pai: undefined })); vacDemo.salvar('cad', c); App.f.eq = 'area:EQ10'; App.f.st = ''; ir('os'); return [document.querySelector('#fEq').value, document.querySelectorAll('tr[data-os]').length, Store.data.os.length]; });
+    assert.equal(r[0], ''); assert.equal(r[1], r[2], 'sem a área, a lista é a de todos');
+    await poe(f, C);
+    // A4 retrato: a tabela de OS da ficha cabe inteira, com Responsável e Nota SAP
+    await page.setViewportSize({ width: 600, height: 1000 }); await page.emulateMedia({ media: 'print' });
+    for (const sub of ['area', 'os']) { r = await f.evaluate(s => { App.eq = 'EQ10'; App.fsub = s; Store.data.os.forEach(o => { o.equipamento = 'EQ10'; o.status = 'programada'; o.tipo = 'anomalia'; o.responsavel = 'Pessoa Fictícia Comprida'; o.notaSAP = '10045678'; o.titulo = 'Trocar o rolamento do acionamento'; }); ir('equip'); const t = document.querySelector('.ficha tr[data-os]').closest('table'), w = t.closest('.tw'); return { sobra: t.offsetWidth - w.clientWidth, n: t.querySelectorAll('th').length, l: innerWidth }; }, sub); assert.ok((sub === 'os' || r.n === 8) && r.sobra <= 1, 'OS em A4 retrato, ' + sub + ': ' + JSON.stringify(r)); }
+    await page.emulateMedia({ media: 'screen' }); await poe(f, C);
     await page.setViewportSize({ width: 800, height: 1280 }); await f.evaluate(() => { App.eq = 'EQ10'; App.fsub = 'area'; ir('equip'); }); await page.waitForTimeout(300); await semLateral(page, 'ficha tablet');
     await f.evaluate(() => { App.areaAb.add('EQ10'); ir('saude'); }); await page.waitForTimeout(300); await semLateral(page, 'quadro tablet');
     assert.deepEqual(erros, [], 'erros de JavaScript: ' + erros.join(' | '));
