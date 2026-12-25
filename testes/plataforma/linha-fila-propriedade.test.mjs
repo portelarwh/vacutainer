@@ -367,3 +367,21 @@ test('duas abas abertas: a alteração mais velha, gravada depois, não volta o 
 test('fila recolhida: semente 20263309, F5 no meio e cópia por cima, nas duas variantes',async()=>{
  for(const revLida of [false,true]){const R=await sequencia(20263309,{revLida});assert.equal(R.err.length,0,relato('semente 20263309'+(revLida?' (rev lida + 1)':''),R))}
 });
+
+/* LINHA-COLOCAR-VOLTA (25/12/2026): dois Colocar do mesmo equipamento, do mesmo navegador. Vale o último; o outro ponto fica no mapa com o que foi feito nele, e o aviso diz quem colocou */
+test('LINHA-COLOCAR-VOLTA: semente 4924, nas duas variantes da cópia por cima',async()=>{
+ for(const revLida of [false,true]){const R=await sequencia(4924,{revLida});assert.equal(R.err.length,0,relato('semente 4924'+(revLida?' (rev lida + 1)':''),R))}
+});
+const coloca=(E,rel,id,q)=>{rel.t+=2000;E.commit({k:'local',it:{id},ponto:{id,x:20,y:20,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:null,registro:null,viaSobre:1,soSemLocal:q});E.commit({k:'vinculo',cod:q,ponto:id,seLivre:true,viaSobre:1})};
+const eqDe=(P,id)=>(P.base().pontos.find(p=>p.id===id)||{equipamentos:null}).equipamentos;
+test('LINHA-COLOCAR-VOLTA: duas abas colocam o mesmo equipamento; vale a última, em qualquer ordem de gravação, e nada feito no outro ponto some',async()=>{
+ for(const ordem of ['AB','BA','fila']){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(41)),B=estacao('Ana',P,rel,prng(42),A);for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();
+  coloca(A,rel,'pt-velho','X01');rel.t+=2000;A.commit({k:'ponto',it:{id:'pt-velho',nome:'Nome dado'}});coloca(B,rel,'pt-novo','X01');
+  if(ordem==='fila'){await A.quieto();for(const f of A.sai)f();A.vivo.v=false;await B.S.colher();await B.salvar()}else for(const E of ordem==='AB'?[A,B]:[B,A])await E.salvar();
+  const v=P.base().pontos.find(p=>p.id==='pt-velho');assert.ok(v,ordem+': o ponto mais velho está na base');assert.deepEqual([v.nome,v.equipamentos,eqDe(P,'pt-novo')],['Nome dado',[],['X01']],ordem);
+  const av=[...A.avisos,...B.avisos].filter(a=>/^X01/.test(a));assert.equal(av.length,1,ordem+': '+av.join(' | '));assert.match(av[0],/fica no Ponto .*colocado por você depois.*continua no mapa sem ele/);assert.doesNotMatch(av[0],/[Oo]utra estação/);}
+});
+test('LINHA-COLOCAR-VOLTA: o Colocar de outra estação continua valendo, e o aviso diz de quem é',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(43)),C=estacao('Bia',P,rel,prng(44));for(const E of[A,C]){await E.abrir();await E.salvar()}await A.S.reload();
+ coloca(C,rel,'pt-bia','X01');coloca(A,rel,'pt-ana','X01');await C.salvar();await A.salvar();assert.deepEqual([eqDe(P,'pt-bia'),eqDe(P,'pt-ana')],[['X01'],null]);assert.ok(A.avisos.some(a=>/X01: Colocar no mapa não gravado\. Outra estação \(Bia\) já tinha colocado/.test(a)),A.avisos.join(' | '));
+});

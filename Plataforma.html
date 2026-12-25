@@ -45910,7 +45910,7 @@ function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
  if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
- if(cod&amp;&amp;op.seLivre&amp;&amp;D.pontos.some(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)))return;
+ if(cod&amp;&amp;op.seLivre){const p=D.pontos.find(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)),m=p&amp;&amp;op.viaSobre&amp;&amp;op._seq?colocouMeu(cod,String(p.id)):null;if(p&amp;&amp;!(m&amp;&amp;seqAntes(m,op)))return}   /* LINHA-COLOCAR-VOLTA: só tira o equipamento de onde uma alteração mais velha deste navegador o pôs */
  if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
  if(alvo===null)return;
  let p=D.pontos.find(x=>x.id===alvo);if(!p){p={id:alvo};D.pontos.push(p)}
@@ -45918,6 +45918,11 @@ function vinculoAplicar(D,op){
  if(cod&amp;&amp;!tem(p,cod))p.equipamentos=[...p.equipamentos,cod];
 }
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
+/* LINHA-COLOCAR-VOLTA (25/12/2026): o equipamento já está num ponto. Se quem o pôs lá foi uma alteração deste navegador, vale a feita por último, e nenhum dos dois Colocar é recusado:
+   o ponto do mais velho entra (ou fica) no mapa sem o equipamento, com o que foi feito nele, e um aviso diz quem colocou (colocouAvisa). De outra estação: vale o que está na base, como antes */
+const COLOCOU=new WeakMap();   /* Colocar da fila → {fica|sai: ponto em que o equipamento está ou estava, m: a alteração que o pôs lá}; só na memória */
+function colocouMeu(cod,ponto){let m=null;for(const o of [...(Store._minhas?Store._minhas.values():[]),...Store.queue])if(o&amp;&amp;o._seq&amp;&amp;(o.k==='local'&amp;&amp;o.soSemLocal!=null&amp;&amp;o.ponto&amp;&amp;String(o.ponto.id)===ponto&amp;&amp;String(o.soSemLocal)===cod||o.k==='vinculo'&amp;&amp;!o.seLivre&amp;&amp;String(o.cod)===cod&amp;&amp;String(o.ponto)===ponto)&amp;&amp;(!m||seqAntes(m,o)))m=o;return m}
+const seqAntes=(a,b)=>a._seq<b._seq;
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  /* Entrega 4 · modo sobre: mover e colocar exigem "configurar" também ao aplicar a fila (sessão que mudou antes de gravar); colocar não cria
@@ -45925,7 +45930,9 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
  /* fila guardada antes da troca de nome (Task 4): a marca do modo sobre era sobre:1 (número) e vale como viaSobre, com as mesmas regras; o op.sobre
     da limpeza é um objeto e só vai em operações 'cil' */
  if(op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}
- if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
+ if(op.viaSobre&amp;&amp;!fmPode('configurar'))return false;
+ if(op.viaSobre&amp;&amp;op.soSemLocal!=null){COLOCOU.delete(op);const c=String(op.soSemLocal),p=(D.pontos||[]).find(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c));
+  if(p){const m=op._seq?colocouMeu(c,String(p.id)):null;if(!m)return false;COLOCOU.set(op,{[seqAntes(m,op)?'sai':'fica']:String(p.id),m})}}
  if(op.cadProp&amp;&amp;!fmPode('configurar'))return false;   /* Entrega 5b · aprovação da proposta de cadastro: só quem configura, também na fila */
  if(pontoNaoNasceu(D,op))return false;   /* A0: renomear, contorno ou vínculo de um ponto que não está na base (o Colocar que o criaria foi recusado) */
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
@@ -46594,13 +46601,17 @@ function velhaValor(D,g,v,al){v=v||{};const L=Object.values(v),n=x=>Math.round(+
 function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNome(base,al)+', '+velhaCampo(al,g),m=`${velhaValor(base,g,meu,al)} (${on.por||'pessoa não identificada'}, ${brh(on.em)})`,d=velhaValor(base,g,dele,al),q=`${quem} (${brh(quando)})`;
  return t==='entra'?`${reg}: ${m} entra no lugar de ${d}, de ${q}, que esta estação ainda não tinha visto. Confira.`:t==='volta'?`${reg}: ${m} entra de novo; ${q} alterou este registro nesse meio-tempo. Confira.`:
   `${reg}: ${m} não foi gravado. Vale ${d}, de ${q}${duv?'. A hora dos computadores não diz com certeza qual é a mais nova: confira':', mais novo pela hora dos computadores'}.`}
-function pontoConfere(recusadas,ops,antes,D){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+/* LINHA-COLOCAR-VOLTA: o ponto que ficou no mapa sem o equipamento, porque o outro Colocar deste navegador foi feito depois */
+function colocouAvisa(ops,D){for(const o of ops){const x=o.k==='local'&amp;&amp;COLOCOU.get(o);if(!x)continue;const c=String(o.soSemLocal),eu=String(o.ponto.id),onde=pontoDoEq(c),velho=x.sai||eu,novo=x.sai?eu:x.fica,p=(D.pontos||[]).find(q=>String(q.id)===velho);if(!p||p.ativo===false||onde!==novo)continue;
+ const nome=q=>q.porId&amp;&amp;q.porId===vacPessoa.eu().id?'você':vacPessoa.nome(q.porId,q.por)||'pessoa não identificada',[a,b]=x.sai?[x.m,o]:[o,x.m];
+ toast(`${c}: fica no Ponto ${numeroPonto(P(novo))}, colocado por ${nome(b)} depois, neste computador. O Ponto ${numeroPonto(p)}, onde ${nome(a)} o tinha colocado, continua no mapa sem ele. Confira.`,1)}}
+function pontoConfere(recusadas,ops,antes,D){if(D)colocouAvisa(ops,D);if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
  const junto=id=>{const n=J.get(String(id));if(!n)return'';J.delete(String(id));return n>1?` ${n} alterações desse ponto também não foram gravadas.`:' 1 alteração desse ponto também não foi gravada.'};
  let semPerm=false;for(const o of recusadas){if(D&amp;&amp;pontoNaoNasceu(D,o))continue;if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
-  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c);if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c),u=d&amp;&amp;D&amp;&amp;(D.auditoria||[]).filter(a=>a&amp;&amp;(a.k==='local'&amp;&amp;String(a.ref)===String(d)||a.k==='vinculo'&amp;&amp;String(a.ref)===c)).pop();if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação${u&amp;&amp;u.por?' ('+u.por+')':''} já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
@@ -76204,8 +76215,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "20666bc2a2272bdfae0087295d8b63ddb4636de936f48717eb081e6012fb1c70",
-      "bytes": 1872272
+      "sha256": "3f48fdbfd319bb0fa8d8fa325eaa5b50529b7dc217220b9c4532500837ef6ddd",
+      "bytes": 1874557
     },
     {
       "id": "projetos",
@@ -76225,7 +76236,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7463586e1cf8fa29f4755858ab9ceefcd5eab9a31e4773e225ad3af527d94273",
+  "enginesSha256": "51d8f5f35f17b264cbf68f2aabc805da38b8e33708865ed1e02dc4b0a519c492",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
