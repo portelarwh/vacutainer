@@ -2082,6 +2082,8 @@ const vacFila = (() => {
       let falta = new Map(), olhando = false;
       const olha = async () => { if (olhando) return; olhando = true; try { const n = new Map(); for (const id of await donasFora()) n.set(id, (falta.get(id) || 0) + 1); falta = n; if ([...n.values()].some(x => x > 3)) await chama(); } catch (e) { console.warn('[vacFila]', pagina, e); } finally { olhando = false; } };
       setInterval(olha, 3000); };
+    /* WASTE-AVISO r2: o que está mesmo guardado na fila durável, lido agora (só leitura; null = não consegui ler) */
+    F.guardadas = () => serie(async () => { try { return new Set((await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina))))).map(r => r.qid)); } catch (e) { return null; } });
     F.outras = () => serie(async () => { try { const todos = await tx('ops', 'readonly', s => req(s.getAll(faixa(pagina)))); return todos.filter(r => r.aba !== aba).length; } catch (e) { return 0; } });
     F.confirmar = ops => serie(async () => { try { const c = Date.now(); await tx('conf', 'readwrite', s => { for (const o of ops || []) s.put({ k: pagina + '|' + q(o), pagina, qid: o.qid, _c: c, op: JSON.parse(JSON.stringify(o)) }); }); return true; } catch (e) { return false; } });
     F.confirmadas = (idade = 864e5) => serie(async () => { try { const lim = Date.now() - idade; let L = await tx('conf', 'readonly', s => req(s.getAll(faixa(pagina))));
@@ -30860,9 +30862,9 @@ async function copiaDia(raiz,dados){const day=todayISO();if(!raiz||!dados||local
 const erroLer=e=>vacNaoAchou(e)?new Error(BASE_FN+' sumiu da pasta ou está com 0 byte: nada foi gravado. A alteração continua guardada neste computador; confira a pasta.'):e;
 const TENTA={save:()=>syncNow(true)};function mudouSempre(){vacMudouAgendar(TENTA);return vacMudouErro()}
 /* depois de BASE_MUDOU: a linha que não chegou à pasta deixa de ser procurada (Sumiu.larga) e a base é relida */
-async function releMudou(vez){await Sumiu.larga();await vacEsperaMudou(vez);try{return await readRemote()}catch(e){throw erroLer(e)}}
+async function releMudou(vez){await Sumiu.larga(ST.dir,true);await vacEsperaMudou(vez);try{return await readRemote()}catch(e){throw erroLer(e)}}
 async function writeRemote(lido){
- const it=await Sumiu.intencao();const txt=JSON.stringify(B);let r;try{r=await vacEscreverSeLido(ST.dir,BASE_FN,txt,lido||null)}catch(e){if(!e||!e.vacTalvez)await Sumiu.nunca(it);throw e}if(r==='mudou')throw BASE_MUDOU;
+ const it=await Sumiu.intencao();const txt=JSON.stringify(B);let r;try{r=await vacEscreverSeLido(ST.dir,BASE_FN,txt,lido||null)}catch(e){if(!e||!e.vacTalvez)await Sumiu.nunca(it);throw e}if(r==='mudou')throw BASE_MUDOU;await Sumiu.chegou(it);
  /* a data só vale se o arquivo ainda é o que acabei de gravar; se outra estação já gravou por cima, fica 0 e a próxima leitura confere o conteúdo */
  ST.mod=0;try{const f=await (await ST.dir.getFileHandle(BASE_FN)).getFile();if(await f.text()===txt)ST.mod=f.lastModified}catch(e){}
 }
@@ -30876,7 +30878,7 @@ function horaNova(){const T=new Set(B.audit.map(a=>a.t));let t=nowISO();while(T.
 /* navegador sem espaço: um aviso por página aberta */
 let semCota=false;function avisoSemCota(){if(semCota)return;semCota=true;toast('Gravado na pasta, mas este navegador está sem espaço: se outra estação gravar por cima desta alteração, você não será avisado.',9000)}
 async function guardarLocal(){const a=await IDB.set('base',B),b=await IDB.set('pending',{p:ST.pending,from:ST.pendFrom,marca:ST.pendMarca,aba:vacFila('perdas').aba,...(ST.pending&amp;&amp;!WF.leg()&amp;&amp;!WF.semGuarda.size?{ops:1}:{})});
- if(ST.pending&amp;&amp;(a===false||b===false))toast('Este navegador está sem espaço e a alteração ainda não foi para a pasta. Não feche esta página até a pasta responder.',12000)}
+ if(ST.pending&amp;&amp;(a===false||b===false))toast('Este navegador está sem espaço e a alteração ainda não foi para a pasta. Não feche esta página até a pasta responder.',12000);await Sumiu.deNovo()}
 /* 3.2.148 · o que foi gravado neste navegador e saiu da base da pasta: aviso no alto da página até "Entendi". Nada volta sozinho.
    Guarda só a linha da auditoria e o código do item (7 dias), nunca cópia da base. "Entendi" de outra pessoa não apaga o aviso de quem gravou */
 const Sumiu={L:[],p:'',refs:new Map(),
@@ -30888,12 +30890,24 @@ const Sumiu={L:[],p:'',refs:new Map(),
  /* antes de escrever na pasta: se a página fechar no meio, a próxima abertura ainda sabe o que procurar (i = não confirmada). Devolve as que guardou agora */
  async intencao(){let it=null;try{const pasta=await vacOrigemPasta(ST.dir);await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[],N=this.minhas(G,pasta).map(x=>({...x,i:1}));it={p:pasta,l:new Set(N.map(x=>x.l))};if(N.length&amp;&amp;await IDB.set('confirmadas',G.concat(N).slice(-1000))===false)avisoSemCota()})}catch(e){console.warn('waste sumiu',e)}return it},
  /* WASTE-AVISO (1): a escrita falhou antes de trocar o arquivo: estas nunca chegaram a esta pasta e deixam de ser procuradas nela */
- async nunca(it){if(!it||!it.l.size)return;try{await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[];await IDB.set('confirmadas',G.filter(x=>!(x.i&amp;&amp;x.p===it.p&amp;&amp;it.l.has(x.l))))})}catch(e){console.warn('waste sumiu',e)}},
+ /* r2 (juiz, P2): só esquece a que está mesmo guardada, uma a uma: na fila durável, em "não gravadas" ou, sem operação, na base pendente deste navegador.
+    A que não coube no navegador mantém o rastro: depois do F5 é a única notícia dela */
+ opDe(l){try{return JSON.parse(l).op||''}catch(e){return''}},
+ async guardadas(){const q=(await WF.fila().guardadas())||new Set();for(const x of(await IDB.lista('nao:'))||[])if(x&amp;&amp;x.op)q.add(x.op.qid);
+  const p=await IDB.get('pending'),b=p&amp;&amp;p.p?await IDB.get('base'):null,L=new Set(((b&amp;&amp;b.audit)||[]).map(a=>JSON.stringify(a)));return l=>{const o=this.opDe(l);return o?q.has(o):L.has(l)}},
+ async tira(f){await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[],R=G.filter(x=>!f(x));if(R.length<G.length)await IDB.set('confirmadas',R)})},
+ async nunca(it){if(!it||!it.l.size)return;this.resta=it;try{const g=await this.guardadas();await this.tira(x=>x.i===1&amp;&amp;x.p===it.p&amp;&amp;it.l.has(x.l)&amp;&amp;g(x.l))}catch(e){console.warn('waste sumiu',e)}},
+ /* pendência sem operação (base inteira): só fica guardada depois da tentativa (guardarLocal); confere de novo ali */
+ async deNovo(){const it=this.resta;this.resta=null;if(it&amp;&amp;ST.pending){await this.nunca(it);this.resta=null}},
+ /* saiu da fila com aviso próprio a quem fez: o rastro não repete */
+ async esquece(qids){const q=new Set(qids);try{await this.tira(x=>x.i&amp;&amp;q.has(this.opDe(x.l)))}catch(e){console.warn('waste sumiu',e)}},
+ /* a escrita terminou: i = 2, gravada e ainda não conferida */
+ async chegou(it){if(!it)return;try{const tem=new Set(B.audit.map(a=>JSON.stringify(a)));await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[];if(G.some(x=>x.i===1&amp;&amp;x.p===it.p&amp;&amp;tem.has(x.l)))await IDB.set('confirmadas',G.map(x=>x.i===1&amp;&amp;x.p===it.p&amp;&amp;tem.has(x.l)?{...x,i:2}:x))})}catch(e){console.warn('waste sumiu',e)}},
  /* o que prova que a linha nova da auditoria vale: o item criado ou, sem ele, a operação (WF.jaFeito) */
  ref(n0,op,semItem){const k=semItem?null:LISTAS.find((k,i)=>B[k].length===n0[i]+1);if(k)this.refs.set(JSON.stringify(B.audit.at(-1)),[k,chaveItem(k,B[k].at(-1))]);else if(op&amp;&amp;op.tipo!=='importacao'){const at=op.tipo==='cfg'&amp;&amp;cfgTela(B.config);this.refs.set(JSON.stringify(B.audit.at(-1)),at?{cfg:Object.fromEntries(op.a.ids.filter(id=>{const v=(op.a.viu||{})[id];return!v||v.t===null||op.a.V[id]!==v.e}).map(id=>[id,at[id]]))}:JSON.parse(JSON.stringify({tipo:op.tipo,a:op.a})))}},
  /* chamar antes de trocar B: esquece só o que está na cópia não gravada (B), que foi baixada e já teve aviso próprio. Outra intenção pode ter chegado à pasta: continua acompanhada.
-    WASTE-AVISO (1): só a intenção desta pasta; a de outra é conferida quando ela voltar */
- async larga(dir=ST.dir){const p=await vacOrigemPasta(dir).catch(()=>null);if(p==null)return;const tem=new Set(B.audit.map(a=>JSON.stringify(a)));await this.fila(async()=>{const G=(await IDB.get('confirmadas'))||[],R=G.filter(x=>!(x.i&amp;&amp;x.p===p&amp;&amp;tem.has(x.l)));if(R.length<G.length)await IDB.set('confirmadas',R)})},
+    WASTE-AVISO (1): só a intenção desta pasta; a de outra é conferida quando ela voltar. fila = a escrita não entrou e a operação continua na fila: a que não está guardada mantém o rastro */
+ async larga(dir=ST.dir,fila=false){const p=await vacOrigemPasta(dir).catch(()=>null);if(p==null)return;const tem=new Set(B.audit.map(a=>JSON.stringify(a))),g=fila?await this.guardadas():null;await this.tira(x=>x.i&amp;&amp;x.p===p&amp;&amp;tem.has(x.l)&amp;&amp;(!g||!this.opDe(x.l)||g(x.l)))},
  async conferir(){if(ST.mode!=='pasta'||!ST.dir||ST.pending)return;try{const pasta=await vacOrigemPasta(ST.dir);await this.fila(async()=>{
    const lim=Date.now()-7*864e5,G1=((await IDB.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),S1=(await IDB.get('sumiu'))||[];
    const A=B.audit,tem=new Set(A.map(a=>JSON.stringify(a))),itens=Object.fromEntries(LISTAS.map(k=>[k,new Set(B[k].map(x=>chaveItem(k,x)))])),corte=A.length>=2900?A[0].t:'',eu=this.eu();
@@ -30916,11 +30930,12 @@ const Sumiu={L:[],p:'',refs:new Map(),
  mostra(){const eu=this.eu(),V=ST.mode==='pasta'?this.L.filter(x=>x.p===this.p&amp;&amp;!(x.ok||[]).includes(eu)):[];let el=$('#sumiu');if(!V.length){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='sumiu';el.className='note e';el.setAttribute('role','alert');$('main').prepend(el)}
   const K=new Set(V.map(x=>x.p+x.l)),k=[...K].join();if(el._k===k)return;el._k=k;   /* igual ao que está na tela: não redesenha (foco e leitor de tela) */
-  /* WASTE-AVISO (2): i = a gravação foi interrompida e não se sabe se chegou à pasta: não é "já gravada" */
-  const ul=L=>`<ul style="margin:6px 0;max-height:170px;overflow:auto">${L.map(x=>JSON.parse(x.l)).sort((a,b)=>a.t<b.t?1:-1).map(a=>`<li>${esc(a.a)}${a.d?': '+esc(a.d):''} <span class="small muted">· ${esc(a.u||'?')} em ${fmtDT(a.t)}</span></li>`).join('')}</ul>`,J=V.filter(x=>!x.i),T=V.filter(x=>x.i),j=J.length,t=T.length;
+  /* WASTE-AVISO (2): i = 1, interrompida: não se sabe se chegou à pasta; i = 2, gravada, mas a página fechou antes de conferir. Nenhuma é "já gravada" confirmada */
+  const ul=L=>`<ul style="margin:6px 0;max-height:170px;overflow:auto">${L.map(x=>JSON.parse(x.l)).sort((a,b)=>a.t<b.t?1:-1).map(a=>`<li>${esc(a.a)}${a.d?': '+esc(a.d):''} <span class="small muted">· ${esc(a.u||'?')} em ${fmtDT(a.t)}</span></li>`).join('')}</ul>`,J=V.filter(x=>!x.i),T=V.filter(x=>x.i&amp;&amp;x.i!==2),N=V.filter(x=>x.i===2),j=J.length,t=T.length,n=N.length;
   el.innerHTML=(j?`<b>${j===1?'1 alteração já gravada não está':j+' alterações já gravadas não estão'} mais na base do Waste.</b> Outra estação gravou por cima ou um backup foi recolocado. Nada foi refeito. Confira e refaça o que ainda valer.
    ${ul(J)}`:'')+(t?`<b>${t===1?'1 alteração não está':t+' alterações não estão'} na base do Waste: a gravação foi interrompida.</b> A página fechou ou a pasta falhou no meio, e pode não ter chegado à pasta. Nada foi refeito. Confira e refaça o que ainda valer.
-   ${ul(T)}`:'')+'<button class="b sm" id="sumiuOk">Entendi</button>';
+   ${ul(T)}`:'')+(n?`<b>Não foi possível confirmar ${n===1?'1 alteração':n+' alterações'} na base do Waste.</b> ${n===1?'Ela foi gravada':'Elas foram gravadas'}, mas a página fechou antes da conferência, e agora não ${n===1?'está':'estão'} na base. Outra estação pode ter gravado por cima. Nada foi refeito. Confira e refaça o que ainda valer.
+   ${ul(N)}`:'')+'<button class="b sm" id="sumiuOk">Entendi</button>';
   $('#sumiuOk').onclick=()=>this.entendi(K)}};
 /* WASTE-FILA (c2, 24/12/2026): a alteração que não chegou à pasta fica como operação (tipo e argumentos, OPS) na fila durável da página
    (vacFila('perdas'), IndexedDB; a importação leva as linhas junto, nunca no localStorage), não mais como base inteira pendente. Na volta da
@@ -31066,10 +31081,10 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
   const tira=new Set([...ja,...saiu.map(x=>x[0])].map(o=>o.qid).concat(nao.map(x=>x[0].qid).filter(q=>g.has(q))));   /* r4 (juiz, P2-1): só sai o que "não gravadas" guardou */
   let ok=true;if(feitas.length){await WAc.garante();B.exports=buildExports();try{try{await writeRemote(lida.lido)}catch(e){if(e!==BASE_MUDOU)throw e;
      /* WASTE-CONFERE: outra estação gravou depois da leitura. O que foi para "não gravadas" sai da fila; o resto é decidido de novo sobre a base relida */
-     const r=vez<VAC_MUDOU_VEZES?await releMudou(vez):(await Sumiu.larga(),null);if(!r)throw mudouSempre();
+     const r=vez<VAC_MUDOU_VEZES?await releMudou(vez):(await Sumiu.larga(ST.dir,true),null);if(!r)throw mudouSempre();
      if(g.size){this.Q=this.Q.filter(o=>!g.has(o.qid));await this.salvar()}if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base',null);return this.reaplicar(r,vez+1,naoAntes+nao.length)}   /* r5 (juiz): todo caminho que grava o arquivo relê Iniciativas (sincronização e conexão passam por aqui) */ST.err='';for(const o of feitas)tira.add(o.qid)}catch(e){console.warn(e);ok=false;ST.err=String(e.message||e)}
    if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base',ok&amp;&amp;ST.mod?lotes[lotes.length-1]||null:null)}
-  this.Q=this.Q.filter(o=>!tira.has(o.qid));await this.salvar();ST.pending=this.pend();await guardarLocal();
+  this.Q=this.Q.filter(o=>!tira.has(o.qid));await this.salvar();if(saiu.length)await Sumiu.esquece(saiu.map(x=>x[0].qid));ST.pending=this.pend();await guardarLocal();
   const sumiram=saiu.filter(x=>!x[1]).map(x=>x[0].label);
   const nNao=nao.length+naoAntes;if(nNao)toast((nNao>1?nNao+' alterações feitas sem a pasta não foram gravadas':'1 alteração feita sem a pasta não foi gravada')+': veja "Alterações não gravadas", no alto da página.',9000);
   else if(feitas.length&amp;&amp;ok)toast(feitas.length>1?feitas.length+' alterações feitas sem a pasta foram gravadas.':'A alteração feita sem a pasta foi gravada.');
@@ -31199,14 +31214,14 @@ async function commitBase(label,mut,det='',dono=donoAgora(),origem=null){
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';WF.pendente(op,before,guardou,'Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.')}
  else if(ST.mode==='pasta'){let recusa=null;try{for(let vez=1;;vez++){try{await writeRemote(lida.lido);break}catch(e){if(e!==BASE_MUDOU||label===RESTAURA)throw e;
     /* WASTE-CONFERE: outra estação gravou depois da última leitura: relê e refaz esta alteração sobre a base dela. Recusada ao refazer (mesmo campo, item que saiu, pessoa trocada): sai da fila e quem clicou é avisado, como na primeira aplicação */
-    if(vez>=VAC_MUDOU_VEZES){await Sumiu.larga();throw mudouSempre()}
-    lida=await releMudou(vez);B=fixBase(lida.data);ST.mod=lida.mod;if(op)op.baseId=B.createdAt||'';try{before=aplicar()}catch(x){B=fixBase(JSON.parse(lida.lido.t));if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar()}ST.pending=WF.pend();recusa=x;throw x}}}
+    if(vez>=VAC_MUDOU_VEZES){await Sumiu.larga(ST.dir,true);throw mudouSempre()}
+    lida=await releMudou(vez);B=fixBase(lida.data);ST.mod=lida.mod;if(op)op.baseId=B.createdAt||'';try{before=aplicar()}catch(x){B=fixBase(JSON.parse(lida.lido.t));if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar();await Sumiu.esquece([op.qid])}ST.pending=WF.pend();recusa=x;throw x}}}
   ST.err='';if(op){WF.Q=WF.Q.filter(o=>o!==op);await WF.salvar()}ST.pending=WF.pend()}catch(e){if(recusa)throw e;
   if(e===BASE_MUDOU){await Sumiu.larga();let r=null;try{r=await readRemote()}catch(x){}B=fixBase(r?r.data:JSON.parse(lida.lido.t));ST.mod=r?r.mod:0;await Sumiu.conferir();throw e}   /* RESTAURA-JANELA: a tela volta ao que está na pasta; sem conseguir ler, ao que tinha sido lido, e a próxima sincronização confere */
   console.warn(e);ST.err=String(e.message||e);WF.pendente(op,before,guardou,e.vacMudou||/ sumiu da pasta /.test(ST.err)?ST.err:'Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.')}}
  else WF.pendente(op,before,guardou,'');
  if(ST.mode==='pasta')vacHistoricoAuditoria.confirmar('base',ST.pending||!ST.mod?null:lotes[lotes.length-1]);   /* releitura que não achou o que gravei (ST.mod 0): resolvido pela base */   /* P4 e HIST-2: arquivo histórico (12 meses); com pendência fica guardado até a linha sair da base */
- await guardarLocal();await Sumiu.conferir();
+ await guardarLocal();if(ST.pending&amp;&amp;!guardou&amp;&amp;ST.mode==='pasta')await Sumiu.nunca(await Sumiu.intencao());   /* WASTE-AVISO r2: não coube no navegador e nem chegou a tentar escrever: o aviso é o que sobra se a página fechar */await Sumiu.conferir();
  renderAll();
  if(ST.mode==='pasta'&amp;&amp;!ST.pending&amp;&amp;!ST.mod)await syncBase(true);   /* outra estação gravou logo depois de mim: já lê a base dela */
 }
@@ -76421,70 +76436,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "74d29e94c8d89c5926ead253f2c6aaaef6bfabe2400f83b202bacbd07f22b50d",
-      "bytes": 2949362
+      "sha256": "bda3ed36c2a922b86078806077fb09c33585aad297f75b86d2d036a271c2c09b",
+      "bytes": 2949665
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "fde8e7fcbc0aa3a3fd7059afd930b3e779c8295486f9888922e489d5a06c65c0",
-      "bytes": 1329795
+      "sha256": "7c1e5887749fd7299d6ff07bf6c6e3c83bc00159e70cd73ce62ec5d81bc5cca8",
+      "bytes": 1332600
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.13",
-      "sha256": "fa3354c19ca00293a3f26846c707a51f099fa5fba27b8c3265fdab7b20b099a6",
-      "bytes": 1934543
+      "sha256": "886fa4c640f6eee6dceb5f02352d6069321a61f76a6840a168f871f2b40538d7",
+      "bytes": 1934846
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "63c6e81d1fa887e443f113f23e5f1a244626ac240f5445aa7a3967e152d3637a",
-      "bytes": 1144518
+      "sha256": "016e6c345219e49c376e5ea31894db318ee761733271d4ab4d0aa4cc190ca664",
+      "bytes": 1144821
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.1",
-      "sha256": "62d96c244891bbec9b1612982c81fc8d685846aae23c13a502fc1d8022e5bef2",
-      "bytes": 1063128
+      "sha256": "923074150f49bdfba22b9194424ae1bddcf926a4ca2c16b60e5970a73a423d03",
+      "bytes": 1063431
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "8ba3b2321b526cd92b5fe18b0c2a5e3783f5a0961962a2d931b1fae3a9d011b8",
-      "bytes": 1006553
+      "sha256": "e0534ed6e44dfcd9136f6706fa10b44a644d55286c1bbb26eaa9bd75b4395c06",
+      "bytes": 1006856
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "d47e1691af1290b45b9786e67ae52cd708f8f3cc58da47149be934eb219345bd",
-      "bytes": 1874021
+      "sha256": "f4d0ca3e0c09ad50560137366d7c753155ed365969b8a6e921d701eac01603b8",
+      "bytes": 1874324
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "acb16d41f87b891da098699b0c4496636cf91d7d48145b3993a3334673cd04d6",
-      "bytes": 841545
+      "sha256": "d2cb4b039591d4528eb7283f8282c689d15bd075ee248f944d21e640ad007a2c",
+      "bytes": 841848
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "7a23019483752f0246e1a7f24b2f3650737c21f7bc244ea73b814f61909e57eb",
-      "bytes": 1953542
+      "sha256": "c370825ced44fa01d7c21b8c8432384d3ba7fc6a8d75260598538355076a4a92",
+      "bytes": 1953845
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4f9bf5bb57ec79d7e859e276dee14d21279bec4a29434d4d4f57dd682c63de0a",
+  "enginesSha256": "50524cce6dacc7fefc802fcc0d0088f519ff1783305b640bc9e450701bf57d92",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
