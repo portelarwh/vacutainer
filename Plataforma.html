@@ -4375,7 +4375,7 @@ window.vacPagina = (() => {
   }
   async function validarDocumentoConta(texto, backup) {
     if (!filaSoContaPropria()) throw new DOMException('Fila não autorizada para conta própria.', 'NotAllowedError');
-    const atualTexto = await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text();
+    const atualTexto = (await Cad.lerArq()).t;
     if (backup) { if (texto !== atualTexto) throw new DOMException('Backup diferente do cadastro atual.', 'NotAllowedError'); return; }
     const atual = JSON.parse(atualTexto), proximo = JSON.parse(texto), esperado = cadFix(clone(atual)), auditoria = [];
     for (const op of Cad.fila) { if (!aplicarOp(esperado,op,auditoria).ok) throw new DOMException('Conflito na conta própria.', 'NotAllowedError'); }
@@ -4392,7 +4392,7 @@ window.vacPagina = (() => {
       await operacao();
       if (Cad.fila.length || Cad.retidas.some(o => ['login', 'autocadastro'].includes(o.origem) &amp;&amp; String(o.codigo) === String(codigo)) || (Store.mode !== 'teste' &amp;&amp; Cad.status !== 'salvo')) throw new Error('A conta não foi confirmada na pasta. A alteração continua pendente neste navegador.');
       if (Store.mode !== 'teste') {
-        const salvo = JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());
+        const salvo = JSON.parse((await Cad.lerArq()).t);
         const usuario = (salvo.usuarios || []).find(u => String(u.codigo) === String(codigo));
         if (!usuario?.senha?.hash || canon(usuario.senha) !== canon(Cad.base.usuarios.find(u => String(u.codigo) === String(codigo))?.senha)) throw new Error('A senha não foi confirmada na releitura.');
       }
@@ -5759,7 +5759,7 @@ function makeIDB(name){let p=null;const open=()=>p||(p=new Promise(ok=>{try{cons
 /* E5 · pasta conectada para a ficha comum (kit) */
 function vacPastaAtual(){return typeof Store!=='undefined'&amp;&amp;Store.mode==='pasta'?Store.dir:null}
 /* HIST-2: fontes do histórico da auditoria desta página (nome fixo; a pasta do histórico e a lista ativa da base na pasta) */
-if(typeof vacHistoricoAuditoria!=='undefined'){vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir),ativas:async()=>(await Store.readRemote(Store.dir,true)).data.audit/* fora da fila de gravação */,de3152:/PAGE\.backupDir/});vacHistoricoAuditoria.fonte('cadastro',{pasta:()=>Store.sub(CAD_BKP,true),ativas:async()=>JSON.parse(await(await(await Store.dir.getFileHandle(CAD_FILE)).getFile()).text()).auditoria,de3152:/CAD_BKP/})}
+if(typeof vacHistoricoAuditoria!=='undefined'){vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir),ativas:async()=>(await Store.readRemote(Store.dir,true)).data.audit/* fora da fila de gravação */,de3152:/PAGE\.backupDir/});vacHistoricoAuditoria.fonte('cadastro',{pasta:()=>Store.sub(CAD_BKP,true),ativas:async()=>JSON.parse((await Cad.lerArq()).t).auditoria,de3152:/CAD_BKP/})}
 const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',waiting:false,idb:null,
  /* base limpa (24/11/2026): portal-base sem schemaVersion ou de versão anterior abre só para consulta (texto exato de VAC_BASE_ANTERIOR),
     sem conversão; base mais nova também não grava. '' = pode gravar. */
@@ -9347,12 +9347,15 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   /* CAD-FILA-RESERVA: fila que não coube no navegador vai para a reserva do kit, uma por alteração e com a aba dona; guardada de novo, a reserva desta aba sai */
   const L=this.fila.concat(this._v.outrasFilas,this.retidas).map(o=>{const{_erro,...x}=o;return x});return this.fq.espelhar(L).then(ok=>this.fq.reservar(ok?[]:L))},
  render(){if(App.tab==='cad'&amp;&amp;!emEdicao())App.render();else renderTop()},
+ /* CAD-LER-TROCA (25/12/2026): outra estação trocando o arquivo no meio da leitura (NotFoundError por um instante) é lida de novo; antes o cadastro aparecia como sumido, a edição
+    travava até a próxima leitura e a conferência dizia que não gravou. Ausente de verdade custa só 50 ms a mais. pula(f): não lê o texto. Devolve {f,t} */
+ lerArq(dir=Store.dir,pula){return vacLerFirme(()=>vacLerSemTroca(()=>dir.getFileHandle(CAD_FILE),3,pula))},
  /* lê o arquivo da pasta; devolve true se mudou */
  async ler(){if(Store.mode==='teste'||this.gravando)return false;const vez=++this._vez;if(Store.mode!=='pasta'||!Store.dir){if(this.base&amp;&amp;this.fonte==='pasta')this.fonte='copia';return false}
   try{await this.vincular()}catch(e){console.warn('cadPasta',e)}if(this.gravando)return false;   /* sem pasta identificada, gravar() recusa e diz por quê */
   /* E02 (26/11/2026, decisão do responsável) · arquivo com exatamente 0 bytes (gravação interrompida) conta como ausente: volta a valer a criação inicial; conteúdo inválido continua erro */
   /* ABRE-OUTROS (22/12/2026): leitura recusada (ao abrir ou ao ler o texto) não é cadastro ausente nem estragado: diz isso, não edita e tenta de novo sozinha (2, 4 e 8 s; depois a cada 15 s) */
-  let f,x='',igual=false;try{await vacLerFirme(async()=>{f=await (await Store.dir.getFileHandle(CAD_FILE)).getFile();if(f.size===0)throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError');igual=this.fonte==='pasta'&amp;&amp;f.lastModified===this.mod&amp;&amp;!this._refaz;if(!igual)x=await f.text()});clearTimeout(this._rt);this._rn=0;this.recusa=''}
+  let f,x='',igual=false;try{({f,t:x}=await this.lerArq(Store.dir,f=>{igual=!!f.size&amp;&amp;this.fonte==='pasta'&amp;&amp;f.lastModified===this.mod&amp;&amp;!this._refaz;return igual||!f.size}));if(!f.size)throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError');clearTimeout(this._rt);this._rn=0;this.recusa=''}
   catch(e){if(e&amp;&amp;e.name==='NotFoundError'){this.recusa='';/* base limpa: cópia de versão anterior não fica no lugar do arquivo que saiu da pasta; a tela oferece "Criar cadastro vazio" */if(this.base&amp;&amp;this.formato){this.base=null;Store.idb.set('cad',null);this.recompute()}const a=this.fonte;this.fonte=this.base?'sumiu':'nenhum';this.mod=0;return a!==this.fonte}this.err='Não consegui ler o cadastro: '+(e.message||e);
    if(this.fonte==='pasta'&amp;&amp;this._dirLido===Store.dir)return false;   /* já lido nesta pasta: segue com ele; a fila confere antes de gravar */
    const novo=!this.recusa;this.recusa='Não consegui ler o cadastro da pasta agora ('+(e.message||e.name||e)+'). Nada foi alterado. A página está tentando de novo sozinha.';this.fonte=this.base?'copia':'nenhum';this.mod=0;
@@ -9477,7 +9480,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
        3.2.219); se outra estação gravou no meio, nada é escrito por cima dela e a próxima volta reaplica a fila sobre a versão dela */
     if(await Store.writeFile(dir,CAD_FILE,JSON.stringify(novo,null,1),remoto&amp;&amp;fC?{m:fC.lastModified,s:fC.size,t:txt}:null)==='mudou'){reapl=true;continue}
     /* 5. conferir relendo: só confirma com a minha gravação no arquivo; se outra estação gravou por cima, a fila continua e é reaplicada sobre a dela (até 6 voltas) */
-    await sleep(600);let f2;const chk=JSON.parse(await vacLerFirme(async()=>{f2=await (await dir.getFileHandle(CAD_FILE)).getFile();return f2.text()}));
+    await sleep(600);const{f:f2,t:t2}=await this.lerArq(dir),chk=JSON.parse(t2);
     if(chk.revId!==novo.revId&amp;&amp;this.provadas(lote,chk).length!==lote.length){reapl=true;continue}
     this.arquivarCortadas();await this.lembrar(lote);this._vista=++this._vez;
     const ids=new Set(lote.map(o=>o.id));this.fila=this.fila.filter(o=>!ids.has(o.id));
@@ -77641,70 +77644,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "d3ee2dc6a472b7d4094c351665507f53cfc6546a4587cb01dfd9b5ac926bd172",
-      "bytes": 3055573
+      "sha256": "27e38a865cf87ab960d1ce24cc989434f31e4e2078b5547808e19f157d9b6aa2",
+      "bytes": 3055473
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "1f0c9566a6bf77c2b27ef046d9afab31052c8729ce3ffd54b1b4aa5a1a010341",
-      "bytes": 1345858
+      "sha256": "f766b83b98790c954a71ce31e91aec38ebb32ba28e647b10d34200ce0ee30428",
+      "bytes": 1345758
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "1f70f0ce979e075653a8c466b66cc8f92f753c42b5e010c86e032ce5e5e6959c",
-      "bytes": 1941971
+      "sha256": "2dd610ff7f62a66164fc4672b30590fc6037b02d679ce7bcbb5c7d72b8461184",
+      "bytes": 1941871
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "d9043b665823361318e93946772d48da3cbac0436ba51e092138fb2edfd95dda",
-      "bytes": 1151439
+      "sha256": "95cca6c7c4d0dd423688b14798906804bb7c0a32bd2e823f556cb34d908f8968",
+      "bytes": 1151339
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "65caaea03338f8a61a68ce4d6ed0a7b01620404121c9d1f9c391b1e39b19f189",
-      "bytes": 1069930
+      "sha256": "9c4bccf91185458a8040c4190bdb2a3d0d9628e53f5ba09283b266605fa432fd",
+      "bytes": 1069830
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "d8be923094e9ccc389d12c43fda39e3066940578ac4cc79c927feebafd57e142",
-      "bytes": 1013744
+      "sha256": "0c70adac329424dcb69094823aea4c30a5aef98671f339c4b5fb42c249ea6e4c",
+      "bytes": 1013644
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "73e60a70d915d4afc1b1a70f07ef4e5fa6ba85dbec3d261147c0d76606a63a34",
-      "bytes": 1891753
+      "sha256": "a894956f7aecb8878ee577802ae31cadd4761a890668566e2bd57b9762637296",
+      "bytes": 1891653
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a0fefba1b8997f079bdc249c366cd8be4fbab96c8629bcf22b3fcddd2a23905e",
-      "bytes": 848280
+      "sha256": "975a616b6894b2d13e8540186ae4ba879c744948427e38eb2fc71984a322ffa8",
+      "bytes": 848180
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "13930573a86e1319f95834a6d71c8fa68cd29129efce365877205ebf3748da5d",
-      "bytes": 1988346
+      "sha256": "bcd09a2477f27d39e67428bdc0ddc156ae98bef9f7fb9aae2f1982dc148c826a",
+      "bytes": 1988539
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6c281df84a98ff59065b562ba66827ccf7b5533d29c5f9fea1aef104f889f440",
+  "enginesSha256": "4c1428a4119964011b547be28525e69aabf5ad9952d3edefabbc989f74d7c24e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

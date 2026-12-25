@@ -12,7 +12,7 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.confirm = () => true;
       window.__raw = Store.dir.raiz || Store.dir;
       window.__bases = () => __raw.getDirectoryHandle('00. Bases');
-      window.__lerBase = async () => { try { return JSON.parse(await (await (await (await __bases()).getFileHandle(PAGE.baseFile)).getFile()).text()); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } };
+      window.__lerBase = async () => { try { return await __lerArquivo(await __bases(), PAGE.baseFile); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } };
       const base = await __lerBase(), marca = (b, m) => ({ ...b, auditoria: [...(b.auditoria || []), { em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia', acao: 'marca-' + m, txt: '' }] });
       const grava = async (caminho, nome, obj) => { let d = __raw; for (const p of caminho) d = await d.getDirectoryHandle(p, { create: true }); const w = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w.write(JSON.stringify(obj)); await w.close(); };
       await grava(['00. Bases'], PAGE.baseFile, marca(base, 'atual'));
