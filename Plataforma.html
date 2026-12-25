@@ -64169,7 +64169,11 @@ let RECUSOU=false,DESFEITO=[];const ANTIGA=new Map();
 /* a imagem é gravada antes do registro. ANTIGA guarda {ant: a de antes, nova: a que esta aba gravou}: só volta se a do aparelho ainda é a desta aba, para não passar por cima da que outra aba gravou */
 const mesmaImg=async(a,b)=>{if(!a||!b||a.size!==b.size)return false;const[x,y]=(await Promise.all([a.arrayBuffer(),b.arrayBuffer()])).map(v=>new Uint8Array(v));return x.every((v,k)=>v===y[k])};
 /* VISTA = a última foto do quadro que esta aba mostrou ou gravou, por foto */
-const VISTA=new Map(),naVezFoto=(i,f)=>{try{if(navigator.locks&amp;&amp;navigator.locks.request)return navigator.locks.request('linha-mt-foto-'+i,f)}catch(e){}return f()};
+const VISTA=new Map(),somaImg=async b=>{let h=2166136261;for(const v of new Uint8Array(await b.arrayBuffer()))h=Math.imul(h^v,16777619);return b.size+'.'+(h>>>0).toString(36)};
+/* a que esta aba gravou é lembrada depois do F5 (sessionStorage): se o registro do turno não coube, a imagem ficou no celular e não é de outra aba */
+const minhaFoto=async(i,b)=>{VISTA.set(i,b);try{sessionStorage.setItem('mt.vista.'+i,await somaImg(b))}catch(e){}},jaViFoto=async(i,b)=>{if(VISTA.has(i))return mesmaImg(b,VISTA.get(i));try{return sessionStorage.getItem('mt.vista.'+i)===await somaImg(b)}catch(e){return false}};
+/* a outra aba com a vez (guardando, ou com a pergunta aberta): esta diz que espera */
+const naVezFoto=(i,f)=>{let t=0,d=null;const g=()=>{clearTimeout(t);if(d)d.remove();d=null};try{if(navigator.locks&amp;&amp;navigator.locks.request){t=setTimeout(()=>{d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent='Espere: a outra aba está guardando ou perguntando sobre a foto deste turno. Responda lá.';document.body.appendChild(d)},700);return navigator.locks.request('linha-mt-foto-'+i,()=>{g();return f()}).finally(g)}}catch(e){g()}return f()};
 const antigaDe=async i=>{const b=await FotoDB.ler(i),f=ANTIGA.get(i);return f&amp;&amp;(!b||await mesmaImg(b,f.nova))?f.ant:b};
 const voltaFoto=async i=>{const f=ANTIGA.get(i);if(!f)return;const b=await FotoDB.ler(i);if(!b||await mesmaImg(b,f.nova))await FotoDB.por(i,f.ant);if(ANTIGA.get(i)===f)ANTIGA.delete(i)};
 const devolve=D=>{for(const q of D)for(const i of [(q.antes||{}).foto])if(ANTIGA.has(i)){voltaFoto(i).catch(()=>toast('Não consegui voltar a foto anterior.'));ANTIGA.delete(i)}};
@@ -64653,8 +64657,8 @@ function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>
  $('#obs').oninput=e=>{T.obs=e.target.value;sv()};
  const f=$('#foto');f.onchange=async()=>{if(!f.files[0]||soDono(T))return;try{const b=await reduzir(f.files[0]),id='f'+T.id;const fora=()=>{const s=!TURNOS.includes(T);if(s)toast('Este turno não está mais neste celular. Nada foi gravado.');return s||soDono(T)};if(fora())return;
   /* QUADRO-DUAS-ABAS: uma aba por vez confere e grava; a foto que esta tela não mostrou só é trocada com a pessoa dizendo que sim */
-  if(!await naVezFoto(id,async()=>{const cur=await FotoDB.ler(id),ant=await antigaDe(id);if(cur&amp;&amp;!await mesmaImg(cur,VISTA.get(id))&amp;&amp;!confirm('Este turno já tem outra foto do quadro, guardada em outra aba. Trocar pela nova?\n\nOK: fica a nova.\nCancelar: fica a que está guardada.')){toast('Ficou a foto que já estava guardada.');if(T.foto&amp;&amp;TURNOS.includes(T))render();return false}
-   if(fora())return false;await FotoDB.por(id,b);VISTA.set(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});return true}))return;if(fora()){await voltaFoto(id);return}
+  if(!await naVezFoto(id,async()=>{const cur=await FotoDB.ler(id),ant=await antigaDe(id);if(cur&amp;&amp;!await jaViFoto(id,cur)&amp;&amp;!confirm('Este turno já tem outra foto do quadro, guardada em outra aba. Trocar pela nova?\n\nOK: fica a nova.\nCancelar: fica a que está guardada.')){if(fora())return false;/* a imagem pode estar no celular sem o registro do turno: ficar com ela é pôr no turno */let ok=true;if(T.foto)render();else{T.foto=id;ok=rr()}if(ok)toast('Ficou a foto que já estava guardada.');else if(!RECUSOU&amp;&amp;conflitoTurnos)toast('Ficou a foto que já estava guardada. Toque em Juntar para gravar.');return false}
+   if(fora())return false;await FotoDB.por(id,b);await minhaFoto(id,b);if(ant)ANTIGA.set(id,{ant,nova:b});return true}))return;if(fora()){await voltaFoto(id);return}
   T.foto=id;if(rr())toast('Foto do quadro anexada');else if(!RECUSOU&amp;&amp;conflitoTurnos)toast('Foto pronta. Toque em Juntar para gravar.')}catch(e){toast('Não consegui guardar a foto ('+(e&amp;&amp;e.message||e)+')')}};
  if(T.foto)FotoDB.ler(T.foto).then(b=>{const v=$('#fotoV');if(b&amp;&amp;v){v.src=URL.createObjectURL(b);VISTA.set(T.foto,b)}});
  $$('[data-rtb]').forEach(b=>b.onclick=()=>irAoBloco(b.dataset.rtb));
