@@ -363,3 +363,7 @@ test('duas abas abertas: a alteração mais velha, gravada depois, não volta o 
  for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();faz(B,{x:33,y:20});faz(A,{nome:'velho'});faz(B,{nome:'novo'});await B.salvar();await A.salvar();
  assert.equal(P.base().pontos.find(p=>p.id==='1').nome,'novo');const N=notas(A);assert.equal(N.length,1);assert.match(N[0].txt,/velho.*não foi gravado/);
 });
+/* o _aba muda no F5: as alterações de antes dele, que a nova já tinha visto, continuam valendo para o que a pessoa via (o ponto que ela tirou da área não volta) */
+test('fila recolhida: semente 20263309, F5 no meio e cópia por cima, nas duas variantes',async()=>{
+ for(const revLida of [false,true]){const R=await sequencia(20263309,{revLida});assert.equal(R.err.length,0,relato('semente 20263309'+(revLida?' (rev lida + 1)':''),R))}
+});
