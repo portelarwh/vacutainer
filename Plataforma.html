@@ -14474,8 +14474,8 @@ const Store = (() => {
       if (it.entity === 'marca do calendário') { const u = it.linhas[it.linhas.length - 1];
         Object.assign(it, { ids: it.linhas.map(x => x.id), autores: [...new Set(it.linhas.map(x => x.user).filter(Boolean))], tipo: 'fora', outro: true, onde: 'Marca do calendário de ' + U.brDate(a.entityId) + (u.after ? ' (' + u.after + ')' : ''),
           motivo: 'não é lançamento do dia; refaça no calendário da Produção', dia: { date: a.entityId, lineId: a.field || 'line_vac' } }); itens.push(it); continue; }
-      Object.assign(it, { ids: it.linhas.map(x => x.id), autores: [...new Set(it.linhas.map(x => x.user).filter(Boolean))], tipo: 'fora', outro: true, onde: (ENT_ROT[it.entity] || 'Outro registro') + (a.entityId &amp;&amp; !/^[a-z]+_/.test(a.entityId) ? ' ' + a.entityId : ''),
-        motivo: 'não é lançamento do dia; refaça na tela ' + (it.entity === 'comentário de relatório' ? 'de relatórios' : it.entity === 'meta' || it.entity === 'configuração' || it.entity === 'máquina' ? 'de cadastros' : 'em que foi feito'), dia: null });
+      Object.assign(it, { ids: it.linhas.map(x => x.id), autores: [...new Set(it.linhas.map(x => x.user).filter(Boolean))], tipo: 'fora', outro: true, onde: it.entity === 'base' &amp;&amp; a.action === 'importação' ? 'Importação da base JSON' : (ENT_ROT[it.entity] || 'Outro registro') + (a.entityId &amp;&amp; !/^[a-z]+_/.test(a.entityId) ? ' ' + a.entityId : ''),
+        motivo: it.entity === 'base' &amp;&amp; a.action === 'importação' ? 'a base inteira não é juntada à que está na pasta; use Exportar alterações e importe de novo, se ainda valer' : 'não é lançamento do dia; refaça na tela ' + (it.entity === 'comentário de relatório' ? 'de relatórios' : it.entity === 'meta' || it.entity === 'configuração' || it.entity === 'máquina' ? 'de cadastros' : 'em que foi feito'), dia: null });
       itens.push(it); }
     return itens;
   }
@@ -14762,7 +14762,7 @@ const Store = (() => {
     }
     return {
       intencao: (ops, g) => serie(async () => {
-        const novos = ops.filter(o => o.ids &amp;&amp; o.ids.length).map(o => ({ ids: o.ids, aud: o.aud || [], pasta: g.pasta, baseId: g.baseId, at: Date.now(), quem: (o.quem &amp;&amp; o.quem.user) || S.user || '', est: 'i' }));
+        const novos = ops.filter(o => o.ids &amp;&amp; o.ids.length).map(o => ({ ids: o.ids, aud: o.aud || [], ...(o.inteira ? { inteira: o.inteira } : {}), pasta: g.pasta, baseId: g.baseId, at: Date.now(), quem: (o.quem &amp;&amp; o.quem.user) || S.user || '', est: 'i' }));
         if (!novos.length) return; const ja = new Set(novos.map(x => x.ids[0])); await gravar((await ler()).filter(x => !ja.has(x.ids[0])).concat(novos));
       }),
       ok: ops => serie(async () => {
@@ -14775,12 +14775,13 @@ const Store = (() => {
         const chDe = a => a.entity + '|' + a.entityId + '|' + a.field;
         for (const x of L) {
           if (agora - x.at >= PRAZO) continue;
-          if (x.pasta !== pasta || x.baseId !== db.baseId) { fica.push(x); continue; }
+          if (x.inteira ? String(x.pasta).split('|').pop() !== String(pasta).split('|').pop() : x.pasta !== pasta || x.baseId !== db.baseId) { fica.push(x); continue; }   /* a importação pode ter trocado o baseId: vale a pasta */
           const esta = x.ids.some(i => ids.has(i));
           if (x.est === 'i' &amp;&amp; !esta) continue;   /* intenção que não chegou à base: a alteração continua na fila */
           for (const a of x.aud) { const h = chDe(a), u = ultimo.get(h); if (!u || x.at >= u.at) ultimo.set(h, { at: x.at, after: a.after, perdido: !esta, x }); }   /* a última gravação de cada campo de cada item */
           if (x.est === 'i') { x.est = 'ok'; fica.push(x); continue; }
           if (esta) { fica.push(x); continue; }
+          if (x.inteira) { fica.push(x); if (!(log[0] &amp;&amp; Date.parse(log[0].ts) > x.at)) out.push({ k: x.ids[0], at: x.at, quem: x.quem, itens: [{ onde: x.inteira, seu: 'base inteira', atual: 'não está mais na base: outra gravação ficou por cima' }] }); continue; }   /* PROD-IMPORTA-PERDA */
           const itens = [];
           for (const a of x.aud) {
             let ult = null; for (let k = log.length - 1; k >= 0; k--) { const l = log[k]; if (l.entity === a.entity &amp;&amp; l.entityId === a.entityId &amp;&amp; l.field === a.field) { ult = l; break; } }
@@ -14805,6 +14806,11 @@ const Store = (() => {
       esquecer: ks => serie(async () => { const s = new Set(ks); await gravar((await ler()).filter(x => !s.has(x.ids[0]))); }),
     };
   })();
+  /* PROD-IMPORTA-PERDA: com a página aberta, a importação confirmada que saiu da base da pasta aparece na mesma faixa das perdidas */
+  async function confereInteira(ext) {
+    const x = S.inteira; if (!x || !x.ok || !ext || temIds(ext.db, x.ids)) return;
+    S.inteira = null; S.perdidas = await Duraveis.revisar(ext.db, chaveP(ext.db.baseId, S.backend &amp;&amp; S.backend.pastaId)); emit('perdidas');
+  }
   /* volta para a fila o que outra estação gravou por cima; -1 = a base voltou para trás (nada volta, aviso) */
   function revisar(ext) {
     if (!ext || !S.confirmadas.length) return 0;
@@ -15046,6 +15052,7 @@ const Store = (() => {
           confirmar(S.ops.filter(o => o.rev <= ue.rev0), ue);
           S.baseVersion = ue.version; S.pastaBaseId = ue.baseId; S.ops = S.ops.filter(o => o.rev > ue.rev0); S.ultimaEscrita = null; S.db.saveId = ue.saveId; confirmouUe = true;
         }
+        await confereInteira(ext);
         const volta = revisar(ext);
         if (confirmouUe &amp;&amp; S.rev === ue.rev0 &amp;&amp; volta <= 0) { S.db.databaseVersion = ue.version; S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true; await saveCache(); await fimSessao(true); setStatus('salvo'); emit('saved'); return; }
         const outraGravacao = !!(ext &amp;&amp; ext.db.saveId &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
@@ -15090,7 +15097,8 @@ const Store = (() => {
         next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
         const text = serialize(next);
         if (trocou()) { flushSoon(); return; }
-        await Duraveis.intencao(S.ops.filter(o => o.rev <= rev0), { pasta: chaveP(next.baseId, be0.pastaId), baseId: next.baseId });   /* ATUALIZACAO-PERDIDA (b): antes de escrever */
+        const inteira = S.inteira &amp;&amp; !S.inteira.ok &amp;&amp; temIds(next, S.inteira.ids) ? S.inteira : null;
+        await Duraveis.intencao(S.ops.filter(o => o.rev <= rev0).concat(inteira || []), { pasta: chaveP(next.baseId, be0.pastaId), baseId: next.baseId });   /* ATUALIZACAO-PERDIDA (b): antes de escrever */
         const nossas = S.ops.filter(o => o.rev <= rev0);
         /* prova numa versão maior: os IDs de auditoria das nossas alterações e o último registro do que gravamos (vale também sem fila, depois de
            reabrir com pendência, restaurar ou importar) */
@@ -15120,6 +15128,7 @@ const Store = (() => {
         S.db.databaseVersion = next.databaseVersion; S.db.lastModifiedAt = next.lastModifiedAt; S.db.lastModifiedBy = next.lastModifiedBy;
         S.baseVersion = next.databaseVersion; S.pastaBaseId = next.baseId; S._needBackup = []; S.ultimaEscrita = null; S.db.saveId = next.saveId;
         S.lastSavedAt = U.nowIso(); S.lastReadAt = S.lastSavedAt;
+        if (inteira) { inteira.ok = true; Duraveis.ok([inteira]); }
         confirmar(nossas, { version: next.databaseVersion, baseId: next.baseId, anc, nRest });   /* PROD-CONF: revistas por 24 h */
         S.ops = S.ops.filter(o => o.rev > rev0);
         if (S.rev === rev0) {
@@ -15150,6 +15159,7 @@ const Store = (() => {
       if (S.saving) return null;   /* PROD-CONF: uma gravação começou durante a leitura; ela mesma relê */
       S.lastReadAt = U.nowIso(); readCadastro();
       if (!ext) { setStatus('erro', 'O arquivo da base não foi encontrado na pasta.'); return 'missing'; }
+      await confereInteira(ext);
       if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
       const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
       if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
@@ -15246,7 +15256,7 @@ const Store = (() => {
       const db = criada.db, junto = criada.comDigitado &amp;&amp; S.rev === revC;   /* a base nasceu com tudo o que estava na tela (nada editado durante a criação) */
       if (!junto) await guardaAntesDeTrocar().catch(e => { S.erroGuarda = e; console.warn('pendência', e); });
       S.idCriada = junto ? S.pendId : null; fimSessao(false);   /* PROD-PEND-PASTA: a sessão da tela termina aqui; a pendência dela fica guardada (ou sai abaixo, se entrou na base) */
-      S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = []; S.erroLeitura = null;
+      S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = []; S.inteira = null; S.erroLeitura = null;
       S.db = db; S.formato = ''; S.baseVersion = 1; S.pastaBaseId = db.baseId; S.dirty = false; S.ops = []; S.pendingSince = null; Engine.bumpConfig(); await saveCache();
       setStatus('salvo'); emit('data'); emit('created');
       /* a base nasceu da tela com o digitado (modo local): a pendência dessa sessão já está nela e sai. Vinda de "aguardando" (cache sem o
@@ -15265,7 +15275,7 @@ const Store = (() => {
     if (opts.vez != null &amp;&amp; opts.vez !== conVez) return 'superada';
     fimSessao(false); S.dirty = false; S.ops = []; S.opsOk = true; S.pendingSince = null; S._needBackup = []; S.conflict = null;
     /* só agora, com a base lida, a pasta passa a ser a base da página */
-    S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = [];   /* PROD-CONF: a revisão de 24 h vale só para a pasta em que foi gravada */   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
+    S.backend = backend; S.mode = 'pasta'; S.access = access; S.ultimaEscrita = null; S.confirmadas = []; S.inteira = null;   /* PROD-CONF: a revisão de 24 h vale só para a pasta em que foi gravada */   /* PER-04: confirmação pendente vale só para a pasta em que foi escrita */
     S.erroLeitura = null;   /* PROD-ABRE: a base foi lida (a releitura automática para sozinha) */
     S.ultimaPasta = backend.dir ? backend.dir.name || '' : (backend.name || '');
     S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; S.pastaBaseId = ext.db.baseId; S.trocada = null; S.lastReadAt = U.nowIso();
@@ -15447,6 +15457,10 @@ const Store = (() => {
     S.db = idb; S.baseVersion = idb.databaseVersion; S.formato = '';   /* base atual importada substitui a base bloqueada pela gravação normal */
     S.sessIds = [audit(S.db, { action: 'importação', entity: 'base', entityId: idb.baseId, after: 'base JSON importada', reason, origin: 'importação JSON' }).id];
     S.dirty = true; S.ops = []; S.opsOk = false; S.confirmadas = []; S.rev++; Engine.bumpConfig();
+    /* PROD-IMPORTA-PERDA (25/12/2026): a importação não tem operação na fila; a base inteira fica guardada como pendência antes da gravação.
+       Escrita recusada (outra estação) e F5: é oferecida como as outras guardadas. Confirmada, fica vigiada por 24 h (S.inteira) */
+    S.inteira = { ids: S.sessIds.slice(), inteira: 'Importação da base JSON' };
+    await savePending();
     await flush(); emit('data');
   }
 
@@ -19090,7 +19104,7 @@ function avisoPerdidas() {
   const k = L.map(x => x.k).join(); if (el0 &amp;&amp; el0.dataset.k === k) return;
   const el = el0 || document.createElement('div'); el.id = 'prodPerdidas'; el.className = 'note e no-print'; el.setAttribute('role', 'alert'); el.dataset.k = k;
   const n = L.reduce((t, x) => t + x.itens.length, 0);
-  el.innerHTML = `<b>${n === 1 ? '1 alteração gravada neste navegador não está' : n + ' alterações gravadas neste navegador não estão'} mais na base da Produção.</b> Outra estação gravou por cima enquanto esta página estava fechada. Nada foi refeito: confira e refaça o que ainda valer.
+  el.innerHTML = `<b>${n === 1 ? '1 alteração gravada neste navegador não está' : n + ' alterações gravadas neste navegador não estão'} mais na base da Produção.</b> Outra estação gravou por cima${L.some(x => x.itens.some(i => i.seu === 'base inteira')) ? ' ou um arquivo anterior foi recolocado' : ' enquanto esta página estava fechada'}. Nada foi refeito: confira e refaça o que ainda valer.
     <ul style="margin:6px 0;max-height:170px;overflow:auto">${L.flatMap(x => x.itens.map(i => `<li>${esc(i.onde)}: gravado neste navegador ${esc(i.seu)}; agora ${esc(i.atual)} <span class="small muted">· ${esc(x.quem || '?')} em ${esc(U.brDT(new Date(x.at).toISOString()))}</span></li>`)).join('')}</ul>
     <button type="button" class="btn" data-perd-ok>Entendi</button>`;
   el.querySelector('[data-perd-ok]').onclick = () => Store.esquecerPerdidas();
@@ -77037,8 +77051,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "62d4a590ef055a57b932e7ace107a9d61b7734ad19309920a1b99e0eb79a9c8f",
-      "bytes": 3017583
+      "sha256": "564ace28ba7af765406dc639f6d7a8372ea0e785398a16a4419e17178122580a",
+      "bytes": 3019526
     },
     {
       "id": "perdas",
@@ -77100,7 +77114,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d13d1c8f8c94eafd89d218ae46949c9b898606a0fc7eb39b918cb7ff326123a0",
+  "enginesSha256": "b97c1116a9fdf3cc05b8c74253a5aeabf6fcaa4c107f11891626a4ad8fce44b3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
