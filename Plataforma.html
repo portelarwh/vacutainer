@@ -20731,8 +20731,16 @@ Cfg.base = {
   },
   async list(root) {
     const box = root.querySelector('#bBk'); if (!box) return;
+    /* 25/12/2026: a tela redesenhada mostra na hora a última lista desta pasta e só a troca se mudou; antes virava "Carregando…" e o clique em Restaurar se perdia */
+    const be = Store.S.backend, ult = this.lida &amp;&amp; this.lida.be === be ? this.lida : null;
+    if (ult) this.lista(root, box, be, ult.l);
     try {
-      const be = Store.S.backend, l = await Store.listBackups();   /* RESTAURA-PASTA: Baixar e Restaurar ficam com a pasta desta lista */
+      const l = await Store.listBackups(); if (Store.S.backend !== be) return;
+      const igual = ult &amp;&amp; JSON.stringify(ult.l) === JSON.stringify(l); this.lida = { be, l };
+      if (!igual) this.lista(root, box, be, l);
+    } catch (e) { box.innerHTML = `<p class="ferr">${esc(friendly(e))}</p>`; }
+  },
+  lista(root, box, be, l) {   /* RESTAURA-PASTA: Baixar e Restaurar ficam com a pasta desta lista */
       const daLista = async () => { if (await vacMesmaPasta(Store.S.backend &amp;&amp; Store.S.backend.dir, be &amp;&amp; be.dir)) return true; toast('A pasta conectada mudou: esta lista de backups é da pasta anterior. Nada foi feito.', true); this.list(root); return false; };
       box.innerHTML = l.length ? `<div class="tw" style="max-height:360px"><table><thead><tr><th>Arquivo</th><th>Data</th><th class="n">Tamanho</th><th></th></tr></thead><tbody>${l.slice(0, 200).map(b => `<tr><td class="mono">${esc(b.name)}</td><td>${b.lastModified ? U.brDT(U.isoDate(new Date(b.lastModified)) + 'T' + new Date(b.lastModified).toTimeString().slice(0, 5)) : ''}</td><td class="n">${U.fmt(b.size / 1024)} KB</td><td><button class="btn xs" data-bdl="${esc(b.name)}">${I.down} Baixar</button> <button class="btn xs" data-brs="${esc(b.name)}">Restaurar</button></td></tr>`).join('')}</tbody></table></div><p class="small muted">${l.length} backup(s).</p>` : '<p class="small muted">Nenhum backup ainda.</p>';
       box.querySelectorAll('[data-bdl]').forEach(b => b.onclick = () => run(async () => { if (await daLista()) download(b.dataset.bdl, await be.readBackup(b.dataset.bdl)); }));
@@ -20742,7 +20750,6 @@ Cfg.base = {
         const r = await askReason('Restaurar backup', `<b>${esc(b.dataset.brs)}</b><br>${info}<br>Antes de restaurar, a base atual é copiada para ${esc(PAGE.backupDir)}. A auditoria atual é mantida.`, ['dados corrompidos', 'alteração indevida', 'teste', 'outro']);
         if (r) run(async () => { const x = await Store.restoreBackup(b.dataset.brs, r, be); toast(x &amp;&amp; x.outraPasta ? 'O backup foi restaurado na pasta em que o Restaurar começou. A pasta conectada mudou: a tela mostra a pasta nova.' : 'Backup restaurado.'); }).then(() => { render(); });
       });
-    } catch (e) { box.innerHTML = `<p class="ferr">${esc(friendly(e))}</p>`; }
   }
 };
 
@@ -77297,8 +77304,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "134fe5ad301fcccb8d2ee03b62dbf5693c85ca8d22c4ff74b58bef30ba4f298b",
-      "bytes": 3052669
+      "sha256": "0b1665ef714b559aed2c07d8f23adba3946846202b47fa550585208b99cd7890",
+      "bytes": 3053168
     },
     {
       "id": "perdas",
@@ -77360,7 +77367,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ecd40ba27bd5676772be43086e3fd2f1040c8eb477a82a5aec8860c842264bfe",
+  "enginesSha256": "6cc3238f85e96c73d8246d5becc565bf930d5b2aa61467fff4731c5fcc5c0270",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
