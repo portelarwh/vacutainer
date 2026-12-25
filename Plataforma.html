@@ -45896,12 +45896,16 @@ const ModelosEnv={
     pendente (ou a base por criar), saía uma versão que as outras estações não viam */
  naFila:()=>Store.test?[]:Store.queue.filter(o=>o&amp;&amp;(o.k==='cil'&amp;&amp;['item','novo','cl','clnovo','cat','aprov'].includes(o.t)||o.k==='form'&amp;&amp;o.t==='modelo')),
  async esperaGravar(){const S=Store,fim=performance.now()+30000;if(!S.dir||!S.perm)return;if(!S.saving){clearTimeout(S.t);await S.save()}while(S.saving&amp;&amp;performance.now()<fim)await new Promise(ok=>setTimeout(ok,50))},
- naoEnviou(){const S=Store,n=this.naFila().length,m=!S.dir?'a pasta não está conectada':!S.perm?'a pasta está sem permissão de gravação':S.readErr||S.lastErr||'a gravação ainda não terminou',bg=document.createElement('div');bg.className='l3-mapaenv';
-  bg.innerHTML=`<div class="l3-mapamod" role="alertdialog" aria-label="Modelos não enviados"><h3>Modelos não enviados</h3><div class="note w" id="modelosFila">${n===1?'Uma mudança de modelos ainda não está':n+' mudanças de modelos ainda não estão'} na base: ${esc(m)}</div>
-   <p class="small muted">O celular receberia uma versão que as outras estações não veem. ${n===1?'A mudança continua guardada':'As mudanças continuam guardadas'} neste navegador; envie os modelos depois de gravar.</p>
-   <div class="row" style="justify-content:flex-end"><button class="b" type="button" id="modelosFilaFecha">Fechar</button><button class="b pri" type="button" id="modelosFilaTenta">Gravar e enviar</button></div></div>`;document.body.appendChild(bg);l3Visivel(bg);
+ naoEnviou(){const S=Store,n=this.naFila().length,m=!S.dir?'a pasta não está conectada':!S.perm?'a pasta está sem permissão de gravação':S.readErr||(n?S.lastErr||'a gravação ainda não terminou':'a leitura não terminou'),bg=document.createElement('div');bg.className='l3-mapaenv';
+  bg.innerHTML=`<div class="l3-mapamod" role="alertdialog" aria-label="Modelos não enviados"><h3>Modelos não enviados</h3><div class="note w" id="modelosFila">${n?(n===1?'Uma mudança de modelos ainda não está':n+' mudanças de modelos ainda não estão')+' na base':'A base não foi lida agora'}: ${esc(m)}</div>
+   <p class="small muted">${n?`O celular receberia uma versão que as outras estações não veem. ${n===1?'A mudança continua guardada':'As mudanças continuam guardadas'} neste navegador; envie os modelos depois de gravar.`:'Outra estação pode ter mudado os modelos, e o celular receberia uma versão antiga. Envie quando a leitura voltar.'}</p>
+   <div class="row" style="justify-content:flex-end"><button class="b" type="button" id="modelosFilaFecha">Fechar</button><button class="b pri" type="button" id="modelosFilaTenta">${n?'Gravar e enviar':'Tentar de novo'}</button></div></div>`;document.body.appendChild(bg);l3Visivel(bg);
   const fecha=()=>bg.remove();bg.querySelector('#modelosFilaFecha').onclick=fecha;bg.querySelector('#modelosFilaTenta').onclick=()=>{fecha();this.abrir()};bg.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});bg.querySelector('#modelosFilaTenta').focus()},
- async abrir(){if(this._indo)return;if(this.naFila().length){this._indo=true;try{await this.esperaGravar()}finally{this._indo=false}if(this.naFila().length)return this.naoEnviou()}
+ /* antes de montar o pacote, a base é relida: outra estação pode ter mudado os modelos depois da última leitura. false = não leu */
+ async reler(){const S=Store;if(S.test)return true;if(!S.dir||!S.perm)return false;for(let i=0;i<2;i++)if((await S.reload())!=='abandonado'){telaRedesenhar();return !S.readErr}return false},
+ async abrir(){if(this._indo||document.getElementById('modelosQr'))return;this._indo=true;try{await this._abrir()}finally{this._indo=false}},   /* um toque por vez, com ou sem fila */
+ async _abrir(){if(this.naFila().length)await this.esperaGravar();if(this.naFila().length)return this.naoEnviou();
+  if(!await this.reler())return this.naoEnviou();if(this.naFila().length){await this.esperaGravar();if(this.naFila().length)return this.naoEnviou()}   /* a releitura pode devolver à fila o que outra estação gravou por cima */
   let P,partes,svgs;try{P=await this.assinado();partes=await this.partes(P);svgs=partes.map(x=>this.qrSvg(x))}catch(e){toast(e.message||String(e),1);return}
   const bg=document.createElement('div');bg.className='l3-mapaenv';bg.innerHTML=`<div class="l3-mapamod l3-qrmod" role="dialog" aria-label="Enviar modelos ao celular">
    <div class="l3-qrgrid"><div id="modelosQr" class="l3-qr"></div><div><h3>Enviar modelos ao celular</h3><p class="small" id="modelosSt"></p>
@@ -76056,8 +76060,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "9a4ee3712acbc5381fdededdd693770656ec156fb1a427faf9fb97b25c4161d8",
-      "bytes": 1855946
+      "sha256": "fc2404b9d9b02b94532894b173df633e7e3ceae6e71358f8099b4a03d1dfd642",
+      "bytes": 1856838
     },
     {
       "id": "projetos",
@@ -76077,7 +76081,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b4de7675a350c70713e4647fd462299d86d2d37bcfeaf0adfd7d9ee27651d808",
+  "enginesSha256": "81f7f7f17127b101c1fd7187f23fed9923e3c67f7668e46ac8fe43acc579dcdd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
