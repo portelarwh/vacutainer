@@ -4,9 +4,15 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## Fila do cadastro, resgate e foco · plataforma 3.2.240 (25/12/2026; em revisão)
+## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
 
-Limites de cada item em PENDENCIAS.
+Limites:
+
+- Cadastro recriado: a edição que não couber nele abre o conflito de sempre.
+- Permissão na fila: alteração guardada por versão anterior não tem o ID de quem fez e vale a permissão de quem está usando; no conflito de gravação, quem está na tela ainda decide também pela alteração de outra pessoa (a janela diz de quem é).
+- Aviso de resgate: se outra pessoa mudou depois o mesmo dia, turno ou parada, a pendência continua no aviso; a cópia no navegador não é apagada.
+- Aba pelo endereço: na Administração, só pelo clique em outra aba, como antes.
+- Campo sem identificação: se a quantidade de campos iguais muda no redesenho, o foco não volta, para não cair em outro campo.
 
 - **Cadastro que some com edição na fila (CAD-SUMIU-RECRIA):** a edição espera guardada no navegador. Recriar ou Restaurar, com a senha e a permissão de sempre, grava primeiro o cadastro e depois as edições que esperavam. Teste `cad-recria-fila`.
 - **Permissão na fila do cadastro (CAD-FILA-PERM):** a alteração vale com a permissão de quem a fez, conferida contra o cadastro relido na gravação. Se essa pessoa perdeu a permissão, foi desativada ou saiu do cadastro, nada é gravado: a alteração fica guardada neste navegador, aparece em Cadastros com o motivo e entra sozinha se a permissão voltar. Outra pessoa logada não a assina. Só quem fez pode descartar. Exceção: com essa pessoa desativada ou fora do cadastro, quem edita o assunto pode descartar (nunca aplicar), vendo antes o que será descartado; com a edição bloqueada pela senha, o botão fica desligado e diz por quê; a auditoria registra quem descartou, de quem era e o que era. Esse registro sempre grava quando a pasta voltar, e ninguém o descarta. Se a pessoa for reativada, a alteração só grava quando ela entrar. A auditoria da alteração gravada fica no nome de quem fez. Alterações salvas juntas ficam juntas; descartada a que prendia, as outras são reavaliadas na hora. A edição de um item cuja criação foi descartada continua guardada, com o motivo, sem travar a fila. A conta própria (contrato 4) dispensa a permissão do assunto só na troca da senha da própria pessoa e no autocadastro dela em Consulta (com o perfil Consulta padrão, se faltar). Teste `cad-fila-permissao`.
