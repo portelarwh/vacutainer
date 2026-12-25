@@ -18,9 +18,10 @@ const assert = require('assert/strict');
     await p.evaluate(() => { location.hash = '#/portal'; }); const a = await require('./quadro-pronto.cjs')(p, 'Módulo Administração'); await a.waitForFunction(() => window.vacPagina?.pronto() && Store.mode === 'pasta');
     await a.evaluate(() => { location.hash = '#reuniao=2026-11-14'; }); await a.waitForSelector('#rNovo'); await a.evaluate(() => { window.__av = []; const t = toast; toast = (...x) => { __av.push(String(x[0])); return t(...x); }; });
     await a.fill('#rNovo', 'Item de teste'); await a.click('#rAdd'); await a.waitForSelector('[data-nac]'); await a.fill('.reu-aq', 'Ação com data errada');
-    await a.evaluate(() => { const i = document.querySelector('.reu-ap'); i.type = 'text'; i.value = '2026-02-31'; }); await a.click('[data-nac]'); await p.waitForTimeout(400);
+    // valor e clique no mesmo passo: um redesenho no meio trocaria o campo e o prazo digitado se perderia
+    await a.evaluate(() => { const i = document.querySelector('.reu-ap'); i.type = 'text'; i.value = '2026-02-31'; document.querySelector('[data-nac]').click(); }); await a.waitForFunction(() => __av.some(t => /Prazo inválido/.test(t)));
     assert.ok(await a.evaluate(() => __av.some(t => /Prazo inválido/.test(t))), 'recusa com aviso'); assert.equal(await a.inputValue('.reu-aq'), 'Ação com data errada'); assert.equal(await a.locator('.reu-ac').count(), 0);
-    await a.evaluate(() => { document.querySelector('.reu-ap').value = '2026-02-28'; }); await a.click('[data-nac]'); await a.waitForSelector('.reu-ac'); assert.match(await a.locator('.reu-ac').innerText(), /28\/02\/2026/);
+    await a.evaluate(() => { const i = document.querySelector('.reu-ap'); i.type = 'date'; i.value = '2026-02-28'; document.querySelector('[data-nac]').click(); }); await a.waitForSelector('.reu-ac'); assert.match(await a.locator('.reu-ac').innerText(), /28\/02\/2026/);
     console.log('ok a Reunião diária recusa prazo em data que não existe');
     assert.deepEqual(erros, []);
   });
