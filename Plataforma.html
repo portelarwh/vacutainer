@@ -45642,6 +45642,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const info=vacInfoBase(base),E=sobreEsperam(this.queue,base),naFila=new Set(this.queue.map(o=>String(o.id))),G=new Map(),N=[],novos=[],tirar=[];
   for(const o of this.queue){if(!o||!o._viu||E.has(o)||info.ids.has(String(o.id))||!vacContinua(o._anc,info))continue;const al=velhaAlvo(o);if(al)for(const g of Object.keys(o._viu.f)){const k=JSON.stringify([al.k,al.id,g]);if(!G.has(k))G.set(k,{al,g,L:[]});G.get(k).L.push(o)}}
   for(const{al,g,L}of G.values()){const on=L[L.length-1],Lm=L.filter(o=>o._aba===on._aba||on._viu.s.includes(String(o.id))),cru=velhaReg(base,on,al),rec=velhaTela(base,on,al),val=o=>velhaValores(o,al,null)[g],naBase=o=>velhaValores(o,al,rec||{},base)[g],igual=(a,b)=>velhaSel(a)===velhaSel(b);
+   /* P3-b: empate na fila (mesmo _seq, outra aba, valor diferente): a que fica é a do desempate, com o mesmo aviso do que ela cobriu; uma vez só (_viu.e) */
+   for(const o of L)if(o!==on&amp;&amp;o._seq&amp;&amp;o._seq===on._seq&amp;&amp;!igual(val(o),val(on))&amp;&amp;!(on._viu.e||[]).includes(o.id+'|'+g)){(on._viu.e||(on._viu.e=[])).push(o.id+'|'+g);
+    N.push({t:'entra',k:al.k,id:al.id,g,op:o.id,em:new Date().toISOString(),txt:velhaTexto('entra',false,{base,al,g,on,meu:val(on),dele:val(o),quem:vacPessoa.nome(o.porId,o.por)||'pessoa não identificada',quando:o.em})})}
    const vistos=new Set(Lm.flatMap(o=>o._viu.s)),lo=al.k==='area'?velhaLocais(base):[];
    const cego=new Set();
    /* a fila pode ter alterações de duas abas deste navegador (a recolhida e a do R-01): conta o que viu a aba da última alteração, que é a que fica, e o que viram as que ela já tinha visto (o F5 muda o _aba). O que só a outra aba tinha visto não foi visto nela */
@@ -45664,8 +45667,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     item('volta');novos.push([L,g,A]);continue}
    const T=o=>Date.parse(o.em||0)||0,contradiz=!!on._viu.t&amp;&amp;T(on)<on._viu.t||Ag.some(a=>T(a)>Date.now()),   /* feita depois de ver uma alteração com hora maior, ou a outra tem hora que ainda não chegou: algum relógio está errado */
     viuAntes=a=>L.some(o=>!Lm.includes(o)&amp;&amp;o._viu.s.includes(String(a.id))),   /* outra aba daqui viu a da base antes de fazer a dela, que é anterior a esta: a da base é mais velha, qualquer que seja o relógio de lá */
-    antes=a=>{if(viuAntes(a))return true;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq<on._seq:!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{if(viuAntes(a))return false;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq>on._seq:!contradiz&amp;&amp;T(a)>T(on)};
-   const seguinte=a=>toca(a)===true&amp;&amp;!!on._seq&amp;&amp;minha(a)._seq>on._seq,   /* outra alteração deste navegador, no mesmo campo e feita depois, já está na base: esta é velha, mesmo com outras mais antigas entre as não vistas */
+    antes=a=>{if(viuAntes(a))return true;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?seqAntes(m,on):!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{if(viuAntes(a))return false;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?seqAntes(on,m):!contradiz&amp;&amp;T(a)>T(on)};
+   const seguinte=a=>toca(a)===true&amp;&amp;!!on._seq&amp;&amp;seqAntes(on,minha(a)),   /* outra alteração deste navegador, no mesmo campo e feita depois, já está na base: esta é velha, mesmo com outras mais antigas entre as não vistas */
     nova=Ag.every(depois)||Ag.some(seguinte);if(Ag.every(antes)||!nova&amp;&amp;(!on._conf||L.some(o=>o._viu.troca))){item('entra');novos.push([L,g,A])}else{item('fora',!nova);tirar.push([L,g])}}
   if(!N.length&amp;&amp;!tirar.length)return 0;
   velhaAnotar(this.origem,N);   /* a lista fica gravada antes de a alteração sair da fila: fechar a página no meio não a esconde */
@@ -45922,7 +45925,6 @@ function vinculoAplicar(D,op){
    o ponto do mais velho entra (ou fica) no mapa sem o equipamento, com o que foi feito nele, e um aviso diz quem colocou (colocouAvisa). De outra estação: vale o que está na base, como antes */
 const COLOCOU=new WeakMap();   /* Colocar da fila → {fica|sai: ponto em que o equipamento está ou estava, m: a alteração que o pôs lá}; só na memória */
 function colocouMeu(cod,ponto){let m=null;for(const o of [...(Store._minhas?Store._minhas.values():[]),...Store.queue])if(o&amp;&amp;o._seq&amp;&amp;(o.k==='local'&amp;&amp;o.soSemLocal!=null&amp;&amp;o.ponto&amp;&amp;String(o.ponto.id)===ponto&amp;&amp;String(o.soSemLocal)===cod||o.k==='vinculo'&amp;&amp;!o.seLivre&amp;&amp;String(o.cod)===cod&amp;&amp;String(o.ponto)===ponto)&amp;&amp;(!m||seqAntes(m,o)))m=o;return m}
-const seqAntes=(a,b)=>a._seq<b._seq;
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  /* Entrega 4 · modo sobre: mover e colocar exigem "configurar" também ao aplicar a fila (sessão que mudou antes de gravar); colocar não cria
@@ -46489,8 +46491,12 @@ function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).siz
    foram feitas (dada pela fila durável); o qid (milissegundo + sorteio) só desempata. Sem _seq, fica onde estava. E o Colocar vem antes do que
    depende do ponto dele */
 const dependeDoPonto=(x,id)=>String(pontoAlvo(x))===id||(x.k==='area'&amp;&amp;((x.it&amp;&amp;x.it.pts)||[]).map(String).includes(id));
+/* P3-b (25/12/2026): duas abas que alteram no mesmo instante podem receber o mesmo _seq (o contador é do navegador, sem trava). O desempate é um só, na fila e na conferência com a
+   base: a hora e depois o qid. Assim vale a mesma alteração em qualquer ordem de gravação; conflitos() avisa a que ficou coberta */
+const seqEmpate=(a,b)=>String(a.em||'').localeCompare(String(b.em||''))||String(a.qid||a.id||'').localeCompare(String(b.qid||b.id||''));
+const seqAntes=(a,b)=>(a._seq-b._seq||seqEmpate(a,b))<0;
 function ordenarFila(Q){let ult=-Infinity;const L=(Q||[]).map((o,i)=>{const real=o&amp;&amp;o._seq!=null&amp;&amp;Number.isFinite(+o._seq);if(real)ult=+o._seq;return{o,i,s:real?+o._seq:ult,real}});
- L.sort((a,b)=>(a.s-b.s)||(a.real&amp;&amp;b.real?String(a.o.qid||'').localeCompare(String(b.o.qid||'')):0)||a.i-b.i);
+ L.sort((a,b)=>(a.s-b.s)||(a.real&amp;&amp;b.real?seqEmpate(a.o,b.o):0)||a.i-b.i);
  const R=L.map(x=>x.o);
  for(let i=0;i<R.length;i++){const o=R[i];if(!o||o.k!=='local'||!o.ponto)continue;const id=String(o.ponto.id),j=R.findIndex((x,k)=>k<i&amp;&amp;x&amp;&amp;dependeDoPonto(x,id));if(j>=0){R.splice(i,1);R.splice(j,0,o)}}
  return R}
@@ -76215,8 +76221,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "3f48fdbfd319bb0fa8d8fa325eaa5b50529b7dc217220b9c4532500837ef6ddd",
-      "bytes": 1874557
+      "sha256": "e8719ccc66d48abd91cd11ba492425891d7f1c023b07f5a83b5568c824f1392d",
+      "bytes": 1875549
     },
     {
       "id": "projetos",
@@ -76236,7 +76242,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "51d8f5f35f17b264cbf68f2aabc805da38b8e33708865ed1e02dc4b0a519c492",
+  "enginesSha256": "93d973588b0b69e08866e7f7b289b6a0185a1408a4d531e0316a9ce253ccf834",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

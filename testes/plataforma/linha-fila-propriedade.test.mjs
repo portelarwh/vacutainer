@@ -385,3 +385,13 @@ test('LINHA-COLOCAR-VOLTA: o Colocar de outra estação continua valendo, e o av
  const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(43)),C=estacao('Bia',P,rel,prng(44));for(const E of[A,C]){await E.abrir();await E.salvar()}await A.S.reload();
  coloca(C,rel,'pt-bia','X01');coloca(A,rel,'pt-ana','X01');await C.salvar();await A.salvar();assert.deepEqual([eqDe(P,'pt-bia'),eqDe(P,'pt-ana')],[['X01'],null]);assert.ok(A.avisos.some(a=>/X01: Colocar no mapa não gravado\. Outra estação \(Bia\) já tinha colocado/.test(a)),A.avisos.join(' | '));
 });
+
+/* P3-b (25/12/2026): duas abas alteram o mesmo campo no mesmo instante e recebem o mesmo número de ordem. O desempate é um só, e a coberta aparece na faixa, uma vez */
+test('empate de duas abas no mesmo instante: a mesma alteração vale em qualquer ordem de gravação, e a outra aparece no aviso',async()=>{
+ for(let k=0;k<12;k++){for(const modo of ['fila','AB','BA']){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(60+k)),B=estacao('Ana',P,rel,prng(160+k),A);for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();
+   rel.t+=5000;const s0=A.ls.getItem('ls.linha.seq');A.commit({k:'ponto',it:{id:'1',nome:'da A'}});if(s0==null)A.ls.removeItem('ls.linha.seq');else A.ls.setItem('ls.linha.seq',s0);B.commit({k:'ponto',it:{id:'1',nome:'da B'}});
+   const[a,b]=[A,B].map(E=>E.S.queue.at(-1));assert.equal(a._seq,b._seq,'empate');
+   if(modo==='fila'){await A.quieto();for(const f of A.sai)f();A.vivo.v=false;await B.S.colher();await B.salvar();await B.salvar()}else for(const E of modo==='AB'?[A,B,A]:[B,A,B])await E.salvar();
+   const v=P.base().pontos.find(p=>p.id==='1').nome,N=notas(B),perdeu=v==='da A'?'da B':'da A';assert.equal(v,a.qid>b.qid?'da A':'da B',modo+': o desempate decide');assert.equal(N.length,1,modo+': um aviso; '+JSON.stringify(N));assert.ok(N[0].txt.includes(v)&&N[0].txt.includes(perdeu),N[0].txt);assert.equal(B.S.queue.length,0)}
+ }
+});
