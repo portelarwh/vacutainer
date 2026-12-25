@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## WASTE-AVISO · Waste: o aviso de alteração que saiu da base só fala do que sabe · 25/12/2026, a publicar
+
+- **Escrita que falhou antes de trocar o arquivo:** nunca chegou à pasta e deixa de ser procurada nela. A alteração continua na fila, como antes.
+- **Por pasta:** descartar uma cópia não gravada só mexe no acompanhamento da pasta conectada.
+- **Gravação interrompida** (página fechada ou erro ao fechar o arquivo): se a alteração não está na base e não está na fila nem em "Alterações não gravadas", o aviso diz que a gravação foi interrompida e pode não ter chegado à pasta. "Já gravada" só aparece para a que foi confirmada.
+- **Refeita pela fila:** a mesma operação com outra linha na auditoria conta como a mesma, uma vez só.
+- **Auditoria esvaziada à mão:** sem linha tão antiga quanto a alteração, vale o efeito dela na base (campos da Configuração, ordem restaurada, comentário editado). O que continua valendo não vira aviso.
+- **Guardado só no navegador:** a linha da auditoria, o código do item e, para edição sem item novo, os valores da operação (7 dias). Nada novo na base.
+- **Teste:** `waste-aviso`.
+
 ## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · 25/12/2026, a publicar
 
 A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado em `partialOut`.
