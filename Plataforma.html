@@ -45282,14 +45282,14 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* LEITURA-CRIA: o aviso diz como criar a base depois (coordenação, item 4); r2 (juiz): guardado em _msgCriar para a faixa fixa */
  naoCriar(){return this._msgCriar=`A base de ${PAGE.tituloCurto} não está nesta pasta; nada foi gravado. As alterações ficam pendentes neste navegador.`+(sobreCasca()?' Para criar a base, abra a Linha 360° pelo menu da plataforma: o Mapa por cima da ficha não cria a base.':` Para criar a base aqui, ${window.__vacEmbedded?'toque em Trocar pasta, no alto da plataforma,':'toque em Conectar pasta'} e escolha esta mesma pasta: a página pergunta de novo.`)},
  async usar(h){const tela0=vacNaTela(),vez=this._usarVez=(this._usarVez||0)+1;vacTelaParar(this);this._recusouVincular=null;await vacVincularFila(this,h);const antes={dir:this.dir,dirName:this.dirName,perm:this.perm};this.dir=vacRaiz(h);this.dirName=h.name;this.perm=true;this._bases=false;this.sumiu=false;this._criarOk=null;this._criarNao=null;fotosEsquecer();if((await this.reload())==='abandonado'){if(this.dir&amp;&amp;this.perm&amp;&amp;!this._lendoN&amp;&amp;(await this.reload())==='abandonado'&amp;&amp;!this._lendoN)this.readErr=VAC_PASTA_MUDOU;   /* LEITURA-CRIA r4 (coordenação): ninguém mais lê a pasta atual, então relê uma vez; se mudar de novo, avisa na tela */
-  render();return}   /* LEITURA-CRIA r4 (juiz): a pasta mudou durante a leitura (o init() ou outra escolha): não pergunta nem volta à pasta anterior */
+  renderGuardando();return}   /* LEITURA-CRIA r4 (juiz): a pasta mudou durante a leitura (o init() ou outra escolha): não pergunta nem volta à pasta anterior */
   
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
-  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){render();return}if(sobreCasca()||!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);render();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela (escondido ou aberto por cima de outra página, também quando a sobreposição fechou durante a leitura): não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
+  if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){renderGuardando();return}if(sobreCasca()||!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);renderGuardando();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela (escondido ou aberto por cima de outra página, também quando a sobreposição fechou durante a leitura): não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
      /* SOBRE-CRIA (23/12/2026): no Mapa aberto por cima da ficha não pergunta nem cria; sobreConferir diz o motivo e fecha */
-   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();fotosEsquecer();if(this.dir&amp;&amp;this.perm)await this.reload();else lerFotos(true);   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */toast('Pasta não conectada: nada foi criado.');render();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
-  await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();render()},
- async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();fotosEsquecer();if(this.dir&amp;&amp;this.perm)await this.reload();else lerFotos(true);   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
+  await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();renderGuardando()},
+ async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();renderGuardando()}}catch(e){toast(e.message,1)}},
  async sub(path,create){let d=this.dir;for(const p of path.split('/').filter(Boolean))d=await d.getDirectoryHandle(p,{create:!!create});return d},
  async ler(){let f,t;try{({f,t}=await vacLerSemTroca(()=>this.dir.getFileHandle(PAGE.baseFile)))}catch(e){if(vacNaoAchou(e))return null;throw e}if(!f.size)return null;const lidoF={m:f.lastModified,s:f.size,t};   /* ATUALIZACAO-PERDIDA (a): o arquivo que serviu de base, conferido antes de escrever */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
  let o;try{o=JSON.parse(t)}catch(e){throw new Error(PAGE.baseFile+' com JSON inválido')}const fm=typeof vacFormatoBase==='function'?vacFormatoBase(o,'vac-linha360',1):'';if(fm)throw new Error(fm);const v=validarBase(o);if(v.length)throw new Error('base com problema: '+v.join('; '));VAC_LIDO.set(o,lidoF);return o},
@@ -45447,9 +45447,13 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* o foco (e o botão Atualizar) relê a base; na planta (Visão e Configuração) só redesenha se o que a tela mostra mudou (base, fontes, cadastro, dia, hora ou turno) */
 function telaRetrato(){const S=Store;return JSON.stringify([S.data.rev,S.data.revId,S.queue.length,S.sumiu,S.baseFound,S.readErr,S.lastErr,Ext.par,Ext.oee,Ext.equip,Ext.inic,Ext.erros,typeof vacCad==='function'?vacCad():null,hoje(),turnoAgora(),Math.floor(Date.now()/36e5)])}
 /* redesenho que não vem de um gesto da pessoa: espera o menu ou a escolha fecharem e mantém abertas as linhas da tabela */
-function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()||cilCalArr){App.tRedesenho=setTimeout(telaRedesenhar,500);return}
- const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;const gv=telaGuarda();render();gv();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
+function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()||cilCalArr){App.tRedesenho=setTimeout(telaRedesenhar,500);return}telaPinta()}
+function telaPinta(){
+ const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;const gv=telaGuarda();App.fica=1;try{render()}finally{App.fica=0}gv();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
  const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}}
+/* ABRE-FOCO-CAMPO (24/12/2026): redesenho que a pessoa não pediu e que não pode esperar (a pasta conectou, a casca repôs a mesma aba, o cadastro mudou em
+   outra aba): foco, cursor, digitado e rolagem ficam. Os editores seguem a regra deles (telaGuarda e rascunhos, dentro do telaPinta) */
+function renderGuardando(){vacPagina.guardando(telaPinta)}
 /* com um contorno em desenho, nada que mude a altura acima da planta entra na tela: espera salvar ou cancelar */
 const desenhando=()=>App.tab==='config'&amp;&amp;!!App.desenho;
 /* como achar de novo, depois do redesenho, o que estava com o foco */
@@ -49018,8 +49022,8 @@ const ic=(n,c)=>typeof vacIcone==='function'?vacIcone(n,c):'';
 const abaOk=t=>ABAS.some(a=>a[0]===t);
 function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
 /* Entrega 4 · outra aba tira o modo sobre; a que a casca entrega junto com a rota sobre=1 (vacPagina.ir: rota() e depois ir(aba)) não */
-function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
- App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);render()}
+function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';const mesma=App.tab===tab;App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
+ App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);if(mesma)renderGuardando();else render()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dado", nunca como zero.</p>`}
 function semPasta(){return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
@@ -49502,7 +49506,8 @@ function render(){clearTimeout(App.tRedesenho);fotoSugFechar();arvCache=nomeCach
 const v2=$('.l3-vp');if(v2&amp;&amp;sl){v2.scrollLeft=sl[0];v2.scrollTop=sl[1]}
  /* 1.5.0 · foco num ponto da planta (grupo de fotos, Ctrl + roda): [x%, y%, deslocamento do cursor na janela] */
  if(v2&amp;&amp;App.centro){const cv=$('#cv'),[x,y,ox,oy]=App.centro;v2.scrollLeft=cv.offsetWidth*x/100-(ox??v2.clientWidth/2);v2.scrollTop=cv.offsetHeight*y/100-(oy??v2.clientHeight/2)}App.centro=null;
- if(sy||!cilMesmaTela())scrollTo(0,sy);ligar();ligarEq();sobreTela();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
+ const mt=cilMesmaTela();if(sy||!mt&amp;&amp;!(App.fica&amp;&amp;App.tab!=='cil'))scrollTo(0,sy);   /* ABRE-FOCO-CAMPO: no redesenho que a pessoa não pediu a plataforma não rola (a Limpeza tem a regra dela, cilMesmaTela) */
+ ligar();ligarEq();sobreTela();const eqI=eb&amp;&amp;$('#eqBusca');if(eqI){eqI.focus({preventScroll:true});eqI.setSelectionRange(...eb)}const eqF=ef&amp;&amp;$$('[data-'+ef+']').find(x=>x.dataset[ef]===ev);if(eqF)eqF.focus({preventScroll:true});anunciarEq();if(el&amp;&amp;$('#eqLista'))$('#eqLista').scrollTop=el;if(App.tab==='form')ligarForm();if(App.tab==='cil')ligarCil();
  if(v2){const w=v2.clientWidth;if(fotosAtivo()&amp;&amp;w&amp;&amp;Math.abs(w-(App.vpW||900))>40){App.vpW=w;return render()}App.vpW=w||App.vpW}}
 function pctDe(e){const r=$('#cv').getBoundingClientRect();return[Math.max(0,Math.min(100,+((e.clientX-r.left)/r.width*100).toFixed(2))),Math.max(0,Math.min(100,+((e.clientY-r.top)/r.height*100).toFixed(2)))]}
 function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').oncontextmenu=menuLocal;const on=(s,ev,f)=>{const e=$(s);if(e)e[ev]=f};const av=$('#avConn');if(av)av.onclick=e=>{e.preventDefault();Store.dir?Store.reconnect():Store.pick()};
@@ -49785,11 +49790,11 @@ function vacGuiaAba(){return App.tab}
 (async()=>{App.quem=ptQuem();applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b" id="btnSync" title="Reler Paradas, Produção, Equipamentos e Iniciativas e gravar pendências">Sincronizar</button><button class="b" id="btnMail" title="Copia o relatório do período, com o gráfico, para colar num e-mail do Outlook">Copiar para o Outlook</button><button class="b" id="btnImp" title="Imprimir ou salvar em PDF">Imprimir</button>';$('.vpage .wrap').appendChild(va);
  $('#btnSync').onclick=async()=>{if(Store.test)return toast('Modo de teste: nada a sincronizar');if(!Store.dir)return Store.pick();if(!Store.perm)return Store.reconnect();await Store.reload();await Store.save();render();toast('Sincronizado')};$('#btnImp').onclick=()=>window.print();$('#btnMail').onclick=()=>{if(App.tab!=='mapa')ir('mapa');setTimeout(emailLinha,60)};
- window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros'){const v=cilFoco();render();v()}if(e.key==='vac.userId'&amp;&amp;App.cil&amp;&amp;App.cil.dono!=null)render()});
+ window.addEventListener('storage',e=>{if(e.key==='vac.theme')applyTheme();if(e.key==='vac.cadastros')renderGuardando();if(e.key==='vac.userId'&amp;&amp;App.cil&amp;&amp;App.cil.dono!=null)render()});
  const h0=location.hash;if(/^#aba=/.test(h0)){const t=h0.slice(5).split('&amp;')[0];if(abaOk(t))App.tab=t}
  render();if(vacDemo.ativo){Store.test=true;const lerDemo=()=>{Ext.par=vacDemo.exports('paradas');Ext.oee=vacDemo.exports('oee');Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Ext.erros={};render()};
   vacDemo.registrar('linha',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},lerDemo);vacDemo.publicar('linha');rota();lerPlanta();return}
- if(h0==='#teste')return enterTest();await Store.init();render();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
+ if(h0==='#teste')return enterTest();await Store.init();renderGuardando();lerPlanta();if(h0&amp;&amp;(!/^#aba=/.test(h0)||/^#aba=[^&amp;]*&amp;(ponto|semlocal)=/.test(h0)))rota()})();
 
 </script>
 <script>
@@ -75845,8 +75850,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "c26e905cac5ec381c83792dcfb06e602579f0326163c67cbe059bd36c217ed22",
-      "bytes": 1853145
+      "sha256": "48f0f6d356e96be1ef78fbb9189b4ea4e5e184bca22528b47d394bbbe2d4eb9c",
+      "bytes": 1853846
     },
     {
       "id": "projetos",
@@ -75866,7 +75871,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "29a1ed873ab127cc4f86587d996c7a60e4c0ffdf93c87f8c22f03e34a8f0bc4a",
+  "enginesSha256": "d7db8c4eac453daf4e9eab93c533bd38ac3b007bdbb7e6b4d80298c11563d37e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
