@@ -10434,21 +10434,27 @@ const CargaTab={
   for(const x of rows){const m=mesDe(x);if(m!==null)fin.set(String(x.cod),m)}
   const por=new Map();for(const[c,m]of fin)if(m){if(!por.has(m))por.set(m,[]);por.get(m).push(c)}
   const r=new Map();for(const x of rows){const m=fin.get(String(x.cod))||'';if(m&amp;&amp;por.get(m).length>1)r.set(x,{m,cods:por.get(m)})}return r},
+ /* equipamentos: linhas dadas que desativam um pai, com os filhos que continuam ativos no estado resultante (gravado + lote), como o Inativar avisa */
+ paiFora(D,rows){const fin=new Map((D.equipamentos||[]).map(e=>[String(e.codigo),e]));
+  for(const x of rows)fin.set(String(x.cod),x.novo?x.item:{...fin.get(String(x.cod)),...Object.fromEntries(Object.entries(x.mud||{}).map(([k,m])=>[k,m.depois]))});
+  const E=[...fin.values()].filter(e=>e.ativo!==false&amp;&amp;e.pai!=null),r=new Map();
+  for(const x of rows)if(!x.novo&amp;&amp;x.mud&amp;&amp;x.mud.ativo&amp;&amp;x.mud.ativo.depois===false){const F=E.filter(e=>String(e.pai)===String(x.cod)).map(e=>e.codigo+' · '+(e.nome||''));if(F.length)r.set(x,F.join(', '))}return r},
  ops(P){const motivo=`carga por tabela (${P.arq})`;return P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).map(x=>x.novo?{acao:'criação',tipo:P.t,codigo:x.cod,item:x.item,motivo,origem:'planilha'}:{acao:'edição',tipo:P.t,codigo:x.cod,mudancas:x.mud,motivo,origem:'planilha'})},
  prev(P,depois){const T=CAD_T[P.t],lab=k=>(P.C.find(c=>c.k===k)||{l:k}).l,col=k=>P.C.find(c=>c.k===k)||{ty:'txt'};
   const mb=Modal.open('<div id="cgBox"></div>'),box=mb.querySelector('#cgBox');
-  const draw=()=>{const nv=P.L.filter(x=>x.novo&amp;&amp;!x.erros.length).length,alt=P.L.filter(x=>!x.novo&amp;&amp;!x.igual&amp;&amp;!x.erros.length).length,ig=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;!(x.avisos&amp;&amp;x.avisos.length)).length,pe2=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;x.avisos&amp;&amp;x.avisos.length).length,er=P.L.filter(x=>x.erros.length).length,sel=P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).length;
+  const draw=()=>{const nv=P.L.filter(x=>x.novo&amp;&amp;!x.erros.length).length,alt=P.L.filter(x=>!x.novo&amp;&amp;!x.igual&amp;&amp;!x.erros.length).length,ig=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;!(x.avisos&amp;&amp;x.avisos.length)).length,pe2=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;x.avisos&amp;&amp;x.avisos.length).length,er=P.L.filter(x=>x.erros.length).length,sel=P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).length,pf=P.t==='equipamentos'?this.paiFora(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length)):new Map();
    box.innerHTML=`<h2>Importar ${esc(T.nome.toLowerCase())}</h2><p class="small muted">${esc(P.arq)} · <b>${nv}</b> novo(s) · <b>${alt}</b> alterado(s) · ${ig} igual(is) · ${pe2?`<b>${pe2}</b> só com período diferente (use a ficha) · `:''}${er?`<b style="color:var(--crit)">${er} com erro</b>`:'0 com erro'}. Só o que estiver marcado é gravado; o que não está na planilha não muda.</p>
     <div class="tw" style="max-height:56vh"><table class="cadst small"><tr><th><input type="checkbox" id="cgTodos" aria-label="Marcar todos"></th><th>Linha</th><th>Código</th><th>Situação</th><th>O que muda</th></tr>
     ${P.L.filter(x=>!x.igual||x.erros.length||(x.avisos&amp;&amp;x.avisos.length)).map(x=>{const idx=P.L.indexOf(x);return`<tr><td>${x.erros.length||x.igual?'':`<input type="checkbox" data-cg="${idx}" ${x.marcado?'checked':''} aria-label="Gravar ${esc(x.cod)}">`}</td><td class="n">${x.lin}</td><td class="mono">${esc(x.cod||'—')}</td><td>${x.erros.length?'<span class="pill crit">erro</span>':x.novo?'<span class="pill ok">novo</span>':x.igual?'<span class="pill none">só período</span>':'<span class="pill warn">alterado</span>'}</td>
-     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
+     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${pf.has(x)?`<div class="small warn">É pai de: ${esc(pf.get(x))}. Eles continuam ativos e passam a mostrar "pai desativado".</div>`:''}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="cgCanc">Cancelar</button><button class="b p" id="cgOk" ${sel?'':'disabled'}>Gravar ${sel} item(ns)</button></div>`;
    box.querySelectorAll('[data-cg]').forEach(c=>c.onchange=()=>{P.L[+c.dataset.cg].marcado=c.checked;draw()});
    const tt=box.querySelector('#cgTodos');tt.onchange=()=>{P.L.forEach(x=>{if(!x.erros.length&amp;&amp;!x.igual)x.marcado=tt.checked});draw()};
    box.querySelector('#cgCanc').onclick=()=>Modal.close(true);
    box.querySelector('#cgOk').onclick=()=>{if(!Cad.podeEditarAssunto(admAssuntoDe(P.t)))return;const ops=this.ops(P);if(!ops.length)return;
     if(P.t==='equipamentos'){const rc=this.mesConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rc.size){const [c]=[...rc.values()];return toast(`Com as linhas marcadas, o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')}). Marque também a linha que o libera ou desmarque a que o recebe.`,8000,true)}
-     const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}}
+     const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}
+     const pf=[...this.paiFora(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length))];if(pf.length&amp;&amp;!confirm(pf.map(([x,F])=>`${x.cod} é pai de: ${F}.`).join('\n')+'\nEles continuam ativos e passam a mostrar "pai desativado". Gravar mesmo assim?'))return}
     const r=Cad.ops(ops);if(r===false)return;Modal.close(true);Cad.confirmar(r,`${ops.length} item(ns) de ${T.nome.toLowerCase()} importado(s).`);if(depois)depois()}};
   draw()}};
 /* ADM-DIGITA: a busca redesenha a lista um instante depois da última tecla. Se nesse meio-tempo a pessoa foi para outro campo, o foco fica onde ela está; se trocou de aba, a busca antiga não desenha nada */
@@ -77068,14 +77074,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "ce67cf0a972f9e2d044b63e96b6e66f89f6f1e17acf6917d47178da821329833",
-      "bytes": 1972406
+      "sha256": "0eb73b867b36fd83386392e4fb6948e683547366720b194368d7f9f980c191a3",
+      "bytes": 1973588
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3c84d47911a7e9d16edf4798136d84f073aa57079c363f4f9c6d05ef0f9f0c88",
+  "enginesSha256": "852a1520669e2acd7ab04d7e77cd266d2ac0fc7c12937a7bb334e84d2c08b51b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
