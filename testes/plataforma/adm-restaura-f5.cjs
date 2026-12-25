@@ -6,6 +6,8 @@
 //     revisão: nada é gravado por cima e o aviso cita a restauração.
 //   6 navegador sem espaço + pasta fora: avisa na hora, a faixa oferece Baixar (com a alteração) e não diz que ficou neste computador; depois do F5 não diz
 //     "foram gravadas".   7 sem espaço e a pasta volta com a página aberta: grava e a faixa sai.   8 sem espaço com a pasta no ar: grava normal, sem faixa.
+//   9 (V1 do juiz) alteração 1 escrita sem conferência, a 2 com a pasta fora; a pasta volta, a sincronização começa e a página recarrega antes da escrita: a 2 é
+//     gravada, sem "a base da pasta mudou" e sem download.   9b o mesmo, mas outra estação gravou no meio: nada por cima, com download.
 // Uma estação na pasta fictícia (OPFS); a outra é escrita direta no arquivo. Dados fictícios.
 const assert = require('assert/strict'), fs = require('fs'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + JSON.stringify(info).slice(0, 900)}`); if (!ok) falhas.push(nome); };
@@ -15,7 +17,7 @@ const N = 'portal-base.json', so = process.argv[2] ? process.argv[2].split(',') 
     const baixou = []; A.p.on('download', async d => { const f = await d.path().catch(() => null); baixou.push({ n: d.suggestedFilename(), t: f ? fs.readFileSync(f, 'utf8') : '' }); });
     const prep = () => A.f.evaluate(() => { window.__av = []; });
     /* os avisos da abertura também contam: varre o toast desde o começo da página (um observador ficaria preso ao documento trocado do quadro) */
-    await A.p.context().addInitScript(() => { const L = window.__tx = []; setInterval(() => { for (const e of document.querySelectorAll('#toast,.toast,[id^=toast],#admGuarda')) { const t = e.innerText || e.textContent || ''; if (t && !L.includes(t)) L.push(t); } }, 40); });
+    await A.p.context().addInitScript(() => { const L = window.__tx = []; setInterval(() => { for (const e of document.querySelectorAll('#toast,.toast,.toasts,[id^=toast],#admGuarda')) { const t = e.innerText || e.textContent || ''; if (t && !L.includes(t)) L.push(t); } }, 40); });
     const textos = () => A.f.evaluate(() => (window.__tx || []).join(' | '));
     const pronto = () => A.f.waitForFunction(() => window.vacPagina?.pronto() && Store.mode === 'pasta', null, { timeout: 60000 });
     const abre = async () => { await A.p.reload(); await A.p.evaluate(() => { location.hash = '#/portal'; }); A.f = await quadro(A.p, 'Módulo Administração'); await pronto(); await A.p.evaluate(async () => { window.fixtureDir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); }); await A.p.waitForTimeout(1800); await prep(); };
@@ -50,6 +52,11 @@ const N = 'portal-base.json', so = process.argv[2] ? process.argv[2].split(',') 
       caso(e.faixa && !e2.faixa && !e2.pend && b.config.zzR === 'zz7', '7 sem espaço e a pasta volta com a página aberta: grava e a faixa sai', { e, e2, r: b.config.zzR }); }
     if (roda('8')) { await cheio(); await A.f.evaluate(() => Store.commit('Alteração zz8', b => { b.config.zz8 = 1; })); const e = await est(), b = await ler(); await sara(); await abre(); const e2 = await est(), b2 = await ler();
       caso(!e.faixa && !e.pend && b.config.zz8 === 1 && b2.config.zz8 === 1 && !e2.pend, '8 sem espaço com a pasta no ar: grava, sem faixa', { e, e2 }); }
+    const com = m => A.f.evaluate(m => Store.commit('Alteração ' + m, b => { b.config[m] = 1; }), m);
+    /* a 1 chega ao arquivo e a rede cai antes da conferência; a 2 é feita com a pasta fora */
+    const meia = async (a, b) => { await A.f.evaluate(() => { const r0 = window.__r0 = Store.readRemote, w0 = window.__w0 = window.__w0 || Store.writeFile; Store.writeFile = async function (d, n, ...x) { const r = await w0.call(this, d, n, ...x); if (n === 'portal-base.json') Store.readRemote = async () => { throw new DOMException('caiu (teste)', 'NetworkError'); }; return r; }; }); await com(a); await com(b); await A.f.evaluate(() => { Store.readRemote = __r0; Store.writeFile = __w0; }); };
+    for (const [n, outra] of [['9', 0], ['9b', 1]]) if (roda(n)) { const x = 'zz' + n + 'x', y = 'zz' + n + 'y'; await abre(); await meia(x, y); const m = await ler(); await escrita('antes'); await A.f.evaluate(() => { Store.sync(true); }); await presa(); if (outra) await poe({ ...m, rev: m.rev + 1, config: { ...m.config, zzOutra: 9 }, audit: m.audit.concat({ t: '2026-11-15T12:00:09Z', u: 'B', a: 'y9', d: '' }) }); baixou.length = 0; await abre(); const b = await ler(), t = await textos(), e = await est();
+      caso(m.config[x] === 1 && !m.config[y] && b.config[x] === 1 && !e.pend && (outra ? !b.config[y] && b.config.zzOutra === 9 && baixou.length === 1 && /base da pasta mudou/.test(t) : b.config[y] === 1 && !baixou.length && !/base da pasta mudou/.test(t)), n + (outra ? ' idem, com outra estação no meio: nada por cima e a cópia é baixada' : ' a 1 sem conferência, a 2 pendente, F5 no começo da sincronização: a 2 é gravada'), { m: [m.config[x], m.config[y]], b: [b.config[x], b.config[y]], e, baixou: baixou.map(q => q.n), t: t.slice(0, 300) }); }
     assert.deepEqual(A.erros, [], 'erros de página');
   }, ['A']);
   if (falhas.length) { console.error(falhas.length + ' caso(s) vermelho(s)'); process.exit(1); }

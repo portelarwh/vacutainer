@@ -5802,7 +5802,11 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   el.innerHTML=`<b>Alteração não guardada: ${esc(this.oQue())}.</b> Ela ainda não foi para a pasta e este navegador está sem espaço. Se esta página fechar ou recarregar, ela se perde. Esta página tenta gravar de novo quando a pasta responder. <button type="button" class="b sm" data-baixar>Baixar</button>`;
   el.querySelector('[data-baixar]').onclick=()=>downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json')},
  oQue(){const a=(this.B.audit||[]).at(-1);return a?`"${a.a}${a.d?' ('+a.d+')':''}"`:'a alteração'},
- async gravarConferido(from=this.pendFrom,ult=this.pendUlt){this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.guardaBase(true,from,ult);const m=await this.writeRemote();if(m)return m;await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
+ /* ADM-PROVA-AVANCA (25/12/2026, juiz do ADM-RESTAURA-F5): a pasta já tem a minha gravação anterior (a última linha dela é a prova; só a conferência tinha falhado) e a página
+    vai gravar a alteração seguinte por cima. A prova nova toma o lugar da anterior, então o ponto de partida guardado passa a ser essa gravação. Sem isto, recarregar antes da
+    escrita dava "A base da pasta mudou" sem ninguém ter mexido, e a alteração ficava só no _NAO-GRAVADO */
+ avancaPartida(from,ult){if(this.pending&amp;&amp;this.prova)try{const l=JSON.parse(this._lido);if(this.ultDe(l)===this.prova){from=this.pendFrom=l.rev||0;ult=this.pendUlt=this.prova}}catch(e){/* nada lido ou ilegível: fica o ponto de partida de antes */}return[from,ult]},
+ async gravarConferido(from=this.pendFrom,ult=this.pendUlt){[from,ult]=this.avancaPartida(from,ult);this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.guardaBase(true,from,ult);const m=await this.writeRemote();if(m)return m;await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
  async connect(dir,opts={}){return vacEspera.conecta(dir,opts.ask?'pede':'',()=>{this.troca=this.mode==='pasta';return vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._connect(dir,opts)},()=>this.pending).finally(()=>{this.troca=false})})},
  async _connect(dir,{ask=false}={}){if(!dir)return false;this.motivo='';let p=await dir.queryPermission({mode:'readwrite'});if(p!=='granted'&amp;&amp;ask)p=await dir.requestPermission({mode:'readwrite'});if(p!=='granted'){this.motivo='o navegador não deu permissão de gravação na pasta';return false}
   /* 1.8.9 · bases em 00. Bases: o Portal lê/grava as dele (portal-base e cadastros) por vacRaiz */
@@ -77268,14 +77272,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "611bd821bbe7a410661c7697dd544ae8b2c5a858eb82d3d02dd7b861af04964e",
-      "bytes": 1975067
+      "sha256": "fd214de5d3a5e72d8f24b212bbb7b6e0709315752c1e2d14b39eeb600f5038e5",
+      "bytes": 1975851
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2c15f2f73c0fec5761d5820e3d9483fc8d8e560f9d61015899d555d1e0d72696",
+  "enginesSha256": "f2aae67df2a9729f44b40ff775e1c8af886a4a53dcf91c4fcc2042e4203152d9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
