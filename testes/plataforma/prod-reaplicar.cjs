@@ -3,10 +3,10 @@
 //   R1 o registro que na base está igual ao ponto de partida entra sozinho (depois do Confirmar); a auditoria diz quem fez e quem aplicou
 //   R2 o registro que mudou na base mostra os dois valores; "usar o meu" grava o meu
 //   R2b "manter o da base" deixa o da base e a guardada sai (decidida)
-//   R4 aplicar de novo a mesma guardada não repete nada (ID de auditoria)
+//   R4 aplicar de novo a mesma guardada não repete nada (a base já tem o valor)
 //   R5 guardada de outra base: não reaplica (só exportar)
 //   R6 tela: a janela da guardada tem "Reaplicar na base da pasta", a lista e um botão só de confirmar
-//   R7 turno inativo no cadastro: o item fica na lista com o motivo e não entra
+//   R7 turno inativo no cadastro: a observação entra, como na tela
 //   R8 sem permissão de gravação: nada entra
 //   R9 a escolha vale só para o valor que a pessoa viu (outra estação mudou de novo: volta para escolher)
 //   R10 dia criado sem a pasta entra inteiro, com o turno e a auditoria dele; R10b o mesmo dia lançado por outra estação é adotado
@@ -17,7 +17,8 @@
 //   R15 dia fechado na base: o item fica na lista com o motivo
 //   R16 a base muda com a janela aberta: o que mudou não entra e a tela diz
 //   R18 início e fim da parada são um grupo: "manter o da base" não mistura o início de um com o fim do outro
-//   R19 hora dividida sem a pasta: nada entra pela metade; R20 dia lançado pelo total na outra estação: a hora não entra
+//   R19 hora dividida sem a pasta: nada entra pela metade; R20 dia lançado pelo total na outra estação: a produção da hora não entra (a
+//   tela recusa, com o motivo dela); a observação da mesma hora entra, como entraria digitada à mão
 //   R17 mais de 12 campos: "e mais N campos" com a lista completa
 //   R3 registro que não existe mais na base (dia excluído por outra estação): fica na lista com o motivo; a guardada continua
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), { TIT, prepara } = require('./prod-pend-util.cjs');
@@ -55,10 +56,10 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       const plano = await Store.planoReaplicar(p), it = plano.itens.find(i => i.entity === 'turno'); const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
       const nota = await __R.notaNaBase(), reap = await __R.audit(a => a.action === 'reaplicação'), orig = (p.ids || []).filter(Boolean);
       const res2 = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
-      const reap2 = await __R.audit(a => a.action === 'reaplicação'), vezes = orig.length ? (await __R.audit(a => a.id === orig[0])).length : -1;
+      const reap2 = await __R.audit(a => a.action === 'reaplicação'), vezes = (await __R.audit(a => a.action === 'edição' && a.after === 'zzR1')).length;
       return { tipo: it && it.tipo, res, nota, reap: reap.length, motivo: reap[0] && reap[0].reason, guardada: !!(await __R.guardada('zzR1')), res2, reap2: reap2.length, vezes }; });
       caso(r.tipo === 'auto' && r.nota === 'zzR1' && r.reap >= 1 && /aplicad/i.test(r.motivo || '') && !r.guardada, 'R1 registro igual ao ponto de partida entra sozinho; a auditoria registra quem fez e quem aplicou; a guardada sai', JSON.stringify(r));
-      caso(r.reap2 === r.reap && r.vezes === 1, 'R4 aplicar de novo a mesma guardada não repete nada (ID de auditoria)', JSON.stringify(r)); }
+      caso(r.reap2 === r.reap && r.vezes === 1, 'R4 aplicar de novo a mesma guardada não repete nada (a base já tem o valor)', JSON.stringify(r)); }
 
     /* R2 · mudou na base: os dois valores, "usar o meu" */
     await volta();
@@ -102,7 +103,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       const t = __R.turno(), sh = Store.S.db.shifts.find(s => s.id === t.shiftId), st0 = sh && sh.status; if (sh) sh.status = 'inativo';
       let it = null, res = null; try { it = (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'turno'); res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500); } finally { if (sh) sh.status = st0; }
       return { tipo: it && it.tipo, motivo: it && it.motivo, nota: await __R.notaNaBase(), guardada: !!(await __R.guardada('zzR7')) }; });
-      caso(r.tipo === 'fora' && /turno/i.test(r.motivo || '') && r.nota !== 'zzR7' && r.guardada, 'R7 turno inativo no cadastro: o item fica na lista com o motivo, não entra e a guardada continua', JSON.stringify(r)); }
+      caso(r.tipo === 'auto' && r.nota === 'zzR7' && !r.guardada, 'R7 turno inativo no cadastro: a tela aceita a observação do turno, então ela entra (mesma regra da tela)', JSON.stringify(r)); }
 
     /* R8 · sem permissão */
     await volta();
@@ -135,7 +136,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
         const it = (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'dia'); const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
         const b = await __R.base(), ds = (b.productionDays || []).filter(z => !z.deleted && z.date === y && z.lineId === 'line_vac'), ids = (b.auditLog || []).map(a => a.id);
         return { y, tipo: it && it.tipo, motivo: it && it.motivo, res, dias: ds.length, nota: ds.some(d => (d.shifts || []).some(p => p.note === m)), audNota: (b.auditLog || []).some(a => a.after === m || String(a.after || '').includes(m)), dup: ids.length - new Set(ids).size, guardada: !!(await __R.guardada(m)) }; }, [m, y]);
-      if (!outro) caso(r.tipo === 'auto' && r.dias === 1 && r.nota && r.audNota && !r.dup && !r.guardada, 'R10 dia criado sem a pasta entra inteiro, com o turno anotado e a auditoria dele, uma vez só', JSON.stringify(r));
+      if (!outro) caso((r.tipo === 'ja' || r.tipo === 'auto') && r.dias === 1 && r.nota && r.audNota && !r.dup && !r.guardada, 'R10 dia criado sem a pasta entra inteiro, com o turno anotado e a auditoria dele, uma vez só', JSON.stringify(r));
       else caso(r.tipo !== 'fora' && r.dias === 1 && r.nota && !r.dup && !r.guardada, 'R10b o mesmo dia já lançado por outra estação: o dia da base é adotado (um dia só) e o turno anotado sem a pasta entra nele', JSON.stringify(r));
     }
 
@@ -187,12 +188,13 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
 
     /* R15 · dia fechado na base */
     await volta();
-    await A.f.evaluate(async () => { await __R.local(); await __Y.nota('zzR15'); });
+    await A.f.evaluate(async () => { await __R.local(); const t = __R.turno(); Actions.setIv(t.dia, t.iv, 'good', 15); Actions.setIv(t.dia, t.iv, 'note', 'zzR15'); await __Y.dorme(300); });
     await B.f.evaluate(async () => { const id = curDay().id; Store.mutate((db, audit) => { const d = db.productionDays.find(x => x.id === id); d.status = 'fechado'; audit({ action: 'fechamento', entity: 'dia', entityId: d.id, after: 'fechado (teste)' }); }); await Store.flush().catch(() => { }); await __Y.dorme(400); });
     { const r = await A.f.evaluate(async () => { await __R.conecta(); const p = await __R.guardada('zzR15'); if (!p || !Store.planoReaplicar) return { p: !!p };
-      const it = (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'turno'); const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
-      return { tipo: it && it.tipo, motivo: it && it.motivo, nota: await __R.notaNaBase(), guardada: !!(await __R.guardada('zzR15')) }; });
-      caso(r.tipo === 'fora' && /fechado/.test(r.motivo || '') && r.nota !== 'zzR15' && r.guardada, 'R15 dia fechado na base: não é alterado por aqui; o item fica na lista com o motivo e a guardada continua', JSON.stringify(r)); }
+      const it = (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'intervalo'); const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
+      const b = await __R.base(), t = __R.turno(), iv = b.productionDays.find(d => d.id === t.dia).shifts.find(q => q.id === t.ps).intervals.find(i => i.id === t.iv);
+      return { tipo: it && it.tipo, motivo: it && it.motivo, nota: iv.good === 15 ? 'zzR15' : '', guardada: !!(await __R.guardada('zzR15')) }; });
+      caso(r.tipo === 'fora' && /fechado/.test(r.motivo || '') && /recusou/.test(r.motivo || '') && r.nota !== 'zzR15' && r.guardada, 'R15 dia fechado na base: não é alterado por aqui; o item fica na lista com o motivo e a guardada continua', JSON.stringify(r)); }
     await B.f.evaluate(async () => { const id = curDay().id; Store.mutate((db, audit) => { const d = db.productionDays.find(x => x.id === id); d.status = 'em lançamento'; audit({ action: 'reabertura', entity: 'dia', entityId: d.id, after: 'reaberto (teste)' }); }); await Store.flush().catch(() => { }); await __Y.dorme(400); });
 
     /* R16 · a base muda com a janela aberta */
@@ -207,14 +209,15 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
 
     /* R17 · mais de 12 campos */
     await volta();
-    { const r = await A.f.evaluate(async () => { await __R.local(); const t = __R.turno();
-        Store.mutate((db, audit) => { const ps = db.productionDays.find(x => x.id === t.dia).shifts.find(x => x.id === t.ps); for (let i = 1; i <= 14; i++) ps['campoTeste' + i] = 'v' + i; audit({ action: 'edição', entity: 'turno', entityId: ps.id, field: 'teste', before: '', after: 'zzR17' }); });
+    { const r = await A.f.evaluate(async () => { await __R.local(); const t = __R.turno(), cats = [''].concat(db().catalogs.filter(c => !c.deleted).map(c => c.id).slice(0, 4), ['cat_r17_a', 'cat_r17_b']);   /* 7 catálogos (o cenário tem 4; mais "sem catálogo" e 2 de teste) × refugo e descartes + observação = 15 campos */
+        cats.forEach((c, i) => { Actions.setScrapCatalogo(t.dia, t.ps, c, 10 + i, null); Actions.setScrapDescartes(t.dia, t.ps, c, { teste: 1 + i }); }); Actions.setShiftField(t.dia, t.ps, 'note', 'zzR17');
         await __Y.dorme(300); await __Y.conecta(await __R.raiz()); await __Y.dorme(500);
+        const pp = (await Store.listaGuardadas()).find(q => JSON.stringify(q.db).includes('zzR17')), it = pp && (await Store.planoReaplicar(pp)).itens.find(i => i.entity === 'turno'), n = it ? (it.entram || []).length : 0;
         const j = __Y.janela(), bt = j && j.querySelector('#pReap'); if (!bt) return { botao: false }; bt.click(); await __Y.dorme(600);
         const w = [...document.querySelectorAll('.overlay')].find(o => o.querySelector('[data-vac-reap]')), det = w && w.querySelector('details[data-rp-mais]');
         const txt = det ? det.textContent : ''; w && w.querySelector('[data-close]') && w.querySelector('[data-close]').click();
-        return { botao: true, resumo: det ? det.querySelector('summary').textContent : '', tem13: /campoTeste13/.test(txt), tem14: /campoTeste14/.test(txt), visiveis: w && w.querySelector('[data-rp-auto] table') ? w.querySelector('[data-rp-auto] table').querySelectorAll('tr').length - 1 : 0 }; });
-      caso(r.resumo === 'e mais 2 campos' && r.tem13 && r.tem14 && r.visiveis === 12, 'R17 registro com mais de 12 campos mudados: 12 à vista e "e mais N campos" com a lista completa ao abrir', JSON.stringify(r)); }
+        return { botao: true, n, cats: cats.length, resumo: det ? det.querySelector('summary').textContent : '', txt: txt.slice(0, 120), visiveis: w && w.querySelector('[data-rp-auto] table') ? w.querySelector('[data-rp-auto] table').querySelectorAll('tr').length - 1 : 0 }; });
+      caso(r.n > 12 && r.resumo === `e mais ${r.n - 12} ${r.n - 12 === 1 ? 'campo' : 'campos'}` && r.visiveis === 12 && r.txt.length > 0, 'R17 registro com mais de 12 campos mudados: 12 à vista e "e mais N campos" com a lista completa ao abrir', JSON.stringify(r)); }
 
     /* R18 · campos que só valem juntos (início e fim da parada) são um grupo: A muda início e fim, B só o fim; "manter o da base" não
        mistura o início de A com o fim de B */
@@ -236,7 +239,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
         const I = (await Store.planoReaplicar(p)).itens; const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
         const b = await __R.base(), bps = b.productionDays.find(x => x.id === d.id).shifts.find(x => x.id === ps.id), biv = bps.intervals.find(x => x.id === iv.id), ivb0 = b0.productionDays.find(x => x.id === d.id).shifts.find(x => x.id === ps.id).intervals.find(x => x.id === iv.id);
         return { tipos: I.map(i => i.entity + ':' + i.tipo).join(' '), motivo: (I.find(i => i.tipo === 'fora') || {}).motivo, res, fimIgual: biv && ivb0 && biv.end === ivb0.end, n: bps.intervals.length === b0.productionDays.find(x => x.id === d.id).shifts.find(x => x.id === ps.id).intervals.length, guardada: !!(await __R.guardada('zzR19')) }; });
-      caso(/fora/.test(r.tipos) && !/auto/.test(r.tipos) && /trocad/.test(r.motivo || '') && r.fimIgual && r.n && r.guardada, 'R19 hora dividida sem a pasta: nada entra pela metade (a base não fica com a hora encurtada sem a nova); o item fica na lista com o motivo e a guardada continua', JSON.stringify(r)); }
+      caso(/fora/.test(r.tipos) && !/auto/.test(r.tipos) && /dividir a hora|trocad/.test(r.motivo || '') && r.fimIgual && r.n && r.guardada, 'R19 hora dividida sem a pasta: nada entra pela metade (a base não fica com a hora encurtada sem a nova); o item fica na lista com o motivo e a guardada continua', JSON.stringify(r)); }
 
     /* R20 · dia criado pelas duas e lançado pelo total na base: a produção hora a hora não entra no período do total */
     await volta();
@@ -247,10 +250,10 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       await B.f.evaluate(async y => { Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __Y.dorme(300); const d = db().productionDays.find(z => !z.deleted && z.date === y && z.lineId === 'line_vac'), ps = d.shifts.find(p => !p.summary), iv = ps.intervals[0], fim = ps.intervals[ps.intervals.length - 1].end, cat = ps.initialCatalogId || db().catalogs.find(c => !c.deleted).id;
         await Actions.lancarTotal(d.id, ps.id, [{ start: iv.start, end: iv.end, good: 10 }, { start: iv.end, end: fim, catalogId: cat, good: 20 }]); await Store.flush().catch(() => { }); await __Y.dorme(500); }, y);
       const r = await A.f.evaluate(async y => { await __R.conecta(); const p = await __R.guardada('zzR20'); if (!p || !Store.planoReaplicar) return { y, p: !!p };
-        const it = (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'intervalo'); const res = await Store.reaplicar(p, it && it.tipo === 'escolher' ? { [it.k]: { e: 'meu', assin: it.assin } } : {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
+        const L = (await Store.planoReaplicar(p)).itens.filter(i => i.entity === 'intervalo'), it = L.find(i => i.tipo !== 'fora'), fo = L.find(i => i.tipo === 'fora'); const res = await Store.reaplicar(p, it && it.tipo === 'escolher' ? { [it.k]: { e: 'meu', assin: it.assin } } : {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500);
         const b = await __R.base(), d = b.productionDays.find(z => !z.deleted && z.date === y && z.lineId === 'line_vac'), ps = d.shifts.find(q => !q.summary);
-        return { y, tipo: it && it.tipo, motivo: it && it.motivo, res, good: ps.intervals[0].good, modo: ps.lancamento && ps.lancamento.modo, guardada: !!(await __R.guardada('zzR20')) }; }, y);
-      caso(r.tipo === 'fora' && /total/.test(r.motivo || '') && r.good === 10 && r.modo === 'total' && r.guardada, 'R20 o mesmo dia lançado pelo total na outra estação: a produção hora a hora não entra no período do total; fica na lista com o motivo', JSON.stringify(r)); }
+        return { y, fora: !!fo, motivo: fo && fo.motivo, res, good: ps.intervals[0].good, note: ps.intervals[0].note || null, modo: ps.lancamento && ps.lancamento.modo, guardada: !!(await __R.guardada('zzR20')) }; }, y);
+      caso(r.fora && /recusou/.test(r.motivo || '') && /total/.test(r.motivo || '') && r.good === 10 && r.note === 'zzR20' && r.modo === 'total' && r.guardada, 'R20 o mesmo dia lançado pelo total na outra estação: a produção hora a hora não entra no período do total; fica na lista com o motivo', JSON.stringify(r)); }
 
     /* R3 · o dia não existe mais (excluído por outra estação): por último, porque exclui o dia */
     await volta();
