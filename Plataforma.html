@@ -71093,7 +71093,10 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    if(m==='limite')return'A devolução da proposta '+id+' não cabe no rascunho (até 50 equipamentos novos e 60 fotos). Toque em Desfazer até caber, ou em Descartar a proposta '+id+'.';
    return'Falta espaço no celular para terminar a devolução da proposta '+d.join(', ')+'; libere espaço e abra o Cadastro de novo.'},
   /* juiz 5 (P3-3): o mesmo N<k> noutra enviada aberta (ou no rascunho) com outro nome ou pai: é outro equipamento; a devolução espera, com aviso, e nada se perde */
-  conflitos(){const E=new Set(this.enviadas().map(x=>x.id));return[...CONF].filter(([id])=>E.has(id)).map(([id,L])=>({id,L}))},
+  conflitos(){const E=new Set(this.enviadas().map(x=>x.id));return[...CONF].filter(([id])=>E.has(id)).map(([id,L])=>({id,L:this.onde(id,L)}))},
+  /* CAD-CONFLITO-RASC: o outro N<k> pode ter saído do rascunho (enviado ou desfeito) depois da última tentativa: diz onde ele está agora. '-' = em lugar nenhum: a proposta volta na próxima tentativa */
+  onde(id,L){const r=this.ler(),tem=(M,c)=>((M||{}).novos||[]).some(v=>String(v.prov)===c.prov&amp;&amp;String(v.nome||'').trim()===c.outro),E=this.enviadas().filter(y=>y.id!==id&amp;&amp;!this.fechada(y.id));
+   return L.map(c=>{const y=E.find(y=>tem(y.prop&amp;&amp;y.prop.mudancas,c));return{...c,de:tem(r&amp;&amp;r.mudancas,c)?'':y?y.id:'-'}})},
   /* Baixar: os arquivos das fotos guardadas; Apagar (a tela pede confirmação): tira o registro e os arquivos */
   async arqsFora(id){const o=this.fotosFora().find(y=>y.id===id),A=[];if(!o)return A;for(const n of o.nomes){const b=await IDB.le(id,n).catch(()=>null);if(b&amp;&amp;b.size)A.push(new File([b],n,{type:'image/jpeg'}))}return A},
   async apagaFora(id){this.guarda();const L=this.fotosFora(),o=L.find(y=>y.id===id);if(!o)return false;try{localStorage.setItem(FFK,JSON.stringify(L.filter(y=>y.id!==id)))}catch(e){throw Error(CHEIO)}
@@ -71353,7 +71356,8 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
    +RV.voltou().map(y=>`<p class="nota" data-voltou="${esc(y.id)}">${esc(y.provs.map(p=>(v=>v?p+' · '+v.nome:p)(M.novos.find(x=>x.prov===p))).join(', '))}: a plataforma fechou a proposta ${esc(y.id)} sem ${y.provs.length>1?'eles':'ele'} (o passo 1 deixou de fora; o motivo está na plataforma). ${y.provs.length>1?'Voltaram':'Voltou'} para este rascunho: corrija na plataforma e envie de novo, ou toque em Desfazer.</p>`).join('')
    +(RV.devMetade().length?`<p class="nota" id="cadDevMetade">${esc(RV.faltaDev())}${RV.devMotivo(RV.devMetade()[0])==='espaco'?' Enviar e Baixar tentam terminar antes.':''}</p>`:'')
    /* juiz 5: as duas saídas separadas, cada uma com o seu botão; descartar apaga a proposta deste celular e ela não volta */
-   +RV.conflitos().map(({id,L})=>{const de=[...new Set(L.map(c=>c.de).filter(Boolean))],rs=L.filter(c=>!c.de).map(c=>c.prov);
+   +RV.conflitos().map(({id,L:T})=>{const L=T.filter(c=>c.de!=='-');if(!L.length)return`<div class="nota" data-conflito="${esc(id)}"><p>${esc('A proposta '+id+' já pode voltar ao rascunho: o que impedia saiu dele. Abra o Cadastro de novo.')}</p></div>`;
+    const de=[...new Set(L.map(c=>c.de).filter(Boolean))],rs=L.filter(c=>!c.de).map(c=>c.prov);
     return`<div class="nota" data-conflito="${esc(id)}"><p>${esc('A proposta '+id+' não voltou ao rascunho: '+L.map(c=>c.prov+' ('+c.nome+') dela não é o '+c.prov+' ('+c.outro+') '+(c.de?'da proposta '+c.de:'deste rascunho')).join('; ')+'. Nada se perdeu: ela continua na lista.')}</p>`
      +de.map(y=>`<p>${esc('Para ela voltar, descarte a proposta '+y+': '+y+' sai deste celular, com as fotos, e não volta.')} <button type="button" class="bt" data-cdesc="${esc(y)}">${esc('Descartar a proposta '+y)}</button></p>`).join('')
      +(rs.length?`<p>${esc('Para ela voltar, desfaça '+rs.join(', ')+' deste rascunho (Desfazer a última mudança).')}</p>`:'')
