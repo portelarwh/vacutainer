@@ -13963,7 +13963,7 @@ const Store = (() => {
   function pendDados() {
     const naPasta = S.mode === 'pasta' &amp;&amp; S.backend, ids = (S.sessIds || []).slice();
     return { id: S.pendId, aba: ABA, db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode, baseId: S.db.baseId, pastaId: naPasta ? S.backend.pastaId || '' : 'local:' + S.mode,
-      pasta: naPasta &amp;&amp; S.backend.dir ? S.backend.dir.name || '' : (S.ultimaPasta || (S.backend &amp;&amp; S.backend.dir &amp;&amp; S.backend.dir.name) || ''), fileName: S.mode === 'arquivo' ? S.fileName || '' : '', rev: S.rev, ids, n: ids.length || 1, herdadas: (S.herdadas || []).slice() };
+      pasta: naPasta &amp;&amp; S.backend.dir ? S.backend.dir.name || '' : (S.ultimaPasta || (S.backend &amp;&amp; S.backend.dir &amp;&amp; S.backend.dir.name) || ''), fileName: S.mode === 'arquivo' ? S.fileName || '' : '', rev: S.rev, ids, n: ids.length || 1, herdadas: (S.herdadas || []).slice(), origens: Object.assign({}, S.origens || {}) };   /* PROD-ABRE-REAPLICAR: o ponto de partida de cada registro */
   }
   /* guarda a pendência da sessão atual (o retrato é tirado na hora da chamada). Nunca lança: sem espaço, marca S.erroGuarda e devolve false */
   function savePending() {
@@ -13977,7 +13977,7 @@ const Store = (() => {
   function guardaDeNovo() { if (tGuarda) return; tGuarda = setTimeout(() => { tGuarda = null; if (S.erroGuarda &amp;&amp; S.dirty) savePending(); }, 15000); }
   /* a sessão de edição terminou: gravada (apagar: a pendência desta sessão sai, e as herdadas sem Web Locks que não mudaram) ou trocada de base (fica guardada) */
   function fimSessao(apagar) {
-    const id = S.pendId, her = S.herdadas || []; S.pendId = null; S.sessIds = []; S.herdadas = [];
+    const id = S.pendId, her = S.herdadas || []; S.pendId = null; S.sessIds = []; S.herdadas = []; S.origens = {};
     if (!apagar || !id) return pendQ;
     return naFila(async () => { const dels = [PEND + id]; for (const h of her) { if (h.velha) { await apagaAntiga(h.velha); continue; } const x = await IDB.get(PEND + h.id).catch(() => null); if (x &amp;&amp; x.at === h.at &amp;&amp; x.rev === h.rev) dels.push(PEND + h.id); }
       try { await IDB.troca([], dels); } catch (e) { console.warn('pendência', e); } contaGuardadas(); });
@@ -14008,7 +14008,7 @@ const Store = (() => {
       return copia;
     });
   }
-  function usaCopia(c) { S.pendId = c.id; S.sessIds = (c.ids || []).slice(); S.herdadas = (c.herdadas || []).slice(); }
+  function usaCopia(c) { S.pendId = c.id; S.sessIds = (c.ids || []).slice(); S.herdadas = (c.herdadas || []).slice(); S.origens = Object.assign({}, c.origens || {}); }
   /* restauração depois: a auditoria é preservada na ordem (a de antes, a que faltava e então o registro da restauração) */
   const restauradaDepois = (db, ids) => { const L = db.auditLog || [], s = new Set(ids); let ult = -1, rest = -1; L.forEach((a, i) => { if (!a) return; if (s.has(a.id)) ult = i; if (a.action === 'restauração de backup') rest = i; }); return rest > ult; };
   /* já está na base: todos os IDs de auditoria da pendência E o valor atual do registro igual ao da pendência (restaurar depois tira o valor e
@@ -14018,6 +14018,133 @@ const Store = (() => {
     const m = new Map(((p.db &amp;&amp; p.db.auditLog) || []).map(a => [a.id, a]));
     for (const id of ids) { const a = m.get(id); if (!a || !ACHA_DIA[a.entity]) continue; const x = acharReg(p.db, a), y = acharReg(db, a); if (!x || !y || JSON.stringify(x, replacer) !== JSON.stringify(y, replacer)) return false; }
     return true;
+  }
+  /* PROD-ABRE-REAPLICAR (coordenação, 25/12/2026): a guardada feita fora da pasta (modo local, arquivo) ou sobre outra versão da mesma base é
+     reaplicada item a item sobre a base da pasta, sem redigitar. Item = registro (dia, turno, intervalo, parada, abono) que a guardada mudou.
+     Comparação: o registro na base x o ponto de partida dele na guardada (origens, gravado pela sessão) x o da guardada. Igual ao ponto de
+     partida: entra sozinho (depois de UM Confirmar). Mudou na base: os dois valores, a pessoa escolhe. Registro que não existe mais, dia ou
+     turno ausente, cadastro inativo: fica na lista com o motivo, nunca some. Só da mesma base (ou guardada sem base); de outra base, só
+     exportar. A auditoria guarda as linhas de quem fez (com o ID) e uma linha "reaplicação" de quem aplicou; o ID de auditoria impede repetir. */
+  const FILHOS = { dia: ['shifts', 'events'], turno: ['intervals'] }, META_REG = ['updatedAt', 'updatedBy', 'revision', '_rev'];
+  function proprio(ent, r) { if (!r) return null; const c = Object.assign({}, r); for (const k of FILHOS[ent] || []) delete c[k]; return JSON.parse(JSON.stringify(c, replacer)); }
+  const semMeta = r => { if (!r) return r; const c = Object.assign({}, r); for (const k of META_REG) delete c[k]; return c; };
+  const mesmoReg = (a, b) => estavel(semMeta(a)) === estavel(semMeta(b));
+  /* o pai do registro (onde ele fica): turno e parada/abono no dia; intervalo no turno */
+  function paiDe(db, ent, id) {
+    for (const d of (db &amp;&amp; db.productionDays) || []) {
+      if ((ent === 'turno' &amp;&amp; (d.shifts || []).some(p => p.id === id)) || ((ent === 'parada' || ent === 'abono') &amp;&amp; (d.events || []).some(e => e.id === id))) return { entity: 'dia', entityId: d.id };
+      if (ent === 'intervalo') for (const p of d.shifts || []) if ((p.intervals || []).some(i => i.id === id)) return { entity: 'turno', entityId: p.id };
+    }
+    return null;
+  }
+  /* o dia ou turno em que o registro fica foi excluído (ou sumiu) na base */
+  function paiExcluido(db, ent, id) { let a = paiDe(db, ent, id); while (a) { const r = acharReg(db, a); if (!r || r.deleted) return a.entity; a = paiDe(db, a.entity, a.entityId); } return ''; }
+  const diaDe = (db, ent, id) => { let a = { entity: ent, entityId: id }; for (let i = 0; i < 3 &amp;&amp; a &amp;&amp; a.entity !== 'dia'; i++) a = paiDe(db, a.entity, a.entityId); return a ? acharReg(db, a) : null; };
+  const vazioTxt = v => v == null || v === '' ? 'vazio' : typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : String(v);
+  function camposDif(base, meu) {
+    const a = semMeta(base) || {}, b = semMeta(meu) || {}, ks = [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k => k !== 'id' &amp;&amp; estavel(a[k]) !== estavel(b[k]));
+    return ks.slice(0, 12).map(k => ({ campo: CAMPO_ROT[k] || k, base: vazioTxt(a[k]), meu: vazioTxt(b[k]) }));
+  }
+  /* cadastro do registro a reaplicar: linha, máquina e turno ativos; parada/abono validados com o cadastro presente */
+  function motivoCadastro(db, ent, r, dia) {
+    const inativo = x => !x || x.deleted || x.status === 'inativo' || x.active === false;
+    if (ent === 'dia') { if (r.lineId &amp;&amp; inativo(Engine.byId(db.lines || [], r.lineId))) return 'a linha deste dia não está ativa no cadastro'; if (r.machineId &amp;&amp; inativo(Engine.byId(db.machines || [], r.machineId))) return 'a máquina deste dia não está ativa no cadastro'; }
+    if (ent === 'turno' &amp;&amp; r.shiftId &amp;&amp; inativo(Engine.byId(db.shifts || [], r.shiftId))) return 'o turno não está ativo no cadastro';
+    if (ent === 'intervalo' &amp;&amp; r.catalogId &amp;&amp; !Engine.byId(db.catalogs || [], r.catalogId)) return 'o catálogo deste intervalo não está no cadastro';
+    if ((ent === 'parada' || ent === 'abono') &amp;&amp; !r.deleted &amp;&amp; dia &amp;&amp; typeof Actions !== 'undefined' &amp;&amp; Actions.validateEvent) { const e = Actions.validateEvent(db, dia, r, r.id); if (e &amp;&amp; e.length) return 'a parada não passa na validação do cadastro: ' + e[0]; }
+    return '';
+  }
+  /* as linhas de auditoria da guardada (as da sessão; na antiga sem IDs, as feitas depois da versão de que partiu) */
+  const linhasDaGuardada = p => { const L = (p.db &amp;&amp; p.db.auditLog) || [], ids = new Set(p.ids || []); return ids.size ? L.filter(a => a &amp;&amp; ids.has(a.id)) : L.filter(a => a &amp;&amp; a.id &amp;&amp; (+a.dbVersion || 0) > (+p.baseVersion || 0)); };
+  function recusaReaplicar(p) {
+    if (!p || !p.db) return 'Não há alterações para reaplicar.';
+    if (S.mode !== 'pasta' || !S.db) return 'Conecte a pasta da rede para reaplicar as alterações.';
+    if (p.baseId &amp;&amp; S.db.baseId &amp;&amp; p.baseId !== S.db.baseId) return 'Estas alterações foram feitas sobre outra base, não a que está nesta pasta: não podem ser reaplicadas aqui. Exporte-as.';
+    return '';
+  }
+  /* o plano, sobre a base db (a da tela, ou a mais nova numa nova volta da gravação) */
+  function planoSobre(p, db) {
+    const linhas = linhasDaGuardada(p), og = p.origens || null, mant = new Set(p.mantidas || []), porReg = new Map();
+    for (const a of linhas) { if (!ACHA_DIA[a.entity]) continue; const k = a.entity + '|' + a.entityId; if (!porReg.has(k)) porReg.set(k, { k, entity: a.entity, entityId: a.entityId, linhas: [] }); porReg.get(k).linhas.push(a); }
+    const naBaseIds = idsDe(db), itens = [];
+    for (const it of porReg.values()) {
+      const a = { entity: it.entity, entityId: it.entityId }, P = proprio(it.entity, acharReg(p.db, a)), B0 = acharReg(db, a), B = proprio(it.entity, B0), o = og ? og[it.k] : undefined;
+      it.ids = it.linhas.map(x => x.id); it.onde = rotulo(p.db, a); it.autores = [...new Set(it.linhas.map(x => x.user).filter(Boolean))];
+      it.campos = camposDif(B, P); it.cria = o === null; it.assin = estavel(semMeta(B));   /* a base que a pessoa viu: a escolha vale só para ela */
+      const fora = m => Object.assign(it, { tipo: 'fora', motivo: m });
+      if (mant.has(it.k)) { it.tipo = 'ja'; it.motivo = 'você manteve o valor da base'; itens.push(it); continue; }
+      if (it.ids.length &amp;&amp; it.ids.every(id => naBaseIds.has(id))) { it.tipo = 'ja'; it.motivo = 'já está na base'; itens.push(it); continue; }
+      if (!P) { itens.push(fora('o registro não está nas alterações guardadas')); continue; }
+      if (B &amp;&amp; mesmoReg(B, P)) { it.tipo = 'ja'; it.motivo = 'a base já tem este valor'; itens.push(it); continue; }
+      if (it.cria &amp;&amp; !B) {
+        const pai = paiDe(p.db, it.entity, it.entityId), paiB = pai ? acharReg(db, pai) : null;
+        if (pai &amp;&amp; (!paiB || paiB.deleted)) { itens.push(fora((pai.entity === 'dia' ? 'o dia' : 'o turno') + ' deste registro não existe mais na base')); continue; }
+        if (it.entity === 'dia' &amp;&amp; (db.productionDays || []).some(d => !d.deleted &amp;&amp; d.id !== it.entityId &amp;&amp; d.date === P.date &amp;&amp; d.lineId === P.lineId &amp;&amp; (d.machineId || '') === (P.machineId || ''))) { itens.push(fora('a base já tem um lançamento deste dia, feito por outra estação')); continue; }
+        it.tipo = 'auto';
+      } else if (!B0 || (B0.deleted &amp;&amp; !P.deleted)) { itens.push(fora(!B0 ? 'o registro não existe mais na base' : 'o registro foi excluído na base')); continue; }
+      else if (paiExcluido(db, it.entity, it.entityId)) { itens.push(fora((paiExcluido(db, it.entity, it.entityId) === 'dia' ? 'o dia' : 'o turno') + ' deste registro foi excluído na base')); continue; }
+      else it.tipo = o !== undefined &amp;&amp; mesmoReg(B, o) ? 'auto' : 'escolher';
+      const dia = it.entity === 'dia' ? null : (diaDe(db, it.entity, it.entityId) || diaDe(p.db, it.entity, it.entityId)), m = motivoCadastro(db, it.entity, P, dia);
+      if (m) { itens.push(fora(m)); continue; }
+      itens.push(it);
+    }
+    /* o registro criado dentro de um dia ou turno criado na mesma guardada entra junto com ele */
+    const criados = new Set(itens.filter(i => i.cria &amp;&amp; i.tipo === 'auto').map(i => i.k));
+    for (const i of itens) { let pai = paiDe(p.db, i.entity, i.entityId); while (pai) { if (criados.has(pai.entity + '|' + pai.entityId)) { i.tipo = 'ja'; i.junto = true; i.motivo = 'entra junto com o registro em que fica'; break; } pai = paiDe(p.db, pai.entity, pai.entityId); } }
+    return itens;
+  }
+  async function planoReaplicar(p) { const r = recusaReaplicar(p); if (r) throw new Error(r); return { itens: planoSobre(p, S.db), semPartida: !p.origens }; }
+  /* aplica um item no db: registro existente troca os próprios campos (os filhos ficam os da base); criado entra inteiro no pai */
+  function aplicaItem(db, p, it) {
+    const a = { entity: it.entity, entityId: it.entityId }, P = acharReg(p.db, a);
+    if (it.cria &amp;&amp; !acharReg(db, a)) {
+      const novo = JSON.parse(JSON.stringify(P, replacer));
+      if (it.entity === 'dia') { (db.productionDays = db.productionDays || []).push(novo); return; }
+      const pai = acharReg(db, paiDe(p.db, it.entity, it.entityId)); if (!pai) throw new Error('O registro em que este item fica não está na base.');
+      const lista = it.entity === 'turno' ? 'shifts' : it.entity === 'intervalo' ? 'intervals' : 'events'; (pai[lista] = pai[lista] || []).push(novo); return;
+    }
+    const alvo = acharReg(db, a); if (!alvo) throw new Error('O registro não está na base.');
+    const meu = proprio(it.entity, P), filhos = FILHOS[it.entity] || [];
+    for (const k of Object.keys(alvo)) if (!filhos.includes(k)) delete alvo[k];
+    Object.assign(alvo, meu);
+  }
+  const MODO_TXT = { local: 'sem a pasta (modo local)', arquivo: 'no arquivo aberto', aguardando: 'antes de a pasta ser lida', pasta: 'sobre outra versão da base' };
+  /* reaplica. escolhas: { [item.k]: { e: 'meu' | 'base', assin: item.assin } } para os itens que mudaram na base (ou só 'meu'/'base',
+     sem conferir). "Usar o meu" só entra se o registro na base ainda é o que a pessoa viu; se outra estação o mudou de novo, fica para
+     escolher outra vez. Devolve { gravadas, ficaram, pendente } */
+  const escolha = (escolhas, it) => { const x = escolhas[it.k]; if (!x) return ''; if (typeof x === 'string') return x; return x.assin == null || x.assin === it.assin ? x.e : ''; };
+  async function reaplicar(p, escolhas = {}) {
+    await serial(async () => { });
+    const rec = recusaReaplicar(p); if (rec) throw new Error(rec);
+    if (S.dirty) throw new Error('Esta página tem alterações ainda não gravadas. Espere gravar e tente de novo. Nada foi reaplicado.');
+    const quando = U.brDT(p.at), modo = MODO_TXT[p.mode] || 'fora da pasta';
+    let n = 0;
+    /* a função roda de novo se outra estação gravar antes (nova volta da gravação): o plano é refeito sobre a base dessa volta */
+    const r = mutate((db, audit) => {
+      n = 0; const itens = planoSobre(p, db), tem = idsDe(db), aplicador = S.user || 'Sem nome';
+      for (const it of itens) {
+        if (it.junto) { for (const x of it.linhas) if (!tem.has(x.id)) { db.auditLog.push(Object.assign({}, x, { dbVersion: (db.databaseVersion || 0) + 1 })); tem.add(x.id); } continue; }   /* entrou com o registro criado em que fica: a auditoria dele vai junto */
+        if (!(it.tipo === 'auto' || (it.tipo === 'escolher' &amp;&amp; escolha(escolhas, it) === 'meu'))) continue;
+        aplicaItem(db, p, it); n++;
+        for (const x of it.linhas) if (!tem.has(x.id)) { db.auditLog.push(Object.assign({}, x, { dbVersion: (db.databaseVersion || 0) + 1 })); tem.add(x.id); }
+        audit({ action: 'reaplicação', entity: it.entity, entityId: it.entityId, field: it.campos.map(c => c.campo).join(', ').slice(0, 120) || null, before: it.tipo === 'auto' ? 'igual ao ponto de partida' : 'valor da base: ' + it.campos.map(c => c.campo + ' ' + c.base).join('; ').slice(0, 200), after: it.campos.map(c => c.campo + ' ' + c.meu).join('; ').slice(0, 200) || null,
+          reason: `Feito por ${(it.autores.join(', ') || 'Sem nome')} em ${quando} ${modo}; aplicado por ${aplicador}.`, origin: 'reaplicação' });
+      }
+      return n;
+    }, { flush: true });
+    await flush().catch(() => { });
+    /* o que fica guardado é decidido sobre a base que está agora na pasta (sem nada a gravar, a tela pode não ter relido a gravação de outra estação) */
+    if (!S.dirty) await checkExternal().catch(e => console.warn('releitura', e));
+    if (S.dirty) return { gravadas: 0, ficaram: null, pendente: true };   /* não gravou: a reaplicação fica guardada com a sessão desta aba; a guardada de origem continua */
+    /* gravada: o que falta da guardada (fora, ou mudou e não foi decidido) continua guardado; decidida por inteiro, ela sai */
+    const manter = planoSobre(p, S.db).filter(i => i.tipo === 'escolher' &amp;&amp; escolha(escolhas, i) === 'base').map(i => i.k);   /* "manter o da base" vale para a base que a pessoa viu */
+    const resto = planoSobre(Object.assign({}, p, { mantidas: (p.mantidas || []).concat(manter) }), S.db).filter(i => i.tipo !== 'ja');
+    await travaPend(async () => {
+      if (!resto.length) { if (!p.velha) { const x = await IDB.get(PEND + p.id).catch(() => null); if (x &amp;&amp; x.at === p.at) await IDB.del(PEND + p.id).catch(() => { }); } if (String(p.id).startsWith('antiga-')) await apagaAntiga(p.id); }
+      else if (manter.length &amp;&amp; !p.velha) { const x = await IDB.get(PEND + p.id).catch(() => null); if (x &amp;&amp; x.at === p.at) await IDB.set(PEND + p.id, Object.assign(x, { mantidas: (x.mantidas || []).concat(manter) })).catch(e => console.warn('pendência', e)); }
+    });
+    contaGuardadas();
+    return { gravadas: typeof r === 'number' ? r : n, ficaram: resto.length, pendente: false };
   }
   async function saveCache() { if (S.mode === 'exemplo') return; if (S.db) try { await IDB.set('cache', { db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode }); } catch (e) { console.warn('cópia do navegador', e); } }   /* 3.2.231: a cópia de recuperação sem espaço não derruba a gravação */
 
@@ -14222,6 +14349,9 @@ const Store = (() => {
     }
     S.dirty = true; S.pendingSince = S.pendingSince || U.nowIso();
     if (S.mode !== 'exemplo') (S.sessIds = S.sessIds || []).push(...ap.ids);   /* PROD-PEND-PASTA: os IDs de auditoria desta sessão (prova de "já na base") */
+    /* PROD-ABRE-REAPLICAR: o registro como estava antes da primeira alteração desta sessão (null: criado nela). Na pendência, é o ponto de
+       partida que diz se a base mudou o mesmo registro */
+    if (S.mode !== 'exemplo') { const og = S.origens = S.origens || {}; for (const a of ap.aud || []) if (ACHA_DIA[a.entity]) { const k = a.entity + '|' + a.entityId; if (!(k in og)) og[k] = proprio(a.entity, acharReg(snap, a)); } }
     S.rev++; if (S.mode === 'pasta') S.ops.push({ fn, rev: S.rev, ids: ap.ids, aud: ap.aud, mescla: !!opts.mescla, quem, uids: ap.uids, conclui: opts.conclui || null, concluiTurno: opts.concluiTurno || null,
       existia: (ap.aud || []).filter(a => ACHA_DIA[a.entity] &amp;&amp; acharReg(snap, a)).map(a => ({ entity: a.entity, entityId: a.entityId })) });   /* PROD-CONF */
     if (S.mode === 'exemplo') { S._needBackup = []; S.dirty = false; S.pendingSince = null; setStatus('exemplo'); emit('data'); return r; }
@@ -14771,7 +14901,7 @@ const Store = (() => {
   function snapshotText() { return serialize(S.db); }
 
   async function esquecerPerdidas() { const ks = (S.perdidas || []).map(x => x.k); S.perdidas = []; await Duraveis.esquecer(ks); emit('perdidas'); }
-  return { S, IDB, Duraveis, trocaInfo, trocaGravar, esquecerPerdidas, guardarFechada, retomarLocal, listaGuardadas, contaGuardadas, novaConexao, conexaoAtual: () => conVez, pendenteCompativel, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
+  return { S, IDB, Duraveis, planoReaplicar, reaplicar, trocaInfo, trocaGravar, esquecerPerdidas, guardarFechada, retomarLocal, listaGuardadas, contaGuardadas, novaConexao, conexaoAtual: () => conVez, pendenteCompativel, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
 })();
 
 
@@ -18271,12 +18401,34 @@ async function verGuardadas() {
 function offerPending(p) {
   let decidiu = false;
   modal('Alterações não gravadas encontradas', `<p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}${p.n ? '; ' + p.n + ' alteração(ões)' : ''}).</p>${p.donoIncerto ? '<p class="small" data-vac-pend-dono>Este navegador não informa se a aba que guardou estas alterações ainda está aberta. Gravar aqui não apaga a cópia dela até a gravação ser confirmada.</p>' : ''}${p.mode === 'pasta' &amp;&amp; p.baseId &amp;&amp; Store.S.db &amp;&amp; Store.S.db.baseId &amp;&amp; p.baseId !== Store.S.db.baseId ? '<p class="ferr" data-vac-pend-outra><b>Elas foram feitas sobre outra base</b>, não a que está agora em 00. Bases (a base da pasta foi trocada). Não são gravadas nesta: exporte para conferir e redigitar, ou ponha a base original de volta na pasta e conecte de novo.</p>' : ''}${p.mode !== 'pasta' ? '<p class="ferr" data-vac-pend-local>Elas foram feitas só neste navegador, sem a pasta' + (p.pasta ? ' (a última pasta era <b>' + esc(p.pasta) + '</b>)' : '') + ', e não partiram da base da pasta: não são gravadas nela. Exporte as alterações para conferir e lançar de novo, ou descarte.</p>' + pendLista(p) : (p.baseId &amp;&amp; Store.S.db &amp;&amp; p.baseId !== Store.S.db.baseId) || (p.pastaId &amp;&amp; Store.S.backend &amp;&amp; Store.S.backend.pastaId &amp;&amp; p.pastaId !== Store.S.backend.pastaId) ? `<p class="ferr" data-vac-pend-outra>Elas são de outra ${p.baseId &amp;&amp; Store.S.db &amp;&amp; p.baseId !== Store.S.db.baseId ? 'base' : 'pasta'}${p.pasta ? ' (' + esc(p.pasta) + ')' : ''}: a pasta foi trocada antes de a gravação terminar. Não são gravadas nesta pasta e continuam guardadas para a de origem. Exporte as alterações, ou volte à pasta de origem para gravá-las.</p>` + pendLista(p) : Store.pendenteCompativel(p) ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' + pendLista(p) : `<p class="ferr" data-vac-pend-mudou>A base mudou desde então (última gravação: ${esc((Store.S.db &amp;&amp; Store.S.db.lastModifiedBy) || '—')}, ${U.brDT(Store.S.db &amp;&amp; Store.S.db.lastModifiedAt)}). Gravar agora poderia apagar o que foi gravado depois; exporte as alterações e confira manualmente.</p>` + pendLista(p)}`,
-    `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${Store.pendenteCompativel(p) ? '<button class="btn primary" id="pApply">Gravar agora</button>' : ''}`, (el, close) => {
+    `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${Store.pendenteCompativel(p) ? '<button class="btn primary" id="pApply">Gravar agora</button>' : Store.S.mode === 'pasta' &amp;&amp; !(p.baseId &amp;&amp; Store.S.db &amp;&amp; Store.S.db.baseId &amp;&amp; p.baseId !== Store.S.db.baseId) ? '<button class="btn primary" id="pReap">Reaplicar na base da pasta</button>' : ''}`, (el, close) => {
+      const rp = el.querySelector('#pReap'); if (rp) rp.onclick = () => { decidiu = true; close(); reaplicarModal(p); };   /* PROD-ABRE-REAPLICAR: cancelar a lista não decide; a guardada continua */
       el.querySelector('#pDl').onclick = () => download(`alteracoes-pendentes_${U.stamp()}.json`, JSON.stringify(p.db));
       el.querySelector('#pDisc').onclick = async () => { if (await confirmDlg('Descartar alterações?', 'As alterações guardadas neste navegador serão apagadas.', 'Descartar', true)) { decidiu = true; await Store.discardPending(p); close(); toast('Alterações locais descartadas.'); } };
       /* PROD-PEND-PASTA (P2-F): "gravadas" só com a gravação confirmada */
       const ap = el.querySelector('#pApply'); if (ap) ap.onclick = async () => { decidiu = true; close(); const r = await run(() => Store.applyPending(p)); if (r === 'applied') toast('Alterações gravadas.'); else if (r === 'pendente') toast('As alterações ainda não foram gravadas: continuam guardadas neste navegador e a gravação é tentada de novo.'); render(); };
     }, { sticky: true, onClose: () => { if (!decidiu) Store.guardarFechada(p).then(ok => ok &amp;&amp; toast(`As alterações não gravadas continuam guardadas neste navegador: voltam a ser oferecidas quando ${p.mode !== 'pasta' ? 'uma pasta' : 'esta pasta'} for conectada.`), e => console.warn('pendência', e)); } });   /* r3 (juiz): fechar no X não decide */
+}
+/* PROD-ABRE-REAPLICAR (25/12/2026): reaplicar a guardada item a item sobre a base da pasta. Uma janela: o que entra sozinho, o que mudou na
+   base (os dois valores; a pessoa escolhe por item), o que não pode entrar (com o motivo; continua guardado) e um botão só de confirmar */
+async function reaplicarModal(p) {
+  let plano; try { plano = await Store.planoReaplicar(p); } catch (e) { toast(e.message, 'err'); return; }
+  const I2 = plano.itens, auto = I2.filter(i => i.tipo === 'auto'), mud = I2.filter(i => i.tipo === 'escolher'), fora = I2.filter(i => i.tipo === 'fora'), ja = I2.filter(i => i.tipo === 'ja');
+  const valores = i => i.campos.length ? i.campos.map(c => `${esc(c.campo)}: <b>${esc(c.meu)}</b>`).join('; ') : (i.cria ? 'registro novo' : '');
+  const html = `<div data-vac-reap><p>Alterações guardadas em <b>${U.brDT(p.at)}</b>${p.mode !== 'pasta' ? ' sem a pasta' : ''}. Cada uma é comparada com a base que está agora na pasta.${plano.semPartida ? ' Estas alterações não guardaram o ponto de partida: todas pedem a sua escolha.' : ''}</p>
+    ${auto.length ? `<h4>Entram sozinhas (${auto.length})</h4><p class="small muted">Na base, estes registros estão como estavam quando você começou.</p><ul data-rp-auto>${auto.map(i => `<li><b>${esc(i.onde)}</b>${valores(i) ? ' · ' + valores(i) : ''}</li>`).join('')}</ul>` : ''}
+    ${mud.length ? `<h4>Mudaram na base: escolha (${mud.length})</h4><p class="small muted">Outra estação mudou estes registros depois que você começou.</p>${mud.map(i => `<div class="card" data-rp-esc="${esc(i.k)}"><p><b>${esc(i.onde)}</b></p><div class="tw"><table><tr><th>Campo</th><th>Na base agora</th><th>O seu</th></tr>${i.campos.map(c => `<tr><td>${esc(c.campo)}</td><td>${esc(c.base)}</td><td>${esc(c.meu)}</td></tr>`).join('')}</table></div><label><input type="radio" name="rp_${esc(i.k)}" value="base"> Manter o da base</label> <label><input type="radio" name="rp_${esc(i.k)}" value="meu"> Usar o meu</label></div>`).join('')}` : ''}
+    ${fora.length ? `<h4>Não podem entrar (${fora.length})</h4><p class="small muted">Continuam guardadas neste navegador. Exporte se precisar.</p><ul data-rp-fora>${fora.map(i => `<li><b>${esc(i.onde)}</b>: ${esc(i.motivo)}</li>`).join('')}</ul>` : ''}
+    ${ja.length ? `<p class="small muted" data-rp-ja>Já na base: ${ja.length}.</p>` : ''}</div>`;
+  modal('Reaplicar na base da pasta', html, `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rpOk">Confirmar e gravar</button>`, (el, close) => {
+    const ok = el.querySelector('#rpOk'), escolhas = () => { const o = {}; for (const i of mud) { const r = el.querySelector(`input[name="rp_${CSS.escape(i.k)}"]:checked`); if (r) o[i.k] = { e: r.value, assin: i.assin }; } return o; };
+    const confere = () => { const o = escolhas(); ok.disabled = !(auto.length || mud.length) || mud.some(i => !o[i.k]); ok.textContent = mud.some(i => !o[i.k]) ? 'Escolha em cada item que mudou' : 'Confirmar e gravar'; };
+    el.querySelectorAll('input[type=radio]').forEach(r => r.onchange = confere); confere();
+    ok.onclick = async () => { const o = escolhas(); close(); const r = await run(() => Store.reaplicar(p, o)); if (!r) return;
+      if (r.pendente) toast('As alterações ainda não foram gravadas: ficam guardadas neste navegador e a gravação é tentada de novo.');
+      else toast(`${r.gravadas} alteração(ões) gravada(s)${r.ficaram ? `; ${r.ficaram} continua(m) guardada(s) neste navegador` : ''}.`);
+      render(); };
+  });
 }
 function conflictModal() {
   const c = Store.S.conflict || {};
@@ -75779,8 +75931,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "d2dd532f81710304809580da88108e414b61cf35fd360f5ec25d43819e1a0729",
-      "bytes": 2932742
+      "sha256": "762ebb6da902aec0ebaec3d0f8253b61d49c91b81afc0dbc5cc2e4a88e86cd31",
+      "bytes": 2950736
     },
     {
       "id": "perdas",
@@ -75842,7 +75994,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ff954f2b49d04982f9c08567909a4624027b8f9ec8447287b9bbfd17d5bf7ee2",
+  "enginesSha256": "1b9cf274a43cfda1df562155988c88e2df8b2013ebb76c7e03e14ec25c1b1fd3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
