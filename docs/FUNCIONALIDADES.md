@@ -4,6 +4,37 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · 25/12/2026, a publicar
+
+A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado em `partialOut`.
+
+- **Desfazer baixa:** devolve só a retirada desfeita, na parte que o relatório do SAP ainda não baixou. As outras parciais continuam descontadas, e a "última baixa" do barril volta a ser a anterior. Desfazer uma total devolve o barril à fila com as parciais descontadas.
+- **Editar baixa:** vale para qualquer parcial, não só a última: o saldo muda pela diferença. A parcial que o SAP já baixou inteira muda só no histórico.
+- **Quantidade na edição:** a mesma regra de Registrar. Vazio, zero e negativo são recusados. Aumento que passa do saldo (sem contar a própria baixa) avisa e só entra se a pessoa confirmar de novo. Se outra estação retirou no mesmo instante e a soma não cabe, a edição é recusada.
+- **Ordem do SAP:** o relatório baixa primeiro as parciais mais antigas.
+- **Duas estações:** a conta é refeita sobre o barril de agora. Se a outra já desfez ou corrigiu a mesma retirada, a segunda é recusada, com aviso.
+- **Limite:** o que já estava gravado errado não é recalculado; o próximo relatório do SAP acerta a quantidade.
+- **Teste:** `gel-restaura-saldo`, casos 21 a 31, 35 e 36, e o sorteio com desfazer, editar e relatório parcial.
+
+## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · 25/12/2026, a publicar
+
+O saldo do barril restaurado é o do backup mais o que o histórico diz que foi feito depois dele. Nenhum registro sai do histórico. Vale para a lista da pasta e para o arquivo.
+
+- **Quando aparece:** só se há lançamento posterior. "Posterior" é o que não está no backup, seja qual for a data digitada. Sem isso, a janela é a de antes.
+- **O que a lista mostra, por barril:** a retirada, quem, quando, os kg e o saldo antes e depois. A escolha vale para todos, com ajuste em cada linha.
+  - **Manter** (padrão): desconta do saldo restaurado.
+  - **Cancelar o lançamento:** o mesmo registro de "Desfazer baixa" (a linha fica marcada, com pessoa, hora e motivo). Pede o Responsável, já preenchido.
+- **Exige decisão, sem escolha pronta:** retirada que passa do saldo do backup (folga de 0,5 kg, a da janela de retirada) e barril fora do estoque do backup. Mantido, esse barril continua como está hoje.
+- **Retirada do backup desfeita depois:** continua desfeita. **Kg corrigidos depois:** vale o corrigido.
+- **Barril finalizado depois do backup** por retirada total mantida ou com destino registrado: continua finalizado. Os outros voltam ao estoque, como antes, e saem dos finalizados (antes ficavam nos dois).
+- **Barril que voltou ao estoque pelo SAP depois do backup:** vale a quantidade que voltou, se ele está na lista.
+- **Barril bloqueado depois do backup:** continua bloqueado; ver GEL-RESTAURA.
+- **Barril liberado depois do backup:** volta com o bloqueio do backup. A janela diz quais são e o motivo; libere de novo se for o caso.
+- **Outra estação:** lançamento feito com a lista aberta recusa a restauração e refaz a lista. O gravado no instante da escrita soma. Barril que ela finalizou antes de a restauração entrar continua finalizado.
+- **Consumo dos relatórios do SAP:** a saída já contada num relatório posterior ao backup não conta de novo. O barril restaurado guarda, no campo opcional `qtyCont`, a quantidade que aquele relatório deixou; o próximo relatório conta a partir dela e o campo some. O saldo não usa esse campo.
+- **Base:** fora o `qtyCont`, nenhum campo novo. Base sem ele é lida como antes.
+- **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas).
+
 ## Filas da Linha 360° · plataforma 3.2.238, Linha 360° 3.22.3 (25/12/2026; em revisão)
 
 - **Aba fechada (FILA-RECOLHE-ABERTA):** a aba aberta recolhe a alteração pendente em cerca de 10 s, uma única vez. A recolhida leva o que a aba que fechou via: o que outra estação gravou e ela não tinha visto só é coberto com aviso.
@@ -925,16 +956,18 @@ Regra decidida pelo responsável em 22/12/2026: "Manter o barril preso". Antes, 
 - **Computador ainda na versão anterior:** a página que já estava aberta continua gravando até ser recarregada. A que abre depois da primeira gravação da 3.0.4 só consulta ("Base mais nova que o motor") e guarda a fila até atualizar. Nos dois casos o bloqueio e a liberação ficam certos: se ela gravar por cima, a liberação volta com o `libOk`; o que ela liberar ou bloquear entra pela regra da dúvida. Conferido com a página da 3.2.152 aberta na mesma pasta. O aviso de bloqueio atrasado não sai para o que ela gravar. Atualize e recarregue todos os computadores no mesmo momento.
 - **Teste:** `gel-restaura`, casos "segundo bloqueio" em diante.
 
-## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: backup que libera barril bloqueado · plataforma 3.2.145 e 3.2.163, Gel 3.0.4 (22/12/2026)
+## GEL-RESTAURA e GEL-CONFIRA · Gestão de Gel: o bloqueio feito depois do backup continua · plataforma 3.2.145 e 3.2.163, Gel 3.0.4 (22/12/2026); bloqueio mantido em 25/12/2026, a publicar
 
 Antes, restaurar um backup liberava sem aviso o barril bloqueado depois dele. O registro do bloqueio continuava no histórico e contava como prova de que estava tudo certo. Regra de consumo, formato da base e exports não mudaram.
 
-- **Antes de confirmar:** a tela relê a pasta e lista os barris bloqueados hoje que o backup libera: LP, motivo, quem e quando. Inclui o barril bloqueado que já foi finalizado. Vale para restaurar por arquivo e pela lista da pasta.
+- **Restaurar não libera barril (25/12/2026):** o bloqueio posterior ao backup, de pessoa ou do SAP, continua no barril restaurado, com o motivo. É a regra do GEL-PRESO. Liberar é em Liberar barril; o do SAP sai com o relatório novo.
+- **Antes de confirmar:** a tela relê a pasta e lista esses barris: LP, motivo, quem, quando e como fica. O barril bloqueado que já foi finalizado também aparece; se voltar ao estoque, volta bloqueado. Vale para restaurar por arquivo e pela lista da pasta.
 - **Bloqueio que veio do SAP:** status diferente de Available e lote restrito também entram na lista, no aviso e em "Confira o barril". Vale para o barril que voltou ao estoque já bloqueado (o texto do registro de retorno traz o status). Um relatório mais novo com o barril livre tira o aviso.
-- **Só um dos bloqueios sai:** a lista e o aviso dizem que o barril continua bloqueado e por quê. Quem libera o outro bloqueio vê na janela o bloqueio do SAP que se perdeu.
+- **Os itens de aviso abaixo** valem quando uma estação ainda em versão anterior restaura e libera o barril.
+- **Só um dos bloqueios sai:** o aviso diz que o barril continua bloqueado e por quê. Quem libera o outro bloqueio vê na janela o bloqueio do SAP que se perdeu.
 - **Restauração não gravada:** sem permissão, a tela diz que nada foi restaurado e a restauração não fica na fila; a tela volta ao que era, mesmo se a pasta não responder. Com a pasta fora do ar, diz que ainda não entrou e a restauração fica na fila. Sem sessão e com a pasta fora, também fica na fila e entra depois do login.
 - **Bloqueio feito com a lista aberta:** nada é restaurado; a pessoa vê a lista de novo.
-- **Depois:** aviso no topo em quem restaurou e nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
+- **Depois:** aviso no topo nas estações com o Gel aberto. Barril liberado depois, do jeito normal, não entra no aviso. Nenhum bloqueio volta sozinho: a pessoa decide, com "Bloquear de novo".
 - **Aviso resolvido:** barril bloqueado de novo, por qualquer pessoa, sai do aviso.
 - **Confira o barril** (Pendências Almox, `bloqConferir`): barris do estoque cujo último registro é um bloqueio, sem liberação depois, e que estão liberados. Só leitura, fora do total de pendências. Cobre quem estava com a página fechada.
 - **Textos:** retirada recusada diz o tipo e os kg; liberação recusada diz se a outra estação só anotou; alteração à espera de outra estação aparece no topo.
