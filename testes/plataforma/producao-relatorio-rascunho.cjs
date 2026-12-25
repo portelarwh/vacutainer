@@ -80,10 +80,14 @@ duas(async ({ A, B, erros, arquivo }) => {
   const t5a = await tela(); await A.f.click('#rpNoteDesc'); await A.f.waitForTimeout(300); const t5 = await tela();
   caso(t5a.marca && t5.nota === 'Comentário de A e mais' && !t5.marca, '5 Descartar volta ao comentário salvo e tira a marca (' + JSON.stringify({ antes: t5a.marca, t5 }) + ')');
 
-  // 7 rascunho aberto em A e B salva outro comentário no mesmo relatório: Salvar de A avisa com o texto de B e não apaga calado
-  await B.bringToFront(); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário salvo por B'); }, await A.f.evaluate(() => App.rep.model.key)); await gravaConfere(B, 'Comentário salvo por B');
+  // 7 rascunho aberto em A e B salva outro comentário no mesmo relatório: Salvar de A avisa com o texto de B e não apaga calado.
+  // PRR-CONFIRMA (25/12/2026): o rascunho de A abre ANTES de B salvar. Antes, A só digitava depois (o caso 5 tinha descartado o rascunho) e o
+  // resultado dependia de a tela de A já ter mostrado o comentário de B: se mostrou, A edita o de B e salvar sem aviso está certo; se não, é
+  // o caso 11 (tela ainda sem se refazer), que sem a correção gravava por cima calado
   await A.bringToFront(); await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
   await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' versão A'); await fora();
+  await B.bringToFront(); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário salvo por B'); }, await A.f.evaluate(() => App.rep.model.key)); await gravaConfere(B, 'Comentário salvo por B');
+  await A.bringToFront(); await reler(A);
   await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(1500);
   const t7 = await tela(), base7 = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted).map(n => n.text);
   caso(/Outra estação salvou outro comentário/.test(t7.avisos) && /Comentário salvo por B/.test(t7.avisos) && base7.includes('Comentário salvo por B') && t7.nota === 'Comentário de A e mais versão A' && t7.marca, '7 outra estação salvou o mesmo relatório: Salvar avisa com o texto dela, a base fica com o dela e o seu continua no campo (' + JSON.stringify({ base7, nota: t7.nota, aviso: t7.avisos.slice(0, 160) }) + ')');
