@@ -16,7 +16,7 @@ Limites de cada item em PENDENCIAS.
 
 - **Checklist do turno:** com a memória do celular cheia, o que não coube fica na memória da página enquanto ela viver; fechar ou recarregar ainda perde.
 - **Apps de celular:** o conflito mostra uma linha por campo, com o texto inteiro, e a escolha é por linha; "Quem recebe" é uma escolha só.
-- **Restaurar em Paradas e Waste:** se outra estação gravou depois da última leitura, nada é restaurado e a tela pede para conferir e restaurar de novo.
+- **Restaurar em Paradas, Waste e Produção** (Produção em 25/12/2026): se outra estação gravou depois da última leitura, nada é restaurado e a tela pede para conferir e restaurar de novo.
 
 ## TROCA-BASE · Base de outra pasta posta em 00. Bases · plataforma 3.2.228, Paradas 3.1.13, Equipamentos 3.11.11, Iniciativas 3.0.10, Linha 360° 3.21.1 e Produção 3.1.31 (24/12/2026)
 

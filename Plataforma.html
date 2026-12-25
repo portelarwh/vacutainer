@@ -14868,7 +14868,9 @@ const Store = (() => {
       /* juiz da coordenação (23/12/2026): outra estação pode ter gravado depois da leitura (por exemplo enquanto a cópia "antes" era escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê logo antes da escrita e, se a base mudou, não restaura. Sobra só o intervalo entre esta releitura e a escrita (PENDENCIAS: RESTAURA-JANELA) */
       const agora = await readExternal(be);
       if (!agora || agora.db.saveId !== ext.db.saveId || (agora.db.databaseVersion || 0) !== (ext.db.databaseVersion || 0)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
-      await be.write(serialize(next));
+      /* RESTAURA-JANELA (coordenação, 25/12/2026), como Paradas e Waste: a escrita confere o arquivo logo antes e de novo antes do close()
+         (vacEscreverSeIgual); se outra estação gravou depois desta releitura, nada é escrito e o dado dela fica */
+      if (be.writeSeIgual ? (await be.writeSeIgual(serialize(next), agora.lido)) === 'mudou' : (await be.write(serialize(next)), false)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
       const check = await readExternal(be);
       if (!check || check.db.saveId !== next.saveId) throw new Error('A restauração não foi confirmada na releitura do arquivo da pasta. Confira a base antes de continuar.');
       if (!(await vacMesmaPasta(S.backend &amp;&amp; S.backend.dir, be &amp;&amp; be.dir))) return { outraPasta: true };   /* gravou na pasta em que começou; a tela já é de outra pasta e fica como está */
@@ -75931,8 +75933,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "762ebb6da902aec0ebaec3d0f8253b61d49c91b81afc0dbc5cc2e4a88e86cd31",
-      "bytes": 2950736
+      "sha256": "a22a9561ca4c21ef5744b85e07188b558e4cb0aa950ca9b68ddb2146498c06eb",
+      "bytes": 2951194
     },
     {
       "id": "perdas",
@@ -75994,7 +75996,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1b9cf274a43cfda1df562155988c88e2df8b2013ebb76c7e03e14ec25c1b1fd3",
+  "enginesSha256": "bc8217a393640c6636d4ca05859322fd3b716cba5b67cef09b45f142f17aaafc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
