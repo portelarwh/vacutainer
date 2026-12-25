@@ -129,9 +129,17 @@ const semLateral = (p, m) => p.evaluate(() => document.documentElement.scrollWid
     r = await f.evaluate(() => { const c = JSON.parse(JSON.stringify(vacCad())); c.equipamentos = c.equipamentos.map(e => ({ ...e, pai: undefined })); vacDemo.salvar('cad', c); App.f.eq = 'area:EQ10'; App.f.st = ''; ir('os'); return [document.querySelector('#fEq').value, document.querySelectorAll('tr[data-os]').length, Store.data.os.length]; });
     assert.equal(r[0], ''); assert.equal(r[1], r[2], 'sem a área, a lista é a de todos');
     await poe(f, C);
-    // A4 retrato: a tabela de OS da ficha cabe inteira, com Responsável e Nota SAP
-    await page.setViewportSize({ width: 600, height: 1000 }); await page.emulateMedia({ media: 'print' });
-    for (const sub of ['area', 'os']) { r = await f.evaluate(s => { App.eq = 'EQ10'; App.fsub = s; Store.data.os.forEach(o => { o.equipamento = 'EQ10'; o.status = 'programada'; o.tipo = 'anomalia'; o.responsavel = 'Pessoa Fictícia Comprida'; o.notaSAP = '10045678'; o.titulo = 'Trocar o rolamento do acionamento'; }); ir('equip'); const t = document.querySelector('.ficha tr[data-os]').closest('table'), w = t.closest('.tw'); return { sobra: t.offsetWidth - w.clientWidth, n: t.querySelectorAll('th').length, l: innerWidth }; }, sub); assert.ok((sub === 'os' || r.n === 8) && r.sobra <= 1, 'OS em A4 retrato, ' + sub + ': ' + JSON.stringify(r)); }
+    // A4 retrato (794 px e janela estreita): a tabela de OS cabe na ficha e na aba geral, com a data e o tipo inteiros
+    for (const width of [794, 600]) {
+      await page.setViewportSize({ width, height: 1000 }); await page.emulateMedia({ media: 'print' });
+      for (const sub of ['area', 'os', 'geral']) {
+        r = await f.evaluate(s => { App.eq = 'EQ10'; Store.data.os.forEach(o => { o.equipamento = 'EQ10'; o.status = 'programada'; o.tipo = 'corretiva'; o.responsavel = 'Pessoa Fictícia Comprida'; o.sapNota = '10045678'; o.titulo = 'Trocar o rolamento do acionamento'; });
+          if (s === 'geral') { App.f.eq = ''; App.f.st = ''; ir('os'); } else { App.fsub = s; ir('equip'); }
+          const t = document.querySelector('tr[data-os]').closest('table'), w = t.closest('.tw'), n = t.querySelectorAll('th').length;
+          const quebra = n === 8 ? [...t.querySelectorAll('tr[data-os] td:is(:first-child,:nth-child(4),:nth-child(6),:nth-child(8))')].filter(c => getComputedStyle(c).whiteSpace !== 'nowrap' || c.scrollWidth > c.clientWidth + 1).length : 0;
+          return { sobra: t.offsetWidth - w.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, larg: t.offsetWidth, cabe: w.clientWidth, n, quebra, nota: n !== 8 || t.querySelector('tr[data-os] td:last-child').textContent }; }, sub);
+        assert.ok((sub === 'os' || r.n === 8) && r.sobra <= 1 && r.doc <= 1 && !r.quebra && (r.nota === true || r.nota === '10045678'), 'OS em A4 retrato ' + width + ', ' + sub + ': ' + JSON.stringify(r)); }
+    }
     await page.emulateMedia({ media: 'screen' }); await poe(f, C);
     await page.setViewportSize({ width: 800, height: 1280 }); await f.evaluate(() => { App.eq = 'EQ10'; App.fsub = 'area'; ir('equip'); }); await page.waitForTimeout(300); await semLateral(page, 'ficha tablet');
     await f.evaluate(() => { App.areaAb.add('EQ10'); ir('saude'); }); await page.waitForTimeout(300); await semLateral(page, 'quadro tablet');
