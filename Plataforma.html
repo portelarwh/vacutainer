@@ -34873,7 +34873,9 @@ async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS
   FS.mod=cur.mod;FS.rev=cur.rev;FS.revBy=cur.by;jViVer(cur.rev,cur.by,cur.soma);const rg=ui.rgDraft&amp;&amp;ui.rgDraft._mexeu?ui.rgDraft:null;loadData(cur.data);ui.rgDraft=rg;/* GEL-DIA-ABERTO: o registro só aberto, sem nada digitado, é refeito com a base relida (mostra o que outra estação gravou no dia) *//* GEL-DIGITA: o registro de produção que a pessoa está digitando não some quando a base é relida; ao salvar, a junção compara com o que ela viu (_visto) */const naFila=new Set(FS.pending.map(c=>c.qid)),D=C.filter(c=>c._pasta===pasta&amp;&amp;!naFila.has(c.qid)).sort((a,b)=>a._ord-b._ord),ids=jIds();
   const sit=jSituacao(D.concat(FS.pending),ids),feitas=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr?c._mr===jMarca(cur.by):sit.get(c)==='sim'),perdR=FS.pending.filter(c=>c.restaura&amp;&amp;c._mr&amp;&amp;c._mr!==jMarca(cur.by)),volta=[],restos=[],larga=[],esp=new Map();
   for(const c of D){if(c.restaura){if(jMarca(cur.by)!==jMarca(c._by)){restos.push(c);larga.push(c.qid)}continue}
-    if(!(c._raiz?ids.has(c._raiz):S.events.length>0))continue;const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
+    /* GEL-LIMPAR-COPIA (25/12/2026): a base foi limpa. Revisão que não passou da minha = quem limpou não viu este lançamento (entrou no instante da escrita) e ele não
+       está na cópia "antes-limpar": avisa. Revisão maior: estava na base copiada, saiu com a limpeza */
+    if(!(c._raiz?ids.has(c._raiz):S.events.length>0)){if(jMarca(cur.by)!==jMarca(c._by)&amp;&amp;+c._rev>0&amp;&amp;cur.rev<=+c._rev){restos.push(c);larga.push(c.qid)}continue}const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
     if(s==='espera'&amp;&amp;cima){const d=w||performance.now();if(performance.now()-d<6e4){esp.set(c.qid,d);continue}}larga.push(c.qid);/* plano e configuração não têm histórico: o valor antigo pode ter sido escolha de alguém. Nunca voltam sozinhos, só avisa */(s==='nao'&amp;&amp;cima?volta:restos).push(c)}
   FS.esp=esp;(FS.espT||[]).forEach(clearTimeout);if(esp.size){FS.espT=[5e3,2e4,61e3].map(ms=>setTimeout(fsRefresh,ms))}
   /* restauração gravada e coberta por outra estação antes da conferência: a prova é a marca, não os registros (os do backup já estavam na base) */
@@ -35772,9 +35774,10 @@ async function limpaPasta(viu,esvazia){
     if(FS.pending.length)throw limpaErro('Nada foi limpo. Uma alteração deste computador voltou para a fila e vai ser gravada antes. Tente de novo em instantes.');
     };
     /* a base inteira vai para uma cópia antes; e é conferida de novo depois dela, que pode demorar */
-    await confere();let copia;try{copia=await fsBackupCopy('limpar')}catch(e){throw limpaErro('Nada foi limpo. Não consegui guardar a cópia de antes da limpeza: '+(e.message||e)+'.')}await confere();
+    let lido,copia;for(let vez=0;;vez++){await confere();try{copia=await fsBackupCopy('limpar')}catch(e){throw limpaErro('Nada foi limpo. Não consegui guardar a cópia de antes da limpeza: '+(e.message||e)+'.')}await confere();
     /* a pasta pode gravar a cópia com 0 byte ou pela metade sem dar erro: relê e compara com a base */
-    let lido;{const le=async(d,n)=>{const f=await(await d.getFileHandle(n)).getFile();return{m:f.lastModified,s:f.size,t:await f.text()}};let igual=false,m='ela ficou incompleta';try{lido=await le(FS.base,BASE_FILE);igual=(await le(await fsSub(PAGE.backupDir,false),copia.split('/').pop())).t===lido.t}catch(e){m=e.message||e}if(!igual)throw limpaErro('Nada foi limpo. A cópia de antes da limpeza não confere com a base: '+m+'. Confira o espaço e a pasta de backup e tente de novo.')}
+    {const le=async(d,n)=>{const f=await(await d.getFileHandle(n)).getFile();return{m:f.lastModified,s:f.size,t:await f.text()}};let igual=false,m='ela ficou incompleta';try{lido=await le(FS.base,BASE_FILE);igual=(await le(await fsSub(PAGE.backupDir,false),copia.split('/').pop())).t===lido.t}catch(e){m=e.message||e}if(igual)break;await confere();/* outra estação gravou durante a conferência: diz isso */if(!vez)continue;   /* sem gravação nova (arquivo regravado igual, cópia pela metade): copia de novo, uma vez */
+      throw limpaErro('Nada foi limpo. A cópia de antes da limpeza não confere com a base: '+m+'. Confira o espaço e a pasta de backup e tente de novo.')}}
     const antes=JSON.stringify(snapshotData());
     try{esvazia();FS.marca=uid().replace(/\W/g,'');await fsWriteBase(snapshotData(),lido);
       const h=await fsReadHead(await FS.base.getFileHandle(BASE_FILE));
@@ -76432,8 +76435,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.13",
-      "sha256": "3322a11902ad1f491667540551d56285c71bd6bf19ffa30adce149305e138367",
-      "bytes": 1933941
+      "sha256": "fa3354c19ca00293a3f26846c707a51f099fa5fba27b8c3265fdab7b20b099a6",
+      "bytes": 1934543
     },
     {
       "id": "paradas",
@@ -76481,7 +76484,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c9a5b2b29fb7b49843176873fecf38aaf451bcc3d3471c9469bd0c6d3c751217",
+  "enginesSha256": "4f9bf5bb57ec79d7e859e276dee14d21279bec4a29434d4d4f57dd682c63de0a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
