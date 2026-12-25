@@ -10,6 +10,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Waste, F5 no meio da gravação (WASTE-F5-GRAVANDO):** a página lê a própria fila antes de conectar e grava logo.
 - **Waste, excluir comentário (WASTE-EXCLUI-EDITADO):** se outra estação acabou de editar, nada é excluído e o aviso diz quem mudou.
 - **Aba fechada (FILA-RECOLHE-ABERTA):** em Waste, Gel, Paradas, Equipamentos e Iniciativas, a aba aberta recolhe o lançamento pendente em cerca de 10 s, uma única vez.
+- **Navegador com muitos dados (FILA-CHAVES):** olhar as abas abertas e as reservas lê as chaves do navegador uma vez só. Antes, com 2.000 chaves, a página parava de 4 a 5 s a cada olhada (já era assim). Teste `historico-auditoria-lotes`.
 - **Outra pasta (FILA-OUTRA-PASTA):** aviso fixo diz quantas alterações esperam e o nome da pasta; nada é gravado na pasta errada.
 - **Criar base recusado (LEITURA-CRIA-ORIGEM):** volta à pasta anterior e à origem dela.
 - **Linha 360°:** ainda não tem a parte de aba fechada, outra pasta e criar base recusado (PENDENCIAS).

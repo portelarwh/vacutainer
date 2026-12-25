@@ -11,7 +11,7 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     await f.waitForFunction(() => ST.mode === 'pasta', null, ESPERA);
     const r = await f.evaluate(`(async () => {
       const lotes = ${lotes.toString()}; globalThis.__vacHistEspera = 0;   /* a conferência seguinte, sem esperar 15 s */
-      B.audit = Array.from({ length: 3000 }, (_, i) => ({ t: (i < 2 ? '2026-10-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', u: 'x' + i, a: 'a', d: '' })); await writeRemote();
+      B.audit = Array.from({ length: 3000 }, (_, i) => ({ t: (i < 2 ? '2026-10-0' + (i + 1) : '2026-11-10') + 'T10:00:00.000Z', u: 'x' + i, a: 'a', d: '' })); await writeRemote((await readRemote()).lido);
       const rr = readRemote; let fora = true; readRemote = async () => { if (fora) throw new DOMException('A pasta não está acessível.', 'NotFoundError'); return rr(); };
       await commit('teste G1', b => { b.zzx = 1; }); await new Promise(r => setTimeout(r, 800));
       const ler = async () => { try { const d = await subDir(PAGE.backupDir); return (await (await (await d.getFileHandle('historico-auditoria_2026-10.jsonl')).getFile()).text()).trim().split('\\n').map(x => JSON.parse(x).u); } catch (e) { return 'ERRO ' + e.name; } };
@@ -88,6 +88,8 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     const guardados = () => f.evaluate(`(${lotes.toString()})()`);
 
     /* G3: a página fecha entre gravar o cadastro e arquivar (aqui: arquivarCortadas não roda); ao abrir de novo, a linha vai para o histórico */
+    /* a conferência da abertura (4 s depois de carregar) já é o "abrir de novo": passa antes, para não cair no meio do caso */
+    await f.evaluate(async () => { await new Promise(r => setTimeout(r, 4000)); await vacHistoricoAuditoria.retomar(); });
     const g3 = await f.evaluate(async () => {
       const arq = Cad.arquivarCortadas; Cad.arquivarCortadas = function () { this._cortadas = null; };
       const L0 = Cad.D.linhas[0];
@@ -172,6 +174,16 @@ const lotes = () => { const L = []; for (const k of localStorage.chaves()) if (k
     assert.equal(r5.sobra, 0, 'R5: nada fica guardado: ' + JSON.stringify(r5));
     assert.ok(r5.maior < 1500, 'R5: a página não fica travada (maior intervalo sem resposta ' + r5.maior + ' ms; antes, cerca de 8 s): ' + JSON.stringify(r5));
     console.log('ok R5 2.000 lotes gravados em ' + r5.ms + ' ms; maior intervalo sem resposta ' + r5.maior + ' ms');
+
+    /* FILA-CHAVES: com 2.000 chaves no navegador, olhar as abas abertas e as reservas não trava a página (era de 1 a 5 s por leitura, a cada 5 s) */
+    const fc = await f.evaluate(() => {
+      for (let i = 0; i < 2000; i++) localStorage.setItem('vac.teste-chaves.' + i, 'x');
+      const F = vacFila('portal'), t = performance.now(); F.vivas(); F.reservas(); const ms = performance.now() - t;
+      for (let i = 0; i < 2000; i++) localStorage.removeItem('vac.teste-chaves.' + i);
+      return Math.round(ms);
+    });
+    assert.ok(fc < 500, 'FILA-CHAVES: abas e reservas lidas sem travar a página (' + fc + ' ms)');
+    console.log('ok FILA-CHAVES abas e reservas com 2.000 chaves em ' + fc + ' ms');
 
     /* A1 (juiz da coordenação). Hoje 2026-11-15: guarda 12 meses, a partir de 2025-11. Linha de mês anterior não é gravada (a limpeza apagaria o
        arquivo logo depois) e o lote sai; lote misto grava só a recente; o mês do limite fica; linha sem data vai para o arquivo sem-data */
