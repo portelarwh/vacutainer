@@ -22,6 +22,10 @@ for (const [nome, f] of [['Operação', op], ['Manutenção', man]]) {
     e([p(), q()], [p({ obs: 'l' }), q()], [p(), q({ obs: 'o' })], ['t1.A.1.l.', 't1.A.2.o.']);
     assert.equal(junta(f, [p(), q()], [p({ obs: 'l' }), q()], [p({ obs: 'o' }), q()]).conf, 1); assert.deepEqual(junta(f, [p(), q()], [p({ obs: 'l' }), q()], [p({ obs: 'o' }), q()], 'o').r, ['t1.A.1.o.', 't1.A.2..']);
   });
+  test(nome + ': sem base, o registro idêntico nas duas entra uma vez só; diferente com o mesmo ID fica', () => {
+    const X = R('t1', 'A', { n: 1 }), X2 = R('t1', 'A', { n: 2 }), X3 = R('t1', 'A', { n: 3 });
+    e([], [X], [X, X2], ['t1.A.1..', 't1.A.2..']); e(undefined, [X, X2], [X], ['t1.A.1..', 't1.A.2..']); e([], [X2, X3], [X, X2], ['t1.A.1..', 't1.A.2..', 't1.A.3..']); e([R('t9', 'A')], [R('t9', 'A'), X], [R('t9', 'A'), X, X2], ['t9.A...', 't1.A.1..', 't1.A.2..']);
+  });
   test(nome + ': sem repetição, o de sempre', () => {
     const b = [R('t1', 'A'), R('t2', 'A')]; e(b, [R('t1', 'B'), b[1]], [R('t1', 'A', { obs: 'o' }), b[1], R('t3', 'A')], ['t1.B..o.', 't2.A...', 't3.A...']);
   });

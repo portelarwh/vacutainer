@@ -64077,7 +64077,9 @@ function juntarRep(b,l,o,pref,conf,cam){
  const par=X=>{const us=new Set(),r=X.map((x,i)=>i<b.length&amp;&amp;igualJ(x,b[i])?(us.add(i),i):-1);X.forEach((x,i)=>{if(r[i]<0)r[i]=b.findIndex((y,j)=>!us.has(j)&amp;&amp;igualJ(x,y));if(r[i]>=0)us.add(r[i])});return r},pl=par(l),po=par(o);
  if(l.length===b.length&amp;&amp;o.length===b.length&amp;&amp;[pl,po].every(r=>r.every((j,i)=>j<0||j===i)))return l.map((x,i)=>juntar3(b[i],x,o[i],pref,conf,cam));
  if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push({cam,l,o});return pref==='l'?l:o}
- return[...o.filter((x,i)=>po[i]<0||pl.includes(po[i])),...l.filter((x,i)=>pl[i]<0)]}
+ /* o que entrou igual nas duas entra uma vez só */
+ const ig=o.filter((x,i)=>po[i]<0),so=x=>{const j=ig.findIndex(y=>igualJ(x,y));if(j>=0)ig.splice(j,1);return j<0};
+ return[...o.filter((x,i)=>po[i]<0||pl.includes(po[i])),...l.filter((x,i)=>pl[i]<0&amp;&amp;so(x))]}
 function juntar3(b,l,o,pref,conf,cam){
  if(igualJ(l,b))return o;if(igualJ(o,b))return l;if(igualJ(l,o))return l;
  if(ehObj(l)&amp;&amp;ehObj(o)&amp;&amp;(b===undefined||ehObj(b))){const B=b||{},r={};
@@ -67830,7 +67832,7 @@ function juntarSemId(b,l,o,pref,conf){
   mesma=(x,y)=>{const[c,C,d,D]=[x.cod,y.cod,x.desc,y.desc].map(v=>String(v??'').trim());return!!C&amp;&amp;c===C||d.startsWith(D)||D.startsWith(d)};   /* outra peça no lugar desta não se mistura com ela */
  if(l.length===b.length&amp;&amp;o.length===b.length&amp;&amp;[[l,pl],[o,po]].every(([X,r])=>X.every((x,i)=>r[i]<0?mesma(x,b[i]):r[i]===i)))return l.map((x,i)=>{const c=[],v=juntar3M(b[i],x,o[i],pref,c);if(!c.length)return v;conf.push(1);return pref==='l'?x:o[i]});
  if(b.some((y,j)=>!pl.includes(j)&amp;&amp;!po.includes(j))&amp;&amp;pl.includes(-1)&amp;&amp;po.includes(-1)){conf.push(1);return pref==='l'?l:o}
- const r=o.filter((x,i)=>po[i]<0||pl.includes(po[i]));l.forEach((x,i)=>{if(pl[i]<0)r.splice(Math.min(i,r.length),0,x)});return r
+ const r=o.filter((x,i)=>po[i]<0||pl.includes(po[i])),/* registro com ID que entrou igual nas duas entra uma vez só; peça não tem ID: duas iguais são duas */ig=o.filter((x,i)=>po[i]<0&amp;&amp;x.id!=null),so=x=>{const j=ig.findIndex(y=>igualM(x,y));if(j>=0)ig.splice(j,1);return j<0};l.forEach((x,i)=>{if(pl[i]<0&amp;&amp;so(x))r.splice(Math.min(i,r.length),0,x)});return r
 }
 /* JUNTAR-ID-REPETIDO: ID repetido em algum dos lados: o registro é do ID e do técnico; repetiu até no técnico, casa pelo conteúdo (juntarSemId). Volta [base, desta aba, da outra] na ordem da outra aba */
 const gruposIdM=(b,l,o)=>{const T=[b||[],l,o],rep=new Set();for(const X of T){const v=new Set();for(const y of X)v.has(y.id)?rep.add(y.id):v.add(y.id)}
