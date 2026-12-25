@@ -22,8 +22,9 @@ const isola = E => {
   }
   const B = window.BroadcastChannel; window.BroadcastChannel = class extends B { constructor(n) { super(P + n); } };
 };
-module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações
-  const { bases: B0 } = await generate(), bases = structuredClone(B0), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B'], opc = {}) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações; opc.hora: outro instante do relógio fixo (o padrão, 15/11/2026, é domingo)
+  const H0 = opc.hora || '2026-11-15T12:00:00Z';
+  const { bases: B0 } = await generate(H0), bases = structuredClone(B0), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   // cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME). Nomes iguais = a mesma pessoa.
   const pessoas = [...new Set(nomes)], id = n => String(9099 - 10 * pessoas.indexOf(n)), eu = bases.cad.usuarios.find(u => u.codigo === '9099');
   for (const n of pessoas) if (id(n) !== '9099') bases.cad.usuarios.push({ ...eu, codigo: id(n), nome: 'Pessoa Fictícia ' + n }); eu.nome = 'Pessoa Fictícia ' + pessoas[0];
@@ -32,7 +33,7 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
     for (const [ix, nome] of nomes.entries()) {
       const p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.addInitScript(isola, nome);
       const fixa = p.clock.soDaPagina = p.clock.setFixedTime.bind(p.clock);   /* soDaPagina: relógio de um computador, sem mudar o da pasta */ let aberta = false; p.clock.setFixedTime = async t => { await fixa(t); if (aberta) await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), +new Date(t)]); };
-      await p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z')); await p.goto(url); aberta = true; await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), Date.parse('2026-11-15T12:00:00Z')]);
+      await p.clock.setFixedTime(new Date(H0)); await p.goto(url); aberta = true; await p.evaluate(([r, t]) => __hora(r, t), [Date.now(), Date.parse(H0)]);
       await p.evaluate(async ({ bases, files }) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), dir = await root.getDirectoryHandle('00. Bases', { create: true });
         if (bases) for (const [id, file] of Object.entries(files)) { if (!bases[id]) continue; const w = await (await dir.getFileHandle(file, { create: true })).createWritable(); await w.write(JSON.stringify(bases[id])); await w.close(); }
         window.fixtureDir = dir; window.showDirectoryPicker = async () => root;
