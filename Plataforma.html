@@ -48920,16 +48920,18 @@ function cilRascUsar(id){if(!cilPode('lancar'))return fmSemPerm('lancar');const 
  for(const k0 of Object.keys(p.meu)){const k=cilExecK(k0,x=>N[(r.chv||{})[x]]||x),v=p.meu[k0],a=cilExecCampos(e)[k];if(cilIgual(k,a,v))continue;if(!cilFechada(e)&amp;&amp;cilIgual(k,a,p.de[k0]))cilExecPor(e,k,v);else cf[k]={meu:v,dela:a??'',...q}}
  S.pend=null;S.sujo=cilExecSujo();cilRs(id,x=>{delete x.novo;delete x.meu;x.conf={...x.conf,...cf}});cilRascSalva();render();toast(Object.keys(cf).length?'Rascunho recuperado. Parte mudou na base: decida campo a campo.':'Rascunho recuperado. Confira e salve.',Object.keys(cf).length>0)}
 /* redesenho que a pessoa não pediu (voltar à janela, gravação): devolve o foco e o cursor ao campo */
-function cilFoco(){const a=document.activeElement;if(!a||!a.closest||!a.closest('#main'))return()=>{};const fm=a.closest('form');const d=[...a.attributes].filter(x=>x.name.startsWith('data-cil')||x.name==='data-v'),s=a.getAttribute('id')?'#'+CSS.escape(a.getAttribute('id')):fm&amp;&amp;a.name?`#${fm.getAttribute('id')} [name="${CSS.escape(a.name)}"]`+(a.type==='checkbox'?`[value="${CSS.escape(a.value)}"]`:''):d.map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join('');let i=null;try{i=[a.selectionStart,a.selectionEnd]}catch(e){}
+function cilFoco(){const a=document.activeElement;if(!a||!a.closest||!a.closest('#main'))return()=>{};const fm=a.closest('form');const tr=a.dataset.c&amp;&amp;a.closest('tr[data-cilit],tr[data-cilcl]'),k=tr&amp;&amp;(tr.dataset.cilit?'cilit':'cilcl'),d=[...a.attributes].filter(x=>x.name.startsWith('data-cil')||x.name==='data-v'),s=tr?`tr[data-${k}="${CSS.escape(tr.dataset[k])}"] [data-c="${CSS.escape(a.dataset.c)}"]`:a.getAttribute('id')?'#'+CSS.escape(a.getAttribute('id')):fm&amp;&amp;a.name?`#${fm.getAttribute('id')} [name="${CSS.escape(a.name)}"]`+(a.type==='checkbox'?`[value="${CSS.escape(a.value)}"]`:''):d.map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join('');let i=null;try{i=[a.selectionStart,a.selectionEnd]}catch(e){}
  return()=>{const n=s&amp;&amp;$(s);if(!n||n===document.activeElement)return;if(n.tagName===a.tagName&amp;&amp;a.type!=='checkbox'&amp;&amp;n.value!==a.value&amp;&amp;n.value===a.value.trim())n.value=a.value;n.focus({preventScroll:true});if(i&amp;&amp;i[0]!=null)try{n.setSelectionRange(...i)}catch(e){}}}
 /* a área do rascunho saiu da planta (outra estação a desativou): o digitado não passa para outra área */
 function areaSaiu(id){const a=[...(Store.data.areas||[]),...AREAS_PADRAO].find(x=>x.id===id&amp;&amp;x.nome)||{};toast(`A área “${a.nome||id}” foi desativada por outra estação. O que você mudou nela não foi gravado.`,1)}
+/* Plano do dia: o digitado e ainda não confirmado (o plano só refaz a conta ao sair do campo) fica no redesenho */
+const CIL_PL_DIG='#cilPlTempo,#cilPlPes';
 /* ao voltar à janela, os formulários de posto, checklist e área mantêm o que foi digitado e ainda não salvo (só o campo mexido) */
-function telaGuarda(){const foco=cilFoco(),F=['#fPosto','#fChk','#fArea'].map(q=>$(q)).filter(Boolean).map(f=>[f.getAttribute('id'),[...f.elements].filter(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)&amp;&amp;(x.type==='hidden'||(x.type==='checkbox'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?x.selectedIndex!==Math.max(0,[...x.options].findIndex(o=>o.defaultSelected)):x.value!==x.defaultValue)||x.type!=='checkbox'&amp;&amp;((App.vistas||{})[f.getAttribute('id')]||{t:{}}).t[/^t_/.test(x.name)?'pessoas':x.name])).map(x=>[x.name,x.value,x.checked,x.type==='checkbox'])]),
+function telaGuarda(){const foco=cilFoco(),pl=$$(CIL_PL_DIG).filter(x=>x.value!==x.defaultValue).map(x=>['#'+x.id,x.value]),F=['#fPosto','#fChk','#fArea'].map(q=>$(q)).filter(Boolean).map(f=>[f.getAttribute('id'),[...f.elements].filter(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)&amp;&amp;(x.type==='hidden'||(x.type==='checkbox'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?x.selectedIndex!==Math.max(0,[...x.options].findIndex(o=>o.defaultSelected)):x.value!==x.defaultValue)||x.type!=='checkbox'&amp;&amp;((App.vistas||{})[f.getAttribute('id')]||{t:{}}).t[/^t_/.test(x.name)?'pessoas':x.name])).map(x=>[x.name,x.value,x.checked,x.type==='checkbox'])]),
   b=$('#chkSalvar'),d=$('#chkDesativar'),bt=b&amp;&amp;[b.textContent,d.hidden],V=App.vistas||{};
  return()=>{for(const[id,L]of F){const f=$('#'+id),n=App.vistas;const v=V[id];
    if(v&amp;&amp;n&amp;&amp;n[id]&amp;&amp;n[id].id!==v.id||v&amp;&amp;!f&amp;&amp;id==='fArea'){if(L.length&amp;&amp;id==='fArea')areaSaiu(v.id);continue}   /* o rascunho é do registro em que foi digitado */
-   if(f&amp;&amp;n&amp;&amp;v)n[id]=id==='fChk'?v:velhaFoto(v.id,v);if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}foco()}}
+   if(f&amp;&amp;n&amp;&amp;v)n[id]=id==='fChk'?v:velhaFoto(v.id,v);if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}for(const[q,v]of pl){const x=$(q);if(x)x.value=v}foco()}}
 let cilRascT=0;for(const ev of['input','change'])document.addEventListener(ev,x=>{if(App.tab==='cil'&amp;&amp;App.cil&amp;&amp;App.cil.e&amp;&amp;x.target.closest&amp;&amp;x.target.closest('#main')){cilRascJa()}});
 function cilRascJa(){clearTimeout(cilRascT);cilRascT=setTimeout(()=>{cilRascSalva();cilExecAviso()},300)}
 window.addEventListener('pagehide',()=>cilRascSalva());window.addEventListener('beforeunload',ev=>{cilRascSalva();if(cilExecSujo()||cilRsMem){ev.preventDefault();ev.returnValue=''}});
@@ -49166,6 +49168,8 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  /* Plano do dia */
  ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia','#cilPlOrd','#cilPlDiv'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
  $$('[data-cilplpes]').forEach(x=>x.onchange=()=>{cilPlanoLer();render()});
+ /* o valor reposto pelo redesenho (telaGuarda) não dispara o change do navegador: ao sair do campo ou no Enter, vale do mesmo jeito */
+ $$(CIL_PL_DIG).forEach(x=>{const vale=()=>setTimeout(()=>{if(x.isConnected&amp;&amp;x.value!==x.defaultValue)x.onchange()},0);x.onblur=vale;x.onkeydown=e=>{if(e.key==='Enter')vale()}});
  $$('[data-cilfeito]').forEach(c=>c.onchange=()=>{const p=cilPlanoLer();if(cilMarcarFeito(c.dataset.cilfeito,p.data,p.turno,c.checked)===false){c.checked=!c.checked;return}toast(c.checked?'Feito registrado em '+cilData(p.data):'Registro desmarcado');render()});
  on('#cilPlImp','onclick',()=>{const p=cilPlanoLer(),q={...p,porPessoa:cilImpModo()==='pessoas'};imprimirFolhas(cilPlanoFolhas(cilPlanejar(q),q),'Limpeza e organização - Plano do dia - '+p.data+(q.porPessoa?' - um papel por pessoa':''))});
  on('#cilPlImpModo','onchange',e=>{const p=cilPlanoLer();p.impModo=e.target.value==='pessoas'?'pessoas':'junto';render()});
@@ -76060,8 +76064,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "fc2404b9d9b02b94532894b173df633e7e3ceae6e71358f8099b4a03d1dfd642",
-      "bytes": 1856838
+      "sha256": "4178bccaafb25f82bee9295ba8a62dc2749d0a058b0c87331ef42652c0bf7838",
+      "bytes": 1857632
     },
     {
       "id": "projetos",
@@ -76081,7 +76085,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "81f7f7f17127b101c1fd7187f23fed9923e3c67f7668e46ac8fe43acc579dcdd",
+  "enginesSha256": "02fb41c667a3282544595e8d3c649f4719fb2849c3dd1a0fea0cbc71714eafb3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
