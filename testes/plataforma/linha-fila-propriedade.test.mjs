@@ -461,6 +461,11 @@ test('EQ-ARV-02: nome e fluxo de ponto desativado, e contorno de área desativad
   assert.equal(av(A,/^Ponto 3 está desativado/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^A área “.+” está desativada/).length,1,A.avisos.join(' | '));assert.equal(av(A,/^Ponto 2/).length,0);
   assert.deepEqual(aud(P,'vinculo','X01'),['não gravado: ponto desativado'])}
  {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',pol:'1,1 9,1 9,9'}});des(C,'ponto','3');await C.salvar();await A.salvar();assert.deepEqual(aud(P,'ponto','3'),['','não gravado: ponto desativado']);assert.equal(av(A,/contorno não foi gravado/).length,1)}
+ /* o vínculo recusado não fica na lista do alto como "entra no lugar de": desativado antes de esta estação reler, ou depois de ela já ter posto a frase */
+ for(const antes of[true,false]){const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','5');await C.salvar();vincula(A,rel,'X01','3');if(antes)des(C,'ponto','3');else{await A.S.reload();assert.match(notas(A).map(n=>n.txt).join(),/entra no lugar de/);des(C,'ponto','3')}await C.salvar();if(antes)A.avisos.length=0;await A.salvar();
+  assert.deepEqual([eqDe(P,'5'),notas(A)],[['X01'],[]],antes?'antes':'depois');assert.equal(av(A,/desativado: X01 continua no Ponto/).length,1,A.avisos.join(' | '));if(antes)assert.equal(av(A,/entra no lugar/).length,0)}
+ /* ponto que volta a valer: o vínculo entra e a frase fica */
+ {const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','5');des(C,'ponto','3');await C.salvar();A.commit({k:'ponto',it:{id:'3',ativo:true}});vincula(A,rel,'X01','3');await A.salvar();assert.ok((eqDe(P,'3')||[]).includes('X01'));assert.equal(notas(A).filter(n=>n.k==='vinculo'&&/entra no lugar de/.test(n.txt)).length,1)}
  /* quem desativa, ou reativa, sabe: sem aviso */
  {const{P,A,C}=await tresAbas();A.commit({k:'ponto',it:{id:'3',nome:'N'}});des(A,'ponto','3');await A.salvar();assert.deepEqual(av(A,/desativad/),[]);
   await C.S.reload();C.commit({k:'ponto',it:{id:'3',nome:'Voltou'}});C.commit({k:'ponto',it:{id:'3',ativo:true}});await C.salvar();assert.deepEqual(av(C,/desativad/),[]);assert.equal(P.base().pontos.find(x=>x.id==='3').ativo,true)}

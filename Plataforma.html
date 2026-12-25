@@ -4105,12 +4105,12 @@ window.vacPagina = (() => {
     /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
     for (const [c, t] of [...tocados]) if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
       tocados.delete(c); const l = antes.get(t.k), e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
-      if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : e.defaultValue) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
+      if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : veioCom(e)) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
     }
     for (const [e, t] of [...tocados]) {
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, nome: v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
@@ -4123,7 +4123,7 @@ window.vacPagina = (() => {
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
         tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
-      const T = fora.map(x => typeof x.v === 'string' ? x.v.trim() : '').filter(Boolean);
+      const T = fora.map(x => typeof x.v === 'string' ? (x.nome ?? x.v).trim() : '').filter(Boolean);
       if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
       const O = outro.map(x => String(x.v).trim()).filter(Boolean);
       if (O.length &amp;&amp; typeof toast === 'function') toast('O valor deste campo mudou na pasta. O que você digitou e não salvou não foi levado: "' + O.join('" · "').slice(0, 300) + '"', 15000);
@@ -46477,6 +46477,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
    const b=naBase(on);if(igual(b,val(on)))continue;
    if((al.k==='ponto'||velhaPad(al))&amp;&amp;Object.values(velhaValores(on,al,cru||{},base)[g]).every(v=>v===null))continue;   /* registro sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
    if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de))&amp;&amp;!L.some(o=>o!==on&amp;&amp;!o.seLivre&amp;&amp;(o.ponto!=null||o.de==null||String(o.de)===b.local)))continue;   /* aplicada, não mexe no que está na base; com outro vínculo antes na fila, mexe: vincular e desvincular (ou desvincular e colocar) na mesma leva tirava calado o de outra estação */
+   if(on.k==='vinculo'&amp;&amp;on.ponto!=null&amp;&amp;inativoNaFila(base,this.queue,on))continue;   /* EQ-ARV-02: o ponto está desativado e o vínculo vai ser recusado: não entra no lugar de nada, e quem diz é avisoInativo */
    const minha=a=>(this._minhas&amp;&amp;this._minhas.get(String(a.id)))||null;
    /* a auditoria não diz o campo, mas das alterações deste navegador ele é conhecido: a que mexeu só em outro campo do registro não entra na conta de quem é mais nova */
    const toca=a=>{const m=minha(a),y=m&amp;&amp;velhaAlvo(m);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id?g in velhaValores(m,al,null):null},Ac=A.filter(a=>toca(a)!==false),Ag=Ac.length?Ac:A;
@@ -46729,6 +46730,8 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
 const pontoAlvo=op=>op.k==='ponto'?op.it&amp;&amp;op.it.id:op.k==='vinculo'?op.ponto:null;
 const pontoNaoNasceu=(D,op)=>{const id=pontoAlvo(op);return id!=null&amp;&amp;!PONTOS_PADRAO.some(q=>String(q.id)===String(id))&amp;&amp;!(D.pontos||[]).some(p=>String(p.id)===String(id))};
 const pontoInativo=(D,id)=>(D.pontos||[]).some(p=>String(p.id)===String(id)&amp;&amp;p.ativo===false);
+/* o ponto do vínculo estará desativado quando ele for aplicado: conta o que a própria fila desativa ou reativa antes dele */
+const inativoNaFila=(D,Q,op)=>{const m=Q.slice(0,Q.indexOf(op)).filter(o=>o.k==='ponto'&amp;&amp;o.it&amp;&amp;String(o.it.id)===String(op.ponto)&amp;&amp;'ativo'in o.it).pop();return m?m.it.ativo===false:pontoInativo(D,op.ponto)};
 function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
@@ -47455,6 +47458,7 @@ function inativoAvisa(D,ops,recusadas){const ja=new Set(),des=(x,o)=>x&amp;&amp;
 /* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador), não diz "outra estação" */
 const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!por||por!==user()}};
 function pontoConfere(recusadas,ops,antes,D){if(D){colocouAvisa(D);inativoAvisa(D,ops,recusadas)}if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+ {const R=new Set(recusadas.filter(o=>o.k==='vinculo').map(o=>o.id)),E=velhaLer(Store.origem).filter(x=>x.t==='entra'&amp;&amp;R.has(x.op));if(E.length)velhaAnotar(Store.origem,[],new Set(E.map(x=>x.op+x.g)))}   /* "entra no lugar de" posto na lista do alto antes de o ponto ser desativado: o vínculo não entrou */
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
@@ -77028,70 +77032,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "2123155a9dfd95a0daff02370d5bc90370db57b86a0d6d56857a4f3aab1e2b76",
-      "bytes": 3010950
+      "sha256": "9269239b0981a73f6b4f1e6c5676ee671fc7111904b6e7f4155f139b04257a0a",
+      "bytes": 3011056
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "08db5d4a329ad8a819dcdbc48a4f660ddbf91c81f8e49f91446218c2fa04aca0",
-      "bytes": 1332377
+      "sha256": "997394c114c285b205bbd5c15ec11266bb985c96e6e9ceb1c20d3f779e053cf1",
+      "bytes": 1332483
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.0",
-      "sha256": "378532699ffa41c814dfa922a60759f40e17d04d394f3d6575447453064d2062",
-      "bytes": 1939393
+      "sha256": "a112d9f7d0befd8a24e4a00b8c1382c9bd1495c24358d039a2b51340a172a6cc",
+      "bytes": 1939499
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "270290e150e679ef194cd50f65377febff45ddf21a7a22658707dbab4e01c4ca",
-      "bytes": 1149892
+      "sha256": "6186926ed5d433ca74976c22405e82418955a31ff74c6b50e175d6915e1c3676",
+      "bytes": 1149998
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "f53a125e984afdf0fc888b3bbcdc51d898fc6aa71dab7706538fee7d403eaee4",
-      "bytes": 1068543
+      "sha256": "18f7a5ed3a967828a9c98fc3585e27fec832a707557f2879ee7946866fd2127c",
+      "bytes": 1068649
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "a875b5f44c561be27d54b6df8539e372883f5826d7cbfa0f945abfcca70d2133",
-      "bytes": 1011927
+      "sha256": "10c70331fe034a27f93322c381f1665b5322ac9e3958919e9939bbc70a1a42ea",
+      "bytes": 1012033
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "e2fb3756b0afea55933d7212d1ea008a47679e1150587aed5121888aa84521dd",
-      "bytes": 1889505
+      "sha256": "1bbee658348100494e7ec1114967cf8ccc72d7059f6f970902f055a72824f2b4",
+      "bytes": 1890472
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "50944a227738957ea28cdffac4bb334c69367944c9eacf8057491b4fa9e66363",
-      "bytes": 846893
+      "sha256": "a2bc91157eb41e1133297d766d0574846236083ca21fef5cc1dcdb05f6fdc85e",
+      "bytes": 846999
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "8014f63295a47f293a149236fe807df14e33b7f4e96d88bc8bc4afb98950422a",
-      "bytes": 1973056
+      "sha256": "12cf7547daf2f7e9211272efe8c7b99a74958e2c6dabad35ff7ecabef76bbcd7",
+      "bytes": 1973162
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6d30677bc085f3735c373f8338fcaf3f3aedb0d0e5fb9c57d1b91145ae734995",
+  "enginesSha256": "030973292bffb0b82db32955aa8607662de47f904e025da43d1403471037b50b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
