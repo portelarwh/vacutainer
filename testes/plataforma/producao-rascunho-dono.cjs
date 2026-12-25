@@ -242,6 +242,21 @@ duas(async ({ A, B, erros, arquivo }) => {
     caso(tela.v === txt + ' e dois' && tela.marca && n1.includes(txt) && n2.includes(txt + ' e dois') && !/Outra estação/.test(av), `21 comentário digitado 150 ms depois do Salvar (pasta ${ms} ms): fica no campo marcado, e o Salvar seguinte grava sem acusar outra estação (` + JSON.stringify({ tela, n1, n2, av: av.slice(0, 200) }) + ')');
   }
 
+  // 21b tecla no instante entre o fim do Salvar e a tela refeita (o próximo quadro): o ponto de partida já é o comentário que a própria pessoa salvou
+  {
+    const txt = 'Texto do quadro';
+    await pessoa(A, 'Pessoa Fictícia A'); await relatorio(); await limpaAvisos(A);
+    await A.f.fill('#rpNote', txt); await A.f.dispatchEvent('#rpNote', 'input');
+    const tecla = await A.f.evaluate(() => new Promise(ok => { const orig = Actions.saveReportNote; Actions.saveReportNote = function () { Actions.saveReportNote = orig; const r = orig.apply(this, arguments);
+      queueMicrotask(() => { const c = document.querySelector('#rpNote'), semRasc = Object.keys(App.rpRasc.nota).length === 0; c.value += ' e mais'; c.dispatchEvent(new Event('input', { bubbles: true })); ok(semRasc); }); return r; };
+      document.querySelector('#rpNoteSave').click(); }));
+    await A.f.waitForTimeout(600); await gravaT(A);
+    const tela = await A.f.evaluate(() => ({ v: document.querySelector('#rpNote').value, marca: !document.querySelector('#rpRasc').hidden }));
+    await limpaAvisos(A); await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(800); await gravaT(A);
+    const n = (await notaBase(txt)).map(x => x.text), av = await avisos(A);
+    caso(tecla && tela.v === txt + ' e mais' && tela.marca && n.includes(txt + ' e mais') && !/Outra estação/.test(av), '21b comentário digitado logo que o Salvar terminou, antes de a tela se refazer: o Salvar seguinte grava sem acusar outra estação (' + JSON.stringify({ tecla, tela, n, av: av.slice(0, 200) }) + ')');
+  }
+
   // 22 homônimo: mesmo nome, outro ID
   await pessoa(A, 'Pessoa Fictícia A'); await A.f.evaluate(() => renderNow()); await turno(A, t1.shiftId); await zeraSQ(A);
   await preenche(A, 'acidente', 'sim', 3, 'AC-HOMO'); await fora(A);
