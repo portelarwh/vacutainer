@@ -9,7 +9,8 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
       await x.f.waitForFunction(() => ST.mode === 'pasta');
       await x.f.evaluate(() => {
         window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.__dl = []; downloadJSON = (o, n) => { __dl.push(n); }; window.prompt = () => 'conferência'; window.confirm = () => true;
-        window.__seg = () => { const o = writeRemote; writeRemote = async (...a) => { writeRemote = o; parent.__pausa = 1; while (parent.__pausa) await new Promise(r => setTimeout(r, 5)); return o(...a); }; };
+        // WASTE-CONFERE: o produto confere antes de escrever; a estação simulada grava sem conferir (versão antiga ou cópia do OneDrive por cima)
+        window.__seg = () => { const o = writeRemote; writeRemote = async (...a) => { writeRemote = o; parent.__pausa = 1; while (parent.__pausa) await new Promise(r => setTimeout(r, 5)); const c = vacEscreverSeLido; vacEscreverSeLido = async (d, n, t) => { await writeFile(d, n, t); return 'ok'; }; try { return await o(...a); } finally { vacEscreverSeLido = c; } }; };
         window.__imp = async (t, per) => { document.querySelector('#impPer').value = per; document.querySelector('#impTxt').value = t; await interpretPaste(); for (let i = 0; i < 100 && !document.querySelector('#btnDoImp'); i++) await new Promise(r => setTimeout(r, 20)); for (const c of document.querySelectorAll('#impPrev input[type=checkbox]')) c.checked = true; await doImport(); };
         window.__com = (o, txt) => commit('Comentário', b => { b.comments.push({ id: uid(), ordem: o, tipo: 'comentário', texto: txt, user: user(), data: nowISO(), ativo: true }); }, 'ordem ' + o);
         window.__cfg = (k, v) => commit('Configuração', b => { b.config[k] = v; }, k); window.__sum = () => (document.querySelector('#sumiu') || {}).innerText || '';

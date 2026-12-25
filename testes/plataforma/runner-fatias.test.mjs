@@ -34,7 +34,7 @@ test('todo passo da lista tem o arquivo do teste no repositório', () => {
 });
 
 // arquivos .cjs de testes/plataforma que não são teste: apoio carregado por outros testes; gravar-gel-anterior só gera um arquivo de dados, à mão
-const AUXILIARES = ['avisos-base', 'base-integral', 'cad-passo2-ajuda', 'chk-doc', 'chk-fila-base', 'chk-telas-base', 'chromium', 'conectar-pasta', 'duas-estacoes', 'prod-pend-util', 'engine-browser',
+const AUXILIARES = ['avisos-base', 'base-integral', 'cad-passo2-ajuda', 'chk-doc', 'chk-fila-base', 'chk-telas-base', 'chromium', 'conectar-pasta', 'duas-estacoes', 'prod-pend-util', 'engine-browser','fila-abas-aux',
   'generate-fixtures', 'gravar-gel-anterior', 'linha-modulo', 'pasta-ficticia', 'prod-estacoes', 'prodcad-fixture', 'quadro-pronto', 'receptor-v6-pedidos',
   'turnos-na-tela', 'waste-fila-aux'];
 test('todo teste .cjs está na lista: fora dela, o CI nunca o roda', () => {

@@ -60,7 +60,7 @@ const { lista, caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, pas
     });
 
     await caso('h / condição 1) gravou, mas a confirmação falhou: reaplicar não duplica item nem linha da auditoria', async () => {
-      await A.f.evaluate(async () => { writeRemote = async () => { await __w(); throw new Error('confirmação falhou'); }; await __com('903', 'uma vez'); writeRemote = __w; });
+      await A.f.evaluate(async () => { writeRemote = async (...l) => { await __w(...l); throw new Error('confirmação falhou'); }; await __com('903', 'uma vez'); writeRemote = __w; });
       assert.deepEqual(await A.f.evaluate(() => [ST.pending, WF.Q.length]), [true, 1]);
       // a fila está no IndexedDB (sobrevive à página fechada)
       const n = await A.f.evaluate(() => new Promise((ok, no) => { const r = indexedDB.open('vac-fila'); r.onsuccess = () => { const q = r.result.transaction('ops').objectStore('ops').getAll(); q.onsuccess = () => ok(q.result.filter(x => x.pagina === 'perdas' && x.op.tipo === 'comentario').length); q.onerror = no; }; r.onerror = no; }));
