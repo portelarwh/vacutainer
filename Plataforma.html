@@ -3447,7 +3447,7 @@ const vacLogin = (() => {
     try { if (typeof vacAoTrocarUsuario === 'function') vacAoTrocarUsuario(nome); } catch (x) { console.warn(x); }
     window.dispatchEvent(new CustomEvent('vac:usuario', { detail: { nome } }));
     try { if (typeof renderSysNav === 'function') renderSysNav(); if (typeof vacUserRender === 'function') vacUserRender(); } catch (x) { }
-    try { if (ehPortal()) { if (typeof renderTop === 'function') renderTop(); if (typeof App !== 'undefined' &amp;&amp; App.render) App.render(); } } catch (x) { }
+    try { if (ehPortal()) { if (typeof renderTop === 'function') renderTop(); if (typeof App !== 'undefined' &amp;&amp; App.render) App.renderGuardando ? App.renderGuardando() : App.render(); } } catch (x) { }
   }
   function abrirSessao(u) {
     const ult = lg('vac.login.ultimo.' + u.codigo);
@@ -4098,13 +4098,13 @@ window.vacPagina = (() => {
   document.addEventListener('focusin', e => { const c = e.target; if (c.matches &amp;&amp; c.matches(CAMPO) &amp;&amp; !SECRETO(c)) ultCampo = { c, v: lerCampo(c), r: revBase() }; }, true);   /* a revisão é a da hora em que o valor foi visto: a base pode ser relida, sem redesenhar, antes da primeira tecla */
   document.addEventListener('input', e => {
     const c = e.target; if (!c.matches || !c.matches(CAMPO) || FORA.test(c.type) || c.dataset.vdfTexto) return;
-    const t = tocados.get(c); if (t) { if (!t.segredo) t.v = lerCampo(c); return; }
+    const t = tocados.get(c); if (t) { if (!t.segredo) { t.v = lerCampo(c); t.q = pessoa(); } return; }
     const k = sigCampo(c), irmaos = [...document.querySelectorAll(CAMPO)].filter(x => sigCampo(x) === k);
     if (SECRETO(c)) return tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: '(senha)', v0: '', segredo: true });
     /* a página se redesenhou no meio da digitação e passou o texto para este campo novo: o valor de antes é o do campo antigo, não o pedaço já digitado */
     const i = irmaos.indexOf(c), velho = ultCampo &amp;&amp; ultCampo.c === c ? [...tocados].find(([x, u]) => !x.isConnected &amp;&amp; !u.segredo &amp;&amp; u.k === k &amp;&amp; u.i === i &amp;&amp; u.n === irmaos.length &amp;&amp; u.v === ultCampo.v &amp;&amp; (c.type === 'checkbox' ? c.defaultChecked : c.defaultValue) !== u.v) : null;
-    if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); return tocados.set(c, velho[1]); }
-    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : veioCom(c), r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase() });
+    if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); velho[1].q = pessoa(); return tocados.set(c, velho[1]); }
+    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : veioCom(c), r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase(), q: pessoa() });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
      e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
@@ -4119,10 +4119,12 @@ window.vacPagina = (() => {
       vacDatas.aplicar(e.parentNode); const x = e.closest('.vdf')?.querySelector('.vdf-t'), f = document.activeElement; if (!x) return; x.value = v; if (f &amp;&amp; f !== document.body &amp;&amp; f !== x) return; x.focus({ preventScroll: true }); x.setSelectionRange(a, b); };
   }
   function guardaDigitado(gravou) { const data = guardaData(gravou), volta = guardaCampos(gravou); return () => { try { volta(); } finally { data(); } }; }
-  const pessoa = () => { try { return vacPessoa.eu().id || ''; } catch (e) { return ''; } };
+  /* o digitado é de quem digitou (q, lido a cada tecla: no login o ID troca antes do redesenho). Entrou outra pessoa: não vai para o campo dela nem aparece no aviso. Saiu e ninguém
+     entrou: espera em saiu, fora da tela, e volta se a mesma pessoa entrar de novo */
+  const pessoa = () => { try { const u = vacPessoa.eu(); return u.id || u.nome || ''; } catch (e) { return ''; } }, saiu = [];
   function guardaCampos(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
-    const eu = pessoa(), L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
+    const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
     /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
     for (const [c, t] of [...tocados]) if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
       tocados.delete(c); const l = antes.get(t.k), e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
@@ -4131,21 +4133,25 @@ window.vacPagina = (() => {
     for (const [e, t] of [...tocados]) {
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
-      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, nome: e.type === 'checkbox' ? (rotuloCampo(e) || 'caixa') + (v ? ' (marcada)' : ' (desmarcada)') : v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
+      const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, q: t.q, v, s, nome: e.type === 'checkbox' ? (rotuloCampo(e) || 'caixa') + (v ? ' (marcada)' : ' (desmarcada)') : v &amp;&amp; e.tagName === 'SELECT' &amp;&amp; e.selectedOptions[0] ? e.selectedOptions[0].textContent : v, cena: gravou ? [geral] : cenaCampo(e, geral) });
     }
+    if (!gravou &amp;&amp; saiu.length &amp;&amp; pessoa()) L.push(...saiu.splice(0));
     const poeFoco = () => { const e = foco &amp;&amp; (todosCampos().get(foco.k) || [])[foco.i]; if (!e || e.disabled || e === document.activeElement) return; e.focus({ preventScroll: true }); try { if (foco.a != null) e.setSelectionRange(foco.a, foco.b); } catch (x) { } };
     return () => {
-      if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], outro = [], cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
+      if (!L.length) return poeFoco(); const m = todosCampos(), geral = escolhas(), fora = [], outro = [], agora = pessoa(), alheio = x => !!x.q &amp;&amp; x.q !== agora, cenas = L.map(x => { const l = m.get(x.k); return l &amp;&amp; l.length === x.n ? gravou ? [geral] : cenaCampo(l[x.i], geral) : null; });   /* todas lidas antes de repor o primeiro */
       for (const [j, x] of L.entries()) {
-        const l = m.get(x.k); if (x.segredo || !l || l.length !== x.n) { fora.push(x); continue; }
+        const l = m.get(x.k); if (!x.segredo &amp;&amp; alheio(x) &amp;&amp; !agora &amp;&amp; !(l &amp;&amp; l.length === x.n &amp;&amp; lerCampo(l[x.i]) === x.v)) { saiu.push(x); continue; }
+        if (x.segredo || !l || l.length !== x.n) { fora.push(x); continue; }
         const e = l[x.i], veio = lerCampo(e); if (e.disabled || e.readOnly || veio === x.v || veio !== x.v0 &amp;&amp; gravou &amp;&amp; x.v === x.s) continue;
-        if (veio !== x.v0 &amp;&amp; !gravou) { if (TEXTO(e) &amp;&amp; x.r !== revBase() &amp;&amp; !mesmoTexto(x.v, veio, e.type === 'number')) outro.push(x); continue; }   /* outra estação mudou o valor: fica o novo, com aviso do que a pessoa tinha digitado */
+        if (alheio(x)) { fora.push(x); continue; }
+        if (veio !== x.v0 &amp;&amp; !gravou) { if (TEXTO(e) &amp;&amp; !mesmaCena(x.cena, cenas[j]) &amp;&amp; !mesmoTexto(x.v, veio, e.type === 'number')) { fora.push(x); continue; }   /* outro registro, que já tem o seu valor */ if (TEXTO(e) &amp;&amp; x.r !== revBase() &amp;&amp; !mesmoTexto(x.v, veio, e.type === 'number')) outro.push(x); continue; }   /* outra estação mudou o valor: fica o novo, com aviso do que a pessoa tinha digitado */
         if (!mesmaCena(x.cena, cenas[j])) { fora.push(x); continue; }
         if (e.type === 'checkbox') e.checked = x.v; else e.value = x.v;
-        tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
+        tocados.set(e, { k: x.k, i: x.i, n: x.n, v: x.v, v0: gravou ? veio : x.v0, r: x.r, q: x.q }); e.dispatchEvent(new Event('input', { bubbles: true }));   /* quem conta, filtra ou marca "em edição" ao digitar fica igual */
       }
-      const T = fora.map(x => String(x.nome ?? x.v).trim()).filter(Boolean), quem = pessoa();   /* entrou outra pessoa: o aviso não mostra a ela o que a anterior digitou */
-      if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado' + (eu &amp;&amp; quem &amp;&amp; eu !== quem ? '.' : ': "' + T.join('" · "').slice(0, 300) + '"'), 15000);
+      const T = fora.filter(x => !alheio(x)).map(x => String(x.nome ?? x.v).trim()).filter(Boolean);
+      if (T.length &amp;&amp; typeof toast === 'function') toast('A tela mudou de dia ou de registro. O que você digitou e não salvou não foi levado: "' + T.join('" · "').slice(0, 300) + '"', 15000);
+      if (fora.some(x => alheio(x) &amp;&amp; String(x.v).trim()) &amp;&amp; typeof toast === 'function') toast('Entrou outra pessoa. O que a anterior digitou e não salvou não foi levado.', 9000);
       const O = outro.map(x => String(x.v).trim()).filter(Boolean);
       if (O.length &amp;&amp; typeof toast === 'function') toast('O valor deste campo mudou na pasta. O que você digitou e não salvou não foi levado: "' + O.join('" · "').slice(0, 300) + '"', 15000);
       poeFoco();
@@ -11980,7 +11986,7 @@ const Entrar={
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="b p" id="enOk">Entrar</button>${user()?'<button class="b" id="enSair">Sair (esquecer neste navegador)</button>':''}</div>
   ${D?'':'<p class="small warn" style="margin-top:8px">O cadastro de usuários ainda não está disponível (sem a pasta ou sem cadastro): o nome fica só neste navegador.</p>'}<div id="enMsg"></div></div>`,{wide:false});
   const i=$('#enId');i.focus();i.select();i.onkeydown=e=>{if(e.key==='Enter')this.id(i.value)};$('#enOk').onclick=()=>this.id(i.value);
-  const sa=$('#enSair');if(sa)sa.onclick=()=>{localStorage.removeItem('vac.user');localStorage.removeItem('vac.userId');localStorage.removeItem('vac.perfil');Modal.close(true);renderTop();App.render();toast('Usuário removido deste navegador.')}},
+  const sa=$('#enSair');if(sa)sa.onclick=()=>{localStorage.removeItem('vac.user');localStorage.removeItem('vac.userId');localStorage.removeItem('vac.perfil');Modal.close(true);renderTop();App.renderGuardando();toast('Usuário removido deste navegador.')}},
  id(v){v=String(v||'').trim();if(!v)return toast('Digite o ID.',3000,true);if(/[\/#]/.test(v)||v.length>30)return toast('ID inválido.',3000,true);const D=Cad.D,u=D?cadItem('usuarios',v,D):null;
   if(u&amp;&amp;u.ativo===false)return $('#enMsg').innerHTML='<div class="note e">Este ID está inativo no cadastro. Fale com o administrador.</div>';
   if(u)return this.entrar(u,false);this.novo(v)},
@@ -11999,15 +12005,15 @@ const Entrar={
  entrar(u,primeiro){setUser(u.nome);localStorage.setItem('vac.userId',u.codigo);localStorage.setItem('vac.perfil',u.perfil||'');renderTop();
   const p=cadItem('perfis',u.perfil);const P=(p&amp;&amp;p.permissoes)||{};const pg=paginaInicialDe(u),alvo=alvoInicial(u);
   const lista=f=>PERM_MODS.filter(m=>P[m]&amp;&amp;P[m][f]).map(m=>esc(sysOf(m).nome||m)).join(' · ')||'–';
-  if(!$('#enBox')){App.render();return}   /* 1.9.22: a janela é o login do kit; aqui só troca a pessoa */
+  if(!$('#enBox')){App.renderGuardando();return}   /* 1.9.22: a janela é o login do kit; aqui só troca a pessoa */
   $('#enBox').innerHTML=`<div class="note ok-note"><b>${primeiro?'Cadastro feito. ':''}Olá, ${esc(u.nome)}.</b></div>
   <table class="small" style="margin-top:8px"><tr><th>Nome reconhecido</th><td>${esc(u.nome)} · ID <span class="mono">${esc(u.codigo)}</span></td></tr><tr><th>Perfil</th><td>${esc(p?p.nome:u.perfil||'—')}${p&amp;&amp;p.descricao?' · <span class="muted">'+esc(p.descricao)+'</span>':''}</td></tr>
   <tr><th>Página inicial</th><td>${esc(pg)}</td></tr><tr><th>Pode ver</th><td>${p?lista('ver'):'todas'}</td></tr><tr><th>Pode lançar</th><td>${lista('lancar')}</td></tr></table>
   ${primeiro&amp;&amp;Store.mode!=='pasta'&amp;&amp;Store.mode!=='teste'?'<p class="small warn">Sem a pasta conectada: o cadastro fica na fila e é gravado quando a pasta responder.</p>':''}
   <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${alvo?`<a class="b p" href="${esc(alvo)}">Ir para ${esc(pg)}</a>`:''}<button class="b${alvo?'':' p'}" id="enFica">Ficar nesta página</button></div>`;
-  $('#enFica').onclick=()=>Modal.close(true);/* AT-10 · a Minha fila, o contador e as telas por pessoa mudam com o usuário */App.render()}};
+  $('#enFica').onclick=()=>Modal.close(true);/* AT-10 · a Minha fila, o contador e as telas por pessoa mudam com o usuário */App.renderGuardando()}};
 /* AT-10 · usuário trocado em outra aba: redesenha esta (Minha fila e contador), sem F5 */
-window.addEventListener('storage',e=>{if(e.key!=='vac.user'&amp;&amp;e.key!=='vac.userId')return;try{renderTop();/* só o nome mudou (pessoa renomeada) com alguém digitando: o topo basta; a troca de pessoa vem por vac.userId e redesenha */if(e.key==='vac.userId'||!emEdicao())App.render()}catch(x){console.warn(x)}});
+window.addEventListener('storage',e=>{if(e.key!=='vac.user'&amp;&amp;e.key!=='vac.userId')return;try{renderTop();/* só o nome mudou (pessoa renomeada) com alguém digitando: o topo basta; a troca de pessoa vem por vac.userId e redesenha */if(e.key==='vac.userId'||!emEdicao())App.renderGuardando()}catch(x){console.warn(x)}});
 /* página inicial: uma vez por sessão do navegador, só quando o Portal abre sem endereço (#…) */
 function irPaginaInicial(){try{if(location.hash||sessionStorage.getItem('vac.inicial'))return false;sessionStorage.setItem('vac.inicial','1')}catch(e){return false}
  const u=usuarioAtual();if(!u||u.ativo===false)return false;const a=alvoInicial(u);if(!a)return false;vacDemo.ir(a);return true}
@@ -44854,7 +44860,7 @@ function viewOS(){if(String(App.f.eq||'').startsWith('area:')&amp;&amp;!areaEq()
  const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
  return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
   <select id="fEq"><option value="">Equipamento: todos</option>${areaEq().lista.length?`<optgroup label="Área (com subsistemas)">${areaEq().lista.map(a=>`<option value="area:${esc(a.codigo)}"${App.f.eq==='area:'+a.codigo?' selected':''}>Área ${esc(a.rotulo)}</option>`).join('')}</optgroup>`:''}${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osEnvCel" title="Manda ao celular a lista das OS abertas (QR ou arquivo): o app avisa quando já existe OS aberta no equipamento">Enviar OS ao celular</button><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
- <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det" data-vira-de="os|${esc(sel.id)}|${esc(vacPessoa.eu().id||user()||'')}">${osDetalhe(sel)}</aside>`:''}</div>`}
+ <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det" data-vira-de="os|${esc(sel.id)}">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
  <h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
@@ -45789,7 +45795,7 @@ function euDia(D){const md=pesDe().meuDia,ids=meuDiaIds(),L=ids.map(i=>D.A.find(
   <div class="sec2"><h3>Sugestões para hoje <span class="pill">${sug.length}</span></h3><p class="small muted">Atrasadas, em risco ou esperando suporte.</p><div class="cards">${sug.map(cartaoEu).join('')||'<div class="vz">Nada atrasado, em risco ou esperando suporte.</div>'}</div></div>`}
 function euCaixa(){const C=pesDe().caixa||[];
  return`<div class="sec2"><h3>Caixa de entrada <span class="pill">${C.length}</span></h3><p class="small muted">Anote rápido o que apareceu; depois transforme em atividade pessoal ou descarte. Só você vê.</p>
-  <div class="row" data-vira-de="caixa|${esc(euId())}"><input id="cxTxt" placeholder="O que apareceu? (Enter guarda)" style="flex:1;min-width:0" maxlength="160" aria-label="Nova anotação"><button class="b sm pri" id="cxAdd">Guardar</button></div>
+  <div class="row" data-vira-de="caixa"><input id="cxTxt" placeholder="O que apareceu? (Enter guarda)" style="flex:1;min-width:0" maxlength="160" aria-label="Nova anotação"><button class="b sm pri" id="cxAdd">Guardar</button></div>
   <div class="tw"><table class="t">${C.map(c=>`<tr><td>${esc(c.txt)}</td><td class="small muted">${brh(c.em)}</td><td style="white-space:nowrap"><button class="b sm" data-cxvira="${esc(c.id)}">Virar atividade</button> <button class="b sm" data-cxdel="${esc(c.id)}">Descartar</button></td></tr>`).join('')||'<tr><td class="muted">Caixa vazia.</td></tr>'}</table></div></div>`}
 function euMatriz(D){const L=D.ab.map(a=>({a,m:matrizDe(a)}));
  const Q=[['Urgente e importante','Fazer agora',m=>m.urg&amp;&amp;m.imp,'crit'],['Importante, não urgente','Planejar',m=>!m.urg&amp;&amp;m.imp,'ok'],['Urgente, não importante','Pedir ajuda ou combinar',m=>m.urg&amp;&amp;!m.imp,'warn'],['Nem urgente nem importante','Deixar para depois',m=>!m.urg&amp;&amp;!m.imp,'']];
@@ -46002,7 +46008,7 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
   <label class="small"><input type="checkbox" id="fFe"${App.f.fechadas?' checked':''}> concluídas e canceladas</label>
   ${euId()?`<select id="fSalvos" title="Filtros salvos (só você vê)" aria-label="Filtros salvos"><option value="">Filtros salvos</option>${(pesDe().filtros||[]).map(x=>`<option value="${esc(x.id)}"${App.fSel===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select><button class="b sm" id="fSalvar" title="Guardar os filtros de agora com um nome">Salvar filtro</button>${App.fSel&amp;&amp;(pesDe().filtros||[]).some(x=>x.id===App.fSel)?'<button class="b sm" id="fApagar" title="Apagar o filtro escolhido">Apagar filtro</button>':''}`:''}
   </div>
- <div class="lay${sel?' comdet':''}"><div class="corpo">${corpo}</div>${sel?`<aside class="card det" id="det" data-vira-de="acao|${esc(sel.id)}|${esc(euId())}">${detalheHtml(sel)}</aside>`:''}</div>`}
+ <div class="lay${sel?' comdet':''}"><div class="corpo">${corpo}</div>${sel?`<aside class="card det" id="det" data-vira-de="acao|${esc(sel.id)}">${detalheHtml(sel)}</aside>`:''}</div>`}
 
 function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>e.acao===a.id).sort((x,y)=>String(y.em).localeCompare(String(x.em))),o=a.origem||{},ab=aberta(a);
  const evTxt=e=>e.tipo==='criação'?`criada${o.tipo&amp;&amp;o.tipo!=='manual'?' a partir de '+esc(orNome(o.tipo)):''}${e.resp?' · responsável '+esc(e.resp):''}`:e.tipo==='status'?`${esc(stNome(e.de))} → <b>${esc(stNome(e.para))}</b>`:e.tipo==='responsável'?`transferida de ${esc(e.de||'(ninguém)')} para <b>${esc(e.para||'(ninguém)')}</b>`:e.tipo==='prazo'?`prazo ${br(e.de)} → <b>${br(e.para)}</b>`:e.tipo==='prioridade'?`prioridade ${esc(prNome(e.de))} → ${esc(prNome(e.para))}`:esc(e.tipo==='eficácia'?'Eficácia/Confirmação de Processo':e.tipo)+(e.para?': '+esc(e.para):'');
@@ -46116,7 +46122,7 @@ const L=(Store.data.projetos||[]).slice().sort((a,b)=>(a.status==='ativo'?0:1)-(
  return`<div class="row barra"><span class="small muted">${L.length} projeto(s) · ${L.filter(p=>(p.status||'ativo')==='ativo').length} ativo(s)</span><span class="sp"></span><span class="seg" role="group" aria-label="Visão dos projetos"><button class="b sm${App.pjVis!=='port'?' pri':''}" data-pjvis="lista" aria-pressed="${App.pjVis!=='port'}">Lista</button><button class="b sm${App.pjVis==='port'?' pri':''}" data-pjvis="port" aria-pressed="${App.pjVis==='port'}">Portfólio de entregas</button></span><button class="b pri" id="pjNovo">+ Novo projeto</button></div>
  <p class="small muted">Primeira parte do módulo Projetos (E15): a lista e as ações ligadas. Progresso = média das ações do projeto, sem as canceladas e sem as atividades pessoais; ação sem progresso conta 0.</p>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${L.length?`<div class="tw"><table class="t" id="pjTab"><tr><th>Projeto</th><th>Nome</th><th>Situação</th><th>Dono</th><th>Prazo</th><th class="n">Progresso</th><th class="n">Ações abertas</th><th class="n">Atrasadas</th></tr>${L.map(p=>{const r=resumoProj(p.id);return`<tr class="clk${App.projSel===p.id?' on':''}" data-pj="${esc(p.id)}"><td class="code">${esc(p.id)}</td><td>${esc(p.nome)}</td><td><span class="pill ${p.status==='concluido'?'ok':p.status==='cancelado'?'':p.status==='pausado'?'warn':'info'}">${esc(pjNome(p.status||'ativo'))}</span></td><td>${esc(vacPessoa.nome(p.donoId,p.dono)||'—')}</td><td>${p.prazo?br(p.prazo):'—'}</td><td class="n">${pc(r.progresso)}</td><td class="n">${r.abertas} de ${r.total}</td><td class="n${r.atrasadas?' atr':''}">${r.atrasadas}</td></tr>`}).join('')}</table></div>`:'<div class="card empty"><p>Nenhum projeto ainda. Crie o primeiro e ligue as ações a ele (no formulário da ação, campo Projeto).</p></div>'}</div>
- ${sel?(()=>{const r=resumoProj(sel.id),A=acoesDoProj(sel.id).filter(visivel);return`<aside class="card det" id="pjDet" data-vira-de="projeto|${esc(sel.id)}|${esc(euId())}"><div class="row"><span class="pill info">Projeto</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-pjx aria-label="Fechar">✕</button></div><h2 class="dt">${esc(sel.nome)}</h2>
+ ${sel?(()=>{const r=resumoProj(sel.id),A=acoesDoProj(sel.id).filter(visivel);return`<aside class="card det" id="pjDet" data-vira-de="projeto|${esc(sel.id)}"><div class="row"><span class="pill info">Projeto</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-pjx aria-label="Fechar">✕</button></div><h2 class="dt">${esc(sel.nome)}</h2>
   <div class="row btns"><button class="b sm" data-pjed>Editar</button><button class="b sm pri" data-pjac>+ Ação do projeto</button><button class="b sm" data-pjrel>Relatório do projeto</button></div>
   <div class="sec2"><h4>Objetivo</h4><div class="small">${esc(sel.objetivo||'—')}</div></div>
   <div class="sec2"><h4>Dono e prazo</h4><div class="small">${esc(vacPessoa.nome(sel.donoId,sel.dono)||'—')} · ${sel.prazo?'prazo '+br(sel.prazo):'sem prazo'} · ${esc(pjNome(sel.status||'ativo'))}</div></div>
@@ -46189,7 +46195,7 @@ function viewKas(){const K=(Store.data.kas||[]).slice().sort((a,b)=>String(b.cri
  const nAc=k=>Store.data.acoes.filter(a=>(a.origem||{}).tipo==='kas'&amp;&amp;(a.origem||{}).ref===k.id);
  return`<div class="row barra"><span class="small muted">${K.length} KAS · ${K.filter(k=>k.status==='implantada').length} implantado(s)</span><span class="sp"></span><button class="b" data-importar="kas">Importar dados</button><button class="b pri" id="kNovo">+ Novo KAS</button></div>
  <div class="lay${sel?' comdet':''}"><div class="corpo">${K.length?`<div class="tw"><table class="t"><tr><th>KAS</th><th>Título</th><th>Situação</th><th>Dono</th><th>Área</th><th class="n">Ações</th><th>Linha de base → resultado</th></tr>${K.map(k=>{const A=nAc(k);return`<tr class="clk${App.kasSel===k.id?' on':''}" data-kas="${esc(k.id)}"><td class="code">${esc(k.id)}</td><td>${esc(k.titulo)}</td><td><span class="pill ${k.status==='implantada'?'ok':k.status==='cancelada'?'':'info'}">${esc((KAS_ST.find(x=>x[0]===k.status)||[0,k.status])[1])}</span></td><td>${esc(k.dono||'—')}</td><td>${esc(k.area||'—')}</td><td class="n">${A.filter(aberta).length}/${A.length}</td><td class="small">${esc(k.baseline||'—')} → ${esc(k.resultado||'—')}</td></tr>`}).join('')}</table></div>`:'<div class="card empty">Nenhum KAS ainda. Registre a ideia ou o kaizen com o problema, a proposta e a linha de base; as ações dele aparecem no quadro de Ações com a origem KAS.</div>'}</div>
- ${sel?`<aside class="card det" data-vira-de="kas|${esc(sel.id)}|${esc(euId())}"><div class="row"><span class="pill ok">KAS</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-kx>✕</button></div><h2 class="dt">${esc(sel.titulo)}</h2>
+ ${sel?`<aside class="card det" data-vira-de="kas|${esc(sel.id)}"><div class="row"><span class="pill ok">KAS</span><span class="code small muted">${esc(sel.id)}</span><span class="sp"></span><button class="b sm" data-kx>✕</button></div><h2 class="dt">${esc(sel.titulo)}</h2>
   <div class="row btns"><button class="b sm" data-ked>Editar</button><button class="b sm pri" data-kac>+ Ação deste KAS</button></div>
   ${[['Problema',sel.problema],['Proposta',sel.proposta],['Linha de base',sel.baseline],['Meta',sel.meta],['Resultado',sel.resultado]].map(([l,v])=>`<div class="sec2"><h4>${l}</h4><div class="small">${esc(v||'—')}</div></div>`).join('')}
   <div class="sec2"><h4>Ações</h4>${nAc(sel).map(a=>`<div class="small"><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.id)}</a> ${esc(a.titulo)} · <span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span></div>`).join('')||'<div class="small muted">Nenhuma ação ainda.</div>'}</div></aside>`:''}</div>`}
@@ -46305,7 +46311,7 @@ function rota(){let h=location.hash.slice(1);if(!h)return;let k,v;const i=h.inde
 window.addEventListener('hashchange',rota);
 PAGE.busca=q=>{const k=norm(q);const R=[];for(const a of Store.data.acoes)if(visivel(a)&amp;&amp;norm(a.id+' '+a.titulo+' '+(a.responsavel||'')).includes(k))R.push({tipo:'Ação',txt:a.titulo,sub:`${a.id} · ${stNome(a.status)} · ${a.responsavel||'sem responsável'}`,go:()=>{App.sel=a.id;App.f.fechadas=true;ir('acoes')}});
  for(const x of Store.data.kas||[])if(norm(x.id+' '+x.titulo).includes(k))R.push({tipo:'KAS',txt:x.titulo,sub:x.id,go:()=>{App.kasSel=x.id;ir('kas')}});return R.slice(0,20)};
-function vacAoTrocarUsuario(){render()}
+function vacAoTrocarUsuario(){renderGuardando()}
 /* entrada */
 (async()=>{applyTheme();Logo.apply();wireCabecalho();renderSysNav();$('#btnTheme').onclick=cycleTheme;$('#appVer').textContent='v'+PAGE.versao;
  const va=document.createElement('span');va.className='vacts';va.innerHTML='<button class="b pri" id="btNova">+ Nova ação</button>';$('.vpage .wrap').appendChild(va);$('#btNova').onclick=()=>formAcao(null);
@@ -48321,7 +48327,7 @@ function fmExecHtml(d){if(d.novo)return'';const pil=fmPilulas(d),L=fmItensTodos(
  const eu=vacPessoa.eu(),podeConf=d.status==='concluido'&amp;&amp;(!d.confId||vacPessoa.mesma(eu.id,eu.nome,d.confId,d.conf)),dev=d.devolucoes||[];
  const novaAc=typeof vacNovaAcaoHref==='function'?vacNovaAcaoHref({titulo:`${d.id} · não conformidade: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`.slice(0,200),descricao:`Formulário ${d.id} (${d.titulo}). Itens não conformes: ${nc.map(i=>i.n+'. '+i.txt).join('; ')}`,
   origem:{tipo:'formulario',ref:'formulario|'+d.id,resumo:'Formulário '+d.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=form'):''},vinculos:[d.ponto?{tipo:'ponto',cod:d.ponto}:null,d.equipamento?{tipo:'equipamento',cod:d.equipamento}:null].filter(Boolean)}):'';
- return`<section class="card fm-exec" id="fmExec" data-vira-de="formulario|${esc(d.id)}|${esc(eu.id||'')}"><h3>Execução <span class="small muted">· avaliação de cada item</span></h3>
+ return`<section class="card fm-exec" id="fmExec" data-vira-de="formulario|${esc(d.id)}"><h3>Execução <span class="small muted">· avaliação de cada item</span></h3>
   ${L.length?`<ol class="fm-xl">${L.map(i=>{const v=fmAval(d,i.k);return`<li class="${v==='nc'?'nc':''}">${fmNb(i.n,i.cor)}<span class="fm-tx">${esc(i.txt)||'<span class="muted">(sem descrição)</span>'}${pil(i)}${i.tarefa?' <span class="small muted">· sem foto</span>':''}</span>
    <span class="fm-seg" role="radiogroup" aria-label="Item ${i.n}">${FM_AV.map(([k,t,dsc])=>`<button type="button" role="radio" class="fm-sb ${k}${v===k?' on':''}" data-av="${esc(i.k)}" data-v="${k}" aria-checked="${v===k}" title="${dsc}"${podeExec?'':' disabled'}>${t}</button>`).join('')}</span></li>`}).join('')}</ol>
    <p class="small ${falta?'muted':''}">${falta?`${falta} de ${L.length} item(ns) sem avaliação.`:'Todos os itens avaliados.'}${nc.length?` <b class="fm-ncq">${nc.length} não conforme(s): a tratativa é obrigatória.</b>`:''}</p>`:'<p class="small muted">O formulário ainda não tem itens (marcações nas fotos ou tarefas).</p>'}
@@ -50436,7 +50442,7 @@ const CIL_PL_DIG='#cilPlTempo,#cilPlPes';
 function telaGuarda(){const foco=cilFoco(),pl=$$(CIL_PL_DIG).filter(x=>x.value!==x.defaultValue).map(x=>['#'+x.id,x.value]),F=['#fPosto','#fChk','#fArea'].map(q=>$(q)).filter(Boolean).map(f=>[f.getAttribute('id'),[...f.elements].filter(x=>/^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)&amp;&amp;(x.type==='hidden'||(x.type==='checkbox'?x.checked!==x.defaultChecked:x.tagName==='SELECT'?x.selectedIndex!==Math.max(0,[...x.options].findIndex(o=>o.defaultSelected)):x.value!==x.defaultValue)||x.type!=='checkbox'&amp;&amp;((App.vistas||{})[f.getAttribute('id')]||{t:{}}).t[/^t_/.test(x.name)?'pessoas':x.name])).map(x=>[x.name,x.value,x.checked,x.type==='checkbox'])]),
   b=$('#chkSalvar'),d=$('#chkDesativar'),bt=b&amp;&amp;[b.textContent,d.hidden],V=App.vistas||{};
  return()=>{for(const[id,L]of F){const f=$('#'+id),n=App.vistas;const v=V[id];
-   if(v&amp;&amp;n&amp;&amp;n[id]&amp;&amp;n[id].id!==v.id||v&amp;&amp;!f&amp;&amp;id==='fArea'){if(L.length&amp;&amp;id==='fArea')areaSaiu(v.id);continue}   /* o rascunho é do registro em que foi digitado */
+   if(v&amp;&amp;n&amp;&amp;n[id]&amp;&amp;n[id].id!==v.id||v&amp;&amp;!f&amp;&amp;id==='fArea'){if(L.length&amp;&amp;id==='fArea'&amp;&amp;!areas().some(x=>x.id===v.id))areaSaiu(v.id);continue}   /* o rascunho é do registro em que foi digitado */
    if(f&amp;&amp;n&amp;&amp;v)n[id]=id==='fChk'?v:velhaFoto(v.id,v);if(f)for(const[n,v,c,ck]of L){const x=[...f.elements].find(y=>y.name===n&amp;&amp;(!ck||y.value===v));if(x){if(ck)x.checked=c;else x.value=v}}}if(bt&amp;&amp;$('#chkSalvar')){$('#chkSalvar').textContent=bt[0];$('#chkDesativar').hidden=bt[1]}for(const[q,v]of pl){const x=$(q);if(x)x.value=v}foco()}}
 let cilRascT=0;for(const ev of['input','change'])document.addEventListener(ev,x=>{if(App.tab==='cil'&amp;&amp;App.cil&amp;&amp;App.cil.e&amp;&amp;x.target.closest&amp;&amp;x.target.closest('#main')){cilRascJa()}});
 function cilRascJa(){clearTimeout(cilRascT);cilRascT=setTimeout(()=>{cilRascSalva();cilExecAviso()},300)}
@@ -77672,70 +77678,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "fd457f9199407e18332d26853e764d00aa24e294c5c2fdaea34de2f03a19559a",
-      "bytes": 3058692
+      "sha256": "533ac27663f3e9a99ad1f874a74fb65c54d3780a5d35c60c5400643854e69ccf",
+      "bytes": 3059648
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "7b05193b59ff2be8045c8dc65f1d8bda13e33692cbd3e8f4653ae54b78a5a3e0",
-      "bytes": 1348977
+      "sha256": "79a09cddb0fecff04f96359114efe22d33c3ed0ee1bb341ab6c53f9e5f4544c2",
+      "bytes": 1349933
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "435a9d6cbb6db5e7701f817d61a8839408efafd902756d8882ec7af34b98c878",
-      "bytes": 1947230
+      "sha256": "c5a8120793370fdebd4eec96a15df93bb97d597812063dd7815a56daf4eb4227",
+      "bytes": 1948186
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "5951c1715def65481bcd7a46a0f90eb110f1053b1bfee5a2f312c22b03659877",
-      "bytes": 1154558
+      "sha256": "ea6d702bb6ac4f79328272bf985132404b9eb213a4dde9f36bc5d23681e8cd89",
+      "bytes": 1155514
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "3d7240665f09c4dd5ceac0f8ec534eb8a89f06e0feb571fa92264c983a33c01f",
-      "bytes": 1072937
+      "sha256": "119678dcf9e92b7ce7ae74c416c6dc16e96e5c04317ccc69bd669fbe6c14f102",
+      "bytes": 1073855
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "61556eda92b3596f1198dfece6c80d1703d1c8b1b32c30d955af1293fbe71439",
-      "bytes": 1017051
+      "sha256": "239206ae447fbb4007f21f9c8153decfc68657716eebaef0b205471941c70162",
+      "bytes": 1017956
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "8cf5ea00c52a556a12d802694cef92663411a3de235cb39675676a3ec958dd41",
-      "bytes": 1894996
+      "sha256": "9bbb61ecd0c99473fb74fe1803062b2c5cfdf2ca978b33160de614bfac71fff0",
+      "bytes": 1895965
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b6715e03f59e7f28d440120f7ce1089fdc3cb25adc2a777fa9de7fec3f5c4c30",
-      "bytes": 851399
+      "sha256": "315bb08f0c3e142132a2a84728f0cc074ebcb2c63ad7154882e254d2d3687bfe",
+      "bytes": 852355
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "b3d4ab9a10818cfba04ce48d541fabcb8f1719395627323f698867adf6d85b50",
-      "bytes": 1992016
+      "sha256": "9565ccf63f05a70d4ef5d2c934a80b3fda1ed7466cc297cdb0d7955f58ffd8e2",
+      "bytes": 1993008
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "79019e012e9035333513ab24e254fd63e9ce90b196898b5c7b647ddde4cb5f8d",
+  "enginesSha256": "b5dd73ddf7d1941ed2b4abd8cd1c556530efa45a80ef7c7a1d8599243384b6e2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
