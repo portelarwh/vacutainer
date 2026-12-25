@@ -13900,6 +13900,7 @@ const Store = (() => {
     return { p, o, L: L.map(x => Object.assign(x, { id: idVelha(x.v) })) }; };
   /* apaga o antigo ('pending' ou um item de 'pending.outras') cujo id de conteúdo é este */
   async function apagaAntiga(id) {
+    if (memConta) memConta.antigas.delete(id);
     const { o, L } = await lerAntigas(), dels = [], outras = o &amp;&amp; typeof o === 'object' ? Object.assign({}, o) : null; let mudouO = false;
     for (const x of L) if (x.id === id) { if (x.k === 'pending') dels.push('pending'); else { delete outras[x.c]; mudouO = true; } }
     if (mudouO) { if (Object.keys(outras).length) await IDB.set('pending.outras', outras).catch(e => console.warn('pendência', e)); else dels.push('pending.outras'); }
@@ -13922,20 +13923,40 @@ const Store = (() => {
   const abaDe = id => String(id || '').split('.')[0];
   /* as guardadas que esta aba pode oferecer: de outra sessão desta aba ou de aba que fechou; sem Web Locks, todas (dono incerto). A mais recente primeiro */
   /* juiz de 24/12 (P3): a antiga cujas alterações a base já tem (mesmo ID de auditoria e mesmo valor) não é oferecida */
+  /* juiz de 25/12 (P3b): o mesmo critério de naBase (IDs na base, nenhuma restauração depois deles e o valor do registro igual). Os IDs são os
+     da sessão ou, na antiga sem eles, as linhas de auditoria feitas depois da versão de que partiu. Antes, o backup anterior restaurado (que
+     preserva a auditoria) deixava a antiga escondida */
   function jaNaBase(p) {
-    const L = (p &amp;&amp; p.db &amp;&amp; p.db.auditLog) || []; if (!L.length || !S.db || S.mode !== 'pasta' || p.baseId !== S.db.baseId) return false;
-    const m = new Map((S.db.auditLog || []).map(a => [a &amp;&amp; a.id, a])); return L.every(a => { const b = a &amp;&amp; m.get(a.id); return b &amp;&amp; JSON.stringify(b.after ?? null) === JSON.stringify(a.after ?? null) &amp;&amp; JSON.stringify(b.before ?? null) === JSON.stringify(a.before ?? null); });
+    if (!p || !p.db || !S.db || S.mode !== 'pasta' || p.baseId !== S.db.baseId) return false;
+    const ids = p.ids &amp;&amp; p.ids.length ? p.ids : ((p.db.auditLog || []).filter(a => a &amp;&amp; a.id &amp;&amp; (+a.dbVersion || 0) > (+p.baseVersion || 0)).map(a => a.id));
+    return ids.length > 0 &amp;&amp; naBase(Object.assign({}, p, { ids }), S.db);
   }
+  /* juiz de 25/12 (P2): a pílula conta pelas chaves, sem ler as pendências (cada uma pode ter MB). A leitura inteira (orfas: a lista e a abertura)
+     deixa aqui as chaves que ela não oferece (inválidas ou já na base) e as antigas que não migraram; contaGuardadas usa isso */
+  let memConta = null;
   async function orfas() {
     await migrarAntigas().catch(e => console.warn('pendência', e));
+    const fora = new Set();
     const vivas = await abasVivas(), ks = (await IDB.chaves(PEND).catch(() => [])) || [], out = [];
     for (const k of ks) { const id = k.slice(PEND.length), a = abaDe(id); if (id === S.pendId || (a !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(a))) continue;
-      const v = await IDB.get(k).catch(() => null); if (v &amp;&amp; v.db &amp;&amp; v.id === id) out.push(!vivas &amp;&amp; a !== ABA &amp;&amp; !a.startsWith('antiga-') ? Object.assign(v, { donoIncerto: true }) : v); }
+      const v = await IDB.get(k).catch(() => null); if (v &amp;&amp; v.db &amp;&amp; v.id === id) out.push(!vivas &amp;&amp; a !== ABA &amp;&amp; !a.startsWith('antiga-') ? Object.assign(v, { donoIncerto: true }) : v); else fora.add(k); }
     /* juiz de 24/12 (P2-1): com o navegador cheio a migração não grava; a antiga continua oferecida (com Gravar agora) direto da chave antiga */
     const tem = new Set(ks); for (const x of (await lerAntigas()).L) if (!tem.has(PEND + x.id) &amp;&amp; !out.some(p => p.id === x.id)) { const { _outra, ...v } = x.v; out.push(Object.assign(v, { id: x.id, aba: '', velha: true })); }
-    return out.filter(p => !(String(p.id).startsWith('antiga-') &amp;&amp; jaNaBase(p))).sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
+    const R = out.filter(p => { const ja = String(p.id).startsWith('antiga-') &amp;&amp; jaNaBase(p); if (ja &amp;&amp; !p.velha) fora.add(PEND + p.id); return !ja; }).sort((x, y) => String(y.at || '').localeCompare(String(x.at || '')));
+    memConta = { fora, antigas: new Set(R.filter(p => p.velha).map(p => p.id)) };
+    return R;
   }
-  async function contaGuardadas() { try { S.nGuardadas = (await orfas()).length; emit('status'); } catch (e) { } }   /* juiz de 24/12 (P2-1): a pílula conta o que a lista oferece, antigas não migradas incluídas */
+  /* juiz de 24/12 (P2-1): a pílula conta o que a lista oferece, antigas não migradas incluídas. Juiz de 25/12 (P2): pelas chaves (sem ler as pendências);
+     a primeira vez, antes de qualquer leitura inteira, lê a lista */
+  async function contaGuardadas() {
+    try {
+      if (!memConta) { S.nGuardadas = (await orfas()).length; emit('status'); return; }
+      const vivas = await abasVivas(), ks = (await IDB.chaves(PEND).catch(() => [])) || [], tem = new Set(ks); let n = 0;
+      for (const k of ks) { const id = k.slice(PEND.length), a = abaDe(id); if (id === S.pendId || (a !== ABA &amp;&amp; vivas &amp;&amp; vivas.has(a)) || memConta.fora.has(k)) continue; n++; }
+      for (const id of memConta.antigas) if (!tem.has(PEND + id)) n++;
+      S.nGuardadas = n; emit('status');
+    } catch (e) { }
+  }
   function pendDados() {
     const naPasta = S.mode === 'pasta' &amp;&amp; S.backend, ids = (S.sessIds || []).slice();
     return { id: S.pendId, aba: ABA, db: JSON.parse(serialize(S.db)), baseVersion: S.baseVersion, at: U.nowIso(), mode: S.mode, baseId: S.db.baseId, pastaId: naPasta ? S.backend.pastaId || '' : 'local:' + S.mode,
@@ -13946,8 +13967,11 @@ const Store = (() => {
     if (S.mode === 'exemplo' || S.mode === 'aguardando' || !(S.dirty &amp;&amp; S.db)) return Promise.resolve(true);   /* PROD-ABRE: a base em espera nunca troca a pendência guardada */
     if (!S.pendId) S.pendId = novoIdPend();
     const v = pendDados();
-    return naFila(async () => { try { await IDB.set(PEND + v.id, v); if (S.erroGuarda) { S.erroGuarda = null; emit('status'); } return true; } catch (e) { console.warn('pendência', e); S.erroGuarda = e; emit('status'); return false; } });
+    return naFila(async () => { try { await IDB.set(PEND + v.id, v); if (S.erroGuarda) { S.erroGuarda = null; emit('status'); } return true; } catch (e) { console.warn('pendência', e); S.erroGuarda = e; emit('status'); guardaDeNovo(); return false; } });
   }
+  /* juiz de 25/12 (P3a): sem espaço, tenta guardar de novo a cada 15 s enquanto houver o que guardar, em qualquer estado (conflito aberto incluído) */
+  let tGuarda = null;
+  function guardaDeNovo() { if (tGuarda) return; tGuarda = setTimeout(() => { tGuarda = null; if (S.erroGuarda &amp;&amp; S.dirty) savePending(); }, 15000); }
   /* a sessão de edição terminou: gravada (apagar: a pendência desta sessão sai, e as herdadas sem Web Locks que não mudaram) ou trocada de base (fica guardada) */
   function fimSessao(apagar) {
     const id = S.pendId, her = S.herdadas || []; S.pendId = null; S.sessIds = []; S.herdadas = [];
@@ -14315,7 +14339,7 @@ const Store = (() => {
       if (S.mode === 'local') { await saveCache(); await savePending(); setStatus('cache'); return; }
       if (S.mode === 'arquivo') { await savePending(); setStatus('pendente'); emit('download-needed'); return; }
       if (S.mode === 'aguardando') { setStatus(S.erroLeitura ? 'sem-leitura' : 'reconectar', S.erroLeitura); return; }   /* PROD-ABRE: base não lida: nada vai para a pasta e a pendência guardada não é trocada pela base em espera */
-      if (S.conflict) { setStatus('conflito'); return; }
+      if (S.conflict) { await savePending(); setStatus('conflito'); return; }   /* juiz de 25/12 (P3a): em conflito, o digitado continua sendo guardado */
       S.saving = true; setStatus('salvando');
       /* ORD-PEND · TROCA-NA-COPIA (3.2.212): a pasta conectada mudou no meio da gravação (Store.connect troca S.backend): nada é escrito na
          pasta nova; a alteração ficou guardada pelo connect como pendência da base de origem (ver connect) */
@@ -14467,6 +14491,8 @@ const Store = (() => {
     S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; S.pastaBaseId = ext.db.baseId; S.trocada = null; S.conflict = null; S.dirty = false; S.pendingSince = null; S._needBackup = []; S.ops = []; S.opsOk = true;
     await fimSessao(true); await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data');   /* a pessoa confirmou descartar */
   }
+  /* juiz de 25/12 (P3c): as marcas do arquivo baixado (pendingExport) não entram na base ao importar, abrir ou restaurar esse arquivo */
+  const semMarcaExport = db => { if (db) { delete db.pendingExportedAt; delete db.pendingBaseVersion; delete db._exportNote; } return db; };
   function pendingExport() { return serialize(Object.assign({}, S.db, { _exportNote: undefined, pendingExportedAt: U.nowIso(), pendingBaseVersion: S.baseVersion })); }
   function resolveCancel() { setStatus('conflito'); }
 
@@ -14590,7 +14616,7 @@ const Store = (() => {
     await serial(async () => { });
     if (S.dirty) throw new Error('Esta página tem alterações ainda não gravadas. Espere gravar e tente de novo. Nada foi trocado.');
     const c = await assumir(pend); usaCopia(c); contaGuardadas();
-    if (!pendenteCompativel(c)) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: c.baseVersion }; S.db = Model.ensure(c.db); S.dirty = true; S.ops = []; S.opsOk = false; setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }
+    if (!pendenteCompativel(c)) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: c.baseVersion }; S.db = Model.ensure(c.db); S.dirty = true; S.ops = []; S.opsOk = false; if (c.velha || pend.velha || !pend.id) await savePending(); setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }   /* juiz de 25/12 (P3a): a aberta direto da chave antiga (ou sem id) só está na memória: guarda */
     S.db = Model.ensure(c.db); S.dirty = true; S.pendingSince = c.at; S.ops = []; S.opsOk = false; Engine.bumpConfig(); emit('data');
     await flush();
     return S.dirty ? 'pendente' : 'applied';
@@ -14646,7 +14672,7 @@ const Store = (() => {
   }
   // modo alternativo sem acesso à pasta: abre um JSON e baixa a versão atualizada
   async function openFileFallback(text, name) {
-    const db = Model.parseBaseText(text, undefined, { strict: true });
+    const db = semMarcaExport(Model.parseBaseText(text, undefined, { strict: true }));
     await trocaSessao();   /* PROD-PEND-PASTA (P1-A2) */
     S.mode = 'arquivo'; S.backend = null; S.fileName = name; S.db = db; S.formato = db._formato || ''; S.baseVersion = db.databaseVersion; S.dirty = false; Engine.bumpConfig();
     await saveCache(); setStatus('arquivo'); emit('data');
@@ -14685,7 +14711,7 @@ const Store = (() => {
     if (S.dirty &amp;&amp; S.formato) { try { await be.backup(bkNome('digitado'), pendingExport()); } catch (e) { throw new Error('Não foi possível guardar a cópia do que foi digitado nesta página e não gravou (' + (e &amp;&amp; e.message || e) + '). Nada foi restaurado.'); } await mudou(); }
     const text = await be.readBackup(name);
     await mudou();
-    const rdb = Model.parseBaseText(text);
+    const rdb = semMarcaExport(Model.parseBaseText(text));
     if (rdb._formato) throw new Error(rdb._formato);   /* backup de versão anterior não volta como base atual */
     /* RESTAURA-FLUSH (juiz do #399, 23/12/2026): a base restaurada é gravada direto na pasta da lista (be), na fila de gravação, e conferida
        na releitura dessa pasta. A tela só passa a mostrar o backup se ele foi gravado nela e a pasta conectada continua a mesma. Antes, o
@@ -14723,7 +14749,7 @@ const Store = (() => {
     } finally { S.restaurando = false; emit('data'); }
   }
   async function replaceWithImported(text, reason) {
-    const idb = Model.parseBaseText(text, undefined, { strict: true });
+    const idb = semMarcaExport(Model.parseBaseText(text, undefined, { strict: true }));
     if (idb._formato) throw new Error(idb._formato);   /* base de versão anterior não é importada como atual */
     if (S.mode === 'aguardando') throw new Error('A base da Produção ainda não foi lida na pasta: a importação fica para depois da leitura. Nada foi gravado.');   /* PROD-ABRE */
     if (S.mode === 'pasta') { if (S.dirty) await flush(); await manualBackup('antes-importacao-json'); }
@@ -75743,8 +75769,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "f29caee4ae308459b177444edcf78242e8c60df6a4ef4a1ceb3fd736d2e4ed5a",
-      "bytes": 2930116
+      "sha256": "8d52087ca2b67cefe4850b744b8233d77fdd8b20350ff71a21415ee93450f673",
+      "bytes": 2932455
     },
     {
       "id": "perdas",
@@ -75806,7 +75832,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "70680875b6c982d45030e31ec9c9af8def34da63cdace39355852460408b2822",
+  "enginesSha256": "db9661e3a6ed073266e9aab46f4b09c1e161e05b1e54567890d0f57c0c8aa7af",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

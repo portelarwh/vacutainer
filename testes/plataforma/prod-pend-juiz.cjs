@@ -146,6 +146,63 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       return { t0: await __Y.naBase(raiz, 'zzT0'), t1: await __Y.naBase(raiz, 'zzT1'), t2: await __Y.naBase(raiz, 'zzT2'), guardada: await __Y.guardado('zzT2') }; }, raizJ);
       caso(r.t0 && r.t1 && (r.t2 || r.guardada), 'P9 edição durante a gravação e troca de base: a gravação que termina não apaga a pendência que tem a edição nova', JSON.stringify(r)); }
 
+    /* juiz de 25/12 (d9ddd23) */
+    /* P10 (P2) · a pílula conta sem ler as pendências inteiras: nenhuma leitura de pendência por gravação (lenta, recusada ou normal) */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz);
+      for (const m of ['zzN1', 'zzN2']) { await __Y.morta('pasta', m); await Store.listaGuardadas(); } document.querySelectorAll('.overlay').forEach(o => o.remove()); await Store.contaGuardadas();
+      const I = Store.IDB, g0 = I.get, lidas = []; I.get = function (k, ...a) { if (typeof k === 'string' && (k === 'pending' || k === 'pending.outras' || k.startsWith('pend:'))) lidas.push(k); return g0.call(this, k, ...a); };
+      try { top.__g.lento = 600; await __Y.edita('zzN3'); top.__g.lento = 0; __Y.falha(true); await __Y.edita('zzN4'); __Y.falha(false); await Store.flush().catch(() => { }); await __Y.edita('zzN5'); await __Y.dorme(800); } finally { I.get = g0; top.__g.lento = 0; __Y.falha(false); }
+      const n = Store.S.nGuardadas, lista = (await Store.listaGuardadas()).length; return { lidas: lidas.length, k: lidas.slice(0, 4), n, lista, base: await __Y.naBase(raiz, 'zzN5') }; }, raizJ);
+      caso(r.lidas === 0 && r.n === 2 && r.lista === 2 && r.base, 'P10 a pílula conta as guardadas sem ler nenhuma pendência a cada gravação (lenta, recusada ou normal) e o número bate com a lista', JSON.stringify(r)); }
+
+    /* P11 (P3a) · conflito aberto com o navegador cheio: quando o espaço volta, a página guarda de novo sozinha (a pendência aberta em conflito
+       só estava na memória: a antiga não migrou por falta de espaço e foi aberta direto da chave antiga) */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.morta('pasta', 'zzQ0');
+      await __Y.repoe((await __Y.guardaTudo()).filter(([k]) => k === 'pending').map(([k, v]) => [k, Object.assign(v, { baseVersion: v.baseVersion - 1 })])); __Y.cota(true);
+      const p = (await Store.listaGuardadas()).find(x => JSON.stringify(x.db).includes('zzQ0')); document.querySelectorAll('.overlay').forEach(o => o.remove());
+      const res = p ? await Store.applyPending(p).catch(e => 'erro: ' + e.message) : 'sem'; await __Y.dorme(800); const cheio = !!Store.S.erroGuarda;
+      const nova = async () => (await __Y.todos()).some(([k, v]) => k.startsWith('pend:') && JSON.stringify(v).includes('zzQ0'));
+      __Y.cota(false); await __Y.dorme(17500); return { velha: !!(p && p.velha), res, cheio, conflito: !!Store.S.conflict, erro: !!Store.S.erroGuarda, guardada: await nova() }; }, raizJ);
+      caso(r.res === 'conflict' && r.cheio && r.conflito && !r.erro && r.guardada, 'P11 conflito aberto e navegador cheio: com o espaço de volta, a página guarda de novo sozinha', JSON.stringify(r)); }
+
+    /* P12 (P3b) · a antiga já gravada volta a ser oferecida depois de restaurar um backup anterior a ela (mesmo critério de naBase) */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz);
+      await Store.manualBackup(); const bk = (await Store.listBackups())[0], nome = bk && (bk.name || bk);
+      await __Y.morta('pasta', 'zzK1'); const velha = (await __Y.guardaTudo()).filter(([k]) => k === 'pending'), tem = p => JSON.stringify(p.db).includes('zzK1');
+      const p = (await Store.listaGuardadas()).find(tem); document.querySelectorAll('.overlay').forEach(o => o.remove()); const res = p ? await Store.applyPending(p).catch(e => 'erro: ' + e.message) : 'sem'; await __Y.dorme(600);
+      await __Y.repoe(velha); const antes = (await Store.listaGuardadas()).filter(tem).length;
+      const rest = await Store.restoreBackup(nome, 'teste').then(() => 'ok', e => 'erro: ' + e.message); await __Y.dorme(600);
+      await __Y.repoe(velha); const depois = (await Store.listaGuardadas()).filter(tem).length; return { nome, res, antes, rest, depois }; }, raizJ);
+      caso(r.res === 'applied' && r.antes === 0 && r.rest === 'ok' && r.depois === 1, 'P12 a pendência antiga já gravada é oferecida de novo depois de restaurar um backup anterior a ela', JSON.stringify(r)); }
+
+    /* P13 (P3c) · importar o arquivo baixado ("Baixar o que foi digitado"/exportar): as marcas da exportação não ficam na base */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.edita('zzX1');
+      const t = Store.pendingExport(); await Store.replaceWithImported(t, 'teste'); await __Y.dorme(600);
+      const b = await __lerTexto(await raiz.getDirectoryHandle('00. Bases'), 'oee-vacutainer-base.json'), tela = Store.serialize(Store.S.db);
+      return { exportou: /pendingExportedAt/.test(t), base: /pendingExportedAt|pendingBaseVersion|_exportNote/.test(b), tela: /pendingExportedAt|pendingBaseVersion|_exportNote/.test(tela) }; }, raizJ);
+      caso(r.exportou && !r.base && !r.tela, 'P13 importar o arquivo exportado: pendingExportedAt, pendingBaseVersion e _exportNote não ficam na base', JSON.stringify(r)); }
+
+    /* P14 (P3d) · a guardada cujos IDs estão na base mas com outro valor no registro (sem restauração no meio) continua oferecida (naBase compara o valor) */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz);
+      __Y.falha(true); await __Y.nota('zzV1'); const snap = (await __Y.guardaTudo()).filter(([k, v]) => JSON.stringify(v).includes('zzV1')); __Y.falha(false); await Store.flush().catch(() => { }); await __Y.dorme(400);
+      await __Y.nota('zzV2'); await __Y.dorme(400); const gravou = await __Y.lerBase(raiz);
+      await __Y.repoe(snap); await __Y.conecta(raiz); const L = await Store.listaGuardadas(), oferece = L.filter(p => JSON.stringify(p.db).includes('zzV1')).length;
+      return { snap: snap.length, v1: /zzV1/.test(gravou), v2: /zzV2/.test(gravou), oferece, janela: !!__Y.janela() }; }, raizJ);
+      caso(r.snap === 1 && r.v1 && r.v2 && r.oferece === 1, 'P14 a guardada com os IDs na base mas valor diferente no registro (sem restauração) continua oferecida, não sai calada', JSON.stringify(r)); }
+
+    /* P15 (P3d) · edição durante a gravação (sem troca de base): a gravação que termina não encerra a sessão; a edição nova grava ou fica guardada */
+    await volta();
+    { const r = await A.f.evaluate(async raizJ => { const raiz = await eval('(async () => ' + raizJ + ')()'); await __Y.conecta(raiz); await __Y.edita('zzW0');
+      top.__g.lento = 1500; __Y.editaJa('zzW1'); Store.flush().catch(() => { }); await __Y.dorme(400); __Y.editaJa('zzW2'); await __Y.dorme(1700); top.__g.lento = 3000;
+      let meio = null; for (let i = 0; i < 40 && !(await __Y.naBase(raiz, 'zzW1')); i++) await __Y.dorme(100); meio = { base1: await __Y.naBase(raiz, 'zzW1'), guardado2: await __Y.guardado('zzW2'), dirty: Store.S.dirty };
+      top.__g.lento = 0; await __Y.dorme(4500); return { meio, w1: await __Y.naBase(raiz, 'zzW1'), w2: await __Y.naBase(raiz, 'zzW2'), g2: await __Y.guardado('zzW2') }; }, raizJ);
+      caso(r.meio.base1 && r.meio.guardado2 && r.w1 && (r.w2 || r.g2), 'P15 edição durante a gravação: a gravação que termina não apaga a pendência com a edição nova; ela grava em seguida', JSON.stringify(r)); }
+
     await volta();
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) console.log('erros', JSON.stringify(js).slice(0, 600));

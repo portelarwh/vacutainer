@@ -30,6 +30,7 @@ const util = () => {
     editaJa: m => Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: m, field: 'x', before: '', after: '1' }); }),
     /* a edição m está na base com o valor gravado (juiz de 24/12: não basta o texto aparecer) */
     naBase: async (d, m) => { try { const b = JSON.parse(await __lerTexto(await d.getDirectoryHandle('00. Bases'), 'oee-vacutainer-base.json')); return (b.auditLog || []).some(a => a && a.entityId === m && a.after === '1'); } catch (e) { return false; } },
+    lerBase: async d => { try { return await __lerTexto(await d.getDirectoryHandle('00. Bases'), 'oee-vacutainer-base.json'); } catch (e) { return ''; } },
     guardado: async m => (await pends()).some(p => tem(p.v, m)),
     copias: async m => (await pends()).filter(p => tem(p.v, m)).length,
     naTela: m => !!(Store.S.db && tem(Store.S.db.auditLog || [], m)),
