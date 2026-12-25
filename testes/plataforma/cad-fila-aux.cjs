@@ -5,7 +5,8 @@ module.exports = async (nome, corpo) => {
   try {
     await duas('portal', 'Módulo Administração', async (A, B) => {
       const E = [A, B], poe = c => A.p.evaluate(async ([n, t]) => { const w = await (await fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.truncate(0); if (t) await w.write(t); await w.close(); }, [NOME, c ? JSON.stringify(c) : '']);
-      const tira = () => A.p.evaluate(n => fixtureDir.removeEntry(n).catch(() => {}), NOME), ler = () => A.p.evaluate(async n => { for (let i = 0; i < 20; i++) try { const t = await (await (await fixtureDir.getFileHandle(n)).getFile()).text(); return t ? JSON.parse(t) : null; } catch (e) { if (e.name === 'NotFoundError') return null; await new Promise(r => setTimeout(r, 25)); } return null; }, NOME);
+      const tira = () => A.p.evaluate(n => fixtureDir.removeEntry(n).catch(() => {}), NOME), ler = () => A.p.evaluate(async n => { /* LEITOR-ARQUIVO: a estação que grava troca o arquivo, e o text() do anterior dá NotFoundError por um instante; só conta como ausente (null) se seguir assim nas 10 leituras de __lerTexto */
+        for (let i = 0; ; i++) try { const t = await __lerTexto(fixtureDir, n); return t ? JSON.parse(t) : null; } catch (e) { if (e.name === 'NotFoundError') return null; if (i >= 3) throw e; } }, NOME);
       const ate = async (f, q = v => v, m = 'esperou demais', n = 160) => { let v; for (let i = 0; i < n; i++) { try { v = await f(); } catch (e) { v = undefined; } if (q(v)) return v; await A.p.waitForTimeout(100); } throw new Error(m + ': ' + JSON.stringify(v)); };
       const casca = X => X.p.evaluate(() => { window.dispatchEvent(new Event('focus')); return { cad: window.vacAppHost.cadastro && window.vacAppHost.cadastro.rev, grava: window.vacAppHost.canWrite('portal') }; });
       for (const X of E) await X.f.waitForFunction(() => Store.mode === 'pasta' && Cad.D);
