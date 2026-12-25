@@ -22,8 +22,8 @@ const sorteio = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s
         const b1 = await T.ler(P1), b2 = await T.ler(P2), erro = [];
         for (const [id, o] of feitas) { const v = [T.vezes(b1, id), T.vezes(b2, id)], q = o.includes(P2) ? [0, 1] : [1, 0]; if (v.join() !== q.join()) erro.push(id + ' feita em ' + o + ': na pasta 1 ' + v[0] + ', na pasta 2 ' + v[1]); }
         for (const id of recusadas) for (const b of [b1, b2]) if (T.vezes(b, 'com-' + id) || T.vezes(b, 'ev-' + id)) erro.push('recusada gravada: ' + id);
-        /* o mesmo campo em todas as abas: em cada pasta fica a última alteração feita nela */
-        for (const [b, seg] of [[b1, false], [b2, true]]) { const L = mesmo.filter(m => m[1].includes(P2) === seg).sort((x, y) => x[0] - y[0]); if (L.length && mod[8].le(b) !== L.at(-1)[2]) erro.push('na pasta ' + (seg ? 2 : 1) + ' ficou ' + mod[8].le(b) + ', e a última foi ' + L.at(-1)[2]); }
+        /* o mesmo campo em todas as abas: em cada pasta fica a última alteração feita nela. O relógio do teste é parado: duas abas que alteram juntas podem receber o mesmo número de ordem, e aí vale qualquer das duas */
+        for (const [b, seg] of [[b1, false], [b2, true]]) { const L = mesmo.filter(m => m[1].includes(P2) === seg).sort((x, y) => x[0] - y[0]); if (L.length && !L.some(m => m[0] === L.at(-1)[0] && m[2] === mod[8].le(b))) erro.push('na pasta ' + (seg ? 2 : 1) + ' ficou ' + mod[8].le(b) + ', e a última foi ' + L.at(-1)[2]); }
         assert.deepEqual(erro, [], erro.join('; ')); assert.equal(await T.faixa(u), ''); assert.deepEqual(X.flatMap(x => x.erros), []);
         console.log('ok ' + nome + ': ' + feitas.length + ' alterações, ' + recusadas.length + ' recusada(s), ' + passo.length + ' ações');
       }).catch(e => { falhas.push(nome); console.error('FALHA ' + nome + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 700) + '\n  ' + passo.join(' | ')); });
