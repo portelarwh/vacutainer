@@ -4378,7 +4378,7 @@ window.vacPagina = (() => {
     try {
       if (Cad.fila.length &amp;&amp; !filaSoContaPropria()) throw new DOMException('Resolva as outras alterações antes de gravar sua conta.', 'NotAllowedError');
       await operacao();
-      if (Cad.fila.length || Cad.retidas.some(o => o.origem === 'login' &amp;&amp; String(o.codigo) === String(codigo)) || (Store.mode !== 'teste' &amp;&amp; Cad.status !== 'salvo')) throw new Error('A conta não foi confirmada na pasta. A alteração continua pendente neste navegador.');
+      if (Cad.fila.length || Cad.retidas.some(o => ['login', 'autocadastro'].includes(o.origem) &amp;&amp; String(o.codigo) === String(codigo)) || (Store.mode !== 'teste' &amp;&amp; Cad.status !== 'salvo')) throw new Error('A conta não foi confirmada na pasta. A alteração continua pendente neste navegador.');
       if (Store.mode !== 'teste') {
         const salvo = JSON.parse(await (await (await Store.dir.getFileHandle(CAD_FILE)).getFile()).text());
         const usuario = (salvo.usuarios || []).find(u => String(u.codigo) === String(codigo));
@@ -9148,6 +9148,12 @@ const CelBloco={
 const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
 /* contrato 4 · conta própria (origem login): só a edição da própria senha, e nada mais */
 const soSenhaPropria=(o,id)=>o.origem==='login'&amp;&amp;o.acao==='edição'&amp;&amp;o.tipo==='usuarios'&amp;&amp;!!id&amp;&amp;String(o.codigo)===String(id)&amp;&amp;Object.keys(o.mudancas||{}).join()==='senha';
+/* autocadastro (contrato 4): só a criação da própria pessoa, que ainda não existe, em Consulta, e do perfil Consulta padrão (criação nunca muda o que já existe: perfil criado por outra estação no meio não prende a pessoa) */
+const AUTOCAD_CAMPOS=['codigo','nome','perfil','turno','especialidade','email','paginaInicial','ativo','origem','primeiroAcessoEm','senha'];
+const soAutocadastro=(o,id,D)=>{const i=o.item;if(o.origem!=='autocadastro'||o.acao!=='criação'||!i||o.mudancas||!id||String(i.codigo)!==String(o.codigo))return false;
+ if(o.tipo==='perfis')return o.codigo==='CONSULTA'&amp;&amp;deq(i,DEFAULT_PERFIS.find(p=>p.codigo==='CONSULTA'));
+ if(o.tipo!=='usuarios'||String(o.codigo)!==String(id)||i.perfil!=='CONSULTA'||i.ativo!==true||Object.keys(i).some(k=>!AUTOCAD_CAMPOS.includes(k)))return false;
+ const u=cadItem('usuarios',o.codigo,D);return!u||deq(u,i)};
 const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum',err:'',fila:[],retidas:[],gravando:false,denovo:false,conflitos:null,status:'salvo',_lk:false,
  /* base limpa (24/11/2026): cadastro sem schemaVersion ou de versão anterior fica só para consulta (texto exato), sem conversão */
  get formato(){return this.base?vacFormatoBase(this.base,'vac-cadastros',VAC_CAD_VERSAO):''},
@@ -9177,9 +9183,9 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   this.D=d;this._probD=null},
  /* CAD-FILA-PERM (25/12/2026) · a alteração vale com a permissão de quem a fez (porId, só na fila deste navegador), conferida contra o cadastro relido na gravação. Sem ela, não grava:
     fica em retidas, guardada na fila durável, aparece com o motivo e volta sozinha se a permissão voltar. Outra pessoa logada não a perde nem a assina. '' = pode.
-    Alteração antiga, sem o ID: vale a permissão de quem está usando. Conta própria (a senha da própria pessoa; autocadastro), primeiro uso e a linha do desbloqueio seguem as regras delas */
- negada(o,D){if(o.origem==='autocadastro'||o.origem==='bootstrap'||o.acao==='desbloqueio')return'';
-  const id=o.porId||uidAtual();if(!id||!D)return'';
+    Alteração antiga, sem o ID: vale a permissão de quem está usando. Conta própria (a senha da própria pessoa; o autocadastro dela em Consulta), primeiro uso e a linha do desbloqueio seguem as regras delas */
+ negada(o,D){if(o.origem==='bootstrap'&amp;&amp;o.acao==='carga'||o.acao==='desbloqueio')return'';
+  const id=o.porId||uidAtual();if(!id||!D||soAutocadastro(o,id,D))return'';
   const u=cadItem('usuarios',id,D),q=`${(u&amp;&amp;u.nome)||(o.porId&amp;&amp;o.por)||'a pessoa'} (ID ${id})`,pre=o.porId?'':'sem o ID de quem fez, e ';
   /* autor desativado ou fora do cadastro: marcada (_ausente, guardada na fila). De volta ao cadastro, só vale quando essa pessoa entrar */
   if(!u){if(o.porId)o._ausente=true;return o.porId?q+' não está mais no cadastro':''}if(u.ativo===false){if(o.porId)o._ausente=true;return pre+q+' foi desativada no cadastro'}
@@ -9283,7 +9289,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   /* ADM-CENTRAL (bloco 1): o assunto de cada operação decide, em um só lugar, quem grava; login e autocadastro são a transação restrita de conta própria */
   if(this.formato){this._m=this.formato;toast(this.formato,6000,true);return false}
   if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
-  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>soSenhaPropria(o,uidAtual())||o.origem==='autocadastro'||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
+  const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>soSenhaPropria(o,uidAtual())||soAutocadastro(o,uidAtual(),this.D)||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
   const em=isoLocal(),por=user(),v=this._v,marca=o=>{if(Store.mode==='pasta'&amp;&amp;v.origem&amp;&amp;v.dir===Store.dir)o._pasta=v.origem;else if(!v.dir){v._pastaAbertura=v._pastaAbertura||Store.dir;o._abertura=vacAbertura}/* feita no meio de uma troca de pasta: sem marca, pergunta */};const porId=uidAtual();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;if(porId)o.porId=porId;if(list.length>1)o._lote=list[0].id;marca(o);this.fila.push(o)}this._ids=list.map(o=>o.id);
   if(list.some(o=>o.acao==='carga')&amp;&amp;this.recriaValida()){const d=this._recria.op;this._recria.op=null;if(d){d.id=uid('op');d.qid=d.id;marca(d);this.fila.push(d)}}this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
@@ -76367,70 +76373,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "a11f7f23e2308ab7346b854419c137a15b01fcbe943edfbe1629929396ddbbe5",
-      "bytes": 2953797
+      "sha256": "c68073667054281f8d2e8e4d1dc48dc1bfb262f47c5e42aa7a128b98b292cd32",
+      "bytes": 2953821
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "812d04066d38027eb01d7aa5cd4b4f1f870b81e2978451784b8642a10f19bb56",
-      "bytes": 1329947
+      "sha256": "80dc9a68d443fff694bf6c54cf48629233f82977ab2e9b1d581b46043b3c6583",
+      "bytes": 1329971
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "39ec3162d9bf7ee012d598e320eb47a36bf0b0e216c47eeefe464aaf2f7ef8dd",
-      "bytes": 1918251
+      "sha256": "a7f2f421996e24ae112689719f60720ec47f27fd5668af0c2cc9fcc956a032c8",
+      "bytes": 1918275
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.0",
-      "sha256": "59211a0e7d432da251c527c1ccf494fc60e7cb39ed2b2c84f35569f689b905be",
-      "bytes": 1148877
+      "sha256": "8d09db4947aa5d728999e0c01d66ebb7f7900cab0323338e785f8bfc45cd968e",
+      "bytes": 1148901
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.0",
-      "sha256": "c7501851e7e4f3a7bc9e4229fa635bd8aa0e63268ee6623cd87804de1c80547a",
-      "bytes": 1067219
+      "sha256": "8e73dfbf595e34b1dec3afa3e386f4945c2faac86be2cd3ecc27a22312733113",
+      "bytes": 1067243
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.11",
-      "sha256": "edcb10462ff355a3599cae93f4fa424ec534a2f1c31403a54250d40050d2f723",
-      "bytes": 1010912
+      "sha256": "095eb2ce4f83a3089001dcfe2dcb16e2ccb99f8faf713a7b8623aa68e2a213ac",
+      "bytes": 1010936
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "cf7c66c3864021145d22585d189e14aa03abe37bc397f9e7ca9e52ced96fc23a",
-      "bytes": 1878380
+      "sha256": "5f6e68b39ea5058efe22a8861d73fcd18f6f4d7e1241f5761a5d11d4ca71d044",
+      "bytes": 1878404
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b0cf68311656b697a8bd1185de06c6a7616b8f8bfcd0f46521dfa21ba761992c",
-      "bytes": 845904
+      "sha256": "e087ce097fd23919a4b957228cb40b2a3855ff1d69f2e38b51a8a92be274827d",
+      "bytes": 845928
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "6d4a2a8b0b7fd402d876ca8a87ded5387fbb5554222e1fde3d98082b17a8c3e7",
-      "bytes": 1966551
+      "sha256": "7a5dc85e0963de6e4985b4a1ee941868525b104c76ad8d008accbf6208d28e9f",
+      "bytes": 1967496
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9435cbe400361f7fc6157b17339f919f29b4c2ef4759fcb00ebb453bb3691d0c",
+  "enginesSha256": "efe72aa722f97922dad18f8db1c2be32c00ac0a00f099a2c552dca22060d4f14",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
