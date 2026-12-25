@@ -14,7 +14,9 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
         window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
         window.__calmo = async () => { for (let i = 0; i < 100; i++) { if (!FS.busy) { await fsRefresh(); if (!FS.busy && !FS.pending.length) return true; } await new Promise(r => setTimeout(r, 50)); } return false; };
         window.__segura = () => { const o = fsWriteBase; fsWriteBase = async (...a) => { fsWriteBase = o; const r = await o(...a); parent.__pausa = 1; while (parent.__pausa) await new Promise(r => setTimeout(r, 5)); return r; }; };
-        window.__seguraAntes = () => { const o = fsWriteBase; fsWriteBase = async (...a) => { fsWriteBase = o; parent.__pausa = 1; while (parent.__pausa) await new Promise(r => setTimeout(r, 5)); return o(...a); }; };
+        /* GEL-CONFERE: esta estação escreve sem conferir o arquivo, como a versão anterior do Gel (e a janela que resta entre a última conferência e o fim da escrita); a gravação conferida está em gel-grava-conferida */
+        window.__semConferir = () => { const c = vacEscreverSeIgual; vacEscreverSeIgual = async (h, t) => { vacEscreverSeIgual = c; const w = await h.createWritable(); await w.write(t); await w.close(); return 'ok'; }; };
+        window.__seguraAntes = () => { const o = fsWriteBase; fsWriteBase = async (...a) => { fsWriteBase = o; parent.__pausa = 1; while (parent.__pausa) await new Promise(r => setTimeout(r, 5)); __semConferir(); return o(...a); }; };
       });
     }
     const ler = () => A.p.evaluate(() => __ler('fifo-base.json')), barril = async lp => { const d = await ler(); return d.lps.find(l => l.lp === lp); };
