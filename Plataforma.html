@@ -30871,7 +30871,10 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
  /* FILA-RECOLHE-ABERTA: a marca diz que a pendência está toda na fila durável (ops) e nenhuma ficou aqui: outra aba já recolheu e grava. Não é pendência
     antiga: tratada como base inteira, a alteração seguinte ficava fora da fila e se perdia com a base da pasta já mudada */
  deOutra(p){return !!(p&amp;&amp;p.p&amp;&amp;p.ops)&amp;&amp;!this.fila().erro&amp;&amp;!this.Q.length},
- async carregar(){if(this.lido)return;this.lido=true;let m=null;try{m=await this.fila().minhas()}catch(e){}
+ /* WASTE-F5-GRAVANDO (25/12/2026): quem chega com a fila ainda sendo lida (a casca conecta durante a abertura) espera a mesma leitura. Antes conectava
+    com a fila vazia, e a alteração do F5 só era gravada na sincronização de 60 s */
+ async carregar(){if(!this.lido){this.lido=true;this._car=this.leFila()}return this._car},
+ async leFila(){let m=null;try{m=await this.fila().minhas()}catch(e){}
   const tem=new Set(this.Q.map(o=>o.qid));if(m)for(const o of m)if(o&amp;&amp;!tem.has(o.qid))this.Q.push(o);this.Q.sort((a,b)=>(a._seq||0)-(b._seq||0));
   try{this.origem=localStorage.getItem('perdas.origem')||''}catch(e){}await this.lerNao();
   await this.tiraDupla();if(this.pend())ST.pending=true;this.mostra();this.fila().vigia(()=>this.colher());vacOutras.vigia('perdas',()=>this.mostra())},
@@ -31048,7 +31051,7 @@ async function connectBase(dir,{ask=false}={}){
  if(remote){await WF.origemAgora();WF.mostra();if(WF.Q.length){if(WF.pend())ST.pending=true;else WF.outras()}}   /* WASTE-FILA: a fila de outra pasta espera a pasta dela; r3: a origem é atualizada em toda conexão */
  if(remote){
    if(ST.pending&amp;&amp;!releu){ST.err='Não consegui reler a base da pasta depois da cópia do dia';toast('Não consegui reler a base da pasta. A alteração continua neste computador e será gravada depois de conferir a base.',9000)}
-   else if(WF.pend())await WF.reaplicar(remote);   /* WASTE-FILA: cada operação sobre a base lida agora */
+   else if(WF.pend()){if(!await WF.reaplicar(remote)&amp;&amp;WF.pend())vacMudouAgendar(TENTA)}   /* WASTE-FILA: cada operação sobre a base lida agora; não gravou: tenta de novo em segundos */
    else if(WF.leg()&amp;&amp;semMudanca(remote.data)){let ok=true;await WAc.garante();B.exports=buildExports();try{await writeRemote(remote.lido)}catch(e0){const e=e0===BASE_MUDOU?mudouSempre():e0;ok=false;ST.err=String(e.message||e);toast('Não consegui gravar na pasta. A alteração ficou neste computador e será gravada quando a pasta responder.',9000)}if(ok){ST.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');toast('Alterações feitas sem a pasta foram gravadas.')}}
    else{if(WF.leg()){await IDB.set('pendente-legado',B);downloadJSON(B,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso. Suas alterações locais foram baixadas como arquivo para conferência.',8000)}
      if(WF.leg())await Sumiu.larga();B=fixBase(remote.data);ST.mod=remote.mod;ST.pending=false}
@@ -76158,8 +76161,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "8cb053ba54ececede4565c549a56588a29295b3b689955d77a43e37d1ebdde49",
-      "bytes": 1322100
+      "sha256": "818ea6258bb7c6aff82ace7e065644ee367ddd2f659ff3506b433973d5c23edc",
+      "bytes": 1322475
     },
     {
       "id": "gel",
@@ -76214,7 +76217,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7f392f53113c515d6825b52a2e531747a6a16ff4961d33b44a14121afbfcab10",
+  "enginesSha256": "54911c340e88ad176a203b828ea2ec50386715e58be7fe74b738d4df22cbd081",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
