@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Waste confere antes de gravar e filas de aba fechada · plataforma 3.2.236, Waste 3.1.23, Gel 3.0.13, Paradas 3.2.1, Equipamentos 3.12.1, Iniciativas / Ações 3.0.12 (25/12/2026; em revisão)
+
+- **Waste (WASTE-CONFERE):** toda gravação confere a base antes de escrever. Se ela mudou, relê e refaz a alteração, até 3 vezes; depois a alteração espera na fila, com aviso. Base que sumiu não é recriada.
+- **Waste, F5 no meio da gravação (WASTE-F5-GRAVANDO):** a página lê a própria fila antes de conectar e grava logo.
+- **Waste, excluir comentário (WASTE-EXCLUI-EDITADO):** se outra estação acabou de editar, nada é excluído e o aviso diz quem mudou.
+- **Aba fechada (FILA-RECOLHE-ABERTA):** em Waste, Gel, Paradas, Equipamentos e Iniciativas, a aba aberta recolhe o lançamento pendente em cerca de 10 s, uma única vez.
+- **Outra pasta (FILA-OUTRA-PASTA):** aviso fixo diz quantas alterações esperam e o nome da pasta; nada é gravado na pasta errada.
+- **Criar base recusado (LEITURA-CRIA-ORIGEM):** volta à pasta anterior e à origem dela.
+- **Linha 360°:** ainda não tem a parte de aba fechada, outra pasta e criar base recusado (PENDENCIAS).
+
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
 - **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
@@ -370,7 +380,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **ADM-FILA-FECHADA:** no cadastro da Administração, a outra aba aberta recolhe a fila assim que a dona fecha (ou cerca de 20 s depois de cair), sem F5. Aparece na tela, conta na faixa e é gravada uma vez. Uma aba por vez, nunca no meio de uma gravação. A de outra pasta continua separada.
 - **PENDENTE-FANTASMA:** no Waste e na Administração, quem abre com outra aba tendo alteração por gravar não copia mais a marca dela, e a primeira segue gravando e alterando. Quando a primeira grava ou fecha, a segunda conecta sozinha à pasta em poucos segundos, sem F5, e grava o que a outra deixou. Nada é sobrescrito.
 - **Abrir não trava:** a Administração não espera a gravação de outra aba para abrir (até 2 s; depois tenta de novo sozinha), e nenhum módulo espera mais de 1,5 s o navegador dizer quais abas existem.
-- **Limites:** navegador sem Web Locks segue só pelo sinal, como antes. Nos outros módulos, a fila de aba fechada ainda espera a próxima abertura (FILA-RECOLHE-ABERTA em PENDENCIAS).
+- **Limites:** navegador sem Web Locks segue só pelo sinal, como antes. Waste, Gel, Paradas, Equipamentos e Iniciativas também recolhem com a página aberta, em cerca de 10 s, e avisam as que esperam em outra pasta. Na Linha 360°, a fila de aba fechada ainda espera a próxima abertura (FILA-RECOLHE-ABERTA em PENDENCIAS).
 - **Testes:** `fila-aba-viva`, `cad-fila-fechada`, `cad-fila-pasta-abas`, `pendente-fantasma` e `fila-trava-prazo`.
 
 ## CASCA-ABA-AGORA · A casca pergunta ao módulo em que aba ele está · plataforma 3.2.222 (24/12/2026)
