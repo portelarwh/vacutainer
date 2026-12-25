@@ -78164,7 +78164,7 @@ mostrarRef();
 <textarea data-vac-source="modulo/App" spellcheck="false">import { Fragment, jsx, jsxs } from "vac:vendor/react";
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
-import { rememberFolder, queuePending, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
+import { rememberFolder, queuePending, queueMarks, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
@@ -78442,6 +78442,21 @@ function App() {
   const [cadMantido, setCadMantido] = useState("");   /* hora do cadastro mantido (HIST-CAD), para o aviso */
   const loginAtual = () => { try { const s = JSON.parse(localStorage.getItem("vac.app." + session + ".vac.sessao") || "null"); return s &amp;&amp; s.id ? s.id + "|" + (s.em || "") : ""; } catch { return ""; } };
   pastaAgora.current = folder;
+  /* FILA-FALSA (25/12/2026): "Há fila pendente" só com a mesma pendência em duas leituras (confirmaFila): a gravação normal também deixa a dela guardada
+     enquanto escreve, e o aviso ficava até a releitura seguinte (1 min). Com pendência, relê só a fila: logo, para confirmar; depois a cada 5 s, para o aviso sair quando ela for gravada */
+  const fila = useRef({ pasta: null, vistas: /* @__PURE__ */ new Map(), mostra: false, n: 0, t: 0 });
+  const olhaFila = useCallback(async (pasta, escopo) => {
+    const F = fila.current;
+    if (pastaAgora.current !== pasta) return;
+    const n = ++F.n;
+    clearTimeout(F.t);
+    if (F.pasta !== pasta) Object.assign(F, { pasta, vistas: /* @__PURE__ */ new Map(), mostra: false });
+    const marcas = await comPrazo(queueMarks(escopo), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), []));
+    if (n !== F.n || pastaAgora.current !== pasta) return;
+    Object.assign(F, confirmaFila(F, marcas, performance.now()));
+    setDurablePending(F.mostra);
+    if (marcas.length) F.t = setTimeout(() => olhaFila(pasta, escopo), F.mostra ? 5e3 : FILA_CONFERE_MS);
+  }, []);
   const refresh = useCallback(async () => {
     if (demo) {
       const d = demoSources();
@@ -78477,8 +78492,7 @@ function App() {
       setCadMantido(manter ? new Date(bom.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "");
       if (manter) setTimeout(() => { if (vale()) refreshRef.current(); }, 2000);
       setLeitura((l) => d.cad || manter ? l.falhou ? { falhou: false, volta: l.volta + 1 } : l : l.falhou === true ? l : { ...l, falhou: true });
-      const pend = await comPrazo(queuePending(session), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), false));
-      if (vale()) setDurablePending(pend);
+      await olhaFila(folder, session);
     } catch (e) {
       if (!vale()) return;
       setFolderError(e.message);
@@ -81515,7 +81529,8 @@ async function rememberFolderNow(handle) {
   await dbSet("scope", scope);
   return scope;
 }
-async function pendingRecords(scope) {
+/* cada registro com o banco e a chave de onde saiu (a marca dele vem daí) */
+async function pendingEntries(scope) {
   const prefix = "vac.app." + scope + ".", records = [];
   for (const info of await indexedDB.databases()) {
     if (!info.name?.startsWith(prefix)) continue;
@@ -81539,8 +81554,7 @@ async function pendingRecords(scope) {
             req.onsuccess = () => ok(req.result);
             req.onerror = () => no(req.error);
           });
-          if (Array.isArray(value)) records.push(...value);
-          else if (value) records.push(value);
+          for (const v of Array.isArray(value) ? value : value ? [value] : []) records.push({ banco: info.name.slice(prefix.length), chave: key || "ops", v });
         }
       }
     } finally {
@@ -81549,6 +81563,7 @@ async function pendingRecords(scope) {
   }
   return records;
 }
+const pendingRecords = async (scope) => (await pendingEntries(scope)).map((x) => x.v);
 async function queuePending(scope, storage = localStorage, read = pendingRecords) {
   try {
     const prefix = "vac.app." + scope + ".";
@@ -81567,6 +81582,41 @@ async function queuePending(scope, storage = localStorage, read = pendingRecords
   } catch {
     return true;
   }
+}
+/* FILA-FALSA (25/12/2026) · marca de cada pendência: módulo e id. A alteração que passa da reserva (localStorage) para a fila durável é a mesma. Uma gravação
+   normal também deixa a marca por um instante (guardada antes de escrever na pasta); a seguinte tem outra marca. Falha ao consultar é uma marca também */
+function marcaDaPendencia({ banco, chave, v }) {
+  if (chave === "ops") return "op|" + v.pagina + "|" + (v.qid || v.op?.qid || v.k);
+  if (chave.startsWith("pend:")) return banco + "|" + chave;
+  if (v.db) return [banco, chave, v.baseId, v.baseVersion, v.em].join("|");
+  if (chave === "pending") return [banco, chave, v.aba, v.id || v.from + "|" + (v.ult || "")].join("|");
+  return [banco, chave, v.qid || v.id || JSON.stringify(v)].join("|");
+}
+async function queueMarks(scope, storage = localStorage, read = pendingEntries) {
+  try {
+    const L = [], prefix = "vac.app." + scope + ".";
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const name = key.slice(prefix.length);
+      if (name.startsWith("vac.reserva.")) L.push("op|" + name.slice(12));
+      else if (/\.fila\.reserva$/.test(name)) for (const o of JSON.parse(storage.getItem(key) || "[]")) L.push(name + "|" + (o?.qid || o?.id || JSON.stringify(o)));
+      else if (name.startsWith("vac.aba.")) {
+        const value = JSON.parse(storage.getItem(key) || "{}");
+        if (value.pend &amp;&amp; Date.now() - (+value.t || 0) < 2e4) L.push(name);
+      }
+    }
+    for (const x of await read(scope)) if (x.v &amp;&amp; (x.v.db || x.v.p !== false)) L.push(marcaDaPendencia(x));
+    return [...new Set(L)];
+  } catch {
+    return ["falha"];
+  }
+}
+/* o aviso só entra quando a mesma marca continua FILA_CONFERE_MS depois (folga de 250 ms para o relógio do temporizador); o que já está na tela fica enquanto houver pendência */
+const FILA_CONFERE_MS = 1750;
+function confirmaFila(antes, marcas, agora) {
+  const vistas = new Map(marcas.map((m) => [m, antes.vistas.get(m) ?? agora]));
+  return { vistas, mostra: marcas.length > 0 &amp;&amp; (antes.mostra || [...vistas.values()].some((t) => agora - t >= FILA_CONFERE_MS - 250)) };
 }
 /* FILA-OUTRA-PASTA (25/12/2026) · cada pasta tem o seu espaço neste navegador, e o módulo ligado a uma não enxerga a fila da outra. Conta, por pasta, as alterações
    de uma página que esperam nas outras pastas já conectadas aqui (fila durável e reserva; sem as de aba aberta agora). Só leitura: nome da pasta e quantidade */
@@ -81996,6 +82046,9 @@ export {
   listarProvisorias,
   marcarConferido,
   queueDetail,
+  queueMarks,
+  confirmaFila,
+  FILA_CONFERE_MS,
   queuePending,
   rememberFolder,
   scopeFor
