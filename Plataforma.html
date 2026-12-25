@@ -46727,9 +46727,11 @@ function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
  if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
- if(op.det===VINC_NADA)delete op.det;
+ if(op.det===VINC_NADA||op.det===VINC_JA)delete op.det;
  if(cod&amp;&amp;op.seLivre){const p=D.pontos.find(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)),m=p&amp;&amp;op.viaSobre&amp;&amp;op._seq?colocouMeu(D,cod,String(p.id)):null,vence=m&amp;&amp;seqAntes(colocPar(m),colocPar(op));
   if(m)colocEst(D).ev.push({velho:vence?String(p.id):alvo,o:vence?m:op});if(p&amp;&amp;!vence){op.det=VINC_NADA;return}}   /* LINHA-COLOCAR-VOLTA: só tira o equipamento de onde uma alteração mais velha deste navegador o pôs */
+ /* LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO (25/12/2026): já estava só nesse ponto, ou já não estava no ponto a desvincular: nada muda, e a alteração não passa a ser quem o pôs lá */
+ if(cod){const em=D.pontos.filter(p=>tem(p,cod));if(alvo!==null?em.length===1&amp;&amp;String(em[0].id)===alvo:!em.some(p=>op.de==null||p.id===String(op.de))){op.det=alvo===null?VINC_NADA:VINC_JA;return}}
  if(cod&amp;&amp;op._seq)colocEst(D).pos.set(cod,{ponto:alvo,o:op});
  if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
  if(alvo===null)return;
@@ -46743,12 +46745,13 @@ function vinculoAplicar(D,op){
    equipamento, com aviso (colocouAvisa). Sem a prova (outra estação por último, auditoria sem a linha, dúvida), o Colocar é recusado com aviso: nunca tira o que outra estação fez */
 const COLOCOU=new WeakMap();   /* cópia da base → {pos: equipamento → {ponto, o} posto pela fila aplicada nela; ev: pontos que ficaram sem o equipamento}; só na memória */
 const colocEst=D=>{let x=COLOCOU.get(D);if(!x)COLOCOU.set(D,x={pos:new Map(),ev:[]});return x};
-const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto): vai para a auditoria e não conta como quem o pôs */
+const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto, o desvincular de onde ele já não está): vai para a auditoria e não conta como quem o pôs */
 const colocMinha=id=>(Store._minhas&amp;&amp;Store._minhas.get(String(id)))||Store.queue.find(o=>String(o.id)===String(id))||null;
+const VINC_JA='já estava nesse ponto';   /* idem, do vínculo ao ponto em que o equipamento já estava: o deste navegador não prova que foi ele quem o pôs lá; o de outra estação vale como dela */
 /* o Colocar são duas alterações (o ponto e o vínculo, _seq + 1): com outro Colocar do mesmo instante, compara-se o ponto dos dois, e o par anda junto */
 const colocPar=o=>o.viaSobre&amp;&amp;o.seLivre&amp;&amp;[...Store.queue,...(Store._minhas?Store._minhas.values():[])].find(l=>l.k==='local'&amp;&amp;l._seq&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto))||o;
 /* a última entrada do equipamento na auditoria, sem as que não tiveram efeito */
-function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA)continue;const m=colocMinha(a.id);if(m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
+function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA)continue;const m=colocMinha(a.id);if(m&amp;&amp;a.det===VINC_JA||m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
 function colocouMeu(D,cod,ponto){const x=colocEst(D).pos.get(cod);if(x)return x.ponto===ponto?x.o:null;const a=colocouPor(D,cod,ponto),m=a&amp;&amp;a.id?colocMinha(a.id):null;
  return m&amp;&amp;m.k==='vinculo'&amp;&amp;m._seq&amp;&amp;m._pasta&amp;&amp;m._pasta===Store.origem&amp;&amp;String(m.cod)===cod&amp;&amp;String(m.ponto)===ponto?m:null}
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
@@ -77054,8 +77057,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "ae3fcdb32e4673f1955bf308da140529bfe9095905058a235c7ca4279f8f2fd5",
-      "bytes": 1886628
+      "sha256": "9b82290264e5b90985d2b4eed393e8c1db7c29e0506bfa4241e48143a8faa79d",
+      "bytes": 1887298
     },
     {
       "id": "projetos",
@@ -77075,7 +77078,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3c84d47911a7e9d16edf4798136d84f073aa57079c363f4f9c6d05ef0f9f0c88",
+  "enginesSha256": "881ea7cbbe126bbadfefb57dfe9e5c17d3e0e905a61da9d96edcc5c7fd339c23",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

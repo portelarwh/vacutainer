@@ -431,3 +431,23 @@ test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado 
  {const{P,rel,A,C}=await tresAbas();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','2');await C.salvar();vincula(A,rel,'X01',null,'2');coloca(A,rel,'pt-a','X01');await A.salvar();   /* desvincula e coloca, sem ver o de Bia */
   assert.ok((eqDe(P,'2')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'desvincular e colocar: some calado')}
 });
+
+/* LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO (25/12/2026): o vínculo que não mudou nada (o equipamento já estava lá, ou já não estava) vai para a auditoria como "sem efeito" e não prova de quem é o lugar */
+const detX=P=>P.base().auditoria.filter(a=>a.k==='vinculo'&&a.ref==='X01').map(a=>[a.por,a.det||'']),barrado=/não foi gravado\. Vale Ponto 3, de Bia|Outra estação \(Bia\) já tinha colocado/;
+test('LINHA-COLOCAR-ORDEM: outra estação pôs o equipamento no mesmo ponto depois; a gravação atrasada da outra aba não dá ao Colocar o direito de tirá-lo, nem com a auditoria esvaziada',async()=>{
+ for(const vazia of[false,true]){const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await C.salvar();
+  if(vazia){const b=P.base();b.auditoria=b.auditoria.filter(a=>a.ref!=='X01');P.gravar(b)}
+  await A.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null],'auditoria esvaziada: '+vazia);assert.equal(dosX(B).length,1);assert.match(dosX(B)[0],vazia?/^X01: Colocar no mapa não gravado/:recusado);assert.deepEqual(detX(P).at(-1),['Ana','já estava nesse ponto'])}
+ /* na mesma leva: a aba B recolhe a fila da A */
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await C.salvar();await fecha(A);await B.S.colher();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],barrado)}
+ /* Bia confirma o ponto em que a Ana já o tinha posto: passa a ser também dela */
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','3');await A.salvar();await C.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],barrado)}
+ /* sem ninguém no meio, vale o Colocar, feito por último */
+ {const{P,rel,A,B}=await tresAbas();vincula(A,rel,'X01','3');coloca(B,rel,'pt-b','X01');await A.salvar();await B.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-b')],[[],['X01']])}
+});
+test('LINHA-SEM-EFEITO: desvincular o que já não estava lá fica "sem efeito", e a recusa cita quem pôs o equipamento',async()=>{
+ const{P,rel,A,C}=await tresAbas(),K=estacao('Caio',P,rel,prng(76));await K.abrir();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','5');await C.salvar();
+ vincula(A,rel,'X01',null,'2');await A.salvar();assert.deepEqual(eqDe(P,'5'),['X01']);assert.deepEqual(detX(P),[['Ana',''],['Bia',''],['Ana','sem efeito']]);
+ coloca(K,rel,'pt-k','X01');await K.salvar();assert.match(dosX(K)[0],recusado);
+ vincula(C,rel,'X01',null,'5');await C.salvar();assert.deepEqual([eqDe(P,'5'),detX(P).at(-1)],[[],['Bia','']],'desvincular de verdade não leva a marca');
+});
