@@ -45643,13 +45643,19 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 /* o foco (e o botão Atualizar) relê a base; na planta (Visão e Configuração) só redesenha se o que a tela mostra mudou (base, fontes, cadastro, dia, hora ou turno) */
 function telaRetrato(){const S=Store;return JSON.stringify([S.data.rev,S.data.revId,S.queue.length,S.sumiu,S.baseFound,S.readErr,S.lastErr,Ext.par,Ext.oee,Ext.equip,Ext.inic,Ext.erros,typeof vacCad==='function'?vacCad():null,hoje(),turnoAgora(),Math.floor(Date.now()/36e5)])}
 /* redesenho que não vem de um gesto da pessoa: espera o menu ou a escolha fecharem e mantém abertas as linhas da tabela */
-function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()||cilCalArr){App.tRedesenho=setTimeout(telaRedesenhar,500);return}telaPinta()}
+function telaRedesenhar(){clearTimeout(App.tRedesenho);if($('#cfMenu,#eqEscolha')||desenhando()||cilCalArr||arrastando!=null){App.tRedesenho=setTimeout(telaRedesenhar,500);return}telaPinta()}
 function telaPinta(){
  const abertas=new Set($$('tr[data-pt] details[open]').map(d=>d.closest('tr').dataset.pt)),a=document.activeElement,foco=telaSeletor(a),cursor=a&amp;&amp;a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;const gv=telaGuarda();App.fica=1;try{render()}finally{App.fica=0}gv();for(const tr of $$('tr[data-pt]'))if(abertas.has(tr.dataset.pt))$('details',tr).open=true
  const f=foco&amp;&amp;$(foco);if(f){f.focus({preventScroll:true});if(cursor)f.setSelectionRange(...cursor)}}
 /* ABRE-FOCO-CAMPO (24/12/2026): redesenho que a pessoa não pediu e que não pode esperar (a pasta conectou, a casca repôs a mesma aba, o cadastro mudou em
    outra aba): foco, cursor, digitado e rolagem ficam. Os editores seguem a regra deles (telaGuarda e rascunhos, dentro do telaPinta) */
-function renderGuardando(){vacPagina.guardando(telaPinta)}
+function renderGuardando(){if(arrastando!=null)return telaRedesenhar();vacPagina.guardando(telaPinta)}
+/* ARRASTO-REDESENHO (24/12/2026): com um ponto, posto, foto ou vértice da planta preso ao ponteiro, o redesenho espera soltar: trocar o elemento no meio
+   descartava o movimento sem aviso. Vale até o ponteiro soltar ou ser cancelado (ou passar por aqui sem botão apertado: soltou fora da janela) */
+let arrastando=null;const soltou=()=>setTimeout(()=>{arrastando=null},0);   /* depois de quem grava */
+document.addEventListener('pointerdown',e=>{if(!e.button&amp;&amp;e.target.closest&amp;&amp;e.target.closest('#cv [data-pin],#cv [data-posto],#cv [data-foto],#cv [data-vertice]'))arrastando=e.pointerId},true);
+for(const ev of['pointerup','pointercancel'])document.addEventListener(ev,e=>{if(e.pointerId===arrastando)soltou()},true);
+document.addEventListener('pointermove',e=>{if(e.pointerId===arrastando&amp;&amp;!e.buttons)soltou()},true);
 /* com um contorno em desenho, nada que mude a altura acima da planta entra na tela: espera salvar ou cancelar */
 const desenhando=()=>App.tab==='config'&amp;&amp;!!App.desenho;
 /* como achar de novo, depois do redesenho, o que estava com o foco */
@@ -45939,7 +45945,7 @@ async function lerPlanta(){let r=null;
    if(md)r={src:URL.createObjectURL(new Blob([t],{type:'image/svg+xml'})),w:md[0],h:md[1],origem:'IMAGENS/'+nm,chave:ch};else toast('IMAGENS/'+nm+' não parece um SVG válido: a planta embutida continua.',1);break}}catch(e){}}
  if(!r)for(const nm of PLANTA_NOMES){const u='IMAGENS/'+nm;if(Planta.chave===u)return;const md=await new Promise(ok=>{const im=new Image();im.onload=()=>ok(im.naturalWidth>0?[im.naturalWidth,im.naturalHeight]:null);im.onerror=()=>ok(null);im.src=u});
    if(md){r={src:u,w:md[0],h:md[1],origem:u,chave:u};break}}
- if(!r)return;const velho=Planta.src;Object.assign(Planta,r,{vetor:true});if(velho.startsWith('blob:'))URL.revokeObjectURL(velho);App.zoom=Math.min(App.zoom,zMax());render()}
+ if(!r)return;const velho=Planta.src;Object.assign(Planta,r,{vetor:true});if(velho.startsWith('blob:'))URL.revokeObjectURL(velho);App.zoom=Math.min(App.zoom,zMax());arrastando!=null?telaRedesenhar():render()}
 
 /* Fotos (pedido do responsável, 22/11/2026): o banco é a pasta IMAGENS/Linha (e subpastas), lida sem upload (vacImagens). Arrastar uma foto do
    banco para a planta grava só o caminho e a posição em "fotos" desta base ({k:'foto'}; nada se apaga: tirar do mapa = ativo:false).
@@ -46207,9 +46213,9 @@ function ligarFotos(){if(!fotosAtivo())return;const cv=$('#cv'),ed=fotosEdita();
   const W1=Math.max(680,App.vpW||900),H1=W1*Planta.h/Planta.w;let d=1e9;for(let i=0;i<g.L.length;i++)for(let j=i+1;j<g.L.length;j++){const a=g.L[i],c=g.L[j];d=Math.min(d,Math.max(Math.abs(a.x-c.x)*W1/100,Math.abs(a.y-c.y)*H1/100))}
   focar(g.x,g.y,Math.max(App.zoom*2,2,d>0?60/d*1.15:zMax()))});
  /* pino da foto: arrastar muda de lugar; clicar (ou Enter) abre a foto */
- $$('[data-foto]').forEach(b=>{b.onclick=e=>{if(e.detail===0||!ed)verFoto(b.dataset.foto)};if(!ed)return;b.onkeydown=e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))tirarFoto(b.dataset.foto)}};b.onpointerdown=e=>{if(e.button||e.target.closest('[data-ftx]'))return;e.preventDefault();const x0=e.clientX,y0=e.clientY;let mv=false,xy=null;b.setPointerCapture(e.pointerId);
+ $$('[data-foto]').forEach(b=>{b.onclick=e=>{if(e.detail===0||!ed)verFoto(b.dataset.foto)};if(!ed)return;b.onkeydown=e=>{if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))tirarFoto(b.dataset.foto)}};b.onpointerdown=e=>{if(e.button||e.target.closest('[data-ftx]'))return;e.preventDefault();const x0=e.clientX,y0=e.clientY;let mv=false,xy=null;const foto={...velhaFoto(b.dataset.foto),tudo:1};b.setPointerCapture(e.pointerId);
   b.onpointermove=ev=>{if(!mv&amp;&amp;Math.hypot(ev.clientX-x0,ev.clientY-y0)<5)return;if(!mv){mv=true;b.classList.add('arr');if(cv)cv.classList.add('l3-arrastando')}xy=pctDe(ev);b.style.left=xy[0]+'%';b.style.top=xy[1]+'%'};
-  b.onpointerup=()=>{b.onpointermove=b.onpointerup=null;if(cv)cv.classList.remove('l3-arrastando');if(mv&amp;&amp;xy){if(!fmPode('configurar')){render();return fmSemPerm('configurar')}Store.commit({k:'foto',it:{id:b.dataset.foto,x:xy[0],y:xy[1]}});toast('Foto movida')}else verFoto(b.dataset.foto)}}})}
+  b.onpointerup=()=>{b.onpointermove=b.onpointerup=null;if(cv)cv.classList.remove('l3-arrastando');if(mv&amp;&amp;xy){if(!fmPode('configurar')){render();return fmSemPerm('configurar')}Store.commit({k:'foto',it:{id:b.dataset.foto,x:xy[0],y:xy[1]}},{foto});toast('Foto movida')}else verFoto(b.dataset.foto)}}})}
 /* 1.5.0 · IMG-01: "Escolher do banco" nos Formulários. Lista a pasta IMAGENS inteira (menos Marca) e entrega os arquivos escolhidos ao mesmo
    caminho de "Adicionar fotos": a foto é reduzida e gravada em Formularios/ junto do formulário, então o formulário não muda se a foto do banco
    for trocada ou apagada depois. */
@@ -46388,7 +46394,7 @@ const velhaLocais=D=>(D.auditoria||[]).filter(a=>a&amp;&amp;a.id&amp;&amp;a.k===
    mesmo voltando ao valor de antes. CONFLITO = a base mudou desde o que a pessoa viu nesse campo pela última vez (conflitos()).
    A foto F guarda: id = o registro mostrado; D = a base na última pintura; G[campo] = a base quando a pessoa tocou no campo ou o gravou (vale no
    lugar de D); t = os campos tocados. O contorno leva F.tudo: só vai o que foi desenhado. O applyOp troca o registro inteiro; só os pontos da área mudam no lugar */
-function velhaBase(){const D=Store.data,c=L=>Array.isArray(L)?L.slice():L,C=D.cil||{};return{auditoria:c(D.auditoria),pontos:c(D.pontos),areas:clone(D.areas||[]),postos:c(D.postos),checklists:c(D.checklists),formularios:c(D.formularios),
+function velhaBase(){const D=Store.data,c=L=>Array.isArray(L)?L.slice():L,C=D.cil||{};return{auditoria:c(D.auditoria),pontos:c(D.pontos),areas:clone(D.areas||[]),postos:c(D.postos),checklists:c(D.checklists),formularios:c(D.formularios),fotos:c(D.fotos),
  cil:{itens:c(C.itens),centerline:c(C.centerline),categorias:c(C.categorias)}}}
 /* ant = a foto do mesmo editor antes do redesenho: o que a pessoa tocou continua com a referência de quando tocou */
 const velhaFoto=(id,ant)=>({id,D:velhaBase(),G:ant?Object.fromEntries(Object.entries(ant.G).filter(x=>ant.t[x[0]])):{},t:ant?{...ant.t}:{}});
@@ -49744,9 +49750,9 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  const vp=$('.l3-vp');if(vp)vp.onwheel=e=>{if(!e.ctrlKey)return;e.preventDefault();if(App._roda)return;App._roda=1;requestAnimationFrame(()=>{App._roda=0});const z0=App.zoom,z=+Math.max(1,Math.min(zMax(),z0*(e.deltaY<0?1.25:.8))).toFixed(2);if(z===z0)return;
   const xy=pctDe(e),r=vp.getBoundingClientRect();App.zoom=z;App.centro=[xy[0],xy[1],e.clientX-r.left,e.clientY-r.top];render()};
  /* pinos e postos: clique seleciona; no modo de edição, arrastar grava a posição */
- const arrastar=(el,salvar)=>{el.onpointerdown=e=>{if(!App.edit||e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);let xy=null;el.onpointermove=ev=>{xy=pctDe(ev);el.style.left=xy[0]+'%';el.style.top=xy[1]+'%'};el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;if(!xy)return;if(fmPode('configurar'))salvar(xy);else{render();fmSemPerm('configurar')}}}};
- $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,xy=>{const p=P(b.dataset.pin);Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true});toast(`Ponto ${numeroPonto(p)} movido`)})});
- $$('button[data-posto]').forEach(b=>{b.onclick=()=>{if(App.edit)return;App.posto=b.dataset.posto;render()};arrastar(b,xy=>{Store.commit({k:'posto',it:{id:b.dataset.posto,x:xy[0],y:xy[1]}},{silencio:true});toast(`Posto ${b.dataset.posto} movido`)})});
+ const arrastar=(el,salvar)=>{el.onpointerdown=e=>{if(!App.edit||e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const F={...velhaFoto(el.dataset.pin||el.dataset.posto),tudo:1};let xy=null;const fim=()=>{el.onpointermove=el.onpointerup=el.onpointercancel=null};el.onpointermove=ev=>{xy=pctDe(ev);el.style.left=xy[0]+'%';el.style.top=xy[1]+'%'};el.onpointercancel=()=>{fim();if(xy)render()};el.onpointerup=()=>{fim();if(!xy)return;if(fmPode('configurar'))salvar(xy,F);else{render();fmSemPerm('configurar')}}}};   /* F: a base que a pessoa via ao pegar; se outra estação moveu o mesmo no meio, a faixa avisa (LINHA-R01-VELHA) */
+ $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,(xy,foto)=>{const p=P(b.dataset.pin);if(!p){render();return toast(`Ponto ${numInativo(b.dataset.pin)} desativado: nada foi gravado.`,1)}Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true,foto});toast(`Ponto ${numeroPonto(p)} movido`)})});
+ $$('button[data-posto]').forEach(b=>{b.onclick=()=>{if(App.edit)return;App.posto=b.dataset.posto;render()};arrastar(b,(xy,foto)=>{Store.commit({k:'posto',it:{id:b.dataset.posto,x:xy[0],y:xy[1]}},{silencio:true,foto});toast(`Posto ${b.dataset.posto} movido`)})});
  $$('tr[data-posto]').forEach(r=>r.onclick=()=>{App.posto=r.dataset.posto;render()});
  const mostra=(L,id)=>velhaFoto((L.find(x=>x.id===id)||L[0]||{}).id);App.vistas={fPosto:$('#fPosto')?mostra(postos(),App.posto):null,fArea:$('#fArea')?mostra(areas(),App.areaSel):null,fChk:null};   /* o que cada formulário mostra (velhaFoto); o telaGuarda mantém os campos tocados do que tem rascunho */
  const fp=$('#fPosto');if(fp)fp.onsubmit=e=>{e.preventDefault();const f=new FormData(fp),p=postos().find(x=>x.id===App.vistas.fPosto.id),pes={},ids={};for(const t of turnos()){const v=String(f.get('t_'+t.codigo)||'').trim(),i0=(p.pessoasIds||{})[t.codigo]||'',n0=(p.pessoas||{})[t.codigo]||'';
@@ -76064,8 +76070,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "4178bccaafb25f82bee9295ba8a62dc2749d0a058b0c87331ef42652c0bf7838",
-      "bytes": 1857632
+      "sha256": "deb5e64b16a1a2ced5610cb99dcd4ce34431e3b12494749a93e6468cc6cfb324",
+      "bytes": 1859021
     },
     {
       "id": "projetos",
@@ -76085,7 +76091,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "02fb41c667a3282544595e8d3c649f4719fb2849c3dd1a0fea0cbc71714eafb3",
+  "enginesSha256": "004ac768e8212801c215e3c37dc8a0b7530b2500ba97bfdcb8798c776e836d9d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
