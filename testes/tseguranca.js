@@ -87,7 +87,7 @@ const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m
   for (const resposta of ['cancelar', 'continuar']) {
     const p = await b.newPage(); const msgs = []; p.on('dialog', d => { msgs.push(d.message()); if (/Não consegui salvar/.test(d.message())) return resposta === 'continuar' ? d.accept() : d.dismiss(); d.accept(); });
     await p.goto(PG + encodeURI('Gestão-Gel-Vacutainer.html')); await p.waitForTimeout(1200); await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); enterDemo(); render(); }); await p.waitForTimeout(600);
-    await p.evaluate(() => { window.__rest = 0; S.mode = 'file'; FS.base = {}; ui.demo = false; window.fsBackupCopy = async () => { throw new Error('acesso negado (simulado)'); }; window.restoreData = async () => { window.__rest++; }; openConfig('backup'); });
+    await p.evaluate(() => { window.__rest = 0; S.events = []; /* sem lançamento depois do backup: a pergunta simples (com lançamentos, gel-restaura-saldo) */ S.mode = 'file'; FS.base = {}; ui.demo = false; window.fsBackupCopy = async () => { throw new Error('acesso negado (simulado)'); }; window.restoreData = async () => { window.__rest++; }; openConfig('backup'); });
     await p.waitForTimeout(500);
     await p.setInputFiles('#bkI', { name: 'backup_fifo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ lps: [], imports: [] })) }); await p.waitForTimeout(500);
     const n = await p.evaluate(() => window.__rest);
