@@ -23,7 +23,7 @@
 //   T23 marca do calendário com nome claro · T24 abono novo sem linhas "vazio" · T25 o recusado no meio do lote é desfeito (sem isso, vermelho)
 // 5ª devolução: T20 igual é escolha sem pré-marcar · T26 iguais da própria guardada entram · T27 um para um · T28 igual do ponto de partida não
 //   engole o de A · T29 total contra catálogo é escolha · T30 máquina pelo código · T31 dia das duas que B excluiu: aviso · T32 recusa no conjunto
-//   · T33 parada nova que entrou e B alterou: "já entrou"
+//   · T33 parada nova que entrou e B alterou: "já entrou", com o motivo na lista · T34 parada igual com horário: sem "é outro"
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), { TIT, prepara } = require('./prod-pend-util.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
 (async () => {
@@ -301,9 +301,24 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       await B.f.evaluate(async x => { Actions.setShiftField(x.dia, x.ps, 'note', 'zzT33b'); await __T.grava(); }, fx);
       const r1 = await A.f.evaluate(async () => { await __T.conecta(); const r = await __T.reaplica('zzT33p'); return { r: JSON.stringify(r), guardada: !!(await __T.guardada('zzT33p')) }; });
       await B.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); Actions.saveEvent(x.dia, { id: x.ev, codeId: x.c, start: x.s0, end: x.s0 + 6, note: 'zzT33p alterada' }); await __T.grava(); }, fx);
-      const r = await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); const pl = await __T.plano('zzT33p'), it = (pl || []).find(i => i.k === 'parada|' + x.ev); return { tipo: it && it.tipo, motivo: it && it.motivo }; }, fx);
+      const r = await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); const pl = await __T.plano('zzT33p'), it = (pl || []).find(i => i.k === 'parada|' + x.ev);
+        const w = await __T.abreLista(), li = w && w.querySelector('[data-rp-ja-motivos] [data-rp-item="parada|' + x.ev + '"]'), txt = li ? li.textContent : ''; w && w.querySelectorAll('[data-close]').forEach(b => b.click());
+        return { tipo: it && it.tipo, motivo: it && it.motivo, lista: txt }; }, fx);
       await A.f.evaluate(async () => { const p = await __T.guardada('zzT33p'); if (p) await __T.reaplica('zzT33p', {}, (await Store.planoReaplicar(p)).itens.map(i => i.k)); });
-      caso(r1.guardada && r.tipo === 'ja' && /já entrou; alterada depois por outra estação/.test(r.motivo || ''), 'T33 parada nova que já entrou e a outra estação alterou depois: "já entrou, alterada depois por outra estação" (não volta como escolha)', JSON.stringify([r1, r])); }
+      caso(r1.guardada && r.tipo === 'ja' && /já entrou; alterada depois por outra estação/.test(r.motivo || '') && /já entrou; alterada depois por outra estação/.test(r.lista), 'T33 parada nova que já entrou e a outra estação alterou depois: "já entrou, alterada depois por outra estação" (não volta como escolha)', JSON.stringify([r1, r])); }
+
+    /* T34 · P3 (aprovação, 25/12/2026): parada com o mesmo tipo e horário nas duas: a tela não aceita duas sobrepostas, então não há "é outro";
+       é a mesma parada e a observação diferente é escolha sobre a da base. Igual em tudo: "já na base" com o motivo à vista */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), c = __T.codigo(), ocup = (d.events || []).filter(e => !e.deleted && e.start != null), H = d.shifts.filter(p => !p.deleted && !p.summary).flatMap(p => p.intervals.filter(i => !i.deleted && i.end - i.start >= 60));
+        const L = H.map(i => i.start + 8).filter(x => !ocup.some(e => e.start < x + 12 && (e.end ?? e.start + (e.minutes || 0)) > x - 2)), s1 = L[0], s2 = L.find(x => x > s1 + 20);
+        await __T.local(); const e1 = Actions.saveEvent(d.id, { codeId: c.id, start: s1, end: s1 + 6, note: 'zzT34a' }), e2 = Actions.saveEvent(d.id, { codeId: c.id, start: s2, end: s2 + 6, note: 'zzT34m' }); await __Y.dorme(300); return { dia: d.id, c: c.id, s1, s2, e1: e1.id, e2: e2.id }; });
+      await B.f.evaluate(async x => { Actions.saveEvent(x.dia, { codeId: x.c, start: x.s1, end: x.s1 + 6, note: 'zzT34b' }); Actions.saveEvent(x.dia, { codeId: x.c, start: x.s2, end: x.s2 + 6, note: 'zzT34m' }); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { const w = await __T.abreLista(), box = w && w.querySelector('[data-vac-reap]'), txt = box ? box.textContent : '', mot = box ? (box.querySelector('[data-rp-ja-motivos]') || {}).textContent || '' : ''; w && w.querySelectorAll('[data-close]').forEach(b => b.click());
+        const pl = await __T.plano('zzT34a'), i1 = (pl || []).find(i => i.k === 'parada|' + x.e1), i2 = (pl || []).find(i => i.k === 'parada|' + x.e2);
+        const res = await __T.reaplica('zzT34a', i1 && i1.tipo === 'escolher' ? { [i1.k]: { e: 'meu', assin: i1.assin } } : {}); const evs = (await __T.base()).productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.codeId === x.c && (e.start === x.s1 || e.start === x.s2));
+        return { t1: i1 && i1.tipo + (i1.igual ? '=' : ''), t2: i2 && i2.tipo, outro: /É outro/.test(txt), mot: /mesmo tipo e horário/.test(mot), n1: evs.filter(e => e.start === x.s1).length, nota1: (evs.find(e => e.start === x.s1) || {}).note, n2: evs.filter(e => e.start === x.s2).length, res: JSON.stringify(res), guardada: !!(await __T.guardada('zzT34a')) }; }, fx);
+      caso(r.t1 === 'escolher' && r.t2 === 'ja' && !r.outro && r.mot && r.n1 === 1 && r.nota1 === 'zzT34a' && r.n2 === 1 && !r.guardada, 'T34 parada com o mesmo tipo e horário nas duas: sem "é outro" (a tela recusaria); a observação diferente é escolha e "o meu" fica na parada da base; igual em tudo é "já na base" com o motivo', JSON.stringify(r)); }
 
     /* T32 · P3: troca de horário em que a tela recusa uma (sobrepõe outra parada nova de B): cada uma fica com o próprio motivo, sem
        "duplicada" na que não tem culpa */

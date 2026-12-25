@@ -9,7 +9,7 @@
 //   10 outra pessoa ou pasta: o rascunho não passa · 10b sair e entrar outra pessoa sem a tela se refazer: ela não vê nem salva o de A
 //   4 Salvar comentário grava na base e tira a marca · 5 Descartar volta ao salvo
 //   11 a releitura traz o comentário da outra estação antes da 1ª tecla (tela ainda sem se refazer): Salvar avisa e não grava por cima
-//   12 Salvar sem mudar o comentário (12b: digitar e voltar ao mostrado) não cobre o da outra estação; a tela passa a mostrar o dela
+//   12 Salvar sem mudar o comentário (12b: digitar e voltar ao mostrado; 12c: só um espaço no fim) não cobre o da outra estação; a tela passa a mostrar o dela
 // A observação do dia (Lançamento) já grava ao sair do campo, no dia certo: caso 6 guarda isso. Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -144,19 +144,19 @@ duas(async ({ A, B, erros, arquivo }) => {
 
   // 12 (juiz, 25/12/2026) Salvar sem ter mudado o comentário não cobre o da outra estação: A mostra X, B salva Y, A clica Salvar com a tela
   // ainda mostrando X (12) ou depois de digitar e voltar ao texto mostrado (12b): nada é gravado e a tela passa a mostrar Y
-  for (const [nome, digita] of [['12', false], ['12b', true]]) {
+  for (const [nome, digita] of [['12', false], ['12b', true], ['12c', 'espaço']]) {   /* 12c (aprovação, 25/12/2026): espaço no fim não é mudança */
     await A.bringToFront(); await A.f.evaluate(() => { const d = document.querySelector('#rpNoteDesc'); if (d) d.click(); renderNow(); }); await A.f.waitForTimeout(300);
     const k12 = await A.f.evaluate(() => App.rep.model.key), antes12 = await A.f.evaluate(() => document.querySelector('#rpNote').value), deB = 'Comentário de B no caso ' + nome;
     await A.f.evaluate(() => { window.__rd = render; render = () => { }; });   /* a tela de A fica com o texto de antes enquanto B grava */
     await B.bringToFront(); await B.f.evaluate(() => Store.checkExternal().catch(() => { })); await B.f.evaluate(([k, t]) => { Actions.saveReportNote(k, t); }, [k12, deB]); await gravaConfere(B, deB);
     await A.bringToFront(); await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
-    if (digita) { await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' x'); await A.keyboard.press('Backspace'); await A.keyboard.press('Backspace'); await fora(); }
+    if (digita) { await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.keyboard.type(' x'); await A.keyboard.press('Backspace'); if (digita !== 'espaço') await A.keyboard.press('Backspace'); await fora(); }
     const mostrou = await A.f.evaluate(() => document.querySelector('#rpNote').value);
     await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(1500);
     await A.f.evaluate(() => { render = window.__rd; delete window.__rd; renderNow(); }); await A.f.waitForTimeout(400); await grava(A);
     const t12 = await tela(), base12 = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted && n.key === k12).map(n => n.text);
-    caso(mostrou === antes12 && antes12 !== deB && JSON.stringify(base12) === JSON.stringify([deB]) && t12.nota === deB && !t12.marca && !/Comentário salvo\./.test(t12.avisos),
-      nome + (digita ? ' digitar e voltar ao texto mostrado' : ' Salvar sem ter digitado') + ': não cobre o comentário que a outra estação salvou; a tela passa a mostrar o dela (' + JSON.stringify({ antes12, mostrou, base12, nota: t12.nota, marca: t12.marca, aviso: (t12.avisos || '').slice(0, 160) }) + ')');
+    caso((digita === 'espaço' ? mostrou === antes12 + ' ' : mostrou === antes12) && antes12 !== deB && JSON.stringify(base12) === JSON.stringify([deB]) && t12.nota === deB && !t12.marca && !/Comentário salvo\./.test(t12.avisos),
+      nome + (digita === 'espaço' ? ' só um espaço no fim' : digita ? ' digitar e voltar ao texto mostrado' : ' Salvar sem ter digitado') + ': não cobre o comentário que a outra estação salvou; a tela passa a mostrar o dela (' + JSON.stringify({ antes12, mostrou, base12, nota: t12.nota, marca: t12.marca, aviso: (t12.avisos || '').slice(0, 160) }) + ')');
   }
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');

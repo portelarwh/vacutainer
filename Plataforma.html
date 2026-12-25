@@ -14328,7 +14328,7 @@ const Store = (() => {
          mantidos e os descartados: escolher um não muda o par dos outros */
       const casa = (e, P2) => !!e.abono === !!P2.abono &amp;&amp; (e.nivel === 'dia') === (P2.nivel === 'dia') &amp;&amp; e.codeId === P2.codeId &amp;&amp; (P2.start != null ? e.start === P2.start : e.start == null &amp;&amp; e.minutes === P2.minutes &amp;&amp; (e.productionShiftId || e.intervalId || '') === (P2.productionShiftId || P2.intervalId || '')), parIgual = new Map();
       for (const it of itens) { if (!it.dia || it.dia.id !== diaId || (it.entity !== 'parada' &amp;&amp; it.entity !== 'abono') || og[it.k] !== null) continue; const P1 = acharReg(p.db, it); if (!P1) continue;
-        const P2 = refsBase(P1, M), dup = (dB.events || []).find(e => !e.deleted &amp;&amp; !ini.has(e.id) &amp;&amp; !daGuarda.has(e.id) &amp;&amp; !usados.has(e.id) &amp;&amp; !entrou.has((e.abono ? 'abono' : 'parada') + '|' + e.id) &amp;&amp; casa(e, P2));
+        const P2 = refsBase(P1, M), dup = (dB.events || []).find(e => !e.deleted &amp;&amp; !ini.has(e.id) &amp;&amp; !daGuarda.has(e.id) &amp;&amp; !usados.has(e.id) &amp;&amp; casa(e, P2));   /* a da base que já recebeu a sua observação (mesmo horário) continua o par */
         if (dup) { usados.add(dup.id); parIgual.set(it.k, dup); } }
       L.sort((a, b) => ordem[a.entity] - ordem[b.entity]);
       for (const it of L) {
@@ -14350,8 +14350,12 @@ const Store = (() => {
         let o = og[it.k], novo = false;
         /* P2-4: na base já há um igual em tipo e horário (as duas lançaram o mesmo): é ele; o que difere (motivo, equipamento) é escolha */
         let igualA = null;
-        if (ev &amp;&amp; !B) { const dup = parIgual.get(it.k); if (dup &amp;&amp; !dup.deleted) igualA = dup; novo = true; }   /* igual: escolha "é o mesmo" (nada entra) ou "é outro" (entra como novo) */
-        if (o === null &amp;&amp; !novo) o = og['@' + it.k];
+        let mesmaHora = false;
+        if (ev &amp;&amp; !B) { const dup = parIgual.get(it.k); if (dup &amp;&amp; !dup.deleted) igualA = dup; novo = true;
+          /* juiz (25/12/2026): com horário, a tela não aceita outra parada sobreposta: "é outro" nunca entraria. É a mesma parada; o que difere
+             (observação, equipamento) é escolha sobre a da base */
+          if (igualA &amp;&amp; P.start != null) { B = igualA; igualA = null; novo = false; mesmaHora = true; o = undefined; } }   /* igual: escolha "é o mesmo" (nada entra) ou "é outro" (entra como novo) */
+        if (o === null &amp;&amp; !novo &amp;&amp; !mesmaHora) o = og['@' + it.k];
         let cP = campos(it.entity, refsBase(P, M)), cB = novo ? null : campos(it.entity, B), cO = o === undefined ? undefined : campos(it.entity, refsBase(o, M));
         if (it.entity === 'turno') { const n = normCat(cO, cB, cP); cO = cO === undefined ? undefined : n[0]; cB = n[1]; cP = n[2]; }
         it.tid = novo ? P.id : B.id;
@@ -14362,7 +14366,7 @@ const Store = (() => {
         /* P2-2: o que você mudou já entrou uma vez (linha "reaplicação" desta cópia na base); se a base não tem mais o seu valor, a outra estação
            mudou depois: não entra sozinho de novo, é escolha. O que só a outra estação mudou continua fora da lista */
         /* parada criada nesta cópia que já entrou e a outra estação alterou depois: já está na base (a alteração dela vale) */
-        if (jaFoi &amp;&amp; ev &amp;&amp; !novo &amp;&amp; og[it.k] === null &amp;&amp; gruposDe(it.entity, cB, cP).some(g => pega(cB, g) !== pega(cP, g))) { Object.assign(it, { tipo: 'ja', motivo: 'já entrou; alterada depois por outra estação' }); continue; }
+        if (jaFoi &amp;&amp; ev &amp;&amp; !novo &amp;&amp; og[it.k] === null &amp;&amp; gruposDe(it.entity, cB, cP).some(g => pega(cB, g) !== pega(cP, g))) { Object.assign(it, { tipo: 'ja', avisa: true, motivo: 'já entrou; alterada depois por outra estação', onde: it.onde || onde(p.db, it.entity, it.entityId) }); continue; }
         if (jaFoi &amp;&amp; !novo &amp;&amp; j.meu.length) j = { meu: [], conf: j.conf.concat(j.meu) };
         /* P2 (juiz, 25/12/2026): refugo do turno pelo total de um lado e por catálogo do outro, mudados pelas duas: somar daria um valor que
            ninguém digitou; é escolha (por catálogo dos dois lados, catálogos diferentes somam, como na tela) */
@@ -14373,13 +14377,14 @@ const Store = (() => {
         if (igualA) j = { meu: [], conf: j.meu };
         const lin = (gs, conflito) => gs.flatMap(g => g.filter(k => novo ? !vazio(cP[k]) : !igual(cB &amp;&amp; cB[k], cP[k])).map(k => ({ campo: rotCampo(db, k), base: novo ? (cI ? valor(db, k, cI[k]) : 'não existe') : valor(db, k, cB &amp;&amp; cB[k]), meu: valor(db, k, cP[k]), conflito })));
         Object.assign(it, { cria: novo, igual: !!igualA, entram: lin(j.meu, false), campos: lin(j.conf, true), assin: igualA ? estavel(['igual', igualA.id]) : estavel(j.conf.map(g => pega(cB, g))), onde: it.onde || onde(p.db, it.entity, it.entityId) });
+        if (mesmaHora) it.campos.unshift({ campo: 'a outra estação lançou esta parada no mesmo horário (a tela não aceita duas sobrepostas): escolha o que fica nela', base: '', meu: '', conflito: true, aviso: true });
         if (igualA) it.campos.unshift({ campo: 'a outra estação lançou um igual (mesmo tipo e horário): é o mesmo lançamento ou é outro?', base: '', meu: '', conflito: true, aviso: true });
         if (it.entity === 'dia' &amp;&amp; alvo.aviso) it.entram.push({ campo: alvo.aviso, base: '', meu: '', aviso: true });
         /* P3: parada do dia só conta no dia lançado pelo total do dia; abono do turno não conta nele (como no cálculo) */
         if (ev) { const md = dB.modoLanc === 'dia';
           if (!md &amp;&amp; P.nivel === 'dia') it.entram.push({ campo: 'a parada do dia só conta no dia lançado pelo total do dia; este dia está hora a hora: ela fica registrada e não entra no cálculo', base: '', meu: '', aviso: true });
           if (md &amp;&amp; P.abono &amp;&amp; !P.dayLevel &amp;&amp; P.nivel !== 'dia') it.entram.push({ campo: 'este dia é lançado pelo total do dia: o abono do turno fica registrado e não entra no cálculo', base: '', meu: '', aviso: true }); }
-        if (!j.meu.length &amp;&amp; !j.conf.length) { Object.assign(it, { tipo: 'ja', motivo: 'a base já tem o que você mudou' }); continue; }
+        if (!j.meu.length &amp;&amp; !j.conf.length) { Object.assign(it, mesmaHora ? { tipo: 'ja', avisa: true, motivo: 'a outra estação já lançou esta parada (mesmo tipo e horário)', onde: it.onde || onde(p.db, it.entity, it.entityId) } : { tipo: 'ja', motivo: 'a base já tem o que você mudou' }); continue; }
         it.tipo = j.conf.length ? 'escolher' : 'auto';
         const x = escolhas[it.k], e = it.tipo === 'escolher' &amp;&amp; x &amp;&amp; (typeof x === 'string' ? x : x.assin == null || x.assin === it.assin ? x.e : '');
         if (it.tipo === 'escolher' &amp;&amp; x &amp;&amp; !e) it.mudou = true;
@@ -18784,7 +18789,7 @@ async function reaplicarModal(p) {
     ${auto.length ? `<h4>Entram sozinhas (${auto.length})</h4>${auto.map(i => `<div class="card" data-rp-auto="${esc(i.k)}"><p><b>${esc(i.onde)}</b>${i.cria ? ' · novo' : ''}</p>${tabela(i.entram)}</div>`).join('')}` : ''}
     ${mud.length ? `<h4>Mudaram nas duas: escolha (${mud.length})</h4><p class="small muted">Você e outra estação mudaram estes campos.</p>${mud.map(i => `<div class="card" data-rp-esc="${esc(i.k)}"><p><b>${esc(i.onde)}</b></p>${tabela(i.campos)}${i.entram.length ? `<p class="small">Também entram (só você mudou):</p>${tabela(i.entram)}` : ''}<label><input type="radio" name="rp_${esc(i.k)}" value="base"> ${i.igual ? 'É o mesmo lançamento' : 'Manter o da base'}</label> <label><input type="radio" name="rp_${esc(i.k)}" value="meu"> ${i.igual ? 'É outro, lançar também' : 'Usar o meu'}</label></div>`).join('')}` : ''}
     ${fora.length ? `<h4>Não podem entrar sozinhas (${fora.length})</h4><p class="small muted">Faça na tela, com a pasta. Enquanto não descartar, continuam guardadas neste navegador.</p><ul data-rp-fora>${fora.map(i => `<li data-rp-item="${esc(i.k)}"><b>${esc(i.onde || 'Registro')}</b>: ${esc(i.motivo)}.${i.parte &amp;&amp; (i.entram || []).length ? ` <span class="small muted">(${esc(i.entram.map(l => l.campo).join(', '))}; o resto deste registro entra)</span>` : ''}${abrir(i)}<br><label class="small"><input type="radio" name="rpf_${esc(i.k)}" value="fica" checked> Continua guardada</label> <label class="small"><input type="radio" name="rpf_${esc(i.k)}" value="desc"> Descartar (já fiz na tela ou não quero)</label></li>`).join('')}</ul>` : ''}
-    ${ja.length ? `<p class="small muted" data-rp-ja>Já na base: ${ja.length}.</p>` : ''}</div>`;
+    ${ja.length ? `<p class="small muted" data-rp-ja>Já na base: ${ja.length}.</p>${ja.some(i => i.avisa) ? `<ul class="small muted" data-rp-ja-motivos>${ja.filter(i => i.avisa).map(i => `<li data-rp-item="${esc(i.k)}"><b>${esc(i.onde || '')}</b>: ${esc(i.motivo)}</li>`).join('')}</ul>` : ''}` : ''}</div>`;   /* juiz: o "já na base" que a outra estação mudou mostra o motivo */
   modal('Reaplicar na base da pasta', html, `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rpOk">Confirmar e gravar</button>`, (el, close) => {
     const ok = el.querySelector('#rpOk'), escolhas = () => { const o = {}; for (const i of mud) { const r = el.querySelector(`input[name="rp_${CSS.escape(i.k)}"]:checked`); if (r) o[i.k] = { e: r.value, assin: i.assin }; } return o; };
     const descartes = () => fora.filter(i => { const r = el.querySelector(`input[name="rpf_${CSS.escape(i.k)}"]:checked`); return r &amp;&amp; r.value === 'desc'; }).map(i => i.k);
@@ -22958,7 +22963,7 @@ App.views.reports = {
        outra estação acabou de salvar, e Salvar gravava por cima dele sem aviso */
     const mostrado = salvo();
     note.oninput = () => { if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
-      if (note.value === mostrado) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
+      if (note.value.trimEnd() === mostrado.trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
     /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
@@ -22968,7 +22973,7 @@ App.views.reports = {
       /* juiz (25/12/2026): sem rascunho, o ponto de partida é o texto mostrado. Sem mudança da pessoa (nada digitado, ou digitou e voltou ao
          mostrado) nada é gravado: a tela passa a mostrar o salvo agora, que pode ser o da outra estação */
       const agora = salvo(), ini = RS.ini[chave] ?? mostrado;
-      if (meu === mostrado) { delete RS.nota[chave]; delete RS.ini[chave]; re();
+      if (meu.trimEnd() === mostrado.trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; re();   /* juiz: só espaço no fim não é mudança */
         toast(agora !== mostrado ? 'Outra estação salvou outro comentário neste relatório; a tela mostra o dela. Nada foi salvo: você não tinha mudado o comentário.' : 'O comentário não mudou: nada a salvar.'); return; }
       if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
@@ -76605,8 +76610,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "2e37ed8dd94b65b2b58e992c3adc182706fe68c30e9a18b3a03608ac80b62dae",
-      "bytes": 2994376
+      "sha256": "4fd95ea1c9c9a5f3e6394502e503ebe01aa6795f46ddd062900e6057ba7128a7",
+      "bytes": 2995621
     },
     {
       "id": "perdas",
@@ -76668,7 +76673,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "def562ba8de59a817984ccd14451ded8f20dbc7b76ca2f9387237abf3811e155",
+  "enginesSha256": "530f9b650117e73462cfe731af62c4180fb860d21975cb6df6f9312d4a94d977",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
