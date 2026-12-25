@@ -1,4 +1,4 @@
-// FILA-RECOLHE-ABERTA e FILA-OUTRA-PASTA (25/12/2026) · Waste, Gel, Paradas, Equipamentos e Iniciativas, três abas do mesmo computador. A alteração por gravar da aba que
+// FILA-RECOLHE-ABERTA e FILA-OUTRA-PASTA (25/12/2026) · Waste, Gel, Paradas, Equipamentos, Iniciativas e Linha 360°, três abas do mesmo computador. A alteração por gravar da aba que
 // fechou passa para uma das que continuam abertas, uma vez só, sem F5; a de outra pasta não é gravada na atual e aparece com aviso e nome da pasta. Dados fictícios.
 const assert = require('assert/strict'), abas = require('./fila-abas-aux.cjs'), falhas = [], so = process.argv[2];
 (async () => {

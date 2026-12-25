@@ -5,11 +5,11 @@ const assert = require('assert/strict'), abas = require('./fila-abas-aux.cjs'), 
 const sorteio = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 (async () => {
   for (const mod of abas.MOD) { if (so && so !== 'todos' && so !== mod[0]) continue;
-    for (let rod = 0; rod < +rodadas; rod++) for (const n of [2, 3]) { const sem = +semente + rod * 10 + n, r = sorteio(sem), um = L => L[Math.floor(r() * L.length)], feitas = [], recusadas = [], passo = [], nome = mod[0] + ' com ' + n + ' abas, semente ' + sem;
+    for (let rod = 0; rod < +rodadas; rod++) for (const n of [2, 3]) { const sem = +semente + rod * 10 + n, r = sorteio(sem), um = L => L[Math.floor(r() * L.length)], feitas = [], mesmo = [], recusadas = [], passo = [], nome = mod[0] + ' com ' + n + ' abas, semente ' + sem;
       await abas(mod, n, async (T, X) => { const { P1, P2 } = T; let k = 0;
         const age = async (x, a) => { const i = X.indexOf(x) + 1;
           if (!x.aberta) { passo.push(i + ' abre'); return T.abre(x); }
-          if (a < .5) { const t = 's' + sem + '-' + ++k; for (let q = 0; q < (a < .15 ? 2 : 1); q++) { const id = t + (q ? 'b' : ''); try { const [real, origem] = await T.faz(x, id); feitas.push([real, origem]); passo.push(i + ' altera ' + id + ' em ' + origem); } catch (e) { recusadas.push(id); passo.push(i + ' recusada ' + id); } } return; }
+          if (a < .5) { const t = 's' + sem + '-' + ++k; for (let q = 0; q < (a < .15 ? 2 : 1); q++) { const id = t + (q ? 'b' : ''); try { const [real, origem] = await T.faz(x, id); feitas.push([real, origem]); if (mod[8]) mesmo.push(await x.f.evaluate(mod[8].faz, id)); passo.push(i + ' altera ' + id + ' em ' + origem); } catch (e) { recusadas.push(id); passo.push(i + ' recusada ' + id); } } return; }
           if (a < .68) { const v = r() < .6; passo.push(i + (v ? ' pasta fora' : ' pasta volta')); return T.fora(x, v); }
           if (a < .8) { passo.push(i + ' fecha'); return T.fecha(x); }
           if (a < .9) { passo.push(i + ' F5'); return T.f5(x); }
@@ -22,6 +22,8 @@ const sorteio = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s
         const b1 = await T.ler(P1), b2 = await T.ler(P2), erro = [];
         for (const [id, o] of feitas) { const v = [T.vezes(b1, id), T.vezes(b2, id)], q = o.includes(P2) ? [0, 1] : [1, 0]; if (v.join() !== q.join()) erro.push(id + ' feita em ' + o + ': na pasta 1 ' + v[0] + ', na pasta 2 ' + v[1]); }
         for (const id of recusadas) for (const b of [b1, b2]) if (T.vezes(b, 'com-' + id) || T.vezes(b, 'ev-' + id)) erro.push('recusada gravada: ' + id);
+        /* o mesmo campo em todas as abas: em cada pasta fica a última alteração feita nela */
+        for (const [b, seg] of [[b1, false], [b2, true]]) { const L = mesmo.filter(m => m[1].includes(P2) === seg).sort((x, y) => x[0] - y[0]); if (L.length && mod[8].le(b) !== L.at(-1)[2]) erro.push('na pasta ' + (seg ? 2 : 1) + ' ficou ' + mod[8].le(b) + ', e a última foi ' + L.at(-1)[2]); }
         assert.deepEqual(erro, [], erro.join('; ')); assert.equal(await T.faixa(u), ''); assert.deepEqual(X.flatMap(x => x.erros), []);
         console.log('ok ' + nome + ': ' + feitas.length + ' alterações, ' + recusadas.length + ' recusada(s), ' + passo.length + ' ações');
       }).catch(e => { falhas.push(nome); console.error('FALHA ' + nome + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 700) + '\n  ' + passo.join(' | ')); });
