@@ -14,6 +14,7 @@ Limites de cada item em PENDENCIAS.
 - **Aba pedida pelo endereço (CASCA-ROTA-MESMA):** link, Voltar ou pedidos seguidos levam o módulo à aba do endereço, também quando ele tinha saído dela por dentro. Se já está nela, nada é redesenhado: a edição da planta e o contorno continuam. Teste `casca-rota-mesma`.
 - **Espaço num botão (TECLA-REDESENHO):** em Equipamentos, a tela não se redesenha enquanto o Espaço está apertado num botão. O clique vale ao soltar e a tela se atualiza em seguida (limite de 10 s, o mesmo do mouse). Teste `equip-foco-releitura`.
 - **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Teste `foco-virada`.
+- **Campo sem identificação (FOCO-SEM-ID):** quando a pasta reconecta, o cursor volta também aos campos sem `id`, como a data dd/mm/aaaa, em Produção, Paradas, Equipamentos, Linha 360° e Iniciativas. O campo é achado pelo rótulo e pela ordem; se a quantidade de campos iguais mudou, o cursor não vai para outro. Teste `foco-sem-id`.
 
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 

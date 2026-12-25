@@ -4128,11 +4128,21 @@ window.vacPagina = (() => {
      outro lugar no meio. Usado por Paradas e Iniciativas; o Equipamentos tem o dele (renderGuardando, EQUIP-MAPA-FOCO). */
   let voltaIr = null;   /* o digitado que irJa já guardou: quem redesenha primeiro devolve, uma vez só */
   function focoNoQuadro() { if (document.hasFocus()) return true; try { return !!window.frameElement &amp;&amp; parent.document.activeElement === window.frameElement; } catch (e) { return false; } }
+  /* FOCO-SEM-ID (25/12/2026) · como achar o mesmo elemento depois do redesenho: pelo id, pelos data-* da página ou, sem eles, pelo rótulo (nome, etiqueta, texto do botão e
+     1ª célula da linha) e pela ordem entre os iguais, só se a quantidade de iguais não mudou. Usado aqui, no Equipamentos (guardaFoco) e na Produção (desenhaAgora) */
+  function achaFoco(a, r) {
+    const dados = [...a.attributes].filter(x => /^data-(?!vdf|dfx|mexeu|vac-)/.test(x.name)).map(x => '[' + x.name + '="' + CSS.escape(x.value) + '"]').join(''), sel = a.id ? '#' + CSS.escape(a.id) : dados &amp;&amp; a.tagName.toLowerCase() + dados;
+    if (sel) { const i = [...r.querySelectorAll(sel)].indexOf(a); return () => { const l = r.querySelectorAll(sel); return l[i] || l[0] || null; }; }
+    const cx = a.closest('.vdf,.dfield'), nat = cx &amp;&amp; cx.querySelector('input.vdf-s[id],input.dsrc[id]'), datas = () => { if (typeof vacDatas !== 'undefined') vacDatas.aplicar(r); };   /* a data visível (dd/mm/aaaa) só é posta na tela logo depois do redesenho */
+    if (nat &amp;&amp; nat !== a) { const t = a.tagName, id = '#' + CSS.escape(nat.id); return () => { datas(); return r.querySelector(id)?.closest('.vdf,.dfield')?.querySelector(t) || null; }; }
+    const rotulo = e => { const l = e.labels &amp;&amp; e.labels[0], c = e.closest('tr')?.cells[0]; return [l ? [...l.childNodes].filter(n => !n.contains(e)).map(n => n.textContent.trim()).join(' ') : '', /^(BUTTON|A|SUMMARY)$/.test(e.tagName) ? e.textContent.trim() : '', c &amp;&amp; !c.contains(e) ? c.textContent.trim() : '']; };
+    const chave = e => JSON.stringify([e.type, e.getAttribute('name'), e.getAttribute('aria-label'), e.getAttribute('placeholder'), ...rotulo(e)]), k = chave(a), iguais = () => [...r.querySelectorAll(a.tagName)].filter(e => !e.id &amp;&amp; chave(e) === k), L = iguais(), i = L.indexOf(a);
+    return () => { datas(); const l = iguais(); return i >= 0 &amp;&amp; l.length === L.length ? l[i] : null; };
+  }
   function guardaFoco() {
     const a = document.activeElement, r = a &amp;&amp; a.closest('#main,#nav'); if (!r || !focoNoQuadro()) return () => { };
-    const dados = [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => '[' + x.name + '="' + CSS.escape(x.value) + '"]').join(''), sel = a.id ? '#' + CSS.escape(a.id) : dados &amp;&amp; a.tagName.toLowerCase() + dados; if (!sel) return () => { };
-    const i = [...r.querySelectorAll(sel)].indexOf(a); let cur = null; try { if (typeof a.selectionStart === 'number') cur = [a.selectionStart, a.selectionEnd, a.selectionDirection]; } catch (e) { }
-    return () => { const l = r.querySelectorAll(sel), n = l[i] || l[0], b = document.activeElement; if (!n || n === a || (b &amp;&amp; b !== document.body &amp;&amp; b !== n) || !focoNoQuadro()) return;
+    const acha = achaFoco(a, r); let cur = null; try { if (typeof a.selectionStart === 'number') cur = [a.selectionStart, a.selectionEnd, a.selectionDirection]; } catch (e) { }
+    return () => { const n = acha(), b = document.activeElement; if (!n || n === a || (b &amp;&amp; b !== document.body &amp;&amp; b !== n) || !focoNoQuadro()) return;
       if (b !== n) n.focus({ preventScroll: true }); if (cur) try { n.setSelectionRange(...cur); } catch (e) { } };
   }
   function guardando(desenha) {
@@ -4380,7 +4390,7 @@ window.vacPagina = (() => {
   const semVinculo = () => { try { const S = id() === 'portal' ? Cad._v : Store; return !!S._semVinculo &amp;&amp; !!(S.queue || []).length; } catch (e) { return false; } };
   /* P2 do juiz (#401): formulário aberto e não salvo, para o aviso do Trocar pasta não omiti-lo */
   const formularioAberto = rascunhoAberto;
-  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, comandos,
+  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, achaFoco, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial, filaRecria, validarDocumentoRecriado,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -18319,7 +18329,7 @@ function desenhaAgora() {
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null;
-  const semFk = !fk &amp;&amp; ae &amp;&amp; ae !== document.body &amp;&amp; $('#main') &amp;&amp; $('#main').contains(ae) ? idCampo(ae) : null;   /* PROD-REDESENHO-OUTROS: campo sem data-fk (minutos, segurança e qualidade, ordem, lote) não perde o foco */ const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae &amp;&amp; ae.selectionStart != null ? selDe(ae) : null);
+  const semFk = !fk &amp;&amp; ae &amp;&amp; ae !== document.body &amp;&amp; $('#main') &amp;&amp; $('#main').contains(ae) ? idCampo(ae) || { acha: vacPagina.achaFoco(ae, $('#main')) } : null;   /* PROD-REDESENHO-OUTROS: campo sem data-fk (minutos, segurança e qualidade, ordem, lote) não perde o foco */ const sel = selAntes || (ae &amp;&amp; 'selectionStart' in ae &amp;&amp; ae.selectionStart != null ? selDe(ae) : null);
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
@@ -18337,7 +18347,7 @@ function desenhaAgora() {
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
   const want = App.nextFocus || fk || (semFk &amp;&amp; chaveRasc === chaveTela ? '\u0000' : null); App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
-  if (want) { const el = want === '\u0000' ? main.querySelectorAll(semFk.sel)[semFk.k] : document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; (want === fk || want === '\u0000') &amp;&amp; el.selectionStart != null) {
+  if (want) { const el = want === '\u0000' ? semFk.acha ? semFk.acha() : main.querySelectorAll(semFk.sel)[semFk.k] : document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; (want === fk || want === '\u0000') &amp;&amp; el.selectionStart != null) {
       /* P0 (juiz, 22/12/2026) · campo de NÚMERO (hora, total, scrap): valor marcado inteiro (Tab), campo vazio com o foco ou valor trocado
          por baixo do cursor (outra estação) volta marcado inteiro, e o que se digita o substitui. Antes a seleção voltava pelos índices antigos
          (só o "1" de "180") e digitar 2 dava "280", 2 no campo vazio que a outra estação preencheu dava "218" e os dígitos se misturavam.
@@ -43304,9 +43314,8 @@ const apChave=()=>JSON.stringify([App.osSel,vacPessoa.eu().id||'',user()||'']);
    soBotao: no render() comum, campo fica de fora (quem redesenha a partir do campo cuida dele; campo com foco segura a virada do dia, ver ocupado) */
 const focoNoQuadro=()=>{if(document.hasFocus())return true;try{return!!frameElement&amp;&amp;parent.document.activeElement===frameElement}catch(e){return false}};
 function guardaFoco(soBotao){const a=document.activeElement,r=a&amp;&amp;a.closest('#main,#nav');if(!r||!focoNoQuadro()||(soBotao&amp;&amp;a.matches('input:not([type=checkbox],[type=radio],[type=button]),select,textarea')))return()=>{};
- const de=a.id?'#'+CSS.escape(a.id):(()=>{const d=[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>'['+x.name+'="'+CSS.escape(x.value)+'"]').join('');return d?a.tagName.toLowerCase()+d:''})();if(!de)return()=>{};
- const i=[...r.querySelectorAll(de)].indexOf(a);let cur=null;try{if(typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
- return()=>{const L=r.querySelectorAll(de),n=L[i]||L[0],b=document.activeElement;if(!n||(b&amp;&amp;b!==document.body&amp;&amp;b!==n)||!focoNoQuadro())return;
+ const acha=vacPagina.achaFoco(a,r);let cur=null;try{if(typeof a.selectionStart==='number')cur=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}
+ return()=>{const n=acha(),b=document.activeElement;if(!n||(b&amp;&amp;b!==document.body&amp;&amp;b!==n)||!focoNoQuadro())return;
   if(b!==n)n.focus({preventScroll:true});if(cur&amp;&amp;n!==a)try{n.setSelectionRange(...cur)}catch(e){}}}
 function renderGuardando(){const m=$('#main'),voltaFoco=guardaFoco(),sel=e=>e.id?'#'+CSS.escape(e.id):e.tagName.toLowerCase()+[...e.classList].map(c=>'.'+CSS.escape(c)).join('');
  const rol=[];for(const e of m.querySelectorAll('*'))if(e.scrollTop||e.scrollLeft){const s=sel(e);rol.push([s,[...m.querySelectorAll(s)].indexOf(e),e.scrollTop,e.scrollLeft])}
@@ -76334,70 +76343,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "7874381809e3fa406ffe8c08a689866441537283640ba9b124e3be3158d71ed7",
-      "bytes": 2952087
+      "sha256": "a11f7f23e2308ab7346b854419c137a15b01fcbe943edfbe1629929396ddbbe5",
+      "bytes": 2953797
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "8f5a09a5dda04b8d287eabab3edeb73506180cc72a65b9a2f1d96c83486222b2",
-      "bytes": 1328313
+      "sha256": "812d04066d38027eb01d7aa5cd4b4f1f870b81e2978451784b8642a10f19bb56",
+      "bytes": 1329947
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "353d56d73d7ed51244e52da506cbf6c033018c4176b5fda3e7d503823522f81d",
-      "bytes": 1916617
+      "sha256": "39ec3162d9bf7ee012d598e320eb47a36bf0b0e216c47eeefe464aaf2f7ef8dd",
+      "bytes": 1918251
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.0",
-      "sha256": "20015fe69a1eb8ce86668d6e553f486f90ee67a41d8ea2ea5ed0550944d97d8d",
-      "bytes": 1147243
+      "sha256": "59211a0e7d432da251c527c1ccf494fc60e7cb39ed2b2c84f35569f689b905be",
+      "bytes": 1148877
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.0",
-      "sha256": "ba0c78668f7becc0115b66a211efe729d0984638d77a56087756f0adefe40ac3",
-      "bytes": 1065853
+      "sha256": "c7501851e7e4f3a7bc9e4229fa635bd8aa0e63268ee6623cd87804de1c80547a",
+      "bytes": 1067219
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.11",
-      "sha256": "f1f7b3a56bbb30cb479c8777b066079997d64cc469561b7706c0805ea9ffa6fa",
-      "bytes": 1009278
+      "sha256": "edcb10462ff355a3599cae93f4fa424ec534a2f1c31403a54250d40050d2f723",
+      "bytes": 1010912
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "ceb514691e499931b1bf9d67c442effc49ac312e46262cd7a53d7d9351707d7c",
-      "bytes": 1876746
+      "sha256": "cf7c66c3864021145d22585d189e14aa03abe37bc397f9e7ca9e52ced96fc23a",
+      "bytes": 1878380
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "def30a539ac91a67433761226fa6455f887a66f934e52e89dfdbc76bc8f2ffd5",
-      "bytes": 844270
+      "sha256": "b0cf68311656b697a8bd1185de06c6a7616b8f8bfcd0f46521dfa21ba761992c",
+      "bytes": 845904
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "8f3b1b989b8c81c0ed5e6f0d8cd0699af846fead3ceccb10337345984c19f49a",
-      "bytes": 1961136
+      "sha256": "7e36c1d3f925bf604902d195707515c833cda51ae1c9f885c62ab390d1c8c4fb",
+      "bytes": 1962770
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "10aba9401b91e2b5af6cd4abdb398acac80967647b9e8dcec82d6fd807ec44ec",
+  "enginesSha256": "9373998e91046edb8338bc1bc1ceca24752d358a14a4de1060f49df425db7770",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
