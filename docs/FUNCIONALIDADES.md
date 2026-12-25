@@ -4,6 +4,24 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
+
+Limites:
+
+- Cadastro recriado: a edição que não couber nele abre o conflito de sempre.
+- Permissão na fila: alteração guardada por versão anterior não tem o ID de quem fez e vale a permissão de quem está usando; no conflito de gravação, quem está na tela ainda decide também pela alteração de outra pessoa (a janela diz de quem é).
+- Aviso de resgate: se outra pessoa mudou depois o mesmo dia, turno ou parada, a pendência continua no aviso; a cópia no navegador não é apagada.
+- Aba pelo endereço: na Administração, só pelo clique em outra aba, como antes.
+- Campo sem identificação: se a quantidade de campos iguais muda no redesenho, o foco não volta, para não cair em outro campo.
+
+- **Cadastro que some com edição na fila (CAD-SUMIU-RECRIA):** a edição espera guardada no navegador. Recriar ou Restaurar, com a senha e a permissão de sempre, grava primeiro o cadastro e depois as edições que esperavam. Teste `cad-recria-fila`.
+- **Permissão na fila do cadastro (CAD-FILA-PERM):** a alteração vale com a permissão de quem a fez, conferida contra o cadastro relido na gravação. Se essa pessoa perdeu a permissão, foi desativada ou saiu do cadastro, nada é gravado: a alteração fica guardada neste navegador, aparece em Cadastros com o motivo e entra sozinha se a permissão voltar. Outra pessoa logada não a assina. Só quem fez pode descartar. Exceção: com essa pessoa desativada ou fora do cadastro, quem edita o assunto pode descartar (nunca aplicar), vendo antes o que será descartado; com a edição bloqueada pela senha, o botão fica desligado e diz por quê; a auditoria registra quem descartou, de quem era e o que era. Esse registro sempre grava quando a pasta voltar, e ninguém o descarta. Se a pessoa for reativada, a alteração só grava quando ela entrar. A auditoria da alteração gravada fica no nome de quem fez. Alterações salvas juntas ficam juntas; descartada a que prendia, as outras são reavaliadas na hora. A edição de um item cuja criação foi descartada continua guardada, com o motivo, sem travar a fila. A conta própria (contrato 4) dispensa a permissão do assunto só na troca da senha da própria pessoa e no autocadastro dela em Consulta (com o perfil Consulta padrão, se faltar). Teste `cad-fila-permissao`.
+- **Aviso de resgate (RESGATE-JA-GRAVADA):** a pendência da Produção que já entrou na base não é listada. Só quando é certo; na dúvida, ela aparece. Teste `casca-resgate-gravada`.
+- **Aba pedida pelo endereço (CASCA-ROTA-MESMA):** link, Voltar ou pedidos seguidos levam o módulo à aba do endereço, também quando ele tinha saído dela por dentro. Se já está nela, nada é redesenhado: a edição da planta e o contorno continuam. Teste `casca-rota-mesma`.
+- **Espaço num botão (TECLA-REDESENHO):** em Equipamentos, a tela não se redesenha enquanto o Espaço está apertado num botão. O clique vale ao soltar e a tela se atualiza em seguida (limite de 10 s, o mesmo do mouse). Teste `equip-foco-releitura`.
+- **Cursor parado num filtro (FOCO-VIRADA):** sem nada digitado e sem ninguém mexer há 5 s, o dia da tela vira e o cursor volta ao filtro. Com texto digitado, lista aberta ou campo de formulário, espera o foco sair. Teste `foco-virada`.
+- **Campo sem identificação (FOCO-SEM-ID):** quando a pasta reconecta, o cursor volta também aos campos sem `id`, como a data dd/mm/aaaa, em Produção, Paradas, Equipamentos, Linha 360° e Iniciativas. O campo é achado pelo rótulo e pela ordem; se a quantidade de campos iguais mudou, o cursor não vai para outro. Teste `foco-sem-id`.
+
 ## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · plataforma 3.2.239, Gel 3.1.0 (25/12/2026; em revisão)
 
 A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado em `partialOut`.
@@ -449,7 +467,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 
 - **O que era:** a sessão chega com a página já aberta e a aba padrão muda (na Linha 360°, de Limpeza para o Mapa). Por cerca de 1 s a casca tomava a aba de antes por uma troca feita no módulo e a escrevia no endereço. Um link para ela nesse instante não mudava o endereço e se perdia: terminava no Mapa.
 - **Como ficou:** quando só a aba padrão muda, a aba de antes não conta até o módulo confirmar a nova. Qualquer outra aba informada por ele é troca feita por dentro e é seguida na hora: endereço e destaque acompanham.
-- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela.
+- **Link repetido (CASCA-ROTA-MESMA):** o link para a aba da rota, depois de a pessoa ter saído dela por um atalho do módulo, volta a ela. Antes mudava o endereço e não a tela. Desde 25/12/2026 vale também logo depois da saída, no Voltar e em pedidos seguidos (teste `casca-rota-mesma`).
 - **Não mudou:** aba aberta por atalho dentro do módulo continua no endereço; Voltar e Avançar também.
 - **Onde aparecia:** só na Linha 360°, a única com aba padrão diferente por perfil. A correção é da casca e vale para todas.
 - **Teste:** `casca-aba-abertura`.
@@ -474,7 +492,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço ou Enter segurado num botão durante a releitura ainda se perde (TECLA-REDESENHO em PENDENCIAS).
+- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)

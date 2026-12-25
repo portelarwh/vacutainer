@@ -1,4 +1,5 @@
 // CAD-FILA-PASTA, duas abas do mesmo computador em pastas diferentes: a pendente de uma nunca entra na pasta da outra, nem com a dona aberta, nem depois que ela fecha. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [];
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 600)); } };
 (async () => {
