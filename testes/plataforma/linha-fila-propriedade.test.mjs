@@ -395,3 +395,8 @@ test('empate de duas abas no mesmo instante: a mesma alteração vale em qualque
    const v=P.base().pontos.find(p=>p.id==='1').nome,N=notas(B),perdeu=v==='da A'?'da B':'da A';assert.equal(v,a.qid>b.qid?'da A':'da B',modo+': o desempate decide');assert.equal(N.length,1,modo+': um aviso; '+JSON.stringify(N));assert.ok(N[0].txt.includes(v)&&N[0].txt.includes(perdeu),N[0].txt);assert.equal(B.S.queue.length,0)}
  }
 });
+const tresAbas=async()=>{const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(71)),B=estacao('Ana',P,rel,prng(72),A),D=estacao('Ana',P,rel,prng(73),A),C=estacao('Bia',P,rel,prng(74));for(const E of[A,B,D,C]){await E.abrir();await E.salvar()}await A.S.reload();return{P,rel,A,B,D,C}};
+const vincula=(E,rel,q,p,de)=>{rel.t+=2000;E.commit({k:'vinculo',cod:q,ponto:p,...(de?{de}:{})})},fecha=async E=>{await E.quieto();for(const f of E.sai)f();E.vivo.v=false},dosX=E=>E.avisos.filter(a=>/^X01/.test(a));
+test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado o que outra estação vinculou',async()=>{
+ const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','6');await C.salvar();vincula(A,rel,'X01','2');vincula(A,rel,'X01',null,'2');await A.salvar();assert.ok((eqDe(P,'6')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'some calado');
+});
