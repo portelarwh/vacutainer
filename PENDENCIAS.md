@@ -171,7 +171,6 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Criado pelo mapa, se dois ou mais equipamentos ativos têm o mesmo `pontoLinha360`, a volta não vincula nenhum.
   - Criado pelo mapa e a Linha só aberta mais de 60 s depois: o equipamento novo fica como "sugerido".
   - Enquanto os vínculos sugeridos não são gravados, o desenho da tela fica lento com cadastro grande.
-  - A lista de ações de "configurar" do kit comum ainda cita `[data-ptsalvar]`, que não existe mais (o botão é `[data-ptgravar]`; a Linha 360° confere a permissão no próprio módulo).
   - Estação antiga (Linha 3.11.2) na mesma pasta pode deixar um equipamento em dois pontos, e o export sem `semLocal`, até a versão nova gravar.
   - Arrastar um pino com o dedo rola a página (já existia).
   - Ponto desativado por outra estação: separar só recusa quando a tela já sabe que a origem está desativada. Nome, fluxo e contorno de área desativada nesse meio tempo são gravados, com aviso (25/12/2026).
@@ -189,9 +188,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Uma subpasta que comece pelo código do item da linha (código `LINHA` ou tipo linha) torna a linha dona da foto, mas o Trocar não a oferece.
   - Com o Trocar aberto, a releitura não redesenha a janela (a linha "Equipamento" só atualiza ao escolher ou reabrir); com ele fechado, a releitura redesenha a janela e leva o foco para "Fechar".
   - No teste `linha-fotos-dono.cjs`, o passo da janela após a correção de outra estação não distingue as duas (mesmo usuário e relógio fixo).
-  - O foco no botão "N fotos" se perde quando o painel é redesenhado.
   - A nota da consulta "Com um equipamento escolhido…" aparece também com "Sem equipamento" e com a pasta não lida.
-  - Remover (correção de foto que saiu da pasta) pergunta antes de conferir a permissão; sem permissão nada é gravado.
   - Clique duplo numa escolha do Trocar grava uma vez só, mas o segundo clique pode fechar a janela da foto.
   - Tela de 360x640 com a página no topo: a janela da foto abre quase toda abaixo da dobra; role a página (vem de antes desta entrega). O seletor Trocar desliza a casca até o quadro.
 - **Limites da entrega 4:**
@@ -205,9 +202,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - Em 360x640, a janela da foto cabe na tela com o Mapa aberto; na página normal da Linha 360° continua abaixo da dobra (limite da entrega 3, acima).
   - Logo depois de conectar a pasta, uma aba aberta por dentro de um módulo pode voltar à aba escolhida no topo (a casca reentrega a rota ao saber da conexão). Vem de antes desta entrega.
   - Depois de recarregar a página (F5) com o Mapa aberto, o primeiro Voltar não muda nada.
-  - F5 na ficha do Equipamentos (com ou sem o Mapa aberto) volta ao primeiro equipamento da lista: o equipamento escolhido não fica no endereço. Vem de antes desta entrega.
   - Alvos de toque antigos da Linha 360° (fora da faixa do Mapa) com menos de 44 px.
-  - Endereço `#/equip?tab=os` aberto com o Mapa aberto: a sobreposição fecha e o destino se perde.
   - Vínculo que não muda nada (o equipamento já estava em outro ponto, `seLivre`) entra na auditoria.
   - Uma alteração do modo sobre que espera quem pode configurar segura também as seguintes do mesmo ponto ou do mesmo equipamento, mesmo as de quem pode gravar (regra simples, para não inverter a ordem).
 - **Resolvidos nesta entrega (re-revisão de 7d0d507, teste `linha-sobre-colisao` f, g e h):** toda alteração da fila leva a chave do próprio registro (tipo + id), além do ponto e do equipamento. (1) Duas correções do dono da mesma foto não trocam de ordem: fica o último dono. (2) A área salva depois (ponto novo desmarcado, ou tudo desmarcado com outro nome) não passa na frente da que espera: vale a última. (3) "Colocar no mapa" recusado porque outra estação já tinha colocado: renomear, contorno e vínculo desse ponto saem junto, com aviso; nenhum ponto ativo fica sem posição na base nem no export.

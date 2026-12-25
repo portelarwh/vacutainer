@@ -44291,7 +44291,9 @@ function quadroCorpo(est,L){const cn=k=>k==='todas'?L.length:L.filter(x=>x.nv===
  ${aS?`<h3 class="sq-gt">Área ${esc((A.lista.find(a=>a.codigo===aS)||{}).rotulo)} <small class="muted">${L.length}</small></h3>`:''}${App.agr==='fluxo'&amp;&amp;!Ext.lin?`<p class="sq-av">Sem os pontos da Linha 360° para agrupar por fluxo${Ext.linErr?': '+esc(Ext.linErr):''}. Mostrando por saúde.</p>`:''}
  ${G.every(g=>!g[1].length)?'<p class="small muted">Nenhum equipamento neste filtro.</p>':G.map(([t,l])=>`${t?`<h3 class="sq-gt">${esc(t)} <small class="muted">${l.length}</small></h3>`:''}<div class="sq-g">${l.map(x=>peca(x,est,L,abrir)).join('')}</div>`).join('')}`}
 
-function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=E[0].codigo;const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
+/* o F5 volta ao equipamento aberto: guardado só nesta aba do navegador */
+function fichaAberta(c){try{if(c)sessionStorage.setItem('equip.ficha',c);return sessionStorage.getItem('equip.ficha')||''}catch(e){return''}}
+function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=spJanela();if(!App.eq&amp;&amp;E.length)App.eq=(E.find(x=>x.codigo===fichaAberta())||E[0]).codigo;if(E.some(x=>x.codigo===App.eq))fichaAberta(App.eq);const e=E.find(x=>x.codigo===App.eq)||(App.eq?{codigo:App.eq,nome:'(fora do cadastro)',apelidos:[]}:null),D=Store.data;
  const lista=`<div class="card lista">${areaSelect()}<input id="eqQ" placeholder="Filtrar equipamento" value="${esc(App.f.q)}">${E.filter(x=>naArea(x.codigo)&amp;&amp;(!q||norm(x.codigo+' '+x.nome+' '+x.apelidos.join(' ')).includes(q))).map(x=>{const n=D.os.filter(o=>o.equipamento===x.codigo&amp;&amp;osAberta(o)).length,sx=saudeEq(x,est0,hj0,jn0);return`<button type="button" class="eqi${x.codigo===App.eq?' on':''}" data-eq="${esc(x.codigo)}"${x.codigo===App.eq?' aria-current="true"':''} aria-label="${esc(x.nome+' ('+x.codigo+'), '+sx.rot+(n?', '+n+' OS aberta'+(n>1?'s':''):''))}"><i class="fs-d ${sx.nv}" aria-hidden="true"></i><span class="code">${esc(x.codigo)}</span><span class="sp1">${esc(x.nome)}</span>${n?`<span class="pill warn">${n} OS</span>`:''}</button>`}).join('')||'<p class="small muted">Nenhum equipamento no cadastro do Portal.</p>'}</div>`;
  if(!e)return`<div class="lay2">${lista}<div class="card"><p>Os equipamentos vêm do cadastro da Administração (Administração › Equipamentos). <a href="${esc(vacPortalHref('cadastros/equipamentos'))}">Abrir na Administração ↗</a></p></div></div>`;
  const ehA=areaEq().ehArea(e.codigo),falA=ehA&amp;&amp;App.fsub==='falhas'&amp;&amp;(App.falArea??areaSel()===e.codigo),aS=ehA?areaEq().codigos(e.codigo):null;   /* EQ-ARV-06 */
@@ -77052,8 +77054,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "9bc95cb76bc427448ee693dfbaed660dc3b296a38bdbe876bc8e9ad812c8f3af",
-      "bytes": 1067847
+      "sha256": "2ab181b5cc27c4b775a62961b67e866276e7af2d8e94b6ff41bce11e0f5d9146",
+      "bytes": 1068156
     },
     {
       "id": "inic",
@@ -77087,7 +77089,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ab69cdf37d70d5facbe9fc979cc70e1c60a4612e7f566c8ff0011af345e21d94",
+  "enginesSha256": "775b34b37ee25a07de7ebc10e0554cd0fca1c3aa6225a0f8af6847afda6a6762",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
