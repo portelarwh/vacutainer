@@ -4245,7 +4245,7 @@ window.vacPagina = (() => {
       }
       /* a aba reaberta segue o caminho da virada (renderAll): ele repõe o texto e mantém o valor que a pessoa viu antes de digitar, com que o Salvar compara */
       case 'perdas': if (volta) { if (typeof abreIgual !== 'function' || !abreIgual(aba)) renderAll(); try { window.scrollTo(0, 0); } catch (e) { } } else showTab(aba); break;   /* WASTE-ABRE-4X: a 1ª vez que a casca pede a aba recém-desenhada na abertura, sem nada mudado, não redesenha */
-      case 'gel': if (aba === 'config') openConfig(); else { ui.tab = aba; render({ aba: true }); } break;
+      case 'gel': if (aba === 'config') { const j = document.querySelector('#modal .cfgnav'); if (!(repetido || religou) || j &amp;&amp; ![...document.querySelectorAll('#modal input,#modal textarea,#modal select')].some(e => tocados.has(e) || e === document.activeElement)) openConfig(); } /* CASCA-ABA-RELIGA: só a conexão mudou: a janela fechada não reabre e a aberta com algo digitado não é refeita */ else { ui.tab = aba; render({ aba: true }); } break;
       case 'paradas': if (aba === 'relatorios') document.querySelector('#btnRel')?.click(); else { if (typeof VIEWS === 'undefined' || VIEWS[aba]) App.tab = aba; if (volta) guardando(() => App.render()); else App.render(); } break;   /* NAV-05: aba inexistente não quebra a tela */
       case 'projetos': show(aba); break;
       default: ir(aba);
@@ -5819,27 +5819,35 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
     escrita dava "A base da pasta mudou" sem ninguém ter mexido, e a alteração ficava só no _NAO-GRAVADO */
  avancaPartida(from,ult){if(this.pending&amp;&amp;this.prova)try{const l=JSON.parse(this._lido);if(this.ultDe(l)===this.prova){from=this.pendFrom=l.rev||0;ult=this.pendUlt=this.prova}}catch(e){/* nada lido ou ilegível: fica o ponto de partida de antes */}return[from,ult]},
  async gravarConferido(from=this.pendFrom,ult=this.pendUlt){[from,ult]=this.avancaPartida(from,ult);this.prova=JSON.stringify((this.B.audit||[]).at(-1)||null);await this.guardaBase(true,from,ult);const m=await this.writeRemote();if(m)return m;await sleep(600);const r=await this.readRemote();if(!this.minha(r.data))return r;if(r.data.rev!==this.B.rev)this.B=this.fix(r.data);this.mod=r.mod;return null},
- async connect(dir,opts={}){return vacEspera.conecta(dir,opts.ask?'pede':'',()=>{this.troca=this.mode==='pasta';return vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._connect(dir,opts)},()=>this.pending).finally(()=>{this.troca=false})})},
- async _connect(dir,{ask=false}={}){if(!dir)return false;this.motivo='';let p=await dir.queryPermission({mode:'readwrite'});if(p!=='granted'&amp;&amp;ask)p=await dir.requestPermission({mode:'readwrite'});if(p!=='granted'){this.motivo='o navegador não deu permissão de gravação na pasta';return false}
+ async connect(dir,opts={}){return vacEspera.conecta(dir,opts.ask?'pede':'',()=>{this.troca=this.mode==='pasta'&amp;&amp;!opts.mesma;return vacEditarBase('portal',async()=>{vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._connect(dir,opts)},()=>this.pending).finally(()=>{this.troca=false})})},
+ async _connect(dir,{ask=false,mesma=false}={}){if(!dir)return false;this.motivo='';let p=await dir.queryPermission({mode:'readwrite'});if(p!=='granted'&amp;&amp;ask)p=await dir.requestPermission({mode:'readwrite'});if(p!=='granted'){this.motivo='o navegador não deu permissão de gravação na pasta';return false}
   /* 1.8.9 · bases em 00. Bases: o Portal lê/grava as dele (portal-base e cadastros) por vacRaiz */
   /* ABRE-OUTROS: a pasta e o modo só mudam depois de ler; se der erro, volta ao que era */
   const nova=vacRaiz(dir),antes={dir:this.dir,mode:this.mode},fica=antes.mode==='pasta'&amp;&amp;!!antes.dir;
   /* mesma pasta: o cadastro segue editável (a fila relê o arquivo antes de gravar). Outra pasta: nada entra, e a gravação em curso termina na pasta dela */
   this.troca=fica&amp;&amp;!await antes.dir.isSameEntry(dir).catch(()=>false);for(let i=0;this.troca&amp;&amp;Cad.gravando;i++){if(i>=400){this.motivo='a gravação do cadastro na pasta de antes ainda não terminou';toast('Não troquei de pasta: '+this.motivo+'. Tente de novo.',8000,true);return false}await sleep(50)}
   let remote=null;try{remote=await this.readRemote(nova)}catch(e){/* 1.8.10 · só "não encontrado" é base ausente; outro erro (rede, permissão, JSON) não oferece criar base nova por cima */if(!vacNaoAchou(e)){this.motivo='não consegui ler 00. Bases/'+PAGE.baseFile+' ('+(e.message||e.name||e)+')';if(!vacEspera.ativo())toast('Não consegui ler a base da pasta ('+(e.message||e.name||e)+'). Nada foi alterado: '+(fica?'a Administração continua na pasta de antes.':'confira a pasta e tente de novo.'),9000,true);if(fica)return false;this.dir=null;this.mode='local';/* ABRE-OUTROS: sem edição até ler; tenta de novo sozinha */this.waiting=true;vacEspera.falhou(dir,e,this.B&amp;&amp;this.B.rev);return false}}
-  vacEspera.leu();this.waiting=false;const usa=()=>{this.dir=nova;this.mode='pasta'};if(remote)usa();
+  vacEspera.leu();this.waiting=false;const usa=()=>{this.dir=mesma&amp;&amp;fica&amp;&amp;!this.troca?antes.dir:nova;this.mode='pasta'};if(remote)usa();
   let falta='',gravou=false;const perdidas=remote?await this.naoFicaram(remote.data):'';if(remote){const podeP=this.pending&amp;&amp;!this.formato&amp;&amp;!vacFormatoBase(remote.data,'portal-base',1);if(podeP&amp;&amp;this.jaGravada(remote.data)){this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');gravou=true}
     else if(podeP&amp;&amp;this.descende(remote.data)){try{const r=await this.gravarConferido();if(r)this.conflito(r.data,r.mod);else{this.pending=false;if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.confirmar('base');gravou=true}}catch(e){this.err=String(e.message||e);falta='Não consegui gravar na pasta'}}
     else{if(this.pending){downloadBlob(new Blob([JSON.stringify(this.B)],{type:'application/json'}),PAGE.baseFile.replace('.json','')+'_NAO-GRAVADO_'+todayISO()+'.json');toast('A base da pasta mudou enquanto você estava sem acesso e não tem a sua alteração '+this.oQue()+'. Nada foi gravado por cima dela: a sua cópia foi baixada (_NAO-GRAVADO) para conferência. Confira e refaça o que ainda valer.',20000,true)}
       this.B=this.fix(remote.data);this.mod=remote.mod;this.pending=false}}
   else{/* 1.8.5 · ADM-01: a Administração continua no HTML único e usa 00. Bases/portal-base.json (configuração da Administração e da plataforma). Com backup, restaurar é melhor que criar vazia */
-   const ler=()=>this.readRemote(nova);if(await vacBaseVoltou(ler,4))return this._connect(dir);
+   const ler=()=>this.readRemote(nova);if(await vacBaseVoltou(ler,4))return this._connect(dir,{mesma});
+   /* ADM-PORTAL-AUSENTE-2X (25/12/2026): sem sessão, ou com sessão que não pode gravar aqui, a plataforma recusa criar esta base, então não pergunta (a resposta não valia e recusar soltava a pasta, sem a qual o cadastro inicial não é criado). A pergunta vem depois da entrada, uma vez */
+   if(window.__vacEmbedded&amp;&amp;!vacDemo.ativo&amp;&amp;!window.parent.vacAppHost.canWrite('portal')){this.motivo='falta 00. Bases/'+PAGE.baseFile;if(this.troca)throw new DOMException('Esta pasta ainda não tem 00. Bases/'+PAGE.baseFile+'.','NotAllowedError');
+    usa();toast('Esta pasta ainda não tem 00. Bases/'+PAGE.baseFile+'. Quem pode editar a Administração responde se cria, depois de entrar.',8000);this.perguntarAoEntrar(dir);return true}   /* a pasta fica conectada: o cadastro é lido, e o do 1º administrador só é oferecido se ele não existe */
    if(!await vacPerguntaCriar(dir,'00. Bases/'+PAGE.baseFile,!this.formato&amp;&amp;!!(this.B&amp;&amp;this.B.rev),'É a base da Administração (configuração da Administração e da plataforma); o cadastro fica em vacutainer-cadastros.json. Se você tem o backup dela, cancele, copie o arquivo para a pasta 00. Bases e conecte de novo.')){this.motivo='falta 00. Bases/'+PAGE.baseFile+' (restaure o backup ou permita criar uma nova)';this.dir=null;this.mode='local';return false}
-   if(await vacBaseVoltou(ler,2)){const ok=await this._connect(dir);if(ok)toast('O arquivo da base voltou: nada foi criado. A Administração está usando a base da pasta.',8000);return ok}   /* nunca grava por cima; se a leitura falha agora, só o aviso da falha */
+   if(await vacBaseVoltou(ler,2)){const ok=await this._connect(dir,{mesma});if(ok)toast('O arquivo da base voltou: nada foi criado. A Administração está usando a base da pasta.',8000);return ok}   /* nunca grava por cima; se a leitura falha agora, só o aviso da falha */
    /* base limpa: a cópia deste navegador de uma base de versão anterior não vira a base nova */if(this.formato){this.B=this.fix(PAGE.vazio());this.pending=false}
    /* BASE-VAZIA (22/12/2026): a base nova já sai com o resumo, como em toda gravação; sem ele a casca lia a base recém-criada como "não publica um resumo compatível" e ficava em "Erro a conferir" até a próxima gravação */
-   try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}usa();try{if(await this.writeRemote(true))return this._connect(dir)/* outra estação criou a base antes: usa a dela */}catch(e){/* primeiro uso (contrato 4): sem sessão esta base não é gravada, mas a pasta continua conectada para criar só o cadastro */if(fica){this.dir=antes.dir;this.mode=antes.mode}throw e}}
+   try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}usa();try{if(await this.writeRemote(true))return this._connect(dir,{mesma})/* outra estação criou a base antes: usa a dela */}catch(e){/* primeiro uso (contrato 4): sem sessão esta base não é gravada, mas a pasta continua conectada para criar só o cadastro */if(fica){this.dir=antes.dir;this.mode=antes.mode}throw e}}
   if(gravou||perdidas)toast((gravou?(perdidas?'As alterações que estavam guardadas foram gravadas na pasta. ':'Alterações feitas sem a pasta foram gravadas.'):'')+perdidas,perdidas?20000:3500,!!perdidas);await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),6000,true);this.waiting=false;await this.conferirPerdas();return true},
+ /* a pessoa entrou e pode gravar: a pergunta vem sozinha, uma vez, com a Administração à vista e sem janela nem digitação em curso */
+ perguntarAoEntrar(dir){clearInterval(this._tEntra);const de=this.dir;this._tEntra=setInterval(()=>{if(this.dir!==de)return clearInterval(this._tEntra);const q=window.frameElement;
+   if(!vacLogin.sessao()||!window.parent.vacAppHost.canWrite('portal')||vacLogin.aberto||Cad.gravando||q&amp;&amp;!q.getClientRects().length||$('.modal.on')||emEdicao())return;
+   clearInterval(this._tEntra);   /* mesma: é a pasta já conectada; o cadastro segue aceitando gravação enquanto a base é criada */
+   this.connect(dir,{mesma:true}).then(async()=>{await Promise.all([readModules(true),Cad.ler()]);if(!emEdicao()&amp;&amp;!$('.modal.on'))App.render();else renderTop()}).catch(e=>toast('Não consegui criar 00. Bases/'+PAGE.baseFile+' ('+(e.message||e)+'). Recarregue a página para tentar de novo.',9000,true))},500)},
  async pick(){if(!window.showDirectoryPicker){alert('Este navegador não permite acessar pastas. Use o Chrome ou o Edge.');return false}
   try{const d=await window.showDirectoryPicker({mode:'readwrite',id:PAGE.id});if(await this.connect(d,{ask:true})){await this.idb.set('dir',d);return true}}catch(e){if(e.name!=='AbortError')alert('Não consegui abrir a pasta: '+e.message+'\nDica: escolha a pasta pela unidade mapeada (ex.: Z:).')}return false},
  async reconnect(){if(vacEspera.ativo())return vacEspera.tenta();const h=await this.idb.get('dir');return this.connect(h,{ask:true})},
@@ -6344,7 +6352,9 @@ function paradasPeriodo(ex,a,b,turno=null){
  const eventos=ex.eventos.filter(e=>paradaPerda(e)&amp;&amp;e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!c.de||e.dia>=c.de)&amp;&amp;(!c.ate||e.dia<=c.ate)&amp;&amp;(turno===null||String(e.turno||'')===turno));
  const q=eventos.filter(e=>e.classe==='quebra');
  const quebras=q.reduce((n,e)=>n+ocorrenciasPublicadas(e),0);
- return{eventos,fora,nota,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
+ /* PAR-DIA-ATE (b): só texto; o último dia publicado dentro do período é parcial quando o resumo saiu antes do fim desse dia (a mesma regra da Reunião diária) */
+ const ult=!fora&amp;&amp;c.ate?(b<c.ate?b:c.ate):'',pu=ult?reuParcial(ex,ult,turno,c):'',ultimo=pu?fmtD(ult)+' '+pu:'';
+ return{eventos,fora,nota,ultimo,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
 }
 function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
  const serieDias=(L,val)=>{const m=new Map();L.forEach(r=>m.set(r.dia,(m.get(r.dia)||0)+(+val(r)||0)));const ds=[...m.keys()].sort();return ds.length>1&amp;&amp;ds.length<=62?ds.map(d=>({label:d.slice(8,10)+'/'+d.slice(5,7),value:m.get(d),key:d})):[]};
@@ -6367,9 +6377,9 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
   const r=paradasPeriodo(ex,a,b,Per.sel==='turno'?String(Per.turno||''):null);
   if(!r)return null;
   if(r.fora)return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:r.nota};
-  const{eventos,quebras,mttr,nota}=r;
+  const{eventos,quebras,mttr,nota,ultimo}=r;
   const min=somaPublicada(eventos,'minutos')??0,oc=eventos.reduce((t,e)=>t+ocorrenciasPublicadas(e),0);
-  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota};
+  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':'')+(ultimo?' · último dia parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:[nota,ultimo].filter(Boolean).join(' · ')};
  }
  if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){
   const L=ex.porDiaGel.filter(r=>dentro(r.dia)),bx=somaPublicada(L,'baixadoKg'),tub=somaPublicada(L,'tubos');
@@ -6567,7 +6577,7 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
   const ev=par.eventos,g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=ocorrenciasPublicadas(e)});
   const tm=somaPublicada(ev,'minutos')??0,eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});
   const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
-  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}.`);
+  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}${par.ultimo?' · '+par.ultimo:''}.`);
   bl('par',{tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
   if(par.quebras)bl('par',{tipo:'texto',titulo:'Quebras',texto:fmtN(par.quebras)+' quebra(s), MTTR médio de '+fmtN(par.mttr)+' min.'});
  }
@@ -9488,10 +9498,19 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(c.op.tipo==='parametros')return CelBloco.linhas(x.atual,x.antes,x.depois).map(r=>({...r,q:(c.escolha||{})[r.k]||''})).filter(r=>!deq(r.a,r.d));
   const[a,b,d]=[x.atual,x.antes,x.depois].map(v=>MT_APP.celPerfil({codigo:c.op.codigo,celular:v}));
   return CEL_CAIXAS.map(([k,l])=>({k,l,a:a[k],b:b[k],d:d[k],minha:b[k]!==d[k],q:(c.escolha||{})[k]||''})).filter(r=>r.a!==r.d)},
+ /* CEL-CONFLITO-BLOCO: alterações seguidas da mesma pessoa no mesmo campo são decididas na ordem. espera = a de cima ainda não foi decidida.
+    Aplicada a de cima, a de baixo passa a comparar com o que ela grava: se era só a continuação, não há mais o que perguntar */
+ esperaOutra(C,i){const c=C[i];return!!c.campos&amp;&amp;C.slice(0,i).some(d=>d.op.tipo===c.op.tipo&amp;&amp;String(d.op.codigo)===String(c.op.codigo)&amp;&amp;(d.tipo==='existe'||c.campos.some(y=>y.campo in(d.op.mudancas||{})||(d.campos||[]).some(x=>x.campo===y.campo))))},
+ seguidas(C,op){const o=this.fila.find(x=>x.id===op.id);if(!o)return;const vale=new Map(),leva=p=>{for(const[k,m]of Object.entries(p.mudancas||{}))vale.set(k,m.depois)};leva(o);   /* vale = como cada campo fica até aqui; a alteração resolvida sozinha leva o valor dela para a seguinte */
+  for(let j=0;j<C.length;j++){const y=C[j];if(!y.campos||y.op.tipo!==op.tipo||String(y.op.codigo)!==String(op.codigo))continue;const n=y.campos.length;
+   y.campos=y.campos.filter(x=>{if(!vale.has(x.campo))return true;x.atual=clone(vale.get(x.campo));return!deq(x.atual,x.antes)&amp;&amp;!deq(x.atual,x.depois)});
+   if(!y.campos.length){this._resolvidas.push(y.op.id);C.splice(j--,1);leva(y.op);continue}
+   for(const k of Object.keys(y.op.mudancas||{}))vale.delete(k);   /* ainda a decidir: as de baixo esperam por ela */
+   if(y.campos.length<n)y.motivo=y.campos.map(x=>`"${x.campo}" foi mudado por outra pessoa`).join('; ')}},
  conflitosAbrir(){const C=this.conflitos||[];if(!C.length)return;clearInterval(this._tConf);const b=this.base||{},vis=(k,v)=>/senha|salt|chaveModelos/i.test(k)&amp;&amp;v!=null?'(não mostrada)':audTxt(v),item=v=>{if(!v||typeof v!=='object'||Array.isArray(v))return audTxt(v);const{senha,senhaHash,...x}=v;return audTxt(x)};
   /* contrato 2: vigências que outra pessoa gravou, corrigiu ou retirou e que a minha alteração tiraria, desfaria ou traria de volta (em qualquer lista com data "de" ou "from"). Com uma delas, não há "Aplicar a minha" */
   const tira=c=>cadVigPerde(c);
-  const mk=(v,r)=>r.txt?`<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.txt(v))}</span>`:v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${esc(r.k)}"><td class="small">${esc(r.l)}</td><td class="small">${mk(r.a,r)}</td><td class="small">${mk(r.b,r)}</td><td class="small"><b>${mk(r.d,r)}</b></td><td class="small">${!r.minha?'Fica como na pasta':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${esc(r.k)}" data-q="${q}" aria-label="${esc(t+': '+r.l)}">${t}</button>`).join('')}</td></tr>`;
+  const mk=(v,r)=>r.txt?`<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.txt(v))}</span>`:v?'Marcada':'Desmarcada',caixa=(i,r)=>`<tr data-caixa="${esc(r.k)}"><td class="small">${esc(r.l)}</td><td class="small">${mk(r.a,r)}</td><td class="small">${mk(r.b,r)}</td><td class="small"><b>${mk(r.d,r)}</b></td><td class="small">${!r.minha?'Fica como na pasta':this.esperaOutra(C,i)?'':r.q?(r.q==='minha'?'Fica a sua':'Fica a da pasta'):[['minha','Aplicar a minha'],['pasta','Descartar a minha']].map(([q,t])=>`<button class="b sm" style="margin:2px" data-ci="${i}" data-cx="${esc(r.k)}" data-q="${q}" aria-label="${esc(t+': '+r.l)}">${t}</button>`).join('')}</td></tr>`;
   const nome=(c,t)=>c.op.tipo==='perfis'?t.replace(/\bcelular\b/,'No celular'):c.op.tipo==='parametros'?t.replace(/\bcelular\b/,'Apps de celular'):t,CX=C.map(c=>this.celCaixas(c));
   const mb=Modal.open(`<h2>Conflito ao gravar o cadastro</h2><p>${esc(b.revBy||'Outra pessoa')} gravou o cadastro (rev ${b.rev||'?'}${b.revAt?', '+fmtDT(b.revAt):''}). ${C.length} alteração(ões) sua(s) não puderam ser reaplicadas sozinhas. Decida cada uma; as demais continuam na fila e gravam em seguida.</p>
    ${C.map((c,i)=>`<div class="card"><h3>${esc(nome(c,opTxt(c.op)))}</h3><p class="small">${esc(nome(c,c.motivo))} <span class="muted">· feita por ${esc(c.op.por||'?')} em ${fmtDT(c.op.em)}</span></p>
@@ -9500,7 +9519,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
     ${tira(c).map(v=>`<p class="note e" data-tira>A sua alteração ${v.oque} vigência de ${fmtD(v.de)}${v.por?' criada por '+esc(v.por):''}${v.fim||''}, por isso não pode ser aplicada por cima. ${v.faz}</p>`).join('')}
     ${c.tipo==='restauracao'?`<p class="note e" data-apaga><b>Atenção:</b> restaurar agora apaga tudo o que foi gravado no cadastro depois do seu pedido, inclusive vigências (rev ${esc(c.op.baseRev)} até a rev ${esc(b.rev||'?')}). A versão atual vai antes para Backups.</p>`:''}
     ${CadPasso1.soCria(c.op)?'<p class="note e" data-sopasso1>Equipamento da proposta do celular (passo 1). O passo 1 só cria: este código já é de outro equipamento e não pode ser aplicado por cima. Descarte e faça o passo 1 de novo; ele usa o próximo código.</p>':''}
-    ${CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada ${c.op.tipo==='parametros'?'linha':'caixa'}.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
+    ${this.esperaOutra(C,i)?'<p class="small muted" data-espera>Decida antes a sua alteração anterior deste mesmo campo, acima.</p></div>':CX[i]?(CX[i].some(r=>r.minha)?`<p class="small muted">Escolha em cada ${c.op.tipo==='parametros'?'linha':'caixa'}.${c.campos.length>1?' Depois você decide os outros campos.':''}</p></div>`:`<button class="b sm" style="margin-top:8px" data-ci="${i}" data-cx="">Manter a da pasta</button></div>`):`<div style="display:flex;gap:8px;margin-top:8px">${['campos','existe'].includes(c.tipo)&amp;&amp;!tira(c).length&amp;&amp;!CadPasso1.soCria(c.op)?`<button class="b p sm" data-ca="${i}">Aplicar a minha</button>`:c.tipo==='restauracao'?`<button class="b sm" data-ca="${i}">Restaurar mesmo assim</button>`:''}<button class="b sm" data-cd="${i}">Descartar a minha</button></div></div>`}`).join('')}`);
   Modal.owner='conflito';Modal.guard=()=>{toast('Decida os conflitos para continuar a gravação (as alterações ficam na fila).',5000);return true};
   mb.onclick=e=>{let a=e.target.closest('[data-ca]'),d=e.target.closest('[data-cd]'),i=0;const x=e.target.closest('[data-cx]');
    if(x){i=+x.dataset.ci;const c=C[i];if(x.dataset.cx)c.escolha={...c.escolha,[x.dataset.cx]:x.dataset.q};const L=this.celCaixas(c),o=this.fila.find(y=>y.id===c.op.id);if(L.some(r=>r.minha&amp;&amp;!r.q))return this.conflitosAbrir();
@@ -9512,7 +9531,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
    else{if(!a&amp;&amp;!d)return;i=+(a?a.dataset.ca:d.dataset.cd);
     if(!a&amp;&amp;C[i].caixas){const o=this.fila.find(y=>y.id===C[i].op.id);if(o){o.mudancas={celular:o.mudancas.celular};C[i].campos=[];a=true}}}   /* descarta o resto e mantém as caixas escolhidas */
    const c=C.splice(i,1)[0];(this._resolvidas=this._resolvidas||[]).push(c.op.id);
-   if(a)this.forcar(c);else if(CadPasso1.soCria(c.op)){   /* passo 1: saem todas as ops da mesma proposta, e o item da caixa avisa */
+   if(a){this.forcar(c);this.seguidas(C,c.op)}else if(CadPasso1.soCria(c.op)){   /* passo 1: saem todas as ops da mesma proposta, e o item da caixa avisa */
     const sai=CadPasso1.irmas(this.fila,c.op),ids=new Set(sai.map(o=>o.id));this._descartadas=this._descartadas||new Map();sai.forEach(o=>this._descartadas.set(o.id,opTxt(o)));this.fila=this.fila.filter(o=>!ids.has(o.id));
     for(let j=C.length-1;j>=0;j--)if(ids.has(C[j].op.id)){this._resolvidas.push(C[j].op.id);C.splice(j,1)}CadPasso1.ocupado(c.op)}
    else (this._descartadas=this._descartadas||new Map()).set(c.op.id,opTxt(c.op)),this.fila=this.fila.filter(o=>o.id!==c.op.id);
@@ -10143,13 +10162,13 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   ${ok?'':'<p class="small muted">Cadastre turnos e catálogos com PPH para ligar a Operação no Linha.html.</p>'}
   ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',mo=String(((D.parametros||{}).celular||{}).mensagemWhats||'');return`<h4 style="margin:18px 0 6px">Mensagem do WhatsApp (Meu Turno) ${ib('Mensagem do WhatsApp','Texto que o app monta no botão WhatsApp do relatório do turno. Use os marcadores entre chaves; eles viram os valores do turno. Vazio = a mensagem padrão do app. Depois de salvar, gere o Linha.html de novo e reenvie: a mensagem vai embutida no arquivo.')}</h4>
   <div class="mtwa" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-   <label style="display:grid;gap:4px">Modelo<textarea id="mtWa" rows="12" spellcheck="false" style="font-family:var(--f-mono,ui-monospace,monospace);font-size:13px" placeholder="Vazio = mensagem padrão do app"${dis}>${esc(mo)}&lt;/textarea></label>
+   <label data-vira-caixa style="display:grid;gap:4px">${'' /* VIRA-LIMITE: a mensagem não depende das datas do cartão; o texto não salvo fica na virada do dia */}Modelo<textarea id="mtWa" rows="12" spellcheck="false" style="font-family:var(--f-mono,ui-monospace,monospace);font-size:13px" placeholder="Vazio = mensagem padrão do app"${dis}>${esc(mo)}&lt;/textarea></label>
    <div style="display:grid;gap:4px;align-content:start"><span>Prévia (valores fictícios)</span><pre id="mtWaPrev" style="white-space:pre-wrap;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:200px"></pre></div>
   </div>
   <p class="small muted" id="mtWaMarcas">Marcadores: ${MT_APP.WA_MARCAS.map(([k,l])=>`<button type="button" class="b sm" data-wa="${k}" title="${esc(l)}"${dis}>{${k}}</button>`).join(' ')}</p>
   <div class="row">${pe?`<button class="b pri" id="mtWaOk">Salvar mensagem</button><button class="b" id="mtWaPad">Usar o modelo padrão</button><button class="b" id="mtWaLimpa">Voltar à mensagem do app</button>`:'<span class="small muted">Só quem edita o assunto Sistema muda a mensagem.</span>'}<span class="par-msg" id="mtWaOkMsg"></span></div>`})()}
   ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o Linha.html de novo e reenvie.')}</h4>
-  <div class="fg" id="mtAl"><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
+  <div class="fg" id="mtAl" data-vira-caixa><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
   <div class="row">${pe?'<button class="b pri" id="mtAlOk">Salvar avisos</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mtAlOkMsg"></span></div>`})()}
   ${AvCel.cartao()}
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
@@ -10488,21 +10507,27 @@ const CargaTab={
   for(const x of rows){const m=mesDe(x);if(m!==null)fin.set(String(x.cod),m)}
   const por=new Map();for(const[c,m]of fin)if(m){if(!por.has(m))por.set(m,[]);por.get(m).push(c)}
   const r=new Map();for(const x of rows){const m=fin.get(String(x.cod))||'';if(m&amp;&amp;por.get(m).length>1)r.set(x,{m,cods:por.get(m)})}return r},
+ /* equipamentos: linhas dadas que desativam um pai, com os filhos que continuam ativos no estado resultante (gravado + lote), como o Inativar avisa */
+ paiFora(D,rows){const fin=new Map((D.equipamentos||[]).map(e=>[String(e.codigo),e]));
+  for(const x of rows)fin.set(String(x.cod),x.novo?x.item:{...fin.get(String(x.cod)),...Object.fromEntries(Object.entries(x.mud||{}).map(([k,m])=>[k,m.depois]))});
+  const E=[...fin.values()].filter(e=>e.ativo!==false&amp;&amp;e.pai!=null),r=new Map();
+  for(const x of rows)if(!x.novo&amp;&amp;x.mud&amp;&amp;x.mud.ativo&amp;&amp;x.mud.ativo.depois===false){const F=E.filter(e=>String(e.pai)===String(x.cod)).map(e=>e.codigo+' · '+(e.nome||''));if(F.length)r.set(x,F.join(', '))}return r},
  ops(P){const motivo=`carga por tabela (${P.arq})`;return P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).map(x=>x.novo?{acao:'criação',tipo:P.t,codigo:x.cod,item:x.item,motivo,origem:'planilha'}:{acao:'edição',tipo:P.t,codigo:x.cod,mudancas:x.mud,motivo,origem:'planilha'})},
  prev(P,depois){const T=CAD_T[P.t],lab=k=>(P.C.find(c=>c.k===k)||{l:k}).l,col=k=>P.C.find(c=>c.k===k)||{ty:'txt'};
   const mb=Modal.open('<div id="cgBox"></div>'),box=mb.querySelector('#cgBox');
-  const draw=()=>{const nv=P.L.filter(x=>x.novo&amp;&amp;!x.erros.length).length,alt=P.L.filter(x=>!x.novo&amp;&amp;!x.igual&amp;&amp;!x.erros.length).length,ig=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;!(x.avisos&amp;&amp;x.avisos.length)).length,pe2=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;x.avisos&amp;&amp;x.avisos.length).length,er=P.L.filter(x=>x.erros.length).length,sel=P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).length;
+  const draw=()=>{const nv=P.L.filter(x=>x.novo&amp;&amp;!x.erros.length).length,alt=P.L.filter(x=>!x.novo&amp;&amp;!x.igual&amp;&amp;!x.erros.length).length,ig=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;!(x.avisos&amp;&amp;x.avisos.length)).length,pe2=P.L.filter(x=>x.igual&amp;&amp;!x.erros.length&amp;&amp;x.avisos&amp;&amp;x.avisos.length).length,er=P.L.filter(x=>x.erros.length).length,sel=P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length).length,pf=P.t==='equipamentos'?this.paiFora(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length)):new Map();
    box.innerHTML=`<h2>Importar ${esc(T.nome.toLowerCase())}</h2><p class="small muted">${esc(P.arq)} · <b>${nv}</b> novo(s) · <b>${alt}</b> alterado(s) · ${ig} igual(is) · ${pe2?`<b>${pe2}</b> só com período diferente (use a ficha) · `:''}${er?`<b style="color:var(--crit)">${er} com erro</b>`:'0 com erro'}. Só o que estiver marcado é gravado; o que não está na planilha não muda.</p>
     <div class="tw" style="max-height:56vh"><table class="cadst small"><tr><th><input type="checkbox" id="cgTodos" aria-label="Marcar todos"></th><th>Linha</th><th>Código</th><th>Situação</th><th>O que muda</th></tr>
     ${P.L.filter(x=>!x.igual||x.erros.length||(x.avisos&amp;&amp;x.avisos.length)).map(x=>{const idx=P.L.indexOf(x);return`<tr><td>${x.erros.length||x.igual?'':`<input type="checkbox" data-cg="${idx}" ${x.marcado?'checked':''} aria-label="Gravar ${esc(x.cod)}">`}</td><td class="n">${x.lin}</td><td class="mono">${esc(x.cod||'—')}</td><td>${x.erros.length?'<span class="pill crit">erro</span>':x.novo?'<span class="pill ok">novo</span>':x.igual?'<span class="pill none">só período</span>':'<span class="pill warn">alterado</span>'}</td>
-     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
+     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${pf.has(x)?`<div class="small warn">É pai de: ${esc(pf.get(x))}. Eles continuam ativos e passam a mostrar "pai desativado".</div>`:''}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="cgCanc">Cancelar</button><button class="b p" id="cgOk" ${sel?'':'disabled'}>Gravar ${sel} item(ns)</button></div>`;
    box.querySelectorAll('[data-cg]').forEach(c=>c.onchange=()=>{P.L[+c.dataset.cg].marcado=c.checked;draw()});
    const tt=box.querySelector('#cgTodos');tt.onchange=()=>{P.L.forEach(x=>{if(!x.erros.length&amp;&amp;!x.igual)x.marcado=tt.checked});draw()};
    box.querySelector('#cgCanc').onclick=()=>Modal.close(true);
    box.querySelector('#cgOk').onclick=()=>{if(!Cad.podeEditarAssunto(admAssuntoDe(P.t)))return;const ops=this.ops(P);if(!ops.length)return;
     if(P.t==='equipamentos'){const rc=this.mesConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rc.size){const [c]=[...rc.values()];return toast(`Com as linhas marcadas, o código MES ${c.m} ficaria em mais de um equipamento (${c.cods.join(', ')}). Marque também a linha que o libera ou desmarque a que o recebe.`,8000,true)}
-     const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}}
+     const rp=eqPaiConf(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length));if(rp.size){const [x,es]=[...rp][0];return toast(`Com as linhas marcadas, ${x.cod}: ${es[0]}. Revise as linhas marcadas.`,8000,true)}
+     const pf=[...this.paiFora(Cad.D,P.L.filter(x=>x.marcado&amp;&amp;!x.erros.length))];if(pf.length&amp;&amp;!confirm(pf.map(([x,F])=>`${x.cod} é pai de: ${F}.`).join('\n')+'\nEles continuam ativos e passam a mostrar "pai desativado". Gravar mesmo assim?'))return}
     const r=Cad.ops(ops);if(r===false)return;Modal.close(true);Cad.confirmar(r,`${ops.length} item(ns) de ${T.nome.toLowerCase()} importado(s).`);if(depois)depois()}};
   draw()}};
 /* ADM-DIGITA: a busca redesenha a lista um instante depois da última tecla. Se nesse meio-tempo a pessoa foi para outro campo, o foco fica onde ela está; se trocou de aba, a busca antiga não desenha nada */
@@ -10612,7 +10637,10 @@ const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'
 const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
- abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
+ abrir(t,cod,{novo=false,preset=null,dupDe=null,voltar=null}={}){
+  /* o conflito está na tela: outra ficha (endereço da página) não abre por cima dele nem troca a ficha guardada embaixo; o endereço volta */
+  if(Modal.owner==='conflito'){const F=Modal.fora&amp;&amp;Modal.fora.owner==='ficha'&amp;&amp;this.t;if(F&amp;&amp;Cad.ui.sec!==F){Cad.ui.sec=F;App.render()}cadHash(F&amp;&amp;!this.novo?this.cod:null);toast('Decida primeiro o conflito do cadastro; depois abra a outra ficha.',6000,true);return}
+  if(this.aberta()&amp;&amp;this.dirty&amp;&amp;!confirm('Descartar as alterações da ficha aberta?'))return;this.dupDe=novo?dupDe:null;if(voltar)this.voltar=voltar;else if(!this.aberta())this.voltar=null;   /* a rota da planta pode rodar duas vezes: a segunda, sem o pedido (já consumido), não apaga o retorno */
   const it=novo?null:cadItem(t,cod);if(!novo&amp;&amp;!it)return toast('Não encontrei '+cod+' em '+CAD_T[t].nome+'.',4000,true);
   this.t=t;this.novo=novo;this.cod=novo?null:String(cod);this.orig=it?clone(it):null;this.W=novo?Object.assign(cadModelo(t),preset||{}):clone(it);if(novo&amp;&amp;Array.isArray(this.W.vigencias))this.W.vigencias.forEach(v=>{v._nova=true;v.criadoPor=user()||null;v.criadoEm=isoLocal();v.origem=v.origem||'cadastro manual'});this.prep();this.dirty=false;
   if(Cad.ui.sec!==t){Cad.ui.sec=t;App.render()}this.mostrar()},
@@ -12098,7 +12126,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
  $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim(),por=user();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=por}).then(()=>{Store.confirmar('Decisão gravada.');App.refaz()})}));
  $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
-  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
+  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;(!/^\d{4}-\d{2}-\d{2}$/.test(pz)||isNaN(new Date(pz+'T12:00:00Z'))||new Date(pz+'T12:00:00Z').toISOString().slice(0,10)!==pz)){toast('Prazo inválido: essa data não existe.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
   return reuGravarLimpa(['aq','ar','ap'].map(c=>r.querySelector('.reu-'+c)),'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
  $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);const por=user();return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
@@ -35778,7 +35806,7 @@ async function fsAdotar(cur){let C=[],pasta='';try{pasta=await vacOrigemPasta(FS
   for(const c of D){if(c.restaura){if(jMarca(cur.by)!==jMarca(c._by)){restos.push(c);larga.push(c.qid)}continue}
     /* GEL-LIMPAR-COPIA (25/12/2026): a base foi limpa. Revisão que não passou da minha = quem limpou não viu este lançamento (entrou no instante da escrita) e ele não
        está na cópia "antes-limpar": avisa. Revisão maior: estava na base copiada, saiu com a limpeza */
-    if(!(c._raiz?ids.has(c._raiz):S.events.length>0)){if(jMarca(cur.by)!==jMarca(c._by)&amp;&amp;+c._rev>0&amp;&amp;cur.rev<=+c._rev){restos.push(c);larga.push(c.qid)}continue}const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
+    if(!(c._raiz?ids.has(c._raiz):S.events.some(e=>e.type!=='limpeza'))){if(jMarca(cur.by)!==jMarca(c._by)&amp;&amp;+c._rev>0&amp;&amp;cur.rev<=+c._rev){restos.push(c);larga.push(c.qid)}continue}const s=sit.get(c),w=FS.esp.get(c.qid),cima=(jProvas(c).length||c.events.length)&amp;&amp;(w?jMarca(cur.by)===jMarca(c._by):jPorCima(c,cur));if(s!=='nao'&amp;&amp;s!=='espera')continue;
     if(s==='espera'&amp;&amp;cima){const d=w||performance.now();if(performance.now()-d<6e4){esp.set(c.qid,d);continue}}larga.push(c.qid);/* plano e configuração não têm histórico: o valor antigo pode ter sido escolha de alguém. Nunca voltam sozinhos, só avisa */(s==='nao'&amp;&amp;cima?volta:restos).push(c)}
   FS.esp=esp;(FS.espT||[]).forEach(clearTimeout);if(esp.size){FS.espT=[5e3,2e4,61e3].map(ms=>setTimeout(fsRefresh,ms))}
   /* restauração gravada e coberta por outra estação antes da conferência: a prova é a marca, não os registros (os do backup já estavam na base) */
@@ -36692,7 +36720,9 @@ async function limpaPasta(viu,esvazia){
 // limpa a base (dados), com opção de manter as configurações
 async function clearDatabase(keepCfg,viu=limpaViu()){
   if(!ui.demo)vacEspera.trava();
-  if(S.mode==='file'){try{return await limpaPasta(viu,()=>{const c={...S.config},k=S.catalogs.slice();resetState();if(keepCfg){S.config=c;S.catalogs=k}ui.rgDraft=null})}finally{render()}}
+  /* GEL-LIMPAR-QUEM: a base limpa nasce com um registro no histórico, com quem limpou (nome e ID da sessão) e quando */
+  const ev={id:uid(),type:'limpeza',at:nowDT(),resp:pesSessao().n,respId:pesSessao().i||'',text:'Base de dados limpa'+(keepCfg?', com as configurações mantidas':', com as configurações')};
+  if(S.mode==='file'){try{return await limpaPasta(viu,()=>{const c={...S.config},k=S.catalogs.slice();resetState();if(keepCfg){S.config=c;S.catalogs=k}ev.at=nowDT();S.events=[ev];ui.rgDraft=null})}finally{render()}}
   const cfg={...S.config},cats=S.catalogs.slice();
   if(S.mode==='db'&amp;&amp;dbRef){
     for(const col of ['lps','closed','events','imports','prodlog']){
@@ -36703,7 +36733,7 @@ async function clearDatabase(keepCfg,viu=limpaViu()){
     await Promise.allSettled(del.map(p=>dbRef.doc(p).delete()));
   }
   resetState();if(keepCfg){S.config=cfg;S.catalogs=cats}
-  if(S.mode!=='db'){backend=localBackend;S.mode='local';localBackend.save();await soltoMarca()}
+  if(S.mode!=='db'){backend=localBackend;S.mode='local';S.events=[ev];localBackend.save();await soltoMarca()}
   ui.rgDraft=null;render();
 }
 
@@ -38169,7 +38199,7 @@ function renderLotes(){
 }
 
 /* ================= histórico ================= */
-const EVT={sapx:'Transação SAP (histórico)',sap:'Alteração SAP',zona:'Zona',producao:'Produção',linha:'Linha',remix:'REMIX',baixa:'Retirada',obs:'Observação',desvio:'Desvio detectado',bloqueio:'Bloqueio',liberacao:'Liberação',retorno:'Retorno ao estoque',resolucao:'Pendência resolvida',cancel:'Baixa desfeita',import:'Importação',audit:'Auditoria',auditround:'Rodada de auditoria',localerr:'Local incorreto'};
+const EVT={sapx:'Transação SAP (histórico)',sap:'Alteração SAP',zona:'Zona',producao:'Produção',linha:'Linha',remix:'REMIX',baixa:'Retirada',obs:'Observação',desvio:'Desvio detectado',bloqueio:'Bloqueio',liberacao:'Liberação',retorno:'Retorno ao estoque',resolucao:'Pendência resolvida',cancel:'Baixa desfeita',import:'Importação',audit:'Auditoria',auditround:'Rodada de auditoria',localerr:'Local incorreto',limpeza:'Limpeza da base'};
 function renderHist(){
   const since=ui.histDays==='all'?'0000':sinceDays(+ui.histDays);
   let ev=S.events.filter(e=>e.at>=since&amp;&amp;(ui.histType?e.type===ui.histType:e.type!=='sapx'));
@@ -38247,7 +38277,7 @@ let MODAL_VIU=null,MODAL_EV=null;   // barris como estavam quando a janela abriu
 function modal(title,body,foot,onMount){MODAL_PES=pesPar();MODAL_VIU=new Map(S.lps);MODAL_EV=S.events;MODAL_CFG={...S.config};
   $('#modal').innerHTML=`<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="btn ghost" data-close aria-label="Fechar">✕</button></header><div class="body">${body}</div>${foot?`<footer>${foot}</footer>`:''}</div></div>`;
   $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('[data-close]'))closeModal()});
-  const first=$('#modal').querySelector('input,select,textarea,button.primary');if(first)setTimeout(()=>first.focus(),20);
+  const first=$('#modal').querySelector('input,select,textarea,button.primary');if(first)setTimeout(()=>{if(!$('#modal').contains(document.activeElement))first.focus()},20);   /* SENHA-FOCO: quem já está em outro campo não perde o foco */
   onMount&amp;&amp;onMount();
 }
 /* GEL-PES: o campo de pessoa oferece o cadastro (valor = código, como nas outras páginas); nome repetido se resolve pelo código */
@@ -42380,7 +42410,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
    Lê também o formato antigo com aspas (gravado pelo Paradas até a 1.0.7). As preferências próprias continuam em JSON. */
 const LS=vacLS;function toast(msg,err){return vacToast(msg,err)}function user(){return vacUser()}
 function setUser(){modal({title:'Seu nome',body:`<p class="muted small">Fica gravado em cada alteração (vale para todas as páginas da linha).</p><input id="uNome" style="width:100%" value="${esc(user())}">`,
- buttons:[{t:'Salvar',pri:1,fn:()=>{const v=$('#uNome').value.trim();if(!v)return false;vacNomeLivre(v);renderTop();}}]});setTimeout(()=>$('#uNome')?.focus(),50)}
+ buttons:[{t:'Salvar',pri:1,fn:()=>{const v=$('#uNome').value.trim();if(!v)return false;vacNomeLivre(v);renderTop();}}]});setTimeout(()=>{const i=$('#uNome');if(i&amp;&amp;!i.closest('.mod-bg').contains(document.activeElement))i.focus()},50)}   /* SENHA-FOCO: quem já está em outro campo ou botão da janela não perde o foco */
 function applyTheme(){const t=LS.get('vac.theme','auto');if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)}
 function cycleTheme(){const o=['auto','light','dark'];const t=LS.get('vac.theme','auto');LS.set('vac.theme',o[(o.indexOf(t)+1)%3]);applyTheme();toast('Tema: '+({auto:'automático',light:'claro',dark:'escuro'})[LS.get('vac.theme')]);App.render()}
 /* ícones SVG de linha */
@@ -45313,6 +45343,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+/* MOT-13: a data existe no calendário (31/02 e 2026-13-45 não) */
+const dataReal=v=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?new Date(v+'T12:00:00Z'):null;return!!d&amp;&amp;!isNaN(d)&amp;&amp;d.toISOString().slice(0,10)===v};
 const br=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}/${m[1]}`:'—'};
 const brc=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}`:'—'};
 const brh=iso=>{if(!iso)return'—';const d=new Date(iso);if(isNaN(d))return br(iso);const p=n=>String(n).padStart(2,'0');return`${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -45511,7 +45543,7 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{ImpReuniao.rodar();const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();renderGuardando()})}
 
 /* ---------- exports (lido pelo Portal: cartão, pendências, Minha fila, Reunião diária; pela ficha da ordem) ---------- */
-function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal'),   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
+function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal').map(a=>a.prazo&amp;&amp;!dataReal(a.prazo)?{...a,prazo:null}:a),   /* MOT-13: prazo em data que não existe sai publicado como sem prazo; na base o texto fica */   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
  const pend=[];const P=(sev,tipo,a,txt,x={})=>pend.push({sev,tipo,id:a.id,txt,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),prazo:a.prazo||null,origem:(a.origem||{}).tipo||'manual',link:'acao='+a.id,...x});
  for(const a of ab){if(!contaPrazo(a)){}else if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo){P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});/* MOT-13 · a vencida já sai publicada, valendo do dia seguinte ao prazo (como Waste e Equipamentos): vira vencida sem nova gravação; quem lê fica só com ela (pendDoModulo e casca) */P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,1)})}
   if(!a.responsavel)P(2,'semResponsavel',a,`Ação sem responsável: ${a.titulo}`)}
@@ -46065,8 +46097,8 @@ const MigWaste={
    viram ações aqui ao abrir a página. Id fixo AC-R-<id> e ref da origem: abrir de novo (ou em outra estação) não duplica. */
 const ImpReuniao={
  ja(r){return Store.data.acoes.some(a=>a.id==='AC-R-'+r.id||(a.origem||{}).ref===r.ref)},
- conv(r,em){const z=/^\d{4}-\d{2}-\d{2}$/.test(String(r.prazo||''))?r.prazo:null,lk=vacLinkSeguro(r.link);
-  return{id:'AC-R-'+r.id,titulo:String(r.titulo||'(sem descrição)').slice(0,200),descricao:String(r.descricao||''),status:'a fazer',prioridade:'media',responsavel:String(r.responsavel||''),responsavelId:String(r.responsavelId||'')||vacPessoa.id(r.responsavel),apoios:[],
+ conv(r,em){const z=dataReal(r.prazo)?r.prazo:null,fora=r.prazo&amp;&amp;!z?'\nPrazo escrito na reunião, sem data válida: '+r.prazo:'',lk=vacLinkSeguro(r.link);
+  return{id:'AC-R-'+r.id,titulo:String(r.titulo||'(sem descrição)').slice(0,200),descricao:String(r.descricao||'')+fora,status:'a fazer',prioridade:'media',responsavel:String(r.responsavel||''),responsavelId:String(r.responsavelId||'')||vacPessoa.id(r.responsavel),apoios:[],
    prazo:z,prazoOriginal:z,criadaEm:r.em||em,criadaPor:r.por||'',origem:{tipo:'reuniao',ref:r.ref,resumo:r.resumo||'Reunião diária',...(lk?{link:lk}:{})},vinculos:[],checklist:[],comentarios:[],evidencias:[]}},
  async rodar(){try{if(!(Store.test||vacDemo.ativo||(Store.dir&amp;&amp;Store.perm&amp;&amp;Store.baseFound&amp;&amp;!Store.readErr&amp;&amp;!Store.sumiu)))return;if(typeof vacFicha==='undefined')return;
   await vacFicha.carregar();const x=vacFicha.dados('portal'),L=x&amp;&amp;x.d&amp;&amp;Array.isArray(x.d.acoesReuniao)?x.d.acoesReuniao:[];
@@ -77425,70 +77457,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "e2e116f1cd81a1c5703c331f24fbcea8a1dcc1f4ce5131455f09099fc328cce6",
-      "bytes": 3043257
+      "sha256": "f7af1e1af4c5284448dede327455ecf0e9e7e66ed2ba13fb8c4444a986b444c4",
+      "bytes": 3043605
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "9f553ee691fce63aeb83d73116b31f5c5a4bc96b84c9abfd9551d5672c90ab2d",
-      "bytes": 1344643
+      "sha256": "431454ffe0fc2cae7eeeb44f48b5722cfddba449805068fbec1c381fea30106e",
+      "bytes": 1344991
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "dd4329643767e36e034bcafa3c372b50d5e76989486affe7d753ba6adbb3a3da",
-      "bytes": 1940234
+      "sha256": "f63b859cff9cd5f9bc5a343741ef3979c6e04a82e2855844ced5c6cfb47da261",
+      "bytes": 1941104
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "583e5a8c105110a133fa87212130a4bc9fc60b4cce61f6a255b99d8498f7248c",
-      "bytes": 1150038
+      "sha256": "e48657e25ec969d46ce28b0910a9db299256df949c9e74e75bc058db4670e38f",
+      "bytes": 1150546
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "e673ec061e0e9dca07d3afe1cc1a69c1264412e95261dce829c695ce971e8166",
-      "bytes": 1068380
+      "sha256": "8ee8c6399d4b8dc693ee81b3cde74f9fd9b07ca017bcae56fe65f0b0509efd8a",
+      "bytes": 1068728
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "126cd399cee7622954bf5adeb2e57bd2abc69334129dd6dbda3ad1669f32c246",
-      "bytes": 1012073
+      "sha256": "93ee7e4753ce0bfe91e45c9b8c9b5368f55e8461081771afdd9f723656b664e4",
+      "bytes": 1012851
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "d5e7f536cfe03ebeb035c1299109266e2a5a88ab817824c18b0960b97ef83eee",
-      "bytes": 1887450
+      "sha256": "9045078e12755fcb7aa1848e1e9d434a24eb6156bf5e8997985b46d4b8ef36a1",
+      "bytes": 1887798
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "59819e118c741b3be946060fbdb62928d79604865886780c9a815f15f1920b9e",
-      "bytes": 847065
+      "sha256": "cd2c6c5acb9bd39b83ecb38b3977f55ca37d8292f3cd3f653582a9df59dc305b",
+      "bytes": 847413
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "3b3af9df8ce1aa4565322f44ff89c532df18e45f2a0f9f633251702a043341b5",
-      "bytes": 1981363
+      "sha256": "4504e4f4d8a61d73e3c0fef265b6d009e29c0405f01d69d38653155abcc45bf1",
+      "bytes": 1987479
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6f437801d6c8c60d9a4cfe9a23dc43ba3dd95ffb3067e16b9b701f3f9fe75624",
+  "enginesSha256": "b9600c5192c4789af61df5b2217802437a57526e2b3af7b6af3c2667ccbf220f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -79790,8 +79822,12 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
   };
   useEffect(() => {
     if (!error || !lerFalhou) return;
-    const t = setTimeout(tentar, 3e3);
-    return () => clearTimeout(t);
+    /* ABRE-TENTA-OCULTA: com a página oculta não tenta (leituras à toa na rede); ao reaparecer, tenta na hora. Uma tentativa por falha: a próxima só depois de esta terminar */
+    let t = 0, feita = false;
+    const vai = () => { if (feita || document.hidden) return; feita = true; tentar(); }, muda = () => { clearTimeout(t); vai(); };
+    if (!document.hidden) t = setTimeout(vai, 3e3);
+    document.addEventListener("visibilitychange", muda);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", muda); };
   }, [error, lerFalhou, vez]);
   /* a casca voltou a ler a pasta (leitura muda): refaz sozinho a tentativa que falhou ou relê o que o módulo leu com a pasta fora */
   useEffect(() => {

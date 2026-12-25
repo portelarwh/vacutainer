@@ -534,6 +534,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
   - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
 - **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia e no instante da escrita (`vacEscreverSeIgual`): o que outra estação gravou nesse meio-tempo fica.
 - **GEL-LIMPAR-COPIA (25/12/2026; 3.2.243, Gel 3.1.1, em revisão):** se a base foi regravada sem gravação nova, a cópia é refeita uma vez e a limpeza segue. Se outra estação gravou, o motivo diz isso (antes podia dizer "cópia incompleta"). Quem gravou no instante da limpeza recebe "Confira suas alterações" com o que registrou; nada volta sozinho. Limite medido em [PENDENCIAS](../PENDENCIAS.md). Teste `gel-limpar-copia`.
+- **Quem limpou (GEL-LIMPAR-QUEM, 25/12/2026):** a base limpa nasce com um registro no Histórico, tipo "Limpeza da base", com a pessoa da sessão (nome e ID) e a hora. Usa os campos que todo registro já tem.
 - Backup do dia e configurações mantidas: como antes.
 - **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
 - **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
