@@ -69829,11 +69829,54 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho: {novo, ed:{<id do checklist>:…}} por pessoa ---- */
  /* CHK-MEMORIA (24/12/2026): o que a memória cheia do celular não deixou guardar fica aqui enquanto a página viver: SD = o rascunho da montagem por pessoa;
-    SR = por pessoa, checklist e pergunta (null = apagado) e vale por cima do que está no celular. Sai quando a gravação dá certo; enquanto houver algo aqui, o aviso continua */
+    SR = por pessoa, checklist e pergunta (null = apagado) e vale por cima do que está no celular. Sai quando a gravação dá certo; enquanto houver algo aqui, o aviso continua.
+    25/12/2026: o mesmo conteúdo vai para uma área reserva (IndexedDB linha-turno-sobra), que volta depois de fechar ou recarregar; ver SB */
  const SD={},SR={},semLugar=()=>!!(dono&amp;&amp;SD[RK()]||eu()&amp;&amp;SR[QK()]);
  const RK=()=>'linha.turno.rasc.'+dono,mexeuEd=e=>e.nome!=null||!!e.hora||!!e.avTexto||['fora','extra','incluir','tirar','avulsas'].some(k=>e[k].length),tudo=()=>{const r=SD[RK()]||ler(RK(),null)||{};return{novo:r.novo||null,ed:r.ed||{}}};
  let D={novo:null,ed:{}},dono='';
- function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());delete SD[RK()];return true}catch(e){SD[RK()]=D;return false}}
+ function guarda(){const ed=Object.fromEntries(Object.entries(D.ed).filter(x=>mexeuEd(x[1])));try{if(D.novo||Object.keys(ed).length)localStorage.setItem(RK(),JSON.stringify({novo:D.novo,ed}));else localStorage.removeItem(RK());SB.solta(RK());SB.mudou();return true}catch(e){SD[RK()]=D;if(!(RK() in SB.b))SB.b[RK()]=cru(RK());delete SB.her[RK()];SB.mudou();return false}}
+ const temSobra=()=>Object.keys(SD).length+Object.keys(SR).length>0,cru=k=>{try{return localStorage.getItem(k)}catch(e){return null}},limpoD=d=>({novo:d.novo,ed:Object.fromEntries(Object.entries(d.ed).filter(x=>mexeuEd(x[1])))});
+ /* o rascunho das respostas com o que não coube por cima */
+ const comSobra=(k,M)=>{const G=ler(k,null)||{};for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}return G};
+ /* SB · área reserva do que não coube. Cada chave leva o que havia no celular na hora (b): se isso mudou depois, a reserva é velha e não volta por cima. ok = tudo o que não coube está na reserva.
+    A nova tentativa é sozinha: ao voltar para a tela, quando outra aba mexe na memória e por tempo (5 s dobrando até 1 min), só com algo a guardar e a tela à vista.
+    Duas abas: b fica com o que havia quando a sobra nasceu; mudou depois, há coisa mais nova. Resposta: a sobra daquela pergunta é descartada (vence). Montagem: junta campo a campo (funde): o que só esta aba mudou fica; no mesmo campo vale o que está no celular, com aviso. her = o que veio da reserva e ninguém mexeu nesta página: é só cópia, então não regrava a reserva e só vai para o celular depois de conferir que a reserva ainda diz o mesmo (confere) */
+ const ROTULO={nome:'nome',turno:'turno',dia:'data',hora:'horário',celulas:'equipamentos',tirar:'perguntas',incluir:'perguntas',ordem:'ordem das perguntas',avulsas:'perguntas avulsas',avTexto:'pergunta avulsa',fora:'pessoas',extra:'pessoas',modo:'divisão',grupos:'divisão'};
+ /* B = o que havia, M = desta aba, N = o que está no celular agora. Devolve {novo,ed}, os campos perdidos e se um rascunho inteiro saiu */
+ function funde(B,M,N){const per=new Set(),vz=v=>v==null||v===''||Array.isArray(v)&amp;&amp;!v.length?null:v;let saiu=false;
+  const um=(b,m,n)=>{const r={...m,...n};for(const c in m)if(!igual(vz(m[c]),vz(b[c]))&amp;&amp;!igual(vz(m[c]),vz(n[c]))){if(igual(vz(n[c]),vz(b[c])))r[c]=m[c];else if(ROTULO[c])per.add(ROTULO[c])}return r};
+  const par=(b,m,n)=>{b=b||null;m=m||null;n=n||null;if(igual(n,b))return m;if(!m||igual(m,b)||igual(m,n))return n;if(n&amp;&amp;m.id===n.id)return um(b&amp;&amp;b.id===m.id?b:{},m,n);if(b||n)saiu=true;return n};
+  const ed={};for(const i of new Set([...Object.keys(M.ed),...Object.keys(N.ed||{})])){const x=par((B.ed||{})[i],M.ed[i],(N.ed||{})[i]);if(x)ed[i]=x}return{r:{novo:par(B.novo,M.novo,N.novo),ed},per:[...per],saiu}}
+ const SB={b:{},her:{},visto:{},ok:true,tem:false,Ks:new Set(),indo:false,de:false,espera:5e3,t:0,
+  abre:()=>new Promise((ok,no)=>{const q=indexedDB.open('linha-turno-sobra',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>no(q.error);q.onsuccess=()=>ok(q.result)}),
+  async usa(modo,f){const db=await this.abre();try{return await new Promise((ok,no)=>{const t=db.transaction('s',modo),r=f(t.objectStore('s'));t.oncomplete=()=>ok(r&amp;&amp;r());t.onabort=t.onerror=()=>no(t.error)})}finally{db.close()}},
+  monta(){const o={};for(const k in SD)if(!this.her[k])o[k]={b:this.b[k],v:limpoD(SD[k])};for(const k in SR)if(!this.her[k])o[k]={b:this.b[k],v:SR[k]};return o},
+  solta(k){delete SD[k];delete SR[k];delete this.b[k];delete this.her[k]},
+  /* descartada a cópia, a reserva fica com quem escreveu o mais novo */
+  larga(k){if(this.her[k])this.Ks.delete(k);this.solta(k);if(dono&amp;&amp;k===RK())D=tudo()},
+  junta(k){let B={};try{B=JSON.parse(this.b[k])||{}}catch(e){}const N=ler(k,null)||{},{r,per,saiu}=funde(B,copia({novo:SD[k].novo||null,ed:SD[k].ed||{}}),N),meu=dono&amp;&amp;k===RK();this.solta(k);if(meu)D=r;if(!igual(limpoD(r),{novo:N.novo||null,ed:N.ed||{}})){SD[k]=r;this.b[k]=cru(k)}
+   if(meu&amp;&amp;(saiu||per.length))aviso(saiu?'Este rascunho foi enviado ou descartado em outra aba. O que você mudou aqui não foi guardado.':'Este rascunho mudou em outra aba. No que as duas mudaram, vale o mais novo: '+per.join(', ')+'.',!saiu)/* o aviso comum continua ao voltar para a lista */},
+  vence(){let foi=false;for(const k of Object.keys(SD))if(!this.her[k]&amp;&amp;cru(k)!==this.b[k]){this.junta(k);foi=true}
+   for(const k of Object.keys(SR)){const G=ler(k,null)||{},M=SR[k],b=this.b[k];for(const i in M){for(const q in M[i])if(!igual((G[i]||{})[q]||null,b[i][q])){delete M[i][q];delete b[i][q];foi=true}if(!Object.keys(M[i]).length)delete M[i]}if(!Object.keys(M).length)this.larga(k)}return foi},
+  async grava(){if(this.indo){this.de=true;return}this.indo=true;let certo=true;do{this.de=false;try{const o=this.monta(),fora=[...this.Ks].filter(k=>!o[k]&amp;&amp;!this.her[k]);await this.usa('readwrite',S=>{for(const k of fora)S.delete(k);for(const k in o)S.put(JSON.stringify(o[k]),k)});for(const k of fora)this.Ks.delete(k);for(const k in o)this.Ks.add(k);certo=true}catch(e){certo=false}}while(this.de);this.indo=false;if(certo!==this.ok){this.ok=certo;this.porta();if(temSobra())repintaSo()}else this.porta()},
+  sai:e=>{e.preventDefault();e.returnValue=''},
+  porta(){const falta=temSobra()&amp;&amp;(!this.ok||this.indo);if(falta!==!!this.lig){this.lig=falta;(falta?addEventListener:removeEventListener)('beforeunload',this.sai)}},
+  mudou(){const tem=temSobra();if(!tem&amp;&amp;!this.tem&amp;&amp;!this.Ks.size)return;if(tem&amp;&amp;!this.tem)this.espera=5e3;this.tem=tem;this.grava();this.porta();if(tem)this.agenda();else{clearTimeout(this.t);this.t=0}},
+  agenda(){if(this.t||!temSobra()||document.visibilityState==='hidden')return;this.t=setTimeout(()=>{this.t=0;this.tenta()},this.espera);this.espera=Math.min(this.espera*2,6e4)},
+  tenta(){if(!temSobra()||!el.isConnected)return;const foi=this.vence(),n=this.leva([...Object.keys(SD),...Object.keys(SR)].filter(k=>!this.her[k]));this.feito(foi,n);this.confere()},
+  leva(K){let n=0;for(const k of K)try{localStorage.setItem(k,JSON.stringify(SD[k]?limpoD(SD[k]):comSobra(k,SR[k])));this.solta(k);n++}catch(e){}return n},
+  feito(foi,n){if(!foi&amp;&amp;!n){if(!this.ok)this.grava();return this.agenda()}this.mudou();/* sem rascunho não há campo a esperar: a tela sai mesmo com o cursor nele */if(foi&amp;&amp;!D.novo&amp;&amp;/^montar/.test(rotaAtual()))repinta();else if(foi||!semLugar())repintaSo()},
+  /* a outra aba pode ter escrito de novo, ou enviado, sem o celular mudar: quem sabe é a reserva */
+  async confere(){const K=Object.keys(this.her);if(!K.length||this.vendo)return;this.vendo=true;let L;try{L=await this.usa('readonly',S=>{const r=K.map(k=>S.get(k));return()=>r.map(x=>x.result)})}catch(e){return}finally{this.vendo=false}if(!el.isConnected)return;
+   let foi=this.vence();const vai=[];K.forEach((k,i)=>{const s=L[i],v=this.visto[k];delete this.visto[k];if(!this.her[k])return;if(this.her[k]!==s){foi=true;this.larga(k);if(s)this.adota(k,s);if(!this.her[k])return}if(!SD[k]||cru(k)===this.b[k])return vai.push(k);
+    /* o celular mudou e a reserva não: se quem mudou foi a dona da sobra, ela apaga a reserva em seguida. Continua lá depois de 1 s: a dona fechou, e o texto dela é juntado */
+    if(!v||v.s!==s){this.visto[k]={s,t:Date.now()};setTimeout(()=>this.confere(),1e3)}else if(Date.now()-v.t<900)this.visto[k]=v;else{this.junta(k);foi=true}});this.feito(foi,this.leva(vai))},
+  adota(k,s){this.Ks.add(k);let x;try{x=JSON.parse(s)}catch(e){return}if(k.startsWith('linha.turno.rasc.')){if(!SD[k]){SD[k]={novo:x.v.novo||null,ed:x.v.ed||{}};this.b[k]=x.b;this.her[k]=s;if(dono&amp;&amp;k===RK())D=SD[k]}return}
+   const G=ler(k,null)||{},so=!SR[k];for(const i in x.v)for(const q in x.v[i]){const b=(x.b[i]||{})[q]||null;if(!igual((G[i]||{})[q]||null,b))continue;const m=(SR[k]=SR[k]||{})[i]=(SR[k]||{})[i]||{};if(!(q in m)){m[q]=x.v[i][q];const B=this.b[k]=this.b[k]||{};(B[i]=B[i]||{})[q]=b}}if(so&amp;&amp;SR[k])this.her[k]=s},
+  /* ao abrir: devolve a reserva que ainda vale. O que a pessoa já mexeu nesta página fica por cima */
+  async volta(){let L=[];try{L=await this.usa('readonly',S=>{const k=S.getAllKeys(),v=S.getAll();return()=>k.result.map((x,i)=>[x,v.result[i]])})}catch(e){return}if(!L.length)return;for(const[k,s]of L)this.adota(k,s);
+   this.tem=temSobra();if(this.tem)this.tenta();this.mudou();if(ultima!==null)repintaSo()}};
+ const textoSobra=()=>SB.ok?'A memória deste celular está cheia. O rascunho está numa área reserva deste celular. Libere espaço.':'O rascunho não coube neste celular. Não feche esta página: ele se perde. Libere espaço.';
  const zero=x=>({id:cod('chk'),criadoEm:new Date().toISOString(),celulas:[],tirar:[],ordem:[],avulsas:[],nome:null,turno:String(turnoAgora(cfgT()).t??''),dia:'',hora:'',fora:[],extra:[],modo:'livre',grupos:null,modelo:null,envio:null,avTexto:'',avTipo:'oknok',...x});
  const avulsas=L=>(L||[]).map(a=>({id:cod('av',6),texto:a.texto,tipo:a.tipo}));
  /* modelo da liderança: célula de linha toda ou de todos os níveis vira células comuns */
@@ -69873,7 +69916,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* a pergunta que acabou de sair ou voltar não puxa a tela com ela: a lista fica onde está */
  let saiu='';
  function pinta(tit,sub,corpo,pe=''){const c=document.activeElement,txt=deTexto(c),cy=txt&amp;&amp;c.getBoundingClientRect().top;const r=rotaAtual(),nova=ultima!==r,f=nova?'':chaveFoco(document.activeElement),y=scrollY,trava=enviando||ocupado,vis=x=>{const q=x.getBoundingClientRect();return q.bottom>140&amp;&amp;q.top<innerHeight-100},Q=nova?[]:[...el.querySelectorAll('[data-q]')],an=Q.find(x=>x.contains(document.activeElement)&amp;&amp;x.dataset.q!==saiu&amp;&amp;vis(x))||Q.find(x=>x.dataset.q!==saiu&amp;&amp;vis(x)),at=an&amp;&amp;an.getBoundingClientRect().top;
-  const html=`<header class="cab"><h1 tabindex="-1">${esc(tit)}</h1><p>${sub}</p></header><div class="tn-c"${trava?' inert':''}>${semLugar()?'<div class="tn-av er" role="alert">Não foi possível guardar o rascunho neste celular. Libere espaço.</div>':''}${corpo}</div>`
+  const html=`<header class="cab"><h1 tabindex="-1">${esc(tit)}</h1><p>${sub}</p></header><div class="tn-c"${trava?' inert':''}>${semLugar()?'<div class="tn-av er" role="alert">'+textoSobra()+'</div>':''}${corpo}</div>`
    +(pe||msg?`<footer class="tn-pe"${trava?' inert':''}>${msg?`<div class="tn-av${msg.erro?' er':''}" id="tnMsg" role="${msg.erro?'alert':'status'}">${esc(msg.t)}</div>`:''}${pe}</footer>`:'');
   let cur=null;if(txt&amp;&amp;!nova)try{cur=[c.selectionStart,c.selectionEnd,c.selectionDirection,c.scrollTop]}catch(e){}
   const fica=txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;emVolta(c,html);if(sozinha&amp;&amp;txt&amp;&amp;!nova&amp;&amp;!trava&amp;&amp;!fica){deve=true;return vivo()}el.className='tn';if(!fica)el.innerHTML=html;
@@ -69920,9 +69963,11 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
     Checklist fora da lista não prova nada: pasta fora do lugar, índice desatualizado ou outro destino. Na dúvida, guarda.
     A data é a do Drive, que vem com a lista (L.agora): o relógio do celular pode estar errado */
  const rascKs=()=>Object.keys(localStorage).filter(k=>k.startsWith('linha.turno.resp.')),fecha_=x=>x.ev&amp;&amp;(x.ev.acao==='concluir'||x.ev.cancelar);
- async function copias(){const C={};for(const id of new Set(rascKs().flatMap(k=>Object.keys(ler(k,null)||{}))))try{const d=await T.visao(id);if(d&amp;&amp;!(await T.fila(id)).some(fecha_))C[id]=d}catch(e){}return C}
+ async function copias(){await SB.voltou;/* a reserva entra na conta */const C={};for(const id of new Set([...rascKs().flatMap(k=>Object.keys(ler(k,null)||{})),...Object.values(SR).flatMap(M=>Object.keys(M))]))try{const d=await T.visao(id);if(d&amp;&amp;!(await T.fila(id)).some(fecha_))C[id]=d}catch(e){}return C}
  function limpaRasc(L,C){if(L.offline)return;const acabou_=x=>!!x&amp;&amp;FECHADO.includes(x.status)&amp;&amp;Date.parse(x.prazo)+7*864e5<=Date.parse(L.agora),velho=id=>acabou_(L.find(x=>x.id===id)||C[id]);
-  for(const k of rascKs()){const G=ler(k,null)||{},S=Object.keys(G).filter(velho),F=S.flatMap(id=>Object.values(G[id]).flatMap(x=>x&amp;&amp;x.novas||[]));if(!S.length)continue;for(const id of S){delete G[id];if(SR[k]){delete SR[k][id];if(!Object.keys(SR[k]).length)delete SR[k]}}try{Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);jogaFotos(F)}catch(e){}}
+  for(const k of new Set([...rascKs(),...Object.keys(SR)])){const G=ler(k,null)||{},M=SR[k]||{},no=Object.keys(G).filter(velho),S=[...new Set([...no,...Object.keys(M).filter(velho)])],F=S.flatMap(id=>[G,M].flatMap(X=>Object.values(X[id]||{}).flatMap(x=>x&amp;&amp;x.novas||[])));if(!S.length)continue;for(const id of no)delete G[id];
+   /* a resposta que nunca coube só existe em SR e na reserva: sai igual. Sem conseguir gravar, nada muda e a próxima leitura tenta de novo */
+   try{if(no.length)Object.keys(G).length?localStorage.setItem(k,JSON.stringify(G)):localStorage.removeItem(k);for(const id of S)delete M[id];if(SR[k]){delete SB.her[k];if(!Object.keys(M).length)SB.solta(k)}jogaFotos(F)}catch(e){}SB.mudou()}
   for(const x of L)if(C[x.id]&amp;&amp;FECHADO.includes(x.status)&amp;&amp;!FECHADO.includes(C[x.id].status))T.abrir(x.id).catch(()=>{})}
  /* uma leitura por vez; o que chegou ao celular durante ela (LST.viu) é mais novo que o índice lido e vale por cima. O progresso dos abertos vem do documento de cada um */
  async function carrega(){escuta();if(LST.lendo)return;LST.lendo=true;LST.viu=new Set();try{const C=await copias(),L=await T.lista();Object.assign(LST,{L:[...L],offline:L.offline,motivo:L.motivo,em:L.em,ilegiveis:L.ilegiveis});if(!L.offline&amp;&amp;deLista(rotaAtual())&amp;&amp;window.VAC_AVISO&amp;&amp;window.VAC_AVISO.vistaLista)window.VAC_AVISO.vistaLista(L);limpaRasc(L,C);for(const id of LST.viu)await andaLista(id);repintaSo('lista');const G=LST.prog=LST.prog||{};for(const x of L)if(!FECHADO.includes(x.status))try{G[x.id]=andou(await T.abrir(x.id))}catch(e){}}
@@ -70071,7 +70116,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- rascunho da resposta, da resolução e do fechamento: linha.turno.resp.<ID da pessoa> = {<checklist>:{<pergunta>:…}} ---- */
  const QK=()=>'linha.turno.resp.'+eu().id,rascs=()=>{const c={...(ler(QK(),null)||{})[CHK.id],...copia((SR[QK()]||{})[CHK.id]||{})};for(const k in c)if(!c[k])delete c[k];return c},rasc=k=>rascs()[k]||null;
- function poeRasc(k,x){const G=ler(QK(),null)||{},M=copia(SR[QK()]||{});(M[CHK.id]=M[CHK.id]||{})[k]=x||null;for(const i in M){const c=G[i]=G[i]||{};for(const q in M[i])if(M[i][q])c[q]=M[i][q];else delete c[q];if(!Object.keys(c).length)delete G[i]}try{localStorage.setItem(QK(),JSON.stringify(G));delete SR[QK()]}catch(e){SR[QK()]=M}}
+ function poeRasc(k,x){SB.vence();const Q=QK(),i=CHK.id,M=copia(SR[Q]||{});(M[i]=M[i]||{})[k]=x||null;try{localStorage.setItem(Q,JSON.stringify(comSobra(Q,M)));SB.solta(Q)}catch(e){SR[Q]=M;const B=SB.b[Q]=SB.b[Q]||{};(B[i]=B[i]||{})[k]=((ler(Q,null)||{})[i]||{})[k]||null;delete SB.her[Q]}SB.mudou()}
  const mudaR=(k,f)=>{const x=rasc(k)||{};f(x);poeRasc(k,x)},jogaFotos=L=>{for(const i of L||[])banco('readwrite',S=>S.delete(i)).catch(()=>{})};
  function comecaR(p,v){const x=rasc(p.id),m=minha(R.vigentes(CHK.doc)[p.id]),mesmo=m&amp;&amp;m.v===v;poeRasc(p.id,x?{...x,v}:{v,obs:mesmo?m.obs:'',valor:m?m.valor:'',peca:m&amp;&amp;m.peca||'',tempo:m&amp;&amp;m.tempo||'',semFoto:mesmo?m.semFoto:'',foto:mesmo?m.foto:[],novas:[],viu:CHK.doc.rev})}
  const rotaQ=(s,k)=>'#chk/'+CHK.id+'/'+s+(k?'/'+encodeURIComponent(k):''),itemK=()=>{const k=rotaAtual().split('/')[3]||'';try{return decodeURIComponent(k)}catch(e){return k}};
@@ -70356,6 +70401,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  addEventListener('hashchange',e=>{if(e.isTrusted)rota()});
  const volta=()=>{if(document.visibilityState==='hidden')return clearTimeout(rel);if(!ativa())return;verCap();if(naTela()&amp;&amp;eu())return void consulta().then(marca);if(deLista(rotaAtual())&amp;&amp;eu())carrega()};
  addEventListener('online',()=>{repintaSo();volta()});addEventListener('offline',()=>repintaSo());document.addEventListener('visibilitychange',volta);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(SB.t);SB.t=0}SB.tenta()});addEventListener('pagehide',()=>SB.tenta());addEventListener('storage',e=>{if(e.newValue===null||SD[e.key]||SR[e.key]||(e.oldValue||'').length>e.newValue.length)SB.tenta()});SB.voltou=SB.volta();
  return{rota,ativa,repinta:()=>{if(!document.querySelector('.ov')&amp;&amp;!(document.activeElement&amp;&amp;/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)))repinta()},comDedo:()=>dedo};
 };
 </textarea>
@@ -73380,7 +73426,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const T=[...G.values()].flatMap(P=>[...P.values()]).filter(p=>p.id),nomes=T.map(p=>[p.id,p.n]);for(const p of T)if(nomes.some(([i,n])=>i!==p.id&amp;&amp;PERF.sa(n)===PERF.sa(p.n)))p.n+=' · ID '+p.id;
    const fim=g=>/^(Sem turno no|Fora do) /.test(g)?1:0;return{curso,em:Object.keys(em).sort().map(ddmm),grupos:[...G].sort((a,b)=>fim(a[0])-fim(b[0])||a[0].localeCompare(b[0])).map(([turno,P])=>({turno,pessoas:[...P.values()].sort((a,b)=>a.n.localeCompare(b.n))}))}}};
  window.VAC_AVISO=AVISO;
- /* avisos com o app fechado (24/12/2026) · a inscrição deste aparelho. linha.av.push = {id,porId,pub,u,ep} diz o que o receptor tem; a chave da consulta fica só no IndexedDB, para o
+ /* avisos com o app fechado (24/12/2026) · a inscrição deste aparelho. linha.av.push = {id,porId,pub,u,ep} diz o que o receptor tem; pede = pedido de inscrição sem o número ainda (AVISO-RESPOSTA): vai de novo em conferir(), até tê-lo, com o mesmo endereço de push; para = de quem é o endereço enquanto o Drive não confirma; a chave da consulta fica só no IndexedDB, para o
     service worker. O aparelho é um código sorteado e longo, só dos avisos (linha.av.aparelho), nunca o do backup. Uma pessoa por aparelho: trocou a pessoa, a inscrição passa para ela
     ou sai; enquanto não passa, o service worker compara linha.eu com o dono e não diz nada do outro */
  const AVP={K:'linha.av.push',P:AVISO.regras()?contratoPush(AVISO.regras()):null,fila:Promise.resolve(),
@@ -73398,23 +73444,29 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    return{site:!!(M.meta&amp;&amp;M.meta.site)&amp;&amp;window.isSecureContext,ios:PWA.ios(),tela:navigator.standalone===true||(()=>{try{return matchMedia('(display-mode: standalone)').matches}catch(e){return false}})(),suporta:'serviceWorker'in navigator&amp;&amp;'PushManager'in window&amp;&amp;'Notification'in window,
     drive:bkAtivo(),eu:(PERF.eu()||{}).id||'',mods:this.mods(),permissao:'Notification'in window?Notification.permission:'',v:sabe?+s.v||1:null,pub:sabe?s.pub||'':''}},
   motivo(){return this.P?this.P.motivo(this.estado()):{cod:'site',txt:''}},
-  podeOferecer(){return!this.est().id&amp;&amp;!this.est().saiu&amp;&amp;!!this.P&amp;&amp;!this.motivo().cod},
+  podeOferecer(){return!this.est().id&amp;&amp;!this.est().pede&amp;&amp;!this.est().saiu&amp;&amp;!!this.P&amp;&amp;!this.motivo().cod},
   async post(acao,av,porId){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),20000);
    try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao,aparelho:this.aparelho(),porId:String(porId||''),enviadoEm:new Date().toISOString(),av}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
     return j&amp;&amp;typeof j==='object'&amp;&amp;(j.ok===true||typeof j.erro==='string')?j:{ok:false,erro:'resposta',tentar:true}}catch(e){return{ok:false,erro:'rede',tentar:true}}finally{clearTimeout(t)}},
   /* as mensagens das últimas 24 h, com a chave da inscrição e sem o token; null = não deu para saber */
   async novos(){const i=(await AVISO.pega(['inscricao']).catch(()=>({}))).inscricao,e=this.est();if(!i||i.id!==e.id||i.porId!==(PERF.eu()||{}).id)return null;
    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(i.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'avisoNovos',av:{id:i.id,chave:i.chave}}),redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
-    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'&amp;&amp;+j.v>=8/* a v7 responde token por não conhecer o pedido */){await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,perdida:1})});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
+    if(j&amp;&amp;j.ok===false&amp;&amp;j.erro==='token'&amp;&amp;+j.v>=8/* a v7 responde token por não conhecer o pedido */){await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,perdida:f.perdida||1})});this.conferir().catch(()=>{})}return j&amp;&amp;j.ok===true&amp;&amp;Array.isArray(j.mensagens)?j.mensagens:null}catch(x){return null}finally{clearTimeout(t)}},
   /* uma mudança de inscrição por vez, também entre abas */
   vez(f){const p=this.fila.then(()=>navigator.locks?.request?navigator.locks.request('linha-avisos-push',f):f());this.fila=p.catch(()=>{});return p},
   bytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))},
   async reg(){const r=await Promise.race([navigator.serviceWorker.ready,new Promise(ok=>setTimeout(()=>ok(null),8000))]);if(!r)throw new Error('sw');return r},
   async tira(){try{const s=await(await this.reg()).pushManager.getSubscription();return!s||await s.unsubscribe()}catch(e){return false}},
-  /* inscreve quem usa o celular agora; o receptor troca a inscrição anterior deste aparelho. nova = chave trocada: o endereço antigo não serve */
-  async inscreve(eu,pub){const pm=(await this.reg()).pushManager,e=this.est();let s=await pm.getSubscription();if(s&amp;&amp;(e.pub!==pub||e.perdida)){await s.unsubscribe();s=null}
-   if(!s)s=await pm.subscribe({userVisibleOnly:true,applicationServerKey:this.bytes(pub)});const url=bkCfg().url,j=await this.post('avisoInscrever',{endpoint:s.endpoint},eu);
-   if(j.ok!==true||!/^[0-9a-f]{32}$/.test(j.id)||!/^[0-9a-f]{64}$/.test(j.chave))return{ok:false,erro:j.ok?'resposta':j.erro};
+  /* recusa certa do Drive (token, pasta na lixeira…): repetir não resolve. Fica parado, com o motivo, até Tentar agora, outra configuração ou outra abertura do app (só na memória) */
+  TALVEZ:['rede','resposta','falha','ocupado','trocou','armazenamento'],parou:null,
+  alvo(){const c=bkCfg();return bkHash(c.url+'\n'+c.token)},recusa(){return this.parou&amp;&amp;this.parou.alvo===this.alvo()?this.parou.erro:''},
+  dono(){const e=this.est();return e.para||e.porId||''},
+  /* inscreve quem usa o celular agora; o receptor troca a inscrição anterior deste aparelho. Endereço novo só com chave trocada, inscrição perdida (1; 2 = já refeito) ou pessoa trocada: a repetição usa o mesmo */
+  async inscreve(eu,pub){const pm=(await this.reg()).pushManager,e=this.est();this.parou=null;let s=await pm.getSubscription();if(s&amp;&amp;(e.pub!==pub||e.perdida===1||this.dono()!==eu)){await s.unsubscribe();s=null}
+   if(!s)s=await pm.subscribe({userVisibleOnly:true,applicationServerKey:this.bytes(pub)});const url=bkCfg().url;
+   /* o pedido fica guardado antes de sair: se a resposta se perder, ou o app fechar, o Drive pode ter gravado. O receptor troca pela inscrição nova deste aparelho */
+   if(!this.grava({...e,...(e.id?{}:{pede:1}),...(e.perdida?{perdida:2}:{}),pub,para:eu}))return{ok:false,erro:'armazenamento'};const alvo=this.alvo(),j=await this.post('avisoInscrever',{endpoint:s.endpoint},eu);
+   if(j.ok!==true||!/^[0-9a-f]{32}$/.test(j.id)||!/^[0-9a-f]{64}$/.test(j.chave)){if(j.ok!==true&amp;&amp;!j.tentar&amp;&amp;!this.TALVEZ.includes(j.erro))this.parou={alvo,erro:j.erro};return{ok:false,erro:j.ok?'resposta':j.erro}}
    if((PERF.eu()||{}).id!==eu)return{ok:false,erro:'trocou'};   /* trocaram a pessoa durante o pedido: a próxima conferência acerta */
    const mods=this.mods();await AVISO.idb('readwrite',t=>{t.put({id:j.id,chave:j.chave,url,porId:eu,mods},'inscricao');t.put(eu,'eu')});
    return this.grava({id:j.id,porId:eu,pub,u:bkHash(url),ep:bkHash(s.endpoint),mods:mods.join()})?{ok:true}:{ok:false,erro:'armazenamento'}},
@@ -73424,28 +73476,32 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* no toque: a permissão vem antes de qualquer espera, porque o iPhone só aceita o pedido dentro do toque */
   async ativar(){const nao=txt=>({ok:false,txt}),a=this.motivo();if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
    if(p!=='granted')return nao(p==='denied'?this.motivo().txt||'As notificações não foram permitidas.':'Os avisos continuam desligados. Para ligar, toque em Ativar avisos e em Permitir.');
-   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu();
-   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id)await this.tira();return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
+   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu(),tinha=!!this.est().pede;   /* recusa certa do Drive não deixa pedido novo; o que já estava pendente continua */
+   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id){if(['rede','resposta','falha'].includes(r.erro)&amp;&amp;this.est().pede)return nao('O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.');if(!tinha){await this.tira();await this.vez(()=>this.esquece())}}return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
    catch(e){return nao('O serviço de notificações do celular não respondeu. Confira o sinal e tente de novo.')}},
+  esquece(){const{pede,para,pub,...e}=this.est();if(pede&amp;&amp;!e.id)this.grava(Object.keys(e).length?e:null)},
   /* tira do aparelho e do receptor. O que o Drive não confirmou fica em `deve` e vai de novo em conferir(), até confirmar. Ligar de novo apaga a dívida: o receptor já troca a inscrição deste aparelho */
   sair(saiu){return this.vez(async()=>{const e=this.est(),deve=e.id?{id:e.id,porId:e.porId}:e.deve,fora={...(saiu||!e.id&amp;&amp;e.saiu?{saiu:1}:{}),...(deve?{deve}:{})},local=await this.tira(),tirou=async()=>{await AVISO.idb('readwrite',t=>{t.delete('inscricao')}).catch(()=>{});this.grava(fora.saiu||fora.deve?fora:null)};
    if(local)await tirou();   /* antes do pedido: fechar o app no meio não perde a saída */
    const ok=!deve||await this.confirma(deve);if(!local&amp;&amp;!ok)return{ok:false,txt:'Não foi possível desativar agora. Tente de novo com sinal.'};if(ok)delete fora.deve;await tirou();return{ok:true,txt:'Avisos desativados neste celular.'}})},
   async confirma(d){return navigator.onLine!==false&amp;&amp;bkAtivo()&amp;&amp;(await this.post('avisoSair',{id:d.id},d.porId)).ok===true},
-  quita(){return this.vez(async()=>{const{deve,...e}=this.est();if(deve&amp;&amp;!e.id&amp;&amp;await this.confirma(deve))this.grava(e.saiu?e:null)})},
+  quita(){return this.vez(async()=>{const{deve,...e}=this.est();if(deve&amp;&amp;!e.id&amp;&amp;await this.confirma(deve))this.grava(e.saiu||e.pede?e:null)})},
   /* a cada abertura, troca de pessoa e rodada: a inscrição acompanha a pessoa, o perfil, a chave pública e o link do receptor. Só mexe em quem já ativou */
   async conferir(){if(!this.P)return;if(this.est().deve)await this.quita();const eu=(PERF.eu()||{}).id||'',mods=this.mods(),e=this.est();let antes;if(window.indexedDB)await AVISO.idb('readwrite',t=>{const q=t.get('eu');q.onsuccess=()=>{antes=q.result;t.put(eu,'eu')}}).catch(()=>{});
    /* trocou a pessoa: os avisos da anterior saem da bandeja */if(antes!==undefined&amp;&amp;antes!==eu||e.porId&amp;&amp;e.porId!==eu)await AVISO.fecha();
-   if(!e.id||!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;
+   if(!(M.meta&amp;&amp;M.meta.site)||!('Notification'in window))return;if(!e.id)return e.pede?this.repete(eu,mods):undefined;
    if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo()){const r=await this.sair(false);return r}
    if(e.mods!==mods.join()&amp;&amp;e.porId===eu){await AVISO.idb('readwrite',t=>{const q=t.get('inscricao');q.onsuccess=()=>{if(q.result)t.put({...q.result,mods},'inscricao')}});await this.vez(()=>{const f=this.est();if(f.id===e.id)this.grava({...f,mods:mods.join()})})}
    const s=lerLS('linha.bk.cap',null)||{},u=bkHash(bkCfg().url),pub=s.url===bkCfg().url&amp;&amp;s.pub||e.pub;let ep='';try{const x=await(await this.reg()).pushManager.getSubscription();ep=x?bkHash(x.endpoint):''}catch(x){return}
    if(e.porId===eu&amp;&amp;e.pub===pub&amp;&amp;e.u===u&amp;&amp;e.ep===ep&amp;&amp;!e.perdida)return;
    if(e.u!==u&amp;&amp;!(s.url===bkCfg().url&amp;&amp;s.pub))return;
    if(e.porId===eu&amp;&amp;s.url===bkCfg().url&amp;&amp;+s.v<8)return;   /* receptor que voltou de versão: não inscreve ninguém; a inscrição espera a v8 */
-   const r=navigator.onLine===false?{ok:false}:await this.vez(async()=>{const f=this.est();if(!f.id)return{ok:true};/* desativou enquanto esta conferência andava: não volta */return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
+   const r=navigator.onLine===false||this.recusa()?{ok:false}:await this.vez(async()=>{const f=this.est();if(!f.id)return{ok:true};/* desativou enquanto esta conferência andava: não volta */if(this.recusa())return{ok:false};return f.porId===eu&amp;&amp;f.pub===pub&amp;&amp;f.u===u&amp;&amp;f.ep===ep&amp;&amp;!f.perdida?{ok:true}:this.inscreve(eu,pub)}).catch(()=>({ok:false}));
    /* ainda não passou para a pessoa nova: o endereço sai do aparelho já, para nada do outro chegar; a próxima rodada tenta de novo */
-   if(!r.ok&amp;&amp;e.porId!==eu)await this.vez(()=>this.tira());return r},
+   if(!r.ok&amp;&amp;this.dono()!==eu)await this.vez(()=>this.tira());return r},
+  /* pedido sem número: repete para quem usa o celular agora, sem perguntar nada. Sem pessoa, módulo ou permissão, encerra: o endereço sai do aparelho, e o Drive o tira no envio seguinte */
+  async repete(eu,mods){if(!eu||!mods.length||Notification.permission!=='granted'||!bkAtivo())return this.vez(async()=>{await this.tira();this.esquece()});const s=lerLS('linha.bk.cap',null)||{};if(navigator.onLine===false||this.recusa()||s.url!==bkCfg().url||!s.pub||!(+s.v>=8))return this.dono()===eu?undefined:this.vez(async()=>{await this.tira()});   /* trocou a pessoa e não dá para pedir: o endereço da anterior sai já */
+   return this.vez(async()=>{const f=this.est();if(f.id||!f.pede)return{ok:true};if(this.recusa()){if(this.dono()!==eu)await this.tira();return{ok:false}}const r=await this.inscreve(eu,s.pub).catch(()=>({ok:false}));if(!r.ok&amp;&amp;this.dono()!==eu)await this.tira();return r})},
   /* quantos atendimentos e rotinas desta pessoa ainda não subiram, para o receptor saber se o que ele tem está completo. null = não dá para saber (nunca 0) */
   faltaSubir(eu){const{L,ruins}=bkItensLista();if(ruins.has('mm')||ruins.has('rt'))return null;const c=bkCfg(),mapa=lerLS('linha.bk.itens',null)||{};return L.filter(x=>x.k!=='mt'&amp;&amp;String(x.p.tecId||'')===eu&amp;&amp;(mapa[x.k+':'+x.id]||{}).h!==bkItemEnv(c,x).h).length},
   async contato(){const c=bkCfg(),s=lerLS('linha.bk.cap',null)||{},eu=(PERF.eu()||{}).id;if(!eu||!bkAtivo()||navigator.onLine===false||s.url!==c.url||!s.pub||!M.man||!PERF.ve('man')||this.falando)return;
@@ -73460,8 +73516,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   cfgTxt(){const s=lerLS('linha.bk.cap',null)||{};if(!GD.adm()||s.url!==bkCfg().url||!(+s.v>=8)||!this.P)return'';if(this.P.config(lerLS(AVISO.KC,null)).falta)return'Os avisos ainda não foram publicados: o cadastro deste celular é de uma plataforma antiga. Receba o cadastro novo por QR ou arquivo.';
    const e=(lerLS('linha.av.cfg',null)||{}).erro;return e?'A configuração dos avisos não foi publicada. '+(this.FALHA[e]||'O Drive não aceitou. Receba o cadastro novo por QR ou arquivo.'):''},
   /* ---- Dados e envio ---- */
-  async info(el,dito){if(!this.P)return;const RX=['rede','receptor','chave'];let busca=RX.includes(this.motivo().cod)&amp;&amp;navigator.onLine!==false;const pinta=()=>{if(!el.isConnected)return;const on=this.ligado(),m=busca?{cod:'busca',txt:'Consultando o Drive.'}:this.motivo(),eu=PERF.eu(),c=this.cfgTxt(),pode=!m.cod||[...RX,'busca'].includes(m.cod)&amp;&amp;on;el.hidden=false;
-     el.innerHTML='<div class="avq"><span>Avisos com o app fechado: <b>'+(on&amp;&amp;pode?'ativos'+(eu?' para '+esc(eu.n):''):'desativados')+'</b></span>'+(on?'<button class="bt" id="avSai">Desativar</button>':m.cod?'':'<button class="bt" id="avLiga">Ativar avisos</button>')+'</div>'+(m.txt&amp;&amp;!(on&amp;&amp;pode)?'<p class="sub" id="avMotivo" style="text-align:left">'+esc(m.txt)+'</p>':'')+(c?'<p class="sub" id="avCfg" style="text-align:left">'+esc(c)+'</p>':'')+'<p class="sub" id="avDito" role="status" style="text-align:left">'+esc(dito||'')+'</p>';
+  async info(el,dito){if(!this.P)return;const RX=['rede','receptor','chave'];let busca=RX.includes(this.motivo().cod)&amp;&amp;navigator.onLine!==false;const pinta=()=>{if(!el.isConnected)return;const on=this.ligado(),pede=!on&amp;&amp;!!this.est().pede,rec=on||pede?this.recusa():'',m=busca?{cod:'busca',txt:'Consultando o Drive.'}:this.motivo(),eu=PERF.eu(),c=this.cfgTxt(),pode=!m.cod||[...RX,'busca'].includes(m.cod)&amp;&amp;on;el.hidden=false;
+     el.innerHTML='<div class="avq"><span>Avisos com o app fechado: <b>'+(rec?'recusados pelo Drive':on&amp;&amp;pode?'ativos'+(eu?' para '+esc(eu.n):''):pede?'esperando o Drive confirmar':'desativados')+'</b></span>'+(on&amp;&amp;!rec||m.cod?'':'<button class="bt" id="avLiga">'+(pede||rec?'Tentar agora':'Ativar avisos')+'</button>')+(on||pede?'<button class="bt" id="avSai"'+(pede||rec?' style="grid-column:2"':'')+'>Desativar</button>':'')+'</div>'+(m.txt&amp;&amp;!(on&amp;&amp;pode)?'<p class="sub" id="avMotivo" style="text-align:left">'+esc(m.txt)+'</p>':'')+(c?'<p class="sub" id="avCfg" style="text-align:left">'+esc(c)+'</p>':'')+'<p class="sub" id="avDito" role="status" style="text-align:left">'+esc(dito||(rec?this.FALHA[rec]||'O Drive não aceitou a inscrição. Avise a Administração.':pede&amp;&amp;!m.cod?'O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.':''))+'</p>';
      const vai=(b,f)=>{b.disabled=true;b.textContent='Aguarde…';f().then(r=>{dito=r.txt;pinta()})},l=el.querySelector('#avLiga'),x=el.querySelector('#avSai');if(l)l.onclick=()=>vai(l,()=>this.ativar());if(x)x.onclick=()=>vai(x,()=>this.sair(true))};
    pinta();if(busca){await bkCap(true);busca=false;pinta()}}
  };
@@ -76497,8 +76553,12 @@ td strong {
     font-size:10px;
     padding:var(--sp-8,8px)
   }
+  /* altura e largura medidas por preparaImpressao (modulo/core/runtime) */
   .module-frame iframe {
-    height:100vh
+    width:var(--vac-imp-l,100%)!important;
+    max-width:none!important;
+    min-height:0!important;
+    height:var(--vac-imp-h,100vh)!important
   }
   .workbench-main {
     padding:0
@@ -76980,7 +77040,8 @@ body.vac-porta{overflow:hidden}
  .module-toolbar { position:sticky; top:56px; z-index:15; }
  .workbench-main:has(.module-frame:not([hidden]) iframe[data-modal="1"]) .module-toolbar { position:static; }
 }
-@media print { .module-toolbar { position:static!important; } }
+/* o cabeçalho do papel é o do módulo; título e barra da casca ocupavam uma folha sozinhos, porque o quadro começa em folha nova quando passa de uma */
+@media print { .module-toolbar { position:static!important; } .workbench-main:has(iframe[style*="--vac-imp-h"]) > :is(.page-heading,.page-tabs,.module-toolbar) { display:none!important; } }
 html { scroll-padding-top:var(--vac-topo-fixo,64px); }
 /* Entrega 4 · sobreposição de um módulo (Mapa da ficha do Equipamentos): o quadro já existente da Linha 360° fica fixo por cima da área de
    conteúdo, abaixo do topo da casca e à direita do menu; acima da barra do módulo e abaixo do menu do celular, dos menus de comando e das janelas.
@@ -80281,6 +80342,33 @@ function encolhe(f, h) {
   if (segura) { f.dataset.vacFolga = min - h;   /* a casca desconta ao guardar a posição do Voltar */
     f._vacFolga = () => encolhe(f, h); addEventListener("scroll", f._vacFolga, { passive: true }); }
 }
+/* Impressão pela casca (menu Imprimir do navegador): o quadro do módulo toma a altura do conteúdo no papel, senão o fim era cortado. O Ctrl+P do módulo e as
+   impressões próprias imprimem só o quadro e não passam por aqui. A altura é medida antes de imprimir: na largura do papel (A4 paisagem, 10 mm; a folha
+   retrato encolhe por igual) e com as regras de impressão do módulo ligadas por um instante. Só a impressão usa as medidas (--vac-imp-*, em css/style). */
+const IMP_LARG = 1047;
+function regrasDeImpressao(doc) {
+  const volta = [], passa = (regras) => { for (const r of regras) { if (r.media &amp;&amp; r.media.mediaText) { const t = r.media.mediaText, n = /\bscreen\b/.test(t) ? "not all" : t.replace(/\bprint\b/g, "all"); if (n !== t) { volta.push([r.media, t]); r.media.mediaText = n; } } if (r.cssRules &amp;&amp; r.cssRules.length) passa(r.cssRules); } };
+  for (const s of doc.styleSheets) { try { if (s.media.mediaText &amp;&amp; /\b(print|screen)\b/.test(s.media.mediaText)) { const t = s.media.mediaText; volta.push([s.media, t]); s.media.mediaText = /\bscreen\b/.test(t) ? "not all" : t.replace(/\bprint\b/g, "all"); } passa(s.cssRules); } catch { } }
+  return () => { for (const [m, t] of volta) m.mediaText = t; };
+}
+let impressos = [];
+function preparaImpressao() {
+  soltaImpressao();
+  for (const f of frames.values()) {
+    const d = f.contentDocument, W = f.contentWindow; if (!d || !d.body || !f.getClientRects().length || f.dataset.sobre === "1") continue;
+    const css = f.style.cssText; let volta = null; impressos.push(f);
+    try {
+      W.dispatchEvent(new W.Event("beforeprint"));   /* cabeçalho, rodapé e tema do papel entram antes da medida; repetir não duplica */
+      volta = regrasDeImpressao(d); f.style.setProperty("width", IMP_LARG + "px", "important"); f.style.setProperty("max-width", "none", "important"); f.style.setProperty("min-height", "0", "important");
+      let h = 0; for (let i = 0; i < 4; i++) { const n = Math.ceil(Math.max(d.body.getBoundingClientRect().bottom + W.scrollY, d.body.scrollHeight)) + 2; if (n <= h) break; h = n; f.style.setProperty("height", h + "px", "important"); }
+      volta(); volta = null; f.style.cssText = css; f.style.setProperty("--vac-imp-h", h + "px"); f.style.setProperty("--vac-imp-l", IMP_LARG + "px");
+    } catch (e) { if (volta) volta(); f.style.cssText = css; console.warn("impressão", e); }
+  }
+}
+function soltaImpressao() {
+  for (const f of impressos.splice(0)) { f.style.removeProperty("--vac-imp-h"); f.style.removeProperty("--vac-imp-l"); try { f.contentWindow.dispatchEvent(new f.contentWindow.Event("afterprint")); } catch { } }
+}
+if (typeof window !== "undefined" &amp;&amp; window.addEventListener) { window.addEventListener("beforeprint", preparaImpressao); window.addEventListener("afterprint", soltaImpressao); }
 function configureRuntime(demo, folder, identity, c, cb, sumiu = null) {
   if (session !== identity) policies.clear();
   mode = demo;
