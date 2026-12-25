@@ -46451,6 +46451,9 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const info=vacInfoBase(base),E=sobreEsperam(this.queue,base),naFila=new Set(this.queue.map(o=>String(o.id))),G=new Map(),N=[],novos=[],tirar=[];
   for(const o of this.queue){if(!o||!o._viu||E.has(o)||info.ids.has(String(o.id))||!vacContinua(o._anc,info))continue;const al=velhaAlvo(o);if(al)for(const g of Object.keys(o._viu.f)){const k=JSON.stringify([al.k,al.id,g]);if(!G.has(k))G.set(k,{al,g,L:[]});G.get(k).L.push(o)}}
   for(const{al,g,L}of G.values()){const on=L[L.length-1],Lm=L.filter(o=>o._aba===on._aba||on._viu.s.includes(String(o.id))),cru=velhaReg(base,on,al),rec=velhaTela(base,on,al),val=o=>velhaValores(o,al,null)[g],naBase=o=>velhaValores(o,al,rec||{},base)[g],igual=(a,b)=>velhaSel(a)===velhaSel(b);
+   /* P3-b: empate na fila (mesmo _seq, outra aba, valor diferente): a que fica é a do desempate, com o mesmo aviso do que ela cobriu; uma vez só (_viu.e). Dois Colocar: quem avisa é colocouAvisa */
+   for(const o of L)if(o!==on&amp;&amp;o._seq&amp;&amp;o._seq===on._seq&amp;&amp;!(o.seLivre&amp;&amp;on.seLivre)&amp;&amp;!igual(val(o),val(on))&amp;&amp;!(on._viu.e||[]).includes(o.id+'|'+g)){(on._viu.e||(on._viu.e=[])).push(o.id+'|'+g);
+    N.push({t:'entra',k:al.k,id:al.id,g,op:o.id,em:new Date().toISOString(),txt:velhaTexto('entra',false,{base,al,g,on,meu:val(on),dele:val(o),quem:vacPessoa.nome(o.porId,o.por)||'pessoa não identificada',quando:o.em})})}
    const vistos=new Set(Lm.flatMap(o=>o._viu.s)),lo=al.k==='area'?velhaLocais(base):[];
    const cego=new Set();
    /* a fila pode ter alterações de duas abas deste navegador (a recolhida e a do R-01): conta o que viu a aba da última alteração, que é a que fica, e o que viram as que ela já tinha visto (o F5 muda o _aba). O que só a outra aba tinha visto não foi visto nela */
@@ -46462,7 +46465,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
    if(g==='devolucoes'){const J=x=>JSON.stringify([x.em,x.porId,x.comentario]);for(const o of L){const M=new Map([...(rec&amp;&amp;rec.devolucoes||[]),...(o.it.devolucoes||[])].map(x=>[J(x),x]));o.it.devolucoes=[...M.values()].sort((x,y)=>String(x.em).localeCompare(String(y.em)))}continue}   /* lista de devoluções: soma as das duas estações */
    const b=naBase(on);if(igual(b,val(on)))continue;
    if((al.k==='ponto'||velhaPad(al))&amp;&amp;Object.values(velhaValores(on,al,cru||{},base)[g]).every(v=>v===null))continue;   /* registro sem esse campo: nenhuma estação o escreveu nesta base, a alteração volta */
-   if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de)))continue;   /* aplicada, não mexe no que está na base */
+   if(on.k==='vinculo'&amp;&amp;(on.seLivre&amp;&amp;b.local!=null||on.ponto==null&amp;&amp;on.de!=null&amp;&amp;b.local!==String(on.de))&amp;&amp;!L.some(o=>o!==on&amp;&amp;!o.seLivre&amp;&amp;(o.ponto!=null||o.de==null||String(o.de)===b.local)))continue;   /* aplicada, não mexe no que está na base; com outro vínculo antes na fila, mexe: vincular e desvincular (ou desvincular e colocar) na mesma leva tirava calado o de outra estação */
    const minha=a=>(this._minhas&amp;&amp;this._minhas.get(String(a.id)))||null;
    /* a auditoria não diz o campo, mas das alterações deste navegador ele é conhecido: a que mexeu só em outro campo do registro não entra na conta de quem é mais nova */
    const toca=a=>{const m=minha(a),y=m&amp;&amp;velhaAlvo(m);return y&amp;&amp;y.k===al.k&amp;&amp;y.id===al.id?g in velhaValores(m,al,null):null},Ac=A.filter(a=>toca(a)!==false),Ag=Ac.length?Ac:A;
@@ -46473,8 +46476,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     item('volta');novos.push([L,g,A]);continue}
    const T=o=>Date.parse(o.em||0)||0,contradiz=!!on._viu.t&amp;&amp;T(on)<on._viu.t||Ag.some(a=>T(a)>Date.now()),   /* feita depois de ver uma alteração com hora maior, ou a outra tem hora que ainda não chegou: algum relógio está errado */
     viuAntes=a=>L.some(o=>!Lm.includes(o)&amp;&amp;o._viu.s.includes(String(a.id))),   /* outra aba daqui viu a da base antes de fazer a dela, que é anterior a esta: a da base é mais velha, qualquer que seja o relógio de lá */
-    antes=a=>{if(viuAntes(a))return true;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq<on._seq:!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{if(viuAntes(a))return false;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?m._seq>on._seq:!contradiz&amp;&amp;T(a)>T(on)};
-   const seguinte=a=>toca(a)===true&amp;&amp;!!on._seq&amp;&amp;minha(a)._seq>on._seq,   /* outra alteração deste navegador, no mesmo campo e feita depois, já está na base: esta é velha, mesmo com outras mais antigas entre as não vistas */
+    antes=a=>{if(viuAntes(a))return true;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?seqAntes(m,on):!contradiz&amp;&amp;T(a)<T(on)},depois=a=>{if(viuAntes(a))return false;const m=minha(a);return m&amp;&amp;m._seq&amp;&amp;on._seq?seqAntes(on,m):!contradiz&amp;&amp;T(a)>T(on)};
+   const seguinte=a=>toca(a)===true&amp;&amp;!!on._seq&amp;&amp;seqAntes(on,minha(a)),   /* outra alteração deste navegador, no mesmo campo e feita depois, já está na base: esta é velha, mesmo com outras mais antigas entre as não vistas */
     nova=Ag.every(depois)||Ag.some(seguinte);if(Ag.every(antes)||!nova&amp;&amp;(!on._conf||L.some(o=>o._viu.troca))){item('entra');novos.push([L,g,A])}else{item('fora',!nova);tirar.push([L,g])}}
   if(!N.length&amp;&amp;!tirar.length)return 0;
   velhaAnotar(this.origem,N);   /* a lista fica gravada antes de a alteração sair da fila: fechar a página no meio não a esconde */
@@ -46719,7 +46722,10 @@ function vinculoAplicar(D,op){
  const cod=op.cod==null?null:String(op.cod),alvo=op.ponto==null?null:String(op.ponto),tem=(p,c)=>Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c);
  /* desativado (aqui ou por outra estação): o equipamento fica onde está; false = recusado (o que já estava no ponto não é recusa) */
  if(alvo!==null&amp;&amp;pontoInativo(D,alvo))return D.pontos.some(p=>String(p.id)===alvo&amp;&amp;tem(p,cod))?undefined:false;
- if(cod&amp;&amp;op.seLivre&amp;&amp;D.pontos.some(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)))return;
+ if(op.det===VINC_NADA)delete op.det;
+ if(cod&amp;&amp;op.seLivre){const p=D.pontos.find(p=>p.ativo!==false&amp;&amp;p.id!==alvo&amp;&amp;tem(p,cod)),m=p&amp;&amp;op.viaSobre&amp;&amp;op._seq?colocouMeu(D,cod,String(p.id)):null,vence=m&amp;&amp;seqAntes(colocPar(m),colocPar(op));
+  if(m)colocEst(D).ev.push({velho:vence?String(p.id):alvo,o:vence?m:op});if(p&amp;&amp;!vence){op.det=VINC_NADA;return}}   /* LINHA-COLOCAR-VOLTA: só tira o equipamento de onde uma alteração mais velha deste navegador o pôs */
+ if(cod&amp;&amp;op._seq)colocEst(D).pos.set(cod,{ponto:alvo,o:op});
  if(cod)for(const p of D.pontos)if(p.id!==alvo&amp;&amp;tem(p,cod)&amp;&amp;(alvo!==null||op.de==null||p.id===String(op.de)))p.equipamentos=p.equipamentos.filter(c=>String(c)!==cod);
  if(alvo===null)return;
  let p=D.pontos.find(x=>x.id===alvo);if(!p){p={id:alvo};D.pontos.push(p)}
@@ -46727,6 +46733,19 @@ function vinculoAplicar(D,op){
  if(cod&amp;&amp;!tem(p,cod))p.equipamentos=[...p.equipamentos,cod];
 }
 /* referência da auditoria; o vínculo que só cria a lista do ponto (sem código) aponta o ponto */
+/* LINHA-COLOCAR-VOLTA (25/12/2026): o equipamento já está num ponto. Só é "deste navegador" com a prova: a alteração que o deixou onde está AGORA é daqui e desta pasta, pela última
+   entrada dele na auditoria da base, ou pela fila já aplicada nesta cópia. Com a prova, vale o Colocar feito por último, nenhum dos dois é recusado e o ponto do mais velho fica no mapa sem o
+   equipamento, com aviso (colocouAvisa). Sem a prova (outra estação por último, auditoria sem a linha, dúvida), o Colocar é recusado com aviso: nunca tira o que outra estação fez */
+const COLOCOU=new WeakMap();   /* cópia da base → {pos: equipamento → {ponto, o} posto pela fila aplicada nela; ev: pontos que ficaram sem o equipamento}; só na memória */
+const colocEst=D=>{let x=COLOCOU.get(D);if(!x)COLOCOU.set(D,x={pos:new Map(),ev:[]});return x};
+const VINC_NADA='sem efeito';   /* op.det do vínculo que não mudou nada (a sugestão de um equipamento que já tem ponto): vai para a auditoria e não conta como quem o pôs */
+const colocMinha=id=>(Store._minhas&amp;&amp;Store._minhas.get(String(id)))||Store.queue.find(o=>String(o.id)===String(id))||null;
+/* o Colocar são duas alterações (o ponto e o vínculo, _seq + 1): com outro Colocar do mesmo instante, compara-se o ponto dos dois, e o par anda junto */
+const colocPar=o=>o.viaSobre&amp;&amp;o.seLivre&amp;&amp;[...Store.queue,...(Store._minhas?Store._minhas.values():[])].find(l=>l.k==='local'&amp;&amp;l._seq&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto))||o;
+/* a última entrada do equipamento na auditoria, sem as que não tiveram efeito */
+function colocouPor(D,cod,ponto){const A=D.auditoria||[];for(let i=A.length-1;i>=0;i--){const a=A[i];if(!a||a.k!=='vinculo'||String(a.ref)!==cod||a.det===VINC_NADA)continue;const m=colocMinha(a.id);if(m&amp;&amp;m.seLivre&amp;&amp;String(m.ponto)!==ponto)continue;return a}return null}
+function colocouMeu(D,cod,ponto){const x=colocEst(D).pos.get(cod);if(x)return x.ponto===ponto?x.o:null;const a=colocouPor(D,cod,ponto),m=a&amp;&amp;a.id?colocMinha(a.id):null;
+ return m&amp;&amp;m.k==='vinculo'&amp;&amp;m._seq&amp;&amp;m._pasta&amp;&amp;m._pasta===Store.origem&amp;&amp;String(m.cod)===cod&amp;&amp;String(m.ponto)===ponto?m:null}
 const refOp=op=>(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||(op.k==='vinculo'&amp;&amp;op.ponto)||'';
 function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  /* Entrega 4 · modo sobre: mover e colocar exigem "configurar" também ao aplicar a fila (sessão que mudou antes de gravar); colocar não cria
@@ -46734,7 +46753,9 @@ function applyOp(D,op){const up=(L,it)=>{const i=L.findIndex(x=>x.id===it.id);if
  /* fila guardada antes da troca de nome (Task 4): a marca do modo sobre era sobre:1 (número) e vale como viaSobre, com as mesmas regras; o op.sobre
     da limpeza é um objeto e só vai em operações 'cil' */
  if(op.sobre===1&amp;&amp;op.k!=='cil'){op.viaSobre=1;delete op.sobre}
- if(op.viaSobre&amp;&amp;(!fmPode('configurar')||op.soSemLocal!=null&amp;&amp;(D.pontos||[]).some(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(c=>String(c)===String(op.soSemLocal)))))return false;
+ if(op.viaSobre&amp;&amp;!fmPode('configurar'))return false;
+ if(op.viaSobre&amp;&amp;op.soSemLocal!=null){const c=String(op.soSemLocal),p=(D.pontos||[]).find(p=>p.ativo!==false&amp;&amp;String(p.id)!==String(op.ponto&amp;&amp;op.ponto.id)&amp;&amp;Array.isArray(p.equipamentos)&amp;&amp;p.equipamentos.some(x=>String(x)===c));
+  if(p&amp;&amp;!(op._seq&amp;&amp;colocouMeu(D,c,String(p.id))))return false}
  if(op.cadProp&amp;&amp;!fmPode('configurar'))return false;   /* Entrega 5b · aprovação da proposta de cadastro: só quem configura, também na fila */
  if(pontoNaoNasceu(D,op))return false;   /* A0: renomear, contorno ou vínculo de um ponto que não está na base (o Colocar que o criaria foi recusado) */
  if(op.k==='local')aplicarLocal(D,op);else if(op.k==='ponto'){if(op.it.pol!=null&amp;&amp;pontoInativo(D,op.it.id)&amp;&amp;JSON.stringify(D.pontos.find(p=>String(p.id)===String(op.it.id)).pol)!==JSON.stringify(op.it.pol))return false;up(D.pontos,op.it)}else if(op.k==='vinculo'){if(vinculoAplicar(D,op)===false)return false}else if(op.k==='area')up(D.areas,op.it);else if(op.k==='posto')up(D.postos,op.it);else if(op.k==='chk')up(D.checklists,op.it);else if(op.k==='form'&amp;&amp;op.t==='modelo')modeloFormAplicar(D,op.it,up);else if(op.k==='form'){if(!Array.isArray(D.formularios))D.formularios=[];up(D.formularios,op.it)}else if(op.k==='foto'){if(!Array.isArray(D.fotos))D.fotos=[];up(D.fotos,op.it)}else if(op.k==='fotoDono'){if(!Array.isArray(D.fotosDono))D.fotosDono=[];up(D.fotosDono,op.it)}else if(op.k==='cil'){if(cilAplicar(D,op)===false&amp;&amp;(op.t==='mover'||op.t==='resposta'))return false}
@@ -47291,8 +47312,12 @@ function sobreEsperaAviso(D){const n=sobreEsperam(Store.queue,D||Store.data).siz
    foram feitas (dada pela fila durável); o qid (milissegundo + sorteio) só desempata. Sem _seq, fica onde estava. E o Colocar vem antes do que
    depende do ponto dele */
 const dependeDoPonto=(x,id)=>String(pontoAlvo(x))===id||(x.k==='area'&amp;&amp;((x.it&amp;&amp;x.it.pts)||[]).map(String).includes(id));
+/* P3-b (25/12/2026): duas abas que alteram no mesmo instante podem receber o mesmo _seq (o contador é do navegador, sem trava). O desempate é um só, na fila e na conferência com a
+   base: a hora e depois o qid. Assim vale a mesma alteração em qualquer ordem de gravação; conflitos() avisa a que ficou coberta */
+const seqEmpate=(a,b)=>String(a.em||'').localeCompare(String(b.em||''))||String(a.qid||a.id||'').localeCompare(String(b.qid||b.id||''));
+const seqAntes=(a,b)=>(a._seq-b._seq||seqEmpate(a,b))<0;
 function ordenarFila(Q){let ult=-Infinity;const L=(Q||[]).map((o,i)=>{const real=o&amp;&amp;o._seq!=null&amp;&amp;Number.isFinite(+o._seq);if(real)ult=+o._seq;return{o,i,s:real?+o._seq:ult,real}});
- L.sort((a,b)=>(a.s-b.s)||(a.real&amp;&amp;b.real?String(a.o.qid||'').localeCompare(String(b.o.qid||'')):0)||a.i-b.i);
+ L.sort((a,b)=>(a.s-b.s)||(a.real&amp;&amp;b.real?seqEmpate(a.o,b.o):0)||a.i-b.i);
  const R=L.map(x=>x.o);
  for(let i=0;i<R.length;i++){const o=R[i];if(!o||o.k!=='local'||!o.ponto)continue;const id=String(o.ponto.id),j=R.findIndex((x,k)=>k<i&amp;&amp;x&amp;&amp;dependeDoPonto(x,id));if(j>=0){R.splice(i,1);R.splice(j,0,o)}}
  return R}
@@ -47403,13 +47428,19 @@ function velhaValor(D,g,v,al){v=v||{};const L=Object.values(v),n=x=>Math.round(+
 function velhaTexto(t,duv,{base,al,g,on,meu,dele,quem,quando}){const reg=velhaNome(base,al)+', '+velhaCampo(al,g),m=`${velhaValor(base,g,meu,al)} (${on.por||'pessoa não identificada'}, ${brh(on.em)})`,d=velhaValor(base,g,dele,al),q=`${quem} (${brh(quando)})`;
  return t==='entra'?`${reg}: ${m} entra no lugar de ${d}, de ${q}, que esta estação ainda não tinha visto. Confira.`:t==='volta'?`${reg}: ${m} entra de novo; ${q} alterou este registro nesse meio-tempo. Confira.`:
   `${reg}: ${m} não foi gravado. Vale ${d}, de ${q}${duv?'. A hora dos computadores não diz com certeza qual é a mais nova: confira':', mais novo pela hora dos computadores'}.`}
-function pontoConfere(recusadas,ops,antes,D){if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
+/* LINHA-COLOCAR-VOLTA: o ponto que ficou no mapa sem o equipamento, porque o outro Colocar deste navegador foi feito depois; diz onde o equipamento ficou no fim da leva */
+function colocouAvisa(D){const E=colocEst(D),ja=new Set(),nome=q=>q&amp;&amp;(q.porId&amp;&amp;q.porId===vacPessoa.eu().id?'você':vacPessoa.nome(q.porId,q.por))||'pessoa não identificada';
+ for(const{velho,o}of E.ev.splice(0)){const c=String(o.cod),p=(D.pontos||[]).find(q=>String(q.id)===velho),onde=pontoDoEq(c);if(!p||p.ativo===false||!onde||String(onde)===velho||ja.has(velho+'|'+c))continue;ja.add(velho+'|'+c);
+  toast(`${c}: fica no Ponto ${numeroPonto(P(onde))}, colocado por ${nome(colocouMeu(D,c,String(onde)))} depois, neste computador. O Ponto ${numeroPonto(p)}, onde ${nome(o)} o tinha colocado, continua no mapa sem ele. Confira.`,1)}}
+/* o motivo do Colocar recusado: quem pôs o equipamento, pela auditoria. Com o nome de quem está usando (outra aba dele, passadas as 24 h da prova, ou outro computador), não diz "outra estação" */
+const colocQuem=(D,c,ponto)=>{const a=ponto&amp;&amp;colocouPor(D,c,String(ponto)),por=a&amp;&amp;a.por||'';return{por,outra:!por||por!==user()}};
+function pontoConfere(recusadas,ops,antes,D){if(D)colocouAvisa(D);if(!recusadas.length)return;const V=new Map(),rec=App.recusados||(App.recusados=new Set());
  /* A0 · as que saíram junto com o Colocar recusado (ponto que não nasceu): contadas no aviso dele; o vínculo do próprio Colocar não conta */
  const J=new Map(),par=o=>o.k==='vinculo'&amp;&amp;o.seLivre&amp;&amp;ops.some(l=>l.k==='local'&amp;&amp;l.ponto&amp;&amp;String(l.ponto.id)===String(o.ponto)&amp;&amp;String(l.soSemLocal)===String(o.cod));
  for(const o of recusadas)if(D&amp;&amp;pontoNaoNasceu(D,o)){rec.add(o.qid);if(!par(o)){const id=String(pontoAlvo(o));J.set(id,(J.get(id)||0)+1)}}
  const junto=id=>{const n=J.get(String(id));if(!n)return'';J.delete(String(id));return n>1?` ${n} alterações desse ponto também não foram gravadas.`:' 1 alteração desse ponto também não foi gravada.'};
  let semPerm=false;for(const o of recusadas){if(D&amp;&amp;pontoNaoNasceu(D,o))continue;if(o.viaSobre&amp;&amp;!fmPode('configurar')){rec.add(o.qid);semPerm=true;continue}
-  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c);if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. Outra estação já tinha colocado no ${d?'Ponto '+numeroPonto(P(d)):'mapa'}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
+  if(o.viaSobre&amp;&amp;o.k==='local'){rec.add(o.qid);const c=String(o.soSemLocal||''),d=c&amp;&amp;pontoDoEq(c),u=colocQuem(D||{},c,d),onde=d?'Ponto '+numeroPonto(P(d)):'mapa';if(c&amp;&amp;!(App.sobreAvisa&amp;&amp;App.sobreAvisa.has(o.qid)))toast(`${c}: Colocar no mapa não gravado. ${u.outra?`Outra estação${u.por?' ('+u.por+')':''} já tinha colocado no ${onde}`:`Já estava no ${onde}, colocado por ${u.por}`}; nenhum ponto novo foi criado.${junto(o.ponto&amp;&amp;o.ponto.id)}`,1);continue}if(o.k==='ponto'){rec.add(o.qid);toast(`Ponto ${numInativo(o.it.id)} desativado: o contorno não foi gravado.`,1);continue}
   const c=o.cod==null?null:String(o.cod);if(!c)continue;rec.add(o.qid);
   if(ops.slice(ops.indexOf(o)+1).some(x=>x.k==='vinculo'&amp;&amp;String(x.cod)===c&amp;&amp;!recusadas.includes(x)))continue;
   const id=String(o.ponto);V.set(id,[...(V.get(id)||[]),c])}
@@ -50919,7 +50950,7 @@ async function sobreColocarEm(xy,area){const c=App.sobre;App.sobreCol=false;
  toast(msg+' Aguardando gravação.');if(!Store.dir||!Store.perm)return;
  const falta=()=>Store.queue.some(o=>ids.includes(o.qid));clearTimeout(Store.t);const av=App.sobreAvisa||(App.sobreAvisa=new Set());ids.forEach(q=>av.add(q));try{await Store.save();
  for(let i=0;i<50&amp;&amp;falta()&amp;&amp;(Store.saving||Store.again);i++)await new Promise(r=>setTimeout(r,200));}finally{ids.forEach(q=>av.delete(q))}
- const d=pontoDoEq(c);if(falta())toast(msg+' Ainda não gravado.',1);else if(d&amp;&amp;d!==id){if(App.sobre===c)App.sel=d;toast(`${c} já tinha sido colocado no Ponto ${numeroPonto(P(d))} por outra estação; nenhum ponto novo foi criado.`,1);render()}else toast(msg+' Gravado.');
+ const d=pontoDoEq(c);if(falta())toast(msg+' Ainda não gravado.',1);else if(d&amp;&amp;d!==id){if(App.sobre===c)App.sel=d;if(App.recusados&amp;&amp;App.recusados.has(q1)){const u=colocQuem(Store.data,c,d);toast(u.outra?`${c} já tinha sido colocado no Ponto ${numeroPonto(P(d))} por outra estação${u.por?' ('+u.por+')':''}; nenhum ponto novo foi criado.`:`${c} já estava no Ponto ${numeroPonto(P(d))}, colocado por ${u.por}; nenhum ponto novo foi criado.`,1)}render()}   /* não recusado: outro Colocar deste navegador, mais novo, ficou com o equipamento; colocouAvisa já disse */else toast(msg+' Gravado.');
  sobreRefazer()}
 /* Esc (fase de captura): primeiro o que está aberto dentro da Linha 360°, uma coisa por Esc; com nada aberto, a casca fecha a sobreposição */
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented)return;const H=sobreCasca();if(!H)return;
@@ -77018,8 +77049,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.3",
-      "sha256": "69a8e4f85812cd002a5f98d4660145070aa425b0f61e8c2b8b92d7cbb481c388",
-      "bytes": 1881038
+      "sha256": "2706a4d7e4695ac729240799c51ed398d8590a5a3bd798300d6293faa856a633",
+      "bytes": 1886628
     },
     {
       "id": "projetos",
@@ -77039,7 +77070,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1b5e55c552cfb8726f85c423e500620631dc658b8fca30db8c91ac59fa8f8069",
+  "enginesSha256": "7631821cc0e935dfa974ecf3954308a66d7e62c2abf2ff27c94444a9669b4d98",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
