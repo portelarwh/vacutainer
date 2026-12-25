@@ -71,6 +71,10 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       });
       if (val) await caso('Configuração (' + bt + '): com mudança, grava e audita uma vez', async () => { const e0 = await estado(); await f.evaluate(([c, v]) => { const e = $('#' + c); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [campo, val]); await clica(); const e1 = await estado(); assert.equal(e1.audit, e0.audit + 1); assert.doesNotMatch(e1.toast, /nada mudou/i); await clica(); assert.equal((await estado()).audit, e0.audit + 1); });
     }
+    // SENHA-FOCO no Waste: a janela da justificativa punha o foco no texto 50 ms depois, mesmo com a pessoa já digitando em "Seu nome"
+    await caso('justificativa: abre com o foco no texto e não tira a pessoa de "Seu nome"', async () => {
+      const r = await f.evaluate(async () => { const n = vacNomeSessao, u = localStorage.getItem('vac.user'); vacNomeSessao = () => ''; localStorage.setItem('vac.user', ''); try { justForm('Teste', 'x', 'OK', async () => {}); } finally { vacNomeSessao = n; localStorage.setItem('vac.user', u); } const a = document.activeElement.id; $('#jfUser').focus(); await new Promise(z => setTimeout(z, 200)); const b = document.activeElement.id; $('#mForm').classList.remove('on'); return [a, b]; }); assert.deepEqual(r, ['jfTxt', 'jfUser']);
+    });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok waste-nada-mudou');
