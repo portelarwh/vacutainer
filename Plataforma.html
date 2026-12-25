@@ -4064,6 +4064,8 @@ window.vacPagina = (() => {
   /* o mesmo texto, só formatado pela página: espaços, separador de milhar (grupos de 3, só em campo de texto; em campo numérico o ponto é decimal) ou o ID que virou o nome da pessoa */
   const mesmoTexto = (a, b, num) => { if (num &amp;&amp; a !== '' &amp;&amp; b !== '') return +a === +b; const n = s => { const k = String(s).replace(/\s+/g, ' ').trim(); return !num &amp;&amp; /^\d{1,3}(?:[. ]\d{3})+(,\d+)?$/.test(k) ? k.replace(/[. ]/g, '') : k; }; if (n(a) === n(b)) return true; try { const p = vacPessoa.deTexto(a).id; return !!p &amp;&amp; p === vacPessoa.deTexto(b).id || !!p &amp;&amp; vacPessoa.nome(p, '') === n(b); } catch (e) { return false; } };
   const lerCampo = e => e.type === 'checkbox' ? e.checked : e.value;
+  /* o valor com que o campo foi desenhado; lista não tem defaultValue (25/12/2026) */
+  const veioCom = c => c.type === 'checkbox' ? !c.checked : c.tagName === 'SELECT' ? ([...c.options].find(o => o.defaultSelected) || c.options[0] || {}).value ?? '' : c.defaultValue;
   const sigCampo = e => e.id ? '#' + e.id : e.tagName + '@' + ((e.closest('[data-it]') || {}).dataset?.it || '') + [...e.attributes].filter(a => /^(data-|name$|placeholder$|aria-label$)/.test(a.name) &amp;&amp; !/^data-(vdf|dfx|v2|mexeu)/.test(a.name)).map(a => a.name + '=' + a.value).join('|');
   const todosCampos = () => { const m = new Map(); for (const e of document.querySelectorAll(CAMPO)) { const k = sigCampo(e), l = m.get(k); if (l) l.push(e); else m.set(k, [e]); } return m; };
   /* de quem é o campo: a escolha da página (App, ui, Cad.ui, Reu, com o que há dentro delas), os botões e linhas marcados, as datas e listas à volta dele (as de outro cartão só valem para o cartão delas),
@@ -4090,7 +4092,7 @@ window.vacPagina = (() => {
     /* a página se redesenhou no meio da digitação e passou o texto para este campo novo: o valor de antes é o do campo antigo, não o pedaço já digitado */
     const i = irmaos.indexOf(c), velho = ultCampo &amp;&amp; ultCampo.c === c ? [...tocados].find(([x, u]) => !x.isConnected &amp;&amp; !u.segredo &amp;&amp; u.k === k &amp;&amp; u.i === i &amp;&amp; u.n === irmaos.length &amp;&amp; u.v === ultCampo.v &amp;&amp; (c.type === 'checkbox' ? c.defaultChecked : c.defaultValue) !== u.v) : null;
     if (velho) { tocados.delete(velho[0]); velho[1].v = lerCampo(c); return tocados.set(c, velho[1]); }
-    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : c.type === 'checkbox' ? !c.checked : c.defaultValue, r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase() });
+    tocados.set(c, { k, i: irmaos.indexOf(c), n: irmaos.length, v: lerCampo(c), v0: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.v : veioCom(c), r: ultCampo &amp;&amp; ultCampo.c === c ? ultCampo.r : revBase() });
   }, true);
   /* gravou = a página redesenha porque uma gravação terminou. marcaGravado() é chamado no clique e guarda o que cada campo tinha: o que não mudou desde então
      e já aparece gravado fica como veio; o que a pessoa digitou depois do clique, ou ainda não salvou, continua no campo, com o cursor. A tela é a mesma
@@ -4100,12 +4102,12 @@ window.vacPagina = (() => {
   function guardaDigitado(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
     const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
-    for (const [c, t] of [...tocados]) {
-      let e = c;
-      if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
-        tocados.delete(c); const l = antes.get(t.k); e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
-        if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : e.defaultValue) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
-      }
+    /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
+    for (const [c, t] of [...tocados]) if (!c.isConnected) {   /* a própria página já redesenhou e passou o texto para o campo novo: segue por ele */
+      tocados.delete(c); const l = antes.get(t.k), e = l &amp;&amp; l.length === t.n ? l[t.i] : null;
+      if (!e || lerCampo(e) !== t.v || tocados.has(e) || (e.type === 'checkbox' ? e.defaultChecked : e.defaultValue) === t.v) continue; tocados.set(e, t);   /* já veio desenhado com esse valor = está gravado, não é mais digitação */
+    }
+    for (const [e, t] of [...tocados]) {
       if (t.segredo) { if (e.value &amp;&amp; !gravou) L.push({ k: t.k, v: t.v, segredo: true }); continue; }
       const v = lerCampo(e), s = 's' in t ? t.s : t.v0; if (e.disabled || v === t.v0 &amp;&amp; (!gravou || v === s)) continue;
       const l = antes.get(sigCampo(e)); L.push({ k: sigCampo(e), i: l.indexOf(e), n: l.length, v0: t.v0, r: t.r, v, s, cena: gravou ? [geral] : cenaCampo(e, geral) });
@@ -77026,70 +77028,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "8e6c01315ac355e9d2cfcd86c9e4d2168a421ad9993bd415270da71a1a53b19d",
-      "bytes": 3010563
+      "sha256": "2123155a9dfd95a0daff02370d5bc90370db57b86a0d6d56857a4f3aab1e2b76",
+      "bytes": 3010950
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "6604994cceed0b895509d131c2b310ae506d0d03e9e7cfd69f1bab86d2f1fc62",
-      "bytes": 1331990
+      "sha256": "08db5d4a329ad8a819dcdbc48a4f660ddbf91c81f8e49f91446218c2fa04aca0",
+      "bytes": 1332377
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.0",
-      "sha256": "3137f4f2650a78f9f43699c7100f7dfae5deea3347eb58adff1950b9bfb2c68f",
-      "bytes": 1939006
+      "sha256": "378532699ffa41c814dfa922a60759f40e17d04d394f3d6575447453064d2062",
+      "bytes": 1939393
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "5c3c170ed129ac0c996312d29ddee72d6038aa386f15eeec29097a8f4847610a",
-      "bytes": 1149505
+      "sha256": "270290e150e679ef194cd50f65377febff45ddf21a7a22658707dbab4e01c4ca",
+      "bytes": 1149892
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "2ab181b5cc27c4b775a62961b67e866276e7af2d8e94b6ff41bce11e0f5d9146",
-      "bytes": 1068156
+      "sha256": "f53a125e984afdf0fc888b3bbcdc51d898fc6aa71dab7706538fee7d403eaee4",
+      "bytes": 1068543
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "c0ebfe5e5b025fa04ff364f2f804b0442426d749d93f68cdfa7c35c05fd2704a",
-      "bytes": 1011540
+      "sha256": "a875b5f44c561be27d54b6df8539e372883f5826d7cbfa0f945abfcca70d2133",
+      "bytes": 1011927
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "100bedd97ef3ac26ab35d22a0dc7fa21896256e982070744406ecc69f0b65f9b",
-      "bytes": 1889118
+      "sha256": "e2fb3756b0afea55933d7212d1ea008a47679e1150587aed5121888aa84521dd",
+      "bytes": 1889505
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "7258eef93674e84a1c9a3e0c9a1638a2da07dcfaafb95ceed4d0765af0a44f42",
-      "bytes": 846506
+      "sha256": "50944a227738957ea28cdffac4bb334c69367944c9eacf8057491b4fa9e66363",
+      "bytes": 846893
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "f53837157d9db59634feca4d76ed14ab26c3778663f9c5cb07230f3f835b5791",
-      "bytes": 1972669
+      "sha256": "8014f63295a47f293a149236fe807df14e33b7f4e96d88bc8bc4afb98950422a",
+      "bytes": 1973056
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "775b34b37ee25a07de7ebc10e0554cd0fca1c3aa6225a0f8af6847afda6a6762",
+  "enginesSha256": "6d30677bc085f3735c373f8338fcaf3f3aedb0d0e5fb9c57d1b91145ae734995",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
