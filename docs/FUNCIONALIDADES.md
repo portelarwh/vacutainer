@@ -8,6 +8,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 - **ORD-GRAVA-JANELA (Ordens da Produção).** Gravar uma importação confere `ordens-base.json` na hora de escrever. Se outra estação gravou no meio, a página relê o arquivo e reaplica só as competências que você importou: meses diferentes ficam os dois. Na mesma competência fica a última gravada, a anterior vai para 00. Backups/Ordens, e quem gravou a anterior vê uma faixa vermelha na aba Ordens, com quem trocou e quando. A faixa também aparece se a importação sumiu do arquivo, até 30 dias depois, neste navegador, e sai com "Entendi". Quem substitui já vendo a versão anterior não gera aviso.
 - **PROD-IMPORTA-PERDA (Produção, importar base JSON).** A base importada fica guardada no navegador antes de ir para a pasta. Se outra estação gravou na hora e a página recarregou, ela é oferecida em "Alterações não gravadas encontradas"; sobre outra versão da base não é juntada: exporte e importe de novo, se ainda valer. Se foi gravada e, em até 24 h, outra base ficou por cima, a faixa vermelha da Produção diz.
+- **ADM-RESTAURA-F5 (Administração, base portal-base.json).** A alteração, inclusive Restaurar cópia, fica guardada no navegador antes de ir para a pasta. Se a página recarrega no meio e outra estação gravou por cima, a sua cópia é baixada (_NAO-GRAVADO) e o aviso cita a alteração, por exemplo "Base restaurada de cópia (arquivo.json)".
 
 ## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
 
