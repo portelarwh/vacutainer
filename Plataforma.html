@@ -12062,7 +12062,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
  $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim(),por=user();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=por}).then(()=>{Store.confirmar('Decisão gravada.');App.refaz()})}));
  $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
-  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;!/^\d{4}-\d{2}-\d{2}$/.test(pz)){toast('Prazo inválido.',1);return}
+  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;(!/^\d{4}-\d{2}-\d{2}$/.test(pz)||isNaN(new Date(pz+'T12:00:00Z'))||new Date(pz+'T12:00:00Z').toISOString().slice(0,10)!==pz)){toast('Prazo inválido: essa data não existe.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
   return reuGravarLimpa(['aq','ar','ap'].map(c=>r.querySelector('.reu-'+c)),'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
  $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);const por=user();return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
@@ -44981,6 +44981,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const hoje=()=>typeof vacHoje==='function'?vacHoje():new Date().toISOString().slice(0,10);
 const addDias=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+/* MOT-13: a data existe no calendário (31/02 e 2026-13-45 não) */
+const dataReal=v=>{const d=/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?new Date(v+'T12:00:00Z'):null;return!!d&amp;&amp;!isNaN(d)&amp;&amp;d.toISOString().slice(0,10)===v};
 const br=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}/${m[1]}`:'—'};
 const brc=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?`${m[3]}/${m[2]}`:'—'};
 const brh=iso=>{if(!iso)return'—';const d=new Date(iso);if(isNaN(d))return br(iso);const p=n=>String(n).padStart(2,'0');return`${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -45179,7 +45181,7 @@ function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;Store.reload().then(()=>{ImpReuniao.rodar();const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();renderGuardando()})}
 
 /* ---------- exports (lido pelo Portal: cartão, pendências, Minha fila, Reunião diária; pela ficha da ordem) ---------- */
-function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal'),   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
+function calcExports(D){const h=hoje(),A=(D.acoes||[]).filter(a=>(a.origem||{}).tipo!=='pessoal').map(a=>a.prazo&amp;&amp;!dataReal(a.prazo)?{...a,prazo:null}:a),   /* MOT-13: prazo em data que não existe sai publicado como sem prazo; na base o texto fica */   /* 1.2.0 · atividade pessoal não entra no plano de ações da linha */ab=A.filter(aberta),fim=addDias(h,-365);
  const pend=[];const P=(sev,tipo,a,txt,x={})=>pend.push({sev,tipo,id:a.id,txt,responsavel:nomeResp(a),responsavelId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:nomesApoio(a),apoiosIds:idsApoio(a),prazo:a.prazo||null,origem:(a.origem||{}).tipo||'manual',link:'acao='+a.id,...x});
  for(const a of ab){if(!contaPrazo(a)){}else if(a.prazo&amp;&amp;a.prazo<h)P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`);else if(a.prazo){P(2,'acaoAVencer',a,`Ação vence em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,-2)});/* MOT-13 · a vencida já sai publicada, valendo do dia seguinte ao prazo (como Waste e Equipamentos): vira vencida sem nova gravação; quem lê fica só com ela (pendDoModulo e casca) */P(1,'acaoVencida',a,`Ação vencida em ${br(a.prazo)}: ${a.titulo}`,{aPartirDe:addDias(a.prazo,1)})}
   if(!a.responsavel)P(2,'semResponsavel',a,`Ação sem responsável: ${a.titulo}`)}
@@ -45733,8 +45735,8 @@ const MigWaste={
    viram ações aqui ao abrir a página. Id fixo AC-R-<id> e ref da origem: abrir de novo (ou em outra estação) não duplica. */
 const ImpReuniao={
  ja(r){return Store.data.acoes.some(a=>a.id==='AC-R-'+r.id||(a.origem||{}).ref===r.ref)},
- conv(r,em){const z=/^\d{4}-\d{2}-\d{2}$/.test(String(r.prazo||''))?r.prazo:null,lk=vacLinkSeguro(r.link);
-  return{id:'AC-R-'+r.id,titulo:String(r.titulo||'(sem descrição)').slice(0,200),descricao:String(r.descricao||''),status:'a fazer',prioridade:'media',responsavel:String(r.responsavel||''),responsavelId:String(r.responsavelId||'')||vacPessoa.id(r.responsavel),apoios:[],
+ conv(r,em){const z=dataReal(r.prazo)?r.prazo:null,fora=r.prazo&amp;&amp;!z?'\nPrazo escrito na reunião, sem data válida: '+r.prazo:'',lk=vacLinkSeguro(r.link);
+  return{id:'AC-R-'+r.id,titulo:String(r.titulo||'(sem descrição)').slice(0,200),descricao:String(r.descricao||'')+fora,status:'a fazer',prioridade:'media',responsavel:String(r.responsavel||''),responsavelId:String(r.responsavelId||'')||vacPessoa.id(r.responsavel),apoios:[],
    prazo:z,prazoOriginal:z,criadaEm:r.em||em,criadaPor:r.por||'',origem:{tipo:'reuniao',ref:r.ref,resumo:r.resumo||'Reunião diária',...(lk?{link:lk}:{})},vinculos:[],checklist:[],comentarios:[],evidencias:[]}},
  async rodar(){try{if(!(Store.test||vacDemo.ativo||(Store.dir&amp;&amp;Store.perm&amp;&amp;Store.baseFound&amp;&amp;!Store.readErr&amp;&amp;!Store.sumiu)))return;if(typeof vacFicha==='undefined')return;
   await vacFicha.carregar();const x=vacFicha.dados('portal'),L=x&amp;&amp;x.d&amp;&amp;Array.isArray(x.d.acoesReuniao)?x.d.acoesReuniao:[];
@@ -77067,8 +77069,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "d4ee9051b17a896d57c877cf4e4ff95c280308492c0858d6ab92e52bee6f7ff2",
-      "bytes": 1011251
+      "sha256": "410f52bd7fbc9f188d9db9951c591e3665e198f8211f08fabcf5b925e4cb23ce",
+      "bytes": 1011681
     },
     {
       "id": "linha",
@@ -77088,14 +77090,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "7c31b91f1f3dd5fb9496a2fcf058826e820f71513dd731606a997f4a0ac0354a",
-      "bytes": 1975662
+      "sha256": "082b7b5f84e73f0dce9cd274ac278656571899c934f778833fce44722a67479a",
+      "bytes": 1975779
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9de6af1414285491d8748a9411d4540b67757508812654fe0a2314591c6d232b",
+  "enginesSha256": "9643bb961e9a57566786f5b0bead00e9c567a9fbf2b69b660fc2ea8d225f9393",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
