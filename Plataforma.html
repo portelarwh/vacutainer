@@ -32338,8 +32338,8 @@ function openOrder(ordem){
   <td><button class="b sm" onclick="commentForm(${jsArg(ordem)},${jsArg(r.comp||'')})">Comentar</button></td></tr>`}).join('')}</table></div>
  <div class="row" id="dComent" style="margin-top:12px">
  <div><h3>Comentários e causas <button class="b sm" onclick="commentForm(${jsArg(ordem)},'')">+ Comentário</button></h3>
-  ${coms.length?coms.map(c=>`<div class="hist"><div class="h">${fmtDT(c.data)} · ${esc(autorC(c)||'—')} · ${esc(c.tipo)}${c.comp?' · componente '+esc(c.comp):''}${c.alteradoEm?' · editado':''}</div>${c.causa?`<b>${esc(c.causa)}${c.sub?' › '+esc(c.sub):''}</b><br>`:''}${esc(c.texto)}
-   <div><button class="b sm" onclick="commentForm(${jsArg(ordem)},${jsArg(c.comp||'')},${jsArg(c.id)})">Editar</button> <button class="b sm d" onclick="delComment(${jsArg(c.id)})">Excluir</button></div></div>`).join(''):'<p class="muted small">Sem comentários.</p>'}</div>
+  ${coms.length?coms.map(c=>(CM_VISTO.set(c.id,vistoCm(c)),`<div class="hist"><div class="h">${fmtDT(c.data)} · ${esc(autorC(c)||'—')} · ${esc(c.tipo)}${c.comp?' · componente '+esc(c.comp):''}${c.alteradoEm?' · editado':''}</div>${c.causa?`<b>${esc(c.causa)}${c.sub?' › '+esc(c.sub):''}</b><br>`:''}${esc(c.texto)}
+   <div><button class="b sm" onclick="commentForm(${jsArg(ordem)},${jsArg(c.comp||'')},${jsArg(c.id)})">Editar</button> <button class="b sm d" onclick="delComment(${jsArg(c.id)})">Excluir</button></div></div>`)).join(''):'<p class="muted small">Sem comentários.</p>'}</div>
  <div><h3>Ações <button class="b sm" onclick="actionForm(null,${jsArg(ordem)})" title="Abre Iniciativas / Ações com a ordem preenchida">+ Ação ↗</button></h3>
   ${acs.length?acs.map(a=>`<div class="hist"><div class="h">${esc(WAc.statusTxt(a))} · resp. ${esc(a.resp||'—')} · prazo ${fmtD(a.prazo)||'—'}${acVencida(a)?' · <b class="bad">vencida</b>':''}</div>${esc(a.desc)}${a.comp?' <span class="tag">'+esc(a.comp)+'</span>':''} <button class="b sm" onclick="actionForm(${jsArg(a.id)})">${a.inic?'Abrir ↗':'Editar'}</button></div>`).join(''):'<p class="muted small">Sem ações.</p>'}
   <h3 id="dVers" style="margin-top:12px">Versões importadas</h3>
@@ -32471,7 +32471,10 @@ const OPS={
  comentario(b,a){const v=a.v;
   if(a.ed){const x=b.comments.find(y=>y.id===a.id);if(!x||x.ativo===false)throw SAIU;const ap=a.forca?opForca(x,v):porCampo(x,a.viu,a.viuF,v,[['causa','sub']],quemCm);{x.hist=x.hist||[];x.hist.push({data:x.alteradoEm||x.data,user:x.alteradoPor||x.user,userId:x.alteradoPor?vacPessoa.id(x.alteradoPor,x.alteradoPorId):vacPessoa.id(x.user,x.userId),comp:x.comp,tipo:x.tipo,causa:x.causa,sub:x.sub,texto:x.texto});for(const k of ap)x[k]=v[k];Object.assign(x,{alteradoEm:a.em,alteradoPor:a.quem,alteradoPorId:a.quemId})}}
   else b.comments.push({id:a.novoId,ordem:a.ordem,...v,user:a.quem,userId:a.quemId,data:a.em,ativo:true})},   /* 1.12.10 · R-02: autor pelo ID */
- comentarioExcluir(b,a){const x=b.comments.find(y=>y.id===a.id);if(!x||x.ativo===false)throw SAIU;{x.ativo=false;x.excluidoEm=a.em;x.excluidoPor=a.quem;x.excluidoPorId=a.quemId}},
+ comentarioExcluir(b,a){const x=b.comments.find(y=>y.id===a.id);if(!x||x.ativo===false)throw SAIU;
+  /* WASTE-EXCLUI-EDITADO (25/12/2026): com viu (o texto na tela ao clicar), comentário que outra estação mudou depois não é excluído: conflito, como na edição */
+  if(a.viu&amp;&amp;!a.forca){const ks=Object.keys(a.viu).filter(k=>(x[k]??'')!==a.viu[k]);if(ks.length){const e=new Error('Outra estação mudou o comentário: nada foi excluído.');e.name=CONFLITO;e.lista=[{ks,outro:Object.fromEntries(ks.map(k=>[k,x[k]])),...quemCm(x,ks)}];throw e}}
+  {x.ativo=false;x.excluidoEm=a.em;x.excluidoPor=a.quem;x.excluidoPorId=a.quemId}},
  acao(b,a){const v=a.v,hoje=o=>{if(DONE_AC.slice(0,3).includes(o.status)&amp;&amp;!o.conclusao)o.conclusao=a.dia;return o};   /* WASTE-CONCLUSAO-HOJE: a data entra só quando algo é gravado */
   if(a.ed){const x=b.actions.find(y=>y.id===a.id);if(!x)throw SAIU;const ap=a.forca?opForca(x,v):porCampo(x,a.viu,a.viuF,v,[['status','conclusao'],['ordem','comp']],x=>{const h=(x.hist||[]).at(-1);return h?{quem:h.user||'',em:h.data,ultima:true}:{quem:x.user||'',em:x.abertura,ultima:true}});   /* o hist da ação só guarda status e prazo: diz quem alterou a ação por último */{x.hist=x.hist||[];x.hist.push({data:a.em,user:a.quem,status:x.status,prazo:x.prazo});for(const k of ap)x[k]=v[k];hoje(x)}}
   else b.actions.push(hoje({id:a.novoId,...v,abertura:a.dia,user:a.quem}))},
@@ -32516,8 +32519,10 @@ b.closest('[data-cf]').remove();feito()});
 function formSaiu(b,txt,rot){if(!b||!b.isConnected)return;$('#formConf')?.remove();let n=$('#formSaiu');if(!n){n=document.createElement('p');n.id='formSaiu';n.className='note w';n.setAttribute('role','alert');b.before(n)}n.textContent=txt;b.textContent=rot;
  const h=$('#mFormBody h3');if(h)h.textContent=h.textContent.replace(/^Editar (comentário|ação)/,(m,x)=>x==='ação'?'Nova ação':'Novo comentário')}
 async function gravaItem(label,mut,det,aviso,nada){const dono=donoAgora();try{await commit(label,mut,det,dono);return true}catch(e){if(e&amp;&amp;e.name===DONO_MUDOU)return false;if(e&amp;&amp;e.name===CONFLITO){renderAll();return{conflito:e}}if(e===NADA){renderAll();toast(nada||'Nada mudou. Nada foi gravado.',6000);return 'nada'}if(e!==SAIU)throw e;renderAll();toast(aviso,9000);return false}}
-async function delComment(id){const c=B.comments.find(x=>x.id===id);if(!c||!confirm('Excluir este comentário? Ele continua guardado no histórico.'))return;
- await gravaItem('Comentário excluído',opMut('comentarioExcluir',{id}),`ordem ${c.ordem}`,'Este comentário já foi excluído por outra estação (ou saiu num backup restaurado). Nada foi excluído de novo.');openOrder(c.ordem)}
+const vistoCm=c=>Object.fromEntries(['comp','tipo','causa','sub','texto'].map(k=>[k,c[k]??''])),CM_VISTO=new Map();   /* o que a janela da ordem mostra: a base pode ser relida com ela aberta */
+async function delComment(id){const c=B.comments.find(x=>x.id===id);if(!c)return;const viu=CM_VISTO.get(id)||vistoCm(c);if(!confirm('Excluir este comentário? Ele continua guardado no histórico.'))return;
+ const r=await gravaItem('Comentário excluído',opMut('comentarioExcluir',{id,viu}),`ordem ${c.ordem}`,'Este comentário já foi excluído por outra estação (ou saiu num backup restaurado). Nada foi excluído de novo.');
+ if(r&amp;&amp;r.conflito){const q=r.conflito.lista[0].quem;toast('Outra estação mudou este comentário'+(q?' ('+q+')':'')+' depois que você o abriu. Nada foi excluído. Confira o texto atual e, se ainda quiser, exclua de novo.',15000)}openOrder(c.ordem)}
 const ST_AC=['aberta','em análise','planejada','em andamento','aguardando recurso','aguardando validação','concluída','eficácia em acompanhamento','encerrada eficaz','encerrada sem eficácia','cancelada'];
 function actionForm(id,ordem){
  if(WAc.desvia(id,ordem))return;   /* 1.8.28 · WST-03 */
@@ -76161,8 +76166,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "818ea6258bb7c6aff82ace7e065644ee367ddd2f659ff3506b433973d5c23edc",
-      "bytes": 1322475
+      "sha256": "50a82e11dac6b914cd17da19fb63d55861639a939c0e07dae36662fc98c2145a",
+      "bytes": 1323445
     },
     {
       "id": "gel",
@@ -76217,7 +76222,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "54911c340e88ad176a203b828ea2ec50386715e58be7fe74b738d4df22cbd081",
+  "enginesSha256": "32cae12c9b896df22c0a444288ba2bfbaddb450edb5ddb2b95344f4f1d0775ac",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
