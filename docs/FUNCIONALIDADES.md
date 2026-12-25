@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Waste confere antes de gravar e filas de aba fechada · plataforma 3.2.236, Waste 3.1.23, Gel 3.0.13, Paradas 3.2.1, Equipamentos 3.12.1, Iniciativas / Ações 3.0.12 (25/12/2026; em revisão)
+
+- **Waste (WASTE-CONFERE):** toda gravação confere a base antes de escrever. Se ela mudou, relê e refaz a alteração, até 3 vezes; depois a alteração espera na fila, com aviso. Base que sumiu não é recriada.
+- **Waste, F5 no meio da gravação (WASTE-F5-GRAVANDO):** a página lê a própria fila antes de conectar e grava logo.
+- **Waste, excluir comentário (WASTE-EXCLUI-EDITADO):** se outra estação acabou de editar, nada é excluído e o aviso diz quem mudou.
+- **Aba fechada (FILA-RECOLHE-ABERTA):** em Waste, Gel, Paradas, Equipamentos e Iniciativas, a aba aberta recolhe o lançamento pendente em cerca de 10 s, uma única vez.
+- **Outra pasta (FILA-OUTRA-PASTA):** aviso fixo diz quantas alterações esperam e o nome da pasta; nada é gravado na pasta errada.
+- **Criar base recusado (LEITURA-CRIA-ORIGEM):** volta à pasta anterior e à origem dela.
+- **Linha 360°:** ainda não tem a parte de aba fechada, outra pasta e criar base recusado (PENDENCIAS).
+
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
 - **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
