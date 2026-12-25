@@ -1,6 +1,6 @@
 // TROCA-PESSOA (25/12/2026): Ana digita e não salva, Trocar usuário, Bia entra com a senha digitada. O texto da Ana não fica na tela, não é salvo pela Bia e sai com um aviso só, sem o
 // conteúdo; antes, a troca pergunta. Vale igual em todos os módulos. A mesma pessoa que volta encontra o texto; gravação em curso ou na fila fica com quem salvou. Dados fictícios.
-// Uso: node troca-pessoa.cjs [módulos separados por vírgula ou geral]; Linha 360°, Produção, Administração e o caso geral estão em troca-pessoa-2.cjs
+// Uso: node troca-pessoa.cjs [módulos separados por vírgula ou geral]; Linha 360°, Produção, Administração e o caso geral estão em troca-pessoa-2.cjs; Waste com outra aba, prazo, ficha salva e pendência da Produção em troca-pessoa-3.cjs
 process.env.FIXTURE_ADM_EDITA = '1';   // a pessoa fictícia edita os cadastros
 const assert = require('assert/strict'), crypto = require('crypto'), duas = require('./duas-estacoes.cjs'), falhas = [], so = (process.argv[2] || 'gel,perdas,equip,inic,paradas').split(',');
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 420)); } };
@@ -90,5 +90,67 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
       await A.f.waitForFunction(() => Store.perm && !Store.saving && !Store.queue.length, null, { timeout: 30000 }); await A.p.waitForTimeout(1500); const g = await gravadas(A.p); assert.equal(g.n, n0 + 1); assert.equal(g.por.at(-1), nome); });
     assert.deepEqual([A.erros, A2.erros], [[], []]);
   }, ['A', 'A'], { bases });
+  /* outra aba no meio da escrita do Waste: termina com quem clicou; o que a base recusa é avisado pela casca, com o nome da ação, também depois da recarga */
+  const lenta = (E, ms) => E.f.evaluate(ms => { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { await new Promise(r => setTimeout(r, ms)); return o.apply(this, a); }; }, ms);
+  if (so.includes('waste')) await duas('perdas', 'Módulo Waste', async (A, A2) => {
+    for (const E of [A, A2]) { E.p.setDefaultTimeout(25000); E.p.on('dialog', d => d.accept().catch(() => { })); await quieta(E); await forca(E.p); await vigia(E.p); } await A.p.waitForTimeout(2500);
+    const nome = await A.f.evaluate(() => vacPessoa.eu().nome), base = () => A.p.evaluate(() => __ler('perdas-base.json'));
+    const comTroca = async (clica, meio) => {
+      if (await eu(A) !== ANA) { await troca(A2.p, ANA); await some(A); A.f = await quadro(A.p, 'perdas'); await quieta(A); } await avisos(A.p);
+      await A.f.evaluate(() => { copiaDia = async () => false; const o = readRemote; readRemote = async (...a) => { readRemote = o; await new Promise(r => setTimeout(r, 6000)); return o(...a); }; }); await lenta(A, 1000); await clica(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); if (meio) await meio();
+      await troca(A2.p, BIA); await some(A); A.f = await quadro(A.p, 'perdas'); assert.equal(await eu(A), BIA); await A.p.waitForTimeout(2000); return avisos(A.p); };
+    await caso('Waste, Salvar comentário e a Bia entra por outra aba: grava com o nome da Ana, uma vez, e nada diz "descartado"', async () => {
+      const av = await comTroca(async () => { await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'COM-OUTRA-ABA'); await A.f.locator('#cmSave').click(); });
+      const b = await base(); assert.deepEqual(b.comments.filter(c => c.texto === 'COM-OUTRA-ABA').map(c => [c.user, c.userId]), [[nome, ANA]]); assert.equal(b.audit.at(-1).uid, ANA); assert.equal(conta1(av, AVISO), 0, JSON.stringify(av)); });
+    await caso('Waste, Excluir comentário e a Bia entra por outra aba: exclui com o nome da Ana', async () => {
+      const id = (await base()).comments.find(c => c.texto === 'COM-OUTRA-ABA')?.id; assert.ok(id, 'faltou o comentário do caso anterior'); await comTroca(() => A.f.evaluate(id => { delComment(id); }, id));
+      const c = (await base()).comments.find(c => c.id === id); assert.deepEqual([c.ativo, c.excluidoPor, c.excluidoPorId], [false, nome, ANA]); });
+    await caso('Waste, Fechar mês e a Bia entra por outra aba: fecha com o nome da Ana, uma vez', async () => {
+      await comTroca(async () => { const p = await A.f.evaluate(() => { showTab('fech'); renderFechamento(); return buildExports().porMes.map(x => x.per).find(p => { const c = B.closings.filter(x => x.per === p).pop(); return !c || c.status !== 'fechado'; }); }); assert.ok(p); comTroca.p = p; await A.f.evaluate(p => { closeMonth(p); }, p); });
+      const b = await base(); assert.deepEqual(b.closings.filter(c => c.per === comTroca.p && c.status === 'fechado').map(c => [c.user, c.userId]), [[nome, ANA]]); assert.equal(b.audit.filter(a => a.a === 'Mês fechado').at(-1).uid, ANA); });
+    await caso('Waste, a base recusa (o item saiu) depois que a Bia entrou: o aviso sobrevive à recarga e diz a ação e de quem', async () => {
+      const av = await comTroca(async () => { await A.f.evaluate(() => { const m = opMut('comentarioExcluir', { id: 'nao-existe' }), o = readRemote; readRemote = async (...a) => { await new Promise(r => setTimeout(r, 6000)); return o(...a); }; commit('Comentário excluído', m, 'teste'); }); });
+      const t = av.join('\n'); assert.match(t, /Comentário excluído/); assert.ok(t.includes(nome) && /não foi gravada/.test(t), t); });
+    await caso('Waste, a pasta para: vencido o prazo, a alteração segue na fila com o nome da Ana e a troca continua; a pasta volta e grava uma vez', async () => {
+      if (await eu(A) !== ANA) { await troca(A2.p, ANA); await some(A); A.f = await quadro(A.p, 'perdas'); await quieta(A); }
+      await A.p.evaluate(() => { window.__vacPrazoTrocaMs = 3000; }); await lenta(A, 1e9); await A.f.evaluate(() => { copiaDia = async () => false; }); await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'COM-PRAZO'); await A.f.locator('#cmSave').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando');
+      await troca(A2.p, BIA); await some(A); A.f = await quadro(A.p, 'perdas'); assert.equal(await eu(A), BIA); await A.f.waitForFunction(() => !vacPagina.pendente(), null, { timeout: 30000 }); await A.p.waitForTimeout(1000);
+      assert.deepEqual((await base()).comments.filter(c => c.texto === 'COM-PRAZO').map(c => [c.user, c.userId]), [[nome, ANA]]); });
+    await caso('Waste, a pasta para e o navegador está cheio: a página só segue depois de baixar a alteração', async () => {
+      await troca(A2.p, ANA); await some(A); A.f = await quadro(A.p, 'perdas'); await quieta(A); await lenta(A, 1e9);
+      await A.f.evaluate(() => { copiaDia = async () => false; WF.fila().espelhar = async () => false; const f = WF.fila; WF.fila = function () { const x = f.apply(this, arguments); x.espelhar = async () => false; return x; }; });
+      await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'COM-CHEIO'); await A.f.locator('#cmSave').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); const velho = A.f; await troca(A2.p, BIA);
+      const bt = A.p.getByRole('button', { name: 'Baixar a alteração e seguir' }); await bt.waitFor({ timeout: 20000 }); assert.equal(velho.isDetached(), false);
+      const [dl] = await Promise.all([A.p.waitForEvent('download'), bt.click()]); const j = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')); assert.match(JSON.stringify(j), /COM-CHEIO/); assert.ok(JSON.stringify(j).includes(nome)); await some(A); A.f = await quadro(A.p, 'perdas'); assert.equal(await eu(A), BIA); });
+  }, ['A', 'A'], { bases });
+  /* o mesmo prazo nos outros motores: a pasta para no meio da gravação */
+  const PARA = {
+    equip: ['equipamentos-base.json', () => { Store.commit({ k: 'os', it: { id: novoId('OS'), equipamento: eqs()[0].codigo, tipo: 'corretiva', prioridade: 'media', status: 'aberta', criadaEm: new Date().toISOString(), titulo: 'MARCA-PRAZO', descricao: '' } }); }],
+    portal: ['portal-base.json', () => { Store.commit('Observação de teste', b => { b.config = b.config || {}; b.config.marcaPrazo = 'MARCA-PRAZO'; }, 'MARCA-PRAZO'); }],
+    oee: ['oee-vacutainer-base.json', () => { Store.S.db.settings = Store.S.db.settings || {}; Actions.setSettings({ tvRotateSec: 77 }); }] };
+  for (const [m, [arq, faz]] of Object.entries(PARA)) if (so.includes('prazo')) await duas(m, 'Módulo ' + TITULO[m], async (A, A2) => {
+    for (const E of [A, A2]) { E.p.setDefaultTimeout(25000); await quieta(E); await forca(E.p); } await A.p.waitForTimeout(3000);
+    await caso(TITULO[m] + ', a pasta para no meio da gravação: vencido o prazo, a troca continua e a alteração grava uma vez com o nome da Ana', async () => {
+      const nome = await A.f.evaluate(() => vacPessoa.eu().nome); await A.p.evaluate(() => { window.__vacPrazoTrocaMs = 3000; }); await lenta(A, 1e9); await A.f.evaluate(faz); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando');
+      await troca(A2.p, BIA); await some(A); A.f = await quadro(A.p, m); assert.equal(await eu(A), BIA);
+      /* a Produção guarda e oferece, dizendo de quem é */
+      if (m === 'oee') { assert.match(await A.f.locator('[data-vac-pend-de]').innerText(), new RegExp(nome)); await A.f.locator('#pApply').click(); }
+      const ve = () => A.p.evaluate(async ([arq, m]) => { const b = await __ler(arq), L = b.auditoria || b.auditLog || b.audit || []; return L.filter(a => m === 'oee' ? a.field === 'tvRotateSec' : JSON.stringify(a).includes(m === 'equip' ? '"os"' : 'MARCA-PRAZO')).map(a => m === 'oee' ? a.userId : a.por || a.user || a.u); }, [arq, m]);   /* a cópia de teste não dá nome à Produção: vale o ID */
+      let L = []; for (let i = 0; i < 40; i++) { L = await ve(); const ok = m === 'equip' ? await A.p.evaluate(async a => (await __ler(a)).os.filter(o => o.titulo === 'MARCA-PRAZO').length, arq) : L.length; if (ok) { assert.equal(ok, 1); break; } await A.p.waitForTimeout(500); }
+      assert.equal(L.at(-1), m === 'oee' ? ANA : nome, JSON.stringify(L)); });
+  }, ['A', 'A'], { bases });
+  if (so.includes('ficha')) await duas('portal', 'Módulo Administração', async A => {
+    A.p.setDefaultTimeout(15000); await quieta(A); await forca(A.p); await A.p.waitForTimeout(2500); await A.f.evaluate(() => { try { Lock.on(Cad.D.seguranca?.senhaHash || 'x'); } catch (e) { } });
+    await caso('Administração: ficha salva e ainda aberta não é texto por salvar', async () => {
+      await A.f.evaluate(() => { App.tab = 'cad'; Cad.ui.sec = 'equipamentos'; App.render(); Ficha.abrir('equipamentos', Cad.D.equipamentos.find(e => e.ativo !== false).codigo); }); const c = A.f.locator('#fBox [data-p="nome"]:enabled').first(); await c.click(); await A.p.keyboard.press('End'); await A.p.keyboard.type(' X9');
+      assert.equal(await A.f.evaluate(() => vacPagina.temDigitado()), true); await A.f.locator('#fSalvar').click(); await A.f.waitForFunction(() => !vacPagina.escrita(), null, { timeout: 20000 }); assert.equal(await A.f.evaluate(() => Ficha.aberta()), true); assert.equal(await A.f.evaluate(() => Cad.D.equipamentos.some(e => / X9$/.test(e.nome))), true);
+      assert.equal(await A.f.evaluate(() => vacPagina.temDigitado()), false, 'a ficha salva conta como não salva'); });
+  }, ['A'], { bases });
+  if (so.includes('pend')) await duas('oee', 'Módulo Produção', async A => {
+    A.p.setDefaultTimeout(15000); await quieta(A);
+    await caso('Produção: a janela Gravar agora / Descartar diz de quem é a pendência', async () => {
+      await A.f.evaluate(() => { const db = JSON.parse(JSON.stringify(Store.S.db)); db.auditLog.push({ id: 'au-x', ts: new Date().toISOString(), user: 'Nome Antigo', userId: '9099', action: 'edição', entity: 'x', field: 'y' }); offerPending({ id: 'px', at: new Date().toISOString(), mode: 'pasta', db, ids: ['au-x'], n: 1, baseVersion: Store.S.baseVersion, baseId: Store.S.db.baseId }); });
+      const t = await A.f.locator('[data-vac-pend-de]').innerText({ timeout: 4000 }); assert.match(t, /Pessoa Fictícia A/); });
+  }, ['A'], { bases });
   assert.deepEqual(falhas, []); console.log('ok troca de pessoa');
 })().catch(e => { console.error(e); process.exitCode = 1; });
