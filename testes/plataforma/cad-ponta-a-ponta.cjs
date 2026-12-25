@@ -16,6 +16,7 @@
 //      equipamento fora do cadastro fica no celular, com aviso (fotosFora);
 //  P11 juiz 2: aprovada com foto de equipamento fora do cadastro: o celular guarda a foto, avisa, Baixar entrega e Apagar (com confirmação) tira.
 // Exclusivamente dados fictícios; sem internet (pedido externo reprova).
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { execFileSync } = require('child_process'), { devices } = require('playwright');
 const abrirPasta = require('./pasta-ficticia.cjs');

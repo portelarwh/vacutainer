@@ -1,5 +1,6 @@
 // ADM-FILA-FECHADA · duas abas da Administração no mesmo computador. A que fecha com alteração por gravar, muito depois de a outra abrir, tem a fila recolhida pela outra, sem F5.
 // Aba aberta, mesmo com o sinal de vida atrasado (segundo plano), nunca perde a fila para a outra. Caminho real: nada aqui chama Cad.recolher() à mão. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [];
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 500)); } };
 (async () => {

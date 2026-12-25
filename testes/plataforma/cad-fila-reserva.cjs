@@ -1,5 +1,6 @@
 // CAD-FILA-RESERVA: quando o navegador não guarda a fila do cadastro (IndexedDB recusa), a alteração pendente vai para a reserva e volta ao reabrir a página,
 // uma vez só, e só na aba dona (ou quando ela já fechou). Duas abas do mesmo computador na mesma pasta fictícia. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [], NOME = 'vacutainer-cadastros.json';
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 600)); } };
 (async () => {

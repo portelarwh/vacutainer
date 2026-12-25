@@ -1,5 +1,6 @@
 // Administração com duas estações: o que NÃO pode voltar para a pasta (backup recolocado, cadastro recriado, outra pasta), duas abas do mesmo computador,
 // leitura lenta, mesma revisão com conteúdo diferente na portal-base e pendência antiga gravada ao conectar. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), CF = 'vacutainer-cadastros.json', PF = 'portal-base.json';
 const preparar = async (A, B) => {
   for (const x of [A, B]) {
