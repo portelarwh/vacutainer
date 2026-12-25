@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## PRAZO-REUNIAO · Administração: prazo da ação na Reunião diária (25/12/2026; em revisão)
+
+- **O que era:** o "+ Ação" lia o texto do prazo (20/11/2026) no lugar da data e recusava todo prazo digitado, com "Prazo inválido". Reconectar a pasta ou sincronizar apagava a ação digitada e não salva; e a data digitada, ainda com o cursor nela, sumia quando uma gravação terminava.
+- **Como ficou:** o prazo digitado é gravado; data que não existe continua recusada, com o texto no campo. O digitado e o cursor ficam nesses redesenhos. A data em digitação volta em todas as páginas que usam a guarda comum (`vacPagina`).
+- **Teste:** `adm-reuniao-digitado`.
+
 ## Perdas ao gravar e restaurar · plataforma 3.2.244, Produção 3.2.3, Administração 3.1.6 (25/12/2026; em revisão)
 
 - **ORD-GRAVA-JANELA (Ordens da Produção).** Gravar uma importação confere `ordens-base.json` na hora de escrever. Se outra estação gravou no meio, a página relê o arquivo e reaplica só as competências que você importou: meses diferentes ficam os dois. Na mesma competência fica a última gravada, a anterior vai para 00. Backups/Ordens, e quem gravou a anterior vê uma faixa vermelha na aba Ordens, com quem trocou e quando. A faixa também aparece se a importação sumiu do arquivo, até 30 dias depois, neste navegador, e sai com "Entendi". Quem substitui já vendo a versão anterior não gera aviso.

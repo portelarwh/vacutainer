@@ -4104,7 +4104,15 @@ window.vacPagina = (() => {
      (só o registro novo entrou), então a comparação é pelas escolhas da página */
   /* cartao = o formulário que foi salvo: o que está nele foi entregue e não volta, só o que for digitado depois */
   const marcaGravado = cartao => { for (const [c, t] of [...tocados]) if (c.isConnected) { const meu = cartao &amp;&amp; cartao.contains(c); if (t.segredo) { if (meu) tocados.delete(c); continue; } t.s = lerCampo(c); if (meu) t.v0 = t.s; } };
-  function guardaDigitado(gravou) {
+  /* data sendo digitada (texto dd/mm/aaaa com o foco, ainda não confirmado): volta ao campo de texto do mesmo campo de data, com o cursor (25/12/2026) */
+  function guardaData(gravou) {
+    const t = document.activeElement, s = t &amp;&amp; t.dataset &amp;&amp; t.dataset.vdfTexto ? t.closest('.vdf')?.querySelector('.vdf-s') : null; if (!s || typeof vacDatas === 'undefined' || vacDatas.parse(t.value) === s.value) return () => { };
+    const k = sigCampo(s), l = todosCampos().get(k), i = l.indexOf(s), n = l.length, v0 = s.value, v = t.value, a = t.selectionStart, b = t.selectionEnd, cena = gravou ? null : cenaCampo(s, escolhas());
+    return () => { const m = todosCampos().get(k), e = m &amp;&amp; m.length === n ? m[i] : null; if (!e || e === s || e.disabled || e.value !== v0 || cena &amp;&amp; !mesmaCena(cena, cenaCampo(e, escolhas()))) return;
+      vacDatas.aplicar(e.parentNode); const x = e.closest('.vdf')?.querySelector('.vdf-t'), f = document.activeElement; if (!x) return; x.value = v; if (f &amp;&amp; f !== document.body &amp;&amp; f !== x) return; x.focus({ preventScroll: true }); x.setSelectionRange(a, b); };
+  }
+  function guardaDigitado(gravou) { const data = guardaData(gravou), volta = guardaCampos(gravou); return () => { try { volta(); } finally { data(); } }; }
+  function guardaCampos(gravou) {
     const at = gravou ? document.activeElement : null, foco = at &amp;&amp; at.matches(CAMPO) ? { k: sigCampo(at), i: todosCampos().get(sigCampo(at)).indexOf(at) } : null; if (foco) try { foco.a = at.selectionStart; foco.b = at.selectionEnd; } catch (e) { }
     const L = [], antes = tocados.size ? todosCampos() : null, geral = tocados.size ? escolhas() : '';
     /* primeiro passa todos para o campo novo, depois compara: a cena de um campo depende de saber quais dos outros a pessoa mexeu (25/12/2026) */
@@ -6407,8 +6415,10 @@ const App={tab:'geral',
  /* depois de gravar: o que foi digitado após o clique em Salvar continua no campo */
  refaz(){const v=window.vacPagina&amp;&amp;vacPagina.digitado?vacPagina.digitado():null;try{this.render()}finally{if(v)v()}},
  afterChange(){this.refaz()},
- async onConnect(){await Promise.all([Logo.load(),readModules(true),Cad.ler()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();/* a fila recuperada grava ao conectar, sem esperar a conferência de 60 s */this.render();Vers.scan().then(()=>{if(!emEdicao()&amp;&amp;!$('.modal.on'))this.render()})},
- async onSync(force){await Promise.all([readModules(force),Cad.ler(),Vers.scan()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();this.render()},
+ async onConnect(){await Promise.all([Logo.load(),readModules(true),Cad.ler()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();/* a fila recuperada grava ao conectar, sem esperar a conferência de 60 s */this.renderGuardando();Vers.scan().then(()=>{if(!emEdicao()&amp;&amp;!$('.modal.on'))this.render()})},
+ async onSync(force){await Promise.all([readModules(force),Cad.ler(),Vers.scan()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();this.renderGuardando()},
+ /* a pasta reconectou ou a pessoa sincronizou: o digitado e não salvo, o foco e a rolagem ficam */
+ renderGuardando(){if(window.vacPagina&amp;&amp;vacPagina.guardando)vacPagina.guardando(()=>this.render());else this.render()},
  topExtra(){const cad=Cad.base?vacCadPilula(Cad.base.rev,{fonte:Cad.fonte==='teste'?'teste':Cad.fonte==='pasta'?'pasta':'copia',revAt:Cad.base.revAt,revBy:Cad.base.revBy,portal:true}):'';if(Store.mode!=='pasta'&amp;&amp;!MOD.teste)return cad?' '+cad:'';return' '+systems().filter(s=>s.id!=='portal'&amp;&amp;!s.futuro&amp;&amp;!emConstr(s)).map(s=>{const x=MOD.data[s.id];return`<span class="pill ${x&amp;&amp;!x.erro?(x.antigo?'warn':'ok'):'none'}" title="${esc(x?x.erro||s.base+(x.antigo?' lido no local antigo ('+x.pasta+'/)':' lido'):'não lido')}">${esc(s.nome)}</span>`}).join(' ')+' '+cad},
  tv(){location.hash='tv';TV.start(tvSlides,{titulo:'Linha Vacutainer',seg:20})},
  async tvRefresh(){await readModules(false)}};
@@ -12098,6 +12108,8 @@ const umaVez=(b,fn)=>{if(b.disabled)return;const p=fn();if(!p)return;b.disabled=
 const reuTit=t=>': '+(String(t||'').length>60?String(t).slice(0,59)+'…':String(t||''));   /* a auditoria (e o aviso de perda) diz qual item */
 function reuGravar(label,fn){const k=reuChave(Reu.dia,Reu.rec);return Store.commit(label,B=>{const R=(B.reunioes||{})[k]||{itens:[],foto:null};fn(R);(B.reunioes=B.reunioes||{})[k]=R},k)}
 /* os campos esvaziam no clique: o que vier depois já é outro item. Se a base recusar, o texto volta para o campo que continua vazio */
+/* PRAZO-REUNIAO (25/12/2026): a data tem dois campos, o texto dd/mm/aaaa e o original, com a mesma classe; a gravação usa o original. Antes lia o texto e recusava todo prazo digitado */
+const reuPrazo=r=>r.querySelector('.reu-ap[type=date]');
 function reuGravarLimpa(C,label,fn){const V=C.map(c=>c.value);C.forEach(c=>{c.value=''});return reuGravar(label,fn).catch(e=>{C.forEach((c,i)=>{if(c.isConnected&amp;&amp;!c.value)c.value=V[i]});throw e})}
 /* 3.2.133 · o item pode ter saído da base (outra pessoa gravou antes, ou ele só existia na alteração não gravada): recusa em vez de confirmar sem gravar */
 function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
@@ -12129,10 +12141,10 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravarLimpa([$('#rNovo')],'Reunião: item de pauta'+reuTit(t),R=>{R.itens.push(it)}).then(()=>App.refaz())});
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
  $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim(),por=user();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=por}).then(()=>{Store.confirmar('Decisão gravada.');App.refaz()})}));
- $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),pz=r.querySelector('.reu-ap').value||null;
-  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz&amp;&amp;(!/^\d{4}-\d{2}-\d{2}$/.test(pz)||isNaN(new Date(pz+'T12:00:00Z'))||new Date(pz+'T12:00:00Z').toISOString().slice(0,10)!==pz)){toast('Prazo inválido: essa data não existe.',1);return}
-  const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
-  return reuGravarLimpa(['aq','ar','ap'].map(c=>r.querySelector('.reu-'+c)),'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
+ $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),dt=reuPrazo(r),tx=dt.closest('.vdf')?.querySelector('.vdf-t'),pz=tx?vacDatas.parse(tx.value):dt.value;   /* vale a data que está na tela; null = não existe */
+  if(!q){toast('Diga o que fazer na ação.',1);return}if(pz===null){toast('Prazo inválido: essa data não existe.',1);return}
+  const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz||null,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
+  return reuGravarLimpa([r.querySelector('.reu-aq'),r.querySelector('.reu-ar'),dt],'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
  $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map(x=>[x[0]+' ('+x[2]+')',x[1]]);const por=user();return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
@@ -34748,6 +34760,7 @@ th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--ink)}th .sarr{
 .logoprev{display:flex;align-items:center;min-height:52px;padding:var(--sp-4,4px) var(--sp-8,8px);background:var(--surface);border:1px dashed var(--line);border-radius:var(--r)}.logoprev img{height:42px;width:auto;max-width:220px;object-fit:contain}
 .themeopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8,8px)}@media (max-width:520px){.themeopts{grid-template-columns:minmax(0,1fr)}}
 .themeopt{display:flex;gap:var(--sp-8,8px);align-items:flex-start;padding:var(--sp-8,8px);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);cursor:pointer}.themeopt:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.themeopt small{display:block;color:var(--muted);font-size:12px}
+.nao-gravado{border-color:var(--warn)!important;background:var(--warn-bg)!important;outline:2px dashed var(--warn);outline-offset:1px}
 .catform{display:flex;flex-direction:column;gap:var(--sp-8,8px);padding:var(--sp-12,12px);border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
 .swatches{display:flex;flex-wrap:wrap;gap:var(--sp-4,4px);align-items:center}
 .sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
@@ -38334,6 +38347,19 @@ for(const t of['pointerup','pointercancel','dragend'])document.addEventListener(
 /* o que está na tela agora, que pode ser mais antigo que a memória enquanto o redesenho espera. É o "visto" de quem edita direto na tabela: se outra estação mudou o mesmo item,
    a junção fica com o dela e avisa, em vez de cobrir. Cada gravação própria atualiza só o seu item */
 let TELA={};
+/* CASCA-ABA-RELIGA (25/12/2026): a página recusou gravar um campo digitado do Simulador (base ainda não lida). O digitado continua no campo, marcado, e volta em cada
+   redesenho da mesma aba, enquanto o valor da base for o que a pessoa viu. Enter tenta gravar de novo, Esc desfaz; trocar de aba descarta. s = campo, v = digitado, a = valor da base */
+const RECUSADO=new Map();
+const campoMudou=()=>{const e=window.event,a=e&amp;&amp;e.type==='change'?e.target:null;return a&amp;&amp;digitavel(a)&amp;&amp;a.closest('#panel')?{s:campoSel(a),v:a.value,a:a.defaultValue}:null};
+const recusou=c=>{if(c&amp;&amp;c.s&amp;&amp;c.v!==c.a)RECUSADO.set(c.s,c);render()};
+function poeRecusados(mesma){if(!mesma)RECUSADO.clear();const fora=[];
+  for(const[s,r]of RECUSADO){const e=$('#panel').querySelector(s);if(!e||e.defaultValue!==r.a){RECUSADO.delete(s);if(r.v.trim()&amp;&amp;!(e&amp;&amp;e.defaultValue===r.v))fora.push(r.v.trim());continue}
+    if(!e.disabled){e.value=r.v;e.classList.add('nao-gravado');e.title='Não gravado · Enter grava · Esc desfaz'}}
+  if(fora.length)toast('O valor deste campo mudou na pasta. O que você digitou e não foi gravado não foi levado: "'+fora.join('" · "').slice(0,300)+'"',9000)}
+document.addEventListener('change',e=>{const a=e.target;if(RECUSADO.size&amp;&amp;a.classList&amp;&amp;a.classList.contains('nao-gravado')){RECUSADO.delete(campoSel(a));a.classList.remove('nao-gravado')}},true);
+document.addEventListener('keydown',e=>{const a=e.target;if(!a.classList||!a.classList.contains('nao-gravado')||e.isComposing)return;const r=RECUSADO.get(campoSel(a));if(!r)return;
+  if(e.key==='Enter'&amp;&amp;a.value===r.v)a.dispatchEvent(new Event('change',{bubbles:true}));   /* sem digitar de novo, o navegador não avisa a mudança */
+  else if(e.key==='Escape'){RECUSADO.delete(r.s);a.value=r.a;a.classList.remove('nao-gravado');a.removeAttribute('title');a.dispatchEvent(new Event('input',{bubbles:true}))}});
 function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
   if(ui.tab===ui._tela&amp;&amp;emEdicao()){ui.adiado=true;avisaAdiado();derive();DSIG=null;return}
   ui.adiado=false;avisaAdiado();const foco=campoAba(),fSel=foco&amp;&amp;campoSel(foco),fPos=foco&amp;&amp;foco.selectionStart!=null?[foco.selectionStart,foco.selectionEnd]:null,fTudo=!!foco&amp;&amp;digitavel(foco)&amp;&amp;(foco.type==='number'||tudoMarcado(foco)),fVal=foco&amp;&amp;foco.value,busca=foco&amp;&amp;foco.id==='q2'?foco.value:null;
@@ -38350,6 +38376,7 @@ function render(o){const soAba=!!(o&amp;&amp;o.aba);if(!soAba)memoClear();
   const aviso=vacGel.avisoCadastro(todayISO());
   const mesma=ui._tela===ui.tab;ui._tela=ui.tab;
   $('#panel').innerHTML=(aviso?`<div class="alert">${esc(aviso)}</div>`:'')+f();
+  poeRecusados(mesma);
   if(mesma&amp;&amp;fSel&amp;&amp;!foco.isConnected){const n=$('#panel').querySelector(fSel);if(n){if(busca!=null)n.value=busca;n.focus({preventScroll:true});if(digitavel(n))try{const mudou=busca==null&amp;&amp;n.value!==fVal;if(mudou&amp;&amp;!numerico(n))n.setSelectionRange(n.value.length,n.value.length);else if(mudou||busca==null&amp;&amp;fTudo)n.select();else if(fPos)n.setSelectionRange(...fPos)}catch(e){}}}
   enhanceTables();
   if(ui.tab==='prod')try{rgTubesLive()}catch(e){console.warn(e)}
@@ -39286,7 +39313,7 @@ const planState=(p,attr)=>{if(p.status==='done'||p.status==='early')return p.sta
 function pcpFocusPlan(pr){const P=pcpCfg();const cur=pr.lots.find(o=>o.rem0>0);const open=(P.plans||[]).filter(p=>p.status!=='done'&amp;&amp;p.status!=='early');
   return (cur&amp;&amp;cur.planId&amp;&amp;open.find(p=>p.id===cur.planId))||open.filter(p=>planBase(p)).pop()||null}
 function pcpBaseline(){return null}
-async function pcpSave(patch,msg,lots){const P={...pcpCfg(),...patch};const ch=newCh();ch.config={pcp:P};if(lots)ch.cfgVisto={...S.config,pcp:{...S.config.pcp,lots}};try{await backend.commit(ch)}catch(e){return}if(msg)toast(msg);render()}
+async function pcpSave(patch,msg,lots){const cp=campoMudou(),P={...pcpCfg(),...patch};const ch=newCh();ch.config={pcp:P};if(lots)ch.cfgVisto={...S.config,pcp:{...S.config.pcp,lots}};try{await backend.commit(ch)}catch(e){return recusou(cp)}if(msg)toast(msg);render()}
 async function pcpFreezePlan(id){const P=pcpCfg();const plan=(P.plans||[]).find(p=>p.id===id);if(!plan)return;const ids=new Set(P.lots.filter(l=>l.planId===id).map(l=>l.id));if(!ids.size)return;
   const s=pcpSchedule('plan',true);const attr=pcpAttr();const today=todayISO();const per={};
   P.lots.filter(l=>ids.has(l.id)).forEach(l=>Object.entries(attr[l.id].days).forEach(([d,t])=>{if(d<=today)per[d]=(per[d]||0)+t}));
@@ -39490,17 +39517,17 @@ function renderSim0(){
   return h1;
 }
 async function saveSupply(patch,visto){
-  const lim=sinceDays(60);const sup={};for(const [k,v] of Object.entries(patch.supply||S.supply))if(k>=lim)sup[k]=v;
+  const cp=campoMudou();  const lim=sinceDays(60);const sup={};for(const [k,v] of Object.entries(patch.supply||S.supply))if(k>=lim)sup[k]=v;
   const ch=newCh();ch.supply={supply:sup,supplyOn:patch.supplyOn!=null?patch.supplyOn:S.supplyOn,supplyCfg:{...S.supplyCfg,...(patch.supplyCfg||{})}};
   if(visto)ch.supplyVisto=visto;
-  try{await backend.commit(ch)}catch(e){}
+  try{await backend.commit(ch)}catch(e){return recusou(cp)}
   render();
 }
 const planViu=date=>{const v=(TELA.plan||S.plan)[date]??null;return{[date]:v}},planGrava=(plan,date)=>{const v=planViu(date);TELA.plan={...(TELA.plan||S.plan),[date]:plan[date]};return savePlan(plan,v)};
 async function savePlan(plan,visto){
-  const lim=sinceDays(60);const clean={};for(const [k,v] of Object.entries(plan))if(k>=lim)clean[k]=v;
+  const cp=campoMudou();  const lim=sinceDays(60);const clean={};for(const [k,v] of Object.entries(plan))if(k>=lim)clean[k]=v;
   const ch=newCh();ch.plan=clean;if(visto)ch.planVisto=visto;
-  try{await backend.commit(ch)}catch(e){}
+  try{await backend.commit(ch)}catch(e){return recusou(cp)}
   render();
 }
 const clampN=raw=>{const max=S.config.maxPerDay;let n=Math.round(parseNum(raw));if(n>max){toast(`Máximo de ${max} barris por dia. Ajustei para ${max}.`);n=max}return Math.max(0,n)};
@@ -77641,70 +77668,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "d3ee2dc6a472b7d4094c351665507f53cfc6546a4587cb01dfd9b5ac926bd172",
-      "bytes": 3055573
+      "sha256": "0af9f5fa3d5b3bb41a35fe4a29dcde9ba76df9300f471a1fe5f55af9f46b2a0d",
+      "bytes": 3056819
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "1f0c9566a6bf77c2b27ef046d9afab31052c8729ce3ffd54b1b4aa5a1a010341",
-      "bytes": 1345858
+      "sha256": "bff16adff04e1dcdcfd8d343e1dd8cb10b30aac98492732a359cb3b81c33ecf8",
+      "bytes": 1347104
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "1f70f0ce979e075653a8c466b66cc8f92f753c42b5e010c86e032ce5e5e6959c",
-      "bytes": 1941971
+      "sha256": "f180212f2fdf530046cfc57a85365adcdceeaa3f039e37cf1638fa0b2558baad",
+      "bytes": 1945357
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "d9043b665823361318e93946772d48da3cbac0436ba51e092138fb2edfd95dda",
-      "bytes": 1151439
+      "sha256": "86ceaa58e63adc99cb107f588bcaaf02800ad71c86bdfdac1c700e5a7d7c8f59",
+      "bytes": 1152685
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "65caaea03338f8a61a68ce4d6ed0a7b01620404121c9d1f9c391b1e39b19f189",
-      "bytes": 1069930
+      "sha256": "e89c5ba4e1368f2937dda1e78056359ee41cf18677c6aab072ebef477a25d054",
+      "bytes": 1071176
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "d8be923094e9ccc389d12c43fda39e3066940578ac4cc79c927feebafd57e142",
-      "bytes": 1013744
+      "sha256": "61225b3aec7b74d995c6b0bbf3a8223eddc4cd7f1aabedc7d091a1042300dc38",
+      "bytes": 1014990
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "73e60a70d915d4afc1b1a70f07ef4e5fa6ba85dbec3d261147c0d76606a63a34",
-      "bytes": 1891753
+      "sha256": "c9b48f48b7b380a4673d7ad7a54a1f8f3f21a177e8ec8e7d17956f5a20b1d1c0",
+      "bytes": 1892999
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a0fefba1b8997f079bdc249c366cd8be4fbab96c8629bcf22b3fcddd2a23905e",
-      "bytes": 848280
+      "sha256": "093c17ad8e4cc48fb9646dc73b9d225445c835f24deea3f50dfbecdf5d4d97b4",
+      "bytes": 849526
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "13930573a86e1319f95834a6d71c8fa68cd29129efce365877205ebf3748da5d",
-      "bytes": 1988346
+      "sha256": "bb023b3264485302d31e83772e061c33e9c5d7016e4a64690a7e6d51440e0e57",
+      "bytes": 1990088
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6c281df84a98ff59065b562ba66827ccf7b5533d29c5f9fea1aef104f889f440",
+  "enginesSha256": "d45bba5027421ca127eb8d918a5bfed619c32347b31579426724b30435c293a9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
