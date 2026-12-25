@@ -31,6 +31,6 @@ const pasta = n => `(async () => { const r = await navigator.storage.getDirector
   for await (const [k, h] of um.entries()) { if (h.kind !== 'file' || !k.endsWith('.json')) continue; const w = await (await b.getFileHandle(k, { create: true })).createWritable(); await w.write(await (await h.getFile()).text()); await w.close(); } return o; })()`;
 const lerEm = (x, n) => x.f.evaluate(async n => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(n)).getDirectoryHandle('00. Bases')).getFileHandle('perdas-base.json')).getFile()).text()), n);
 
-const meio = async (x, fn, ...a) => x.f.evaluate(async ([fn, a]) => { writeRemote = async () => { await __w(); throw new Error('confirmação falhou'); }; try { await eval(fn)(...a); } finally { writeRemote = __w; } }, [fn, a]);   // grava, mas a confirmação falha: a op fica na fila
+const meio = async (x, fn, ...a) => x.f.evaluate(async ([fn, a]) => { writeRemote = async (...l) => { await __w(...l); throw new Error('confirmação falhou'); }; try { await eval(fn)(...a); } finally { writeRemote = __w; } }, [fn, a]);   // grava, mas a confirmação falha: a op fica na fila
 function fim(nome) { if (falhas.length) throw new Error(falhas.length + ' de ' + nCasos + ' caso(s) falharam:\n- ' + falhas.join('\n- ')); console.log('ok ' + nome + ' (' + nCasos + ' casos)'); }
 module.exports = { kkbc, lista, caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, pasta, lerEm, meio };
