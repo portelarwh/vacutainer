@@ -42,6 +42,14 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       const d1 = await ler(); assert.equal(d1.comments.find(c => c.id === id).excluidoPor, por, 'trocou quem excluiu'); assert.equal(d1.audit.length, aud0, 'auditou de novo');
       assert.match(await av(A), /já foi excluído por outra estação/);
     });
+    // WASTE-EXCLUI-EDITADO (25/12/2026)
+    for (const releu of [false, true]) await caso('A clica Excluir no comentário que B acabou de editar' + (releu ? ' (a base já foi relida com a janela aberta)' : '') + ': nada é excluído, com aviso; ao ver o texto novo, exclui', async () => {
+      const id = await novo('original-ed' + releu); await A.f.evaluate(o => openOrder(o), ordem);
+      await B.f.evaluate(([o, id]) => commentForm(o, '', id), [ordem, id]); await B.f.fill('#cmTxt', 'texto novo de B'); await B.f.click('#cmSave'); await B.f.waitForFunction(() => !document.getElementById('mForm').classList.contains('on')); if (releu) await sync(A); await av(A);
+      const clica = () => A.f.locator(`button[onclick*="delComment"][onclick*="${id}"]`).first().click(), aud0 = (await ler()).audit.length;
+      await clica(); await A.f.waitForFunction(() => __av.length && !(ST.gravando > 0)); let d = await ler(), x = d.comments.find(c => c.id === id); assert.equal(x.ativo, true, 'excluiu sem avisar'); assert.equal(d.audit.length, aud0);
+      assert.match(await av(A), /Outra estação mudou este comentário[\s\S]*Nada foi excluído/); assert.match(await A.f.locator('#dComent').innerText(), /texto novo de B/);
+      await clica(); for (let i = 0; (d = await ler()).comments.find(c => c.id === id).ativo; i++) { assert.ok(i < 100, 'não excluiu na 2ª vez'); await A.p.waitForTimeout(100); } });
     // gravação lenta de A: a leitura da base espera o teste soltar (dá tempo de fechar o formulário e abrir outro)
     const segura = () => A.f.evaluate(() => { const o = readRemote; window.__solta = null; const p = new Promise(r => { window.__solta = r; }); readRemote = async (...a) => { readRemote = o; await p; return o(...a); }; });
     const solta = () => A.f.evaluate(() => window.__solta && window.__solta());

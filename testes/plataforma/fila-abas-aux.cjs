@@ -9,6 +9,15 @@ const MOD = [
   ['perdas', 'Módulo Waste', 'perdas-base.json', async t => { await commit('Comentário', opMut('comentario', { ed: false, id: null, novoId: 'com-' + t, ordem: '900', v: { tipo: 'comentário', texto: t } }), 'ordem 900'); return ['com-' + t, WF.origem]; }, 'WF.Q.filter(o=>WF.daqui(o))', 'WF.retidas()', () => syncNow(true), (b, id) => b.comments.filter(c => c.id === id).length + 100 * Math.max(0, b.audit.filter(a => a.op && b.audit.filter(x => x.op === a.op).length > 1).length)],
   ['gel', 'Módulo Gestão de Gel', 'fifo-base.json', async t => { const ch = newCh(), o = FS.pasta; ch.events.push({ id: 'ev-' + t, type: 'obs', at: nowDT(), text: t }); await backend.commit(ch); return ['ev-' + t, o]; }, 'FS.pending', '(FS.outras||[])', () => fsFlush(), (b, id) => b.events.filter(e => e.id === id).length],
 ];
+/* o mesmo campo, alterado em abas diferentes: [alterar(valor), valor na base] */
+const CAMPO = {
+  paradas: [t => { Store.commit({ k: 'cfg', key: 'zzMesmo', v: t }); }, b => b.config.zzMesmo],
+  equip: [t => { Store.commit({ k: 'osc', ac: Store.data.os[0].id, f: { descricao: t } }); }, b => b.os[0].descricao],
+  inic: [t => { Store.commit({ k: 'campos', ac: Store.data.acoes[0].id, f: { titulo: t } }); }, b => b.acoes[0].titulo],
+  /* a edição leva o que a pessoa viu: a 1ª grava, a 2ª (que não viu a 1ª) fica em "não gravadas", com aviso */
+  perdas: [async t => { const x = B.comments[0], v = { tipo: x.tipo, texto: t }; await commit('Comentário editado', opMut('comentario', { ed: true, id: x.id, novoId: uid(), ordem: x.ordem, v, viu: { ...x }, viuF: { tipo: x.tipo, texto: x.texto } }), 'ordem ' + x.ordem); }, b => b.comments[0].texto],
+  gel: [async t => { const ch = newCh(); ch.config = { zzMesmo: t }; await backend.commit(ch); }, b => b.config.zzMesmo],
+};
 /* roda na página e no quadro, e continua depois do F5: __fora = '1' na aba, a pasta lê e não grava */
 const inicio = () => { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = function (...a) { if (sessionStorage.getItem('__fora') === '1') return Promise.reject(new DOMException('pasta fora do ar', 'NotReadableError')); return o.apply(this, a); };
   /* duas-estacoes separa as estações por prefixo; a lista de bancos também sai sem ele, como no navegador */
@@ -25,6 +34,9 @@ module.exports = async function abas(mod, n, fn) {
         const h = await x.p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); x.f = await h.contentFrame(); await x.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); const c = x.f.waitForFunction(() => vacPagina.conectado(), null, { timeout: rota === 'perdas' ? 6000 : 60000 }); await (rota === 'perdas' ? c.catch(() => {}) : c); x.aberta = true; },
       fora: (x, v) => x.p.evaluate(v => sessionStorage.setItem('__fora', v ? '1' : ''), v),
       faz: (x, t) => x.f.evaluate(faz, t),
+      campo: (x, t) => x.f.evaluate(CAMPO[rota][0], t), valor: CAMPO[rota][1],
+      /* o relógio do Playwright é um só para todas as abas; o método original, sem a hora dos arquivos de duas-estacoes (que não roda numa aba já fechada) */
+      hora: s => { const c = X[0].p.clock; return Object.getPrototypeOf(c).setFixedTime.call(c, new Date(Date.parse('2026-11-15T12:00:00Z') + s * 1000)); },
       est: x => x.f.evaluate(([q, r]) => [eval(q).length, eval(r).length], [Q, R]),
       grava: x => x.f.evaluate(grava).catch(() => {}),
       fecha: async x => { x.aberta = false; const n = x.erros.length; await x.p.goto('about:blank'); x.erros.length = n; },   /* sai da página: solta o sinal e a trava; o preparo do teste não roda em about:blank */
