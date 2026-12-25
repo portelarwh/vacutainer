@@ -22465,8 +22465,12 @@ App.views.reports = {
     q('#rpReset').onclick = () => { R.summary = null; delete RS.resumo[chave]; re(); };
     const note = q('#rpNote'), marca = q('#rpRasc'), salvo = () => { const n = (db().reportNotes || []).find(x => x.key === chave &amp;&amp; !x.deleted); return n ? n.text : ''; };
     const meuRS = () => RS === App.rpRasc &amp;&amp; RS.dono === rpDono();   /* a pessoa ou a pasta mudou com a tela aberta: o texto na tela não é de quem está agora */
+    /* RELATORIO-RASCUNHO (juiz, 25/12/2026): o ponto de partida do rascunho é o comentário que a tela mostrou, não o da base na 1ª tecla.
+       A releitura troca a base na hora e a tela só se refaz no quadro seguinte: lido na tecla, o ponto de partida podia ser o comentário que
+       outra estação acabou de salvar, e Salvar gravava por cima dele sem aviso */
+    const mostrado = salvo();
     note.oninput = () => { if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
-      if (note.value === salvo()) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = salvo(); RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
+      if (note.value === mostrado) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
     /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
@@ -75999,8 +76003,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "786d6b964ae0d016463f7bef7a1f0b8a3dd75e6b61248659f8788c67dbc209ca",
-      "bytes": 2935504
+      "sha256": "8609293fa064803b665081e15b398f08c44332a24b738ca0d61ce88bb3f91a12",
+      "bytes": 2935908
     },
     {
       "id": "perdas",
@@ -76062,7 +76066,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0bd20dccfd12687dfe42319a6028c6cf278a9ae901992c9b6ddae036f18ae121",
+  "enginesSha256": "e8113faebca87eee9fbbc4c6c03ab69b632f60ea0f0fab60726ec543baabf654",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

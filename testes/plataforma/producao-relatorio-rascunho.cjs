@@ -8,6 +8,7 @@
 //   7 outra estação salvou o mesmo relatório: Salvar avisa com o texto dela · 8 exportar com rascunho avisa · 9 F5 pede confirmação
 //   10 outra pessoa ou pasta: o rascunho não passa · 10b sair e entrar outra pessoa sem a tela se refazer: ela não vê nem salva o de A
 //   4 Salvar comentário grava na base e tira a marca · 5 Descartar volta ao salvo
+//   11 a releitura traz o comentário da outra estação antes da 1ª tecla (tela ainda sem se refazer): Salvar avisa e não grava por cima
 // A observação do dia (Lançamento) já grava ao sair do campo, no dia certo: caso 6 guarda isso. Exclusivamente dados fictícios (pasta OPFS).
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
@@ -117,6 +118,24 @@ duas(async ({ A, B, erros, arquivo }) => {
   await A.f.evaluate(([u, i]) => { if (i == null) localStorage.removeItem('vac.userId'); else localStorage.setItem('vac.userId', i); vacAoTrocarUsuario(u); }, [u0, id0b]); await A.f.waitForTimeout(400);
   const v10c = await A.f.evaluate(() => (document.querySelector('#rpNote') || {}).value);
   caso(v10b !== 'Comentário de A antes de sair' && !n10b.some(x => /Comentário de A antes de sair/.test(x)) && v10c !== 'Comentário de A antes de sair', '10b sair da sessão e entrar outra pessoa: a tela se refaz, a outra não vê nem salva o comentário de A, e ele não volta (' + JSON.stringify({ v10b, n10b, v10c }) + ')');
+
+  // 11 (juiz, 25/12/2026) a releitura traz o comentário da outra estação antes da 1ª tecla e a tela ainda não se refez: o ponto de partida
+  // é o texto que a tela mostrou, então Salvar avisa com o texto dela e não grava por cima. Determinístico: o redesenho fica parado enquanto
+  // a releitura entra e a 1ª tecla é digitada (é a janela entre a troca da base e o quadro seguinte)
+  await A.f.evaluate(() => renderNow()); await A.f.waitForTimeout(300);
+  const k11 = await A.f.evaluate(() => App.rep.model.key), antes11 = await A.f.evaluate(() => document.querySelector('#rpNote').value);
+  await B.bringToFront(); await B.f.evaluate(() => Store.checkExternal().catch(() => { })); await B.f.evaluate(k => { Actions.saveReportNote(k, 'Comentário de B no caso 11'); }, k11); await gravaConfere(B, 'Comentário de B no caso 11');
+  await A.bringToFront(); await A.f.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); });
+  await A.f.click('#rpNote'); await A.keyboard.press('End');
+  const r11 = await A.f.evaluate(async () => { window.__rd = render; render = () => { }; await Store.checkExternal(); const n = (db().reportNotes || []).find(x => x.key === App.rep.model.key && !x.deleted);
+    return { naBase: n ? n.text : '', naTela: document.querySelector('#rpNote').value }; });
+  await A.keyboard.type(' e A no 11');
+  await A.f.evaluate(() => { render = window.__rd; delete window.__rd; });
+  await fora(); await A.f.waitForTimeout(300);
+  await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(1500); await grava(A);
+  const t11 = await tela(), base11 = ((await arquivo('oee-vacutainer-base.json')).reportNotes || []).filter(n => !n.deleted && n.key === k11).map(n => n.text);
+  caso(r11.naBase === 'Comentário de B no caso 11' && r11.naTela === antes11 && /Outra estação salvou outro comentário/.test(t11.avisos) && /Comentário de B no caso 11/.test(t11.avisos) && base11.includes('Comentário de B no caso 11') && t11.nota === antes11 + ' e A no 11' && t11.marca,
+    '11 a releitura traz o comentário da outra estação antes da 1ª tecla, com a tela ainda sem se refazer: Salvar avisa com o texto dela e não grava por cima (' + JSON.stringify({ r11, antes11, base11, nota: t11.nota, aviso: (t11.avisos || '').slice(0, 160) }) + ')');
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
