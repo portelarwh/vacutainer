@@ -80614,6 +80614,29 @@ async function lerDaPasta(folder, arquivo) {
   }
   return JSON.parse(await (await (await dir.getFileHandle(arquivo)).getFile()).text());
 }
+/* RESGATE-JA-GRAVADA (25/12/2026) · a pendência da Produção já entrou nesta base? O mesmo critério dela (naBase, em motor/oee): todos os IDs de auditoria na base, nenhuma restauração ou
+   importação da base depois deles e cada registro igual ao guardado. Só com certeza; qualquer dúvida, continua na lista */
+function pendenciaNaBase(pend, base) {
+  const aud = pend.db.auditLog || [], porId = new Map(aud.map((a) => [a.id, a])), ids = pend.ids ? pend.ids : aud.filter((a) => a.dbVersion > (+pend.baseVersion || 0)).map((a) => a.id);
+  const log = base?.auditLog || [], pos = new Map(log.map((a, i) => [a.id, i])), novas = aud.filter((a) => a.dbVersion > (+pend.baseVersion || 0));
+  if (!ids.length || base.baseId !== pend.baseId || ![...ids, ...novas.map((a) => a.id)].every((id) => id &amp;&amp; pos.has(id))) return false;
+  const ult = Math.max(...ids.map((id) => pos.get(id)));
+  if (log.some((a, i) => i > ult &amp;&amp; (a.action === "restaura\xE7\xE3o de backup" || a.action === "importa\xE7\xE3o" &amp;&amp; a.entity === "base"))) return false;
+  const acha = (db, a) => {
+    for (const d of db.productionDays || []) {
+      const L = { dia: [d], turno: d.shifts, intervalo: (d.shifts || []).flatMap((s) => s.intervals || []), parada: d.events, abono: d.events }[a.entity], x = (L || []).find((r) => r.id === a.entityId);
+      if (x) return JSON.stringify(x, (k, v) => k[0] === "_" ? void 0 : v);
+    }
+    return "";
+  };
+  return ids.every((id) => {
+    const a = porId.get(id);
+    if (!a) return false;
+    if (!["dia", "turno", "intervalo", "parada", "abono"].includes(a.entity)) return true;
+    const x = acha(pend.db, a);
+    return !!x &amp;&amp; x === acha(base, a);
+  });
+}
 /* itens guardados: { id, pagina, modulo, extra, quantidade, em, por[], origem: true | false | null, marcas[] (o que "Já conferi" cobre), ops[], copia } */
 async function listarProvisorias(folder) {
   const itens = [], grupos = /* @__PURE__ */ new Map(), nomes = (L) => [...new Set(L.filter((u) => u &amp;&amp; u !== "Sem nome"))];
@@ -80649,13 +80672,15 @@ async function listarProvisorias(folder) {
   /* PROD-PEND-PASTA (3.2.231): a Produção guarda cada pendência numa chave própria ('pend:' + id); a 'pending' antiga ainda é lida */
   const pendsOee = [await lerChave("oee-vacutainer-app", "kv", "pending"), ...(await comBanco("oee-vacutainer-app", "kv", (s) => s.getAll(IDBKeyRange.bound("pend:", "pend:\uffff"))) || [])].filter((p) => p &amp;&amp; p.db);
   for (const [ip, pend] of pendsOee.entries()) {
-    let origem = null, naBase = /* @__PURE__ */ new Set();
+    let origem = null, naBase = /* @__PURE__ */ new Set(), entrou = false;
     try {
       const base = await lerDaPasta(folder, "oee-vacutainer-base.json");
       origem = base.baseId === pend.baseId;
       naBase = new Set((base.auditLog || []).map((a) => a.id));
+      entrou = pendenciaNaBase(pend, base);
     } catch {
     }
+    if (entrou) continue;
     /* o dia, o turno e o intervalo de cada linha, para a lista dizer onde foi */
     const onde = {};
     for (const d of pend.db.productionDays || []) {
