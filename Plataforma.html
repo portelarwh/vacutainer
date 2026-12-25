@@ -1699,6 +1699,13 @@ async function vacVincularFila(store, pasta, semPerguntar) {
   if (store.fila) { store.fila.origem = origem; store.fila.reservar(todas); await store.fila.espelhar(todas); }
   return origem;
 }
+/* LEITURA-CRIA-ORIGEM (25/12/2026): "Não" em "Criar a base nesta pasta?" volta à pasta anterior e à origem dela: a alteração seguinte é da pasta conectada, e a
+   da pasta recusada fica retida, com aviso. Sem espera no meio: nenhuma alteração nasce com a pasta de um e a origem da outra */
+function vacVoltaOrigem(store, origem) {
+  if (!origem || origem === store.origem) return;
+  const todas = store.queue.concat(store.outrasFilas || []); store.origem = origem; if (store.fila) store.fila.origem = origem;
+  store.queue = vacOrdemFila(todas.filter(o => !o._pasta || o._pasta === origem)); store.outrasFilas = todas.filter(o => o._pasta &amp;&amp; o._pasta !== origem);
+}
 /* LINHA-SAVE-ABAS (23/12/2026): duas abas do mesmo navegador gravando a mesma base esperam uma à outra durante ler-aplicar-gravar-conferir,
    com Web Lock por página e pasta. Antes a segunda escrevia por cima com a base que leu antes, e a gravação da primeira só voltava na releitura
    seguinte (Store.perdidas). A pergunta "Vincular e gravar?" fica fora da trava (preparar antes). Entre computadores não há trava comum:
@@ -41181,7 +41188,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
   if(!this.lastErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){App.renderGuardando();return false}if(!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);App.renderGuardando();return false}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela: não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
-   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
+   const origem0=antes.dir?await vacOrigemPasta(antes.dir).catch(()=>''):'';
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);vacVoltaOrigem(this,origem0);/* LEITURA-CRIA-ORIGEM */this._criarNao=recusou;if(this.queue.length&amp;&amp;this.origem===recusou)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
     toast('Pasta não conectada: nada foi criado.');App.renderGuardando();return false}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
   await IDB.set('pasta',h);if(!this.lastErr&amp;&amp;!this.sumiu)await this.save();App.renderGuardando();return true},
  async pick(){if(!window.showDirectoryPicker){toast('Este navegador não permite acesso à pasta (use Chrome ou Edge).',1);return}
@@ -42861,7 +42869,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
   if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){renderGuardando();return}if(!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);renderGuardando();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela: não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
-   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
+   const origem0=antes.dir?await vacOrigemPasta(antes.dir).catch(()=>''):'';
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);vacVoltaOrigem(this,origem0);/* LEITURA-CRIA-ORIGEM */this._criarNao=recusou;if(this.queue.length&amp;&amp;this.origem===recusou)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
     toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();renderGuardando()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();render()}}catch(e){toast(e.message,1)}},
@@ -44054,7 +44063,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   
   /* AT-02 · pasta sem a base: só cria com a confirmação (como o Portal); se é a pasta onde a base existia, não oferece criar por cima */
   if(!this.readErr&amp;&amp;!this.baseFound&amp;&amp;!this.sumiu){if(vez!==this._usarVez){renderGuardando();return}if(!tela0||!vacNaTela()){vacNaoNaTela(this,PAGE,h);renderGuardando();return}   /* LEITURA-CRIA r5 (juiz, P2-1): outra escolha de pasta passou à frente, ou o módulo não está na tela: não pergunta; a fila fica e a pergunta aparece uma vez, quando a página for aberta */
-   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);this._criarNao=recusou;if(this.queue.length)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
+   const origem0=antes.dir?await vacOrigemPasta(antes.dir).catch(()=>''):'';
+   if(!confirm(`A pasta "${h.name}" não tem 00. Bases/${PAGE.baseFile}.\n\nCriar a base nesta pasta? Só as alterações ainda pendentes deste navegador vão para a base nova.`+vacParecidoTexto(await vacBaseParecida(this.dir,PAGE.baseFile),PAGE))){const recusou=this.origem;Object.assign(this,antes);vacVoltaOrigem(this,origem0);/* LEITURA-CRIA-ORIGEM */this._criarNao=recusou;if(this.queue.length&amp;&amp;this.origem===recusou)this.lastErr=this.naoCriar();if(this.dir&amp;&amp;this.perm)await this.reload();   /* LEITURA-CRIA r5 (juiz, P3): de volta à pasta anterior, que pode não ter sido lida (usar() dela abandonado): relê */   /* LEITURA-CRIA (relato do celular): o "Não" vale para a gravação seguinte, também em pasta sem nenhuma base; r2 (juiz, P2): com fila, a faixa fixa diz o motivo e a saída */
     toast('Pasta não conectada: nada foi criado.');renderGuardando();return}this._criarOk=this.origem}   /* LEITURA-CRIA: quem confirmou a criação ao escolher a pasta não é perguntado de novo na gravação */
   await IDB.set('pasta',h);if(!this.readErr&amp;&amp;!this.sumiu)await this.save();renderGuardando()},
  async reconnect(){if(!this.dir)return this.pick();this._recusouVincular=null;try{const p=await this.dir.requestPermission({mode:'readwrite'});this.perm=p==='granted';if(this.perm){await this.reload();await this.save();renderGuardando()}}catch(e){toast(e.message,1)}},
@@ -75728,70 +75738,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.31",
-      "sha256": "2e94953728676b79b55c079931ee7895dd7746c28a6877ceffe5a0951708b42a",
-      "bytes": 2921976
+      "sha256": "d303e0fb6cc683e12225cfcc9cf9fa3f97abd39eeb4a501da31ec129e2dbad97",
+      "bytes": 2922651
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "9a56cb4d32979cd12a9d4ec44271bb4fa7cabb271ff909be0a9a1e56c2daca85",
-      "bytes": 1321009
+      "sha256": "6b8b7ac2f122c4ad36ee8be17d4f43c5b77431def26ab9cd7962a71feed4abb6",
+      "bytes": 1321684
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.11",
-      "sha256": "10ddce5bc9669a846425c32b2faa6748fdc9e2d237faecc49f141bb73a2111db",
-      "bytes": 1909447
+      "sha256": "84b6d54ca523ed19d078277bb32798e7f0c9b5acfdfc2e7ada3f398dd0fa27c9",
+      "bytes": 1910122
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.14",
-      "sha256": "bc6217b96f47648a55456a898881c5a0bd24729d9f2504266a65badbd31b0894",
-      "bytes": 1135738
+      "sha256": "84399b278e8b3a966cddc83d31fd102216798a3bce5918e6cf87b6855105619c",
+      "bytes": 1136567
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.11",
-      "sha256": "ae4b2a984a61ada8d6df027c50843597c43733ae5f2e15af9a074228f967b1ea",
-      "bytes": 1044830
+      "sha256": "0d70a59dfa54c053dea194b96d58b48aaf1ebd3a5465b70f9607e263d172300d",
+      "bytes": 1045659
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.10",
-      "sha256": "690c5b448533961e991336f8994562b7e6456ab29cac7ac386c796b14ccb7b8c",
-      "bytes": 1002017
+      "sha256": "ed492d53e3b311adae1099790d78bba4cb458d28d4c6aa1989c0433933c61322",
+      "bytes": 1002846
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.21.1",
-      "sha256": "5780233ff5bbf490140fa3a4a2948cd7fe1742795297abf4c87d7ddb58db2eba",
-      "bytes": 1829820
+      "sha256": "9dcf131144ba4322c960dff75598fcadb43f8d5b7c8795ab7ea6dd079dd5a047",
+      "bytes": 1830495
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "038c12155a97aeb4f1857ebf023a651a3b3a2848a685d1216e636162127f1e4e",
-      "bytes": 837163
+      "sha256": "ea15c20b760e9e4a7993d76d1cefbf94513609d38adbe83bc1ee29071eba2605",
+      "bytes": 837838
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.2",
-      "sha256": "193cf8858c268b7f7067f62f94cd63efee4822a15e7be84b43011989382c5f3b",
-      "bytes": 1941936
+      "sha256": "fa0dc86f295a844d0cf81c2f67e842bd03ecea795f52b65b09a723a787743b97",
+      "bytes": 1942611
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9eaded961de6ad4b7811649853e9ffd33a85d9bed0b316e966e7b3389d210747",
+  "enginesSha256": "c3ee71d9871d1605118d5a02e2a517bccb880d72a8dc7bd55f647135823c51d5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
