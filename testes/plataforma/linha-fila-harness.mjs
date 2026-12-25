@@ -15,7 +15,7 @@ const app=process.env.FILA_PROP_HTML?helpers.load(process.env.FILA_PROP_HTML):he
 function trecho(src,prefixo){const L=src.split('\n'),i=L.findIndex(l=>l.startsWith(prefixo));assert.ok(i>=0,'trecho ausente: '+prefixo);
  let j=i+1;while(j<L.length&&(/^[ \t}\])]/.test(L[j])||L[j]===''))j++;return L.slice(i,j).join('\n')+'\n'}
 const PEDACOS=['const PONTOS_PADRAO=','const AREAS_PADRAO=','const POSTOS_PADRAO=','const CIL_SEMENTE=','const CIL_FREQ_NIVEL=','const CIL_PERIODOS=','function cilFreq(','const cilDef=','const FM_ST=','function vazio(','function completar(','function validarBase(','const pontoAlvo=','const pontoNaoNasceu=',
- 'const pontoInativo=','function vinculoAplicar(','const COLOCOU=','function colocouMeu(','const seqAntes=','function colocouAvisa(','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
+ 'const pontoInativo=','function vinculoAplicar(','const COLOCOU=','const colocEst=','const VINC_NADA=','const colocMinha=','const colocPar=','function colocouPor(','function colocouMeu(','const seqAntes=','function colocouAvisa(','const colocQuem=','const refOp=','function applyOp(','const junta=','const numeroPonto=','const temXY=','const pontos=','const P=',
  'const pontoDoEq=','const SOBRE_ESPERA=','function sobreEspera(','function opChaves(','const PONTO_ESPERA=','function esperaPonto(','const opPropria=','function sobreEsperam(','function seqFila(','function pontosRecusados(','function pontoRecusado(','const semSessao=','const opMinha=','const rotuloAusente=','const motivoEspera=','function sobreEsperaAviso(','const dependeDoPonto=','const seqEmpate=','function ordenarFila(','function pontoConfere(',
  'const VELHA_LS=','const velhaSel=','const velhaGrupo=','const velhaLimpo=','const velhaExec=','function velhaAlvo(','function velhaReg(','const velhaPad=','const velhaTela=','function velhaValores(','function velhaResto(','function velhaEntradas(','const velhaLocais=','const velhaIda=','const velhaVisto=','function velhaCega(','function velhaBase(','const velhaFoto=','function velhaFoto(','const velhaRef=','function velhaToque(','const velhaCampoF=','function velhaMudou(','function velhaViu(','function velhaTira(','function velhaMarca(','function velhaAvanca(','function velhaLer(','function velhaAnotar(','const VELHA_CAMPO=','const velhaCampo=','function velhaNome(','function velhaValor(','function velhaTexto(','const numInativo=','function avisoInativo(','function aplicarLocal(','const cilOpMover=','function cilAplicar(','const Store=','const diaLocal=',
  'const fmLista=','const fmMudou=','function fmSegue(','function fmAbrir(','function fmGravar(','function fmSalvar(','function fmGravarExec(','function fmStatus('];   /* editor do Formulário A4: o código do produto, sem tela */
@@ -119,14 +119,14 @@ function erraModelo(M,b,L,avisos){const err=[],ar=L.junta(b.areas,L.AREAS_PADRAO
  for(const[e,H]of M.loc){const u=H[H.length-1],so=H.every(h=>h.s===H[0].s&&!h.fora&&!M.contest.has(h.p));if(!so)continue;
   const p=u.p&&base(u.p),esp=u.p&&(fab(u.p)?(p||{}).ativo!==false:p&&p.ativo!==false)?[u.p]:[];if(J2(onde(e))!==J2(esp))err.push(`equipamento ${e}: base ${J2(onde(e))}, modelo ${J2(esp)}`)}
  for(const[f,eq]of M.foto){const x=(b.fotosDono||[]).find(q=>q.id===f);if(!x||x.eq!==eq)err.push(`foto ${f}: base ${x?JSON.stringify(x.eq):'ausente'}, modelo ${JSON.stringify(eq)}`)}
- for(const[id,a]of M.area){const x=ar.find(q=>q.id===id)||{};if(x.nome!==a.nome||JSON.stringify([...(x.pts||[])].sort())!==JSON.stringify([...a.pts].sort()))err.push(`área ${id}: base ${JSON.stringify([x.nome,x.pts])}, modelo ${JSON.stringify([a.nome,a.pts])}`)}
+ for(const[id,a]of M.area){const x=ar.find(q=>q.id===id)||{},ord=L=>JSON.stringify((L||[]).filter(p=>!M.contest.has(p)).sort());if(x.nome!==a.nome||ord(x.pts)!==ord(a.pts))err.push(`área ${id}: base ${JSON.stringify([x.nome,x.pts])}, modelo ${JSON.stringify([a.nome,a.pts])}`)}
  return{err,cruz}}
 const J2=x=>JSON.stringify(x);
 
 /* ---------- uma sequência ---------- */
-async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false,medir=false}={}){
+async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=false,medir=false,mexe=false}={}){
  const rnd=prng(semente),r=n=>Math.floor(rnd()*n),um=L=>L[r(L.length)],relogio={t:Date.parse('2026-12-23T10:00:00Z')},log=[],err=[];
- const P=pasta(),M=modelo(),sorteio=1+r(3),nE=estacoes||sorteio,E=[];
+ const P=pasta(),M=modelo(),sorteio=1+r(3),nE=estacoes||(mexe?Math.max(2,sorteio):sorteio),E=[];
  for(let s=0;s<nE;s++){E.push(estacao('Estação '+(s+1),P,relogio,prng(semente*7+s+1)));}
  const L=()=>E[0].ctx.__l,DIA=864e5;
  for(const e of E)await e.abrir();
@@ -153,6 +153,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
   if(x<64){const[px,py]=pos();return{t:'moverComum',s,p:um(COMUM),px,py,via:!e.adm||rnd()<.5}}
   return null};
  const gerar=()=>{const dt=r(3),s=r(nE),x=r(100);
+  if(mexe&&rnd()<.25){const q=um(eqsTodos),H=(M.loc.get(q)||[]).map(h=>h.p).filter(Boolean);return{t:'mexe',dt,s,q,p:um([null,...H,...H,...DONO[s]])}}   /* outra estação vincula ou desvincula o mesmo equipamento, muitas vezes no ponto em que ele já esteve */
   if(x<64){const a=gerarEdicao(s,x);return a?{...a,dt}:{t:'nada',dt,s}}
   if(x<70)return{t:'adm',dt,s};if(x<79)return{t:'grava',dt,s};if(x<81)return{t:'gravaFecha',dt,s};
   if(x<84){const a2=gerarEdicao(s,r(64));return{t:'gravaCom',dt,s,a2}}   /* edição feita enquanto o save grava */
@@ -160,7 +161,17 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
   if(x<96&&historico.length)return{t:'porCima',dt,s,h:r(historico.length),...(revLida?{lida:1}:{})};
   if(x<98)return{t:'volta',dt,s,ms:1000+r(9000)};   /* o relógio do computador volta */
   if(x<99)return{t:'dia',dt,s};return{t:'nada',dt,s}};
- const precisaAdm=['renomear','vincular','foto','area','desativar','vincularFora','renomearFora','renomearComum'];
+ const precisaAdm=['renomear','vincular','foto','area','desativar','vincularFora','renomearFora','renomearComum','mexe'];
+ /* registro de cada vínculo pedido: quem, onde e o que a estação via; independente do que o produto guarda */
+ const eqsTodos=[...Array.from({length:nE},(_,s)=>[1,2,3].map(n=>'X'+s+n)).flat(),...XC],VINC=new Map();
+ for(const[s,e]of E.entries()){const c0=e.commit;e.commit=op=>{const n=e.S.queue.length;c0(op);for(const o of e.S.queue.slice(n))if(o.k==='vinculo')VINC.set(o.id,{s,cod:o.cod,ponto:o.ponto,livre:!!o.seLivre,viu:new Set((e.S.data.auditoria||[]).map(a=>a.id))})}}
+ /* nunca some calado o vínculo de outra estação: o Colocar nunca tira o equipamento de onde outra estação o deixou; o vínculo pedido pela pessoa tira, se ela via o de lá ou com aviso */
+ const vinculoDeOutra=(e,s,b0)=>{const b1=P.base();if(!b0||!b1||P.ilegivel)return;const ja=new Set((b0.auditoria||[]).map(a=>a.id)),novas=(b1.auditoria||[]).filter(a=>!ja.has(a.id)).map(a=>VINC.get(a.id)).filter(Boolean);
+  for(const p of b0.pontos||[])if(p.ativo!==false)for(const q of p.equipamentos||[]){const d=(b0.auditoria||[]).filter(a=>{const v=VINC.get(a.id);return v&&v.cod===q&&v.ponto===p.id}).pop(),dono=d&&VINC.get(d.id);if(!dono||dono.s===s)continue;
+   const p1=(b1.pontos||[]).find(x=>x.id===p.id);if(!p1||p1.ativo===false||(p1.equipamentos||[]).includes(q))continue;
+   const minhas=novas.filter(v=>v.s===s&&v.cod===q);if(!minhas.length)continue;
+   if(minhas.every(v=>v.livre))err.push(`${e.nome}: o Colocar tirou ${q} do ${p.id}, posto lá pela Estação ${dono.s+1}`);
+   else if(![...VINC.values()].some(v=>v.s===s&&v.cod===q&&v.viu.has(d.id))&&!notas(e).some(n=>n.k==='vinculo'&&n.id===q))err.push(`${e.nome}: tirou calado ${q} do ${p.id}, posto lá pela Estação ${dono.s+1}`)}};
  const editar=a=>{const s=a.s,e=E[s];if(!a||!e)return'';const pts=meusPontos(s);if(precisaAdm.includes(a.t)&&!e.adm)return'';
   const novo=(id,q,ar,disputa)=>{if(M.pt.has(id))return'';nPt++;
    e.commit({k:'local',it:{id},ponto:{id,x:a.px,y:a.py,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:ar,registro:null,viaSobre:1,soSemLocal:q});
@@ -180,6 +191,9 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
   if(a.t==='desativar'){if(!pts.includes(a.p)||!a.p.startsWith('pt-'))return'';return ponto(a.p,{ativo:false},false,`desativar ${a.p}`)}
   if(a.t==='vincular'||a.t==='vincularFora'){const fora=a.t==='vincularFora';if(fora?!deFora(s).includes(a.p):!pts.includes(a.p))return'';if(fora)M.conflito=true;
    e.commit({k:'vinculo',cod:a.q,ponto:a.p});const H=M.loc.get(a.q)||[];H.push({p:a.p,s,fora:fora||M.contest.has(a.p)});M.loc.set(a.q,H);return`vincular ${a.q} a ${a.p}${fora?' (ponto de outra estação)':''}`}
+  if(a.t==='mexe'){const D=e.S.data.pontos||[],vai=a.p==null?null:DONO.flat().includes(a.p)||D.some(q=>q.id===a.p&&q.ativo!==false)?a.p:null,de=(D.find(q=>q.ativo!==false&&(q.equipamentos||[]).includes(a.q))||{}).id;if(vai==null&&de==null)return'';
+   M.conflito=true;const H=M.loc.get(a.q)||[];for(const h of H)if(M.dono.has(h.p))M.contest.add(h.p);
+   e.commit({k:'vinculo',cod:a.q,ponto:vai,...(vai==null?{de}:{})});H.push({p:vai,s,fora:true});M.loc.set(a.q,H);return vai==null?`desvincular ${a.q} de ${de}`:`vincular ${a.q} a ${vai} (mexe)`}
   if(a.t==='foto'){e.commit({k:'fotoDono',it:{id:a.f,arq:a.f,eq:a.q}});M.foto.set(a.f,a.q);return`foto ${a.f} → ${a.q}`}
   if(a.t==='area'){const sel=a.sel.filter(p=>pts.includes(p)&&!M.contest.has(p)),ar=AREA[s];e.commit({k:'area',it:{id:ar,nome:a.n,pts:sel}});M.area.set(ar,{nome:a.n,pts:sel});return`área ${ar} = ${a.n} ${JSON.stringify(sel)}`}
   return''};
@@ -202,13 +216,13 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
   const comum=T.filter(o=>!o._anc||[o._anc.id,...(o._anc.ant||[])].some(x=>x&&ids.has(x)));
   if(comum.length||!T.length){err.push(e.nome+': faixa de base trocada com história em comum ('+(comum.map(o=>o.k).join(', ')||'sem alteração')+')');return}
   e.trocas=(e.trocas||0)+1;await vm.runInContext('vacTrocaGravar',e.ctx)(e.S);await e.quieto(idb)};
- const salvaConfere=async(e,idb)=>{const antes=e.S.queue.slice(),nAv=e.avisos.length;await e.salvar(idb);await decideTroca(e,idb);confere(e,antes,nAv)};
+ const salvaConfere=async(e,idb)=>{const antes=e.S.queue.slice(),nAv=e.avisos.length,b0=P.base();await e.salvar(idb);await decideTroca(e,idb);confere(e,antes,nAv);vinculoDeOutra(e,E.indexOf(e),b0)};
  const executa=async a=>{const s=a.s,e=E[s];if(!e)return'';
   if(a.t==='adm'){e.adm=!e.adm;return e.adm?'ganha configurar':'perde configurar'}
   if(a.t==='grava'){await salvaConfere(e);foto();return'grava'}
   if(a.t==='gravaCom'){const S=e.S,orig=S.escrever;let txt='';S.escrever=async function(o,d,n){if(!d&&S.escrever!==orig){S.escrever=orig;txt=editar(a.a2)}return orig.call(this,o,d,n)};
    await salvaConfere(e);S.escrever=orig;foto();return'grava; durante a gravação: '+(txt||'nada')}
-  if(a.t==='gravaFecha'){await e.salvar(false);foto();relogio.t+=50;await e.abrir();return'grava e F5 na hora (antes de o IndexedDB confirmar)'}
+  if(a.t==='gravaFecha'){const b0=P.base();await e.salvar(false);vinculoDeOutra(e,s,b0);foto();relogio.t+=50;await e.abrir();return'grava e F5 na hora (antes de o IndexedDB confirmar)'}
   if(a.t==='F5'){relogio.t+=50;await e.abrir();return'F5'}   /* recarregar leva tempo: a página nova não nasce no mesmo milissegundo */
   if(a.t==='ilegivel'){P.ilegivel=!P.ilegivel;return P.ilegivel?'base ilegível':'base volta'}
   if(a.t==='volta'){relogio.t-=a.ms;return`o relógio volta ${a.ms} ms`}
@@ -234,7 +248,7 @@ async function sequencia(semente,{passos=40,roteiro=null,estacoes=null,revLida=f
  return{err,log,acoes,velha,notas:E.map(notas),cruzado:R.cruz,avisos:E.map(e=>e.nome+': '+e.avisos.join(' | ')),nE,base:b,E}}
 
 /* encolhe a sequência que falha (ddmin): tira blocos de ações enquanto ainda falha; devolve o roteiro mínimo */
-async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{const x=await sequencia(semente,{roteiro:R});return x.err.length>0&&(!igual||igual(x))};let R=(await sequencia(semente,{passos,...op})).acoes,n=2;
+async function menor(semente,passos=40,igual=null,op={}){const falha=async R=>{const x=await sequencia(semente,{...op,roteiro:R});return x.err.length>0&&(!igual||igual(x))};let R=(await sequencia(semente,{passos,...op})).acoes,n=2;
  while(R.length>=2){const t=Math.ceil(R.length/n);let cortou=false;
   for(let i=0;i<R.length;i+=t){const sem=R.slice(0,i).concat(R.slice(i+t));if(sem.length&&await falha(sem)){R=sem;n=Math.max(n-1,2);cortou=true;break}}
   if(!cortou){if(n>=R.length)break;n=Math.min(n*2,R.length)}}

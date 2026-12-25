@@ -395,8 +395,30 @@ test('empate de duas abas no mesmo instante: a mesma alteração vale em qualque
    const v=P.base().pontos.find(p=>p.id==='1').nome,N=notas(B),perdeu=v==='da A'?'da B':'da A';assert.equal(v,a.qid>b.qid?'da A':'da B',modo+': o desempate decide');assert.equal(N.length,1,modo+': um aviso; '+JSON.stringify(N));assert.ok(N[0].txt.includes(v)&&N[0].txt.includes(perdeu),N[0].txt);assert.equal(B.S.queue.length,0)}
  }
 });
+
+/* DEVOLVIDO pelo juiz (25/12/2026): "é meu" só com a prova da base. Outra estação vincula e desvincula o mesmo equipamento, inclusive no ponto em que ele já esteve */
+for(const revLida of [false,true])test(`fila da Linha 360°, outra estação vincula e desvincula o mesmo equipamento${revLida?' (rev lida + 1)':''}: ${N} sequências (semente ${SEED})`,async()=>{
+ for(let k=0;k<N;k++){const s=SEED+k,op={mexe:true,revLida},R=await sequencia(s,op);if(R.err.length){const m=await menor(s,40,null,op),R2=await sequencia(s,{...op,roteiro:m});assert.fail(relato(`semente ${s}, mexe (${R.nE} estações); sequência mínima: ${m.length} ações`,R2))}}
+});
 const tresAbas=async()=>{const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(71)),B=estacao('Ana',P,rel,prng(72),A),D=estacao('Ana',P,rel,prng(73),A),C=estacao('Bia',P,rel,prng(74));for(const E of[A,B,D,C]){await E.abrir();await E.salvar()}await A.S.reload();return{P,rel,A,B,D,C}};
 const vincula=(E,rel,q,p,de)=>{rel.t+=2000;E.commit({k:'vinculo',cod:q,ponto:p,...(de?{de}:{})})},fecha=async E=>{await E.quieto();for(const f of E.sai)f();E.vivo.v=false},dosX=E=>E.avisos.filter(a=>/^X01/.test(a));
+const recusado=/^X01: Colocar no mapa não gravado\. Outra estação \(Bia\) já tinha colocado no Ponto/;
+test('LINHA-COLOCAR-VOLTA: o Colocar nunca tira o equipamento de onde outra estação o pôs, mesmo num ponto em que este navegador já o tinha posto',async()=>{
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');await A.salvar();vincula(A,rel,'X01',null,'3');await A.salvar();await B.S.reload();await C.S.reload();vincula(C,rel,'X01','3');await C.salvar();
+  for(const E of[A,B]){coloca(E,rel,'pt-'+(E===A?'a':'b'),'X01');await E.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-a'),eqDe(P,'pt-b')],[['X01'],null,null]);assert.equal(dosX(E).length,1);assert.match(dosX(E)[0],recusado)}}
+ {const{P,rel,A,B,C}=await tresAbas();coloca(A,rel,'pt-a','X01');await A.salvar();await C.S.reload();vincula(C,rel,'X01','5');await C.salvar();coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','pt-a');await C.salvar();await B.salvar();   /* Bia devolve ao ponto entre os dois Colocar */
+  assert.deepEqual([eqDe(P,'pt-a'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],recusado)}
+});
+test('LINHA-COLOCAR-VOLTA: a prova é desta pasta; sem a linha na auditoria, ou confirmada em outra pasta, vale a recusa',async()=>{
+ const{P,rel,A}=await tresAbas();vincula(A,rel,'X01','3');await A.salvar();const ctx=A.ctx,meu=()=>vm.runInContext('colocouMeu',ctx)(P.base(),'X01','3');await A.S.perdidas(P.base());assert.ok(meu(),'com a prova é deste navegador');
+ const o=A.S.origem;A.S.origem='outra-pasta';assert.equal(meu(),null,'outra pasta');A.S.origem=o;const b=P.base();b.auditoria=b.auditoria.filter(a=>a.ref!=='X01');assert.equal(vm.runInContext('colocouMeu',ctx)(b,'X01','3'),null,'auditoria sem a linha');
+});
+test('LINHA-COLOCAR-VOLTA: três Colocar numa leva, os dois pontos vazios são avisados; o nome é de quem pôs, não de quem gravou sugestão sem efeito; passadas 24 h, a própria aba não é "outra estação"',async()=>{
+ {const{P,rel,A,B,D}=await tresAbas();coloca(A,rel,'p1','X01');coloca(B,rel,'p2','X01');coloca(D,rel,'p3','X01');await fecha(A);await fecha(B);await D.S.colher();await D.salvar();
+  assert.deepEqual([eqDe(P,'p1'),eqDe(P,'p2'),eqDe(P,'p3')],[[],[],['X01']]);const n=id=>P.base().pontos.find(p=>p.id===id).numero,av=dosX(D);assert.equal(av.length,2);for(const id of['p1','p2'])assert.ok(av.some(a=>a.includes('O Ponto '+n(id)+',')&&a.includes('fica no Ponto '+n('p3'))),av.join(' | '))}
+ {const{P,rel,A,D,C}=await tresAbas(),K=estacao('Caio',P,rel,prng(75));await K.abrir();vincula(C,rel,'X01','3');await C.salvar();coloca(K,rel,'pt-k','X01');A.commit({k:'vinculo',cod:'X01',ponto:'4',seLivre:true});await A.salvar();await K.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-k')],[['X01'],null]);assert.match(dosX(K)[0],recusado)}
+ {const{P,rel,A,B}=await tresAbas();coloca(A,rel,'p1','X01');await A.salvar();coloca(B,rel,'p2','X01');rel.t+=25*36e5;await B.salvar();assert.deepEqual([eqDe(P,'p1'),eqDe(P,'p2')],[['X01'],null]);assert.match(dosX(B)[0],/não gravado\. Já estava no Ponto \d+, colocado por Ana/);assert.doesNotMatch(dosX(B)[0],/[Oo]utra estação/)}
+});
 test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado o que outra estação vinculou',async()=>{
  const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','6');await C.salvar();vincula(A,rel,'X01','2');vincula(A,rel,'X01',null,'2');await A.salvar();assert.ok((eqDe(P,'6')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'some calado');
 });
