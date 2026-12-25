@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-24
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQUIP-MAPA-FOCO · Foco do teclado no Equipamentos · plataforma 3.2.230, Equipamentos 3.11.12 (24/12/2026; em revisão)
+
+Limites do item em PENDENCIAS.
+
+- **Botões e links:** ao fechar o mapa, trocar de aba ou quando a pasta conecta, o foco do teclado volta ao botão em que a pessoa estava.
+
 ## CHK-MEMORIA, CEL-CONFLITO-BLOCO e RESTAURA-JANELA · plataforma 3.2.229, Linha 2.54.1, Administração 3.1.2, Paradas 3.1.14 e Waste 3.1.22 (24/12/2026; em revisão)
 
 Limites de cada item em PENDENCIAS.
