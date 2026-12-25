@@ -28,7 +28,7 @@ const rng = s => () => { s = (s * 1103515245 + 12345) >>> 0; return s / 42949672
         esquece: async () => { Store.S.confirmadas = []; await Store.IDB.set('confirmadas', []).catch(() => { }); },
         repoe: async t0 => { const cur = JSON.parse(await __Y.lerBase(await raiz())), b = JSON.parse(t0); b.databaseVersion = (cur.databaseVersion || 0) + 1; b.savedAt = new Date().toISOString();
           const h = await (await (await raiz()).getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json'), w = await h.createWritable(); await w.write(JSON.stringify(b, null, 2)); await w.close(); },
-        livre: async atras => { const b = JSON.parse(await __Y.lerBase(await raiz())); for (let k = atras; k < atras + 200; k++) { const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - k); const y = x.toISOString().slice(0, 10);
+        livre: async atras => { const b = JSON.parse(await __Y.lerBase(await raiz())); for (let k = atras; k < atras + 200; k++) { const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - k); if ([0, 6].includes(x.getUTCDay())) continue; const y = x.toISOString().slice(0, 10);
           if ([0, 6].includes(x.getUTCDay())) continue; if ([b.productionDays, Store.S.db.productionDays].some(L => (L || []).some(d => !d.deleted && d.date === y && d.lineId === 'line_vac'))) continue; return y; } return null; },
         /* uma operação, pela tela (Actions), sobre o dia da data (chave natural); devolve '' ou a recusa */
         op: async (y, o) => {
@@ -141,7 +141,7 @@ const rng = s => () => { s = (s * 1103515245 + 12345) >>> 0; return s / 42949672
     }
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) { console.log('erros', JSON.stringify(js).slice(0, 600)); ruins++; }
-  }, ['A', 'A']);
+  }, ['A', 'A'], { hora: '2026-11-16T12:00:00Z' });   /* dia útil (segunda): o lançamento comum da linha */
   console.log(`${N} semente(s), ${ruins} com dia diferente do digitado à mão, guardada errada ou erro`);
   if (ruins) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });

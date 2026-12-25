@@ -16,6 +16,11 @@
 //   T12 o dia fica "em lançamento" com a produção reaplicada; refugo de catálogos diferentes no mesmo turno soma
 //   T13 parada que a tela recusaria (sobreposta a outra): fica na lista com o motivo da tela
 //   T14 abono só com minutos no dia criado pelas duas: o turno dele passa a ser o turno do dia da base (sem a troca de IDs, vermelho)
+// 4ª devolução (25/12/2026), todos em dia útil:
+//   T15 dia excluído e T16 dia movido pela outra estação: não voltam sozinhos · T17 dia vazio só da guardada entra (não é "já na base")
+//   T18 o que a guardada já gravou e a outra estação mudou: escolha · T19 rótulos do cadastro e tabela sem corte a 820 px
+//   T20 abono igual nas duas: não dobra · T21 parada do dia em dia hora a hora: avisa · T22 paradas que trocaram de horário entram juntas
+//   T23 marca do calendário com nome claro · T24 abono novo sem linhas "vazio" · T25 o recusado no meio do lote é desfeito (sem isso, vermelho)
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), { TIT, prepara } = require('./prod-pend-util.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
 (async () => {
@@ -178,10 +183,107 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
         return { pl: pl && pl.map(i => i.entity + ':' + i.tipo + (i.motivo ? '(' + i.motivo + ')' : '')).join(' '), dias: ds.length, tem: !!e, turno: !!(e && T[0] && e.productionShiftId === T[0].id), guardada: !!(await __T.guardada('zzT14')) }; }, y);
       caso(r.dias === 1 && r.tem && r.turno && !r.guardada, 'T14 abono só com minutos no dia criado pelas duas: entra no dia da base, no turno do dia da base', JSON.stringify(r)); }
 
+    /* T15 · P1: dia útil que a outra estação EXCLUIU: não volta sozinho */
+    await volta();
+    { const fx = await B.f.evaluate(async () => { const y = await __T.livre(140); Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __T.grava(); const d = __T.dia(db(), y)[0]; return { y, dia: d.id, turnos: d.shifts.filter(p => !p.summary).length }; });
+      await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __T.local(); const d = db().productionDays.find(z => z.id === x.dia), ps = d.shifts.find(p => !p.summary); Actions.setIv(d.id, ps.intervals[1].id, 'good', 70); Actions.setIv(d.id, ps.intervals[1].id, 'note', 'zzT15'); await __Y.dorme(300); }, fx);
+      await B.f.evaluate(async x => { Actions.deleteDay(x.dia, 'teste'); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { await __T.conecta(); const pl = await __T.plano('zzT15'); await __T.reaplica('zzT15'); const b = await __T.base();
+        return { turnos: x.turnos, pl: pl && pl.map(i => i.entity + ':' + i.tipo + '(' + i.motivo + ')').join(' '), dias: __T.dia(b, x.y).length, naBase: JSON.stringify(b.productionDays).includes('zzT15'), guardada: !!(await __T.guardada('zzT15')) }; }, fx);
+      caso(r.turnos > 0 && /intervalo:fora\(outra estação excluiu este dia/.test(r.pl || '') && !/:auto/.test(r.pl || '') && r.dias === 0 && !r.naBase && r.guardada, 'T15 dia útil excluído pela outra estação: não volta sozinho; fica na lista com o motivo', JSON.stringify(r)); }
+
+    /* T16 · P1: dia útil que a outra estação MOVEU: não volta na data antiga */
+    await volta();
+    { const fx = await B.f.evaluate(async () => { const y = await __T.livre(160); Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __T.grava(); const d = __T.dia(db(), y)[0]; return { y, dia: d.id }; });
+      await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __T.local(); const d = db().productionDays.find(z => z.id === x.dia), ps = d.shifts.find(p => !p.summary); Actions.setIv(d.id, ps.intervals[1].id, 'good', 70); Actions.setIv(d.id, ps.intervals[1].id, 'note', 'zzT16'); await __Y.dorme(300); }, fx);
+      const z = await B.f.evaluate(async x => { const z = await __T.livre(180); await Actions.moveDay(x.dia, z, 'teste'); await __T.grava(); return z; }, fx);
+      const r = await A.f.evaluate(async ([x, z]) => { await __T.conecta(); const pl = await __T.plano('zzT16'); await __T.reaplica('zzT16'); const b = await __T.base();
+        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo + '(' + i.motivo + ')').join(' '), antigo: __T.dia(b, x.y).length, novo: __T.dia(b, z).length, naBase: JSON.stringify(b.productionDays).includes('zzT16'), guardada: !!(await __T.guardada('zzT16')) }; }, [fx, z]);
+      caso(/intervalo:fora\(outra estação moveu este dia para/.test(r.pl || '') && r.antigo === 0 && r.novo === 1 && !r.naBase && r.guardada, 'T16 dia útil movido pela outra estação: não volta na data antiga (um dia só, na data nova); fica na lista com o motivo', JSON.stringify(r)); }
+
+    /* T17 · P2-1: dia vazio criado só na guardada: não é "já na base"; entra */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const y = await __T.livre(200); await __T.local(); Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __Y.dorme(300); await __T.conecta();
+        const p = (await Store.listaGuardadas()).find(q => q.mode !== 'pasta' && (q.db.productionDays || []).some(d => !d.deleted && d.date === y)); if (!p) return { p: false };
+        const pl = await Store.planoReaplicar(p); __toasts.length = 0; const w = await __T.abreLista(), txt = w ? w.querySelector('[data-vac-reap]').textContent : ''; w && w.querySelectorAll('[data-close]').forEach(b => b.click());
+        const res = await Store.reaplicar(p, {}).catch(e => 'erro: ' + e.message); await __Y.dorme(500); const b = await __T.base();
+        return { nada: pl.nada, tipos: pl.itens.map(i => i.entity + ':' + i.tipo).join(' '), janela: /Entram sozinhas/.test(txt), toast: __toasts.join(' | ').slice(0, 120), res, dias: __T.dia(b, y).length, sai: !(await Store.listaGuardadas()).some(q => q.id === p.id && q.at === p.at) }; });
+      caso(!r.nada && /dia:auto/.test(r.tipos || '') && r.janela && !/já está tudo na base/i.test(r.toast || '') && r.dias === 1 && r.sai, 'T17 dia vazio criado só sem a pasta: não é "já na base"; a lista mostra e ele entra', JSON.stringify(r)); }
+
+    /* T18 · P2-2: a gravação caiu e entrou na nova tentativa; B voltou o valor ao de antes; ao reabrir, não entra sozinho de novo: é escolha */
+    await volta();
+    { const r = await A.f.evaluate(async () => { await __T.local(); const d = curDay(), iv = d.shifts[0].intervals[4], g0 = iv.good == null ? null : iv.good; Actions.setIv(d.id, iv.id, 'good', 999); Actions.setIv(d.id, iv.id, 'note', 'zzT18'); await __Y.dorme(300); await __T.conecta();
+        __Y.falha(true); const res = await __T.reaplica('zzT18'); __Y.falha(false); for (let i = 0; i < 10 && Store.S.dirty; i++) { await Store.flush().catch(() => { }); await __Y.dorme(500); }
+        const g1 = (await __T.base()).productionDays.find(x => x.id === d.id).shifts[0].intervals.find(x => x.id === iv.id).good; return { res, g1, g0, dia: d.id, iv: iv.id }; });
+      await B.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); Actions.setIv(x.dia, x.iv, 'good', x.g0); await __T.grava(); }, r);
+      const r2 = await A.f.evaluate(async x => { await __T.conecta(); const pl = await __T.plano('zzT18'); const it = (pl || []).find(i => i.entity === 'intervalo'); await __T.reaplica('zzT18');
+        const g2 = (await __T.base()).productionDays.find(z => z.id === x.dia).shifts[0].intervals.find(z => z.id === x.iv).good; return { tipo: it && it.tipo, g2 }; }, r);
+      caso(r.g1 === 999 && r2.tipo === 'escolher' && (r2.g2 == null ? null : r2.g2) === r.g0, 'T18 o que a guardada já gravou (gravação caiu e entrou depois) e a outra estação voltou ao valor de antes: não entra sozinho de novo; é escolha', JSON.stringify([r, r2])); }
+
+    /* T19 · P2-3: rótulos de parada, abono e refugo por catálogo (pelo código, como a tela grava) com o nome do cadastro; tabela sem corte a 820 px */
+    await volta();
+    await A.p.setViewportSize({ width: 820, height: 900 });
+    { const r = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0], c = __T.codigo(), s0 = (d.shifts[1] || ps).intervals[1].start + 2, cats = db().catalogs.filter(x => !x.deleted && x.code).slice(0, 2); await __T.local();
+        Actions.saveEvent(d.id, { codeId: c.id, start: s0, end: s0 + 6, note: 'zzT19 ' + 'motivo comprido da parada para ver a coluna inteira '.repeat(4) }); Actions.saveAbono(d.id, ps.id, { minutes: 4, motivo: 'zzT19a' }); for (const [i, x] of cats.entries()) Actions.setScrapCatalogo(d.id, ps.id, String(x.code), 3 + i, null); await __Y.dorme(300);
+        const w = await __T.abreLista(); if (!w) return { janela: false }; const box = w.querySelector('[data-vac-reap]'), txt = box.textContent;
+        const corte = [...box.querySelectorAll('td,th')].filter(t => t.scrollWidth > t.clientWidth + 1).length, larga = [...box.querySelectorAll('.tw')].filter(t => t.scrollWidth > t.clientWidth + 1).length;
+        w.querySelectorAll('[data-close]').forEach(b => b.click());
+        return { fora: /fora do cadastro/.test(txt), nomes: cats.every(x => txt.includes(String(x.code))) && txt.includes(c.name), corte, larga, cats: cats.length }; });
+      caso(r.cats === 2 && !r.fora && r.nomes && !r.corte && !r.larga, 'T19 parada, abono e refugo por catálogo com o nome do cadastro (dois catálogos distintos); tabela sem corte a 820 px, mesmo com observação comprida', JSON.stringify(r)); }
+    await A.p.setViewportSize({ width: 1280, height: 900 });
+
+    /* T20 · P2-4: abono igual das duas estações em dia que já existia: não entra em dobro */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0]; await __T.local(); Actions.saveAbono(d.id, ps.id, { minutes: 30, motivo: 'zzT20' }); await __Y.dorme(300); return { dia: d.id, ps: ps.id }; });
+      await B.f.evaluate(async x => { Actions.saveAbono(x.dia, x.ps, { minutes: 30, motivo: 'zzT20' }); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { await __T.conecta(); const pl = await __T.plano('zzT20'); await __T.reaplica('zzT20'); const b = await __T.base(), evs = b.productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.note === 'zzT20');
+        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo).join(' '), n: evs.length, min: evs.reduce((s, e) => s + (e.minutes || 0), 0), guardada: !!(await __T.guardada('zzT20')) }; }, fx);
+      caso(/abono:ja/.test(r.pl || '') && r.n === 1 && r.min === 30 && !r.guardada, 'T20 abono igual (mesmo tempo e motivo) nas duas estações: já está na base; não entra em dobro', JSON.stringify(r)); }
+
+    /* T21 · P3: parada do dia em dia hora a hora: a lista diz que ela não entra no cálculo */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const d = curDay(), c = __T.codigo(); await __T.local(); Actions.saveEventoDia(d.id, { codeId: c.id, minutes: 8, note: 'zzT21' }); await __Y.dorme(300); await __T.conecta();
+        const pl = await Store.planoReaplicar(await __T.guardada('zzT21')), it = pl.itens.find(i => i.entity === 'parada'); return { modo: d.modoLanc || 'hh', tipo: it && it.tipo, aviso: it && (it.entram || []).some(l => l.aviso && /não entra no cálculo/.test(l.campo)) }; });
+      caso(r.modo !== 'dia' && r.tipo === 'auto' && r.aviso, 'T21 parada do dia em dia hora a hora: a lista avisa que ela fica registrada e não entra no cálculo', JSON.stringify(r)); }
+    await A.f.evaluate(async () => { const p = await __T.guardada('zzT21'); if (p) await Store.reaplicar(p, {}, []).catch(() => { }); });
+
+    /* T22 · P3: duas paradas que trocaram de horário entre si: entram juntas (o conjunto final é validado) */
+    await volta();
+    { const fx = await B.f.evaluate(async () => { const d = curDay(), c = __T.codigo(), a = d.shifts[0].intervals[5].start + 10, b = a + 20; const x = Actions.saveEvent(d.id, { codeId: c.id, start: a, end: a + 8, note: 'zzT22x' }), y = Actions.saveEvent(d.id, { codeId: c.id, start: b, end: b + 8, note: 'zzT22y' }); await __T.grava(); return { dia: d.id, x: x.id, y: y.id, a, b, c: c.id }; });
+      await A.f.evaluate(async f => { await Store.checkExternal().catch(() => { }); await __T.local(); const livre = f.a + 40;
+        Actions.saveEvent(f.dia, { id: f.x, codeId: f.c, start: livre, end: livre + 8, note: 'zzT22x' }); Actions.saveEvent(f.dia, { id: f.y, codeId: f.c, start: f.a, end: f.a + 8, note: 'zzT22y' }); Actions.saveEvent(f.dia, { id: f.x, codeId: f.c, start: f.b, end: f.b + 8, note: 'zzT22x' }); await __Y.dorme(300); }, fx);
+      const r = await A.f.evaluate(async f => { await __T.conecta(); const pl = await __T.plano('zzT22x'); await __T.reaplica('zzT22x'); const b = await __T.base(), evs = b.productionDays.find(d => d.id === f.dia).events;
+        const ex = evs.find(e => e.id === f.x), ey = evs.find(e => e.id === f.y); return { pl: pl && pl.map(i => i.entity + ':' + i.tipo + (i.motivo ? '(' + i.motivo.slice(0, 50) + ')' : '')).join(' '), x: ex.start === f.b, y: ey.start === f.a, guardada: !!(await __T.guardada('zzT22x')) }; }, fx);
+      caso(/^(parada:auto ?)+$/.test(r.pl || '') && r.x && r.y && !r.guardada, 'T22 duas paradas que trocaram de horário entre si: entram juntas, com o conjunto final validado', JSON.stringify(r)); }
+
+    /* T23 · P3: marca do calendário com nome claro */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const z = await __T.livre(220); await __T.local(); Actions.setDayOff(z, 'line_vac', 'zzT23'); await __Y.dorme(300); const w = await __T.abreLista(); if (!w) return { janela: false };
+        const li = [...w.querySelectorAll('[data-rp-fora] li')].map(l => l.textContent).find(t => /calendário/i.test(t)) || ''; w.querySelectorAll('[data-close]').forEach(b => b.click()); return { z, li: li.slice(0, 160), data: li.includes(U.brDate(z)) }; });
+      caso(/Marca do calendário de/.test(r.li) && r.data && !/Registro de|dia\|/.test(r.li), 'T23 marca do calendário: a lista mostra "Marca do calendário de <data>"', JSON.stringify(r)); }
+    await A.f.evaluate(async () => { const p = await __T.guardada('zzT23'); if (p) { const fo = (await Store.planoReaplicar(p)).itens.filter(i => i.tipo === 'fora').map(i => i.k); await Store.reaplicar(p, {}, fo).catch(() => { }); } });
+
+    /* T24 · P3: abono novo sem linhas "vazio" */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const d = curDay(); await __T.local(); Actions.saveAbono(d.id, d.shifts[0].id, { minutes: 5, motivo: 'zzT24' }); await __Y.dorme(300); await __T.conecta();
+        const it = (await Store.planoReaplicar(await __T.guardada('zzT24'))).itens.find(i => i.entity === 'abono'); return { tipo: it && it.tipo, linhas: it && it.entram.map(l => l.campo + ':' + l.meu) }; });
+      caso(r.tipo === 'auto' && r.linhas.length >= 2 && !r.linhas.some(l => /:vazio$/.test(l)), 'T24 abono novo: a lista mostra só o que foi lançado (sem linhas "vazio")', JSON.stringify(r)); }
+    await A.f.evaluate(async () => { const p = await __T.guardada('zzT24'); if (p) await Store.reaplicar(p, {}).catch(() => { }); });
+
+    /* T25 · lançamento recusado no meio do lote é desfeito: a observação do turno entra com a linha de auditoria dela (sem o desfazer, a
+       observação da 1ª tentativa ficaria na base sem auditoria) */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[1] || d.shifts[0]; await __T.local(); Actions.setShiftField(d.id, ps.id, 'note', 'zzT25'); Actions.setShiftField(d.id, ps.id, 'scrap', 5); await __Y.dorme(300); return { dia: d.id, ps: ps.id }; });
+      await B.f.evaluate(async x => { Actions.setScrapMode(x.dia, 'day'); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { await __T.conecta(); await __T.reaplica('zzT25'); const b = await __T.base(), ps = b.productionDays.find(d => d.id === x.dia).shifts.find(p => p.id === x.ps);
+        return { note: ps.note, aud: (b.auditLog || []).some(a => a.action === 'edição' && a.entity === 'turno' && a.entityId === x.ps && a.field === 'note' && a.after === 'zzT25') }; }, fx);
+      caso(r.note === 'zzT25' && r.aud, 'T25 lançamento recusado no meio do lote é desfeito: o que entra tem a linha de auditoria dele', JSON.stringify(r)); }
+    await B.f.evaluate(async () => { Actions.setScrapMode(curDay().id, 'shift'); await __T.grava(); });
+
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) console.log('erros', JSON.stringify(js).slice(0, 600));
     assert.deepEqual(js, [], 'sem erro de JavaScript');
-  }, ['A', 'A']);
+  }, ['A', 'A'], { hora: '2026-11-16T12:00:00Z' });   /* dia útil (segunda): o lançamento comum da linha */
   if (falhas.length) throw new assert.AssertionError({ message: `${falhas.length} caso(s) vermelho(s):\n` + falhas.join('\n') });
   console.log('ok prod-reaplicar-regras');
 })().catch(e => { console.error(e); process.exit(1); });

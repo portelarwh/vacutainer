@@ -127,7 +127,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
        na lista com o motivo */
     for (const [nome, dias, outro] of [['R10', 5, false], ['R10b', 6, true]]) {
       await volta();
-      const m = 'zz' + nome, y = await A.f.evaluate(async ([m, dias]) => { await __R.local(); const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - dias); const y = x.toISOString().slice(0, 10);
+      const m = 'zz' + nome, y = await A.f.evaluate(async ([m, dias]) => { await __R.local(); const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - dias); while ([0, 6].includes(x.getUTCDay())) x.setUTCDate(x.getUTCDate() - 1); const y = x.toISOString().slice(0, 10);
         if (db().productionDays.some(z => !z.deleted && z.date === y && z.lineId === 'line_vac')) return 'já existe';
         Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __Y.dorme(300); const d = db().productionDays.find(z => !z.deleted && z.date === y && z.lineId === 'line_vac'), ps = d.shifts.find(p => !p.summary);
         Actions.setShiftField(d.id, ps.id, 'note', m); await __Y.dorme(400); return y; }, [m, dias]);
@@ -160,7 +160,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
 
     /* R13 · o mesmo dia criado pelas duas: intervalo pela faixa, parada igual, IDs da base, sem repetir */
     await volta();
-    { const y = await A.f.evaluate(async () => { await __R.local(); const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 9); const y = x.toISOString().slice(0, 10);
+    { const y = await A.f.evaluate(async () => { await __R.local(); const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 9); while ([0, 6].includes(x.getUTCDay())) x.setUTCDate(x.getUTCDate() - 1); const y = x.toISOString().slice(0, 10);
         if (db().productionDays.some(z => !z.deleted && z.date === y && z.lineId === 'line_vac')) return 'já existe';
         Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __Y.dorme(300); const d = db().productionDays.find(z => !z.deleted && z.date === y && z.lineId === 'line_vac'), ps = d.shifts.find(p => !p.summary);
         Actions.setIv(d.id, ps.intervals[1].id, 'note', 'zzR13'); await __Y.dorme(200);
@@ -267,7 +267,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) console.log('erros', JSON.stringify(js).slice(0, 600));
     assert.deepEqual(js, [], 'sem erro de JavaScript');
-  }, ['A', 'A']);
+  }, ['A', 'A'], { hora: '2026-11-16T12:00:00Z' });   /* dia útil (segunda): o lançamento comum da linha */
   if (falhas.length) throw new assert.AssertionError({ message: `${falhas.length} caso(s) vermelho(s):\n` + falhas.join('\n') });
   console.log('ok prod-reaplicar');
 })().catch(e => { console.error(e); process.exit(1); });

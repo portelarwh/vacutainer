@@ -85,7 +85,7 @@ const rng = s => () => { s = (s * 1103515245 + 12345) >>> 0; return s / 42949672
     }
     const js = A.erros.concat(B.erros).filter(m => !/simulada/.test(m));
     if (js.length) { console.log('erros', JSON.stringify(js).slice(0, 600)); ruins++; }
-  }, ['A', 'A']);
+  }, ['A', 'A'], { hora: '2026-11-16T12:00:00Z' });   /* dia útil (segunda): o lançamento comum da linha */
   console.log(`${N} sequência(s), ${ruins} com campo errado, classificação errada, dia duplicado, ID repetido, guardada sobrando ou erro`);
   if (ruins) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });

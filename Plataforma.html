@@ -14062,24 +14062,26 @@ const Store = (() => {
     [/divisão/, 'dividir a hora'], [/^start$|^end$|horário/, 'mudar o horário'], [/respons/, 'trocar o responsável'], [/SQDCP|segurança|QN/i, 'SQDCP do turno ou do dia'], [/tipo|dayType|marca/, 'mudar o tipo do dia']];
   const ENT_ROT = { 'plano do mês': 'Plano do mês', meta: 'Meta', ordem: 'Ordem', lote: 'Lote', 'comentário de relatório': 'Comentário de relatório', 'visão do painel': 'Visão do painel', 'tags da timeline': 'Tags da linha do tempo',
     'ocorrência da timeline': 'Ocorrência da linha do tempo', 'cenário da simulação': 'Cenário da simulação', 'máquina': 'Máquina', 'configuração': 'Configuração', 'quadro SQDCP': 'Quadro SQDCP', servidor: 'Servidor', importação: 'Importação', base: 'Alteração da base' };
-  const nomeDe = (L, id) => { const x = (L || []).find(y => y &amp;&amp; y.id === id); return x ? [x.code, x.name || x.description].filter(Boolean).join(' ') : 'item fora do cadastro'; };
+  /* o cadastro vem da tela (S.db): a guardada e a cópia da simulação não levam cadastro. O refugo por catálogo é guardado pelo código */
+  const listaCad = (db, nome) => { const a = S.db &amp;&amp; S.db[nome]; return a &amp;&amp; a.length ? a : (db &amp;&amp; db[nome]) || []; };
+  const nomeDe = (db, nome, id) => { const x = listaCad(db, nome).find(y => y &amp;&amp; (y.id === id || (nome === 'catalogs' &amp;&amp; y.code != null &amp;&amp; String(y.code) === String(id)))); return x ? [x.code, x.name || x.description].filter(Boolean).join(' ') : nome === 'catalogs' &amp;&amp; id ? 'catálogo ' + id : 'item fora do cadastro'; };
   function valor(db, k, v) {
     if (vazio(v)) return 'vazio';
     if (k === 'start' || k === 'end') return U.hhmm(v);
     if (k === 'minutes') return U.fmt(v, 0) + ' min';
     if (k === 'good' || k === 'scrap' || k === 'scrapDay') return U.fmt(v, 0) + ' pç';
-    if (k === 'codeId') return nomeDe(db.downtimeCodes, v);
-    if (k === 'equipmentId' || k === 'machineId') return nomeDe(db.machines, v);
-    if (/catalogId$/i.test(k)) return nomeDe(db.catalogs, v);
+    if (k === 'codeId') return nomeDe(db, 'downtimeCodes', v);
+    if (k === 'equipmentId' || k === 'machineId') return nomeDe(db, 'machines', v);
+    if (/catalogId$/i.test(k)) return nomeDe(db, 'catalogs', v);
     if (k === 'intervalId') { for (const d of db.productionDays || []) for (const ps of d.shifts || []) { const i = (ps.intervals || []).find(x => x.id === v); if (i) return U.range(i.start, i.end); } return 'hora do turno'; }
-    if (k === 'scrapMaq' &amp;&amp; typeof v === 'object') return Object.entries(v).map(([m, n]) => nomeDe(db.machines, m) + ' ' + U.fmt(n, 0) + ' pç').join('; ');
+    if (k === 'scrapMaq' &amp;&amp; typeof v === 'object') return Object.entries(v).map(([m, n]) => nomeDe(db, 'machines', m) + ' ' + U.fmt(n, 0) + ' pç').join('; ');
     if (k.startsWith('scrapCat:') &amp;&amp; typeof v === 'object') return v.total == null ? 'vazio' : U.fmt(v.total, 0) + ' pç' + (v.maq ? ' (' + valor(db, 'scrapMaq', v.maq) + ')' : '');
     if (k.startsWith('scrapDesc:') &amp;&amp; typeof v === 'object') return Object.entries(v).map(([c, n]) => c + ' ' + U.fmt(n, 0)).join('; ');
     if (typeof v === 'boolean') return v ? 'sim' : 'não';
     if (typeof v === 'object') return 'alterado';
     return String(v);
   }
-  const rotCampo = (db, k) => k.startsWith('scrapCat:') ? 'refugo do catálogo ' + (k.slice(9) ? nomeDe(db.catalogs, k.slice(9)) : 'sem catálogo') : k.startsWith('scrapDesc:') ? 'descartes do catálogo ' + (k.slice(10) ? nomeDe(db.catalogs, k.slice(10)) : 'sem catálogo') : ROT[k] || 'outro campo';
+  const rotCampo = (db, k) => k.startsWith('scrapCat:') ? 'refugo do catálogo ' + (k.slice(9) ? nomeDe(db, 'catalogs', k.slice(9)) : 'sem catálogo') : k.startsWith('scrapDesc:') ? 'descartes do catálogo ' + (k.slice(10) ? nomeDe(db, 'catalogs', k.slice(10)) : 'sem catálogo') : ROT[k] || 'outro campo';
   const nomeTurno = ps => (ps &amp;&amp; ps.snap &amp;&amp; ps.snap.name) || 'turno';
   function onde(db, ent, id) {
     const r = acharReg(db, { entity: ent, entityId: id }), d = ent === 'dia' ? r : diaDe(db, ent, id), dt = d ? U.brDate(d.date) : '';
@@ -14088,7 +14090,7 @@ const Store = (() => {
     if (ent === 'turno') return nomeTurno(r) + ' de ' + dt;
     if (ent === 'intervalo') { const ps = acharReg(db, paiDe(db, ent, id) || {}); return 'Hora ' + U.range(r.start, r.end) + ' do ' + nomeTurno(ps) + ' de ' + dt; }
     const tipo = r.nivel === 'dia' ? 'Parada do dia' : r.abono ? 'Abono' : 'Parada';
-    return tipo + ' ' + (r.start != null &amp;&amp; r.end != null ? U.range(r.start, r.end) : U.fmt(r.minutes || 0, 0) + ' min') + ' (' + nomeDe(db.downtimeCodes, r.codeId) + ') de ' + dt;
+    return tipo + ' ' + (r.start != null &amp;&amp; r.end != null ? U.range(r.start, r.end) : U.fmt(r.minutes || 0, 0) + ' min') + ' (' + nomeDe(db, 'downtimeCodes', r.codeId) + ') de ' + dt;
   }
   const descreve = a => { const t = [a.field, a.action].filter(Boolean).join(' '); for (const [re, txt] of ACAO) if (re.test(a.field || '') || re.test(a.action || '')) return txt;
     if (a.action === 'exclusão lógica') return 'excluir'; if (a.action === 'lançamento movido') return 'mover o dia'; if (a.action === 'criação') return a.entity === 'intervalo' ? 'acrescentar hora (hora extra)' : 'criar ' + a.entity;
@@ -14139,8 +14141,8 @@ const Store = (() => {
     const og = p.origens || null, porReg = new Map(), outros = new Map(), linhas = linhasDaGuardada(p);
     for (const a of linhas) {
       if (a.entity === 'exportação' || a.entity === 'demonstração') continue;   /* registro de uso, sem dado */
-      const k = a.entity + '|' + a.entityId, M = ACHA_DIA[a.entity] ? porReg : outros;
-      if (!M.has(k)) M.set(k, { k, entity: a.entity, entityId: a.entityId, linhas: [] }); M.get(k).linhas.push(a);
+      const cal = a.action === 'calendário', ent = cal ? 'marca do calendário' : a.entity, k = cal ? ent + '|' + a.entityId + '|' + (a.field || '') : a.entity + '|' + a.entityId, M = !cal &amp;&amp; ACHA_DIA[a.entity] ? porReg : outros;   /* marca do calendário: entityId é a data */
+      if (!M.has(k)) M.set(k, { k, entity: ent, entityId: a.entityId, linhas: [] }); M.get(k).linhas.push(a);
     }
     /* estrutura trocada sem auditoria de cada filho (dividir a hora, total do turno, troca de horário, importação) */
     const trocado = new Set();
@@ -14170,6 +14172,9 @@ const Store = (() => {
       it.tipo = 'simples'; itens.push(it);
     }
     for (const it of outros.values()) { const a = it.linhas[0];
+      if (it.entity === 'marca do calendário') { const u = it.linhas[it.linhas.length - 1];
+        Object.assign(it, { ids: it.linhas.map(x => x.id), autores: [...new Set(it.linhas.map(x => x.user).filter(Boolean))], tipo: 'fora', outro: true, onde: 'Marca do calendário de ' + U.brDate(a.entityId) + (u.after ? ' (' + u.after + ')' : ''),
+          motivo: 'não é lançamento do dia; refaça no calendário da Produção', dia: { date: a.entityId, lineId: a.field || 'line_vac' } }); itens.push(it); continue; }
       Object.assign(it, { ids: it.linhas.map(x => x.id), autores: [...new Set(it.linhas.map(x => x.user).filter(Boolean))], tipo: 'fora', outro: true, onde: (ENT_ROT[it.entity] || 'Outro registro') + (a.entityId &amp;&amp; !/^[a-z]+_/.test(a.entityId) ? ' ' + a.entityId : ''),
         motivo: 'não é lançamento do dia; refaça na tela ' + (it.entity === 'comentário de relatório' ? 'de relatórios' : it.entity === 'meta' || it.entity === 'configuração' || it.entity === 'máquina' ? 'de cadastros' : 'em que foi feito'), dia: null });
       itens.push(it); }
@@ -14185,10 +14190,14 @@ const Store = (() => {
     return '';
   }
   /* o dia da base para um dia da guardada: o mesmo (ID), o da mesma data e linha, ou criado pela tela (se pode) */
-  function diaAlvo(db, audit, p, d0, criar) {
-    const mesmo = (db.productionDays || []).find(x => x.id === d0.id &amp;&amp; !x.deleted); if (mesmo) return { d: mesmo };
-    const gemeo = (db.productionDays || []).find(x => !x.deleted &amp;&amp; x.date === d0.date &amp;&amp; x.lineId === d0.lineId); if (gemeo) return { d: gemeo, adotado: true };
-    if (!criar) return { erro: 'o dia não existe mais na base' };
+  /* nasceu: o dia foi criado na guardada (og null). Dia que já existia e sumiu da base foi excluído ou movido pela outra estação: não volta
+     sozinho (nem por data: o da mesma data seria outro dia) */
+  function diaAlvo(db, audit, p, d0, nasceu) {
+    const L = db.productionDays || [], mesmo = L.find(x => x.id === d0.id &amp;&amp; !x.deleted); if (mesmo) return { d: mesmo };
+    if (!nasceu) { const mov = L.find(x => !x.deleted &amp;&amp; x.movedFrom &amp;&amp; x.movedFrom.id === d0.id);
+      if (mov) return { erro: 'outra estação moveu este dia para ' + U.brDate(mov.date) + '; faça na tela, no dia novo', abrir: { date: mov.date, lineId: mov.lineId } };
+      return { erro: L.some(x => x.id === d0.id) ? 'outra estação excluiu este dia; faça na tela, se ainda quiser' : 'o dia não existe mais na base' }; }
+    const gemeo = L.find(x => !x.deleted &amp;&amp; x.date === d0.date &amp;&amp; x.lineId === d0.lineId); if (gemeo) return { d: gemeo, adotado: true };
     const erro = tentativa(db, audit, null, () => Actions.createDay(d0.date, d0.lineId, d0.machineId));
     if (erro) return { erro };
     return { d: (db.productionDays || []).find(x => !x.deleted &amp;&amp; x.date === d0.date &amp;&amp; x.lineId === d0.lineId), adotado: true, criado: true };
@@ -14206,26 +14215,34 @@ const Store = (() => {
     for (const it of itens) if (desc.has(it.k)) Object.assign(it, { tipo: 'ja', motivo: 'você descartou' });
     for (const it of itens) if (it.tipo === 'simples') { const g = it.dia.id; if (!porDia.has(g)) porDia.set(g, []); porDia.get(g).push(it); }
     const ordem = { dia: 0, intervalo: 1, turno: 2, parada: 3, abono: 3 };
+    /* P2-2 (juiz, 25/12/2026): o que esta guardada já gravou (a gravação caiu e entrou na nova tentativa) tem a linha "reaplicação" dela na base.
+       Já entrou: o ponto de partida não vale mais; valor da base diferente do seu é escolha, igual é "já na base" */
+    const marcaG = '(cópia ' + p.id + ')', entrou = new Set((db.auditLog || []).filter(a => a &amp;&amp; a.action === 'reaplicação' &amp;&amp; String(a.reason || '').includes(marcaG)).map(a => a.entity + '|' + a.entityId));
     for (const [diaId, L] of porDia) {
-      const d0 = acharReg(p.db, { entity: 'dia', entityId: diaId }), criar = L.some(i => i.entity !== 'dia' || og['dia|' + diaId] === null);
-      const alvo = diaAlvo(db, audit, p, d0, criar);
-      if (alvo.erro) { for (const it of L) Object.assign(it, { tipo: 'fora', motivo: alvo.erro }); continue; }
-      const dB = alvo.d, M = mapaDia(p, d0, dB);
+      const d0 = acharReg(p.db, { entity: 'dia', entityId: diaId }), alvo = diaAlvo(db, audit, p, d0, og['dia|' + diaId] === null);
+      if (alvo.erro) { for (const it of L) Object.assign(it, { tipo: 'fora', motivo: alvo.erro }, alvo.abrir ? { diaBase: alvo.abrir } : {}); continue; }
+      const dB = alvo.d, M = mapaDia(p, d0, dB), presas = [];
       L.sort((a, b) => ordem[a.entity] - ordem[b.entity]);
       for (const it of L) {
         it.diaBase = { date: dB.date, lineId: dB.lineId };
         const P = acharReg(p.db, it), tid = M[it.k] || it.entityId, ev = it.entity === 'parada' || it.entity === 'abono';
         if (mant.has(it.k)) { Object.assign(it, { tipo: 'ja', motivo: 'você manteve o da base' }); continue; }
-        if (it.entity === 'dia' &amp;&amp; og[it.k] === null) { it.tipo = 'ja'; it.motivo = alvo.criado ? 'dia criado pela tela' : 'o dia já está na base'; it.tid = dB.id;
+        if (it.entity === 'dia' &amp;&amp; og[it.k] === null) { it.tid = dB.id;
           const o = og['@' + it.k], cP = campos('dia', P), cB = campos('dia', dB), j = junta('dia', campos('dia', o), cB, cP);
-          if (!j.meu.length &amp;&amp; !j.conf.length) continue; Object.assign(it, { cria: false }); }
+          /* P2-1 (juiz, 25/12/2026): "já na base" só pelo que a base lida tem; o dia que só a guardada criou entra (criado pela tela) */
+          if (!j.meu.length &amp;&amp; !j.conf.length) { if (alvo.criado) { Object.assign(it, { tipo: 'auto', cria: true, entram: [{ campo: 'dia', base: 'não existe', meu: 'criado' }], campos: [], assin: '[]', onde: it.onde || onde(p.db, 'dia', it.entityId) }); if (grava) it.aplicado = true; }
+            else Object.assign(it, { tipo: 'ja', motivo: 'o dia já está na base' }); continue; }
+          Object.assign(it, { cria: false }); }
         let B = ev ? (dB.events || []).find(e => e.id === tid &amp;&amp; !e.deleted) : acharReg(db, { entity: it.entity, entityId: tid });
+        const jaFoi = entrou.has(it.entity + '|' + tid);
+        if (ev &amp;&amp; !B &amp;&amp; jaFoi) { Object.assign(it, { tipo: 'fora', motivo: 'entrou na base e depois foi excluída pela outra estação; faça na tela, se ainda quiser' }); continue; }
         if (ev &amp;&amp; !B &amp;&amp; og[it.k] !== null) { Object.assign(it, { tipo: 'fora', motivo: (dB.events || []).some(e => e.id === tid) ? 'a parada foi excluída na base' : 'a parada não existe mais na base' }); continue; }
         if (!ev &amp;&amp; !B) { Object.assign(it, { tipo: 'fora', motivo: it.entity === 'intervalo' ? 'esta hora não existe no dia da base (o horário do turno é outro)' : it.entity === 'turno' ? 'este turno não existe no dia da base' : 'o registro não existe mais na base' }); continue; }
         /* parada nova: se a base já tem uma igual (mesmo início, tipo e equipamento), é ela; senão, entra como nova */
         let o = og[it.k], novo = false;
-        if (ev &amp;&amp; !B) { const P2 = refsBase(P, M), dup = alvo.adotado &amp;&amp; (dB.events || []).find(e => !e.deleted &amp;&amp; !!e.abono === !!P2.abono &amp;&amp; (e.nivel === 'dia') === (P2.nivel === 'dia') &amp;&amp; e.codeId === P2.codeId &amp;&amp; (e.equipmentId || '') === (P2.equipmentId || '') &amp;&amp; (P2.start != null ? e.start === P2.start : e.start == null &amp;&amp; e.minutes === P2.minutes &amp;&amp; (e.productionShiftId || e.intervalId || '') === (P2.productionShiftId || P2.intervalId || '')));
-          if (dup) { B = dup; o = undefined; it.igual = true; } else novo = true; }   /* igual só no dia criado pelas duas (no mesmo dia, duas paradas iguais podem ser legítimas) */
+        /* P2-4: na base já há um igual em tipo e horário (as duas lançaram o mesmo): é ele; o que difere (motivo, equipamento) é escolha */
+        if (ev &amp;&amp; !B) { const P2 = refsBase(P, M), dup = (dB.events || []).find(e => !e.deleted &amp;&amp; !!e.abono === !!P2.abono &amp;&amp; (e.nivel === 'dia') === (P2.nivel === 'dia') &amp;&amp; e.codeId === P2.codeId &amp;&amp; (P2.start != null ? e.start === P2.start : e.start == null &amp;&amp; e.minutes === P2.minutes &amp;&amp; (e.productionShiftId || e.intervalId || '') === (P2.productionShiftId || P2.intervalId || '')));
+          if (dup) { B = dup; o = undefined; it.igual = true; } else novo = true; }
         if (o === null &amp;&amp; !novo) o = og['@' + it.k];
         let cP = campos(it.entity, refsBase(P, M)), cB = novo ? null : campos(it.entity, B), cO = o === undefined ? undefined : campos(it.entity, refsBase(o, M));
         if (it.entity === 'turno') { const n = normCat(cO, cB, cP); cO = cO === undefined ? undefined : n[0]; cB = n[1]; cP = n[2]; }
@@ -14234,9 +14251,16 @@ const Store = (() => {
         if (novo) j = { meu: gruposDe(it.entity, cP), conf: [] };
         else if (cO === undefined) { j = { meu: [], conf: gruposDe(it.entity, cB, cP).filter(g => pega(cB, g) !== pega(cP, g)) }; }
         else j = junta(it.entity, cO, cB, cP);
-        const lin = (gs, conflito) => gs.flatMap(g => g.filter(k => novo || !igual(cB &amp;&amp; cB[k], cP[k])).map(k => ({ campo: rotCampo(db, k), base: novo ? 'não existe' : valor(db, k, cB &amp;&amp; cB[k]), meu: valor(db, k, cP[k]), conflito })));
+        /* P2-2: o que você mudou já entrou uma vez (linha "reaplicação" desta cópia na base); se a base não tem mais o seu valor, a outra estação
+           mudou depois: não entra sozinho de novo, é escolha. O que só a outra estação mudou continua fora da lista */
+        if (jaFoi &amp;&amp; !novo &amp;&amp; j.meu.length) j = { meu: [], conf: j.conf.concat(j.meu) };
+        const lin = (gs, conflito) => gs.flatMap(g => g.filter(k => novo ? !vazio(cP[k]) : !igual(cB &amp;&amp; cB[k], cP[k])).map(k => ({ campo: rotCampo(db, k), base: novo ? 'não existe' : valor(db, k, cB &amp;&amp; cB[k]), meu: valor(db, k, cP[k]), conflito })));
         Object.assign(it, { cria: novo, entram: lin(j.meu, false), campos: lin(j.conf, true), assin: estavel(j.conf.map(g => pega(cB, g))), onde: it.onde || onde(p.db, it.entity, it.entityId) });
-        if (it.igual) it.campos.unshift({ campo: 'já há uma parada igual na base (mesmo início, tipo e equipamento): ela não é duplicada', base: '', meu: '', conflito: true, aviso: true });
+        if (it.igual) it.campos.unshift({ campo: 'a base já tem um registro com o mesmo tipo e horário: ele não é duplicado', base: '', meu: '', conflito: true, aviso: true });
+        /* P3: parada do dia só conta no dia lançado pelo total do dia; abono do turno não conta nele (como no cálculo) */
+        if (ev) { const md = dB.modoLanc === 'dia';
+          if (!md &amp;&amp; P.nivel === 'dia') it.entram.push({ campo: 'a parada do dia só conta no dia lançado pelo total do dia; este dia está hora a hora: ela fica registrada e não entra no cálculo', base: '', meu: '', aviso: true });
+          if (md &amp;&amp; P.abono &amp;&amp; !P.dayLevel &amp;&amp; P.nivel !== 'dia') it.entram.push({ campo: 'este dia é lançado pelo total do dia: o abono do turno fica registrado e não entra no cálculo', base: '', meu: '', aviso: true }); }
         if (!j.meu.length &amp;&amp; !j.conf.length) { Object.assign(it, { tipo: 'ja', motivo: 'a base já tem o que você mudou' }); continue; }
         it.tipo = j.conf.length ? 'escolher' : 'auto';
         const x = escolhas[it.k], e = it.tipo === 'escolher' &amp;&amp; x &amp;&amp; (typeof x === 'string' ? x : x.assin == null || x.assin === it.assin ? x.e : '');
@@ -14254,9 +14278,12 @@ const Store = (() => {
           if (ok.length) { const naConf = g => j.conf.includes(g);
             itens.push(Object.assign({}, it, { tipo: 'fora', parte: true, motivo: 'a tela recusou: ' + erro.replace(/[.\s]+$/, ''), entram: lin(rec, false), campos: [], aplicado: false }));
             Object.assign(it, { entram: lin(ok.filter(g => !naConf(g)), false), campos: lin(ok.filter(naConf), true) }); erro = ''; } }
-        if (erro) { Object.assign(it, { tipo: 'fora', motivo: 'a tela recusou: ' + erro.replace(/[.\s]+$/, '') }); continue; }
+        if (erro) { if (ev &amp;&amp; !novo) presas.push({ it, R, tipo0: it.tipo }); Object.assign(it, { tipo: 'fora', motivo: 'a tela recusou: ' + erro.replace(/[.\s]+$/, '') }); continue; }
         if (grava) it.aplicado = true;   /* na simulação a cópia é descartável */
       }
+      /* P3: paradas que trocaram de horário entre si se recusam uma a uma; juntas, valida-se o conjunto final (a mesma validação da tela) */
+      if (presas.length > 1) { const erro = tentativa(db, audit, dB.id, () => Actions.saveEventosJuntos(dB.id, presas.map(x => Object.assign({}, x.R, { id: x.it.tid }))));
+        if (!erro) for (const x of presas) { x.it.tipo = x.tipo0; delete x.it.motivo; if (grava) x.it.aplicado = true; } }
     }
     return itens;
   }
@@ -14319,7 +14346,7 @@ const Store = (() => {
         const aplicador = S.user || 'Sem nome', I = executa(p, db, audit, escolhas, true);
         n = I.filter(i => i.aplicado &amp;&amp; i.tipo !== 'ja').length; recusadas = I.filter(i => i.tipo === 'fora' &amp;&amp; /^a tela recusou/.test(i.motivo || '')).length;
         for (const it of I) if (it.aplicado &amp;&amp; it.tipo !== 'ja') audit({ action: 'reaplicação', entity: it.entity, entityId: it.tid, field: it.entram.concat(it.campos).filter(c => !c.aviso).map(c => c.campo).join(', ').slice(0, 120) || null,
-          after: it.onde, reason: `Feito por ${(it.autores.join(', ') || 'Sem nome')} em ${quando} ${modo}; aplicado por ${aplicador}${escolhas[it.k] &amp;&amp; escolhas[it.k].e === 'base' ? '; nos campos mudados pelas duas, manteve o da base' : ''}.`, origin: 'reaplicação' });
+          after: it.onde, reason: `Feito por ${(it.autores.join(', ') || 'Sem nome')} em ${quando} ${modo}; aplicado por ${aplicador}${escolhas[it.k] &amp;&amp; escolhas[it.k].e === 'base' ? '; nos campos mudados pelas duas, manteve o da base' : ''} (cópia ${p.id}).`, origin: 'reaplicação' });
         return n;   /* nada entrou: a base fica igual e não há gravação */
       }, { flush: true });
       if (typeof r === 'number') n = r;
@@ -15679,6 +15706,20 @@ const Actions = (() => {
       return ev;
     }, { mescla: !!(data0.id &amp;&amp; data0._visto) });
   }
+  /* PROD-ABRE-REAPLICAR (P3, 25/12/2026): várias paradas do dia editadas juntas (ex.: duas que trocaram de horário). Cada uma é validada
+     contra o dia já com todas as mudanças (validateEvent, a mesma da tela); uma recusada desfaz todas. Auditoria igual à de saveEvent */
+  function saveEventosJuntos(dayId, lista) {
+    return Store.mutate((db, audit) => {
+      const d = dayById(db, dayId); assertEditable(d);
+      const evs = lista.map(x => { const ev = d.events.find(e => e.id === x.id); if (!ev || ev.deleted) throw new Error('Esta parada foi excluída noutra estação. Feche e confira a lista de paradas.'); return ev; });
+      const foto = ev => JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }), antes = evs.map(foto), bak = evs.map(ev => Object.assign({}, ev));
+      lista.forEach((x, i) => { const code = Engine.byId(db.downtimeCodes, x.codeId); Object.assign(evs[i], { codeId: x.codeId, start: x.start, end: x.end, minutes: x.start != null ? null : x.minutes, intervalId: x.start != null ? null : x.intervalId, equipmentId: x.equipmentId || null, prevCatalogId: x.prevCatalogId || null, nextCatalogId: x.nextCatalogId || null, note: x.note || '', impact: impactSnap(code) }); });
+      const errs = [...new Set(evs.flatMap(ev => validateEvent(db, d, ev, ev.id)))];
+      if (errs.length) { evs.forEach((ev, i) => { for (const k of Object.keys(ev)) delete ev[k]; Object.assign(ev, bak[i]); }); throw regra(errs.join(' ')); }
+      evs.forEach((ev, i) => { touch(ev); audit({ action: 'edição', entity: 'parada', entityId: ev.id, before: antes[i], after: foto(ev) }); });
+      touch(d); startEditing(d);
+    });
+  }
   /* PROD-CONF: com o que a tela mostrava (visto), a exclusão não passa por cima de uma mudança da outra estação; o antes vai para a auditoria */
   function deleteEvent(dayId, evId, reason, visto, tipo) {
     Store.mutate((db, audit) => { const d = dayById(db, dayId); assertEditable(d); const ev = d.events.find(e => e.id === evId);
@@ -16453,7 +16494,7 @@ const Actions = (() => {
     });
   }
 
-  return { GRUPOS_REG, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -18608,8 +18649,9 @@ async function reaplicarModal(p) {
   if (plano.nada) { await Store.fechaGuardada(p); toast('Já está tudo na base: a cópia guardada neste navegador saiu.'); render(); return; }   /* P2-3: reconhece o que já entrou */
   const I2 = plano.itens, auto = I2.filter(i => i.tipo === 'auto'), mud = I2.filter(i => i.tipo === 'escolher'), fora = I2.filter(i => i.tipo === 'fora'), ja = I2.filter(i => i.tipo === 'ja');
   /* tabela de campos: até 12 linhas à vista; o resto em "e mais N campos" */
-  const MAX = 12, linha = c => c.aviso ? `<tr><td colspan="3"><b>${esc(c.campo)}</b></td></tr>` : `<tr><td>${esc(c.campo)}</td><td>${esc(c.base)}</td><td>${esc(c.meu)}</td></tr>`, cab = '<tr><th>Campo</th><th>Na base agora</th><th>O seu</th></tr>';
-  const tabela = L => !L.length ? '' : `<div class="tw"><table>${cab}${L.slice(0, MAX).map(linha).join('')}</table></div>${L.length > MAX ? `<details data-rp-mais><summary>e mais ${L.length - MAX} ${L.length - MAX === 1 ? 'campo' : 'campos'}</summary><div class="tw"><table>${cab}${L.slice(MAX).map(linha).join('')}</table></div></details>` : ''}`;
+  const tdq = ' style="white-space:normal;overflow-wrap:anywhere"', MAX = 12, linha = c => c.aviso ? `<tr><td colspan="3"${tdq}><b>${esc(c.campo)}</b></td></tr>` : `<tr><td${tdq}>${esc(c.campo)}</td><td${tdq}>${esc(c.base)}</td><td${tdq}>${esc(c.meu)}</td></tr>`, cab = `<tr><th${tdq}>Campo</th><th${tdq}>Na base agora</th><th${tdq}>O seu</th></tr>`;
+  const tab = '<table style="width:100%;table-layout:fixed">';   /* P2-3: a coluna "O seu" não fica cortada em tela estreita */
+  const tabela = L => !L.length ? '' : `<div class="tw">${tab}${cab}${L.slice(0, MAX).map(linha).join('')}</table></div>${L.length > MAX ? `<details data-rp-mais><summary>e mais ${L.length - MAX} ${L.length - MAX === 1 ? 'campo' : 'campos'}</summary><div class="tw">${tab}${cab}${L.slice(MAX).map(linha).join('')}</table></div></details>` : ''}`;
   const diaDo = i => i.diaBase || i.dia;
   const abrir = i => diaDo(i) ? ` <button class="btn sm" data-rp-abrir="${esc(diaDo(i).date)}|${esc(diaDo(i).lineId || 'line_vac')}">Abrir o dia</button>` : '';
   const html = `<div data-vac-reap><p>Alterações guardadas em <b>${U.brDT(p.at)}</b>${p.mode !== 'pasta' ? ' sem a pasta' : ''}. Entra sozinho só o lançamento simples (produção, refugo, parada, abono, observação), gravado pelas mesmas regras da tela. O que só você mudou entra; o que só a outra estação mudou fica o dela; o que as duas mudaram pede a sua escolha.</p>
@@ -76131,8 +76173,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "12e2badbcf8631b34b202d1a3de61965ae670d742e24f4e194640ec32476de23",
-      "bytes": 2974687
+      "sha256": "d1f0713d3c778760d5339bdb7f995b520f74270e1b7b4cf9a1a9ccc1537bad68",
+      "bytes": 2980912
     },
     {
       "id": "perdas",
@@ -76194,7 +76236,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "872812f097d33251db934dbac25c04625430a9427a0e88a6f8d8e5804ef2586b",
+  "enginesSha256": "007bcf3fceb2701e3e32819f371a9d33f1a17384210d8145eddf8fd3ee8de8f9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
