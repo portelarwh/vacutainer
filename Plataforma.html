@@ -18545,7 +18545,8 @@ const catName = id => { const c = db().catalogs.find(x => x.id === id); return c
 const catLabel = c => `${c.code} · ${(db().families.find(f => f.id === c.familyId) || {}).code || ''}`;
 
 /* ---------- toast, modal, confirmação ---------- */
-function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', err ? 'alert' : 'status'); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500); }
+let nRecusas = 0;   /* avisos de erro já mostrados: um aviso durante o "change" de um campo é a recusa dele (CASCA-ABA-RELIGA) */
+function toast(msg, err) { if (err) nRecusas++; const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', err ? 'alert' : 'status'); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500); }
 function friendly(e) {
   const m = (e &amp;&amp; e.message) || String(e);
   if (/undefined|null|NaN|Unexpected token|is not a function|Cannot read/.test(m)) { console.error(e); return 'Ocorreu um erro inesperado nesta operação. Nada foi gravado. Detalhe técnico registrado no console do navegador.'; }
@@ -18780,9 +18781,9 @@ function marcaNaoGravado(el) {
 }
 function desmarcaNaoGravado(el) { el.classList.remove('dirty', 'nao-gravado'); const n = el.nextElementSibling; if (n &amp;&amp; n.classList.contains('ng-aviso')) n.remove(); el.removeAttribute('aria-describedby'); }
 /* chave (da confirmação) e valor avisado: guarda o campo e o marca na hora; sem chave (redesenho forçado): guarda a tela que a pessoa via */
-function guardaDigitado(chave, avisado, rot) {
+function guardaDigitado(chave, avisado, rot, campo) {
   /* o campo da confirmação: o que tem o foco ou, ao sair dele (Tab, clique fora), o último em que se digitou */
-  let ae = document.activeElement; if (!ae || !ae.matches || !ae.matches(CAMPOS_LANC)) ae = App.ultimoDigitado &amp;&amp; App.ultimoDigitado.isConnected ? App.ultimoDigitado : null;
+  let ae = campo || document.activeElement; if (!ae || !ae.matches || !ae.matches(CAMPOS_LANC)) ae = App.ultimoDigitado &amp;&amp; App.ultimoDigitado.isConnected ? App.ultimoDigitado : null;
   if (!ae || ae.tagName === 'SELECT') return;
   const c = idCampo(ae); if (!c) return;
   const M = App.digitadoTela || (App.digitadoTela = new Map()), id = c.sel + '#' + c.k, o = M.get(id) || {};
@@ -18834,12 +18835,18 @@ document.addEventListener('keydown', e => {
 document.addEventListener('change', e => { if (App.desenhando) { e.stopImmediatePropagation(); return; } }, true);
 document.addEventListener('change', e => { App.changeEl = e.target; clearTimeout(App.tChange); App.tChange = setTimeout(() => { App.changeEl = null; }, 0); }, true);   /* vale só nesta tarefa (o change e a saída do campo vêm juntos) */
 document.addEventListener('focusin', () => { App.changeEl = null; }, true);
+/* CASCA-ABA-RELIGA (25/12/2026): a página recusou gravar o campo (pasta fora do ar, valor impossível): o digitado continua no campo, já sem
+   foco. É guardado e marcado; o redesenho seguinte (a pasta reconectou, a base foi relida) o devolve em vez de apagá-lo calado. */
+const guardaRecusado = el => { if (!App.desenhando &amp;&amp; el &amp;&amp; el.isConnected &amp;&amp; el.matches &amp;&amp; el.matches(CAMPOS_LANC) &amp;&amp; !comoGravado(el)) guardaDigitado(null, null, null, el); };
+document.addEventListener('change', () => { App.recusasAntes = nRecusas; }, true);
+document.addEventListener('change', e => { if (nRecusas !== App.recusasAntes) guardaRecusado(e.target); });
 document.addEventListener('focusout', e => {
   if (App.desenhando) return;   /* a saída do campo é a do redesenho, não da pessoa */
   const el = e.target; if (!el || !el.classList || !el.classList.contains('nao-gravado') || !el.isConnected) return;
   if (comoGravado(el)) { limpaDigitado(el); return; }
   if (App.changeEl === el) return;   /* o navegador já disparou o "change" (a pessoa digitou depois do redesenho) */
   const c = idCampo(el), o = c &amp;&amp; App.digitadoTela &amp;&amp; App.digitadoTela.get(c.sel + '#' + c.k);
+  if (!o &amp;&amp; el.matches('[data-good],[data-tttot]')) guardaRecusado(el);   /* recusado de novo no Enter, que nestes dois não passa pelo "change" */
   if (!o || o.avisado != null) return;   /* já avisado: o arquivo mudou desde que a pessoa começou; só Enter confirma */
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }, true);
@@ -18860,7 +18867,9 @@ let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
-  try { return desenhaAgora(); }
+  /* Configurações só gravam no botão: na mesma seção, o digitado e não salvo volta depois do redesenho (guarda comum das páginas) */
+  const sec = App.route === 'config' ? App.cfgSec : null, mesma = sec != null &amp;&amp; App.cfgDesenhada === sec &amp;&amp; App.telaDono === donoRasc() &amp;&amp; typeof vacPagina !== 'undefined'; App.cfgDesenhada = sec;
+  try { return mesma ? vacPagina.guardando(desenhaAgora) : desenhaAgora(); }
   finally { queueMicrotask(() => { App.desenhando = false; }); }
 }
 function descartaTela() {
@@ -77251,8 +77260,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "14432cb2671151ee81fabd969d8f8c415eea91c522f1367e3c910949e45b690f",
-      "bytes": 3045981
+      "sha256": "2c6735c8943556480fa90b9e4c8277997b93a2bd460f8fc33c810e1b5ca8f2c4",
+      "bytes": 3047329
     },
     {
       "id": "perdas",
@@ -77314,7 +77323,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "cca541adee05bd4828f60ce4b190b53931c42a0e1f16499a29bfd9d31511967b",
+  "enginesSha256": "0c9b2874e9d3641e09b2e9a8043a62cb57588e9c5e9c84ebdd51195de977b780",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
