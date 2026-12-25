@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
+
+- **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.
+- **Aviso antigo (LEITURA-ERRO-VELHO):** a releitura boa com a fila vazia tira o aviso da gravação que falhou antes. Com alteração na fila, ou se a releitura falha, ele fica.
+- **Redesenho que a pessoa não pediu (ABRE-FOCO-CAMPO, ROLAGEM-INTERNA):** pasta que conecta, base relida ou aba reposta pela casca mantêm foco, cursor, texto não salvo e rolagem, também a de dentro da árvore e das tabelas largas. Na Limpeza, o Tempo e as Pessoas digitados e não confirmados ficam.
+- **Arrasto na planta (ARRASTO-REDESENHO):** o redesenho espera soltar o ponto, posto ou foto. Se outra estação moveu o mesmo item no meio, a faixa avisa; se desativou o ponto, nada é gravado e a tela diz.
+- **Modelos para o celular (MODELOS-FILA):** o envio grava antes o que está pendente e relê a base. Se não gravar ou não ler, uma janela diz o motivo e nada é enviado.
+
 ## LINHA-R01-VELHA e FORM-EQ-VAZIO · plataforma 3.2.233, Linha 360° 3.22.0 (25/12/2026; em revisão)
 
 Limites de cada item em PENDENCIAS.
