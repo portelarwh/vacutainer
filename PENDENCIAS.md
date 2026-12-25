@@ -146,7 +146,13 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Entrega 4 (plataforma 3.2.184, Equipamentos 3.10.0, Linha 360° 3.17.0):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04; [checklist](homologacao/Homologacao-3.2.184.html)).
 - **Entrega 5a (plataforma 3.2.213, número provisório: renumere com `node scripts/renumerar-versao.mjs` antes de juntar a main; Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31):** Cadastro no celular, só consulta, pronta, sem homologação (EQ-ARV-05a; [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)). Antes de usar: Linha 2.51.0 no celular ADM e o mapa gerado de novo na Linha 360°.
 - **Entrega 5b (plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0):** cadastro de campo pelo celular ADM e aprovação em dois passos, pronta, sem homologação (EQ-ARV-05b; [checklist](homologacao/Homologacao-3.2.226.html) e [implantação](homologacao/Implantacao-3.2.226.html)). Antes de usar: Linha 2.53.0 no celular ADM e o mapa gerado de novo na Linha 360°. O envio pelo Drive precisa do receptor v8 (CAD-RECEPTOR-V8); sem ele, Baixar ou compartilhar.
-- **Pendentes:** 6 (análise por área).
+- **Entrega 6 (sem número de versão):** análise por área pronta, sem homologação (EQ-ARV-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)). Falta carimbar a versão, as Novidades e o checklist. O que mudou:
+  - Equipamentos: peça de área no Quadro, filtro Área, seção Área na ficha, Falhas e OS da área, export `areas`.
+  - Paradas: filtro Área, Pareto por área e por subsistema, "Paradas por área" no relatório.
+  - Administração: "Paradas por área" na Newsletter (opção).
+  - Produção: filtro Área na Linha do tempo.
+  - Linha 360°: gargalo, limitante e espera só entre equipamentos sem pai.
+- **Limite da entrega 6:** o campo `pai` não tem vigência; a árvore de hoje vale para todas as datas. Vigência do pai depende de decisão do responsável.
 - **Limites da entrega 5a:**
   - A busca do celular acha só o que está na árvore enviada. Código num ponto e fora da árvore aparece só em Por ponto.
   - Arquivo editado à mão com código repetido na árvore: o menu conta as entradas e o módulo conta os códigos.

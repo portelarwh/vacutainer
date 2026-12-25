@@ -26,6 +26,8 @@ let s = 99; const rnd = n => (s = (s * 1103515245 + 12345) % 2147483648, Math.fl
       const T = {}; for (const v of V) { if (v.classe === 'qualidade' || v.dia > '2026-11-10') continue; const q = raiz(v.equipamento), a = E.some(e => e.pai === q) ? 'Nome ' + q + ' (' + q + ')' : 'Fora de área'; T[a] = T[a] || [0, 0]; T[a][0] += v.minutos; T[a][1] += v.ocorrencias; }
       assert.deepEqual(Object.fromEntries(r.b.linhas.map(l => [l[0], [l[1], l[2]]])), Object.fromEntries(Object.entries(T).map(([a, v]) => [a, v.map(n0)])), 'área a área, cenário ' + k); assert.match(r.b.titulo, /minutos-máquina/);
     }
+    /* cadastro editado no lugar (como a Administração faz): a área acompanha */
+    assert.deepEqual(await f.evaluate(() => { const E = Cad.D.equipamentos, x = E.find(e => e.codigo === 'P0F0'), a = newsArea().principal('P0F0'); const p = x.pai; x.pai = undefined; const b = newsArea().principal('P0F0'); x.pai = p; return [a, b]; }), [false, true]);
     r = await f.evaluate(() => { MOD.data.paradas.ex = null; const b = newsDoc().blocos.find(b => /Paradas por área/.test(b.titulo)); viewRel(document.querySelector('#main')); return b; });
     assert.equal(r.tipo, 'texto'); assert.match(r.texto, /não foi lido/, 'sem o Paradas, aviso e nunca zero');
     assert.equal(await f.locator('[data-nws="area"]').count(), 1); await f.selectOption('#nwMod', 'ger'); assert.equal(await f.locator('[data-nws="area"]').isChecked(), false, 'os modelos prontos não ligam a opção');

@@ -6356,7 +6356,8 @@ const REL_OUTROS=[['oee','SQDCP','Quadro de gestão diária (Segurança, Qualida
 const NEWS_MODOS=[['dia','Diária · ontem'],['semana','Semanal · semana passada (seg a dom)'],['mes','Mensal · mês passado'],['mesAtual','Mês até hoje'],['livre','Período livre']];
 const NEWS_SECS=[['proc','Produção e OEE'],['eq','Equipamentos: gargalo e ITP'],['par','Paradas'],['waste','Perdas (Waste)'],['atr','OS e ações atrasadas'],['area','Paradas por área']];
 /* EQ-ARV-06 (25/12/2026) · "Paradas por área" é opção (desligada por padrão) e só existe com árvore no cadastro: área = equipamento com filhos e os descendentes (vacArea) */
-const newsArea=()=>vacArea.de((Cad.D||{}).equipamentos),newsSecs=()=>NEWS_SECS.filter(q=>q[0]!=='area'||newsArea().lista.length);
+/* cópia da lista: aqui o cadastro é editado no lugar, e a leitura guardada por lista ficaria velha */
+const newsArea=()=>vacArea.de(((Cad.D||{}).equipamentos||[]).slice()),newsSecs=()=>NEWS_SECS.filter(q=>q[0]!=='area'||newsArea().lista.length);
 /* Modelos prontos: período + assuntos. Mexer no período ou nas caixas volta para "Personalizado". */
 const NEWS_MODELOS=[
  ['dia','Diária da operação','dia',['proc','par','atr'],'Ontem: produção e OEE, paradas e o que está atrasado. Para o início do turno.'],
@@ -6383,8 +6384,8 @@ function newsAnterior(a,b){const n=diasEntre(a,b);
 const ppF=(x,y)=>x==null||y==null?'':(x-y>=0?'+':'−')+fmtN(Math.abs(100*(x-y)),1)+' pp';
 const varF=(x,y)=>x==null||y==null||!y?'':(x-y>=0?'+':'−')+fmtN(Math.abs(100*(x/y-1)),1)+'%';
 function newsEstados(ex,a,b){const it=ex&amp;&amp;ex.estadosEquipamento&amp;&amp;ex.estadosEquipamento.itens;if(!Array.isArray(it))return null;
- const R={};for(const i of it){if(i.dia<a||i.dia>b)continue;const o=R[i.equipamento]||(R[i.equipamento]={P:0,D:0,B:0,O:0,L:0});o.P+=+i.prodMin||0;o.D+=+i.paradaMin||0;o.B+=+i.bloqMin||0;o.O+=+i.ociosaMin||0;o.L+=+i.limitouMin||0}
- const L=Object.entries(R).map(([c,o])=>{const at=o.P+o.D,tot=at+o.B+o.O;return{c,...o,tot,itp:at?o.P/at:null,util:tot?o.P/tot:null,ativo:tot?at/tot:null}}).filter(x=>x.tot>0&amp;&amp;newsArea().principal(x.c));   /* EQ-ARV-06: só os sem pai disputam */
+ const R={},A=newsArea();for(const i of it){if(i.dia<a||i.dia>b)continue;const o=R[i.equipamento]||(R[i.equipamento]={P:0,D:0,B:0,O:0,L:0});o.P+=+i.prodMin||0;o.D+=+i.paradaMin||0;o.B+=+i.bloqMin||0;o.O+=+i.ociosaMin||0;o.L+=+i.limitouMin||0}
+ const L=Object.entries(R).map(([c,o])=>{const at=o.P+o.D,tot=at+o.B+o.O;return{c,...o,tot,itp:at?o.P/at:null,util:tot?o.P/tot:null,ativo:tot?at/tot:null}}).filter(x=>x.tot>0&amp;&amp;A.principal(x.c));   /* EQ-ARV-06: só os sem pai disputam */
  if(!L.length)return null;
  const g=L.filter(x=>x.ativo>=.5&amp;&amp;x.itp!=null).sort((x,y)=>(x.itp-y.itp)||(y.D-x.D))[0],l=L.filter(x=>x.L>0).sort((x,y)=>y.L-x.L)[0];
  return{L,g,l,espera:L.filter(x=>x.itp!=null&amp;&amp;x.itp>=.92&amp;&amp;x.util!=null&amp;&amp;x.util<.90)}}
@@ -76166,14 +76167,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.3",
-      "sha256": "bc2d6067fb4d785be17bcf017068214eb08e8b4c0576e2c317766e82cc9e0a1a",
-      "bytes": 1941702
+      "sha256": "5da71c49abe8f8de4229957afb5f39551c0a5e8434db5c6f1d0287beeab17389",
+      "bytes": 1941825
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b6736ec8a07b403f61e9c832a99c7b8764660a4e5f69469a9c8efe9a58578d67",
+  "enginesSha256": "400d2066614c7876f06b0364e144bc7b236a010988da462e65013c2a37c724cd",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
