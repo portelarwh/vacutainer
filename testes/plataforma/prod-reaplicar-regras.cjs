@@ -21,6 +21,9 @@
 //   T18 o que a guardada já gravou e a outra estação mudou: escolha · T19 rótulos do cadastro e tabela sem corte a 820 px
 //   T20 abono igual nas duas: não dobra · T21 parada do dia em dia hora a hora: avisa · T22 paradas que trocaram de horário entram juntas
 //   T23 marca do calendário com nome claro · T24 abono novo sem linhas "vazio" · T25 o recusado no meio do lote é desfeito (sem isso, vermelho)
+// 5ª devolução: T20 igual é escolha sem pré-marcar · T26 iguais da própria guardada entram · T27 um para um · T28 igual do ponto de partida não
+//   engole o de A · T29 total contra catálogo é escolha · T30 máquina pelo código · T31 dia das duas que B excluiu: aviso · T32 recusa no conjunto
+//   · T33 parada nova que entrou e B alterou: "já entrou"
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), { TIT, prepara } = require('./prod-pend-util.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + info}`); if (!ok) falhas.push(nome + ' · ' + info); };
 (async () => {
@@ -39,7 +42,7 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
         codigo: () => { const d = curDay(); return db().downtimeCodes.find(c => c.active !== false && !c.requiresNote && !c.requiresPrevCatalog && !c.requiresNextCatalog && !c.deductsPlanned && U.between(d.date, c.validFrom, c.validTo)); },
         livre: async atras => { const b = await __T.base(); for (let k = atras; k < atras + 400; k++) { const x = new Date(curDay().date + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - k); const y = x.toISOString().slice(0, 10);
           if ([0, 6].includes(x.getUTCDay())) continue; if ([b.productionDays, Store.S.db.productionDays].some(L => (L || []).some(d => !d.deleted && d.date === y && d.lineId === 'line_vac'))) continue; return y; } return null; },
-        plano: async m => { const p = await __T.guardada(m); if (!p) return null; return (await Store.planoReaplicar(p)).itens.map(i => ({ k: i.k, entity: i.entity, tipo: i.tipo, motivo: i.motivo || '', outro: !!i.outro, assin: i.assin })); },
+        plano: async m => { const p = await __T.guardada(m); if (!p) return null; return (await Store.planoReaplicar(p)).itens.map(i => ({ k: i.k, entity: i.entity, tipo: i.tipo, motivo: i.motivo || '', outro: !!i.outro, igual: !!i.igual, assin: i.assin })); },
         reaplica: async (m, esc = {}, desc = []) => { const p = await __T.guardada(m); if (!p) return 'sem guardada'; const r = await Store.reaplicar(p, esc, desc).catch(e => 'erro: ' + e.message); await __Y.dorme(500); return r; },
         abreLista: async () => { await __T.conecta(); await __Y.conecta(await raiz()); await __Y.dorme(500); const j = __Y.janela(), bt = j && j.querySelector('#pReap'); if (!bt) return null; bt.click(); await __Y.dorme(700);
           return [...document.querySelectorAll('.overlay')].find(o => o.querySelector('[data-vac-reap]')) || null; }
@@ -232,13 +235,88 @@ const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERM
       caso(r.cats === 2 && !r.fora && r.nomes && !r.corte && !r.larga, 'T19 parada, abono e refugo por catálogo com o nome do cadastro (dois catálogos distintos); tabela sem corte a 820 px, mesmo com observação comprida', JSON.stringify(r)); }
     await A.p.setViewportSize({ width: 1280, height: 900 });
 
-    /* T20 · P2-4: abono igual das duas estações em dia que já existia: não entra em dobro */
+    /* T20 · P1 (5ª devolução): abono igual das duas estações em dia que já existia: é escolha, sem pré-marcar; "é o mesmo" não dobra */
     await volta();
     { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0]; await __T.local(); Actions.saveAbono(d.id, ps.id, { minutes: 30, motivo: 'zzT20' }); await __Y.dorme(300); return { dia: d.id, ps: ps.id }; });
       await B.f.evaluate(async x => { Actions.saveAbono(x.dia, x.ps, { minutes: 30, motivo: 'zzT20' }); await __T.grava(); }, fx);
-      const r = await A.f.evaluate(async x => { await __T.conecta(); const pl = await __T.plano('zzT20'); await __T.reaplica('zzT20'); const b = await __T.base(), evs = b.productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.note === 'zzT20');
-        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo).join(' '), n: evs.length, min: evs.reduce((s, e) => s + (e.minutes || 0), 0), guardada: !!(await __T.guardada('zzT20')) }; }, fx);
-      caso(/abono:ja/.test(r.pl || '') && r.n === 1 && r.min === 30 && !r.guardada, 'T20 abono igual (mesmo tempo e motivo) nas duas estações: já está na base; não entra em dobro', JSON.stringify(r)); }
+      const r = await A.f.evaluate(async x => { const w = await __T.abreLista(), box = w && w.querySelector('[data-vac-reap]'), txt = box ? box.textContent : '', marcados = box ? box.querySelectorAll('[data-rp-esc] input:checked').length : -1; w && w.querySelectorAll('[data-close]').forEach(b => b.click());
+        const pl = await __T.plano('zzT20'), it = (pl || []).find(i => i.entity === 'abono'); await __T.reaplica('zzT20', it ? { [it.k]: { e: 'base', assin: it.assin } } : {}); const b = await __T.base(), evs = b.productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.note === 'zzT20');
+        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo + (i.igual ? '=' : '')).join(' '), rot: /É o mesmo lançamento/.test(txt) && /É outro, lançar também/.test(txt), marcados, n: evs.length, guardada: !!(await __T.guardada('zzT20')) }; }, fx);
+      caso(/abono:escolher=/.test(r.pl || '') && r.rot && r.marcados === 0 && r.n === 1 && !r.guardada, 'T20 abono igual nas duas estações: escolha "é o mesmo lançamento" / "é outro, lançar também", sem pré-marcar; "é o mesmo" não dobra', JSON.stringify(r)); }
+
+    /* T26 · P1: dois abonos iguais lançados por A (e nenhum por B): os dois entram; um não casa com o outro da própria guardada */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0]; await __T.local(); Actions.saveAbono(d.id, ps.id, { minutes: 25, motivo: 'zzT26' }); Actions.saveAbono(d.id, ps.id, { minutes: 25, motivo: 'zzT26' }); await __Y.dorme(300); await __T.conecta();
+        const pl = await __T.plano('zzT26'); const res = await __T.reaplica('zzT26'); const b = await __T.base(), n = b.productionDays.find(x => x.id === d.id).events.filter(e => !e.deleted && e.note === 'zzT26').length;
+        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo).join(' '), n, guardada: !!(await __T.guardada('zzT26')) }; });
+      caso(r.pl === 'abono:auto abono:auto' && r.n === 2 && !r.guardada, 'T26 dois abonos iguais da mesma guardada: os dois entram (não casam entre si)', JSON.stringify(r)); }
+
+    /* T27 · P1: A dois iguais, B um: um para um (uma escolha e um que entra); "é outro" lança também (3 no fim) */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0]; await __T.local(); Actions.saveAbono(d.id, ps.id, { minutes: 35, motivo: 'zzT27' }); Actions.saveAbono(d.id, ps.id, { minutes: 35, motivo: 'zzT27' }); await __Y.dorme(300); return { dia: d.id, ps: ps.id }; });
+      await B.f.evaluate(async x => { Actions.saveAbono(x.dia, x.ps, { minutes: 35, motivo: 'zzT27' }); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { const w = await __T.abreLista(), abriu = !!w; w && w.querySelectorAll('[data-close]').forEach(b => b.click());
+        const pl = await __T.plano('zzT27'), esc = {}; for (const i of pl || []) if (i.tipo === 'escolher') esc[i.k] = { e: 'meu', assin: i.assin };
+        await __T.reaplica('zzT27', esc); const b = await __T.base(), n = b.productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.note === 'zzT27').length;
+        return { abriu, pl: pl && pl.map(i => i.entity + ':' + i.tipo + (i.igual ? '=' : '')).sort().join(' '), n, guardada: !!(await __T.guardada('zzT27')) }; }, fx);
+      caso(r.abriu && r.pl === 'abono:auto abono:escolher=' && r.n === 3 && !r.guardada, 'T27 A lançou dois iguais e B um: um casa (escolha) e o outro entra; "é outro, lançar também" deixa os três', JSON.stringify(r)); }
+
+    /* T28 · P1: a base já tinha um igual no ponto de partida: o de A entra (não some) */
+    await volta();
+    { const fx = await B.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0]; Actions.saveAbono(d.id, ps.id, { minutes: 15, motivo: 'zzT28' }); await __T.grava(); return { dia: d.id, ps: ps.id }; });
+      const r = await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); await __T.local(); Actions.saveAbono(x.dia, x.ps, { minutes: 15, motivo: 'zzT28' }); await __Y.dorme(300); await __T.conecta();
+        const pl = await __T.plano('zzT28'); await __T.reaplica('zzT28'); const b = await __T.base(), n = b.productionDays.find(d => d.id === x.dia).events.filter(e => !e.deleted && e.note === 'zzT28').length;
+        return { pl: pl && pl.map(i => i.entity + ':' + i.tipo).join(' '), n, guardada: !!(await __T.guardada('zzT28')) }; }, fx);
+      caso(r.pl === 'abono:auto' && r.n === 2 && !r.guardada, 'T28 a base já tinha um abono igual antes: o de A entra como novo (não some)', JSON.stringify(r)); }
+
+    /* T29 · P2: refugo do turno pelo total (A, 6) contra refugo por catálogo (B, 50): escolha; "o meu" fica 6, como digitado à mão */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts.filter(p => !p.deleted && !p.summary)[0]; await __T.local(); Actions.setShiftField(d.id, ps.id, 'scrap', 6); Actions.setShiftField(d.id, ps.id, 'note', 'zzT29'); await __Y.dorme(300); return { dia: d.id, ps: ps.id, cat: db().catalogs.filter(c => !c.deleted)[0].id }; });
+      await B.f.evaluate(async x => { Actions.setScrapCatalogo(x.dia, x.ps, x.cat, 50, null); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { await __T.conecta(); const pl = await __T.plano('zzT29'), it = (pl || []).find(i => i.entity === 'turno'); await __T.reaplica('zzT29', it && it.tipo === 'escolher' ? { [it.k]: { e: 'meu', assin: it.assin } } : {});
+        const ps = (await __T.base()).productionDays.find(d => d.id === x.dia).shifts.find(p => p.id === x.ps); return { tipo: it && it.tipo, scrap: ps.scrap, cat: ps.scrapCat || null, note: ps.note }; }, fx);
+      caso(r.tipo === 'escolher' && r.scrap === 6 && !r.cat && r.note === 'zzT29', 'T29 refugo pelo total de um lado e por catálogo do outro: escolha (sem somar); "o meu" grava o total, como à mão', JSON.stringify(r)); }
+
+    /* T30 · P3: refugo por catálogo lançado por máquina: o valor mostra a máquina do cadastro (não "item fora do cadastro") */
+    await volta();
+    { const r = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts[0], cat = db().catalogs.filter(c => !c.deleted && c.code)[0], m = (db().machines || []).find(x => x.code && x.name); if (!m) return { sem: true };
+        await __T.local(); Actions.setScrapCatalogo(d.id, ps.id, String(cat.code), 7, { [m.code]: 7 }); Actions.setShiftField(d.id, ps.id, 'note', 'zzT30'); await __Y.dorme(300); await __T.conecta();
+        const it = (await Store.planoReaplicar(await __T.guardada('zzT30'))).itens.find(i => i.entity === 'turno'), txt = JSON.stringify(it ? it.entram : []);
+        await __T.reaplica('zzT30'); return { fora: /fora do cadastro/.test(txt), maq: txt.includes(m.name), txt: txt.slice(0, 200) }; });
+      caso(!r.sem && !r.fora && r.maq, 'T30 refugo por catálogo lançado por máquina: o valor mostra o nome da máquina do cadastro', JSON.stringify(r)); }
+
+    /* T31 · P3: dia criado pelas duas que B excluiu: o de A é criado de novo, com aviso na linha */
+    await volta();
+    { const y = await A.f.evaluate(async () => { const y = await __T.livre(240); await __T.local(); Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __Y.dorme(200); const d = __T.dia(db(), y)[0]; Actions.setDayField(d.id, 'note', 'zzT31'); await __Y.dorme(300); return y; });
+      await B.f.evaluate(async y => { Actions.createDay(y, 'line_vac', pontoOee('line_vac')); await __T.grava(); Actions.deleteDay(__T.dia(db(), y)[0].id, 'teste'); await __T.grava(); }, y);
+      const r = await A.f.evaluate(async y => { await __T.conecta(); const p = await __T.guardada('zzT31'), it = p && (await Store.planoReaplicar(p)).itens.find(i => i.entity === 'dia');
+        const av = it ? (it.entram || []).filter(l => l.aviso).map(l => l.campo).join(' ') : ''; await __T.reaplica('zzT31'); const ds = __T.dia(await __T.base(), y);
+        return { tipo: it && it.tipo, av, dias: ds.length, nota: ds[0] && ds[0].note }; }, y);
+      caso(r.tipo === 'auto' && /excluiu um dia desta data/.test(r.av) && r.dias === 1 && r.nota === 'zzT31', 'T31 dia que as duas criaram e a outra estação excluiu: o seu é criado de novo, com aviso na linha', JSON.stringify(r)); }
+
+    /* T33 · P3: parada nova que já entrou (a guardada ficou por outra escolha) e a outra estação alterou depois: "já entrou", não é escolha */
+    await volta();
+    { const fx = await A.f.evaluate(async () => { const d = curDay(), ps = d.shifts.filter(p => !p.deleted && !p.summary)[0], c = __T.codigo(), ocup = (d.events || []).filter(e => !e.deleted && e.start != null), H = ps.intervals.filter(i => !i.deleted);
+        const s0 = H.map(i => i.start + 30).find(x => !ocup.some(e => e.start < x + 12 && (e.end ?? e.start) > x - 2)); await __T.local(); const ev = Actions.saveEvent(d.id, { codeId: c.id, start: s0, end: s0 + 6, note: 'zzT33p' }); Actions.setShiftField(d.id, ps.id, 'note', 'zzT33a'); await __Y.dorme(300); return { dia: d.id, ps: ps.id, ev: ev.id, c: c.id, s0 }; });
+      await B.f.evaluate(async x => { Actions.setShiftField(x.dia, x.ps, 'note', 'zzT33b'); await __T.grava(); }, fx);
+      const r1 = await A.f.evaluate(async () => { await __T.conecta(); const r = await __T.reaplica('zzT33p'); return { r: JSON.stringify(r), guardada: !!(await __T.guardada('zzT33p')) }; });
+      await B.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); Actions.saveEvent(x.dia, { id: x.ev, codeId: x.c, start: x.s0, end: x.s0 + 6, note: 'zzT33p alterada' }); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async x => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); const pl = await __T.plano('zzT33p'), it = (pl || []).find(i => i.k === 'parada|' + x.ev); return { tipo: it && it.tipo, motivo: it && it.motivo }; }, fx);
+      await A.f.evaluate(async () => { const p = await __T.guardada('zzT33p'); if (p) await __T.reaplica('zzT33p', {}, (await Store.planoReaplicar(p)).itens.map(i => i.k)); });
+      caso(r1.guardada && r.tipo === 'ja' && /já entrou; alterada depois por outra estação/.test(r.motivo || ''), 'T33 parada nova que já entrou e a outra estação alterou depois: "já entrou, alterada depois por outra estação" (não volta como escolha)', JSON.stringify([r1, r])); }
+
+    /* T32 · P3: troca de horário em que a tela recusa uma (sobrepõe outra parada nova de B): cada uma fica com o próprio motivo, sem
+       "duplicada" na que não tem culpa */
+    await volta();
+    { const fx = await B.f.evaluate(async () => { const d = curDay(), c = __T.codigo(), ocup = (d.events || []).filter(e => !e.deleted && e.start != null), H = d.shifts.filter(p => !p.deleted && !p.summary).flatMap(p => p.intervals.filter(i => !i.deleted && i.end - i.start >= 60));
+        const a = (H.map(i => i.start + 5).find(x => !ocup.some(e => e.start < x + 55 && (e.end ?? e.start + (e.minutes || 0)) > x - 5)) ?? H[3].start) + 5, b = a + 20;   /* uma hora livre (outras rodadas deixam paradas) */ const x = Actions.saveEvent(d.id, { codeId: c.id, start: a, end: a + 8, note: 'zzT32x' }), y = Actions.saveEvent(d.id, { codeId: c.id, start: b, end: b + 8, note: 'zzT32y' }); await __T.grava(); return { dia: d.id, x: x.id, y: y.id, a, b, c: c.id }; });
+      /* A: y sai do lugar dela (para c) e x vai para o lugar de y; B lança z onde y chegaria */
+      await A.f.evaluate(async f => { await Store.checkExternal().catch(() => { }); await __Y.dorme(300); await __T.local(); const c = f.a + 40;
+        Actions.saveEvent(f.dia, { id: f.y, codeId: f.c, start: c, end: c + 8, note: 'zzT32y' }); Actions.saveEvent(f.dia, { id: f.x, codeId: f.c, start: f.b, end: f.b + 8, note: 'zzT32x' }); await __Y.dorme(300); }, fx);
+      await B.f.evaluate(async f => { const c = f.a + 40; Actions.saveEvent(f.dia, { codeId: f.c, start: c - 2, end: c + 3, note: 'zzT32z' }); await __T.grava(); }, fx);
+      const r = await A.f.evaluate(async f => { await __T.conecta(); const p = await __T.guardada('zzT32x'), I = (await Store.planoReaplicar(p)).itens, mx = (I.find(i => i.k === 'parada|' + f.x) || {}).motivo || '', my = (I.find(i => i.k === 'parada|' + f.y) || {}).motivo || '';
+        await __T.reaplica('zzT32x', {}, I.filter(i => i.tipo === 'fora').map(i => i.k)); return { mx, my }; }, fx);
+      caso(/sobrep/i.test(r.my) && !/duplicad/i.test(r.my) && /não entra sem/.test(r.mx) && !/duplicad/i.test(r.mx), 'T32 troca de horário com uma recusada pela tela: a recusada diz o motivo dela; a outra diz que dependia dela (sem "duplicada")', JSON.stringify(r)); }
 
     /* T21 · P3: parada do dia em dia hora a hora: a lista diz que ela não entra no cálculo */
     await volta();
