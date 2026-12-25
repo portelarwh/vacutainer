@@ -17,7 +17,7 @@ const PREP = async () => {
   const mod = await bk.getDirectoryHandle('OEE', { create: true }); await w(mod, 'oee-vacutainer-base_2026-02-01.json', '{"modulo":true}');
   await IDB.set('ordens', null); await IDB.set('ordens.pend', null); await IDB.set('ordens.pends', null); try { localStorage.removeItem('ordens.bk'); } catch (e) { }
   await Store.connect(FolderBackend(d), { ask: false });
-  window.__be = Store.S.backend; window.__orig = { ws: __be.writeSibling, bs: __be.backupSub };
+  window.__be = Store.S.backend; window.__orig = { ws: __be.writeSiblingSeLido, bs: __be.backupSub };
   // falha de leitura no próprio acesso ao arquivo (vale para o código antigo e o novo): __falhaLer = n → as próximas leituras de ordens-base.json falham a partir da n-ésima
   if (!window.__gfh) { window.__gfh = FileSystemDirectoryHandle.prototype.getFileHandle; window.__falhaLer = 0; window.__nLer = 0;
     FileSystemDirectoryHandle.prototype.getFileHandle = function (n, o) { if (window.__falhaLer && n === 'ordens-base.json' && !(o && o.create) && ++window.__nLer >= window.__falhaLer) { const e = new Error('falha simulada (NotReadableError)'); e.name = 'NotReadableError'; return Promise.reject(e); } return window.__gfh.call(this, n, o); }; }
@@ -67,21 +67,22 @@ const PREP = async () => {
   ok(r.comps.join() === '2026-09,2026-10' && !r.pend && !r.idb, `Gravar de novo: competência da outra estação preservada e pendência limpa (rev ${r.rev}; ${r.comps.join()})`);
   await p2.close();
 
-  // 4. F02 · releitura divergente (outra estação gravou logo depois): não dá como gravado e mantém pendente
+  // 4. F02 · releitura divergente (outra estação gravou logo depois, sobre a nossa): ORD-GRAVA-JANELA (25/12/2026) confirma, porque o nosso está na pasta;
+  // coberta por quem não leu a nossa é reaplicada (testes/plataforma/ord-grava-janela.cjs, caso 4)
   r = await p.evaluate(async () => {
     window.__falhaLer = 0; Ord.carregado = false; await Ord.carregar(true);
-    __be.writeSibling = async (n, t) => { await __orig.ws.call(__be, n, t); const o = JSON.parse(t); o.revId = 'rOutra'; o.revBy = 'Estação B'; o.competencias['2026-08'] = { mb51: { arquivo: 'ago.txt' }, resultado: null }; await __orig.ws.call(__be, n, JSON.stringify(o)); };
+    __be.writeSiblingSeLido = async (n, t, l) => { const g = await __orig.ws.call(__be, n, t, l); if (g === 'mudou') return g; const o = JSON.parse(t); o.revId = 'rOutra'; o.revBy = 'Estação B'; o.competencias['2026-08'] = { mb51: { arquivo: 'ago.txt' }, resultado: null }; const l2 = {}; await __be.readSiblingStrict(n, l2); return __orig.ws.call(__be, n, JSON.stringify(o), l2); };
     __muda('2026-11'); let msg = ''; try { await Ord.gravar('2026-11', 'importação'); } catch (e) { msg = e.message; }
-    const pend = Ord.pend && Ord.pend.comps; __be.writeSibling = __orig.ws;
+    const pend = Ord.pend && Ord.pend.comps; __be.writeSiblingSeLido = __orig.ws;
     await __reenv(); const t = JSON.parse(await __ler());
     return { msg, pend, comps: Object.keys(t.competencias).sort(), fim: Ord.pend };
   });
-  ok(/não foi confirmada/.test(r.msg) && r.pend && r.pend.includes('2026-11'), `releitura com outra gravação: "não foi confirmada" e pendente (${r.msg.slice(0, 60)}…)`);
-  ok(r.comps.join() === '2026-08,2026-09,2026-10,2026-11' && !r.fim, `reenvio mescla sobre a gravação da outra estação, sem perder nada (${r.comps.join()})`);
+  ok(!r.msg && !r.pend, `releitura com outra gravação feita sobre a nossa: confirmada, sem pendência (${r.msg.slice(0, 60)})`);
+  ok(r.comps.join() === '2026-08,2026-09,2026-10,2026-11' && !r.fim, `as competências das duas ficam sobre a gravação da outra estação, sem perder nada (${r.comps.join()})`);
 
   // 5. F02 · releitura que falha também não dá sucesso
   r = await p.evaluate(async () => {
-    window.__falhaLer = 2; window.__nLer = 0;   // a 1ª leitura (antes de gravar) funciona; a releitura falha
+    window.__falhaLer = 3; window.__nLer = 0;   // a leitura e a escrita conferida (que abre o arquivo) funcionam; a releitura falha
     __muda('2026-12'); let msg = ''; try { await Ord.gravar('2026-12', 'importação'); } catch (e) { msg = e.message; }
     window.__falhaLer = 0; const pend = Ord.pend && Ord.pend.comps; await __reenv(); return { msg, pend, fim: Ord.pend };
   });

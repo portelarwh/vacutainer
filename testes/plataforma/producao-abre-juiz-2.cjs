@@ -283,7 +283,7 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
 
     // 20 sem sessão ao criar: o aviso continua de arquivo ausente e a mensagem diz o motivo (sessão)
     const r20 = await f.evaluate(async aus => { const ausente = eval(aus); await ausente(Store.S.db);
-      const FB = FolderBackend; window.FolderBackend = d => { const b = FB(d); b.write = async () => { throw new DOMException('Sessão ou perfil não permite gravar.', 'NotAllowedError'); }; return b; };
+      const FB = FolderBackend; window.FolderBackend = d => { const b = FB(d); b.write = b.writeSeIgual = async () => { throw new DOMException('Sessão ou perfil não permite gravar.', 'NotAllowedError'); }; return b; };
       let erro = ''; try { await Religa.tenta({ criar: true }); } catch (e) { erro = e.message; } finally { window.FolderBackend = FB; }
       clearTimeout(Religa.t); return { erro, tipo: Store.S.erroTipo }; }, ausenteJa);
     caso(r20.tipo === 'ausente' && /Sess/.test(r20.erro), '20 sem sessão ao criar: o aviso continua de arquivo ausente e o erro diz sessão (' + JSON.stringify(r20) + ')');
