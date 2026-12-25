@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-DESFAZ-PARCIAIS · Gestão de Gel: desfazer ou editar uma baixa mexe só nela · 25/12/2026, a publicar
+
+A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado em `partialOut`.
+
+- **Desfazer baixa:** devolve só a retirada desfeita, na parte que o relatório do SAP ainda não baixou. As outras parciais continuam descontadas, e a "última baixa" do barril volta a ser a anterior. Desfazer uma total devolve o barril à fila com as parciais descontadas.
+- **Editar baixa:** vale para qualquer parcial, não só a última: o saldo muda pela diferença. A parcial que o SAP já baixou inteira muda só no histórico.
+- **Ordem do SAP:** o relatório baixa primeiro as parciais mais antigas.
+- **Duas estações:** a conta é refeita sobre o barril de agora. Se a outra já desfez ou corrigiu a mesma retirada, a segunda é recusada, com aviso.
+- **Limite:** o que já estava gravado errado não é recalculado; o próximo relatório do SAP acerta a quantidade.
+- **Teste:** `gel-restaura-saldo`, casos 21 a 31 e o sorteio com desfazer, editar e relatório parcial.
+
 ## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · 25/12/2026, a publicar
 
 O saldo do barril restaurado é o do backup mais o que o histórico diz que foi feito depois dele. Nenhum registro sai do histórico. Vale para a lista da pasta e para o arquivo.

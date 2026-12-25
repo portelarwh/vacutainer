@@ -34729,7 +34729,8 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
     ch.lps=n.lps;ch.closed=n.closed;ch.events=n.events;ch.imports=n.imports;ch.config=n.config;ch.ant={...A,nov:n.events.map(e=>e.id),ult:(ult||{}).id||null};applyLocal(ch);return{avisos}}
   const x=newCh(),rej=new Map(),meus=new Set(ch.lps.set.map(d=>d.lp)),P=barrelsPerHead();
   const E=Object.keys(A.ev).length?new Map(S.events.map(e=>[e.id,e])):null,evs=new Map();
-  for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){if(ch.restaura)evs.set(e.id,e);else rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
+  for(const e of ch.events)if(A.ev[e.id]){const c=E.get(e.id);if(!c){if(ch.restaura)evs.set(e.id,e);else rej.set(e.lp||e.id,'o registro que você mudou não está na base');continue}if(c.type==='baixa'&amp;&amp;('deleted'in A.ev[e.id]||'kg'in A.ev[e.id])&amp;&amp;(c.deleted||(+c.kg||0)!==(+('kg'in A.ev[e.id]?A.ev[e.id].kg:e.kg)||0))){rej.set(e.lp||e.id,c.deleted?'outra estação já desfez esta retirada':'outra estação mudou esta retirada');continue}   /* o saldo já tem a mudança dela */
+    const conf=[],o={...c};for(const k of Object.keys(A.ev[e.id])){const v=jMescla(A.ev[e.id][k],c[k],e[k],conf,k);if(v===undefined)delete o[k];else o[k]=v}if(conf.length)rej.set(e.lp||e.id,'outra estação mudou o mesmo registro');else if(!jIgual(o,c))evs.set(e.id,o);else evs.set(e.id,null)}
   const cont=[],mortos=[],meusBl=new Map(),IB=new Map(S.events.map((e,i)=>[e.id,i]));   /* bloqueios desta alteração que a base ainda não tem */
   if(!ch.restaura)for(const e of ch.events){if(e.deleted||!e.lp||!ehBl(e)||(A.nov.includes(e.id)?IB.has(e.id):!(A.ev[e.id]&amp;&amp;'blocking'in A.ev[e.id]&amp;&amp;IB.has(e.id)&amp;&amp;!ehBl(S.events[IB.get(e.id)]))))continue;if(A.nov.includes(e.id))delete e.libSem;else e.libSem='';delete e.tarde;if(!meusBl.has(e.lp))meusBl.set(e.lp,[]);meusBl.get(e.lp).push(e)}
   const marca=(e,k,v)=>{e[k]=v;const o=evs.get(e.id);if(o)o[k]=v};   /* registro editado: a marca vai também na versão que entra na base */
@@ -34739,7 +34740,8 @@ function jAplicar(ch,primeira){const A=ch.ant,avisos=[];
     if(!c&amp;&amp;mb&amp;&amp;S.closed.has(d.lp)&amp;&amp;ch.events.every(e=>e.lp!==d.lp||mb.includes(e)||e.type==='obs'||e.type==='remix')){const o={...S.closed.get(d.lp)};mb.forEach(e=>{chegouTarde(e,'finalizado');poe(o,e,d);o.lastObs=e.text;o.obsCount=(+o.obsCount||0)+1});mortos.push(o);continue}   /* se voltar ao estoque, volta bloqueado, como o que já saiu bloqueado */
     if(!c){if(a&amp;&amp;(!ch.restaura||S.closed.has(d.lp)))rej.set(d.lp,ch.restaura?'o barril saiu do estoque em outra estação depois que você confirmou a restauração; continua finalizado':'o barril não está mais no estoque');else docs.push(d);continue}
     const nb=a&amp;&amp;jUsa(ch,A,d.lp)?jBloqNovo((A.bl||{})[d.lp],c):'';if(nb){rej.set(d.lp,nb);continue}
-    const r=jBarril(a||{},c,a?d:{...c,...d},(A.bl||{})[d.lp]);if(r.motivo){rej.set(d.lp,r.motivo);continue}
+    const mx=!ch.restaura&amp;&amp;a&amp;&amp;ch.events.filter(e=>e.lp===d.lp&amp;&amp;e.type==='baixa'&amp;&amp;A.ev[e.id]),am=mx&amp;&amp;mx.length?(({partialOut,pendingBaixa,...o})=>o)(a):a;   /* baixa desfeita ou corrigida: a conta é refeita sobre o barril de agora */
+    const r=jBarril(am||{},c,a?d:{...c,...d},(A.bl||{})[d.lp]);if(am!==a&amp;&amp;r.doc)Object.assign(r.doc,rsMuda(c,S.events.filter(e=>e.lp===d.lp),mx.map(e=>evs.get(e.id)||e)));if(r.motivo){rej.set(d.lp,r.motivo);continue}
     const h=d.inUse&amp;&amp;d.inUse.head;if(h&amp;&amp;!primeira&amp;&amp;a&amp;&amp;'inUse'in a&amp;&amp;+((a.inUse||{}).head||0)!==+h&amp;&amp;+((c.inUse||{}).head||0)!==+h&amp;&amp;jNoCab(d.material,h,meus)>=P){rej.set(d.lp,'o cabeçote '+HN(h)+' foi ocupado por outra estação');continue}
     if(mb&amp;&amp;!ch.events.some(e=>e.lp===d.lp&amp;&amp;e.type==='liberacao')){const o=r.doc,v=(A.bl||{})[d.lp]||{},ult=f=>S.events.reduce((x,e,i)=>e.lp===d.lp&amp;&amp;!e.deleted&amp;&amp;f(e)?i:x,-1),uL=ult(e=>e.type==='liberacao'),uA=v.mot==='Não localizado'?ult(e=>e.type==='audit'&amp;&amp;e.found):-1,saiu=pendTotal(c)&amp;&amp;!pendTotal(d);
       for(const e of mb){poe(o,e,d);const ul=Math.max(uL,blNl(e)&amp;&amp;!e.imp?uA:-1),lib=ul>=0?S.events[ul]:null,semVer=lib&amp;&amp;(v.manual||v.obs)&amp;&amp;!(v.ev||[]).some(q=>IB.get(q)>ul);
@@ -35175,6 +35177,11 @@ const RS_TOL=0.5;   /* a mesma folga da janela Registrar retirada */
 const rs3=v=>Math.round(v*1000)/1000;
 /* quanto da retirada parcial id ainda está em "já retirado" (P): o relatório do SAP baixa primeiro as mais antigas */
 function rsPend(evs,P,id){for(let i=evs.length;i--;){const e=evs[i];if(e.type!=='baixa'||e.total||e.deleted)continue;const v=Math.min(P,+e.kg||0);if(e.id===id)return v;P-=v}return 0}
+/* desfazer ou corrigir baixas (M, já alteradas) num barril: sai ou muda só a parte que o SAP ainda não baixou, e a última baixa volta a ser a anterior. O saldo segue qtyKg − partialOut */
+function rsMuda(l,evs,M){const P0=+l.partialOut||0,pb0=l.pendingBaixa||null,sai=new Set();let P=P0,pb=pb0;
+  for(const e of M){const b=evs.find(x=>x.id===e.id);if(!b||b.deleted)continue;const pend=b.total?0:rsPend(evs,P0,e.id),meu=pb&amp;&amp;pb.eventId===e.id;
+    if(e.deleted){sai.add(e.id);P-=pend;if(meu)pb=null}else{if(pend>0)P+=(+e.kg||0)-(+b.kg||0);if(meu)pb={...pb,at:e.at,kg:+e.kg||0,mov:e.mov}}}
+  P=rs3(Math.max(0,P));if(pb0&amp;&amp;!pb)pb=rsUlt(evs,sai,P);else if(pb&amp;&amp;!pb.total&amp;&amp;P!==P0&amp;&amp;P<=0.0005)pb=null;return{partialOut:P,pendingBaixa:pb}}
 const rsPb=e=>({eventId:e.id,at:e.at,kg:+e.kg||0,mov:e.mov,...pesCopia('resp',e,'resp'),total:!!e.total,dev:!!e.dev});
 /* a baixa desfeita deixa de ser a última do barril: vale a parcial anterior que ainda desconta */
 const rsUlt=(evs,sai,P)=>{const e=P>0.0005&amp;&amp;evs.filter(x=>x.type==='baixa'&amp;&amp;!x.total&amp;&amp;!x.deleted&amp;&amp;!sai.has(x.id)).at(-1);return e?rsPb(e):null};
@@ -35188,8 +35195,7 @@ function rsBarril(x,g,sai){let P=+x.partialOut||0,q=+x.qtyKg||0,pb=x.pendingBaix
   P=rs3(P);if(perdeu&amp;&amp;!pb)pb=rsUlt(g.evs,sai,P);if(pb&amp;&amp;!pb.total&amp;&amp;P<=0.0005&amp;&amp;P!==P0)pb=null;
   const d={...x};if(q!==(+x.qtyKg||0))d.qtyKg=q;if(P!==P0)d.partialOut=P;if(pb!==(x.pendingBaixa||null))d.pendingBaixa=pb;if(uso!==x.inUse)d.inUse=uso;return{d,passa}}
 /* barril que fica como está hoje: só sai o efeito dos lançamentos cancelados */
-function rsHoje(g,sai){const c=S.lps.get(g.lp);if(c){let P=+c.partialOut||0;const P0=P,pb=c.pendingBaixa;for(const i of sai)P-=rsPend(g.evs,P0,i);P=rs3(Math.max(0,P));
-    const d={...c};if(P!==P0)d.partialOut=P;if(pb&amp;&amp;sai.has(pb.eventId))d.pendingBaixa=rsUlt(g.evs,sai,P);return d}
+function rsHoje(g,sai){const c=S.lps.get(g.lp);if(c)return{...c,...rsMuda(c,g.evs,g.its.filter(i=>sai.has(i.id)).map(i=>({...i.e,deleted:true})))};
   const f=S.closed.get(g.lp);if(!f)return null;const d={...f},s={closeReason:'Não localizado na última atualização'};
   if(f.regularized&amp;&amp;sai.has(f.regularized.eventId))Object.assign(d,s,{regularized:null,pendResolved:false});if(f.pendingBaixa&amp;&amp;sai.has(f.pendingBaixa.eventId))Object.assign(d,f.regularized?{}:s,{pendingBaixa:null,confirmed:false});return d}
 /* finalizado hoje por uma retirada total que fica, ou com destino registrado: não volta ao estoque */
@@ -37583,8 +37589,8 @@ function openCancel(lpId){
   modal('Desfazer baixa',`<p>A baixa de ${fmtDT(l.pendingBaixa.at)} (${esc(l.pendingBaixa.mov)}, ${esc(pQ(l.pendingBaixa))}) será desfeita e o barril volta para a fila.</p><label class="f"><span>Responsável *</span><input type="text" id="cR" value="${esc(lastResp())}"></label><label class="f"><span>Motivo *</span><input type="text" id="cT" placeholder="Ex.: barril ainda no Almox, baixa registrada por engano"></label>`,
   `<button class="btn" data-close>Voltar</button><button class="btn danger" id="cSave">Desfazer baixa</button>`,()=>{
     $('#cSave').addEventListener('click',async()=>{const r=$('#cR').value.trim(),t=$('#cT').value.trim();if(!r||!t)return;
-      const doc={...l,pendingBaixa:null,partialOut:0};const ch=newCh();ch.lps.set.push(doc);
-      const ob=S.events.find(e=>e.id===l.pendingBaixa.eventId);if(ob)ch.events.push({...ob,deleted:true,deletedAt:nowDT(),deletedBy:r,deletedById:null,deleteReason:'Baixa desfeita: '+t});
+      const ob=S.events.find(e=>e.id===l.pendingBaixa.eventId),ch=newCh(),ev2=ob&amp;&amp;{...ob,deleted:true,deletedAt:nowDT(),deletedBy:r,deletedById:null,deleteReason:'Baixa desfeita: '+t};if(ob)ch.events.push(ev2);
+      ch.lps.set.push({...l,...(ob?rsMuda(l,S.events.filter(e=>e.lp===l.lp),[ev2]):{pendingBaixa:null,partialOut:0})});   /* GEL-DESFAZ-PARCIAIS: as outras retiradas continuam descontadas */
       ch.events.push({id:uid(),type:'cancel',at:nowDT(),lp:l.lp,batch:l.batch,material:l.material,resp:r,text:t});
       try{await backend.commit(ch);closeModal();toast('Baixa desfeita.');render()}catch(e){render()}});
   });
@@ -39556,7 +39562,7 @@ function openEditBaixa(id){
       if($('#ebRem')){const rv=$('#ebRem').value.trim();if(rv===''){nv.rem=null}else{const r=parseNum(rv);if(r<0||r>nv.kg+0.001){$('#ebErr').innerHTML='<div class="alert">O gel remanescente precisa ficar entre 0 e a quantidade do barril.</div>';return}nv.rem=Math.round(r*100)/100}}
       const ev2={...ev,...nv,editedAt:nowDT(),editedBy:u.r,editedById:null,editReason:u.w,history:(ev.history||[]).concat({at:ev.at,mov:ev.mov,kg:ev.kg,rem:ev.rem??null,head:ev.head??null,obs:ev.obs||'',changedAt:nowDT(),...pesDe('by',u.r),reason:u.w})};
       const ch=newCh();ch.events.push(ev2);
-      if(act&amp;&amp;act.pendingBaixa&amp;&amp;act.pendingBaixa.eventId===id){const d={...act,pendingBaixa:{...act.pendingBaixa,at:nv.at,kg:nv.kg,mov:nv.mov}};if(!ev.total)d.partialOut=Math.max(0,(act.partialOut||0)-(+ev.kg||0)+nv.kg);ch.lps.set.push(d)}
+      if(act){const d={...act,...rsMuda(act,S.events.filter(e=>e.lp===ev.lp),[ev2])};if(!jIgual(d,act))ch.lps.set.push(d)}
       if(cl){const d={...cl};if(cl.regularized&amp;&amp;cl.regularized.eventId===id)d.regularized={...cl.regularized,at:nv.at,mov:nv.mov},d.closeReason='Baixa regularizada ('+nv.mov+')';if(cl.pendingBaixa&amp;&amp;cl.pendingBaixa.eventId===id)d.pendingBaixa={...cl.pendingBaixa,at:nv.at,kg:nv.kg,mov:nv.mov};ch.closed.set.push(d)}
       try{await backend.commit(ch);toast('Baixa alterada.');render();openDetail(ev.lp)}catch(e){render()}});
     const del=$('#ebDel');del&amp;&amp;del.addEventListener('click',async()=>{const u=who();if(!u)return;
@@ -76377,8 +76383,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "df8c20da860796b23aba81c834b41ab6fd142dd8048ea17b2db756093bf7eecb",
-      "bytes": 1928374
+      "sha256": "087545e9155a5176f31f117f3be063fc245f220e81d76f9fc7d7999894e1e630",
+      "bytes": 1929625
     },
     {
       "id": "paradas",
@@ -76426,7 +76432,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "89bb570ce580f8414da1e50cc0e7ae21d695f6555eb14776b62e5a8ca462d83f",
+  "enginesSha256": "c8a17f8e2d7037ac9ce36802bf8e46671cff334a452fc9cb3412ff53de3d998f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
