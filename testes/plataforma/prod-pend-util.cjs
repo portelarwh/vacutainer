@@ -1,6 +1,6 @@
 // Ajudantes dos testes da pendência da Produção (prod-pend-pasta, prod-pend-juiz, prod-pend-propriedade). O que está guardado é lido direto do
 // IndexedDB da página (todas as chaves de pendência: 'pending', 'pending.outras' e 'pend:<id>'), sem depender do formato do código: o mesmo
-// teste vale antes e depois da troca do armazém (PROD-PEND-PASTA, 3.2.230). Dados fictícios.
+// teste vale antes e depois da troca do armazém (PROD-PEND-PASTA, 3.2.231). Dados fictícios.
 const TIT = 'Módulo Produção';
 // gravação recusada (falhaBase), close() que grava e lança erro (closeErro) e escrita lenta (lento, em ms) na base da Produção
 const gancho = () => {

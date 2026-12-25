@@ -14,7 +14,7 @@
 //   7 mesma pasta com a base criada de novo (outro baseId): a pendência sai como de outra base, importação nova segue, Exportar e Descartar
 //     (com confirmação). 7b mesma base noutra pasta: "Gravar nesta pasta" pergunta nomeando as duas pastas e grava.
 //   8 Produção, outra pasta com a MESMA base (cópia), troca durante a cópia diária: nunca "salvo" sem a alteração; ela fica guardada para a origem.
-//   9 Produção: gravar na outra pasta não apaga a pendência da origem (fica guardada; 3.2.230: na chave dela); de volta à origem, ela é oferecida e gravada.
+//   9 Produção: gravar na outra pasta não apaga a pendência da origem (fica guardada; 3.2.231: na chave dela); de volta à origem, ela é oferecida e gravada.
 //   10 Produção: Restaurar um backup na outra pasta não apaga a pendência da origem.
 //   11 duas abas do mesmo navegador: a pendência de Ordens de uma não some quando a outra grava (mesma pasta ou outra).
 // Devolução do juiz (r3, 23/12/2026):
@@ -138,7 +138,7 @@ const avisoOutra = /alterado por outra pessoa/;
     caso(r4c === 'ok' && JSON.stringify((await lerOrd()).competencias['2025-07'] || '').includes('zzA4'), 'Ordens 4b de volta à pasta de origem, a pendência é gravada nela', r4c);
 
     /* 5 · Produção: pasta trocada durante a cópia */
-    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => (await Promise.all((await Store.IDB.chaves('pend:')).map(k => Store.IDB.get(k)))).concat([await Store.IDB.get('pending')], Object.values((await Store.IDB.get('pending.outras')) || {})).find(p => p && p.db && p.baseId + '|' + (p.pastaId || '') === __k1);   /* 3.2.230: uma chave por pendência ('pend:' + id) */ });
+    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => (await Promise.all((await Store.IDB.chaves('pend:')).map(k => Store.IDB.get(k)))).concat([await Store.IDB.get('pending')], Object.values((await Store.IDB.get('pending.outras')) || {})).find(p => p && p.db && p.baseId + '|' + (p.pastaId || '') === __k1);   /* 3.2.231: uma chave por pendência ('pend:' + id) */ });
     await arma(A);
     await A.f.evaluate(() => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA5', field: 'x', before: '', after: '1' }); }); window.__pA = Store.flush().then(() => 'ok', e => 'erro: ' + e.message); });
     await esperaPresa(A); const b5 = await conecta(2); await desarma(A);
@@ -224,7 +224,7 @@ const avisoOutra = /alterado por outra pessoa/;
     await nao(); await conecta(1);
 
     /* 8 · Produção: cópia da pasta com a mesma base, troca durante a cópia diária */
-    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => (await Promise.all((await Store.IDB.chaves('pend:')).map(k => Store.IDB.get(k)))).concat([await Store.IDB.get('pending')], Object.values((await Store.IDB.get('pending.outras')) || {})).find(p => p && p.db && p.baseId + '|' + (p.pastaId || '') === __k1);   /* 3.2.230: uma chave por pendência ('pend:' + id) */ });
+    await A.f.evaluate(() => { Store.S.lastDailyBackup = ''; window.__k1 = Store.S.db.baseId + '|' + Store.S.backend.pastaId; window.__pend1 = async () => (await Promise.all((await Store.IDB.chaves('pend:')).map(k => Store.IDB.get(k)))).concat([await Store.IDB.get('pending')], Object.values((await Store.IDB.get('pending.outras')) || {})).find(p => p && p.db && p.baseId + '|' + (p.pastaId || '') === __k1);   /* 3.2.231: uma chave por pendência ('pend:' + id) */ });
     await arma(A);
     await A.f.evaluate(() => { Store.mutate((db, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'zzA8', field: 'x', before: '', after: '1' }); }); window.__pA = Store.flush().then(() => 'ok', e => 'erro: ' + e.message); });
     await esperaPresa(A); const id8 = await conecta3(); await desarma(A);
@@ -337,7 +337,7 @@ const avisoOutra = /alterado por outra pessoa/;
         janela: () => [...document.querySelectorAll('.overlay')].find(o => /Alterações não gravadas/.test(o.textContent)),
         abre: async () => { const v = __X.janela(); if (v) v.querySelector('[data-close]').click(); await dorme(200); await connectFolder(__D[1][0], false); await dorme(600); return __X.janela(); },
         fecha: async j => { j.querySelector('[data-close]').click(); await dorme(400); },
-        chaves: async () => Store.IDB.chaves('pend:'),   /* 3.2.230: fechar no X não move nada; cada guardada tem a sua chave */
+        chaves: async () => Store.IDB.chaves('pend:'),   /* 3.2.231: fechar no X não move nada; cada guardada tem a sua chave */
         naBase: async marca => (await (await (await __D[1][1].getFileHandle('oee-vacutainer-base.json')).getFile()).text()).includes(marca)
       };
     });

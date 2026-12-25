@@ -104,8 +104,8 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
     /* volta ao estado de partida: arquivo original, página lendo da pasta, sem aviso nem pendência */
     const restaura = async rot => {
       await p.evaluate(async ({ PASTA, n, t }) => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(PASTA)).getDirectoryHandle('00. Bases'); const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }, { PASTA, n: files.oee, t: texto0 });
-      const m = await f.evaluate(async () => { window.__restaOee = 0; window.__vazioOee = 0; window.__atrasoOee = 0; clearTimeout(Religa.t); document.querySelectorAll('.overlay').forEach(o => o.remove()); await IDB.troca([], (await IDB.chaves('pend:')).concat(['pending', 'pending.outras']));   /* 3.2.230: limpa todas as guardadas (uma chave por pendência) */
-        const dir = await IDB.get('dirHandle'); try { await connectFolder(dir, false); } catch (e) { return 'erro ' + e.message; } document.querySelectorAll('.overlay').forEach(o => o.remove()); await IDB.troca([], (await IDB.chaves('pend:')).concat(['pending', 'pending.outras']));   /* 3.2.230: limpa todas as guardadas (uma chave por pendência) */ return Store.S.mode; });
+      const m = await f.evaluate(async () => { window.__restaOee = 0; window.__vazioOee = 0; window.__atrasoOee = 0; clearTimeout(Religa.t); document.querySelectorAll('.overlay').forEach(o => o.remove()); await IDB.troca([], (await IDB.chaves('pend:')).concat(['pending', 'pending.outras']));   /* 3.2.231: limpa todas as guardadas (uma chave por pendência) */
+        const dir = await IDB.get('dirHandle'); try { await connectFolder(dir, false); } catch (e) { return 'erro ' + e.message; } document.querySelectorAll('.overlay').forEach(o => o.remove()); await IDB.troca([], (await IDB.chaves('pend:')).concat(['pending', 'pending.outras']));   /* 3.2.231: limpa todas as guardadas (uma chave por pendência) */ return Store.S.mode; });
       if (m !== 'pasta') console.log('aviso: ' + rot + ' restaurou em ' + m);
     };
     /* página em "aguardando" com o arquivo ausente (como na abertura sem o arquivo) */
@@ -122,7 +122,7 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       await IDB.set('pending', { db: pd, baseVersion: pd.databaseVersion, at: U.nowIso(), mode: 'pasta', baseId: pd.baseId });
       let erro = ''; try { await Religa.tenta({ criar: true }); } catch (e) { erro = e.message; }
       await new Promise(r => setTimeout(r, 300));
-      const pend = (await Promise.all((await IDB.chaves('pend:')).map(k => IDB.get(k)))).concat([await IDB.get('pending')]).find(x => x && x.db && x.db.settings && x.db.settings.digitadoOntem === 'ontem');   /* 3.2.230: uma chave por pendência */
+      const pend = (await Promise.all((await IDB.chaves('pend:')).map(k => IDB.get(k)))).concat([await IDB.get('pending')]).find(x => x && x.db && x.db.settings && x.db.settings.digitadoOntem === 'ontem');   /* 3.2.231: uma chave por pendência */
       return { erro, modo: Store.S.mode, pend: !!pend, oferta: [...document.querySelectorAll('.overlay')].some(o => /Alterações não gravadas encontradas/.test(o.innerText)) };
     }, ausenteJa);
     caso(r10.pend && r10.oferta && r10.modo === 'pasta', '10 criar base nova: a pendência de ontem continua guardada e é oferecida (' + JSON.stringify(r10) + ')');

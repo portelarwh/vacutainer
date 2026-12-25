@@ -1,4 +1,4 @@
-// PROD-PEND-PASTA (juiz da coordenação, 24/12/2026; 3.2.230): achados da pendência da Produção guardada no navegador. Duas abas do mesmo
+// PROD-PEND-PASTA (juiz da coordenação, 24/12/2026; 3.2.231): achados da pendência da Produção guardada no navegador. Duas abas do mesmo
 // computador (mesmo IndexedDB), pasta fictícia (OPFS), dados fictícios.
 //   P1-A1 sem pasta (a casca sem pasta conectada): importar a base JSON, editar, F5: a edição volta na tela.
 //   P1-A2 sem pasta: abrir arquivo, editar, F5: a edição volta.
