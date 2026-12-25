@@ -7,7 +7,6 @@
 // Dados fictícios.
 const assert = require('assert/strict'), fs = require('fs'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs');
 const falhas = [], caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + JSON.stringify(info).slice(0, 900)}`); if (!ok) falhas.push(nome); };
-const N = 'oee-vacutainer-base.json';
 (async () => {
   await duas('oee', 'Módulo Produção', async A => {
     const baixou = []; A.p.on('download', async d => { const f = await d.path().catch(() => null); baixou.push({ n: d.suggestedFilename(), t: f ? fs.readFileSync(f, 'utf8') : '' }); });
