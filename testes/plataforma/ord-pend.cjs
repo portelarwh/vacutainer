@@ -1,5 +1,6 @@
 // ORD-PEND (3.2.212, coordenação 23/12/2026; achados do juiz da 3.2.201). Pendência das Ordens e troca de pasta durante a cópia.
 //   1 pendente + F5 + "Gravar de novo": a importação que B gravou na mesma competência ia embora sem cópia nem aviso (o carregar já via a de B).
+//     Desde 25/12/2026 (ORD-PEND-VELHA) a página pergunta antes; os casos 1 e 14 seguem com "Usar a minha".
 //     Agora a pendência guarda o que A tinha visto (pend.visto): a versão de B vai para 00. Backups/Ordens e o aviso diz.
 //   1b pendência antiga, sem os campos novos (visto, pasta), continua sendo lida e gravada.
 //   2 substituir a mesma competência que B mudou: uma cópia só (antes eram duas iguais, antes-sobrepor e antes-substituir).
@@ -70,7 +71,7 @@ const avisoOutra = /alterado por outra pessoa/;
     await A.p.evaluate(() => { window.__g.falhaOrd = false; });
     const r1b = await grava(B, '2025-01', c('zzB1', '2026-11-15T12:02:00.000Z'));
     await A.f.evaluate(async () => { __av.length = 0; Ord.carregado = false; await Ord.carregar(true); });   // F5: relê a pasta e a pendência guardada
-    const r1c = await A.f.evaluate(async () => { try { await Ord.reenviar(); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
+    const r1c = await A.f.evaluate(async () => { try { await Ord.reenviar(); return 'gravou sem perguntar'; } catch (e) { if (!/mudou na pasta/.test(e.message)) return 'erro: ' + e.message; } try { const d = Ord.duvida[0]; await Ord.duvUsarMinha(d.c, d.h); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });   /* ORD-PEND-VELHA: pergunta antes; aqui a pessoa usa a dela */
     const d1 = await lerOrd(), bk1 = await copias('zzB1'), av1 = await avisos();
     caso(/^erro/.test(r1) && r1b === 'ok' && r1c === 'ok' && JSON.stringify(d1.competencias['2025-01']).includes('zzA1') && bk1.some(n => /antes-sobrepor/.test(n)) && av1.some(a => avisoOutra.test(a) && /guardada em 00\. Backups\/Ordens/.test(a)),
       'Ordens 1 pendente + F5 + Gravar de novo: a importação de B na mesma competência vai para 00. Backups/Ordens e o aviso diz',
@@ -305,7 +306,7 @@ const avisoOutra = /alterado por outra pessoa/;
     const r14a = await imp('2025-08', 'zzV1', true);
     const r14b = await B.f.evaluate(async () => { Ord.carregado = false; await Ord.carregar(true); Ord.B.competencias['2025-08'] = { planta: 'PF01', linhas: [], marca: 'zzV2' }; Ord.aud('teste B', '2025-08'); try { await Ord.gravar('2025-08', 'importação'); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
     const r14 = await A.f.evaluate(async () => { const m = await Store.IDB.get('ordens.pends'), k = Ord.chavePasta(), p = m[k]; delete m[k]; delete p.visto; delete p.pasta; delete p.dados; delete p.pastaNome; delete p.pid; await Store.IDB.set('ordens.pends', m); await Store.IDB.set('ordens.pend', p);
-      __av.length = 0; Ord.carregado = false; await Ord.carregar(true); try { await Ord.reenviar(); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
+      __av.length = 0; Ord.carregado = false; await Ord.carregar(true); try { await Ord.reenviar(); return 'gravou sem perguntar'; } catch (e) { if (!/mudou na pasta/.test(e.message)) return 'erro: ' + e.message; } try { const d = Ord.duvida[0]; await Ord.duvUsarMinha(d.c, d.h); return 'ok'; } catch (e) { return 'erro: ' + e.message; } });
     const bk14 = await A.f.evaluate(async () => { const r = await parent.showDirectoryPicker(); let d = await r.getDirectoryHandle('00. Backups'); d = await d.getDirectoryHandle('Ordens'); const L = []; for await (const [k, h] of d.entries()) if (h.kind === 'file' && (await (await h.getFile()).text()).includes('zzV2')) L.push(k); return L; });
     const av14 = await A.f.evaluate(() => __av.slice());
     caso(/^erro/.test(r14a) && r14b === 'ok' && r14 === 'ok' && await temNa(1, 'zzV1') && bk14.length >= 1 && av14.some(a => /alterado por outra pessoa/.test(a)),

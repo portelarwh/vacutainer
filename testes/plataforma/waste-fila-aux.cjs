@@ -4,8 +4,8 @@ const kkbc = fs.readFileSync(path.join(__dirname, '../amostras/kkbc_lista_grupos
 const lista = o => kkbc.replaceAll('114562781', o).replaceAll('USD', 'BRL');
 const falhas = []; let nCasos = 0;
 async function caso(nome, fn) { nCasos++; try { await fn(); console.log('ok', nome); } catch (e) { falhas.push(nome + ': ' + (e && e.message || e)); console.log('FALHOU', nome, e && e.message); } }
-async function prep(x) {
-  await x.f.waitForFunction(() => ST.mode === 'pasta');
+async function prep(x, semPasta) {
+  if (!semPasta) await x.f.waitForFunction(() => ST.mode === 'pasta');
   await x.f.evaluate(() => {
     window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.__dl = []; downloadJSON = (o, n) => { __dl.push({ n, o: JSON.parse(JSON.stringify(o)) }); }; window.confirm = () => true;
     window.__r = readRemote; window.__w = writeRemote; window.__s = syncBase;

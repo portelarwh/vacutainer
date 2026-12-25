@@ -4,6 +4,41 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Perdas ao gravar e restaurar · plataforma 3.2.244, Produção 3.2.3, Administração 3.1.6 (25/12/2026; em revisão)
+
+- **ORD-GRAVA-JANELA (Ordens da Produção).** Gravar uma importação confere `ordens-base.json` na hora de escrever. Se outra estação gravou no meio, a página relê o arquivo e reaplica só as competências que você importou: meses diferentes ficam os dois. Na mesma competência fica a última gravada, a anterior vai para 00. Backups/Ordens, e quem gravou a anterior vê uma faixa vermelha na aba Ordens, com quem trocou e quando. A faixa também aparece se a importação sumiu do arquivo, até 30 dias depois, neste navegador, e sai com "Entendi". Quem substitui já vendo a versão anterior não gera aviso.
+- **ORD-PEND-VELHA (Ordens da Produção).** A importação que ficou pendente entra sozinha só se a competência na base ainda é a que você via ao importar, ou se não existe. Se outra pessoa a gravou depois, a faixa diz quem e quando e pergunta: "Manter a da base" (a sua sai deste navegador) ou "Usar a minha" (a da base vai para 00. Backups/Ordens e quem gravou é avisado). A resposta vale só para a versão mostrada; se ela mudar de novo, a página pergunta outra vez. Se outra aba estiver gravando há mais de 30 s, a importação fica pendente, com aviso.
+- **ORD-AUD-MES e ORD-PASTA-FIXA (Ordens da Produção).** Importar vários meses de uma vez grava uma linha de auditoria por mês. A gravação lê, copia, escreve e confere só na pasta em que começou; se a pasta muda no meio, a importação fica pendente para a de origem. O aviso de que a versão de outra pessoa foi trocada pela sua só aparece depois da troca confirmada.
+- **PROD-IMPORTA-DIRETO (Produção, importar base JSON).** "Base importada." só aparece depois de a página reler o arquivo e achar a importação nele. A gravação vale só para a pasta em que a importação começou: se a pasta conectada muda no meio, nada vai para a nova. A base de agora é copiada antes (`_antes-importar_` em 00. Backups/OEE); se outra estação grava durante a cópia ou por cima, a página copia de novo e recomeça (até 5 vezes). Se não gravar, a tela continua com a base da pasta e a mensagem diz o motivo e que a importação está em "guardadas". Sem espaço no navegador, uma faixa oferece Baixar, Tentar gravar de novo ou Descartar.
+- **PROD-RESTAURA-VIGIA e PROD-CRIA-JANELA (Produção).** Restaurar backup confirmado é vigiado por 24 h, como a importação: se outra base ficar por cima, a faixa vermelha diz. Criar a base numa pasta vazia só escreve se o arquivo ainda não existe na hora de gravar; se outra estação criou a dela, a página abre a dela.
+- **PROD-IMPORTA-PERDA (Produção, importar base JSON).** A base importada fica guardada no navegador antes de ir para a pasta. Se outra estação gravou na hora e a página recarregou, ela é oferecida em "Alterações não gravadas encontradas"; sobre outra versão da base não é juntada: exporte e importe de novo, se ainda valer. Se foi gravada e, em até 24 h, outra base ficou por cima, a faixa vermelha da Produção diz.
+- **ADM-RESTAURA-F5 (Administração, base portal-base.json).** A alteração, inclusive Restaurar cópia, fica guardada no navegador antes de ir para a pasta. Se a página recarrega no meio e outra estação gravou por cima, a sua cópia é baixada (_NAO-GRAVADO) e o aviso cita a alteração, por exemplo "Base restaurada de cópia (arquivo.json)".
+- **ADM-SEM-ESPACO (Administração, base portal-base.json).** Pasta fora e página recarregada: a alteração guardada é gravada quando a pasta volta, se a base dela não mudou, inclusive Restaurar cópia. Se este navegador estiver sem espaço, a alteração não fica guardada: a página avisa na hora e mostra uma faixa vermelha com Baixar, que sai quando a gravação na pasta dá certo. Se a página recarregar antes disso, a mensagem seguinte diz qual alteração não ficou.
+
+## WASTE-BASE-INTEIRA · Waste: a base inteira pendente só grava sobre o arquivo de que partiu · plataforma 3.2.243, Waste 3.1.24 (25/12/2026; em revisão)
+
+Vale para o que espera a pasta sem ser operação da fila: Restaurar, e a alteração que não coube na fila. As operações da fila continuam reaplicadas sobre a base relida.
+
+- **Um registro só:** a pendência guarda a base, as linhas da auditoria por gravar e a partida (a pasta e o conteúdo do arquivo de que ela saiu). A cópia de consulta do navegador só tem partida conhecida se as duas marcas baterem.
+- **Uma porta só** (`gravaInteira`): grava se o arquivo da pasta agora for o da partida. Se as linhas dela já estão na pasta, não grava de novo: usa a base da pasta, sem aviso.
+- **Dúvida:** arquivo mudado, outra pasta (mesmo com cópia idêntica), partida desconhecida ou pendência salva por versão anterior. Nada é gravado por cima; a cópia é baixada (`_NAO-GRAVADO`), com aviso, e a página usa a base da pasta. A data do arquivo não decide.
+- **Base criada em outra pasta, vazia, com os dados deste navegador:** a pendência entra só na pasta nova. A cópia é baixada e o aviso diz que ela não foi gravada na pasta de origem. Na mesma pasta, com a base recriada, não há cópia nem aviso.
+- **Pendência da versão anterior marcada como "tudo na fila":** se a cópia do navegador tem alteração fora da fila que não está na pasta (entre as 200 últimas linhas da auditoria), a cópia é baixada, com aviso, uma vez.
+- **Navegador sem espaço:** nada fica para gravar depois do F5. No Restaurar, a cópia é baixada na hora, com aviso; a alteração com operação tem Baixar em "Alterações não gravadas". Com a página aberta, ela ainda grava quando a pasta responde, pela mesma regra.
+- **Duas abas:** a aba que assume a pendência de outra assume também a partida dela.
+- **Testes:** `waste-aviso` (P1-a, P1-b, P3) e `waste-base-sorteio` (sorteado, sementes fixas; mais sementes: `node testes/plataforma/waste-base-sorteio.cjs 1 40 20`).
+
+## WASTE-AVISO · Waste: o aviso de alteração que saiu da base só fala do que sabe · plataforma 3.2.243, Waste 3.1.24 (25/12/2026; em revisão)
+
+- **Escrita que falhou antes de trocar o arquivo:** nunca chegou à pasta e deixa de ser procurada nela, se está mesmo guardada na fila deste navegador (conferido uma a uma). A que não coube no navegador mantém o rastro: se a página fechar, o aviso diz que a gravação foi interrompida.
+- **Por pasta:** descartar uma cópia não gravada só mexe no acompanhamento da pasta conectada.
+- **Gravação interrompida** (página fechada ou erro ao fechar o arquivo): se a alteração não está na base e não está na fila nem em "Alterações não gravadas", o aviso diz que a gravação foi interrompida e pode não ter chegado à pasta. "Já gravada" só aparece para a que foi confirmada. A que foi gravada, mas a página fechou antes da conferência, aparece como "Não foi possível confirmar".
+- **Refeita pela fila:** a mesma operação com outra linha na auditoria conta como a mesma, uma vez só.
+- **Auditoria esvaziada à mão:** sem linha tão antiga quanto a alteração, vale o efeito dela na base (campos da Configuração, ordem restaurada, comentário editado). O que continua valendo não vira aviso. Limite: se o mesmo campo da Configuração foi mudado de novo depois, a primeira mudança ainda gera aviso, porque não há registro que prove a troca. O mesmo vale para o que foi gravado antes desta versão.
+- **Pendência da base inteira** (Restaurar que não chegou à pasta): fica marcada como tal no navegador e não depende da fila. Alteração de outra pasta retida na fila não a descarta: ela grava quando a pasta responde. A regra de gravar está em WASTE-BASE-INTEIRA. Havendo também alteração desta pasta na fila, a base inteira vai antes.
+- **Guardado só no navegador:** a linha da auditoria, o código do item e, para edição sem item novo, os valores da operação (7 dias). Nada novo na base.
+- **Teste:** `waste-aviso`.
+
 ## Avisos, checklist com memória cheia e impressão · plataforma 3.2.242, Linha 2.54.2 (25/12/2026; em revisão)
 
 - **Avisos com o app fechado (AVISO-RESPOSTA):** se o Drive não confirma a ativação, o celular guarda o pedido e repete sozinho na próxima abertura e a cada rodada com sinal, até ter o número, sempre com o mesmo endereço de push. Se o Drive recusa de vez (token, por exemplo), aparece "recusados pelo Drive" com o motivo, e o celular para: tenta de novo em Tentar agora, com outra configuração ou em nova abertura do app. O receptor troca a inscrição anterior do mesmo aparelho, então fica uma só. Em Dados e envio aparece "esperando o Drive confirmar", com Tentar agora e Desativar. Teste `avisos-inscrever` (I a I5).
@@ -68,7 +103,7 @@ O saldo do barril restaurado é o do backup mais o que o histórico diz que foi 
 - **Consumo dos relatórios do SAP:** a saída já contada num relatório posterior ao backup não conta de novo. O barril restaurado guarda, no campo opcional `qtyCont`, a quantidade que aquele relatório deixou; o próximo relatório conta a partir dela e o campo some. O saldo não usa esse campo.
 - **Base:** fora o `qtyCont`, nenhum campo novo. Base sem ele é lida como antes.
 - **Limites:** o que não é retirada (cabeçote, local, auditoria, observação) volta ao estado do backup, como antes, e a janela diz. Estação em versão anterior que importar o relatório ainda conta o consumo em dobro e não apaga o `qtyCont`, que pode ficar velho até o próximo relatório importado na versão nova (só afeta o consumo, não o saldo). Atualizar todas as estações resolve.
-- **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas).
+- **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas). Cada caso só zera a base depois de terminar a gravação do anterior, e um caso que falha solta a escrita que prendeu.
 
 ## Filas da Linha 360° · plataforma 3.2.238, Linha 360° 3.22.3 (25/12/2026; em revisão)
 
@@ -193,6 +228,7 @@ Antes, a alteração feita com a pasta fora do ar era a cópia inteira da base. 
 - **Comentário de relatório e nomes padrão:** levam o que a pessoa viu no clique. Se outra estação mudou depois, a tela pergunta antes de gravar por cima; pela fila, vai para "não gravadas" com Gravar o meu.
 - **Base:** campo novo e opcional `op` (id da operação) nas linhas de `audit` de perdas-base.json, aditivo; `schemaVersion` não muda (liberado pela coordenação, 24/12/2026). Sem mudança em fórmulas, números ou export.
 - **Ações abertas no export (r5):** toda gravação do arquivo relê Iniciativas, também a fila aplicada pela sincronização e pela conexão, a alteração antiga pendente e Criar a base. Leitura já em curso que começou antes do pedido, ou em outra pasta, não serve: é esperada e Iniciativas é lida de novo, tudo no mesmo prazo de 3 s por gravação (gravar, sincronizar, conectar), que conta só o tempo esperando Iniciativas, mesmo com duas releituras; sem tempo, null. Leitura pedida antes não conta como leitura feita.
+- **Auditoria cortada (WASTE-RELOGIO-CORTADA, 25/12/2026; 3.2.243, em revisão):** a conferência "já gravada" não usa hora de computador. A alteração guarda na fila qual era a última linha da auditoria. Só se essa linha saiu da base o histórico do item vale como prova; na dúvida, a alteração não conta como gravada.
 - **Testes:** `waste-fila` (24 casos, duas estações e duas abas), `waste-reabre-mes` (7 casos), `waste-fila-r4` (14 casos: sem espaço, nota, auditoria cortada, Vincular, erro na conferência, nomes padrão, gravação com alteração presa, prazo de Iniciativas, base lenta, descartada com dependentes (3), fechar a página, outra aba), `waste-ops-paridade`, `export-leitura-firme` (Waste, casos r4 e r5).
 
 ## EQ-ARV-05a · Cadastro no celular (consulta) · plataforma 3.2.213, Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31 (23/12/2026)
@@ -497,6 +533,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
   - há alteração deste computador que ainda não foi para a pasta: ela é gravada antes; se não entra, não limpa;
   - a pasta conectada mudou ou a gravação falhou. Antes a falha aparecia como "Base de dados limpa".
 - **Cópia antes de limpar:** a base inteira vai para `00. Backups/Gel/fifo-base_antes-limpar_<data>_<hora>.json`, e o aviso diz o nome. Se a cópia falha, ou se relida não é igual à base (0 byte, pela metade), nada é limpo. A pasta é conferida de novo depois da cópia e no instante da escrita (`vacEscreverSeIgual`): o que outra estação gravou nesse meio-tempo fica.
+- **GEL-LIMPAR-COPIA (25/12/2026; 3.2.243, Gel 3.1.1, em revisão):** se a base foi regravada sem gravação nova, a cópia é refeita uma vez e a limpeza segue. Se outra estação gravou, o motivo diz isso (antes podia dizer "cópia incompleta"). Quem gravou no instante da limpeza recebe "Confira suas alterações" com o que registrou; nada volta sozinho. Limite medido em [PENDENCIAS](../PENDENCIAS.md). Teste `gel-limpar-copia`.
 - Backup do dia e configurações mantidas: como antes.
 - **Dia antigo sem código:** salvar sem mexer no Responsável não muda a pessoa dos próximos registros. O registro antigo continua sem código, sem ligar ninguém pelo nome (contrato 8). Digitar o nome ou o código continua valendo para ele e para os próximos.
 - **Testes:** `gel-limpar-base` e `gel-pessoa-id`.
