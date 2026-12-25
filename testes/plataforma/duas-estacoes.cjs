@@ -15,7 +15,11 @@ const isola = E => {
   // Antes via as chaves cruas ("A::…"): no quadro, localStorage.length era 0 e vacFila(…).reservas() voltava vazia.
   const ok = Object.keys; Object.keys = function (o) { return o instanceof Storage ? L(o).map(c => c.slice(P.length)) : ok(o); }; Object.defineProperty(S, 'length', { get() { return L(this).length; }, configurable: true }); S.clear = function () { L(this).forEach(c => r.call(this, c)); };
   const o = IDBFactory.prototype.open, d = IDBFactory.prototype.deleteDatabase; IDBFactory.prototype.open = function (n, ...x) { return o.call(this, P + n, ...x); }; IDBFactory.prototype.deleteDatabase = function (n) { return d.call(this, P + n); };
+  if (typeof LockManager !== 'undefined') {   /* about:blank (aba fechada no teste) não tem Web Locks */
   const q = LockManager.prototype.request; LockManager.prototype.request = function (n, ...x) { return q.call(this, P + n, ...x); };
+  // a consulta das travas vê só as desta estação, com o nome sem o prefixo (a aba viva, vista por navigator.locks.query, também é testada)
+  const qq = LockManager.prototype.query; LockManager.prototype.query = async function () { const r = await qq.call(this), so = L => (L || []).filter(x => x && String(x.name).startsWith(P)).map(x => Object.assign({}, x, { name: String(x.name).slice(P.length) })); return { held: so(r.held), pending: so(r.pending) }; };
+  }
   const B = window.BroadcastChannel; window.BroadcastChannel = class extends B { constructor(n) { super(P + n); } };
 };
 module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   // nomes iguais = duas abas do mesmo computador; três nomes = três estações
@@ -43,3 +47,4 @@ module.exports = async function duas(rota, titulo, fn, nomes = ['A', 'B']) {   /
     return await fn(...E);
   } finally { await b.close(); srv.close(); }
 };
+module.exports.isola = isola;   /* prod-pend-juiz: estação sem pasta na casca */
