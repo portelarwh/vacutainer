@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## WASTE-BASE-INTEIRA · Waste: a base inteira pendente só grava sobre o arquivo de que partiu · 25/12/2026, a publicar
+
+Vale para o que espera a pasta sem ser operação da fila: Restaurar, e a alteração que não coube na fila. As operações da fila continuam reaplicadas sobre a base relida.
+
+- **Um registro só:** a pendência guarda a base, as linhas da auditoria por gravar e a partida (a pasta e o conteúdo do arquivo de que ela saiu). A cópia de consulta do navegador só tem partida conhecida se as duas marcas baterem.
+- **Uma porta só** (`gravaInteira`): grava se o arquivo da pasta agora for o da partida. Se as linhas dela já estão na pasta, não grava de novo: usa a base da pasta, sem aviso.
+- **Dúvida:** arquivo mudado, outra pasta (mesmo com cópia idêntica), partida desconhecida ou pendência salva por versão anterior. Nada é gravado por cima; a cópia é baixada (`_NAO-GRAVADO`), com aviso, e a página usa a base da pasta. A data do arquivo não decide.
+- **Navegador sem espaço:** nada fica para gravar depois do F5. No Restaurar, a cópia é baixada na hora, com aviso; a alteração com operação tem Baixar em "Alterações não gravadas". Com a página aberta, ela ainda grava quando a pasta responde, pela mesma regra.
+- **Duas abas:** a aba que assume a pendência de outra assume também a partida dela.
+- **Testes:** `waste-aviso` (P1-a, P1-b, P3) e `waste-base-sorteio` (sorteado, sementes fixas; mais sementes: `node testes/plataforma/waste-base-sorteio.cjs 1 40 20`).
+
 ## WASTE-AVISO · Waste: o aviso de alteração que saiu da base só fala do que sabe · 25/12/2026, a publicar
 
 - **Escrita que falhou antes de trocar o arquivo:** nunca chegou à pasta e deixa de ser procurada nela, se está mesmo guardada na fila deste navegador (conferido uma a uma). A que não coube no navegador mantém o rastro: se a página fechar, o aviso diz que a gravação foi interrompida.
@@ -11,7 +22,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Gravação interrompida** (página fechada ou erro ao fechar o arquivo): se a alteração não está na base e não está na fila nem em "Alterações não gravadas", o aviso diz que a gravação foi interrompida e pode não ter chegado à pasta. "Já gravada" só aparece para a que foi confirmada. A que foi gravada, mas a página fechou antes da conferência, aparece como "Não foi possível confirmar".
 - **Refeita pela fila:** a mesma operação com outra linha na auditoria conta como a mesma, uma vez só.
 - **Auditoria esvaziada à mão:** sem linha tão antiga quanto a alteração, vale o efeito dela na base (campos da Configuração, ordem restaurada, comentário editado). O que continua valendo não vira aviso.
-- **Pendência da base inteira** (Restaurar que não chegou à pasta): fica marcada como tal no navegador e não depende da fila. Alteração de outra pasta retida na fila não a descarta: ela grava quando a pasta responde. Se a base da pasta mudou, a cópia é baixada (`_NAO-GRAVADO`), com aviso. Havendo também alteração desta pasta na fila, a base inteira vai antes.
+- **Pendência da base inteira** (Restaurar que não chegou à pasta): fica marcada como tal no navegador e não depende da fila. Alteração de outra pasta retida na fila não a descarta: ela grava quando a pasta responde. A regra de gravar está em WASTE-BASE-INTEIRA. Havendo também alteração desta pasta na fila, a base inteira vai antes.
 - **Guardado só no navegador:** a linha da auditoria, o código do item e, para edição sem item novo, os valores da operação (7 dias). Nada novo na base.
 - **Teste:** `waste-aviso`.
 
