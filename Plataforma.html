@@ -14812,9 +14812,9 @@ const Store = (() => {
           const itens = [];
           for (const a of x.aud) {
             let ult = null; for (let k = log.length - 1; k >= 0; k--) { const l = log[k]; if (l.entity === a.entity &amp;&amp; l.entityId === a.entityId &amp;&amp; l.field === a.field) { ult = l; break; } }
-            if (ult) { if (Date.parse(ult.ts) > x.at || valor(ult.after) === a.after) continue; itens.push({ onde: rotulo(db, a), atual: mostra(valor(ult.after)), ch: chDe(a) }); }
+            if (ult) { if (Date.parse(ult.ts) > x.at || valor(ult.after) === a.after) continue; itens.push({ onde: rotulo(db, a), atual: mostra(valor(ult.after), a.field), ch: chDe(a) }); }
             else if (a.entityId &amp;&amp; a.before === 'null' &amp;&amp; !txt.includes(a.entityId) &amp;&amp; !log.some(l => l.entity === a.entity &amp;&amp; l.field === a.field &amp;&amp; Date.parse(l.ts) > x.at)) itens.push({ onde: rotulo(db, a), atual: 'não está mais na base', ch: chDe(a) });
-            else if (a.entityId &amp;&amp; a.field) { const ag = semAuditoria((idx || (idx = indice(db))).get(a.entityId), a); if (ag != null) itens.push({ onde: rotulo(db, a), atual: mostra(ag), ch: chDe(a) }); }
+            else if (a.entityId &amp;&amp; a.field) { const ag = semAuditoria((idx || (idx = indice(db))).get(a.entityId), a); if (ag != null) itens.push({ onde: rotulo(db, a), atual: mostra(ag, a.field), ch: chDe(a) }); }
           }
           cand.push({ x, itens });
         }
@@ -14823,7 +14823,7 @@ const Store = (() => {
         const porX = new Map(cand.map(c => [c.x, c])), novos = new Map(cand.map(c => [c, []])), visto = new Set();
         for (const c of cand) for (const i of c.itens) {
           const u = ultimo.get(i.ch); if (!u || !u.perdido || visto.has(i.ch)) continue;
-          const seu = mostra(u.after); if (seu === i.atual) continue;
+          const seu = mostra(u.after, i.ch.split('|').pop()); if (seu === i.atual) continue;
           visto.add(i.ch); novos.get(porX.get(u.x) || c).push({ onde: i.onde, seu, atual: i.atual });
         }
         for (const c of cand) { const it = novos.get(c); if (it.length || c.x.aud.some(a => visto.has(chDe(a)))) { out.push({ k: c.x.ids[0], at: c.x.at, quem: c.x.quem, itens: it }); fica.push(c.x); } }   /* fica até a pessoa ver ("Entendi") */
@@ -14865,7 +14865,7 @@ const Store = (() => {
     emit('voltaram');
     return perdidas.length;
   }
-  const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável', qtyReal: 'quantidade real', startReal: 'início real', endReal: 'fim real' };
+  const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', scrapCat: 'refugo por catálogo', scrapMaq: 'refugo por máquina', scrapDesc: 'outros descartes', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável', qtyReal: 'quantidade real', startReal: 'início real', endReal: 'fim real' };
   function rotulo(db0, a) {
     let onde = a.entity || 'registro';
     /* a parada criada por nós pode não estar no arquivo lido (foi gravado por cima): procura também na base desta estação */
@@ -14879,15 +14879,44 @@ const Store = (() => {
     if (a.entity === 'parada' || a.entity === 'abono') for (const d of db.productionDays || []) { const ev = (d.events || []).find(e => e.id === a.entityId); if (ev) onde = (a.entity === 'abono' ? 'Abono ' : 'Parada ') + (ev.start != null &amp;&amp; ev.end != null ? U.range(ev.start, ev.end) + ' ' : ev.minutes != null ? ev.minutes + ' min ' : '') + 'de ' + U.brDate(d.date); }
     return onde + (a.field ? ' · ' + (CAMPO_ROT[a.field] || a.field) : '');
   }
-  const mostra = t => { try { const x = JSON.parse(t); return x == null || x === '' ? 'vazio' : typeof x === 'object' ? JSON.stringify(x) : String(x); } catch (e) { return String(t); } };
+  const mostra = (t, f) => { try { const x = JSON.parse(t); return x == null || x === '' ? 'vazio' : f === 'scrapCat' ? pcCats(x) : f === 'scrapDesc' || f === 'scrapMaq' ? pcMaq(x) || 'vazio' : typeof x === 'object' ? JSON.stringify(x) : String(x); } catch (e) { return String(t); } };
   /* P3 do #385 (23/12/2026): Segurança e qualidade é auditada num campo só (o formulário inteiro); o choque é por pergunta. Acidente
      respondido numa estação e QN na outra se juntam; a mesma pergunta mudada pelas duas é conflito, com a resposta legível. */
   const CAMPOS_SQ = { 'segurança e QN': 1, 'segurança e QN do dia': 1 }, PERG_SQ = { acidente: 'segurança (acidente)', qn: 'qualidade (QN)' };
   const estavel = v => v == null ? 'null' : typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(estavel).join(',') + ']' : '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + estavel(v[k])).join(',') + '}';
   const respSQ = v => !v || !v.resposta ? 'sem resposta' : v.resposta === 'nao' ? 'não' : 'sim' + (v.quantidade ? ', ' + v.quantidade : '') + ((v.numeros || []).length ? ' (' + v.numeros.join(', ') + ')' : '');
+  /* PROD-CONF-SCRAP-CAT (25/12/2026): refugo por catálogo é auditado com o turno inteiro (scrapCat); o choque é por catálogo. Catálogos
+     diferentes do mesmo turno se juntam e o total gravado junto (a soma) não conta à parte. É choque: o mesmo catálogo mudado pelas duas, e
+     um lado pelo total e o outro por catálogo (somar daria um valor que ninguém digitou, como em junta). Devolve os itens já conferidos. */
+  const pcMaq = m => Object.entries(m || {}).map(([k, v]) => k + ' ' + U.fmt(v, 0)).join('; ');
+  const pcCat = x => !x || x.total == null ? 'vazio' : U.fmt(x.total, 0) + ' peças' + (x.maq ? ' (' + pcMaq(x.maq) + ')' : '');
+  const pcCats = m => Object.entries(m || {}).map(([c, x]) => (c || 'sem catálogo') + ' ' + pcCat(x)).join('; ') || 'vazio';
+  function choquesRefugo(db, orig, novo, meus, out) {
+    const acha = (L, f) => L.find(x => x.entity === 'turno' &amp;&amp; x.field === f), nC = acha(novo, 'scrapCat'), oC = acha(orig, 'scrapCat'), vistos = [];
+    if (!nC) return vistos;
+    const P = (x, k) => x ? JSON.parse(x[k]) : null, oS = acha(orig, 'scrap'), nS = acha(novo, 'scrap'), sem = t => t == null ? {} : { '': { total: t } };
+    const ob = P(oC, 'before'), oa = P(oC, 'after'), nb = P(nC, 'before'), na = P(nC, 'after'), soma = m => { const L = Object.values(m || {}).filter(x => x.total != null); return L.length ? U.sum(L, x => x.total) : null; };
+    const poe = (onde, antes, voce, agora, mudou) => { const quem = (db.auditLog || []).slice().reverse().find(a => !meus.has(a.id) &amp;&amp; a.entityId === nC.entityId &amp;&amp; mudou(a));
+      out.push({ onde: rotulo(db, { ...nC, field: null }) + ' · ' + onde, antes, voce, agora, por: (quem &amp;&amp; quem.user) || 'outra estação', quando: (quem &amp;&amp; quem.ts) || null }); };
+    const doTurno = a => a.field === 'scrapCat' || a.field === 'scrap';
+    if (!oa &amp;&amp; !na) {   /* gravou só o total: tira o detalhe por catálogo; só vale sobre o detalhe que a pessoa viu */
+      if (estavel(nb) === estavel(ob)) { vistos.push(nC); return vistos; }
+      poe('refugo do turno', ob ? pcCats(ob) : pcCat({ total: oS ? P(oS, 'before') : null }), 'só o total: ' + pcCat({ total: oS ? P(oS, 'after') : nS ? P(nS, 'after') : null }), pcCats(nb), doTurno);
+      return [nC, nS];
+    }
+    const tot = !ob || !nb, O = ob || sem(oS ? P(oS, 'before') : soma(oa)), N = nb || sem(nS ? P(nS, 'before') : soma(na)), A = oa || {};
+    const ig = (c, x, y) => c === '' &amp;&amp; tot ? (x &amp;&amp; x.total != null ? x.total : null) === (y &amp;&amp; y.total != null ? y.total : null) : estavel(x) === estavel(y);
+    for (const c of new Set([...Object.keys(O), ...Object.keys(A), ...Object.keys(N)])) {
+      if (ig(c, O[c], N[c])) continue;   /* a outra estação não mexeu neste catálogo */
+      if (!ig(c, N[c], (na || {})[c])) poe('refugo do catálogo ' + (c || 'sem catálogo'), pcCat(O[c]), pcCat(A[c]), pcCat(N[c]), a => a.field === 'scrapCat' ? estavel((a.before || {})[c]) !== estavel((a.after || {})[c]) : a.field === 'scrap');
+      else if (c === '' &amp;&amp; tot) poe('refugo sem catálogo (total do turno)', pcCat(O[c]), pcCats(Object.fromEntries(Object.entries(A).filter(([k, x]) => !ig(k, O[k], x)))), pcCat(N[c]), doTurno);
+    }
+    return [nC, nS];
+  }
   function choquesDe(db, orig, novo, meus) {
-    const out = [], usados = new Set();
+    const out = [], usados = new Set(), refugo = choquesRefugo(db, orig, novo, meus, out);
     for (const n of novo) {
+      if (refugo.includes(n)) continue;
       const i = orig.findIndex((o, k) => !usados.has(k) &amp;&amp; o.entity === n.entity &amp;&amp; o.entityId === n.entityId &amp;&amp; o.field === n.field);
       if (i < 0) continue; usados.add(i); const o = orig[i];
       if (n.before === o.before || n.before === o.after) continue;
@@ -14903,7 +14932,7 @@ const Store = (() => {
           continue;
         }
       }
-      out.push({ onde: rotulo(db, n), antes: mostra(o.before), voce: mostra(o.after), agora: mostra(n.before), por: (quem &amp;&amp; quem.user) || 'outra estação', quando: (quem &amp;&amp; quem.ts) || null });
+      out.push({ onde: rotulo(db, n), antes: mostra(o.before, n.field), voce: mostra(o.after, n.field), agora: mostra(n.before, n.field), por: (quem &amp;&amp; quem.user) || 'outra estação', quando: (quem &amp;&amp; quem.ts) || null });
     }
     return out;
   }
@@ -14997,7 +15026,7 @@ const Store = (() => {
     const q = o.quem || {}, dono = (q.userId ? 'id:' + q.userId : 'nome:' + (q.user || '')) + '|' + (typeof pastaDono === 'function' ? pastaDono(S.backend) : ''), at = U.nowIso();
     const auds = (o.aud || []).filter(a => a.entity !== 'base');
     const l = (auds.length ? auds : [null]).map(a => Object.assign({ id: U.uid('rc'), dono, por: q.user || '', porId: q.userId || null, at, motivo,
-      onde: a ? rotulo(old, a) : 'Uma alteração sua', valor: a &amp;&amp; a.after != null &amp;&amp; a.after !== 'null' ? mostra(a.after) : '' }, a ? diaTurno(old, a) : { dia: null, turno: null }));   /* dia e turno: travam Concluir e Fechar até Conferi */
+      onde: a ? rotulo(old, a) : 'Uma alteração sua', valor: a &amp;&amp; a.after != null &amp;&amp; a.after !== 'null' ? mostra(a.after, a.field) : '' }, a ? diaTurno(old, a) : { dia: null, turno: null }));   /* dia e turno: travam Concluir e Fechar até Conferi */
     return l;
   }
   function reapply(ext) {
@@ -77222,8 +77251,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "d67a024d18fc6666e5ebff97393e0eb1e0b2792b5368e84406016310f1010650",
-      "bytes": 3042412
+      "sha256": "14432cb2671151ee81fabd969d8f8c415eea91c522f1367e3c910949e45b690f",
+      "bytes": 3045981
     },
     {
       "id": "perdas",
@@ -77285,7 +77314,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3b4f8aa0d1c5b5db7f33f034bd623dfbb4eafe265f2ddeae8ceebac97ce02999",
+  "enginesSha256": "cca541adee05bd4828f60ce4b190b53931c42a0e1f16499a29bfd9d31511967b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
