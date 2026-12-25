@@ -6312,7 +6312,9 @@ function paradasPeriodo(ex,a,b,turno=null){
  const eventos=ex.eventos.filter(e=>paradaPerda(e)&amp;&amp;e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!c.de||e.dia>=c.de)&amp;&amp;(!c.ate||e.dia<=c.ate)&amp;&amp;(turno===null||String(e.turno||'')===turno));
  const q=eventos.filter(e=>e.classe==='quebra');
  const quebras=q.reduce((n,e)=>n+ocorrenciasPublicadas(e),0);
- return{eventos,fora,nota,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
+ /* PAR-DIA-ATE (b): só texto; o último dia publicado dentro do período é parcial quando o resumo saiu antes do fim desse dia (a mesma regra da Reunião diária) */
+ const ult=!fora&amp;&amp;c.ate?(b<c.ate?b:c.ate):'',pu=ult?reuParcial(ex,ult,turno,c):'',ultimo=pu?fmtD(ult)+' '+pu:'';
+ return{eventos,fora,nota,ultimo,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
 }
 function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
  const serieDias=(L,val)=>{const m=new Map();L.forEach(r=>m.set(r.dia,(m.get(r.dia)||0)+(+val(r)||0)));const ds=[...m.keys()].sort();return ds.length>1&amp;&amp;ds.length<=62?ds.map(d=>({label:d.slice(8,10)+'/'+d.slice(5,7),value:m.get(d),key:d})):[]};
@@ -6335,9 +6337,9 @@ function kpisPer(id){const x=MOD.data[id],ex=x&amp;&amp;x.ex;if(!ex)return null;
   const r=paradasPeriodo(ex,a,b,Per.sel==='turno'?String(Per.turno||''):null);
   if(!r)return null;
   if(r.fora)return{kpis:[['Paradas','–','período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:r.nota};
-  const{eventos,quebras,mttr,nota}=r;
+  const{eventos,quebras,mttr,nota,ultimo}=r;
   const min=somaPublicada(eventos,'minutos')??0,oc=eventos.reduce((t,e)=>t+ocorrenciasPublicadas(e),0);
-  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota};
+  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':'')+(ultimo?' · último dia parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:[nota,ultimo].filter(Boolean).join(' · ')};
  }
  if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){
   const L=ex.porDiaGel.filter(r=>dentro(r.dia)),bx=somaPublicada(L,'baixadoKg'),tub=somaPublicada(L,'tubos');
@@ -6535,7 +6537,7 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=(MOD.dat
   const ev=par.eventos,g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=ocorrenciasPublicadas(e)});
   const tm=somaPublicada(ev,'minutos')??0,eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});
   const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
-  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}.`);
+  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}${par.ultimo?' · '+par.ultimo:''}.`);
   bl('par',{tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
   if(par.quebras)bl('par',{tipo:'texto',titulo:'Quebras',texto:fmtN(par.quebras)+' quebra(s), MTTR médio de '+fmtN(par.mttr)+' min.'});
  }
@@ -77074,14 +77076,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "0eb73b867b36fd83386392e4fb6948e683547366720b194368d7f9f980c191a3",
-      "bytes": 1973588
+      "sha256": "332918691debbdc0aa7d004f35ee959cc5b2b442335d1759e9f0818839d12d54",
+      "bytes": 1973999
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "852a1520669e2acd7ab04d7e77cd266d2ac0fc7c12937a7bb334e84d2c08b51b",
+  "enginesSha256": "27ccb239facede59195b99636cc8a5bc995766b2a1f4e64be3d0a38b42ce8b33",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
