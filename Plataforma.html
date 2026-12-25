@@ -3993,9 +3993,16 @@ window.vacPagina = (() => {
   /* CLIQUE-REDESENHO (24/12/2026): aoSoltar(f) redesenha já ou, com o botão apertado, logo depois do clique (só o último pedido); mesma soltura e mesmo limite de 10 s acima */
   let espera = null, esperaT = 0;
   const rodaEspera = () => { clearTimeout(esperaT); const f = espera; espera = null; if (f) f(); };
-  function aoSoltar(f) { const ha = performance.now() - apertado; if (!apertado || ha >= 10000) return f(); espera = f; clearTimeout(esperaT); esperaT = setTimeout(rodaEspera, 10000 - ha); }
-  const livre = () => { apertado = 0; if (espera) setTimeout(rodaEspera, 0); };
-  const solta = () => { livre(); if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 0); };
+  /* TECLA-REDESENHO (25/12/2026): Espaço apertado num botão (ou caixa de marcar) vale o mesmo: o navegador só clica ao soltar a tecla. O Enter clica na hora e não precisa */
+  let tecla = 0;
+  function aoSoltar(f) { const de = Math.max(apertado, tecla), ha = performance.now() - de; if (!de || ha >= 10000) return f(); espera = f; clearTimeout(esperaT); esperaT = setTimeout(rodaEspera, 10000 - ha); }
+  const livre = () => { apertado = 0; if (espera &amp;&amp; !tecla) setTimeout(rodaEspera, 0); };
+  const solta = () => { livre(); if (periodoPend) setTimeout(() => { if (periodoPend &amp;&amp; !segura()) aplicarPeriodo(); }, 0); };
+  const soltaTecla = () => { if (!tecla) return; tecla = 0; if (!apertado) solta(); };
+  window.addEventListener('keydown', e => { if (e.key === ' ' &amp;&amp; !e.repeat &amp;&amp; e.target.closest &amp;&amp; e.target.closest('button,summary,[role=button],input[type=checkbox],input[type=radio],input[type=button],input[type=submit]')) tecla = performance.now(); }, true);
+  window.addEventListener('keyup', e => { if (e.key === ' ') soltaTecla(); }, true);
+  window.addEventListener('blur', soltaTecla);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) soltaTecla(); });
   /* dedo: ali o click sai numa tarefa depois do pointerup (e o menu do toque longo pode vir antes dele). Só solta no click; sem click em 350 ms (toque que não virou clique), solta assim mesmo */
   let toqueT = 0;
   const dedo = () => !!onde &amp;&amp; onde.pointerType === 'touch', semToque = () => { clearTimeout(toqueT); toqueT = 0; };
@@ -4008,12 +4015,26 @@ window.vacPagina = (() => {
   window.addEventListener('blur', livre);
   document.addEventListener('visibilitychange', () => { if (document.hidden) livre(); });
   function ocupado() {
-    if (apertado &amp;&amp; performance.now() - apertado < 10000) return true;
+    if (apertado &amp;&amp; performance.now() - apertado < 10000 || tecla &amp;&amp; performance.now() - tecla < 10000) return true;
     const a = document.activeElement;
     if (!a || a === document.body || a === document.documentElement || !a.isConnected) return false;
     if (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
     return a.tagName === 'INPUT' &amp;&amp; !/^(checkbox|radio|button|submit|reset|file|range|color|hidden|image)$/i.test(a.type);
   }
+  /* FOCO-VIRADA (25/12/2026): cursor parado num filtro ou busca, sem nada digitado nele e sem ninguém mexer há 5 s, não segura o período novo (o cursor volta ao campo
+     depois do redesenho). Digitado no filtro, lista aberta e campo de formulário continuam segurando até o foco sair */
+  let mexeu = 0, digitou = '';
+  for (const t of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input', 'focusin']) document.addEventListener(t, e => {
+    if (t === 'pointermove' &amp;&amp; !e.movementX &amp;&amp; !e.movementY) return; mexeu = performance.now(); const c = e.target; if (!c.matches || !c.matches(CAMPO)) return;
+    if (t === 'focusin') { if (sigCampo(c) !== digitou) digitou = ''; } else if (c.tagName !== 'SELECT' &amp;&amp; (t === 'input' || t === 'keydown' &amp;&amp; /^(.|Backspace|Delete|Process|Unidentified|ArrowUp|ArrowDown)$/.test(e.key))) digitou = sigCampo(c);
+  }, { capture: true, passive: true });
+  document.addEventListener('focusout', e => { const c = e.target; setTimeout(() => { if (c.isConnected &amp;&amp; c !== document.activeElement) digitou = ''; }, 0); }, true);   /* saiu do campo (não foi o redesenho que o trocou): a próxima visita começa sem nada digitado */
+  function parado() {
+    const a = document.activeElement; if (apertado || tecla || !a || !a.matches(CAMPO) || performance.now() - mexeu < 5000 || digitou &amp;&amp; digitou === sigCampo(a)) return false;
+    try { if (a.matches(':open')) return false; } catch (e) { if (a.tagName === 'SELECT') return false; }   /* sem como saber se a lista está aberta: espera, como antes */
+    return a.tagName !== 'TEXTAREA' &amp;&amp; !a.closest('form,dialog,[role=dialog],.overlay,.vac-fs-pan') &amp;&amp; (a.type === 'search' || !!a.closest('.filters,[class*="filtros"]') || /^(buscar|filtrar|pesquisar)/i.test(a.getAttribute('aria-label') || a.labels?.[0]?.textContent.trim() || a.placeholder || ''));
+  }
+  const segura = () => ocupado() &amp;&amp; !parado();
   function abaAtual() {
     try {
       switch (id()) {
@@ -4128,21 +4149,22 @@ window.vacPagina = (() => {
     if (!contexto) return;
     if (irProx) { const a = irProx; clearTimeout(irT); irProx = ''; irUlt = JSON.stringify([a, contexto]); return irAgora(a, '', contexto); }   /* a volta ao módulo (40 ms) leva o período novo */
     periodoPend = { contexto, hash: hash || '' };
-    if (ocupado()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!ocupado()) aplicarPeriodo(); }, 1000); return; }
+    if (segura()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!segura()) aplicarPeriodo(); }, 1000); return; }
     aplicarPeriodo();
   }
   function aplicarPeriodo() {
     const p = periodoPend; periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0;
     if (!p) return;
+    const foco = parado() ? guardaFoco() : null;
     try {
       if (id() === 'oee') {
         Object.assign(App.filters, { from: p.contexto.from, to: p.contexto.to }); const sh = db().shifts.find(s => s.code === p.contexto.turno); App.filters.shiftId = (sh || {}).id || ''; App.turnoCasca = p.contexto.turno &amp;&amp; !sh ? p.contexto.turno : '';
         if (['launch','hourly'].includes(App.route) &amp;&amp; !LINK_FIXO.test(p.hash)) App.sel.date = p.contexto.to;
       }
-      redesenhar();
+      redesenhar(); if (foco) foco();
     } catch (e) { console.warn('vacPagina.periodo', e); }
   }
-  document.addEventListener('focusout', () => setTimeout(() => { if (periodoPend &amp;&amp; !ocupado()) aplicarPeriodo(); }, 400), true);   /* depois do "change" que grava o digitado e das buscas com espera (ex.: 150 ms no Plano), para o redesenho não levar as últimas letras */
+  document.addEventListener('focusout', () => setTimeout(() => { if (periodoPend &amp;&amp; !segura()) aplicarPeriodo(); }, 400), true);   /* depois do "change" que grava o digitado e das buscas com espera (ex.: 150 ms no Plano), para o redesenho não levar as últimas letras */
   /* PROD-ABRE (juiz, 22/12/2026) · repetido = a pasta voltou e a casca chama de novo com a mesma aba e o mesmo período (só a reconexão
      automática): o período que a pessoa escolheu dentro da página fica; só o turno ainda não encontrado (base não lida) é aplicado.
      Clique da pessoa (mesma aba, mesmo período, volta de outro módulo) aplica o período da casca, e o Lançamento volta para o dia dela. */
@@ -76312,70 +76334,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "3581e17321e48e72357466b40a57e422d06d54d1ae3ef6e7da4947fcf7f72c03",
-      "bytes": 2949284
+      "sha256": "7874381809e3fa406ffe8c08a689866441537283640ba9b124e3be3158d71ed7",
+      "bytes": 2952087
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "1191d6522a3dde607e46fce2408004fe0df4738475d6ba4953f5583eee2ec52f",
-      "bytes": 1325510
+      "sha256": "8f5a09a5dda04b8d287eabab3edeb73506180cc72a65b9a2f1d96c83486222b2",
+      "bytes": 1328313
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "4e6e71dde995c95940b45b01a3c0c12af8f44087d193a265a4164a4d04f89583",
-      "bytes": 1913814
+      "sha256": "353d56d73d7ed51244e52da506cbf6c033018c4176b5fda3e7d503823522f81d",
+      "bytes": 1916617
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.0",
-      "sha256": "e9aa53a4b40c91d1079f41c06b6520716bff1161cd6e73e05376d74cefcc236c",
-      "bytes": 1144440
+      "sha256": "20015fe69a1eb8ce86668d6e553f486f90ee67a41d8ea2ea5ed0550944d97d8d",
+      "bytes": 1147243
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.0",
-      "sha256": "137d8e997f6da8aad5435db2f9e52ab061c166a4d97e14bbec5f79be0cb5ba18",
-      "bytes": 1063050
+      "sha256": "ba0c78668f7becc0115b66a211efe729d0984638d77a56087756f0adefe40ac3",
+      "bytes": 1065853
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.11",
-      "sha256": "77e7d481edb3fdc84d4bb79fce70805cd702b8c67cd4059dd5a37e90ab1373a6",
-      "bytes": 1006475
+      "sha256": "f1f7b3a56bbb30cb479c8777b066079997d64cc469561b7706c0805ea9ffa6fa",
+      "bytes": 1009278
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "72b07411193769bc485204a2b42587b72823e73b98b0dfc8399e2515f813494e",
-      "bytes": 1873943
+      "sha256": "ceb514691e499931b1bf9d67c442effc49ac312e46262cd7a53d7d9351707d7c",
+      "bytes": 1876746
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "6ad8ff67e67b531ac56ea34c8baa15a06c7ef1c6b112bf951e1ed7df2aaade17",
-      "bytes": 841467
+      "sha256": "def30a539ac91a67433761226fa6455f887a66f934e52e89dfdbc76bc8f2ffd5",
+      "bytes": 844270
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "8bb32eac52d6f824ca4ba467c5f9583d1f8d06575f99fdb215534e293679fd67",
-      "bytes": 1958333
+      "sha256": "8f3b1b989b8c81c0ed5e6f0d8cd0699af846fead3ceccb10337345984c19f49a",
+      "bytes": 1961136
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7f2fea24d612e9c499b92a3ef4f2de150f1570cc12770f86de0c07f83cd86087",
+  "enginesSha256": "10aba9401b91e2b5af6cd4abdb398acac80967647b9e8dcec82d6fd807ec44ec",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
