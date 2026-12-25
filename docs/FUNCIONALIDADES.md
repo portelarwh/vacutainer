@@ -10,10 +10,11 @@ A fórmula do saldo (`qtyKg − partialOut`) é a mesma; mudou o valor gravado e
 
 - **Desfazer baixa:** devolve só a retirada desfeita, na parte que o relatório do SAP ainda não baixou. As outras parciais continuam descontadas, e a "última baixa" do barril volta a ser a anterior. Desfazer uma total devolve o barril à fila com as parciais descontadas.
 - **Editar baixa:** vale para qualquer parcial, não só a última: o saldo muda pela diferença. A parcial que o SAP já baixou inteira muda só no histórico.
+- **Quantidade na edição:** a mesma regra de Registrar. Vazio, zero e negativo são recusados. Aumento que passa do saldo (sem contar a própria baixa) avisa e só entra se a pessoa confirmar de novo. Se outra estação retirou no mesmo instante e a soma não cabe, a edição é recusada.
 - **Ordem do SAP:** o relatório baixa primeiro as parciais mais antigas.
 - **Duas estações:** a conta é refeita sobre o barril de agora. Se a outra já desfez ou corrigiu a mesma retirada, a segunda é recusada, com aviso.
 - **Limite:** o que já estava gravado errado não é recalculado; o próximo relatório do SAP acerta a quantidade.
-- **Teste:** `gel-restaura-saldo`, casos 21 a 31 e o sorteio com desfazer, editar e relatório parcial.
+- **Teste:** `gel-restaura-saldo`, casos 21 a 31, 35 e 36, e o sorteio com desfazer, editar e relatório parcial.
 
 ## GEL-RESTAURA-SALDO · Gestão de Gel: Restaurar mostra o que foi lançado depois do backup · 25/12/2026, a publicar
 
@@ -28,6 +29,7 @@ O saldo do barril restaurado é o do backup mais o que o histórico diz que foi 
 - **Barril finalizado depois do backup** por retirada total mantida ou com destino registrado: continua finalizado. Os outros voltam ao estoque, como antes, e saem dos finalizados (antes ficavam nos dois).
 - **Barril que voltou ao estoque pelo SAP depois do backup:** vale a quantidade que voltou, se ele está na lista.
 - **Barril bloqueado depois do backup:** continua bloqueado; ver GEL-RESTAURA.
+- **Barril liberado depois do backup:** volta com o bloqueio do backup. A janela diz quais são e o motivo; libere de novo se for o caso.
 - **Outra estação:** lançamento feito com a lista aberta recusa a restauração e refaz a lista. O gravado no instante da escrita soma. Barril que ela finalizou antes de a restauração entrar continua finalizado.
 - **Consumo dos relatórios do SAP:** a saída já contada num relatório posterior ao backup não conta de novo. O barril restaurado guarda, no campo opcional `qtyCont`, a quantidade que aquele relatório deixou; o próximo relatório conta a partir dela e o campo some. O saldo não usa esse campo.
 - **Base:** fora o `qtyCont`, nenhum campo novo. Base sem ele é lida como antes.
