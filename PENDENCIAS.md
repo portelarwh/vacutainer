@@ -152,7 +152,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Entrega 6 (plataforma 3.2.235):** análise por área pronta, sem homologação (EQ-ARV-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.235.html)).
 - **Limite da entrega 6:** o campo `pai` não tem vigência; a árvore de hoje vale para todas as datas. Vigência do pai depende de decisão do responsável.
 - **Código com espaço sobrando (EQ-ARV-06):** uma parada cujo código de equipamento tem espaço nas pontas fica em "Fora de área". A leitura do Paradas não tira esse espaço (o cadastro recusa códigos assim). A correção é na leitura, para todos os números, e não só na área.
-- **Impressão pela plataforma (Ctrl+P, antiga):** no computador, o quadro do módulo mantém a altura da tela ao imprimir em A4. Conteúdo que cresce no papel pode ter o fim cortado, em qualquer página.
+- **Impressão pela plataforma (menu Imprimir do navegador): corrigida em 25/12/2026, a publicar** (teste `impressao-casca`). O quadro do módulo sai inteiro no papel. **Limite:** nessa via o navegador divide a folha onde ela acaba, e uma linha ou cartão pode ficar entre duas; o Ctrl+P dentro do módulo e os botões Imprimir continuam quebrando nos lugares certos.
 - **Limites da entrega 5a:**
   - A busca do celular acha só o que está na árvore enviada. Código num ponto e fora da árvore aparece só em Por ponto.
   - Arquivo editado à mão com código repetido na árvore: o menu conta as entradas e o módulo conta os códigos.

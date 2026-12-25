@@ -76491,8 +76491,12 @@ td strong {
     font-size:10px;
     padding:var(--sp-8,8px)
   }
+  /* altura e largura medidas por preparaImpressao (modulo/core/runtime) */
   .module-frame iframe {
-    height:100vh
+    width:var(--vac-imp-l,100%)!important;
+    max-width:none!important;
+    min-height:0!important;
+    height:var(--vac-imp-h,100vh)!important
   }
   .workbench-main {
     padding:0
@@ -76974,7 +76978,8 @@ body.vac-porta{overflow:hidden}
  .module-toolbar { position:sticky; top:56px; z-index:15; }
  .workbench-main:has(.module-frame:not([hidden]) iframe[data-modal="1"]) .module-toolbar { position:static; }
 }
-@media print { .module-toolbar { position:static!important; } }
+/* o cabeçalho do papel é o do módulo; título e barra da casca ocupavam uma folha sozinhos, porque o quadro começa em folha nova quando passa de uma */
+@media print { .module-toolbar { position:static!important; } .workbench-main:has(iframe[style*="--vac-imp-h"]) > :is(.page-heading,.page-tabs,.module-toolbar) { display:none!important; } }
 html { scroll-padding-top:var(--vac-topo-fixo,64px); }
 /* Entrega 4 · sobreposição de um módulo (Mapa da ficha do Equipamentos): o quadro já existente da Linha 360° fica fixo por cima da área de
    conteúdo, abaixo do topo da casca e à direita do menu; acima da barra do módulo e abaixo do menu do celular, dos menus de comando e das janelas.
@@ -80275,6 +80280,33 @@ function encolhe(f, h) {
   if (segura) { f.dataset.vacFolga = min - h;   /* a casca desconta ao guardar a posição do Voltar */
     f._vacFolga = () => encolhe(f, h); addEventListener("scroll", f._vacFolga, { passive: true }); }
 }
+/* Impressão pela casca (menu Imprimir do navegador): o quadro do módulo toma a altura do conteúdo no papel, senão o fim era cortado. O Ctrl+P do módulo e as
+   impressões próprias imprimem só o quadro e não passam por aqui. A altura é medida antes de imprimir: na largura do papel (A4 paisagem, 10 mm; a folha
+   retrato encolhe por igual) e com as regras de impressão do módulo ligadas por um instante. Só a impressão usa as medidas (--vac-imp-*, em css/style). */
+const IMP_LARG = 1047;
+function regrasDeImpressao(doc) {
+  const volta = [], passa = (regras) => { for (const r of regras) { if (r.media &amp;&amp; r.media.mediaText) { const t = r.media.mediaText, n = /\bscreen\b/.test(t) ? "not all" : t.replace(/\bprint\b/g, "all"); if (n !== t) { volta.push([r.media, t]); r.media.mediaText = n; } } if (r.cssRules &amp;&amp; r.cssRules.length) passa(r.cssRules); } };
+  for (const s of doc.styleSheets) { try { if (s.media.mediaText &amp;&amp; /\b(print|screen)\b/.test(s.media.mediaText)) { const t = s.media.mediaText; volta.push([s.media, t]); s.media.mediaText = /\bscreen\b/.test(t) ? "not all" : t.replace(/\bprint\b/g, "all"); } passa(s.cssRules); } catch { } }
+  return () => { for (const [m, t] of volta) m.mediaText = t; };
+}
+let impressos = [];
+function preparaImpressao() {
+  soltaImpressao();
+  for (const f of frames.values()) {
+    const d = f.contentDocument, W = f.contentWindow; if (!d || !d.body || !f.getClientRects().length || f.dataset.sobre === "1") continue;
+    const css = f.style.cssText; let volta = null; impressos.push(f);
+    try {
+      W.dispatchEvent(new W.Event("beforeprint"));   /* cabeçalho, rodapé e tema do papel entram antes da medida; repetir não duplica */
+      volta = regrasDeImpressao(d); f.style.setProperty("width", IMP_LARG + "px", "important"); f.style.setProperty("max-width", "none", "important"); f.style.setProperty("min-height", "0", "important");
+      let h = 0; for (let i = 0; i < 4; i++) { const n = Math.ceil(Math.max(d.body.getBoundingClientRect().bottom + W.scrollY, d.body.scrollHeight)) + 2; if (n <= h) break; h = n; f.style.setProperty("height", h + "px", "important"); }
+      volta(); volta = null; f.style.cssText = css; f.style.setProperty("--vac-imp-h", h + "px"); f.style.setProperty("--vac-imp-l", IMP_LARG + "px");
+    } catch (e) { if (volta) volta(); f.style.cssText = css; console.warn("impressão", e); }
+  }
+}
+function soltaImpressao() {
+  for (const f of impressos.splice(0)) { f.style.removeProperty("--vac-imp-h"); f.style.removeProperty("--vac-imp-l"); try { f.contentWindow.dispatchEvent(new f.contentWindow.Event("afterprint")); } catch { } }
+}
+if (typeof window !== "undefined" &amp;&amp; window.addEventListener) { window.addEventListener("beforeprint", preparaImpressao); window.addEventListener("afterprint", soltaImpressao); }
 function configureRuntime(demo, folder, identity, c, cb, sumiu = null) {
   if (session !== identity) policies.clear();
   mode = demo;
