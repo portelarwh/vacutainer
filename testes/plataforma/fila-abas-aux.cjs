@@ -17,6 +17,7 @@ const CAMPO = {
   paradas: [t => { Store.commit({ k: 'cfg', key: 'zzMesmo', v: t }); }, b => b.config.zzMesmo],
   equip: [t => { Store.commit({ k: 'osc', ac: Store.data.os[0].id, f: { descricao: t } }); }, b => b.os[0].descricao],
   inic: [t => { Store.commit({ k: 'campos', ac: Store.data.acoes[0].id, f: { titulo: t } }); }, b => b.acoes[0].titulo],
+  linha: [t => { Store.commit({ k: 'ponto', it: { id: '1', nome: t } }); }, b => ((b.pontos || []).find(p => p.id === '1') || {}).nome],
   /* a edição leva o que a pessoa viu: a 1ª grava, a 2ª (que não viu a 1ª) fica em "não gravadas", com aviso */
   perdas: [async t => { const x = B.comments[0], v = { tipo: x.tipo, texto: t }; await commit('Comentário editado', opMut('comentario', { ed: true, id: x.id, novoId: uid(), ordem: x.ordem, v, viu: { ...x }, viuF: { tipo: x.tipo, texto: x.texto } }), 'ordem ' + x.ordem); }, b => b.comments[0].texto],
   gel: [async t => { const ch = newCh(); ch.config = { zzMesmo: t }; await backend.commit(ch); }, b => b.config.zzMesmo],
