@@ -55,7 +55,7 @@ Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava
 - **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
 - **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
 
-## EQ-ARV-06 · Análise por área (25/12/2026)
+## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
 Entrega 6 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-arvore-equipamentos-mapa-design.md) › Entrega 6. Sem árvore no cadastro, nenhum controle novo aparece e os números são os de antes.
 
@@ -70,6 +70,7 @@ Entrega 6 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Ausência não é zero:** sem o Paradas ou as Iniciativas, "sem dado"; parada sem minutos fica fora da soma e é contada à parte.
 - **Export do Equipamentos (aditivo; `exportsVersion` continua 1):** `areas: [{pai, filhos, de, ate, paradasMin, paradasN, porSubsistema: [{cod, min, n}]}]`, dos últimos 14 dias. Sem o Paradas, os três últimos são `null`; sem árvore, a lista é vazia.
 - **Limite:** o campo `pai` não tem vigência no cadastro. A árvore de hoje vale para todas as datas; trocar o pai muda a área das paradas antigas.
+- **Impressão A4:** a tabela de ordens de serviço (ficha e aba geral) cabe na folha, sem partir OS, tipo, data programada e nota SAP.
 - **Testes:** `vac-area`, `equip-area`, `linha-area`, `paradas-area`, `newsletter-area`, `timeline-area`.
 
 ## EQ-ARV-05b · Cadastro de campo pelo celular ADM · plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0 (24/12/2026)

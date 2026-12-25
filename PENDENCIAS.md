@@ -64,7 +64,8 @@ Local único para acompanhar o que está em andamento. Atualizado em 22/12/2026.
 | 3.2.232 | Gel 3.0.12: confere o arquivo antes de toda gravação (GEL-CONFERE); Administração 3.1.3: Restaurar não passa por cima (RESTAURA-JANELA); arquivo da base que some na gravação não é criado vazio (SUMIU-NA-ESCRITA: Administração, Paradas 3.1.15, Equipamentos 3.11.13, Iniciativas 3.0.11); aviso de erro de leitura e foco do campo ao conectar (LEITURA-ERRO-VELHO, ABRE-FOCO-CAMPO). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.232.html) | Em revisão |
 | 3.2.233 | Linha 360° 3.22.0: a alteração mais antiga não cobre mais a mais nova sem aviso (LINHA-R01-VELHA); o formulário A4 pode ficar sem equipamento (FORM-EQ-VAZIO) e não perde fotos durante a cópia. [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.233.html) | Em revisão |
 | 3.2.234 | Linha 360° 3.22.1: base que some na gravação não é criada vazia (SUMIU-NA-ESCRITA); aviso de falha antigo sai (LEITURA-ERRO-VELHO); foco, texto, rolagem e arrasto ficam quando a página se atualiza (ABRE-FOCO-CAMPO, ROLAGEM-INTERNA, ARRASTO-REDESENHO); modelos para o celular só saem gravados e com a base lida (MODELOS-FILA). [Regras](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.234.html) | Em revisão |
-| Seguintes | Árvore, entrega 6; depois NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
+| 3.2.235 | Árvore de equipamentos, entrega 6: análise por área, com Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33 e Administração 3.1.4 (EQ-ARV-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.235.html)) | Pronta, em revisão |
+| Seguintes | NAV-08, PROD-B6 com VL-7 e alvos de toque abaixo de 24 px | Na fila |
 
 Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/pull/353), mesclado) e skill `criar-apps` ([#352](https://github.com/portelarwh/vacutainer/pull/352)).
 
@@ -147,12 +148,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
 - **Entrega 4 (plataforma 3.2.184, Equipamentos 3.10.0, Linha 360° 3.17.0):** ficha do equipamento › Mapa pronta, sem homologação (EQ-ARV-04; [checklist](homologacao/Homologacao-3.2.184.html)).
 - **Entrega 5a (plataforma 3.2.213, número provisório: renumere com `node scripts/renumerar-versao.mjs` antes de juntar a main; Linha 2.51.0, Linha 360° 3.19.0, Administração 3.0.31):** Cadastro no celular, só consulta, pronta, sem homologação (EQ-ARV-05a; [checklist](homologacao/Homologacao-3.2.213.html) e [implantação](homologacao/Implantacao-3.2.213.html)). Antes de usar: Linha 2.51.0 no celular ADM e o mapa gerado de novo na Linha 360°.
 - **Entrega 5b (plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0):** cadastro de campo pelo celular ADM e aprovação em dois passos, pronta, sem homologação (EQ-ARV-05b; [checklist](homologacao/Homologacao-3.2.226.html) e [implantação](homologacao/Implantacao-3.2.226.html)). Antes de usar: Linha 2.53.0 no celular ADM e o mapa gerado de novo na Linha 360°. O envio pelo Drive precisa do receptor v8 (CAD-RECEPTOR-V8); sem ele, Baixar ou compartilhar.
-- **Entrega 6 (sem número de versão):** análise por área pronta, sem homologação (EQ-ARV-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md)). Falta carimbar a versão, as Novidades e o checklist. O que mudou:
-  - Equipamentos: peça de área no Quadro, filtro Área, seção Área na ficha, Falhas e OS da área, export `areas`.
-  - Paradas: filtro Área, Pareto por área e por subsistema, "Paradas por área" no relatório.
-  - Administração: "Paradas por área" na Newsletter (opção).
-  - Produção: filtro Área na Linha do tempo.
-  - Linha 360°: gargalo, limitante e espera só entre equipamentos sem pai.
+- **Entrega 6 (plataforma 3.2.235):** análise por área pronta, sem homologação (EQ-ARV-06 em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md); [checklist](homologacao/Homologacao-3.2.235.html)).
 - **Limite da entrega 6:** o campo `pai` não tem vigência; a árvore de hoje vale para todas as datas. Vigência do pai depende de decisão do responsável.
 - **Código com espaço sobrando (EQ-ARV-06):** uma parada cujo código de equipamento tem espaço nas pontas fica em "Fora de área". A leitura do Paradas não tira esse espaço (o cadastro recusa códigos assim). A correção é na leitura, para todos os números, e não só na área.
 - **Impressão pela plataforma (Ctrl+P, antiga):** no computador, o quadro do módulo mantém a altura da tela ao imprimir em A4. Conteúdo que cresce no papel pode ter o fim cortado, em qualquer página.
