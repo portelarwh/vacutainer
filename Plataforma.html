@@ -762,6 +762,43 @@ function vacArvore(equipamentos){
   const descendentes=c=>filhos(c).flatMap(x=>[x,...descendentes(x)]);
   return{raizes:()=>[...M.keys()].filter(c=>!P.has(c)),filhos,pai,caminho,nivel:c=>caminho(c).length,descendentes,aviso:c=>A.get(String(c))??null};
 }
+/* EQ-ARV-06 · Análise por área (25/12/2026): área = equipamento com filhos e todos os seus descendentes. Regra pura, usada por Equipamentos, Paradas,
+   Linha 360°, Produção e Newsletter. ITP e estados da área são os do pai (nada é somado); paradas = as do pai e dos descendentes, em minutos-máquina;
+   gargalo, limitante e espera comparam só os principais (sem pai). O campo pai não tem vigência no cadastro: vale a árvore de hoje. Como na árvore da
+   Administração, pai ausente, ciclo ou pai desativado deixam o item como principal; filho desativado continua na área (o histórico não some). */
+const vacArea = Object.freeze({
+  memo:new WeakMap(),
+  de(equipamentos){
+    const E=Array.isArray(equipamentos)?equipamentos:[],ja=vacArea.memo.get(E);if(ja)return ja;
+    const arv=vacArvore(E),M=new Map(E.map(e=>[String(e.codigo),e])),D=new Map(),T=c=>String(c);
+    const pai=c=>arv.aviso(c)==='pai desativado'?null:arv.pai(c),ord=(a,b)=>a.localeCompare(b,'pt-BR',{numeric:true});
+    const filhos=c=>arv.filhos(c).filter(f=>pai(f)!=null).sort(ord),ehArea=c=>filhos(c).length>0,nome=c=>(M.get(T(c))||{}).nome||T(c);
+    const codigos=c=>{c=T(c);if(!D.has(c)){const s=new Set([c]);for(const f of filhos(c))for(const x of codigos(f))s.add(x);D.set(c,s)}return D.get(c)};
+    // filho direto da área que contém o equipamento; o próprio pai é ele mesmo; fora da área, null.
+    const sub=(area,c)=>{area=T(area);let x=T(c);while(x!==area){const p=pai(x);if(p==null)return null;if(p===area)return x;x=p}return area};
+    const lista=[],anda=(c,nivel,antes)=>{if(!ehArea(c))return;const rotulo=antes+nome(c);lista.push({codigo:c,nome:nome(c),nivel,rotulo});for(const f of filhos(c))anda(f,nivel+1,rotulo+' › ')};
+    for(const c of [...M.keys()].filter(c=>pai(c)==null).sort(ord))anda(c,1,'');
+    /* eventos já filtrados por quem chama (período e classes de perda). Lista ausente = null; grupo só com paradas sem minutos = min null. */
+    const paradas=(eventos,area)=>{
+      if(!Array.isArray(eventos))return null;
+      const novo=cod=>({cod,min:null,n:0}),t=novo(''),S=new Map(),C=new Map();let semMin=0;
+      for(const e of eventos){
+        const s=sub(area,e.equipamento);if(s==null)continue;
+        const k=T(e.codigo||'?'),m=e.minutos==null||e.minutos===''||!Number.isFinite(+e.minutos)?null:+e.minutos;if(m==null)semMin++;
+        if(!S.has(s))S.set(s,novo(s));if(!C.has(k))C.set(k,novo(k));
+        for(const o of[t,S.get(s),C.get(k)]){o.n+=+e.ocorrencias||1;if(m!=null)o.min=(o.min||0)+m}
+      }
+      const L=X=>[...X.values()].sort((a,b)=>(b.min||0)-(a.min||0)||b.n-a.n||ord(a.cod,b.cod));
+      return{min:t.n?t.min:0,n:t.n,semMin,porSubsistema:L(S),porMotivo:L(C)};
+    };
+    const r=Object.freeze({lista:Object.freeze(lista),ehArea,filhos,codigos,sub,nome,principal:c=>pai(c)==null,paradas,
+      raiz:c=>{let x=T(c);for(let p=pai(x);p!=null;p=pai(x))x=p;return x},
+      nomeSub:(area,c)=>T(area)===T(c)?nome(c)+' (própria)':nome(c),
+      // opções do filtro Área; sem área no cadastro, vazio (o filtro nem aparece)
+      opcoes:(sel,esc)=>lista.map(a=>`<option value="${esc(a.codigo)}"${a.codigo===sel?' selected':''}>${esc(a.rotulo)}</option>`).join('')});
+    vacArea.memo.set(E,r);return r;
+  }
+});
 /* Mapa por nível (22/12/2026): regras puras de nível, zoom e contorno, usadas pela Linha 360° (e depois pelo celular). Coordenadas e contorno em % da planta. */
 const vacMapa = Object.freeze({
   ZOOM:Object.freeze({2:1.5,3:3,4:5}),
@@ -75999,70 +76036,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.32",
-      "sha256": "786d6b964ae0d016463f7bef7a1f0b8a3dd75e6b61248659f8788c67dbc209ca",
-      "bytes": 2935504
+      "sha256": "5e32b14eeec378cd32e5000c3e9a4640a6168859f7feb143acab1a4da2dce268",
+      "bytes": 2938766
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "ed7825ef3d5283e8f5447016a488b2316329005ad8b0f79b8a7967b64153c4c8",
-      "bytes": 1308172
+      "sha256": "ece073a5f1f589f0ceb481d489ae1bae7f1dac5dc16a9b9bf812ce5df0ce4a73",
+      "bytes": 1311434
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "92d1bbea6a3c1ed57513fc35bb40c4b17ebbe2e7af70379d9072e7befe8d6227",
-      "bytes": 1899837
+      "sha256": "eb907c86ebfb016d572e85bea0b3840e4ed0077f1c8eda2e5349104171dbd744",
+      "bytes": 1903099
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.1.15",
-      "sha256": "9fa922d3435a53c747cc8874a41bdc1527b71449219cf706e8a35a6b587dc756",
-      "bytes": 1127467
+      "sha256": "16702e233af9fb0abb33ca86eacb6357264d1a8ec5050ec1d05a6b70033348fa",
+      "bytes": 1130729
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.11.13",
-      "sha256": "2f2f9bf74bade43905d43324878a969e07a159e5506509637940ad18808bccd3",
-      "bytes": 1036576
+      "sha256": "21cf509361f07999d066ab3c23de425bd8eec6d38911811d7578eefed3cf503b",
+      "bytes": 1039838
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.11",
-      "sha256": "1c084ee136bcc1a7ea62dfbb6ab32fff4ce05a96555f6a026ee92f3f65c75529",
-      "bytes": 993758
+      "sha256": "2ea055b2d25b2249f85410bfda396084f73bf4fe8abf04e65c5ed79fcb201d9f",
+      "bytes": 997020
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.0",
-      "sha256": "bc7e71d9042829734f0d17f814dd5136d0aab8ea9f332feb0b1a1d7935040684",
-      "bytes": 1852898
+      "sha256": "9283599d767b32be92c6672c11ea0f3e1349a3d15ffdf3131d446336e26f4da3",
+      "bytes": 1856160
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "b8a54f068663632a2cb1164a953d3dc726b9579a498a876ecf0e13f8f6effe50",
-      "bytes": 829049
+      "sha256": "d0e7a5686e4e999f0adc5f5b0b98df09e8438cb4e881506c60e5c20e7cb64970",
+      "bytes": 832311
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.3",
-      "sha256": "bc7305dd0c4dee28c25ffa2303b5176502e11f4852bda5dffc3000aab2931278",
-      "bytes": 1936720
+      "sha256": "762f805ee8a3a90abd2f1c5c1e9cba44bd71b460f60a4762408870250d1694dd",
+      "bytes": 1939982
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0bd20dccfd12687dfe42319a6028c6cf278a9ae901992c9b6ddae036f18ae121",
+  "enginesSha256": "39d65e91afdcdb15e6c02393e3262f4ed434f415a0bada076b82813401121d67",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
