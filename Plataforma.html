@@ -78202,12 +78202,13 @@ function App() {
   }, []);
   useEffect(() => {
     const trocou = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "inicio") !== routeFromHash().page;
+    let nova = false;   /* endereço digitado ou link: entrada nova do histórico, sem o estado da casca (posto em voltou, abaixo) */
     const fn = (e) => {
       /* Entrega 4 · voltar de uma sobreposição (o Voltar do próprio fechamento, o Voltar do navegador com ela aberta ou o Avançar até a entrada dela)
          não é troca de rota: a página é a mesma e o módulo de baixo não recebe a rota de novo (redesenharia a tela, perderia o que se digita e o
          foco). O endereço da entrada passa a ser o da página (voltarEndereco); o hashchange que vem depois dessa volta também não conta. */
       const ig = ignorarHash.current; ignorarHash.current = null;
-      if (e &amp;&amp; e.type === "popstate" &amp;&amp; (voltaSobre.current || estadoHist().vacSobre || sobreRef.current &amp;&amp; routeFromHash().page === sobreRef.current.origem)) {
+      if (e &amp;&amp; e.type === "popstate" &amp;&amp; (voltaSobre.current || estadoHist().vacSobre || sobreRef.current &amp;&amp; !nova &amp;&amp; routeFromHash().page === sobreRef.current.origem)) {
         if (!estadoHist().vacK) marcarEntrada();
         if (!voltaSobre.current &amp;&amp; !estadoHist().vacSobre) voltarEndereco();
         return;
@@ -78221,7 +78222,7 @@ function App() {
     if (estadoHist().vacY > 0) restaurarPosicao(estadoHist().vacY);
     const rolou = () => { if (!restaurando &amp;&amp; chaveAtual) posicoes.set(chaveAtual, posReal()); };
     const voltou = () => { if (!restaurando &amp;&amp; chaveAtual) posicoes.set(chaveAtual, posReal());   /* a página de onde saiu, antes de trocar */
-      const k = estadoHist().vacK; if (!k) { marcarEntrada(); return; } chaveAtual = k; restaurarPosicao(posicoes.has(k) ? posicoes.get(k) : estadoHist().vacY || 0); };
+      const k = estadoHist().vacK; nova = !k; if (!k) { marcarEntrada(); return; } chaveAtual = k; restaurarPosicao(posicoes.has(k) ? posicoes.get(k) : estadoHist().vacY || 0); };
     window.addEventListener("scroll", rolou, { passive: true });
     window.addEventListener("pagehide", guardarPosicao);
     window.addEventListener("popstate", voltou);
