@@ -3525,9 +3525,9 @@ const vacLogin = (() => {
   const quem = u => { const p = perfilDe(u), f = funcao(u); return '<div class="vl-who"><div class="vl-av" aria-hidden="true">' + e(String(u.nome || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()) + '</div><div><b>' + e(u.nome) + '</b><span>' + e([f, p ? 'perfil ' + (p.nome || p.codigo) : u.perfil ? 'perfil ' + u.perfil : ''].filter(Boolean).join(' · ')) + '</span></div></div>'; };
   const msg = (t, c) => { const m = el &amp;&amp; el.querySelector('#vlMsg'); if (m) { m.className = 'vl-msg ' + (c || ''); m.textContent = t; } };
   function corpo(h) { el.querySelector('.vl-b').innerHTML = h; }
-  function fechar() { if (!el) return; el.remove(); el = null; for (const n of inertes) n.inert = false; inertes = []; }
+  function fechar(v) { if (!el) return; el.remove(); el = null; for (const n of inertes) n.inert = false; inertes = []; if (v !== 'reabre') try { if (window.__vacEmbedded) parent.vacAppHost.conferePessoa(); } catch (x) { } }   /* TROCA-PESSOA: o quadro do login também recomeça, agora que a janela saiu */
   function abrir(op) {
-    modo = op || {}; if (el) fechar(); css();
+    modo = op || {}; if (el) fechar('reabre'); css();
     el = document.createElement('div'); el.className = 'vlog'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vlT');
     el.innerHTML = '<div class="vl-d"><div class="vl-h"><div class="vl-t" id="vlT">Sistema de gestão Vacutainer<small>' + e(nomePagina()) + ' · Linha Vacutainer</small></div><img class="vl-logo" alt="Logo" src="' + e(logoSrc()) + '"></div><div class="vl-b"></div>' +
       '<div class="vl-f"><span id="vlSes">Sessão até o fim do turno neste computador</span><span>' + e(typeof PAGE !== 'undefined' ? (nomePagina() + ' ' + (PAGE.versao || '')) : '') + '</span></div></div>';
@@ -3620,16 +3620,25 @@ const vacLogin = (() => {
   function entrou(u, txt, ult) {
     const s = sessao(); fechar();
     try { const t = (txt ? txt + ' ' : '') + 'Bem-vindo, ' + String(u.nome).split(' ')[0] + '.' + (ult ? ' Último acesso neste computador: ' + brh(ult) + '.' : '') + (s ? ' Sessão até ' + new Date(s.ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.' : '');
-      if (typeof toast === 'function') toast(t); } catch (x) { }
+      if (typeof toast === 'function') toast(t); if (window.__vacEmbedded) parent.vacAppHost.boasVindas(t); } catch (x) { }
     try { if (modo.volta) { const v = (typeof systems === 'function' ? systems() : []).find(x => x.id === modo.volta); if (v &amp;&amp; v.id !== 'portal' &amp;&amp; typeof sysHref === 'function') location.assign(sysHref(v)); } } catch (x) { }
+  }
+  /* TROCA-PESSOA (25/12/2026) · antes de Trocar usuário ou Sair, com texto não salvo em qualquer módulo aberto (vacPagina.temDigitado de cada um, reunido pela casca), pergunta. Voltar é o
+     padrão. Descartar só segue: o texto sai de fato quando outra pessoa entra (runtime, conferePessoa); se a mesma voltar, sem ninguém no meio, ele ainda está lá */
+  function antesDeTrocar(segue) {
+    let L = []; try { L = window.__vacEmbedded ? parent.vacAppHost.textoNaoSalvo() : window.vacPagina.temDigitado() ? [nomePagina()] : []; } catch (x) { }
+    if (!L.length) return segue();
+    el.dataset.passo = 'texto';
+    corpo('<p><b>Há texto não salvo</b> em ' + e(L.join(', ')) + '.</p><p class="vl-s">Volte para salvar. Depois da troca, ele é descartado.</p><div class="vl-a"><button type="button" class="vl-btn p" id="vlVolta">Voltar</button><button type="button" class="vl-btn" id="vlDescarta">Descartar e trocar</button></div>');
+    el.querySelector('#vlVolta').onclick = fechar; el.querySelector('#vlDescarta').onclick = segue; el.querySelector('#vlVolta').focus();
   }
   function passoConta() {
     const u = usuario(lg('vac.userId')) || { nome: lg('vac.user') || '', codigo: lg('vac.userId') || '' }, s = sessao(), h = hook();
     corpo(quem(u) + '<p class="vl-s">Sessão até ' + e(s ? new Date(s.ate).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—') + ' neste computador.</p><div class="vl-msg" id="vlMsg"></div>' +
       '<div class="vl-a"><button type="button" class="vl-btn" id="vlTroca">Trocar usuário</button>' + (h ? '<button type="button" class="vl-btn" id="vlSenha">Trocar minha senha</button>' : '<a class="vl-btn" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Trocar minha senha (Administração)</a>') +
       '<button type="button" class="vl-btn" id="vlLay" title="Apaga as suas escolhas de layout (cartões, grupos recolhidos, itens do e-mail…) e volta ao padrão do seu perfil">Restaurar meu layout</button><button type="button" class="vl-btn" id="vlSair">Sair</button><span class="vl-sp"></span><button type="button" class="vl-btn p" id="vlX">Fechar</button></div>');
-    el.querySelector('#vlTroca').onclick = () => { modo.trocar = true; passoId(); };
-    el.querySelector('#vlSair').onclick = sair; el.querySelector('#vlX').onclick = fechar;
+    el.querySelector('#vlTroca').onclick = () => antesDeTrocar(() => { modo.trocar = true; passoId(); });
+    el.querySelector('#vlSair').onclick = () => antesDeTrocar(sair); el.querySelector('#vlX').onclick = fechar;
     { const r = el.querySelector('#vlLay'); if (r) r.onclick = () => { if (confirm('Voltar ao layout padrão do seu perfil? As suas escolhas de cartões, grupos e itens do e-mail serão apagadas (em todos os computadores).') &amp;&amp; typeof vacPrefs !== 'undefined') vacPrefs.restaurar(); }; }
     const b = el.querySelector('#vlSenha'); if (b) b.onclick = () => trocarSenha(u);
   }
@@ -3653,7 +3662,7 @@ const vacLogin = (() => {
   }
   function iniciar() { setTimeout(checar, 400); setInterval(checar, 20000); window.addEventListener('storage', ev => { if (['vac.sessao', 'vac.userId', 'vac.cadastros'].includes(ev.key)) setTimeout(checar, 50); }); window.addEventListener('hashchange', () => setTimeout(checar, 50)); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-  return { abrir, fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; } };
+  return { abrir, fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; }, get gravando() { return gravando > 0; } };
 })();
 /* o "Entrar" antigo do cabeçalho abre o login (trocar usuário, trocar senha, sair) */
 try { if (typeof VacEntrar !== 'undefined') VacEntrar.abrir = () => vacLogin.abrir({ trocar: true }); } catch (e) { }
@@ -3883,7 +3892,7 @@ const vacPrefs = (() => {
 
 // API de autenticação da casca: a senha e a sessão continuam pertencendo ao vacLogin.
 /* 1.8.9 · porta(true): a tela de entrada da plataforma mostra só a janela de login desta página, sobre o fundo dela (o resto fica invisível) */
-window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: true }), sessao: () => vacLogin.sessao(), sair: () => vacLogin.sair(),
+window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: true }), sessao: () => vacLogin.sessao(), sair: () => vacLogin.sair(), aberto: () => vacLogin.aberto, gravando: () => vacLogin.gravando,
   porta: on => { const r = document.documentElement; if (!document.getElementById('vacPortaCss')) { const st = document.createElement('style'); st.id = 'vacPortaCss'; st.textContent = 'html.vac-porta,html.vac-porta body{background:transparent!important}html.vac-porta body>*:not(.vlog){visibility:hidden!important}html.vac-porta .vlog{background:transparent!important;backdrop-filter:none!important;place-items:center!important}'; document.head.appendChild(st); }
     r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir(); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
 
@@ -4424,7 +4433,40 @@ window.vacPagina = (() => {
   const semVinculo = () => { try { const S = id() === 'portal' ? Cad._v : Store; return !!S._semVinculo &amp;&amp; !!(S.queue || []).length; } catch (e) { return false; } };
   /* P2 do juiz (#401): formulário aberto e não salvo, para o aviso do Trocar pasta não omiti-lo */
   const formularioAberto = rascunhoAberto;
-  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, achaFoco, comandos,
+  /* TROCA-PESSOA · há texto digitado e não salvo? Janela com algo digitado, campo de texto mexido (também o que a página redesenhou com o texto) ou rascunho que a página guarda fora do
+     campo, que ela informa por vacRascunho(). Busca, filtro e login não contam; campo que sobrou numa janela já fechada também não */
+  const BUSCA = /busc|filtr|pesquis|procur/i, emJanelaFechada = c => { for (let e = c; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return !!c.closest('.modal,.overlay,.mod-bg,#mForm,dialog'); return false; };
+  function temDigitado() {
+    try {
+      if (rascunhoAberto() || saiu.length) return true;
+      if (typeof vacRascunho === 'function' &amp;&amp; vacRascunho()) return true;
+      let m = null;
+      for (const [c0, t] of tocados) {
+        let c = c0; if (!c.isConnected) { if (t.segredo) continue; m = m || todosCampos(); const l = m.get(t.k); c = l &amp;&amp; l.length === t.n ? l[t.i] : null; if (!c || lerCampo(c) !== t.v || veioCom(c) === t.v) continue; }
+        if (c.closest('.vlog,.vbusca,.filters,.filtros,[role=search]') || emJanelaFechada(c)) continue;
+        if (t.segredo) { if (c.value) return true; continue; }
+        if (TEXTO(c) &amp;&amp; lerCampo(c) !== t.v0 &amp;&amp; !BUSCA.test(t.k + '|' + (c.placeholder || '') + '|' + rotuloCampo(c))) return true;
+      }
+      return false;
+    } catch (e) { return true; }
+  }
+  /* 'gravando' = escrita em curso (ou alteração que só existe na memória): a página não pode recomeçar; 'fila' = guardada neste navegador com o autor, à espera da pasta */
+  function escrita() {
+    if (!pronto()) return '';
+    try {
+      if (conectando &amp;&amp; !vacEspera.ativo()) return 'gravando';
+      const S = (g, f) => g ? 'gravando' : f ? 'fila' : '';
+      switch (id()) {
+        case 'oee': return S(Store.S.saving || Store.S.dirty &amp;&amp; Store.S.erroGuarda, Store.S.dirty);
+        case 'portal': return S(Store.emCurso > 0 || Cad.gravando || Store.pending &amp;&amp; Store.guardou === false, Store.pending || Cad.fila.length);
+        case 'perdas': return S(ST.gravando > 0 || WF.Q.some(o => WF.semGuarda.has(o.qid)), ST.pending);
+        case 'gel': return S(FS.busy, FS.pending.length);
+        case 'projetos': return '';
+        default: return S(Store.saving, Store.queue.length);
+      }
+    } catch (e) { return 'gravando'; }
+  }
+  return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, temDigitado, escrita, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, achaFoco, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial, filaRecria, validarDocumentoRecriado,
     pode: (modulo, acao) => vacPodeComum(vacCad(), vacUsuario(), modulo, acao),
     get contaPropria() { return conta; },
@@ -11799,6 +11841,8 @@ const gelIn=v=>v==null||v===''?'':(+v).toLocaleString('pt-BR',{maximumFractionDi
 const GelAdm={vig:null,loc:null,cv:null};
 const ParGel={W:null};
 /* rascunhos que ficam em memória são de cada pessoa: quem entra não vê nem grava o que outra deixou pela metade, e eles voltam quando ela volta */
+/* TROCA-PESSOA: o que foi digitado e não salvo e a página guarda fora do campo (vacPagina.temDigitado) */
+function vacRascunho(){return Ficha.aberta()&amp;&amp;!!Ficha.dirty}
 const Rasc={de:null,G:{},confere(){const p=userId();if(p===this.de)return;if(this.de){this.G[this.de]={par:{...ParGel},gel:{...GelAdm},pend:Matriz.pend,imp:Cad.ui.imp};const x=this.G[p]||{};ParGel.base=null;Object.assign(ParGel,x.par||{W:null});Object.assign(GelAdm,x.gel||{vig:null,loc:null,cv:null});Matriz.pend=x.pend||{};if(x.imp)Cad.ui.imp=x.imp;else delete Cad.ui.imp}this.de=p}};
 function gelRascunho(b){const t=f=>(b&amp;&amp;b.tubos&amp;&amp;b.tubos[f])||{},T={};for(const f of['100','75']){T[f]={};for(const[k]of GEL_CAMPOS)T[f][k]=gelIn(t(f)[k])}
  return{de:todayISO(),emb:gelIn(b&amp;&amp;b.embalagemG),folha:gelIn(b&amp;&amp;b.folhaPurgaG),sobra:gelIn(b&amp;&amp;b.sobraBarrilKg),t:T,motivo:''}}
@@ -18876,6 +18920,8 @@ function temRascunho() {
   const main = document.getElementById('main'); if (!main) return false;
   return [...main.querySelectorAll(CAMPOS_RASCUNHO)].some(el => !el.disabled &amp;&amp; el.value !== valorPadrao(el)) || emEdicao();
 }
+/* TROCA-PESSOA: o que foi digitado e não salvo e a página guarda fora do campo (vacPagina.temDigitado) */
+function vacRascunho() { return temRascunho() || rpTemRasc(); }
 window.addEventListener('beforeunload', e => { try { if (temRascunho()) { e.preventDefault(); e.returnValue = ''; } } catch (x) { } });
 /* SQ com duas estações: a versão (quem salvou e quando) que a pessoa via quando começou a preencher */
 document.addEventListener('input', e => { const b = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest('.sq-ocorrencias[data-sq-turno]'); if (!b) return; rascunhos(); const reg = 'sq|' + b.dataset.sqDay + '|' + b.dataset.sqTurno; if (!App.sqIni.has(reg)) App.sqIni.set(reg, b.dataset.sqVer || ''); }, true);
@@ -38363,6 +38409,8 @@ for(const t of['pointerup','pointercancel','dragend'])document.addEventListener(
 let TELA={};
 /* CASCA-ABA-RELIGA (25/12/2026): a página recusou gravar um campo digitado do Simulador (base ainda não lida). O digitado continua no campo, marcado, e volta em cada
    redesenho da mesma aba, enquanto o valor da base for o que a pessoa viu. Enter tenta gravar de novo, Esc desfaz; trocar de aba descarta. s = campo, v = digitado, a = valor da base */
+/* TROCA-PESSOA: o que foi digitado e não salvo e a página guarda fora do campo (vacPagina.temDigitado) */
+function vacRascunho(){return !!(ui.rgDraft&amp;&amp;ui.rgDraft._mexeu)}
 const RECUSADO=new Map();
 const campoMudou=()=>{const e=window.event,a=e&amp;&amp;e.type==='change'?e.target:null;return a&amp;&amp;digitavel(a)&amp;&amp;a.closest('#panel')?{s:campoSel(a),v:a.value,a:a.defaultValue}:null};
 const recusou=c=>{if(c&amp;&amp;c.s&amp;&amp;c.v!==c.a)RECUSADO.set(c.s,c);render()};
@@ -51505,7 +51553,9 @@ PAGE.busca=q=>{const k=norm(q),E=[],PT=[],sug=sugestoes(),pino=pinoGravado();
  const num=p=>norm(p.txt.split(' · ')[0])===k,R=PT.some(num)?[...PT.filter(num),...PT.filter(p=>!num(p)),...E]:[...E,...PT];
  for(const p of postos())if(norm(p.id+' '+(p.area||'')+' '+turnos().map(t=>pesNome(p,t.codigo)).join(' ')).includes(k))R.push({tipo:'Posto',txt:p.id+' · '+(p.area||''),sub:turnos().map(t=>pesNome(p,t.codigo)).filter(Boolean).join(', ')||'sem pessoa',go:()=>{App.posto=p.id;ir('pessoas')}});return R.slice(0,20)};
 /* sai do campo da tabela antes: removido no redesenho, ele dispararia o change e refaria o rascunho já descartado */
-function vacAoTrocarUsuario(){const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();render()}
+/* TROCA-PESSOA: o que foi digitado e não salvo e a página guarda fora do campo (vacPagina.temDigitado) */
+function vacRascunho(){return Object.keys(App.ptRasc||{}).length>0||!!(App.fm&amp;&amp;App.fm.d&amp;&amp;(App.fm.sujo||App.fm.execSujo))||cilExecSujo()||cilMtSujo()}
+function vacAoTrocarUsuario(){const a=document.activeElement;if(a&amp;&amp;a.closest('tr[data-pt]'))a.blur();ptRascConferir();vacPagina.guardando(render)}
 /* o login é feito no quadro do Portal: aqui só chega o "storage" (as três chaves da sessão são gravadas em seguida, por isso o setTimeout) */
 window.addEventListener('storage',e=>{if(/(^|\.)vac\.(userId|sessao)$/.test(e.key||''))setTimeout(()=>{if(ptQuem()!==App.quem)vacAoTrocarUsuario()},0)});
 /* outra pessoa entrou (ou saiu, ou a sessão venceu): a execução aberta fecha e o que não foi salvo fica como rascunho de quem digitou, com o ID dela;
@@ -77678,70 +77728,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.3",
-      "sha256": "533ac27663f3e9a99ad1f874a74fb65c54d3780a5d35c60c5400643854e69ccf",
-      "bytes": 3059648
+      "sha256": "9411613072d6c803729a977c0b132e3e98b70b99cdd480e54b5587ee6dc65162",
+      "bytes": 3063653
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.24",
-      "sha256": "79a09cddb0fecff04f96359114efe22d33c3ed0ee1bb341ab6c53f9e5f4544c2",
-      "bytes": 1349933
+      "sha256": "f7e8e5b6979bf55a70a60692d0fa22d826970fefeba953496ea0e1e0c62fab9f",
+      "bytes": 1353765
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.1",
-      "sha256": "c5a8120793370fdebd4eec96a15df93bb97d597812063dd7815a56daf4eb4227",
-      "bytes": 1948186
+      "sha256": "0b97064c0f4a46679a1459d0da22b26cf31173244e4b871458b1a510ade667b0",
+      "bytes": 1952192
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "ea6d702bb6ac4f79328272bf985132404b9eb213a4dde9f36bc5d23681e8cd89",
-      "bytes": 1155514
+      "sha256": "d0b42eb6f358b03b9e7b327aaa245b6503a1cc2166e4e581b87ecad810d6700e",
+      "bytes": 1159346
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "119678dcf9e92b7ce7ae74c416c6dc16e96e5c04317ccc69bd669fbe6c14f102",
-      "bytes": 1073855
+      "sha256": "1d1dedc7f5801ddb82788d57430282bad3c54158c5afb0fef8cc4933b351a5ae",
+      "bytes": 1077687
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "239206ae447fbb4007f21f9c8153decfc68657716eebaef0b205471941c70162",
-      "bytes": 1017956
+      "sha256": "a24dd60b810e25c1c446c2ebb57fcbb424eb8bba6d92f6feef7655d121948cc7",
+      "bytes": 1021788
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "9bbb61ecd0c99473fb74fe1803062b2c5cfdf2ca978b33160de614bfac71fff0",
-      "bytes": 1895965
+      "sha256": "6b3f71dc70dd595a6923adb325dccf5489c2f595388d6433acfabe095d50d38f",
+      "bytes": 1900075
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "315bb08f0c3e142132a2a84728f0cc074ebcb2c63ad7154882e254d2d3687bfe",
-      "bytes": 852355
+      "sha256": "7cab6829ea8bea58065b855f6d0b18bbe1b00048f64486f9d92374116c4be6a5",
+      "bytes": 856187
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.6",
-      "sha256": "9565ccf63f05a70d4ef5d2c934a80b3fda1ed7466cc297cdb0d7955f58ffd8e2",
-      "bytes": 1993008
+      "sha256": "599e2e8b94c9b7a59ce761a77c7ab1983bc33e713e8cf92ab4e45ca5c3df6ac9",
+      "bytes": 1997010
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b5dd73ddf7d1941ed2b4abd8cd1c556530efa45a80ef7c7a1d8599243384b6e2",
+  "enginesSha256": "0963f194375ea524c2601cd86c9e71d13d2b8524794e1b23d16bdaa4a850c122",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78420,7 +78470,7 @@ import { rememberFolder, queuePending, queueDetail, listarProvisorias, linhasDoG
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
-import { configureRuntime, demoSources, frames, hasPending, pendingDetail, refreshEngine, currentUser, printEngine, routeEngine, abaAgora } from "vac:modulo/core/runtime";
+import { configureRuntime, conferePessoa, demoSources, frames, hasPending, pendingDetail, refreshEngine, currentUser, printEngine, routeEngine, abaAgora } from "vac:modulo/core/runtime";
 import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } from "vac:modulo/components/ui";
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
@@ -78748,6 +78798,13 @@ function App() {
       }
     }
   }, [folder, demo, session]);
+  /* TROCA-PESSOA: os quadros recomeçaram para quem entrou; a janela aberta na casca também é de quem saiu */
+  const trocouRef = useRef(null);
+  trocouRef.current = (texto) => {
+    sobreApi.current?.fechar(); setSearch(false); setQuery(""); setSelectedOrder(null);
+    const r = routeFromHash(); if (/^#?nova(?:OS)?=/.test(r.hash)) { history.replaceState(history.state, "", enderecoDe({ ...r, hash: "" })); setRoute({ ...r, hash: "" }); }
+    if (texto) setMessage(texto);
+  };
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const debounce = useRef(void 0);
@@ -78757,7 +78814,7 @@ function App() {
         const b = cadBom.current; if (b &amp;&amp; next &amp;&amp; b.folder === folder &amp;&amp; +next.rev >= +b.cad.rev) cadBom.current = { ...b, cad: next };
         const l = loginAtual(); if (next &amp;&amp; l) cadUltimo.current = { folder, login: l, cad: next };
         setCad(next);
-      }, sairConsulta: () => sairConsulta(), search: () => {
+      }, sairConsulta: () => sairConsulta(), trocouPessoa: (texto) => trocouRef.current(texto), search: () => {
     setQuery("");
     setSearch(true);
   }, navigate: (id, tab, hash) => navigate(id, tab, hash), rotaAtual: () => rotaMesma.current(routeFromHash()), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
@@ -78917,7 +78974,7 @@ function App() {
   }, []);
   useEffect(() => {
     if (!demo) {
-      const timer = setInterval(() => setUserId(currentUser()?.codigo || ""), 1e3);
+      const timer = setInterval(() => { conferePessoa(); setUserId(currentUser()?.codigo || ""); }, 1e3);
       return () => clearInterval(timer);
     }
   }, [demo, session]);
@@ -78950,7 +79007,7 @@ function App() {
       navigate("portal");
       return;
     }
-    if (statuses.portal?.ready) {
+    if (statuses.portal?.ready &amp;&amp; !frames.get("portal")?.dataset.vacTroca) {   /* TROCA-PESSOA: o quadro que vai recomeçar não recebe o login; o novo recebe */
       frames.get("portal")?.contentWindow?.vacAutenticacao?.abrir({ trocar: true });
       setUserDialog(false);
     }
@@ -79959,13 +80016,13 @@ export {
 <!-- modulo/components/ModuleFrame -->
 <textarea data-vac-source="modulo/components/ModuleFrame" spellcheck="false">import { jsx, jsxs } from "vac:vendor/react";
 import { useCallback, useEffect, useRef, useState } from "vac:vendor/react";
-import { engineHtml, frames, routeEngine, routePeriod, abaAgora, connectEngine, refreshEngine } from "vac:modulo/core/runtime";
+import { engineHtml, frames, routeEngine, routePeriod, abaAgora, connectEngine, refreshEngine, idNaSessao } from "vac:modulo/core/runtime";
 import { moduleOf } from "vac:modulo/core/modules";
 import { Button, Empty } from "vac:modulo/components/ui";
 /* Entrega 4 · prazo para o quadro ficar pronto: depois dele, a página mostra o quadro como está e a sobreposição fecha dizendo o motivo */
 const PRAZO_ABRIR = 15e3;
 function ModuleFrame({ id, tab, hash, active, session, status, context, folder, leitura, reler, sobre = null, inerte = false, rumo = null }) {
-  const ref = useRef(null), [html, setHtml] = useState(""), [error, setError] = useState(""), [tentativa, setTentativa] = useState(0), attached = useRef(false), [visivel, setVisivel] = useState(false), [lerFalhou, setLerFalhou] = useState(false), [vez, setVez] = useState(0);
+  const ref = useRef(null), [html, setHtml] = useState(""), [error, setError] = useState(""), [tentativa, setTentativa] = useState(0), attached = useRef(false), [visivel, setVisivel] = useState(false), [lerFalhou, setLerFalhou] = useState(false), [vez, setVez] = useState(0), [vida, setVida] = useState(0), [coberto, setCoberto] = useState(false);
   /* PARADAS-LEITURA-TROCA, 3ª rodada (juiz, 23/12/2026): a base está na pasta e não abriu agora (NotReadableError: troca por outra estação ou
      arquivo em uso). O erro fica na tela com o botão, e a casca tenta de novo sozinha a cada 3 s enquanto for esse erro */
   const falha = (e) => { setLerFalhou(e?.name === "NotReadableError"); setError(e?.message || String(e)); setVez((n) => n + 1); };
@@ -79976,7 +80033,12 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
       if (frames.get(id) === previous) frames.delete(id);
     }
     ref.current = node;
-    if (node) frames.set(id, node);
+    if (node) {
+      node._vacDono = idNaSessao();   /* TROCA-PESSOA: de quem é este quadro */
+      node._vacCobre = (on) => { node.inert = on; if (on) node.dataset.vacTroca = "1"; else delete node.dataset.vacTroca; setCoberto(on); };
+      node._vacRefaz = () => refaz.current();
+      frames.set(id, node);
+    }
   }, [id]);
   useEffect(() => {
     let alive = true;
@@ -79993,6 +80055,17 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
      endereço da casca mudam. Se só o período mudou (outro período ou a virada do dia), ele recebe o período e fica na aba em que está;
      antes, a aba aberta por um atalho interno era desfeita (contrariava o NAV-04). */
   const posto = useRef(""), ultRota = useRef("");
+  /* TROCA-PESSOA (25/12/2026): entrou outra pessoa: um quadro novo, na mesma aba e no mesmo endereço, no lugar do dela (chave nova: o antigo sai da página sem perguntar nada).
+     O endereço que abre um formulário de criar não é repetido */
+  const refaz = useRef(null);
+  refaz.current = () => {
+    window.vacAppHost.status(id, { ready: false, pending: false, connected: false });   /* já: quem espera a Administração pronta (login) espera a nova */
+    engineHtml(id, sobre || /^#?nova(?:OS)?=/.test(hash || "") ? "" : hash || "").then((t) => {
+      attached.current = false; posto.current = ultRota.current = entregue.current = "";
+      window.vacAppHost.status(id, { ready: false, pending: false, connected: false });
+      setError(""); setLerFalhou(false); setVisivel(false); setHtml(t); setCoberto(false); setVida((n) => n + 1);
+    }).catch(falha);
+  };
   /* PROD-ABRE (juiz, 22/12/2026) · religou = só a conexão com a pasta mudou (a pasta voltou): o módulo mantém o período que a pessoa
      escolheu dentro dele. Clique da pessoa, volta de outro módulo, troca de aba, de período ou a virada do dia aplicam o período da casca. */
   useEffect(() => {
@@ -80107,8 +80180,8 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
         tentar();
       }, children: "Tentar conex\xE3o novamente" })
     ] }),
-    !html ? /* @__PURE__ */ jsx(Empty, { title: "Preparando o m\xF3dulo\u2026", children: "Carregando os recursos incorporados ao aplicativo." }) : /* @__PURE__ */ jsx("iframe", { ref: setFrame, title: "M\xF3dulo " + moduleOf(id)?.name, srcDoc: html, className: visivel ? void 0 : "abrindo", "data-sobre": sobre ? "1" : void 0 }),
-    html &amp;&amp; !visivel &amp;&amp; /* @__PURE__ */ jsx("div", { className: "module-abrindo", role: "status", children: /* @__PURE__ */ jsx(Empty, { title: "Preparando " + (moduleOf(id)?.name || "o m\xF3dulo") + "\u2026", children: "Preparando a tela com o per\xEDodo e a aba escolhidos." }) }),
+    !html ? /* @__PURE__ */ jsx(Empty, { title: "Preparando o m\xF3dulo\u2026", children: "Carregando os recursos incorporados ao aplicativo." }) : /* @__PURE__ */ jsx("iframe", { key: vida, ref: setFrame, title: "M\xF3dulo " + moduleOf(id)?.name, srcDoc: html, className: visivel &amp;&amp; !coberto ? void 0 : "abrindo", "data-sobre": sobre ? "1" : void 0 }),
+    html &amp;&amp; (!visivel || coberto) &amp;&amp; /* @__PURE__ */ jsx("div", { className: "module-abrindo", role: "status", children: /* @__PURE__ */ jsx(Empty, { title: "Preparando " + (moduleOf(id)?.name || "o m\xF3dulo") + "\u2026", children: coberto ? "Terminando de gravar o que a pessoa anterior salvou." : "Preparando a tela com o per\xEDodo e a aba escolhidos." }) }),
     sobre &amp;&amp; /* @__PURE__ */ jsx("span", { className: "sobre-sentinela", tabIndex: 0, onFocus: () => ir("barra") })
   ] });
 }
@@ -81044,7 +81117,7 @@ function configureRuntime(demo, folder, identity, c, cb, sumiu = null) {
     /* CASCA-RELATO (23/12/2026): o estado vale só se vier da janela que hoje é o quadro do módulo. Ao trocar de pasta a casca zera os estados
      e refaz os quadros; um relato do quadro antigo que caía nesse meio ficava como "pronto" para o quadro novo, que tentava conectar a
      pasta antes de abrir ("Contrato indisponível.") e não tentava de novo: o módulo ficava sem a pasta, só no navegador. */
-    if (w &amp;&amp; frames.get(id)?.contentWindow !== w) return; callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }); }, changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity };
+    if (w &amp;&amp; frames.get(id)?.contentWindow !== w) return; callbacks.status(id, { ...s, ...policies.get(id)?.readOnly ? { readOnly: true, error: policies.get(id).reason } : {} }); }, changed: () => callbacks.changed(), link: (id, route = "") => appLink(id, route), scope: identity, conferePessoa, boasVindas: (t) => { boas = t; }, textoNaoSalvo: () => [...frames].filter(([, f]) => digitadoNo(f)).map(([id]) => moduleOf(id)?.name || id) };
   window.vacAppHost = host;
   if (demo) window.vacDemoHost = { id: identity, storage: { get length() {
     return memory.size;
@@ -81245,6 +81318,9 @@ function runtimePrelude(config) {
     }
   });
   let disposed = false;
+  /* TROCA-PESSOA: entrou outra pessoa e este quadro ainda vai recomeçar: nada que aconteça nele chega à página (nem o "change" do campo que perde o foco) */
+  for (const t of ["input", "beforeinput", "change", "blur", "focusout", "keydown", "keypress", "keyup", "click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "submit", "paste", "drop"])
+    W.addEventListener(t, (e) => { if (W.frameElement &amp;&amp; W.frameElement.dataset.vacTroca) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } }, true);
   const intervals = /* @__PURE__ */ new Set(), timeouts = /* @__PURE__ */ new Set(), observers = /* @__PURE__ */ new Set();
   const interval = W.setInterval.bind(W), timeout = W.setTimeout.bind(W);
   W.setInterval = (fn, ms, ...args) => {
@@ -81697,7 +81773,41 @@ function scopedStorage() {
 function currentUser() {
   return mode ? window.vacAppHost?.usuario : sessionUser(scopedStorage(), cad);
 }
+/* TROCA-PESSOA (25/12/2026) · um lugar só, para todos os módulos. Cada quadro é da pessoa que entrou nele (_vacDono). Entrou OUTRO ID, por qualquer caminho (login desta aba, outra aba,
+   sessão vencida), o quadro é coberto na hora e recomeça do zero na mesma aba: nenhuma janela, campo ou rascunho de quem saiu sobrevive, e um aviso só, sem o conteúdo, diz que havia
+   texto. Sair não troca o dono: a mesma pessoa que volta, sem ninguém no meio, encontra o que digitou. Escrita em curso termina antes (com o autor original); o que está na fila tem
+   até 4 s para ir à pasta e depois segue guardado na fila durável, que o quadro novo assume. */
+let boas = "", trocaT = 0, haviaTexto = false, refeitos = false;
+function digitadoNo(f) { try { return !!f.contentWindow?.vacPagina?.temDigitado(); } catch { return false; } }
+function idNaSessao() {
+  if (mode) return "";
+  try { const g = (k) => scopedStorage().getItem(k), s = JSON.parse(g("vac.sessao") || "null"); return s?.id &amp;&amp; String(s.id) === g("vac.userId") &amp;&amp; +s.ate > Date.now() ? String(s.id) : ""; } catch { return ""; }
+}
+function conferePessoa() {
+  clearTimeout(trocaT); trocaT = 0;
+  if (mode) return;
+  const id = idNaSessao(), aut = (f) => { try { return f.contentWindow?.vacAutenticacao; } catch { return null; } }, conta = [...frames.values()].some((f) => aut(f)?.gravando?.());
+  let falta = false, login = false;
+  for (const f of [...frames.values()]) {
+    const dono = f._vacDono || "", coberto = !!f.dataset.vacTroca;
+    if (!id) { falta = falta || coberto; continue; }
+    if (!dono || dono === id) { if (!conta) { f._vacDono = id; f._vacTinha = false; } if (coberto) f._vacCobre?.(false); continue; }   /* a conta que não gravou devolve a sessão de antes: o quadro volta como estava */
+    falta = true;
+    if (conta || aut(f)?.aberto?.()) { login = true; continue; }   /* a janela do login está neste quadro: ele recomeça quando ela fechar */
+    if (!coberto) { f._vacTinha = f._vacTinha || digitadoNo(f); f._vacVez = 0; f._vacCobre?.(true); }
+    let e = "gravando"; try { e = f.contentWindow?.vacPagina?.escrita() || ""; } catch { }
+    if (e === "gravando" || e === "fila" &amp;&amp; ++f._vacVez <= 40) continue;
+    if (f._vacTinha) haviaTexto = true;
+    refeitos = true; f._vacDono = id; f._vacRefaz?.();
+  }
+  if (refeitos &amp;&amp; !login) { const texto = haviaTexto; refeitos = haviaTexto = false; setTimeout(() => { const b = boas; boas = ""; callbacks.trocouPessoa?.([b, texto ? "O texto que outra pessoa n\xE3o salvou foi descartado." : ""].filter(Boolean).join(" ")); }); }
+  if (falta) trocaT = setTimeout(conferePessoa, 100);
+}
 function publishStorage(origin, key, value, old) {
+  /* antes de os módulos saberem: o redesenho deles pode tirar o texto da tela */
+  const conta = !mode &amp;&amp; ["vac.user", "vac.userId", "vac.sessao"].includes(key);
+  if (conta) for (const f of frames.values()) if (f._vacDono &amp;&amp; !f._vacTinha &amp;&amp; !f.dataset.vacTroca) f._vacTinha = digitadoNo(f);
+  if (conta &amp;&amp; key !== "vac.user") conferePessoa();
   if (key === "vac.cadastros" &amp;&amp; value) {
     try {
       const next = JSON.parse(value);
@@ -81729,12 +81839,14 @@ function printEngine(id) {
 export {
   appLink,
   configureRuntime,
+  conferePessoa,
   connectEngine,
   currentUser,
   demoSources,
   engineHtml,
   frames,
   hasPending,
+  idNaSessao,
   navigateHref,
   openOrder,
   pendingDetail,
