@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Fila do cadastro, resgate e foco · a publicar (25/12/2026; em revisão)
+
+Limites de cada item em PENDENCIAS.
+
+- **Cadastro que some com edição na fila (CAD-SUMIU-RECRIA):** a edição espera guardada no navegador. Recriar ou Restaurar, com a senha e a permissão de sempre, grava primeiro o cadastro e depois as edições que esperavam. Teste `cad-recria-fila`.
+
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 
 - **Base que some durante a gravação (SUMIU-NA-ESCRITA):** não é criada vazia; a alteração fica guardada, com o motivo.

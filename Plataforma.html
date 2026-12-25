@@ -4314,12 +4314,12 @@ window.vacPagina = (() => {
     if (canon(negocio(esperado)) !== canon(negocio(proximo)) || proximo.rev !== 1 || proximo.appVersion !== 'Portal ' + PAGE.versao || proximo.schema !== 'vac-cadastros' || proximo.schemaVersion !== VAC_CAD_VERSAO)
       throw new DOMException('O documento contém mais do que o cadastro inicial.', 'NotAllowedError');
   }
-  /* CAD-SUMIU-CASCA · recriar o cadastro que saiu da pasta: na fila, só a recriação (cópia local ou backup) e a linha do desbloqueio; a senha de edição é a da cópia local */
+  /* CAD-SUMIU-CASCA · recriar o cadastro que saiu da pasta: só o documento da recriação (cópia local ou backup) e a linha do desbloqueio; as edições que esperam na fila não saem por aqui, entram depois pela gravação comum (CAD-SUMIU-RECRIA); a senha de edição é a da cópia local */
   function filaRecria() {
     try {
       if (id() !== 'portal' || Store.mode !== 'pasta' || !Cad.base || Cad.formato || !Cad.gravando) return false;
       const C = Cad.fila.filter(o => o.acao === 'carga'), d = C[0] &amp;&amp; C[0].doc;
-      return C.length === 1 &amp;&amp; C[0].origem !== 'bootstrap' &amp;&amp; Cad.fila.every(o => o === C[0] || o.acao === 'desbloqueio') &amp;&amp; !!d &amp;&amp; !cadValida(d).length &amp;&amp; canon(d.seguranca || null) === canon(Cad.base.seguranca || null);
+      return C.length === 1 &amp;&amp; C[0].origem !== 'bootstrap' &amp;&amp; !!d &amp;&amp; !cadValida(d).length &amp;&amp; canon(d.seguranca || null) === canon(Cad.base.seguranca || null);
     } catch (e) { return false; }
   }
   async function validarDocumentoRecriado(texto) {
@@ -9241,12 +9241,16 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   const dir=Store.dir,mudou=()=>Store.dir!==dir;
   const lerCad=async()=>{if(!(await (await dir.getFileHandle(CAD_FILE)).getFile()).size)throw vacBaseVazia(CAD_FILE)};
   try{await this.vincular();if(this._v._semVinculo){this.denovo=false;/* espera o sim da pessoa: não tenta de novo sozinha */this.status='pendente';return}
-   for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;if(mudou())break;const lote=this.fila.slice();
+   for(let volta=0;volta<6&amp;&amp;this.fila.length;volta++){this.denovo=false;if(mudou())break;
+    /* CAD-SUMIU-RECRIA (25/12/2026): a recriação grava primeiro, sozinha (com a linha do desbloqueio); as edições que esperavam entram na volta seguinte, sobre o cadastro já recriado */
+    const rec=this.fila.find(o=>o.acao==='carga'&amp;&amp;o.origem!=='bootstrap'),lote=rec?[rec,...this.fila.filter(o=>o.acao==='desbloqueio')]:this.fila.slice();
     /* 1. versão atual da pasta */
     let txt=null,remoto=null,fC=null;   /* fC: o arquivo lido (data e tamanho), para a conferência de vacEscreverSeIgual */
     try{txt=await vacLerFirme(async()=>{fC=await (await dir.getFileHandle(CAD_FILE)).getFile();return fC.text()});if(txt===''){txt=null;throw new DOMException(CAD_FILE+' vazio (0 bytes)','NotFoundError')}/* E02 · 0 bytes conta como ausente */remoto=JSON.parse(txt);const v=cadValida(remoto);if(v.length)throw new Error('o arquivo na pasta está com problema ('+v[0]+'); nada foi gravado');const fv=vacFormatoBase(remoto,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error(fv)}
     catch(e){if(!(e&amp;&amp;e.name==='NotFoundError'))throw e;if(await vacBaseVoltou(lerCad,4))continue}   /* BASE-OK-CRIA: sumiu ou 0 bytes só por um instante não é cadastro ausente: lê de novo antes de decidir */
     if(remoto)await this.perdidas(remoto);
+    /* sem o arquivo e sem recriação: não é conflito. A alteração espera o arquivo voltar ou alguém recriar */
+    else if(this.base&amp;&amp;!lote.some(o=>o.acao==='carga')){this.denovo=false;this.status='pendente';this.mod=0;if(this.fonte!=='sumiu'){this.fonte='sumiu';this.falhou=true;toast('O arquivo do cadastro não está na pasta. A alteração ficou guardada neste navegador e entra quando o arquivo voltar ou for recriado.',9000,true)}return}
     /* gravada antes, mas a conferência falhou (pasta caiu): sai da fila sem gravar de novo */
     const ja=remoto?new Set(this.provadas(lote,remoto).map(o=>o.id)):new Set();
     if(ja.size){await this.lembrar(lote.filter(o=>ja.has(o.id)));this._vista=++this._vez;this.fila=this.fila.filter(o=>!ja.has(o.id));this.arquivarCortadas();this.base=cadFix(remoto);this.fonte='pasta';this.err='';await this.persistFila();this.salvarCopia();this.recompute();continue}
@@ -76282,70 +76286,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "f30fb2f08cda1c32d0e89a52f598ba95db2d9b4559f1322df8546fd727df1007",
-      "bytes": 2949148
+      "sha256": "ae4925ddfd9593e467b45d55af324b343b89654190de14c6bdb1353bfcbb9e83",
+      "bytes": 2949198
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.22",
-      "sha256": "9f6e7007aa5132f3c9fb625a1a1f68b11536db24109bafbc987acabc4be199cc",
-      "bytes": 1325374
+      "sha256": "f274d63675f2c10a3e79159ad2558ca7d4697a2cc92491304c0e262575fded6a",
+      "bytes": 1325424
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "cdedf5fa2a7fa5d938e9b801b2ab171cad3a9dd493b7a5c6bce637c7f4b67d22",
-      "bytes": 1913678
+      "sha256": "ee140f0b93675956879e10e635bd3170fe63067f54457ee15267f3984c5d9dca",
+      "bytes": 1913728
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.0",
-      "sha256": "7da87778624e4b30f8671fd94d013e8645b1e8b366d3a5551906e3faeaf41d6b",
-      "bytes": 1144304
+      "sha256": "49c3bd7b993c14e8cf57971bb9b1e4bb977bac046160fee69c941471b5a1854f",
+      "bytes": 1144354
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.0",
-      "sha256": "34b118a6cfbc1763e88822e4745091a22c329a6d35c72728fa5ece064ae16f46",
-      "bytes": 1062914
+      "sha256": "b9348be3c454499fc933b36d27d6f918f788f460fec8404f6257e05ecba377c9",
+      "bytes": 1062964
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.11",
-      "sha256": "afb53d9a56ec329fde15a311a1b3724505b8a02eb3ab197264c959baa1915ccf",
-      "bytes": 1006339
+      "sha256": "6fe2b815772c258e275c7b78e08d86344f54c06dae400f20bd6ee3050a389e5d",
+      "bytes": 1006389
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.2",
-      "sha256": "d7784d7267b351a9036d2c719c876c993bd5c1ad6f0b1d681c759ae2997383fb",
-      "bytes": 1873807
+      "sha256": "0507268766f33847049a6227321513d3327f9d76cc855c15fda6a3bc33ae051e",
+      "bytes": 1873857
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "fe1d121a0fba83478c36f0adef30d9e2d1cce32bb34f09c89d6f84dfcdd00df0",
-      "bytes": 841331
+      "sha256": "569ced7305ce20a7398b537d97b7f9fa43832b57a5aec389f376491af00ad41f",
+      "bytes": 841381
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.4",
-      "sha256": "bd8001d3f73ae8b0219137a4b25fb64535201d0164667ae9813864c70c6a1f52",
-      "bytes": 1952641
+      "sha256": "78db0d82def079ce9038cc58def8ae145bb6c817c6951a9c2b61b00382ea4b31",
+      "bytes": 1953460
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c3d2d23dc724e81dc69ee908351e425213ebe96a12a6cb902daeb9d1fd1a1694",
+  "enginesSha256": "9523333b375dd87856b949d869ce1fa48c7873f6ad8e2ceb77d221eadac52998",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
