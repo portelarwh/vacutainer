@@ -71,6 +71,7 @@ Entrega 6 de 6. Desenho: [árvore e mapa único](superpowers/specs/2026-12-21-ar
 - **Export do Equipamentos (aditivo; `exportsVersion` continua 1):** `areas: [{pai, filhos, de, ate, paradasMin, paradasN, porSubsistema: [{cod, min, n}]}]`, dos últimos 14 dias. Sem o Paradas, os três últimos são `null`; sem árvore, a lista é vazia.
 - **Limite:** o campo `pai` não tem vigência no cadastro. A árvore de hoje vale para todas as datas; trocar o pai muda a área das paradas antigas.
 - **Impressão A4:** a tabela de ordens de serviço (ficha e aba geral) cabe na folha, sem partir OS, tipo, data programada e nota SAP.
+- **Linha 360°, mesma aba reaberta (ARRASTO-CASCA e CONTORNO-CASCA):** quando a plataforma reabre a aba em que a pessoa já está, a edição da planta continua ligada e o contorno em desenho fica; o redesenho espera o contorno terminar. Só o clique da pessoa na aba encerra a edição. Teste `linha-redesenho`.
 - **Testes:** `vac-area`, `equip-area`, `linha-area`, `paradas-area`, `newsletter-area`, `timeline-area`.
 
 ## EQ-ARV-05b · Cadastro de campo pelo celular ADM · plataforma 3.2.226, Linha 2.53.0, Linha 360° 3.21.0, Administração 3.1.0 (24/12/2026)
