@@ -49257,8 +49257,9 @@ const abaOk=t=>ABAS.some(a=>a[0]===t);
 function navHtml(){const tA=turnoAgora(),n=chkPendentes(chkDia(tA),tA).length;return ABAS.map(([id,t])=>`<button data-t="${id}" class="${App.tab===id?'on':''}"${App.tab===id?' aria-current="page"':''}>${esc(t)}${id==='checklists'&amp;&amp;n?` <span class="cnt" title="Checklists pendentes agora">${n}</span>`:''}</button>`).join('')}
 /* Entrega 4 · outra aba tira o modo sobre; a que a casca entrega junto com a rota sobre=1 (vacPagina.ir: rota() e depois ir(aba)) não */
 function ir(tab){if(App.sobre&amp;&amp;!(App.sobreNovo&amp;&amp;tab==='mapa'))sobreSair();if(!abaOk(tab))tab='mapa';const mesma=App.tab===tab;App.tab=tab;   /* 1.3.0 · aba desconhecida (ex.: o antigo piloto) abre a Visão da linha */
- App.edit=false;App.desenho=null;const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);if(mesma)renderGuardando();else render()}
-document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b)ir(b.dataset.t)});
+ /* ARRASTO-CASCA e CONTORNO-CASCA (25/12/2026): a casca repõe a mesma aba sozinha (ao acompanhar um atalho interno e ao reconectar): a edição da planta e o contorno em desenho ficam, e com o contorno aberto o redesenho espera */
+ if(!mesma){App.edit=false;App.desenho=null}const h='#aba='+tab;if(location.hash!==h)history.replaceState(history.state,'',h);if(!mesma)render();else if(desenhando())telaRedesenhar();else renderGuardando()}
+document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-t]');if(b){App.edit=false;App.desenho=null;ir(b.dataset.t)}});   /* clique da pessoa na aba: encerra a edição, também na mesma aba */
 function avisos(){const L=Object.values(Ext.erros).filter(Boolean);if(Store.test||!L.length)return'';if(!Store.dir||!Store.perm)return'';return`<p class="l3-av" role="status">${ic('alerta','sm')} Parte dos dados não pôde ser lida: ${esc(L.join(' · '))}. Os números dessas páginas aparecem como "sem dado", nunca como zero.</p>`}
 function semPasta(){return!Store.test&amp;&amp;(!Store.dir||!Store.perm)?`<p class="l3-av" role="status">${ic('info','sm')} Sem a pasta conectada, a planta mostra só o que está gravado neste navegador. <a href="#" id="avConn">Conectar a pasta</a> para ler Paradas, Produção, Equipamentos e Iniciativas.</p>`:''}
 const dado=(fonte,v)=>fonte?v:'<span class="muted" title="A página de origem não foi lida">sem dado</span>';
@@ -76084,8 +76085,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.1",
-      "sha256": "9b607e68083c4a8de544184e6d64eb8f894d6c81683915336124352c8dec78b9",
-      "bytes": 1860432
+      "sha256": "2ee482f76f215f3add6e08b960536703def00f86fbe47e4e8b8c83de91f2a64e",
+      "bytes": 1860823
     },
     {
       "id": "projetos",
@@ -76105,7 +76106,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f5f3eabbd8ae9f518af4eb5770934b3026e37879d765c8864b35449f4b06f0aa",
+  "enginesSha256": "267d9ce379b861d5d29295d482a5a44ee76910c711ffa7f31a295c5b74d9d383",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
