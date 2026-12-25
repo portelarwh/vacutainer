@@ -22953,23 +22953,31 @@ App.views.reports = {
     q('#rpReset').onclick = () => { R.summary = null; delete RS.resumo[chave]; re(); };
     const note = q('#rpNote'), marca = q('#rpRasc'), salvo = () => { const n = (db().reportNotes || []).find(x => x.key === chave &amp;&amp; !x.deleted); return n ? n.text : ''; };
     const meuRS = () => RS === App.rpRasc &amp;&amp; RS.dono === rpDono();   /* a pessoa ou a pasta mudou com a tela aberta: o texto na tela não é de quem está agora */
+    /* RELATORIO-RASCUNHO (juiz, 25/12/2026): o ponto de partida do rascunho é o comentário que a tela mostrou, não o da base na 1ª tecla.
+       A releitura troca a base na hora e a tela só se refaz no quadro seguinte: lido na tecla, o ponto de partida podia ser o comentário que
+       outra estação acabou de salvar, e Salvar gravava por cima dele sem aviso */
+    const mostrado = salvo();
     note.oninput = () => { if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
-      if (note.value === salvo()) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = salvo(); RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
+      if (note.value === mostrado) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
     /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
     q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value, g = noClique('o comentário do relatório', RS.dono, rpDono);   /* 3ª devolução do juiz: dono no clique */
       if (!meuRS()) { re(); throw new Error('A pessoa ou a pasta mudou com o relatório aberto: nada foi salvo. O relatório foi aberto de novo com o comentário salvo.'); }
       try { await releNoClique(g); } catch (e) { re(); throw e; }
-      const agora = salvo(), ini = RS.ini[chave];
-      if (ini != null &amp;&amp; agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
+      /* juiz (25/12/2026): sem rascunho, o ponto de partida é o texto mostrado. Sem mudança da pessoa (nada digitado, ou digitou e voltou ao
+         mostrado) nada é gravado: a tela passa a mostrar o salvo agora, que pode ser o da outra estação */
+      const agora = salvo(), ini = RS.ini[chave] ?? mostrado;
+      if (meu === mostrado) { delete RS.nota[chave]; delete RS.ini[chave]; re();
+        toast(agora !== mostrado ? 'Outra estação salvou outro comentário neste relatório; a tela mostra o dela. Nada foi salvo: você não tinha mudado o comentário.' : 'O comentário não mudou: nada a salvar.'); return; }
+      if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
       g.confere(); Actions.saveReportNote(chave, meu);
       /* 3ª devolução do juiz: sai do rascunho só se o campo ainda é o texto salvo; o que foi digitado durante a gravação fica marcado, com o
          salvo como ponto de partida (como fotoSQ) */
       const campo = q('#rpNote'), atual = campo ? campo.value : meu;
       if (atual === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } else { RS.nota[chave] = atual; RS.ini[chave] = salvo(); }
-      re(); }, 'Comentário salvo.');
+      re(); toast('Comentário salvo.'); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
     { const sq = q('#rpSQ'); if (sq) sq.onchange = e => { App.prefs.rpSQ = e.target.checked; savePrefs(); R.summary = null; re(); }; }
     /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
@@ -76597,8 +76605,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.1.33",
-      "sha256": "1716d184560e69a0d89c83283581693f6a4454af47525b6e9cea0e4b13f42a40",
-      "bytes": 2993338
+      "sha256": "2e37ed8dd94b65b2b58e992c3adc182706fe68c30e9a18b3a03608ac80b62dae",
+      "bytes": 2994376
     },
     {
       "id": "perdas",
@@ -76660,7 +76668,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "818dea1cd8787c80cad7618659f148948f3676009607bc709d710cf3aca06eca",
+  "enginesSha256": "def562ba8de59a817984ccd14451ded8f20dbc7b76ca2f9387237abf3811e155",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
