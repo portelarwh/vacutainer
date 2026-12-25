@@ -30941,7 +30941,7 @@ const Sumiu={L:[],p:'',refs:new Map(),
    const A=B.audit,tem=new Set(A.map(a=>JSON.stringify(a))),itens=Object.fromEntries(LISTAS.map(k=>[k,new Set(B[k].map(x=>chaveItem(k,x)))])),corte=A.length>=2900?A[0].t:'',eu=this.eu();
    const daqui=x=>x.p===pasta,opDe=x=>{try{return JSON.parse(x.l).op||''}catch(e){return''}},ops=new Set(A.map(a=>a.op).filter(Boolean));
    /* WASTE-AVISO (4): auditoria esvaziada à mão (nenhuma linha tão antiga quanto a minha): a linha não prova nada; vale o efeito da operação na base */
-   const vazia=x=>!A.some(a=>a.t<=x.t),feita=x=>{try{if(x.r.cfg){const at=cfgTela(B.config);return Object.keys(x.r.cfg).every(id=>at[id]===x.r.cfg[id])}return WF.jaFeito({...B,audit:[{t:'9'}]},{tipo:x.r.tipo,a:x.r.a})}catch(e){return false}};
+   const vazia=x=>!A.some(a=>a.t<=x.t),feita=x=>{try{if(x.r.cfg){const at=cfgTela(B.config);return Object.keys(x.r.cfg).every(id=>at[id]===x.r.cfg[id])}return WF.jaFeito({...B,audit:[]},{tipo:x.r.tipo,a:x.r.a},true)}catch(e){return false}};
    const vivo=x=>Array.isArray(x.r)?itens[x.r[0]].has(x.r[1]):tem.has(x.l)||!!x.r&amp;&amp;vazia(x)&amp;&amp;feita(x);
    /* a mesma operação já está na base com outra linha (a fila a refez): a linha antiga foi substituída. Descartada pela pessoa: ela já sabe */
    const desc=new Set(((await IDB.get('descartadas'))||[]).map(d=>d.qid)),velha=x=>{const o=daqui(x)&amp;&amp;!tem.has(x.l)&amp;&amp;opDe(x);return!!o&amp;&amp;(ops.has(o)||!!x.i&amp;&amp;desc.has(o))},G0=G1.filter(x=>!velha(x)),S0=S1.filter(x=>!velha(x)),cai=S1.length-S0.length;
@@ -31049,13 +31049,17 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
    case'reabrirMes':return de('fecharMes',q=>q.p===a.p);
    case'restaurarOrdem':return de('excluirOrdem',q=>q.ordem===a.ordem);
    default:return[]}},
- nova(label,mut,det){const o=mut.op;return{qid:'w'+uid(),v:this.V,tipo:o.tipo,a:o.a,label,det,u:user(),uid:userId(),baseId:'',pasta:this.ab||'',...(this.ab?{}:{_ab:vacAbertura}),dep:this.dep(o)}},
+ nova(label,mut,det){const o=mut.op;return{qid:'w'+uid(),v:this.V,tipo:o.tipo,a:o.a,label,det,u:user(),uid:userId(),baseId:'',pasta:this.ab||'',...(this.ab?{}:{_ab:vacAbertura}),dep:this.dep(o),aud:this.ultima()}},
+ /* WASTE-RELOGIO-CORTADA: a última linha da auditoria que já estava na base quando a operação foi feita. A auditoria só é cortada pelo começo: se essa linha
+    ainda está na pasta, a da operação também estaria. Nenhuma hora de computador entra na conta. Sem a linha guardada, é dúvida: não conta como cortada */
+ chave:l=>l?l.op||JSON.stringify(l):'',
+ ultima(){const q=new Set(this.Q.map(o=>o.qid)),L=new Set(ST.lin);return this.chave(B.audit.findLast(l=>l&amp;&amp;!q.has(l.op)&amp;&amp;!L.has(JSON.stringify(l))))},
+ cortou(b,op){return !!op.aud&amp;&amp;!(b.audit||[]).some(l=>this.chave(l)===op.aud)},
  /* já está na base: pelo id do que criou ou pelo carimbo (hora do clique e autor) que a própria operação deixa */
  /* r3 (juiz, P2-2): pela prova gravada, nunca pelo valor de agora: a linha da auditoria leva o id da operação (op); sem ela (auditoria cortada), o
-    histórico do item (comentário e ação guardam quem e quando de cada versão), só se a auditoria foi cortada depois do clique: quem e quando não são
+    histórico do item (comentário e ação guardam quem e quando de cada versão), só se a auditoria foi cortada depois da operação (cortou): quem e quando não são
     únicos (a mesma pessoa no mesmo instante). Outra estação mudar depois não faz a operação ser aplicada de novo */
- jaFeito(b,op){const a=op.a,tem=(L,f)=>(L||[]).some(f);if(op.qid&amp;&amp;tem(b.audit,l=>l&amp;&amp;l.op===op.qid))return true;
-  const cortada=!!(b.audit&amp;&amp;b.audit[0]&amp;&amp;b.audit[0].t>a.em);
+ jaFeito(b,op,cortada=this.cortou(b,op)){const a=op.a,tem=(L,f)=>(L||[]).some(f);if(op.qid&amp;&amp;tem(b.audit,l=>l&amp;&amp;l.op===op.qid))return true;
   switch(op.tipo){case'importacao':return tem(b.imports,i=>i.id===a.impId);
    case'excluirOrdem':return tem(b.exclusoes,e=>e.id===a.novoId);
    case'restaurarOrdem':return tem(b.exclusoes,e=>e.ordem===a.ordem&amp;&amp;e.restauradoEm===a.em&amp;&amp;e.restauradoPor===a.quem&amp;&amp;e.motivoRestauro===a.motivo);
@@ -76486,8 +76490,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "58338a9230bbecc36f9917de3d6a7e88f03a46d96746ec4a2ff7ce08010e94aa",
-      "bytes": 1338415
+      "sha256": "b5b3602a5e50a2d04a165421b81434054adc042e4d3001d636602b13a4225223",
+      "bytes": 1339009
     },
     {
       "id": "gel",
@@ -76542,7 +76546,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "61caef83dbf081a5a82424ae81454416f8590868a6b03a2855d5e7fce7c7b3b2",
+  "enginesSha256": "04720887fb3597adc5cf41ba1508424523307148c15f55a5288108b8fcc2468c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

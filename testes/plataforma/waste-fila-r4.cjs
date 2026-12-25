@@ -50,6 +50,16 @@ const { caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, meio } = r
       await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.audit = d.audit.filter(l => l.a !== 'Auditoria cortada (teste)'); d.rev++; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
       await A.f.evaluate(() => syncNow(true)); await B.f.evaluate(() => syncNow(true));
     });
+    /* WASTE-RELOGIO-CORTADA: hora de computador adiantado na linha mais velha da auditoria não quer dizer que ela foi cortada */
+    for (const cheia of [false, true]) await caso('relógio / P3) linha mais velha com a hora à frente' + (cheia ? ', auditoria com 3000 linhas' : '') + ': a edição feita sem a pasta grava, não passa por já gravada', async () => {
+      const o = cheia ? '948' : '947'; await A.f.evaluate(o => __com(o, 'rel um ' + o), o); await A.f.evaluate(o => __ed(__id('rel um ' + o), { texto: 'rel dois ' + o }), o);
+      await A.p.evaluate(async cheia => { const d = await __ler('perdas-base.json'), t = new Date(Date.now() + 864e5).toISOString(); d.audit.unshift(...Array.from({ length: cheia ? 3000 - d.audit.length - 1 : 1 }, (x, i) => ({ t, u: 'Pessoa Fictícia B', a: 'Relógio adiantado (teste)', d: String(i) })));
+        d.rev++; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, cheia);
+      await A.f.evaluate(async o => { await syncNow(true); __off(); await __ed(__id('rel dois ' + o), { texto: 'rel três ' + o }); __on(); await syncNow(true); }, o);
+      const d = await ler(), st = await A.f.evaluate(() => __st()); assert.ok(textos(d).includes('rel três ' + o), 'a edição foi tomada por já gravada: ' + JSON.stringify(st)); assert.equal(st.q, 0); assert.equal(st.nao.length, 0);
+      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.audit = d.audit.filter(l => l.a !== 'Relógio adiantado (teste)'); d.rev++; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
+      await A.f.evaluate(() => syncNow(true)); await B.f.evaluate(() => syncNow(true));
+    });
     await caso('vincula / P3) Cancelar "Vincular e gravar?" não trava: a alteração da pasta atual grava; a retida tem Baixar e Descartar', async () => {
       await A.f.evaluate(async () => { WF.ab = ''; WF.origem = ''; WF.abrindo = null; localStorage.removeItem('perdas.origem'); __off(); await __com('945', 'retida'); });
       await A.f.evaluate(async () => { window.confirm = m => !/Vincular e gravar/.test(m); __on(); await connectDir(await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')); await __com('946', 'segue'); });
