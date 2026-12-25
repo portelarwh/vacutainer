@@ -48,6 +48,11 @@ function bases() {
       await f.waitForSelector('.vlog #vlId', { timeout: 30000 }); return f;
     };
 
+    /* a entrada sai em dois passos: o cartão (.porta) sai do DOM e, logo depois, a casca tira a classe da página, avisa a Administração e volta
+       para a página de onde a pessoa veio. Ler tudo assim que o cartão some pegava o meio do caminho (classe ainda posta e #/portal; 25/12/2026) */
+    const saiu = p => p.waitForFunction(() => !document.querySelector('.porta') && !document.body.classList.contains('vac-porta') && /^#\/oee/.test(location.hash), null, { timeout: 15000 });
+    const semLogin = f => f.waitForFunction(() => !document.querySelector('.vlog') && !document.documentElement.classList.contains('vac-porta'), null, { timeout: 15000 });
+
     // 2) sem pasta: cartão com Conectar, Consulta e Demonstração; a plataforma fica escondida atrás
     { const { ctx, p, erros } = await abrir();
       const t = (await p.locator('.porta').innerText()) + (await p.locator('.porta-acoes').innerText());
@@ -61,7 +66,7 @@ function bases() {
       assert.ok(m.porta && m.y > 100, 'login da Administração centrado sobre o fundo');
       await f.fill('#vlId', '7101'); await f.click('#vlOk');
       await f.waitForSelector('#vlP1 input'); const caixas = f.locator('#vlP1 input'); for (let i = 0; i < 6; i++) await caixas.nth(i).fill(PIN[i]);   /* o sexto número já envia */
-      await p.waitForFunction(() => !document.querySelector('.porta'), null, { timeout: 15000 });
+      await saiu(p); await semLogin(f);
       const fim = await p.evaluate(() => ({ hash: location.hash, nome: vacAppHost.usuario && vacAppHost.usuario.nome, classe: document.body.classList.contains('vac-porta') }));
       assert.equal(fim.nome, 'Pessoa Fictícia de Entrada'); assert.ok(!fim.classe); assert.match(fim.hash, /^#\/oee/, 'volta para onde estava: ' + fim.hash);
       assert.ok(!(await f.evaluate(() => document.documentElement.classList.contains('vac-porta'))), 'Administração volta ao normal');
@@ -71,7 +76,7 @@ function bases() {
     // 4) consulta: fecha a entrada nesta aba, sem sessão e sem janela de login nas páginas
     { const { ctx, p, erros } = await abrir(); const f = await conectar(p);
       await p.getByRole('button', { name: 'Entrar só para consulta' }).click();
-      await p.waitForFunction(() => !document.querySelector('.porta'));
+      await saiu(p); await semLogin(f);
       const c = await p.evaluate(() => ({ consulta: vacAppHost.consulta, usuario: vacAppHost.usuario }));
       assert.equal(c.consulta, true); assert.equal(c.usuario, null, 'consulta não cria sessão');
       assert.equal(await f.locator('.vlog').count(), 0, 'login da Administração fecha');
@@ -81,7 +86,7 @@ function bases() {
 
     // 5) revisão do PR #103: login pedido pela pessoa no modo consulta não fecha sozinho
     { const { ctx, p, erros } = await abrir(); const f = await conectar(p);
-      await p.getByRole('button', { name: 'Entrar só para consulta' }).click(); await p.waitForFunction(() => !document.querySelector('.porta'));
+      await p.getByRole('button', { name: 'Entrar só para consulta' }).click(); await saiu(p);
       /* a entrada na consulta fecha a janela automática da Administração; abrir o login pedido antes disso terminar deixava a transição
          fechá-lo também (falha intermitente, também na main): espera a janela automática fechar */
       await f.waitForFunction(() => !document.querySelector('.vlog') && !vacLogin.aberto, null, { timeout: 15000 }); await p.waitForTimeout(300);
