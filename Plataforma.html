@@ -33188,10 +33188,11 @@ document.addEventListener('focusout',e=>{if(e.target.id in CFG_VIU)setTimeout(cf
 async function salvaCfg(label,tipo,ids,ok){const V=Object.fromEntries(ids.map(id=>[id,cfgCampo(id)])),aceito={};let viu=null;
  for(;;){let conf=[];const opA={tipo,ids,V,viu:null,aceito:{...aceito}};Object.assign(opA,opAutor(opA));
   const mut=b=>{/* lido só agora: um Salvar anterior, ainda em gravação no clique, já deixou aqui o que gravou */viu=viu||Object.fromEntries(ids.map(id=>[id,CFG_VIU[id]||{t:null,e:null}]));opA.viu=viu;
-    try{OPS.cfg(b,opA)}catch(e){if(e&amp;&amp;e.vacCfg)conf=e.conf;throw e}
-    const mexeu=id=>viu[id].t===null||V[id]!==viu[id].e;const dp=cfgTela(b.config);for(const id of ids){if(mexeu(id))CFG_VIU[id]={t:dp[id],e:V[id]};soltaCampo(id,V[id])}};mut.op={tipo:'cfg',a:opA};
+    const c0=JSON.parse(JSON.stringify(b.config)),t0=JSON.stringify(cfgTela(c0));try{OPS.cfg(b,opA)}catch(e){if(e&amp;&amp;e.vacCfg)conf=e.conf;throw e}
+    const mexeu=id=>viu[id].t===null||V[id]!==viu[id].e;const dp=cfgTela(b.config);for(const id of ids){if(mexeu(id))CFG_VIU[id]={t:dp[id],e:V[id]};soltaCampo(id,V[id])}
+    if(JSON.stringify(dp)===t0){b.config=c0;throw NADA}};mut.op={tipo:'cfg',a:opA};
   try{await commit(label,mut)}
-  catch(e){if(!e||!e.vacCfg)throw e;const c=t=>{t=t.replace(/\s*\n\s*/g,' · ');return t?t.length>160?t.slice(0,160)+'…':t:'(vazio)'};
+  catch(e){if(e===NADA){renderAll();toast('A configuração já estava assim: nada mudou e nada foi gravado.',6000);return}if(!e||!e.vacCfg)throw e;const c=t=>{t=t.replace(/\s*\n\s*/g,' · ');return t?t.length>160?t.slice(0,160)+'…':t:'(vazio)'};
    if(!confirm('Outra estação mudou '+(conf.length>1?'estes campos':'este campo')+' enquanto você digitava:\n\n'+conf.map(([id,t])=>CFG_NOME[id]+'\n  Na pasta: '+c(t)+'\n  O seu: '+c(V[id])).join('\n\n')+'\n\nOK: grava o seu no lugar.\nCancelar: nada é gravado; o da pasta fica e o seu texto continua na tela.')){renderAll();toast('Não gravado: ficou o que está na pasta. O seu texto continua na tela, sem salvar.',9000);return}
    for(const[id,t]of conf)aceito[id]=t;continue}
   toast(ok);return}}
@@ -76490,8 +76491,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "b5b3602a5e50a2d04a165421b81434054adc042e4d3001d636602b13a4225223",
-      "bytes": 1339009
+      "sha256": "ab6188d317fac4212819187d281b04fa87dedc8e2a816178abff6a1a7eb16397",
+      "bytes": 1339254
     },
     {
       "id": "gel",
@@ -76546,7 +76547,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "04720887fb3597adc5cf41ba1508424523307148c15f55a5288108b8fcc2468c",
+  "enginesSha256": "c3ac0b2ed029043f7a6bf0652509622ca22c81b8e58e406629e824429bd4f4de",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -62,6 +62,15 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.equal(await f.evaluate(id => B.actions.find(a => a.id === id).desc, id), 'V1 de outra estação', 'gravou a descrição antiga por cima');
       assert.equal(e1.rev, e0.rev, 'gravou'); assert.match(e1.toast, /nada mudou/i);
     });
+    // Configuração: os quatro botões de salvar
+    for (const [bt, campo, val] of [['btnSaveCfg', 'thPiso', '77'], ['btnSaveAlias', 'cfgAlias', null], ['btnSaveTipos', 'cfgTipos', '4001 = material (teste)'], ['btnSaveCausas', 'cfgCausas', 'Máquina: ajuste; quebra (teste)']]) {
+      const clica = async () => { await f.evaluate(b => { document.getElementById('toast').textContent = ''; $('#' + b).click(); }, bt); await f.waitForFunction(() => document.getElementById('toast').textContent && !ST.gravando); };
+      await caso('Configuração (' + bt + '): Salvar sem mudar nada avisa, não grava nem audita', async () => {
+        await f.evaluate(() => { showTab('config'); renderConfig(); }); const c0 = await f.evaluate(() => JSON.stringify(B.config)), e0 = await estado(); await clica(); const e1 = await estado();
+        assert.match(e1.toast, /nada mudou/i); assert.equal(e1.rev, e0.rev, 'gravou'); assert.equal(e1.audit, e0.audit, 'auditou: ' + e1.ultima); assert.equal(await f.evaluate(() => JSON.stringify(B.config)), c0);
+      });
+      if (val) await caso('Configuração (' + bt + '): com mudança, grava e audita uma vez', async () => { const e0 = await estado(); await f.evaluate(([c, v]) => { const e = $('#' + c); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [campo, val]); await clica(); const e1 = await estado(); assert.equal(e1.audit, e0.audit + 1); assert.doesNotMatch(e1.toast, /nada mudou/i); await clica(); assert.equal((await estado()).audit, e0.audit + 1); });
+    }
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido externo');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok waste-nada-mudou');
