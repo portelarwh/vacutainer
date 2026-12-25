@@ -3767,7 +3767,7 @@ VAC_PODE_MAPA.linha = {
   lancar: '[data-feito],[data-desf],#fPosto button[type="submit"],[data-av],#fxSalvar,#fmConcluir,#cilNova,#cilSalvar,#cilConcluir,#cilCanc,[data-cilav],[data-cilfeito],#cilValSalvar,#cilAutoSalvar,[data-cilvaltr],[data-cilvalbx],[data-cilmontar],#cilMtExec,[data-mtsa="executar"],[data-cilcf],[data-cilrc="usar"],#cilOntem button:not([data-cilontdia])',
   montar: '[data-mt-ed],#cilCalPux',
   fechar: '#fmConfirmar,#fmDevolver,#fmReabrir,#cilReabrir',
-  configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,[data-ptsalvar],#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
+  configurar: '#cfEdit,#cfDes,#cfAreaNova,#cfDesFim,#cfDesVolta,#cfDesCanc,#fArea button[type="submit"],#cfAreaDes,#chkSalvar,#chkDesativar,[data-chked],#fmNovo,#fmSalvar,#fmDup,#fmCanc,#fmTarNova,[data-tardel],[data-ftdel],[data-ftup],#fmArq,#cilCatSalvar,#cilNovoItem,#cilCatSubirL,#cilPrevAplicar,#cilItemSalvar,[data-cilited],#cilMtSalvar,#cilMtNovo,[data-mtat]'
 };
 /* 1.4.0 · FORM-01: formulários. configurar = criar, editar e emitir o formulário (como o cadastro de checklist); lancar = avaliar
    OK/NC/N/A e marcar como executado (rotina do turno); fechar = confirmar, devolver para ajuste ou reabrir. As gravações conferem
@@ -46611,7 +46611,7 @@ const desenhando=()=>App.tab==='config'&amp;&amp;!!App.desenho;
 /* como achar de novo, depois do redesenho, o que estava com o foco */
 function telaSeletor(a){if(!a||a===document.body)return'';if(a.id)return'#'+CSS.escape(a.id);const q=v=>'"'+CSS.escape(v)+'"',tr=a.closest('tr[data-pt]');
  if(tr)return`tr[data-pt=${q(tr.dataset.pt)}] `+(a.dataset.c?`[data-c=${q(a.dataset.c)}]`:a.matches('[data-eq]')?`[data-eq][value=${q(a.value)}]`:'summary');
- if(a.dataset.pin)return`[data-pin=${q(a.dataset.pin)}]`;
+ for(const k of['pin','eqfoco','eqfotos'])if(a.dataset[k])return`[data-${k}=${q(a.dataset[k])}]`;
  const fid=a.form&amp;&amp;a.form.getAttribute('id');   /* getAttribute: um campo name="id" esconde form.id */
  return a.name&amp;&amp;fid?`#${CSS.escape(fid)} [name=${q(a.name)}]`+(a.type==='checkbox'?`[value=${q(a.value)}]`:''):''}
 function vacAoVoltar(){if(Store.test||!Store.perm)return;const antes=telaRetrato();Store.reload().then(()=>{const S=Store;if(!S.sumiu&amp;&amp;!S.saving&amp;&amp;S.baseFound&amp;&amp;!S.readErr&amp;&amp;(S.queue.length||diaLocal((S.data.exports||{}).geradoEm)!==hoje()))S.save();if(telaRetrato()===antes&amp;&amp;(App.tab==='config'||App.tab==='mapa'))topo();else telaRedesenhar()})}   /* sem mudança, só a planta deixa de redesenhar (menu e lista abertos); as outras abas redesenham como antes (Limpeza: a execução aberta acompanha a outra estação) */
@@ -47035,8 +47035,8 @@ function atualizarEq(){cancelarBusca();const res=$('#eqRes');if(!App.eqPainel||!
  eqRows=L;res.outerHTML=eqListaHtml();ligarLinhasEq();anunciarEq()}
 function ligarLinhasEq(){$$('[data-eqfoco]').forEach(b=>b.onclick=()=>focarEq(b.dataset.eqfoco,true));$$('[data-eqfotos]').forEach(b=>b.onclick=()=>abrirFotosDoEq(b.dataset.eqfotos))}
 /* a pasta de fotos terminou de ser lida: só a lista muda (redesenhar a página perderia a rolagem até o pino) */
-function eqListaRefazer(){const res=$('#eqRes');if(!res)return;const t=$('#eqLista')?.scrollTop,c=document.activeElement?.dataset?.eqfoco;res.outerHTML=eqListaHtml();ligarLinhasEq();
- const l=$('#eqLista');if(!l)return;if(t)l.scrollTop=t;if(c)$$('[data-eqfoco]',l).find(b=>b.dataset.eqfoco===c)?.focus({preventScroll:true})}
+function eqListaRefazer(){const res=$('#eqRes');if(!res)return;const t=$('#eqLista')?.scrollTop,a=document.activeElement,c=a&amp;&amp;(a.dataset.eqfoco||a.dataset.eqfotos)?telaSeletor(a):'';res.outerHTML=eqListaHtml();ligarLinhasEq();
+ const l=$('#eqLista');if(!l)return;if(t)l.scrollTop=t;if(c)$(c,l)?.focus({preventScroll:true})}
 function ligarEq(){const abre=$('#eqPainelAbre');if(abre)abre.onclick=()=>{if(App.eqPainel)return fecharEq();App.eqPainel=true;render();const i=$('#eqBusca');i.focus({preventScroll:true});$('#eqPainel').scrollIntoView({block:'nearest'})};
  const x=$('#eqPainelFecha');if(x)x.onclick=fecharEq;
  const i=$('#eqBusca');if(i){const busca=e=>{if(e.isComposing||App.eqQ===i.value)return;App.eqQ=i.value;App.eqDest=null;cancelarBusca();App.eqTimer=setTimeout(atualizarEq,150)};i.oninput=busca;i.addEventListener('compositionend',busca);
@@ -47176,7 +47176,7 @@ function ligarFotos(){if(!fotosAtivo())return;const cv=$('#cv'),ed=fotosEdita();
  $$('[data-ffil]').forEach(b=>b.onclick=()=>{Fotos.filtro=b.dataset.ffil;render()});
  const fp=$('#fPasta');if(fp)fp.onchange=()=>{Fotos.pasta=fp.value;render()};
  const fe=$('#fEq');if(fe)fe.onchange=()=>{Fotos.eq=fe.value;render();$('#fEq')?.focus({preventScroll:true})};
- $$('[data-forf]').forEach(b=>b.onclick=()=>{if(confirm(`Remover a correção de ${b.dataset.forf}? A foto não está mais na pasta.`))fotoDonoGravar(b.dataset.forf,null,'Correção removida')});
+ $$('[data-forf]').forEach(b=>b.onclick=()=>{if(!fmPode('configurar'))return fmSemPerm('configurar');if(confirm(`Remover a correção de ${b.dataset.forf}? A foto não está mais na pasta.`))fotoDonoGravar(b.dataset.forf,null,'Correção removida')});
  const fb=$('#fBusca');if(fb){fb.value=Fotos.busca||'';const filtra=()=>{Fotos.busca=fb.value;const q=norm(fb.value);$$('[data-fimg]').forEach(x=>x.hidden=!!q&amp;&amp;!x.dataset.busca.includes(q))};fb.oninput=filtra;if(fb.value)filtra()}
  const fa=$('#fAtual');if(fa)fa.onclick=async()=>{fa.disabled=true;vacImagens.esquecer();await lerFotos(true);toast('Pasta lida de novo')};
  $$('[data-fdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();if(confirm('Tirar esta foto do mapa? O arquivo continua na pasta IMAGENS.'))tirarFoto(b.dataset.fdel)});
@@ -77024,70 +77024,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "65b2dea2ee0ac4a248b984ece38708f420c849a6608fe4abb52461f2f4156981",
-      "bytes": 3010579
+      "sha256": "8e6c01315ac355e9d2cfcd86c9e4d2168a421ad9993bd415270da71a1a53b19d",
+      "bytes": 3010563
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.23",
-      "sha256": "b8bd4bc872ef4f9079f889d23afc036d256c324debe40d8c8e38da15fc5002e8",
-      "bytes": 1332006
+      "sha256": "6604994cceed0b895509d131c2b310ae506d0d03e9e7cfd69f1bab86d2f1fc62",
+      "bytes": 1331990
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.0",
-      "sha256": "8094653621a1315b3cbbca3d56d089a7f5aafd2386907d67c79205a937f3c454",
-      "bytes": 1939022
+      "sha256": "3137f4f2650a78f9f43699c7100f7dfae5deea3347eb58adff1950b9bfb2c68f",
+      "bytes": 1939006
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.1",
-      "sha256": "38f1bff1d0f91831cf1139907d7c6e5d9ca07f1e5ba0277ea1fd12caaa1ae285",
-      "bytes": 1149521
+      "sha256": "5c3c170ed129ac0c996312d29ddee72d6038aa386f15eeec29097a8f4847610a",
+      "bytes": 1149505
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.2",
-      "sha256": "be4a92b09299a1e9f0025610860c7c80a87e8cb050f9f03fa3feeb5dc2847f56",
-      "bytes": 1067863
+      "sha256": "9bc95cb76bc427448ee693dfbaed660dc3b296a38bdbe876bc8e9ad812c8f3af",
+      "bytes": 1067847
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.12",
-      "sha256": "e159a12c8cb7527bea23470733616c0042e8674ddfb8a35f38464c0f9c5ba46f",
-      "bytes": 1011556
+      "sha256": "c0ebfe5e5b025fa04ff364f2f804b0442426d749d93f68cdfa7c35c05fd2704a",
+      "bytes": 1011540
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.4",
-      "sha256": "df85fbb4362c5d7ce0fda24bc70e0dc6cbb7858ce59b546e8f279f53970ab0ca",
-      "bytes": 1889039
+      "sha256": "100bedd97ef3ac26ab35d22a0dc7fa21896256e982070744406ecc69f0b65f9b",
+      "bytes": 1889118
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "79597fdfdda170d0b523cfe0b2ebfabb2186e0dc4a72a9d3b5baad0e04edfe0a",
-      "bytes": 846522
+      "sha256": "7258eef93674e84a1c9a3e0c9a1638a2da07dcfaafb95ceed4d0765af0a44f42",
+      "bytes": 846506
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.5",
-      "sha256": "1ba3228176edcfe8b47ca66c4d1a9e29fc5fa14645fab9d43fe4b8b43d1fedea",
-      "bytes": 1972685
+      "sha256": "f53837157d9db59634feca4d76ed14ab26c3778663f9c5cb07230f3f835b5791",
+      "bytes": 1972669
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3d88c94cad9be620fe0561bc192078aa6813eccb9aa86c85859382d01e909176",
+  "enginesSha256": "ab69cdf37d70d5facbe9fc979cc70e1c60a4612e7f566c8ff0011af345e21d94",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
