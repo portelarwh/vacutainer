@@ -4,6 +4,10 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Perdas ao gravar e restaurar · Produção e Administração (25/12/2026; em revisão)
+
+- **ORD-GRAVA-JANELA (Ordens da Produção).** Gravar uma importação confere `ordens-base.json` na hora de escrever. Se outra estação gravou no meio, a página relê o arquivo e reaplica só as competências que você importou: meses diferentes ficam os dois. Na mesma competência fica a última gravada, a anterior vai para 00. Backups/Ordens, e quem gravou a anterior vê uma faixa vermelha na aba Ordens, com quem trocou e quando. A faixa também aparece se a importação sumiu do arquivo, até 30 dias depois, neste navegador, e sai com "Entendi". Quem substitui já vendo a versão anterior não gera aviso.
+
 ## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
 
 Limites:
