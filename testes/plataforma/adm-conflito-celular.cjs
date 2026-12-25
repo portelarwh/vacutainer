@@ -1,6 +1,7 @@
 // Conflito no quadro "No celular" do perfil (R4, 23/12/2026): duas estações mudam as caixas do mesmo perfil. A janela mostra cada caixa com o nome
 // da tela (nunca o texto cru do campo) e a escolha é por caixa; a caixa que só a outra pessoa mudou fica como está na pasta. Dados fictícios.
 // CAPTURAS=<pasta> grava a janela.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), path = require('path'), fs = require('fs'), duas = require('./duas-estacoes.cjs'), CF = 'vacutainer-cadastros.json';
 (async () => {
   await duas('portal', 'Módulo Administração', async (A, B) => {

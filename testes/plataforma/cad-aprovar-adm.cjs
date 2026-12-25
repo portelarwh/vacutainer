@@ -8,6 +8,7 @@
 //  A5 nenhum equipamento antigo muda; exports da Produção e das Paradas iguais; a base sem propostaCel abre como antes;
 //  A6 (pasta fictícia) a fila do cadastro não gravada: "guardada neste navegador"; recarregar e repetir não duplica; com a pasta de volta, grava uma vez só;
 //  A7 (duas estações) mesmo código: a segunda só descarta (regra 2), o item avisa e o passo 1 refeito pega o próximo código.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), assert = require('assert/strict');
 const abrirPasta = require('./pasta-ficticia.cjs');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));

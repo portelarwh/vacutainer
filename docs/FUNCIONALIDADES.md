@@ -9,6 +9,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 Limites de cada item em PENDENCIAS.
 
 - **Cadastro que some com edição na fila (CAD-SUMIU-RECRIA):** a edição espera guardada no navegador. Recriar ou Restaurar, com a senha e a permissão de sempre, grava primeiro o cadastro e depois as edições que esperavam. Teste `cad-recria-fila`.
+- **Permissão na fila do cadastro (CAD-FILA-PERM):** a alteração vale com a permissão de quem a fez, conferida contra o cadastro relido na gravação. Se essa pessoa perdeu a permissão, foi desativada ou saiu do cadastro, nada é gravado: a alteração fica guardada neste navegador, aparece em Cadastros com o motivo e entra sozinha se a permissão voltar. Outra pessoa logada não a descarta nem a assina; só quem fez pode descartar. A auditoria fica no nome de quem fez. Alterações salvas juntas ficam juntas. Teste `cad-fila-permissao`.
 
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)
 

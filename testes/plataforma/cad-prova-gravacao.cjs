@@ -1,5 +1,6 @@
 // Administração › Cadastro: "salvo" exige prova de que a MINHA gravação está no arquivo relido, não só que a revisão subiu. Dados fictícios.
 // A outra estação é simulada trocando o arquivo logo depois da escrita, antes da conferência.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs');
 (async () => {
   await abrir('portal', 'Módulo Administração', async (f, p, erros) => {

@@ -3,6 +3,7 @@
 // tinha voltado; no cadastro geral, o mesmo instante ao abrir e ao gravar trocava o arquivo (primeiro uso e "Recriar a partir da cópia local").
 // Agora relê antes de perguntar, depois do OK e antes de gravar. A Gestão de Gel já relia: fica travada aqui. Outra estação sempre mais nova que a
 // cópia. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), generate = require('./generate-fixtures.cjs');
 const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json', ordens: 'ordens-base.json' };
 const P = 'Pasta-Abre', M = {

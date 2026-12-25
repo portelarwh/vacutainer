@@ -1,4 +1,5 @@
 // Travas da fila com prazo (juiz de 24/12/2026): abrir a página não espera a gravação de outra aba nem o navegador que não responde quais travas existem. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), falhas = [];
 const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.slice(0, 400).replace(/\s+/g, ' ')); } };
 const abre = async (X, tit, pronto, ms) => { await X.p.goto(X.url); const h = await X.p.locator('iframe[title="' + tit + '"]').elementHandle({ timeout: 60000 }); X.f = await h.contentFrame(); await X.f.waitForFunction(pronto, null, { timeout: 60000 }); };

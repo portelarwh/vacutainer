@@ -1,6 +1,7 @@
 // Administração › Cadastro com duas estações: outra estação leu antes e grava DEPOIS da minha conferência. A alteração confirmada que saiu do arquivo gera um aviso que fica
 // até "Entendi" (também depois de recarregar) e NUNCA volta sozinha: nem acesso, nem criação, nem restauração. Conflito de fundo não apaga a ficha aberta; a senha de outra
 // pessoa não fica presa; vigência alheia que seria removida é dita na janela. Dados fictícios.
+process.env.FIXTURE_ADM_EDITA = '1';   // CAD-FILA-PERM: a gravação confere o perfil de quem fez; a pessoa do teste edita de verdade os assuntos da Administração
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), CF = 'vacutainer-cadastros.json', PF = 'portal-base.json';
 (async () => {
   await duas('portal', 'Módulo Administração', async (A, B) => {
