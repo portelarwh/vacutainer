@@ -15215,7 +15215,7 @@ const Store = (() => {
       if (S.saving) return null;   /* PROD-CONF: uma gravação começou durante a leitura; ela mesma relê */
       S.lastReadAt = U.nowIso(); readCadastro();
       if (!ext) { setStatus('erro', 'O arquivo da base não foi encontrado na pasta.'); return 'missing'; }
-      await confereInteira(ext);
+      await confereInteira(ext); await confirmaIncerta(ext);
       if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
       const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
       if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
@@ -15353,7 +15353,8 @@ const Store = (() => {
      desta base e desta pasta; feita fora da pasta (modo local, arquivo); a que esta aba deixou noutra pasta; de outra base desta pasta.
      As demais ficam na lista (pílula "guardadas") */
   async function escolher(base, backend) {
-    const L = await orfas(), ja = L.filter(p => p.mode === 'pasta' &amp;&amp; (p.inteira || p.baseId === base.baseId) &amp;&amp; naBase(p, base));
+    const L = await orfas(), ja = L.filter(p => p.mode === 'pasta' &amp;&amp; (p.inteira ? estaNaBase(p, base) : p.baseId === base.baseId &amp;&amp; naBase(p, base)));
+    if (ja.some(p => p.inteira)) emit('importa-confirmada');
     if (ja.length) await travaPend(async () => { for (const p of ja) { const x = await IDB.get(PEND + p.id).catch(() => null); if (x &amp;&amp; x.at === p.at &amp;&amp; x.rev === p.rev) await IDB.del(PEND + p.id).catch(() => { }); } });
     const R = L.filter(p => !ja.includes(p)), pid = backend.pastaId || '';
     const ordem = [p => p.mode === 'pasta' &amp;&amp; p.baseId === base.baseId &amp;&amp; (!p.pastaId || !pid || p.pastaId === pid), p => p.mode !== 'pasta', p => abaDe(p.id) === ABA, p => p.mode === 'pasta' &amp;&amp; (!p.pastaId || (pid &amp;&amp; p.pastaId === pid))];   /* sem a pasta registrada (formato anterior): oferecida na pasta que abrir */
@@ -15519,6 +15520,15 @@ const Store = (() => {
     });
     } finally { S.restaurando = false; emit('data'); }
   }
+  /* PROD-IMPORTA-INCERTA (25/12/2026): a importação foi escrita, mas a releitura falhou. S.incerta guarda qual; só a base lida com ela (e sem
+     outra importação ou restauração por cima, que preservam a auditoria) confirma: aí a guardada sai e a tela diz */
+  const estaNaBase = (p, db) => { if (!naBase(p, db)) return false; const L = (db.auditLog || []).filter(a => a &amp;&amp; a.entity === 'base' &amp;&amp; RESTAURA.has(a.action)), u = L[L.length - 1]; return !u || p.ids.includes(u.id); };
+  async function confirmaIncerta(ext) {
+    const x = S.incerta; if (!x || !ext || !estaNaBase(x.p, ext.db)) return;
+    S.incerta = null; await Duraveis.ok([x.vigia]); await naFila(async () => { await IDB.troca([], [PEND + x.p.id].concat((x.p.herdadas || []).filter(h => h.id).map(h => PEND + h.id))).catch(e => console.warn('pendência', e)); });
+    if (S.importaFora &amp;&amp; S.importaFora.p.id === x.p.id) S.importaFora = null;
+    await contaGuardadas(); emit('status'); emit('importa-confirmada');
+  }
   /* PROD-IMPORTA-DIRETO (25/12/2026, devolução do juiz do PROD-IMPORTA-PERDA): na pasta, a base importada é gravada direto na pasta em que a
      importação começou (be), como o Restaurar: lê, copia a base de agora, relê (se outra estação gravou, recomeça com cópia nova), escreve só se o
      arquivo ainda é o lido e confere na releitura. Antes, ia pela gravação normal com S.db já trocada: pasta trocada durante a cópia recebia a
@@ -15528,7 +15538,7 @@ const Store = (() => {
   const naMesma = async be => S.mode === 'pasta' &amp;&amp; (S.backend === be || !!(be &amp;&amp; be.dir &amp;&amp; S.backend &amp;&amp; S.backend.dir &amp;&amp; await vacMesmaPasta(S.backend.dir, be.dir)));
   async function gravarInteira(p, be, visto) {
     const OUTRA = 'a pasta conectada mudou durante a importação';
-    const st0 = S.status, er0 = S.error; let guardou = false;
+    const st0 = S.status, er0 = S.error; let guardou = false, escrita = null; S.incerta = null;
     const guarda = () => naFila(async () => { try { await IDB.set(PEND + p.id, p); guardou = true; } catch (e) { console.warn('pendência', e); guardou = false; } return guardou; });
     S.restaurando = 'importa'; emit('data');
     try {
@@ -15562,8 +15572,10 @@ const Store = (() => {
           await Duraveis.intencao([vigia], { pasta: chaveP(next.baseId, be.pastaId), baseId: next.baseId });
           if (!(await naMesma(be))) throw new Error(OUTRA);
           if ((be.writeSeIgual ? await be.writeSeIgual(serialize(next), ag.lido) : (await be.write(serialize(next)), 'ok')) === 'mudou') { await denovo(); continue; }
-          let check = null; for (let i = 0; ; i++) { try { check = await readExternal(be); } catch (e) { if (i >= 2) throw new Error('foi escrita, mas a releitura do arquivo da pasta falhou (' + ((e &amp;&amp; e.message) || e) + ')'); } if (check || i >= 2) break; await new Promise(r => setTimeout(r, 400)); }
+          escrita = vigia;   /* daqui até a releitura, a base da pasta foi trocada por esta página e falta confirmar */
+          let check = null; for (let i = 0; ; i++) { try { check = await readExternal(be); } catch (e) { if (i >= 2) throw new Error('a releitura do arquivo da pasta falhou (' + ((e &amp;&amp; e.message) || e) + ')'); } if (check || i >= 2) break; await new Promise(r => setTimeout(r, 400)); }
           if (!check) throw new Error('o arquivo não foi encontrado na releitura');
+          escrita = null;
           if (check.db.saveId !== next.saveId &amp;&amp; !temIds(check.db, p.ids)) { await denovo(); continue; }   /* outra estação gravou por cima: a cópia nova leva o que ela gravou */
           await Duraveis.ok([vigia]);
           await naFila(async () => { await IDB.troca([], [PEND + p.id].concat((p.herdadas || []).filter(h => h.id).map(h => PEND + h.id))).catch(e => console.warn('pendência', e)); });
@@ -15584,6 +15596,10 @@ const Store = (() => {
       const msg = String((e &amp;&amp; e.message) || e).replace(/[.\s]+$/, '');
       if (!guardou) await guarda();   /* o espaço pode ter voltado */
       S.saving = false; setStatus(st0 === 'salvando' ? 'conectado' : st0, er0);
+      if (escrita) {
+        S.incerta = { p, vigia: escrita }; S.importaFora = guardou ? null : { p, msg, incerta: true }; contaGuardadas(); emit('status');
+        throw new Error(`A importação foi escrita na pasta, mas não foi confirmada: ${msg}. Releia a base (Sincronizar) e confira antes de gravar de novo. Até a confirmação, ` + (guardou ? 'a importação continua guardada neste navegador.' : 'não feche nem recarregue a página: o navegador está sem espaço e ela NÃO ficou guardada; use Baixar na faixa no alto.'));
+      }
       if (guardou) { S.importaFora = null; contaGuardadas(); throw new Error(`A importação não foi gravada na pasta: ${msg}. A base da pasta não foi trocada por esta página. A importação está guardada neste navegador${p.pasta ? ', para a pasta ' + p.pasta : ''}: abra "guardadas" no alto para gravar, exportar ou descartar.`); }
       S.importaFora = { p, msg }; emit('status');
       throw new Error(`A importação não foi gravada na pasta: ${msg}. O navegador está sem espaço e ela NÃO ficou guardada: use Baixar na faixa no alto antes de fechar ou recarregar a página.`);
@@ -19043,7 +19059,7 @@ function renderBanner() {
   /* juiz de 24/12 (P2-2): navegador cheio em qualquer modo (pasta, local, arquivo): diz que nada foi guardado e oferece baixar o digitado */
   const semEspaco = !!(S.erroGuarda &amp;&amp; S.dirty &amp;&amp; S.mode !== 'exemplo'), baixa = semEspaco ? `<button class="btn sm primary" data-act="baixaDigitado">${I.down} Baixar o que foi digitado</button>` : '';
   if (semEspaco &amp;&amp; S.status !== 'erro') h += `<div class="banner crit" role="alert" data-vac-semespaco><p><b>Sem espaço no navegador: as alterações NÃO ficaram guardadas neste navegador.</b> ${S.mode === 'pasta' ? 'Elas ainda não chegaram à pasta.' : 'Elas existem só nesta página.'} Não feche nem recarregue a página: baixe o que foi digitado.</p>${baixa}</div>`;
-  if (S.importaFora) h += `<div class="banner crit" role="alert" data-vac-importafora><p><b>A importação da base JSON não foi gravada na pasta e NÃO ficou guardada neste navegador (sem espaço).</b> Motivo: ${esc(S.importaFora.msg)}. Não feche nem recarregue a página antes de baixar.</p><button class="btn sm primary" data-act="impBaixar">${I.down} Baixar a importação</button><button class="btn sm" data-act="impDeNovo">Tentar gravar de novo</button><button class="btn sm" data-act="impDescartar">Descartar</button></div>`;
+  if (S.importaFora) h += `<div class="banner crit" role="alert" data-vac-importafora><p><b>${S.importaFora.incerta ? 'A importação da base JSON foi escrita na pasta, mas não foi confirmada, e NÃO ficou guardada neste navegador (sem espaço).' : 'A importação da base JSON não foi gravada na pasta e NÃO ficou guardada neste navegador (sem espaço).'}</b> Motivo: ${esc(S.importaFora.msg)}.${S.importaFora.incerta ? ' Releia a base (Sincronizar) e confira antes de gravar de novo.' : ''} Não feche nem recarregue a página antes de baixar.</p><button class="btn sm primary" data-act="impBaixar">${I.down} Baixar a importação</button><button class="btn sm" data-act="impDeNovo">Tentar gravar de novo</button><button class="btn sm" data-act="impDescartar">Descartar</button></div>`;
   if (S.formato) h += `<div class="banner crit" role="alert" data-vac-formato><p><b>${esc(S.formato)}</b> A base fica só para consulta: nada é gravado nela.</p></div>`;
   if (S.mode === 'exemplo') h += `<div class="banner demo" role="status"><p><b>Demonstração.</b> Você está numa cópia com dados fictícios. Nada é gravado na base da pasta; ao sair, tudo volta como estava.</p><button class="btn sm primary" data-act="exitex">Sair da demonstração</button></div>`;
   else if (S.status === 'conflito') h += `<div class="banner crit" role="alert"><p><b>A base externa foi alterada depois da última leitura.</b> ${S.conflict ? `Versão ${S.conflict.externalVersion} gravada por ${esc(S.conflict.externalBy || '—')} em ${U.brDT(S.conflict.externalAt)}. Sua cópia partiu da versão ${S.conflict.localVersion}.` : ''} Nada foi sobrescrito.</p><button class="btn primary sm" data-act="conflict">Resolver</button></div>`;
@@ -19264,6 +19280,7 @@ function bindGlobal() {
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
       toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
+    if (what === 'importa-confirmada') toast('A importação da base JSON foi confirmada: está na base da pasta.');   /* PROD-IMPORTA-INCERTA */
     if (what === 'base-anterior') toast(Store.S.aviso, true);
     if (what === 'perdidas' || what === 'status') { avisoPerdidas(); avisoTroca(); }   /* ATUALIZACAO-PERDIDA (b); TROCA-BASE */
     if (what === 'saved' &amp;&amp; Recusadas.novas) { const pasta = '|' + pastaDono(Store.S.backend); for (const d of [...Recusadas.novasDonos]) if (d.endsWith(pasta)) { Recusadas.novasDonos.delete(d); if (!Store.S.soRecusadas) Recusadas.gravado.add(d); } Recusadas.novas = Recusadas.novasDonos.size > 0; Recusadas.confere(true); }   /* PROD-FILA-RECUSA: o aviso só depois de a gravação terminar */
@@ -77280,8 +77297,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.2",
-      "sha256": "69c666520bc4315ea00454dd7189decf2e564ead681c187b2c311d3cba35ebe6",
-      "bytes": 3050453
+      "sha256": "134fe5ad301fcccb8d2ee03b62dbf5693c85ca8d22c4ff74b58bef30ba4f298b",
+      "bytes": 3052669
     },
     {
       "id": "perdas",
@@ -77343,7 +77360,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "38d034a0123b2d625b5f77987b3f371dfde3b31186f96bb94b7c9153ca64f1ec",
+  "enginesSha256": "ecd40ba27bd5676772be43086e3fd2f1040c8eb477a82a5aec8860c842264bfe",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
