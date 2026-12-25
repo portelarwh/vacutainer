@@ -85,7 +85,7 @@ Sem versão: testes instáveis ([#353](https://github.com/portelarwh/vacutainer/
   - **Linha:** ANX-06 (PDF antigo no Drive), REP-10 (token de leitura na página), CEL-05 (fuso da planta no celular).
 - **Backlog técnico da consultoria (sem decisão):**
   - **Saltos e ícones nos motores:** NAV-08, ICO-06, ICO-07; menu do Linha ainda com os ícones antigos.
-  - **VIRA-LIMITE (P3, 23/12/2026):** na virada do dia, em três campos o texto não salvo não volta e só aparece o aviso, porque a data do próprio cartão muda: verificação nova (Linha 360°), Quando termino? (Gel) e o texto da mensagem em Apps (Administração).
+  - **VIRA-LIMITE (P3, 23/12/2026):** na virada do dia, o texto não salvo da verificação nova (Linha 360°) não volta e só aparece o aviso, porque a data do próprio cartão muda.
   - **OS-APONTA (P3, 23/12/2026):** na OS (Equipamentos), o apontamento digitado e não enviado some quando a própria página se redesenha. Já existe na main.
   - **Linha só para concluir, menores da revisão da 3.2.206 (P3, 23/12/2026, destino Linha 2.51.0):**
     - **JUNTAR-PECA-AVISO:** resolvido na 3.2.223 (Linha 2.52.2): as peças casam uma a uma, contando repetidas; a frase aparece quando sobra peça que o texto não mostra ou a troca muda; a quantidade mudada sai sempre, x1 inclusive.
