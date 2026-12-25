@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## Colocar no mapa da Linha 360° · plataforma 3.2.241, Linha 360° 3.22.4 (25/12/2026; em revisão)
+
+- **Mesmo equipamento em dois pontos (LINHA-COLOCAR-VOLTA):** quando o mesmo navegador coloca o mesmo equipamento em dois pontos (o primeiro voltou pelo R-01 ou veio de outra aba), vale o feito por último. O outro ponto continua no mapa, sem o equipamento e com o que foi feito nele, e o aviso diz quem colocou.
+- **Prova exigida:** isso só vale se a alteração que deixou o equipamento onde ele está é deste navegador e desta pasta: a última entrada dele na auditoria da base, ou a fila já aplicada. Sem a prova (outra estação por último, mais de 24 h, auditoria sem a linha), o Colocar é recusado com aviso.
+- **Vincular e desvincular na mesma leva:** não tira calado o equipamento que outra estação pôs; quem tinha posto é avisado.
+- **Vínculo que não muda nada:** leva "sem efeito" no campo `det` da auditoria, que já existia. Em bases gravadas antes disso, o nome no aviso ainda pode ser o de quem só gravou a sugestão.
+- **Duas abas no mesmo instante (LINHA-EMPATE-ABAS):** o desempate é um só (hora, depois o identificador da alteração), na fila e na conferência com a base; a que fica coberta aparece na faixa.
+- **Limites:** LINHA-AVISO-PROPRIO, LINHA-COLOCAR-ORDEM e LINHA-SEM-EFEITO, em PENDENCIAS.
+- **Testes:** `linha-fila-propriedade`, `linha-fila-recolhe` e `fila-recolhe-sorteio`.
+
 ## Fila do cadastro, resgate e foco · plataforma 3.2.240, Administração 3.1.5, Equipamentos 3.12.2, Produção 3.2.2 (25/12/2026; em revisão)
 
 Limites:

@@ -367,3 +367,67 @@ test('duas abas abertas: a alteração mais velha, gravada depois, não volta o 
 test('fila recolhida: semente 20263309, F5 no meio e cópia por cima, nas duas variantes',async()=>{
  for(const revLida of [false,true]){const R=await sequencia(20263309,{revLida});assert.equal(R.err.length,0,relato('semente 20263309'+(revLida?' (rev lida + 1)':''),R))}
 });
+
+/* LINHA-COLOCAR-VOLTA (25/12/2026): dois Colocar do mesmo equipamento, do mesmo navegador. Vale o último; o outro ponto fica no mapa com o que foi feito nele, e o aviso diz quem colocou */
+test('LINHA-COLOCAR-VOLTA: semente 4924, nas duas variantes da cópia por cima',async()=>{
+ for(const revLida of [false,true]){const R=await sequencia(4924,{revLida});assert.equal(R.err.length,0,relato('semente 4924'+(revLida?' (rev lida + 1)':''),R))}
+});
+const coloca=(E,rel,id,q)=>{rel.t+=2000;E.commit({k:'local',it:{id},ponto:{id,x:20,y:20,fluxo:'comum',tipo:'equipamento',equipamentos:[]},rotulo:'Equipamento',area:null,registro:null,viaSobre:1,soSemLocal:q});E.commit({k:'vinculo',cod:q,ponto:id,seLivre:true,viaSobre:1})};
+const eqDe=(P,id)=>(P.base().pontos.find(p=>p.id===id)||{equipamentos:null}).equipamentos;
+test('LINHA-COLOCAR-VOLTA: duas abas colocam o mesmo equipamento; vale a última, em qualquer ordem de gravação, e nada feito no outro ponto some',async()=>{
+ for(const ordem of ['AB','BA','fila']){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(41)),B=estacao('Ana',P,rel,prng(42),A);for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();
+  coloca(A,rel,'pt-velho','X01');rel.t+=2000;A.commit({k:'ponto',it:{id:'pt-velho',nome:'Nome dado'}});coloca(B,rel,'pt-novo','X01');
+  if(ordem==='fila'){await A.quieto();for(const f of A.sai)f();A.vivo.v=false;await B.S.colher();await B.salvar()}else for(const E of ordem==='AB'?[A,B]:[B,A])await E.salvar();
+  const v=P.base().pontos.find(p=>p.id==='pt-velho');assert.ok(v,ordem+': o ponto mais velho está na base');assert.deepEqual([v.nome,v.equipamentos,eqDe(P,'pt-novo')],['Nome dado',[],['X01']],ordem);
+  const av=[...A.avisos,...B.avisos].filter(a=>/^X01/.test(a));assert.equal(av.length,1,ordem+': '+av.join(' | '));assert.match(av[0],/fica no Ponto .*colocado por você depois.*continua no mapa sem ele/);assert.doesNotMatch(av[0],/[Oo]utra estação/);}
+});
+test('LINHA-COLOCAR-VOLTA: o Colocar de outra estação continua valendo, e o aviso diz de quem é',async()=>{
+ const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(43)),C=estacao('Bia',P,rel,prng(44));for(const E of[A,C]){await E.abrir();await E.salvar()}await A.S.reload();
+ coloca(C,rel,'pt-bia','X01');coloca(A,rel,'pt-ana','X01');await C.salvar();await A.salvar();assert.deepEqual([eqDe(P,'pt-bia'),eqDe(P,'pt-ana')],[['X01'],null]);assert.ok(A.avisos.some(a=>/X01: Colocar no mapa não gravado\. Outra estação \(Bia\) já tinha colocado/.test(a)),A.avisos.join(' | '));
+});
+
+/* P3-b (25/12/2026): duas abas alteram o mesmo campo no mesmo instante e recebem o mesmo número de ordem. O desempate é um só, e a coberta aparece na faixa, uma vez */
+test('empate de duas abas no mesmo instante: a mesma alteração vale em qualquer ordem de gravação, e a outra aparece no aviso',async()=>{
+ for(let k=0;k<12;k++){for(const modo of ['fila','AB','BA']){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(60+k)),B=estacao('Ana',P,rel,prng(160+k),A);for(const E of[A,B]){await E.abrir();await E.salvar()}await A.S.reload();
+   rel.t+=5000;const s0=A.ls.getItem('ls.linha.seq');A.commit({k:'ponto',it:{id:'1',nome:'da A'}});if(s0==null)A.ls.removeItem('ls.linha.seq');else A.ls.setItem('ls.linha.seq',s0);B.commit({k:'ponto',it:{id:'1',nome:'da B'}});
+   const[a,b]=[A,B].map(E=>E.S.queue.at(-1));assert.equal(a._seq,b._seq,'empate');
+   if(modo==='fila'){await A.quieto();for(const f of A.sai)f();A.vivo.v=false;await B.S.colher();await B.salvar();await B.salvar()}else for(const E of modo==='AB'?[A,B,A]:[B,A,B])await E.salvar();
+   const v=P.base().pontos.find(p=>p.id==='1').nome,N=notas(B),perdeu=v==='da A'?'da B':'da A';assert.equal(v,a.qid>b.qid?'da A':'da B',modo+': o desempate decide');assert.equal(N.length,1,modo+': um aviso; '+JSON.stringify(N));assert.ok(N[0].txt.includes(v)&&N[0].txt.includes(perdeu),N[0].txt);assert.equal(B.S.queue.length,0)}
+ }
+});
+
+/* DEVOLVIDO pelo juiz (25/12/2026): "é meu" só com a prova da base. Outra estação vincula e desvincula o mesmo equipamento, inclusive no ponto em que ele já esteve */
+for(const revLida of [false,true])test(`fila da Linha 360°, outra estação vincula e desvincula o mesmo equipamento${revLida?' (rev lida + 1)':''}: ${N} sequências (semente ${SEED})`,async()=>{
+ for(let k=0;k<N;k++){const s=SEED+k,op={mexe:true,revLida},R=await sequencia(s,op);if(R.err.length){const m=await menor(s,40,null,op),R2=await sequencia(s,{...op,roteiro:m});assert.fail(relato(`semente ${s}, mexe (${R.nE} estações); sequência mínima: ${m.length} ações`,R2))}}
+});
+const tresAbas=async()=>{const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(71)),B=estacao('Ana',P,rel,prng(72),A),D=estacao('Ana',P,rel,prng(73),A),C=estacao('Bia',P,rel,prng(74));for(const E of[A,B,D,C]){await E.abrir();await E.salvar()}await A.S.reload();return{P,rel,A,B,D,C}};
+const vincula=(E,rel,q,p,de)=>{rel.t+=2000;E.commit({k:'vinculo',cod:q,ponto:p,...(de?{de}:{})})},fecha=async E=>{await E.quieto();for(const f of E.sai)f();E.vivo.v=false},dosX=E=>E.avisos.filter(a=>/^X01/.test(a));
+const recusado=/^X01: Colocar no mapa não gravado\. Outra estação \(Bia\) já tinha colocado no Ponto/;
+test('LINHA-COLOCAR-VOLTA: o Colocar nunca tira o equipamento de onde outra estação o pôs, mesmo num ponto em que este navegador já o tinha posto',async()=>{
+ {const{P,rel,A,B,C}=await tresAbas();vincula(A,rel,'X01','3');await A.salvar();vincula(A,rel,'X01',null,'3');await A.salvar();await B.S.reload();await C.S.reload();vincula(C,rel,'X01','3');await C.salvar();
+  for(const E of[A,B]){coloca(E,rel,'pt-'+(E===A?'a':'b'),'X01');await E.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-a'),eqDe(P,'pt-b')],[['X01'],null,null]);assert.equal(dosX(E).length,1);assert.match(dosX(E)[0],recusado)}}
+ {const{P,rel,A,B,C}=await tresAbas();coloca(A,rel,'pt-a','X01');await A.salvar();await C.S.reload();vincula(C,rel,'X01','5');await C.salvar();coloca(B,rel,'pt-b','X01');vincula(C,rel,'X01','pt-a');await C.salvar();await B.salvar();   /* Bia devolve ao ponto entre os dois Colocar */
+  assert.deepEqual([eqDe(P,'pt-a'),eqDe(P,'pt-b')],[['X01'],null]);assert.match(dosX(B)[0],recusado)}
+});
+test('LINHA-COLOCAR-VOLTA: a prova é desta pasta; sem a linha na auditoria, ou confirmada em outra pasta, vale a recusa',async()=>{
+ const{P,rel,A}=await tresAbas();vincula(A,rel,'X01','3');await A.salvar();const ctx=A.ctx,meu=()=>vm.runInContext('colocouMeu',ctx)(P.base(),'X01','3');await A.S.perdidas(P.base());assert.ok(meu(),'com a prova é deste navegador');
+ const o=A.S.origem;A.S.origem='outra-pasta';assert.equal(meu(),null,'outra pasta');A.S.origem=o;const b=P.base();b.auditoria=b.auditoria.filter(a=>a.ref!=='X01');assert.equal(vm.runInContext('colocouMeu',ctx)(b,'X01','3'),null,'auditoria sem a linha');
+});
+test('LINHA-COLOCAR-VOLTA: três Colocar numa leva, os dois pontos vazios são avisados; o nome é de quem pôs, não de quem gravou sugestão sem efeito; passadas 24 h, a própria aba não é "outra estação"',async()=>{
+ {const{P,rel,A,B,D}=await tresAbas();coloca(A,rel,'p1','X01');coloca(B,rel,'p2','X01');coloca(D,rel,'p3','X01');await fecha(A);await fecha(B);await D.S.colher();await D.salvar();
+  assert.deepEqual([eqDe(P,'p1'),eqDe(P,'p2'),eqDe(P,'p3')],[[],[],['X01']]);const n=id=>P.base().pontos.find(p=>p.id===id).numero,av=dosX(D);assert.equal(av.length,2);for(const id of['p1','p2'])assert.ok(av.some(a=>a.includes('O Ponto '+n(id)+',')&&a.includes('fica no Ponto '+n('p3'))),av.join(' | '))}
+ {const{P,rel,A,D,C}=await tresAbas(),K=estacao('Caio',P,rel,prng(75));await K.abrir();vincula(C,rel,'X01','3');await C.salvar();coloca(K,rel,'pt-k','X01');A.commit({k:'vinculo',cod:'X01',ponto:'4',seLivre:true});await A.salvar();await K.salvar();assert.deepEqual([eqDe(P,'3'),eqDe(P,'pt-k')],[['X01'],null]);assert.match(dosX(K)[0],recusado)}
+ {const{P,rel,A,B}=await tresAbas();coloca(A,rel,'p1','X01');await A.salvar();coloca(B,rel,'p2','X01');rel.t+=25*36e5;await B.salvar();assert.deepEqual([eqDe(P,'p1'),eqDe(P,'p2')],[['X01'],null]);assert.match(dosX(B)[0],/não gravado\. Já estava no Ponto \d+, colocado por Ana/);assert.doesNotMatch(dosX(B)[0],/[Oo]utra estação/)}
+});
+test('LINHA-COLOCAR-VOLTA: dois Colocar no mesmo instante: o mesmo vence em qualquer ordem de gravação, com um aviso; já sendo de outra estação, os dois são recusados',async()=>{
+ for(let k=0;k<10;k++)for(const modo of['AB','BA','fila','Bia']){const P=pasta(),rel={t:Date.parse('2026-12-23T10:00:00Z')},A=estacao('Ana',P,rel,prng(200+k)),B=estacao('Ana',P,rel,prng(300+k),A),C=estacao('Bia',P,rel,prng(400+k));for(const E of[A,B,C]){await E.abrir();await E.salvar()}await A.S.reload();
+  if(modo==='Bia'){vincula(C,rel,'X01','5');await C.salvar()}const s0=A.ls.getItem('ls.linha.seq');coloca(A,rel,'p1','X01');rel.t-=2000;if(s0==null)A.ls.removeItem('ls.linha.seq');else A.ls.setItem('ls.linha.seq',s0);coloca(B,rel,'p2','X01');
+  const[a,b]=[A,B].map(E=>E.S.queue[0]);assert.equal(a._seq,b._seq,'empate');if(modo==='AB'||modo==='BA')for(const c of modo)await(c==='A'?A:B).salvar();else{await fecha(A);await B.S.colher();await B.salvar()}
+  if(modo==='Bia'){assert.deepEqual([eqDe(P,'5'),eqDe(P,'p1'),eqDe(P,'p2')],[['X01'],null,null]);assert.equal(notas(B).length,0,'nenhum "entra no lugar" de quem não entrou');continue}
+  const[v,p]=a.qid>b.qid?['p1','p2']:['p2','p1'];assert.deepEqual([eqDe(P,v),eqDe(P,p)],[['X01'],[]],modo+' '+k);const av=[...(modo==='fila'?[]:dosX(A)),...dosX(B)];assert.equal(av.length,1,modo+': '+av.join(' | '))}
+});
+test('vincular e desvincular o mesmo equipamento na mesma leva não tira calado o que outra estação vinculou',async()=>{
+ const{P,rel,A,C}=await tresAbas();vincula(C,rel,'X01','6');await C.salvar();vincula(A,rel,'X01','2');vincula(A,rel,'X01',null,'2');await A.salvar();assert.ok((eqDe(P,'6')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'some calado');
+ {const{P,rel,A,C}=await tresAbas();vincula(A,rel,'X01','2');await A.salvar();await C.S.reload();vincula(C,rel,'X01','2');await C.salvar();vincula(A,rel,'X01',null,'2');coloca(A,rel,'pt-a','X01');await A.salvar();   /* desvincula e coloca, sem ver o de Bia */
+  assert.ok((eqDe(P,'2')||[]).includes('X01')||notas(A).some(n=>n.k==='vinculo'&&n.id==='X01'),'desvincular e colocar: some calado')}
+});
