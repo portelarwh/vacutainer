@@ -29,7 +29,8 @@ O saldo do barril restaurado é o do backup mais o que o histórico diz que foi 
 - **Barril que voltou ao estoque pelo SAP depois do backup:** vale a quantidade que voltou, se ele está na lista.
 - **Barril bloqueado depois do backup:** continua bloqueado; ver GEL-RESTAURA.
 - **Outra estação:** lançamento feito com a lista aberta recusa a restauração e refaz a lista. O gravado no instante da escrita soma. Barril que ela finalizou antes de a restauração entrar continua finalizado.
-- **Base:** nenhum campo novo; exports, FIFO e consumo usam as mesmas contas.
+- **Consumo dos relatórios do SAP:** a saída já contada num relatório posterior ao backup não conta de novo. O barril restaurado guarda, no campo opcional `qtyCont`, a quantidade que aquele relatório deixou; o próximo relatório conta a partir dela e o campo some. O saldo não usa esse campo.
+- **Base:** fora o `qtyCont`, nenhum campo novo. Base sem ele é lida como antes.
 - **Teste:** `gel-restaura-saldo` (casos pela janela e 60 sequências sorteadas).
 
 ## Correções de gravação e redesenho da Linha 360° · plataforma 3.2.234, Linha 360° 3.22.1 (25/12/2026; em revisão)

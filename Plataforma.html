@@ -34350,13 +34350,13 @@ function computeImport(st,rows,at,fileName){
   for(const r of rows){
     const p=prev.get(r.lp);
     if(p){
-      const d=r.qtyKg-p.qtyKg;
+      const d=r.qtyKg-qCont(p);
       const diffs=baseline?[]:sapDiff(p,r);
       if(diffs.length){chgLps++;diffs.forEach(d=>chgBy[d.label]=(chgBy[d.label]||0)+1);const crit=diffs.some(d=>d.crit);if(crit)critChg++;
         ch.events.push({id:uid(),type:'sap',at,lp:r.lp,batch:r.batch,material:r.material,changes:diffs,crit,text:diffs.map(d=>`${d.label} ${fmtField(d.k,d.from)} → ${fmtField(d.k,d.to)}`).join(' · ')})}
       // retirada parcial: desconta só o que o SAP já baixou desde o relatório anterior; o resto continua pendente
       const pOut=+p.partialOut||0,sapDrop=Math.max(0,(+p.qtyKg||0)-(+r.qtyKg||0)),pend=pOut>0?Math.max(0,pOut-sapDrop):0;
-      const doc={...p,...r,state:'ativo',lastSeen:at,partialOut:Math.round(pend*1000)/1000};
+      const doc={...p,...r,state:'ativo',lastSeen:at,partialOut:Math.round(pend*1000)/1000};delete doc.qtyCont;
       if(pOut>0&amp;&amp;!baseline){if(r.qtyKg>p.qtyKg+0.0005)ch.events.push({id:uid(),type:'sap',at,lp:r.lp,batch:r.batch,material:r.material,changes:[{k:'qtyKg',label:'Quantidade',from:p.qtyKg,to:r.qtyKg}],crit:false,text:`Saldo do SAP subiu (${kg1(p.qtyKg)} → ${kg1(r.qtyKg)} kg) com retirada parcial de ${kg1(pOut)} kg ainda não refletida: confira com o Almox`});
         else if(pend>0.0005)ch.events.push({id:uid(),type:'producao',at,lp:r.lp,batch:r.batch,material:r.material,text:`Retirada parcial ainda não refletida no SAP: ${kg1(pend)} kg continuam descontados do saldo (${sapDrop>0.0005?`o SAP baixou ${kg1(sapDrop)} de ${kg1(pOut)} kg`:'o SAP ainda não baixou'})`})}
       audAtImport(p,r,doc,at,ch);
@@ -34387,10 +34387,10 @@ function computeImport(st,rows,at,fileName){
   for(const p of prev.values()){
     if(newMap.has(p.lp))continue;
     const conf=pendTotal(p);
-    const doc={...p,state:'finalizado',closedAt:at,closeReason:conf?'Baixa confirmada pelo novo relatório':'Não localizado na última atualização',confirmed:conf,lastQtyKg:p.qtyKg,lastLocation:p.location};
+    const doc={...p,state:'finalizado',closedAt:at,closeReason:conf?'Baixa confirmada pelo novo relatório':'Não localizado na última atualização',confirmed:conf,lastQtyKg:p.qtyKg,lastLocation:p.location};delete doc.qtyCont;
     ch.lps.del.push(p.lp);ch.closed.set.push(doc);
     ch.events.push({id:uid(),type:'sap',at,lp:p.lp,batch:p.batch,material:p.material,changes:[],saiu:true,text:`Saiu do relatório (${conf?'baixa confirmada':'sem baixa registrada'}); último registro: ${kg1(p.qtyKg)} kg em ${p.zone} / ${p.location}`});
-    consumed+=p.qtyKg;addTo(consumedBy,p.material,p.qtyKg);gone.push(p.lp);
+    consumed+=qCont(p);addTo(consumedBy,p.material,qCont(p));gone.push(p.lp);
   }
   // desvio FIFO detectado: saiu um LP enquanto outro de lote mais prioritário ficou intacto
   let devs=0;
@@ -34398,7 +34398,7 @@ function computeImport(st,rows,at,fileName){
   const byMat={};for(const l of elig)(byMat[l.material]=byMat[l.material]||[]).push(l);
   for(const list of Object.values(byMat)){
     list.forEach((L,i)=>{
-      const nr=newMap.get(L.lp);const out=!nr?L.qtyKg:(nr.qtyKg<L.qtyKg-0.0005?L.qtyKg-nr.qtyKg:0);
+      const nr=newMap.get(L.lp);const q=qCont(L),out=!nr?q:(nr.qtyKg<q-0.0005?q-nr.qtyKg:0);
       if(!out)return;
       if(L.pendingBaixa&amp;&amp;L.pendingBaixa.dev)return; // já justificado na baixa manual
       const H=list.slice(0,i).find(h=>h.batch!==L.batch&amp;&amp;newMap.has(h.lp)&amp;&amp;newMap.get(h.lp).qtyKg>=h.qtyKg-0.0005);
@@ -35206,6 +35206,10 @@ const rsFim=(g,sai)=>{const f=!S.lps.has(g.lp)&amp;&amp;S.closed.get(g.lp);if(!f
 function rsPreso(d,c){if(!c)return d;const o={};
   if(blMan(c)){o.manualBlock=!!(c.manualBlock||d.manualBlock);o.blockObs=!!(c.blockObs||d.blockObs);if(c.manualBlock)o.blockReasonType=c.blockReasonType||null;o.lastObs=c.lastObs||null;o.obsCount=c.obsCount||0;if(c.libOk)o.libOk=c.libOk}
   if(!isAvail(c)&amp;&amp;isAvail(d)){o.status=c.status;o.holdSince=c.holdSince||null}if(String(c.restricted||'').toUpperCase()==='Y'&amp;&amp;String(d.restricted||'').toUpperCase()!=='Y')o.restricted=c.restricted;return{...d,...o}}
+/* saída do SAP já contada: relatório posterior ao backup continua na lista de importações com o consumo dele. qtyCont (opcional) guarda a quantidade que ele deixou no
+   barril (0 = saiu); o próximo relatório conta a saída a partir dela, não da quantidade do backup, e o campo some. O saldo não usa este campo */
+const qCont=l=>l.qtyCont==null?+l.qtyKg||0:+l.qtyCont||0;
+function rsCont(d,at,fim){const q=at?qCont(at):fim?0:null;if(q==null)return d;const{qtyCont,...o}=d;return q===(+d.qtyKg||0)?o:{...o,qtyCont:q}}
 function restLanc(d){const B=new Map((d.events||[]).map(e=>[e.id,e])),X=new Map(d.lps.map(l=>[l.lp,l])),F=new Set((d.closed||[]).map(l=>l.lp)),G=new Map(),por=new Map(),porB=new Map();
   const junta=(m,e)=>{if(e.lp){if(!m.has(e.lp))m.set(e.lp,[]);m.get(e.lp).push(e)}};
   for(const e of S.events){if(!e.lp)continue;const b=B.get(e.id);let k='';
@@ -35223,8 +35227,8 @@ const rsSai=(L,g)=>new Set(g.its.filter(i=>rsEsc(L,g,i)==='c').map(i=>i.id));
 /* o que entra na base: barris, registros cancelados (a linha fica, marcada como excluída, com a pessoa e o motivo, e a "Baixa desfeita" no histórico, como em Desfazer baixa) */
 function restPlano(d,L){const G=new Map(L.map(g=>[g.lp,g])),p={lps:[],closed:[],del:[],events:[],mant:[]},feito=new Set(),q=L.quem||pesDe('n',lastResp()),at=nowDT(),EV=new Map(S.events.map(e=>[e.id,e]));
   /* última retirada com data ou movimento corrigidos depois do backup: o barril mostra a correção */
-  const noBk=new Set((d.events||[]).map(e=>e.id)),
-    agora=(x,o)=>{const c=jBar(x.lp),r=rsPreso(o,c);if(c&amp;&amp;blMan(c))presos.add(x.lp);return r},presos=new Set();
+  const temImp=new Set((d.imports||[]).map(i=>i.id)),conta=S.imports.some(i=>!i.baseline&amp;&amp;!temImp.has(i.id)),noBk=new Set((d.events||[]).map(e=>e.id)),
+    agora=(x,o)=>{const c=jBar(x.lp),r=rsPreso(o,c);if(c&amp;&amp;blMan(c))presos.add(x.lp);return conta?rsCont(r,S.lps.get(x.lp),S.closed.has(x.lp)):r},presos=new Set();
   const rot=x=>{const b=x.pendingBaixa,e=b&amp;&amp;EV.get(b.eventId);return e&amp;&amp;!e.deleted&amp;&amp;(e.at!==b.at||e.mov!==b.mov)?{...x,pendingBaixa:{...b,at:e.at,mov:e.mov}}:x};
   for(const x of d.lps){const g=G.get(x.lp),sai=g&amp;&amp;rsSai(L,g);if(g&amp;&amp;rsFim(g,sai))continue;feito.add(x.lp);p.lps.push(agora(x,g?rsBarril(x,g,sai).d:rot(x)));if(S.closed.has(x.lp))p.del.push(x.lp)}   /* volta ao estoque: sai dos finalizados (antes ficava nos dois) */
   for(const x of d.closed||[])if(!feito.has(x.lp)&amp;&amp;!S.lps.has(x.lp)&amp;&amp;!G.has(x.lp))p.closed.push(x);   /* no estoque hoje: continua como está */
@@ -76391,8 +76395,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.0.12",
-      "sha256": "a80980d6fcdae903fc281c199572fd332c5212390d96d74111f574757d52084a",
-      "bytes": 1930575
+      "sha256": "cc78434ece1485d2a88e29c7189f294772129aeb4a8047e7f4d1dca7c667160a",
+      "bytes": 1931288
     },
     {
       "id": "paradas",
@@ -76440,7 +76444,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3e8e5d5bf7e4bfeaf5f9bfb4545de62d08a03e5d293b06bf265a085adda033ab",
+  "enginesSha256": "59aa53fae0a69c371e61739f05ef47b1768fd6983391c7cdc94454ba7fc4f786",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
