@@ -27,7 +27,7 @@ export function passos(){
  // um passo por módulo: juntos chegavam ao limite de 10 min. A lista vem da própria suíte, para módulo novo entrar sozinho
  for(const file of ['fila-recolhe-aberta','fila-recolhe-sorteio'])for(const [m] of MODULOS_FILA)P.push({nome:file+' '+m,exec:()=>run('testes/plataforma/'+file+'.cjs',[m])});
  /* TROCA-BASE-ID: as dez bases em duas metades, pelo mesmo motivo */
- for(const [nome,m] of [['base-id','cad,portal,oee,ordens,perdas'],['base-id-2','gel,paradas,equip,inic,linha']])P.push({nome,exec:()=>run('testes/plataforma/base-id.cjs',[m])});
+ for(const m of ['cad,portal,oee,ordens,perdas','gel,paradas,equip,inic,linha'])P.push({nome:'base-id '+m,exec:()=>run('testes/plataforma/base-id.cjs',[m])});
  return P;
 }
 // roda todos e devolve as falhas; diz quanto cada passo levou, para ver se algum chega perto do limite
