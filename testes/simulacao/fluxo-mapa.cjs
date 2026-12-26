@@ -133,7 +133,8 @@ const parado = f => f.waitForFunction(() => new Promise(r => {
 // Ao receber o foco, a página relê a base e redesenha (kit, vacAoVoltar), o que fecha menu e tabela abertos. Para o resultado não
 // depender dessa corrida, a harness põe o foco no módulo (clique neutro no título, sem contar toque) e espera. O efeito é medido à parte.
 const focar = async f => { await f.locator('#main h2').first().click(); await parado(f); };
-const entrar = (pg, p) => pg.evaluate(([id, nome]) => { const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
+/* o quadro continua: a casca não o refaz por troca de pessoa (o quadro novo é provado em troca-pessoa) */
+const entrar = (pg, p) => pg.evaluate(([id, nome]) => { for (const q of document.querySelectorAll('iframe')) q._vacDono = id; const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
 }, [p.id, p.nome]);
 const quieto = f => f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 8000 }).catch(() => {});   // fila parada (sem permissão) estoura o prazo
 // Cada tarefa é uma estação nova na pasta compartilhada: conecta, a pessoa entra e abre a Linha 360° (não conta toque).
