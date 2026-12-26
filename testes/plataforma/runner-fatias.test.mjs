@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dividir, lerTempos } from '../../scripts/tempos-testes.mjs';
 import { createRequire } from 'node:module';
 const listar = (...a) => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--listar', ...a], { encoding: 'utf8' }).split('\n').filter(Boolean);
-const M = +/--fatia \$\{\{ matrix\.fatia \}\}\/(\d+)/.exec(readFileSync('.github/workflows/testes.yml', 'utf8'))[1], POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
+const M = +/--fatia \$\{\{ matrix\.fatia \}\}\/(\d+)/.exec(readFileSync('.github/workflows/testes.yml', 'utf8'))[1], POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id', 'base-id-copia'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
 
 test('a união das fatias é a lista completa, sem repetição', () => {
   const todos = listar();
@@ -48,6 +48,7 @@ test('suíte dividida por módulo: um passo para cada módulo da própria suíte
   const L = listar(), mods = createRequire(import.meta.url)('./fila-abas-aux.cjs').MOD.map(m => m[0]);
   for (const f of POR_MODULO) assert.deepEqual(L.filter(n => semModulo(n) === f), mods.map(m => f + ' ' + m));
   assert.deepEqual(L.filter(n => semModulo(n) === 'base-id').flatMap(n => n.split(' ')[1].split(',')).sort(), ['cad', 'equip', 'gel', 'inic', 'linha', 'oee', 'ordens', 'paradas', 'perdas', 'portal'], 'base-id: as dez bases, uma vez cada');
+  assert.deepEqual(L.filter(n => semModulo(n) === 'base-id-copia').flatMap(n => n.split(' ')[1].split(',')).sort(), ['1', '2', '3', '4', '5', '6'], 'base-id-copia: os seis casos, uma vez cada');
 });
 
 test('as fatias do CI são equilibradas e o workflow usa todas', () => {
