@@ -82,7 +82,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 
 ## 3. Decisões suas
 
-As quatro primeiras travam o plano. As outras esperam a página.
+DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras esperam a página.
 
 | ID | Estado | O que é e recomendação do time |
 |---|---|---|
@@ -101,7 +101,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 
 | ID | Estado | O que fazer |
 |---|---|---|
-| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
+| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7), gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
 | T4-CELULAR | Pendente de teste | **O que é:** Linha 3.0.0 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
@@ -143,6 +143,9 @@ Aceitos. Só voltam se atrapalharem o uso.
 - **Duas estações na mesma fração de segundo:** uma gravação pode cobrir a outra, em qualquer módulo. Quem perdeu recupera ou é avisado ao reabrir a página, em até 24 h; se nunca reabrir, a alteração se perde.
 - **PROD-CONF-LISTA:** na Produção, gravação coberta depois de fechar a página só avisa ao reabrir, não regrava.
 - **Waste:** fechar ou reabrir mês, importar, excluir ordem e restaurar, se cobertos por outra estação, só avisam. Lançamento simples volta sozinho.
+- **WASTE-ENTENDI-OUTRO:** no aviso de mês fechado ou reaberto coberto por outra estação, o Entendi de outra pessoa também apaga o aviso de quem fechou o mês.
+- **AVISO-12H-ROTA:** no aviso de atendimento aberto há mais de 12 h, quem tem Indicadores e não tem Manutenção vê só o aviso geral, sem som. Tratar se acontecer no piloto.
+- **ANX-06:** PDF antigo fica no Drive.
 - **Duas importações da mesma MB51 ou COOIS quase juntas (ORD-MESMA-COMP):** fica a última, com cópia e aviso. Uma pessoa só importa. MB51 e COOIS do mesmo mês também entram neste caso.
 - **Navegador ou celular sem espaço:** o que está na tela pode se perder ao fechar. Há aviso.
 - **Mesma página em várias abas:** use uma. Duas abas mudando o mesmo dado no mesmo instante: vale uma.
