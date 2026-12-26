@@ -32,6 +32,19 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
+## N-COR · O mesmo OEE com a mesma cor em toda tela (26/12/2026; em revisão)
+
+A Produção e o Início pintavam o OEE pela faixa da Administração (verde, amarelo, vermelho). Situação da linha, relatório, TV, Reunião diária, newsletter, ficha do dia e Gestão de Gel usavam regras próprias: 72% com meta 77,5% saía amarelo num lugar e vermelho no outro. Agora todos usam `vacSemaforo` (comum/bases), que lê Administração › Parâmetros › Semáforo.
+
+- **Regra.** Valor ÷ meta: verde a partir do "verde" (padrão 100%), amarelo a partir do "amarelo" (padrão 90%), vermelho abaixo. Com "Usar amarelo" desligado, só verde e vermelho. Sem valor ou sem meta, sem cor. A borda exata conta como atingida (72% com meta 80% é 90%: amarelo). Faixa gravada em parte usa o padrão no campo que falta, também na Produção (`ProdCad`).
+- **Onde.** Administração: Situação da linha, OEE do mês, relatório, TV, Reunião diária e newsletter (`corMeta`), com PDF e Outlook. Todos os módulos: ficha do dia. Gestão de Gel: cartões OEE da semana e de hoje, relatório e gráfico de colunas, com a legenda "Na faixa de atenção". Resumo publicado da Produção: "OEE do mês" e "Produção × meta" em `exports.kpis` podem trazer `warn` (texto num campo que já existia; `exportsVersion` continua 1).
+- **Produção boa** usa a mesma faixa contra a meta operacional. Como essa meta é arredondada, a cor dela pode diferir da do OEE.
+- **A cor não é o único sinal.** A frase diz "dentro", "na meta" ou "abaixo da meta" pelo valor, não pela faixa: com verde a partir de 95%, 74% com meta 77,5% é verde e continua "abaixo da meta". O valor e a meta aparecem juntos; os dois cartões de OEE do Gel mostram a meta usada.
+- **Gel baixado × teórico.** Com teórico e nenhuma baixa, o cartão mostra -100,0% sem cor, com "sem baixa registrada" (antes, verde). Qualquer baixa, mesmo pequena, segue a regra anterior.
+- **Não mudou.** Números, metas (no Gel, os cartões e o gráfico comparam com a média de 30 dias), SQDCP (só verde e vermelho), ritmo em "Agora na linha" e app do celular.
+- **Limites.** A Reunião diária por turno não mostra meta e fica sem cor. A Reunião e a ficha do dia leem o OEE publicado com 4 casas; a Situação divide produção por capacidade: a menos de 0,005 p.p. de uma borda, as cores podem diferir.
+- **Teste.** `cor-oee` (modo normal, resultados escritos à mão): o mesmo dia lançado na Produção, lido em cada tela, no PDF e no Outlook, com contraste nos temas claro e escuro.
+
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
 - **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali. Vale também com o módulo escondido: a pergunta agendada para quando ele abrir não é cancelada.
@@ -1981,7 +1994,7 @@ Indicador com meta segue o semáforo configurado (Produção: `settings.semaphor
 - Produção: barras do `Charts.combo` com meta (`metaSem`, também "menor é melhor"), legenda e dica com "atenção"; número dos cartões em amarelo na atenção (`belowCls`); OEE do período (`vgl-oee`); legenda do e-mail.
 - Visão da linha: cartões OEE publicado e Produção boa (`semTone`) e gráfico por turno (`BarChart`, prop `semaforo`).
 - Waste: estado do MUV e gráfico de tendência com `vacSemaforo(..., {inverso:true})`.
-- Só cor: números, metas, fórmulas, filtros e períodos iguais. Fora, por decisão: SQDCP (verde/vermelho por contrato 6), Gel (regra própria dosagem × BOM) e medidores D/P/Q. Teste: `testes/plataforma/semaforo.cjs`.
+- Só cor: números, metas, fórmulas, filtros e períodos iguais. Fora, por decisão: SQDCP (verde/vermelho por contrato 6), Gel (regra própria dosagem × BOM) e medidores D/P/Q. Desde N-COR, o OEE do Gel, da Administração e da ficha do dia também segue a faixa. Teste: `testes/plataforma/semaforo.cjs`.
 - Hora a hora: o bloco Produção total do turno passa a quebrar linha (`.tt-box{white-space:normal}`); antes, a tabela sem quebra deixava o campo sobre o título em 1440 px.
 
 ## Ajustes de lançamento · Produção 2.6.1, plataforma 1.8.1 (17/11/2026)
