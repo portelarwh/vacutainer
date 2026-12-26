@@ -1,6 +1,6 @@
 # Fluxo de entrega com agentes
 
-Estado: proposta · atualizado 2026-12-26
+Estado: vigente · atualizado 2026-12-26
 
 Quem faz o quê, com qual modelo, em que ordem e com qual prova, do pedido ao merge. Regras do produto: [AGENTS](../AGENTS.md) e [CLAUDE](../CLAUDE.md). Estado das entregas: [PENDENCIAS](../PENDENCIAS.md). Simulação com pessoas fictícias: [ROTEIRO-AGENTES](auditoria/ROTEIRO-AGENTES.md).
 
