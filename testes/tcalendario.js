@@ -8,6 +8,8 @@ const V = Object.fromEntries(require('../scripts/html.cjs').manifest().files.map
 const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m); if (!c) errs.push(m); };
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1440, height: 1000 } }), pe = [];
+  // as datas abaixo são fixas (25 a 27/12/2026): o relógio fica antes delas, senão o exemplo já traz lançamento no dia 25
+  await c.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
   // ---------- Portal
   const p = await c.newPage(); p.on('pageerror', e => pe.push('Portal: ' + e.message)); p.on('dialog', d => d.accept());
   await p.goto('file://' + RAIZ + '__modulos__/Portal.html#geral'); await p.waitForTimeout(700);
