@@ -3450,10 +3450,13 @@ const vacLogin = (() => {
     try { if (typeof renderSysNav === 'function') renderSysNav(); if (typeof vacUserRender === 'function') vacUserRender(); } catch (x) { }
     try { if (ehPortal()) { if (typeof renderTop === 'function') renderTop(); if (typeof App !== 'undefined' &amp;&amp; App.render) App.renderGuardando ? App.renderGuardando() : App.render(); } } catch (x) { }
   }
+  const SEM_ESPACO = 'O navegador está sem espaço para guardar a sua entrada. Avise o administrador e não limpe os dados do site: as alterações pendentes deste computador ficam neles.';
   function abrirSessao(u) {
-    const ult = lg('vac.login.ultimo.' + u.codigo);
+    const ult = lg('vac.login.ultimo.' + u.codigo), chaves = ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil'], anterior = chaves.map(k => lg(k));
     ls('vac.user', u.nome); ls('vac.userId', String(u.codigo)); ls('vac.perfil', u.perfil || '');
     ls('vac.sessao', JSON.stringify({ id: String(u.codigo), nome: u.nome, em: iso(), ate: fimSessao(), pagina: typeof PAGE !== 'undefined' ? PAGE.id : '' }));
+    /* ABERTURA-TEMA r2: o navegador recusou guardar (memória cheia): volta ao que estava e diz o motivo, em vez de fechar a janela sem ter entrado */
+    if (String((sessao() || {}).id || '') !== String(u.codigo)) { chaves.forEach((k, i) => ls(k, anterior[i])); throw new Error(SEM_ESPACO); }
     ls('vac.login.ultimo.' + u.codigo, iso()); const E = lj('vac.login.erros', {}); delete E[u.codigo]; ls('vac.login.erros', JSON.stringify(E));
     avisar(u.nome); return ult;
   }
@@ -3612,7 +3615,8 @@ const vacLogin = (() => {
       const certo = await confere(u, p); indo = false; ok.disabled = false;
       if (!certo) { const x = errou(u.codigo); limpaPin('vlP1'); if (!trava()) msg('Senha errada. ' + (MAX_ERR - x.n) + ' tentativa(s) antes de bloquear por 5 minutos neste computador.', 'e'); return; }
       if (u.senha.provisoria) return criarSenha(u, true);
-      const ult = abrirSessao(u); entrou(u, '', ult);
+      let ult; try { ult = abrirSessao(u); } catch (x) { limpaPin('vlP1'); return msg(x.message, 'e'); }
+      entrou(u, '', ult);
     };
     ligaPin('vlP1', ir)[0].focus(); ok.onclick = ir; trava();
     el.querySelector('#vlVolta').onclick = () => passoId();
@@ -7556,6 +7560,7 @@ const NOVIDADES=[
  {v:'4.0.2',d:'2026-12-26',itens:[
   ['correção','A plataforma abre e troca de tema mesmo com a memória do navegador cheia; a escolha vale só nesta tela até o navegador voltar a guardar.'],
   ['correção','Waste, Administração e Gel: com a memória cheia, a aba termina de desenhar, os módulos são salvos com confirmação e o dia do Gel é salvo.'],
+  ['correção','Entrar com ID e senha com a memória do navegador cheia: a janela diz por que não entrou, em vez de fechar sem aviso.'],
   ['melhoria','Navegador que bloqueia os dados do site: a plataforma abre e explica como liberar, em vez da tela em branco.']]},
  {v:'4.0.1',d:'2026-12-26',itens:[
   ['correção','Waste: com dois computadores gravando sem parar, a edição de um comentário ou ação não é mais recusada com o aviso errado de que o item saiu da base.']]},
@@ -77871,70 +77876,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.4",
-      "sha256": "fbe5a8f06a1da71b9bd68c5426ef2f391ad95b703ba47f83ff707266320ca3d1",
-      "bytes": 3071972
+      "sha256": "9b23e994c6c7f5a1903b954a6a9b989896e2911ef35efccf488516d2afbda1c4",
+      "bytes": 3072635
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.27",
-      "sha256": "24e8577bb61f086208210f2d8b89dfb27c2c68cef35c9ab70afc50c814af4906",
-      "bytes": 1368416
+      "sha256": "c2e58543510a9b3ad17138d33dc04ef39812403b73ac13a2ca2d020eadcee607",
+      "bytes": 1369079
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.3",
-      "sha256": "827710e924a71721ae9ff3651fed41f049fb6c4972aa09e66fa5644dfd876bec",
-      "bytes": 1959932
+      "sha256": "d45437929c5dca35b47a44de4439672576f291aef8f4eaffadfdd64647918ff7",
+      "bytes": 1960595
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.2",
-      "sha256": "3427971cd2e1e7a748b58c66d95535a2b0e66b02979be28c8a2f11b1b67ff28d",
-      "bytes": 1165906
+      "sha256": "98aa18a821b6ba003daa0ba0d4b86d93af88cc0f099d3b9b29573f3af08e9422",
+      "bytes": 1166569
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.3",
-      "sha256": "a0fefaf4804cdb296eca68c500344f9912ee78a2b0b6166cf5118a9f24786ed7",
-      "bytes": 1084247
+      "sha256": "788f8027c70b995dfad5ab91c4f452d596d83adc31fadb3073a470d6525a43c7",
+      "bytes": 1084910
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.13",
-      "sha256": "1f807f64df32d4f98f747e6c713a8747b850ebd0feec1f5191724a55ec62075e",
-      "bytes": 1028348
+      "sha256": "09ed0e04e03486fe3380bbf85004afc1fe1fcf3495cc65e2ca0a7d038a806f06",
+      "bytes": 1029011
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.5",
-      "sha256": "264662ac3e03b09dddd3267fa1155d3792abcd3dde903331bb8fcb33bb559925",
-      "bytes": 1906635
+      "sha256": "5ec1f44b9d31fe25d46271727a3df662b37f0978ca48e24e0cdaf8b60a7c94f5",
+      "bytes": 1907298
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a585e3a20cbcc3b8d87e8acb8b269b2d3b574ed649fff9489ce503fb0e01c062",
-      "bytes": 862747
+      "sha256": "67ba3a29c38ae765a5efbb2f5a8ad9524b406b928f6d425688c2bffeb31f0c6e",
+      "bytes": 863410
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.8",
-      "sha256": "7387a14ea0fa40e42af7163276887f48de5ec94ccc5b1dd54369cdaa7132fb95",
-      "bytes": 2007909
+      "sha256": "9351739ea558fa6618f17e43ec4acbc30150c0fb6c0a6abd1bb92e754dde4641",
+      "bytes": 2008711
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "72eff410281f57f0307ab54ede79fb3628dc3f358810ed881c0dec1564b32120",
+  "enginesSha256": "01f859f824ad64769f41d756883b8421342d0f0f9b62d72871894ed85ba84720",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
