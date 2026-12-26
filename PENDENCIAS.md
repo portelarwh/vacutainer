@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-26
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.1 e Linha 3.0.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. Do lado dele, primeiro: trocar o token do Drive (BK-QR) e o teste rápido no computador da empresa (T2-REDE).
+**Situação:** plataforma 4.0.3 e Linha 3.0.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. Do lado dele, primeiro: trocar o token do Drive (BK-QR) e o teste rápido no computador da empresa (T2-REDE).
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -27,7 +27,6 @@ Na ordem. Vale a pena: **sim** em todos.
 
 | ID | Estado | O que é, ganho e o que falta | Tam. |
 |---|---|---|---|
-| ABERTURA-TEMA | A fazer, defeito | **O que é:** guardar uma preferência de tela pode derrubar a plataforma. O pior caso é o tema claro ou escuro. Com a memória do navegador cheia, ela abre em branco no primeiro uso daquele navegador e também fica em branco ao trocar de tema em uso; com a leitura bloqueada, não abre. Apontado por revisão externa (Codex, 26/12/2026) e reproduzido. **Correção:** proteger a leitura e a gravação e manter o tema só na tela; provada numa cópia nos três casos. **Mesmo tipo de erro, achado na varredura:** no Waste, trocar de aba com a memória cheia não redesenha a tela toda; a Administração acusa o mesmo erro ao guardar a aba (efeito não medido); no Gel, guardar o responsável pode impedir salvar o dia (lido no código, não reproduzido). Corrigir todos juntos, com um teste que abre todos os módulos com o armazenamento recusado. | M |
 | TROCA-BASE-ID | A fazer, muda a base | **O que é:** identidade fixa em cada base. Hoje uma alteração pendente pode entrar na pasta errada, se as bases forem cópias. Junto: aviso na casca de alteração parada na fila de quem saiu. **Ganho:** depois do primeiro dado real exigiria migração. Aprovado em 26/12/2026. | M |
 | N-OEE | A fazer, muda número | **O que é:** um OEE só. Dia criado e sem lançamento conta zero na Produção e não conta na Visão da linha, na Reunião e no celular: dois dias a 80% e um vazio dão 53% e 80%. O Excel grava o dia vazio como zero. Inclui o selo "parcial" quando só parte dos turnos tem scrap. **Ganho:** duas telas, um número. Critério aprovado em 26/12/2026. | M |
 | N-CONF | A fazer, muda critério | **O que é:** a confiabilidade do OEE diz "Alta" num dia em que o Lançamento diz "Crítico" (10% da perda explicada, mínimo 80%). Passar a considerar a perda explicada. **Ganho:** ninguém confia num número que a própria página reprova. Critério aprovado em 26/12/2026. | P |
@@ -44,11 +43,11 @@ Seção E do [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Correm ao lado da lista 1 e
 
 | Nº | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|---|
-| 1 | CI-TEMPO | Pronto, no [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`): de até 57 para cerca de 31 min de testes por parte. **Falta:** entrar na main e medir. | P |
+| 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. | P |
 | 2 | CI-NOVOS-ANTES | A fazer | Teste novo ou alterado roda primeiro no CI: a falha aparece em minutos. | P |
-| 3 | CI-ESTAVEL | Em investigação | Estabilizar os testes sensíveis à carga. Caso aberto: `leitura-cria-motivo`, no Paradas, falhou em 26/12/2026 num PR sem mudança de produto. **Falta:** a causa. | M |
+| 3 | CI-ESTAVEL | Dois casos resolvidos | Estabilizar os testes sensíveis à carga. `leitura-cria-motivo` era defeito do produto (LEITURA-CRIA-RECUSADA, 4.0.3). `tlogin` cruzava a virada do turno; agora usa hora fixa. **Falta:** procurar outros testes que dependem da hora real. Limite conhecido: duas pastas vazias escolhidas em cerca de um segundo, com a primeira lenta, podem ficar com a primeira; a pergunta mostra o nome da pasta. | M |
 | 4 | CI-NAO-VERIFICADO | A fazer | "Não verificado" reprova no CI; local, continua aviso. | P |
-| 5 | CI-DIVISOR | Pronto, no PR 449 | O teste das fatias lê o total do próprio workflow. | P |
+| 5 | CI-DIVISOR | Feito, PR 449 | O teste das fatias lê o total do próprio workflow. | P |
 | 6 | LINHA-CI-VERDE | A fazer | O Linha só é publicado com o CI verde do mesmo commit. Hoje sai com build e testes unitários. | P |
 | 7 | MAIN-PROTEGIDA | A fazer, configuração | Proteger a `main`: PR, verificações obrigatórias e sem envio forçado. `app-celular` fica fora. **Falta:** conferir se a conta daqui pode; se não, é passo do responsável. Depois do CI-TEMPO, porque os nomes das verificações mudam. | P |
 | + | CI-SO-DOCS | Proposta do responsável, 26/12/2026 | PR que só muda documentação roda auditoria de docs, build e unitários, não a matriz inteira. Cuidado: com MAIN-PROTEGIDA, a verificação obrigatória precisa responder também nesse caso. | P |
@@ -83,7 +82,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 
 ## 3. Decisões suas
 
-As quatro primeiras travam o plano. As outras esperam a página.
+DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras esperam a página.
 
 | ID | Estado | O que é e recomendação do time |
 |---|---|---|
@@ -102,7 +101,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 
 | ID | Estado | O que fazer |
 |---|---|---|
-| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
+| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7), gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
 | T4-CELULAR | Pendente de teste | **O que é:** Linha 3.0.0 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
@@ -144,6 +143,9 @@ Aceitos. Só voltam se atrapalharem o uso.
 - **Duas estações na mesma fração de segundo:** uma gravação pode cobrir a outra, em qualquer módulo. Quem perdeu recupera ou é avisado ao reabrir a página, em até 24 h; se nunca reabrir, a alteração se perde.
 - **PROD-CONF-LISTA:** na Produção, gravação coberta depois de fechar a página só avisa ao reabrir, não regrava.
 - **Waste:** fechar ou reabrir mês, importar, excluir ordem e restaurar, se cobertos por outra estação, só avisam. Lançamento simples volta sozinho.
+- **WASTE-ENTENDI-OUTRO:** no aviso de mês fechado ou reaberto coberto por outra estação, o Entendi de outra pessoa também apaga o aviso de quem fechou o mês.
+- **AVISO-12H-ROTA:** no aviso de atendimento aberto há mais de 12 h, quem tem Indicadores e não tem Manutenção vê só o aviso geral, sem som. Tratar se acontecer no piloto.
+- **ANX-06:** PDF antigo fica no Drive.
 - **Duas importações da mesma MB51 ou COOIS quase juntas (ORD-MESMA-COMP):** fica a última, com cópia e aviso. Uma pessoa só importa. MB51 e COOIS do mesmo mês também entram neste caso.
 - **Navegador ou celular sem espaço:** o que está na tela pode se perder ao fechar. Há aviso.
 - **Mesma página em várias abas:** use uma. Duas abas mudando o mesmo dado no mesmo instante: vale uma.
