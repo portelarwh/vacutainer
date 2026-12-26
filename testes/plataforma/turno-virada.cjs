@@ -52,7 +52,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
             return { conciliacao: +(b.agg.scrap - (proprio || 0) - b.vem.agg.scrap).toFixed(6), scrap: tabelas.Scrap[1][3], resumo: tabelas.Resumo[1][16], herdado: b.vem.agg.scrap };
           }); } finally { d1.scrapMode = 'shift'; delete d1.scrapDay; d1._rev++; }
         })(),
-        antigo: (() => { d.settings.foraTurnoRelogioDesde = '2027-01-01'; d0._rev++; d1._rev++; try { const a = Engine.computeDay(d, d0), b = Engine.computeDay(d, d1); return { v: !!a.virada, m: !!b.vem }; } finally { delete d.settings.foraTurnoRelogioDesde; d0._rev++; d1._rev++; } })() };
+        antigo: (() => { d.settings.foraTurnoRelogioDesde = '2099-01-01'; d0._rev++; d1._rev++; try { const a = Engine.computeDay(d, d0), b = Engine.computeDay(d, d1); return { v: !!a.virada, m: !!b.vem }; } finally { delete d.settings.foraTurnoRelogioDesde; d0._rev++; d1._rev++; } })() };
     });
     assert.ok(!r.semPar, 'a demonstração tem dois dias seguidos com um turno que passa da meia-noite');
     assert.ok(r.depois > 0 && Math.abs(r.vira - r.depois) < 1, `parte depois de 00:00: ${r.vira} = ${r.depois}`);

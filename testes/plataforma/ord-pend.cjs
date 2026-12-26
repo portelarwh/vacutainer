@@ -369,7 +369,7 @@ const avisoOutra = /alterado por outra pessoa/;
       let j = await __X.abre(); if (!j) return { j1: false }; await __X.fecha(j);
       await __X.poe('pasta', '2026-11-15T13:20:00.000Z', 'zzR2'); j = await __X.abre(); if (!j) return { j1: true, j2: false }; await __X.fecha(j);
       const ch = await __X.chaves(), vistas = [];
-      for (let i = 0; i < 3; i++) { j = await __X.abre(); if (!j) break; vistas.push(j.querySelector('.modal p, p').textContent.slice(0, 120)); j.querySelector('#pDisc').click(); await __X.dorme(300); const ok = document.querySelector('#cOk'); if (ok) ok.click(); await __X.dorme(700); }
+      for (let i = 0; i < 3; i++) { j = await __X.abre(); if (!j) break; vistas.push([...j.querySelectorAll('p')].slice(0, 2).map(p => p.textContent).join(' ').slice(0, 220)); /* a 1ª linha é o autor; a 2ª diz quando foi */ j.querySelector('#pDisc').click(); await __X.dorme(300); const ok = document.querySelector('#cOk'); if (ok) ok.click(); await __X.dorme(700); }
       return { j1: true, j2: true, ch, vistas, ch2: await __X.chaves() };
     });
     caso(r15e.j2 && r15e.ch.length === 2 && r15e.vistas.length === 2 && r15e.vistas[0] !== r15e.vistas[1] && !r15e.ch2.length,
