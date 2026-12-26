@@ -1,0 +1,24 @@
+// Tempo de cada passo de test:plataforma, medido no CI. A divisão em fatias usa estes tempos (scripts/testar-plataforma.mjs --fatia).
+// Atualizar: node scripts/tempos-testes.mjs <pasta com os logs dos jobs "plataforma" de UMA execução verde>. Passo sem tempo medido conta a mediana.
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+export const ARQ=path.join(path.dirname(fileURLToPath(import.meta.url)),'tempos-testes.json');
+export const lerTempos=()=>JSON.parse(readFileSync(ARQ,'utf8'));
+export const PISO_S=1;   // todo passo gasta algo para abrir o Node
+// Divide em m fatias equilibradas: do passo mais demorado ao mais rápido, cada um na fatia mais leve até ali. Devolve, por fatia, os índices em ordem.
+export function dividir(nomes,m,tempos=lerTempos()){
+ const med=Object.values(tempos).sort((a,b)=>a-b),padrao=med.length?med[med.length>>1]:PISO_S;
+ const L=nomes.map((n,i)=>({i,s:Math.max(PISO_S,tempos[n]??padrao)})).sort((a,b)=>b.s-a.s||a.i-b.i);
+ const F=Array.from({length:m},()=>({s:0,L:[]}));
+ for(const p of L){let k=0;for(let j=1;j<m;j++)if(F[j].s<F[k].s)k=j;F[k].s+=p.s;F[k].L.push(p.i);}
+ return F.map(f=>({s:f.s,indices:f.L.sort((a,b)=>a-b)}));
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+ const dir=process.argv[2];if(!dir){console.error('uso: node scripts/tempos-testes.mjs <pasta com os logs>');process.exit(2);}
+ const T={};
+ for(const f of readdirSync(dir).filter(f=>f.endsWith('.log')))for(const m of readFileSync(path.join(dir,f),'utf8').matchAll(/^(?:\S+Z )?passo (.+): (\d+) s\r?$/gm))T[m[1]]=Math.max(T[m[1]]||0,+m[2]);
+ const n=Object.keys(T).length;if(!n){console.error('nenhum "passo <nome>: <n> s" nos logs');process.exit(1);}
+ writeFileSync(ARQ,JSON.stringify(Object.fromEntries(Object.entries(T).sort(([a],[b])=>a<b?-1:1)),null,1)+'\n');
+ console.log(n+' passos, '+Math.round(Object.values(T).reduce((a,b)=>a+b,0)/60)+' min no total');
+}
