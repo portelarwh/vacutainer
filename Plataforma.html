@@ -14019,7 +14019,7 @@ const Engine = (() => {
       if (res.modoDia) {   /* LANC-03 · dia lançado por dia: fora da visão por turno; na fatia por catálogo, o dia inteiro quando o catálogo do dia bate */
         if (f.shiftId) { a.diasPorDia = (a.diasPorDia || 0) + 1; continue; }
         const cd = (d.lancDia || {}).catalogId, fam = String(f.catalogId).startsWith('fam:') ? f.catalogId.slice(4) : null;
-        if (cd &amp;&amp; (fam ? (byId(db.catalogs, cd) || {}).familyId === fam : cd === f.catalogId)) { addAgg(a, res.agg); continue; }
+        if (cd &amp;&amp; (fam ? (byId(db.catalogs, cd) || {}).familyId === fam : cd === f.catalogId)) { addAgg(a, res.agg); if (res.agg.scrapAny) a.comScrapDia = true; else a.semScrapDia = true; continue; }
         a.days++; continue;
       }
       for (const sr of res.shifts) {
@@ -20618,7 +20618,7 @@ App.views.overview = {
       ${A.kpiCmp('Capacidade planejada', r.cap, v => fq(v), { unit: unitLbl(), prev: pr &amp;&amp; pr.cap })}
       ${A.kpiCmp('OEE meta (ponderada)', r.oeeTarget, v => U.pct(v), { pct: true, prev: pr &amp;&amp; pr.oeeTarget })}
       ${A.kpiCmp('Diferença contra a meta', r.oeeGap, v => U.pp(v), { pct: true, prev: pr &amp;&amp; pr.oeeGap, sub: semB(r.semOee) })}
-      ${A.kpiCmp('Scrap', r.scrapAusente ? null : r.scrap, v => U.fmt(v), { unit: 'un', prev: pr &amp;&amp; !pr.scrapAusente ? pr.scrap : null, higher: false, series: rows.map(x => x.r.scrapAusente ? null : x.r.scrap), sub: scrapSelo(r) })}
+      ${A.kpiCmp('Scrap', r.scrapAusente ? null : r.scrap, v => U.fmt(v), { unit: r.scrapAusente ? '' : 'un', prev: pr &amp;&amp; !pr.scrapAusente ? pr.scrap : null, higher: false, series: rows.map(x => x.r.scrapAusente ? null : x.r.scrap), sub: scrapSelo(r) })}
       ${A.kpiCmp('Scrap %', r.scrapPct, v => U.pct(v, 2), { pct: true, prev: pr &amp;&amp; pr.scrapPct, higher: false, sub: scrapSelo(r) })}
       ${A.kpiCmp('PPH real', r.pphReal, v => fq(v, 1), { unit: unitLbl() + '/h', meta: r.pphNom, prev: pr &amp;&amp; pr.pphReal })}
       ${A.kpiCmp('PPH nominal', r.pphNom, v => fq(v, 1), { unit: unitLbl() + '/h' })}
@@ -20672,7 +20672,7 @@ function openDayDrawer(day) {
     const res = Engine.computeDay(db(), d), r = res.r;
     const evs = Engine.eventsIn(db(), [d]);
     el.innerHTML = `<header><h2>${U.brDate(d.date)} · ${U.WD[U.weekday(d.date)]}</h2>${stPill(d.status)}<button class="btn sm" id="drOpen">Abrir lançamento</button><button class="btn sm" id="drTudo" title="Paradas, ordens, lotes, gel e ações deste dia, de todas as páginas">Resumo em todas as páginas</button><button class="btn sm" id="drAud">Histórico</button><button class="btn ghost sm" id="drX" aria-label="Fechar">✕</button></header><div class="db">
-      <div class="kpis">${kpi('Produção boa', fq(r.good), unitLbl(), semB(r.semAttain, 'meta ' + fq(r.metaOp)))}${kpi('Capacidade', fq(r.cap), unitLbl(), U.fmt(r.netMin) + ' min líquidos')}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget)))}${kpi('D · P · Q', `${U.pct(r.D, 0)} · ${U.pct(r.P, 0)} · ${r.Q == null ? '—' : U.pct(r.Q, 1)}`, '', '')}${kpi('Scrap', scrapTxt(r), 'un', U.pct(r.scrapPct, 2) + scrapSelo(r))}${kpi('Paradas', U.fmt(r.apontMin), 'min', evs.length + ' evento(s)')}</div>${avisoForaOee([d], { semMin: true })}
+      <div class="kpis">${kpi('Produção boa', fq(r.good), unitLbl(), semB(r.semAttain, 'meta ' + fq(r.metaOp)))}${kpi('Capacidade', fq(r.cap), unitLbl(), U.fmt(r.netMin) + ' min líquidos')}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget)))}${kpi('D · P · Q', `${U.pct(r.D, 0)} · ${U.pct(r.P, 0)} · ${r.Q == null ? '—' : U.pct(r.Q, 1)}`, '', '')}${kpi('Scrap', scrapTxt(r), r.scrapAusente ? '' : 'un', U.pct(r.scrapPct, 2) + scrapSelo(r))}${kpi('Paradas', U.fmt(r.apontMin), 'min', evs.length + ' evento(s)')}</div>${avisoForaOee([d], { semMin: true })}
       <h3 class="section">Turnos</h3><div class="tw"><table><thead><tr><th>Turno</th><th>Catálogo</th><th class="n">Tempo líq.</th><th class="n">Produção</th><th class="n">Meta</th><th class="n">OEE</th><th class="n">Meta OEE</th><th class="n">D</th><th class="n">P</th><th class="n">Q</th><th class="n">Scrap</th><th>Status</th></tr></thead><tbody>${res.shifts.map(sr => `<tr><td>${esc(sr.ps.snap.name)}</td><td>${sr.ps.summary ? sr.ps.summary.segments.map(s => esc((db().families.find(f => f.id === s.familyId) || {}).code || '') + (s.catalogId ? ' ' + catName(s.catalogId) : '')).join(' + ') : esc(catName(res.flat.find(f => f.ps === sr.ps &amp;&amp; f.cat) ? res.flat.find(f => f.ps === sr.ps &amp;&amp; f.cat).cat : null))}</td><td class="n">${U.fmt(sr.r.netMin)}</td><td class="n">${fq(sr.r.good)}</td><td class="n">${fq(sr.r.metaOp)}</td><td class="n">${semB(sr.r.semOee, U.pct(sr.r.oee))}</td><td class="n">${U.pct(sr.r.oeeTarget)}</td><td class="n">${U.pct(sr.r.D)}</td><td class="n">${U.pct(sr.r.P)}</td><td class="n">${sr.r.Q == null ? '—' : U.pct(sr.r.Q, 1)}</td><td class="n">${scrapTxt(sr.r)}</td><td>${stPill(sr.ps.status)}</td></tr><tr><td colspan="12" class="small muted wrap">${esc(sr.ps.note || '')}</td></tr>`).join('')}</tbody></table></div>
       ${res.flat.length ? `<h3 class="section">Hora a hora</h3><div class="tw"><table><thead><tr><th>Intervalo</th><th>Catálogo</th><th class="n">Meta</th><th class="n">Produção</th><th class="n">Acum.</th><th class="n">Desvio acum.</th><th class="n">Atend.</th><th class="n">Paradas</th><th>Obs.</th></tr></thead><tbody>${res.flat.map(f => `<tr><td class="mono">${U.range(f.iv.start, f.iv.end)}</td><td>${esc(catName(f.cat))}</td><td class="n">${fq(f.metaOp)}</td><td class="n">${f.good == null ? '—' : fq(f.good)}</td><td class="n">${fq(f.cumGood)}</td><td class="n">${fqs(f.devCum)}</td><td class="n">${f.good == null ? '' : semB(f.sem, U.pct(f.attain, 0))}</td><td class="n">${U.fmt(f.a + f.p + f.deduct)} min</td><td class="wrap small">${esc(f.iv.note || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <h3 class="section">Paradas</h3>${evs.length ? `<div class="tw"><table><thead><tr><th>Horário</th><th>Tipo</th><th>Equipamento</th><th class="n">Min</th><th>Turno</th><th>Observação</th></tr></thead><tbody>${evs.map(e => `<tr><td class="mono">${e.ev.start != null ? U.range(e.ev.start, e.ev.end) : 'sem horário'}</td><td><span class="swatch" style="background:${esc(e.code.color)}"></span> ${esc(e.code.name)}</td><td>${esc(e.equipment ? e.equipment.name : '—')}</td><td class="n">${U.fmt(e.minutes)}</td><td>${esc(e.shifts.join(' + '))}${e.crossShift ? ' ' + I.cross : ''}</td><td class="wrap">${esc(e.ev.note || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Sem paradas registradas.</p>'}
@@ -20866,7 +20866,7 @@ function periodSummary(days, pdays, ff, pff, prevLabel, det = { days: true, shif
     ${A.kpiCmp('Disponibilidade', r.D, v => U.pct(v), { pct: true, prev: pr &amp;&amp; pr.D })}
     ${A.kpiCmp('Performance', r.P, v => U.pct(v), { pct: true, prev: pr &amp;&amp; pr.P, sub: scrapSelo(r) })}
     ${A.kpiCmp('Qualidade', r.Q, v => U.pct(v, 2), { pct: true, prev: pr &amp;&amp; pr.Q, sub: r.scrapAusente ? 'scrap não informado' : scrapSelo(r) })}
-    ${A.kpiCmp('Scrap', r.scrapAusente ? null : r.scrap, v => U.fmt(v), { unit: 'un', prev: pr &amp;&amp; !pr.scrapAusente ? pr.scrap : null, higher: false, sub: r.scrapAusente ? 'não informado' : U.pct(r.scrapPct, 2) + scrapSelo(r) })}
+    ${A.kpiCmp('Scrap', r.scrapAusente ? null : r.scrap, v => U.fmt(v), { unit: r.scrapAusente ? '' : 'un', prev: pr &amp;&amp; !pr.scrapAusente ? pr.scrap : null, higher: false, sub: r.scrapAusente ? 'não informado' : U.pct(r.scrapPct, 2) + scrapSelo(r) })}
     ${A.kpiCmp('PPH médio', r.pphReal, v => fq(v, 1), { unit: unitLbl() + '/h', meta: r.pphNom, prev: pr &amp;&amp; pr.pphReal })}
     ${A.kpiCmp('Perdas', r.lossTotalMin, v => U.fmt(v), { unit: 'min', prev: pr &amp;&amp; pr.lossTotalMin, higher: false })}
     ${A.kpiCmp('Cobertura do apontamento', r.coverage, v => U.pct(v, 0), { pct: true, meta: st.coverageMin, semState: r.coverage == null ? 'sem' : r.coverage >= st.coverageMin ? 'ok' : 'warn' })}
@@ -26258,7 +26258,8 @@ const SimPlano = (() => {
     return { linhas, trocas, capTot, total: prodMin + catMin + loteMin + startupMin, prodMin, idealMin, catMin, loteMin, startupMin, startups, lotesTroca, excesso, termino: excesso > 0 ? null : agora(), fimTr };
   }
   /* N-OEE (26/12/2026): performance da família para simular. Sem scrap informado a Qualidade e a P ficam "—" nas telas; aqui a P é OEE ÷ D (qualidade cheia), como sempre foi, para a família não cair em 100%. */
-  const perfDe = r => r.P != null ? r.P : r.scrapAusente &amp;&amp; r.D > 0 &amp;&amp; r.oee != null ? r.oee / r.D : null;
+  /* Dia lançado por dia sem scrap: continua sem performance da família, como antes da N-OEE (mudar é decisão do responsável). */
+  const perfDe = r => r.semScrapDia &amp;&amp; !r.comScrapDia &amp;&amp; !(r.scrap > 0) ? null : r.P != null ? r.P : r.scrapAusente &amp;&amp; r.D > 0 &amp;&amp; r.oee != null ? r.oee / r.D : null;
   /* 3.2.0 · SIM-PLANO v2: eficiência base dos últimos 90 dias (só da simulação; nenhuma conta do OEE muda).
      P = performance realizada da família (P do OEE). oee = OEE realizado da família sem o tempo das trocas lançadas (TRC, TRL, 3HD), porque a
      simulação soma as trocas à parte: oee ÷ (1 − minutos de troca ÷ tempo planejado). oee3 = o mesmo, contando também as horas dos turnos
@@ -78023,8 +78024,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "dcb611a0f1d5f69a8a4de4e3f9156bcd76584d941e4ca843a76c336455bac164",
-      "bytes": 3090479
+      "sha256": "ec0dcd03ce1070523174d970ad3cd46c7b3d2d142b0dffb6116c892b28a112a2",
+      "bytes": 3090810
     },
     {
       "id": "perdas",
@@ -78086,7 +78087,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "12f090c6920db11e695061dabef4f9fc954bb1ab6e114b5898f7d78c531a60b0",
+  "enginesSha256": "f4059691e9459ed9cecb18d589f85337b5c2b06961d5f2861e3551a373731c83",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

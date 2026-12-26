@@ -94,8 +94,16 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   const sim = await f.evaluate(async () => {
     const ler = async L => { por(L); SimS.ef = null; const e = SimPlano.eficiencia(db(), '2026-10-31', PLAN_LINE), p = SimPlano.perfFam(db(), '2026-10-31', PLAN_LINE); return { P: e.P.SST, oee: e.oee.SST, perf: p.SST }; }, S = [6, 16, 800];
     const o = { sem: await ler([dia('2026-10-20', [S]), dia('2026-10-21', [S])]), par: await ler([dia('2026-10-20', [S], [['FME', 7, 8]]), dia('2026-10-21', [S], [['FME', 7, 8]])]), vazio: await ler([dia('2026-10-20', [S]), dia('2026-10-22', [[6, 16, null]])]) };
-    por([dia('2026-10-20', [S]), dia('2026-10-21', [S])]); await tela('plan'); const b = document.querySelector('#simAbre'); if (b) { b.click(); await new Promise(r => setTimeout(r, 500)); }
+    por([dia('2026-10-20', [S]), dia('2026-10-21', [S])]); SimS.aberta = false; await tela('plan'); const b = document.querySelector('#simAbre'); if (b) { b.click(); await new Promise(r => setTimeout(r, 500)); }
     o.nov = ([...document.querySelectorAll('.sim-mes')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /Nov\/26/.test(x)) || ''); document.querySelectorAll('.modal [data-close]').forEach(x => x.click()); return o; });
+  /* dia lançado por dia (modo Dia) sem scrap: o número do simulador é o mesmo de antes (família sem performance = 100%) */
+  const md = await f.evaluate(async () => { const M = date => dia(date, [[6, 16, null]], [], { modoLanc: 'dia', scrapMode: 'day', scrapDay: null, lancDia: { catalogId: db().catalogs.find(c => c.code === '360060').id, good: 4800 } }), L = [M('2026-10-20'), M('2026-10-21')];
+    por(L); SimS.ef = null; const o = { good: Engine.periodResult(db(), L, {}).good, P: SimPlano.eficiencia(db(), '2026-10-31', PLAN_LINE).P.SST ?? null, perf: SimPlano.perfFam(db(), '2026-10-31', PLAN_LINE).SST ?? null }; SimS.aberta = false; await tela('plan'); const b = document.querySelector('#simAbre'); if (b) { b.click(); await new Promise(r => setTimeout(r, 500)); }
+    o.nov = ([...document.querySelectorAll('.sim-mes')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /Nov\/26/.test(x)) || ''); document.querySelectorAll('.modal [data-close]').forEach(x => x.click()); return o; });
+  conf('Simulador no modo Dia sem scrap: igual a ac6b4b9', [md.good, md.P, md.perf, /148% faltam 288,5 h/.test(md.nov) || md.nov], [9600, null, null, true]);
+  const sc = await f.evaluate(async () => { const o = [], ler = async v => { App.month.key = '2026-11'; App.week.start = '2026-11-09'; await tela(v); const k = [...document.querySelectorAll('.kpi')].find(k => /^Scrap/.test((k.querySelector('.l') || {}).textContent || '')); return k ? k.querySelector('.v').textContent.trim() : null; };
+    for (const s of [null, 50]) { por([dia('2026-11-10', [[6, 16, 800, s]])]); for (const v of ['weekly', 'monthly']) o.push(await ler(v)); } return o; });
+  conf('Semanal e Mensal: scrap não informado é só "—"', sc, ['—', '—', '50un', '50un']);
   const r6 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v == null ? null : Math.round(v * 1e6) / 1e6]));
   conf('Simulador sem scrap informado: P 80%', r6(sim.sem), { P: 0.8, oee: 0.8, perf: 0.8 }); conf('Simulador com 60 min de parada: P 0,8 ÷ 0,9', r6(sim.par), { P: 0.888889, oee: 0.8, perf: 0.888889 });
   conf('Simulador ignora o dia em branco', r6(sim.vazio), { P: 0.8, oee: 0.8, perf: 0.8 }); conf('Simulador na tela: nov/26 como em ac6b4b9', /185% faltam 508,8 h/.test(sim.nov) || sim.nov, true);
