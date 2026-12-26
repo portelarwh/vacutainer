@@ -29,7 +29,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const ordem = texto.match(/\$\('#cLogoDel'\)\.onclick=async\(\)=>\{[^\n]*\}/)[0];
     assert.ok(ordem.indexOf("Store.commit('Logo removida'") > 0 && ordem.indexOf("Store.commit('Logo removida'") < ordem.indexOf('removerPasta()'), 'a base decide antes de apagar o Logo.png');
     const envio = texto.match(/\$\('#cLogo'\)\.onchange=async e=>\{[^\n]*\}/)[0];
-    assert.ok(envio.indexOf("Store.commit('Logo enviada'") < envio.indexOf("localStorage.setItem('vac.logo'") && envio.indexOf("Store.commit('Logo enviada'") < envio.indexOf('gravarPasta(d)'), 'a base decide antes de gravar a imagem local e o Logo.png');
+    assert.ok(envio.indexOf("Store.commit('Logo enviada'") > 0 && envio.indexOf("Store.commit('Logo enviada'") < envio.indexOf("Pref.set('vac.logo'") && envio.indexOf("Store.commit('Logo enviada'") < envio.indexOf('gravarPasta(d)'), 'a base decide antes de gravar a imagem local e o Logo.png');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
     console.log('ok logo único: envio só na Administração; grava e remove o Logo.png na pasta; sem pasta, não grava; Waste e Gel sem envio próprio');
   } finally { if (browser) await browser.close(); srv.close(); }
