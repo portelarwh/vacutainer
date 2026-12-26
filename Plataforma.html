@@ -20609,7 +20609,7 @@ App.views.overview = {
     const ser = k => rows.map(x => x.r[k]);
     const [bOee, wOee] = A.extremes(rows, 'oee');
     const [bG, wG] = A.extremes(rows, 'good');
-    const rel = oeeReliability(days);
+    const rel = oeeReliability(days, r);
     h += Decide.html();
     h += avisoForaOee(days, f);
     h += `${VGC.html(days, pd, r, pr, ser, bOee, wOee, bG, wG, rel)}   <!-- 2.4.38: os cartões do Lançamento no período -->
@@ -21556,7 +21556,7 @@ const HELP = {
   serverRework: ['Retrabalho no dia', [['Quando marcar?', 'Quando o lote rodou na linha como retrabalho (ex.: lote antigo reinspecionado). Vale só para o dia marcado.'], ['O que acontece?', 'Pela política, o retrabalho não existe para o OEE: o tempo do lote (1ª à última caixa dentro dos turnos) vira parada RTB, que desconta do tempo planejado e fica fora do Pareto; a produção das horas fica só com as caixas de lotes normais; paradas lançadas dentro do trecho podem ser removidas.'], ['Exemplo', 'Em 10 h de turno, 9 h de retrabalho: só 1 h entra no tempo planejado, e só o que foi feito nessa 1 h conta como produção.'], ['E as trocas?', 'A troca para o lote de retrabalho e a volta continuam como sugestão de parada normal (TRC/TRL). Se a regra for tirá-las também, lance como RTB.'], ['Desfazer', 'Desmarque o check: as paradas RTB saem e o lote volta a contar. Confira a produção em "Revisar sugestões".']]],
   serverDiv: ['Divergências do servidor', [['O que entra aqui?', 'Lote sem ordem no plano; lote acima ou abaixo do planejado (parado); catálogo do MES diferente do plano; início/fim real da ordem diferente do servidor; ordem prevista sem nenhuma caixa; produção lançada diferente das caixas do dia; caixas fora dos turnos lançados; retrabalho marcado sem o tempo descontado.'], ['Como resolver?', 'Cada linha tem as decisões possíveis. Algumas já fazem a correção (classificar o lote, encerrar a ordem, usar o horário do servidor); outras só registram a decisão e pedem o motivo.'], ['E se mudar depois?', 'Se os dados mudarem (ex.: o lote voltou e passou de 965 caixas), a divergência é recalculada e aparece de novo. Decididas ficam na lista "Decididas" e podem ser reabertas.']]],
   serverHourTol: ['Tolerância por hora', [['O que é?', 'Quantas caixas de diferença entre o lançado e o servidor uma hora pode ter sem aviso.'], ['Linha de corte', 'Se o operador lançou 13–14 = 64 e 14–15 = 65 e o servidor contou 65 e 64, a diferença se compensa na hora vizinha: é só onde a hora foi cortada. Essas horas mostram "≈ srv" e não pedem ajuste.'], ['Quando avisa?', 'Só quando a diferença passa da tolerância e não se compensa na hora anterior nem na seguinte do mesmo turno (marcador "srv" com o sinal de alerta). O total do dia diferente também aparece em Pendências.']]],
-  oeeReliab: ['Confiabilidade do OEE', [['O que mostra?', 'Se o OEE do período pode ser usado como está ou ainda depende de dados: horas sem produção lançada, scrap pendente, divergências do servidor abertas (Baixa); turnos ainda não fechados ou dias sem dados do servidor (Média); nada disso (Alta).'], ['Muda o cálculo?', 'Não. Só avisa o quanto confiar no número. Clique para ver as pendências.']]],
+  oeeReliab: ['Confiabilidade do OEE', [['O que mostra?', 'Se o OEE do período pode ser usado como está ou ainda depende de dados: horas sem produção lançada, scrap pendente, divergências do servidor abertas ou perda explicada em nível crítico (Baixa); turnos ainda não fechados, dias sem dados do servidor ou perda explicada abaixo do mínimo (Média); nada disso (Alta). Sem produção lançada e sem pendência: Sem dados.'], ['Perda explicada', 'Minutos de parada apontados ÷ perda total do período e do filtro escolhido, com os limites da Qualidade do apontamento no Lançamento. É crítico quando fica muito abaixo do mínimo, ou abaixo do mínimo junto com divergência acima do limite. Divergência sozinha não rebaixa.'], ['Muda o cálculo?', 'Não. Só avisa o quanto confiar no número. Clique para ver as pendências.']]],
   unexplained: ['Perda não explicada', [['O que é?', 'Minutos de perda de Disponibilidade + Performance que não têm parada apontada: perda total em minutos − scrap − paradas apontadas.'], ['Por que não chamar de microparada?', 'Porque ninguém mediu. Pode ser velocidade reduzida, microparada ou parada não apontada. Nos dias com dados do servidor, o intervalo entre caixas ajuda a separar.']]],
   serverBoxQty: ['Peças por caixa', [['O que é?', 'Quantas peças tem cada caixa contada pelo servidor.'], ['Como saber?', 'Os lotes fecham em 1.260 caixas para QTDE 1.260.000 do PCP: 1 caixa = 1.000 tubos, o mesmo milheiro que o operador digita.']]],
   serverGapMin: ['Parada sem caixa', [['O que é?', 'Intervalo entre duas caixas a partir do qual o servidor sugere uma parada.'], ['Muda o que já foi importado?', 'Vale para as próximas importações. Reimporte o período para recalcular.']]],
@@ -22952,7 +22952,14 @@ const Decide = {
   bind(root) { root.querySelectorAll('[data-dec]').forEach(b => b.onclick = e => { e.preventDefault(); const x = (Decide._last || [])[+b.dataset.dec]; if (x) x.go(); }); }
 };
 // confiabilidade do OEE do período: o resultado inclui horas sem produção, scrap pendente, turnos não conferidos, divergências abertas?
-function oeeReliability(days) {
+/* N-CONF (decisão do responsável, 26/12/2026) · a perda explicada também conta, com o veredito que o Lançamento já dá (Engine.pointingQuality), sem limite novo:
+   r = resultado do mesmo período e filtro (aggF). Crítico por cobertura = Baixa; abaixo do mínimo = Média; divergência sozinha não rebaixa. */
+function relCobertura(r) {
+  const min = db().settings.coverageMin; let pc, pm;
+  for (const d of [undefined, 2, 3]) { pc = U.pct(r.coverage, d); pm = U.pct(min, d); if (pc !== pm) break; }   /* o arredondamento não esconde que ficou abaixo do mínimo */
+  return `${pc === pm ? 'menos de ' : ''}${pc} da perda explicada${r.qa.status === 'crítico' ? ', nível crítico' : ''} (mínimo ${pm})`;
+}
+function oeeReliability(days, r) {
   const d = db(), today = U.today(), out = { holes: 0, scrap: 0, open: 0, noSrv: 0, div: 0 };
   const srv = d.server &amp;&amp; d.server.segments &amp;&amp; d.server.segments.length ? d.server.segments : null;
   const sFrom = srv ? srv.reduce((m, x) => x.t0 < m ? x.t0 : m, '9').slice(0, 10) : null, sTo = srv ? srv.reduce((m, x) => x.t1 > m ? x.t1 : m, '').slice(0, 10) : null;
@@ -22965,9 +22972,10 @@ function oeeReliability(days) {
     if (srv &amp;&amp; day.origin !== 'importação' &amp;&amp; day.date >= sFrom &amp;&amp; day.date <= sTo &amp;&amp; !srv.some(s => s.t0.slice(0, 10) <= day.date &amp;&amp; s.t1.slice(0, 10) >= day.date)) out.noSrv++;
   }
   out.div = typeof SrvDiv !== 'undefined' ? SrvDiv.open().length : 0;
-  const bad = out.holes + out.scrap + out.div, minor = out.open + out.noSrv;
-  out.level = bad ? 'Baixa' : minor ? 'Média' : 'Alta'; out.sem = bad ? 'crit' : minor ? 'warn' : 'ok';
-  out.txt = [out.holes &amp;&amp; `${out.holes} hora(s) sem produção`, out.scrap &amp;&amp; `${out.scrap} scrap pendente`, out.div &amp;&amp; `${out.div} divergência(s)`, out.open &amp;&amp; `${out.open} turno(s) não fechado(s)`, out.noSrv &amp;&amp; `${out.noSrv} dia(s) sem servidor`].filter(Boolean).join(' · ') || 'dados completos e conferidos';
+  const cob = r.qa.tipos.includes('cobertura'), crit = cob &amp;&amp; r.qa.status === 'crítico', vazio = r.qa.status === 'sem';
+  const bad = out.holes + out.scrap + out.div + (crit ? 1 : 0), minor = out.open + out.noSrv + (cob &amp;&amp; !crit ? 1 : 0);
+  out.level = bad ? 'Baixa' : minor ? 'Média' : vazio ? 'Sem dados' : 'Alta'; out.sem = bad ? 'crit' : minor ? 'warn' : vazio ? 'sem' : 'ok';
+  out.txt = [cob &amp;&amp; relCobertura(r), out.holes &amp;&amp; `${out.holes} hora(s) sem produção`, out.scrap &amp;&amp; `${out.scrap} scrap pendente`, out.div &amp;&amp; `${out.div} divergência(s)`, out.open &amp;&amp; `${out.open} turno(s) não fechado(s)`, out.noSrv &amp;&amp; `${out.noSrv} dia(s) sem servidor`].filter(Boolean).join(' · ') || (!vazio ? 'dados completos e conferidos' : r.semLancamento ? 'nenhuma produção lançada' : 'sem dados suficientes');
   return out;
 }
 
@@ -25202,7 +25210,7 @@ window.VAC_GUIA.oee = {
       { sel: '#vglLimpar', nome: 'Limpar', o: 'Volta o período para o mês atual e Máquina, Catálogo, Turno e Status para Todos. A Linha continua.' },
       { sel: '.vgl-oee', nome: 'Situação do período', o: 'OEE do período, meta vigente, desvio em pontos percentuais, estado em texto (Na meta, Abaixo da meta) e comparação com o período anterior.', ex: '61,50% · meta 70,00% · −8,50 p.p. · Abaixo da meta.' },
       { sel: '.vgl-perda', nome: 'Maior perda do período', o: 'A maior etapa da cascata de perdas e a parada que mais tirou tempo no Pareto, com atalho para investigar. Não deduz causa: a causa é confirmada nos eventos.' },
-      { sel: '.vgl-dg', nome: 'Diagnóstico rápido', o: 'Melhor e pior dia pelo OEE (clique abre o dia) e a confiabilidade do apontamento (clique abre as pendências).' },
+      { sel: '.vgl-dg', nome: 'Diagnóstico rápido', o: 'Melhor e pior dia pelo OEE (clique abre o dia) e a confiabilidade do apontamento, que considera a perda explicada e as pendências (clique abre as pendências).' },
       { sel: '.vgl-grp .vgl-gh', nome: 'Grupos de análise', o: 'Os 13 gráficos agrupados por assunto (A a F). Clique no título do grupo para recolher ou abrir; fica lembrado neste computador. Na impressão saem todos abertos.' },
       { sel: '.vgl-exp', nome: 'Explorar dados', o: 'Atalhos para o último dia, Paradas, Pendências, Plano e ordens, Histórico e Relatórios.' }
     ],
@@ -27840,7 +27848,7 @@ const VGL = (() => {
   function dados() {
     const days = filteredDays(); if (!days.length) return null;
     const rows = A.dayRows(days), r = aggF(days), pf = A.prevRange(App.filters), pd = filteredDays(pf), pr = pd.length ? aggF(pd, pf) : null;
-    return { days, rows, r, pf, pd, pr, weeks: A.byWeek(rows), months: A.byMonth(rows), par: A.pareto(A.events(days), 'codigo'), rel: oeeReliability(days) };
+    return { days, rows, r, pf, pd, pr, weeks: A.byWeek(rows), months: A.byMonth(rows), par: A.pareto(A.events(days), 'codigo'), rel: oeeReliability(days, r) };
   }
   function situacao(D) {
     const r = D.r, pr = D.pr, temMeta = r.oeeTarget != null &amp;&amp; r.oee != null, st = r.oee == null ? 'none' : !temMeta ? 'none' : r.oeeTarget > 0 ? Engine.sem(r.oee / r.oeeTarget, db().settings.semaphore) : r.oee >= r.oeeTarget ? 'ok' : 'crit';   /* 2.6.2 · semáforo */
@@ -78015,8 +78023,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "76449453cf7068af68d36f157b0b9c6e71ff802493b5e47d45789b74341b32ce",
-      "bytes": 3088959
+      "sha256": "dcb611a0f1d5f69a8a4de4e3f9156bcd76584d941e4ca843a76c336455bac164",
+      "bytes": 3090479
     },
     {
       "id": "perdas",
@@ -78078,7 +78086,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "85cea26f805d4f9081570e15761dc7a2c3c38dd6b1b7f45d04f5df9ef5978b03",
+  "enginesSha256": "12f090c6920db11e695061dabef4f9fc954bb1ab6e114b5898f7d78c531a60b0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

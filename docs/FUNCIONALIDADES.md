@@ -20,6 +20,18 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 - **Início.** O scrap de um dia sem produção lançada também fica fora da soma, e o cartão "Scrap informado" diz quantos dias ficaram fora.
 - **Teste.** `um-oee` (modo normal, resultados escritos à mão): compara realizado, reportado, real, Painel, Mensal, Semanal, Histórico, TV, SQDCP, Excel, Administração, casca e pacote do celular.
 
+## N-CONF · Confiabilidade do OEE considera a perda explicada (26/12/2026; em revisão)
+
+Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão geral diziam "Alta" num dia em que o Lançamento mostrava a Qualidade do apontamento como "crítico". Agora usam o mesmo veredito do Lançamento (`Engine.pointingQuality`), sem limite novo.
+
+- **Regra.** Perda explicada = minutos de parada apontados ÷ perda total. Crítico por cobertura dá **Baixa**; só abaixo do mínimo dá **Média**. É crítico quando a cobertura fica mais de 30 p.p. abaixo do mínimo, ou abaixo do mínimo junto com divergência acima do limite. Divergência sozinha não rebaixa. As regras anteriores (hora em branco, scrap, servidor, turno aberto) continuam, e vale o pior nível.
+- **Recorte.** Vale o período e os filtros de turno e catálogo, como no cartão Cobertura do apontamento: um dia bem explicado pode compensar outro. As pendências antigas continuam contadas no dia inteiro. O dia de hoje em andamento também entra.
+- **Sem dados.** Recorte sem resultado (nenhum dia lançado, por exemplo) e sem pendência mostra "Sem dados", sem cor.
+- **Texto.** Diz o motivo: "79,00% da perda explicada (mínimo 80,00%)", com "nível crítico" quando for o caso. Se o arredondamento igualar os dois números, aparecem mais casas ou "menos de".
+- **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
+- **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
+- **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
+
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
 - **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali. Vale também com o módulo escondido: a pergunta agendada para quando ele abrir não é cancelada.
