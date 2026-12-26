@@ -6,6 +6,8 @@ const assert = require('assert/strict'), abas = require('./fila-abas-aux.cjs'), 
     await abas(mod, 1, async (T, [A]) => {
       try {
         const r = await A.f.evaluate(async () => {
+          /* a gravação que a página ainda faz ao abrir termina antes: com ela em curso, o save() abaixo só entra na fila e volta sem motivo */
+          for (let i = 0; i < 1500 && (Store.saving || Store.queue.length); i++) await new Promise(r => setTimeout(r, 20));
           window.confirm = t => /Vincular/.test(t); const h = await (await navigator.storage.getDirectory()).getDirectoryHandle('Sem Base', { create: true });
           /* página sem pasta, com uma alteração por gravar */
           Object.assign(Store, { dir: null, dirName: '', perm: false, _criarNao: null, _criarOk: null, lastErr: '', readErr: '', baseFound: false, queue: [], outrasFilas: [], origem: '' }); if (Store.fila) Store.fila.origem = ''; await Store.cache();
