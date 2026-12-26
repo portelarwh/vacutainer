@@ -3,13 +3,15 @@
 // Uso: node troca-pessoa.cjs [módulos separados por vírgula ou geral]; Linha 360°, Produção, Administração e o caso geral estão em troca-pessoa-2.cjs; Waste com outra aba, prazo, ficha salva e pendência da Produção em troca-pessoa-3.cjs
 process.env.FIXTURE_ADM_EDITA = '1';   // a pessoa fictícia edita os cadastros
 const assert = require('assert/strict'), crypto = require('crypto'), duas = require('./duas-estacoes.cjs'), falhas = [], so = (process.argv[2] || 'gel,perdas,equip,inic,paradas').split(',');
-const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 420)); } };
+const caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHA ' + n + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 900)); } };
 const ANA = '9099', BIA = '9089', PIN = { [ANA]: '482913', [BIA]: '730516' }, T = 'segredo da Ana', TITULO = { gel: 'Gestão de Gel', perdas: 'Waste', equip: 'Equipamentos', inic: 'Iniciativas / Ações', paradas: 'Paradas', linha: 'Linha 360°', oee: 'Produção', portal: 'Administração' };
 const senha = p => ({ alg: 'PBKDF2-SHA256', iter: 1000, sal: 'ab', hash: crypto.pbkdf2Sync(p, 'ab', 1000, 32, 'sha256').toString('hex'), em: '2026-11-01T08:00:00' });
 const bases = B => { const a = B.cad.usuarios.find(u => u.codigo === ANA); if (!B.cad.usuarios.some(u => u.codigo === BIA)) B.cad.usuarios.push({ ...a, codigo: BIA, nome: 'Pessoa Fictícia B' }); for (const u of B.cad.usuarios) if (PIN[u.codigo]) u.senha = senha(PIN[u.codigo]); B.cad.perfis.find(p => p.codigo === a.perfil).semSenha = true; };
 const quadro = async (p, m) => { for (let i = 0; ; i++) try { const f = await require('./quadro-pronto.cjs')(p, 'Módulo ' + TITULO[m]); await f.waitForFunction(() => window.vacPagina?.pronto() && vacPagina.conectado(), null, { timeout: 60000 }).catch(e => { if (f.isDetached()) throw e; }); return f; } catch (e) { if (i > 5) throw e; await p.waitForTimeout(300); } };   /* o quadro pode ser trocado por um novo no meio da espera */
 const digita = async (E, s, t) => { await E.f.locator(s).first().click(); await E.p.keyboard.press('Control+A'); await E.p.keyboard.type(t); };
-const conta = async p => { await p.locator('button.avatar').click(); const f = await quadro(p, 'portal'); await f.locator('#vlTroca').waitFor(); return f; };
+/* se o avatar ou a janela da conta não aparece, o erro diz como a casca estava (o CI só guarda o texto) */
+const estado = p => p.evaluate(() => JSON.stringify({ corpo: document.body.className, rota: location.hash, sessao: vacAppHost.usuario?.codigo || '', quadros: [...document.querySelectorAll('iframe')].map(f => { let l = ''; try { l = f.contentDocument.querySelector('.vlog .vl-b')?.innerText.slice(0, 40) || ''; } catch (e) { } return [f.title.slice(7, 20), !!f.closest('[hidden]') ? 'oculto' : '', f.className, f.dataset.vacTroca || '', f._vacSai ? 'sai' : '', f._vacDono, l].join(); }) })).catch(e => e.message);
+const conta = async p => { try { await p.locator('button.avatar').click(); const f = await quadro(p, 'portal'); await f.locator('#vlTroca').waitFor(); return f; } catch (e) { throw new Error('avatar ou conta: ' + await estado(p) + ' ' + e.message); } };
 /* a pessoa digita ID e senha; volta quando a janela do login fecha */
 const digitaConta = async (p, f, id) => { await f.locator('#vlId').fill(id); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type(PIN[id]); await f.locator('#vlP1').waitFor({ state: 'detached' }).catch(e => { if (!f.isDetached()) throw e; }); };
 const pergunta = f => f.locator('#vlDescarta').waitFor({ timeout: 1500 }).then(() => true, () => false);
@@ -96,15 +98,16 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
   const coberto = async (E, E2, txt) => {
     const base = () => E.p.evaluate(() => __ler('perdas-base.json')), velha = await base(); await abre(E, CAMPOS.perdas[0]); await digita(E, '#cmTxt', txt); await E.f.locator('#cmSave').click(); await quieta(E);
     assert.equal((await base()).comments.filter(c => c.texto === txt).length, 1, 'a Ana não gravou'); await troca(E2.p, BIA); await some(E); E.f = await quadro(E.p, 'perdas'); assert.equal(await eu(E), BIA);
+    await E.f.evaluate(() => { const t = toast; window.__tt = []; toast = (...a) => { __tt.push(String(a[0])); return t(...a); }; });   /* antes de a base mudar: a sincronização de fundo pode ver primeiro */
     await E.p.evaluate(async d => { d.rev += 1; d.updatedAt = 'x' + d.rev; d.audit.push({ t: '2026-11-15T12:00:00.000Z', u: 'Outra', uid: '1', a: 'Causas', d: '' }); const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, velha);
-    assert.equal((await base()).comments.filter(c => c.texto === txt).length, 0, 'a corrida não foi reproduzida'); return E.f.evaluate(async () => { const t = toast, L = []; toast = (...a) => { L.push(String(a[0])); return t(...a); }; await syncNow(true); toast = t; return L.join('\n'); }); };
+    return E.f.evaluate(async () => { for (let i = 0; i < 40 && !__tt.some(x => /gravou por cima/.test(x)); i++) { await syncNow(true); await new Promise(r => setTimeout(r, 250)); } return __tt.join('\n'); }); };
   const naFila = E => E.f.evaluate(() => WF.Q.map(o => [o.uid, o.a.v && o.a.v.texto]));
   if (so.includes('waste')) await duas('perdas', 'Módulo Waste', async (A, A2) => {
     for (const E of [A, A2]) { E.p.setDefaultTimeout(25000); E.p.on('dialog', d => d.accept().catch(() => { })); await quieta(E); await forca(E.p); await vigia(E.p); } await A.p.waitForTimeout(2500);
     const nome = await A.f.evaluate(() => vacPessoa.eu().nome), base = () => A.p.evaluate(() => __ler('perdas-base.json'));
     const comTroca = async (clica, meio) => {
       if (await eu(A) !== ANA) { await troca(A2.p, ANA); await some(A); A.f = await quadro(A.p, 'perdas'); await quieta(A); } await avisos(A.p);
-      await A.f.evaluate(() => { copiaDia = async () => false; const o = readRemote; readRemote = async (...a) => { readRemote = o; await new Promise(r => setTimeout(r, 6000)); return o(...a); }; }); await lenta(A, 1000); await clica(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); if (meio) await meio();
+      await A.f.evaluate(() => { copiaDia = async () => false; const o = readRemote; const eu = vacPessoa.eu().id; readRemote = async (...a) => { readRemote = o; for (let i = 0; i < 250 && vacPessoa.eu().id === eu; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1000)); return o(...a); };   /* a leitura só volta depois que a outra pessoa entrou, em máquina lenta também */ }); await lenta(A, 1000); await clica(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); if (meio) await meio();
       await troca(A2.p, BIA); await some(A); A.f = await quadro(A.p, 'perdas'); assert.equal(await eu(A), BIA); await A.p.waitForTimeout(2000); return avisos(A.p); };
     await caso('Waste, Salvar comentário e a Bia entra por outra aba: grava com o nome da Ana, uma vez, e nada diz "descartado"', async () => {
       const av = await comTroca(async () => { await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'COM-OUTRA-ABA'); await A.f.locator('#cmSave').click(); });
@@ -140,7 +143,7 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
     const fica = async t => { await A.f.waitForFunction(() => WF.Q.length === 1 && vacPagina.escrita() !== 'gravando'); for (let i = 0; i < 2; i++) await A.f.evaluate(() => syncNow(true)); assert.deepEqual(await naFila(A), [[ANA, t]]); assert.deepEqual(await dela(t), []);
       await troca(A2.p, ANA); await some(A); A.f = await quadro(A.p, 'perdas'); await quieta(A); assert.deepEqual(await dela(t), [[nome, ANA]]); assert.equal((await base()).audit.at(-1).uid, ANA); assert.deepEqual(await naFila(A), []); };
     await caso('Waste, a Ana salva e entra a Bia, que não grava no Waste: fica na fila com a Ana e grava uma vez quando ela volta', async () => {
-      await A.f.evaluate(() => { copiaDia = async () => false; const o = readRemote; readRemote = async (...a) => { readRemote = o; await new Promise(r => setTimeout(r, 6000)); return o(...a); }; }); await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'SEM-PERM'); await A.f.locator('#cmSave').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando');
+      await A.f.evaluate(() => { copiaDia = async () => false; const o = readRemote; const eu = vacPessoa.eu().id; readRemote = async (...a) => { readRemote = o; for (let i = 0; i < 250 && vacPessoa.eu().id === eu; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1000)); return o(...a); };   /* a leitura só volta depois que a outra pessoa entrou, em máquina lenta também */ }); await abre(A, CAMPOS.perdas[0]); await digita(A, '#cmTxt', 'SEM-PERM'); await A.f.locator('#cmSave').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando');
       await troca(A2.p, BIA); await some(A); A.f = await quadro(A.p, 'perdas'); assert.equal(await eu(A), BIA); assert.equal(await A.p.evaluate(() => vacAppHost.canWrite('perdas')), false); await fica('SEM-PERM'); });
     await caso('Waste, coberta por outra estação com a Bia sem permissão na página: volta para a fila com a Ana e grava uma vez quando ela volta', async () => { await coberto(A, A2, 'SEM-PERM-CORRIDA'); await fica('SEM-PERM-CORRIDA'); });
   }, ['A', 'A'], { bases: B => { bases(B); const a = B.cad.usuarios.find(u => u.codigo === ANA), p = structuredClone(B.cad.perfis.find(p => p.codigo === a.perfil)); p.codigo = 'SO_VE'; p.nome = 'Só vê o Waste'; p.permissoes.perdas = { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false }; B.cad.perfis.push(p); B.cad.usuarios.find(u => u.codigo === BIA).perfil = 'SO_VE'; } });
@@ -160,6 +163,31 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
       let L = []; for (let i = 0; i < 40; i++) { L = await ve(); const ok = m === 'equip' ? await A.p.evaluate(async a => (await __ler(a)).os.filter(o => o.titulo === 'MARCA-PRAZO').length, arq) : L.length; if (ok) { assert.equal(ok, 1); break; } await A.p.waitForTimeout(500); }
       assert.equal(L.at(-1), m === 'oee' ? ANA : nome, JSON.stringify(L)); });
   }, ['A', 'A'], { bases });
+  /* quem entra pela 1ª vez no navegador recebe o layout dela, e o quadro recarrega uns 2 s depois de conectar (vacPrefs). Num computador lento a pessoa já abriu a janela da conta ou já está
+     digitando: a recarga espera. O aviso de 1 s da casca também pode atrasar: o avatar nunca fica tapado */
+  if (so.includes('lento')) await duas('portal', 'Módulo Administração', async A => {
+    A.p.setDefaultTimeout(12000); await quieta(A); await A.p.evaluate(() => localStorage.setItem('vac.app.' + vacAppHost.scope + '.vac.prefs.forcar', '1')); await forca(A.p); await vigia(A.p); await A.f.waitForFunction(() => localStorage.getItem('vac.prefs.dono'), null, { timeout: 20000 }); const c = CAMPOS.portal[0];
+    const recarrega = f => f.evaluate(() => { window.__antes = 1; });
+    await caso('computador lento: a janela da conta aberta logo depois de outra pessoa entrar não some na recarga do layout', async () => {
+      await troca(A.p, BIA); const f = await conta(A.p); await recarrega(f); await A.p.waitForTimeout(8000); assert.equal(await f.locator('#vlTroca').isVisible(), true, 'a janela sumiu'); await f.locator('#vlX').click();
+      await f.waitForFunction(() => !window.__antes, null, { timeout: 15000 }); });   /* com a janela fechada, a recarga acontece */
+    await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
+      await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
+    await caso('computador lento: com o relógio da casca parado, sai e volta, troca duas vezes seguidas, e o avatar funciona', async () => {
+      await A.p.evaluate(() => { const o = window.setInterval; for (let k = 0, i = o(() => { }, 1e9); k < 4000; k++) clearInterval(i - k); window.setInterval = (f, ms, ...a) => o(f, ms === 1000 ? 1e9 : ms, ...a); });
+      const f = await conta(A.p); await f.locator('#vlSair').click(); if (await pergunta(f)) await f.locator('#vlDescarta').click(); await A.p.waitForFunction(() => document.body.classList.contains('vac-porta')); await digitaConta(A.p, f, ANA); await A.p.waitForFunction(() => !document.body.classList.contains('vac-porta'), null, { timeout: 5000 });
+      for (const id of [BIA, ANA]) { await troca(A.p, id); await A.p.waitForFunction(id => vacAppHost.usuario?.codigo === id, id); } await vai(A, 'portal'); assert.equal(await eu(A), ANA); });
+  }, ['A'], { bases });
+  /* prazo vencido na mesma aba: o que está na fila não é texto não salvo; a pessoa não lança de novo */
+  if (so.includes('fila')) await duas('gel', 'Módulo ' + TITULO.gel, async A => {
+    A.p.setDefaultTimeout(25000); await quieta(A); await forca(A.p); await vigia(A.p); await A.p.waitForTimeout(2500); const nome = await A.f.evaluate(() => vacPessoa.eu().nome);
+    const obs = async t => JSON.stringify((await A.p.evaluate(() => __ler('fifo-base.json'))).prodlog).split('"' + t + '"').length - 1;
+    await caso('Gel, a pasta para e o prazo vence em Trocar usuário: não pergunta de texto não salvo, não diz "descartado" e grava uma vez com a Ana', async () => {
+      await A.p.evaluate(() => { window.__vacPrazoTrocaMs = 3000; }); await lenta(A, 1e9); await abre(A, CAMPOS.gel[0]); await A.f.evaluate(() => { ui.rgDraft.orders = [{ cat: '', t: 1000 }]; ui.rgDraft.resp = ui.rgDraft.resp || 'Ana'; render(); }); await digita(A, CAMPOS.gel[0][2], 'NA-FILA'); await avisos(A.p);
+      await A.f.locator('[data-act="rgSave"]').click(); await A.f.waitForFunction(() => vacPagina.escrita() === 'gravando'); const f = await conta(A.p); await f.evaluate(() => { window.__vacPrazoTrocaMs = 3000; }); await f.locator('#vlTroca').click();
+      await Promise.race([f.locator('#vlId').waitFor(), f.locator('#vlDescarta').waitFor()]); assert.equal(await f.locator('#vlDescarta').count(), 0, 'perguntou do que está na fila'); await digitaConta(A.p, f, BIA); await vai(A, 'gel'); assert.equal(await eu(A), BIA); await quieta(A); await A.p.waitForTimeout(500);
+      assert.equal(conta1(await avisos(A.p), AVISO), 0, 'disse que descartou'); assert.equal(await obs('NA-FILA'), 1); });
+  }, ['A'], { bases });
   if (so.includes('ficha')) await duas('portal', 'Módulo Administração', async A => {
     A.p.setDefaultTimeout(15000); await quieta(A); await forca(A.p); await A.p.waitForTimeout(2500); await A.f.evaluate(() => { try { Lock.on(Cad.D.seguranca?.senhaHash || 'x'); } catch (e) { } });
     await caso('Administração: ficha salva e ainda aberta não é texto por salvar', async () => {

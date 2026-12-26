@@ -3633,7 +3633,7 @@ const vacLogin = (() => {
       const meu = el; el.dataset.passo = 'gravando';
       corpo('<p role="status"><b>Terminando de gravar</b></p><p class="vl-s">A troca segue quando a gravação em curso terminar.</p><div class="vl-a"><button type="button" class="vl-btn p" id="vlVolta">Voltar</button></div>');
       el.querySelector('#vlVolta').onclick = fechar; el.querySelector('#vlVolta').focus();
-      for (const t0 = Date.now(); grava() &amp;&amp; Date.now() - t0 < (window.__vacPrazoTrocaMs || 30000);) { await new Promise(r => setTimeout(r, 100)); if (el !== meu) return; }
+      for (const t0 = performance.now(); grava() &amp;&amp; performance.now() - t0 < (window.__vacPrazoTrocaMs || 30000);) { await new Promise(r => setTimeout(r, 100)); if (el !== meu) return; }
       if (grava()) try { if (window.__vacEmbedded) parent.vacAppHost.esgotar(); else window.vacPagina.esgota(); } catch (x) { }
     }
     let L = []; try { L = window.__vacEmbedded ? parent.vacAppHost.textoNaoSalvo() : window.vacPagina.temDigitado() ? [nomePagina()] : []; } catch (x) { }
@@ -3863,6 +3863,9 @@ const vacPrefs = (() => {
     const P = perfilLay(), ch = (F &amp;&amp; F.chaves) || {}, a = atuais();
     for (const k of Object.keys(a)) { if (k === 'vac.theme' || !conhece(k)) continue; const x = ch[k]; const v = x ? valorDe(Object.assign({ k }, x), P) : (P[k] ?? null); if ((a[k] ?? null) !== v) aplicarLocal(k, v); }
     metaSet({}); L.set('vac.prefs.dono', uid()); return !!dono; }
+  /* a recarga que aplica o layout de quem entrou espera fechar a janela aberta (login ou ficha), o campo em uso e o texto não salvo, e a gravação em curso (num computador lento ela derrubava a janela ou o texto) */
+  const emUso = () => { try { const a = document.activeElement, v = window.vacPagina; return vacLogin.aberto || !!(window.frameElement &amp;&amp; frameElement.dataset.modal === '1') || !!(a &amp;&amp; a.matches('input,textarea,select,[contenteditable]')) || !!v &amp;&amp; (v.escrita() === 'gravando' || v.temDigitado()); } catch (e) { return false; } };
+  function recarrega() { if (emUso()) setTimeout(recarrega, 1000); else location.reload(); }
   async function sincronizar(op = {}) {
     if (!ativo() || !pasta()) return { feito: false };
     let F = null;
@@ -3877,7 +3880,7 @@ const vacPrefs = (() => {
     m.__snap = retrato(m.__snap, atuais()); metaSet(m);
     if (novas) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: uid(), atualizadoEm: new Date().toISOString(), por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: gravação', e); return { feito: false, erro: String(e.message || e), aplicou }; } }
     ultimo = { em: new Date().toISOString(), aplicou, gravou: novas };
-    if (aplicou &amp;&amp; !op.semRecarregar) { const f = 'vac.prefs.recarregou.' + uid(); let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } location.reload(); } }
+    if (aplicou &amp;&amp; !op.semRecarregar) { const f = 'vac.prefs.recarregou.' + uid(); let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } recarrega(); } }
     return { feito: true, aplicou, gravou: novas };
   }
   const mudou = () => { if (quieto || !ativo()) return; clearTimeout(tmr); tmr = setTimeout(() => sincronizar({ semRecarregar: true }), 2500); };
@@ -4448,12 +4451,13 @@ window.vacPagina = (() => {
   const BUSCA = /busc|filtr|pesquis|procur/i, emJanelaFechada = c => { for (let e = c; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return !!c.closest('.modal,.overlay,.mod-bg,#mForm,dialog'); return false; };
   /* salvando: outra pessoa entrou com uma gravação em curso. O que estava no formulário do último clique (a menor caixa em volta do botão com algo digitado), e não mudou desde então, é o que
      está sendo gravado: não foi descartado. Texto em outro lugar conta */
-  let ultClique = null;
+  let ultClique = null, prazoDe;   /* prazoDe: o formulário que estava sendo gravado quando o prazo venceu: está na fila (ou foi baixado), não é texto não salvo */
   document.addEventListener('click', ev => { const b = ev.target.closest &amp;&amp; ev.target.closest('button,[role=button],a,input[type=submit]'); if (!b) return; const L = [...tocados].filter(([c, t]) => c.isConnected &amp;&amp; !t.segredo); let a = b.closest('.overlay,.mod-bg,.modal.on,#mForm') || b; while (a &amp;&amp; a !== document.body &amp;&amp; !L.some(([c]) => a.contains(c))) a = a.parentElement; ultClique = a &amp;&amp; a !== document.body ? { a, v: new Map(L.filter(([c]) => a.contains(c)).map(([c]) => [c, lerCampo(c)])) } : null; }, true);
   /* a página salvou o formulário e ele continua aberto: o que está nele não é mais texto por salvar */
   function nadaDigitado(caixa) { if (!caixa) return; if (rascunho &amp;&amp; (rascunho === caixa || caixa.contains(rascunho) || rascunho.contains(caixa) || !rascunho.isConnected)) rascunho = null; for (const [c, t] of [...tocados]) if (caixa.contains(c) || !c.isConnected &amp;&amp; String(t.k).length &amp;&amp; [...caixa.querySelectorAll(CAMPO)].some(e => sigCampo(e) === t.k)) tocados.delete(c); }
   function temDigitado(salvando) {
     try {
+      salvando = salvando || !!prazoDe &amp;&amp; prazoDe === ultClique;
       if (saiu.length) return true;
       if (!salvando &amp;&amp; rascunhoAberto() || salvando &amp;&amp; rascunhoAberto() &amp;&amp; !(ultClique &amp;&amp; (ultClique.a === rascunho || rascunho.contains(ultClique.a)))) return true;
       if (!salvando &amp;&amp; typeof vacRascunho === 'function' &amp;&amp; vacRascunho()) return true;
@@ -4488,7 +4492,7 @@ window.vacPagina = (() => {
      alteração segue pela fila durável, com quem a fez. Depois disso escrita() só diz 'gravando' se a alteração não ficou guardada neste navegador (cheio): aí a casca oferece baixá-la */
   let esgotou = false; const presas = new Set();
   function prazo(p) { return new Promise((ok, no) => { presas.add(no); Promise.resolve(p).then(ok, no).finally(() => presas.delete(no)); }); }
-  function esgota() { esgotou = true; const L = [...presas]; presas.clear(); for (const no of L) no(new Error('a pasta não respondeu em 30 s')); }
+  function esgota() { esgotou = true; prazoDe = ultClique = ultClique || { a: document.createElement('i'), v: new Map() }; const L = [...presas]; presas.clear(); for (const no of L) no(new Error('a pasta não respondeu em 30 s')); }
   function guardada() {
     try {
       switch (id()) {
@@ -4506,7 +4510,7 @@ window.vacPagina = (() => {
   function baixarNaoGuardada() {
     const X = { oee: () => JSON.parse(Store.pendingExport()), portal: () => ({ base: Store.pending ? Store.B : null, cadastro: Cad.fila }), perdas: () => WF.leg() ? B : WF.Q, gel: () => FS.pending, projetos: () => [] };
     const v = { schema: 'vac-alteracoes-nao-gravadas', pagina: id(), baixadaEm: new Date().toISOString(), alteracoes: (X[id()] || (() => Store.queue))() };
-    const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(v, null, 1)], { type: 'application/json' })); a.href = u; a.download = id() + '_NAO-GRAVADO_' + v.baixadaEm.replace(/[:.]/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); return v;
+    vacDownloadBlob(new Blob([JSON.stringify(v, null, 1)], { type: 'application/json' }), id() + '_NAO-GRAVADO_' + v.baixadaEm.replace(/[:.]/g, '-') + '.json'); return v;
   }
   return { pronto, pendente, conectado, conectar, semVinculo, formularioAberto, temDigitado, nadaDigitado, escrita, prazo, esgota, guardada, baixarNaoGuardada, ir: irAba, periodo, aoSoltar, digitado: () => guardaDigitado(true), guardando, marcaGravado, abas, aba: abaAtual, naAba: aba => id() === 'portal' &amp;&amp; aba in SEC_PORTAL ? mesmaAba(aba) : aba === abaAtual(), achaFoco, comandos,
     executarContaPropria, filaSoContaPropria, validarDocumentoConta, filaBootstrap, validarDocumentoInicial, filaRecria, validarDocumentoRecriado,
@@ -77845,70 +77849,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.4",
-      "sha256": "b43b352b65051bda1e2e7f10afaa33bcdba276ee973e2e3e70f2f451c57ad73a",
-      "bytes": 3070825
+      "sha256": "4ab225d72a0f847b31ae85f0e6b39c4e0e5cb2ff795498bba37968ffa1181a96",
+      "bytes": 3071639
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.25",
-      "sha256": "5d99855fdd995c7bd1b8589b5be3733eb17909a7bf5cf563ae2f4306c570b1ad",
-      "bytes": 1366559
+      "sha256": "b3fc883a14c4f2c7c03893e0bd0eef4ed2dcff04cd0c4b0de270d7d6296dbf28",
+      "bytes": 1367373
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.2",
-      "sha256": "aae5f6d42c044970763106932b52f4523845563344af9992d94d134642378bc3",
-      "bytes": 1958398
+      "sha256": "705ae974b10fd601937c337d3f7783cf0da0c9692b0f5c98780c2ac5992e3d2e",
+      "bytes": 1959212
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.2",
-      "sha256": "02e222e592db863872f5d677cc9fd891221be855e988b23450c7d3a948ea2297",
-      "bytes": 1164759
+      "sha256": "55bfca7945d4cf583740f280c0f52dcbdde4e065dab7b54994062bc20676b5d1",
+      "bytes": 1165573
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.3",
-      "sha256": "ad40d71edc4df818c2a2dbadb3aa06be829f95a467ba87cacfd9db07851e08fa",
-      "bytes": 1083100
+      "sha256": "5a94502823502969249557e91037d902057ba0e92cbd770789ab5f3cf1670cb2",
+      "bytes": 1083914
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.13",
-      "sha256": "6d58e3939601e9afcfa997987db87384464d8c731594bde68b66e574f8566c29",
-      "bytes": 1027201
+      "sha256": "de9bcc191d8f16b7d15023d75ac3cf68b8322e0dc59a6177c059b62665eca706",
+      "bytes": 1028015
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.5",
-      "sha256": "9e7e49530e99b3a2c5ce6bae9e7919da8122b1264a88dbbd737806dc3b02ff65",
-      "bytes": 1905488
+      "sha256": "d28bf69b02581b2cdcdc8740a3c0f100992f8397ca4b04c4c6e45ded3282b10e",
+      "bytes": 1906302
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8833b284b82775c38a3a1172707a27e8894edc1a71f85dfa239e2d4c4d5e034a",
-      "bytes": 861600
+      "sha256": "c3a3126daf5e51c2c13e873f0cb3902f28b5c1a64b9cc033e76682bb35c03e91",
+      "bytes": 862414
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.7",
-      "sha256": "27aac8b18ee4c2018a311798397776f631457c4feebf9b7cdd74ef3d62c02260",
-      "bytes": 2005610
+      "sha256": "92c4a4dcaeb353c84bb7936f36f9b531e7ffae7fb50838346cc8ab9b07584b47",
+      "bytes": 2006424
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c1172bbbea21b6ef0d2881d23b851584f8d299ce0fcf7d9d4ecfdfa1fed42063",
+  "enginesSha256": "647e0cff4647fb8645d7be90ff0d9a4a3fd3f879eb5f4a53ce965241d5c9bfa4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78953,7 +78957,7 @@ function App() {
         const b = cadBom.current; if (b &amp;&amp; next &amp;&amp; b.folder === folder &amp;&amp; +next.rev >= +b.cad.rev) cadBom.current = { ...b, cad: next };
         const l = loginAtual(); if (next &amp;&amp; l) cadUltimo.current = { folder, login: l, cad: next };
         setCad(next);
-      }, sairConsulta: () => sairConsulta(), trocouPessoa: (texto) => trocouRef.current(texto), search: () => {
+      }, sairConsulta: () => sairConsulta(), trocouPessoa: (texto) => trocouRef.current(texto), pessoa: () => { setUserId(currentUser()?.codigo || ""); setTique((n) => n + 1); }, search: () => {
     setQuery("");
     setSearch(true);
   }, navigate: (id, tab, hash) => navigate(id, tab, hash), rotaAtual: () => rotaMesma.current(routeFromHash()), sobrepor: (id, hash, origem) => sobreApi.current?.abrir(id, hash, origem) || false, fecharSobre: (motivo) => sobreApi.current?.fechar(motivo), sobre: () => sobreRef.current ? { ...sobreRef.current } : null, demonstrate: async () => {
@@ -79146,10 +79150,16 @@ function App() {
       navigate("portal");
       return;
     }
-    if (statuses.portal?.ready &amp;&amp; !frames.get("portal")?.dataset.vacTroca) {   /* TROCA-PESSOA: o quadro que vai recomeçar não recebe o login; o novo recebe */
-      frames.get("portal")?.contentWindow?.vacAutenticacao?.abrir({ trocar: true });
+    /* TROCA-PESSOA: o quadro que vai recomeçar não recebe o login; o novo recebe. O pedido só acaba com a janela aberta: quadro ainda abrindo é tentado de novo */
+    const abre = () => {
+      const f = frames.get("portal"), W = f?.contentWindow;
+      try { if (!statuses.portal?.ready || f.dataset.vacTroca || !W.vacPagina.pronto()) return false; W.vacAutenticacao.abrir({ trocar: true }); } catch { return false; }
       setUserDialog(false);
-    }
+      return true;
+    };
+    if (abre()) return;
+    const t = setInterval(abre, 150);
+    return () => clearInterval(t);
   }, [userDialog, route.page, statuses.portal?.ready]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -81979,6 +81989,7 @@ function publishStorage(origin, key, value, old) {
     if (win) win.dispatchEvent(new StorageEvent("storage", { key, newValue: value, oldValue: old }));
   }
   if (["vac.cadastros", "vac.sessao", "vac.userId"].includes(key)) callbacks.changed();
+  if (conta) setTimeout(() => callbacks.pessoa?.());   /* já com a sessão inteira gravada: a tela de entrada sai (ou aparece) sem esperar o relógio de 1 s */
 }
 const libraryRequests = /* @__PURE__ */ new Map();
 function loadLibrary(name) {

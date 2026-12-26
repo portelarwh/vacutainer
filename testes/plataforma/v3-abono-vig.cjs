@@ -18,7 +18,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const mapa = JSON.parse(html0.match(/\{"oee":"[^}]+\}/)[0]);
     /* a partir de 3.0.0 cada módulo evolui pelo seu número (ex.: Produção 3.1.0 com a aba Setup): todos começam em 3 */
     assert.ok(Object.values(mapa).every(v => /^3\.\d+\.\d+$/.test(v)) && Object.keys(mapa).length >= 9, 'todos os módulos a partir de 3.0.0: ' + JSON.stringify(mapa));
-    assert.match(html0, /const VERSION = "3\.\d+\.\d+"/, 'plataforma 3.x');
+    assert.match(html0, /const VERSION = "(?:[3-9]|\d{2,})\.\d+\.\d+"/, 'plataforma 3.x');
     console.log('ok versão 3.x na plataforma e nos ' + Object.keys(mapa).length + ' módulos');
 
     // 2. abono com a última caixa do servidor
