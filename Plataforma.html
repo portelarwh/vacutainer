@@ -1943,11 +1943,13 @@ async function vacTrocaBaixar(S) {
     const sai = vacTrocaDe(S, 'baixar').filter(o => T.includes(o)), k = sai.length, fica = n - k;
     if (k &amp;&amp; !confirm(`O arquivo foi salvo?\n\nOK tira ${k === 1 ? '1 alteração' : k + ' alterações'} da fila deste navegador.${fica ? ` ${fica === 1 ? 'A outra continua guardada: ' : 'As outras ' + fica + ' continuam guardadas: '}` + S.trocaNota() : ''} Cancele se o arquivo não chegou: nada sai da fila.${S.trocaVe(sai)}`)) return;
     const saiu = k ? await S.trocaTira(sai) : 0, resta = n - saiu; await S.reload(); vacRedesenha();
-    if (resta) vacToast(`Arquivo baixado. ${resta === 1 ? '1 alteração continua ' : resta + ' alterações continuam '}${S.fila &amp;&amp; S.fila.erro ? 'só nesta página, sem estar guardada' + (resta === 1 ? '' : 's') + ' neste navegador' : resta === 1 ? 'guardada neste navegador' : 'guardadas neste navegador'}. ${S.trocaNota()}`, !saiu); return;
+    if (resta) vacToast(`Arquivo baixado. ${resta === 1 ? '1 alteração continua ' : resta + ' alterações continuam '}${vacPerde(S.fila, vacTrocadas(S)) ? 'só nesta página, sem estar guardada' + (resta === 1 ? '' : 's') + ' neste navegador' : resta === 1 ? 'guardada neste navegador' : 'guardadas neste navegador'}. ${S.trocaNota()}`, !saiu); return;
   }
   if (!confirm(`O arquivo foi salvo?\n\nOK tira ${n === 1 ? 'a alteração' : 'as ' + n + ' alterações'} da fila deste navegador. Cancele se o arquivo não chegou: nada sai da fila.`)) return;
   const fora = new Set(T); S.queue = S.queue.filter(o => !fora.has(o)); S.lastErr = ''; await S.cache(); if (C.length &amp;&amp; S.fila) { await S.fila.esquecer(C.map(o => o.qid)); S._trocConf = []; } await S.reload(); vacRedesenha();
 }
+/* o navegador não guardou estas alterações: a fila durável recusou e a reserva (uma chave por alteração) também não tem */
+const vacPerde = (fila, L) => !!(fila &amp;&amp; fila.erro) &amp;&amp; L.some(o => { try { return !localStorage.getItem('vac.reserva.' + fila.pagina + '|' + o.qid); } catch (e) { return true; } });
 /* faixa fixa acima de #main (visível também dentro da plataforma, onde o topo do módulo fica oculto) */
 function vacFaixaTroca(S) {
   let el = document.getElementById('vacTroca'); const m = document.getElementById('main') || document.querySelector('main'), T = S.test ? [] : vacTrocadas(S), C = S.test ? [] : (S._trocConf || []);
@@ -1956,7 +1958,7 @@ function vacFaixaTroca(S) {
     el.style.cssText = 'border:1px solid color-mix(in srgb,var(--crit) 35%,var(--line));background:var(--crit-bg);color:var(--crit);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px'; m.before(el); }
   el._S = S;   /* de quem é a faixa: a Administração (cadastro) e o Gel têm fila própria, fora do Store */
   const n = T.length + C.length, o = S._outrasAbas || 0;
-  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e ' : n + ' alterações desta aba não foram gravadas nela e ') + (S.fila &amp;&amp; S.fila.erro ? '<b>não ' + (n === 1 ? 'está guardada' : 'estão guardadas') + ' neste navegador</b> (sem espaço ou armazenamento bloqueado): ao fechar ou atualizar a página, ' + (n === 1 ? 'ela se perde. Baixe-a' : 'elas se perdem. Baixe-as') + ' agora.' : (n === 1 ? 'continua' : 'continuam') + ' neste navegador.') + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (S.trocaNota &amp;&amp; T.some(x => !S.trocaPode(x, 'gravar')) ? ' ' + S.trocaNota() : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
+  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e ' : n + ' alterações desta aba não foram gravadas nela e ') + (vacPerde(S.fila, T) ? '<b>não ' + (n === 1 ? 'está guardada' : 'estão guardadas') + ' neste navegador</b> (sem espaço ou armazenamento bloqueado): ao fechar ou atualizar a página, ' + (n === 1 ? 'ela se perde. Baixe-a' : 'elas se perdem. Baixe-as') + ' agora.' : (n === 1 ? 'continua' : 'continuam') + ' neste navegador.') + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (S.trocaNota &amp;&amp; T.some(x => !S.trocaPode(x, 'gravar')) ? ' ' + S.trocaNota() : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
   if (S.fila &amp;&amp; !el._contando) { el._contando = true; S.fila.outras().then(x => { el._contando = false; if ((x || 0) !== (S._outrasAbas || 0)) { S._outrasAbas = x || 0; vacFaixaTroca(S); } }, () => { el._contando = false; }); }
 }
@@ -9512,7 +9514,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* tira da fila o que não pode gravar agora e devolve o que pode */
  reter(lote,D){const R=this.presas(lote,D);if(!R.size)return lote;
   const L=[...R.keys()],novas=L.filter(o=>!o._retida&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(o.id)));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
-  this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. ${this.fq&amp;&amp;this.fq.erro?'Não coube neste navegador e se perde ao fechar a página: veja em Cadastros e no aviso no alto da página':`Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros`}.`,9000,true);
+  this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. ${vacPerde(this.fq,novas)?'Não coube neste navegador e se perde ao fechar a página: veja em Cadastros e no aviso no alto da página':`Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros`}.`,9000,true);
   return lote.filter(o=>!R.has(o))},
  /* autor desativado ou fora do cadastro: quem edita os assuntos da alteração pode descartar (nunca aplicar em nome dele) */
  autorFora(o){const u=o.porId&amp;&amp;this.base?cadItem('usuarios',o.porId,this.base):null;return!!o.porId&amp;&amp;!!this.base&amp;&amp;(!u||u.ativo===false)},
@@ -77983,70 +77985,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "a9e54a8e767dd241f336547c5f87e6de06143a67397d97255005182d9b1ba687",
-      "bytes": 3080807
+      "sha256": "725e7890eed18d45f34a7e38295d6217e4aff493df184793d0d3e8c55227d002",
+      "bytes": 3081130
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "a7b479e24b0c71599b60b6f6bf8f820ed45db033f5b7a2c2bdde5f8ac22badf0",
-      "bytes": 1376817
+      "sha256": "efcecd3f910cf7cc3cf6c7ae582db94da512cbfdfec588751aac2f3373e26c1e",
+      "bytes": 1377140
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "98552849fa0d82b538e8e58c84c565dc31e95dab5861e5d8be1b4af6909821b4",
-      "bytes": 1970674
+      "sha256": "108959ba6880e4740069c3fdef709c9607331b2e24fcae085a48771fbc9bbceb",
+      "bytes": 1970997
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "6133e76577d6ec03a72f38698d6df731133b79d2660a4b2ce7d92807682fe5c2",
-      "bytes": 1173546
+      "sha256": "6be90e878af18d1f9574ffe1f70e4cd84f0f94870101d55b25d377b094e8f0d0",
+      "bytes": 1173869
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "0e4488cb3f7e1ac9875791406ac3cd3195632135a8e3f9d4d51e2c20cf2d1124",
-      "bytes": 1091888
+      "sha256": "ad5ce8c111df907a3d7fdf22c716ffec8d228e858c309cf898cc85c3e51323b8",
+      "bytes": 1092211
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "60abcd3ea700835b405679212052801a75e9ae7f02017664ea2a7f79d9071423",
-      "bytes": 1035988
+      "sha256": "ef78efa4aa2e298bd2fdeeab1549a2f5e37927321edadba42436329db177e1e1",
+      "bytes": 1036311
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "0987942942f222e7cc64ce3c1f05c0b85a6ec5db45ea033459400c0827a60e53",
-      "bytes": 1914277
+      "sha256": "ba083cfe0ec16c212566be75d80bbada65c687b8e464e8ea7bfb424ba0c70a49",
+      "bytes": 1914600
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2bdb65a86534000fe41414852969da7d5d79e6c4f10ccd82321660a7fce13ff8",
-      "bytes": 869824
+      "sha256": "aae18eadf92d8641a213fc94ee103438befc90442ebd730001eac7b286066d20",
+      "bytes": 870147
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "9a87e6f0445100dc4f144b2e3b81d0487830587ee202a89f3784701d61725c74",
-      "bytes": 2021594
+      "sha256": "1c3c02a68a11e3f077a41942813229de919c29856eca7c900ab8411be1039d90",
+      "bytes": 2021919
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "947020d2754336f91037dd85c965553e479324b62e06b56bdee8dc6f465f5102",
+  "enginesSha256": "a3ef20f0d42d3671ab6216d13b701e006af795ecff93cb6af1fd2f347c66109b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -50,11 +50,10 @@ const C = {
   3: [['gel', 'perdas', 'portal', 'ordens', ...COMUM], id => com(id, async T => {
     if (id === 'ordens') await T.ev(() => { window.__cai = 0; }); const t = await T.faz(id === 'ordens' ? 'a1' : 'zzantiga'); await T.w(1500); const tinha = await T.tem(t);
     /* a cópia deste navegador passa a ser a da versão anterior: mesmo conteúdo, sem baseId, com o formato de antes */
-    const n = await T.ev(async () => { let n = 0; const velha = o => { if (!o || typeof o !== 'object' || Array.isArray(o) || !('baseId' in o)) return 0; delete o.baseId; delete o.schemaVersion; return 1; };
-      for (const k of Object.keys(localStorage.chaves ? Object.fromEntries(localStorage.chaves().map(k => [k, 1])) : localStorage)) { try { const o = JSON.parse(localStorage.getItem(k)); if (velha(o)) { localStorage.setItem(k, JSON.stringify(o)); n++; } } catch (e) { } }
-      for (const b of await indexedDB.databases()) { const nome = b.name.replace(/^A::/, ''); if (/vac-fila/.test(nome)) continue; const d = await new Promise(r => { const q = indexedDB.open(nome); q.onsuccess = () => r(q.result); q.onerror = () => r(null); q.onblocked = () => r(null); }); if (!d) continue;
-        for (const st of d.objectStoreNames) await new Promise(r => { const t = d.transaction(st, 'readwrite'), s = t.objectStore(st), q = s.openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; let v = c.value, txt = typeof v === 'string'; try { if (txt) v = JSON.parse(v); } catch (e) { return c.continue(); }
-          const alvo = v && typeof v === 'object' ? [v, v.db, v.base, v.b, v.B, v.dados] : []; if (alvo.map(velha).some(Boolean)) { n++; try { c.update(txt ? JSON.stringify(v) : v); } catch (e) { } } c.continue(); }; t.oncomplete = r; t.onerror = r; }); d.close(); } return n; });
+    const n = await T.ev(async id => { const velha = o => { if (!o || typeof o !== 'object' || !('baseId' in o)) return 0; delete o.baseId; delete o.schemaVersion; return 1; };
+      if (id === 'gel') { await new Promise(r => setTimeout(r, 600)); const d = JSON.parse(await idb.get('data')), n = velha(d); await idb.set('data', JSON.stringify(d)); return n; }
+      if (/paradas|equip|inic|linha/.test(id)) { const d = LS.get(id + '.cache', null), n = velha(d); LS.set(id + '.cache', d); return n; }
+      const I = id === 'portal' ? Store.idb : IDB, k = id === 'ordens' ? 'ordens' : 'base', d = await I.get(k), n = velha(d); await I.set(k, d); return n; }, id);
     await T.tira(); T.A.dial.length = 0; await T.f5(1); await T.w(3000); const dito = await T.tela();
     if (id === 'ordens') await T.ev(async () => { App.route = 'ordens'; await Ord.carregar(); render(); }); const semNada = !await T.ev(T.m.faz, id === 'ordens' ? 'b2' : 'zznova').then(() => 0, () => 1); await T.w(2500); await T.ev(T.m.grava).catch(() => { }); await T.w(2500); const d = await T.ler();
     caso(tinha && n > 0 && !JSON.stringify(d).includes(t), `${id} · 3 cópia de versão anterior: nada dela entra na base nova`, { tinha, n, semNada, criou: !!d, dial: T.A.dial.map(x => x.slice(0, 200)) });
