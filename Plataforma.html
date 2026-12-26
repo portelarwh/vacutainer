@@ -1943,7 +1943,7 @@ async function vacTrocaBaixar(S) {
     const sai = vacTrocaDe(S, 'baixar').filter(o => T.includes(o)), k = sai.length, fica = n - k;
     if (k &amp;&amp; !confirm(`O arquivo foi salvo?\n\nOK tira ${k === 1 ? '1 alteração' : k + ' alterações'} da fila deste navegador.${fica ? ` ${fica === 1 ? 'A outra continua guardada: ' : 'As outras ' + fica + ' continuam guardadas: '}` + S.trocaNota() : ''} Cancele se o arquivo não chegou: nada sai da fila.${S.trocaVe(sai)}`)) return;
     const saiu = k ? await S.trocaTira(sai) : 0, resta = n - saiu; await S.reload(); vacRedesenha();
-    if (resta) vacToast(`Arquivo baixado. ${resta === 1 ? '1 alteração continua guardada' : resta + ' alterações continuam guardadas'} neste navegador. ${S.trocaNota()}`, !saiu); return;
+    if (resta) vacToast(`Arquivo baixado. ${resta === 1 ? '1 alteração continua ' : resta + ' alterações continuam '}${S.fila &amp;&amp; S.fila.erro ? 'só nesta página, sem estar guardada' + (resta === 1 ? '' : 's') + ' neste navegador' : resta === 1 ? 'guardada neste navegador' : 'guardadas neste navegador'}. ${S.trocaNota()}`, !saiu); return;
   }
   if (!confirm(`O arquivo foi salvo?\n\nOK tira ${n === 1 ? 'a alteração' : 'as ' + n + ' alterações'} da fila deste navegador. Cancele se o arquivo não chegou: nada sai da fila.`)) return;
   const fora = new Set(T); S.queue = S.queue.filter(o => !fora.has(o)); S.lastErr = ''; await S.cache(); if (C.length &amp;&amp; S.fila) { await S.fila.esquecer(C.map(o => o.qid)); S._trocConf = []; } await S.reload(); vacRedesenha();
@@ -1956,7 +1956,7 @@ function vacFaixaTroca(S) {
     el.style.cssText = 'border:1px solid color-mix(in srgb,var(--crit) 35%,var(--line));background:var(--crit-bg);color:var(--crit);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px'; m.before(el); }
   el._S = S;   /* de quem é a faixa: a Administração (cadastro) e o Gel têm fila própria, fora do Store */
   const n = T.length + C.length, o = S._outrasAbas || 0;
-  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e continua' : n + ' alterações desta aba não foram gravadas nela e continuam') + ' neste navegador.' + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (S.trocaNota &amp;&amp; T.some(x => !S.trocaPode(x, 'gravar')) ? ' ' + S.trocaNota() : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
+  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e ' : n + ' alterações desta aba não foram gravadas nela e ') + (S.fila &amp;&amp; S.fila.erro ? '<b>não ' + (n === 1 ? 'está guardada' : 'estão guardadas') + ' neste navegador</b> (sem espaço ou armazenamento bloqueado): ao fechar ou atualizar a página, ' + (n === 1 ? 'ela se perde. Baixe-a' : 'elas se perdem. Baixe-as') + ' agora.' : (n === 1 ? 'continua' : 'continuam') + ' neste navegador.') + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (S.trocaNota &amp;&amp; T.some(x => !S.trocaPode(x, 'gravar')) ? ' ' + S.trocaNota() : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
   if (S.fila &amp;&amp; !el._contando) { el._contando = true; S.fila.outras().then(x => { el._contando = false; if ((x || 0) !== (S._outrasAbas || 0)) { S._outrasAbas = x || 0; vacFaixaTroca(S); } }, () => { el._contando = false; }); }
 }
@@ -9512,7 +9512,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  /* tira da fila o que não pode gravar agora e devolve o que pode */
  reter(lote,D){const R=this.presas(lote,D);if(!R.size)return lote;
   const L=[...R.keys()],novas=L.filter(o=>!o._retida&amp;&amp;!(this._esperando&amp;&amp;this._esperando.has(o.id)));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
-  this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros.`,9000,true);
+  this.fila=this.fila.filter(o=>!R.has(o));this.retidas=this.retidas.concat(L);if(novas.length)toast(`${novas.length} ${novas.length>1?'alterações não gravadas':'alteração não gravada'}: ${novas[0]._retida}. ${this.fq&amp;&amp;this.fq.erro?'Não coube neste navegador e se perde ao fechar a página: veja em Cadastros e no aviso no alto da página':`Continua${novas.length>1?'m':''} guardada${novas.length>1?'s':''} neste navegador; veja em Cadastros`}.`,9000,true);
   return lote.filter(o=>!R.has(o))},
  /* autor desativado ou fora do cadastro: quem edita os assuntos da alteração pode descartar (nunca aplicar em nome dele) */
  autorFora(o){const u=o.porId&amp;&amp;this.base?cadItem('usuarios',o.porId,this.base):null;return!!o.porId&amp;&amp;!!this.base&amp;&amp;(!u||u.ativo===false)},
@@ -9535,7 +9535,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  _v:{outrasFilas:[],origem:'',lastErr:'',get queue(){return Cad.fila},set queue(L){Cad.fila=L},get test(){return Store.mode==='teste'},
   fila:{set origem(o){if(Cad.fq)Cad.fq.origem=o},get erro(){return Cad.fq?Cad.fq.erro:''},pagina:'portal-cad',reservar(){},espelhar:()=>Cad.persistFila(),confirmadas:()=>Cad.fq.confirmadas()}},
  /* as retidas de outro cadastro no formato da faixa comum (vacFaixaTroca): gravar no de agora, com a permissão de quem fez conferida de novo, ou baixar e tirar da fila */
- _tr:{trocaTit:'O cadastro em 00. Bases foi trocado por outro',lastErr:'',_trocConf:[],fila:{pagina:'portal-cad',outras:async()=>0,esquecer:async()=>{}},
+ _tr:{trocaTit:'O cadastro em 00. Bases foi trocado por outro',lastErr:'',_trocConf:[],fila:{pagina:'portal-cad',get erro(){return Cad.fq?Cad.fq.erro:''},outras:async()=>0,esquecer:async()=>{}},
   /* CAD-FILA-PERM também na faixa: gravar no cadastro de agora, só quem fez, com a sessão aberta (a permissão dele é conferida na gravação); tirar da fila, quem podeDescartar, com a edição
      liberada quando é de outra pessoa. A de outra pessoa sai com a linha na auditoria, no nome de quem descartou; sem a linha, nada sai */
   trocaPode(o,que){const meu=!!vacSessaoValida()&amp;&amp;!!o.porId&amp;&amp;o.porId===uidAtual();return meu||que==='baixar'&amp;&amp;Cad.podeDescartar(o)&amp;&amp;admAssuntosOp(o).every(a=>Cad.podeEditarAssunto(a,true))},
@@ -36189,10 +36189,10 @@ function jPerdas(c,ids){if(c.restaura)return[{lp:'',motivo:J_REST}];if(c.imports
   return av}
 /* TROCA-BASE-ID (26/12/2026): a alteração feita sobre outra base (baseId diferente do da base da pasta) não entra nesta. Fica em FS.troc, guardada na fila durável, com a faixa
    comum (vacFaixaTroca); volta sozinha se a base dela voltar. A restauração na fila leva a identidade do backup: o que foi feito depois dela segue com ela */
-const TROC_AV={lp:'',motivo:'a base em 00. Bases foi trocada por outra. A alteração ficou guardada neste navegador, fora dela; escolha no aviso no alto da página o que fazer'};
+const TROC_AV={lp:'',get motivo(){return 'a base em 00. Bases foi trocada por outra. A alteração '+(vacFila('gel').erro?'não coube neste navegador e se perde ao fechar a página; baixe-a agora no aviso no alto da página':'ficou guardada neste navegador, fora dela; escolha no aviso no alto da página o que fazer')}};
 function trocSepara(id){const T=FS.troc.length?vacOrdemFila(FS.troc.concat(FS.pending)):FS.pending,vale=new Set([id]);FS.troc=[];
   FS.pending=T.filter(c=>{if(id&amp;&amp;c._base!==''&amp;&amp;!vale.has(c._base)){FS.troc.push(c);if(c._tela)c._tela.erro=[TROC_AV];return false}if(c.restaura&amp;&amp;c.baseId)vale.add(c.baseId);return true})}
-const gelTroca={lastErr:'',_trocConf:[],fila:{pagina:'gel',outras:async()=>0,esquecer:async()=>{}},get test(){return ui.demo||S.mode!=='file'},get dirName(){return FS.base?FS.base.name:''},get origem(){return FS.pasta||''},
+const gelTroca={lastErr:'',_trocConf:[],fila:{pagina:'gel',get erro(){return vacFila('gel').erro},outras:async()=>0,esquecer:async()=>{}},get test(){return ui.demo||S.mode!=='file'},get dirName(){return FS.base?FS.base.name:''},get origem(){return FS.pasta||''},
   get _lida(){const k=S.baseId+'|'+(FS.rev||0);if(this._k!==k){this._k=k;this._l={ids:new Set(),n:0,rev:FS.rev||0,baseId:S.baseId}}return this._l},
   get queue(){return FS.troc},set queue(L){FS.troc=L},reload:()=>fsRefresh(),cache:()=>fsPendSave(),save:async()=>{FS.mod=0;await fsRefresh()}};
 // entra a base relida: tira da fila o que já está nela, devolve o que se perdeu e reaplica o resto por cima
@@ -77983,70 +77983,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "3ce25dcac1d865d7dbad296998aa7feff60f0d7c0844f91348ace4d08bcb8862",
-      "bytes": 3080359
+      "sha256": "a9e54a8e767dd241f336547c5f87e6de06143a67397d97255005182d9b1ba687",
+      "bytes": 3080807
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "ff13a9b26e227589fc3022b83edaf03542c1dd5fded3b01af55c12939b51d380",
-      "bytes": 1376369
+      "sha256": "a7b479e24b0c71599b60b6f6bf8f820ed45db033f5b7a2c2bdde5f8ac22badf0",
+      "bytes": 1376817
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "eb41531ba5d6d7f158b461382027e413b36d0b8113c70578e0504aab96a23085",
-      "bytes": 1970045
+      "sha256": "98552849fa0d82b538e8e58c84c565dc31e95dab5861e5d8be1b4af6909821b4",
+      "bytes": 1970674
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "a5753c7b457cb59411ead2aaaa2877132a36c16394e5753eabfae7141ba5efe6",
-      "bytes": 1173098
+      "sha256": "6133e76577d6ec03a72f38698d6df731133b79d2660a4b2ce7d92807682fe5c2",
+      "bytes": 1173546
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "f3e1fb615f3f13ac74bb25d23566b002f14e77720458883289496c3f887eea2f",
-      "bytes": 1091440
+      "sha256": "0e4488cb3f7e1ac9875791406ac3cd3195632135a8e3f9d4d51e2c20cf2d1124",
+      "bytes": 1091888
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "7f08d01fd7274e1e4044781f9b08778187ca1ade975134c6c97b56bf987a93bd",
-      "bytes": 1035540
+      "sha256": "60abcd3ea700835b405679212052801a75e9ae7f02017664ea2a7f79d9071423",
+      "bytes": 1035988
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "e9d7ca6d1e9c2983d6859c6782b1080ad7793ffaf21697384b90d27cd87bd9c2",
-      "bytes": 1913829
+      "sha256": "0987942942f222e7cc64ce3c1f05c0b85a6ec5db45ea033459400c0827a60e53",
+      "bytes": 1914277
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "3dfc460204719729e7609fd0169f565afe2346a61396eff665a56b790cec3c20",
-      "bytes": 869376
+      "sha256": "2bdb65a86534000fe41414852969da7d5d79e6c4f10ccd82321660a7fce13ff8",
+      "bytes": 869824
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "6f09028f4aa283b9f88419a851c1d002a489583b56f790a330e3d1977773f2b9",
-      "bytes": 2020969
+      "sha256": "9a87e6f0445100dc4f144b2e3b81d0487830587ee202a89f3784701d61725c74",
+      "bytes": 2021594
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ffa35f612d74c3f9f0a0bebe66cb650e3aace97fe18858cd9bf8bef67e05238c",
+  "enginesSha256": "947020d2754336f91037dd85c965553e479324b62e06b56bdee8dc6f465f5102",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -231,8 +231,9 @@ A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com po
 - **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação também não tem identidade: pode ser restaurado, e a base da pasta continua com a dela. Backup de versão anterior continua recusado.
 - **Cópia do navegador de versão anterior (Gel):** não aparece na tela nem entra na base nova. A tela diz isso e oferece Baixar cópia ou Descartar.
 - **Começar uma base nova na mesma pasta (Paradas, Equipamentos, Iniciativas e Linha 360°):** com o arquivo antigo fora da pasta e a cópia do navegador de versão anterior, **Recriar a base** oferece criar a base vazia, com confirmação. A pendente feita na base antiga continua na fila e a faixa pergunta. Pasta nova: a pergunta de criar a base é a de sempre.
+- **Navegador sem espaço:** se a alteração recusada não pôde ser guardada, a faixa diz que ela se perde ao fechar a página e pede para baixar agora.
 - **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
-- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
+- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Testes: `base-id` e `base-id-copia`.
 
 ## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
