@@ -1912,14 +1912,19 @@ function vacConfTrocadas(S, todas, info) { const C = (todas || []).filter(o => o
 async function vacRecusaTroca(S, fresh) { if (!fresh) return false; vacAncorar(S); const info = vacInfoBase(fresh); const n = S.queue.filter(o => o &amp;&amp; !vacContinuaOp(o, info)).length;
   if (n) { S._lida = info; if (S.fila) vacConfTrocadas(S, await S.fila.confirmadas(864e5), info); } return n > 0; }   /* recusada: a faixa conta também as confirmadas que esta base não tem */
 const vacRedesenha = () => { if (typeof render === 'function') render(); else if (typeof App !== 'undefined' &amp;&amp; App.render) App.render(); };
+/* S.trocaPode(o, 'gravar'|'baixar'), só no cadastro (CAD-FILA-PERM): a página com regra própria diz, na hora, de quais alterações a pessoa pode decidir. As outras ficam na fila
+   e a faixa diz por quê (S.trocaNota). S.trocaVe(L): o que a pessoa precisa ver antes de tirar. S.trocaTira(L): tira da fila com o registro da página. Sem elas, vale a fila toda, como sempre */
+const vacTrocaDe = (S, que) => { const T = vacTrocadas(S); return S.trocaPode ? T.filter(o => S.trocaPode(o, que)) : T; };
 async function vacTrocaGravar(S) {
-  await S.reload(); const L = S._lida, T = vacTrocadas(S), C = S._trocConf || [];
+  await S.reload(); const L = S._lida, T = vacTrocaDe(S, 'gravar'), C = S._trocConf || [];
+  if (L &amp;&amp; !(T.length + C.length) &amp;&amp; S.trocaNota &amp;&amp; vacTrocadas(S).length) { vacToast('Nada foi gravado. ' + S.trocaNota(), true); vacRedesenha(); return; }
   if (!L || !(T.length + C.length)) { vacRedesenha(); return; }
   const n = T.length, m = C.length, onde = `na base que está agora na pasta "${S.dirName}" (revisão ${L.rev})`;
   if (n &amp;&amp; !confirm(`Gravar ${n === 1 ? '1 alteração desta aba' : n + ' alterações desta aba'} ${onde}?\n\nA base que esta aba tinha lido não recebe nada. Alterações de outras abas continuam pendentes lá. Cancele para manter tudo pendente neste navegador.`)) return;
   /* confirmadas: já estão na base que a aba leu; só voltam se a pessoa disser que esta é a mesma base (restaurada ou copiada por cima). Cancelar as tira da lista */
   const comC = m > 0 &amp;&amp; confirm(`${m === 1 ? '1 alteração desta página já foi gravada' : m + ' alterações desta página já foram gravadas'} na base que esta aba leu e não ${m === 1 ? 'está' : 'estão'} nesta.\n\nOK grava ${m === 1 ? 'ela' : 'elas'} também ${onde}: só se esta for a mesma base, restaurada ou copiada por cima. ${m === 1 ? 'Ela é aplicada' : 'Elas são aplicadas'} de novo e pode${m === 1 ? '' : 'm'} substituir o que você gravou depois nos mesmos registros. Cancele se for outra base: ${m === 1 ? 'ela fica' : 'elas ficam'} só na base que esta aba leu.`);
   if (S._lida !== L) { vacToast('A base da pasta mudou durante a confirmação. Nada foi gravado; confira a faixa de novo.', true); vacRedesenha(); return; }
+  if (S.trocaPode) { const pode = vacTrocaDe(S, 'gravar'); if (T.some(o => !pode.includes(o))) { vacToast('A sessão, a permissão ou a fila mudou durante a confirmação. Nada foi gravado; confira a faixa de novo.', true); vacRedesenha(); return; } }
   for (const o of T) { o._anc = L.anc; o._base = L.baseId; if (o._viu) o._viu.troca = 1; }   /* LINHA-R01-VELHA: a pessoa mandou gravar nesta base; entra, e a Linha 360° avisa o que substituiu */   /* só as desta aba, e só para a base que a pessoa viu: outra troca no meio é recusada de novo */
   if (comC) { const naFila = new Set(S.queue.map(o => o.qid)), V = C.filter(o => !naFila.has(o.qid)).sort((x, y) => (+x._seq || 0) - (+y._seq || 0));   /* voltam na ordem em que foram feitas (a do IndexedDB é a do qid); a já registrada nesta base saiu em vacConfTrocadas: nada duplica */
     S.queue = V.map(({ _c, ...o }) => ({ ...o, ...(o._viu ? { _viu: { ...o._viu, troca: 1 } } : {}), _anc: L.anc, _base: L.baseId, _conf: _c })).concat(S.queue); if (typeof ordenarFila === 'function') S.queue = ordenarFila(S.queue); }
@@ -1931,6 +1936,12 @@ async function vacTrocaBaixar(S) {
   const T = vacTrocadas(S), C = S._trocConf || [], n = T.length + C.length; if (!n) { vacRedesenha(); return; }
   if (!confirm(`Baixar ${n === 1 ? 'a alteração desta aba' : 'as ' + n + ' alterações desta aba'} num arquivo e ler a base que está agora na pasta?\n\nO arquivo é para conferência e redigitação: ele não é importado de volta.`)) return;
   try { await vacBaixarRecuperacao(S, T.map(({ _anc, _base, _viu, ...o }) => o), C.map(({ _anc, _base, _viu, _c, ...o }) => o)); } catch (e) { vacToast('Não consegui baixar o arquivo (' + e.message + '). Nada saiu da fila.', true); return; }
+  if (S.trocaPode) {   /* só sai o que a regra da página deixa, conferido agora e de novo na retirada */
+    const sai = vacTrocaDe(S, 'baixar').filter(o => T.includes(o)), k = sai.length, fica = n - k;
+    if (k &amp;&amp; !confirm(`O arquivo foi salvo?\n\nOK tira ${k === 1 ? '1 alteração' : k + ' alterações'} da fila deste navegador.${fica ? ` ${fica === 1 ? 'A outra continua guardada: ' : 'As outras ' + fica + ' continuam guardadas: '}` + S.trocaNota() : ''} Cancele se o arquivo não chegou: nada sai da fila.${S.trocaVe(sai)}`)) return;
+    const saiu = k ? await S.trocaTira(sai) : 0, resta = n - saiu; await S.reload(); vacRedesenha();
+    if (resta) vacToast(`Arquivo baixado. ${resta === 1 ? '1 alteração continua guardada' : resta + ' alterações continuam guardadas'} neste navegador. ${S.trocaNota()}`, !saiu); return;
+  }
   if (!confirm(`O arquivo foi salvo?\n\nOK tira ${n === 1 ? 'a alteração' : 'as ' + n + ' alterações'} da fila deste navegador. Cancele se o arquivo não chegou: nada sai da fila.`)) return;
   const fora = new Set(T); S.queue = S.queue.filter(o => !fora.has(o)); S.lastErr = ''; await S.cache(); if (C.length &amp;&amp; S.fila) { await S.fila.esquecer(C.map(o => o.qid)); S._trocConf = []; } await S.reload(); vacRedesenha();
 }
@@ -1942,7 +1953,7 @@ function vacFaixaTroca(S) {
     el.style.cssText = 'border:1px solid color-mix(in srgb,var(--crit) 35%,var(--line));background:var(--crit-bg);color:var(--crit);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px'; m.before(el); }
   el._S = S;   /* de quem é a faixa: a Administração (cadastro) e o Gel têm fila própria, fora do Store */
   const n = T.length + C.length, o = S._outrasAbas || 0;
-  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e continua' : n + ' alterações desta aba não foram gravadas nela e continuam') + ' neste navegador.' + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
+  const h = '<p><b>' + (S.trocaTit || 'A base em 00. Bases foi trocada por outra') + '</b> (não continua ' + (S.trocaTit ? 'o' : 'a') + ' que esta aba leu). ' + (n === 1 ? '1 alteração desta aba não foi gravada nela e continua' : n + ' alterações desta aba não foram gravadas nela e continuam') + ' neste navegador.' + (C.length ? ' ' + (C.length === 1 ? '1 delas já tinha sido gravada' : C.length + ' delas já tinham sido gravadas') + ' na base que esta aba leu e não está nesta.' : '') + (S.trocaNota &amp;&amp; T.some(x => !S.trocaPode(x, 'gravar')) ? ' ' + S.trocaNota() : '') + (o ? ' Outras abas desta página têm ' + o + ' pendente(s); cada aba decide as suas.' : '') + '</p><p><button class="b sm" data-vac-troca="gravar">Gravar na base que está agora na pasta</button> <button class="b sm" data-vac-troca="baixar">Baixar as alterações e ler a base atual</button></p>';
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
   if (S.fila &amp;&amp; !el._contando) { el._contando = true; S.fila.outras().then(x => { el._contando = false; if ((x || 0) !== (S._outrasAbas || 0)) { S._outrasAbas = x || 0; vacFaixaTroca(S); } }, () => { el._contando = false; }); }
 }
@@ -9503,8 +9514,9 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(!this.retidas.includes(o)||!this.podeDescartar(o))return;const era=this.retidas;this.retidas=era.filter(x=>x!==o);
   if(meu){const solta=this.soltar();this.persistFila();this.recompute();App.render();return solta?this.gravar():undefined}
   /* sai da fila e entra a linha da auditoria na mesma guarda; sem o registro, não descarta */
-  const r=this.ops([{acao:'descarte',tipo:o.tipo,codigo:o.codigo??null,mudancas:o.mudancas?Object.fromEntries(Object.keys(o.mudancas).map(k=>[k,{}])):null,detalhe:det,motivo:`descartada alteração não gravada de ${de}, feita em ${em}: ${o._retida||''}`}]);
+  const r=this.ops([this.opDescarte(o)]);
   if(r===false){this.retidas=era;App.render();return}if(this.soltar()){this.persistFila();this.recompute();this.gravar()}return this.confirmar(r,'Alteração descartada. O descarte ficou na auditoria.')},
+ opDescarte(o){return{acao:'descarte',tipo:o.tipo,codigo:o.codigo??null,mudancas:o.mudancas?Object.fromEntries(Object.keys(o.mudancas).map(k=>[k,{}])):null,detalhe:opDetalhe(o),motivo:`descartada alteração não gravada de ${o.por||'?'} (ID ${o.porId}), feita em ${fmtDT(o.em)}: ${o._retida||''}`}},
  /* as retidas que já podem gravar, as dependentes também, voltam para a fila; a gravação confere de novo */
  soltar(){const marca=()=>this.retidas.map(o=>o._ausente?1:0).join(''),era=marca();const R=this.presas(this.retidas,this.base),livres=this.retidas.filter(o=>!R.has(o));for(const[o,[m,dep]]of R){o._retida=m;o._dep=dep}
   if(!livres.length){if(marca()!==era)this.persistFila();return false}this.fila=livres.concat(this.fila);this.retidas=this.retidas.filter(o=>R.has(o));if(this.status==='salvo')this.status='pendente';return true},
@@ -9515,6 +9527,14 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   fila:{set origem(o){if(Cad.fq)Cad.fq.origem=o},get erro(){return Cad.fq?Cad.fq.erro:''},pagina:'portal-cad',reservar(){},espelhar:()=>Cad.persistFila(),confirmadas:()=>Cad.fq.confirmadas()}},
  /* as retidas de outro cadastro no formato da faixa comum (vacFaixaTroca): gravar no de agora, com a permissão de quem fez conferida de novo, ou baixar e tirar da fila */
  _tr:{trocaTit:'O cadastro em 00. Bases foi trocado por outro',lastErr:'',_trocConf:[],fila:{pagina:'portal-cad',outras:async()=>0,esquecer:async()=>{}},
+  /* CAD-FILA-PERM também na faixa: gravar no cadastro de agora, só quem fez, com a sessão aberta (a permissão dele é conferida na gravação); tirar da fila, quem podeDescartar, com a edição
+     liberada quando é de outra pessoa. A de outra pessoa sai com a linha na auditoria, no nome de quem descartou; sem a linha, nada sai */
+  trocaPode(o,que){const meu=!!vacSessaoValida()&amp;&amp;!!o.porId&amp;&amp;o.porId===uidAtual();return meu||que==='baixar'&amp;&amp;Cad.podeDescartar(o)&amp;&amp;admAssuntosOp(o).every(a=>Cad.podeEditarAssunto(a,true))},
+  trocaNota:()=>'Alteração de outra pessoa ou sem sessão aberta não sai daqui nem é gravada: só quem fez, depois de entrar, decide por ela. Se essa pessoa está desativada ou fora do cadastro, quem edita o assunto pode descartar.',
+  trocaVe(L){const de=L.filter(o=>o.porId!==uidAtual());return de.length?'\n\nDescarte na auditoria, no seu nome:\n'+de.map(o=>`${o.por||'?'} (ID ${o.porId}): ${opDetalhe(o)}`).join('\n'):''},
+  async trocaTira(L){const P=L.filter(o=>Cad.retidas.includes(o)&amp;&amp;this.trocaPode(o,'baixar'));if(!P.length)return 0;const era=Cad.retidas,de=P.filter(o=>o.porId!==uidAtual());Cad.retidas=era.filter(o=>!P.includes(o));
+   const r=de.length?Cad.ops(de.map(o=>Cad.opDescarte(o))):null;if(r===false){Cad.retidas=era;return 0}
+   const solta=Cad.soltar();await Cad.persistFila();Cad.recompute();if(r)await Cad.confirmar(r,'Descarte registrado na auditoria.');else if(solta)await Cad.gravar();return P.length},
   get test(){return Store.mode==='teste'},get dirName(){return Store.dir?Store.dir.name:''},get origem(){return Cad._v.origem},
   get _lida(){const b=Cad.base;if(!b||Cad.fonte!=='pasta')return null;if(this._b!==b){this._b=b;this._l=vacInfoBase(b)}return this._l},
   get queue(){return Cad.retidas.filter(o=>vacOutraBase(o,(Cad.base||{}).baseId))},set queue(L){const T=new Set(this.queue);Cad.retidas=Cad.retidas.filter(o=>!T.has(o)).concat(L)},
@@ -77945,70 +77965,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "cf20c645d78fe8d698ed3a1e3a3d73db769e5b6dc0ab6f82222e106f82627f03",
-      "bytes": 3076711
+      "sha256": "2bcaa960c0850dce17c1b261fcd38ab3941488f1fde10e423926164f7cf5ab8b",
+      "bytes": 3078557
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "3c93fb04c6d37cc832708b000f71bdb564624655dc925f87f5450684098e0724",
-      "bytes": 1372879
+      "sha256": "48793f0bdf212d774ee22e4ba1fe9ab75f7351bb1f81841128227beb66d83f28",
+      "bytes": 1374725
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "f993a93bb8d687e70f85c1d1643adba3eb0bed6cf9abd721ad997161939106ac",
-      "bytes": 1965300
+      "sha256": "2f965a5d67764ad372002ec447e434fe5063f9b56fb5e19ba7dcd9a492711e9e",
+      "bytes": 1967146
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "4315913c7224920d7e7f2a5e814d45a48c9cd0377c93b654a8e9189f1ca8d04b",
-      "bytes": 1169502
+      "sha256": "7df216855fb1e1289fc79d62b6e8fa74accee21bc34a528a2eb55d79d6e3c56a",
+      "bytes": 1171348
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "b9bcd649e4d7251b3b36b2dd7426152042346b62bc677ac9ace3ec87c3f1b78f",
-      "bytes": 1087848
+      "sha256": "3ba66feec8f51cf79c60ff47e2baf19733e2751c1cd67160f0807bbe1279c010",
+      "bytes": 1089694
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "702f4c8d05d04eff4bb1c36e3cf4606503875d9442f6bd2ec90316f7c7900553",
-      "bytes": 1031948
+      "sha256": "b0a097f422bd961e8de0de70b489b57128da1342bcb557810b88ec4f45aaa8dd",
+      "bytes": 1033794
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "6352dcdc217124d9df0574d414020151eaf598825bd98a3c9bf6f683d51dfe02",
-      "bytes": 1910238
+      "sha256": "9299b7866bc2186b06afe4d4cf81c4b3fe4c82b688ffd24b0d0e7409edcdaf92",
+      "bytes": 1912084
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "6e251caf0b08802f3094a4d241878c783cd55a6dc8df3b45f3cac7c6b87b4dc3",
-      "bytes": 866016
+      "sha256": "e00f40bc7371381d449d4714f5c70c6abf20e2b16cfad8f5064bac4b61cba1a3",
+      "bytes": 867862
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "486abd1d4d04f29c1848aefdd7819d22fce0a44ed5387da433aa64e3a65c8c54",
-      "bytes": 2016065
+      "sha256": "4dcb1c4b1c45214768f49429a5aaef14c628eb0af6aa5298e640866a6f02a872",
+      "bytes": 2019462
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "64ec4ac3dd866c3306b71602417d340525ed00767e76986011120315fc7a2990",
+  "enginesSha256": "3ed15987e6138c893b17ddf10c9a6e38966331df4547bd67a5c921009a58277d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
