@@ -6,7 +6,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
-- **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali.
+- **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali. Vale também com o módulo escondido: a pergunta agendada para quando ele abrir não é cancelada.
 - **Não mudou:** gravar numa pasta sem nenhuma base da plataforma continua criando a base; numa pasta com cadastro ou outra base, a gravação pergunta antes (LEITURA-CRIA).
 - **Teste:** `leitura-cria-recusada`, nos quatro módulos.
 
