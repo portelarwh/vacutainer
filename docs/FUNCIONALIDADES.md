@@ -217,7 +217,7 @@ Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava
 - **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
 - **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
 
-### TROCA-BASE-ID · Identidade de cada base · plataforma 4.0.4 (26/12/2026)
+### TROCA-BASE-ID · Identidade de cada base · plataforma 4.0.4, Administração 3.1.9, Produção 3.2.5, Waste 3.1.28, Gel 3.1.4, Paradas 3.2.4, Equipamentos 3.12.5, Iniciativas 3.0.15, Linha 360° 3.22.7 (26/12/2026; em revisão)
 
 A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com pouca história ou revisão maior, passava e recebia a alteração (visto em nove das dez bases; a Produção já recusava).
 
