@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## Fechamento das correções · plataforma 4.0.0, Linha 3.0.0 (25/12/2026; em revisão)
+## Fechamento das correções · plataforma 4.0.0, Linha 3.0.0 (25/12/2026)
 
 - Gravação entre computadores: Waste não perde alteração gravada junto, cadastro que volta grava o que esperava e some o falso "não consegui gravar".
 - Produção e Gel: o digitado e recusado fica no campo; outra estação não é coberta calada; importação não confirmada fica guardada.
@@ -32,7 +32,7 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **ADM-RESTAURA-F5 (Administração, base portal-base.json).** A alteração, inclusive Restaurar cópia, fica guardada no navegador antes de ir para a pasta. Se a página recarrega no meio e outra estação gravou por cima, a sua cópia é baixada (_NAO-GRAVADO) e o aviso cita a alteração, por exemplo "Base restaurada de cópia (arquivo.json)".
 - **ADM-SEM-ESPACO (Administração, base portal-base.json).** Pasta fora e página recarregada: a alteração guardada é gravada quando a pasta volta, se a base dela não mudou, inclusive Restaurar cópia. Se este navegador estiver sem espaço, a alteração não fica guardada: a página avisa na hora e mostra uma faixa vermelha com Baixar, que sai quando a gravação na pasta dá certo. Se a página recarregar antes disso, a mensagem seguinte diz qual alteração não ficou.
 
-## WASTE-CORRIDA · Waste: a alteração que outra estação cobriu no mesmo instante volta sozinha · 25/12/2026, a publicar
+## WASTE-CORRIDA · Waste: a alteração que outra estação cobriu no mesmo instante volta sozinha · 25/12/2026, plataforma 4.0.0; r2 na 4.0.1
 
 - **O que acontece:** duas estações conferem o arquivo e gravam no mesmo instante; a última a fechar cobre a outra. A coberta volta à fila sozinha, com aviso, e é gravada uma vez, com o autor e a hora de quem fez. Uma alteração seguinte espera a coberta entrar antes.
 - **Mesmo campo mudado pela outra estação:** fica o da pasta, e a minha vai para "Alterações não gravadas". Quem já tinha escolhido "Gravar o meu" responde de novo.
