@@ -54,7 +54,7 @@ const M = {
       const e1 = { entrou: await tem(t1), fila: await ev(m.fila), saida: await saida(), id: (await ler()).baseId, motivo: (await ev(m.motivo)).slice(0, 160) };
       const guardada = e => m.copia ? e.saida > 0 : e.fila > 0 && e.saida;
       caso(!e1.entrou && guardada(e1) && e1.id === 'base-y', `${id} · 1 base recriada no mesmo lugar: a pendente não entra nela, fica guardada e a tela dá a saída`, e1);
-      if (e1.entrou) return;   /* antes da correção: os casos seguintes partem deste */
+      if (e1.entrou) return 0;   /* antes da correção: os casos seguintes partem deste */
       if (!m.copia) {
         // 2
         await f5(); await A.f.waitForTimeout(1500); if (id !== 'oee') { await pronto(); await grava(); await ev(m.desenha); await A.f.waitForTimeout(500); }
@@ -76,6 +76,17 @@ const M = {
       { const o5 = await ler(), s5 = structuredClone(o5); delete s5.baseId; if ('rev' in s5) s5.rev++; if ('revId' in s5) s5.revId = 'semid'; await por(s5); if (id === 'ordens') await ev(() => Ord.carregar(true)); const antes = JSON.stringify(await ler()); await ev(m.faz, id === 'ordens' ? 'c5' : 'zzbid5').catch(() => { }); await assenta(); await ev(m.grava).catch(() => { }); await assenta();
         const e5 = { igual: JSON.stringify(await ler()) === antes, motivo: await ev(m.motivo) }; caso(e5.igual && /identidade \(baseId\)/.test(e5.motivo), `${id} · 5 base sem baseId: nada gravado e a tela diz o motivo`, { igual: e5.igual, motivo: e5.motivo.slice(0, 300) }); }
     }, ['A']);
+    // 6
+    await duas(m.rota || id, m.titulo, async A => {
+      const ev = (f, x) => A.f.evaluate(([f, x]) => (0, eval)('(' + f + ')')(x), [String(f), x]), ler = () => A.p.evaluate(n => __ler(n), m.arq).catch(() => null);
+      const espera = async f => { for (let i = 0; i < 60; i++) { if (await f()) return 1; await A.f.waitForTimeout(250); } return 0; };
+      if (m.nasce) await m.nasce(A); await ev(() => { window.confirm = () => true; });
+      await espera(() => ev(m.pronto).catch(() => 0)); await ev(m.faz, id === 'ordens' ? 'a6' : 'zzbid6a').catch(() => { }); await ev(m.grava).catch(() => { });
+      await espera(async () => (await ler())?.baseId); const b1 = await ler(); await espera(() => ev(m.pronto).catch(() => 0)); await ev(m.faz, id === 'ordens' ? 'b6' : 'zzbid6b').catch(() => { }); await ev(m.grava).catch(() => { });
+      const tag = id === 'ordens' ? '"b6"' : 'zzbid6b'; if (/paradas|equip|inic|linha/.test(id)) await A.f.waitForTimeout(3000); else await espera(async () => JSON.stringify(await ler()).includes(tag)); const b2 = await ler(), rv = b => b && (b.rev ?? b.databaseVersion);
+      const e6 = { id1: b1 && b1.baseId, id2: b2 && b2.baseId, v: b2 && b2.schemaVersion, r: [rv(b1), rv(b2)], motivo: (await ev(m.motivo).catch(e => e.message)).slice(0, 200) };
+      caso(e6.id1 && !/^demo-/.test(e6.id1) && e6.id1 === e6.id2 && rv(b2) > rv(b1), `${id} · 6 base criada pela página: nasce com baseId e a gravação seguinte o mantém`, e6);
+    }, ['A'], { bases: b => { delete b[id]; } });
   }
   console.log(falhas.length ? `\n${falhas.length} VERMELHO(S)` : '\nbase-id: tudo verde'); if (falhas.length) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exit(1); });
