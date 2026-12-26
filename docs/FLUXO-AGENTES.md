@@ -188,7 +188,7 @@ Fonte: GitHub, PRs 419 a 448 e execuções do workflow Testes de 2026-12-25 até
 | Fatias da plataforma na execução mais recente | 35 a 57 min, com limite de 60 |
 | Execuções em PR | 33: 16 verdes, 10 vermelhas e 7 canceladas por envio novo |
 | Execuções na `main` | 15: 12 verdes e 3 vermelhas, cada uma por um teste diferente |
-| Testes que derrubaram uma rodada vermelha | De 1 a 6, em até 4 fatias, entre 639 passos |
+| Testes que derrubaram uma rodada vermelha | De 1 a 6 falhas por execução, em até 4 fatias. A execução mais recente tem 639 passos |
 | Revisões formais nos PRs 444, 446, 447 e 448 | Nenhuma. Não prova que não houve análise |
 
 Mais agentes não encurtam esse ciclo. O que encurta: menos rodadas vermelhas e canceladas (C e B), CI mais curto (controles 1 e 2) e mais entregas por rodada (experimento).
