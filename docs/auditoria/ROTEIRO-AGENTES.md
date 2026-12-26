@@ -1,6 +1,8 @@
 # Roteiro · agentes simulados para auditar e desenvolver
 
-Estado: proposta · atualizado 2026-12-21
+Estado: proposta · atualizado 2026-12-26
+
+Papéis, modelo por papel, parecer, PR e merge seguem o [FLUXO-AGENTES](../FLUXO-AGENTES.md); onde os dois divergem, vale ele. Este roteiro cuida da simulação com pessoas fictícias.
 
 Um roteiro, dois modos. A base (pessoas, cenários, gabarito, juiz) é a mesma.
 
@@ -35,13 +37,11 @@ Achado do modo A vira entrada do modo D. Os dois não rodam juntos no mesmo cicl
 
 ## 2. Papéis
 
+Coordenador, autor (aqui chamado construtor) e juiz estão no [FLUXO-AGENTES](../FLUXO-AGENTES.md), seção A. O auditor cuida de uma frente do modo A, traz achado com prova e não corrige. Só um papel é próprio deste roteiro:
+
 | Papel | Faz | Não faz |
 |---|---|---|
-| **Coordenador** | Divide, junta, decide dúvidas técnicas e registra a decisão | Não aprova o próprio trabalho |
 | **Pessoas simuladas** | Executam as tarefas do seu perfil e registram toques, tempo e erro | Não leem o código antes de usar a tela |
-| **Auditor** (modo A) | Cuida de uma frente e traz achado com prova | Não corrige |
-| **Construtor** (modo D) | Faz uma tarefa, com teste | Não muda o escopo |
-| **Juiz** | Reexecuta a prova e dá o veredito | Não julga o que ele mesmo fez |
 
 Até 10 agentes por rodada. As 50 pessoas são roteiros do gerador, não 50 agentes.
 Dois construtores nunca editam `Plataforma.html` ao mesmo tempo.
@@ -123,7 +123,7 @@ Mesmas pessoas e semente do D2, mais os cenários SIM-* dos fluxos afetados.
 
 ### Parar e chamar o responsável
 - Contrato, fórmula ou estrutura de base precisa mudar.
-- Ação irreversível, risco de segurança, merge ou publicação.
+- Ação irreversível ou risco de segurança. PR, CI e merge estão autorizados (2026-12-22).
 - O plano aprovado não resolve o problema.
 
 ## 5. Limites
