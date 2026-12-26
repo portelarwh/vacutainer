@@ -90,6 +90,28 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   await caso('D2 dia só com parada fica fora: 80%', () => por([dia('2026-11-10', [[6, 16, 800]]), dia('2026-11-12', [[6, 16, null]], [['FME', 6, 16]])]), 0.8, async () => {
     const t = await f.evaluate(async () => { const o = {}; for (const v of ['overview', 'monthly', 'stops', 'panel']) { await tela(v); const x = document.body.innerText; o[v] = [/12\/11[^\n]*digite 0 se não produziu/.test(x), /600 min[^\n]*fora do OEE/.test(x)]; } return o; });
     conf('D2 aviso e explicação do Pareto nas telas', t, { overview: [true, true], monthly: [true, true], stops: [true, true], panel: [true, true] }); });
+  /* devolução do caçador (26/12/2026) · sem scrap informado a Qualidade é "—", mas o simulador continua usando a performance da família (OEE ÷ D), como antes */
+  const sim = await f.evaluate(async () => {
+    const ler = async L => { por(L); SimS.ef = null; const e = SimPlano.eficiencia(db(), '2026-10-31', PLAN_LINE), p = SimPlano.perfFam(db(), '2026-10-31', PLAN_LINE); return { P: e.P.SST, oee: e.oee.SST, perf: p.SST }; }, S = [6, 16, 800];
+    const o = { sem: await ler([dia('2026-10-20', [S]), dia('2026-10-21', [S])]), par: await ler([dia('2026-10-20', [S], [['FME', 7, 8]]), dia('2026-10-21', [S], [['FME', 7, 8]])]), vazio: await ler([dia('2026-10-20', [S]), dia('2026-10-22', [[6, 16, null]])]) };
+    por([dia('2026-10-20', [S]), dia('2026-10-21', [S])]); await tela('plan'); const b = document.querySelector('#simAbre'); if (b) { b.click(); await new Promise(r => setTimeout(r, 500)); }
+    o.nov = ([...document.querySelectorAll('.sim-mes')].map(x => x.innerText.replace(/\s+/g, ' ')).find(x => /Nov\/26/.test(x)) || ''); document.querySelectorAll('.modal [data-close]').forEach(x => x.click()); return o; });
+  const r6 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v == null ? null : Math.round(v * 1e6) / 1e6]));
+  conf('Simulador sem scrap informado: P 80%', r6(sim.sem), { P: 0.8, oee: 0.8, perf: 0.8 }); conf('Simulador com 60 min de parada: P 0,8 ÷ 0,9', r6(sim.par), { P: 0.888889, oee: 0.8, perf: 0.888889 });
+  conf('Simulador ignora o dia em branco', r6(sim.vazio), { P: 0.8, oee: 0.8, perf: 0.8 }); conf('Simulador na tela: nov/26 como em ac6b4b9', /185% faltam 508,8 h/.test(sim.nov) || sim.nov, true);
+  /* sem scrap informado, o texto do e-mail e do WhatsApp não diz "0 un" */
+  const txt = await f.evaluate(() => { const L = dia('2026-11-10', [[6, 16, 800]]); por([L]); rpState(); App.rep = { ...App.rep, type: 'day', date: L.date, psId: '' }; const a = EmailDia.texto({ note: '' }), b = EnviarRel.perdasTexto(EnviarRel.perdas(L)); return [a, b].map(x => String(x).split('\n').find(l => /Scrap/.test(l) && !/^\*/.test(l))); });
+  conf('Scrap não informado no texto do dia', /Scrap: —/.test(txt[0]) && !/0 un/.test(txt[0]) || txt[0], true); conf('Scrap não informado em Scrap e perdas', /Scrap de tubos: — ·/.test(txt[1]) || txt[1], true);
+  /* casca: o scrap do dia só com scrap não soma no Início (Produção e Administração já davam 50); o cartão avisa o dia fora */
+  const gravar = async com => { await f.evaluate(async com => { const L = [dia('2026-11-13', [[6, 16, 800, 50]])]; if (com) L.push(dia('2026-11-14', [[6, 16, null, 400]])); Store.mutate((d, audit) => { d.productionDays = L; audit({ action: 'edição', entity: 'prova', entityId: 'x', field: 'dias', before: '', after: String(L.length) }); }); await Store.flush(); }, com); await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
+  const cartao = async () => { const m = p.locator('.executive-metrics .metric').filter({ hasText: 'Scrap informado' }); await p.locator('.executive-metrics .metric-value').filter({ hasText: '8.000' }).waitFor({ timeout: 60000 }); return [num(await m.locator('.metric-value').innerText()), (await m.locator('.metric-note').innerText()).trim()]; };
+  await gravar(false); await p.evaluate(() => { location.hash = '#/inicio'; }); conf('Início sem dia fora: texto igual ao de antes', await cartao(), [50, 'Quantidade publicada pela Produção']);
+  await p.evaluate(() => { location.hash = '#/oee'; }); await gravar(true); await p.evaluate(() => { location.hash = '#/inicio'; }); /* a casca relê as bases a cada 60 s */ await p.waitForFunction(() => /Fora 1 dia/.test(document.body.innerText) || [...document.querySelectorAll('.executive-metrics .metric-value')].some(x => /^450/.test(x.textContent.trim())), null, { timeout: 90000 }).catch(() => {});
+  conf('Início: scrap 50 e aviso do dia fora', await cartao(), [50, 'Fora 1 dia sem produção lançada (14/11)']);
+  const tam = p.viewportSize(); await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(400);
+  conf('Início em 360 px: aviso inteiro no cartão', await p.evaluate(() => { const m = [...document.querySelectorAll('.executive-metrics .metric')].find(x => /Scrap informado/.test(x.innerText)), n = m.querySelector('.metric-note'), a = m.getBoundingClientRect(), b = n.getBoundingClientRect(); m.scrollIntoView(); return [n.scrollWidth <= n.clientWidth, b.left >= a.left && b.right <= a.right && b.bottom <= a.bottom, a.right <= 360, getComputedStyle(n).textOverflow]; }), [true, true, true, 'clip']);
+  if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO });
+  await p.setViewportSize(tam);
   conf('sem erro de JavaScript', erros, []);
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exitCode = 1; } else console.log('ok um-oee: duas telas, um número');
 }).catch(e => { console.error(e); process.exit(1); });

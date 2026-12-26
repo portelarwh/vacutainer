@@ -66,3 +66,10 @@ test('equipamentos com zeros permanecem distintos e sem vínculo não ganha equi
  const v=executiveView(s,day,day,'',{equipamentos:[{codigo:'001',nome:'Máquina 001'},{codigo:'1',nome:'Máquina 1'}]});
  assert.deepEqual(v.equipment.map(e=>[e.code,e.minutes]),[['1',9],['001',5],['',2]]);assert.equal(v.equipment[2].name,'Sem equipamento');
 });
+test('N-OEE: scrap de dia ou turno sem lançamento não soma e o aviso diz o que ficou fora',()=>{
+ const a={dia:'2026-11-13',turno:'T1',boa:8000,scrap:50,oee:.8},b={dia:'2026-11-14',turno:'T1',boa:null,scrap:400,oee:null,semLancamento:true},ex={porDia:[a,b],porDiaTurno:[a,b]};
+ for(const t of ['','T1']){const v=productionView(ex,'2026-11-13','2026-11-14',t);assert.equal(v.scrap,50);assert.equal(v.good,8000);assert.equal(v.outNote,'Fora 1 dia sem produção lançada (14/11)');}
+ assert.equal(productionView(ex,'2026-11-13','2026-11-13','').outNote,'');
+ assert.equal(productionView(ex,'2026-11-14','2026-11-14','').scrap,null);
+ const c=['2026-11-15','2026-11-16'].map(dia=>({...b,dia}));assert.equal(productionView({porDia:[a,b,...c]},'2026-11-13','2026-11-16','').outNote,'Fora 3 dias sem produção lançada');
+});

@@ -26249,6 +26249,8 @@ const SimPlano = (() => {
     const fimTr = opt.fim &amp;&amp; prev ? transicao(R, prev, opt.fim, opt.usar) : null;
     return { linhas, trocas, capTot, total: prodMin + catMin + loteMin + startupMin, prodMin, idealMin, catMin, loteMin, startupMin, startups, lotesTroca, excesso, termino: excesso > 0 ? null : agora(), fimTr };
   }
+  /* N-OEE (26/12/2026): performance da família para simular. Sem scrap informado a Qualidade e a P ficam "—" nas telas; aqui a P é OEE ÷ D (qualidade cheia), como sempre foi, para a família não cair em 100%. */
+  const perfDe = r => r.P != null ? r.P : r.scrapAusente &amp;&amp; r.D > 0 &amp;&amp; r.oee != null ? r.oee / r.D : null;
   /* 3.2.0 · SIM-PLANO v2: eficiência base dos últimos 90 dias (só da simulação; nenhuma conta do OEE muda).
      P = performance realizada da família (P do OEE). oee = OEE realizado da família sem o tempo das trocas lançadas (TRC, TRL, 3HD), porque a
      simulação soma as trocas à parte: oee ÷ (1 − minutos de troca ÷ tempo planejado). oee3 = o mesmo, contando também as horas dos turnos
@@ -26267,7 +26269,7 @@ const SimPlano = (() => {
     const semTr = (r, t) => r &amp;&amp; r.oee != null &amp;&amp; r.netMin > 0 ? Math.min(1, r.oee / Math.max(0.05, 1 - (t || 0) / r.netMin)) : null;
     const L = Engine.periodResult(db, dias), k3 = L &amp;&amp; L.netMin > 0 ? L.netMin / (L.netMin + off) : 1, lo = semTr(L, tt);
     out.linha = { P: L &amp;&amp; L.P > 0 ? Math.min(1, L.P) : null, oee: lo, oee3: lo != null ? lo * k3 : null, offMin: off, trocaMin: tt, netMin: L ? L.netMin : 0, dias: dias.length };
-    for (const f of db.families || []) { const r = Engine.periodResult(db, dias, { familyId: f.id }); if (!r) continue; if (r.P > 0) out.P[f.code] = Math.min(1, r.P); const o = semTr(r, tf[f.code]); if (o > 0) { out.oee[f.code] = o; out.oee3[f.code] = o * k3; } }
+    for (const f of db.families || []) { const r = Engine.periodResult(db, dias, { familyId: f.id }); if (!r) continue; const p = perfDe(r); if (p > 0) out.P[f.code] = Math.min(1, p); const o = semTr(r, tf[f.code]); if (o > 0) { out.oee[f.code] = o; out.oee3[f.code] = o * k3; } }
     return out;
   }
   const dur = m => { m = Math.round(m || 0); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
@@ -26288,7 +26290,7 @@ const SimPlano = (() => {
   /* performance realizada da família nos últimos 3 meses (P do OEE) */
   function perfFam(db, ate, lineId) {
     const dias = Engine.daysIn(db, { from: U.addDays(ate, -91), to: ate, lineId }), out = {};
-    for (const f of db.families || []) { const r = Engine.periodResult(db, dias, { familyId: f.id }); if (r &amp;&amp; r.P > 0) out[f.code] = Math.min(1, r.P); }
+    for (const f of db.families || []) { const r = Engine.periodResult(db, dias, { familyId: f.id }), p = r &amp;&amp; perfDe(r); if (p > 0) out[f.code] = Math.min(1, p); }
     return out;
   }
   function catAnterior(db, antes, lineId) {
@@ -28684,7 +28686,7 @@ const EnviarRel = {
     return K_.moldura(out);
   },
   perdasTexto(P) { const day = P.day, L = [`*Scrap e perdas do dia* · ${U.brDate(day.date)} (${U.WD[U.weekday(day.date)]})`, ''];
-    L.push(`• Scrap de tubos: ${U.fmt(P.r.scrap)} un (${U.pct(P.r.scrapPct, 2)}) · ` + P.turnos.map(t => `${t.nome} ${t.scrap == null ? 'não informado' : U.fmt(t.scrap) + ' un'}`).join('; '));
+    L.push(`• Scrap de tubos: ${P.r.scrapAusente ? '—' : `${U.fmt(P.r.scrap)} un (${U.pct(P.r.scrapPct, 2)})`} · ` + P.turnos.map(t => `${t.nome} ${t.scrap == null ? 'não informado' : U.fmt(t.scrap) + ' un'}`).join('; '));
     if (P.gel) L.push('• ' + GelDia.texto(day, P.res));
     if (P.ords.length &amp;&amp; P.wasteLido) L.push('• Waste das ordens do dia (acumulado da competência): ' + P.ords.map(o => `OP ${o.ordem || '—'} lote ${o.lote || '—'}: ${o.w ? 'MUV ' + this.brl(o.w.muv) + ' (' + (o.w.per || '—') + ')' : 'sem registro no Waste'}`).join('; '));
     return L.join('\n'); },
@@ -28856,7 +28858,7 @@ const EmailDia = {
     if (c.note &amp;&amp; c.note.trim()) L.push(c.note.trim(), '');
     L.push(`• OEE reportado${turno ? ' do turno' : ''}: ${U.pct(r.oee)} (meta ${U.pct(r.oeeTarget)})`);
     if (turno) L.push(`• Acumulado do dia: OEE ${U.pct(rDia.oee)} · produção ${fq(rDia.good)} ${u} (${U.pct(rDia.attain, 0)} da meta)`);
-    L.push(`• Produção boa: ${fq(r.good)} ${u} de ${fq(r.metaOp)} ${u} (${U.pct(r.attain, 0)})`, `• D ${U.pct(r.D)} · P ${U.pct(r.P)} · Q ${U.pct(r.Q, 2)}`, `• Scrap: ${X.semScrap ? 'não informado' : U.pct(r.scrapPct, 2) + ' (' + U.fmt(r.scrap) + ' un)'}`);
+    L.push(`• Produção boa: ${fq(r.good)} ${u} de ${fq(r.metaOp)} ${u} (${U.pct(r.attain, 0)})`, `• D ${U.pct(r.D)} · P ${U.pct(r.P)} · Q ${U.pct(r.Q, 2)}`, `• Scrap: ${X.semScrap ? 'não informado' : r.scrapAusente ? '—' : U.pct(r.scrapPct, 2) + ' (' + U.fmt(r.scrap) + ' un)'}`);
     const par = A.pareto(X.stops, 'codigo').slice(0, 3); L.push(`• Paradas: ${U.fmt(r.apontMin)} min${par.length ? ' · ' + par.map(p => `${p.label.split(' · ').slice(1).join(' · ') || p.label} ${U.fmt(p.value)} min`).join('; ') : ''}`);
     if (RelSQ.incluir()) { const s = RelSQ.resumo(R); if (s) L.push('• ' + s); }
     if (this.lay(R.type).some(x => x.id === 'gel' &amp;&amp; x.on)) { const g = turno ? GelDia.textoTurno(day, X.sr, X.res) : GelDia.texto(day, X.res); if (g) L.push('• ' + g); }   /* 2.6.15 · REL-01 */
@@ -78013,8 +78015,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "a4aec04d7ce4a5a21a83d13af70c5dc4fecf5caca6b9f137311fc4ea9f7485d3",
-      "bytes": 3088548
+      "sha256": "76449453cf7068af68d36f157b0b9c6e71ff802493b5e47d45789b74341b32ce",
+      "bytes": 3088959
     },
     {
       "id": "perdas",
@@ -78076,7 +78078,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c536b1b5d51f72084810fb50a998393d2a3b6867102b5e548cbe3858357d8604",
+  "enginesSha256": "85cea26f805d4f9081570e15761dc7a2c3c38dd6b1b7f45d04f5df9ef5978b03",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -80293,7 +80295,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
   const metrics = [
     {label:'OEE publicado',value:pct(prod.rate),note:prod.goal != null?'Meta '+pct(prod.goal):prod.rate!=null?'Meta não publicada':'OEE do recorte não publicado',delta:pp==null?(prod.rate==null?'Consultar cálculo na Produção':'Sem comparação com meta'):signed(pp,1)+' p.p. da meta',tone:pp==null?'':semTone(prod.rate,prod.goal),icon:'chart',onOpen:drillProduction},
     {label:'Produção boa',value:fmt(prod.good),unit:'peças',note:view.target!=null?'Meta operacional '+fmt(view.target)+' peças':'Meta não publicada para este recorte',delta:delta==null?rangeLabel:signed(delta)+' peças da meta',tone:delta==null?'':semTone(prod.good,view.target),icon:'factory',onOpen:drillProduction},
-    {label:'Scrap informado',value:fmt(prod.scrap),unit:'peças',note:'Quantidade publicada pela Produção',delta:'Sem limite publicado neste resumo',icon:'layers',onOpen:drillProduction},
+    {label:'Scrap informado',value:fmt(prod.scrap),unit:'peças',note:prod.outNote||'Quantidade publicada pela Produção',delta:'Sem limite publicado neste resumo',icon:'layers',onOpen:drillProduction},
     {label:'Paradas registradas',value:fmt(view.stopMinutes,1),unit:'min',note:view.stopCovered?'Soma dos registros no período':'Sem cobertura completa para este recorte',delta:'Registros podem se sobrepor',icon:'clock',onOpen:()=>navigate('paradas')}
   ];
   function safetyItem(value, label, name) {
@@ -81148,7 +81150,10 @@ function productionView(ex, from, to, turno) {
     rate = month.oee ?? null;
     goal = month.oeeMeta ?? null;
   }
-  return { rows: selected, good, rate, goal, scrap: selected.some((r) => typeof r.scrap === "number") ? selected.reduce((n, r) => n + (Number(r.scrap) || 0), 0) : null, rateNote: rate == null ? "Abra a Produ\xE7\xE3o para calcular o OEE ponderado deste recorte." : "Taxa publicada pela Produ\xE7\xE3o para este recorte." };
+  /* N-OEE: o scrap de dia sem lançamento também fica fora, como na Produção e na Administração; outNote avisa no cartão */
+  const out = [...new Set(selected.filter((r) => r.semLancamento).map((r) => r.dia))];
+  const outNote = out.length ? `Fora ${out.length} ${out.length > 1 ? "dias" : "dia"} sem produção lançada${out.length === 1 ? ` (${date(out[0]).slice(0, 5)})` : ""}` : "";
+  return { rows: selected, good, rate, goal, outNote, scrap: launched.some((r) => typeof r.scrap === "number") ? launched.reduce((n, r) => n + (Number(r.scrap) || 0), 0) : null, rateNote: rate == null ? "Abra a Produ\xE7\xE3o para calcular o OEE ponderado deste recorte." : "Taxa publicada pela Produ\xE7\xE3o para este recorte." };
 }
 function pending(sources) {
   return sources.flatMap((s) => s.state === "ok" ? (s.exports?.pendencias || []).filter((p) => !p.aPartirDe || p.aPartirDe <= today()).filter((p, i, L) => p.tipo !== "acaoAVencer" || !p.id || !L.some((q) => q.tipo === "acaoVencida" &amp;&amp; q.id === p.id &amp;&amp; q.prazo === p.prazo)).map((p) => ({ ...p, module: s.id })) : []).sort((a, b) => (Number(a.sev) || 2) - (Number(b.sev) || 2));
