@@ -9,6 +9,8 @@ const USERS = [{ codigo: '104233', nome: 'Pedro Teste', perfil: 'ADMIN', especia
 const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); for (let i = 0; i < 6; i++) await L[i].fill(pin[i]); };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }); const pe = [];
+  /* CI-ESTAVEL (26/12/2026): a sessão vale até o fim do turno. Com o relógio real, a suíte que cruzava 14:30 perdia a sessão no meio e falhava; o dia é o de hoje, a hora fica no meio do turno */
+  { const h = new Date(); h.setHours(10, 0, 0, 0); await ctx.clock.install({ time: h }); }
   const p = await ctx.newPage(); p.on('pageerror', e => pe.push('portal: ' + e.message)); p.on('dialog', d => d.accept());
   // sem vac.login.forcar (teste automático): nenhuma página abre o pop-up
   await p.goto(PG + 'Portal.html'); await p.waitForTimeout(900);
