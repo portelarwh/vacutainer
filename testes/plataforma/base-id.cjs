@@ -28,7 +28,8 @@ const M = {
     pronto: () => Store.mode === 'pasta' && Cad.D && Cad.fonte === 'pasta' && !Cad.gravando, faz: async t => { Cad.podeEditar = () => true; Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar'; await Cad.confirmar(Cad.op({ acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { [t]: { antes: Cad.D.parametros?.[t] ?? null, depois: t } }, motivo: null }), 'Salvo'); }, grava: async () => { Cad.mod = 0; await Cad.ler(); if (Cad.fila.length) await Cad.gravar(); }, calmo: () => !Cad.gravando, fila: () => Cad.fila.length + Cad.retidas.length, desenha: () => { }, motivo: () => [Cad.err, Cad._m, document.body.innerText].join(' '), saida: '[data-vac-troca="gravar"]' },
   gel: { titulo: 'Módulo Gestão de Gel', arq: 'fifo-base.json', pronto: () => S.mode === 'file' && FS.on && !FS.busy, faz: async t => { const ch = newCh(); ch.events.push({ id: uid(), type: 'obs', at: nowDT(), lp: '', batch: '', material: '', resp: 'Pessoa Fictícia A', text: t, blocking: false }); try { await backend.commit(ch); } catch (e) { } }, grava: () => fsRefresh().then(() => FS.pending.length ? fsFlush() : 0), calmo: () => !FS.busy, fila: () => FS.pending.length + FS.troc.length, desenha: () => render(), motivo: () => [FS.err, document.body.innerText].join(' '), saida: '[data-vac-troca="gravar"]' }
 };
-(async () => {
+module.exports = { M };   /* base-id-copia usa os mesmos motores */
+if (require.main === module) (async () => {
   for (const [id, m] of Object.entries(M)) {
     if (so.length && !so.includes(id)) continue;
     await duas(m.rota || id, m.titulo, async A => {

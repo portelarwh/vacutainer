@@ -1866,6 +1866,8 @@ const vacOutraBase = (o, id) => !!(o &amp;&amp; o._base &amp;&amp; id &amp;&amp;
 const vacContinuaOp = (o, info) => !(info &amp;&amp; vacOutraBase(o, info.baseId)) &amp;&amp; vacContinua(o._anc, info);
 /* carimba a alteração com a base lida por último: a âncora e a identidade dela, juntas */
 function vacCarimba(o, info) { if (info &amp;&amp; info.anc &amp;&amp; !o._anc) o._anc = info.anc; if (info &amp;&amp; info.baseId &amp;&amp; !o._base) o._base = info.baseId; return o; }
+/* a alteração feita agora em S: sem a base lida (a leitura falhou ao abrir), vale a cópia deste navegador, que é o que a pessoa está vendo */
+function vacFeita(o, S) { const c = S._lida ? null : S.data; return vacCarimba(o, S._lida || (c &amp;&amp; (c.baseId || c.rev) ? vacInfoBase(c) : null)); }
 const vacAncora = b => { if (!b) return null; const L = (b.auditoria || []).filter(a => a &amp;&amp; a.id), u = L[L.length - 1], ant = [];   /* registro sem id (restauração do Paradas) não ancora */
   const poe = a => { const x = String(a.id); if (!ant.includes(x)) ant.push(x); };
   for (let k = 2; k <= Math.min(9, L.length); k++) poe(L[L.length - k]);   /* os 8 registros antes do último */
@@ -42965,7 +42967,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.qid));
   this.queue=L.filter(o=>!naFila.has(o.qid)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
  commit(op){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
- op.em=new Date().toISOString();op.por=user();vacCarimba(op,this._lida);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
+ op.em=new Date().toISOString();op.por=user();vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
  async save(){if(this.test){this.queue=[];renderTop();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();renderTop();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;renderTop();
@@ -44675,7 +44677,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  const todas=await this.fila.confirmadas(864e5);vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';vacCarimba(op,this._lida);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -45902,7 +45904,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  const todas=await this.fila.confirmadas(864e5);vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=op.id||uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id||'';vacCarimba(op,this._lida);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=op.id||uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id||'';vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -47317,7 +47319,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=D.map(o=>'• '+(o.k==='vinculo'?`${o.cod} no ${rotuloAusente(this.data,o.ponto)}`:`${o.it&amp;&amp;o.it.ativo===false?'desativar':'alterar'} o ${rotuloAusente(this.data,pontoAlvo(o))}`)+' (de '+autor(o)+')').join('\n');
   if(!confirm(`Descartar ${D.length>1?'as '+D.length+' alterações que esperam':'a alteração que espera'} um ponto que não está na base?\n\n${L}\n\nElas não serão gravadas.${F.length?`\n\n${F.length>1?F.length+' alterações':'1 alteração'} de ${nomes(F)} ${F.length>1?'ficam':'fica'} na fila: descartar a de outra pessoa exige permissão para configurar.`:''}`))return;
   this.descartarEspera(new Map(D.map(o=>[o,'manual'])));if(!F.length)this.lastErr='';topo();render();this.save()},
- commit(op,{silencio,foto}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op._aba=this.fila?this.fila.aba:'';op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';vacCarimba(op,this._lida);if(velhaMarca(this,op,foto)===false){if(!silencio)render();return}this.queue.push(op);applyOp(this.data,op);velhaAvanca(op,foto);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio,foto}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op._seq=seqFila();op._aba=this.fila?this.fila.aba:'';op.porId=vacPessoa.eu().id||'';op.em=new Date().toISOString();op.por=user()||'';vacFeita(op,this);if(velhaMarca(this,op,foto)===false){if(!silencio)render();return}this.queue.push(op);applyOp(this.data,op);velhaAvanca(op,foto);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -77965,70 +77967,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "2bcaa960c0850dce17c1b261fcd38ab3941488f1fde10e423926164f7cf5ab8b",
-      "bytes": 3078557
+      "sha256": "f8cfeaf9054641f6dab6755b9b4614b1aef7d915eb7341110fdf59f661bf83f6",
+      "bytes": 3078853
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "48793f0bdf212d774ee22e4ba1fe9ab75f7351bb1f81841128227beb66d83f28",
-      "bytes": 1374725
+      "sha256": "3abd69a00d31b943db35aa61f78a3c2fd8445e7a65be14bf04bd9094917094d8",
+      "bytes": 1375021
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "2f965a5d67764ad372002ec447e434fe5063f9b56fb5e19ba7dcd9a492711e9e",
-      "bytes": 1967146
+      "sha256": "f3d1e1160604c705cc994794151672eb7ae0fe297437f45b3712c903cdbf4f1d",
+      "bytes": 1967442
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "7df216855fb1e1289fc79d62b6e8fa74accee21bc34a528a2eb55d79d6e3c56a",
-      "bytes": 1171348
+      "sha256": "cfe0e3c0fc05ee85a2f04fb212c84e381de7337339c5d8716dc6fc6933187438",
+      "bytes": 1171636
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "3ba66feec8f51cf79c60ff47e2baf19733e2751c1cd67160f0807bbe1279c010",
-      "bytes": 1089694
+      "sha256": "2963718025ba9101b14c8bbbe58d083f4f8605be4045524154fbfb3282a76530",
+      "bytes": 1089982
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "b0a097f422bd961e8de0de70b489b57128da1342bcb557810b88ec4f45aaa8dd",
-      "bytes": 1033794
+      "sha256": "8ffd7f0b1e08481536d6b4378d03839111d4a6dab6d76c224897546d4ec5f4ed",
+      "bytes": 1034082
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "9299b7866bc2186b06afe4d4cf81c4b3fe4c82b688ffd24b0d0e7409edcdaf92",
-      "bytes": 1912084
+      "sha256": "cfb4ed337c4ed85539b3b84289e8c7c57acdeab70831f342eeae8c16ea573a4a",
+      "bytes": 1912372
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "e00f40bc7371381d449d4714f5c70c6abf20e2b16cfad8f5064bac4b61cba1a3",
-      "bytes": 867862
+      "sha256": "cc386196f82ae26370832e81928906f64fffa2968dfcf677ae52ca651723ac4d",
+      "bytes": 868158
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "4dcb1c4b1c45214768f49429a5aaef14c628eb0af6aa5298e640866a6f02a872",
-      "bytes": 2019462
+      "sha256": "92d6c0a68e4947dd92d75d5858fbaa5797a1c6b0251019b296fe51b965716c4d",
+      "bytes": 2019758
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3ed15987e6138c893b17ddf10c9a6e38966331df4547bd67a5c921009a58277d",
+  "enginesSha256": "6c9ae3d02e49bd3c6e6afd1bf476ffeec001917c80c035c06a62dac645ac9a97",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
