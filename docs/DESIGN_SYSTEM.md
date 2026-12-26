@@ -131,7 +131,16 @@ Não substituir padrões existentes arbitrariamente.
 
 
 ## 16. Estado da adoção
-A fundação de marca foi preservada e a casca recebeu a direção executiva aprovada em 16/11/2026. Os motores reutilizam os tokens, mas gráficos específicos, PDFs, e-mails e formulários ainda precisam de revisão por jornada conforme [PLANO-DE-MELHORIAS.md](PLANO-DE-MELHORIAS.md). Não declarar acessibilidade completa, nova identidade corporativa aprovada no Maxwell ou migração integral para React com base apenas nessa camada.
+A fundação de marca foi preservada e a casca recebeu a direção executiva aprovada em 16/11/2026. Os motores reutilizam os tokens, mas gráficos específicos, PDFs, e-mails e formulários ainda precisam de revisão por jornada conforme [PENDENCIAS.md](../PENDENCIAS.md). Não declarar acessibilidade completa, nova identidade corporativa aprovada no Maxwell ou migração integral para React com base apenas nessa camada.
+
+
+### Padrão de cada entrega visual
+1. Um agente por bloco do HTML; combinar antes quais blocos editar.
+2. Fixar cenário, números, filtros e fontes de referência antes de mexer.
+3. Aplicar este documento e o bloco css/brand; estrutura da página pela skill padrao-visual.
+4. Conferir 390, 768 e 1440 px, claro e escuro, foco e teclado, erro, ausência, dado velho, modais e rascunhos, conforme a tela.
+5. Rodar os testes aplicáveis e confirmar que números, códigos, contratos e permissões não mudaram.
+6. Atualizar metadados, documentação e a PR, dizendo o que não foi verificado.
 
 
 ## 17. Direção executiva aprovada e aplicada (16/11/2026)
