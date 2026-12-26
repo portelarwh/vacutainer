@@ -166,6 +166,13 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
   }, ['A', 'A'], { bases });
   /* quem entra pela 1ª vez no navegador recebe o layout dela, e o quadro recarrega uns 2 s depois de conectar (vacPrefs). Num computador lento a pessoa já abriu a janela da conta ou já está
      digitando: a recarga espera. O aviso de 1 s da casca também pode atrasar: o avatar nunca fica tapado */
+  /* base gravada por versão mais nova: a página só consulta e a casca não fica religando a pasta (só o aviso de recarga da própria página religa) */
+  if (so.includes('lento')) await duas('inic', 'Módulo Iniciativas / Ações', async A => {
+    await caso('Waste com a base de versão mais nova: a casca confere a pasta e para', async () => {
+      await A.p.evaluate(() => { window.__lp = 0; const g = vacAppHost.safeFolder; vacAppHost.safeFolder = function (id) { if (id === 'perdas') window.__lp++; return g.apply(this, arguments); }; location.hash = '#/perdas'; });
+      await A.p.waitForFunction(() => window.__lp > 0, null, { timeout: 30000 }); await A.p.waitForTimeout(4000); const n = await A.p.evaluate(() => window.__lp); await A.p.waitForTimeout(10000);
+      const d = await A.p.evaluate(() => window.__lp) - n; console.log('conferências da pasta pelo Waste até abrir: ' + n + '; nos 10 s seguintes: ' + d); assert.ok(d <= 2, 'a casca não para de conferir: ' + d + ' conferências em 10 s'); });
+  }, ['A'], { bases: B => { bases(B); Object.assign(B.perdas, { appVersion: '99.0.0', schemaVersion: 99 }); } });
   if (so.includes('lento')) await duas('portal', 'Módulo Administração', async A => {
     A.p.setDefaultTimeout(12000); await quieta(A); await A.p.evaluate(() => localStorage.setItem('vac.app.' + vacAppHost.scope + '.vac.prefs.forcar', '1')); await forca(A.p); await vigia(A.p); await A.f.waitForFunction(() => localStorage.getItem('vac.prefs.dono'), null, { timeout: 20000 }); const c = CAMPOS.portal[0];
     const recarrega = f => f.evaluate(() => { window.__antes = 1; });
