@@ -4,9 +4,9 @@
 //   2 F5: continua sem entrar.   3 a original volta: grava.   4 a saída da tela grava na base de agora, e a identidade dela não muda.
 //   7 feita com a gravação falhando, base trocada antes de a pasta voltar: idem 1 (cadastro, Administração, Waste e Gel; as Ordens já são assim no 1).
 //   5 base da versão nova sem baseId: não recebe nada, e a tela diz o motivo.   6 arquivo ausente, base criada pela página: nasce com baseId e o mantém.
-// Uso: node testes/plataforma/base-id.cjs [cad|portal|oee|ordens|perdas|gel|paradas|equip|inic|linha]
+// Uso: node testes/plataforma/base-id.cjs [cad,portal,oee,ordens,perdas,gel,paradas,equip,inic,linha]
 process.env.FIXTURE_ADM_EDITA = '1';
-const duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), so = process.argv[2] || '', falhas = [];
+const duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), so = (process.argv[2] || '').split(',').filter(Boolean), falhas = [];
 const caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + JSON.stringify(info).slice(0, 900)}`); if (!ok) falhas.push(nome); };
 /* motor de fila comum (Paradas, Equipamentos, Iniciativas, Linha 360°) */
 const comum = (titulo, arq) => ({ titulo, arq,
@@ -30,7 +30,7 @@ const M = {
 };
 (async () => {
   for (const [id, m] of Object.entries(M)) {
-    if (so && so !== id) continue;
+    if (so.length && !so.includes(id)) continue;
     await duas(m.rota || id, m.titulo, async A => {
       const N = m.arq, ler = () => A.p.evaluate(n => __ler(n), N), por = d => A.p.evaluate(async ([n, t]) => { const w = await (await fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }, [N, JSON.stringify(d)]);
       const ev = (f, x) => A.f.evaluate(([f, x]) => (0, eval)('(' + f + ')')(x), [String(f), x]);

@@ -59,7 +59,7 @@ const H = require('../../scripts/html.cjs');
       });
       assert.equal(r.falhou, null, 'a varredura não para no JSON null (A18)');
       assert.match(r.portal, /não é um objeto JSON/, 'JSON null vira erro da linha: ' + r.portal);
-      assert.match(r.cad, /formato 0 \(esperado 2\)/, 'cadastro de formato zero não recebe OK: ' + r.cad);
+      assert.match(r.cad, /formato 0 \(esperado 3\)/, 'cadastro de formato zero não recebe OK: ' + r.cad);
       assert.match(r.oee, /sem versão de formato/, 'base sem schemaVersion não recebe OK: ' + r.oee);
       assert.doesNotMatch(r.perdas, /sem versão de formato|não é um objeto/, 'base com schemaVersion segue normal');
       console.log('ok A18 Verificar pasta: JSON null é erro da linha e a varredura continua; formato zero e base sem schemaVersion não recebem OK');

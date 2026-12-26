@@ -43,7 +43,7 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(a.r, { rev: 1, aplicadas: 6, recusadas: 0, repetida: false }); assert.equal(a.dep.rev, 1); assert.deepEqual(a.dep.props, ['PA']); assert.equal(a.dep.n, a.antes.n + 1);
     assert.equal(a.minOk, true); assert.equal(a.oOk, true); assert.equal(a.novoId, 'LIM-101'); assert.equal(a.novoPor, 'ADM'); assert.equal(a.ins, false, 'desativar não apaga');
     assert.equal(a.cat.nome, '9 · Categoria Y'); assert.deepEqual(a.cl, ['CLP-101', 'Temperatura do banho', '55']); assert.deepEqual(a.mod, [['MOD-A', 'Inspeção 5S', 1]]);
-    assert.deepEqual(a.h, ['modelo', 'PA', 'ADM', true]); assert.equal(a.sv, 1, 'schemaVersion não muda');
+    assert.deepEqual(a.h, ['modelo', 'PA', 'ADM', true]); assert.equal(a.sv, 2, 'schemaVersion não muda');
     ok('A aprovar proposta: itens, categoria, Center Line (CLP-101), modelo; rev 1; desativar não apaga; histórico tipo modelo');
 
     // B · reaprovar a mesma proposta: não duplica nem sobe rev

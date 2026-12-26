@@ -211,11 +211,23 @@ Limites de cada item em PENDENCIAS.
 Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
 
 - **Âncora:** cada alteração leva, só na fila do navegador, a base sobre a qual foi feita. Nunca vai para a base, a auditoria, os exports ou o arquivo baixado.
-- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Limites em PENDENCIAS › TROCA-BASE-ID.
+- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Desde a 4.0.4, a identidade da base decide primeiro (TROCA-BASE-ID, abaixo).
 - **Faixa no alto** (também na Linha 360°), só para a aba e as alterações dela: **Gravar na base que está agora na pasta** ou **Baixar as alterações e ler a base atual**.
 - **Já gravadas:** as alterações desta página que estão na base anterior e não nesta entram na faixa. O Gravar pergunta à parte se elas vão também. **Cancelar é definitivo:** elas ficam só na base anterior e não são oferecidas de novo.
 - **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
 - **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
+
+### TROCA-BASE-ID · Identidade de cada base · plataforma 4.0.4 (26/12/2026)
+
+A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com pouca história ou revisão maior, passava e recebia a alteração (visto em nove das dez bases; a Produção já recusava).
+
+- **`baseId`:** as dez bases têm identidade própria (cadastro, Administração, Produção, Ordens, Waste, Gel, Paradas, Equipamentos, Iniciativas e Linha 360°). Ela nasce uma vez, quando a página cria a base, e fica: gravar não a troca, e a leitura nunca a inventa. Restaurar ou importar a base inteira traz a identidade do conteúdo.
+- **Na fila:** cada alteração leva a identidade da base em que foi feita (`_base`, ao lado da âncora; só no navegador). No Waste o campo é `baseId`. Identidade diferente = outra base: nada é gravado. Identidade igual: vale a âncora, como antes, e o backup antigo da mesma base recebe a alteração.
+- **Saída na tela:** a mesma faixa em Paradas, Equipamentos, Iniciativas, Linha 360°, Produção, Cadastro e Gel. O Waste usa "Alterações não gravadas", as Ordens usam "Manter a da base / Usar a minha", e a base da Administração baixa a cópia `_NAO-GRAVADO` e mostra a da pasta. Se a base original voltar, a alteração guardada entra sozinha; no Waste, ela espera a escolha.
+- **Cadastro:** ao gravar pela faixa, a permissão de quem fez a alteração é conferida de novo no cadastro de agora.
+- **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
+- **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
+- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
 
 ## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
@@ -1612,7 +1624,7 @@ Pedido do responsável: o nível também imprime um papel por pessoa da equipe.
 
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
-- A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 2) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
+- A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 3) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
 - IDs derivados do código: `line_<código>`, `fam_<código>`, `mac_<código>`, `cat_<código>_<de>`, `sh_<código>`, versão de turno `sv_<código>_<de>_<dias>`, `dc_<código>`, meta `tg_<código da meta>_<de>`. Os lançamentos gravam esses ids; nenhum índice é guardado.
 - Vigência desativada na Administração continua na tabela, inativa, para o dia já lançado achar o catálogo (contrato 2).
 - O ponto de medição do OEE (`mac_line`, código LINHA, papel `oee`) é acrescentado em memória para a linha que não tiver equipamento de papel `oee` no cadastro.

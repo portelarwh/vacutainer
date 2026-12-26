@@ -46,8 +46,8 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
       for (const o of [op, op2, op3, op3, op2]) applyOp(D, o); const b = JSON.stringify(D.cil);
       return { igual: a === b, n: D.cil.execucoes.length, itens: Object.keys(D.cil.execucoes[0].itens).sort(), hist: D.cil.historico.length, min: cilItens(D).find(i => i.id === 'LIM-01').min, sv: D.schemaVersion, val: validarBase(D) };
     });
-    assert.deepEqual(id, { igual: true, n: 1, itens: ['SEG-01', 'SEG-02'], hist: 1, min: 12, sv: 1, val: [] });
-    console.log('ok operação {k:"cil"} idempotente: reaplicada não duplica; itens da execução mesclam por item; schemaVersion continua 1');
+    assert.deepEqual(id, { igual: true, n: 1, itens: ['SEG-01', 'SEG-02'], hist: 1, min: 12, sv: 2, val: [] });
+    console.log('ok operação {k:"cil"} idempotente: reaplicada não duplica; itens da execução mesclam por item; schemaVersion não muda');
 
     // 3) 3º turno atrelado à data de início
     const tu = await f.evaluate(() => ({ t3: turnoEm('2026-12-03T02:30'), t3b: turnoEm('2026-12-02T23:30'), t1: turnoEm('2026-12-03T07:00'), dia: cilDiaDoTurno('2026-12-03T02:30', 'T3'), fora: cilDiaDoTurno('2026-12-03T07:00', 'T3') }));

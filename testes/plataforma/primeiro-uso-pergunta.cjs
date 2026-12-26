@@ -26,7 +26,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     if (!/portal/.test(await p.evaluate(() => location.hash))) await p.evaluate(() => { location.hash = '#/portal?tab=cadastros'; });
     f = await quadro(); await f.waitForFunction(() => window.vacPagina?.pronto() && vacPagina.conectado() && Store.mode === 'pasta', null, { timeout: 30000 }); await p.waitForTimeout(3000);
     assert.deepEqual(perg, [[true, true]], 'uma pergunta, depois da entrada: ' + JSON.stringify(perg));
-    const base = await p.evaluate(async () => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia'), d = await r.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle('portal-base.json')).getFile()).text()).schemaVersion; }); assert.equal(base, 1);
+    const base = await p.evaluate(async () => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia'), d = await r.getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle('portal-base.json')).getFile()).text()).schemaVersion; }); assert.equal(base, 2);
     console.log('ok depois da entrada: uma pergunta só, e a base é criada');
 
     /* outro computador (sem cópia local), pasta com cadastro e sem portal-base.json */

@@ -110,7 +110,7 @@ const ok = m => console.log('ok ' + m);
       applyOp(D, { k: 'vinculo', cod: 'EQ41', ponto: '10', base: ['EQ40', 'EQ42'] });
       return { dois, lista9, vazio7, outro, livre, base: D.pontos.find(p => p.id === '10').equipamentos, v: D.schemaVersion };
     });
-    assert.deepEqual(g, { dois: ['9'], lista9: ['EQ40'], vazio7: [], outro: ['9'], livre: ['9'], base: ['EQ42', 'EQ41'], v: 1 });
+    assert.deepEqual(g, { dois: ['9'], lista9: ['EQ40'], vazio7: [], outro: ['9'], livre: ['9'], base: ['EQ42', 'EQ41'], v: 2 });
     ok('G op vinculo idempotente: um ponto por equipamento ao reaplicar a fila');
 
     // H · só diz "Gravado" depois que a gravação confirma (Store.save simulado)

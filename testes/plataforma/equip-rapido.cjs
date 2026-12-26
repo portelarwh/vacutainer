@@ -46,7 +46,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await eq.locator('#cxRap [data-rpg="manutencao:r1"]').isDisabled(), true, 'gravado: o botão fecha');
     await eq.click('#rpTodos'); await eq.waitForFunction(() => Store.data.rapidos.length === 2);
     const b = await eq.evaluate(() => ({ sv: Store.data.schemaVersion, os: Store.data.os.length, r: Store.data.rapidos.map(x => [x.id, x.eq, x.min, x.tec, x.acao, !!x.gravadaEm]).sort(), cx: vacCelCaixa.lista('mm').map(i => [i.k, i.st]).sort() }));
-    assert.equal(b.sv, 1, 'schemaVersion não muda (bloco aditivo)'); assert.equal(b.os, nOS, 'o rápido não cria OS');
+    assert.equal(b.sv, 2, 'schemaVersion não muda (bloco aditivo)'); assert.equal(b.os, nOS, 'o rápido não cria OS');
     assert.deepEqual(b.r, [['r1', 'EQ01', 5, 'Técnico Fictício', 'Reset / rearme', true], ['r2', 'EQ02', 15, 'Outro Técnico', 'Ajuste', true]]);
     assert.deepEqual(b.cx, [['manutencao:r1', 'gravado'], ['manutencao:r2', 'gravado'], ['manutencao:r3', 'pendente']]);
     // regravar o mesmo id troca o registro (o técnico corrigiu a duração e reenviou)

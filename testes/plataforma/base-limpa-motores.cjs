@@ -43,7 +43,7 @@ const PREPARAR = `(async (nome) => {
         try { await Ord.gravar('2026-10', 'teste'); out.grava = 'gravou'; } catch (e) { out.grava = e.message; }
         out.velhaIntacta = (await le('ordens-base.json')) === txtVelha;
         // (2) versão atual
-        const boa = Ord.vazio(); boa.rev = 5; boa.revId = 'r-boa'; boa.competencias = { '2026-10': { planta: '4017', ordens: [] } };
+        const boa = Ord.vazio(); boa.baseId = 'base-teste'; boa.rev = 5; boa.revId = 'r-boa'; boa.competencias = { '2026-10': { planta: '4017', ordens: [] } };
         await grava('ordens-base.json', JSON.stringify(boa));
         Ord.carregado = false; await Ord.carregar(true);
         out.boa = { formato: Ord.formato, err: Ord.err };
@@ -56,7 +56,7 @@ const PREPARAR = `(async (nome) => {
       assert.match(r.grava, /Base de versão anterior/, 'Ordens: gravar é recusado (' + r.grava + ')');
       assert.equal(r.velhaIntacta, true, 'Ordens: o arquivo da pasta não foi tocado');
       assert.deepEqual(r.boa, { formato: '', err: '' }, 'Ordens: base atual abre sem aviso');
-      assert.deepEqual(r.boaGrava, { rev: 6, sv: 1 }, 'Ordens: base atual grava normalmente ' + JSON.stringify(r.boaGrava));
+      assert.deepEqual(r.boaGrava, { rev: 6, sv: 2 }, 'Ordens: base atual grava normalmente ' + JSON.stringify(r.boaGrava));
       console.log('ok (1) Ordens: base anterior só consulta, sem gravar e sem converter; base atual grava como sempre');
       await ctx.close();
     }
@@ -73,7 +73,7 @@ const PREPARAR = `(async (nome) => {
         out.velha = { conectou: ok1, modo: ST.mode, rev: B.rev, intacta: (await le('perdas-base.json')) === txtVelha };
         out.aviso = (document.querySelector('#vacEspera') || {}).innerText || '';
         try { await restoreBase(JSON.parse(txtVelha), 'cópia-anterior.json'); out.restaura = 'restaurou'; } catch (e) { out.restaura = e.message; }
-        const boa = emptyBase(); boa.rev = 9; await grava('perdas-base.json', JSON.stringify(boa));
+        const boa = emptyBase(); boa.baseId = 'base-teste'; boa.rev = 9; await grava('perdas-base.json', JSON.stringify(boa));
         const ok2 = await connectBase(raiz);
         out.boa = { conectou: ok2, modo: ST.mode, rev: B.rev }; out.depois = !!document.querySelector('#vacEspera');
         await commit('teste do bloqueio', b => { b.config.meta = 123; });
@@ -84,7 +84,7 @@ const PREPARAR = `(async (nome) => {
       assert.match(r.aviso, /do Waste nesta pasta não pode ser usada\.\s+Motivo: perdas-base.json: Base de versão anterior/, 'Waste: o aviso diz o motivo certo (' + r.aviso + ')'); assert.equal(r.depois, false, 'Waste: o aviso sai com a base atual');
       assert.match(r.restaura, /Base de versão anterior/, 'Waste: restaurar cópia de versão anterior é recusado (' + r.restaura + ')');
       assert.deepEqual(r.boa, { conectou: true, modo: 'pasta', rev: 9 }, 'Waste: base atual conecta ' + JSON.stringify(r.boa));
-      assert.deepEqual(r.boaGrava, { rev: 10, sv: 1, meta: 123 }, 'Waste: base atual grava como sempre ' + JSON.stringify(r.boaGrava));
+      assert.deepEqual(r.boaGrava, { rev: 10, sv: 2, meta: 123 }, 'Waste: base atual grava como sempre ' + JSON.stringify(r.boaGrava));
       console.log('ok (2) Waste: base anterior não é lida nem gravada; cópia anterior recusada; base atual grava como sempre');
       await ctx.close();
     }
@@ -100,7 +100,7 @@ const PREPARAR = `(async (nome) => {
         try { out.velha = { r: await fsUse(raiz, {}) }; } catch (e) { out.velha = { erro: e.message }; }
         out.velhaIntacta = (await le('fifo-base.json')) === txtVelha; out.modo = S.mode;
         try { await restoreData(JSON.parse(txtVelha)); out.restaura = 'restaurou'; } catch (e) { out.restaura = e.message; }
-        await grava('fifo-base.json', base({ schemaVersion: 1 }));
+        await grava('fifo-base.json', base({ schemaVersion: 2, baseId: 'base-teste' }));
         out.boa = { r: await fsUse(raiz, {}), modo: S.mode };
         return out;
       }, PREPARAR);
