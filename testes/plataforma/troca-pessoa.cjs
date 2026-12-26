@@ -8,6 +8,7 @@ const ANA = '9099', BIA = '9089', PIN = { [ANA]: '482913', [BIA]: '730516' }, T 
 const senha = p => ({ alg: 'PBKDF2-SHA256', iter: 1000, sal: 'ab', hash: crypto.pbkdf2Sync(p, 'ab', 1000, 32, 'sha256').toString('hex'), em: '2026-11-01T08:00:00' });
 const bases = B => { const a = B.cad.usuarios.find(u => u.codigo === ANA); if (!B.cad.usuarios.some(u => u.codigo === BIA)) B.cad.usuarios.push({ ...a, codigo: BIA, nome: 'Pessoa Fictícia B' }); for (const u of B.cad.usuarios) if (PIN[u.codigo]) u.senha = senha(PIN[u.codigo]); B.cad.perfis.find(p => p.codigo === a.perfil).semSenha = true; };
 const quadro = async (p, m) => { for (let i = 0; ; i++) try { const f = await require('./quadro-pronto.cjs')(p, 'Módulo ' + TITULO[m]); await f.waitForFunction(() => window.vacPagina?.pronto() && vacPagina.conectado(), null, { timeout: 60000 }).catch(e => { if (f.isDetached()) throw e; }); return f; } catch (e) { if (i > 5) throw e; await p.waitForTimeout(300); } };   /* o quadro pode ser trocado por um novo no meio da espera */
+const quadro0 = async (p, m) => (await p.locator('iframe[title="Módulo ' + TITULO[m] + '"]').elementHandle()).contentFrame();   /* sem esperar a conexão */
 const digita = async (E, s, t) => { await E.f.locator(s).first().click(); await E.p.keyboard.press('Control+A'); await E.p.keyboard.type(t); };
 /* se o avatar ou a janela da conta não aparece, o erro diz como a casca estava (o CI só guarda o texto) */
 const estado = p => p.evaluate(() => JSON.stringify({ corpo: document.body.className, rota: location.hash, sessao: vacAppHost.usuario?.codigo || '', quadros: [...document.querySelectorAll('iframe')].map(f => { let l = ''; try { l = f.contentDocument.querySelector('.vlog .vl-b')?.innerText.slice(0, 40) || ''; } catch (e) { } return [f.title.slice(7, 20), !!f.closest('[hidden]') ? 'oculto' : '', f.className, f.dataset.vacTroca || '', f._vacSai ? 'sai' : '', f._vacDono, l].join(); }) })).catch(e => e.message);
@@ -171,6 +172,12 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
     await caso('computador lento: a janela da conta aberta logo depois de outra pessoa entrar não some na recarga do layout', async () => {
       await troca(A.p, BIA); const f = await conta(A.p); await recarrega(f); await A.p.waitForTimeout(8000); assert.equal(await f.locator('#vlTroca').isVisible(), true, 'a janela sumiu'); await f.locator('#vlX').click();
       await f.waitForFunction(() => !window.__antes, null, { timeout: 15000 }); });   /* com a janela fechada, a recarga acontece */
+    /* a recarga cria outra página no mesmo quadro: a casca precisa ligar a pasta de novo (antes a Administração ficava em cópia local e o Gel sem pasta até o F5) */
+    const religa = f => f.waitForFunction(() => !window.__antes && window.vacPagina?.pronto() && vacPagina.conectado(), null, { timeout: 20000 });
+    await caso('depois da recarga do layout de quem entrou, a Administração volta a ligar a pasta', async () => { await religa(await quadro0(A.p, 'portal')); });
+    for (const m of ['portal', 'gel', 'perdas', 'oee']) await caso('Restaurar meu layout: ' + TITULO[m] + ' volta a ligar a pasta', async () => {
+      await vai(A, m); await quieta(A); await recarrega(A.f); await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); });
+    A.rota = ''; await vai(A, 'portal');
     await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
       await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
     await caso('computador lento: o quadro que vai sair ainda relata que está pronto: o clique no avatar abre a conta no quadro novo, uma vez', async () => {
