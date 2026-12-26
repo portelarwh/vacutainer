@@ -2136,6 +2136,12 @@ const vacFila = (() => {
   };
   return fn;
 })();
+/* TROCA-BASE-ID: a base sumiu da pasta e a cópia deste navegador é de versão anterior (contrato 10: não vira base nova). Com a confirmação, a base nasce vazia; o que está na
+   fila não entra nela na criação: a gravação seguinte confere, e o que foi feito sobre a base antiga espera a escolha na faixa. Paradas, Equipamentos, Iniciativas e Linha 360° */
+function vacRecriarVazia(S, arquivo) {
+  if (!confirm(`A cópia deste navegador é de versão anterior e não serve para recriar a base.\n\nCriar ${arquivo} vazia em 00. Bases? Nada da base antiga vem para a nova; os backups continuam em 00. Backups. Alteração pendente feita na base antiga não entra sozinha: continua pendente e a página pergunta o que fazer.\n\nSe o arquivo só está fora do lugar, cancele e escolha a pasta certa.`)) return false;
+  S.dataRecriar = null; S._recriar = true; S.readErr = ''; S.lastErr = ''; return true;
+}
 /* AT-03 · formato da própria base: schema da página e schemaVersion igual à do código (base limpa, 24/11/2026: não há leitura
    de versão anterior). Volta '' (pode ler e gravar) ou o motivo (só consulta: a página não grava por cima de formato que não é o dela). */
 const VAC_SEM_ID = 'a base não tem a identidade (baseId) que toda base desta versão tem: foi montada fora da plataforma. Nada é gravado nela; restaure um backup ou comece uma base nova nesta pasta';
@@ -42926,7 +42932,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* AT-02 · a última base lida nesta estação (por pasta): se ela some, nada é gravado até a pessoa decidir */
  conhecida(){const mapa=LS.get('paradas.bases.conhecidas',{}),leg=LS.get('paradas.base.conhecida',null);return mapa[this.origem]||((leg&amp;&amp;(!leg.origem?leg.pasta===this.dirName:leg.origem===this.origem))?leg:null)},
  conhecer(b){const x={rev:b.rev||0,revId:b.revId||'',pasta:this.dirName,origem:this.origem,em:new Date().toISOString()},mapa=LS.get('paradas.bases.conhecidas',{});mapa[this.origem]=x;LS.set('paradas.bases.conhecidas',mapa);LS.set('paradas.base.conhecida',x)},
- async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-paradas'):'';if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
+ async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-paradas'):'';if(fm===VAC_BASE_ANTERIOR){if(!vacRecriarVazia(this,PAGE.baseFile))return;await this.save();return App.render()}if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
  if(!confirm(`Recriar ${PAGE.baseFile} em 00. Bases com a cópia deste navegador?\n\nA cópia tem a rev ${this.data.rev||0} (${this.data.eventos.length} evento(s), ${this.data.acoes.length} ação(ões), histórico incluído) e as alterações pendentes. O que outras estações gravaram depois da última leitura deste computador não está nela.`))return;
   this.dataRecriar=clone(this.data);this.dataRecriar.exports=null;this._recriar=true;this.lastErr='';await this.save();App.render()},
  async preparar(semPerguntar){if(!this.test&amp;&amp;this.dir)await vacVincularFila(this,this.dir,semPerguntar)},
@@ -42994,7 +43000,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh){if(!volta)vacJaGravadas(this,fresh.obj,'qid');await this.perdidas(fresh.obj)}const n=this.queue.length;   /* PARADAS-QUEDA (juiz, 24/12/2026): só na 1ª volta, o que já estava na fila antes desta gravação e já está na base sai dela (queda entre escrever e confirmar); nas voltas seguintes não, e a pendência sem confirmação segue avisada (PARADAS-5VOLTAS) */
    let D=completar(fresh?clone(fresh.obj):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio());if(!fresh)vacBaseNova(D);const revAntes=D.rev||0;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.obj.exports&amp;&amp;fresh.obj.appVersion===APP_VERSION){this.data=D;this.baseFound=true;break}
-    const ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
+    const vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
+    ops.forEach(op=>applyOp(D,op));
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh.obj)){let ag=null;try{ag=await this.findBase()}catch(e){}if(!ag||JSON.stringify(ag.obj)!==JSON.stringify(fresh.obj))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -43002,7 +43009,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura (a conferência entra pelo próprio writeJSON): relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
     const chk=await this.findBase();if(!chk||chk.obj.revId!==D.revId){continue}/* outra pessoa gravou junto: reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh&amp;&amp;fresh.obj);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh&amp;&amp;fresh.obj,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
+    vacConfirmou(ops,D,fresh&amp;&amp;fresh.obj);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh&amp;&amp;fresh.obj,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.findBase())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
     if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;   /* PARADAS-5VOLTAS (juiz da coordenação): como nos outros motores, as 5 tentativas sem confirmação não deixam a pendência sem mensagem */
   }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;renderTop();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
@@ -44626,7 +44633,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* AT-02 · a última base lida nesta estação (por pasta): se ela some, nada é gravado até a pessoa decidir */
  conhecida(){const mapa=LS.get('equip.bases.conhecidas',{}),leg=LS.get('equip.base.conhecida',null);return mapa[this.origem]||((leg&amp;&amp;(!leg.origem?leg.pasta===this.dirName:leg.origem===this.origem))?leg:null)},
  conhecer(b){const x={rev:b.rev||0,revId:b.revId||'',pasta:this.dirName,origem:this.origem,em:new Date().toISOString()},mapa=LS.get('equip.bases.conhecidas',{});mapa[this.origem]=x;LS.set('equip.bases.conhecidas',mapa);LS.set('equip.base.conhecida',x)},
- async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-equipamentos'):'';if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
+ async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-equipamentos'):'';if(fm===VAC_BASE_ANTERIOR){if(!vacRecriarVazia(this,PAGE.baseFile))return;await this.save();return render()}if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
  const n=Object.values(this.data).filter(Array.isArray).reduce((s,L)=>s+L.length,0);
   if(!confirm(`Recriar ${PAGE.baseFile} em 00. Bases com a cópia deste navegador?\n\nA cópia tem a rev ${this.data.rev||0} (${n} registro(s), histórico incluído) e as alterações pendentes. O que outras estações gravaram depois da última leitura deste computador não está nela.`))return;
   this.dataRecriar=clone(this.data);this.dataRecriar.exports=null;this._recriar=true;this.readErr='';await this.save();render()},
@@ -44703,7 +44710,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
       this._perguntaCriar=true;throw vacErroPerguntaCriar()}   /* LEITURA-CRIA r2 (juiz): a pergunta sai com a trava solta (op.fora › vacPerguntarCriar) e, depois da resposta, a base é relida */
     if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh)}const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
+    ops.forEach(op=>applyOp(D,op));
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -44712,7 +44720,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
+    vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
@@ -45866,7 +45874,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* AT-02 · a última base lida nesta estação (por pasta): se ela some, nada é gravado até a pessoa decidir */
  conhecida(){const mapa=LS.get('inic.bases.conhecidas',{}),leg=LS.get('inic.base.conhecida',null);return mapa[this.origem]||((leg&amp;&amp;(!leg.origem?leg.pasta===this.dirName:leg.origem===this.origem))?leg:null)},
  conhecer(b){const x={rev:b.rev||0,revId:b.revId||'',pasta:this.dirName,origem:this.origem,em:new Date().toISOString()},mapa=LS.get('inic.bases.conhecidas',{});mapa[this.origem]=x;LS.set('inic.bases.conhecidas',mapa);LS.set('inic.base.conhecida',x)},
- async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-iniciativas'):'';if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
+ async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-iniciativas'):'';if(fm===VAC_BASE_ANTERIOR){if(!vacRecriarVazia(this,PAGE.baseFile))return;await this.save();return render()}if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
  const n=Object.values(this.data).filter(Array.isArray).reduce((s,L)=>s+L.length,0);
   if(!confirm(`Recriar ${PAGE.baseFile} em 00. Bases com a cópia deste navegador?\n\nA cópia tem a rev ${this.data.rev||0} (${n} registro(s), histórico incluído) e as alterações pendentes. O que outras estações gravaram depois da última leitura deste computador não está nela.`))return;
   this.dataRecriar=clone(this.data);this.dataRecriar.exports=null;this._recriar=true;this.readErr='';await this.save();render()},
@@ -45931,7 +45939,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
       this._perguntaCriar=true;throw vacErroPerguntaCriar()}   /* LEITURA-CRIA r2 (juiz): a pergunta sai com a trava solta (op.fora › vacPerguntarCriar) e, depois da resposta, a base é relida */
     if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh)}const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,ops=this.queue.slice(0,n);ops.forEach(op=>applyOp(D,op));
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
+    ops.forEach(op=>applyOp(D,op));
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -45940,7 +45949,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}
     if(!chk||chk.revId!==D.revId)continue;   /* outra estação gravou junto (ou a releitura falhou): relê e reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
+    vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
@@ -47202,7 +47211,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  /* AT-02 · a última base lida nesta estação (por pasta): se ela some, nada é gravado até a pessoa decidir */
  conhecida(){const mapa=LS.get('linha.bases.conhecidas',{}),leg=LS.get('linha.base.conhecida',null);return mapa[this.origem]||((leg&amp;&amp;(!leg.origem?leg.pasta===this.dirName:leg.origem===this.origem))?leg:null)},
  conhecer(b){const x={rev:b.rev||0,revId:b.revId||'',pasta:this.dirName,origem:this.origem,em:new Date().toISOString()},mapa=LS.get('linha.bases.conhecidas',{});mapa[this.origem]=x;LS.set('linha.bases.conhecidas',mapa);LS.set('linha.base.conhecida',x)},
- async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-linha360'):'';if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
+ async recriar(){if(!this.sumiu)return;{const fm=this.data.rev?vacFormatoBase(this.data,'vac-linha360'):'';if(fm===VAC_BASE_ANTERIOR){if(!vacRecriarVazia(this,PAGE.baseFile))return;await this.save();return render()}if(fm)return toast('A cópia deste navegador não serve para recriar a base: '+fm+(/\.$/.test(fm)?'':'.'),1)}   /* contrato 10 e TROCA-BASE-ID */
  const n=Object.values(this.data).filter(Array.isArray).reduce((s,L)=>s+L.length,0);
   if(!confirm(`Recriar ${PAGE.baseFile} em 00. Bases com a cópia deste navegador?\n\nA cópia tem a rev ${this.data.rev||0} (${n} registro(s), histórico incluído) e as alterações pendentes. O que outras estações gravaram depois da última leitura deste computador não está nela.`))return;
   this.dataRecriar=clone(this.data);this.dataRecriar.exports=null;this._recriar=true;this.readErr='';await this.save();render()},
@@ -47357,7 +47366,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     /* sem pendência e sem permissão de gravar, não há o que gravar (o resumo do dia fica para quem grava): nada de "Gravação pendente" */
     if(!n&amp;&amp;fresh&amp;&amp;!cilGrava()){this.data=completar(fresh);this.baseFound=true;this.lastErr='';break}
     if(soMover&amp;&amp;(!fresh||!this.queue.some(cilOpMover)))throw new Error('Sessão ou perfil não permite gravar.');
-    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,ops=(soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
+    const vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar;   /* vacRecriarVazia */
+    const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,ops=(vazia?[]:soMover?this.queue.filter(cilOpMover):this.queue.slice(0,n)).filter(o=>!E0.has(o)),comLocal=new Set((D.pontos||[]).filter(p=>p.ativo!==false).flatMap(p=>(p.equipamentos||[]).map(String))),recusadas=ops.filter(op=>applyOp(D,op)===false),   /* applyOp devolve false: recusada nesta base */
      colRec=new Set(recusadas.filter(o=>o.k==='local'&amp;&amp;o.ponto).map(o=>String(o.ponto.id))),semPonto=recusadas.filter(o=>pontoNaoNasceu(D,o)),
      fora=new Set([...recusadas.filter(o=>o.viaSobre||o.cadProp),...semPonto.filter(o=>colRec.has(String(pontoAlvo(o))))]),   /* A0: as do ponto cujo Colocar foi recusado NESTE lote saem junto com ele */
      ficam=new Set(semPonto.filter(o=>!colRec.has(String(pontoAlvo(o)))));   /* classe da fila: alvo ausente por outro motivo (outra estação gravou por cima): espera na fila, sem auditoria nem confirmação */
@@ -47371,7 +47381,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
     for(const o of ops)if(o._viu)delete o._viu.troca;vacConfirmou(ops,D,fresh);if(this.fila){const rv=[...fora];this.fila.confirmar(ops.filter(o=>!rv.includes(o)&amp;&amp;!ficam.has(o)));if(rv.length)this.fila.esquecer(rv.map(o=>o.qid))}pontoRecusado(this.origem,[...colRec]);   /* recusada do modo sobre: fora da auditoria e das confirmadas, senão o R-01 (perdidas) a devolve a cada gravação */
-    const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast('Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
+    const feitas=new Set(ops.filter(o=>!ficam.has(o)).map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();cilExecConfere(ops,true);cilMovConfere(recusadas,ops);pontoConfere(recusadas.filter(o=>!ficam.has(o)),ops,comLocal,D);
     const E1=sobreEsperam(this.queue,D);if(!this.queue.some(o=>!E1.has(o))&amp;&amp;!this.again){if(this.queue.length)this.lastErr=motivoEspera(this.queue);sobreEsperaAviso(D);break}this.again=false}},{fora:async()=>{await this.preparar();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.some(o=>!sobreEsperam(this.queue,this.data).has(o))&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
@@ -77973,70 +77983,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "29483dfdf94da05b6bb55776b16df5f87c1e9d9be4650ab3adaffe91e964303a",
-      "bytes": 3079445
+      "sha256": "3ce25dcac1d865d7dbad296998aa7feff60f0d7c0844f91348ace4d08bcb8862",
+      "bytes": 3080359
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "f8c6ad6ac746c6caad228bd3e3c05fb431b33974a1faa6eefcab0fcc35c59de7",
-      "bytes": 1375325
+      "sha256": "bf74febc0d0097ff4fe83f649e4af4dc08b87e677fb2005afb3d41d5ff755f05",
+      "bytes": 1376239
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "011707ceb941ff991f9fd3d9f099b6a9509f318e19bfc0ccdf1b67e0e4db937c",
-      "bytes": 1969029
+      "sha256": "4572989223177e1ff652d026cdb39456e53eaf6be27dd43827f3fc71882d909b",
+      "bytes": 1969943
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "8c6427a1a3e408153393a55a4467149133c2abc6da538beb7eff910f61eb8d28",
-      "bytes": 1171940
+      "sha256": "a5753c7b457cb59411ead2aaaa2877132a36c16394e5753eabfae7141ba5efe6",
+      "bytes": 1173098
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "83d497f4d66b2ffbc60642f58991b502136c73a08d2c9f051dcb225ccedb154a",
-      "bytes": 1090286
+      "sha256": "f3e1fb615f3f13ac74bb25d23566b002f14e77720458883289496c3f887eea2f",
+      "bytes": 1091440
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "333194cf295fd60a431698b56d60c5babeef3cb930ee44e9c29a4d7d7f5a7a65",
-      "bytes": 1034386
+      "sha256": "7f08d01fd7274e1e4044781f9b08778187ca1ade975134c6c97b56bf987a93bd",
+      "bytes": 1035540
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "c22f76aa0ac8e09867ae80050129d93006972bc8dc1b559c38535ea422eade85",
-      "bytes": 1912676
+      "sha256": "e9d7ca6d1e9c2983d6859c6782b1080ad7793ffaf21697384b90d27cd87bd9c2",
+      "bytes": 1913829
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2689c7119094f325ae9f40c647911232f7766c992904c28ebd34c0c26a5310ca",
-      "bytes": 868462
+      "sha256": "3dfc460204719729e7609fd0169f565afe2346a61396eff665a56b790cec3c20",
+      "bytes": 869376
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "979a19cc5a727b42a2ff67f0b091b391ac4d58f14bf00d829c38949d60fa6c0f",
-      "bytes": 2020055
+      "sha256": "6f09028f4aa283b9f88419a851c1d002a489583b56f790a330e3d1977773f2b9",
+      "bytes": 2020969
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "bbb10d1b2bc8448f37486345d208c8e7ea9fab67f5bb80ee2ebb4a1bb6af9e50",
+  "enginesSha256": "94e1596e3604e6369f90d149871d6c69210efc70f6306ca47a2e5396371a5f7d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
