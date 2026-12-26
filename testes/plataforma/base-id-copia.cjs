@@ -26,7 +26,7 @@ const com = (id, fn, opc) => duas(M[id].rota || id, M[id].titulo, async A => {
       if (cru) { A.f = await (await A.p.locator(`iframe[title="${m.titulo}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await T.w(5000); } else { A.f = await quadro(A.p, m.titulo); await A.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); } },
     faz: async t => { const q = await T.ev(m.faz, t); await T.w(1000); await T.ate(m.calmo); return typeof q === 'string' ? q : JSON.stringify(t); }, grava: async () => { await T.ev(m.grava).catch(() => { }); await T.w(1200); await T.ate(m.calmo); await T.ev(m.desenha).catch(() => { }); await T.w(500); },
     tem: async t => JSON.stringify(await T.ler()).includes(t), saida: () => A.f.evaluate(s => !!document.querySelector(s), m.saida), tela: () => A.f.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')) };
-  if (!await T.ate(m.pronto, 60000)) throw new Error(id + ' não ficou pronto'); await T.w(1000); return fn(T);
+  if (!await T.ate(m.pronto, 60000)) throw new Error(id + ' não ficou pronto'); await T.w(1000); await T.f5(); await T.ate(m.pronto, 60000); await T.w(1000); return fn(T);   /* o F5 liga o nega() */
 }, ['A'], opc);
 const C = {
   1: [COMUM, id => com(id, async T => {

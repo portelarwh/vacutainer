@@ -1859,15 +1859,16 @@ const VAC_BASE_TROCADA = 'A base em 00. Bases foi trocada por outra (ela não co
    Base trocada: o save() recusa já na primeira leitura e a faixa aparece. As saídas valem só para esta aba e as alterações dela. */
 /* TROCA-BASE-ID (26/12/2026): cada base tem identidade própria, baseId, sorteada uma vez, quando a página a cria vazia (vacBaseNova). Ela acompanha o conteúdo: gravar,
    restaurar e importar a base inteira não a trocam, e a leitura (vazio, completar, fix) nunca a inventa: base sem baseId não recebe gravação (vacFormatoBase). A alteração leva
-   na fila a da base em que foi feita, _base, ao lado da âncora _anc. baseId diferente = outra base, mesmo que pareça continuar; igual (ou alteração sem _base): vale a âncora,
-   como antes. Limite: cópia do arquivo posta no mesmo lugar tem o mesmo baseId e não se distingue da original. */
+   na fila a da base em que foi feita, _base, ao lado da âncora _anc. baseId diferente = outra base, mesmo que pareça continuar; igual: vale a âncora,
+   como antes. _base vazio ('') = feita antes de haver base (página sem pasta, base ainda não criada): entra na que nascer ou for conectada, como antes. Sem _base = guardada pela
+   versão anterior, sobre uma base que não é desta versão: conta como de outra base e nunca entra sozinha. Limite: cópia do arquivo posta no mesmo lugar tem o mesmo baseId e não se distingue da original. */
 function vacBaseNova(b) { if (b &amp;&amp; !b.baseId) b.baseId = 'b' + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join(''); return b; }
-const vacOutraBase = (o, id) => !!(o &amp;&amp; o._base &amp;&amp; id &amp;&amp; o._base !== id);
+const vacOutraBase = (o, id) => !!(o &amp;&amp; id &amp;&amp; o._base !== '' &amp;&amp; o._base !== id);
 const vacContinuaOp = (o, info) => !(info &amp;&amp; vacOutraBase(o, info.baseId)) &amp;&amp; vacContinua(o._anc, info);
 /* carimba a alteração com a base lida por último: a âncora e a identidade dela, juntas */
 function vacCarimba(o, info) { if (info &amp;&amp; info.anc &amp;&amp; !o._anc) o._anc = info.anc; if (info &amp;&amp; info.baseId &amp;&amp; !o._base) o._base = info.baseId; return o; }
 /* a alteração feita agora em S: sem a base lida (a leitura falhou ao abrir), vale a cópia deste navegador, que é o que a pessoa está vendo */
-function vacFeita(o, S) { const c = S._lida ? null : S.data; return vacCarimba(o, S._lida || (c &amp;&amp; (c.baseId || c.rev) ? vacInfoBase(c) : null)); }
+function vacFeita(o, S) { const c = S._lida ? null : S.data, i = S._lida || (c &amp;&amp; (c.baseId || c.rev) ? vacInfoBase(c) : null); if (!i) o._base = ''; return vacCarimba(o, i); }
 const vacAncora = b => { if (!b) return null; const L = (b.auditoria || []).filter(a => a &amp;&amp; a.id), u = L[L.length - 1], ant = [];   /* registro sem id (restauração do Paradas) não ancora */
   const poe = a => { const x = String(a.id); if (!ant.includes(x)) ant.push(x); };
   for (let k = 2; k <= Math.min(9, L.length); k++) poe(L[L.length - k]);   /* os 8 registros antes do último */
@@ -1885,7 +1886,7 @@ function vacContinua(anc, info) {
   return !info.ids.size &amp;&amp; info.rev > anc.rev;   /* base sem auditoria gravada por cima (limite) */
 }
 /* carimba as alterações ainda sem âncora com a base lida por último; chamado antes de a releitura adotar outra base e antes de gravar */
-function vacAncorar(S) { if (S._lida &amp;&amp; S._lida.anc) for (const o of S.queue) if (o &amp;&amp; !o._anc) vacCarimba(o, S._lida); }
+function vacAncorar(S) { if (S._lida &amp;&amp; S._lida.anc) for (const o of S.queue) if (o &amp;&amp; !o._anc &amp;&amp; o._base === '') vacCarimba(o, S._lida); }
 /* a releitura achou a base r: carimba o que entrou na fila sobre a anterior e passa a conferir contra r */
 function vacLeu(S, r) { vacAncorar(S); S._lida = vacInfoBase(r); }
 /* gravou D sobre fresh: as pendentes cuja âncora fresh continuava passam a ter a de D, que continua fresh; a próxima conferência é contra D */
@@ -9613,8 +9614,8 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   if(Modal.deOutro()&amp;&amp;!list.every(o=>o.origem==='login'||o.origem==='autocadastro')){const m='Nada foi gravado: esta janela foi preenchida por '+((cadItem('usuarios',Modal.pessoa)||{}).nome||'ID '+Modal.pessoa)+'. Essa pessoa entra de novo para salvar, ou feche a janela e abra outra vez.';this._m=m;toast(m,9000,true);return false}
   const p=perfilAtual(this.D),neg=usuarioAtual(this.D)?list.flatMap(o=>soSenhaPropria(o,uidAtual())||soAutocadastro(o,uidAtual(),this.D)||o.acao==='desbloqueio'/* só a linha da auditoria: vale para quem edita qualquer assunto */?[]:admAssuntosOp(o)).find(a=>this.nivelAssunto(p,a)!=='editar'):null;
   if(neg){const m='Seu perfil só consulta o assunto '+((ADM_ASSUNTOS.find(a=>a.id===neg)||{}).nome||neg)+'; nada foi gravado.';this._m=m;toast(m,5000,true);return false}
-  const em=isoLocal(),por=user(),v=this._v,marca=o=>{if(Store.mode==='pasta'&amp;&amp;v.origem&amp;&amp;v.dir===Store.dir)o._pasta=v.origem;else if(!v.dir){v._pastaAbertura=v._pastaAbertura||Store.dir;o._abertura=vacAbertura}/* feita no meio de uma troca de pasta: sem marca, pergunta */};const porId=uidAtual();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;if(porId)o.porId=porId;if(this.base&amp;&amp;this.base.baseId&amp;&amp;!['carga','desbloqueio','descarte'].includes(o.acao))o._base=this.base.baseId;if(list.length>1)o._lote=list[0].id;marca(o);this.fila.push(o)}this._ids=list.map(o=>o.id);
-  if(list.some(o=>o.acao==='carga')&amp;&amp;this.recriaValida()){const d=this._recria.op;this._recria.op=null;if(d){d.id=uid('op');d.qid=d.id;marca(d);this.fila.push(d)}}this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
+  const em=isoLocal(),por=user(),v=this._v,marca=o=>{if(Store.mode==='pasta'&amp;&amp;v.origem&amp;&amp;v.dir===Store.dir)o._pasta=v.origem;else if(!v.dir){v._pastaAbertura=v._pastaAbertura||Store.dir;o._abertura=vacAbertura}/* feita no meio de uma troca de pasta: sem marca, pergunta */};const porId=uidAtual();for(const o of list){o.id=uid('op');o.qid=o.id;o.em=em;o.por=por;if(porId)o.porId=porId;o._base=!this.base||['carga','desbloqueio','descarte'].includes(o.acao)?'':this.base.baseId;if(list.length>1)o._lote=list[0].id;marca(o);this.fila.push(o)}this._ids=list.map(o=>o.id);
+  if(list.some(o=>o.acao==='carga')&amp;&amp;this.recriaValida()){const d=this._recria.op;this._recria.op=null;if(d){d.id=uid('op');d.qid=d.id;d._base='';marca(d);this.fila.push(d)}}this.persistFila();this.recompute();if(this.status==='salvo')this.status='pendente';
   /* o formulário salvo deixa de estar em edição e é redesenhado já com o valor novo (a próxima gravação dele parte daqui); o que está pela metade em outro cartão continua */
   const c=salvoEm.c;salvoEm.c=null;if(App.tab==='cad'&amp;&amp;c&amp;&amp;c.isConnected&amp;&amp;!campoEmUso()){c.querySelectorAll('input,select,textarea').forEach(e=>{e._dig=false});if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado(c);App.refaz()}else this.render();return this.gravar()},
  /* 3.2.143 · prova de que a MINHA gravação está no arquivo: a última linha de auditoria dela (o.prova, só na fila deste navegador). O arquivo é gravado
@@ -30176,7 +30177,7 @@ async function ordLerPasta(lido, be = Store.S.backend) { return be.readSiblingSt
    As outras competências gravam normalmente. */
 const ordCompDe = c => { const L = [c &amp;&amp; c.mb51, c &amp;&amp; c.coois].filter(x => x &amp;&amp; x.em).sort((a, b) => a.em < b.em ? 1 : -1)[0]; return { por: (L &amp;&amp; L.por) || '', em: (L &amp;&amp; L.em) || '' }; };
 /* TROCA-BASE-ID: a importação feita sobre outra base de Ordens (p.bases[c], o baseId dela) também espera a escolha, mesmo que a competência não exista na de agora */
-const ordOutraBase = (p, c, id) => !!(id &amp;&amp; p &amp;&amp; p.bases &amp;&amp; p.bases[c] &amp;&amp; p.bases[c] !== id);
+const ordOutraBase = (p, c, id) => !!(id &amp;&amp; p &amp;&amp; (p.bases || {})[c] !== '' &amp;&amp; (p.bases || {})[c] !== id);   /* '' = importada antes de haver base; sem nada = guardada pela versão anterior */
 function ordEmDuvida(p, c, base, id) {   /* base: a competência como está no arquivo; id: o baseId dele */
   if (ordOutraBase(p, c, id)) return JSON.stringify(base || null) !== JSON.stringify((p.dados &amp;&amp; p.dados[c]) || null);
   if (!base) return false; const j = JSON.stringify(base), meu = p.dados &amp;&amp; p.dados[c];
@@ -30295,7 +30296,7 @@ const Ord = {
        (Gravar de novo e Gravar nesta pasta chamam gravar([])); a tela passa a mostrar esses dados */
     const dados = {}; for (const c of todas) { const doPend = ant &amp;&amp; ant.dados &amp;&amp; ant.comps.includes(c) &amp;&amp; !comps.includes(c) &amp;&amp; Object.prototype.hasOwnProperty.call(ant.dados, c), v = doPend ? ant.dados[c] : this.B.competencias[c];
       dados[c] = v ? JSON.parse(JSON.stringify(v)) : null; if (doPend) { if (v) this.B.competencias[c] = JSON.parse(JSON.stringify(v)); else delete this.B.competencias[c]; } }
-    const pid = U.uid('op'), novas = comps.slice(), bases = Object.assign({}, ant &amp;&amp; ant.bases); for (const c of novas) if (this.B.baseId) bases[c] = this.B.baseId; else delete bases[c];   /* TROCA-BASE-ID: a importação de agora foi feita sobre a base que está na tela */
+    const pid = U.uid('op'), novas = comps.slice(), bases = Object.assign({}, ant &amp;&amp; ant.bases); for (const c of novas) if (this.B.baseId || !this.B.rev) bases[c] = this.B.baseId || ''; else delete bases[c];   /* TROCA-BASE-ID: a importação de agora foi feita sobre a base que está na tela */
     /* ORD-AUD-MES (25/12/2026): cada competência gravada tem a sua linha de auditoria. Uma linha só para vários meses (importação de versão anterior ainda pendente)
        levava uma competência: a outra entrava sem linha, e "Manter a da base" numa apagava a linha das outras */
     { const tem = new Set(this.audPend.map(a => a.comp)), falta = todas.filter(c => !tem.has(c)), velha = new Set(((ant &amp;&amp; ant.aud) || []).map(ordChAud)), nova = this.audPend.filter(a => !velha.has(ordChAud(a))).pop(), varias = this.audPend.filter(a => /várias competências/.test(a.acao)).pop();
@@ -30438,7 +30439,8 @@ const Ord = {
       /* r3 (juiz): competência pendente aqui e lá: não junta (uma apagaria a outra); diz qual e indica Exportar */
       const comum = a &amp;&amp; Array.isArray(a.comps) ? p.comps.filter(c => a.comps.includes(c)) : [];
       if (comum.length) throw new Error(`Esta pasta já tem importação pendente de ${comum.map(compTxt).join(', ')}: nada foi gravado e as duas pendências continuam neste navegador. Use Exportar na pendência de ${this.nomeDe(p)} para guardá-la e confira antes de importar de novo.`);
-      m[aqui] = a ? Object.assign({}, a, { comps: [...new Set([...a.comps, ...p.comps])], dados: Object.assign({}, a.dados, p.dados), visto: Object.assign({}, p.visto, a.visto), aud: ordJuntaAud(a.aud, p.aud) }) : Object.assign({}, p, { pasta: aqui, pastaNome: this.nomePasta(), bases: {} });
+      const livres = Object.fromEntries(p.comps.map(c => [c, '']));   /* TROCA-BASE-ID: a pessoa escolheu gravar nesta */
+      m[aqui] = a ? Object.assign({}, a, { bases: Object.assign({}, a.bases, livres), comps: [...new Set([...a.comps, ...p.comps])], dados: Object.assign({}, a.dados, p.dados), visto: Object.assign({}, p.visto, a.visto), aud: ordJuntaAud(a.aud, p.aud) }) : Object.assign({}, p, { pasta: aqui, pastaNome: this.nomePasta(), bases: livres });
       delete m[k]; });
     this.carregado = false; await this.carregar(); if (this.pend) await this.gravar([], this.pend.motivo, Object.fromEntries(this.duvida.filter(x => daqui.includes(x.c)).map(x => [x.c, x.h])));   /* a pessoa já confirmou trocar a desta pasta (janela "Gravar nesta pasta?") */
   },
@@ -36179,7 +36181,7 @@ function jPerdas(c,ids){if(c.restaura)return[{lp:'',motivo:J_REST}];if(c.imports
    comum (vacFaixaTroca); volta sozinha se a base dela voltar. A restauração na fila leva a identidade do backup: o que foi feito depois dela segue com ela */
 const TROC_AV={lp:'',motivo:'a base em 00. Bases foi trocada por outra. A alteração ficou guardada neste navegador, fora dela; escolha no aviso no alto da página o que fazer'};
 function trocSepara(id){const T=FS.troc.length?vacOrdemFila(FS.troc.concat(FS.pending)):FS.pending,vale=new Set([id]);FS.troc=[];
-  FS.pending=T.filter(c=>{if(id&amp;&amp;c._base&amp;&amp;!vale.has(c._base)){FS.troc.push(c);if(c._tela)c._tela.erro=[TROC_AV];return false}if(c.restaura&amp;&amp;c.baseId)vale.add(c.baseId);return true})}
+  FS.pending=T.filter(c=>{if(id&amp;&amp;c._base!==''&amp;&amp;!vale.has(c._base)){FS.troc.push(c);if(c._tela)c._tela.erro=[TROC_AV];return false}if(c.restaura&amp;&amp;c.baseId)vale.add(c.baseId);return true})}
 const gelTroca={lastErr:'',_trocConf:[],fila:{pagina:'gel',outras:async()=>0,esquecer:async()=>{}},get test(){return ui.demo||S.mode!=='file'},get dirName(){return FS.base?FS.base.name:''},get origem(){return FS.pasta||''},
   get _lida(){const k=S.baseId+'|'+(FS.rev||0);if(this._k!==k){this._k=k;this._l={ids:new Set(),n:0,rev:FS.rev||0,baseId:S.baseId}}return this._l},
   get queue(){return FS.troc},set queue(L){FS.troc=L},reload:()=>fsRefresh(),cache:()=>fsPendSave(),save:async()=>{FS.mod=0;await fsRefresh()}};
@@ -36250,7 +36252,7 @@ async function fsFlush1(){
   catch(e){console.warn(e);FS.err=String(e.message||e);await fsPendSave();if(!hadErr)toast(`Não consegui gravar na pasta da rede. ${FS.pending.length} alteração(ões) ficaram guardadas neste computador e serão gravadas automaticamente quando a pasta responder.`)}
   finally{FS.busy=false;renderMeta()}
 }
-const fileBackend={kind:'file',async commit(ch){vacEspera.trava();pesCarimba(ch);ch.qid=ch.qid||uid();ch._pasta=FS.pasta||'';if(S.baseId)ch._base=S.baseId;jAntes(ch);const tela={};Object.defineProperty(ch,'_tela',{value:tela,enumerable:false,configurable:true});
+const fileBackend={kind:'file',async commit(ch){vacEspera.trava();pesCarimba(ch);ch.qid=ch.qid||uid();ch._pasta=FS.pasta||'';ch._base=S.baseId||'';jAntes(ch);const tela={};Object.defineProperty(ch,'_tela',{value:tela,enumerable:false,configurable:true});
   /* leitura ou gravação lenta: o botão da janela mostra que está gravando e não aceita o 2º clique */const bts=ch.re&amp;&amp;ch.imports[0].auto?[]:$$('#ov footer .btn.primary,#ov footer .btn.danger').filter(b=>!b._grava).map(b=>[b,b.innerHTML,b.disabled]);bts.forEach(([b])=>{b._grava=b.disabled=true;b.textContent='Gravando…'});
   const erro=()=>{if(!tela.erro)return;const m='Nada foi gravado. '+tela.erro.map(jTxt).join('; ')+'.';toast(!(ch.re&amp;&amp;ch.imports[0].auto)&amp;&amp;jJanela(tela.erro)?'Nada foi gravado. Veja o aviso na janela.':m,9000);throw new Error(m)};
   try{let direto=true;while(FS.lendo){direto=false;await FS.lendo}if(vacOutraBase(ch,S.baseId)){FS.troc.push(ch);tela.erro=[TROC_AV];await fsPendSave();renderMeta();erro()}const entrou=jEntrar(ch,direto);erro();if(!entrou)return{parte:!!tela.parte};FS.pending.push(ch);await fsPendSave();localBackend.save();await fsFlush();erro();return{parte:!!tela.parte}}finally{delete ch._tela;bts.forEach(([b,h,d])=>{b._grava=false;if(b.isConnected){b.innerHTML=h;b.disabled=d}})}}};
@@ -77967,70 +77969,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "f8cfeaf9054641f6dab6755b9b4614b1aef7d915eb7341110fdf59f661bf83f6",
-      "bytes": 3078853
+      "sha256": "29483dfdf94da05b6bb55776b16df5f87c1e9d9be4650ab3adaffe91e964303a",
+      "bytes": 3079445
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "3abd69a00d31b943db35aa61f78a3c2fd8445e7a65be14bf04bd9094917094d8",
-      "bytes": 1375021
+      "sha256": "f8c6ad6ac746c6caad228bd3e3c05fb431b33974a1faa6eefcab0fcc35c59de7",
+      "bytes": 1375325
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "f3d1e1160604c705cc994794151672eb7ae0fe297437f45b3712c903cdbf4f1d",
-      "bytes": 1967442
+      "sha256": "6c1c350df0928841787b7b9ee42a66ba9e35eaa77a5672c37a87898eada38ff9",
+      "bytes": 1967743
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "cfe0e3c0fc05ee85a2f04fb212c84e381de7337339c5d8716dc6fc6933187438",
-      "bytes": 1171636
+      "sha256": "8c6427a1a3e408153393a55a4467149133c2abc6da538beb7eff910f61eb8d28",
+      "bytes": 1171940
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "2963718025ba9101b14c8bbbe58d083f4f8605be4045524154fbfb3282a76530",
-      "bytes": 1089982
+      "sha256": "83d497f4d66b2ffbc60642f58991b502136c73a08d2c9f051dcb225ccedb154a",
+      "bytes": 1090286
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "8ffd7f0b1e08481536d6b4378d03839111d4a6dab6d76c224897546d4ec5f4ed",
-      "bytes": 1034082
+      "sha256": "333194cf295fd60a431698b56d60c5babeef3cb930ee44e9c29a4d7d7f5a7a65",
+      "bytes": 1034386
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "cfb4ed337c4ed85539b3b84289e8c7c57acdeab70831f342eeae8c16ea573a4a",
-      "bytes": 1912372
+      "sha256": "c22f76aa0ac8e09867ae80050129d93006972bc8dc1b559c38535ea422eade85",
+      "bytes": 1912676
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "cc386196f82ae26370832e81928906f64fffa2968dfcf677ae52ca651723ac4d",
-      "bytes": 868158
+      "sha256": "2689c7119094f325ae9f40c647911232f7766c992904c28ebd34c0c26a5310ca",
+      "bytes": 868462
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "92d6c0a68e4947dd92d75d5858fbaa5797a1c6b0251019b296fe51b965716c4d",
-      "bytes": 2019758
+      "sha256": "979a19cc5a727b42a2ff67f0b091b391ac4d58f14bf00d829c38949d60fa6c0f",
+      "bytes": 2020055
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6c9ae3d02e49bd3c6e6afd1bf476ffeec001917c80c035c06a62dac645ac9a97",
+  "enginesSha256": "e51e1a736e3612c4f313786700b551d718d661269470fdde78bf36885723f99e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
