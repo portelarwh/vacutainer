@@ -2136,6 +2136,9 @@ function vacFormatoBase(base, schema, versao = 2) {
   if (typeof base.baseId !== 'string' || !base.baseId) return VAC_SEM_ID;   /* TROCA-BASE-ID */
   return '';
 }
+/* TROCA-BASE-ID: a cópia guardada neste navegador pode ser de uma base que ainda não foi criada em nenhuma pasta (página usada sem pasta, ou a 1ª gravação
+   falhou): sem baseId ela continua valendo, e a identidade nasce quando o arquivo é criado (vacBaseNova). As outras recusas são as mesmas. */
+function vacFormatoCopia(base, schema, versao) { const m = vacFormatoBase(base, schema, versao); return m === VAC_SEM_ID ? '' : m; }
 /* AT-11 · link seguro para origem/evidência: só endereço que abre documento, nunca script.
    Aceita: http(s):, file:, caminho de rede (\\servidor\…), página da própria pasta (Nome.html, Nome.html#…, #…). Volta '' se recusar. */
 function vacLinkSeguro(u) {
@@ -9741,7 +9744,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   for(const sy of systems()){const x=MOD.data[sy.id];if(x&amp;&amp;x.antigo)L(2,`${sy.nome}: base em local antigo (${x.pasta}/). Mova o HTML e a base para a pasta principal.`,'config')}
   return P},
  /* modo de teste: cadastro fictício na memória; senha "teste" */
- async teste(){const s='00112233445566778899aabbccddeeff';const d=cadFix(cadVazio());Object.assign(d,{rev:7,revBy:'teste',revAt:isoLocal(),revId:'rteste',appVersion:'Portal '+PAGE.versao});
+ async teste(){const s='00112233445566778899aabbccddeeff';const d=vacBaseNova(cadFix(cadVazio()));Object.assign(d,{rev:7,revBy:'teste',revAt:isoLocal(),revId:'rteste',appVersion:'Portal '+PAGE.versao});
   d.seguranca={salt:s,senhaHash:await sha256hex(s+'teste'),alteradaEm:isoLocal(),alteradaPor:'teste',editores:['teste']};
   const V=(o)=>[{de:'2025-01-01',ate:null,...o}];
   d.linhas=[{codigo:'VAC',nome:'Linha Vacutainer',unidade:'BD Curitiba',setor:'Vacutainer',ativo:true}];
@@ -30229,8 +30232,7 @@ const Ord = {
         this.audPend = (this.pend.aud || []).slice(); this.B.auditoria = ordJuntaAud(this.B.auditoria || [], this.audPend); }
     }
     /* base limpa (25/11/2026): ordens-base.json sem schemaVersion ou de versão anterior fica só para consulta, sem conversão e sem gravar */
-    this.formato = this.B ? vacFormatoBase(this.B, 'vac-ordens') : '';
-    if (!remoto &amp;&amp; this.formato === VAC_SEM_ID) this.formato = '';   /* TROCA-BASE-ID: sem o arquivo, a cópia sem identidade é de uma base que ainda não foi criada (a 1ª gravação falhou): ela nasce quando o arquivo é criado */
+    this.formato = this.B ? (remoto ? vacFormatoBase : vacFormatoCopia)(this.B, 'vac-ordens') : '';
     if (this.formato) this.err = this.formato + ' (' + ORD_FILE + ')';
     else if (falhou) this.err = `Não consegui ler ${ORD_FILE} na pasta (${ordMotivo(falhou)}). ${this.B ? 'Mostrando a cópia deste navegador' + (this.B.revAt ? ' de ' + new Date(this.B.revAt).toLocaleString('pt-BR') : '') + '. ' : ''}Nada será gravado na pasta até ela voltar a responder.`;
     else if (this.fonte === 'cache') this.err = this.sumiu ? `${ORD_FILE} não está na pasta ou está vazio (conferido 3 vezes), mas já tinha sido lido: mostrando a cópia deste navegador. Confira a pasta; a próxima gravação cria o arquivo de novo.` : `${ORD_FILE} ainda não existe na pasta: mostrando a cópia deste navegador. A próxima gravação cria o arquivo na pasta.`;
@@ -32069,10 +32071,10 @@ async function guardarLocal(){const id=uid(),aba=vacFila('perdas').aba,inteira=S
  if(ST.pending&amp;&amp;falta)toast('Este navegador está sem espaço e a alteração ainda não foi para a pasta. '+(ST.naoCoube&amp;&amp;ST.leg?'Sua cópia foi baixada (_NAO-GRAVADO). ':'')+'Não feche esta página até a pasta responder.',12000);await Sumiu.deNovo()}
 /* marca da versão anterior que dizia "está tudo na fila" (ops) com uma alteração sem operação (Restaurar) só na base inteira: linha sem operação da cópia
    que não está na pasta = cópia baixada, com aviso, uma vez. Só as 200 últimas linhas: as mais velhas podem ter sido arquivadas */
-function copiaAntiga(d){const v=ST.velha;ST.velha=null;if(!v||fmtPerdas(v))return;const L=new Set((d.audit||[]).map(a=>JSON.stringify(a)));if(!(v.audit||[]).slice(-200).some(a=>!a.op&amp;&amp;!L.has(JSON.stringify(a))))return;
+function copiaAntiga(d){const v=ST.velha;ST.velha=null;if(!v||vacFormatoCopia(v,'perdas-base'))return;const L=new Set((d.audit||[]).map(a=>JSON.stringify(a)));if(!(v.audit||[]).slice(-200).some(a=>!a.op&amp;&amp;!L.has(JSON.stringify(a))))return;
  downloadJSON(v,'perdas-base_NAO-GRAVADO_'+todayISO()+'.json');toast('Há alteração salva por uma versão anterior desta página que não está na base da pasta. Nada foi gravado por cima. Sua cópia foi baixada (_NAO-GRAVADO) para conferência; a página mostra a base da pasta.',9000)}
 /* a cópia salva neste navegador. minha = a pendência é (ou passa a ser) desta página. Sem a mesma identidade entre a base e o registro, a partida é desconhecida */
-async function usaCopia(p,minha){const junto=minha&amp;&amp;p&amp;&amp;p.p&amp;&amp;p.base,b=junto||await IDB.get('base');if(!b||fmtPerdas(b))return false;const igual=!!junto||!!p&amp;&amp;p.m===marca(b);
+async function usaCopia(p,minha){const junto=minha&amp;&amp;p&amp;&amp;p.p&amp;&amp;p.base,b=junto||await IDB.get('base');if(!b||vacFormatoCopia(b,'perdas-base'))return false;const igual=!!junto||!!p&amp;&amp;p.m===marca(b);
  if(minha&amp;&amp;p&amp;&amp;p.id&amp;&amp;!igual)return false;B=fixBase(b);ST.de=igual&amp;&amp;(minha||!p.p)&amp;&amp;p.de||null;return true}
 /* 3.2.148 · o que foi gravado neste navegador e saiu da base da pasta: aviso no alto da página até "Entendi". O aviso não refaz nada (a que outra estação cobriu no mesmo instante volta pela WASTE-CORRIDA).
    Guarda só a linha da auditoria e o código do item (7 dias), nunca cópia da base. "Entendi" de outra pessoa não apaga o aviso de quem gravou */
@@ -77938,70 +77940,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.4",
-      "sha256": "12ac64c35c082b4a2e468589f095f0b9fbe27e9d7a747693b654224f9c86a07f",
-      "bytes": 3076414
+      "sha256": "afa4b97e616503ceb33d0d6bb893cd732623985a1190fc5903e83e89c6cc0004",
+      "bytes": 3076649
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.27",
-      "sha256": "c26a7ad04f063cc308d044ce84f4309d7b9b7141af234731e8894aaa8e14cfad",
-      "bytes": 1372336
+      "sha256": "c629db297027d87c31feec747d92b7cbd3a50816a51b478d13473a0881d60960",
+      "bytes": 1372816
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.3",
-      "sha256": "c038863611ed5b71fe8357e61279d194a196a339d5b7b23f9983d45d2ac49735",
-      "bytes": 1964798
+      "sha256": "40f4b08715058798c83d8d0aa68eb00751159f9c2dc676db44dbc9538e460879",
+      "bytes": 1965238
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.3",
-      "sha256": "1f5325f5517b7c9e512338d5e63fecac61c3e6e42b1895107b585eeb4a5abaf8",
-      "bytes": 1169062
+      "sha256": "de5179a094189ec5ec60c6d4f0f3a359246424cae46d16986c432307e3fbb34a",
+      "bytes": 1169502
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.4",
-      "sha256": "03beb0936eeb0ddce9e05ea7167f37f5e115f2579e521963d146468009a0d3c5",
-      "bytes": 1087408
+      "sha256": "bac7ccfc64b19e3d06beb5b542c81875aed9c89bd8db1fe4189d4f1139ac9589",
+      "bytes": 1087848
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.14",
-      "sha256": "050ea814e3dc893c89f1228deed42da39e70ac27bc956939baeb1de1ab884852",
-      "bytes": 1031508
+      "sha256": "b51618a0fbffd37590b7424423e1ddb0ac5822446b9b086720600ab8605c00be",
+      "bytes": 1031948
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.6",
-      "sha256": "6c5f7869596f5e2a1097bc596eafe4d29a6bf0676c8a0ff6adbc6065d6fc9b35",
-      "bytes": 1909798
+      "sha256": "2410dc104bdd4c3041ded4539b4da0c25588c36d0d36191d028e679adccc3763",
+      "bytes": 1910238
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9cd8756aa4bc0a68124cc8904bafb85e7cf3385ec6dd4164be47620c15d8aef8",
-      "bytes": 865576
+      "sha256": "16964c06cab221239dd1c9a4b1bdea31430365adc8776ae661e6ed67cea5aa6a",
+      "bytes": 866016
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.8",
-      "sha256": "9c4c387e28ffa8ffa9fba1ec11bbc9b868981eec965647ccdc8325baf0a7adfe",
-      "bytes": 2015036
+      "sha256": "6ca2523bf14e9c89009cd7b60041c8bc79a1b3bb4190b45d2e020cc83fa2719a",
+      "bytes": 2015489
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5fcc29c35af3ff257c740cb56342022f81d822dafe6ff01f46d01cbd8cede0d3",
+  "enginesSha256": "3a51a8d9f8839e1a9de5c268e316e197ff6a46e8718a32b01cc727d230937fba",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

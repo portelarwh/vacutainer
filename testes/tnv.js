@@ -16,7 +16,7 @@ for(const [name,key,file,list]of [['Iniciativas.html','inic','iniciativas-base.j
   const ctx=await browser.newContext(),p=await open(ctx,name);
   const d=await p.evaluate(async({key,file,list})=>{
    const root=await navigator.storage.getDirectory();for await(const[n]of root.entries())await root.removeEntry(n,{recursive:true});
-   const base=JSON.parse(JSON.stringify(Store.data));base.rev=3;base.revId='r3';base.appVersion=APP_VERSION;base.auditoria=[];
+   const base=JSON.parse(JSON.stringify(Store.data));base.baseId='base-ficticia-'+key;base.rev=3;base.revId='r3';base.appVersion=APP_VERSION;base.auditoria=[];
    const create=async nome=>{const dir=await root.getDirectoryHandle(nome,{create:true}),b=await dir.getDirectoryHandle('00. Bases',{create:true}),w=await(await b.getFileHandle(file,{create:true})).createWritable();await w.write(JSON.stringify(base));await w.close();return dir};
    const a=await create('Pasta-A'),b=await create('Pasta-B');const oldSet=IDB.set;IDB.set=async(k,v)=>k==='pasta'?undefined:oldSet.call(IDB,k,v);
    await Store.usar(a);
@@ -76,7 +76,7 @@ for(const[name,key,list]of[['Iniciativas.html','inic','acoes'],['Equipamentos.ht
 }
 await run('NV01-pendente-nao-migra-e-legado-nao-reaplica',async()=>{
  const ctx=await browser.newContext(),p=await open(ctx,'Iniciativas.html');const d=await p.evaluate(async()=>{
-  const raiz=await navigator.storage.getDirectory(),a=await raiz.getDirectoryHandle('A',{create:true}),b=await raiz.getDirectoryHandle('B',{create:true});const base=JSON.parse(JSON.stringify(Store.data));
+  const raiz=await navigator.storage.getDirectory(),a=await raiz.getDirectoryHandle('A',{create:true}),b=await raiz.getDirectoryHandle('B',{create:true});const base=JSON.parse(JSON.stringify(Store.data));base.baseId='base-ficticia-nv01';
   for(const dir of[a,b]){const bs=await dir.getDirectoryHandle('00. Bases',{create:true}),w=await(await bs.getFileHandle(PAGE.baseFile,{create:true})).createWritable();await w.write(JSON.stringify(base));await w.close()}
   IDB.set=async()=>{};await Store.usar(a);const op={k:'nova',a:{id:'PEND-A',titulo:'Pendente A',status:'a fazer'}};Store.commit(op);clearTimeout(Store.t);await Store.fila._p;let erro='';try{await Store.usar(b)}catch(e){erro=e.message}
   const naoMudou=await Store.dir.isSameEntry(a),q=Store.queue.map(o=>o.a.id);
@@ -91,7 +91,7 @@ await run('NV03-mesma-pasta-offline',async()=>{
 await run('NV05-saude-snapshot',async()=>{const ctx=await browser.newContext(),p=await open(ctx,'Portal.html');const d=await p.evaluate(async()=>{await Store.commit('saúde',b=>b.config.nvSaude=true);Vers.dados={fila:await vacFila.contar(),saude:await vacFila.saude(),L:[],libs:[]};return{pendente:Store.pending,indicador:Vers.pendentes('portal')}});await ctx.close();return{aprovado:d.pendente&&d.indicador==='cópia pendente',...d};});
 await run('NV02-sem-WebLocks-nao-muta',async()=>{const ctx=await browser.newContext(),p=await open(ctx,'Portal.html');const d=await p.evaluate(async()=>{Object.defineProperty(navigator,'locks',{value:undefined});let erro='';try{await Store.commit('sem trava',b=>b.config.naoPode=true)}catch(e){erro=e.message}return{erro,alterou:!!Store.B.config.naoPode}});await ctx.close();return{aprovado:!d.alterou&&/proteção entre abas/.test(d.erro),...d};});
 await run('NV01-filas-orfas-de-duas-origens',async()=>{
- const ctx=await browser.newContext(),a=await open(ctx,'Iniciativas.html');await a.evaluate(async()=>{const r=await navigator.storage.getDirectory();for(const n of['A','B']){const d=await r.getDirectoryHandle(n,{create:true}),b=await d.getDirectoryHandle('00. Bases',{create:true}),w=await(await b.getFileHandle(PAGE.baseFile,{create:true})).createWritable();await w.write(JSON.stringify(Store.data));await w.close()}});const b=await open(ctx,'Iniciativas.html');
+ const ctx=await browser.newContext(),a=await open(ctx,'Iniciativas.html');await a.evaluate(async()=>{const r=await navigator.storage.getDirectory();for(const n of['A','B']){const d=await r.getDirectoryHandle(n,{create:true}),b=await d.getDirectoryHandle('00. Bases',{create:true}),w=await(await b.getFileHandle(PAGE.baseFile,{create:true})).createWritable();await w.write(JSON.stringify({...Store.data,baseId:'base-ficticia-'+n}));await w.close()}});const b=await open(ctx,'Iniciativas.html');
  for(const[p,n]of[[a,'A'],[b,'B']])await p.evaluate(async n=>{IDB.set=async()=>{};const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle(n);await Store.usar(dir);Store.commit({k:'nova',a:{id:'PEND-'+n,titulo:n,status:'a fazer'}});clearTimeout(Store.t);await Store.fila._p},n);
  await a.close();await b.close();const q=await open(ctx,'Iniciativas.html');const d=await q.evaluate(async()=>{IDB.set=async()=>{};const r=await navigator.storage.getDirectory(),res={};for(const n of['A','B']){const d=await r.getDirectoryHandle(n);await Store.usar(d);const j=JSON.parse(await(await(await(await d.getDirectoryHandle('00. Bases')).getFileHandle(PAGE.baseFile)).getFile()).text());res[n]=j.acoes.map(x=>x.id)}return res});await ctx.close();return{aprovado:d.A.join(',')==='PEND-A'&&d.B.join(',')==='PEND-B',...d};
 });

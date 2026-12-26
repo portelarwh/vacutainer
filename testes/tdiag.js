@@ -106,7 +106,7 @@ ok(m1p.disco2.B===1&&m1p.baixados.some(n=>/_NAO-GRAVADO_/.test(n)),'M01 Portal: 
 // ---- M01 · Waste: a mesma sequência
 const w1=await nova('Perdas-Ordem.html','WM');
 const m1w=await w1.evaluate(async PASTA=>{const X=eval(PASTA);const baixados=[];window.downloadJSON=(o,n)=>baixados.push(n);
-  const base=JSON.parse(JSON.stringify(B));base.rev=10;base.config.m01={};X.files[BASE_FN]={txt:JSON.stringify(base),mod:1};
+  const base=JSON.parse(JSON.stringify(B));base.baseId='base-ficticia';base.rev=10;base.config.m01={};X.files[BASE_FN]={txt:JSON.stringify(base),mod:1};
   ST.dir=X.dir;ST.mode='pasta';B=fixBase(JSON.parse(X.files[BASE_FN].txt));ST.mod=1;ST.pending=false;
   const w0=window.writeRemote;window.writeRemote=async()=>{throw new Error('pasta ocupada')};await commit('A1',b=>{b.config.m01.A1=1});window.writeRemote=w0;
   const outra=JSON.parse(X.files[BASE_FN].txt);outra.rev=11;outra.config.m01={B:1};X.files[BASE_FN]={txt:JSON.stringify(outra),mod:2};
