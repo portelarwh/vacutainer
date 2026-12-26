@@ -34672,7 +34672,7 @@ $('#btnBaixar').onclick=()=>downloadJSON(B,`perdas-base_copia_${todayISO()}.json
 const PASTA_MUDOU=new Error('a pasta mudou'),BASE_MUDOU=new Error('a base mudou');
 async function mesmaPasta(a,b){if(a===b)return true;if(!a||!b||typeof a.isSameEntry!=='function')return false;try{return await a.isSameEntry(b)}catch(e){return false}}
 async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
- const fm=fmtPerdas(d);if(fm)throw new Error(fm);if(vacEspera.avisa())return false;
+ const fm=vacFormatoCopia(d,'perdas-base');if(fm)throw new Error(fm);if(vacEspera.avisa())return false;   /* TROCA-BASE-ID: backup baixado sem pasta não tem baseId; a base fica com o dela */
  const confere=async()=>{if(ST.mode!=='pasta')return true;if(await mesmaPasta(ST.dir,pasta)){pasta=ST.dir;return true}toast('A pasta conectada mudou durante a restauração. Nada foi restaurado.',9000);try{renderBackups()}catch(e){}return false};
  if(!await confere())return false;
  /* juiz da coordenação: com alteração própria pendente, a releitura não bate e o aviso dizia "Outra estação gravou agora"; diz que é alteração desta página, como em Paradas */
@@ -34683,7 +34683,7 @@ async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')
  let m0=null;
  if(ST.mode==='pasta'){try{const r0=await readRemote(pasta);m0=marca(r0.data);await writeFile(await subDir(PAGE.backupDir,true,pasta),bkNome('antes'),JSON.stringify(r0.data))}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}
   if(!await confere())return false}
- for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;if(m0!=null&amp;&amp;marca(b)!==m0)throw BASE_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)b[k]=n[k];b.rev=keep},nome);
+ for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;if(m0!=null&amp;&amp;marca(b)!==m0)throw BASE_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)if(k!=='baseId'||n[k])b[k]=n[k];b.rev=keep},nome);
   /* juiz da coordenação: pasta fora durante o Restaurar: a restauração ficou pendente neste computador (antes terminava em "Base restaurada") */
   if(ST.mode==='pasta'&amp;&amp;ST.pending){toast('A cópia "'+nome+'" foi aplicada neste computador e será gravada na pasta quando ela responder.',9000);return false}
   return true}
@@ -36630,7 +36630,7 @@ function restLancPronto(L){if(!L||!L.length||!$('#bkLanc'))return true;const er=
 function restLancNovo(L,V){const v=new Set((V||[]).flatMap(g=>g.its.map(i=>rsChave(g,i))));L.esc=(V&amp;&amp;V.esc)||{};L.quem=V&amp;&amp;V.quem;L.arq=V&amp;&amp;V.arq;return L.flatMap(g=>g.its.filter(i=>!v.has(rsChave(g,i))||!rsEsc(L,g,i)))}
 // aplica um backup (mesma regra do "Restaurar backup" por arquivo). vistos = bloqueios que a pessoa viu na lista antes de confirmar
 async function restoreData(d,vistos,pasta){if(!ui.demo)vacEspera.trava();if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
-  {const fm=vacFormatoBase(d);if(fm)throw new Error(fm)}
+  {const fm=vacFormatoCopia(d);if(fm)throw new Error(fm)}   /* TROCA-BASE-ID: backup baixado sem pasta não tem baseId; a base fica com o dela (applyLocal) */
   if(ui.demo&amp;&amp;!vacDemo.ativo)exitDemo(true);
   const soltos=await restConferir(d),novo=soltos.filter(x=>{const v=(vistos||[]).find(y=>y.lp===x.lp);return!v||x.ids.some(i=>!v.ids.includes(i))||(x.s&amp;&amp;x.s!==v.s)});
   if(novo.length)throw new Error('Nada foi restaurado. Há bloqueio depois do backup que você ainda não viu: '+novo.slice(0,5).map(x=>x.lp+(x.t?' ('+x.t+')':'')).join(', ')+(novo.length>5?' e mais '+(novo.length-5):'')+'. Clique em Restaurar de novo para ver a lista.');
@@ -77990,15 +77990,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "bf74febc0d0097ff4fe83f649e4af4dc08b87e677fb2005afb3d41d5ff755f05",
-      "bytes": 1376239
+      "sha256": "ff13a9b26e227589fc3022b83edaf03542c1dd5fded3b01af55c12939b51d380",
+      "bytes": 1376369
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "4572989223177e1ff652d026cdb39456e53eaf6be27dd43827f3fc71882d909b",
-      "bytes": 1969943
+      "sha256": "eb41531ba5d6d7f158b461382027e413b36d0b8113c70578e0504aab96a23085",
+      "bytes": 1970045
     },
     {
       "id": "paradas",
@@ -78046,7 +78046,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "94e1596e3604e6369f90d149871d6c69210efc70f6306ca47a2e5396371a5f7d",
+  "enginesSha256": "ffa35f612d74c3f9f0a0bebe66cb650e3aace97fe18858cd9bf8bef67e05238c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
