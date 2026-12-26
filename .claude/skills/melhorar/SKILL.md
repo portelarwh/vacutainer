@@ -27,9 +27,10 @@ Entregue até [mudança local | PR | merge]. Decisões já aprovadas: [itens].
 
 1. **Investigar.** Prove o problema, a causa e a menor mudança. Causa incerta: um investigador separa duas hipóteses com um ensaio.
 2. **Construir.** Reserve os blocos na fila. Teste que falha pela causa esperada, correção e o mesmo teste verde. Procure o mesmo erro nos outros módulos e consumidores.
-3. **Antes de enviar.** As três conferências da seção C. Um envio por rodada.
-4. **Contestar.** Caçador e juiz em contexto novo, pelo `/revisar`.
-5. **Integrar.** O coordenador reserva a versão, confere o CI e faz o merge. Redator: Novidades, documentação e homologação.
+3. **Fechar o candidato.** Versão reservada pelo coordenador, Novidades, documentação e homologação (redator) entram antes da revisão. Só aparência: skill `padrao-visual`.
+4. **Antes de enviar.** As três conferências da seção C. Um envio por rodada.
+5. **Contestar.** Caçador e juiz em contexto novo, pelo `/revisar`, no commit final. Commit novo depois do parecer pede reavaliar a diferença.
+6. **Integrar.** O coordenador confere o CI e faz o merge, condicionado ao commit do parecer.
 
 ## Entrega
 

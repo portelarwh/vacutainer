@@ -18,21 +18,21 @@ description: Testa a plataforma pronta com agentes, sem mudar código - caçador
 | Papel | Faz |
 |---|---|
 | Caçador de defeito | Os quatro ensaios ★ da seção C do fluxo, no modo normal, em todos os módulos e abas do alvo. Contexto novo, sem ler `PENDENCIAS.md` |
-| Pessoas simuladas | São o robô (`node testes/simulacao/robo.cjs`), não agentes. Ver [testes/simulacao](../../../testes/simulacao/LEIAME.md) |
+| Pessoas simuladas | São o robô (`node testes/simulacao/robo.cjs`), não agentes. Ele cobre Operação e Manutenção do Linha, em 412 e 320 px, e conta toques e recusas, não segundos |
 | Juiz | Reproduz cada achado antes de entrar no relatório. Repetidos viram um só |
 
 ## Passos
 
 1. **Preparar.** Anote commit e semente. `npm run build`. Para a regressão, use o resultado do CI da `main` no mesmo commit em vez de rodar tudo de novo. Registre o que já falhava.
 2. **Ensaios ★.** Armazenamento, arquivo recebido, gravação e preferência.
-3. **Uso.** Robô da simulação e os cenários SIM-* dos fluxos do alvo ([ROTEIRO-SIMULACAO-CAMPO](../../../docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md), seções 4 a 6). O esperado sai do gabarito, nunca da tela.
+3. **Uso.** Robô da simulação e os cenários SIM-* dos fluxos do alvo ([ROTEIRO-SIMULACAO-CAMPO](../../../docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md), seções 4 a 6). O esperado sai do gabarito, nunca da tela. O que o robô não cobre está em "Ainda não cobre" do [LEIAME da simulação](../../../testes/simulacao/LEIAME.md): o caçador faz esses fluxos pela tela ou o relatório diz "não coberto", com o motivo.
 4. **Julgar.** Cada achado fica reproduzido, simulado ou apenas lido.
 5. **Relatar.** Formato da seção 8 do mesmo roteiro, em `Relatórios Atualizações/<data>-teste-agentes.md`.
 
 | Profundidade | Cobre |
 |---|---|
 | Rápida | Ensaios ★ e o robô com a semente padrão |
-| Completa | Mais: cada perfil, 360 e 320 px, com e sem rede, e os cenários SIM-* |
+| Completa | Mais: os cenários SIM-* e, pela tela, o que o robô não cobre no alvo (líder, Indicadores, Checklist, plataforma no computador), com e sem rede |
 
 ## Entrega
 

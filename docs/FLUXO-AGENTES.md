@@ -10,6 +10,8 @@ Quem faz o quê, com qual modelo, em que ordem e com qual prova, do pedido ao me
 
 Cada pedido tem um cartão curto (skill), que aponta para este arquivo. Quem testa, revisa ou audita não corrige: o achado vira entrada do `/melhorar`.
 
+Pedido que cabe inteiro numa especialidade vai direto para ela: só cálculos, `auditoria-motores`; só aparência de uma página, `padrao-visual`; só documentação, `revisar-docs`; app fora da plataforma, `criar-apps`. O cartão geral chama a especialidade como parte do trabalho.
+
 | Pedido | Comando | Altera código | Termina em |
 |---|---|---|---|
 | Testar a plataforma pronta | [`/testar`](../.claude/skills/testar/SKILL.md) | Não | Lista de defeitos com prova |
@@ -32,7 +34,7 @@ Cada pedido tem um cartão curto (skill), que aponta para este arquivo. Quem tes
 | Abrir PR e rodar CI, em qualquer chat; merge pelo coordenador, com CI verde e parecer independente (2026-12-22) | Permissão, critério de operação e qualquer outro contrato do `CLAUDE.md` (1 a 10) |
 | Tarefa após tarefa de um plano aprovado (2026-12-21) | Cópia de dado real, risco de segurança ou ação que não se desfaz |
 
-Faltou regra protegida: prepare a prova, isole a decisão numa pergunta com exemplo do impacto e siga nas outras frentes. Autorização não passa de uma conta ou chat para outro.
+A coluna da esquerda vale para todos os chats deste repositório. Faltou regra protegida: prepare a prova, isole a decisão numa pergunta com exemplo do impacto e siga nas outras frentes. A decisão do responsável sobre um item protegido vale só para aquele item: não passa para outra entrega, conta ou chat.
 
 ## Rotina
 
@@ -44,9 +46,9 @@ Faltou regra protegida: prepare a prova, isole a decisão numa pergunta com exem
 | Cálculo, acesso, dados ou publicação | Os mesmos, mais especialista em testes | Gabarito independente, falha induzida, recuperação e consumidores |
 
 1. **Investigar e decidir.** Prove o problema, a causa e a menor mudança. Registre o plano. Consulta termina aqui.
-2. **Construir.** Reserve o escopo na fila. Em cada branch, um autor por vez edita `Plataforma.html`; duas branches nunca reservam o mesmo bloco. Teste que falha antes da correção. Só dados fictícios.
-3. **Contestar.** Quem não criou a solução tenta derrubá-la no commit exato. Sem independência, a revisão fica pendente.
-4. **Integrar.** O coordenador confere parecer, base, commit e CI completo. Um merge por vez. Integração, publicação e homologação são coisas diferentes.
+2. **Construir.** Reserve o escopo na fila e só escreva depois que o coordenador confirmar a reserva e a base. Em cada branch, um autor por vez edita `Plataforma.html`; duas branches nunca reservam o mesmo bloco. Teste que falha antes da correção. Só dados fictícios. Feche o candidato antes da revisão: versão, Novidades, documentação e homologação entram no commit que será julgado.
+3. **Contestar.** Quem não criou a solução tenta derrubá-la no commit exato do candidato final. Commit novo depois do parecer pede reavaliar a diferença. Sem independência, a revisão fica pendente.
+4. **Integrar.** O coordenador confere parecer, base, commit e CI completo. Um merge por vez, condicionado ao commit do parecer. Integração, publicação e homologação são coisas diferentes.
 
 **Ficha única para delegar e retomar.** Cada agente devolve só a sua prova e o que falta.
 
@@ -72,10 +74,12 @@ Blocos e testes / prova ou próxima ação / limite
 | **Acompanhamento do CI** | PR enviado | Script ou notificação, não agente | Número do PR | Não consome tokens esperando |
 
 - O coordenador reserva a versão, ordena a fila e faz o merge. Os outros chats pedem a ele lugar na fila, número de versão e merge.
-- Quem desenhou a solução ou escreveu o teste de aceite não dá o parecer. Trocar o nome do papel não cria independência; sem contexto novo, use outra sessão.
-- O caçador de defeito roda os quatro ensaios de C marcados com ★, no modo normal. A demonstração não usa o armazenamento real.
+- Quem desenhou a solução, ajudou a escolher entre opções ou escreveu o teste de aceite não dá o parecer. Trocar o nome do papel não cria independência; sem contexto novo, use outra sessão.
+- Em revisão de PR, o caçador de defeito roda os ensaios ★ de C que a mudança toca e diz por que deixou os outros de fora. Em revisão de versão e no `/testar`, roda os quatro. Ensaio que já tem teste automático: cite o teste e o resultado no mesmo commit, sem refazer à mão.
+- Rode no modo normal. A demonstração guarda preferências em chaves próprias do navegador e não grava nas bases da pasta.
 - Impasse técnico: execute o caso que separa as duas previsões. Impasse de regra: pergunte ao responsável.
-- Não mantenha equipe fixa. Agente que só repete evidência sai na rodada seguinte.
+- Não mantenha equipe fixa. A equipe mínima da tabela de risco é o teto inicial: agente a mais só com o motivo na ficha. Agente que só repete evidência sai na rodada seguinte.
+- Tarefa com critério escrito começa no modelo econômico e sobe para o mais capaz depois de uma devolução ou de causa ambígua. Modelo indisponível: use o seguinte mais capaz e anote na ficha. Caçador e juiz não descem para o econômico.
 
 **Economia de tokens**
 
@@ -93,7 +97,7 @@ Blocos e testes / prova ou próxima ação / limite
 | 3 · Contestação | Caçador e juiz, em contexto novo | Nada |
 
 - Abra uma frente só se ela responde a outra pergunta e adianta a próxima decisão. Se depende do resultado da primeira, espere.
-- Uma fila única, mantida pelo coordenador: ID, autor, branch, base, blocos, versão e estado. Reserve antes de editar e libere ao integrar ou abandonar.
+- Uma fila única, mantida pelo coordenador: ID, autor, branch, base, blocos, versão e estado. Reserve antes de editar e libere ao integrar ou abandonar. A reserva só vale depois de confirmada por ele, com o commit da base: `scripts/bloco.mjs` não trava nada, e dois chats podem pedir o mesmo bloco ao mesmo tempo. Sem fila compartilhada, a escrita fica só com o coordenador.
 - Branch e árvore de trabalho próprias por entrega. Versão, Novidades, manifesto e cenário são de quem está na vez. Nunca troque o HTML inteiro pelo de outra branch.
 - Conflito de hash ou metadado: junte a `main` e, nos blocos `dados/manifesto` e `dados/cenario`, fique com o lado dela, sem acertar hash à mão (com marcador de conflito o comando falha). Depois rode `node scripts/cenario-demo.cjs --gravar`, se o cenário conflitou, e `npm run atualizar:metadados`. Conflito de código é do dono da branch, com teste.
 - Até 3 PRs abertos e 2 no CI. Um PR por assunto. PR parado por 4 h: o coordenador cobra e decide entre retomar, pausar ou fechar.
@@ -127,7 +131,7 @@ Defeito só fecha depois de testar a regra inteira e procurar o mesmo erro nos o
 
 **Ao construir**
 
-- Teste de navegador novo (`.cjs`) entra na lista de `scripts/testar-plataforma.mjs`; teste de motor, na `SUITE` de `testes/tudo.js`. Confira com `node scripts/testar-plataforma.mjs --listar`.
+- Teste de navegador novo (`.cjs`) entra na lista de `scripts/testar-plataforma.mjs`; teste de motor, na `SUITE` de `testes/tudo.js`. Confira as duas: `node scripts/testar-plataforma.mjs --listar` mostra só a lista da plataforma; a dos motores se confere na própria `SUITE`.
 - Grave blocos com `node scripts/bloco.mjs ID ARQUIVO`, que refaz os metadados.
 - Versão nova pede Novidades e, se o responsável precisa validar, o checklist de [homologação](../homologacao/LEIAME.md). Mudou export ou formato aprovado: `node scripts/cenario-demo.cjs --gravar` e conferir a diferença.
 
@@ -153,9 +157,9 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 **Conferência do coordenador**
 
 - [ ] Um assunto por PR. Árvore limpa, `git diff --check BASE...HEAD` e a diferença completa, sem segredo, base operacional ou temporário.
-- [ ] Parecer independente e matriz completa verde na combinação atual de código e base. Caso "não verificado" sai com código 0: leia o resumo e não aceite nenhum sem explicação.
+- [ ] Parecer independente e matriz completa verde na combinação atual de código e base. Caso obrigatório "não verificado" bloqueia, mesmo saindo com código 0: leia o resumo; sem conclusão, o veredito é inconclusivo e não há merge.
 - [ ] CI vermelho: ache a causa antes de rodar de novo. No máximo uma nova execução, com a falha original guardada. Nunca afrouxar teste, usar commit vazio ou reescrever histórico alheio.
-- [ ] Um merge por vez. Se a base ou o PR avançar, atualize a branch, repita as provas afetadas e o CI e peça parecer atualizado.
+- [ ] Um merge por vez, condicionado ao commit do parecer (campo `sha` do merge no GitHub). Ele sozinho não fixa a base: reconfira os dois. Se a base ou o PR avançar, atualize a branch, repita as provas afetadas e o CI e peça parecer atualizado.
 - [ ] Merge que muda `Plataforma.html` ou `CELULAR/**` publica o Linha sozinho. Depois dele, confira o CI da nova `main` e a versão servida.
 - [ ] **`main` vermelha suspende a fila** até a causa ser conhecida. Depois, corrija em PR novo ou reverta o merge, conferindo antes a compatibilidade. Volta de versão em uso segue o [CORTE](CORTE.md). Ninguém restaura dados por conta própria.
 
@@ -171,11 +175,11 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 | 6 | O Linha só é publicado com o CI verde do mesmo commit | Hoje sai com `build` e `test:unit`, sem esperar os testes |
 | 7 | Proteger a `main`: PR, verificações obrigatórias, sem envio forçado | A branch não tem proteção. `app-celular` fica fora: é gravada com envio forçado. Com conta única, não há aprovação de outra identidade |
 
-**Experimento, só com o sim do responsável:** trem de integração. O coordenador junta até 3 PRs aprovados numa branch, carimba versão e Novidades uma vez e roda o CI uma vez. Verde, entram juntos; vermelho, cada um volta a rodar sozinho. Muda duas regras adotadas em 2026-12-23: quem reserva a versão e quem junta a `main`.
+**Experimento, só com o sim do responsável:** trem de integração. O coordenador junta até 3 PRs aprovados numa branch, carimba versão e Novidades uma vez e roda o CI uma vez. Verde, entram juntos; vermelho, cada um volta a rodar sozinho. Antes do primeiro uso: CI do conjunto, um commit de merge por PR para rastrear cada entrega, regra escrita para isolar a falha e um ensaio de reversão. Muda duas regras adotadas em 2026-12-23: quem reserva a versão e quem junta a `main`.
 
 ## F · Linha de base (2026-12-26)
 
-Fonte: GitHub, PRs 419 a 448 e execuções do workflow Testes de 2026-12-25 e 26.
+Fonte: GitHub, PRs 419 a 448 e execuções do workflow Testes de 2026-12-25 até 2026-12-26 10:30 UTC.
 
 | Medida | Valor |
 |---|---|
@@ -184,7 +188,7 @@ Fonte: GitHub, PRs 419 a 448 e execuções do workflow Testes de 2026-12-25 e 26
 | Fatias da plataforma na execução mais recente | 35 a 57 min, com limite de 60 |
 | Execuções em PR | 33: 16 verdes, 10 vermelhas e 7 canceladas por envio novo |
 | Execuções na `main` | 15: 12 verdes e 3 vermelhas, cada uma por um teste diferente |
-| Testes que derrubaram uma rodada vermelha | De 1 a 4, entre 639 passos |
+| Testes que derrubaram uma rodada vermelha | De 1 a 6, em até 4 fatias, entre 639 passos |
 | Revisões formais nos PRs 444, 446, 447 e 448 | Nenhuma. Não prova que não houve análise |
 
 Mais agentes não encurtam esse ciclo. O que encurta: menos rodadas vermelhas e canceladas (C e B), CI mais curto (controles 1 e 2) e mais entregas por rodada (experimento).

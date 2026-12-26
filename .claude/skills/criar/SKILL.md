@@ -26,10 +26,11 @@ Sem meta que se possa medir, não começa.
 |---|---|---|
 | 1 · Medir hoje | Robô da simulação ou "não existe" | O antes: toques, tempo, erro e dado perdido |
 | 2 · Protótipos | Autor, 2 ou 3 opções descartáveis, fora do repositório | Imagem e medida de cada opção |
-| 3 · Escolher | Coordenador com o juiz. Pare só se o pedido disser "pare para eu escolher" ou se tocar item protegido | Opção, plano em lotes, blocos e riscos |
+| 3 · Escolher | O responsável, se o pedido disser "pare para eu escolher" ou se tocar item protegido. Sem isso, o coordenador com um consultor de desenho, que não será o juiz final | Opção, motivo registrado, plano em lotes, blocos e riscos |
 | 4 · Construir | Autor, uma tarefa por vez, teste que falha primeiro | Um commit por tarefa |
 | 5 · Medir de novo | As mesmas pessoas e a mesma semente | O depois. Dado perdido, duplicado ou fora do gabarito bloqueia |
-| 6 · Contestar e entregar | Caçador de defeito, juiz, redator e coordenador | PR com antes e depois |
+| 6 · Fechar o candidato | Redator e autor: versão, Novidades, documentação e homologação | O commit que será julgado |
+| 7 · Contestar e entregar | Caçador de defeito e juiz, que não participaram da escolha, e o coordenador | PR com antes e depois |
 
 ## O que uma página ou módulo novo exige
 
@@ -41,7 +42,7 @@ Sem meta que se possa medir, não começa.
 
 ## Equipe
 
-Investigador, autor e especialista em testes (se há cálculo ou dados) no modelo mais capaz; redator no econômico; caçador e juiz em contexto novo.
+Investigador, autor e especialista em testes (se há cálculo ou dados) no modelo mais capaz; redator no econômico; consultor de desenho, caçador e juiz em contexto novo.
 
 ## Não faz
 

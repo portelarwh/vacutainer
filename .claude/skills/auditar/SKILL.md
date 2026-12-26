@@ -22,7 +22,7 @@ Antes de começar, diga o custo estimado.
 | A2 Contratos | Os 10 contratos do `CLAUDE.md`, um por um, com prova | Mais capaz |
 | A3 Linha | Operação, Manutenção, Gestão e Checklist, por perfil | Mais capaz |
 | A4 Simulação de campo | [ROTEIRO-SIMULACAO-CAMPO](../../../docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md) e o robô | Econômico para rodar; mais capaz para julgar |
-| A5 Visual e uso | Skill `padrao-visual` e `node scripts/varredura-visual.mjs` | Econômico |
+| A5 Visual e uso | Só os passos 1 a 3 da skill `padrao-visual` (varrer e comparar, sem editar) e `node scripts/varredura-visual.mjs` | Econômico |
 | A6 Documentação | Skill `revisar-docs` e `npm run auditar:docs` | Econômico |
 
 Um juiz, em contexto novo, confere cada achado. Até 10 agentes por rodada.
