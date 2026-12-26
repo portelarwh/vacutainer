@@ -25,7 +25,7 @@ const banda = x => x.f.evaluate(() => { const e = document.getElementById('naoGr
 const clica = (x, ng, a) => x.f.evaluate(([ng, a]) => document.querySelector(`#naoGrav [data-ng="${ng}"][data-nga="${a}"]`).click(), [ng, a]);
 const espera = async (fn, ms = 15000) => { for (const t0 = Date.now(); ; await new Promise(r => setTimeout(r, 150))) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('tempo esgotado'); } };
 
-const recoloca = (x, c) => x.p.evaluate(async c => { const d = await __ler('perdas-base.json'); d.createdAt = c; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, c);
+const recoloca = (x, c) => x.p.evaluate(async c => { const d = await __ler('perdas-base.json'); d.baseId = 'copia-' + (d.createdAt = c); const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); }, c);
 const naoIDB = x => x.f.evaluate(async () => { const L = typeof IDB.lista === 'function' ? await IDB.lista('nao:') : (await IDB.get('nao-gravadas')) || []; return L.map(y => y.op.det).sort(); });
 const pasta = n => `(async () => { const r = await navigator.storage.getDirectory(), o = await r.getDirectoryHandle(${JSON.stringify(n)}, { create: true }), b = await o.getDirectoryHandle('00. Bases', { create: true }), um = await (await r.getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases');
   for await (const [k, h] of um.entries()) { if (h.kind !== 'file' || !k.endsWith('.json')) continue; const w = await (await b.getFileHandle(k, { create: true })).createWritable(); await w.write(await (await h.getFile()).text()); await w.close(); } return o; })()`;

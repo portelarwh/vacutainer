@@ -74,7 +74,7 @@ const { lista, caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, pas
     await caso('condições 2 e 6) base recolocada com outra criação: a op vai para "não gravadas" e a que depende dela espera junto', async () => {
       await A.f.evaluate(async () => { __off(); await __com('904', 'novo'); await __ed(__id('novo'), { texto: 'novo2' }); });
       assert.equal(await A.f.evaluate(() => WF.Q.length), 2);
-      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.createdAt = '2026-01-01T00:00:00.000Z'; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
+      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.baseId = 'copia-' + (d.createdAt = '2026-01-01T00:00:00.000Z'); const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
       await A.f.evaluate(async () => { __on(); await syncNow(true); });
       let st = await A.f.evaluate(() => __st());
       assert.equal(st.q, 0); assert.equal(st.nao.length, 2, JSON.stringify(st)); assert.match(st.nao[0], /não é mais a mesma/); assert.match(st.nao[1], /depende/);
@@ -89,7 +89,7 @@ const { lista, caso, fim, prep, avs, banda, clica, espera, recoloca, naoIDB, pas
     await caso('condição 7) o export do arquivo sai só do que está gravado nele, nunca com a fila aplicada', async () => {
       const o = (await ler()).exports.porOrdem[0].ordem, conta = d => d.comments.filter(c => c.ordem === o && c.ativo !== false).length, doExport = d => d.exports.porOrdem.find(x => x.ordem === o).comentarios;
       await A.f.evaluate(async o => { __off(); await __com(o, 'na fila'); }, o);
-      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.createdAt = '2026-02-02T00:00:00.000Z'; const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
+      await A.p.evaluate(async () => { const d = await __ler('perdas-base.json'); d.baseId = 'copia-' + (d.createdAt = '2026-02-02T00:00:00.000Z'); const w = await (await fixtureDir.getFileHandle('perdas-base.json')).createWritable(); await w.write(JSON.stringify(d)); await w.close(); });
       await A.f.evaluate(async () => { __on(); await syncNow(true); });
       assert.equal((await A.f.evaluate(() => __st())).nao.length, 1);
       await A.f.evaluate(o => __com(o, 'gravado'), o);   // A grava outra coisa com a op ainda em "não gravadas"
