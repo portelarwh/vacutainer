@@ -1,6 +1,8 @@
 # Roteiro · agentes simulados para auditar e desenvolver
 
-Estado: proposta · atualizado 2026-12-21
+Estado: proposta · atualizado 2026-12-26
+
+Papéis, modelo por papel, parecer, PR e merge seguem o [FLUXO-AGENTES](../FLUXO-AGENTES.md); onde os dois divergem, vale ele. Este roteiro cuida da simulação com pessoas fictícias.
 
 Um roteiro, dois modos. A base (pessoas, cenários, gabarito, juiz) é a mesma.
 
@@ -123,7 +125,7 @@ Mesmas pessoas e semente do D2, mais os cenários SIM-* dos fluxos afetados.
 
 ### Parar e chamar o responsável
 - Contrato, fórmula ou estrutura de base precisa mudar.
-- Ação irreversível, risco de segurança, merge ou publicação.
+- Ação irreversível ou risco de segurança. PR, CI e merge estão autorizados (2026-12-22).
 - O plano aprovado não resolve o problema.
 
 ## 5. Limites
