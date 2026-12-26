@@ -226,6 +226,7 @@ A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com po
 - **Saída na tela:** a mesma faixa em Paradas, Equipamentos, Iniciativas, Linha 360°, Produção, Cadastro e Gel. O Waste usa "Alterações não gravadas", as Ordens usam "Manter a da base / Usar a minha", e a base da Administração baixa a cópia `_NAO-GRAVADO` e mostra a da pasta. Se a base original voltar, a alteração guardada entra sozinha; no Waste, ela espera a escolha.
 - **Cadastro:** ao gravar pela faixa, a permissão de quem fez a alteração é conferida de novo no cadastro de agora.
 - **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
+- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação não pode ser restaurado: conecte a pasta antes de baixar.
 - **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
 - **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
 
