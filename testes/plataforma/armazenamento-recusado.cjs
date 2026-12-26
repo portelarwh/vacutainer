@@ -113,6 +113,23 @@ async function salvaDiaGel(p, caso) {
     await p.locator('[data-act="connect"]').first().click(); await p.locator('.toast').filter({ hasText: 'bloqueou os dados deste site' }).waitFor({ timeout: 3000 });
     semErro(er, 'leitura negada · páginas'); console.log('ok leitura negada: as ' + ORDEM.length + ' páginas abrem com o motivo e sem abrir módulo');
   }
+  /* 1b) como a pessoa vê: a tela de entrada fica por cima da casca e não aparece no teste automático (navigator.webdriver); o motivo tem de estar nela, e a consulta segue */
+  async function entrada(caso, init, enche) {
+    const { c, p, er } = await abre();
+    try {
+      await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
+      if (enche) { await p.goto(U + 'semente'); await p.evaluate(ENCHE); }
+      if (init) await c.addInitScript(init);
+      await p.goto(U); const cartao = p.locator('.porta-card'); await cartao.locator('h1').waitFor({ timeout: 15000 });
+      const negada = init === LEITURA;
+      assert.equal(await cartao.getByText('bloqueou os dados deste site').count(), negada ? 1 : 0, caso + ': o motivo na tela de entrada');
+      assert.equal(await cartao.getByRole('button', { name: 'Conectar pasta da linha' }).count(), negada ? 0 : 1, caso + ': só oferece conectar quando dá para conectar');
+      if (negada) { await cartao.getByRole('button', { name: 'Recarregar a página' }).click(); await cartao.getByText('bloqueou os dados deste site').waitFor({ timeout: 15000 }); }
+      await p.locator('.porta-consulta').click(); await p.locator('.porta').waitFor({ state: 'detached', timeout: 5000 });
+      assert.equal(await p.locator('main [role="alert"]').filter({ hasText: 'bloqueou os dados deste site' }).count(), negada ? 1 : 0, caso + ': o motivo continua na consulta');
+      semErro(er, caso + ' · tela de entrada'); console.log('ok ' + caso + ': a tela de entrada diz o que a pessoa pode fazer');
+    } finally { await c.close(); }
+  }
   /* 2) em uso, com a pasta conectada e a pessoa na sessão; o controle e os dois casos abrem as mesmas páginas ao mesmo tempo */
   async function preparar([caso, init, enche]) {
     const { c, p, er } = await abre();
@@ -133,6 +150,7 @@ async function salvaDiaGel(p, caso) {
   const roda = async fn => { try { await fn(); } catch (e) { falhas.push(e.message); console.error('FALHA ' + e.message); } };
   try {
     for (const [caso, init, enche] of meus) await roda(() => primeiroUso(caso, init, enche));
+    for (const [caso, init, enche] of meus) await roda(() => entrada(caso, init, enche));
     const uso = meus.filter(x => x[1] !== LEITURA), Es = [];
     if (uso.length) for (const x of [['controle', null, false], ...uso]) await roda(async () => { Es.push(await preparar(x)); });
     if (Es.length > 1) {
