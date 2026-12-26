@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dividir, lerTempos } from '../../scripts/tempos-testes.mjs';
 import { createRequire } from 'node:module';
 const listar = (...a) => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--listar', ...a], { encoding: 'utf8' }).split('\n').filter(Boolean);
-const M = 4, POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => POR_MODULO.includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
+const M = +/--fatia \$\{\{ matrix\.fatia \}\}\/(\d+)/.exec(readFileSync('.github/workflows/testes.yml', 'utf8'))[1], POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => POR_MODULO.includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
 
 test('a união das fatias é a lista completa, sem repetição', () => {
   const todos = listar();
@@ -25,7 +26,7 @@ test('cada fatia mantém a ordem relativa da lista completa', () => {
 });
 
 test('fatia inválida é recusada', () => {
-  assert.throws(() => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--fatia', '5/4', '--listar'], { stdio: 'pipe' }));
+  assert.throws(() => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--fatia', (M + 1) + '/' + M, '--listar'], { stdio: 'pipe' }));
 });
 
 test('todo passo da lista tem o arquivo do teste no repositório', () => {
@@ -46,4 +47,20 @@ test('todo teste .cjs está na lista: fora dela, o CI nunca o roda', () => {
 test('suíte dividida por módulo: um passo para cada módulo da própria suíte', () => {
   const L = listar(), mods = createRequire(import.meta.url)('./fila-abas-aux.cjs').MOD.map(m => m[0]);
   for (const f of POR_MODULO) assert.deepEqual(L.filter(n => semModulo(n) === f), mods.map(m => f + ' ' + m));
+});
+
+test('as fatias do CI são equilibradas e o workflow usa todas', () => {
+  // CI-TEMPO (26/12/2026): a divisão por posição deixava uma fatia em 57 min e outra em 35, com limite de 60
+  const wf = readFileSync('.github/workflows/testes.yml', 'utf8'), lista = /fatia: \[([\d, ]+)\]/.exec(wf)[1].split(',').map(Number), m = lista.length;
+  assert.deepEqual(lista, [...Array(m).keys()].map(i => i + 1));
+  assert.ok(wf.includes('--fatia ${{ matrix.fatia }}/' + m + '\n'), 'o total do comando é o tamanho da matriz');
+  const somas = dividir(listar(), m).map(f => f.s), min = +/plataforma:[\s\S]*?timeout-minutes: (\d+)/.exec(wf)[1];
+  assert.ok(Math.max(...somas) - Math.min(...somas) <= Math.max(...Object.values(lerTempos())), 'diferença menor que um passo');
+  assert.ok(Math.max(...somas) < min * 60 * .75, 'folga de 25% do limite: maior fatia ' + Math.round(Math.max(...somas) / 60) + ' min de ' + min + '. Aumente a matriz ou meça de novo (scripts/tempos-testes.mjs)');
+});
+
+test('passo novo, sem tempo medido, entra pela mediana', () => {
+  const f = dividir(['a', 'b', 'c', 'novo'], 2, { a: 100, b: 50, c: 10 });
+  assert.deepEqual(f.flatMap(x => x.indices).sort(), [0, 1, 2, 3]);
+  assert.equal(f[0].s + f[1].s, 210);
 });

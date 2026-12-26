@@ -18,7 +18,7 @@ export function contrast(a,b){
    para o link cujo texto é código ([`docs/X.md`](docs/X.md)) continuar conferido */
 export function docLinks(md){const text=String(md).replace(/```[\s\S]*?```/g,'').replace(/`[^`\n]*`/g,'x');return[...text.matchAll(/(?<!!)\[[^\]]+\]\(([^\s)]+)\)/g)].map(m=>m[1])}
 export function checkSetup(base=app){
- const mandatory=['AGENTS.md','README.md','docs/COMECE-AQUI.md','docs/DESIGN_SYSTEM.md','docs/BD_Dashboard_Brand_Guidelines.md','docs/ARQUITETURA.md','docs/ARQUITETURA-REQUISITOS.md','docs/REGRAS_DE_NEGOCIO.md','docs/CONTRATO-MOTORES.md','docs/PLANO-DE-MELHORIAS.md','docs/CORTE.md'];
+ const mandatory=['AGENTS.md','README.md','docs/COMECE-AQUI.md','docs/DESIGN_SYSTEM.md','docs/BD_Dashboard_Brand_Guidelines.md','docs/ARQUITETURA.md','docs/ARQUITETURA-REQUISITOS.md','docs/REGRAS_DE_NEGOCIO.md','docs/CONTRATO-MOTORES.md','docs/CORTE.md'];
  for(const file of mandatory)if(!existsSync(path.join(base,file)))throw new Error('Referência obrigatória ausente: '+file);
  const css=helpers.load(path.join(base,'Plataforma.html')).text('css/brand'),reference=readFileSync(path.join(base,'docs/BD_Dashboard_Brand_Guidelines.md'),'utf8'),colors=validateBrand(reference,css);
  for(const folder of ['paginas','fontes','nova-plataforma'])if(existsSync(path.join(base,folder)))throw new Error('Árvore antiga ainda presente: '+folder);

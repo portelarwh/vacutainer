@@ -3,9 +3,10 @@ import {readdirSync} from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import helpers from './html.cjs';
+import {dividir} from './tempos-testes.mjs';
 import filaAbas from '../testes/plataforma/fila-abas-aux.cjs';
 // Uso: node scripts/testar-plataforma.mjs [--unit] [--fatia N/M] [--listar]
-// Sem --fatia roda tudo. Com --fatia N/M roda só os passos de índice i com i%M===N-1 (CI em paralelo).
+// Sem --fatia roda tudo. Com --fatia N/M roda a parte N das M partes, equilibradas pelo tempo medido no CI (scripts/tempos-testes.json).
 // Roda todos os passos e falha no fim, listando as falhas (REP-17).
 const root=helpers.ROOT,MODULOS_FILA=filaAbas.MOD;
 const args=process.argv.slice(2);
@@ -43,7 +44,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
  if(f!==null){
   const m=/^(\d+)\/(\d+)$/.exec(f);
   if(!m||+m[1]<1||+m[1]>+m[2]){console.error('--fatia espera N/M, com 1<=N<=M');process.exit(2);}
-  todos=todos.filter(p=>p.i%+m[2]===+m[1]-1);
+  const minha=new Set(dividir(todos.map(p=>p.nome),+m[2])[+m[1]-1].indices);
+  todos=todos.filter(p=>minha.has(p.i));
  }
  if(args.includes('--listar')){process.stdout.write(todos.map(p=>p.nome).join('\n')+'\n');}   // uma escrita só, sem process.exit: saída por pipe não é cortada
  else{

@@ -20,7 +20,6 @@ Estado: vigente · atualizado 2026-12-26
 | [CONTRATO-MOTORES](CONTRATO-MOTORES.md) | Integração do aplicativo e seus módulos internos. |
 | [FUNCIONALIDADES](FUNCIONALIDADES.md) | Regra em vigor de cada funcionalidade (ID, módulo, versão, data). |
 | [CONSOLIDACAO](CONSOLIDACAO.md) | O que foi incorporado/removido e como foi validado. |
-| [PLANO-DE-MELHORIAS](PLANO-DE-MELHORIAS.md) | Próximas jornadas de layout. |
 | [PENDENCIAS](../PENDENCIAS.md) | Lista ativa de material, decisões e homologação. |
 | [CORTE](CORTE.md) | Homologação, instalação e retorno. |
 | [DECISOES-HISTORICAS](DECISOES-HISTORICAS.md) | Decisões anteriores preservadas; caminhos de fontes no corpo são históricos. |
