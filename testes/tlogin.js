@@ -16,6 +16,8 @@ const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); fo
   await p.evaluate(() => { localStorage.setItem('vac.login.forcar', '1'); for (const k of ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil', 'vac.login.erros']) localStorage.removeItem(k); });
   await p.goto(PG + 'Portal.html'); await p.waitForTimeout(1200);
   await p.evaluate(() => enterTest()); await p.waitForTimeout(1200);
+  // aqui a base só existe na memória do quadro: ele não é refeito quando entra outra pessoa (a troca é conferida em testes/plataforma/troca-pessoa.cjs)
+  await p.evaluate(() => { if (window.frameElement) Object.defineProperty(frameElement, '_vacDono', { get: () => '', set() { } }); });
   await p.evaluate(U => { Cad.base.usuarios = U; Cad.recompute(); vacLogin.fechar(); vacLogin.checar(); }, USERS); await p.waitForTimeout(200);
   ok(await p.evaluate(() => vacLogin.aberto && !!document.querySelector('.vlog #vlId')), 'Portal sem sessão: pop-up abre pedindo o ID');
   const vis = await p.evaluate(() => ({ t: document.querySelector('.vlog .vl-t').textContent, logo: !!document.querySelector('.vlog .vl-logo'), inert: [...document.body.children].filter(n => !n.classList.contains('vlog')).every(n => n.inert), veu: getComputedStyle(document.querySelector('.vlog')).backgroundColor }));

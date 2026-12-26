@@ -23,7 +23,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   await set(A, 1, 48000); await grava(A);
   const conf = await A.f.evaluate(() => ({ c: !!Store.S.conflict, ch: (Store.S.conflict && Store.S.conflict.choques || []).map(x => x.onde + ' ' + x.agora + '→' + x.voce) }));
   assert.ok(conf.c && conf.ch.some(t => /47000|47\.000/.test(t)), 'A cai em conflito na mesma hora e vê o valor de B: ' + JSON.stringify(conf));
-  await A.f.evaluate(() => Store.resolveReload()); await set(A, 1, 48000); await grava(A); await quieto(A);
+  await A.f.evaluate(() => Store.resolveReload()); await A.f.waitForFunction(() => Store.S.dbTela === Store.S.db);   /* a pessoa digita na tela já redesenhada; antes disso a página avisa (PROD-CONF-MENOR 4) */
+  await set(A, 1, 48000); await grava(A); await quieto(A);
 
   // 3) parada aberta no modal de A; B muda a observação, lança refugo, uma parada fechada e uma que desconta do planejado
   await reler(A); await reler(B);

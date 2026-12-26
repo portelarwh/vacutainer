@@ -55,7 +55,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
         S.mode = 'pasta'; S.pending = false; S.formato = '';
         S.readRemote = async () => { leituras++; if (leituras === 1) return lida; throw new Error('rede caiu (fictício)'); };
         S.writeRemote = async () => { gravou++; };
-        S.idb = { set: async () => {}, setTodas: async () => {}, get: async () => null };
+        S.idb = { set: async () => {}, setTodas: async () => true, get: async () => null };
         try { await S._commit('teste A02', b => { b.testeA02 = 1; }); } catch (e) { return { erro: e.message }; }
         const out = { leituras, gravou, pending: S.pending, aplicada: S.B.testeA02 === 1 };
         S.mode = modo; S.pending = false; return out;

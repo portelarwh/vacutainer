@@ -20,7 +20,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   const conferi = () => A.f.evaluate(() => { const b = document.querySelector('#rcOk'); if (b) b.click(); });
   const dia = async () => (await arquivo('oee-vacutainer-base.json')).productionDays.find(x => x.id === t.d);
   const IDS = { 'Pessoa Fictícia A': '9099', 'Pessoa Fictícia Z': '9098' };
-  const pessoa = (p, n) => p.f.evaluate(([n, id]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n); vacAoTrocarUsuario(n); }, [n, IDS[n]]);
+  /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+  const pessoa = (p, n) => p.f.evaluate(([n, id]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000, nome: n })); localStorage.setItem('vac.user', n); vacAoTrocarUsuario(n); }, [n, IDS[n]]);
   const falhas = [];
   const caso = (ok, msg) => { if (!ok) falhas.push(msg); console.log((ok ? 'ok ' : 'VERMELHO ') + msg); };
 
@@ -36,7 +37,9 @@ duas(async ({ A, B, erros, arquivo }) => {
   });
   await A.f.evaluate(() => { const P = FileSystemFileHandle.prototype; P.__cw = P.createWritable; P.__gf2 = P.getFile;
     P.createWritable = async function (...a) { if (window.__recusa) throw new Error('A pasta recusou a gravação (falha fictícia do teste).'); return P.__cw.apply(this, a); };
-    P.getFile = async function () { if (window.__semCad && this.name === 'vacutainer-cadastros.json') throw new Error('Cadastro ilegível agora (falha fictícia do teste).'); return P.__gf2.call(this); }; });
+    P.getFile = async function () { if (window.__semCad && this.name === 'vacutainer-cadastros.json') throw new Error('Cadastro ilegível agora (falha fictícia do teste).');
+      const f = await P.__gf2.call(this); if (this.name === 'vacutainer-cadastros.json') f.text = async () => { const t = await Blob.prototype.text.call(f); if (window.__semCad) throw new Error('Cadastro ilegível agora (falha fictícia do teste).'); return t; };   /* também a leitura já começada */
+      return f; }; });
   const offline = async (fns, args) => A.f.evaluate(async ([fns, t]) => { window.__recusa = true; const r = [];
     for (const f of fns) { try { await new Function('t', 'return ' + f)(t); r.push('ok'); } catch (e) { r.push(e.message); } }
     await Store.flush().catch(() => { }); await new Promise(z => setTimeout(z, 1200)); return r; }, [fns, args]);
@@ -59,8 +62,10 @@ duas(async ({ A, B, erros, arquivo }) => {
   /* 2 · cadastro não lido na reaplicação: a parada válida não é descartada */
   r = await offline([`Actions.saveEvent(t.d, { codeId: t.code, start: t.j.s, end: t.j.s + 5 })`], t);
   assert.deepEqual(r, ['ok'], '2: a parada entra na fila de A: ' + r);
+  /* o cadastro some antes de B gravar: se sumisse depois, a nova tentativa automática da fila (máquina lenta) já teria reaplicado a parada com o
+     cadastro bom, e gravá-la estaria certo. O estado é o que o app deixa quando o cadastro não é achado (sem documento e com a marca "ausente") */
+  await A.f.evaluate(() => { window.__semCad = true; Store.S.cadDoc = null; Store.S._cadStamp = 'ausente|'; Store.aplicarCadastro(); });
   await reler(B); await B.f.evaluate(t => Actions.setShiftField(t.d, t.p2, 'note', 'B gravou'), t); await grava(B);
-  await A.f.evaluate(() => { window.__cad = Store.S.cadDoc; window.__semCad = true; Store.S.cadDoc = null; });
   await volta();
   e = await estado(); d = await dia();
   const temParada = d => d.events.some(x => !x.deleted && x.codeId === t.code && x.start === t.j.s);
@@ -68,7 +73,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   caso(!e.conflito && e.ops >= 1 && e.dirty, '2 a parada continua na fila, sem conflito: ' + JSON.stringify(e));
   caso(!temParada(d) && /cadastro/i.test(e.erro || ''), '2 nada gravado ainda e o motivo é o cadastro: ' + e.erro);
   caso(!(await aviso()), '2 nada é dado como não aceito');
-  await A.f.evaluate(() => { window.__semCad = false; if (!Store.S.cadDoc) Store.S.cadDoc = window.__cad; });
+  /* volta pela leitura do próprio app, que monta de novo os tipos de parada (pôr só o documento deixava a tela sem eles e o caso "e" falhava) */
+  assert.ok(await A.f.evaluate(async () => { window.__semCad = false; await Store.readCadastro(); return !!Store.S.cadDoc && db().downtimeCodes.length > 0; }), '2: a releitura do cadastro devolve os tipos de parada');
   await volta(); e = await estado(); d = await dia();
   caso(temParada(d) && e.ops === 0 && !e.dirty, '2 com o cadastro de volta, a parada grava: ' + JSON.stringify(e));
 

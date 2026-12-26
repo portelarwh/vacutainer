@@ -10,7 +10,7 @@ exports.chromium={...pw.chromium,async launch(options={}){
    if(key==='goto')return async url=>{last=url;const parsed=new URL(url),module=definitions[decodeURIComponent(parsed.pathname.split('/').pop())];if(!module)throw new Error('Motor desconhecido: '+url);await page.goto(base+'#/'+module+(parsed.hash?'?rota='+encodeURIComponent(parsed.hash):''));await attach()};
    if(key==='reload')return async()=>{await page.reload();await attach()};
    if(key==='addInitScript')return async(fn,arg)=>{await page.addInitScript('('+fn.toString()+')('+JSON.stringify(arg)+');\n'+`for(const key of Object.keys(localStorage)){if(key.startsWith('vac.')&&!key.startsWith('vac.app.'))localStorage.setItem('vac.app.real-inicial.'+key,localStorage.getItem(key));}`)};
-   if(['evaluate','evaluateHandle','waitForFunction','locator','$','$$','$eval','$$eval','fill','click','textContent','getByRole','getByText','waitForSelector','inputValue','selectOption','check','uncheck','press'].includes(key))return(...args)=>{if(!frame)throw new Error('Abra o motor antes de consultar a tela.');return frame[key](...args)};
+   if(['evaluate','evaluateHandle','waitForFunction','locator','$','$$','$eval','$$eval','fill','click','textContent','getByRole','getByText','waitForSelector','inputValue','selectOption','check','uncheck','press'].includes(key))return(...args)=>{if(!frame)throw new Error('Abra o motor antes de consultar a tela.');if(frame.isDetached()&&key!=='locator'&&!key.startsWith('getBy'))return attach().then(()=>frame[key](...args));/* entrou outra pessoa: a casca refez o quadro (TROCA-PESSOA) */return frame[key](...args)};
    const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;
   }});
  }

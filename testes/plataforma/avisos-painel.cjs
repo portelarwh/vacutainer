@@ -28,7 +28,8 @@ const aceita = (a, m) => { const R = novoDrive(), r = publica(R, a, m); assert.o
         us('8811', 'Lia Líder', 'LIDER', { turno: ts[0] }), us('8812', 'Leo Líder', 'LIDER', { turno: ts[1] }), us('8813', 'Sara Supervisora', 'SUP'), us('8814', 'Líder Desativado', 'LIDER', { turno: ts[0], ativo: false }),
         { acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { celular: { antes: Cad.D.parametros.celular ?? null, depois: { mensagemWhats: 'Mensagem fictícia', alertas: { horaPct: 140 }, futuro: { a: 1 } } } }, motivo: 'teste' }]), 'criados');
       [Cad.podeEditar, Cad.podeEditarAssunto, Cad.nivelAssunto] = g;
-      window.__quem = id => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); Cad.ui.sec = 'apps'; App.show('cad'); };
+      /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+      window.__quem = id => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); Cad.ui.sec = 'apps'; App.show('cad'); };
       return ts;
     });
     const arq = () => f.evaluate(() => __ler()), espera = async ok => { let D; for (let i = 0; i < 75; i++) { D = await arq(); if (ok(D)) return D; await p.waitForTimeout(200); } assert.fail('a gravação não chegou ao arquivo'); };

@@ -14,7 +14,7 @@ const amostra = fs.readFileSync(path.resolve(__dirname, '../amostras/kkbc_lista_
         window.__imp = async (t, per) => { document.querySelector('#impPer').value = per; document.querySelector('#impTxt').value = t; await interpretPaste(); for (let i = 0; i < 100 && !document.querySelector('#btnDoImp'); i++) await new Promise(r => setTimeout(r, 20)); for (const c of document.querySelectorAll('#impPrev input[type=checkbox]')) c.checked = true; await doImport(); };
         window.__com = (o, txt) => commit('Comentário', b => { b.comments.push({ id: uid(), ordem: o, tipo: 'comentário', texto: txt, user: user(), data: nowISO(), ativo: true }); }, 'ordem ' + o);
         window.__cfg = (k, v) => commit('Configuração', b => { b.config[k] = v; }, k); window.__sum = () => (document.querySelector('#sumiu') || {}).innerText || '';
-        window.__fora = async fn => { const r = readRemote; readRemote = async () => { throw new Error('fora do ar'); }; try { await fn(); } finally { readRemote = r; } };
+        window.__fora = async fn => { const r = readRemote, sn = syncNow; readRemote = async () => { throw new Error('fora do ar'); }; syncNow = async () => { }; /* e a conferência automática, que lê por outro caminho */ try { await fn(); } finally { readRemote = r; syncNow = sn; } };
       });
     }
     const sync = async (...X) => { for (const x of X) await x.f.evaluate(() => syncNow(true)); }, sum = x => x.f.evaluate(() => __sum()), av = x => x.f.evaluate(() => __av.splice(0).join(' | '));

@@ -11,6 +11,13 @@
 // Montagem do teste em chk-telas-base.cjs.
 require('./chk-telas-base.cjs')('chk-enviar', ({ marca, mira, browser, base, LINHA, H, assert, ok, ate, cabe, celular, drive, pronto, monta, envia, passo, cel, itens, TURNOS }) => {
     const partes = {
+    /* CHK-FOCO-TIRAR (25/12/2026): depois de Tirar ou Incluir pelo teclado, o foco vai para o botão da pergunta seguinte (ou da anterior), não para o título */
+    async focoTirar() {
+      const { m } = await pronto(); await m.a('novo').click(); await cel(m, 'METRO', 1).click(); await passo(m, 2); for (const b of await m.a('verMais').all()) await b.click();
+      const foco = () => m.evaluate(() => { const a = document.activeElement; return a.dataset.a ? a.dataset.a + ' ' + a.dataset.id : a.tagName; }), L = await m.a('tirar').evaluateAll(L => L.map(b => b.dataset.id)), tecla = async (a, id) => { await m.a(a, `[data-id="${id}"]`).focus(); await m.keyboard.press('Enter'); };
+      assert.ok(L.length > 2); await tecla('tirar', L[0]); assert.equal(await foco(), 'tirar ' + L[1], 'a seguinte'); await m.keyboard.press('Enter'); assert.equal(await foco(), 'tirar ' + L[2], 'e a outra, sem recomeçar');
+      await tecla('tirar', L.at(-1)); assert.equal(await foco(), 'tirar ' + L.at(-2), 'era a última: a anterior'); const F = await m.a('volta').evaluateAll(L => L.map(b => b.dataset.id)); await tecla('volta', F[0]); assert.equal(await foco(), 'volta ' + F[1]); await tecla('volta', F[1]); await tecla('volta', F[2]); assert.equal(await foco(), 'tirar ' + F[2], 'sem outra: a própria, no lugar novo');
+      await m.context().close(); ok('Tirar e Incluir pelo teclado: o foco segue para a pergunta seguinte'); },
       async montadores() {
         const bloco = H.current().text('celular/checklist-turno'), cheio = H.current().assemble('celular/checklist'); assert.ok(cheio.includes(bloco) && !/@@vac:/.test(cheio), 'bloco dentro do módulo');
         const chk = h => { const M = '/*MODS*/', i = h.indexOf(M) + M.length; return JSON.parse(h.slice(i, h.indexOf(M, i)).replace(/\\u003c/g, '<')).chk; };

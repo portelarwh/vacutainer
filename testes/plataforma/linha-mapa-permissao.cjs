@@ -23,7 +23,8 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch(require('./chromium.cjs')()), erros = [];
   const entrar = (pg, p) => pg.evaluate(([id, nome]) => {
-    const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
+    /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
+    for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; const k = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.user', nome); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 }));
   }, [p.id, p.nome]);
   const quieto = f => f.waitForFunction(() => !Store.saving && !Store.queue.length, null, { timeout: 20000 });
   async function abrir(p) {
@@ -130,7 +131,7 @@ bases.cad.equipamentos.push({ codigo: 'EQ90', nome: 'Aparelho fictício', tipo: 
       const nome = f.locator('tr[data-pt="1"] [data-c=nome]'), original = await nome.inputValue();
       await pg.evaluate(() => { location.hash = '#/portal'; });
       const adm = await quadro(pg, 'Módulo Administração');
-      const pelaAdm = p => adm.evaluate(([id, n]) => { localStorage.setItem('vac.userId', id); localStorage.setItem('vac.user', n); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [p.id, p.nome]);
+      const pelaAdm = p => adm.evaluate(([id, n]) => { for (const q of parent.document.querySelectorAll('iframe')) q._vacDono = id; localStorage.setItem('vac.userId', id); localStorage.setItem('vac.user', n); localStorage.setItem('vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [p.id, p.nome]);
       const voltar = async () => { await pg.evaluate(() => { location.hash = '#/linha?tab=config'; }); await f.waitForFunction(() => App.tab === 'config'); await f.waitForTimeout(1000); };
       for (const [outra, pode] of [[quem.PROC2, true], [quem.LIDER, false]]) {
         await pelaAdm(quem.PROC); await voltar();

@@ -58,6 +58,18 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
       await f.evaluate(s => document.querySelector(s).click(), sel); await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)), null, { timeout: 15000 });
       assert.equal(await f.evaluate(async () => (await __lerDe(__rawA)).config.marcaTeste), 'backup-de-A');
     });
+    /* CAD-VOLTA / GEL-RESTAURA-TROCA (25/12/2026): outra estação troca a base no instante da cópia "antes" */
+    const falha = n => f.evaluate(n => { window.__ft = File.prototype.text; let k = 0; const srcs = [window, parent]; window.__desf = []; for (const W of srcs) { const P = W.Blob.prototype, o = P.text; P.text = function () { if (this.name === PAGE.baseFile && window.__naCopia && k < n) { k++; return Promise.reject(new DOMException('A requested file could not be found (simulado)', 'NotFoundError')); } return o.call(this); }; __desf.push(() => { P.text = o; }); }
+      const c = fsBackupCopy; fsBackupCopy = async (...a) => { window.__naCopia = true; try { return await c(...a); } finally { window.__naCopia = false; } }; __desf.push(() => { fsBackupCopy = c; }); window.__falhas = () => k; }, n), desfaz = () => f.evaluate(() => { __desf.forEach(x => x()); return __falhas(); });
+    const marcaA = () => f.evaluate(async () => (await __lerDe(__rawA)).config.marcaTeste);
+    await caso('a cópia "antes" não abre e continua sem abrir: nada muda, e a mensagem diz isso em português', async () => {
+      const m0 = await marcaA(); await falha(9999); try { await abreLista(); const sel = await botao(); await conferido(sel); await f.evaluate(s => document.querySelector(s).click(), sel); await f.waitForFunction(() => document.querySelector('#bkLMsg .alert'), null, { timeout: 15000 }); } finally { assert.ok(await desfaz() > 0); }
+      const t = await f.innerText('#bkLMsg'); assert.match(t, /Nada foi restaurado nem mudado/); assert.doesNotMatch(t, /requested file|simulado/); assert.equal(await marcaA(), m0);
+    });
+    await caso('a base não abre uma vez na cópia "antes": lê de novo e restaura', async () => {
+      await falha(1); try { await abreLista(); const sel = await botao(); await conferido(sel); await f.evaluate(s => { __av.length = 0; document.querySelector(s).click(); }, sel); await f.waitForFunction(() => __av.some(x => /Backup restaurado/.test(x)) || document.querySelector('#bkLMsg .alert'), null, { timeout: 15000 }); } finally { assert.equal(await desfaz(), 1); }
+      assert.match(await f.evaluate(() => __av.join(' | ')), /Backup restaurado/); assert.equal(await marcaA(), 'backup-de-A');
+    });
     assert.deepEqual(A.erros, [], 'sem erro de JavaScript');
     if (falhas.length) throw new Error(falhas.length + ' caso(s) falharam:\n- ' + falhas.join('\n- '));
     console.log('ok gel-restaura-pasta');
