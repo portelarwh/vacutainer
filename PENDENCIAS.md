@@ -16,6 +16,7 @@ Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de tr
 - O [corte](docs/CORTE.md) não foi executado. Arquivar histórico por ano só com autorização explícita.
 - Microparada: 5 min, mudável só no cadastro. Scrap "Dia (sem turno)" do Gel não se converte para a Produção.
 - Limpeza: Líder também puxa o dia, Supervisor também muda, "Sim" marca também as GMP. O setup do equipamento faz parte do setup da linha, sem somar duas vezes. Desafio: no máximo 10 min.
+- Parecer externo: reproduzir antes de aceitar; registrar aqui só o que se confirmou.
 - Teste que falha: achar a causa antes de rodar de novo. Teste novo de duas estações ao mesmo tempo só com relato de uso.
 - Não ligar tela nova na fábrica sem desligar o papel ou a planilha que ela substitui.
 
@@ -25,12 +26,13 @@ Na ordem. Vale a pena: **sim** em todos.
 
 | ID | Estado | O que é, ganho e o que falta | Tam. |
 |---|---|---|---|
-| CI-TEMPO | A fazer | **O que é:** dividir os testes do GitHub pelo tempo medido, em cerca de 12 partes. **Ganho:** uma parte já usou 57,5 dos 60 min permitidos; mais alguns testes e o CI cai sem defeito nenhum. **Falta:** seu sim ao plano. | P |
+| CI-TEMPO | A fazer | **O que é:** dividir os testes do GitHub pelo tempo medido, em cerca de 12 partes. **Ganho:** uma parte já usou 57,5 dos 60 min permitidos; mais alguns testes e o CI cai sem defeito nenhum. Junto: rodar `app-cel-site` e `app-cel-transmissao` (cerca de 8 s) antes de publicar o Linha, que hoje sai só com build e testes unitários. **Falta:** seu sim ao plano. | P |
+| ABERTURA-TEMA | A fazer, defeito | **O que é:** gravar o tema claro ou escuro pode derrubar a plataforma inteira. Com a memória do navegador cheia, ela abre em branco no primeiro uso daquele navegador e também fica em branco ao trocar de tema em uso; com a leitura bloqueada, não abre. Apontado por revisão externa (Codex, 26/12/2026) e reproduzido. **Correção:** proteger a leitura e a gravação e manter o tema só na tela; provada numa cópia nos três casos. **Falta:** seu sim ao plano. | P |
 | N-OEE | A fazer, muda número | **O que é:** um OEE só. Dia criado e sem lançamento conta zero na Produção e não conta na Visão da linha, na Reunião e no celular: dois dias a 80% e um vazio dão 53% e 80%. O Excel grava o dia vazio como zero. Inclui o selo "parcial" quando só parte dos turnos tem scrap. **Ganho:** duas telas, um número. **Falta:** DEC-NUMERO. | M |
 | N-COR | A fazer | **O que é:** a mesma cor para o mesmo OEE. 72% com meta 77,5% sai vermelho na Situação e laranja na Produção; usar a faixa da Administração em todas. Na Situação e nos relatórios, gel "baixado × teórico" sem nenhuma baixa deixa de sair verde. O SQDCP continua só verde e vermelho. **Ganho:** a reunião discute a causa, não a cor. **Falta:** seu sim ao plano. | P |
 | N-CONF | A fazer, muda critério | **O que é:** a confiabilidade do OEE diz "Alta" num dia em que o Lançamento diz "Crítico" (10% da perda explicada, mínimo 80%). Passar a considerar a perda explicada. **Ganho:** ninguém confia num número que a própria página reprova. **Falta:** DEC-NUMERO. | P |
 | TROCA-BASE-ID | A fazer, muda a base | **O que é:** identidade fixa em cada base. Hoje uma alteração pendente pode entrar na pasta errada, se as bases forem cópias. Junto: aviso na casca de alteração parada na fila de quem saiu. **Ganho:** depois do primeiro dado real exigiria migração. **Falta:** DEC-BASE. | M |
-| RECADO | A fazer | **O que é:** uma versão do Linha com três ajustes: mostrar na abertura da Operação o recado do turno anterior e quem escreveu; trocar o rótulo "MUV por milhão" (o valor é o total do mês em R$); usar a cor do N-COR. **Ganho:** quem entra não repete ajuste já tentado. **Falta:** seu sim ao plano. | M |
+| RECADO | A fazer | **O que é:** uma versão do Linha com quatro ajustes: recusar inteiro o arquivo de colega com turno ou atendimento sem ID, sem fechamento ou vazio (hoje diz "Dados recebidos" e ignora o item, contra a regra CEL-04), e listar o que foi salvo quando faltar memória; mostrar na abertura da Operação o recado do turno anterior e quem escreveu; trocar o rótulo "MUV por milhão" (o valor é o total do mês em R$); usar a cor do N-COR. **Ganho:** quem entra não repete ajuste já tentado. **Falta:** seu sim ao plano. | M |
 | FIM-ANTES | A fazer | **O que é:** o alerta do Lançamento oferece "Produção encerrada antes" quando o plano acaba antes do turno. O botão já existe no Abono. **Ganho:** menos parada errada no OEE. **Falta:** seu sim ao plano. | P |
 | MENU-FUNCAO | A fazer | **O que é:** o menu mostra só o que a função usa. Primeiro operador, líder e supervisor; os outros quando a página deles for ligada. É filtro de menu, não segurança. Muda a visão V1, que hoje é igual para todos. **Ganho:** hoje são 9 páginas e 27 abas para quem usa 3. **Falta:** DEC-PILOTO. | P |
 | TELA-PILOTO | A fazer | **O que é:** pacote curto de tela: OEE da Produção na primeira tela em 1366×768; mês inteiro no gráfico da Visão da linha (hoje corta os dias mais recentes); últimos 7 dias de OEE com meta na Reunião; Pendências abre em Linha quando Minhas está vazia; "++" na comparação. **Ganho:** menos rolagem na consulta de todo dia. **Falta:** seu sim ao plano. | M |
@@ -119,7 +121,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 | Chamado da manutenção com escalada automática | Aviso que atrasa é pior que rádio. Rever com os avisos provados |
 | "Ver no mapa" na Administração, turno em Equipamentos, tela dos pesos da limpeza, SQDCP pelo menu do navegador, checklist apagado no Drive, guardar sozinho com memória cheia | Raro, ou já existe outro caminho |
 | Juntar edição campo a campo em todos os módulos, árvore com vigência, mudar a madrugada do dia sem produção, limpar espaço no código da máquina, avisos fora do turno | Custo alto ou caso que não acontece. Volta com fato novo |
-| Dividir o arquivo único, unificar código repetido, reescrever os testes | Sem ganho para a fábrica |
+| Dividir o arquivo único, unificar código repetido, reescrever os testes, zerar os avisos antigos do `npm run lint` | Sem ganho para a fábrica |
 | CHK-LIXEIRA-LISTA, PROD-IMPORTA-COPIAS, ROTA-OCULTA, ROTA-HASH, CAD-PODE-EDITAR-ERR, CAD-RELE-RAJADA, WASTE-CONFIRMA-CORTADA, RECARGA-LAYOUT-PRAZO, AVATAR-VOLTA-ADM, GEL-BASE-NOVA-LACO, WASTE-COBRE-TEXTO, WASTE-CHEIO-TEXTO, PROD-CONF-ABA, AVISO-RESPOSTA, link em instante raro | Conferidos: caso raríssimo ou só texto, sem perda de dado |
 
 ## 7. Limites conhecidos
