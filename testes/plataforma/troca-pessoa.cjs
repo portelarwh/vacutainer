@@ -173,6 +173,19 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
       await f.waitForFunction(() => !window.__antes, null, { timeout: 15000 }); });   /* com a janela fechada, a recarga acontece */
     await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
       await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
+    await caso('computador lento: o quadro que vai sair ainda relata que está pronto: o clique no avatar abre a conta no quadro novo, uma vez', async () => {
+      const f0 = await conta(A.p); await f0.locator('#vlTroca').click(); if (await pergunta(f0)) await f0.locator('#vlDescarta').click();
+      await A.p.evaluate(() => { const quadro = () => [...document.querySelectorAll('iframe')].find(f => f.title === 'Módulo Administração'); window.__tardio = 0;
+        const envolve = h => { if (!h || h.__env) return h; h.__env = 1; const o = h.status; h.status = (id, s, w) => { o(id, s, w); if (id === 'portal' && !w && !s.ready) { __tardio++; o(id, { ready: true, pending: false, connected: true }, quadro().contentWindow); } }; return h; };
+        let H = envolve(vacAppHost); Object.defineProperty(window, 'vacAppHost', { configurable: true, get: () => H, set: h => { H = envolve(h); } }); });
+      await digitaConta(A.p, f0, BIA); await A.p.locator('button.avatar').click(); await A.p.waitForFunction(() => __tardio >= 2);   /* antes e na hora da troca do quadro */
+      const f = await quadro(A.p, 'portal'); await f.locator('#vlTroca').waitFor().catch(async e => { throw new Error('o clique se perdeu: ' + await estado(A.p)); }); await f.locator('#vlX').click(); await A.p.waitForTimeout(3000); assert.equal(await f.locator('.vlog').count(), 0, 'reabriu sozinha'); await troca(A.p, ANA); await vai(A, 'portal'); });
+    await caso('computador lento: um redesenho sem novidade logo depois de entrar não prende a tela de entrada por cima da barra', async () => {
+      const f = await conta(A.p); await f.locator('#vlSair').click(); await A.p.waitForFunction(() => document.body.classList.contains('vac-porta')); await A.p.waitForTimeout(1500);
+      /* a sessão aparece e, antes do aviso à casca, os módulos repetem o mesmo estado: a casca redesenha sem mudar nada */
+      await A.p.evaluate(async id => { const espera = ms => new Promise(r => setTimeout(r, ms)), k = 'vac.app.' + vacAppHost.scope + '.', s = { ready: true, pending: false, connected: true }; vacAppHost.status('zz', { ...s, n: 1 }); await espera(60);
+        localStorage.setItem(k + 'vac.userId', id); localStorage.setItem(k + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); for (let i = 0; i < 5; i++) { vacAppHost.status('zz', { ...s, n: 1 }); await espera(30); } }, ANA);
+      await A.p.waitForFunction(() => !document.body.classList.contains('vac-porta'), null, { timeout: 6000 }); const g = await conta(A.p); await g.locator('#vlX').click(); });
     await caso('computador lento: com o relógio da casca parado, sai e volta, troca duas vezes seguidas, e o avatar funciona', async () => {
       await A.p.evaluate(() => { const o = window.setInterval; for (let k = 0, i = o(() => { }, 1e9); k < 4000; k++) clearInterval(i - k); window.setInterval = (f, ms, ...a) => o(f, ms === 1000 ? 1e9 : ms, ...a); });
       const f = await conta(A.p); await f.locator('#vlSair').click(); if (await pergunta(f)) await f.locator('#vlDescarta').click(); await A.p.waitForFunction(() => document.body.classList.contains('vac-porta')); await digitaConta(A.p, f, ANA); await A.p.waitForFunction(() => !document.body.classList.contains('vac-porta'), null, { timeout: 5000 });
