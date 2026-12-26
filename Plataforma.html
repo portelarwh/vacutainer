@@ -35820,13 +35820,17 @@ function applyLocal(ch){memoClear();DV++;
 const memBackend={kind:'demo',async commit(ch){pesCarimba(ch);applyLocal(ch);vacDemo.publicar('gel')}};
 // cópia local: IndexedDB (mais espaço); o localStorage fica só como reserva
 let LCACHE=null,lcT=null;
-async function lcPreload(){if(lcDirty)return;try{const v=await idb.get('data');if(typeof v==='string'&amp;&amp;v)LCACHE=v}catch(e){}}
+async function lcPreload(){if(lcDirty)return;if(!FS.velha)FS.velha=await idb.get('copiaAnterior');try{const v=await idb.get('data');if(typeof v==='string'&amp;&amp;v)LCACHE=v}catch(e){}}
 let lcDirty=false;
 function lcWrite(json){if(json!=null){LCACHE=json;lcDirty=false}else lcDirty=true;clearTimeout(lcT);lcT=setTimeout(async()=>{if(lcDirty){LCACHE=lcSnap();lcDirty=false}try{await idb.set('data',LCACHE);const back=await idb.get('data');if(back===LCACHE){try{localStorage.removeItem('fifo.data.v1')}catch(e){}}else LS.set('fifo.data.v1',LCACHE)}catch(e){LS.set('fifo.data.v1',LCACHE)}},400);return true}
-function lcSnap(){return JSON.stringify({baseId:S.baseId||undefined,lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg})}
+function lcSnap(){return JSON.stringify({schemaVersion:2,baseId:S.baseId||undefined,lps:[...S.lps.values()].map(clean),closed:[...S.closed.values()].map(clean),events:S.events,imports:S.imports,config:configGelBase(),plan:S.plan,catalogs:S.catalogs,prodlog:plBase(S.prodlog),supply:S.supply,supplyOn:S.supplyOn,supplyCfg:S.supplyCfg})}
+/* TROCA-BASE-ID: a cópia deste navegador de versão anterior (contrato 10) não vai para a tela nem para a base nova; fica guardada à parte e a tela diz isso */
+function velhaGuarda(raw,fm){if(FS.velha)return;FS.velha={txt:raw,fm};idb.set('copiaAnterior',FS.velha)}
+const velhaHtml=()=>FS.velha&amp;&amp;!ui.demo?`<div class="banner" id="gVelha"><p><b>A cópia deste navegador ${FS.velha.fm===VAC_BASE_ANTERIOR?'é de versão anterior e ':''}não foi usada</b>${FS.velha.fm===VAC_BASE_ANTERIOR?'':' ('+esc(FS.velha.fm)+')'}: nada dela entra na base. Baixe a cópia se ainda precisar consultar.</p><button class="btn" onclick="vacDownloadBlob(new Blob([FS.velha.txt],{type:'application/json'}),'fifo-base_COPIA-ANTERIOR.json')">Baixar cópia</button><button class="btn" onclick="velhaDescartar()">Descartar</button></div>`:'';
+async function velhaDescartar(){if(!confirm('Descartar a cópia que não foi usada? A base da pasta não muda.'))return;await idb.set('copiaAnterior',null);FS.velha=null;renderMeta()}
 const localBackend={kind:'local',async commit(ch){vacEspera.trava();pesCarimba(ch);applyLocal(ch);await soltoMarca();if(!this.save())toast('Não consegui salvar neste navegador (armazenamento bloqueado).')},
   save(){return lcWrite(null)},
-  load(){const raw=LCACHE||LS.get('fifo.data.v1');if(!raw)return false;try{const d=JSON.parse(raw);resetState();S.baseId=d.baseId||'';d.lps.forEach(l=>S.lps.set(l.lp,l));d.closed.forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})};return S.imports.length>0||S.lps.size>0}catch(e){return false}}};
+  load(){const raw=LCACHE||LS.get('fifo.data.v1');if(!raw)return false;try{const d=JSON.parse(raw),fm=vacFormatoCopia(d);if(fm){velhaGuarda(raw,fm);return false}resetState();S.baseId=d.baseId||'';d.lps.forEach(l=>S.lps.set(l.lp,l));d.closed.forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})};return S.imports.length>0||S.lps.size>0}catch(e){return false}}};
 const dbBackend={kind:'db',async commit(ch){
   pesCarimba(ch);applyLocal(ch);
   const ops=[];
@@ -36699,7 +36703,7 @@ const fsUmaConexao=vacUmaVez();
 function fsUsarOuCriar(h){return fsUmaConexao(h,'',()=>fsUsarOuCriar1(h))}   /* dois cliques: uma pergunta só */
 async function fsUsarOuCriar1(h){
   if(await fsUse(h))return true;
-  if(!await vacPerguntaCriar(h,BASE_FILE,!!(S.lps.size||S.imports.length))){
+  if(!await vacPerguntaCriar(h,BASE_FILE,!!(S.lps.size||S.imports.length),FS.velha?'A cópia guardada neste navegador não entra na base nova'+(FS.velha.fm===VAC_BASE_ANTERIOR?': é de versão anterior.':'.'):'')){
     FS.base=null;FS.on=false;if(S.mode==='file'){backend=localBackend;S.mode='local'}fsLog(`${BASE_FILE} não encontrado na pasta; base não criada.`);render();return false}
   await fsUse(h,{create:true});fsLog('Base criada na pasta.');return true}
 async function fsBoot(){
@@ -37434,7 +37438,7 @@ function renderMeta(){
   else if(!last&amp;&amp;!S.lps.size)b=`<div class="banner"><p><b>Nenhum relatório importado.</b> Importe o relatório de estoque de LPs do SAP (Excel ou colado do Excel) para começar.</p><button class="btn primary" data-act="import">Importar relatório</button></div>`;
   else if(last&amp;&amp;daysBetween(last.at,todayISO())>7)b=`<div class="banner"><p>O último relatório tem <b>${daysBetween(last.at,todayISO())} dias</b>. Importe uma versão nova para manter a fila FIFO confiável.</p><button class="btn" data-act="import">Importar relatório</button></div>`;
   /* FILA-OUTRA-PASTA: sempre à vista (antes só aparecia sem outro aviso), com o nome da pasta */const oL=S.mode==='file'?(FS.outras||[]).concat(vacOutras.L):[],op=oL.length?`<div class="banner" id="gOutra"><p>${vacOutraPastaTxt(oL,FS.base?(FS.base.__vacRaiz?FS.base.raiz:FS.base).name:'',()=>renderMeta())}</p>${(FS.outras||[]).length?`<button class="btn" onclick="vacDownloadBlob(new Blob([JSON.stringify(FS.outras)],{type:'application/json'}),'fifo-base_NAO-GRAVADO_outra-pasta.json')">Baixar cópia</button>`:''}</div>`:'';
-  $('#banner').innerHTML=(S.mode==='file'?soltoHtml():'')+op+b;
+  $('#banner').innerHTML=velhaHtml()+(S.mode==='file'?soltoHtml():'')+op+b;
 }
 function renderKpis(){
   const act=D.act.filter(filtOk);const c=S.config;
@@ -77983,8 +77987,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "6c1c350df0928841787b7b9ee42a66ba9e35eaa77a5672c37a87898eada38ff9",
-      "bytes": 1967743
+      "sha256": "011707ceb941ff991f9fd3d9f099b6a9509f318e19bfc0ccdf1b67e0e4db937c",
+      "bytes": 1969029
     },
     {
       "id": "paradas",
@@ -78032,7 +78036,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e51e1a736e3612c4f313786700b551d718d661269470fdde78bf36885723f99e",
+  "enginesSha256": "bbb10d1b2bc8448f37486345d208c8e7ea9fab67f5bb80ee2ebb4a1bb6af9e50",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

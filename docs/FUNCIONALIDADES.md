@@ -229,6 +229,7 @@ A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com po
 - **Cadastro (regra CAD-FILA-PERM também na faixa):** Gravar vale só para quem fez, com a sessão aberta, e a permissão dessa pessoa é conferida de novo no cadastro de agora. Baixar leva todas as alterações ao arquivo, mas só tira da fila as de quem está usando; com quem fez desativado ou fora do cadastro, quem edita o assunto pode tirar, vendo o que descarta, com linha na auditoria. As outras continuam guardadas e a faixa diz por quê. A conferência se repete na hora de gravar ou de tirar. Teste: `cad-fila-permissao`.
 - **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
 - **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação não pode ser restaurado: conecte a pasta antes de baixar.
+- **Cópia do navegador de versão anterior (Gel):** não aparece na tela nem entra na base nova. A tela diz isso e oferece Baixar cópia ou Descartar.
 - **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
 - **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
 
