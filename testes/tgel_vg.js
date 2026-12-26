@@ -31,7 +31,7 @@ const LER = () => {
         '75': { tuboG: 3.56, gelG: 0.834, aditivoG: 0.015, tampaRolhaG: 2.3 },
       };
       localStorage.setItem('vac.cadastros', JSON.stringify({
-        schemaVersion: 2, gel: { locais: [], formatos: [{ de: '2000-01-01', embalagemG: 75, folhaPurgaG: 5, tubos }] },
+        schemaVersion: 3, gel: { locais: [], formatos: [{ de: '2000-01-01', embalagemG: 75, folhaPurgaG: 5, tubos }] },
         parametros: { gel: { processo: [{ from: '2000-01-01', g: 0.98, pT: 2.2406, pB: 0.7352, pP: 0.5252 }] } },   // perdas teóricas vigentes (sem valor de fábrica desde a base limpa)
       }));
       enterDemo(); ui.tab = 'painel'; render();

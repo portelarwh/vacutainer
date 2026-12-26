@@ -188,8 +188,8 @@ const CASOS = {
     const r = await page.evaluate(async () => {
       const agora = Date.now(), J = (o, n, t) => new File([JSON.stringify(o)], n, { lastModified: t || agora });
       const ex = { exportsVersion: 1, pendencias: [] }, v = m => VERSOES[m];
-      const cad = { schema: 'vac-cadastros', schemaVersion: VAC_CAD_FORMATO, rev: 3, appVersion: v('portal'), usuarios: [{ codigo: '1001', nome: 'Pessoa Teste', perfil: 'ADMIN', senha: { hash: 'x' } }], perfis: [{ codigo: 'ADMIN', permissoes: {} }] };
-      const base = (m, extra) => ({ schemaVersion: 1, rev: 5, appVersion: v(m), exports: ex, ...extra });
+      const cad = { schema: 'vac-cadastros', schemaVersion: VAC_CAD_FORMATO, baseId: 'base-teste', rev: 3, appVersion: v('portal'), usuarios: [{ codigo: '1001', nome: 'Pessoa Teste', perfil: 'ADMIN', senha: { hash: 'x' } }], perfis: [{ codigo: 'ADMIN', permissoes: {} }] };
+      const base = (m, extra) => ({ schemaVersion: 2, baseId: 'base-teste', rev: 5, appVersion: v(m), exports: ex, ...extra });
       const M = new Map([
         ['00. Bases/vacutainer-cadastros.json', J(cad, 'c.json')], ['00. Bases/portal-base.json', J(base('portal'), 'p.json')],
         ['00. Bases/oee-vacutainer-base.json', J(base('oee', { schemaVersion: 1 }), 'o.json')],

@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
           motivos: d.mots || [], embalagemG: d.cat === 'P' ? null : (gel.tara || null), ativo: true, ordem: locais.length });
       }
     }
-    return { ...doc, schemaVersion: 2, parametros: { gel: parametros }, gel: { locais, formatos: formatos.map(v => {
+    return { ...doc, schemaVersion: 3, parametros: { gel: parametros }, gel: { locais, formatos: formatos.map(v => {
       sobra = v.sobra ?? sobra;
       return { de: v.from, ate: null, embalagemG: v.tara, folhaPurgaG: v.taraP, sobraBarrilKg: sobra,
         tubos: { '100': peso(v.f['100']), '75': peso(v.f['75']) } };

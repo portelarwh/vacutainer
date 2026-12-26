@@ -17,7 +17,7 @@ const PG = {
   paradas: { arq: 'Paradas.html', base: 'paradas-base.json', schema: 'vac-paradas', lista: 'acoes', ls: 'paradas',
     op: id => ({ k: 'list', c: 'acoes', items: [{ id, titulo: 'teste ' + id, status: 'aberta' }] }), idDe: o => o.items && o.items[0] && o.items[0].id }
 };
-const BASE = (k, rev, n) => { const b = { schema: PG[k].schema, schemaVersion: 1, rev, revId: 'r' + rev, auditoria: [] };
+const BASE = (k, rev, n) => { const b = { schema: PG[k].schema, schemaVersion: 2, baseId: 'base-teste', rev, revId: 'r' + rev, auditoria: [] };
   if (k === 'inic') Object.assign(b, { acoes: [], eventos: [], kas: [] }); if (k === 'equip') Object.assign(b, { os: [], tags: [], padroes: [], anomalias: [], eventos: [] });
   if (k === 'paradas') Object.assign(b, { eventos: [], tecnico: {}, validacao: {}, acoes: [], importacoes: [], config: {} });
   for (let i = 0; i < n; i++) b[PG[k].lista].push(k === 'equip' ? { id: 'X' + i, equipamento: 'EQ01', titulo: 'existente ' + i, status: 'aberta' } : { id: 'X' + i, titulo: 'existente ' + i, status: k === 'paradas' ? 'aberta' : 'a fazer' });

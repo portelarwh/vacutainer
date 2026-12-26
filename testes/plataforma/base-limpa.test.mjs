@@ -48,6 +48,6 @@ for (const [bloco, padroes] of Object.entries(PROIBIDO)) {
 
 test('comum/bases: constante do cadastro e texto exato do bloqueio da base', () => {
   const texto = html.text('comum/bases');
-  assert.match(texto, /const VAC_CAD_VERSAO = 2;/);
+  assert.match(texto, /const VAC_CAD_VERSAO = 3;/);
   assert.ok(texto.includes("'Base de versão anterior. Comece uma base nova nesta pasta.'"), 'texto exato do bloqueio');
 });

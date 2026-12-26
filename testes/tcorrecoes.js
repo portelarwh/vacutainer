@@ -23,7 +23,7 @@ const CAD = { equipamentos: ['EQ01', 'EQ02', 'EQ03', 'EQ 04/B'].map(c => ({ codi
   for (const [arq, base, schema, extra] of [['Iniciativas.html', 'iniciativas-base.json', 'vac-iniciativas', { acoes: [], eventos: [], kas: [] }],
     ['Equipamentos.html', 'equipamentos-base.json', 'vac-equipamentos', { os: [], tags: [], padroes: [], anomalias: [], eventos: [] }]]) {
     const ctx = await b.newContext(); const p = await nova(ctx, arq); await ev(p, PASTA.limpa);
-    await ev(p, PASTA.grava, [base, Object.assign({ schema, schemaVersion: 1, rev: 3, revId: 'r3', auditoria: [] }, extra)]); await ev(p, PASTA.conecta); await p.waitForTimeout(600);
+    await ev(p, PASTA.grava, [base, Object.assign({ schema, schemaVersion: 2, baseId: 'base-teste', rev: 3, revId: 'r3', auditoria: [] }, extra)]); await ev(p, PASTA.conecta); await p.waitForTimeout(600);
     const j0 = await ev(p, PASTA.le, base);
     // a página ficou aberta: outra estação gravou ontem e o resumo é de outro dia
     await ev(p, PASTA.grava, [base, Object.assign({}, j0, { rev: j0.rev + 1, revId: 'ontem', exports: Object.assign({}, j0.exports, { geradoEm: '2020-01-01T10:00:00.000Z' }) })]);

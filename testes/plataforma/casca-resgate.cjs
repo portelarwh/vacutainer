@@ -21,7 +21,7 @@ const ESC = 'setSession(await dbGet("scope") || "pasta");', antigo = atual.repla
 (async () => {
   assert.ok(/"granted"\) \{setSession/.test(antigo) && /current\)/.test(antigo), 'a 1ª fase reproduz a casca antiga');
   const bases = (await generate()).bases; let html = novo, b;
-  bases.ordens = { schema: 'vac-ordens', schemaVersion: 1, rev: 3, revBy: 'Fictícia', revAt: '2026-01-02T00:00:00.000Z', revId: 'r-ficticio', appVersion: '', competencias: {}, auditoria: [{ em: '2026-01-02T00:00:00.000Z', por: 'Fictícia', acao: 'carga', comp: '2025-12', det: 'carga fictícia' }], exports: {} };
+  bases.ordens = { schema: 'vac-ordens', schemaVersion: 2, baseId: 'base-teste', rev: 3, revBy: 'Fictícia', revAt: '2026-01-02T00:00:00.000Z', revId: 'r-ficticio', appVersion: '', competencias: {}, auditoria: [{ em: '2026-01-02T00:00:00.000Z', por: 'Fictícia', acao: 'carga', comp: '2025-12', det: 'carga fictícia' }], exports: {} };
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const u = 'http://127.0.0.1:' + srv.address().port + '/';
   const quadro = async (p, m, con = true) => { const l = p.locator('iframe[title="Módulo ' + TIT[m] + '"]'); await l.waitFor({ state: 'attached', timeout: 60000 }); await p.waitForFunction(([t, con]) => { const f = document.querySelector('iframe[title="Módulo ' + t + '"]'); return f && f.contentWindow.vacPagina?.pronto() && (!con || f.contentWindow.vacPagina.conectado()); }, [TIT[m], con], { timeout: 60000 }); return (await l.elementHandle()).contentFrame(); };
   const escopo = (p, m) => p.evaluate(t => document.querySelector('iframe[title="Módulo ' + t + '"]').srcdoc.match(/"scope":"([^"]*)"/)[1], TIT[m]);

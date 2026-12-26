@@ -89,7 +89,7 @@ const { chromium } = require('playwright');
   await g.evaluate(() => {
     const tubos = { '100': { tuboG: 4.779, gelG: 0.936 }, '75': { tuboG: 3.56, gelG: 0.834 } };
     const locais = S.config.equips.map((e, i) => ({ id: 'L-' + i, equipamento: 'EQ9' + i, local: e.name, categoria: 'T', comp: 'tubogel', ativo: true }));
-    localStorage.setItem('vac.cadastros', JSON.stringify({ schemaVersion: 2, gel: { locais, formatos: [{ de: '2025-01-01', tubos }] } }));
+    localStorage.setItem('vac.cadastros', JSON.stringify({ schemaVersion: 3, gel: { locais, formatos: [{ de: '2025-01-01', tubos }] } }));
   });
   const g0 = await marca();
   await g.evaluate(() => {
