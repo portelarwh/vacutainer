@@ -25,11 +25,15 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão geral diziam "Alta" num dia em que o Lançamento mostrava a Qualidade do apontamento como "crítico". Agora usam o mesmo veredito do Lançamento (`Engine.pointingQuality`), sem limite novo.
 
 - **Regra.** Perda explicada = minutos de parada apontados ÷ perda total. Crítico por cobertura dá **Baixa**; só abaixo do mínimo dá **Média**. É crítico quando a cobertura fica mais de 30 p.p. abaixo do mínimo, ou abaixo do mínimo junto com divergência acima do limite. Divergência sozinha não rebaixa. As regras anteriores (hora em branco, scrap, servidor, turno aberto) continuam, e vale o pior nível.
-- **Recorte.** Vale o período e os filtros de turno e catálogo, como no cartão Cobertura do apontamento: um dia bem explicado pode compensar outro. As pendências antigas continuam contadas no dia inteiro. O dia de hoje em andamento também entra.
+- **Recorte.** Vale o período e os filtros de turno e catálogo, como no cartão Cobertura do apontamento: um dia bem explicado pode compensar outro. As pendências antigas continuam contadas no dia inteiro.
+- **Parada que o filtro não alcança.** Parada sem turno (filtro de turno ou catálogo) e parada sem horário de turno importado (filtro de catálogo) ficam fora do recorte, mas a perda não. Nesse caso a perda explicada não é avaliada, e o cartão diz quantos minutos ficaram fora. As outras regras continuam. O cartão Cobertura do apontamento não mudou e ainda mostra o número baixo.
+- **Modo Dia.** Com a produção do dia lançada, as horas em branco não são pendência, porque esse modo não as usa: antes dava Baixa com "16 hora(s) sem produção". É correção de mensagem, não critério novo. Sem a produção do dia, nada muda; num período misto, contam só as horas dos dias Hora a hora.
 - **Sem dados.** Recorte sem resultado (nenhum dia lançado, por exemplo) e sem pendência mostra "Sem dados", sem cor.
 - **Texto.** Diz o motivo: "79,00% da perda explicada (mínimo 80,00%)", com "nível crítico" quando for o caso. Se o arredondamento igualar os dois números, aparecem mais casas ou "menos de".
 - **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
+- **Limite.** O clique abre Pendências, que lista cobertura baixa só dos últimos 7 dias; num período mais antigo, o motivo aparece no cartão e não na lista.
+- **Limite.** No dia de hoje em andamento, as horas que ainda não passaram contam como perda, e o nível cai até a N-HOJE entrar.
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
