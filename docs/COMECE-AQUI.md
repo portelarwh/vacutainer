@@ -39,7 +39,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md), [guia por aparelho](../CELULAR/GUIA-APARELHOS.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
 | Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
-| Entrega com agentes (papéis, provas, parecer e integração) | [FLUXO-AGENTES](FLUXO-AGENTES.md) |
+| Entrega com agentes (papéis, provas, parecer e integração) | [FLUXO-AGENTES](FLUXO-AGENTES.md), com um cartão por pedido: `/testar`, `/revisar`, `/auditar`, `/criar` e `/melhorar` |
 | Agentes simulados (pessoas fictícias) | [ROTEIRO-AGENTES](auditoria/ROTEIRO-AGENTES.md), [ROTEIRO-SIMULACAO-CAMPO](auditoria/ROTEIRO-SIMULACAO-CAMPO.md) |
 | Licenças de terceiros | [LEIA-ME](licencas/LEIA-ME.md) |
 

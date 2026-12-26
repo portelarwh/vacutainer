@@ -6,6 +6,18 @@ Quem faz o quê, com qual modelo, em que ordem e com qual prova, do pedido ao me
 
 **O gargalo medido é o CI, não a falta de agentes** (seção F). Agente a mais só entra quando adianta a próxima decisão; a velocidade vem de enviar certo na primeira vez e de preparar a entrega seguinte enquanto o CI roda.
 
+## Escolha o modo
+
+Cada pedido tem um cartão curto (skill), que aponta para este arquivo. Quem testa, revisa ou audita não corrige: o achado vira entrada do `/melhorar`.
+
+| Pedido | Comando | Altera código | Termina em |
+|---|---|---|---|
+| Testar a plataforma pronta | [`/testar`](../.claude/skills/testar/SKILL.md) | Não | Lista de defeitos com prova |
+| Revisar uma mudança ou versão | [`/revisar`](../.claude/skills/revisar/SKILL.md) | Não | Parecer |
+| Auditoria completa | [`/auditar`](../.claude/skills/auditar/SKILL.md) | Não | Relatório e perguntas |
+| Página, módulo ou função nova | [`/criar`](../.claude/skills/criar/SKILL.md) | Sim | PR com antes e depois |
+| Corrigir ou melhorar o que existe | [`/melhorar`](../.claude/skills/melhorar/SKILL.md) | Sim | PR e merge |
+
 ## Pedido pronto
 
 > Quero que [pessoa] consiga [resultado]. Preserve [restrição]. Siga o fluxo de agentes. Entregue até [análise, mudança local, PR, merge ou publicação]. Decisões já aprovadas: [itens].
