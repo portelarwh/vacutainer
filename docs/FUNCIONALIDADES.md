@@ -4,6 +4,14 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## ABERTURA-TEMA · Preferência de tela que o navegador recusa guardar · plataforma 4.0.2, Waste 3.1.27, Administração 3.1.8, Gel 3.1.3 (26/12/2026; em revisão)
+
+- **Regra:** tema, aba, centavos, cor, moeda e última pessoa digitada são preferência. Se o navegador recusa guardar (memória cheia ou bloqueada), a escolha vale só naquela tela e nada mais para. No Waste, a mensagem diz que não guardou. Fila, rascunho e base continuam avisando como antes.
+- **Administração:** a cópia da lista de páginas e do logo neste navegador segue a mesma regra; o que vale é o que está na base.
+- **Leitura negada (dados do site bloqueados):** a casca abre com o motivo e como liberar. Os módulos não abrem e a pasta não conecta, porque sem ler não dá para separar uma pasta da outra nem saber quem entrou.
+- **Teste:** `armazenamento-recusado` (escrita negada, cota cheia e leitura negada, com controle lado a lado).
+- **Limites:** entrar com ID e senha com a memória cheia continua sem guardar a sessão; o Linha no celular não mudou.
+
 ## Fechamento das correções · plataforma 4.0.0, Linha 3.0.0 (25/12/2026)
 
 - Gravação entre computadores: Waste não perde alteração gravada junto, cadastro que volta grava o que esperava e some o falso "não consegui gravar".
