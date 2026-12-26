@@ -113,6 +113,43 @@ async function salvaDiaGel(p, caso) {
     await p.locator('[data-act="connect"]').first().click(); await p.locator('.toast').filter({ hasText: 'bloqueou os dados deste site' }).waitFor({ timeout: 3000 });
     semErro(er, 'leitura negada · páginas'); console.log('ok leitura negada: as ' + ORDEM.length + ' páginas abrem com o motivo e sem abrir módulo');
   }
+  /* 1b) como a pessoa vê: a tela de entrada fica por cima da casca e não aparece no teste automático (navigator.webdriver); o motivo tem de estar nela, e a consulta segue */
+  async function entrada(caso, init, enche) {
+    const { c, p, er } = await abre();
+    try {
+      await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
+      if (enche) { await p.goto(U + 'semente'); await p.evaluate(ENCHE); }
+      if (init) await c.addInitScript(init);
+      await p.goto(U); const cartao = p.locator('.porta-card'); await cartao.locator('h1').waitFor({ timeout: 15000 });
+      const negada = init === LEITURA;
+      assert.equal(await cartao.getByText('bloqueou os dados deste site').count(), negada ? 1 : 0, caso + ': o motivo na tela de entrada');
+      assert.equal(await cartao.getByRole('button', { name: 'Conectar pasta da linha' }).count(), negada ? 0 : 1, caso + ': só oferece conectar quando dá para conectar');
+      if (negada) { await cartao.getByRole('button', { name: 'Recarregar a página' }).click(); await cartao.getByText('bloqueou os dados deste site').waitFor({ timeout: 15000 }); }
+      await p.locator('.porta-consulta').click(); await p.locator('.porta').waitFor({ state: 'detached', timeout: 5000 });
+      assert.equal(await p.locator('main [role="alert"]').filter({ hasText: 'bloqueou os dados deste site' }).count(), negada ? 1 : 0, caso + ': o motivo continua na consulta');
+      semErro(er, caso + ' · tela de entrada'); console.log('ok ' + caso + ': a tela de entrada diz o que a pessoa pode fazer');
+    } finally { await c.close(); }
+  }
+  /* 1c) entrar com ID e senha certos quando o navegador não guarda a sessão: a janela fica, diz o motivo e nada fica pela metade (antes fechava, sem entrar e sem aviso). No controle, entra */
+  async function login(caso, init, enche) {
+    const { c, p, er } = await abre(), sal = 'ab', iter = 1000, hash = require('crypto').pbkdf2Sync('482913', sal, iter, 32, 'sha256').toString('hex');
+    try {
+      await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }); window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); });
+      const cad = JSON.parse(JSON.stringify(bases.cad)); cad.usuarios.find(u => u.codigo === '9099').senha = { alg: 'PBKDF2-SHA256', iter, sal, hash, em: '2026-11-01T08:00:00' };
+      await p.goto(U + 'semente');
+      await p.evaluate(async ({ B, files }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true });
+        for (const [id, n] of Object.entries(files)) { if (!B[id]) continue; const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(JSON.stringify(B[id])); await w.close(); } }, { B: { ...bases, cad }, files });
+      await p.goto(U); await p.locator('.porta-card').getByRole('button', { name: 'Conectar pasta da linha' }).click();
+      const f = p.frameLocator('iframe[title="Módulo Administração"]'); await f.locator('#vlId').waitFor({ timeout: 30000 });
+      if (init) await p.evaluate(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map(x => x.contentWindow)]) w.Storage.prototype.setItem = function (k) { throw new w.DOMException('escrita negada: ' + k, 'QuotaExceededError'); }; });
+      if (enche) await p.evaluate(ENCHE);
+      await f.locator('#vlId').fill('9099'); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type('482913', { delay: 30 });
+      const guardado = () => p.evaluate(() => Object.keys(localStorage).filter(k => /vac\.(sessao|userId|user|perfil)$/.test(k)).length);
+      if (!init && !enche) { await p.locator('.porta').waitFor({ state: 'detached', timeout: 10000 }); assert.equal(await guardado(), 4, 'controle: entrou'); }
+      else { await f.locator('#vlMsg').filter({ hasText: 'sem espaço para guardar a sua entrada' }).waitFor({ timeout: 6000 }).catch(() => assert.fail(caso + ': ID e senha certos não entram e nada avisa')); assert.equal(await guardado(), 0, caso + ': nada da entrada fica pela metade'); assert.equal(await p.locator('.porta-consulta').isVisible(), true, caso + ': a consulta continua à mão'); }
+      semErro(er, caso + ' · login'); console.log('ok ' + caso + ': entrar com ID e senha ' + (init || enche ? 'diz por que não entrou' : 'entra'));
+    } finally { await c.close(); }
+  }
   /* 2) em uso, com a pasta conectada e a pessoa na sessão; o controle e os dois casos abrem as mesmas páginas ao mesmo tempo */
   async function preparar([caso, init, enche]) {
     const { c, p, er } = await abre();
@@ -133,6 +170,8 @@ async function salvaDiaGel(p, caso) {
   const roda = async fn => { try { await fn(); } catch (e) { falhas.push(e.message); console.error('FALHA ' + e.message); } };
   try {
     for (const [caso, init, enche] of meus) await roda(() => primeiroUso(caso, init, enche));
+    for (const [caso, init, enche] of meus) await roda(() => entrada(caso, init, enche));
+    for (const [caso, init, enche] of [['controle', null, false], ...meus.filter(x => x[1] !== LEITURA)]) await roda(() => login(caso, init, enche));
     const uso = meus.filter(x => x[1] !== LEITURA), Es = [];
     if (uso.length) for (const x of [['controle', null, false], ...uso]) await roda(async () => { Es.push(await preparar(x)); });
     if (Es.length > 1) {

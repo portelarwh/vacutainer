@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-26
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.3 e Linha 3.0.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. Do lado dele, primeiro: trocar o token do Drive (BK-QR) e o teste rápido no computador da empresa (T2-REDE).
+**Situação:** plataforma 4.0.3 e Linha 3.0.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -28,6 +28,7 @@ Na ordem. Vale a pena: **sim** em todos.
 | ID | Estado | O que é, ganho e o que falta | Tam. |
 |---|---|---|---|
 | TROCA-BASE-ID | A fazer, muda a base | **O que é:** identidade fixa em cada base. Hoje uma alteração pendente pode entrar na pasta errada, se as bases forem cópias. Junto: aviso na casca de alteração parada na fila de quem saiu. **Ganho:** depois do primeiro dado real exigiria migração. Aprovado em 26/12/2026. | M |
+| MEMORIA-CHEIA | A fazer, defeito leve | **O que é:** o que sobrou da ABERTURA-TEMA (4.0.2), com a memória do navegador cheia. No Waste e na Administração, o backup diário é feito, mas fica registrado como falha. No Paradas, o botão "Linha de 80 %" do Pareto não muda. A contagem de senhas erradas não é guardada, então o bloqueio de 5 minutos não acontece. **Ganho:** a tela diz a verdade. | P |
 | N-OEE | A fazer, muda número | **O que é:** um OEE só. Dia criado e sem lançamento conta zero na Produção e não conta na Visão da linha, na Reunião e no celular: dois dias a 80% e um vazio dão 53% e 80%. O Excel grava o dia vazio como zero. Inclui o selo "parcial" quando só parte dos turnos tem scrap. **Ganho:** duas telas, um número. Critério aprovado em 26/12/2026. | M |
 | N-CONF | A fazer, muda critério | **O que é:** a confiabilidade do OEE diz "Alta" num dia em que o Lançamento diz "Crítico" (10% da perda explicada, mínimo 80%). Passar a considerar a perda explicada. **Ganho:** ninguém confia num número que a própria página reprova. Critério aprovado em 26/12/2026. | P |
 | N-COR | A fazer | **O que é:** a mesma cor para o mesmo OEE. 72% com meta 77,5% sai vermelho na Situação e laranja na Produção; usar a faixa da Administração em todas. Na Situação e nos relatórios, gel "baixado × teórico" sem nenhuma baixa deixa de sair verde. O SQDCP continua só verde e vermelho. **Ganho:** a reunião discute a causa, não a cor. | P |

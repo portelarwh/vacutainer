@@ -3450,10 +3450,13 @@ const vacLogin = (() => {
     try { if (typeof renderSysNav === 'function') renderSysNav(); if (typeof vacUserRender === 'function') vacUserRender(); } catch (x) { }
     try { if (ehPortal()) { if (typeof renderTop === 'function') renderTop(); if (typeof App !== 'undefined' &amp;&amp; App.render) App.renderGuardando ? App.renderGuardando() : App.render(); } } catch (x) { }
   }
+  const SEM_ESPACO = 'O navegador está sem espaço para guardar a sua entrada. Avise o administrador e não limpe os dados do site: as alterações pendentes deste computador ficam neles.';
   function abrirSessao(u) {
-    const ult = lg('vac.login.ultimo.' + u.codigo);
+    const ult = lg('vac.login.ultimo.' + u.codigo), chaves = ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil'], anterior = chaves.map(k => lg(k));
     ls('vac.user', u.nome); ls('vac.userId', String(u.codigo)); ls('vac.perfil', u.perfil || '');
     ls('vac.sessao', JSON.stringify({ id: String(u.codigo), nome: u.nome, em: iso(), ate: fimSessao(), pagina: typeof PAGE !== 'undefined' ? PAGE.id : '' }));
+    /* ABERTURA-TEMA r2: o navegador recusou guardar (memória cheia): volta ao que estava e diz o motivo, em vez de fechar a janela sem ter entrado */
+    if (String((sessao() || {}).id || '') !== String(u.codigo)) { chaves.forEach((k, i) => ls(k, anterior[i])); throw new Error(SEM_ESPACO); }
     ls('vac.login.ultimo.' + u.codigo, iso()); const E = lj('vac.login.erros', {}); delete E[u.codigo]; ls('vac.login.erros', JSON.stringify(E));
     avisar(u.nome); return ult;
   }
@@ -3612,7 +3615,8 @@ const vacLogin = (() => {
       const certo = await confere(u, p); indo = false; ok.disabled = false;
       if (!certo) { const x = errou(u.codigo); limpaPin('vlP1'); if (!trava()) msg('Senha errada. ' + (MAX_ERR - x.n) + ' tentativa(s) antes de bloquear por 5 minutos neste computador.', 'e'); return; }
       if (u.senha.provisoria) return criarSenha(u, true);
-      const ult = abrirSessao(u); entrou(u, '', ult);
+      let ult; try { ult = abrirSessao(u); } catch (x) { limpaPin('vlP1'); return msg(x.message, 'e'); }
+      entrou(u, '', ult);
     };
     ligaPin('vlP1', ir)[0].focus(); ok.onclick = ir; trava();
     el.querySelector('#vlVolta').onclick = () => passoId();
@@ -7558,6 +7562,7 @@ const NOVIDADES=[
  {v:'4.0.2',d:'2026-12-26',itens:[
   ['correção','A plataforma abre e troca de tema mesmo com a memória do navegador cheia; a escolha vale só nesta tela até o navegador voltar a guardar.'],
   ['correção','Waste, Administração e Gel: com a memória cheia, a aba termina de desenhar, os módulos são salvos com confirmação e o dia do Gel é salvo.'],
+  ['correção','Entrar com ID e senha com a memória do navegador cheia: a janela diz por que não entrou, em vez de fechar sem aviso.'],
   ['melhoria','Navegador que bloqueia os dados do site: a plataforma abre e explica como liberar, em vez da tela em branco.']]},
  {v:'4.0.1',d:'2026-12-26',itens:[
   ['correção','Waste: com dois computadores gravando sem parar, a edição de um comentário ou ação não é mais recusada com o aviso errado de que o item saiu da base.']]},
@@ -77877,70 +77882,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.4",
-      "sha256": "97e53d163cce8dd3fb312ce615a1076ef38ced35f873641f3b79ee67a7606174",
-      "bytes": 3071972
+      "sha256": "68944c3b3a6eb36a625d2cd16e64852f250598015411391a9110441c384f4f62",
+      "bytes": 3072635
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.27",
-      "sha256": "386ab100a23bc5d19f634eef3bb3754a3845b089157834be004a9091d856031e",
-      "bytes": 1368416
+      "sha256": "be60aedfc1cc84177a9c76f84d8362daa33b34303634e59301b44d76a838c4a8",
+      "bytes": 1369079
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.3",
-      "sha256": "fac2e6a90616682e82a9ee76140740629762e3fb16cdc45fd5dd6d63c95c32f9",
-      "bytes": 1959932
+      "sha256": "5e0d7cf6ddb708beb816ade8ccb9ecea3d71ae2b5ac00b4f4cc37a0591561cfd",
+      "bytes": 1960595
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.3",
-      "sha256": "472621ec04d02f961a49c697f3f0f894a2c926cf6c56c3e99c37ce1b46278341",
-      "bytes": 1166003
+      "sha256": "5d8aee8861847fbbaf665e724fe3144a82453fab4d042674ed445e462310fecf",
+      "bytes": 1166666
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.4",
-      "sha256": "c6613b9ee5a891d4af36766ab96e4d272d0c1ddc2063a11d1ba4a7b1ff155cd8",
-      "bytes": 1084344
+      "sha256": "c8ca71dc29c2484eeb6da9ad884a4e37e3f0758385e2a85c11e6b80611631aff",
+      "bytes": 1085007
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.14",
-      "sha256": "e56de3882c43efb966e5b2fce181a47c16c454acd30765f851d91624dc80aefd",
-      "bytes": 1028445
+      "sha256": "8ad56a9cc5dd7fecdcabab9deb08690b6b7ca7f5e27a3aa6df692cdd93aecd87",
+      "bytes": 1029108
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.6",
-      "sha256": "081b4cb476e386403d99b4479c077892fd8fe2c02e5e8bdaf6329978414367d8",
-      "bytes": 1906732
+      "sha256": "742db037938c69d4800c66e51c3c8985f1bc339a5938a747cbe3ff98d454268e",
+      "bytes": 1907395
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "ffd4f2e7cc82cb45ce025d04f5f3f4909c37a55e48f9afa2424a3d621a941714",
-      "bytes": 862747
+      "sha256": "889bed983a6133e9aa6fc92fae821647ad1c68c253e5765f8a80671400fd7cf2",
+      "bytes": 863410
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.8",
-      "sha256": "22a9b27c8d67b7a66340dba5d3a387bdf12d41f3d5e52db7376ed8cd4caa5ce0",
-      "bytes": 2008163
+      "sha256": "907f52932aa81d302f42e55cabb98502220e9ceb2b16a71ef5c406ef5394da23",
+      "bytes": 2008965
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "09215d474edb1e186eec61ea0b8cb617b865ed4cba050f3f79b6adb18af443a5",
+  "enginesSha256": "eec8bc06c44ccc340c128076fabd5996ffdb51cdd078490a8c9289bd8d40df50",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -79540,7 +79545,11 @@ function App() {
           /* @__PURE__ */ jsx(PortaLogo, {}),   /* 1.8.43 · logo da pasta Marca (BD_2-Color_RGB.svg), sem depender da pasta conectada; sem o arquivo, o V */
           /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("b", { children: "VACUTAINER" }), /* @__PURE__ */ jsx("small", { children: "Plataforma da linha" })] })
         ] }),
-        guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy: busy || lendo, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
+        LEITURA_NEGADA ? /* @__PURE__ */ jsxs(Fragment, { children: [   /* ABERTURA-TEMA r2 (juiz): a entrada cobre o aviso da casca; o motivo aparece nela, no lugar de um "Conectar" que não faria nada */
+          /* @__PURE__ */ jsx("h1", { children: "Dados do site bloqueados" }),
+          /* @__PURE__ */ jsx("p", { className: "porta-txt", role: "alert", children: SEM_LEITURA }),
+          /* @__PURE__ */ jsx(Button, { primary: true, icon: "refresh", onClick: () => location.reload(), children: "Recarregar a p\xE1gina" })
+        ] }) : guia ? /* @__PURE__ */ jsx(PortaGuia, { folder, cad, lido: lidoDe === folder, perm: permPasta, busy: busy || lendo, erro: folderError, onPasta: () => connect(), onPermissao: pedirPermissao, onCriar: () => { setGuia(false); criarCadastroInicial(); }, onFechar: () => setGuia(false) }) : portaPasso === "abrindo" ? (demora ? /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsx("h1", { children: "Ainda abrindo\u2026" }),
           /* @__PURE__ */ jsx("p", { className: "porta-txt", role: "status", children: (!restaurado ? "Recuperando a pasta guardada neste navegador." : "Lendo a pasta " + (folder?.name || "") + (abrindoArqs.size ? ": aguardando " + [...abrindoArqs].join(", ") : "") + ".") + " Se a pasta \xE9 de rede ou do OneDrive, confira se ela est\xE1 dispon\xEDvel. Em at\xE9 20 s a plataforma mostra o arquivo que n\xE3o respondeu." }),
           /* @__PURE__ */ jsx(Button, { primary: true, icon: "folder", onClick: () => connect(), children: "Escolher outra pasta" })
