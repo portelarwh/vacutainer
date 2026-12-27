@@ -44,7 +44,7 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     const oee = await card('oee'); assert.match(oee.t, /71%/); assert.match(oee.t, /meta 75%/); assert.match(oee.c, /ruim/);
     const prod = await card('prod'); assert.match(prod.t, /1\.120\.000/); assert.match(prod.t, /1\.200\.000/); assert.match(prod.c, /ruim/);
     const sc = await card('scrap'); assert.match(sc.t, /2,1%/);   // 24.000 ÷ (1.120.000 + 24.000)
-    assert.match((await card('waste')).t, /R\$\s?4\.300/); assert.match((await card('par')).t, /185 min.*Setup/);
+    const wa = await card('waste'); assert.match(wa.t, /R\$\s?4\.300,50 MUV total do mês · meta R\$\s?5\.000,00/, 'o valor é o total do mês em R$, não por milhão · ' + wa.t); assert.match(wa.c, /bom/); assert.match((await card('par')).t, /185 min.*Setup/);
     assert.match((await card('os')).t, /6.*2 urgentes/); assert.match((await card('acoes')).t, /14.*3 atrasadas/); assert.match((await card('plano')).t, /9\.000\.000.*18\.750\.000.*ritmo 96%/);
     await m.screenshot({ path: path.join(SAIDA, 'gestao-inicio.png'), fullPage: true });
     console.log('ok tela inicial: OEE 71% (meta 75%, vermelho), produção, scrap 2,1%, Waste, paradas, OS, ações e plano (realizado × plano, ritmo)');

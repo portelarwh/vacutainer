@@ -10,7 +10,8 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Faltou memória ao receber:** turnos, atendimentos e rotinas são gravados cada um por si, inteiros ou nada. A tela "Recebido em parte" (ou "Nada foi salvo") lista o que ficou e o que não ficou. Receber de novo não duplica.
 - **Recado do turno anterior:** a abertura da Operação mostra as observações do turno anterior e quem escreveu (nome atual pelo ID), abaixo do cartão do turno. Anterior é o último turno do cadastro que começou antes do atual, mais o que foi lançado depois dele (turno extra). Recado mais antigo não aparece; sem recado, não há cartão. Turno ainda aberto diz isso. Quem abre a Operação só para concluir não vê.
 - **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, já baixados pelos Indicadores. Celular que só usa a Operação e nunca abriu os Indicadores não baixa a equipe: nele, o recado de outro celular só chega pela Transmissão.
-- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa); `mt-recado` (R1 a R12).
+- **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
+- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa); `mt-recado` (R1 a R12); `gestao-tela` (rótulo do Waste).
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
