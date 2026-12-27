@@ -7,7 +7,8 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 ## RECADO · Transmissão, recado do turno anterior e rótulo do Waste no celular · Linha no celular (27/12/2026; em revisão)
 
 - **Arquivo do colega (CEL-04):** um turno ou atendimento vazio, sem ID ou fora do formato recusa o arquivo inteiro. O turno também precisa estar fechado, com a data do fechamento; o atendimento precisa ter data (início ou criação). A mensagem diz quantos e por quê, e "Nada foi recebido". Atendimento em andamento é válido: a Transmissão o envia assim. Arquivo sem nenhum item também é recusado; o QR privado pode levar só a configuração do Drive.
-- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom).
+- **Faltou memória ao receber:** turnos, atendimentos e rotinas são gravados cada um por si, inteiros ou nada. A tela "Recebido em parte" (ou "Nada foi salvo") lista o que ficou e o que não ficou. Receber de novo não duplica.
+- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa).
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 

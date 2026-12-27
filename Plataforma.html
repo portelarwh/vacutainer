@@ -72783,7 +72783,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 #avFaixa+.lembra{display:none}#vl:has(>.mods2):has(>#avFaixa){gap:4px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}#vl:has(>.mods2):has(>#avFaixa) .mods2{gap:5px}#vl:has(>.mods2):has(>#avFaixa) .mods2 .mod{min-height:clamp(50px,calc(20dvh - 80px),86px);padding-top:2px;padding-bottom:2px}#vl:has(>.mods2):has(>#avFaixa) .mod.c{min-height:50px;padding-top:2px;padding-bottom:2px}
 /* tela baixa com letra larga: enquanto a faixa está no menu, o título Dia e dados dá o lugar a ela, e os botões dela cedem largura ao texto */
 @media (max-height:720px){#vl:has(>.mods2):has(>#avFaixa)>.sep{display:none}#vl>#avFaixa{padding-left:10px!important;gap:6px!important}#vl>#avFaixa button{padding:0 8px!important}}
-.aviso{padding:12px 14px;border-radius:12px;border:1px solid var(--man);color:var(--ink);background:color-mix(in srgb,var(--man) 14%,transparent);font-size:14px}
+.txl{margin:2px 0 6px;padding-left:18px;overflow-wrap:anywhere}.aviso{padding:12px 14px;border-radius:12px;border:1px solid var(--man);color:var(--ink);background:color-mix(in srgb,var(--man) 14%,transparent);font-size:14px}
 .cab{display:flex;align-items:center;gap:14px;background:linear-gradient(120deg,#060A3D,#0B2A8A 70%,#044ED7);color:#fff;border-bottom:3px solid var(--man);margin:calc(-24px - env(safe-area-inset-top)) calc(-1 * max(16px,env(safe-area-inset-right))) 0 calc(-1 * max(16px,env(safe-area-inset-left)));padding:calc(20px + env(safe-area-inset-top)) 16px 16px}.cab .sub{color:#E0E5FF}
 .mod{box-shadow:0 4px 16px #183f6810}.mod.ges i{background:var(--ok)}.mod.man i{color:var(--ink)}.mod .px{color:var(--ink);font-weight:700}.mod span.px{display:flex;align-items:baseline;gap:6px}.mod span.px:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:currentColor;transform:translateY(-1px)}.mod span.px.w{color:#8A5300}.mod span.px.c{color:#B3261E}.mod span.px.k{color:var(--ok)}:root[data-tema="escuro"] .mod span.px.w{color:#E8B04B}:root[data-tema="escuro"] .mod span.px.c{color:#FF8A80}:root[data-tema="escuro"] .mod span.px.k{color:#5CC98F}.cab h1,.cab .sub{overflow-wrap:anywhere}
 .logo{width:60px;height:60px;border-radius:15px;flex:none;box-shadow:0 2px 10px #0006}
@@ -73517,6 +73517,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const txVazio=x=>!x||typeof x!=='object'||Array.isArray(x)||!Object.keys(x).length,txSemId=x=>typeof x.id!=='string'||!x.id.trim(),
   txMotT=t=>txVazio(t)?'vazio':txSemId(t)?'sem ID':!t.fechado||typeof t.fechadoEm!=='string'||!Number.isFinite(Date.parse(t.fechadoEm))?'sem fechamento':turnoOk(t)?'':'dados incompletos',
   txMotA=a=>txVazio(a)?'vazio':txSemId(a)?'sem ID':!atOk(a)?'dados incompletos':diaAt(a)?'':'sem data';
+ const txQuem=(id,n,sem)=>String(id??'').trim()?PERF.nomeDe(String(id).trim(),n):String(n||'').trim()||sem,
+  txNomeT=t=>[((lerLS('mt.cfg',null)?.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno,br(t.data),txQuem(t.operadorId,t.operador,'sem operador')].join(' · '),
+  txNomeA=a=>[((lerLS('mm.cfg',null)?.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||a.eqTxt||'sem equipamento',br(diaAt(a)),txQuem(a.tecId,a.tec,'sem técnico')].join(' · '),
+  txNomeR=x=>[br(x.data),txQuem(x.tecId,x.tec,'sem técnico')].join(' · ');
  const TX={
   /* último dia = hoje e ontem (o 3º turno começa num dia e termina no outro); última semana = os 7 dias até hoje */
   periodo(p){const ate=hojeISO();return{de:addDias(ate,p==='semana'?-6:-1),ate}},
@@ -73535,29 +73539,31 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     if(!o.drivePrivado&amp;&amp;!o.mt.length&amp;&amp;!o.mm.length&amp;&amp;!(o.rt||[]).length)throw new Error('O arquivo do colega está vazio: nenhum turno, atendimento ou rotina. Nada foi recebido.')}   /* o QR privado pode levar só a configuração do Drive */
    const rec={de:(o.origem||{}).n||'',deId:(o.origem||{}).id||'',em:new Date().toISOString()};
    const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],r={dados:true,tn:0,ta:0,tj:0,an:0,aa:0,aj:0};
-   const R=lerLS('mm.rotinas',[]);r.rn=0;r.ra=0;r.rj=0;
+   const R=lerLS('mm.rotinas',[]),IT={t:[],a:[],r:[]};r.rn=0;r.ra=0;r.rj=0;   /* IT: o que entra de cada lista, para a tela dizer o que coube */
    for(const item of o.rt||[]){
     if(!Array.isArray(R)||!Array.isArray(item?.linhas)||!MM?.rotPronta(item,hojeISO()))throw Error('Rotina incompleta. Confira o técnico, a data e os minutos. Nada foi recebido.');
     const i=R.findIndex(x=>x.id===item.id);
-    if(i<0){R.push({...item,recebido:rec});r.rn++}
-    else if(Date.parse(item.atualizadoEm)>(Date.parse(R[i].atualizadoEm)||0)){R[i]={...item,recebido:R[i].recebido||rec};r.ra++}
+    if(i<0){R.push({...item,recebido:rec});r.rn++;IT.r.push(item)}
+    else if(Date.parse(item.atualizadoEm)>(Date.parse(R[i].atualizadoEm)||0)){R[i]={...item,recebido:R[i].recebido||rec};r.ra++;IT.r.push(item)}
     else r.rj++;
    }
    for(const t of o.mt){const i=T.findIndex(x=>x&amp;&amp;x.id===t.id);
-    if(i<0){T.push({...t,recebido:rec});r.tn++}
-    else if(T[i].fechado&amp;&amp;String(t.fechadoEm||'')>String(T[i].fechadoEm||'')){T[i]={...t,recebido:T[i].recebido||rec};r.ta++}
+    if(i<0){T.push({...t,recebido:rec});r.tn++;IT.t.push(t)}
+    else if(T[i].fechado&amp;&amp;String(t.fechadoEm||'')>String(T[i].fechadoEm||'')){T[i]={...t,recebido:T[i].recebido||rec};r.ta++;IT.t.push(t)}
     else r.tj++}
    const grau=a=>(a.sit==='concluida'?2:0)+(a.fim?1:0);
    for(const a of o.mm){const i=A.findIndex(x=>x&amp;&amp;x.id===a.id);
-    if(i<0){A.push({...a,recebido:rec});r.an++}
+    if(i<0){A.push({...a,recebido:rec});r.an++;IT.a.push(a)}
     else if(a.atualizadoEm?String(a.atualizadoEm)>String(A[i].atualizadoEm||''):!A[i].atualizadoEm&amp;&amp;grau(a)>grau(A[i])){
      const anterior=A[i],fotos=(anterior.fotos||[]).map(f=>(a.fotos||[]).find(x=>x.id===f.id)||f);
-     A[i]={...a,fotos,enviado:a.atualizadoEm?!!a.enviado:!!(anterior.enviado||a.enviado),recebido:anterior.recebido||rec};r.aa++
+     A[i]={...a,fotos,enviado:a.atualizadoEm?!!a.enviado:!!(anterior.enviado||a.enviado),recebido:anterior.recebido||rec};r.aa++;IT.a.push(a)
     }
     else r.aj++}
-   if(r.tn+r.ta){try{localStorage.setItem('mt.turnos',JSON.stringify(T))}catch(x){throw new Error('Não gravou neste celular (memória cheia?). Nada foi recebido.')}}
-   if(r.an+r.aa){try{localStorage.setItem('mm.atend',JSON.stringify(A))}catch(x){throw new Error((r.tn+r.ta?'Os turnos foram gravados, mas os atendimentos não':'Não gravou neste celular')+' (memória cheia?). Receba de novo depois de liberar espaço.')}}
-   if(r.rn+r.ra)try{localStorage.setItem('mm.rotinas',JSON.stringify(R))}catch(e){throw Error('As rotinas não foram salvas. Confira o espaço e receba o pacote novamente.')}
+   /* faltou memória: cada lista é gravada por si (inteira ou nada) e a tela diz qual coube; receber de novo não duplica, porque a junção é pelo ID */
+   const grava=(k,L,it)=>{if(!it.length)return true;try{localStorage.setItem(k,JSON.stringify(L));return true}catch(x){return false}};
+   r.partes=[['Turnos','o',r.tn,r.ta,r.tj,IT.t,grava('mt.turnos',T,IT.t),txNomeT],['Atendimentos','o',r.an,r.aa,r.aj,IT.a,grava('mm.atend',A,IT.a),txNomeA],['Rotinas','a',r.rn,r.ra,r.rj,IT.r,grava('mm.rotinas',R,IT.r),txNomeR]]
+    .map(([nome,g,n,a,j,it,salvo,f])=>({nome,g,n,a,j,salvo,itens:it,txt:f}));
+   r.parcial=r.partes.some(p=>!p.salvo);
    return r}
  };
  /* gerador de QR: o mesmo qrcode-generator (MIT) que já vai dentro dos módulos; lido do HTML da Operação (ou da Manutenção), uma cópia só */
@@ -73694,6 +73700,16 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
  function feitoDados(r,o){const el=document.getElementById('vl'),org=o.origem||{};
+  if(r.parcial){
+   const lin=p=>`<div><b>${p.nome}</b>: ${[p.n?p.n+' nov'+p.g+'(s)':'',p.a?p.a+' atualizad'+p.g+'(s)':'',p.j&amp;&amp;p.salvo?p.j+' já estava(m) aqui':''].filter(Boolean).join(', ')}${p.itens.length?`<ul class="txl">${p.itens.map(x=>`<li>${esc(p.txt(x))}</li>`).join('')}</ul>`:''}</div>`,
+    nao=r.partes.filter(p=>!p.salvo),sim=r.partes.filter(p=>p.salvo&amp;&amp;p.n+p.a+p.j);
+   el.innerHTML=`<header><h1>${sim.length?'Recebido em parte':'Nada foi salvo'}</h1><p class="sub">${org.n?'De '+esc(org.n)+' · ':''}${esc(br(o.de))} a ${esc(br(o.ate))}</p></header>
+   <div class="aviso" id="txnao" role="alert"><b>Não foi salvo (memória cheia?)</b>${nao.map(lin).join('')}</div>
+   ${sim.length?`<div class="aviso" style="border-color:var(--ac)" id="txsim"><b>Salvo neste celular</b>${sim.map(lin).join('')}</div>`:''}
+   <p class="sub">Libere espaço no celular e receba o mesmo arquivo ou QR de novo. O que já foi salvo não repete. ${esc(r.drive||'')}</p>
+   <button class="mod op" id="txDeNovo"><i>⇩</i><div><b>Receber de novo</b><span>O mesmo arquivo ou QR do colega</span></div></button>
+   <button class="bt" id="volta">Voltar</button>`;
+   document.getElementById('txDeNovo').onclick=()=>receber('tx');document.getElementById('volta').onclick=menu;scrollTo(0,0);return}
   el.innerHTML=`<header><h1>Dados recebidos</h1><p class="sub">${org.n?'De '+esc(org.n)+' · ':''}${esc(br(o.de))} a ${esc(br(o.ate))}</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="txok">Turnos: <b>${r.tn}</b> novo(s), ${r.ta} atualizado(s), ${r.tj} já estava(m) aqui.<br>Atendimentos: <b>${r.an}</b> novo(s), ${r.aa} atualizado(s), ${r.aj} já estava(m) aqui.<br>Rotinas: ${r.rn} nova(s), ${r.ra} atualizada(s), ${r.rj} já estava(m) aqui. ${esc(r.drive||"")}</div>
    <p class="sub">Veja em Operação › Histórico e na lista da Manutenção. Para a plataforma: "Enviar para a plataforma" no menu.</p>

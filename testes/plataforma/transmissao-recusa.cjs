@@ -1,6 +1,7 @@
 // Linha no celular · Transmissão entre colegas (CEL-04), 27/12/2026. Um turno ou atendimento fora do formato recusa o arquivo inteiro, com o motivo: antes o item
-// sem ID, sem fechamento ou vazio sumia calado e a tela dizia "Dados recebidos". Página publicada (scripts/celular-site.mjs), arquivo aberto pela tela, dados fictícios, sem internet. Casos: T1 pacote válido; T2 cada campo
-// obrigatório retirado, um por vez, sozinho e junto de item bom; T3 arquivo vazio.
+// sem ID, sem fechamento ou vazio sumia calado e a tela dizia "Dados recebidos". E faltou memória: a tela lista o que foi salvo e o que não foi, e receber de novo
+// não duplica. Página publicada (scripts/celular-site.mjs), arquivo aberto pela tela, dados fictícios, sem internet. Casos: T1 pacote válido; T2 cada campo
+// obrigatório retirado, um por vez, sozinho e junto de item bom; T3 arquivo vazio; T4 memória cheia em cada lista; T5 repetir depois de liberar espaço.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'linha-tx-rec-'));
@@ -55,7 +56,20 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       assert.equal(r.h, 'Receber dados', q + ': a tela disse "' + r.h + '"'); assert.match(r.st, rx, q); assert.match(r.st, /formato inválido.*Nada foi recebido/, q); assert.deepEqual(await ler(p), antes, q + ': nada gravado'); } });
     await caso('T2 dois turnos e um atendimento ruins: conta e motivos', async () => { const r = await abre(p, pac({ mt: [null, turno('x', { fechado: false }), turno('bom')], mm: [{}] })); assert.match(r.st, /2 turno\(s\): vazio, sem fechamento; 1 atendimento\(s\): vazio/); assert.deepEqual(await ler(p), antes); });
     await caso('T3 arquivo sem nenhum item é recusado', async () => { const r = await abre(p, pac({})); assert.equal(r.h, 'Receber dados'); assert.match(r.st, /vazio.*Nada foi recebido/); assert.deepEqual(await ler(p), antes); });
+
+    const cheio = pac({ mt: [turno('t1')], mm: [atend('a1'), atend('a2')], rt: [rotina('r1')] }), CH = ['mt.turnos', 'mm.atend', 'mm.rotinas'], TX = ['Turnos', 'Atendimentos', 'Rotinas'], IT = [/Turno 1 · 07\/12\/2026 · Ana Fictícia/, /Máquina fictícia · 07\/12\/2026 · Beto Fictício/, /06\/12\/2026 · Beto Fictício/], NV = [['meu', 't1'], ['meuA', 'a1', 'a2'], ['r1']], VE = [['meu'], ['meuA'], []];
+    for (const quais of [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]) await caso('T4 e T5 memória cheia em ' + quais.map(i => TX[i]).join(' e '), async () => {
+      const q = await celular(); await q.evaluate(k => { window.__cheio = k; }, quais.map(i => CH[i])); const r = await abre(q, cheio);
+      assert.equal(r.h, quais.length === 3 ? 'Nada foi salvo' : 'Recebido em parte', r.st);
+      const nao = await q.locator('#txnao').innerText(), sim = await q.locator('#txsim').count() ? await q.locator('#txsim').innerText() : '';
+      for (const i of [0, 1, 2]) { const [dentro, fora] = quais.includes(i) ? [nao, sim] : [sim, nao]; assert.match(dentro, new RegExp(TX[i] + ': ' + (i === 1 ? 2 : 1) + ' nov')); assert.match(dentro, IT[i]); assert.ok(!fora.includes(TX[i]), TX[i] + ' só de um lado'); }
+      assert.deepEqual(await ids(q), NV.map((v, i) => quais.includes(i) ? VE[i] : v), 'a tela diz o que está gravado');
+      const m = await q.evaluate(() => ({ l: document.documentElement.scrollWidth, b: [...document.querySelectorAll('#vl button')].map(b => Math.round(b.getBoundingClientRect().height)) })); assert.ok(m.l <= 360 && m.b.every(h => h >= 48), 'cabe em 360 px, botões de 48 px ou mais: ' + JSON.stringify(m));
+      if (process.env.PRINTS && quais.join() === '1') await q.screenshot({ path: path.join(process.env.PRINTS, 'memoria-cheia-360-escuro.png'), fullPage: true });
+      // sem liberar espaço, repetir diz a mesma coisa; com espaço, entra só o que faltava
+      await q.click('#txDeNovo'); const r2 = await abre(q, cheio); assert.equal(r2.h, quais.length === 3 ? 'Nada foi salvo' : 'Recebido em parte'); if (quais.length < 3) assert.match(await q.locator('#txsim').innerText(), /já estava/);
+      await q.evaluate(() => { window.__cheio = []; }); await q.click('#txDeNovo'); const r3 = await abre(q, cheio); assert.equal(r3.h, 'Dados recebidos'); assert.deepEqual(await ids(q), NV, 'repetir não duplica'); await q.context().close(); });
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet'); assert.deepEqual(falhas, [], falhas.length + ' caso(s) falharam');
-    console.log('ok transmissão: recusa inteira com o motivo');
+    console.log('ok transmissão: recusa inteira com o motivo e memória cheia');
   } finally { if (browser) await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch(e => { console.error(e.message || e); process.exit(1); });
