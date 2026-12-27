@@ -2,7 +2,7 @@
 // turno. Modo normal, pasta OPFS, clique real. Prova que o gravado (evento, auditoria e resultado do dia) é igual ao do botão do Abono, que
 // nada é gravado antes de salvar e os casos em que o botão não aparece. Valores esperados escritos à mão. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
-duas(async ({ A, erros, arquivo }) => {
+duas(async ({ A, B, erros, arquivo }) => {
   const f = A.f, BT = '[data-ajuste="encerrada"]';
   const grava = async () => { await f.evaluate(() => Store.flush().catch(() => { })); await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
   /* 2º Turno 14:30–23:00; o plano (ORD-DEMO) passa a terminar às 21:00; as duas últimas horas ficam em branco; sem caixas do servidor */
@@ -101,5 +101,101 @@ duas(async ({ A, erros, arquivo }) => {
   await f.evaluate(() => { vacPodeAqui = window.__pode; renderNow(); }); assert.equal(await quantos(), 1);
   await f.evaluate(() => { localStorage.removeItem('vac.sessao'); renderNow(); }); assert.equal(await quantos(), 0, 'sem sessão');
   console.log('ok fora: ' + Object.keys(fora).join(', ') + ', hoje antes do fim, sem permissão e sem sessão');
+  await f.evaluate(() => localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })));
+
+  // 5. hora cortada pelo fim do plano: PPH 72.000; com o plano até 21:05 cabem 72.000 × 5 ÷ 60 = 6.000 peças em 21:00–22:00
+  assert.equal(await f.evaluate(() => Engine.computeDay(db(), curDay()).flat.find(x => x.iv.start === 1260).pph), 72000, 'PPH da base fictícia');
+  for (const [good, n] of [[60000, 0], [6001, 0], [6000, 1], [5999, 1]]) { await montar({ ordem: { end: '2026-11-15T21:05' }, good: [[1260, good]] }); assert.equal(await quantos(), n, `plano até 21:05 e ${good} peças em 21:00–22:00`); }
+  console.log('ok hora cortada: 6.000 cabem até 21:05; 6.001 e 60.000 não');
+
+  // 6. ordens que não são deste turno
+  const antiga = (mes, o) => f.evaluate(([mes, o]) => { Store.mutate(d => { d.monthPlans = d.monthPlans.filter(p => p.id !== 'pv'); if (!mes) return; const p = d.monthPlans.find(x => x.month === '2026-11'), v = { ...p.orders[0], id: 'velha', order: '9', startReal: null, end: null, endReal: null, ...o };
+    if (mes === '2026-11') p.orders.push(v); else d.monthPlans.push({ ...JSON.parse(JSON.stringify(p)), id: 'pv', month: mes, orders: [v] }); }); Engine.bumpConfig(); renderNow(); }, [mes, o]);
+  await montar(); await antiga('2026-06', { start: '2026-06-10T06:00' }); assert.equal(await quantos(), 1, 'ordem de junho, sem fim, não tira o botão');
+  await antiga('2026-06', { start: null }); assert.equal(await quantos(), 1, 'ordem de outro mês sem datas não tira o botão');
+  await montar(); await antiga('2026-11', { start: '2026-11-03T06:00' }); assert.equal(await quantos(), 1, 'ordem do dia 3, sem fim, já sucedida');
+  await montar(); await antiga('2026-11', { start: '2026-11-15T10:00' }); assert.equal(await quantos(), 0, 'ordem deste dia sem fim: plano incompleto');
+  await montar(); await antiga(null); console.log('ok ordem de outro mês ou já sucedida não tira o botão');
+
+  // 7. outra estação muda o turno ou o plano com a janela aberta: nada é gravado, a janela diz o que mudou
+  const g = B.f, noArq = async () => (await arquivo('oee-vacutainer-base.json')).productionDays.find(x => x.date === '2026-11-15');
+  const mudancas = {
+    produção: ['produção lançada em 22:00.23:00', d => { d.productionDays.find(x => x.date === '2026-11-15').shifts[1].intervals.find(i => i.start === 1320).good = 50000; }],
+    plano: ['o plano agora vai até o fim do turno', d => { d.monthPlans.find(p => p.month === '2026-11').orders[0].end = '2026-11-15T23:00'; }],
+    'plano dentro do turno': ['o plano agora termina às 22:00', d => { d.monthPlans.find(p => p.month === '2026-11').orders[0].end = '2026-11-15T22:00'; }],
+    'turno fechado': ['o turno foi fechado', d => { d.productionDays.find(x => x.date === '2026-11-15').shifts[1].status = 'fechado'; }]
+  };
+  const toasts = () => f.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | ')), semToast = () => f.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
+  const outra = async fn => { await g.evaluate(async src => { await Store.checkExternal(); const fn = eval(src); Store.mutate(d => { fn(d); const y = d.productionDays.find(x => x.date === '2026-11-15'); y._rev = (y._rev || 0) + 1; y.revision = (y.revision || 0) + 1; }); await Store.flush(); }, '(' + fn + ')'); await g.waitForFunction(() => !Store.S.dirty && !Store.S.saving); };
+  for (const [nome, [txt, fn]] of Object.entries(mudancas)) {
+    await montar(); await grava(); await f.click(BT); await f.waitForSelector('#abOk'); await outra(fn); await semToast();
+    await f.click('#abOk'); await f.waitForFunction(() => { const e = document.querySelector('#abErr'); return !e || e.textContent; }, null, { timeout: 30000 });
+    const erro = await f.evaluate(() => (document.querySelector('#abErr') || {}).textContent || '');
+    assert.match(erro, new RegExp('não foi gravado.*' + txt), nome); assert.doesNotMatch(await toasts(), /Abono salvo/, nome); await grava();
+    assert.equal((await noArq()).events.filter(e => e.abono && !e.deleted).length, 0, nome + ': nada gravado');
+  }
+  // a outra estação grava entre a conferência e a escrita: a reaplicação confere de novo
+  await montar(); await grava(); await f.click(BT); await f.waitForSelector('#abOk'); await semToast();
+  await f.evaluate(() => { const o = Actions.saveAbono; window.__sa = o; window.__pausa = new Promise(r => { window.__solta = r; }); const fl = Store.flush; window.__fl = fl; Actions.saveAbono = (...a) => { const r = o(...a); window.__gravou = true; Store.flush = async () => { await window.__pausa; Store.flush = fl; return fl(); }; return r; }; });
+  await outra(mudancas.produção[1]);   /* a escrita de A relê a base de B */
+  await f.evaluate(() => { const c = Store.checkExternal; Store.checkExternal = async () => { Store.checkExternal = c; return null; }; });   /* A não viu a mudança na releitura */
+  await f.click('#abOk'); await f.waitForFunction(() => window.__gravou); await f.evaluate(() => { window.__solta(); Actions.saveAbono = window.__sa; }); await f.waitForFunction(() => !document.querySelector('#abOk'), null, { timeout: 30000 });
+  assert.doesNotMatch(await toasts(), /Abono salvo/, 'corrida: não diz que salvou'); assert.equal((await noArq()).events.filter(e => e.abono && !e.deleted).length, 0, 'corrida: nada gravado');
+  await f.click('#rcOk'); await f.waitForFunction(() => !document.querySelector('#rcOk'));   /* o aviso da recusa, conferido */
+  console.log('ok outra estação: produção, plano, turno fechado e corrida na gravação');
+
+  // 8. "salvo" só com a gravação confirmada no arquivo; a falha é simulada só na base da Produção
+  const falha = m => f.evaluate(m => { const P = FileSystemFileHandle.prototype; window.__gf = window.__gf || P.getFile; window.__cw = window.__cw || P.createWritable; const alvo = h => h.name === 'oee-vacutainer-base.json';
+    P.getFile = async function () { if (m === 'ler' && alvo(this)) throw new DOMException('falha simulada', 'NotReadableError'); if (m === 'lento' && alvo(this)) await window.__libera; return window.__gf.call(this); };
+    P.createWritable = async function (...a) { if (m === 'escrever' && this.name.startsWith('oee-vacutainer-base')) throw new DOMException('falha simulada', 'NoModificationAllowedError'); return window.__cw.apply(this, a); };
+    if (m === 'lento') window.__libera = new Promise(r => { window.__solta = r; }); }, m);
+  const nArq = async () => (await noArq()).events.filter(e => e.abono && !e.deleted).length, GUARDADO = /Abono guardado neste navegador, ainda não gravado na base/;
+  const avisou = async nome => { await f.waitForFunction(() => /Abono/.test([...document.querySelectorAll('.toast')].map(x => x.textContent).join()), null, { timeout: 30000 }).catch(() => { throw new Error(nome + ': sem aviso'); }); return toasts(); };
+  const comum = async () => { await f.evaluate(() => abonoModal(curDay(), curDay().shifts.find(s => s.snap.code === 'T2').id)); await f.fill('#abS', '21:00'); await f.fill('#abE', '23:00'); }, pelo = { alerta: () => f.click(BT), Abono: comum };
+  for (const [de, abre] of Object.entries(pelo)) {
+    for (const m of ['ler', 'escrever']) {
+      const nome = `${de}, falha ao ${m}`; await montar(); await grava(); await abre(); await semToast(); await falha(m); await f.click('#abOk'); const t = await avisou(nome);
+      assert.match(t, GUARDADO, nome); assert.doesNotMatch(t, /Abono salvo/, nome); assert.equal(await nArq(), 0, nome + ': nada no arquivo'); assert.equal(await f.locator('#abOk').count(), 0, nome + ': a janela fecha');
+      await falha(''); await grava(); assert.equal(await nArq(), 1, nome + ': entra quando a base volta');
+    }
+    await montar(); await grava(); await abre(); await semToast(); await f.click('#abOk'); assert.match(await avisou(de), /Abono salvo\./); assert.equal(await nArq(), 1, de + ': com o aviso, já está no arquivo');
+  }
+  console.log('ok aviso: salvo só no arquivo; guardado com falha de leitura ou de escrita, pelo alerta e pelo Abono');
+  // com a pasta fora, a outra estação lança 22:00–23:00: na volta o abono não entra e a tela diz por quê
+  await montar(); await grava(); await f.click(BT); await semToast(); await falha('ler'); await f.click('#abOk'); assert.match(await avisou('recusa'), GUARDADO); await outra(mudancas.produção[1]); await falha(''); await grava();
+  const rec = f.locator('.overlay', { hasText: 'Alterações suas que a base não aceitou' }); await rec.waitFor({ timeout: 10000 });
+  assert.match(await rec.innerText(), /Abono 21:00.23:00 de 15\/11\/2026[\s\S]*O abono não entrou na base: há produção lançada em 22:00.23:00/); assert.doesNotMatch(await toasts(), /Abono salvo/); assert.equal(await nArq(), 0); if (process.env.PRINT) await A.screenshot({ path: process.env.PRINT + '/recusa.png' }); await f.click('#rcOk'); await rec.waitFor({ state: 'detached' });
+  console.log('ok recusa na volta da pasta: diz que o abono não entrou e o motivo');
+
+  // 9. leitura lenta: durante a espera nada fecha a janela
+  await montar(); await grava(); await f.click(BT); await semToast(); await falha('lento'); await f.click('#abOk');
+  assert.match(await f.locator('#abEsp').innerText(), /Conferindo o turno na base e gravando\. Aguarde\./); assert.equal(await f.locator('.overlay [data-close]:not([disabled])').count(), 0, 'Cancelar e ✕ travados');
+  await A.keyboard.press('Escape'); await f.evaluate(() => { const o = document.querySelector('.overlay'); o.click(); o.querySelectorAll('[data-close]').forEach(b => b.dispatchEvent(new MouseEvent('click', { bubbles: true }))); });
+  assert.equal(await f.locator('#abOk').count(), 1, 'Esc, clique fora, Cancelar e ✕ esperam'); assert.equal(await toasts(), '');
+  if (process.env.PRINT) { await A.setViewportSize({ width: 360, height: 740 }); await f.waitForTimeout(1200); await A.screenshot({ path: process.env.PRINT + '/espera-360.png' }); await A.setViewportSize({ width: 1366, height: 768 }); await A.screenshot({ path: process.env.PRINT + '/espera-1366.png' }); await A.setViewportSize({ width: 1440, height: 1000 }); }
+  await falha(''); await f.evaluate(() => window.__solta()); assert.match(await avisou('lento'), /Abono salvo\./); assert.equal(await nArq(), 1); assert.equal(await f.locator('#abOk').count(), 0);
+  // recusada na conferência, a janela volta a fechar
+  await montar(); await grava(); await f.click(BT); await outra(mudancas.produção[1]); await f.click('#abOk'); await f.waitForFunction(() => document.querySelector('#abErr').textContent); await A.keyboard.press('Escape'); assert.equal(await f.locator('#abOk').count(), 0, 'depois da recusa, Esc fecha');
+  console.log('ok leitura lenta: Cancelar, ✕, Esc e clique fora esperam, com o texto');
+
+  // 10. hora cortada: velocidade de outro catálogo, troca de catálogo, setup, depois da meia-noite e caixas do servidor
+  const cortada = async (fn, arg) => { await f.evaluate(([src, arg]) => { const fn = eval(src); Store.mutate(d => { const day = d.productionDays.find(x => x.date === '2026-11-15'); fn(d, day, day.shifts.find(s => s.snap.code === 'T2'), arg); day._rev = (day._rev || 0) + 1; }); Engine.bumpConfig(); renderNow(); }, ['(' + fn + ')', arg]); return quantos(); };
+  const T = [], conta = async (nome, bom, n, fn, o = { ordem: { end: '2026-11-15T21:05' } }) => { await montar(o); assert.equal(await cortada(fn, bom), n, `${nome}: ${bom} peças`); T.push(nome); };
+  /* 360056 tem PPH 90.000: até 21:05 cabem 90.000 × 5 ÷ 60 = 7.500 */
+  const outroCat = (d, day, t2, bom) => { const v = t2.intervals.find(i => i.start === 1260); v.catalogId = 'cat_360056_2025-01-07'; v.good = bom; };
+  await conta('outra velocidade', 7500, 1, outroCat); await conta('outra velocidade', 7501, 0, outroCat);
+  /* troca às 21:20, plano até 21:30: no trecho de 90.000, 10 min = 15.000 */
+  const troca = (d, day, t2, bom) => { const v = t2.intervals.find(i => i.start === 1260), k = t2.intervals.indexOf(v); t2.intervals.splice(k + 1, 0, { ...v, id: 'iv-troca', start: 1280, catalogId: 'cat_360056_2025-01-07', good: bom }); v.end = 1280; v.good = 24000; }, ate2130 = { ordem: { end: '2026-11-15T21:30' } };
+  await conta('troca de catálogo na hora', 15000, 1, troca, ate2130); await conta('troca de catálogo na hora', 15001, 0, troca, ate2130);
+  /* setup de 21:00 a 21:03: sobram 2 min até 21:05 = 2.400 */
+  const setup = (d, day, t2, bom) => { const v = t2.intervals.find(i => i.start === 1260); v.good = bom; day.events.push({ id: 'ev-setup', codeId: 'dc_fme', start: 1260, end: 1263, minutes: null, note: 'Setup', impact: { a: true } }); };
+  await conta('setup antes do fim', 2400, 1, setup); await conta('setup antes do fim', 2401, 0, setup);
+  /* depois da meia-noite: plano até 02:05, produção em 02:00–03:00 */
+  for (const [bom, n] of [[6000, 1], [6001, 0]]) { await montar(); await noite('2026-11-16T02:05'); assert.equal(await cortada((d, day, t2, bom) => { t2.intervals.find(i => i.start === 1560).good = bom; }, bom), n, `02:00–03:00: ${bom} peças`); }
+  /* caixas do servidor às 01:50 e 02:04 (antes do fim) ou 02:06 (depois) */
+  const caixas = (d, day, t2, min) => { const b = ServerData.dayStartMin(day.date), L = [1550, min].map(m => b + m), iso = m => new Date(m * 60000).toISOString().slice(0, 19); d.server.segments = [{ ...window.__seg[0], id: 'sg-t', lineId: day.lineId, b0: 1, b1: 2, n: 2, t0: iso(L[0]), t1: iso(L[1]), ...ServerData.enc(L) }]; };
+  await montar(); await noite('2026-11-16T02:05'); assert.equal(await cortada(caixas, 1564), 1, 'caixa às 02:04'); await f.click(BT); assert.match((await tela()).t, /A última caixa do servidor é das 02:04/); assert.equal((await tela()).s, '02:05'); await f.click('.overlay [data-close]');
+  await montar(); await noite('2026-11-16T02:05'); assert.equal(await cortada(caixas, 1566), 0, 'caixa às 02:06');
+  console.log('ok hora cortada: ' + [...new Set(T)].join(', ') + ', depois da meia-noite e caixas do servidor');
   assert.deepEqual(erros.A, [], 'sem erro de JavaScript');
 }, { relogio: '2026-11-16T12:00:00Z' }).catch(e => { console.error(e); process.exit(1); });
