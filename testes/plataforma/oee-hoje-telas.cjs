@@ -6,7 +6,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   const c = await f.evaluate(async () => { const o = {}, D = '2026-11-15', d = dia(D, [[6, 14, [800, 800, 800, 800, 800, 800], 0, { status: 'pendente de conferência', submitted: { by: 'fictício', at: new Date().toISOString(), alerts: [] } }], [14, 22, null]]); por([d]); await tela('pend');
     const tr = document.querySelector('[data-review]').closest('tr'), sec = tr.closest('section'), lim = e => e.innerText.replace(/\s+/g, ' ');
     o.lista = [/60,00%/.test(lim(tr)), /80,00%/.test(lim(tr)), !!tr.querySelector('.sem.crit'), /faltam?/.test(lim(sec)), /turno inteiro, como será fechado/.test(lim(sec))];
-    reviewModal(d.id, d.shifts[0].id); await new Promise(r => setTimeout(r, 200)); const j = [...document.querySelectorAll('.overlay')].pop(), k = [...j.querySelectorAll('.kpi')].map(lim), q = k.find(x => /^OEE/i.test(x));
+    reviewModal(d.id, d.shifts[0].id); await assenta(); const j = [...document.querySelectorAll('.overlay')].pop(), k = [...j.querySelectorAll('.kpi')].map(lim), q = k.find(x => /^OEE/i.test(x));
     o.janela = [/60,00%/.test(q), /turno inteiro, como será fechado/.test(q), /faltam?/.test(k.join(' '))]; o.linhas = j.querySelectorAll('tbody tr').length;
     j.querySelector('[data-close]').click(); Actions.closeShift(d.id, d.shifts[0].id); const n = db().productionDays[0].shifts[0].closing.snapshot; o.gravou = pc(n.oee); return o; });
   conf('Pendências, "Turnos para conferir": 60% do turno inteiro, vermelho, sem selo, com a frase', c.lista, [true, false, true, false, true]);
@@ -15,7 +15,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   /* ---------- parada depois do corte: 07:00–09:00 (120 min), última hora lançada 06–07 ---------- */
   await alvo('2026-11-15', 10, 10);
   const q = await f.evaluate(async () => { const o = {}, D = '2026-11-15', d = dia(D, [[6, 14, [800]], [14, 22, null]], [['FME', 7, 9]]); por([d]); App.sel.date = D; App.opSel = { date: D, shiftId: d.shifts[0].shiftId }; const lim = e => (e ? e.innerText : 'nada').replace(/\s+/g, ' '), kp = (r, re) => lim([...r.querySelectorAll('.kpi')].find(k => re.test(k.innerText))), M = document.querySelector('#main');
-    await tela('shift'); o.operador = kp(M, /^Paradas/i); TurnoResumo.escolher(d, d.shifts[0].id); await tela('launch'); await new Promise(r => setTimeout(r, 200)); o.cartao = lim(M.querySelector('.tr-c')); o.detalhe = lim([...M.querySelectorAll('.tl-s')].find(x => /Paradas/i.test(x.innerText) && /evento/.test(x.innerText)));
+    await tela('shift'); o.operador = kp(M, /^Paradas/i); TurnoResumo.escolher(d, d.shifts[0].id); await tela('launch'); await assenta(); o.cartao = lim(M.querySelector('.tr-c')); o.detalhe = lim([...M.querySelectorAll('.tl-s')].find(x => /Paradas/i.test(x.innerText) && /evento/.test(x.innerText)));
     const S = rpModel({ type: 'shift', date: D, psId: d.shifts[0].id }), k = S.kpis.find(x => x.l === 'Paradas'); o.rel = [k.v, k.s.replace(/<[^>]+>/g, '')]; o.auto = S.auto.split('\n').find(x => /^Paradas/.test(x)); const y = rpModel({ type: 'day', date: D }).kpis.find(x => x.l === 'Paradas apontadas'); o.relDia = [y.v, y.s.replace(/<[^>]+>/g, '')];
     openDayDrawer(d); o.gaveta = kp(document.querySelector('.drawer'), /^Paradas/i); App.drawer.close(); const X = Exporter.tables([d]), c = X.Turnos[0].indexOf('status'); o.excel = X.Turnos[1][c];
     const g = App.rep, R = EnviarRel.preparar(d, 'shift', d.shifts[0].id); R.model = rpModel(R); App.rep = R; const m = { M: R.model, sum: '', note: '' }; o.texto = EmailDia.texto(m).split('\n').find(x => /Paradas/.test(x)); o.email = /120 min[^]{0,300}0 contam no OEE até 07:00/.test((await EmailDia.html(m, false, EmailDia.lay('shift'))).replace(/<[^>]+>/g, ' ')); App.rep = g;
@@ -42,13 +42,12 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   /* ---------- virada da hora: o painel que a pessoa abriu continua aberto, o que ela fechou continua fechado, e o digitado não some ---------- */
   await alvo('2026-11-15', 10, 50);
   await f.evaluate(async () => { const D = '2026-11-15'; por([dia(D, [[6, 14, [800, 800]], [14, 22, null]], [['FME', 8, 9]])]); App.sel.date = D; App.prefs.lcGraf = 'aberto'; TurnoResumo.escolher(db().productionDays[0], db().productionDays[0].shifts[0].id); await tela('launch'); });
-  await new Promise(r => setTimeout(r, 16500));   /* o relógio de 15 s registra a hora atual */
   const v0 = await f.evaluate(() => { const L = [...document.querySelectorAll('#main details')]; window.__abre = L.filter(d => !d.open).slice(0, 4); __abre.forEach(d => { d.open = true; }); const fe = document.querySelector('#main details[data-lcgraf][open]'); if (fe) fe.open = false; window.__el = document.querySelector('#main').firstElementChild; const T = r => [...document.querySelectorAll('#main details')].map(d => d.querySelector('summary').textContent.replace(/\d+/g, '').slice(0, 30) + (d.open ? ' +' : ' -')); window.__T = T; return [__abre.length, !!fe, T()]; });
-  await alvo('2026-11-15', 11, 1, true); await f.waitForFunction(() => !__el.isConnected, null, { timeout: 40000 }); await f.waitForFunction(() => __T().length > 0, null, { timeout: 20000 }).catch(() => {});   /* no meio do redesenho a tela fica vazia por um instante */ await new Promise(r => setTimeout(r, 500));
+  await alvo('2026-11-15', 11, 1, true); await f.waitForFunction(() => !__el.isConnected, null, { timeout: 60000 }); await f.waitForFunction(n => __T().length === n, v0[2].length, { timeout: 30000 }).catch(() => {}); await f.evaluate(() => assenta());   /* no meio do redesenho a tela fica vazia por um instante */
   conf('virada da hora: há painéis para conferir', [v0[0] > 1, v0[1]], [true, true]); conf('virada da hora: cada painel como a pessoa deixou', await f.evaluate(() => __T()), v0[2]);
   /* a etiqueta "pendente de conferência" do cartão do turno cabe no celular */
   await p.setViewportSize({ width: 360, height: 900 });
-  await f.evaluate(async () => { por([dia('2026-11-15', [[6, 14, null, null, { status: 'pendente de conferência' }], [14, 22, [700]]])]); App.sel.date = '2026-11-15'; await tela('launch'); }); await new Promise(r => setTimeout(r, 500));
+  await f.evaluate(async () => { por([dia('2026-11-15', [[6, 14, null, null, { status: 'pendente de conferência' }], [14, 22, [700]]])]); App.sel.date = '2026-11-15'; await tela('launch'); });
   conf('Lançamento em 360 px não rola de lado', await f.evaluate(() => [document.querySelectorAll('.tr-st.pe').length > 0, document.documentElement.scrollWidth <= innerWidth]), [true, true]);
   conf('sem erro de JavaScript', erros, []);
 });

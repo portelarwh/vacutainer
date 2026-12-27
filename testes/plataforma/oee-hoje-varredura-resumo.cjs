@@ -2,11 +2,11 @@
 // 20:10 de 15/11/2026, T1 (06–14) em branco e pendente de conferência, T2 (14–22) com 700 às 14–15 e parada das 16 às 18, depois do corte.
 // À mão: dia = 700 ÷ (8.000 + 1.000) = 7,78% (dia inteiro 4,38%); T2 = 700 ÷ 1.000 = 70%. Todo número de recorte vai com o selo. Dados fictícios; 1 navegador.
 const quadro = require('./quadro-pronto.cjs'), linhas = [];
-require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros }) => {
+require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros, sessao }) => {
   const SELO = 'até 15:00 · faltam 7 horas (5 já passaram sem lançamento)', DATA = SELO.replace('15:00', '15:00 de 15/11/2026');
   const reg = (tela, recorte, texto, num, selo) => { const t = String(texto).replace(/\s+/g, ' '), tem = [new RegExp('(^|[^\\d,])(' + num + ')%').test(t), t.includes(selo)]; linhas.push([tela, recorte, tem[1] ? 'sim' : 'NÃO', tem[0] ? num.split('|')[0] + '%' : 'OUTRO']); conf(tela, tem, [true, true]); };
   await alvo('2026-11-15', 20, 10);
-  await p.evaluate(() => { const k = 'vac.app.' + vacAppHost.scope + '.vac.sessao'; localStorage.setItem(k, JSON.stringify({ id: '9099', ate: Date.now() + 48 * 3600000 })); }); await new Promise(r => setTimeout(r, 1500));
+  await sessao(p);
   await f.evaluate(async () => { const L = [dia('2026-11-15', [[6, 14, null, null, { status: 'pendente de conferência' }], [14, 22, [700]]], [['FME', 16, 18]])];
     Store.mutate((d, audit) => { d.productionDays = L; audit({ action: 'edição', entity: 'prova', entityId: 'varredura', field: 'dias', before: '', after: '1' }); }); await Store.flush(); });
   await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
@@ -16,7 +16,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   reg('Início · OEE publicado, hoje', 'recorte', await c.innerText(), '7,8', SELO);
 
   await p.evaluate(() => { location.hash = '#/portal'; }); const a = await quadro(p, 'Módulo Administração');
-  await a.waitForFunction(() => window.vacPagina?.pronto() && ((MOD.data.oee || {}).ex || {}).porDia?.some(r => r.hoje), null, { timeout: 60000 });
+  await a.waitForFunction(() => window.vacPagina?.pronto() && ((MOD.data.oee || {}).ex || {}).porDia?.some(r => r.hoje) && MOD.data.oee.ex.porDia.length === 1, null, { timeout: 60000 });
   const adm = await a.evaluate(() => { const o = {}, tx = h => { const e = document.createElement('div'); e.innerHTML = h.replace(/</g, ' <'); return e.textContent; }, L = MOD.data.oee.ex.porDiaTurno.filter(x => x.dia === todayISO());
     Per.sel = 'hoje'; o.hoje = kpisPer('oee').kpis[0].join(' '); o.cartao = tx(card(sysOf('oee'))); Per.sel = 'turno'; Per.dia = todayISO(); Per.turno = L.find(x => x.hoje).turno; o.t2 = kpisPer('oee').kpis[0].join(' '); Per.turno = L.find(x => !x.hoje).turno; o.t1 = kpisPer('oee').kpis[0].join(' ');
     Per.sel = 'hoje'; o.tv = tvSlides().map(s => tx(s.html)).find(t => /OEE/.test(t) && /7,8/.test(t)) || ''; o.rel = JSON.stringify(relDoc()); News.modo = 'mesAtual'; o.news = JSON.stringify(newsDoc()); o.resumo = JSON.stringify(PAGE.exports(Store.B).resumo.oee[0]);
@@ -35,7 +35,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   reg('Gel · relatório, Por turno (2º)', 'recorte', gel.relTurno, '70,00|70', 'até 15:00 de 15/11/2026 · faltam 7 horas'); reg('Gel · relatório, Por dia', 'recorte', gel.relDia, '7,78', DATA);
   reg('Gel · Excel, Resumo', 'recorte', gel.xRes, '7,78', DATA); reg('Gel · Excel, Por dia', 'recorte', gel.xDia, '7,78', DATA); reg('Gel · Excel, Por turno (2º)', 'recorte', gel.xTurno, '70,00', 'até 15:00 de 15/11/2026 · faltam 7 horas');
   conf('Gel · PDF, seção Por dia com o selo', gel.pdfTem, true);
-  const ficha = await g.evaluate(async () => { vacFicha.abrir('dia', '2026-11-15'); await new Promise(r => setTimeout(r, 1500)); const e = document.querySelector('.vf-frase'); return (e ? e.closest('[role=dialog],dialog,.vf,body') : document.body).textContent; });
+  const ficha = await g.evaluate(async () => { vacFicha.abrir('dia', '2026-11-15'); for (let i = 0; i < 400 && !/OEE/.test((document.querySelector('.vf-frase') || {}).textContent || ''); i++) await new Promise(r => setTimeout(r, 50)); const e = document.querySelector('.vf-frase'); return (e ? e.closest('[role=dialog],dialog,.vf,body') : document.body).textContent; });
   reg('Ficha do dia', 'recorte', ficha, '7,8', SELO);
   conf('sem erro de JavaScript', erros, []);
   if (process.env.VARREDURA) require('node:fs').writeFileSync(process.env.VARREDURA, JSON.stringify(linhas));

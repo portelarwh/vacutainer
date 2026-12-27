@@ -2,11 +2,11 @@
 // seguinte, com o mesmo arquivo, todos mostram o dia inteiro. O que sai do sistema leva "até HH:MM de DD/MM/AAAA". Pacotes do celular e tempo programado (Paradas) não mudam.
 // Gabaritos: hoje 800 ÷ 1.000 = 80% (dia inteiro 800 ÷ 16.000 = 5%); mês (12.000 + 800) ÷ (16.000 + 1.000) = 75,3% (dia inteiro 40%). Dados fictícios; 1 navegador.
 const quadro = require('./quadro-pronto.cjs');
-require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros }) => {
+require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros, sessao }) => {
   const SELO = 'até 07:00 · faltam 15 horas (3 já passaram sem lançamento)', T1 = 'até 07:00 · faltam 7 horas (3 já passaram sem lançamento)', DATA = 'até 07:00 de 15/11/2026 · faltam 15 horas (3 já passaram sem lançamento)';
   await alvo('2026-11-15', 10, 10);
   /* a sessão fictícia vence em 1 h; o relógio do teste anda mais do que isso */
-  await p.evaluate(() => { const k = 'vac.app.' + vacAppHost.scope + '.vac.sessao'; localStorage.setItem(k, JSON.stringify({ id: '9099', ate: Date.now() + 48 * 3600000 })); }); await new Promise(r => setTimeout(r, 1500));
+  await sessao(p);
   await f.evaluate(async () => { const L = [dia('2026-11-14', [[6, 14, 750], [14, 22, 750]], [], { status: 'fechado' }), dia('2026-11-15', [[6, 14, [800]], [14, 22, null]])];
     Store.mutate((d, audit) => { d.productionDays = L; audit({ action: 'edição', entity: 'prova', entityId: 'oee-hoje', field: 'dias', before: '', after: '2' }); }); await Store.flush(); });
   await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 });
@@ -20,7 +20,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
 
   /* ---------- Administração ---------- */
   await p.evaluate(() => { location.hash = '#/portal'; }); const a = await quadro(p, 'Módulo Administração');
-  await a.waitForFunction(() => window.vacPagina?.pronto() && ((MOD.data.oee || {}).ex || {}).porDia?.some(r => r.hoje), null, { timeout: 60000 });
+  await a.waitForFunction(() => window.vacPagina?.pronto() && ((MOD.data.oee || {}).ex || {}).porDia?.some(r => r.hoje) && MOD.data.oee.ex.porDia.length === 2, null, { timeout: 60000 });
   const adm = await a.evaluate(async () => { const o = {}, tx = h => { const e = document.createElement('div'); e.innerHTML = h; return e.textContent; }, k = (s, t) => { Per.sel = s; if (t) { Per.dia = todayISO(); Per.turno = t; } return kpisPer('oee').kpis; };
     o.hoje = k('hoje'); o.mes = k('mes'); o.turno = k('turno', MOD.data.oee.ex.porDiaTurno.find(x => x.dia === todayISO() && x.hoje).turno); Per.sel = 'hoje'; o.cartao = tx(card(sysOf('oee'))); o.agora = MOD.data.oee.kpis[0]; o.pct = MOD.data.oee.oeePct;
     o.tv = tvSlides().map(s => tx(s.html)).join(' '); o.rel = JSON.stringify(relDoc()); News.modo = 'mesAtual'; o.news = JSON.stringify(newsDoc()); o.resumo = PAGE.exports(Store.B).resumo.oee;
@@ -36,7 +36,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   conf('Reunião: OEE, produzido e 7 dias', [adm.reu[0].includes('80%') || adm.reu[0].includes('80,0%'), adm.reu[0].includes(SELO), /meta até agora 1\.000/.test(adm.reu[1]), adm.reu7.includes(SELO), /75/.test(adm.ontem7) && !/faltam/.test(adm.ontem7)], [true, true, true, true, true]);
   conf('pacotes do celular iguais com e sem o campo', adm.pacote, true); conf('tempo programado (Paradas) do dia inteiro', adm.tempo, [480, 480]);
   /* fotografia da Reunião: grava com a data */
-  const foto = await a.evaluate(async () => { Reu.dia = todayISO(); Reu.rec = 'dia'; let R = {}; const g = reuGravar; try { reuGravar = async (l, fn) => { fn(R); }; } catch (e) { return 'não testável: ' + e.message; } const m = document.createElement('main'); document.body.appendChild(m); viewReuniao(m); const b = m.querySelector('#rFoto'), outro = document.querySelector('#rFoto'); (outro || b).click(); await new Promise(r => setTimeout(r, 200)); reuGravar = g; m.remove(); return R.foto ? R.foto.k[0][1] : null; });
+  const foto = await a.evaluate(async () => { Reu.dia = todayISO(); Reu.rec = 'dia'; let R = {}; const g = reuGravar; try { reuGravar = async (l, fn) => { fn(R); }; } catch (e) { return 'não testável: ' + e.message; } const m = document.createElement('main'); document.body.appendChild(m); viewReuniao(m); const b = m.querySelector('#rFoto'), outro = document.querySelector('#rFoto'); (outro || b).click(); for (let i = 0; i < 400 && !R.foto; i++) await new Promise(r => setTimeout(r, 50)); reuGravar = g; m.remove(); return R.foto ? R.foto.k[0][1] : null; });
   conf('fotografia da Reunião: com a data', foto, '80,0% (' + DATA + ')');
 
   /* ---------- Gel ---------- */
@@ -49,7 +49,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   conf('Gel: linha por turno de hoje igual ao cartão', await linhaTurno(), [true, 80, 80]);
   conf('Gel: PDF com o selo inteiro na seção por turno', await g.evaluate(async () => { await needLib('pdf'); const t = pdfGelReport(gelReport({ pre: 'custom', from: '2026-11-14', to: '2026-11-15', mode: 'res', meas: 'gel' })).doc.output(); return [/OEE até 07:00 de 15\/11\/2026 - faltam 7 horas \\\(3 já passaram sem lançamento\\\)/.test(t), /OEE [\d,]+% - até/.test(t)]; }), [true, false]);
   /* ---------- ficha do dia ---------- */
-  const ficha = async q => q.evaluate(async () => { vacFicha.abrir('dia', '2026-11-15'); await new Promise(r => setTimeout(r, 1500)); const e = document.querySelector('.vf-frase'); const t = (e ? e.closest('[role=dialog],dialog,.vf,body') : document.body).textContent; return [/OEE de 80/.test(t), t.includes('até 07:00 · faltam 15 horas (3 já passaram sem lançamento)'), /OEE de 5(,0)?%/.test(t), /faltam/.test(t)]; });
+  const ficha = async q => q.evaluate(async () => { if (document.querySelector('.vf-frase')) { vacFicha.fechar(); for (let i = 0; i < 400 && document.querySelector('.vf-frase'); i++) await new Promise(r => setTimeout(r, 50)); } vacFicha.abrir('dia', '2026-11-15'); for (let i = 0; i < 400 && !/OEE/.test((document.querySelector('.vf-frase') || {}).textContent || ''); i++) await new Promise(r => setTimeout(r, 50)); const e = document.querySelector('.vf-frase'); const t = (e ? e.closest('[role=dialog],dialog,.vf,body') : document.body).textContent; return [/OEE de 80/.test(t), t.includes('até 07:00 · faltam 15 horas (3 já passaram sem lançamento)'), /OEE de 5(,0)?%/.test(t), /faltam/.test(t)]; });
   conf('ficha do dia: 80% e o selo', await ficha(g), [true, true, false, true]);
   await g.evaluate(() => { try { vacFicha.fechar(); } catch (e) { } });
 
