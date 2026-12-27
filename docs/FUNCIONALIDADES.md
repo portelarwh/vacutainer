@@ -4,6 +4,10 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## AVISO-PRAZO · O prazo de um aviso não apaga o seguinte · plataforma 4.0.8 (27/12/2026; em revisão)
+
+O aviso da casca some sozinho em 7 segundos. Cada prazo apaga só o próprio aviso. Antes, se o prazo de um vencia junto com o pedido do próximo, o novo era apagado sem aparecer: quem entrava no lugar de outra pessoa podia não ver "O texto que outra pessoa não salvou foi descartado". O texto era descartado do mesmo jeito; faltava só o aviso. Teste: `casca-aviso-prazo`, que força essa ordem.
+
 ## RECADO · Transmissão, recado do turno anterior e rótulo do Waste no celular · plataforma 4.0.8, Linha 3.1.0 (27/12/2026; em revisão)
 
 - **Arquivo do colega (CEL-04):** um turno ou atendimento vazio, sem ID ou fora do formato recusa o arquivo inteiro. O turno também precisa estar fechado, com a data do fechamento; o atendimento precisa ter data válida (início ou, sem ele, criação). Observação, operador, lote, ordem e categoria que não são texto também recusam. A mensagem diz quantos e por quê, e "Nada foi recebido". Atendimento em andamento é válido: a Transmissão o envia assim. Arquivo sem nenhum item também é recusado; o QR privado pode levar só a configuração do Drive.
