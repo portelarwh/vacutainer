@@ -211,11 +211,31 @@ Limites de cada item em PENDENCIAS.
 Antes, se alguém trocava a base da pasta por outra, a fila do navegador gravava nela as alterações feitas sobre a primeira.
 
 - **Âncora:** cada alteração leva, só na fila do navegador, a base sobre a qual foi feita. Nunca vai para a base, a auditoria, os exports ou o arquivo baixado.
-- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Limites em PENDENCIAS › TROCA-BASE-ID.
+- **Quando pergunta:** só se a base da pasta não tem nada da história da âncora (outra base). A mesma base, restaurada, copiada por cima ou com revisão menor, grava como antes. Desde a 4.0.4, a identidade da base decide primeiro (TROCA-BASE-ID, abaixo).
 - **Faixa no alto** (também na Linha 360°), só para a aba e as alterações dela: **Gravar na base que está agora na pasta** ou **Baixar as alterações e ler a base atual**.
 - **Já gravadas:** as alterações desta página que estão na base anterior e não nesta entram na faixa. O Gravar pergunta à parte se elas vão também. **Cancelar é definitivo:** elas ficam só na base anterior e não são oferecidas de novo.
 - **Baixar:** o arquivo `recuperacao-…` leva só as que saem da fila, e elas saem depois de você dizer que o arquivo foi salvo.
 - **Produção:** usa o `baseId` da base, com a mesma faixa; Restaurar recusado e a janela ao reabrir dizem que a alteração é de outra base.
+
+### TROCA-BASE-ID · Identidade de cada base · plataforma 4.0.4, Administração 3.1.9, Produção 3.2.5, Waste 3.1.28, Gel 3.1.4, Paradas 3.2.4, Equipamentos 3.12.5, Iniciativas 3.0.15, Linha 360° 3.22.7 (26/12/2026; em revisão)
+
+A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com pouca história ou revisão maior, passava e recebia a alteração (visto em nove das dez bases; a Produção já recusava).
+
+- **`baseId`:** as dez bases têm identidade própria (cadastro, Administração, Produção, Ordens, Waste, Gel, Paradas, Equipamentos, Iniciativas e Linha 360°). Ela nasce uma vez, quando a página cria a base, e fica: gravar não a troca, e a leitura nunca a inventa. Restaurar ou importar a base inteira traz a identidade do conteúdo.
+- **Na fila:** cada alteração leva a identidade da base em que foi feita (`_base`, ao lado da âncora; só no navegador). No Waste o campo é `baseId`. Identidade diferente = outra base: nada é gravado. Identidade igual: vale a âncora, como antes, e o backup antigo da mesma base recebe a alteração.
+- **Alterada sobre a cópia:** se a leitura falha ao abrir e a pessoa altera o que está na tela, a alteração leva a identidade da cópia deste navegador.
+- **Alteração guardada pela versão anterior:** sem `_base` (nas Ordens, sem `bases`), conta como de outra base: fica guardada, com a mesma saída na tela, e nunca entra sozinha. A feita antes de haver base (página sem pasta, base ainda não criada) leva `_base` vazio e entra na base que nascer, como antes.
+- **Saída na tela:** a mesma faixa em Paradas, Equipamentos, Iniciativas, Linha 360°, Produção, Cadastro e Gel. O Waste usa "Alterações não gravadas", as Ordens usam "Manter a da base / Usar a minha", e a base da Administração baixa a cópia `_NAO-GRAVADO` e mostra a da pasta. Se a base original voltar, a alteração guardada entra sozinha; no Waste, ela espera a escolha.
+- **Cadastro (regra CAD-FILA-PERM também na faixa):** Gravar vale só para quem fez, com a sessão aberta, e a permissão dessa pessoa é conferida de novo no cadastro de agora. Baixar leva todas as alterações ao arquivo, mas só tira da fila as de quem está usando; com quem fez desativado ou fora do cadastro, quem edita o assunto pode tirar, vendo o que descarta, com linha na auditoria. As outras continuam guardadas e a faixa diz por quê. A conferência se repete na hora de gravar ou de tirar. Teste: `cad-fila-permissao`.
+- **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
+- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação também não tem identidade: pode ser restaurado, e a base da pasta continua com a dela. Backup de versão anterior continua recusado.
+- **Cópia do navegador de versão anterior (Gel):** não aparece na tela nem entra na base nova. A tela diz isso e oferece Baixar cópia ou Descartar.
+- **Começar uma base nova na mesma pasta (Paradas, Equipamentos, Iniciativas e Linha 360°):** com o arquivo antigo fora da pasta e a cópia do navegador de versão anterior, **Recriar a base** oferece criar a base vazia, com confirmação. Recriar e **Escolher outra pasta** ficam na faixa acima da página, porque a plataforma oculta o topo do módulo; com o arquivo antigo ainda na pasta, a mesma faixa diz que é só consulta e como sair. A pendente feita na base antiga continua na fila e a faixa pergunta. Pasta nova: a pergunta de criar a base é a de sempre.
+- **Gel sem base na pasta:** o evento lançado só no navegador, mesmo sem barril nem importação, continua depois do F5 e entra na base que nascer.
+- **Pendente do cadastro sem o ID de quem fez** (fila anterior a 25/12/2026): a faixa não grava nem tira, porque não sabe de quem é. O arquivo baixado leva a alteração, e ela continua guardada neste navegador.
+- **Navegador sem espaço:** se a alteração recusada não pôde ser guardada, a faixa diz que ela se perde ao fechar a página e pede para baixar agora.
+- **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
+- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Testes: `base-id` e `base-id-copia`.
 
 ## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
@@ -1612,7 +1632,7 @@ Pedido do responsável: o nível também imprime um papel por pessoa da equipe.
 
 ## Bloco 3 · Produção sem cópia dos cadastros · Produção 2.6.47, plataforma 1.8.66 (25/11/2026)
 
-- A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 2) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
+- A base da Produção (`oee-vacutainer-base.json`, `schemaVersion` 3) **não guarda** `lines`, `machines`, `families`, `catalogs`, `shifts`, `targets` nem `downtimeCodes`. O `ProdCad.montar` (motor/oee) gera essas tabelas, as marcas de calendário do cadastro e os parâmetros derivados, **em memória**, a partir de `vacutainer-cadastros.json`, toda vez que a base ou o cadastro mudam. O `serialize` as deixa fora do arquivo.
 - IDs derivados do código: `line_<código>`, `fam_<código>`, `mac_<código>`, `cat_<código>_<de>`, `sh_<código>`, versão de turno `sv_<código>_<de>_<dias>`, `dc_<código>`, meta `tg_<código da meta>_<de>`. Os lançamentos gravam esses ids; nenhum índice é guardado.
 - Vigência desativada na Administração continua na tabela, inativa, para o dia já lançado achar o catálogo (contrato 2).
 - O ponto de medição do OEE (`mac_line`, código LINHA, papel `oee`) é acrescentado em memória para a linha que não tiver equipamento de papel `oee` no cadastro.

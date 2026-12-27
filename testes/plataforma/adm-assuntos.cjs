@@ -163,7 +163,7 @@ const SECS = ['gel', 'linhas', 'familias', 'catalogos', 'materiais', 'bom', 'equ
         vazio: !!b && CAD_ORD.every(t => t === 'usuarios' || t === 'perfis' || !b[t].length), gel: b && JSON.stringify(b.gel), admin: !!(b && b.usuarios.length === 1 && b.usuarios[0].perfil === 'ADMIN' && b.usuarios[0].senha.hash && b.perfis.length >= 5) };
       Modal.close(true); Cad.base = salvo; Cad.recompute(); vacDemo.salvar('cad', Cad.D); App.render(); return r;
     });
-    assert.deepEqual(V, { tela: true, sv: 2, rev: 1, vazio: true, gel: '{"formatos":[],"locais":[]}', admin: true }, 'cadastro novo vazio ' + JSON.stringify(V));
+    assert.deepEqual(V, { tela: true, sv: 3, rev: 1, vazio: true, gel: '{"formatos":[],"locais":[]}', admin: true }, 'cadastro novo vazio ' + JSON.stringify(V));
     console.log('ok sem cadastro: o cadastro inicial grava a rev 1, no formato atual, só com o primeiro administrador e os perfis padrão');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok sem erro de JavaScript');

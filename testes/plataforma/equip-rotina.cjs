@@ -51,7 +51,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(await eq.locator('#cxRot [data-rtg="rotina:rA"]').isDisabled(), true, 'gravada: o botão fecha');
     await eq.click('#rtTodos'); await eq.waitForFunction(() => Store.data.rotinas.length === 2);
     const b = await eq.evaluate(() => ({ sv: Store.data.schemaVersion, os: Store.data.os.length, r: Store.data.rotinas.map(x => [x.id, x.d, x.tot, x.l.length, !!x.gravadaEm]).sort(), cx: vacCelCaixa.lista('rt').map(i => i.st) }));
-    assert.equal(b.sv, 1, 'schemaVersion não muda (bloco aditivo)'); assert.equal(b.os, nOS, 'a rotina não cria OS');
+    assert.equal(b.sv, 2, 'schemaVersion não muda (bloco aditivo)'); assert.equal(b.os, nOS, 'a rotina não cria OS');
     assert.deepEqual(b.r, [['rA', '2026-12-07', 135, 3, true], ['rB', '2026-12-06', 60, 2, true]]); assert.deepEqual(b.cx, ['gravado', 'gravado']);
     // regravar o mesmo id troca o registro (o técnico corrigiu o tempo e reenviou)
     await adm.evaluate(rot => vacCelCaixa.receber({ ...rot, l: rot.l.map(x => x.id === 'l1' ? { ...x, min: 75 } : x), tot: 150 }), rotA);

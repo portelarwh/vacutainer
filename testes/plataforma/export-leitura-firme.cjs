@@ -32,7 +32,7 @@ const so = process.argv[2], falhas = [];
     if (so && so !== id) continue;
     await duas(id, m.titulo, async ({ p, f, erros }) => {
       // a pasta fictícia não traz as Ordens da Produção: um export mínimo, só para ler
-      await p.evaluate(async () => { const w = await (await window.fixtureDir.getFileHandle('ordens-base.json', { create: true })).createWritable(); await w.write(JSON.stringify({ schema: 'vac-ordens', schemaVersion: 1, rev: 1, competencias: {}, exports: { exportsVersion: 1, geradoEm: '2026-11-15T12:00:00.000Z', modulo: 'ordens', porOrdem: [{ ordem: '100234567', competencia: '2026-11', coois: { tipo: 'ZP02' }, saldos: [], materiais: [] }], pendencias: [], kpis: [], importacoes: [] } })); await w.close(); });
+      await p.evaluate(async () => { const w = await (await window.fixtureDir.getFileHandle('ordens-base.json', { create: true })).createWritable(); await w.write(JSON.stringify({ schema: 'vac-ordens', schemaVersion: 2, baseId: 'base-teste', rev: 1, competencias: {}, exports: { exportsVersion: 1, geradoEm: '2026-11-15T12:00:00.000Z', modulo: 'ordens', porOrdem: [{ ordem: '100234567', competencia: '2026-11', coois: { tipo: 'ZP02' }, saldos: [], materiais: [] }], pendencias: [], kpis: [], importacoes: [] } })); await w.close(); });
       await f.waitForFunction(m.pronto, null, { timeout: 60000 });
       // recusa simulada só no quadro da página: getFileHandle (nome) e File.text (conteúdo) do arquivo pedido, n vezes, na hora ou depois de ms
       await f.evaluate(() => { const D = FileSystemDirectoryHandle.prototype, gh = D.getFileHandle, tx = Blob.prototype.text; window.__R = {};

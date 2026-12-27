@@ -30,7 +30,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
     const backups = () => p.evaluate(async () => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Gel-Ficticia'); try { const d = await (await r.getDirectoryHandle('00. Backups')).getDirectoryHandle('Gel'); const out = []; for await (const [n, h] of d.entries()) if (h.kind === 'file') out.push({ n, size: (await h.getFile()).size }); return out; } catch (e) { return []; } });
     return { ctx, p, f, erros, dialogos, arquivo, backups };
   };
-  const baseValida = a => { assert.ok(a && a.size > 0, 'fifo-base.json gravado'); const d = JSON.parse(a.txt); assert.equal(d.schemaVersion, 1, 'base nova com schemaVersion'); return d; };
+  const baseValida = a => { assert.ok(a && a.size > 0, 'fifo-base.json gravado'); const d = JSON.parse(a.txt); assert.equal(d.schemaVersion, 2, 'base nova com schemaVersion'); assert.ok(d.baseId, 'base nova com identidade'); return d; };
   try {
     // 1) conectar pela plataforma, base com 0 bytes, aceita criar: o Gel cria a base e fica na pasta
     for (const [nome, gel] of [['0 bytes', ''], ['sem o arquivo', null]]) {

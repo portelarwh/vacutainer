@@ -29,14 +29,14 @@ ok(f05.n1===null&&f05.n2===1234.56&&f05.n3===-15,'F05: "123abc" recusado; "1.234
 
 // ---- F02 · Gel: colisão em todas as tentativas
 const g=await nova('Gestão-Gel-Vacutainer.html','G');
-const f02=await g.evaluate(async()=>{let txt='{"rev":5,"revBy":"outro","schemaVersion":1,"lps":[]}',mod=1;
+const f02=await g.evaluate(async()=>{let txt='{"rev":5,"revBy":"outro","schemaVersion":2,"baseId":"base-teste","lps":[]}',mod=1;
   const arq={kind:'file',async getFile(){const t=txt,m=mod;return{lastModified:m,size:t.length,text:async()=>t,slice:(a,b2)=>({text:async()=>t.slice(a,b2)})}},
     async createWritable(){let buf='';return{write:async t=>{buf+=t},close:async()=>{const o=JSON.parse(buf);txt=buf;mod++;
       // outra pessoa grava logo depois, toda vez
-      const x={rev:o.rev+1,revBy:'outro',schemaVersion:1};txt=JSON.stringify({...x,lps:[]});mod++}}}};
+      const x={rev:o.rev+1,revBy:'outro',schemaVersion:2,baseId:'base-teste'};txt=JSON.stringify({...x,lps:[]});mod++}}}};
   const dir={async getFileHandle(){return arq},async getDirectoryHandle(){return dir},async *entries(){}};
   S.mode='file';FS.base=dir;FS.mod=0;FS.rev=5;FS.revBy='outro';FS.pending=[];FS.err='';ui.demo=false;
-  const ch={lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tE',type:'nota',at:nowDT(),text:'teste F02'}],imports:[]};
+  const ch={lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tE',type:'nota',at:nowDT(),text:'teste F02'}],imports:[],_base:'base-teste'};
   FS.pending.push(ch);await fsFlush();const r={pend:FS.pending.length,err:FS.err};S.mode='local';FS.base=null;FS.pending=[];return r});
 ok(f02.pend===1&&/simultânea/.test(f02.err),`F02: 3 colisões seguidas mantêm a alteração na fila (${f02.pend} pendente) com o aviso "${f02.err.slice(0,60)}…"`);
 
@@ -106,7 +106,7 @@ ok(m1p.disco2.B===1&&m1p.baixados.some(n=>/_NAO-GRAVADO_/.test(n)),'M01 Portal: 
 // ---- M01 · Waste: a mesma sequência
 const w1=await nova('Perdas-Ordem.html','WM');
 const m1w=await w1.evaluate(async PASTA=>{const X=eval(PASTA);const baixados=[];window.downloadJSON=(o,n)=>baixados.push(n);
-  const base=JSON.parse(JSON.stringify(B));base.rev=10;base.config.m01={};X.files[BASE_FN]={txt:JSON.stringify(base),mod:1};
+  const base=JSON.parse(JSON.stringify(B));base.baseId='base-ficticia';base.rev=10;base.config.m01={};X.files[BASE_FN]={txt:JSON.stringify(base),mod:1};
   ST.dir=X.dir;ST.mode='pasta';B=fixBase(JSON.parse(X.files[BASE_FN].txt));ST.mod=1;ST.pending=false;
   const w0=window.writeRemote;window.writeRemote=async()=>{throw new Error('pasta ocupada')};await commit('A1',b=>{b.config.m01.A1=1});window.writeRemote=w0;
   const outra=JSON.parse(X.files[BASE_FN].txt);outra.rev=11;outra.config.m01={B:1};X.files[BASE_FN]={txt:JSON.stringify(outra),mod:2};
@@ -146,9 +146,9 @@ ok(s2.includes('teste SOME')&&!s2.includes('Não encontrei perdas-base.json'),'B
 
 // ---- M04 · Gel: gravação sem releitura válida não esvazia a fila
 const g4=await nova('Gestão-Gel-Vacutainer.html','GM');
-const m4=await g4.evaluate(async PASTA=>{const X=eval(PASTA);X.files[BASE_FILE]={txt:'{"rev":5,"revBy":"outro","schemaVersion":1,"lps":[]}',mod:1};X.F.cabFalha=true;
+const m4=await g4.evaluate(async PASTA=>{const X=eval(PASTA);X.files[BASE_FILE]={txt:'{"rev":5,"revBy":"outro","schemaVersion":2,"baseId":"base-teste","lps":[]}',mod:1};X.F.cabFalha=true;
   S.mode='file';FS.base=X.dir;FS.mod=0;FS.rev=5;FS.revBy='outro';FS.pending=[];FS.err='';ui.demo=false;
-  FS.pending.push({lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tM4',type:'nota',at:nowDT(),text:'teste M04'}],imports:[]});
+  FS.pending.push({lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tM4',type:'nota',at:nowDT(),text:'teste M04'}],imports:[],_base:'base-teste'});
   await fsFlush();const r={pend:FS.pending.length,err:FS.err};S.mode='local';FS.base=null;FS.pending=[];return r},PASTA);
 ok(m4.pend===1&&/conferir a gravação/.test(m4.err),`M04: releitura de confirmação falhou → a fila fica (${m4.pend}) com aviso`);
 

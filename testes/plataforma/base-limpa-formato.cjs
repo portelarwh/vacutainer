@@ -180,7 +180,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
           return { igual: JSON.stringify(Model.ensure(JSON.parse(txt))) === txt && JSON.stringify(lida) === txt, formato: lida._formato || '',
             listas: ['monthPlans', 'panelViews', 'reportNotes', 'calendar'].every(k => Array.isArray(nova[k])), dayLot: !!(nova.server && nova.server.dayLot),
             atualSemLista: tenta(b => { delete b.calendar; }), atualSemServidor: tenta(b => { delete b.server; }),
-            anteriorSemLista: tenta(b => { delete b.schemaVersion; delete b.monthPlans; }), maisNova: tenta(b => { b.schemaVersion = 3; }) };
+            anteriorSemLista: tenta(b => { delete b.schemaVersion; delete b.monthPlans; }), maisNova: tenta(b => { b.schemaVersion = 4; }) };
         });
         assert.deepEqual([r3.igual, r3.formato, r3.listas, r3.dayLot], [true, '', true, true], 'base nova completa e lida sem completar campos ' + JSON.stringify(r3));
         assert.match(r3.atualSemLista, /não é uma base válida do OEE: calendar ausente/, 'base atual sem lista é recusada, não completada');
@@ -208,7 +208,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
           return r;
         });
         assert.deepEqual(r4, { antes: BLOQUEIO, rest: BLOQUEIO, impAnt: BLOQUEIO, intacta: 'sem', bk0: 1,
-          depois: { formato: '', sv: 2, unidade: 'Unidade fictícia importada', versao: 6, status: 'salvo', backup: true, auditoria: true }, edita: 'Unidade fictícia editada' },
+          depois: { formato: '', sv: 3, unidade: 'Unidade fictícia importada', versao: 6, status: 'salvo', backup: true, auditoria: true }, edita: 'Unidade fictícia editada' },
           'pasta: anterior recusada; base atual importada pela gravação normal tira o bloqueio ' + JSON.stringify(r4));
         console.log('ok (a4) pasta: backup e importação de versão anterior recusados; importar base atual grava com backup e tira o bloqueio');
         // (g2) Administração na pasta: tirar a base anterior da pasta e começar uma nova (o aviso diz "Comece uma base nova nesta pasta.")
@@ -233,7 +233,7 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
           const cn = await le(CAD_FILE); r.novo = { sv: cn && cn.schemaVersion, rev: cn && cn.rev, formato: Cad.formato };
           return r;
         });
-        assert.deepEqual(g2, { antes: [BLOQUEIO, BLOQUEIO], portal: { formato: '', sv: 1, schema: 'portal-base' }, cad: { D: false, fonte: 'nenhum', botao: true }, novo: { sv: 2, rev: 1, formato: '' } },
+        assert.deepEqual(g2, { antes: [BLOQUEIO, BLOQUEIO], portal: { formato: '', sv: 2, schema: 'portal-base' }, cad: { D: false, fonte: 'nenhum', botao: true }, novo: { sv: 3, rev: 1, formato: '' } },
           'base anterior tirada da pasta: portal-base nova e "Criar cadastro vazio" ' + JSON.stringify(g2));
         console.log('ok (g2) Administração: tirando as bases anteriores da pasta, nasce a portal-base nova e o cadastro vazio');
       } finally { await ctx2.close(); srv2.close(); }
@@ -254,12 +254,12 @@ const BLOQUEIO = 'Base de versão anterior. Comece uma base nova nesta pasta.';
           let arq = ''; try { await Store.writeRemote(); } catch (e) { arq = e.message; }
           renderTop(); const fx = Store.fix({ schema: 'portal-base', rev: 3, config: {}, audit: [] });
           return { formato: Store.formato, topo: document.querySelector('#stBase').textContent, erro, arq, rev: Store.B.rev === rev, dias: Store.B.config.avisoDias !== 99,
-            fix: 'schemaVersion' in fx, base: vacDemo.ler('portal').schemaVersion ?? 'sem', novo: vacFormatoBase(PAGE.vazio(), 'portal-base', 1) };
+            fix: 'schemaVersion' in fx, base: vacDemo.ler('portal').schemaVersion ?? 'sem', novo: vacFormatoBase(vacBaseNova(PAGE.vazio()), 'portal-base') };
         });
         assert.deepEqual(r, { formato: BLOQUEIO, topo: r.topo, erro: BLOQUEIO, arq: BLOQUEIO, rev: true, dias: true, fix: false, base: caso, novo: '' }, `(${caso}) portal-base só consulta ` + JSON.stringify(r));
         assert.ok(r.topo.includes(BLOQUEIO), 'o topo da Administração mostra o texto exato: ' + r.topo);
       }
-      await a.evaluate(() => { const b = vacDemo.ler('portal'); b.schemaVersion = 1; vacDemo.salvar('portal', b); });
+      await a.evaluate(() => { const b = vacDemo.ler('portal'); b.schemaVersion = 2; vacDemo.salvar('portal', b); });
       // restaurar uma cópia de versão anterior é recusado
       await a.evaluate(() => location.reload()); a = await adm();
       const msgs = [], ouve = d => msgs.push(d.message()); page.on('dialog', ouve);

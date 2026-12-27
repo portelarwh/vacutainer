@@ -51,6 +51,6 @@ ok(r.ok===false&&!r.pergunta&&r.bases['perdas-base.json']==='{corrompida',`pági
 // 5. página: pasta nova (vazia) cria a base em 00. Bases, já com schemaVersion
 r=await w.evaluate(async()=>{const X=__H;await X.prep({});const ok=await connectDir(await X.ROOT());const e=await X.estado();const t=e.bases['perdas-base.json'];
   return{ok,raiz:e.raiz,sv:t?JSON.parse(t).schemaVersion:null}});
-ok(r.ok!==false&&r.sv===1&&!r.raiz.includes('perdas-base.json')&&r.raiz.includes('00. Bases'),`pasta nova: a base nasce em 00. Bases com schemaVersion 1 (raiz: ${r.raiz.join(', ')}; schemaVersion ${r.sv})`);
+ok(r.ok!==false&&r.sv===2&&!r.raiz.includes('perdas-base.json')&&r.raiz.includes('00. Bases'),`pasta nova: a base nasce em 00. Bases com schemaVersion 2 (raiz: ${r.raiz.join(', ')}; schemaVersion ${r.sv})`);
 
 console.log(errs.join('\n')||'sem erros');await b.close();srv.close();if(errs.length)process.exitCode=1})();

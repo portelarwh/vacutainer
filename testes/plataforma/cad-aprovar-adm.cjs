@@ -172,7 +172,7 @@ async function demo(browser, port) {
   // A5) regra 2 e números: os antigos não mudam; exports iguais; base com propostaCel valida e não acusa problema novo
   const depois = await adm.evaluate(n => ({ eqs: JSON.stringify(Cad.D.equipamentos.slice(0, n)), valida: cadValida(Cad.base), prob: cadProblemas(Cad.D).length, ver: Cad.base.schemaVersion }), antes.n);
   assert.equal(depois.eqs, antes.eqs, 'nenhum equipamento existente mudou');
-  assert.deepEqual(depois.valida, []); assert.equal(depois.prob, antes.prob, 'propostaCel não gera problema no cadastro'); assert.equal(depois.ver, 2, 'schemaVersion igual');
+  assert.deepEqual(depois.valida, []); assert.equal(depois.prob, antes.prob, 'propostaCel não gera problema no cadastro'); assert.equal(depois.ver, 3, 'schemaVersion igual');
   const exp1 = await exportsDe();
   // o único acréscimo permitido: os equipamentos novos aparecem como itens próprios (lista do cadastro e estados por equipamento); o resto é igual
   const NOVOS = new Set(['EQ14', 'EQ15', 'EQ16', 'EQ17', 'EQ18']), tira = v => Array.isArray(v) ? v.filter(x => !(x && typeof x === 'object' && (NOVOS.has(x.codigo) || NOVOS.has(x.equipamento)))).map(tira) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tira(x)])) : v;

@@ -7,7 +7,7 @@ Bloco 2 do desenho `docs/superpowers/specs/2026-11-24-base-limpa-e-paginas-sem-c
 Este documento é o inventário do que **saiu** do código e do que **ficou de propósito**, por bloco. O teste `base-limpa.test.mjs` (lista `PROIBIDO`) impede a volta ao caminho normal. Os números de linha da época foram retirados: procure pelo nome (`node scripts/bloco.mjs <id>`).
 
 Fatos que valem:
-- Todas as bases tinham versão 1 (o cadastro, 2) e `exportsVersion: 1`. "Versão anterior" é "sem número" ou menor que a atual.
+- Todas as bases tinham versão 1 (o cadastro, 2) e `exportsVersion: 1`. "Versão anterior" é "sem número" ou menor que a atual. Versões de hoje (4.0.4, TROCA-BASE-ID): cadastro e Produção 3, as outras oito bases 2, todas com `baseId`; `exportsVersion` continua 1.
 - Ficaram, por não serem base, cadastro nem export: preferências do navegador (nomes antigos de tema, lista `vac.sistemas`, aspas em chaves do Paradas), aliases de navegação (`#aba=piloto`, `#aba=panel`) e caminhos de arquivos de marca.
 
 ## comum/bases

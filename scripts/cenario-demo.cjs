@@ -28,7 +28,6 @@ async function COMPLEMENTO([mod, id, desloc]) {
     // As datas partem de hoje (deslocamento do cenário) e voltam no fim.
     if (!(cad.gel && (cad.gel.formatos || []).length)) {
       const mover = iso => new Date(Date.parse(iso + 'T12:00:00Z') + desloc * 864e5).toISOString().slice(0, 10), de = mover('2025-10-01');
-      cad.schemaVersion = 2;
       cad.equipamentos = cad.equipamentos || [];
       if (!cad.equipamentos.some(e => e.codigo === 'EQ13')) cad.equipamentos.push({ codigo: 'EQ13', nome: '3H Delay', linha: 'VAC', tipo: 'equipamento', ativo: true });
       cad.gel = { formatos: [{ de, ate: null, embalagemG: 75, folhaPurgaG: 5, sobraBarrilKg: 1.6,
@@ -165,6 +164,7 @@ async function COMPLEMENTO([mod, id, desloc]) {
     for (const mod of ['cad', ...ORDEM]) { const t = ls[`vac.demo.${ID}.base.${mod}`]; if (!t) { resumo.push(`${mod}: não publicou (mantido)`); continue; }
       const base = volta(JSON.parse(t)), ex0 = (cen.bases[mod] || {}).exports || {}, ex1 = base.exports || {};
       novo.bases[mod] = base; resumo.push(`${mod}: exports ${ex0.appVersion || '?'} → ${ex1.appVersion || '?'}; chaves ${Object.keys(ex0).length} → ${Object.keys(ex1).length}`); }
+    require('./cenario-identidade.cjs').identidade(novo.bases);
     console.log(resumo.join('\n')); if (erros.length) console.log('erros de página:\n' + [...new Set(erros)].join('\n'));
     if (process.argv.includes('--gravar')) {
       const tmp = path.join(require('node:os').tmpdir(), 'cenario-' + process.pid + '.json'); fs.writeFileSync(tmp, JSON.stringify(novo));

@@ -185,7 +185,7 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
     // 14 Ordens: arquivo já lido aparece com 0 byte uma vez ao gravar: não apaga a competência que outra estação gravou
     const r14 = await f.evaluate(async () => {
       const dir = await IDB.get('dirHandle'), bd = await dir.getDirectoryHandle('00. Bases');
-      { const v = Ord.vazio(); v.rev = 1; v.revId = 'r-inicial'; const w = await (await bd.getFileHandle('ordens-base.json', { create: true })).createWritable(); await w.write(JSON.stringify(v)); await w.close(); }
+      { const v = Ord.vazio(); v.baseId = 'base-teste'; v.rev = 1; v.revId = 'r-inicial'; const w = await (await bd.getFileHandle('ordens-base.json', { create: true })).createWritable(); await w.write(JSON.stringify(v)); await w.close(); }
       await Ord.carregar(true);
       const fh = await bd.getFileHandle('ordens-base.json'), R = JSON.parse(await (await fh.getFile()).text());
       R.competencias = R.competencias || {}; R.competencias['2026-08'] = { outraEstacao: true }; R.rev = (R.rev || 0) + 1; R.revId = 'r-outra'; R.revBy = 'Outra Estação Fictícia';

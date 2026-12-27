@@ -32,7 +32,7 @@ const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs')
     });
     const nada = undefined;
     assert.deepEqual(r.pendNova, { recusou: true, v: 99, novo: 'NAO-APAGAR', externo: nada, gravou: nada, pendente: true, tela: nada, guardada: 'P', baixou: 0, aplicada: false, avisou: true }, 'pendência + base mais nova no intervalo: ' + JSON.stringify(r.pendNova));
-    assert.deepEqual(r.pendOutra, { recusou: false, v: 1, novo: nada, externo: 'E', gravou: 'L', pendente: false, tela: 'L', guardada: nada, baixou: 1, aplicada: false, avisou: false }, 'pendência + outra estação no intervalo: ' + JSON.stringify(r.pendOutra));
+    assert.deepEqual(r.pendOutra, { recusou: false, v: 2, novo: nada, externo: 'E', gravou: 'L', pendente: false, tela: 'L', guardada: nada, baixou: 1, aplicada: false, avisou: false }, 'pendência + outra estação no intervalo: ' + JSON.stringify(r.pendOutra));
     assert.deepEqual(r.semNova, { recusou: true, v: 99, novo: 'NAO-APAGAR', externo: nada, gravou: nada, pendente: false, tela: nada, guardada: nada, baixou: 0, aplicada: false, avisou: true }, 'sem pendência + base mais nova no intervalo: ' + JSON.stringify(r.semNova));
     assert.equal(r.copiaCompleta, true, 'a cópia _NAO-GRAVADO traz a pendência e a alteração nova (que pode depender dela)');
     assert.deepEqual(r.pendRevMaior, { recusou: true, v: 99, pendente: true, guardada: 'P', tela: nada, baixou: 0, avisos: 1, noIdb: true }, 'pendência + base mais nova já na primeira leitura: ' + JSON.stringify(r.pendRevMaior));

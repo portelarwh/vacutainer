@@ -29,4 +29,4 @@ const CADASTRO = {
     producao: { unidadeLancamento: 1000, rotuloUnidade: 'milheiro', continuidadeMin: 30, arredondamentoMeta: [{ de: '2025-01-01', valor: 1000 }, { de: '2026-06-01', valor: 500 }] } },
   calendario: [{ codigo: '2026-12-25', tipo: 'sem produção', nome: 'Natal', ativo: true }, { codigo: '2026-12-26', tipo: 'dia extra', nome: 'Reposição', ativo: true }, { codigo: '2026-12-27', tipo: 'sem produção', nome: 'Inativo', ativo: false }],
 };
-module.exports = { CADASTRO: { schema: 'vac-cadastros', schemaVersion: 2, ...CADASTRO } };
+module.exports = { CADASTRO: { schema: 'vac-cadastros', schemaVersion: 3, ...CADASTRO } };

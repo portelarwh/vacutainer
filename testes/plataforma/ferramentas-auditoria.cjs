@@ -35,8 +35,8 @@ const H = require('../../scripts/html.cjs');
       const cx = await browser.newContext({ timezoneId: fuso || 'America/Sao_Paulo' }), p = await cx.newPage(); p.on('pageerror', e => erros.push('MOT-13: ' + e.message)); await p.route(/^https?:/, r => r.abort());
       await p.clock.setFixedTime(new Date(quando)); await p.setContent(app.assemble('ferramenta/verificar'), { waitUntil: 'load' });
       const r = await p.evaluate(async () => {
-        const v = { id: 'AC-1', prazo: '2026-11-28' }, base = { schemaVersion: 1, rev: 1, exports: { exportsVersion: 1, pendencias: [{ ...v, tipo: 'acaoAVencer', sev: 2, txt: 'a', aPartirDe: '2026-11-26' }, { ...v, tipo: 'acaoVencida', sev: 1, txt: 'v', aPartirDe: '2026-11-29' }] } };
-        const R = await conferir({ nome: 'Pasta fictícia', cortado: false, mapa: new Map([['00. Bases/iniciativas-base.json', new File([JSON.stringify(base)], 'iniciativas-base.json')], ['00. Bases/vacutainer-cadastros.json', new File([JSON.stringify({ schemaVersion: 2, rev: 1, parametros: { fusoHorario: 'America/Sao_Paulo' }, usuarios: [], perfis: [] })], 'vacutainer-cadastros.json')]]) });
+        const v = { id: 'AC-1', prazo: '2026-11-28' }, base = { schemaVersion: 2, baseId: 'base-teste', rev: 1, exports: { exportsVersion: 1, pendencias: [{ ...v, tipo: 'acaoAVencer', sev: 2, txt: 'a', aPartirDe: '2026-11-26' }, { ...v, tipo: 'acaoVencida', sev: 1, txt: 'v', aPartirDe: '2026-11-29' }] } };
+        const R = await conferir({ nome: 'Pasta fictícia', cortado: false, mapa: new Map([['00. Bases/iniciativas-base.json', new File([JSON.stringify(base)], 'iniciativas-base.json')], ['00. Bases/vacutainer-cadastros.json', new File([JSON.stringify({ schemaVersion: 3, baseId: 'base-teste', rev: 1, parametros: { fusoHorario: 'America/Sao_Paulo' }, usuarios: [], perfis: [] })], 'vacutainer-cadastros.json')]]) });
         return R.secoes.find(s => /Pendências publicadas/.test(JSON.stringify(s))).linhas.map(l => JSON.stringify(l)).find(l => /niciativas/.test(l));
       });
       assert.ok(r && r.replace(/"/g, '').includes(esperado.join(',')), quando + ' (urgentes, atenção) = ' + esperado + ': ' + r); await cx.close();
@@ -51,7 +51,7 @@ const H = require('../../scripts/html.cjs');
           ['00. Bases/vacutainer-cadastros.json', f('vacutainer-cadastros.json', { schema: 'vac-cadastros', schemaVersion: 0, rev: 1, appVersion: 'Portal 1.9.108' })],
           ['00. Bases/portal-base.json', f('portal-base.json', 'null')],
           ['00. Bases/oee-vacutainer-base.json', f('oee-vacutainer-base.json', { rev: 1, appVersion: '2.6.51', exports: { exportsVersion: 1 } })],
-          ['00. Bases/perdas-base.json', f('perdas-base.json', { schemaVersion: 1, rev: 1, appVersion: '1.12.22', exports: { exportsVersion: 1 } })]]);
+          ['00. Bases/perdas-base.json', f('perdas-base.json', { schemaVersion: 2, baseId: 'base-teste', rev: 1, appVersion: '1.12.22', exports: { exportsVersion: 1 } })]]);
         let falhou = null, R = null; try { R = await conferir({ nome: 'Pasta fictícia', mapa, cortado: false }); mostrar(R); } catch (e) { falhou = e.message; }
         const linhas = [...document.querySelectorAll('tr')].map(tr => tr.innerText.replace(/\s+/g, ' '));
         const de = arq => linhas.find(l => l.includes(arq)) || '';
@@ -59,7 +59,7 @@ const H = require('../../scripts/html.cjs');
       });
       assert.equal(r.falhou, null, 'a varredura não para no JSON null (A18)');
       assert.match(r.portal, /não é um objeto JSON/, 'JSON null vira erro da linha: ' + r.portal);
-      assert.match(r.cad, /formato 0 \(esperado 2\)/, 'cadastro de formato zero não recebe OK: ' + r.cad);
+      assert.match(r.cad, /formato 0 \(esperado 3\)/, 'cadastro de formato zero não recebe OK: ' + r.cad);
       assert.match(r.oee, /sem versão de formato/, 'base sem schemaVersion não recebe OK: ' + r.oee);
       assert.doesNotMatch(r.perdas, /sem versão de formato|não é um objeto/, 'base com schemaVersion segue normal');
       console.log('ok A18 Verificar pasta: JSON null é erro da linha e a varredura continua; formato zero e base sem schemaVersion não recebem OK');

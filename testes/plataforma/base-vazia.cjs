@@ -45,7 +45,7 @@ const files = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', per
         await f.evaluate(() => Store.commit({ k: 'nova', a: { id: 'AC-BV-1', titulo: 'Primeira ação na pasta nova (fictícia)', descricao: '', status: 'a fazer', prioridade: 'media', responsavel: '', responsavelId: '', apoios: [], apoiosIds: [], prazo: null, criadaEm: '2026-11-27T13:00:00Z', origem: { tipo: 'manual' }, vinculos: [], checklist: [], comentarios: [], evidencias: [] } }));
         let a = null; for (let i = 0; i < 40; i++) { await f.waitForTimeout(500); a = await arquivo(); if (a.txt.includes('AC-BV-1')) break; }
         const d = JSON.parse(a.txt);
-        assert.ok(a.size > 0 && d.schema === 'vac-iniciativas' && d.schemaVersion === 1 && d.acoes.some(x => x.id === 'AC-BV-1'), 'a primeira gravação cria a base no lugar do arquivo vazio');
+        assert.ok(a.size > 0 && d.schema === 'vac-iniciativas' && d.schemaVersion === 2 && !!d.baseId && d.acoes.some(x => x.id === 'AC-BV-1'), 'a primeira gravação cria a base no lugar do arquivo vazio');
         console.log('ok inic: a primeira gravação cria a base (schema, schemaVersion e a ação) no lugar do arquivo vazio');
       }
       assert.deepEqual(erros, [], alvo + ': sem erro de JavaScript'); await ctx.close();

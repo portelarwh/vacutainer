@@ -25,7 +25,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     // A01 e A09 · Gestão de Gel
     { const { p, f } = await modulo('gel', 'Gestão de Gel');
       const r = await f.evaluate(async () => {
-        const mud = cfg => ({ lps: { del: [], set: [] }, closed: { del: [], set: [] }, events: [], imports: [], config: cfg });
+        const mud = cfg => ({ lps: { del: [], set: [] }, closed: { del: [], set: [] }, events: [], imports: [], config: cfg, _base: S.baseId });
         const externa = (() => { const d = JSON.parse(JSON.stringify(snapshotData())); d.config = { ...d.config, testeExterno: 'outra estação' }; return d; })();
         const gravadas = []; let leituras = 0, segunda = null;
         FS.base = { getFileHandle: async () => ({}) }; FS.on = true; FS.pending = []; FS.err = ''; FS.mod = 1; FS.rev = 4; FS.revBy = 'eu';
