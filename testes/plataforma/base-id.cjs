@@ -28,7 +28,8 @@ const M = {
     pronto: () => Store.mode === 'pasta' && Cad.D && Cad.fonte === 'pasta' && !Cad.gravando, faz: async t => { Cad.podeEditar = () => true; Cad.podeEditarAssunto = () => true; Cad.nivelAssunto = () => 'editar'; await Cad.confirmar(Cad.op({ acao: 'edição', tipo: 'parametros', codigo: null, mudancas: { [t]: { antes: Cad.D.parametros?.[t] ?? null, depois: t } }, motivo: null }), 'Salvo'); }, grava: async () => { Cad.mod = 0; await Cad.ler(); if (Cad.fila.length) await Cad.gravar(); }, calmo: () => !Cad.gravando, fila: () => Cad.fila.length + Cad.retidas.length, desenha: () => { }, motivo: () => [Cad.err, Cad._m, document.body.innerText].join(' '), saida: '[data-vac-troca="gravar"]' },
   gel: { titulo: 'Módulo Gestão de Gel', arq: 'fifo-base.json', pronto: () => S.mode === 'file' && FS.on && !FS.busy, faz: async t => { const ch = newCh(); ch.events.push({ id: uid(), type: 'obs', at: nowDT(), lp: '', batch: '', material: '', resp: 'Pessoa Fictícia A', text: t, blocking: false }); try { await backend.commit(ch); } catch (e) { } }, grava: () => fsRefresh().then(() => FS.pending.length ? fsFlush() : 0), calmo: () => !FS.busy, fila: () => FS.pending.length + FS.troc.length, desenha: () => render(), motivo: () => [FS.err, document.body.innerText].join(' '), saida: '[data-vac-troca="gravar"]' }
 };
-(async () => {
+module.exports = { M };   /* base-id-copia usa os mesmos motores */
+if (require.main === module) (async () => {
   for (const [id, m] of Object.entries(M)) {
     if (so.length && !so.includes(id)) continue;
     await duas(m.rota || id, m.titulo, async A => {
@@ -70,7 +71,7 @@ const M = {
           caso(e3.entrou && !e3.fila && e3.id === 'base-x' && !/"_base"|"_anc"/.test(JSON.stringify(await ler())), `${id} · 3 a base original volta: a guardada grava nela, sem _base no arquivo`, e3); }
         // 4
         let t4 = t1; if (id !== 'perdas') { const o4 = await ler(); if (id === 'ordens') { await ev(() => { window.__cai = 1; }); await faz('b4'); await ev(() => { window.__cai = 0; }); t4 = 'b4'; await por(Y(o4, 'base-w')); } else { await por(Y(o4, 'base-w')); t4 = await faz('zzbid4'); } await grava(); await ev(m.desenha); await A.f.waitForTimeout(500); }
-        const antes4 = await tem(t4), idAntes = (await ler()).baseId; await A.f.evaluate(s => { const b = document.querySelector(s); if (b) b.click(); }, m.saida);
+        const antes4 = await tem(t4), idAntes = (await ler()).baseId; await A.f.locator(m.saida).first().click({ timeout: 10000 }).catch(e => console.log(id + ' · clique na saída: ' + e.message.slice(0, 300)));   /* clique de verdade: botão oculto não vale */
         if (m.confirma) { await A.f.locator('.modal .btn.primary, .modal .btn.danger, .overlay .btn.primary, .overlay .btn.danger').last().click({ timeout: 5000 }).catch(() => { }); }
         await A.f.waitForTimeout(1500); await assenta(); const e4 = { antes4, entrou: await tem(t4), fila: await ev(m.fila), id: (await ler()).baseId, idAntes, m: (await ev(m.motivo)).slice(0, 160) };
         caso(!antes4 && e4.entrou && !e4.fila && e4.id === idAntes, `${id} · 4 a saída da tela grava na base de agora e a identidade dela não muda`, e4);

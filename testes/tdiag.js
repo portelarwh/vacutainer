@@ -36,7 +36,7 @@ const f02=await g.evaluate(async()=>{let txt='{"rev":5,"revBy":"outro","schemaVe
       const x={rev:o.rev+1,revBy:'outro',schemaVersion:2,baseId:'base-teste'};txt=JSON.stringify({...x,lps:[]});mod++}}}};
   const dir={async getFileHandle(){return arq},async getDirectoryHandle(){return dir},async *entries(){}};
   S.mode='file';FS.base=dir;FS.mod=0;FS.rev=5;FS.revBy='outro';FS.pending=[];FS.err='';ui.demo=false;
-  const ch={lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tE',type:'nota',at:nowDT(),text:'teste F02'}],imports:[]};
+  const ch={lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tE',type:'nota',at:nowDT(),text:'teste F02'}],imports:[],_base:'base-teste'};
   FS.pending.push(ch);await fsFlush();const r={pend:FS.pending.length,err:FS.err};S.mode='local';FS.base=null;FS.pending=[];return r});
 ok(f02.pend===1&&/simultânea/.test(f02.err),`F02: 3 colisões seguidas mantêm a alteração na fila (${f02.pend} pendente) com o aviso "${f02.err.slice(0,60)}…"`);
 
@@ -148,7 +148,7 @@ ok(s2.includes('teste SOME')&&!s2.includes('Não encontrei perdas-base.json'),'B
 const g4=await nova('Gestão-Gel-Vacutainer.html','GM');
 const m4=await g4.evaluate(async PASTA=>{const X=eval(PASTA);X.files[BASE_FILE]={txt:'{"rev":5,"revBy":"outro","schemaVersion":2,"baseId":"base-teste","lps":[]}',mod:1};X.F.cabFalha=true;
   S.mode='file';FS.base=X.dir;FS.mod=0;FS.rev=5;FS.revBy='outro';FS.pending=[];FS.err='';ui.demo=false;
-  FS.pending.push({lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tM4',type:'nota',at:nowDT(),text:'teste M04'}],imports:[]});
+  FS.pending.push({lps:{del:[],set:[]},closed:{del:[],set:[]},events:[{id:'tM4',type:'nota',at:nowDT(),text:'teste M04'}],imports:[],_base:'base-teste'});
   await fsFlush();const r={pend:FS.pending.length,err:FS.err};S.mode='local';FS.base=null;FS.pending=[];return r},PASTA);
 ok(m4.pend===1&&/conferir a gravação/.test(m4.err),`M04: releitura de confirmação falhou → a fila fica (${m4.pend}) com aviso`);
 
