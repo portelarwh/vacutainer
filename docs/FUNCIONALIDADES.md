@@ -1389,6 +1389,17 @@ Aprovado pelo responsável em 26/12/2026. Operador, Liderança e Supervisor veem
 - **Página inicial:** `INICIAL_ONDE` (modulo/App) repete os nomes de `VAC_INICIAL_ALVO` (comum/bases). O teste compara os dois.
 - Teste: `testes/plataforma/menu-funcao.cjs`.
 
+## TELA-PILOTO · Consulta de todo dia com menos rolagem (27/12/2026; em revisão)
+
+Aprovado pelo responsável em 26/12/2026. Só tela: número, unidade, filtro, meta, período, permissão e formato de base não mudam.
+
+- **OEE na primeira tela (Produção › Visão geral).** Em 1366×768 e com o navegador em 125%, OEE, meta e desvio aparecem sem rolar, com a faixa e o cabeçalho da casca. As folgas diminuíram. "Recolher tudo / Expandir tudo" fica na linha do título "Situação do período". Em tela média, a Visão e os filtros ocupam uma linha só. Nada foi escondido. Abaixo de 700 px, igual a antes. O cartão de filtros é o mesmo de Paradas e Resultados. Estilos em `VGL` (motor/oee).
+- **Mês inteiro (Visão da linha › Produção boa por dia).** Até 31 dias, quando os dias não cabem numa linha, o gráfico se divide em linhas de mesma escala, sem rolar para o lado. A unidade ("mil peças") aparece uma vez, no alto. O dia traz o mês só no começo da linha e na virada do mês. Acima de 31 dias o gráfico ainda rola. `MonthBars` (modulo/components/ui).
+- **Últimos 7 dias (Reunião diária).** OEE e meta de cada dia, até o dia escolhido, do `porDia` publicado pela Produção; no recorte de turno, do `porDiaTurno`. Dia sem linha publicada, sem lançamento ou sem OEE fica "—". Zero lançado aparece como 0,0%. Não há média. O PDF e a fotografia da reunião não levam esse quadro. `reuOee7` (motor/portal).
+- **Pendências e ações.** Sem escolha da pessoa, abre em Minhas; com Minhas vazia, abre em Linha e diz por quê. A escolha vale enquanto a página estiver aberta; recarregar começa de novo. A releitura da pasta não troca a visão de quem está lendo. Com Iniciativas em erro, fica em Minhas. `filaAbre` (motor/portal).
+- **Um sinal só.** O desvio e a comparação positivos da Visão geral mostravam "++". `U.pp` já traz o sinal: quem o usa não acrescenta outro.
+- Teste: `testes/plataforma/tela-piloto.cjs` (28, 30 e 31 dias, um dia só, sem meta e sem dados, em 1366×768, 125%, 1920×1080 e 360 px).
+
 ## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
 
 Pedido do responsável (07/12/2026), a partir da revisão de código. Sem base nova.
