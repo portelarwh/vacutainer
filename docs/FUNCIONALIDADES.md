@@ -20,7 +20,7 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 - **Início.** O scrap de um dia sem produção lançada também fica fora da soma, e o cartão "Scrap informado" diz quantos dias ficaram fora.
 - **Teste.** `um-oee` (modo normal, resultados escritos à mão): compara realizado, reportado, real, Painel, Mensal, Semanal, Histórico, TV, SQDCP, Excel, Administração, casca e pacote do celular.
 
-## N-CONF · Confiabilidade do OEE considera a perda explicada (26/12/2026; em revisão)
+## N-CONF · Confiabilidade do OEE considera a perda explicada · plataforma 4.0.6, Produção 3.2.7 (27/12/2026; em revisão)
 
 Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão geral diziam "Alta" num dia em que o Lançamento mostrava a Qualidade do apontamento como "crítico". Agora usam o mesmo veredito do Lançamento (`Engine.pointingQuality`), sem limite novo.
 
@@ -32,6 +32,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Texto.** Diz o motivo: "79,00% da perda explicada (mínimo 80,00%)", com "nível crítico" quando for o caso. Se o arredondamento igualar os dois números, aparecem mais casas ou "menos de".
 - **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
+- **Limite.** No modo 2, uma parada sem turno que desconta do tempo planejado e fica fora do filtro pode levar uma "Média" a "Baixa". É raro, e o cartão mostra a faixa de X% a Y%.
 - **Limite.** O clique abre Pendências, que lista cobertura baixa só dos últimos 7 dias; num período mais antigo, o motivo aparece no cartão e não na lista.
 - **Limite.** No dia de hoje em andamento, as horas que ainda não passaram contam como perda, e o nível cai até a N-HOJE entrar.
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
