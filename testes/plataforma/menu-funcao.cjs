@@ -15,7 +15,7 @@ const OEE_V1 = ['overview', 'launch', 'pend', 'stops', 'history', 'plan', 'sqdcp
 // função → [menu, abas da Visão da linha, { página: abas }]; [] = uma aba só, sem faixa
 const FUNCAO = {
   OPER: [['Visão da linha', 'Produção'], [], { 'Produção': ['overview', 'launch'] }],
-  LIDER: [['Visão da linha', 'Produção'], ['resultado', 'reuniao'], { 'Produção': ['overview', 'launch', 'pend'] }],
+  LIDER: [['Visão da linha', 'Produção'], ['resultado', 'pendencias', 'reuniao'], { 'Produção': ['overview', 'launch', 'pend'] }],
   SUP: [['Visão da linha', 'Iniciativas / Ações'], ['resultado', 'reuniao'], { 'Iniciativas / Ações': [] }]
 };
 const NAV = 'nav[aria-label="Navegação principal"]';
@@ -104,7 +104,13 @@ const NAV = 'nav[aria-label="Navegação principal"]';
 
     // 5 · permissão, página inicial da pessoa, quem edita o cadastro e visão completa
     await gravaCad(c => { const u = c.usuarios.find(x => x.codigo === 'M-LIDER'), o = c.perfis.find(x => x.codigo === 'OPER'), s = c.perfis.find(x => x.codigo === 'SUP'); u.paginaInicial = 'Gestão de Gel › Operação'; o.permissoes.oee.ver = false; s.assuntos = { turnos: 'editar' }; });
-    await recarrega(); await ate(menu, ['Visão da linha', 'Produção', 'Gestão de Gel'], 'a página inicial da pessoa sempre aparece'); await ir('Gestão de Gel'); await ate(async () => (await faixa()).includes('op'), true, 'com a aba inicial dela'); await ir('Visão da linha');
+    await recarrega(); await ate(menu, ['Visão da linha', 'Produção', 'Gestão de Gel'], 'a página inicial da pessoa sempre aparece'); await ir('Gestão de Gel'); await ate(async () => (await faixa()).includes('op'), true, 'com a aba inicial dela');
+    // com "todas" ligada nada do menu curto some: a página inicial, a aberta e a aba aberta continuam à vista
+    const comGel = [...HOJE.slice(0, 3), 'Gestão de Gel', ...HOJE.slice(3)]; await p.click(TODAS); await ate(menu, comGel, '"todas" mantém a página inicial, aberta'); assert.equal(await ativo(), 'Gestão de Gel'); await ate(async () => (await faixa()).includes('op'), true, '"todas" mantém a aba inicial');
+    await ir('Visão da linha'); await ate(menu, comGel, '"todas" mantém a página inicial, fechada');
+    await p.evaluate(() => { location.hash = '#/saude'; }); await ate(menu, [...comGel, 'Saúde dos dados'], '"todas" mostra a página aberta fora da V1');
+    await p.evaluate(() => { location.hash = '#/oee?tab=config'; }); await ate(faixa, [...OEE_V1.slice(0, 6), 'config', 'sqdcp'], '"todas" mostra a aba aberta fora da V1'); await ate(abaAtiva, 'config');
+    await ir('Visão da linha'); await p.click(TODAS); await ate(menu, ['Visão da linha', 'Produção', 'Gestão de Gel']);
     await entra(PESSOAS.OPER); await ate(menu, ['Visão da linha'], 'página sem permissão não aparece, nem sendo a inicial');
     await entra(PESSOAS.SUP); await ate(menu, ['Visão da linha', 'Iniciativas / Ações', 'Administração'], 'quem edita o cadastro continua com a Administração');
     await gravaCad(c => { c.perfis.find(x => x.codigo === 'SUP').visao = 'completa'; c.usuarios.find(x => x.codigo === 'M-LIDER').paginaInicial = 'Produção › Plano do mês'; });

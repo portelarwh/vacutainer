@@ -78868,7 +78868,7 @@ const visaoAba = (pg, aba, completa) => completa || !(pg in VISAO_V1) || VISAO_V
    Além da lista aparecem a página e a aba abertas agora, a aba que a página abre sozinha, a página inicial da pessoa e a Administração de quem edita o cadastro. */
 const MENU_FUNCAO = {
   OPER: { inicio: ["resultado"], oee: ["overview", "launch"] },
-  LIDER: { inicio: ["resultado", "reuniao"], oee: ["overview", "launch", "pend"] },
+  LIDER: { inicio: ["resultado", "pendencias", "reuniao"], oee: ["overview", "launch", "pend"] },
   SUP: { inicio: ["resultado", "reuniao"], inic: ["acoes"] }
 };
 const menuDaFuncao = (perfil) => perfil &amp;&amp; !visaoCompleta(perfil) &amp;&amp; Object.hasOwn(MENU_FUNCAO, perfil.codigo) ? MENU_FUNCAO[perfil.codigo] : null;
@@ -79043,9 +79043,9 @@ function App() {
   const chaveTodas = (demo ? "vac.platform.demo.menuTodas." : "vac.casca.menuTodas.") + userId, [todasAgora, setTodasAgora] = useState({});
   const verTodas = todasAgora[chaveTodas] ?? (() => { try { return localStorage.getItem(chaveTodas) === "1"; } catch (e) { return false; } })();
   const funcao = menuDaFuncao(profile), meuMenu = verTodas ? null : funcao, [pgInicial, abaInicial] = inicialDe(user, profile);
-  const noMenu = (pg) => meuMenu ? profile.permissoes?.[pg]?.ver !== false &amp;&amp; (pg in meuMenu || pg === route.page || pg === pgInicial || pg === "portal" &amp;&amp; editaCadastro(profile)) : moduleAllowed(pg);
+  const noMenu = (pg) => funcao ? profile.permissoes?.[pg]?.ver !== false &amp;&amp; (pg === route.page || pg === pgInicial || (meuMenu ? pg in meuMenu || pg === "portal" &amp;&amp; editaCadastro(profile) : pageVisivel(pg))) : moduleAllowed(pg);   /* a aberta e a inicial ficam também com "todas" ligada: ela nunca mostra menos que o menu curto */
   /* faixa de abas: hoje = as que a visão mostra; todas = as que a página tem; fixas = a aberta e a que a página abre sozinha */
-  const naFaixa = (pg, hoje, todas, fixas) => meuMenu ? todas.filter((t) => fixas.includes(t.id) || pg === pgInicial &amp;&amp; t.id === abaInicial || hoje.some((h) => h.id === t.id) &amp;&amp; (!meuMenu[pg] || meuMenu[pg].includes(t.id))) : hoje;
+  const naFaixa = (pg, hoje, todas, fixas) => funcao ? todas.filter((t) => fixas.includes(t.id) || pg === pgInicial &amp;&amp; t.id === abaInicial || hoje.some((h) => h.id === t.id) &amp;&amp; (!meuMenu?.[pg] || meuMenu[pg].includes(t.id))) : hoje;
   const shellTabs0 = SHELL_TABS[route.page] || null, shellTabs = shellTabs0 ? shellTabs0.filter((t) => abaVisivel(route.page, t[0])) : null, shellTab = shellTabs0 ? shellTabs0.find((t) => t[0] === route.tab) || shellTabs[0] || shellTabs0[0] : null;   /* a aba pedida no endereço abre mesmo fora da V1 (o login sem sessão vem pela Situação da linha); a V1 só a tira da faixa */
   const embedded = shellTab &amp;&amp; shellTab[2] ? moduleOf(shellTab[3] || "portal") : null, pageId = embedded ? embedded.id : route.page;
   const current = embedded || moduleOf(route.page);
