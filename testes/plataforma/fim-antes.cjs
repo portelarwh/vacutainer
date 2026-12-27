@@ -2,7 +2,7 @@
 // turno. Modo normal, pasta OPFS, clique real. Prova que o gravado (evento, auditoria e resultado do dia) é igual ao do botão do Abono, que
 // nada é gravado antes de salvar e os casos em que o botão não aparece. Valores esperados escritos à mão. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
-duas(async ({ A, erros, arquivo }) => {
+duas(async ({ A, B, erros, arquivo }) => {
   const f = A.f, BT = '[data-ajuste="encerrada"]';
   const grava = async () => { await f.evaluate(() => Store.flush().catch(() => { })); await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
   /* 2º Turno 14:30–23:00; o plano (ORD-DEMO) passa a terminar às 21:00; as duas últimas horas ficam em branco; sem caixas do servidor */
@@ -101,5 +101,46 @@ duas(async ({ A, erros, arquivo }) => {
   await f.evaluate(() => { vacPodeAqui = window.__pode; renderNow(); }); assert.equal(await quantos(), 1);
   await f.evaluate(() => { localStorage.removeItem('vac.sessao'); renderNow(); }); assert.equal(await quantos(), 0, 'sem sessão');
   console.log('ok fora: ' + Object.keys(fora).join(', ') + ', hoje antes do fim, sem permissão e sem sessão');
+  await f.evaluate(() => localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: Date.now() + 3600000 })));
+
+  // 5. hora cortada pelo fim do plano: PPH 72.000; com o plano até 21:05 cabem 72.000 × 5 ÷ 60 = 6.000 peças em 21:00–22:00
+  assert.equal(await f.evaluate(() => Engine.computeDay(db(), curDay()).flat.find(x => x.iv.start === 1260).pph), 72000, 'PPH da base fictícia');
+  for (const [good, n] of [[60000, 0], [6001, 0], [6000, 1], [5999, 1]]) { await montar({ ordem: { end: '2026-11-15T21:05' }, good: [[1260, good]] }); assert.equal(await quantos(), n, `plano até 21:05 e ${good} peças em 21:00–22:00`); }
+  console.log('ok hora cortada: 6.000 cabem até 21:05; 6.001 e 60.000 não');
+
+  // 6. ordens que não são deste turno
+  const antiga = (mes, o) => f.evaluate(([mes, o]) => { Store.mutate(d => { d.monthPlans = d.monthPlans.filter(p => p.id !== 'pv'); if (!mes) return; const p = d.monthPlans.find(x => x.month === '2026-11'), v = { ...p.orders[0], id: 'velha', order: '9', startReal: null, end: null, endReal: null, ...o };
+    if (mes === '2026-11') p.orders.push(v); else d.monthPlans.push({ ...JSON.parse(JSON.stringify(p)), id: 'pv', month: mes, orders: [v] }); }); Engine.bumpConfig(); renderNow(); }, [mes, o]);
+  await montar(); await antiga('2026-06', { start: '2026-06-10T06:00' }); assert.equal(await quantos(), 1, 'ordem de junho, sem fim, não tira o botão');
+  await antiga('2026-06', { start: null }); assert.equal(await quantos(), 1, 'ordem de outro mês sem datas não tira o botão');
+  await montar(); await antiga('2026-11', { start: '2026-11-03T06:00' }); assert.equal(await quantos(), 1, 'ordem do dia 3, sem fim, já sucedida');
+  await montar(); await antiga('2026-11', { start: '2026-11-15T10:00' }); assert.equal(await quantos(), 0, 'ordem deste dia sem fim: plano incompleto');
+  await montar(); await antiga(null); console.log('ok ordem de outro mês ou já sucedida não tira o botão');
+
+  // 7. outra estação muda o turno ou o plano com a janela aberta: nada é gravado, a janela diz o que mudou
+  const g = B.f, noArq = async () => (await arquivo('oee-vacutainer-base.json')).productionDays.find(x => x.date === '2026-11-15');
+  const mudancas = {
+    produção: ['produção lançada em 22:00.23:00', d => { d.productionDays.find(x => x.date === '2026-11-15').shifts[1].intervals.find(i => i.start === 1320).good = 50000; }],
+    plano: ['o plano agora vai até o fim do turno', d => { d.monthPlans.find(p => p.month === '2026-11').orders[0].end = '2026-11-15T23:00'; }],
+    'plano dentro do turno': ['o plano agora termina às 22:00', d => { d.monthPlans.find(p => p.month === '2026-11').orders[0].end = '2026-11-15T22:00'; }],
+    'turno fechado': ['o turno foi fechado', d => { d.productionDays.find(x => x.date === '2026-11-15').shifts[1].status = 'fechado'; }]
+  };
+  const toasts = () => f.evaluate(() => [...document.querySelectorAll('.toast')].map(x => x.textContent).join(' | ')), semToast = () => f.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
+  const outra = async fn => { await g.evaluate(async src => { await Store.checkExternal(); const fn = eval(src); Store.mutate(d => { fn(d); const y = d.productionDays.find(x => x.date === '2026-11-15'); y._rev = (y._rev || 0) + 1; y.revision = (y.revision || 0) + 1; }); await Store.flush(); }, '(' + fn + ')'); await g.waitForFunction(() => !Store.S.dirty && !Store.S.saving); };
+  for (const [nome, [txt, fn]] of Object.entries(mudancas)) {
+    await montar(); await grava(); await f.click(BT); await f.waitForSelector('#abOk'); await outra(fn); await semToast();
+    await f.click('#abOk'); await f.waitForFunction(() => { const e = document.querySelector('#abErr'); return !e || e.textContent; }, null, { timeout: 30000 });
+    const erro = await f.evaluate(() => (document.querySelector('#abErr') || {}).textContent || '');
+    assert.match(erro, new RegExp('não foi gravado.*' + txt), nome); assert.doesNotMatch(await toasts(), /Abono salvo/, nome); await grava();
+    assert.equal((await noArq()).events.filter(e => e.abono && !e.deleted).length, 0, nome + ': nada gravado');
+  }
+  // a outra estação grava entre a conferência e a escrita: a reaplicação confere de novo
+  await montar(); await grava(); await f.click(BT); await f.waitForSelector('#abOk'); await semToast();
+  await f.evaluate(() => { const o = Actions.saveAbono; window.__sa = o; window.__pausa = new Promise(r => { window.__solta = r; }); const fl = Store.flush; window.__fl = fl; Actions.saveAbono = (...a) => { const r = o(...a); window.__gravou = true; Store.flush = async () => { await window.__pausa; Store.flush = fl; return fl(); }; return r; }; });
+  await outra(mudancas.produção[1]);   /* a escrita de A relê a base de B */
+  await f.evaluate(() => { const c = Store.checkExternal; Store.checkExternal = async () => { Store.checkExternal = c; return null; }; });   /* A não viu a mudança na releitura */
+  await f.click('#abOk'); await f.waitForFunction(() => window.__gravou); await f.evaluate(() => { window.__solta(); Actions.saveAbono = window.__sa; }); await f.waitForFunction(() => !document.querySelector('#abOk'), null, { timeout: 30000 });
+  assert.doesNotMatch(await toasts(), /Abono salvo/, 'corrida: não diz que salvou'); assert.equal((await noArq()).events.filter(e => e.abono && !e.deleted).length, 0, 'corrida: nada gravado');
+  console.log('ok outra estação: produção, plano, turno fechado e corrida na gravação');
   assert.deepEqual(erros.A, [], 'sem erro de JavaScript');
 }, { relogio: '2026-11-16T12:00:00Z' }).catch(e => { console.error(e); process.exit(1); });

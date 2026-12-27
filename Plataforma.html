@@ -16564,6 +16564,7 @@ const Actions = (() => {
   function saveAbono(dayId, psId, data0) {
     return Store.mutate((db, audit) => {
       const d = dayById(db, dayId); const ps = d.shifts.find(s => s.id === psId); assertEditable(d, ps);
+      if (data0._confere) data0._confere(db);   /* FIM-ANTES: só na janela aberta pelo alerta; vale de novo se a gravação for reaplicada */
       let data = data0;
       if (data0.id) { const e0 = d.events.find(e => e.id === data0.id); if (!e0 || e0.deleted) throw new Error(EXCLUIDO);
         if (data0._visto) { const timed0 = data0.start != null &amp;&amp; data0.end != null, m = mesclarReg('abono', e0, { codeId: data0.codeId || e0.codeId, start: timed0 ? data0.start : null, end: timed0 ? data0.end : null, minutes: timed0 ? null : (data0.minutes == null ? null : +data0.minutes), note: data0.motivo || '' }, data0._visto);
@@ -21994,7 +21995,12 @@ function abonoModal(day, psId, evId, plano) {   /* plano: { fim, ... } de FimAnt
           let s = g.mode === 't' ? timeIn(g.start, base) : null, e = g.mode === 't' ? timeIn(g.end, base) : null;
           if (g.mode === 't' &amp;&amp; (s == null || e == null)) throw new Error('Informe início e fim.');
           if (e != null &amp;&amp; e <= s) e += 1440;
-          Actions.saveAbono(day.id, psId, { id: ev &amp;&amp; ev.id, codeId: el.querySelector('#abC').value, motivo: el.querySelector('#abM').value.trim(), minutes: g.mode === 'm' ? g.dur : null, start: s, end: e, _visto: visto });
+          const dados = { id: ev &amp;&amp; ev.id, codeId: el.querySelector('#abC').value, motivo: el.querySelector('#abM').value.trim(), minutes: g.mode === 'm' ? g.dur : null, start: s, end: e, _visto: visto };
+          if (plano) {   /* FIM-ANTES: relê e confere antes de gravar */
+            const erro = er => { ok.disabled = false; if (document.contains(el)) el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; else toast(friendly(er), true); el.querySelector('#abErr').scrollIntoView({ block: 'nearest' }); };
+            ok.disabled = true; FimAntes.salvar(day.id, psId, dados, plano, noClique('o abono')).then(foi => { close(); if (foi) toast('Abono salvo.'); }, erro); return;
+          }
+          Actions.saveAbono(day.id, psId, dados);
           close(); toast('Abono salvo.');
         } catch (er) {
           if (er &amp;&amp; er.choque &amp;&amp; ev) { const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id); if (fe) visto = Actions.vistoRegApos('abono', visto, fe, er.choque); }
@@ -25569,37 +25575,63 @@ document.addEventListener('click', e => { const m = document.getElementById('dMa
    "Produção encerrada antes" do Abono se o plano acaba antes do turno. Só abre a janela do Abono preenchida: quem grava é o Salvar dela
    (Actions.saveAbono). Na dúvida, devolve null e o botão não aparece; os casos estão em docs/FUNCIONALIDADES.md › FIM-ANTES. */
 const FimAntes = {
-  /* fim do plano no turno, em minutos do dia operacional; null = não acaba dentro do turno ou o plano não diz */
-  fimPlano(day, s0, s1) {
+  /* fim do plano no turno, em minutos do dia operacional: { fim, ordens } ou { motivo } */
+  fimPlano(day, s0, s1, B) {
     const base = ServerData.dayStartMin(day.date), real = (o, k) => o[k + 'Real'] &amp;&amp; o[k + 'Src'] !== 'apurado' ? o[k + 'Real'] : o[k];
     const min = (v, dia) => { const t = String(v || ''), m = t.length >= 16 ? ServerData.tm(t) : t.length === 10 ? ServerData.tm(t + 'T' + dia) : NaN; return isFinite(m) ? m - base : null; };
-    let fim = null, ordens = [];
-    for (const plan of db().monthPlans || []) if (!plan.deleted &amp;&amp; plan.lineId === day.lineId) for (const o of plan.orders || []) {
+    const meses = [day.date, U.addDays(day.date, Math.floor((s1 - 1) / 1440))].map(d => d.slice(0, 7)), toca = [], abertas = [];
+    for (const plan of B.monthPlans || []) if (!plan.deleted &amp;&amp; plan.lineId === day.lineId) for (const o of plan.orders || []) {
       if (o.deleted) continue;
       const a = min(real(o, 'start'), '00:00'), fTxt = real(o, 'end'), b = min(fTxt, '23:59');
       if ((a != null &amp;&amp; a >= s1) || (b != null &amp;&amp; b <= s0)) continue;   /* não toca o turno */
-      if (b == null || String(fTxt).length < 16) return null;   /* sem data ou sem hora de fim: plano incompleto */
-      if (fim == null || b > fim) { fim = b; ordens = []; }
-      if (b === fim) ordens.push({ o, plan });
+      if (b != null) toca.push({ o, plan, a, b, hora: String(fTxt).length >= 16 }); else if (a != null || meses.includes(plan.month)) abertas.push(a);
     }
-    return fim != null &amp;&amp; fim > s0 &amp;&amp; fim < s1 ? { fim, ordens } : null;
+    /* ordem sem fim: a que começou num dia anterior já foi sucedida pela ordem deste turno que começou depois dela; as demais deixam o plano incompleto */
+    if (toca.some(x => !x.hora) || abertas.some(a => a == null || a >= 0 || !toca.some(x => x.a != null &amp;&amp; x.a > a))) return { motivo: 'o plano deste turno tem ordem sem data ou sem hora de fim' };
+    if (!toca.length) return { motivo: 'o plano não tem ordem neste turno' };
+    const fim = Math.max(...toca.map(x => x.b));
+    return fim >= s1 ? { motivo: `o plano agora vai até ${fim > s1 ? 'depois d' : ''}o fim do turno` } : { fim, ordens: toca.filter(x => x.b === fim) };
   },
-  caso(day, res, psId) {
-    const ps = day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted);
-    if (!ps || ps.off || ps.summary || res.modoDia || locked(day, ps) || !Ajuste.pode('lancar') || TotalTurno.ehTotal(ps)) return null;
-    const s0 = U.toMin(ps.snap.start); let s1 = U.toMin(ps.snap.end); if (s0 == null || s1 == null) return null; if (s1 <= s0) s1 += 1440;
-    const P = this.fimPlano(day, s0, s1); if (!P) return null;
-    const fim = P.fim, agora = opNowMin(day.date, day.date > U.today() ? -1 : 99999); if (agora < fim) return null;
-    const ivs = ps.intervals.filter(i => !i.deleted), dep = ivs.filter(i => i.end > fim);
-    if (!dep.length || dep.some(i => i.end > s1 || (i.start >= fim &amp;&amp; +i.good > 0))) return null;   /* hora extra depois do turno, ou produção depois do fim */
-    if (res.shifts.some(sr => sr.ps !== ps &amp;&amp; U.toMin(sr.ps.snap.start) >= s1 &amp;&amp; sr.agg.good > 0)) return null;   /* o turno seguinte do dia produziu: a linha não encerrou */
+  /* { F } quando dá para oferecer; senão { motivo } */
+  avalia(day, res, psId, B = db()) {
+    const nao = motivo => ({ motivo }), ps = day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted);
+    if (!ps) return nao('o turno saiu do dia');
+    if (locked(day, ps)) return nao(day.status === 'fechado' ? 'o dia foi fechado' : 'o turno foi fechado');
+    if (ps.off) return nao('o turno está marcado como sem produção');
+    if (res.modoDia || ps.summary || TotalTurno.ehTotal(ps)) return nao('o turno não está lançado hora a hora');
+    if (!Ajuste.pode('lancar')) return nao('seu perfil não permite lançar');
+    const s0 = U.toMin(ps.snap.start); let s1 = U.toMin(ps.snap.end); if (s0 == null || s1 == null) return nao('o turno está sem horário'); if (s1 <= s0) s1 += 1440;
+    const P = this.fimPlano(day, s0, s1, B); if (P.motivo) return P;
+    const fim = P.fim, agora = opNowMin(day.date, day.date > U.today() ? -1 : 99999); if (agora < fim) return nao(`o plano agora termina às ${U.hhmm(fim)}, que ainda não chegou`);
+    const fl = (res.flat || []).filter(f => f.ps.id === ps.id), dep = fl.filter(f => f.iv.end > fim);
+    if (!dep.length || dep.some(f => f.iv.end > s1)) return nao('há hora extra depois do turno');
+    for (const f of dep) if (f.good > 0) {
+      /* hora cortada pelo fim do plano: a capacidade que sobra nela com o abono é a do motor (capDec) menos a dos minutos abonados */
+      if (f.iv.start >= fim || !(f.pph > 0) || f.good > f.capDec - f.pph * (f.iv.end - fim) / 60 + 1e-6) return nao(`há produção lançada em ${U.range(f.iv.start, f.iv.end)} além do que cabe até o fim do plano (${U.hhmm(fim)})`);
+    }
+    if (res.shifts.some(sr => sr.ps.id !== ps.id &amp;&amp; U.toMin(sr.ps.snap.start) >= s1 &amp;&amp; sr.agg.good > 0)) return nao('o turno seguinte já tem produção');   /* a linha não encerrou */
     for (const e of day.events || []) {
       if (e.deleted) continue;
-      if (e.start != null &amp;&amp; e.end != null) { if (U.overlap(e.start, e.end, fim, s1) > 0) return null; }
-      else if (e.intervalId ? dep.some(i => i.id === e.intervalId) : e.productionShiftId === ps.id &amp;&amp; (!e.abono || e.note === 'Produção encerrada antes')) return null;
+      const depois = e.start != null &amp;&amp; e.end != null ? U.overlap(e.start, e.end, fim, s1) > 0 : e.intervalId ? dep.some(f => f.iv.id === e.intervalId) : e.productionShiftId === ps.id &amp;&amp; (!e.abono || e.note === 'Produção encerrada antes');
+      if (depois) return nao(`há ${e.abono ? 'abono' : 'parada'} depois do fim do plano (${U.hhmm(fim)})`);
     }
-    let ult = abonoUltimaCaixa(day, ps); if (ult != null &amp;&amp; ult < s0) ult += 1440; if (ult != null &amp;&amp; ult > fim) return null;
-    return { ps, fim, s1, ult, ordens: P.ordens, falta: dep.some(i => i.good == null) };
+    let ult = abonoUltimaCaixa(day, ps); if (ult != null &amp;&amp; ult < s0) ult += 1440; if (ult != null &amp;&amp; ult > fim) return nao(`o servidor tem caixa às ${U.hhmm(ult)}, depois do fim do plano`);
+    return { F: { ps, fim, s1, ult, ordens: P.ordens, falta: dep.some(f => f.iv.good == null) } };
+  },
+  caso(day, res, psId) { return this.avalia(day, res, psId).F || null; },
+  /* confere de novo ao salvar (janela aberta pelo alerta): outra estação pode ter lançado, fechado ou mudado o plano */
+  confere(B, dayId, F) {
+    const day = (B.productionDays || []).find(d => d.id === dayId &amp;&amp; !d.deleted), A = day ? this.avalia(day, Engine.computeDayRaw(B, day), F.ps.id, B) : { motivo: 'o dia foi excluído' };
+    const m = A.motivo || (A.F.fim !== F.fim || A.F.s1 !== F.s1 ? `o plano agora termina às ${U.hhmm(A.F.fim)} e o turno às ${U.hhmm(A.F.s1)}` : '');
+    if (m) throw Object.assign(new Error(`O abono não foi gravado. O turno ou o plano mudou com a janela aberta: ${m}. Feche a janela e confira o turno.`), { regra: true });
+  },
+  /* relê a pasta, confere e só então grava pela ação do Abono; "salvo" só depois que a base aceitou */
+  async salvar(dayId, psId, dados, F, g) {
+    await Store.flush().catch(() => { }); await releNoClique(g);
+    this.confere(db(), dayId, F);
+    const ev = Actions.saveAbono(dayId, psId, { ...dados, _confere: B => this.confere(B, dayId, F) });
+    await Store.flush().catch(() => { });
+    return db().productionDays.some(d => d.id === dayId &amp;&amp; (d.events || []).some(e => e.id === ev.id));
   },
   /* psId = alerta de horas sem produção daquele turno; null = alerta de cobertura (turnos em que as horas depois do fim já têm 0) */
   botoes(opts, psId) {
@@ -78122,8 +78154,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "1e439c1003f5e6f93cb9c45f14ccb9128a36a38c2fc2c63165abf31e06b29c27",
-      "bytes": 3100939
+      "sha256": "5035a2dc691a6ed4d7293fbe387dab267a9b35926ccacb0c7dbc2c673e22a4ae",
+      "bytes": 3104512
     },
     {
       "id": "perdas",
@@ -78185,7 +78217,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "67871623fcb9611da3bcaebfe2eb9763f84bf541de539bb1c4d5604ec4e2450c",
+  "enginesSha256": "518a072bd95eb01ed0c1198c789be8d2f7e679d0efbdf700eafa7a7e00ddaa97",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
