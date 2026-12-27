@@ -77,7 +77,7 @@ const recarregaEGrava = async (p, tit, antes = '') => {
         const op = OP[mod], f0 = quadro.atual;
         await limpa(f0, mod); await f0.evaluate(() => { Store.outrasFilas = []; });
         // a antiga: sem pasta de origem, guardada no navegador (como a de uma aba fechada antes de a pasta ser identificada)
-        await f0.evaluate(async ([m, src]) => { const o = Object.assign(new Function('return (' + src + ')')()('VELHO'), { qid: 'qorfa-r4', id: 'qorfa-r4', _seq: 1000, _pasta: '' }); const d = await new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+        await f0.evaluate(async ([m, src]) => { const o = Object.assign(new Function('return (' + src + ')')()('VELHO'), { qid: 'qorfa-r4', id: 'qorfa-r4', _seq: 1000, _pasta: '', _base: '' }); const d = await new Promise((ok, no) => { const r = indexedDB.open('vac-fila', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
           await new Promise((ok, no) => { const t = d.transaction('ops', 'readwrite'); t.objectStore('ops').put({ k: m + '|qorfa-r4', pagina: m, qid: 'qorfa-r4', aba: 'aba-fechada', seq: 1000, op: o }); t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close(); }, [mod, op.ini.toString()]);
         const { f } = await recarregaEGrava(p, tit, 'window.__cancela = true');
         await f.evaluate(src => { clearTimeout(Store.t); Store.commit(new Function('return (' + src + ')')()('NOVO'), { silencio: true }); }, op.ini.toString());

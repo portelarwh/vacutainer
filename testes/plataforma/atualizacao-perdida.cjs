@@ -180,7 +180,7 @@ const TRAVA = nome => {
     await duas(rota, titulo, async (A, B) => {
       const n = titulo.replace('Módulo ', ''), ids = async () => { const b = JSON.parse(await A.p.evaluate(async n => (await (await fixtureDir.getFileHandle(n)).getFile()).text(), arq)); return (b.auditoria || []).map(a => a.id); };
       for (const X of [A, B]) await X.f.waitForFunction(() => Store.dir && Store.perm && !Store.saving, null, { timeout: 30000 });
-      const poe = (X, id) => X.f.evaluate(id => { Store.queue.push({ k: 'teste-atualizacao-perdida', id, qid: id, em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia', _pasta: Store.origem }); }, id);
+      const poe = (X, id) => X.f.evaluate(id => { Store.queue.push({ k: 'teste-atualizacao-perdida', id, qid: id, em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' }); }, id);
       const grava = X => X.f.evaluate(async () => { await Store.save(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); return { fila: Store.queue.length, erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300) }; });
       await A.f.evaluate(TRAVA, arq);
       // 1

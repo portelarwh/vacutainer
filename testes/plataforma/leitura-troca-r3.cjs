@@ -35,7 +35,7 @@ const injeta = arq => {
       await A.p.evaluate(injeta, arq); await f.evaluate(injeta, arq);
       await f.evaluate(() => { window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); }; window.confirm = () => true;
         window.__espera = async () => { while (Store.saving) await new Promise(r => setTimeout(r, 50)); };
-        window.__op = () => Store.queue.push({ k: 'teste-r3', id: 'r3-' + Math.random(), qid: 'r3-' + Math.random(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem }); });
+        window.__op = () => Store.queue.push({ k: 'teste-r3', id: 'r3-' + Math.random(), qid: 'r3-' + Math.random(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' }); });
       const base = await A.p.evaluate(n => __ler(n), arq);
 
       // 2 · Recriar que falha não fica armado
