@@ -37,7 +37,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Limite.** No dia de hoje em andamento, as horas que ainda não passaram contam como perda, e o nível cai até a N-HOJE entrar.
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
-## N-COR · O mesmo OEE com a mesma cor em toda tela (26/12/2026; em revisão)
+## N-COR · O mesmo OEE com a mesma cor em toda tela · plataforma 4.0.7, Produção 3.2.8, Administração 3.1.11, Gel 3.1.5 (27/12/2026; em revisão)
 
 A Produção e o Início pintavam o OEE pela faixa da Administração (verde, amarelo, vermelho). Situação da linha, relatório, TV, Reunião diária, newsletter, ficha do dia e Gestão de Gel usavam regras próprias: 72% com meta 77,5% saía amarelo num lugar e vermelho no outro. Agora todos usam `vacSemaforo` (comum/bases), que lê Administração › Parâmetros › Semáforo.
 
