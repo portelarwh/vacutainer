@@ -57,7 +57,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   await alvo('2026-11-16', 7, 0);
   const am = await a.evaluate(() => { Per.sel = 'ontem'; const o = kpisPer('oee').kpis[0], n = MOD.data.oee.kpis[0], r = reuDados('2026-11-15', 'dia').oee; Per.sel = 'mes'; return [o[1], /faltam/.test(o[2]), kpisPer('oee').kpis[0][1], n[1], /faltam/.test(n[2]), r.oee, r.metaOp, !!r.hoje]; });
   conf('Administração, dia seguinte', am, ['5,0%', false, '40,0%', '40,00%', false, 0.05, 13000, false]);
-  conf('Gel, dia seguinte (tela aberta)', await g.evaluate(() => [oeeProd(['2026-11-15']), oeeSelo(['2026-11-15'])]), [0.1, '']); conf('ficha, dia seguinte', await ficha(g), [false, false, true, false]);
+  conf('Gel, dia seguinte (tela aberta)', await g.evaluate(() => [oeeProd(['2026-11-15']), oeeSelo(['2026-11-15'])]), [0.05, '']); /* era 0,1: o T2 em branco sumia da conta do Gel; 800 ÷ 16.000 = 5%, como a ficha e a Administração */ conf('ficha, dia seguinte', await ficha(g), [false, false, true, false]);
   conf('Início, dia seguinte', tem(await casca('Ontem', ' 5%'), '5', 'faltam'), [true, false]); conf('Início, mês no dia seguinte', tem(await casca('Mês', '40%'), '40', 'faltam'), [true, false]);
   conf('sem erro de JavaScript', erros, []);
 });
