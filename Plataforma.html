@@ -73561,7 +73561,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* texto é texto (ou número): objeto não entra. Só na Transmissão: na abertura, o turno já guardado não é posto de lado por isso */
   txTexto=t=>['obs','operador','operadorId','lote','op','cat'].every(k=>t[k]==null||typeof t[k]==='string'||typeof t[k]==='number'),
   txMotT=t=>txVazio(t)?'vazio':txSemId(t)?'sem ID':t.fechado!==true||typeof t.fechadoEm!=='string'||!Number.isFinite(Date.parse(t.fechadoEm))?'sem fechamento':turnoOk(t)&amp;&amp;txTexto(t)?'':'dados incompletos',
-  txMotA=a=>txVazio(a)?'vazio':txSemId(a)?'sem ID':!atOk(a)?'dados incompletos':diaAt(a)?'':'sem data';
+  txData=v=>typeof v==='string'&amp;&amp;/^\d{4}-\d{2}-\d{2}/.test(v)&amp;&amp;Number.isFinite(Date.parse(v)),   /* início ou, sem ele, criação: data de verdade */
+  txMotA=a=>txVazio(a)?'vazio':txSemId(a)?'sem ID':!atOk(a)?'dados incompletos':txData(a.ini||a.criadoEm)?'':'sem data';
  const txQuem=(id,n,sem)=>String(id??'').trim()?PERF.nomeDe(String(id).trim(),n):String(n||'').trim()||sem,
   txNomeT=t=>[((lerLS('mt.cfg',null)?.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno,br(t.data),txQuem(t.operadorId,t.operador,'sem operador')].join(' · '),
   txNomeA=a=>[((lerLS('mm.cfg',null)?.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||a.eqTxt||'sem equipamento',br(diaAt(a)),txQuem(a.tecId,a.tec,'sem técnico')].join(' · '),
