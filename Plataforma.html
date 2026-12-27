@@ -19435,7 +19435,9 @@ document.addEventListener('input', e => { if (e.target &amp;&amp; e.target.match
 /* N-HOJE: a tela aberta acompanha a virada do dia (e o fim do turno da noite, e cada hora que passa sem lançamento). Usa o redesenho de sempre: quem digita não perde nada */
 let estHoje = null;
 setInterval(() => { if (!db()) return; let e; try { e = Engine.estadoHoje(db()); } catch (x) { return; } if (e === estHoje) return; const antes = estHoje; estHoje = e; if (antes == null) return;
-  render(); if (App.drawer &amp;&amp; App.drawer.refresh) App.drawer.refresh(); if (typeof TV !== 'undefined' &amp;&amp; TV.el) TV.render(); }, 15000);
+  App.manterAbertos = true; render(); if (App.drawer &amp;&amp; App.drawer.refresh) App.drawer.refresh(); if (typeof TV !== 'undefined' &amp;&amp; TV.el) TV.render(); }, 15000);
+/* N-HOJE · a virada da hora não é da pessoa: o painel recolhível que ela abriu (ou fechou) fica como estava. A chave não usa números, que mudam com a hora */
+function recolhiveis(main) { const n = {}; return [...main.querySelectorAll('details')].map(d => { const c = d.closest('.card,section'), t = c &amp;&amp; c.querySelector('h2,h3,h4'), s = d.querySelector('summary'), k = [d.id, t &amp;&amp; t.textContent, s &amp;&amp; s.textContent].join('|').replace(/\d+/g, ''); n[k] = (n[k] || 0) + 1; return [k + '#' + n[k], d]; }); }
 let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
@@ -19530,6 +19532,7 @@ function desenhaAgora() {
     { const a0 = document.activeElement; if ('selectionStart' in a0 &amp;&amp; a0.selectionStart != null) selAntes = selDe(a0); if (a0.matches(CAMPOS_LANC)) a0.value = a0.dataset.orig != null ? a0.dataset.orig : a0.defaultValue; a0.classList.remove('nao-gravado'); }   /* o campo sai da tela com o foco: sem isso o navegador dispara o "change" e grava o digitado */
   }
   App.forcarTela = false; clearTimeout(App.tAdiado); App.tAdiado = 0; App.telaDono = dono;
+  const mesmaTela = App.chaveTela === chaveTela;
   App.renderAdiado = false; App.chaveTela = chaveTela; Store.S.dbTela = db(); Store.S.ackTela = new Map();
   hojeDaPlanta();
   const ae = document.activeElement; const fk = ae &amp;&amp; ae.dataset ? ae.dataset.fk : null;
@@ -19537,6 +19540,7 @@ function desenhaAgora() {
   const keepScroll = window.scrollY;
   /* C51 · J03 (26/11/2026): a tela é recriada; guarda a rolagem horizontal de cada tabela (.tw) para restaurar depois, senão no celular a tabela volta à esquerda */
   const mainAnt = $('#main'), keepX = mainAnt ? [...mainAnt.querySelectorAll('.tw')].map(w => w.scrollLeft) : [];
+  const abertos = App.manterAbertos &amp;&amp; mainAnt &amp;&amp; !trocouDono &amp;&amp; mesmaTela ? new Map(recolhiveis(mainAnt).map(([k, d]) => [k, d.open])) : null; App.manterAbertos = false;
   renderTop();
   Charts.reset();
   if (App.route === 'panel') { App.route = 'overview'; try { localStorage.setItem('oee-route', 'overview'); } catch (e) { } if (VisaoGeral.naPadrao()) Panel.st().view = 'mine'; }   /* 2.4.31 · PRD-01: o Painel abre na Visão Geral */
@@ -19549,6 +19553,7 @@ function desenhaAgora() {
     else { main.innerHTML = tabBanner(App.route) + (v ? v.render() : ''); if (v &amp;&amp; v.mount) v.mount(main); reporDigitado(main); porRascunhos(main, rasc); if (App.rascLimpo) App.rascLimpo.clear(); if (typeof CabPag !== 'undefined') CabPag.aplicar(main, App.route); Tables.enhance(main, typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route); DateFields.enhance(main); Charts.fit(main); if (App.scrollTo) { const t = document.getElementById(App.scrollTo); App.scrollTo = null; if (t) { setTimeout(() => { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); }, 30); } } }
   }
   catch (e) { console.error(e); main.innerHTML = `<div class="banner crit"><p>Não foi possível montar esta tela: ${esc(friendly(e))}</p></div>`; }
+  if (abertos) for (const [k, d] of recolhiveis(main)) if (abertos.has(k) &amp;&amp; d.open !== abertos.get(k)) d.open = abertos.get(k);
   const want = App.nextFocus || fk || (semFk &amp;&amp; chaveRasc === chaveTela ? '\u0000' : null); App.nextFocus = null;
   if (keepX.some(x => x > 0)) main.querySelectorAll('.tw').forEach((w, i) => { if (keepX[i]) w.scrollLeft = keepX[i]; });
   if (want) { const el = want === '\u0000' ? semFk.acha ? semFk.acha() : main.querySelectorAll(semFk.sel)[semFk.k] : document.querySelector(`[data-fk="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (sel &amp;&amp; el.setSelectionRange &amp;&amp; (want === fk || want === '\u0000') &amp;&amp; el.selectionStart != null) {
@@ -78517,8 +78522,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.11",
-      "sha256": "247df9407ca4b8f622bb30a496fd6aa41310d1b4357ea34a1cbd67da726dab59",
-      "bytes": 3146218
+      "sha256": "325b0d6f5fbbb6a92c6f73fa7fcc117fef4f63c03c953d0a2e7fa4391ca1b20e",
+      "bytes": 3147105
     },
     {
       "id": "perdas",
@@ -78580,7 +78585,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "31f39959e7c953a82a2aea4294df918e3cca9e5dd9ad6ba4bb5f35ace1d19957",
+  "enginesSha256": "3578f52cf6485a0b7eed827060f675b884cef24cd53998b62f010703a2cb90d4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

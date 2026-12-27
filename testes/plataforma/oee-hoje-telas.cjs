@@ -39,5 +39,12 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   await alvo('2026-11-15', 15, 10);
   const m = await f.evaluate(() => { const D = '2026-11-15', um = (c, ex) => { const d = dia(D, [[6, 14, [800, 700], 0], [14, 22, null]], [[c, null, null, { minutes: 160, manual: true, dayLevel: true, ...ex }]]); por([d]); const r = Engine.computeDay(db(), d).r, i = Engine.computeDay(db(), d, { inteiro: true }).r; return [Math.round(r.aMin * 100) / 100, pc(r.D), pc(r.oee), Math.round(r.netMin), Math.round((r.aMin + r.pMin + r.hoje.paradaMin) * 100) / 100, i.aMin]; }; return [um('FME', {}), um('RTB', { abono: true })]; });
   conf('parada do dia sem horário: 20 min contam, D 100/120, OEE 1.500 ÷ 2.000; o total lançado continua 160', m[0], [20, 83.33, 75, 120, 160, 160]); conf('abono do dia sem horário: 1.500 ÷ (2.000 × 100/120) = 90%', m[1], [0, 100, 90, 100, 0, 0]);
+  /* ---------- virada da hora: o painel que a pessoa abriu continua aberto, o que ela fechou continua fechado, e o digitado não some ---------- */
+  await alvo('2026-11-15', 10, 50);
+  await f.evaluate(async () => { const D = '2026-11-15'; por([dia(D, [[6, 14, [800, 800]], [14, 22, null]], [['FME', 8, 9]])]); App.sel.date = D; App.prefs.lcGraf = 'aberto'; TurnoResumo.escolher(db().productionDays[0], db().productionDays[0].shifts[0].id); await tela('launch'); });
+  await new Promise(r => setTimeout(r, 16500));   /* o relógio de 15 s registra a hora atual */
+  const v0 = await f.evaluate(() => { const L = [...document.querySelectorAll('#main details')]; window.__abre = L.filter(d => !d.open).slice(0, 4); __abre.forEach(d => { d.open = true; }); const fe = document.querySelector('#main details[data-lcgraf][open]'); if (fe) fe.open = false; window.__el = document.querySelector('#main').firstElementChild; const T = r => [...document.querySelectorAll('#main details')].map(d => d.querySelector('summary').textContent.replace(/\d+/g, '').slice(0, 30) + (d.open ? ' +' : ' -')); window.__T = T; return [__abre.length, !!fe, T()]; });
+  await alvo('2026-11-15', 11, 1, true); await f.waitForFunction(() => !__el.isConnected, null, { timeout: 40000 }); await new Promise(r => setTimeout(r, 500));
+  conf('virada da hora: há painéis para conferir', [v0[0] > 1, v0[1]], [true, true]); conf('virada da hora: cada painel como a pessoa deixou', await f.evaluate(() => __T()), v0[2]);
   conf('sem erro de JavaScript', erros, []);
 });
