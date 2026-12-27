@@ -1401,6 +1401,24 @@ Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva
 - **Para a V2:** acrescentar abas em `VISAO_V1`.
 - Teste: `testes/plataforma/visao-v1.cjs`.
 
+## MENU-FUNCAO · Menu por função · plataforma 4.0.10 (27/12/2026; em revisão)
+
+Aprovado pelo responsável em 26/12/2026. Operador, Liderança e Supervisor veem no menu e na faixa de abas só o que a função usa. É filtro de menu, não segurança: permissão, base, sessão e gravação não mudam.
+
+| Perfil (código exato) | Visão da linha | Outra página |
+|---|---|---|
+| `OPER` | Resultado | Produção: Visão geral, Lançamento |
+| `LIDER` | Resultado, Pendências e ações, Reunião diária | Produção: Visão geral, Lançamento, Pendências |
+| `SUP` | Resultado, Reunião diária | Iniciativas / Ações: Ações |
+
+- **Para mudar:** a lista `MENU_FUNCAO`, ao lado de `VISAO_V1` (modulo/App). A página ou a aba precisa estar na V1.
+- **Também aparecem:** a página e a aba abertas agora, a aba que a página abre sozinha, a página inicial da pessoa e a Administração de quem edita o cadastro. Página sem a permissão "Ver" não aparece.
+- **O que saiu do menu continua abrindo** por cartão, busca, pendência, link, avatar e endereço. A página aberta entra no menu enquanto a pessoa está nela, com as abas da V1. Com uma aba só, a faixa não aparece.
+- **Ver todas as páginas**, no fim do menu, traz a V1 inteira e mantém a página inicial e a página e a aba abertas, mesmo fora da V1. Vale para aquele ID neste navegador (`vac.casca.menuTodas.<ID>`). Se o navegador recusar guardar, vale até recarregar.
+- **Não mudam:** quem está sem sessão, ADMIN, perfil com `visao: "completa"` e qualquer outro código, inclusive personalizado (`OPER2`).
+- **Página inicial:** `INICIAL_ONDE` (modulo/App) repete os nomes de `VAC_INICIAL_ALVO` (comum/bases). O teste compara os dois.
+- Teste: `testes/plataforma/menu-funcao.cjs`.
+
 ## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
 
 Pedido do responsável (07/12/2026), a partir da revisão de código. Sem base nova.
