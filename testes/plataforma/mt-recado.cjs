@@ -1,0 +1,65 @@
+// Linha no celular · Operação: a abertura mostra o recado do turno anterior e quem escreveu (RECADO, 27/12/2026). Só com o que já está no celular: turnos guardados,
+// turnos recebidos de um colega e os da equipe já baixados pelos Indicadores. Ausência não mostra cartão. Página publicada (scripts/celular-site.mjs), 360 px,
+// dados fictícios, relógio fixo, sem internet. PRINTS=<pasta> grava a abertura com e sem recado, clara e escura.
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'linha-recado-'));
+  execFileSync(process.execPath, [path.resolve(__dirname, '../../scripts/celular-site.mjs'), dir], { stdio: 'pipe' });
+  const srv = http.createServer((q, r) => { const f = path.join(dir, q.url === '/' ? 'index.html' : path.basename(q.url.split('?')[0])); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); }
+    r.setHeader('Content-Type', f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'); r.end(fs.readFileSync(f)); });
+  let browser; const falhas = [], caso = async (n, f) => { try { await f(); console.log('ok ' + n); } catch (e) { falhas.push(n); console.error('FALHOU ' + n + ': ' + String(e.message).slice(0, 700)); } };
+  try {
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
+    const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [], HOR = { T1: ['06:00', '07:00'], T2: ['14:00', '15:00'], T3: ['22:00', '23:00'] };
+    const TUR = [{ c: 'T1', n: 'Turno 1', i: '06:00', f: '14:00' }, { c: 'T2', n: 'Turno 2', i: '14:00', f: '22:00' }, { c: 'T3', n: 'Turno 3', i: '22:00', f: '06:00' }];
+    const CFG = { linha: 'Linha Fictícia', unidade: 'mil', junta: 45, turnos: TUR, cats: [{ c: 'C1', n: 'Produto fictício', meta: 40, gel: 0 }], maqs: [], motivos: ['Setup'], scrapGel: [], rev: 1 };
+    const turno = (id, data, t, obs, o) => ({ id, data, turno: t, operador: 'Ana Fictícia', operadorId: '9001', cat: 'C1', lote: 'L1', op: '', fechado: true, fechadoEm: data + 'T23:50:00.000Z', slots: [{ de: HOR[t][0], ate: HOR[t][1], real: 40, par: [] }], scrapModo: 'total', scrapTotal: 0, scrapMaq: {}, gel: { itens: {} }, obs, ...o });
+    const item = (id, d, t, n, o) => ({ a: 'meu-turno', v: 1, id, editadoEm: d + 'T23:50:00.000Z', d, t, c: 'C1', op: 'Bia Fictícia', opId: '9002', u: 'mil', s: [[HOR[t][0], HOR[t][1], 40]], p: [], n, f: true, ...o });
+    // dia = {'2026-12-07': [itens da equipe]}, gravado no banco dos Indicadores antes de abrir a Operação
+    const abre = async (hora, { ls = {}, dia = null, tema = 'dark', op = true } = {}) => {
+      const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 360, height: 640 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block', colorScheme: tema });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => { externos.push(r.request().url()); r.abort(); });
+      await ctx.addInitScript(s => { if (localStorage.getItem('teste')) return; for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { teste: '1', 'linha.instalado': '1', 'linha.eu.depois': '1', 'linha.backup': '{"url":"","token":"","ap":""}', 'mt.cfg': CFG, 'mt.operador': '"Caio Fictício"', 'mt.operadorId': '"9003"', ...ls });
+      const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); p.on('dialog', d => d.accept()); await p.clock.install({ time: new Date(hora + ':00-03:00') }); await p.goto(base); await p.locator('.mods2').waitFor();
+      if (dia) await p.evaluate(async D => { for (const [d, mt] of Object.entries(D)) await VAC_GESTAO._gravar({ dia: d, equipeEm: d + 'T23:55:00Z', equipe: { mt, mm: [], rt: [] } }); }, dia);
+      if (op) { await p.click('[data-m="op"]'); await p.locator('#outroTurno').waitFor(); await p.evaluate(async () => { if (window.VAC_GESTAO) await VAC_GESTAO.dias(); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); }); }
+      return p; };
+    const ver = async p => await p.locator('.recado').count() ? (await p.locator('.recado').innerText()).replace(/\s+/g, ' ').trim() : '';
+    const e = async (nome, hora, o, esperado) => caso(nome, async () => { const p = await abre(hora, o); if (esperado) await p.locator('.recado').waitFor({ timeout: 4000 }); assert.equal(await ver(p), esperado ? 'Recado do turno anterior ' + esperado : ''); await p.context().close(); });
+    const D = '2026-12-08', ON = '2026-12-07';
+
+    await e('R1 turno anterior guardado neste celular: texto, turno, data e quem escreveu', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', 'Cap 02 ajustado para 3,1. Não mexer.')] } }, 'Cap 02 ajustado para 3,1. Não mexer. Turno 1 · 08/12/2026 · Ana Fictícia');
+    await e('R1 turno anterior só na equipe (Indicadores)', D + 'T14:10', { dia: { [D]: [item('b', D, 'T1', 'Silica no fim do tanque')] } }, 'Silica no fim do tanque Turno 1 · 08/12/2026 · Bia Fictícia');
+    await e('R2 sem turno anterior, sem cartão', D + 'T14:10', {}, '');
+    await e('R2 turno anterior sem recado, só espaços ou sem o campo: sem cartão', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', '  \n '), turno('a2', D, 'T1', undefined)] }, dia: { [D]: [item('b', D, 'T1', '')] } }, '');
+    await e('R2 recado de dois turnos atrás e o do próprio turno não aparecem', D + 'T14:10', { ls: { 'mt.turnos': [turno('v', ON, 'T3', 'velho'), turno('p', D, 'T2', 'meu', { fechado: false, fechadoEm: undefined })] } }, '');
+    await e('R3 madrugada: o turno que começou ontem às 22 h vê o das 14 h de ontem', D + 'T02:00', { ls: { 'mt.turnos': [turno('x', ON, 'T1', 'da manhã'), turno('y', ON, 'T2', 'da tarde')] } }, 'da tarde Turno 2 · 07/12/2026 · Ana Fictícia');
+    await e('R3 às 6 h vê o da noite, com a data em que ele começou', D + 'T06:00', { ls: { 'mt.turnos': [turno('y', ON, 'T2', 'da tarde'), turno('z', ON, 'T3', 'da noite')] } }, 'da noite Turno 3 · 07/12/2026 · Ana Fictícia');
+    await e('R4 dois registros do turno anterior: os dois recados', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', 'primeiro')] }, dia: { [D]: [item('b', D, 'T1', 'segundo')] } }, 'primeiro Turno 1 · 08/12/2026 · Ana Fictícia segundo Turno 1 · 08/12/2026 · Bia Fictícia');
+    await e('R5 mesmo turno aqui e na equipe: aparece uma vez, o fechado por último', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', 'antigo', { fechadoEm: D + 'T16:00:00.000Z' })] }, dia: { [D]: [item('a', D, 'T1', 'corrigido', { op: 'Ana Fictícia', opId: '9001', editadoEm: D + 'T16:30:00.000Z' })] } }, 'corrigido Turno 1 · 08/12/2026 · Ana Fictícia');
+    await e('R5 recado apagado depois na correção não volta pela equipe', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', '', { fechadoEm: D + 'T16:30:00.000Z' })] }, dia: { [D]: [item('a', D, 'T1', 'apagado', { op: 'Ana Fictícia', opId: '9001', editadoEm: D + 'T16:00:00.000Z' })] } }, '');
+    await e('R6 turno anterior ainda aberto diz isso', D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', 'falta fechar', { fechado: false, fechadoEm: undefined })] } }, 'falta fechar Turno 1 · 08/12/2026 · Ana Fictícia · turno ainda aberto');
+    await e('R7 nome atual do cadastro pelo ID; sem ID, o nome digitado diz isso', D + 'T14:10', { ls: { 'linha.gente': { geradoEm: '2026-12-01T00:00:00Z', gente: [{ id: '9001', n: 'Ana Nova Fictícia', t: 'T1', p: '' }], perfis: [] }, 'mt.turnos': [turno('a', D, 'T1', 'um'), turno('b', D, 'T1', 'dois', { operador: 'Zé Fictício', operadorId: '' })] } }, 'um Turno 1 · 08/12/2026 · Ana Nova Fictícia dois Turno 1 · 08/12/2026 · Zé Fictício (sem ID)');
+    const JOR = { ...CFG, jornadas: TUR.map(t => ({ ...t, de: '2026-01-01', ate: null, dias: [1, 2, 3, 4, 5] })) }, SEX = '2026-12-04', SAB = '2026-12-05';
+    await e('R8 segunda de manhã com jornada de segunda a sexta: o recado de sexta à noite', ON + 'T06:10', { ls: { 'mt.cfg': JOR, 'mt.turnos': [turno('s', SEX, 'T3', 'de sexta')] } }, 'de sexta Turno 3 · 04/12/2026 · Ana Fictícia');
+    await e('R8 e o do turno extra de sábado, o mais novo primeiro', ON + 'T06:10', { ls: { 'mt.cfg': JOR, 'mt.turnos': [turno('s', SEX, 'T3', 'de sexta'), turno('e', SAB, 'T1', 'de sábado', { extra: true, tSnap: TUR[0] })] } }, 'de sábado Turno 1 · 05/12/2026 · Ana Fictícia de sexta Turno 3 · 04/12/2026 · Ana Fictícia');
+    await caso('R9 aberta só para concluir (perfil que não mostra a Operação): sem o recado; com o perfil que mostra, com o recado', async () => { for (const vê of [false, true]) {
+      const p = await abre(D + 'T14:10', { op: false, ls: { 'linha.eu': '9003', 'linha.gente': { geradoEm: '2026-12-01T00:00:00Z', gente: [{ id: '9003', n: 'Caio Fictício', t: 'T1', p: 'P' }], perfis: [{ c: 'P', n: 'Perfil', celular: { op: vê, man: true } }] }, 'mt.turnos': [turno('a', D, 'T1', 'recado'), turno('meu', ON, 'T1', '', { fechado: false, fechadoEm: undefined, operador: 'Caio Fictício', operadorId: '9003' })] } });
+      await p.click(vê ? '[data-m="op"]' : '#pfAviso [data-con="op"]'); await p.locator('#outroTurno').waitFor(); assert.equal(await p.evaluate(() => VAC_LINHA.soConcluir()), !vê); await p.waitForTimeout(300); assert.equal(!!await ver(p), vê); await p.context().close(); } });
+    await caso('R10 texto com HTML e linha longa: escapado, com as quebras de linha, dentro de 360 px; Lançar não muda de lugar', async () => {
+      const longo = '<img src=x onerror=alert(1)>\nlinha 2\n' + 'x'.repeat(300), pos = async p => p.evaluate(() => ({ y: Math.round(document.getElementById('lancar').getBoundingClientRect().top), l: document.documentElement.scrollWidth, img: document.querySelectorAll('.recado img').length, h: Math.round(document.getElementById('outroTurno').getBoundingClientRect().height) }));
+      const s = await abre(D + 'T14:10'), a = await pos(s), c = await abre(D + 'T14:10', { ls: { 'mt.turnos': [turno('a', D, 'T1', longo)] } }), b = await pos(c);
+      assert.equal(await c.locator('.recado p').innerText(), longo); assert.deepEqual(b, a, 'mesma posição de Lançar, sem rolagem lateral'); assert.ok(b.l <= 360 && b.h >= 48, JSON.stringify(b)); await s.context().close(); await c.context().close(); });
+    await caso('R11 recado que chega da equipe com o Início aberto entra sozinho; no dedo, espera o toque terminar', async () => {
+      const p = await abre(D + 'T14:10'); assert.equal(await ver(p), '');
+      await p.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+      await p.evaluate(async x => { await VAC_GESTAO._gravar({ dia: x.d, equipeEm: x.d + 'T17:15:00Z', equipe: { mt: [x], mm: [], rt: [] } }); localStorage.setItem('linha.gestao.at', JSON.stringify({ em: x.d + 'T17:15:00Z', origem: 'drive' })); await conferirHorario(); }, item('b', D, 'T1', 'chegou agora')); await p.waitForTimeout(500);
+      assert.equal(await ver(p), '', 'com o dedo na tela, espera'); await p.evaluate(() => { window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); window.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await p.clock.runFor(2000); await p.locator('.recado').waitFor({ timeout: 4000 }); assert.match(await ver(p), /chegou agora/); await p.context().close(); });
+    await caso('R12 recebido de um colega pela Transmissão aparece na abertura', async () => {
+      const p = await abre(D + 'T14:10', { op: false }); await p.evaluate(t => VAC_LINHA_QR.aplicar({ a: 'linha-dados', v: 1, de: t.data, ate: t.data, origem: { n: 'Ana Fictícia', id: '9001' }, mt: [t], mm: [], rt: [] }), turno('a', D, 'T1', 'veio pelo QR'));
+      await p.click('[data-m="op"]'); await p.locator('.recado').waitFor({ timeout: 4000 }); assert.match(await ver(p), /veio pelo QR Turno 1 · 08\/12\/2026 · Ana Fictícia/); await p.context().close(); });
+    if (process.env.PRINTS) for (const tema of ['dark', 'light']) for (const com of [true, false]) { const p = await abre(D + 'T14:10', { tema, ls: com ? { 'mt.turnos': [turno('a', D, 'T1', 'Cap 02: já troquei o sensor e regulei a altura duas vezes, não resolveu. Falta trocar o rolete; a peça chega às 16h.')] } : {} }); await p.clock.runFor(1000); await p.screenshot({ path: path.join(process.env.PRINTS, `operacao-${com ? 'com' : 'sem'}-recado-360-${tema === 'dark' ? 'escuro' : 'claro'}.png`) }); await p.context().close(); }
+    assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet'); assert.deepEqual(falhas, [], falhas.length + ' caso(s) falharam');
+    console.log('ok recado do turno anterior na abertura da Operação');
+  } finally { if (browser) await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+})().catch(e => { console.error(e.message || e); process.exit(1); });

@@ -62276,6 +62276,7 @@ label.f{display:grid;gap:5px;font-size:16px;color:var(--mut);font-weight:600}
 .okc{color:var(--ok)}.warnc{color:var(--warn)}.critc{color:var(--crit)}
 /* início */
 .hero{display:grid;gap:12px}
+#recadoAnt:empty{display:none}.recado{border-left:4px solid var(--ac)}.recado h2{margin-bottom:6px;font-size:16px}.recado div+div{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}.recado p{margin:0 0 4px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}.recado small{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
 .tcard{border:1px solid var(--ln);background:var(--sf);border-radius:20px;padding:16px;display:grid;gap:12px}
 .tcard .tt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut)}
 .tcard .num{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.tcard .num small{font-size:18px;font-weight:600;color:var(--mut)}
@@ -65157,8 +65158,32 @@ const diaDoInstante=v=>{const d=new Date(v);return isNaN(d)?String(v||'').slice(
 /* CEL-05 (QA 21/12/2026): relógio do celular antes do cadastro recebido = data ou hora erradas no aparelho; o turno sairia com outra data. Só avisa, não bloqueia. */
 function relogioAtrasado(){const g=Date.parse(CFG.fonte&amp;&amp;CFG.fonte.geradoEm||'');if(!Number.isFinite(g)||Date.now()>=g-15*6e4)return'';
  return`<div class="warnbox" id="relogioAviso" role="alert"><b>Confira a data e a hora do celular.</b> O relógio marca ${esc(br(hojeISO()))} ${esc(min2hm(new Date().getHours()*60+new Date().getMinutes()))}, antes do cadastro recebido (${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}). Acerte em Configurações › Data e hora (automática) antes de lançar.</div>`}
+/* RECADO (27/12/2026) · abertura: as observações do turno anterior ("O que o próximo turno precisa saber") e quem escreveu. Só leitura, com o que já está neste
+   celular: os turnos guardados ou recebidos de um colega e, dentro do Linha, os da equipe que os Indicadores já baixaram (window.VAC_GESTAO). Sem recado, sem cartão.
+   Anterior = o último turno do cadastro que começou antes do atual (ou de agora, fora de turno), mais o que foi lançado depois dele, como um turno extra no fim de
+   semana. Recado mais antigo que isso não aparece como se fosse do turno anterior. */
+let RECEQ=[],RECEM=null;
+const absMin=(d,h)=>Math.floor(Date.parse(d+'T12:00:00Z')/864e5)*1440+hm2min(h);
+function recadosAntes(){
+ if(soConc())return[];
+ const a=turnoAgora(),hj=hojeISO(),d0=new Date(),agora=absMin(hj,'00:00')+d0.getHours()*60+d0.getMinutes(),doDia=(d,c)=>jornada(d).find(x=>x.c===c),t=doDia(a.data,a.t),
+  ini=t?absMin(a.data,t.i):null,fim=t?absMin(a.data,t.f)+(hm2min(t.f)<=hm2min(t.i)?1440:0):null,lim=t&amp;&amp;agora>=ini&amp;&amp;agora<fim?ini:agora;
+ let de=null;for(let k=0;k<=7&amp;&amp;de==null;k++){const d=addDias(hj,-k);for(const x of jornada(d)){const s=absMin(d,x.i);if(s<lim&amp;&amp;(de==null||s>de))de=s}}
+ if(de==null)return[];
+ const M=new Map(),L=[...TURNOS.map(T=>({id:T.id,d:T.data,t:T.turno,n:(T.tSnap||{}).n,h:(T.slots[0]||{}).de,op:T.operador,opId:T.operadorId,obs:T.obs,f:!!T.fechado,em:T.fechadoEm||T.alteradoEm||''})),...RECEQ];
+ for(const x of L){const k=x.id+'|'+String(x.opId??''),v=M.get(k);if(!v||String(x.em)>String(v.em))M.set(k,x)}   /* o mesmo turno aqui e na equipe: vale o fechado por último; empate, o deste celular */
+ return[...M.values()].map(x=>{const g=doDia(x.d,x.t),h=(g||{}).i||x.h;return{...x,n:(g||{}).n||x.n||(turnoDe(x.t)||{}).n||x.t,s:h?absMin(x.d,h):null}})
+  .filter(x=>x.s!=null&amp;&amp;x.s>=de&amp;&amp;x.s<lim&amp;&amp;String(x.obs??'').trim()).sort((x,y)=>y.s-x.s)}
+const recadoQuem=x=>window.VAC_LINHA&amp;&amp;VAC_LINHA.deQuem?VAC_LINHA.deQuem(x.opId,x.op,'sem operador'):x.op||'sem operador';
+const recadoCartao=()=>{const L=recadosAntes();return L.length?`<section class="card recado" aria-label="Recado do turno anterior"><h2>Recado do turno anterior</h2>${L.map(x=>`<div><p>${esc(String(x.obs).trim())}</p><small>${esc(x.n)} · ${br(x.d)} · <b>${esc(recadoQuem(x))}</b>${x.f?'':' · turno ainda aberto'}</small></div>`).join('')}</section>`:''};
+/* os turnos da equipe vêm do banco do Linha, depois da tela: o cartão entra quando não há toque em curso */
+async function recadoEquipe(){const G=window.VAC_GESTAO;if(!G||!G.dias)return;const em=G.atualizadoEm?G.atualizadoEm():null;let D;try{D=await G.dias()}catch(e){return}RECEM=em;
+ const min=addDias(hojeISO(),-8);RECEQ=(Array.isArray(D)?D:[]).filter(x=>x&amp;&amp;String(x.dia)>=min).flatMap(x=>(Array.isArray((x.equipe||{}).mt)?x.equipe.mt:[]).filter(y=>y&amp;&amp;y.id&amp;&amp;(y.d||x.dia)&amp;&amp;y.t)
+  .map(y=>({id:String(y.id),d:y.d||x.dia,t:y.t,h:((y.s||[])[0]||[])[0],op:y.op,opId:y.opId,obs:y.n,f:!!y.f&amp;&amp;!y._andamento,em:y.editadoEm||''})));
+ const poe=()=>{const e=$('#recadoAnt');if(!e)return;const h=recadoCartao(),v=document.createElement('div');v.innerHTML=h;if(e.innerHTML!==v.innerHTML)e.innerHTML=h};
+ if(window.VAC_AVISO&amp;&amp;window.VAC_AVISO.semToque)window.VAC_AVISO.semToque('recado',()=>{poe()});else poe()}
 function vInicio(){const a=turnoAgora(),t=jornada(a.data).find(x=>x.c===a.t),ab=abertoHoje()||TURNOS.find(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t),ult=TURNOS.filter(x=>x.fechado).sort((x,y)=>(y.data+y.turno).localeCompare(x.data+x.turno))[0];
- return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}<button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
+ return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}<div id="recadoAnt">${recadoCartao()}</div><button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
   ${(()=>{const L=abertosT().filter(x=>x!==ab);return L.length?`<div class="warnbox" id="abertosOutros"><b>${L.length===1?'Turno aberto':L.length+' turnos abertos'} · feche para enviar à plataforma</b><div style="display:grid;gap:6px;margin-top:8px">${L.map(linhaAberto).join('')}</div></div>`:''})()}
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i aria-hidden="true">⌂</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
@@ -65177,7 +65202,8 @@ function faixaAtual(){
 }
 function conferirHorario(){
  if(!$('.hero')||document.hidden)return;
- if(faixaInicio!==faixaAtual())render()
+ if(faixaInicio!==faixaAtual())render();
+ else if(window.VAC_GESTAO&amp;&amp;window.VAC_GESTAO.atualizadoEm&amp;&amp;window.VAC_GESTAO.atualizadoEm()!==RECEM)recadoEquipe()   /* chegou dado novo da equipe com o Início aberto */
 }
 function agendarVirada(){
  setTimeout(()=>{conferirHorario();agendarVirada()},60000-Date.now()%60000)
@@ -65226,7 +65252,7 @@ function abrirOutro(data,c){if(!versaoAtual())return;
  const T=novoTurno(c,data,extra);TURNOS.push(T);if(!salvarT(T.id)){TURNOS.pop();return}
  turnoSel=T.id;if(location.hash==='#turno')render();else ir('turno')}
 function ligAbertos(){const o=$('#outroTurno')||$('#escolhaOutro');if(o)o.onclick=folhaOutro;$$('[data-continua]').forEach(b=>b.onclick=()=>{turnoSel=b.dataset.continua;if(location.hash==='#turno')render();else ir('turno')})}
-function ligInicio(){ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
+function ligInicio(){recadoEquipe();ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
  faixaInicio=faixaAtual();
  if($('#lancar'))$('#lancar').onclick=()=>{
   lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
