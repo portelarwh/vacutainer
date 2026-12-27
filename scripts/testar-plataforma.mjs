@@ -28,7 +28,7 @@ export function passos(){
  for(const file of ['fila-recolhe-aberta','fila-recolhe-sorteio'])for(const [m] of MODULOS_FILA)P.push({nome:file+' '+m,exec:()=>run('testes/plataforma/'+file+'.cjs',[m])});
  /* TROCA-BASE-ID: as dez bases em duas metades, pelo mesmo motivo */
  for(const m of ['cad,portal,oee,ordens,perdas','gel,paradas,equip,inic,linha'])P.push({nome:'base-id '+m,exec:()=>run('testes/plataforma/base-id.cjs',[m])});
- for(const c of ['1,5,6','2','3','4'])P.push({nome:'base-id-copia '+c,exec:()=>run('testes/plataforma/base-id-copia.cjs',[c])});
+ for(const c of ['1,5,6,7','2','3','4'])P.push({nome:'base-id-copia '+c,exec:()=>run('testes/plataforma/base-id-copia.cjs',[c])});
  return P;
 }
 // roda todos e devolve as falhas; diz quanto cada passo levou, para ver se algum chega perto do limite

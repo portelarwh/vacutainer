@@ -5,7 +5,8 @@
 //   4 Paradas, Equipamentos, Iniciativas e Linha 360°: base sumiu e a cópia é de versão anterior: Recriar cria a base vazia, com confirmação; pasta nova também.
 //   5 Waste e Gel: backup da versão atual sem identidade é restaurado e a base continua com a dela; o de versão anterior é recusado.
 //   6 navegador sem espaço e base trocada: a faixa não diz que ficou guardada e pede para baixar (Gel, Cadastro e as quatro da fila comum).
-// Uso: node testes/plataforma/base-id-copia.cjs [1,2,3,4,5,6] [paradas,equip,…]
+//   7 Gel sem base na pasta: evento lançado só no navegador (sem barril nem importação) continua depois do F5 e entra na base que nascer.
+// Uso: node testes/plataforma/base-id-copia.cjs [1,2,3,4,5,6,7] [paradas,equip,…]
 const { M } = require('./base-id.cjs'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), falhas = [];
 const [casos, so] = [2, 3].map(i => (process.argv[i] || '').split(',').filter(Boolean)), COMUM = ['paradas', 'equip', 'inic', 'linha'];
 const caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + JSON.stringify(info).slice(0, 900)}`); if (!ok) falhas.push(nome); };
@@ -16,7 +17,7 @@ const nega = () => { const P = FileSystemFileHandle.prototype, g = P.getFile, c 
 const outraBase = (d, id) => { const y = structuredClone(d); for (const k of ['auditoria', 'auditLog', 'audit', 'events']) if (Array.isArray(y[k])) y[k] = []; for (const k of ['rev', 'databaseVersion']) if (k in y) y[k] = (y[k] || 0) + 3; y.baseId = id;
   if ('revId' in y) y.revId = 'r' + id; if ('saveId' in y) y.saveId = 's' + id; if ('revBy' in y) y.revBy = 'Outra pessoa'; for (const k of ['createdAt', 'criadoEm']) if (k in y) y[k] = '2026-12-01T00:00:00.000Z'; return y; };
 const com = (id, fn, opc) => duas(M[id].rota || id, M[id].titulo, async A => {
-  const m = M[id], N = m.arq; await A.p.addInitScript(nega); A.dial = []; A.p.on('dialog', d => A.dial.push(d.message()));
+  const m = M[id], N = m.arq; await A.p.setViewportSize({ width: 1366, height: 768 }); await A.p.addInitScript(nega); A.dial = []; A.p.on('dialog', d => A.dial.push(d.message()));
   const T = { m, N, A, ler: () => A.p.evaluate(n => __ler(n), N).catch(() => null), por: (d, n = N) => A.p.evaluate(async ([n, t]) => { const w = await (await fixtureDir.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }, [n, JSON.stringify(d)]),
     tira: () => A.p.evaluate(n => fixtureDir.removeEntry(n), N), liga: (k, v) => A.p.evaluate(([k, v]) => sessionStorage.setItem(`teste.${k}`, v), [k, v ? N : '']),
     ev: (f, x) => A.f.evaluate(([f, x]) => (0, eval)('(' + f + ')')(x), [String(f), x]), w: ms => A.p.waitForTimeout(ms),
@@ -25,7 +26,7 @@ const com = (id, fn, opc) => duas(M[id].rota || id, M[id].titulo, async A => {
         window.__ler = async n => { for (let i = 0; ; i++) try { return JSON.parse(await (await (await dir.getFileHandle(n)).getFile()).text()); } catch (e) { if (i > 20) throw e; await new Promise(r => setTimeout(r, 50)); } }; });
       if (cru) { A.f = await (await A.p.locator(`iframe[title="${m.titulo}"]`).elementHandle({ timeout: 60000 })).contentFrame(); await T.w(5000); } else { A.f = await quadro(A.p, m.titulo); await A.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); } },
     faz: async t => { const q = await T.ev(m.faz, t); await T.w(1000); await T.ate(m.calmo); return typeof q === 'string' ? q : JSON.stringify(t); }, grava: async () => { await T.ev(m.grava).catch(() => { }); await T.w(1200); await T.ate(m.calmo); await T.ev(m.desenha).catch(() => { }); await T.w(500); },
-    tem: async t => JSON.stringify(await T.ler()).includes(t), saida: () => A.f.evaluate(s => !!document.querySelector(s), m.saida), tela: () => A.f.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')) };
+    tem: async t => JSON.stringify(await T.ler()).includes(t), saida: () => A.f.locator(m.saida).first().isVisible(), tela: () => A.f.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')) };
   if (!await T.ate(m.pronto, 60000)) throw new Error(id + ' não ficou pronto'); await T.w(1000); await T.f5(); await T.ate(m.pronto, 60000); await T.w(1000); return fn(T);   /* o F5 liga o nega() */
 }, ['A'], opc);
 const C = {
@@ -64,8 +65,16 @@ const C = {
     /* fila e cópia da versão anterior; o arquivo antigo saiu da pasta, como a mensagem pede */
     await T.liga('cai', 1); const p = await T.faz('zzpend'); await T.liga('cai', 0);
     const velha = async () => { await T.ev(async id => { clearTimeout(Store.t); Store.save = async () => { }; for (const o of Store.queue) { delete o._base; } await Store.cache(); const k = id + '.cache', c = LS.get(k, null); delete c.baseId; c.schemaVersion = 1; LS.set(k, c); }, id); };
+    /* o arquivo antigo ainda na pasta: a tela diz que é só consulta e como sair */
+    { const v = structuredClone(orig); v.schemaVersion = 1; delete v.baseId; await T.por(v); await T.f5(1); await T.w(2500); const fx = T.A.f.locator('#vacSumiu'), dito = await fx.isVisible() ? await fx.innerText() : ''; caso(/versão anterior/.test(dito) && /tire o arquivo antigo/.test(dito) && !/Recriar a base$/m.test(dito.split('\n').slice(1).join('\n')), `${id} · 4 arquivo de versão anterior na pasta: a plataforma mostra que é só consulta e como começar outra`, { dito }); }
     await velha(); await T.tira(); T.A.dial.length = 0; await T.f5(1); await T.w(2500);
-    const b = T.A.f.locator('#pRecriar,#tRecriar').first(), tem = await b.count(); if (tem) await b.evaluate(x => x.click()); await T.w(3500); await T.ate(T.m.calmo);
+    /* o que a pessoa vê e toca, dentro da plataforma: o topo do módulo fica oculto na casca */
+    const ve = n => T.A.f.locator('button:visible', { hasText: n }).first(), outra = await ve('Escolher outra pasta').count(), tem = await ve('Recriar a base').count();
+    if (outra) { await T.A.p.evaluate(() => { window.__pk = 0; const o = window.showDirectoryPicker; window.showDirectoryPicker = async () => { window.__pk++; window.showDirectoryPicker = o; throw new DOMException('cancelou', 'AbortError'); }; }); await ve('Escolher outra pasta').click({ timeout: 10000 }); await T.w(1500);
+      const forcar = T.A.p.locator('button:visible', { hasText: 'Trocar mesmo assim' }); if (await forcar.count()) { await forcar.click(); await T.w(1000); } }
+    const escolheu = outra ? await T.A.p.evaluate(() => window.__pk) : 0;
+    caso(outra && escolheu === 1, `${id} · 4 Escolher outra pasta, visível na plataforma, abre a escolha de pasta da plataforma`, { outra, escolheu });
+    if (tem) await ve('Recriar a base').click({ timeout: 10000 }); await T.w(3500); await T.ate(T.m.calmo);
     const d = await T.ler(), e = { tem, criou: !!d, id: d && d.baseId, v: d && d.schemaVersion, antigo: JSON.stringify(d).includes(t), pend: JSON.stringify(d).includes(p), fila: await T.ev(T.m.fila), saida: await T.saida(), dial: T.A.dial.map(x => x.slice(0, 400)) };
     caso(e.criou && e.id && e.id !== orig.baseId && e.v === 2 && !e.antigo && !e.pend && e.fila > 0 && e.saida && T.A.dial.some(x => /versão anterior/.test(x) && /vazia/.test(x)), `${id} · 4 base sumiu e a cópia é de versão anterior: Recriar cria a base vazia, com confirmação, e a pendente espera a escolha`, e);
     /* pasta nova, com a cópia de versão anterior */
@@ -87,6 +96,15 @@ const C = {
     await T.por(outraBase(X, 'base-y')); const t = await T.faz('zzcheio'); await T.grava(); const fx = await T.ev(() => (document.getElementById('vacTroca') || {}).innerText || ''), av = await T.ev(() => __T);
     const e = { entrou: await T.tem(t), fila: await T.ev(T.m.fila), fx, av }; caso(!e.entrou && e.fila > 0 && /não (est[áã]o?|ficou|ficaram) guardada/i.test(fx) && /[Bb]aixe/.test(fx) && !/continuam? neste navegador|ficou guardada neste/.test(fx) && !av.some(x => /ficou guardada neste|Continuam? guardadas? neste/.test(x)), `${id} · 6 navegador sem espaço: a faixa diz que não ficou guardada e pede para baixar`, e);
   })],
+  7: [['gel'], () => duas('gel', M.gel.titulo, async A => {
+    const p = A.p; await p.addInitScript(() => { window.confirm = () => top.sessionStorage.getItem('teste.cria') === '1'; });
+    const abre = async () => { await p.reload(); A.f = await quadro(p, M.gel.titulo); await A.f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await p.waitForTimeout(3000); };
+    const ler = () => p.evaluate(async () => { try { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); return JSON.parse(await (await (await d.getFileHandle('fifo-base.json')).getFile()).text()); } catch (e) { return null; } });
+    await abre(); const semBase = !await ler(); await A.f.evaluate(([f, t]) => (0, eval)('(' + f + ')')(t), [String(M.gel.faz), 'zzsembase']); await p.waitForTimeout(1500);
+    await abre(); const naTela = await A.f.evaluate(() => S.events.some(e => e.text === 'zzsembase')), semBase2 = !await ler();
+    await p.evaluate(() => sessionStorage.setItem('teste.cria', '1')); await abre(); const d = await ler();
+    caso(semBase && semBase2 && naTela && d && d.baseId && d.events.some(e => e.text === 'zzsembase'), 'gel · 7 evento lançado sem base: continua depois do F5 e entra na base que nascer', { semBase, semBase2, naTela, d: d && [d.baseId, d.events.length] });
+  }, ['A'], { bases: b => { delete b.gel; } })],
 };
 (async () => { for (const [n, [ids, f]] of Object.entries(C)) if (!casos.length || casos.includes(n)) for (const id of ids) if (!so.length || so.includes(id)) try { await f(id); } catch (e) { caso(false, `${id} · ${n} não terminou`, e.message.slice(0, 400)); }
   console.log(falhas.length ? `\n${falhas.length} VERMELHO(S)` : '\nbase-id-copia: tudo verde'); if (falhas.length) process.exitCode = 1; })();

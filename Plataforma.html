@@ -1886,7 +1886,7 @@ function vacContinua(anc, info) {
   return !info.ids.size &amp;&amp; info.rev > anc.rev;   /* base sem auditoria gravada por cima (limite) */
 }
 /* carimba as alterações ainda sem âncora com a base lida por último; chamado antes de a releitura adotar outra base e antes de gravar */
-function vacAncorar(S) { if (S._lida &amp;&amp; S._lida.anc) for (const o of S.queue) if (o &amp;&amp; !o._anc &amp;&amp; o._base !== undefined) vacCarimba(o, S._lida); }
+function vacAncorar(S) { if (S._lida &amp;&amp; S._lida.anc) for (const o of S.queue) if (o &amp;&amp; !o._anc &amp;&amp; o._base === '') vacCarimba(o, S._lida); }
 /* a releitura achou a base r: carimba o que entrou na fila sobre a anterior e passa a conferir contra r */
 function vacLeu(S, r) { vacAncorar(S); S._lida = vacInfoBase(r); }
 /* gravou D sobre fresh: as pendentes cuja âncora fresh continuava passam a ter a de D, que continua fresh; a próxima conferência é contra D */
@@ -1950,8 +1950,26 @@ async function vacTrocaBaixar(S) {
 }
 /* o navegador não guardou estas alterações: a fila durável recusou e a reserva (uma chave por alteração) também não tem */
 const vacPerde = (fila, L) => !!(fila &amp;&amp; fila.erro) &amp;&amp; L.some(o => { try { return !localStorage.getItem('vac.reserva.' + fila.pagina + '|' + o.qid); } catch (e) { return true; } });
+/* a base sumiu da pasta (Paradas, Equipamentos, Iniciativas e Linha 360°): Recriar e escolher outra pasta também aqui, porque a plataforma oculta o topo do módulo.
+   No Mapa por cima da ficha não há Recriar: o aviso dele manda abrir a Linha 360° pelo menu */
+function vacFaixaSumiu(S) {
+  let el = document.getElementById('vacSumiu'); const m = document.getElementById('main');
+  const erro = String(S.readErr || S.lastErr || ''), antiga = S.sumiu !== true &amp;&amp; erro.includes(VAC_BASE_ANTERIOR);   /* antiga: o arquivo de versão anterior ainda está na pasta */
+  if (!m || S.test || !(S.sumiu === true || antiga) || !S.dir || !S.perm || (typeof sobreCasca === 'function' &amp;&amp; sobreCasca())) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'vacSumiu'; el.className = 'no-print'; el.setAttribute('role', 'alert');
+    el.style.cssText = 'border:1px solid color-mix(in srgb,var(--crit) 35%,var(--line));background:var(--crit-bg);color:var(--crit);border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 12px'; m.before(el); }
+  el._S = S; const esc = s => s.replace(/[&amp;<>"]/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;' })[c]), velha = !antiga &amp;&amp; S.data &amp;&amp; S.data.rev &amp;&amp; vacFormatoCopia(S.data) === VAC_BASE_ANTERIOR;
+  const h = '<p><b>' + (antiga ? 'Só consulta: nada é gravado nesta base.' : 'A base sumiu da pasta.') + '</b> ' + (antiga ? esc(erro) + ' Para começar outra, tire o arquivo antigo de 00. Bases (guarde uma cópia) e atualize a página: aparece Recriar a base.'
+    : velha ? 'Nada será gravado. A cópia deste navegador é de versão anterior: Recriar cria a base vazia, depois de confirmar. Se o arquivo só está em outra pasta, escolha a pasta certa.' : esc(erro || 'Nada será gravado.')) + '</p><p>' + (antiga ? '' : '<button class="b sm" data-vac-sumiu="recriar">Recriar a base</button> ') + '<button class="b sm" data-vac-sumiu="outra">Escolher outra pasta</button></p>';
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+}
+document.addEventListener('click', e => { const b = e.target.closest &amp;&amp; e.target.closest('[data-vac-sumiu]'), f = b &amp;&amp; b.closest('#vacSumiu'), S = f &amp;&amp; f._S; if (!S) return;
+  if (b.dataset.vacSumiu === 'recriar') return void S.recriar();
+  let t = null; try { t = window.__vacEmbedded &amp;&amp; parent.document.querySelector('.heading-actions [data-act="connect"]'); } catch (x) { }   /* na plataforma, a pasta é a dela: o seletor do módulo devolveria a mesma */
+  if (t) t.click(); else S.pick(); });
 /* faixa fixa acima de #main (visível também dentro da plataforma, onde o topo do módulo fica oculto) */
 function vacFaixaTroca(S) {
+  vacFaixaSumiu(S);
   let el = document.getElementById('vacTroca'); const m = document.getElementById('main') || document.querySelector('main'), T = S.test ? [] : vacTrocadas(S), C = S.test ? [] : (S._trocConf || []);
   if (!m || !(T.length + C.length)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'vacTroca'; el.className = 'no-print'; el.setAttribute('role', 'alert');
@@ -32186,7 +32204,7 @@ const Sumiu={L:[],p:'',refs:new Map(),
 /* r5: no Waste, Cancelar em "Vincular e gravar?" segura só as sem pasta de origem (o texto comum diz que todas ficam pendentes) */
 const WF_SEM_VINCULO="Alterações sem pasta de origem: não foram gravadas e continuam neste navegador. As outras alterações desta pasta continuam gravando. Para gravar estas: Trocar pasta › escolha esta mesma pasta › OK.";
 /* TROCA-BASE-ID (26/12/2026): op.baseId é a identidade da base em que a alteração foi feita (baseId do arquivo; antes, a hora em que ele foi criado) */
-const WF_OUTRA_BASE='a base da pasta não é mais a mesma em que ela foi feita (recriada ou trocada por outra)';
+const WF_OUTRA_BASE='a base da pasta não é mais a mesma em que ela foi feita (foi criada por outra estação, recriada ou trocada por outra)';
 const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map(),
  fila:()=>vacFila('perdas'),
  conhece:op=>!!(op&amp;&amp;OPS[op.tipo])&amp;&amp;(+op.v||1)<=WF.V,
@@ -35838,7 +35856,7 @@ const velhaHtml=()=>FS.velha&amp;&amp;!ui.demo?`<div class="banner" id="gVelha">
 async function velhaDescartar(){if(!confirm('Descartar a cópia que não foi usada? A base da pasta não muda.'))return;await idb.set('copiaAnterior',null);FS.velha=null;renderMeta()}
 const localBackend={kind:'local',async commit(ch){vacEspera.trava();pesCarimba(ch);applyLocal(ch);await soltoMarca();if(!this.save())toast('Não consegui salvar neste navegador (armazenamento bloqueado).')},
   save(){return lcWrite(null)},
-  load(){const raw=LCACHE||LS.get('fifo.data.v1');if(!raw)return false;try{const d=JSON.parse(raw),fm=vacFormatoCopia(d);if(fm){velhaGuarda(raw,fm);return false}resetState();S.baseId=d.baseId||'';d.lps.forEach(l=>S.lps.set(l.lp,l));d.closed.forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})};return S.imports.length>0||S.lps.size>0}catch(e){return false}}};
+  load(){const raw=LCACHE||LS.get('fifo.data.v1');if(!raw)return false;try{const d=JSON.parse(raw),fm=vacFormatoCopia(d);if(fm){velhaGuarda(raw,fm);return false}resetState();S.baseId=d.baseId||'';d.lps.forEach(l=>S.lps.set(l.lp,l));d.closed.forEach(l=>S.closed.set(l.lp,l));S.events=d.events||[];S.imports=(d.imports||[]).sort((a,b)=>a.at<b.at?-1:1);S.config={...DEFAULT_CFG,...(d.config||{})};S.plan=d.plan||{};S.catalogs=d.catalogs||[];S.prodlog=d.prodlog||{};S.supply=d.supply||{};S.supplyOn=!!d.supplyOn;S.supplyCfg={kg:200,shelf:180,lag:1,...(d.supplyCfg||{})};return S.imports.length+S.lps.size+S.events.length+S.closed.size>0}catch(e){return false}}};
 const dbBackend={kind:'db',async commit(ch){
   pesCarimba(ch);applyLocal(ch);
   const ops=[];
@@ -36711,7 +36729,7 @@ const fsUmaConexao=vacUmaVez();
 function fsUsarOuCriar(h){return fsUmaConexao(h,'',()=>fsUsarOuCriar1(h))}   /* dois cliques: uma pergunta só */
 async function fsUsarOuCriar1(h){
   if(await fsUse(h))return true;
-  if(!await vacPerguntaCriar(h,BASE_FILE,!!(S.lps.size||S.imports.length),FS.velha?'A cópia guardada neste navegador não entra na base nova'+(FS.velha.fm===VAC_BASE_ANTERIOR?': é de versão anterior.':'.'):'')){
+  if(!await vacPerguntaCriar(h,BASE_FILE,!!(S.lps.size||S.imports.length||S.events.length),FS.velha?'A cópia guardada neste navegador não entra na base nova'+(FS.velha.fm===VAC_BASE_ANTERIOR?': é de versão anterior.':'.'):'')){
     FS.base=null;FS.on=false;if(S.mode==='file'){backend=localBackend;S.mode='local'}fsLog(`${BASE_FILE} não encontrado na pasta; base não criada.`);render();return false}
   await fsUse(h,{create:true});fsLog('Base criada na pasta.');return true}
 async function fsBoot(){
@@ -77985,70 +78003,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "9836a6bc145c4e46678bb20d615b5eda9a834cf5c37de67bcccf9752876e2937",
-      "bytes": 3081137
+      "sha256": "e0032c12fe32af7c2e5c3ab8676c1040773cda1f947a978257bb73aebc27979c",
+      "bytes": 3083673
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "daa9f06396bdc4e2e275a9b75be469e355a5a43d086acfa2b7f285115c76ed30",
-      "bytes": 1377147
+      "sha256": "793a00dc1f2a1eae4703ee65db54cd3b6ae698365c032607e8c7f2244d78253e",
+      "bytes": 1379715
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "e54e3e75e950bcec2ee9d9ef29cfd154d2f68acc32a6345c5b3e667e33210dba",
-      "bytes": 1971004
+      "sha256": "58dc127599a2c6dc4bcc12ecbc7ebe522139402097ec1a8e0679b6f3abf77937",
+      "bytes": 1973584
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "5b037fb3c2cbe24355fb03832724da2363462bdd97b02df11d01bb712619d4df",
-      "bytes": 1173876
+      "sha256": "dac1a1fe68cd823f13db141121402b4019098fee44901b75e5aab98de579c3ac",
+      "bytes": 1176412
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "80869b5836bd7dc11d8b7bdc1b8614d477c46caab6e96ca257d70d701f61c511",
-      "bytes": 1092218
+      "sha256": "fb2f60184a7400c984ad37ca08664817b9f9badd431141e263602c9f703f6ddb",
+      "bytes": 1094754
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "de52688847c695120019e4e09f43871f66ad8958d5c9c8ed9785afdee75869ca",
-      "bytes": 1036318
+      "sha256": "3ec0be3125617067250d6734283e7f76ff37c317f4c4888f5c9ed6439eebb708",
+      "bytes": 1038854
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "5c7dfa53fc9e0ce6114132935e6a6595467dfdebb667dad8fd29880e78f43b3e",
-      "bytes": 1914607
+      "sha256": "ae465c40759844b4338ba3362326c9a553281322b5d560cc6b2b86a41e71c001",
+      "bytes": 1917143
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9486f4e04514505950a71aefd6c965ba700520146e77134e3ef24b8bdf1460b5",
-      "bytes": 870154
+      "sha256": "0b362b14b17ecc435fa904c7db74204e7257154dd9808483f74b3e4dfed9eafa",
+      "bytes": 872690
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "e93fc7d19017035a2d74b39fda89008d9ad0818de482d994b583a5796ed121c2",
-      "bytes": 2022062
+      "sha256": "5dcfe21a9522dc468b4f3be99f75fa10cab3e8ccf4c5add7197eeecb49647240",
+      "bytes": 2024598
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d0faf758cf1d73935be4f01bdcd53c964786e26acffdabc7ccfa670b96d5c03a",
+  "enginesSha256": "a96c4e2cbf7c7c99957cf1da1337cc3a8ebecf47d1a5d6e8187bb4e7d4ef86e3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

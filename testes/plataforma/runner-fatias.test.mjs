@@ -48,7 +48,7 @@ test('suíte dividida por módulo: um passo para cada módulo da própria suíte
   const L = listar(), mods = createRequire(import.meta.url)('./fila-abas-aux.cjs').MOD.map(m => m[0]);
   for (const f of POR_MODULO) assert.deepEqual(L.filter(n => semModulo(n) === f), mods.map(m => f + ' ' + m));
   assert.deepEqual(L.filter(n => semModulo(n) === 'base-id').flatMap(n => n.split(' ')[1].split(',')).sort(), ['cad', 'equip', 'gel', 'inic', 'linha', 'oee', 'ordens', 'paradas', 'perdas', 'portal'], 'base-id: as dez bases, uma vez cada');
-  assert.deepEqual(L.filter(n => semModulo(n) === 'base-id-copia').flatMap(n => n.split(' ')[1].split(',')).sort(), ['1', '2', '3', '4', '5', '6'], 'base-id-copia: os seis casos, uma vez cada');
+  assert.deepEqual(L.filter(n => semModulo(n) === 'base-id-copia').flatMap(n => n.split(' ')[1].split(',')).sort(), ['1', '2', '3', '4', '5', '6', '7'], 'base-id-copia: os sete casos, uma vez cada');
 });
 
 test('as fatias do CI são equilibradas e o workflow usa todas', () => {

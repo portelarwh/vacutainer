@@ -71,7 +71,7 @@ if (require.main === module) (async () => {
           caso(e3.entrou && !e3.fila && e3.id === 'base-x' && !/"_base"|"_anc"/.test(JSON.stringify(await ler())), `${id} · 3 a base original volta: a guardada grava nela, sem _base no arquivo`, e3); }
         // 4
         let t4 = t1; if (id !== 'perdas') { const o4 = await ler(); if (id === 'ordens') { await ev(() => { window.__cai = 1; }); await faz('b4'); await ev(() => { window.__cai = 0; }); t4 = 'b4'; await por(Y(o4, 'base-w')); } else { await por(Y(o4, 'base-w')); t4 = await faz('zzbid4'); } await grava(); await ev(m.desenha); await A.f.waitForTimeout(500); }
-        const antes4 = await tem(t4), idAntes = (await ler()).baseId; await A.f.evaluate(s => { const b = document.querySelector(s); if (b) b.click(); }, m.saida);
+        const antes4 = await tem(t4), idAntes = (await ler()).baseId; await A.f.locator(m.saida).first().click({ timeout: 10000 }).catch(e => console.log(id + ' · clique na saída: ' + e.message.slice(0, 300)));   /* clique de verdade: botão oculto não vale */
         if (m.confirma) { await A.f.locator('.modal .btn.primary, .modal .btn.danger, .overlay .btn.primary, .overlay .btn.danger').last().click({ timeout: 5000 }).catch(() => { }); }
         await A.f.waitForTimeout(1500); await assenta(); const e4 = { antes4, entrou: await tem(t4), fila: await ev(m.fila), id: (await ler()).baseId, idAntes, m: (await ev(m.motivo)).slice(0, 160) };
         caso(!antes4 && e4.entrou && !e4.fila && e4.id === idAntes, `${id} · 4 a saída da tela grava na base de agora e a identidade dela não muda`, e4);
