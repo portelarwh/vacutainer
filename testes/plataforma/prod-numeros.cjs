@@ -92,8 +92,8 @@ async function capturar() {
     const { listas: _a, ...sem } = numeros, { listas: _b, ...semAntes } = antes;
     // scrapAny e scrapAusente (consultoria QA, OEE-01, 20/12/2026) são marcadores em memória de "scrap informado", não números
     const semMarcas = v => Array.isArray(v) ? v.map(semMarcas) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'scrapAny' && k !== 'scrapAusente').map(([k, x]) => [k, semMarcas(x)])) : v;
-    /* N-HOJE (27/12/2026): "hoje" é o marcador do dia em andamento. O dia do cenário tem todas as horas lançadas: nada pode ficar fora do recorte, e o resto é igual à referência */
-    const semHoje = v => Array.isArray(v) ? v.map(semHoje) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k !== 'hoje' || (assert.deepEqual([x.faltam, x.aparte, x.paradaMin], [0, 0, 0]), false)).map(([k, x]) => [k, semHoje(x)])) : v;
+    /* N-HOJE (27/12/2026): "hoje" é o marcador do dia em andamento. O dia do cenário tem todas as horas lançadas: nada pode ficar fora do recorte, e o resto é igual à referência. metaAj e metaCor só decidem a cor da Produção boa de hoje */
+    const semHoje = v => Array.isArray(v) ? v.map(semHoje) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'metaAj' && k !== 'metaCor').filter(([k, x]) => k !== 'hoje' || (assert.deepEqual([x.faltam, x.aparte, x.paradaMin], [0, 0, 0]), false)).map(([k, x]) => [k, semHoje(x)])) : v;
     assert.deepEqual(semHoje(semMarcas(sem)), semAntes);
     console.log('ok Produção: OEE, A, P, Q, paradas, hora a hora e agregados do mês iguais à referência');
   }
