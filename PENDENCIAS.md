@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-26
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.10 e Linha 3.1.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.11 e Linha 3.1.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -34,7 +34,6 @@ Na ordem. Vale a pena: **sim** em todos.
 | CONFERE-SEM-PRAZO | A fazer | **O que é:** Concluir turno, comentário do relatório e Segurança e qualidade esperam a leitura da pasta sem prazo e sem aviso, e podem gravar tarde. O abono já tem prazo de 10 s. **Ganho:** a tela diz o que houve. | P |
 | META-HOJE-CELULAR | A fazer | **O que é:** a meta de hoje enviada ao celular vai vazia para o turno que ainda não lançou nada. Já era assim na 4.0.4. **Ganho:** o operador vê a meta antes de começar. | P |
 | MEMORIA-CHEIA | A fazer, defeito leve | **O que é:** o que sobrou da ABERTURA-TEMA (4.0.2), com a memória do navegador cheia. No Waste e na Administração, o backup diário é feito, mas fica registrado como falha. No Paradas, o botão "Linha de 80 %" do Pareto não muda. A contagem de senhas erradas não é guardada, então o bloqueio de 5 minutos não acontece. Na troca de pessoa com poucos caracteres livres, o nome da pessoa anterior pode ficar na tela (o ID gravado é o certo): conferir também o nome e apagar as quatro chaves antes de desfazer. **Ganho:** a tela diz a verdade. | P |
-| TELA-PILOTO | A fazer | **O que é:** pacote curto de tela: OEE da Produção na primeira tela em 1366×768; mês inteiro no gráfico da Visão da linha (hoje corta os dias mais recentes); últimos 7 dias de OEE com meta na Reunião; Pendências abre em Linha quando Minhas está vazia; "++" na comparação. **Ganho:** menos rolagem na consulta de todo dia. | M |
 | N-HOJE | A fazer, muda número | **O que é:** no dia de hoje, o OEE conta só até a última hora lançada, com o selo "faltam N horas". Hoje, uma hora a 80% e 15 em branco dão 5%. Encerrado o dia, conta tudo. Vai por último e em PR separado: é a fórmula mais delicada. Critério aprovado em 26/12/2026. | M |
 
 ## Controles do fluxo

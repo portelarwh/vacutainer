@@ -1413,7 +1413,7 @@ Aprovado pelo responsável em 26/12/2026. Operador, Liderança e Supervisor veem
 - **Página inicial:** `INICIAL_ONDE` (modulo/App) repete os nomes de `VAC_INICIAL_ALVO` (comum/bases). O teste compara os dois.
 - Teste: `testes/plataforma/menu-funcao.cjs`.
 
-## TELA-PILOTO · Consulta de todo dia com menos rolagem (27/12/2026; em revisão)
+## TELA-PILOTO · Consulta de todo dia com menos rolagem · plataforma 4.0.11, Produção 3.2.10, Administração 3.1.12 (27/12/2026; em revisão)
 
 Aprovado pelo responsável em 26/12/2026. Só tela: número, unidade, filtro, meta, período, permissão e formato de base não mudam.
 
