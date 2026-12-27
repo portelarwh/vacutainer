@@ -15714,20 +15714,23 @@ const Store = (() => {
   // releitura periódica: traz alterações de outra pessoa sem sobrescrever as próprias
   async function checkExternal() {
     if (S.mode !== 'pasta' || !S.backend || S.saving) return null;
+    /* LEITURA-ATRASADA (27/12/2026): a pessoa abriu um arquivo, saiu da pasta ou trocou de pasta enquanto esta leitura corria: ela é da pasta de antes e não muda mais nada na página */
+    const be = S.backend, saiu = () => S.backend !== be || S.mode !== 'pasta';
     try {
-      const ext = await readExternal();
+      const ext = await readExternal(be);
+      if (saiu()) return null;
       if (S.saving) return null;   /* PROD-CONF: uma gravação começou durante a leitura; ela mesma relê */
       S.lastReadAt = U.nowIso(); readCadastro();
       if (!ext) { setStatus('erro', 'O arquivo da base não foi encontrado na pasta.'); return 'missing'; }
-      await confereInteira(ext); await confirmaIncerta(ext);
+      await confereInteira(ext); await confirmaIncerta(ext); if (saiu()) return null;
       if (revisar(ext) > 0) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }   /* PROD-CONF */
       const outraGravacao = !!(ext.db.saveId &amp;&amp; S.db &amp;&amp; S.db.saveId &amp;&amp; ext.db.saveId !== S.db.saveId);   /* mesma versão gravada por outra estação */
       if (ext.db.databaseVersion === S.baseVersion &amp;&amp; (!outraGravacao || (S.dirty &amp;&amp; !(S.opsOk &amp;&amp; S.ops.length)))) { if (S.status === 'erro' &amp;&amp; !S.dirty) setStatus('conectado'); return 'same'; }
-      if (!S.dirty) { S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; S.pastaBaseId = ext.db.baseId; S.trocada = null; await saveCache(); Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
+      if (!S.dirty) { S.db = ext.db; S.formato = ext.db._formato || ''; S.baseVersion = ext.db.databaseVersion; S.pastaBaseId = ext.db.baseId; S.trocada = null; await saveCache(); if (saiu()) return null; Engine.bumpConfig(); setStatus('conectado'); emit('data'); emit('reloaded'); return 'reloaded'; }
       if (S.opsOk &amp;&amp; S.ops.length) { await flush().catch(() => { }); return S.conflict ? 'conflict' : 'merged'; }
       S.conflict = { externalVersion: ext.db.databaseVersion, externalBy: ext.db.lastModifiedBy, externalAt: ext.db.lastModifiedAt, localVersion: S.baseVersion };
       setStatus('conflito'); emit('conflict'); return 'conflict';
-    } catch (e) { setStatus('erro', 'A base externa está indisponível: ' + ((e &amp;&amp; e.message) || e)); return 'error'; }
+    } catch (e) { if (saiu()) return null; setStatus('erro', 'A base externa está indisponível: ' + ((e &amp;&amp; e.message) || e)); return 'error'; }
   }
 
   /* TROCA-BASE: as saídas da recusa. trocaInfo lê a base de agora para a confirmação (pasta, versão, nº de alterações); trocaGravar passa a
@@ -15763,15 +15766,18 @@ const Store = (() => {
       emit('status'); return S.cadastro;
     };
     if (!S.backend || !S.backend.readSibling) { S.cadastro = null; return pronto('ausente', null); }
+    /* LEITURA-ATRASADA: o cadastro da pasta de antes não troca o da pasta nova; fora da pasta, só um cadastro lido vale (falha não apaga o que está montado) */
+    const be = S.backend, velha = leu => S.backend !== be &amp;&amp; (!!S.backend || !leu);
     try {
-      const CADF = 'vacutainer-cadastros.json', lerCad = () => S.backend.readSiblingStrict ? S.backend.readSiblingStrict(CADF) : S.backend.readSibling(CADF);
+      const CADF = 'vacutainer-cadastros.json', lerCad = () => be.readSiblingStrict ? be.readSiblingStrict(CADF) : be.readSibling(CADF);
       /* PROD-ABRE: recusa de leitura cai no erro (não em "não encontrado"); o cadastro já lido que some por um instante é relido */
       const t = await lerConhecido(lerCad, false, '').then(async x => x != null || !S.cadDoc ? x : lerConhecido(lerCad, true, '').catch(() => null));
+      if (velha(!!t)) return S.cadastro;
       if (!t) { S.cadastro = null; S.cadDocAusente = !!S.cadDoc; return pronto('ausente', null); }
       const c = JSON.parse(t);
       if (c &amp;&amp; c.schema === 'vac-cadastros') { S.cadastro = { rev: c.rev, revAt: c.revAt, revBy: c.revBy }; S.cadDocAusente = false; return pronto('ok', c); }
       S.cadastro = null; return pronto('erro', null);
-    } catch (e) { S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; aplicarCadastro(); emit('status'); return null; }
+    } catch (e) { if (velha(false)) return S.cadastro; S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; aplicarCadastro(); emit('status'); return null; }
   }
   /* PROD-ABRE (devolução do juiz, 22/12/2026): a base é lida ANTES de o modo mudar. Enquanto lê, a página continua no modo de antes
      (ex.: "aguardando", sem edição); erro de leitura ou de escrita não muda nada. Arquivo ausente ou de 0 byte só vira base nova com
@@ -78536,8 +78542,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.11",
-      "sha256": "70e816a1d1e1fb76573d722fa2092fb68048e4f34fbb97577964c6d65aa94809",
-      "bytes": 3151426
+      "sha256": "8b7b13ce10501af133be96e3db117971d8f65e0e29deafd14e1a1f0c5eaef6f7",
+      "bytes": 3152108
     },
     {
       "id": "perdas",
@@ -78599,7 +78605,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6923430094e66bac574b052d8d0cba2f98c2d1fa403f9eca50589daf20917ec9",
+  "enginesSha256": "cdff22d6aa887a2fe12a2e84d6c8658f0b490ea5bbe16b142d8ef00f8ac2f5f6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
