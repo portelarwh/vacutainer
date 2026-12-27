@@ -45,7 +45,7 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         window.__perg = []; window.__resp = false; window.confirm = m => { __perg.push(String(m)); return __resp; };
         window.__prepara = async () => { localStorage.removeItem(ls + '.bases.conhecidas'); localStorage.removeItem(ls + '.base.conhecida'); Store.sumiu = false; Store._criarOk = null; Store._criarNao = null;
           await Store.reload(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); Store.sumiu = false; Store.lastErr = ''; Store.readErr = ''; __perg.length = 0;
-          Store.queue.push({ k: 'teste-leitura-cria', id: 'lc-' + Date.now(), qid: 'lc-' + Date.now(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem }); };
+          Store.queue.push({ k: 'teste-leitura-cria', id: 'lc-' + Date.now(), qid: 'lc-' + Date.now(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' }); };
         window.__estado = () => ({ perguntas: __perg.filter(m => /Criar/.test(m)).length, pergunta: __perg.join(' | ').slice(0, 700), erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), fila: Store.queue.length });
       }, ls);
       const n = titulo.replace('Módulo ', '');
@@ -118,7 +118,7 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         await tira(todas);
         const r6 = await f.evaluate(async () => { await __prepara(); __resp = false; const ok = await Store.usar(await parent.showDirectoryPicker()) ?? null;   /* Paradas devolve false; Equipamentos e Iniciativas, nada */ while (Store.saving) await new Promise(r => setTimeout(r, 50));
           await new Promise(r => setTimeout(r, 300)); const fx = document.getElementById('vacSemVinculo') || document.getElementById('l3Fila'), faixa = fx ? fx.textContent : '';   /* r2 (juiz, P2): a faixa fixa, logo depois do "Não" */
-          Store.queue.push({ k: 'teste-leitura-cria', id: 'lc6-' + Date.now(), qid: 'lc6-' + Date.now(), em: '2026-11-15T12:01:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem });
+          Store.queue.push({ k: 'teste-leitura-cria', id: 'lc6-' + Date.now(), qid: 'lc6-' + Date.now(), em: '2026-11-15T12:01:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' });
           try { await Store.save(); } catch (e) { } try { await Store.save(); } catch (e) { } while (Store.saving) await new Promise(r => setTimeout(r, 50)); return Object.assign(__estado(), { usar: ok, faixa: faixa.slice(0, 300) }); });
         const e6 = await existe();
         caso(!e6 && r6.usar !== true && r6.perguntas === 1 && /não está nesta pasta; nada foi gravado/.test(r6.erro) && r6.fila >= 1 && /não está nesta pasta/.test(r6.faixa) && /escolha esta mesma pasta/.test(r6.faixa), `${n} · ${k} "Não" ao escolher a pasta ${todas ? 'sem nenhuma base' : 'em uso'}: a faixa fixa diz o motivo e a saída; a gravação seguinte não cria nem pergunta de novo; a fila fica`, `criou ${e6} · ${JSON.stringify(r6)}`);
@@ -130,7 +130,7 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
         const r9 = await f.evaluate(async () => {
           await __prepara(); Store.queue.length = 0; const d0 = Store.dir, p0 = Store.perm, n0 = Store.dirName; Store.dir = null; Store.perm = false;   /* primeira abertura: sem pasta */
           __resp = false; try { await Store.usar(await parent.showDirectoryPicker()); } catch (e) { }
-          for (const i of [1, 2]) { Store.queue.push({ k: 'teste-leitura-cria', id: 'lc9-' + i, qid: 'lc9-' + i, em: '2026-11-15T12:0' + i + ':30.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem }); try { await Store.save(); } catch (e) { } }
+          for (const i of [1, 2]) { Store.queue.push({ k: 'teste-leitura-cria', id: 'lc9-' + i, qid: 'lc9-' + i, em: '2026-11-15T12:0' + i + ':30.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' }); try { await Store.save(); } catch (e) { } }
           await new Promise(r => setTimeout(r, 300)); const fx = document.getElementById('vacSemVinculo') || document.getElementById('l3Fila'), faixa = fx ? fx.textContent : '';
           const out = Object.assign(__estado(), { faixa: faixa.slice(0, 300), dir: !!Store.dir });
           Store.dir = d0; Store.perm = p0; Store.dirName = n0; Store.lastErr = ''; return out;

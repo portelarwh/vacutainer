@@ -4,23 +4,40 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" (27/12/2026; em revisão)
+## AVISO-PRAZO · O prazo de um aviso não apaga o seguinte · plataforma 4.0.8 (27/12/2026; em revisão)
+
+O aviso da casca some sozinho em 7 segundos. Cada prazo apaga só o próprio aviso. Antes, se o prazo de um vencia junto com o pedido do próximo, o novo era apagado sem aparecer: quem entrava no lugar de outra pessoa podia não ver "O texto que outra pessoa não salvou foi descartado". O texto era descartado do mesmo jeito; faltava só o aviso. Teste: `casca-aviso-prazo`, que força essa ordem.
+
+## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" · plataforma 4.0.9, Produção 3.2.9 (27/12/2026; em revisão)
 
 Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção" e quem lançava era levado a registrar parada. O aviso agora oferece o mesmo "Produção encerrada antes" do Abono.
 
 - **Onde.** Na Validação e na janela de Fechar turno ou dia: no aviso de intervalos sem produção informada ou, se digitaram 0 depois do fim do plano, no de cobertura baixa. A linha acima do botão diz a hora em que o plano termina.
 - **Ação.** Abre a janela do Abono já preenchida, do fim do plano ao fim do turno, com as horas e os minutos que vão ser abonados. Nada é gravado antes de Salvar abono; a gravação, a permissão e a auditoria são as do Abono (`Actions.saveAbono`).
-- **Outra estação.** Ao salvar por esta janela, a Produção relê a pasta e confere o caso de novo. Se o turno ou o plano mudou (produção depois do fim, plano estendido, turno fechado), nada é gravado e a janela diz o que mudou. Durante a conferência, Cancelar, ✕, Esc e clique fora esperam, e a janela diz que está conferindo. O Abono aberto pelo botão dele não relê antes de salvar.
-- **Aviso de gravação** (pelo alerta e pelo botão do Abono). "Abono salvo" só com a gravação confirmada na releitura do arquivo. Se a pasta falha ao ler ou ao gravar: "Abono guardado neste navegador, ainda não gravado na base", e a gravação é tentada de novo. Se, na volta, o turno já mudou, o abono aberto pelo alerta não entra e o aviso "Alterações suas que a base não aceitou" diz o motivo. Limite: se a página for fechada antes de gravar, reaplicar a cópia guardada segue o caminho comum, sem conferir o fim do plano.
+- **Outra estação.** Ao salvar por esta janela, a Produção relê a pasta e confere o caso de novo. Se o turno ou o plano mudou (produção depois do fim, plano estendido, turno fechado), nada é gravado e a janela diz o que mudou. Durante a conferência, Cancelar, ✕, Esc e clique fora esperam, e a janela diz que está conferindo. Se a pasta não responde em 10 segundos, a janela destrava, mantém o preenchido e diz que nada foi gravado; a resposta tardia não grava. O Abono aberto pelo botão dele não relê antes de salvar.
+- **Aviso de gravação** (pelo alerta e pelo botão do Abono). "Abono salvo" só com a gravação confirmada na releitura do arquivo. Se a pasta falha ao ler ou ao gravar, ou não termina de gravar em 10 segundos: "Abono guardado neste navegador, ainda não gravado na base", e a gravação é tentada de novo. Se, na volta, o turno já mudou, o abono aberto pelo alerta não entra e o aviso "Alterações suas que a base não aceitou" diz o motivo. Limite: se a página for fechada antes de gravar, reaplicar a cópia guardada segue o caminho comum, sem conferir o fim do plano.
 - **Fim do plano.** O maior fim entre as ordens que tocam o turno: o fim real apontado ou, sem ele, o previsto. O início sugerido é esse, e não a última caixa do servidor: se a linha parou antes de o plano acabar, esse trecho continua como perda. A janela mostra a última caixa, quando há, e avisa se a produção da ordem ficou abaixo da prevista.
 - **Hora cortada pelo fim do plano.** A produção lançada nela precisa caber na capacidade até o fim do plano (o PPH e os descontos que o motor já usa, menos a parada com perda de Disponibilidade nessa hora, como o setup). Se passa, a linha produziu depois do fim e o botão não aparece.
+- **Hora toda abonada.** Tem 0 min planejado e deixa de contar como "sem produção informada" (`Engine.faltaProducao`), também pelo Abono comum ou por outro desconto que cubra a hora inteira: Validação, Concluir turno, Fechar turno e dia (e os alertas guardados no fechamento), `ausentes` do resumo publicado e "apontamento incompleto" do SQDCP. A hora abonada em parte e a hora sem meta continuam contando. OEE, Pendências, Confiabilidade, Excel e relatórios não mudam.
 - **Ordem sem fim.** Deixa o plano incompleto se é deste dia. A de dia anterior, já sucedida pela ordem deste turno, e a de outro mês sem datas não contam.
 - **O botão não aparece:** ordem do turno sem data ou sem hora de fim, ou turno sem ordem; hora cortada com mais produção do que cabe; outra ordem que segue até o fim do turno; produção ou caixa do servidor depois do fim do plano, também no turno seguinte do dia; parada ou abono com horário depois do fim; parada só em minutos que possa estar nesse trecho; "Produção encerrada antes" já lançada; hora extra depois do turno; dia ou turno fechado; turno sem produção; perfil sem permissão de lançar ou sem sessão; hoje, antes da hora em que o plano termina.
 - **Fora desta entrega.** Modo Dia, turno lançado pelo total e turno importado: não há hora para conferir. O Abono continua disponível como antes.
 - **Não mudou.** Fórmula do OEE, abono, plano, turnos, classificação de paradas, exports e formato das bases.
 - **Teste.** `fim-antes` (modo normal, clique real, resultados escritos à mão): evento, auditoria e resultado do dia iguais aos do botão do Abono, cancelar sem gravar, turno que cruza a meia-noite, borda exata da hora cortada (outra velocidade, troca de catálogo, setup, depois da meia-noite, caixas do servidor), outra estação com a janela aberta, falha de leitura e de escrita, leitura lenta e cada caso sem o botão.
 
-## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela (26/12/2026; em revisão)
+## RECADO · Transmissão, recado do turno anterior e rótulo do Waste no celular · plataforma 4.0.8, Linha 3.1.0 (27/12/2026; em revisão)
+
+- **Arquivo do colega (CEL-04):** um turno ou atendimento vazio, sem ID ou fora do formato recusa o arquivo inteiro. O turno também precisa estar fechado, com a data do fechamento; o atendimento precisa ter data válida (início ou, sem ele, criação). Observação, operador, lote, ordem e categoria que não são texto também recusam. A mensagem diz quantos e por quê, e "Nada foi recebido". Atendimento em andamento é válido: a Transmissão o envia assim. Arquivo sem nenhum item também é recusado; o QR privado pode levar só a configuração do Drive.
+- **Ao transmitir:** o que o outro celular recusaria (por exemplo, turno de uma cópia importada sem a data do fechamento) fica de fora, e a tela diz qual e por quê. O resto vai. Reabrir o turno e fechar de novo resolve.
+- **Faltou memória ao receber:** turnos, atendimentos e rotinas são gravados cada um por si, inteiros ou nada. A tela "Recebido em parte" (ou "Nada foi salvo") lista o que ficou e o que não ficou. Receber de novo não duplica.
+- **Recado do turno anterior:** a abertura da Operação mostra as observações do turno anterior e quem escreveu (nome atual pelo ID), abaixo do cartão do turno e do aviso de turno aberto. Recado longo fica em 3 linhas, com "Ver tudo". Anterior é o turno do cadastro que terminou até 60 min antes ou depois do começo do atual (sem nenhum, o último que terminou), mais o que começou depois dele: turno extra e turno sobreposto, como o administrativo. Havendo mais de um, cada recado aparece com o turno e o autor. Recado mais antigo não aparece; sem recado, não há cartão. Turno ainda aberto diz isso. Quem abre a Operação só para concluir não vê.
+- **Mesmo turno em duas cópias:** é um só pelo ID, mesmo com o operador corrigido. Vale o fechado por último; no empate, o deste celular, salvo se a equipe já o tem reaberto. Turno apagado neste celular não volta pela equipe (guardado por 10 dias, só neste aparelho; Desfazer desfaz).
+- **Limite:** se o turno foi reaberto na origem e a equipe ainda não recebeu isso, nada no celular mostra a reabertura: aparece o recado do último fechamento conhecido.
+- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, já baixados pelos Indicadores. Celular que só usa a Operação e nunca abriu os Indicadores não baixa a equipe: nele, o recado de outro celular só chega pela Transmissão.
+- **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
+- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa; envio sem o que seria recusado); `mt-recado` (R1 a R21, com o Linha.html gerado pela Administração, pessoa desativada e leitura negada); `gestao-tela` (rótulo do Waste).
+
+## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela · plataforma 4.0.5, Produção 3.2.6, Administração 3.1.10 (27/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.
 
@@ -36,7 +53,7 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 - **Início.** O scrap de um dia sem produção lançada também fica fora da soma, e o cartão "Scrap informado" diz quantos dias ficaram fora.
 - **Teste.** `um-oee` (modo normal, resultados escritos à mão): compara realizado, reportado, real, Painel, Mensal, Semanal, Histórico, TV, SQDCP, Excel, Administração, casca e pacote do celular.
 
-## N-CONF · Confiabilidade do OEE considera a perda explicada (26/12/2026; em revisão)
+## N-CONF · Confiabilidade do OEE considera a perda explicada · plataforma 4.0.6, Produção 3.2.7 (27/12/2026; em revisão)
 
 Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão geral diziam "Alta" num dia em que o Lançamento mostrava a Qualidade do apontamento como "crítico". Agora usam o mesmo veredito do Lançamento (`Engine.pointingQuality`), sem limite novo.
 
@@ -48,8 +65,10 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Texto.** Diz o motivo: "79,00% da perda explicada (mínimo 80,00%)", com "nível crítico" quando for o caso. Se o arredondamento igualar os dois números, aparecem mais casas ou "menos de".
 - **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
+- **Limite.** No modo 2, uma parada sem turno que desconta do tempo planejado e fica fora do filtro pode levar uma "Média" a "Baixa". É raro, e o cartão mostra a faixa de X% a Y%.
 - **Limite.** O clique abre Pendências, que lista cobertura baixa só dos últimos 7 dias; num período mais antigo, o motivo aparece no cartão e não na lista.
 - **Dia em andamento.** Desde a N-HOJE, o nível usa o mesmo recorte do OEE: a hora que ainda não entrou na conta não é falta; a hora pulada antes da última lançada é.
+- **Limite.** Abonar pode piorar o nível em casos raros. O abono reduz a perda total e o tempo planejado; a perda explicada sobe, mas a divergência pode passar do limite. Visto: de Média, com 53,86% explicada, para Baixa, com 70,80%. Segue a regra aprovada (abaixo do mínimo junto com divergência acima do limite é crítico).
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
 ## N-HOJE · No dia de hoje, o OEE conta até a última hora lançada (27/12/2026; em revisão)
@@ -72,7 +91,7 @@ Uma hora a 80% com 15 em branco aparecia como 5%, porque as horas que ainda não
 - **Limites.** (1) Turno ainda não começado segue "—", com a meta do turno inteiro. (2) Depois das 6h, o resumo gravado durante o turno da noite deixa de valer até a próxima gravação da Produção. (3) No Gel, as linhas por turno do gráfico de OEE usam a conta própria dele (horas cheias × velocidade máxima), que não mudou. (4) O melhor ou o pior dia do período pode ser hoje, com o selo.
 - **Teste.** `oee-hoje`, `oee-hoje-export`, `oee-hoje-consumo` e `oee-hoje-textos` (modo normal, resultados escritos à mão) e `oee-hoje-chamadores`, que falha se surgir um uso novo de `computeDay` fora da lista conhecida.
 
-## N-COR · O mesmo OEE com a mesma cor em toda tela (26/12/2026; em revisão)
+## N-COR · O mesmo OEE com a mesma cor em toda tela · plataforma 4.0.7, Produção 3.2.8, Administração 3.1.11, Gel 3.1.5 (27/12/2026; em revisão)
 
 A Produção e o Início pintavam o OEE pela faixa da Administração (verde, amarelo, vermelho). Situação da linha, relatório, TV, Reunião diária, newsletter, ficha do dia e Gestão de Gel usavam regras próprias: 72% com meta 77,5% saía amarelo num lugar e vermelho no outro. Agora todos usam `vacSemaforo` (comum/bases), que lê Administração › Parâmetros › Semáforo.
 
@@ -306,12 +325,19 @@ A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com po
 
 - **`baseId`:** as dez bases têm identidade própria (cadastro, Administração, Produção, Ordens, Waste, Gel, Paradas, Equipamentos, Iniciativas e Linha 360°). Ela nasce uma vez, quando a página cria a base, e fica: gravar não a troca, e a leitura nunca a inventa. Restaurar ou importar a base inteira traz a identidade do conteúdo.
 - **Na fila:** cada alteração leva a identidade da base em que foi feita (`_base`, ao lado da âncora; só no navegador). No Waste o campo é `baseId`. Identidade diferente = outra base: nada é gravado. Identidade igual: vale a âncora, como antes, e o backup antigo da mesma base recebe a alteração.
+- **Alterada sobre a cópia:** se a leitura falha ao abrir e a pessoa altera o que está na tela, a alteração leva a identidade da cópia deste navegador.
+- **Alteração guardada pela versão anterior:** sem `_base` (nas Ordens, sem `bases`), conta como de outra base: fica guardada, com a mesma saída na tela, e nunca entra sozinha. A feita antes de haver base (página sem pasta, base ainda não criada) leva `_base` vazio e entra na base que nascer, como antes.
 - **Saída na tela:** a mesma faixa em Paradas, Equipamentos, Iniciativas, Linha 360°, Produção, Cadastro e Gel. O Waste usa "Alterações não gravadas", as Ordens usam "Manter a da base / Usar a minha", e a base da Administração baixa a cópia `_NAO-GRAVADO` e mostra a da pasta. Se a base original voltar, a alteração guardada entra sozinha; no Waste, ela espera a escolha.
-- **Cadastro:** ao gravar pela faixa, a permissão de quem fez a alteração é conferida de novo no cadastro de agora.
+- **Cadastro (regra CAD-FILA-PERM também na faixa):** Gravar vale só para quem fez, com a sessão aberta, e a permissão dessa pessoa é conferida de novo no cadastro de agora. Baixar leva todas as alterações ao arquivo, mas só tira da fila as de quem está usando; com quem fez desativado ou fora do cadastro, quem edita o assunto pode tirar, vendo o que descarta, com linha na auditoria. As outras continuam guardadas e a faixa diz por quê. A conferência se repete na hora de gravar ou de tirar. Teste: `cad-fila-permissao`.
 - **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
-- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação não pode ser restaurado: conecte a pasta antes de baixar.
+- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação também não tem identidade: pode ser restaurado, e a base da pasta continua com a dela. Backup de versão anterior continua recusado.
+- **Cópia do navegador de versão anterior (Gel):** não aparece na tela nem entra na base nova. A tela diz isso e oferece Baixar cópia ou Descartar.
+- **Começar uma base nova na mesma pasta (Paradas, Equipamentos, Iniciativas e Linha 360°):** com o arquivo antigo fora da pasta e a cópia do navegador de versão anterior, **Recriar a base** oferece criar a base vazia, com confirmação. Recriar e **Escolher outra pasta** ficam na faixa acima da página, porque a plataforma oculta o topo do módulo; com o arquivo antigo ainda na pasta, a mesma faixa diz que é só consulta e como sair. A pendente feita na base antiga continua na fila e a faixa pergunta. Pasta nova: a pergunta de criar a base é a de sempre.
+- **Gel sem base na pasta:** o evento lançado só no navegador, mesmo sem barril nem importação, continua depois do F5 e entra na base que nascer.
+- **Pendente do cadastro sem o ID de quem fez** (fila anterior a 25/12/2026): a faixa não grava nem tira, porque não sabe de quem é. O arquivo baixado leva a alteração, e ela continua guardada neste navegador.
+- **Navegador sem espaço:** se a alteração recusada não pôde ser guardada, a faixa diz que ela se perde ao fechar a página e pede para baixar agora.
 - **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
-- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
+- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Testes: `base-id` e `base-id-copia`.
 
 ## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
@@ -1395,32 +1421,32 @@ Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva
 - **Para a V2:** acrescentar abas em `VISAO_V1`.
 - Teste: `testes/plataforma/visao-v1.cjs`.
 
-## MENU-FUNCAO · Menu por função (27/12/2026)
+## MENU-FUNCAO · Menu por função · plataforma 4.0.10 (27/12/2026; em revisão)
 
 Aprovado pelo responsável em 26/12/2026. Operador, Liderança e Supervisor veem no menu e na faixa de abas só o que a função usa. É filtro de menu, não segurança: permissão, base, sessão e gravação não mudam.
 
 | Perfil (código exato) | Visão da linha | Outra página |
 |---|---|---|
 | `OPER` | Resultado | Produção: Visão geral, Lançamento |
-| `LIDER` | Resultado, Reunião diária | Produção: Visão geral, Lançamento, Pendências |
+| `LIDER` | Resultado, Pendências e ações, Reunião diária | Produção: Visão geral, Lançamento, Pendências |
 | `SUP` | Resultado, Reunião diária | Iniciativas / Ações: Ações |
 
 - **Para mudar:** a lista `MENU_FUNCAO`, ao lado de `VISAO_V1` (modulo/App). A página ou a aba precisa estar na V1.
 - **Também aparecem:** a página e a aba abertas agora, a aba que a página abre sozinha, a página inicial da pessoa e a Administração de quem edita o cadastro. Página sem a permissão "Ver" não aparece.
 - **O que saiu do menu continua abrindo** por cartão, busca, pendência, link, avatar e endereço. A página aberta entra no menu enquanto a pessoa está nela, com as abas da V1. Com uma aba só, a faixa não aparece.
-- **Ver todas as páginas**, no fim do menu, traz a V1 inteira. Vale para aquele ID neste navegador (`vac.casca.menuTodas.<ID>`). Se o navegador recusar guardar, vale até recarregar.
+- **Ver todas as páginas**, no fim do menu, traz a V1 inteira e mantém a página inicial e a página e a aba abertas, mesmo fora da V1. Vale para aquele ID neste navegador (`vac.casca.menuTodas.<ID>`). Se o navegador recusar guardar, vale até recarregar.
 - **Não mudam:** quem está sem sessão, ADMIN, perfil com `visao: "completa"` e qualquer outro código, inclusive personalizado (`OPER2`).
 - **Página inicial:** `INICIAL_ONDE` (modulo/App) repete os nomes de `VAC_INICIAL_ALVO` (comum/bases). O teste compara os dois.
 - Teste: `testes/plataforma/menu-funcao.cjs`.
 
-## TELA-PILOTO · Consulta de todo dia com menos rolagem (27/12/2026; em revisão)
+## TELA-PILOTO · Consulta de todo dia com menos rolagem · plataforma 4.0.11, Produção 3.2.10, Administração 3.1.12 (27/12/2026; em revisão)
 
 Aprovado pelo responsável em 26/12/2026. Só tela: número, unidade, filtro, meta, período, permissão e formato de base não mudam.
 
-- **OEE na primeira tela (Produção › Visão geral).** Em 1366×768 e com o navegador em 125%, OEE, meta e desvio aparecem sem rolar, com a faixa e o cabeçalho da casca. As folgas diminuíram. "Recolher tudo / Expandir tudo" fica na linha do título "Situação do período". Em tela média, a Visão e os filtros ocupam uma linha só. Nada foi escondido. Abaixo de 700 px, igual a antes. O cartão de filtros é o mesmo de Paradas e Resultados. Estilos em `VGL` (motor/oee).
+- **OEE na primeira tela (Produção › Visão geral).** Em 1366×768 e com o navegador em 125%, OEE, meta e desvio aparecem sem rolar, com a faixa e o cabeçalho da casca. As folgas diminuíram. "Recolher tudo / Expandir tudo" fica na linha do título "Situação do período". Em tela média, a Visão e os filtros ocupam uma linha só. Com o quadro abaixo de 820 px, duas linhas, para não cortar o texto escolhido. Nada foi escondido. Abaixo de 700 px, igual a antes. O cartão de filtros é o mesmo de Paradas e Resultados. O título compacto é só da Visão geral. Estilos em `VGL` (motor/oee).
 - **Mês inteiro (Visão da linha › Produção boa por dia).** Até 31 dias, quando os dias não cabem numa linha, o gráfico se divide em linhas de mesma escala, sem rolar para o lado. A unidade ("mil peças") aparece uma vez, no alto. O dia traz o mês só no começo da linha e na virada do mês. Acima de 31 dias o gráfico ainda rola. `MonthBars` (modulo/components/ui).
-- **Últimos 7 dias (Reunião diária).** OEE e meta de cada dia, até o dia escolhido, do `porDia` publicado pela Produção; no recorte de turno, do `porDiaTurno`. Dia sem linha publicada, sem lançamento ou sem OEE fica "—". Zero lançado aparece como 0,0%. Não há média. O PDF e a fotografia da reunião não levam esse quadro. `reuOee7` (motor/portal).
-- **Pendências e ações.** Sem escolha da pessoa, abre em Minhas; com Minhas vazia, abre em Linha e diz por quê. A escolha vale enquanto a página estiver aberta; recarregar começa de novo. A releitura da pasta não troca a visão de quem está lendo. Com Iniciativas em erro, fica em Minhas. `filaAbre` (motor/portal).
+- **Últimos 7 dias (Reunião diária).** OEE e meta de cada dia, até o dia escolhido, do `porDia` publicado pela Produção; no recorte de turno, do `porDiaTurno`. Sem OEE fica "—", com o motivo: "sem lançamento" só quando a Produção publica `semLancamento`; "lançado pelo total do dia" no recorte de turno de dia lançado por dia; "sem dado publicado" sem linha no resumo (dia futuro, além de 120 dias ou, por turno, de 60). Zero lançado aparece como 0,0%. Não há média. O PDF e a fotografia da reunião não levam esse quadro. `reuOee7` (motor/portal).
+- **Pendências e ações.** Sem escolha da pessoa, abre em Minhas; com Minhas vazia, abre em Linha e diz por quê. A escolha vale enquanto a página estiver aberta; recarregar começa de novo. A aba é decidida uma vez por abertura, na primeira leitura terminada, mesmo com erro; depois só a pessoa troca: nem a releitura, nem a página que volta, nem entrar no sistema com a tela aberta (o convite dá lugar à lista da pessoa). Sem pessoa (sem sessão), ou com alguma página em erro, com leitura anterior ou sem resumo, fica em Minhas: não se sabe se está vazia. Pasta sem a base de alguma página também fica em Minhas. `filaAbre` (motor/portal).
 - **Um sinal só.** O desvio e a comparação positivos da Visão geral mostravam "++". `U.pp` já traz o sinal: quem o usa não acrescenta outro.
 - Teste: `testes/plataforma/tela-piloto.cjs` (28, 30 e 31 dias, um dia só, sem meta e sem dados, em 1366×768, 125%, 1920×1080 e 360 px).
 
@@ -1810,7 +1836,7 @@ Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.1
 A apresentação consulta os mesmos exports. `executiveView` em modulo/core/data seleciona período/turno e organiza listas para a tela; `productionView` e as regras dos motores permanecem iguais. Nenhum campo foi acrescentado às bases ou aos exports. O hash dos motores é o mesmo da entrega anterior.
 
 Produção por turno vem de porDiaTurno; por dia vem de porDia. OEE só aparece com a taxa já publicada para o recorte, sem média de percentuais. Quantidade consolidada de QN é lida de sqdcp.porDia; entre vários dias não se inventa contagem consolidada. Paradas só recebem total com eventosCobertura compatível e minutos válidos; somar registros não elimina simultaneidade nem determina a perda de OEE. A fila mostra posição atual e atraso publicado; não é filtrada silenciosamente pela data de produção.
-**Produção em branco (análise comum, 26/11/2026, P2):** em `exports.porDia`, um dia cujos intervalos não têm nenhuma produção lançada sai com `semLancamento: true` e `boa`, `oee`, `cap`, `metaOp` e `metaDec` nulos (ausência, nunca zero; contrato 1). Quem consolida ignora o dia (Portal e Visão da linha já o fazem). Dia parcial sai com o lançado e `ausentes: <n>` (quantos intervalos faltam). Zero só quando alguém digita 0.
+**Produção em branco (análise comum, 26/11/2026, P2):** em `exports.porDia`, um dia cujos intervalos não têm nenhuma produção lançada sai com `semLancamento: true` e `boa`, `oee`, `cap`, `metaOp` e `metaDec` nulos (ausência, nunca zero; contrato 1). Quem consolida ignora o dia (Portal e Visão da linha já o fazem). Dia parcial sai com o lançado e `ausentes: <n>` (quantos intervalos faltam; a hora toda abonada não conta). Zero só quando alguém digita 0.
 
 Atalhos e impressão continuam usando as rotas e permissões existentes. O painel não abre uma base operacional para recalcular indicadores, nem grava dados para produzir o novo layout. A tipografia é injetada pelo css/brand, também nos documentos dos módulos, com regras de tela separadas da impressão.
 
