@@ -1395,7 +1395,7 @@ Pedido do responsável (07/12/2026): começar por uma versão enxuta e assertiva
 - **Para a V2:** acrescentar abas em `VISAO_V1`.
 - Teste: `testes/plataforma/visao-v1.cjs`.
 
-## MENU-FUNCAO · Menu por função (27/12/2026)
+## MENU-FUNCAO · Menu por função · plataforma 4.0.10 (27/12/2026; em revisão)
 
 Aprovado pelo responsável em 26/12/2026. Operador, Liderança e Supervisor veem no menu e na faixa de abas só o que a função usa. É filtro de menu, não segurança: permissão, base, sessão e gravação não mudam.
 
