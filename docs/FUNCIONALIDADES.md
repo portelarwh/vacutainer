@@ -4,6 +4,12 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LEITURA-ATRASADA · Leitura começada antes de trocar de pasta não vale depois · plataforma 4.0.14, Produção 3.2.12 (27/12/2026; em revisão)
+
+- A Produção relê a base e o cadastro sozinha. Se a pessoa abre um arquivo, sai da pasta ou troca de pasta enquanto a leitura corre, o que chega depois é ignorado. Antes, o OEE sumia, o abono era recusado com "Cadastre um tipo de parada" e a base da pasta podia tomar o lugar da aberta.
+- Erro real de leitura continua avisando. A pendência fica guardada para a pasta de origem.
+- Limites, em PENDENCIAS › LEITURA-OUTROS: os outros módulos e a troca de pasta no meio da conferência de uma gravação. Teste `prod-leitura-atrasada`.
+
 ## AVISO-PRAZO · O prazo de um aviso não apaga o seguinte · plataforma 4.0.8 (27/12/2026; em revisão)
 
 O aviso da casca some sozinho em 7 segundos. Cada prazo apaga só o próprio aviso. Antes, se o prazo de um vencia junto com o pedido do próximo, o novo era apagado sem aparecer: quem entrava no lugar de outra pessoa podia não ver "O texto que outra pessoa não salvou foi descartado". O texto era descartado do mesmo jeito; faltava só o aviso. Teste: `casca-aviso-prazo`, que força essa ordem.
