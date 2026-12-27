@@ -24,3 +24,4 @@ function prepara() {
   window.med = (d, q) => medL([d], q);
   window.tela = async rota => { go(rota); renderNow(); await new Promise(r => setTimeout(r, 90)); return Object.fromEntries([...document.querySelectorAll('.kpi')].map(k => [((k.querySelector('.l') || {}).textContent || '').replace(/i$/, '').trim(), ((k.querySelector('.v') || {}).textContent || '').trim()])); };
 }
+module.exports.prepara = prepara;
