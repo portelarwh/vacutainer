@@ -37,6 +37,7 @@ const CONHECIDOS = {
   'Actions.closeShift · inteiro': 1,
   'Importers.reconcile · inteiro': 1,
   'ServerData.divergences · cortado': 1,
+  'Exports.build · cortado': 1,
   'Exports.build.ds · inteiro': 1,
   'Exports.build · inteiro': 1,
   'ivMaxQ · cortado': 1,
