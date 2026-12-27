@@ -3597,19 +3597,20 @@ const vacLogin = (() => {
     document.body.appendChild(el);
     if (modo.trocar &amp;&amp; sessao()) passoConta(); else passoId();
   }
+  const cancelar = pode => pode || consulta() ? '<button type="button" class="vl-btn" id="vlX">Cancelar</button>' : '';   /* na consulta sempre há saída */
   function semCadastro() {
     const h = hook(); el.dataset.passo = 'semcad';
     corpo('<p>Este computador ainda não tem o cadastro de usuários. ' + (h ? 'Conecte a pasta da rede da linha para conferir o seu ID.' : 'Conecte a pasta da rede da linha uma vez (botão “Conectar pasta”, no alto da plataforma) para trazer o cadastro.') + '</p><div class="vl-msg" id="vlMsg"></div><div class="vl-a">' +
-      (h &amp;&amp; h.conectar ? '<button type="button" class="vl-btn p" id="vlCon">Conectar pasta</button>' : '<a class="vl-btn p" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Abrir a Administração</a>') +
+      (h &amp;&amp; h.conectar ? '<button type="button" class="vl-btn p" id="vlCon">Conectar pasta</button>' : '<a class="vl-btn p" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Abrir a Administração</a>') + cancelar() +
       '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
     const c = el.querySelector('#vlCon'); if (c) c.onclick = async () => { try { await h.conectar(); } catch (x) { msg(String(x.message || x), 'e'); } if (cad()) passoId(); };
-    el.querySelector('#vlDemo').onclick = () => { try { vacDemo.entrar(); } catch (x) { } };
+    el.querySelector('#vlDemo').onclick = () => { try { vacDemo.entrar(); } catch (x) { } }; { const x = el.querySelector('#vlX'); if (x) x.onclick = fechar; }
   }
   function passoId(aviso) {
     if (!cad()) return semCadastro();
     el.dataset.passo = 'id'; const id0 = modo.trocar ? '' : lg('vac.userId') || '';
     corpo('<label class="vl-l" for="vlId">ID / matrícula<input class="vl-i" id="vlId" autocomplete="off" value="' + e(id0) + '" placeholder="ex.: 104233"></label><div class="vl-msg" id="vlMsg"></div>' +
-      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Continuar</button>' + (modo.trocar &amp;&amp; sessao() ? '<button type="button" class="vl-btn" id="vlX">Cancelar</button>' : '') + '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
+      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Continuar</button>' + cancelar(modo.trocar &amp;&amp; sessao()) + '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
     if (aviso) msg(aviso[0], aviso[1]);
     const i = el.querySelector('#vlId'); i.focus(); i.select();
     const ir = () => { const v = i.value.trim(); if (!v) return msg('Digite o seu ID.', 'e'); if (/[\/#]/.test(v) || v.length > 30) return msg('ID inválido.', 'e'); const u = usuario(v);
@@ -3731,7 +3732,9 @@ const vacLogin = (() => {
   }
   function iniciar() { setTimeout(checar, 400); setInterval(checar, 20000); window.addEventListener('storage', ev => { if (['vac.sessao', 'vac.userId', 'vac.cadastros'].includes(ev.key)) setTimeout(checar, 50); }); window.addEventListener('hashchange', () => setTimeout(checar, 50)); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-  return { abrir, fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; }, get gravando() { return gravando > 0; } };
+  /* LOGIN-PEDIDO (27/12/2026): quem chama de fora é um botão que a pessoa tocou: a janela é dela e, na consulta, não fecha sozinha. Antes só o avatar marcava o pedido: "Entrar com o ID" e "Minha área › Entrar"
+     fechavam em até 20 s, com o ID digitado. As automáticas (checar e a tela de entrada) não marcam */
+  return { abrir: op => abrir({ pedido: true, ...(op || {}) }), fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; }, get gravando() { return gravando > 0; } };
 })();
 /* o "Entrar" antigo do cabeçalho abre o login (trocar usuário, trocar senha, sair) */
 try { if (typeof VacEntrar !== 'undefined') VacEntrar.abrir = () => vacLogin.abrir({ trocar: true }); } catch (e) { }
@@ -3971,7 +3974,7 @@ const vacPrefs = (() => {
 /* 1.8.9 · porta(true): a tela de entrada da plataforma mostra só a janela de login desta página, sobre o fundo dela (o resto fica invisível) */
 window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: true }), sessao: () => vacLogin.sessao(), sair: () => vacLogin.sair(), aberto: () => vacLogin.aberto, gravando: () => vacLogin.gravando,
   porta: on => { const r = document.documentElement; if (!document.getElementById('vacPortaCss')) { const st = document.createElement('style'); st.id = 'vacPortaCss'; st.textContent = 'html.vac-porta,html.vac-porta body{background:transparent!important}html.vac-porta body>*:not(.vlog){visibility:hidden!important}html.vac-porta .vlog{background:transparent!important;backdrop-filter:none!important;place-items:center!important}'; document.head.appendChild(st); }
-    r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir(); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
+    r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir({ pedido: false }); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
 
 /* NAV-03 (consultoria QA, 20/12/2026) · dentro da plataforma o quadro do módulo cresce com o conteúdo e quem rola é a janela da casca;
    o scrollTo(0, 0) que o módulo faz ao trocar de tela (ex.: Explorar dados) não alcançava essa janela. Agora, ao pedir o topo,
@@ -78331,70 +78334,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.9",
-      "sha256": "e780b8040809afc192efd110574ed8d1db205a1afdcdbf58204d07f280682fd7",
-      "bytes": 3114196
+      "sha256": "c15f8eccf40c10b02ba7de56c16415db41f1b01e4c2296ea6def09e075ac9a38",
+      "bytes": 3114758
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "65c6be79911f4367ea0a4d9ed0d110615616a10cc2ebce132f41b5a3e2244f5f",
-      "bytes": 1380058
+      "sha256": "f4b5b371511f7f692171419ff92720c155eb21e54f04b5d2213b345f9517a742",
+      "bytes": 1380620
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.5",
-      "sha256": "6f8c4ac40de273cfed8038f9f44348befe6ff3c3037472487c30ac7cae65e321",
-      "bytes": 1975843
+      "sha256": "b3934b8d744fe3891469a71b04d79276836c8c3dd659408f35b48abc3a54f4f4",
+      "bytes": 1976405
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "9ce87230f3332a33b84bcd01d9a23de2ed2887cd152aa01424964cbe8d300f3c",
-      "bytes": 1176755
+      "sha256": "9ffc47c7d9d6a9ee5923b4f62e7f32c8a94d520745ec97132590361ddf4f60ac",
+      "bytes": 1177317
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "d2ef117a01ffc3a903fd1882d37ddcd8da2105bb4ba413d995d4d0ec83ac6dd3",
-      "bytes": 1095097
+      "sha256": "18a746d8834ba0e5bc5693f3060118536c9c097e0be3dcb604a47878332c80f3",
+      "bytes": 1095659
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "c51b2c03d15dc2c02bc0583726a06bfe5d60a0c2a6e64690c6810b9216105375",
-      "bytes": 1039197
+      "sha256": "064959583573ba267e74c328d8d4b29c7a57aa6eb06063c3569c983e3cbbf1af",
+      "bytes": 1039759
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "990db87468fdcc1d588a39a6ead4af923771a9a5eeae38974f0e7cfd9a667fc1",
-      "bytes": 1917486
+      "sha256": "ae3914a021865c2cc82dc85b02af32eb76bea08bbb80c61e085e4fd880aea41a",
+      "bytes": 1918048
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8151ad83b1ff629f635a5f386a4543d8eaf7c021b3b50e3501ceae102d2b4995",
-      "bytes": 873033
+      "sha256": "fc4fa15bdcf810b48545e9a6fd18dc047bbd6198915b1bc946d83cc5b588a52c",
+      "bytes": 873595
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.11",
-      "sha256": "0afe0d454d85319cc63c4e3e49039ab36dc4b82e0fd75983fd35875a15a5529c",
-      "bytes": 2028215
+      "sha256": "30efa35fc7f8a4d40ca99e5844f59b8e52c246d59b1dd4a3dbf9f83618e8acec",
+      "bytes": 2028777
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4661c030f08d641b19ba90824a21cb8a01705607e4c4ae96064f08b7a4baeec3",
+  "enginesSha256": "0b2ef5d9f3fc82c4a0fb3488a4b50da08f91969e17a07a6e4dfe20a9393c86a6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
