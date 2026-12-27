@@ -1,6 +1,6 @@
 # Pendências · Vacutainer
 
-Estado: vigente · atualizado 2026-12-26
+Estado: vigente · atualizado 2026-12-27
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
@@ -34,6 +34,10 @@ Na ordem. Vale a pena: **sim** em todos.
 | CONFERE-SEM-PRAZO | A fazer | **O que é:** Concluir turno, comentário do relatório e Segurança e qualidade esperam a leitura da pasta sem prazo e sem aviso, e podem gravar tarde. O abono já tem prazo de 10 s. **Ganho:** a tela diz o que houve. | P |
 | META-HOJE-CELULAR | A fazer | **O que é:** a meta de hoje enviada ao celular vai vazia para o turno que ainda não lançou nada. Já era assim na 4.0.4. **Ganho:** o operador vê a meta antes de começar. | P |
 | MEMORIA-CHEIA | A fazer, defeito leve | **O que é:** o que sobrou da ABERTURA-TEMA (4.0.2), com a memória do navegador cheia. No Waste e na Administração, o backup diário é feito, mas fica registrado como falha. No Paradas, o botão "Linha de 80 %" do Pareto não muda. A contagem de senhas erradas não é guardada, então o bloqueio de 5 minutos não acontece. Na troca de pessoa com poucos caracteres livres, o nome da pessoa anterior pode ficar na tela (o ID gravado é o certo): conferir também o nome e apagar as quatro chaves antes de desfazer. **Ganho:** a tela diz a verdade. | P |
+| ABONO-GUARDADO | A testar | **O que é:** abono guardado no navegador e enviado depois de fechar e abrir a página, com produção lançada por outra estação no mesmo horário. Com a página aberta, a base recusa e avisa (78 ordens, 4.0.9); depois de reabrir, ninguém testou. **Ganho:** certeza de que o abono não entra por cima da produção. | P |
+| OEE-CASOS-RAROS | A decidir | **O que é:** o que as revisões do OEE acharam e não mudou. T1 em branco e T2 "sem produção" dá 0%. Meta vazia ainda sai 0 em tabelas e exports. Produção digitada em hora toda abonada entra sem capacidade e sem alerta. Zero digitado no dia seguinte e virada em branco. Pendências lista cobertura baixa só dos últimos 7 dias. **Ganho:** nenhum número raro engana. | M |
+| GEL-COR-RESTO | A decidir | **O que é:** no Gel, a baixa mínima aparece verde e o desvio da ficha do dia escreve "kg". `metasOee.semaforo*` ficou sem uso. **Ganho:** cor e unidade certas. | P |
+| TEXTOS-PEQUENOS | A fazer | **O que é:** detalhes de tela. Nome longo do operador corta o cartão em 360 px. Paradas › Resultados corta "Linha Vacutainer" com 701 px. O aviso "continuam na fila deste navegador" sai sem espaço. Na Linha 360°, o pendente repete o motivo em dois avisos. Depois de um abono confirmado tarde, só o topo avisa. **Ganho:** leitura limpa. | P |
 
 ## Controles do fluxo
 
