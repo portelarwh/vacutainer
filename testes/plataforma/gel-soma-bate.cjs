@@ -44,7 +44,7 @@ const falhas = [], caso = async (n, fn) => { try { await fn(); console.log('ok '
               const gel = !resp ? null : rnd() < .25 ? { none: true, pesagens: [] } : { pesagens: [...Array(1 + Math.floor(rnd() * 2))].map(() => ({ e: 'EQ03', d: rnd() < .04 ? 'NAO-EXISTE' : 'L-0009', cat: rnd() < .5 ? A : B, kg: 1 + Math.round(rnd() * 8000) / 1000, nb: 0, mots: [] })) };
               T.push({ dia, turno, boa, cap: 3e5, oee: .5, oeeMeta: .8, extraMin: 0, semProducao: null, ...(gel ? { gel } : {}) });
               if (rnd() < .25) { const p = Math.round(boa * .3); C.push({ dia, turno, catalogo: A, boa: p }, { dia, turno, catalogo: B, boa: boa - p }); } else C.push({ dia, turno, catalogo: c, boa }); }
-            else if (tipo < .9) own[dia] = { date: dia, turns: {}, orders: [{ cat: 'cat-a', t: tub() }, { cat: 'cat-b', t: tub() }], sT: rnd() < .5 ? '2,5' : '', sB: '', sP: '', resp: 'X' }; }
+            else if (tipo < .9) own[dia] = { date: dia, turns: rnd() < .3 ? { T1: { t: 0, none: true } } : {}, orders: [{ cat: 'cat-a', t: tub() }, { cat: 'cat-b', t: tub() }], sT: rnd() < .5 ? '2,5' : '', sB: '', sP: '', resp: 'X' }; }
           __poe(T, C, own); const cruz = Object.entries(S.prodlog).some(([k, r]) => Object.values(dbDay(k, {}).catG).some(q => q.scr > 0 && !(q.iTub > 0))); out.push({ s, cruz, hoje: !!S.prodlog['2026-11-27'], ...__somas('2026-11-18', '2026-11-27') }); }
         return out; });
       assert.ok(R.filter(r => r.cruz).length >= 30, 'períodos com scrap cruzado: ' + R.filter(r => r.cruz).length); assert.ok(R.filter(r => r.painel.total != null).length >= 75);
