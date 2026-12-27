@@ -79228,7 +79228,8 @@ const semAviso = () => () => { };   /* quem avisa que a sessão mudou é o reló
 const LEITURA_NEGADA = (() => { try { window.localStorage.getItem("vac.platform.theme"); return false; } catch (e) { return true; } })();
 const SEM_LEITURA = "Este navegador bloqueou os dados deste site, e sem eles os m\xF3dulos n\xE3o abrem com seguran\xE7a. Libere os cookies e dados do site nas configura\xE7\xF5es do navegador e recarregue a p\xE1gina.";
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [message, setMessage] = useState(""), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const message = aviso.t, setMessage = useCallback((t) => setAviso({ t }), []);   /* AVISO-PRAZO: cada pedido é um aviso, mesmo com o texto igual */
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
   const [pendDialog, setPendDialog] = useState(null), [resgate, setResgate] = useState([]), [verResgate, setVerResgate] = useState(null), [leitura, setLeitura] = useState({ falhou: false, volta: 0 });
@@ -79721,9 +79722,10 @@ function App() {
   }, []);
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(""), 7e3);
+    /* AVISO-PRAZO (27/12/2026): o prazo só apaga o próprio aviso. Vencendo junto com o pedido de outro (ex.: "Pasta conectada" e a troca de pessoa), apagava o novo antes de ele aparecer. Teste casca-aviso-prazo */
+    const t = setTimeout(() => setAviso((a) => a === aviso ? { t: "" } : a), 7e3);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [aviso]);
   async function connect(force = false) {
     if (LEITURA_NEGADA &amp;&amp; !demo) return setMessage(SEM_LEITURA);
     setFolderError("");
