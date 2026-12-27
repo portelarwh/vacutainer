@@ -23064,7 +23064,7 @@ App.views.plan = {
   },
   table(R) {
     const cell = (v, u) => v ? fq(v) : '<span class="muted">—</span>';
-    const att = r => r.last ? semB(r.paceT ? Engine.sem(r.real / r.paceT, db().settings.semaphore) : 'sem', U.pct(r.attain, 0)) : '<span class="muted">—</span>';
+    const att = r => r.last ? semB(r.paceT ? Engine.sem(r.real / r.paceT, db().settings.semaphore) : 'sem', U.pct(r.attain, 0), r.paceT ? r.real / r.paceT : null) : '<span class="muted">—</span>';
     const line = (r, lbl, cls, sub) => `<tr class="${cls}"><td>${lbl}</td><td class="n">${cell(r.first)}</td><td class="n">${cell(r.last)}</td><td class="n">${fq(r.real)}</td><td>${att(r)}</td><td class="n">${r.saldo == null ? '—' : fqs(Math.round(r.saldo / UNIT()) * UNIT())}</td><td class="n">${r.needRem == null ? '—' : fq(r.needRem, 0)}</td><td class="small muted">${sub || ''}</td></tr>`;
     let body = '';
     for (const f of R.rows) {
@@ -41590,8 +41590,10 @@ function barLbl(cx,w,y0,y1,t,fs,inOnly,top){const bh=y0-y1;const tw=String(t).le
   if(y1-tw-6>=(top||0)&amp;&amp;w>=fs*0.8)return `<text class="blbo" transform="translate(${(cx+fs*0.36).toFixed(1)},${(y1-4).toFixed(1)}) rotate(-90)" text-anchor="start" style="font-size:${fs}px">${esc(t)}</text>`;
   return ''}
 /* N-COR: cada coluna é comparada com a meta do período dela. Meta igual em todas: linha única; metas diferentes: a linha acompanha a meta de cada período */
+// meta de um período sem OEE: a dos turnos com capacidade; sem lançamento, a meta publicada dos dias, quando é uma só
+function metaSemOee(dias){const m=GelProd.metaDe(dias);if(m!=null)return m;const D=GelProd.oee&amp;&amp;GelProd.oee.d,ds=new Set(dias),L=[...new Set(((D&amp;&amp;D.porDiaTurno)||[]).filter(t=>t&amp;&amp;ds.has(t.dia)&amp;&amp;+t.oeeMeta>0).map(t=>+t.oeeMeta))];return L.length===1?L[0]:null}
 function oeeChartOpts(B,lines,mode,extra){const tot=B.map(b=>b.s.oee!=null?b.s.oee*100:null);
-  const mts=B.map((b,i)=>tot[i]==null?null:oeeMeta(diasK(b.days))),com=mts.filter(m=>m>0),meta=com[0]||null,varia=com.some(m=>Math.abs(m-meta)>1e-6);
+  const mts=B.map((b,i)=>tot[i]==null?metaSemOee(diasK(b.days)):oeeMeta(diasK(b.days))),com=mts.filter(m=>m>0),meta=com[0]||oeeMeta(B.flatMap(b=>diasK(b.days)))||null,varia=com.some(m=>Math.abs(m-meta)>1e-6);
   const mx=Math.max(100,...lines.flatMap(l=>l.vals).filter(v=>v!=null));const fmt=v=>nf2.format(v)+'%';const par=(vacCad()||{}).parametros||{},vd=+par.semaforoVerdePct||100;
   const lMeta=c=>varia?[{name:'Meta do período',color:c,dash:true,noDots:true,w:1.6,vals:mts.map(m=>m?m*100:null)}]:[],refs=c=>meta&amp;&amp;!varia?[{v:meta*100,color:c,lbl:'meta'}]:[];
   if(mode==='col'){const ok='var(--ok)',warn='var(--warn)',bad='var(--crit)',neu='var(--accent)',cor={ok,warn,crit:bad},comAm=par.semaforoAmarelo!==false;
@@ -78065,8 +78067,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "a9f1f5c760a472609988d6830b244cd5c9734564c67fd647644d606a3871b4a5",
-      "bytes": 3095268
+      "sha256": "98ae13459a293e0eec68309c641d91b47e56ae1e6479f2fd4794d89db834c703",
+      "bytes": 3095303
     },
     {
       "id": "perdas",
@@ -78079,8 +78081,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.4",
-      "sha256": "2c9c0f6fff617a236261b7faa77cdd92f00a3843084a5f663fe3ce87b680a6e1",
-      "bytes": 1966724
+      "sha256": "23c557fc270a78d4de2aae2ad86b506ae9faab3df60bab958b00be7c46df8a59",
+      "bytes": 1967166
     },
     {
       "id": "paradas",
@@ -78128,7 +78130,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "000cbcfef969789fc12d5d5ba6d93f7d857d70048f34914c7fd062d5cc11b8ee",
+  "enginesSha256": "80d0cf1b5bd6675e67ebc1b238fc17e5337f4334ded9ae2f9e11ca735e6443d9",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -80306,7 +80308,7 @@ function PageStatus({current,title,source,sources,statuses,folder,demo,cad,onNav
   ]});
 }
 
-function Metric({ label, value, unit, note, icon, tone = "", delta, onOpen }) {
+function Metric({ label, value, unit, note, icon, tone = "", ratio = null, delta, onOpen }) {
   return /* @__PURE__ */ jsxs("article", { className: "metric " + tone, children: [
     /* @__PURE__ */ jsxs("div", { className: "metric-label", children: [
       label,
@@ -80317,11 +80319,12 @@ function Metric({ label, value, unit, note, icon, tone = "", delta, onOpen }) {
       unit &amp;&amp; jsxs("small", { children: [" ",unit] })
     ] }),
     jsx("div", { className: "metric-note", children: note }),
+    /* N-COR: cor e selo pela faixa; a frase segue o valor contra a meta (ratio) */
     /* F1 (crítica visual): quem já tem tom de semáforo mostra o desvio como selo com ícone e texto, nunca só por cor */
     delta &amp;&amp; jsxs("div",{className:"metric-delta"+(tone?" metric-status":""),children:[
       (tone==="negative"||tone==="attention") &amp;&amp; jsx(Icon,{name:"alert",size:15}),
-      tone==="positive" &amp;&amp; jsx(Icon,{name:"check",size:15}),
-      tone &amp;&amp; jsx("span",{className:"metric-sr",children:{negative:"Abaixo da meta: ",attention:"Atenção: ",positive:"Na meta: "}[tone]||""}),
+      tone==="positive" &amp;&amp; !(ratio<1-1e-9) &amp;&amp; jsx(Icon,{name:"check",size:15}),
+      tone &amp;&amp; jsx("span",{className:"metric-sr",children:ratio>=1-1e-9?"Na meta: ":tone==="attention"?"Atenção: ":"Abaixo da meta: "}),
       delta
     ]}),
     onOpen &amp;&amp; jsx("button",{className:"metric-open","aria-label":"Abrir "+label,onClick:onOpen,children:jsx(Icon,{name:"chevron",size:18})})
@@ -80343,8 +80346,8 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
   const semP = (cad &amp;&amp; cad.parametros) || {}, semVd = (+semP.semaforoVerdePct || 100) / 100, semAm = semP.semaforoAmarelo === false ? semVd : (+semP.semaforoAmareloPct || 90) / 100;   /* 1.8.10 · sem amarelo: só verde e vermelho */
   const semTone = (v, meta) => v == null || meta == null || !(meta > 0) ? '' : v / meta >= semVd - 1e-9 ? 'positive' : v / meta >= semAm - 1e-9 ? 'attention' : 'negative';
   const metrics = [
-    {label:'OEE publicado',value:pct(prod.rate),note:prod.goal != null?'Meta '+pct(prod.goal):prod.rate!=null?'Meta não publicada':'OEE do recorte não publicado',delta:pp==null?(prod.rate==null?'Consultar cálculo na Produção':'Sem comparação com meta'):signed(pp,1)+' p.p. da meta',tone:pp==null?'':semTone(prod.rate,prod.goal),icon:'chart',onOpen:drillProduction},
-    {label:'Produção boa',value:fmt(prod.good),unit:'peças',note:view.target!=null?'Meta operacional '+fmt(view.target)+' peças':'Meta não publicada para este recorte',delta:delta==null?rangeLabel:signed(delta)+' peças da meta',tone:delta==null?'':semTone(prod.good,view.target),icon:'factory',onOpen:drillProduction},
+    {label:'OEE publicado',value:pct(prod.rate),note:prod.goal != null?'Meta '+pct(prod.goal):prod.rate!=null?'Meta não publicada':'OEE do recorte não publicado',delta:pp==null?(prod.rate==null?'Consultar cálculo na Produção':'Sem comparação com meta'):signed(pp,1)+' p.p. da meta',tone:pp==null?'':semTone(prod.rate,prod.goal),ratio:prod.goal>0?prod.rate/prod.goal:null,icon:'chart',onOpen:drillProduction},
+    {label:'Produção boa',value:fmt(prod.good),unit:'peças',note:view.target!=null?'Meta operacional '+fmt(view.target)+' peças':'Meta não publicada para este recorte',delta:delta==null?rangeLabel:signed(delta)+' peças da meta',tone:delta==null?'':semTone(prod.good,view.target),ratio:view.target>0?prod.good/view.target:null,icon:'factory',onOpen:drillProduction},
     {label:'Scrap informado',value:fmt(prod.scrap),unit:'peças',note:prod.outNote||'Quantidade publicada pela Produção',delta:'Sem limite publicado neste resumo',icon:'layers',onOpen:drillProduction},
     {label:'Paradas registradas',value:fmt(view.stopMinutes,1),unit:'min',note:view.stopCovered?'Soma dos registros no período':'Sem cobertura completa para este recorte',delta:'Registros podem se sobrepor',icon:'clock',onOpen:()=>navigate('paradas')}
   ];
@@ -80360,7 +80363,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
     jsxs('div',{className:'executive-analysis',children:[
       jsxs('section',{className:'panel production-panel',children:[
         jsxs('header',{className:'panel-heading',children:[jsxs('div',{children:[jsx('h2',{children:view.byShift?'Produção boa por turno':'Produção boa por dia'}),jsx('p',{className:'subtle',children:rangeLabel+' · peças · fonte: Produção'})]}),link(from===to?'Ver hora a hora':'Ver Produção','oee',from===to?'hourly':'overview')]}),
-        jsxs('div',{className:'chart-legend',children:[jsxs('span',{children:[jsx('i',{className:'green'}),'Na meta']}),semAm < semVd &amp;&amp; jsxs('span',{children:[jsx('i',{className:'amber'}),'Atenção']}),jsxs('span',{children:[jsx('i',{className:'red'}),'Abaixo da meta']}),jsxs('span',{children:[jsx('i',{className:'mark'}),'Meta operacional']})]}),
+        jsxs('div',{className:'chart-legend',children:[jsxs('span',{children:[jsx('i',{className:'green'}),Math.abs(semVd-1)<1e-9?'Na meta':'A partir de '+String(Math.round(semVd*1000)/10).replace('.',',')+'% da meta']}),semAm < semVd &amp;&amp; jsxs('span',{children:[jsx('i',{className:'amber'}),'Atenção']}),jsxs('span',{children:[jsx('i',{className:'red'}),'Abaixo da meta']}),jsxs('span',{children:[jsx('i',{className:'mark'}),'Meta operacional']})]}),
         jsx(BarChart,{semaforo:[semVd,semAm],rows:validRange?view.chartRows:[],byShift:view.byShift,onDay:dia=>navigate('oee','','#dia='+dia)}),
         jsx('p',{className:'panel-note',children:'Hora a hora e OEE ponderado ficam disponíveis na Produção. Ausência de meta mantém a barra neutra.'})
       ]}),

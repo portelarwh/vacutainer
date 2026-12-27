@@ -53,6 +53,7 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
       const e = document.createElement('div'); e.innerHTML = Charts.combo({ x: ['a', 'b'], xName: 'Dia', bars: [{ name: 'OEE', values: [0.74, 0.775], meta: [0.775, 0.775], color: 'red' }] }); const leg = e.querySelector('.legend').textContent;
       const selo = document.createElement('div'); selo.innerHTML = semB('ok', null, 0.74 / 0.775) + semB('ok', null, 1) + semB('warn', null, 0.9) + semB('crit', null, 0.5) + semB('sem', null, null); return [/a partir de 95% da meta/.test(leg), /na meta ou acima/.test(leg), [...selo.children].map(x => x.title)]; } finally { S.semaphore = s0; Engine.bumpConfig(); }
   }), [true, false, ['Abaixo', 'Na meta', 'Atenção', 'Abaixo', 'Sem dados']]);
+  conf('faixa 95/85 · histórico do plano: selo pelo valor contra o ritmo esperado', await f.evaluate(() => { const S = db().settings, s0 = S.semaphore; try { S.semaphore = { green: 0.95, yellow: 0.85 }; Engine.bumpConfig(); const linha = real => { const e = document.createElement('div'); e.innerHTML = App.views.plan.table({ rows: [], P0: { total: 1000 }, PL: { total: 1000 }, real, mtd: real / 1000, saldo: real - 500, needRem: 10, paceTarget: 500 }); const x = e.querySelector('.total .sem'); return [x.title, x.classList.contains('ok')]; }; return [linha(480), linha(500)]; } finally { S.semaphore = s0; Engine.bumpConfig(); } }), [['Abaixo', true], ['Na meta', true]]);
   /* PDF e e-mail da Produção, e meta de OEE vazia com PPH preenchido. No PDF: atenção em amarelo escuro, abaixo em vermelho, na meta sem cor */
   const px = await f.evaluate(async ({ dia, L }) => {
     const out = {}, t = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '', C0 = structuredClone(Store.S.cadDoc), J = await Libs.loadPDF();
@@ -147,8 +148,9 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
     if (!i) conf('Gel · os dois temas foram medidos', r.ctr.light !== r.ctr.dark, true); if (!i) conf('Gel · contraste da atenção nos dois temas (' + JSON.stringify(r.ctr) + ')', r.ctr.light >= 4.4 && r.ctr.dark >= 4.4, true); }
   /* meta que mudou hoje (70% hoje, 80% nos 13 dias antes), OEE 72%: hoje é verde, os outros dias amarelo. A cor e a meta escrita saem da meta do período mostrado, não da média de 30 dias (79,29%) */
   conf('Gel · meta nova no meio dos 30 dias', await g.evaluate(({ ex, H }) => {
-    const o0 = GelProd.oee, og = GelProd.orig, pl = S.prodlog, li = GelProd.lidoEm, d0 = ui.rgDraft, r = {}, cor = x => (/(ok|warn|crit)/.exec(x || '') || ['nenhuma'])[0], cx = document.createElement('div');
+    const k0 = localStorage.getItem('vac.cadastros'), o0 = GelProd.oee, og = GelProd.orig, pl = S.prodlog, li = GelProd.lidoEm, d0 = ui.rgDraft, r = {}, cor = x => (/(ok|warn|crit)/.exec(x || '') || ['nenhuma'])[0], cx = document.createElement('div');
     try {
+      { const c = JSON.parse(k0 || '{}'); localStorage.setItem('vac.cadastros', JSON.stringify({ ...c, parametros: { ...c.parametros, semaforoVerdePct: 100, semaforoAmareloPct: 90, semaforoAmarelo: true } })); }   /* faixa explícita: a Administração pode ter publicado a faixa do caso anterior enquanto era lida */
       const t0 = ex.porDiaTurno.find(x => x.dia === H), tn = shiftAtRaw(H).turns[0].n, L = []; for (let i = 0; i < 14; i++) L.push({ ...t0, turno: tn, dia: addDays(H, -i), oeeMeta: i ? 0.8 : 0.7, oee: 0.72, boa: 14400, cap: 20000 });
       GelProd.oee = { d: { ...ex, porDiaTurno: L }, geradoEm: ex.geradoEm }; GelProd.lidoEm = Date.now(); S.prodlog = {}; GelProd.orig = {}; GelProd.aplicar(); memoClear(); document.body.appendChild(cx);
       const st = (h, l) => { cx.innerHTML = h; const e = [...cx.querySelectorAll('.stat')].find(x => x.textContent.trim().startsWith(l)); return [cor(e.querySelector('.v').getAttribute('style')), (/meta ([\d,]+%)/.exec(e.textContent) || [])[1]]; };
@@ -161,8 +163,23 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
       const Gh = dbData(H, H, {}, 'dia', 'gel'), v = DBK.oee.c({ ...x, G: Gh, T: Gh.T }); r.painel = [cor(v.col), (/meta ([\d,]+%)/.exec(v.s) || [])[1]];
       cx.innerHTML = Object.values(DBB).find(b => b.l === 'Detalhe por período').r(x).h; r.detalhe = [...cx.querySelectorAll('tbody tr')].map(e => cor(e.children[5].getAttribute('style')));
       return r;
-    } finally { cx.remove(); ui.rgDraft = d0; GelProd.oee = o0; GelProd.orig = og; S.prodlog = pl; GelProd.lidoEm = li; memoClear(); }
+    } finally { cx.remove(); if (k0 == null) localStorage.removeItem('vac.cadastros'); else localStorage.setItem('vac.cadastros', k0); ui.rgDraft = d0; GelProd.oee = o0; GelProd.orig = og; S.prodlog = pl; GelProd.lidoEm = li; memoClear(); }
   }, { ex: prod[0].ex, H: HOJE }), { media: '79,29%', diaRegistro: 'ok', relatorio: ['ok', '70,00%'], relatorioAntes: ['warn', '80,00%'], hoje: ['ok', '70,00%'], semanaMesmaMeta: true, turno: 'ok', colunas: ['warn', 'warn', 'ok'], linhaMeta: [0, [['Meta do período', [80, 80, 70]]]], metaUnica: [[80], 0, 'Meta 80,00%'], painel: ['ok', '70,00%'], detalhe: ['warn', 'warn', 'ok'] });
+  /* período sem OEE: a linha e a legenda da meta continuam, com a meta publicada do período (sem lançamento não há capacidade) */
+  conf('Gel · período sem OEE mantém a meta no gráfico', await g.evaluate(({ ex, H }) => {
+    const o0 = GelProd.oee, og = GelProd.orig, pl = S.prodlog, r = {}; const ver = (metas, com) => { GelProd.oee = { d: { ...ex, porDiaTurno: metas.map((m, i) => ({ dia: addDays(H, i - metas.length + 1), turno: 'T1', oeeMeta: m, oee: com[i] ? 0.72 : null, boa: com[i] ? 14400 : null, cap: com[i] ? 20000 : null, semLancamento: !com[i] })) }, geradoEm: ex.geradoEm }; memoClear();
+      const B = metas.map((m, i) => { const k = addDays(H, i - metas.length + 1); return { days: [{ k }], s: { oee: oeeProd([k]) } }; }); return ['col', 'line'].map(q => { const o = oeeChartOpts(B, [], q), L = (o.lines || []).find(l => l.name === 'Meta do período'); return [o.refs.map(x => Math.round(x.v * 10) / 10), L ? L.vals.map(v => v == null ? null : Math.round(v)) : [], (o.legBars || []).map(x => x[0]).filter(x => /^Meta/.test(x))]; }); };
+    try { r.vazio = ver([0.775, 0.775], [0, 0]); r.buraco = ver([0.8, 0.8, 0.7], [1, 0, 1]); return r; } finally { GelProd.oee = o0; GelProd.orig = og; S.prodlog = pl; memoClear(); }
+  }, { ex: prod[0].ex, H: HOJE }), { vazio: [[[77.5], [], ['Meta 77,50%']], [[77.5], [], []]], buraco: [[[], [80, 80, 70], []], [[], [80, 80, 70], []]] });
+
+  /* ---------- 5 · Início (Visão da linha): faixa 95/85, 74% com meta 77,5%: verde, e a frase diz abaixo da meta ---------- */
+  /* produção boa: 14.800 contra a meta operacional publicada (arredondada para cima por hora) fica em atenção; ver N-COR nos documentos */
+  conf('Início · razão da produção boa publicada', (x => x.boa / x.metaOp >= 0.85 && x.boa / x.metaOp < 0.95)(prod[11].ex.porDia.find(x => x.dia === HOJE)), true);
+  await p.evaluate(async ({ ex }) => { const muda = async (nome, fn) => { const h = await window.fixtureDir.getFileHandle(nome), d = JSON.parse(await (await h.getFile()).text()); fn(d); const w = await h.createWritable(); await w.write(JSON.stringify(d)); await w.close(); };
+    await muda('vacutainer-cadastros.json', d => { d.rev = (+d.rev || 0) + 1; Object.assign(d.parametros = d.parametros || {}, { semaforoVerdePct: 95, semaforoAmareloPct: 85, semaforoAmarelo: true }); }); await muda('oee-vacutainer-base.json', d => { d.exports = ex; }); location.hash = '#/inicio'; }, { ex: prod[11].ex });
+  await p.locator('.executive-metrics .metric.positive').filter({ hasText: 'OEE publicado' }).waitFor({ timeout: 130000 }).catch(() => { });   /* a casca relê as bases a cada 60 s */
+  conf('Início, faixa 95/85 · frase, selo e legenda', await p.evaluate(() => { const m = l => [...document.querySelectorAll('.executive-metrics .metric')].find(x => x.textContent.includes(l)), le = l => { const e = m(l), t = e.querySelector('.metric-sr'); return [e.className.replace('metric', '').trim(), t ? t.textContent.trim() : '', !!e.querySelector('.metric-delta svg')]; };
+    return { oee: le('OEE publicado'), boa: le('Produção boa'), legenda: [...document.querySelectorAll('.chart-legend span')].map(x => x.textContent).slice(0, 3) }; }), { oee: ['positive', 'Abaixo da meta:', false], boa: ['attention', 'Atenção:', true], legenda: ['A partir de 95% da meta', 'Atenção', 'Abaixo da meta'] });
   conf('sem erro de JavaScript', erros, []);
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exitCode = 1; } else console.log('ok cor-oee');
 }).catch(e => { console.error(e); process.exit(1); });
