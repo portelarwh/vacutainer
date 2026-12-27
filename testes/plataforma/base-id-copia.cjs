@@ -69,7 +69,8 @@ const C = {
     { const v = structuredClone(orig); v.schemaVersion = 1; delete v.baseId; await T.por(v); await T.f5(1); await T.w(2500); const fx = T.A.f.locator('#vacSumiu'), dito = await fx.isVisible() ? await fx.innerText() : ''; caso(/versão anterior/.test(dito) && /tire o arquivo antigo/.test(dito) && !/Recriar a base$/m.test(dito.split('\n').slice(1).join('\n')), `${id} · 4 arquivo de versão anterior na pasta: a plataforma mostra que é só consulta e como começar outra`, { dito }); }
     await velha(); await T.tira(); T.A.dial.length = 0; await T.f5(1); await T.w(2500);
     /* o que a pessoa vê e toca, dentro da plataforma: o topo do módulo fica oculto na casca */
-    const ve = n => T.A.f.locator('button:visible', { hasText: n }).first(), outra = await ve('Escolher outra pasta').count(), tem = await ve('Recriar a base').count();
+    const ve = n => T.A.f.locator('button:visible', { hasText: n }).first(), outra = await ve('Escolher outra pasta').count(), tem = await ve('Recriar a base').count(), diz = tem ? await T.A.f.locator('#vacSumiu').innerText() : '';
+    caso(/cria a base vazia/.test(diz) && !/com a cópia deste navegador/.test(diz), `${id} · 4 a faixa diz que Recriar cria a base vazia, sem prometer a cópia antiga`, { diz });
     if (outra) { await T.A.p.evaluate(() => { window.__pk = 0; const o = window.showDirectoryPicker; window.showDirectoryPicker = async () => { window.__pk++; window.showDirectoryPicker = o; throw new DOMException('cancelou', 'AbortError'); }; }); await ve('Escolher outra pasta').click({ timeout: 10000 }); await T.w(1500);
       const forcar = T.A.p.locator('button:visible', { hasText: 'Trocar mesmo assim' }); if (await forcar.count()) { await forcar.click(); await T.w(1000); } }
     const escolheu = outra ? await T.A.p.evaluate(() => window.__pk) : 0;
