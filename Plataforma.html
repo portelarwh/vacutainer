@@ -13922,7 +13922,7 @@ const Engine = (() => {
     }
     for (const sr of shiftRes) {
       if (sr.r.perfAlert) M('alerta', `${sr.ps.snap.name}: Performance de ${U.pct(sr.r.P)} acima de 100%. Verifique PPH nominal, produção, minutos, classificação das paradas, scrap, catálogo e vigência.`, { ps: sr.ps.id });
-      if (sr.agg.goodMissing) M('alerta', `${sr.ps.snap.name}: ${sr.agg.goodMissing} intervalo(s) sem produção informada (${vazio ? 'dia fora do OEE até ser lançado' : 'no OEE do dia, contam sem produção'}).`, { ps: sr.ps.id });
+      if (sr.agg.goodMissing) M('alerta', `${sr.ps.snap.name}: ${sr.agg.goodMissing} intervalo(s) sem produção informada (${vazio ? 'dia fora do OEE até ser lançado' : 'no OEE do dia, contam sem produção'}).`, { ps: sr.ps.id, falta: true });
       if (day.scrapMode !== 'day' &amp;&amp; !sr.agg.scrapKnown &amp;&amp; !sr.ps.summary &amp;&amp; sr.agg.good > 0) M('alerta', `${sr.ps.snap.name}: scrap não informado.`, { ps: sr.ps.id });
     }
     if (day.scrapMode === 'day' &amp;&amp; day.scrapDay == null &amp;&amp; dayAgg.good > 0) M('alerta', 'Scrap diário não informado.');
@@ -20273,7 +20273,7 @@ function closeFlow(day, psId) {
   const ps = psId ? day.shifts.find(s => s.id === psId) : null;
   /* QP7 (crítica visual): com alertas (que não bloqueiam), "Fechar" só habilita depois de marcar a ciência; nada é gravado a mais */
   const nAl = chk.blocking ? 0 : chk.msgs.filter(m => m.level === 'alerta').length;
-  modal(psId ? `Fechar ${ps.snap.name}` : `Fechar o dia ${U.brDate(day.date)}`, `<p>Ao fechar, os indicadores são calculados e guardados como registro de auditoria, as metas usadas ficam congeladas e um backup é criado.</p>${msgList(chk.msgs, 60, { ajuste: true, r: chk.res.r })}${nAl ? `<label class="kvrow" style="margin-top:12px"><input type="checkbox" id="cfCiente"> <span>Estou ciente de ${nAl} ${nAl > 1 ? 'alertas' : 'alerta'} e quero fechar assim.</span></label>` : ''}`,
+  modal(psId ? `Fechar ${ps.snap.name}` : `Fechar o dia ${U.brDate(day.date)}`, `<p>Ao fechar, os indicadores são calculados e guardados como registro de auditoria, as metas usadas ficam congeladas e um backup é criado.</p>${msgList(chk.msgs, 60, { ajuste: true, r: chk.res.r, res: chk.res })}${nAl ? `<label class="kvrow" style="margin-top:12px"><input type="checkbox" id="cfCiente"> <span>Estou ciente de ${nAl} ${nAl > 1 ? 'alertas' : 'alerta'} e quero fechar assim.</span></label>` : ''}`,
     `<button class="btn" data-close>Voltar</button><button class="btn primary" id="cfOk" ${chk.blocking || nAl ? 'disabled' : ''}>${I.lock} ${chk.blocking ? 'Corrija os erros para fechar' : 'Fechar'}</button>`, (el, close) => {
       const b = el.querySelector('#cfOk'); const ck = el.querySelector('#cfCiente'); if (b &amp;&amp; ck) ck.onchange = () => { b.disabled = !ck.checked; };
       if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); run(() => psId ? Actions.closeShift(day.id, psId) : Actions.closeDay(day.id), psId ? 'Turno fechado.' : 'Dia fechado.'); };
@@ -21954,14 +21954,14 @@ function abonoUltimaCaixa(day, ps) {
   for (const sg of segs) { if (ServerData.tm(sg.t1) < A - 1 || ServerData.tm(sg.t0) >= B) continue; for (const m of ServerData.dec(sg)) if (m >= A &amp;&amp; m < B &amp;&amp; m > m1) m1 = m; }
   return m1 === -Infinity ? null : ((Math.ceil(m1 - 1e-9) - base) % 1440 + 1440) % 1440;
 }
-function abonoModal(day, psId, evId) {
+function abonoModal(day, psId, evId, plano) {   /* plano: { fim, ... } de FimAntes.caso, quando a janela vem do alerta */
   const d = db(), ps = day.shifts.find(s => s.id === psId), ev = evId ? day.events.find(e => e.id === evId) : null;
   let visto = ev ? Actions.vistoReg('abono', ev) : null;   /* PROD-CONF: o que a tela mostrou ao abrir */
   const lk = locked(day, ps);
   const mots = d.settings.abMotivos || [];
   const codes = d.downtimeCodes.filter(c => c.deductsPlanned &amp;&amp; c.active !== false);
   const defCode = ev ? ev.codeId : (codes.find(c => c.code === 'REV') || codes[0] || {}).id;
-  modal(`${ev ? 'Editar abono' : 'Abono'} · ${ps.snap.name}`, `<p class="small muted">Tempo do turno que não conta no OEE (almoço de sábado, produção encerrada antes…). Ele reduz o tempo planejado e a meta, sem gerar perda. ${ib('breaks')}</p>
+  modal(`${ev ? 'Editar abono' : 'Abono'} · ${ps.snap.name}`, `<p class="small muted">Tempo do turno que não conta no OEE (almoço de sábado, produção encerrada antes…). Ele reduz o tempo planejado e a meta, sem gerar perda. ${ib('breaks')}</p>${plano ? '<p id="abPl" role="status"></p>' : ''}
     <div class="form">
       <div class="wide row" style="margin-bottom:2px"><button type="button" class="btn sm" id="abEnd" title="Lote ou programação terminou antes do fim do turno">Produção encerrada antes</button><span class="small muted">informe só a hora em que a produção parou; o fim do turno é preenchido</span></div>
       <label class="f"><span>Motivo</span><input type="text" id="abM" list="abML" value="${esc(ev ? ev.note || '' : '')}" maxlength="80" placeholder="Escolha ou digite"><datalist id="abML">${mots.map(m => `<option value="${esc(m)}">`).join('')}</datalist></label>
@@ -21986,6 +21986,7 @@ function abonoModal(day, psId, evId) {
         S.focus();
       };
       const base = U.toMin(ps.snap.start);
+      if (plano) FimAntes.preencher(el, day, ps, plano);
       const ok = el.querySelector('#abOk'); if (ok) ok.onclick = () => {
         const g = get();
         try {
@@ -25564,6 +25565,61 @@ document.addEventListener('click', e => { const m = document.getElementById('dMa
 /* LANC-03 (item 9, decisão do responsável, 20/11/2026) · cada aviso da Validação e da Qualidade do apontamento leva ao lugar do ajuste:
    abre o turno certo, rola até o campo, foca e destaca por 2 s; o que é cadastro abre a seção da Administração ou de Configurações.
    Cada aviso do apontamento ganha a linha com a conta. Só navegação e texto: limites, fórmulas e status não mudam (contratos 6 e 7). */
+/* FIM-ANTES (aprovado pelo responsável, 26/12/2026) · o alerta de horas sem produção (ou o de cobertura, quando digitaram 0) oferece o
+   "Produção encerrada antes" do Abono se o plano acaba antes do turno. Só abre a janela do Abono preenchida: quem grava é o Salvar dela
+   (Actions.saveAbono). Na dúvida, devolve null e o botão não aparece; os casos estão em docs/FUNCIONALIDADES.md › FIM-ANTES. */
+const FimAntes = {
+  /* fim do plano no turno, em minutos do dia operacional; null = não acaba dentro do turno ou o plano não diz */
+  fimPlano(day, s0, s1) {
+    const base = ServerData.dayStartMin(day.date), real = (o, k) => o[k + 'Real'] &amp;&amp; o[k + 'Src'] !== 'apurado' ? o[k + 'Real'] : o[k];
+    const min = (v, dia) => { const t = String(v || ''), m = t.length >= 16 ? ServerData.tm(t) : t.length === 10 ? ServerData.tm(t + 'T' + dia) : NaN; return isFinite(m) ? m - base : null; };
+    let fim = null, ordens = [];
+    for (const plan of db().monthPlans || []) if (!plan.deleted &amp;&amp; plan.lineId === day.lineId) for (const o of plan.orders || []) {
+      if (o.deleted) continue;
+      const a = min(real(o, 'start'), '00:00'), fTxt = real(o, 'end'), b = min(fTxt, '23:59');
+      if ((a != null &amp;&amp; a >= s1) || (b != null &amp;&amp; b <= s0)) continue;   /* não toca o turno */
+      if (b == null || String(fTxt).length < 16) return null;   /* sem data ou sem hora de fim: plano incompleto */
+      if (fim == null || b > fim) { fim = b; ordens = []; }
+      if (b === fim) ordens.push({ o, plan });
+    }
+    return fim != null &amp;&amp; fim > s0 &amp;&amp; fim < s1 ? { fim, ordens } : null;
+  },
+  caso(day, res, psId) {
+    const ps = day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted);
+    if (!ps || ps.off || ps.summary || res.modoDia || locked(day, ps) || !Ajuste.pode('lancar') || TotalTurno.ehTotal(ps)) return null;
+    const s0 = U.toMin(ps.snap.start); let s1 = U.toMin(ps.snap.end); if (s0 == null || s1 == null) return null; if (s1 <= s0) s1 += 1440;
+    const P = this.fimPlano(day, s0, s1); if (!P) return null;
+    const fim = P.fim, agora = opNowMin(day.date, day.date > U.today() ? -1 : 99999); if (agora < fim) return null;
+    const ivs = ps.intervals.filter(i => !i.deleted), dep = ivs.filter(i => i.end > fim);
+    if (!dep.length || dep.some(i => i.end > s1 || (i.start >= fim &amp;&amp; +i.good > 0))) return null;   /* hora extra depois do turno, ou produção depois do fim */
+    if (res.shifts.some(sr => sr.ps !== ps &amp;&amp; U.toMin(sr.ps.snap.start) >= s1 &amp;&amp; sr.agg.good > 0)) return null;   /* o turno seguinte do dia produziu: a linha não encerrou */
+    for (const e of day.events || []) {
+      if (e.deleted) continue;
+      if (e.start != null &amp;&amp; e.end != null) { if (U.overlap(e.start, e.end, fim, s1) > 0) return null; }
+      else if (e.intervalId ? dep.some(i => i.id === e.intervalId) : e.productionShiftId === ps.id &amp;&amp; (!e.abono || e.note === 'Produção encerrada antes')) return null;
+    }
+    let ult = abonoUltimaCaixa(day, ps); if (ult != null &amp;&amp; ult < s0) ult += 1440; if (ult != null &amp;&amp; ult > fim) return null;
+    return { ps, fim, s1, ult, ordens: P.ordens, falta: dep.some(i => i.good == null) };
+  },
+  /* psId = alerta de horas sem produção daquele turno; null = alerta de cobertura (turnos em que as horas depois do fim já têm 0) */
+  botoes(opts, psId) {
+    const res = opts &amp;&amp; opts.res, day = res &amp;&amp; res.day; if (!day) return '';
+    return day.shifts.filter(p => !psId || p.id === psId).map(p => this.caso(day, res, p.id)).filter(F => F &amp;&amp; F.falta === !!psId).map(F => `<span class="aj-conta" style="flex:1 1 100%;margin:0">${esc(`${F.ps.snap.name}: o plano termina às ${U.hhmm(F.fim)}, antes do fim do turno (${U.hhmm(F.s1)}).`)}</span>`
+      + Ajuste.bt('encerrada', 'Produção encerrada antes' + (psId ? '' : ' · ' + F.ps.snap.name), `Abre o abono de ${U.range(F.fim, F.s1)} para conferir. Nada é gravado antes de salvar`, F.ps.id)).join('');
+  },
+  preencher(el, day, ps, F) {
+    const q = s => el.querySelector(s), S = q('#abS'), E = q('#abE'), base = U.toMin(ps.snap.start);
+    q('#abEnd').click();
+    const L = F.ordens.map(({ o, plan }) => { const p = Engine.orderProgress(db(), plan).byOrder.get(o.id); return p &amp;&amp; p.produced < p.target ? `ordem ${o.order || '—'}: ${fq(p.produced)} de ${fq(p.target)} ${unitLbl()}` : ''; }).filter(Boolean);
+    const mostra = () => {
+      const a = timeIn(S.value, base); let b = timeIn(E.value, base); if (a != null &amp;&amp; b != null &amp;&amp; b <= a) b += 1440;
+      q('#abPl').innerHTML = `${a == null || b == null ? '' : `<b>Vai abonar ${U.range(a, b)} (${U.fmt(b - a)} min).</b> `}O plano termina às ${U.hhmm(F.fim)}.${F.ult != null &amp;&amp; F.ult < F.fim ? ` A última caixa do servidor é das ${U.hhmm(F.ult)}.` : ''}${L.length ? ` Produção abaixo da prevista (${esc(L.join('; '))}): se foi por parada, lance a parada, não o abono.` : ''}`;
+    };
+    [S, E].forEach(x => x.addEventListener('input', mostra)); q('#abX').addEventListener('click', mostra);
+    S.value = U.hhmm(F.fim); S.dispatchEvent(new Event('input', { bubbles: true }));
+    q('#abH').textContent = 'Início preenchido com o fim do plano. Confira e salve.';
+  }
+};
 const Ajuste = {
   pode(fn) { try { return typeof vacPodeAqui !== 'function' || vacPodeAqui(fn); } catch (e) { return true; } },
   bt(acao, rot, dica, arg) { return `<button type="button" class="btn xs aj-bt" data-ajuste="${esc(acao)}"${arg ? ` data-aj-arg="${esc(arg)}"` : ''} title="${esc(dica || rot)}">${esc(rot)}</button>`; },
@@ -25587,7 +25643,7 @@ const Ajuste = {
     if (!ref) return '';
     const lanca = this.pode('lancar');
     if (ref.qa) switch (ref.qa) {
-      case 'cobertura': return this.bt('paradas', lanca ? 'Registrar paradas' : 'Ver paradas', 'Abre o turno com mais minutos sem explicação, no lançamento das paradas') + this.adm('metasOee', 'Ver o mínimo', 'Cobertura mínima: Administração › Metas de OEE (vigência da linha)');
+      case 'cobertura': return FimAntes.botoes(opts, null) + this.bt('paradas', lanca ? 'Registrar paradas' : 'Ver paradas', 'Abre o turno com mais minutos sem explicação, no lançamento das paradas') + this.adm('metasOee', 'Ver o mínimo', 'Cobertura mínima: Administração › Metas de OEE (vigência da linha)');
       case 'divergencia': return this.bt('planejado', 'Tempo planejado do turno', 'Intervalos e abonos do turno') + this.bt('catalogo', 'PPH e catálogo', 'Catálogo do turno; o PPH vigente está em Metas de OEE') + this.bt('cfg', 'Classificação das paradas', 'Administração › Tipos de parada', 'paradas') + this.adm('metasOee', 'Ver o limite', 'Divergência máxima: Administração › Metas de OEE');
       case 'acima-perda': return this.bt('paradas-dia', 'Ver paradas do dia', 'As paradas do dia, para achar as que se sobrepõem ou que deveriam descontar do planejado');
       case 'performance': return this.bt('catalogo', 'Catálogo do turno', 'Catálogo inicial e trocas de catálogo do turno') + this.adm('metasOee', 'PPH vigente', 'PPH da meta vigente: Administração › Metas de OEE') + this.bt('cfg', 'Paradas que descontam do planejado', 'Administração › Tipos de parada (desconta do planejado)', 'paradas');
@@ -25596,7 +25652,7 @@ const Ajuste = {
     }
     if (ref.iv) return this.bt('hora', lanca ? 'Ir para a hora' : 'Ver a hora', 'Abre o turno e mostra a hora', ref.iv);
     if (ref.ev) return this.bt('parada', lanca ? 'Ir para a parada' : 'Ver a parada', 'Abre o turno e mostra a parada', ref.ev);
-    if (ref.ps) return this.bt('turno', 'Ir para o turno', 'Abre o detalhe do turno', ref.ps);
+    if (ref.ps) return (ref.falta ? FimAntes.botoes(opts, ref.ps) : '') + this.bt('turno', 'Ir para o turno', 'Abre o detalhe do turno', ref.ps);
     if (ref.sq) return this.bt('sq', 'Ir para Segurança e qualidade', ref.sq === 'dia' ? 'Abre Segurança e qualidade do dia' : 'Abre Segurança e qualidade do turno', ref.sq);
     return '';
   },
@@ -25622,6 +25678,7 @@ const Ajuste = {
     if (acao === 'hora') { const f = (res.flat || []).find(x => x.iv.id === arg); const sec = f &amp;&amp; this.turno(root, day, f.ps.id); return this.destacar((sec || root).querySelector(`[data-addev="${arg}"]`) || (sec || root).querySelector(`[data-ttiv="${arg}"]`) || sec); }
     if (acao === 'parada') { const er = res.events &amp;&amp; res.events[arg], ps = er &amp;&amp; er.shiftIds &amp;&amp; [...er.shiftIds][0]; const sec = ps &amp;&amp; this.turno(root, day, ps); return this.destacar(root.querySelector(`[data-ev="${arg}"]`) || sec); }
     if (acao === 'turno') return this.destacar(this.turno(root, day, arg));
+    if (acao === 'encerrada') { const F = FimAntes.caso(day, res, arg); if (!F) { toast('O plano ou o lançamento deste turno mudou. Confira o turno.', true); return; } this.turno(root, day, arg); abonoModal(day, arg, null, F); return; }
     if (acao === 'sq') { if (arg === 'dia') { const dsq = q('#diaSq'); if (dsq) dsq.open = true; return this.destacar(q('#diaSq [data-sq-resp]') || dsq); } const sec = this.turno(root, day, arg); return this.destacar(sec &amp;&amp; (sec.querySelector('.sq-ocorrencias [data-sq-resp]') || sec)); }
     const ps = acao === 'paradas' ? this.pior(res, 'unexplMeasMin') : this.pior(res, 'netMin'), sec = this.turno(root, day, ps);
     if (!sec) return this.destacar(q('#cabDia'));
@@ -78067,8 +78124,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "98ae13459a293e0eec68309c641d91b47e56ae1e6479f2fd4794d89db834c703",
-      "bytes": 3095303
+      "sha256": "e1d47b9c9a63564520fdc00b76a201618dae0c04335a84a1778aeaf384504486",
+      "bytes": 3100974
     },
     {
       "id": "perdas",
@@ -78130,7 +78187,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "80d0cf1b5bd6675e67ebc1b238fc17e5337f4334ded9ae2f9e11ca735e6443d9",
+  "enginesSha256": "f910101a4fc9006f244fc7887297d495db2c8dfba9e3f6f2eea1bb023020dac6",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

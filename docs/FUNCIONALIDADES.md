@@ -4,6 +4,18 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" (27/12/2026; em revisão)
+
+Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção" e quem lançava era levado a registrar parada. O aviso agora oferece o mesmo "Produção encerrada antes" do Abono.
+
+- **Onde.** Na Validação e na janela de Fechar turno ou dia: no aviso de intervalos sem produção informada ou, se digitaram 0 depois do fim do plano, no de cobertura baixa. A linha acima do botão diz a hora em que o plano termina.
+- **Ação.** Abre a janela do Abono já preenchida, do fim do plano ao fim do turno, com as horas e os minutos que vão ser abonados. Nada é gravado antes de Salvar abono; a gravação, a permissão e a auditoria são as do Abono (`Actions.saveAbono`).
+- **Fim do plano.** O maior fim entre as ordens que tocam o turno: o fim real apontado ou, sem ele, o previsto. O início sugerido é esse, e não a última caixa do servidor: se a linha parou antes de o plano acabar, esse trecho continua como perda. A janela mostra a última caixa, quando há, e avisa se a produção da ordem ficou abaixo da prevista.
+- **O botão não aparece:** ordem do turno sem data ou sem hora de fim, ou turno sem ordem; outra ordem que segue até o fim do turno; produção ou caixa do servidor depois do fim do plano, também no turno seguinte do dia; parada ou abono com horário depois do fim; parada só em minutos que possa estar nesse trecho; "Produção encerrada antes" já lançada; hora extra depois do turno; dia ou turno fechado; turno sem produção; perfil sem permissão de lançar ou sem sessão; hoje, antes da hora em que o plano termina.
+- **Fora desta entrega.** Modo Dia, turno lançado pelo total e turno importado: não há hora para conferir. O Abono continua disponível como antes.
+- **Não mudou.** Fórmula do OEE, abono, plano, turnos, classificação de paradas, exports e formato das bases.
+- **Teste.** `fim-antes` (modo normal, clique real, resultados escritos à mão): evento, auditoria e resultado do dia iguais aos do botão do Abono, cancelar sem gravar, turno que cruza a meia-noite e cada caso sem o botão.
+
 ## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela (26/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.

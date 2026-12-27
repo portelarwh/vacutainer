@@ -1,0 +1,105 @@
+// FIM-ANTES (aprovado pelo responsável, 26/12/2026): o alerta do Lançamento oferece "Produção encerrada antes" quando o plano acaba antes do
+// turno. Modo normal, pasta OPFS, clique real. Prova que o gravado (evento, auditoria e resultado do dia) é igual ao do botão do Abono, que
+// nada é gravado antes de salvar e os casos em que o botão não aparece. Valores esperados escritos à mão. Dados fictícios.
+const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
+duas(async ({ A, erros, arquivo }) => {
+  const f = A.f, BT = '[data-ajuste="encerrada"]';
+  const grava = async () => { await f.evaluate(() => Store.flush().catch(() => { })); await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
+  /* 2º Turno 14:30–23:00; o plano (ORD-DEMO) passa a terminar às 21:00; as duas últimas horas ficam em branco; sem caixas do servidor */
+  const montar = (o = {}) => f.evaluate(o => {
+    document.querySelectorAll('.overlay [data-close]').forEach(b => b.click());
+    Store.mutate(d => {
+      const day = d.productionDays.find(x => x.date === '2026-11-15'), pl = d.monthPlans.find(p => p.month === '2026-11'), od = window.__od = window.__od || pl.orders.find(x => x.id === 'ORD-DEMO');
+      window.__seg = window.__seg || JSON.parse(JSON.stringify(d.server.segments)); window.__iv = window.__iv || JSON.parse(JSON.stringify(day.shifts.map(s => s.intervals)));
+      day.shifts.forEach((s, i) => { s.intervals = JSON.parse(JSON.stringify(window.__iv[i])); s.status = 'em lançamento'; s.off = false; delete s.lancamento; });
+      day.status = 'em lançamento'; day.modoLanc = 'hh'; day.events = day.events.filter(e => e.id === 'DEMO-EV-1');
+      d.server.segments = o.caixas ? JSON.parse(JSON.stringify(window.__seg)) : [];
+      pl.orders = [{ ...od }]; Object.assign(pl.orders[0], { start: '2026-11-15T06:00', startReal: '2026-11-15T06:00', end: '2026-11-15T21:00', endReal: null }, o.ordem || {}); if (o.outra) pl.orders.push({ ...od, id: 'ORD-2', order: '100234568', startReal: null, ...o.outra });
+      if (o.semOrdem) pl.orders = [];
+      const t2 = day.shifts.find(s => s.snap.code === 'T2'), iv = m => t2.intervals.find(i => i.start === m);
+      iv(1260).good = null; iv(1320).good = null; for (const [m, v] of o.good || []) iv(m).good = v;
+      const ev = (e, i) => ({ id: 'ev-t' + i, codeId: 'dc_fme', start: null, end: null, minutes: null, note: '', impact: { a: true }, ...e, ...(e.iv ? { intervalId: iv(e.iv).id } : {}), ...(e.t2 ? { productionShiftId: t2.id } : {}) });
+      (o.ev || []).forEach((e, i) => day.events.push(ev(e, i)));
+      if (o.off) { t2.off = true; t2.offType = 'prog'; t2.offReason = 'teste'; } if (o.fechado) t2.status = 'fechado'; if (o.diaFechado) day.status = 'fechado'; if (o.modo) day.modoLanc = o.modo;
+      if (o.total) t2.lancamento = { modo: 'total', total: 300000 }; if (o.extra) t2.intervals.push({ id: 'iv-extra', start: 1380, end: 1410, good: null, kind: 'extra' });
+      day._rev = (day._rev || 0) + 1;
+    }); Engine.bumpConfig(); App.sel.date = '2026-11-15'; renderNow();
+  }, o);
+  const quantos = () => f.locator(BT).count();
+  const abonos = d => d.productionDays.find(x => x.date === '2026-11-15').events.filter(e => e.abono);
+  const limpo = e => { const { id, createdAt, updatedAt, revision, deleted, _rev, ...r } = e; return r; };
+  const resultado = () => f.evaluate(() => { const r = Engine.computeDay(db(), curDay()).r; return JSON.stringify([r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r.cap, r.metaOp, r.good, r.oee, r.D, r.P, r.coverage]); });
+  /* dbVersion é o contador de gravações da base: muda a cada Salvar */
+  const auditoria = d => { const { id, ts, entityId, dbVersion, ...r } = d.auditLog.filter(a => a.entity === 'abono' && a.action === 'criação').pop(); return r; };
+
+  // 1. pelo alerta, com clique
+  await montar(); await grava();
+  assert.equal(await quantos(), 1, 'o alerta das horas sem produção oferece "Produção encerrada antes"');
+  const li = f.locator('ul.msgs li', { has: f.locator(BT) });
+  assert.match(await li.innerText(), /2º Turno: 2 intervalo\(s\) sem produção informada[\s\S]*2º Turno: o plano termina às 21:00, antes do fim do turno \(23:00\)/);
+  const antes = await resultado(), net0 = await f.evaluate(() => Engine.computeDay(db(), curDay()).r.netMin);
+  await f.click(BT); await f.waitForSelector('#abOk');
+  const tela = () => f.evaluate(() => ({ s: document.querySelector('#abS').value, e: document.querySelector('#abE').value, m: document.querySelector('#abM').value, t: document.querySelector('#abPl').textContent }));
+  let t = await tela(); assert.deepEqual([t.s, t.e, t.m], ['21:00', '23:00', 'Produção encerrada antes']); assert.match(t.t, /Vai abonar 21:00.23:00 \(120 min\)\. O plano termina às 21:00/);
+  await A.setViewportSize({ width: 360, height: 740 }); assert.ok(await f.evaluate(() => { const r = document.querySelector('#abPl').getBoundingClientRect(), b = document.querySelector('.overlay footer').getBoundingClientRect(); return r.height > 0 && r.bottom <= b.top; }), 'em 360 px, as horas a abonar aparecem sem rolar'); await A.setViewportSize({ width: 1440, height: 1000 });
+  await f.fill('#abS', '21:30'); assert.match((await tela()).t, /Vai abonar 21:30.23:00 \(90 min\)/, 'as horas acompanham a correção'); await f.fill('#abS', '21:00');
+  assert.equal(abonos(await f.evaluate(() => db())).length, 0, 'abrir a janela não grava');
+  await f.click('.overlay [data-close]'); assert.equal(await resultado(), antes, 'cancelar não muda nada'); assert.equal(abonos(await arquivo('oee-vacutainer-base.json')).length, 0);
+  await f.click(BT); await f.click('#abOk'); await f.waitForFunction(() => curDay().events.some(e => e.abono)); await grava();
+  const d1 = await arquivo('oee-vacutainer-base.json'), e1 = limpo(abonos(d1)[0]), a1 = auditoria(d1), r1 = await resultado();
+  assert.deepEqual([e1.start, e1.end, e1.note, e1.abono], [1260, 1380, 'Produção encerrada antes', true]);
+  assert.equal(await f.evaluate(() => Engine.computeDay(db(), curDay()).r.netMin), net0 - 120, 'saem 120 min do tempo planejado');
+  assert.equal(await quantos(), 0, 'com o abono lançado, o botão sai');
+  console.log('ok pelo alerta: 21:00–23:00, 120 min, só depois de salvar');
+
+  // 2. pelo botão do Abono, no mesmo dia: o gravado é igual
+  await montar(); await grava();
+  await f.evaluate(() => { const t2 = curDay().shifts.find(s => s.snap.code === 'T2'); if (!document.querySelector(`[data-trturno="${t2.id}"]`).classList.contains('on')) document.querySelector(`[data-trturno="${t2.id}"]`).click(); });
+  await f.locator('section.tl:not(.tr-oculto) [data-abonoadd]').click(); await f.click('#abEnd'); assert.equal(await f.locator('#abPl').count(), 0, 'pelo Abono, a janela é a de antes');
+  await f.fill('#abS', '21:00'); await f.click('#abOk'); await f.waitForFunction(() => curDay().events.some(e => e.abono)); await grava();
+  const d2 = await arquivo('oee-vacutainer-base.json');
+  assert.deepEqual(limpo(abonos(d2)[0]), e1, 'evento gravado igual ao do Abono'); assert.deepEqual(auditoria(d2), a1, 'auditoria igual'); assert.equal(await resultado(), r1, 'resultado do dia igual');
+  console.log('ok evento, auditoria e resultado iguais aos do botão do Abono');
+
+  // 3. zeros digitados depois do fim: o alerta de cobertura oferece
+  await montar({ good: [[1260, 0], [1320, 0]] });
+  assert.match(await f.locator('ul.msgs li', { has: f.locator(BT) }).innerText(), /cobertura[\s\S]*Produção encerrada antes · 2º Turno/i);
+  await f.click(BT); assert.equal((await tela()).s, '21:00'); await f.click('.overlay [data-close]');
+  // a mesma oferta na janela Fechar turno
+  await montar(); await f.evaluate(() => closeFlow(curDay(), curDay().shifts.find(s => s.snap.code === 'T2').id)); await f.click('.overlay ' + BT); await f.waitForSelector('#abPl'); assert.equal((await tela()).s, '21:00');
+  // hora cortada pelo fim do plano, com produção antes dele
+  await montar({ ordem: { end: '2026-11-15T21:30' }, good: [[1260, 25000]] }); await f.click(BT); assert.match((await tela()).t, /21:30.23:00 \(90 min\)/);
+  // fim real apontado vale mais que o previsto
+  await montar({ ordem: { end: '2026-11-15T23:00', endReal: '2026-11-15T21:00' } }); assert.equal(await quantos(), 1, 'fim real apontado');
+  console.log('ok cobertura com zero, Fechar turno, hora cortada e fim real');
+
+  // 4. o botão não aparece
+  const fora = {
+    'plano até o fim do turno': { ordem: { end: '2026-11-15T23:00' } }, 'outra ordem cobre o resto': { outra: { start: '2026-11-15T21:00', end: '2026-11-16T03:00' } },
+    'plano sem ordem': { semOrdem: true }, 'ordem sem hora de fim': { ordem: { end: '2026-11-15' } }, 'ordem sem fim': { ordem: { end: null } }, 'outra ordem sem datas': { outra: { start: null, end: null } },
+    'plano acaba no 1º turno e o 2º produziu': { ordem: { end: '2026-11-15T14:00' } }, 'plano acaba na hora em que o turno começa': { ordem: { end: '2026-11-15T14:30' } }, 'produção depois do fim': { good: [[1320, 1000]] }, 'caixa do servidor depois do fim': { caixas: true },
+    'parada depois do fim': { ev: [{ start: 1290, end: 1320 }] }, 'parada em minutos na hora depois do fim': { ev: [{ iv: 1320, minutes: 20 }] }, 'parada do turno sem hora': { ev: [{ t2: true, minutes: 20 }] },
+    'encerrada antes já lançada em minutos': { ev: [{ t2: true, minutes: 120, abono: true, note: 'Produção encerrada antes' }] }, 'hora extra depois do turno': { extra: true },
+    'turno fechado': { fechado: true }, 'dia fechado': { diaFechado: true }, 'turno sem produção': { off: true }, 'modo Dia': { modo: 'dia' }, 'turno pelo total': { total: true }
+  };
+  for (const [nome, o] of Object.entries(fora)) { await montar(o); assert.equal(await quantos(), 0, 'sem o botão: ' + nome); }
+  await montar({ outra: { start: '2026-11-16T06:00', end: '2026-11-16T14:00' } }); assert.equal(await quantos(), 1, 'ordem do dia seguinte não atrapalha');
+  await montar({ ev: [{ t2: true, minutes: 30, abono: true, note: 'Almoço' }] }); assert.equal(await quantos(), 1, 'outro abono em minutos não atrapalha');
+  // hoje, no fuso do cadastro (−03): às 20:59 não; às 21:00, com o plano encerrado, sim
+  await A.clock.setFixedTime(new Date('2026-11-15T23:59:00Z')); await montar(); assert.equal(await quantos(), 0, 'hoje, antes do fim do plano');
+  await A.clock.setFixedTime(new Date('2026-11-16T00:00:00Z')); await montar(); assert.equal(await quantos(), 1, 'hoje, com o plano encerrado');
+  await A.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
+  // turno que cruza a meia-noite: o 2º Turno passa a 22:00–30:00 (06:00 do dia seguinte) e o plano termina às 02:00 do dia 16
+  const noite = fim => f.evaluate(fim => { Store.mutate(d => { const day = d.productionDays.find(x => x.date === '2026-11-15'), t2 = day.shifts.find(s => s.snap.code === 'T2'), m = t2.intervals[0]; t2.snap.start = '22:00'; t2.snap.end = '30:00';
+    t2.intervals = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ ...m, id: 'iv-n' + i, start: 1320 + i * 60, end: 1380 + i * 60, good: i < 4 ? 50000 : null })); d.monthPlans.find(p => p.month === '2026-11').orders[0].end = fim; day._rev++; }); Engine.bumpConfig(); renderNow(); }, fim);
+  const snap = await f.evaluate(() => { const s = curDay().shifts.find(x => x.snap.code === 'T2').snap; return [s.start, s.end]; });
+  await montar(); await noite('2026-11-16T02:00'); assert.equal(await quantos(), 1, 'plano termina depois da meia-noite'); await f.click(BT); t = await tela(); assert.deepEqual([t.s, t.e], ['02:00', '06:00']); assert.match(t.t, /\(240 min\)/);
+  await f.click('#abOk'); await f.waitForFunction(() => curDay().events.some(e => e.abono)); assert.deepEqual(await f.evaluate(() => { const e = curDay().events.find(x => x.abono); return [e.start, e.end]; }), [1560, 1800]);
+  await f.evaluate(s => Store.mutate(d => { const t2 = d.productionDays.find(x => x.date === '2026-11-15').shifts.find(x => x.snap.code === 'T2'); [t2.snap.start, t2.snap.end] = s; }), snap);
+  // sem permissão de lançar e sem sessão
+  await montar(); await f.evaluate(() => { window.__pode = vacPodeAqui; vacPodeAqui = fn => fn !== 'lancar' && window.__pode(fn); renderNow(); }); assert.equal(await quantos(), 0, 'perfil sem lançar');
+  await f.evaluate(() => { vacPodeAqui = window.__pode; renderNow(); }); assert.equal(await quantos(), 1);
+  await f.evaluate(() => { localStorage.removeItem('vac.sessao'); renderNow(); }); assert.equal(await quantos(), 0, 'sem sessão');
+  console.log('ok fora: ' + Object.keys(fora).join(', ') + ', hoje antes do fim, sem permissão e sem sessão');
+  assert.deepEqual(erros.A, [], 'sem erro de JavaScript');
+}, { relogio: '2026-11-16T12:00:00Z' }).catch(e => { console.error(e); process.exit(1); });
