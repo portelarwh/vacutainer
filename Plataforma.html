@@ -62276,7 +62276,7 @@ label.f{display:grid;gap:5px;font-size:16px;color:var(--mut);font-weight:600}
 .okc{color:var(--ok)}.warnc{color:var(--warn)}.critc{color:var(--crit)}
 /* início */
 .hero{display:grid;gap:12px}
-#recadoAnt:empty{display:none}.recado{border-left:4px solid var(--ac)}.recado h2{margin-bottom:6px;font-size:16px}.recado div+div{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}.recado p{margin:0 0 4px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}.recado small{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+#recadoAnt:empty{display:none}.recado{border-left:4px solid var(--ac)}.recado h2{margin-bottom:6px;font-size:16px}.recado div+div{margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}.recado p{margin:0 0 4px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.recado p.todo{display:block}.recado .btn{width:100%;margin:4px 0 8px}.recado .btn[hidden]{display:none}.recado small{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
 .tcard{border:1px solid var(--ln);background:var(--sf);border-radius:20px;padding:16px;display:grid;gap:12px}
 .tcard .tt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut)}
 .tcard .num{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.tcard .num small{font-size:18px;font-weight:600;color:var(--mut)}
@@ -64988,6 +64988,7 @@ function apagarTurno(T,depois){if(!versaoAtual()||soDono(T))return;const t=turno
  const havia=iguaisA(TURNOS,TURNOS[i]),it=TURNOS.splice(i,1)[0];
  if(!salvarT(it.id)){TURNOS.splice(i,0,it);if(env){ALT=anterior;salvarALT()}return}
  if(turnoSel===it.id)turnoSel=null;
+ recadoApagou(it);
  const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
  toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;if(iguaisA(TURNOS,it)<havia)TURNOS.splice(Math.min(u.i,TURNOS.length),0,it);if(!salvarT(u.it.id)){if(conflitoTurnos&amp;&amp;!RECUSOU){toast('Turno de volta na tela. Toque em Juntar para gravar.');return render()}const j=TURNOS.indexOf(it);if(j>=0)TURNOS.splice(j,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
  if(depois)depois()}
@@ -65160,31 +65161,47 @@ function relogioAtrasado(){const g=Date.parse(CFG.fonte&amp;&amp;CFG.fonte.gerad
  return`<div class="warnbox" id="relogioAviso" role="alert"><b>Confira a data e a hora do celular.</b> O relógio marca ${esc(br(hojeISO()))} ${esc(min2hm(new Date().getHours()*60+new Date().getMinutes()))}, antes do cadastro recebido (${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}). Acerte em Configurações › Data e hora (automática) antes de lançar.</div>`}
 /* RECADO (27/12/2026) · abertura: as observações do turno anterior ("O que o próximo turno precisa saber") e quem escreveu. Só leitura, com o que já está neste
    celular: os turnos guardados ou recebidos de um colega e, dentro do Linha, os da equipe que os Indicadores já baixaram (window.VAC_GESTAO). Sem recado, sem cartão.
-   Anterior = o último turno do cadastro que começou antes do atual (ou de agora, fora de turno), mais o que foi lançado depois dele, como um turno extra no fim de
-   semana. Recado mais antigo que isso não aparece como se fosse do turno anterior. */
-let RECEQ=[],RECEM=null;
-const absMin=(d,h)=>Math.floor(Date.parse(d+'T12:00:00Z')/864e5)*1440+hm2min(h);
+   Anterior = o turno do cadastro que terminou perto do começo do atual (ou de agora, fora de turno), mais o que começou depois dele e antes do atual: turno sobreposto (o
+   administrativo) e turno extra. Mais de um, mostra cada um. Recado mais antigo que isso não aparece como se fosse do turno anterior. */
+let RECEQ=[],RECEM=null,RECTEM='';const RECAP={};   /* RECAP: recados longos que a pessoa abriu; RECTEM: o cartão que está na tela */
+const absMin=(d,h)=>Math.floor(Date.parse(d+'T12:00:00Z')/864e5)*1440+hm2min(h),RECPERTO=60;   /* min: folga da passagem de turno, para mais ou para menos */
+/* turno apagado neste celular não volta pela equipe, que pode ainda não saber: fica o ID por 10 dias (mt.recadoFora); os já enviados à plataforma estão em ALT */
+const recadoFora=()=>{const L=LS.get('recadoFora',[]);return Array.isArray(L)?L.filter(x=>x&amp;&amp;x.id&amp;&amp;typeof x.em==='string'):[]};
+const recadoApagou=T=>{const h=hojeISO(),L=recadoFora().filter(x=>x.em>=addDias(h,-10)&amp;&amp;x.id!==T.id);try{localStorage.setItem('mt.recadoFora',JSON.stringify([...L,{id:T.id,em:h}]))}catch(e){}};
+/* o turno é um só pelo ID, mesmo com o operador corrigido: vale o fechado por último e, no empate, o deste celular. Empate com o daqui fechado e o da equipe em
+   andamento = foi reaberto na origem: vale o da equipe. ID repetido neste aparelho: compara com o da mesma pessoa */
+function recadosJuntos(){
+ let L=TURNOS.map(T=>({id:T.id,d:T.data,t:T.turno,n:(T.tSnap||{}).n,h:(T.slots[0]||{}).de,op:T.operador,opId:T.operadorId,obs:T.obs,f:!!T.fechado,em:T.fechadoEm||T.alteradoEm||''}));
+ const fora=new Set([...recadoFora(),...ALT.filter(x=>x&amp;&amp;x.tipo==='apagado')].map(x=>String(x.id))),E=new Map();
+ for(const x of RECEQ){const v=E.get(x.id);if(!v||x.em>v.em)E.set(x.id,x)}
+ for(const x of E.values()){const I=L.filter(y=>y.id===x.id),P=I.filter(y=>String(y.opId??'')===x.opId),C=P.length?P:I;
+  if(!C.length){if(!fora.has(x.id))L.push(x);continue}
+  if(C.every(y=>x.em>y.em||x.em===y.em&amp;&amp;y.f&amp;&amp;!x.f)){L=L.filter(y=>!C.includes(y));L.push(x)}}
+ return L}
 function recadosAntes(){
  if(soConc())return[];
  const a=turnoAgora(),hj=hojeISO(),d0=new Date(),agora=absMin(hj,'00:00')+d0.getHours()*60+d0.getMinutes(),doDia=(d,c)=>jornada(d).find(x=>x.c===c),t=doDia(a.data,a.t),
-  ini=t?absMin(a.data,t.i):null,fim=t?absMin(a.data,t.f)+(hm2min(t.f)<=hm2min(t.i)?1440:0):null,lim=t&amp;&amp;agora>=ini&amp;&amp;agora<fim?ini:agora;
- let de=null;for(let k=0;k<=7&amp;&amp;de==null;k++){const d=addDias(hj,-k);for(const x of jornada(d)){const s=absMin(d,x.i);if(s<lim&amp;&amp;(de==null||s>de))de=s}}
- if(de==null)return[];
- const M=new Map(),L=[...TURNOS.map(T=>({id:T.id,d:T.data,t:T.turno,n:(T.tSnap||{}).n,h:(T.slots[0]||{}).de,op:T.operador,opId:T.operadorId,obs:T.obs,f:!!T.fechado,em:T.fechadoEm||T.alteradoEm||''})),...RECEQ];
- for(const x of L){const k=x.id+'|'+String(x.opId??''),v=M.get(k);if(!v||String(x.em)>String(v.em))M.set(k,x)}   /* o mesmo turno aqui e na equipe: vale o fechado por último; empate, o deste celular */
- return[...M.values()].map(x=>{const g=doDia(x.d,x.t),h=(g||{}).i||x.h;return{...x,n:(g||{}).n||x.n||(turnoDe(x.t)||{}).n||x.t,s:h?absMin(x.d,h):null}})
+  vai=(d,x)=>[absMin(d,x.i),absMin(d,x.f)+(hm2min(x.f)<=hm2min(x.i)?1440:0)],[ini,fim]=t?vai(a.data,t):[],lim=t&amp;&amp;agora>=ini&amp;&amp;agora<fim?ini:agora,G=[];
+ for(let k=0;k<=8;k++){const d=addDias(hj,-k);for(const x of jornada(d)){const[s,f]=vai(d,x);if(s<lim&amp;&amp;f<=lim+RECPERTO)G.push([s,f])}}
+ if(!G.length)return[];
+ const ult=Math.max(...G.map(x=>x[1])),de=Math.min(...G.filter(x=>x[1]>=ult-RECPERTO).map(x=>x[0]));
+ return recadosJuntos().map(x=>{const g=doDia(x.d,x.t),h=(g||{}).i||x.h;return{...x,n:(g||{}).n||x.n||(turnoDe(x.t)||{}).n||x.t,s:h?absMin(x.d,h):null}})
   .filter(x=>x.s!=null&amp;&amp;x.s>=de&amp;&amp;x.s<lim&amp;&amp;String(x.obs??'').trim()).sort((x,y)=>y.s-x.s)}
 const recadoQuem=x=>window.VAC_LINHA&amp;&amp;VAC_LINHA.deQuem?VAC_LINHA.deQuem(x.opId,x.op,'sem operador'):x.op||'sem operador';
-const recadoCartao=()=>{const L=recadosAntes();return L.length?`<section class="card recado" aria-label="Recado do turno anterior"><h2>Recado do turno anterior</h2>${L.map(x=>`<div><p>${esc(String(x.obs).trim())}</p><small>${esc(x.n)} · ${br(x.d)} · <b>${esc(recadoQuem(x))}</b>${x.f?'':' · turno ainda aberto'}</small></div>`).join('')}</section>`:''};
+const recadoCartao=()=>{const L=recadosAntes();return L.length?`<section class="card recado" aria-label="Recado do turno anterior"><h2>Recado do turno anterior</h2>${L.map(x=>`<div data-rk="${esc(x.id)}"><p>${esc(String(x.obs).trim())}</p><button type="button" class="btn" data-rv hidden>Ver tudo</button><small>${esc(x.n)} · ${br(x.d)} · <b>${esc(recadoQuem(x))}</b>${x.f?'':' · turno ainda aberto'}</small></div>`).join('')}</section>`:''};
+/* recado longo fica em 3 linhas, com Ver tudo; o botão só existe quando o texto não coube */
+function recadoLiga(){const e=$('#recadoAnt');if(!e)return;$$('[data-rk]',e).forEach((d,i)=>{const p=$('p',d),b=$('[data-rv]',d),k=d.dataset.rk;p.id='recTx'+i;b.setAttribute('aria-controls',p.id);
+ const poe=()=>{p.classList.remove('todo');const longo=p.scrollHeight>p.clientHeight+1,ab=longo&amp;&amp;!!RECAP[k];p.classList.toggle('todo',ab);b.hidden=!longo;b.textContent=ab?'Recolher':'Ver tudo';b.setAttribute('aria-expanded',String(ab))};
+ b.onclick=()=>{RECAP[k]=!RECAP[k];poe()};poe();d.mede=poe})}
+addEventListener('resize',()=>$$('#recadoAnt [data-rk]').forEach(d=>d.mede&amp;&amp;d.mede()));
 /* os turnos da equipe vêm do banco do Linha, depois da tela: o cartão entra quando não há toque em curso */
 async function recadoEquipe(){const G=window.VAC_GESTAO;if(!G||!G.dias)return;const em=G.atualizadoEm?G.atualizadoEm():null;let D;try{D=await G.dias()}catch(e){return}RECEM=em;
- const min=addDias(hojeISO(),-8);RECEQ=(Array.isArray(D)?D:[]).filter(x=>x&amp;&amp;String(x.dia)>=min).flatMap(x=>(Array.isArray((x.equipe||{}).mt)?x.equipe.mt:[]).filter(y=>y&amp;&amp;y.id&amp;&amp;(y.d||x.dia)&amp;&amp;y.t)
-  .map(y=>({id:String(y.id),d:y.d||x.dia,t:y.t,h:((y.s||[])[0]||[])[0],op:y.op,opId:y.opId,obs:y.n,f:!!y.f&amp;&amp;!y._andamento,em:y.editadoEm||''})));
- const poe=()=>{const e=$('#recadoAnt');if(!e)return;const h=recadoCartao(),v=document.createElement('div');v.innerHTML=h;if(e.innerHTML!==v.innerHTML)e.innerHTML=h};
+ const min=addDias(hojeISO(),-8),tx=v=>typeof v==='string'||typeof v==='number'?String(v):'';RECEQ=(Array.isArray(D)?D:[]).filter(x=>x&amp;&amp;String(x.dia)>=min).flatMap(x=>(Array.isArray((x.equipe||{}).mt)?x.equipe.mt:[]).filter(y=>y&amp;&amp;y.id&amp;&amp;(y.d||x.dia)&amp;&amp;y.t)
+  .map(y=>({id:String(y.id),d:y.d||x.dia,t:y.t,h:((y.s||[])[0]||[])[0],op:tx(y.op),opId:tx(y.opId),obs:tx(y.n),f:!!y.f&amp;&amp;!y._andamento,em:tx(y.editadoEm)})));
+ const poe=()=>{const e=$('#recadoAnt');if(!e)return;const h=recadoCartao();if(RECTEM!==h){e.innerHTML=RECTEM=h;recadoLiga()}};
  if(window.VAC_AVISO&amp;&amp;window.VAC_AVISO.semToque)window.VAC_AVISO.semToque('recado',()=>{poe()});else poe()}
 function vInicio(){const a=turnoAgora(),t=jornada(a.data).find(x=>x.c===a.t),ab=abertoHoje()||TURNOS.find(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t),ult=TURNOS.filter(x=>x.fechado).sort((x,y)=>(y.data+y.turno).localeCompare(x.data+x.turno))[0];
- return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}<div id="recadoAnt">${recadoCartao()}</div><button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
-  ${(()=>{const L=abertosT().filter(x=>x!==ab);return L.length?`<div class="warnbox" id="abertosOutros"><b>${L.length===1?'Turno aberto':L.length+' turnos abertos'} · feche para enviar à plataforma</b><div style="display:grid;gap:6px;margin-top:8px">${L.map(linhaAberto).join('')}</div></div>`:''})()}
+ return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}${(()=>{const L=abertosT().filter(x=>x!==ab);return L.length?`<div class="warnbox" id="abertosOutros"><b>${L.length===1?'Turno aberto':L.length+' turnos abertos'} · feche para enviar à plataforma</b><div style="display:grid;gap:6px;margin-top:8px">${L.map(linhaAberto).join('')}</div></div>`:''})()}<div id="recadoAnt">${recadoCartao()}</div><button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i aria-hidden="true">⌂</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
   ${relogioAtrasado()}
@@ -65252,7 +65269,7 @@ function abrirOutro(data,c){if(!versaoAtual())return;
  const T=novoTurno(c,data,extra);TURNOS.push(T);if(!salvarT(T.id)){TURNOS.pop();return}
  turnoSel=T.id;if(location.hash==='#turno')render();else ir('turno')}
 function ligAbertos(){const o=$('#outroTurno')||$('#escolhaOutro');if(o)o.onclick=folhaOutro;$$('[data-continua]').forEach(b=>b.onclick=()=>{turnoSel=b.dataset.continua;if(location.hash==='#turno')render();else ir('turno')})}
-function ligInicio(){recadoEquipe();ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
+function ligInicio(){RECTEM=recadoCartao();recadoLiga();recadoEquipe();ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
  faixaInicio=faixaAtual();
  if($('#lancar'))$('#lancar').onclick=()=>{
   lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
@@ -73541,7 +73558,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  /* CEL-04 (27/12/2026): por que o item do colega não serve ('' = serve). Um item assim recusa o pacote inteiro, em vez de sumir calado. A Transmissão só leva
     turno fechado (com a data do fechamento) e atendimento com data; atendimento em andamento é válido */
  const txVazio=x=>!x||typeof x!=='object'||Array.isArray(x)||!Object.keys(x).length,txSemId=x=>typeof x.id!=='string'||!x.id.trim(),
-  txMotT=t=>txVazio(t)?'vazio':txSemId(t)?'sem ID':!t.fechado||typeof t.fechadoEm!=='string'||!Number.isFinite(Date.parse(t.fechadoEm))?'sem fechamento':turnoOk(t)?'':'dados incompletos',
+  /* texto é texto (ou número): objeto não entra. Só na Transmissão: na abertura, o turno já guardado não é posto de lado por isso */
+  txTexto=t=>['obs','operador','operadorId','lote','op','cat'].every(k=>t[k]==null||typeof t[k]==='string'||typeof t[k]==='number'),
+  txMotT=t=>txVazio(t)?'vazio':txSemId(t)?'sem ID':t.fechado!==true||typeof t.fechadoEm!=='string'||!Number.isFinite(Date.parse(t.fechadoEm))?'sem fechamento':turnoOk(t)&amp;&amp;txTexto(t)?'':'dados incompletos',
   txMotA=a=>txVazio(a)?'vazio':txSemId(a)?'sem ID':!atOk(a)?'dados incompletos':diaAt(a)?'':'sem data';
  const txQuem=(id,n,sem)=>String(id??'').trim()?PERF.nomeDe(String(id).trim(),n):String(n||'').trim()||sem,
   txNomeT=t=>[((lerLS('mt.cfg',null)?.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno,br(t.data),txQuem(t.operadorId,t.operador,'sem operador')].join(' · '),
@@ -73551,11 +73570,14 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* último dia = hoje e ontem (o 3º turno começa num dia e termina no outro); última semana = os 7 dias até hoje */
   periodo(p){const ate=hojeISO();return{de:addDias(ate,p==='semana'?-6:-1),ate}},
   dados(p){const{de,ate}=this.periodo(p),T=lerLS('mt.turnos',[]),A=lerLS('mm.atend',[]);
-   const mt=(Array.isArray(T)?T:[]).filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;t.data>=de&amp;&amp;t.data<=ate);
-   const mm=(Array.isArray(A)?A:[]).filter(a=>a&amp;&amp;a.id&amp;&amp;diaAt(a)>=de&amp;&amp;diaAt(a)<=ate);
+   const mt=(Array.isArray(T)?T:[]).filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;t.data>=de&amp;&amp;t.data<=ate&amp;&amp;!txMotT(t));
+   const mm=(Array.isArray(A)?A:[]).filter(a=>a&amp;&amp;a.id&amp;&amp;diaAt(a)>=de&amp;&amp;diaAt(a)<=ate&amp;&amp;!txMotA(a));
    const R=lerLS('mm.rotinas',[]),rt=(Array.isArray(R)?R:[]).filter(r=>r&amp;&amp;r.data>=de&amp;&amp;r.data<=ate&amp;&amp;MM?.rotPronta(r,ate));
    return{a:'linha-dados',v:1,id:'tx'+Date.now().toString(36),de,ate,geradoEm:new Date().toISOString(),
     origem:origemEnv(),linha:metaAtual().linha||'',mt,mm,rt}},
+  /* do período, o que o celular do colega recusaria (e com ele o arquivo inteiro), como o turno de uma cópia importada sem a data do fechamento: não vai, e a tela diz qual */
+  fora(p){const{de,ate}=this.periodo(p),L=(k,f,d,n)=>{const v=lerLS(k,[]);return(Array.isArray(v)?v:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;d(x)>=de&amp;&amp;d(x)<=ate&amp;&amp;f(x)).map(x=>n(x)+': '+f(x))};
+   return{mt:L('mt.turnos',t=>t.fechado?txMotT(t):'',t=>String(t.data||''),txNomeT),mm:L('mm.atend',txMotA,diaAt,txNomeA)}},
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;
    const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}const av=lerLS(AVISO.KC,null);if(av?.ev)o.avisos=av;return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
@@ -73620,12 +73642,13 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   const pac=cad?TX.cadastro():TX.dados(TXS.p),vazio=cad?!pac:!privado&amp;&amp;!(pac.mt.length+pac.mm.length+pac.rt.length);
   const res=cad?(pac?`Cadastro da linha${pac.meta&amp;&amp;pac.meta.cadRev!=null?' (rev '+esc(pac.meta.cadRev)+')':''} · ${[pac.op?'Operação':'',pac.man?'Manutenção':''].filter(Boolean).join(' e ')}${pac.meta&amp;&amp;pac.meta.geradoEm?' · de '+esc(br(pac.meta.geradoEm)):''}`:'')
    :`<b>${pac.mt.length}</b> turno(s) fechado(s) e <b>${pac.mm.length}</b> atendimento(s) e ${pac.rt.length} rotina(s) · ${esc(br(pac.de))} a ${esc(br(pac.ate))}`;
+  const fora=cad?{mt:[],mm:[]}:TX.fora(TXS.p),nf0=fora.mt.length+fora.mm.length,avFora=nf0?`<div class="aviso" id="txfora"><b>${nf0===1?'1 item ficou':nf0+' itens ficaram'} de fora</b>: o outro celular recusaria o arquivo inteiro.<ul class="txl">${[...fora.mt,...fora.mm].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${fora.mt.length?'Na Operação › Histórico, reabra o turno e feche de novo para ele ir.':''}</div>`:'';
   el.innerHTML=`<header><h1>Transmitir dados</h1><p class="sub">No outro celular: Transmissão › Receber dados. Aponte a câmera dele para esta tela.</p></header>
    <div class="seg" role="group" aria-label="O que transmitir"><button data-o="dados" class="${cad?'':'on'}">Dados deste celular</button><button data-o="cad" class="${cad?'on':''}">Cadastro da linha</button></div>
    ${cad?'':`<div class="seg" role="group" aria-label="Período"><button data-p="dia" class="${TXS.p==='dia'?'on':''}">Último dia</button><button data-p="semana" class="${TXS.p==='semana'?'on':''}">Última semana</button></div>`}
    ${bkAtivo()&amp;&amp;pac?'<button type="button" id="txDrive" class="bt">'+(privado?'Voltar ao QR comum':'Gerar QR privado com o Drive')+'</button>':''}
    ${privado?'<p class="sub">Somente o QR inclui a configuração protegida. O arquivo compartilhado fica sem o Drive.</p>':''}
-   ${vazio?`<div class="aviso" id="txres">${cad?'Este celular ainda não tem o cadastro. Receba primeiro: Atualizar cadastro ou dia (QR da plataforma).':'Nada para transmitir neste período: nenhum turno fechado, atendimento ou rotina pronta.'}</div>`
+   ${avFora}${vazio?`<div class="aviso" id="txres">${cad?'Este celular ainda não tem o cadastro. Receba primeiro: Atualizar cadastro ou dia (QR da plataforma).':'Nada para transmitir neste período: nenhum turno fechado, atendimento ou rotina pronta.'}</div>`
    :`<div class="aviso" style="border-color:var(--ac)" id="txres">${res}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
     <div class="g3"><button class="bt" id="qra" aria-label="Parte anterior">‹</button><button class="bt" id="qrp">Pausar</button><button class="bt" id="qrn" aria-label="Próxima parte">›</button></div></div>
@@ -74143,7 +74166,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const abre=()=>{if(document.readyState!=='complete')return setTimeout(abre,60);const r=AVP.P&amp;&amp;AVP.P.rota(ja);if(r&amp;&amp;r.id){if((window.VAC_LINHA||{}).modulo==='chk')location.hash=r.r}else if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.abrir()};if(ja)setTimeout(abre,60)},
   /* tocar duas vezes rápido num botão que liga e desliga marcava e desmarcava: o segundo toque no MESMO botão em menos de 300 ms não conta (cada toque repetido renova a espera).
      Só o que está em LIGA; contador e chip que soma tempo ou quantidade aceitam toque rápido. O botão é reconhecido pelo que ele é (id e data-*), porque a tela é refeita entre os toques */
-  LIGA:'[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#qrp,[data-mic],[data-pmic],#pMic,[data-a=euFaco],[data-a=soltar],[data-a=edTira],[data-a=edVolta],[data-a=celula],[data-a=mexer],[data-a=verTudo],.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
+  LIGA:'[data-rv],[data-tipo],[data-feito],[data-cond],[data-cons],[data-s3],[data-mot],[data-troca],[data-rcat],[data-mpeq],[data-hdia],[data-mdia],#passosTog,#etTog,#pendsTg,#verTodos,#selTodos,#qrp,[data-mic],[data-pmic],#pMic,[data-a=euFaco],[data-a=soltar],[data-a=edTira],[data-a=edVolta],[data-a=celula],[data-a=mexer],[data-a=verTudo],.ptcab,summary,input[type=checkbox]',ultLiga:{k:'',t:0,b:null},
   qualLiga(b){const d=b.matches('summary')?b.parentNode:b;return b.tagName+' '+(/^(euFaco|soltar|edTira|edVolta)$/.test(b.dataset.a)?'par '+b.dataset.id/* Eu faço vira Soltar no mesmo lugar, e Tirar vira Manter */:b.closest('#pchips')&amp;&amp;b.dataset.troca!=null?'troca':[...d.attributes].filter(x=>x.name==='id'||/^data-/.test(x.name)).map(x=>x.name+'='+x.value).join(' ')||[...document.querySelectorAll(b.tagName)].indexOf(b)+b.className+b.textContent.replace(/[▸▾]/g,'').trim())},
   /* a lista muda debaixo do dedo: o segundo toque no mesmo lugar (menos de 30 px, menos de 400 ms; cada toque repetido renova a espera) cairia no botão vizinho ou no que acabou de aparecer. Não vale se o que
      estava ali saiu do lugar, ou se o primeiro tirou ou acrescentou item (TIRA). O mesmo botão (seta, mais e menos) vale toque a toque, e o vizinho que já estava ao lado também. Só dedo: mouse, teclado e

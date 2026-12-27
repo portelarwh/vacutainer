@@ -1,7 +1,8 @@
 // Linha no celular · Transmissão entre colegas (CEL-04), 27/12/2026. Um turno ou atendimento fora do formato recusa o arquivo inteiro, com o motivo: antes o item
 // sem ID, sem fechamento ou vazio sumia calado e a tela dizia "Dados recebidos". E faltou memória: a tela lista o que foi salvo e o que não foi, e receber de novo
 // não duplica. Página publicada (scripts/celular-site.mjs), arquivo aberto pela tela, dados fictícios, sem internet. Casos: T1 pacote válido; T2 cada campo
-// obrigatório retirado, um por vez, sozinho e junto de item bom; T3 arquivo vazio; T4 memória cheia em cada lista; T5 repetir depois de liberar espaço.
+// obrigatório retirado, um por vez, sozinho e junto de item bom; T3 arquivo vazio; T4 memória cheia em cada lista; T5 repetir depois de liberar espaço; T6 envio sem o que
+// o colega recusaria.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { execFileSync } = require('child_process');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'linha-tx-rec-'));
@@ -48,6 +49,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       ['mt', 'turno nulo', null, /1 turno\(s\): vazio/], ['mt', 'turno {}', {}, /1 turno\(s\): vazio/],
       ...['data', 'turno', 'slots', 'gel'].flatMap(k => [['mt', 'turno sem ' + k, sem(turno('x'), k), /1 turno\(s\): dados incompletos/], ['mt', 'turno com ' + k + ' vazio', turno('x', { [k]: k === 'slots' ? [] : '' }), /1 turno\(s\): dados incompletos/]]),
       ...['de', 'ate', 'par'].map(k => ['mt', 'hora sem ' + k, turno('x', { slots: [sem(slot(), k)] }), /1 turno\(s\): dados incompletos/]),
+      ...['obs', 'operador', 'operadorId', 'lote'].map(k => ['mt', 'turno com ' + k + ' que não é texto', turno('x', { [k]: { a: 1 } }), /1 turno\(s\): dados incompletos/]), ['mt', 'turno com fechado em texto', turno('x', { fechado: 'nao' }), /1 turno\(s\): sem fechamento/],
       ['mm', 'atendimento sem ID', sem(atend('x'), 'id'), /1 atendimento\(s\): sem ID/], ['mm', 'atendimento com ID vazio', atend(''), /1 atendimento\(s\): sem ID/], ['mm', 'atendimento nulo', null, /1 atendimento\(s\): vazio/], ['mm', 'atendimento {}', {}, /1 atendimento\(s\): vazio/],
       ['mm', 'atendimento sem data', sem(atend('x'), 'ini', 'criadoEm'), /1 atendimento\(s\): sem data/], ['mm', 'atendimento com fotos em texto', atend('x', { fotos: 'x' }), /1 atendimento\(s\): dados incompletos/]];
     const antes = await ler(p);
@@ -56,6 +58,16 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
       assert.equal(r.h, 'Receber dados', q + ': a tela disse "' + r.h + '"'); assert.match(r.st, rx, q); assert.match(r.st, /formato inválido.*Nada foi recebido/, q); assert.deepEqual(await ler(p), antes, q + ': nada gravado'); } });
     await caso('T2 dois turnos e um atendimento ruins: conta e motivos', async () => { const r = await abre(p, pac({ mt: [null, turno('x', { fechado: false }), turno('bom')], mm: [{}] })); assert.match(r.st, /2 turno\(s\): vazio, sem fechamento; 1 atendimento\(s\): vazio/); assert.deepEqual(await ler(p), antes); });
     await caso('T3 arquivo sem nenhum item é recusado', async () => { const r = await abre(p, pac({})); assert.equal(r.h, 'Receber dados'); assert.match(r.st, /vazio.*Nada foi recebido/); assert.deepEqual(await ler(p), antes); });
+
+    await caso('T6 envio: o que o colega recusaria fica de fora, com aviso de qual, e o resto entra no outro celular', async () => {
+      const q = await celular(), semF = sem(turno('velho'), 'fechadoEm'); await q.evaluate(([T, A]) => { localStorage.setItem('mt.turnos', JSON.stringify(T)); localStorage.setItem('mm.atend', JSON.stringify(A)); }, [[semF, turno('bom'), turno('aberto', { fechado: false, fechadoEm: undefined })], [atend('bomA')]]);
+      const envia = async () => { await q.evaluate(() => { delete Navigator.prototype.canShare; }); await q.click('#dados'); await q.click('#tx'); await q.click('#txEnv'); await q.locator('#txres').waitFor(); }; await envia();
+      assert.match(await q.locator('#txres').innerText(), /^1 turno\(s\) fechado\(s\) e 1 atendimento/); const av = await q.locator('#txfora').innerText(); assert.match(av, /1 item ficou de fora/); assert.match(av, /Turno 1 · 07\/12\/2026 · Ana Fictícia: sem fechamento/); assert.match(av, /reabra o turno e feche de novo/);
+      const [d] = await Promise.all([q.waitForEvent('download'), q.click('#txArq')]), o = JSON.parse(fs.readFileSync(await d.path(), 'utf8')); assert.deepEqual([o.mt.map(t => t.id), o.mm.map(a => a.id)], [['bom'], ['bomA']]);
+      const c = await celular(), r = await abre(c, o); assert.equal(r.h, 'Dados recebidos'); assert.deepEqual((await ids(c)).slice(0, 2), [['meu', 'bom'], ['meuA', 'bomA']]); await c.context().close();
+      // só o que não serve: nada para transmitir, e o aviso continua; tudo certo: sem aviso
+      await q.evaluate(T => { localStorage.setItem('mt.turnos', JSON.stringify([T])); localStorage.setItem('mm.atend', '[]'); }, semF); await q.goto(base); await envia(); assert.match(await q.locator('#txres').innerText(), /Nada para transmitir/); assert.equal(await q.locator('#txfora').count(), 1); assert.equal(await q.locator('#txArq').count(), 0);
+      await q.evaluate(T => localStorage.setItem('mt.turnos', JSON.stringify([T])), turno('bom')); await q.goto(base); await envia(); assert.equal(await q.locator('#txfora').count(), 0); await q.context().close(); });
 
     const cheio = pac({ mt: [turno('t1')], mm: [atend('a1'), atend('a2')], rt: [rotina('r1')] }), CH = ['mt.turnos', 'mm.atend', 'mm.rotinas'], TX = ['Turnos', 'Atendimentos', 'Rotinas'], IT = [/Turno 1 · 07\/12\/2026 · Ana Fictícia/, /Máquina fictícia · 07\/12\/2026 · Beto Fictício/, /06\/12\/2026 · Beto Fictício/], NV = [['meu', 't1'], ['meuA', 'a1', 'a2'], ['r1']], VE = [['meu'], ['meuA'], []];
     for (const quais of [[0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]]) await caso('T4 e T5 memória cheia em ' + quais.map(i => TX[i]).join(' e '), async () => {
