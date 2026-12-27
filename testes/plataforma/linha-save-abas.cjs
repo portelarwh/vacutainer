@@ -34,7 +34,7 @@ const M = {
         assert.ok(tem(base, 'B'), 'a gravação da aba B não está no arquivo');
         assert.ok(tem(base, 'A'), 'a gravação da aba A saiu do arquivo (B gravou por cima com a base que leu antes)');
         // a pergunta "Vincular e gravar?" aberta na aba A não segura a gravação da aba B (a trava vale só para ler-aplicar-gravar-conferir)
-        await A.f.evaluate(() => { window.confirm = () => { const t = performance.now() + 6000; while (performance.now() < t) { } return false; }; Store.queue.push({ k: '__sem_origem_teste', qid: 'q-abas-pergunta', id: 'q-abas-pergunta', _seq: 1, _pasta: '' }); Store._recusouVincular = null; setTimeout(() => Store.save(), 0); });
+        await A.f.evaluate(() => { window.confirm = () => { const t = performance.now() + 6000; while (performance.now() < t) { } return false; }; Store.queue.push({ k: '__sem_origem_teste', qid: 'q-abas-pergunta', id: 'q-abas-pergunta', _seq: 1, _pasta: '', _base: (Store._lida || {}).baseId || '' }); Store._recusouVincular = null; setTimeout(() => Store.save(), 0); });
         await A.p.waitForTimeout(300);
         const t0 = Date.now();
         await B.f.evaluate(`clearTimeout(Store.t);Store.commit((${m.op})('B2'));clearTimeout(Store.t);void Store.save()`);
@@ -50,7 +50,7 @@ const M = {
           navigator.locks.request = (n, ...r) => { const cb = r.pop(), nossa = /^vac-gravar\|/.test(n); return req(n, ...r, async l => { if (l && nossa) window.__held++; try { return await cb(l); } finally { if (l && nossa) window.__held--; } }); };
           window.confirm = () => { window.__perguntas.push(window.__held); return true; };
           const k = Store.writeJSON ? 'writeJSON' : 'escrever', o = Store[k], base = k === 'writeJSON' ? a => a[0] === PAGE.baseFile : a => !a[1] && !a[2];
-          Store[k] = async function (...a) { if (base(a)) { Store[k] = o; Store.queue.push(Object.assign((${m.op})('B3'), { qid: 'q-abas-meio', id: 'q-abas-meio', _seq: Date.now() * 1000, _pasta: '' })); } return o.apply(this, a); };
+          Store[k] = async function (...a) { if (base(a)) { Store[k] = o; Store.queue.push(Object.assign((${m.op})('B3'), { qid: 'q-abas-meio', id: 'q-abas-meio', _seq: Date.now() * 1000, _pasta: '', _base: (Store._lida || {}).baseId || '' })); } return o.apply(this, a); };
           clearTimeout(Store.t); Store.commit((${m.op})('B3a')); clearTimeout(Store.t); void Store.save(); })()`);
         await parado(B);
         const pq = await B.f.evaluate(() => window.__perguntas);
