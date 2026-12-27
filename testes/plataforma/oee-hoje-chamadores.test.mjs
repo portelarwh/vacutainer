@@ -9,13 +9,15 @@ const helpers = createRequire(import.meta.url)('../../scripts/html.cjs');
 const DECL = /^\s*(?:async\s+)?(?:(?:export\s+)?(?:async\s+)?function\*?\s+([\w$]+)|(?:const|let|var)\s+([\w$]+)\s*=|(App\.views\.[\w$]+|[\w$]+(?:\.[\w$]+)+)\s*=|([\w$]+)\s*(?:\([^)]*\)|\((?:[^()]|\([^()]*\))*\))\s*\{|([\w$]+)\s*:\s*(?:async\s*)?(?:function|\(|[\w$]+\s*=>|\{))/;
 const PALAVRAS = new Set(['if', 'for', 'while', 'switch', 'catch', 'with', 'return', 'else']);
 const nome = l => { const m = DECL.exec(l); const n = m && m.slice(1).find(Boolean); return n && !PALAVRAS.has(n) ? n : null; };
-export function chamadores(texto) {
+const RECORTE = a => /\binteiro\s*:\s*(?!true\b)[^,})]*(?:false|\b0\b|!1|null|undefined)/.test(a) ? 'inteiro:false' : /\binteiro\s*:\s*[a-z]\w*\./.test(a) ? 'repassa' : /\binteiro\b|\bINT\b/.test(a) ? 'inteiro' : 'cortado';
+export function chamadores(texto, funcao = 'computeDay(?:Raw)?') {
+  const CH = new RegExp('(?<!function )\\b' + funcao + '\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)', 'g');
   const L = texto.split('\n'), out = {};
   L.forEach((l, i) => {
-    const chamadas = [...l.matchAll(/(?<!function )\bcomputeDay(?:Raw)?\(((?:[^()]|\([^()]*\))*)\)/g)]; if (!chamadas.length || /^\s*(\/\*|\/\/)/.test(l)) return;
+    const chamadas = [...l.matchAll(CH)]; if (!chamadas.length || /^\s*(\/\*|\/\/)/.test(l)) return;
     const via = []; let rec = l.search(/\S/); const n0 = nome(l); if (n0 && !/^\s*(const|let|var)\s+(res|r|cur|f|sm|P)\b/.test(l)) via.unshift(n0);
     for (let k = i - 1; k >= 0 && rec > 0; k--) { const r = L[k].search(/\S/); if (r < 0 || r >= rec) continue; rec = r; const n = nome(L[k]); if (n) via.unshift(n); }
-    for (const c of chamadas) { const k = via.join('.') + ' · ' + (/\binteiro\b|\bINT\b/.test(c[1]) ? 'inteiro' : 'cortado'); out[k] = (out[k] || 0) + 1; }
+    for (const c of chamadas) { const k = via.join('.') + ' · ' + RECORTE(c[1]); out[k] = (out[k] || 0) + 1; }
   });
   return out;
 }
@@ -24,7 +26,8 @@ const CONHECIDOS = {
   'Engine.foraDoOee · cortado': 1,
   'Engine.recorteHoje.H · cortado': 1,
   'Engine.computeDay · inteiro': 1,
-  'Engine.computeDayRaw · inteiro': 2,
+  'Engine.computeDayRaw · inteiro': 1,
+  'Engine.computeDayRaw · repassa': 1,
   'Engine.aggregate · inteiro': 1,
   'Engine.eventsIn · cortado': 1,
   'Engine.monthPlanResult · cortado': 1,
@@ -97,3 +100,51 @@ const CONHECIDOS = {
   'EmailDia.dados · cortado': 1,
 };
 test('todo chamador de computeDay é conhecido e tem o recorte decidido', () => { assert.deepEqual(chamadores(helpers.load().text('motor/oee')), CONHECIDOS); });
+
+/* a função citada sem ser chamada (apelido, desestruturação, bind, Engine['computeDay']) escaparia da lista acima */
+export function apelidos(texto) { const out = {}; texto.split('\n').forEach(l => { if (/^\s*(\/\*|\/\/|do MES\. Os|Só a tela muda|Nenhum cálculo muda|r = resultado do mesmo|const aggF = |return \{ faltaProducao, intervalsFor)/.test(l)) return; /* comentários e a lista pública do Engine */ for (const m of l.replace(/\/\*.*?\*\//g, '').matchAll(/(?<!function )\b(computeDay(?:Raw)?|periodResult|aggF)\b(?!\s*\()/g)) { const k = m[1] + ' · ' + l.trim().slice(0, 40); out[k] = (out[k] || 0) + 1; } }); return out; }
+const PERIODO = {
+  'Exports.build.per · inteiro': 1,
+  'Exports.build · inteiro': 1,
+  'Exports.build · cortado': 1,
+  'aggF · repassa': 1,
+  'A.byShift · cortado': 1,
+  'A.byCatalog.out · cortado': 1,
+  'TV.semana.wk · cortado': 1,
+  'relForaDoFiltro.entra · cortado': 1,
+  'Panel.ctx.rows · cortado': 1,
+  'Panel.ctx.x · cortado': 2,
+  'Panel.groups · cortado': 1,
+  'pnKpi · cortado': 2,
+  'PN_B.oeeWeekday · cortado': 1,
+  'PN_B.oeeShift · cortado': 1,
+  'PN_B.oeeFamShift · cortado': 2,
+  'PN_B.trend12 · cortado': 1,
+  'PN_B.prodFam · cortado': 1,
+  'shiftsTable.sh · cortado': 1,
+  'SimPlano.eficiencia.L · cortado': 1,
+  'SimPlano.eficiencia · cortado': 1,
+  'SimPlano.perfFam · cortado': 1,
+  'RpTab.pr · cortado': 1,
+  'Sqdcp.dados · cortado': 1,
+};
+test('todo chamador de periodResult é conhecido e tem o recorte decidido', () => { assert.deepEqual(chamadores(helpers.load().text('motor/oee'), 'periodResult'), PERIODO); });
+const FILTRO = {
+  'A.byMonth · cortado': 1,
+  'A.byWeek · cortado': 1,
+  'A.dayRows · cortado': 1,
+  'App.views.history.render · cortado': 2,
+  'App.views.history.render.ko · cortado': 1,
+  'App.views.history.render.tot · cortado': 1,
+  'App.views.overview.render.pf · cortado': 1,
+  'App.views.overview.render.rows · cortado': 1,
+  'dados.rows · cortado': 2,
+  'periodSummary · cortado': 2,
+  'projection · cortado': 1,
+  'projection · inteiro': 1,
+};
+test('todo chamador de aggF (periodResult com o filtro da tela) é conhecido e tem o recorte decidido', () => { assert.deepEqual(chamadores(helpers.load().text('motor/oee'), 'aggF'), FILTRO); });
+test('computeDay, periodResult e aggF não têm apelido', () => { assert.deepEqual(apelidos(helpers.load().text('motor/oee')), {}); });
+test('a lista pega chamador novo, inteiro:false e apelido', () => {
+  const t = 'function nova() {\n  const r = Engine.periodResult(db(), days, { inteiro: false });\n  const q = Engine.computeDay(db(), d, { inteiro: true });\n  const cd = Engine.computeDay; const { periodResult: pr } = Engine; const z = Engine["computeDay"](db(), d);\n}';
+  assert.deepEqual(chamadores(t, 'periodResult'), { 'nova · inteiro:false': 1 }); assert.deepEqual(chamadores(t), { 'nova.q · inteiro': 1 }); assert.equal(Object.values(apelidos(t)).reduce((a, b) => a + b, 0), 3); });
