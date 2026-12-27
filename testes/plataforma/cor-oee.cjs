@@ -46,6 +46,31 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   prod.forEach((r, i) => { const esp = CASOS[i][4]; if (CASOS[i][2] == null) return; conf(r.nome + ' · Produção', COR[r.tela], esp); conf(r.nome + ' · resumo publicado (OEE do mês)', COR[r.ex.kpis[0][3]], esp); });
   conf('Produção diz a situação por escrito', [0, 1, 4].map(i => prod[i].texto), ['Atenção: perto da meta', 'Na meta', 'Abaixo da meta']);
 
+  /* cor pela faixa, frase pelo valor: 74% com meta 77,5% na faixa 95/85 é verde e está abaixo da meta */
+  conf('faixa 95/85, 74% · Produção: frase pelo valor', prod[11].texto, 'Abaixo da meta');
+  conf('faixa 95/85 · legenda e dica do gráfico, selo e e-mail', await f.evaluate(async () => {
+    const S = db().settings, s0 = S.semaphore; try { S.semaphore = { green: 0.95, yellow: 0.85 }; Engine.bumpConfig();
+      const e = document.createElement('div'); e.innerHTML = Charts.combo({ x: ['a', 'b'], xName: 'Dia', bars: [{ name: 'OEE', values: [0.74, 0.775], meta: [0.775, 0.775], color: 'red' }] }); const leg = e.querySelector('.legend').textContent;
+      const selo = document.createElement('div'); selo.innerHTML = semB('ok', null, 0.74 / 0.775) + semB('ok', null, 1) + semB('warn', null, 0.9) + semB('crit', null, 0.5) + semB('sem', null, null); return [/a partir de 95% da meta/.test(leg), /na meta ou acima/.test(leg), [...selo.children].map(x => x.title)]; } finally { S.semaphore = s0; Engine.bumpConfig(); }
+  }), [true, false, ['Abaixo', 'Na meta', 'Atenção', 'Abaixo', 'Sem dados']]);
+  /* PDF e e-mail da Produção, e meta de OEE vazia com PPH preenchido. No PDF: atenção em amarelo escuro, abaixo em vermelho, na meta sem cor */
+  const px = await f.evaluate(async ({ dia, L }) => {
+    const out = {}, t = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '', C0 = structuredClone(Store.S.cadDoc), J = await Libs.loadPDF();
+    for (const [nome, boas, meta, faixa] of L) {
+      const C = structuredClone(C0); Object.assign(C.parametros, { semaforoVerdePct: 100, semaforoAmareloPct: 90, semaforoAmarelo: true }, faixa); C.metasOee.forEach(m => m.vigencias.forEach(v => { v.pph = 1200; v.oeeMetaPct = meta; })); Store.S.cadDoc = C; Store.aplicarCadastro(C);
+      const D = db().productionDays.find(x => x.date === dia); let r = boas; D.shifts[0].intervals.forEach(i => { i.good = Math.min(r, (i.end - i.start) * 20); r -= i.good; }); D._rev++; Engine.bumpConfig();
+      App.rep = null; Object.assign(rpState(), { type: 'day', date: dia }); go('reports'); renderNow(); await new Promise(q => setTimeout(q, 300)); const dl = [], L0 = Libs.loadPDF;
+      Libs.loadPDF = async () => function (o) { const d = new J(o), st = d.setTextColor.bind(d), tx = d.text.bind(d); let c; d.setTextColor = (...x) => { c = x.join(','); return st(...x); }; d.text = (s, ...x) => { dl.push([String(s), c]); return tx(s, ...x); }; d.save = () => { }; return d; };
+      try { await rpPdf({ M: App.rep.model || rpModel(App.rep), sum: '', note: '', doc: document.querySelector('#rpDoc') || document.createElement('div') }); } finally { Libs.loadPDF = L0; }
+      const em = document.createElement('div'); em.innerHTML = await EmailDia.html({ note: '' }, false); go('overview'); renderNow(); await new Promise(q => setTimeout(q, 60)); const v = document.querySelector('#main .vgl-oee');
+      out[nome] = { pdf: dl[dl.findIndex(x => /^OEE/i.test(x[0])) + 1][1], email: (t(em).match(/OEE (na meta ou acima|perto da meta|abaixo da meta|sem meta)/) || [''])[0], tela: t(v.querySelector('.vgl-st')), cor: v.querySelector('.vgl-st').className.replace('vgl-st', '').trim(), meta: [...v.querySelectorAll('.mt b')].map(t) };
+    }
+    Store.S.cadDoc = C0; Store.aplicarCadastro(C0); Engine.bumpConfig(); return out;
+  }, { dia: ONTEM, L: [['atenção', 14400, 77.5, {}], ['abaixo', 12600, 77.5, {}], ['na meta', 16000, 77.5, {}], ['95/85', 14800, 77.5, { semaforoVerdePct: 95, semaforoAmareloPct: 85 }], ['meta vazia', 14400, null, {}]] });
+  for (const [n, esp] of [['atenção', ['143,90,0', 'OEE perto da meta', 'Atenção: perto da meta', AM]], ['abaixo', ['194,42,42', 'OEE abaixo da meta', 'Abaixo da meta', VM]], ['na meta', ['21,34,47', 'OEE na meta ou acima', 'Na meta', VD]], ['95/85', ['21,34,47', 'OEE abaixo da meta', 'Abaixo da meta', VD]], ['meta vazia', ['21,34,47', 'OEE sem meta', 'Sem meta vigente', SEM]]])
+    conf('Produção, ' + n + ' · PDF, e-mail, frase e cor da tela', [px[n].pdf, px[n].email, px[n].tela, COR[px[n].cor]], esp);
+  conf('Produção, meta vazia · meta e desvio como ausência', px['meta vazia'].meta, ['—', '—']);
+
   /* ---------- 2 · Administração: Situação, relatório, TV, Reunião, newsletter, PDF, Outlook e ficha do dia ---------- */
   await p.evaluate(() => { location.hash = '#/portal'; });
   const a = await quadro(p, 'Módulo Administração'); await a.waitForFunction(() => window.vacPagina?.pronto() && typeof kpisPer === 'function' && Cad.D, null, { timeout: 60000 }); await a.evaluate(CONTRASTE);
@@ -111,15 +136,33 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
     const o0 = GelProd.oee, og = GelProd.orig, k0 = localStorage.getItem('vac.cadastros'), pl = S.prodlog; try {
       localStorage.setItem('vac.cadastros', JSON.stringify({ ...JSON.parse(k0 || '{}'), parametros: params })); GelProd.oee = { d: ex, geradoEm: ex.geradoEm }; S.prodlog = {}; GelProd.orig = {}; GelProd.aplicar(); memoClear(); const r = {}, C = {};
       const k = (cls, l, v, s) => { if (/^OEE/.test(l)) C[l] = [cls, v, s]; return ''; }; tabKpis('prod', k); tabKpis('painel', k); r.semana = (C['OEE · semana'] || ['?'])[0].replace('k-', ''); r.hoje = (C['OEE · hoje'] || ['?'])[0].replace('k-', ''); r.subs = [C['OEE · semana'][2], C['OEE · hoje'][2]];
-      r.relatorio = oeeColor(oeeProd([dia]), [dia]).replace(/var\(--(\w+)\)/, '$1').replace('inherit', ''); const v = oeeProd([dia]), op = oeeChartOpts([{ s: { oee: v } }], [], 'col'); r.grafico = v == null ? '' : op.bars[0].cols[0].replace(/var\(--(\w+)\)/, '$1').replace('accent', ''); r.legenda = op.legBars.map(x => x[0]);
+      r.relatorio = oeeColor(oeeProd([dia]), [dia]).replace(/var\(--(\w+)\)/, '$1').replace('inherit', ''); const v = oeeProd([dia]), op = oeeChartOpts([{ days: [{ k: dia }], s: { oee: v } }], [], 'col'); r.grafico = v == null ? '' : op.bars[0].cols[0].replace(/var\(--(\w+)\)/, '$1').replace('accent', ''); r.legenda = op.legBars.map(x => x[0]);
       const e = document.createElement('div'); e.innerHTML = '<div class="kpi k-warn"><span class="v">72%</span></div>'; document.querySelector('#kpis').appendChild(e); r.ctr = {}; const st = document.createElement('style'); st.textContent = '*{transition:none!important}'; document.head.appendChild(st); for (const t of ['light', 'dark']) { document.documentElement.setAttribute('data-vac-host-theme', t); r.ctr[t] = contraste(e.querySelector('.v')); } document.documentElement.setAttribute('data-vac-host-theme', 'light'); e.remove(); st.remove(); return r;
     } finally { GelProd.oee = o0; GelProd.orig = og; S.prodlog = pl; if (k0 == null) localStorage.removeItem('vac.cadastros'); else localStorage.setItem('vac.cadastros', k0); memoClear(); }
   }, { ex, params, dia: ONTEM, hoje: HOJE });
   for (let i = 0; i < prod.length; i++) { const r = await lerGel(prod[i].ex, prod[i].params), esp = CASOS[i][4], nome = CASOS[i][0];
     for (const onde of ['semana', 'hoje', 'relatorio', 'grafico']) conf(nome + ' · Gel, ' + onde, COR[r[onde]] ?? r[onde], esp);
     if (CASOS[i][1] != null && CASOS[i][2] != null) { conf(nome + ' · Gel mostra a meta nos dois cartões', r.subs.map(s => /meta (77,50?|80,00?)%/.test(s)), [true, true]);
-      const semAm = prod[i].params.semaforoAmarelo === false; conf(nome + ' · legenda do gráfico', r.legenda.slice(0, -1), semAm ? ['Na meta', 'Abaixo da meta'] : ['Na meta', 'Na faixa de atenção', 'Abaixo da meta']); }
+      const semAm = prod[i].params.semaforoAmarelo === false; conf(nome + ' · legenda do gráfico', r.legenda.slice(0, -1), [+prod[i].params.semaforoVerdePct === 95 ? 'A partir de 95% da meta' : 'Na meta', ...(semAm ? [] : ['Na faixa de atenção']), 'Abaixo da meta']); }
     if (!i) conf('Gel · os dois temas foram medidos', r.ctr.light !== r.ctr.dark, true); if (!i) conf('Gel · contraste da atenção nos dois temas (' + JSON.stringify(r.ctr) + ')', r.ctr.light >= 4.4 && r.ctr.dark >= 4.4, true); }
+  /* meta que mudou hoje (70% hoje, 80% nos 13 dias antes), OEE 72%: hoje é verde, os outros dias amarelo. A cor e a meta escrita saem da meta do período mostrado, não da média de 30 dias (79,29%) */
+  conf('Gel · meta nova no meio dos 30 dias', await g.evaluate(({ ex, H }) => {
+    const o0 = GelProd.oee, og = GelProd.orig, pl = S.prodlog, li = GelProd.lidoEm, d0 = ui.rgDraft, r = {}, cor = x => (/(ok|warn|crit)/.exec(x || '') || ['nenhuma'])[0], cx = document.createElement('div');
+    try {
+      const t0 = ex.porDiaTurno.find(x => x.dia === H), tn = shiftAtRaw(H).turns[0].n, L = []; for (let i = 0; i < 14; i++) L.push({ ...t0, turno: tn, dia: addDays(H, -i), oeeMeta: i ? 0.8 : 0.7, oee: 0.72, boa: 14400, cap: 20000 });
+      GelProd.oee = { d: { ...ex, porDiaTurno: L }, geradoEm: ex.geradoEm }; GelProd.lidoEm = Date.now(); S.prodlog = {}; GelProd.orig = {}; GelProd.aplicar(); memoClear(); document.body.appendChild(cx);
+      const st = (h, l) => { cx.innerHTML = h; const e = [...cx.querySelectorAll('.stat')].find(x => x.textContent.trim().startsWith(l)); return [cor(e.querySelector('.v').getAttribute('style')), (/meta ([\d,]+%)/.exec(e.textContent) || [])[1]]; };
+      r.media = pct(oeeMeta()); r.diaRegistro = st(rgResultHtml(prodCalc(H, S.prodlog[H] || { turns: {} })), 'OEE do dia')[0];
+      r.relatorio = st(gelReportHtml(gelReport({ pre: 'custom', from: H, to: H })), 'OEE'); r.relatorioAntes = st(gelReportHtml(gelReport({ pre: 'custom', from: addDays(H, -3), to: addDays(H, -1) })), 'OEE');
+      const C = {}, k = (c, l, v, s) => { if (/^OEE/.test(l)) C[l] = [cor(c), (/meta ([\d,]+%)/.exec(s) || [])[1]]; return ''; }; tabKpis('painel', k); tabKpis('prod', k); r.hoje = C['OEE · hoje']; const [a, b] = dbOpenWeek(), ks = []; for (let q = a; q <= b; q = addDays(q, 1)) ks.push(q); r.semanaMesmaMeta = C['OEE · semana'][1] === pct(oeeMeta(ks));
+      cx.innerHTML = '<span data-rglive="' + tn + '|o"></span>'; ui.rgDraft = { date: H, turns: { [tn]: { t: 14400 } } }; rgTurnLive(); r.turno = cor(cx.firstChild.style.color); ui.rgDraft = d0;
+      const G = dbData(addDays(H, -2), H, {}, 'dia', 'gel'), x = { G, T: G.T, o: { grp: 'dia', meas: 'gel' }, f: {}, csv: {}, a: addDays(H, -2), b: H }, op = oeeChartOpts(G.B, [], 'col'); r.colunas = op.bars[0].cols.map(cor); r.linhaMeta = [op.refs.length, (op.lines || []).map(l => [l.name, l.vals.map(v => Math.round(v))])];
+      const um = oeeChartOpts(G.B.slice(0, 2), [], 'col'); r.metaUnica = [um.refs.map(q => Math.round(q.v)), (um.lines || []).length, um.legBars[um.legBars.length - 1][0]];
+      const Gh = dbData(H, H, {}, 'dia', 'gel'), v = DBK.oee.c({ ...x, G: Gh, T: Gh.T }); r.painel = [cor(v.col), (/meta ([\d,]+%)/.exec(v.s) || [])[1]];
+      cx.innerHTML = Object.values(DBB).find(b => b.l === 'Detalhe por período').r(x).h; r.detalhe = [...cx.querySelectorAll('tbody tr')].map(e => cor(e.children[5].getAttribute('style')));
+      return r;
+    } finally { cx.remove(); ui.rgDraft = d0; GelProd.oee = o0; GelProd.orig = og; S.prodlog = pl; GelProd.lidoEm = li; memoClear(); }
+  }, { ex: prod[0].ex, H: HOJE }), { media: '79,29%', diaRegistro: 'ok', relatorio: ['ok', '70,00%'], relatorioAntes: ['warn', '80,00%'], hoje: ['ok', '70,00%'], semanaMesmaMeta: true, turno: 'ok', colunas: ['warn', 'warn', 'ok'], linhaMeta: [0, [['Meta do período', [80, 80, 70]]]], metaUnica: [[80], 0, 'Meta 80,00%'], painel: ['ok', '70,00%'], detalhe: ['warn', 'warn', 'ok'] });
   conf('sem erro de JavaScript', erros, []);
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exitCode = 1; } else console.log('ok cor-oee');
 }).catch(e => { console.error(e); process.exit(1); });
