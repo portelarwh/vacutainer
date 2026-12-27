@@ -23095,7 +23095,7 @@ App.views.pend = {
     const HF = db().productionDays.filter(x => !x.deleted &amp;&amp; !x.demo &amp;&amp; x.status === 'fechado' &amp;&amp; x.date >= U.addDays(U.today(), -120)).map(day => ({ day, dif: Actions.shiftScheduleDiff(db(), day, true) })).filter(x => x.dif.length).sort((a, b) => a.day.date.localeCompare(b.day.date));
     if (!P.count &amp;&amp; !P.coverage.length &amp;&amp; !SrvDiv.list().length &amp;&amp; !HF.length) return `<div class="empty" style="padding:48px 20px"><div class="pend-ok" aria-hidden="true">${typeof vacIcone === 'function' ? vacIcone('check') : ''}</div><h2 style="margin:6px 0">Nada pendente</h2><p class="muted">Turnos conferidos, dias lançados, scrap informado e metas vigentes.</p></div>`;
     let h = `<div class="row" style="margin-bottom:6px" id="pend-top"><h2 style="margin-right:auto">Pendências</h2><span class="small muted">Só aparece o que precisa de ação. Dias sem lançamento: últimos ${st.pendDaysBack} dias · aberto há mais de ${st.openHoursAlert} h após o último turno.</span></div>`;
-    h += sec('Turnos para conferir', 'Enviados pelo operador. Confira e feche, ou devolva com o que precisa ser corrigido.', P.review.length, `<div class="tw"><table data-nosort="1"><thead><tr><th>Dia</th><th>Turno</th><th>Enviado por</th><th class="n">Produção</th><th class="n">Meta</th><th class="n">OEE</th><th>Alertas</th><th></th></tr></thead><tbody>${P.review.map(({ day, ps }) => { const sr = Engine.computeDay(db(), day).shifts.find(s => s.ps === ps); const r = sr.r; return `<tr><td>${U.brDate(day.date)} <span class="muted small">${U.WD[U.weekday(day.date)]}</span></td><td>${esc(ps.snap.name)}</td><td>${ps.submitted ? esc(ps.submitted.by) + ' · ' + U.brDT(ps.submitted.at) : '—'}</td><td class="n">${fq(r.good)}</td><td class="n">${fq(r.metaOp)}</td><td class="n">${semB(r.semOee, U.pct(r.oee), r.oeeRatio)}</td><td>${ps.submitted &amp;&amp; ps.submitted.alerts.length ? semB('warn', ps.submitted.alerts.length + ' alerta(s)') : semB('ok', 'nenhum')}</td><td><button class="btn sm primary" data-review="${day.id}|${ps.id}">Conferir e fechar</button></td></tr>`; }).join('')}</tbody></table></div>`, 'urgent');
+    h += sec('Turnos para conferir', 'Enviados pelo operador. Confira e feche, ou devolva com o que precisa ser corrigido. Números do turno inteiro, como será fechado.', P.review.length, `<div class="tw"><table data-nosort="1"><thead><tr><th>Dia</th><th>Turno</th><th>Enviado por</th><th class="n">Produção</th><th class="n">Meta</th><th class="n">OEE</th><th>Alertas</th><th></th></tr></thead><tbody>${P.review.map(({ day, ps }) => { const sr = Engine.computeDay(db(), day, { inteiro: true }).shifts.find(s => s.ps === ps); const r = sr.r; return `<tr><td>${U.brDate(day.date)} <span class="muted small">${U.WD[U.weekday(day.date)]}</span></td><td>${esc(ps.snap.name)}</td><td>${ps.submitted ? esc(ps.submitted.by) + ' · ' + U.brDT(ps.submitted.at) : '—'}</td><td class="n">${fq(r.good)}</td><td class="n">${fq(r.metaOp)}</td><td class="n">${semB(r.semOee, U.pct(r.oee), r.oeeRatio)}</td><td>${ps.submitted &amp;&amp; ps.submitted.alerts.length ? semB('warn', ps.submitted.alerts.length + ' alerta(s)') : semB('ok', 'nenhum')}</td><td><button class="btn sm primary" data-review="${day.id}|${ps.id}">Conferir e fechar</button></td></tr>`; }).join('')}</tbody></table></div>`, 'urgent');
     h += SrvDiv.section();
     h += sec('Dias fechados com o horário antigo do turno', 'O horário do turno foi corrigido no cadastro depois do fechamento. Abra o dia e use "Recalcular com o horário corrigido": ele reabre com o motivo registrado, aplica o horário e fecha de novo.', HF.length, `<div class="tw"><table data-nosort="1"><thead><tr><th>Dia</th><th>Turno: horário do dia → corrigido</th><th></th></tr></thead><tbody>${HF.map(x => `<tr><td>${U.brDate(x.day.date)} ${U.WD[U.weekday(x.day.date)]}</td><td>${x.dif.map(z => esc(z.ps.snap.name) + ' ' + esc(z.de) + ' → ' + esc(z.para)).join(' · ')}</td><td><button class="btn sm" data-openday="${x.day.date}">Abrir o dia</button></td></tr>`).join('')}</tbody></table></div>`);   /* 2.6.32 · TUR-05 */
     h += sec('Dias sem lançamento', 'Dias com turno previsto e nenhum lançamento.', P.missing.length, `<div class="row">${P.missing.map(m => `<span class="pill none">${U.brDate(m.date)} ${U.WD[U.weekday(m.date)]} <button class="btn xs" data-mkday="${m.date}">Lançar</button><button class="btn xs" data-offday="${m.date}">Sem produção</button></span>`).join('')}</div><p class="small muted" style="margin-top:6px">Se o dia não tinha plano (sem demanda, feriado, parada programada), use <b>Sem produção</b>: ele sai do plano e do OEE. Se a linha deveria ter rodado e não rodou (falta de material, quebra), lance o dia e marque os turnos como <b>não programados</b>.</p>`);
@@ -23123,7 +23123,7 @@ App.views.pend = {
 /* conferência: o turno do operador lado a lado com as validações */
 function reviewModal(dayId, psId) {
   const d = db(), day = d.productionDays.find(x => x.id === dayId), ps = day.shifts.find(s => s.id === psId);
-  const res = Engine.computeDay(d, day), sr = res.shifts.find(s => s.ps === ps), r = sr.r;
+  const res = Engine.computeDay(d, day, { inteiro: true }), sr = res.shifts.find(s => s.ps === ps), r = sr.r;   /* N-HOJE: o turno inteiro, que é o que o fechamento grava */
   const chk = Actions.closingCheck(d, day, psId);
   const fs = res.flat.filter(f => f.ps === ps);
   let cg = 0, cm = 0;
@@ -23141,7 +23141,7 @@ function reviewModal(dayId, psId) {
         </div>
       </div>
       <div>
-        <div class="kpis k3">${kpi('Produção boa', fq(r.good), unitLbl(), 'meta ' + fq(r.metaOp) + ' ' + semB(r.semAttain, '', r.attain))}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget), r.oeeRatio) + seloHoje(r))}${kpi('Cobertura', U.pct(r.coverage, 0), '', semB(r.coverage == null ? 'sem' : r.coverage >= d.settings.coverageMin ? 'ok' : 'warn', r.coverage == null ? 'sem perda' : r.coverage >= d.settings.coverageMin ? 'suficiente' : 'baixa'))}${kpi('Disponibilidade', U.pct(r.D, 1), '', '')}${kpi('Performance', U.pct(r.P, 1), '', '')}${kpi('Qualidade', U.pct(r.Q, 1), '', '')}</div>
+        <div class="kpis k3">${kpi('Produção boa', fq(r.good), unitLbl(), 'meta ' + fq(r.metaOp) + ' ' + semB(r.semAttain, '', r.attain))}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget), r.oeeRatio) + ' <span class="small">turno inteiro, como será fechado</span>')}${kpi('Cobertura', U.pct(r.coverage, 0), '', semB(r.coverage == null ? 'sem' : r.coverage >= d.settings.coverageMin ? 'ok' : 'warn', r.coverage == null ? 'sem perda' : r.coverage >= d.settings.coverageMin ? 'suficiente' : 'baixa'))}${kpi('Disponibilidade', U.pct(r.D, 1), '', '')}${kpi('Performance', U.pct(r.P, 1), '', '')}${kpi('Qualidade', U.pct(r.Q, 1), '', '')}</div>
         <h4 class="section">Validações</h4>${msgList(chk.msgs.filter(m => m.level !== 'info'), 30) || '<p class="small muted">Nenhum alerta.</p>'}
         <label class="f section" style="display:flex;flex-direction:column;gap:4px"><span class="small muted">Se for devolver: o que precisa ser corrigido</span><textarea id="rvMsg" maxlength="500" placeholder="ex.: faltou a parada das 08:30; scrap do turno">&lt;/textarea></label>
       </div></div>`,
@@ -78507,8 +78507,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.11",
-      "sha256": "18af0b59c70dc289a213dbe32e5ab61b431ca0835b0cfa9432ebd7dae3ee96ff",
-      "bytes": 3144042
+      "sha256": "55751fb17595218070515377fc3278e4e509cf44144422a0cc771478cc9dfe4c",
+      "bytes": 3144244
     },
     {
       "id": "perdas",
@@ -78570,7 +78570,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6fee65065b19701c3ef464efb5975c7ee61432ba95fc54ddedc80eaa55436b0f",
+  "enginesSha256": "70b103a0c86bf82a92a9f8cdb6c9c284b2fe925d384cb5900c4a328ccb2462b3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
