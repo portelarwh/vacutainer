@@ -13785,8 +13785,12 @@ const Engine = (() => {
       if (!f.shiftId) { if (res.hoje) H.push(...res.hoje.partes); } else for (const sr of res.shifts) if (sr.ps.shiftId === f.shiftId &amp;&amp; sr.agg.hoje &amp;&amp; !turnoSemLancamento(res, sr)) H.push(...sr.agg.hoje.partes); }
     return vacHojeJunta(H, agoraTxt);
   }
+  /* o selo conta HORAS, não intervalos: soma os minutos dos intervalos que faltam, na ordem, e marca o fim de cada 60 min (a hora dividida conta uma vez; o turno pelo total conta
+     as horas dele). O que sobra de fração vale 1 hora: 6,5 h que faltam aparecem como 7. */
+  const horasQueFaltam = L => { const fins = []; let ac = 0; for (const f of L.slice().sort((a, b) => a.iv.start - b.iv.start)) { let ini = f.iv.start; while (f.iv.end - ini >= 60 - ac - 1e-9) { ini += 60 - ac; ac = 0; fins.push(ini); } ac += f.iv.end - ini; }
+    if (ac > 1e-9) fins.push(Math.max(...L.map(f => f.iv.end))); return fins; };
   const parteHoje = (day, corte, fs, aparte) => { const A = fs.filter(f => f.adiante), C = fs.filter(f => !f.adiante &amp;&amp; !f.ps.off);
-    return { dia: day.date, ateMin: corte.ate == null || !C.length ? null : Math.min(corte.ate, Math.max(...C.map(f => f.iv.end))), fins: A.filter(f => f.net > 0 &amp;&amp; faltaProducao(f)).map(f => f.iv.end), inis: C.filter(f => f.iv.good != null &amp;&amp; f.iv.kind !== 'total').map(f => f.iv.start), paradaMin: sum(A, f => f.a + f.p), aparte: aparte || 0, valeMin: corte.valeMin }; };
+    return { dia: day.date, ateMin: corte.ate == null || !C.length ? null : Math.min(corte.ate, Math.max(...C.map(f => f.iv.end))), fins: horasQueFaltam(A.filter(f => f.net > 0 &amp;&amp; faltaProducao(f))), inis: C.filter(f => f.iv.good != null &amp;&amp; f.iv.kind !== 'total').map(f => f.iv.start), paradaMin: sum(A, f => f.a + f.p), aparte: aparte || 0, valeMin: corte.valeMin }; };
   /* turno que ainda não começou a ser lançado: sem resultado ("—"), com a meta, a capacidade e o tempo do turno inteiro, como antes */
   function tempoInteiro(a, fs) { const w = { ...a, grossMin: 0, deductMin: 0, netMin: 0, aMin: 0, pMin: 0, infoMin: 0, cap: 0, metaDec: 0, metaOrigDec: 0, metaOp: 0, intervals: 0, extraMin: 0 };
     for (const f of fs) { w.grossMin += f.min; w.deductMin += f.deduct; w.netMin += f.net; w.aMin += f.a; w.pMin += f.p; w.infoMin += f.info; w.cap += f.capDec; w.metaDec += f.metaAdjDec; w.metaOrigDec += f.metaOrigDec; w.metaOp += f.metaOp; w.intervals++; if (f.iv.kind === 'extra') w.extraMin += f.min; }
@@ -78507,8 +78511,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.11",
-      "sha256": "55751fb17595218070515377fc3278e4e509cf44144422a0cc771478cc9dfe4c",
-      "bytes": 3144244
+      "sha256": "2fdc0caf1c3b835db86e371c3f7fdac3e1a83f389fb26750ff4ab9b81a32ca85",
+      "bytes": 3144859
     },
     {
       "id": "perdas",
@@ -78570,7 +78574,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "70b103a0c86bf82a92a9f8cdb6c9c284b2fe925d384cb5900c4a328ccb2462b3",
+  "enginesSha256": "abf6089697e0e26bb2989cbc633fd23f2473e0dc315e9c56356d3821ebb74175",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
