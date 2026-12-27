@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela (26/12/2026; em revisão)
+## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela · plataforma 4.0.5, Produção 3.2.6, Administração 3.1.10 (27/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.
 
