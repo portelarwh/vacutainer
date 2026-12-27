@@ -3,6 +3,7 @@
 // nada é gravado antes de salvar e os casos em que o botão não aparece. Valores esperados escritos à mão. Dados fictícios.
 const assert = require('assert/strict'), duas = require('./prod-estacoes.cjs');
 duas(async ({ A, B, erros, arquivo }) => {
+  if (process.env.CPU_LENTA) for (const p of [A, B]) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_LENTA });   /* repetição local com a máquina lenta */
   const f = A.f, BT = '[data-ajuste="encerrada"]';
   const grava = async () => { await f.evaluate(() => Store.flush().catch(() => { })); await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); };
   /* 2º Turno 14:30–23:00; o plano (ORD-DEMO) passa a terminar às 21:00; as duas últimas horas ficam em branco; sem caixas do servidor */
@@ -26,6 +27,8 @@ duas(async ({ A, B, erros, arquivo }) => {
     }); Engine.bumpConfig(); App.sel.date = '2026-11-15'; renderNow();
   }, o);
   const quantos = () => f.locator(BT).count();
+  /* a tela se refaz no quadro seguinte ao da gravação */
+  const saiu = async nome => { await f.waitForFunction(s => !document.querySelector(s), BT, { timeout: 5000 }).catch(() => { throw new Error(nome + ': o botão continua na tela'); }); };
   const abonos = d => d.productionDays.find(x => x.date === '2026-11-15').events.filter(e => e.abono);
   const limpo = e => { const { id, createdAt, updatedAt, revision, deleted, _rev, ...r } = e; return r; };
   const resultado = () => f.evaluate(() => { const r = Engine.computeDay(db(), curDay()).r; return JSON.stringify([r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r.cap, r.metaOp, r.good, r.oee, r.D, r.P, r.coverage]); });
@@ -49,7 +52,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const d1 = await arquivo('oee-vacutainer-base.json'), e1 = limpo(abonos(d1)[0]), a1 = auditoria(d1), r1 = await resultado();
   assert.deepEqual([e1.start, e1.end, e1.note, e1.abono], [1260, 1380, 'Produção encerrada antes', true]);
   assert.equal(await f.evaluate(() => Engine.computeDay(db(), curDay()).r.netMin), net0 - 120, 'saem 120 min do tempo planejado');
-  assert.equal(await quantos(), 0, 'com o abono lançado, o botão sai');
+  await saiu('com o abono lançado');
   console.log('ok pelo alerta: 21:00–23:00, 120 min, só depois de salvar');
 
   // 2. pelo botão do Abono, no mesmo dia: o gravado é igual
@@ -136,11 +139,15 @@ duas(async ({ A, B, erros, arquivo }) => {
   }
   // a outra estação grava entre a conferência e a escrita: a reaplicação confere de novo
   await montar(); await grava(); await f.click(BT); await f.waitForSelector('#abOk'); await semToast();
-  await f.evaluate(() => { const o = Actions.saveAbono; window.__sa = o; window.__pausa = new Promise(r => { window.__solta = r; }); const fl = Store.flush; window.__fl = fl; Actions.saveAbono = (...a) => { const r = o(...a); window.__gravou = true; Store.flush = async () => { await window.__pausa; Store.flush = fl; return fl(); }; return r; }; });
-  await outra(mudancas.produção[1]);   /* a escrita de A relê a base de B */
-  await f.evaluate(() => { const c = Store.checkExternal; Store.checkExternal = async () => { Store.checkExternal = c; return null; }; });   /* A não viu a mudança na releitura */
-  await f.click('#abOk'); await f.waitForFunction(() => window.__gravou); await f.evaluate(() => { window.__solta(); Actions.saveAbono = window.__sa; }); await f.waitForFunction(() => !document.querySelector('#abOk'), null, { timeout: 30000 });
-  assert.doesNotMatch(await toasts(), /Abono salvo/, 'corrida: não diz que salvou'); assert.equal((await noArq()).events.filter(e => e.abono && !e.deleted).length, 0, 'corrida: nada gravado');
+  /* A confere sem mudança; logo depois de lançar o abono na memória, a leitura da base em A espera B gravar. Vale para qualquer leitura (clique,
+     foco, intervalo, conferência de 2,5 s): nenhuma delas adianta ou gasta a espera */
+  await f.evaluate(() => { const P = FileSystemFileHandle.prototype, gf = P.getFile, o = Actions.saveAbono, solta = new Promise(r => { window.__solta = r; }); window.__volta = () => { P.getFile = gf; Actions.saveAbono = o; window.__solta(); };
+    Actions.saveAbono = (...a) => { const r = o(...a); P.getFile = async function () { if (this.name === 'oee-vacutainer-base.json') await solta; return gf.call(this); }; window.__gravou = true; return r; }; });
+  if (process.env.LEITURA) await f.evaluate(() => { Store.checkExternal(); window.dispatchEvent(new Event('focus')); });   /* força a leitura automática antes do clique */
+  await f.click('#abOk'); await f.waitForFunction(() => window.__gravou, null, { timeout: 30000 }); await outra(mudancas.produção[1]); await f.evaluate(() => window.__volta());
+  await f.waitForFunction(() => document.querySelector('#rcOk') && !document.querySelector('#abOk'), null, { timeout: 30000 }); await grava();
+  assert.match(await f.locator('.overlay', { has: f.locator('#rcOk') }).innerText(), /O abono não entrou na base: há produção lançada em 22:00.23:00/, 'corrida: o aviso diz o motivo');
+  assert.doesNotMatch(await toasts(), /Abono salvo/, 'corrida: não diz que salvou'); { const d = await noArq(); assert.equal(d.events.filter(e => e.abono && !e.deleted).length, 0, 'corrida: nada gravado'); assert.equal(d.shifts[1].intervals.find(i => i.start === 1320).good, 50000, 'corrida: a produção da outra estação fica'); }
   await f.click('#rcOk'); await f.waitForFunction(() => !document.querySelector('#rcOk'));   /* o aviso da recusa, conferido */
   console.log('ok outra estação: produção, plano, turno fechado e corrida na gravação');
 
@@ -167,6 +174,12 @@ duas(async ({ A, B, erros, arquivo }) => {
   const rec = f.locator('.overlay', { hasText: 'Alterações suas que a base não aceitou' }); await rec.waitFor({ timeout: 10000 });
   assert.match(await rec.innerText(), /Abono 21:00.23:00 de 15\/11\/2026[\s\S]*O abono não entrou na base: há produção lançada em 22:00.23:00/); assert.doesNotMatch(await toasts(), /Abono salvo/); assert.equal(await nArq(), 0); if (process.env.PRINT) await A.screenshot({ path: process.env.PRINT + '/recusa.png' }); await f.click('#rcOk'); await rec.waitFor({ state: 'detached' });
   console.log('ok recusa na volta da pasta: diz que o abono não entrou e o motivo');
+
+  // o botão ainda na tela (antes do redesenho) não abre a janela de novo nem grava o segundo abono
+  await montar(); await grava(); await f.click(BT); await semToast(); await f.evaluate(() => { const o = window.requestAnimationFrame, L = []; window.requestAnimationFrame = fn => { L.push(fn); return 0; }; window.__quadro = () => { window.requestAnimationFrame = o; L.forEach(fn => o(fn)); }; });
+  await f.click('#abOk'); assert.match(await avisou('segundo clique'), /Abono salvo\./); assert.equal(await quantos(), 1, 'a tela ainda não se refez'); await semToast(); await f.evaluate(s => document.querySelector(s).click(), BT);
+  assert.equal(await f.locator('#abOk').count(), 0, 'segundo clique não abre'); assert.match(await toasts(), /O plano ou o lançamento deste turno mudou/); await f.evaluate(() => { Store.checkExternal(); window.__quadro(); }); await saiu('depois do redesenho'); await grava(); assert.equal(await nArq(), 1, 'um abono só');
+  console.log('ok segundo clique antes do redesenho: um abono só');
 
   // 9. leitura lenta: durante a espera nada fecha a janela
   await montar(); await grava(); await f.click(BT); await semToast(); await falha('lento'); await f.click('#abOk');
