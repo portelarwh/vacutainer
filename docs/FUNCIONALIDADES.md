@@ -79,10 +79,11 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 
 ## GEL-SEM-PESO · Sem pesagem do scrap, o Gel não diz "100, na meta" · plataforma 4.0.16 (27/12/2026; em revisão)
 
-Critério aprovado pelo responsável em 26/12/2026. Teste: `gel-sem-peso`.
+Critério aprovado pelo responsável em 26/12/2026. Testes: `gel-sem-peso` e `gel-sem-scrap-dia`.
 
 - **Resposta do turno:** pesagem completa ou "Sem scrap neste turno". Índice de uso, ganho sobre a BOM e "contra a meta" somam gel, meta, BOM e scrap só dos turnos com resposta, com o aviso "X de Y turnos sem pesagem" (Y = turnos com tubos bons). Sem nenhuma resposta: "—, falta pesar". Onde todos responderam, o número é o de sempre.
 - **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice (como no quadro do dia da Produção); scrap informado para o dia, sem turno, responde pelo dia inteiro.
+- **Dia só pelo total, sem turnos (registro do Gel):** o bloco do dia tem "Sem scrap neste dia", com o mesmo campo `none` do turno, em `turns._dia`. Peso digitado depois desmarca. Se o dia passar a ter turnos com tubos, digitados ou da Produção, a resposta do dia deixa de valer, a tela avisa e cada turno responde por si.
 - **Dia com dois catálogos e parte dos turnos pesada:** o catálogo de cada turno vem da Produção (`porDiaCatalogo`); sem ele, a divisão é proporcional aos tubos.
 - **Não mudam:** consumo, teórico, gel real usado, custo, scrap relativo, estoque, FIFO e formato da base.
 - **Export (`porDiaGel`):** `indice` e `savingKg` são `null` sem resposta; `turnos` e `turnosSemPesagem` são campos novos e opcionais. O `schemaVersion` não muda.
