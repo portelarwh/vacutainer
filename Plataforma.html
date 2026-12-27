@@ -36003,7 +36003,7 @@ function parseNum(v){
    as importações do SAP já tratam o formato brasileiro antes (num, abaixo). Regra do ponto sozinho = decimal (1.234 = 1,234), como sempre foi aqui. */
 const NUM_IDS=new Set(['pcUsd','pcFx','hmCm','ctTol','ctG','ctBomKg','cStaleH','cRemTol','cKcm','cDrumH','bRem','bHi','bHf','mkKg','lhHi','fmTara','eqTara','ebKg','cRem','shOee']);
 const ehNumCampo=el=>!!el&amp;&amp;el.tagName==='INPUT'&amp;&amp;!/^(checkbox|radio|date|time|month|file|button|submit)$/.test(el.type)&amp;&amp;(NUM_IDS.has(el.id)||/^(decimal|numeric)$/.test(el.getAttribute('inputmode')||'')||el.dataset.sup!=null||el.dataset.num!=null);
-const numInvalido=el=>{const t=String(el.value||'').trim();if(!t||el.type==='number')return false;return Number.isNaN(typeof vacNumero==='function'?vacNumero(t,{ponto:'decimal'}):NaN)};
+const numInvalido=el=>{const t=String(el.value||'').trim();if(!t||el.type==='number')return false;if(el.dataset.rgeq&amp;&amp;!rgVale(t))return true;return Number.isNaN(typeof vacNumero==='function'?vacNumero(t,{ponto:'decimal'}):NaN)};
 function numMarca(el){const bad=numInvalido(el);el.classList.toggle('num-inval',bad);if(bad){el.setAttribute('aria-invalid','true');el.title='Valor inválido: use só números (ex.: 12,5 ou 1.234,5).'}else if(el.getAttribute('aria-invalid')){el.removeAttribute('aria-invalid');el.title=''}return bad}
 document.addEventListener('input',e=>{if(ehNumCampo(e.target))numMarca(e.target)},true);
 document.addEventListener('change',e=>{if(ehNumCampo(e.target)&amp;&amp;numMarca(e.target)){e.stopImmediatePropagation();toast('Valor inválido: "'+e.target.value+'". Use só números (ex.: 12,5).')}},true);
@@ -40407,7 +40407,10 @@ function exportPlan(){
 
 /* ================= registro de produção ================= */
 const rgRecord=date=>S.prodlog[date]||null;
-const rgNum=v=>v===''||v==null?null:parseNum(v);
+/* peso digitado: texto sem número ("-", "?", ",") e negativo não são medição, então não viram 0; rgZero é o 0 de verdade ("0", "0,0") */
+const rgVale=v=>typeof v!=='string'||!v.trim()||vacNumero(v)>=0&amp;&amp;!Object.is(vacNumero(v),-0);
+const rgNum=v=>v===''||v==null||!rgVale(v)?null:parseNum(v);
+const rgZero=v=>v!=null&amp;&amp;String(v).trim()!==''&amp;&amp;rgVale(v)&amp;&amp;rgNum(v)===0;
 const nf1f=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 const kg1=v=>nf2.format(v||0);
 const kgTeorico=v=>v==null?'—':kg1(v)+' kg';
@@ -40598,7 +40601,7 @@ function rgSyncScrap(d){
   Object.values(d.turns).forEach(t=>{(t.eq||[]).forEach(z=>z.cat=t.scat||(d.orders[0]&amp;&amp;d.orders[0].cat)||'')});
   /* 0 digitado na balança é medição: responde como "Sem scrap" (o mesmo none). _z0 só existe no rascunho: apagar o 0 desfaz a resposta */
   Object.entries(d.turns).forEach(([tn,t])=>{const eq=t.eq||[];if(eq.some(entOk)){t.none=false;delete t._z0}
-    else if(eq.some(z=>rgNum(z.kg)===0)&amp;&amp;(tn!=='_dia'||rgDiaPode(d))){if(!t.none){t.none=true;t._z0=true}}
+    else if(eq.some(z=>rgZero(z.kg))&amp;&amp;(tn!=='_dia'||rgDiaPode(d))){if(!t.none){t.none=true;t._z0=true}}
     else if(t._z0){t.none=false;delete t._z0}});
   {const D0=d.turns._dia;if(D0&amp;&amp;D0.none&amp;&amp;Object.entries(d.turns).some(([n,t])=>n!=='_dia'&amp;&amp;((t.eq||[]).some(entOk)||PES_Q.some(q=>rgNum(t[q])!=null))))D0.none=false}   /* peso num turno também desmarca o dia */
   const es=recEquipScrap(d,d.date);
@@ -40917,7 +40920,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rgscrap],[
   if(b.dataset.rgmotadd||b.dataset.rgmotrm){const p=(b.dataset.rgmotadd||b.dataset.rgmotrm).split('|');const t=d.turns[p[0]]=d.turns[p[0]]||{};t.eq=t.eq||[];let en=t.eq.find(z=>z.e===p[1]&amp;&amp;z.d===p[2]);
     if(b.dataset.rgmotadd){if(!en){en={e:p[1],d:p[2],kg:'',mots:[],cat:t.scat||(d.orders[0]&amp;&amp;d.orders[0].cat)||''};t.eq.push(en)}en.mots=en.mots||[];en.mots.push({m:'',kg:''})}else if(en)en.mots.splice(+p[3],1)}
   else if(b.dataset.rgscrap){ui.rgScrapOpen=ui.rgScrapOpen||{};ui.rgScrapOpen[b.dataset.rgscrap]=!ui.rgScrapOpen[b.dataset.rgscrap]}
-  else{const tn=b.dataset.rgnone;const t=d.turns[tn]=d.turns[tn]||{};t.none=!t.none;if(t.none||(t.eq||[]).some(z=>rgNum(z.kg)===0)){delete t._z0;t.eq=[];document.querySelectorAll('[data-rgeq]').forEach(x=>{if(x.dataset.rgeq.split('|')[0]===tn)x.value=''})}rgSyncFromDom()}
+  else{const tn=b.dataset.rgnone;const t=d.turns[tn]=d.turns[tn]||{};t.none=!t.none;if(t.none||(t.eq||[]).some(z=>rgZero(z.kg))){delete t._z0;t.eq=[];document.querySelectorAll('[data-rgeq]').forEach(x=>{if(x.dataset.rgeq.split('|')[0]===tn)x.value=''})}rgSyncFromDom()}
   render()});
 
 /* ---- planos (grupos de lotes criados por + Plano total) ---- */
@@ -41192,7 +41195,7 @@ function rgSyncFromDom(){
   const d=ui.rgDraft;if(!d)return;d._mexeu=true;d.turns=d.turns||{};
   document.querySelectorAll('[data-rgturn]').forEach(el=>{const n=el.dataset.rgturn,k=el.dataset.k;d.turns[n]=d.turns[n]||{};d.turns[n][k]=k==='off'?el.checked:k==='t'?(el.value.trim()?parseTubes(el.value):''):el.value.trim()});
   document.querySelectorAll('[data-rgab]').forEach(el=>{const [n,i]=el.dataset.rgab.split('|');const x=d.turns[n]=d.turns[n]||{};x.ab=x.ab||[];const a=x.ab[+i]=x.ab[+i]||{};a[el.dataset.k]=el.value.trim()});
-  {const has=k=>Object.values(d.turns).some(x=>x[k]!==''&amp;&amp;x[k]!=null);['sT','sB','sP'].forEach(k=>{if(has(k)){const v=Object.values(d.turns).reduce((a,x)=>a+(parseNum(x[k])||0),0);d[k]=String(Math.round(v*1000)/1000).replace('.',',');const el=document.querySelector(`[data-rg="${k}"]`);if(el){el.value=d[k];el.readOnly=true}}})}
+  {const has=k=>Object.values(d.turns).some(x=>x[k]!==''&amp;&amp;x[k]!=null);['sT','sB','sP'].forEach(k=>{if(has(k)){const L=Object.values(d.turns).map(x=>rgNum(x[k])).filter(v=>v!=null),v=L.reduce((a,x)=>a+x,0);d[k]=!L.length?'':String(Math.round(v*1000)/1000).replace('.',',');const el=document.querySelector(`[data-rg="${k}"]`);if(el){el.value=d[k];el.readOnly=true}}})}
   document.querySelectorAll('[data-rg]').forEach(el=>{const f=el.dataset.rg;
     if(f==='t')d.orders[+el.dataset.i].t=parseTubes(el.value);else if(f==='ord'||f==='lot')d.orders[+el.dataset.i][f]=el.value.trim();else if(f==='cat')d.orders[+el.dataset.i].cat=el.value;else if(d.eqScrap&amp;&amp;['sT','sB','sP'].includes(f)){}else d[f]=el.value.trim()});
   if(equipList().length||Object.values(d.turns).some(t=>(t.eq&amp;&amp;t.eq.length)||t.none)||d.eqScrap)rgSyncScrap(d);
@@ -41225,6 +41228,7 @@ async function rgSave(){
   if(!d.resp){toast('Informe o responsável.');return}
   {const M=rgTubesApply(d);if(M.over){toast('Os outros catálogos somam mais que a produção dos turnos. Confira os tubos por catálogo.',6000);return}}
   if(!d.orders.some(o=>o.t>0)){toast('Informe os tubos bons produzidos.');return}
+  {const ruim=Object.values(d.turns||{}).flatMap(x=>x&amp;&amp;x.eq||[]).find(z=>typeof z.kg==='string'&amp;&amp;z.kg.trim()&amp;&amp;Number.isNaN(vacNumero(z.kg)));if(ruim){toast('Valor inválido: "'+ruim.kg+'". Corrija o peso do scrap (use só números, ex.: 12,5).');return}}
   // pesos negativos não fazem sentido
   {const neg=v=>v!==''&amp;&amp;v!=null&amp;&amp;parseNum(v)<0;const bad=['sT','sB','sP'].some(q=>neg(d[q]))||Object.values(d.turns||{}).some(x=>x&amp;&amp;(['sT','sB','sP'].some(q=>neg(x[q]))||(x.eq||[]).some(z=>neg(z.kg)||(+z.nb<0)||(z.mots||[]).some(m=>neg(m.kg)))));
     if(bad){toast('Há peso negativo no scrap. Corrija antes de salvar.');return}}
@@ -42615,34 +42619,39 @@ function hzRange(h){const a=h.from||todayISO();const n=Math.max(1,parseInt(h.n,1
 function hzCalc(o){const h=o.hz;const [a,b]=hzRange(h);const t=todayISO();const U={};const getP=pjGetter(o);
   const sch=h.base==='plan'&amp;&amp;pcpActive()?pcpSchedule('real',true):null;const pEnd=sch?sch.end:'';const days=[];
   for(let k=a;k<=b;k=addDays(k,1)){const isReal=h.base==='plan'&amp;&amp;(k<t||(k===t&amp;&amp;S.prodlog[k]&amp;&amp;recTubes(S.prodlog[k])>0));let src,rows=[];
-    if(isReal){src='real';const d=dbDay(k,{});Object.entries(d.catG).forEach(([c,q])=>{const g=pesTem(q)?q.iA-q.iT-q.iS:null;rows.push({cat:c,tubes:q.tubes,inT:q.inT,scr:q.scr,real:q.inT+q.scr,meta:q.meta,allow:q.allow,iTub:q.iTub,iReal:q.iT+q.iS,iMeta:q.iM,iAllow:q.iA,ganho:g,ganhoR:g!=null&amp;&amp;d.price?g*d.price:null,ganhoU:g!=null&amp;&amp;d.priceU?g*d.priceU:null})})}
+    let pes=null;if(isReal){src='real';const d=dbDay(k,{});pes=d.pes;Object.entries(d.catG).forEach(([c,q])=>{const g=pesTem(q)?q.iA-q.iT-q.iS:null;rows.push({cat:c,tubes:q.tubes,inT:q.inT,scr:q.scr,real:q.inT+q.scr,meta:q.meta,allow:q.allow,iTub:q.iTub,iReal:q.iT+q.iS,iMeta:q.iM,iAllow:q.iA,ganho:g,ganhoR:g!=null&amp;&amp;d.price?g*d.price:null,ganhoU:g!=null&amp;&amp;d.priceU?g*d.priceU:null})})}
     else if(sch&amp;&amp;k<=pEnd){src='pcp';const by={};(sch.daily.get(k)||[]).forEach(x=>by[x.cat||'']=(by[x.cat||'']||0)+x.t);Object.entries(by).forEach(([c,v])=>rows.push(calcScale(c,v,o,U)))}
     else{src='proj';Object.entries(projTubes(k,k,null,getP)).forEach(([c,v])=>rows.push(calcScale(c,v,o,U)))}
     const P=h.base==='plan'?gAgg(Object.entries(projTubes(k,k,null,getP)).map(([c,v])=>calcScale(c,v,o,U))):null;
-    const T=gAgg(rows);days.push({k,src,T,P,fora:src==='real'&amp;&amp;T.t>0&amp;&amp;T.ganho==null})}   /* fora: dia que produziu e não tem resposta sobre o scrap */
+    const T=gAgg(rows),fora=src==='real'&amp;&amp;T.t>0&amp;&amp;T.ganho==null,fr=src==='real'&amp;&amp;T.t>0?T.iTub/T.t:1;
+    /* PR: a projeção comparável com o ganho, na proporção dos tubos dos turnos com resposta */
+    const PR=!P||fora?null:fr>1-1e-9?P:gAgg(Object.entries(projTubes(k,k,null,getP)).map(([c,v])=>calcScale(c,v*fr,o,U)));
+    days.push({k,src,T,P,PR,pes,fora})}   /* fora: dia que produziu e não tem resposta sobre o scrap */
   const key=k=>h.esc==='dia'?k:h.esc==='semana'?weekStart(k):h.esc==='mes'?k.slice(0,7):h.esc==='fy'?'FY'+fyOf(k):'tot';
   const M=new Map();days.forEach(d=>{const q=key(d.k);if(!M.has(q))M.set(q,[]);M.get(q).push(d)});
   const SRC={real:'Real',pcp:'PCP',proj:'Projeção'};
   const B=[...M.entries()].map(([q,L])=>{const f=L[0].k,l=L[L.length-1].k;const lbl=h.esc==='dia'?fmtD(f).slice(0,5)+' '+['dom','seg','ter','qua','qui','sex','sáb'][toDate(f).getDay()]:h.esc==='semana'?`${fmtD(f).slice(0,5)} a ${fmtD(l).slice(0,5)}`:h.esc==='mes'?ymLbl(q)+(f.slice(8)!=='01'||l!==ymEnd(q)?` (${fmtD(f).slice(0,2)}–${fmtD(l).slice(0,2)})`:''):h.esc==='fy'?fyLbl(+q.slice(2)):`${fmtD(f)} a ${fmtD(l)}`;
-    const srcs=[...new Set(L.map(d=>d.src))];return {q,f,l,lbl,n:L.length,src:srcs.map(s=>SRC[s]).join(' + '),srcK:srcs,T:gAgg(L.map(d=>d.T)),P:h.base==='plan'?gAgg(L.map(d=>d.P)):null,PR:h.base==='plan'?gAgg(L.filter(d=>!d.fora).map(d=>d.P)):null}});
+    const srcs=[...new Set(L.map(d=>d.src))];return {q,f,l,lbl,n:L.length,src:srcs.map(s=>SRC[s]).join(' + '),srcK:srcs,T:gAgg(L.map(d=>d.T)),P:h.base==='plan'?gAgg(L.map(d=>d.P)):null,PR:h.base==='plan'?gAgg(L.map(d=>d.PR)):null}});
   const cnt={real:0,pcp:0,proj:0};days.forEach(d=>cnt[d.src]++);
-  return {a,b,days,B,T:gAgg(days.map(d=>d.T)),P:h.base==='plan'?gAgg(days.map(d=>d.P)):null,PR:h.base==='plan'?gAgg(days.filter(d=>!d.fora).map(d=>d.P)):null,nF:days.filter(d=>d.fora).length,nM:B.filter(x=>x.T.ganho!=null).length,cnt,sch}}
-/* o ganho só se compara com a projeção dos dias com resposta (PR); a média divide pelos períodos com ganho medido (nM) */
+  return {a,b,days,B,T:gAgg(days.map(d=>d.T)),P:h.base==='plan'?gAgg(days.map(d=>d.P)):null,PR:h.base==='plan'?gAgg(days.map(d=>d.PR)):null,pes:days.reduce((a,d)=>d.pes?pesSoma(a,d.pes):a,pesNova()),nR:days.filter(d=>d.src==='real'&amp;&amp;d.T.t>0).length,nF:days.filter(d=>d.fora).length,nM:B.filter(x=>x.T.ganho!=null).length,cnt,sch}}
+/* o ganho só se compara com a projeção da parte com resposta (PR); a média divide pelos períodos com ganho medido (nM) */
 const semPesTxt=n=>n?`${nf0.format(n)} dia${n===1?'':'s'} sem pesagem`:'';
-const hzProj=R=>`projeção ${sgn(R.PR.ganho)} kg${R.nF?' dos dias com resposta · '+semPesTxt(R.nF):''}`;
-const hzNota=R=>R.nF?` ${semPesTxt(R.nF)[0].toUpperCase()+semPesTxt(R.nF).slice(1)}: a média e a comparação com a projeção usam só os dias com resposta.`:'';
+const hzFalta=R=>[semPesTxt(R.nF),pesTxt({...R.pes,dias:0})].filter(Boolean).join(' · ');
+const hzProj=R=>`projeção ${sgn(R.PR.ganho)} kg${hzFalta(R)?' da parte com resposta · '+hzFalta(R):''}`;
+const hzNota=R=>hzFalta(R)?` ${hzFalta(R)}: a média usa só os dias com resposta, e a projeção comparada é a da parte dos tubos com resposta.`:'';
+const hzResp=(R,e)=>R.nF&amp;&amp;e!=='dia'&amp;&amp;e!=='tot'?`${nf0.format(R.nR-R.nF)} de ${nf0.format(R.nR)} dias com resposta`:'';   /* média por semana ou mês: o período conta inteiro */
 const HZ_ESC={dia:'dia',semana:'semana',mes:'mês',fy:'ano fiscal',tot:'período'};
 function calcHzOut(o){const h=o.hz;const R=hzCalc(o);const T=R.T;const nb=R.B.length;const cmp=!!R.P;let acc=null;const nM=R.nM;
   const st=(l,v,s,c)=>`<div class="stat"><div class="l">${l}</div><div class="v" ${c?`style="color:${c}"`:''}>${v}</div>${s?`<div class="sub" style="margin:0;font-size:12px">${s}</div>`:''}</div>`;
   const pill=s=>s.map(k=>`<span class="pill ${k==='real'?'p-done':k==='pcp'?'p-next':'p-warn'}" style="font-size:11px">${k==='real'?'Real':k==='pcp'?'PCP':'Projeção'}</span>`).join(' ');
-  return `<div class="stat-row">${st('Ganho sobre a BOM',sgnK(T.ganho),`${ppTxt(T.pp)}${T.brl?' · '+gMoney(T):''}`,gCol(T.ganho))}${st('Média por '+HZ_ESC[h.esc],nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.ganho!=null?sgnK(T.ganho/nM):'—',nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.brl?moneyH(T.gR/nM,T.hasU?T.gU/nM:null,0):'')}${st('Tubos',nf0.format(T.t),`${kg(T.real)} kg de gel · índice ${T.idx!=null?nf2.format(T.idx):'—'}`)}${cmp?st('Contra a projeção do FY',R.PR.ganho&amp;&amp;T.ganho!=null?pct(T.ganho/R.PR.ganho):'—',T.ganho==null?`projeção ${sgn(R.P.ganho)} kg · ${semPesTxt(R.nF)}`:hzProj(R),T.ganho==null?'':R.PR.ganho&amp;&amp;T.ganho>=R.PR.ganho?'var(--ok)':'var(--warn)'):''}</div>
+  return `<div class="stat-row">${st('Ganho sobre a BOM',sgnK(T.ganho),`${ppTxt(T.pp)}${T.brl?' · '+gMoney(T):''}`,gCol(T.ganho))}${st('Média por '+HZ_ESC[h.esc],nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.ganho!=null?sgnK(T.ganho/nM):'—',[nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.brl?moneyH(T.gR/nM,T.hasU?T.gU/nM:null,0):'',hzResp(R,h.esc)].filter(Boolean).join(' · '))}${st('Tubos',nf0.format(T.t),`${kg(T.real)} kg de gel · índice ${T.idx!=null?nf2.format(T.idx):'—'}`)}${cmp?st('Contra a projeção do FY',R.PR.ganho&amp;&amp;T.ganho!=null?pct(T.ganho/R.PR.ganho):'—',T.ganho==null?`projeção ${sgn(R.P.ganho)} kg · ${hzFalta(R)}`:hzProj(R),T.ganho==null?'':R.PR.ganho&amp;&amp;T.ganho>=R.PR.ganho?'var(--ok)':'var(--warn)'):''}</div>
    <p class="sub" style="margin:2px 0 6px">${fmtD(R.a)} a ${fmtD(R.b)} · ${R.cnt.real?`${R.cnt.real} dia(s) com o realizado · `:''}${R.cnt.pcp?`${R.cnt.pcp} dia(s) pelo PCP${R.sch&amp;&amp;R.sch.end?' (até '+fmtD(R.sch.end)+')':''} · `:''}${R.cnt.proj?`${R.cnt.proj} dia(s) pela projeção do FY`:''}</p>
    <div class="tw"><table class="pjrep"><caption class="cv"><span>Ganho por período</span></caption><thead><tr><th scope="col">${h.esc==='tot'?'Período':HZ_ESC[h.esc][0].toUpperCase()+HZ_ESC[h.esc].slice(1)}</th><th scope="col">Base</th><th scope="col" class="n">Tubos</th><th scope="col" class="n">Gel kg</th><th scope="col" class="n">BOM kg</th><th scope="col" class="n">Índice</th><th scope="col" class="n">Ganho kg</th><th scope="col" class="n">Ganho s/ BOM</th><th scope="col" class="n">US$ / R$</th><th scope="col" class="n">Acumulado kg</th>${cmp?'<th scope="col" class="n rsep">Projeção FY kg</th><th scope="col" class="n">Diferença kg</th>':''}</tr></thead><tbody>
    ${R.B.map(x=>{if(x.T.ganho!=null&amp;&amp;T.ganho!=null)acc=(acc||0)+x.T.ganho;return `<tr><td><b>${esc(x.lbl)}</b></td><td>${pill(x.srcK)}</td><td class="n">${nf0.format(x.T.t)}</td><td class="n">${kg(x.T.real)}</td><td class="n">${kg(x.T.allow)}</td><td class="n">${x.T.idx!=null?nf2.format(x.T.idx):'—'}</td><td class="n" style="color:${gCol(x.T.t?x.T.ganho:null)}">${x.T.t?sgn(x.T.ganho):'—'}</td><td class="n">${x.T.t?ppTxt(x.T.pp):'—'}</td><td class="n">${x.T.t?gMoney(x.T):'—'}</td><td class="n">${sgn(acc)}</td>${cmp?`<td class="n rsep">${x.P.t?sgn(x.P.ganho):'—'}</td><td class="n" style="color:${gCol(difG(x.T.ganho,x.PR.ganho))}">${x.P.t||x.T.t?sgn(difG(x.T.ganho,x.PR.ganho)):'—'}</td>`:''}</tr>`}).join('')}
    ${nb>1?`<tr style="font-weight:700"><td>Total</td><td></td><td class="n">${nf0.format(T.t)}</td><td class="n">${kg(T.real)}</td><td class="n">${kg(T.allow)}</td><td class="n">${T.idx!=null?nf2.format(T.idx):'—'}</td><td class="n" style="color:${gCol(T.ganho)}">${sgn(T.ganho)}</td><td class="n">${ppTxt(T.pp)}</td><td class="n">${gMoney(T)}</td><td></td>${cmp?`<td class="n rsep">${sgn(R.P.ganho)}</td><td class="n" style="color:${gCol(difG(T.ganho,R.PR.ganho))}">${sgn(difG(T.ganho,R.PR.ganho))}</td>`:''}</tr>`:''}</tbody></table></div>
    <p class="sub" style="margin:4px 0 0">${h.base==='plan'?'Dias que já passaram usam o Registro de produção; os próximos usam a programação do PCP e, depois que ela acaba, a projeção do FY (mês ÷ dias de produção). Nos dias que já passaram, índice e ganho contam só os turnos com pesagem ou "Sem scrap neste turno".'+hzNota(R)+' ':'Somente a projeção do FY, distribuída pelos dias de produção de cada mês. '}Ganho previsto com o gel aplicado, a BOM, o scrap e o preço vigentes hoje.</p>`}
 function hzText(o){const R=hzCalc(o);const L=[`Ganho sobre a BOM (gel) · ${fmtD(R.a)} a ${fmtD(R.b)}`];
-  R.B.forEach(x=>L.push(`${x.lbl} [${x.src}]: ${sgnK(x.T.ganho)} (${ppTxt(x.T.pp)})${x.T.brl?' · '+gMoneyT(x.T):''}${x.P?` · projeção ${sgn(x.P.ganho)} kg`:''}`));if(R.nF)L.push(hzNota(R).trim());
+  R.B.forEach(x=>L.push(`${x.lbl} [${x.src}]: ${sgnK(x.T.ganho)} (${ppTxt(x.T.pp)})${x.T.brl?' · '+gMoneyT(x.T):''}${x.P?` · projeção ${sgn(x.P.ganho)} kg`:''}`));if(hzFalta(R))L.push(hzNota(R).trim());
   if(R.B.length>1)L.push(`Total: ${sgnK(R.T.ganho)} (${ppTxt(R.T.pp)})${R.T.brl?' · '+gMoneyT(R.T):''}`);return L.join('\n')}
 
 /* ---- medição da bomba: altura do gel no barril (cm, a partir do fundo) × kg/cm ---- */
@@ -42733,7 +42742,7 @@ function pdfCalc(o){
     name=`projecao_${fyLbl(fy)}_gel.pdf`;lbl='Calculadora de gel - projeção '+fyLbl(fy)}
   else if(o.mode==='hor'){const R=hzCalc(o);const T=R.T;const cmp=!!R.P;const h=o.hz;const nb=R.B.length;
     y=pdfHead(doc,'Ganho sobre a BOM no período',`${fmtD(R.a)} a ${fmtD(R.b)}   |   por ${HZ_ESC[h.esc]}   |   ${h.base==='plan'?'real → PCP → projeção':'só a projeção do FY'}   |   ${base}`,W);
-    y=pdfKpis(doc,y,[['Ganho sobre a BOM',pgK(T.ganho),`${ppP(T.pp)}${T.brl?' · '+gMoneyP(T):''}`,pc(T.ganho)],['Média por '+HZ_ESC[h.esc],R.nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.ganho!=null?pg2(T.ganho/R.nM)+' kg':'-',''],['Tubos',nf0.format(T.t),`${kg1(T.real)} kg de gel`],['Índice de uso',T.idx!=null?nf2.format(T.idx):'-',`BOM ${T.lim!=null?nf2.format(T.lim):'-'}`]].concat(cmp?[['Contra a projeção do FY',R.PR.ganho&amp;&amp;T.ganho!=null?pct(T.ganho/R.PR.ganho):'-',`projeção ${pg2(T.ganho==null?R.P.ganho:R.PR.ganho)} kg${R.nF?' · '+semPesTxt(R.nF):''}`]]:[]));
+    y=pdfKpis(doc,y,[['Ganho sobre a BOM',pgK(T.ganho),`${ppP(T.pp)}${T.brl?' · '+gMoneyP(T):''}`,pc(T.ganho)],['Média por '+HZ_ESC[h.esc],R.nM&amp;&amp;h.esc!=='tot'&amp;&amp;T.ganho!=null?pg2(T.ganho/R.nM)+' kg':'-',hzResp(R,h.esc)],['Tubos',nf0.format(T.t),`${kg1(T.real)} kg de gel`],['Índice de uso',T.idx!=null?nf2.format(T.idx):'-',`BOM ${T.lim!=null?nf2.format(T.lim):'-'}`]].concat(cmp?[['Contra a projeção do FY',R.PR.ganho&amp;&amp;T.ganho!=null?pct(T.ganho/R.PR.ganho):'-',`projeção ${pg2(T.ganho==null?R.P.ganho:R.PR.ganho)} kg${hzFalta(R)?' · '+hzFalta(R):''}`]]:[]));
     doc.setFont('helvetica','normal');doc.setFontSize(7.6);doc.setTextColor(90,100,110);doc.text(pdfTxt(`${R.cnt.real?R.cnt.real+' dia(s) com o realizado · ':''}${R.cnt.pcp?R.cnt.pcp+' dia(s) pelo PCP · ':''}${R.cnt.proj?R.cnt.proj+' dia(s) pela projeção do FY':''}`),10,y+2);y+=5;
     let acc=null;y=pdfTable(doc,y,[{t:h.esc==='tot'?'Período':HZ_ESC[h.esc][0].toUpperCase()+HZ_ESC[h.esc].slice(1),w:34},{t:'Base',w:28},{t:'Tubos',w:24,al:'r'},{t:'Gel (kg)',w:22,al:'r'},{t:'BOM (kg)',w:22,al:'r'},{t:'Índice',w:16,al:'r'},{t:'Ganho (kg)',w:22,al:'r'},{t:'p.p.',w:18,al:'r'},{t:'US$ / R$',w:33,al:'r'},{t:'Acumulado (kg)',w:24,al:'r'}].concat(cmp?[{t:'Projeção FY (kg)',w:24,al:'r'},{t:'Diferença (kg)',w:22,al:'r'}]:[]),
       R.B.map(x=>{if(x.T.ganho!=null&amp;&amp;T.ganho!=null)acc=(acc||0)+x.T.ganho;const q=[x.lbl,x.src,nf0.format(x.T.t),kg1(x.T.real),kg1(x.T.allow),x.T.idx!=null?nf2.format(x.T.idx):'-',x.T.t?pg2(x.T.ganho):'-',x.T.t?ppP(x.T.pp):'-',x.T.t?gMoneyP(x.T):'-',pg2(acc)].concat(cmp?[x.P.t?pg2(x.P.ganho):'-',pg2(difG(x.T.ganho,x.PR.ganho))]:[]);q._color={6:pc(x.T.ganho),11:cmp?pc(difG(x.T.ganho,x.PR.ganho)):null};return q})
@@ -78702,8 +78711,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.7",
-      "sha256": "8d725033bf36c65cd5c5481b43d7b8895cc3697ad937971b6c74287a80d716e1",
-      "bytes": 2010220
+      "sha256": "e60bd9b01cb3eb78bd1cae78053a05f9e8b84f877800c8730da97112386a3424",
+      "bytes": 2011568
     },
     {
       "id": "paradas",
@@ -78751,7 +78760,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "bfcf8ea3a4a7ec908199b5309bbd42a634484ea0f81b20478d3cfce86e4cedaa",
+  "enginesSha256": "3fd10f90efe37139beaf04e454534f62883e48c442e385a1184b616cadca9561",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

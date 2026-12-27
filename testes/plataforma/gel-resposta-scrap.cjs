@@ -19,6 +19,18 @@ abrir('gel', 'Módulo Gestão de Gel', async (f, p, erros) => {
     assert.match(r.hz, /Média por dia \+5,62 kg/); assert.ok(r.hz.includes('Contra a projeção do FY ' + r.alvo), 'contra ' + r.alvo + ': ' + r.hz.slice(0, 420)); assert.match(r.hz, /3 dias sem pesagem/); assert.ok(r.hz.includes(r.dif), 'diferença ' + r.dif);
     assert.ok(r.mes.includes(r.ating + ' 3 dias sem pesagem'), r.ating); assert.match(r.vazio, /Ganho sobre a BOM —.*Média por dia —.*Contra a projeção do FY —/); for (const t of [r.vazio, r.vazioTxt, r.vazioMes]) assert.doesNotMatch(t, /\+0,00/); });
 
+  await caso('A2 dia respondido em parte: projeção na proporção dos tubos respondidos, com os turnos sem pesagem', async () => {
+    const r = await f.evaluate(() => { const A = '360060', d = n => '2026-11-' + String(n).padStart(2, '0'), D = {}; for (let n = 2; n <= 12; n++) D[d(n)] = [[A, __NADA], [A]]; __poe(D);
+      calcState(); const c = ui.calc; c.pjBy = {}; c.pjBy[c.fy] = { 'cat-a': { src: 'ano', a: '36.500.000', m: Array(12).fill('') } }; c.hz = { from: d(2), n: '11', u: 'dia', esc: 'dia', base: 'plan' };
+      const R = hzCalc(c), P = R.days.reduce((s, x) => s + x.P.ganho, 0), o = { parte: __txt(calcHzOut(c)), alvo: pct(11 * 5.616 / (P / 2)), nota: hzText(c), dif: [R.T.ganho - R.PR.ganho, 11 * 5.616 - P / 2] }; __sem(); return o; });
+    assert.ok(r.parte.includes('Contra a projeção do FY ' + r.alvo), r.alvo + ': ' + r.parte.slice(0, 330)); assert.match(r.parte, /11 de 22 turnos sem pesagem/); assert.match(r.nota, /11 de 22 turnos sem pesagem/); perto(r.dif[0], r.dif[1], 'diferença'); });
+
+  await caso('A3 média da semana e do mês: a conta não muda e o valor diz quantos dias têm resposta', async () => {
+    const r = await f.evaluate(() => { const A = '360060', d = n => '2026-11-' + String(n).padStart(2, '0'), c = ui.calc, o = {};
+      const cinco = q => Object.fromEntries([9, 10, 11, 12, 13].map((n, i) => [d(n), [[A, i < q ? __NADA : undefined]]])), m = (q, esc) => { __poe(cinco(q)); c.hz = { from: d(9), n: '5', u: 'dia', esc, base: 'plan' }; return __txt(calcHzOut(c)); };
+      o.sem = m(1, 'semana'); o.mes = m(1, 'mes'); o.todos = m(5, 'semana') + m(5, 'mes'); __sem(); return o; });
+    assert.match(r.sem, /Média por semana \+5,62 kg[^+]*1 de 5 dias com resposta/); assert.match(r.mes, /Média por mês \+5,62 kg[^+]*1 de 5 dias com resposta/); assert.doesNotMatch(r.todos, /dias com resposta|sem pesagem/); });
+
   await caso('B dia só com o total: resposta de um turno não vale pelo dia', async () => {
     const r = await f.evaluate(d => { const ats = shiftAt(d).turns.map(t => t.n), L = equipList()[0], y = { e: L.id, d: L.descs[0].id, cat: 'cat-a', kg: 2 }, i = (turns, x) => { const b = bomDay({ date: d, turns, orders: [{ cat: 'cat-a', t: 200000 }], sT: '0', sB: '0', sP: '0', ...x }, d); return [b.idx, b.saving, b.pes.dias]; }, n = q => Object.fromEntries(q.map(t => [t, { t: 0, none: true }]));
       return { ats, um: i(n(ats.slice(0, 1))), peso: i({ T1: { t: 0, eq: [y] } }, { sT: '', sB: '', sP: '' }), todos: i(n(ats)), dia: i({ _dia: { t: 0, none: true } }) }; }, DIA);
@@ -40,6 +52,15 @@ abrir('gel', 'Módulo Gestão de Gel', async (f, p, erros) => {
       __poe({ [d]: [['360060', { pesagens: [] }]] }); const b = bomDay(S.prodlog[d], d); o.semResp = [b.idx, b.pes.sem]; __sem(); loadData; return o; }, DIA);
     assert.equal(r.t1, true); assert.ok(r.chaves.every(k => ['eq', 'none', 'off', 'scat', 't', 'x'].includes(k)), 'nenhum campo novo: ' + r.chaves); perto(r.vista, 100, 'com os turnos da Produção'); assert.deepEqual(r.semResp, [null, 1], 'pesagens vazias sem "sem scrap" não são resposta');
     await limpa(); await abre(); await dig('[data-rgturn="T1"][data-k="t"]', '100000'); await f.locator('[data-rg="cat"]').first().selectOption('cat-a'); await dig(q('T1'), '0'); await f.locator('[data-rgnone="T1"]').click(); assert.match(await res(), /— falta pesar/); assert.equal(await f.locator(q('T1')).first().inputValue(), ''); });
+
+  await caso('C2 texto sem número e negativo na balança não são resposta: digitar, colar e recarregar', async () => {
+    const q = '[data-rgeq^="T1|"]', inicio = async () => { await limpa(); await abre(); await dig('[data-rgturn="T1"][data-k="t"]', '100000'); await f.locator('[data-rg="cat"]').first().selectOption('cat-a'); };
+    const cola = v => f.evaluate(([q, v]) => { const e = document.querySelector(q); e.focus(); e.select(); document.execCommand('insertText', false, v); }, [q, v]), est = () => f.evaluate(q => ({ none: !!ui.rgDraft.turns.T1.none, idx: bomDay(ui.rgDraft, ui.rgDraft.date).idx, marca: document.querySelector(q).getAttribute('aria-invalid') }), q);
+    for (const [modo, poe] of [['digitar', v => dig(q, v)], ['colar', cola]]) { await inicio(); for (const v of ['-', '?', 'abc', ',', '-0', '-1']) { await poe(v); assert.deepEqual(await est(), { none: false, idx: null, marca: 'true' }, modo + ' ' + v); }
+      for (const v of ['0', '0,0', '0,000']) { await poe(v); const e = await est(); assert.deepEqual([e.none, e.marca], [true, null], modo + ' ' + v); perto(e.idx, 100, v); await poe('?'); assert.equal((await est()).none, false, 'de ' + v + ' para ?'); } }
+    const g = await f.evaluate(async d => { ui.rgOverOk = null; await rgSave(); return S.prodlog[d] || null; }, DIA); assert.equal(g, null, 'texto inválido não grava');
+    await dig(q, ''); await salva(); const r = await f.evaluate(d => { const t = S.prodlog[d].turns.T1; return [t.none, bomDay(S.prodlog[d], d).idx]; }, DIA); assert.deepEqual(r, [undefined, null], 'relido');
+    const t = await f.evaluate(d => ['?', '-', '-1', '0'].map(v => bomDay({ date: d, turns: { T1: { t: 100000 } }, orders: [{ cat: 'cat-a', t: 100000 }], sT: v, sB: '', sP: '' }, d).idx), DIA); assert.deepEqual(t.slice(0, 3), [null, null, null]); perto(t[3], 100, 'zero do dia'); });
 
   await caso('D dois catálogos e "sem scrap" só num: turno sem resposta', async () => {
     const r = await f.evaluate(() => { const A = '360060', B = '360061', d = '2026-11-09', i = g => { __poe({ [d]: [[[A, B], g]] }); const b = bomDay(S.prodlog[d], d); return [b.idx, b.pes.sem]; }; const o = { f: i({ none: false, noneCats: [A], pesagens: [] }), t: i({ none: true, noneCats: [A], pesagens: [] }), ab: i({ none: true, noneCats: [A, B], pesagens: [] }), tudo: i(__NADA), so: (__poe({ [d]: [[A, { none: true, noneCats: [A], pesagens: [] }]] }), bomDay(S.prodlog[d], d).pes.sem), campos: JSON.stringify(S.prodlog[d]).includes('noneCats') }; __sem(); return o; });

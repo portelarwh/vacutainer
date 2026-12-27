@@ -131,7 +131,7 @@ const DITO = /\bna meta\b|abaixo da meta|\+16,85|5,62 kg/, SEM = new RegExp('100
         const mede = onde => [...document.querySelectorAll('#panel svg, #ov svg')].filter(s => s.querySelector('text') && s.getClientRects().length && !s.classList.contains('drumsvg')).map(s => { const k = s.getScreenCTM().a, c = s.getBoundingClientRect(), T = [...s.querySelectorAll('text')].filter(t => t.textContent.trim());
           const x = T.filter(t => t.getAttribute('text-anchor') === 'middle' && !/blb/.test(t.getAttribute('class') || '')).map(t => t.getBoundingClientRect()).sort((a, b) => a.left - b.left);
           return { onde, g: s.getAttribute('aria-label') || s.closest('.card, .grid2 > div')?.querySelector('h3')?.textContent || s.getAttribute('class'), min: +Math.min(...T.map(t => parseFloat(getComputedStyle(t).fontSize) * k)).toFixed(2), cortado: T.filter(t => { const r = t.getBoundingClientRect(); return r.left < c.left - 1 || r.right > c.right + 1; }).map(t => t.textContent), junto: x.some((r, i) => i && x[i - 1].right > r.left + 1 && Math.abs(x[i - 1].top - r.top) < 2) }; });
-        const out = []; ui.prefs.collapse = {}; for (const [de, g] of [['2026-11-21', 'dia'], ['2026-10-29', 'dia']]) { __painel(de, '2026-11-27'); out.push(...mede('painel ' + de)); }
+        const out = []; ui.prefs.collapse = {}; for (const de of ['2026-11-21', '2026-10-29']) { __painel(de, '2026-11-27'); out.push(...mede('painel ' + de)); }
         for (const t of ['val', 'cons', 'adh', 'prod']) { ui.tab = t; memoClear(); render(); out.push(...mede(t)); }
         ui.gelRep = { pre: "custom", from: "2026-11-23", to: "2026-11-27", mode: "det", meas: "gel" }; openGelReport(); return out.concat(mede('relatório'));
       });
