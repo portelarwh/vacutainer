@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" (27/12/2026; em revisão)
+## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" · plataforma 4.0.9, Produção 3.2.9 (27/12/2026; em revisão)
 
 Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção" e quem lançava era levado a registrar parada. O aviso agora oferece o mesmo "Produção encerrada antes" do Abono.
 
@@ -19,8 +19,6 @@ Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção
 - **Fora desta entrega.** Modo Dia, turno lançado pelo total e turno importado: não há hora para conferir. O Abono continua disponível como antes.
 - **Não mudou.** Fórmula do OEE, abono, plano, turnos, classificação de paradas, exports e formato das bases.
 - **Teste.** `fim-antes` (modo normal, clique real, resultados escritos à mão): evento, auditoria e resultado do dia iguais aos do botão do Abono, cancelar sem gravar, turno que cruza a meia-noite, borda exata da hora cortada (outra velocidade, troca de catálogo, setup, depois da meia-noite, caixas do servidor), outra estação com a janela aberta, falha de leitura e de escrita, leitura lenta e cada caso sem o botão.
-
-## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela (26/12/2026; em revisão)
 
 ## RECADO · Transmissão, recado do turno anterior e rótulo do Waste no celular · plataforma 4.0.8, Linha 3.1.0 (27/12/2026; em revisão)
 
