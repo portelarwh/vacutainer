@@ -83,7 +83,7 @@ const LINHA = 'Módulo Linha 360°', EQUIP = 'Módulo Equipamentos';
       await c.close();
     }
     // b) fila guardada antes da troca de nome: operação do modo sobre com sobre:1 (número)
-    const injeta = (f, ops) => f.evaluate(async ops => { clearTimeout(Store.t); for (const o of ops) { o._pasta = Store.origem || ''; o.id = o.qid = uid('op'); o.em = new Date().toISOString(); o.por = user() || ''; Store.queue.push(o); } Store.cache();
+    const injeta = (f, ops) => f.evaluate(async ops => { clearTimeout(Store.t); for (const o of ops) { o._pasta = Store.origem || ''; o._base = (Store._lida || {}).baseId || ''; o.id = o.qid = uid('op'); o.em = new Date().toISOString(); o.por = user() || ''; Store.queue.push(o); } Store.cache();
       for (let i = 0; i < 50; i++) { const m = await Store.fila.minhas(); if (ops.every(o => (m || []).some(x => x.qid === o.qid && x.sobre === o.sobre))) return true; await new Promise(r => setTimeout(r, 100)); } return false; }, ops);
     if (faz('b')) {
       const { c, pg } = await abrir('TEC'); let f = await linha(pg, base + '#/linha'); await quieto(f);   /* a gravação da abertura acabou: a fila injetada fica inteira na fila */

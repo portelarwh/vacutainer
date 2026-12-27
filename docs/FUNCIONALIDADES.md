@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
-## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela (26/12/2026; em revisão)
+## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela · plataforma 4.0.5, Produção 3.2.6, Administração 3.1.10 (27/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.
 
@@ -255,12 +255,19 @@ A âncora só deduzia que a base era outra. Base recriada no mesmo lugar, com po
 
 - **`baseId`:** as dez bases têm identidade própria (cadastro, Administração, Produção, Ordens, Waste, Gel, Paradas, Equipamentos, Iniciativas e Linha 360°). Ela nasce uma vez, quando a página cria a base, e fica: gravar não a troca, e a leitura nunca a inventa. Restaurar ou importar a base inteira traz a identidade do conteúdo.
 - **Na fila:** cada alteração leva a identidade da base em que foi feita (`_base`, ao lado da âncora; só no navegador). No Waste o campo é `baseId`. Identidade diferente = outra base: nada é gravado. Identidade igual: vale a âncora, como antes, e o backup antigo da mesma base recebe a alteração.
+- **Alterada sobre a cópia:** se a leitura falha ao abrir e a pessoa altera o que está na tela, a alteração leva a identidade da cópia deste navegador.
+- **Alteração guardada pela versão anterior:** sem `_base` (nas Ordens, sem `bases`), conta como de outra base: fica guardada, com a mesma saída na tela, e nunca entra sozinha. A feita antes de haver base (página sem pasta, base ainda não criada) leva `_base` vazio e entra na base que nascer, como antes.
 - **Saída na tela:** a mesma faixa em Paradas, Equipamentos, Iniciativas, Linha 360°, Produção, Cadastro e Gel. O Waste usa "Alterações não gravadas", as Ordens usam "Manter a da base / Usar a minha", e a base da Administração baixa a cópia `_NAO-GRAVADO` e mostra a da pasta. Se a base original voltar, a alteração guardada entra sozinha; no Waste, ela espera a escolha.
-- **Cadastro:** ao gravar pela faixa, a permissão de quem fez a alteração é conferida de novo no cadastro de agora.
+- **Cadastro (regra CAD-FILA-PERM também na faixa):** Gravar vale só para quem fez, com a sessão aberta, e a permissão dessa pessoa é conferida de novo no cadastro de agora. Baixar leva todas as alterações ao arquivo, mas só tira da fila as de quem está usando; com quem fez desativado ou fora do cadastro, quem edita o assunto pode tirar, vendo o que descarta, com linha na auditoria. As outras continuam guardadas e a faixa diz por quê. A conferência se repete na hora de gravar ou de tirar. Teste: `cad-fila-permissao`.
 - **Formato:** cadastro e Produção passam a 3; as outras oito bases, a 2. Base de versão anterior abre só para consulta, sem migração. Base da versão nova sem `baseId` também não recebe gravação, e a tela diz o motivo. Saúde dos dados › Verificar pasta confere as duas coisas.
-- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação não pode ser restaurado: conecte a pasta antes de baixar.
+- **Página usada sem pasta (Waste, Gel):** a cópia do navegador ainda não tem identidade e continua valendo; a identidade nasce quando o arquivo é criado. O backup baixado nessa situação também não tem identidade: pode ser restaurado, e a base da pasta continua com a dela. Backup de versão anterior continua recusado.
+- **Cópia do navegador de versão anterior (Gel):** não aparece na tela nem entra na base nova. A tela diz isso e oferece Baixar cópia ou Descartar.
+- **Começar uma base nova na mesma pasta (Paradas, Equipamentos, Iniciativas e Linha 360°):** com o arquivo antigo fora da pasta e a cópia do navegador de versão anterior, **Recriar a base** oferece criar a base vazia, com confirmação. Recriar e **Escolher outra pasta** ficam na faixa acima da página, porque a plataforma oculta o topo do módulo; com o arquivo antigo ainda na pasta, a mesma faixa diz que é só consulta e como sair. A pendente feita na base antiga continua na fila e a faixa pergunta. Pasta nova: a pergunta de criar a base é a de sempre.
+- **Gel sem base na pasta:** o evento lançado só no navegador, mesmo sem barril nem importação, continua depois do F5 e entra na base que nascer.
+- **Pendente do cadastro sem o ID de quem fez** (fila anterior a 25/12/2026): a faixa não grava nem tira, porque não sabe de quem é. O arquivo baixado leva a alteração, e ela continua guardada neste navegador.
+- **Navegador sem espaço:** se a alteração recusada não pôde ser guardada, a faixa diz que ela se perde ao fechar a página e pede para baixar agora.
 - **Limite:** cópia do arquivo posta no mesmo lugar tem a mesma identidade e não se distingue da original.
-- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Teste: `base-id`.
+- **Não mudaram:** exports, `exportsVersion`, pacotes do celular e receptor. No uso normal não há pergunta nova. Testes: `base-id` e `base-id-copia`.
 
 ## EQ-ARV-06 · Análise por área · plataforma 3.2.235, Equipamentos 3.12.0, Paradas 3.2.0, Linha 360° 3.22.2, Produção 3.1.33, Administração 3.1.4 (25/12/2026; em revisão)
 
