@@ -73512,6 +73512,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const diaAt=a=>diaLocal(a.ini||a.criadoEm||'');
  /* quem envia: nome e ID da mesma fonte (Operação; sem ninguém lá, Manutenção) */
  const origemEnv=()=>{const p=(a,b)=>({n:lerLS(a,'')||'',id:lerLS(b,'')||''}),o=p('mt.operador','mt.operadorId');return o.n||o.id?o:p('mm.tec','mm.tecId')};
+ /* CEL-04 (27/12/2026): por que o item do colega não serve ('' = serve). Um item assim recusa o pacote inteiro, em vez de sumir calado. A Transmissão só leva
+    turno fechado (com a data do fechamento) e atendimento com data; atendimento em andamento é válido */
+ const txVazio=x=>!x||typeof x!=='object'||Array.isArray(x)||!Object.keys(x).length,txSemId=x=>typeof x.id!=='string'||!x.id.trim(),
+  txMotT=t=>txVazio(t)?'vazio':txSemId(t)?'sem ID':!t.fechado||typeof t.fechadoEm!=='string'||!Number.isFinite(Date.parse(t.fechadoEm))?'sem fechamento':turnoOk(t)?'':'dados incompletos',
+  txMotA=a=>txVazio(a)?'vazio':txSemId(a)?'sem ID':!atOk(a)?'dados incompletos':diaAt(a)?'':'sem data';
  const TX={
   /* último dia = hoje e ontem (o 3º turno começa num dia e termina no outro); última semana = os 7 dias até hoje */
   periodo(p){const ate=hojeISO();return{de:addDias(ate,p==='semana'?-6:-1),ate}},
@@ -73525,24 +73530,25 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;
    const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}const av=lerLS(AVISO.KC,null);if(av?.ev)o.avisos=av;return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
   mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm)||(o.rt!=null&amp;&amp;!Array.isArray(o.rt)))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
-   {const bt=o.mt.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;!turnoOk(t)).length,ba=o.mm.filter(a=>a&amp;&amp;a.id&amp;&amp;!atOk(a)).length;
-    if(bt||ba)throw new Error('Os dados do colega vieram com formato inválido ('+[bt?bt+' turno(s)':'',ba?ba+' atendimento(s)':''].filter(Boolean).join(' e ')+'). Nada foi recebido. Atualize o Linha dos dois celulares e transmita de novo.')}
+   {const por=(L,f)=>{const m=L.map(f).filter(Boolean);return m.length?[m.length,[...new Set(m)].join(', ')]:null},bt=por(o.mt,txMotT),ba=por(o.mm,txMotA);
+    if(bt||ba)throw new Error('Os dados do colega vieram com formato inválido ('+[bt?bt[0]+' turno(s): '+bt[1]:'',ba?ba[0]+' atendimento(s): '+ba[1]:''].filter(Boolean).join('; ')+'). Nada foi recebido. Atualize o Linha dos dois celulares e transmita de novo.');
+    if(!o.drivePrivado&amp;&amp;!o.mt.length&amp;&amp;!o.mm.length&amp;&amp;!(o.rt||[]).length)throw new Error('O arquivo do colega está vazio: nenhum turno, atendimento ou rotina. Nada foi recebido.')}   /* o QR privado pode levar só a configuração do Drive */
    const rec={de:(o.origem||{}).n||'',deId:(o.origem||{}).id||'',em:new Date().toISOString()};
    const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],r={dados:true,tn:0,ta:0,tj:0,an:0,aa:0,aj:0};
    const R=lerLS('mm.rotinas',[]);r.rn=0;r.ra=0;r.rj=0;
    for(const item of o.rt||[]){
-    if(!Array.isArray(R)||!Array.isArray(item?.linhas)||!MM?.rotPronta(item,hojeISO()))throw Error('Rotina incompleta. Confira o técnico, a data e os minutos.');
+    if(!Array.isArray(R)||!Array.isArray(item?.linhas)||!MM?.rotPronta(item,hojeISO()))throw Error('Rotina incompleta. Confira o técnico, a data e os minutos. Nada foi recebido.');
     const i=R.findIndex(x=>x.id===item.id);
     if(i<0){R.push({...item,recebido:rec});r.rn++}
     else if(Date.parse(item.atualizadoEm)>(Date.parse(R[i].atualizadoEm)||0)){R[i]={...item,recebido:R[i].recebido||rec};r.ra++}
     else r.rj++;
    }
-   for(const t of o.mt){if(!t||!t.id||!t.fechado)continue;const i=T.findIndex(x=>x&amp;&amp;x.id===t.id);
+   for(const t of o.mt){const i=T.findIndex(x=>x&amp;&amp;x.id===t.id);
     if(i<0){T.push({...t,recebido:rec});r.tn++}
     else if(T[i].fechado&amp;&amp;String(t.fechadoEm||'')>String(T[i].fechadoEm||'')){T[i]={...t,recebido:T[i].recebido||rec};r.ta++}
     else r.tj++}
    const grau=a=>(a.sit==='concluida'?2:0)+(a.fim?1:0);
-   for(const a of o.mm){if(!a||!a.id)continue;const i=A.findIndex(x=>x&amp;&amp;x.id===a.id);
+   for(const a of o.mm){const i=A.findIndex(x=>x&amp;&amp;x.id===a.id);
     if(i<0){A.push({...a,recebido:rec});r.an++}
     else if(a.atualizadoEm?String(a.atualizadoEm)>String(A[i].atualizadoEm||''):!A[i].atualizadoEm&amp;&amp;grau(a)>grau(A[i])){
      const anterior=A[i],fotos=(anterior.fotos||[]).map(f=>(a.fotos||[]).find(x=>x.id===f.id)||f);
