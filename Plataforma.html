@@ -3547,7 +3547,7 @@ const vacLogin = (() => {
   const bloqueio = id => { const x = lj('vac.login.erros', {})[id]; return x &amp;&amp; x.ate &amp;&amp; x.ate > Date.now() ? x.ate : 0; };
   function errou(id) { const E = lj('vac.login.erros', {}), x = E[id] &amp;&amp; E[id].ate &amp;&amp; E[id].ate <= Date.now() ? { n: 0 } : (E[id] || { n: 0 }); x.n = (x.n || 0) + 1; if (x.n >= MAX_ERR) x.ate = Date.now() + BLOQ_MS; E[id] = x; ls('vac.login.erros', JSON.stringify(E)); return x; }
   /* ---- interface ---- */
-  let el = null, modo = {}, inertes = [];
+  let el = null, modo = {}, inertes = [], origem = null;   /* origem: o botão que abriu a janela; quem desiste volta a ele */
   function css() {
     if (document.getElementById('vacLoginCss')) return; const st = document.createElement('style'); st.id = 'vacLoginCss';
     st.textContent = ':root{--vl-veil:rgba(10,16,22,.62);--vl-bg:#ffffff;--vl-ink:#16202a;--vl-mute:#5a6775;--vl-line:#d3dae1;--vl-in:#f3f5f8;--vl-acc:#1d5fa8;--vl-acc-ink:#fff;--vl-chip:#e9eef3;--vl-crit:#c22a2a;--vl-ok:#19713f;--vl-warn:#8f5a00}' +
@@ -3583,10 +3583,14 @@ const vacLogin = (() => {
   const limpaPin = id => { const L = [...el.querySelectorAll('#' + id + ' input')]; L.forEach(i => i.value = ''); if (L[0]) L[0].focus(); };
   const quem = u => { const p = perfilDe(u), f = funcao(u); return '<div class="vl-who"><div class="vl-av" aria-hidden="true">' + e(String(u.nome || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()) + '</div><div><b>' + e(u.nome) + '</b><span>' + e([f, p ? 'perfil ' + (p.nome || p.codigo) : u.perfil ? 'perfil ' + u.perfil : ''].filter(Boolean).join(' · ')) + '</span></div></div>'; };
   const msg = (t, c) => { const m = el &amp;&amp; el.querySelector('#vlMsg'); if (m) { m.className = 'vl-msg ' + (c || ''); m.textContent = t; } };
-  function corpo(h) { el.querySelector('.vl-b').innerHTML = h; }
+  function corpo(h) { el.querySelector('.vl-b').innerHTML = h; const x = el.querySelector('#vlX'); if (x) x.onclick = desiste; }
+  function desiste() { if (gravando) return; const o = origem; fechar(); try { if (o &amp;&amp; o.isConnected) o.focus({ preventScroll: true }); } catch (x) { } }
   function fechar(v) { if (!el) return; el.remove(); el = null; for (const n of inertes) n.inert = false; inertes = []; if (v !== 'reabre') try { if (window.__vacEmbedded) parent.vacAppHost.conferePessoa(); } catch (x) { } }   /* TROCA-PESSOA: o quadro do login também recomeça, agora que a janela saiu */
   function abrir(op) {
-    modo = op || {}; if (el) fechar('reabre'); css();
+    /* LOGIN-PEDIDO: trocar só vale com sessão e guarda de quem ela é (dono). Sem sessão, ou se outra pessoa entrar por outra aba, a janela fecha como as demais: entrar por cima dela trocava a pessoa sem perguntar */
+    const s0 = sessao(); modo = { ...(op || {}) }; modo.trocar = !!(modo.trocar &amp;&amp; s0); modo.dono = modo.trocar ? String(s0.id) : '';
+    if (el) fechar('reabre'); else try { const d = document.hasFocus() || !window.__vacEmbedded ? document : parent.document, a = d.activeElement; origem = a &amp;&amp; a !== d.body &amp;&amp; a.tagName !== 'IFRAME' ? a : null; } catch (x) { origem = null; }
+    css();
     el = document.createElement('div'); el.className = 'vlog'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vlT');
     el.innerHTML = '<div class="vl-d"><div class="vl-h"><div class="vl-t" id="vlT">Sistema de gestão Vacutainer<small>' + e(nomePagina()) + ' · Linha Vacutainer</small></div><img class="vl-logo" alt="Logo" src="' + e(logoSrc()) + '"></div><div class="vl-b"></div>' +
       '<div class="vl-f"><span id="vlSes">Sessão até o fim do turno neste computador</span><span>' + e(typeof PAGE !== 'undefined' ? (nomePagina() + ' ' + (PAGE.versao || '')) : '') + '</span></div></div>';
@@ -3595,12 +3599,13 @@ const vacLogin = (() => {
     const im = el.querySelector('.vl-logo'), alt = im.getAttribute('src'); const fila = ['Marca/BD_2-Color_RGB.svg'].concat(alt ? [alt] : []); im.onerror = () => { const n = fila.shift(); if (n) im.src = n; else im.hidden = true; }; im.src = 'IMAGENS/Marca/BD_2-Color_RGB.svg';
     for (const n of document.body.children) if (!n.inert) { n.inert = true; inertes.push(n); }
     document.body.appendChild(el);
-    if (modo.trocar &amp;&amp; sessao()) passoConta(); else passoId();
+    if (modo.trocar) passoConta(); else passoId();
   }
+  const cancelar = () => modo.trocar &amp;&amp; sessao() || consulta() ? '<button type="button" class="vl-btn" id="vlX">Cancelar</button>' : '';   /* na consulta sempre há saída */
   function semCadastro() {
     const h = hook(); el.dataset.passo = 'semcad';
     corpo('<p>Este computador ainda não tem o cadastro de usuários. ' + (h ? 'Conecte a pasta da rede da linha para conferir o seu ID.' : 'Conecte a pasta da rede da linha uma vez (botão “Conectar pasta”, no alto da plataforma) para trazer o cadastro.') + '</p><div class="vl-msg" id="vlMsg"></div><div class="vl-a">' +
-      (h &amp;&amp; h.conectar ? '<button type="button" class="vl-btn p" id="vlCon">Conectar pasta</button>' : '<a class="vl-btn p" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Abrir a Administração</a>') +
+      (h &amp;&amp; h.conectar ? '<button type="button" class="vl-btn p" id="vlCon">Conectar pasta</button>' : '<a class="vl-btn p" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Abrir a Administração</a>') + cancelar() +
       '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
     const c = el.querySelector('#vlCon'); if (c) c.onclick = async () => { try { await h.conectar(); } catch (x) { msg(String(x.message || x), 'e'); } if (cad()) passoId(); };
     el.querySelector('#vlDemo').onclick = () => { try { vacDemo.entrar(); } catch (x) { } };
@@ -3609,7 +3614,7 @@ const vacLogin = (() => {
     if (!cad()) return semCadastro();
     el.dataset.passo = 'id'; const id0 = modo.trocar ? '' : lg('vac.userId') || '';
     corpo('<label class="vl-l" for="vlId">ID / matrícula<input class="vl-i" id="vlId" autocomplete="off" value="' + e(id0) + '" placeholder="ex.: 104233"></label><div class="vl-msg" id="vlMsg"></div>' +
-      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Continuar</button>' + (modo.trocar &amp;&amp; sessao() ? '<button type="button" class="vl-btn" id="vlX">Cancelar</button>' : '') + '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
+      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Continuar</button>' + cancelar() + '<span class="vl-sp"></span><button type="button" class="vl-lk" id="vlDemo">Ver a demonstração</button></div>');
     if (aviso) msg(aviso[0], aviso[1]);
     const i = el.querySelector('#vlId'); i.focus(); i.select();
     const ir = () => { const v = i.value.trim(); if (!v) return msg('Digite o seu ID.', 'e'); if (/[\/#]/.test(v) || v.length > 30) return msg('ID inválido.', 'e'); const u = usuario(v);
@@ -3618,10 +3623,9 @@ const vacLogin = (() => {
       if (!u.senha || !u.senha.hash) return criarSenha(u, false);
       passoSenha(u); };
     i.onkeydown = ev => { if (ev.key === 'Enter') ir(); }; el.querySelector('#vlOk').onclick = ir;
-    const x = el.querySelector('#vlX'); if (x) x.onclick = fechar;
     el.querySelector('#vlDemo').onclick = () => { try { vacDemo.entrar(); } catch (z) { } };
   }
-  function irPortal(txt, h) { corpo('<p>' + txt + '</p><div class="vl-a"><a class="vl-btn p" href="' + e(portalHref(h)) + '">Ir para a Administração</a><button type="button" class="vl-lk" id="vlVolta">Voltar</button></div>'); el.querySelector('#vlVolta').onclick = () => passoId(); }
+  function irPortal(txt, h) { corpo('<p>' + txt + '</p><div class="vl-a"><a class="vl-btn p" href="' + e(portalHref(h)) + '">Ir para a Administração</a>' + cancelar() + '<button type="button" class="vl-lk" id="vlVolta">Voltar</button></div>'); el.querySelector('#vlVolta').onclick = () => passoId(); }
   function naoCadastrado(id) {
     const h = hook();
     if (!h) return irPortal('O ID <b>' + e(id) + '</b> não está no cadastro. O primeiro acesso (nome, ID e senha) é feito na Administração.', 'entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''));
@@ -3631,7 +3635,7 @@ const vacLogin = (() => {
       (T.length ? '<label class="vl-l">Turno<select class="vl-i vl-n" id="vlTurno"><option value="">–</option>' + T.map(t => '<option value="' + e(t.codigo) + '">' + e(t.codigo + ' · ' + (t.nome || '')) + '</option>').join('') + '</select></label>' : '') +
       '<label class="vl-l">Especialidade ou área (opcional)<input class="vl-i vl-n" id="vlEsp" placeholder="ex.: mecânica, qualidade"></label>' +
       '<div class="vl-l">Crie a senha (6 números)' + pinHtml('vlP1') + '</div><div class="vl-l">Repita a senha' + pinHtml('vlP2') + '</div><div class="vl-msg" id="vlMsg"></div>' +
-      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Cadastrar e entrar</button><button type="button" class="vl-lk" id="vlVolta">Voltar</button></div>');
+      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Cadastrar e entrar</button>' + cancelar() + '<button type="button" class="vl-lk" id="vlVolta">Voltar</button></div>');
     ligaPin('vlP1', null); ligaPin('vlP2', null); el.querySelector('#vlNome').focus();
     el.querySelector('#vlVolta').onclick = () => passoId();
     el.querySelector('#vlOk').onclick = async () => {
@@ -3639,7 +3643,7 @@ const vacLogin = (() => {
       if (nome.length < 3) return msg('Informe o seu nome.', 'e');
       const er = conferirNova(a, b); if (er) return msg(er, 'e');
       const ok = el.querySelector('#vlOk'); ok.disabled = true;
-      try { const s = await gerar(a, false, nome), tu = el.querySelector('#vlTurno'), u = { codigo: id, nome, perfil: 'CONSULTA', turno: tu &amp;&amp; tu.value || null, especialidade: el.querySelector('#vlEsp').value.trim() || null };
+      try { const meu = el, s = await gerar(a, false, nome); if (el !== meu) return; const tu = el.querySelector('#vlTurno'), u = { codigo: id, nome, perfil: 'CONSULTA', turno: tu &amp;&amp; tu.value || null, especialidade: el.querySelector('#vlEsp').value.trim() || null };
         await gravarConta(u, () => h.autocadastro(u, s)); entrou(usuario(id) || u, 'Cadastro feito.', null); }
       catch (x) { ok.disabled = false; msg('Não consegui cadastrar: ' + (x.message || x), 'e'); }
     };
@@ -3649,25 +3653,25 @@ const vacLogin = (() => {
     const h = hook();
     if (!h) return irPortal(provisoria ? 'Você entrou com uma senha provisória. Crie a sua senha definitiva na Administração.' : '<b>' + e(u.nome) + '</b>, a sua senha ainda não foi criada. Crie a senha de 6 números na Administração (uma vez só).', 'entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''));
     corpo(quem(u) + '<p>' + (provisoria ? 'Você entrou com a senha provisória. Crie agora a sua senha.' : 'Primeiro acesso: crie a sua senha de 6 números.') + '</p><div class="vl-l">Nova senha' + pinHtml('vlP1') + '</div><div class="vl-l">Repita a senha' + pinHtml('vlP2') + '</div><div class="vl-msg" id="vlMsg"></div>' +
-      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Criar senha e entrar</button><button type="button" class="vl-lk" id="vlVolta">Não sou eu</button></div>');
+      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Criar senha e entrar</button>' + cancelar() + '<button type="button" class="vl-lk" id="vlVolta">Não sou eu</button></div>');
     const L1 = ligaPin('vlP1', () => { const L2 = el.querySelectorAll('#vlP2 input'); if (L2[0]) L2[0].focus(); }); ligaPin('vlP2', null); L1[0].focus();
     el.querySelector('#vlVolta').onclick = () => passoId();
     el.querySelector('#vlOk').onclick = async () => {
       const a = pin('vlP1'), er = conferirNova(a, pin('vlP2')); if (er) return msg(er, 'e');
       const ok = el.querySelector('#vlOk'); ok.disabled = true;
-      try { const s = await gerar(a, false, u.nome); const ult = await gravarConta(u, () => h.criarSenha(u, s, provisoria ? 'troca da senha provisória' : '1º acesso: senha criada pela pessoa')); entrou(usuario(u.codigo) || u, 'Senha criada.', ult); }
+      try { const meu = el, s = await gerar(a, false, u.nome); if (el !== meu) return; const ult = await gravarConta(u, () => h.criarSenha(u, s, provisoria ? 'troca da senha provisória' : '1º acesso: senha criada pela pessoa')); entrou(usuario(u.codigo) || u, 'Senha criada.', ult); }
       catch (x) { ok.disabled = false; msg('Não consegui gravar a senha: ' + (x.message || x), 'e'); }
     };
   }
   function passoSenha(u) {
     corpo(quem(u) + '<div class="vl-l">Senha (6 números)' + pinHtml('vlP1') + '</div><div class="vl-msg" id="vlMsg"></div>' +
-      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Entrar</button><button type="button" class="vl-lk" id="vlVolta">Não sou eu</button><span class="vl-sp"></span><button type="button" class="vl-lk" id="vlEsq">Esqueci a senha</button></div>');
+      '<div class="vl-a"><button type="button" class="vl-btn p" id="vlOk">Entrar</button>' + cancelar() + '<button type="button" class="vl-lk" id="vlVolta">Não sou eu</button><span class="vl-sp"></span><button type="button" class="vl-lk" id="vlEsq">Esqueci a senha</button></div>');
     const ok = el.querySelector('#vlOk'), trava = () => { const b = bloqueio(u.codigo); if (!b) return false; msg(MAX_ERR + ' senhas erradas. Este ID está bloqueado neste computador até ' + new Date(b).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.', 'e'); ok.disabled = true; el.querySelectorAll('#vlP1 input').forEach(i => i.disabled = true); return true; };
     let indo = false;
     const ir = async () => {
       if (indo || trava()) return; const p = pin('vlP1'); if (p.length < 6) return msg('A senha tem 6 números.', 'e');
       indo = true; ok.disabled = true; msg('Conferindo…', '');
-      const certo = await confere(u, p); indo = false; ok.disabled = false;
+      const meu = el, certo = await confere(u, p); if (el !== meu) return; /* cancelou, ou alguém entrou por outra aba, enquanto conferia */ indo = false; ok.disabled = false;
       if (!certo) { const x = errou(u.codigo); limpaPin('vlP1'); if (!trava()) msg('Senha errada. ' + (MAX_ERR - x.n) + ' tentativa(s) antes de bloquear por 5 minutos neste computador.', 'e'); return; }
       if (u.senha.provisoria) return criarSenha(u, true);
       let ult; try { ult = abrirSessao(u); } catch (x) { limpaPin('vlP1'); return msg(x.message, 'e'); }
@@ -3691,7 +3695,7 @@ const vacLogin = (() => {
     if (grava()) {
       const meu = el; el.dataset.passo = 'gravando';
       corpo('<p role="status"><b>Terminando de gravar</b></p><p class="vl-s">A troca segue quando a gravação em curso terminar.</p><div class="vl-a"><button type="button" class="vl-btn p" id="vlVolta">Voltar</button></div>');
-      el.querySelector('#vlVolta').onclick = fechar; el.querySelector('#vlVolta').focus();
+      el.querySelector('#vlVolta').onclick = desiste; el.querySelector('#vlVolta').focus();
       for (const t0 = performance.now(); grava() &amp;&amp; performance.now() - t0 < (window.__vacPrazoTrocaMs || 30000);) { await new Promise(r => setTimeout(r, 100)); if (el !== meu) return; }
       if (grava()) try { if (window.__vacEmbedded) parent.vacAppHost.esgotar(); else window.vacPagina.esgota(); } catch (x) { }
     }
@@ -3699,7 +3703,7 @@ const vacLogin = (() => {
     if (!L.length) return segue();
     el.dataset.passo = 'texto';
     corpo('<p><b>Há texto não salvo</b> em ' + e(L.join(', ')) + '.</p><p class="vl-s">Volte para salvar. Depois da troca, ele é descartado.</p><div class="vl-a"><button type="button" class="vl-btn p" id="vlVolta">Voltar</button><button type="button" class="vl-btn" id="vlDescarta">Descartar e trocar</button></div>');
-    el.querySelector('#vlVolta').onclick = fechar; el.querySelector('#vlDescarta').onclick = segue; el.querySelector('#vlVolta').focus();
+    el.querySelector('#vlVolta').onclick = desiste; el.querySelector('#vlDescarta').onclick = segue; el.querySelector('#vlVolta').focus();
   }
   function passoConta() {
     const u = usuario(lg('vac.userId')) || { nome: lg('vac.user') || '', codigo: lg('vac.userId') || '' }, s = sessao(), h = hook();
@@ -3707,7 +3711,7 @@ const vacLogin = (() => {
       '<div class="vl-a"><button type="button" class="vl-btn" id="vlTroca">Trocar usuário</button>' + (h ? '<button type="button" class="vl-btn" id="vlSenha">Trocar minha senha</button>' : '<a class="vl-btn" href="' + e(portalHref('entrar=' + (typeof PAGE !== 'undefined' ? PAGE.id : ''))) + '">Trocar minha senha (Administração)</a>') +
       '<button type="button" class="vl-btn" id="vlLay" title="Apaga as suas escolhas de layout (cartões, grupos recolhidos, itens do e-mail…) e volta ao padrão do seu perfil">Restaurar meu layout</button><button type="button" class="vl-btn" id="vlSair">Sair</button><span class="vl-sp"></span><button type="button" class="vl-btn p" id="vlX">Fechar</button></div>');
     el.querySelector('#vlTroca').onclick = () => antesDeTrocar(() => { modo.trocar = true; passoId(); });
-    el.querySelector('#vlSair').onclick = () => antesDeTrocar(sair); el.querySelector('#vlX').onclick = fechar;
+    el.querySelector('#vlSair').onclick = () => antesDeTrocar(sair);
     { const r = el.querySelector('#vlLay'); if (r) r.onclick = () => { if (confirm('Voltar ao layout padrão do seu perfil? As suas escolhas de cartões, grupos e itens do e-mail serão apagadas (em todos os computadores).') &amp;&amp; typeof vacPrefs !== 'undefined') vacPrefs.restaurar(); }; }
     const b = el.querySelector('#vlSenha'); if (b) b.onclick = () => trocarSenha(u);
   }
@@ -3726,12 +3730,14 @@ const vacLogin = (() => {
   /* ---- ciclo: abre quando falta sessão; fecha sozinho se outra aba entrou ---- */
   function checar() {
     if (el &amp;&amp; gravando) return;
-    if (el) { if (dispensado() || (consulta() &amp;&amp; !modo.pedido) || (sessao() &amp;&amp; !modo.trocar)) fechar(); else if (el.dataset.passo === 'semcad' &amp;&amp; cad()) passoId(); return; }
+    if (el) { if (dispensado() || (consulta() &amp;&amp; !modo.pedido) || (sessao() &amp;&amp; !(modo.trocar &amp;&amp; String(sessao().id) === modo.dono))) fechar(); else if (el.dataset.passo === 'semcad' &amp;&amp; cad()) passoId(); return; }
     if (!dispensado() &amp;&amp; !consulta() &amp;&amp; !sessao()) abrir();
   }
   function iniciar() { setTimeout(checar, 400); setInterval(checar, 20000); window.addEventListener('storage', ev => { if (['vac.sessao', 'vac.userId', 'vac.cadastros'].includes(ev.key)) setTimeout(checar, 50); }); window.addEventListener('hashchange', () => setTimeout(checar, 50)); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-  return { abrir, fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; }, get gravando() { return gravando > 0; } };
+  /* LOGIN-PEDIDO (27/12/2026): quem chama de fora é um botão que a pessoa tocou: a janela é dela e, na consulta, não fecha sozinha. Antes só o avatar marcava o pedido: "Entrar com o ID" e "Minha área › Entrar"
+     fechavam em até 20 s, com o ID digitado. As automáticas (checar e a tela de entrada) não marcam */
+  return { abrir: op => abrir({ pedido: true, ...(op || {}) }), fechar, sair, sessao, gerar, confere, fraca, provisoriaNova, fimSessao, dispensado, consulta, checar, get aberto() { return !!el; }, get gravando() { return gravando > 0; } };
 })();
 /* o "Entrar" antigo do cabeçalho abre o login (trocar usuário, trocar senha, sair) */
 try { if (typeof VacEntrar !== 'undefined') VacEntrar.abrir = () => vacLogin.abrir({ trocar: true }); } catch (e) { }
@@ -3971,7 +3977,7 @@ const vacPrefs = (() => {
 /* 1.8.9 · porta(true): a tela de entrada da plataforma mostra só a janela de login desta página, sobre o fundo dela (o resto fica invisível) */
 window.vacAutenticacao = { abrir: op => vacLogin.abrir({ ...(op || {}), pedido: true }), sessao: () => vacLogin.sessao(), sair: () => vacLogin.sair(), aberto: () => vacLogin.aberto, gravando: () => vacLogin.gravando,
   porta: on => { const r = document.documentElement; if (!document.getElementById('vacPortaCss')) { const st = document.createElement('style'); st.id = 'vacPortaCss'; st.textContent = 'html.vac-porta,html.vac-porta body{background:transparent!important}html.vac-porta body>*:not(.vlog){visibility:hidden!important}html.vac-porta .vlog{background:transparent!important;backdrop-filter:none!important;place-items:center!important}'; document.head.appendChild(st); }
-    r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir(); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
+    r.classList.toggle('vac-porta', !!on); if (on &amp;&amp; !vacLogin.sessao() &amp;&amp; !vacLogin.aberto) vacLogin.abrir({ pedido: false }); if (!on &amp;&amp; vacLogin.aberto &amp;&amp; (vacLogin.dispensado() || vacLogin.consulta())) vacLogin.fechar(); } };
 
 /* NAV-03 (consultoria QA, 20/12/2026) · dentro da plataforma o quadro do módulo cresce com o conteúdo e quem rola é a janela da casca;
    o scrollTo(0, 0) que o módulo faz ao trocar de tela (ex.: Explorar dados) não alcançava essa janela. Agora, ao pedir o topo,
@@ -78377,70 +78383,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.10",
-      "sha256": "ae2c0e0ba5006e149196f8184313964b5bf6f1d781b5290961aec859d2e65f3b",
-      "bytes": 3116714
+      "sha256": "0a127bb95f07562e9907aef4a6e4587e87d1a8e512b924ed0e61db2363dd5e5f",
+      "bytes": 3118228
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "7c69e77e89193360cd46d2c9baa9450345cafffe7b1a75fd81635d4c6ae0603a",
-      "bytes": 1380059
+      "sha256": "b9bebc0e56fa3fbda829f9c0b173bfbb5108d663784bc61a04606f5425a71e1e",
+      "bytes": 1381573
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.5",
-      "sha256": "b83509cf510fdf0f2e4bc0568198edde26889b6a07eebb687b6449c88560aa18",
-      "bytes": 1975844
+      "sha256": "b5fac5dfdd79fc0772ac7fda1df52ff59de6b3f897a28c968cb1753a84b4bc9a",
+      "bytes": 1977358
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "12034e4fb03f558abd92eb4c6040bd14c467d19608948ce73e5f77c12ec62341",
-      "bytes": 1176756
+      "sha256": "2ab6d9d60c76dfc8eef796d23ba6438838926ddca7406509dfd37bb9e3e8d0bc",
+      "bytes": 1178270
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "afc85727d4dc8506d08088c816c15b4718d58dc4884606165f4ea025627e109c",
-      "bytes": 1095098
+      "sha256": "ed4c23bf13374fae84cc09a57417a5c1177cb897501e7d2ecb8e1892a61b5934",
+      "bytes": 1096612
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "f564a30a21da0f3f29bd543a21d5e31d1da8fff5c2a940013411cda78797fc86",
-      "bytes": 1039198
+      "sha256": "138a2aa2828f8a1bcee4deabe68a2b85b1ab6c060dbf090b1e957ee583a977d4",
+      "bytes": 1040712
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "fa9c2557c835621a3869e5339dfa6c38b75614929c4747143d7ede448b3df9ec",
-      "bytes": 1917487
+      "sha256": "6eb207593b92ea3b9749f38896a615773746857d166eb6e524104766dbba2560",
+      "bytes": 1919001
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "188b746a0d717cecb91cf9d0df7a8420d43cd3938fa471227f769fa74cb4ff47",
-      "bytes": 873034
+      "sha256": "2a2cfa48ceef16389fa1dda51ff6f08f5a22c1f665285d088fc6f23fa23d8e83",
+      "bytes": 874548
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.12",
-      "sha256": "1598ef461ee50262e814a64f9d30b0646751625cba1ddc440119bf543e0e2102",
-      "bytes": 2033139
+      "sha256": "66f4d10ed99a5b7c68700dc00e091ca036584f02c652ed4be37dea82fdadbdbf",
+      "bytes": 2034653
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "476a31d96774b1d4515334ab878a8989b2ad41babc0dd1e25c9ff56d1fd16568",
+  "enginesSha256": "82f568ef50e1b4a9e0e880721b0e83d071419e33b32d6ef92e602fc4dec569c0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
