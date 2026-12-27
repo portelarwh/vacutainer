@@ -4,6 +4,10 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## AVISO-PRAZO · O prazo de um aviso não apaga o seguinte · plataforma 4.0.8 (27/12/2026; em revisão)
+
+O aviso da casca some sozinho em 7 segundos. Cada prazo apaga só o próprio aviso. Antes, se o prazo de um vencia junto com o pedido do próximo, o novo era apagado sem aparecer: quem entrava no lugar de outra pessoa podia não ver "O texto que outra pessoa não salvou foi descartado". O texto era descartado do mesmo jeito; faltava só o aviso. Teste: `casca-aviso-prazo`, que força essa ordem.
+
 ## FIM-ANTES · O alerta do Lançamento oferece "Produção encerrada antes" · plataforma 4.0.9, Produção 3.2.9 (27/12/2026; em revisão)
 
 Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção" e quem lançava era levado a registrar parada. O aviso agora oferece o mesmo "Produção encerrada antes" do Abono.
