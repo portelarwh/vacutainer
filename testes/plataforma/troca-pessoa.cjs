@@ -184,6 +184,10 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
     await caso('depois da recarga do layout de quem entrou, a Administração volta a ligar a pasta', async () => { await religa(await quadro0(A.p, 'portal')); });
     for (const m of ['portal', 'gel', 'perdas', 'oee']) await caso('Restaurar meu layout: ' + TITULO[m] + ' volta a ligar a pasta', async () => {
       await vai(A, m); await quieta(A); await recarrega(A.f); await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); });
+    /* RECARGA-CALA (27/12/2026): a página para 1,2 s entre avisar a recarga e sair; o relato atrasado dela ("pronta e conectada") apagava o aviso, e a casca nunca mais ligava a pasta */
+    for (const m of ['perdas', 'gel', 'portal']) await caso('computador lento: Restaurar meu layout com a página parada antes de sair: ' + TITULO[m] + ' volta a ligar a pasta', async () => {
+      await vai(A, m); await quieta(A); await recarrega(A.f); await A.p.evaluate(() => { const h = vacAppHost, r = h.status; h.status = function (id, s) { const x = r.apply(h, arguments); if (s.recarga) { h.status = r; const t = performance.now(); while (performance.now() - t < 1200); } return x; }; });
+      await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); });
     A.rota = ''; await vai(A, 'portal');
     await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
       await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
