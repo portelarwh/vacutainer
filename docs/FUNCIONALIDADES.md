@@ -71,7 +71,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Limite.** Abonar pode piorar o nível em casos raros. O abono reduz a perda total e o tempo planejado; a perda explicada sobe, mas a divergência pode passar do limite. Visto: de Média, com 53,86% explicada, para Baixa, com 70,80%. Segue a regra aprovada (abaixo do mínimo junto com divergência acima do limite é crítico).
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
-## N-HOJE · No dia de hoje, o OEE conta até a última hora lançada (27/12/2026; em revisão)
+## N-HOJE · No dia de hoje, o OEE conta até a última hora lançada · plataforma 4.0.13, Produção 3.2.11, Gel 3.1.6, Administração 3.1.13 (27/12/2026; em revisão)
 
 Uma hora a 80% com 15 em branco aparecia como 5%, porque as horas que ainda não chegaram contavam como perda. Critério do responsável (26/12/2026): no dia de hoje, o OEE conta só até a última hora lançada, com o selo "faltam N horas"; encerrado o dia, conta tudo. A fórmula (Disponibilidade × Performance × Qualidade) não mudou, só o recorte de tempo.
 
