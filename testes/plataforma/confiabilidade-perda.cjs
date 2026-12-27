@@ -106,7 +106,7 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
 
   /* ---------- a ajuda diz a regra ---------- */
   await f.evaluate(() => document.querySelector('#main [data-help="oeeReliab"]').click()); await p.waitForTimeout(200);
-  conf('ajuda do cartão cita a perda explicada e o mínimo', await f.evaluate(() => { const m = document.getElementById('main').innerText, t = document.body.innerText.replace(m, ''); return /perda explicada abaixo do mínimo \(Média\)/.test(t) && /perda explicada em nível crítico \(Baixa\)/.test(t); }), true);
+  conf('ajuda do cartão cita a perda explicada e o mínimo', await f.evaluate(() => { const t = document.querySelector('.ipop').innerText; return /Baixa:[^.]*perda explicada em nível crítico\./.test(t) && /Média:[^.]*perda explicada abaixo do mínimo\./.test(t); }), true);
   conf('sem erro de JavaScript', erros, []);
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exitCode = 1; } else console.log('ok confiabilidade-perda');
 }).catch(e => { console.error(e); process.exit(1); });
