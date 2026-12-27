@@ -49,8 +49,28 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
 - **Limite.** O clique abre Pendências, que lista cobertura baixa só dos últimos 7 dias; num período mais antigo, o motivo aparece no cartão e não na lista.
-- **Limite.** No dia de hoje em andamento, as horas que ainda não passaram contam como perda, e o nível cai até a N-HOJE entrar.
+- **Dia em andamento.** Desde a N-HOJE, o nível usa o mesmo recorte do OEE: a hora que ainda não entrou na conta não é falta; a hora pulada antes da última lançada é.
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
+
+## N-HOJE · No dia de hoje, o OEE conta até a última hora lançada (27/12/2026; em revisão)
+
+Uma hora a 80% com 15 em branco aparecia como 5%, porque as horas que ainda não chegaram contavam como perda. Critério do responsável (26/12/2026): no dia de hoje, o OEE conta só até a última hora lançada, com o selo "faltam N horas"; encerrado o dia, conta tudo. A fórmula (Disponibilidade × Performance × Qualidade) não mudou, só o recorte de tempo.
+
+- **Hoje.** Dia não fechado com a data da planta, ou o dia de ontem enquanto o último turno dele não acabou (turno das 22h às 6h: até as 6h). "Pendente de conferência" não é encerrado. Fechado e reaberto hoje volta a ser dia em andamento.
+- **Última hora lançada.** Fim do último intervalo com quantidade digitada, no dia todo. Zero digitado é lançamento. Hora pulada antes dela, e turno anterior em branco, contam como perda. Hora adiantada vale o que foi digitado, com aviso. Só parada ou só scrap não é produção lançada: "—", como na N-OEE.
+- **Selo.** "até 07:00 · faltam 15 horas (3 já passaram sem lançamento)". A segunda parte impede que atrasar o lançamento esconda uma hora ruim; fica visível ao lado do OEE, não só na dica. Sem hora faltando, sem selo.
+- **Contam inteiros:** dia fechado, dia passado, turno fechado com o dia aberto, turno "sem produção", modo Dia (não há hora lançada) e dia importado.
+- **O que acompanha o recorte.** Meta em peças ("meta até agora"), meta de OEE ponderada, cor, capacidade, perdas, paradas com horário (só os minutos dentro dele) e confiabilidade. Parada e abono sem horário entram pela fração das horas contadas. O scrap entra inteiro. Semana e mês em curso usam o mesmo recorte de hoje.
+- **O que fica do dia inteiro.** Meta diária oficial, compensação, plano do mês, projeção, limite de scrap aceito, conferência e retrato do fechamento, importação, Pareto e lista de paradas. No código, quem precisa do dia inteiro pede `{ inteiro: true }` a `Engine.computeDay`.
+- **Peças fora de turno (servidor).** Não têm capacidade. Com o dia andando, contam na produção boa e ficam fora do OEE; o selo diz quantas entram ao encerrar o dia.
+- **Virada.** A tela aberta troca sozinha para o dia inteiro à meia-noite, ou no fim do turno da noite, sem perder o que está sendo digitado. O OEE pode cair nessa hora se faltou lançar.
+- **Na dúvida, o dia inteiro.** Relógio, chave ou campo ilegível nunca dá o número melhor.
+- **Resumo publicado.** Todos os campos de sempre continuam do dia inteiro (`exportsVersion` 1). Entra o campo opcional `hoje` em `porDia`, `porDiaTurno`, `porDiaCatalogo` e `porMes`, e `kpisHoje`, só com o dia em andamento: `em`, `valeAte`, `ate`, `faltam`, `partes` (fim de cada hora que falta) e os números do recorte. Quem mostra usa `vacOeeHoje` (`modulo/core/oee-hoje`), que só aceita o campo com `em` ≤ agora < `valeAte`; lido no dia seguinte, vale o dia inteiro.
+- **Onde aparece.** Produção (Lançamento, operador, Visão geral, gaveta, Histórico, Semanal, Mensal, Painel, TV, SQDCP), Início, Administração (cartões, TV, Reunião diária, relatório, newsletter), Gestão de Gel e ficha do dia.
+- **O que sai do sistema** leva a data, "até 07:00 de 15/11/2026": relatórios, PDF, e-mail, texto, newsletter, fotografia da Reunião e resumo gravado pela Administração. No Excel e no CSV vai na coluna `status`, sem mudar colunas.
+- **Não mudou.** Fórmula, dia passado, dia fechado, turnos, madrugada, classificação de paradas, metas, formato das bases, pacotes do celular e tempo programado do Paradas.
+- **Limites.** (1) Turno ainda não começado segue "—", com a meta do turno inteiro. (2) Depois das 6h, o resumo gravado durante o turno da noite deixa de valer até a próxima gravação da Produção. (3) No Gel, as linhas por turno do gráfico de OEE usam a conta própria dele (horas cheias × velocidade máxima), que não mudou. (4) O melhor ou o pior dia do período pode ser hoje, com o selo.
+- **Teste.** `oee-hoje`, `oee-hoje-export`, `oee-hoje-consumo` e `oee-hoje-textos` (modo normal, resultados escritos à mão) e `oee-hoje-chamadores`, que falha se surgir um uso novo de `computeDay` fora da lista conhecida.
 
 ## N-COR · O mesmo OEE com a mesma cor em toda tela (26/12/2026; em revisão)
 

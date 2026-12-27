@@ -21524,12 +21524,12 @@ const Exporter = {
       const scrapDiaConhecido = r.scrap > 0 || (diario ? r.scrapKnown : res.shifts.some(sr => !sr.off &amp;&amp; sr.agg.scrapKnown));
       const scDia = scrapDiaConhecido ? r4(r.scrap) : null;
       const qDia = scrapDiaConhecido ? r4(r.Q) : null, pctDia = scrapDiaConhecido ? r4(r.scrapPct) : null;
-      T['Resumo'].push([day.date, U.WD[U.weekday(day.date)], U.weekNum(day.date), lineName(day.lineId), day.status, day.origin || 'manual', ...(vazio ? Array(21).fill(null) : [r.good, r4(r.metaOp), res.officialDaily || null, r4(r.cap), r4(r.attain), r4(r.oee), r4(r.oeeTarget), r4(r.D), r4(r.P), qDia, scDia, pctDia, r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r4(r.lossTotalMin), r4(r.pphReal), r4(r.pphNom), r4(r.coverage)]), day.id]);
+      T['Resumo'].push([day.date, U.WD[U.weekday(day.date)], U.weekNum(day.date), lineName(day.lineId), [day.status, vacHojeTxt(res.hoje, true)].filter(Boolean).join(' · '), day.origin || 'manual',   /* N-HOJE: o recorte vai na situação, sem mudar colunas */  ...(vazio ? Array(21).fill(null) : [r.good, r4(r.metaOp), res.officialDaily || null, r4(r.cap), r4(r.attain), r4(r.oee), r4(r.oeeTarget), r4(r.D), r4(r.P), qDia, scDia, pctDia, r.grossMin, r.deductMin, r.netMin, r.aMin, r.pMin, r4(r.lossTotalMin), r4(r.pphReal), r4(r.pphNom), r4(r.coverage)]), day.id]);
       for (const sr of res.shifts) {
         const s = sr.r, cats = sr.ps.summary ? sr.ps.summary.segments.map(x => x.catalogId ? catName(x.catalogId) : famCode(x.familyId)).join('+') : [...new Set(res.flat.filter(f => f.ps === sr.ps).map(f => catName(f.cat)))].join('+');
         const conhecido = !sr.porDia &amp;&amp; (diario ? scrapDiaConhecido &amp;&amp; sr.scrapAllocated : sr.agg.scrapKnown);
         const sc = conhecido ? r4(s.scrap) : null, proc = conhecido ? r4(s.processed) : null, q = conhecido ? r4(s.Q) : null, branco = vazio || Engine.turnoSemLancamento(res, sr);
-        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, sr.ps.status, cats, ...(branco ? Array(15).fill(null) : [s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, sc, proc, r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), q, s.aMin + s.pMin]), sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
+        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, [sr.ps.status, branco ? '' : vacHojeTxt(s.hoje, true)].filter(Boolean).join(' · '), cats, ...(branco ? Array(15).fill(null) : [s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, sc, proc, r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), q, s.aMin + s.pMin]), sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
         if (!diario &amp;&amp; !sr.porDia) T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, branco ? null : s.good, branco ? null : proc, conhecido ? r4(s.scrapPct) : null, q]);
       }
       if (diario) T['Scrap'].push([day.date, 'total diário', 'dia', scDia, r.good, scrapDiaConhecido &amp;&amp; !vazio ? r4(r.processed) : null, pctDia, qDia]);
@@ -23485,8 +23485,8 @@ const PN_K = {
   scrap: { l: 'Scrap', g: 'Perdas', c: x => ({ v: U.pct(x.r.scrapPct, 2), s: x.r.scrapAusente ? 'não informado' : `${U.fmt(x.r.scrap)} un refugadas${scrapSelo(x.r)}`, d: PN_DELTA(x.r.scrapPct, x.pr &amp;&amp; x.pr.scrapPct, true, false) }) },
   stops: { l: 'Paradas apontadas', g: 'Perdas', c: x => ({ v: U.fmt(x.r.apontMin), u: 'min', s: `${U.fmt(x.r.events || 0)} registro(s)`, d: PN_DELTA(x.r.apontMin, x.pr &amp;&amp; x.pr.apontMin, false, false) }) },
   coverage: { l: 'Cobertura do apontamento', g: 'Perdas', c: x => ({ v: U.pct(x.r.coverage, 0), s: semB(x.r.coverage == null ? 'sem' : x.r.coverage >= db().settings.coverageMin ? 'ok' : 'warn', 'mínimo ' + U.pct(db().settings.coverageMin, 0)) }) },
-  best: { l: 'Melhor dia (OEE)', g: 'Dias', c: x => { const [b] = Panel.bestWorst(x); return { v: b ? U.pct(b.r.oee) : '—', s: b ? 'Dia ' + U.brDate(b.d.date) : '' }; } },
-  worst: { l: 'Pior dia (OEE)', g: 'Dias', c: x => { const [, w] = Panel.bestWorst(x); return { v: w ? U.pct(w.r.oee) : '—', s: w ? 'Dia ' + U.brDate(w.d.date) : '' }; } },
+  best: { l: 'Melhor dia (OEE)', g: 'Dias', c: x => { const [b] = Panel.bestWorst(x); return { v: b ? U.pct(b.r.oee) : '—', s: b ? 'Dia ' + U.brDate(b.d.date) + seloHoje(b.r) : '' }; } },
+  worst: { l: 'Pior dia (OEE)', g: 'Dias', c: x => { const [, w] = Panel.bestWorst(x); return { v: w ? U.pct(w.r.oee) : '—', s: w ? 'Dia ' + U.brDate(w.d.date) + seloHoje(w.r) : '' }; } },
   days: { l: 'Dias produtivos', g: 'Dias', c: x => ({ v: U.fmt(x.rows.filter(o => o.r.good > 0).length), s: 'com produção no período' }) },
   planInit: { l: 'Atendimento ao plano inicial', g: 'Plano do mês', c: x => { const R = Panel.planRes(x); if (!R) return { v: '—', s: 'sem plano cadastrado para ' + U.monthName(x.b) }; return { v: fqs(R.real - R.P0.total), u: unitLbl(), s: `saldo · forecast (plano inicial) ${fq(R.P0.total)}${U.monthKey(x.a) !== U.monthKey(x.b) ? ' · mês de ' + U.monthName(x.b) : ''}` }; } },
   planPace: { l: 'Ritmo do plano', g: 'Plano do mês', c: x => { const R = Panel.planRes(x); if (!R) return { v: '—', s: 'sem plano cadastrado' }; return { v: U.pct(R.pace, 1), s: R.saldo == null ? '' : semB(Engine.sem(R.pace, db().settings.semaphore), `saldo ${fqs(R.saldo)}`, R.pace) }; } },
@@ -23768,6 +23768,7 @@ function rpAutoSummary(type, x) {
   L.push(`Período de ${U.brDate(x.a)} a ${U.brDate(x.b)}: ${nd} dia(s) com produção.`);
   if (fora) L.push(fora);
   L.push(`OEE ${U.pct(r.oee)} contra meta de ${U.pct(r.oeeTarget)} (${r.oeeGap == null ? '—' : U.pp(r.oeeGap)}). Disponibilidade ${U.pct(r.D)}, Performance ${U.pct(r.P)}, Qualidade ${U.pct(r.Q, 2)}.`);
+  if (vacHojeTxt(r.hoje)) L.push(`Dia em andamento: ${vacHojeTxt(r.hoje, true)}. OEE, meta, capacidade e perdas de hoje contam só até a última hora lançada.`);   /* N-HOJE */
   L.push(`Produção boa de ${fq(r.good)} ${u} (${U.pct(r.attain, 0)} da meta de ${fq(r.metaOp)} ${u}; capacidade ${fq(r.cap)} ${u}).`);
   L.push(`Perda de produção de ${U.fmt(r.lossTotalMin / 60, 1)} h; ${r.scrapAusente ? 'scrap não informado' : `scrap de ${U.pct(r.scrapPct, 2)} (${U.fmt(r.scrap)} un${r.scrapParcial ? '; ' + scrapFaltaTxt(r) : ''})`}.`);
   const par = A.pareto(Engine.eventsIn(db(), x.days), 'codigo').slice(0, 3);
@@ -23789,7 +23790,7 @@ function rpShiftModel(R) {
   const stops = evs.filter(e => !e.ev.abono), abonos = evs.filter(e => e.ev.abono);
   const kpis = [
     { l: 'Produção boa', v: fq(r.good), u, s: `meta ${fq(r.metaOp)} ${semB(r.semAttain, U.pct(r.attain, 0), r.attain)}` },
-    { l: 'OEE', v: U.pct(r.oee), s: `meta ${U.pct(r.oeeTarget)} ${semB(r.semOee, '', r.oeeRatio)}` },
+    { l: 'OEE', v: U.pct(r.oee), s: `meta ${U.pct(r.oeeTarget)} ${semB(r.semOee, '', r.oeeRatio)}${seloHoje(r)}` },
     { l: 'Disponibilidade', v: U.pct(r.D) }, { l: 'Performance', v: U.pct(r.P), s: r.perfAlert ? 'acima de 100%: confira o PPH do catálogo, os minutos e a produção (divergência de capacidade)' : undefined }, { l: 'Qualidade', v: U.pct(r.Q, 2) },
     { l: 'Scrap', v: !scrapInformado(ps, day.date) &amp;&amp; day.scrapMode !== 'day' ? '—' : U.fmt(r.scrap), u: 'un', s: !scrapInformado(ps, day.date) &amp;&amp; day.scrapMode !== 'day' ? 'não informado' : U.pct(r.scrapPct, 2) },
     { l: 'Paradas', v: U.fmt(r.apontMin), u: 'min', s: `${stops.length} registro(s)` }
@@ -23802,7 +23803,7 @@ function rpShiftModel(R) {
   const stT = stops.length ? `<div class="tw"><table data-nosort="1"><thead><tr><th>Horário</th><th>Tipo</th><th>Equipamento</th><th class="n">Min</th><th>Observação</th></tr></thead><tbody>${stops.map(e => `<tr><td class="mono">${e.ev.start != null ? U.range(e.ev.start, e.ev.end) : 'sem horário'}</td><td>${esc(e.code.code + ' · ' + e.code.name)}</td><td>${esc(e.equipment ? e.equipment.name : '—')}</td><td class="n">${U.fmt(e.minutes)}</td><td class="small wrap">${esc(e.ev.note || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma parada apontada.</div>';
   const notes = [ps.off ? 'Turno sem produção' + (ps.offReason ? ': ' + ps.offReason : '') : '', ps.note, day.note ? 'Dia: ' + day.note : '', abonos.length ? 'Pausas e abonos: ' + abonos.map(e => (e.ev.note || e.code.name) + ' ' + (e.ev.start != null ? U.range(e.ev.start, e.ev.end) : U.fmt(e.minutes) + ' min')).join('; ') : ''].filter(Boolean);
   const top = stops.slice().sort((p, q) => q.minutes - p.minutes).slice(0, 3);
-  const auto = [`${ps.snap.name} de ${U.brDate(day.date)} (${U.WD[U.weekday(day.date)]}).`, `Produção boa ${fq(r.good)} ${u} contra meta de ${fq(r.metaOp)} ${u} (${U.pct(r.attain, 0)}). OEE ${U.pct(r.oee)} (meta ${U.pct(r.oeeTarget)}).`, `Paradas: ${U.fmt(r.apontMin)} min${top.length ? ' · ' + top.map(e => `${e.code.name} ${U.fmt(e.minutes)} min`).join('; ') : ''}.`, ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? 'Scrap não informado.' : `Scrap ${U.fmt(r.scrap)} un (${U.pct(r.scrapPct, 2)}).`, Sqdcp.resumoTexto(day.date, day.date, ps.shiftId), GelDia.textoTurno(day, sr, res), ps.note ? 'Observação: ' + ps.note : ''].filter(Boolean).join('\n');
+  const auto = [`${ps.snap.name} de ${U.brDate(day.date)} (${U.WD[U.weekday(day.date)]}).`, `Produção boa ${fq(r.good)} ${u} contra meta de ${fq(r.metaOp)} ${u} (${U.pct(r.attain, 0)}). OEE ${U.pct(r.oee)} (meta ${U.pct(r.oeeTarget)}).${vacHojeTxt(r.hoje) ? ` Turno em andamento: ${vacHojeTxt(r.hoje, true)}.` : ''}`, `Paradas: ${U.fmt(r.apontMin)} min${top.length ? ' · ' + top.map(e => `${e.code.name} ${U.fmt(e.minutes)} min`).join('; ') : ''}.`, ps.scrap == null &amp;&amp; day.scrapMode !== 'day' ? 'Scrap não informado.' : `Scrap ${U.fmt(r.scrap)} un (${U.pct(r.scrapPct, 2)}).`, Sqdcp.resumoTexto(day.date, day.date, ps.shiftId), GelDia.textoTurno(day, sr, res), ps.note ? 'Observação: ' + ps.note : ''].filter(Boolean).join('\n');
   return { ...base, sub: `${ps.snap.name} · ${U.brDate(day.date)} · ${U.WD[U.weekday(day.date)]} · ${stPill(ps.off ? 'sem produção' : ps.status)}`, kpis, key: `shift:${day.date}:${ps.shiftId}`, auto,
     blocks: [Sqdcp.blocoRelatorio(day.date, day.date, ps.shiftId), GelDia.blocoTurno(day, sr, res), { id: 'hh', l: 'Hora a hora', w: 'f', html: chart }, { id: 'hht', l: 'Hora a hora · tabela', w: 'f', html: tbl }, { id: 'st', l: 'Paradas do turno', w: 'f', html: stT }, { id: 'nt', l: 'Observações', w: 'f', html: notes.length ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<div class="empty">Sem observações.</div>' }].filter(Boolean) };
 }
@@ -25888,11 +25889,12 @@ const scrapTxt = r => !r || r.scrapAusente ? '—' : U.fmt(r.scrap);
 const scrapFaltaTxt = r => !r || !r.scrapParcial ? '' : 'parcial · falta em ' + [r.scrapFalta &amp;&amp; `${U.fmt(r.scrapFalta)} turno(s)`, r.scrapFaltaDias &amp;&amp; `${U.fmt(r.scrapFaltaDias)} dia(s)`].filter(Boolean).join(' e ');
 const scrapSelo = r => { const t = scrapFaltaTxt(r); return t ? ` <span class="flag on" title="Há turno com produção e sem scrap informado: Scrap, Qualidade e Performance usam só o que foi informado. O OEE não muda.">${t}</span>` : ''; };
 /* N-HOJE · selo do dia em andamento, ao lado do OEE: até que hora conta, quantas horas faltam e quantas já passaram sem lançamento */
-const seloHoje = r => { const t = r &amp;&amp; vacHojeTxt(r.hoje); return t ? ` <span class="flag on selo-hoje" title="Dia em andamento: OEE, meta, capacidade e perdas contam só até a última hora lançada. Encerrado o dia, conta tudo.">${esc(t)}</span>` : ''; };
+let seloSai = false;   /* relatório, PDF, e-mail e Excel saem do sistema e não se corrigem depois: ali o selo leva a data */
+const seloHoje = r => { const t = r &amp;&amp; vacHojeTxt(r.hoje, seloSai); return t ? ` <span class="flag on selo-hoje" title="Dia em andamento: OEE, meta, capacidade e perdas contam só até a última hora lançada. Encerrado o dia, conta tudo.">${esc(t)}</span>` : ''; };
 /* rótulo da meta em peças ao lado de um número cortado */
 const rotMeta = r => r &amp;&amp; vacHojeTxt(r.hoje) ? 'meta até agora' : 'meta';
 const avisoHoje = (days, f = App.filters) => {
-  const h = Engine.recorteHoje(db(), days, f), t = vacHojeTxt(h), D = h ? null : (days || []).find(d => d.modoLanc === 'dia' &amp;&amp; d.status !== 'fechado' &amp;&amp; d.date === U.today()), ad = h &amp;&amp; h.adiantadas;
+  const h = Engine.recorteHoje(db(), days, f), t = vacHojeTxt(h, seloSai), D = h ? null : (days || []).find(d => d.modoLanc === 'dia' &amp;&amp; d.status !== 'fechado' &amp;&amp; d.date === U.today()), ad = h &amp;&amp; h.adiantadas;
   if (D &amp;&amp; Engine.diaQtd(D) != null) return `<p class="small nota-hoje" role="note" style="margin:6px 0">${I.warn} Hoje foi lançado pelo total do dia: não há hora lançada, e o OEE conta o dia inteiro.</p>`;
   if (!t &amp;&amp; !ad) return '';
   return `<p class="small nota-hoje" role="note" style="margin:6px 0">${I.warn} ${t ? `Dia em andamento · <b>${esc(t)}</b>. O OEE, a meta, a capacidade e as perdas de hoje contam só até a última hora lançada; encerrado o dia, contam tudo.${h.paradaMin > 0 ? ` ${U.fmt(h.paradaMin)} min de parada depois dessa hora ficam fora até lá.` : ''}` : ''}${ad ? ` ${ad} hora(s) lançada(s) antes de acontecer: confira.` : ''}</p>`;
@@ -27420,14 +27422,14 @@ const RpTab = {
     }
     const notaTotal = T.mod === 'paradas' ? 'O total soma os minutos apontados de cada evento, inclusive trechos simultâneos.' : 'OEE do total = Σ produção boa ÷ Σ capacidade (sem média de médias).';
     const html = this.tabela(cab, L, L.length ? total : null) + `<p class="small muted">${L.length} linha(s)${fNome ? ' · ' + esc(fNome) : ''}. ${notaTotal} No Excel saem todas as linhas.</p>` + (T.mod === 'lotes' ? '' : avisoForaOee(days, this.filtro(T))) + (T.mod === 'turno' &amp;&amp; !T.turno ? notaTurnoVazio(days) : '');
-    const kpis = tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? [{ l: 'Produção boa', v: fq(tot.good), u }, { l: 'Atendimento', v: U.pct(tot.attain, 1) }, { l: 'OEE', v: U.pct(tot.oee, 2) }, { l: 'Dias', v: String(diasNoOee(days, this.filtro(T))) }] : [];
-    const auto = `${M[1]} de ${U.brDate(T.from)} a ${U.brDate(T.to)}${fNome ? ' (' + fNome + ')' : ''}: ${L.length} linha(s).` + (tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? ` Produção boa ${fq(tot.good)} ${u}, atendimento ${U.pct(tot.attain, 1)}, OEE ${U.pct(tot.oee, 2)}.` : '');
+    const kpis = tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? [{ l: 'Produção boa', v: fq(tot.good), u }, { l: 'Atendimento', v: U.pct(tot.attain, 1) }, { l: 'OEE', v: U.pct(tot.oee, 2), s: vacHojeTxt(tot.hoje, true) || undefined }, { l: 'Dias', v: String(diasNoOee(days, this.filtro(T))) }] : [];
+    const auto = `${M[1]} de ${U.brDate(T.from)} a ${U.brDate(T.to)}${fNome ? ' (' + fNome + ')' : ''}: ${L.length} linha(s).` + (tot &amp;&amp; T.mod !== 'paradas' &amp;&amp; T.mod !== 'lotes' ? ` Produção boa ${fq(tot.good)} ${u}, atendimento ${U.pct(tot.attain, 1)}, OEE ${U.pct(tot.oee, 2)}.${vacHojeTxt(tot.hoje) ? ` Dia em andamento: ${vacHojeTxt(tot.hoje, true)}.` : ''}` : '');
     return { type: 'tables', title: 'Tabela · ' + M[1], sub: `${U.brDate(T.from)} a ${U.brDate(T.to)}${fNome ? ' · ' + fNome : ''}`, a: T.from, b: T.to, x: null, kpis, blocks: [{ id: 'tab', l: M[1], w: 'f', html }], key: `tables:${T.mod}:${T.from}:${T.to}:${T.wd.join('')}:${T.turno}:${T.fam}:${T.cat}`, auto };
   }
 };
 const byIdCat = id => (db().catalogs || []).find(c => c.id === id);
 RP_TYPES.push(['tables', 'Tabelas', 'Só tabela, sem gráfico: produção por turno, dia, semana, mês, dia da semana, catálogo, família, hora a hora, paradas e lotes, com filtros (ex.: só sábados).']);
-(() => { const m0 = rpModel; rpModel = function (R) { return R.type === 'tables' ? RpTab.model(R) : m0(R); }; })();
+(() => { const m0 = rpModel; rpModel = function (R) { seloSai = true; try { return R.type === 'tables' ? RpTab.model(R) : m0(R); } finally { seloSai = false; } }; })();
 HELP.rpTabelas = ['Relatório em tabela', [['O que é?', 'Relatório só com tabela, sem gráfico. Escolha o modelo (por turno, dia, semana, mês, dia da semana, catálogo, família, hora a hora, paradas ou lotes do MES) e filtre por período, dias da semana, turno, família e catálogo. Sai em Excel com todas as linhas, PDF, texto ou Outlook.'], ['Exemplo', 'Produção de todos os sábados de outubro do catálogo 360057: modelo "Produção por dia", De 01/10 Até 31/10, marque só Sáb e escolha o catálogo.']]];
 
 /* ===== Produção 2.4.46 · layout novo do turno no Lançamento (mockup aprovado em 11/11/2026) =====
@@ -29043,6 +29045,7 @@ const EmailDia = {
     /* cabeçalho */
     P.push(K_.cabecalho('PRODUÇÃO', turno ? 'Passagem de turno · ' + ps.snap.name : 'Resumo do dia', U.brDate(day.date) + ' · ' + U.WD[U.weekday(day.date)] + (turno &amp;&amp; ps.snap.start ? ' · ' + ps.snap.start + '–' + U.hhmm(U.toMin(ps.snap.end)) : '') + (turno &amp;&amp; ps.responsible ? ' · responsável ' + ps.responsible : '')));
     P.push(K_.situacao(semTxt, corSem(r.semOee), X.fechado ? (turno ? 'Turno fechado' : 'Dia fechado') : 'Situação: ' + X.st + ' (números parciais)'));
+    { const h = [vacHojeTxt(r.hoje, true), turno &amp;&amp; vacHojeTxt(rDia.hoje, true) ? 'acumulado do dia: ' + vacHojeTxt(rDia.hoje, true) : ''].filter(Boolean).join('; '); if (h) P.push(K_.nota(turno ? 'Turno em andamento' : 'Dia em andamento', h + '. O OEE e a meta contam só até a última hora lançada.')); }   /* N-HOJE */
     if (c.note &amp;&amp; c.note.trim()) P.push(K_.nota('Comentário', c.note.trim()));
     const pctBar = K_.barra;
     const prod = (rr, titulo) => `<div style="${F}font-size:11px;color:${mut};text-transform:uppercase;letter-spacing:.5px">${e(titulo)}</div><div style="${F}font-size:26px;font-weight:bold;color:${ink};padding-top:2px">${e(fq(rr.good))} <span style="font-size:13px;font-weight:normal;color:${mut}">${e(u)}</span></div><div style="${F}font-size:12px;color:${mut}">meta ${e(fq(rr.metaOp))} ${e(u)} &amp;middot; <b style="color:${corSem(rr.semAttain)}">${e(U.pct(rr.attain, 0))}</b> da meta</div>${pctBar(rr.attain, corSem(rr.semAttain))}`;
@@ -29123,8 +29126,8 @@ const EmailDia = {
     const R = App.rep, X = this.dados(R); if (!X) return rpText(c);
     const { day, turno, ps, r, rDia, u } = X, L = [`*${turno ? 'Passagem de turno · ' + ps.snap.name : 'Resumo do dia'}* · ${U.brDate(day.date)} (${U.WD[U.weekday(day.date)]})`, ''];
     if (c.note &amp;&amp; c.note.trim()) L.push(c.note.trim(), '');
-    L.push(`• OEE reportado${turno ? ' do turno' : ''}: ${U.pct(r.oee)} (meta ${U.pct(r.oeeTarget)})`);
-    if (turno) L.push(`• Acumulado do dia: OEE ${U.pct(rDia.oee)} · produção ${fq(rDia.good)} ${u} (${U.pct(rDia.attain, 0)} da meta)`);
+    L.push(`• OEE reportado${turno ? ' do turno' : ''}: ${U.pct(r.oee)} (meta ${U.pct(r.oeeTarget)})${vacHojeTxt(r.hoje) ? ' · ' + vacHojeTxt(r.hoje, true) : ''}`);
+    if (turno) L.push(`• Acumulado do dia: OEE ${U.pct(rDia.oee)}${vacHojeTxt(rDia.hoje) ? ' (' + vacHojeTxt(rDia.hoje, true) + ')' : ''} · produção ${fq(rDia.good)} ${u} (${U.pct(rDia.attain, 0)} da meta)`);
     L.push(`• Produção boa: ${fq(r.good)} ${u} de ${fq(r.metaOp)} ${u} (${U.pct(r.attain, 0)})`, `• D ${U.pct(r.D)} · P ${U.pct(r.P)} · Q ${U.pct(r.Q, 2)}`, `• Scrap: ${X.semScrap ? 'não informado' : r.scrapAusente ? '—' : U.pct(r.scrapPct, 2) + ' (' + U.fmt(r.scrap) + ' un)'}`);
     const par = A.pareto(X.stops, 'codigo').slice(0, 3); L.push(`• Paradas: ${U.fmt(r.apontMin)} min${par.length ? ' · ' + par.map(p => `${p.label.split(' · ').slice(1).join(' · ') || p.label} ${U.fmt(p.value)} min`).join('; ') : ''}`);
     if (RelSQ.incluir()) { const s = RelSQ.resumo(R); if (s) L.push('• ' + s); }
@@ -78302,8 +78305,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "ede5a405913c59a2486ceeb2291fbc8fed2fee3dab29330988b37b525e9cb12e",
-      "bytes": 3128292
+      "sha256": "a4829cbb6cde66eb29ddb7c7840438557c53941934ccc8c0c073c78290087075",
+      "bytes": 3129573
     },
     {
       "id": "perdas",
@@ -78365,7 +78368,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5069c3855ec1857076e19ec8563f652529f0d89b1d1bdbd35f8f7b39193f24f6",
+  "enginesSha256": "95419d66a33f0c2c70b4ae0f9be64d378672b36c7a792cc447bd3737d6243f71",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
