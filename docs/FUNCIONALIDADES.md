@@ -77,7 +77,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Limite.** Abonar pode piorar o nível em casos raros. O abono reduz a perda total e o tempo planejado; a perda explicada sobe, mas a divergência pode passar do limite. Visto: de Média, com 53,86% explicada, para Baixa, com 70,80%. Segue a regra aprovada (abaixo do mínimo junto com divergência acima do limite é crítico).
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
-## GEL-SEM-PESO · Sem pesagem do scrap, o Gel não diz "100, na meta" · plataforma 4.0.16 (27/12/2026; em revisão)
+## GEL-SEM-PESO · Sem pesagem do scrap, o Gel não diz "100, na meta" · plataforma 4.0.16, Gel 3.1.7 (27/12/2026; em revisão)
 
 Critério aprovado pelo responsável em 26/12/2026. Testes: `gel-sem-peso`, `gel-sem-scrap-dia`, `gel-soma-bate` e `gel-resposta-scrap`.
 
