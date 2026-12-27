@@ -12205,8 +12205,9 @@ const FILA_ABERTA=['a fazer','em andamento','aguardando','em validação','suspe
 const filaConta=a=>a.status!=='suspensa';
 const Fila={seg:'minhas',pag:'',agr:'prazo',todas:false,vez:null,link:false,escolhas:{}};   /* 1.9.39: abre em Minhas; Linha = tudo da linha (antiga aba Pendências) */
 /* TELA-PILOTO (26/12/2026) · sem escolha da pessoa, abre em Linha quando Minhas está vazia. Vale a escolha de cada pessoa enquanto a página estiver aberta. Decide uma vez
-   por abertura, depois da leitura (com Iniciativas em erro não se sabe se está vazia: fica em Minhas), para a releitura não trocar a visão de quem está lendo */
-function filaAbre(quem,minhas){if(Fila.link||Fila.vez===quem)return;const e=Fila.escolhas[quem];if(e){Fila.seg=e;Fila.vez=quem;return}Fila.seg='minhas';if(!MOD.at||(MOD.data.inic&amp;&amp;MOD.data.inic.erro))return;Fila.seg=minhas?'minhas':'linha';Fila.vez=quem}
+   por abertura, depois da leitura, para a releitura não trocar a visão de quem está lendo. Sem pessoa, ou com alguma página em erro, com leitura velha ou sem resumo, não se sabe se está vazia: fica em Minhas */
+const filaLida=()=>!!MOD.at&amp;&amp;systems().every(s=>{const x=MOD.data[s.id];return s.id==='portal'||s.futuro||emConstr(s)||!!(x&amp;&amp;!x.erro&amp;&amp;!x.aviso&amp;&amp;x.ex)});
+function filaAbre(quem,minhas){if(Fila.link||Fila.vez===quem)return;const e=Fila.escolhas[quem];if(e){Fila.seg=e;Fila.vez=quem;return}Fila.seg='minhas';if(!quem||!filaLida())return;Fila.seg=minhas?'minhas':'linha';Fila.vez=quem}
 function filaItens(){const R=[],ini=MOD.data.inic&amp;&amp;MOD.data.inic.ex,h=todayISO();
  if(ini&amp;&amp;Array.isArray(ini.acoes))for(const a of ini.acoes){if(!FILA_ABERTA.includes(a.status))continue;const o=FILA_ORIG[(a.origem||{}).tipo]||'Manual';
   R.push({mod:'inic',tipo:'acao',id:a.id,txt:a.titulo,sub:`${a.id}${a.checklist&amp;&amp;a.checklist[1]?` · ☑ ${a.checklist[0]}/${a.checklist[1]}`:''}`,resp:vacPessoa.nome(a.responsavelId,a.responsavel)||'',respId:vacPessoa.id(a.responsavel,a.responsavelId),apoios:a.apoios||[],apoiosIds:a.apoiosIds||[],prazo:a.prazo||null,status:a.status,link:'acao='+a.id,rot:'Iniciativas · '+o,sev:a.atrasada&amp;&amp;filaConta(a)?1:2,atrasada:filaConta(a)&amp;&amp;!!(a.atrasada||(a.prazo&amp;&amp;a.prazo<h)),suspensa:a.status==='suspensa'})}
@@ -12288,12 +12289,12 @@ function reuParcial(p,dia,tu,cb){const g=p&amp;&amp;p.geradoEm?new Date(p.gerado
  const z=n=>String(n).padStart(2,'0'),dg=g.getFullYear()+'-'+z(g.getMonth()+1)+'-'+z(g.getDate()),h=z(g.getHours())+':'+z(g.getMinutes());
  return'parcial: resumo do Paradas '+(dg===dia?'das '+h:'de '+z(g.getDate())+'/'+z(g.getMonth()+1)+' '+h)}
 const reuChave=(dia,rec)=>dia+'|'+rec;
-/* TELA-PILOTO (26/12/2026) · OEE dos 7 dias até o dia escolhido, um a um, como a Produção publicou (porDia; no recorte de turno, porDiaTurno). Só leitura: sem média, e dia
-   sem linha publicada, sem lançamento ou sem OEE fica "—" */
+/* TELA-PILOTO (26/12/2026) · OEE dos 7 dias até o dia escolhido, um a um, como a Produção publicou (porDia; no recorte de turno, porDiaTurno). Só leitura: sem média. Sem OEE fica "—"
+   com o motivo: "sem lançamento" só quando a Produção diz (semLancamento); sem linha publicada (além de 120 dias, ou 60 por turno, e dia futuro) é "sem dado publicado" */
 const REU_SEM=['dom','seg','ter','qua','qui','sex','sáb'];
 function reuOee7(dia,rec){const x=MOD.data.oee,o=x&amp;&amp;!x.erro&amp;&amp;x.ex,L=o&amp;&amp;(rec==='dia'?o.porDia:o.porDiaTurno);if(!Array.isArray(L))return null;
- return[6,5,4,3,2,1,0].map(n=>{const d=addDays(dia,-n),r=L.find(y=>y&amp;&amp;y.dia===d&amp;&amp;(rec==='dia'||y.turno===rec)),tem=!!r&amp;&amp;!r.semLancamento&amp;&amp;typeof r.oee==='number'&amp;&amp;isFinite(r.oee);
-  return{dia:d,oee:tem?r.oee:null,meta:r&amp;&amp;r.oeeMeta>0?r.oeeMeta:null,falta:!r||r.semLancamento?'sem lançamento':tem?'':'sem OEE'}})}
+ return[6,5,4,3,2,1,0].map(n=>{const d=addDays(dia,-n),r=L.find(y=>y&amp;&amp;y.dia===d&amp;&amp;(rec==='dia'||y.turno===rec)),tem=!!r&amp;&amp;!r.semLancamento&amp;&amp;typeof r.oee==='number'&amp;&amp;isFinite(r.oee),noDia=!r&amp;&amp;rec!=='dia'&amp;&amp;(o.porDia||[]).find(y=>y&amp;&amp;y.dia===d&amp;&amp;y.lancadoPorDia);
+  return{dia:d,oee:tem?r.oee:null,meta:r&amp;&amp;r.oeeMeta>0?r.oeeMeta:null,falta:(r||noDia||{}).semLancamento?'sem lançamento':noDia?'lançado pelo total do dia':!r?'sem dado publicado':tem?'':'sem OEE'}})}
 function reuOee7Html(dia,rec,gr,rot){const L=reuOee7(dia,rec),pct=v=>fmtN(100*v,1)+'%';
  return`<section class="card reu-7" aria-label="OEE dos últimos 7 dias"><h3>OEE dos últimos 7 dias ${gr(rot)}</h3>${L?`<ol>${L.map(x=>`<li data-dia="${x.dia}"${x.dia===dia?' aria-current="date"':''}><span>${REU_SEM[new Date(x.dia+'T12:00:00').getDay()]} ${x.dia.slice(8)}/${x.dia.slice(5,7)}</span><b class="${x.oee==null?'':corMeta(x.oee,x.meta)}">${x.oee==null?'—':pct(x.oee)}</b><span>${[x.falta,x.meta?'meta '+pct(x.meta):x.falta?'':'sem meta'].filter(Boolean).join(' · ')}</span></li>`).join('')}</ol>`:'<p class="small muted">Sem dado da Produção.</p>'}</section>`}
 /* Pauta automática (homologação 10/11/2026): cada item da pauta tem várias ações (o quê, responsável, prazo), gravadas na reunião (portal-base.json).
@@ -12424,7 +12425,7 @@ window.VAC_GUIA.portal = {
   fila: {
     titulo: 'Pendências e ações',
     para: 'Tudo o que espera alguém, em todas as páginas: pendências das páginas e ações de Iniciativas. Minhas (o que é seu), Minha equipe, Sem responsável e Linha (tudo da linha, como a antiga aba Pendências).',
-    campos: [{ sel: '#flSeg', nome: 'Visão', o: 'Minhas, Minha equipe, Sem responsável ou Linha. Abre em Minhas; sem nada seu, abre em Linha. A sua escolha vale enquanto a página estiver aberta.' }, { sel: '#flAgr', nome: 'Agrupar', o: 'Por prazo (atrasadas primeiro) ou por página.' }, { sel: '#flCont', nome: 'Contadores por página', o: 'Quantos itens cada página tem na visão escolhida; clicar filtra a página.' }, { sel: '#flPag', nome: 'Página', o: 'Filtra por página de origem.' }, { sel: '#flRel', nome: 'Relatório da linha', o: 'Pendências da linha em PDF, Excel, texto, Outlook ou impressão, para a reunião diária.' }],
+    campos: [{ sel: '#flSeg', nome: 'Visão', o: 'Minhas, Minha equipe, Sem responsável ou Linha. Abre em Minhas; sem nada seu e com todas as páginas lidas, abre em Linha. A sua escolha vale enquanto a página estiver aberta.' }, { sel: '#flAgr', nome: 'Agrupar', o: 'Por prazo (atrasadas primeiro) ou por página.' }, { sel: '#flCont', nome: 'Contadores por página', o: 'Quantos itens cada página tem na visão escolhida; clicar filtra a página.' }, { sel: '#flPag', nome: 'Página', o: 'Filtra por página de origem.' }, { sel: '#flRel', nome: 'Relatório da linha', o: 'Pendências da linha em PDF, Excel, texto, Outlook ou impressão, para a reunião diária.' }],
     duvidas: [['Não aparece nada meu', 'Confira se você entrou com o seu ID (Entrar, no topo). O responsável é ligado pelo nome do cadastro de usuários.']]
   },
   reuniao: {
@@ -12433,7 +12434,7 @@ window.VAC_GUIA.portal = {
     campos: [
       { sel: '#rDia', nome: 'Dia', o: 'Dia da reunião; ‹ › andam um dia.', ex: 'Na reunião das 08:00, o dia de ontem.' },
       { sel: '#rRec', nome: 'Recorte', o: 'Dia inteiro ou um turno.' },
-      { sel: '#main .reu-7', nome: 'OEE dos últimos 7 dias', o: 'O OEE e a meta de cada dia, até o dia escolhido, como a Produção publicou. — é dia sem lançamento.' },
+      { sel: '#main .reu-7', nome: 'OEE dos últimos 7 dias', o: 'O OEE e a meta de cada dia, até o dia escolhido, como a Produção publicou. — é dia sem OEE, com o motivo ao lado: sem lançamento, sem dado publicado ou, no recorte de turno, lançado pelo total do dia.' },
       { sel: '#rFoto', nome: 'Fotografar números', o: 'Grava os números de agora junto com a pauta, para saber com que números a decisão foi tomada. Não altera nenhuma base.' },
       { sel: '#rAdd,#rNovo', nome: 'Item de pauta', o: 'Assunto discutido, com decisão, responsável e prazo. Pode virar ação em Iniciativas (encaminhar).' },
       { sel: '#rRel', nome: 'PDF · Outlook · texto', o: 'Gera a ata para enviar.' }
@@ -27942,13 +27943,13 @@ const VGL = (() => {
 /* TELA-PILOTO (26/12/2026) · o OEE do período na primeira tela (1366×768 e zoom de 125%): folgas menores, Recolher/Expandir na linha do título da
    seção e, em tela média, a Visão e os filtros numa linha só. Os campos, a ordem e o que se lê são os mesmos; no celular nada muda. */
 @media screen and (min-width:701px){
-#main .vgl-hd{margin:-8px 0 8px}#main .vgl-hd h2{line-height:1.15}#main .vgl-hd p{margin:0;line-height:18px}
+#main .vgl-hd:has(.vgl-acoes){margin:-8px 0 8px}#main .vgl-hd:has(.vgl-acoes) h2{line-height:1.15}#main .vgl-hd:has(.vgl-acoes) p{margin:0;line-height:18px}
 #gFilters.vgl-fil{gap:8px;padding:8px 18px;margin-bottom:8px}#gFilters.vgl-fil .f{gap:2px}#gFilters.vgl-fil .f>span:first-child{line-height:16px}
 #gFilters.vgl-fil .vgl-f3{line-height:18px}
 .vk-todos:has(+ .vgl-sec){width:max-content;margin:0 0 -32px auto;position:relative;z-index:1}.vk-todos + .vgl-sec{margin:0 0 6px;padding-right:240px}
 .vgl-oee{padding:10px 20px 12px;gap:6px}.vgl-oee .l{line-height:18px}.vgl-oee .row1{align-items:flex-end}.vgl-oee .mt{gap:0}}
 @media screen and (min-width:701px) and (max-width:980px){
-#main .vgl-hd{margin:-12px 0 6px}#gFilters.vgl-fil{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:6px 10px}#gFilters.vgl-fil .f{gap:0}.vgl-oee{padding-top:8px;gap:4px}#gFilters.vgl-fil .vgl-f1,#gFilters.vgl-fil .vgl-f2{display:contents}
+#main .vgl-hd:has(.vgl-acoes){margin:-12px 0 6px}#gFilters.vgl-fil{grid-template-columns:fit-content(240px) minmax(0,1fr) fit-content(200px) repeat(3,minmax(0,1fr));gap:6px 10px}#gFilters.vgl-fil .f{gap:0}.vgl-oee{padding-top:8px;gap:4px}#gFilters.vgl-fil .vgl-f1,#gFilters.vgl-fil .vgl-f2{display:contents}
 #gFilters.vgl-fil:not(:has(.vgl-vis)){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) repeat(4,minmax(0,1fr))}#gFilters.vgl-fil .vgl-per{grid-column:1/-1}#gFilters.vgl-fil .vgl-vis{min-width:0}#gFilters.vgl-fil .vgl-vis select{width:100%}#gFilters.vgl-fil select{font-size:14px;padding-left:10px}
 #gFilters.vgl-fil .vgl-f3{grid-column:1/5;order:1;align-self:center}#gFilters.vgl-fil .vgl-limpar{grid-column:5/-1;order:2;justify-self:end;min-height:24px}}
 @media print{.vgl-grp.fechado .vgl-gb{display:block!important}.vgl-gh .seta,.vgl-exp{display:none!important}}`;
@@ -78160,8 +78161,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "644da6eb399a82f8c38d4aa8ae709232092d6c47aecbcbf80615b05f13cdc0fb",
-      "bytes": 3102673
+      "sha256": "388ada2f8fd5f03a6309485fa250684bee8129ac303a3d8843c567f20fff094e",
+      "bytes": 3102743
     },
     {
       "id": "perdas",
@@ -78216,14 +78217,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.9",
-      "sha256": "b4ea30874ffec519b4674c716b8195102db5e4f93770a2885dda98582a6b4802",
-      "bytes": 2020737
+      "sha256": "08681d51bb8ece9c257666c71193c41be869db78a55ce28f17165b8eae23f26c",
+      "bytes": 2021319
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d81650fbd302201ff4f0e3f695c943615219233fa4ca17e682f7559ed9f86994",
+  "enginesSha256": "500af27285c0e97811d5fc981b0d271d2eff94193d2ef79d3a022a610f70ec9c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
