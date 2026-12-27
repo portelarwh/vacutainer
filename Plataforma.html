@@ -18902,13 +18902,24 @@ function friendly(e) {
 async function run(fn, okMsg) { try {
   if (typeof App !== 'undefined' &amp;&amp; App.telaDono != null &amp;&amp; App.telaDono !== donoRasc()) { render(); throw new Error('A pessoa ou a pasta mudou: a tela era de quem saiu e foi aberta de novo. Nada foi salvo.'); }   /* 3ª devolução do juiz */
   const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(friendly(e), true); return undefined; } }
+/* FIM-ANTES (3ª devolução): "salvo" só com a alteração desta tela confirmada na releitura do arquivo (Store: S.confirmadas). Chame marcaGravacao()
+   antes da ação e avisaGravacao() logo depois dela, sem espera no meio. Recusada na reaplicação: quem avisa, com o motivo, é o aviso Recusadas. */
+const marcaGravacao = () => Store.S.rev;
+async function avisaGravacao(rev, oQue) {
+  const S = Store.S, be = S.backend, op = S.mode === 'pasta' &amp;&amp; S.rev !== rev ? S.ops[S.ops.length - 1] : null, na = L => L.some(o => o.fn === op.fn);
+  await Store.flush().catch(() => { });
+  const mesma = S.backend === be, r = mesma &amp;&amp; op &amp;&amp; !na(S.ops) ? (na(S.confirmadas) ? 'salvo' : 'recusado') : S.dirty || !mesma ? 'guardado' : 'salvo';
+  if (r === 'salvo') toast(oQue + ' salvo.');
+  else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não gravado na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardado neste navegador, ainda não gravado na base.`, true);
+  return r;
+}
 let modalStack = [];
 function modal(title, body, foot, onMount, opts = {}) {
   const ov = document.createElement('div'); ov.className = 'overlay';
   ov.innerHTML = `<div class="modal ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="btn ghost sm" data-close aria-label="Fechar">✕</button></header><div class="mb">${body}</div>${foot != null ? `<footer>${foot}</footer>` : ''}</div>`;
   document.body.appendChild(ov);
   const prevFocus = document.activeElement;
-  const close = () => { ov.remove(); modalStack = modalStack.filter(x => x !== close); if (prevFocus &amp;&amp; prevFocus.focus &amp;&amp; document.contains(prevFocus)) prevFocus.focus(); if (opts.onClose) opts.onClose(); };
+  const close = () => { if (close.trava) return; /* FIM-ANTES: gravação em andamento: Cancelar, ✕, Esc e clique fora esperam */ ov.remove(); modalStack = modalStack.filter(x => x !== close); if (prevFocus &amp;&amp; prevFocus.focus &amp;&amp; document.contains(prevFocus)) prevFocus.focus(); if (opts.onClose) opts.onClose(); };
   close.sticky = !!opts.sticky; close.daPasta = !!opts.daPasta; modalStack.push(close);
   ov.addEventListener('click', e => { if (e.target.closest('[data-close]')) close(); if (e.target === ov &amp;&amp; !opts.sticky) close(); });
   const el = ov.querySelector('.modal');
@@ -19228,7 +19239,7 @@ function descartaTela() {
   /* 3ª devolução do juiz: diálogo aberto com dado de quem saiu (Concluir turno, parada, motivo…) fecha; o Concluir pendente e o
      comentário do relatório não salvo de quem saiu são descartados, com o mesmo aviso. 4ª: a pergunta da pasta (criar a base ou o arquivo
      de ordens, horário do cadastro, situação da base) não é da pessoa e fica aberta: fechar resolvia como Cancelar e ninguém perguntava de novo */
-  const dlg = modalStack.filter(c => !c.sticky &amp;&amp; !c.daPasta); dlg.forEach(c => c());
+  const dlg = modalStack.filter(c => !c.sticky &amp;&amp; !c.daPasta); dlg.forEach(c => { c.trava = false; c(); });
   App.sqConcluir = null;
   const rpTinha = !!(App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono() &amp;&amp; Object.keys(App.rpRasc.nota || {}).length); if (App.rpRasc &amp;&amp; App.rpRasc.dono !== rpDono()) App.rpRasc = null;
   const a0 = document.activeElement;
@@ -19272,7 +19283,7 @@ const Recusadas = {
     const meus = l.filter(x => x.dono === dono);
     if (this.fecha) { const f = this.fecha; this.fecha = null; f(); }
     if (!meus.length || donoRasc() !== dono) return;
-    const linhas = meus.map(x => `<tr><td>${esc(x.onde)}</td><td>${esc(x.valor || '—')}</td><td>${esc(x.motivo)}</td><td>${esc(U.brDT(x.at))}</td></tr>`).join('');
+    const linhas = meus.map(x => `<tr><td>${esc(x.onde)}</td><td>${esc(x.valor || '—')}</td><td style="white-space:normal;min-width:16em">${esc(x.motivo)}</td><td>${esc(U.brDT(x.at))}</td></tr>`).join('');
     const trava = meus.some(x => x.dia) ? ' Enquanto não marcar Conferi, Concluir e Fechar do turno (ou do dia) dessas alterações ficam bloqueados.' : '';
     modal('Alterações suas que a base não aceitou', `<p>${meus.length === 1 ? 'Esta alteração, feita' : 'Estas alterações, feitas'} com a pasta fora do ar, não ${meus.length === 1 ? 'foi gravada' : 'foram gravadas'}: a base da pasta mudou antes (outra estação fechou, concluiu ou excluiu o registro).${this.gravado.has(dono) ? ' As outras alterações seguiram normalmente.' : ''}</p>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Registro</th><th scope="col">Valor</th><th scope="col">Motivo</th><th scope="col">Quando</th></tr></thead><tbody>${linhas}</tbody></table></div>
@@ -21972,7 +21983,7 @@ function abonoModal(day, psId, evId, plano) {   /* plano: { fim, ... } de FimAnt
       <label class="f"><span>Fim</span><input type="time" id="abE" value="${ev &amp;&amp; ev.end != null ? U.hhmm(ev.end) : ''}"></label>
       <div class="f"><span>&amp;nbsp;</span><button type="button" class="btn sm ghost" id="abX">Limpar e destravar</button></div>
       <p class="small muted wide" id="abH"></p><div class="wide" id="abErr"></div></div>`,
-    `${ev &amp;&amp; !lk ? '<button class="btn danger" id="abDel">Excluir</button>' : ''}<span class="spacer"></span><button class="btn" data-close>Cancelar</button>${lk ? '' : '<button class="btn primary" id="abOk">Salvar abono</button>'}`, (el, close) => {
+    `${ev &amp;&amp; !lk ? '<button class="btn danger" id="abDel">Excluir</button>' : ''}<span class="spacer"></span>${plano ? '<span class="small muted" id="abEsp" role="status" style="align-self:center"></span>' : ''}<button class="btn" data-close>Cancelar</button>${lk ? '' : '<button class="btn primary" id="abOk">Salvar abono</button>'}`, (el, close) => {
       const get = lockPair(el, { dur: '#abD', start: '#abS', end: '#abE', hint: '#abH', clear: '#abX' });
       el.querySelector('#abEnd').onclick = () => {
         const apg = codes.find(c => c.code === 'APG') || codes.find(c => /program|encerr/i.test(c.name));
@@ -21997,11 +22008,12 @@ function abonoModal(day, psId, evId, plano) {   /* plano: { fim, ... } de FimAnt
           if (e != null &amp;&amp; e <= s) e += 1440;
           const dados = { id: ev &amp;&amp; ev.id, codeId: el.querySelector('#abC').value, motivo: el.querySelector('#abM').value.trim(), minutes: g.mode === 'm' ? g.dur : null, start: s, end: e, _visto: visto };
           if (plano) {   /* FIM-ANTES: relê e confere antes de gravar */
-            const erro = er => { ok.disabled = false; if (document.contains(el)) el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; else toast(friendly(er), true); el.querySelector('#abErr').scrollIntoView({ block: 'nearest' }); };
-            ok.disabled = true; FimAntes.salvar(day.id, psId, dados, plano, noClique('o abono')).then(foi => { close(); if (foi) toast('Abono salvo.'); }, erro); return;
+            const espera = sim => { close.trava = sim; el.querySelector('.mb').inert = sim; [ok, ...el.querySelectorAll('[data-close]')].forEach(b => { b.disabled = sim; }); el.querySelector('#abEsp').textContent = sim ? 'Conferindo o turno na base e gravando. Aguarde.' : ''; if (sim) { el.tabIndex = -1; el.focus(); } };
+            const erro = er => { espera(false); ok.focus(); if (document.contains(el)) el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; else toast(friendly(er), true); el.querySelector('#abErr').scrollIntoView({ block: 'nearest' }); };
+            el.querySelector('#abErr').innerHTML = ''; espera(true); FimAntes.salvar(day.id, psId, dados, plano, noClique('o abono')).then(() => { espera(false); close(); }, erro); return;
           }
-          Actions.saveAbono(day.id, psId, dados);
-          close(); toast('Abono salvo.');
+          const m = marcaGravacao(); Actions.saveAbono(day.id, psId, dados); avisaGravacao(m, 'Abono');
+          close();
         } catch (er) {
           if (er &amp;&amp; er.choque &amp;&amp; ev) { const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id); if (fe) visto = Actions.vistoRegApos('abono', visto, fe, er.choque); }
           el.querySelector('#abErr').innerHTML = `<ul class="msgs"><li class="erro">${I.x}<span>${esc(friendly(er))}</span></li></ul>`; }
@@ -25606,8 +25618,9 @@ const FimAntes = {
     const fl = (res.flat || []).filter(f => f.ps.id === ps.id), dep = fl.filter(f => f.iv.end > fim);
     if (!dep.length || dep.some(f => f.iv.end > s1)) return nao('há hora extra depois do turno');
     for (const f of dep) if (f.good > 0) {
-      /* hora cortada pelo fim do plano: a capacidade que sobra nela com o abono é a do motor (capDec) menos a dos minutos abonados */
-      if (f.iv.start >= fim || !(f.pph > 0) || f.good > f.capDec - f.pph * (f.iv.end - fim) / 60 + 1e-6) return nao(`há produção lançada em ${U.range(f.iv.start, f.iv.end)} além do que cabe até o fim do plano (${U.hhmm(fim)})`);
+      /* hora cortada pelo fim do plano: a capacidade que sobra nela com o abono é a do motor (capDec) menos a dos minutos abonados e a dos
+         parados com perda de Disponibilidade (setup, falha), que aqui só podem ser de antes do fim */
+      if (f.iv.start >= fim || !(f.pph > 0) || f.good > f.capDec - f.pph * (f.iv.end - fim + f.a) / 60 + 1e-6) return nao(`há produção lançada em ${U.range(f.iv.start, f.iv.end)} além do que cabe até o fim do plano (${U.hhmm(fim)})`);
     }
     if (res.shifts.some(sr => sr.ps.id !== ps.id &amp;&amp; U.toMin(sr.ps.snap.start) >= s1 &amp;&amp; sr.agg.good > 0)) return nao('o turno seguinte já tem produção');   /* a linha não encerrou */
     for (const e of day.events || []) {
@@ -25623,15 +25636,14 @@ const FimAntes = {
   confere(B, dayId, F) {
     const day = (B.productionDays || []).find(d => d.id === dayId &amp;&amp; !d.deleted), A = day ? this.avalia(day, Engine.computeDayRaw(B, day), F.ps.id, B) : { motivo: 'o dia foi excluído' };
     const m = A.motivo || (A.F.fim !== F.fim || A.F.s1 !== F.s1 ? `o plano agora termina às ${U.hhmm(A.F.fim)} e o turno às ${U.hhmm(A.F.s1)}` : '');
-    if (m) throw Object.assign(new Error(`O abono não foi gravado. O turno ou o plano mudou com a janela aberta: ${m}. Feche a janela e confira o turno.`), { regra: true });
+    if (m) throw Object.assign(new Error(Store.S.reaplicando ? `O abono não entrou na base: ${m}. Confira o turno.` : `O abono não foi gravado. O turno ou o plano mudou com a janela aberta: ${m}. Feche a janela e confira o turno.`), { regra: true });
   },
-  /* relê a pasta, confere e só então grava pela ação do Abono; "salvo" só depois que a base aceitou */
+  /* relê a pasta, confere e só então grava pela ação do Abono; o aviso é o de avisaGravacao */
   async salvar(dayId, psId, dados, F, g) {
     await Store.flush().catch(() => { }); await releNoClique(g);
     this.confere(db(), dayId, F);
-    const ev = Actions.saveAbono(dayId, psId, { ...dados, _confere: B => this.confere(B, dayId, F) });
-    await Store.flush().catch(() => { });
-    return db().productionDays.some(d => d.id === dayId &amp;&amp; (d.events || []).some(e => e.id === ev.id));
+    const m = marcaGravacao(); Actions.saveAbono(dayId, psId, { ...dados, _confere: B => this.confere(B, dayId, F) });
+    return avisaGravacao(m, 'Abono');
   },
   /* psId = alerta de horas sem produção daquele turno; null = alerta de cobertura (turnos em que as horas depois do fim já têm 0) */
   botoes(opts, psId) {
@@ -78154,8 +78166,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "5035a2dc691a6ed4d7293fbe387dab267a9b35926ccacb0c7dbc2c673e22a4ae",
-      "bytes": 3104512
+      "sha256": "b90f47dd75c40392e481cf42a4ddf8c8dec781529100f364d315c96b91f6f01e",
+      "bytes": 3106277
     },
     {
       "id": "perdas",
@@ -78217,7 +78229,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "518a072bd95eb01ed0c1198c789be8d2f7e679d0efbdf700eafa7a7e00ddaa97",
+  "enginesSha256": "a33cce6920898632eec9a061eef065e23c1f609a54112ad935d60aa0b31519ce",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
