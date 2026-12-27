@@ -3520,6 +3520,8 @@ const vacLogin = (() => {
     const chaves = ['vac.sessao','vac.user','vac.userId','vac.perfil'];
     const anterior = chaves.map(k => lg(k));
     gravando++;
+    /* a pasta pode demorar: a janela diz o que espera, e os botões dela ficam desligados até a gravação terminar (Cancelar não faria nada) */
+    const travados = el ? [...el.querySelectorAll('.vl-a button')].filter(b => !b.disabled) : []; for (const b of travados) b.disabled = true; msg('Gravando na pasta da linha. Aguarde terminar.', '');
     try {
       const ultimo = abrir ? abrirSessao(u) : lg('vac.login.ultimo.' + u.codigo);
       if (window.__vacEmbedded) await window.vacPagina.executarContaPropria(String(u.codigo), operacao);
@@ -3527,7 +3529,7 @@ const vacLogin = (() => {
       return ultimo;
     } catch (erro) {
       chaves.forEach((k,i) => ls(k, anterior[i])); avisar(anterior[1] || ''); throw erro;
-    } finally { gravando--; }
+    } finally { gravando--; for (const b of travados) b.disabled = false; }
   }
   function sair() { for (const k of ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil']) ls(k, null); avisar(''); fechar(); abrir(); }
   /* ---- quando não aparece ---- */
@@ -3547,6 +3549,7 @@ const vacLogin = (() => {
   const bloqueio = id => { const x = lj('vac.login.erros', {})[id]; return x &amp;&amp; x.ate &amp;&amp; x.ate > Date.now() ? x.ate : 0; };
   function errou(id) { const E = lj('vac.login.erros', {}), x = E[id] &amp;&amp; E[id].ate &amp;&amp; E[id].ate <= Date.now() ? { n: 0 } : (E[id] || { n: 0 }); x.n = (x.n || 0) + 1; if (x.n >= MAX_ERR) x.ate = Date.now() + BLOQ_MS; E[id] = x; ls('vac.login.erros', JSON.stringify(E)); return x; }
   /* ---- interface ---- */
+  const PEDE = '[data-vac-entrar]';   /* botão de dentro do módulo que pede o login */
   let el = null, modo = {}, inertes = [], origem = null;   /* origem: o botão que abriu a janela; quem desiste volta a ele */
   function css() {
     if (document.getElementById('vacLoginCss')) return; const st = document.createElement('style'); st.id = 'vacLoginCss';
@@ -3584,7 +3587,7 @@ const vacLogin = (() => {
   const quem = u => { const p = perfilDe(u), f = funcao(u); return '<div class="vl-who"><div class="vl-av" aria-hidden="true">' + e(String(u.nome || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()) + '</div><div><b>' + e(u.nome) + '</b><span>' + e([f, p ? 'perfil ' + (p.nome || p.codigo) : u.perfil ? 'perfil ' + u.perfil : ''].filter(Boolean).join(' · ')) + '</span></div></div>'; };
   const msg = (t, c) => { const m = el &amp;&amp; el.querySelector('#vlMsg'); if (m) { m.className = 'vl-msg ' + (c || ''); m.textContent = t; } };
   function corpo(h) { el.querySelector('.vl-b').innerHTML = h; const x = el.querySelector('#vlX'); if (x) x.onclick = desiste; }
-  function desiste() { if (gravando) return; const o = origem; fechar(); try { if (o &amp;&amp; o.isConnected) o.focus({ preventScroll: true }); } catch (x) { } }
+  function desiste() { if (gravando) return; let o = origem; if (o &amp;&amp; !o.isConnected &amp;&amp; o.matches(PEDE)) o = document.querySelector(PEDE); fechar(); try { if (o &amp;&amp; o.isConnected) o.focus({ preventScroll: true }); } catch (x) { } }
   function fechar(v) { if (!el) return; el.remove(); el = null; for (const n of inertes) n.inert = false; inertes = []; if (v !== 'reabre') try { if (window.__vacEmbedded) parent.vacAppHost.conferePessoa(); } catch (x) { } }   /* TROCA-PESSOA: o quadro do login também recomeça, agora que a janela saiu */
   function abrir(op) {
     /* LOGIN-PEDIDO: trocar só vale com sessão e guarda de quem ela é (dono). Sem sessão, ou se outra pessoa entrar por outra aba, a janela fecha como as demais: entrar por cima dela trocava a pessoa sem perguntar */
@@ -3733,6 +3736,12 @@ const vacLogin = (() => {
     if (el) { if (dispensado() || (consulta() &amp;&amp; !modo.pedido) || (sessao() &amp;&amp; !(modo.trocar &amp;&amp; String(sessao().id) === modo.dono))) fechar(); else if (el.dataset.passo === 'semcad' &amp;&amp; cad()) passoId(); return; }
     if (!dispensado() &amp;&amp; !consulta() &amp;&amp; !sessao()) abrir();
   }
+  /* LOGIN-PEDIDO: o módulo se redesenha ao ligar a pasta, logo depois de abrir. Se troca o botão entre a pessoa apertar e soltar, o navegador não emite o clique e nada abria. Vale o clique se ela soltou no botão novo
+     ou no mesmo ponto (um aviso que entra no alto empurra o botão para baixo do ponteiro) */
+  let apertado = null;
+  document.addEventListener('mousedown', ev => { const b = ev.button === 0 &amp;&amp; ev.target.closest ? ev.target.closest(PEDE) : null; apertado = b &amp;&amp; { b, x: ev.clientX, y: ev.clientY }; }, true);
+  document.addEventListener('mouseup', ev => { const a = apertado; apertado = null; if (!a || a.b.isConnected || ev.button !== 0) return;
+    const b = document.querySelector(PEDE); if (b &amp;&amp; (b.contains(ev.target) || Math.hypot(ev.clientX - a.x, ev.clientY - a.y) <= 8)) { b.focus({ preventScroll: true }); b.click(); } }, true);
   function iniciar() { setTimeout(checar, 400); setInterval(checar, 20000); window.addEventListener('storage', ev => { if (['vac.sessao', 'vac.userId', 'vac.cadastros'].includes(ev.key)) setTimeout(checar, 50); }); window.addEventListener('hashchange', () => setTimeout(checar, 50)); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
   /* LOGIN-PEDIDO (27/12/2026): quem chama de fora é um botão que a pessoa tocou: a janela é dela e, na consulta, não fecha sozinha. Antes só o avatar marcava o pedido: "Entrar com o ID" e "Minha área › Entrar"
@@ -6641,7 +6650,7 @@ function viewGeral(m){
  const list=systems().filter(s=>s.id!=='portal'&amp;&amp;!s.oculto&amp;&amp;!s.futuro),fut=systems().filter(s=>s.futuro&amp;&amp;!s.oculto);const P=allPend();
  const sem=Store.mode!=='pasta'&amp;&amp;!MOD.teste;
  const _u=usuarioAtual(),_al=_u&amp;&amp;alvoInicial(_u);
- m.innerHTML=`${!user()?`<div class="note">Você ainda não entrou neste navegador. <button class="b sm p" onclick="Entrar.abrir()">Entrar com o ID</button> <span class="small muted">(fica registrado quem altera cada informação)</span></div>`:_al?`<div class="small" style="margin:0 0 8px;text-align:right"><a class="b sm" href="${esc(_al)}">Ir para minha página inicial · ${esc(paginaInicialDe(_u))}</a></div>`:''}${sem?`<div class="note w">Conecte a Administração à pasta da rede (a pasta que tem os sistemas da linha) em <a href="#" onclick="App.show('config');return false">Configuração</a>. Ele procura as bases na pasta e nas subpastas. ${Store.waiting?'<button class="b sm" onclick="Store.reconnect().then(ok=>ok&amp;&amp;App.onConnect())">Reconectar à pasta</button>':''} <button class="b sm" onclick="vacDemo.entrar()">Ver com dados de teste</button></div>`:''}
+ m.innerHTML=`${!user()?`<div class="note">Você ainda não entrou neste navegador. <button class="b sm p" data-vac-entrar onclick="Entrar.abrir()">Entrar com o ID</button> <span class="small muted">(fica registrado quem altera cada informação)</span></div>`:_al?`<div class="small" style="margin:0 0 8px;text-align:right"><a class="b sm" href="${esc(_al)}">Ir para minha página inicial · ${esc(paginaInicialDe(_u))}</a></div>`:''}${sem?`<div class="note w">Conecte a Administração à pasta da rede (a pasta que tem os sistemas da linha) em <a href="#" onclick="App.show('config');return false">Configuração</a>. Ele procura as bases na pasta e nas subpastas. ${Store.waiting?'<button class="b sm" onclick="Store.reconnect().then(ok=>ok&amp;&amp;App.onConnect())">Reconectar à pasta</button>':''} <button class="b sm" onclick="vacDemo.entrar()">Ver com dados de teste</button></div>`:''}
  <div class="vk-hd"><div><h2>Visão geral da linha</h2><p>Os números de cada página da linha Vacutainer no período</p></div></div>${perBar(false)}
  ${vacLayout.sec('01','Situação da linha','Como estamos e onde atuar agora')}${portalSit(P,list)}
  ${vacLayout.sec('02','Números por página','Clique no título de um cartão para abrir a página')}<div class="mods">${list.map(card).join('')}</div>
@@ -7638,7 +7647,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'4.0.12',d:'2026-12-27',itens:[
   ['correção','Em consulta, a janela de entrar aberta por um botão da página não fecha mais sozinha com o ID já digitado.'],
-  ['melhoria','Em consulta, essa janela tem Cancelar em todos os passos. Se alguém entra por outra aba, ela fecha.']]},
+  ['melhoria','Em consulta, essa janela tem Cancelar em todos os passos. Se alguém entra por outra aba, ela fecha.'],
+  ['correção','Entrar abre no primeiro clique, mesmo com a página ainda ligando a pasta. Ao criar a senha, a janela avisa que está gravando.']]},
  {v:'4.0.11',d:'2026-12-27',itens:[
   ['melhoria','Produção: o OEE aparece sem rolar a tela, num notebook comum.'],
   ['melhoria','Visão da linha: o gráfico de produção mostra o mês inteiro, sem cortar os dias mais recentes.'],
@@ -46435,7 +46445,7 @@ function euCal(D){const C=App.euCal||(App.euCal={modo:'mes',ref:hoje()}),h=hoje(
   <span class="calnav" style="display:inline-flex;gap:4px;flex:0 0 auto"><button class="b sm" data-calnav="-1" aria-label="Anterior">‹</button><button class="b sm" data-calnav="0">Hoje</button><button class="b sm" data-calnav="1" aria-label="Próximo">›</button></span></div>
   <div class="cal" role="grid" aria-label="Calendário das atividades">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(n=>`<div class="cdh small muted">${n}</div>`).join('')}${dias.map(d=>`<div class="cd${C.modo==='mes'&amp;&amp;d.slice(0,7)!==C.ref.slice(0,7)?' fora':''}${d===h?' hj':''}${(ev[d]||[]).length?'':' vazio'}" role="gridcell" data-dia="${d}"><div class="small muted">${d.slice(8)}/${d.slice(5,7)}</div>${(ev[d]||[]).map(x=>`<span class="ci ${x.tp==='prazo'&amp;&amp;atrasada(x.a)?'atr':''}" data-ac="${esc(x.a.id)}" title="${esc(rot[x.tp]+' · '+x.a.titulo)}">${esc(rot[x.tp])} ${esc(x.a.titulo)}</span>`).join('')}</div>`).join('')}</div>`}
 function viewEu(){const id=euId();
- if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" onclick="VacEntrar.abrir()">Entrar</button></div>`;
+ if(!id)return`<div class="card empty"><h3>Minha área</h3><p>Entre com o seu ID e a sua senha para ver as suas atividades, o progresso e o relatório de status.</p><button class="b pri" type="button" data-vac-entrar onclick="VacEntrar.abrir()">Entrar</button></div>`;
  const vis=App.euVis||'painel',cxN=(pesDe().caixa||[]).length,dN=meuDiaIds().length;
  const navEu=`<span class="seg" role="group" aria-label="Visão da Minha área" style="flex-wrap:wrap">${[['painel','Painel'],['dia','Meu dia'],['caixa','Caixa de entrada'],['matriz','Matriz'],['cal','Calendário'],['diario','Diário'],['rel','Relatórios']].map(([k,n])=>`<button class="b sm${vis===k?' pri':''}" data-euvis="${k}" aria-pressed="${vis===k}">${n}${k==='caixa'&amp;&amp;cxN?' ('+cxN+')':''}${k==='dia'&amp;&amp;dN?' ('+dN+')':''}</button>`).join('')}</span>`;
  const D=dadosEu(),P=D.P,eq=equipeEu(),nm=vacPessoa.nome(id,user()),sec=(tit,L,vz)=>`<div class="sec2"><h3>${tit} <span class="pill">${L.length}</span></h3><div class="cards">${L.map(cartaoEu).join('')||`<div class="vz">${vz}</div>`}</div></div>`;
@@ -78386,70 +78396,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.10",
-      "sha256": "6dfcfb03a6f3a450e1be6b0f0ba4a3c66046a0d25ab4bf31e169a7b867c63dc8",
-      "bytes": 3118228
+      "sha256": "b20d8b23a902d2ae26caa28660a37e40c78707f96b4e96c082b1227539e81e0f",
+      "bytes": 3119651
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "83db3f30ced5ea6fde543b24b95522217a62ce2c0a5b4c1bf49b1c198a699969",
-      "bytes": 1381573
+      "sha256": "f438031bb0a737412eb1969e9a77be33307433b8633d1d2bfa5f84c9a385079c",
+      "bytes": 1382996
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.5",
-      "sha256": "7f78327dfabde1671ee0f7be2294da182214567e030cd9bf59af78d67b82e33e",
-      "bytes": 1977358
+      "sha256": "b03724ad134a446fa25a89b10780079527b1996389f035ea9a3fa084e93398fa",
+      "bytes": 1978781
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.4",
-      "sha256": "112b6be2d10a63fe5e0d7a1d220d8d412d31f557b32a79ec1a45561e2720e664",
-      "bytes": 1178270
+      "sha256": "95473b058b965523c53c42a0955b3877798dfde00b112732752d1400f6ce35fc",
+      "bytes": 1179693
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.5",
-      "sha256": "6505fec0399a68d3cfa5a8003631b152cc6a036465a280da8770c526c8969559",
-      "bytes": 1096612
+      "sha256": "afba7e5e696d209bae9227d2141b1fda1a933c012b7a6d21f10e2ff64fb4fa9d",
+      "bytes": 1098035
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.15",
-      "sha256": "7e307d486df0c29ae1f6f174c085da9e40a64687b41f3601daf4b1d92f2dce03",
-      "bytes": 1040712
+      "sha256": "e9ea553f440337d6af6544e0fe1c8b08e94a5261f762936c5fb6b51e9e76c9a8",
+      "bytes": 1042151
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.7",
-      "sha256": "38a57b620e0d37aa8fdc994f502555c0c3d2ee37aa76c99f86822b5b7451c626",
-      "bytes": 1919001
+      "sha256": "92af4788a196a63ffe0d90177ef5f5dcdd36f409563c96d7888b600bf1dcf910",
+      "bytes": 1920424
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9b81acfd4308cad99709350489454271489698d8b8893402419c51c5fb219a2a",
-      "bytes": 874548
+      "sha256": "0d9c0f608e094e31a4f62d062d6ea9d7a4dec27ec3f8df1eb9da71ee6d8531dd",
+      "bytes": 875971
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.12",
-      "sha256": "96c5dde4dc70886f699e33ff659962ed1a27d7659f12dfab5f71071be3ff3cce",
-      "bytes": 2034941
+      "sha256": "14366e99a54f08ec9e63dfd75bcbad221bc5390d8193f954c87d2884779c9bf6",
+      "bytes": 2036528
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0627450a67ca8e52af8407e44fea99da6ecb6703825b5bd84bc2a1f2c2c436f0",
+  "enginesSha256": "90ac840dfded824ade0e5243e35bcaf837917cdd9d270595daefbe5d6dcc5800",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

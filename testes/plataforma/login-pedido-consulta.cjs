@@ -33,7 +33,7 @@ const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
     const adm = async p => { await p.evaluate(() => { location.hash = '#/inicio?tab=situacao'; }); const f = await quadro(p, 'Administração'); await f.getByRole('button', { name: 'Entrar com o ID', exact: true }).first().click(); return f; };
     const pin = async f => { await f.locator('#vlP1 input').first().waitFor(); for (let i = 0; i < 6; i++) await f.locator('#vlP1 input').nth(i).fill(PIN[i]); }, id = async (f, v) => { await f.locator('#vlId').fill(v); await f.locator('#vlOk').click(); };
     const some = (f, n) => f.locator('.vlog').waitFor({ state: 'detached', timeout: 5000 }).catch(e => { if (!f.isDetached()) throw Error(n + ': a janela continua aberta sobre a pessoa que entrou'); });
-    const foco = f => f.evaluate(() => (document.hasFocus() ? document.activeElement : parent.document.activeElement).textContent.trim());
+    const foco = f => f.evaluate(() => (document.hasFocus() ? document.activeElement : parent.document.activeElement).textContent.trim().slice(0, 60));
     const avatar = async p => { await p.evaluate(() => { location.hash = '#/inicio'; }); await p.click('.avatar'); return quadro(p, 'Administração'); };
     const aba = async v => { const q = await ctx.newPage(); q.on('pageerror', e => erros.push(e.message)); await q.goto(url); let g; if (await sessao(p)) { g = await avatar(q); await g.locator('#vlTroca').click(); } else { await q.locator('.porta-login').waitFor({ timeout: 40000 }); g = await quadro(q, 'Administração'); } await id(g, v); await pin(g); await q.waitForFunction(v => vacAppHost.usuario?.codigo === v, v, { timeout: 20000 }); return q; };
     const semSessao = p => p.evaluate(() => { const x = 'vac.app.' + vacAppHost.scope + '.'; for (const k of ['vac.sessao', 'vac.user', 'vac.userId', 'vac.perfil']) localStorage.removeItem(x + k); });
@@ -47,8 +47,23 @@ const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
       f = await avatar(p); await f.getByRole('button', { name: 'Cancelar' }).click(); assert.equal(await p.evaluate(() => document.activeElement.classList.contains('avatar')), true, 'pedido pelo avatar: o foco volta a ele'); }
     console.log('ok Cancelar nos passos do ID, da senha, da senha nova e do primeiro acesso, com o foco de volta');
 
+    // 2b · o módulo redesenha a tela entre apertar e soltar o botão (acontece ao ligar a pasta, logo depois de abrir, às vezes com um aviso que empurra o botão): o navegador não emite o clique, e o pedido se perdia. E redesenho com a janela aberta: Cancelar volta ao botão novo
+    for (const [rota, nome, botao] of [['#/inicio?tab=situacao', 'Administração', 'Entrar com o ID'], ['#/inic?tab=eu', 'Iniciativas / Ações', 'Entrar']]) {
+      await p.evaluate(h => { location.hash = h; }, rota); const f = await quadro(p, nome), redesenha = empurra => f.evaluate(empurra => { const b = document.querySelector('#main button[onclick*="Entrar.abrir"]'); typeof App !== 'undefined' && App.render ? App.render() : render(); document.querySelector('#main').insertAdjacentHTML('beforebegin', '<div class="_aviso" style="height:' + (empurra || 0) + 'px"></div>'); return b.isConnected; }, empurra);
+      const B = f.getByRole('button', { name: botao, exact: true }).first(); await B.scrollIntoViewIfNeeded(); await B.hover(); await p.mouse.down(); assert.equal(await redesenha(), false, nome + ': o ensaio troca o botão'); await p.mouse.up();
+      await f.locator('#vlId').waitFor({ timeout: 5000 }).catch(() => { throw Error(nome + ': o clique em ' + botao + ' se perdeu no redesenho'); }); assert.equal(await f.locator('.vlog').count(), 1);
+      await redesenha(); await f.getByRole('button', { name: 'Cancelar' }).click(); assert.equal(await foco(f), botao, nome + ': o foco volta ao botão redesenhado');
+      await B.hover(); await p.mouse.down(); await redesenha(90); await p.mouse.up(); await f.locator('#vlId').waitFor({ timeout: 5000 }).catch(() => { throw Error(nome + ': o clique se perdeu quando um aviso empurrou o botão'); }); await f.getByRole('button', { name: 'Cancelar' }).click();
+      await B.hover(); await p.mouse.down(); await redesenha(); await p.mouse.move(5, 5); await p.mouse.up(); await p.waitForTimeout(300); assert.equal(await f.locator('.vlog').count(), 0, nome + ': soltou fora do botão: não abre'); }
+    console.log('ok redesenho no meio do clique: o login abre, e o foco volta ao botão');
+
     // 3 · autocadastro pedido na consulta: grava, entra e fecha
-    { const f = await adm(p); await id(f, '7103'); await pin(f); for (let i = 0; i < 6; i++) await f.locator('#vlP2 input').nth(i).fill(PIN[i]); await f.click('#vlOk'); await p.waitForFunction(() => window.vacAppHost.usuario?.codigo === '7103', null, { timeout: 30000 }); await some(f, 'senha criada');
+    { const f = await adm(p); await id(f, '7103'); await pin(f); for (let i = 0; i < 6; i++) await f.locator('#vlP2 input').nth(i).fill(PIN[i]); 
+      /* a sessão entra antes da gravação, e a janela só fecha com a senha confirmada na pasta (gravarConta): o prazo de 'some' conta do fim da gravação, não da entrada. Aqui a pasta fica presa até o teste soltar */
+      await f.evaluate(() => { const P = FileSystemFileHandle.prototype, c = P.createWritable, solta = new Promise(r => { window.__solta = r; }); P.createWritable = async function (...a) { window.__presa = 1; await solta; return c.apply(this, a); }; });
+      await f.click('#vlOk'); await f.waitForFunction(() => window.__presa, null, { timeout: 30000 }); assert.equal(await sessao(p), '7103');
+      assert.deepEqual(await f.evaluate(() => [vacLogin.gravando, document.querySelector('#vlMsg').textContent, [...document.querySelectorAll('.vlog .vl-a button')].filter(b => !b.disabled).map(b => b.textContent)]), [true, 'Gravando na pasta da linha. Aguarde terminar.', []], 'pasta lenta: a janela diz que está gravando, sem botão que não responde');
+      await f.evaluate(() => __solta()); await f.waitForFunction(() => !vacLogin.gravando, null, { timeout: 60000 }); await some(f, 'senha criada');
       const c = await p.evaluate(async () => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases')).getFileHandle('vacutainer-cadastros.json')).getFile()).text())); assert.ok(c.usuarios.find(u => u.codigo === '7103').senha?.hash, 'a senha foi para a pasta'); }
     console.log('ok primeiro acesso pedido na consulta: cria a senha, entra e fecha');
 
