@@ -74,7 +74,7 @@ const RENOMEADO = { ...CAD, rev: 5, usuarios: CAD.usuarios.map(u => u.codigo ===
     const ambigua = await p.evaluate(() => {
       const I = filaItens().filter(i => i.tipo === 'acao');
       const minhas = ['U8', 'U9'].map(uid => I.filter(i => filaDe(i, 'Bia', uid)).map(i => i.id));
-      App.show('fila'); Fila.seg = 'sem'; Fila.pag = ''; App.render();
+      App.show('fila'); Fila.pag = ''; document.querySelector('#flSeg [data-fs="sem"]').click();   /* o filtro é escolhido no botão, como a pessoa faz */
       return { minhas, texto: document.getElementById('main').innerText };
     });
     ok(ambigua.minhas[0].join() === 'AC-5' && ambigua.minhas[1].join() === 'AC-2', 'nome Bia sem ID não entra em Minhas de U8 nem de U9');
