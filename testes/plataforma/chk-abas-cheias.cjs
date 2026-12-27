@@ -133,7 +133,7 @@ require('./chk-telas-base.cjs')('chk-abas-cheias', ({ assert, ok, ate, cabe, cel
     /* descartar apaga a foto, menos a que outra resposta mantida usa */
     async fotoDaRespostaMantida() {
       for (const caso of ['antes', 'por cima', 'ninguém']) { const { n, a, b } = await duasNaResposta(CEGUEIRA, CALADO, true); assert.equal((await fotos(a)).length, 1); await b.locator('[data-a="jogaR"]').click(); await b.locator('[data-a="jogaSim"]').waitFor(); const joga = () => b.locator('[data-a="jogaSim"]').evaluate(e => e.click());
-        if (caso === 'antes') { await campo(a, '#tnObs', 'Rolete gasto'); await joga(); } else if (caso === 'por cima') { await cega(a, RESP); await joga(); await campo(a, '#tnObs', 'Rolete gasto'); } else await joga();
+        if (caso === 'antes') { await campo(a, '#tnObs', 'Rolete gasto'); await joga(); } else if (caso === 'por cima') { await segura(a); await cega(a, RESP); await joga(); await campo(a, '#tnObs', 'Rolete gasto'); await dorme(150); await solta(a); } else await joga();
         if (caso === 'ninguém') { await ate(async () => (await fotos(a)).length === 0, 'sem resposta, a foto sai'); await fecha(a, n.m); continue; }
         await a.diz(/O que você escreveu aqui continua/); await dorme(2200); assert.equal((await fotos(a)).length, 1, 'a foto fica, ' + caso); await a.locator('[data-a="salvaR"]').click(); await a.diz(/^Resposta guardada/); await fecha(a, n.m); }
       ok('descartar: a foto só sai se nenhuma resposta mantida a usa'); },
