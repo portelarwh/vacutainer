@@ -75,7 +75,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | CIL-BOTAO | Checklist e limpeza | **O que é:** no computador e no tablet, OK, NOK e NA têm 44 × 26 px; aumentar. Abrir a limpeza no que vence hoje. | P |
 | MOD-FASE2 | Checklist e limpeza | **O que é:** no celular, plano do dia, foto depois, validades e autoclave. Usar o checklist atual por 2 a 4 semanas e fazer só o que faltar. | M |
 | DESAFIO-AVISO | Checklist e limpeza | **O que é:** desafio reprovado avisa Líder e Qualidade na hora. Apoia, não substitui o procedimento oficial. **Falta:** avisos provados em celular real e a lista de quem recebe. | M |
-| GEL-SEM-PESO | Gel | **O que é:** sem pesagem do scrap, a página do Gel mostra "100, na meta"; passar a mostrar "—, falta pesar". "Sem scrap neste turno" é resposta válida e mantém o índice. Junto: letra dos gráficos (cerca de 8 px em 1366). Critério aprovado em 26/12/2026. | M |
 | WASTE-LEITURA | Waste | **O que é:** valores acima de R$ 1 milhão invadem o cartão vizinho; cor pela meta como padrão; sem semáforo quando a meta não cobre todos os meses; fechamento com o mesmo critério do painel; números repetidos recolhidos. **Falta:** autorizar os dois critérios. | M |
 | SIM-PLANO-F3 | PCP | **O que é:** o simulador compara com a ordem do PCP e manda a programação ao Gel, hoje digitada duas vezes ([plano](docs/PLANO-SIMULADOR.md)). | M |
 | MAPA-PULA | Linha 360° | **O que é:** clicar num ponto do mapa joga a tela para o topo; em 1366 e no tablet o painel abre fora da vista. | P |

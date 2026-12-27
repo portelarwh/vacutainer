@@ -77,6 +77,17 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Limite.** Abonar pode piorar o nível em casos raros. O abono reduz a perda total e o tempo planejado; a perda explicada sobe, mas a divergência pode passar do limite. Visto: de Média, com 53,86% explicada, para Baixa, com 70,80%. Segue a regra aprovada (abaixo do mínimo junto com divergência acima do limite é crítico).
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
 
+## GEL-SEM-PESO · Sem pesagem do scrap, o Gel não diz "100, na meta" · plataforma 4.0.16 (27/12/2026; em revisão)
+
+Critério aprovado pelo responsável em 26/12/2026. Teste: `gel-sem-peso`.
+
+- **Resposta do turno:** pesagem completa ou "Sem scrap neste turno". Índice de uso, ganho sobre a BOM e "contra a meta" somam gel, meta, BOM e scrap só dos turnos com resposta, com o aviso "X de Y turnos sem pesagem" (Y = turnos com tubos bons). Sem nenhuma resposta: "—, falta pesar". Onde todos responderam, o número é o de sempre.
+- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice (como no quadro do dia da Produção); scrap informado para o dia, sem turno, responde pelo dia inteiro.
+- **Dia com dois catálogos e parte dos turnos pesada:** o catálogo de cada turno vem da Produção (`porDiaCatalogo`); sem ele, a divisão é proporcional aos tubos.
+- **Não mudam:** consumo, teórico, gel real usado, custo, scrap relativo, estoque, FIFO e formato da base.
+- **Export (`porDiaGel`):** `indice` e `savingKg` são `null` sem resposta; `turnos` e `turnosSemPesagem` são campos novos e opcionais. O `schemaVersion` não muda.
+- **Gráficos do Gel:** o desenho usa a largura real da coluna; em 1366 px a letra tem 11 px ou mais.
+
 ## N-HOJE · No dia de hoje, o OEE conta até a última hora lançada · plataforma 4.0.13, Produção 3.2.11, Gel 3.1.6, Administração 3.1.13 (27/12/2026; em revisão)
 
 Uma hora a 80% com 15 em branco aparecia como 5%, porque as horas que ainda não chegaram contavam como perda. Critério do responsável (26/12/2026): no dia de hoje, o OEE conta só até a última hora lançada, com o selo "faltam N horas"; encerrado o dia, conta tudo. A fórmula (Disponibilidade × Performance × Qualidade) não mudou, só o recorte de tempo.
