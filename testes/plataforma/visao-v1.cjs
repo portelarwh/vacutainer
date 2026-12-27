@@ -34,7 +34,9 @@ const V1 = {
       await p.waitForTimeout(n ? 300 : 3000); return p.evaluate(ler); };
 
     // 1) Liderança (perfil sem edição do cadastro): V1
+    // MENU-FUNCAO (27/12/2026): a Liderança abre no menu da função (teste menu-funcao); "Ver todas as páginas" traz a V1 inteira, conferida aqui como antes
     const lid = await abrir('1001');
+    await lid.click('.nav-todas button'); await lid.waitForFunction(() => document.querySelectorAll('nav[aria-label="Navegação principal"] .nav-item').length > 2);
     const m = await menu(lid);
     for (const n of ['Visão da linha', 'Produção', 'Waste', 'Paradas', 'Linha 360°', 'Equipamentos', 'Iniciativas / Ações', 'Importações', 'Relatórios e formulários']) assert.ok(m.includes(n), 'no menu: ' + n + ' · ' + m);
     for (const n of ['Gestão de Gel', 'Projetos', 'Saúde dos dados', 'Administração']) assert.ok(!m.includes(n), 'fora da V1: ' + n + ' · ' + m);

@@ -12,6 +12,8 @@ Decisão do responsável (26/11/2026, auditoria B02): documentar o modelo de ace
 ## Visão V1 (o que cada perfil vê no menu)
 Decisão do responsável (07/12/2026). A plataforma abre na **visão V1**, enxuta, para todos os perfis e para quem está sem sessão. Só o perfil **ADMIN** vê a visão completa; o botão "Ver como V1", no rodapé do menu, mostra a V1 para ele conferir. A V1 é **só filtro de menu e de abas**: não muda base, fórmula, permissão nem gravação. As permissões do perfil continuam valendo por cima, e uma página escondida não fica protegida por isso. A lista de abas e a regra ficam em [FUNCIONALIDADES › VISAO-V1](FUNCIONALIDADES.md#visao-v1--visão-v1-por-perfil--plataforma-3230-07122026).
 
+Operador, Liderança e Supervisor veem um menu menor, só com o que a função usa (26/12/2026). O botão "Ver todas as páginas" traz a V1 inteira para aquela pessoa. A lista fica em [FUNCIONALIDADES › MENU-FUNCAO](FUNCIONALIDADES.md#menu-funcao--menu-por-função-27122026).
+
 Perfis em uso (decisão de 07/12/2026). PCP, Almoxarifado e TV continuam na lista de perfis padrão, mas não são usados por enquanto.
 | Quem | Perfil | Abre em |
 |---|---|---|
