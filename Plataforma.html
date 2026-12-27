@@ -18905,9 +18905,11 @@ async function run(fn, okMsg) { try {
 /* FIM-ANTES (3ª devolução): "salvo" só com a alteração desta tela confirmada na releitura do arquivo (Store: S.confirmadas). Chame marcaGravacao()
    antes da ação e avisaGravacao() logo depois dela, sem espera no meio. Recusada na reaplicação: quem avisa, com o motivo, é o aviso Recusadas. */
 const marcaGravacao = () => Store.S.rev;
+/* pasta que não responde: a tela não espera para sempre. Resolve false se p não terminou em 10 s (p segue por conta própria) */
+const noPrazo = p => { let t; return Promise.race([p.then(() => true), new Promise(r => { t = setTimeout(() => r(false), 10000); })]).finally(() => clearTimeout(t)); };
 async function avisaGravacao(rev, oQue) {
   const S = Store.S, be = S.backend, op = S.mode === 'pasta' &amp;&amp; S.rev !== rev ? S.ops[S.ops.length - 1] : null, na = L => L.some(o => o.fn === op.fn);
-  await Store.flush().catch(() => { });
+  await noPrazo(Store.flush().catch(() => { }));   /* vencido, a alteração ainda está na fila: guardada, não gravada */
   const mesma = S.backend === be, r = mesma &amp;&amp; op &amp;&amp; !na(S.ops) ? (na(S.confirmadas) ? 'salvo' : 'recusado') : S.dirty || !mesma ? 'guardado' : 'salvo';
   if (r === 'salvo') toast(oQue + ' salvo.');
   else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não gravado na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardado neste navegador, ainda não gravado na base.`, true);
@@ -25640,8 +25642,9 @@ const FimAntes = {
   },
   /* relê a pasta, confere e só então grava pela ação do Abono; o aviso é o de avisaGravacao */
   async salvar(dayId, psId, dados, F, g) {
-    await Store.flush().catch(() => { }); await releNoClique(g);
-    this.confere(db(), dayId, F);
+    /* vencido o prazo, para aqui: a leitura que responder depois não grava o abono */
+    if (!await noPrazo(Store.flush().catch(() => { }).then(() => releNoClique(g)))) throw new Error('A pasta não respondeu em 10 segundos: não deu para conferir o turno. O abono não foi gravado. O que você preencheu continua aqui: tente de novo ou cancele.');
+    g.confere(); this.confere(db(), dayId, F);
     const m = marcaGravacao(); Actions.saveAbono(dayId, psId, { ...dados, _confere: B => this.confere(B, dayId, F) });
     return avisaGravacao(m, 'Abono');
   },
@@ -78166,8 +78169,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.5",
-      "sha256": "b90f47dd75c40392e481cf42a4ddf8c8dec781529100f364d315c96b91f6f01e",
-      "bytes": 3106277
+      "sha256": "dbc843a50e9f5b3f06b0094314f5d6fc2510cb05c9a09f6bafe074f3d9caaf31",
+      "bytes": 3106963
     },
     {
       "id": "perdas",
@@ -78229,7 +78232,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a33cce6920898632eec9a061eef065e23c1f609a54112ad935d60aa0b31519ce",
+  "enginesSha256": "0552603330ff91ba87f6f7b5c7e1373ac2a83bd27857f8f417c0e9f94e336576",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

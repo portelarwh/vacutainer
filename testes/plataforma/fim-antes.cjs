@@ -148,7 +148,8 @@ duas(async ({ A, B, erros, arquivo }) => {
   const falha = m => f.evaluate(m => { const P = FileSystemFileHandle.prototype; window.__gf = window.__gf || P.getFile; window.__cw = window.__cw || P.createWritable; const alvo = h => h.name === 'oee-vacutainer-base.json';
     P.getFile = async function () { if (m === 'ler' && alvo(this)) throw new DOMException('falha simulada', 'NotReadableError'); if (m === 'lento' && alvo(this)) await window.__libera; return window.__gf.call(this); };
     P.createWritable = async function (...a) { if (m === 'escrever' && this.name.startsWith('oee-vacutainer-base')) throw new DOMException('falha simulada', 'NoModificationAllowedError'); return window.__cw.apply(this, a); };
-    if (m === 'lento') window.__libera = new Promise(r => { window.__solta = r; }); }, m);
+    if (m === 'gravação presa') P.createWritable = async function (...a) { if (this.name.startsWith('oee-vacutainer-base')) await window.__libera; return window.__cw.apply(this, a); };
+    if (m === 'lento' || m === 'gravação presa') window.__libera = new Promise(r => { window.__solta = r; }); }, m);
   const nArq = async () => (await noArq()).events.filter(e => e.abono && !e.deleted).length, GUARDADO = /Abono guardado neste navegador, ainda não gravado na base/;
   const avisou = async nome => { await f.waitForFunction(() => /Abono/.test([...document.querySelectorAll('.toast')].map(x => x.textContent).join()), null, { timeout: 30000 }).catch(() => { throw new Error(nome + ': sem aviso'); }); return toasts(); };
   const comum = async () => { await f.evaluate(() => abonoModal(curDay(), curDay().shifts.find(s => s.snap.code === 'T2').id)); await f.fill('#abS', '21:00'); await f.fill('#abE', '23:00'); }, pelo = { alerta: () => f.click(BT), Abono: comum };
@@ -174,6 +175,19 @@ duas(async ({ A, B, erros, arquivo }) => {
   assert.equal(await f.locator('#abOk').count(), 1, 'Esc, clique fora, Cancelar e ✕ esperam'); assert.equal(await toasts(), '');
   if (process.env.PRINT) { await A.setViewportSize({ width: 360, height: 740 }); await f.waitForTimeout(1200); await A.screenshot({ path: process.env.PRINT + '/espera-360.png' }); await A.setViewportSize({ width: 1366, height: 768 }); await A.screenshot({ path: process.env.PRINT + '/espera-1366.png' }); await A.setViewportSize({ width: 1440, height: 1000 }); }
   await falha(''); await f.evaluate(() => window.__solta()); assert.match(await avisou('lento'), /Abono salvo\./); assert.equal(await nArq(), 1); assert.equal(await f.locator('#abOk').count(), 0);
+  // a leitura nunca responde: em 10 s destrava, diz que nada foi gravado e mantém o preenchido; a resposta tardia não grava
+  await montar(); await grava(); await f.click(BT); await f.fill('#abS', '21:30'); await semToast(); await falha('lento'); await f.click('#abOk');
+  await f.waitForFunction(() => document.querySelector('#abErr').textContent, null, { timeout: 20000 });
+  assert.match(await f.locator('#abErr').innerText(), /não deu para conferir o turno\. O abono não foi gravado/); assert.equal((await tela()).s, '21:30', 'mantém o digitado'); assert.equal(await f.locator('.overlay button[disabled]').count(), 0, 'botões soltos'); assert.equal(await f.locator('#abEsp').innerText(), '');
+  await falha(''); await f.evaluate(() => window.__solta()); await f.waitForTimeout(2500); await grava(); assert.equal(await f.evaluate(() => curDay().events.some(e => e.abono)), false, 'resposta tardia não grava'); assert.equal(await nArq(), 0); assert.equal(await toasts(), '');
+  await f.click('#abOk'); assert.match(await avisou('nova tentativa'), /Abono salvo\./); assert.equal(await nArq(), 1);
+  // a pasta trava durante a escrita: a janela fecha e diz "guardado"; quando responde, grava uma vez
+  for (const [de, abre] of Object.entries(pelo)) {
+    await montar(); await grava(); await abre(); await semToast(); await falha('gravação presa'); await f.click('#abOk');
+    await f.waitForFunction(() => document.querySelector('.toast'), null, { timeout: 20000 }).catch(() => { throw new Error(de + ', gravação presa: sem aviso'); }); assert.match(await toasts(), GUARDADO); assert.equal(await f.locator('#abOk').count(), 0, de + ': janela solta'); assert.equal(await nArq(), 0);
+    await falha(''); await f.evaluate(() => window.__solta()); await grava(); assert.equal(await nArq(), 1, de + ': grava quando a pasta responde');
+  }
+  console.log('ok pasta que não responde: 10 s na leitura e na escrita, sem janela presa nem gravação tardia');
   // recusada na conferência, a janela volta a fechar
   await montar(); await grava(); await f.click(BT); await outra(mudancas.produção[1]); await f.click('#abOk'); await f.waitForFunction(() => document.querySelector('#abErr').textContent); await A.keyboard.press('Escape'); assert.equal(await f.locator('#abOk').count(), 0, 'depois da recusa, Esc fecha');
   console.log('ok leitura lenta: Cancelar, ✕, Esc e clique fora esperam, com o texto');
