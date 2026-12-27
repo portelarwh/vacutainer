@@ -4,6 +4,22 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## AVISO-PRAZO · O prazo de um aviso não apaga o seguinte · plataforma 4.0.8 (27/12/2026; em revisão)
+
+O aviso da casca some sozinho em 7 segundos. Cada prazo apaga só o próprio aviso. Antes, se o prazo de um vencia junto com o pedido do próximo, o novo era apagado sem aparecer: quem entrava no lugar de outra pessoa podia não ver "O texto que outra pessoa não salvou foi descartado". O texto era descartado do mesmo jeito; faltava só o aviso. Teste: `casca-aviso-prazo`, que força essa ordem.
+
+## RECADO · Transmissão, recado do turno anterior e rótulo do Waste no celular · plataforma 4.0.8, Linha 3.1.0 (27/12/2026; em revisão)
+
+- **Arquivo do colega (CEL-04):** um turno ou atendimento vazio, sem ID ou fora do formato recusa o arquivo inteiro. O turno também precisa estar fechado, com a data do fechamento; o atendimento precisa ter data válida (início ou, sem ele, criação). Observação, operador, lote, ordem e categoria que não são texto também recusam. A mensagem diz quantos e por quê, e "Nada foi recebido". Atendimento em andamento é válido: a Transmissão o envia assim. Arquivo sem nenhum item também é recusado; o QR privado pode levar só a configuração do Drive.
+- **Ao transmitir:** o que o outro celular recusaria (por exemplo, turno de uma cópia importada sem a data do fechamento) fica de fora, e a tela diz qual e por quê. O resto vai. Reabrir o turno e fechar de novo resolve.
+- **Faltou memória ao receber:** turnos, atendimentos e rotinas são gravados cada um por si, inteiros ou nada. A tela "Recebido em parte" (ou "Nada foi salvo") lista o que ficou e o que não ficou. Receber de novo não duplica.
+- **Recado do turno anterior:** a abertura da Operação mostra as observações do turno anterior e quem escreveu (nome atual pelo ID), abaixo do cartão do turno e do aviso de turno aberto. Recado longo fica em 3 linhas, com "Ver tudo". Anterior é o turno do cadastro que terminou até 60 min antes ou depois do começo do atual (sem nenhum, o último que terminou), mais o que começou depois dele: turno extra e turno sobreposto, como o administrativo. Havendo mais de um, cada recado aparece com o turno e o autor. Recado mais antigo não aparece; sem recado, não há cartão. Turno ainda aberto diz isso. Quem abre a Operação só para concluir não vê.
+- **Mesmo turno em duas cópias:** é um só pelo ID, mesmo com o operador corrigido. Vale o fechado por último; no empate, o deste celular, salvo se a equipe já o tem reaberto. Turno apagado neste celular não volta pela equipe (guardado por 10 dias, só neste aparelho; Desfazer desfaz).
+- **Limite:** se o turno foi reaberto na origem e a equipe ainda não recebeu isso, nada no celular mostra a reabertura: aparece o recado do último fechamento conhecido.
+- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, já baixados pelos Indicadores. Celular que só usa a Operação e nunca abriu os Indicadores não baixa a equipe: nele, o recado de outro celular só chega pela Transmissão.
+- **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
+- **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa; envio sem o que seria recusado); `mt-recado` (R1 a R21, com o Linha.html gerado pela Administração, pessoa desativada e leitura negada); `gestao-tela` (rótulo do Waste).
+
 ## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela · plataforma 4.0.5, Produção 3.2.6, Administração 3.1.10 (27/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.

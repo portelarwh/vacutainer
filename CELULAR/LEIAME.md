@@ -384,7 +384,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 
 ## Consultoria de QA, rodada 3 (21/12/2026)
 
-- **Transmissão (CEL-04):** pacote de colega com turno ou atendimento fora do formato é recusado inteiro ("Nada foi recebido"). A regra do turno é a da importação do Operação (trecho `TURNO_VALIDO`).
+- **Transmissão (CEL-04):** pacote de colega com turno ou atendimento fora do formato é recusado inteiro ("Nada foi recebido"). A regra do turno é a da importação do Operação (trecho `TURNO_VALIDO`), mais o fechamento com data. Se faltar memória ao receber, a tela "Recebido em parte" lista o que ficou e o que não ficou. A abertura da Operação mostra o recado do turno anterior. Regras e testes: docs/FUNCIONALIDADES.md › RECADO.
 - **Relógio (CEL-05):** com a data do celular antes da data do cadastro recebido, o início do Operação avisa para conferir data e hora. Não bloqueia. O fuso do aparelho ainda não é conferido (o cadastro não leva o fuso ao celular).
 - **Indicadores (CEL-06):** o cabeçalho mostra "gerado dd/mm hh:mm" (data do pacote da plataforma) e "Atualizado" (recebimento). Dados de mais de 2 dias ganham faixa âmbar. OS, ações, Waste e plano dizem a data da situação.
 - **Equipe:** no dia de hoje, o que começou ontem e ainda está em andamento aparece também, em "Em andamento desde ontem" ("em andamento desde dd/mm hh:mm"). Continua no dia em que começou e não entra em contagem.
@@ -731,7 +731,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 ## Transmissão entre colegas (Linha no celular 0.8 · plataforma 3.2.33, 07/12/2026)
 
 - **Linha › Transmissão** tem duas opções: **Transmitir dados** e **Receber dados**. Um celular transmite, o outro recebe; depois invertem.
-- **Transmitir:** escolha **Dados deste celular** (período **Último dia** = hoje e ontem, ou **Última semana** = 7 dias) ou **Cadastro da linha**. O QR passa sozinho em partes (pausar, ‹ ›). **Compartilhar arquivo (.json)** leva o mesmo conteúdo (WhatsApp, Teams, e-mail).
+- **Transmitir:** escolha **Dados deste celular** (período **Último dia** = hoje e ontem, ou **Última semana** = 7 dias) ou **Cadastro da linha**. O QR passa sozinho em partes (pausar, ‹ ›). **Compartilhar arquivo (.json)** leva o mesmo conteúdo (WhatsApp, Teams, e-mail). O que o outro celular recusaria fica de fora do envio, e a tela diz qual e por quê (docs/FUNCIONALIDADES.md › RECADO).
 - Vão os **turnos fechados**, os **atendimentos** e as **rotinas prontas** do período. Rotinas precisam de técnico e tempo positivo. A mais recente substitui a anterior pelo mesmo ID. Turno aberto não vai. Fotos ficam no celular de origem.
 - **Receber:** câmera ao vivo, fotos dos QR (em qualquer ordem) ou o arquivo. Junta pelo ID, **sem duplicar**: receber de novo não muda nada; turno fechado de novo depois (fechadoEm mais novo) e atendimento mais completo (concluído ou com fim) substituem o antigo. A tela mostra novos, atualizados e já existentes.
 - **Cadastro para os colegas:** o responsável recebe o cadastro da plataforma (Atualizar cadastro ou dia), depois Transmissão › Transmitir › Cadastro da linha › **Exportar cadastro (.json)**. O colega abre em Atualizar cadastro ou dia › Abrir arquivo (ou lê o QR na tela).
