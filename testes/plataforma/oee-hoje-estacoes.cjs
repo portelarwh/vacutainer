@@ -46,8 +46,9 @@ aux('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros, falhas }) => 
   await A.f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 30000 }); await B.f.evaluate(() => Store.checkExternal()); await B.f.waitForFunction(() => db().productionDays.some(d => d.id === 'nh1'), null, { timeout: 30000 });
   conf('15 minutos atrasado: a Produção das duas mostra o mesmo', [await ler(A.f), await ler(B.f)], [['80,00%', SELO], ['80,00%', SELO]]);
   const resumo = async p => { const ex = await A.f.evaluate(() => Exports.build(db())); return p.f.evaluate(ex => { const x = vacOeeHoje(ex, vacAgoraTxt()).porDia.find(r => r.dia === '2026-11-15'); return [Math.round(x.oee * 1e4) / 100, vacHojeTxt(x.hoje)]; }, ex); };
-/* limite conhecido: o resumo gravado "no futuro" para quem lê não vale como recorte (em ≤ agora); a B mostra o dia inteiro, sem selo, até o relógio dela passar das 10:20 */
-  conf('resumo gravado às 10:20: 80% na A; na B, 15 minutos atrasada, o dia inteiro e sem selo', [await resumo(A), await resumo(B)], [[80, SELO], [5, '']]);
+/* resumo gravado às 10:20: vale para relógio até 30 min atrasado, no mesmo dia da planta; acima disso, o dia inteiro */
+  conf('resumo: a A e a B, 15 minutos atrasada, iguais à Produção, com o selo', [await resumo(A), await resumo(B)], [[80, SELO], [80, SELO]]);
+  await atraso(31); conf('31 minutos atrasada: o dia inteiro, sem selo', await resumo(B), [5, '']);
   await atraso(0); conf('quando o relógio da B alcança: 80% e o selo', await resumo(B), [80, SELO]);
   await atraso(1440); conf('um dia atrasado: vale o dia inteiro, nunca o número melhor', await ler(B.f), ['5,00%', '']);
   conf('sem erro de JavaScript', [...erros.A, ...erros.B], []);

@@ -44,7 +44,11 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   await f.evaluate(async () => { const D = '2026-11-15'; por([dia(D, [[6, 14, [800, 800]], [14, 22, null]], [['FME', 8, 9]])]); App.sel.date = D; App.prefs.lcGraf = 'aberto'; TurnoResumo.escolher(db().productionDays[0], db().productionDays[0].shifts[0].id); await tela('launch'); });
   await new Promise(r => setTimeout(r, 16500));   /* o relógio de 15 s registra a hora atual */
   const v0 = await f.evaluate(() => { const L = [...document.querySelectorAll('#main details')]; window.__abre = L.filter(d => !d.open).slice(0, 4); __abre.forEach(d => { d.open = true; }); const fe = document.querySelector('#main details[data-lcgraf][open]'); if (fe) fe.open = false; window.__el = document.querySelector('#main').firstElementChild; const T = r => [...document.querySelectorAll('#main details')].map(d => d.querySelector('summary').textContent.replace(/\d+/g, '').slice(0, 30) + (d.open ? ' +' : ' -')); window.__T = T; return [__abre.length, !!fe, T()]; });
-  await alvo('2026-11-15', 11, 1, true); await f.waitForFunction(() => !__el.isConnected, null, { timeout: 40000 }); await new Promise(r => setTimeout(r, 500));
+  await alvo('2026-11-15', 11, 1, true); await f.waitForFunction(() => !__el.isConnected, null, { timeout: 40000 }); await f.waitForFunction(() => __T().length > 0, null, { timeout: 20000 }).catch(() => {});   /* no meio do redesenho a tela fica vazia por um instante */ await new Promise(r => setTimeout(r, 500));
   conf('virada da hora: há painéis para conferir', [v0[0] > 1, v0[1]], [true, true]); conf('virada da hora: cada painel como a pessoa deixou', await f.evaluate(() => __T()), v0[2]);
+  /* a etiqueta "pendente de conferência" do cartão do turno cabe no celular */
+  await p.setViewportSize({ width: 360, height: 900 });
+  await f.evaluate(async () => { por([dia('2026-11-15', [[6, 14, null, null, { status: 'pendente de conferência' }], [14, 22, [700]]])]); App.sel.date = '2026-11-15'; await tela('launch'); }); await new Promise(r => setTimeout(r, 500));
+  conf('Lançamento em 360 px não rola de lado', await f.evaluate(() => [document.querySelectorAll('.tr-st.pe').length > 0, document.documentElement.scrollWidth <= innerWidth]), [true, true]);
   conf('sem erro de JavaScript', erros, []);
 });
