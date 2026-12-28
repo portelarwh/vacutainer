@@ -19163,12 +19163,14 @@ async function run(fn, okMsg) { try {
 const marcaGravacao = () => Store.S.rev;
 /* pasta que não responde: a tela não espera para sempre. Resolve false se p não terminou em 10 s (p segue por conta própria) */
 const noPrazo = p => { let t; return Promise.race([p.then(() => true), new Promise(r => { t = setTimeout(() => r(false), 10000); })]).finally(() => clearTimeout(t)); };
-async function avisaGravacao(rev, oQue) {
+/* art: 'o', 'a' ou 'as', para o aviso concordar; ok: o texto de sucesso, só dito com a gravação confirmada. Fora da pasta (arquivo, local, demonstração), com ok, vale o aviso de sempre */
+async function avisaGravacao(rev, oQue, art = 'o', ok = '') {
+  if (ok &amp;&amp; Store.S.mode !== 'pasta') { toast(ok); return 'salvo'; }
   const S = Store.S, be = S.backend, op = S.mode === 'pasta' &amp;&amp; S.rev !== rev ? S.ops[S.ops.length - 1] : null, na = L => L.some(o => o.fn === op.fn);
   await noPrazo(Store.flush().catch(() => { }));   /* vencido, a alteração ainda está na fila: guardada, não gravada */
   const mesma = S.backend === be, r = mesma &amp;&amp; op &amp;&amp; !na(S.ops) ? (na(S.confirmadas) ? 'salvo' : 'recusado') : S.dirty || !mesma ? 'guardado' : 'salvo';
-  if (r === 'salvo') toast(oQue + ' salvo.');
-  else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não gravado na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardado neste navegador, ainda não gravado na base.`, true);
+  if (r === 'salvo') toast(ok || oQue + ' salvo.');
+  else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não gravad${art} na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardad${art} neste navegador, ainda não gravad${art} na base.`, true);
   return r;
 }
 let modalStack = [];
@@ -19305,7 +19307,16 @@ function noClique(oQue, dono, agora = donoRasc) {
   return { dono, oQue, ok: () => agora() === dono,
     confere() { if (agora() !== dono) { const e = new Error(`A pessoa ou a pasta mudou enquanto ${oQue} era salvo: nada foi salvo. O que estava preenchido era de quem saiu.`); e.trocouDono = true; throw e; } } };
 }
-async function releNoClique(g) { g.confere(); if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } } g.confere(); }
+/* CONFERE-GRAVANDO (28/12/2026): com uma gravação em curso, checkExternal volta sem ler (null). Conferir é ter lido: espera a gravação e lê depois dela. Quem chama põe o prazo (noPrazo) */
+async function releNoClique(g) {
+  g.confere(); const S = Store.S, be = S.backend;
+  while (S.mode === 'pasta' &amp;&amp; S.backend === be) {
+    if (S.saving) await Store.flush().catch(() => { });
+    else { let r = 'error'; try { r = await Store.checkExternal(); } catch (e) { } if (r !== null) break; }
+    if (S.saving) await new Promise(r => setTimeout(r, 50));
+  }
+  g.confere();
+}
 /* CONFERE-SEM-PRAZO (28/12/2026): a mesma conferência, com o prazo do abono (noPrazo). Vencido, a ação para aqui: a leitura que responder depois não grava nada */
 async function releNoPrazo(g, nada) { if (!await noPrazo(releNoClique(g))) throw new Error(`A pasta não respondeu em 10 segundos: não deu para conferir ${g.oQue}. ${nada} O que você preencheu continua na tela: tente de novo.`); }
 /* a mesma pasta (isSameEntry) tem o mesmo id, mesmo com outro handle; outra pasta com o mesmo nome ganha "#2", "#3"… */
@@ -19877,7 +19888,8 @@ function bindGlobal() {
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || Store.S.importaFora || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
-  Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
+  Store.on(what => { if (what === 'saved' &amp;&amp; document.querySelector('[data-espera-pasta]')) render();   /* CONFERE-GRAVANDO: a pasta confirmou: sai o "ainda não gravado" */
+    if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
       toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
@@ -22056,7 +22068,7 @@ App.views.shift = {
     const now = U.agora(), nowMin = opNowMin(day.date);
     if (lk) h += `<div class="banner info section"><p>${I.lock} Turno fechado pela liderança${ps.closing ? ` (${esc(ps.closing.by)}, ${U.brDT(ps.closing.at)})` : ''}. Para corrigir, peça a reabertura.</p></div>`;
     else if (ps.returned &amp;&amp; ps.status === 'em lançamento') h += `<div class="banner warn section" role="alert"><p><b>Devolvido pela liderança</b> (${esc(ps.returned.by)}, ${U.brDT(ps.returned.at)}): ${esc(ps.returned.reason)}. Corrija e conclua o turno de novo.</p></div>`;
-    else if (ps.status === 'pendente de conferência') h += `<div class="banner pend section"><p>Turno enviado para conferência${ps.submitted ? ` por ${esc(ps.submitted.by)} em ${U.brDT(ps.submitted.at)}` : ''}. Você ainda pode corrigir até a liderança fechar.</p></div>`;
+    else if (ps.status === 'pendente de conferência') h += `<div class="banner pend section"><p>${Store.S.mode === 'pasta' &amp;&amp; Store.S.ops.some(o => o.concluiTurno === ps.id) ? '<b data-espera-pasta>Conclusão do turno ainda não gravada na base.</b> Ela será enviada para conferência quando a pasta responder.' : `Turno enviado para conferência${ps.submitted ? ` por ${esc(ps.submitted.by)} em ${U.brDT(ps.submitted.at)}` : ''}.`} Você ainda pode corrigir até a liderança fechar.</p></div>`;
     if (ps.off) h += `<div class="banner info section"><p>Turno marcado como <b>sem produção</b>${ps.offReason ? ' (' + esc(ps.offReason) + ')' : ''}. Desmarque no fim da página para lançar produção.</p></div>`;
     const fsh = r.hoje ? fs.filter(f => !f.adiante) : fs, sm = U.sum(fsh, f => f.metaOp), sg = U.sum(fs, f => f.good || 0);   /* N-HOJE: produção e meta do mesmo recorte do OEE ao lado */
     h += `<div class="kpis section">${kpi('Produção boa', fq(sg), unitLbl(), `${rotMeta(r)} ${fq(sm)} ${semB(Engine.sem(sm ? sg / corSoma(fsh) : null, st.semaphore), '', sm ? sg / sm : null)}`)}${kpi('Atendimento', U.pct(sm ? sg / sm : null, 0), '', semB(Engine.sem(sm ? sg / corSoma(fsh) : null, st.semaphore), null, sm ? sg / sm : null))}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget), r.oeeRatio) + seloHoje(r))}${kpi('Paradas', U.fmt(paradaTot(r)), 'min', r.events + ' registro(s)' + paradaNota(r, ' · '))}${(TotalTurno.ehTotal(ps) ? kpi('Horas lançadas', 'Total', '', 'turno lançado pelo total') : kpi('Horas lançadas', `${fs.filter(f => f.good != null).length}/${fs.length}`, '', ''))}</div>`;
@@ -22144,7 +22156,7 @@ App.views.shift = {
               /* 3ª devolução do juiz: outra estação concluiu este turno depois que o diálogo abriu: avisa e não regrava */
               const d1 = db().productionDays.find(x => x.id === day.id), p1 = d1 &amp;&amp; d1.shifts.find(x => x.id === ps.id);
               if (p1 &amp;&amp; p1.submitted &amp;&amp; p1.submitted.at !== env0 &amp;&amp; /pendente de confer|fechado/.test(p1.status || '')) throw new Error(`Este turno já foi concluído por ${p1.submitted.by || 'outra estação'} em ${U.brDT(p1.submitted.at)}: nada foi gravado de novo.`);
-              await Sqdcp.gravaPendente(pend, true); g.confere(); return Actions.submitShift(day.id, ps.id); }, 'Turno concluído e enviado para conferência.'); };
+              await Sqdcp.gravaPendente(pend, true); g.confere(); const m = marcaGravacao(); Actions.submitShift(day.id, ps.id); await avisaGravacao(m, 'Conclusão do turno', 'a', 'Turno concluído e enviado para conferência.'); }); };
           el.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click', () => { App.sqConcluir = null; }));
         });
     };
@@ -24049,12 +24061,12 @@ App.views.reports = {
         toast(agora !== mostrado ? 'Outra estação salvou outro comentário neste relatório; a tela mostra o dela. Nada foi salvo: você não tinha mudado o comentário.' : 'O comentário não mudou: nada a salvar.'); return; }
       if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
-      g.confere(); Actions.saveReportNote(chave, meu);
+      g.confere(); const m = marcaGravacao(); Actions.saveReportNote(chave, meu);
       /* 3ª devolução do juiz: sai do rascunho só se o campo ainda é o texto salvo; o que foi digitado durante a gravação fica marcado, com o
          salvo como ponto de partida (como fotoSQ) */
       const campo = q('#rpNote'), atual = campo ? campo.value : meu; if (campo) campo.vacMostrado = salvo();
       if (atual === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } else { RS.nota[chave] = atual; RS.ini[chave] = salvo(); }
-      re(); toast('Comentário salvo.'); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
+      re(); await avisaGravacao(m, 'Comentário', 'o', 'Comentário salvo.'); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
     { const sq = q('#rpSQ'); if (sq) sq.onchange = e => { App.prefs.rpSQ = e.target.checked; savePrefs(); R.summary = null; re(); }; }
     /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
@@ -29769,8 +29781,8 @@ const Sqdcp = (() => {
   function verSQ(s) { const t = JSON.stringify([s.acidente || null, s.qn || null, s.por || '', s.em || '']); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + t.length; }
   function formularioTurno(day, ps) {
     const s = ps.sqdcp || {}, bloqueado = locked(day, ps) || !pode('lancar'), dis = bloqueado ? ' disabled' : '';
-    const recente = salvoAgora &amp;&amp; salvoAgora.turno === ps.id &amp;&amp; Date.now() - salvoAgora.at < 20000 &amp;&amp; s.em;
-    const ult = recente ? '✓ Salvo · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : s.em ? 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : 'Sem respostas registradas neste turno';
+    const meu = salvoAgora &amp;&amp; salvoAgora.turno === ps.id &amp;&amp; s.em, recente = meu &amp;&amp; salvoAgora.ok &amp;&amp; Date.now() - salvoAgora.at < 20000, espera = meu &amp;&amp; !salvoAgora.ok &amp;&amp; Store.S.mode === 'pasta' &amp;&amp; Store.S.dirty;
+    const ult = espera ? 'Ainda não gravado na base · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : recente ? '✓ Salvo · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : s.em ? 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : 'Sem respostas registradas neste turno';
     const PL = problemasQN();
     return '<div class="sq-ocorrencias" data-sq-day="' + e(day.id) + '" data-sq-turno="' + e(ps.id) + '" data-sq-ver="' + e(verSQ(s)) + '"><h4>Segurança e qualidade do turno</h4>' +
       '<p class="small muted">Informe as ocorrências deste turno. Deixar em branco mantém o relatório como não informado.</p><div class="sq-oc-grid">' +
@@ -29787,7 +29799,7 @@ const Sqdcp = (() => {
           prob +
           '<label>Observação <textarea data-sq-resumo="' + k + '" maxlength="400" placeholder="' + (seg ? 'O que aconteceu, onde, providência' : 'Produto, lote, o que foi encontrado') + '"' + dis + '>' + e(x ? x.resumo : '') + '&lt;/textarea></label></div></fieldset>';
       }).join('') + '</div><div class="row"><button type="button" class="btn primary" data-sq-salvar' + dis + '>Salvar segurança e qualidade</button>' +
-      '<span class="small sq-ult' + (recente ? ' ok' : ' muted') + '" data-sq-ult role="status" aria-live="polite">' + ult + '</span></div></div>';
+      '<span class="small sq-ult' + (recente ? ' ok' : ' muted') + '" data-sq-ult' + (espera ? ' data-espera-pasta' : '') + ' role="status" aria-live="polite">' + ult + '</span></div></div>';
   }
   /* LANC-03 (item 3.1) · formulário do dia (modo Dia): o mesmo do turno, gravado em day.sqdcpDia, com o turno opcional por ocorrência */
   function formularioDia(day) {
@@ -30334,11 +30346,13 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
       const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box), g = noClique('segurança e qualidade');   /* 3ª devolução do juiz: dono no clique */
       salvoAgora = null;
       run(async () => { await releNoPrazo(g, 'Nada foi gravado.');
-        confereSQ(dia, turno); g.confere(); salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando; só depois de conferir a pasta */
-        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); return true; }, 'Segurança e qualidade registradas.').then(ok => {
-        if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
+        confereSQ(dia, turno); g.confere(); const m = marcaGravacao(), este = salvoAgora = { turno, at: Date.now(), ok: false };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando; "Salvo" só com a gravação confirmada na pasta */
+        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); const r = await avisaGravacao(m, 'Segurança e qualidade', 'as', 'Segurança e qualidade registradas.');
+        if (salvoAgora === este) { este.ok = r === 'salvo'; este.at = Date.now(); if (r === 'recusado') salvoAgora = null; } return r; }).then(r => {
+        if (r !== 'salvo' &amp;&amp; r !== 'guardado') { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
-        if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
+        if (b2 &amp;&amp; q &amp;&amp; q.em &amp;&amp; r === 'guardado') { b2.className = 'small sq-ult muted'; b2.setAttribute('data-espera-pasta', ''); b2.textContent = 'Ainda não gravado na base · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
+        else if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
       });
     } catch (err) { salvoAgora = null; toast(err.message, true); }
   });
@@ -78740,8 +78754,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.13",
-      "sha256": "cc7924e459b071ee150011451c0fc48e239b139a3d48e3c34d7eff2c03a7f511",
-      "bytes": 3154918
+      "sha256": "00f14d9f98f8f1775fea823da971114578647f525b43842b25dcb6a51900c5c0",
+      "bytes": 3156938
     },
     {
       "id": "perdas",
@@ -78803,7 +78817,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b1993502da9f6bcfd3b739f8fc4d91e6426c62132c246aae971336d4f86d25a7",
+  "enginesSha256": "4b7d869c487fd0d7b891fa158eeb1a586af86fecfd01b080d687b3102513a17b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
