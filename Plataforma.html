@@ -24057,14 +24057,16 @@ App.views.reports = {
       /* juiz (25/12/2026): sem rascunho, o ponto de partida é o texto mostrado. Sem mudança da pessoa (nada digitado, ou digitou e voltou ao
          mostrado) nada é gravado: a tela passa a mostrar o salvo agora, que pode ser o da outra estação */
       const agora = salvo(), ini = RS.ini[chave] ?? mostrado;
-      if (meu.trimEnd() === mostrado.trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; re();   /* juiz: só espaço no fim não é mudança */
+      if (meu.trimEnd() === mostrado.trimEnd()) { if (RS.nota[chave] === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } re();   /* juiz: só espaço no fim não é mudança */
         toast(agora !== mostrado ? 'Outra estação salvou outro comentário neste relatório; a tela mostra o dela. Nada foi salvo: você não tinha mudado o comentário.' : 'O comentário não mudou: nada a salvar.'); return; }
-      if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
+      if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] ??= meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
       g.confere(); const m = marcaGravacao(); Actions.saveReportNote(chave, meu);
       /* 3ª devolução do juiz: sai do rascunho só se o campo ainda é o texto salvo; o que foi digitado durante a gravação fica marcado, com o
          salvo como ponto de partida (como fotoSQ) */
-      const campo = q('#rpNote'), atual = campo ? campo.value : meu; if (campo) campo.vacMostrado = salvo();
+      /* NOTA-TROCA (28/12/2026): na espera a pessoa pode ter aberto outro relatório: o campo da tela é dele, e o texto fica preso ao relatório em que foi escrito.
+         O que foi digitado neste depois do clique está no rascunho dele */
+      const campo = App.route === 'reports' &amp;&amp; App.rep.model.key === chave ? document.querySelector('#rpNote') : null, atual = campo ? campo.value : RS.nota[chave] ?? meu; if (campo) campo.vacMostrado = salvo();
       if (atual === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } else { RS.nota[chave] = atual; RS.ini[chave] = salvo(); }
       re(); await avisaGravacao(m, 'Comentário', 'o', 'Comentário salvo.'); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
@@ -78754,8 +78756,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.13",
-      "sha256": "00f14d9f98f8f1775fea823da971114578647f525b43842b25dcb6a51900c5c0",
-      "bytes": 3156938
+      "sha256": "b8f81ccfbdcdf279b54f47845acf4e61639621d3ef9f70cfa5d19dbbd97604a8",
+      "bytes": 3157319
     },
     {
       "id": "perdas",
@@ -78817,7 +78819,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "4b7d869c487fd0d7b891fa158eeb1a586af86fecfd01b080d687b3102513a17b",
+  "enginesSha256": "055243131c8be0a2b72f55761ff1b8fb4aa5ab97c271d854f0b9ca4d0c13836e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
