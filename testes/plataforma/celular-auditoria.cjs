@@ -53,7 +53,7 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     console.log('ok A19 Linha: cadastro rev 10 não substitui o rev 20; pacote só da Operação deixa a Manutenção esperando o cadastro dela');
     await m.evaluate(() => localStorage.setItem('linha.dia', JSON.stringify({ a: 'linha-dia', dia: '2026-11-28', geradoEm: '2026-11-28T06:00:00Z', plano: null, metasHoje: [{ turno: 'T1', metaOp: 312000 }], ordens: [], acoes: [], resumo: null })));
     await m.reload(); await m.click('#dia'); const tDia = await m.locator('#vl').innerText();
-    assert.match(tDia, /Plano não publicado/); assert.match(tDia, /Meta de hoje por turno/, 'metas de hoje sem o plano do mês (A19)');
+    assert.match(tDia, /Plano não publicado/); assert.match(tDia, /Meta de 28\/11 por turno: T1 312\.000/, 'metas do pacote, com o dia dele, sem o plano do mês (A19)');
     console.log('ok A19 Linha: metas de hoje aparecem mesmo sem o plano do mês');
 
     // A22 (2 e 3)
