@@ -27,7 +27,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   const pacote = (ex, semCampo) => a.evaluate(async ({ ex, semCampo }) => { const D0 = MOD.data; if (semCampo) ex.porDiaTurno.forEach(r => delete r.metaPrevista); try { MOD.data = { ...D0, oee: { ...D0.oee, ex } }; const P = MT_APP.pacoteDia(); return { P, qr: (await MT_APP.partes(P)).length }; } finally { MOD.data = D0; } }, { ex, semCampo });
   await celular(p.context().browser(), '2026-11-20T10:00:00-03:00', async (m, casa, errosCel) => {
     let seg = 0;
-    const abre = async P => { await m.evaluate(x => { localStorage.removeItem('linha.dia'); return VAC_LINHA_QR.aplicar(x); }, { ...P, geradoEm: new Date(Date.parse('2026-11-20T12:00:00Z') + 1000 * ++seg).toISOString() }); await casa(); await m.click('#dia'); const t = await m.locator('#vl').innerText(), l = (t.match(/Meta de hoje por turno: (.*)/) || [])[1]; return { t, metas: l ? Object.fromEntries(l.split(' · ').map(x => x.trim().split(/\s+/))) : null }; };
+    const abre = async (P, quando = P.dia) => { await m.clock.setFixedTime(new Date(quando + 'T10:00:00-03:00')); await m.evaluate(x => { localStorage.removeItem('linha.dia'); return VAC_LINHA_QR.aplicar(x); }, { ...P, geradoEm: new Date(Date.parse('2026-11-20T12:00:00Z') + 1000 * ++seg).toISOString() }); await casa(); await m.click('#dia'); const t = await m.locator('#vl').innerText(), l = (t.match(/Meta de hoje por turno: (.*)/) || [])[1]; return { t, metas: l ? Object.fromEntries(l.split(' · ').map(x => x.trim().split(/\s+/))) : null }; };
     let brancos = 0, sabado = 0, noite = 0;
     for (const c of casos) {
       await alvo(c.data, c.h, c.mi); const { P, qr } = await pacote(c.ex), v = await pacote(structuredClone(c.ex), true), cel = await abre(P), nome = `${c.data} ${c.h}h${String(c.mi).padStart(2, '0')} [${c.turnos.map(x => x.join(' ')).join(', ')}]${c.extra ? ' ' + c.extra : ''}`;
@@ -39,6 +39,8 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
     conf('cenários com turno em branco, sábado e turno da noite', [brancos >= 30, sabado >= 5, noite >= 5], [true, true, true]); console.log('      ' + brancos + ' turnos em branco comparados');
     /* a Produção não foi aberta hoje: o resumo é de ontem e a meta de ontem não aparece como de hoje */
     await alvo('2026-11-19', 5, 50); const velho = await pacote(casos[0].ex); conf('resumo de ontem: nenhuma meta de hoje no pacote', [velho.P.dia, velho.P.metasHoje], ['2026-11-19', []]); conf('resumo de ontem: o celular não mostra a linha', (await abre(velho.P)).metas, null);
+    /* pacote de ontem aberto hoje: o rótulo diz o dia do pacote */
+    { const { P } = await (await alvo(casos[0].data, 5, 50), pacote(casos[0].ex)), rot = t => (t.match(/Meta de .*? por turno/) || [])[0]; conf('no dia do pacote: Meta de hoje', rot((await abre(P)).t), 'Meta de hoje por turno'); const o = await abre(P, '2026-11-19'); conf('pacote de 18/11 aberto em 19/11: Meta de 18/11', rot(o.t), 'Meta de 18/11 por turno'); }
     conf('celular sem erro', errosCel, []);
   });
   conf('sem erro de página', erros, []);

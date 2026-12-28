@@ -138,16 +138,18 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 ## COR-CELULAR · Cor do OEE nos Indicadores do celular (28/12/2026; em revisão)
 
 - **Regra:** OEE e Produção boa, no cartão do dia e na tabela por turno, seguem a faixa de Administração › Parâmetros, como no computador (N-COR): verde, amarelo e vermelho. Sem valor ou com meta vazia ou 0: sem cor, "sem meta".
-- **Envio:** cada dia do pacote `linha-gestao` leva o campo opcional `faixa` (`v` e `a`, em %), com os padrões do `vacSemaforo`. Mudou a faixa: reenviar os Indicadores.
+- **Envio:** cada dia do pacote `linha-gestao` leva o campo opcional `faixa` (`v` e `a`, em %), com os padrões do `vacSemaforo`.
+- **Terceiro turno:** da meia-noite ao fim do turno da noite, com o dia de ontem completo, a Produção boa compara com a meta sem arredondar, como no computador (N-HOJE). Vai no campo opcional `metaCor` do dia e do turno; o texto segue a meta escrita.
+- **Limites:** mudou a faixa, reenviar os Indicadores recolore só os 7 dias do pacote; os anteriores guardam a faixa velha. Com hora faltando no dia de ontem, o celular mostra o dia inteiro e o computador, até a última hora lançada: número e cor podem diferir. A cor é a do momento do envio.
 - **Compatível:** dia recebido antes, sem a faixa, abre e fica como era: verde na meta, vermelho abaixo. O Linha anterior ignora o campo.
-- **Fora:** Waste do mês e a bolinha do OEE na mensagem de WhatsApp da Operação, que segue com regra própria (verde ou vermelha).
+- **Fora:** Waste do mês e a bolinha do OEE na mensagem de WhatsApp da Operação (COR-WHATSAPP, em PENDENCIAS).
 - **Teste:** `cor-celular`.
 
 ## META-HOJE-CELULAR · Meta de hoje antes de começar (28/12/2026; em revisão)
 
 - **Regra:** em "Dia", no celular, o turno de hoje sem lançamento mostra a meta que o Hora a hora da Produção mostra para ele. Turno fechado em branco, sem produção programada ou sem meta: "—", nunca 0. "Não programado" conta como parada e mantém a meta, como no computador.
 - **Envio:** a Produção publica o campo opcional `metaPrevista` em `porDiaTurno`, só no dia de hoje; o `pacoteDia` copia para `metasHoje[].metaOp`, que já existia. Formato, bases e `exportsVersion` iguais.
-- **Limites:** o dia precisa estar iniciado na Produção e o resumo gravado hoje. Com o resumo de ontem, a linha "Meta de hoje por turno" não aparece; a meta de ontem nunca passa por hoje. Depois da meia-noite, "hoje" é a data nova, não a do turno da noite em andamento. A meta do turno pode mudar quando outro turno lança (compensação): reenviar o dia.
+- **Limites:** a meta exige o dia aberto na Produção e o resumo gravado hoje. Com o resumo de ontem, a linha "Meta de hoje por turno" não aparece; a meta de ontem nunca passa por hoje. Pacote de outro dia ainda no celular diz o dia: "Meta de 24/11 por turno". Depois da meia-noite, "hoje" é a data nova, não a do turno da noite em andamento. A meta do turno pode mudar quando outro turno lança (compensação): reenviar o dia.
 - **Teste:** `meta-hoje-celular`.
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
