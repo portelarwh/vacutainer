@@ -184,6 +184,14 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
     await caso('depois da recarga do layout de quem entrou, a Administração volta a ligar a pasta', async () => { await religa(await quadro0(A.p, 'portal')); });
     for (const m of ['portal', 'gel', 'perdas', 'oee']) await caso('Restaurar meu layout: ' + TITULO[m] + ' volta a ligar a pasta', async () => {
       await vai(A, m); await quieta(A); await recarrega(A.f); await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); });
+    /* RECARGA-CALA (27/12/2026): num computador lento, o relato periódico da página ("pronta e conectada") sai entre o aviso da recarga e a saída dela; apagava o aviso, e a casca nunca mais ligava a pasta.
+       Aqui o relato da própria página (o de 1,8 s) é chamado logo depois do aviso, sem depender do relógio */
+    await A.p.addInitScript(() => { const si = window.setInterval; window.setInterval = function (f, ms) { if (ms === 1800) window.__relata = f; return si.apply(this, arguments); }; });
+    await (await quadro0(A.p, 'portal')).evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await A.p.waitForTimeout(1500);   /* a Administração já estava aberta: recarrega para ter o gancho */
+    A.rota = ''; for (const m of ['perdas', 'gel', 'oee']) { await vai(A, m); await A.f.evaluate(() => vacPrefs.restaurar()); await A.p.waitForTimeout(1500); await quadro(A.p, m); }
+    for (const m of ['perdas', 'gel', 'oee', 'portal']) await caso('Restaurar meu layout com o relato atrasado da página que sai: ' + TITULO[m] + ' volta a ligar a pasta', async () => {
+      await vai(A, m); await quieta(A); await recarrega(A.f); await A.p.evaluate(() => { const h = vacAppHost, r = h.status; window.__rel = 0; h.status = function (id, s, w) { const x = r.apply(h, arguments); if (s.recarga) { h.status = r; w.__relata(); window.__rel++; } return x; }; });
+      await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); assert.equal(await A.p.evaluate(() => window.__rel), 1, 'o relato atrasado não foi chamado'); });
     A.rota = ''; await vai(A, 'portal');
     await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
       await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
