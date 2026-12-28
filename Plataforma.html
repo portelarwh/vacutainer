@@ -79497,7 +79497,7 @@ mostrarRef();
 <textarea data-vac-source="modulo/App" spellcheck="false">import { Fragment, jsx, jsxs } from "vac:vendor/react";
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
-import { rememberFolder, queuePending, queueMarks, pendingEntries, donosDaFila, filaDeOutros, listaCurta, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
+import { rememberFolder, queuePending, queueMarks, pendingEntries, donosDaFila, filaDeOutros, textoQuemDeixou, textoFilaAqui, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
@@ -80452,7 +80452,7 @@ function App() {
   /* FILA-DE-QUEM-SAIU (28/12/2026): quem deixou alteração na fila e em qual módulo. Quem está aqui é o ID da sessão, também com a sessão vencida ou o cadastro sem leitura: a própria fila nunca aparece como de outro */
   const deOutros = !donos.length || demo ? [] : (() => { try { const x = "vac.app." + session + ".", s = JSON.parse(localStorage.getItem(x + "vac.sessao") || "null"), id = localStorage.getItem(x + "vac.userId") || ""; return filaDeOutros(donos, { id: s &amp;&amp; String(s.id) === id ? id : "", nome: s ? localStorage.getItem(x + "vac.user") : "" }, cad?.usuarios); } catch { return []; } })();
   const filaAqui = current ? deOutros.find(g => g.modulo === current.id) : null;
-  const quemDeixou = deOutros.length ? "Quem deixou: " + [...new Set(deOutros.map(g => listaCurta(g.nomes)))].map(n => n + " (" + deOutros.filter(g => listaCurta(g.nomes) === n).map(g => moduleOf(g.modulo)?.name || g.modulo).join(", ") + ")").join("; ") + "." : "";
+  const quemDeixou = textoQuemDeixou(deOutros, (id) => moduleOf(id)?.name || id), filaTxt = "Alterações pendentes" + textoFilaAqui(filaAqui);
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
   return /* @__PURE__ */ jsxs("div", { className: "app-shell" + (menuRec ? " menu-rec" : ""), children: [
@@ -80788,7 +80788,7 @@ function App() {
                 return [esq.length&amp;&amp;jsx('div',{className:'engine-commands-esq',children:esq.map(botao)},'esq'),dir.length&amp;&amp;jsx('div',{className:'engine-commands-dir',children:dir.map(botao)},'dir')].filter(Boolean);})(),
             ] }),
             statusCurrent?.info?.estado?.some(p=>p.tom==='bad') &amp;&amp; jsx('div',{className:'inline-alert error',role:'alert',children:'Há alertas do módulo. Confira o Status.'}),
-            (statusCurrent?.pending || filaAqui) &amp;&amp; jsx('div',{className:'engine-status',role:'status',style:filaAqui?{whiteSpace:'normal'}:void 0,children:'Alterações pendentes'+(filaAqui?(filaAqui.minha?', também de ':' de ')+listaCurta(filaAqui.nomes):'')}),
+            (statusCurrent?.pending || filaAqui) &amp;&amp; jsx('div',{className:'engine-status',role:'status',style:filaAqui?{flex:'0 1 auto',minWidth:0,maxWidth:420}:void 0,title:filaAqui?filaTxt:void 0,children:filaAqui?/* nome longo: até 2 linhas, com reticências; o texto inteiro fica na dica e no aviso da fila */jsx('span',{style:{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',whiteSpace:'normal'},children:filaTxt}):filaTxt}),
             statusCurrent?.readOnly &amp;&amp; jsx('div',{className:'inline-alert',role:'status',children:'Base em somente leitura: confira o Status antes de gravar.'})
           ] }),
           statuses[current.id]?.error &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert error", children: statuses[current.id]?.error }),
@@ -83209,24 +83209,33 @@ async function lerDoEscopo(scope, banco, chave) {
     db.close();
   }
 }
-/* só o que é de outra pessoa, por módulo: { modulo, nomes, minha }. Quem decide é o ID (contrato 8), e o nome é o atual do cadastro, ou o guardado se o ID saiu dele. Registro sem ID (Paradas e
-   Equipamentos guardam só o nome) entra apenas quando o nome é o de uma única pessoa do cadastro e não é o de quem está aqui; na dúvida, nada é dito */
+/* só o que é de outra pessoa, por módulo: { modulo, nomes, guardados, minha }. Quem decide é o ID (contrato 8): o nome é o atual do cadastro, ou o guardado se o ID saiu dele; se for igual ao de
+   quem está aqui, diz que é outra pessoa. Registro sem ID (Paradas e Equipamentos guardam só o nome) não é ligado a ninguém: vai em guardados, dito como gravado sem código. Igual ao de quem está aqui, só aparece se o
+   cadastro tem outra pessoa com esse nome */
 function filaDeOutros(donos, eu, usuarios) {
   const G = /* @__PURE__ */ new Map(), norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), U = usuarios || [], meu = String(eu?.id || "");
-  const meuNome = norm(U.find((u) => String(u.codigo) === meu)?.nome || eu?.nome);
+  const meuNome = norm(U.find((u) => String(u.codigo) === meu)?.nome || eu?.nome), poe = (L, n) => n &amp;&amp; !L.includes(n) &amp;&amp; L.push(n);
   for (const d of donos) {
-    if (!G.has(d.modulo)) G.set(d.modulo, { modulo: d.modulo, nomes: [], minha: false });
-    const g = G.get(d.modulo);
-    let nome = "";
-    if (d.id) {
-      if (d.id === meu) g.minha = true;
-      else nome = U.find((u) => String(u.codigo) === d.id)?.nome || (d.nome === "Sem nome" ? "" : d.nome) || "outra pessoa";
-    } else if (norm(d.nome) === meuNome) g.minha = true;
-    else if (U.filter((u) => norm(u.nome) === norm(d.nome)).length === 1) nome = d.nome;
-    if (nome &amp;&amp; !g.nomes.includes(nome)) g.nomes.push(nome);
+    if (!G.has(d.modulo)) G.set(d.modulo, { modulo: d.modulo, nomes: [], guardados: [], minha: false });
+    const g = G.get(d.modulo), escrito = d.nome === "Sem nome" ? "" : d.nome;
+    if (!d.id) {
+      if (norm(escrito) !== meuNome || U.filter((u) => norm(u.nome) === meuNome).length > 1) poe(g.guardados, escrito);
+    } else if (d.id === meu) g.minha = true;
+    else {
+      const nome = U.find((u) => String(u.codigo) === d.id)?.nome || escrito;
+      poe(g.nomes, !nome ? "outra pessoa" : meuNome &amp;&amp; norm(nome) === meuNome ? "outra pessoa de nome " + nome : nome);
+    }
   }
-  return [...G.values()].filter((g) => g.nomes.length);
+  return [...G.values()].filter((g) => g.nomes.length || g.guardados.length);
 }
+/* "Quem deixou: Ana (Waste); Bia, nome gravado sem código (Paradas)."; nomeDe: o nome do módulo */
+const SEM_CODIGO = ", nome gravado sem código";
+function textoQuemDeixou(L, nomeDe) {
+  const lista = (k, fim) => [...new Set(L.filter((g) => g[k].length).map((g) => listaCurta(g[k])))].map((n) => n + fim + " (" + L.filter((g) => g[k].length &amp;&amp; listaCurta(g[k]) === n).map((g) => nomeDe(g.modulo)).join(", ") + ")"), T = lista("nomes", "").concat(lista("guardados", SEM_CODIGO));
+  return T.length ? "Quem deixou: " + T.join("; ") + "." : "";
+}
+/* no topo do módulo, depois de "Alterações pendentes" */
+const textoFilaAqui = (g) => !g ? "" : (g.nomes.length ? (g.minha ? ", também de " : " de ") + listaCurta(g.nomes) : "") + (g.guardados.length ? (g.nomes.length ? "; de " : " de ") + listaCurta(g.guardados) + SEM_CODIGO : "");
 /* "Ana", "Ana e Bia", "Ana, Bia e mais 2" */
 const listaCurta = (L) => L.length > 2 ? L.slice(0, 2).join(", ") + " e mais " + (L.length - 2) : L.join(" e ");
 /* FILA-OUTRA-PASTA (25/12/2026) · cada pasta tem o seu espaço neste navegador, e o módulo ligado a uma não enxerga a fila da outra. Conta, por pasta, as alterações
@@ -83654,6 +83663,8 @@ export {
   donosDaFila,
   filaDeOutros,
   listaCurta,
+  textoQuemDeixou,
+  textoFilaAqui,
   pendingEntries,
   filasDeOutrasPastas,
   jaConferido,

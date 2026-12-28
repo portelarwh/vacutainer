@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scopeFor, queuePending, queueDetail, queueMarks, confirmaFila, donosDaFila, filaDeOutros, listaCurta } from "../../.test-cache/modulo/core/scopes.mjs";
+import { scopeFor, queuePending, queueDetail, queueMarks, confirmaFila, donosDaFila, filaDeOutros, listaCurta, textoQuemDeixou, textoFilaAqui } from "../../.test-cache/modulo/core/scopes.mjs";
 test("item 6: A \u2192 B \u2192 A recupera o mesmo escopo, mesmo cache e mesma fila", async () => {
   const make = (name) => ({ name, isSameEntry: async (h) => h.name === name });
   const records = [];
@@ -51,9 +51,15 @@ test("FILA-DE-QUEM-SAIU: dono pelo ID, nome atual ou guardado, sem repetir a res
   const store = { get length() { return Object.keys(o).length; }, key: (i) => Object.keys(o)[i] ?? null, getItem: (k) => o[k] ?? null }, fila = (pagina, op) => ({ banco: "vac-fila", chave: "ops", v: { pagina, op } });
   const donos = await donosDaFila("A", [fila("linha", { porId: "1", por: "Ana Antiga" }), fila("linha", { porId: "7", por: "Saiu do cadastro" }), fila("linha", { porId: "8" }), fila("gel", { por: "Respons\xE1vel digitado" }), fila("paradas", { por: "Bia" }), fila("equip", { por: "Nome solto" }), fila("inic", { porId: "2", por: "Bia" }),
     { banco: "oee-vacutainer-app", chave: "pend:1", v: { ids: ["b"], db: { auditLog: [{ id: "a", userId: "2", user: "Bia" }, { id: "b", userId: "1", user: "Ana" }] } } }], store);
-  const U = [{ codigo: "1", nome: "Ana" }, { codigo: "2", nome: "Bia" }], de = (eu) => Object.fromEntries(filaDeOutros(donos, eu, U).map((g) => [g.modulo, g.nomes.join("|") + (g.minha ? "+eu" : "")]));
-  assert.deepEqual(de({ id: "2", nome: "Bia" }), { linha: "Ana|Saiu do cadastro|outra pessoa", oee: "Ana" });
-  assert.deepEqual(de({ id: "1", nome: "Ana" }), { linha: "Saiu do cadastro|outra pessoa+eu", paradas: "Bia", inic: "Bia" });
+  const U = [{ codigo: "1", nome: "Ana" }, { codigo: "2", nome: "Bia" }], de = (eu) => Object.fromEntries(filaDeOutros(donos, eu, U).map((g) => [g.modulo, g.nomes.join("|") + (g.guardados.length ? "?" + g.guardados.join("|") : "") + (g.minha ? "+eu" : "")]));
+  assert.deepEqual(de({ id: "2", nome: "Bia" }), { linha: "Ana|Saiu do cadastro|outra pessoa", oee: "Ana", equip: "?Nome solto" });
+  assert.deepEqual(de({ id: "1", nome: "Ana" }), { linha: "Saiu do cadastro|outra pessoa+eu", paradas: "?Bia", equip: "?Nome solto", inic: "Bia" });
+  /* homônimos: com ID é outra pessoa; sem ID, o nome gravado, dito sem código */
+  const joao = [{ codigo: "1", nome: "Jo\xE3o" }, { codigo: "2", nome: "Jo\xE3o" }], h = filaDeOutros([{ modulo: "linha", id: "1", nome: "Jo\xE3o" }, { modulo: "paradas", id: "", nome: "Jo\xE3o" }], { id: "2" }, joao);
+  assert.equal(textoQuemDeixou(h, (m) => m), "Quem deixou: outra pessoa de nome Jo\xE3o (linha); Jo\xE3o, nome gravado sem c\xF3digo (paradas).");
+  const L = [{ modulo: "linha", nomes: ["Ana"], guardados: [], minha: true }, { modulo: "paradas", nomes: [], guardados: ["Bia"], minha: false }];
+  assert.equal(textoQuemDeixou(L, (m) => m), "Quem deixou: Ana (linha); Bia, nome gravado sem c\xF3digo (paradas).");
+  assert.deepEqual(L.map(textoFilaAqui), [", tamb\xE9m de Ana", " de Bia, nome gravado sem c\xF3digo"]);
   assert.equal(listaCurta(["Ana"]), "Ana");
   assert.equal(listaCurta(["Ana", "Bia"]), "Ana e Bia");
   assert.equal(listaCurta(["Ana", "Bia", "Caio", "Duda"]), "Ana, Bia e mais 2");
