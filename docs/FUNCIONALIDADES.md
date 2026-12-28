@@ -173,6 +173,13 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **Limites:** a meta exige o dia aberto na Produção e o resumo gravado hoje. Com o resumo de ontem, a linha "Meta de hoje por turno" não aparece; a meta de ontem nunca passa por hoje. Pacote de outro dia ainda no celular diz o dia: "Meta de 24/11 por turno". Depois da meia-noite, "hoje" é a data nova, não a do turno da noite em andamento. A meta do turno pode mudar quando outro turno lança (compensação): reenviar o dia.
 - **Teste:** `meta-hoje-celular`.
 
+## ORIGEM-VOLTA · Trocar de pasta durante uma leitura · plataforma 4.0.19, Paradas 3.2.5, Equipamentos 3.12.6, Iniciativas 3.0.16, Linha 360° 3.22.8 (28/12/2026; em revisão)
+
+- **Defeito:** a leitura ou gravação da pasta antiga que terminava depois da troca devolvia a origem da fila à pasta antiga. A alteração seguinte não gravava ("Há alterações pendentes de outra pasta") e, na volta à pasta antiga, podia ser gravada nela.
+- **Regra:** a pasta e a origem mudam no mesmo passo. Leitura ou gravação vencida para sem gravar, sem mudar a tela e sem aviso. Entre duas escolhas, vale a mais nova que foi aceita; a recusada não conta. Alteração feita na pasta de antes enquanto a nova é identificada recusa a troca e grava na pasta dela.
+- **Não mudou:** formato de base e de fila, e as perguntas "Vincular e gravar?" e "Criar a base nesta pasta?".
+- **Teste:** `origem-volta`, nos quatro módulos.
+
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
 - **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali. Vale também com o módulo escondido: a pergunta agendada para quando ele abrir não é cancelada.
