@@ -19302,6 +19302,8 @@ function noClique(oQue, dono, agora = donoRasc) {
     confere() { if (agora() !== dono) { const e = new Error(`A pessoa ou a pasta mudou enquanto ${oQue} era salvo: nada foi salvo. O que estava preenchido era de quem saiu.`); e.trocouDono = true; throw e; } } };
 }
 async function releNoClique(g) { g.confere(); if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } } g.confere(); }
+/* CONFERE-SEM-PRAZO (28/12/2026): a mesma conferência, com o prazo do abono (noPrazo). Vencido, a ação para aqui: a leitura que responder depois não grava nada */
+async function releNoPrazo(g, nada) { if (!await noPrazo(releNoClique(g))) throw new Error(`A pasta não respondeu em 10 segundos: não deu para conferir ${g.oQue}. ${nada} O que você preencheu continua na tela: tente de novo.`); }
 /* a mesma pasta (isSameEntry) tem o mesmo id, mesmo com outro handle; outra pasta com o mesmo nome ganha "#2", "#3"… */
 async function idDaPasta(dir) {
   const V = idDaPasta.vistas || (idDaPasta.vistas = []);
@@ -22134,7 +22136,7 @@ App.views.shift = {
       modal(`Concluir ${ps.snap.name}`, `${sqPend ? `<p class="banner warn"><b>Segurança e qualidade com valor não salvo.</b> Ao concluir, será gravado: ${esc(sqPend.txt)}.</p>` : ''}<p>${chk.blocking ? 'Corrija os itens em vermelho para concluir.' : missing ? `<b>${missing} hora(s) sem produção</b> serão consideradas zero.` : 'Tudo pronto. O turno vai para conferência da liderança.'}</p>${msgs.length ? msgList(msgs) : `<ul class="msgs"><li class="info">${I.check}<span>Sem pendências.</span></li></ul>`}`,
         `<button class="btn" data-close>Voltar e corrigir</button><button class="btn primary" id="sdOk" ${chk.blocking ? 'disabled' : ''}>${I.check} Concluir e enviar para conferência</button>`, (el, close) => {
           const b = el.querySelector('#sdOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); const pend = sqPend; App.sqConcluir = null;
-            run(async () => { await releNoClique(g);
+            run(async () => { await releNoPrazo(g, 'O turno não foi concluído e nada foi gravado.');
               /* 3ª devolução do juiz: outra estação concluiu este turno depois que o diálogo abriu: avisa e não regrava */
               const d1 = db().productionDays.find(x => x.id === day.id), p1 = d1 &amp;&amp; d1.shifts.find(x => x.id === ps.id);
               if (p1 &amp;&amp; p1.submitted &amp;&amp; p1.submitted.at !== env0 &amp;&amp; /pendente de confer|fechado/.test(p1.status || '')) throw new Error(`Este turno já foi concluído por ${p1.submitted.by || 'outra estação'} em ${U.brDT(p1.submitted.at)}: nada foi gravado de novo.`);
@@ -24035,7 +24037,7 @@ App.views.reports = {
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
     q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value, mostrado = note.vacMostrado, g = noClique('o comentário do relatório', RS.dono, rpDono);   /* 3ª devolução do juiz: dono no clique */
       if (!meuRS()) { re(); throw new Error('A pessoa ou a pasta mudou com o relatório aberto: nada foi salvo. O relatório foi aberto de novo com o comentário salvo.'); }
-      try { await releNoClique(g); } catch (e) { re(); throw e; }
+      try { await releNoPrazo(g, 'O comentário não foi gravado.'); } catch (e) { re(); throw e; }
       /* juiz (25/12/2026): sem rascunho, o ponto de partida é o texto mostrado. Sem mudança da pessoa (nada digitado, ou digitou e voltou ao
          mostrado) nada é gravado: a tela passa a mostrar o salvo agora, que pode ser o da outra estação */
       const agora = salvo(), ini = RS.ini[chave] ?? mostrado;
@@ -30326,9 +30328,9 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
     const box = b.closest('.sq-ocorrencias');
     try {
       const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box), g = noClique('segurança e qualidade');   /* 3ª devolução do juiz: dono no clique */
-      salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando */
-      run(async () => { await releNoClique(g);
-        confereSQ(dia, turno); g.confere();
+      salvoAgora = null;
+      run(async () => { await releNoPrazo(g, 'Nada foi gravado.');
+        confereSQ(dia, turno); g.confere(); salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando; só depois de conferir a pasta */
         if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); return true; }, 'Segurança e qualidade registradas.').then(ok => {
         if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
@@ -30357,7 +30359,7 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
   async function gravaPendente(p, jaRelido) {
     if (!p) return;
     const g = noClique('segurança e qualidade', p.dono || donoRasc());
-    if (jaRelido) g.confere(); else await releNoClique(g);
+    if (jaRelido) g.confere(); else await releNoPrazo(g, 'Nada foi gravado.');
     confereSQ(p.dia, p.turno); g.confere();
     Actions.setShiftSQDCP(p.dia, p.turno, p.v); limpaSQ(p.dia, p.turno, p.foto);
   }
@@ -78734,8 +78736,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.13",
-      "sha256": "9aa0f451783ee7733d7ae6644cf00195ce99329a73996f7e19ca419150d2d945",
-      "bytes": 3154342
+      "sha256": "cc7924e459b071ee150011451c0fc48e239b139a3d48e3c34d7eff2c03a7f511",
+      "bytes": 3154918
     },
     {
       "id": "perdas",
@@ -78797,7 +78799,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2ffab188f3ba494b11aa21f8f9a739f99314a5e8e43abdd317b1e9b70ae4da12",
+  "enginesSha256": "fe350454081190c640ebc0ed32b2730d9cf60c6e16a26fb24bcac2bba658e7ea",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
