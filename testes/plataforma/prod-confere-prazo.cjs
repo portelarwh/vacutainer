@@ -28,7 +28,7 @@ duas(async ({ A, erros, arquivo }) => {
     await abre(); await preenche('AC-FICT-1'); await f.click('.sq-ocorrencias [data-sq-salvar]'); await f.waitForFunction(() => /registradas/.test(document.body.innerText)); await grava();
     await preenche('AC-FICT-2'); await limpa(); const antes = await naTela(); await prende(); await f.click('.sq-ocorrencias [data-sq-salvar]'); await f.waitForFunction(() => window.__presa);
     await f.evaluate(() => renderNow()); assert.doesNotMatch(await f.locator('.sq-ocorrencias [data-sq-ult]').innerText(), /✓ Salvo/, 'diz "Salvo" enquanto ainda confere');
-    await avisou(/não respondeu em 10 segundos.*Nada foi gravado/); assert.equal(await refs(), 'AC-FICT-2'); assert.deepEqual(await naTela(), antes);
+    await avisou(/não respondeu em 10 segundos.*As respostas não foram salvas/); assert.equal(await refs(), 'AC-FICT-2'); assert.deepEqual(await naTela(), antes);
     await limpa(); await solta(); await grava(); assert.deepEqual(await naTela(), antes, 'a leitura atrasada gravou'); assert.deepEqual((await noArq()).sqdcp.acidente.numeros, ['AC-FICT-1']); assert.equal(await refs(), 'AC-FICT-2'); assert.equal(await avisos(), '');
     await f.click('.sq-ocorrencias [data-sq-salvar]'); await f.waitForFunction(() => /registradas/.test(document.body.innerText)); await grava(); assert.deepEqual((await noArq()).sqdcp.acidente.numeros, ['AC-FICT-2']);
   });

@@ -54,6 +54,9 @@ test("FILA-DE-QUEM-SAIU: dono pelo ID, nome atual ou guardado, sem repetir a res
   const U = [{ codigo: "1", nome: "Ana" }, { codigo: "2", nome: "Bia" }], de = (eu) => Object.fromEntries(filaDeOutros(donos, eu, U).map((g) => [g.modulo, g.nomes.join("|") + (g.guardados.length ? "?" + g.guardados.join("|") : "") + (g.minha ? "+eu" : "")]));
   assert.deepEqual(de({ id: "2", nome: "Bia" }), { linha: "Ana|Saiu do cadastro|outra pessoa", oee: "Ana", equip: "?Nome solto" });
   assert.deepEqual(de({ id: "1", nome: "Ana" }), { linha: "Saiu do cadastro|outra pessoa+eu", paradas: "?Bia", equip: "?Nome solto", inic: "Bia" });
+  /* o nome mudou no cadastro: a parte técnica da parada leva o ID de quem a fez, e a própria pessoa é reconhecida; sem ID, segue só o nome gravado */
+  const tec = await donosDaFila("Z", [fila("paradas", { k: "mapf", por: "Bia Antiga", f: { por: "Bia Antiga", porId: "2" } })], { length: 0 }), cfg = await donosDaFila("Z", [fila("paradas", { k: "cfg", por: "Bia Antiga" })], { length: 0 }), dito = (d, id) => textoQuemDeixou(filaDeOutros(d, { id }, U), (m) => m);
+  assert.deepEqual([dito(tec, "2"), dito(tec, "1"), dito(cfg, "2")], ["", "Quem deixou: Bia (paradas).", "Quem deixou: Bia Antiga, nome gravado sem c\xF3digo (paradas)."]);
   /* homônimos: com ID é outra pessoa; sem ID, o nome gravado, dito sem código */
   const joao = [{ codigo: "1", nome: "Jo\xE3o" }, { codigo: "2", nome: "Jo\xE3o" }], h = filaDeOutros([{ modulo: "linha", id: "1", nome: "Jo\xE3o" }, { modulo: "paradas", id: "", nome: "Jo\xE3o" }], { id: "2" }, joao);
   assert.equal(textoQuemDeixou(h, (m) => m), "Quem deixou: outra pessoa de nome Jo\xE3o (linha); Jo\xE3o, nome gravado sem c\xF3digo (paradas).");
