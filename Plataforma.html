@@ -10092,12 +10092,14 @@ const MT_APP={
  /* 3.2.78 · Gestão do Linha (14/12/2026): os últimos 7 dias até ontem com os números já publicados (as funções do relatório: oeePer,
     paradasPeriodo) e o retrato do momento (Waste do mês, OS, ações, plano). Sem cálculo novo; ausência vai como null, nunca como zero. */
  pacoteGestao(n=7){const hoje=todayISO(),o=exAgora('oee'),pex=exAgora('paradas'),ini=exAgora('inic'),eq=exAgora('equip'),pe=exAgora('perdas');
+  /* COR-CELULAR: a faixa de cor de Administração › Parâmetros vai em cada dia (campo opcional), com os mesmos padrões do vacSemaforo */
+  const pf=(vacCad()||{}).parametros||{},fv=+pf.semaforoVerdePct||100,faixa={v:fv,a:pf.semaforoAmarelo===false?fv:+pf.semaforoAmareloPct||90};
   const nn=v=>v==null||!Number.isFinite(+v)?null:+v,dias=[];
   for(let i=n;i>=1;i--){const d=addDays(hoje,-i),c=o?oeePer(o,d,d):null,par=pex?paradasPeriodo(pex,d,d):null;let paradas=null;
    if(par&amp;&amp;!par.fora){const g={};par.eventos.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição';g[k]=(g[k]||0)+(+e.minutos||0)});
     paradas={min:par.eventos.length?somaPublicada(par.eventos,'minutos')??0:0,quebras:par.quebras,top:Object.entries(g).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],'pt-BR')).slice(0,3).map(([motivo,min])=>({motivo,min}))}}
    dias.push({dia:d,oee:c?nn(c.oee):null,oeeMeta:c?nn(c.meta):null,boa:c?nn(c.boa):null,metaOp:c?nn(c.metaOp):null,scrap:c?nn(c.scrap):null,
-    turnos:(o&amp;&amp;o.porDiaTurno||[]).filter(x=>x.dia===d).map(x=>({turno:x.turno,oee:nn(x.oee),oeeMeta:nn(x.oeeMeta),boa:nn(x.boa),metaOp:nn(x.metaOp),scrap:nn(x.scrap)})),paradas})}
+    turnos:(o&amp;&amp;o.porDiaTurno||[]).filter(x=>x.dia===d).map(x=>({turno:x.turno,oee:nn(x.oee),oeeMeta:nn(x.oeeMeta),boa:nn(x.boa),metaOp:nn(x.metaOp),scrap:nn(x.scrap)})),paradas,faixa})}
   const fechada=s=>/conclu|cancel/i.test(String(s||'')),ab=ini&amp;&amp;Array.isArray(ini.acoes)?ini.acoes.filter(a=>a&amp;&amp;!a.concluidaEm&amp;&amp;!fechada(a.status)):null;
   const os=eq&amp;&amp;Array.isArray(eq.os)?eq.os.filter(x=>x&amp;&amp;!x.concluidaEm&amp;&amp;!fechada(x.status)):null;
   const ontem=addDays(hoje,-1),pm=o&amp;&amp;o.planoMes,wm=pe&amp;&amp;Array.isArray(pe.porMes)?pe.porMes.filter(m=>m.per<=ontem.slice(0,7)).slice(-1)[0]:null;
@@ -70964,7 +70966,7 @@ function contratoAvisos() {
   verde/vermelho só onde há meta.
 -->
 <style>
-:root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--ac:#044ED7;--ges:#197A4A;--bom:#197A4A;--ruim:#C62828;--op:#044ED7;--mm:#FF6E00;--rt:#197A4A;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
+:root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--ac:#044ED7;--ges:#197A4A;--bom:#197A4A;--aten:#8F5A00;--ruim:#C62828;--op:#044ED7;--mm:#FF6E00;--rt:#197A4A;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--f)}
 main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:12px}
@@ -70979,10 +70981,10 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .nav b{text-align:center;font-size:18px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .card{display:grid;gap:2px;align-content:start;text-align:left;padding:12px;border-radius:var(--r);border:1px solid var(--ln);border-top:4px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;box-shadow:0 4px 16px #183f6810;min-height:104px;cursor:pointer}
-.card.bom{border-top-color:var(--bom)}.card.ruim{border-top-color:var(--ruim)}
+.card.bom{border-top-color:var(--bom)}.card.aten{border-top-color:var(--aten)}.card.ruim{border-top-color:var(--ruim)}
 .card small{color:var(--mut);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
 .card strong{font-size:26px;line-height:1.15;font-weight:800;white-space:nowrap}.card strong.lg{font-size:21px}
-.card.bom strong{color:var(--bom)}.card.ruim strong{color:var(--ruim)}
+.card.bom strong{color:var(--bom)}.card.aten strong{color:var(--aten)}.card.ruim strong{color:var(--ruim)}
 .card span{color:var(--mut);font-size:13px}
 .card.l{grid-column:1/-1}
 .spark{display:flex;gap:3px;align-items:flex-end;height:26px;margin-top:4px}.spark i{flex:1;background:#b9cde2;border-radius:3px 3px 0 0;min-height:2px}.spark i.at{background:var(--ac)}
@@ -70998,7 +71000,7 @@ main{max-width:560px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)
 .sh{width:100%;max-width:560px;margin:0 auto;background:var(--sf);border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:90dvh;overflow-y:auto}
 .sh h2{margin:0;font-size:19px}
 .tb{width:100%;border-collapse:collapse;font-size:15px}.tb th,.tb td{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right}.tb th:first-child,.tb td:first-child{text-align:left}
-.tb td.bom{color:var(--bom);font-weight:800}.tb td.ruim{color:var(--ruim);font-weight:800}
+.tb td.bom{color:var(--bom);font-weight:800}.tb td.aten{color:var(--aten);font-weight:800}.tb td.ruim{color:var(--ruim);font-weight:800}
 .fd{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}.fd b{color:var(--ink);font-size:15px}.fd input[type=url],.fd input[type=password],.fd input[type=text]{min-height:46px;border-radius:10px;border:1px solid var(--ln);padding:0 12px;font:inherit;color:var(--ink)}
 .ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600}.ck input{width:22px;height:22px;flex:none}
 .rod{text-align:center;color:var(--mut);font-size:12.5px}
@@ -71017,7 +71019,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 .busca{min-height:48px;width:100%;border-radius:12px;border:1px solid var(--ln);padding:0 14px;font:inherit;color:var(--ink);background:var(--sf)}
 .hist{display:grid;gap:8px}.hist h2{margin:8px 0 0;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
 /* 2.40.8 · tema escuro */
-:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;--ruim:#FF8A80;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .card{box-shadow:none}:root[data-tema="escuro"] .ov{background:#000c}:root[data-tema="escuro"]{--ac:#4c8bf5;--bom:#5CC98F}:root[data-tema="escuro"] .spark i{background:#3a4c5e}:root[data-tema="escuro"] .spark i.at{background:var(--ac)}
+:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#27323b;--ink:#e8edf1;--mut:#a3b0bb;--ruim:#FF8A80;color-scheme:dark}:root[data-tema="escuro"] .vazio{border-color:#3a4552}:root[data-tema="escuro"] .card{box-shadow:none}:root[data-tema="escuro"] .ov{background:#000c}:root[data-tema="escuro"]{--ac:#4c8bf5;--bom:#5CC98F;--aten:#FFC857}:root[data-tema="escuro"] .spark i{background:#3a4c5e}:root[data-tema="escuro"] .spark i.at{background:var(--ac)}
 </style>
 <script>/* 2.40.8 · segue o tema do Linha (Automático, Claro, Escuro), a mesma escolha do Operação e do menu */
 (function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
@@ -71040,6 +71042,9 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const hora=iso=>{const t=Date.parse(iso);return t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''):''};
  /* verde/vermelho só com meta: maior é melhor (OEE, produção) ou menor é melhor (Waste) */
  const cor=(v,m,menor)=>num(v)&amp;&amp;num(m)?((menor?+v<=+m:+v>=+m)?'bom':'ruim'):'';
+ /* COR-CELULAR: OEE e produção boa pela faixa da Administração que vem no pacote (F = {v, a} em %), a mesma conta do vacSemaforo; meta vazia ou 0, sem cor.
+    Dia recebido antes, sem a faixa: verde na meta, vermelho abaixo, como era */
+ const temMeta=m=>num(m)&amp;&amp;+m>0,corF=(v,m,F)=>{if(!num(v)||!temMeta(m))return'';if(!F||!num(F.v)||!num(F.a))return cor(v,m);const r=+v/+m;return r>=+F.v/100-1e-9?'bom':r>=+F.a/100-1e-9?'aten':'ruim'};
  const scrapPct=x=>x&amp;&amp;num(x.scrap)&amp;&amp;num(x.boa)&amp;&amp;(+x.boa+ +x.scrap)>0?+x.scrap/(+x.boa+ +x.scrap):null;
  let DIAS=[],i=0,aba='resumo',msg='',erro=false,vistoEm=null,hPer=30,hTipo='tudo',hBusca='';
  const dia=()=>DIAS[i]||null;
@@ -71061,8 +71066,8 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const idade=h=>h==null?'':h<1?'há minutos':h<24?'há '+Math.floor(h)+' h':'há '+Math.floor(h/24)+(Math.floor(h/24)===1?' dia':' dias');
  function resumo(D){const P=D.plataforma||{},E=D.estado||null,par=P.paradas||null,w=E&amp;&amp;E.waste,os=E&amp;&amp;E.os,ac=E&amp;&amp;E.acoes,pl=E&amp;&amp;E.plano,sp=scrapPct(P);
   return`<div class="cards">
-   ${card('oee','OEE',pct(P.oee),num(P.oeeMeta)?'meta '+pct(P.oeeMeta):'sem meta',cor(P.oee,P.oeeMeta),spark())}
-   ${card('prod','Produção boa',int(P.boa),num(P.metaOp)?'meta '+int(P.metaOp):'sem meta',cor(P.boa,P.metaOp))}
+   ${card('oee','OEE',pct(P.oee),temMeta(P.oeeMeta)?'meta '+pct(P.oeeMeta):'sem meta',corF(P.oee,P.oeeMeta,P.faixa),spark())}
+   ${card('prod','Produção boa',int(P.boa),temMeta(P.metaOp)?'meta '+int(P.metaOp):'sem meta',corF(P.boa,P.metaOp,P.faixa))}
    ${card('scrap','Scrap',pct(sp),num(P.scrap)?int(P.scrap)+' refugadas':'sem dado','')}
    ${card('par','Paradas',par?int(par.min)+' min':'—',par?(par.top&amp;&amp;par.top[0]?esc(par.top[0].motivo)+' · ':'')+int(par.quebras)+(par.quebras===1?' quebra':' quebras'):'sem dado','')}
    ${card('waste','Waste do mês',w?brl(w.valor):'—',w?(w.tipo==='muv'?'MUV total do mês':'líquido')+(num(w.meta)?' · meta '+brl(w.meta):''):'sem dado',w?cor(w.valor,w.meta,true):'')}
@@ -71141,7 +71146,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    h=`<h2>Atendimentos abertos</h2><p class="msg">Em andamento no celular de quem lançou ou pendentes. Atrasado: de um dia para o outro ou há mais de ${ABERTO_H} h.</p>`+(A.length?[...por].map(([q,L])=>`<h3>${esc(q)} · ${L.length}</h3><div class="lista">${L.map(a=>{const x=a.x,tit=a.k==='mm'?(x.eqn||x.eq||'Equipamento'):(x.t||'Turno')+' · Operação';
      return`<button class="it ${a.k==='mm'?'mm':'op'}" data-ficha="${a.k}:${esc(x.id)}"><b>${esc(tit)}</b><span class="n${a.atras?' ruim':''}">${esc(idade(a.h))}</span><em>${esc(quando(a))} · ${a.atras?'ATRASADO · ':''}${x.sit==='pendente'?'pendente':'em andamento'}</em></button>`}).join('')}</div>`).join(''):'<div class="vazio">Nenhum atendimento aberto.</div>')}
   else if(k==='oee'||k==='prod'||k==='scrap'){const T=P&amp;&amp;P.turnos||[];if(!T.length&amp;&amp;!Q.mt.length)return;
-   h=`<h2>Por turno · ${esc(br(D.dia))}</h2>`+(T.length?`<table class="tb"><tr><th>Turno</th><th>OEE</th><th>Boa</th><th>Scrap</th></tr>${T.map(t=>`<tr><td>${esc(t.turno)}</td><td class="${cor(t.oee,t.oeeMeta)}">${pct(t.oee)}</td><td class="${cor(t.boa,t.metaOp)}">${int(t.boa)}</td><td>${pct(scrapPct(t))}</td></tr>`).join('')}</table>`:'')
+   h=`<h2>Por turno · ${esc(br(D.dia))}</h2>`+(T.length?`<table class="tb"><tr><th>Turno</th><th>OEE</th><th>Boa</th><th>Scrap</th></tr>${T.map(t=>`<tr><td>${esc(t.turno)}</td><td class="${corF(t.oee,t.oeeMeta,P.faixa)}">${pct(t.oee)}</td><td class="${corF(t.boa,t.metaOp,P.faixa)}">${int(t.boa)}</td><td>${pct(scrapPct(t))}</td></tr>`).join('')}</table>`:'')
     +(Q.mt.length?`<h3>Turnos lançados</h3><div class="lista">${Q.mt.map(x=>item('mt',x)).join('')}</div>`:'')}
   else return;
   camada('gesDet',h,'gesDetFecha')}
@@ -78776,14 +78781,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.13",
-      "sha256": "01a786622860c78317195722ae3c96bf981010f4cc70fadec25a201608a9ab15",
-      "bytes": 2049638
+      "sha256": "791b40066ed9057889fab14ac24b956a0ada446ac074a57b738d003096ddde39",
+      "bytes": 2049930
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "27a114e243d1d1e77a0b5ef409ae3a7339dfb6bc90bd86cf27b83afb093ab316",
+  "enginesSha256": "5b5f67f69d53821c58292db94f827c471248b9427171293fafbf2f652f52b351",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

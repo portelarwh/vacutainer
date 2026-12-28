@@ -131,9 +131,17 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **Meta usada no Gel.** A cor e a meta escrita saem da meta do período mostrado (dia, turno, semana ou coluna do gráfico). A média de 30 dias fica só onde não há período. Se a meta muda dentro do gráfico, a linha "Meta do período" acompanha. Período sem OEE mantém a linha e a legenda, com a meta publicada.
 - **Meta de OEE vazia** com PPH preenchido: a Visão geral da Produção mostra "Sem meta vigente", com meta e desvio "—", e as colunas de OEE ficam sem cor de meta (antes, "Na meta" em verde).
 - **Gel baixado × teórico.** Com teórico e nenhuma baixa, o cartão mostra -100,0% sem cor, com "sem baixa registrada" (antes, verde). Qualquer baixa, mesmo pequena, segue a regra anterior.
-- **Não mudou.** Números, valor das metas, conta da média de 30 dias do Gel, SQDCP (só verde e vermelho), ritmo em "Agora na linha" e app do celular.
+- **Não mudou.** Números, valor das metas, conta da média de 30 dias do Gel, SQDCP (só verde e vermelho), ritmo em "Agora na linha" e app do celular (os Indicadores mudaram depois, em COR-CELULAR).
 - **Limites.** Com meta de OEE vazia, tabelas da Produção e o resumo publicado ainda trazem a meta como 0. A Reunião diária por turno não mostra meta e fica sem cor. A Reunião e a ficha do dia leem o OEE publicado com 4 casas; a Situação divide produção por capacidade: a menos de 0,005 p.p. de uma borda, as cores podem diferir.
 - **Teste.** `cor-oee` (modo normal, resultados escritos à mão): o mesmo dia lançado na Produção, lido em cada tela, no PDF e no Outlook, com contraste nos temas claro e escuro.
+
+## COR-CELULAR · Cor do OEE nos Indicadores do celular (28/12/2026; em revisão)
+
+- **Regra:** OEE e Produção boa, no cartão do dia e na tabela por turno, seguem a faixa de Administração › Parâmetros, como no computador (N-COR): verde, amarelo e vermelho. Sem valor ou com meta vazia ou 0: sem cor, "sem meta".
+- **Envio:** cada dia do pacote `linha-gestao` leva o campo opcional `faixa` (`v` e `a`, em %), com os padrões do `vacSemaforo`. Mudou a faixa: reenviar os Indicadores.
+- **Compatível:** dia recebido antes, sem a faixa, abre e fica como era: verde na meta, vermelho abaixo. O Linha anterior ignora o campo.
+- **Fora:** Waste do mês e a bolinha do OEE na mensagem de WhatsApp da Operação, que segue com regra própria (verde ou vermelha).
+- **Teste:** `cor-celular`.
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
