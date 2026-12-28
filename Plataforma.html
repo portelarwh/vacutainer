@@ -6259,8 +6259,12 @@ function barChart(d,{h=220,meta=null,fmt=fmtK,click=null,minW=560}={}){if(!d.len
  if(meta!=null)s+=`<line x1="${pl}" x2="${W}" y1="${y(meta)}" y2="${y(meta)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${W-4}" y="${y(meta)-4}" font-size="10" text-anchor="end" fill="var(--ink)">meta ${esc(fmt(meta))}</text>`;return s+'</svg>'}
 
 /* ---------- barra superior: status, usuário, sistemas, botões ---------- */
+/* FILA-DE-QUEM-SAIU (28/12/2026): por que a Administração só consulta. O selo #stFormato fica no topo do módulo, oculto dentro da plataforma; o cadastro tem o aviso dele (#cadFormato) */
+function admFormato(){let el=$('#admFormato');const m=Store.mode==='teste'?'':Store.formato;if(!m){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='admFormato';el.className='note e no-print';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
+ const h=`<b>${esc(m)}</b> A base da Administração (${esc(PAGE.baseFile)}) fica só para consulta: nada é gravado nela.`;if(el._h!==h){el._h=h;el.innerHTML=h}}
 function renderTop(){
- vacFaixaSemVinculo(Cad._v);vacFaixaTroca(Cad._tr);
+ vacFaixaSemVinculo(Cad._v);vacFaixaTroca(Cad._tr);admFormato();
  const st=Store.mode==='pasta'?(Store.pending||Store.err?`<span class="pill crit"><span class="dot"></span>Gravação pendente</span>`:`<span class="pill ok"><span class="dot"></span>Base na pasta</span> <span><b>${esc(Store.dir.name)}</b> · rev ${Store.B.rev||0}</span>`):Store.mode==='teste'?'<span class="pill rule"><span class="dot"></span>Modo de teste</span>':`<span class="pill warn"><span class="dot"></span>Só neste navegador</span>${Store.waiting?' <button class="b sm" id="btnReconn">Reconectar à pasta</button>':''}`;
  $('#stBase').innerHTML=(Store.formato?`<span class="pill crit" id="stFormato"><span class="dot"></span>${esc(Store.formato)}</span> `:'')+st+(App.topExtra?App.topExtra():'');
  {const pf=perfilAtual();$('#stUser').innerHTML=user()?`<a href="#" id="askUser" title="${esc((uidAtual()?'ID '+uidAtual()+' · ':'')+(pf?'perfil '+pf.nome:'')+' · clique para trocar de usuário')}" style="color:inherit;text-decoration:none"><b>${esc(user())}</b>${pf?` <span class="small" style="opacity:.75">· ${esc(pf.nome)}</span>`:''}</a>`:'<a href="#" id="askUser" style="color:inherit"><b>Entrar</b></a>'}
@@ -78792,14 +78796,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.14",
-      "sha256": "4cefd0a6fd1902eb19fe3bbf68fc261bb3093a8b0c9bb6f47d06ddbbbd7485c0",
-      "bytes": 2050976
+      "sha256": "05b938b77b15fc240d13948d93ca38893037f95aecd7d91a8e3f6fd1cb12e01f",
+      "bytes": 2051654
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fe350454081190c640ebc0ed32b2730d9cf60c6e16a26fb24bcac2bba658e7ea",
+  "enginesSha256": "b1993502da9f6bcfd3b739f8fc4d91e6426c62132c246aae971336d4f86d25a7",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -79477,7 +79481,7 @@ mostrarRef();
 <textarea data-vac-source="modulo/App" spellcheck="false">import { Fragment, jsx, jsxs } from "vac:vendor/react";
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
-import { rememberFolder, queuePending, queueMarks, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
+import { rememberFolder, queuePending, queueMarks, pendingEntries, donosDaFila, filaDeOutros, listaCurta, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
@@ -79630,7 +79634,7 @@ const semAviso = () => () => { };   /* quem avisa que a sessão mudou é o reló
 const LEITURA_NEGADA = (() => { try { window.localStorage.getItem("vac.platform.theme"); return false; } catch (e) { return true; } })();
 const SEM_LEITURA = "Este navegador bloqueou os dados deste site, e sem eles os m\xF3dulos n\xE3o abrem com seguran\xE7a. Libere os cookies e dados do site nas configura\xE7\xF5es do navegador e recarregue a p\xE1gina.";
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false), [donos, setDonos] = useState([]);
   const message = aviso.t, setMessage = useCallback((t) => setAviso({ t }), []);   /* AVISO-PRAZO: cada pedido é um aviso, mesmo com o texto igual */
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
@@ -79811,12 +79815,18 @@ function App() {
     const n = ++F.n;
     clearTimeout(F.t);
     if (F.pasta !== pasta) Object.assign(F, { pasta, vistas: /* @__PURE__ */ new Map(), mostra: false });
-    const marcas = await comPrazo(queueMarks(escopo), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), []));
+    let lidas = [];
+    const marcas = await comPrazo(queueMarks(escopo, localStorage, async (s) => lidas = await pendingEntries(s)), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), []));
+    const deQuem = marcas.length ? await comPrazo(donosDaFila(escopo, lidas), 10000, "dono da fila sem resposta").catch((e) => (console.warn(e), [])) : [];   /* FILA-DE-QUEM-SAIU */
     if (n !== F.n || pastaAgora.current !== pasta) return;
     Object.assign(F, confirmaFila(F, marcas, performance.now()));
     setDurablePending(F.mostra);
+    const L = F.mostra ? deQuem : [];
+    setDonos((d) => JSON.stringify(d) === JSON.stringify(L) ? d : L);
     if (marcas.length) F.t = setTimeout(() => olhaFila(pasta, escopo), F.mostra ? 5e3 : FILA_CONFERE_MS);
   }, []);
+  /* FILA-DE-QUEM-SAIU: entrou outra pessoa: olha a fila já, sem esperar a releitura de 1 min */
+  useEffect(() => { if (!demo &amp;&amp; folder) olhaFila(folder, session); }, [userId]);
   const refresh = useCallback(async () => {
     if (demo) {
       const d = demoSources();
@@ -80423,6 +80433,10 @@ function App() {
     medir(); const ro = new ResizeObserver(medir); for (const x of so ? [document.querySelector(".topbar"), document.querySelector(".main-shell"), so] : [t]) if (x) ro.observe(x); window.addEventListener("resize", medir);
     return () => { ro.disconnect(); window.removeEventListener("resize", medir); if (so) { raiz.classList.remove("vac-sobre"); raiz.style.removeProperty("--vac-barra"); raiz.style.removeProperty("--vac-sobre-topo"); raiz.style.removeProperty("--vac-sobre-esq"); } }; }, [current?.id, !!sobre]);
   const statusCurrent=current?statuses[current.id]:null;
+  /* FILA-DE-QUEM-SAIU (28/12/2026): quem deixou alteração na fila e em qual módulo. Quem está aqui é o ID da sessão, também com a sessão vencida ou o cadastro sem leitura: a própria fila nunca aparece como de outro */
+  const deOutros = !donos.length || demo ? [] : (() => { try { const x = "vac.app." + session + ".", s = JSON.parse(localStorage.getItem(x + "vac.sessao") || "null"), id = localStorage.getItem(x + "vac.userId") || ""; return filaDeOutros(donos, { id: s &amp;&amp; String(s.id) === id ? id : "", nome: s ? localStorage.getItem(x + "vac.user") : "" }, cad?.usuarios); } catch { return []; } })();
+  const filaAqui = current ? deOutros.find(g => g.modulo === current.id) : null;
+  const quemDeixou = deOutros.length ? "Quem deixou: " + [...new Set(deOutros.map(g => listaCurta(g.nomes)))].map(n => n + " (" + deOutros.filter(g => listaCurta(g.nomes) === n).map(g => moduleOf(g.modulo)?.name || g.modulo).join(", ") + ")").join("; ") + "." : "";
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
   return /* @__PURE__ */ jsxs("div", { className: "app-shell" + (menuRec ? " menu-rec" : ""), children: [
@@ -80599,7 +80613,7 @@ function App() {
           ] })
         ] }),
         LEITURA_NEGADA &amp;&amp; !demo &amp;&amp; jsx("div", { className: "inline-alert error", role: "alert", children: SEM_LEITURA }),
-        durablePending &amp;&amp; !demo &amp;&amp; !LEITURA_NEGADA &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "H\xE1 fila pendente nesta pasta ou falha ao consult\xE1-la. Abra o m\xF3dulo respons\xE1vel e confira a grava\xE7\xE3o antes de trocar de pasta." }),
+        durablePending &amp;&amp; !demo &amp;&amp; !LEITURA_NEGADA &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "H\xE1 fila pendente nesta pasta ou falha ao consult\xE1-la. Abra o m\xF3dulo respons\xE1vel e confira a grava\xE7\xE3o antes de trocar de pasta." + (quemDeixou ? " " + quemDeixou : "") }),
         !porta &amp;&amp; avisar.length > 0 &amp;&amp; jsxs("section", { className: "inline-alert resgate", "aria-label": "Altera\xE7\xF5es que ficaram s\xF3 neste navegador", children: [
           jsx("b", { children: "Altera\xE7\xF5es que ficaram s\xF3 neste navegador e n\xE3o foram para a pasta" }),
           jsx("p", { children: guardados.length ? "Confira na pasta e lance de novo o que faltar. Nada \xE9 gravado daqui, e a c\xF3pia continua guardada neste navegador." : "Entre com o seu ID e a sua senha para ver o que ficou." }),
@@ -80758,7 +80772,7 @@ function App() {
                 return [esq.length&amp;&amp;jsx('div',{className:'engine-commands-esq',children:esq.map(botao)},'esq'),dir.length&amp;&amp;jsx('div',{className:'engine-commands-dir',children:dir.map(botao)},'dir')].filter(Boolean);})(),
             ] }),
             statusCurrent?.info?.estado?.some(p=>p.tom==='bad') &amp;&amp; jsx('div',{className:'inline-alert error',role:'alert',children:'Há alertas do módulo. Confira o Status.'}),
-            statusCurrent?.pending &amp;&amp; jsx('div',{className:'engine-status',role:'status',children:'Alterações pendentes'}),
+            (statusCurrent?.pending || filaAqui) &amp;&amp; jsx('div',{className:'engine-status',role:'status',style:filaAqui?{whiteSpace:'normal'}:void 0,children:'Alterações pendentes'+(filaAqui?(filaAqui.minha?', também de ':' de ')+listaCurta(filaAqui.nomes):'')}),
             statusCurrent?.readOnly &amp;&amp; jsx('div',{className:'inline-alert',role:'status',children:'Base em somente leitura: confira o Status antes de gravar.'})
           ] }),
           statuses[current.id]?.error &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert error", children: statuses[current.id]?.error }),
@@ -80820,6 +80834,7 @@ function App() {
           " registro(s)"
         ] }, q.origem + (q.modulo || ""))) })
       ] }),
+      quemDeixou &amp;&amp; jsx("p", { children: quemDeixou }),
       pendDialog.erro &amp;&amp; /* @__PURE__ */ jsxs("p", { className: "inline-alert", children: [
         "N\xE3o consegui consultar a fila guardada (",
         pendDialog.erro,
@@ -83130,6 +83145,74 @@ function confirmaFila(antes, marcas, agora) {
   const vistas = new Map(marcas.map((m) => [m, antes.vistas.get(m) ?? agora]));
   return { vistas, mostra: marcas.length > 0 &amp;&amp; (antes.mostra || [...vistas.values()].some((t) => agora - t >= FILA_CONFERE_MS - 250)) };
 }
+/* FILA-DE-QUEM-SAIU (28/12/2026) · quem deixou cada alteração guardada neste navegador, por módulo: { modulo, id, nome }. Só lê, e só o que o próprio registro diz: o ID e o nome de quem
+   tinha entrado. O Gel não guarda isso na fila (o responsável do lançamento é outra coisa): fica sem dono. A Produção e a Administração guardam a base: valem as linhas da auditoria dela
+   feitas depois do ponto de partida. L: o que pendingEntries leu; ler(banco, chave): a base da Administração */
+async function donosDaFila(scope, L, storage = localStorage, ler = (banco, chave) => lerDoEscopo(scope, banco, chave)) {
+  const out = /* @__PURE__ */ new Map(), prefix = "vac.app." + scope + ".", linha = (t) => {
+    try {
+      return JSON.parse(t);
+    } catch {
+      return null;
+    }
+  };
+  const poe = (modulo, x) => {
+    const id = String(x?.porId ?? x?.uid ?? x?.userId ?? "").trim(), nome = String(x?.por ?? x?.u ?? x?.user ?? "").trim();
+    if (id || nome) out.set([modulo, id, id ? "" : nome].join("|"), { modulo, id, nome });
+  };
+  const op = (pagina, x) => {
+    if (pagina !== "gel") poe(DA_FILA[pagina] || pagina, x);
+  };
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (!k?.startsWith(prefix)) continue;
+    const nome = k.slice(prefix.length), m = /^(inic|equip|paradas|linha)\.fila\.reserva$/.exec(nome);
+    if (nome.startsWith("vac.reserva.")) op(nome.slice(12).split("|")[0], linha(storage.getItem(k))?.op);
+    else if (m) for (const o of linha(storage.getItem(k)) || []) op(m[1], o);
+  }
+  for (const { banco, chave, v } of L) {
+    if (!v || !v.db &amp;&amp; v.p === false) continue;
+    if (chave === "ops") op(v.pagina, v.op);
+    else if (chave === "cadFila") op("portal-cad", v);
+    else if (v.db) {
+      const ids = new Set(v.ids || []);
+      for (const a of v.db.auditLog || []) if (ids.size ? ids.has(a.id) : (+a.dbVersion || 0) > (+v.baseVersion || 0)) poe("oee", a);
+    } else if (chave === "pending" &amp;&amp; banco === "perdas-ordem") for (const t of v.lin || []) poe("perdas", linha(t));
+    else if (chave === "pending" &amp;&amp; banco === "vac-portal") {
+      const base = await ler(banco, "base"), A = base?.audit || [], i = v.ult ? A.findLastIndex((a) => JSON.stringify(a) === v.ult) : -1, n = Math.max(1, (+base?.rev || 0) - (+v.from || 0));
+      for (const a of i < 0 ? A.slice(-n) : A.slice(i + 1)) poe("portal", a);
+    }
+  }
+  return [...out.values()];
+}
+async function lerDoEscopo(scope, banco, chave) {
+  const db = await pedir(indexedDB.open("vac.app." + scope + "." + banco));
+  try {
+    return await pedir(db.transaction("kv").objectStore("kv").get(chave));
+  } finally {
+    db.close();
+  }
+}
+/* só o que é de outra pessoa, por módulo: { modulo, nomes, minha }. Quem decide é o ID (contrato 8), e o nome é o atual do cadastro, ou o guardado se o ID saiu dele. Registro sem ID (Paradas e
+   Equipamentos guardam só o nome) entra apenas quando o nome é o de uma única pessoa do cadastro e não é o de quem está aqui; na dúvida, nada é dito */
+function filaDeOutros(donos, eu, usuarios) {
+  const G = /* @__PURE__ */ new Map(), norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), U = usuarios || [], meu = String(eu?.id || "");
+  const meuNome = norm(U.find((u) => String(u.codigo) === meu)?.nome || eu?.nome);
+  for (const d of donos) {
+    if (!G.has(d.modulo)) G.set(d.modulo, { modulo: d.modulo, nomes: [], minha: false });
+    const g = G.get(d.modulo);
+    let nome = "";
+    if (d.id) {
+      if (d.id === meu) g.minha = true;
+      else nome = U.find((u) => String(u.codigo) === d.id)?.nome || (d.nome === "Sem nome" ? "" : d.nome) || "outra pessoa";
+    } else if (norm(d.nome) === meuNome) g.minha = true;
+    else if (U.filter((u) => norm(u.nome) === norm(d.nome)).length === 1) nome = d.nome;
+    if (nome &amp;&amp; !g.nomes.includes(nome)) g.nomes.push(nome);
+  }
+  return [...G.values()].filter((g) => g.nomes.length);
+}
+/* "Ana", "Ana e Bia", "Ana, Bia e mais 2" */
+const listaCurta = (L) => L.length > 2 ? L.slice(0, 2).join(", ") + " e mais " + (L.length - 2) : L.join(" e ");
 /* FILA-OUTRA-PASTA (25/12/2026) · cada pasta tem o seu espaço neste navegador, e o módulo ligado a uma não enxerga a fila da outra. Conta, por pasta, as alterações
    de uma página que esperam nas outras pastas já conectadas aqui (fila durável e reserva; sem as de aba aberta agora). Só leitura: nome da pasta e quantidade */
 async function filasDeOutrasPastas(atual, pagina) {
@@ -83552,6 +83635,10 @@ export {
   CONFERIDO,
   copiaDoGuardado,
   dataHora,
+  donosDaFila,
+  filaDeOutros,
+  listaCurta,
+  pendingEntries,
   filasDeOutrasPastas,
   jaConferido,
   linhasDoGuardado,

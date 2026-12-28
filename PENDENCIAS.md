@@ -27,7 +27,6 @@ Na ordem. Vale a pena: **sim** em todos.
 
 | ID | Estado | O que é, ganho e o que falta | Tam. |
 |---|---|---|---|
-| FILA-DE-QUEM-SAIU | A fazer | **O que é:** o que sobrou da TROCA-BASE-ID (4.0.4). Se A deixa uma alteração na fila e sai, B vê só "Alterações pendentes", sem saber de quem é; só a Linha 360° e a Produção (ao reabrir) dizem o nome. Mostrar o nome na casca. Junto: com `portal-base.json` de versão anterior, a Administração não mostra por que só consulta. **Ganho:** B sabe quem chamar. | P |
 | FOTO-DUPLICADA | A investigar, raro | **O que é:** ao aprovar fotos do celular com duas estações, uma foto pode sair repetida com `_2`. Causa provável: o arquivo some por um instante na conferência. Já existia antes da 4.0.4. | P |
 | COR-WHATSAPP | A fazer | **O que é:** a bolinha do OEE na mensagem de WhatsApp da Operação (`celular/meu-turno`, `waSt`) usa regra própria, só verde ou vermelha; usar a faixa da Administração, como nos Indicadores (COR-CELULAR). **Ganho:** o mesmo OEE com a mesma cor na mensagem. | P |
 | EQUIPE-NA-OPERACAO | A fazer | **O que é:** o celular que só usa a Operação não baixa os turnos da equipe; nele, o recado de outro celular só chega pela Transmissão. **Ganho:** o recado chega sozinho. | P |
