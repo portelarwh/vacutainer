@@ -143,6 +143,13 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **Fora:** Waste do mês e a bolinha do OEE na mensagem de WhatsApp da Operação, que segue com regra própria (verde ou vermelha).
 - **Teste:** `cor-celular`.
 
+## META-HOJE-CELULAR · Meta de hoje antes de começar (28/12/2026; em revisão)
+
+- **Regra:** em "Dia", no celular, o turno de hoje sem lançamento mostra a meta que o Hora a hora da Produção mostra para ele. Turno fechado em branco, sem produção programada ou sem meta: "—", nunca 0. "Não programado" conta como parada e mantém a meta, como no computador.
+- **Envio:** a Produção publica o campo opcional `metaPrevista` em `porDiaTurno`, só no dia de hoje; o `pacoteDia` copia para `metasHoje[].metaOp`, que já existia. Formato, bases e `exportsVersion` iguais.
+- **Limites:** o dia precisa estar iniciado na Produção e o resumo gravado hoje. Com o resumo de ontem, a linha "Meta de hoje por turno" não aparece; a meta de ontem nunca passa por hoje. Depois da meia-noite, "hoje" é a data nova, não a do turno da noite em andamento. A meta do turno pode mudar quando outro turno lança (compensação): reenviar o dia.
+- **Teste:** `meta-hoje-celular`.
+
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 
 - **Regra:** a pasta recusada em "Vincular" não conta como escolha mais nova. Antes, se a página tentasse voltar à pasta anterior durante a escolha de uma pasta vazia, a pergunta "Criar a base nesta pasta?" sumia e a gravação criava a base ali. Vale também com o módulo escondido: a pergunta agendada para quando ele abrir não é cancelada.

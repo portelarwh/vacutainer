@@ -10117,7 +10117,7 @@ const MT_APP={
   const at=o.atual&amp;&amp;o.atual.ordem?{ordem:String(o.atual.ordem),lote:String(o.atual.lote||''),catalogo:String(o.atual.catalogo||''),qtd:o.atual.qtdOrdem??null,produzido:o.atual.produzidoLote??null}:null;
   if(at&amp;&amp;!ordens.some(x=>x.ordem===at.ordem&amp;&amp;x.lote===at.lote))ordens.push(at);
   const pm=o.planoMes||null,plano=pm?{mes:pm.mes,atual:pm.atual??null,realizado:pm.realizado??null,saldo:pm.saldo??null,necessidadeDia:pm.necessidadeDia??null,ritmo:pm.ritmo??null,projecao:pm.projecao??null}:null;
-  const metasHoje=(o.porDiaTurno||[]).filter(x=>x.dia===hoje).map(x=>({turno:x.turno,metaOp:x.metaOp??null}));
+  const metasHoje=(o.porDiaTurno||[]).filter(x=>x.dia===hoje).map(x=>({turno:x.turno,metaOp:x.metaOp>0?x.metaOp:x.metaPrevista>0?x.metaPrevista:null}));   /* META-HOJE-CELULAR: turno sem lançamento leva a meta que a Produção publicou; sem meta é ausência, nunca 0 */
   const dias=(o.porDia||[]).filter(x=>x.dia<hoje&amp;&amp;x.boa!=null).sort((a,b)=>a.dia.localeCompare(b.dia)),u=dias[dias.length-1]||null;
   const resumo=u?{dia:u.dia,oee:u.oee??null,oeeMeta:u.oeeMeta??null,boa:u.boa??null,metaOp:u.metaOp??null,scrap:u.scrap??null,turnos:(o.porDiaTurno||[]).filter(x=>x.dia===u.dia).map(x=>({turno:x.turno,oee:x.oee??null,boa:x.boa??null,metaOp:x.metaOp??null,scrap:x.scrap??null}))}:null;
   const fechada=s=>/conclu|cancel/i.test(String(s||''));
@@ -18688,7 +18688,9 @@ const Exports = (() => {
           /* 2.6.51 · A03 (revisão do PR 206): turno sem nenhum intervalo lançado continua publicado (gel, hora extra e "sem produção" do
              turno são lidos pela Gestão de Gel), mas sem produção, OEE, capacidade e metas (ausência, não zero) */
           const semT = Engine.turnoSemLancamento(res, sr);
-          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: sr.r.scrapAusente ? null : n0(sr.r.scrap), ...parc(sr.r), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined, scrapCat: sr.ps.scrapCat || undefined, scrapDesc: sr.ps.scrapDesc || undefined, ...(semT ? {} : hojeR((rh.shifts.find(x => x.ps === sr.ps) || sr).r)) }); }
+          /* META-HOJE-CELULAR: campo opcional, só hoje: a meta que a tela mostra no turno que ainda não lançou nada (fechado, sem produção ou sem meta: sem o campo) */
+          const prev = semT &amp;&amp; d.date === today &amp;&amp; !sr.ps.off &amp;&amp; !/^fechad/i.test(d.status || '') &amp;&amp; !/^fechad/i.test(sr.ps.status || '') ? n0((rh.shifts.find(x => x.ps === sr.ps) || sr).r.metaOp) : null;
+          porDiaTurno.push({ dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name, ...(semT ? { semLancamento: true } : {}), oee: semT ? null : r4(sr.r.oee), oeeMeta: r4(sr.r.oeeTarget), boa: semT ? null : n0(sr.r.good), scrap: sr.r.scrapAusente ? null : n0(sr.r.scrap), ...parc(sr.r), cap: semT ? null : n0(sr.r.cap), metaDec: semT ? null : n0(sr.r.metaDec), metaOp: semT ? null : n0(sr.r.metaOp), ...(prev > 0 ? { metaPrevista: prev } : {}), abonoMin: n0(abByPs[sr.ps.id] || 0), descontoMin: n0(sr.r.deductMin), semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null, motivo: sr.ps.off ? (sr.ps.offReason || '') : undefined, status: sr.ps.status, extraMin: n0(sr.agg.extraMin || 0), gel: GelTurno.exp(sr.ps, d.date), scrapMaq: sr.ps.scrapMaq || undefined, scrapCat: sr.ps.scrapCat || undefined, scrapDesc: sr.ps.scrapDesc || undefined, ...(semT ? {} : hojeR((rh.shifts.find(x => x.ps === sr.ps) || sr).r)) }); }
       }
     }
     const paradas = {}, d90 = U.addDays(today, -89);
@@ -78725,8 +78727,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.12",
-      "sha256": "94938b9b3ef5ec169a4016da6006c220fb93fdc4ab6dfa91051dda38e59468b4",
-      "bytes": 3153850
+      "sha256": "a51d259df0201cf5ca57b5171adabb51f8a4ae463d2da448207feb22686b7824",
+      "bytes": 3154274
     },
     {
       "id": "perdas",
@@ -78781,14 +78783,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.13",
-      "sha256": "791b40066ed9057889fab14ac24b956a0ada446ac074a57b738d003096ddde39",
-      "bytes": 2049930
+      "sha256": "967d42969df0903f45c8bc0ed219d4e12137c02d0c82246bfd486ff3ce3aaa1e",
+      "bytes": 2050091
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "5b5f67f69d53821c58292db94f827c471248b9427171293fafbf2f652f52b351",
+  "enginesSha256": "e2df97b2aa900ce699bfd084fe02f430b6b2679ec3a5ccb2be71672b85dd91b0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
