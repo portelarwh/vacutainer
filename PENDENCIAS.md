@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2026-12-27
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.17 e Linha 3.1.2 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.18 e Linha 3.1.3 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -111,7 +111,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 | BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7), gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
-| T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.2 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
+| T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.3 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
 | T5-SEMANA | Pendente de teste | **O que é:** uma semana com dado real (H03, H04). **Falta:** um turno pelo total, setup, linha do tempo, Waste, arquivo real do servidor (SRV-DATA) e conferência dos números. |
 | T6-PAPEL | Pendente de teste | **O que é:** impressora, PDF, SQDCP e Outlook reais (H05). |
 | T7-LIMPEZA | Pendente de teste | **O que é:** limpeza com a equipe do 3º turno: tempos, critérios e plano do dia. **Falta:** Manutenção e Qualidade validarem tempos e limites. |
