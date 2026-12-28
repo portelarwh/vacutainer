@@ -1,6 +1,6 @@
 // LINHA-AUTOR-TARDIO (28/12/2026) · a pessoa muda no meio de uma operação do Linha: vale quem tocou, e o toque seguinte já é da pessoa nova.
 // A ordem é forçada: cada espera fica presa até o teste soltar, sem depender de tempo. Página publicada, receptor v8 de verdade em Node, push simulado. Dados fictícios.
-const assert = require('assert/strict'), { montar, at, rot, PESSOAS, GRAVA } = require('./avisos-base.cjs'), { receptor, chavesAviso } = require('../receptor-sim.cjs');
+const assert = require('assert/strict'), { montar, at, rot, PESSOAS, CFGM, GRAVA } = require('./avisos-base.cjs'), { receptor, chavesAviso } = require('../receptor-sim.cjs');
 const HORA = '2026-12-14T10:00', novo = () => receptor({ TOKEN: GRAVA, TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x', ...chavesAviso() }, { agora: Date.parse(HORA + ':00-03:00') });
 const GENTE = { geradoEm: '2026-12-14T00:00:00Z', perfis: [{ c: 'P1', n: 'Técnico', celular: { op: true, man: true, ges: true, chk: true, enviar: false } }], gente: PESSOAS.map(x => ({ ...x, p: 'P1' })) };
 const init = [() => {
@@ -46,6 +46,13 @@ const init = [() => {
       const R = novo(), corpos = []; await abre(R, { 'mm.tec': null, 'mm.tecId': null, 'linha.eu': null, 'mm.rotinas': [rot('r1', { tec: '', tecId: '' })] }, corpos); await T.man(p); await p.click('#rotCard'); await p.locator('#rPdf').waitFor(); await prendePdf('gerarPdfRotina');
       await p.click('#rPdf'); await presa('pdf'); await troca('9003'); await solta('pdf'); await ate(() => pdfs(corpos).length === 1, 'PDF no Drive'); assert.deepEqual(pdfs(corpos), ['Técnicos/Sem técnico']); });
 
+    await caso('PDF sem técnico no registro: a pasta leva o ID e o nome de quem tocou, também na troca; homônimos não se misturam', async () => {
+      const R = novo(), corpos = [], G = { ...GENTE, gente: [...GENTE.gente, { id: '9102', n: 'João', t: 'T1', p: 'P1' }] }; await abre(R, { 'linha.gente': G, 'mm.cfg': { ...CFGM, pessoas: G.gente }, 'mm.atend': [at('a1', { tec: '', tecId: '', sit: 'pendente' })] }, corpos); await T.man(p); await prendePdf('gerarPdfRotina');
+      const vai = (f, x) => p.evaluate(([f, x]) => { window.__fim = f === 'rot' ? arquivoPdfRotina(x) : arquivoPdfLista(x ? [x] : AT.slice()); }, [f, x]), r = rot('r1', { tec: '', tecId: '' }), L = () => pdfs(corpos), n = k => ate(() => L().length === k, k + ' PDF');
+      await vai('rot', r); await presa('pdf'); await troca('9102'); await solta('pdf'); await n(1); await vai('rot', r); await n(2); await vai('at'); await n(3); await vai('at', at('a2', { tec: '', tecId: '9004' })); await n(4);
+      assert.deepEqual(L(), ['Técnicos/9002 João', 'Técnicos/9102 João', 'Técnicos/9102 João', 'Técnicos/9004 Caio']); });
+    await caso('PDF da rotina sem técnico, na tela de quem só conclui: a pasta leva o ID e o nome', async () => {
+      const R = novo(), corpos = []; await abre(R, { 'linha.gente': { ...GENTE, perfis: [{ c: 'P1', n: 'Operador', celular: { op: true, man: false, ges: true, chk: true, enviar: false } }] }, 'mm.rotinas': [rot('r1', { tec: '', tecId: '' })] }, corpos); await p.locator('[data-con="man"]').first().click(); await p.locator('#rotCard').click(); await p.click('#rPdf'); await ate(() => pdfs(corpos).length === 1, 'PDF'); assert.deepEqual(pdfs(corpos), ['Técnicos/9002 João']); });
     await caso('envio automático dos itens, o dono do atendimento entra no meio: a marca "Continua no próximo turno" que ele fez em outro celular fica', async () => {
       const R = novo(), corpos = [], a = at('a1', { fim: '', sit: 'andamento' }), item = p => R.post({ token: GRAVA, nome: 'item-mm-a1.json', sub: 'Técnicos/9002 João', tipo: 'application/json', conteudo: JSON.stringify({ a: 'linha-plataforma', v: 1, id: 'item-mm-a1', origem: { n: 'João', id: '9002' }, mt: [], mm: [p], rt: [], item: { k: 'mm', id: 'a1', completo: false } }), item: { k: 'mm', id: 'a1', dia: '2026-12-14', editadoEm: '2026-12-14T11:40:00.000Z' } });
       assert.equal(item({ a: 'manutencao', v: 1, id: 'a1', tec: 'João', tecId: '9002', _continua: { dia: '2026-12-14', turno: 'T1', motivo: 'peca', txt: '', em: '2026-12-14T12:30:00.000Z' } }).ok, true); const marca = () => !!R.json('Gestao/equipe/2026-12-14.json').mm[0]._continua; assert.ok(marca());

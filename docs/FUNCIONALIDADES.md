@@ -8,9 +8,9 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 
 Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o celular ADM. Agora o celular com operador escolhido, perfil com Operação e Drive configurado lê o mesmo resumo (`Gestao/equipe`).
 
-- **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta e a cada 15 min. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
+- **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
 - **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
-- **Sem resposta do Drive:** fica o que já chegou, sem aviso na tela. Precisa do receptor v4 ou mais novo.
+- **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
@@ -19,7 +19,7 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
 
 - **Ativar avisos:** se a pessoa muda antes da inscrição, ninguém é inscrito e a tela diz "A pessoa deste celular mudou. Ative de novo.". A limpeza desse pedido não apaga o endereço que a pessoa nova acabou de criar.
-- **PDF de vários técnicos e de rotina sem técnico:** vai à pasta de quem tocou.
+- **PDF de vários técnicos e de rotina sem técnico:** vai à pasta de quem tocou, com ID e nome (`Técnicos/9002 João`), a mesma dos outros PDFs. Homônimos ficam em pastas separadas. Sem ninguém escolhido, `Sem técnico`.
 - **Envio automático dos itens:** leva quem usava o celular no começo do envio. Antes, se o dono do atendimento entrasse nesse meio, a marca "Continua no próximo turno" que ele fez em outro celular sumia do Drive.
 - **Indicadores publicados pelo celular ADM:** o índice diz quem começou a publicação, mesmo que outro ADM entre ou ele saia.
 - **Não mudou, porque ninguém usa esse ID:** `ajustes.json`, o cadastro do checklist e a configuração dos avisos publicados pelo ADM. Cada ajuste já leva o próprio autor.

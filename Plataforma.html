@@ -69857,11 +69857,10 @@ async function gerarPdfLista(L){const J=jsPdf();if(!J||!L.length)return null;con
 function bkItens(){try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.itens)k.itens()}catch(e){}}
 /* 2.8.0 · todo PDF gerado vai também para a pasta do Drive (fila, receptor e pasta do técnico ficam no Linha: window.VAC_LINHA_BK). Fora do Linha não faz nada. */
 const bkPdf=(b,nome,pessoa,pessoaId)=>{try{const k=window.VAC_LINHA_BK;if(k&amp;&amp;k.pdf)k.pdf(b,nome,{app:BK_APP,pessoa:pessoa||'',pessoaId}).then(r=>{if(r&amp;&amp;r.msg)toast(r.msg)}).catch(()=>{})}catch(e){}};
-const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];return s.length===1?s[0]:LS.get('tec','')};
-/* ANX-06 (QA 21/12/2026): pessoa = ID (contrato 8). Todos com o mesmo ID: a pasta Técnicos/<ID> <nome>, a mesma do PDF de um atendimento; técnicos diferentes: a de quem gerou (este celular); sem ID: só o nome, como antes */
-const pessoaDaLista=L=>{const ids=[...new Set(L.map(a=>String(a.tecId||'').trim()))];if(ids.length===1&amp;&amp;ids[0]){const a=L.find(x=>String(x.tec||'').trim())||L[0];return{n:String(a.tec||'').trim()||LS.get('tec',''),id:ids[0]}}
+/* ANX-06 (QA 21/12/2026): pessoa = ID (contrato 8). Todos com o mesmo ID: a pasta Técnicos/<ID> <nome>, a mesma do PDF de um atendimento; técnicos diferentes: a de quem gerou (este celular); sem ID: só o nome, como antes; sem ID e sem nome: a de quem gerou. Nome e ID saem sempre da mesma pessoa. Vale para um atendimento, vários e a rotina */
+const pessoaDaLista=L=>{const ids=[...new Set(L.map(a=>String(a.tecId||'').trim()))];if(ids.length===1&amp;&amp;ids[0]){const a=L.find(x=>String(x.tec||'').trim())||L[0];return{n:String(a.tec||'').trim()||((CFG.pessoas||[]).find(x=>String(x.id)===ids[0])||{}).n||'',id:ids[0]}}
  const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];if(s.length===1&amp;&amp;!ids.some(Boolean))return{n:s[0],id:null};return{n:LS.get('tec',''),id:String(LS.get('tecId','')||'').trim()||null}};
-async function arquivoPdfLista(L){const p=L.length===1?{n:tecDaLista(L),id:L[0].tecId}:pessoaDaLista(L);/* no toque: a pessoa do celular pode mudar durante a espera */const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
+async function arquivoPdfLista(L){const p=pessoaDaLista(L);/* no toque: a pessoa do celular pode mudar durante a espera */const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
  if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else bkPdf(f,f.name,p.n,p.id);return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
 /* 2.9.0 · PDF da Rotina do dia (pedido do responsável, 12/12/2026): uma página A4 com o total, o tempo por tipo, por equipamento e as linhas do dia. Mesmo nome padrão: 2026-12-11_ROTINA.pdf */
@@ -69883,7 +69882,7 @@ async function gerarPdfRotina(r){const J=jsPdf();if(!J)return null;const doc=pdf
  y+=1;doc.line(M,y,W-M,y);y+=3;T('Soma só do que foi registrado na rotina; não cria OS e não entra no OEE.',8.5,false,[91,107,120]);
  rodapePdf(doc,arq,W,H,M,quando);
  return doc.output('blob')}
-async function arquivoPdfRotina(r){const n=r.tec||LS.get('tec',''),b=await gerarPdfRotina(r);if(!b)return null;const f=new File([b],nomeRotinaPdf(r),{type:'application/pdf'});bkPdf(f,f.name,n,r.tecId);return f}
+async function arquivoPdfRotina(r){const p=pessoaDaLista([r]),b=await gerarPdfRotina(r);if(!b)return null;const f=new File([b],nomeRotinaPdf(r),{type:'application/pdf'});bkPdf(f,f.name,p.n,p.id);return f}
 /* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo atendimento COMPLETO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do técnico
    no Drive, sem apertar nada (PDF, imagem ou texto). Uma vez por conteúdo (hash em mm.pdfauto); se o atendimento mudar, gera de novo e o arquivo de mesmo nome é
    substituído. Só dentro do Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
@@ -74099,20 +74098,23 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    return{existe:true,novos:n}},
   /* EQUIPE-NA-OPERACAO (28/12/2026) · celular que só usa a Operação: lê do mesmo resumo da equipe só o que o recado do turno anterior mostra. O dia vem inteiro do Drive (um arquivo só),
      mas ficam aqui só os turnos dos últimos 8 dias, sem produção, à parte dos Indicadores: um dia pela metade lá pareceria dia sem atendimento.
-     linha.recado.equipe = {d: destino, tent: última tentativa (ms), dias: {[dia]: {rev,em,mt}}}. Falha não aparece na tela: fica o que já chegou */
+     linha.recado.equipe = {d: destino, tent: última tentativa (ms), dias: {[dia]: {rev,em,mt}}, ruins: {[dia]: {rev,em}}}. Falha não aparece na tela: fica o que já chegou, também com o Drive desligado.
+     ruins = dia que o Drive tem e não deu para ler: os outros seguem, e ele é pedido de novo quando mudar ou depois de 1 h */
   KR:'linha.recado.equipe',rec:null,recEm:0,
-  soOp(){return!!M.op&amp;&amp;PERF.ve('op')&amp;&amp;!this.adm()&amp;&amp;!this.usa()&amp;&amp;this.cfg().ok&amp;&amp;!!(lerLS('mt.operadorId','')||lerLS('mt.operador',''))},
-  recLer(){const d=this.mdDest(),v=[lerLS(this.KR,null),this.rec].filter(x=>x&amp;&amp;x.d===d&amp;&amp;x.dias).sort((a,b)=>b.tent-a.tent)[0];return v||{d,tent:0,dias:{}}},   /* a da memória vale quando o navegador está cheio */
+  soRec(){return!!M.op&amp;&amp;PERF.ve('op')&amp;&amp;!this.adm()&amp;&amp;!this.usa()&amp;&amp;!!(lerLS('mt.operadorId','')||lerLS('mt.operador',''))},soOp(){return this.soRec()&amp;&amp;this.cfg().ok},
+  recLer(){const d=this.mdDest(),off=!this.cfg().ok,v=[lerLS(this.KR,null),this.rec].filter(x=>x&amp;&amp;(off||x.d===d)&amp;&amp;x.dias).sort((a,b)=>b.tent-a.tent)[0];return v||{d,tent:0,dias:{}}},   /* a da memória vale quando o navegador está cheio */
   recGravar(v){this.rec=v;try{localStorage.setItem(this.KR,JSON.stringify(v))}catch(e){}},
   /* os dias que a Operação lê: os dos Indicadores e, no celular só da Operação, os do recado, quando são os mais novos */
-  async recados(){let L=[];try{L=await window.VAC_GESTAO.dias()}catch(e){if(!this.soOp())throw e}if(!this.soOp())return L;
+  async recados(){let L=[];try{L=await window.VAC_GESTAO.dias()}catch(e){if(!this.soRec())throw e}if(!this.soRec())return L;
    const C=this.recLer().dias,vale=d=>C[d.dia]&amp;&amp;!(Date.parse(d.equipeEm)>Date.parse(C[d.dia].em));return[...L.filter(d=>!vale(d)),...Object.keys(C).filter(k=>!L.some(d=>d.dia===k&amp;&amp;!vale(d))).map(k=>({dia:k,equipe:{mt:C[k].mt}}))]},
   async recadoBuscar(){if(navigator.onLine===false||this.rodando||this.recBusca||!this.soOp())return;const v=this.recLer();if(Math.abs(Date.now()-v.tent)<5*60e3)return;
    this.recBusca=true;v.tent=Date.now();this.recGravar(v);let mudou=false;
-   try{const tok=this.cfg().tok,x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},tok),I=x&amp;&amp;JSON.parse(x.conteudo),rv=lerLS('linha.gestao.eqrev',null)||{},de=addDias(hojeISO(),-8);if(!I||I.a!=='linha-equipe-indice'||!I.dias)return;
+   try{const tok=this.cfg().tok,x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},tok),I=x&amp;&amp;JSON.parse(x.conteudo),rv=lerLS('linha.gestao.eqrev',null)||{},de=addDias(hojeISO(),-8),tem=new Set((await GES.dias().catch(()=>[])).map(d=>d.dia)),Q=v.ruins=v.ruins||{};if(!I||I.a!=='linha-equipe-indice'||!I.dias)return;
+    for(const k of Object.keys(Q))if(k<de||!I.dias[k]||Q[k].rev!==I.dias[k].rev||Math.abs(Date.now()-Q[k].em)>=36e5)delete Q[k];
     for(const k of Object.keys(v.dias))if(k<de||!I.dias[k]){delete v.dias[k];mudou=true}
-    for(const[dia,e]of Object.entries(I.dias).filter(([k,e])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&amp;&amp;k>=de&amp;&amp;e).sort((p,q)=>q[0].localeCompare(p[0]))){if(v.dias[dia]?v.dias[dia].rev===e.rev:rv[dia]===e.rev)continue;if(v.d!==this.mdDest()||!this.soOp())break;   /* outro Drive ou outra pessoa no meio: para aqui */
-     const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},tok),R=y&amp;&amp;JSON.parse(y.conteudo);if(!R||R.a!=='linha-equipe-dia'||R.dia!==dia)continue;
+    for(const[dia,e]of Object.entries(I.dias).filter(([k,e])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&amp;&amp;k>=de&amp;&amp;e).sort((p,q)=>q[0].localeCompare(p[0]))){if(v.dias[dia]?v.dias[dia].rev===e.rev:rv[dia]===e.rev&amp;&amp;tem.has(dia))continue;if(Q[dia])continue;if(v.d!==this.mdDest()||!this.soOp())break;   /* outro Drive ou outra pessoa no meio: para aqui */
+     let R=null;try{const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},tok);R=y&amp;&amp;JSON.parse(y.conteudo)}catch(x){if(/sem conexão|demorou|token/.test(x.message||''))throw x}   /* sem Drive, para tudo; dia ruim, só ele */
+     if(!R||R.a!=='linha-equipe-dia'||R.dia!==dia){Q[dia]={rev:e.rev,em:Date.now()};this.recGravar(v);continue}
      v.dias[dia]={rev:e.rev,em:String(R.em||e.em||''),mt:(Array.isArray(R.mt)?R.mt:[]).filter(t=>t&amp;&amp;t.id).map(t=>({id:t.id,d:t.d,t:t.t,s:[[((t.s||[])[0]||[])[0]]],op:t.op,opId:t.opId,n:t.n,f:t.f,_andamento:t._andamento,editadoEm:t.editadoEm}))};mudou=true;this.recGravar(v)}}
    catch(e){}finally{this.recBusca=false;if(mudou){this.recGravar(v);this.recEm++;window.dispatchEvent(new Event('vac-recado'))}}},
   async atualizar(){if(this.rodando)return this.rodando;
@@ -75183,9 +75185,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  window.VAC_AVISO_PUSH=AVP;
  try{if(navigator.serviceWorker&amp;&amp;!window.__avMsg){window.__avMsg=1;navigator.serviceWorker.addEventListener('message',e=>AVISO.daSW(e));navigator.serviceWorker.startMessages?.()}}catch(e){}
  /* gatilhos: ao abrir, ao voltar para o app, ao recuperar o sinal e a cada 10 min. Ficam na janela (não na página), então valem também com Operação ou Manutenção aberta */
- function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
-  const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)};
-  window.__bkGat={on,net,vis,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
+ function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('online',a.sinal);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
+  const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)},sinal=()=>{GD.recadoBuscar()};   /* sinal: o ouvinte de GD.ligar morre quando um módulo abre (document.open) */
+  window.__bkGat={on,net,vis,sinal,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('online',sinal);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
   window.VAC_LINHA_BK={destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar,erro:()=>BKO.erro};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Para alterar o backup, informe o link e o token do receptor do Drive.')}</p>
