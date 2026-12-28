@@ -4,6 +4,17 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
+
+Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
+
+- **Ativar avisos:** se a pessoa muda antes da inscrição, ninguém é inscrito e a tela diz "A pessoa deste celular mudou. Ative de novo.". A limpeza desse pedido não apaga o endereço que a pessoa nova acabou de criar.
+- **PDF de vários técnicos e de rotina sem técnico:** vai à pasta de quem tocou.
+- **Envio automático dos itens:** leva quem usava o celular no começo do envio. Antes, se o dono do atendimento entrasse nesse meio, a marca "Continua no próximo turno" que ele fez em outro celular sumia do Drive.
+- **Indicadores publicados pelo celular ADM:** o índice diz quem começou a publicação, mesmo que outro ADM entre ou ele saia.
+- **Não mudou, porque ninguém usa esse ID:** `ajustes.json`, o cadastro do checklist e a configuração dos avisos publicados pelo ADM. Cada ajuste já leva o próprio autor.
+- **Teste:** `linha-autor-tardio` (a espera fica presa até a troca, sem depender de tempo).
+
 ## LEITURA-ATRASADA · Leitura começada antes de trocar de pasta não vale depois · plataforma 4.0.14, Produção 3.2.12 (27/12/2026; em revisão)
 
 - A Produção relê a base e o cadastro sozinha. Se a pessoa abre um arquivo, sai da pasta ou troca de pasta enquanto a leitura corre, o que chega depois é ignorado. Antes, o OEE sumia, o abono era recusado com "Cadastre um tipo de parada" e a base da pasta podia tomar o lugar da aberta.

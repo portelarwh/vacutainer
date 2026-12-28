@@ -69859,8 +69859,8 @@ const tecDaLista=L=>{const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filt
 /* ANX-06 (QA 21/12/2026): pessoa = ID (contrato 8). Todos com o mesmo ID: a pasta Técnicos/<ID> <nome>, a mesma do PDF de um atendimento; técnicos diferentes: a de quem gerou (este celular); sem ID: só o nome, como antes */
 const pessoaDaLista=L=>{const ids=[...new Set(L.map(a=>String(a.tecId||'').trim()))];if(ids.length===1&amp;&amp;ids[0]){const a=L.find(x=>String(x.tec||'').trim())||L[0];return{n:String(a.tec||'').trim()||LS.get('tec',''),id:ids[0]}}
  const s=[...new Set(L.map(a=>String(a.tec||'').trim()).filter(Boolean))];if(s.length===1&amp;&amp;!ids.some(Boolean))return{n:s[0],id:null};return{n:LS.get('tec',''),id:String(LS.get('tecId','')||'').trim()||null}};
-async function arquivoPdfLista(L){const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
- if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else{const p=L.length===1?{n:tecDaLista(L),id:L[0].tecId}:pessoaDaLista(L);bkPdf(f,f.name,p.n,p.id)}return f}
+async function arquivoPdfLista(L){const p=L.length===1?{n:tecDaLista(L),id:L[0].tecId}:pessoaDaLista(L);/* no toque: a pessoa do celular pode mudar durante a espera */const b=await gerarPdfLista(L);if(!b)return null;const f=new File([b],L.length===1?nomeRelatorio(L[0]):nomeResumoPdf(L),{type:'application/pdf'});let falta=false;for(const a of L)if(await fotosFaltam(a)){falta=true;break}
+ if(falta)toast('Há foto que não está neste celular: este PDF não vai para o Drive (o do celular de origem continua lá).');else bkPdf(f,f.name,p.n,p.id);return f}
 const arquivoPdf=a=>arquivoPdfLista([a]);
 /* 2.9.0 · PDF da Rotina do dia (pedido do responsável, 12/12/2026): uma página A4 com o total, o tempo por tipo, por equipamento e as linhas do dia. Mesmo nome padrão: 2026-12-11_ROTINA.pdf */
 const nomeRotinaPdf=r=>nomePdfPadrao('Rotina_'+(r.data||hojeIso()));
@@ -69881,7 +69881,7 @@ async function gerarPdfRotina(r){const J=jsPdf();if(!J)return null;const doc=pdf
  y+=1;doc.line(M,y,W-M,y);y+=3;T('Soma só do que foi registrado na rotina; não cria OS e não entra no OEE.',8.5,false,[91,107,120]);
  rodapePdf(doc,arq,W,H,M,quando);
  return doc.output('blob')}
-async function arquivoPdfRotina(r){const b=await gerarPdfRotina(r);if(!b)return null;const f=new File([b],nomeRotinaPdf(r),{type:'application/pdf'});bkPdf(f,f.name,r.tec||LS.get('tec',''),r.tecId);return f}
+async function arquivoPdfRotina(r){const n=r.tec||LS.get('tec',''),b=await gerarPdfRotina(r);if(!b)return null;const f=new File([b],nomeRotinaPdf(r),{type:'application/pdf'});bkPdf(f,f.name,n,r.tecId);return f}
 /* 2.9.0 · PDF automático (pedido do responsável, 12/12/2026): todo atendimento COMPLETO dos últimos 7 dias vira PDF em segundo plano e vai para a pasta do técnico
    no Drive, sem apertar nada (PDF, imagem ou texto). Uma vez por conteúdo (hash em mm.pdfauto); se o atendimento mudar, gera de novo e o arquivo de mesmo nome é
    substituído. Só dentro do Linha (VAC_LINHA_BK) e com o backup ligado; até 3 por rodada, 8 s depois da última gravação, sem toast. */
@@ -73993,7 +73993,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     for(const d of tocados){const E=eqs.get(d);for(const k of['mt','mm','rt'])E[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));await GES.gravar({dia:d,equipe:E,equipeEm:new Date().toISOString()})}}
    try{localStorage.setItem('linha.gestao.lidos',JSON.stringify(lidos))}catch(e){}return n},
   hash(d){return bkHash(JSON.stringify(this.resumo?[d.plataforma,d.estado]:[d.plataforma,d.estado,d.equipe]))},
-  async publicar(){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(!this.resumo&amp;&amp;d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
+  async publicar(admId){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(!this.resumo&amp;&amp;d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
    /* índice pendente: marcado antes do 1º dia gravado e só limpo quando o índice grava; falhou, a próxima rodada regrava o índice */
    const pend=ls.get('linha.gestao.idxPend')==='1';
    for(const d of L){const h=this.hash(d);if(pub[d.dia]&amp;&amp;pub[d.dia].h===h)continue;
@@ -74015,14 +74015,14 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      this.mdRecusou=true;ls.set('linha.modelos.recusa','O Drive recusou os modelos v'+md.rev+' ('+m.replace(/^Drive: o receptor recusou \(|\)$/g,'')+'). Receba da plataforma um pacote novo, gerado com a chave dos modelos.')}
     ls.set('linha.gestao.mdPend','')}}
    const ajh=ls.get('linha.gestao.ajh')||'',mph=ls.get('linha.gestao.mph')||'',mdh=ls.get('linha.gestao.mdh')||'';
-   if(n||pend){const em=new Date().toISOString(),por={id:ls.get('linha.gestao.admId')||''},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),...(mdh?{md:{h:mdh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
+   if(n||pend){const em=new Date().toISOString(),por={id:admId},ind={a:'linha-gestao-indice',v:1,geradoEm:em,por,...(ajh?{aj:{h:ajh}}:{}),...(mph?{mp:{h:mph}}:{}),...(mdh?{md:{h:mdh}}:{}),linha:VAC_GESTAO.linha(),dias:L.filter(d=>pub[d.dia]).map(d=>({dia:d.dia,h:pub[d.dia].h,em:pub[d.dia].em}))};
     await this.post({nome:'indice.json',conteudo:JSON.stringify(ind),tipo:'application/json',sub:'Gestao'},b.token);ls.set('linha.gestao.idxPend','');try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:por.id,em}))}catch(e){}}
    return n},
   /* 2.19.0 · hub seguro: o ADM baixa a Gestao do Drive (com o token de gravação) ANTES de agregar e publicar; o que outro ADM publicou
      é juntado (parte mais nova vale) e não é apagado. O índice diz quem publicou; outro ADM nas últimas 6 h gera aviso. */
   async indice(tok){const x=await this.post({acao:'ler',sub:'Gestao',nome:'indice.json'},tok||this.cfg().tok);if(!x)return null;let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
    if(!I||I.a!=='linha-gestao-indice'||!Array.isArray(I.dias))throw Error('Drive: índice dos Indicadores inválido');return I},
-  async baixar(tok){const c=this.cfg(),I=await this.indice(tok);if(!I)return 0;
+  async baixar(tok,admId){const c=this.cfg(),I=await this.indice(tok);if(!I)return 0;
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
@@ -74036,7 +74036,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     const{a,v,...dia}=D;if(this.resumo){delete dia.equipe;delete dia.equipeEm}if(await GES.gravar(dia))n++;hs[e.dia]=e.h;try{localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(x){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
-   this.outro=tok&amp;&amp;pid&amp;&amp;pid!==String(ls.get('linha.gestao.admId')||'')&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
+   this.outro=tok&amp;&amp;pid&amp;&amp;pid!==admId&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
   /* Checklist e formulários: baixa só quando o hash md do índice muda (ou se o aparelho está sem modelos); vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais
      antigo adota o do Drive (e não publica por cima), com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro).
      Devolve true quando o aparelho ficou conferido com o Drive. */
@@ -74096,8 +74096,8 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     rv[dia]=e.rev;try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}
    return{existe:true,novos:n}},
   async atualizar(){if(this.rodando)return this.rodando;
-   this.rodando=(async()=>{const c=this.cfg(),adm=this.adm();if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
-    try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar();if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
+   this.rodando=(async()=>{const c=this.cfg(),adm=this.adm(),admId=String(ls.get('linha.gestao.admId')||'');/* de quem é esta rodada, até o fim */if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
+    try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token,admId);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar(admId);if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
      else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos+await this.baixar()}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
     catch(e){r={...r,ok:false,erro:e.message||String(e)}}
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
@@ -74839,12 +74839,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   for(const x of L){const y=bkItemEnv(c,x);if(!mapa[y.ch]||mapa[y.ch].h!==y.h)pend.push(y)}
   const apag=Object.keys(mapa).filter(ch=>!ids.has(ch)&amp;&amp;!ruins.has(ch.slice(0,ch.indexOf(':'))));
   if(!pend.length&amp;&amp;!apag.length){BKO.erro='';return}
-  BKO.ocupado=true;let n=0,q=40;
+  BKO.ocupado=true;let n=0,q=40;const meta={origem:origemEnv(),linha:metaAtual().linha||''};   /* de quem usa o celular quando a lista foi lida: o receptor decide por esse ID se o dono tirou a marca */
   try{const cap=await bkCap();if(cap.semResp){BKO.erro='receptor sem resposta';return}if(!cap.sub)return;BKO.erro='';
    for(const ch of apag){if(q--<=0)break;const m=mapa[ch]||{},i=ch.indexOf(':');
     if(+cap.v>=4&amp;&amp;m.nome){const r=await bkPost({nome:m.nome,sub:m.sub,item:{k:ch.slice(0,i),id:ch.slice(i+1),apagado:true}},40000,c.url);if(!r.ok){BKO.erro=r.erro;return}}
     delete mapa[ch];grava()}
-   const meta={origem:origemEnv(),linha:metaAtual().linha||''};
    let seg=0;   /* recusas seguidas: 3 encerram a rodada; token recusado encerra na hora */
    for(const y of pend){if(q--<=0)break;const ant=mapa[y.ch];
     if(ant&amp;&amp;ant.nome&amp;&amp;ant.sub&amp;&amp;ant.sub!==y.sub&amp;&amp;+cap.v>=4)await bkPost({nome:ant.nome,sub:ant.sub,item:{k:y.x.k,id:y.x.id,apagado:true}},40000,c.url);   /* pasta mudou (nome da pessoa): o arquivo antigo vai para o lixo; se falhar, o novo sai do mesmo jeito */
@@ -75113,10 +75112,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    'pasta-lixeira':'A pasta do Linha no Drive está na lixeira. Avise a Administração para restaurar a pasta e tente de novo.',
    ilegivel:'O arquivo dos avisos no Drive está ilegível. Avise a Administração.',armazenamento:'Não foi possível guardar neste celular. Libere espaço e tente de novo.',trocou:'A pessoa deste celular mudou. Ative de novo.'},
   /* no toque: a permissão vem antes de qualquer espera, porque o iPhone só aceita o pedido dentro do toque */
-  async ativar(){const nao=txt=>({ok:false,txt}),a=this.motivo();if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
+  async ativar(){const nao=txt=>({ok:false,txt}),eu=PERF.eu()||{},a=this.motivo();/* quem tocou; se a pessoa mudar na espera, nada é inscrito */if(a.cod&amp;&amp;!['rede','receptor','chave'].includes(a.cod))return nao(a.txt);let p='denied';try{p=await Notification.requestPermission()}catch(e){}
    if(p!=='granted')return nao(p==='denied'?this.motivo().txt||'As notificações não foram permitidas.':'Os avisos continuam desligados. Para ligar, toque em Ativar avisos e em Permitir.');
-   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const eu=PERF.eu(),tinha=!!this.est().pede;   /* recusa certa do Drive não deixa pedido novo; o que já estava pendente continua */
-   try{const r=await this.vez(()=>this.inscreve(eu.id,c.pub));if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(!this.est().id){if(['rede','resposta','falha'].includes(r.erro)&amp;&amp;this.est().pede)return nao('O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.');if(!tinha){await this.tira();await this.vez(()=>this.esquece())}}return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
+   const c=await bkCap(true);if(c.semResp)return nao(this.P.MOTIVO.rede);const m=this.motivo();if(m.cod)return nao(m.txt);const tinha=!!this.est().pede;   /* recusa certa do Drive não deixa pedido novo; o que já estava pendente continua */
+   try{const r=await this.vez(async()=>{if((PERF.eu()||{}).id!==eu.id)return{ok:false,erro:'trocou'};const r=await this.inscreve(eu.id,c.pub);if(!r.ok&amp;&amp;!this.est().id){r.pede=['rede','resposta','falha'].includes(r.erro)&amp;&amp;!!this.est().pede;if(!r.pede&amp;&amp;!tinha){await this.tira();this.esquece()}/* na mesma vez: depois dela, o endereço já pode ser o da pessoa nova */}return r});
+    if(r.ok)return{ok:true,txt:'Avisos ativos para '+eu.n+' neste celular.'};if(r.pede)return nao('O Drive não confirmou. O celular tenta de novo sozinho quando houver sinal.');return nao(this.FALHA[r.erro]||'O Drive não aceitou a inscrição. Tente de novo.')}
    catch(e){return nao('O serviço de notificações do celular não respondeu. Confira o sinal e tente de novo.')}},
   esquece(){const{pede,para,pub,...e}=this.est();if(pede&amp;&amp;!e.id)this.grava(Object.keys(e).length?e:null)},
   /* tira do aparelho e do receptor. O que o Drive não confirmou fica em `deve` e vai de novo em conferir(), até confirmar. Ligar de novo apaga a dívida: o receptor já troca a inscrição deste aparelho */
