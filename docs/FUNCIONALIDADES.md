@@ -4,6 +4,16 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
+
+Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o celular ADM. Agora o celular com operador escolhido, perfil com Operação e Drive configurado lê o mesmo resumo (`Gestao/equipe`).
+
+- **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta e a cada 15 min. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
+- **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
+- **Sem resposta do Drive:** fica o que já chegou, sem aviso na tela. Precisa do receptor v4 ou mais novo.
+- **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
+- **Teste:** `equipe-operacao`.
+
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 
 Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
@@ -50,7 +60,7 @@ Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção
 - **Recado do turno anterior:** a abertura da Operação mostra as observações do turno anterior e quem escreveu (nome atual pelo ID), abaixo do cartão do turno e do aviso de turno aberto. Recado longo fica em 3 linhas, com "Ver tudo". Anterior é o turno do cadastro que terminou até 60 min antes ou depois do começo do atual (sem nenhum, o último que terminou), mais o que começou depois dele: turno extra e turno sobreposto, como o administrativo. Havendo mais de um, cada recado aparece com o turno e o autor. Recado mais antigo não aparece; sem recado, não há cartão. Turno ainda aberto diz isso. Quem abre a Operação só para concluir não vê.
 - **Mesmo turno em duas cópias:** é um só pelo ID, mesmo com o operador corrigido. Vale o fechado por último; no empate, o deste celular, salvo se a equipe já o tem reaberto. Turno apagado neste celular não volta pela equipe (guardado por 10 dias, só neste aparelho; Desfazer desfaz).
 - **Limite:** se o turno foi reaberto na origem e a equipe ainda não recebeu isso, nada no celular mostra a reabertura: aparece o recado do último fechamento conhecido.
-- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, já baixados pelos Indicadores. Celular que só usa a Operação e nunca abriu os Indicadores não baixa a equipe: nele, o recado de outro celular só chega pela Transmissão.
+- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, pelo Drive. O celular que só usa a Operação também recebe sozinho (EQUIPE-NA-OPERACAO).
 - **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
 - **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa; envio sem o que seria recusado); `mt-recado` (R1 a R21, com o Linha.html gerado pela Administração, pessoa desativada e leitura negada); `gestao-tela` (rótulo do Waste).
 

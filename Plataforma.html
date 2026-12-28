@@ -65874,7 +65874,7 @@ const diaDoInstante=v=>{const d=new Date(v);return isNaN(d)?String(v||'').slice(
 function relogioAtrasado(){const g=Date.parse(CFG.fonte&amp;&amp;CFG.fonte.geradoEm||'');if(!Number.isFinite(g)||Date.now()>=g-15*6e4)return'';
  return`<div class="warnbox" id="relogioAviso" role="alert"><b>Confira a data e a hora do celular.</b> O relógio marca ${esc(br(hojeISO()))} ${esc(min2hm(new Date().getHours()*60+new Date().getMinutes()))}, antes do cadastro recebido (${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}). Acerte em Configurações › Data e hora (automática) antes de lançar.</div>`}
 /* RECADO (27/12/2026) · abertura: as observações do turno anterior ("O que o próximo turno precisa saber") e quem escreveu. Só leitura, com o que já está neste
-   celular: os turnos guardados ou recebidos de um colega e, dentro do Linha, os da equipe que os Indicadores já baixaram (window.VAC_GESTAO). Sem recado, sem cartão.
+   celular: os turnos guardados ou recebidos de um colega e, dentro do Linha, os da equipe que o Linha já baixou do Drive (window.VAC_GESTAO.recados). Sem recado, sem cartão.
    Anterior = o turno do cadastro que terminou perto do começo do atual (ou de agora, fora de turno), mais o que começou depois dele e antes do atual: turno sobreposto (o
    administrativo) e turno extra. Mais de um, mostra cada um. Recado mais antigo que isso não aparece como se fosse do turno anterior. */
 let RECEQ=[],RECEM=null,RECTEM='';const RECAP={};   /* RECAP: recados longos que a pessoa abriu; RECTEM: o cartão que está na tela */
@@ -65909,7 +65909,8 @@ function recadoLiga(){const e=$('#recadoAnt');if(!e)return;$$('[data-rk]',e).for
  b.onclick=()=>{RECAP[k]=!RECAP[k];poe()};poe();d.mede=poe})}
 addEventListener('resize',()=>$$('#recadoAnt [data-rk]').forEach(d=>d.mede&amp;&amp;d.mede()));
 /* os turnos da equipe vêm do banco do Linha, depois da tela: o cartão entra quando não há toque em curso */
-async function recadoEquipe(){const G=window.VAC_GESTAO;if(!G||!G.dias)return;const em=G.atualizadoEm?G.atualizadoEm():null;let D;try{D=await G.dias()}catch(e){return}RECEM=em;
+const recadoVer=()=>{const G=window.VAC_GESTAO;return G&amp;&amp;G.recados?G.atualizadoEm()+'|'+G.recadoEm():null};
+async function recadoEquipe(){const G=window.VAC_GESTAO;if(!G||!G.recados)return;const em=recadoVer();let D;try{D=await G.recados()}catch(e){return}RECEM=em;
  const min=addDias(hojeISO(),-8),tx=v=>typeof v==='string'||typeof v==='number'?String(v):'';RECEQ=(Array.isArray(D)?D:[]).filter(x=>x&amp;&amp;String(x.dia)>=min).flatMap(x=>(Array.isArray((x.equipe||{}).mt)?x.equipe.mt:[]).filter(y=>y&amp;&amp;y.id&amp;&amp;(y.d||x.dia)&amp;&amp;y.t)
   .map(y=>({id:String(y.id),d:y.d||x.dia,t:y.t,h:((y.s||[])[0]||[])[0],op:tx(y.op),opId:tx(y.opId),obs:tx(y.n),f:!!y.f&amp;&amp;!y._andamento,em:tx(y.editadoEm)})));
  const poe=()=>{const e=$('#recadoAnt');if(!e)return;const h=recadoCartao();if(RECTEM!==h){e.innerHTML=RECTEM=h;recadoLiga()}};
@@ -65934,8 +65935,9 @@ function faixaAtual(){
 function conferirHorario(){
  if(!$('.hero')||document.hidden)return;
  if(faixaInicio!==faixaAtual())render();
- else if(window.VAC_GESTAO&amp;&amp;window.VAC_GESTAO.atualizadoEm&amp;&amp;window.VAC_GESTAO.atualizadoEm()!==RECEM)recadoEquipe()   /* chegou dado novo da equipe com o Início aberto */
+ else if(recadoVer()!==RECEM)recadoEquipe()   /* chegou dado novo da equipe com o Início aberto */
 }
+addEventListener('vac-recado',conferirHorario);
 function agendarVirada(){
  setTimeout(()=>{conferirHorario();agendarVirada()},60000-Date.now()%60000)
 }
@@ -73761,7 +73763,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      cf.hidden=!a;if(a&amp;&amp;cf.getAttribute('href')!==a.getAttribute('href'))cf.setAttribute('href',a.getAttribute('href'))};
    const app=document.getElementById('app');if(app)new MutationObserver(sinc).observe(app,{childList:true});sinc()}};
  const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários',cad:'Cadastro'};
- function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}if(id==='chk'&amp;&amp;!MD.oficial())setTimeout(()=>GD.modelos(),0);window.VAC_LINHA={modulo:id,
+ function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}if(id==='op')setTimeout(()=>GD.recadoBuscar(),300);if(id==='chk'&amp;&amp;!MD.oficial())setTimeout(()=>GD.modelos(),0);window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
    ir(m){if(M[m]&amp;&amp;!PERF.acessa(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
    motivo:o=>PERF.motivo(id,o),meu:d=>{const e=PERF.eu();return!e||PERF.meu({dono:String(d??'').trim()},e)},
@@ -74095,6 +74097,24 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     if(await GES.trocarEquipe(dia,{mt:Array.isArray(D.mt)?D.mt:[],mm:Array.isArray(D.mm)?D.mm:[],rt:Array.isArray(D.rt)?D.rt:[]},D.em||e.em))n++;
     rv[dia]=e.rev;try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}
    return{existe:true,novos:n}},
+  /* EQUIPE-NA-OPERACAO (28/12/2026) · celular que só usa a Operação: lê do mesmo resumo da equipe só o que o recado do turno anterior mostra. O dia vem inteiro do Drive (um arquivo só),
+     mas ficam aqui só os turnos dos últimos 8 dias, sem produção, à parte dos Indicadores: um dia pela metade lá pareceria dia sem atendimento.
+     linha.recado.equipe = {d: destino, tent: última tentativa (ms), dias: {[dia]: {rev,em,mt}}}. Falha não aparece na tela: fica o que já chegou */
+  KR:'linha.recado.equipe',rec:null,recEm:0,
+  soOp(){return!!M.op&amp;&amp;PERF.ve('op')&amp;&amp;!this.adm()&amp;&amp;!this.usa()&amp;&amp;this.cfg().ok&amp;&amp;!!(lerLS('mt.operadorId','')||lerLS('mt.operador',''))},
+  recLer(){const d=this.mdDest(),v=[lerLS(this.KR,null),this.rec].filter(x=>x&amp;&amp;x.d===d&amp;&amp;x.dias).sort((a,b)=>b.tent-a.tent)[0];return v||{d,tent:0,dias:{}}},   /* a da memória vale quando o navegador está cheio */
+  recGravar(v){this.rec=v;try{localStorage.setItem(this.KR,JSON.stringify(v))}catch(e){}},
+  /* os dias que a Operação lê: os dos Indicadores e, no celular só da Operação, os do recado, quando são os mais novos */
+  async recados(){let L=[];try{L=await window.VAC_GESTAO.dias()}catch(e){if(!this.soOp())throw e}if(!this.soOp())return L;
+   const C=this.recLer().dias,vale=d=>C[d.dia]&amp;&amp;!(Date.parse(d.equipeEm)>Date.parse(C[d.dia].em));return[...L.filter(d=>!vale(d)),...Object.keys(C).filter(k=>!L.some(d=>d.dia===k&amp;&amp;!vale(d))).map(k=>({dia:k,equipe:{mt:C[k].mt}}))]},
+  async recadoBuscar(){if(navigator.onLine===false||this.rodando||this.recBusca||!this.soOp())return;const v=this.recLer();if(Math.abs(Date.now()-v.tent)<5*60e3)return;
+   this.recBusca=true;v.tent=Date.now();this.recGravar(v);let mudou=false;
+   try{const tok=this.cfg().tok,x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},tok),I=x&amp;&amp;JSON.parse(x.conteudo),rv=lerLS('linha.gestao.eqrev',null)||{},de=addDias(hojeISO(),-8);if(!I||I.a!=='linha-equipe-indice'||!I.dias)return;
+    for(const k of Object.keys(v.dias))if(k<de||!I.dias[k]){delete v.dias[k];mudou=true}
+    for(const[dia,e]of Object.entries(I.dias).filter(([k,e])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&amp;&amp;k>=de&amp;&amp;e).sort((p,q)=>q[0].localeCompare(p[0]))){if(v.dias[dia]?v.dias[dia].rev===e.rev:rv[dia]===e.rev)continue;if(v.d!==this.mdDest()||!this.soOp())break;   /* outro Drive ou outra pessoa no meio: para aqui */
+     const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},tok),R=y&amp;&amp;JSON.parse(y.conteudo);if(!R||R.a!=='linha-equipe-dia'||R.dia!==dia)continue;
+     v.dias[dia]={rev:e.rev,em:String(R.em||e.em||''),mt:(Array.isArray(R.mt)?R.mt:[]).filter(t=>t&amp;&amp;t.id).map(t=>({id:t.id,d:t.d,t:t.t,s:[[((t.s||[])[0]||[])[0]]],op:t.op,opId:t.opId,n:t.n,f:t.f,_andamento:t._andamento,editadoEm:t.editadoEm}))};mudou=true;this.recGravar(v)}}
+   catch(e){}finally{this.recBusca=false;if(mudou){this.recGravar(v);this.recEm++;window.dispatchEvent(new Event('vac-recado'))}}},
   async atualizar(){if(this.rodando)return this.rodando;
    this.rodando=(async()=>{const c=this.cfg(),adm=this.adm(),admId=String(ls.get('linha.gestao.admId')||'');/* de quem é esta rodada, até o fim */if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
     try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token,admId);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar(admId);if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
@@ -74103,7 +74123,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
    try{return await this.rodando}finally{this.rodando=null}},
   /* automático: ao abrir (se a última tentativa tem mais de 5 min) e a cada 15 min (2.28.0; antes 1 h) com internet; só no ADM ou em quem usa os Indicadores ou a Manutenção */
-  ligar(){const vez=()=>{if(navigator.onLine===false)return;const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
+  ligar(){const vez=()=>{if(navigator.onLine===false)return;if(this.soOp())return void this.recadoBuscar();const s=lerLS('linha.gestao.drive',null);if(s&amp;&amp;Date.now()-Date.parse(s.em)<5*60e3)return;if(this.adm()||(this.cfg().ok&amp;&amp;this.usa()))this.atualizar()};this.vez=vez;
    setTimeout(vez,2500);setInterval(vez,15*60e3);window.addEventListener('online',vez);
    const md=()=>this.modelos();setTimeout(md,2500);setInterval(md,60e3);window.addEventListener('online',md)}
  };
@@ -74128,7 +74148,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
  };
  window.VAC_LINHA_PLANTA=(f,so)=>GD.planta(!!f,!!so);
  window.VAC_LINHA_PLANTA_ESTADO=()=>GD.plantaEst();
- window.VAC_GESTAO={dias:()=>GES.dias(),_gravar:n=>GES.gravar(n),
+ window.VAC_GESTAO={dias:()=>GES.dias(),recados:()=>GD.recados(),recadoEm:()=>GD.recEm,_gravar:n=>GES.gravar(n),
   atualizadoEm:()=>(lerLS('linha.gestao.at',null)||{}).em||null,origem:()=>(lerLS('linha.gestao.at',null)||{}).origem||null,
   linha:()=>ls.get('linha.gestao.linha')||metaAtual().linha||'',atualizar:()=>GD.atualizar(),pdf:(k,x)=>GD.pdf(k,x),
   drive:()=>({...GD.cfg(),tok:undefined,adm:GD.adm(),estado:lerLS('linha.gestao.drive',null)}),
