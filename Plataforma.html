@@ -4111,8 +4111,10 @@ window.vacPagina = (() => {
   const ROTA_FORM = /^#(?:nova|novaOS)=/;
   const normHash = (h) => { h = String(h || ''); if (h &amp;&amp; h[0] !== '#') h = '#' + h; try { return decodeURIComponent(h); } catch (e) { return h; } };
   let irBoot = normHash(location.hash);
+  let voltouIr = false;
   function irAba(aba, hash, contexto, opcoes) {
     clearTimeout(irT); irProx = '';
+    if (opcoes &amp;&amp; opcoes.voltou) voltouIr = true;   /* PEND-REPETE: vale até a aba ser aplicada, mesmo na entrega com espera */
     const chave = JSON.stringify([aba || '', contexto || null]), religou = !!(opcoes &amp;&amp; opcoes.religou);
     /* CASCA-ABA-RELIGA (23/12/2026): a página aparece antes de a casca saber que a pasta conectou. Só a conexão mudou e o módulo já saiu da
        aba que a casca pôs (atalho interno, "Ver todas"): fica na aba em que está, redesenhada, como já fica no período escolhido nele */
@@ -4366,7 +4368,7 @@ window.vacPagina = (() => {
     if (nova &amp;&amp; !hash &amp;&amp; antes &amp;&amp; antes !== daCasca &amp;&amp; antes !== lido) { venceu = antes; venceuT = performance.now(); history.replaceState(history.state, '', location.href.split('#')[0]); }
     if (aba) pedida = aba;
     try { return irJa(aba, hash, contexto, repetido, religou); }
-    finally { if (location.hash !== antes) { if (!nova &amp;&amp; antes &amp;&amp; antes !== daCasca) trocou = antes; daCasca = location.hash; } }
+    finally { voltouIr = false; if (location.hash !== antes) { if (!nova &amp;&amp; antes &amp;&amp; antes !== daCasca) trocou = antes; daCasca = location.hash; } }
   }
   function irJa(aba, hash, contexto, repetido, religou) {
     /* NAV-04-B: a mesma aba reposta com um campo em uso nesta janela (ex.: a pasta reconecta no meio da digitação) só recebe o período */
@@ -4401,7 +4403,10 @@ window.vacPagina = (() => {
         else if (contexto &amp;&amp; App.turnoCasca) { const sh = db().shifts.find(s => s.code === App.turnoCasca); if (sh) { App.filters.shiftId = sh.id; App.turnoCasca = ''; } }
         renderNow(); break;
       case 'portal': {
-        if (aba in SEC_PORTAL) { Cad.ui.sec = SEC_PORTAL[aba]; App.show('cad'); } else App.show(aba); break;
+        if (aba in SEC_PORTAL) { Cad.ui.sec = SEC_PORTAL[aba]; App.show('cad'); }
+        else if (aba === 'fila' &amp;&amp; App.tab === 'fila' &amp;&amp; !voltouIr) App.render();   /* PEND-REPETE: a casca repete a aba que já está na tela; não é outra abertura, e a visão escolhida fica */
+        else App.show(aba);
+        break;
       }
       /* a aba reaberta segue o caminho da virada (renderAll): ele repõe o texto e mantém o valor que a pessoa viu antes de digitar, com que o Salvar compara */
       case 'perdas': if (volta) { if (typeof abreIgual !== 'function' || !abreIgual(aba)) renderAll(); try { window.scrollTo(0, 0); } catch (e) { } } else showTab(aba); break;   /* WASTE-ABRE-4X: a 1ª vez que a casca pede a aba recém-desenhada na abertura, sem nada mudado, não redesenha */
@@ -7688,6 +7693,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'4.0.21',d:'2026-12-31',itens:[
+  ['correção','Pendências e ações: a tela não troca mais sozinha de "Linha" para "Minhas" quando chega dado novo ou a pessoa entra.']]},
  {v:'4.0.20',d:'2026-12-31',itens:[
   ['correção','Produção: Concluir turno, comentário e Segurança e qualidade avisam em 10 s se a pasta não responde à conferência. Sem essa conferência, nada é gravado.'],
   ['correção','Produção: "concluído" e "salvo" só aparecem com a gravação confirmada na pasta. Antes disso, a tela diz "ainda não confirmado".'],
@@ -78842,70 +78849,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.14",
-      "sha256": "e56d0f42404668825a38645eafe0d78d2d990af137b023941eaedb4deb094d93",
-      "bytes": 3162377
+      "sha256": "0bf454d0bb52bd80235b172e84125f16c4e8a6e2f14c1d2143931ced38da412b",
+      "bytes": 3162761
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "2449418bf9ede6672ea4af2dbc6b647045f4fffd1965b7e3055744ed9a28e9b7",
-      "bytes": 1394658
+      "sha256": "9b3e2a7bf66090743fd2078db95b283c7aeaefcb189733d02dd1cd02d7e85ffc",
+      "bytes": 1395042
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.7",
-      "sha256": "a4f67a9f04b3a3120d0a102b6992ecba8edaef64a7d956ac21d208592a3c2be0",
-      "bytes": 2014757
+      "sha256": "0f6708d94ccdb84c72ad349e5521af2a4ae5b70e2e1db1c9ba96debe1a66185f",
+      "bytes": 2015141
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "75ffd373b312d25f2c2ca8591eda59d1127d348acf9bb8c7c955795a8abdc1b1",
-      "bytes": 1192456
+      "sha256": "21d2dcfc7baf747aa3b8763d052ab11480d7e5aecf031361e91393f0dff37a46",
+      "bytes": 1192840
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "164d51bb91d63ec3a1f6d8f602d78cf72503d6d94438f34d11643632d36a7981",
-      "bytes": 1110855
+      "sha256": "664fdb25dba61a06447a4043eee30b9eb8a316b4cb02034af46f89bc926cf2e4",
+      "bytes": 1111239
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "cf2ff41551a76cd00883787bf722e5e98606c9740b981e1f56d34c377a0c4639",
-      "bytes": 1054944
+      "sha256": "356d0c522e4dea64626bf50121ee0cdbe45eb4b4105db0a73abfd9d16e2cd6db",
+      "bytes": 1055328
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "e2d5321deed29f667856d47b1a066d153bee449360fba7b907e0657c3d61a5e0",
-      "bytes": 1933233
+      "sha256": "9de69e1a75845fb6bccd0406832922d1f54bb49738ec52d49877dd319aea76fa",
+      "bytes": 1933617
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "2f2bad6ae524492eb982c53b4b0d750736c70d251a6ef981e14e62a58cf7df97",
-      "bytes": 887633
+      "sha256": "aca6baebf341952f3cdcb1a895425ce0cc2579a0ed8b32bcb5db2781c5e9d21c",
+      "bytes": 888017
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.14",
-      "sha256": "4b26dd9507c171edecf7a31dd4b96dac19b480d1cbaacdad9396fd677368a9e8",
-      "bytes": 2056020
+      "sha256": "156ff71fd09a5eedd2ed9643ca51b50683e07ea56753b3c0b9f0b4b0d4de8c13",
+      "bytes": 2056583
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "413c0405c2d7463459e1950d9d4f1894cb15c082e0e0726b3b57d4a5855d1219",
+  "enginesSha256": "a8fde8ff4576c248d4fc9b0b158f850c2ac638b341757ee54316b21482088254",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -79592,7 +79599,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "4.0.20";
+const VERSION = "4.0.21";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -81282,11 +81289,11 @@ function ModuleFrame({ id, tab, hash, active, session, status, context, folder, 
       if (sobre &amp;&amp; hash) { try { const w = ref.current?.contentWindow; if (w &amp;&amp; w.location.hash !== hash) w.history.replaceState(w.history.state, "", hash); } catch (e) { } }
       /* na sobreposição a rota é sempre a de entrada (uma vez por sobreposição, acima), nunca só o período */
       const chave = JSON.stringify([tab || "", hash || "", !!status.connected]);
-      const rota = JSON.stringify([tab, hash, context.from, context.to, context.turno]), religou = ultRota.current === rota + "|" + !status?.connected;
+      const rota = JSON.stringify([tab, hash, context.from, context.to, context.turno]), religou = ultRota.current === rota + "|" + !status?.connected, voltou = !ultRota.current;   /* PEND-REPETE: abertura ou volta de outro módulo */
       ultRota.current = rota + "|" + !!status?.connected;
       /* CASCA-ABA-AGORA: a casca veio atrás da Administração e ela já saiu dessa aba: fica onde está, e a casca acompanha na próxima informação */
       const saiu = !sobre &amp;&amp; id === "portal" &amp;&amp; !!rumo?.current.segue &amp;&amp; abaAgora(id, rumo.current.segue) !== rumo.current.segue;
-      try { if (saiu) posto.current = chave; if (!sobre &amp;&amp; posto.current === chave) routePeriod(id, context, hash); else { posto.current = chave; routeEngine(id, tab, hash, context, religou ? { religou: true } : void 0); }
+      try { if (saiu) posto.current = chave; if (!sobre &amp;&amp; posto.current === chave) routePeriod(id, context, hash); else { posto.current = chave; routeEngine(id, tab, hash, context, religou ? { religou: true } : voltou ? { voltou: true } : void 0); }
         if (rumo &amp;&amp; !sobre &amp;&amp; tab &amp;&amp; estaNa(id, tab, "")) rumo.current.posta[id] = tab; }   /* o módulo ficou mesmo na aba pedida (há abas que abrem janela ou levam a outra) */
       finally { if (!visivel) requestAnimationFrame(() => requestAnimationFrame(() => setVisivel(true))); }
     } else posto.current = "";
