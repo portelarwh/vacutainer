@@ -31,6 +31,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.fill('#mtWa', MODELO);
     const prev = await f.locator('#mtWaPrev').innerText();
     assert.match(prev, /Turno 2º Turno de 28\/11\/2026 · Linha Vacutainer/); assert.match(prev, /Operador: Pessoa Fictícia/); assert.match(prev, /432\/476 mil \(91%\)/); assert.match(prev, /\{xyz\}/);
+    await f.fill('#mtWa', '{semaforo_oee}\n{bloco_dia}');
+    assert.match(await f.locator('#mtWaPrev').innerText(), /^🟡[\s\S]*🟡 \*OEE do dia/u, 'a prévia pinta o OEE de exemplo (91% e 92% da meta) pela faixa dos Parâmetros');
     await f.click('[data-wa="obs"]'); assert.match(await f.inputValue('#mtWa'), /\{obs\}$/, 'o botão do marcador insere {obs} no cursor');
     await f.fill('#mtWa', MODELO); await f.click('#mtWaOk');
     await f.waitForFunction(m => (((Cad.D.parametros || {}).celular || {}).mensagemWhats) === m, MODELO, { timeout: 15000 });
@@ -63,7 +65,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       finally { [CFG.faixaOee, CFG.modeloWa] = antes; CFG.cats.forEach((c, i) => c.oeeMeta = antes[2][i]); } }, { razao, faixa });
     const F = { v: 100, a: 90 }, plano = (await bolas(1, F))[2], dia = (await bolas(1, F))[1] !== '⚪';
     for (const [razao, faixa, cor, nome] of [[1, F, '🟢', 'na meta'], [.95, F, '🟡', '95% da meta'], [.9, F, '🟡', '90% exato'], [.85, F, '🔴', '85% da meta'],
-      [.96, { v: 95, a: 85 }, '🟢', 'verde a partir de 95'], [.95, { v: 100, a: 100 }, '🔴', 'sem amarelo'], [.95, undefined, '🔴', 'app sem a faixa: como era'], [null, F, '⚪', 'meta 0']]) {
+      [.96, { v: 95, a: 85 }, '🟢', 'verde a partir de 95'], [.95, { v: 100, a: 100 }, '🔴', 'sem amarelo'], [.95, undefined, '🔴', 'app sem a faixa: como era'], [1, { a: 90 }, '🟢', 'faixa incompleta: como era'], [.95, {}, '🔴', 'faixa vazia: como era'], [null, F, '⚪', 'meta 0']]) {
       const [turno, doDia, pl] = await bolas(razao, faixa);
       assert.equal(turno, cor, 'OEE do turno · ' + nome); if (dia) assert.equal(doDia, razao == null ? '⚪' : cor, 'OEE do dia · ' + nome); assert.equal(pl, plano, 'plano x meta não muda · ' + nome);
     }

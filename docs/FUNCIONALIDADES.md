@@ -171,8 +171,8 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 
 - **Regra:** na mensagem de WhatsApp, o OEE do turno e o OEE do dia usam a faixa de Administração › Parâmetros: 🟢, 🟡 e 🔴. Sem valor ou com meta vazia ou 0: ⚪.
 - **Não mudou:** plano x meta e hora a hora seguem só verde ou vermelho.
-- **Envio:** a faixa vai no cadastro do app (`faixaOee`, `v` e `a` em %). Mudou a faixa: gerar o Linha.html de novo e reenviar.
-- **Compatível:** app sem a faixa (gerado antes, ou a página publicada sem cadastro) fica como era: verde na meta, vermelho abaixo.
+- **Envio:** a faixa vai no cadastro do app (`faixaOee`, `v` e `a` em %). Mudou a faixa: Atualizar cadastro no celular, ou gerar o Linha.html de novo e reenviar. A prévia na Administração segue a mesma faixa.
+- **Compatível:** app sem a faixa (gerado antes, com cadastro recebido antes da 4.0.22, ou a página publicada sem cadastro) fica como era: verde na meta, vermelho abaixo.
 - **Teste:** `app-cel-whats`.
 
 ## META-HOJE-CELULAR · Meta de hoje antes de começar (28/12/2026; em revisão)

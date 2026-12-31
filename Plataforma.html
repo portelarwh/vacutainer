@@ -10575,7 +10575,9 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
   ${m.maqs.length?'':'<p class="small muted">Cadastre equipamentos para ligar a Manutenção no Linha.html.</p>'}`})()}</div>`;
- {const ta=$('#mtWa'),pv=$('#mtWaPrev'),prev=()=>{if(pv)pv.textContent=MT_APP.waPreencher((ta&amp;&amp;ta.value.trim())?ta.value:MT_APP.WA_PADRAO,MT_APP.WA_EXEMPLO).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+((ta&amp;&amp;ta.value.trim())?'':'\n\n(mensagem padrão do app)')};
+ {const ta=$('#mtWa'),pv=$('#mtWaPrev'),
+  /* COR-WHATSAPP: as bolinhas do OEE de exemplo (70,6% e 71,3%, meta 77,5%) seguem a faixa dos Parâmetros, como no app */
+  waEx=()=>{const F=MT_APP.faixaOee(Cad.D),b=v=>v/77.5>=F.v/100-1e-9?'🟢':v/77.5>=F.a/100-1e-9?'🟡':'🔴',E=MT_APP.WA_EXEMPLO;return{...E,semaforo_oee:b(70.6),bloco_dia:E.bloco_dia.replace(/\S+ \*OEE do dia/u,b(71.3)+' *OEE do dia')}},prev=()=>{if(pv)pv.textContent=MT_APP.waPreencher((ta&amp;&amp;ta.value.trim())?ta.value:MT_APP.WA_PADRAO,waEx()).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+((ta&amp;&amp;ta.value.trim())?'':'\n\n(mensagem padrão do app)')};
   if(ta){ta.addEventListener('input',prev);prev();
    $$('#mtWaMarcas [data-wa]').forEach(b=>b.onclick=()=>{const s=ta.selectionStart??ta.value.length,e=ta.selectionEnd??s,ins='{'+b.dataset.wa+'}';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;prev()});
    const pad=$('#mtWaPad');if(pad)pad.onclick=()=>{ta.value=MT_APP.WA_PADRAO;prev()};
@@ -66348,7 +66350,7 @@ function fecharTurno(T){if(!versaoAtual())return;const invalido=document.querySe
 const WA_MARCAS=['linha','turno','data','operador','catalogo','lote','op','producao','plano','unidade','aderencia','semaforo','paradas_min','paradas_motivos','scrap','gel','hora_a_hora','obs'];
 /* 0.9 · WhatsApp em blocos (pedido do responsável, 28/11/2026): blocos curtos com títulos em negrito; as tabelas vão entre três crases
    (fonte monoespaçada no WhatsApp) e são alinhadas com espaços (padStart/padEnd, nunca tabulação), com até 26 caracteres por linha para caber
-   em qualquer aparelho; hora como 06h (06:00 vira link em alguns aparelhos); 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, "—"
+   em qualquer aparelho; hora como 06h (06:00 vira link em alguns aparelhos); 🟢 produção igual ou acima da meta, 🔴 abaixo (o OEE usa a faixa, ver waOee); sem dado, "—"
    (ausência não é zero). Os blocos opcionais (paradas, scrap por estação, gel, observações) só aparecem quando há o que mostrar. */
 /* 1.1 · WhatsApp no padrão do responsável (07/12/2026), para não desalinhar nem quebrar linha no celular: cada tabela entre três crases
    com uma linha vazia antes e depois (waTab); no máximo 25 colunas por linha (legenda de imagem quebra acima disso); colunas separadas por
@@ -66369,7 +66371,7 @@ const waSt=(re,pl)=>re==null||pl==null?'—':re>=pl?'🟢':'🔴';     /* fora d
 const waStT=(re,pl)=>re==null||pl==null?'-':re>=pl?'🟢':'🔴';    /* dentro das tabelas: 3.2.41, as bolinhas (pedido do responsável, 07/12/2026: o !! sai) */
 /* COR-WHATSAPP: a bolinha do OEE usa a faixa de Administração › Parâmetros (CFG.faixaOee = {v, a} em %), a mesma conta dos Indicadores; sem valor ou com meta
    vazia ou 0, ⚪. App gerado antes, sem a faixa: verde na meta, vermelho abaixo. Produção (plano x meta e hora a hora) continua só verde ou vermelho. */
-const waOee=(v,m)=>{if(v==null||!(m>0))return'⚪';const F=CFG.faixaOee,r=v/m;if(!F)return r>=1-1e-9?'🟢':'🔴';return r>=F.v/100-1e-9?'🟢':r>=F.a/100-1e-9?'🟡':'🔴'};
+const waOee=(v,m)=>{if(v==null||!(m>0))return'⚪';const F=CFG.faixaOee,r=v/m;if(!(F&amp;&amp;+F.v>0&amp;&amp;+F.a>0))return r>=1-1e-9?'🟢':'🔴';return r>=F.v/100-1e-9?'🟢':r>=F.a/100-1e-9?'🟡':'🔴'};
 const pcW=v=>v==null?'—':nf(v*100,1)+'%',pcT=v=>v==null?null:nf(v*100,1)+'%';
 /* 1.0 · bloco do dia: turnos anteriores (* informados do quadro) e o atual; DIA = Σ boa ÷ Σ capacidade; falta um turno, o dia fica "—" */
 function blocoDia(T){const D=diaDe(T),n=seqDe(T).length,pos=seqDe(T).findIndex(x=>x.c===T.turno)+1,nb=v=>v==null?null:nf(v);
@@ -78912,14 +78914,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "2ff697dd2a1f4c425eb9911eb5df4d0cd097d7b1991e41f4bd02af68e3e8293c",
-      "bytes": 2057053
+      "sha256": "c539eb3c3731309b71d1c8177292b28b27dc88d3b5a5b399fcff1c68224be71b",
+      "bytes": 2057407
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1d90eea2565ab15e83e8a1cfccdd203fe47a016dec0a95475860cbaa12532188",
+  "enginesSha256": "451536137212ce16228aee05f8cd4aa013124904504a4d740a6ba867c8caa53f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
