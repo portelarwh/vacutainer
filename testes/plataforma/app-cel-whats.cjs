@@ -53,6 +53,22 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(txt, new RegExp('Operador: ' + cfg.pessoas[0].n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); assert.match(txt, /\n[🟢🟡🔴⚪] 50\/[\d.,]+ mil \(/u); assert.match(txt, /Paradas: 0 min/); assert.match(txt, /\{xyz\}$/);
     console.log('ok no celular: rodapé "' + rodape.split(' · ').slice(-2).join(' · ') + '"; WhatsApp pelo modelo: ' + JSON.stringify(txt.split('\n')[0]));
 
+    // 3b. COR-WHATSAPP (31/12/2026): a bolinha do OEE (turno e dia) segue a faixa de Administração › Parâmetros, como nos Indicadores; plano x meta não muda
+    assert.deepEqual(cfg.faixaOee, { v: 100, a: 90 }, 'o app gerado leva a faixa padrão');
+    assert.deepEqual(await f.evaluate(() => { const D = structuredClone(Cad.D), faixa = P => { D.parametros = P; return MT_APP.cfg(D).c.faixaOee; };
+      return [faixa({ semaforoVerdePct: 95, semaforoAmareloPct: 85 }), faixa({ semaforoVerdePct: 95, semaforoAmarelo: false })]; }), [{ v: 95, a: 85 }, { v: 95, a: 95 }], 'a faixa do app é a dos Parâmetros; sem amarelo, o limite é o do verde');
+    const bolas = (razao, faixa) => m.evaluate(({ razao, faixa }) => { const T = structuredClone(atual()); const oee = resumo(T).oee, meta = razao == null ? 0 : oee / razao;
+      const antes = [CFG.faixaOee, CFG.modeloWa, CFG.cats.map(c => c.oeeMeta)]; CFG.faixaOee = faixa; CFG.modeloWa = ''; CFG.cats.forEach(c => c.oeeMeta = meta); if (T.catSnap) T.catSnap.oeeMeta = meta;
+      try { const t = txtWA(T), b = re => (t.match(re) || [])[1]; return [b(/(\S+) \*OEE do turno:/u), b(/(\S+) \*OEE do dia:/u), b(/(\S+) \*Plano x meta:/u)]; }
+      finally { [CFG.faixaOee, CFG.modeloWa] = antes; CFG.cats.forEach((c, i) => c.oeeMeta = antes[2][i]); } }, { razao, faixa });
+    const F = { v: 100, a: 90 }, plano = (await bolas(1, F))[2], dia = (await bolas(1, F))[1] !== '⚪';
+    for (const [razao, faixa, cor, nome] of [[1, F, '🟢', 'na meta'], [.95, F, '🟡', '95% da meta'], [.9, F, '🟡', '90% exato'], [.85, F, '🔴', '85% da meta'],
+      [.96, { v: 95, a: 85 }, '🟢', 'verde a partir de 95'], [.95, { v: 100, a: 100 }, '🔴', 'sem amarelo'], [.95, undefined, '🔴', 'app sem a faixa: como era'], [null, F, '⚪', 'meta 0']]) {
+      const [turno, doDia, pl] = await bolas(razao, faixa);
+      assert.equal(turno, cor, 'OEE do turno · ' + nome); if (dia) assert.equal(doDia, razao == null ? '⚪' : cor, 'OEE do dia · ' + nome); assert.equal(pl, plano, 'plano x meta não muda · ' + nome);
+    }
+    console.log('ok COR-WHATSAPP: bolinha do OEE pela faixa da Administração' + (dia ? ' (turno e dia)' : ' (turno)'));
+
     // 4. sem modelo no app (o gerado antes): a mensagem padrão de antes
     app = app0; const m0 = await cel.newPage(); m0.on('pageerror', e => erros.push('celular: ' + e.message));
     await m0.addInitScript(() => (window.VAC_TUDO = true)); // Operação numa tela só (as etapas têm teste próprio: mt-etapas)

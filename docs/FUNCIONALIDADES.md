@@ -164,8 +164,16 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **Terceiro turno:** da meia-noite ao fim do turno da noite, com o dia de ontem completo, a Produção boa compara com a meta sem arredondar, como no computador (N-HOJE). Vai no campo opcional `metaCor` do dia e do turno; o texto segue a meta escrita.
 - **Limites:** mudou a faixa, reenviar os Indicadores recolore só os 7 dias do pacote; os anteriores guardam a faixa velha. Com hora faltando no dia de ontem, o celular mostra o dia inteiro e o computador, até a última hora lançada: número e cor podem diferir. A cor é a do momento do envio.
 - **Compatível:** dia recebido antes, sem a faixa, abre e fica como era: verde na meta, vermelho abaixo. O Linha anterior ignora o campo.
-- **Fora:** Waste do mês e a bolinha do OEE na mensagem de WhatsApp da Operação (COR-WHATSAPP, em PENDENCIAS).
+- **Fora:** Waste do mês. A mensagem de WhatsApp é a COR-WHATSAPP, abaixo.
 - **Teste:** `cor-celular`.
+
+## COR-WHATSAPP · Bolinha do OEE na mensagem da Operação (31/12/2026)
+
+- **Regra:** na mensagem de WhatsApp, o OEE do turno e o OEE do dia usam a faixa de Administração › Parâmetros: 🟢, 🟡 e 🔴. Sem valor ou com meta vazia ou 0: ⚪.
+- **Não mudou:** plano x meta e hora a hora seguem só verde ou vermelho.
+- **Envio:** a faixa vai no cadastro do app (`faixaOee`, `v` e `a` em %). Mudou a faixa: gerar o Linha.html de novo e reenviar.
+- **Compatível:** app sem a faixa (gerado antes, ou a página publicada sem cadastro) fica como era: verde na meta, vermelho abaixo.
+- **Teste:** `app-cel-whats`.
 
 ## META-HOJE-CELULAR · Meta de hoje antes de começar (28/12/2026; em revisão)
 

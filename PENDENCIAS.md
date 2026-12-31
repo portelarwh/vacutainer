@@ -1,10 +1,10 @@
 # Pendências · Vacutainer
 
-Estado: vigente · atualizado 2026-12-27
+Estado: vigente · atualizado 2026-12-31
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.21 e Linha 3.1.4 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.22 e Linha 3.1.5 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -28,7 +28,6 @@ Na ordem. Vale a pena: **sim** em todos.
 | ID | Estado | O que é, ganho e o que falta | Tam. |
 |---|---|---|---|
 | FOTO-DUPLICADA | A investigar, raro | **O que é:** ao aprovar fotos do celular com duas estações, uma foto pode sair repetida com `_2`. Causa provável: o arquivo some por um instante na conferência. Já existia antes da 4.0.4. | P |
-| COR-WHATSAPP | A fazer | **O que é:** a bolinha do OEE na mensagem de WhatsApp da Operação (`celular/meu-turno`, `waSt`) usa regra própria, só verde ou vermelha; usar a faixa da Administração, como nos Indicadores (COR-CELULAR). **Ganho:** o mesmo OEE com a mesma cor na mensagem. | P |
 | MEMORIA-CHEIA | A fazer, defeito leve | **O que é:** o que sobrou da ABERTURA-TEMA (4.0.2), com a memória do navegador cheia. No Waste e na Administração, o backup diário é feito, mas fica registrado como falha. No Paradas, o botão "Linha de 80 %" do Pareto não muda. A contagem de senhas erradas não é guardada, então o bloqueio de 5 minutos não acontece. Na troca de pessoa com poucos caracteres livres, o nome da pessoa anterior pode ficar na tela (o ID gravado é o certo): conferir também o nome e apagar as quatro chaves antes de desfazer. **Ganho:** a tela diz a verdade. | P |
 | ESPERA-PRODUCAO | A fazer, defeito leve | **O que é:** o que sobrou da CONFERE-SEM-PRAZO. Na Produção, Gravar de novo, Sincronizar, backup manual, importar e restaurar, troca de base e as gravações de Ordens ainda esperam a pasta sem prazo e sem aviso. Além disso, uma leitura que saiu antes de uma gravação e chega depois dela pode acusar "a base voltou" sem ter voltado; só visto simulado. **Ganho:** a tela diz o que houve, sem alarme falso. | M |
 | ABONO-GUARDADO | A testar | **O que é:** abono guardado no navegador e enviado depois de fechar e abrir a página, com produção lançada por outra estação no mesmo horário. Com a página aberta, a base recusa e avisa (78 ordens, 4.0.9); depois de reabrir, ninguém testou. **Ganho:** certeza de que o abono não entra por cima da produção. | P |
@@ -47,7 +46,7 @@ Seção E do [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Correm ao lado da lista 1 e
 |---|---|---|---|---|
 | 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. Em 31/12/2026 uma máquina 2,9 vezes mais lenta foi cortada em 60 min: o limite do job passou a 120 min, o limite por passo a 20 min e os tempos foram medidos de novo. | P |
 | 2 | CI-NOVOS-ANTES | A fazer | Teste novo ou alterado roda primeiro no CI: a falha aparece em minutos. | P |
-| 3 | CI-ESTAVEL | Quatro casos resolvidos | Estabilizar os testes sensíveis à carga. `leitura-cria-motivo` era defeito do produto (LEITURA-CRIA-RECUSADA, 4.0.3). `tlogin` cruzava a virada do turno; agora usa hora fixa. `casca-rota-volta` contava as próprias leituras no limite de 1 s e reprovou a main em 26/12/2026; agora conta só as da casca, com o aviso do módulo seguro durante a medição. `leitura-cria-recusada` falhou em 28/12/2026 por defeito do produto (ORIGEM-VOLTA, 4.0.19). **Falta:** procurar outros testes que dependem da hora real. | M |
+| 3 | CI-ESTAVEL | Quatro casos resolvidos | Estabilizar os testes sensíveis à carga. `leitura-cria-motivo` era defeito do produto (LEITURA-CRIA-RECUSADA, 4.0.3). `tlogin` cruzava a virada do turno; agora usa hora fixa. `casca-rota-volta` contava as próprias leituras no limite de 1 s e reprovou a main em 26/12/2026; agora conta só as da casca, com o aviso do módulo seguro durante a medição. `leitura-cria-recusada` falhou em 28/12/2026 por defeito do produto (ORIGEM-VOLTA, 4.0.19). **Falta:** `casca-sobre-endereco` falha 1 em 14 (desde antes da 4.0.20), achar a causa; procurar outros testes que dependem da hora real. | M |
 | 4 | CI-NAO-VERIFICADO | A fazer | "Não verificado" reprova no CI; local, continua aviso. | P |
 | 5 | CI-DIVISOR | Feito, PR 449 | O teste das fatias lê o total do próprio workflow. | P |
 | 6 | LINHA-CI-VERDE | A fazer | O Linha só é publicado com o CI verde do mesmo commit. Hoje sai com build e testes unitários. | P |
@@ -109,7 +108,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 | BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7), gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
-| T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.4 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
+| T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.5 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
 | T5-SEMANA | Pendente de teste | **O que é:** uma semana com dado real (H03, H04). **Falta:** um turno pelo total, setup, linha do tempo, Waste, arquivo real do servidor (SRV-DATA) e conferência dos números. |
 | T6-PAPEL | Pendente de teste | **O que é:** impressora, PDF, SQDCP e Outlook reais (H05). |
 | T7-LIMPEZA | Pendente de teste | **O que é:** limpeza com a equipe do 3º turno: tempos, critérios e plano do dia. **Falta:** Manutenção e Qualidade validarem tempos e limites. |
