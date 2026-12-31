@@ -157,7 +157,7 @@ duas(async ({ A, B, erros, arquivo }) => {
     P.createWritable = async function (...a) { if (m === 'escrever' && this.name.startsWith('oee-vacutainer-base')) throw new DOMException('falha simulada', 'NoModificationAllowedError'); return window.__cw.apply(this, a); };
     if (m === 'gravação presa') P.createWritable = async function (...a) { if (this.name.startsWith('oee-vacutainer-base')) await window.__libera; return window.__cw.apply(this, a); };
     if (m === 'lento' || m === 'gravação presa') window.__libera = new Promise(r => { window.__solta = r; }); }, m);
-  const nArq = async () => (await noArq()).events.filter(e => e.abono && !e.deleted).length, GUARDADO = /Abono guardado neste navegador, ainda não gravado na base/;
+  const nArq = async () => (await noArq()).events.filter(e => e.abono && !e.deleted).length, GUARDADO = /Abono guardado neste navegador, ainda não confirmado na base/;
   const avisou = async nome => { await f.waitForFunction(() => /Abono/.test([...document.querySelectorAll('.toast')].map(x => x.textContent).join()), null, { timeout: 30000 }).catch(() => { throw new Error(nome + ': sem aviso'); }); return toasts(); };
   const comum = async () => { await f.evaluate(() => abonoModal(curDay(), curDay().shifts.find(s => s.snap.code === 'T2').id)); await f.fill('#abS', '21:00'); await f.fill('#abE', '23:00'); }, pelo = { alerta: () => f.click(BT), Abono: comum };
   for (const [de, abre] of Object.entries(pelo)) {

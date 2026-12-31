@@ -6288,8 +6288,12 @@ function barChart(d,{h=220,meta=null,fmt=fmtK,click=null,minW=560}={}){if(!d.len
  if(meta!=null)s+=`<line x1="${pl}" x2="${W}" y1="${y(meta)}" y2="${y(meta)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${W-4}" y="${y(meta)-4}" font-size="10" text-anchor="end" fill="var(--ink)">meta ${esc(fmt(meta))}</text>`;return s+'</svg>'}
 
 /* ---------- barra superior: status, usuário, sistemas, botões ---------- */
+/* FILA-DE-QUEM-SAIU (28/12/2026): por que a Administração só consulta. O selo #stFormato fica no topo do módulo, oculto dentro da plataforma; o cadastro tem o aviso dele (#cadFormato) */
+function admFormato(){let el=$('#admFormato');const m=Store.mode==='teste'?'':Store.formato;if(!m){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='admFormato';el.className='note e no-print';el.setAttribute('role','alert');el.style.cssText='margin:10px 16px 0';$('#main').before(el)}
+ const h=`<b>${esc(m)}</b> A base da Administração (${esc(PAGE.baseFile)}) fica só para consulta: nada é gravado nela.`;if(el._h!==h){el._h=h;el.innerHTML=h}}
 function renderTop(){
- vacFaixaSemVinculo(Cad._v);vacFaixaTroca(Cad._tr);
+ vacFaixaSemVinculo(Cad._v);vacFaixaTroca(Cad._tr);admFormato();
  const st=Store.mode==='pasta'?(Store.pending||Store.err?`<span class="pill crit"><span class="dot"></span>Gravação pendente</span>`:`<span class="pill ok"><span class="dot"></span>Base na pasta</span> <span><b>${esc(Store.dir.name)}</b> · rev ${Store.B.rev||0}</span>`):Store.mode==='teste'?'<span class="pill rule"><span class="dot"></span>Modo de teste</span>':`<span class="pill warn"><span class="dot"></span>Só neste navegador</span>${Store.waiting?' <button class="b sm" id="btnReconn">Reconectar à pasta</button>':''}`;
  $('#stBase').innerHTML=(Store.formato?`<span class="pill crit" id="stFormato"><span class="dot"></span>${esc(Store.formato)}</span> `:'')+st+(App.topExtra?App.topExtra():'');
  {const pf=perfilAtual();$('#stUser').innerHTML=user()?`<a href="#" id="askUser" title="${esc((uidAtual()?'ID '+uidAtual()+' · ':'')+(pf?'perfil '+pf.nome:'')+' · clique para trocar de usuário')}" style="color:inherit;text-decoration:none"><b>${esc(user())}</b>${pf?` <span class="small" style="opacity:.75">· ${esc(pf.nome)}</span>`:''}</a>`:'<a href="#" id="askUser" style="color:inherit"><b>Entrar</b></a>'}
@@ -7684,6 +7688,12 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'4.0.20',d:'2026-12-31',itens:[
+  ['correção','Produção: Concluir turno, comentário e Segurança e qualidade avisam em 10 s se a pasta não responde à conferência. Sem essa conferência, nada é gravado.'],
+  ['correção','Produção: "concluído" e "salvo" só aparecem com a gravação confirmada na pasta. Antes disso, a tela diz "ainda não confirmado".'],
+  ['correção','Produção: o comentário fica no relatório em que foi escrito, mesmo abrindo outro durante a espera.'],
+  ['melhoria','Alteração deixada na fila por outra pessoa: a tela diz o nome dela e o módulo.'],
+  ['melhoria','Administração: base de versão anterior mostra o motivo de abrir só para consulta.']]},
  {v:'4.0.19',d:'2026-12-28',itens:[
   ['novo','Linha 3.1.4: o recado do outro turno chega sozinho também ao celular que só usa a Operação.'],
   ['correção','Linha 3.1.4, Manutenção: avisos e PDFs ficam com quem tocou no botão, mesmo se outra pessoa entra no meio.'],
@@ -13429,7 +13439,7 @@ function tipoParadaOpts(codes, sel) {
 /* 2.6.51 · A08 (auditoria 28/11/2026): o ponto de medição do OEE da linha é o equipamento de papel OEE do cadastro (mac_<código>); só sem ele
    vale o ponto em memória mac_line. Antes, o lançamento gravava mac_line mesmo com o MEDIDOR cadastrado (sem a meta específica da máquina) */
 function pontoOee(L, D) { try { const d = typeof D === 'function' ? D() : D || db(), l = L || 'line_vac'; const M = ((d &amp;&amp; d.machines) || []).filter(x => x.role === 'oee' &amp;&amp; x.lineId === l), m = M.find(x => x.active !== false) || M[0]; return m ? m.id : 'mac_line'; } catch (e) { return 'mac_line'; } }
-const APP_VERSION = '3.2.13';   /* 3.2.13 · META-HOJE-CELULAR (plataforma 4.0.18, 28/12/2026) */   /* 3.2.12 · LEITURA-ATRASADA (plataforma 4.0.14, 27/12/2026) */   /* 3.2.11 · N-HOJE (plataforma 4.0.13, 27/12/2026) */   /* 3.2.10 · TELA-PILOTO (plataforma 4.0.11, 27/12/2026) */   /* 3.2.9 · FIM-ANTES (plataforma 4.0.9, 27/12/2026) */   /* 3.2.8 · N-COR (plataforma 4.0.7, 27/12/2026) */   /* 3.2.7 · N-CONF (plataforma 4.0.6, 27/12/2026) */   /* 3.2.6 · N-OEE (plataforma 4.0.5, 27/12/2026) */   /* 3.2.5 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.2.4 · correções da rodada final (plataforma 4.0.0, 25/12/2026) */   /* 3.2.3 · importação e restauração da Produção e das Ordens (plataforma 3.2.244, 25/12/2026) */   /* 3.2.2 · FOCO-SEM-ID e FOCO-VIRADA (plataforma 3.2.240, 25/12/2026) */   /* 3.2.1 · RELATORIO-QUADRO: tecla logo após Salvar o comentário do relatório (plataforma 3.2.238, 25/12/2026) */   /* 3.2.0 · PROD-ABRE-REAPLICAR, RESTAURA-JANELA e RELATORIO-RASCUNHO (plataforma 3.2.237, 25/12/2026) */     /* 3.1.33 · EQ-ARV-06: filtro Área na Linha do tempo (plataforma 3.2.235, 25/12/2026) */   /* 3.1.32 · PROD-PEND-PASTA e PROD-RETENTA (plataforma 3.2.231, 24/12/2026) */   /* 3.1.31 · TROCA-BASE (plataforma 3.2.228, 24/12/2026) */   /* 3.1.30 · NAV-SETA (24/12/2026) */   /* 3.1.28 · EXPORT-LEITURA-FIRME (23-24/12/2026; 3.1.27 é da ORD-PEND): aviso comum da leitura anterior; a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.26 · PROD-RESTAURA-ANTERIOR (23/12/2026): backup de versão anterior avisa antes de pedir o motivo */   /* 3.1.25 · COPIA-DIA (23/12/2026): depois da cópia de segurança (diária ou antes de substituir), relê a base e as ordens; se outra estação gravou durante a cópia, reaplica sobre a versão nova em vez de gravar por cima */
+const APP_VERSION = '3.2.14';   /* 3.2.14 · CONFERE-SEM-PRAZO, CONFERE-GRAVANDO e NOTA-TROCA (plataforma 4.0.20, 31/12/2026) */   /* 3.2.13 · META-HOJE-CELULAR (plataforma 4.0.18, 28/12/2026) */   /* 3.2.12 · LEITURA-ATRASADA (plataforma 4.0.14, 27/12/2026) */   /* 3.2.11 · N-HOJE (plataforma 4.0.13, 27/12/2026) */   /* 3.2.10 · TELA-PILOTO (plataforma 4.0.11, 27/12/2026) */   /* 3.2.9 · FIM-ANTES (plataforma 4.0.9, 27/12/2026) */   /* 3.2.8 · N-COR (plataforma 4.0.7, 27/12/2026) */   /* 3.2.7 · N-CONF (plataforma 4.0.6, 27/12/2026) */   /* 3.2.6 · N-OEE (plataforma 4.0.5, 27/12/2026) */   /* 3.2.5 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.2.4 · correções da rodada final (plataforma 4.0.0, 25/12/2026) */   /* 3.2.3 · importação e restauração da Produção e das Ordens (plataforma 3.2.244, 25/12/2026) */   /* 3.2.2 · FOCO-SEM-ID e FOCO-VIRADA (plataforma 3.2.240, 25/12/2026) */   /* 3.2.1 · RELATORIO-QUADRO: tecla logo após Salvar o comentário do relatório (plataforma 3.2.238, 25/12/2026) */   /* 3.2.0 · PROD-ABRE-REAPLICAR, RESTAURA-JANELA e RELATORIO-RASCUNHO (plataforma 3.2.237, 25/12/2026) */     /* 3.1.33 · EQ-ARV-06: filtro Área na Linha do tempo (plataforma 3.2.235, 25/12/2026) */   /* 3.1.32 · PROD-PEND-PASTA e PROD-RETENTA (plataforma 3.2.231, 24/12/2026) */   /* 3.1.31 · TROCA-BASE (plataforma 3.2.228, 24/12/2026) */   /* 3.1.30 · NAV-SETA (24/12/2026) */   /* 3.1.28 · EXPORT-LEITURA-FIRME (23-24/12/2026; 3.1.27 é da ORD-PEND): aviso comum da leitura anterior; a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.26 · PROD-RESTAURA-ANTERIOR (23/12/2026): backup de versão anterior avisa antes de pedir o motivo */   /* 3.1.25 · COPIA-DIA (23/12/2026): depois da cópia de segurança (diária ou antes de substituir), relê a base e as ordens; se outra estação gravou durante a cópia, reaplica sobre a versão nova em vez de gravar por cima */
 /* 3.1.23 · RESTAURA-PASTA, RESTAURA-FLUSH e RESTAURA-RELER (23/12/2026): o Restaurar fica na pasta em que começou, grava direto nela, relê antes de gravar e trava a edição enquanto restaura */   /* 3.1.22 · PROD-FILA-RECUSA (23/12/2026): na reaplicação da fila, só a recusa de regra sai, guardada com o registro, o valor e o motivo até Conferi, presa à pessoa e à pasta; cadastro não lido mantém a fila; Concluir de alteração recusada não conclui. */
 /* 3.1.21 · SESSAO-NOME (23/12/2026): o nome da sessão é o do cadastro */   /* 3.1.21 · PROD-PROX (23/12/2026): pendência da pasta listada, conflito nomeado, segurança e qualidade juntada por pergunta, um pedido de criar base por pasta, uma pergunta "Criar base" por vez (PROD-BASE-EMPILHA) */   /* 3.1.20 · PROD-REDESENHO-OUTROS (22/12/2026): hora extra, segurança e qualidade, scrap do Lançar meu turno, ordem e observação do lote não perdem o digitado nem o foco quando a outra estação grava; quadro de scrap compara com o gravado */   /* 3.1.19 · PROD-ABRE (22/12/2026): recusa de leitura da base na abertura lê de novo; se continuar, aguarda a pasta sem editar e volta sozinha; nunca a base vazia só no navegador. 3.1.18 · PROD-CONF (22/12/2026): gravação confirmada com duas estações, campo em edição e tela antiga. 3.1.17 · MOT-13B (22/12/2026): SQDCP conta as ações atrasadas pela regra única de Iniciativas (vacInicNoDia); a suspensa não conta. 3.1.16 · contrato 9 (22/12/2026): o backup diário das ordens que dá certo vai para vacBackupRegistro, sem retenção. 3.1.12 · SETUP-BANCADA (02/12/2026): bancada de trocas no Setup (arrastar A e B, ranking de anteriores, sequência) */   /* 3.1.11 · SETUP-VIS (02/12/2026): aba Setup com filtros no padrão, 4 indicadores de decisão, 3 gráficos e trocas do mesmo par no mesmo dia contadas separadas quando não são seguidas */   /* 3.1.10 · CRIT-VISUAL-2 (02/12/2026): atalho Mês na Visão geral e SQDCP compacto na tela (a folha A4 não muda) */   /* 3.1.9 · CRIT-VISUAL (02/12/2026): títulos de ajuda com foco visível, datas ocultas fora do Tab, aba Equipamentos sem selo, troca de modo direta fora do Dia, versão do plano e singulares no SQDCP, Resumo do dia recolhido, Fechar dia com ciência dos alertas, Setup e Plano do mês com notas */   /* 3.1.8 · DESC-WASTE (01/12/2026): conferência dos descartes apontados com o Waste (SAP) no Plano do mês */   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
 const SCHEMA_VERSION = 3;   /* 3 (TROCA-BASE-ID, 26/12/2026): baseId obrigatório; ele já existia e continua nascendo com a base (emptyBase) */   /* 2 (bloco 3): a base da Produção não guarda as tabelas de cadastro; a de versão 1 abre só para consulta */
@@ -19193,13 +19203,18 @@ async function run(fn, okMsg) { try {
    antes da ação e avisaGravacao() logo depois dela, sem espera no meio. Recusada na reaplicação: quem avisa, com o motivo, é o aviso Recusadas. */
 const marcaGravacao = () => Store.S.rev;
 /* pasta que não responde: a tela não espera para sempre. Resolve false se p não terminou em 10 s (p segue por conta própria) */
-const noPrazo = p => { let t; return Promise.race([p.then(() => true), new Promise(r => { t = setTimeout(() => r(false), 10000); })]).finally(() => clearTimeout(t)); };
-async function avisaGravacao(rev, oQue) {
+/* um prazo só por toque: quem confere e depois grava cria o prazo no toque e o passa às duas esperas (prazo10), e o aviso sai em 10 s, não em 20 */
+const prazo10 = () => { let t; const fim = new Promise(r => { t = setTimeout(() => r(false), 10000); }); return { fim, solta: () => clearTimeout(t) }; };
+const noPrazo = (p, prazo) => { const z = prazo || prazo10(); return Promise.race([p.then(() => true), z.fim]).finally(() => { if (!prazo) z.solta(); }); };
+/* art: 'o', 'a' ou 'as', para o aviso concordar; ok: o texto de sucesso, só dito com a gravação confirmada. Fora da pasta (arquivo, local, demonstração), com ok, vale o aviso de sempre */
+/* "ainda não confirmado", e não "não gravado": a escrita pode já ter chegado à pasta, sem a releitura que confirma */
+async function avisaGravacao(rev, oQue, art = 'o', ok = '', prazo) {
+  if (ok &amp;&amp; Store.S.mode !== 'pasta') { toast(ok); return 'salvo'; }
   const S = Store.S, be = S.backend, op = S.mode === 'pasta' &amp;&amp; S.rev !== rev ? S.ops[S.ops.length - 1] : null, na = L => L.some(o => o.fn === op.fn);
-  await noPrazo(Store.flush().catch(() => { }));   /* vencido, a alteração ainda está na fila: guardada, não gravada */
+  await noPrazo(Store.flush().catch(() => { }), prazo);   /* vencido, a alteração ainda está na fila: guardada, não confirmada */
   const mesma = S.backend === be, r = mesma &amp;&amp; op &amp;&amp; !na(S.ops) ? (na(S.confirmadas) ? 'salvo' : 'recusado') : S.dirty || !mesma ? 'guardado' : 'salvo';
-  if (r === 'salvo') toast(oQue + ' salvo.');
-  else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não gravado na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardado neste navegador, ainda não gravado na base.`, true);
+  if (r === 'salvo') toast(ok || oQue + ' salvo.');
+  else if (r === 'guardado') toast(S.erroGuarda ? `${oQue} ainda não confirmad${art} na base, e este navegador não conseguiu guardar: não feche a página.` : `${oQue} guardad${art} neste navegador, ainda não confirmad${art} na base.`, true);
   return r;
 }
 let modalStack = [];
@@ -19336,7 +19351,20 @@ function noClique(oQue, dono, agora = donoRasc) {
   return { dono, oQue, ok: () => agora() === dono,
     confere() { if (agora() !== dono) { const e = new Error(`A pessoa ou a pasta mudou enquanto ${oQue} era salvo: nada foi salvo. O que estava preenchido era de quem saiu.`); e.trocouDono = true; throw e; } } };
 }
-async function releNoClique(g) { g.confere(); if (Store.S.mode === 'pasta') { try { await Store.checkExternal(); } catch (e) { } } g.confere(); }
+/* CONFERE-GRAVANDO (28/12/2026): com uma gravação em curso, checkExternal volta sem ler (null). Conferir é ter lido: espera a gravação e lê depois dela. Quem chama põe o prazo (noPrazo) */
+async function releNoClique(g) {
+  g.confere(); const S = Store.S, be = S.backend;
+  while (S.mode === 'pasta' &amp;&amp; S.backend === be) {
+    if (S.saving) await Store.flush().catch(() => { });
+    else { let r = 'error'; try { r = await Store.checkExternal(); } catch (e) { } if (r !== null) break; }
+    if (S.saving) await new Promise(r => setTimeout(r, 50));
+  }
+  g.confere();
+}
+/* CONFERE-SEM-PRAZO (28/12/2026): a mesma conferência, com o prazo do abono (noPrazo). Vencido, a ação para aqui: a leitura que responder depois não grava nada */
+/* o que ainda está na fila desta página, dito conforme o motivo: conflito e base trocada esperam a pessoa, não a pasta */
+const esperaPasta = espera => Store.S.conflict ? 'A base foi alterada por outra estação e há um conflito: use Resolver na faixa no alto.' : Store.S.trocada ? 'A base da pasta foi trocada: veja a faixa no alto.' : espera;
+async function releNoPrazo(g, nada, prazo) { if (!await noPrazo(releNoClique(g), prazo)) throw new Error(`A pasta não respondeu em 10 segundos: não deu para conferir ${g.oQue}. ${nada} O que você preencheu continua na tela: tente de novo.`); }
 /* a mesma pasta (isSameEntry) tem o mesmo id, mesmo com outro handle; outra pasta com o mesmo nome ganha "#2", "#3"… */
 async function idDaPasta(dir) {
   const V = idDaPasta.vistas || (idDaPasta.vistas = []);
@@ -19906,7 +19934,8 @@ function bindGlobal() {
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || Store.S.importaFora || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
-  Store.on(what => { if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
+  Store.on(what => { if ((what === 'saved' || what === 'conflict' || what === 'save-error') &amp;&amp; document.querySelector('[data-espera-pasta]')) render();   /* CONFERE-GRAVANDO: a pasta confirmou, ou há conflito: a linha diz o de agora */
+    if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
       toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
@@ -22085,7 +22114,7 @@ App.views.shift = {
     const now = U.agora(), nowMin = opNowMin(day.date);
     if (lk) h += `<div class="banner info section"><p>${I.lock} Turno fechado pela liderança${ps.closing ? ` (${esc(ps.closing.by)}, ${U.brDT(ps.closing.at)})` : ''}. Para corrigir, peça a reabertura.</p></div>`;
     else if (ps.returned &amp;&amp; ps.status === 'em lançamento') h += `<div class="banner warn section" role="alert"><p><b>Devolvido pela liderança</b> (${esc(ps.returned.by)}, ${U.brDT(ps.returned.at)}): ${esc(ps.returned.reason)}. Corrija e conclua o turno de novo.</p></div>`;
-    else if (ps.status === 'pendente de conferência') h += `<div class="banner pend section"><p>Turno enviado para conferência${ps.submitted ? ` por ${esc(ps.submitted.by)} em ${U.brDT(ps.submitted.at)}` : ''}. Você ainda pode corrigir até a liderança fechar.</p></div>`;
+    else if (ps.status === 'pendente de conferência') h += `<div class="banner pend section"><p>${Store.S.mode === 'pasta' &amp;&amp; Store.S.ops.some(o => o.concluiTurno === ps.id) ? '<b data-espera-pasta>Conclusão do turno ainda não confirmada na base.</b> ' + esperaPasta('Ela será enviada para conferência quando a pasta responder.') : `Turno enviado para conferência${ps.submitted ? ` por ${esc(ps.submitted.by)} em ${U.brDT(ps.submitted.at)}` : ''}.`} Você ainda pode corrigir até a liderança fechar.</p></div>`;
     if (ps.off) h += `<div class="banner info section"><p>Turno marcado como <b>sem produção</b>${ps.offReason ? ' (' + esc(ps.offReason) + ')' : ''}. Desmarque no fim da página para lançar produção.</p></div>`;
     const fsh = r.hoje ? fs.filter(f => !f.adiante) : fs, sm = U.sum(fsh, f => f.metaOp), sg = U.sum(fs, f => f.good || 0);   /* N-HOJE: produção e meta do mesmo recorte do OEE ao lado */
     h += `<div class="kpis section">${kpi('Produção boa', fq(sg), unitLbl(), `${rotMeta(r)} ${fq(sm)} ${semB(Engine.sem(sm ? sg / corSoma(fsh) : null, st.semaphore), '', sm ? sg / sm : null)}`)}${kpi('Atendimento', U.pct(sm ? sg / sm : null, 0), '', semB(Engine.sem(sm ? sg / corSoma(fsh) : null, st.semaphore), null, sm ? sg / sm : null))}${kpi('OEE', U.pct(r.oee), '', semB(r.semOee, 'meta ' + U.pct(r.oeeTarget), r.oeeRatio) + seloHoje(r))}${kpi('Paradas', U.fmt(paradaTot(r)), 'min', r.events + ' registro(s)' + paradaNota(r, ' · '))}${(TotalTurno.ehTotal(ps) ? kpi('Horas lançadas', 'Total', '', 'turno lançado pelo total') : kpi('Horas lançadas', `${fs.filter(f => f.good != null).length}/${fs.length}`, '', ''))}</div>`;
@@ -22169,11 +22198,11 @@ App.views.shift = {
       modal(`Concluir ${ps.snap.name}`, `${sqPend ? `<p class="banner warn"><b>Segurança e qualidade com valor não salvo.</b> Ao concluir, será gravado: ${esc(sqPend.txt)}.</p>` : ''}<p>${chk.blocking ? 'Corrija os itens em vermelho para concluir.' : missing ? `<b>${missing} hora(s) sem produção</b> serão consideradas zero.` : 'Tudo pronto. O turno vai para conferência da liderança.'}</p>${msgs.length ? msgList(msgs) : `<ul class="msgs"><li class="info">${I.check}<span>Sem pendências.</span></li></ul>`}`,
         `<button class="btn" data-close>Voltar e corrigir</button><button class="btn primary" id="sdOk" ${chk.blocking ? 'disabled' : ''}>${I.check} Concluir e enviar para conferência</button>`, (el, close) => {
           const b = el.querySelector('#sdOk'); if (b &amp;&amp; !chk.blocking) b.onclick = () => { close(); const pend = sqPend; App.sqConcluir = null;
-            run(async () => { await releNoClique(g);
+            run(async () => { const prazo = prazo10(); await releNoPrazo(g, 'O turno não foi concluído.', prazo);
               /* 3ª devolução do juiz: outra estação concluiu este turno depois que o diálogo abriu: avisa e não regrava */
               const d1 = db().productionDays.find(x => x.id === day.id), p1 = d1 &amp;&amp; d1.shifts.find(x => x.id === ps.id);
               if (p1 &amp;&amp; p1.submitted &amp;&amp; p1.submitted.at !== env0 &amp;&amp; /pendente de confer|fechado/.test(p1.status || '')) throw new Error(`Este turno já foi concluído por ${p1.submitted.by || 'outra estação'} em ${U.brDT(p1.submitted.at)}: nada foi gravado de novo.`);
-              await Sqdcp.gravaPendente(pend, true); g.confere(); return Actions.submitShift(day.id, ps.id); }, 'Turno concluído e enviado para conferência.'); };
+              await Sqdcp.gravaPendente(pend, true); g.confere(); const m = marcaGravacao(); Actions.submitShift(day.id, ps.id); await avisaGravacao(m, 'Conclusão do turno', 'a', 'Turno concluído e enviado para conferência.', prazo); }); };
           el.querySelectorAll('[data-close]').forEach(x => x.addEventListener('click', () => { App.sqConcluir = null; }));
         });
     };
@@ -24064,26 +24093,32 @@ App.views.reports = {
        nesse meio-tempo começava o rascunho pelo comentário de antes, e o Salvar seguinte acusava outra estação */
     note.vacMostrado = salvo();
     note.oninput = () => { const mostrado = note.vacMostrado; if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
-      if (note.value.trimEnd() === mostrado.trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
+      if (note.value.trimEnd() === mostrado.trimEnd() &amp;&amp; !(RS.gravando &amp;&amp; RS.gravando[chave])) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
     /* RP-RASC: Salvar compara com o comentário que estava salvo quando o rascunho começou. Se outra estação salvou outro depois, nada é
        salvo: o aviso mostra o texto dela e o seu fica no campo; Salvar de novo grava o seu (como a confirmação dos campos da Produção). */
     q('#rpNoteSave').onclick = () => run(async () => { const meu = note.value, mostrado = note.vacMostrado, g = noClique('o comentário do relatório', RS.dono, rpDono);   /* 3ª devolução do juiz: dono no clique */
       if (!meuRS()) { re(); throw new Error('A pessoa ou a pasta mudou com o relatório aberto: nada foi salvo. O relatório foi aberto de novo com o comentário salvo.'); }
-      try { await releNoClique(g); } catch (e) { re(); throw e; }
+      /* NOTA-TROCA: até gravar, o que é digitado vira rascunho mesmo se for o texto de partida de volta: o salvo vai ser outro */
+      const prazo = prazo10(), G = RS.gravando || (RS.gravando = {}), fim = () => { if (!--G[chave]) delete G[chave]; const t = RS.nota[chave]; if (t != null &amp;&amp; t.trimEnd() === salvo().trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; } }; G[chave] = (G[chave] || 0) + 1;
+      try { await releNoPrazo(g, 'O comentário não foi gravado.', prazo); } catch (e) { fim(); re(); throw e; }
+      let m; try {
       /* juiz (25/12/2026): sem rascunho, o ponto de partida é o texto mostrado. Sem mudança da pessoa (nada digitado, ou digitou e voltou ao
          mostrado) nada é gravado: a tela passa a mostrar o salvo agora, que pode ser o da outra estação */
       const agora = salvo(), ini = RS.ini[chave] ?? mostrado;
-      if (meu.trimEnd() === mostrado.trimEnd()) { delete RS.nota[chave]; delete RS.ini[chave]; re();   /* juiz: só espaço no fim não é mudança */
+      if (meu.trimEnd() === mostrado.trimEnd()) { if (RS.nota[chave] === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } re();   /* juiz: só espaço no fim não é mudança */
         toast(agora !== mostrado ? 'Outra estação salvou outro comentário neste relatório; a tela mostra o dela. Nada foi salvo: você não tinha mudado o comentário.' : 'O comentário não mudou: nada a salvar.'); return; }
-      if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] = meu; re();
+      if (agora !== ini &amp;&amp; meu.trim() !== agora) { RS.ini[chave] = agora; RS.nota[chave] ??= meu; re();
         throw new Error(`Outra estação salvou outro comentário neste relatório depois que você começou a escrever: ${agora ? '"' + agora.slice(0, 300) + (agora.length > 300 ? '…' : '') + '"' : 'apagou o comentário'}. Nada foi salvo; o seu texto continua no campo. Salve de novo para gravar o seu.`); }
-      g.confere(); Actions.saveReportNote(chave, meu);
+      g.confere(); m = marcaGravacao(); Actions.saveReportNote(chave, meu);
       /* 3ª devolução do juiz: sai do rascunho só se o campo ainda é o texto salvo; o que foi digitado durante a gravação fica marcado, com o
          salvo como ponto de partida (como fotoSQ) */
-      const campo = q('#rpNote'), atual = campo ? campo.value : meu; if (campo) campo.vacMostrado = salvo();
+      /* NOTA-TROCA (28/12/2026): na espera a pessoa pode ter aberto outro relatório: o campo da tela é dele, e o texto fica preso ao relatório em que foi escrito.
+         O que foi digitado neste depois do clique está no rascunho dele */
+      const campo = App.route === 'reports' &amp;&amp; App.rep.model.key === chave ? document.querySelector('#rpNote') : null, atual = campo ? campo.value : RS.nota[chave] ?? meu; if (campo) campo.vacMostrado = salvo();
       if (atual === meu) { delete RS.nota[chave]; delete RS.ini[chave]; } else { RS.nota[chave] = atual; RS.ini[chave] = salvo(); }
-      re(); toast('Comentário salvo.'); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
+      } finally { fim(); }
+      re(); await avisaGravacao(m, 'Comentário', 'o', 'Comentário salvo.', prazo); });   /* sem mudança nada é gravado: "salvo" só quando gravou */
     q('#rpImg').onchange = e => { App.prefs.rpImg = e.target.checked; savePrefs(); };
     { const sq = q('#rpSQ'); if (sq) sq.onchange = e => { App.prefs.rpSQ = e.target.checked; savePrefs(); R.summary = null; re(); }; }
     /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
@@ -25950,10 +25985,11 @@ const FimAntes = {
   /* relê a pasta, confere e só então grava pela ação do Abono; o aviso é o de avisaGravacao */
   async salvar(dayId, psId, dados, F, g) {
     /* vencido o prazo, para aqui: a leitura que responder depois não grava o abono */
-    if (!await noPrazo(Store.flush().catch(() => { }).then(() => releNoClique(g)))) throw new Error('A pasta não respondeu em 10 segundos: não deu para conferir o turno. O abono não foi gravado. O que você preencheu continua aqui: tente de novo ou cancele.');
+    const prazo = prazo10();
+    if (!await noPrazo(Store.flush().catch(() => { }).then(() => releNoClique(g)), prazo)) throw new Error('A pasta não respondeu em 10 segundos: não deu para conferir o turno. O abono não foi gravado. O que você preencheu continua aqui: tente de novo ou cancele.');
     g.confere(); this.confere(db(), dayId, F);
     const m = marcaGravacao(); Actions.saveAbono(dayId, psId, { ...dados, _confere: B => this.confere(B, dayId, F) });
-    return avisaGravacao(m, 'Abono');
+    return avisaGravacao(m, 'Abono', 'o', '', prazo);
   },
   /* psId = alerta de horas sem produção daquele turno; null = alerta de cobertura (turnos em que as horas depois do fim já têm 0) */
   botoes(opts, psId) {
@@ -29787,7 +29823,7 @@ const Sqdcp = (() => {
   const pode = fn => typeof vacPode !== 'function' || vacPode('oee', fn);
   const sel = (valores, atual) => valores.map(a => '<option value="' + e(a[0]) + '"' + (String(a[0]) === String(atual) ? ' selected' : '') + '>' + e(a[1]) + '</option>').join('');
   const campos = (v, k) => v &amp;&amp; v[k] || {};
-  let salvoAgora = null;
+  let salvoAgora = null; const naFilaSQ = new Map();   /* turno → a última gravação de SQ dele nesta página: o "ainda não confirmado" é de cada linha, não da fila toda */
   /* 2.6.9 · LANC-02: Segurança (verde, escudo) e Qualidade (azul, selo) com as cores do SQDCP; os campos só aparecem com "Sim".
      A QN ganha "Problema" (lista de Configurações › Problemas de QN) e as duas uma observação (o mesmo campo "resumo" de antes).
      Ao salvar, o aviso fica visível no próprio formulário: "✓ Salvo · último registro: quem · quando". */
@@ -29798,8 +29834,8 @@ const Sqdcp = (() => {
   function verSQ(s) { const t = JSON.stringify([s.acidente || null, s.qn || null, s.por || '', s.em || '']); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + t.length; }
   function formularioTurno(day, ps) {
     const s = ps.sqdcp || {}, bloqueado = locked(day, ps) || !pode('lancar'), dis = bloqueado ? ' disabled' : '';
-    const recente = salvoAgora &amp;&amp; salvoAgora.turno === ps.id &amp;&amp; Date.now() - salvoAgora.at < 20000 &amp;&amp; s.em;
-    const ult = recente ? '✓ Salvo · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : s.em ? 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : 'Sem respostas registradas neste turno';
+    const meu = salvoAgora &amp;&amp; salvoAgora.turno === ps.id &amp;&amp; s.em, recente = meu &amp;&amp; salvoAgora.ok &amp;&amp; Date.now() - salvoAgora.at < 20000, espera = s.em &amp;&amp; Store.S.mode === 'pasta' &amp;&amp; Store.S.ops.some(o => o.fn === naFilaSQ.get(ps.id));
+    const ult = espera ? 'Ainda não confirmado na base · ' + esperaPasta('') + (Store.S.conflict || Store.S.trocada ? ' ' : '') + 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : recente ? '✓ Salvo · último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : s.em ? 'Último registro: ' + e(s.por) + ' · ' + e(U.brDT(s.em)) : 'Sem respostas registradas neste turno';
     const PL = problemasQN();
     return '<div class="sq-ocorrencias" data-sq-day="' + e(day.id) + '" data-sq-turno="' + e(ps.id) + '" data-sq-ver="' + e(verSQ(s)) + '"><h4>Segurança e qualidade do turno</h4>' +
       '<p class="small muted">Informe as ocorrências deste turno. Deixar em branco mantém o relatório como não informado.</p><div class="sq-oc-grid">' +
@@ -29816,7 +29852,7 @@ const Sqdcp = (() => {
           prob +
           '<label>Observação <textarea data-sq-resumo="' + k + '" maxlength="400" placeholder="' + (seg ? 'O que aconteceu, onde, providência' : 'Produto, lote, o que foi encontrado') + '"' + dis + '>' + e(x ? x.resumo : '') + '&lt;/textarea></label></div></fieldset>';
       }).join('') + '</div><div class="row"><button type="button" class="btn primary" data-sq-salvar' + dis + '>Salvar segurança e qualidade</button>' +
-      '<span class="small sq-ult' + (recente ? ' ok' : ' muted') + '" data-sq-ult role="status" aria-live="polite">' + ult + '</span></div></div>';
+      '<span class="small sq-ult' + (recente ? ' ok' : ' muted') + '" data-sq-ult' + (espera ? ' data-espera-pasta' : '') + ' role="status" aria-live="polite">' + ult + '</span></div></div>';
   }
   /* LANC-03 (item 3.1) · formulário do dia (modo Dia): o mesmo do turno, gravado em day.sqdcpDia, com o turno opcional por ocorrência */
   function formularioDia(day) {
@@ -30351,6 +30387,7 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
   /* 2ª devolução do juiz: o que foi salvo é a foto do formulário no clique (fotoSQ). Depois da gravação, sai do rascunho só o campo igual
      ao salvo (o que a pessoa digitou enquanto a gravação corria fica), e a versão de partida passa a ser a da própria gravação: o Salvar
      seguinte não acusa "outra estação". */
+  const marcaSQ = (turno, rev) => { const o = Store.S.rev !== rev &amp;&amp; Store.S.ops.at(-1); if (o) naFilaSQ.set(turno, o.fn); };
   function fotoSQ(box) { const m = new Map(); for (const el of box.querySelectorAll(CAMPOS_RASCUNHO)) { const sel = seletorCampo(el); if (sel) m.set(sel + '#' + [...box.querySelectorAll(sel)].indexOf(el), el.value); } return m; }
   const limpaSQ = (dia, turno, foto) => { const reg = regSQ(dia, turno);
     (App.rascLimpo || (App.rascLimpo = new Map())).set(reg, foto || null);
@@ -30361,13 +30398,15 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
     const box = b.closest('.sq-ocorrencias');
     try {
       const valor = lerFormulario(box), dia = box.dataset.sqDay, turno = box.dataset.sqTurno, foto = fotoSQ(box), g = noClique('segurança e qualidade');   /* 3ª devolução do juiz: dono no clique */
-      salvoAgora = { turno, at: Date.now() };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando */
-      run(async () => { await releNoClique(g);
-        confereSQ(dia, turno); g.confere();
-        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); limpaSQ(dia, turno, foto); return true; }, 'Segurança e qualidade registradas.').then(ok => {
-        if (ok !== true) { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
+      salvoAgora = null;
+      run(async () => { const prazo = prazo10(); await releNoPrazo(g, 'As respostas não foram salvas.', prazo);
+        confereSQ(dia, turno); g.confere(); const m = marcaGravacao(), este = salvoAgora = { turno, at: Date.now(), ok: false };   /* 2.6.9 · LANC-02: aviso visível de salvo, com quem e quando; "Salvo" só com a gravação confirmada na pasta */
+        if (turno === '__dia') Actions.setDaySQDCP(dia, valor); else Actions.setShiftSQDCP(dia, turno, valor); marcaSQ(turno, m); limpaSQ(dia, turno, foto); const r = await avisaGravacao(m, 'Segurança e qualidade', 'as', 'Segurança e qualidade registradas.', prazo);
+        if (salvoAgora === este) { este.ok = r === 'salvo'; este.at = Date.now(); if (r === 'recusado') salvoAgora = null; } return r; }).then(r => {
+        if (r !== 'salvo' &amp;&amp; r !== 'guardado') { salvoAgora = null; return; }   /* run() devolve undefined quando a gravação falha */
         const b2 = document.querySelector('.sq-ocorrencias[data-sq-turno="' + CSS.escape(turno) + '"] [data-sq-ult]'), d = db().productionDays.find(x => x.id === dia), p = d &amp;&amp; d.shifts.find(x => x.id === turno), q = turno === '__dia' ? d &amp;&amp; d.sqdcpDia : p &amp;&amp; p.sqdcp;
-        if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
+        if (b2 &amp;&amp; q &amp;&amp; q.em &amp;&amp; r === 'guardado') { b2.className = 'small sq-ult muted'; b2.setAttribute('data-espera-pasta', ''); b2.textContent = 'Ainda não confirmado na base · Último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
+        else if (b2 &amp;&amp; q &amp;&amp; q.em) { b2.className = 'small sq-ult ok'; b2.textContent = '✓ Salvo · último registro: ' + (q.por || '—') + ' · ' + U.brDT(q.em); }
       });
     } catch (err) { salvoAgora = null; toast(err.message, true); }
   });
@@ -30392,9 +30431,9 @@ const metaTxt = r => r.meta == null ? 'Sem meta' : 'Meta ' + (r.sentido === 'men
   async function gravaPendente(p, jaRelido) {
     if (!p) return;
     const g = noClique('segurança e qualidade', p.dono || donoRasc());
-    if (jaRelido) g.confere(); else await releNoClique(g);
+    if (jaRelido) g.confere(); else await releNoPrazo(g, 'As respostas não foram salvas.');
     confereSQ(p.dia, p.turno); g.confere();
-    Actions.setShiftSQDCP(p.dia, p.turno, p.v); limpaSQ(p.dia, p.turno, p.foto);
+    const m = marcaGravacao(); Actions.setShiftSQDCP(p.dia, p.turno, p.v); marcaSQ(p.turno, m); limpaSQ(p.dia, p.turno, p.foto);
   }
   return { gravaPendente, UI, catalogo, formularioTurno, formularioDia, lerFormulario, avisos, validarVaga, linhas, dados, resumo: M.resumo,
     relatorio, folha, htmlImpressao, previa, imprimir, carregarFontes, fontes, resumoTexto, blocoRelatorio, demo, reuniao };
@@ -43465,7 +43504,7 @@ const MATRIZ_PROPOSTA={"OUT": ["Tullip A", "Tullip B", "Packout", "Metro", "Cap 
    PARADAS · núcleo (pasta, base, fila de gravação, backups, cadastro, utilidades)
    ===================================================================================== */
 const PAGE={id:'paradas',titulo:'Paradas · Análise de falhas e paradas de máquina',tituloCurto:'Paradas',subtitulo:'Análise de falhas e paradas de máquina',
-  versao:'3.2.5',estado:'atualizacao',estadoNota:"Matriz, componentes e limite de microparada passam a vir só da Administração; eventos da Produção entram como sugestão.",baseFile:'paradas-base.json',backupDir:'00. Backups/Paradas',busca:q=>buscaPagina(q)};
+  versao:'3.2.6',estado:'atualizacao',estadoNota:"Matriz, componentes e limite de microparada passam a vir só da Administração; eventos da Produção entram como sugestão.",baseFile:'paradas-base.json',backupDir:'00. Backups/Paradas',busca:q=>buscaPagina(q)};
 const APP_VERSION=PAGE.versao;
 const CAD_FILE='vacutainer-cadastros.json',OEE_FILE='oee-vacutainer-base.json';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -43638,7 +43677,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.qid));
   this.queue=L.filter(o=>!naFila.has(o.qid)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
  commit(op){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
- op.em=new Date().toISOString();op.por=user();vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
+ op.em=new Date().toISOString();op.por=user();op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
  async save(){if(this.test){this.queue=[];renderTop();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();renderTop();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;renderTop();
@@ -45135,7 +45174,7 @@ button.fs-gal-i{cursor:pointer}button.fs-gal-i:hover{border-color:var(--muted)}.
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.12.6",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.12.7",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -45352,7 +45391,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  const vale=vacMesmaOrigem(this),todas=await this.fila.confirmadas(864e5);if(!vale())return 0;vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -78802,9 +78841,9 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
-      "version": "3.2.13",
-      "sha256": "33917bd8121a377b0231d80bcc896530bd3f2447a7403aee78c9a60c46c101c7",
-      "bytes": 3157310
+      "version": "3.2.14",
+      "sha256": "e56d0f42404668825a38645eafe0d78d2d990af137b023941eaedb4deb094d93",
+      "bytes": 3162377
     },
     {
       "id": "perdas",
@@ -78823,16 +78862,16 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
-      "version": "3.2.5",
-      "sha256": "6bc346f6a3e3772de5d52040d87653b519fa4715d5f960a7e3e7a1dd1085fc1c",
-      "bytes": 1192429
+      "version": "3.2.6",
+      "sha256": "75ffd373b312d25f2c2ca8591eda59d1127d348acf9bb8c7c955795a8abdc1b1",
+      "bytes": 1192456
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.12.6",
-      "sha256": "d9d6f36e789ccd9b6ef41f69b3bb8d9a8b9d402ea1dcfe3142b070b519284fd5",
-      "bytes": 1110828
+      "version": "3.12.7",
+      "sha256": "164d51bb91d63ec3a1f6d8f602d78cf72503d6d94438f34d11643632d36a7981",
+      "bytes": 1110855
     },
     {
       "id": "inic",
@@ -78859,14 +78898,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.14",
-      "sha256": "49b294f237b6507d7373cc6eedbe81c5c296cf799146fdb3ff2556c3b0e70197",
-      "bytes": 2054640
+      "sha256": "4b26dd9507c171edecf7a31dd4b96dac19b480d1cbaacdad9396fd677368a9e8",
+      "bytes": 2056020
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "31d19d42505925fcd75466759336ef3d08cbb65bacea8e27d603b8e5059ed518",
+  "enginesSha256": "413c0405c2d7463459e1950d9d4f1894cb15c082e0e0726b3b57d4a5855d1219",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78938,7 +78977,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const SEM_ID = 'sem a identidade da base (baseId): montada fora da plataforma, abre só para consulta; restaure um backup ou comece uma base nova';   /* TROCA-BASE-ID */
 const VAC_CAD_FORMATO = 3;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.2.13","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.5","equip":"3.12.6","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.14"};
+const VERSOES = {"oee":"3.2.14","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.6","equip":"3.12.7","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.14"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 2 },
@@ -79544,7 +79583,7 @@ mostrarRef();
 <textarea data-vac-source="modulo/App" spellcheck="false">import { Fragment, jsx, jsxs } from "vac:vendor/react";
 import brandCss from "vac:recurso/brand";
 import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from "vac:modulo/design/marca";
-import { rememberFolder, queuePending, queueMarks, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
+import { rememberFolder, queuePending, queueMarks, pendingEntries, donosDaFila, filaDeOutros, textoQuemDeixou, textoFilaAqui, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
 import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
@@ -79553,7 +79592,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "4.0.19";
+const VERSION = "4.0.20";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {
@@ -79697,7 +79736,7 @@ const semAviso = () => () => { };   /* quem avisa que a sessão mudou é o reló
 const LEITURA_NEGADA = (() => { try { window.localStorage.getItem("vac.platform.theme"); return false; } catch (e) { return true; } })();
 const SEM_LEITURA = "Este navegador bloqueou os dados deste site, e sem eles os m\xF3dulos n\xE3o abrem com seguran\xE7a. Libere os cookies e dados do site nas configura\xE7\xF5es do navegador e recarregue a p\xE1gina.";
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false), [donos, setDonos] = useState([]);
   const message = aviso.t, setMessage = useCallback((t) => setAviso({ t }), []);   /* AVISO-PRAZO: cada pedido é um aviso, mesmo com o texto igual */
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
@@ -79878,12 +79917,18 @@ function App() {
     const n = ++F.n;
     clearTimeout(F.t);
     if (F.pasta !== pasta) Object.assign(F, { pasta, vistas: /* @__PURE__ */ new Map(), mostra: false });
-    const marcas = await comPrazo(queueMarks(escopo), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), []));
+    let lidas = [];
+    const marcas = await comPrazo(queueMarks(escopo, localStorage, async (s) => lidas = await pendingEntries(s)), 10000, "fila de pend\xEAncias sem resposta").catch((e) => (console.warn(e), []));
+    const deQuem = marcas.length ? await comPrazo(donosDaFila(escopo, lidas), 10000, "dono da fila sem resposta").catch((e) => (console.warn(e), [])) : [];   /* FILA-DE-QUEM-SAIU */
     if (n !== F.n || pastaAgora.current !== pasta) return;
     Object.assign(F, confirmaFila(F, marcas, performance.now()));
     setDurablePending(F.mostra);
+    const L = F.mostra ? deQuem : [];
+    setDonos((d) => JSON.stringify(d) === JSON.stringify(L) ? d : L);
     if (marcas.length) F.t = setTimeout(() => olhaFila(pasta, escopo), F.mostra ? 5e3 : FILA_CONFERE_MS);
   }, []);
+  /* FILA-DE-QUEM-SAIU: entrou outra pessoa: olha a fila já, sem esperar a releitura de 1 min */
+  useEffect(() => { if (!demo &amp;&amp; folder) olhaFila(folder, session); }, [userId]);
   const refresh = useCallback(async () => {
     if (demo) {
       const d = demoSources();
@@ -80490,6 +80535,10 @@ function App() {
     medir(); const ro = new ResizeObserver(medir); for (const x of so ? [document.querySelector(".topbar"), document.querySelector(".main-shell"), so] : [t]) if (x) ro.observe(x); window.addEventListener("resize", medir);
     return () => { ro.disconnect(); window.removeEventListener("resize", medir); if (so) { raiz.classList.remove("vac-sobre"); raiz.style.removeProperty("--vac-barra"); raiz.style.removeProperty("--vac-sobre-topo"); raiz.style.removeProperty("--vac-sobre-esq"); } }; }, [current?.id, !!sobre]);
   const statusCurrent=current?statuses[current.id]:null;
+  /* FILA-DE-QUEM-SAIU (28/12/2026): quem deixou alteração na fila e em qual módulo. Quem está aqui é o ID da sessão, também com a sessão vencida ou o cadastro sem leitura: a própria fila nunca aparece como de outro */
+  const deOutros = !donos.length || demo ? [] : (() => { try { const x = "vac.app." + session + ".", s = JSON.parse(localStorage.getItem(x + "vac.sessao") || "null"), id = localStorage.getItem(x + "vac.userId") || ""; return filaDeOutros(donos, { id: s &amp;&amp; String(s.id) === id ? id : "", nome: s ? localStorage.getItem(x + "vac.user") : "" }, cad?.usuarios); } catch { return []; } })();
+  const filaAqui = current ? deOutros.find(g => g.modulo === current.id) : null;
+  const quemDeixou = textoQuemDeixou(deOutros, (id) => moduleOf(id)?.name || id), filaTxt = "Alterações pendentes" + textoFilaAqui(filaAqui);
   const statusDanger=!!(statusCurrent?.error || statusCurrent?.info?.estado?.some(p=>p.tom==='bad') || sources.some(s=>s.state==='erro' || s.state==='incompativel'));
   const statusWarning=!!(durablePending || statusCurrent?.pending || statusCurrent?.readOnly || statusCurrent?.info?.estado?.some(p=>['bad','warn'].includes(p.tom)));
   return /* @__PURE__ */ jsxs("div", { className: "app-shell" + (menuRec ? " menu-rec" : ""), children: [
@@ -80666,7 +80715,7 @@ function App() {
           ] })
         ] }),
         LEITURA_NEGADA &amp;&amp; !demo &amp;&amp; jsx("div", { className: "inline-alert error", role: "alert", children: SEM_LEITURA }),
-        durablePending &amp;&amp; !demo &amp;&amp; !LEITURA_NEGADA &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "H\xE1 fila pendente nesta pasta ou falha ao consult\xE1-la. Abra o m\xF3dulo respons\xE1vel e confira a grava\xE7\xE3o antes de trocar de pasta." }),
+        durablePending &amp;&amp; !demo &amp;&amp; !LEITURA_NEGADA &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert", children: "H\xE1 fila pendente nesta pasta ou falha ao consult\xE1-la. Abra o m\xF3dulo respons\xE1vel e confira a grava\xE7\xE3o antes de trocar de pasta." + (quemDeixou ? " " + quemDeixou : "") }),
         !porta &amp;&amp; avisar.length > 0 &amp;&amp; jsxs("section", { className: "inline-alert resgate", "aria-label": "Altera\xE7\xF5es que ficaram s\xF3 neste navegador", children: [
           jsx("b", { children: "Altera\xE7\xF5es que ficaram s\xF3 neste navegador e n\xE3o foram para a pasta" }),
           jsx("p", { children: guardados.length ? "Confira na pasta e lance de novo o que faltar. Nada \xE9 gravado daqui, e a c\xF3pia continua guardada neste navegador." : "Entre com o seu ID e a sua senha para ver o que ficou." }),
@@ -80825,7 +80874,7 @@ function App() {
                 return [esq.length&amp;&amp;jsx('div',{className:'engine-commands-esq',children:esq.map(botao)},'esq'),dir.length&amp;&amp;jsx('div',{className:'engine-commands-dir',children:dir.map(botao)},'dir')].filter(Boolean);})(),
             ] }),
             statusCurrent?.info?.estado?.some(p=>p.tom==='bad') &amp;&amp; jsx('div',{className:'inline-alert error',role:'alert',children:'Há alertas do módulo. Confira o Status.'}),
-            statusCurrent?.pending &amp;&amp; jsx('div',{className:'engine-status',role:'status',children:'Alterações pendentes'}),
+            (statusCurrent?.pending || filaAqui) &amp;&amp; jsx('div',{className:'engine-status',role:'status',style:filaAqui?{flex:'0 1 auto',minWidth:0,maxWidth:420}:void 0,title:filaAqui?filaTxt:void 0,children:filaAqui?/* nome longo: até 2 linhas, com reticências; o texto inteiro fica na dica e no aviso da fila */jsx('span',{style:{display:'-webkit-box',WebkitBoxOrient:'vertical',WebkitLineClamp:2,overflow:'hidden',overflowWrap:'anywhere',whiteSpace:'normal'},children:filaTxt}):filaTxt}),
             statusCurrent?.readOnly &amp;&amp; jsx('div',{className:'inline-alert',role:'status',children:'Base em somente leitura: confira o Status antes de gravar.'})
           ] }),
           statuses[current.id]?.error &amp;&amp; /* @__PURE__ */ jsx("div", { className: "inline-alert error", children: statuses[current.id]?.error }),
@@ -80887,6 +80936,7 @@ function App() {
           " registro(s)"
         ] }, q.origem + (q.modulo || ""))) })
       ] }),
+      quemDeixou &amp;&amp; jsx("p", { children: quemDeixou }),
       pendDialog.erro &amp;&amp; /* @__PURE__ */ jsxs("p", { className: "inline-alert", children: [
         "N\xE3o consegui consultar a fila guardada (",
         pendDialog.erro,
@@ -83197,6 +83247,84 @@ function confirmaFila(antes, marcas, agora) {
   const vistas = new Map(marcas.map((m) => [m, antes.vistas.get(m) ?? agora]));
   return { vistas, mostra: marcas.length > 0 &amp;&amp; (antes.mostra || [...vistas.values()].some((t) => agora - t >= FILA_CONFERE_MS - 250)) };
 }
+/* FILA-DE-QUEM-SAIU (28/12/2026) · quem deixou cada alteração guardada neste navegador, por módulo: { modulo, id, nome }. Só lê, e só o que o próprio registro diz: o ID e o nome de quem
+   tinha entrado. O Gel não guarda isso na fila (o responsável do lançamento é outra coisa): fica sem dono. A Produção e a Administração guardam a base: valem as linhas da auditoria dela
+   feitas depois do ponto de partida. L: o que pendingEntries leu; ler(banco, chave): a base da Administração */
+async function donosDaFila(scope, L, storage = localStorage, ler = (banco, chave) => lerDoEscopo(scope, banco, chave)) {
+  const out = /* @__PURE__ */ new Map(), prefix = "vac.app." + scope + ".", linha = (t) => {
+    try {
+      return JSON.parse(t);
+    } catch {
+      return null;
+    }
+  };
+  const poe = (modulo, x) => {
+    /* a parte técnica da parada (Paradas) leva o ID de quem estava aqui no próprio registro: vale quando o nome é o mesmo da alteração */
+    const f = modulo === "paradas" &amp;&amp; x?.k === "mapf" &amp;&amp; x.f?.por &amp;&amp; x.f.por === x.por ? x.f : null;
+    const id = String(x?.porId ?? x?.uid ?? x?.userId ?? f?.porId ?? "").trim(), nome = String(x?.por ?? x?.u ?? x?.user ?? "").trim();
+    if (id || nome) out.set([modulo, id, id ? "" : nome].join("|"), { modulo, id, nome });
+  };
+  const op = (pagina, x) => {
+    if (pagina !== "gel") poe(DA_FILA[pagina] || pagina, x);
+  };
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (!k?.startsWith(prefix)) continue;
+    const nome = k.slice(prefix.length), m = /^(inic|equip|paradas|linha)\.fila\.reserva$/.exec(nome);
+    if (nome.startsWith("vac.reserva.")) op(nome.slice(12).split("|")[0], linha(storage.getItem(k))?.op);
+    else if (m) for (const o of linha(storage.getItem(k)) || []) op(m[1], o);
+  }
+  for (const { banco, chave, v } of L) {
+    if (!v || !v.db &amp;&amp; v.p === false) continue;
+    if (chave === "ops") op(v.pagina, v.op);
+    else if (chave === "cadFila") op("portal-cad", v);
+    else if (v.db) {
+      const ids = new Set(v.ids || []);
+      for (const a of v.db.auditLog || []) if (ids.size ? ids.has(a.id) : (+a.dbVersion || 0) > (+v.baseVersion || 0)) poe("oee", a);
+    } else if (chave === "pending" &amp;&amp; banco === "perdas-ordem") for (const t of v.lin || []) poe("perdas", linha(t));
+    else if (chave === "pending" &amp;&amp; banco === "vac-portal") {
+      const base = await ler(banco, "base"), A = base?.audit || [], i = v.ult ? A.findLastIndex((a) => JSON.stringify(a) === v.ult) : -1, n = Math.max(1, (+base?.rev || 0) - (+v.from || 0));
+      for (const a of i < 0 ? A.slice(-n) : A.slice(i + 1)) poe("portal", a);
+    }
+  }
+  return [...out.values()];
+}
+async function lerDoEscopo(scope, banco, chave) {
+  const db = await pedir(indexedDB.open("vac.app." + scope + "." + banco));
+  try {
+    return await pedir(db.transaction("kv").objectStore("kv").get(chave));
+  } finally {
+    db.close();
+  }
+}
+/* só o que é de outra pessoa, por módulo: { modulo, nomes, guardados, minha }. Quem decide é o ID (contrato 8): o nome é o atual do cadastro, ou o guardado se o ID saiu dele; se for igual ao de
+   quem está aqui, diz que é outra pessoa. Registro sem ID não é ligado a ninguém, nem a quem está aqui: vai em guardados, dito como gravado sem código, mesmo com nome igual */
+function filaDeOutros(donos, eu, usuarios) {
+  const G = /* @__PURE__ */ new Map(), norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), U = usuarios || [], meu = String(eu?.id || "");
+  const meuNome = norm(U.find((u) => String(u.codigo) === meu)?.nome || eu?.nome), poe = (L, n) => n &amp;&amp; !L.includes(n) &amp;&amp; L.push(n);
+  for (const d of donos) {
+    if (!G.has(d.modulo)) G.set(d.modulo, { modulo: d.modulo, nomes: [], guardados: [], minha: false });
+    const g = G.get(d.modulo), escrito = d.nome === "Sem nome" ? "" : d.nome;
+    if (!d.id) {
+      poe(g.guardados, escrito);
+    } else if (d.id === meu) g.minha = true;
+    else {
+      const nome = U.find((u) => String(u.codigo) === d.id)?.nome || escrito;
+      poe(g.nomes, !nome ? "outra pessoa" : meuNome &amp;&amp; norm(nome) === meuNome ? "outra pessoa de nome " + nome : nome);
+    }
+  }
+  return [...G.values()].filter((g) => g.nomes.length || g.guardados.length);
+}
+/* "Quem deixou: Ana (Waste); Bia, nome gravado sem código (Paradas)."; nomeDe: o nome do módulo */
+const SEM_CODIGO = ", nome gravado sem código";
+function textoQuemDeixou(L, nomeDe) {
+  const lista = (k, fim) => [...new Set(L.filter((g) => g[k].length).map((g) => listaCurta(g[k])))].map((n) => n + fim + " (" + L.filter((g) => g[k].length &amp;&amp; listaCurta(g[k]) === n).map((g) => nomeDe(g.modulo)).join(", ") + ")"), T = lista("nomes", "").concat(lista("guardados", SEM_CODIGO));
+  return T.length ? "Quem deixou: " + T.join("; ") + "." : "";
+}
+/* no topo do módulo, depois de "Alterações pendentes" */
+const textoFilaAqui = (g) => !g ? "" : (g.nomes.length ? (g.minha ? ", também de " : " de ") + listaCurta(g.nomes) : "") + (g.guardados.length ? (g.nomes.length ? "; de " : " de ") + listaCurta(g.guardados) + SEM_CODIGO : "");
+/* "Ana", "Ana e Bia", "Ana, Bia e mais 2" */
+const listaCurta = (L) => L.length > 2 ? L.slice(0, 2).join(", ") + " e mais " + (L.length - 2) : L.join(" e ");
 /* FILA-OUTRA-PASTA (25/12/2026) · cada pasta tem o seu espaço neste navegador, e o módulo ligado a uma não enxerga a fila da outra. Conta, por pasta, as alterações
    de uma página que esperam nas outras pastas já conectadas aqui (fila durável e reserva; sem as de aba aberta agora). Só leitura: nome da pasta e quantidade */
 async function filasDeOutrasPastas(atual, pagina) {
@@ -83619,6 +83747,12 @@ export {
   CONFERIDO,
   copiaDoGuardado,
   dataHora,
+  donosDaFila,
+  filaDeOutros,
+  listaCurta,
+  textoQuemDeixou,
+  textoFilaAqui,
+  pendingEntries,
   filasDeOutrasPastas,
   jaConferido,
   linhasDoGuardado,
