@@ -4,6 +4,27 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
+
+Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o celular ADM. Agora o celular com operador escolhido, perfil com Operação e Drive configurado lê o mesmo resumo (`Gestao/equipe`).
+
+- **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. A volta do sinal também busca os Indicadores e os modelos com qualquer módulo aberto. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
+- **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
+- **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
+- **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
+- **Teste:** `equipe-operacao`.
+
+## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
+
+Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
+
+- **Ativar avisos:** se a pessoa muda antes da inscrição, ninguém é inscrito e a tela diz "A pessoa deste celular mudou. Ative de novo.". A limpeza desse pedido não apaga o endereço que a pessoa nova acabou de criar.
+- **PDF de vários técnicos e de rotina sem técnico:** vai à pasta de quem tocou, com ID e nome (`Técnicos/9002 João`), a mesma dos outros PDFs. Homônimos ficam em pastas separadas. Sem ninguém escolhido, `Sem técnico`.
+- **Envio automático dos itens:** leva quem usava o celular no começo do envio. Antes, se o dono do atendimento entrasse nesse meio, a marca "Continua no próximo turno" que ele fez em outro celular sumia do Drive.
+- **Indicadores publicados pelo celular ADM:** o índice diz quem começou a publicação, mesmo que outro ADM entre ou ele saia.
+- **Não mudou, porque ninguém usa esse ID:** `ajustes.json`, o cadastro do checklist e a configuração dos avisos publicados pelo ADM. Cada ajuste já leva o próprio autor.
+- **Teste:** `linha-autor-tardio` (a espera fica presa até a troca, sem depender de tempo).
+
 ## LEITURA-ATRASADA · Leitura começada antes de trocar de pasta não vale depois · plataforma 4.0.14, Produção 3.2.12 (27/12/2026; em revisão)
 
 - A Produção relê a base e o cadastro sozinha. Se a pessoa abre um arquivo, sai da pasta ou troca de pasta enquanto a leitura corre, o que chega depois é ignorado. Antes, o OEE sumia, o abono era recusado com "Cadastre um tipo de parada" e a base da pasta podia tomar o lugar da aberta.
@@ -40,7 +61,7 @@ Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção
 - **Recado do turno anterior:** a abertura da Operação mostra as observações do turno anterior e quem escreveu (nome atual pelo ID), abaixo do cartão do turno e do aviso de turno aberto. Recado longo fica em 3 linhas, com "Ver tudo". Anterior é o turno do cadastro que terminou até 60 min antes ou depois do começo do atual (sem nenhum, o último que terminou), mais o que começou depois dele: turno extra e turno sobreposto, como o administrativo. Havendo mais de um, cada recado aparece com o turno e o autor. Recado mais antigo não aparece; sem recado, não há cartão. Turno ainda aberto diz isso. Quem abre a Operação só para concluir não vê.
 - **Mesmo turno em duas cópias:** é um só pelo ID, mesmo com o operador corrigido. Vale o fechado por último; no empate, o deste celular, salvo se a equipe já o tem reaberto. Turno apagado neste celular não volta pela equipe (guardado por 10 dias, só neste aparelho; Desfazer desfaz).
 - **Limite:** se o turno foi reaberto na origem e a equipe ainda não recebeu isso, nada no celular mostra a reabertura: aparece o recado do último fechamento conhecido.
-- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, já baixados pelos Indicadores. Celular que só usa a Operação e nunca abriu os Indicadores não baixa a equipe: nele, o recado de outro celular só chega pela Transmissão.
+- **De onde vem o recado:** turnos guardados neste celular, recebidos pela Transmissão ou da equipe, pelo Drive. O celular que só usa a Operação também recebe sozinho (EQUIPE-NA-OPERACAO).
 - **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
 - **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa; envio sem o que seria recusado); `mt-recado` (R1 a R21, com o Linha.html gerado pela Administração, pessoa desativada e leitura negada); `gestao-tela` (rótulo do Waste).
 
@@ -152,6 +173,13 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **Envio:** a Produção publica o campo opcional `metaPrevista` em `porDiaTurno`, só no dia de hoje; o `pacoteDia` copia para `metasHoje[].metaOp`, que já existia. Formato, bases e `exportsVersion` iguais.
 - **Limites:** a meta exige o dia aberto na Produção e o resumo gravado hoje. Com o resumo de ontem, a linha "Meta de hoje por turno" não aparece; a meta de ontem nunca passa por hoje. Pacote de outro dia ainda no celular diz o dia: "Meta de 24/11 por turno". Depois da meia-noite, "hoje" é a data nova, não a do turno da noite em andamento. A meta do turno pode mudar quando outro turno lança (compensação): reenviar o dia.
 - **Teste:** `meta-hoje-celular`.
+
+## ORIGEM-VOLTA · Trocar de pasta durante uma leitura · plataforma 4.0.19, Paradas 3.2.5, Equipamentos 3.12.6, Iniciativas 3.0.16, Linha 360° 3.22.8 (28/12/2026; em revisão)
+
+- **Defeito:** a leitura ou gravação da pasta antiga que terminava depois da troca devolvia a origem da fila à pasta antiga. A alteração seguinte não gravava ("Há alterações pendentes de outra pasta") e, na volta à pasta antiga, podia ser gravada nela.
+- **Regra:** a pasta e a origem mudam no mesmo passo. Leitura ou gravação vencida para sem gravar, sem mudar a tela e sem aviso. Entre duas escolhas, vale a mais nova que foi aceita; a recusada não conta. Alteração feita na pasta de antes enquanto a nova é identificada recusa a troca e grava na pasta dela.
+- **Não mudou:** formato de base e de fila, e as perguntas "Vincular e gravar?" e "Criar a base nesta pasta?".
+- **Teste:** `origem-volta`, nos quatro módulos.
 
 ## LEITURA-CRIA-RECUSADA · Pergunta de criar a base · plataforma 4.0.3, Paradas 3.2.3, Equipamentos 3.12.4, Iniciativas 3.0.14, Linha 360° 3.22.6 (26/12/2026; em revisão)
 

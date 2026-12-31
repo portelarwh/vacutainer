@@ -57,8 +57,10 @@ test('as fatias do CI são equilibradas e o workflow usa todas', () => {
   assert.deepEqual(lista, [...Array(m).keys()].map(i => i + 1));
   assert.ok(wf.includes('--fatia ${{ matrix.fatia }}/' + m + '\n'), 'o total do comando é o tamanho da matriz');
   const somas = dividir(listar(), m).map(f => f.s), min = +/plataforma:[\s\S]*?timeout-minutes: (\d+)/.exec(wf)[1];
+  // o aviso para aumentar a matriz continua em 45 min de testes, por maior que seja o limite; o limite cobre máquina lenta (2,9 vezes, 31/12/2026)
   assert.ok(Math.max(...somas) - Math.min(...somas) <= Math.max(...Object.values(lerTempos())), 'diferença menor que um passo');
-  assert.ok(Math.max(...somas) < min * 60 * .75, 'folga de 25% do limite: maior fatia ' + Math.round(Math.max(...somas) / 60) + ' min de ' + min + '. Aumente a matriz ou meça de novo (scripts/tempos-testes.mjs)');
+  assert.ok(Math.max(...somas) < 45 * 60, 'maior fatia com ' + Math.round(Math.max(...somas) / 60) + ' min de testes, passou de 45. Aumente a matriz ou meça de novo (scripts/tempos-testes.mjs)');
+  assert.ok(min >= 45 * 60 * 2.5 / 60, 'limite do job menor que 2,5 vezes os 45 min: máquina lenta é cortada sem resultado (' + min + ' min)');
 });
 
 test('passo novo, sem tempo medido, entra pela mediana', () => {
