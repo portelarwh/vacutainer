@@ -1526,6 +1526,7 @@ Aprovado pelo responsável em 26/12/2026. Só tela: número, unidade, filtro, me
 - **Pendências e ações.** Sem escolha da pessoa, abre em Minhas; com Minhas vazia, abre em Linha e diz por quê. A escolha vale enquanto a página estiver aberta; recarregar começa de novo. A aba é decidida uma vez por abertura, na primeira leitura terminada, mesmo com erro; depois só a pessoa troca: nem a releitura, nem a página que volta, nem entrar no sistema com a tela aberta (o convite dá lugar à lista da pessoa). Sem pessoa (sem sessão), ou com alguma página em erro, com leitura anterior ou sem resumo, fica em Minhas: não se sabe se está vazia. Pasta sem a base de alguma página também fica em Minhas. `filaAbre` (motor/portal).
 - **Um sinal só.** O desvio e a comparação positivos da Visão geral mostravam "++". `U.pp` já traz o sinal: quem o usa não acrescenta outro.
 - Teste: `testes/plataforma/tela-piloto.cjs` (28, 30 e 31 dias, um dia só, sem meta e sem dados, em 1366×768, 125%, 1920×1080 e 360 px).
+- **Aba repetida (PEND-REPETE, 4.0.21).** A casca repete a aba já na tela (dado novo, entrada de pessoa, pasta que volta): isso não é nova abertura, e a visão fica. Voltar de outro módulo é. Teste `tela-piloto`.
 
 ## WASTE-FIX · Correções do painel do Waste · Waste 3.1.5, plataforma 3.2.29 (07/12/2026)
 

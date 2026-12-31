@@ -82,6 +82,7 @@ const REUNIAO = { '2026-11-24': { semLancamento: true, oee: 0, boa: 0 }, '2026-1
     { const i = structuredClone(bases.inic); Object.assign(i.exports.acoes[1], { responsavelId: '9099', responsavel: 'Pessoa Fictícia de Verificação' }); await grava('inic', i); await p.click('button:has-text("Sincronizar")'); await ate(async () => /Minhas \([1-9]/.test(await nMinhas()), true, 'chegou uma ação para ela'); conf('a leitura nova não troca a visão de quem está lendo', await vis(), 'Linha');
       /* a casca reenvia a aba que já está na tela (entrada de pessoa, pasta que volta, volta ao módulo): não é outra abertura */
       await a.evaluate(() => vacPagina.ir('fila')); await p.waitForTimeout(1500); conf('a casca repete a aba: não é outra abertura', await vis(), 'Linha');
+      await p.click('nav [title="Produção"]'); await require('./quadro-pronto.cjs')(p, 'Módulo Produção'); await p.waitForTimeout(800); await p.click('nav [title="Visão da linha"]'); await PEND(); await ate(vis, 'Minhas', 'volta de outro módulo é outra abertura: com item seu, Minhas');
       await REU(); await PEND(); await ate(vis, 'Minhas', 'na próxima abertura, com item seu: Minhas'); }
 
     /* não se sabe se Minhas está vazia: fonte ilegível, ainda não lida ou sem pessoa */
