@@ -46,7 +46,7 @@ Seção E do [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Correm ao lado da lista 1 e
 
 | Nº | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|---|
-| 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. | P |
+| 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. Em 31/12/2026 uma máquina 2,9 vezes mais lenta foi cortada em 60 min: o limite do job passou a 120 min e os tempos foram medidos de novo. | P |
 | 2 | CI-NOVOS-ANTES | A fazer | Teste novo ou alterado roda primeiro no CI: a falha aparece em minutos. | P |
 | 3 | CI-ESTAVEL | Quatro casos resolvidos | Estabilizar os testes sensíveis à carga. `leitura-cria-motivo` era defeito do produto (LEITURA-CRIA-RECUSADA, 4.0.3). `tlogin` cruzava a virada do turno; agora usa hora fixa. `casca-rota-volta` contava as próprias leituras no limite de 1 s e reprovou a main em 26/12/2026; agora conta só as da casca, com o aviso do módulo seguro durante a medição. `leitura-cria-recusada` falhou em 28/12/2026 por defeito do produto (ORIGEM-VOLTA, 4.0.19). **Falta:** procurar outros testes que dependem da hora real. | M |
 | 4 | CI-NAO-VERIFICADO | A fazer | "Não verificado" reprova no CI; local, continua aviso. | P |
