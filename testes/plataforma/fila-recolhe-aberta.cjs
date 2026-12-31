@@ -21,8 +21,11 @@ if (so && !abas.MOD.some(m => m[0] === so)) { console.error('Módulo desconhecid
         const conf = () => B.f.evaluate(() => FS.conf.map(c => c.copia.config && c.copia.config.zzMesmo)); await T.ate(async () => (await conf()).includes(V[1]), 'não recolheu'); await T.vazia([B]); assert.equal(T.valor(await T.ler(P1)), V[0]); assert.ok(!(await conf()).includes(V[0])); });
       /* no Waste só uma aba por vez tem alteração por gravar: a outra altera depois que ela fecha, sem ter visto o que ela fez. Fica o que foi feito antes, e a 2ª pessoa é avisada */
       else await caso('mesmo campo: a aba fecha com a alteração por gravar e outra altera em seguida: a primeira grava e a segunda não passa por cima calada', async () => {
-        if (C.aberta) await T.fecha(C); if (!A.aberta) await T.abre(A); await T.fora(A, true); await T.fora(B, true); await T.hora(10); await T.campo(A, 'V1'); await A.p.waitForTimeout(500); await T.fecha(A); await T.hora(20);
-        const r = await T.campo(B, 'V2').then(() => '', e => e.message); await T.vazia([B]); assert.equal(T.valor(await T.ler(P1)), 'V1');
+        if (C.aberta) await T.fecha(C); if (!A.aberta) await T.abre(A); await T.fora(A, true); await T.fora(B, true);
+        /* B só recolhe quando começa a gravar, já com o que viu na tela. Se recolhesse antes de digitar, teria visto o V1, e gravar V2 seria o certo (falhou no CI da 4.0.20) */
+        await B.f.evaluate(() => { const F = vacFila('perdas'), r = F.recolher, c = commit; let digitou = false; F.recolher = async () => digitou ? r() : []; commit = (...a) => { digitou = true; return c(...a); }; window.__solta = () => { F.recolher = r; commit = c; }; });
+        await T.hora(10); await T.campo(A, 'V1'); await A.p.waitForTimeout(500); await T.fecha(A); await T.hora(20);
+        const r = await T.campo(B, 'V2').then(() => '', e => e.message); await B.f.evaluate(() => window.__solta()); await T.vazia([B]); assert.equal(T.valor(await T.ler(P1)), 'V1');
         const nao = await B.f.evaluate(async () => (await WF.lerNao()).map(n => n.op.a.v.texto)); assert.ok(/mudou o mesmo campo/.test(r) || nao.join() === 'V2', 'calada: ' + r + ' · ' + nao);
         await B.f.evaluate(async () => { await WF.tiraNao(WF.nao.map(n => n.op.qid)); WF.mostra(); }); });
       await caso('reserva de aba que não existe mais, com a alteração já na fila de outra aba aberta: só a dona grava', async () => {
