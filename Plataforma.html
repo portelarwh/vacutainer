@@ -43504,7 +43504,7 @@ const MATRIZ_PROPOSTA={"OUT": ["Tullip A", "Tullip B", "Packout", "Metro", "Cap 
    PARADAS · núcleo (pasta, base, fila de gravação, backups, cadastro, utilidades)
    ===================================================================================== */
 const PAGE={id:'paradas',titulo:'Paradas · Análise de falhas e paradas de máquina',tituloCurto:'Paradas',subtitulo:'Análise de falhas e paradas de máquina',
-  versao:'3.2.5',estado:'atualizacao',estadoNota:"Matriz, componentes e limite de microparada passam a vir só da Administração; eventos da Produção entram como sugestão.",baseFile:'paradas-base.json',backupDir:'00. Backups/Paradas',busca:q=>buscaPagina(q)};
+  versao:'3.2.6',estado:'atualizacao',estadoNota:"Matriz, componentes e limite de microparada passam a vir só da Administração; eventos da Produção entram como sugestão.",baseFile:'paradas-base.json',backupDir:'00. Backups/Paradas',busca:q=>buscaPagina(q)};
 const APP_VERSION=PAGE.versao;
 const CAD_FILE='vacutainer-cadastros.json',OEE_FILE='oee-vacutainer-base.json';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -43677,7 +43677,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   const L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.qid));
   this.queue=L.filter(o=>!naFila.has(o.qid)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
  commit(op){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
- op.em=new Date().toISOString();op.por=user();vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
+ op.em=new Date().toISOString();op.por=user();op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
  async save(){if(this.test){this.queue=[];renderTop();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();renderTop();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;renderTop();
@@ -45174,7 +45174,7 @@ button.fs-gal-i{cursor:pointer}button.fs-gal-i:hover{border-color:var(--muted)}.
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
 <script>
-const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.12.6",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
+const PAGE={id:"equip",titulo:"Equipamentos · Máquinas da linha e manutenção",tituloCurto:"Equipamentos",subtitulo:"Ficha, OS, TAGs e AM/TPM",versao:"3.12.7",baseFile:"equipamentos-base.json",backupDir:"00. Backups/Equipamentos",estado:"atualizacao",estadoNota:"Primeira versão: ficha, ordens de serviço, TAGs e estrutura AM/TPM. MES e conteúdo dos padrões chegam nas próximas etapas."};
 const APP_VERSION=PAGE.versao;
 /* ---------- vac-cabecalho v2 · JS (igual em todas as páginas) ---------- */
 const VAC_CAB_VERSAO=2;
@@ -45391,7 +45391,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
  const vale=vacMesmaOrigem(this),todas=await this.fila.confirmadas(864e5);if(!vale())return 0;vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
   const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
+ commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();topo();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
   if(this.saving){this.again=true;return}this.saving=true;topo();
@@ -78862,16 +78862,16 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
-      "version": "3.2.5",
-      "sha256": "6bc346f6a3e3772de5d52040d87653b519fa4715d5f960a7e3e7a1dd1085fc1c",
-      "bytes": 1192429
+      "version": "3.2.6",
+      "sha256": "75ffd373b312d25f2c2ca8591eda59d1127d348acf9bb8c7c955795a8abdc1b1",
+      "bytes": 1192456
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
-      "version": "3.12.6",
-      "sha256": "d9d6f36e789ccd9b6ef41f69b3bb8d9a8b9d402ea1dcfe3142b070b519284fd5",
-      "bytes": 1110828
+      "version": "3.12.7",
+      "sha256": "164d51bb91d63ec3a1f6d8f602d78cf72503d6d94438f34d11643632d36a7981",
+      "bytes": 1110855
     },
     {
       "id": "inic",
@@ -78905,7 +78905,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b4285e0399354b6d0d549582fd28e42428c5ec4199a12607d31aa332e696d211",
+  "enginesSha256": "413c0405c2d7463459e1950d9d4f1894cb15c082e0e0726b3b57d4a5855d1219",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78977,7 +78977,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const SEM_ID = 'sem a identidade da base (baseId): montada fora da plataforma, abre só para consulta; restaure um backup ou comece uma base nova';   /* TROCA-BASE-ID */
 const VAC_CAD_FORMATO = 3;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.2.14","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.5","equip":"3.12.6","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.14"};
+const VERSOES = {"oee":"3.2.14","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.6","equip":"3.12.7","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.14"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 2 },
@@ -83298,8 +83298,7 @@ async function lerDoEscopo(scope, banco, chave) {
   }
 }
 /* só o que é de outra pessoa, por módulo: { modulo, nomes, guardados, minha }. Quem decide é o ID (contrato 8): o nome é o atual do cadastro, ou o guardado se o ID saiu dele; se for igual ao de
-   quem está aqui, diz que é outra pessoa. Registro sem ID (Paradas e Equipamentos guardam só o nome) não é ligado a ninguém: vai em guardados, dito como gravado sem código. Igual ao de quem está aqui, só aparece se o
-   cadastro tem outra pessoa com esse nome */
+   quem está aqui, diz que é outra pessoa. Registro sem ID não é ligado a ninguém, nem a quem está aqui: vai em guardados, dito como gravado sem código, mesmo com nome igual */
 function filaDeOutros(donos, eu, usuarios) {
   const G = /* @__PURE__ */ new Map(), norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(), U = usuarios || [], meu = String(eu?.id || "");
   const meuNome = norm(U.find((u) => String(u.codigo) === meu)?.nome || eu?.nome), poe = (L, n) => n &amp;&amp; !L.includes(n) &amp;&amp; L.push(n);
@@ -83307,7 +83306,7 @@ function filaDeOutros(donos, eu, usuarios) {
     if (!G.has(d.modulo)) G.set(d.modulo, { modulo: d.modulo, nomes: [], guardados: [], minha: false });
     const g = G.get(d.modulo), escrito = d.nome === "Sem nome" ? "" : d.nome;
     if (!d.id) {
-      if (norm(escrito) !== meuNome || U.filter((u) => norm(u.nome) === meuNome).length > 1) poe(g.guardados, escrito);
+      poe(g.guardados, escrito);
     } else if (d.id === meu) g.minha = true;
     else {
       const nome = U.find((u) => String(u.codigo) === d.id)?.nome || escrito;

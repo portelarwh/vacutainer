@@ -52,7 +52,7 @@ test("FILA-DE-QUEM-SAIU: dono pelo ID, nome atual ou guardado, sem repetir a res
   const donos = await donosDaFila("A", [fila("linha", { porId: "1", por: "Ana Antiga" }), fila("linha", { porId: "7", por: "Saiu do cadastro" }), fila("linha", { porId: "8" }), fila("gel", { por: "Respons\xE1vel digitado" }), fila("paradas", { por: "Bia" }), fila("equip", { por: "Nome solto" }), fila("inic", { porId: "2", por: "Bia" }),
     { banco: "oee-vacutainer-app", chave: "pend:1", v: { ids: ["b"], db: { auditLog: [{ id: "a", userId: "2", user: "Bia" }, { id: "b", userId: "1", user: "Ana" }] } } }], store);
   const U = [{ codigo: "1", nome: "Ana" }, { codigo: "2", nome: "Bia" }], de = (eu) => Object.fromEntries(filaDeOutros(donos, eu, U).map((g) => [g.modulo, g.nomes.join("|") + (g.guardados.length ? "?" + g.guardados.join("|") : "") + (g.minha ? "+eu" : "")]));
-  assert.deepEqual(de({ id: "2", nome: "Bia" }), { linha: "Ana|Saiu do cadastro|outra pessoa", oee: "Ana", equip: "?Nome solto" });
+  assert.deepEqual(de({ id: "2", nome: "Bia" }), { linha: "Ana|Saiu do cadastro|outra pessoa", oee: "Ana", paradas: "?Bia", equip: "?Nome solto" });
   assert.deepEqual(de({ id: "1", nome: "Ana" }), { linha: "Saiu do cadastro|outra pessoa+eu", paradas: "?Bia", equip: "?Nome solto", inic: "Bia" });
   /* o nome mudou no cadastro: a parte técnica da parada leva o ID de quem a fez, e a própria pessoa é reconhecida; sem ID, segue só o nome gravado */
   const tec = await donosDaFila("Z", [fila("paradas", { k: "mapf", por: "Bia Antiga", f: { por: "Bia Antiga", porId: "2" } })], { length: 0 }), cfg = await donosDaFila("Z", [fila("paradas", { k: "cfg", por: "Bia Antiga" })], { length: 0 }), dito = (d, id) => textoQuemDeixou(filaDeOutros(d, { id }, U), (m) => m);
