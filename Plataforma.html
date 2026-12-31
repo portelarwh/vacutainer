@@ -6378,7 +6378,7 @@ function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick())
         entrar pelo ID (autocadastro como Consulta); página inicial por perfil (1x por sessão); vigência gravada não se edita (desativar com motivo); painel de vigências; semáforo central; saída do modo de teste.
    1.1.2: aviso da carga diz qual base foi lida.  1.5: páginas Paradas, Máquinas, Manutenção e Projetos na lista (aparecem quando o HTML chega na pasta).  1.4: lista técnica pela CS12 multinível (itens = nível 1, estrutura = níveis 2+); CS03 sai.  1.3: cabeçalho comum (vac-cabecalho v2: barra do sistema + página + abas), busca Ctrl K, acabamento V1.90, Versões com cabeçalho e último backup.  1.2: Configuração › Versões das páginas (versão e data de cada HTML, gravação das bases, cópias repetidas, histórico).
    ===================================================================== */
-const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.1.14',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
+const PAGE={id:'portal',titulo:"Administração · Linha Vacutainer",tituloCurto:"Administração",subtitulo:'Sistemas de gestão da linha',versao:'3.1.15',baseFile:'portal-base.json',idb:'vac-portal',backupDir:'00. Backups/Portal',
  vazio:()=>({schema:'portal-base',schemaVersion:2,rev:0,config:{modulos:{},avisoDias:30,notas:{}},audit:[]}),
  /* itens do Portal para a busca Ctrl K: cadastro, pendências e telas */
  busca:q=>{const R=[],D=Cad.D;if(D)for(const t of CAD_ORD){for(const it of D[t]||[]){const c=String(it[kOf(t)]),nm=t==='bom'?((cadItem('catalogos',it.catalogo)||{}).nome||''):it.nome||'';if(norm(c+' '+nm).includes(q))R.push({tipo:CAD_T[t].um,txt:c+(nm?' · '+nm:''),sub:'Cadastros'+(cadAtivo(t,it,D)?'':' · inativo'),href:'#cadastros/'+t+'/'+encodeURIComponent(c)});if(R.length>30)break}}
@@ -7693,6 +7693,8 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
    curtas (macro, sem detalhe técnico). REGRA: toda versão nova da plataforma ganha uma entrada aqui, a mais recente primeiro
    (AGENTS.md e CLAUDE.md). Tipos: nova (função nova), melhoria (algo que já existia ficou melhor), correcao (erro corrigido). */
 const NOVIDADES=[
+ {v:'4.0.22',d:'2026-12-31',itens:[
+  ['correção','Linha 3.1.5: na mensagem de WhatsApp da Operação, a bolinha do OEE usa as mesmas cores de Administração › Parâmetros (verde, amarelo, vermelho). Gere o Linha.html de novo e reenvie.']]},
  {v:'4.0.21',d:'2026-12-31',itens:[
   ['correção','Pendências e ações: a tela não troca mais sozinha de "Linha" para "Minhas" quando chega dado novo ou a pessoa entra.']]},
  {v:'4.0.20',d:'2026-12-31',itens:[
@@ -10047,6 +10049,8 @@ const MT_APP={
    ||(fa&amp;&amp;P&amp;&amp;pega(m=>!m.catalogo&amp;&amp;S(m.familia)===fa&amp;&amp;S(m.equipamento)===P))||(fa&amp;&amp;pega(m=>!m.catalogo&amp;&amp;S(m.familia)===fa&amp;&amp;!m.equipamento))
    ||(P&amp;&amp;pega(m=>!m.catalogo&amp;&amp;!m.familia&amp;&amp;S(m.equipamento)===P))||pega(m=>!m.catalogo&amp;&amp;!m.familia&amp;&amp;!m.equipamento);
   const base=hit&amp;&amp;+hit.v.pph>0?+hit.v.pph:pph,oee=hit?+hit.v.oeeMetaPct/100:null;return{meta:Math.round(base*(oee==null?1:oee)/100)/10,oee,pph:base}},
+ /* faixa de cor do OEE (Administração › Parâmetros), com os mesmos padrões do vacSemaforo: vai no app (mensagem do WhatsApp) e no pacote dos Indicadores */
+ faixaOee(D){const P=(D&amp;&amp;D.parametros)||{},v=+P.semaforoVerdePct||100;return{v,a:P.semaforoAmarelo===false?v:+P.semaforoAmareloPct||90}},
  gelCat(D,c,d){const g=c.gel&amp;&amp;this.vig(c.gel.vig,d);if(g&amp;&amp;+g.gTubo>0)return+g.gTubo;
   const gel=new Set((D.materiais||[]).filter(m=>m&amp;&amp;m.tipo==='gel').map(m=>String(m.codigo))),b=(D.bom||[]).find(x=>x&amp;&amp;String(x.catalogo)===String(c.codigo)),v=b&amp;&amp;this.vig(b.vigencias,d);
   if(!v)return 0;const it=(v.itens||[]).concat(v.estrutura||[]).find(i=>gel.has(String(i.material)));return it?+it.qtdPorMilheiro||0:0},   /* kg por mil tubos = g por tubo */
@@ -10072,7 +10076,7 @@ const MT_APP={
   const pessoas=(prod.length?prod:U).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
   const todos=this.todos(U,pessoas);   /* 3.2.40 · "Não estou na lista": quem não é da produção (ex.: o técnico que lança o turno nas férias) */
   return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:30,turnos,jornadas,turnosVig,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,this.catPar(parAt[i])])),
-   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),alertas:this.alertas(D),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
+   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),alertas:this.alertas(D),faixaOee:this.faixaOee(D),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
  /* 3.2.75 · Linha 2.13.0, Fase 2 (pedido do responsável, 13/12/2026): limites dos avisos do Meu Turno (parametros.celular.alertas = {horaPct, scrapPct}).
     Só avisam no celular; não bloqueiam nem mudam número. Vazio = padrão do app: hora acima de 150% do plano e scrap acima de 2,5%. */
  ALERTA_PADRAO:{horaPct:150,scrapPct:2.5},
@@ -10149,7 +10153,7 @@ const MT_APP={
     paradasPeriodo) e o retrato do momento (Waste do mês, OS, ações, plano). Sem cálculo novo; ausência vai como null, nunca como zero. */
  pacoteGestao(n=7){const hoje=todayISO(),o=exAgora('oee'),pex=exAgora('paradas'),ini=exAgora('inic'),eq=exAgora('equip'),pe=exAgora('perdas');
   /* COR-CELULAR: a faixa de cor de Administração › Parâmetros vai em cada dia (campo opcional), com os mesmos padrões do vacSemaforo */
-  const pf=(vacCad()||{}).parametros||{},fv=+pf.semaforoVerdePct||100,faixa={v:fv,a:pf.semaforoAmarelo===false?fv:+pf.semaforoAmareloPct||90};
+  const faixa=this.faixaOee(vacCad());
   const nn=v=>v==null||!Number.isFinite(+v)?null:+v,dias=[];
   /* de 00:00 ao fim do turno da noite, o dia de ontem completo ainda está em andamento: a cor da Produção boa usa a meta sem arredondar (N-HOJE), como nas telas; metaCor é opcional. Com hora faltando o pacote leva o dia inteiro, sem o campo */
   const oh=o&amp;&amp;oeeHoje(o),mc=(L,d,t)=>{const r=(oh&amp;&amp;oh[L]||[]).find(x=>x.dia===d&amp;&amp;(t==null||x.turno===t));return r&amp;&amp;!r.hoje&amp;&amp;r.metaCor>0?{metaCor:r.metaCor}:{}};
@@ -10571,7 +10575,9 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
   ${m.maqs.length?'':'<p class="small muted">Cadastre equipamentos para ligar a Manutenção no Linha.html.</p>'}`})()}</div>`;
- {const ta=$('#mtWa'),pv=$('#mtWaPrev'),prev=()=>{if(pv)pv.textContent=MT_APP.waPreencher((ta&amp;&amp;ta.value.trim())?ta.value:MT_APP.WA_PADRAO,MT_APP.WA_EXEMPLO).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+((ta&amp;&amp;ta.value.trim())?'':'\n\n(mensagem padrão do app)')};
+ {const ta=$('#mtWa'),pv=$('#mtWaPrev'),
+  /* COR-WHATSAPP: as bolinhas do OEE de exemplo (70,6% e 71,3%, meta 77,5%) seguem a faixa dos Parâmetros, como no app */
+  waEx=()=>{const F=MT_APP.faixaOee(Cad.D),b=v=>v/77.5>=F.v/100-1e-9?'🟢':v/77.5>=F.a/100-1e-9?'🟡':'🔴',E=MT_APP.WA_EXEMPLO;return{...E,semaforo_oee:b(70.6),bloco_dia:E.bloco_dia.replace(/\S+ \*OEE do dia/u,b(71.3)+' *OEE do dia')}},prev=()=>{if(pv)pv.textContent=MT_APP.waPreencher((ta&amp;&amp;ta.value.trim())?ta.value:MT_APP.WA_PADRAO,waEx()).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+((ta&amp;&amp;ta.value.trim())?'':'\n\n(mensagem padrão do app)')};
   if(ta){ta.addEventListener('input',prev);prev();
    $$('#mtWaMarcas [data-wa]').forEach(b=>b.onclick=()=>{const s=ta.selectionStart??ta.value.length,e=ta.selectionEnd??s,ins='{'+b.dataset.wa+'}';ta.value=ta.value.slice(0,s)+ins+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.length;prev()});
    const pad=$('#mtWaPad');if(pad)pad.onclick=()=>{ta.value=MT_APP.WA_PADRAO;prev()};
@@ -65552,7 +65558,7 @@ const hm2min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return hojeISO(d)};
 function toast(t,ac){const e=document.createElement('div');e.className='toast';e.textContent=t;if(ac){const b=document.createElement('button');b.className='tact';b.textContent=ac.txt;b.onclick=()=>{ac.fn();e.remove()};e.appendChild(b)}document.body.appendChild(e);setTimeout(()=>e.remove(),ac?(ac.ms||5000):2600)}   /* 1.4 · toast com ação (Desfazer) */
-const VERSAO='3.1.4';
+const VERSAO='3.1.5';
 /* o arquivo é enviado aos celulares e aberto direto (sem servidor): se o navegador que abriu não guarda dados, o operador é avisado */
 const GUARDA=(()=>{try{localStorage.setItem('mt.teste','1');localStorage.removeItem('mt.teste');return true}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mt.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mt.'+k,JSON.stringify(v));return true}catch(e){toast('Não gravou neste celular (memória cheia?): exporte o histórico e tente de novo');return false}}};   /* 0.8 · A21: quem chama sabe se gravou */
@@ -66344,7 +66350,7 @@ function fecharTurno(T){if(!versaoAtual())return;const invalido=document.querySe
 const WA_MARCAS=['linha','turno','data','operador','catalogo','lote','op','producao','plano','unidade','aderencia','semaforo','paradas_min','paradas_motivos','scrap','gel','hora_a_hora','obs'];
 /* 0.9 · WhatsApp em blocos (pedido do responsável, 28/11/2026): blocos curtos com títulos em negrito; as tabelas vão entre três crases
    (fonte monoespaçada no WhatsApp) e são alinhadas com espaços (padStart/padEnd, nunca tabulação), com até 26 caracteres por linha para caber
-   em qualquer aparelho; hora como 06h (06:00 vira link em alguns aparelhos); 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, "—"
+   em qualquer aparelho; hora como 06h (06:00 vira link em alguns aparelhos); 🟢 produção igual ou acima da meta, 🔴 abaixo (o OEE usa a faixa, ver waOee); sem dado, "—"
    (ausência não é zero). Os blocos opcionais (paradas, scrap por estação, gel, observações) só aparecem quando há o que mostrar. */
 /* 1.1 · WhatsApp no padrão do responsável (07/12/2026), para não desalinhar nem quebrar linha no celular: cada tabela entre três crases
    com uma linha vazia antes e depois (waTab); no máximo 25 colunas por linha (legenda de imagem quebra acima disso); colunas separadas por
@@ -66363,12 +66369,15 @@ function waGrade(C,R){const tx=v=>v==null||v===''?'-':String(v),L=R.map(r=>r==='
  return waTab([lin(C.map(([t])=>t)),...L.map(r=>r==='-'?'-'.repeat(larg(sep)):lin(r))])}
 const waSt=(re,pl)=>re==null||pl==null?'—':re>=pl?'🟢':'🔴';     /* fora das tabelas */
 const waStT=(re,pl)=>re==null||pl==null?'-':re>=pl?'🟢':'🔴';    /* dentro das tabelas: 3.2.41, as bolinhas (pedido do responsável, 07/12/2026: o !! sai) */
+/* COR-WHATSAPP: a bolinha do OEE usa a faixa de Administração › Parâmetros (CFG.faixaOee = {v, a} em %), a mesma conta dos Indicadores; sem valor ou com meta
+   vazia ou 0, ⚪. App gerado antes, sem a faixa: verde na meta, vermelho abaixo. Produção (plano x meta e hora a hora) continua só verde ou vermelho. */
+const waOee=(v,m)=>{if(v==null||!(m>0))return'⚪';const F=CFG.faixaOee,r=v/m;if(!(F&amp;&amp;+F.v>0&amp;&amp;+F.a>0))return r>=1-1e-9?'🟢':'🔴';return r>=F.v/100-1e-9?'🟢':r>=F.a/100-1e-9?'🟡':'🔴'};
 const pcW=v=>v==null?'—':nf(v*100,1)+'%',pcT=v=>v==null?null:nf(v*100,1)+'%';
 /* 1.0 · bloco do dia: turnos anteriores (* informados do quadro) e o atual; DIA = Σ boa ÷ Σ capacidade; falta um turno, o dia fica "—" */
 function blocoDia(T){const D=diaDe(T),n=seqDe(T).length,pos=seqDe(T).findIndex(x=>x.c===T.turno)+1,nb=v=>v==null?null:nf(v);
  const tab=waGrade([['TUR','e'],['BOA','d'],['CAP','d'],['OEE','d']],[...D.L.map(x=>[x.c+(x.ant?'*':''),nb(x.boa),nb(x.cap),pcT(x.oee)]),'-',['DIA',nb(D.boa),nb(D.cap),pcT(D.oee)]]);
  const tit=`📅 *DIA ${br(T.data).slice(0,5)} ATÉ O ${String((turnoDoT(T)||{}).n||T.turno).toUpperCase()}* (${pos} de ${n} turnos)`;
- const fim=D.oee==null?`⚪ *OEE do dia: —* (falta ${D.faltam.join(', ')})`:`${waSt(D.oee,D.meta)} *OEE do dia: ${pcW(D.oee)}* (meta ${pcW(D.meta)})`;
+ const fim=D.oee==null?`⚪ *OEE do dia: —* (falta ${D.faltam.join(', ')})`:`${waOee(D.oee,D.meta)} *OEE do dia: ${pcW(D.oee)}* (meta ${pcW(D.meta)})`;
  return tit+tab+fim+(D.L.some(x=>x.ant)?'\n(*) informado pelo quadro':'')}
 function waCampos(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno},c=r.c;
  const algum=r.falta<T.slots.length;   /* nenhuma hora lançada: o total é ausente (-), não zero */
@@ -66387,7 +66396,7 @@ function waCampos(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno},c=r.c;
   scrap:r.scrap==null?'—':nf(r.scrap)+' tubos'+(r.scrapPct!=null?` (${nf(r.scrapPct*100,2)}%)`:''),
   gel:c&amp;&amp;c.gel?`real ${r.gR==null?'—':nf(r.gR,1)+' kg'} · teórico ${nf(r.gT,1)} kg${r.gIdx!=null?` (${nf(r.gIdx*100,1)}%)`:''}`:'',hora_a_hora:H,
   nota_unidade:u==='mil'?'Valores em milhares de tubos.':u?`Valores em ${u}.`:'',
-  oee_turno:pcW(r.oee),oee_meta:pcW(r.oeeMeta),semaforo_oee:r.oee==null||r.oeeMeta==null?'⚪':waSt(r.oee,r.oeeMeta),capacidade:r.cap==null?'—':nf(r.cap),tempo:r.tempoMin==null?'—':Math.floor(r.tempoMin/60)+'h'+(r.tempoMin%60?String(r.tempoMin%60).padStart(2,'0'):''),
+  oee_turno:pcW(r.oee),oee_meta:pcW(r.oeeMeta),semaforo_oee:waOee(r.oee,r.oeeMeta),capacidade:r.cap==null?'—':nf(r.cap),tempo:r.tempoMin==null?'—':Math.floor(r.tempoMin/60)+'h'+(r.tempoMin%60?String(r.tempoMin%60).padStart(2,'0'):''),
   bloco_dia:blocoDia(T),bloco_paradas:par,bloco_scrap:scr,bloco_gel:gel,bloco_obs:T.obs?'📝 *OBSERVAÇÕES*\n'+T.obs:'',obs:T.obs||''}}
 function waPreencher(modelo,V){return String(modelo).replace(/\{([a-z_]+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(V,k)?V[k]:m)}
 /* 0.7 · APP-CEL fase 3, parte 2: ordens e lotes do pacote do dia (Linha.html › Atualizar cadastro ou dia) viram a lista do campo Lote;
@@ -69363,7 +69372,7 @@ var qrcode = function() {
    modos de falha e pessoas (só ID, nome e turno). Os dados ficam só no celular; nada sai sozinho. */
 const FONTE='<!doctype html>\n'+document.documentElement.outerHTML;
 const CFG_EMB=/*CFG*/null/*CFG*/;
-const VERSAO='3.1.4';
+const VERSAO='3.1.5';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -71132,7 +71141,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 <main id="g"></main>
 <script>
 (function(){
- const VERSAO='3.1.4',G=window.VAC_GESTAO,el=document.getElementById('g');
+ const VERSAO='3.1.5',G=window.VAC_GESTAO,el=document.getElementById('g');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const num=v=>v!=null&amp;&amp;Number.isFinite(+v);
  const int=v=>num(v)?Math.round(+v).toLocaleString('pt-BR'):'—';
@@ -72166,7 +72175,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
 @@vac:celular/checklist-turno@@</script>
 <script>
 (function(){
- const VERSAO='3.1.4',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
+ const VERSAO='3.1.5',MD=window.VAC_LINHA_MODELOS,el=document.getElementById('c');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),vz=v=>v==null||v===''?'—':esc(v);
  const dh=iso=>{const d=new Date(iso);return isNaN(d)?'—':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
@@ -72525,7 +72534,7 @@ a.it{position:relative;padding-right:28px}a.it::after{content:'›';position:abs
 <main id="k"></main>
 <script>
 (function(){
- const VERSAO='3.1.4',el=document.getElementById('k');
+ const VERSAO='3.1.5',el=document.getElementById('k');
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  const p2=n=>String(n).padStart(2,'0'),dia=iso=>{const d=new Date(iso);return isNaN(d)?'':p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()};
  const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -73807,7 +73816,7 @@ if(VAC_MARCAS_TXT){try{(0,eval)(VAC_MARCAS_TXT)}catch(e){}}
 /* avisos · regras do lembrete ao técnico (celular/avisos-regras), as mesmas do receptor; sem o bloco, o app fica como antes */
 if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nreturn contratoAvisos()')()}catch(e){}}
 (function(){
- const VERSAO='3.1.4',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+ const VERSAO='3.1.5',K='linha.modulo',ls={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
  const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
  /* CEL-11 (QA 21/12/2026): carimbo com fuso (…Z) vira a data do relógio local antes de cortar; data pura e hora local continuam como vieram */
  const diaLocal=v=>{const t=String(v||'');if(/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(t)){const d=new Date(t);if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}return t.slice(0,10)};
@@ -78904,15 +78913,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
-      "version": "3.1.14",
-      "sha256": "156ff71fd09a5eedd2ed9643ca51b50683e07ea56753b3c0b9f0b4b0d4de8c13",
-      "bytes": 2056583
+      "version": "3.1.15",
+      "sha256": "c539eb3c3731309b71d1c8177292b28b27dc88d3b5a5b399fcff1c68224be71b",
+      "bytes": 2057407
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a8fde8ff4576c248d4fc9b0b158f850c2ac638b341757ee54316b21482088254",
+  "enginesSha256": "451536137212ce16228aee05f8cd4aa013124904504a4d740a6ba867c8caa53f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -78984,7 +78993,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const SEM_ID = 'sem a identidade da base (baseId): montada fora da plataforma, abre só para consulta; restaure um backup ou comece uma base nova';   /* TROCA-BASE-ID */
 const VAC_CAD_FORMATO = 3;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.2.14","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.6","equip":"3.12.7","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.14"};
+const VERSOES = {"oee":"3.2.14","perdas":"3.1.28","gel":"3.1.7","paradas":"3.2.6","equip":"3.12.7","inic":"3.0.16","linha":"3.22.8","projetos":"3.0.0","portal":"3.1.15"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 2 },
@@ -79599,7 +79608,7 @@ import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } f
 import { ModuleFrame } from "vac:modulo/components/ModuleFrame";
 import manifest from "vac:recurso/manifesto";
 import { ModuleTabs } from "vac:modulo/components/ModuleTabs";
-const VERSION = "4.0.21";
+const VERSION = "4.0.22";
 /* Navegação 1.3.0 (16/11/2026): Visão da linha, Relatórios e Importações têm abas; as que mostram uma tela do
    Portal (motor da Administração) trazem o 3º campo com a aba dele. Administração fica só com cadastros e configuração. */
 const SHELL_TABS = {

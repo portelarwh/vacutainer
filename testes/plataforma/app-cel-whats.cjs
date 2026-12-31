@@ -31,6 +31,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.fill('#mtWa', MODELO);
     const prev = await f.locator('#mtWaPrev').innerText();
     assert.match(prev, /Turno 2º Turno de 28\/11\/2026 · Linha Vacutainer/); assert.match(prev, /Operador: Pessoa Fictícia/); assert.match(prev, /432\/476 mil \(91%\)/); assert.match(prev, /\{xyz\}/);
+    await f.fill('#mtWa', '{semaforo_oee}\n{bloco_dia}');
+    assert.match(await f.locator('#mtWaPrev').innerText(), /^🟡[\s\S]*🟡 \*OEE do dia/u, 'a prévia pinta o OEE de exemplo (91% e 92% da meta) pela faixa dos Parâmetros');
     await f.click('[data-wa="obs"]'); assert.match(await f.inputValue('#mtWa'), /\{obs\}$/, 'o botão do marcador insere {obs} no cursor');
     await f.fill('#mtWa', MODELO); await f.click('#mtWaOk');
     await f.waitForFunction(m => (((Cad.D.parametros || {}).celular || {}).mensagemWhats) === m, MODELO, { timeout: 15000 });
@@ -52,6 +54,22 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.match(txt, new RegExp('^Turno .+ de \\d\\d/\\d\\d/\\d{4} · ' + cfg.linha.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.match(txt, new RegExp('Operador: ' + cfg.pessoas[0].n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); assert.match(txt, /\n[🟢🟡🔴⚪] 50\/[\d.,]+ mil \(/u); assert.match(txt, /Paradas: 0 min/); assert.match(txt, /\{xyz\}$/);
     console.log('ok no celular: rodapé "' + rodape.split(' · ').slice(-2).join(' · ') + '"; WhatsApp pelo modelo: ' + JSON.stringify(txt.split('\n')[0]));
+
+    // 3b. COR-WHATSAPP (31/12/2026): a bolinha do OEE (turno e dia) segue a faixa de Administração › Parâmetros, como nos Indicadores; plano x meta não muda
+    assert.deepEqual(cfg.faixaOee, { v: 100, a: 90 }, 'o app gerado leva a faixa padrão');
+    assert.deepEqual(await f.evaluate(() => { const D = structuredClone(Cad.D), faixa = P => { D.parametros = P; return MT_APP.cfg(D).c.faixaOee; };
+      return [faixa({ semaforoVerdePct: 95, semaforoAmareloPct: 85 }), faixa({ semaforoVerdePct: 95, semaforoAmarelo: false })]; }), [{ v: 95, a: 85 }, { v: 95, a: 95 }], 'a faixa do app é a dos Parâmetros; sem amarelo, o limite é o do verde');
+    const bolas = (razao, faixa) => m.evaluate(({ razao, faixa }) => { const T = structuredClone(atual()); const oee = resumo(T).oee, meta = razao == null ? 0 : oee / razao;
+      const antes = [CFG.faixaOee, CFG.modeloWa, CFG.cats.map(c => c.oeeMeta)]; CFG.faixaOee = faixa; CFG.modeloWa = ''; CFG.cats.forEach(c => c.oeeMeta = meta); if (T.catSnap) T.catSnap.oeeMeta = meta;
+      try { const t = txtWA(T), b = re => (t.match(re) || [])[1]; return [b(/(\S+) \*OEE do turno:/u), b(/(\S+) \*OEE do dia:/u), b(/(\S+) \*Plano x meta:/u)]; }
+      finally { [CFG.faixaOee, CFG.modeloWa] = antes; CFG.cats.forEach((c, i) => c.oeeMeta = antes[2][i]); } }, { razao, faixa });
+    const F = { v: 100, a: 90 }, plano = (await bolas(1, F))[2], dia = (await bolas(1, F))[1] !== '⚪';
+    for (const [razao, faixa, cor, nome] of [[1, F, '🟢', 'na meta'], [.95, F, '🟡', '95% da meta'], [.9, F, '🟡', '90% exato'], [.85, F, '🔴', '85% da meta'],
+      [.96, { v: 95, a: 85 }, '🟢', 'verde a partir de 95'], [.95, { v: 100, a: 100 }, '🔴', 'sem amarelo'], [.95, undefined, '🔴', 'app sem a faixa: como era'], [1, { a: 90 }, '🟢', 'faixa incompleta: como era'], [.95, {}, '🔴', 'faixa vazia: como era'], [null, F, '⚪', 'meta 0']]) {
+      const [turno, doDia, pl] = await bolas(razao, faixa);
+      assert.equal(turno, cor, 'OEE do turno · ' + nome); if (dia) assert.equal(doDia, razao == null ? '⚪' : cor, 'OEE do dia · ' + nome); assert.equal(pl, plano, 'plano x meta não muda · ' + nome);
+    }
+    console.log('ok COR-WHATSAPP: bolinha do OEE pela faixa da Administração' + (dia ? ' (turno e dia)' : ' (turno)'));
 
     // 4. sem modelo no app (o gerado antes): a mensagem padrão de antes
     app = app0; const m0 = await cel.newPage(); m0.on('pageerror', e => erros.push('celular: ' + e.message));

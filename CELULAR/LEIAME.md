@@ -500,7 +500,7 @@ Testes: `gestao-pacote`, `gestao-base`, `gestao-drive`, `gestao-tela`, `gestao-a
 Escolha do responsável na prancha de telas (13 e 14/12/2026). Layout não muda fórmula nem número; o único campo novo é `ini` na linha da Rotina (autorizado).
 
 - **Menu.** Estrutura B no visual claro A: cabeçalho azul-marinho com linha âmbar; botão de cada módulo com o próximo passo ("Turno aberto · 2 de 8 horas", "2 pendências").
-- **Operação.** Hora pintada só de verde (no plano ou acima) ou vermelho (abaixo); sem amarelo no app, menos nos Indicadores, que seguem a faixa da Administração (COR-CELULAR). Abaixo da grade, Resumo do turno (paradas, scrap, gel, foto). Histórico: Meu mês (calendário verde/vermelho por dia; toque filtra o dia) → produção por dia com linha de 100% e os números do período (aderência = soma produzida ÷ soma planejada) → Minhas paradas por motivo → turnos.
+- **Operação.** Hora pintada só de verde (no plano ou acima) ou vermelho (abaixo); sem amarelo no app, menos nos Indicadores (COR-CELULAR) e na bolinha do OEE da mensagem de WhatsApp (COR-WHATSAPP), que seguem a faixa da Administração. Abaixo da grade, Resumo do turno (paradas, scrap, gel, foto). Histórico: Meu mês (calendário verde/vermelho por dia; toque filtra o dia) → produção por dia com linha de 100% e os números do período (aderência = soma produzida ÷ soma planejada) → Minhas paradas por motivo → turnos.
 - **Manutenção · tempo do dia.** Linhas da Rotina + atendimentos do dia do mesmo técnico, contra 8h. Atendimento ligado a uma linha (atId) conta uma vez, pela linha. Cartão no Início.
 - **Rotina.** Tipos pintados; "Começou às" sugere o fim do último bloco (vazio hoje = agora menos o tempo) e grava `ini` (HH:MM) na linha; agenda em ordem com "Livre" entre blocos (toque sugere início e minutos); lista "Sem horário". O pacote para a plataforma não leva `ini`.
 - **Histórico (Manutenção).** Resumo (7 dias, 30 dias, mês: atendimentos, horas, pendentes, horas por tipo, tempo por dia, equipamentos) e Calendário (coluna empilhada por tipo; filtro deixa em cinza o dia trabalhado sem o tipo; toque no dia mostra o que foi feito e o total). Só deste celular. Teste `man-dia`.
@@ -956,7 +956,7 @@ Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, 
 
 - Blocos curtos com o título em negrito: identificação, desempenho, paradas (por motivo; a observação de cada parada vai abaixo da tabela), scrap por estação, consumo de gel, hora a hora e observações. Blocos sem dado não aparecem.
 - Tabelas entre três crases (fonte monoespaçada no WhatsApp), alinhadas com espaços (`padStart`/`padEnd`, nunca tabulação). Desde a 1.1: até 25 colunas e colunas com ` | ` (acima). Hora como `06h` (06:00 vira link em alguns aparelhos).
-- 🟢 produção igual ou acima da meta, 🔴 abaixo; sem dado, `—` (ausência não é zero). Dentro das tabelas, desde a 1.1: `OK`, `!!` e `-`.
+- 🟢 produção igual ou acima da meta, 🔴 abaixo (o OEE usa a faixa da Administração, COR-WHATSAPP); sem dado, `—` (ausência não é zero). Dentro das tabelas, desde a 1.1: `OK`, `!!` e `-`.
 - A mensagem padrão é o modelo `WA_PADRAO`, o mesmo que a Administração › Apps de celular mostra. Os marcadores novos (`{titulo}`, `{catalogo_codigo}`, `{produto}`, `{nota_unidade}`, `{bloco_paradas}`, `{bloco_scrap}`, `{bloco_gel}`, `{bloco_obs}`) também servem para um modelo próprio, e `{hora_a_hora}` agora é a tabela.
 
 ## Correções da auditoria de 28/11/2026 (Linha no celular 0.5, Meu Turno 0.8, Manutenção 0.3 · plataforma 1.8.110)
