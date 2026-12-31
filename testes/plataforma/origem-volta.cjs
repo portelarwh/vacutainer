@@ -16,14 +16,16 @@ const prepara = async () => {
   t.origens = [await vacOrigemPasta(t.um), await vacOrigemPasta(t.dois)];
   t.ler = async d => { try { return JSON.parse(await (await (await (await d.getDirectoryHandle('00. Bases')).getFileHandle(PAGE.baseFile)).getFile()).text()); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } };
   t.tem = async (d, id) => ((await t.ler(d)) || { auditoria: [] }).auditoria.filter(a => a.id === id).length;
+  /* grava e espera acabar. Store.save() com outra gravação em curso (a adiada de 200 ms) volta na hora, sem ter gravado: ler logo depois dava falha falsa no CI */
+  t.grava = async () => { await Store.save(); await t.quieto(); };
   /* começa sempre ligado à pasta 1, sem nada na fila */
   t.comeca = async () => { for (let i = 0; i < 150 && (Store.saving || Store.again || Store._lendoN || Store.queue.length); i++) await t.dormir(20); clearTimeout(Store.t);
     if (Store.queue.length || (Store.outrasFilas || []).length) { Object.assign(Store, { queue: [], outrasFilas: [], origem: '', lastErr: '' }); await Store.cache(); }   /* só depois de um caso que falhou: um não atrapalha o outro */
     if (Store.origem !== t.origens[0] || Store.dir.name !== t.um.name) await Store.usar(t.um); await t.quieto(); t.avisos.length = 0; t.perguntas.length = 0; };
   t.foto = () => ({ dir: Store.dir && Store.dir.name, origem: t.origens.indexOf(Store.origem), filaOrigem: t.origens.indexOf(Store.fila.origem), fora: (Store.outrasFilas || []).length, erro: Store.lastErr || Store.readErr || '', avisos: t.avisos.slice(), perguntas: t.perguntas.length });
   /* a alteração feita depois da troca: onde nasce, onde grava */
-  t.altera = async faz => { const [id] = await eval('(' + faz + ')')('ov' + Math.random().toString(36).slice(2, 7)); clearTimeout(Store.t); const nasceu = t.origens.indexOf(Store.queue.at(-1)._pasta); await Store.save(); for (let i = 0; i < 100 && (Store.saving || Store.again); i++) await t.dormir(20);
-    if (ids().includes(id)) { await Store.usar(t.um).catch(() => {}); clearTimeout(Store.t); await Store.save(); return { nasceu, naUm: 0, naDois: await t.tem(t.dois, id), naFila: true, naVoltaFoiParaUm: await t.tem(t.um, id), foto: t.foto() }; }   /* o defeito: ao voltar à pasta antiga, a alteração da nova era gravada nela */
+  t.altera = async faz => { const [id] = await eval('(' + faz + ')')('ov' + Math.random().toString(36).slice(2, 7)); clearTimeout(Store.t); const nasceu = t.origens.indexOf(Store.queue.at(-1)._pasta); await t.grava();
+    if (ids().includes(id)) { await Store.usar(t.um).catch(() => {}); clearTimeout(Store.t); await t.grava(); return { nasceu, naUm: 0, naDois: await t.tem(t.dois, id), naFila: true, naVoltaFoiParaUm: await t.tem(t.um, id), foto: t.foto() }; }   /* o defeito: ao voltar à pasta antiga, a alteração da nova era gravada nela */
     return { nasceu, naUm: await t.tem(t.um, id), naDois: await t.tem(t.dois, id), naFila: ids().includes(id), foto: t.foto() }; };
 };
 const certo = (r, n) => { assert.deepEqual([r.nasceu, r.naUm, r.naDois, r.naFila], [1, 0, 1, false], n + ': a alteração nasce e grava só na pasta 2: ' + JSON.stringify(r)); limpo(r.foto, n); };
@@ -38,7 +40,7 @@ const limpo = (f, n) => { assert.deepEqual([f.dir, f.origem, f.filaOrigem], ['Pa
       await caso('releitura antiga presa ao identificar a pasta', async faz => { const s = __t.segura(window, 'vacOrigemPasta'), rel = Store.reload(); await s.chegou; await Store.usar(__t.dois); s.solta(); await rel; s.fim(); return __t.altera(faz); }, certo);
 
       await caso('alteração feita na pasta nova antes de a releitura antiga acabar', async faz => { const s = __t.segura(window, 'vacOrigemPasta'), rel = Store.reload(); await s.chegou; await Store.usar(__t.dois);
-        const [id] = eval('(' + faz + ')')('ovm'); clearTimeout(Store.t); s.solta(); await rel; s.fim(); const foto = __t.foto(); await Store.save(); return { nasceu: 1, naUm: await __t.tem(__t.um, id), naDois: await __t.tem(__t.dois, id), naFila: Store.queue.some(o => o.qid === id), foto }; }, certo);
+        const [id] = eval('(' + faz + ')')('ovm'); clearTimeout(Store.t); s.solta(); await rel; s.fim(); const foto = __t.foto(); await __t.grava(); return { nasceu: 1, naUm: await __t.tem(__t.um, id), naDois: await __t.tem(__t.dois, id), naFila: Store.queue.some(o => o.qid === id), foto }; }, certo);
 
       await caso('releitura antiga presa ao comparar as pastas', async faz => { const era = Store._pastaAbertura; Store._pastaAbertura = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
         const s = __t.segura(FileSystemHandle.prototype, 'isSameEntry'), rel = Store.reload(); try { await s.chegou; await Store.usar(__t.dois); s.solta(); await rel; } finally { s.solta(); s.fim(); Store._pastaAbertura = era; } return __t.altera(faz); }, certo);
@@ -66,7 +68,7 @@ const limpo = (f, n) => { assert.deepEqual([f.dir, f.origem, f.filaOrigem], ['Pa
 
       await caso('alteração feita na pasta de antes durante a troca: a troca é recusada e ela grava na pasta dela', async faz => { const era = Store._pastaAbertura; Store._pastaAbertura = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio');
         const s = __t.segura(FileSystemHandle.prototype, 'isSameEntry'); let erro = '', id; try { const us = Store.usar(__t.dois).catch(e => { erro = e.message; }); await s.chegou; [id] = eval('(' + faz + ')')('ova'); clearTimeout(Store.t); s.solta(); await us; } finally { s.solta(); s.fim(); Store._pastaAbertura = era; }
-        await Store.save(); return { erro: /pendentes de outra pasta/.test(erro), naUm: await __t.tem(__t.um, id), naDois: await __t.tem(__t.dois, id), dir: Store.dir.name, origem: __t.origens.indexOf(Store.origem), fora: Store.outrasFilas.length }; },
+        await __t.grava(); return { erro: /pendentes de outra pasta/.test(erro), naUm: await __t.tem(__t.um, id), naDois: await __t.tem(__t.dois, id), dir: Store.dir.name, origem: __t.origens.indexOf(Store.origem), fora: Store.outrasFilas.length }; },
       (r, n) => assert.deepEqual(r, { erro: true, naUm: 1, naDois: 0, dir: 'Somente-Ficticio', origem: 0, fora: 0 }, n));
 
       await caso('duas escolhas: a mais antiga termina por último e não vence', async faz => { const tres = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta Tres', { create: true }), s = __t.segura(window, 'vacOrigemPasta'), velha = Store.usar(tres); await s.chegou; await Store.usar(__t.dois); s.solta(); await velha; s.fim(); return __t.altera(faz); }, certo);
@@ -75,7 +77,7 @@ const limpo = (f, n) => { assert.deepEqual([f.dir, f.origem, f.filaOrigem], ['Pa
         try { await Store.usar(v); s = __t.segura(window, 'vacOrigemPasta', h => (h.__vacRaiz ? h.raiz : h).name === 'Pasta Dois'); const us = Store.usar(__t.dois); await s.chegou; tela = true; await __t.dormir(1000); s.solta(); await us; } finally { window.vacNaTela = N; s && s.solta(); s && s.fim(); }
         const perguntas = __t.perguntas.length; await raiz.removeEntry('Vazia', { recursive: true }); return { ...(await __t.altera(faz)), perguntas }; }, (r, n) => { certo(r, n); assert.equal(r.perguntas, 0, n); });
 
-      await caso('confirmada que ia voltar à fila (R-01) fica retida para a pasta dela', async faz => { const r = await (async () => { const [id] = eval('(' + faz + ')')('ovr'); clearTimeout(Store.t); await Store.save(); return id; })();
+      await caso('confirmada que ia voltar à fila (R-01) fica retida para a pasta dela', async faz => { const r = await (async () => { const [id] = eval('(' + faz + ')')('ovr'); clearTimeout(Store.t); await __t.grava(); return id; })();
         /* outra estação gravou por cima: a base da pasta 1 volta sem ela */
         const b = await __t.ler(__t.um); b.auditoria = b.auditoria.filter(a => a.id !== r); const w = await (await (await __t.um.getDirectoryHandle('00. Bases')).getFileHandle(PAGE.baseFile)).createWritable(); await w.write(JSON.stringify(b)); await w.close();
         const s = __t.segura(Store.fila, 'esquecer'), rel = Store.reload(); await s.chegou; await Store.usar(__t.dois); s.solta(); await rel; s.fim(); const foto = __t.foto(), retida = Store.outrasFilas.some(o => o.qid === r), naTela = Store.queue.some(o => o.qid === r);
