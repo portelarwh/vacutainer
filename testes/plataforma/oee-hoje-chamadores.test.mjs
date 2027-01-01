@@ -86,6 +86,7 @@ const CONHECIDOS = {
   'OeeReal.periodo · cortado': 1,
   'TurnoResumo.aplicar · cortado': 1,
   'TurnoResumo.ligar · cortado': 1,
+  'GelTurno.abrir · cortado': 1,   /* a janela do gel refaz a conta quando a base mudou com o botão apertado, igual à que a tela passa */
   'FimAntes.caso · inteiro': 1,
   'FimAntes.confere.day · inteiro': 1,
   'Ajuste.ir · cortado': 1,

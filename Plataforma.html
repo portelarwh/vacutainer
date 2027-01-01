@@ -19695,16 +19695,19 @@ let raf = 0;
 /* PROD-CLIQUE-REDESENHO (01/01/2027): o redesenho que a pessoa não pediu (cadastro lido, base de outra estação, gravação) espera o botão do mouse soltar (CLIQUE-REDESENHO). Antes o
    botão apertado era trocado por outro e o clique se perdia. Na hora, como antes: outra pessoa ou outra pasta (a tela de quem saiu não fica) e escolha numa lista (o navegador pode não avisar que soltou) */
 function renderSolto(f = render) { const a = document.activeElement; if (App.telaDono !== donoRasc() || (a &amp;&amp; a.tagName === 'SELECT') || typeof vacPagina === 'undefined') return f(); vacPagina.aoSoltar(f); }
-/* O clique que esperou pode cair num registro (parada, abono, observação da hora, cadastro) que outra estação mudou ou excluiu enquanto isso: a janela abriria com o dado velho e o Salvar
-   poderia passar por cima. Nesse caso o clique não age: aviso e tela nova. Só olha quando a base já não é a da tela (Store.S.dbTela). Trocar de turno é só ver e sempre vale; número e scrap digitados
-   não contam, porque podem ser os desta tela */
-const CLIQUE_LIVRE = new Set(['trturno', 'opsh', 'irTurno', 'ttper']), FORA_CLIQUE = new Set(['updatedAt', 'updatedBy', 'revision', '_rev', 'good', 'scrap', 'scrapMaq']);
+/* O clique que esperou pode cair numa tela mais velha que a base (Store.S.dbTela). As janelas abrem com o registro de agora (diaDeAgora): não há dado velho para gravar por cima e o clique
+   vale, seja quem for que mudou o registro. O clique só é recusado quando agir faria mal: o registro foi excluído, ou o botão grava na hora um valor que a tela sugeriu (responsável, dia sem
+   produção prevista) e o que está na base já não é o que a tela mostrava. Repetir o que já está gravado não é recusa */
+const diaDeAgora = day => (day &amp;&amp; db().productionDays.find(d => d.id === day.id)) || day;
 function registroVelho(b) {
   const D = db(), T = Store.S.dbTela; if (!D || !T || D === T) return false;
-  const ids = new Set(Object.entries(b.dataset).filter(([k]) => !CLIQUE_LIVRE.has(k)).flatMap(([, v]) => v.split('|')).filter(v => v.length > 3)); if (!ids.size) return false;
+  const ids = new Set(Object.values(b.dataset).flatMap(v => v.split('|')).filter(v => v.length > 3)); if (!ids.size) return false;
   const acha = raiz => { const m = new Map(), anda = o => { if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' &amp;&amp; ids.has(o.id) &amp;&amp; !m.has(o.id)) m.set(o.id, o); for (const v of Object.values(o)) anda(v); }; anda(raiz); return m; };
-  const filhos = v => Array.isArray(v) &amp;&amp; v.some(x => x &amp;&amp; typeof x === 'object' &amp;&amp; x.id), ve = o => JSON.stringify(Object.keys(o).filter(k => !FORA_CLIQUE.has(k) &amp;&amp; !filhos(o[k]) &amp;&amp; o[k] != null &amp;&amp; o[k] !== '').sort().map(k => [k, o[k]]));
-  const antes = acha(T), agora = acha(D); return [...antes].some(([id, o]) => { const n = agora.get(id); return !n || ve(n) !== ve(o); });
+  const antes = acha(T), agora = acha(D); if ([...antes].some(([id, o]) => !o.deleted &amp;&amp; (!agora.has(id) || agora.get(id).deleted))) return true;
+  const { respok, nome, sugexc, r } = b.dataset;
+  if (respok) { const de = (antes.get(respok) || {}).responsible || '', ha = (agora.get(respok) || {}).responsible || ''; return ha !== de &amp;&amp; ha !== nome; }
+  if (sugexc) { const m = x => { const k = Engine.dayMark(x, sugexc, PLAN_LINE); return k ? k.kind + '|' + (k.reason || '') : ''; }; return m(D) !== m(T) &amp;&amp; m(D) !== 'off|' + (r || ''); }
+  return false;
 }
 window.addEventListener('click', e => { const b = e.target.closest &amp;&amp; e.target.closest('#main button,#main a,.drawer button,.drawer a'); let velho = false; try { velho = !!b &amp;&amp; registroVelho(b); } catch (x) { console.warn('registroVelho', x); } if (!velho) return;
   e.preventDefault(); e.stopPropagation(); toast('Este registro mudou ou foi excluído depois que a tela foi desenhada. Nada foi feito: confira na tela atualizada e clique de novo.', true); setTimeout(render, 0); }, true);
@@ -20687,6 +20690,7 @@ function dayOffModal(date, lineId) {
     });
 }
 function moveDayModal(day) {
+  day = diaDeAgora(day);
   modal(`Mover o lançamento de ${U.brDate(day.date)}`, `<p class="small">Para quando o lançamento foi feito no dia errado. Tudo é copiado para a data certa (turnos, horas, paradas, scrap, observações), as metas são recalculadas para a data nova e este dia fica vazio. A data de destino precisa estar vazia.</p>
     <div class="form"><label class="f"><span>Mover para</span><input type="date" id="mvDate"></label><label class="f wide"><span>Motivo</span><input id="mvR" maxlength="120" value="lançado no dia errado"></label></div>`,
     `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="mvOk">Mover</button>`, (el, close) => {
@@ -20959,6 +20963,7 @@ function shiftBlock(day, sr, res) {
     </div></section>`;
 }
 function closeFlow(day, psId) {
+  day = diaDeAgora(day);
   const chk = Actions.closingCheck(db(), day, psId);
   const ps = psId ? day.shifts.find(s => s.id === psId) : null;
   /* QP7 (crítica visual): com alertas (que não bloqueiam), "Fechar" só habilita depois de marcar a ciência; nada é gravado a mais */
@@ -21112,12 +21117,14 @@ function evChip(d, e, res) {
   return `<button class="chip ${cross ? 'cross' : ''} ${e.impact &amp;&amp; e.impact.deducts ? 'deduct' : ''}" data-ev="${e.id}" title="${esc(c.name + (e.start != null ? ' ' + U.range(e.start, e.end) : '') + ' · ' + m + ' min' + (cross ? ' · atravessa ' + er.splits.length + ' intervalos' + (er.shiftIds.size > 1 ? ' e 2 turnos' : '') : '') + (e.note ? ' · ' + e.note : ''))}"><span class="sw" style="background:${esc(c.color)}"></span>${esc(c.code || '')} ${m}′${cross ? ' ' + I.cross : ''}</button>`;
 }
 function noteModal(day, ivId) {
+  day = diaDeAgora(day);
   const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === ivId);
   const lk = locked(day, day.shifts.find(s => s.intervals.includes(iv)));
   modal(`Observação ${U.range(iv.start, iv.end)}`, `<label class="f" style="display:flex;flex-direction:column;gap:4px"><span class="small muted">Ex.: segundo catálogo produzido nesta hora, ocorrências, ajustes.</span><textarea id="nTxt" maxlength="1000" ${lk ? 'disabled' : ''} autofocus>${esc(iv.note || '')}&lt;/textarea></label>`,
     `<button class="btn" data-close>Cancelar</button>${lk ? '' : '<button class="btn primary" id="nOk">Salvar</button>'}`, (el, close) => { const b = el.querySelector('#nOk'); if (b) b.onclick = () => { close(); App.nextFocus = 'g-' + ivId; run(() => Actions.setIv(day.id, ivId, 'note', el.querySelector('#nTxt').value.trim())); }; });
 }
 function ivMenu(day, ivId) {
+  day = diaDeAgora(day);
   const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === ivId);
   modal(`Intervalo ${U.range(iv.start, iv.end)}`, `<div class="form">
       <label class="f"><span>Início</span><input type="time" id="iS" value="${U.hhmm(iv.start)}"></label>
@@ -21138,6 +21145,7 @@ function ivMenu(day, ivId) {
     });
 }
 function addIvModal(day) {
+  day = diaDeAgora(day);
   const shifts = day.shifts;
   const all = shifts.flatMap(s => s.intervals).sort((a, b) => a.start - b.start);
   const last = all[all.length - 1], first = all[0];
@@ -21160,6 +21168,7 @@ function addIvModal(day) {
 
 /* ---------- registro de parada ---------- */
 function eventModal(day, evId, ivId, opts = {}) {
+  day = diaDeAgora(day);
   const d = db();
   const ev = evId ? day.events.find(e => e.id === evId) : null;
   let visto = ev ? Actions.vistoEvento(ev) : null;   /* PROD-CONF: o que a tela mostrou ao abrir */
@@ -22648,6 +22657,7 @@ function abonoUltimaCaixa(day, ps) {
   return m1 === -Infinity ? null : ((Math.ceil(m1 - 1e-9) - base) % 1440 + 1440) % 1440;
 }
 function abonoModal(day, psId, evId, plano) {   /* plano: { fim, ... } de FimAntes.caso, quando a janela vem do alerta */
+  day = diaDeAgora(day);
   const d = db(), ps = day.shifts.find(s => s.id === psId), ev = evId ? day.events.find(e => e.id === evId) : null;
   let visto = ev ? Actions.vistoReg('abono', ev) : null;   /* PROD-CONF: o que a tela mostrou ao abrir */
   const lk = locked(day, ps);
@@ -22757,6 +22767,7 @@ function bindAbonos(root, day) {
 
 /* ---------- turno sem produção: programado × não programado ---------- */
 function shiftOffModal(day, psId) {
+  day = diaDeAgora(day);
   const d = db(), st = d.settings, ps = day.shifts.find(p => p.id === psId);
   const MP = st.offMotivosProg || [], MN = st.offMotivosNP || [];
   const codes = d.downtimeCodes.filter(c => c.active !== false &amp;&amp; !c.deleted &amp;&amp; !c.deductsPlanned &amp;&amp; (c.affectsA || c.affectsP));
@@ -25638,6 +25649,7 @@ const GelTurno = {
     return { html, ligar, coletar, salvar: gs => self.salvar(day.id, ps.id, gs) };
   },
   abrir(day, psId, res, cat) {
+    { const a = diaDeAgora(day); if (a !== day) { day = a; res = Engine.computeDay(db(), day); } }
     const ps = day.shifts.find(p => p.id === psId); if (!ps) return;
     /* 3.1.7 · SCRAP-CAT: turno com mais de um catálogo grava o gel por catálogo (sem reescrever as pesagens do outro); com dois catálogos
        de gel, pergunta de qual é o scrap antes de abrir */
@@ -26482,6 +26494,7 @@ const DiaUI = {
     </section>`;
   },
   modal(day, abono, ev) {
+    day = diaDeAgora(day); if (ev) ev = day.events.find(e => e.id === ev.id) || ev;
     const d = db(), codes = d.downtimeCodes.filter(c => (c.active !== false &amp;&amp; U.between(day.date, c.validFrom, c.validTo) &amp;&amp; (!abono || c.deductsPlanned)) || (ev &amp;&amp; c.id === ev.codeId));
     const pad = abono ? (codes.find(c => c.code === 'REV') || codes[0] || {}).id : '';
     modal(`${ev ? 'Editar' : 'Registrar'} ${abono ? 'abono' : 'parada'} do dia · ${U.brDate(day.date)}`, `<div class="form" id="deF">
@@ -79941,8 +79954,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "82ce17dfd1332cb57cd41a9a8f0447191507401611345669d338444414fc45df",
-      "bytes": 3214775
+      "sha256": "5a62c66da0d975c3468ac8a235a3ea0e2cb83c760d4861d25f467c708996d508",
+      "bytes": 3215276
     },
     {
       "id": "perdas",
@@ -80004,7 +80017,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b259817c060525ec8513e04f602fa77340fb385444f5c9786c390cd61ed90414",
+  "enginesSha256": "33ffbd2d13136e4abf6fccb7d0a2973bce29b3332a9f15a9518da41cf15f3810",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
