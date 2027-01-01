@@ -53,12 +53,14 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   for (const bom of [true, false]) await caso('cadastro preso mais de 10 s' + (bom ? '' : ', base sem resumo'), async () => {
     const r = await f.evaluate(async bom => { const T = __L, b = T.outra('presa' + bom), d0 = JSON.parse(b.files.base); await T.abre(T.outra('meta' + bom)); d0.exports = bom ? Exports.build(Store.S.db) : undefined; b.files.base = JSON.stringify(d0);
       const o = b.readSibling; let abre; const porta = new Promise(r => { abre = r; }); b.readSibling = async n => { if (/cadastros/.test(n)) await porta; return o(n); };
-      const ve = () => { const d = JSON.parse(b.files.base), x = d.exports || {}, n = L => (L || []).map(z => [z.oee, z.metaOp, z.cap]); return { v: d.databaseVersion, nota: d.productionDays.some(y => y.note === 'nota presa ' + bom), mes: n(x.porMes), dia: n(x.porDia), zero: [...(x.porMes || []), ...(x.porDia || []), ...(x.porDiaTurno || []), ...(x.porDiaCatalogo || [])].filter(z => z.boa > 0 && (z.metaOp === 0 || z.cap === 0 || z.metaDec === 0)).length, espera: !!x.esperaCadastro }; };
+      const ve = () => { const d = JSON.parse(b.files.base), x = d.exports || {}, n = L => (L || []).map(z => [z.oee, z.metaOp, z.cap]); return { v: d.databaseVersion, lotes: x.lotesDia ? x.lotesDia.versao : null, nota: d.productionDays.some(y => y.note === 'nota presa ' + bom), mes: n(x.porMes), dia: n(x.porDia), zero: [...(x.porMes || []), ...(x.porDia || []), ...(x.porDiaTurno || []), ...(x.porDiaCatalogo || [])].filter(z => z.boa > 0 && (z.metaOp === 0 || z.cap === 0 || z.metaDec === 0)).length, espera: !!x.esperaCadastro }; };
       const antes = ve(); Object.assign(Store.S, { cadDoc: null, cadastro: null, _cadStamp: null }); await Store.connect(b, { ask: false }); T.nota('nota presa ' + bom); await Store.flush(); const sem = ve(), t0 = performance.now(); abre();
       while (performance.now() - t0 < 15000 && !(Store.S.cadDoc && !Store.S.dirty && !Store.S.saving && !ve().espera)) await T.dorme(100); await T.dorme(300); return { antes, sem, com: ve(), conflito: !!Store.S.conflict }; }, bom);
     conf('cadastro preso' + (bom ? '' : ', base sem resumo') + ': a alteração é gravada', [r.sem.nota, r.sem.v > r.antes.v], [true, true]);
     conf('cadastro preso' + (bom ? '' : ', base sem resumo') + ': nenhuma meta ou capacidade zero', r.sem.zero, 0);
     if (bom) conf('cadastro preso: o resumo bom continua na base', [r.sem.mes, r.sem.dia], [r.antes.mes, r.antes.dia]);
+    conf('cadastro preso' + (bom ? ': a lista de lotes antiga não ganha número novo' : ', base sem resumo: a lista de lotes leva o número da gravação'), r.sem.lotes, bom ? r.antes.lotes : r.sem.v);
+    conf('o cadastro chegou' + (bom ? '' : ', base sem resumo') + ': a lista de lotes refeita leva o número da gravação', r.com.lotes, r.com.v);
     conf('o cadastro chegou' + (bom ? '' : ', base sem resumo') + ': o resumo é refeito sozinho, com OEE e meta', [r.com.mes.some(z => z[0] > 0 && z[1] > 0), r.com.espera, r.com.nota, r.conflito], [true, false, true, false]);
   });
   await caso('Sincronizar depois de outra estação gravar por cima', async () => {
