@@ -18,7 +18,9 @@ duas(async ({ A, erros, arquivo }) => {
     const k = await abre('day'); await f.fill('#rpNote', 'Um'); await salva(); await f.fill('#rpNote', 'Um e dois'); await abre('month'); await volta(); assert.equal(await nota(k), 'Um'); await abre('day'); assert.equal(await campo(), 'Um e dois'); assert.equal(await f.locator('#rpRasc').isVisible(), true); });
   for (const ini of ['', 'Já salvo']) await caso(`volta ao texto de partida (${ini || 'vazio'}) durante a espera e abre outro: a volta fica como rascunho`, async () => {
     const k = await abre('stops'); if (await campo() !== ini) { await f.fill('#rpNote', ini); await salva(); await volta(); } await f.fill('#rpNote', 'Novo'); await salva(); await f.fill('#rpNote', ini); await abre('week'); await volta(); assert.equal(await nota(k), 'Novo'); await abre('stops'); assert.equal(await campo(), ini); assert.equal(await f.locator('#rpRasc').isVisible(), true);
-    await salva(); await volta(); assert.equal(await nota(k), ini); assert.equal(await f.locator('#rpRasc').isVisible(), false); });
+    await salva(); await volta(); assert.equal(await nota(k), ini);
+    /* a marca sai no redesenho do quadro seguinte: com a máquina carregada, até uns 150 ms depois do aviso. Marca que fica presa reprova */
+    await f.waitForFunction(() => document.querySelector('#rpRasc').hidden, null, { timeout: 5000 }); assert.equal(await f.locator('#rpRasc').isVisible(), false); });
   assert.deepEqual(erros.A, []);
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exit(1); } console.log('ok prod-nota-troca');
 }).catch(e => { console.error(e); process.exit(1); });
