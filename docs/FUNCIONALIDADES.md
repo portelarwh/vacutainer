@@ -201,7 +201,7 @@ O export do Gel traz os dias e as contagens do momento em que gravou. Lido dias 
 - **Usam:** Reunião diária, cartão "Vencendo" e pendências do Gel na Administração, pendências e Resumo da linha na casca (tela, CSV e HTML), detalhe do lote no Waste e Indicadores do celular (`pacoteGestao`).
 - **Reunião de um dia passado:** a linha do Gel é "agora" em qualquer dia, como antes. O número do dia da decisão fica em "Fotografar números" e não muda.
 - **Gravado hoje:** cartão e pendências aparecem como o Gel publicou. Gravado antes: o total continua o da lista, com "inclui N vencido(s)", e o prazo é o que a lista ainda alcança (60 dias gravados há 10 viram 50).
-- **Sem dado:** o que a lista já não alcança é "—" ou "sem dado de hoje", nunca zero.
+- **Sem dado:** o que a lista já não alcança é "—" ou "sem dado de hoje", nunca zero. Se ela não chega até ontem, a pendência diz "pelo menos N barril(is) vencido(s)" (4.0.30), porque outros podem ter vencido depois do fim dela.
 - **Limite:** o prazo crítico do Gel só sai no texto da pendência urgente. Sem ela, os barris a vencer ficam como atenção, sem supor 30 dias.
 - **Teste:** `gel-vence-hoje`.
 
@@ -1382,7 +1382,7 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
     - Paradas: limpar base, restaurar backup e logo. Administração: logo, restaurar a base ou o cadastro, usar a senha de um backup e gerar senha provisória.
     - Linha 360°: aprovar proposta de cadastro (as fotos já copiadas ficam e são reconhecidas ao aprovar de novo), arquivar e limpar (as fotos ficam no navegador) e abrir execução de um arquivo.
     - Waste: restaurar base e importar (KKBC_ORD). Gestão de Gel: restaurar e limpar. Produção: restaurar, importar base, reaplicar o que ficou guardado (continua guardado) e registrar a exportação do relatório (o arquivo sai, o registro não).
-    - Layout da pessoa, em todas as telas: se outra entra enquanto a pasta responde, o layout de quem saiu não vai para o arquivo de quem entrou (sem aviso, é automático). Em Restaurar meu layout a tela avisa, e o layout só muda neste navegador depois de gravado na pasta. Duas abas gravando ao mesmo tempo: o arquivo no meio da troca é lido de novo, nunca tratado como ausente, e o layout das outras páginas fica. Teste: `prefs-dono`.
+    - Layout da pessoa, em todas as telas: se outra entra enquanto a pasta responde, o layout de quem saiu não vai para o arquivo de quem entrou (sem aviso, é automático). Em Restaurar meu layout a tela avisa, e o layout só muda neste navegador depois de gravado na pasta. Duas abas gravando ao mesmo tempo: o arquivo no meio da troca é lido de novo, nunca tratado como ausente, e o layout das outras páginas fica. Desde a 4.0.30 (PREFS-VAZIO): primeira gravação interrompida não deixa arquivo vazio e, se ficou com 0 byte (sem ninguém na sessão a plataforma não deixa apagar), a próxima sincronização o refaz; Restaurar com o arquivo ilegível não grava nada e avisa. Teste: `prefs-dono`.
   - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
   - Uma janela de Concluir por vez, também pelo teclado.
 - **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).

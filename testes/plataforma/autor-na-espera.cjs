@@ -124,6 +124,7 @@ const caso = (m, nome, abas, muda) => { const X = M[m], F = FAM[X.fam || 'padrao
   await f.evaluate(() => { parent.__av.length = 0;   /* o que a tela disse no preparo não é resposta da ação */ window.__porta = new Promise(r => { parent.__solta = () => { window.__porta = null; r(); }; }); }); await X.age(f, A); await f.waitForFunction(() => window.__presa);
   if (muda) await muda({ A, B, conta, descarta, sessao });
   /* o quadro de quem clicou é lido na hora em que a espera termina: com outra pessoa, a casca troca o quadro logo depois */
+  await A.p.waitForTimeout(+process.env.VAC_ATRASO || 0);   /* VAC_ATRASO=5000: a espera dura mais 5 s (corrida de máquina lenta) */
   const tela = await A.p.evaluate(async () => { let u; __solta(); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 50)); try { u = __tela(); } catch (e) { } if (__av.length) break; } return u; });
   await A.p.waitForTimeout(2500); const av = await A.p.evaluate(() => __av), { ids, por, ...r } = await noArquivo(), { ids: i0, por: p0, ...r0 } = antes;
   if (X.outraFila && tela) tela.fila = 0;

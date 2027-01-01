@@ -49,7 +49,7 @@ export function passos(){
  for(const c of ['waste,semperm,prazo','fila,lento,ficha,pend'])P.push({nome:'troca-pessoa-3 '+c,exec:run('testes/plataforma/troca-pessoa-3.cjs',[c])});
  /* AUTOR-ESPERA: uma troca de pessoa de verdade por ação; por módulo, pelo limite por passo */
  for(const m of ['equip,inic,paradas','equip-caixa','paradas-logo,paradas-restaurar','waste-restaurar,waste-importar','linha-arquivar,linha-aprovar,linha-execucao','adm-logo,adm-restaurar,adm-provisoria','adm-foto,adm-documento','cad-restaurar,cad-senha','oee-restaurar,oee-importar','oee-relatorio,oee-reaplicar','gel-restaurar,gel-limpar'])P.push({nome:'autor-na-espera '+m,exec:run('testes/plataforma/autor-na-espera.cjs',[m])});
- for(const c of ['controle,troca,leitura','gravacao,restaurar,restaurar-saida'])P.push({nome:'prefs-dono '+c,exec:run('testes/plataforma/prefs-dono.cjs',[c])});
+ for(const c of ['controle,troca,leitura','gravacao,restaurar,restaurar-saida','primeiro,primeiro-falha,sem-move,restaurar-erro'])P.push({nome:'prefs-dono '+c,exec:run('testes/plataforma/prefs-dono.cjs',[c])});
  for(const m of ['producao','paradas','equip','inic','linha'])P.push({nome:'troca-base '+m,exec:run('testes/plataforma/troca-base.cjs',[m])});
  return P;
 }
