@@ -6536,6 +6536,8 @@ function saveSysPath(id,html){const list=systems().map(x=>x.id===id?{...x,html}:
 /* MOT-13 · "atrasada" e os dois cartões de prazo de Iniciativas são do dia em que ela gravou; aqui valem no dia da leitura, pela mesma regra de lá
    (aberta, não suspensa, prazo antes de hoje). Cartão, pendências, Reunião diária e pacotes do celular contam o mesmo. */
 @@vac:modulo/core/inic-no-dia@@
+/* GEL-VENCE-HOJE · vencimento do Gel pela validade no dia da leitura: cartão, pendências, Reunião diária e pacote do celular contam o mesmo */
+@@vac:modulo/core/gel-no-dia@@
 function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,1,s.nome);if(!v.ok)return{sys:s,erro:v.motivo,mod};if(s.id==='inic')d={...d,exports:vacInicNoDia(d.exports,todayISO())}}
  const f={oee:adaptOEE,gel:adaptGel,perdas:adaptPerdas,paradas:adaptParadas}[s.id]||adaptGeneric;const r=f(d,s.nome);r.ex=d.exports||null;r.sys=s;(r.pend||[]).forEach(p=>{if(!p.mod)p.mod=s.id});r.mod=mod;r.updatedAt=d.updatedAt||d.savedAt||d.lastSavedAt||d.lastModifiedAt||null;r.updatedBy=d.updatedBy||d.savedBy||d.lastModifiedBy||'';r.temExports=!!d.exports;return r}
 /* ----- severidade: no exports das páginas (exportsVersion 1) sev 1 = urgente, 2 = atenção.
@@ -6582,7 +6584,8 @@ function adaptOEEBruto(d){
 function adaptGel(d){const ex=d.exports;
  if(exAtual(ex,'gel')&amp;&amp;ex.estoque&amp;&amp;Array.isArray(ex.kpis)){const pl=Array.isArray(ex.estoque.porLocal)?ex.estoque.porLocal:[];
   const serie=pl.slice().sort((a,b)=>b.kg-a.kg).slice(0,8).map(x=>({label:x.local||'sem local',value:+x.kg||0,key:x.local||''}));
-  return{kpis:ex.kpis,pend:pendDoModulo(ex,'gel'),serie,serieTit:'Saldo de gel por local (kg)',serieFmt:v=>fmtN(v)+' kg'}}
+  const deHoje=()=>vacGelNoDia(ex,todayISO());   /* na hora de mostrar: a aba pode passar a noite aberta */
+  return{get kpis(){return deHoje().kpis},get pend(){return pendDoModulo(deHoje(),'gel')},serie,serieTit:'Saldo de gel por local (kg)',serieFmt:v=>fmtN(v)+' kg'}}
  return adaptGelBruto(d)}
 function adaptGelBruto(d){
  const hoje=todayISO(),lim=addDays(hoje,CFGP().avisoDias||30),lps=(d.lps||[]).filter(l=>!l.closedAt);
@@ -7789,7 +7792,8 @@ const NOVIDADES=[
   ['novo','Linha: Indicadores em 4 blocos: Produção, Perdas, Gel e Pendências. Todo cartão abre o detalhe, com OEE de 7 dias, falta do plano e as 3 piores ordens do Waste.'],
   ['novo','Linha: o estoque de gel aparece nos Indicadores, com cobertura e barris vencendo.'],
   ['correção','Se a pessoa sai ou troca enquanto a pasta responde, nada é gravado e a tela avisa. Vale para concluir OS, anexar, restaurar, importar, limpar a base, enviar logo e aprovar ou arquivar proposta.'],
-  ['correção','O layout arrumado por uma pessoa não vai mais para o de outra quando a sessão troca durante a gravação.']]},
+  ['correção','O layout arrumado por uma pessoa não vai mais para o de outra quando a sessão troca durante a gravação.'],
+  ['correção','Gel vencendo na Reunião diária, na Administração, no Resumo da linha e no Waste: conta pela validade na data de hoje, e o barril já vencido aparece como vencido.']]},
  {v:'4.0.28',d:'2027-01-01',itens:[
   ['novo','Linha, Indicadores: lista dos lotes do dia, com início, fim, tempo de troca e setup. Pelo QR vão hoje e ontem; pelo arquivo, todos.'],
   ['novo','Produção: no dia lançado pelo total, o botão "Sem scrap de gel neste dia" completa a conta do gel.'],
@@ -10324,12 +10328,10 @@ const MT_APP={
    return{dif:dif(wv,wm.semCambio?null:wm.meta),em:isoDe(pe.geradoEm),...(wm.semCambio?{semCambio:true}:{}),...(L?{semCot:L.filter(x=>x.semCambio).length,piores:L.map(x=>({ordem:String(x.ordem??''),catalogo:String(x.catalogo||''),valor:val(x)})).filter(x=>x.valor>0).sort((a,b)=>b.valor-a.valor||a.ordem.localeCompare(b.ordem)).slice(0,3)}:{})}};
   /* Gel sem nenhum relatório importado e sem barril não é estoque zero: é ausência. kg = total; disponivelKg = liberado. Locais: os 8 maiores e a soma dos outros, para o QR não crescer */
   const gel=(()=>{const g=ge&amp;&amp;ge.estoque;if(!g||(!g.barris&amp;&amp;!(ge.importacoes||[]).length))return null;
-   /* vencimento pela validade de cada barril na data de hoje, com a regra da página do Gel (vence hoje ainda não venceu): vencendo[].dias é o do dia em que o Gel gravou. A lista alcança até `ate` dias depois da gravação;
-      o que ela já não alcança é ausência (null), nunca zero */
-   const dd=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),dia=x=>/^\d{4}-\d\d-\d\d/.test(x||'')?x.slice(0,10):null,gd=dia(ge.geradoEm),ate=nn(ge.vencendoAte),alc=ate==null?7:gd?ate-dd(gd,hoje):ate,lim=alc<0?null:Math.min(7,alc);
-   const V=Array.isArray(ge.vencendo)?ge.vencendo.filter(x=>x&amp;&amp;dia(x.validade)).map(x=>({...x,dias:dd(hoje,dia(x.validade))})):null,s=L=>({n:L.length,kg:r2(L.reduce((t,x)=>t+(+x.kg||0),0))});
+   /* vencimento pela validade na data de hoje (vacGelVence, a mesma conta da Reunião diária): o que a lista não alcança é null, nunca zero */
+   const{ate,lim,vencendo,vencidos}=vacGelVence(ge,hoje,7),s=L=>({n:L.length,kg:r2(L.reduce((t,x)=>t+(+x.kg||0),0))});
    const P=Array.isArray(g.porLocal)?g.porLocal.filter(Boolean).map(x=>({local:String(x.local||''),kg:nn(x.kg),barris:nn(x.barris)})).sort((a,b)=>b.kg-a.kg||a.local.localeCompare(b.local)):null,R=P?P.slice(8):[];
-   return{kg:nn(g.kg),disponivelKg:nn(g.disponivelKg),cobertura:nn(g.coberturaDias),em:isoDe(ge.geradoEm),ate,lim,vencendo:V&amp;&amp;lim!=null?s(V.filter(x=>x.dias>=0&amp;&amp;x.dias<=lim)):null,vencidos:V&amp;&amp;alc>=-1?s(V.filter(x=>x.dias<0)):null,locais:P?P.slice(0,8):null,...(R.length?{outros:{n:R.length,...s(R),barris:R.reduce((t,x)=>t+(x.barris||0),0)}}:{})}})();
+   return{kg:nn(g.kg),disponivelKg:nn(g.disponivelKg),cobertura:nn(g.coberturaDias),em:isoDe(ge.geradoEm),ate,lim,vencendo:vencendo&amp;&amp;s(vencendo),vencidos:vencidos&amp;&amp;s(vencidos),locais:P?P.slice(0,8):null,...(R.length?{outros:{n:R.length,...s(R),barris:R.reduce((t,x)=>t+(x.barris||0),0)}}:{})}})();
   const estado={acoes:ab?{abertas:ab.length,atrasadas:ab.filter(a=>a.atrasada).length}:null,
    os:os?{abertas:os.length,urgentes:os.filter(x=>/urgent|alta|^1$/i.test(String(x.prioridade||''))).length}:null,
    plano:pm?{mes:pm.mes,atual:nn(pm.atual),realizado:nn(pm.realizado),ritmo:nn(pm.ritmo),falta:dif(pm.atual,pm.realizado)}:null,
@@ -12660,6 +12662,9 @@ function relPendLinha(){const P=allPend();Report.open({titulo:'Pendências da li
    encaminhamento ao Planner (Iniciativas) e fotografia dos números. A pauta é do Portal (portal-base.json › reunioes). ===== */
 const Reu={dia:null,rec:'dia'};
 function reuTurnos(dia){let T=[];try{T=(typeof vacTurnosEm==='function'?vacTurnosEm(dia):[]).map(t=>t.codigo).filter(Boolean)}catch(e){}return T.length?T:['T1','T2','T3']}
+/* GEL-VENCE-HOJE · a linha do Gel é a posição de agora em qualquer dia escolhido (rótulo "agora"); o número do dia da decisão fica na fotografia. Já vencido não entra em "vencem em" */
+const reuGelVence=(g,h)=>{const v=vacGelVence(g,h,7);return{lim:v.lim,venc:v.vencendo&amp;&amp;v.vencendo.length,vencidos:v.vencidos&amp;&amp;v.vencidos.length}};
+const reuGelTxt=g=>[g.dias!=null?g.dias+' dia(s) de cobertura':'',g.venc==null?'vencem em 7 d: sem dado de hoje':g.venc+' barril(is) vencem em '+g.lim+' d',g.vencidos==null?'vencidos: sem dado de hoje':g.vencidos?g.vencidos+' vencido(s)':''].filter(Boolean).join(' · ');
 function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;!x.erro&amp;&amp;x.ex?x.ex:null},o=oeeHoje(ex('oee')),p=ex('paradas'),g=ex('gel'),w=ex('perdas'),i=ex('inic'),tu=rec==='dia'?null:rec,h=todayISO();
  let oee=null;if(o){if(tu){const t=(o.porDiaTurno||[]).find(x=>x.dia===dia&amp;&amp;x.turno===tu);oee=t?{oee:t.oee,boa:t.boa,scrap:t.scrap,hoje:t.hoje}:null}else{const d=(o.porDia||[]).find(x=>x.dia===dia);oee=d?{oee:d.oee,meta:d.oeeMeta,semMeta:d.semLancamento?'':semMetaTxt(oeePublicado([d]).semMeta),boa:d.boa,metaOp:d.metaOp,scrap:d.scrap,hoje:d.hoje}:null}}
  let par=null;if(p&amp;&amp;Array.isArray(p.eventos)){const E=p.eventos.filter(e=>paradaPerda(e)&amp;&amp;e.dia===dia&amp;&amp;(!tu||e.turno===tu)),A=new Map();
@@ -12669,7 +12674,7 @@ function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;
   par=fora?{min:null,n:null,semCod:0,top:[],fora:true,motivo:cb?(cb.cortado&amp;&amp;dia<cb.de?`o Paradas publicou só os últimos eventos (a partir de ${fmtD(cb.de)})`:dia>cb.ate?`o Paradas tem eventos só até ${fmtD(cb.ate)}`:`o Paradas publica de ${fmtD(cb.de)} a ${fmtD(cb.ate)}`):'fora dos 90 dias publicados'}
    :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false,
     parcial:reuParcial(p,dia,tu,cb)}}
- const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,venc:(g.vencendo||[]).filter(v=>v.dias!=null&amp;&amp;v.dias<=7).length}:null;
+ const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,...reuGelVence(g,h)}:null;
  const mes=dia.slice(0,7);let ws=null;if(w&amp;&amp;Array.isArray(w.porMes)){const x=w.porMes.find(y=>y.per===mes),mt=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',mes):null;ws={mes,liq:x?(x.muv!=null?x.muv:x.liquido):null,muv:!!(x&amp;&amp;x.muv!=null),meta:x&amp;&amp;x.meta!=null?x.meta:mt?mt.valor:null,pond:!!(mt&amp;&amp;mt.ponderada)}}
  let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>filaConta(a)&amp;&amp;a.prazo===h).length,abertas:A.length}}
  return{oee,par,gel,ws,ac,iex:i}}
@@ -12722,7 +12727,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   ['OEE',D.oee&amp;&amp;D.oee.oee!=null?pct(D.oee.oee):'–',rot,D.oee?[D.oee.meta!=null?'meta '+pct(D.oee.meta):D.oee.semMeta,seloR].filter(Boolean).join(' · '):'sem dado da Produção',D.oee?corMeta(D.oee.oee,D.oee.meta):''],
   ['Produzido (boas)',D.oee&amp;&amp;D.oee.boa!=null?fmtN(D.oee.boa):'–',rot,D.oee&amp;&amp;D.oee.metaOp?(seloR?'meta até agora ':'meta ')+fmtN(D.oee.metaOp):D.oee?D.oee.semMeta:'',''],
   ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código${D.par.parcial?' · '+D.par.parcial:''}`):'sem dado do Paradas',D.par&amp;&amp;(D.par.semCod||D.par.parcial)?'warn':''],
-  ['Gel disponível',D.gel?fmtN(D.gel.kg,0)+' kg':'–','agora',D.gel?`${D.gel.dias!=null?D.gel.dias+' dia(s) de cobertura · ':''}${D.gel.venc} barril(is) vencem em 7 d`:'sem dado do Gel',D.gel&amp;&amp;D.gel.venc?'warn':''],
+  ['Gel disponível',D.gel?fmtN(D.gel.kg,0)+' kg':'–','agora',D.gel?reuGelTxt(D.gel):'sem dado do Gel',D.gel?D.gel.vencidos?'bad':D.gel.venc?'warn':'':''],
   [D.ws&amp;&amp;D.ws.muv?'Waste · MUV':'Waste',D.ws&amp;&amp;D.ws.liq!=null?fmtR(D.ws.liq):'–','competência '+(D.ws?D.ws.mes.split('-').reverse().join('/'):Reu.dia.slice(0,7)),D.ws?(D.ws.meta!=null?'meta '+fmtR(D.ws.meta)+(D.ws.pond?' (ponderada)':''):'sem meta'):'sem dado do Waste',D.ws&amp;&amp;D.ws.meta!=null&amp;&amp;D.ws.liq!=null?(vacAcimaMeta(D.ws.liq,D.ws.meta)?'bad':'good'):''],
   ['Ações',D.ac?`${D.ac.atr} · ${D.ac.hoje}`:'–','hoje',D.ac?`atrasadas · vencem hoje (${D.ac.abertas} abertas)`:'sem dado de Iniciativas',D.ac&amp;&amp;D.ac.atr?'bad':'']];
  const sysP=sysOf('paradas'),sysI=sysOf('inic'),it=P.itens||[];
@@ -32771,6 +32776,9 @@ button.b,label.b,a.b{border-radius:8px}
 </style>
 @@vac:comum/visual@@
 @@vac:comum/bases@@
+<script>/* vencimento do Gel no dia da leitura (GEL-VENCE-HOJE) */
+@@vac:modulo/core/gel-no-dia@@
+</script>
 </head>
 <body>
 <div class="testband">AMBIENTE DE TESTE · DADOS FICTÍCIOS · NADA É GRAVADO NA PASTA <button type="button" class="b sm" onclick="downloadJSON(B,'waste-teste_'+todayISO()+'.json')">⇩ Dados de teste</button> <button type="button" class="b sm p" onclick="exitTest()">Sair do modo de teste</button></div>
@@ -34933,10 +34941,12 @@ async function loadGel(force){
  try{const r=await vacLerOutra(ST.dir,GEL.fn,f=>f.lastModified===GEL.mod&amp;&amp;!!GEL.src&amp;&amp;GEL.pasta===pasta);if(n!==GEL.seq||pasta!==ST.dir)return;   /* EXPORT-LEITURA-FIRME; r2: sem mudança, o texto não é lido; 0 byte é falha de leitura (vacLerOutra) */if(r&amp;&amp;r.igual){vacLeituraAnterior.leu('perdas:gel');return}if(!r){GEL.err='Não encontrei '+GEL.fn+' na pasta.';GEL.src=null;GEL.mod=0;vacLeituraAnterior.esquece('perdas:gel');return}   /* 3.1.2 · GEL-VAZIA: 0 bytes = Gel ainda sem base, não erro de JSON */const f=r.f;if(f.lastModified===GEL.mod&amp;&amp;GEL.src&amp;&amp;GEL.pasta===pasta)return;const d=JSON.parse(r.t);GEL.pasta=pasta;
   GEL.src={exports:d.exports||null,full:d.exports?null:d,updatedAt:d.updatedAt||d.savedAt||null};GEL.mod=f.lastModified;GEL.err='';vacLeituraAnterior.leu('perdas:gel')}
  catch(e){if(n!==GEL.seq||pasta!==ST.dir)return;if(GEL.pasta!==pasta)GEL.src=null;GEL.mod=0;GEL.err='Não consegui ler '+GEL.fn+' ('+(e.message||e.name||e)+')'+(GEL.src?VAC_LEITURA_ANTERIOR:'');if(GEL.src)vacLeituraAnterior.falhou('perdas:gel','Gestão de Gel',GEL.fn,e);else vacLeituraAnterior.esquece('perdas:gel')}}
+/* o detalhe do lote repete vencendo[] do Gel: os dias são os de hoje. Guardado por leitura e dia, porque a busca indexa o objeto */
+const gelExHoje=()=>{const e=GEL.src.exports,h=todayISO();if(!e)return null;if(GEL.hE!==e||GEL.hD!==h){GEL.hE=e;GEL.hD=h;GEL.hX=vacGelNoDia(e,h)}return GEL.hX};
 function gelFind(ordem){if(!GEL.src)return null;
  /* 1.8.10 · exports do Gel em versão desconhecida: não lê nada dele (nem pela busca genérica) */
  {const e=GEL.src.exports;if(e&amp;&amp;e.exportsVersion!=null&amp;&amp;+e.exportsVersion!==1)return{hits:[],lotHits:[],lote:null,lps:[],consumo:null,scrap:null,incompat:e.exportsVersion}}
- const root=GEL.src.exports||GEL.src.full;const hits=oeeWalk(root,ORD_KEYS,ordem,GEL.src.exports?'exports':'base',[]);
+ const root=gelExHoje()||GEL.src.full;const hits=oeeWalk(root,ORD_KEYS,ordem,GEL.src.exports?'exports':'base',[]);
  const lote=(()=>{for(const h of hits)for(const k in h.obj)if(LOTE_KEYS.test(k)&amp;&amp;h.obj[k])return h.obj[k];return null})();
  const lotHits=lote!=null?oeeWalk(root,LOTE_KEYS,cleanOrd(lote),GEL.src.exports?'exports':'base',[]).filter(h=>!hits.some(x=>x.obj===h.obj)).slice(0,40):[];
  const num=re=>{let t=null;for(const h of hits)for(const k in h.obj)if(re.test(k)&amp;&amp;typeof h.obj[k]==='number'){t=(t||0)+h.obj[k]}return t};
@@ -80818,8 +80828,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "71511f4d3e81c27cfcdbc0fcb3844dda8b5d30040cad5e22ed9f678441f92397",
-      "bytes": 1415103
+      "sha256": "8644a4aaa70fb4da69919a0b0917fe32b4509fe2e69651254cf27e6f6d2f70f4",
+      "bytes": 1418750
     },
     {
       "id": "gel",
@@ -80867,14 +80877,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.22",
-      "sha256": "d60724c761ac6a14268580c761477a0cebd14eae69b50291549cefd8204bd020",
-      "bytes": 2096299
+      "sha256": "6b8f803327ecbe0d6ecdac53d420f1ffd1249a2cbba42e74ba36617aba8dc28a",
+      "bytes": 2100056
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "7f1d4ffe5dacb6b0a72520a5645907333bb73a43496b7e02bdf9b6032ad4a38c",
+  "enginesSha256": "7a7737b821d785afd432eae1529f95919ddf84419f518d6fb53e9c4810acc917",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -82490,7 +82500,7 @@ function App() {
         const alvo = executiveView(sources, rangeFrom, rangeTo, turno, cad).target, dia = prod.dayText ? " \xB7 " + prod.dayText : "";
         return [[m.name, "Produ\xE7\xE3o boa", fmt(prod.good), rangeLabel + (alvo != null ? " \xB7 meta operacional " + (prod.dayText ? "at\xE9 a \xFAltima hora lan\xE7ada " : "") + fmt(alvo) + " pe\xE7as" : "")], [m.name, "OEE", pct(prod.rate), (prod.rate != null &amp;&amp; prod.goal != null ? "meta " + pct(prod.goal) + " \xB7 " : "") + prod.rateNote + dia], [m.name, "Scrap", fmt(prod.scrap), rangeLabel]];
       }
-      return ((m.id === "inic" ? vacInicNoDia(source(m.id)?.exports, today()) : source(m.id)?.exports)?.kpis || []).map((k) => [m.name, String(k[0]), String(k[1] ?? "\u2014"), m.id === "perdas" ? "Compet\xEAncia publicada \xB7 " + (k[2] || "") : "Posi\xE7\xE3o publicada \xB7 " + (k[2] || "")]);
+      return ((m.id === "inic" ? vacInicNoDia(source(m.id)?.exports, today()) : m.id === "gel" ? vacGelNoDia(source(m.id)?.exports, today()) : source(m.id)?.exports)?.kpis || []).map((k) => [m.name, String(k[0]), String(k[1] ?? "\u2014"), m.id === "perdas" ? "Compet\xEAncia publicada \xB7 " + (k[2] || "") : "Posi\xE7\xE3o publicada \xB7 " + (k[2] || "")]);
     });
   }
   function downloadCsv() {
@@ -83954,6 +83964,7 @@ export {
 <!-- modulo/core/data -->
 <textarea data-vac-source="modulo/core/data" spellcheck="false">import { z } from "vac:vendor/zod";
 import { FILES } from "vac:modulo/core/modules";
+import "vac:modulo/core/gel-no-dia";   /* define vacGelNoDia (GEL-VENCE-HOJE) */
 import "vac:modulo/core/inic-no-dia";   /* define vacInicNoDia (MOT-13) */
 import "vac:modulo/core/oee-hoje";   /* define vacOeeHoje e o texto do selo (N-HOJE) */
 const Exports = z.object({ exportsVersion: z.number().int().positive().optional() }).passthrough();
@@ -84136,7 +84147,7 @@ function productionView(ex0, from, to, turno) {
   return { rows: selected, good, goodRate, rate, goal, outNote, dayNote: vacHojeTxt(cut), dayText: vacHojeTxt(cut, true), scrap: launched.some((r) => typeof r.scrap === "number") ? launched.reduce((n, r) => n + (Number(r.scrap) || 0), 0) : null, rateNote: rate == null ? "Abra a Produ\xE7\xE3o para calcular o OEE ponderado deste recorte." : "Taxa publicada pela Produ\xE7\xE3o para este recorte." };
 }
 function pending(sources) {
-  return sources.flatMap((s) => s.state === "ok" ? (s.exports?.pendencias || []).filter((p) => !p.aPartirDe || p.aPartirDe <= today()).filter((p, i, L) => p.tipo !== "acaoAVencer" || !p.id || !L.some((q) => q.tipo === "acaoVencida" &amp;&amp; q.id === p.id &amp;&amp; q.prazo === p.prazo)).map((p) => ({ ...p, module: s.id })) : []).sort((a, b) => (Number(a.sev) || 2) - (Number(b.sev) || 2));
+  return sources.flatMap((s) => s.state === "ok" ? ((s.id === "gel" ? vacGelNoDia(s.exports, today()) : s.exports)?.pendencias || []).filter((p) => !p.aPartirDe || p.aPartirDe <= today()).filter((p, i, L) => p.tipo !== "acaoAVencer" || !p.id || !L.some((q) => q.tipo === "acaoVencida" &amp;&amp; q.id === p.id &amp;&amp; q.prazo === p.prazo)).map((p) => ({ ...p, module: s.id })) : []).sort((a, b) => (Number(a.sev) || 2) - (Number(b.sev) || 2));
 }
 function searchOrders(sources, query) {
   const map = /* @__PURE__ */ new Map();
@@ -85935,6 +85946,33 @@ import { aplicarFavicon, aplicarMarca } from "vac:modulo/design/marca";
 aplicarMarca();
 aplicarFavicon();
 createRoot(document.getElementById("root")).render(/* @__PURE__ */ jsx(App, {}));
+</textarea>
+
+<!-- modulo/core/gel-no-dia -->
+<textarea data-vac-source="modulo/core/gel-no-dia" spellcheck="false">/* GEL-VENCE-HOJE · vencimento do Gel no dia da leitura. vencendo[].dias, o cartão "Vencendo" e as pendências de validade do export são do dia em que o Gel gravou.
+   Regra da página do Gel: vence hoje ainda não venceu. Usada pela casca (import), pela Administração e pelo Waste (incluída no motor); por isso fica em globalThis, sem export.
+   Só na consulta: o export gravado não muda. A lista alcança até vencendoAte dias depois da gravação; o que ela não alcança é ausência (null), nunca zero. */
+globalThis.vacGelVence = function (ex, hoje, n) {
+  const dia = x => /^\d{4}-\d\d-\d\d/.test(x || '') ? x.slice(0, 10) : null, dd = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const gd = dia(ex.geradoEm), ate = typeof ex.vencendoAte === 'number' &amp;&amp; isFinite(ex.vencendoAte) ? ex.vencendoAte : null, alc = ate == null ? n : gd ? ate - dd(gd, hoje) : ate, lim = alc < 0 ? null : Math.min(n, alc);
+  const lista = Array.isArray(ex.vencendo) ? ex.vencendo.filter(x => x &amp;&amp; dia(x.validade)).map(x => ({ ...x, dias: dd(hoje, dia(x.validade)) })) : null;
+  return { lista, gd, ate, alc, lim, vencendo: lista &amp;&amp; lim != null ? lista.filter(x => x.dias >= 0 &amp;&amp; x.dias <= lim) : null, vencidos: lista &amp;&amp; alc >= -1 ? lista.filter(x => x.dias < 0) : null };
+};
+/* o export com esses números refeitos para hoje. Gravado hoje (ou sem a data ou a lista): como o Gel publicou */
+globalThis.vacGelNoDia = function (ex, hoje) {
+  if (!ex || !Array.isArray(ex.vencendo)) return ex;
+  const K = Array.isArray(ex.kpis) ? ex.kpis : [], P = Array.isArray(ex.pendencias) ? ex.pendencias : [], num = (t, re) => { const m = re.exec(t || ''); return m ? +m[1] : null; };
+  const aviso = ex.vencendoAte ?? num((K.find(k => k &amp;&amp; k[0] === 'Vencendo') || [])[2], /até (\d+) dias/), { lista, gd, alc, vencidos } = globalThis.vacGelVence({ ...ex, vencendoAte: aviso }, hoje, Infinity);
+  if (!gd || gd >= hoje || aviso == null) return ex;
+  /* o prazo crítico só é publicado no texto da pendência urgente; sem ela, não se presume */
+  const RE = /^\d+ barril\(is\) (?:vencido\(s\) no estoque|vencendo em até (\d+) dias)$/, critico = (P.filter(p => p &amp;&amp; +p.sev === 1).map(p => num(p.txt, RE)).find(x => x) || null), c = critico == null ? -1 : Math.min(critico, alc);
+  const ja = lista.filter(x => x.dias < 0), perto = lista.filter(x => x.dias >= 0 &amp;&amp; x.dias <= c), resto = lista.filter(x => x.dias >= 0 &amp;&amp; x.dias > c), novas = [];
+  const add = (sev, L, txt) => { if (L.length) novas.push({ sev, txt: L.length + ' barril(is) ' + txt, link: L.length === 1 &amp;&amp; L[0].lp ? 'lp=' + L[0].lp : '' }); };
+  add(1, ja, 'vencido(s) no estoque'); add(1, perto, 'vencendo em até ' + c + ' dias'); add(2, resto, 'vencendo em até ' + alc + ' dias');
+  const sub = [alc >= 0 ? 'até ' + alc + ' dias' : '', ja.length ? 'inclui ' + ja.length + ' vencido(s)' : 'nenhum vencido'].filter(Boolean).join(' · ');
+  return { ...ex, vencendo: lista, ...(ex.pendencias ? { pendencias: novas.concat(P.filter(p => !(p &amp;&amp; RE.test(p.txt)))) } : {}),
+    ...(ex.kpis ? { kpis: K.map(k => k &amp;&amp; k[0] === 'Vencendo' ? vencidos ? [k[0], String(lista.length), sub, lista.length ? 'bad' : 'good'] : [k[0], '—', 'a lista do Gel é de ' + gd.slice(8) + '/' + gd.slice(5, 7), ''] : k) } : {}) };
+};
 </textarea>
 
 <!-- modulo/core/inic-no-dia -->

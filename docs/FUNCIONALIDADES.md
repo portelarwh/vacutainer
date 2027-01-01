@@ -138,6 +138,18 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Dados (aditivos, versões iguais):** `estado.plano.falta`; `estado.waste.dif`, `em`, `piores`, `semCot`, `semCambio`; `estado.gel`. O Gel publica `exports.vencendoAte`, o prazo do aviso: contado da gravação; se alcança menos de 7 dias, o celular mostra o prazo usado. Pacote antigo abre como antes, com Gel "sem dado".
 - **Teste:** `gestao-blocos`.
 
+## GEL-VENCE-HOJE · Vencimento do gel na data de hoje (plataforma 4.0.29, 01/01/2027)
+
+O export do Gel traz os dias e as contagens do momento em que gravou. Lido dias depois, somava barril já vencido em "vencem em 7 d".
+
+- **Regra única (`vacGelVence` e `vacGelNoDia`, bloco `modulo/core/gel-no-dia`):** conta pela validade na data de hoje. Vence hoje ainda não venceu. O export e a base não mudam.
+- **Usam:** Reunião diária, cartão "Vencendo" e pendências do Gel na Administração, pendências e Resumo da linha na casca (tela, CSV e HTML), detalhe do lote no Waste e Indicadores do celular (`pacoteGestao`).
+- **Reunião de um dia passado:** a linha do Gel é "agora" em qualquer dia, como antes. O número do dia da decisão fica em "Fotografar números" e não muda.
+- **Gravado hoje:** cartão e pendências aparecem como o Gel publicou. Gravado antes: o total continua o da lista, com "inclui N vencido(s)", e o prazo é o que a lista ainda alcança (60 dias gravados há 10 viram 50).
+- **Sem dado:** o que a lista já não alcança é "—" ou "sem dado de hoje", nunca zero.
+- **Limite:** o prazo crítico do Gel só sai no texto da pendência urgente. Sem ela, os barris a vencer ficam como atenção, sem supor 30 dias.
+- **Teste:** `gel-vence-hoje`.
+
 ## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
 
 Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.
