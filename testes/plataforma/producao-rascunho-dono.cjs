@@ -244,6 +244,18 @@ duas(async ({ A, B, erros, arquivo }) => {
     caso(tela.v === txt + ' e dois' && tela.marca && n1.includes(txt) && n2.includes(txt + ' e dois') && !/Outra estação/.test(av), `21 comentário digitado 150 ms depois do Salvar (pasta ${ms} ms): fica no campo marcado, e o Salvar seguinte grava sem acusar outra estação (` + JSON.stringify({ tela, n1, n2, av: av.slice(0, 200) }) + ')');
   }
 
+  // 21c a tela se refaz logo depois do espaço, no meio da digitação: no fim do Salvar, ou por um redesenho que a pessoa não pediu
+  for (const salva of [true, false]) {
+    const txt = 'Texto espaço ' + salva;
+    await pessoa(A, 'Pessoa Fictícia A'); await relatorio(); await limpaAvisos(A); await A.f.fill('#rpNote', txt);
+    if (salva) { await lenta(A, 1500); await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(150); } else { await A.f.click('#rpNoteSave'); await A.f.waitForTimeout(800); await gravaT(A); }
+    await A.f.click('#rpNote'); await A.keyboard.press('End'); await A.f.evaluate(() => { window.__campo = document.querySelector('#rpNote'); }); await A.keyboard.press('Space');
+    if (salva) { await A.f.waitForFunction(() => !__campo.isConnected, null, { timeout: 30000 }); await A.f.waitForTimeout(3000); await lenta(A, 0); await gravaT(A); } else await A.f.evaluate(() => renderNow());
+    const meio = await A.f.evaluate(() => [document.querySelector('#rpNote').value, __campo.isConnected, document.querySelector('#rpRasc').hidden]);
+    await A.keyboard.type('e dois'); const v = await A.f.evaluate(() => document.querySelector('#rpNote').value);
+    caso(meio[0] === txt + ' ' && !meio[1] && meio[2] && v === txt + ' e dois', `21c espaço digitado, tela refeita (${salva ? 'fim do Salvar' : 'redesenho não pedido'}) e o resto digitado: nenhuma tecla se perde (` + JSON.stringify({ meio, v }) + ')');
+  }
+
   // 21b tecla no instante entre o fim do Salvar e a tela refeita (o próximo quadro): o ponto de partida já é o comentário que a própria pessoa salvou
   {
     const txt = 'Texto do quadro';
