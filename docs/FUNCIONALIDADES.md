@@ -112,6 +112,20 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 - **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
 - **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem) e `caixa-unica` (modo normal com pasta).
 
+## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
+
+Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_DATA`, em `celular/linha`); cada módulo decide o que mostra e o que grava no dia.
+
+- **Dia errado.** Fora de hoje, a data ganha borda âmbar e a faixa diz em que dia a pessoa está, com "Ir para hoje". Na Manutenção, "Atendimento na máquina" e a aba Atender perguntam a hora e o dia antes de criar. O rascunho da Rotina é do dia e de quem usa o celular.
+- **Virada.** Sem rascunho, a tela segue o dia novo. Com rascunho, fica no dia dele e avisa. Na Operação, hoje é o dia do turno de agora: de madrugada, o dia em que ele começou.
+- **Já enviado.** Mudar atendimento, rotina ou turno que já foi, por QR ou pelo Drive (`VAC_LINHA_BK.foi`), marca "alterado após o envio" (`alteradoEm`, só no celular) e reenvia com o mesmo ID. Quando o Drive recebe, a marca vira "correção no Drive". Reabrir pergunta. O que ainda estava em andamento não conta como correção. O aviso `alt` do pacote do turno continua só para o que foi à plataforma.
+- **Fim acima de 24 h.** "Agora" em atendimento de outro dia diz quanto daria e pede a data e a hora do fim. Parada longa de verdade confirma.
+- **Drive.** Além dos últimos 7 dias, vai sozinho o registro de até 60 dias atrás lançado ou corrigido nesses 7 dias (`bkJanela`). O receptor não mudou.
+- **Memória cheia.** A rotina que não gravou volta ao que está guardado: a tela não diz "fechada" nem mostra a linha.
+- **Não mudou.** Fórmulas, turnos, pacotes e contratos.
+- **Limites.** Relógio adiantado não é percebido sem internet; atrasado em relação ao cadastro, avisa. Corrigir dia com mais de 60 dias sai por QR, arquivo ou backup completo. O PDF automático continua só nos últimos 7 dias.
+- **Teste.** `linha-datas` (M1 a M11, O1, O2 e I); `linha-turno-extra` (7 dias); `imp-celular` (turno de 7 dias atrás na Produção).
+
 ## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
 
 O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
@@ -163,6 +177,19 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Não mudou:** as ações da v8 com os tokens respondem e gravam igual, fora as quatro restrições da seção 2 do contrato.
 - **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
+
+## IND-BLOCOS · Indicadores em 4 blocos (01/01/2027; em revisão)
+
+- **Tela:** Indicadores › Resumo em Produção, Perdas, Gel e Pendências. Todo cartão abre o detalhe; sem dado, o detalhe diz por quê.
+- **OEE, Produção boa e Scrap:** por turno e o OEE dos 7 dias do calendário até o dia aberto. Dia que não chegou é "—".
+- **Plano:** plano, feito, falta e ritmo. Passou do plano, a linha vira "Acima do plano".
+- **Waste:** mês, meta, diferença e as 3 piores ordens do mês, pelo mesmo critério do cartão (MUV ou líquido). Ordem com ganho não entra. Ordem sem cotação fica fora e é contada à parte.
+- **Gel:** disponível, cobertura, barris vencendo em até 7 dias, vencidos à parte e o saldo total por local (os 8 maiores e a soma dos outros). Sem cor, porque não há meta. Gel nunca importado e sem barril é "sem dado", não zero.
+- **Ações:** abertas e atrasadas. A lista com responsável e prazo continua em Iniciativas.
+- **Hora:** Waste e Gel mostram quando cada um foi gravado (`em`), não a hora do pacote.
+- **Contas:** falta e diferença saem da plataforma (`pacoteGestao`); o celular só mostra. A largura das barras é só desenho.
+- **Dados (aditivos, versões iguais):** `estado.plano.falta`; `estado.waste.dif`, `em`, `piores`, `semCot`, `semCambio`; `estado.gel`. O Gel publica `exports.vencendoAte`, o prazo do aviso: com menos de 7 dias, o celular mostra o prazo usado. Pacote antigo abre como antes, com Gel "sem dado".
+- **Teste:** `gestao-blocos`.
 
 ## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
 
@@ -700,6 +727,25 @@ A liderança monta e envia; o turno preenche junto, cada um no seu celular; outr
 - **Limite:** o receptor v7 foi testado em simulador, não no Apps Script real nem com vários celulares ao mesmo tempo.
 
 Testes: `chk-regras`, `chk-montar`, `chk-fila`, `chk-fila-falhas`, `chk-enviar`, `chk-parecer`, `chk-juntos`, `chk-concluir`, `chk-parecer-t5`, `receptor-turno` e `chk-cadeia` (do celular à importação, com os mesmos números).
+
+## CHK-CRONO · Checklist com cronômetro no celular · entrega 13 (01/01/2027)
+
+Quem monta o checklist do turno escolhe o **Cronômetro** no último passo. Quem preenche toca em **Iniciar** uma vez; depois, cada **OK e próxima** conclui a atividade e começa a seguinte.
+
+- **Escolhas:** Sem tempo (padrão, igual a antes), Tempo total ou Por atividade; Na ordem ou Ordem livre. Vai no documento (`crono: {por, ordem}`) e fica no modelo salvo. Depois de enviado não muda. Na ordem livre, **Fazer esta agora** na lista troca a atividade e guarda o tempo da anterior.
+- **Tela:** atividade de agora, tempo, previsto, a próxima e quanto falta, com os botões no pé, sem rolar em 320 × 568. Passou do previsto: fica vermelho, diz quanto passou e continua. Nada conclui sozinho. O topo conta o **checklist todo**; o pé conta o que falta **para você**, com a atividade de agora e o tempo previsto dela. Em tela pequena o título encolhe e o tempo fica inteiro.
+- **Toque duplo:** quando a tela muda debaixo do dedo (começar, pausar, retomar, voltar, corrigir, concluir, trocar de pessoa), o segundo toque em menos de 700 ms não vale.
+- **Pausa e pular:** a pausa começa no toque; o motivo é opcional. **Pular** manda a atividade para o fim e guarda o tempo dela. N/A guarda o tempo, mas não entra na soma do previsto. Corrigir depois não apaga a medida.
+- **De onde sai o tempo:** das horas guardadas no celular (`linha.turno.crono.<ID>`), nunca de um contador. Tela apagada, app fechado ou celular reiniciado não param nem zeram. Acerto do relógio com a tela acesa é descontado para todas as pessoas do celular. Se o relógio voltou com o app fechado, fica o que já estava medido.
+- **Tempo para conferir:** o tempo suspeito fica guardado e marcado **conferir** (`med.conferir`): `relogio`, quando o relógio mudou 1 min ou mais durante a medida; `alto`, quando passa de 3 vezes o previsto e de 15 min a mais (sem previsto, acima de 15 min). Aparece assim na lista, no Concluir e na Linha 360°, e fica fora do total e do CSV até alguém tocar em **Confirmar**, no celular ou na Linha 360°. Confirmar não muda a resposta nem a conferência. **Não contar este tempo** deixa a atividade em "—". Limite: relógio adiantado com o app fechado, sem chegar ao tempo alto, não dá para perceber.
+- **Equipe:** cada pessoa tem o próprio cronômetro e só um corre por vez. Quem inicia sem escolher grupo fica com o grupo da atividade que começou, para dois não fazerem a mesma. Respostas dadas pela lista, fora da atividade do cronômetro, ficam sem tempo.
+- **Resposta:** campo novo `med: {s, de, ate, pausas: [{de, ate, motivo}]}`, com `s` em segundos inteiros, de 1 a 86400, até 60 pausas, e `conferir` só quando suspeito. A confirmação vai no evento `responder` com `confirma`. Medida inválida é descartada e a resposta vale. Sem medida aparece "—", nunca zero. App antigo ignora os campos e continua respondendo.
+- **Memória cheia ou leitura negada:** o app avisa, não diz que começou nem que pausou, e a resposta continua valendo.
+- **Linha 360°:** ao importar, o cartão **Tempo previsto × real** ganha "Medido no celular", com a **soma das pessoas**, em quantas atividades, e o **tempo corrido**, do primeiro início ao último fim. A mesma pessoa em dois celulares não conta duas vezes o mesmo intervalo. Por atividade, cada pergunta mostra **Tempo medido** por pessoa. O CSV da execução ganha duas colunas no fim e a linha do total. O tempo real (fim menos início) e o tempo com a equipe não mudam.
+- **Receptor:** as regras do turno mudaram. O v9 precisa ser publicado com o `CELULAR/receptor-drive.gs` atual. Com o receptor anterior o checklist funciona, sem cronômetro, e o app avisa.
+- **Limpeza e organização:** abre no Plano do dia, com **Nova execução** e **Importar do celular** à vista. OK, NOK e NA têm 44 px.
+
+Testes: `chk-crono`, `chk-regras` e `limpeza-abre-hoje`.
 
 ## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · plataforma 3.2.217, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
 
