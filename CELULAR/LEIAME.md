@@ -304,7 +304,9 @@ O app do operador abre no painel da máquina dele. Um toque marca a parada; **Vo
 - **Hora do celular errada ou acertada no meio da parada:** aparece "Confira a hora". Toque e acerte.
 - **Colega deixou uma parada aberta neste celular:** ela aparece com o nome dele. Toque em **Já voltou: encerrar** e diga a hora.
 - **Escreveu e saiu sem Salvar:** o motivo e a observação ficam guardados. A hora só muda com Salvar.
-- **Celular trocado:** as paradas vão no backup. Em Dados e envio › Atualizar cadastro ou dia › Abrir arquivo, escolha o backup baixado do Drive. Nada entra repetido e o que foi apagado neste celular não volta.
+- **Celular trocado:** as paradas vão no backup. Em Dados e envio › Atualizar cadastro ou dia › Abrir arquivo, escolha o backup baixado do Drive. Nada entra repetido e o que foi apagado não volta.
+- **Parada que voltou do backup:** com sinal, o app confere primeiro o Drive. A volta que já está lá vale; a marcada no celular novo só entra se você acertar a hora na parada.
+- **Limite: relógio um dia ou mais errado (25 h, 49 h).** Depois de acertar o relógio e a hora, a tela mostra "parou ontem" e a parada vai com o dia anterior. A folha só muda a hora, não o dia. Apague essa parada, marque de novo e acerte a hora.
 - Parada aberta no fim do turno: o app pergunta se ainda está parada. Com o app fechado não há aviso.
 - **Só entra no turno e no OEE o que o líder confirmar.** A resposta dele aparece em Minhas paradas.
 - Relógio do celular errado: o painel avisa. Acerte a hora do celular; a duração nunca fica negativa.

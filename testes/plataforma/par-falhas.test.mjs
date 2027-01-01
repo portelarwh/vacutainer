@@ -49,3 +49,12 @@ test('cópia do backup: junta pelo ID, não repete, não troca a mais nova e nã
   const velha = A.map(x => ({ ...x, est: 'ok', conf: x.r.editadoEm })); assert.deepEqual(R.juntar([], velha, {}, ag + 30 * DIA), [], 'já no Drive e antiga não volta'); assert.equal(R.juntar([], A, {}, ag + 30 * DIA).length, 1, 'a que nunca foi enviada volta');
   assert.deepEqual(R.juntar([], [null, {}, { r: { id: 'x' } }], {}, ag), []);
 });
+test('cópia conferida no Drive: vale o que já está lá; só a hora acertada na folha passa por cima', () => {
+  const A = uma('2026-12-23T14:05'), id = A[0].r.id, ag = T0 + H1, de = (x = {}) => ({ ...A[0].r, editadoEm: new Date(T0 + 10 * MIN).toISOString(), fimEm: new Date(T0 + 10 * MIN).toISOString(), recebidoEm: 'x', r: 3, outras: [], relogioMin: 9, ...x }), N = () => R.juntar([], A, {}, ag); assert.ok(N()[0].ver);
+  let [x] = R.confere(N(), [id], [de()], ag); assert.deepEqual([x.est, x.ver, x.r.fimEm, x.r.recebidoEm, x.r.r, x.r.outras, x.r.relogioMin, x.nao], ['ok', undefined, de().fimEm, undefined, undefined, undefined, undefined, undefined]);
+  const V = R.voltar(N(), 'P1', ag).L; [x] = R.confere(V, [id], [de()], ag); assert.deepEqual([x.est, x.r.fimEm, x.nao], ['ok', de().fimEm, V[0].r.fimEm]); const c = R.corrigir([x], id, { ini: T0, fim: ag - MIN }, ag); assert.deepEqual([c.x.nao, c.x.est, c.x.r.aparelho], [undefined, 'fila', ''], 'vai com o código deste celular');
+  const M = R.corrigir(V, id, { ini: T0, fim: ag - MIN }, ag).L; [x] = R.confere(M, [id], [de()], ag); assert.deepEqual([x.est, x.r.fimEm, x.ver], ['fila', new Date(ag - MIN).toISOString(), undefined], 'acertada na folha');
+  const S = R.anotar(V, id, { motivo: 'Setup' }, ag); [x] = R.confere(S, [id], [de({ fimEm: undefined, obs: 'do Drive' })], ag); assert.deepEqual([x.est, x.r.fimEm, x.r.motivo, x.r.obs], ['fila', V[0].r.fimEm, 'Setup', 'do Drive'], 'aberta no Drive: a volta e o motivo daqui entram'); assert.ok(x.r.editadoEm > de().editadoEm);
+  for (const L of [N(), V, M]) assert.deepEqual(R.confere(L, [id], [de({ apagado: true })], ag), [], 'apagada no Drive sai'); for (const L of [N(), V]) { const [y] = R.confere(L, [id], [], ag); assert.deepEqual([y.ver, y.est, y.r], [undefined, 'fila', L[0].r], 'não está no Drive: vai'); } const [z] = R.confere(V, [id], [de({ ...A[0].r })], ag); assert.deepEqual([z.est, z.r.fimEm], ['fila', V[0].r.fimEm], 'o Drive não mudou desde a cópia');
+  assert.equal(R.confere(N(), [], [de()], ag)[0].ver, N()[0].ver);
+});
