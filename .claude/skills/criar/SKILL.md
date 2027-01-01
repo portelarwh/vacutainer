@@ -30,7 +30,7 @@ Sem meta que se possa medir, não começa.
 | 4 · Construir | Autor, uma tarefa por vez, teste que falha primeiro | Um commit por tarefa |
 | 5 · Medir de novo | As mesmas pessoas e a mesma semente | O depois. Dado perdido, duplicado ou fora do gabarito bloqueia |
 | 6 · Fechar o candidato | Redator e autor: versão, Novidades, documentação e homologação | O commit que será julgado |
-| 7 · Contestar e entregar | Caçador de defeito e juiz, que não participaram da escolha, e o coordenador | PR com antes e depois |
+| 7 · Codex, CI, parecer e merge | Passos 3 a 6 da Rotina do fluxo; quem julga não participou da escolha | PR com antes e depois |
 
 ## O que uma página ou módulo novo exige
 
@@ -42,7 +42,7 @@ Sem meta que se possa medir, não começa.
 
 ## Equipe
 
-Investigador, autor e especialista em testes (se há cálculo ou dados) no modelo mais capaz; redator no econômico; consultor de desenho, caçador e juiz em contexto novo.
+A da **Rotina** do fluxo, com o modelo e o esforço da seção A. Só aqui há o consultor de desenho, em contexto novo, com o modelo e o esforço do investigador.
 
 ## Não faz
 

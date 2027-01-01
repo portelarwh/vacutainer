@@ -40,11 +40,13 @@ const PERGUNTA = /não está nesta pasta\. Criar uma nova\?/;
     await duas(rota, titulo, async A => {
       const f = A.f, existe = () => A.p.evaluate(async n => { try { await fixtureDir.getFileHandle(n); return true; } catch (e) { return false; } }, arq);
       const tira = (todas = false) => A.p.evaluate(async ([n, todas]) => { for (const [k, h] of [...await Array.fromAsync(fixtureDir.entries())]) if (h.kind === 'file' && (k === n || (todas && /\.json$/.test(k)))) await fixtureDir.removeEntry(k); }, [arq, todas]);
-      await f.waitForFunction(() => Store.dir && Store.perm);
+      await f.waitForFunction(() => Store.dir && Store.perm && Store.baseFound && !Store._lendoN && !Store.saving);   /* a casca liga a pasta por usar(): espera a leitura dela acabar (usar() no meio de um caso zera a resposta já dada) */
       await f.evaluate(ls => {
         window.__perg = []; window.__resp = false; window.confirm = m => { __perg.push(String(m)); return __resp; };
-        window.__prepara = async () => { localStorage.removeItem(ls + '.bases.conhecidas'); localStorage.removeItem(ls + '.base.conhecida'); Store.sumiu = false; Store._criarOk = null; Store._criarNao = null;
-          await Store.reload(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); Store.sumiu = false; Store.lastErr = ''; Store.readErr = ''; __perg.length = 0;
+        window.__prepara = async () => { localStorage.removeItem(ls + '.bases.conhecidas'); localStorage.removeItem(ls + '.base.conhecida'); Store.sumiu = false;
+          await Store.reload(); while (Store.saving) await new Promise(r => setTimeout(r, 50)); Store.sumiu = false; Store.lastErr = ''; Store.readErr = '';
+          /* a gravação que a página faz sozinha ao ligar a pasta também pergunta e recebe "Não": a resposta sai junto com a contagem das perguntas */
+          Store._criarOk = null; Store._criarNao = null; __perg.length = 0;
           Store.queue.push({ k: 'teste-leitura-cria', id: 'lc-' + Date.now(), qid: 'lc-' + Date.now(), em: '2026-11-15T12:00:00.000Z', por: 'Pessoa Fictícia A', _pasta: Store.origem, _base: (Store._lida || {}).baseId || '' }); };
         window.__estado = () => ({ perguntas: __perg.filter(m => /Criar/.test(m)).length, pergunta: __perg.join(' | ').slice(0, 700), erro: [Store.lastErr, Store.readErr].filter(Boolean).join(' · ').slice(0, 300), fila: Store.queue.length });
       }, ls);

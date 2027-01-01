@@ -16,4 +16,6 @@ Após editar um motor ou biblioteca, execute `npm run atualizar:metadados` (`scr
 
 Toda versão nova da plataforma ganha uma entrada em **Administração › Novidades** (`NOVIDADES`, motor/portal), a mais recente primeiro: frases curtas, sem detalhe técnico, marcadas como novo, melhoria ou correção (pedido do responsável, 20/11/2026). O teste `novidades` reprova se a versão da plataforma não for a primeira entrada. Quando a entrega pede teste ou validação do responsável, gere também o checklist de homologação da versão (pedido do responsável, 21/12/2026; [homologacao/LEIAME.md](homologacao/LEIAME.md)).
 
+Entrega com agentes (equipe, modelo, esforço, revisão do Codex, CI, parecer e merge) segue só o [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Nenhum merge sem `node scripts/conferir-merge.mjs NÚMERO` verde.
+
 Ao concluir, informe alteração, propósito, testes, impactos, documentação e limites. Não declare homologação em file:// corporativo, SMB, duas estações ou Outlook com base apenas em Chromium/OPFS local. Pendências: [PENDENCIAS.md](PENDENCIAS.md). Decisões históricas: [registro](docs/DECISOES-HISTORICAS.md); item recusado só volta com fato novo.

@@ -1,6 +1,6 @@
 # Roteiro · agentes simulados para auditar e desenvolver
 
-Estado: proposta · atualizado 2026-12-26
+Estado: proposta · atualizado 2027-01-01
 
 Papéis, modelo por papel, parecer, PR e merge seguem o [FLUXO-AGENTES](../FLUXO-AGENTES.md); onde os dois divergem, vale ele. Este roteiro cuida da simulação com pessoas fictícias.
 
@@ -9,7 +9,7 @@ Um roteiro, dois modos. A base (pessoas, cenários, gabarito, juiz) é a mesma.
 | Modo | Quando usar | Altera código? | Termina em |
 |---|---|---|---|
 | **A · Auditar** | Saber o que está errado, faltando ou difícil de usar | Não | Relatório e perguntas ao responsável |
-| **D · Desenvolver** | Criar ou melhorar uma função | Sim, em branch própria | PR rascunho com antes × depois |
+| **D · Desenvolver** | Criar ou melhorar uma função | Sim, em branch própria | PR com antes × depois |
 
 Achado do modo A vira entrada do modo D. Os dois não rodam juntos no mesmo ciclo: quem audita não corrige.
 
@@ -104,8 +104,7 @@ Uma tarefa por vez:
 1. Teste que falha.
 2. Mudança menor possível, por `node scripts/bloco.mjs`.
 3. Teste passa, build passa.
-4. O juiz aprova ou devolve.
-5. Um commit por tarefa.
+4. Um commit por tarefa. O juiz entra uma vez, no commit final.
 
 ### D5. Simular de novo
 Mesmas pessoas e semente do D2, mais os cenários SIM-* dos fluxos afetados.
@@ -117,9 +116,9 @@ Mesmas pessoas e semente do D2, mais os cenários SIM-* dos fluxos afetados.
 | Dado perdido, duplicado ou número diferente do gabarito | Bloqueia a entrega até corrigir |
 
 ### D6. Entregar
-- Regressão completa e revisão geral por um juiz que não participou das tarefas.
+- Codex, CI, parecer e merge pelos passos 3 a 6 da Rotina do [FLUXO-AGENTES](../FLUXO-AGENTES.md).
 - Novidades da versão, documento do módulo e checklist de [homologação](../../homologacao/LEIAME.md).
-- PR rascunho com a tabela antes × depois, as decisões tomadas e o que ficou de fora.
+- PR com a tabela antes × depois, as decisões tomadas e o que ficou de fora.
 
 ### Parar e chamar o responsável
 - Contrato, fórmula ou estrutura de base precisa mudar.

@@ -18,7 +18,6 @@ O código mantém módulos lógicos dentro de `Plataforma.html`, que é também 
 | [Matriz de testes](TEST_MATRIX.md) | Cobertura, resultados e cenários externos |
 | [Plano priorizado](IMPROVEMENT_ROADMAP.md) | Sequência de correções e critérios de decisão |
 | [Diagnóstico de leituras](DIAGNOSTICO_LEITURAS.md) | Medições de navegação, foco e carga de arquivos |
-| [Prompt para a contraparte](PROMPT_CONTRAPARTE_CLAUDE.md) | Roteiro de revisão independente no Claude Code |
 
 ## Critérios
 

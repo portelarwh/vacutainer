@@ -8,7 +8,10 @@ const muda = B => { for (const [c, n, p] of [['7101', 'Ana Fictícia Um', 'ADMIN
 /* __fora = '1': a pasta lê e não grava */
 const init = () => { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async function (...a) { if (sessionStorage.getItem('__fora') === '1') throw new DOMException('pasta fora do ar', 'NotReadableError'); return o.apply(this, a); };
   const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) (window.top.__baixou ||= []).push(this.download); return c.call(this); };
-  new MutationObserver(() => { for (const t of document.querySelectorAll('#toast,.toast')) { const s = t.textContent.trim(), L = (window.top.__avisos ||= []); if (s && L.at(-1) !== s) L.push(s); } }).observe(document, { subtree: true, childList: true, characterData: true }); };
+  /* os avisos da casca e dos módulos. Quem liga o observador de cada quadro é a página de cima, no load dele: o script de início às vezes roda só no about:blank do quadro (o navegador reaproveita a janela) e o observador
+     ficava num documento que já saiu; nenhum aviso era visto, nem o esperado nem o que não pode aparecer */
+  if (window !== top) return; const olha = d => { const ve = () => { for (const t of d.querySelectorAll('#toast,.toast')) { const s = t.textContent.trim(), L = (window.__avisos ||= []); if (s && L.at(-1) !== s) L.push(s); } }; new MutationObserver(ve).observe(d, { subtree: true, childList: true, characterData: true }); ve(); };
+  olha(document); document.addEventListener('load', e => { if (e.target.tagName === 'IFRAME' && e.target.contentDocument) olha(e.target.contentDocument); }, true); };
 (async () => {
   await comLogin(async X => {
     const { p, id, pin, entrou, sessao } = X; let f = await X.adm();
@@ -19,7 +22,7 @@ const init = () => { const o = FileSystemFileHandle.prototype.createWritable; Fi
     const abre = async () => { await p.waitForTimeout(600); if (await p.evaluate(() => sessionStorage.getItem('vac.platform.consulta') !== '1')) return f = await X.adm(); await p.click('.avatar'); f = await X.quadro(); await f.locator('#vlId').waitFor({ timeout: 15000 }); };
     /* saiu por fora (outra aba, cadastro que encerrou a sessão, autocadastro): não espera a gravação em curso */
     const cai = async () => { const a = p.frames().slice(1), q = (await Promise.all(a.map(x => x.evaluate(() => typeof Vers !== 'undefined').catch(() => false)))).indexOf(true); await a[q].evaluate(() => vacLogin.sair()); await p.waitForFunction(() => window.vacAppHost && !vacAppHost.usuario); await abre(); };
-    const consulta = async () => { if (await p.evaluate(() => sessionStorage.getItem('vac.platform.consulta') === '1')) return f.locator('#vlX').click(); await p.locator('.porta-consulta').click(); await p.waitForFunction(() => !document.querySelector('.porta')); };
+    const consulta = async () => { if (await p.evaluate(() => sessionStorage.getItem('vac.platform.consulta') === '1')) return f.locator('#vlX').click(); await p.locator('.porta-consulta').click(); await p.waitForFunction(() => !document.querySelector('.porta') && !document.body.classList.contains('vac-porta')); };
     const modulo = async (rota, nome) => { await p.evaluate(h => { location.hash = '#/' + h; }, rota); const g = await X.quadro(nome); await g.waitForFunction(() => vacPagina.pronto() && vacPagina.conectado(), null, { timeout: 60000 }); return g; };
     /* a página acha uma versão nova e grava o histórico sozinha */
     const registra = (v, q = f) => q.evaluate(v => { window.__reg = Vers.registrar([{ id: 'zz', nome: 'Página fictícia', html: { v, mod: 1e12, arq: 'zz.html' } }]); }, v);
