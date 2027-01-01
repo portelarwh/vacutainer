@@ -47,6 +47,21 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
       await f.locator('#gFilters [data-qp="7"]').first().click(); await p.waitForTimeout(600); const sete = await per(); assert.notEqual(sete[0], ctx.from);
       await f.evaluate(ctx => vacPagina.ir('overview', '', ctx, { religou: true }), ctx); await p.waitForTimeout(2500); assert.deepEqual(await per(), sete);
     });
+    const posto = async () => { await p.waitForTimeout(600); const l = f.locator('#gFilters [data-qp="7"]').first(); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };   /* o clique sai na hora, sem a espera do localizador */
+    /* PERIODO-CLIQUE: o último clique vence, mesmo antes de a espera acabar (1 s) */
+    for (const religa of [true, false]) await caso('4 "7 dias" clicado logo depois de a janela fechar' + (religa ? ' e a casca religar' : '') + ': fica', async () => {
+      const ctx = { from: '2026-02-0' + (religa ? 2 : 3), to: '2026-02-15', turno: '' }, q = await posto(); await abreEsperando(ctx, religa); if (!religa) await f.evaluate(() => document.getElementById('janelaTeste').remove());
+      await p.mouse.click(...q); const sete = await per(); assert.ok(![ctx.from, '2026-01-01'].includes(sete[0])); await p.waitForTimeout(2500); assert.deepEqual(await per(), sete);
+    });
+    await caso('5 depois do "7 dias", o período escolhido na casca vence', async () => {
+      const ctx = { from: '2026-02-01', to: '2026-02-15', turno: '' }, novo = { from: '2026-04-01', to: '2026-04-10', turno: '' }, q = await posto(); await abreEsperando(ctx, true); await p.mouse.click(...q); await f.evaluate(c => vacPagina.periodo(c), novo); await p.waitForTimeout(2500); assert.deepEqual(await per(), [novo.from, novo.to]);
+    });
+    await caso('6 clique que não mexe no período e troca feita pela própria página: o da casca entra', async () => {
+      const ctx = { from: '2026-02-04', to: '2026-02-15', turno: '' }; await abreEsperando(ctx, true); await f.evaluate(() => { App.filters.from = '2026-01-05'; }); await p.mouse.click(700, 990); await p.waitForTimeout(2500); assert.deepEqual(await per(), [ctx.from, ctx.to]);
+    });
+    await caso('7 a mesma aba e o mesmo período pedidos de novo e a casca religa logo em seguida: o pedido não se perde', async () => {
+      const ctx = { from: '2026-02-04', to: '2026-02-15', turno: '' }; await f.evaluate(ctx => { App.filters.from = '2026-01-05'; vacPagina.ir('overview', '', ctx, { voltou: true }); vacPagina.ir('overview', '', ctx, { religou: true }); }, ctx); await p.waitForTimeout(600); assert.deepEqual(await per(), [ctx.from, ctx.to]);
+    });
     await caso('sem erro de JavaScript', async () => assert.deepEqual(erros, []));
   } finally { await b.close(); srv.close(); }
   if (falhas.length) { console.log(falhas.length + ' falha(s)'); process.exit(1); }

@@ -11,9 +11,53 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. A volta do sinal também busca os Indicadores e os modelos com qualquer módulo aberto. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
 - **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
 - **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
-- **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa.
+- **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa. Mapa, modelos, índice da equipe e cada dia dos Indicadores são independentes: um arquivo recusado pelo Drive não segura os outros, e nos Indicadores a falha continua escrita. No celular ADM, que publica em seguida, a primeira falha para a rodada, como antes.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
+
+## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
+
+O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
+
+**Operador**
+
+- **Quem vê:** pessoa identificada, com `perfis[].celular.par`. Sem o campo, só o perfil com `OPER` no código. Cadastro recebido antes não mostra o painel. Abre direto, salvo se a pessoa escolheu outro módulo em "Abrir direto no último módulo"; Home leva ao menu.
+- **Registro:** `parada` do [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md), um `id` por parada, que não muda ao fechar nem ao corrigir. Guardado em `linha.par` antes de aparecer na tela e enviado depois do prazo de Desfazer. Uma parada aberta por vez para cada pessoa no celular.
+- **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
+- **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
+- **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
+- **Leitura negada:** erro ao ler as paradas ou a pessoa nunca é lista vazia nem "ninguém". O painel não mostra PRODUZINDO sem ter lido. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
+- **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
+- **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam. O que voltou (`ver`) passa pelo `regLer` antes de ser enviado: apagada no Drive sai, volta que já está lá vale, e a marcada aqui fica em `nao` com aviso.
+- **Resposta do líder:** aparece na lista do operador. O celular dele lê só os dias das próprias paradas.
+
+**Líder** (celular, `window.VAC_LIDER` em `celular/linha`; tela na Operação)
+
+- **Quem confirma:** `perfis[].celular.conf` (aditivo). Sem o campo, `LIDER`, `SUP` e `ADMIN`. O celular ADM também confirma.
+- **Decisão:** registro `decisao` do receptor v9, um por parada. Parou a linha (com a máquina que causou), Só a máquina ou Juntar. Vale a mais nova pelo servidor; quem respondeu antes é avisado. Voltar para sem resposta é a decisão apagada.
+- **Guardado** em `linha.lid`: paradas e decisões lidas dos últimos 7 dias, a fila do que falta enviar e o que já foi à plataforma. Sem sinal, a resposta espera e vai sozinha.
+- **Operador corrigiu depois:** com outra hora ou outra máquina, a parada volta ao líder como "Mudou depois da sua resposta" e vai à plataforma sem decisão. Fechar a que estava aberta e pôr observação não derrubam a resposta. A decisão leva as horas e a máquina que o líder viu (`inicioEm`, `fimEm`, `causaMaq`).
+- **Sem resposta:** aparece no que falta ao fechar o turno, sem impedir, e fica fora do OEE.
+- **Microparada:** abaixo de `parametros.limiteMicroMin` (vai no cadastro do celular; 5 min se vazio), recolhida. Celular e Produção comparam o tempo exato, sem arredondar.
+
+**Entrada na Produção** (`ParCel` e `Actions.paradaCelular`, em `motor/oee`)
+
+- **Caminho:** o de sempre. Enviar para a plataforma › Importações › 07 › Gravar na Produção. O pacote `linha-plataforma` ganhou a lista `pa` (aditiva), com a parada e a decisão juntas.
+- **Parou a linha:** um evento só, com início e fim, na máquina que causou, dividido entre as horas pelo cálculo que já existe. Guarda `paradaCel` (ID de origem), `porId` e `decPorId`. Nenhuma fórmula nem classificação mudou: o OEE é igual ao da mesma parada digitada.
+- **Só a máquina:** fica em `db.paradasCel` (aditivo) e aparece na faixa da máquina na Linha do tempo. Não entra no OEE nem nas categorias da linha.
+- **Comparação:** com toda parada do mesmo horário, também a digitada. Pede Juntar ou São duas. Em São duas, cada parada é gravada inteira e o motor conta a união uma vez; se uma muda ou sai, a outra não perde minutos. Com parada lançada só em minutos, se a hora passar da duração dela, não grava.
+- **Soma por tipo, por máquina e exports:** usa os minutos de cada parada, como nas simultâneas que já existiam. Duas de 30 min com 15 em comum somam 60 por tipo e 45 no OEE.
+- **Pausa e abono com horário:** saem da parada, como na digitada à mão. 08:50–10:20 com pausa 10:00–10:15 entra como 08:50–10:00 e 10:15–10:20 (75 min em tudo). Se a pausa mudar depois, pede gravar de novo. Toda dentro da pausa ou do abono, ou com menos de 1 minuto: não entra, diz por quê e fica em Não entraram no turno, fora dos pendentes. Troca de turno não divide a parada.
+- **Escolha feita na Produção** (Juntar, São duas, máquina ou tipo): vale só enquanto a hora, a decisão e a máquina do celular não mudarem. Depois, pergunta de novo; a máquina nova do líder vence, com aviso.
+- **Fora do turno:** fica em falta, com o motivo, e entra quando o turno existir. Menos de 1 minuto não entra no lançamento.
+- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente.
+- **Muitas de uma vez:** Gravar as paradas prontas faz uma gravação só. A lista mostra até 200 linhas por grupo.
+- **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
+- **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
+- **Não mudou:** Lançamento à mão, importação dos turnos e exports.
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider`, `par-corrige`, `par-oee` (prova com números) e `par-pasta` (com pasta e 2.400 paradas).
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
@@ -816,7 +860,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou e cai num registro que outra estação mudou ou excluiu não age: aviso e tela nova. Teste `producao-clique-redesenho`.
+- **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
+- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)

@@ -135,12 +135,12 @@ const modulos = h => { const M = '/*MODS*/', i = h.indexOf(M) + M.length; return
     const arquivo = async c => (await f.evaluate(() => __ler())).perfis.find(x => x.codigo === c);
     await f.evaluate(() => { Modal.close(true); Ficha.abrir('perfis', 'ZCAD'); });
     const caixas = await f.evaluate(() => [...document.querySelectorAll('#fBox [data-p^="celular."]')].map(x => [x.dataset.p.slice(8), x.checked, x.disabled, x.closest('label').innerText.trim()]));
-    assert.deepEqual(caixas.map(x => x[0]), ['op', 'man', 'ges', 'chk', 'cad', 'enviar'], 'Cadastro antes de Envia checklist');
-    assert.deepEqual(caixas[4], ['cad', true, false, 'Cadastro (consulta)'], 'caixa marcada no perfil sem o campo');
+    assert.deepEqual(caixas.map(x => x[0]), ['par', 'op', 'man', 'ges', 'chk', 'cad', 'enviar', 'conf'], 'Cadastro antes de Envia checklist');
+    assert.deepEqual(caixas[5], ['cad', true, false, 'Cadastro (consulta)'], 'caixa marcada no perfil sem o campo');
     assert.ok(await f.evaluate(() => document.querySelector('#fBox [data-p="celular.cad"]').closest('label').getBoundingClientRect().height >= 44), 'alvo de 44 px');
     await f.click('#fBox [data-p="celular.cad"]'); await f.fill('#fMot', 'Perfil fictício sem Cadastro no celular'); await f.click('#fSalvar');
     for (let i = 0; i < 75 && !(await arquivo('ZCAD')).celular; i++) await p.waitForTimeout(200);
-    assert.deepEqual((await arquivo('ZCAD')).celular, { op: true, man: true, ges: true, chk: true, cad: false, enviar: false }, 'perfis[].celular.cad=false gravado no arquivo');
+    assert.deepEqual((await arquivo('ZCAD')).celular, { par: false, conf: false, op: true, man: true, ges: true, chk: true, cad: false, enviar: false }, 'perfis[].celular.cad=false gravado no arquivo');
     assert.ok((await f.evaluate(() => __ler())).auditoria.some(a => a.tipo === 'perfis' && a.codigo === 'ZCAD' && a.campo === 'celular' && a.motivo === 'Perfil fictício sem Cadastro no celular'), 'pela fila do cadastro, com auditoria');
     const pac = await f.evaluate(() => MT_APP.pacoteCad(Cad.D).perfis.find(x => x.c === 'ZCAD'));
     assert.equal(pac.celular.cad, false, 'o pacote do QR do cadastro leva cad:false');

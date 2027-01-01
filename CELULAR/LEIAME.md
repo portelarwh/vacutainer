@@ -6,7 +6,7 @@ Estado: vigente · atualizado 2026-12-23
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 8 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários), `celular/cadastro` (Cadastro, só consulta), `celular/checklist-turno` (telas do checklist do turno, incluído dentro de `celular/checklist`) e `celular/turno-regras` (regras do checklist do turno, usadas no celular, na Linha 360° e no receptor). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 9 blocos: `celular/linha` (lançador), `celular/painel` (Paradas, o painel do operador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários), `celular/cadastro` (Cadastro, só consulta), `celular/checklist-turno` (telas do checklist do turno, incluído dentro de `celular/checklist`) e `celular/turno-regras` (regras do checklist do turno, usadas no celular, na Linha 360° e no receptor). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Testar no simulador (plataforma 3.2.130, 21/12/2026)
 
@@ -279,6 +279,59 @@ A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
 
 **Não volte a plataforma para uma versão anterior depois de importar.** A versão antiga não conhece o NOK do Center Line: se alguém editar ali a execução que veio do celular, a avaliação, a observação, o autor e a hora desse item se perdem na base. O arquivo no Drive continua inteiro. Se precisar voltar, não edite essas execuções.
+
+## Paradas: o painel do operador (01/01/2027; em revisão)
+
+O app do operador abre no painel da máquina dele. Um toque marca a parada; **Voltou a produzir** fecha.
+
+**Ligar, na plataforma:**
+
+1. Administração › Perfis e permissões › perfil › No celular › **Paradas (o app abre no painel)**. Já vem marcada no perfil com `OPER` no código.
+2. Opcional: Administração › Apps de celular › **Painel de paradas (operador)**. Escolha o tipo de parada de cada botão. Sem tipo, a parada vai assim mesmo e o líder escolhe.
+3. Envie o cadastro aos celulares (QR ou Linha.html novo). Antes disso nada muda neles.
+
+**Usar, no celular:**
+
+- **Primeira vez:** diga quem usa o celular e toque na sua máquina. Ele lembra; **Trocar** muda.
+- **Parou:** PARADA, MANUTENÇÃO, TROCA DE INSUMO ou OUTRO. Mudou a causa? Toque na nova: a anterior fecha na mesma hora.
+- **Errou:** **Desfazer**, por 8 segundos.
+- **Depois, se quiser:** motivo, observação e hora certa, em Minhas paradas.
+- **Sem sinal:** fica guardada no celular e vai sozinha quando o sinal voltar.
+
+**Bom saber:**
+
+- O cronômetro conta da hora em que parou. Continua certo com a tela bloqueada, o app fechado e a virada do dia.
+- **Hora do celular errada ou acertada no meio da parada:** aparece "Confira a hora". Toque e acerte.
+- **Colega deixou uma parada aberta neste celular:** ela aparece com o nome dele. Toque em **Já voltou: encerrar** e diga a hora.
+- **Escreveu e saiu sem Salvar:** o motivo e a observação ficam guardados. A hora só muda com Salvar.
+- **Celular trocado:** as paradas vão no backup. Em Dados e envio › Atualizar cadastro ou dia › Abrir arquivo, escolha o backup baixado do Drive. Nada entra repetido e o que foi apagado não volta.
+- **Parada que voltou do backup:** com sinal, o app confere primeiro o Drive. A volta que já está lá vale; a marcada no celular novo só entra se você acertar a hora na parada.
+- **Limite: relógio um dia ou mais errado (25 h, 49 h).** Depois de acertar o relógio e a hora, a tela mostra "parou ontem" e a parada vai com o dia anterior. A folha só muda a hora, não o dia. Apague essa parada, marque de novo e acerte a hora.
+- Parada aberta no fim do turno: o app pergunta se ainda está parada. Com o app fechado não há aviso.
+- **Só entra no turno e no OEE o que o líder confirmar.** A resposta dele aparece em Minhas paradas.
+- Relógio do celular errado: o painel avisa. Acerte a hora do celular; a duração nunca fica negativa.
+- "No Drive vale outra versão": a sua continua no celular. Se ela é a certa, abra e salve de novo.
+- Precisa do receptor v9. Com um mais antigo, as paradas ficam guardadas até ele ser atualizado.
+
+### Líder: confirmar as paradas
+
+Quem confirma: perfil com **Confirma as paradas dos operadores** (Administração › Perfis e permissões › No celular). Liderança, Supervisor e Administrador já vêm marcados. Envie o cadastro aos celulares depois de mudar.
+
+1. Operação › **Paradas a confirmar**. As paradas de todos chegam pelo Drive, separadas por hora.
+2. Toque na resposta. **Desfazer** vale por 8 segundos; depois, **Mudar**, em Já respondidas.
+   - **Parou a linha:** entra no turno e no OEE, na máquina que causou.
+   - **Só a máquina:** aparece na Linha do tempo, fora do OEE.
+   - **Juntar:** é a mesma parada de outra. Não soma.
+   - **Outra máquina ou outra hora:** para acertar antes de responder.
+3. Menu › Dados e envio › **Enviar para a plataforma**. Na plataforma: Importações › 07 › **Gravar na Produção**.
+
+Se o operador corrigir a hora ou a máquina depois da sua resposta, a parada volta para a lista com **Mudou depois da sua resposta**. Responda de novo.
+
+Não digite no turno a parada que já foi confirmada: o Meu turno mostra quais são. Parada sem resposta não impede fechar o turno.
+
+Na Produção, se já houver outra parada no mesmo horário, escolha **Juntar** ou **São duas**. Com o turno fechado, a parada fica em **Chegaram depois**: reabra o turno para ela entrar.
+
+Regras e testes: docs/FUNCIONALIDADES.md › PAROU-AGORA. Formato: [RECEPTOR-V9](RECEPTOR-V9.md).
 
 ## Módulos por perfil (plataforma 3.2.206, Linha 2.48.0, 23/12/2026)
 
@@ -926,7 +979,7 @@ Desenho: [docs/superpowers/specs/2026-12-18-checklist-modelos-fase1-design.md](.
 
 **Fluxo.**
 1. Linha 360° › Configuração › **Enviar modelos ao celular** (QR em partes `MT1` ou `modelos-linha.json`) → celular ADM: Dados e envio › Atualizar cadastro ou dia. O pacote oficial é `linha-modelos` (perguntas, categorias, Center Line, modelos de formulário, `rev`, `aprovadas`); fica em `linha.modelos`. Pacote mais antigo ou corrompido é recusado e o guardado fica intacto.
-2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam sozinhos, só leitura, se o perfil tem o Checklist: ao gravar a configuração do Drive, ao abrir o app e ao entrar no Checklist sem modelos. Com modelos no aparelho, a conferência é no máximo 1 vez a cada 6 h depois que o Drive responde (quem usa os Indicadores confere também com eles); se o Drive não responde, ou sem modelos no aparelho, a espera dobra a cada tentativa, de 1 min até 1 h (`linha.modelos.auto`). Ficam guardados e funcionam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
+2. O celular ADM publica `Gestao/modelos.json` (hash `md` no `indice.json`); os demais baixam sozinhos, só leitura, se o perfil tem o Checklist: ao gravar a configuração do Drive, ao abrir o app e ao entrar no Checklist sem modelos. Com modelos no aparelho, a conferência é no máximo 1 vez a cada 6 h depois que o Drive responde (quem usa os Indicadores confere também com eles); se o Drive não responde, ou sem modelos no aparelho, a espera dobra a cada tentativa, de 1 min até 1 h (`linha.modelos.auto`). O mapa do Cadastro tem a própria espera (`linha.mapa.auto`): um arquivo que falha não segura o outro, e quem ganha o Cadastro recebe o mapa em cerca de 1 min. Sem mapa publicado, o celular com os dois confere de novo em 6 h. Ficam guardados e funcionam sem internet. Com o receptor **v6** e `MODELOS_CHAVE`, só grava o pacote assinado pela plataforma (ver Modelos assinados pela plataforma, acima).
 3. O ADM edita em **Checklist e formulários**: tudo vai para o **Rascunho** (só a diferença sobre a oficial, em `linha.modelos.rascunho`, sobrevive sem sinal e a fechar o app). Chip "Rascunho (n)", desfazer por linha, descartar tudo.
 4. **Enviar ao Drive** grava `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (mesmo rascunho reenviado reusa o arquivo). Plano B: **Gerar QR** (partes `MT1`, lidas em qualquer ordem) e **Baixar arquivo** (`proposta-modelos.json`).
 5. Na plataforma (que não lê o Drive): Importações › Importação via celular recebe a proposta, pelo arquivo `Checklist/proposta-….json` baixado do Drive, pelo `proposta-modelos.json` ou pelo QR; Linha 360° › Configuração › **Propostas na caixa** mostra o que muda, pede escolha onde a plataforma mudou depois da base e **aprova** (sobe `cil.rev`, dá o código `<CAT>-1xx` à pergunta nova, registra o histórico). Aprovar duas vezes a mesma proposta não duplica.
