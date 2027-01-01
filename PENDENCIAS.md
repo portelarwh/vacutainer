@@ -6,7 +6,7 @@ Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, 
 
 **Situação:** plataforma 4.0.22 e Linha 3.1.5 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
-**Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aguarda o sim do responsável.
+**Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
@@ -152,7 +152,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 
 | ID | Estado | O que fazer |
 |---|---|---|
-| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** trocar o token que ficou exposto em links antigos de WhatsApp, desativar implantações antigas, publicar o receptor 8 (já inclui o 6 e o 7), gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
+| BK-QR | Pendente de teste | **O que é:** segurança do Drive. **Falta:** publicar o receptor 9 (já inclui o 6, o 7 e o 8), trocar o token que ficou exposto em links antigos de WhatsApp e arquivar as implantações antigas, tudo num [roteiro só](CELULAR/LEIAME.md); gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar a conexão em cada celular. [Procedimento](CELULAR/LEIAME.md#link-e-token-do-drive). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
 | T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.5 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |
