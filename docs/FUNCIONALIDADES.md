@@ -21,16 +21,17 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 **Na tela**
 
 - **Quadro por tipo:** chegaram, gravados, faltam e o próximo passo. No pé da caixa de cada página há o link para a página seguinte, sem voltar a Importações.
-- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um.
+- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um. Vale também na outra estação: a Produção guarda o dia excluído, e Equipamentos usa a auditoria da base (últimos 5.000 registros).
+- **Já há versão mais nova gravada:** a base tem uma edição mais nova que a deste item. Não falta gravar e não aparece como Gravado.
 - **Sem permissão ou sem entrar:** só consulta. Os botões ficam travados e a tela diz por quê.
 - **Listas longas:** até 200 linhas por grupo, com o total escrito. O botão de gravar todos vale para todos.
 
 **O que entra e o que vale**
 
-- **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou (relógio adiantado). No checklist vale a maior `rev`. Com a mesma `rev`, vale o arquivo juntado por último, e o pedido da liderança já recebido não se perde.
+- **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou. Celular mais de 5 min adiantado só prova que a edição foi antes de chegar. Se isso não basta para saber qual é a mais nova, a pessoa escolhe vendo as duas: na página dona, se já estava gravado; em Verificar manualmente, se ainda está na caixa. No checklist vale a maior `rev`. Com a mesma `rev`, vale o arquivo juntado por último, e o pedido da liderança já recebido não se perde.
 - **Pedido da liderança depois de gravado:** o checklist volta a faltar. A Linha 360° acrescenta só os pedidos novos, sem mexer nas respostas.
 - **Um atendimento, uma OS:** na gravação, Equipamentos relê a base e compara `origem.ref`. Se outra estação já criou a OS, usa a dela.
-- **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo). Registro sem eles e com dado diferente também pergunta.
+- **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo) e, só com o celular adiantado, `chegou` (quando chegou; também na revisão da OS e no `celular` do turno). Registro sem eles e com dado diferente também pergunta.
 - **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente.
 - **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona avisa se o apagado ainda está na base dela.
 - **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz. A tela diz quantos ficaram fora e oferece **Trazer de volta**. Sem entrar, Remover e Trazer de volta ficam travados.
@@ -55,7 +56,7 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 | `await guarda(P)` | Caminho das telas. Só termina com tudo guardado; se falha, nada entrou. `receber(P)` responde na hora, mas só vale depois de `await r.gravou`. |
 | `lista(tipo)`, `pendentes(tipo)`, `item(k)` | Cópias, da memória. Tipos: `mt`, `pa`, `mm`, `rt`, `ck`, `md`, `cd`, `x`. |
 | `await corpo(k)` | Documento inteiro do checklist. O item traz só o resumo. |
-| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `nada` ou `x`. **"Gravar tudo que está certo" usa só `gravar`.** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
+| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. **"Gravar tudo que está certo" usa só `gravar`.** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
 | `painel()`, `proximo(aqui)`, `DONAS` | Contagem por tipo e ordem das páginas donas. |
 | `marcarVarios([[k, st, extra, p]])` | Uma gravação para muitos. Com `p`, o pacote usado, um registro mais novo que chegou no meio continua pendente. |
 | `confere(tipo, na)` | A página dona diz se o item está na base. Só responde "não está" com a pasta confirmada. É o que marca gravado. |

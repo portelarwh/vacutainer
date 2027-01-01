@@ -38,11 +38,14 @@ test('Pausa que não desconta preserva o impacto cadastrado',()=>{
  assert.equal(day.events[0].impact.deducts,false);assert.equal(day.events[0].impact.a,true);
 });
 
+/* a ordem das versões é a da caixa de entrada, a de verdade */
+const ordemCel=rodar('({'+trecho(app.text('comum/interface'),'  tempo: v => Math.max(','  /* x (com a hora hx)')+'item:()=>null})');
+
 test('Uma OS criada pendente recebe o fim, peças e ação uma única vez',()=>{
  const data={os:[],eventos:[]};
- const apply=rodar(trecho(equip,'function applyOp(D,op)','/* ---------- Store:')+'applyOp',{clone:structuredClone});
+ const apply=rodar(trecho(equip,'function applyOp(D,op)','/* ---------- Store:')+'applyOp',{clone:structuredClone,vacCelCaixa:ordemCel});
  const Store={data,commit:op=>apply(data,{...op,id:Math.random()})};
- const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{exigeValidacao:()=>false},vacMarcas:rodar(app.text('comum/marcas')+'\n;vacMarcas'),novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
+ const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{...ordemCel,exigeValidacao:()=>false},vacMarcas:rodar(app.text('comum/marcas')+'\n;vacMarcas'),novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
  const a={a:'manutencao',id:'Z',tec:'Ana',eq:'E',ini:'2026-12-12T11:00',sit:'pendente',motivoPend:'peca',tipo:'corretiva',mf:'R',cond:'linha'};
  eq.gravar(a);
  const b={...a,sit:'concluida',acao:'Feito',pecas:['P']};
@@ -71,7 +74,7 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const ps={id:1,snap:{code:'T1'},initialCatalogId:1,intervals:[{id:1,start:360,end:420}]};
  const day={lineId:'A',date:'2026-12-12',id:1,shifts:[ps],events:[{id:'local',minutes:2,intervalId:1}]};
  const d={productionDays:[day],shifts:[{code:'T1'}],catalogs:[{code:'C',id:1}],downtimeCodes:[{code:'R',id:1,allowsManualDuration:true}],machines:[{id:1,code:'M1'},{id:2,code:'M2'}]};
- const ctx={App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
+ const ctx={confirm:()=>false,fq:String,App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
  ctx.vacCelCaixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
  ctx.toMin=ctx.U.toMin;ctx.vacPessoa={achar:id=>id==='02'?{codigo:'02',nome:'Cadastrado'}:null};
  const imp=rodar(trecho(prod,'function impactSnap(code)','function saveEvent(')+trecho(prod,'function importarTurno(','function setGoods(')+'const Actions={importarTurno};'+trecho(prod,'const CelImp = {','/* 3.2.40 · IMP-CEL')+'};CelImp',ctx);

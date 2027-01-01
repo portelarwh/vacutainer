@@ -250,7 +250,21 @@ svg.vpar .pux-val{fill:var(--ink);font-weight:600}
 svg.vpar .pux-acum{fill:var(--muted);font-weight:400}
 svg.vpar .pux-80 line{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:6 4}
 svg.vpar .pux-80 text{fill:var(--warn);font-size:11px;font-weight:600}
-svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}</textarea>
+svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+/* CAIXA-UNICA: nas tabelas da caixa do celular o aviso quebra a linha e nunca empurra o botão para fora; em tela estreita cada linha vira um cartão */
+.cx-tw .pill{white-space:normal;height:auto;max-width:100%}
+.cx-tw td .b,.cx-tw td .btn{max-width:100%}
+@media(max-width:760px){
+  .cx-tw table,.cx-tw thead,.cx-tw tbody{display:block;width:100%;min-width:0}
+  .cx-tw tr{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .cx-tw tr>td{display:block;border:0;padding:0;text-align:left;min-width:0;max-width:100%}
+  .cx-tw tr>td:last-child{flex-basis:100%}
+  .cx-tw tr>td[data-r]::before{content:attr(data-r) ": ";color:var(--muted)}
+  .cx-tw #icPainel tr>td:first-child{flex-basis:100%}
+  .cx-tw tr>th{display:none}
+  .cx-tw tr>th:has(button){display:block;border:0;padding:0}
+  .cx-tw tr:not(:has(td)):not(:has(button)){display:none}
+}</textarea>
 
 <!-- comum/visual -->
 <textarea data-vac-source="comum/visual" spellcheck="false"><style id="vac-visual">
@@ -2745,8 +2759,20 @@ const vacCelCaixa = {
   tempo: v => Math.max(Date.parse(v.editadoEm || v.alt?.em || '') || 0, Date.parse(v.ajusteADM?.em || '') || 0),
   /* a ordem é a da edição, mas nunca depois da hora em que chegou (relógio adiantado): a mesma regra do receptor. Os dois adiantados: vale a ordem do celular */
   horaDe(P, chegou) { const t = this.tempo(P), c = typeof chegou === 'number' ? chegou : Date.parse(chegou || '') || 0; return t &amp;&amp; c ? Math.min(t, c) : t; },
+  /* duas versões do mesmo registro, cada uma {t, h}: t = a hora que o celular disse; h = a mesma, nunca depois de quando chegou. Celular adiantado (mais de FOLGA) só prova que a edição foi antes de chegar.
+     Devolve se n é 'nova', 'velha', 'empate' (mesma hora) ou 'duvida' (não dá para saber: a pessoa escolhe vendo as duas) */
+  FOLGA: 5 * 60e3,
+  ordem(n, v) { const q = (a, b) => a > b ? 1 : a < b ? -1 : 0; if (!v.t) return n.t ? 'nova' : 'empate'; if (!n.t) return 'duvida'; if (n.t === v.t) return 'empate';
+    const an = n.t - n.h > this.FOLGA, av = v.t - v.h > this.FOLGA, dt = q(n.t, v.t), dh = q(n.h, v.h), r = an &amp;&amp; av ? (dh &amp;&amp; dh !== dt ? 0 : dt) : av ? (n.h >= v.h ? 1 : 0) : an ? (n.h <= v.h ? -1 : 0) : dh || dt;
+    return r > 0 ? 'nova' : r < 0 ? 'velha' : 'duvida'; },
+  /* {t, h} de um pacote: pelo que a caixa sabe de quando ele chegou; fora dela, chegou agora */
+  quando(P) { const i = this.item(P.a + ':' + P.id), t = this.tempo(P), h = i &amp;&amp; i.p &amp;&amp; this.tempo(i.p) === t ? i.hr ?? this.horaDe(i.p, i.recebidoEm) : this.horaDe(P, Date.now()); return { t, h: Math.min(h || t, t) }; },
+  /* o que as bases guardam: {rev ou em: hora da edição no celular, chegou?: quando chegou, só se o celular estava adiantado} */
+  horaDita(r) { const t = Date.parse(r &amp;&amp; (r.rev || r.em) || '') || 0; return { t, h: Math.min(t, Date.parse(r &amp;&amp; r.chegou || '') || t) }; },
+  ordemDita(n, v) { return this.ordem(this.horaDita(n), this.horaDita(v)); },
+  doItem(i) { const t = i.t ?? this.tempo(i.p), h = i.hr ?? this.horaDe(i.p || {}, i.recebidoEm); return { t, h: Math.min(h || t, t) }; },
   /* x (com a hora hx) é igual ou mais antigo que o item i? Sem hora, nunca é antigo */
-  antes(P, x, i) { const ti = i.t ?? this.tempo(i.p), t = this.tempo(P); if (!ti) return false; const hi = i.hr ?? this.horaDe(i.p, i.recebidoEm), hx = x.hr ?? this.horaDe(P, x.recebidoEm); return hi < ti &amp;&amp; hx < t ? t <= ti : hx < hi || hx === hi &amp;&amp; t <= ti; },
+  antes(P, x, i) { const n = this.doItem({ p: P, hr: x.hr, recebidoEm: x.recebidoEm }), v = this.doItem(i), o = this.ordem(n, v); return !!v.t &amp;&amp; (o === 'duvida' ? n.h < v.h : o !== 'nova'); },
 
   /* ---- receber ---- */
   /* um item na caixa. Mesmo registro por caminhos diferentes entra uma vez; vale o mais novo; o gravado só volta a pendente se mudou de verdade */
@@ -2756,26 +2782,28 @@ const vacCelCaixa = {
     if (i &amp;&amp; i.tipo === 'x') i = null;   /* estava de lado, fora do formato: agora chegou certo */
     if (tp === 'ck') return this.encaixaCk(V, k, x, i, r, quem, agora, cx);
     const novo = mais => V.por({ k, tipo: tp, p: x, recebidoEm: agora, hr: chega.hr, de: quem, st: 'pendente', ...(tp === 'cd' ? { arq: {}, faltam: x.mudancas.fotos.map(f => f.nome) } : {}), ...mais });
-    if (i &amp;&amp; i.st === 'fora') { const mesmo = i.h === this.somaDe(x), velho = mesmo || this.antes(x, chega, i);
+    if (i &amp;&amp; i.st === 'fora') { const mesmo = i.h === this.somaDe(x), velho = mesmo || this.antes(x, chega, i) &amp;&amp; !(i.limpo &amp;&amp; this.ordem(this.doItem({ p: x, ...chega }), this.doItem(i)) === 'duvida');
       if (i.limpo &amp;&amp; mesmo &amp;&amp; tp !== 'cd') { if (!cx.tudo) novo({ st: 'gravado', em: i.em, por: i.por, porId: i.porId, ref: i.ref, ok: 1 }); r.iguais++; return; }
       if (cx.tudo &amp;&amp; velho &amp;&amp; (i.limpo || !cx.volta)) { if (i.limpo) r.iguais++; else r.removidos++; return; }
       novo(); r.novos++; return; }
     if (!i) { novo(); r.novos++; return; }
-    const a = i.p; if (JSON.stringify(a) === JSON.stringify(x)) { if (i.apagado &amp;&amp; cx.hora > i.apagado.hr) { const { apagado, ...j } = i; V.por(j); } r.iguais++; return; }
+    const a = i.p; if (JSON.stringify(a) === JSON.stringify(x)) { const j = { ...i, ...(i.hr > chega.hr ? { hr: chega.hr } : {}) }; if (i.apagado &amp;&amp; cx.hora > i.apagado.hr) delete j.apagado; if (j.hr !== i.hr || i.apagado &amp;&amp; !j.apagado) V.por(j); r.iguais++; return; }   /* a mesma versão que o Drive recebeu antes: vale a hora mais firme */
     // Proposta de cadastro enviada não muda: o mesmo id não volta o item a pendente nem troca o conteúdo.
     if (tp === 'cd') { if (this.conteudo(x) !== this.conteudo(a)) throw new Error('Esta proposta já está na caixa com outro conteúdo. Uma proposta enviada não muda: no celular, envie um novo rascunho.'); r.iguais++; return; }
     const tx = this.tempo(x), ta = this.tempo(a);
     const ajuste = this.igual(x, a) &amp;&amp; !!x.ajusteADM &amp;&amp; (!a.ajusteADM || Date.parse(x.ajusteADM.em) > Date.parse(a.ajusteADM.em || ''));   /* correção do ADM sobre o que já está aqui */
     if (!ajuste &amp;&amp; this.igual(x, a)) {
       const cad = i.st !== 'gravado' &amp;&amp; tx >= ta &amp;&amp; (x.cr !== a.cr || x.cadRev !== a.cadRev), p = { ...a }; if (cad) { p.cr = x.cr; p.cadRev = x.cadRev; } if (tx > ta &amp;&amp; !a.ajusteADM) p.editadoEm = x.editadoEm || x.alt?.em; if (x.arq &amp;&amp; !a.arq) p.arq = x.arq;
-      const j = { ...i, p, hr: Math.max(i.hr ?? 0, chega.hr) }; if (i.apagado &amp;&amp; cx.hora > i.apagado.hr) delete j.apagado; if (x.alt &amp;&amp; !a.alt) { p.alt = x.alt; j.altVisto = false; } if (JSON.stringify(j) !== JSON.stringify(i)) V.por(j); if (cad) r.atualizados++; else r.iguais++; return; }
-    if (!ajuste &amp;&amp; this.antes(x, chega, i)) {
+      const j = { ...i, p, hr: tx === ta ? Math.min(i.hr ?? chega.hr, chega.hr) : Math.max(i.hr ?? 0, chega.hr) }; if (i.apagado &amp;&amp; cx.hora > i.apagado.hr) delete j.apagado; if (x.alt &amp;&amp; !a.alt) { p.alt = x.alt; j.altVisto = false; } if (JSON.stringify(j) !== JSON.stringify(i)) V.por(j); if (cad) r.atualizados++; else r.iguais++; return; }
+    /* gravado e sem dar para saber qual é a mais nova: fica a que chegou, pendente, e a página dona pergunta mostrando as duas. Ainda na caixa: a pergunta é no aviso, aqui */
+    const ord = ajuste ? 'nova' : this.ordem(this.doItem({ p: x, ...chega }), this.doItem(i)), pede = ord === 'duvida' &amp;&amp; tp !== 'pa', naBase = i.st === 'gravado';
+    if (pede ? !naBase : !ajuste &amp;&amp; this.antes(x, chega, i)) {
       if (tp === 'pa') { r.iguais++; return; }   /* parada do painel: outro líder mandou a lista mais antiga; a mais nova já está aqui */
       const ka = 'conflito:' + k + ':' + (x.editadoEm || x.alt?.em || '');
-      if (!V.aviso(ka)) { V.porAviso({ k: ka, tipo: 'conflito', item: k, tp, d: String(x.d || String(x.ini || '').slice(0, 10)), t: String(x.t || ''), c: String(x.c || ''), op: String(quem || ''), enviadoEm: String(x.editadoEm || x.alt?.em || ''), naCaixa: String(a.editadoEm || a.alt?.em || ''), recebidoEm: agora, visto: false }); r.conflitos++; } else r.iguais++;
+      if (!V.aviso(ka)) { V.porAviso({ k: ka, tipo: 'conflito', item: k, tp, d: String(x.d || String(x.ini || '').slice(0, 10)), t: String(x.t || ''), c: String(x.c || ''), op: String(quem || ''), enviadoEm: String(x.editadoEm || x.alt?.em || ''), naCaixa: String(a.editadoEm || a.alt?.em || ''), recebidoEm: agora, visto: false, ...(pede || ord === 'empate' &amp;&amp; tp !== 'pa' ? { p: x, hr: chega.hr } : {}) }); r.conflitos++; } else r.iguais++;
       return; }
     /* saiu continua: o que apagaram da página não volta no Gravar todos, nem com versão nova */
-    const { apagado, ...j } = i; V.por({ ...j, p: x, recebidoEm: agora, hr: chega.hr, de: quem, st: 'pendente', erros: null, altVisto: false, val: null }); r.atualizados++;
+    const { apagado, velha, ...j } = i; V.por({ ...j, p: x, recebidoEm: agora, hr: chega.hr, de: quem, st: 'pendente', erros: null, altVisto: false, val: null }); r.atualizados++;
   },
   /* checklist: vale a maior rev. O corpo vai à parte; o item leva só o que a lista mostra.
      Pedido da liderança e tempo entram no documento sem mudar a rev: na mesma rev vale o arquivo juntado por último (gd), e pedido que ainda não estava aqui faz o gravado voltar a faltar */
@@ -2835,9 +2863,11 @@ const vacCelCaixa = {
   },
 
   /* ---- avisos ---- */
+  /* a pessoa viu as duas versões e ficou com a que chegou */
+  usar(ka) { const a = this.mem().avisos.get(ka); return this.mexe(V => { const v = V.aviso(ka), i = v &amp;&amp; V.item(v.item); if (!v || !v.p) return; if (i &amp;&amp; i.st !== 'fora') { const { apagado, velha, ...j } = i; V.por({ ...j, p: v.p, recebidoEm: v.recebidoEm, hr: v.hr, st: 'pendente', erros: null, val: null }); } V.porAviso({ ...v, visto: true }); }, a ? [a.item] : null).gravou; },
   /* avisos a verificar: turno apagado no celular e turno corrigido no celular depois de enviado; "Já conferi" tira da lista */
   avisos() {
-    const m = this.mem(), A = [...m.avisos.values()].filter(a => !a.visto).map(a => ({ k: a.k, tipo: a.tipo === 'conflito' ? 'conflito' : 'apagado', tp: a.tp, d: a.d, t: a.t, c: a.c, op: a.op, enviadoEm: a.enviadoEm, naCaixa: a.naCaixa }));
+    const m = this.mem(), A = [...m.avisos.values()].filter(a => !a.visto).map(a => ({ k: a.k, tipo: a.tipo === 'conflito' ? 'conflito' : 'apagado', tp: a.tp, d: a.d, t: a.t, c: a.c, op: a.op, enviadoEm: a.enviadoEm, naCaixa: a.naCaixa, ...(a.p &amp;&amp; a.tipo === 'conflito' ? { p: a.p, item: a.item } : {}) }));
     const B = this.lista('mt').filter(i => i.p &amp;&amp; i.p.alt &amp;&amp; !i.altVisto).map(i => ({ k: i.k, tipo: 'reaberto', d: i.p.d, t: i.p.t, c: i.p.c, op: i.p.op, enviadoEm: i.p.alt.enviadoEm || '' }));
     return [...A, ...B].sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
   },
@@ -2853,13 +2883,13 @@ const vacCelCaixa = {
   aValidar() { return this.lista('mm').filter(i => this.precisaValidar(i)); },
   validar(k, v) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' }, val = { eq: String(v.eq || ''), eqn: String(v.eqn || ''), mf: String(v.mf || ''), mfn: String(v.mfn || ''), em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '' };
     return this.mexe(V => { const i = V.item(k); if (i &amp;&amp; i.st !== 'fora') V.por({ ...i, val }); }, [k]).gravou; },
-  /* o que falta fazer com o item: gravar | validar | espera (o líder ou o celular) | problema | conferir (estava gravado e não está mais na base) | gravado | nada | x (não reconhecido) */
+  /* o que falta fazer com o item: gravar | validar | espera (o líder ou o celular) | problema | conferir (estava gravado e não está mais na base) | gravado | superado (a base tem versão mais nova que esta) | nada | x (não reconhecido) */
   situacao(i) { const P = i.p || {};
-    if (i.tipo === 'x') return 'x'; if (i.st === 'gravado') return 'gravado'; if (i.apagado) return 'nada'; if (i.tipo === 'ck' &amp;&amp; P.status === 'cancelado') return 'nada';
+    if (i.tipo === 'x') return 'x'; if (i.st === 'gravado') return i.velha ? 'superado' : 'gravado'; if (i.apagado) return 'nada'; if (i.tipo === 'ck' &amp;&amp; P.status === 'cancelado') return 'nada';
     if (this.precisaValidar(i)) return 'validar'; if (i.tipo === 'pa' &amp;&amp; !P.apagado &amp;&amp; (!P.dec || !P.fim &amp;&amp; !(P.dec.ini &amp;&amp; P.dec.fim)) || i.tipo === 'ck' &amp;&amp; P.status === 'aberto') return 'espera';
     return i.st === 'erro' || i.semCorpo ? 'problema' : i.saiu ? 'conferir' : 'gravar'; },
-  /* por tipo: {t, chegaram, gravar, validar, espera, problema, conferir, gravado, nada, x, faltam}. faltam = gravar + validar + problema + conferir */
-  painel() { const R = {}; for (const t of Object.keys(this.TIPOS)) R[t] = { t, chegaram: 0, gravar: 0, validar: 0, espera: 0, problema: 0, conferir: 0, gravado: 0, nada: 0, x: 0, faltam: 0 };
+  /* por tipo: {t, chegaram, gravar, validar, espera, problema, conferir, gravado, superado, nada, x, faltam}. faltam = gravar + validar + problema + conferir */
+  painel() { const R = {}; for (const t of Object.keys(this.TIPOS)) R[t] = { t, chegaram: 0, gravar: 0, validar: 0, espera: 0, problema: 0, conferir: 0, gravado: 0, superado: 0, nada: 0, x: 0, faltam: 0 };
     for (const r of this.mem().itens.values()) if (r.i.st !== 'fora' &amp;&amp; R[r.i.tipo]) { const p = R[r.i.tipo], s = this.situacao(r.i); p.chegaram++; p[s]++; if (['gravar', 'validar', 'problema', 'conferir'].includes(s)) p.faltam++; }
     return R; },
 
@@ -2878,14 +2908,15 @@ const vacCelCaixa = {
   /* ---- marcar ---- */
   marcar(k, st, extra = {}) { return this.marcarVarios([[k, st, extra]]); },
   /* L = [[k, st, extra, p?]]: uma leitura e uma gravação só. p = o pacote que a página usou: se chegou um mais novo nesse meio, ele continua pendente */
-  marcarVarios(L) { return this.mexe(V => { for (const [k, st, extra, p] of L) { const i = V.item(k); if (!i || i.st === 'fora' || p &amp;&amp; !this.mesmo(i, p)) continue; const { saiu, ...j } = i; V.por({ ...j, st, ...extra }); } }, L.map(x => x[0])).gravou; },
+  marcarVarios(L) { return this.mexe(V => { for (const [k, st, extra, p] of L) { const i = V.item(k); if (!i || i.st === 'fora' || p &amp;&amp; !this.mesmo(i, p)) continue; const { saiu, velha, ...j } = i; V.por({ ...j, st, ...extra }); } }, L.map(x => x[0])).gravou; },
   mesmo(i, p) { return i.tipo === 'ck' ? i.p.rev === p.rev &amp;&amp; !this.faltaPed(p.peds, i.p.peds) : this.conteudo(i.p) === this.conteudo(p); },
   /* depois de gravar: quem (ID do cadastro e nome atual) e quando. Só chame quando a base confirmou */
   gravado(k, ok, erros, ref, p) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
     return this.marcarVarios([[k, erros &amp;&amp; erros.length ? 'erro' : 'gravado', { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: ok || 0, erros: erros &amp;&amp; erros.length ? erros : null, ref: ref || null }, p]]); },
-  /* a página dona compara a caixa com a base dela. na(i) = {st: 'gravado', ref} está na base | {st: 'fora'} não está | null não dá para dizer. Acerta os dois lados e devolve quantos mudaram */
+  /* a página dona compara a caixa com a base dela. na(i) = {st: 'gravado', ref} está na base ({velha: true}: a base tem versão mais nova que esta) | {st: 'fora'} não está ({apagado: true}: a base diz que apagaram) | null não dá para dizer. Acerta os dois lados e devolve quantos mudaram */
   confere(tipo, na) { const M = []; for (const i of this.lista(tipo)) { let s = null; try { s = na(i); } catch (e) { } if (!s) continue;
-      if (s.st === 'gravado' &amp;&amp; i.st !== 'gravado') M.push([i.k, 'gravado', { erros: null, em: i.em || new Date().toISOString(), ref: s.ref || i.ref || null }, i.p]);
+      if (s.st === 'gravado' &amp;&amp; (i.st !== 'gravado' || !!i.velha !== !!s.velha)) M.push([i.k, 'gravado', { erros: null, em: i.em || new Date().toISOString(), ref: s.ref || i.ref || null, ...(s.velha ? { velha: true } : {}) }, i.p]);
+      else if (s.st === 'fora' &amp;&amp; s.apagado &amp;&amp; i.st !== 'gravado' &amp;&amp; !i.saiu) M.push([i.k, 'pendente', { saiu: true }, i.p]);
       else if (s.st === 'fora' &amp;&amp; i.st === 'gravado') M.push([i.k, 'pendente', { saiu: true }, i.p]); }
     if (M.length) this.marcarVarios(M); return M.length; },
   /* sai da lista e deixa uma marca leve: o tudo.json de amanhã traz o mesmo registro e ele não volta. Aberto de propósito (QR ou arquivo só dele), volta */
@@ -2909,7 +2940,8 @@ const vacCelCaixa = {
     if (i.tipo === 'ck') { const nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.dia) + ' · turno ' + (P.turno || '—'), oque: P.nome + ' · ' + P.n + ' resposta(s) · ' + ({ aberto: 'ainda aberto no celular', cancelado: 'cancelado no celular', concluido: 'concluído', 'encerrado-falta': 'encerrado com falta', 'aguardando-conferencia': 'aguarda conferência' }[P.status] || P.status || 'sem situação'), quem: nm || P.porId || '—' }; }
     if (i.tipo === 'x') { const p = P &amp;&amp; typeof P === 'object' ? P : {}; return { quando: br(p.d || p.dia || p.ini), oque: 'Não reconhecido (' + (i.motivo || '') + ')' + (p.id ? ' · ' + String(p.id).slice(0, 60) : ''), quem: '—' }; }
     return { quando: br(P.ini) + ' ' + String(P.ini || '').slice(11, 16), oque: (P.eq || (P.eqNovo ? 'novo' : '—')) + (P.eqn ? ' · ' + P.eqn : '') + (P.osm ? ' · OSM ' + P.osm : '') + ' · ' + (P.porte === 'rapido' ? '⚡ rápido' + (P.acao ? ' · ' + P.acao : '') : (P.mfn || 'sem modo de falha')) + (P.sit === 'concluida' ? ' · concluído' : ' · pendente'), quem: P.tec || '—' }; },
-  ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' }
+  ST: { pendente: 'Pendente', gravado: 'Gravado', erro: 'Com problema' },
+  rotulo(i) { return i.st === 'gravado' &amp;&amp; i.velha ? 'Já há versão mais nova gravada' : this.ST[i.st] || i.st; }
 };
 /* 3.2.130 · SIM-LIN-01: caixa do simulador do Linha (Administração › Apps de celular). O que o celular simulado manda fica aqui, separado da
    caixa real: nunca entra em vacCelCaixa.lista(), nos contadores, no arquivo da caixa nem nos caminhos de gravação (Produção, Equipamentos,
@@ -7529,16 +7561,16 @@ const CadPasso1={
    else if(r.estado==='conflito'){res.className='note w';res.textContent='Conflito ao gravar o cadastro. Decida na janela do conflito e abra o passo 1 de novo.'}
    else{res.className='note w';res.textContent=r.motivo||'Nada foi gravado.'}}}};
 function viewImpCelular(m){ImpCel.parar();ImpCel.ligar();ImpCel.sem=vacCelCaixa.semSessao();const C=vacCelCaixa,L=C.lista(),N=C.painel(),br=fmtD,AV=C.avisos(),ORI={mt:'Operação',mm:'Manutenção',rt:'Manutenção · rotina',ck:'Checklist',md:'Modelos · proposta',cd:'Cadastro · proposta',pa:'Parada do painel',x:'Não reconhecido'},lendo=C.estado==='lendo',sem=C.semSessao();
- const SIT={nada:['none','Apagado no celular'],espera:['none','Espera'],conferir:['warn','Não está mais na página: confira'],x:['warn','Não reconhecido']};
+ const SIT={nada:['none','Apagado no celular'],espera:['none','Espera'],conferir:['warn','Não está mais na página: confira'],x:['warn','Não reconhecido'],superado:['none','Já há versão mais nova gravada']};
  const st=i=>{const s=C.situacao(i);return SIT[s]&amp;&amp;!(i.p&amp;&amp;i.p.apagado)?`<span class="pill ${SIT[s][0]}">${s==='nada'&amp;&amp;!i.apagado?'Cancelado no celular':s==='espera'&amp;&amp;i.tipo==='pa'?'Espera o líder':s==='espera'?'Espera o celular':SIT[s][1]}</span>${i.motivo?`<br><span class="small">${esc(i.motivo)}</span>`:''}`:`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.semCorpo?'<br><span class="small">Abra de novo o arquivo deste checklist.</span>':''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`};
 
  const vai=(sis,n,rot,id=sis,hash='celular')=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa='+hash}))}" data-impir="cel-${id}">${rot} (${n}) ↗</a>`;
  /* um quadro só: por tipo, quantos chegaram, quantos faltam e o próximo passo */
- const f=t=>N[t].faltam,pd=N.pa,lin=(t,sub,passo,extra='')=>{const x=N[t];return`<tr data-tipo="${t}"${extra}><td><b>${C.TIPOS[t]}</b>${sub?`<br><span class="small muted">${sub}</span>`:''}</td><td class="n">${x.chegaram}</td><td class="n">${x.gravado}</td><td class="n">${x.faltam?`<span class="pill ${x.validar+x.problema===x.faltam?'crit':'warn'}">${x.faltam}</span>`:x.chegaram?'<span class="pill ok">0</span>':'0'}</td>${passo}</tr>`},
-  td=h=>`<td>${h}</td>`,prob=t=>N[t].problema?` · ${N[t].problema} com problema`:'',conf=t=>N[t].conferir?` · ${N[t].conferir} não está(ão) mais na página: confira`:'';
+ const f=t=>N[t].faltam,pd=N.pa,lin=(t,sub,passo,extra='')=>{const x=N[t];return`<tr data-tipo="${t}"${extra}><td><b>${C.TIPOS[t]}</b>${sub?`<br><span class="small muted">${sub}</span>`:''}</td><td class="n" data-r="Chegaram">${x.chegaram}</td><td class="n" data-r="Gravados">${x.gravado}</td><td class="n" data-r="Faltam">${x.faltam?`<span class="pill ${x.validar+x.problema===x.faltam?'crit':'warn'}">${x.faltam}</span>`:x.chegaram?'<span class="pill ok">0</span>':'0'}</td>${passo}</tr>`},
+  td=h=>`<td>${h}</td>`,prob=t=>N[t].problema?` · ${N[t].problema} com problema`:'',mais=t=>N[t].superado?` · ${N[t].superado} com versão mais nova já gravada`:'',conf=t=>mais(t)+(N[t].conferir?` · ${N[t].conferir} não está(ão) mais na página: confira`:'');
  const total=Object.values(N).reduce((s,x)=>s+x.faltam,0),cheg=Object.values(N).reduce((s,x)=>s+x.chegaram,0),PASSOS=[[N.mm.validar,`<a href="#icLista" id="icVaiVal">Validar ${N.mm.validar} atendimento(s)</a>, na lista abaixo`],[f('mt')+f('pa'),vai('oee',f('mt')+f('pa'),'Ir para a Produção','passo-oee')],[f('mm')-N.mm.validar+f('rt'),vai('equip',f('mm')-N.mm.validar+f('rt'),'Ir para Equipamentos','passo-equip')],[f('ck'),vai('linha',f('ck'),'Ir para a Linha 360°','passo-ck','checklist')],[f('md'),vai('linha',f('md'),'Ir para a Linha 360°','passo-linha')],[f('cd'),'Abrir a proposta de cadastro na lista abaixo']],passo=PASSOS.find(x=>x[0]>0);
  const quadro=`<p id="icPasso" role="status">${lendo?'<b>Lendo a caixa…</b>':!cheg?'':total?`<b>Faltam ${total} de ${cheg}.</b> Próximo passo: ${passo?passo[1]:''}`:`<b class="good">Nada falta gravar.</b> ${cheg} item(ns) na caixa.`}</p>
-  <div class="tw"><table id="icPainel" data-nosort="1"><tr><th>Do celular</th><th class="n">Chegaram</th><th class="n">Gravados</th><th class="n">Faltam</th><th>Próximo passo</th></tr>
+  <div class="tw cx-tw"><table id="icPainel" data-nosort="1"><tr><th>Do celular</th><th class="n">Chegaram</th><th class="n">Gravados</th><th class="n">Faltam</th><th>Próximo passo</th></tr>
   ${lin('mt','Hora a hora, paradas, scrap e operador'+prob('mt')+conf('mt'),`<td rowspan="2">${vai('oee',f('mt')+f('pa'),'Gravar na Produção')}</td>`)}
   ${lin('pa',pd.chegaram?`<span id="icPar">Painel do operador: ${pd.chegaram-pd.espera-pd.nada} parada(s) decidida(s) pelo líder${pd.espera?`, ${pd.espera} ainda sem resposta (fora do OEE)`:''}.</span>`+prob('pa'):'Decididas pelo líder','')}
   ${lin('mm','Cada um vira uma OS; o ⚡ rápido vai para Rotinas do dia'+(N.mm.validar?` · <b>${N.mm.validar} a validar</b>`:'')+prob('mm')+conf('mm'),td(vai('equip',f('mm'),'Gravar em Equipamentos')))}
@@ -7556,11 +7588,11 @@ function viewImpCelular(m){ImpCel.parar();ImpCel.ligar();ImpCel.sem=vacCelCaixa.
   <p class="small muted">Cadastro de campo: abra o <b>proposta.json</b> junto com as fotos, ou a pasta da proposta.</p>
   <div id="icCam" hidden><video id="icV" playsinline muted style="width:100%;max-width:520px;max-height:360px;background:#000;border-radius:8px"></video><p id="icSt" class="small muted" role="status">Ligando a câmera…</p><button class="b sm" id="icPara">Parar a câmera</button></div>
   <p id="icAguarde" role="status" class="small" hidden></p><div id="icRes">${ImpCel.msg}</div>${ImpCel.faixa()}${ImpCel.tudo()}</div>
- ${AV.length?`<div class="note w" id="icAvisos" style="margin-bottom:10px"><b>Verificar manualmente (${AV.length})</b> ${ib('Verificar manualmente','O celular avisa quando um turno que já tinha sido enviado foi apagado ou corrigido depois. A plataforma não apaga nem altera nada por conta própria: abra a Produção, confira os apontamentos desse turno e, se precisar, corrija à mão. Depois toque em Já conferi.')}<ul class="pl" style="margin:6px 0 0">${AV.map(a=>`<li data-icav="${esc(a.k)}"><span class="t"><b>${esc(br(a.d))} · ${a.tp==='mm'?'atendimento':a.tp==='rt'?'rotina':'turno '+esc(a.t||'—')}</b>${a.op?' · '+esc(a.op):''}<br><span class="small">${a.tipo==='conflito'?'Chegou uma <b>versão mais antiga</b>'+(a.enviadoEm?' ('+esc(fmtDT(a.enviadoEm))+')':'')+', diferente da que já está na caixa'+(a.naCaixa?' ('+esc(fmtDT(a.naCaixa))+')':'')+'. A caixa manteve a mais nova e o resto do envio entrou. Confira no celular de origem.':a.tipo==='apagado'?'Foi <b>apagado no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Os apontamentos dele continuam na plataforma: confira se ainda valem.':'Foi <b>corrigido no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Confira os apontamentos do turno na Produção antes de gravar de novo.'}</span></span><button class="b sm" data-icvisto="${esc(a.k)}">Já conferi</button></li>`).join('')}</ul></div>`:''}
+ ${AV.length?`<div class="note w" id="icAvisos" style="margin-bottom:10px"><b>Verificar manualmente (${AV.length})</b> ${ib('Verificar manualmente','O celular avisa quando um turno que já tinha sido enviado foi apagado ou corrigido depois. A plataforma não apaga nem altera nada por conta própria: abra a Produção, confira os apontamentos desse turno e, se precisar, corrija à mão. Depois toque em Já conferi.')}<ul class="pl" style="margin:6px 0 0">${AV.map(a=>`<li data-icav="${esc(a.k)}"><span class="t"><b>${esc(br(a.d))} · ${a.tp==='mm'?'atendimento':a.tp==='rt'?'rotina':'turno '+esc(a.t||'—')}</b>${a.op?' · '+esc(a.op):''}<br><span class="small">${a.p?(x=>`Chegou <b>outra versão</b> e não dá para saber qual é a mais nova.<br>Na caixa: ${esc(x?C.resumo(x).oque:'não está mais')}${a.naCaixa?', editada em '+esc(fmtDT(a.naCaixa)):''}.<br>Chegou: ${esc(C.resumo({...(x||{}),tipo:a.tp,p:a.p}).oque)}${a.enviadoEm?', editada em '+esc(fmtDT(a.enviadoEm)):''}.`)(C.item(a.item)):a.tipo==='conflito'?'Chegou uma <b>versão mais antiga</b>'+(a.enviadoEm?' ('+esc(fmtDT(a.enviadoEm))+')':'')+', diferente da que já está na caixa'+(a.naCaixa?' ('+esc(fmtDT(a.naCaixa))+')':'')+'. A caixa manteve a mais nova e o resto do envio entrou. Confira no celular de origem.':a.tipo==='apagado'?'Foi <b>apagado no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Os apontamentos dele continuam na plataforma: confira se ainda valem.':'Foi <b>corrigido no celular</b> depois de enviado'+(a.enviadoEm?' (enviado em '+esc(fmtDT(a.enviadoEm))+')':'')+'. Confira os apontamentos do turno na Produção antes de gravar de novo.'}</span></span>${a.p?`<button class="b sm" data-icusar="${esc(a.k)}"${sem?' disabled title="Entre com o seu usuário para escolher."':''}>Usar a que chegou</button> `:''}<button class="b sm" data-icvisto="${esc(a.k)}">${a.p?'Ficar com a da caixa':'Já conferi'}</button></li>`).join('')}</ul></div>`:''}
  <div class="card" id="icCaixa">
  <h3>Caixa de entrada ${ib('Caixa de entrada','O que o celular mandou. Fica neste navegador, não numa base. Gravado: a página dona confirmou que está na base dela (com quem e quando). Faltam: ainda não está na base, precisa de validação ou deu problema. O mesmo registro por QR, arquivo ou tudo.json entra uma vez e vale o mais novo; se mudou no celular depois de gravado, volta a faltar. Removido daqui, o tudo.json não traz de volta sozinho: use Trazer de volta, se quiser.')}</h3>
   ${quadro}<div id="icLista" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">${L.length>20?`<label class="small">Mostrar <select id="icVer"><option value="">Tudo</option><option value="faltam"${ImpCel.ver==='faltam'?' selected':''}>Só o que falta</option>${Object.entries(C.TIPOS).filter(([t])=>N[t].chegaram).map(([t,n])=>`<option value="${t}"${ImpCel.ver===t?' selected':''}>${n}</option>`).join('')}</select></label>`:''}<span style="flex:1"></span><button class="b sm" id="icLimpar">Arquivar e limpar itens gravados há mais de 30 dias</button></div>
-  ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
+  ${L.length?`<div class="tw cx-tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
    ${LV.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${ORI[i.tipo]||'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='cd'?CadPasso1.botao(i):''}${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;!i.apagado&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}"${sem?' disabled':''} title="${sem?'Entre com o seu usuário para remover.':i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>${LF.length>LV.length?`<p class="small muted" id="icResto">Mostrando ${LV.length} de ${LF.length}, primeiro o que falta. Os outros aparecem conforme estes saem.</p>`:''}`
    :lendo?'':'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>${(()=>{const SL=C.sim.lista();if(!SL.length)return'';   /* 3.2.130 · SIM-LIN-01: itens do simulador do Linha, sem gravar */
    return`<div class="card" id="icSim"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Simulador · fictício</h3><span class="pill none">${SL.length} item(ns)</span><span style="flex:1"></span><button class="b sm" id="icSimLimpar">Limpar simulador</button></div>
@@ -7635,6 +7667,7 @@ function viewImpCelular(m){ImpCel.parar();ImpCel.ligar();ImpCel.sem=vacCelCaixa.
   espera('');if(n)ImpCel.parar();removidos(volta);
   ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${tipos(T)}${T.pa?`, ${T.pa} parada(s) do painel`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${agora(T)}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}${extra(T)}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;desenha()};
  $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
+ $$('[data-icusar]').forEach(b=>b.onclick=()=>{if(C.semSessao())return toast('Entre com o seu usuário para escolher.',6000,true);C.usar(b.dataset.icusar).then(()=>App.render(),e=>toast(e.message,8000,true))});
  $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(C.semSessao())return toast('Entre com o seu usuário para remover.',6000,true);if(semArquivar(C.lista('cd').find(i=>i.k===b.dataset.icrem)))return toast('Proposta aprovada: as fotos saem só por Linha 360° › Configuração › Propostas de cadastro › Arquivar e limpar. Nada foi apagado.',8000,true);if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(e=>toast(e&amp;&amp;e.daCaixa?e.message:'O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-iccad]').forEach(b=>b.onclick=()=>CadPasso1.abrir(b.dataset.iccad));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
 function viewImportacao(m){if(Imp.sec==='celular')return viewImpCelular(m);if(!Imp.dia)Imp.dia=addDays(todayISO(),-1);const X=Imp.dia,seq=IMP_CAT.filter(c=>c.ordem).sort((a,b)=>a.ordem-b.ordem);
@@ -17361,13 +17394,14 @@ const Actions = (() => {
   function importarTurno(Y, extra) {
     const P=Y.P, origem=String(P.id||''), rev=P.editadoEm||P.alt?.em||'';
     if(!origem||!Y.cat||!Array.isArray(P.s)||!Array.isArray(P.p))throw Error('Confira a identificação, catálogo, horas e paradas do turno.');
-    const base=JSON.stringify(Y.ps.celular||null);
+    const base=JSON.stringify(Y.ps.celular||null), q=vacCelCaixa.quando(P);
     Store.mutate((db,audit)=>{
       const d=Y.criar?inserirDia(db,audit,U.clone(Y.day)):dayById(db,Y.day.id),ps=d.shifts.find(x=>x.id===Y.ps.id);
       assertEditable(d,ps);assertHoras(ps);
       const ant=ps.celular;
       if(JSON.stringify(ant||null)!==base||ant&amp;&amp;ant.id!==origem)throw Error('Outra importação alterou o turno. Confira a origem antes de gravar.');
-      if(ant?.rev&amp;&amp;!(Date.parse(rev)>=Date.parse(ant.rev)))throw Error('Revisão anterior à já gravada.');
+      const ord=ant?.rev?vacCelCaixa.ordem(q,vacCelCaixa.horaDita(ant)):'nova';
+      if(ord==='velha')throw Error('Revisão anterior à já gravada.');
       const marca='[Meu Turno '+origem+']', nota=String(ps.note||'');
       if(!ant&amp;&amp;nota.includes(marca))throw Error('Importação anterior sem vínculo de paradas. Confira o lançamento manualmente.');
       const semMaq=Y.paradas.find(p=>p.faltaMaq);
@@ -17377,8 +17411,8 @@ const Actions = (() => {
       const conflito=()=>{throw Error('Há alteração local neste turno. Confira os campos antes de substituir.')};
       if(ant&amp;&amp;JSON.stringify(locais.map(assinatura))!==JSON.stringify(ant.paradas))conflito();
       const assinaturaPacote=rev?vacCelCaixa.conteudo(P):null;
-      if(ant?.rev&amp;&amp;Date.parse(rev)===Date.parse(ant.rev)&amp;&amp;ant.assinaturaPacote!==assinaturaPacote)throw Error('Revisão igual com dados diferentes. Confira o turno no celular.');
-      const novo={id:origem,rev,assinaturaPacote,horas:[],paradas:[]};
+      if(ord!=='nova'&amp;&amp;!Y.escolhi&amp;&amp;ant.assinaturaPacote!==assinaturaPacote)throw Error(ord==='empate'?'Revisão igual com dados diferentes. Confira o turno no celular.':'Não dá para saber qual versão é a mais nova. Confira e use o Gravar da linha.');
+      const novo={id:origem,rev,...(rev&amp;&amp;q.t-q.h>vacCelCaixa.FOLGA?{chegou:new Date(q.h).toISOString()}:{}),assinaturaPacote,horas:[],paradas:[]};
       const campo=(k,v)=>{
         if(!Object.hasOwn(ant||{},k)&amp;&amp;ps[k]!==Y.locais[k]&amp;&amp;ps[k]!==v)conflito();
         if(ant&amp;&amp;Object.hasOwn(ant,k)&amp;&amp;ps[k]!==ant[k]&amp;&amp;v!==ps[k])conflito();
@@ -20754,6 +20788,10 @@ const CelImp = {
       if(!confirm('Substituir os dados locais pelos do celular? '+Y.conflitos.join(', ')))return {ok,erros:['Gravação cancelada.']};
       Y.confirmado=true;
     }
+    const c=X.ps&amp;&amp;X.ps.celular, o=c&amp;&amp;c.rev&amp;&amp;String(c.id)===String(P.id)&amp;&amp;c.assinaturaPacote!==vacCelCaixa.conteudo(P)?vacCelCaixa.ordem(vacCelCaixa.quando(P),vacCelCaixa.horaDita(c)):'';
+    if(individual&amp;&amp;(o==='duvida'||o==='empate')){const q=(h,p,s)=>`${fq(h)} tubos, ${U.fmt(p)} min de parada, scrap ${s==null||s===''?'não informado':U.fmt(s)}`;
+      if(!confirm(`Já há outra versão deste turno no Lançamento, e não dá para saber qual é a mais nova.\n\nAqui: ${q(U.sum(X.horas,x=>+x.antes||0),U.sum((X.day.events||[]).filter(e=>!e.deleted&amp;&amp;e.turnoCel===String(P.id)),e=>+e.minutes||0),X.ps.scrap)}.\nDo celular: ${q(U.sum(X.horas,x=>+x.good||0),U.sum(X.paradas,p=>+p.min||0),X.scrap)}.\n\nTrocar pela do celular?`))return {ok,erros:[(o==='empate'?'Revisão igual com dados diferentes. ':'')+'Gravação cancelada: o Lançamento ficou como estava.']};
+      Y.escolhi=true}
     tenta('turno do celular',()=>Actions.importarTurno(Y,extra));
     return { ok, erros };
   },
@@ -20762,9 +20800,10 @@ const CelImp = {
   pode: () => vacPodeAqui('lancar'),
   /* entrega 16 · CAIXA-UNICA: o turno está na base quando o lançamento guarda o id do celular com esta revisão ou uma mais nova. Devolve a função que responde por item */
   naCaixa() {
-    const M = new Map(), N = [], C = vacCelCaixa; for (const d of db().productionDays || []) if (!d.deleted) for (const p of d.shifts || []) if (!p.deleted) { if (p.celular &amp;&amp; p.celular.id) M.set(String(p.celular.id), p.celular); else if (String(p.note || '').includes('[Meu Turno ')) N.push(p.note); }
-    return i => { const P = i.p, c = M.get(String(P.id)), rev = Date.parse(P.editadoEm || P.alt?.em || ''); if (!c) return N.some(t => t.includes('[Meu Turno ' + P.id + ']')) ? null : { st: 'fora' };
-      return Date.parse(c.rev) > rev || c.rev &amp;&amp; c.assinaturaPacote === C.conteudo(P) ? { st: 'gravado', ref: 'Lançamento ' + U.brDate(P.d) + ' ' + P.t } : null; };
+    const M = new Map(), N = [], X = new Set(), C = vacCelCaixa; for (const d of db().productionDays || []) for (const p of d.shifts || []) { const c = p.celular &amp;&amp; p.celular.id; if (d.deleted || p.deleted) { if (c) X.add(String(c)); } else if (c) M.set(String(c), p.celular); else if (String(p.note || '').includes('[Meu Turno ')) N.push(p.note); }
+    return i => { const P = i.p, c = M.get(String(P.id)), ref = 'Lançamento ' + U.brDate(P.d) + ' ' + P.t; if (!c) return N.some(t => t.includes('[Meu Turno ' + P.id + ']')) ? null : X.has(String(P.id)) ? { st: 'fora', apagado: true } : { st: 'fora' };
+      if (c.rev &amp;&amp; c.assinaturaPacote === C.conteudo(P)) return { st: 'gravado', ref }; const o = c.rev ? C.ordem(C.doItem(i), C.horaDita(c)) : 'nova';
+      return o === 'velha' ? { st: 'gravado', ref, velha: true } : o === 'nova' ? null : { st: 'pergunta' }; };
   },
   /* acerta a caixa com a base da pasta: só depois de confirmada, e só ela diz que um turno saiu */
   confere() { if (!Store.S.db || !ParCel.naBase() || !vacCelCaixa.lista('mt').length) return 0; const na = this.naCaixa(), pasta = Store.S.mode === 'pasta'; return vacCelCaixa.confere('mt', i => { const r = na(i); return r &amp;&amp; r.st === 'fora' &amp;&amp; !pasta ? null : r; }); },
@@ -20772,19 +20811,19 @@ const CelImp = {
   /* a caixa mudou (outra página, a pasta confirmou): a lista aberta acompanha, sem fechar uma escolha na mão da pessoa */
   caixaMudou() { clearTimeout(this.tr); this.tr = setTimeout(() => { const t = this.tela; if (!t || !t.el.isConnected || t.el.querySelector('select:focus')) return; const f = vacCelCaixa.estado + this.pode() + JSON.stringify(vacCelCaixa.lista().map(i => [i.k, i.st, i.hr])); if (f === t.foto) return; t.foto = f; t.redesenha(); }, 80); },
   /* na pasta, só vira gravado quando ela confirmar (confere); até lá a linha diz Gravando na pasta */
-  marca(i, r) { const C = vacCelCaixa, ref = 'Lançamento ' + U.brDate(i.p.d) + ' ' + i.p.t; if (r.erros.length || ParCel.naBase()) return C.gravado(i.k, r.ok.length, r.erros, ref, i.p);
+  marca(i, r) { const C = vacCelCaixa, ref = 'Lançamento ' + U.brDate(i.p.d) + ' ' + i.p.t; if (r.erros.length || ParCel.naBase() &amp;&amp; (this.naCaixa()(i) || {}).st === 'gravado') return C.gravado(i.k, r.ok.length, r.erros, ref, i.p);
     const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' }; return C.marcarVarios([[i.k, 'pendente', { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: r.ok.length, erros: null, ref }, i.p]]); },
   caixa() {
     if (document.getElementById('cxCorpo')) { vacCelCaixa.pronto().then(() => { this.confere(); this.caixaMudou(); }); return; }   /* o endereço caixa=celular chega por mais de um caminho: uma janela só */
-    const C = vacCelCaixa, MAX = 200; let na = () => null; const indo = i => i.st !== 'gravado' &amp;&amp; (na(i) || {}).st === 'gravado', falta = i => i.st !== 'gravado' &amp;&amp; !i.apagado &amp;&amp; !indo(i), junto = i => falta(i) &amp;&amp; !i.saiu;   /* o que apagaram do lançamento não volta no Gravar todos: só no Gravar da linha */
+    const C = vacCelCaixa, MAX = 200; let na = () => null; const indo = i => i.st !== 'gravado' &amp;&amp; (na(i) || {}).st === 'gravado', falta = i => i.st !== 'gravado' &amp;&amp; !i.apagado &amp;&amp; !indo(i), sumiu = i => !!i.saiu || !!(na(i) || {}).apagado, perg = i => (na(i) || {}).st === 'pergunta', junto = i => falta(i) &amp;&amp; !sumiu(i) &amp;&amp; !perg(i);   /* o que apagaram do lançamento não volta no Gravar todos: só no Gravar da linha */
     const linha = i => { const r = C.resumo(i); let X = null, e = ''; try { X = this.plano(i.p); } catch (x) { e = x.message || String(x); } const g = indo(i), ap = i.apagado &amp;&amp; i.st !== 'gravado';
       const pr = g || ap ? '' : e ? `<span class="pill crit">${esc(e)}</span>` : X.fechado ? '<span class="pill crit">turno fechado na Produção</span>' : X.av.length ? `<span class="pill warn">${esc(X.av.join(' '))}</span>` : '';
-      return `<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${ap ? 'none' : i.st === 'gravado' ? 'ok' : i.st === 'erro' ? 'crit' : 'warn'}">${ap ? 'Apagado no celular' : g ? 'Gravando na pasta' : i.saiu ? 'Não está mais no lançamento' : esc(C.ST[i.st] || i.st)}</span> ${pr}${i.erros ? `<div class="small">${i.erros.map(esc).join('<br>')}</div>` : ''}</td>
-        <td style="white-space:nowrap"><button class="btn sm" data-cxv="${esc(i.k)}">Ver</button> <button class="btn sm primary" data-cxg="${esc(i.k)}"${e || g || ap || (X &amp;&amp; X.fechado) ? ' disabled' : ''}>${i.st === 'gravado' ? 'Gravar de novo' : 'Gravar'}</button></td></tr>`; };
+      return `<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td><span class="pill ${ap ? 'none' : i.st === 'gravado' ? i.velha ? 'none' : 'ok' : i.st === 'erro' ? 'crit' : 'warn'}">${ap ? 'Apagado no celular' : g ? 'Gravando na pasta' : i.st !== 'gravado' &amp;&amp; sumiu(i) ? 'Não está mais no lançamento' : i.st !== 'gravado' &amp;&amp; perg(i) ? 'Diferente do lançado: confira' : esc(C.rotulo(i))}</span> ${pr}${i.erros ? `<div class="small">${i.erros.map(esc).join('<br>')}</div>` : ''}</td>
+        <td style="white-space:nowrap"><button class="btn sm" data-cxv="${esc(i.k)}">Ver</button> <button class="btn sm primary" data-cxg="${esc(i.k)}"${e || g || ap || i.velha || (X &amp;&amp; X.fechado) ? ' disabled' : ''}>${i.st === 'gravado' ? 'Gravar de novo' : 'Gravar'}</button></td></tr>`; };
     const corpo = () => { na = this.naCaixa(); const L = C.lista('mt'), P = L.filter(falta), V = L.length > MAX ? [...P, ...L.filter(i => !falta(i))].slice(0, MAX) : L, fora = this.apagadosHtml();
       return `${C.faixaHtml()}<p class="small">Turnos que o celular mandou (Administração › Importações › 07 Importação via celular). <b>Gravar</b> lança hora a hora, paradas, scrap e operador no dia e turno do celular, com a mesma validação do Lançamento; parada já lançada não duplica.</p>${this.pode() ? '' : `<p class="small" id="cxSoVer"><b>Só consulta.</b> ${esc(vacCelCaixa.porque())}</p>`}
-        ${L.length ? `<div class="tw"><table id="cxTab"><thead><tr><th>Dia e turno</th><th>O quê</th><th>Operador</th><th>Situação</th><th></th></tr></thead><tbody>${V.map(linha).join('')}</tbody></table></div>${V.length < L.length ? `<p class="small muted">Mostrando ${V.length} de ${L.length}, primeiro o que falta.</p>` : ''}` : C.estado === 'lendo' ? '' : '<p class="muted" id="cxVazia">Nenhum turno na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}
-        <div id="cxPrev"></div><p class="small muted" style="margin-top:8px">${P.length} pendente(s) de ${L.length}.${(n => n ? ` <span data-cxum><b>${n} não está(ão) mais no lançamento</b>: grave de novo um a um, só se quiser de volta.</span>` : '')(P.filter(i => i.saiu).length)}</p>${fora}${ParCel.html()}${C.proximoHtml('oee')}`; };
+        ${L.length ? `<div class="tw cx-tw"><table id="cxTab"><thead><tr><th>Dia e turno</th><th>O quê</th><th>Operador</th><th>Situação</th><th></th></tr></thead><tbody>${V.map(linha).join('')}</tbody></table></div>${V.length < L.length ? `<p class="small muted">Mostrando ${V.length} de ${L.length}, primeiro o que falta.</p>` : ''}` : C.estado === 'lendo' ? '' : '<p class="muted" id="cxVazia">Nenhum turno na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}
+        <div id="cxPrev"></div><p class="small muted" style="margin-top:8px">${P.length} pendente(s) de ${L.length}.${(n => n ? ` <span data-cxum><b>${n} não está(ão) mais no lançamento</b>: grave de novo um a um, só se quiser de volta.</span>` : '')(P.filter(sumiu).length)}${(n => n ? ` <span data-cxperg><b>${n} diferente(s) do lançado</b>: use o Gravar da linha para ver as duas versões.</span>` : '')(P.filter(i => !sumiu(i) &amp;&amp; perg(i)).length)}</p>${fora}${ParCel.html()}${C.proximoHtml('oee')}`; };
     modal('Turnos do celular (caixa de entrada)', `<div id="cxCorpo">${corpo()}</div>`, `<button class="btn" data-close>Fechar</button><button class="btn primary" id="cxTodos">Gravar todos os pendentes</button>`, (el, close) => {
       let ult = null; const barrado = () => { if (this.pode()) return false; toast(vacCelCaixa.porque(), true); return true; };
       const grava = (i,individual=false) => { const r = this.aplicar(i.p,individual); this.marca(i, r); ult = i.p; return r; };
@@ -46013,10 +46052,12 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'tagdes',cod,de,motivo}  desativa uma vigência (vai para vigenciasDesativadas)
    {k:'pad',it}                padrão AM/TPM (estrutura; o conteúdo vem da manutenção)
    {k:'anom',it}               anomalia registrada (vira OS pelo botão) */
-/* rotina e rápido do celular: rev = hora da edição no celular; assin = o conteúdo que o celular mandou (mudou aqui depois? a conta não bate) */
-const celConteudo=x=>{const{gravadaEm,gravadaPor,rev,assin,...r}=x;return JSON.stringify(r)},celAssina=x=>vacCelCaixa.soma(celConteudo(x)),celVista=x=>celConteudo(x)+(x.rev||'')+(x.gravadaEm||'');
-/* x = o que está na base; it = o que chega. 'entra' (novo ou mais novo) | 'igual' | 'velha' (a base tem a mais nova) | 'pergunta' (mesma hora com dado diferente, ou a base foi corrigida no computador) */
-function celVence(x,it){if(!x)return'entra';const a=Date.parse(it.rev||'')||0,b=Date.parse(x.rev||'')||0;if(celConteudo(x)===celConteudo(it))return b&amp;&amp;a>b?'entra':'igual';if(b&amp;&amp;a<b)return'velha';if(x.assin&amp;&amp;x.assin!==celAssina(x))return'pergunta';return a>(b||Date.parse(x.gravadaEm||'')||0)?'entra':'pergunta'}
+/* rotina e rápido do celular: rev = hora da edição no celular; chegou = quando chegou, só se o celular estava adiantado; assin = o conteúdo que o celular mandou (mudou aqui depois? a conta não bate) */
+const celConteudo=x=>{const{gravadaEm,gravadaPor,rev,assin,chegou,...r}=x;return JSON.stringify(r)},celAssina=x=>vacCelCaixa.soma(celConteudo(x)),celVista=x=>celConteudo(x)+(x.rev||'')+(x.gravadaEm||'');
+/* hora do que está na base: nunca depois de quando chegou nem de quando foi gravada aqui */
+const celHora=x=>{const g=Date.parse(x.gravadaEm||'')||0,t=Date.parse(x.rev||'')||g;return{t,h:Math.min(t,Date.parse(x.chegou||'')||t,g||t)}};
+/* x = o que está na base; it = o que chega. 'entra' (novo ou mais novo) | 'igual' | 'velha' (a base tem a mais nova) | 'pergunta' (não dá para saber qual é a mais nova, ou a base foi corrigida no computador) */
+function celVence(x,it){if(!x)return'entra';const o=vacCelCaixa.ordem(celHora(it),celHora(x));if(celConteudo(x)===celConteudo(it))return x.rev&amp;&amp;o==='nova'?'entra':'igual';if(x.rev&amp;&amp;o==='velha')return'velha';if(x.assin&amp;&amp;x.assin!==celAssina(x))return'pergunta';return o==='nova'?'entra':'pergunta'}
 function celGrava(L,op){const i=L.findIndex(x=>x.id===op.it.id),x=L[i],v=celVence(x,op.it);if(v!=='entra'&amp;&amp;!(v==='pergunta'&amp;&amp;op.sobre&amp;&amp;op.sobre===celVista(x)))return;const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
 function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.eventos.push({id:op.id,em:op.em,por:op.por,...x})};const up=(L,it,k='id')=>{const i=L.findIndex(x=>x[k]===it[k]);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  if(op.k==='os'){const rf=op.it.origem&amp;&amp;op.it.origem.ref,ja=typeof rf==='string'&amp;&amp;rf.startsWith('celular:')?D.os.find(o=>o.origem?.ref===rf&amp;&amp;o.id!==op.it.id):null;
@@ -46028,7 +46069,7 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
   /* a mesma correção já entrou por outra estação: nada a fazer */
   const rv=o&amp;&amp;(op.propria?o.origem?.dados?.revisao:(o.apontamentos||[]).find(x=>x.id===op.ap.id)?.cel?.revisao);if(rv&amp;&amp;rv.conteudo===op.ap.cel.revisao.conteudo)return D;
   /* na OS da outra estação, só entra por cima de versão mais velha e sem mudança feita aqui; senão o item continua na caixa, com o motivo */
-  if(o&amp;&amp;outra){const r0=op.propria?o.origem?.dados?.revisao:(o.apontamentos||[]).find(x=>x.id===op.ap.id)?.cel?.revisao;if(!(Date.parse(op.ap.cel.revisao.em)>(Date.parse(r0?.em||'')||0))||op.propria&amp;&amp;(o.atualizadaEm||'')!==(r0?.gravadaEm||''))return D}
+  if(o&amp;&amp;outra){const r0=op.propria?o.origem?.dados?.revisao:(o.apontamentos||[]).find(x=>x.id===op.ap.id)?.cel?.revisao;if(vacCelCaixa.ordemDita(op.ap.cel.revisao,r0)!=='nova'||op.propria&amp;&amp;(o.atualizadaEm||'')!==(r0?.gravadaEm||''))return D}
   else if(!o||JSON.stringify(o)!==op.antes)throw Error('A OS mudou. Confira a conclusão antes de reenviar.');
   const de=o.status,L=o.apontamentos||(o.apontamentos=[]),i=L.findIndex(x=>x.id===op.ap.id);
   if(!(op.propria&amp;&amp;op.manter)){if(i<0)L.push(clone(op.ap));else L[i]=clone(op.ap)}   /* conserto do pendente próprio: só os dados da OS; não cria nem troca apontamento */
@@ -46165,7 +46206,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
     ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
+    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||'',...(op.k==='os'&amp;&amp;/^celular:/.test(op.it?.origem?.ref||'')?{cel:op.it.origem.ref}:{})}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     segue();D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -46746,7 +46787,8 @@ const EqEnv={
 const CEL_TIPO={emergencia:'Emergência (não planejada)',corretiva:'Corretiva (planejada)',preventiva:'Preventiva (planejada)',melhoria:'Melhoria (planejada)'},CEL_COND={linha:'linha parada',equip:'só o equipamento parado',roda:'tudo rodando'};
 const celTipoOS=P=>P.tipo==='preventiva'?'preventiva':P.tipo==='melhoria'?'melhoria':'corretiva',celPrio=P=>(P.parou||P.cond==='linha'||P.tipo==='emergencia')?'alta':'media';
 const EqImp={
- plano(P){if(!P||P.a!=='manutencao')throw new Error('Este QR/arquivo não é um atendimento do app Manutenção.');if(P.porte==='rapido')throw new Error('Atendimento rápido não vira OS: grave em Equipamentos › Rotinas do dia (caixa do celular).');const av=[],e=eqs().find(x=>String(x.codigo)===String(P.eq));
+ /* escolhi: a pessoa viu as duas versões e quer a do celular */
+ plano(P,escolhi){if(!P||P.a!=='manutencao')throw new Error('Este QR/arquivo não é um atendimento do app Manutenção.');if(P.porte==='rapido')throw new Error('Atendimento rápido não vira OS: grave em Equipamentos › Rotinas do dia (caixa do celular).');const av=[],e=eqs().find(x=>String(x.codigo)===String(P.eq));
   /* 3.2.48 · equipamento que o técnico viu e não está no cadastro (app Manutenção 2.1.0, `eqNovo`): só entra depois de ligar a um equipamento cadastrado (o cadastro é da Administração; aqui nada é criado) */
   /* 3.2.50 · validação do ADM: equipamento ou modo de falha/tipo de melhoria fora do cadastro só entra depois de validado em Administração › Importações › 07 */
   const pend=vacCelCaixa.exigeValidacao(P);
@@ -46771,39 +46813,41 @@ const EqImp={
   if(P.sit==='concluida'&amp;&amp;!(Date.parse(P.fim)>=Date.parse(P.ini))){bloq=true;av.push('Informe o fim do atendimento no celular.')}
   const propria=!!(ja&amp;&amp;!origem&amp;&amp;ja.origem?.ref===ref);
   const anterior=propria?ja.origem.dados?.revisao:ap?.cel?.revisao;
-  const revisao=this.revisao(P);
+  const revisao=this.revisao(P),muda=!!anterior&amp;&amp;anterior.conteudo!==revisao.conteudo,ord=anterior?vacCelCaixa.ordemDita(revisao,anterior):'nova',nova=ord==='nova'||!!escolhi&amp;&amp;ord!=='velha',sem=muda&amp;&amp;!nova&amp;&amp;ord!=='velha';
   /* MAN-TEMPO · o mesmo atendimento, mais novo, com só o conserto diferente: atualiza também na OS do ponto e no pendente, sem mexer na situação */
-  const soConserto=!!anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;this.semConserto(anterior.conteudo)===this.semConserto(revisao.conteudo)&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em);
+  const soConserto=!!anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;this.semConserto(anterior.conteudo)===this.semConserto(revisao.conteudo)&amp;&amp;nova;
   const manter=!!(ja&amp;&amp;soConserto&amp;&amp;P.sit!=='concluida'&amp;&amp;String(ja.equipamento)===String(P.eq)&amp;&amp;(!propria||(ja.atualizadaEm||'')===(anterior.gravadaEm||'')));
   let corrigir=false;
   if(ja&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='concluída':ap?.cel?.sit==='concluida')){
    const igual=anterior?anterior.conteudo===revisao.conteudo:
     (propria?ja.descricao===this.detalhe(P)&amp;&amp;ja.origem.dados?.fim===P.fim&amp;&amp;JSON.stringify(ja.origem.dados?.pecasT||[])===JSON.stringify(P.pecasT||[]):ap.txt===this.apontamento({P,tec,apId}).txt&amp;&amp;ap.cel.fim===P.fim);
    if(!igual){
-    const maisNova=anterior&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em);
+    const maisNova=anterior&amp;&amp;nova;
     if(!maisNova||origem&amp;&amp;!soConserto||String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')){
      bloq=true;av.push('Correção divergente ou OS alterada na plataforma. Confira a revisão manualmente.');
     }else corrigir=true;
    }
   }
   const concluir=corrigir||manter||!!(ja&amp;&amp;!origem&amp;&amp;P.sit==='concluida'&amp;&amp;(propria?ja.status==='aberta'||!!ja.origem.dados?.motivoPend:ap?.cel?.sit==='pendente'));
-  if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')||ja.atualizadaEm&amp;&amp;!(Date.parse(revisao.em)>Date.parse(anterior.em))))){
+  if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;(String(ja.equipamento)!==String(P.eq)||propria&amp;&amp;(ja.status!=='aberta'||(ja.atualizadaEm||'')!==(anterior?.gravadaEm||'')||ja.atualizadaEm&amp;&amp;!nova))){
    bloq=true;av.push('OS alterada na plataforma. Confira manualmente antes de concluir.');
-  }else if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;!propria&amp;&amp;anterior&amp;&amp;Date.parse(revisao.em)<Date.parse(anterior.em)){
-   bloq=true;av.push('Esta conclusão é mais antiga que o apontamento que já está na OS. Confira manualmente antes de concluir.');
+  }else if(concluir&amp;&amp;!corrigir&amp;&amp;!manter&amp;&amp;!propria&amp;&amp;anterior&amp;&amp;(ord==='velha'||sem)){
+   bloq=true;av.push(sem?'Não dá para saber se esta conclusão é mais nova que o apontamento da OS.':'Esta conclusão é mais antiga que o apontamento que já está na OS. Confira manualmente antes de concluir.');
   }
   /* o celular mandou uma revisão mais nova e nada dela seria gravado: avisa e bloqueia, em vez de dizer "já é a OS".
      Com ponto a corrigir ainda sem OS, não bloqueia: os pontos entram e o item fica "Com problema", dizendo o que ficou de fora */
   let fora='';
-  if(ja&amp;&amp;!concluir&amp;&amp;!bloq&amp;&amp;anterior&amp;&amp;anterior.conteudo!==revisao.conteudo&amp;&amp;Date.parse(revisao.em)>Date.parse(anterior.em)){
+  if(ja&amp;&amp;!concluir&amp;&amp;!bloq&amp;&amp;anterior&amp;&amp;muda&amp;&amp;ord!=='velha'){
    const ajuste='Ajuste a OS aqui e tire o item em Importações › 07 (Remover).';
    if(this.faltaPts({pts}).some(q=>!q.erro)){fora=`A mudança na ${ja.id} não foi aplicada: a OS foi alterada na plataforma.`;av.push('Os pontos a corrigir entram. '+fora+' '+ajuste)}
    else{bloq=true;av.push('O celular mandou uma correção que não entra sozinha nesta OS. Confira a revisão. '+ajuste)}
   }
-  return{P,e,ja,tec,av,alvo,bloq,apId,pts,ref,origem,concluir,manter,soConserto,propria,fora}},
+  /* sem dar para saber qual é a mais nova, a linha pergunta mostrando as duas (se a do celular pode entrar) */
+  const perg=!!ja&amp;&amp;sem&amp;&amp;!escolhi&amp;&amp;(bloq||!concluir)&amp;&amp;(x=>!x.bloq&amp;&amp;x.concluir)(this.plano(P,true));if(perg)av.push('Há outra versão deste atendimento na '+ja.id+'. Use Criar OS nesta linha para ver as duas e escolher.');
+  return{P,e,ja,tec,av,alvo,bloq:bloq||perg,apId,pts,ref,origem,concluir,manter,soConserto,propria,fora,perg,velha:!!ja&amp;&amp;muda&amp;&amp;ord==='velha',anterior}},
  revisao(P){
-  const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P;   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
-  return {em:editadoEm||'',conteudo:JSON.stringify(dados)};
+  const {editadoEm,cr,cadRev,alt,pontos,arq,...dados}=P,q=vacCelCaixa.quando(P);   /* arq: nome do PDF (aditivo), não é conteúdo do atendimento */
+  return {em:editadoEm||'',...(editadoEm&amp;&amp;q.t-q.h>vacCelCaixa.FOLGA?{chegou:new Date(q.h).toISOString()}:{}),conteudo:JSON.stringify(dados)};
  },
  semConserto(c){try{const{conserto,...r}=JSON.parse(c);return JSON.stringify(r)}catch(e){return c}},
  /* conserto do pacote, conferido contra o total; não informado fica sem a chave (registro igual ao de antes) */
@@ -46822,8 +46866,10 @@ const EqImp={
   ${(X.pts||[]).length?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Pontos a corrigir${n?' → '+n+' OS nova'+(n>1?'s':''):''}</b>${X.pts.map(q=>`<div>${q.ja?'✓ já criada: '+esc(q.ja.id)+' · ':''}${esc((q.e?q.e.nome:q.pt.eq)||'')} · ${esc(CEL_TIPO[q.pt.tipo]||q.pt.tipo||'')} · ${esc(q.pt.desc)}</div>`).join('')}</div>`:''}
   <pre class="small" style="white-space:pre-wrap;background:var(--surface-2,#f4f6f8);padding:8px;border-radius:8px;margin-top:8px">${esc(this.detalhe(P))}</pre>`},
  aplicar(P){return this.gravar(P).id},
- gravar(P){
-  const X=this.plano(P);
+ /* um = Criar OS da linha: pode perguntar */
+ gravar(P,um){
+  let X=this.plano(P);
+  if(X.perg&amp;&amp;um===true){let A={};try{A=JSON.parse(X.anterior.conteudo)}catch(e){}if(!confirm(`Há outra versão deste atendimento na ${X.ja.id} e não dá para saber qual é a mais nova.\n\nAQUI:\n${this.detalhe(A)}\n\nDO CELULAR:\n${this.detalhe(P)}\n\nTrocar pela do celular?`))throw new Error('Gravação cancelada. A OS daqui ficou como estava.');X=this.plano(P,true)}
   if(X.bloq)throw new Error(X.av.join(' '));
   const id=X.origem?this.gravarPontoAtendido(X):this.aplicar1(X);
   const erros=this.criarPontos(P);
@@ -46902,11 +46948,11 @@ const EqImp={
   return this.comRev(P,{id:String(P.id),d:String(P.d||'').slice(0,10),tec:String(P.tec||''),tecId:String(P.tecId||''),fechada:!!P.fechada,l,tot:l.reduce((s,x)=>s+x.min,0)});
  },
  /* campos aditivos rev e assin, só quando o celular diz a hora da edição: é por eles que a versão mais nova vence */
- comRev(P,r){const t=vacCelCaixa.tempo(P);return t?{...r,rev:new Date(t).toISOString(),assin:celAssina(r)}:r},
+ comRev(P,r){const{t,h}=vacCelCaixa.quando(P);return t?{...r,rev:new Date(t).toISOString(),...(t-h>vacCelCaixa.FOLGA?{chegou:new Date(h).toISOString()}:{}),assin:celAssina(r)}:r},
  /* grava um: sem conversa quando é novo ou mais novo; velho não entra; empate ou correção feita aqui pergunta (só no Gravar da linha) */
  gravarCel(k,L,it,um){const x=(L||[]).find(y=>y.id===it.id),v=celVence(x,it);if(v==='velha'||v==='igual')return it.id;
-  if(v==='pergunta'){const no=x.assin&amp;&amp;x.assin!==celAssina(x)?'Este registro foi corrigido aqui no computador.':'Já há um registro diferente deste, sem dizer qual é o mais novo.';if(um!==true)throw new Error(no+' Confira e use o Gravar da linha.');
-   if(!confirm(no+`\n\nAqui: ${durM(x.tot??x.min)}${x.gravadaEm?', gravado em '+brh(x.gravadaEm):''}.\nDo celular: ${durM(it.tot??it.min)}.\n\nTrocar pelo do celular?`))throw new Error('Gravação cancelada. O registro daqui ficou como estava.');
+  if(v==='pergunta'){const no=x.assin&amp;&amp;x.assin!==celAssina(x)?'Este registro foi corrigido aqui no computador.':'Já há um registro diferente deste, e não dá para saber qual é o mais novo.';if(um!==true)throw new Error(no+' Confira e use o Gravar da linha.');
+   if(!confirm(no+`\n\nAqui: ${durM(x.tot??x.min)}${x.gravadaEm?', gravado em '+brh(x.gravadaEm):''}.\nDo celular: ${durM(it.tot??it.min)}${it.rev?', editado em '+brh(it.rev):''}.\n\nTrocar pelo do celular?`))throw new Error('Gravação cancelada. O registro daqui ficou como estava.');
    Store.commit({k,it,sobre:celVista(x)});return it.id}
   Store.commit({k,it});return it.id},
  gravarRotina(P,um){return this.gravarCel('rot',Store.data.rotinas,this.rotinaRegistro(P),um)},
@@ -46928,9 +46974,10 @@ const EqImp={
  /* entrega 16 · CAIXA-UNICA: a base desta página está gravada na pasta (nada na fila) */
  naBase:()=>!!Store.test||!!(Store.dir&amp;&amp;Store.perm&amp;&amp;!Store.queue.length&amp;&amp;!Store.saving&amp;&amp;!Store.readErr&amp;&amp;!Store.sumiu),
  /* está na base? rotina e rápido pelo registro; atendimento pelo plano: nada mais a fazer na OS dele */
- naCaixa(){const D=Store.data,rot=new Map((D.rotinas||[]).map(x=>[String(x.id),x])),rap=new Map((D.rapidos||[]).map(x=>[String(x.id),x])),tem=(r,x)=>{const v=x?celVence(x,r):'';return!x?{st:'fora'}:v==='igual'||v==='velha'?{st:'gravado',ref:String(x.id)}:v==='pergunta'?{st:'pergunta'}:null};
-  return i=>{const P=vacCelCaixa.efetivo(i);try{if(i.tipo==='rt')return tem(this.rotinaRegistro(P),rot.get(String(P.id)));if(P.porte==='rapido')return tem(this.rapidoRegistro(P),rap.get(String(P.id)));
-   const X=this.plano(P);return!X.ja?{st:'fora'}:!X.concluir&amp;&amp;!X.bloq&amp;&amp;!X.fora&amp;&amp;!this.faltaPts(X).length?{st:'gravado',ref:X.ja.id}:null}catch(e){return null}}},
+ naCaixa(){const D=Store.data,rot=new Map((D.rotinas||[]).map(x=>[String(x.id),x])),rap=new Map((D.rapidos||[]).map(x=>[String(x.id),x])),aud=new Set();for(const a of D.auditoria||[])if(a.k==='rot'||a.k==='rap')aud.add(a.k+a.ref);else if(a.cel)aud.add(a.cel);
+  const fora=c=>aud.has(c)?{st:'fora',apagado:true}:{st:'fora'},tem=(r,x,c)=>{const v=x?celVence(x,r):'';return!x?fora(c+r.id):v==='igual'||v==='velha'?{st:'gravado',ref:String(x.id),...(v==='velha'?{velha:true}:{})}:v==='pergunta'?{st:'pergunta'}:null};
+  return i=>{const P=vacCelCaixa.efetivo(i);try{if(i.tipo==='rt')return tem(this.rotinaRegistro(P),rot.get(String(P.id)),'rot');if(P.porte==='rapido')return tem(this.rapidoRegistro(P),rap.get(String(P.id)),'rap');
+   const X=this.plano(P);return!X.ja?fora('celular:'+P.id):X.perg?{st:'pergunta'}:X.velha&amp;&amp;!this.faltaPts(X).length?{st:'gravado',ref:X.ja.id,velha:true}:!X.concluir&amp;&amp;!X.bloq&amp;&amp;!X.fora&amp;&amp;!this.faltaPts(X).length?{st:'gravado',ref:X.ja.id}:null}catch(e){return null}}},
  confere(){if(!this.naBase()||!vacCelCaixa.lista('mm').length&amp;&amp;!vacCelCaixa.lista('rt').length)return 0;const na=this.naCaixa(),pasta=!Store.test,f=i=>{const r=na(i);return r&amp;&amp;r.st==='fora'&amp;&amp;!pasta?null:r};return vacCelCaixa.confere('mm',f)+vacCelCaixa.confere('rt',f)},
  confereDepois(){clearTimeout(this.tc);this.tc=setTimeout(()=>{try{this.confere()}catch(e){}this.caixaMudou()},60)},
  /* muitos de uma vez sem travar: fatias curtas, uma cópia da fila e uma marca na caixa por fatia; a pasta grava depois da última. f(item) devolve {id,erros} */
@@ -46938,35 +46985,35 @@ const EqImp={
   clearTimeout(Store.t);Store.t=setTimeout(()=>Store.save(),600);return R},
  caixaMudou(){clearTimeout(this.tr);this.tr=setTimeout(()=>{const t=this.tela;if(this.ocupado||!t||!t.bg.isConnected)return;const f=vacCelCaixa.estado+this.pode()+JSON.stringify(vacCelCaixa.lista().map(i=>[i.k,i.st,i.hr]));if(f===t.foto)return;t.foto=f;t.redesenha()},80)},
  /* L=[[item,erros,ref]]: na pasta, só vira gravado quando ela confirmar (confere); até lá, Gravando na pasta */
- marca(L){const eu=vacPessoa.eu(),ok=this.naBase();return vacCelCaixa.marcarVarios(L.map(([i,erros,ref])=>[i.k,erros&amp;&amp;erros.length?'erro':ok?'gravado':'pendente',{em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',ok:ref?1:0,erros:erros&amp;&amp;erros.length?erros:null,ref:ref||null},i.p]))},
+ marca(L){const eu=vacPessoa.eu(),na=this.naBase()?this.naCaixa():()=>null;return vacCelCaixa.marcarVarios(L.map(([i,erros,ref])=>{const b=erros&amp;&amp;erros.length?null:na(i),g=b&amp;&amp;b.st==='gravado';return[i.k,erros&amp;&amp;erros.length?'erro':g?'gravado':'pendente',{...(g&amp;&amp;b.velha?{velha:true}:{}),em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',ok:ref?1:0,erros:erros&amp;&amp;erros.length?erros:null,ref:ref||null},i.p]}))},
  caixa(){if(document.getElementById('cxCorpo')){vacCelCaixa.pronto().then(()=>this.confereDepois());return}const C=vacCelCaixa,MAX=200,pc=i=>C.efetivo(i);
   /* plano e situação na base: uma conta por item em cada desenho */
   let memo=new Map();const calc=i=>{let m=memo.get(i.k);if(!m){let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}m={X,e};memo.set(i.k,m)}return m};
   let naB=()=>null;const pronto=i=>{const m=memo.get('b'+i.k);if(m!==undefined)return m;const r=(naB(i)||{}).st==='gravado';memo.set('b'+i.k,r);return r},indo=i=>i.st!=='gravado'&amp;&amp;pronto(i),falta=i=>i.st!=='gravado'&amp;&amp;!i.apagado&amp;&amp;!indo(i),
    /* Gravar todos: fora o que apagaram daqui (não volta sozinho) e o que pede uma escolha; esses vão um a um */
-   perg=i=>(naB(i)||{}).st==='pergunta',junto=i=>falta(i)&amp;&amp;!i.saiu&amp;&amp;!perg(i),umAUm=L=>{const s=L.filter(i=>falta(i)&amp;&amp;i.saiu).length,p=L.filter(i=>falta(i)&amp;&amp;!i.saiu&amp;&amp;perg(i)).length;return s||p?`<p class="small" data-cxum><b>Só um a um:</b> ${[s?s+' não está(ão) mais aqui. Grave de novo só se quiser de volta':'',p?p+' com registro diferente aqui: confira':''].filter(Boolean).join('; ')}.</p>`:''};
+   perg=i=>(naB(i)||{}).st==='pergunta',sumiu=i=>!!i.saiu||!!(naB(i)||{}).apagado,junto=i=>falta(i)&amp;&amp;!sumiu(i)&amp;&amp;!perg(i),umAUm=L=>{const s=L.filter(i=>falta(i)&amp;&amp;sumiu(i)).length,p=L.filter(i=>falta(i)&amp;&amp;!sumiu(i)&amp;&amp;perg(i)).length;return s||p?`<p class="small" data-cxum><b>Só um a um:</b> ${[s?s+' não está(ão) mais aqui. Grave de novo só se quiser de volta':'',p?p+' com registro diferente aqui: confira':''].filter(Boolean).join('; ')}.</p>`:''};
   const corta=L=>L.length>MAX?[...L.filter(falta),...L.filter(i=>!falta(i))].slice(0,MAX):L,resto=L=>L.length>MAX?`<p class="small muted">Mostrando ${MAX} de ${L.length}, primeiro o que falta.</p>`:'';
-  const pl=i=>i.apagado&amp;&amp;i.st!=='gravado'?'<span class="pill none">Apagado no celular</span>':`<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${indo(i)?'Gravando na pasta':i.saiu?'Não está mais aqui':i.st!=='gravado'&amp;&amp;perg(i)?'Diferente do que está aqui':esc(C.ST[i.st]||i.st)}</span>`;
+  const pl=i=>i.apagado&amp;&amp;i.st!=='gravado'?'<span class="pill none">Apagado no celular</span>':`<span class="pill ${i.st==='gravado'?i.velha?'none':'ok':i.st==='erro'?'crit':'warn'}">${indo(i)?'Gravando na pasta':i.st!=='gravado'&amp;&amp;sumiu(i)?'Não está mais aqui':i.st!=='gravado'&amp;&amp;perg(i)?'Diferente do que está aqui':esc(C.rotulo(i))}</span>`;
   const linha=i=>{const r=C.resumo(i),{X,e}=calc(i)
-   const pr=e?`<span class="pill crit">${esc(e)}</span>`:X.bloq?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:X.fora?`<span class="pill warn">${esc(X.av.join(' '))}</span>`:X.concluir?'<span class="pill">Atualizar atendimento</span>':X.ja&amp;&amp;i.ref!==X.ja.id?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
+   const pr=e?`<span class="pill crit">${esc(e)}</span>`:i.velha||indo(i)?'':X.bloq&amp;&amp;!X.perg?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:X.fora?`<span class="pill warn">${esc(X.av.join(' '))}</span>`:X.perg?`<span class="small">${esc(X.av.join(' '))}</span>`:X.concluir?'<span class="pill">Atualizar atendimento</span>':X.ja&amp;&amp;i.ref!==X.ja.id?`<span class="pill">já é a ${esc(X.ja.id)}</span>`:X.av.length?`<span class="pill crit">${esc(X.av.join(' '))}</span>`:'';
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${pl(i)} ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
-    <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq||i.apagado||indo(i)||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
+    <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq&amp;&amp;!X.perg||i.apagado||i.velha||indo(i)||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
   const rotPend=()=>C.lista('rt').filter(junto);
   const rotLinha=i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${pl(i)}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td><td><button class="b sm pri" data-rtg="${esc(i.k)}"${!falta(i)?' disabled':''}>Gravar</button></td></tr>`};
-  const rotSecao=()=>{const L=C.lista('rt'),n=rotPend().length;return L.length?`<h4 style="margin-top:14px">Rotinas do dia (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Resumo do turno do técnico (ação, tipo e tempo). Gravar guarda em Equipamentos › Rotinas; não cria OS.</p><div class="tw"><table class="t" id="cxRot"><tr><th>Dia</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rtTodos"${n?'':' disabled'}>Gravar todas</button></th></tr>${corta(L).map(rotLinha).join('')}</table></div>${umAUm(L)}${resto(L)}`:''};
+  const rotSecao=()=>{const L=C.lista('rt'),n=rotPend().length;return L.length?`<h4 style="margin-top:14px">Rotinas do dia (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Resumo do turno do técnico (ação, tipo e tempo). Gravar guarda em Equipamentos › Rotinas; não cria OS.</p><div class="tw cx-tw"><table class="t" id="cxRot"><tr><th>Dia</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rtTodos"${n?'':' disabled'}>Gravar todas</button></th></tr>${corta(L).map(rotLinha).join('')}</table></div>${umAUm(L)}${resto(L)}`:''};
   /* 3.2.103 · atendimento ⚡ rápido: não vira OS; grava em `rapidos` (equipamento tem que estar no cadastro ou validado pelo ADM) */
   const ehRap=i=>!!(i.p&amp;&amp;i.p.porte==='rapido'),rapOk=i=>{const P=pc(i);return !C.exigeValidacao(P)&amp;&amp;!!eqs().find(x=>String(x.codigo)===String(P.eq))};
   const rapPend=()=>C.lista('mm').filter(i=>ehRap(i)&amp;&amp;junto(i)&amp;&amp;rapOk(i));
   const rapLinha=i=>{const r=C.resumo(i),ok=rapOk(i),av=ok?'':`<span class="pill crit">${C.exigeValidacao(pc(i))?'A validar no ADM (Importações › 07)':'Equipamento fora do cadastro'}</span> `;return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${av}${pl(i)}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td><td><button class="b sm pri" data-rpg="${esc(i.k)}"${!falta(i)||!ok?' disabled':''}>Gravar</button></td></tr>`};
-  const rapSecao=()=>{const L=C.lista('mm').filter(ehRap),n=rapPend().length;return L.length?`<div id="cxRap"><h4 style="margin-top:14px">Atendimentos rápidos (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Reset, ajuste, orientação: poucos minutos na máquina. Gravar guarda em Equipamentos › Rotinas do dia; não cria OS.</p><div class="tw"><table class="t"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rpTodos"${n?'':' disabled'}>Gravar todos</button></th></tr>${corta(L).map(rapLinha).join('')}</table></div>${umAUm(L)}${resto(L)}</div>`:''};
+  const rapSecao=()=>{const L=C.lista('mm').filter(ehRap),n=rapPend().length;return L.length?`<div id="cxRap"><h4 style="margin-top:14px">Atendimentos rápidos (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Reset, ajuste, orientação: poucos minutos na máquina. Gravar guarda em Equipamentos › Rotinas do dia; não cria OS.</p><div class="tw cx-tw"><table class="t"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rpTodos"${n?'':' disabled'}>Gravar todos</button></th></tr>${corta(L).map(rapLinha).join('')}</table></div>${umAUm(L)}${resto(L)}</div>`:''};
   const umRap=i=>({id:EqImp.gravarRapido(pc(i))}),umaRot=i=>({id:EqImp.gravarRotina(i.p)}),umaOS=i=>EqImp.gravar(pc(i));
   const gravaRap=i=>{try{const id=EqImp.gravarRapido(pc(i),true);EqImp.marca([[i,null,id]]);return true}catch(e){EqImp.marca([[i,[e.message||String(e)]]]);return false}};
   const gravaRot=i=>{try{const id=EqImp.gravarRotina(i.p,true);EqImp.marca([[i,null,id]]);return true}catch(e){EqImp.marca([[i,[e.message||String(e)]]]);return false}};
   const corpo=()=>{memo=new Map();naB=EqImp.naCaixa();const L=C.lista('mm').filter(i=>!ehRap(i));return`${C.faixaHtml()}${EqImp.pode()?'':`<p class="small" id="cxSoVer"><b>Só consulta.</b> ${esc(vacCelCaixa.porque())}</p>`}<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). Equipamento ou modo de falha fora do cadastro espera a <b>validação do ADM</b> (lá, em Importações 07) antes de virar OS. <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
-   ${L.length?`<div class="tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${corta(L).map(linha).join('')}</table></div>${umAUm(L)}${resto(L)}`:C.estado==='lendo'?'':'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}${rapSecao()}${rotSecao()}<div id="cxPrev"></div>${C.proximoHtml('equip')}`};
-  const grava=i=>{const r=EqImp.gravar(pc(i));EqImp.marca([[i,r.erros,r.id]]);return r};
+   ${L.length?`<div class="tw cx-tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${corta(L).map(linha).join('')}</table></div>${umAUm(L)}${resto(L)}`:C.estado==='lendo'?'':'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}${rapSecao()}${rotSecao()}<div id="cxPrev"></div>${C.proximoHtml('equip')}`};
+  const grava=i=>{const r=EqImp.gravar(pc(i),true);EqImp.marca([[i,r.erros,r.id]]);return r};
   const pend=()=>C.lista('mm').filter(i=>{
-   if(ehRap(i)||i.apagado||i.saiu||indo(i))return false;const{X,e}=calc(i);return !e&amp;&amp;!!(X.e||X.alvo||X.ja)&amp;&amp;!X.bloq&amp;&amp;(i.st!=='gravado'||EqImp.faltaPts(X).length>0)
+   if(ehRap(i)||i.apagado||i.velha||sumiu(i)||indo(i))return false;const{X,e}=calc(i);return !e&amp;&amp;!!(X.e||X.alvo||X.ja)&amp;&amp;!X.bloq&amp;&amp;(i.st!=='gravado'||EqImp.faltaPts(X).length>0)
   });
   /* um clique para muitos, sem travar: o botão conta e a janela espera */
   const lote=async(bg,L,f,b,rot)=>{bg.querySelectorAll('[data-rtg],[data-rpg],[data-cxg],#rtTodos,#rpTodos,[data-ok]').forEach(x=>x.disabled=true);EqImp.ocupado=true;let ok=0,pr=0,ult=null;try{for(const r of await EqImp.emLote(L,f,(k,n)=>{b.textContent=`${rot}… ${k} de ${n}`})){if(r.id)ult=r.id;if(r.erros&amp;&amp;r.erros.length)pr++;else ok++}}finally{EqImp.ocupado=false}return{ok,pr,ult}};
@@ -80345,70 +80392,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.0",
-      "sha256": "099a1519705904310f0394b200f1db27bf83ee0a7052052ef6644463d46e28ee",
-      "bytes": 3258907
+      "sha256": "6a27691a98925ddaff2d539a386a3edcca3470c278dcf3ff6885106d84023c3c",
+      "bytes": 3264864
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "a85f44e0a102537cc069d5c2c54efff486ebf357fbfa47cb118cf2ca31496c98",
-      "bytes": 1440007
+      "sha256": "494b0b69f581285eb7363b048d778048a2a35330b3ec1ace813d69815680526a",
+      "bytes": 1444213
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "41133f86857520d19f63bab5c1d88b05a75d83c58fdcfc4465d216a3a3d374db",
-      "bytes": 2060553
+      "sha256": "17fcf11e706703d42fe91041980e2356385503ba68f7389379829c4fc66aae15",
+      "bytes": 2064759
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "463c427d74450ebb400b1b3b280189e4363dac0ae033a759664be41f828dc189",
-      "bytes": 1237805
+      "sha256": "9febdca08e8ddc53cb226fc6c96d1d44a54f1d09a4457e27233f5c7a3fe09981",
+      "bytes": 1242011
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "102a96d52b54d131bb89f3f014ab63dab1edccf2f3645ed5cea1fb13805fbe65",
-      "bytes": 1165235
+      "sha256": "9f35ac65b455a3cebbb2df662d228bb4b3eaf4456d0872f4c91d10d15a42b842",
+      "bytes": 1171660
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "a5154637d5f20c4e683741c10694d37944b865a945ee67e8de98f388900bcbdd",
-      "bytes": 1100293
+      "sha256": "1b1157c40a7584f620a40095354d74bf06c269c445b4a3b22582a035187c5360",
+      "bytes": 1104499
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "1eed77788065ea6ada7f8d745f44785b6c6ad6ff06d56c392d8751d50f23f7bd",
-      "bytes": 1984269
+      "sha256": "06f83c6ad33e66fa51e67e1cdae72db34a4ffc67e80833a1c7c0fe544f980e4e",
+      "bytes": 1988475
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "df699dbd4d99d53d9129cc74e5b67a7355b53b1369caff4afbcfdc89efbe4f91",
-      "bytes": 932982
+      "sha256": "dc799b9d1c38d440902130c490190c59fb4092a15139bc26fe474e907c45136c",
+      "bytes": 937188
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.18",
-      "sha256": "6a091b9ec7fefd8bc6f8434bae4a10a00da2bdf034265fcc1bcd46acfbd6c8c4",
-      "bytes": 2120767
+      "sha256": "cf54d9302642883fe7daa03ee55513972bb368993686f0efaceeaf87c894dd02",
+      "bytes": 2125912
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "530c037ac9b13414ff3cf9b2636bb933c9480b7489571e4ac019ea9658221c10",
+  "enginesSha256": "a445287f002894508d72c0eb2c9ec237d656650f7f4959b312792ce420d54ede",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
