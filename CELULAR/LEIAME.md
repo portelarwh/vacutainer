@@ -152,7 +152,23 @@ Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avis
 
 ## Convite, chave por celular e senha no receptor (v9, 01/01/2027)
 
-Ainda não publicado, e o app ainda não usa: o convite no celular é a entrega 9 do [plano](../docs/PLANO-ENTREGAS-2027.md). Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
+O app já usa; o receptor ainda precisa ser publicado. Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
+
+**Para quem usa.** Abra o convite do WhatsApp, digite o código de 6 números, crie uma senha de 4 números e toque em **Entrar**. O cadastro chega sozinho. A senha só é pedida nessa hora e não é a da plataforma.
+
+- **iPhone:** o app da Tela de Início não enxerga o que foi aberto no Safari. O Safari só ensina a instalar e copia o convite. No app, toque em **Colar** (link ou mensagem inteira) ou digite o ID e o código.
+- **Não entrou?** Convite vencido, usado, cancelado ou com 5 códigos errados não volta: peça outro. Sem internet ou sem resposta, o mesmo convite continua valendo.
+- **Um celular, uma pessoa.** Para outra usar, ela entra com o convite dela. O que já foi lançado fica guardado.
+- **Acesso cancelado:** o menu avisa e o que foi lançado fica no celular. Com convite novo, volta a enviar.
+
+**Para o ADM.** Em **Dados e envio › Acesso da equipe**: quem falta, quem foi convidado e quem ativou.
+
+- **Convidar** gera o convite (7 dias, um uso) e **Abrir o WhatsApp** leva a mensagem pronta. O código aparece só nessa hora; fechou sem mandar, toque em **Mandar convite novo**. O anterior deixa de valer.
+- **Cancelar celular** corta só aquele aparelho. O último celular ADM não se cancela.
+- **Acesso de ADM** só é oferecido a quem é ADM na plataforma.
+- Sem `Gestao/cadastro.json` no Drive, a tela oferece **Publicar o cadastro** deste celular. Faça antes de convidar.
+
+**Onde fica a chave.** Só no celular, em `linha.backup`. Não vai para a página, endereço, QR, arquivo, log nem tela. Com ela, o celular não gera QR privado e ignora o que receber. O link abre o WhatsApp direto (`whatsapp://`), para o código não passar por site. Celular com o QR privado antigo continua igual até ativar o convite; aí as chaves antigas saem dele. Testes: `convite-entrada`, `convite-adm` e `pagina-sem-chave`.
 
 Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
 
@@ -180,17 +196,18 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
    Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
 5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
-   Depois escolha **prepararAcesso** e toque em **Executar**. Na tela do Google, aceite o que faltar. O registro mostra "Acesso pronto", com o link e o código do seu convite de ADM. Não mande esse registro a ninguém; ele serve quando o app tiver a tela de convite (entrega 9) e vence em 7 dias. Rodar de novo faz outro.
+   Depois escolha **prepararAcesso** e toque em **Executar**. Na tela do Google, aceite o que faltar. O registro mostra "Acesso pronto". O seu convite de ADM fica na propriedade `ACESSO_CONVITE`, vale 7 dias e some quando é usado. Não mande a ninguém. Rodar de novo faz outro.
 6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":9`, `avisoPub`, `"acessoPronto":true` e `"juntar":true`. Se pedir permissão ou der erro, não siga.
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
 8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
 9. Em **Gerenciar implantações**, **arquive todas as outras implantações**. Elas rodam o código antigo, que abre a pasta `ADM` para quem tem o `TOKEN`. Isso não impede de voltar: a versão anotada continua na lista de versões.
-10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp. O `TOKEN` é a senha que os celulares usam para gravar no Drive. Você não precisa inventar: o próprio script sorteia.
-    - Em **Propriedades do script**, apague a linha `TOKEN` inteira e salve. O antigo deixa de valer na hora. Não mexa em `TOKEN_LEITURA`.
-    - No editor, escolha a função **criarToken** e toque em **Executar**. Deve aparecer "TOKEN novo criado". Se aparecer "Já existe um TOKEN", a linha não foi apagada: volte ao item anterior.
-    - Recarregue a página, abra de novo **Propriedades do script** e copie o valor de `TOKEN`. Não mande por mensagem nem tire print.
-    - Na plataforma, em **Administração › Apps de celular**, cole em **Token**, salve e gere o **QR privado com cadastro e Drive**. Leia em cada celular ([Link e token do Drive](#link-e-token-do-drive)). Até ler, o celular continua anotando e guarda os envios.
-11. Só agora ligue a junção: no editor, escolha **prepararJuncao** e toque em **Executar**. Deve aparecer "Junção pronta". Depois execute **admRodadaJuntar**. Em até 5 minutos aparece "Tudo junto em ADM/tudo.json"; se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`. Em **Acionadores** passam a ser três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas).
+10. **Convide a equipe e depois troque os tokens.** A página publicada já tem de ser a que tem **Entrar com convite**.
+    - **Seu celular:** em **Propriedades do script**, copie o valor de `ACESSO_CONVITE`. No Linha, abra **Dados e envio › Entrar com convite** e cole.
+    - **Cadastro e convites:** em **Dados e envio › Acesso da equipe**, publique o cadastro se a tela pedir e mande um convite por pessoa.
+    - **Espere** a lista **Ativaram** encher. Marque um limite, por exemplo os 7 dias do convite: o `TOKEN` antigo ficou em links de WhatsApp e vale até você trocar.
+    - **Troque:** em **Propriedades do script**, apague as linhas `TOKEN` e `TOKEN_LEITURA` inteiras e salve. Os antigos deixam de valer na hora. No editor, execute **criarToken**. Deve aparecer "TOKEN novo criado". Quem já ativou não percebe. Quem não ativou guarda os envios até usar o convite.
+    - No GitHub, apague os segredos `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA`. Deixe o `LINHA_DRIVE_URL`.
+11. Ligue a junção, depois do passo 9. Não precisa esperar todos ativarem: no editor, escolha **prepararJuncao** e toque em **Executar**. Deve aparecer "Junção pronta". Depois execute **admRodadaJuntar**. Em até 5 minutos aparece "Tudo junto em ADM/tudo.json"; se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`. Em **Acionadores** passam a ser três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas).
 
 **Parou no meio?** O acionador usa o código do editor mesmo sem publicar. Antes de deixar para outro dia:
 
@@ -199,7 +216,7 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 | 1 a 3 | Nada mudou nos celulares | Cole de volta o código guardado |
 | 4 a 6 | O acionador dos avisos está ligado; os celulares seguem na versão antiga | Rode `pararAvisos` e cole de volta o código guardado |
 | 7 a 9 | A versão 9 está no ar, sem juntar nem publicar | Pode ficar assim. Não rode `prepararJuncao` com implantação antiga ativa |
-| 10 | Celular que não leu o QR novo guarda os envios | Apagou o `TOKEN` e não rodou `criarToken`? Rode agora. Termine de passar o QR. O resto pode esperar |
+| 10 | Celular sem convite usado envia pelo `TOKEN` antigo até a troca; depois guarda os envios | Apagou o `TOKEN` e não rodou `criarToken`? Rode agora. Termine de mandar os convites |
 | 11 | Tudo ligado | Para desligar só a junção, rode `pararJuncao` |
 
 **Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
@@ -538,7 +555,15 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 - **Receber por QR** (Indicadores, Checklist) não apaga o módulo lembrado.
 - Testes `linha-turno-extra` e `linha-visual`.
 
+## Página pública sem chave (entrega 9, 01/01/2027)
+
+- **A página leva só o endereço do receptor** (`LINHA_DRIVE_URL`), que o convite usa. Sem ele, a página sai e o convite não funciona. Link com `?` ou fora de `script.google.com`: o build falha.
+- `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA`, se vierem, são ignorados, e o log avisa sem mostrar o valor.
+- **Celular novo** não lê mais Indicadores sem convite. O que já tinha a leitura guardada continua até a troca do `TOKEN_LEITURA`.
+
 ## Drive padrão só de leitura (Linha 2.40.4 · plataforma 3.2.120, 19/12/2026; auditoria A5)
+
+> Substituído pela seção acima: o token de leitura também saiu da página.
 
 - **A página publicada não leva mais o token de gravação.** Só o link do receptor e o token de leitura (Indicadores, Equipe, Passagem de turno).
 - **Backup e envio na hora:** só com o token de gravação recebido pelo **QR privado** (código do Drive) ou digitado em Dados e envio › Configurar backup.
