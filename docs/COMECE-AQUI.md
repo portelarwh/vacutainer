@@ -37,6 +37,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Limpeza e organização (3 níveis) | [LEIAME](checklist-3-niveis/LEIAME.md), [ESPECIFICACAO-PLATAFORMA](checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md) |
 | Plano de entregas em aprovação (janeiro de 2027) | [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md) |
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md), [guia por aparelho](../CELULAR/GUIA-APARELHOS.md) |
+| Receptor do Drive v9: ações, campos, erros e arquivos | [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
 | Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
 | Entrega com agentes (papéis, provas, parecer e integração) | [FLUXO-AGENTES](FLUXO-AGENTES.md), com um cartão por pedido: `/testar`, `/revisar`, `/auditar`, `/criar` e `/melhorar` |

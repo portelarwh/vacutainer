@@ -148,25 +148,31 @@ Precisa do receptor 8 publicado, do cadastro novo e do Linha aberto pela **pági
 
 Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avisos-chk-app`.
 
+## Convite, chave por celular e senha no receptor (v9, 01/01/2027)
+
+Ainda não publicado, e o app ainda não usa: o convite no celular é a entrega 9 do [plano](../docs/PLANO-ENTREGAS-2027.md). Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
+Celular ADM perdido: rode `prepararAcesso` no editor, ative o novo e cancele o antigo. Parar todos: apague a propriedade `ACESSO_SEGREDO`, rode `prepararAcesso` e troque também o `TOKEN`; cada um vai precisar de convite novo.
+
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
 Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do checklist, do turno fechado, do atendimento aberto há mais de 12 h e da versão nova do app, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 
-**App novo com receptor antigo.** O Linha funciona com o receptor nas versões 6, 7 e 8: o backup grava os mesmos arquivos nas três. Na 6 o checklist do turno pede a versão 7; na 6 e na 7 os avisos pedem a versão 8, e nenhum pedido novo é enviado. Teste `receptor-versoes`, com o `.gs` real de cada versão.
+**App novo com receptor antigo.** O Linha funciona com o receptor nas versões 6, 7, 8 e 9: o backup grava os mesmos arquivos em todas. Na 6 o checklist do turno pede a versão 7; na 6 e na 7 os avisos pedem a versão 8, e nenhum pedido novo é enviado. Teste `receptor-versoes`, com o `.gs` real de cada versão.
 
-**Publicar a versão 8 (passo do responsável, nesta ordem):**
+**Publicar a versão 9, que já inclui a 8 (passo do responsável, nesta ordem).** Publique uma vez só, depois da entrega 8 do plano, que completa a v9:
 
 1. Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
-2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha. Não mude `PASTA_ID`, `TOKEN` nem as outras.
+2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha e `ACESSO_ADM` com o seu ID no cadastro. Não mude `PASTA_ID`, `TOKEN` nem as outras.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
    Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
 5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
-6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":8` e `avisoPub`. Se pedir permissão ou der erro, não siga.
+   Depois escolha **prepararAcesso** e toque em **Executar**. O registro mostra "Acesso pronto", com o link e o código do seu convite de ADM. Não mande esse registro a ninguém; ele serve quando o app tiver a tela de convite (entrega 9) e vence em 7 dias. Rodar de novo faz outro.
+6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":9`, `avisoPub` e `"acessoPronto":true`. Se pedir permissão ou der erro, não siga.
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
-8. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
+8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
 
 **Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
 

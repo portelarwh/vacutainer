@@ -1,5 +1,5 @@
 /**
- * Receptor Backup Plataforma · versão 8 (24/12/2026; histórico das versões abaixo)
+ * Receptor Backup Plataforma · versão 9 (01/01/2027; histórico das versões abaixo)
  *
  * Configure PASTA_ID e TOKEN em Configurações do projeto › Propriedades do script.
  * Para a Gestão do Linha, crie também TOKEN_LEITURA (outro valor): ele só lista e lê a pasta Gestao.
@@ -67,11 +67,22 @@
  *  - rode prepararAvisos no editor ANTES de publicar (crie antes a propriedade AVISO_SITE, o endereço https da página do Linha). Ela cria AVISO_PRIV e
  *    AVISO_PUB, que não se copiam para lugar nenhum. Sem ela, a versão 8 funciona e só os avisos não saem. Passo a passo e volta: CELULAR/LEIAME.md;
  *  - as outras ações respondem como na versão 7.
+ *
+ * Versão 9 (01/01/2027 · convite, chave por celular, senha e registros). Contrato completo: CELULAR/RECEPTOR-V9.md
+ *  - o campo token aceita também a chave do celular (vk1.…), que sai na ativação do convite. Ela vale só para o que o papel permite:
+ *    pessoa (os próprios envios e a leitura da pasta Gestao) ou adm. O TOKEN e o TOKEN_LEITURA continuam valendo até serem trocados;
+ *  - ações acessoAtivar (sem token), acessoSenha e acessoTrocarSenha; só para a chave do papel adm: acessoConvidar, acessoListar e acessoCancelar;
+ *  - ação regEnviar: parada do operador, decisão do líder, tempo por atividade e pedido do NOK, em Registros/<dia>.json;
+ *  - a pasta ADM só abre com a chave do papel adm. O TOKEN_LEITURA não lê Gestao/cadastro.json nem Gestao/dia.json;
+ *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto e registros;
+ *  - crie a propriedade ACESSO_ADM (o ID da pessoa ADM no cadastro) e rode prepararAcesso no editor ANTES de publicar: ela cria ACESSO_SEGREDO,
+ *    que não se copia para lugar nenhum, e o primeiro convite. Sem isso, a versão 9 funciona como a 8;
+ *  - as outras ações respondem como na versão 8.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
  */
 
-const VERSAO = 8;
+const VERSAO = 9;
 const PASTA_LEITURA = 'Gestao', PASTA_EQUIPE = 'Gestao/equipe', PASTA_PDF = 'Técnicos';
 const EQ_DIAS = 60;                     // o índice da equipe guarda os últimos 60 dias
 const MAX_BYTES = 25 * 1024 * 1024;     // limite de um arquivo (PDF com fotos pesa 1 a 4 MB)
@@ -80,32 +91,39 @@ const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máx
 function doGet() {
   const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, par = avPar(props);
   return saida(Object.assign({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
-    aviso: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
+    aviso: true, acesso: true, acessoPronto: !!acSegredo(props), registros: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
 }
 
 function doPost(e) {
   const trava = LockService.getScriptLock();
   const av = { props: null, c: null, inicio: Date.now() };   // c: preenchido quando o pedido pôs aviso na fila
-  let nova = '';                           // família da ação desde a v7: 'chk', 'cad' ou 'aviso'
+  let nova = '';                           // família da ação desde a v7: 'chk', 'cad', 'aviso', 'acesso', 'reg' ou 'adm'
   try {
     const d = JSON.parse(e.postData.contents);
-    nova = (/^\s*(chk|cad|aviso)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
+    nova = (/^\s*(chk|cad|aviso|acesso|reg|adm)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
     const TOKEN = props.TOKEN, LEITURA = props.TOKEN_LEITURA, PASTA_ID = props.PASTA_ID;
     if (!PASTA_ID || !PASTA_ID.trim()) return saida(Object.assign({ ok: false, erro: 'config' }, nova && nova !== 'chk' ? { v: VERSAO } : {}));   // falta PASTA_ID: erro de configuração do receptor, não de token (CEL-15)
-    const grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN);
-    const le = grava || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
+    let grava = !!(TOKEN && TOKEN.trim() && d.token === TOKEN), quem = null;   // quem: { id, porId, papel } quando o pedido veio com a chave de um celular (v9)
+    if (!grava && acEhChave(d.token) && AC_SEM_CHAVE.indexOf(d.acao) < 0) {
+      quem = acQuem(props, d.token);
+      const nao = quem.erro ? quem : acRecusa(quem, d, nova);
+      if (nao) return saida(Object.assign({ ok: false }, nao, { agora: new Date().toISOString(), v: VERSAO }));
+      d.porId = quem.porId;
+      grava = quem.papel === 'adm' || (d.acao !== 'listar' && d.acao !== 'ler');   // acRecusa já barrou o que a pessoa não pode
+    }
+    const le = grava || !!quem || !!(LEITURA && LEITURA.trim() && d.token === LEITURA);
     if (d.acao === 'listar' || d.acao === 'ler') {
-      const lida = partes(d.sub).join('/');
-      const pdfOk = lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || '')));
-      if (!le || (!grava && lida !== PASTA_LEITURA && lida !== PASTA_EQUIPE && !pdfOk)) return saida({ ok: false, erro: 'token' });
-      if (avReservado(d.sub, d.acao === 'ler' ? d.nome : '')) return saida({ ok: false, erro: 'reservado', v: VERSAO });
+      if (!le || (!grava && !leituraLivre(d)) || (!grava && !quem && soComChave(d))) return saida({ ok: false, erro: 'token' });
+      if (avReservado(d.sub, d.acao === 'ler' ? d.nome : '') || (ehPasta(d.sub, ADM_PASTA) && !(quem && quem.papel === 'adm'))) return saida({ ok: false, erro: 'reservado', v: VERSAO });
       return saida(ler(raizDrive(PASTA_ID), d, grava));
     }
     av.props = props;
-    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le, av));   // v7
+    if (nova === 'chk') return saida(chk(d, PASTA_ID, trava, grava, le, av, quem));   // v7
     if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
-    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props)));
+    if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props), quem));
+    if (nova === 'acesso') return saida(acesso(d, PASTA_ID, trava, grava || le, quem));   // v9
+    if (nova === 'reg' || nova === 'adm') return saida(registros(d, PASTA_ID, trava, grava, le, quem));
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     const recusa = chkReservado(nome, d);
@@ -132,7 +150,7 @@ function doPost(e) {
     // duas gravações iguais ao mesmo tempo não podem criar o arquivo (ou a pasta) duas vezes
     trava.waitLock(20000);
     const raiz = raizDrive(PASTA_ID);
-    const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false), pac.origem && pac.origem.id != null ? String(pac.origem.id).trim() : '') : null;
+    const eq = it ? equipe(raiz, it, pac[it.k][0], !(pac.item && pac.item.completo === false), quem ? quem.porId : pac.origem && pac.origem.id != null ? String(pac.origem.id).trim() : '') : null;
     if (eq && eq.antigo) return saida({ ok: true, nome: nome, antigo: true, v: VERSAO });
     const pasta = subpasta(raiz, d.sub);
 
@@ -243,6 +261,15 @@ function partes(sub) {
     .filter(function (p) { return p && p !== '.' && p !== '..'; })
     .slice(0, MAX_NIVEIS);
 }
+
+// o que se lê sem o token de gravação: a pasta Gestao, o resumo da equipe e os PDFs de Técnicos/<pessoa>
+function leituraLivre(d) {
+  const lida = partes(d.sub).join('/');
+  return lida === PASTA_LEITURA || lida === PASTA_EQUIPE || (lida.indexOf(PASTA_PDF + '/') === 0 && (d.acao === 'listar' || /\.pdf$/i.test(String(d.nome || ''))));
+}
+// v9 · têm nomes da equipe: o token de leitura, que vai na página pública, não abre
+function soComChave(d) { return d.acao === 'ler' && ehPasta(d.sub, PASTA_LEITURA) && ['cadastro.json', 'dia.json'].map(nomeBase).indexOf(nomeBase(d.nome)) >= 0; }
+function ehPasta(sub, nome) { return nomeBase(partes(sub)[0] || '') === nomeBase(nome); }
 
 // listar e ler (v3): sem criar pasta; pasta que não existe = vazia
 function ler(raiz, d, grava) {
@@ -391,12 +418,12 @@ const CHK_FOTOS = [{ ext: '.jpg', tipo: 'image/jpeg' }, { ext: '.png', tipo: 'im
 function chkReservado(nome, d) {
   const p = partes(d.sub).map(function (x) { return x.toLowerCase(); }), n = String(nome).toLowerCase();
   if (nomeBase(p[0] || '') === nomeBase(CAD_PASTA)) return 'cadastro: use cadEnviar';
-  if (avReservado(d.sub, nome)) return 'reservado';
+  if (avReservado(d.sub, nome) || ehPasta(d.sub, ADM_PASTA) || ehPasta(d.sub, REG_PASTA)) return 'reservado';
   if (p[0] !== CHK_PASTA.toLowerCase()) return '';
   return p[1] === CHK_TURNO || (p.length === 1 && (n === CHK_CADASTRO || n === CHK_MODELOS)) ? 'reservado' : '';
 }
 
-function chk(d, pastaId, trava, grava, le, av) {
+function chk(d, pastaId, trava, grava, le, av, quem) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
   const acoes = { chkEnviar: chkEnviar, chkLista: chkLista, chkLer: chkLer, chkResponder: chkResponder, chkFoto: chkFoto, chkModelos: chkModelos, chkCadastro: chkCadastro };
@@ -406,7 +433,7 @@ function chk(d, pastaId, trava, grava, le, av) {
   let r = null;                         // a pasta só é aberta (e conferida) quando a ação vai ao Drive: "sem mudança" sai do cache com 0 chamadas
   const raiz = function () { return r || (r = raizDrive(pastaId)); };
   try {
-    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, get raiz() { return raiz(); }, trava: trava, regras: contratoTurno(), aviso: av }));
+    return fim(acoes[d.acao]({ d: d, p: d.chk, agora: agora, get raiz() { return raiz(); }, trava: trava, regras: contratoTurno(), aviso: av, quem: quem }));
   } catch (err) {                       // nada confirmado: o celular guarda e manda de novo com o mesmo id
     if (err && err.config) return fim(chkNao('config'));
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true, detalhe: String(err) }));
@@ -602,6 +629,7 @@ function chkAplica(c, id, eventos, acao) {
     if (e.acao != null && e.acao !== acao) return Object.assign({ id: idEv }, chkNao('invalido', { campo: 'acao' }));
     // autor e aparelho de quem respondeu, mesmo que outra pessoa esteja usando o celular na hora do envio; a hora de envio é a deste pedido
     e.acao = acao; e.porId = chkTxt(e.porId) || c.d.porId; e.aparelho = chkTxt(e.aparelho) || c.d.aparelho; delete e.enviadoEm;
+    if (c.quem && e.porId !== c.quem.porId) return Object.assign({ id: idEv }, chkNao('outra-pessoa'));   // v9: a chave só responde por quem a ativou
     const r = c.regras.aplicar(doc, e, { agora: c.agora, gente: gente, enviadoEm: c.d.enviadoEm });
     // o problema é do documento ou da versão do receptor, não do evento: erro do pedido inteiro, e o celular guarda as respostas
     if (r.resultado.erro === 'versao') geral = 'versao'; else if (r.resultado.erro === 'invalido' && r.resultado.campo === 'documento') geral = 'ilegivel';
@@ -923,7 +951,7 @@ function avTem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function avPessoa(id) { return /^[\p{L}\p{N}][^@\p{C}]{0,39}$/u.test(id); }
 function avSha(texto) { return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8)); }
 
-function aviso(d, pastaId, trava, grava, le, par) {
+function aviso(d, pastaId, trava, grava, le, par, quem) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   const novos = d.acao === 'avisoNovos', acoes = { avisoConfig: avisoConfig, avisoInscrever: avisoInscrever, avisoSair: avisoSair, avisoContato: avisoContato };
   if (!novos && !grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
@@ -932,7 +960,7 @@ function aviso(d, pastaId, trava, grava, le, par) {
   try {
     const raiz = raizViva(pastaId);
     if (!raiz) return fim(novos ? chkNao('falha', { tentar: true }) : chkNao('pasta-lixeira'));   // sem token não diz o motivo
-    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava, par: par }));
+    return fim((novos ? avisoNovos : acoes[d.acao])({ d: d, p: d.av, agora: agora, raiz: raiz, trava: trava, par: par, quem: quem }));
   } catch (err) {                       // sem o texto do erro: ele pode trazer o endereço da inscrição
     return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
   }
@@ -1024,6 +1052,7 @@ function avisoInscrever(c) {
   if (Object.keys(T).length >= AV_MAX_INSCRICOES) return chkNao('grande');
   T[id] = { porId: q.porId, aparelho: q.aparelho, endpoint: url, chaveHash: avSha(chave), em: c.agora };
   if (c.par) T[id].pub = avPubId(c.par);   // com qual chave pública nasceu: depois da troca, o serviço de push recusa
+  if (c.quem) T[id].ac = c.quem.id;        // v9: cancelar o celular tira a inscrição dele
   gravaJson(avPasta(c, true), AV_INSCRICOES, r.doc);
   return { id: id, chave: chave };
 }
@@ -1690,6 +1719,329 @@ function pararAvisos() {
     avComTrava(function (S) { const id = S.getProperties().PASTA_ID, raiz = id ? raizViva(id) : null; if (raiz) avLimpa({ agora: agora, raiz: raiz }); });
   } catch (x) { console.warn('Os envios antigos não foram apagados. Rode pararAvisos de novo mais tarde.'); }
   console.log('Avisos parados.');
+}
+
+/* ---- v9 · convite, chave por celular e senha ----
+ * Um registro por convite: nasce como convite e vira o celular na ativação. Fica nas Propriedades do script, não no Drive: quem abre a pasta não vê
+ * nem muda quem tem acesso. São 16 gavetas, ACESSO_0 a ACESSO_f, pelo começo do id: uma propriedade aceita 9 KB, e com dezenas delas a tela do
+ * Apps Script deixa de editar as outras. Gravar uma gaveta é tudo ou nada. De código, chave e senha só se guarda o resumo (HMAC com ACESSO_SEGREDO).
+ * A chave sai da conta segredo + convite + pedido: repetir o mesmo pedido devolve a mesma chave sem guardá-la.
+ * ACESSO_USO = último dia de uso de cada um, à parte e sem trava, para nunca desfazer um cancelamento. */
+const AC_MARCA = 'vk1.', AC_ID = /^[0-9a-f]{32}$/, AC_SEM_CHAVE = ['acessoAtivar', 'avisoNovos'];   // estas não olham o token
+const AC_DIAS = 7, AC_ERROS = 5, AC_ESPERA_MIN = 5, AC_GUARDA = 90, AC_MAX = 240;   // validade do convite, erros até bloquear, minutos da senha bloqueada, dias do cancelado ou vencido na lista, registros
+const AC_GAVETAS = '0123456789abcdef'.split(''), AC_ADM = ['acessoConvidar', 'acessoListar', 'acessoCancelar'];
+
+function acSegredo(props) { const s = String(props.ACESSO_SEGREDO || '').trim(); return /^[0-9a-f]{64}$/.test(s) ? s : ''; }
+function acResumo(seg, tipo, id, valor) { return hmacHex(tipo + '|' + id + '|' + valor, seg).slice(0, 32); }   // 128 bits
+function acSorteio() {
+  const U = [1, 2, 3, 4].map(function () { return String(Utilities.getUuid()).toLowerCase(); });
+  if (new Set(U).size < 4) throw new Error('O sorteio do Apps Script não serve para o acesso.');
+  return avSha(U.join('|'));
+}
+// uma gaveta { id: registro }; null = ilegível, e aí ninguém grava por cima
+function acGaveta(T, g) { try { const o = JSON.parse(T['ACESSO_' + g] || '{}'); return chkObj(o) ? o : null; } catch (x) { return null; } }
+function acLe(T, id) { const o = acGaveta(T, id[0]); if (!o) throw new Error('Gaveta ilegível'); return avTem(o, id) && chkObj(o[id]) ? o[id] : null; }
+function acTudo(T) { const L = []; AC_GAVETAS.forEach(function (g) { const o = acGaveta(T, g) || {}; Object.keys(o).forEach(function (id) { if (AC_ID.test(id) && chkObj(o[id])) L.push({ id: id, r: o[id] }); }); }); return L; }
+// com a trava: regs = { id: registro, ou null para tirar }. T acompanha o que foi gravado
+function acGrava(S, T, regs) {
+  const novo = {};
+  Object.keys(regs).forEach(function (id) {
+    const k = 'ACESSO_' + id[0], o = acGaveta(avTem(novo, k) ? novo : T, id[0]);
+    if (!o) throw new Error('Gaveta ilegível');
+    if (regs[id]) o[id] = regs[id]; else delete o[id];
+    novo[k] = JSON.stringify(o);
+  });
+  if (Object.keys(novo).length) { S.setProperties(novo, false); Object.assign(T, novo); }
+}
+function acUsos(T) { try { const o = JSON.parse(T.ACESSO_USO || '{}'); return chkObj(o) ? o : {}; } catch (x) { return {}; } }
+function acUso(T, id) { const o = acUsos(T), k = id.slice(0, 12); return avTem(o, k) ? String(o[k]) : ''; }
+function acMais(agora, ms) { return new Date(Date.parse(agora) + ms).toISOString(); }
+
+function acEhChave(t) { return typeof t === 'string' && t.indexOf(AC_MARCA) === 0; }
+// { id, porId, papel } ou { erro }: token (chave que não existe ou foi cancelada) e preparar (falta ACESSO_SEGREDO: o celular guarda e tenta depois)
+function acQuem(props, token) {
+  const p = token.split('.'), seg = acSegredo(props), id = p[1] || '';
+  if (!seg) return { erro: 'preparar' };
+  const certa = p.length === 3 && AC_ID.test(id);
+  if (certa && !acGaveta(props, id[0])) return { erro: 'falha', tentar: true };   // não saber não é "chave errada": o celular guarda e tenta depois
+  const r = certa ? acLe(props, id) : null;
+  if (!r || !r.ativo || !igualSeguro(acResumo(seg, 'chave', id, p[2]), String(r.chave))) return { erro: 'token', motivo: 'chave' };
+  if (r.fora) return { erro: 'token', motivo: 'cancelado' };
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (acUso(props, id) !== hoje) { const o = acUsos(props); o[id.slice(0, 12)] = hoje; avProp('ACESSO_USO', JSON.stringify(o)); }   // uma gravação por dia; a que se perder numa corrida volta no pedido seguinte
+  return { id: id, porId: r.porId, papel: r.papel };
+}
+// o que a chave não pode fazer: { erro } ou null. acesso* confere o papel nele mesmo
+function acRecusa(quem, d, nova) {
+  const porId = chkTxt(d.porId), papel = { erro: 'papel' };
+  if (porId && porId !== quem.porId) return { erro: 'outra-pessoa' };
+  if (quem.papel === 'adm' || nova === 'acesso' || nova === 'reg') return null;
+  if (d.acao === 'listar' || d.acao === 'ler') return leituraLivre(d) ? null : papel;
+  if (nova) return nova === 'chk' && d.acao !== 'chkCadastro' || nova === 'aviso' && d.acao !== 'avisoConfig' ? null : papel;
+  const p = partes(d.sub), nome = limpa(d.nome, 120, true);   // gravar: o backup na raiz e os arquivos de Técnicos/<pessoa> e Operação/<pessoa>
+  if (!p.length) return /^backup-linha-.+\.json$/.test(nome) && d.item == null && d.b64 !== true ? null : papel;
+  if (p.length < 2 || [PASTA_PDF, 'Operação'].indexOf(p[0]) < 0) return papel;
+  return d.item && d.item.apagado === true && !/^item-(mm|rt|mt)-/.test(nome) ? papel : null;
+}
+
+// { token, acao, aparelho, porId, enviadoEm, ac: { … } } → { ok, agora, v, … }
+function acesso(d, pastaId, trava, conhecido, quem) {
+  const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  const acoes = { acessoAtivar: acAtivar, acessoSenha: acSenha, acessoTrocarSenha: acSenha, acessoConvidar: acConvidar, acessoListar: acListar, acessoCancelar: acCancelar };
+  if (d.acao !== 'acessoAtivar' && !quem) return fim(chkNao(conhecido ? 'papel' : 'token'));
+  if (!avTem(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
+  if (AC_ADM.indexOf(d.acao) >= 0 && quem.papel !== 'adm') return fim(chkNao('papel'));
+  if (!chkObj(d.ac)) return fim(chkNao('invalido', { campo: 'ac' }));
+  try {
+    const S = PropertiesService.getScriptProperties(), T = S.getProperties(), seg = acSegredo(T);
+    if (!seg) return fim(chkNao('preparar'));
+    return fim(acoes[d.acao]({ d: d, p: d.ac, agora: agora, trava: trava, quem: quem, seg: seg, T: T, S: S, pastaId: pastaId }));
+  } catch (err) {                       // sem o texto do erro. Nada confirmado: o celular repete igual
+    return fim(chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
+  }
+}
+// com a trava, o que valia antes dela é lido de novo
+function acTrava(c) { chkTrava(c); c.T = c.S.getProperties(); }
+
+function acFraca(s) { return /^(\d)\1{3}$/.test(s) || '0123456789'.indexOf(s) >= 0 || '9876543210'.indexOf(s) >= 0; }
+function acSenhaOk(s, campo) { return typeof s !== 'string' || !/^\d{4}$/.test(s) ? chkNao('invalido', { campo: campo }) : acFraca(s) ? chkNao('senha-fraca') : null; }
+
+// o convite do pedido: pelo id do link ou, no iPhone, pelo ID da pessoa (o mais novo dela que ainda pode ser ativado ou repetido)
+function acAcha(c, chave) {
+  const p = c.p;
+  if (p.convite != null) { const r = acLe(c.T, p.convite); return r ? { id: p.convite, r: r } : null; }
+  const lim = acMais(c.agora, -AC_DIAS * 864e5), L = acTudo(c.T)
+    .filter(function (x) { return x.r.porId === chkTxt(p.porId) && !x.r.fora && (!x.r.ativo || x.r.ativo >= lim); })
+    .sort(function (a, b) { return a.r.em < b.r.em ? 1 : -1; });
+  return L.filter(function (x) { return acRepete(c, x, chave(x.id)); })[0] || L[0] || null;
+}
+// repetição do pedido que já ativou: mesma chave, dentro do prazo e só enquanto o celular não a usou
+function acRepete(c, x, chave) {
+  return !!x.r.ativo && !acUso(c.T, x.id) && x.r.ativo >= acMais(c.agora, -AC_DIAS * 864e5) && igualSeguro(acResumo(c.seg, 'chave', x.id, chave), String(x.r.chave));
+}
+// ac: { convite | porId, codigo, senha, pedido, rotulo }. Link, ID ou código sozinho não basta. A chave só sai aqui
+function acAtivar(c) {
+  const p = c.p, link = p.convite != null, ruim = function (campo) { return chkNao('invalido', { campo: campo }); };
+  if (link ? typeof p.convite !== 'string' || !AC_ID.test(p.convite) : !avPessoa(chkTxt(p.porId))) return ruim(link ? 'convite' : 'porId');
+  if (typeof p.codigo !== 'string' || !/^\d{6}$/.test(p.codigo)) return ruim('codigo');
+  if (typeof p.pedido !== 'string' || !/^[A-Za-z0-9_-]{22,64}$/.test(p.pedido)) return ruim('pedido');
+  if (!CHK_COD.test(chkTxt(c.d.aparelho))) return ruim('aparelho');
+  const s = acSenhaOk(p.senha, 'senha'), nada = link ? 'convite-invalido' : 'codigo', via = link ? 'tl' : 'tp';
+  if (s) return s;
+  const chave = function (id) { return hmacHex('nova|' + id + '|' + p.pedido, c.seg); };
+  if (!acAcha(c, chave)) return chkNao(nada);   // sem convite não ocupa a trava
+  acTrava(c);
+  const x = acAcha(c, chave);
+  if (!x) return chkNao(nada);
+  const r = x.r, k = chave(x.id), certo = igualSeguro(acResumo(c.seg, 'codigo', x.id, p.codigo), String(r.cod));
+  const senha = acResumo(c.seg, 'senha', x.id, p.senha), volta = function (o) { return Object.assign({ chave: AC_MARCA + x.id + '.' + k, id: x.id, porId: r.porId, papel: r.papel, ativadoEm: r.ativo }, o); };
+  if (r.fora) return chkNao('convite-cancelado');
+  if (certo && acRepete(c, x, k)) {     // a resposta se perdeu; vale a senha deste pedido, que é a última que a pessoa digitou
+    if (r.senha !== senha) { Object.assign(r, { senha: senha, se: 0, sb: '' }); const g = {}; g[x.id] = r; acGrava(c.S, c.T, g); }
+    return volta({ repetido: true });
+  }
+  if (r[via] >= AC_ERROS) return chkNao('convite-bloqueado');
+  const grava = {}; grava[x.id] = r;
+  if (!certo) { r[via]++; acGrava(c.S, c.T, grava); return r[via] >= AC_ERROS ? chkNao('convite-bloqueado') : chkNao('codigo', link ? { restam: AC_ERROS - r[via] } : {}); }
+  if (r.ativo) return chkNao('convite-usado');
+  if (r.vence <= c.agora) return chkNao('convite-vencido');
+  Object.assign(r, { ativo: c.agora, chave: acResumo(c.seg, 'chave', x.id, k), senha: senha, aparelho: chkTxt(c.d.aparelho), rotulo: chkTxt(p.rotulo).slice(0, 40) });
+  acGrava(c.S, c.T, grava);
+  return volta();
+}
+
+// acessoSenha · ac: { senha }; acessoTrocarSenha · ac: { atual, nova }. 5 erros seguidos bloqueiam por 5 min, também para trocar
+function acSenha(c) {
+  const troca = c.d.acao === 'acessoTrocarSenha', atual = troca ? c.p.atual : c.p.senha;
+  if (typeof atual !== 'string' || !/^\d{4}$/.test(atual)) return chkNao('invalido', { campo: troca ? 'atual' : 'senha' });
+  const ruim = troca ? acSenhaOk(c.p.nova, 'nova') : null;
+  if (ruim) return ruim;
+  acTrava(c);
+  const id = c.quem.id, r = acLe(c.T, id), g = {}, preso = function () { return chkNao('senha-bloqueada', { ate: r.sb, faltamS: Math.ceil((Date.parse(r.sb) - Date.parse(c.agora)) / 1000) }); };
+  if (!r || r.fora) return chkNao('token', { motivo: 'cancelado' });   // cancelado entre a entrada do pedido e a trava
+  if (r.sb && r.sb > c.agora) return preso();
+  const ehEla = function (s) { return igualSeguro(acResumo(c.seg, 'senha', id, s), String(r.senha)); }, certa = ehEla(atual);
+  g[id] = r;
+  if (!certa && !(troca && ehEla(c.p.nova))) {   // a troca repetida, com a resposta perdida, já tem a senha nova
+    r.se = (r.se || 0) + 1; r.sb = '';
+    if (r.se >= AC_ERROS) { r.se = 0; r.sb = acMais(c.agora, AC_ESPERA_MIN * 6e4); }
+    acGrava(c.S, c.T, g);
+    return r.sb ? preso() : chkNao('senha', { restam: AC_ERROS - r.se });
+  }
+  const mudou = troca && certa, antes = r.se || r.sb;
+  if (mudou) r.senha = acResumo(c.seg, 'senha', id, c.p.nova);
+  Object.assign(r, { se: 0, sb: '' });
+  if (mudou || antes) acGrava(c.S, c.T, g);
+  return troca && !certa ? { repetido: true } : {};
+}
+
+// com a trava: cria o convite, cancela o que a pessoa tinha pendente e tira da lista o que saiu há mais de AC_GUARDA dias. O código só existe na resposta
+function acCria(S, T, seg, agora, porId, papel, por) {
+  const regs = {}, lim = acMais(agora, -AC_GUARDA * 864e5), cheia = {};
+  let n = 0, trocou = 0;
+  AC_GAVETAS.forEach(function (g) { cheia[g] = acGaveta(T, g) ? 0 : Infinity; });
+  acTudo(T).forEach(function (x) {
+    const r = x.r;
+    if ((r.fora && r.fora < lim) || (!r.ativo && r.vence < lim)) { regs[x.id] = null; return; }
+    n++; cheia[x.id[0]]++;
+    if (r.porId === porId && !r.ativo && !r.fora) { regs[x.id] = Object.assign(r, { fora: agora, foraPor: por }); if (r.vence > agora) trocou++; }
+  });
+  if (n >= AC_MAX) return null;
+  // o começo do id escolhe a gaveta mais vazia; os outros 124 bits são sorteados
+  const gaveta = AC_GAVETAS.slice().sort(function (a, b) { return cheia[a] - cheia[b]; })[0], sorte = acSorteio(), id = gaveta + sorte.slice(1, 32), codigo = ('00000' + parseInt(sorte.slice(32, 44), 16) % 1000000).slice(-6);
+  regs[id] = { porId: porId, papel: papel, em: agora, por: por, vence: acMais(agora, AC_DIAS * 864e5), cod: acResumo(seg, 'codigo', id, codigo), tl: 0, tp: 0 };
+  acGrava(S, T, regs);
+  if (Object.keys(regs).some(function (i) { return !regs[i]; })) {   // tira o último uso de quem saiu da lista
+    const usos = acUsos(T), ficam = acTudo(T).map(function (x) { return x.id.slice(0, 12); });
+    Object.keys(usos).forEach(function (k) { if (ficam.indexOf(k) < 0) delete usos[k]; });
+    avProp('ACESSO_USO', JSON.stringify(usos));
+  }
+  return { convite: { id: id, porId: porId, papel: papel, venceEm: regs[id].vence, codigo: codigo }, trocou: trocou };
+}
+// ac: { porId, papel: 'pessoa' | 'adm' }
+function acConvidar(c) {
+  const porId = chkTxt(c.p.porId), papel = c.p.papel == null ? 'pessoa' : c.p.papel;
+  if (!avPessoa(porId)) return chkNao('invalido', { campo: 'porId' });
+  if (['pessoa', 'adm'].indexOf(papel) < 0) return chkNao('invalido', { campo: 'papel' });
+  acTrava(c);
+  return acCria(c.S, c.T, c.seg, c.agora, porId, papel, c.quem.porId) || chkNao('grande', { max: AC_MAX });
+}
+function acSituacao(r, agora) { return r.fora ? 'cancelado' : r.ativo ? 'ativo' : r.tl >= AC_ERROS || r.tp >= AC_ERROS ? 'bloqueado' : r.vence <= agora ? 'vencido' : 'convidado'; }
+// ac: {}. Nunca leva código, chave, senha nem resumo
+function acListar(c) {
+  const L = acTudo(c.T).map(function (x) {
+    const r = x.r, id = x.id;
+    return { id: id, porId: r.porId, papel: r.papel, sit: acSituacao(r, c.agora), criadoEm: r.em, venceEm: r.vence, ativadoEm: r.ativo || '', canceladoEm: r.fora || '', ultimoUso: acUso(c.T, id), aparelho: r.aparelho || '', rotulo: r.rotulo || '', este: id === c.quem.id };
+  });
+  const ruins = AC_GAVETAS.filter(function (g) { return !acGaveta(c.T, g); }).map(function (g) { return 'ACESSO_' + g; });
+  return Object.assign({ aparelhos: L.sort(function (a, b) { return String(a.criadoEm) < String(b.criadoEm) ? 1 : -1; }) }, ruins.length ? { ilegiveis: ruins } : {});   // propriedade estragada: a lista está incompleta
+}
+// ac: { id }: convite pendente ou celular. Os outros não mudam
+function acCancelar(c) {
+  const id = c.p.id;
+  if (typeof id !== 'string' || !AC_ID.test(id)) return chkNao('invalido', { campo: 'id' });
+  acTrava(c);
+  const r = acLe(c.T, id), g = {}, repetido = !!(r && r.fora);
+  if (!r) return chkNao('ausente', { id: id });
+  if (!repetido) {
+    const outro = acTudo(c.T).some(function (y) { return y.id !== id && y.r.papel === 'adm' && !!y.r.ativo && !y.r.fora; });
+    if (r.ativo && r.papel === 'adm' && !outro) return chkNao('ultimo-adm');   // ninguém mais convidaria; só prepararAcesso no editor
+    g[id] = Object.assign(r, { fora: c.agora, foraPor: c.quem.porId });
+    acGrava(c.S, c.T, g);
+  }
+  let avisos = true;                    // o celular cancelado também para de receber avisos; se falhar, cancelar de novo tenta outra vez
+  try {
+    c.raiz = raizViva(c.pastaId);
+    const I = c.raiz && r.ativo ? avInscricoes(c) : null, M = I && I.doc ? I.doc.itens : {}, sai = Object.keys(M).filter(function (k) { return M[k].ac === id; });
+    if (I && I.erro) avisos = false;
+    sai.forEach(function (k) { delete M[k]; });
+    if (sai.length) gravaJson(avPasta(c, true), AV_INSCRICOES, I.doc);
+  } catch (x) { avisos = false; }
+  return Object.assign({ id: id, avisos: avisos }, repetido ? { repetido: true } : {});
+}
+
+// rodar no editor antes de publicar; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
+// Apagar ACESSO_SEGREDO e rodar cancela todos os celulares de uma vez
+function prepararAcesso() {
+  const r = avComTrava(function (S) {
+    const T = S.getProperties(), porId = String(T.ACESSO_ADM || '').trim(), agora = new Date().toISOString();
+    if (!avPessoa(porId)) throw new Error('Falta ACESSO_ADM nas propriedades do script: o ID da pessoa ADM no cadastro.');
+    let seg = acSegredo(T), cancelados = 0;
+    if (!seg && String(T.ACESSO_SEGREDO || '').trim()) throw new Error('ACESSO_SEGREDO foi alterado à mão. Volte o valor antigo. Se ele se perdeu, apague a propriedade e rode de novo: todos os celulares vão precisar de convite novo.');
+    if (!seg) {                         // sem o segredo antigo nenhuma chave confere: a lista diz isso
+      const g = {};
+      acTudo(T).forEach(function (x) { if (!x.r.fora) { g[x.id] = Object.assign(x.r, { fora: agora, foraPor: porId }); cancelados++; } });
+      acGrava(S, T, g);
+      seg = acSorteio();
+      S.setProperties({ ACESSO_SEGREDO: seg }, false);
+    }
+    const x = acCria(S, T, seg, agora, porId, 'adm', porId);
+    if (!x) throw new Error('Há convites demais guardados.');
+    return Object.assign(x.convite, { cancelados: cancelados, site: String(T.AVISO_SITE || '').trim() });
+  });
+  if (r.cancelados) console.warn('Atenção: ' + r.cancelados + ' convite(s) e celular(es) antigos foram cancelados.');
+  console.log('Acesso pronto. Convite de ADM para ' + r.porId + ', até ' + r.venceEm.slice(0, 10) + '. Código: ' + r.codigo + '. ' + (avSite(r.site) ? 'Link: ' + r.site.replace(/#.*$/, '') + '#convite=' + r.id : 'Convite: ' + r.id));
+}
+
+/* ---- v9 · registros do celular: parada do operador, decisão do líder, tempo por atividade e pedido do NOK ----
+ * Registros/<AAAA-MM-DD>.json, pelo dia que está no id, que nunca muda. Um registro por id, vale o editadoEm mais novo. Arquivo ilegível nunca é recriado. */
+const ADM_PASTA = 'ADM', REG_PASTA = 'Registros', REG_MAX = 50;
+const REG_ID = /^(par|dec|tmp|ped)-(\d{4})(\d\d)(\d\d)-[a-z0-9]{6,20}$/, REG_TIPOS = { parada: 'par', decisao: 'dec', tempo: 'tmp', pedido: 'ped' };
+
+function regDia(s) { return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && isFinite(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; }
+// { reg, arq } só com os campos conhecidos, ou { erro: campo }
+function regLe(x, agora) {
+  const r = { v: 1 }, lim = Date.parse(agora) + 864e5;   // relógio mais de um dia adiantado travaria as correções seguintes
+  const falta = {}, ruim = function (campo) { falta.campo = falta.campo || campo; };
+  const texto = function (k, max, obriga) { const v = x[k] == null ? '' : x[k]; if (typeof v !== 'string' || v.trim().length > max || (obriga && !v.trim())) return ruim(k); r[k] = v.trim(); };
+  const hora = function (k, obriga) { const v = x[k] == null ? '' : x[k]; if (v === '' ? obriga : typeof v !== 'string' || !chkInstante(v) || Date.parse(v) > lim) return ruim(k); r[k] = v; };
+  const um = function (k, L) { if (L.indexOf(x[k]) < 0) return ruim(k); r[k] = x[k]; };
+  const numero = function (k, min, max, inteiro) { const v = x[k] == null ? null : x[k]; if (v !== null && (typeof v !== 'number' || !isFinite(v) || v < min || v > max || (inteiro && !Number.isInteger(v)))) return ruim(k); r[k] = v; };
+  const ordem = function (a, b) { if (r[a] && r[b] && Date.parse(r[b]) < Date.parse(r[a])) ruim(b); };
+  const logico = function (k) { if (x[k] != null && typeof x[k] !== 'boolean') return ruim(k); if (x[k] === true) r[k] = true; };
+  if (+x.v !== 1) ruim('v');
+  um('tipo', Object.keys(REG_TIPOS));
+  const m = typeof x.id === 'string' ? REG_ID.exec(x.id) : null, arq = m ? m[2] + '-' + m[3] + '-' + m[4] : '';
+  if (!m || REG_TIPOS[r.tipo] !== m[1] || !regDia(arq) || Date.parse(arq + 'T00:00:00Z') > lim) ruim('id'); else r.id = x.id;
+  if (!regDia(x.dia)) ruim('dia'); else r.dia = x.dia;
+  texto('turno', 20, true); texto('porId', 40, true); texto('aparelho', 60, true); hora('criadoEm', true); hora('editadoEm', true); logico('apagado');
+  if (r.porId && !avPessoa(r.porId)) ruim('porId');
+  if (r.tipo === 'parada') {
+    texto('maq', 80, true); um('botao', ['parada', 'manutencao', 'insumo', 'outro']); texto('cod', 40); hora('inicioEm', true); hora('fimEm'); ordem('inicioEm', 'fimEm'); texto('motivo', 120); texto('obs', 300); logico('corrigida');
+  } else if (r.tipo === 'decisao') {
+    texto('parada', 40, true); um('escolha', ['linha', 'maquina', 'juntar']); texto('causaMaq', 80, r.escolha === 'linha'); texto('juntarA', 80, r.escolha === 'juntar'); texto('obs', 300);
+    if (r.parada && (!REG_ID.test(r.parada) || r.id !== 'dec-' + r.parada.slice(4) || r.parada.indexOf('par-') !== 0)) ruim('parada');   // uma decisão por parada
+    hora('inicioEm', !!x.fimEm); hora('fimEm', !!x.inicioEm); ordem('inicioEm', 'fimEm');   // hora corrigida pelo líder: as duas ou nenhuma
+  } else if (r.tipo === 'tempo' || r.tipo === 'pedido') {
+    if (!chkId(x.chk)) ruim('chk'); else r.chk = x.chk;
+    texto('item', 70, true);
+    if (r.tipo === 'pedido') { um('pede', ['acao', 'os']); texto('equip', 80); texto('texto', 300); } else {
+      numero('previstoMin', 0, 1440); numero('realS', 1, 86400, true); hora('inicioEm'); hora('fimEm'); ordem('inicioEm', 'fimEm');   // não medido = null, nunca 0
+      const P = x.pausas == null ? [] : x.pausas, certa = function (p) { return chkObj(p) && chkInstante(p.de) && (p.ate == null || p.ate === '' || (chkInstante(p.ate) && Date.parse(p.ate) >= Date.parse(p.de))) && (p.motivo == null || (typeof p.motivo === 'string' && p.motivo.length <= 120)); };
+      if (!Array.isArray(P) || P.length > 20 || !P.every(certa)) ruim('pausas'); else r.pausas = P.map(function (p) { return { de: p.de, ate: p.ate || '', motivo: chkTxt(p.motivo) }; });
+    }
+  }
+  return falta.campo ? { erro: falta.campo } : { reg: r, arq: arq };
+}
+
+// regEnviar · { token, acao, aparelho, porId, enviadoEm, reg: { registros: [ … ] } }: um resultado por registro; recusado não segura os outros. adm* entra na entrega 8
+function registros(d, pastaId, trava, grava, le, quem) {
+  const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
+  if (d.acao !== 'regEnviar') return fim(chkNao('invalido', { campo: 'acao' }));
+  const L = chkObj(d.reg) ? d.reg.registros : null, c = { agora: agora, trava: trava };
+  if (!Array.isArray(L) || !L.length || L.length > REG_MAX) return fim(chkNao('invalido', { campo: 'registros', max: REG_MAX }));
+  const R = L.map(function (x) {
+    const o = { id: chkObj(x) && typeof x.id === 'string' ? x.id.slice(0, 60) : '' }, l = chkObj(x) ? regLe(x, agora) : { erro: 'registro' };
+    if (l.erro) o.r = chkNao('invalido', { campo: l.erro }); else if (quem && l.reg.porId !== quem.porId) o.r = chkNao('outra-pessoa'); else { o.reg = l.reg; o.arq = l.arq; }
+    return o;
+  }), dias = Array.from(new Set(R.filter(function (o) { return o.reg; }).map(function (o) { return o.arq; })));
+  try {
+    if (dias.length) {
+      const raiz = raizDrive(pastaId);
+      chkTrava(c);
+      const pasta = subpasta(raiz, REG_PASTA);
+      dias.forEach(function (dia) { regJunta(pasta, dia, R.filter(function (o) { return o.arq === dia; }), agora); });
+    }
+  } catch (err) {                       // o que já entrou volta como repetido no reenvio
+    return fim(err && err.config ? chkNao('config') : chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
+  }
+  return fim({ resultados: R.map(function (o) { return Object.assign({ id: o.id, ok: true }, o.r); }) });
+}
+function regJunta(pasta, dia, L, agora) {
+  const nome = dia + '.json', a = chkAbre(pasta, nome, function (o) { return o.a === 'linha-registros' && o.dia === dia && chkObj(o.itens) && Number.isInteger(o.rev); });
+  if (a.erro === 'ilegivel') { L.forEach(function (o) { o.r = chkNao('ilegivel', { arquivo: REG_PASTA + '/' + nome, tentar: true }); }); return; }
+  const D = a.doc || { a: 'linha-registros', v: 1, dia: dia, rev: 0, em: '', itens: {} }, puro = function (x) { return canon(Object.assign({}, x, { recebidoEm: 0, r: 0 })); };
+  let mudou = false;
+  L.forEach(function (o) {
+    const tem = avTem(D.itens, o.reg.id) ? D.itens[o.reg.id] : null, dif = tem ? Date.parse(o.reg.editadoEm) - Date.parse(tem.editadoEm) : 1;
+    if (tem && tem.porId !== o.reg.porId && o.reg.tipo !== 'decisao') o.r = chkNao('outra-pessoa');   // a decisão pode ser corrigida por outro líder
+    else if (tem && puro(tem) === puro(o.reg)) o.r = { repetido: true };
+    else if (dif < 0) o.r = { antigo: true };
+    else if (dif === 0) o.r = chkNao('conflito');
+    else { D.itens[o.reg.id] = Object.assign(o.reg, { recebidoEm: agora, r: D.rev + 1 }); mudou = true; o.r = {}; }
+  });
+  if (mudou) { D.rev++; D.em = agora; gravaJson(pasta, nome, D); }
 }
 
 // Assinatura ES256: cópia de scripts/receptor-es256.js. Não editar aqui: node scripts/receptor-regras.mjs
