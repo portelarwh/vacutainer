@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const req = createRequire(import.meta.url), { receptor, codigo, chavesAviso } = req('../receptor-sim.cjs'), { rodar } = req('./receptor-v6-pedidos.cjs');
+const req = createRequire(import.meta.url), { receptor, codigo, chavesAviso, semV9 } = req('../receptor-sim.cjs'), { rodar } = req('./receptor-v6-pedidos.cjs');
 
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x', ACESSO_ADM: 'A1' }, T0 = Date.parse('2027-01-04T12:00:00Z'), MIN = 6e4, H = 36e5, DIA = 864e5, iso = ms => new Date(ms).toISOString(), copia = x => JSON.parse(JSON.stringify(x));
 const PED = n => 'pedido-do-celular-' + String(n).padStart(6, '0'), SENHA = '7294', OUTRO = c => (c === '000000' ? '000001' : '000000');
@@ -25,8 +25,9 @@ const gavetas = R => JSON.stringify(Object.entries(R.props).filter(([k]) => /^AC
 const drive = p => p.arquivos.map(a => a.nome + a.c).join() + p.pastas.map(x => x.nome + drive(x)).join();
 
 test('ações da v8 com os tokens: mesma resposta e mesmo Drive; só muda v, também depois de preparar o acesso', () => {
+  const semBytes = x => JSON.parse(JSON.stringify(x).replace(/("nome":"\d{4}-\d\d-\d\d\.json"[^}]*?),"bytes":\d+/g, '$1'));   // o resumo da equipe cresce com a hora do servidor
   const v8 = codigo('v8'), a = rodar(v8), b = rodar(), sem = x => JSON.parse(JSON.stringify(x).replaceAll('"v":9', '"v":8'));
-  for (const c of Object.keys(a)) { const { acesso, acessoPronto, registros, juntar, publicar, ...get } = b[c].get; assert.deepEqual([acesso, acessoPronto, registros, juntar, publicar], [true, false, true, true, true]); assert.deepEqual(sem(get), a[c].get, c); assert.deepEqual(sem(b[c].respostas), a[c].respostas, c); assert.deepEqual(b[c].drive, a[c].drive, c); }
+  for (const c of Object.keys(a)) { const { acesso, acessoPronto, registros, juntar, publicar, ...get } = b[c].get; assert.deepEqual([acesso, acessoPronto, registros, juntar, publicar], [true, false, true, true, true]); assert.deepEqual(sem(get), a[c].get, c); assert.deepEqual(semV9(semBytes(sem(b[c].respostas))), semBytes(a[c].respostas), c); assert.deepEqual(semV9(b[c].drive), a[c].drive, c); }
   const PAR = chavesAviso(), q = (acao, k, v, porId = 'L1', x = {}) => ({ token: 'grava', acao, aparelho: 'ap-1', porId, enviadoEm: iso(T0), [k]: v, ...x }), ev = (id, x) => ({ id, em: iso(T0), seq: 1, ...x });
   const doc = { a: 'linha-checklist', v: 1, id: 'chk-1', nome: 'Metro do turno', dia: '2027-01-04', turno: '1', prazo: iso(T0 + 2 * H), modo: 'livre', criadoPorId: 'L1', criadoEm: iso(T0), pessoas: ['P1', 'P2'], cl: [], avulsas: [],
     lista: ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01', 'MET-01'].map(id => ({ id, cat: id.slice(0, 3), o: 'Atividade', crit: 'Limpo', min: 5, nivel: 1, gmp: false, equip: 'METRO', pessoas: 1 })) };

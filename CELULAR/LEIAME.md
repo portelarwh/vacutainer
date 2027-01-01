@@ -152,7 +152,7 @@ Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avis
 
 Ainda não publicado, e o app ainda não usa: o convite no celular é a entrega 9 do [plano](../docs/PLANO-ENTREGAS-2027.md). Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
 
-O receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
+Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
 
 Celular ADM perdido: rode `prepararAcesso` no editor, ative o novo e cancele o antigo. Parar todos: apague a propriedade `ACESSO_SEGREDO`, rode `prepararAcesso` e troque também o `TOKEN`; cada um vai precisar de convite novo.
 
@@ -166,29 +166,42 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 
 **Publicar a versão 9, que já inclui a 8 (passo do responsável, nesta ordem).** Publique uma vez só. Reserve cerca de 1 h, de preferência fora da troca de turno:
 
-1. Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
+1. No Drive, clique com o botão direito na pasta do receptor › **Compartilhar**. Em **Acesso geral** tem de estar **Restrito**, e na lista só quem pode ver tudo: a pasta vai guardar turnos, atendimentos e nomes de toda a equipe. Tire o resto antes de seguir.
+   Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
 2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha e `ACESSO_ADM` com o seu ID no cadastro. Não mude `PASTA_ID` nem as outras; o `TOKEN` troca no passo 10.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
    Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
 5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
-   Depois escolha **prepararAcesso** e toque em **Executar**. Na tela do Google, aceite o que faltar. O registro mostra "Acesso pronto", com o link e o código do seu convite de ADM, e "O Drive junta tudo a cada 6 h". Não mande esse registro a ninguém; ele serve quando o app tiver a tela de convite (entrega 9) e vence em 7 dias. Rodar de novo faz outro.
+   Depois escolha **prepararAcesso** e toque em **Executar**. Na tela do Google, aceite o que faltar. O registro mostra "Acesso pronto", com o link e o código do seu convite de ADM. Não mande esse registro a ninguém; ele serve quando o app tiver a tela de convite (entrega 9) e vence em 7 dias. Rodar de novo faz outro.
 6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":9`, `avisoPub`, `"acessoPronto":true` e `"juntar":true`. Se pedir permissão ou der erro, não siga.
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
-8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas). **Se o celular falhar, volte já à versão anotada** (abaixo).
-9. No editor, escolha **admRodadaJuntar** e toque em **Executar**. Em até 5 minutos deve aparecer "Tudo junto em ADM/tudo.json". Se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`.
-10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp. Faça só com o passo 8 certo:
-    - Em **Propriedades do script**, ponha um valor novo e longo em `TOKEN`. Vale na hora, também para as implantações antigas. Não mude `TOKEN_LEITURA`.
+8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
+9. Em **Gerenciar implantações**, **arquive todas as outras implantações**. Elas rodam o código antigo, que abre a pasta `ADM` para quem tem o `TOKEN`. Isso não impede de voltar: a versão anotada continua na lista de versões.
+10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp:
+    - Em **Propriedades do script**, ponha um valor novo e longo em `TOKEN`. Vale na hora. Não mude `TOKEN_LEITURA`.
     - Na plataforma, em **Administração › Apps de celular**, salve o valor novo e gere o **QR privado com cadastro e Drive**. Leia em cada celular ([Link e token do Drive](#link-e-token-do-drive)). Até ler, o celular continua anotando e guarda os envios.
-    - Em **Gerenciar implantações**, arquive as outras implantações. Deixe só a que você publicou.
+11. Só agora ligue a junção: no editor, escolha **prepararJuncao** e toque em **Executar**. Deve aparecer "Junção pronta". Depois execute **admRodadaJuntar**. Em até 5 minutos aparece "Tudo junto em ADM/tudo.json"; se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`. Em **Acionadores** passam a ser três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas).
+
+**Parou no meio?** O acionador usa o código do editor mesmo sem publicar. Antes de deixar para outro dia:
+
+| Parou depois do passo | O que já funciona | O que fazer |
+|---|---|---|
+| 1 a 3 | Nada mudou nos celulares | Cole de volta o código guardado |
+| 4 a 6 | O acionador dos avisos está ligado; os celulares seguem na versão antiga | Rode `pararAvisos` e cole de volta o código guardado |
+| 7 a 9 | A versão 9 está no ar, sem juntar nem publicar | Pode ficar assim. Não rode `prepararJuncao` com implantação antiga ativa |
+| 10 | Celular que não leu o QR novo guarda os envios | Termine de passar o QR. O resto pode esperar |
+| 11 | Tudo ligado | Para desligar só a junção, rode `pararJuncao` |
 
 **Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
 
 **Voltar atrás, nesta ordem:**
 
-1. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo e os celulares voltam a enviar.
-2. Rode **pararAvisos** e depois **pararJuncao**. O acionador usa o código do editor, não o publicado: faça isto antes do passo 3.
-3. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…`, `ACESSO_…` e `ADM_…` como estão: a versão 7 não as usa, e com elas ninguém precisa ligar os avisos nem ativar de novo. A pasta `ADM` pode ficar.
+1. No editor, rode **pararJuncao** e depois **pararAvisos**. O acionador usa o código do editor, não o publicado: sem isto ele recria os arquivos do passo 2.
+2. No Drive, mova para outra pasta sua, **fora da pasta do receptor** e sem compartilhar: a pasta `ADM` inteira e, da pasta `Gestao`, os arquivos `cadastro.json` e `dia.json`, se existirem. A versão antiga abre os três para quem tem os tokens, e eles têm nomes e registros da equipe.
+3. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo e os celulares voltam a enviar.
+4. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…`, `ACESSO_…` e `ADM_…` como estão: a versão antiga não as usa, e com elas ninguém precisa ligar os avisos nem ativar de novo.
+5. Para voltar à 9 depois: publique a 9, arquive as outras implantações, devolva a pasta `ADM` ao lugar e rode `prepararAvisos` e `prepararJuncao`. `cadastro.json` e `dia.json` voltam sozinhos se a atualização ainda estiver em `ADM`.
 
 **Piloto, antes de ligar para todos:** use um Android, um iPhone e, se houver, um Edge no Windows, um de cada vez. O aviso vai sem corpo, e não há documentação que prove como o Google envia esse pedido nem se cada serviço o aceita. Em cada um, veja se o aviso chegou e o que saiu em **Execuções**, na linha "Avisos que não saíram, por causa":
 

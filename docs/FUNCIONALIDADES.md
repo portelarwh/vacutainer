@@ -19,7 +19,7 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o receptor; o app e a plataforma entram nas entregas 9 a 16 e 21.
 
 - **Não mudou:** as ações da v8 com os tokens respondem e gravam igual, fora as quatro restrições da seção 2 do contrato.
-- **Junta e publica sozinho:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior.
+- **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
 
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)

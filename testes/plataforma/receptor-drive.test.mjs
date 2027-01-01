@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import helpers from '../../scripts/html.cjs';
 import { comRegras } from '../../scripts/receptor-regras.mjs';
-const { receptor, assinar } = createRequire(import.meta.url)('../receptor-sim.cjs');
+const { receptor, assinar, semV9 } = createRequire(import.meta.url)('../receptor-sim.cjs');
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' };
 
 test('GET anuncia a versão 9 com leitura e leitura de PDF', () => {
@@ -294,5 +294,5 @@ test('itens da v4 à v7: 600 envios sorteados dão a mesma resposta e o mesmo Dr
   const tira = (p, soB) => p.arquivos.map(a => [a.nome, a.lixo, a.c.replace(/,"_continua":\{[^}]*\}/g, () => { if (soB) mantidas++; return ''; })]).concat(p.pastas.map(x => [x.nome, tira(x, soB)]));
   for (let i = 0; i < 600; i++) { const k = ['mm', 'rt', 'mt'][n(3)], id = 'i' + n(8), dia = '2026-12-1' + (3 + n(3)), ed = '2026-12-15T1' + n(3) + ':00:00Z', nome = 'item-' + k + '-' + id + '.json', corpo = { [k]: [{ id, tecId: ['9002', '7777'][n(2)], v: n(5), ...(n(3) ? {} : { _continua: MARCA }) }], origem: { id: ['9002', '7777', ''][n(3)] }, item: { completo: !!n(2) } };
     const p = n(6) ? { token: 'grava', nome, sub: SUB, conteudo: JSON.stringify(corpo), item: { k, id, dia, editadoEm: ed } } : { token: 'grava', nome, sub: SUB, item: { k, id, apagado: true } }, a = A.post(p), b = B.post(p); if ('v' in a) { assert.equal(a.v, 7); assert.equal(b.v, 9); } assert.deepEqual({ ...b, v: 7 }, { ...a, v: 7 }); }
-  assert.deepEqual(tira(B.raiz, true), tira(A.raiz)); assert.ok(mantidas > 0);
+  assert.deepEqual(semV9(tira(B.raiz, true)), tira(A.raiz)); assert.ok(mantidas > 0);
 });
