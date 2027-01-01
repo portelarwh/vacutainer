@@ -1,8 +1,8 @@
 # Plano de entregas · janeiro de 2027
 
-Estado: proposta · atualizado 2027-01-01
+Estado: aprovado e em execução · atualizado 2027-01-01
 
-Pedido do responsável em 01/01/2027: juntar as pendências com as ideias novas. Este plano diz o que será feito, em que ordem e em quanto tempo. **Nenhum código começa antes do sim dele.** Estado de cada item: [PENDENCIAS](../PENDENCIAS.md). Papéis, provas e merge: [FLUXO-AGENTES](FLUXO-AGENTES.md).
+Pedido do responsável em 01/01/2027: juntar as pendências com as ideias novas. Este plano diz o que será feito, em que ordem e em quanto tempo. **Aprovado por ele em 01/01/2027**, com os 15 itens da seção 7 como recomendados, 3 frentes em paralelo e decisões sem esperar por ele, salvo algo crítico. Estado de cada item: [PENDENCIAS](../PENDENCIAS.md). Papéis, provas e merge: [FLUXO-AGENTES](FLUXO-AGENTES.md).
 
 ## 1. Objetivo
 
@@ -171,37 +171,38 @@ Duração em horas corridas, do início ao merge: construir, testar, contestar, 
 
 ### Como cada entrega anda
 
-Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md), com a estratégia que o chat de administração propôs em 28/12/2026 para gastar menos tokens.
+Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md). Três frentes ao mesmo tempo, cada uma com a própria árvore de trabalho. A coordenação reserva blocos e versão, junta e faz o merge.
 
-1. **Uma sessão nova por entrega.** Lê só este plano, o fluxo e os blocos dela. Sessão longa relê o histórico a cada mensagem e custa mais.
-2. **Um agente por vez:** autor, depois caçador de defeito, depois juiz. Cálculo, acesso e dados levam também o especialista em testes.
-3. **Modelo mais capaz** só para causa, desenho, defeito e parecer; o econômico faz texto, Novidades e homologação.
-4. **O GitHub roda o teste completo.** Enquanto isso, a próxima entrega é investigada.
-5. **Primeiro o que leva ao uso real:** as ondas 1 a 4 vêm antes das melhorias, e a fábrica começa a testar sem esperar a onda 5.
-6. Nas entregas 2, 7, 8, 9, 11, 12, 16 e 17, os quatro ensaios obrigatórios de defeito.
-7. Parecer aprovado e CI verde: merge, sem esperar o responsável. Tabela curta a cada merge.
+| Frente | Entregas, na ordem | Horas |
+|---|---|---|
+| A. Drive e paradas | 7, 8, 11, 12, 16, 17, 9, 10 | 35 |
+| B. Telas e checklist | 2, 3, 6, 13, 14, 15, 21, 20 | 32 |
+| C. Testes, cálculo e ajustes | 1, 4, 5, 18, 22, 23, 24, 25, 19 | 38 |
+| Fechamento, com tudo junto | 26 | 5 |
+
+1. **Um agente novo por entrega**, com contexto curto: autor, depois caçador de defeito, depois juiz. Cálculo, acesso e dados levam também gabarito independente.
+2. **Modelo mais capaz** em causa, desenho, defeito e parecer; o econômico em texto, Novidades e homologação.
+3. Até 3 entregas leves podem entrar no mesmo teste completo, com um commit de merge por entrega.
+4. Nas entregas 2, 7, 8, 9, 11, 12, 16 e 17, os quatro ensaios obrigatórios de defeito.
+5. Parecer aprovado e CI verde: merge. Tabela curta a cada merge.
+6. Se o limite de tokens apertar, as frentes A e B têm prioridade.
 
 ## 6. Previsão
 
-Base medida no GitHub: 12 PRs entraram em 27/12/2026, dia de trabalho contínuo, cada um aberto de 0,6 a 3,4 h; o CI leva cerca de 40 min. As entregas daqui são maiores, por isso vão de 2,5 a 8 h. A reserva é de 30%, para devolução do juiz e CI vermelho: 110 h viram 143 h. As datas supõem o sim em 02/01 e 12 h de trabalho por dia.
+110 h de trabalho. Na frente mais longa, 43 h; com reserva de 30%, cerca de 56 h, até 65 h se as frentes se atrapalharem. É estimativa: nunca se trabalhou assim aqui.
 
 | Marco | Data |
 |---|---|
-| Base do Drive pronta (entrega 10) | 05/01 |
-| Painel e cronômetro prontos (entrega 13) | 07/01 |
-| Importação única (entrega 17) | 09/01 |
-| Teste na fábrica começa, com 1 turno | 11/01 |
-| **Código completo (entrega 26)** | **13/01** |
-| Fim do teste na fábrica | 22/01 |
-| **Plataforma finalizada, com as correções do teste** | **26/01** |
+| Início | 01/01 |
+| **Código completo (entrega 26)** | **04/01** |
+| Teste na fábrica, 1 semana, com 1 turno | 05 a 11/01 |
+| **Plataforma finalizada, com as correções do teste** | **14/01** |
 
-Sem parar, 24 h por dia, o código fecharia em 07/01. A data final quase não muda, porque depende do teste na fábrica.
-
-**O que atrasa:** limite de tokens (a pausa de 28 a 31/12 parou tudo por 3 dias; o consumo destas entregas não foi medido), sim pendente na seção 7 e teste na fábrica depois de 11/01. Cada dia parado empurra a data em um dia.
+**O que atrasa:** limite de tokens, receptor e token não publicados até 04/01 e teste na fábrica depois de 05/01.
 
 ## 7. Autorizações pedidas
 
-Mudam cálculo, permissão, critério ou base. Aprovar o plano "com as recomendações" vale para cada linha; uma recusa tira só aquele item.
+Mudam cálculo, permissão, critério ou base. **Todas aprovadas em 01/01/2027, como recomendadas.** O sim vale só para estes itens.
 
 | Nº | Item | Recomendação | Entrega |
 |---|---|---|---|
