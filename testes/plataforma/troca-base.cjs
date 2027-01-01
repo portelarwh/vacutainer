@@ -48,6 +48,9 @@ const responde = (X, r) => X.f.evaluate(r => { window.__resp = r.slice(); window
       const r1 = await est(A1), i1 = await ids(); await desenha(A1); const fx1 = await faixa(A1);
       caso(!i1.includes(id1) && i1.includes('outra-base-1') && r1.fila === 1 && /trocada por outra/.test(r1.erro) && fx1 && fx1.visivel && JSON.stringify(fx1.botoes) === JSON.stringify(SAIDAS),
         `${n} · 1 base trocada antes da gravação: nada gravado nela, fila guardada, faixa na tela com as duas saídas`, JSON.stringify({ r1, i1, fx1 }));
+      /* TEXTOS-PEQUENOS: quem diz se está guardado é a faixa (o navegador pode estar sem espaço); na Linha 360° o motivo sai uma vez só, e o aviso da fila diz de quem é */
+      const av1 = await A1.f.evaluate(() => (document.getElementById('l3Fila') || {}).innerText || '');
+      caso(!/continuam? (guardad|na fila|neste)/.test(r1.erro) && !/trocada por outra|não gravou/.test(av1) && (rota !== 'linha' || /^Alteração de .+ aguardando\s/.test(av1)), `${n} · 1b o motivo aparece uma vez só, sem prometer que está guardado`, JSON.stringify({ erro: r1.erro, av1 }));
       // 2 · F5: a fila volta do IndexedDB com a âncora; nada grava e a faixa volta
       await A1.f.evaluate(() => Store.reload()); await grava(A1); const r2a = await est(A1), i2a = await ids();
       await f5(A1); await grava(A1); const r2 = await est(A1), i2 = await ids(); await desenha(A1); const fx2 = await faixa(A1);

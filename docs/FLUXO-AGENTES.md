@@ -106,7 +106,7 @@ Blocos e testes / prova ou próxima ação / limite
 
 ## C · Provas
 
-**Antes de enviar.** Cada rodada vermelha custa cerca de 50 min e a falha só aparece no fim da fatia.
+**Antes de enviar.** Cada rodada vermelha atrasa a fila. Falha em teste novo ou alterado aparece primeiro, no trabalho `rapido`; as outras, no fim da fatia. PR só com `.md` não roda os testes de navegador.
 
 1. Teste focado da mudança e os demais testes do mesmo módulo. Mudança em `comum/*`: todos os módulos.
 2. Teste novo de corrida, fila ou tempo: cinco execuções seguidas verdes, uma delas com outra suíte rodando ao lado.
@@ -157,10 +157,10 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 **Conferência do coordenador**
 
 - [ ] Um assunto por PR. Árvore limpa, `git diff --check BASE...HEAD` e a diferença completa, sem segredo, base operacional ou temporário.
-- [ ] Parecer independente e matriz completa verde na combinação atual de código e base. Caso obrigatório "não verificado" bloqueia, mesmo saindo com código 0: leia o resumo; sem conclusão, o veredito é inconclusivo e não há merge.
+- [ ] Parecer independente e matriz completa verde na combinação atual de código e base. Caso "não verificado" reprova no CI. Local, sai com código 0: leia o resumo; sem conclusão, o veredito é inconclusivo e não há merge.
 - [ ] CI vermelho: ache a causa antes de rodar de novo. No máximo uma nova execução, com a falha original guardada. Nunca afrouxar teste, usar commit vazio ou reescrever histórico alheio.
 - [ ] Um merge por vez, condicionado ao commit do parecer (campo `sha` do merge no GitHub). Ele sozinho não fixa a base: reconfira os dois. Se a base ou o PR avançar, atualize a branch, repita as provas afetadas e o CI e peça parecer atualizado.
-- [ ] Merge que muda `Plataforma.html` ou `CELULAR/**` publica o Linha sozinho. Depois dele, confira o CI da nova `main` e a versão servida.
+- [ ] Merge que muda `Plataforma.html` ou `CELULAR/**` publica o Linha sozinho, depois que o CI da nova `main` termina verde. Confira o CI e a versão servida.
 - [ ] **`main` vermelha suspende a fila** até a causa ser conhecida. Depois, corrija em PR novo ou reverta o merge, conferindo antes a compatibilidade. Volta de versão em uso segue o [CORTE](CORTE.md). Ninguém restaura dados por conta própria.
 
 **Controles a implantar, em ordem.** Aqui fica só a ordem; o estado de cada um é de `PENDENCIAS.md`.
