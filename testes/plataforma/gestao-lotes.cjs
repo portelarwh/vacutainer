@@ -104,7 +104,11 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
         for (let i = 0; i < k; i++) { const min = Math.round(1000 / k) + r(60), t = 5 + r(40), muda = !r(3), novo = muda ? '3600' + (10 + r(80)) : cat; lote += 1 + r(300); L.itens.push({ lote: String(lote), catalogo: cat, ini: iso(m), fim: iso(m + min), min }); m += min; L.trocas.push({ tipo: muda ? 'catalogo' : 'lote', min: t, ini: iso(m), fim: iso(m + t), de: cat, para: novo, setupMin: r(3) ? 5 * r(12) : null }); m += t; cat = novo; } } return o; };
     const partes = async o => (await MT_APP.partes(MT_APP.gestaoQR ? MT_APP.gestaoQR(o) : o)).length;
     semHoje.estado.lotes.itens = null; const com = q => q.dias.filter(d => d.lotes && !d.lotes.soArquivo).map(d => d.dia), qSem = com(MT_APP.gestaoQR ? MT_APP.gestaoQR(semHoje) : semHoje); real = enche(5), cheio = enche(30);
-    return { P, Q, qSem, sem, qr: await partes(P), qrSem: await partes(sem), qrReal: await partes(real), qrCheio: await partes(cheio), bCheio: bytes(cheio), b: bytes(P), bSem: bytes(sem) }; });
+    /* pelo caminho do botão: o que enviarQR põe no QR e o que põe no arquivo baixado */
+    const real0 = MT_APP.partes, blob0 = window.Blob, arq = []; let noQR = null; MT_APP.partes = function (o, ...r) { noQR = structuredClone(o); return real0.call(this, o, ...r); };
+    await MT_APP.enviarQR(Cad.D, P, 'Enviar a gestão ao celular'); MT_APP.partes = real0; window.Blob = class extends blob0 { constructor(x, y) { super(x, y); if (/json/.test(y && y.type)) arq.push(JSON.parse(x[0])); } };
+    document.querySelector('#cqArq').click(); window.Blob = blob0; const botao = [noQR, arq[0]].map(o => o && com(o));
+    return { botao, P, Q, qSem, sem, qr: await partes(P), qrSem: await partes(sem), qrReal: await partes(real), qrCheio: await partes(cheio), bCheio: bytes(cheio), b: bytes(P), bSem: bytes(sem) }; });
   const de = d => R.P.dias.find(x => x.dia === d).lotes, curto = L => L && L.itens && L.itens.map(x => [x.lote, x.catalogo, x.ini.slice(5), x.fim && x.fim.slice(5), x.min, x.volta || false]), tro = L => L && L.trocas && L.trocas.map(t => [t.tipo, t.min, t.ini.slice(5), t.fim.slice(5), t.longa || false, t.setupMin]);
   conf('pacote 18/11: lotes', curto(de(D)), [['L100', '360060', '11-18T06:10', '11-18T12:50', 400, false], ['L101', '360060', '11-18T13:04', '11-18T21:30', 506, false], ['L200', '360056', '11-18T22:32', '11-19T07:40', 548, false]]);
   conf('pacote 18/11: trocas', tro(de(D)), [['lote', 14, '11-18T12:50', '11-18T13:04', false, null], ['catalogo', 62, '11-18T21:30', '11-18T22:32', false, 60]]);
@@ -114,6 +118,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   conf('pacote de hoje, no retrato do momento', [R.P.estado.lotes.dia, curto(R.P.estado.lotes), R.P.estado.lotes.itens[0].ultima], ['2026-11-20', [['L201', '360060', '11-19T14:20', null, null, false]], '2026-11-20T09:30']);
   conf('dia sem importação: ausência, não lista vazia', [de('2026-11-16').itens, de('2026-11-16').setups], [null, []]);
   conf('a importação do servidor só no retrato do momento', [new Date(R.P.estado.lotes.importadoEm).getTime() > 0, R.P.estado.lotes.dadosAte, R.P.dias.some(d => 'importadoEm' in d.lotes || 'dadosAte' in d.lotes)], [true, '2026-11-20T09:30', false]);
+  conf('botão: o QR leva só ontem e hoje; o arquivo, os 7 dias', R.botao, [['2026-11-19'], R.P.dias.map(d => d.dia)]);
   conf('QR: lotes só de hoje e de ontem; sem dado de hoje, dos 2 dias anteriores; arquivo com todos', [R.Q.dias.filter(d => !d.lotes.soArquivo).map(d => d.dia), !!R.Q.estado.lotes.itens, R.qSem, R.P.dias.some(d => d.lotes.soArquivo)], [['2026-11-19'], true, [D, '2026-11-19'], false]);
   console.log(`      QR: sem lotes ${R.qrSem} · aqui ${R.qr} · 5 lotes por dia ${R.qrReal} · 30 por dia ${R.qrCheio} parte(s) · arquivo ${R.bSem} → ${R.b}, no limite ${R.bCheio} bytes`);
   conf('tamanho: 1 parte a mais no QR com 5 lotes por dia; arquivo no limite abaixo de 100 KB', [R.qrReal <= R.qrSem + 1, R.bCheio < 1e5], [true, true]);
