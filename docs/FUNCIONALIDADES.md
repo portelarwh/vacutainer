@@ -2534,11 +2534,13 @@ Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o
 
 - **Reunião diária:** "Fotografar números" guarda que o dia era parcial e o motivo (`foto.parcial`, aditivo, só quando havia).
 - **Produção › Rever lançamento:** quem pode lançar e fechar (Líder) edita e exclui as paradas já lançadas. A auditoria guarda antes, depois, quem, quando e a origem "Rever lançamento". Turno fechado recusa.
-- **Produção, permissão:** cada ação de lançamento confere o perfil (`PERM` em `Actions`). A fila já aceita reaplica sem nova conferência.
+- **Produção, permissão:** cada ação de lançamento confere o perfil (`PERM` em `Actions`). A fila já aceita reaplica sem nova conferência. Quem perde toda permissão de gravar não grava na pasta: a fila fica guardada no navegador, com aviso, até a permissão voltar. Retrabalho, lotes, ordens e decisões do servidor só anunciam o que a base confirmou (`runBase`).
 - **Excel da Produção:** `turno_codigo`, `turnos_codigo`, `equipamento_codigo` e `maquina_codigo` no fim das tabelas.
-- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação. Duas estações no mesmo item: fica a OS da base, com a abertura, os apontamentos e a conclusão da outra (`osUnida`); a segunda parada fica anotada na primeira (`juntas`), sem somar. As duas avisam.
+- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação. Duas estações no mesmo item: fica a da base, e a segunda só **acrescenta** a ela. Campo vazio recebe; campo preenchido nunca é trocado, e o que difere fica anotado com quem, quando e valor.
+  - **OS** (`osUnida`, `osDe`): os apontamentos da segunda entram uma vez, pelo ID. A situação só avança (aberta, programada, em execução, concluída); cancelar a segunda encerra só ela. Mudança feita depois de juntada pede confirmação, com a situação atual da que ficou.
+  - **Parada** (`juntas`): os minutos da segunda não somam, e a parte técnica dela fica em `juntas[].tecnico`. O código validado dela não entra na primeira, para não mudar classe nem MTTR; espera e reparo só entram se couberem na duração. Excluir a primeira faz valer a segunda.
 - **Link de formulário sem sessão:** pede para entrar e abre depois do login (`vacLinkEspera`, 15 min).
 - **Plano do dia da limpeza:** a equipe do turno vem do cadastro, por ID, para marcar.
 - **Tablet:** com toque (`pointer:coarse`), botões, campos e abas têm 44 px. Com mouse nada muda.
 - **Celular:** fuso da planta e Drive só com QR privado: ver CELULAR/LEIAME.md.
-- Testes: `ajustes-pequenos`, `ajustes-estacoes`, `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).
+- Testes: `ajustes-pequenos`, `ajustes-estacoes`, `ajustes-juncao` (tabela de combinações), `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).

@@ -19569,6 +19569,8 @@ function confirmaTarde(op, be, texto) {
     if (tem(S.confirmadas)) { clearInterval(t); toast(texto); } else if (tem(S.ops)) fora = 0; else if (++fora > 5) clearInterval(t);
   }, 1000);
 }
+/* ação do servidor com aviso: só anuncia o que a base confirmou (ok pode ser função do resultado) */
+async function runBase(fn, oQue, art, ok) { const mg = marcaGravacao(), r = await run(() => [fn()]); if (!r) return; await avisaGravacao(mg, oQue, art, typeof ok === 'function' ? ok(r[0]) : ok, prazo10()); return r[0]; }
 let modalStack = [];
 function modal(title, body, foot, onMount, opts = {}) {
   const ov = document.createElement('div'); ov.className = 'overlay';
@@ -25196,7 +25198,7 @@ const SrvUI = (() => {
     const day = db().productionDays.find(x => x.id === day0.id) || day0, res = Engine.computeDay(db(), day), P = ServerData.reworkPlan(db(), day, res, lot, db().settings);
     const dc = id => (db().downtimeCodes.find(c => c.id === id) || {});
     if (!on) {
-      return confirmDlg(`Lote ${lot} não é retrabalho?`, `O lote volta a contar como produção normal em ${U.brDate(day.date)}. ${P.mine.length ? `As ${P.mine.length} parada(s) RTB (${U.fmt(U.sum(P.mine, e => e.end - e.start))} min) lançadas pelo retrabalho serão excluídas.` : ''} A produção das horas não muda sozinha: confira em "Revisar sugestões".`, 'Voltar para produção normal').then(ok => { if (ok) run(() => Srv.setDayRework(day.id, lot, false), 'Lote voltou para produção normal.'); else render(); });
+      return confirmDlg(`Lote ${lot} não é retrabalho?`, `O lote volta a contar como produção normal em ${U.brDate(day.date)}. ${P.mine.length ? `As ${P.mine.length} parada(s) RTB (${U.fmt(U.sum(P.mine, e => e.end - e.start))} min) lançadas pelo retrabalho serão excluídas.` : ''} A produção das horas não muda sozinha: confira em "Revisar sugestões".`, 'Voltar para produção normal').then(ok => { if (ok) runBase(() => Srv.setDayRework(day.id, lot, false), 'Volta do lote', 'a', 'Lote voltou para produção normal.'); else render(); });
     }
     modal(`Retrabalho do lote ${lot} · ${U.brDate(day.date)}`, `<p>Pela política, o retrabalho fica fora do OEE: o tempo sai do tempo planejado e as peças não contam. Confira o que muda neste dia:</p>
       <div class="kpis">${kpi('Tempo do lote fora do OEE', U.fmt(P.minutes), 'min', P.spans.map(([a, b]) => U.range(a, b)).join(' · ') || 'nenhum trecho dentro dos turnos')}${P.setups.length ? kpi('Trocas ligadas ao retrabalho', U.fmt(U.sum(P.setups, x => x.minutes)), 'min', `${P.setups.filter(x => x.def).length} de ${P.setups.length} sugerida(s) para sair do OEE`) : ''}${kpi('Caixas do lote', U.fmt(P.boxes), '', 'não entram na produção')}</div>
@@ -25208,10 +25210,10 @@ const SrvUI = (() => {
       <label class="f wide"><span>Observação (opcional)</span><input type="text" id="rwNote" maxlength="200" placeholder="ex.: retrabalho do lote de setembro, reinspeção"></label>
       <p class="small muted">Vale só para ${U.brDate(day.date)}. Desmarcar o check desfaz: as paradas RTB saem e o lote volta a contar.</p>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rwOk">Marcar como retrabalho</button>`, (el, close) => {
-        el.querySelector('#rwOk').onclick = () => run(() => {
+        el.querySelector('#rwOk').onclick = () => runBase(() => {
           const r = Srv.setDayRework(day.id, lot, true, { note: el.querySelector('#rwNote').value.trim(), removeInside: [...el.querySelectorAll('[data-rmi]:checked')].map(c => c.dataset.rmi), goods: [...el.querySelectorAll('[data-rwg]:checked')].map(c => c.dataset.rwg), setups: [...el.querySelectorAll('[data-rws]:checked')].map(c => c.dataset.rws) });
-          close(); toast(`Lote ${lot}: ${U.fmt(r.minutes)} min fora do OEE · ${r.nEv} parada(s) RTB · ${r.nG} hora(s) acertada(s)${r.nDel ? ` · ${r.nDel} parada(s) removida(s)` : ''}.`);
-        });
+          close(); return r;
+        }, 'Retrabalho do lote ' + lot, 'o', r => `Lote ${lot}: ${U.fmt(r.minutes)} min fora do OEE · ${r.nEv} parada(s) RTB · ${r.nG} hora(s) acertada(s)${r.nDel ? ` · ${r.nDel} parada(s) removida(s)` : ''}.`);
       }, { wide: true, onClose: () => render() });
   }
   function classifyModal(lots) {
@@ -25221,7 +25223,7 @@ const SrvUI = (() => {
       <label class="f wide"><span>Observação (opcional)</span><input type="text" id="clsNote" maxlength="200" placeholder="ex.: retrabalho do lote de setembro"></label>
       <p class="small muted">Retrabalho e ignorados não entram na sugestão de produção boa. O tempo de retrabalho aparece como sugestão opcional de parada, com o tipo que você escolher.</p>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="clsOk">Confirmar</button>`, (el, close) => {
-        el.querySelector('#clsOk').onclick = () => run(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Lotes confirmados.');
+        el.querySelector('#clsOk').onclick = () => runBase(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Situação dos lotes', 'a', 'Lotes confirmados.');
       });
   }
   /* todas=true ("Rever lançamento", depois de Dados conferidos): lista todas as horas com produção ou valor lançado, não só as pendentes,
@@ -25345,7 +25347,7 @@ const SrvUI = (() => {
       for (const o of plan.orders || []) { const x = LOTS.get(String(o.lot || '').trim()); if (!x) continue; const pb = o.qty ? Math.round(o.qty / q) : null, full = pb ? x.n >= pb * 0.995 : false; const it = []; const sS = x.t0.slice(0, 16), sE = x.t1.slice(0, 16); if (o.startReal !== sS) it.push({ f: 'startReal', v: sS }); if (o.endReal !== sE) it.push({ f: 'endReal', v: sE }); if (pb &amp;&amp; !full &amp;&amp; o.qtyReal !== x.n * q) it.push({ f: 'qtyReal', v: x.n * q }); rows.push({ o, it }); }
       const items = []; root.querySelectorAll('[data-sp]:checked').forEach(c => { const [ri, ii] = c.dataset.sp.split('|').map(Number); const r = rows[ri]; if (r &amp;&amp; r.it[ii]) items.push({ orderId: r.o.id, ...r.it[ii] }); });
       if (!items.length) { toast('Marque ao menos uma sugestão.', true); return; }
-      confirmDlg('Aplicar o servidor nas ordens?', `${items.length} campo(s) serão gravados nas ordens com origem "servidor". Você pode editar depois na tabela de ordens.`, 'Aplicar').then(okk => { if (okk) run(() => Srv.applyOrders(plan.month, items), 'Ordens atualizadas.'); });
+      confirmDlg('Aplicar o servidor nas ordens?', `${items.length} campo(s) serão gravados nas ordens com origem "servidor". Você pode editar depois na tabela de ordens.`, 'Aplicar').then(okk => { if (okk) runBase(() => Srv.applyOrders(plan.month, items), 'Ordens', 'as', 'Ordens atualizadas.'); });
     };
     const c = root.querySelector('#spCls'); if (c) c.onclick = () => { const d = db(), byLot = ServerData.orderByLot(d, L); classifyModal([...ServerData.lots(d, L).values()].filter(x => (x.t0.slice(0, 7) === plan.month || x.t1.slice(0, 7) === plan.month) &amp;&amp; !byLot.has(x.lot)).map(x => ({ lot: x.lot, cat: x.cat, n: x.n, kind: ServerData.lotKind(d, L, x.lot) }))); };
   }
@@ -25406,21 +25408,22 @@ App.views.lots = {
     if (q &amp;&amp; !U.debounce) q.onchange = () => { F.q = q.value; renderNow(); };
     const st = root.querySelector('#ltS'); if (st) st.onchange = () => { F.st = st.value; renderNow(); };
     const mm = root.querySelector('#ltM'); if (mm) mm.onchange = () => { F.m = mm.value; renderNow(); };
-    root.querySelectorAll('[data-lnote]').forEach(i => i.onchange = () => run(() => Srv.setLotNote(i.dataset.lnote, i.value), 'Observação salva.'));
-    root.querySelectorAll('[data-lk]').forEach(s => s.onchange = () => run(() => Srv.classifyLots({ [s.dataset.lk]: s.value }), s.value === 'retrabalho' ? 'Lote marcado como retrabalho. Desconte o tempo nos dias com lançamento.' : 'Situação do lote salva.'));
+    root.querySelectorAll('[data-lnote]').forEach(i => i.onchange = () => runBase(() => Srv.setLotNote(i.dataset.lnote, i.value), 'Observação', 'a', 'Observação salva.'));
+    root.querySelectorAll('[data-lk]').forEach(s => s.onchange = () => runBase(() => Srv.classifyLots({ [s.dataset.lk]: s.value }), 'Situação do lote', 'a', s.value === 'retrabalho' ? 'Lote marcado como retrabalho. Desconte o tempo nos dias com lançamento.' : 'Situação do lote salva.'));
     root.querySelectorAll('[data-ldr]').forEach(c => c.onchange = () => {
       const [lot, date] = c.dataset.ldr.split('|'), day = db().productionDays.find(z => !z.deleted &amp;&amp; z.lineId === Srv.LINE &amp;&amp; z.date === date);
       if (day) return SrvUI.reworkModal(day, lot, c.checked);
-      run(() => Srv.markDayLot(date, lot, c.checked ? 'retrabalho' : 'normal'), c.checked ? `${U.brDate(date)} ainda não tem lançamento: o tempo será descontado quando o dia for criado (botão "descontar o tempo" no Lançamento).` : 'Marcação removida.');
+      runBase(() => Srv.markDayLot(date, lot, c.checked ? 'retrabalho' : 'normal'), 'Marcação do lote', 'a', c.checked ? `${U.brDate(date)} ainda não tem lançamento: o tempo será descontado quando o dia for criado (botão "descontar o tempo" no Lançamento).` : 'Marcação removida.');
     });
     root.querySelectorAll('[data-ldapply]').forEach(b => b.onclick = async () => {
       const lot = b.dataset.ldapply, r = this.rows().find(x => x.lot === lot), D = r.days.filter(z => z.kind === 'retrabalho' &amp;&amp; z.day &amp;&amp; !z.applied &amp;&amp; z.day.status !== 'fechado');
       const plans = D.map(z => ({ z, P: ServerData.reworkPlan(db(), z.day, Engine.computeDay(db(), z.day), lot, db().settings) }));
       const ok = await confirmDlg(`Descontar o retrabalho do lote ${lot}?`, `${plans.map(({ z, P }) => `${U.brDate(z.date)}: ${U.fmt(P.minutes)} min fora do OEE${P.inside.length ? `, ${P.inside.length} parada(s) de dentro removida(s)` : ''}${P.goods.length ? `, ${P.goods.length} hora(s) com a produção acertada` : ''}`).join(' · ')}. Para revisar item por item, use o check em cada dia ou o Lançamento.`, 'Descontar');
       if (!ok) return;
-      let n = 0, errs = [];
+      let n = 0, errs = []; const mg = marcaGravacao();
       for (const { z, P } of plans) { try { Srv.setDayRework(z.day.id, lot, true, { removeInside: P.inside.map(e => e.id), goods: P.goods.map(g => g.ivId) }); n++; } catch (e) { errs.push(`${U.brDate(z.date)}: ${e.message}`); } }
-      toast(`Retrabalho descontado em ${n} dia(s).${errs.length ? ' Falhou: ' + errs.join(' · ') : ''}`, !!errs.length);
+      if (n) await avisaGravacao(mg, 'Retrabalho do lote ' + lot, 'o', `Retrabalho descontado em ${n} dia(s).`, prazo10());
+      if (errs.length) toast('Falhou: ' + errs.join(' · '), true);
     });
   }
 };
@@ -25454,14 +25457,14 @@ const SrvDiv = (() => {
     if (needNote) { note = await askReason(x.title, 'Registre o motivo da decisão. Fica na auditoria.', ['conferido com a produção', 'conferido com o PCP', 'erro do servidor / contador', 'erro de apontamento', 'outro']); if (!note) return; }
     const d = db(), q = d.settings.serverBoxQty || 1000;
     const goDay = (to) => { App.sel.date = x.date; App.sel.lineId = Srv.LINE; go(to); };
-    if (x.type === 'lote-sem-ordem') return run(() => Srv.classifyLots({ [x.lot]: choice }, 'pendências'), 'Lote classificado.');
-    if (x.type === 'lote-parado' &amp;&amp; choice === 'encerrado') return run(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: x.n * q }, { orderId: x.orderId, f: 'endReal', v: x.t1.slice(0, 16) }]); Srv.decide(x, choice, note); }, 'Ordem encerrada com a quantidade do servidor.');
-    if (x.type === 'ordem-horario' &amp;&amp; choice === 'usar servidor') return run(() => Srv.applyOrders(x.month, [{ orderId: x.orderId, f: x.f, v: x.v }]), 'Horário do servidor aplicado.');
-    if (x.type === 'ordem-atrasada' &amp;&amp; choice === 'cancelada') return run(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: 0 }]); Srv.decide(x, choice, note); }, 'Ordem marcada como cancelada.');
+    if (x.type === 'lote-sem-ordem') return runBase(() => Srv.classifyLots({ [x.lot]: choice }, 'pendências'), 'Situação do lote', 'a', 'Lote classificado.');
+    if (x.type === 'lote-parado' &amp;&amp; choice === 'encerrado') return runBase(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: x.n * q }, { orderId: x.orderId, f: 'endReal', v: x.t1.slice(0, 16) }]); Srv.decide(x, choice, note); }, 'Ordem', 'a', 'Ordem encerrada com a quantidade do servidor.');
+    if (x.type === 'ordem-horario' &amp;&amp; choice === 'usar servidor') return runBase(() => Srv.applyOrders(x.month, [{ orderId: x.orderId, f: x.f, v: x.v }]), 'Horário da ordem', 'o', 'Horário do servidor aplicado.');
+    if (x.type === 'ordem-atrasada' &amp;&amp; choice === 'cancelada') return runBase(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: 0 }]); Srv.decide(x, choice, note); }, 'Ordem', 'a', 'Ordem marcada como cancelada.');
     if (x.type === 'producao' &amp;&amp; choice === 'revisar') { goDay('launch'); setTimeout(() => { const day = db().productionDays.find(z => z.id === x.dayId); if (day) SrvUI.reviewModal(day); }, 150); return; }
     if (x.type === 'fora-turno' &amp;&amp; choice === 'abrir') return goDay('hourly');
-    if (x.type === 'retrabalho') { const day = db().productionDays.find(z => z.id === x.dayId); if (choice === 'descontar') return day &amp;&amp; SrvUI.reworkModal(day, x.lot, true); return run(() => { Srv.markDayLot(x.date, x.lot, 'normal'); Srv.decide(x, choice, note); }, 'Marcação removida.'); }
-    return run(() => Srv.decide(x, choice, note), 'Decisão registrada.');
+    if (x.type === 'retrabalho') { const day = db().productionDays.find(z => z.id === x.dayId); if (choice === 'descontar') return day &amp;&amp; SrvUI.reworkModal(day, x.lot, true); return runBase(() => { Srv.markDayLot(x.date, x.lot, 'normal'); Srv.decide(x, choice, note); }, 'Marcação', 'a', 'Marcação removida.'); }
+    return runBase(() => Srv.decide(x, choice, note), 'Decisão', 'a', 'Decisão registrada.');
   }
   function section() {
     const all = list(); if (!all.length) return '';
@@ -25475,7 +25478,7 @@ const SrvDiv = (() => {
   function bind(root) {
     const all = list(), L = all.filter(x => !x.decision), D = all.filter(x => x.decision);
     root.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.dv.split('|').map(Number), x = L[i], o = OPTS[x.type][j]; act(x, o[1], !!o[2]); });
-    root.querySelectorAll('[data-dvu]').forEach(b => b.onclick = () => run(() => Srv.decide(D[+b.dataset.dvu], null), 'Divergência reaberta.'));
+    root.querySelectorAll('[data-dvu]').forEach(b => b.onclick = () => runBase(() => Srv.decide(D[+b.dataset.dvu], null), 'Divergência', 'a', 'Divergência reaberta.'));
   }
   return { list, open, section, bind, TYPE };
 })();
@@ -44342,9 +44345,10 @@ function vazio(){return{schema:'vac-paradas',schemaVersion:2,rev:0,revBy:'',revA
 function applyOp(D,op){
  if(op.k==='importar') aplicarImportacao(D,op);
  else if(op.k==='desfazerImportacao') desfazerImportacao(D,op.id);
- else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){const dona=!ix.has(it.id)&amp;&amp;(ed.has(it.id)?donaDaJunta(it.id,L):jaDaOrigem(it.origemRef,L));if(dona){juntaParada(dona,it);continue}   /* AJUSTES: a parada desta origem já entrou por outra estação: a 2ª fica anotada nela */if(ix.has(it.id)){const v=L[ix.get(it.id)];L[ix.get(it.id)]=v.juntas&amp;&amp;!it.juntas?{...it,juntas:v.juntas}:it}else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
- else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).filter(x=>!s.has(x.id));for(const x of D[op.c])if(x.juntas&amp;&amp;x.juntas.some(j=>s.has(j.id)))x.juntas=x.juntas.filter(j=>!s.has(j.id))}
- else if(op.k==='mapf'){if(op.c==='tecnico'&amp;&amp;!(D.eventos||[]).some(e=>e.id===op.id)){const d=donaDaJunta(op.id,D.eventos);if(d)op.id=d.id}const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
+ else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){const dona=!ix.has(it.id)&amp;&amp;(ed.has(it.id)?donaDaJunta(it.id,L):jaDaOrigem(it.origemRef,L));if(dona){juntaParada(dona,it);continue}   /* AJUSTES: a parada desta origem já entrou por outra estação: a 2ª fica anotada nela */if(ix.has(it.id)){const v=L[ix.get(it.id)];L[ix.get(it.id)]=v.juntas?{...it,juntas:v.juntas}:it}else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
+ else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).flatMap(x=>{if(!x.juntas)return s.has(x.id)?[]:[x];const R=x.juntas.filter(j=>!s.has(j.id));if(!s.has(x.id)){x.juntas=R;return[x]}
+  if(!R.length)return[];const{tecnico,...p}=R[0];if(R.length>1)p.juntas=R.slice(1);if(tecnico)(D.tecnico||(D.tecnico={}))[p.id]=tecnico;return[p]})}   /* excluir a primeira não leva junto a da outra estação: ela passa a valer */
+ else if(op.k==='mapf'){if(op.c==='tecnico'&amp;&amp;!(D.eventos||[]).some(e=>e.id===op.id)){const d=donaDaJunta(op.id,D.eventos);if(d){tecnicoDaJunta(D,d,op);return D}}const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
  else if(op.k==='mapdel'){const M=D[op.c]||{};for(const id of op.ids)delete M[id]}
  else if(op.k==='cfg'){D.config=D.config||{};if(op.v==null)delete D.config[op.key];else D.config[op.key]=op.v}
  else if(op.k==='wipe'){D.eventos=[];D.tecnico={};D.validacao={};D.importacoes=[];if(op.what==='tudo')D.acoes=[]}
@@ -44480,6 +44484,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     const chk=await this.findBase();segue();if(!chk||chk.obj.revId!==D.revId){continue}/* outra pessoa gravou junto: reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
     for(const o of ops)if(o.k==='list'&amp;&amp;o.c==='eventos')for(const it of o.items){const d=it.origemRef&amp;&amp;!D.eventos.some(e=>e.id===it.id)&amp;&amp;donaDaJunta(it.id,D.eventos);if(d)toast(`Outra estação já tinha lançado a parada desta limpeza, com ${n0(d.minutos)} min. Os seus ${n0(it.minutos)} min ficaram anotados nela e não somam. Abra a parada e confira a duração.`,1)}
+    {const T=new Map();for(const o of ops)if(o.k==='mapf'&amp;&amp;o.c==='tecnico'){const d=!D.eventos.some(e=>e.id===o.id)&amp;&amp;donaDaJunta(o.id,D.eventos),x=d&amp;&amp;tecnicoDif(D,d,d.juntas.find(j=>j.id===o.id));if(x&amp;&amp;x.length)T.set(o.id,x)}for(const x of T.values())toast(`A parte técnica da primeira parada não foi trocada. A sua ficou anotada nela: ${x.join('; ')}.`,1)}
     vacConfirmou(ops,D,fresh&amp;&amp;fresh.obj);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh&amp;&amp;fresh.obj,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.findBase())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
     if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;   /* PARADAS-5VOLTAS (juiz da coordenação): como nos outros motores, as 5 tentativas sem confirmação não deixam a pendência sem mensagem */
@@ -45153,13 +45158,13 @@ function buscaPagina(k){const R=[];
  return R}
 
 /* ---------- ficha do evento (parte técnica) ---------- */
-function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id)||donaDaJunta(id,Store.data.eventos);if(e)id=e.id;if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{};const c=Cad.code(codigoEf(e));
+function abrirEvento(id){const de=id,e=eventosTodos().find(x=>x.id===id)||donaDaJunta(id,Store.data.eventos);if(e)id=e.id;if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{};const c=Cad.code(codigoEf(e));
  const comps=Cad.componentes(e.equipamento);const dl=(i,L)=>`<datalist id="${i}">${L.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
  const opCod=Cad.codes.filter(x=>x.ativo&amp;&amp;/^\d/.test(x.numero)&amp;&amp;!['velocidade','qualidade'].includes(x.classe==='calculada'?'velocidade':x.classe==='emPecas'?'qualidade':'')).map(x=>`<option value="${x.codigo}"${x.codigo===(t.codigoValidado||'')?' selected':''}>${x.numero} ${x.codigo} · ${esc(x.nome)}</option>`).join('');
  const sug=filaTecnica([e])[0];
  const body=`<div class="grid g2"><div class="card"><div class="row"><b style="font-size:16px">${esc(Cad.eqNome(e.equipamento))}</b><span class="code muted">${esc(e.equipamento)}</span><span class="sp"></span>${grpChip(codigoEf(e))}<span class="pill" style="--tc:${CLASSE[classe(e)][1]}">${CLASSE[classe(e)][0]}</span></div>
   <p style="margin:8px 0"><span class="num">${esc(codLabel(codigoEf(e)))}</span> · ${esc(c?.nome||'código fora do catálogo')}${t.codigoValidado?` <span class="pill info">reclassificado (apontado: ${esc(codLabel(e.codigo))})</span>`:''}</p>
-  <table class="t"><tr><td class="muted">Data / turno</td><td>${br(e.dia)} · ${esc(e.turno||'—')}</td></tr>${(e.juntas||[]).map(j=>`<tr data-junta="${esc(j.id)}"><td class="muted">Lançada também em outra estação</td><td><b>${n0(j.minutos)} min</b>${j.inicio?' às '+esc(j.inicio):''}, ${esc(Cad.eqNome(j.equipamento))}${j.por?', por '+esc(j.por):''}${j.descricao?': '+esc(j.descricao):''}. Não soma nos totais: vale a duração desta ficha.</td></tr>`).join('')}${(()=>{const L=(Ext.equip?.porEvento||{})[e.id]||[],s=(typeof systems==='function'?systems():[]).find(x=>x.id==='equip'),h=x=>s?sysHref(s,x):'Equipamentos.html#'+x;if(!s||s.futuro)return'';return`<tr><td class="muted">OS (Equipamentos)</td><td>${L.map(o=>`<a href="${esc(h('os='+o.id))}" class="code">${esc(o.id)}</a> <span class="pill${['concluída','cancelada'].includes(o.status)?'':' warn'}">${esc(o.status)}</span> `).join('')}<a class="b sm" target="_blank" rel="noopener" href="${esc(h('novaOS='+encodeURIComponent(JSON.stringify({equipamento:e.equipamento,titulo:(c?.nome||codigoEf(e))+(e.descricao?': '+String(e.descricao).slice(0,80):''),descricao:e.descricao||'',origem:{tipo:'paradas',ref:e.id,resumo:`Parada de ${br(e.dia)} ${e.turno||''} · ${n0(e.minutos)} min`,link:vacAquiHref('evento='+e.id)}}))))}">+ Abrir OS</a></td></tr>`})()}${typeof vacNovaAcaoBotao==='function'?`<tr><td class="muted">Planner</td><td>${vacNovaAcaoBotao(acaoPlanner('evento',null,e.id,Cad.eqNome(e.equipamento)+' · '+(c?.nome||codigoEf(e))+' · '+br(e.dia),[e],{eq:e.equipamento,cod:codigoEf(e),ordem:e.ordem}),'+ Ação no Planner')}</td></tr>`:''}${e.ordem?`<tr><td class="muted">Ordem</td><td><span class="code">${esc(e.ordem)}</span> ${typeof vacFichaBotao==='function'?vacFichaBotao(e.ordem):''}</td></tr>`:''}<tr><td class="muted">Início · fim</td><td>${esc(e.inicio||'—')} · ${esc(e.fim||'—')}</td></tr>
+  <table class="t"><tr><td class="muted">Data / turno</td><td>${br(e.dia)} · ${esc(e.turno||'—')}</td></tr>${(e.juntas||[]).map(j=>`<tr data-junta="${esc(j.id)}"><td class="muted">Lançada também em outra estação</td><td><b>${n0(j.minutos)} min</b>${j.inicio?' às '+esc(j.inicio):''}, ${esc(Cad.eqNome(j.equipamento))}${j.por?', por '+esc(j.por):''}${j.descricao?': '+esc(j.descricao):''}. Não soma nos totais: vale a duração desta ficha.${(d=>d.length?`<div data-junta-tec>Parte técnica de lá${j.tecnico.por?', por '+esc(vacPessoa.nome(j.tecnico.porId,j.tecnico.por)):''}${j.tecnico.em?' em '+esc(br(j.tecnico.em)):''}, diferente desta: ${esc(d.join('; '))}.</div>`:'')(tecnicoDif(Store.data,e,j))}</td></tr>`).join('')}${(()=>{const L=(Ext.equip?.porEvento||{})[e.id]||[],s=(typeof systems==='function'?systems():[]).find(x=>x.id==='equip'),h=x=>s?sysHref(s,x):'Equipamentos.html#'+x;if(!s||s.futuro)return'';return`<tr><td class="muted">OS (Equipamentos)</td><td>${L.map(o=>`<a href="${esc(h('os='+o.id))}" class="code">${esc(o.id)}</a> <span class="pill${['concluída','cancelada'].includes(o.status)?'':' warn'}">${esc(o.status)}</span> `).join('')}<a class="b sm" target="_blank" rel="noopener" href="${esc(h('novaOS='+encodeURIComponent(JSON.stringify({equipamento:e.equipamento,titulo:(c?.nome||codigoEf(e))+(e.descricao?': '+String(e.descricao).slice(0,80):''),descricao:e.descricao||'',origem:{tipo:'paradas',ref:e.id,resumo:`Parada de ${br(e.dia)} ${e.turno||''} · ${n0(e.minutos)} min`,link:vacAquiHref('evento='+e.id)}}))))}">+ Abrir OS</a></td></tr>`})()}${typeof vacNovaAcaoBotao==='function'?`<tr><td class="muted">Planner</td><td>${vacNovaAcaoBotao(acaoPlanner('evento',null,e.id,Cad.eqNome(e.equipamento)+' · '+(c?.nome||codigoEf(e))+' · '+br(e.dia),[e],{eq:e.equipamento,cod:codigoEf(e),ordem:e.ordem}),'+ Ação no Planner')}</td></tr>`:''}${e.ordem?`<tr><td class="muted">Ordem</td><td><span class="code">${esc(e.ordem)}</span> ${typeof vacFichaBotao==='function'?vacFichaBotao(e.ordem):''}</td></tr>`:''}<tr><td class="muted">Início · fim</td><td>${esc(e.inicio||'—')} · ${esc(e.fim||'—')}</td></tr>
   <tr><td class="muted">Tempo total de parada</td><td>${n0(e.minutos)} min${(e.ocorrencias||1)>1?` · ${e.ocorrencias} ocorrências`:''}</td></tr>
   <tr><td class="muted">Espera · reparo</td><td>${fmtMin(t.esperaMin)} · ${fmtMin(t.reparoMin)}</td></tr><tr><td class="muted">O que aconteceu</td><td>${esc(e.descricao||'—')}</td></tr>
   ${e.obs?`<tr><td class="muted">Observação</td><td>${esc(e.obs)}</td></tr>`:''}<tr><td class="muted">Apontado por</td><td>${esc(e.por||'—')} · ${esc(e.origem)}</td></tr>
@@ -45185,9 +45190,11 @@ function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id)||donaDaJunta(
  const read=()=>({trocouPeca:$('#tTroca').value===''?null:$('#tTroca').value==='1',componente:$('#tComp').value.trim(),modo:$('#tModo').value.trim(),acao:$('#tAcao').value.trim(),os:$('#tOS').value.trim(),tecnico:$('#tTec').value.trim(),
   esperaMin:$('#tEsp').value===''?null:+$('#tEsp').value,reparoMin:$('#tRep').value===''?null:+$('#tRep').value,codigoValidado:$('#tCod').value||null,causa:$('#tCausa').value.trim(),causaConfirmada:$('#tConf').checked||null});
  let ini=null;const md=modal({title:'Parada · '+br(e.dia),body,wide:true,guard:()=>JSON.stringify(read())!==ini,
-  buttons:[...(e.origem==='manual'||e.origem==='tally'?[{t:'Excluir parada',crit:1,fn:()=>{if(!confirm('Excluir esta parada lançada aqui?'))return false;Store.commit({k:'del',c:'eventos',ids:[e.id],aud:'excluiu parada '+e.id})}}]:[]),
+  buttons:[...(e.origem==='manual'||e.origem==='tally'?[{t:'Excluir parada',crit:1,fn:()=>{const j=de!==e.id&amp;&amp;(e.juntas||[]).find(x=>x.id===de);   /* aberta pelo número da juntada: exclui só ela */
+   if(!(j?paradaConfirma(de,e,`Excluir só a sua, de ${n0(j.minutos)} min? A ${e.id} continua valendo.`):confirm('Excluir esta parada lançada aqui?'+((e.juntas||[]).length?` A da outra estação, de ${n0(e.juntas[0].minutos)} min, passa a valer no lugar dela.`:''))))return false;const x=j?de:e.id;Store.commit({k:'del',c:'eventos',ids:[x],aud:'excluiu parada '+x})}}]:[]),
    {t:'Cancelar',fn:()=>{}},{t:'Salvar',pri:1,fn:()=>{const f=read();const tp=f.trocouPeca;
    if([f.esperaMin,f.reparoMin].some(v=>v!=null&amp;&amp;(!Number.isFinite(v)||v<0))){toast('Informe tempos de espera e reparo válidos.',1);return false}
+   {const d=!Store.data.eventos.some(x=>x.id===e.id)&amp;&amp;donaDaJunta(e.id,Store.data.eventos);if(d?!paradaConfirma(e.id,d,'O que já está preenchido nela não muda; o seu fica anotado. Salvar?'):de!==e.id&amp;&amp;!paradaConfirma(de,e,'Salvar a parte técnica dela?'))return false}   /* juntada à de outra estação */
    /* nome mostrado e não mudado mantém o ID; digitado (nome ou ID) passa pelo cadastro */
    const P=f.tecnico===nomeTec(t,e)&amp;&amp;(t.tecnicoId||t.tecnico||e.tecnicoForms)?{nome:f.tecnico,id:idTec(t,e)}:vacPessoa.deTexto(f.tecnico);f.tecnico=P.nome;f.tecnicoId=P.id;
    Store.commit({k:'mapf',c:'tecnico',id:e.id,f:{...f,trocouPeca:tp,por:user(),porId:vacPessoa.eu().id,em:new Date().toISOString()},aud:'parte técnica '+e.id});toast('Parte técnica salva')}}],
@@ -45198,7 +45205,24 @@ function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id)||donaDaJunta(
 function jaDaOrigem(ref,L){return ref?L.find(e=>e.origemRef===ref&amp;&amp;!e.excluido)||null:null}
 /* a mesma origem lançada por duas estações: conta a que já está na base; a outra fica inteira em `juntas` (aditivo), à vista na ficha, sem somar minutos */
 function donaDaJunta(id,L){return(L||[]).find(e=>(e.juntas||[]).some(j=>j.id===id))||null}
-function juntaParada(dona,it){const{juntas,...x}=it;dona.juntas=[...(dona.juntas||[]).filter(j=>j.id!==it.id),x]}
+function juntaParada(dona,it){const{juntas,...x}=it,ja=(dona.juntas||[]).find(j=>j.id===it.id);if(ja&amp;&amp;ja.tecnico)x.tecnico=ja.tecnico;dona.juntas=[...(dona.juntas||[]).filter(j=>j.id!==it.id),x]}
+/* a parte técnica da segunda fica inteira na anotação e só ACRESCENTA à da primeira: campo vazio recebe, preenchido nunca é trocado. O código validado não entra:
+   a primeira já tem código, e trocá-lo mudaria a classe e o MTTR. Espera e reparo entram só se couberem na duração da primeira */
+const TEC_CAMPOS={trocouPeca:'Trocou peça',componente:'Componente',modo:'Modo',acao:'Ação',os:'OS',tecnico:'Técnico',esperaMin:'Espera',reparoMin:'Reparo',codigoValidado:'Código',causa:'Causa'};
+const tecTem=v=>v!=null&amp;&amp;v!=='';
+function tecAtual(D,dona){const t=(D.tecnico||{})[dona.id]||{};return{...t,trocouPeca:t.trocouPeca??dona.trocouPeca,componente:t.componente||dona.peca||'',tecnico:nomeTec(t,dona),tecnicoId:idTec(t,dona),codigoValidado:t.codigoValidado||dona.codigo}}
+function tecnicoDaJunta(D,dona,op){const j=dona.juntas.find(x=>x.id===op.id),t=j.tecnico||(j.tecnico={}),M=D.tecnico||(D.tecnico={}),a={...(M[dona.id]||{})},nova=!Object.keys(a).length,at=tecAtual(D,dona);let n=0;
+ for(const[k,v]of Object.entries(op.f)){if(tecTem(v))t[k]=v;else delete t[k]}
+ const poe=(k,v)=>{if(tecTem(v)){a[k]=v;n++}};
+ for(const k of['trocouPeca','componente','modo','acao','os','causa'])if(!tecTem(at[k]))poe(k,op.f[k]);
+ if(!at.tecnico&amp;&amp;!at.tecnicoId){poe('tecnico',op.f.tecnico);poe('tecnicoId',op.f.tecnicoId)}
+ for(const k of['esperaMin','reparoMin'])if(!tecTem(a[k])&amp;&amp;tecTem(op.f[k])&amp;&amp;(+a.esperaMin||0)+(+a.reparoMin||0)+ +op.f[k]<=dona.minutos)poe(k,op.f[k]);
+ if(op.f.causaConfirmada&amp;&amp;!a.causaConfirmada&amp;&amp;a.causa&amp;&amp;a.causa===op.f.causa)poe('causaConfirmada',true);
+ if(n){if(nova)for(const k of['por','porId','em'])if(tecTem(op.f[k]))a[k]=op.f[k];M[dona.id]=a}}
+/* o que a parte técnica da segunda tem de diferente da que vale */
+function tecnicoDif(D,dona,j){const t=j&amp;&amp;j.tecnico,a=tecAtual(D,dona);if(!t)return[];const v=(k,x)=>k==='trocouPeca'?(x?'sim':'não'):/Min$/.test(k)?fmtMin(x):k==='codigoValidado'?codLabel(x):String(x);
+ return Object.keys(TEC_CAMPOS).filter(k=>tecTem(t[k])&amp;&amp;(k==='tecnico'?(t.tecnicoId||t.tecnico)!==(a.tecnicoId||a.tecnico):t[k]!==a[k])).map(k=>`${TEC_CAMPOS[k]}: ${k==='tecnico'?nomeTec(t):v(k,t[k])}`)}
+const paradaConfirma=(de,a,acao)=>confirm(`A parada ${de} foi juntada à ${a.id}, lançada em outra estação para a mesma limpeza.\n\nA ${a.id} vale ${n0(a.minutos)} min, com ${codLabel(codigoEf(a))}. ${acao}`);
 function rotaNovaParada(txt){let p=null;try{p=JSON.parse(txt)}catch(e){}try{history.replaceState(history.state,'','#aba=eventos')}catch(e){}App.go('eventos');
  if(!p||typeof p!=='object'||Array.isArray(p))return toast('Link de parada inválido',1);if(vacSemSessao())return vacLinkEspera.guarda('#novaParada='+encodeURIComponent(txt));if(!vacPodeAqui('lancar'))return toast('Seu perfil não permite lançar paradas. Nada foi gravado.',1);
  const s=(k,n)=>typeof p[k]==='string'?p[k].slice(0,n):'',ja=jaDaOrigem(s('origemRef',200),Store.data.eventos);if(ja){toast('Esta parada já foi lançada. Nada foi repetido.');return abrirEvento(ja.id)}
@@ -46092,8 +46116,8 @@ function osDoAtendimento(D,id){return D.os.find(o=>o.origem?.ref==='celular:'+id
 const refPonto=(atendimento,ponto)=>'celular:'+atendimento+':p'+ponto;
 function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.eventos.push({id:op.id,em:op.em,por:op.por,...x})};const up=(L,it,k='id')=>{const i=L.findIndex(x=>x[k]===it[k]);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
  if(op.k==='os'){const ja=D.os.some(o=>o.id===op.it.id)?null:osDaLimpeza(op.it.origem,D);
-  if(ja){if(!OS_TROCA.has(D))OS_TROCA.set(D,new Map());OS_TROCA.get(D).set(op.it.id,ja.id);   /* a 2ª estação não perde nada: o que ela escreveu fica na OS que já estava, e o resto da fila segue para ela */
-   const L=ja.apontamentos||(ja.apontamentos=[]),it=op.it;if(!L.some(a=>a.osUnida===it.id))L.push({id:'uni-'+it.id,osUnida:it.id,em:op.em||it.criadaEm,por:op.por||'',porId:op.porId||'',txt:[`Também aberta em outra estação, como ${it.id}: ${it.titulo||''}`,it.descricao,it.responsavel&amp;&amp;'Responsável: '+it.responsavel,it.programadaPara&amp;&amp;'Programada para '+br(it.programadaPara),it.sapNota&amp;&amp;'Nota SAP '+it.sapNota].filter(Boolean).join('. ')})}
+  if(ja){if(!OS_TROCA.has(D))OS_TROCA.set(D,new Map());OS_TROCA.get(D).set(op.it.id,ja.id);   /* a 2ª estação não perde nada: o que ela escreveu fica na OS que já estava, e o resto da fila só acrescenta a ela (osSoma) */
+   const L=ja.apontamentos||(ja.apontamentos=[]),it=op.it;if(!L.some(a=>a.osUnida===it.id)){const de=ja.status,dif=osSoma(ja,it,op,1);if(ja.status!==de)ev({os:ja.id,tipo:'status',de,para:ja.status});for(const a of it.apontamentos||[])if(!L.some(x=>x.id===a.id))L.push(clone(a));L.push({id:'uni-'+it.id,osUnida:it.id,em:op.em||it.criadaEm,por:op.por||'',porId:op.porId||'',txt:[`Também aberta em outra estação, como ${it.id}: ${it.titulo||''}`,it.descricao,it.responsavel&amp;&amp;'Responsável: '+it.responsavel,it.programadaPara&amp;&amp;'Programada para '+br(it.programadaPara),it.sapNota&amp;&amp;'Nota SAP '+it.sapNota,...dif.filter(t=>/^(Tipo|Prioridade|Equipamento):/.test(t))].filter(Boolean).join('. ')})}}
   else if(!D.os.some(o=>o.id===op.it.id)){D.os.push(clone(op.it));ev({os:op.it.id,tipo:'criação',para:op.it.status})}}
  else if(op.k==='fimCel'){
   const o=D.os.find(x=>x.id===op.ac);
@@ -46129,20 +46153,32 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  }
  else if(op.k==='rap'){const L=D.rapidos||(D.rapidos=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
  else if(op.k==='rot'){const L=D.rotinas||(D.rotinas=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
- else if(op.k==='osc'){const o=osDaOp(D,op);if(!o)return D;if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id)){if(op.outraOS&amp;&amp;op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}return D}   /* na OS que juntou duas estações, o texto de quem concluiu depois também fica. Concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
+ else if(op.k==='osc'){const o=osDaOp(D,op);if(!o)return D;if(o.id!==op.ac){osAcrescenta(D,o,op);return D}
+  if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id))return D;   /* concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
  for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:o.id,...op.ev})}
  else if(op.k==='apont'){const o=osDaOp(D,op);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
  else if(op.k==='tagvig'){const t=D.tags.find(x=>x.codigo===op.cod);/* 1.0.23 · A11 (auditoria 28/11/2026): na reaplicação da fila, segunda vigência da TAG com a mesma data de início não entra (a vigente deixaria de depender da data) */if(t&amp;&amp;!t.vigencias.some(v=>v.id===op.vig.id)){if(t.vigencias.some(v=>v.de===op.vig.de))console.warn('tagvig: vigência de '+op.cod+' começando em '+op.vig.de+' já existe; a outra fica de fora');else t.vigencias.push(clone(op.vig))}}
  else if(op.k==='tagdes'){const t=D.tags.find(x=>x.codigo===op.cod);if(!t)return D;const i=t.vigencias.findIndex(v=>v.id===op.vid);if(i>=0){const v=t.vigencias.splice(i,1)[0];(t.vigenciasDesativadas||(t.vigenciasDesativadas=[])).push({...v,desativadaEm:op.em,desativadaPor:op.por,motivo:op.motivo||''})}}
  else if(op.k==='pad')up(D.padroes,op.it);
- else if(op.k==='anom'){if(op.it.os&amp;&amp;!D.os.some(o=>o.id===op.it.os)&amp;&amp;osTroca(D,op.it.os))op.it.os=osTroca(D,op.it.os);up(D.anomalias,op.it)}
+ else if(op.k==='anom'){const d=op.it.os&amp;&amp;!D.os.some(o=>o.id===op.it.os)&amp;&amp;osTroca(D,op.it.os);up(D.anomalias,d?{...op.it,os:d}:op.it)}
  return D}
 
 /* o mesmo item aberto por duas estações vira uma OS só: vale a que já está na base. A troca do número fica anotada (OS_TROCA, na fila; osUnida, no apontamento gravado)
    para as outras alterações acharem a OS certa, inclusive depois de reler a base */
 const OS_TROCA=new WeakMap(),osTroca=(D,id)=>(OS_TROCA.get(D)||new Map()).get(id)||(D.os.find(o=>(o.apontamentos||[]).some(a=>a.osUnida===id))||{}).id;
-const osDaOp=(D,op)=>{const o=D.os.find(x=>x.id===op.ac);if(o)return o;const id=osTroca(D,op.ac),q=id&amp;&amp;D.os.find(x=>x.id===id);if(q){op.ac=id;op.outraOS=true}return q};
+const osDaOp=(D,op)=>{const o=D.os.find(x=>x.id===op.ac);if(o)return o;const id=osTroca(D,op.ac),q=id&amp;&amp;D.os.find(x=>x.id===id);return q};   /* op.ac não muda: se a base mudar antes de gravar, a fila procura de novo */
+/* regra única da OS juntada: a segunda só ACRESCENTA à primeira. Campo vazio recebe; preenchido nunca é trocado; a situação só avança (cancelar a segunda encerra só ela).
+   Devolve o que ficou diferente, para anotar. nova: vem da abertura (campo em branco e situação inicial não são divergência) */
+const OS_ORDEM={aberta:0,programada:1,'em execução':2,'concluída':3},OS_CAMPOS={equipamento:'Equipamento',titulo:'O que fazer',descricao:'Detalhe',tipo:'Tipo',responsavel:'Responsável',prioridade:'Prioridade',programadaPara:'Programada para',sapNota:'Nota SAP'};
+function osSoma(a,f,op,nova){const tem=v=>v!=null&amp;&amp;v!=='',dif=[],mostra=(k,v)=>!tem(v)?'em branco':k==='programadaPara'?br(v):k==='tipo'?tpNome(v):k==='prioridade'?(PRIO.find(x=>x[0]===v)||[v,v])[1]:String(v);
+ for(const k in OS_CAMPOS)if(k in f&amp;&amp;k!=='responsavel'&amp;&amp;(f[k]??'')!==(a[k]??'')){if(!tem(a[k]))a[k]=f[k];else if(tem(f[k])||!nova)dif.push(`${OS_CAMPOS[k]}: ${mostra(k,f[k])} (aqui: ${mostra(k,a[k])})`)}
+ if('responsavel'in f||'responsavelId'in f){const q=x=>x.responsavelId||x.responsavel||'';if(!q(a)){if(q(f)){a.responsavel=f.responsavel||'';a.responsavelId=f.responsavelId||''}}else if(q(a)!==q(f)&amp;&amp;(q(f)||!nova))dif.push(`Responsável: ${nomeOS(f)||'em branco'} (aqui: ${nomeOS(a)})`)}
+ const p=f.status;if(p){if(OS_ORDEM[p]>OS_ORDEM[a.status]){a.status=p;if(p==='concluída')a.concluidaEm=f.concluidaEm||op.em}else if(p!==a.status&amp;&amp;!nova)dif.push(`Situação: ${osNome(p)} (aqui: ${osNome(a.status)})`);else if(p==='concluída'&amp;&amp;!nova)dif.push('Também concluída em '+brh(f.concluidaEm||op.em))}
+ return dif}
+function osAcrescenta(D,a,op){if(D.eventos.some(e=>e.id===op.id))return;const L=a.apontamentos||(a.apontamentos=[]),poe=x=>{if(!L.some(y=>y.id===x.id))L.push(clone(x))},de=a.status,dif=osSoma(a,op.f||{},op);if(op.ap)poe(op.ap);
+ if(dif.length)poe({id:'dv-'+op.id,osDe:op.ac,em:op.em,por:op.por||'',porId:op.porId||'',txt:`Na ${op.ac}, aberta em outra estação: ${dif.join('; ')}. A ${a.id} não mudou nisso.`});
+ a.atualizadaEm=op.em;const ev={id:op.id,em:op.em,por:op.por,os:a.id};D.eventos.push(de!==a.status?{...ev,tipo:'status',de,para:a.status}:{...ev,tipo:dif.length||op.ap?'apontamento':'edição'})}
 /* AJUSTES (01/01/2027) · OS de um item NOK da limpeza (origem cil|execução|item): uma só por item, aqui e na releitura da base; cancelada não conta */
 function osDaLimpeza(og,D){const r=String((og||{}).ref||'');return r.startsWith('cil|')?D.os.find(x=>x.origem&amp;&amp;x.origem.ref===r&amp;&amp;!/cancel/i.test(x.status||''))||null:null}
 /* ---------- Store: igual ao de Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
@@ -46248,7 +46284,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}segue();
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    for(const o of ops)if(o.k==='os'&amp;&amp;!D.os.some(x=>x.id===o.it.id)){const d=osTroca(D,o.it.id);if(d)toast(`Outra estação já tinha aberto a ${d} para este item da limpeza. O que você registrou na ${o.it.id} (abertura, apontamentos e situação) foi para a ${d}.`,1)}
+    for(const o of ops)if(o.k==='os'&amp;&amp;!D.os.some(x=>x.id===o.it.id)){const d=osTroca(D,o.it.id);if(d)toast(`Outra estação já tinha aberto a ${d} para este item da limpeza. O que você registrou na ${o.it.id} (abertura, apontamentos e situação) foi acrescentado à ${d}, que está ${osNome(D.os.find(x=>x.id===d).status)}. O que era diferente ficou anotado nela, sem trocar nada.`,1)}
+    {const T=ops.filter(o=>o.k==='osc').map(o=>{const a=osDaOp(D,o);return a&amp;&amp;a.id!==o.ac&amp;&amp;(a.apontamentos||[]).find(x=>x.id==='dv-'+o.id)}).filter(Boolean);if(T.length)toast(T.map(a=>a.txt).join(' '),1)}
     vacConfirmou(feito,D,fresh);osRecusadas([...recusadas],D);if(this.fila)this.fila.confirmar(feito);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
@@ -46686,14 +46723,14 @@ function viewOS(){if(String(App.f.eq||'').startsWith('area:')&amp;&amp;!areaEq()
  const h=hoje(),h7=addDias(h,7),ab0=D.os.filter(o=>eqCabe(App.f.eq,o.equipamento)&amp;&amp;osAberta(o)),venc=o=>o.programadaPara&amp;&amp;o.programadaPara>=h&amp;&amp;o.programadaPara<=h7,
   PZ={atr:o=>osAtrasadaEm(o,h),sete:venc,sem:o=>!o.programadaPara},C={'':ab0.length,atr:ab0.filter(PZ.atr).length,sete:ab0.filter(venc).length,sem:ab0.filter(PZ.sem).length};if(App.f.st==='abertas')L=L.filter(osAberta);else if(App.f.st)L=L.filter(o=>o.status===App.f.st);if(App.f.eq)L=L.filter(o=>eqCabe(App.f.eq,o.equipamento));if(App.f.pz&amp;&amp;PZ[App.f.pz])L=L.filter(o=>osAberta(o)&amp;&amp;PZ[App.f.pz](o));
  if(q)L=L.filter(o=>norm([o.id,o.titulo,o.descricao,o.responsavel,o.sapNota,(o.origem||{}).resumo].join(' ')).includes(q));L.sort((a,b)=>(osAberta(b)-osAberta(a))||(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999'));
- if(App.osSel&amp;&amp;!D.os.some(o=>o.id===App.osSel))App.osSel=osTroca(D,App.osSel)||App.osSel;const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
+ if(App.osSel&amp;&amp;!D.os.some(o=>o.id===App.osSel)){const d=osTroca(D,App.osSel);if(d){App.osJunta={de:App.osSel,id:d};App.osSel=d}}const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
  const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
  return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
   <select id="fEq"><option value="">Equipamento: todos</option>${areaEq().lista.length?`<optgroup label="Área (com subsistemas)">${areaEq().lista.map(a=>`<option value="area:${esc(a.codigo)}"${App.f.eq==='area:'+a.codigo?' selected':''}>Área ${esc(a.rotulo)}</option>`).join('')}</optgroup>`:''}${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osEnvCel" title="Manda ao celular a lista das OS abertas (QR ou arquivo): o app avisa quando já existe OS aberta no equipamento">Enviar OS ao celular</button><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
  <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det" data-vira-de="os|${esc(sel.id)}">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
- <h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
+ ${App.osJunta&amp;&amp;App.osJunta.id===o.id?`<p class="small" role="status" data-osjunta>A ${esc(App.osJunta.de)}, que você abriu, foi juntada a esta. O que você mudar aqui vale para a ${esc(o.id)}.</p>`:''}<h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
  <div class="row btns">${ab?OS_ST.filter(s=>OS_ABERTA.includes(s[0])&amp;&amp;s[0]!==o.status).map(s=>`<button class="b sm" data-st="${s[0]}">${s[1]}</button>`).join('')+'<button class="b sm pri" data-st="concluída">Concluir</button><button class="b sm crit" data-st="cancelada">Cancelar</button>':'<button class="b sm" data-st="aberta">Reabrir</button>'}<button class="b sm" data-ed>Editar</button></div>
  <div class="sec2"><h4>Origem</h4><div class="small">${org.tipo==='paradas'?`Evento do Paradas <span class="code">${esc(org.ref||'')}</span>`:org.tipo==='anomalia'?'Anomalia AM/TPM':'Aberta aqui'}${org.resumo?' · '+esc(org.resumo):''}${vacLinkSeguro(org.link)?` · <a href="${esc(vacLinkSeguro(org.link))}">abrir na origem ↗</a>`:''}</div></div>
  <div class="sec2"><h4>Programação</h4><div class="small">Responsável ${esc(nomeOS(o)||'—')} · prioridade ${esc((PRIO.find(x=>x[0]===o.prioridade)||[0,'—'])[1])} · programada ${br(o.programadaPara)}${o.sapNota?` · nota/OS SAP PM <span class="code">${esc(o.sapNota)}</span>`:''}${o.concluidaEm?' · concluída '+brh(o.concluidaEm):''}</div></div>
@@ -46789,7 +46826,7 @@ function formOS(o0,p={}){const ed=!!o0,o=o0||{equipamento:p.equipamento||App.eq|
   <label>Responsável<input id="oR" list="dlPessoasOS" value="${esc(nomeOS(o))}"><datalist id="dlPessoasOS">${vacPessoa.opcoes(esc)}</datalist></label><label>Prioridade<select id="oP">${PRIO.map(([v,n])=>`<option value="${v}"${o.prioridade===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label>Programada para<input type="date" id="oZ" value="${esc(o.programadaPara||'')}"></label><label><span>Nota/OS SAP PM ${help('Opcional: o número da nota ou da OS no SAP PM, quando a manutenção abre lá também. Guardado como texto.')}</span><input id="oS" value="${esc(o.sapNota||'')}"></label></div>`,
   aoAbrir:bg=>{if(ed)ini=ler(bg)},acao:bg=>{const f=ler(bg);if(!f.equipamento||!f.titulo){toast('Escolha o equipamento e diga o que fazer',1);return false}
-   if(ed){/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length)Store.commit({k:'osc',ac:o0.id,f:m,ev:{tipo:'edição'}});return}
+   if(ed){const d=!Store.data.os.some(x=>x.id===o0.id)&amp;&amp;osTroca(Store.data,o0.id);if(d&amp;&amp;!osConfirma(o0.id,Store.data.os.find(x=>x.id===d),'O que já está preenchido nela não muda; o seu valor fica anotado. Gravar'))return false;/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length)Store.commit({k:'osc',ac:o0.id,f:m,ev:{tipo:'edição'}});return}
    const dela=osDaLimpeza(o.origem,Store.data);if(dela){App.osSel=dela.id;toast(`Este item da limpeza já tem a ${dela.id}. Nada foi repetido.`,1);return}
    const it={id:novoId('OS'),...f,status:f.programadaPara?'programada':'aberta',origem:o.origem||{tipo:'manual'},criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:[]};
    Store.commit({k:'os',it});if(p.anomalia)Store.commit({k:'anom',it:{...p.anomalia,os:it.id}});App.osSel=it.id;toast('OS aberta: '+it.id)}})}
@@ -47078,15 +47115,17 @@ function concluirOS(o){const ja=$('.mod-bg #ocFeito');if(ja)return ja.focus();  
   if(m&amp;&amp;!(/^\d{1,5}$/.test(m)&amp;&amp;+m<=10080)){toast('Tempo de conserto: informe os minutos, só com números (até 7 dias), ou deixe em branco.',1);$('#ocMin',bg).focus();return false}
   const bt=$('[data-ok]',bg),naoDa=m=>{mudouFora(m)};if(bt.disabled)return false;bt.disabled=true;
   (async()=>{await Store.reload();if(!bg.isConnected)return;const n=Store.data.os.find(x=>x.id===id);
-  if(!n)return naoDa('A '+id+' não está mais na base. Nada foi alterado.');if(n.status!==visto)return naoDa(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
+  const d=!n&amp;&amp;osTroca(Store.data,id);if(!n&amp;&amp;!d)return naoDa('A '+id+' não está mais na base. Nada foi alterado.');if(d&amp;&amp;!osConfirma(id,Store.data.os.find(x=>x.id===d),'O que você escreveu entra nela. Concluir'))return;if(n&amp;&amp;n.status!==visto)return naoDa(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
   const em=new Date().toISOString();if($('#apNovo')&amp;&amp;$('#apNovo').value.trim()===dig)$('#apNovo').value='';
-  mudaOS(n,'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
+  mudaOS(n||{id,status:visto},'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
 /* conclusão que esperava na fila e encontrou a OS já concluída ou cancelada no arquivo: nada foi alterado; o que a pessoa digitou aparece para ela decidir */
 const osRecusada=(op,D)=>!!op.soAberta&amp;&amp;!D.eventos.some(e=>e.id===op.id)&amp;&amp;D.os.some(o=>o.id===op.ac);
 function osRecusadas(ops,D){for(const op of ops){const o=D.os.find(x=>x.id===op.ac);
- const ap=op.ap,dig=ap&amp;&amp;!op.outraOS?[ap.txt,ap.consertoMin!=null?'conserto '+durM(ap.consertoMin):''].filter(Boolean).join(' · '):'';
+ const ap=op.ap,dig=ap?[ap.txt,ap.consertoMin!=null?'conserto '+durM(ap.consertoMin):''].filter(Boolean).join(' · '):'';
  toast(`${o.id} já estava ${osNome(o.status)} em outra estação. Nada foi alterado.`,1);
- janela({titulo:o.id+' não foi concluída daqui',ok:'Entendi',corpo:`<p>Outra estação já tinha deixado a OS como <b>${esc(osNome(o.status))}</b>. Nada foi alterado.</p>${dig?`<p>O que você digitou e não foi gravado: “${esc(dig)}”. Se fizer falta, registre em “O que foi feito”, na OS.</p>`:''}${ap&amp;&amp;op.outraOS?'<p>O que você digitou foi guardado nos apontamentos dela.</p>':''}`,acao:()=>{}})}}
+ janela({titulo:o.id+' não foi concluída daqui',ok:'Entendi',corpo:`<p>Outra estação já tinha deixado a OS como <b>${esc(osNome(o.status))}</b>. Nada foi alterado.</p>${dig?`<p>O que você digitou e não foi gravado: “${esc(dig)}”. Se fizer falta, registre em “O que foi feito”, na OS.</p>`:''}`,acao:()=>{}})}}
+/* a OS aberta aqui foi juntada à de outra estação: o que se fizer daqui em diante mexe na outra, então pergunta antes, com a situação dela agora */
+const osConfirma=(de,a,acao)=>confirm(`A ${de} foi juntada à ${a.id}, aberta em outra estação para o mesmo item.\n\nA ${a.id} está ${osNome(a.status)}${nomeOS(a)?', com '+nomeOS(a):''}. ${acao} mesmo assim?`);
 const mudouFora=m=>{toast(m,1);renderGuardando()};
 function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  /* 3.1.3 · EQ-TROCA: o item clicado fica destacado na hora (e a ficha atual esmaecida) e a troca vem no quadro seguinte, depois de pintar;
@@ -47114,16 +47153,18 @@ function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  if(!App.gavKey){App.gavKey=1;document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&amp;&amp;App.gav&amp;&amp;!document.querySelector('.mod-bg')){const c=App.gav;App.gav=null;render();const b=document.querySelector('[data-eqgav="'+c+'"]');if(b)b.focus()}})}
  $$('[data-fsub]').forEach(x=>x.onclick=ev=>{ev.preventDefault();App.fsub=x.dataset.fsub;render()});
  $$('[data-eqos]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=x.dataset.eqos;App.f.st='abertas';ir('os')});
- $$('[data-osb]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();const k=x.dataset.osb;App.osSel=App.osSel===k&amp;&amp;App.tab==='os'?null:k;if(App.tab!=='os')ir('os');else render()});
- $$('[data-os]').forEach(x=>x.onclick=()=>{App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
+ $$('[data-osb]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();App.osJunta=null;const k=x.dataset.osb;App.osSel=App.osSel===k&amp;&amp;App.tab==='os'?null:k;if(App.tab!=='os')ir('os');else render()});
+ $$('[data-os]').forEach(x=>x.onclick=()=>{App.osJunta=null;App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
  $$('[data-osir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.osSel=x.dataset.osir;ir('os')});
  $$('[data-an2os]').forEach(x=>x.onclick=()=>{const a=Store.data.anomalias.find(y=>y.id===x.dataset.an2os);if(!a)return mudouFora('Esta anomalia não está mais na base. Nada foi alterado.');if(a.os)return mudouFora('Esta anomalia já tem a '+a.os+', aberta em outra estação. Nada foi alterado.');formOS(null,{equipamento:a.equipamento,titulo:'Anomalia: '+a.descricao.slice(0,80),descricao:a.descricao,tipo:'anomalia',origem:{tipo:'anomalia',ref:a.id,resumo:'Anomalia de '+brh(a.em)},anomalia:a})});
  const tag=(c,f)=>{const t=Store.data.tags.find(t=>t.codigo===c);if(!t)return mudouFora('A TAG '+c+' não está mais na base. Nada foi alterado.');f(t)};$$('[data-tagv]').forEach(x=>x.onclick=()=>tag(x.dataset.tagv,formTagVig));$$('[data-tagh]').forEach(x=>x.onclick=()=>tag(x.dataset.tagh,tagHist));
  $$('[data-ospz]').forEach(x=>x.onclick=()=>{const k=x.dataset.ospz;App.f.pz=App.f.pz===k?'':k;if(k)App.f.st='abertas';render()});
  const fs=$('#fSt');if(fs){fs.onchange=()=>{App.f.st=fs.value;render()};$('#fEq').onchange=e=>{App.f.eq=e.target.value;render()};const q2=$('#fQ2');q2.oninput=()=>{App.f.q2=q2.value;clearTimeout(q2._t);q2._t=setTimeout(()=>{render();const x=$('#fQ2');x.focus();x.setSelectionRange(x.value.length,x.value.length)},250)}}
- const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=f=>{const n=O(id);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');f(n)};
-  $$('.det [data-st]').forEach(b=>b.onclick=()=>agora(n=>n.status!==visto?mudouFora(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`):b.dataset.st==='concluída'?concluirOS(n):mudaOS(n,b.dataset.st)));$('.det [data-fx]').onclick=()=>{App.osSel=null;render()};$('.det [data-ed]').onclick=()=>agora(n=>formOS(n));
-  const ap=()=>{const t=$('#apNovo').value.trim();if(t)Store.commit({k:'apont',ac:id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||''}})};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
+ const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=(f,acao,st)=>{let n=O(id);if(!n){const d=osTroca(Store.data,id);n=d&amp;&amp;O(d);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');App.osJunta={de:id,id:d};App.osSel=d}
+   else if(st&amp;&amp;n.status!==visto)return mudouFora(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
+   const j=App.osJunta&amp;&amp;App.osJunta.id===n.id&amp;&amp;App.osJunta;if(j&amp;&amp;st&amp;&amp;st!=='aberta'&amp;&amp;!osAberta(n))return mudouFora(`A ${j.de} foi juntada à ${n.id}, que já está ${osNome(n.status)}. Nada foi alterado.`);if(j&amp;&amp;!osConfirma(j.de,n,acao))return;f(n)};
+  $$('.det [data-st]').forEach(b=>b.onclick=()=>agora(n=>b.dataset.st==='concluída'?concluirOS(n):mudaOS(n,b.dataset.st),b.dataset.st==='cancelada'?'Cancelar a '+(App.osSel||id):'Mudar para '+osNome(b.dataset.st),b.dataset.st));$('.det [data-fx]').onclick=()=>{App.osJunta=null;App.osSel=null;render()};$('.det [data-ed]').onclick=()=>agora(n=>formOS(n),'Editar');
+  const ap=()=>{const t=$('#apNovo').value.trim();if(t)agora(n=>Store.commit({k:'apont',ac:n.id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id}}),'Apontar')};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();const cs=$('#cSave');if(cs)cs.onclick=async()=>{await Store.reload();await Store.save();render()};const cb=$('#cBk');if(cb)cb.onclick=()=>Store.backupAgora();
  const ct=$('#cTeste');if(ct)ct.onclick=()=>vacDemo.entrar();const cx=$('#cSairT');if(cx)cx.onclick=()=>{location.hash='';location.reload()}}
 
@@ -80847,8 +80888,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.3",
-      "sha256": "d5c3ce2319f5463c817218f9c999d8d4c052c99a2eb0b404f7d8e7e721cd0ac7",
-      "bytes": 3258292
+      "sha256": "2147e5e64c28de684ae1208cc3f05e7387ef0d175b4e746e5fbdd6e8af2f2b8a",
+      "bytes": 3259096
     },
     {
       "id": "perdas",
@@ -80868,15 +80909,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.8",
-      "sha256": "4489c676e33a79f075b1c5f794ef7e3c65614b670775e053bd01333e6b4bbd2b",
-      "bytes": 1219598
+      "sha256": "92dbd8df46bbdaff9d75652bbe8779b1ff88daf09caed46e329dd1ae9fcce145",
+      "bytes": 1223569
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.9",
-      "sha256": "fa69fccc2200569eb4fe6e0ac302c75b9eca31ce2bdd0d35f3f96f9266392601",
-      "bytes": 1135850
+      "sha256": "7c63a9300b21ffd58ae23cbe8ce4b8e3602e4fff87c3ac52774e2b19b1d94050",
+      "bytes": 1140017
     },
     {
       "id": "inic",
@@ -80910,7 +80951,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "96927a3df4efb37889002b32fa6c1e71b4e0701612bfb7a641020a715b8306a9",
+  "enginesSha256": "4e05dcecd5ca086c196eeea927fbf7626e9a86bcb1c7f54f5288357423644953",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
