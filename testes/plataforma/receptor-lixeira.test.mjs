@@ -161,7 +161,7 @@ duas('rodada dos avisos: item, cadastro, envio e pasta da equipe na lixeira não
 
 test('a própria pasta do receptor na lixeira: as ações novas recusam com erro claro, as antigas com "config", e nada é gravado', () => {
   const R = novo(false, { ...P, ...chavesAviso() }); certo(av(R, 'avisoConfig', conf(1))); const q = certo(av(R, 'avisoInscrever', { endpoint: URL1 })), antes = foto(R.raiz); R.raiz.setTrashed(true); const g = R.sim.gravacoes.length;
-  for (const f of [fotoCad, fecha]) assert.deepEqual(f(R), { ok: false, erro: 'cadastro: a pasta do receptor está na lixeira do Drive', v: 8 });
+  for (const f of [fotoCad, fecha]) assert.deepEqual(f(R), { ok: false, erro: 'cadastro: a pasta do receptor está na lixeira do Drive', v: 9 });
   for (const [a, p] of [['avisoConfig', conf(2)], ['avisoInscrever', { endpoint: URL1 }], ['avisoSair', { id: q.id }], ['avisoContato', { fila: 0 }]]) assert.equal(semHora(av(R, a, p)).erro, 'pasta-lixeira', a);
   const n = R.post({ acao: 'avisoNovos', av: { id: q.id, chave: q.chave } }); assert.equal(n.erro, 'falha', 'sem token, não diz o motivo'); assert.equal(R.ctx.avisosRodada().motivo, 'pasta-lixeira'); assert.equal(R.sim.registros.length, 1); assert.throws(() => R.ctx.prepararAvisos(), /lixeira/); assert.equal(R.sim.acionadores.length, 0);
   assert.equal(foto(R.raiz), antes); assert.equal(R.sim.gravacoes.length, g); assert.equal(R.g({ nome: 'x.json', sub: 'Gestao', conteudo: '{}' }).erro, 'config'); assert.equal(R.sim.gravacoes.length, g);
