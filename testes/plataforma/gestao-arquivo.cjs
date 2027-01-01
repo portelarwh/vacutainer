@@ -63,8 +63,10 @@ const { chromium, devices } = require('playwright'), http = require('http'), fs 
     await page.evaluate(() => { location.hash = '#/importacoes'; }); await page.locator('.import-row').first().waitFor();
     await page.locator('.import-row', { hasText: 'Importação via celular' }).getByRole('button').click();
     const f = await (await page.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 60000 })).contentFrame();
-    await f.waitForSelector('#impCel', { timeout: 30000 }); await f.evaluate(() => localStorage.removeItem(vacCelCaixa.chave()));
+    await f.waitForSelector('#impCel', { timeout: 30000 }); await f.evaluate(() => vacCelCaixa.gravar({ itens: [], avisos: [] }));
     await f.setInputFiles('#icArq', { name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(txt) });
+    // CAIXA-UNICA: nenhum código do arquivo (EQ1, C1) está no cadastro da demonstração; a tela pergunta antes e nada entra sem a resposta
+    await f.waitForSelector('#icForca'); assert.equal(await f.evaluate(() => vacCelCaixa.lista().length), 0, 'de outra linha não entra sozinho'); await f.click('#icForca');
     await f.waitForSelector('#icOk'); const ok = await f.locator('#icOk').innerText();
     assert.match(ok, /1 turno\(s\)/); assert.match(ok, /1 atendimento\(s\)/);
     console.log('ok plataforma lê o arquivo do ADM em Importações › 07 (caixa de entrada): ' + ok.replace(/\s+/g, ' ').slice(0, 90));

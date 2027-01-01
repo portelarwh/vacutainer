@@ -58,6 +58,60 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
+## CAIXA-UNICA · Importações › 07: uma caixa de entrada para tudo o que vem do celular (01/01/2027; em revisão)
+
+A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, checklists e propostas de modelos e de cadastro, por QR, arquivo ou `ADM/tudo.json` do receptor v9. Ela não grava base: cada página dona grava a sua.
+
+**Na tela**
+
+- **Quadro por tipo:** chegaram, gravados, faltam e o próximo passo. No pé da caixa de cada página há o link para a página seguinte, sem voltar a Importações.
+- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um. Vale também na outra estação: a Produção guarda o dia excluído, e Equipamentos usa a auditoria da base (últimos 5.000 registros).
+- **Já há versão mais nova gravada:** a base tem uma edição mais nova que a deste item. Não falta gravar e não aparece como Gravado.
+- **Sem permissão ou sem entrar:** só consulta. Os botões ficam travados e a tela diz por quê.
+- **Listas longas:** até 200 linhas por grupo, com o total escrito. O botão de gravar todos vale para todos.
+
+**O que entra e o que vale**
+
+- **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou. Celular mais de 5 min adiantado só prova que a edição foi antes de chegar. Se isso não basta para saber qual é a mais nova, a pessoa escolhe vendo as duas: na página dona, se já estava gravado; em Verificar manualmente, se ainda está na caixa. No checklist vale a maior `rev`. Com a mesma `rev`, vale o arquivo juntado por último, e o pedido da liderança já recebido não se perde.
+- **Pedido da liderança depois de gravado:** o checklist volta a faltar. A Linha 360° acrescenta só os pedidos novos, sem mexer nas respostas.
+- **Um atendimento, uma OS:** na gravação, Equipamentos relê a base e compara `origem.ref`. Se outra estação já criou a OS, usa a dela.
+- **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo) e, só com o celular adiantado, `chegou` (quando chegou; também na revisão da OS e no `celular` do turno). Registro sem eles e com dado diferente também pergunta.
+- **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente.
+- **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona avisa se o apagado ainda está na base dela.
+- **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz. A tela diz quantos ficaram fora e oferece **Trazer de volta**. Sem entrar, Remover e Trazer de volta ficam travados.
+- **Registro fora do formato:** fica de lado, com o motivo e Remover. O resto segue. Vale também para o que já estava guardado.
+- **Tipo desconhecido:** fica na caixa como Não reconhecido, até 500; a tela diz quantos ficaram e quantos não couberam. **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
+- **Arquivo cortado:** é recusado inteiro.
+- **Outra linha:** a tela pergunta quando nenhum equipamento nem catálogo dos registros está no cadastro. Nome de linha diferente só gera aviso, porque o nome no celular pode estar antigo. O `tudo.json` não diz a linha.
+
+**Onde fica guardado**
+
+- **IndexedDB `vacCelCaixa`** deste navegador (`.demo` na demonstração), no lugar do `localStorage`. As fotos do cadastro continuam em `vacCelArq`.
+- **Passagem da caixa antiga:** tudo numa transação, e a antiga só é apagada depois da confirmação. Interrompida no meio, recomeça na próxima abertura. Caixa antiga ilegível não é apagada: a tela avisa.
+- **Duas abas:** cada mudança é aplicada ao que está guardado na hora. Uma aba não apaga o que a outra recebeu.
+- **Cheio ou negado:** nada daquela vez entra e a tela diz que não guardou. **Apagado com a página aberta:** a tela avisa e oferece Guardar de novo; o corpo do checklist precisa ser aberto de novo.
+- **É deste navegador.** Não substitui o `tudo.json` no Drive.
+
+**Contrato de `vacCelCaixa`** (`comum/interface`), base da entrega 17
+
+| Uso | Regra |
+|---|---|
+| `await pronto()` | Espera a leitura e o que outra aba mudou. Nunca falha; veja `estado` (`lendo`, `ok`, `negado`, `apagada`) e `erro`. |
+| `await guarda(P)` | Caminho das telas. Só termina com tudo guardado; se falha, nada entrou. `receber(P)` responde na hora, mas só vale depois de `await r.gravou`. |
+| `lista(tipo)`, `pendentes(tipo)`, `item(k)` | Cópias, da memória. Tipos: `mt`, `pa`, `mm`, `rt`, `ck`, `md`, `cd`, `x`. |
+| `await corpo(k)` | Documento inteiro do checklist. O item traz só o resumo. |
+| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. **"Gravar tudo que está certo" usa só `gravar`.** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
+| `painel()`, `proximo(aqui)`, `DONAS` | Contagem por tipo e ordem das páginas donas. |
+| `marcarVarios([[k, st, extra, p]])` | Uma gravação para muitos. Com `p`, o pacote usado, um registro mais novo que chegou no meio continua pendente. |
+| `confere(tipo, na)` | A página dona diz se o item está na base. Só responde "não está" com a pasta confirmada. É o que marca gravado. |
+| `aoMudar(f)` | Avisa quem desenha; devolve a função que desliga. |
+
+- **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). A entrega 17 chama esses caminhos; não grava base de outra página (contrato 1).
+- **Muitos de uma vez:** `EqImp.emLote` grava em fatias curtas, com uma cópia da fila e uma marca na caixa por fatia. Serve de modelo.
+- **Não mudou:** fórmulas, bases, exports e o que o celular envia.
+- **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
+- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem) e `caixa-unica` (modo normal com pasta).
+
 ## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
 
 Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_DATA`, em `celular/linha`); cada módulo decide o que mostra e o que grava no dia.
