@@ -2390,3 +2390,15 @@ Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o
 - **Drive.** Oficial `Gestao/modelos.json` (token de leitura); proposta `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (token de gravação, só o ADM). A plataforma não grava no Drive.
 - **Assinatura (REP-09, 21/12/2026).** Com a Chave dos modelos (Administração › Parâmetros, `parametros.chaveModelos`; Gerar chave; depois de salva não volta para a tela; auditoria "(oculto)"), `ModelosEnv.assinado()` acrescenta `assinatura` (HMAC-SHA256 hex sobre o JSON canônico do pacote sem esse campo, `MOD_ASSINA`). O celular guarda e repassa, sem a chave; o receptor v6 com `MODELOS_CHAVE` recusa `Gestao/modelos.json` sem assinatura válida ou de rev menor que a do publicado (só se este também conferir). Sem chave, o pacote sai sem assinatura e o diálogo avisa. Passo a passo: [CELULAR/LEIAME.md › Modelos assinados pela plataforma](../CELULAR/LEIAME.md).
 - **Testes:** `modelos-catalogo`, `modelos-form`, `modelos-pacote`, `modelos-aprovar`, `modelos-caixa`, `modelos-drive`, `modelos-consulta`, `modelos-rascunho`, `modelos-editor`, `modelos-envio`, `modelos-ponta-a-ponta`, `modelos-assinatura`.
+
+## AJUSTES · pacote de ajustes pequenos (01/01/2027)
+
+- **Reunião diária:** "Fotografar números" guarda que o dia era parcial e o motivo (`foto.parcial`, aditivo, só quando havia).
+- **Produção › Rever lançamento:** quem pode lançar e fechar (Líder) edita e exclui as paradas já lançadas. A auditoria guarda antes, depois, quem, quando e a origem "Rever lançamento". Turno fechado recusa.
+- **Produção, permissão:** cada ação de lançamento confere o perfil (`PERM` em `Actions`). A fila já aceita reaplica sem nova conferência.
+- **Excel da Produção:** `turno_codigo`, `turnos_codigo`, `equipamento_codigo` e `maquina_codigo` no fim das tabelas.
+- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação.
+- **Plano do dia da limpeza:** a equipe do turno vem do cadastro, por ID, para marcar.
+- **Tablet:** com toque (`pointer:coarse`), botões, campos e abas têm 44 px. Com mouse nada muda.
+- **Celular:** fuso da planta e Drive só com QR privado: ver CELULAR/LEIAME.md.
+- Testes: `ajustes-pequenos`, `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).

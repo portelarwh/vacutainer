@@ -393,7 +393,7 @@ O mapa precisa de **2 arquivos** e de **1 token válido**. Falta qualquer um: o 
 
 **Por que passa pelo celular ADM:** a plataforma não escreve no Drive; só o celular ADM, pelo receptor. Mesmo caminho do cadastro.
 
-**Qual token cada celular usa:** o celular que já tem link e token próprios (QR privado ou digitado) mantém o dele e **não** adota o da página. Se o `TOKEN` do Apps Script mudou depois disso, esse celular fica com o token velho: backup e mapa falham com "o receptor não aceitou o token".
+**Qual token cada celular usa:** o celular que já tem link e token próprios (QR privado ou digitado) mantém o dele; a página não traz token nenhum. Se o `TOKEN` do Apps Script mudou depois disso, esse celular fica com o token velho: backup e mapa falham com "o receptor não aceitou o token".
 
 **Testar conexão** (Dados e envio › Configurar backup) mostra uma linha para cada item: receptor, token, planta, pontos. Foi feito para achar o que falta sem adivinhar.
 
@@ -472,7 +472,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 ## Consultoria de QA, rodada 3 (21/12/2026)
 
 - **Transmissão (CEL-04):** pacote de colega com turno ou atendimento fora do formato é recusado inteiro ("Nada foi recebido"). A regra do turno é a da importação do Operação (trecho `TURNO_VALIDO`), mais o fechamento com data. Se faltar memória ao receber, a tela "Recebido em parte" lista o que ficou e o que não ficou. A abertura da Operação mostra o recado do turno anterior. Regras e testes: docs/FUNCIONALIDADES.md › RECADO.
-- **Relógio (CEL-05):** com a data do celular antes da data do cadastro recebido, o início do Operação avisa para conferir data e hora. Não bloqueia. O fuso do aparelho ainda não é conferido (o cadastro não leva o fuso ao celular).
+- **Relógio (CEL-05):** com a data do celular antes da data do cadastro recebido, o início do Operação avisa para conferir data e hora. Não bloqueia. **Fuso da planta:** o cadastro leva o fuso de Administração › Parâmetros (`meta.fuso`, aditivo). Se a hora do celular não é a da planta, o menu e a Operação avisam com as duas horas. Só avisa: nada é convertido nem bloqueado. Cadastro antigo ou sem fuso não avisa; envie o cadastro de novo.
 - **Indicadores (CEL-06):** o cabeçalho mostra "gerado dd/mm hh:mm" (data do pacote da plataforma) e "Atualizado" (recebimento). Dados de mais de 2 dias ganham faixa âmbar. OS, ações, Waste e plano dizem a data da situação.
 - **Equipe:** no dia de hoje, o que começou ontem e ainda está em andamento aparece também, em "Em andamento desde ontem" ("em andamento desde dd/mm hh:mm"). Continua no dia em que começou e não entra em contagem.
 - **Teclado (CEL-07):** na Manutenção, o campo em foco fica entre a barra do Linha e a barra de baixo.
@@ -527,26 +527,12 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 - **Receber por QR** (Indicadores, Checklist) não apaga o módulo lembrado.
 - Testes `linha-turno-extra` e `linha-visual`.
 
-## Drive padrão só de leitura (Linha 2.40.4 · plataforma 3.2.120, 19/12/2026; auditoria A5)
+## Drive só com o QR privado (AJUSTES, 01/01/2027)
 
-- **A página publicada não leva mais o token de gravação.** Só o link do receptor e o token de leitura (Indicadores, Equipe, Passagem de turno).
-- **Backup e envio na hora:** só com o token de gravação recebido pelo **QR privado** (código do Drive) ou digitado em Dados e envio › Configurar backup.
-- **Celular que adotou o token da página antiga:** o token sai do aparelho ao abrir a 2.40.4; link e leitura ficam. O backup mostra "Backup desligado" até o QR privado. Nada se perde: os itens ficam no celular e saem quando o token voltar.
-- **Celular novo:** lê os Indicadores pelo padrão (`linha.gestao.cfg`, `origem:'pagina'`), sem ligar backup. Com o QR privado, o backup manda.
-- **Segredos do repositório:** `LINHA_DRIVE_URL` e `LINHA_DRIVE_TOKEN_LEITURA` vão juntos (só um deles: o build falha). `LINHA_DRIVE_TOKEN` não é mais usado; se vier, é ignorado e o log avisa. Pode apagar esse segredo.
-- **Passo do responsável (obrigatório):** o token antigo ficou público. No Apps Script, troque `TOKEN` (gravação), implante nova versão e reenvie o QR privado aos celulares que fazem backup. `TOKEN_LEITURA` continua na página; troque também se quiser tirar a leitura de quem já teve o link.
-
-## Drive automático e Indicadores (Linha 2.27.0 · plataforma 3.2.90, 15/12/2026)
-
-> Substituído em parte pela 2.40.4 (acima): a página não traz mais o token de gravação.
-
-- **Sem configuração inicial:** a página publicada (`github.io`) já traz o link do receptor, o token de gravação e o de leitura. O celular que abre o app sem Drive configurado adota esse padrão sozinho: backup automático e PDFs ligados. Vale para Android e iPhone.
-- **De onde vem:** 3 segredos do repositório (GitHub › Settings › Secrets and variables › Actions › New repository secret): `LINHA_DRIVE_URL`, `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA`, com os mesmos valores do Apps Script. O workflow `app-linha.yml` repassa ao `scripts/celular-site.mjs`. Sem os 3, a página sai sem padrão; com só 1 ou 2, o build falha. O token nunca entra no Git, mas fica visível na página publicada (uso interno nesta rodada).
-- **Não troca o que já existe:** celular com link e token próprios (ex.: ADM pelo QR) fica como está; só o token de leitura vazio é completado quando o link é o mesmo. Configurar › Desligar fica desligado (o padrão não religa).
-- **Linha.html da Administração** e `celular-site.mjs --arquivo` não recebem o padrão.
-- **Backup automático a cada 30 min** com o app aberto (antes 6 h). Falha espera 15 min.
-- **Gestão agora se chama Indicadores** (só o texto; pasta `Gestao`, id `ges` e chaves `linha.gestao.*` iguais).
-- **Quando o padrão sair da página** (próxima rodada, links por WhatsApp): troque `TOKEN` e `TOKEN_LEITURA` no Apps Script e reenvie a configuração aos celulares.
+- **A página publicada não leva link nem token do Drive**, nem o de leitura. Backup, envio, Indicadores, Equipe e Passagem de turno só usam o Drive depois do **QR privado** (ou do link e token digitados em Dados e envio › Configurar backup).
+- **Celular que pegou a leitura da página antiga:** o link de leitura e os tokens de origem "página" saem do aparelho ao abrir a versão nova. Turnos, atendimentos e Indicadores já baixados ficam. Link e token próprios não mudam.
+- **Segredos do repositório:** `LINHA_DRIVE_URL`, `LINHA_DRIVE_TOKEN` e `LINHA_DRIVE_TOKEN_LEITURA` não são mais usados; se vierem, são ignorados e o log diz só o nome. Podem ser apagados.
+- **Passo do responsável:** os tokens antigos já foram públicos. No Apps Script, troque `TOKEN` e `TOKEN_LEITURA`, implante nova versão e envie o QR privado aos celulares que usam o Drive.
 
 ## Gestão (Linha 2.15.0 · plataforma 3.2.78, 14/12/2026)
 
