@@ -173,6 +173,7 @@ if (require.main === module) (async () => {
     for (const mod of ['cad', ...ORDEM]) { const t = ls[`vac.demo.${ID}.base.${mod}`]; if (!t) { resumo.push(`${mod}: não publicou (mantido)`); continue; }
       const base = volta(JSON.parse(t)), ex0 = (cen.bases[mod] || {}).exports || {}, ex1 = base.exports || {};
       novo.bases[mod] = base; resumo.push(`${mod}: exports ${ex0.appVersion || '?'} → ${ex1.appVersion || '?'}; chaves ${Object.keys(ex0).length} → ${Object.keys(ex1).length}`); }
+    { const pm = novo.bases.oee.exports.planoMes; novo.planoDia = Math.round(pm.atual * pm.diasDecorridos / pm.diasDisponiveis / 1000) * 1000; }   /* o plano de um dia: a demonstração aberta em outro dia refaz o plano do mês com ele (vacDemo › planoNoDia) */
     require('./cenario-identidade.cjs').identidade(novo.bases);
     console.log(resumo.join('\n')); if (erros.length) console.log('erros de página:\n' + [...new Set(erros)].join('\n'));
     if (opcao('saida')) fs.writeFileSync(opcao('saida'), JSON.stringify(novo));

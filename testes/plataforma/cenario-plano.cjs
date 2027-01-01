@@ -7,6 +7,12 @@ const plausivel = (pm, rot) => { assert.ok(pm && pm.ritmo >= 0.85 && pm.ritmo <=
   const cen = JSON.parse(H.current().text('dados/cenario')); plausivel(cen.bases.oee.exports.planoMes, 'cenário guardado'); console.log('ok cenário guardado: ritmo ' + cen.bases.oee.exports.planoMes.ritmo);
   const srv = server(); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch(require('./chromium.cjs')()), pagina = encodeURI(H.registry().find(m => m.id === 'oee').file);
   try {
+    // aberta dias depois, sem refazer o cenário (antes: 7% no dia 15 e 4% no dia 28): o plano anda com a data
+    for (const dia of ['2027-01-01', '2027-01-04', '2027-01-15', '2027-01-17', '2027-01-28', '2027-01-31', '2027-02-10', '2027-03-01']) {
+      const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), p = await ctx.newPage(); await p.clock.setFixedTime(new Date(dia + 'T18:20:00Z'));
+      await p.goto(`http://127.0.0.1:${srv.address().port}/__modulos__/${pagina}?demo=cenario-plano`); await p.waitForFunction(() => window.vacPagina?.pronto());
+      const pm = await p.evaluate(() => Exports.build(db()).planoMes); plausivel(pm, 'aberta em ' + dia); console.log(`ok aberta em ${dia}: ritmo ${pm.ritmo}`); await ctx.close();
+    }
     for (const dia of ['2027-01-01', '2027-01-02', '2027-01-15', '2027-01-31', '2027-02-28', '2026-11-01']) {
       const ctx = await b.newContext({ timezoneId: 'America/Sao_Paulo' }), p = await ctx.newPage(), erros = []; p.on('pageerror', e => erros.push(e.message)); await p.clock.setFixedTime(new Date(dia + 'T18:20:00Z'));
       await p.goto(`http://127.0.0.1:${srv.address().port}/__modulos__/${pagina}?demo=cenario-plano`); await p.waitForFunction(() => window.vacPagina?.pronto());
