@@ -131,7 +131,7 @@ test('Receptor conserva o anterior se o Drive não aceitar o PDF novo',()=>{
  const gs=fs.readFileSync('CELULAR/receptor-drive.gs','utf8');
  let lixo=false,n=1;
  const pasta={getFilesByName:()=>({hasNext:()=>n>0,next(){n--;return{isTrashed:()=>lixo,setTrashed:()=>lixo=true}}}),createFile(){throw Error('quota')}};
- const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperties:()=>({TOKEN:'teste',PASTA_ID:'teste'})})},chkReservado:()=>false,limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById:()=>({isTrashed:()=>false})},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
+ const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},PropertiesService:{getScriptProperties:()=>({getProperties:()=>({TOKEN:'teste',PASTA_ID:'teste'})})},chkReservado:()=>false,chkObj:o=>!!o&&typeof o==='object'&&!Array.isArray(o),avTem:(o,k)=>Object.prototype.hasOwnProperty.call(o,k),limpa:s=>s,saida:o=>o,subpasta:()=>pasta,DriveApp:{getFolderById:()=>({isTrashed:()=>false})},MAX_BYTES:100,Utilities:{newBlob(){},base64Decode(){}}});
  const r=post({postData:{contents:JSON.stringify({nome:'a.pdf',token:'teste',conteudo:'abc',b64:true})}});assert.equal(r.ok,false);assert.match(r.erro,/quota/);
  assert.equal(lixo,false);
 });
@@ -286,7 +286,7 @@ test('Receptor exige as duas propriedades privadas e o token configurado antes d
  const cfg={};let acessos=0;
  const post=rodar(trecho(gs,'function doPost(','function limpa(')+'doPost',{
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
-  PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...cfg})})},chkReservado:()=>false,
+  PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...cfg})})},chkReservado:()=>false,chkObj:o=>!!o&&typeof o==='object'&&!Array.isArray(o),avTem:(o,k)=>Object.prototype.hasOwnProperty.call(o,k),
   DriveApp:{getFolderById(){acessos++;return {isTrashed:()=>false,getFilesByName:()=>({hasNext:()=>false}),createFile(){}}}},
   MAX_BYTES:1000,VERSAO:2,limpa:s=>s,saida:o=>o,subpasta:p=>p
  });
