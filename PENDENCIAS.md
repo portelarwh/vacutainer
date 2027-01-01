@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.28 e Linha 3.4.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.29 e Linha 3.5.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
@@ -65,7 +65,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
 | CIL-TROCA | Checklist e limpeza | **O que é:** a troca de catálogo na Produção faz o desafio aparecer sozinho na limpeza. | M |
 | CIL-KAL04 | Checklist e limpeza | **O que é:** incluir o setup da Kallfass (KAL-04) no checklist. **Falta:** confirmar o tempo, estimado em 15 min. | P |
-| CIL-BOTAO | Checklist e limpeza | **O que é:** no computador e no tablet, OK, NOK e NA têm 44 × 26 px; aumentar. Abrir a limpeza no que vence hoje. | P |
 | MOD-FASE2 | Checklist e limpeza | **O que é:** no celular, plano do dia, foto depois, validades e autoclave. Usar o checklist atual por 2 a 4 semanas e fazer só o que faltar. | M |
 | DESAFIO-AVISO | Checklist e limpeza | **O que é:** desafio reprovado avisa Líder e Qualidade na hora. Apoia, não substitui o procedimento oficial. **Falta:** avisos provados em celular real e a lista de quem recebe. | M |
 | GEL-TABELA-CATALOGO | Gel · **A decidir** | **O que é:** sem filtro, a tabela por catálogo e a cascata põem o scrap de um catálogo que não rodou no dia na conta do que rodou. Exemplo medido: 4,68 kg do 360061 em dia só do 360060; a tabela dá ao 360060 índice 105 e +0,936 kg, e o filtro, 100 e +5,616 kg. O total não muda. **Falta:** decidir se o scrap ganha linha própria. **Recomendação:** sim. | P |
@@ -92,7 +91,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | DEC-SIM-SCRAP | Aplicado; exemplo corrigido para 48% | **O que é:** o Simulador do plano já usa a performance real na família lançada pelo total do dia e sem scrap. O exemplo desta lista estava errado: 60% era boa ÷ meta. A performance real do mesmo caso é 48% (9.600 ÷ 20.000), o que dá 307% e faltam 1.242,9 h, e não 246% e 875,8 h. **Recomendação:** manter a performance real; é a mesma conta do dia lançado por hora. |
 | SIM-SEM-PERF | Falta o sim | **O que é:** no Simulador, família sem nenhuma produção nos 90 dias entra com 100% de performance e um aviso. **Recomendação:** pedir que a pessoa digite a performance, sem supor 100%. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |
-| IND-BLOCOS | Falta o sim | **O que é:** no celular, Indicadores › Resumo em 4 blocos, todo cartão abrindo o detalhe, e o Gel passando a aparecer (simulado em 31/12/2026 com dados fictícios). **Recomendação:** sim, em 2 entregas; o detalhe de Ações fica para uma 3ª ([especificação](#ind-blocos--especificação)). |
+| IND-BLOCOS | Entregas 1 e 2 feitas; em revisão | **Feito (01/01/2027):** Resumo em 4 blocos, todo cartão abre e o Gel aparece ([como funciona](docs/FUNCIONALIDADES.md#ind-blocos--indicadores-em-4-blocos-01012027-em-revisão)). **Falta:** a entrega 3, lista das ações atrasadas no detalhe, só se fizer falta no uso ([especificação](#ind-blocos--especificação)). |
 | D03 | Aguardando decisão, sem pressa | **O que é:** reimportar a planilha só com o T1 apaga o T2 do dia; e turno sem meta puxa a meta do dia para baixo. **Recomendação:** o T2 fica, com aviso; turno sem meta sai da conta. |
 | D04 | Aguardando decisão, sem pressa | **O que é:** na madrugada da virada do mês, o Plano usa o dia do turno e o OEE corta na meia-noite. **Recomendação:** os dois cortam na meia-noite, como já decidido para o OEE. |
 | D11 | Aguardando decisão, sem pressa | **O que é:** a limpeza 203 em turno produtivo conta como perda no OEE, igual à preventiva e à corretiva programada. **Recomendação:** manter. |
@@ -103,13 +102,13 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 
 ### IND-BLOCOS · especificação
 
-**Hoje** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
+**Antes das entregas 1 e 2** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
 
 **Tela.** Sem menu antes dos números; as abas Resumo, Equipe e Histórico ficam como estão. "Largo" ocupa as 2 colunas.
 
 | Bloco | Cartões |
 |---|---|
-| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) |
+| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) · Lotes e trocas (largo, da entrega 14) |
 | Perdas | Paradas · Scrap · Waste do mês (largo) |
 | Gel | Estoque de gel (largo) |
 | Pendências | OS abertas · Ações abertas · Atendimentos abertos (largo) |
