@@ -22,10 +22,12 @@ const separar = () => {
   if (window.BroadcastChannel) { const BC = window.BroadcastChannel; window.BroadcastChannel = class extends BC { constructor(n) { super(sx(n)); } }; }
   window.__estacao = est;
 };
-module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z', antesDeConectar = null } = {}) {
+module.exports = async function duasEstacoes(fn, { relogio = '2026-11-15T12:00:00Z', antesDeConectar = null, pessoas = [] } = {}) {
   const { bases: B0 } = await generate(), bases = structuredClone(B0), ID = { A: '9099', B: '9089' }, eu = bases.cad.usuarios.find(u => u.codigo === ID.A);
   /* cada estação tem a sua pessoa no cadastro (nome e ID): com sessão, o nome vem do ID (SESSAO-NOME) */
   bases.cad.usuarios.push({ ...eu, codigo: ID.B, nome: 'Pessoa Fictícia B' }); eu.nome = 'Pessoa Fictícia A';
+  /* pessoas: [ID, nome] de quem o teste põe na sessão. Fora do cadastro da pasta, a casca encerra a sessão quando o relê (SESSAO-CONFERIDA) */
+  for (const [codigo, nome] of pessoas) bases.cad.usuarios.push({ ...eu, codigo, nome });
   const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + srv.address().port + '/';
   const b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
