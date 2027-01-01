@@ -2490,8 +2490,9 @@ Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o
 - **Produção › Rever lançamento:** quem pode lançar e fechar (Líder) edita e exclui as paradas já lançadas. A auditoria guarda antes, depois, quem, quando e a origem "Rever lançamento". Turno fechado recusa.
 - **Produção, permissão:** cada ação de lançamento confere o perfil (`PERM` em `Actions`). A fila já aceita reaplica sem nova conferência.
 - **Excel da Produção:** `turno_codigo`, `turnos_codigo`, `equipamento_codigo` e `maquina_codigo` no fim das tabelas.
-- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação.
+- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação. Duas estações no mesmo item: fica a OS da base, com a abertura, os apontamentos e a conclusão da outra (`osUnida`); a segunda parada fica anotada na primeira (`juntas`), sem somar. As duas avisam.
+- **Link de formulário sem sessão:** pede para entrar e abre depois do login (`vacLinkEspera`, 15 min).
 - **Plano do dia da limpeza:** a equipe do turno vem do cadastro, por ID, para marcar.
 - **Tablet:** com toque (`pointer:coarse`), botões, campos e abas têm 44 px. Com mouse nada muda.
 - **Celular:** fuso da planta e Drive só com QR privado: ver CELULAR/LEIAME.md.
-- Testes: `ajustes-pequenos`, `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).
+- Testes: `ajustes-pequenos`, `ajustes-estacoes`, `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).
