@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.28 e Linha 3.4.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.29 e Linha 3.5.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
