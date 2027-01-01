@@ -118,7 +118,7 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 - **Muitos de uma vez:** `EqImp.emLote` grava em fatias curtas, com uma cópia da fila e uma marca na caixa por fatia. Serve de modelo.
 - **Não mudou:** fórmulas, bases, exports e o que o celular envia.
 - **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
-- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-tudo`, `caixa-tudo-duas`, `caixa-tudo-cuidado` e `caixa-tudo-30dias` (gravar de uma vez: uma e duas estações, o que pede a pessoa e 30 dias cheios). 30 dias, 4.500 itens, na máquina de teste: conferir 2,3 s e gravar 10,8 s, com a tela presa até 0,7 s.
+- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-tudo`, `caixa-tudo-duas`, `caixa-tudo-cuidado` e `caixa-tudo-30dias` (gravar de uma vez: uma e duas estações, o que pede a pessoa e 30 dias cheios). 30 dias, 4.500 itens, na máquina de teste: conferir 2,3 a 2,4 s e gravar 11 a 15 s, com a tela presa até 0,9 s.
 
 ## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
 
