@@ -44195,8 +44195,10 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
    let D=completar(fresh?clone(fresh.obj):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio());if(!fresh)vacBaseNova(D);const revAntes=D.rev||0;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.obj.exports&amp;&amp;fresh.obj.appVersion===APP_VERSION){this.data=D;this.baseFound=true;break}
     const vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
-    ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
+    /* PARADAS-AUD-UMA (01/01/2027): outra estação gravou a partir da minha antes da conferência: a base relida já tem a alteração, que não é aplicada nem auditada de novo; a volta só confirma */
+    const ja=new Set(D.auditoria.map(a=>a&amp;&amp;a.id).filter(Boolean)),novas=ops.filter(o=>!o.qid||!ja.has(o.qid));
+    novas.forEach(op=>applyOp(D,op));
+    novas.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh.obj)){let ag=null;try{ag=await this.findBase()}catch(e){}if(!ag||JSON.stringify(ag.obj)!==JSON.stringify(fresh.obj))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     segue();D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e);D.exports=D.exports||null}
@@ -80085,8 +80087,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "b74caea56eb66c0c3c4e1658108688fbb5792e613c36f47f84c8ce02da5162f6",
-      "bytes": 1203219
+      "sha256": "07fb95fb8c9e543244c63ca5c1483e764d52429d864366711ebc69a34e332952",
+      "bytes": 1203539
     },
     {
       "id": "equip",
@@ -80127,7 +80129,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "53d01356c5914945ebf719e4b9cab46559b622d2d8620d1e615934f8c6f99018",
+  "enginesSha256": "e609f7b8405e9caf0e034eacd1c9faae02558e0fb1e47dd0306a91765ace5ed5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
