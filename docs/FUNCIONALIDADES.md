@@ -1309,6 +1309,7 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
   - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
   - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
   - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
+  - Quem conclui é quem clicou (ID). Se a pessoa sai, é desativada ou troca durante essa leitura, nada é gravado nem fica na fila, e a tela avisa. O mesmo vale para Anexar arquivo (Iniciativas; o arquivo copiado sai da pasta ou o aviso diz onde ficou) e Limpar base (Paradas). Teste: `autor-na-espera`.
   - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
   - Uma janela de Concluir por vez, também pelo teclado.
 - **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
