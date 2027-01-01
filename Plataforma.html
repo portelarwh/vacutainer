@@ -50753,34 +50753,55 @@ function cilPlanejar(p,D){const ref=p.data,A=cilItens(D),H=cilHistAtiv(D),MV=cil
 /* ---------- CIL-TROCA · a troca de catálogo registrada na Produção faz o desafio de qualidade aparecer sozinho ----------
    Só leitura do export da Produção (lotesDia: trocas que o servidor da linha mostrou e setups lançados). Nada é gravado até alguém abrir o desafio: a lista é refeita a cada leitura, então troca
    corrigida, apagada ou reimportada vale como está na Produção agora. A execução aberta daqui leva troca {em,de,para} (campo aditivo) e um código dado pela hora da troca: duas estações
-   abrem a mesma execução. Vale a última troca: o desafio dela cobre o produto que está na linha. */
+   abrem a mesma execução. Cada troca tem o seu desafio: o que não foi feito antes da troca seguinte fica à vista como não feito. */
 const CIL_TROCA={junta:150,par:360,liga:720,perto:60,dias:3},cilTrT=v=>v==null?'':String(v).trim();
-const cilTrPar=(a,b)=>(!a.de||!b.de||a.de===b.de)&amp;&amp;(!a.para||!b.para||a.para===b.para),cilTrTem=x=>!!(x.de&amp;&amp;x.para);
+const cilTrPar=(a,b)=>(!a.de||!b.de||a.de===b.de)&amp;&amp;(!a.para||!b.para||a.para===b.para),cilTrTem=x=>!!(x.de&amp;&amp;x.para),cilTrIgual=(a,b)=>cilTrPar(a,b)&amp;&amp;!!(a.de&amp;&amp;a.de===b.de||a.para&amp;&amp;a.para===b.para);
 /* minutos entre os dois intervalos (0 = se cruzam); sem hora em um deles, NaN */
 function cilTrEntre(a,b){const I=x=>{const i=cilInstante(x.ini||x.fim),f=cilInstante(x.fim||x.ini);return[Math.min(i,f),Math.max(i,f)]},[a0,a1]=I(a),[b0,b1]=I(b);return Math.max(0,a0-b1,b0-a1)/6e4}
 /* trocas em ordem de hora, ou null quando a Produção não informou. O setup lançado e a troca do servidor são a mesma troca quando os catálogos não se contradizem e as horas são próximas */
 function cilTrocas(){const X=Ext.oee&amp;&amp;Ext.oee.lotesDia;if(!X||!Array.isArray(X.dias))return null;const ler=k=>X.dias.flatMap(d=>d&amp;&amp;Array.isArray(d[k])?d[k].filter(t=>t&amp;&amp;t.tipo==='catalogo').map(t=>({dia:cilTrT(d.dia),ini:cilTrT(t.ini),fim:cilTrT(t.fim),de:cilTrT(t.de),para:cilTrT(t.para)})):[]).filter(t=>/^\d{4}-\d{2}-\d{2}$/.test(t.dia)&amp;&amp;!(t.de&amp;&amp;t.de===t.para)),R=[],h=t=>t.ini||t.fim||t.dia;
- const mesma=(a,b)=>{const m=cilTrEntre(a,b);if(isNaN(m))return a.dia===b.dia&amp;&amp;cilTrPar(a,b);return m===0||cilTrPar(a,b)&amp;&amp;m<=(cilTrTem(a)&amp;&amp;cilTrTem(b)?CIL_TROCA.par:CIL_TROCA.junta)};
+ const mesma=(a,b)=>{const m=cilTrEntre(a,b);if(isNaN(m))return a.dia===b.dia&amp;&amp;cilTrPar(a,b);return m===0||cilTrIgual(a,b)&amp;&amp;m<=(cilTrTem(a)&amp;&amp;cilTrTem(b)?CIL_TROCA.par:CIL_TROCA.junta)||!!a.srv!==!!b.srv&amp;&amp;cilTrPar(a,b)&amp;&amp;m<=CIL_TROCA.perto};   /* sem catálogo, dois setups são duas trocas; só o setup colado na troca do servidor é a mesma */
  for(const t of ler('trocas'))if(!R.some(r=>r.ini===t.ini&amp;&amp;r.fim===t.fim&amp;&amp;r.de===t.de&amp;&amp;r.para===t.para&amp;&amp;r.dia===t.dia))R.push({...t,srv:true});
  for(const t of ler('setups').sort((a,b)=>h(a).localeCompare(h(b)))){const C=R.filter(r=>mesma(r,t)).sort((a,b)=>(cilTrEntre(a,t)||0)-(cilTrEntre(b,t)||0)),r=C[0];if(!r){R.push({...t});continue}
   r.de=r.de||t.de;r.para=r.para||t.para;if(r.srv)continue;if(t.ini&amp;&amp;(!r.ini||t.ini<r.ini))r.ini=t.ini;if(t.fim&amp;&amp;(!r.fim||t.fim>r.fim))r.fim=t.fim}
  return R.map(({srv,...t})=>({...t,em:t.ini||t.fim})).sort((a,b)=>h(a).localeCompare(h(b)))}
 const cilTrocaNoDia=dia=>(cilTrocas()||[]).some(t=>t.dia===dia);
 /* a troca da lista de agora a que uma execução responde: a mais próxima com os mesmos catálogos (hora corrigida), ou a que está na mesma hora (catálogo corrigido) */
-function cilTrocaDa(x,L){if(!x)return null;const d=t=>t.em&amp;&amp;x.em?Math.abs(cilInstante(t.em)-cilInstante(x.em))/6e4:t.dia===x.dia?0:NaN;return L.map(t=>[t,d(t)]).filter(([t,m])=>m<=CIL_TROCA.perto||cilTrPar(t,x)&amp;&amp;m<=CIL_TROCA.liga).sort((a,b)=>a[1]-b[1]).map(z=>z[0])[0]||null}
+function cilTrocaDa(x,L){if(!x)return null;const d=t=>t.em&amp;&amp;x.em?Math.abs(cilInstante(t.em)-cilInstante(x.em))/6e4:t.dia===x.dia?0:NaN;return L.map(t=>[t,d(t)]).filter(([t,m])=>m<=CIL_TROCA.perto||cilTrIgual(t,x)&amp;&amp;m<=CIL_TROCA.liga).sort((a,b)=>a[1]-b[1]).map(z=>z[0])[0]||null}
 const cilTrocaExecs=(t,L,E)=>(E||cilExecs()).filter(e=>e.troca&amp;&amp;e.status!=='cancelada'&amp;&amp;cilTrocaDa(e.troca,L)===t);
-/* situação do desafio da última troca: {t, falta:[itens], ex: execução aberta por ela, feito}. null = nada a mostrar */
-function cilTrocaEstado(D){const L=cilTrocas(),t=L&amp;&amp;L[L.length-1];if(!t)return null;const ag=cilInstante(agoraLocal()),T=cilInstante(t.em);if(isNaN(T)?t.dia<cilSomaDia(hoje(),-CIL_TROCA.dias):ag-T>CIL_TROCA.dias*864e5)return null;
- const Q=cilItens(D).filter(i=>i.cat==='QUA');if(!Q.length)return null;const E=cilExecs(D).filter(e=>e.status!=='cancelada'),X=cilTrocaExecs(t,L,E),ex=X.find(e=>e.status==='aberta')||null,fim=X.find(e=>e.status==='concluida')||null,dep=(h,dia)=>isNaN(T)?dia>=t.dia:h>=T;
- const fez=i=>E.some(e=>{const x=(e.itens||{})[i.id];if(!x||!x.v||cilNaoConta(e).includes(i.id))return false;const h=cilInstante(x.em);return dep(isNaN(h)?cilInstante(e.inicio):h,e.dia)})||cilFeitos(D).some(f=>f.item===i.id&amp;&amp;f.feito!==false&amp;&amp;!cilConfDepois(f)&amp;&amp;dep(cilInstante(f.em),f.dia));
- const falta=fim?[]:Q.filter(i=>!fez(i));return{t,Q,falta,ex,fim,feito:!falta.length&amp;&amp;!ex}}
+/* cada troca com o seu desafio, da mais antiga para a mais nova. O resultado é da troca que estava valendo na hora dele; o da execução aberta para uma troca é dela (também com a hora corrigida depois),
+   desde que dado antes da troca seguinte. Verde só com todos OK: NOK é reprovado e N/A fica pendente. "Feito" do plano não traz resultado e não conta.
+   sit: feito | nok | aberto | na | falta */
+function cilTrocaLista(D){const L=cilTrocas()||[],Q=cilItens(D).filter(i=>i.cat==='QUA');if(!L.length||!Q.length)return[];const at=L.map(t=>cilInstante(t.em)),R=L.map(()=>({})),E=cilExecs(D).filter(e=>e.status!=='cancelada'),prox=k=>at.slice(k+1).find(x=>!isNaN(x));
+ const dela=e=>e.troca?L.indexOf(cilTrocaDa(e.troca,L)):-1,dono=(e,h)=>{const k=dela(e);if(k>=0&amp;&amp;!(h>=prox(k)))return k;let r=-1;L.forEach((t,i)=>{if(isNaN(at[i])||isNaN(h)?t.dia<=e.dia:at[i]<=h)r=i});return r};
+ for(const e of E)for(const i of Q){const x=(e.itens||{})[i.id];if(!x||!/^(ok|nok|na)$/.test(x.v||''))continue;const hx=cilInstante(x.em),h=isNaN(hx)?cilInstante(e.inicio):hx,k=dono(e,h);if(k<0)continue;const p=R[k][i.id];
+  if(!p||p.v==='na'&amp;&amp;x.v!=='na'||(x.v==='na')===(p.v==='na')&amp;&amp;(h>p.h||h===p.h&amp;&amp;x.v==='nok'))R[k][i.id]={v:x.v,h,e:e.id}}
+ return L.map((t,k)=>{const de=v=>Q.filter(i=>((R[k][i.id]||{}).v||'')===v),nok=de('nok'),na=de('na'),falta=de(''),ult=k===L.length-1,X=E.filter(e=>dela(e)===k),ab=X.find(e=>e.status==='aberta')||null,ex=ult?ab:null;
+  return{t,Q,nok,na,falta,ex,ult,ref:(nok.length?R[k][nok[0].id].e:'')||(ab||X[0]||{}).id||'',sit:nok.length?'nok':ex?'aberto':falta.length?'falta':na.length?'na':'feito'}})}
+const cilTrocaEstado=D=>cilTrocaLista(D).pop()||null;
+const cilTrVelha=t=>{const T=cilInstante(t.em);return isNaN(T)?t.dia<cilSomaDia(hoje(),-CIL_TROCA.dias):cilInstante(agoraLocal())-T>CIL_TROCA.dias*864e5};
+/* até quando a Produção tem registro: sem isso, "nenhuma troca" seria ausência lida como zero (contrato 1) */
+const cilTrLido=()=>{const d=String(((Ext.oee||{}).lotesDia||{}).dadosAte||'');return d?'lida até '+cilDM(d.slice(0,10))+(d.length>10?' '+d.slice(11,16):''):'sem registro do servidor da linha'};
+function cilTrocaDado(dia){if(!cilTrocas())return'a Produção não informou as trocas: marque acima';if(cilTrocaNoDia(dia))return'a Produção registrou troca de catálogo neste dia';const d=Ext.oee.lotesDia.dias.find(x=>x&amp;&amp;x.dia===dia);
+ if(!d||!Array.isArray(d.itens))return`sem dado da Produção neste dia (${cilTrLido()}): se houver troca ou setup, marque acima`;
+ return`nenhuma troca de catálogo registrada na Produção ${d.aberto?'até agora':'neste dia'} (${cilTrLido()})${(d.faltas||[]).length?', mas falta registro em parte do dia':''}; se houver setup, marque acima`}
 const cilTrocaTxt=t=>[t.em?(t.em.slice(0,10)===hoje()?'':cilDM(t.em.slice(0,10))+' ')+t.em.slice(11,16):cilDM(t.dia),t.de||t.para?(t.de||'?')+' → '+(t.para||'?'):''].filter(Boolean).join(' · ');
-function cilTrocaHtml(){const z=cilTrocaEstado();if(!z)return'';const{t,falta,ex,feito}=z,pl=cilPode('lancar'),n=falta.length;
- return`<div class="card" id="cilTroca" style="margin-bottom:12px" data-ciltr="${feito?'feito':ex?'aberto':'falta'}"><div class="row wf cil-bar"><span class="pill ${feito?'ok':ex?'info':'crit'}">${feito?'Desafio feito':ex?'Desafio em andamento':'Desafio pendente'}</span><span><b>Troca de catálogo · ${esc(cilTrocaTxt(t))}</b><div class="small muted">${feito?'Os desafios de qualidade têm resultado depois da troca.':ex?esc(ex.id)+' · '+esc(cilQuem(ex,'executor')||'sem executor'):`${n} desafio${n===1?'':'s'} de qualidade sem resultado depois da troca: ${esc(falta.map(i=>i.id).join(', '))}.`} Registrada na Produção.</div></span><span class="sp"></span>${ex?`<button type="button" class="b pri" data-cilab="${esc(ex.id)}">Abrir desafio</button>`:feito?'':pl?'<button type="button" class="b pri" id="cilTrocaFaz">Fazer desafio</button>':'<span class="small muted">Só consulta.</span>'}</div></div>`}
+const CIL_TR_SIT={feito:['ok','Desafio feito'],nok:['crit','Desafio reprovado'],aberto:['info','Desafio em andamento'],na:['warn','Não aplicado: confirmar'],falta:['crit','Desafio pendente']},
+ CIL_TR_ANTES={feito:['ok','Desafio feito'],nok:['crit','Reprovado antes da troca seguinte'],na:['warn','Não aplicado, sem confirmar'],falta:['crit','Não feito antes da troca seguinte']},
+ cilTrIds=L=>esc(L.map(i=>i.id).join(', '));
+const cilTrDet=z=>[z.nok.length?`Reprovado: ${cilTrIds(z.nok)}. Siga o procedimento oficial.`:'',z.na.length?`Não aplicado: ${cilTrIds(z.na)}. ${z.ult?'Continua pendente até ter resultado.':''}`:'',z.falta.length?`${z.falta.length} desafio${z.falta.length===1?'':'s'} de qualidade sem resultado ${z.ult?'depois da troca':'antes da troca seguinte'}: ${cilTrIds(z.falta)}.`:''].filter(Boolean).join(' ').trim();
+const cilTrLi=z=>{const s=CIL_TR_ANTES[z.sit];return`<li data-ciltrant="${z.sit}"><span class="pill ${s[0]}">${s[1]}</span><span><b>${esc(cilTrocaTxt(z.t))}</b>${z.det||''}</span><span class="sp"></span>${z.ref?`<button type="button" class="b sm" data-cilab="${esc(z.ref)}">Abrir</button>`:''}</li>`};
+function cilTrocaHtml(){const A=cilTrocaLista(),z=A.pop();if(!z)return'';const{t,ex,sit}=z,pl=cilPode('lancar'),s=CIL_TR_SIT[sit],F=A.filter(x=>x.sit!=='feito').reverse(),V=F.filter(x=>!cilTrVelha(x.t)).slice(0,3),mais=F.length-V.length;if(sit==='feito'&amp;&amp;!V.length&amp;&amp;cilTrVelha(t))return'';
+ return`<div class="card" id="cilTroca" style="margin-bottom:12px" data-ciltr="${sit}"><div class="row wf cil-bar"><span class="pill ${s[0]}">${s[1]}</span><span><b>Troca de catálogo · ${esc(cilTrocaTxt(t))}</b><div class="small muted">${sit==='feito'?'Todos os desafios de qualidade OK depois da troca.':(ex?esc(ex.id)+' · '+esc(cilQuem(ex,'executor')||'sem executor')+'. ':'')+cilTrDet(z)} Registrada na Produção, ${esc(cilTrLido())}.</div></span><span class="sp"></span>${ex?`<button type="button" class="b pri" data-cilab="${esc(ex.id)}">Abrir desafio</button>`:sit==='feito'?'':pl?`<button type="button" class="b pri" id="cilTrocaFaz">${sit==='nok'?'Refazer desafio':'Fazer desafio'}</button>`:'<span class="small muted">Só consulta.</span>'}</div>${V.length?`<ul class="l3-li" id="cilTrAntes">${V.map(x=>cilTrLi({...x,det:`<div class="small muted">${cilTrDet(x)}</div>`})).join('')}</ul>`:''}${mais>0?`<p class="small muted">Mais ${mais} troca${mais===1?'':'s'} sem desafio OK em Qualidade e validades.</p>`:''}</div>`}
+/* histórico: as trocas que o export ainda traz e, das mais antigas, as que ficaram sem desafio e foram guardadas na execução da troca seguinte (troca.antes) */
+function cilTrocaHist(D){const X=(Ext.oee||{}).lotesDia,de=X&amp;&amp;Array.isArray(X.dias)&amp;&amp;X.dias.map(d=>d&amp;&amp;d.dia||'').filter(Boolean).sort()[0]||'9999',V=new Map();for(const e of cilExecs(D))for(const t of(e.troca&amp;&amp;Array.isArray(e.troca.antes)?e.troca.antes:[]))if(t&amp;&amp;t.dia<de&amp;&amp;CIL_TR_ANTES[t.sit])V.set((t.em||t.dia)+'|'+t.de+'|'+t.para,{t,sit:t.sit,ref:''});
+ return[...cilTrocaLista(D).slice(0,-1).reverse(),...[...V.values()].sort((a,b)=>String(b.t.em||b.t.dia).localeCompare(String(a.t.em||a.t.dia)))]}
+function cilTrocaHistHtml(){const H=cilTrocaHist();return H.length?`<div class="card" id="cilTrHist"><h3>Desafio de cada troca de catálogo</h3><p class="small muted">Trocas anteriores à atual, pela Produção (${esc(cilTrLido())}).</p><ul class="l3-li">${H.map(z=>cilTrLi({...z,det:z.Q&amp;&amp;z.sit!=='feito'?`<div class="small muted">${cilTrDet(z)}</div>`:''})).join('')}</ul></div>`:''}
 /* o código vem da hora da troca: outra estação que abra o mesmo desafio cai na mesma execução, e a gravação junta campo a campo */
-function cilTrocaFazer(){if(!cilPode('lancar'))return fmSemPerm('lancar'),false;const z=cilTrocaEstado();if(!z||z.feito){toast('O desafio desta troca já foi feito');return render(),false}if(z.ex){cilExecAbrir(z.ex);return render(),true}
+function cilTrocaFazer(){if(!cilPode('lancar'))return fmSemPerm('lancar'),false;const z=cilTrocaEstado();if(!z||z.sit==='feito'){toast('O desafio desta troca já foi feito');return render(),false}if(z.ex){cilExecAbrir(z.ex);return render(),true}
+ const antes=cilTrocaLista().slice(0,-1).filter(x=>x.sit!=='feito').map(({t,sit})=>({em:t.em,dia:t.dia,de:t.de,para:t.para,sit}));
  const{t}=z,b='CIL-'+(t.em||t.dia).slice(2,10).replace(/-/g,'')+'-T'+(t.em?t.em.slice(11,16).replace(':',''):'0000');let id=b,n=1;while(cilExecs().some(e=>e.id===id))id=b+'-'+(++n);if(cilRs(id).novo)return cilRascUsar(id),true;   /* começado aqui e ainda não salvo */
- return cilMtExecutar(z.Q.map(i=>i.id),'Desafio da troca de catálogo · '+cilTrocaTxt(t),'',{id,troca:{em:t.em,dia:t.dia,de:t.de,para:t.para}})}
+ return cilMtExecutar(z.Q.map(i=>i.id),'Desafio da troca de catálogo · '+cilTrocaTxt(t),'',{id,troca:{em:t.em,dia:t.dia,de:t.de,para:t.para,...(antes.length?{antes}:{})}})}
 /* "Hoje tem troca" do plano: o que a pessoa marcou para a data vale; sem marca, a Produção diz */
 const cilPlTroca=p=>p.trocaMan&amp;&amp;p.trocaMan.data===p.data?p.trocaMan.v:!!p.troca||cilTrocaNoDia(p.data);
 const cilTrocaDe=(p,dia)=>p&amp;&amp;p.data===dia?cilPlTroca(p):cilTrocaNoDia(dia);
@@ -51605,7 +51626,7 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
   <label class="cil-ck w2"><input type="checkbox" id="cilPlEmDia"${p.naoVenc?' checked':''}> Incluir também atividades ainda em dia (se sobrar tempo)</label>
   <label>Organizar por<select id="cilPlOrd">${CIL_ORG.map(([v,t])=>`<option value="${v}"${(p.org||'pont')===v?' selected':''}>${t}</option>`).join('')}</select></label>
   <label class="cil-ck w2"><input type="checkbox" id="cilPlDiv"${p.porPessoa?' checked':''}> Ver na tela um checklist por pessoa (divide as atividades entre as ${R.pessoas} pessoas e deixa escolher quem faz cada um). Para só imprimir, use "Impressão" no topo.</label></fieldset>
-  <p class="small muted">${esc(CIL_DIAS[R.dow])} · ${cilTrocas()?cilTrocaNoDia(p.data)?'a Produção registrou troca de catálogo neste dia':'nenhuma troca de catálogo registrada na Produção neste dia; se houver setup, marque acima':'a Produção não informou as trocas: marque acima'}. Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3.</p></form>
+  <p class="small muted">${esc(CIL_DIAS[R.dow])} · ${esc(cilTrocaDado(p.data))}. Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3.</p></form>
  <p class="small" id="cilPlResumo"><b title="Atrasadas: conta só a cota por semana, quinzena ou mês">${esc(cilPlanoResumo(R))}</b></p><p class="small muted" id="cilPlAtrDica">Atrasadas, neste total: só as de cota por semana, quinzena ou mês. A pílula ATRASADA vale para toda frequência.</p>
  <div class="l3-top"><div class="l3-k"><span class="l">Capacidade</span><span class="v">${cilHm(R.cap)}</span><span class="s">${cilHm(R.tempoDisp)} × ${R.pessoas} pessoa${R.pessoas>1?'s':''}</span></div>
   <div class="l3-k ${R.usado>R.cap?'crit':''}"><span class="l">Planejado (pessoa·min)</span><span class="v">${cilHm(R.usado)}</span><span class="s">${tot}% da capacidade</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,tot)}"><i style="width:${Math.min(100,tot)}%"></i></div></div>
@@ -51645,7 +51666,7 @@ function cilValHtml(){const S=App.cil,h=hoje(),pl=cilPode('lancar'),dis=pl?'':' 
   <div class="l3-k ${ar.vencida||ar.reprovada?'crit':ar.ultimo?'ok':''}"><span class="l">Autoclave</span><span class="v">${ar.ultimo?cilData(ar.ultimo.data):'—'}</span><span class="s">${ar.ultimo?`ciclo ${esc(ar.ultimo.ciclo)} · ${esc(ar.ultimo.indicador)} · validade ${cilData(ar.ultimo.validade)}${ar.vencida?' · <b>vencida</b>':''}${ar.reprovada?' · <b>reprovada</b>':''}`:'nenhum ciclo registrado'}</span></div>
   <div class="l3-k ${ds.reprovados?'crit':ds.aprovados?'ok':''}"><span class="l">Desafios de qualidade</span><span class="v">${ds.reprovados}<small> reprovados</small></span><span class="s">${ds.aprovados} aprovados · ${ds.semOS.length} reprovados sem anomalia/OS</span></div></div>
  ${vacLayout.sec('01','Desafios de qualidade','Visão, metal, vácuo e draw: até '+CIL_DESAFIO_MAX+' min cada; registrados na execução (aprovado ou reprovado, valor, peça-desafio, tempo e verificador)')}
- <div class="card"><p class="small muted">${esc((CIL_SEMENTE.desafios||{}).nota||'')}</p>${ds.ultimosReprovados.length?`<ul class="l3-li">${ds.ultimosReprovados.map(d=>`<li><span class="pill crit">Reprovado</span><span><b>${esc(d.item)}</b> · ${esc(d.o)} · ${esc(d.exec)} · ${cilData(d.dia)}${d.os?' · OS/anomalia '+esc(d.os):' · <b>sem anomalia/OS</b>'}</span><span class="sp"></span><button class="b sm" data-cilab="${esc(d.exec)}">Abrir</button></li>`).join('')}</ul>`:'<p class="small muted">Nenhum desafio reprovado nas execuções concluídas.</p>'}</div>
+ <div class="card"><p class="small muted">${esc((CIL_SEMENTE.desafios||{}).nota||'')}</p>${ds.ultimosReprovados.length?`<ul class="l3-li">${ds.ultimosReprovados.map(d=>`<li><span class="pill crit">Reprovado</span><span><b>${esc(d.item)}</b> · ${esc(d.o)} · ${esc(d.exec)} · ${cilData(d.dia)}${d.os?' · OS/anomalia '+esc(d.os):' · <b>sem anomalia/OS</b>'}</span><span class="sp"></span><button class="b sm" data-cilab="${esc(d.exec)}">Abrir</button></li>`).join('')}</ul>`:'<p class="small muted">Nenhum desafio reprovado nas execuções concluídas.</p>'}</div>${cilTrocaHistHtml()}
  ${vacLayout.sec('02','Controle de validades','Seringas, reservatórios, loom, tubulações, reservatório da lavagem de bicos dos Sprays e peças autoclavadas')}
  <form class="card fm-campos cil-cab" id="cilValForm" data-cilrasc="val:${esc(tr?tr.id:'nova')}" onsubmit="return false"><h3>${tr?'Trocar: '+esc(tr.componente)+' (a anterior é baixada)':'Nova validade'}</h3><fieldset${dis}>
   <label class="w2">Componente<input id="cilVaComp" maxlength="120" value="${esc(f.componente)}" placeholder="Ex.: seringa do Gel dosador"></label><label>Local<input id="cilVaLocal" maxlength="80" value="${esc(f.local||'')}"></label>
@@ -52191,6 +52212,8 @@ function cilExecPor(e,k,v){const[g,id,c]=k.split('|'),a=v||[];if(g==='itens'){e.
  else if(g==='cl'){e.cl=e.cl||{};if(v)e.cl[id]={...(e.cl[id]||{}),valor:a[0],nominal:a[1],min:a[2],max:a[3],un:a[4],fora:a[5]};else if(e.cl[id])Object.assign(e.cl[id],{valor:'',fora:false})}
  else if(k==='quando'){e.inicio=a[0]||'';e.turno=a[1]||'';e.dia=a[2]||''}else if(k==='executor'||k==='verificador'){e[k+'Id']=a[0]||'';e[k]=a[1]||''}
  else if(k==='linhaToda')e.linhaToda=!!v;else if(k==='equipe')e.equipe=+v||CIL_SEMENTE.equipeReferencia||3;else e[k]=v||''}
+/* CIL-TROCA: o desafio de qualidade guarda a hora da resposta (em, como a do celular), para saber a qual troca ele responde; acompanha a avaliação e nunca é conflito */
+const cilEQua=(e,id)=>(cilItensExec(e).find(i=>i.id===id)||{}).cat==='QUA',cilExecEm=(a,k,de)=>{const m=/^itens\|([^|]+)\|v$/.exec(k),x=m&amp;&amp;(a.itens||{})[m[1]];if(!x)return;const em=((de.itens||{})[m[1]]||{}).em;if(em)x.em=em;else delete x.em};
 const cilExecK=(k,t)=>k.replace(/^itens\|([^|]+)/,(m,id)=>'itens|'+t(id));
 /* última gravação desta execução, pela auditoria da base */
 const cilExecQuem=(id,D)=>{const a=((D||Store.data).auditoria||[]).filter(x=>x&amp;&amp;x.k==='cil'&amp;&amp;x.ref===id).pop();return a?{por:a.por||'',em:a.em||''}:{}};
@@ -52205,13 +52228,13 @@ function cilExecVelha(D,C,op){const a=C.execucoes.find(x=>x.id===op.it.id),A=D.a
 function cilExecAplicar(D,C,op){const it=clone(op.it),t=cilExecRenum(it,C.itens),st=op.st;let a=C.execucoes.find(x=>x.id===it.id);
  /* já está nesta base: não aplica de novo por cima do que veio depois, e o que não entrou (op.conf) continua valendo */
  if(op.id&amp;&amp;(D.auditoria||[]).some(x=>x&amp;&amp;x.id===op.id)){op.conf=op.conf||{};if(a&amp;&amp;cilFechada({status:st})&amp;&amp;a.status!==st&amp;&amp;!op.conf['#'])op.conf['#']={meu:st,dela:a.status||'aberta',...cilExecQuem(it.id,D)};return}
- op.conf={};if(!a&amp;&amp;it.troca){const L=cilTrocas(),t=L&amp;&amp;cilTrocaDa(it.troca,L);a=t?cilTrocaExecs(t,L,C.execucoes)[0]:C.execucoes.find(x=>x.troca&amp;&amp;x.status!=='cancelada'&amp;&amp;cilTrocaDa(x.troca,[it.troca]));   /* a outra estação abriu o desafio da mesma troca antes de a Produção corrigir a hora: é a mesma execução */
+ op.conf={};if(!a&amp;&amp;it.troca){const L=cilTrocas(),t=L&amp;&amp;cilTrocaDa(it.troca,L);const X=C.execucoes.filter(x=>x.status==='aberta'||!/-T\d{4}-\d+$/.test(it.id));/* -2 em diante é desafio refeito: não volta para a concluída */a=t?cilTrocaExecs(t,L,X)[0]:X.find(x=>x.troca&amp;&amp;x.status!=='cancelada'&amp;&amp;cilTrocaDa(x.troca,[it.troca]));   /* a outra estação abriu o desafio da mesma troca antes de a Produção corrigir a hora: é a mesma execução */
   if(a){op.era=it.id;op.it.id=it.id=a.id}}
  if(!a){if(st!=='aberta')C.execucoes.push(it);return}const fech=cilFechada(a),q=cilExecQuem(it.id,D);
  if(st==='aberta'){if(fech){if((a.concluidaEm||'')===(op.de.concluidaEm||''))Object.assign(a,it);else op.conf['#']={meu:st,dela:a.status,...q}}return}
  const M=cilExecCampos(it),A=cilExecCampos(a);let n=0;
  for(const k0 of Object.keys(op.de)){const k=cilExecK(k0,t);if((op.ign||[]).includes(k)||it.troca&amp;&amp;op.de[k0]===''&amp;&amp;A[k]!==undefined&amp;&amp;/^(quando|equipe)$/.test(k))continue;/* dois abriram o desafio da mesma troca: fica o início de quem gravou primeiro */if(cilIgual(k,M[k],A[k])){if(k.startsWith('cl|')&amp;&amp;M[k]&amp;&amp;!fech)cilExecPor(a,k,M[k]);continue}
-  if(fech||!cilIgual(k,A[k],op.de[k0]))op.conf[k]={meu:M[k]??'',dela:A[k]??'',...q};else{cilExecPor(a,k,M[k]);n++}}
+  if(fech||!cilIgual(k,A[k],op.de[k0]))op.conf[k]={meu:M[k]??'',dela:A[k]??'',...q};else{cilExecPor(a,k,M[k]);cilExecEm(a,k,it);n++}}
  const cf=Object.keys(op.conf).length;if(n&amp;&amp;!st)a.atualizadoEm=it.atualizadoEm;if(!st)return;
  if(fech){if(cf||a.status!==st)op.conf['#']={meu:st,dela:a.status,...q};return}
  /* concluir vale para o que a pessoa viu: se a base tem algo diferente, não conclui e a tela mostra */
@@ -52222,10 +52245,10 @@ const cilRsDemo={},cilRsK=()=>[Store.origem||'',(cilComo??vacPessoa.eu().id)||'-
 let cilComo=null,cilRsMem=null;   /* cilComo: pessoa anterior, ao guardar na troca; cilRsMem: rascunhos só nesta página, quando o navegador não tem espaço */
 function cilRsGrava(T){try{localStorage.setItem('linha.cil.rasc',JSON.stringify(T));cilRsMem=null}catch(e){if(!cilRsMem)toast('Sem espaço neste navegador: o rascunho não ficou guardado. O que você digitou continua na tela; salve antes de sair desta página.',1);cilRsMem=T}}
 function cilRs(id,f){const T=Store.test?cilRsDemo:cilRsMem||LS.get('linha.cil.rasc',{})||{},K=cilRsK(),P=T[K]||{};if(id==null)return P;const r=P[id]||{};if(!f)return r;f(r);
- for(const k of['de','meu','conf'])if(r[k]&amp;&amp;!Object.keys(r[k]).length)delete r[k];if(!r.meu)delete r.de;if(r.novo||r.meu||r.conf)P[id]=r;else delete P[id];if(Object.keys(P).length)T[K]=P;else delete T[K];if(!Store.test)cilRsGrava(T);return r}
+ for(const k of['de','meu','conf'])if(r[k]&amp;&amp;!Object.keys(r[k]).length)delete r[k];if(!r.meu){delete r.de;delete r.emv}if(r.novo||r.meu||r.conf)P[id]=r;else delete P[id];if(Object.keys(P).length)T[K]=P;else delete T[K];if(!Store.test)cilRsGrava(T);return r}
 const cilExecSujo=()=>{const S=App.cil,e=S&amp;&amp;S.e;return!!e&amp;&amp;!cilFechada(e)&amp;&amp;(e.novo?!!S.sujo:cilExecDif(cilExecCampos(e),(S.lido||{}).f||cilExecCampos(e)).length>0)};
 function cilRascSalva(){if(cilComo==null)cilTroca();const S=App.cil,e=S&amp;&amp;S.e;if(!e||cilFechada(e)||cilComo==null&amp;&amp;!cilPode('lancar'))return;cilLer();if(!e.novo&amp;&amp;!S.lido)return;
- cilRs(e.id,r=>{delete r.novo;if(e.novo){if(S.sujo)r.novo=clone(e)}else{const P=S.pend||{},L=S.lido.f,M=cilExecCampos(e);r.de={...P.de};r.meu={...P.meu};for(const k of cilExecDif(M,L)){if((r.conf||{})[k]){r.conf[k]={...r.conf[k],meu:M[k]??''};continue}r.de[k]=L[k]??'';r.meu[k]=M[k]??''}}
+ cilRs(e.id,r=>{delete r.novo;if(e.novo){if(S.sujo)r.novo=clone(e)}else{const P=S.pend||{},L=S.lido.f,M=cilExecCampos(e);r.de={...P.de};r.meu={...P.meu};for(const k of cilExecDif(M,L)){if((r.conf||{})[k]){r.conf[k]={...r.conf[k],meu:M[k]??''};continue}r.de[k]=L[k]??'';r.meu[k]=M[k]??'';const m=/^itens\|([^|]+)\|v$/.exec(k),em=m&amp;&amp;((e.itens||{})[m[1]]||{}).em;if(em)(r.emv||(r.emv={}))[m[1]]=em}}
   r.nome=cilMontada(e)?e.nome:'Nível '+e.nivel;r.em=new Date().toISOString();if(cilMontada(e))r.chv=Object.fromEntries(e.lista.filter(i=>i.chave).map(i=>[i.id,i.chave]))})}
 const cilRascFora=id=>cilRs(id,r=>{for(const k of['novo','de','meu'])delete r[k]});
 /* campo de digitar em foco, com o nome usado em cilExecCampos */
@@ -52239,7 +52262,7 @@ function cilExecSegue(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||e.novo)return 0;
  for(const k of new Set([...Object.keys(B),...Object.keys(L),...Object.keys(M)])){if(cilIgual(k,M[k],B[k]))continue;const mx=!cilIgual(k,M[k],L[k]),igB=cilIgual(k,B[k],L[k]);if(mx&amp;&amp;igB&amp;&amp;!fech)continue;
   if(!mx&amp;&amp;!ab[k]&amp;&amp;!fech&amp;&amp;k===foco){if(L[k]===undefined)delete F[k];else F[k]=L[k];S.adiado=k;continue}   /* em foco e ainda não mexido: entra quando sair do campo */
   const meu=mx||(!!ab[k]&amp;&amp;cilIgual(k,M[k],ab[k].meu));if(mx||ab[k]){const nv=!ab[k]||!cilIgual(k,ab[k].dela,B[k]);cf[k]={...(nv?q:ab[k]),meu:meu?M[k]??'':ab[k].meu,dela:B[k]??''};if(nv)n++;if(!fech&amp;&amp;meu&amp;&amp;!(k.endsWith('|v')&amp;&amp;!(mx&amp;&amp;ab[k])))continue}
-  cilExecPor(e,k,B[k]);veio++}
+  cilExecPor(e,k,B[k]);cilExecEm(e,k,b);veio++}
  for(const k of CIL_EM)if(k!=='equipe'){if(b[k]===undefined)delete e[k];else e[k]=clone(b[k])}S.lido={id:e.id,f:F,st:b.status};
  if(Object.keys(cf).length)cilRs(e.id,r=>{r.conf={...r.conf,...cf}});if(n)toast(fech?`A execução ${e.id} já foi ${b.status==='cancelada'?'cancelada':'concluída'}. O que você digitou não entrou e está na tela.`:'Outra pessoa mudou o mesmo campo. Os dois valores estão na tela para você decidir.',1);
  S.sujo=cilExecSujo();cilRascSalva();return veio}
@@ -52316,6 +52339,7 @@ function cilSalvar(st){if(!cilPode('lancar'))return fmSemPerm('lancar');cilTroca
  if(st==='concluida'||st==='cancelada'){it.catalogo=cilFoto(e);it.previstoMin=it.catalogo.reduce((s,i)=>s+i.min,0);it.equipe=Math.max(1,+e.equipe||CIL_SEMENTE.equipeReferencia||3);it.tempoEquipeMin=Math.round(cilTempoEq(it.catalogo,it.equipe))}
  if(st==='concluida'){it.status='concluida';it.concluidaEm=it.atualizadoEm;it.concluidaPorId=eu.id||'';it.concluidaPor=eu.nome||user()||''}
  if(st==='cancelada'){it.status='cancelada';it.canceladaEm=it.atualizadoEm;it.canceladaPorId=eu.id||'';it.canceladaPor=eu.nome||user()||''}
+ {const V=cilRs(e.id).emv||{};for(const id of Object.keys(V))if((it.itens||{})[id]&amp;&amp;it.itens[id].v&amp;&amp;cilEQua(e,id)&amp;&amp;!(it.itens[id].em>V[id]))it.itens[id]={...it.itens[id],em:V[id]}}   /* rascunho retomado: a hora é a do toque */
  const M=cilExecCampos(it),L=e.novo?{}:S.lido.f,de={};for(const k of new Set([...Object.keys(M),...Object.keys(L)]))if(e.novo||!C[k]&amp;&amp;JSON.stringify(M[k]??'')!==JSON.stringify(L[k]??''))de[k]=L[k]??'';
  /* campo com conflito aberto não é gravado: espera um dos botões */
  if(ab.length&amp;&amp;!st&amp;&amp;!Object.keys(de).length){cilRascSalva();render();return toast('Nada foi gravado: decida antes os campos mudados por você e por outra pessoa.',1),false}
@@ -52606,7 +52630,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  on('#cilReabrir','onclick',()=>{if(!cilPode('fechar'))return fmSemPerm('fechar');if(!confirm('Reabrir esta execução para corrigir?'))return;cilExecGravar({id:e.id,status:'aberta',concluidaEm:null,concluidaPorId:'',concluidaPor:''},{concluidaEm:e.concluidaEm||''},'aberta');render()});
  $$('[data-cilmed]').forEach(b=>b.onclick=()=>{if(!cilPode('lancar'))return fmSemPerm('lancar');cilLer();const it={id:e.id,resposta:b.dataset.cilmed,porId:vacPessoa.eu().id||'',em:new Date().toISOString()};e.medido.ok={...(e.medido.ok||{}),[it.resposta]:{porId:it.porId,em:it.em}};if(cilExecs().some(x=>x.id===e.id))Store.commit({k:'cil',t:'tempo',it},{silencio:true});const v=cilFoco();render();v();toast('Tempo confirmado')});
  if(e.status!=='aberta')return;
- $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;cilRascJa();cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
+ $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};if(cilEQua(e,id))e.itens[id].em=new Date().toISOString();S.sujo=true;cilRascJa();cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
  on('#cilLToda','onchange',()=>{cilLer();S.sujo=true});
  ['#cilIni','#cilFim','#cilTurno','#cilPonto'].forEach(s=>on(s,'onchange',()=>{const ini0=e.inicio;cilLer();if(s==='#cilIni'&amp;&amp;e.inicio&amp;&amp;e.inicio!==ini0){const t=turnoEm(e.inicio);if(t){e.turno=t.turno;e.dia=t.dia}}S.sujo=true;render()}));
  ['#cilExec','#cilVer'].forEach(s=>on(s,'onchange',()=>{cilLer();S.sujo=true;render()}));
@@ -80714,8 +80738,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.11",
-      "sha256": "726f47f9afbb25e8e9cf236957c29d68c5780c8daa91bf758456529d1a3dc279",
-      "bytes": 1966972
+      "sha256": "8f5c45a26f6c0053e9916eb01285dcf328f95efab348e3bfc6286763d9e9a150",
+      "bytes": 1972410
     },
     {
       "id": "projetos",
@@ -80735,7 +80759,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "bf1197b9e163efca54b07b9a569447e197c4c75394edb8fac2676be7f6848359",
+  "enginesSha256": "2438d3f30ee5ca1efa3d1971f86f31ed6ae6a5ec6ed6338981b4e5cb79e006fc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
