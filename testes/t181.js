@@ -8,7 +8,7 @@ await p.evaluate(()=>{Cad.ui.sec='turnos';App.show('cad')});await p.waitForTimeo
 await p.evaluate(()=>Ficha.abrir('turnos','T1'));await p.waitForTimeout(300);await p.click('#fvNova');await p.waitForTimeout(300);await p.click('[data-ivfill]');await p.waitForTimeout(300);
 console.log('intervalos copiados:',await p.evaluate(()=>JSON.stringify(Ficha.W.vigencias.find(v=>v._nova).intervalos)));
 console.log('horas:',await p.evaluate(()=>[...document.querySelectorAll('#fBox .small')].map(x=>x.innerText).filter(t=>/Horas do turno|Intervalos do Hora/.test(t)).slice(0,2).join(' || ')));
-await p.screenshot({path:SP+'testes/saida/q1.png'});await p.evaluate(()=>Modal.close(true));
+await p.screenshot({path:SP+'testes/saida/t181-q1.png'});await p.evaluate(()=>Modal.close(true));
 // parâmetros
 await p.evaluate(()=>{Cad.ui.sec='parametros';App.render()});await p.waitForTimeout(300);await p.fill('[data-par=motivosAbono]','Almoço\nRevezamento');await p.click('#sGerOk');await p.waitForTimeout(600);console.log('motivosAbono:',await p.evaluate(()=>JSON.stringify(Cad.D.parametros.motivosAbono)));
 // preparação: cria catálogo prep com código de material da BOM

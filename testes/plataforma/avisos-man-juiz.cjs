@@ -125,6 +125,10 @@ const so = process.argv[2] || '', falhas = [];
     await caso('P fechar a faixa numa aba tira da outra; só aparecer não tira', async () => {
       for (const bt of ['#avFecha', '#avVer']) { const p = await T.abrir({ hora: '2026-12-14T14:02', ls: { 'linha.av.vistos': { x: '2026-12-14T17:00:00.000Z' }, 'mm.atend': DOIS } }); await p.locator(FX).waitFor(); await p.waitForTimeout(150);
         /* o visto mora também no IndexedDB, de onde o service worker o lê: para simular a aba que ainda não viu, sai dos dois */
+        /* a abertura faz a conta duas vezes (400 ms depois do pageshow e 800 ms depois de ligar). Com a máquina carregada, a faixa já aparecia na 1ª e a 2ª vinha depois de o teste apagar o visto:
+           esta aba o gravava de novo e a outra nascia "vista". Aqui a 2ª conta passa antes, e o visto chega aos dois lugares antes de sair deles */
+        await p.clock.runFor(1500);
+        await p.evaluate(async () => { const n = v => Object.keys(v || {}).length; for (let i = 0; i < 400; i++) { const d = await VAC_AVISO.pega(['vistos']); if (n(d.vistos) > 0 && n(JSON.parse(localStorage.getItem('linha.av.vistos'))) > 1) return; await fetch(location.href, { cache: 'no-store' }).catch(() => {}); } throw new Error('o visto não foi gravado'); });   /* o relógio da página é simulado: a ida ao servidor do teste faz a pausa */
         await p.evaluate(async () => { localStorage.removeItem('linha.av.vistos'); await VAC_AVISO.idb('readwrite', t => { t.delete('vistos'); }); });
         const q = await p.context().newPage(); q.on('pageerror', e => T.erros.push(e.message)); await q.goto(p.url()); await q.locator(FX).waitFor(); await p.waitForTimeout(200); await p.clock.runFor(1000); assert.equal(await p.locator(FX).count(), 1, 'a outra aba só mostrou: esta continua');
         await q.click(bt); await p.waitForTimeout(200); assert.equal(await p.locator(FX).count(), 0, bt + ' na outra aba tira desta'); await pula(p, H('14:06')); assert.equal(await p.locator(FX).count(), 0, 'e não volta');
