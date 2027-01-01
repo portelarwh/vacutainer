@@ -49,7 +49,9 @@ const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); fo
   for (let i = 0; i < 5; i++) { await digita(p, '#vlP1', '0001'); await p.waitForTimeout(700); }
   const bl = await p.evaluate(() => ({ m: document.querySelector('#vlMsg').textContent, dis: document.querySelector('#vlOk').disabled }));
   ok(/bloqueado/.test(bl.m) && bl.dis, `5 senhas erradas: ID bloqueado neste computador (${bl.m})`);
-  await p.evaluate(() => { localStorage.removeItem('vac.login.erros'); vacLogin.abrir(); }); await p.fill('#vlId', '104233'); await p.click('#vlOk');
+  await p.evaluate(() => { localStorage.removeItem('vac.login.erros'); vacLogin.abrir(); }); ok(await p.evaluate(() => { document.querySelector('#vlId').value = '104233'; document.querySelector('#vlOk').click(); return /bloqueado/.test(document.querySelector('#vlMsg').textContent); }), 'apagar o registro do navegador com a página aberta não libera');
+  /* passa dos 5 minutos sem esperar por eles */
+  await p.evaluate(() => { localStorage.removeItem('vac.login.erros'); const P = (window.__vacEmbedded ? parent : window).performance, n = P.now.bind(P); P.now = () => n() + 301e3; vacLogin.fechar(); vacLogin.abrir(); }); await p.fill('#vlId', '104233'); await p.click('#vlOk');
   await digita(p, '#vlP1', '4829'); await p.waitForTimeout(1500);
   ok(!(await p.evaluate(() => vacLogin.aberto)) && await p.evaluate(() => localStorage.getItem('vac.userId')) === '104233', 'senha certa (Enter automático no 4º número): entra');
   // provisória pelo administrador: ficha do usuário
