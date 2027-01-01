@@ -39,6 +39,9 @@ test('equipe, modelo e esforço têm um dono só',()=>{
  const mds=execFileSync('git',['ls-files','-z','*.md'],{cwd:new URL('../../',import.meta.url),encoding:'utf8'}).split('\0').filter(Boolean);
  const outros=['AGENTS.md','CLAUDE.md','PENDENCIAS.md','docs/COMECE-AQUI.md','docs/PLANO-ENTREGAS-2027.md','docs/auditoria/ROTEIRO-AGENTES.md',...mds.filter(f=>/^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f)&&!f.includes('/auditoria-motores/'))]; // ela define os seus, previsto no fluxo
  for(const f of outros){const m=ler(f).match(/\b(?:opus|sonnet|haiku|fable)\b|modelo mais capaz|(?:modelo|no) econômico|\d+ (?:PRs )?no CI\b|CI verde e (?:dupla|parecer)/i);assert.equal(m,null,`${f} repete regra do FLUXO-AGENTES: ${m?.[0]}`);}
+ /* docs/guia-prompts.html (retirado) mandava fazer merge só com CI verde e um chat por assunto: ordem de trabalho não mora em página solta */
+ const paginas=execFileSync('git',['ls-files','-z','docs/*.html'],{cwd:new URL('../../',import.meta.url),encoding:'utf8'}).split('\0').filter(Boolean);
+ for(const f of paginas)assert.ok(!/\bmerge\b|dono do PR/i.test(ler(f)),f+' traz ordem de PR ou merge: isso mora no FLUXO-AGENTES');
  for(const f of mds)assert.ok(!/REQUIRED SUB-SKILL/.test(ler(f)),f+' manda seguir outro método');
  assert.ok(ler('AGENTS.md').includes('docs/FLUXO-AGENTES.md'));
 });
