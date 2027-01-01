@@ -99,3 +99,9 @@ test('minhas: só da pessoa; a aberta de outro turno continua no topo do turno d
   assert.equal(m.turno.length, 1); assert.equal(R.minhas(R.voltar(o, 'P1', T0 + MIN).L, 'P1', R.turno(C, T0 + 10 * H1), T0 + 10 * H1).antes.length, 1);
   assert.equal(R.aberta(o, 'P2').r.porId, 'P2'); assert.equal(R.aberta(o, 'P1').r.porId, 'P1', 'parada de outra pessoa não fecha a minha');
 });
+test('outra versão vale no Drive, ou data do celular muito errada: o registro fica no celular com a ressalva, e salvar de novo manda como a mais nova', () => {
+  const v = R.voltar(marca([], 'parada', T0).L, 'P1', T0 + MIN).L, r = v[0].r, um = x => R.responde(v, [r], [{ id: r.id, ok: true, ...x }], T0 + 2 * MIN);
+  const a = um({ antigo: true, vale: { porId: 'P1', editadoEm: '2026-12-23T17:30:00.000Z', recebidoEm: '2026-12-23T17:31:00.000Z' } }); assert.equal(a[0].est, 'ok'); assert.equal(a[0].vale.editadoEm, '2026-12-23T17:30:00.000Z'); assert.deepEqual(a[0].r, r, 'nada do registro se perde');
+  assert.equal(R.poda(a, T0 + 60 * 864e5).length, 1, 'e não sai sozinho'); const s = R.corrigir(a, r.id, { ini: R.ini(a[0]), fim: R.fim(a[0]) }, T0 + H1).x; assert.deepEqual([s.est, 'vale' in s], ['fila', false]); assert.ok(s.r.editadoEm > r.editadoEm);
+  const d = um({ aviso: 'fora-da-janela' }); assert.deepEqual([d[0].est, d[0].aviso], ['ok', 'fora-da-janela']); assert.ok(!('vale' in um({ ok: true })[0]));
+});

@@ -11,7 +11,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), ok = m => console.log('ok ' + m);
 const URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', DIA = '2026-11-20';
-const cel = (op, man, ges, chk, enviar = false, cad = false) => ({ op, man, ges, chk, cad, enviar });   // Cadastro (Entrega 5a): escondido nestes perfis; o perfil sem o campo o mostra
+const cel = (op, man, ges, chk, enviar = false, cad = false) => ({ par: false, op, man, ges, chk, cad, enviar });   // Paradas (coberto em par-painel.cjs) e Cadastro (Entrega 5a): escondidos nestes perfis; o perfil sem o campo o mostra
 const PERFIS = [
   { codigo: 'OPER2', nome: 'Operador II', celular: cel(false, false, false, true), ativo: true }, { codigo: 'OPER', nome: 'Operador', celular: cel(true, false, false, true), ativo: true },
   { codigo: 'LIDER', nome: 'Líder', ativo: true }, { codigo: 'NADA', nome: 'Visitante', celular: cel(false, false, false, false), ativo: true }, { codigo: 'VELHO', nome: 'Perfil antigo', ativo: false }];
