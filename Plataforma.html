@@ -27417,7 +27417,7 @@ function simSecao(M) {
 /* O = ordens que entram; F = as que não entram, com o motivo (sem quantidade; repetida na colagem: mesma ordem, lote e catálogo) */
 function simOrdensPcp(d, plan) {
   const V = new Set(), F = [], O = (plan.orders || []).filter(o => !o.outOfPlan).map((o, i) => { const c = o.catalogId ? Engine.byId(d.catalogs, o.catalogId) : null; return { i, code: String(c ? c.code : o.code || ''), qty: +o.qty || 0, ordem: String(o.order || '').trim(), lote: String(o.lot || '').trim(), ini: o.start || '' }; })
-    .filter(o => { const k = JSON.stringify([o.ordem, o.lote, o.code]), m = !(o.qty > 0) ? 'sem quantidade' : (o.ordem || o.lote) &amp;&amp; V.has(k) ? 'repetida na colagem, conta uma vez' : ''; if (m) F.push({ ...o, motivo: m }); else V.add(k); return !m; })
+    .filter(o => { const k = JSON.stringify([vacChaveOrdem(o.ordem), vacChaveOrdem(o.lote), o.code]), m = !(o.qty > 0) ? 'sem quantidade' : (o.ordem || o.lote) &amp;&amp; V.has(k) ? 'repetida na colagem, conta uma vez' : ''; if (m) F.push({ ...o, motivo: m }); else V.add(k); return !m; })
     .sort((a, b) => a.ini === b.ini ? a.i - b.i : !a.ini ? 1 : !b.ini ? -1 : a.ini < b.ini ? -1 : 1);
   return { O, F };
 }
@@ -40881,9 +40881,9 @@ function progPcpNoMes(m){const P=pcpCfg();if(!/^\d{4}-\d{2}$/.test(m||''))return
  return P.lots.map(l=>{const a=A[l.id],o=R.get(l.id)||{},D=[pcpFrom(l),a.first,a.last,o.start,o.end].filter(d=>d&amp;&amp;d!=='0000').sort();return{l,falta:lotOn(l)&amp;&amp;a.prod<(+l.size||0)-0.5,no:!!D.length&amp;&amp;D[0]<=m+'-31'&amp;&amp;D[D.length-1]>=m+'-01'}}).filter(x=>x.no)}
 function progPcpLinhas(v){const P=pcpCfg(),cont={},vi=new Set(),M=progPcpNoMes(v.m),id3=(...a)=>'pcp-'+a.map(x=>encodeURIComponent(x).replace(/'/g,'%27')).join('|');
  const ler=l=>{const num=pgNk(l&amp;&amp;l[0]);return{num,qt:Math.round(+(l&amp;&amp;l[1]))||0,ordem:pgNk(l&amp;&amp;l[2]),lote:pgNk(l&amp;&amp;l[3]),c:S.catalogs.find(x=>pgNk(x.num)===num)}};
- return v.L.slice(0,200).map(l=>{const x=ler(l),{num,qt,ordem,lote,c}=x,dia=/^\d{4}-\d{2}-\d{2}$/.test(l&amp;&amp;l[4]||'')?l[4]:'',n=!!(ordem||lote),k=cont[num]=(cont[num]||0)+(n?0:1),id=n?id3(ordem,lote,num):'sim-'+pgNk(v.m)+'-'+num+'-'+k,rep=vi.has(id);vi.add(id);
-  const doCat=c?P.lots.filter(y=>y.cat===c.id):[],ja=P.lots.find(y=>y.id===id)||n&amp;&amp;doCat.find(y=>pgNk(y.ord)===ordem&amp;&amp;pgNk(y.lot)===lote);
-  const quase=n&amp;&amp;doCat.find(y=>{const o=pgNk(y.ord),t=pgNk(y.lot);return ordem&amp;&amp;o===ordem&amp;&amp;(!t||!lote)||lote&amp;&amp;t===lote&amp;&amp;(!o||!ordem)}),sem=n&amp;&amp;c&amp;&amp;M.some(y=>y.falta&amp;&amp;y.l.cat===c.id&amp;&amp;!pgNk(y.l.ord)&amp;&amp;!pgNk(y.l.lot));
+ return v.L.slice(0,200).map(l=>{const x=ler(l),{num,qt,ordem,lote,c}=x,dia=/^\d{4}-\d{2}-\d{2}$/.test(l&amp;&amp;l[4]||'')?l[4]:'',n=!!(ordem||lote),k=cont[num]=(cont[num]||0)+(n?0:1),ko=vacChaveOrdem(ordem),kl=vacChaveOrdem(lote)/* ORD-CHAVE: só para comparar; fica o texto original */,id=n?id3(ko,kl,num):'sim-'+pgNk(v.m)+'-'+num+'-'+k,rep=vi.has(id);vi.add(id);
+  const doCat=c?P.lots.filter(y=>y.cat===c.id):[],ja=P.lots.find(y=>y.id===id)||n&amp;&amp;doCat.find(y=>vacChaveOrdem(y.ord)===ko&amp;&amp;vacChaveOrdem(y.lot)===kl);
+  const quase=n&amp;&amp;doCat.find(y=>{const o=vacChaveOrdem(y.ord),t=vacChaveOrdem(y.lot);return ko&amp;&amp;o===ko&amp;&amp;(!t||!kl)||kl&amp;&amp;t===kl&amp;&amp;(!o||!ko)}),sem=n&amp;&amp;c&amp;&amp;M.some(y=>y.falta&amp;&amp;y.l.cat===c.id&amp;&amp;!pgNk(y.l.ord)&amp;&amp;!pgNk(y.l.lot));
   const nao=!(qt>0)?'não entra: sem quantidade':!c?'não entra: fora do cadastro do Gel':c.active===false?'não entra: catálogo fora de uso':rep?'não entra: repetida na lista':ja?'já está no Gel'+(Math.abs(+ja.size-qt)>=1?' com '+nf0.format(ja.size):''):'';
   const conf=!ordem?'sem ordem: confira antes de somar':quase?`confira: no Gel há ${quase.ord?'ordem '+quase.ord:'lote '+quase.lot}${quase.ord&amp;&amp;quase.lot?' · lote '+quase.lot:quase.ord?' sem lote':' sem ordem'}`:sem?'confira: já há lote deste catálogo sem número':'';
   return{...x,dia,id,pode:!nao,marca:!nao&amp;&amp;!conf,st:nao||conf||'novo'}}).concat((Array.isArray(v.F)?v.F:[]).slice(0,200).map(l=>({...ler(l),dia:'',id:'',pode:false,marca:false,st:'não entra: '+(pgNk(l&amp;&amp;l[4]).slice(0,80)||'sem motivo informado')})))}
@@ -80186,8 +80186,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "a2fad05080c8f93b8b67f3782940ae0913fbf831152d296033a6a184653073a4",
-      "bytes": 3230656
+      "sha256": "9e09605a8af1be85a0cf5d78940c0686b3dc6fe3369793c638b634794fb80363",
+      "bytes": 3230686
     },
     {
       "id": "perdas",
@@ -80200,8 +80200,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "f43dba7f1f201aeab1f2b78ff8bd1f26fc1fb2ac41b3f5bfef3d6d99577c9d83",
-      "bytes": 2028280
+      "sha256": "7db5a61872e41abbc8603194ec8b625aa1f7e196b2a7955500f69e690e6a0f1b",
+      "bytes": 2028395
     },
     {
       "id": "paradas",
@@ -80249,7 +80249,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "36a9663fb470199d62d7039121763111c0551df59b2ea762be9f95d95378a94b",
+  "enginesSha256": "d6016e20f70418545b77de0352626b137df3074d9da6ad941a8c162347bc60f5",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
