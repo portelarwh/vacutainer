@@ -171,7 +171,7 @@ Duração em horas corridas, do início ao merge: construir, testar, contestar, 
 
 ### Como cada entrega anda
 
-Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md). Três frentes ao mesmo tempo, cada uma com a própria árvore de trabalho. A coordenação reserva blocos e versão, junta e faz o merge.
+Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md). As três frentes dão a ordem; quantas entregas andam juntas é do fluxo. A coordenação reserva blocos e versão, junta e faz o merge.
 
 | Frente | Entregas, na ordem | Horas |
 |---|---|---|
@@ -180,11 +180,11 @@ Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md). Três frentes ao mesmo tempo, cada um
 | C. Testes, cálculo e ajustes | 1, 4, 5, 18, 22, 23, 24, 25, 19 | 38 |
 | Fechamento, com tudo junto | 26 | 5 |
 
-1. **Um agente novo por entrega**, com contexto curto: autor, depois caçador de defeito, depois juiz. Cálculo, acesso e dados levam também gabarito independente.
-2. **Modelo mais capaz** em causa, desenho, defeito e parecer; o econômico em texto, Novidades e homologação.
+1. **Um autor novo por entrega**, com contexto curto. Cálculo, acesso e dados levam também gabarito independente.
+2. Equipe, modelo, esforço, Codex e condição de merge: só os do fluxo.
 3. Até 3 entregas leves podem entrar no mesmo teste completo, com um commit de merge por entrega.
 4. Nas entregas 2, 7, 8, 9, 11, 12, 16 e 17, os quatro ensaios obrigatórios de defeito.
-5. Parecer aprovado e CI verde: merge. Tabela curta a cada merge.
+5. Tabela curta a cada merge.
 6. Se o limite de tokens apertar, as frentes A e B têm prioridade.
 
 ## 6. Previsão

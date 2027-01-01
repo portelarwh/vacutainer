@@ -12,14 +12,14 @@ Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de tr
 
 ## Regras de trabalho
 
-- Uma entrega só fica Pronta com testes, versão e limites registrados na PR. PR, CI e merge estão autorizados (22/12/2026), com CI verde e dupla verificação.
+- Uma entrega só fica Pronta com testes, versão e limites registrados na PR. PR, CI e merge estão autorizados (22/12/2026), nas condições do fluxo abaixo.
 - Mudar cálculo, critério de operação, permissão ou formato de base exige autorização explícita, item por item. Usar cópia de dado real também.
 - `app-celular` publica o Linha sozinho a cada merge; não se mescla na main nem se apaga.
 - O [corte](docs/CORTE.md) não foi executado. Arquivar histórico por ano só com autorização explícita.
 - Microparada: 5 min, mudável só no cadastro. Scrap "Dia (sem turno)" do Gel não se converte para a Produção.
 - Limpeza: Líder também puxa o dia, Supervisor também muda, "Sim" marca também as GMP. O setup do equipamento faz parte do setup da linha, sem somar duas vezes. Desafio: no máximo 10 min.
 - Parecer externo: reproduzir antes de aceitar; registrar aqui só o que se confirmou.
-- Trabalho com agentes, provas, parecer e merge: [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Os quatro ensaios obrigatórios de defeito estão na seção C (★).
+- Trabalho com agentes, modelo, esforço, Codex, provas, parecer e merge: [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Os quatro ensaios obrigatórios de defeito estão na seção C (★).
 - Teste que falha: achar a causa antes de rodar de novo. Teste novo de duas estações ao mesmo tempo só com relato de uso.
 - Não ligar tela nova na fábrica sem desligar o papel ou a planilha que ela substitui.
 

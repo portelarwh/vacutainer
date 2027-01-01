@@ -1,5 +1,7 @@
 # Receptor do Drive v8 · Cadastro de campo (contrato)
 
+Estado: histórico · atualizado 2027-01-01. O contrato em vigor é o [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Os planos citados aqui foram entregues e estão só no Git.
+
 Contrato aprovado pelo coordenador em 24/12/2026, com as decisões da seção 9. É para o chat do celular (dono de `celular/*` e de `CELULAR/receptor-drive.gs`). Base lida: `main` em `e5742f6` (receptor `VERSAO = 6`) e o plano da Entrega 5b (`docs/superpowers/plans/2026-12-23-arvore-equipamentos-entrega5b.md`, seção "Trecho para o dono do receptor"). O que não deu para confirmar no código está marcado **[suposição]**.
 
 ## 1. Objetivo e escopo
