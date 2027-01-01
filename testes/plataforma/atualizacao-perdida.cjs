@@ -72,7 +72,7 @@ const TRAVA = nome => {
       'Produção · 1 B grava e confirma entre a leitura e a escrita de A: A relê e o arquivo fica com as duas, sem a recuperação de B', JSON.stringify({ r1, antes: n1b, depois: n1, A: eA, B: eB }));
     // 2
     const e2 = await tenta(A, 'mexe', 'ap|A2', 'nota A2');
-    caso(!e2.noArquivo && e2.mexe >= 3 && e2.mexe % 3 === 0 && e2.dirty && e2.ops >= 1 && e2.pend && e2.status === 'pendente' && /3 vezes durante a sua gravação/.test(e2.msg) && /continuam guardadas na fila/.test(e2.msg),   /* cada flush para na 3ª (a edição também pede o seu) */
+    caso(!e2.noArquivo && e2.mexe >= 3 && e2.mexe % 3 === 0 && e2.dirty && e2.ops >= 1 && e2.pend && e2.status === 'pendente' && /3 vezes durante a sua gravação/.test(e2.msg) && /continuam na fila/.test(e2.msg),   /* cada flush para na 3ª (a edição também pede o seu) */
       'Produção · 2 a base muda antes de cada conferência: 3 tentativas, nada escrito, fila guardada e o texto diz', JSON.stringify(e2));
     await A.f.evaluate(() => { window.__trava.modo = 'nada'; return Store.flush().catch(() => { }); }); await A.f.waitForFunction(() => !Store.S.saving && !Store.S.dirty, null, { timeout: 30000 });
     const n2b = await notas();
@@ -209,7 +209,7 @@ const TRAVA = nome => {
       caso(i6.includes('outra-fecha') && i6.includes('apF-' + rota) && r6.fila === 0 && !r6.erro && c6 >= 2, `${n} · 6 outra estação grava antes do close(): nada dela se perde e a gravação é refeita sobre ela`, JSON.stringify({ chamadas: c6, A: r6, fim: i6.slice(-3) }));
       // 2
       await A.f.evaluate(() => { window.__trava.modo = 'mexe'; window.__trava.mexe = 0; }); await poe(A, 'apA2-' + rota); const r2 = await grava(A), i2 = await ids(), mx = await A.f.evaluate(() => window.__trava.mexe);
-      caso(!i2.includes('apA2-' + rota) && mx === 3 && r2.fila === 1 && /3 vezes durante a sua gravação/.test(r2.erro) && /continuam guardadas na fila/.test(r2.erro),
+      caso(!i2.includes('apA2-' + rota) && mx === 3 && r2.fila === 1 && /3 vezes durante a sua gravação/.test(r2.erro) && /continuam na fila/.test(r2.erro),
         `${n} · 2 a base muda antes de cada conferência: 3 tentativas, nada escrito, fila guardada e o texto diz`, JSON.stringify({ mexe: mx, A: r2 }));
       // 2c · sem a outra estação, a gravação é tentada de novo sozinha (P2-2: o texto promete)
       await A.f.evaluate(() => { window.__trava.modo = 'nada'; }); let sozinha = true; await A.f.waitForFunction(() => !Store.queue.length && !Store.saving, null, { timeout: 30000 }).catch(() => { sozinha = false; });

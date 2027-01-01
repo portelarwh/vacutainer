@@ -29,6 +29,8 @@ async function vai(E, pg) {
 /* Situação da linha: com a mesma urgência e data, as próximas decisões saem na ordem em que cada base terminou de ser lida (já era assim); ali valem os títulos.
    Nas outras telas, as mesmas palavras em qualquer ordem */
 const texto = (E, k) => E.p.evaluate(`(() => { const f = ${visivel}, b = f ? f.contentDocument.body : document.querySelector('main'); return (${k === 'inicio/situacao'} ? [...b.querySelectorAll('h1,h2,h3,h4')].filter(h => h.offsetParent).map(h => h.innerText).join(' ') : b.innerText).replace(/\\s+/g, ' ').trim(); })()`).catch(() => '');
+/* telas do Portal (Visão da linha), vale a cada comparação: os cartões entram quando ele termina de ler as bases. Com a máquina ocupada, a leitura de uma das páginas passava dos 3 s e faltava o "Agora na linha" */
+const leu = E => E.p.waitForFunction(`(() => { const f = ${visivel}; if (!f || f.title !== 'Módulo Administração') return true; return f.contentWindow.eval('typeof MOD !== "undefined" && !!MOD.at && !MOD.busy'); })()`, null, { timeout: 30000 }).catch(() => assert.fail(E.caso + ': o Portal não terminou de ler as bases em 30 s'));
 const igual = (a, b) => a === b || a.length === b.length && a.split(' ').sort().join(' ') === b.split(' ').sort().join(' ');
 async function visita(Es) {
   const C = Es[0], dif = []; let n = 0;
@@ -45,8 +47,9 @@ async function visita(Es) {
         if (await E.p.evaluate(() => location.hash.split(/[/?]/)[1]) !== pg) await vai(E, pg).catch(e => anota(E, e.message));   /* uma aba pode levar a outra página (Produção › Equipamentos) */
         if (aba) await E.p.evaluate(`${ABAS}.find(b => b.dataset.tabId === ${JSON.stringify(aba)})?.click()`);
       }));
-      await C.p.waitForTimeout(120); let T = []; const fim = Date.now() + 3000;
-      do { T = await Promise.all(Es.map(E => texto(E, pg + '/' + aba))); if (T[0] && T.every(t => igual(t, T[0]))) break; await C.p.waitForTimeout(60); } while (Date.now() < fim);
+      await C.p.waitForTimeout(120); let T = []; let fim = Date.now() + 3000;
+      do { const t0 = Date.now(); await Promise.all(Es.filter(E => !E.semLer).map(E => leu(E).catch(e => { E.semLer = true; anota(E, e.message); }))); fim += Date.now() - t0;   /* o tempo de leitura não conta nos 3 s */
+        T = await Promise.all(Es.map(E => texto(E, pg + '/' + aba))); if (T[0] && T.every(t => igual(t, T[0]))) break; await C.p.waitForTimeout(60); } while (Date.now() < fim);
       assert.ok(T[0], 'controle sem texto em ' + pg + '/' + aba);
       Es.slice(1).forEach((E, i) => { const c = T[0], t = T[i + 1]; if (igual(c, t)) return; let k = 0; while (c[k] === t[k]) k++; anota(E, `${E.caso} · ${pg}/${aba}: "${c.slice(Math.max(0, k - 30), k + 50)}" virou "${t.slice(Math.max(0, k - 30), k + 50)}" ${E.er[0] || ''}`); });
     }
@@ -132,10 +135,10 @@ async function salvaDiaGel(p, caso) {
   }
   /* 1c) entrar com ID e senha certos quando o navegador não guarda a sessão: a janela fica, diz o motivo e nada fica pela metade (antes fechava, sem entrar e sem aviso). No controle, entra */
   async function login(caso, init, enche) {
-    const { c, p, er } = await abre(), sal = 'ab', iter = 1000, hash = require('crypto').pbkdf2Sync('482913', sal, iter, 32, 'sha256').toString('hex');
+    const { c, p, er } = await abre(), sal = 'ab', iter = 1000, hash = require('crypto').pbkdf2Sync('4829', sal, iter, 32, 'sha256').toString('hex');
     try {
       await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }); window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); });
-      const cad = JSON.parse(JSON.stringify(bases.cad)); cad.usuarios.find(u => u.codigo === '9099').senha = { alg: 'PBKDF2-SHA256', iter, sal, hash, em: '2026-11-01T08:00:00' };
+      const cad = JSON.parse(JSON.stringify(bases.cad)); cad.usuarios.find(u => u.codigo === '9099').senha = { alg: 'PBKDF2-SHA256', tam: 4, iter, sal, hash, em: '2026-11-01T08:00:00' };
       await p.goto(U + 'semente');
       await p.evaluate(async ({ B, files }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true });
         for (const [id, n] of Object.entries(files)) { if (!B[id]) continue; const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(JSON.stringify(B[id])); await w.close(); } }, { B: { ...bases, cad }, files });
@@ -143,7 +146,7 @@ async function salvaDiaGel(p, caso) {
       const f = p.frameLocator('iframe[title="Módulo Administração"]'); await f.locator('#vlId').waitFor({ timeout: 30000 });
       if (init) await p.evaluate(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map(x => x.contentWindow)]) w.Storage.prototype.setItem = function (k) { throw new w.DOMException('escrita negada: ' + k, 'QuotaExceededError'); }; });
       if (enche) await p.evaluate(ENCHE);
-      await f.locator('#vlId').fill('9099'); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type('482913', { delay: 30 });
+      await f.locator('#vlId').fill('9099'); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type('4829', { delay: 30 });
       const guardado = () => p.evaluate(() => Object.keys(localStorage).filter(k => /vac\.(sessao|userId|user|perfil)$/.test(k)).length);
       if (!init && !enche) { await p.locator('.porta').waitFor({ state: 'detached', timeout: 10000 }); assert.equal(await guardado(), 4, 'controle: entrou'); }
       else { await f.locator('#vlMsg').filter({ hasText: 'sem espaço para guardar a sua entrada' }).waitFor({ timeout: 6000 }).catch(() => assert.fail(caso + ': ID e senha certos não entram e nada avisa')); assert.equal(await guardado(), 0, caso + ': nada da entrada fica pela metade'); assert.equal(await p.locator('.porta-consulta').isVisible(), true, caso + ': a consulta continua à mão'); }

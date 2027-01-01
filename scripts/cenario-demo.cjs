@@ -3,6 +3,7 @@
 // exports, e devolve as datas ao dia de referência do cenário. Não usa base real; não muda regra.
 // node scripts/cenario-demo.cjs            → mostra o que muda
 // node scripts/cenario-demo.cjs --gravar   → grava o bloco e atualiza os metadados
+// --dia=AAAA-MM-DD refaz como se fosse esse dia; --saida=arquivo grava só o cenário nesse arquivo (conferência, sem tocar no Plataforma.html)
 // Mudança só da Linha 360° (3.2.150): o --gravar refaz o cenário inteiro e, pela data, mexe em resumos de outros
 // módulos (planoMes, datas do SQDCP, estadosEquipamento). Guarde o bloco anterior, rode o --gravar, copie só
 // bases.linha do resultado para o anterior, devolva com scripts/bloco.mjs e rode npm run atualizar:metadados.
@@ -96,10 +97,15 @@ async function COMPLEMENTO([mod, id, desloc]) {
     const hor = [];
     for (const d of db.productionDays.filter(x => !x.deleted)) {
       const L = Actions.shiftScheduleDiff(db, d, true); if (!L.length) continue;
-      if (d.status === 'fechado') { const r = Actions.recalcClosedSchedule(d.id); if (!r.fechado) throw new Error(d.date + ': ' + r.erro); hor.push(d.date + ' ' + r.resumo); }
-      else hor.push(d.date + ' ' + Actions.applyShiftSchedule(d.id));
+      if (d.status === 'fechado') { const r = Actions.recalcClosedSchedule(d.id); if (!r.fechado) throw new Error(d.date + ': ' + r.erro); hor.push('horário vigente dos turnos: ' + d.date + ' ' + r.resumo); }
+      else hor.push('horário vigente dos turnos: ' + d.date + ' ' + Actions.applyShiftSchedule(d.id));
     }
-    const pre = hor.length ? 'horário vigente dos turnos: ' + hor.join(' | ') : '', junta = x => [pre, x].filter(Boolean).join('; ');
+    /* CENARIO-PLANO (01/01/2027): o cenário tem um dia de produção, que anda com a data. Um plano fixo igual a esse dia dava 2.600% no dia 1º e 113% no fim do mês.
+       A cada vez o plano do mês é refeito para o mês inteiro, com a conta da própria Produção, de modo que a produção fictícia fique em 96% do esperado até o dia. */
+    const pm = db.monthPlans.find(p => !p.deleted && p.month === U.monthKey(U.today())), it = pm.versions.at(-1).items[0], rp = Engine.monthPlanResult(db, pm, U.today());
+    if (pm.versions.length !== 1 || pm.versions[0].items.length !== 1 || !(rp.pace > 0)) throw new Error('plano fictício do mês fora do esperado');
+    if (Math.abs(rp.pace - 0.96) > 0.005) { const q0 = it.qty; it.qty = Math.round(q0 * rp.pace / 0.96 / 1000) * 1000; hor.push('plano do mês ' + q0 + ' → ' + it.qty); }
+    const pre = hor.join(' | '), junta = x => [pre, x].filter(Boolean).join('; ');
     if ((db.server && db.server.segments || []).length) { if ((db.server.dayLot || {})[dia + '|6275187']) return junta(''); await Srv.markDayLot(dia, '6275187', 'normal'); return junta('MES: lote 6275187 confirmado no dia'); }
     const [a, m, dd] = dia.split('-').map(Number), p2 = n => String(n).padStart(2, '0');
     const hora = s => { const h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60, ap = h < 12 ? 'AM' : 'PM'; return `${m}/${dd}/${a} ${h % 12 || 12}:${p2(mi)}:${p2(se)}.000 ${ap}`; };
@@ -134,14 +140,17 @@ async function COMPLEMENTO([mod, id, desloc]) {
   return '';
 }
 
-(async () => {
+const opcao = n => (process.argv.find(a => a.startsWith('--' + n + '=')) || '').slice(n.length + 3);
+const agora = () => { const d = new Date(), o = opcao('dia'); if (o) { const [a, m, x] = o.split('-').map(Number); d.setFullYear(a, m - 1, x); } return d; };
+module.exports = { COMPLEMENTO };
+if (require.main === module) (async () => {
   const srv = server(); await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const U = `http://127.0.0.1:${srv.address().port}/__modulos__/`, arquivo = Object.fromEntries(H.registry().map(m => [m.id, m.file]));
   const b = await chromium.launch(require('../testes/plataforma/chromium.cjs')()); const ctx = await b.newContext(); const erros = [];
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  const horaFixa = new Date(); horaFixa.setHours(15, 20, 0, 0); await ctx.clock.install({ time: horaFixa });   // hora fixa do dia: o cenário não muda com a hora em que é refeito (o Gel grava a hora local, sem fuso; ver casca-fuso-foco)
+  const horaFixa = agora(); horaFixa.setHours(15, 20, 0, 0); await ctx.clock.install({ time: horaFixa });   // hora fixa do dia: o cenário não muda com a hora em que é refeito (o Gel grava a hora local, sem fuso; ver casca-fuso-foco)
   const cen = JSON.parse(H.current().text('dados/cenario'));
-  const hoje = new Date(), DESLOC = Math.round((Date.parse(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0') + 'T12:00:00Z') - Date.parse(cen.referencia + 'T12:00:00Z')) / 864e5);   // o mesmo deslocamento que a demonstração aplica
+  const hoje = agora(), DESLOC = Math.round((Date.parse(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0') + 'T12:00:00Z') - Date.parse(cen.referencia + 'T12:00:00Z')) / 864e5);   // o mesmo deslocamento que a demonstração aplica
   try {
     for (let volta = 1; volta <= 2; volta++) for (const mod of ORDEM) {   // 2ª volta: quem lê o exports dos outros já vê o novo
       const p = await ctx.newPage(); p.on('pageerror', e => erros.push(mod + ': ' + e.message)); p.on('dialog', d => d.accept());
@@ -164,9 +173,11 @@ async function COMPLEMENTO([mod, id, desloc]) {
     for (const mod of ['cad', ...ORDEM]) { const t = ls[`vac.demo.${ID}.base.${mod}`]; if (!t) { resumo.push(`${mod}: não publicou (mantido)`); continue; }
       const base = volta(JSON.parse(t)), ex0 = (cen.bases[mod] || {}).exports || {}, ex1 = base.exports || {};
       novo.bases[mod] = base; resumo.push(`${mod}: exports ${ex0.appVersion || '?'} → ${ex1.appVersion || '?'}; chaves ${Object.keys(ex0).length} → ${Object.keys(ex1).length}`); }
+    { const pm = novo.bases.oee.exports.planoMes; novo.planoDia = Math.round(pm.atual * pm.diasDecorridos / pm.diasDisponiveis / 1000) * 1000; }   /* o plano de um dia: a demonstração aberta em outro dia refaz o plano do mês com ele (vacDemo › planoNoDia) */
     require('./cenario-identidade.cjs').identidade(novo.bases);
     console.log(resumo.join('\n')); if (erros.length) console.log('erros de página:\n' + [...new Set(erros)].join('\n'));
-    if (process.argv.includes('--gravar')) {
+    if (opcao('saida')) fs.writeFileSync(opcao('saida'), JSON.stringify(novo));
+    else if (process.argv.includes('--gravar')) {
       const tmp = path.join(require('node:os').tmpdir(), 'cenario-' + process.pid + '.json'); fs.writeFileSync(tmp, JSON.stringify(novo));
       require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'bloco.mjs'), 'dados/cenario', tmp], { stdio: 'inherit' }); fs.rmSync(tmp, { force: true });
     }
