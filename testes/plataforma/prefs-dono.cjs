@@ -1,6 +1,6 @@
 // PREFS-DONO (01/01/2027) · o layout de cada pessoa (vacPrefs, 00. Bases/Preferencias/<ID>.json) não vai para o arquivo de outra: outra pessoa entra, por outra aba, enquanto a pasta responde.
 //  controle: a mudança e o Restaurar meu layout da Ana vão para o arquivo dela
-//  leitura: a pasta demora para ler o arquivo da Ana; gravação: demora para gravar o arquivo da Ana; restaurar: demora para ler depois do clique em Restaurar meu layout
+//  leitura: a pasta demora para ler o arquivo da Ana; gravação: demora para gravar o arquivo da Ana; restaurar: demora para ler depois do clique em Restaurar meu layout; restaurar-saida: demora para gravar, a Ana sai e volta
 // Em todos, o arquivo da Bia fica com o layout dela, também depois da mudança seguinte dela. A troca é a de verdade, pela casca. Pessoas e dados fictícios.
 // Uso: node prefs-dono.cjs [caso,caso…]
 const assert = require('assert/strict'), crypto = require('crypto'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), falhas = [], so = (process.argv[2] || '').split(',').filter(Boolean);
@@ -43,5 +43,10 @@ const caso = (m, abas, fn) => so.length && !so.includes(m) ? null : duas('parada
     assert.deepEqual(val(await ler(ANA)), DELA, 'o arquivo da Ana fica como estava'); assert.deepEqual(await p.evaluate(async () => { const L = []; for await (const n of (await fixtureDir.getDirectoryHandle('Preferencias')).keys()) L.push(n); return L.sort(); }), [BIA + '.json', ANA + '.json'], 'nenhum arquivo provisório fica na pasta'); });
   await caso('restaurar', ['A', 'A'], async ({ A, p, conta, entraBia, prende, presa, solta, daBia, ler, val }) => { const f = await conta(A); await prende(f, ANA + '.json', 'getFile'); await f.click('#vlLay'); await presa(); await entraBia(); await solta(); const av = await p.evaluate(() => __av); await daBia();
     assert.deepEqual(val(await ler(ANA)), { [K]: '{"DA_ANA":1}' }, 'o arquivo da Ana fica como estava'); assert.ok(av.some(t => /A pessoa mudou.*layout não foi restaurado/.test(t)), 'sem aviso: ' + JSON.stringify(av)); });
+  /* a Ana sai (ninguém entra) enquanto o arquivo dela é gravado e depois volta: o aviso diz que não foi restaurado, e não foi mesmo, nem neste navegador nem no arquivo */
+  await caso('restaurar-saida', ['A', 'A'], async ({ A, B, p, conta, sinc, prende, presa, solta, ler, val }) => { const f = await conta(A), nav = () => A.f.evaluate(k => localStorage.getItem(k), K); await prende(f, ANA + '.json.tmp', 'close'); await f.click('#vlLay'); await presa();
+    const g = await conta(B); await g.locator('#vlSair').click(); await p.waitForFunction(() => !localStorage.getItem('vac.app.' + vacAppHost.scope + '.vac.userId')); await solta(); const av = await p.evaluate(() => __av); assert.ok(av.some(t => /A pessoa mudou.*layout não foi restaurado/.test(t)), 'sem aviso: ' + JSON.stringify(av)); assert.equal(await nav(), '{"DA_ANA":1}', 'o layout deste navegador fica como estava');
+    await g.locator('#vlId').fill(ANA); await g.locator('#vlOk').click(); await g.locator('#vlP1 input').first().click(); await B.p.keyboard.type(PIN[ANA]); await p.waitForFunction(id => (JSON.parse(localStorage.getItem('vac.app.' + vacAppHost.scope + '.vac.sessao') || '{}').id || '') === id, ANA);
+    const h = await quadro(p, 'Módulo Paradas'); await h.waitForFunction(id => localStorage.getItem('vac.userId') === id && vacPastaAtual(), ANA); await sinc(h); await p.waitForTimeout(500); assert.deepEqual(val(await ler(ANA)), { [K]: '{"DA_ANA":1}' }, 'o arquivo da Ana depois de ela voltar'); });
   if (falhas.length) { console.error(falhas.length + ' falha(s)'); process.exit(1); } console.log('ok prefs-dono');
 })();

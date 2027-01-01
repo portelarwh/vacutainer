@@ -100,3 +100,8 @@ test('duas pessoas na mesma atividade: soma das pessoas e tempo corrido', () => 
 test('atividade tirada do checklist no meio: segue para a próxima', () => {
   let d = doc(SEQ), c = vai(d, C.novo(), T0); const r = R.aplicar(d, { id: 'ev-' + ++seq, acao: 'editar', porId: 'L1', aparelho: 'x', seq, base: d.rev, tirar: ['MET-01'] }, { agora: new Date(T0).toISOString(), gente: GENTE }); assert.equal(r.resultado.ok, true); c = segue(r.doc, c, T0 + 20 * S); assert.equal(c.at.k, 'MET-02'); assert.equal(C.seg(c.at, T0 + 20 * S), 0);
 });
+
+test('24 h é o limite da medida: 86400 s ainda vale; acima disso não é guardada e passouDia diz', () => {
+  const c = vai(doc(SEQ), C.novo(), T0), D1 = 86400 * S; assert.equal(C.medida(c.at, T0 + D1).s, 86400); assert.equal(C.passouDia(c.at, T0 + D1), false); assert.equal(C.medida(c.at, T0 + D1 + S), null); assert.equal(C.passouDia(c.at, T0 + D1 + S), true);
+  assert.equal(C.passouDia({ ...c.at, ruim: true }, T0 + 2 * D1), false, 'quem pediu para não contar já sabe');
+});
