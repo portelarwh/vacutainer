@@ -2001,9 +2001,82 @@ document.addEventListener('click', e => { const b = e.target.closest &amp;&amp; 
   if (b.dataset.vacSumiu === 'recriar') return void S.recriar();
   let t = null; try { t = window.__vacEmbedded &amp;&amp; parent.document.querySelector('.heading-actions [data-act="connect"]'); } catch (x) { }   /* na plataforma, a pasta é a dela: o seletor do módulo devolveria a mesma */
   if (t) t.click(); else S.pick(); });
+/* VOLTA-CAMPO (01/01/2027): a gravação que outra estação cobriu só volta sozinha se o que ela mudou continua, na pasta, com o valor de antes dela. Se outra pessoa já mudou o mesmo campo, fica o
+   dela e a página avisa. o._ant (só neste navegador) = o que a alteração mudou ao ser gravada: [caminho, antes, depois]. Na volta, a alteração é feita numa cópia da base de agora e cada
+   mudança é comparada com ele. Carimbo de quem e quando não conta */
+const VAC_SEP = '\u0001', VAC_CARIMBO = /^(em|por|porId|rev|revId|(atualizad|gravad|alterad)[ao](Em|Por|PorId)|updated(At|By)|appVersion)$/;
+const vacMarca = v => { if (v == null || v === '') return ''; const j = JSON.stringify(v); if (j.length <= 200) return j; let a = 5381, b = 52711; for (let i = 0; i < j.length; i++) { const c = j.charCodeAt(i); a = a * 33 ^ c; b = b * 31 ^ c; } return j.slice(0, 120) + '…' + j.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const vacObj = v => !!v &amp;&amp; typeof v === 'object', vacChaveDe = x => !vacObj(x) ? '=' + x : x.id != null ? '#' + x.id : x.codigo != null ? '#' + x.codigo : x.url ? '#' + x.url : null;
+/* lista como mapa pela chave; null: sem chave ou repetida (vale a lista inteira) */
+const vacPorChave = L => { const M = new Map((L || []).map(x => [vacChaveDe(x), x])); return M.has(null) || M.size !== (L || []).length ? null : M; };
+/* grava só o que a pessoa mudou: de = como estava para ela; meu = como ela deixou; agora = como está na base. Campo a campo; lista, item a item */
+function vacJunta3(de, meu, agora) {
+  const ig = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), ob = v => vacObj(v) &amp;&amp; !Array.isArray(v); if (ig(meu, de)) return agora; if (ig(agora, de) || ig(agora, meu)) return meu;
+  if (ob(meu) &amp;&amp; ob(agora)) { const d = ob(de) ? de : {}, R = { ...agora }; for (const k of new Set([...Object.keys(meu), ...Object.keys(d)])) if (!ig(meu[k], d[k])) { const v = vacJunta3(d[k], meu[k], agora[k]); if (v === undefined) delete R[k]; else R[k] = v; } return R; }
+  if (Array.isArray(meu) &amp;&amp; Array.isArray(agora)) { const M = vacPorChave(meu), A = vacPorChave(agora), D = vacPorChave(Array.isArray(de) ? de : []); if (M &amp;&amp; A &amp;&amp; D) { const R = []; for (const k of new Set([...A.keys(), ...M.keys()])) { const v = vacJunta3(D.get(k), M.get(k), A.get(k)); if (v !== undefined) R.push(v); } return R; } }
+  return meu;
+}
+/* o que mudou de a para b, campo a campo; lista de registros pelo id */
+function vacDif(a, b, p = '', out = []) {
+  if (a === b) return out; const c = k => p ? p + VAC_SEP + k : k;
+  if (Array.isArray(a) &amp;&amp; Array.isArray(b)) { const A = vacPorChave(a), Z = vacPorChave(b);
+    if (A &amp;&amp; Z) { for (const k of new Set([...A.keys(), ...Z.keys()])) vacDif(A.get(k), Z.get(k), c(k), out); return out; } }
+  else if (vacObj(a) &amp;&amp; vacObj(b) &amp;&amp; !Array.isArray(a) &amp;&amp; !Array.isArray(b)) { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!VAC_CARIMBO.test(k)) vacDif(a[k], b[k], c(k), out); return out; }
+  const x = vacMarca(a), z = vacMarca(b); if (x !== z) out.push([p, x, z]); return out;
+}
+function vacPega(D, p) { let v = D; for (const k of p.split(VAC_SEP)) { if (!vacObj(v)) return undefined; v = Array.isArray(v) ? v.find(x => vacChaveDe(x) === k) : v[k]; } return v; }
+/* as mudanças de agora (D → D1) que passariam por cima de outra pessoa; novo(chave): registro que não existia quando a alteração foi feita */
+function vacImpede(ant, D, D1, novo) {
+  const A = new Map(ant.map(x => [x[0], x])), dif = vacDif(D, D1);
+  if (!dif.length) return ant.filter(x => vacMarca(vacPega(D, x[0])) !== x[2]);   /* não tem mais onde entrar: o registro saiu da base */
+  return dif.filter(([p, a]) => { const x = A.get(p); if (x) return x[1] !== a; if (a) return true;
+    const perto = ant.filter(([q]) => q.startsWith(p + VAC_SEP) || p.startsWith(q + VAC_SEP)), k = p.split(VAC_SEP).pop();
+    return perto.length ? perto.some(y => y[1]) : !(novo &amp;&amp; k[0] === '#' &amp;&amp; novo(k.slice(1))); }).map(([p, a, z]) => [p, a, (A.get(p) || [])[2] ?? z]);
+}
+/* só os registros que a alteração cita (pelo id ou pela chave), para não copiar a base inteira a cada gravação */
+function vacCitados(D, op) {
+  const ids = new Set(), R = {}, anda = (v, n) => { if (typeof v === 'string' || typeof v === 'number') { if (v !== '' &amp;&amp; String(v).length < 90) ids.add(String(v)); } else if (vacObj(v) &amp;&amp; n < 7) for (const k of Object.keys(v)) if (k[0] !== '_' &amp;&amp; !(n === 0 &amp;&amp; (k === 'id' ? !op.c : /^(qid|em|por|porId)$/.test(k)))) anda(v[k], n + 1); };
+  anda(op, 0);
+  for (const [c, L] of Object.entries(D || {})) { if (c === 'auditoria' || c === 'exports' || !vacObj(L)) continue;
+    if (Array.isArray(L)) { R[c] = L.filter(x => vacObj(x) &amp;&amp; ids.has(String(x.id ?? x.codigo))); } else R[c] = Object.fromEntries(Object.entries(L).filter(([k]) => ids.has(k))); }
+  return R;
+}
+/* aplica a fila sobre a base que vai ser gravada e guarda em cada alteração o que ela mudou */
+function vacAplica(D, ops, fn) { for (const op of ops) { const a = JSON.stringify(vacCitados(D, op)); fn(D, op); op._ant = vacDif(JSON.parse(a), vacCitados(D, op)); } }
+const vacNaoVoltouK = S => 'vac.naovoltou.' + S.fila.pagina;
+function vacNaoVoltou(S, N, tira) { let m = {}; try { m = JSON.parse(localStorage.getItem(vacNaoVoltouK(S)) || '{}') || {}; } catch (e) { } const k = S.origem || '', L = Array.isArray(m[k]) ? m[k] : []; if (!N &amp;&amp; !tira) return L;
+  const ja = new Set(L.map(x => x.id)), R = tira ? L.filter(x => !tira.has(x.id)) : L.concat(N.filter(x => !ja.has(x.id))).slice(-100); if (R.length) m[k] = R; else delete m[k];
+  try { localStorage.setItem(vacNaoVoltouK(S), JSON.stringify(m)); } catch (e) { S._naoVoltou = R; } return R; }
+const vacMostraMarca = m => { const s = String(m || '').split('…')[0]; if (!s) return 'vazio'; try { const v = JSON.parse(s); return vacObj(v) ? 'registro' : typeof v === 'boolean' ? (v ? 'sim' : 'não') : '"' + String(v).slice(0, 90) + '"'; } catch (e) { return s[0] === '"' ? s.slice(0, 90) + '…"' : 'registro'; } };
+const VAC_CAMPO = { titulo: 'título', descricao: 'detalhe', proximosPassos: 'próximos passos', comentarioPublico: 'comentário', responsavel: 'responsável', status: 'situação', prazo: 'prazo', suporte: 'suporte', txt: 'texto', proposito: 'propósito', causaRaiz: 'causa raiz', decisao: 'decisão', observacao: 'observação', notas: 'notas', impacto: 'impacto', estado: 'situação' };
+/* "Ação fictícia · prazo: o seu "..." não voltou; ficou "..."" */
+function vacImpedeTexto(X, D) { const L = X.filter(x => !/Ids?$/.test(x[0])), U = L.length ? L : X; return U.slice(0, 3).map(([p, a, z]) => { const K = p.split(VAC_SEP), i = K.findLastIndex(k => k[0] === '#'), r = i >= 0 ? vacPega(D, K.slice(0, i + 1).join(VAC_SEP)) : null, nome = r &amp;&amp; (r.titulo || r.nome || r.txt || r.texto) || (i >= 0 ? K[i].slice(1) : K.length > 1 ? K[1] : ''), c = K.slice(i >= 0 ? i + 1 : 2).filter(k => k[0] !== '=').map(k => VAC_CAMPO[k] || k).join(' › ');
+  return [String(nome).slice(0, 80), c].filter(Boolean).join(' · ') + ': o seu ' + (z ? vacMostraMarca(z) : 'apagar') + ' não voltou; ficou ' + vacMostraMarca(a); }).join('. ') + (U.length > 3 ? '. E mais ' + (U.length - 3) : ''); }
+/* das cobertas L (na ordem em que foram feitas), as que podem voltar. C: todas as confirmadas desta pasta */
+function vacSoVolta(S, L, C, base, fn) {
+  const V = [], N = [], T = o => Date.parse(o.em || 0) || 0; let D = JSON.parse(JSON.stringify(base));
+  for (const o of L.slice().sort((a, b) => (+a._seq || 0) - (+b._seq || 0) || T(a) - T(b))) {
+    if (!o._ant) { V.push(o); continue; }
+    let X = null, D1 = null; if (o.k !== 'wipe') try { D1 = JSON.parse(JSON.stringify(D)); fn(D1, JSON.parse(JSON.stringify(o))); X = vacImpede(o._ant, vacCitados(D, o), vacCitados(D1, o)); } catch (e) { X = null; }
+    if (X &amp;&amp; !X.length) { V.push(o); D = D1; continue; }
+    /* uma minha, feita depois no mesmo campo, já está na base: esta é velha, sem aviso */
+    if (X &amp;&amp; X.every(([p]) => C.some(c => !L.includes(c) &amp;&amp; T(c) >= T(o) &amp;&amp; (c._ant || []).some(y => y[0] === p)))) continue;
+    N.push({ id: o.qid || o.id, em: o.em, por: o.por || '', t: X ? vacImpedeTexto(X, D) : 'a alteração não volta sozinha porque a base mudou depois dela' }); }
+  if (N.length) { vacNaoVoltou(S, N); vacFaixaNaoVoltou(S); vacToast((N.length > 1 ? N.length + ' alterações suas não voltaram' : 'Uma alteração sua não voltou') + ': outra estação gravou por cima e já mudou o mesmo campo. Veja no alto da página.', true); }
+  return V;
+}
+function vacFaixaNaoVoltou(S) {
+  let el = document.getElementById('vacNaoVoltou'); const m = document.getElementById('main') || document.querySelector('main'), L = S.test || !S.fila || !S.fila.pagina ? [] : S._naoVoltou || vacNaoVoltou(S);
+  if (!m || !L.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'vacNaoVoltou'; el.className = 'no-print'; el.setAttribute('role', 'status'); el.style.cssText = 'border:1px solid #b54708;background:#fffaeb;color:#7a2e0e;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;margin:0 0 12px'; m.before(el); }
+  el._S = S; el._ids = new Set(L.map(x => x.id)); const hora = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return isNaN(d) ? '' : ' em ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const h = '<p style="margin:0"><b>' + (L.length > 1 ? L.length + ' alterações não voltaram.' : 'Uma alteração não voltou.') + '</b> Outra estação gravou por cima e o mesmo campo já foi mudado. Ficou o que está na pasta. Confira e refaça o que ainda valer.</p><ul style="margin:6px 0;max-height:170px;overflow:auto">' + L.map(x => '<li>' + vacEsc(x.t) + ' <small>(' + vacEsc((x.por || 'sem nome') + hora(x.em)) + ')</small></li>').join('') + '</ul><button type="button" class="b sm" data-vac-naovoltou style="min-height:44px">Entendi</button>';
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+}
+document.addEventListener('click', e => { const f = e.target.closest &amp;&amp; e.target.closest('[data-vac-naovoltou]') &amp;&amp; e.target.closest('#vacNaoVoltou'); if (!f) return; const S = f._S; S._naoVoltou = null; vacNaoVoltou(S, null, f._ids); vacFaixaNaoVoltou(S); });
 /* faixa fixa acima de #main (visível também dentro da plataforma, onde o topo do módulo fica oculto) */
 function vacFaixaTroca(S) {
-  vacFaixaSumiu(S);
+  vacFaixaSumiu(S); vacFaixaNaoVoltou(S);
   let el = document.getElementById('vacTroca'); const m = document.getElementById('main') || document.querySelector('main'), T = S.test ? [] : vacTrocadas(S), C = S.test ? [] : (S._trocConf || []);
   if (!m || !(T.length + C.length)) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'vacTroca'; el.className = 'no-print'; el.setAttribute('role', 'alert');
@@ -2108,11 +2181,13 @@ async function vacPerguntaCriar(dir,arquivo,copia,nota=''){
   return confirm('Não encontrei o arquivo '+arquivo+' agora. Ele pode estar sendo gravado, ou a pasta pode estar fora do ar.\n\n'+(ja.length?'Esta base parece já ter existido: '+ja.join(' e ')+'.\n\n':'')+(nota?nota+'\n\n':'')+'Na dúvida, clique em Cancelar: nada é criado. Confira a pasta e conecte de novo.\n\nCriar a base agora, '+(copia?'com os dados deste navegador':'vazia')+'?')}
 /* OBS-DUAS: texto livre na fila. viu = o que a pessoa via. Se a outra estação gravou outro texto antes de a fila chegar à base, ficam os dois;
    aplicar de novo não repete. */
+/* o texto todo de y já está em x? Curto ("5" em "15") só vale como linha ou parte inteira */
+const vacContem = (x, y, sep = '\n') => y.length > 11 ? x.includes(y) : ['\n', sep].some(s => (s + x + s).includes(s + y + s));
 function vacTextoFila(atual, novo, viu, sep = '\n') {
   const t = s => String(s ?? '').replace(/\r\n?/g, '\n').trim(), a = t(atual), n = t(novo), v = t(viu);
   if (!a || a === v || a === n) return novo;
-  if (!n || a.includes(n)) return atual;
-  if (n.includes(a)) return novo;
+  if (!n || vacContem(a, n, sep)) return atual;
+  if (vacContem(n, a, sep)) return novo;
   return v.length > 11 &amp;&amp; a.includes(v) ? a.replace(v, () => n) : a + sep + n;
 }
 /* grava em o os campos de f; viu = { campo: texto visto } só dos textos livres; uma: campos de uma linha só */
@@ -2854,7 +2929,7 @@ function vacConfereTextos(ini, agora, campos, seguir) {
   return true;
 }
 /* junta os dois sem repetir: o que já contém o outro fica sozinho */
-const vacJuntaTextos = (dela, meu, sep = '\n') => !dela || meu.includes(dela) ? meu : !meu || dela.includes(meu) ? dela : dela + sep + meu;
+const vacJuntaTextos = (dela, meu, sep = '\n') => { const tem = (x, y) => y.length > 11 ? x.includes(y) : ['\n', sep].some(s => (s + x + s).includes(s + y + s)); return !dela || tem(meu, dela) ? meu : !meu || tem(dela, meu) ? dela : dela + sep + meu; };
 function vacPerguntaTexto(nome, meu, dela, max, sep) {
   return new Promise(res => {
     const e = s => String(s || '(vazio)').replace(/[&amp;<>"]/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;' })), d = document.createElement('dialog'), junto = vacJuntaTextos(dela, meu, sep), cabe = max &amp;&amp; junto !== dela &amp;&amp; junto !== meu &amp;&amp; junto.length <= max;
@@ -6129,11 +6204,15 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
     nos últimos 10 min fica na memória desta página, com a função da alteração; se sumiu porque outra estação gravou a partir da base de antes dela, é refeito sobre a base de agora, no nome de
     quem fez. Base recolocada à mão, restauração feita depois da minha gravação ou outra base: só o aviso, como antes. rev e sabe: a última base em que vi a minha linha */
  _rec:[],_emRefaz:new Set(),_refeitas:new Set(),_naoVolta:new Set(),
- lembra(label,mut,det,quem,rev){if(label==='Versões das páginas'||label==='Base restaurada de cópia'||!this.prova)return;this._rec=this._rec.filter(r=>Date.now()-r.em<6e5).slice(-40).concat({l:this.prova,label,mut,det,quem,rev,baseId:this.B.baseId||'',em:Date.now(),sabe:new Set((this.B.audit||[]).slice(-80).map(a=>JSON.stringify(a)))});
+ /* VOLTA-CAMPO: o que a alteração mudou ao ser gravada, e a volta só se isso continua como era. Conferido dentro da gravação, com a base relida */
+ _ficou:new Map(),semAud(B){const{audit,exports,...x}=B;return x},
+ mudou(t0,B){const a=JSON.parse(t0),ant=vacDif(a,this.semAud(B)),ids=new Set();for(const c of new Set(ant.map(x=>x[0].split(VAC_SEP)[0])))for(const m of JSON.stringify(a[c]??'').matchAll(/"(?:id|codigo)":"([^"]+)"/g))ids.add(m[1]);return{ant,tinha:ids}},
+ seIgual(r){const f=B=>{if(r.ant){const D1=clone(this.semAud(B));r.mut(D1);const X=vacImpede(r.ant,this.semAud(B),D1,id=>!r.tinha.has(id));if(X.length)throw Object.assign(new Error('outra pessoa já mudou o mesmo campo'),{name:'VacRestMudou',vacX:vacImpedeTexto(X,B)})}r.mut(B)};f._m=r.mut;return f},
+ lembra(label,mut,det,quem,rev,dif){if(label==='Versões das páginas'||label==='Base restaurada de cópia'||!this.prova)return;this._rec=this._rec.filter(r=>Date.now()-r.em<6e5).slice(-40).concat({l:this.prova,label,mut:mut._m||mut,...dif,det,quem,rev,baseId:this.B.baseId||'',em:Date.now(),sabe:new Set((this.B.audit||[]).slice(-80).map(a=>JSON.stringify(a)))});
   for(const ms of[4000,15000])setTimeout(()=>{if(this.mode!=='pasta'||this.pending||vacEspera.ativo())return;this.sync(true).then(ch=>{if(ch)emEdicao()||$('.modal.on')||TV.on?renderTop():App.afterChange()}).catch(()=>{})},ms)},
  coberta(l){const r=this._rec.find(x=>x.l===l),B=this.B;if(!r||this._naoVolta.has(l)||Date.now()-r.em>6e5||r.baseId!==(B.baseId||''))return null;const N=(B.audit||[]).slice(-80).filter(a=>!r.sabe.has(JSON.stringify(a)));
   return(B.audit||[]).length&amp;&amp;N.includes(B.audit.at(-1))&amp;&amp;(B.rev<=r.rev||!N.some(a=>a.a==='Base restaurada de cópia'))?r:null},
- async refazCobertas(R){const ok=[];for(const r of R){try{await this.commit(r.label,r.mut,r.det,r.quem);this._refeitas.add(r.l);ok.push('"'+r.label+(r.det?' ('+r.det+')':'')+'"')}catch(e){console.warn('portal refaz',e);this._naoVolta.add(r.l)}finally{this._emRefaz.delete(r.l)}}
+ async refazCobertas(R){const ok=[];for(const r of R){try{await this.commit(r.label,this.seIgual(r),r.det,r.quem);this._refeitas.add(r.l);ok.push('"'+r.label+(r.det?' ('+r.det+')':'')+'"')}catch(e){if(!e||!e.vacX)console.warn('portal refaz',e);else this._ficou.set(r.l,e.vacX);this._naoVolta.add(r.l)}finally{this._emRefaz.delete(r.l)}}
   await this.conferirPerdas();if(ok.length&amp;&amp;!this.pending)toast('Outra estação gravou por cima ao mesmo tempo. Gravado de novo: '+ok.join('; ')+'.',9000)},
  async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{const V=await Sumiu.voltou('Administração',this.B.audit);const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
    const G=((await this.idb.get('confirmadas'))||[]).filter(x=>Date.parse(x.t)>=lim),corte=A.length>=2900&amp;&amp;A[0]?A[0].t:'',falta=G.filter(x=>x.p===pasta&amp;&amp;!tem.has(x.l)&amp;&amp;!this._refeitas.has(x.l)&amp;&amp;!(corte&amp;&amp;x.t<=corte));
@@ -6143,7 +6222,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    const L=G.filter(x=>x.p!==pasta||!fora.has(x.l)&amp;&amp;!this._refeitas.has(x.l)),ja=new Set(L.filter(x=>x.p===pasta).map(x=>x.l)),eu=userId(),nome=user();
    for(const x of V)if(!ja.has(x.prova)){ja.add(x.prova);L.push({p:pasta,l:x.prova,t:x.itens[0].em,a:x.itens[0].t})}   /* volta a ser acompanhada, seja de quem for */
    for(const a of A.slice(-200))if(a.a!=='Versões das páginas'&amp;&amp;(a.uid?a.uid===eu:!!nome&amp;&amp;a.u===nome)&amp;&amp;Date.parse(a.t)>=lim){const l=JSON.stringify(a);if(!ja.has(l))L.push({p:pasta,l,t:a.t,a:a.a})}
-   if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a,por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
+   if(some.length)await Sumiu.junta(some.map(x=>({id:x.l,onde:'Administração',prova:x.l,itens:[{t:x.a+(this._ficou.has(x.l)?'. Outra pessoa já mudou o mesmo campo. '+this._ficou.get(x.l):''),por:JSON.parse(x.l).u,em:x.t}]})));   /* o aviso antes de esquecer: cair no meio repete, não perde */
    if(await this.idb.set('confirmadas',L.slice(-400))===false)avisoSemCota();
    }catch(e){console.warn('portal perdas',e)}},
  /* grava e confere. null = provado; senão devolve a base de outra estação, que ficou por cima. Releitura que falha é erro: a alteração fica pendente */
@@ -6224,7 +6303,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
   /* 3.2.132 · base da pasta de outra versão com a mesma revisão: não grava por cima (como o C11 na sincronização); a pendência continua */
   if(lida){const fm=vacFormatoBase(lida.data,'portal-base');if(fm)throw this.recusa(fm)}
   const copiaPendente=this.pending?JSON.stringify(this.B):'';
-  let ult='';const aplicar=()=>{const b0=this.B.rev||0;ult=this.ultDe(this.B);mut(this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=quem.u;this.B.appVersion=PAGE.versao;
+  let ult='',dif=null;const aplicar=()=>{const b0=this.B.rev||0,t0=this.mode==='pasta'?JSON.stringify(this.semAud(this.B)):'';ult=this.ultDe(this.B);mut(this.B);if(t0)dif=this.mudou(t0,this.B);this.B.rev=b0+1;this.B.updatedAt=nowISO();this.B.updatedBy=quem.u;this.B.appVersion=PAGE.versao;
    this.B.audit.push({t:this.B.updatedAt,u:quem.u,uid:quem.id,a:label,d:det});cortadas=this.B.audit.length>3000?this.B.audit.splice(0,this.B.audit.length-3000):[];if(this.mode!=='teste')lotes.push(vacHistoricoAuditoria.preparar('base',cortadas));   /* HIST-2: guardado antes de gravar, também sem a pasta (vai para o arquivo quando a sincronização gravar a base) */
    try{if(PAGE.exports)this.B.exports=PAGE.exports(this.B)}catch(e){console.warn('exports',e)}return b0};
   let cortadas=[];const lotes=[];
@@ -6238,7 +6317,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
    if(r)throw new Error('outras estações estão gravando ao mesmo tempo');this.err='';this.pending=false;if(sobreNova)toast('A base foi alterada por outra pessoa; sua alteração foi aplicada sobre a versão mais nova.')}catch(e){if(e&amp;&amp;(e.name==='VacBaseRecusada'||e.name==='VacRestMudou')){await this.guardaBase();throw e}this.err=String(e.message||e);if(!this.pending){this.pending=true;this.pendFrom=before;this.pendUlt=ult}falta='Não consegui gravar na pasta'}}
   else if(!this.pending){this.pending=true;this.pendFrom=before;this.pendUlt=ult}
   if(this.mode==='pasta')vacHistoricoAuditoria.confirmar('base',this.pending?null:lotes[lotes.length-1]);   /* P4 e HIST-2: com a gravação conferida, o lote vai para o arquivo histórico (12 meses); com pendência, ou do aplicar anterior, fica guardado até a linha sair da base */
-  if(this.mode==='pasta')this.lembra(label,mut,det,quem,before+1);
+  if(this.mode==='pasta')this.lembra(label,mut,det,quem,before+1,dif);
   await this.guardaBase();this.mostraGuarda();if(falta)toast(this.naoGravou(falta),this.guardou?6000:12000,true);await this.conferirPerdas();App.afterChange()},
  /* 1.8.3 · alteração pendente (gravação que falhou) só vai para a pasta se a base de lá não mudou desde então;
     se mudou, a cópia local é baixada (_NAO-GRAVADO) e a página passa a usar a base da pasta: nunca grava por cima de outra pessoa */
@@ -6338,7 +6417,7 @@ const Report={
    <div id="repPrev">${this.html(doc)}</div>`);
   const upd=()=>{doc.comentario=$('#repCm').value.trim();$('#repPrev').innerHTML=this.html(doc)};$('#repCm').oninput=upd;
   $('#repImg').onchange=e=>{try{localStorage.setItem(PAGE.id+'.repImg',e.target.checked?'1':'0')}catch(x){}};
-  $('#repCm').onchange=()=>{if(notaKey&amp;&amp;Store.mode!=='teste')Store.commit('Comentário de relatório',b=>{b.config.notas=b.config.notas||{};b.config.notas[notaKey]={texto:doc.comentario,u:user(),t:nowISO()}},notaKey)};
+  let viuNota=nota?nota.texto:'';$('#repCm').onchange=()=>{const txt=doc.comentario;if(notaKey&amp;&amp;Store.mode!=='teste')Store.commit('Comentário de relatório',b=>{b.config.notas=b.config.notas||{};const x=b.config.notas[notaKey];b.config.notas[notaKey]={texto:vacTextoFila(x&amp;&amp;x.texto,txt,viuNota),u:user(),t:nowISO()}},notaKey).then(()=>{viuNota=txt})};
   mb.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{upd();try{await this[b.dataset.r](doc)}catch(e){console.error(e);toast(e.message||String(e),6000,true)}})},
  comImg(){try{return localStorage.getItem(PAGE.id+'.repImg')!=='0'}catch(e){return true}},
  /* texto em várias páginas: linhas que cabem até o rodapé; o resto continua na página seguinte */
@@ -7151,7 +7230,7 @@ function ligarImpPeriodo(){
  $$('[data-ic]').forEach(b=>b.onclick=()=>{const[id,dia]=b.dataset.ic.split('|');Imp.det=Imp.det&amp;&amp;Imp.det.id===id&amp;&amp;Imp.det.dia===dia?null:{id,dia};Imp.dia=dia;App.render()});
  const cf=$('#impCfg');if(cf)cf.ontoggle=()=>{Imp.cfgAberta=cf.open};
  const ler=()=>{const o={};$$('[data-ifq]').forEach(s=>{const id=s.dataset.ifq,p=$(`[data-ipz="${id}"]`);o[id]={freq:s.value,prazo:p&amp;&amp;p.value!==''?Math.max(0,Math.min(60,Math.round(+p.value||0))):(IMP_FREQ_PAD[id]||{}).prazo||0}});return o};
- const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=o}).then(()=>{Store.confirmar('Frequências salvas.');App.refaz()})};
+ const ini=cf?ler():null;/* só a frequência ou o prazo que a pessoa mudou */const sv=$('#iCfgSalvar');if(sv)sv.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const o=ler();Store.commit('Frequência das importações',b=>{b.config.importacao=vacJunta3(ini,o,b.config.importacao||ini)}).then(()=>{Store.confirmar('Frequências salvas.');App.refaz()})};
  const pd=$('#iCfgPadrao');if(pd)pd.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;Store.commit('Frequência das importações (padrão)',b=>{delete b.config.importacao}).then(()=>{Store.confirmar('Frequências voltaram ao padrão.');App.refaz()})}}
 /* 3.2.40 · IMP-CEL · 07 Importação via celular (pedido do responsável, 07/12/2026). No celular (app Linha): menu › Enviar para a plataforma,
    um QR só com os turnos (Operação) e os atendimentos (Manutenção) ainda não enviados. Aqui a leitura (webcam ou arquivo) põe cada item na
@@ -7406,13 +7485,13 @@ function viewConfig(m){const list=systems();
  <div class="card form"><h3>Menu Outros · links ${ib('Menu Outros','Links que aparecem no menu "Outros ▾" da barra (ex.: SharePoint, Forms de paradas, relatório do SAP, Teams). Um por linha, no formato Nome | endereço. As páginas marcadas "mostrar no menu Outros" em Módulos também aparecem lá.')}</h3>
  <label>Um por linha: Nome | endereço<textarea id="mLinks" rows="4" style="font-family:var(--f-mono);font-size:12px" placeholder="Forms de paradas | https://forms.office.com/…">${esc((CFGP().links||[]).map(l=>l.nome+' | '+l.url).join('\n'))}&lt;/textarea></label>
  <button class="b p" id="mLinksOk" style="margin-top:8px">Salvar links</button></div>`;
- $('#mLinksOk').onclick=()=>{const L=$('#mLinks').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf('|');return i<0?null:{nome:x.slice(0,i).trim(),url:x.slice(i+1).trim()}}).filter(l=>l&amp;&amp;l.nome&amp;&amp;/^(https?:|mailto:|[\w\-. ]+\.html)/i.test(l.url));
-  Store.commit('Links do menu Outros',b=>{b.config.links=L}).then(()=>{try{localStorage.setItem('vac.links',JSON.stringify(L))}catch(e){}renderTop();Store.confirmar(L.length+' link(s) salvos.')})};
+ const ini=clone({links:CFGP().links||[],sist:systems(),dias:CFGP().avisoDias||30});/* só o que a pessoa mudou: o resto fica como outra estação deixou */$('#mLinksOk').onclick=()=>{const L=$('#mLinks').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf('|');return i<0?null:{nome:x.slice(0,i).trim(),url:x.slice(i+1).trim()}}).filter(l=>l&amp;&amp;l.nome&amp;&amp;/^(https?:|mailto:|[\w\-. ]+\.html)/i.test(l.url));
+  Store.commit('Links do menu Outros',b=>{b.config.links=vacJunta3(ini.links,L,b.config.links||[])}).then(()=>{try{localStorage.setItem('vac.links',JSON.stringify(Store.B.config.links))}catch(e){}renderTop();Store.confirmar(L.length+' link(s) salvos.')})};
  
  wireConfigComum();wireVersoes();
  $('#mSave').onclick=()=>{const l=systems().map(s=>{const h=$(`[data-html="${s.id}"]`),o=$(`[data-hide="${s.id}"]`),g=$(`[data-outros="${s.id}"]`);const x={...s,html:h?h.value.trim()||s.html:s.html,oculto:o?o.checked:s.oculto};if(g){if(g.checked)x.grupo='outros';else delete x.grupo}
   const es=$(`[data-estado="${s.id}"]`),en=$(`[data-estnota="${s.id}"]`);if(es){x.estado=es.value||null;x.estadoNota=en&amp;&amp;en.value.trim()||null}return x});
-  const avisoDias=+$('#mDias').value||30;/* o valor do clique, não o digitado depois */Store.commit('Módulos',b=>{b.config.sistemas=l;b.config.avisoDias=avisoDias}).then(()=>{Pref.set('vac.sistemas',JSON.stringify(l));return readModules(true)}).then(()=>{App.refaz();Store.confirmar('Módulos salvos.')})};
+  const avisoDias=+$('#mDias').value||30;/* o valor do clique, não o digitado depois */Store.commit('Módulos',b=>{b.config.sistemas=vacJunta3(ini.sist,l,b.config.sistemas||ini.sist);if(avisoDias!==+ini.dias||b.config.avisoDias==null)b.config.avisoDias=avisoDias}).then(()=>{Pref.set('vac.sistemas',JSON.stringify(Store.B.config.sistemas));return readModules(true)}).then(()=>{App.refaz();Store.confirmar('Módulos salvos.')})};
  $('#mReread').onclick=async()=>{await readModules(true);App.render()};
  $$('[data-own]').forEach(b=>b.onclick=async()=>{try{const d=await window.showDirectoryPicker({mode:'read',id:'mod-'+b.dataset.own});await Store.idb.set('dir:'+b.dataset.own,d);await readModules(true);App.render()}catch(e){if(e.name!=='AbortError')alert(e.message)}})}
 /* pasta única: o que ainda está no local antigo e como mover */
@@ -15687,7 +15766,7 @@ const Store = (() => {
     emit('voltaram');
     return perdidas.length;
   }
-  const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', scrapCat: 'refugo por catálogo', scrapMaq: 'refugo por máquina', scrapDesc: 'outros descartes', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável', qtyReal: 'quantidade real', startReal: 'início real', endReal: 'fim real' };
+  const CAMPO_ROT = { good: 'produção boa', scrap: 'refugo', scrapCat: 'refugo por catálogo', scrapMaq: 'refugo por máquina', scrapDesc: 'outros descartes', catalogId: 'catálogo', note: 'observação', notes: 'observação', minutes: 'minutos', responsible: 'responsável', observacao: 'observação', titulo: 'título', valor: 'valor', nota: 'nota', qtyReal: 'quantidade real', startReal: 'início real', endReal: 'fim real' };
   function rotulo(db0, a) {
     let onde = a.entity || 'registro';
     /* a parada criada por nós pode não estar no arquivo lido (foi gravado por cima): procura também na base desta estação */
@@ -17849,7 +17928,8 @@ const Actions = (() => {
       audit({ action: 'edição', entity: 'dia', entityId: d.id, field: 'segurança e QN do dia', before, after: d.sqdcpDia });
     });
   }
-  function setSQDCPVaga(linha, key, cfg, dia, turno, manual) {
+  /* so: os campos da posição que a pessoa mudou (o resto fica como a outra estação deixou); na medição, valor ou nota que não vem também fica */
+  function setSQDCPVaga(linha, key, cfg, dia, turno, manual, so) {
     if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'configurar')) throw new Error('Seu perfil não permite configurar o quadro.');
     cfg = Sqdcp.validarVaga(key, cfg);
     if (!SQDCPModelo.dataValida(dia)) throw new Error('Data inválida.');
@@ -17858,15 +17938,21 @@ const Actions = (() => {
       if (!db.lines.some(l => l.id === linha &amp;&amp; !l.deleted)) throw new Error('Linha inválida.');
       const r = sqRaiz(db), q = r.quadros[linha] || (r.quadros[linha] = { p:'pessoas', slots:{} });
       q.slots = q.slots || {};
-      const before = q.slots[key] || null; q.slots[key] = SQDCPModelo.copiar(cfg);
-      audit({ action:'edição', entity:'quadro SQDCP', entityId:linha+'|'+key, before, after:cfg });
-      if (manual !== undefined) {
-        const m = r.manuais[linha] || (r.manuais[linha] = {}), k = key+'|'+dia+'|'+(turno || ''), b = m[k] || null;
-        if (manual.valor == null) delete m[k];
-        else m[k] = { valor:manual.valor, nota:String(manual.nota || '').slice(0,300), por:by(), em:U.nowIso() };
-        audit({ action:'edição', entity:'indicador manual SQDCP', entityId:linha+'|'+k, before:b, after:m[k] || null });
-      }
+      const before = q.slots[key] || null;
+      if (so &amp;&amp; before) { const n = Sqdcp.validarVaga(key, { ...before, ...Object.fromEntries(so.map(k => [k, cfg[k]])) });
+        for (const k of so) if (JSON.stringify(before[k] ?? null) !== JSON.stringify(n[k] ?? null)) audit({ action:'edição', entity:'quadro SQDCP', entityId:linha+'|'+key, field:k, before:before[k] ?? null, after:n[k] ?? null });
+        q.slots[key] = SQDCPModelo.copiar(n); }
+      else { q.slots[key] = SQDCPModelo.copiar(cfg); audit({ action:'edição', entity:'quadro SQDCP', entityId:linha+'|'+key, before, after:cfg }); }
+      if (manual !== undefined) poeManual(r, audit, linha, key+'|'+dia+'|'+(turno || ''), manual);
     });
+  }
+  function poeManual(r, audit, linha, k, { valor, nota }) {
+    const m = r.manuais[linha] || (r.manuais[linha] = {}), b = m[k] || null;
+    if (valor === undefined &amp;&amp; nota === undefined) return;
+    if (valor === undefined) { if (!b) throw new Error('Esta medição não tem valor. Informe o valor para gravar a nota.'); valor = b.valor; }
+    if (nota === undefined) nota = b ? b.nota : '';
+    if (valor == null) delete m[k]; else m[k] = { valor, nota:String(nota || '').slice(0,300), por:by(), em:U.nowIso() };
+    for (const f of ['valor','nota']) if (((b || {})[f] ?? null) !== ((m[k] || {})[f] ?? null)) audit({ action:'edição', entity:'indicador manual SQDCP', entityId:linha+'|'+k, field:f, before:(b || {})[f] ?? null, after:(m[k] || {})[f] ?? null });
   }
   function setSQDCPP(linha, valor) {
     if (!['pessoas','produtividade'].includes(valor)) throw new Error('Coluna P inválida.');
@@ -17883,9 +17969,7 @@ const Actions = (() => {
     Store.mutate((db,audit) => {
       const r=sqRaiz(db),q=r.quadros[linha],slot=q&amp;&amp;q.slots&amp;&amp;q.slots[key];
       if (!slot || slot.indicador!=='manual') throw new Error('Esta posição não usa registro manual.');
-      const m=r.manuais[linha]||(r.manuais[linha]={}),k=key+'|'+dia+'|'+(turno||''),before=m[k]||null;
-      if (valor==null) delete m[k]; else m[k]={valor,nota:String(nota||'').slice(0,300),por:by(),em:U.nowIso()};
-      audit({action:'edição',entity:'indicador manual SQDCP',entityId:linha+'|'+k,before,after:m[k]||null});
+      poeManual(r,audit,linha,key+'|'+dia+'|'+(turno||''),{valor,nota});
     });
   }
 
@@ -30757,19 +30841,22 @@ const Sqdcp = (() => {
           el.querySelector('#sqBlocos').hidden = !pn; for (const id of ['#sqPeriodo', '#sqFormato', '#sqMeta', '#sqSentido', '#sqUnidade']) el.querySelector(id).closest('label').hidden = pn; };
         tipo.onchange = toggle; toggle();
         const iniSq = { ob: v.observacao, ti: v.titulo, no: atual ? atual.nota : '', va: atual &amp;&amp; atual.valor != null ? String(atual.valor) : '' }, linhaSq = UI.linha, kSq = key + '|' + UI.dia + '|' + UI.turno, bSq = el.querySelector('#sqGravar');
+        const numSq = id => { const t = el.querySelector(id).value.trim(); if (!t) return null; const n = vacNumero(t, { ponto: 'decimal' }); if (!Number.isFinite(n)) throw new Error('Valor numérico inválido.'); return n; };
         bSq.onclick = () => {
           const vg = vaga(key), mn = (((db().sqdcp || {}).manuais || {})[linhaSq] || {})[kSq], cp = (k, nome, id, so) => ({ k, nome, el: el.querySelector(id), so });   /* OBS-DUAS */
           if (!vacConfereTextos(iniSq, { ob: vg.observacao, ti: vg.titulo, no: mn ? mn.nota : '', va: mn &amp;&amp; mn.valor != null ? String(mn.valor) : '' }, [cp('ti', 'título', '#sqTitulo', 1), cp('ob', 'observação da folha', '#sqObs')].concat(tipo.value === 'manual' ? [cp('va', 'valor manual', '#sqValorManual', 1), cp('no', 'nota da medição', '#sqNotaManual')] : []), () => bSq.click())) return;
           try {
-            const num = id => { const t = el.querySelector(id).value.trim(); if (!t) return null; const n = vacNumero(t, { ponto: 'decimal' }); if (!Number.isFinite(n)) throw new Error('Valor numérico inválido.'); return n; };
-            const cfg = validarVaga(key, { indicador: tipo.value, titulo: el.querySelector('#sqTitulo').value, periodo: el.querySelector('#sqPeriodo').value,
+            const num = numSq, cfg = lerSq(num), M = {}, so = JSON.parse(ini0 || 'null') ? Object.keys(cfg).filter(k => JSON.stringify(cfg[k]) !== JSON.stringify(JSON.parse(ini0)[k])) : undefined;   /* só o que a pessoa mudou */
+            if (cfg.indicador === 'manual') { const nt = el.querySelector('#sqNotaManual').value.trim().slice(0, 300), va = el.querySelector('#sqValorManual').value.trim(); if (va !== abriu.va) M.valor = num('#sqValorManual'); if (nt !== abriu.no) M.nota = nt; }
+            const manual = Object.keys(M).length ? M : undefined;
+            if (!so || so.length || manual) Actions.setSQDCPVaga(UI.linha, key, cfg, UI.dia, UI.turno, manual, so); fechar(); render();
+          } catch (err) { toast(err.message, true); }
+        };
+        const lerSq = num => validarVaga(key, { indicador: tipo.value, titulo: el.querySelector('#sqTitulo').value, periodo: el.querySelector('#sqPeriodo').value,
               formato: el.querySelector('#sqFormato').value, meta: num('#sqMeta'), sentido: el.querySelector('#sqSentido').value,
               unidade: el.querySelector('#sqUnidade').value, observacao: el.querySelector('#sqObs').value,
               blocos: [0, 1, 2].map(i => ({ b: el.querySelector('[data-sqbl="' + i + '"]').value, periodo: el.querySelector('[data-sqblp="' + i + '"]').value })) });
-            const manual = cfg.indicador === 'manual' ? { valor: num('#sqValorManual'), nota: el.querySelector('#sqNotaManual').value.trim().slice(0, 300) } : undefined;
-            Actions.setSQDCPVaga(UI.linha, key, cfg, UI.dia, UI.turno, manual); fechar(); render();
-          } catch (err) { toast(err.message, true); }
-        };
+        const abriu = { va: el.querySelector('#sqValorManual').value.trim(), no: el.querySelector('#sqNotaManual').value.trim() }; let ini0 = ''; try { ini0 = JSON.stringify(lerSq(numSq)); } catch (x) { }
       }, { wide: true });
   }
   function registrarManual(key) {
@@ -30777,13 +30864,13 @@ const Sqdcp = (() => {
     modal('Registrar · ' + (r ? r.titulo : key), '<p>Referência: ' + e(U.brDate(UI.dia)) + ' · ' + e(nomeLinha()) +
       '</p><label>Valor <input id="sqDiaValor" inputmode="decimal" value="' + e(atual ? String(atual.valor) : '') + '"></label><label>Nota da medição <input id="sqDiaNota" maxlength="300" value="' + e(atual ? atual.nota : '') + '"></label><p class="small muted">Vazio remove a medição desta referência e volta a indicar Não informado.</p>',
       '<button class="btn" data-close>Cancelar</button><button class="btn primary" id="sqDiaSalvar">Salvar valor</button>', (el, fechar) => {
-        const iniSq = { va: atual ? String(atual.valor) : '', no: atual ? atual.nota : '' }, linhaSq = UI.linha, kSq = key + '|' + UI.dia + '|' + UI.turno, bSq = el.querySelector('#sqDiaSalvar');
+        const iniSq = { va: atual ? String(atual.valor) : '', no: atual ? atual.nota : '' }, linhaSq = UI.linha, kSq = key + '|' + UI.dia + '|' + UI.turno, bSq = el.querySelector('#sqDiaSalvar'), abriu = { ...iniSq };
         bSq.onclick = () => {
           const mn = (((db().sqdcp || {}).manuais || {})[linhaSq] || {})[kSq];   /* OBS-DUAS */
           if (!vacConfereTextos(iniSq, { va: mn &amp;&amp; mn.valor != null ? String(mn.valor) : '', no: mn ? mn.nota : '' }, [{ k: 'va', nome: 'valor', el: el.querySelector('#sqDiaValor'), so: 1 }, { k: 'no', nome: 'nota da medição', el: el.querySelector('#sqDiaNota') }], () => bSq.click())) return;
           try {
-            const raw = el.querySelector('#sqDiaValor').value.trim(), valor = raw ? vacNumero(raw, { ponto: 'decimal' }) : null;
-            Actions.setSQDCPManual(UI.linha, key, UI.dia, UI.turno, valor, el.querySelector('#sqDiaNota').value);
+            const raw = el.querySelector('#sqDiaValor').value.trim(), nt = el.querySelector('#sqDiaNota').value.trim(), mudouV = raw !== abriu.va, mudouN = nt !== vacTextoPuro(abriu.no);   /* só o que a pessoa mudou */
+            if (mudouV || mudouN) Actions.setSQDCPManual(UI.linha, key, UI.dia, UI.turno, mudouV ? raw ? vacNumero(raw, { ponto: 'decimal' }) : null : undefined, mudouN ? nt : undefined);
             fechar(); render();
           } catch (err) { toast(err.message, true); }
         };
@@ -44149,11 +44236,11 @@ function vazio(){return{schema:'vac-paradas',schemaVersion:2,rev:0,revBy:'',revA
 function applyOp(D,op){
  if(op.k==='importar') aplicarImportacao(D,op);
  else if(op.k==='desfazerImportacao') desfazerImportacao(D,op.id);
- else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){if(ix.has(it.id))L[ix.get(it.id)]=it;else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
+ else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){const so=op.so&amp;&amp;op.so[it.id];if(ix.has(it.id)){const i=ix.get(it.id);if(so){L[i]={...L[i]};vacCamposFila(L[i],Object.fromEntries(so.map(k=>[k,it[k]])),op.viu)}else L[i]=it}else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
  else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).filter(x=>!s.has(x.id))}
- else if(op.k==='mapf'){const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
+ else if(op.k==='mapf'){const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};if(op.se)for(const[k,v]of Object.entries(op.se))if(o[k]==null||o[k]===''){if(k==='tecnicoId'&amp;&amp;o.tecnico!==op.se.tecnico)continue;o[k]=v}for(let[k,v]of Object.entries(op.f)){if(op.viu&amp;&amp;k in op.viu)v=vacTextoFila(o[k],v,op.viu[k]);if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
  else if(op.k==='mapdel'){const M=D[op.c]||{};for(const id of op.ids)delete M[id]}
- else if(op.k==='cfg'){D.config=D.config||{};if(op.v==null)delete D.config[op.key];else D.config[op.key]=op.v}
+ else if(op.k==='cfg'){D.config=D.config||{};if(op.v==null)delete D.config[op.key];else{const a=D.config[op.key],v=op.de!==undefined&amp;&amp;a?vacJunta3(op.de,op.v,a):op.v;if(op.nota&amp;&amp;a&amp;&amp;a[op.nota.k])v[op.nota.k]={...op.v[op.nota.k],texto:vacTextoFila(a[op.nota.k].texto,op.v[op.nota.k].texto,op.nota.viu)};D.config[op.key]=v}}
  else if(op.k==='wipe'){D.eventos=[];D.tecnico={};D.validacao={};D.importacoes=[];if(op.what==='tudo')D.acoes=[]}
  return D}
 /* O lote e suas versões são aplicados juntos, inclusive ao reaplicar a fila sobre a base da rede. */
@@ -44251,9 +44338,10 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     da nossa releitura. Voltam para a fila (as operações do Paradas são idempotentes). Só as gravadas a partir da 1.0.21 (com id). */
  async perdidas(base,conf){if(!base||!this.fila)return 0;const iB=vacInfoBase(base);   /* TROCA-BASE: só volta à fila a confirmada cuja âncora esta base continua; o que foi gravado na original não vai para outra */
  const vale=vacMesmaOrigem(this),todas=conf||await this.fila.confirmadas(864e5);if(!vale())return 0;vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id).filter(Boolean));
-  const L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.qid));
+  let L=C.filter(o=>!ids.has(o.qid));if(!L.length)return 0;const L0=L;L=vacSoVolta(this,L,C,base,applyOp);/* VOLTA-CAMPO */await this.fila.esquecer(L0.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.qid));
   this.queue=L.filter(o=>!naFila.has(o.qid)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
- commit(op){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
+ commit(op){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.qid=op.qid||uid('q');if(op.k==='list'&amp;&amp;!op.ed){const t=new Set((this.data[op.c]||[]).map(x=>x.id));op.ed=op.items.filter(it=>t.has(it.id)).map(it=>it.id)}
+  if(op.k==='cfg'&amp;&amp;op.v&amp;&amp;typeof op.v==='object'&amp;&amp;op.de===undefined)op.de=clone((this.data.config||{})[op.key]||null);/* de: como estava para quem mudou; na gravação entra só o que mudou */   /* PER-08 (consultoria QA r3): ids que já existiam = edição */
  op.em=new Date().toISOString();op.por=user();op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();App.render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),700)},
  async save(){if(this.test){this.queue=[];renderTop();return}
   if(!this.dir||!this.perm){if(this._criarNao&amp;&amp;this.queue.length)this.lastErr=this.naoCriar();renderTop();return}   /* LEITURA-CRIA r3 (juiz): "Não" na primeira abertura, sem pasta e com fila nova: a faixa diz o motivo e a saída */
@@ -44279,7 +44367,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     const vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
     /* PARADAS-AUD-UMA (01/01/2027): outra estação gravou a partir da minha antes da conferência: a base relida já tem a alteração, que não é aplicada nem auditada de novo; a volta só confirma */
     const ja=new Set(D.auditoria.map(a=>a&amp;&amp;a.id).filter(Boolean)),novas=ops.filter(o=>!o.qid||!ja.has(o.qid));
-    novas.forEach(op=>applyOp(D,op));
+    vacAplica(D,novas,applyOp);
     novas.forEach(op=>D.auditoria.push({em:op.em,por:op.por,acao:op.k,c:op.c||op.key||op.what||'',txt:op.aud||'',id:op.qid||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh.obj)){let ag=null;try{ag=await this.findBase()}catch(e){}if(!ag||JSON.stringify(ag.obj)!==JSON.stringify(fresh.obj))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     segue();D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -44959,7 +45047,7 @@ function buscaPagina(k){const R=[];
  return R}
 
 /* ---------- ficha do evento (parte técnica) ---------- */
-function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id);if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{};const c=Cad.code(codigoEf(e));
+function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id);if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{},t0=clone(t);const c=Cad.code(codigoEf(e));
  const comps=Cad.componentes(e.equipamento);const dl=(i,L)=>`<datalist id="${i}">${L.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
  const opCod=Cad.codes.filter(x=>x.ativo&amp;&amp;/^\d/.test(x.numero)&amp;&amp;!['velocidade','qualidade'].includes(x.classe==='calculada'?'velocidade':x.classe==='emPecas'?'qualidade':'')).map(x=>`<option value="${x.codigo}"${x.codigo===(t.codigoValidado||'')?' selected':''}>${x.numero} ${x.codigo} · ${esc(x.nome)}</option>`).join('');
  const sug=filaTecnica([e])[0];
@@ -44995,8 +45083,10 @@ function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id);if(!e)return 
    {t:'Cancelar',fn:()=>{}},{t:'Salvar',pri:1,fn:()=>{const f=read();const tp=f.trocouPeca;
    if([f.esperaMin,f.reparoMin].some(v=>v!=null&amp;&amp;(!Number.isFinite(v)||v<0))){toast('Informe tempos de espera e reparo válidos.',1);return false}
    /* nome mostrado e não mudado mantém o ID; digitado (nome ou ID) passa pelo cadastro */
-   const P=f.tecnico===nomeTec(t,e)&amp;&amp;(t.tecnicoId||t.tecnico||e.tecnicoForms)?{nome:f.tecnico,id:idTec(t,e)}:vacPessoa.deTexto(f.tecnico);f.tecnico=P.nome;f.tecnicoId=P.id;
-   Store.commit({k:'mapf',c:'tecnico',id:e.id,f:{...f,trocouPeca:tp,por:user(),porId:vacPessoa.eu().id,em:new Date().toISOString()},aud:'parte técnica '+e.id});toast('Parte técnica salva')}}],
+   if(!vacConfereTextos(t0,(Store.data.tecnico||{})[e.id]||{},[{k:'causa',nome:'Causa / observação técnica',el:$('#tCausa')}],()=>$('.mf .pri',md.el).click()))return false;const I=JSON.parse(ini),M={};/* só o que a pessoa mudou */
+   const P=f.tecnico===nomeTec(t,e)&amp;&amp;(t.tecnicoId||t.tecnico||e.tecnicoForms)?{nome:f.tecnico,id:idTec(t,e)}:vacPessoa.deTexto(f.tecnico);for(const k of Object.keys(f))if(f[k]!==I[k])M[k]=f[k];if('tecnico'in M){M.tecnico=P.nome;M.tecnicoId=P.id}
+   /* o que veio preenchido do apontamento e a pessoa manteve: entra só se a base ainda não tem nada no campo */const se={};for(const k of Object.keys(f))if(!(k in M)&amp;&amp;(t0[k]==null||t0[k]==='')&amp;&amp;f[k]!=null&amp;&amp;f[k]!=='')se[k]=f[k];if(se.tecnico){se.tecnico=P.nome;se.tecnicoId=P.id}if(!Object.keys(M).length&amp;&amp;!Object.keys(se).length)return;
+   Store.commit({k:'mapf',c:'tecnico',id:e.id,...('causa'in M?{viu:{causa:t0.causa||''}}:{}),se,f:{...M,por:user(),porId:vacPessoa.eu().id,em:new Date().toISOString()},aud:'parte técnica '+e.id});toast('Parte técnica salva')}}],
   onOpen:()=>{if(typeof vacFiltroSelect==='function')vacFiltroSelect($('#tCod'),{placeholder:'Buscar o código: digite parte do nome ou do número (ex.: setup)'});   /* 1.2.18 · PAR-BUSCA */
    ini=JSON.stringify(read());const a=$('#aplSug');if(a)a.onclick=()=>{$('#tCod').value=sug.sug;if(sug.e&amp;&amp;trocou(e)==null)$('#tTroca').value=''}}})}
 function novoEvento(pre={}){const eqs=Cad.eqs.filter(e=>e.ativo);
@@ -45025,9 +45115,13 @@ function abrirAcao(id,pre={}){const a=id?Store.data.acoes.find(x=>x.id===id):{id
  <label>Responsável<input id="aResp" value="${esc(a.resp||'')}"></label><label>Prazo<input type="date" id="aPz" value="${esc(a.prazo||'')}"></label>
  <label>Situação<select id="aSt">${['aberta','em andamento','concluída','cancelada'].map(x=>`<option${a.status===x?' selected':''}>${x}</option>`).join('')}</select></label>
  <label class="wf">Causa raiz / 5 porquês<textarea id="aCausa">${esc(a.causa||'')}&lt;/textarea></label><label class="wf">Observação / resultado<textarea id="aObs">${esc(a.obs||'')}&lt;/textarea></label></div>`;
- modal({title:id?'Ação':'Nova ação',body,buttons:[...(id?[{t:'Excluir',crit:1,fn:()=>{if(!confirm('Excluir a ação?'))return false;Store.commit({k:'del',c:'acoes',ids:[a.id],aud:'excluiu ação'})}}]:[]),{t:'Cancelar',fn:()=>{}},{t:'Salvar',pri:1,fn:()=>{const tit=$('#aTit').value.trim();if(!tit){toast('Descreva a ação',1);return false}
-  const n={...a,titulo:tit,equipamento:$('#aEq').value,codigo:$('#aCod').value.trim().toUpperCase(),componente:$('#aComp').value.trim(),tipo:$('#aTipo').value,resp:$('#aResp').value.trim(),prazo:$('#aPz').value,status:$('#aSt').value,causa:$('#aCausa').value.trim(),obs:$('#aObs').value.trim(),alteradaEm:new Date().toISOString(),alteradaPor:user()};
-  if(n.status==='concluída'&amp;&amp;!a.concluidaEm)n.concluidaEm=todayISO();Store.commit({k:'list',c:'acoes',items:[n],aud:'ação '+tit})}}]})}
+ const ler=()=>({titulo:$('#aTit').value.trim(),equipamento:$('#aEq').value,codigo:$('#aCod').value.trim().toUpperCase(),componente:$('#aComp').value.trim(),tipo:$('#aTipo').value,resp:$('#aResp').value.trim(),prazo:$('#aPz').value,status:$('#aSt').value,causa:$('#aCausa').value.trim(),obs:$('#aObs').value.trim()});
+ let ini=null;const iniT={titulo:a.titulo||'',causa:a.causa||'',obs:a.obs||''};/* só o que a pessoa mudou vai para a base */
+ const md=modal({title:id?'Ação':'Nova ação',body,onOpen:()=>{ini=ler()},buttons:[...(id?[{t:'Excluir',crit:1,fn:()=>{if(!confirm('Excluir a ação?'))return false;Store.commit({k:'del',c:'acoes',ids:[a.id],aud:'excluiu ação'})}}]:[]),{t:'Cancelar',fn:()=>{}},{t:'Salvar',pri:1,fn:()=>{const tit=$('#aTit').value.trim();if(!tit){toast('Descreva a ação',1);return false}
+  const M=ler();if(id&amp;&amp;JSON.stringify(M)===JSON.stringify(ini))return;
+  if(id&amp;&amp;!vacConfereTextos(iniT,Store.data.acoes.find(x=>x.id===a.id)||iniT,[{k:'titulo',nome:'Ação / problema',el:$('#aTit')},{k:'causa',nome:'Causa raiz',el:$('#aCausa')},{k:'obs',nome:'Observação / resultado',el:$('#aObs')}],()=>$('.mf .pri',md.el).click()))return false;
+  const so=id?Object.keys(M).filter(k=>M[k]!==ini[k]):null,n={...a,...M,alteradaEm:new Date().toISOString(),alteradaPor:user()};
+  if(n.status==='concluída'&amp;&amp;!a.concluidaEm){n.concluidaEm=todayISO();if(so)so.push('concluidaEm')}Store.commit({k:'list',c:'acoes',items:[n],...(so?{so:{[a.id]:so.concat('alteradaEm','alteradaPor')},viu:Object.fromEntries(['titulo','causa','obs'].filter(k=>so.includes(k)).map(k=>[k,iniT[k]]))}:{}),aud:'ação '+tit})}}]})}
 
 /* ---------- equipamento (detalhe) ---------- */
 function abrirEquip(eq){const all=eventosTodos().filter(e=>e.equipamento===eq);const ate=all.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();const meses=[...new Set(all.map(e=>e.dia.slice(0,7)))].sort().slice(-13);
@@ -45161,7 +45255,7 @@ VIEWS.valid={html(){const all=eventosTodos(),visiveis=new Set(F.apply(all).map(e
     if(!vacPodeAqui('fechar')){toast('Seu perfil não permite validar o dia.',1);return false}
     if(!user()){setUser();return false}
     if(assinaturaDia(atual())!==assinatura){toast('As paradas mudaram durante a revisão. Abra o dia novamente.',1);return false}
-    Store.commit({k:'mapf',c:'validacao',id:d.k,f:{por:user(),em:new Date().toISOString(),obs:$('#vObs').value.trim(),n:ev.length,min:ev.reduce((s,e)=>s+e.minutos,0),assinatura},aud:'validou '+d.k});toast('Dia validado');
+    const ob=$('#vObs').value.trim();Store.commit({k:'mapf',c:'validacao',id:d.k,...(ob!==vacTextoPuro(v?.obs)?{viu:{obs:v?.obs||''}}:{}),f:{por:user(),em:new Date().toISOString(),...(ob!==vacTextoPuro(v?.obs)?{obs:ob}:{}),n:ev.length,min:ev.reduce((s,e)=>s+e.minutos,0),assinatura},aud:'validou '+d.k});toast('Dia validado');
    }}]});
  })}};
 
@@ -45412,7 +45506,7 @@ VIEWS.config={html(){const D=Store.data,c=D.config;const prov=Cad.eqs.filter(e=>
  async wire(){$('#cfPick').onclick=()=>Store.pick();const re=$('#cfRe');if(re)re.onclick=()=>Store.reconnect();$('#cfUser').onclick=()=>setUser();
   const num=(id,key,parse=v=>v===''?null:+v)=>{if(!$(id))return;$(id).onchange=e=>Store.commit({k:'cfg',key,v:parse(e.target.value),aud:'config '+key})};num('#cfLim','limiteMicroMin');num('#cfFila','filaMin');num('#cfHoras','horasDia');num('#cfIgn','ignorarAntesDe',v=>v||null);
   $$('[data-dm]').forEach(s=>s.onchange=()=>{const dm={...Store.data.config.deparaMaquina};if(s.value)dm[s.dataset.dm]=s.value;else delete dm[s.dataset.dm];Store.commit({k:'cfg',key:'deparaMaquina',v:dm,aud:'de-para '+s.dataset.dm});
-   const ids=Store.data.eventos.filter(e=>e.maquinaOrig===s.dataset.dm);if(ids.length)Store.commit({k:'list',c:'eventos',items:ids.map(e=>({...e,equipamento:s.value||'X:'+e.maquinaOrig})),aud:`re-ligou ${ids.length} paradas de ${s.dataset.dm}`});Cad.build();App.render()});
+   const ids=Store.data.eventos.filter(e=>e.maquinaOrig===s.dataset.dm);if(ids.length)Store.commit({k:'list',c:'eventos',items:ids.map(e=>({...e,equipamento:s.value||'X:'+e.maquinaOrig})),so:Object.fromEntries(ids.map(e=>[e.id,['equipamento']])),aud:`re-ligou ${ids.length} paradas de ${s.dataset.dm}`});Cad.build();App.render()});
   $('#cfLogo').onchange=async e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.src=URL.createObjectURL(f);await img.decode();URL.revokeObjectURL(img.src);   /* 1.2.10 · libera o link do arquivo depois de ler a imagem */
  const cv=document.createElement('canvas');const s=Math.min(1,240/img.width,80/img.height);cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
    Store.commit({k:'cfg',key:'logo',v:cv.toDataURL('image/png'),aud:'logo'});Logo.apply()};
@@ -45491,7 +45585,7 @@ const Report={
    <div id="repPrev">${this.html(doc)}</div>`);
   const upd=()=>{doc.comentario=$('#repCm').value.trim();$('#repPrev').innerHTML=this.html(doc)};$('#repCm').oninput=upd;
   $('#repImg').onchange=e=>{try{localStorage.setItem(PAGE.id+'.repImg',e.target.checked?'1':'0')}catch(x){}};
-  $('#repCm').onchange=()=>{if(notaKey&amp;&amp;!Store.test)Store.commit({k:'cfg',key:'notas',v:{...(Store.data.config.notas||{}),[notaKey]:{texto:doc.comentario,u:user(),t:new Date().toISOString()}},aud:'Comentário de relatório'})};
+  let viuNota=nota?nota.texto:'';$('#repCm').onchange=()=>{if(notaKey&amp;&amp;!Store.test){Store.commit({k:'cfg',key:'notas',nota:{k:notaKey,viu:viuNota},v:{...(Store.data.config.notas||{}),[notaKey]:{texto:doc.comentario,u:user(),t:new Date().toISOString()}},aud:'Comentário de relatório'});viuNota=doc.comentario}};
   mb.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{upd();try{await this[b.dataset.r](doc)}catch(e){console.error(e);toast(e.message||String(e),6000,true)}})},
  comImg(){try{return localStorage.getItem(PAGE.id+'.repImg')!=='0'}catch(e){return true}},
  /* texto em várias páginas: linhas que cabem até o rodapé; o resto continua na página seguinte */
@@ -45999,7 +46093,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     cima depois da nossa releitura. Voltam para a fila (as operações são idempotentes) e a página avisa. */
  async perdidas(base,conf){if(!base||!this.fila)return 0;const iB=vacInfoBase(base);   /* TROCA-BASE: só volta à fila a confirmada cuja âncora esta base continua; o que foi gravado na original não vai para outra */
  const vale=vacMesmaOrigem(this),todas=conf||await this.fila.confirmadas(864e5);if(!vale())return 0;vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
-  const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
+  let L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;const L0=L;L=vacSoVolta(this,L,C,base,applyOp);/* VOLTA-CAMPO */await this.fila.esquecer(L0.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
  commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id;vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
@@ -46023,7 +46117,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh)}segue();const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
-    ops.forEach(op=>applyOp(D,op));
+    vacAplica(D,ops,applyOp);
     const recusadas=new Set(ops.filter(op=>osRecusada(op,D))),feito=ops.filter(op=>!recusadas.has(op));   /* conclusão recusada não alterou nada: sem linha na auditoria nem entre as confirmadas (voltaria à fila como perdida) */
     feito.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
@@ -47176,7 +47270,7 @@ const vistoDe=(ini,L,f)=>{const v={};for(const k of L)if(k in f)v[k]=ini[k]||'';
 function applyOp(D,op){
  const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),...x})};
  if(op.k==='nova'){if(!A.some(a=>a.id===op.a.id)){A.push(clone(op.a));ev({acao:op.a.id,tipo:'criação',para:op.a.status,resp:op.a.responsavel||''})}}
- else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const s0=(a.suporte||{}).txt;vacCamposFila(a,op.f,op.viu,['titulo']);if(op.viuSup!=null&amp;&amp;a.suporte)a.suporte={...a.suporte,txt:vacTextoFila(s0,a.suporte.txt,op.viuSup)};a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
+ else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const s0=(a.suporte||{}).txt;vacCamposFila(a,op.f||{},op.viu,['titulo']);if(op.sup){a.suporte={...(a.suporte||{})};vacCamposFila(a.suporte,op.sup,op.viuSup!=null?{txt:op.viuSup}:null)}else if(op.viuSup!=null&amp;&amp;a.suporte)a.suporte={...a.suporte,txt:vacTextoFila(s0,a.suporte.txt,op.viuSup)};a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
  else if(op.k==='imp'){const I=D.importacoes||(D.importacoes=[]);if(!I.some(x=>x.id===op.it.id))I.push(clone(op.it))}
  else if(op.k==='pes'){if(!op.pid)return D;const P=D.pessoal||(D.pessoal={}),X=P[op.pid]||(P[op.pid]={});
@@ -47261,7 +47355,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     cima depois da nossa releitura. Voltam para a fila (as operações são idempotentes) e a página avisa. */
  async perdidas(base,conf){if(!base||!this.fila)return 0;const iB=vacInfoBase(base);   /* TROCA-BASE: só volta à fila a confirmada cuja âncora esta base continua; o que foi gravado na original não vai para outra */
  const vale=vacMesmaOrigem(this),todas=conf||await this.fila.confirmadas(864e5);if(!vale())return 0;vacConfTrocadas(this,todas,iB);this.confirmadasSemOrigem=todas.filter(o=>!o._pasta).length;const C=todas.filter(o=>o._pasta&amp;&amp;o._pasta===this.origem&amp;&amp;this._confOk.has(o));if(!C.length)return 0;const ids=new Set((base.auditoria||[]).map(a=>a.id));
-  const L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;await this.fila.esquecer(L.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
+  let L=C.filter(o=>!ids.has(o.id));if(!L.length)return 0;const L0=L;L=vacSoVolta(this,L,C,base,applyOp);/* VOLTA-CAMPO */await this.fila.esquecer(L0.map(o=>o.qid));if(!vale()){vacReter(this,L);return 0}const naFila=new Set(this.queue.map(o=>o.id));
   this.queue=L.filter(o=>!naFila.has(o.id)).map(({_c,...o})=>o).concat(this.queue);this.cache();return L.length},
  commit(op,{silencio}={}){op._pasta=this.origem||'';if(!op._pasta)op._abertura=vacAbertura;op.id=op.id||uid('op');op.qid=op.id;op.em=new Date().toISOString();op.por=user()||'';op.porId=vacPessoa.eu().id||'';vacFeita(op,this);this.queue.push(op);applyOp(this.data,op);this.cache();if(!silencio)render();clearTimeout(this.t);this.t=setTimeout(()=>this.save(),600)},
  async save(){if(this.test){this.queue=[];topo();return}
@@ -47286,7 +47380,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh)}segue();const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
-    ops.forEach(op=>applyOp(D,op));
+    vacAplica(D,ops,applyOp);
     ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),k:op.k,id:op.id,acao:op.a?op.a.id:op.ac||(op.it&amp;&amp;op.it.id)||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     segue();D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
@@ -47548,17 +47642,19 @@ function euRel(){const C=App.euRel||(App.euRel={modelo:'status',per:App.euPer||'
   <iframe id="relPrev" sandbox="" title="Prévia do relatório" style="width:100%;height:480px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe></div>
   ${cmpHtml()}
   <div class="sec2"><h3>Histórico <span class="pill">${H.length}</span></h3>${H.length?`<div class="tw"><table class="t" id="relHist"><tr><th>Emitido em</th><th>Modelo</th><th>Período</th><th>Saída</th><th></th></tr>${H.map(r=>`<tr><td>${brh(r.em)}</td><td>${esc((MODELOS.find(m=>m[0]===r.cfg.modelo)||[0,r.cfg.modelo])[1])}</td><td>${['atividade','projeto'].includes(r.cfg.modelo)?'—':esc(r.per.nome+' · '+br(r.per.ini)+' a '+br(r.per.fim))}</td><td>${esc({outlook:'Outlook',pdf:'PDF',xlsx:'Excel'}[r.saida]||r.saida)}</td><td style="white-space:nowrap"><button class="b sm" data-relver="${esc(r.id)}">Ver</button> ${!['atividade','projeto'].includes(r.cfg.modelo)?`<button class="b sm" data-relcmp="${esc(r.id)}">Comparar com agora</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="vz">Nenhum relatório emitido ainda. Cada envio (Outlook, PDF ou Excel) fica guardado aqui, só para você.</div>'}</div>`}
-function suporteEu(a){const s=a.suporte||{},iniS={txt:s.txt||''};
+function suporteEu(a){const s=a.suporte||{},iniS={txt:s.txt||''},a0S=clone(s);
  janela({titulo:'Preciso de suporte · '+a.titulo,ok:'Gravar',corpo:`<label>O que precisa<textarea id="sTxt" rows="3" style="width:100%">${esc(s.txt||'')}&lt;/textarea></label>
   <div class="g2"><label>De quem<input id="sDe" list="sPes" value="${esc(s.de||'')}"><datalist id="sPes">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label><label>Até quando<input id="sAte" type="date" value="${esc(s.ate||'')}"></label></div>
   <div class="g2"><label>Situação do suporte<select id="sEst">${SUP_EST.map(([v,n])=>`<option value="${v}"${(supEst(s)||'solicitado')===v?' selected':''}>${n}</option>`).join('')}</select></label><label>Impacto se não vier<select id="sImp">${IMPACTO.map(([v,n])=>`<option value="${v}"${(s.impacto||'medio')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
   ${temSup(a)?'<p class="small"><button class="b sm" type="button" id="sLimpa">Suporte resolvido</button></p>':''}`,
-  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{const s=(Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{};Store.commit({k:'campos',ac:a.id,f:{suporte:{...s,estado:'resolvido',resolvidoEm:new Date().toISOString()}},ev:{tipo:'suporte',de:supNome(supEst(s)),para:'Resolvido: '+(s.txt||'')}});bg.remove();render()}},
+  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{const s=(Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{};Store.commit({k:'campos',ac:a.id,sup:{estado:'resolvido',resolvidoEm:new Date().toISOString()},ev:{tipo:'suporte',de:supNome(supEst(s)),para:'Resolvido: '+(s.txt||'')}});bg.remove();render()}},
   acao:bg=>{const txt=$('#sTxt',bg).value.trim();if(!txt){toast('Diga o que precisa',1);return false}
    if(!vacConfereTextos(iniS,{txt:((Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{}).txt||''},[{k:'txt',nome:'O que precisa',el:$('#sTxt',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
    const s=(Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{},txtF=txt===vacTextoPuro(iniS.txt)?s.txt||txt:txt;const de=$('#sDe',bg).value.trim(),dp=vacPessoa.deTexto?vacPessoa.deTexto(de):{id:'',nome:de};
    const est=$('#sEst',bg).value,imp=$('#sImp',bg).value,agora=new Date().toISOString();
-   Store.commit({k:'campos',ac:a.id,viuSup:iniS.txt||'',f:{suporte:{txt:txtF,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null}},ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
+   /* só o que a pessoa mudou nesta janela: o resto fica como a outra estação deixou */const N={txt:txtF,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null},tem=!!a0S.txt;
+   if(tem){if(txt===vacTextoPuro(iniS.txt))delete N.txt;if(de===(a0S.de||'')){delete N.de;delete N.deId}if(N.ate===(a0S.ate||null))delete N.ate;if(est===(supEst(a0S)||'solicitado')){delete N.estado;delete N.resolvidoEm}if(imp===(a0S.impacto||'medio'))delete N.impacto;delete N.em;if(!Object.keys(N).length)return}
+   Store.commit({k:'campos',ac:a.id,...('txt'in N?{viuSup:iniS.txt||''}:{}),sup:N,ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
 function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
  $$('[data-euvis]').forEach(b=>b.onclick=()=>{App.euVis=b.dataset.euvis;LS.set('inic.eu.vis',App.euVis);render()});
@@ -80220,70 +80316,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "263950df5cbc92280ba66622cad2a9419a765243e3652f13776a807f3877ff0e",
-      "bytes": 3239596
+      "sha256": "a3e6f6eb918caec8ddba8c4fe695d01c1980fb038252ab4865e8ae2097e893c2",
+      "bytes": 3251905
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "3db3091f7a7f48a6a68137203b6d447dd6be2a2d1322741ac11537437fe5d3bd",
-      "bytes": 1411713
+      "sha256": "5d92ea62712256c396093cca59e8f6923b8bc6bc3a6eb44031e7ca56db05d18f",
+      "bytes": 1422382
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "b857d6e5a48c66102c5ecee07eb91683a8dcfe978dabe9ece3272d0e86cd84b4",
-      "bytes": 2031626
+      "sha256": "964ccc2d5c9e979046209f569d03f1727d561c947572de6491039d330ba1e342",
+      "bytes": 2042295
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.7",
-      "sha256": "905576f36d9fe8306799dd65596f90d3adf8dab9eb7a66136d1cb3d377927518",
-      "bytes": 1215126
+      "sha256": "175b7e38ee798099ca0995d7f4510fcc210388de948c25a238a8fba172373bce",
+      "bytes": 1228315
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.8",
-      "sha256": "3a890884b75569f67f38a933ac3a28cbc079820e04d1aba4b645962a6029c1c2",
-      "bytes": 1133442
+      "sha256": "f9b6770d43ada1e78594bd3d28d03861e71f5f8437c88844c776623587fb9083",
+      "bytes": 1144168
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "21dd70eb99e4f541aeb4cdb94df6103737be30393cf86945fabacad5744f7655",
-      "bytes": 1074872
+      "sha256": "d0f2609b512cd4a779c3575aebff7813e777fe3504859cb8c4c4417f5eb3ac87",
+      "bytes": 1086159
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.9",
-      "sha256": "0dd8c555cfc182031dbee0520f8410c70407bcc880713b6d96a1436aa487c682",
-      "bytes": 1950228
+      "sha256": "426f24b51c4840d22653dc9c7bbda0cf7787513ced8ea1541bb2a7f57d0802a2",
+      "bytes": 1960897
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "c65cc08358d2f819ae215499bd5be502eeca7e1455757a93297ca4b5b3ccc5f8",
-      "bytes": 903631
+      "sha256": "06475fa7eaaa201aa4b14288c27e5719041a53a8e544ebf463ff48b3066d03c4",
+      "bytes": 914300
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.19",
-      "sha256": "4b2a5692cf4d6efbe279ed93c253fe0c8d5cdbe0ec396ed957aa9ffeab824e2e",
-      "bytes": 2089888
+      "sha256": "c7ba4788e5c491c242230e13632363c2dc4563b3261b10f2ce734b885a8438ae",
+      "bytes": 2102197
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "fb8c316c2b9978e88f6aa97266f6f0a26cf5c6ba36eb356d382a1707f6bd944c",
+  "enginesSha256": "0e4c4d397a73ed7e1ea9a4f2f09cb7c380742c5175118d4ab9466e4c4c451797",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
