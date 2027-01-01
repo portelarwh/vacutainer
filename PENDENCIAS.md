@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.24 e Linha 3.2.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.25 e Linha 3.3.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
@@ -82,7 +82,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | MAPA-PULA | Linha 360° | **O que é:** clicar num ponto do mapa joga a tela para o topo; em 1366 e no tablet o painel abre fora da vista. | P |
 | DEMO-MES | Depois do N-OEE e do N-HOJE | **O que é:** demonstração com um mês cheio. Com 1 dia só, defeitos de período não aparecem. Vários testes usam os totais atuais. | M |
 | RECEBER | Se o piloto mostrar | **O que é:** receber do celular passo a passo, sem ir e voltar entre 3 páginas. A importação continua manual. | M |
-| PAROU-AGORA | Operador pronto na 4.0.24; falta o líder (entrega 12) | **O que é:** um toque marca o início da parada e outro a volta. Falta o líder confirmar e os minutos irem ao turno. **Limites, sem bloquear:** se a leitura da pessoa falha ao abrir, o app cai no menu, e é preciso tocar no nome ou reabrir; parada já apagada no Drive, corrigida sem sinal depois de restaurada, some sem aviso. | M |
+| PAROU-AGORA | Operador e líder prontos (4.0.24 e 4.0.25) | **O que é:** o operador marca a parada, o líder confirma e ela entra no turno. Falta testar na linha, com dois celulares e o Drive de verdade. **Limites, sem bloquear:** se a leitura da pessoa falha ao abrir, o app cai no menu, e é preciso tocar no nome ou reabrir; parada já apagada no Drive, corrigida sem sinal depois de restaurada, some sem aviso; em Importações › 07, a caixa só se atualiza quando a Produção abre. | P |
 | LINHA-BARRA-48 | Registrado | **O que é:** os botões Voltar e Home da barra do app Linha têm 44 px de altura; o mínimo do painel é 48 px. Vale para todos os módulos, por isso fica para uma entrega própria. | P |
 | AJUSTES | Junto de outra entrega | **O que é:** guardar na foto da reunião que o dia era parcial; Líder editar paradas em Rever lançamento, com auditoria; leitura do Drive só com QR privado; fuso da planta no celular; equipe da limpeza pelo cadastro; limpeza sugere OS e parada 203 e a pessoa confirma; código da máquina e do turno no Excel; retirar `guia-prompts.html`; a página Projetos ainda cita o plano antigo, já retirado, e deve citar este arquivo; alvos de toque em tablet com luva. | P cada |
 | SCRAP-CAT | Só com 1 mês de dado | **O que é:** scrap por catálogo no Lançamento e evolução do setup por semana, turno e troca. | M |
