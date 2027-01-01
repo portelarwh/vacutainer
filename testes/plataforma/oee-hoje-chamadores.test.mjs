@@ -86,7 +86,7 @@ const CONHECIDOS = {
   'TurnoResumo.aplicar · cortado': 1,
   'TurnoResumo.ligar · cortado': 1,
   'FimAntes.caso · inteiro': 1,
-  'FimAntes.confere.day · inteiro': 1,
+  'FimAntes.motivo.day · inteiro': 1,
   'Ajuste.ir · cortado': 1,
   'notaTurnoVazio · cortado': 1,
   'VGC.html · cortado': 1,
