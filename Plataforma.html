@@ -33278,7 +33278,10 @@ const WF={V:1,Q:[],nao:[],lido:false,origem:'',semGuarda:new Set(),mem:new Map()
      entrar em "não gravadas") fica na fila; a que ia da fila para "não gravadas" fica lá */
   {const nq=new Map(this.nao.map(x=>[x.op.qid,x])),dup=this.Q.filter(o=>nq.has(o.qid)),fica=dup.filter(o=>o._meu&amp;&amp;o._meu>=(nq.get(o.qid).em||'')),sai=new Set(dup.filter(o=>!fica.includes(o)).map(o=>o.qid));
    if(fica.length)await this.tiraNao(fica.map(o=>o.qid));if(sai.size){this.Q=this.Q.filter(o=>!sai.has(o.qid));await this.salvar()}}},
- async salvar(){let ok=false;try{ok=await this.fila().espelhar(this.Q)}catch(e){}if(ok)this.semGuarda.clear();else for(const o of this.Q)this.semGuarda.add(o.qid);return !!ok},
+ /* WASTE-F5-LEITURA (01/01/2027): res = a alteração confirmada na tela que ainda espera a leitura da pasta. Vai para a fila durável junto, sem entrar em Q (não é reaplicada no meio da
+    própria gravação): um F5 durante a leitura não a perde, e a página seguinte a encontra na fila */
+ res:null,
+ async salvar(){let ok=false;try{ok=await this.fila().espelhar(this.res?this.Q.concat(this.res):this.Q)}catch(e){}if(ok)this.semGuarda.clear();else for(const o of this.Q)this.semGuarda.add(o.qid);return !!ok},
  /* r3 (juiz, P1): duas abas não apagam a lista uma da outra: cada operação é um registro; a lista é relida do IndexedDB antes de usar */
  /* r4 (juiz, P2-1): o que não coube no navegador (mem) continua na lista, só nesta página, e na fila */
  async lerNao(){const L=await IDB.lista('nao:'),b=L?L.filter(x=>x&amp;&amp;x.op):this.nao.filter(x=>!x.mem),tem=new Set(b.map(x=>x.op.qid));for(const q of [...this.mem.keys()])if(tem.has(q))this.mem.delete(q);
@@ -33530,8 +33533,8 @@ function recusaDeOutro(e,label,dono){
 async function commit(label,mut,det='',dono=donoAgora()){try{return await commitDe(label,mut,det,dono)}catch(e){if(e===NADA||mesmoDono(dono)||e&amp;&amp;(e.name===DONO_MUDOU||e.name==='VacSemLeitura'))throw e;throw recusaDeOutro(e,label,dono)}}
 async function commitDe(label,mut,det,dono){const base0=B.baseId||'';if(ST.mode==='teste')return commitBase(label,mut,det,dono);vacEspera.trava();
  const r=await umaVezBotao(btClique,async()=>{ST.gravando=(ST.gravando||0)+1;try{return await vacEditarBase('perdas',()=>WAc.prazo(async()=>{vacGuardaAba('perdas',!!ST.pending);await pendenteAtual();if(typeof mut.confere==='function')await mut.confere();ST.autor=dono.id||dono.u;try{return await commitBase(label,mut,det,dono,base0)}finally{ST.autor=''}}),()=>ST.pending)}finally{ST.gravando--}});await WF.perguntaFora();return r}   /* r3 (WASTE-LEITURA-RESTO): mut.confere, dentro da trava e antes de aplicar (a importação confere a pasta do clique) */
-async function commitBase(label,mut,det='',dono=donoAgora(),base0=B.baseId||''){
- if(ST.mode==='pasta')await WAc.garante();   /* r3/r4: ações abertas do export com Iniciativas lida agora (prazo; a gravação segue sem ela) */
+async function commitBase(...a){try{return await commitBase1(...a)}finally{if(WF.res){WF.res=null;await WF.salvar()}}}   /* recusada, ou já na lista de não gravadas: sai da reserva */
+async function commitBase1(label,mut,det='',dono=donoAgora(),base0=B.baseId||''){
  /* C1 · trava da 2ª aba: outra aba do Waste com alteração não gravada → esta não altera (nada é descartado) */
  if(ST.mode!=='teste')vacGuardaAba('perdas',!!ST.pending);
  /* WASTE-FILA: a alteração também como operação (tipo e argumentos). Com pendência antiga (base inteira), segue o caminho de antes */
@@ -33539,6 +33542,8 @@ async function commitBase(label,mut,det='',dono=donoAgora(),base0=B.baseId||''){
  if(op&amp;&amp;op.dep.some(q=>WF.nao.some(x=>x.op.qid===q))){await WF.junto(op);return}
  if(op&amp;&amp;op.dep.some(q=>WF.semPasta().some(o=>o.qid===q))){WF.Q.push(op);const g=await WF.salvar();toast(g?'Esta alteração depende de outra que espera "Vincular e gravar?": ficou junto com ela neste navegador. Nada foi gravado.':'Esta alteração depende de outra sem pasta de origem, e este navegador não conseguiu guardá-la (sem espaço). Baixe o arquivo em "Alterações não gravadas".',9000);ST.pending=WF.pend();WF.mostra();return}   /* r4 */   /* depende de uma não gravada: espera junto com ela */
  /* 1.8.10 · sem conseguir ler a base da pasta antes, não grava (gravaria por cima do que outra pessoa gravou): fica pendente e a sincronização confere */
+ if(op&amp;&amp;ST.mode==='pasta'){op.baseId=base0;WF.res=op;await WF.salvar()}   /* WASTE-F5-LEITURA: guardada antes da primeira leitura */
+ if(ST.mode==='pasta')await WAc.garante();   /* r3/r4: ações abertas do export com Iniciativas lida agora (prazo; a gravação segue sem ela) */
  let lida=null,adotou=false;if(ST.mode==='pasta'){try{lida=await readRemote()}catch(e){lida=null}
    if(lida&amp;&amp;await noPrazo(copiaDia(ST.dir,lida.data)).catch(()=>false)){try{lida=await readRemote()}catch(e){lida=null}}   /* COPIA-DIA: relê depois da cópia; a releitura C12 compara com esta */
    if(lida)await WF.cobertas(lida);   /* WASTE-CORRIDA */
@@ -33557,7 +33562,7 @@ async function commitBase(label,mut,det='',dono=donoAgora(),base0=B.baseId||''){
  if(ST.mode==='teste'){vacDemo.publicar('perdas');renderAll();return}
  /* WASTE-FILA: a operação entra na fila durável antes de escrever e sai depois que a escrita terminou. Se a escrita falha, ou a página fecha
     no meio, ela é reaplicada sobre a base relida na próxima vez, sem repetir o que já gravou (WF.jaFeito) */
- let guardou=true;if(op){WF.Q.push(op);guardou=await WF.salvar()}
+ let guardou=true;if(op){WF.res=null;WF.Q.push(op);guardou=await WF.salvar()}
  if(ST.mode==='pasta'&amp;&amp;!lida){ST.err='Não consegui ler a base da pasta antes de gravar';WF.pendente(op,guardou,'Não consegui ler a base da pasta. A alteração ficou neste computador e será gravada depois de conferir a base da pasta.')}
  else if(ST.mode==='pasta'){let recusa=null;try{for(let vez=1;;vez++){try{await writeRemote(lida.lido);break}catch(e){if(e!==BASE_MUDOU||label===RESTAURA)throw e;
     /* WASTE-CONFERE: outra estação gravou depois da última leitura: relê e refaz esta alteração sobre a base dela. Recusada ao refazer (mesmo campo, item que saiu): sai da fila e quem clicou é avisado, como na primeira aplicação */
@@ -80059,8 +80064,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "aacdc6b2ddbe85c36e9d205328b2803f5f3453b372cf072fa276fa7c725d4818",
-      "bytes": 1405513
+      "sha256": "96e957004a5e0040b05814c967e6c1d1c65ecbcbad416459a26ec8a15a3afb37",
+      "bytes": 1406186
     },
     {
       "id": "gel",
@@ -80115,7 +80120,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c0e2523bfe6c3b4c37af052257d2558d9d0fde27671c0d0272e48e4e18ffd547",
+  "enginesSha256": "a7ad745b4feaa18325814235e431d12dc1c0500bfa7968fbae69c117cbf19ed8",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
