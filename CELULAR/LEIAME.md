@@ -166,9 +166,14 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 
 **Publicar a versão 9, que já inclui a 8 (passo do responsável, nesta ordem).** Publique uma vez só. Reserve cerca de 1 h, de preferência fora da troca de turno:
 
-1. No Drive, clique com o botão direito na pasta do receptor › **Compartilhar**. Em **Acesso geral** tem de estar **Restrito**, e na lista só quem pode ver tudo: a pasta vai guardar turnos, atendimentos e nomes de toda a equipe. Tire o resto antes de seguir.
-   Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
-2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha e `ACESSO_ADM` com o seu ID no cadastro. Não mude `PASTA_ID` nem as outras; o `TOKEN` troca no passo 10.
+1. Duas preparações, antes de mexer no código. Entre no Google com a **mesma conta que publicou o receptor**: a permissão vale por conta, e aceitar com outra não serve.
+   - **Quem vê a pasta.** No Drive, clique com o botão direito na pasta do receptor › **Compartilhar**. Em **Acesso geral** tem de estar **Restrito**. Na lista, deixe só quem pode ver tudo: a pasta vai guardar turnos, atendimentos e nomes de toda a equipe. Não sabe qual é a pasta? O passo 2 mostra como achar.
+   - **Cópia para poder voltar.** Em script.google.com, abra o projeto do receptor. Copie o código inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
+2. No projeto, clique na engrenagem (**Configurações do projeto**) e desça até **Propriedades do script**. Cada linha tem um nome e um valor:
+   - `PASTA_ID` já existe: só confira. É o código da pasta do Drive. Abra a pasta no navegador e olhe o endereço: o ID é o que vem depois de `/folders/`, até o fim ou até o `?`. Os dois têm de ser iguais. Se não souber qual é a pasta, abra `https://drive.google.com/drive/folders/` com o valor de `PASTA_ID` no fim.
+   - Crie `AVISO_SITE`, com o endereço https da página do Linha.
+   - Crie `ACESSO_ADM`, com o seu ID no cadastro: o mesmo que você digita em **Entrar** na plataforma. Está em **Administração › Usuários**, no campo **ID / matrícula**.
+   - Salve. Não mude as outras; o `TOKEN` troca no passo 10.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
    Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
@@ -178,9 +183,11 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
 8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
 9. Em **Gerenciar implantações**, **arquive todas as outras implantações**. Elas rodam o código antigo, que abre a pasta `ADM` para quem tem o `TOKEN`. Isso não impede de voltar: a versão anotada continua na lista de versões.
-10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp:
-    - Em **Propriedades do script**, ponha um valor novo e longo em `TOKEN`. Vale na hora. Não mude `TOKEN_LEITURA`.
-    - Na plataforma, em **Administração › Apps de celular**, salve o valor novo e gere o **QR privado com cadastro e Drive**. Leia em cada celular ([Link e token do Drive](#link-e-token-do-drive)). Até ler, o celular continua anotando e guarda os envios.
+10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp. O `TOKEN` é a senha que os celulares usam para gravar no Drive. Você não precisa inventar: o próprio script sorteia.
+    - Em **Propriedades do script**, apague a linha `TOKEN` inteira e salve. O antigo deixa de valer na hora. Não mexa em `TOKEN_LEITURA`.
+    - No editor, escolha a função **criarToken** e toque em **Executar**. Deve aparecer "TOKEN novo criado". Se aparecer "Já existe um TOKEN", a linha não foi apagada: volte ao item anterior.
+    - Recarregue a página, abra de novo **Propriedades do script** e copie o valor de `TOKEN`. Não mande por mensagem nem tire print.
+    - Na plataforma, em **Administração › Apps de celular**, cole em **Token**, salve e gere o **QR privado com cadastro e Drive**. Leia em cada celular ([Link e token do Drive](#link-e-token-do-drive)). Até ler, o celular continua anotando e guarda os envios.
 11. Só agora ligue a junção: no editor, escolha **prepararJuncao** e toque em **Executar**. Deve aparecer "Junção pronta". Depois execute **admRodadaJuntar**. Em até 5 minutos aparece "Tudo junto em ADM/tudo.json"; se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`. Em **Acionadores** passam a ser três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas).
 
 **Parou no meio?** O acionador usa o código do editor mesmo sem publicar. Antes de deixar para outro dia:
@@ -190,7 +197,7 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 | 1 a 3 | Nada mudou nos celulares | Cole de volta o código guardado |
 | 4 a 6 | O acionador dos avisos está ligado; os celulares seguem na versão antiga | Rode `pararAvisos` e cole de volta o código guardado |
 | 7 a 9 | A versão 9 está no ar, sem juntar nem publicar | Pode ficar assim. Não rode `prepararJuncao` com implantação antiga ativa |
-| 10 | Celular que não leu o QR novo guarda os envios | Termine de passar o QR. O resto pode esperar |
+| 10 | Celular que não leu o QR novo guarda os envios | Apagou o `TOKEN` e não rodou `criarToken`? Rode agora. Termine de passar o QR. O resto pode esperar |
 | 11 | Tudo ligado | Para desligar só a junção, rode `pararJuncao` |
 
 **Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
@@ -219,7 +226,7 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 3. Apague só o registro do celular perdido, com a vírgula que sobrar. Guarde uma cópia do original.
 4. No Drive, clique com o botão direito no arquivo › **Informações do arquivo** › **Gerenciar versões** › **Fazer upload de nova versão**. Não crie um segundo arquivo com o mesmo nome.
 5. Espere 15 minutos e rode **prepararAvisos**. Se aparecer "Atenção" com `inscricoes.json`, o arquivo ficou ilegível: volte a versão anterior.
-6. **Troque também o `TOKEN`** e passe o QR privado novo aos outros celulares. Sem isso, o celular perdido se inscreve de novo quando alguém abre o Linha nele, e continua podendo gravar no Drive.
+6. **Troque também o `TOKEN`** (passo 10 acima) e passe o QR privado novo aos outros celulares. Sem isso, o celular perdido se inscreve de novo quando alguém abre o Linha nele, e continua podendo gravar no Drive.
 
 Para parar todos de uma vez: **pararAvisos** (volta com `prepararAvisos`) ou, se a chave vazou, **trocarChaveAvisos**, logo abaixo.
 
@@ -604,7 +611,7 @@ Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arqu
 
 O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do pacote. O código aleatório é gerado a cada emissão e a chave é derivada com PBKDF2-SHA-256. O cadastro e os registros permanecem legíveis. Proteja também as fotos e os arquivos. Uma cópia do QR com o código pode ser reutilizada. O QR comum, o HTML e o arquivo JSON de cadastro ou transmissão não incluem a credencial. A configuração local continua acessível a quem tem acesso ao perfil do navegador. Sem Web Crypto, use a opção manual.
 
-**Receptor.** Em Configurações do projeto › Propriedades do script do Google Apps Script, defina PASTA_ID com o identificador da pasta existente e TOKEN com um novo valor privado. Substitua o código pelo receptor-drive.gs e atualize a implantação que usa o endereço atual. Desative as implantações anteriores que ainda aceitem o token antigo. Distribua a nova credencial aos aparelhos autorizados. A troca no receptor invalida a credencial antiga mesmo quando salva no aparelho. Confira na pasta um backup e um PDF de teste antes da distribuição geral. Testar conexão só verifica a resposta do receptor.
+**Receptor.** Em Configurações do projeto › Propriedades do script do Google Apps Script, defina PASTA_ID com o identificador da pasta existente (o que vem depois de `/folders/` no endereço dela). Substitua o código pelo receptor-drive.gs. Apague o TOKEN antigo, se houver, e execute **criarToken** no editor: ela sorteia e grava o novo. Atualize a implantação que usa o endereço atual. Desative as implantações anteriores que ainda aceitem o token antigo. Distribua a nova credencial aos aparelhos autorizados. A troca no receptor invalida a credencial antiga mesmo quando salva no aparelho. Confira na pasta um backup e um PDF de teste antes da distribuição geral. Testar conexão só verifica a resposta do receptor.
 
 ### Reenvio e histórico
 

@@ -80,6 +80,7 @@
  *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto, registros, juntar e publicar;
  *  - crie a propriedade ACESSO_ADM (o ID da pessoa ADM no cadastro) e rode prepararAcesso no editor ANTES de publicar: ela cria ACESSO_SEGREDO,
  *    que não se copia para lugar nenhum, e o primeiro convite. Sem isso, a versão 9 funciona como a 8;
+ *  - criarToken, no editor, sorteia e grava um TOKEN novo depois de você apagar o antigo;
  *  - as outras ações respondem como na versão 8.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
  *  o link continua o mesmo.
@@ -385,20 +386,28 @@ function eqMantem(achou, novo, de) {
 function editadoAntes(a, b) {
   const ta = Date.parse(a.em), tb = Date.parse(b.em), ra = Date.parse(a.rec), rb = Date.parse(b.rec);
   if (!isFinite(ta) || !isFinite(tb)) return String(a.em || '') < String(b.em || '');
-  return ta > ra && tb > rb ? ta < tb : ordemDe(a.em, a.rec) < ordemDe(b.em, b.rec);   // as duas adiantadas: é o mesmo relógio errado
+  return ta > ra + 3e5 && tb > rb + 3e5 ? ta < tb : ordemDe(a.em, a.rec) < ordemDe(b.em, b.rec);   // as duas com mais de 5 min adiantados: é o mesmo relógio errado
 }
 function ordemDe(em, rec) { const t = Date.parse(em), r = Date.parse(rec); return isFinite(t) ? isFinite(r) ? Math.min(t, r) : t : 0; }
+// _antes = as últimas 10 edições já trocadas cuja hora ainda passaria da que vale (relógio adiantado): a cópia antiga reenviada não volta. Com o relógio certo não há lista
+function equipeAntes(achou, em, agora) {
+  const vale = ordemDe(em, agora), L = achou ? (Array.isArray(achou._antes) ? achou._antes : []).concat(achou._em) : [];
+  return L.filter(function (x) { return x !== em && Date.parse(x) >= vale; }).slice(-10);
+}
 function equipe(raiz, it, x, completo, de, alheio) {
   const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, diaAnt = I.itens[ch];
   const D0 = diaAnt ? eqDia(pasta, diaAnt) : null, achou = D0 ? D0[it.k].filter(function (y) { return y && String(y.id) === it.id; })[0] : null;
   const agora = new Date().toISOString();
-  if (achou && it.editadoEm !== String(achou._em || '') && editadoAntes({ em: it.editadoEm, rec: agora }, { em: achou._em, rec: achou._recebidoEm || D0.em })) return { antigo: true };
+  if (achou && it.editadoEm !== String(achou._em || '') && ((Array.isArray(achou._antes) && achou._antes.indexOf(it.editadoEm) >= 0) || editadoAntes({ em: it.editadoEm, rec: agora }, { em: achou._em, rec: achou._recebidoEm || D0.em }))) return { antigo: true };
   if (achou && alheio && alheio(achou)) return it.editadoEm === String(achou._em || '') ? { antigo: true } : { alheio: true };   // a cópia igual de um colega não muda nada; a mudança é só do dono
   return { antigo: false, fechou: it.k === 'mt' && x.f === true && !(achou && achou.f === true && it.editadoEm !== achou._em), salvar: function () {
     const novo = JSON.parse(JSON.stringify(x));
     novo.id = x.id == null ? it.id : x.id; novo._em = it.editadoEm; delete novo._andamento;
     if (!completo) novo._andamento = true;
     if (it.k === 'mm' && eqMantem(achou, novo, de)) novo._continua = achou._continua;
+    const antes = equipeAntes(achou, it.editadoEm, agora);
+    delete novo._antes;
+    if (antes.length) novo._antes = antes;
     delete novo._recebidoEm;              // v9: hora do servidor; o reenvio igual não muda
     novo._recebidoEm = achou && achou._recebidoEm && canon(novo) === canon(Object.assign({}, achou, { _recebidoEm: undefined })) ? achou._recebidoEm : agora;
     if (D0 && diaAnt !== it.dia) {
@@ -2013,6 +2022,17 @@ function acCancelar(c) {
   return Object.assign({ id: id, avisos: avisos }, repetido ? { repetido: true } : {});
 }
 
+// rodar no editor depois de apagar a propriedade TOKEN: sorteia um novo e grava. Com TOKEN preenchido não faz nada, porque trocar para todos os celulares
+// até lerem o QR novo. O valor não vai para o registro: copia-se das propriedades
+function criarToken() {
+  avComTrava(function (S) {
+    const t = S.getProperty('TOKEN');
+    if (t && t.trim()) throw new Error('Já existe um TOKEN e ele continua valendo. Para trocar, apague a propriedade TOKEN, salve e rode de novo.');
+    S.setProperties({ TOKEN: acSorteio().slice(0, 40) }, false);
+  });
+  console.log('TOKEN novo criado. Recarregue a página e copie o valor em Configurações do projeto › Propriedades do script.');
+}
+
 // rodar no editor antes de publicar: convite de ADM; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
 // Apagar ACESSO_SEGREDO e rodar cancela todos os celulares de uma vez
 function prepararAcesso() {
@@ -2122,11 +2142,8 @@ function regLer(p, pastaId) {
 function regArqOk(o, dia) { return chkObj(o) && o.a === 'linha-registros' && o.dia === dia && chkObj(o.itens) && Number.isInteger(o.rev); }
 // a hora da edição pelo relógio do servidor: desconta o erro do relógio do celular e nunca passa de quando o Drive recebeu
 function regOrdem(x) { return Math.min(Date.parse(x.editadoEm) - (x.relogioMin || 0) * 6e4, Date.parse(x.recebidoEm) || Infinity); }
-function regAntes(a, b) {
-  const adiante = function (x) { return Date.parse(x.editadoEm) - (x.relogioMin || 0) * 6e4 > Date.parse(x.recebidoEm) + 3e5; };
-  const mesmo = a.aparelho === b.aparelho && Math.abs((a.relogioMin || 0) - (b.relogioMin || 0)) <= 1 && adiante(a) === adiante(b);   // mesmo relógio: a ordem dele basta
-  return mesmo ? Date.parse(a.editadoEm) < Date.parse(b.editadoEm) : regOrdem(a) < regOrdem(b);
-}
+// a mesma pessoa no mesmo celular: vale só o editadoEm, que sempre cresce (contrato 5.2), mesmo que o relógio tenha sido acertado entre dois envios
+function regAntes(a, b) { return a.porId === b.porId && a.aparelho === b.aparelho ? Date.parse(a.editadoEm) < Date.parse(b.editadoEm) : regOrdem(a) < regOrdem(b); }
 function regJunta(pasta, dia, L, agora) {
   const nome = dia + '.json', a = chkAbre(pasta, nome, function (o) { return regArqOk(o, dia); });
   if (a.erro === 'ilegivel') { L.forEach(function (o) { o.r = chkNao('ilegivel', { arquivo: REG_PASTA + '/' + nome, tentar: true }); }); return; }
@@ -2139,7 +2156,7 @@ function regJunta(pasta, dia, L, agora) {
     if (tem && tem.porId !== novo.porId && novo.tipo !== 'decisao') o.r = chkNao('outra-pessoa');   // a decisão pode ser corrigida por outro líder
     else if (tem && puro(tem) === puro(novo)) o.r = { repetido: true };
     else if (tem && Date.parse(novo.editadoEm) === Date.parse(tem.editadoEm)) o.r = chkNao('conflito');
-    else if (tem && regAntes(novo, tem)) {
+    else if (tem && (regAntes(novo, tem) || (tem.outras || []).some(function (z) { return puro(z) === puro(novo); }))) {   // já trocada: o reenvio não a faz valer de novo
       o.r = { antigo: true, vale: { porId: tem.porId, editadoEm: tem.editadoEm, recebidoEm: tem.recebidoEm } };
       if (outro && !(tem.outras || []).some(function (z) { return puro(z) === puro(novo); })) { guarda(tem, novo); tem.r = D.rev + 1; mudou = true; }
     } else {
@@ -2346,7 +2363,7 @@ function admSepara(x, o, dia) {
   const so = function (L, serve) { return (Array.isArray(L) ? L : []).filter(function (y) { if (chkObj(y) && serve(y)) return true; ruins++; return false; }); };
   let r = null;
   if (x.k === 'eq' && chkObj(o) && o.a === 'linha-equipe-dia' && o.dia === dia) {
-    r = { gravado: chkInstante(o.em) ? o.em : '' }; ['mt', 'mm', 'rt'].forEach(function (k) { r[k] = so(o[k], function (y) { return chkTxt(y.id) !== ''; }); });
+    r = { gravado: chkInstante(o.em) ? o.em : '' }; ['mt', 'mm', 'rt'].forEach(function (k) { r[k] = so(o[k], function (y) { return chkTxt(y.id) !== ''; }); r[k].forEach(function (y) { delete y._antes; }); });   // _antes só serve à trava do dia
     r.apagados = so(o.apagados, function (y) { return ['mt', 'mm', 'rt'].indexOf(y.k) >= 0 && chkTxt(y.id) !== '' && chkInstante(y.em); });
   } else if (x.k === 'reg' && regArqOk(o, dia)) {
     r = { itens: so(Object.keys(o.itens).map(function (id) { return chkObj(o.itens[id]) && o.itens[id].id === id ? o.itens[id] : null; }), function (y) { const m = REG_ID.exec(y.id); return !!m && avTem(REG_TIPOS, y.tipo) && REG_TIPOS[y.tipo] === m[1] && chkInstante(y.editadoEm); }) };
