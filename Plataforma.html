@@ -19853,7 +19853,9 @@ function registroVelho(b) {
 }
 window.addEventListener('click', e => { const b = e.target.closest &amp;&amp; e.target.closest('#main button,#main a,.drawer button,.drawer a'); let velho = false; try { velho = !!b &amp;&amp; registroVelho(b); } catch (x) { console.warn('registroVelho', x); } if (!velho) return;
   e.preventDefault(); e.stopPropagation(); toast('Este registro mudou ou foi excluído depois que a tela foi desenhada. Nada foi feito: confira na tela atualizada e clique de novo.', true); setTimeout(render, 0); }, true);
-function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
+/* O desenho sai no quadro seguinte ao pedido: quem apertou o botão (ou o Espaço) nesse meio-tempo também não perde o clique, e o desenho espera soltar */
+let apertou = 0; for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, e => { if (t === 'pointerdown' || e.key === ' ' &amp;&amp; !e.repeat) apertou = performance.now(); }, true);
+function render() { const pedido = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (apertou > pedido) renderSolto(renderNow); else renderNow(); }); }
 function renderNow() {
   if (!db()) return;
   /* Configurações só gravam no botão: na mesma seção, o digitado e não salvo volta depois do redesenho (guarda comum das páginas) */
@@ -19986,7 +19988,8 @@ function desenhaAgora() {
       else if (el.select) el.select();
     /* C51 · o campo em foco fica inteiro dentro da tabela que rola para o lado (sem mexer na rolagem vertical da página) */
     const w = el.closest('.tw'); if (w &amp;&amp; w.scrollWidth > w.clientWidth + 1) { const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect(); if (r.right > wr.right) w.scrollLeft += r.right - wr.right + 8; else if (r.left < wr.left) w.scrollLeft -= wr.left - r.left + 8; } } }
-  window.scrollTo(0, keepScroll);
+  /* PROD-CLIQUE-REDESENHO: dentro da plataforma scrollTo(0, 0) sobe a janela da casca até as abas (NAV-03). Na mesma tela, o redesenho deixa a pessoa onde ela está: antes a página pulava para o topo e o clique caía fora do botão */
+  const telaRola = chaveTela + '|' + (App.route === 'config' ? App.cfgSec : ''); if (App.telaRola !== telaRola || window.scrollY !== keepScroll) window.scrollTo(0, keepScroll); App.telaRola = telaRola;
   if (App.drawer) App.drawer.refresh();
 }
 const BASE_ST = {
@@ -22342,7 +22345,7 @@ const TV = {
     if (!this.el) return; this.el.remove(); this.el = null; clearTimeout(this.timer); clearInterval(this.clock); document.removeEventListener('keydown', this.onKey); Store.S.listeners.delete(this.unsub);
     if (this.prevTheme) document.documentElement.setAttribute('data-theme', this.prevTheme); else applyTheme();
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { }
-    { const y = window.scrollY; try { renderNow(); } catch (e) { console.warn(e); } window.scrollTo(0, y); }   // 2.4.10 · gráficos voltam a responder
+    { const y = window.scrollY; try { renderNow(); } catch (e) { console.warn(e); } if (window.scrollY !== y) window.scrollTo(0, y); }   // 2.4.10 · gráficos voltam a responder
   },
   schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => { if (!this.paused) this.step(1); else this.schedule(); }, (db().settings.tvRotateSec || 20) * 1000); },
   step(n) { this.idx = (this.idx + n + this.panels.length) % this.panels.length; this.render(); this.schedule(); },
@@ -24589,14 +24592,16 @@ App.views.reports = {
     if (!App.rpRasc || App.rpRasc.dono !== dono) { App.rpRasc = { dono, nota: {}, resumo: {}, ini: {} }; App.rpUlt = null; }
     const RS = App.rpRasc;
     if (R.sumKey !== M.key) { R.sumKey = M.key; R.summary = RS.resumo[M.key] != null ? RS.resumo[M.key] : null; }
-    const note = (d.reportNotes || []).find(n => n.key === M.key &amp;&amp; !n.deleted), notaBase = note ? note.text : '', notaTxt = RS.nota[M.key] != null ? RS.nota[M.key] : notaBase;
+    const note = (d.reportNotes || []).find(n => n.key === M.key &amp;&amp; !n.deleted), notaBase = note ? note.text : '';
+    /* Espaço (ou linha) no fim não é rascunho, mas é o começo do que a pessoa está digitando: com o cursor no campo, o redesenho o mantém. Antes "salvo" + espaço + redesenho + "e dois" virava "salvoe dois" */
+    const cp = document.activeElement, digita = cp &amp;&amp; cp.id === 'rpNote' &amp;&amp; cp.vacChave === M.key &amp;&amp; cp.vacDono === dono &amp;&amp; cp.value.trimEnd() === notaBase.trimEnd() ? cp.value : notaBase, temRasc = RS.nota[M.key] != null, notaTxt = temRasc ? RS.nota[M.key] : digita;
     let h = `<div class="rp-types" role="tablist">${RP_TYPES.map(([k, l, q]) => `<button type="button" class="rp-type" role="tab" aria-selected="${R.type === k}" data-rpt="${k}"><b>${esc(l)}</b><span>${esc(q)}</span></button>`).join('')}</div>`;
     if (systems().some(x => x.id === 'gel' &amp;&amp; !x.oculto)) { const [ga, gb] = rpPeriodo(R); h += `<div class="rp-gel" role="group" aria-label="Gestão de Gel"><b class="small">Gestão de Gel</b>${GelTurno.relLinks(ga, gb)}<span class="small muted">${U.brDate(ga)}${gb !== ga ? ' a ' + U.brDate(gb) : ''} · abre o relatório da Gestão de Gel</span></div>`; }
     h += `<div class="filters rp-bar"><div class="row">${par}<span class="spacer"></span>${ib('reports')}
       <button class="btn sm primary" id="rpPdf">${I.down} PDF</button><button class="btn sm" id="rpXls">${I.down} Excel</button><button class="btn sm" id="rpTxt">Copiar texto</button><button class="btn sm" id="rpOut">Copiar para Outlook</button>${EmailDia.vale(R.type) ? '<button class="btn sm" id="rpItens" title="Escolher e ordenar o que vai no e-mail, com prévia. Fica gravado neste computador.">Itens do e-mail</button>' : ''}<button class="btn sm" id="rpPrint">${I.print} Imprimir</button></div>
       <div class="row small" style="margin-top:6px"><label class="chk"><input type="checkbox" id="rpImg" ${App.prefs.rpImg === false ? '' : 'checked'}> gráficos como imagem no e-mail</label>${R.type === 'day' || R.type === 'shift' ? `<label class="chk" title="Desmarcado: relatório só de performance"><input type="checkbox" id="rpSQ" ${RelSQ.incluir() ? 'checked' : ''}> incluir Segurança e Qualidade</label>` : ''}<span class="muted">O que está na prévia é o que sai no PDF, no Excel e no e-mail.</span></div></div>`;
     h += `<div class="grid g2 section" style="align-items:start"><section class="card"><header><h3>Resumo</h3><button class="btn xs" id="rpReset" ${R.summary == null ? 'disabled' : ''}>Refazer automático</button></header><p class="q">Gerado dos números do relatório. Pode editar à vontade antes de enviar.</p><textarea id="rpSum" rows="8" class="rp-ta">${esc(R.summary == null ? M.auto : R.summary)}&lt;/textarea></section>
-      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}<span class="small rp-rasc" id="rpRasc" role="status"${notaTxt !== notaBase ? '' : ' hidden'}>Rascunho não salvo <button type="button" class="btn xs" id="rpNoteDesc">Descartar</button></span></header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" aria-label="Comentário ou análise do relatório" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(notaTxt)}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
+      <section class="card"><header><h3>Comentário / análise</h3>${note ? `<span class="small muted">salvo por ${esc(note.by)} em ${U.brDT(note.at)}</span>` : ''}<span class="small rp-rasc" id="rpRasc" role="status"${temRasc &amp;&amp; notaTxt !== notaBase ? '' : ' hidden'}>Rascunho não salvo <button type="button" class="btn xs" id="rpNoteDesc">Descartar</button></span></header><p class="q">Fica guardado na base junto deste relatório (tipo e período) e entra no PDF e no e-mail.</p><textarea id="rpNote" rows="6" class="rp-ta" aria-label="Comentário ou análise do relatório" placeholder="ex.: Queda de Performance na semana 42 pela troca de catálogo; ação: ...">${esc(notaTxt)}&lt;/textarea><div class="row" style="margin-top:6px"><button class="btn sm" id="rpNoteSave">Salvar comentário</button></div></section></div>`;
     h += `<article class="rp-doc section" id="rpDoc">${rpDocHtml(M, R.summary == null ? M.auto : R.summary, notaTxt)}</article>`;
     return h;
   },
@@ -24619,7 +24624,7 @@ App.views.reports = {
        outra estação acabou de salvar, e Salvar gravava por cima dele sem aviso */
     /* fica no próprio campo: depois do Salvar passa a ser o comentário salvo já na hora, sem esperar a tela se refazer no quadro seguinte. Uma tecla
        nesse meio-tempo começava o rascunho pelo comentário de antes, e o Salvar seguinte acusava outra estação */
-    note.vacMostrado = salvo();
+    note.vacMostrado = salvo(); note.vacChave = chave; note.vacDono = RS.dono;
     note.oninput = () => { const mostrado = note.vacMostrado; if (!meuRS()) { re(); return; } const p = q('#rpDoc .rp-note'); if (p) { p.innerHTML = rpParas(note.value); p.hidden = !note.value.trim(); }
       if (note.value.trimEnd() === mostrado.trimEnd() &amp;&amp; !(RS.gravando &amp;&amp; RS.gravando[chave])) { delete RS.nota[chave]; delete RS.ini[chave]; } else { if (RS.nota[chave] == null) RS.ini[chave] = mostrado; RS.nota[chave] = note.value; } if (marca) marca.hidden = RS.nota[chave] == null; };
     { const ds = q('#rpNoteDesc'); if (ds) ds.onclick = () => { delete RS.nota[chave]; delete RS.ini[chave]; re(); }; }
@@ -27624,7 +27629,7 @@ function simCsv() {
   download(`simulacao-plano-${SimS.M}.csv`, '﻿' + csv, 'text/csv');
 }
 function simLigar(root) {
-  const q = s => root.querySelector(s), redesenha = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const q = s => root.querySelector(s), redesenha = () => render();
   if (q('#simAbre')) q('#simAbre').onclick = () => { SimS.aberta = true; SimS.base = null; SimS.cenId = null; SimS.cmp = false; SimS.cmpRes = null; SimS.paradas = []; redesenha(); };
   if (q('#simFecha')) q('#simFecha').onclick = () => { SimS.aberta = false; redesenha(); };
   if (!q('#simRoda')) return;
@@ -80299,8 +80304,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.2",
-      "sha256": "b8db00ad9a67fbddc91e7039767e2256b813ce2a636aa2249b184dd4c4255635",
-      "bytes": 3238593
+      "sha256": "83d7925e416f01fdfddcfbbf504665f9dad807e5e770381f6969c5b5c23f6202",
+      "bytes": 3239899
     },
     {
       "id": "perdas",
@@ -80362,7 +80367,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a649b22ba42feb54261d3f08a4487706ccced1a65e3dc4e5cae148a0de9e2452",
+  "enginesSha256": "7f04db5093121f887daac144cda05f46ee9c8bab2c097739f9c407cfa96fcb9c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
