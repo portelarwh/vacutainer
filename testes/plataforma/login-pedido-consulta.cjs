@@ -4,10 +4,10 @@
 // A conferência automática do login se desliga em navegador de teste (navigator.webdriver): aqui ele se apresenta como o de uma pessoa. Clique real, pasta e pessoas fictícias, sem internet.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), assert = require('assert/strict');
 const FILES = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json' };
-const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
+const PIN = '4825', SAL = 'sal-ficticio-0001', ITER = 150000;
 (async () => {
   const { bases } = await require('./generate-fixtures.cjs')(), html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
-  const senha = { alg: 'PBKDF2-SHA256', iter: ITER, sal: SAL, hash: crypto.pbkdf2Sync(PIN, SAL, ITER, 32, 'sha256').toString('hex'), provisoria: false, em: '2026-11-01T08:00:00', por: 'teste' };
+  const senha = { alg: 'PBKDF2-SHA256', tam: 4, iter: ITER, sal: SAL, hash: crypto.pbkdf2Sync(PIN, SAL, ITER, 32, 'sha256').toString('hex'), provisoria: false, em: '2026-11-01T08:00:00', por: 'teste' };
   bases.cad.usuarios.push({ codigo: '7101', nome: 'Pessoa Fictícia de Entrada', perfil: 'ADMIN', ativo: true, senha }, { codigo: '7102', nome: 'Outra Fictícia', perfil: 'ADMIN', ativo: true, senha }, { codigo: '7103', nome: 'Fictícia sem Senha', perfil: 'ADMIN', ativo: true });
   let b;
   try {
@@ -31,7 +31,7 @@ const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
 
     const sessao = p => p.evaluate(() => window.vacAppHost.usuario?.codigo || ''), minha = async p => { await p.evaluate(() => { location.hash = '#/inic?tab=eu'; }); const f = await quadro(p, 'Iniciativas / Ações'); await f.getByRole('button', { name: 'Entrar', exact: true }).first().click(); return f; };
     const adm = async p => { await p.evaluate(() => { location.hash = '#/inicio?tab=situacao'; }); const f = await quadro(p, 'Administração'); await f.getByRole('button', { name: 'Entrar com o ID', exact: true }).first().click(); return f; };
-    const pin = async f => { await f.locator('#vlP1 input').first().waitFor(); for (let i = 0; i < 6; i++) await f.locator('#vlP1 input').nth(i).fill(PIN[i]); }, id = async (f, v) => { await f.locator('#vlId').fill(v); await f.locator('#vlOk').click(); };
+    const pin = async f => { await f.locator('#vlP1 input').first().waitFor(); for (let i = 0; i < 4; i++) await f.locator('#vlP1 input').nth(i).fill(PIN[i]); }, id = async (f, v) => { await f.locator('#vlId').fill(v); await f.locator('#vlOk').click(); };
     const some = (f, n) => f.locator('.vlog').waitFor({ state: 'detached', timeout: 5000 }).catch(e => { if (!f.isDetached()) throw Error(n + ': a janela continua aberta sobre a pessoa que entrou'); });
     const foco = f => f.evaluate(() => (document.hasFocus() ? document.activeElement : parent.document.activeElement).textContent.trim().slice(0, 60));
     const avatar = async p => { await p.evaluate(() => { location.hash = '#/inicio'; }); await p.click('.avatar'); return quadro(p, 'Administração'); };
@@ -58,12 +58,12 @@ const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
     console.log('ok redesenho no meio do clique: o login abre, e o foco volta ao botão');
 
     // 3 · autocadastro pedido na consulta: grava, entra e fecha
-    { const f = await adm(p); await id(f, '7103'); await pin(f); for (let i = 0; i < 6; i++) await f.locator('#vlP2 input').nth(i).fill(PIN[i]); 
-      /* a sessão entra antes da gravação, e a janela só fecha com a senha confirmada na pasta (gravarConta): o prazo de 'some' conta do fim da gravação, não da entrada. Aqui a pasta fica presa até o teste soltar */
+    { const f = await adm(p); await id(f, '7103'); await pin(f); for (let i = 0; i < 4; i++) await f.locator('#vlP2 input').nth(i).fill(PIN[i]); 
+      /* SENHA-PASTA-TRAVADA (01/01/2027): a sessão e a janela esperam a senha confirmada na pasta (gravarConta): ninguém entra antes. O prazo de 'some' conta do fim da gravação, não da entrada. Aqui a pasta fica presa até o teste soltar */
       await f.evaluate(() => { const P = FileSystemFileHandle.prototype, c = P.createWritable, solta = new Promise(r => { window.__solta = r; }); P.createWritable = async function (...a) { window.__presa = 1; await solta; return c.apply(this, a); }; });
-      await f.click('#vlOk'); await f.waitForFunction(() => window.__presa, null, { timeout: 30000 }); assert.equal(await sessao(p), '7103');
+      await f.click('#vlOk'); await f.waitForFunction(() => window.__presa, null, { timeout: 30000 }); assert.equal(await sessao(p), '', 'a pasta ainda não confirmou: ninguém entrou');
       assert.deepEqual(await f.evaluate(() => [vacLogin.gravando, document.querySelector('#vlMsg').textContent, [...document.querySelectorAll('.vlog .vl-a button')].filter(b => !b.disabled).map(b => b.textContent)]), [true, 'Gravando na pasta da linha. Aguarde terminar.', []], 'pasta lenta: a janela diz que está gravando, sem botão que não responde');
-      await f.evaluate(() => __solta()); await f.waitForFunction(() => !vacLogin.gravando, null, { timeout: 60000 }); await some(f, 'senha criada');
+      await f.evaluate(() => __solta()); await f.waitForFunction(() => !vacLogin.gravando, null, { timeout: 60000 }); await some(f, 'senha criada'); assert.equal(await sessao(p), '7103');
       const c = await p.evaluate(async () => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases')).getFileHandle('vacutainer-cadastros.json')).getFile()).text())); assert.ok(c.usuarios.find(u => u.codigo === '7103').senha?.hash, 'a senha foi para a pasta'); }
     console.log('ok primeiro acesso pedido na consulta: cria a senha, entra e fecha');
 

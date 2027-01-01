@@ -2,13 +2,15 @@
 // ou foi desativado não grava: a alteração fica guardada, aparece com o motivo e volta sozinha com a permissão. Outra pessoa logada não a perde nem a assina. Quem foi desativado ou saiu do
 // cadastro precisa voltar e entrar para ela gravar; até lá, quem edita o assunto pode descartar, com registro na auditoria. Dados fictícios.
 const assert = require('assert/strict'), aux = require('./cad-fila-aux.cjs');
-aux('cad-fila-permissao', async ({ A, B, E, ler, ate, base, guarda, calmo, caso, poe }) => {
+aux('cad-fila-permissao', async ({ A, B, E, ler, ate, base: base0, guarda, calmo, caso, poe }) => {
   const vezes = (d, v) => d.auditoria.filter(a => a.depois === v), est = X => X.f.evaluate(() => [Cad.status, Cad.fila.length, (Cad.retidas || []).length]), nome = X => 'Pessoa Fictícia ' + X.nome, ID = { A: '9099', B: '9089' };
   /* outra estação muda o cadastro na pasta */
   const muda = async f => { const d = await ler(); f(d); d.rev++; d.revId = 'm' + d.rev; await poe(d); return d; }, eu = (d, id) => d.usuarios.find(u => u.codigo === id);
   /* troca a pessoa que usa a estação, como o login faz */
   /* o quadro continua (_vacDono): aqui se confere a guarda de dentro do módulo; a casca refaz o quadro quando entra outra pessoa (teste troca-pessoa) */
   const entra = (X, id, n) => X.p.evaluate(([id, n]) => { for (const q of document.querySelectorAll('iframe')) q._vacDono = id; const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', n); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 36e5 })); }, [id, n]);
+  /* cada caso começa com a pessoa A na sessão. Entra depois do cadastro bom: com ela desativada ou fora do cadastro na pasta, a casca encerra a sessão (SESSAO-CONFERIDA) */
+  const base = async (...a) => { const c = await base0(...a); await entra(A, '9099', nome(A)); return c; };
   const volta = X => X.f.evaluate(async () => { __fora = false; await App.onSync(); }), nota = X => X.f.evaluate(() => { App.show('cad'); App.render(); return document.querySelector('#cadRetidas')?.innerText || ''; });
   const durável = X => X.f.evaluate(() => new Promise((ok, no) => { const r = indexedDB.open('vac-fila'); r.onerror = () => no(r.error); r.onsuccess = () => { const q = r.result.transaction('ops').objectStore('ops').getAll(); q.onsuccess = () => { r.result.close(); ok(JSON.stringify(q.result.filter(x => x.pagina === 'portal-cad'))); }; }; }));
   /* o que fica só na memória some; a fila guardada volta, como no F5 */

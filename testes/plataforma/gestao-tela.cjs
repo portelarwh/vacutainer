@@ -49,6 +49,13 @@ const SAIDA = path.resolve(__dirname, '../saida'); fs.mkdirSync(SAIDA, { recursi
     await m.screenshot({ path: path.join(SAIDA, 'gestao-inicio.png'), fullPage: true });
     console.log('ok tela inicial: OEE 71% (meta 75%, vermelho), produção, scrap 2,1%, Waste, paradas, OS, ações e plano (realizado × plano, ritmo)');
 
+    // MUV igual à meta, com sobra menor que um centavo na meta: dentro; um centavo acima: fora (WASTE-LEITURA)
+    for (const [meta, cor, h] of [[4300.4999999, /bom/, '09'], [4300.49, /ruim/, '10'], [5000, /bom/, '11']]) {
+      await m.evaluate(async ([meta, h]) => VAC_GESTAO._gravar({ dia: '2026-12-13', estadoEm: `2026-12-14T${h}:00:00Z`, estado: { waste: { per: '2026-12', valor: 4300.5, meta, tipo: 'muv' }, os: { abertas: 6, urgentes: 2 }, acoes: { abertas: 14, atrasadas: 3 }, plano: { mes: '2026-12', atual: 18750000, realizado: 9000000, ritmo: 0.96 } } }), [meta, h]);
+      await m.evaluate(() => VAC_LINHA.trocar()); await m.waitForFunction(() => window.VAC_GESTAO); await m.click('[data-m="ges"]'); await m.locator('[data-card="waste"]').waitFor(); const w = await card('waste'); assert.match(w.c, cor, 'meta ' + meta + ' · ' + w.t);
+    }
+    console.log('ok Waste igual à meta: verde; um centavo acima: vermelho');
+
     // detalhe por turno
     await m.click('[data-card="oee"]'); const det = await m.locator('#gesDet').innerText();
     assert.match(det, /T1[\s\S]*78%/); assert.match(det, /T2[\s\S]*64%/); await m.click('#gesDetFecha');
