@@ -4,6 +4,22 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-E-WASTE-22 · Gel no dia da Produção, filtro por catálogo e cor do Waste pela meta (01/01/2027; em revisão)
+
+Autorizado pelo responsável: itens A10, A11 e A12 do [plano de 2027](PLANO-ENTREGAS-2027.md), seção 7. Os números do gel seguem a regra de GEL-SEM-PESO, abaixo.
+
+- **Produção, quadro do gel no dia (GEL-QUADRO-DIA):** índice e ganho usam só os turnos com resposta, com o gel, a meta, a BOM e o scrap deles, igual à Gestão de Gel. O quadro, o relatório do dia e o e-mail dizem "X de Y turnos sem pesagem", só dos turnos de catálogo com gel. Dia com todos os turnos respondidos não muda. Registro de gel vazio deixou de valer como resposta. O teórico e os totais do quadro continuam do dia inteiro.
+- **Produção, dia lançado pelo total (GEL-DIA-PRODUCAO):** o bloco "Produção do dia" tem "Sem scrap de gel neste dia", só com catálogo de gel, a partir da data de corte e com o dia aberto. Vale apenas no modo Dia. Se houve scrap, a pesagem é por turno; peso já guardado em turno impede a resposta do dia. Sem resposta, índice e ganho ficam "—". Produção, catálogo e resposta do dia exigem a permissão de lançar, na tela e na gravação. Se outra estação pesou o gel antes, a resposta não entra, a pessoa vê o motivo e as outras alterações dela seguem.
+- **Gestão de Gel no mesmo dia:** lê a resposta e calcula como "Sem scrap neste dia". A linha do dia é só consulta, com o atalho para a Produção.
+- **Campos novos e opcionais:** `lancDia.gel` (`none`, `em`, `por`) na base da Produção, com auditoria, e `gel` na linha `lancadoPorDia` de `porDiaCatalogo`. As versões da base e do export não mudam.
+- **Gel, filtro por catálogo (GEL-FILTRO-CATALOGO):** o scrap pesado de um catálogo que não rodou no dia entra no filtro dele: ganho, consumo, custo, gráfico e turno em que foi pesado. O índice fica "—", porque não há tubo. A soma dos filtros por catálogo é o total. Sem produção no dia, nada entra, como no total.
+- **Waste, cor (WASTE-LEITURA):** o padrão da cor do MUV é a meta; o sinal do valor continua como opção em Configurações. Período em que a meta não cobre todos os meses fica sem cor de meta e diz "meta em N de M meses, sem semáforo". Ordens e componentes, que não têm meta própria, seguem o sinal. Na Administração, o MUV sem meta também fica sem cor. A comparação é em centavos: MUV igual à meta é dentro, no Waste, na Administração, na Reunião diária e no celular.
+- **Waste, filtro de linha:** o filtro da Visão Geral troca a meta só no painel. Mensal, por tipo de ordem, TV, Qualidade e Fechamento somam todas as linhas e usam a meta de todas.
+- **Waste, Fechamento:** mesma regra do painel, com a coluna "Meta do MUV" (dentro ou acima). Mês fechado compara o MUV congelado. Com a tela em dólar, o MUV, a meta e o oficial aparecem convertidos pela cotação do mês; sem cotação, "–" e sem cor.
+- **Waste, leitura:** valor longo diminui para caber no cartão. "De onde vem o desvio", que repete os cartões, começa recolhido; a escolha da pessoa fica guardada.
+- **Não mudou:** MUV, desvios, metas e exports do Waste; consumo, teórico, estoque e FIFO do Gel.
+- **Testes:** `gel-dia-producao`, `gel-dia-total-tela`, `gel-dia-estacoes`, `gel-filtro-catalogo`, `waste-leitura` e `waste-cor-centavos`.
+
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 
 Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o celular ADM. Agora o celular com operador escolhido, perfil com Operação e Drive configurado lê o mesmo resumo (`Gestao/equipe`).
@@ -11,8 +27,53 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. A volta do sinal também busca os Indicadores e os modelos com qualquer módulo aberto. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
 - **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
 - **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
+- **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa. Mapa, modelos, índice da equipe e cada dia dos Indicadores são independentes: um arquivo recusado pelo Drive não segura os outros, e nos Indicadores a falha continua escrita. No celular ADM, que publica em seguida, a primeira falha para a rodada, como antes.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
+
+## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
+
+O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
+
+**Operador**
+
+- **Quem vê:** pessoa identificada, com `perfis[].celular.par`. Sem o campo, só o perfil com `OPER` no código. Cadastro recebido antes não mostra o painel. Abre direto, salvo se a pessoa escolheu outro módulo em "Abrir direto no último módulo"; Home leva ao menu.
+- **Registro:** `parada` do [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md), um `id` por parada, que não muda ao fechar nem ao corrigir. Guardado em `linha.par` antes de aparecer na tela e enviado depois do prazo de Desfazer. Uma parada aberta por vez para cada pessoa no celular.
+- **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
+- **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
+- **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
+- **Leitura negada:** erro ao ler as paradas ou a pessoa nunca é lista vazia nem "ninguém". O painel não mostra PRODUZINDO sem ter lido. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
+- **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
+- **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam. O que voltou (`ver`) passa pelo `regLer` antes de ser enviado: apagada no Drive sai, volta que já está lá vale, e a marcada aqui fica em `nao` com aviso.
+- **Resposta do líder:** aparece na lista do operador. O celular dele lê só os dias das próprias paradas.
+
+**Líder** (celular, `window.VAC_LIDER` em `celular/linha`; tela na Operação)
+
+- **Quem confirma:** `perfis[].celular.conf` (aditivo). Sem o campo, `LIDER`, `SUP` e `ADMIN`. O celular ADM também confirma.
+- **Decisão:** registro `decisao` do receptor v9, um por parada. Parou a linha (com a máquina que causou), Só a máquina ou Juntar. Vale a mais nova pelo servidor; quem respondeu antes é avisado. Voltar para sem resposta é a decisão apagada.
+- **Guardado** em `linha.lid`: paradas e decisões lidas dos últimos 7 dias, a fila do que falta enviar e o que já foi à plataforma. Sem sinal, a resposta espera e vai sozinha.
+- **Operador corrigiu depois:** com outra hora ou outra máquina, a parada volta ao líder como "Mudou depois da sua resposta" e vai à plataforma sem decisão. Fechar a que estava aberta e pôr observação não derrubam a resposta. A decisão leva as horas e a máquina que o líder viu (`inicioEm`, `fimEm`, `causaMaq`).
+- **Sem resposta:** aparece no que falta ao fechar o turno, sem impedir, e fica fora do OEE.
+- **Microparada:** abaixo de `parametros.limiteMicroMin` (vai no cadastro do celular; 5 min se vazio), recolhida. Celular e Produção comparam o tempo exato, sem arredondar.
+
+**Entrada na Produção** (`ParCel` e `Actions.paradaCelular`, em `motor/oee`)
+
+- **Caminho:** o de sempre. Enviar para a plataforma › Importações › 07 › Gravar na Produção. O pacote `linha-plataforma` ganhou a lista `pa` (aditiva), com a parada e a decisão juntas.
+- **Parou a linha:** um evento só, com início e fim, na máquina que causou, dividido entre as horas pelo cálculo que já existe. Guarda `paradaCel` (ID de origem), `porId` e `decPorId`. Nenhuma fórmula nem classificação mudou: o OEE é igual ao da mesma parada digitada.
+- **Só a máquina:** fica em `db.paradasCel` (aditivo) e aparece na faixa da máquina na Linha do tempo. Não entra no OEE nem nas categorias da linha.
+- **Comparação:** com toda parada do mesmo horário, também a digitada. Pede Juntar ou São duas. Em São duas, cada parada é gravada inteira e o motor conta a união uma vez; se uma muda ou sai, a outra não perde minutos. Com parada lançada só em minutos, se a hora passar da duração dela, não grava.
+- **Soma por tipo, por máquina e exports:** usa os minutos de cada parada, como nas simultâneas que já existiam. Duas de 30 min com 15 em comum somam 60 por tipo e 45 no OEE.
+- **Pausa e abono com horário:** saem da parada, como na digitada à mão. 08:50–10:20 com pausa 10:00–10:15 entra como 08:50–10:00 e 10:15–10:20 (75 min em tudo). Se a pausa mudar depois, pede gravar de novo. Toda dentro da pausa ou do abono, ou com menos de 1 minuto: não entra, diz por quê e fica em Não entraram no turno, fora dos pendentes. Troca de turno não divide a parada.
+- **Escolha feita na Produção** (Juntar, São duas, máquina ou tipo): vale só enquanto a hora, a decisão e a máquina do celular não mudarem. Depois, pergunta de novo; a máquina nova do líder vence, com aviso.
+- **Fora do turno:** fica em falta, com o motivo, e entra quando o turno existir. Menos de 1 minuto não entra no lançamento.
+- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente.
+- **Muitas de uma vez:** Gravar as paradas prontas faz uma gravação só. A lista mostra até 200 linhas por grupo.
+- **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
+- **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
+- **Não mudou:** Lançamento à mão, importação dos turnos e exports.
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider`, `par-corrige`, `par-oee` (prova com números) e `par-pasta` (com pasta e 2.400 paradas).
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
@@ -127,7 +188,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 Critério aprovado pelo responsável em 26/12/2026. Testes: `gel-sem-peso`, `gel-sem-scrap-dia`, `gel-soma-bate` e `gel-resposta-scrap`.
 
 - **Resposta do turno:** pesagem completa ou "Sem scrap neste turno". Índice de uso, ganho sobre a BOM e "contra a meta" somam gel, meta, BOM e scrap só dos turnos com resposta, com o aviso "X de Y turnos sem pesagem" (Y = turnos com tubos bons). Sem nenhuma resposta: "—, falta pesar". Onde todos responderam, o número é o de sempre.
-- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice (como no quadro do dia da Produção); scrap informado para o dia, sem turno, responde pelo dia inteiro.
+- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice; scrap informado para o dia, sem turno, responde pelo dia inteiro.
 - **Dia só pelo total, sem turnos (registro do Gel):** o bloco do dia tem "Sem scrap neste dia", com o mesmo campo `none` do turno, em `turns._dia`. Peso digitado depois desmarca. Se o dia passar a ter turnos com tubos, digitados ou da Produção, a resposta do dia deixa de valer, a tela avisa e cada turno responde por si.
 - **Dia com dois catálogos e parte dos turnos pesada:** o catálogo de cada turno vem da Produção (`porDiaCatalogo`); sem ele, a divisão é proporcional aos tubos.
 - **O que é resposta:** 0 digitado na balança vale como "Sem scrap". Dia só com o total pede a resposta do dia ou de todos os turnos ativos. Turno com dois catálogos e "sem scrap" só num deles, ou com o registro de gel vazio da Produção, fica sem resposta.
@@ -817,7 +878,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou abre a janela com o que está na base agora, mesmo que o registro tenha mudado, por outra estação ou pela própria pessoa. Só é recusado, com aviso e tela nova, quando o registro foi excluído ou quando o botão gravaria na hora uma sugestão (responsável, dia sem produção prevista) por cima do que outra pessoa pôs. Teste `producao-clique-redesenho`.
+- **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
+- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
@@ -1103,6 +1166,29 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
 - **Teste:** `base-vazia`.
 
+## N-MTBF · MTBF com "poucos dados" e sem desconto em dobro (01/01/2027)
+
+Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão nos testes `paradas-mtbf-cobertura` e `paradas-cobertura-dado`.
+
+- **Turno com dado:** foi lançado na Produção, ou o dia está coberto por uma importação do Forms sem erro (a mesma regra da comparação antes e depois), ou há parada registrada nele, de qualquer máquina. Turno aberto sem lançamento não conta; turno marcado como sem produção não programada conta.
+  - A Produção publica 120 dias e o Paradas mostra 13 meses. Com o Forms importado, o número do mês antigo não some. Mês antigo só com paradas lançadas à mão vale pelos turnos com parada.
+  - O export `tempoProgramadoTurnos` da Produção ganhou `semLancamento: true` (aditivo) no turno aberto sem lançamento.
+- **Poucos dados:** com menos da metade dos turnos do período com dado, o MTBF mostra "poucos dados" e diz quantos turnos têm dado. Metade exata mostra o número. Sem quebra continua "—".
+- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. O "MTBF da linha" une também as máquinas: duas paradas na mesma hora descontam uma vez, e as quebras das duas contam. Parada sem horário que feche com os minutos soma como veio.
+- **Onde:** Visão geral, Equipamentos, detalhe do equipamento, relatório do Paradas e ficha do Equipamentos. No resumo publicado, `mtbfH` sai nulo com `mtbfPoucosDados: true` (aditivo).
+- **Mês do gráfico:** o clique no mês corrente filtra até hoje, não até o dia 31. Tela, relatório e resumo publicado dão o mesmo número.
+- **Não mudaram:** MTBS (segue descontando linha e máquina em separado; D31 em PENDENCIAS), MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
+- **Ficha do equipamento:** "Parado" diz "da Produção" e "Paradas" diz "do módulo Paradas". Sem o resumo do Paradas, "—".
+
+## PARADAS-DIA · Atalhos do dia, código com busca e meta no Resumo (01/01/2027)
+
+- **Paradas, filtro:** Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta. A lista Atalho continua contando a partir do último dia com parada.
+- **Dia virando:** com Hoje, Ontem ou 7 dias ligado, o período acompanha o dia da planta. Data mudada à mão fica como está.
+- **Período sem nenhuma parada:** com turno com dado (regra do N-MTBF) ou dia sem produção, a Visão geral e o relatório mostram zero. Sem dado nenhum, "—". Com dado em parte do período, zero e quantos turnos têm dado.
+- **Lançar parada:** o código vem de uma lista com busca por nome, número ou letras, com os da máquina primeiro. Velocidade e Qualidade ficam fora, como na ficha da parada.
+- **Relatórios › Resumo da linha (tela, CSV, HTML e PDF):** OEE e Produção boa dizem a meta publicada, a mesma do resumo executivo. Sem meta publicada, não dizem nada.
+- **Teste:** `paradas-dia`.
+
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 
 Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
@@ -1126,7 +1212,14 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
 - **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
 - **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
-- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+- **No computador (01/01/2027):** Concluir, na OS, abre uma janela com "O que foi feito" e "Tempo de conserto (min)". Os dois são opcionais: em branco, a OS conclui como antes, sem apontamento.
+  - Grava um apontamento com `txt`, `porId` e `consertoMin` (campo aditivo, fora de `cel`), na mesma alteração que muda a situação. Zero vale (só acompanhou); em branco nunca vira zero.
+  - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
+  - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
+  - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
+  - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
+  - Uma janela de Concluir por vez, também pelo teclado.
+- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
@@ -1936,6 +2029,7 @@ Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.1
 - **Registro do backup** (`vacBackupRegistro`, em comum/bases): cada módulo aguarda o registro do resultado diário (ok/falha, erro, pessoa/ID e versão). Cada perfil do navegador escreve `00. Backups/<módulo>/registro-backup-<id>.log`, com até 50 linhas; `id` identifica o perfil na pasta, não o equipamento físico. Uma fila e Web Locks serializam abas do mesmo perfil. Sem suporte/permissão a Web Locks, o nome inclui ID de instância para separar escritores. `registrar()` devolve `registroArquivo`, `estacao` e `soLocal`; erro ao escrever o log mantém o resultado no cache local e `erroRegistro`. A extensão .log não conta como backup e nenhuma base JSON muda de formato.
 - `ler(pagina, dir)` é somente consulta: consolida logs por estação, o legado `registro-backup.log` e o último ok/falha do navegador, elimina cópias do mesmo evento e devolve `registros`, `ok`, `falha`, `aberta` e `erroLeitura`. Erro de leitura/linha inválida vira aviso, sem esconder outros logs. Falha com horário maior ou igual ao último ok permanece aberta: relógios empatados entre estações não provam recuperação. O Portal mostra aviso crítico e pendência urgente. Sem rede, o registro local não está disponível às outras estações e não é reenviado automaticamente; uma nova tentativa de backup gera outro evento. Produção mantém a regra existente de impedir gravação quando o próprio backup falha.
 - **Cenário da demonstração**: `node scripts/cenario-demo.cjs --gravar` abre cada módulo em demonstração, aplica pelo código da página os dados fictícios que faltavam (caixas do MES pelo importador, lote confirmado no dia, desvio da KKBC dividido em estrutura/empregado/preço, lote no PCP do Gel, data de leitura da produção pelo Gel) e grava as bases e exports atuais com as datas de volta ao dia de referência.
+  - **Plano do mês (CENARIO-PLANO, 01/01/2027):** a cada vez, o gerador refaz o plano fictício para o mês inteiro, com a conta da Produção, e a produção fictícia (um dia) fica em 96% do esperado. Antes, refeito no dia 1º, dava 2.600%. A demonstração aberta dias depois refaz o plano com a data aberta (`planoDia` no cenário). `--dia=AAAA-MM-DD --saida=arquivo` gera como se fosse outro dia, sem gravar. Teste: `cenario-plano`.
 - **Paradas 1.2.12**: na demonstração a 1ª tela era montada antes do kit carregar (vacLayout); agora espera o documento terminar.
 - **Testes sem internet**: `testes/http-local.cjs` atende as bibliotecas pela CDN com os blocos `biblioteca/*` e reprova qualquer outro pedido à internet.
 

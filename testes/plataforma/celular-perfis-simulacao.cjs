@@ -10,7 +10,7 @@ const SEMENTE = +(process.env.SEMENTE || 20261223), DIA = '2026-11-20', URL_RX =
 let z = SEMENTE >>> 0; const rnd = () => { z = (z + 0x6D2B79F5) >>> 0; let t = z; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const um = L => L[Math.floor(rnd() * L.length)], embaralha = L => { L = L.slice(); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
 
-const cel = (op, man, ges, chk, enviar = false) => ({ op, man, ges, chk, enviar }), clone = x => JSON.parse(JSON.stringify(x));
+const cel = (op, man, ges, chk, enviar = false) => ({ par: false, op, man, ges, chk, enviar }), clone = x => JSON.parse(JSON.stringify(x));
 const pf = (codigo, nome, celular) => ({ codigo, nome, ...(celular ? { celular } : {}), ativo: true });
 const C0 = { rev: 60, perfis: [pf('OPER', 'Operador', cel(true, false, false, true)), pf('OPER2', 'Operador II', cel(false, false, false, true)), pf('LIDER', 'Líder'), pf('TEC', 'Técnico', cel(false, true, false, true)), pf('QUAL', 'Qualidade', cel(false, false, true, true)), pf('NADA', 'Visitante', cel(false, false, false, false))],
   usuarios: [['0801', 'Ana Fictícia', 'OPER'], ['0802', 'Bruno Fictício', 'OPER2'], ['0803', 'Carla Fictícia', 'OPER'], ['0804', 'José Homônimo Fictício', 'OPER2'], ['0805', 'Davi Fictício', 'TEC'], ['0806', 'Elisa Fictícia', 'LIDER'], ['0807', 'Fábio Fictício', 'QUAL'], ['0808', 'José Homônimo Fictício', 'LIDER'],

@@ -10,8 +10,10 @@ const assert = require('assert/strict'), fs = require('fs');
     });
     assert.deepEqual(ex.kpis.slice(0, 2).map(k => k.slice(0, 3)), [['Ações abertas', '7', '1 atrasada(s)'], ['Vencem em 7 dias', '3', 'abertas com prazo']], 'publicado em 27/11');
     const poe = e => p.evaluate(async e => { const h = await fixtureDir.getFileHandle('iniciativas-base.json'), b = JSON.parse(await (await h.getFile()).text()); b.exports = e; b.rev++; const w = await h.createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, e);
+    /* a casca lê as bases: o botão fica "Atualizando…" até a leitura mais nova terminar. Com a espera fixa de 1,2 s e a máquina ocupada, o resumo ainda era o da base anterior (6 em vez de 7) */
+    const lido = async () => { const b = p.getByRole('button', { name: 'Atualizar', exact: true }).first(); await b.waitFor({ timeout: 30000 }); await p.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Atualizar' && !b.disabled), null, { timeout: 30000 }); await p.waitForTimeout(200); };
     const ler = async () => {
-      await p.evaluate(() => { location.hash = '#/inicio'; }); await p.getByRole('button', { name: 'Atualizar' }).first().click(); await p.waitForTimeout(1200);
+      await p.evaluate(() => { location.hash = '#/inicio'; }); await p.getByRole('button', { name: 'Atualizar', exact: true }).first().click(); await lido();
       const inicio = await p.locator('main').innerText(); await p.evaluate(() => { location.hash = '#/relatorios'; }); const linha = n => p.locator('table tr', { hasText: n }).first();
 await linha('Ações abertas').waitFor(); const tela = []; for (const n of ['Ações abertas', 'Vencem em 7 dias']) tela.push((await linha(n).locator('td').allInnerTexts()).slice(1).join('|'));
       const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'CSV', exact: true }).click()]); const csv = fs.readFileSync(await d.path(), 'utf8').split('\r\n').filter(l => /Ações abertas|Vencem em 7 dias/.test(l)).map(l => l.replace(/^\uFEFF/, '').split(';').map(c => c.replace(/^"|"$/g, '')).slice(1).join('|'));
