@@ -9,7 +9,9 @@ const assert = require('assert/strict'), genPath = require.resolve('./generate-f
 /* cadastro fictício do gabarito: 1.000 peças/h e meta de 80% no catálogo 360060 (só neste teste) */
 require.cache[genPath].exports = async h => { const r = await gen(h), c = r.bases.cad;
   c.catalogos.find(x => x.codigo === '360060').vigencias.forEach(v => { v.pphNominal = 1000; });
-  c.metasOee.filter(m => m.familia === 'SST').forEach(m => m.vigencias.forEach(v => { v.pph = 1000; v.oeeMetaPct = 80; })); return r; };
+  c.metasOee.filter(m => m.familia === 'SST').forEach(m => m.vigencias.forEach(v => { v.pph = 1000; v.oeeMetaPct = 80; }));
+  /* plano próprio de nov/26, o de quando os números do simulador foram anotados: o plano do cenário da demonstração pode mudar sem mexer neste gabarito */
+  const it = r.bases.oee.monthPlans[0].versions[0].items; assert.equal(it.length, 1); it[0].qty = 881000; return r; };
 const abrir = require('./pasta-ficticia.cjs');
 const conf = (nome, obtido, esperado) => { try { assert.deepEqual(obtido, esperado); console.log('ok ' + nome); } catch (e) { falhas.push(nome); console.error('FALHA ' + nome + ': obtido ' + JSON.stringify(obtido) + ' · esperado ' + JSON.stringify(esperado)); } };
 const perto = (nome, obtido, esperado) => conf(nome, obtido == null ? obtido : Math.round(obtido * 1e6) / 1e6, esperado == null ? esperado : Math.round(esperado * 1e6) / 1e6);
