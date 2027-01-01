@@ -302,10 +302,26 @@ O app do operador abre no painel da máquina dele. Um toque marca a parada; **Vo
 
 - O cronômetro conta da hora em que parou. Continua certo com a tela bloqueada, o app fechado e a virada do dia.
 - Parada aberta no fim do turno: o app pergunta se ainda está parada. Com o app fechado não há aviso.
-- **Nada entra no turno nem no OEE.** Tudo fica "aguardando o líder".
+- **Só entra no turno e no OEE o que o líder confirmar.** A resposta dele aparece em Minhas paradas.
 - Relógio do celular errado: o painel avisa. Acerte a hora do celular; a duração nunca fica negativa.
 - "No Drive vale outra versão": a sua continua no celular. Se ela é a certa, abra e salve de novo.
 - Precisa do receptor v9. Com um mais antigo, as paradas ficam guardadas até ele ser atualizado.
+
+### Líder: confirmar as paradas
+
+Quem confirma: perfil com **Confirma as paradas dos operadores** (Administração › Perfis e permissões › No celular). Liderança, Supervisor e Administrador já vêm marcados. Envie o cadastro aos celulares depois de mudar.
+
+1. Operação › **Paradas a confirmar**. As paradas de todos chegam pelo Drive, separadas por hora.
+2. Toque na resposta. **Desfazer** vale por 8 segundos; depois, **Mudar**, em Já respondidas.
+   - **Parou a linha:** entra no turno e no OEE, na máquina que causou.
+   - **Só a máquina:** aparece na Linha do tempo, fora do OEE.
+   - **Juntar:** é a mesma parada de outra. Não soma.
+   - **Outra máquina ou outra hora:** para acertar antes de responder.
+3. Menu › Dados e envio › **Enviar para a plataforma**. Na plataforma: Importações › 07 › **Gravar na Produção**.
+
+Não digite no turno a parada que já foi confirmada: o Meu turno mostra quais são. Parada sem resposta não impede fechar o turno.
+
+Na Produção, se já houver outra parada no mesmo horário, escolha **Juntar** ou **São duas**. Com o turno fechado, a parada fica em **Chegaram depois**: reabra o turno para ela entrar.
 
 Regras e testes: docs/FUNCIONALIDADES.md › PAROU-AGORA. Formato: [RECEPTOR-V9](RECEPTOR-V9.md).
 

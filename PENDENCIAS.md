@@ -81,7 +81,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | MAPA-PULA | Linha 360° | **O que é:** clicar num ponto do mapa joga a tela para o topo; em 1366 e no tablet o painel abre fora da vista. | P |
 | DEMO-MES | Depois do N-OEE e do N-HOJE | **O que é:** demonstração com um mês cheio. Com 1 dia só, defeitos de período não aparecem. Vários testes usam os totais atuais. | M |
 | RECEBER | Se o piloto mostrar | **O que é:** receber do celular passo a passo, sem ir e voltar entre 3 páginas. A importação continua manual. | M |
-| PAROU-AGORA | Operador pronto, em revisão; falta o líder (entrega 12) | **O que é:** um toque marca o início da parada e outro a volta. Falta o líder confirmar e os minutos irem ao turno. | M |
+| PAROU-AGORA | Operador e líder prontos, em revisão (entregas 11 e 12) | **O que é:** o operador marca a parada, o líder confirma e ela entra no turno. Falta testar na linha, com dois celulares e o Drive de verdade. | P |
 | AJUSTES | Junto de outra entrega | **O que é:** guardar na foto da reunião que o dia era parcial; Líder editar paradas em Rever lançamento, com auditoria; leitura do Drive só com QR privado; fuso da planta no celular; equipe da limpeza pelo cadastro; limpeza sugere OS e parada 203 e a pessoa confirma; código da máquina e do turno no Excel; retirar `guia-prompts.html`; a página Projetos ainda cita o plano antigo, já retirado, e deve citar este arquivo; alvos de toque em tablet com luva. | P cada |
 | SCRAP-CAT | Só com 1 mês de dado | **O que é:** scrap por catálogo no Lançamento e evolução do setup por semana, turno e troca. | M |
 
