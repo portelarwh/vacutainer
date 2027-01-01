@@ -162,7 +162,7 @@ Duração em horas corridas, do início ao merge: construir, testar, contestar, 
 | 24 | Ajustes pequenos | AJUSTES | Comportamento | 5 |
 | 25 | Decisões abertas | D03, D04, D17, D29, D30 | Cálculo | 5 |
 | **Onda 6** | **Fechamento** | | | **5** |
-| 26 | Demonstração com um mês, teste geral e homologação | DEMO-MES | Todos | 5 |
+| 26 | Demonstração com um mês, auditoria geral e homologação | DEMO-MES | Todos | 5 |
 | | **Total** | | | **110** |
 
 **Dependências:** 7 → 8 → 9 → 10; 8 → 11 → 12; 8 → 13 e 21; 12 → 16 → 17; 12 → 19. As outras podem trocar de lugar.

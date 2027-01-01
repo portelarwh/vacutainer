@@ -25,7 +25,7 @@ Antes de começar, diga o custo estimado.
 | A5 Visual e uso | Só os passos 1 a 3 da skill `padrao-visual` (varrer e comparar, sem editar) e `node scripts/varredura-visual.mjs` |
 | A6 Documentação | Skill `revisar-docs` e `npm run auditar:docs` |
 
-Modelo e esforço, pela seção A do fluxo: A1 a A4 como o caçador de defeito, A5 e A6 como o redator. Um juiz, em contexto novo, confere cada achado. Até 10 agentes por rodada.
+Modelo e esforço, pela seção A do fluxo: A1 a A4 como o caçador de defeito (se a A1 usar a skill `auditoria-motores`, vale o esforço dela), A5 e A6 como o redator. Um juiz, em contexto novo, confere cada achado. Até 10 agentes por rodada.
 
 ## Passos
 

@@ -13,6 +13,14 @@ test('tudo no mesmo commit libera o merge',()=>{
  assert.deepEqual(faltas({}),[]);
  assert.deepEqual(faltas({comentarios:[codex(A,'completed',true),juiz('aprovar',A)],conversas:[true]}),[],'achado encerrado');
 });
+test('parecer: só o comentário que é parecer conta, e o último vence mesmo fora do formato',()=>{
+ const com=(...textos)=>faltas({comentarios:[codex(A),...textos.map(texto=>({autor:dono,texto}))]}).includes('Juiz aprovou este commit');
+ const ok=`Parecer do juiz: aprovar ${A}`;
+ for(const t of [ok,ok+'\r\n\r\nDetalhe.',ok+'\n\nAnterior: devolver'])assert.equal(com(t),false,t);
+ for(const t of ['O formato é:\n'+ok,'```\n'+ok+'\n```','> '+ok,ok+' com ressalva',`Parecer do juiz: aprovar ${A.slice(0,7)}`])assert.equal(com(t),true,t);
+ for(const t of [`Parecer do juiz: devolver ${A.slice(0,7)}`,`**Parecer do juiz: devolver ${A}**`,`Parecer do juiz: devolver ${A} por um ponto`,`Parecer do juiz: devolver ${A}\n\nAntes:\n${ok}`])assert.equal(com(ok,t),true,t);
+ assert.equal(com(ok,'Vou integrar.\n'+ok),false,'comentário comum não derruba');
+});
 test('cada falta, sozinha, segura o merge',()=>{
  for(const [nome,m] of Object.entries({
   rascunho:{pr:{commit:A,aberto:true,rascunho:true}},fechado:{pr:{commit:A,aberto:false,rascunho:false}},
@@ -28,9 +36,9 @@ test('equipe, modelo e esforço têm um dono só',()=>{
  const ler=(f)=>readFileSync(new URL('../../'+f,import.meta.url),'utf8');
  const fluxo=ler('docs/FLUXO-AGENTES.md');
  for(const t of ['Opus · alto','Sonnet · baixo','@codex review','**1 no CI**','scripts/conferir-merge.mjs'])assert.ok(fluxo.includes(t),'falta no fluxo: '+t);
- const outros=['AGENTS.md','CLAUDE.md','PENDENCIAS.md','docs/COMECE-AQUI.md','docs/PLANO-ENTREGAS-2027.md','docs/auditoria/ROTEIRO-AGENTES.md',...['auditar','criar','melhorar','revisar','testar'].map(s=>`.claude/skills/${s}/SKILL.md`)];
- for(const f of outros){const m=ler(f).match(/\b(?:opus|sonnet|haiku|fable)\b|modelo mais capaz|(?:modelo|no) econômico|\d+ (?:PRs )?no CI\b|CI verde e (?:dupla|parecer)/i);assert.equal(m,null,`${f} repete regra do FLUXO-AGENTES: ${m?.[0]}`);}
  const mds=execFileSync('git',['ls-files','-z','*.md'],{cwd:new URL('../../',import.meta.url),encoding:'utf8'}).split('\0').filter(Boolean);
+ const outros=['AGENTS.md','CLAUDE.md','PENDENCIAS.md','docs/COMECE-AQUI.md','docs/PLANO-ENTREGAS-2027.md','docs/auditoria/ROTEIRO-AGENTES.md',...mds.filter(f=>/^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f)&&!f.includes('/auditoria-motores/'))]; // ela define os seus, previsto no fluxo
+ for(const f of outros){const m=ler(f).match(/\b(?:opus|sonnet|haiku|fable)\b|modelo mais capaz|(?:modelo|no) econômico|\d+ (?:PRs )?no CI\b|CI verde e (?:dupla|parecer)/i);assert.equal(m,null,`${f} repete regra do FLUXO-AGENTES: ${m?.[0]}`);}
  for(const f of mds)assert.ok(!/REQUIRED SUB-SKILL/.test(ler(f)),f+' manda seguir outro método');
  assert.ok(ler('AGENTS.md').includes('docs/FLUXO-AGENTES.md'));
 });

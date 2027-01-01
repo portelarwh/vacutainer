@@ -9,10 +9,13 @@ export function estadoCodex(comentarios){
  const c=comentarios.filter(x=>x.autor===CODEX&&x.texto.includes('codex-review-state')).at(-1);
  try{return JSON.parse(c.texto.match(/codex-review-state:v1 (\{.*?\}) -->/s)[1]).code_review??null;}catch{return null;}
 }
-// Vale o último parecer: um "devolver" posterior derruba o "aprovar" do mesmo commit.
+// Só conta o comentário que começa com "Parecer do juiz"; citação no meio de outro não. Vale o último: um "devolver" posterior
+// derruba o "aprovar", e o que começa assim fora do formato exato também (veredito null), para não valer o anterior em silêncio.
 export function ultimoParecer(comentarios,dono){
- const m=comentarios.filter(x=>x.autor===dono).map(x=>x.texto.match(/^Parecer do juiz: (aprovar|devolver|inconclusivo) ([0-9a-f]{40})\s*$/m)).filter(Boolean).at(-1);
- return m?{veredito:m[1],commit:m[2]}:null;
+ const t=comentarios.filter(x=>x.autor===dono&&/^[\s*_#>`]*parecer do juiz\b/i.test(x.texto)).at(-1)?.texto;
+ if(t===undefined)return null;
+ const m=t.match(/^Parecer do juiz: (aprovar|devolver|inconclusivo) ([0-9a-f]{40})[ \t]*(?:\r?\n|$)/);
+ return {veredito:m?.[1]??null,commit:m?.[2]??null};
 }
 // O resumo do Codex não muda quando um achado é encerrado: aí valem as conversas do PR, todas resolvidas.
 export function conferir({pr,comentarios,conversas,ciPr,ciMain,faltaDaMain,dono}){
@@ -32,10 +35,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
  if(!/^\d+$/.test(n??'')){console.error('Uso: node scripts/conferir-merge.mjs NÚMERO');process.exit(1);}
  const R='repos/portelarwh/vacutainer',gh=(u)=>JSON.parse(execFileSync('gh',['api',R+u],{encoding:'utf8',maxBuffer:64<<20}));
  const ci=(sha)=>gh(`/commits/${sha}/check-runs?check_name=${encodeURIComponent(CI)}&filter=latest`).check_runs.sort((a,b)=>a.id-b.id).at(-1)?.conclusion??null;
+ const conversasDo=(n)=>{try{return gh(`/pulls/${n}/ccr/review_threads`).map(c=>c.resolved);}catch{console.error('Não li as conversas do PR (rota do ambiente do Claude Code). Não integrar sem conferir.');process.exit(1);}};
  const comentarios=[];
  for(let p=1;;p++){const l=gh(`/issues/${n}/comments?per_page=100&page=${p}`);comentarios.push(...l.map(c=>({autor:c.user.login,texto:c.body??''})));if(l.length<100)break;}
  const d=gh('/pulls/'+n),main=gh('/commits/main').sha,commit=d.head.sha;
- const r=conferir({pr:{commit,aberto:d.state==='open',rascunho:d.draft},comentarios,conversas:gh(`/pulls/${n}/ccr/review_threads`).map(c=>c.resolved),ciPr:ci(commit),ciMain:ci(main),faltaDaMain:gh(`/compare/${commit}...${main}`).ahead_by,dono:R.split('/')[1]});
+ const r=conferir({pr:{commit,aberto:d.state==='open',rascunho:d.draft},comentarios,conversas:conversasDo(n),ciPr:ci(commit),ciMain:ci(main),faltaDaMain:gh(`/compare/${commit}...${main}`).ahead_by,dono:R.split('/')[1]});
  console.log(`PR ${n} · ${commit} · main ${main.slice(0,8)}`);
  for(const i of r)console.log((i.ok?'ok    ':'FALTA ')+i.item);
  const ok=r.every(i=>i.ok);console.log(ok?'Pode integrar, condicionado a este commit.':'Não integrar.');process.exit(ok?0:1);

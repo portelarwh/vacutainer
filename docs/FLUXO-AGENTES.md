@@ -76,7 +76,7 @@ Blocos e testes / prova ou próxima ação / limite
 | **Acompanhamento do CI** | PR enviado | Script ou notificação, não agente | Número do PR | Não consome tokens esperando |
 
 - Skill ou plugin de fora (superpowers e outros) não muda equipe, modelo, Codex nem merge, e não deixa plano no repositório: o plano fica no PR e a pendência, em `PENDENCIAS.md`.
-- **Quem abre o agente passa o modelo e o esforço da tabela.** Sem isso, ele herda os da conversa. A skill `auditoria-motores` define os seus.
+- **Quem abre o agente passa o modelo e o esforço da tabela.** Sem isso, ele herda os da conversa. A skill `auditoria-motores` define os seus. Auditoria geral só na entrega 26 do [plano](PLANO-ENTREGAS-2027.md).
 - O coordenador reserva a versão, ordena a fila e faz o merge. Os outros chats pedem a ele lugar na fila, número de versão e merge.
 - Quem desenhou a solução, ajudou a escolher entre opções ou escreveu o teste de aceite não dá o parecer. Trocar o nome do papel não cria independência; sem contexto novo, use outra sessão.
 - Em revisão de PR, quem caça defeito (o caçador ou, sem ele, o juiz) roda os ensaios ★ de C que a mudança toca e diz por que deixou os outros de fora. Em revisão de versão e no `/testar`, roda os quatro. Ensaio que já tem teste automático: cite o teste e o resultado no mesmo commit, sem refazer à mão.
@@ -141,7 +141,7 @@ Defeito só fecha depois de testar a regra inteira e procurar o mesmo erro nos o
 
 ## D · Parecer e entrega
 
-Cada achado é **reproduzido**, **simulado** ou **apenas lido**. O parecer vai no PR, com a primeira linha exata `Parecer do juiz: aprovar COMMIT` (ou `devolver`, `inconclusivo`; COMMIT com os 40 caracteres), que a trava de merge lê. Comentário pela conta do autor documenta, mas não é aprovação independente no GitHub.
+Cada achado é **reproduzido**, **simulado** ou **apenas lido**. O parecer vai no PR, num comentário próprio que começa exatamente com `Parecer do juiz: aprovar COMMIT` (ou `devolver`, `inconclusivo`; COMMIT com os 40 caracteres), que a trava de merge lê. Comentário pela conta do autor documenta, mas não é aprovação independente no GitHub.
 
 ```text
 Assunto / risco / revisor / data / commit da base e do PR
@@ -172,11 +172,11 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 
 | # | Controle | Por quê (seção F) |
 |---|---|---|
-| 1 | Folga no limite de tempo e fatias divididas pela duração medida | Uma fatia usa 57 dos 60 min |
+| 1 | Folga no limite de tempo e fatias divididas pela duração medida | Feito: limite de 20 min por passo e 120 por fatia |
 | 2 | Testes novos e alterados rodam primeiro no CI | A falha aparece em minutos, não em 50 |
 | 3 | Estabilizar os testes sensíveis à carga | 3 de 15 execuções da `main` ficaram vermelhas depois de PR verde |
-| 4 | "Não verificado" reprova no CI; local, continua aviso | Hoje um caso sem verificação sai com código 0 |
-| 5 | A prova das fatias usa o mesmo divisor do workflow | O teste confere 4 partes; o CI usa 8 |
+| 4 | "Não verificado" reprova no CI; local, continua aviso | Feito |
+| 5 | A prova das fatias usa o mesmo divisor do workflow | Feito |
 | 6 | O Linha só é publicado com o CI verde do mesmo commit | Feito: retido com a `main` vermelha e publicado com a verde em 2027-01-01 |
 | 7 | Proteger a `main`: PR, verificações obrigatórias, sem envio forçado | Feito em 2027-01-01: exige PR com todos os commits da `main`, `CI completo` verde e conversas resolvidas. `app-celular` fica fora: é gravada com envio forçado. Com conta única, não há aprovação de outra identidade |
 
@@ -196,7 +196,7 @@ Fonte: GitHub, PRs 419 a 448 e execuções do workflow Testes de 2026-12-25 até
 | Testes que derrubaram uma rodada vermelha | De 1 a 6 falhas por execução, em até 4 fatias. A execução mais recente tem 639 passos |
 | Revisões formais nos PRs 444, 446, 447 e 448 | Nenhuma. Não prova que não houve análise |
 
-Mais agentes não encurtam esse ciclo. O que encurta: menos rodadas vermelhas e canceladas (C e B), CI mais curto (controles 1 e 2) e mais entregas por rodada (experimento).
+Mais agentes não encurtam esse ciclo. O que encurta: menos rodadas vermelhas e canceladas (C e B), CI mais curto (controles 1 e 2) e mais entregas por rodada (trem de integração).
 
 ## G · Medir
 
