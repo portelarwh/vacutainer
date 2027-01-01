@@ -61,6 +61,12 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
     if (bom) conf('cadastro preso: o resumo bom continua na base', [r.sem.mes, r.sem.dia], [r.antes.mes, r.antes.dia]);
     conf('o cadastro chegou' + (bom ? '' : ', base sem resumo') + ': o resumo é refeito sozinho, com OEE e meta', [r.com.mes.some(z => z[0] > 0 && z[1] > 0), r.com.espera, r.com.nota, r.conflito], [true, false, true, false]);
   });
+  await caso('Sincronizar depois de outra estação gravar por cima', async () => {
+    const r = await f.evaluate(async () => { const T = __L, a = await T.abre(T.outra('cima')), antes = JSON.parse(a.files.base); T.nota('nota fictícia por cima'); await Store.flush(); document.querySelectorAll('.toast').forEach(t => t.remove());
+      antes.databaseVersion += 2; antes.saveId = 'sv-cima'; antes.auditLog.push({ id: 'aud-cima', ts: '2026-11-15T12:00:00.000Z', user: 'Pessoa Fictícia B', action: 'edição', entity: 'prova', entityId: 'x', dbVersion: antes.databaseVersion }); a.files.base = JSON.stringify(antes);
+      const av = [], t0 = toast; window.toast = toast = (...x) => { av.push(String(x[0])); return t0(...x); }; document.querySelector('#btnSync').click(); for (let i = 0; i < 100 && !av.length; i++) await T.dorme(50); await T.dorme(300); window.toast = toast = t0; return { av: av.join(' | '), nota: JSON.parse(a.files.base).productionDays.some(d => d.note === 'nota fictícia por cima') }; });
+    conf('Sincronizar depois de outra estação gravar por cima: a alteração volta', r.nota, true); conf('… e a tela diz isso, não "Não foi possível ler a base"', [/Não foi possível ler/.test(r.av), /gravadas de novo/.test(r.av)], [false, true]);
+  });
   await caso('leitura que saiu antes da gravação', async () => {
     const r = await f.evaluate(async () => { const T = __L, a = await T.abre(T.outra('velha')); T.nota('nota fictícia 4'); await Store.flush(); await T.dorme(50); document.querySelectorAll('.toast').forEach(t => t.remove());
       const g = T.prende(a, 'read'), c = Store.checkExternal(); await g.entrou; T.nota('nota fictícia 5'); await Store.flush(); const v = Store.S.baseVersion; g.abre(); const fim = await c; await T.dorme(300);

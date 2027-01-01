@@ -25,6 +25,14 @@ const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs');
     const clica = sel => f.evaluate(s => document.querySelector(s).click(), sel);
     const espera = () => f.waitForFunction(() => __av.length > 0, null, { timeout: 15000 }).then(() => A.p.waitForTimeout(500));
 
+    // BK-LISTA (01/01/2027): a casca redesenha a página cerca de 1,7 s depois de abrir; a lista sumia até reler a pasta e o clique caía no vazio
+    await caso('redesenho com a lista na tela: os botões continuam, e o backup novo entra quando a pasta é lida', async () => {
+      await abreLista();
+      assert.equal(await f.evaluate(() => { App.render(); return document.querySelectorAll('[data-br$="_teste.json"]').length; }), 1, 'a lista de backups sumiu no redesenho');
+      await f.evaluate(async () => { const ler = Store.listBackups.bind(Store); const L = await ler(); Store.listBackups = async () => { Store.listBackups = ler; return L.concat({ ...L[0], nome: L[0].nome.replace('_teste', '_outro') }); }; App.render(); });
+      await f.locator('[data-br$="_outro.json"]').waitFor({ timeout: 5000 });
+      assert.ok(await f.evaluate(() => { const b = document.querySelector('[data-br$="_teste.json"]'); return typeof b.onclick === 'function'; }), 'o botão ficou sem ação');
+    });
     await caso('troca de pasta durante a leitura do arquivo: nada é restaurado na pasta nova', async () => {
       await abreLista();
       await f.evaluate(() => { const g = FileSystemFileHandle.prototype.getFile; window.__soltaLer = null; const p = new Promise(r => { window.__soltaLer = r; });

@@ -2101,6 +2101,17 @@ async function vacPerguntaCriar(dir,arquivo,copia,nota=''){
   let bk=false;try{let d=dir;for(const s of PAGE.backupDir.split('/').filter(Boolean))d=await d.getDirectoryHandle(s);for await(const[n]of d.entries())if(/\.json$/i.test(n)){bk=true;break}}catch(e){bk=!vacNaoAchou(e)}
   const ja=[copia&amp;&amp;'há uma cópia neste navegador',bk&amp;&amp;'há backup em '+PAGE.backupDir].filter(Boolean);
   return confirm('Não encontrei o arquivo '+arquivo+' agora. Ele pode estar sendo gravado, ou a pasta pode estar fora do ar.\n\n'+(ja.length?'Esta base parece já ter existido: '+ja.join(' e ')+'.\n\n':'')+(nota?nota+'\n\n':'')+'Na dúvida, clique em Cancelar: nada é criado. Confira a pasta e conecte de novo.\n\nCriar a base agora, '+(copia?'com os dados deste navegador':'vazia')+'?')}
+/* OBS-DUAS: texto livre na fila. viu = o que a pessoa via. Se a outra estação gravou outro texto antes de a fila chegar à base, ficam os dois;
+   aplicar de novo não repete. */
+function vacTextoFila(atual, novo, viu, sep = '\n') {
+  const t = s => String(s ?? '').replace(/\r\n?/g, '\n').trim(), a = t(atual), n = t(novo), v = t(viu);
+  if (!a || a === v || a === n) return novo;
+  if (!n || a.includes(n)) return atual;
+  if (n.includes(a)) return novo;
+  return v.length > 11 &amp;&amp; a.includes(v) ? a.replace(v, () => n) : a + sep + n;
+}
+/* grava em o os campos de f; viu = { campo: texto visto } só dos textos livres; uma: campos de uma linha só */
+function vacCamposFila(o, f, viu, uma) { for (const [k, v] of Object.entries(f)) o[k] = viu &amp;&amp; k in viu ? vacTextoFila(o[k], v, viu[k], uma &amp;&amp; uma.includes(k) ? ' / ' : '\n') : v; }
 function vacEditarBase(pagina, editar, pendente) {
   if (!navigator.locks) return Promise.reject(new Error('Edição indisponível: este navegador não oferece proteção entre abas. Use Chrome ou Edge atualizado.'));
   return navigator.locks.request('vac-editar-' + pagina, async () => {
@@ -2824,6 +2835,38 @@ function vacEstadoDe(id) {
 /* kit v2.1 · texto seguro para CSV (07/11/2026): texto que começa com = + - @ (ou tab/retorno) vira fórmula ao abrir o CSV no Excel.
    Recebe um prefixo ' (o Excel mostra o texto como está). Número escrito como texto (-1.234 · -12,5 · -3%) não é mexido, e
    valores number continuam número. Usado por Waste, Gel e Produção (cada página mantém o próprio formato de número e aspas). */
+/* OBS-DUAS (01/01/2027): janela de texto livre aberta enquanto outra estação grava o mesmo campo. Salvar trocava o texto dela sem aviso. ini = como
+   estava ao abrir (a página guarda e manda só o que mudou); agora = como está na base; campos = [{k, nome, el, so}] (so: valor, sem juntar).
+   true: pode gravar. false: perguntou; a escolha entra no campo e seguir() repete o Salvar. */
+const vacTextoPuro = s => String(s ?? '').replace(/\r\n?/g, '\n').trim();
+function vacConfereTextos(ini, agora, campos, seguir) {
+  for (const { k, nome, el, so } of campos) {
+    const meu = vacTextoPuro(el.value), viu = vacTextoPuro(ini[k]), dela = vacTextoPuro(agora[k]);
+    if (dela === viu || dela === meu || meu === viu) continue;
+    vacPerguntaTexto(nome, meu, dela, so ? 0 : el.maxLength > 0 ? el.maxLength : 1e6).then(r => { if (r == null || !el.isConnected) return; el.value = r; ini[k] = agora[k]; seguir(); });
+    return false;
+  }
+  return true;
+}
+/* junta os dois sem repetir: o que já contém o outro fica sozinho */
+const vacJuntaTextos = (dela, meu, sep = '\n') => !dela || meu.includes(dela) ? meu : !meu || dela.includes(meu) ? dela : dela + sep + meu;
+function vacPerguntaTexto(nome, meu, dela, max) {
+  return new Promise(res => {
+    const e = s => String(s || '(vazio)').replace(/[&amp;<>"]/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;' })), d = document.createElement('dialog'), junto = vacJuntaTextos(dela, meu), cabe = max &amp;&amp; junto !== dela &amp;&amp; junto !== meu &amp;&amp; junto.length <= max;
+    const bt = (v, t, p) => `<button type="button" data-vac-texto="${v}" style="min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line,#888);cursor:pointer;font:inherit;${p ? 'background:var(--brand,#044ED7);color:#fff;font-weight:600' : 'background:transparent;color:inherit'}">${t}</button>`;
+    const q = (r, t) => `<div style="margin:0 0 12px"><b>${r}</b><div style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:26vh;overflow:auto;border:1px solid var(--line,#888);border-radius:8px;padding:8px;margin-top:4px">${e(t)}</div></div>`;
+    d.className = 'vac-dois-textos'; d.setAttribute('aria-label', 'Dois textos para ' + nome);
+    d.style.cssText = 'box-sizing:border-box;width:min(560px,94vw);max-height:92vh;overflow:auto;border:1px solid var(--line,#888);border-radius:12px;padding:16px;background:var(--surface,var(--card,Canvas));color:var(--ink,CanvasText);font:inherit';
+    d.innerHTML = `<h3 style="margin:0 0 8px">Outra estação mudou: ${e(nome)}</h3><p style="margin:0 0 12px">Ela gravou enquanto esta janela estava aberta. Qual texto fica?</p>${q('O dela', dela)}${q('O seu', meu)}<div style="display:flex;flex-wrap:wrap;gap:8px">${cabe ? bt('junto', 'Juntar os dois', 1) : ''}${bt('meu', 'Ficar com o meu', !cabe)}${bt('dela', 'Ficar com o dela')}${bt('', 'Voltar')}</div>`;
+    const fim = v => { if (!d.isConnected) return; d.close(); d.remove(); res(v); };
+    d.addEventListener('cancel', ev => { ev.preventDefault(); fim(null); }); for (const t of ['keydown', 'click', 'mousedown', 'pointerdown']) d.addEventListener(t, ev => ev.stopPropagation());
+    d.querySelectorAll('[data-vac-texto]').forEach(b => b.onclick = () => fim({ junto, meu, dela }[b.dataset.vacTexto] ?? null));
+    /* na plataforma o quadro do módulo pode ser mais alto que a tela: a janela abre na parte que se vê */
+    let topo = 0, alt = innerHeight; try { if (window.frameElement) { const r = frameElement.getBoundingClientRect(); topo = Math.max(0, -r.top); alt = Math.min(innerHeight, parent.innerHeight - r.top) - topo; } } catch (x) { }
+    d.style.maxHeight = Math.max(260, alt - 32) + 'px'; d.style.inset = topo + 16 + 'px 0 auto'; d.style.margin = '0 auto';
+    document.body.appendChild(d); d.showModal();
+  });
+}
 function vacCsvTexto(v) { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) &amp;&amp; !/^[+-]?[\d.,\s]+%?$/.test(s) ? "'" + s : s; }
 /* kit v2.1 · E3 (08/11/2026): número de texto, estrito (o texto inteiro precisa ser número; "12a" não vira 12).
    Volta number, null (vazio) ou NaN (inválido). Regras por campo/fonte:
@@ -20184,7 +20227,7 @@ function bindGlobal() {
     else if (act === 'dlbase') { download(BASE_FILE, Store.downloadText()); await Store.markDownloaded(); render(); toast('Base baixada. Substitua o arquivo na pasta da rede.'); }
   });
   $('#stPill') ; document.addEventListener('click', e => { if (e.target.closest('#stPill')) baseInfo(); });
-  $('#btnSync').onclick = async () => { if (Store.S.mode !== 'pasta') { toast('Sincronização disponível com a base conectada na pasta.'); return; } if (Store.S.dirty) await run(async () => { await vacDemora(Store.flush(), 'Sincronizar'); if (Store.S.dirty) toast(Store.S.conflict ? 'Ainda não foi gravada: há um conflito de versão. Use Resolver na faixa no alto.' : 'Ainda não foi gravada na pasta.' + (Store.S.erroGuarda ? '' : ' As alterações continuam guardadas neste navegador.'), true); else toast('Base gravada.'); }); const r = await vacDemora(releNoClique({ confere() { } }), 'Sincronizar'); toast(r === null ? 'A pasta mudou durante a leitura. Clique em Sincronizar de novo.' : r === 'missing' ? 'O arquivo da base não foi encontrado na pasta.' : r === 'reloaded' ? 'Base atualizada com alterações de outra pessoa.' : r === 'same' ? 'A base já está atualizada.' : r === 'conflict' ? 'Conflito: a base foi alterada por outra pessoa.' : 'Não foi possível ler a base.', r === null || r === 'missing' || r === 'conflict' || r === 'error'); render(); };
+  $('#btnSync').onclick = async () => { if (Store.S.mode !== 'pasta') { toast('Sincronização disponível com a base conectada na pasta.'); return; } if (Store.S.dirty) await run(async () => { await vacDemora(Store.flush(), 'Sincronizar'); if (Store.S.dirty) toast(Store.S.conflict ? 'Ainda não foi gravada: há um conflito de versão. Use Resolver na faixa no alto.' : 'Ainda não foi gravada na pasta.' + (Store.S.erroGuarda ? '' : ' As alterações continuam guardadas neste navegador.'), true); else toast('Base gravada.'); }); const r = await vacDemora(releNoClique({ confere() { } }), 'Sincronizar'); toast(r === null ? 'A pasta mudou durante a leitura. Clique em Sincronizar de novo.' : r === 'missing' ? 'O arquivo da base não foi encontrado na pasta.' : r === 'reloaded' ? 'Base atualizada com alterações de outra pessoa.' : r === 'same' ? 'A base já está atualizada.' : r === 'conflict' ? 'Conflito: a base foi alterada por outra pessoa.' : r === 'merged' ? (Store.S.dirty ? 'Outra estação gravou por cima. As suas alterações continuam guardadas e serão gravadas de novo.' : 'Outra estação tinha gravado por cima: as suas alterações foram gravadas de novo.') : 'Não foi possível ler a base.', r === null || (r === 'merged' &amp;&amp; Store.S.dirty) || r === 'missing' || r === 'conflict' || r === 'error'); render(); };
   $('#btnBackup').onclick = () => run(async () => { const n = await vacDemora(Store.manualBackup('manual'), 'Backup'); toast(`Backup criado: ${PAGE.backupDir}/${n}`); });
   $('#btnTheme').onclick = () => cycleTheme();
   $('#btnTV').onclick = () => { const k = App.prefs.tvView; if (k &amp;&amp; Panel.viewOptions().some(o => o[0] === k)) TV.openView(k); else TV.open(); };
@@ -21212,11 +21255,15 @@ function evChip(d, e, res) {
   const m = Engine.eventMinutes(e);
   return `<button class="chip ${cross ? 'cross' : ''} ${e.impact &amp;&amp; e.impact.deducts ? 'deduct' : ''}" data-ev="${e.id}" title="${esc(c.name + (e.start != null ? ' ' + U.range(e.start, e.end) : '') + ' · ' + m + ' min' + (cross ? ' · atravessa ' + er.splits.length + ' intervalos' + (er.shiftIds.size > 1 ? ' e 2 turnos' : '') : '') + (e.note ? ' · ' + e.note : ''))}"><span class="sw" style="background:${esc(c.color)}"></span>${esc(c.code || '')} ${m}′${cross ? ' ' + I.cross : ''}</button>`;
 }
+/* OBS-DUAS: a hora como está na base agora (a da janela pode ser de antes da releitura) */
+const acharIv = id => { for (const d of db().productionDays || []) if (!d.deleted) for (const s of d.shifts || []) for (const i of s.intervals || []) if (i.id === id) return i; return null; };
 function noteModal(day, ivId) {
   const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === ivId);
   const lk = locked(day, day.shifts.find(s => s.intervals.includes(iv)));
   modal(`Observação ${U.range(iv.start, iv.end)}`, `<label class="f" style="display:flex;flex-direction:column;gap:4px"><span class="small muted">Ex.: segundo catálogo produzido nesta hora, ocorrências, ajustes.</span><textarea id="nTxt" maxlength="1000" ${lk ? 'disabled' : ''} autofocus>${esc(iv.note || '')}&lt;/textarea></label>`,
-    `<button class="btn" data-close>Cancelar</button>${lk ? '' : '<button class="btn primary" id="nOk">Salvar</button>'}`, (el, close) => { const b = el.querySelector('#nOk'); if (b) b.onclick = () => { close(); App.nextFocus = 'g-' + ivId; run(() => Actions.setIv(day.id, ivId, 'note', el.querySelector('#nTxt').value.trim())); }; });
+    `<button class="btn" data-close>Cancelar</button>${lk ? '' : '<button class="btn primary" id="nOk">Salvar</button>'}`, (el, close) => { const b = el.querySelector('#nOk'), tx = el.querySelector('#nTxt'), ini = { note: iv.note || '' }; if (b) b.onclick = () => { const a = acharIv(ivId);
+      if (!vacConfereTextos(ini, { note: a ? a.note : '' }, [{ k: 'note', nome: 'observação da hora', el: tx }], () => b.click())) return;   /* OBS-DUAS */
+      close(); App.nextFocus = 'g-' + ivId; if (vacTextoPuro(tx.value) !== vacTextoPuro(ini.note)) run(() => Actions.setIv(day.id, ivId, 'note', tx.value.trim())); }; });
 }
 function ivMenu(day, ivId) {
   const iv = day.shifts.flatMap(s => s.intervals).find(i => i.id === ivId);
@@ -23375,7 +23422,9 @@ const TLV = (() => {
       if (q('#tldEd')) q('#tldEd').onclick = () => { close(); eventModal(day, e.evId); };
       if (q('#tldNova')) q('#tldNova').onclick = () => { close(); eventModal(day, null, null); };
       if (q('#tldDia')) q('#tldDia').onclick = () => { close(); App.sel.date = day.date; App.sel.lineId = day.lineId; go('launch'); };
-      if (q('#tldSalvar')) q('#tldSalvar').onclick = () => run(() => { comentar(e, q('#tldCom').value.trim()); close(); }, 'Comentário salvo.');
+      const iniCom = { c: (q('#tldCom') || {}).value || '' };   /* OBS-DUAS */
+      if (q('#tldSalvar')) q('#tldSalvar').onclick = () => { const cm = T.store(db()).comments[e.id]; if (!vacConfereTextos(iniCom, { c: cm ? cm.text : (T.store(db()).tagEvents.find(g => g.id === e.id) || {}).c || '' }, [{ k: 'c', nome: 'comentário da ocorrência', el: q('#tldCom') }], () => q('#tldSalvar').click())) return;
+        if (vacTextoPuro(q('#tldCom').value) === vacTextoPuro(iniCom.c)) return close(); run(() => { comentar(e, q('#tldCom').value.trim()); close(); }, 'Comentário salvo.'); };
     }, { wide: true });
   }
   function comentar(e, texto) {
@@ -30681,7 +30730,10 @@ const Sqdcp = (() => {
         const tipo = el.querySelector('#sqIndicador'), toggle = () => { el.querySelector('#sqManual').hidden = tipo.value !== 'manual'; const pn = tipo.value === 'painel';
           el.querySelector('#sqBlocos').hidden = !pn; for (const id of ['#sqPeriodo', '#sqFormato', '#sqMeta', '#sqSentido', '#sqUnidade']) el.querySelector(id).closest('label').hidden = pn; };
         tipo.onchange = toggle; toggle();
-        el.querySelector('#sqGravar').onclick = () => {
+        const iniSq = { ob: v.observacao, ti: v.titulo, no: atual ? atual.nota : '', va: atual &amp;&amp; atual.valor != null ? String(atual.valor) : '' }, linhaSq = UI.linha, kSq = key + '|' + UI.dia + '|' + UI.turno, bSq = el.querySelector('#sqGravar');
+        bSq.onclick = () => {
+          const vg = vaga(key), mn = (((db().sqdcp || {}).manuais || {})[linhaSq] || {})[kSq], cp = (k, nome, id, so) => ({ k, nome, el: el.querySelector(id), so });   /* OBS-DUAS */
+          if (!vacConfereTextos(iniSq, { ob: vg.observacao, ti: vg.titulo, no: mn ? mn.nota : '', va: mn &amp;&amp; mn.valor != null ? String(mn.valor) : '' }, [cp('ti', 'título', '#sqTitulo', 1), cp('ob', 'observação da folha', '#sqObs')].concat(tipo.value === 'manual' ? [cp('va', 'valor manual', '#sqValorManual', 1), cp('no', 'nota da medição', '#sqNotaManual')] : []), () => bSq.click())) return;
           try {
             const num = id => { const t = el.querySelector(id).value.trim(); if (!t) return null; const n = vacNumero(t, { ponto: 'decimal' }); if (!Number.isFinite(n)) throw new Error('Valor numérico inválido.'); return n; };
             const cfg = validarVaga(key, { indicador: tipo.value, titulo: el.querySelector('#sqTitulo').value, periodo: el.querySelector('#sqPeriodo').value,
@@ -30699,7 +30751,10 @@ const Sqdcp = (() => {
     modal('Registrar · ' + (r ? r.titulo : key), '<p>Referência: ' + e(U.brDate(UI.dia)) + ' · ' + e(nomeLinha()) +
       '</p><label>Valor <input id="sqDiaValor" inputmode="decimal" value="' + e(atual ? String(atual.valor) : '') + '"></label><label>Nota da medição <input id="sqDiaNota" maxlength="300" value="' + e(atual ? atual.nota : '') + '"></label><p class="small muted">Vazio remove a medição desta referência e volta a indicar Não informado.</p>',
       '<button class="btn" data-close>Cancelar</button><button class="btn primary" id="sqDiaSalvar">Salvar valor</button>', (el, fechar) => {
-        el.querySelector('#sqDiaSalvar').onclick = () => {
+        const iniSq = { va: atual ? String(atual.valor) : '', no: atual ? atual.nota : '' }, linhaSq = UI.linha, kSq = key + '|' + UI.dia + '|' + UI.turno, bSq = el.querySelector('#sqDiaSalvar');
+        bSq.onclick = () => {
+          const mn = (((db().sqdcp || {}).manuais || {})[linhaSq] || {})[kSq];   /* OBS-DUAS */
+          if (!vacConfereTextos(iniSq, { va: mn &amp;&amp; mn.valor != null ? String(mn.valor) : '', no: mn ? mn.nota : '' }, [{ k: 'va', nome: 'valor', el: el.querySelector('#sqDiaValor'), so: 1 }, { k: 'no', nome: 'nota da medição', el: el.querySelector('#sqDiaNota') }], () => bSq.click())) return;
           try {
             const raw = el.querySelector('#sqDiaValor').value.trim(), valor = raw ? vacNumero(raw, { ponto: 'decimal' }) : null;
             Actions.setSQDCPManual(UI.linha, key, UI.dia, UI.turno, valor, el.querySelector('#sqDiaNota').value);
@@ -35753,7 +35808,7 @@ async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')
   if(ST.mode==='pasta'&amp;&amp;ST.pending){toast('A cópia "'+nome+'" foi aplicada neste computador e será gravada na pasta quando ela responder.',9000);return false}
   return true}
   catch(e){if(e===BASE_MUDOU){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',9000);try{renderAll()}catch(x){}return false}if(e!==PASTA_MUDOU)throw e;if(i||!await confere())return false}}}   /* a mesma pasta reconectada (outro objeto) tenta uma vez de novo */
-$('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(await restoreBase(d,f.name))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
+$('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(await vacDemora(restoreBase(d,f.name),'Restaurar'))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
 /* lista dos backups desta página: PAGE.backupDir e os antigos soltos em 00. Backups (selo "local antigo") */
 let BK=[];
 async function listBackups(pasta=ST.dir){const out=[];const base=PAGE.baseFile.replace(/\.json$/i,'');
@@ -35770,7 +35825,7 @@ async function renderBackups(){const el=$('#bkList');if(!el)return;
  ${BK.length?`<div class="tw" style="max-height:260px"><table><tr><th>Arquivo</th><th>Data</th><th class="n">Tamanho</th><th></th></tr>${BK.slice(0,80).map((x,i)=>`<tr><td class="small">${esc(x.nome)}${x.antigo?' <span class="tag o" title="Arquivo antigo, solto em '+esc(DIR_BKP)+'/. Nada novo é gravado ali.">local antigo</span>':''}</td><td class="small">${fmtDT(new Date(x.mod).toISOString())}</td><td class="n small">${fmtN(x.size/1024,0)} KB</td><td style="white-space:nowrap"><button class="b sm" data-bkd="${i}">⇩ Baixar</button> <button class="b sm" data-bkr="${i}">Restaurar</button></td></tr>`).join('')}</table></div>`:''}`;
  const mudou=async(o)=>{if(await mesmaPasta(ST.dir,pasta))return false;toast('A pasta conectada mudou: a lista de backups foi lida de novo. Nada foi '+o+'.',8000);renderBackups();return true};
  $$('[data-bkd]').forEach(b=>b.onclick=async()=>{if(await mudou('baixado'))return;const x=L[+b.dataset.bkd];const f=await x.h.getFile();downloadBlob(f,x.nome)});
- $$('[data-bkr]').forEach(b=>b.onclick=async()=>{if(await mudou('restaurado'))return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await (await x.h.getFile()).text());if(await vacDemora(restoreBase(d,x.nome,pasta),'Restaurar')){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
+ $$('[data-bkr]').forEach(b=>b.onclick=async()=>{if(await mudou('restaurado'))return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await vacDemora(x.h.getFile().then(f=>f.text()),'Restaurar'));if(await vacDemora(restoreBase(d,x.nome,pasta),'Restaurar')){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
 $('#btnTeste').onclick=()=>vacDemo.entrar();
 wireCabecalho();
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/ordem=([^&amp;]+)/);if(m&amp;&amp;decodeURIComponent(m[1])!==CUR_ORD)openOrder(decodeURIComponent(m[1]));const a=location.hash.match(/aba=(\w+)/);if(a&amp;&amp;$('#t-'+a[1]))showTab(a[1]);kkbcPedLer();if(location.hash==='#tv'&amp;&amp;!TV.on)startTV()});
@@ -37723,13 +37778,13 @@ function backupListWire(){
   $$('[data-bkdl]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkdl];if(!x)return;if(!(await vacMesmaPasta(FS.base,x.pasta))){toast('A pasta conectada mudou: esta lista de backups é da pasta anterior. Nada foi baixado.');return}try{offerFile(x.n,await (await x.h.getFile()).text())}catch(e){toast('Não consegui ler o backup.')}}));
   $$('[data-bkrs]').forEach(b=>b.addEventListener('click',async()=>{const x=ui.bkList[+b.dataset.bkrs];if(!x||!ui.demo&amp;&amp;vacEspera.avisa())return;
     if(b.dataset.ok!=='1'){$$('[data-bkrs]').forEach(o=>{o.dataset.ok='';o.textContent='Restaurar';o.classList.remove('danger')});b.disabled=true;const m=$('#bkLMsg');m.innerHTML='<div class="info">Conferindo o backup…</div>';
-      try{if(!(await vacMesmaPasta(FS.base,x.pasta)))throw new Error('A pasta conectada mudou: esta lista de backups é da pasta anterior. Feche e abra Backups de novo.');ui.bkSol=await restConferir(JSON.parse(await (await x.h.getFile()).text()));if(!b.isConnected)return;ui.bkSol.lanc.arq=x.n;m.innerHTML=restHtml(ui.bkSol);restLancLiga(ui.bkSol.lanc);if(ui.bkSol.lanc.length){const o=document.createElement('button');o.className='btn danger';o.id='bkLanGo';o.style.marginTop='8px';o.textContent=restBtn(ui.bkSol);o.addEventListener('click',()=>b.click());m.append(o);m.scrollIntoView({block:'start'})}b.dataset.ok='1';b.textContent=restBtn(ui.bkSol);b.classList.add('danger')}
+      try{if(!(await vacMesmaPasta(FS.base,x.pasta)))throw new Error('A pasta conectada mudou: esta lista de backups é da pasta anterior. Feche e abra Backups de novo.');ui.bkSol=await restConferir(JSON.parse(await vacDemora(x.h.getFile().then(f=>f.text()),'Conferir o backup')));if(!b.isConnected)return;ui.bkSol.lanc.arq=x.n;m.innerHTML=restHtml(ui.bkSol);restLancLiga(ui.bkSol.lanc);if(ui.bkSol.lanc.length){const o=document.createElement('button');o.className='btn danger';o.id='bkLanGo';o.style.marginTop='8px';o.textContent=restBtn(ui.bkSol);o.addEventListener('click',()=>b.click());m.append(o);m.scrollIntoView({block:'start'})}b.dataset.ok='1';b.textContent=restBtn(ui.bkSol);b.classList.add('danger')}
       catch(e){m.innerHTML=`<div class="alert">${esc(e.message||'Falha ao ler o backup.')}</div>`}finally{b.disabled=false}return}
     if(!restLancPronto(ui.bkSol&amp;&amp;ui.bkSol.lanc))return;const msg=$('#bkLMsg');msg.innerHTML='<div class="info">Restaurando…</div>';
     /* RESTAURA-PASTA (23/12/2026): o Restaurar fica preso à pasta em que a lista foi lida; trocada durante a leitura do arquivo ou a cópia "antes"
        (que vai para essa pasta), nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior */
     try{const pasta=x.pasta||FS.base,mudou=async()=>{if(!(await vacMesmaPasta(FS.base,pasta)))throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')};await mudou();
-      const d=JSON.parse(await (await x.h.getFile()).text());await mudou();let pre;try{pre=await vacDemora(fsBackupCopy('antes',pasta),'Restaurar')}catch(e){throw new Error('Nada foi restaurado nem mudado. Não consegui guardar a cópia da base atual: '+(vacNaoAchou(e)?'a pasta de backups não respondeu':e.message||e)+'. Tente de novo em instantes.')}await mudou();await vacDemora(restoreData(d,ui.bkSol,pasta),'Restaurar');closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
+      const d=JSON.parse(await vacDemora(x.h.getFile().then(f=>f.text()),'Restaurar'));await mudou();let pre;try{pre=await vacDemora(fsBackupCopy('antes',pasta),'Restaurar')}catch(e){throw new Error('Nada foi restaurado nem mudado. Não consegui guardar a cópia da base atual: '+(vacNaoAchou(e)?'a pasta de backups não respondeu':e.message||e)+'. Tente de novo em instantes.')}await mudou();await vacDemora(restoreData(d,ui.bkSol,pasta),'Restaurar');closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
     catch(e){b.dataset.ok='';b.textContent='Restaurar';b.classList.remove('danger');msg.innerHTML=`<div class="alert">${esc(e.message||'Falha ao restaurar.')}</div>`}}))}
 
 /* ABRE-OUTROS (22/12/2026): leitura recusada ao abrir. Antes a página seguia com a cópia do navegador, editável, e o que fosse digitado sumia ao ler a
@@ -45313,10 +45368,13 @@ VIEWS.config={html(){const D=Store.data,c=D.config;const prov=Cad.eqs.filter(e=>
    buttons:[{t:'Cancelar',fn:()=>{}},{t:'Limpar',crit:1,fn:async()=>{if($('#wpTxt').value.trim()!=='LIMPAR'){toast('Digite LIMPAR',1);return false}
     if(Store.dir&amp;&amp;Store.perm&amp;&amp;!Store.test){try{const r=await Store.findBase();if(r){const d=await Store.sub(PAGE.backupDir,true);await Store.writeJSON(bkNome('antes'),r.obj,d)}}catch(e){toast('Backup falhou, nada foi apagado: '+e.message,1);return false}}
     Store.commit({k:'wipe',what:$('#cfWipeAc').checked?'tudo':'eventos',aud:'limpou a base'});Cad.build();toast('Base limpa (backup gravado)')}}]});
-  const bk=$('#cfBk');if(bk&amp;&amp;Store.dir&amp;&amp;Store.perm){const L=await Store.listBackups();bk.innerHTML=L.length?tabela([{h:'Arquivo',f:b=>`<span class="code">${esc(b.nome)}</span>${b.antigo?' <span class="pill warn">local antigo</span>':''}`},{h:'',f:(b)=>`<button class="b sm" data-bd="${esc(b.nome)}">Baixar</button> <button class="b sm crit" data-br="${esc(b.nome)}">Restaurar</button>`}],L.slice(0,60)):'Nenhum backup ainda.';
+  const bk=$('#cfBk');if(bk&amp;&amp;Store.dir&amp;&amp;Store.perm){/* BK-LISTA (01/01/2027): o redesenho tardio da casca esvaziava a lista até reler a pasta, e o clique caía no vazio. A lista lida continua na tela enquanto a nova é lida; igual, nada é trocado */
+   const pinta=L=>{bk.innerHTML=L.length?tabela([{h:'Arquivo',f:b=>`<span class="code">${esc(b.nome)}</span>${b.antigo?' <span class="pill warn">local antigo</span>':''}`},{h:'',f:(b)=>`<button class="b sm" data-bd="${esc(b.nome)}">Baixar</button> <button class="b sm crit" data-br="${esc(b.nome)}">Restaurar</button>`}],L.slice(0,60)):'Nenhum backup ainda.';
    $$('[data-bd]').forEach(b=>b.onclick=async()=>{const x=L.find(y=>y.nome===b.dataset.bd);if(!(await vacMesmaPasta(Store.dir,x.pasta))){toast('A pasta conectada mudou: esta lista de backups é da pasta anterior. Nada foi baixado.',1);return}const f=await x.h.getFile();const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=x.nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)});   /* 1.2.10 · libera o link do download */
-   $$('[data-br]').forEach(b=>b.onclick=async()=>{const x=L.find(y=>y.nome===b.dataset.br);if(confirm('Restaurar '+x.nome+'? A versão atual vai para um backup _antes-restaurar_.')){try{await vacDemora(Store.restaurar(x),'Restaurar')}catch(e){toast(e&amp;&amp;e.vacTrava?e.message:'Não consegui restaurar ('+(e&amp;&amp;e.message||e)+'). Nada foi restaurado.',1);App.render()}}})}}};   /* juiz da coordenação: pasta fora durante o Restaurar não ficava sem aviso */   /* RESTAURA-PASTA: restaurar confere a pasta da lista */
+   $$('[data-br]').forEach(b=>b.onclick=async()=>{const x=L.find(y=>y.nome===b.dataset.br);if(confirm('Restaurar '+x.nome+'? A versão atual vai para um backup _antes-restaurar_.')){try{await vacDemora(Store.restaurar(x),'Restaurar')}catch(e){toast(e&amp;&amp;e.vacTrava?e.message:'Não consegui restaurar ('+(e&amp;&amp;e.message||e)+'). Nada foi restaurado.',1);App.render()}}})},dir=Store.dir,c=BK_LISTA,nomes=L=>JSON.stringify(L.map(x=>[x.nome,x.antigo])),velha=c.L&amp;&amp;c.dir===dir?c.L:null;if(velha)pinta(velha);
+   const L=await Store.listBackups();if(Store.dir!==dir)return;if(!velha||nomes(L)!==nomes(velha)){BK_LISTA={dir,L};if(bk.isConnected)pinta(L)}}}};   /* juiz da coordenação: pasta fora durante o Restaurar não ficava sem aviso */   /* RESTAURA-PASTA: restaurar confere a pasta da lista */
 
+let BK_LISTA={};   /* BK-LISTA: {dir, L} da última leitura */
 /* ---------- Modo TV ---------- */
 const TV={el:null,i:0,t:null,
  slides(){const all=eventosTodos();const ate=all.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();const de=addDays(ate,-30);const L=all.filter(e=>e.dia>=de&amp;&amp;!NAO_PERDA.has(classe(e)));const SE=statsEquip(L,de,ate);const nQ=SE.reduce((s,x)=>s+x.nQ,0),mQ=SE.reduce((s,x)=>s+x.mQ,0);
@@ -45809,7 +45867,7 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  }
  else if(op.k==='rap'){const L=D.rapidos||(D.rapidos=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
  else if(op.k==='rot'){const L=D.rotinas||(D.rotinas=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
- else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ev)ev({os:op.ac,...op.ev})}
+ else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;vacCamposFila(o,op.f,op.viu,['titulo']);o.atualizadaEm=op.em;if(op.ev)ev({os:op.ac,...op.ev})}
  else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
  else if(op.k==='tagvig'){const t=D.tags.find(x=>x.codigo===op.cod);/* 1.0.23 · A11 (auditoria 28/11/2026): na reaplicação da fila, segunda vigência da TAG com a mesma data de início não entra (a vigente deixaria de depender da data) */if(t&amp;&amp;!t.vigencias.some(v=>v.id===op.vig.id)){if(t.vigencias.some(v=>v.de===op.vig.de))console.warn('tagvig: vigência de '+op.cod+' começando em '+op.vig.de+' já existe; a outra fica de fora');else t.vigencias.push(clone(op.vig))}}
@@ -46455,7 +46513,8 @@ function formOS(o0,p={}){const ed=!!o0,o=o0||{equipamento:p.equipamento||App.eq|
   <label>Responsável<input id="oR" list="dlPessoasOS" value="${esc(nomeOS(o))}"><datalist id="dlPessoasOS">${vacPessoa.opcoes(esc)}</datalist></label><label>Prioridade<select id="oP">${PRIO.map(([v,n])=>`<option value="${v}"${o.prioridade===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label>Programada para<input type="date" id="oZ" value="${esc(o.programadaPara||'')}"></label><label><span>Nota/OS SAP PM ${help('Opcional: o número da nota ou da OS no SAP PM, quando a manutenção abre lá também. Guardado como texto.')}</span><input id="oS" value="${esc(o.sapNota||'')}"></label></div>`,
   aoAbrir:bg=>{if(ed)ini=ler(bg)},acao:bg=>{const f=ler(bg);if(!f.equipamento||!f.titulo){toast('Escolha o equipamento e diga o que fazer',1);return false}
-   if(ed){/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length)Store.commit({k:'osc',ac:o0.id,f:m,ev:{tipo:'edição'}});return}
+   if(ed&amp;&amp;!vacConfereTextos(ini,Store.data.os.find(x=>x.id===o0.id)||ini,[{k:'titulo',nome:'O que fazer',el:$('#oT',bg)},{k:'descricao',nome:'Detalhe',el:$('#oD',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+   if(ed){/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length){const viu={};for(const k of['titulo','descricao'])if(k in m)viu[k]=ini[k]||'';Store.commit({k:'osc',ac:o0.id,f:m,...(Object.keys(viu).length?{viu}:{}),ev:{tipo:'edição'}})}return}
    const it={id:novoId('OS'),...f,status:f.programadaPara?'programada':'aberta',origem:o.origem||{tipo:'manual'},criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:[]};
    Store.commit({k:'os',it});if(p.anomalia)Store.commit({k:'anom',it:{...p.anomalia,os:it.id}});App.osSel=it.id;toast('OS aberta: '+it.id)}})}
 /* 1.0.22 · MAN-01 (pedido do responsável, 22/11/2026): importar o atendimento do app "Manutenção" (QR pela webcam, leitor comum vacQR, ou
@@ -47029,10 +47088,13 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    Campos diferentes mudados em duas estações ao mesmo tempo ficam os dois; o mesmo campo fica com a última gravação, e as duas ficam no histórico. */
 /* ANX-10 (consultoria QA r3, 21/12/2026 · contrato 8): comentário, evidência, etapa marcada, evento do histórico e auditoria guardam porId ao lado do nome
    (campo aditivo); a tela mostra o nome atual pelo ID. Registro antigo sem ID mostra o nome guardado e não é ligado a ninguém. */
+/* OBS-DUAS: na edição, op.so diz os campos que a pessoa mudou; os outros ficam como estão na base */
+const soMudou=op=>op.so?Object.fromEntries(Object.entries(op.it).filter(([k])=>op.so.includes(k))):op.it;
+const vistoDe=(ini,L,f)=>{const v={};for(const k of L)if(k in f)v[k]=ini[k]||'';return Object.keys(v).length?{viu:v}:{}};
 function applyOp(D,op){
  const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),...x})};
  if(op.k==='nova'){if(!A.some(a=>a.id===op.a.id)){A.push(clone(op.a));ev({acao:op.a.id,tipo:'criação',para:op.a.status,resp:op.a.responsavel||''})}}
- else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;for(const[k,v]of Object.entries(op.f))a[k]=v;a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
+ else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const s0=(a.suporte||{}).txt;vacCamposFila(a,op.f,op.viu,['titulo']);if(op.viuSup!=null&amp;&amp;a.suporte)a.suporte={...a.suporte,txt:vacTextoFila(s0,a.suporte.txt,op.viuSup)};a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
  else if(op.k==='imp'){const I=D.importacoes||(D.importacoes=[]);if(!I.some(x=>x.id===op.it.id))I.push(clone(op.it))}
  else if(op.k==='pes'){if(!op.pid)return D;const P=D.pessoal||(D.pessoal={}),X=P[op.pid]||(P[op.pid]={});
@@ -47049,8 +47111,8 @@ function applyOp(D,op){
   X.atualizadoEm=op.em}
  else if(op.k==='pjItem'&amp;&amp;['decisoes','entregas'].includes(op.lista)){const pj=(D.projetos||[]).find(x=>x.id===op.pid);if(!pj)return D;const L=pj[op.lista]||(pj[op.lista]=[]),iid=op.it?op.it.id:op.itId,i=L.findIndex(x=>x.id===iid);
   if(op.del){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]={...L[i],...op.it};else L.push({...clone(op.it),em:op.em,por:op.por});pj.atualizadoEm=op.em}
- else if(op.k==='proj'){const L=D.projetos||(D.projetos=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it,atualizadoEm:op.em};else L.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
- else if(op.k==='kas'){const K=D.kas||(D.kas=[]);const i=K.findIndex(x=>x.id===op.it.id);if(i>=0)K[i]={...K[i],...op.it,atualizadoEm:op.em};else K.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
+ else if(op.k==='proj'){const L=D.projetos||(D.projetos=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0){L[i]={...L[i],atualizadoEm:op.em};vacCamposFila(L[i],soMudou(op),op.viu,['nome'])}else L.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
+ else if(op.k==='kas'){const K=D.kas||(D.kas=[]);const i=K.findIndex(x=>x.id===op.it.id);if(i>=0){K[i]={...K[i],atualizadoEm:op.em};vacCamposFila(K[i],soMudou(op),op.viu,['titulo','area','baseline','meta','resultado'])}else K.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  return D}
 
 /* tempos por status e por responsável (dias corridos), pelo histórico em intervalos; responsável só conta com a ação aberta */
@@ -47404,15 +47466,17 @@ function euRel(){const C=App.euRel||(App.euRel={modelo:'status',per:App.euPer||'
   <iframe id="relPrev" sandbox="" title="Prévia do relatório" style="width:100%;height:480px;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe></div>
   ${cmpHtml()}
   <div class="sec2"><h3>Histórico <span class="pill">${H.length}</span></h3>${H.length?`<div class="tw"><table class="t" id="relHist"><tr><th>Emitido em</th><th>Modelo</th><th>Período</th><th>Saída</th><th></th></tr>${H.map(r=>`<tr><td>${brh(r.em)}</td><td>${esc((MODELOS.find(m=>m[0]===r.cfg.modelo)||[0,r.cfg.modelo])[1])}</td><td>${['atividade','projeto'].includes(r.cfg.modelo)?'—':esc(r.per.nome+' · '+br(r.per.ini)+' a '+br(r.per.fim))}</td><td>${esc({outlook:'Outlook',pdf:'PDF',xlsx:'Excel'}[r.saida]||r.saida)}</td><td style="white-space:nowrap"><button class="b sm" data-relver="${esc(r.id)}">Ver</button> ${!['atividade','projeto'].includes(r.cfg.modelo)?`<button class="b sm" data-relcmp="${esc(r.id)}">Comparar com agora</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="vz">Nenhum relatório emitido ainda. Cada envio (Outlook, PDF ou Excel) fica guardado aqui, só para você.</div>'}</div>`}
-function suporteEu(a){const s=a.suporte||{};
+function suporteEu(a){const s=a.suporte||{},iniS={txt:s.txt||''};
  janela({titulo:'Preciso de suporte · '+a.titulo,ok:'Gravar',corpo:`<label>O que precisa<textarea id="sTxt" rows="3" style="width:100%">${esc(s.txt||'')}&lt;/textarea></label>
   <div class="g2"><label>De quem<input id="sDe" list="sPes" value="${esc(s.de||'')}"><datalist id="sPes">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></label><label>Até quando<input id="sAte" type="date" value="${esc(s.ate||'')}"></label></div>
   <div class="g2"><label>Situação do suporte<select id="sEst">${SUP_EST.map(([v,n])=>`<option value="${v}"${(supEst(s)||'solicitado')===v?' selected':''}>${n}</option>`).join('')}</select></label><label>Impacto se não vier<select id="sImp">${IMPACTO.map(([v,n])=>`<option value="${v}"${(s.impacto||'medio')===v?' selected':''}>${n}</option>`).join('')}</select></label></div>
   ${temSup(a)?'<p class="small"><button class="b sm" type="button" id="sLimpa">Suporte resolvido</button></p>':''}`,
-  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{Store.commit({k:'campos',ac:a.id,f:{suporte:{...s,estado:'resolvido',resolvidoEm:new Date().toISOString()}},ev:{tipo:'suporte',de:supNome(supEst(s)),para:'Resolvido: '+(s.txt||'')}});bg.remove();render()}},
-  acao:bg=>{const txt=$('#sTxt',bg).value.trim();if(!txt){toast('Diga o que precisa',1);return false}const de=$('#sDe',bg).value.trim(),dp=vacPessoa.deTexto?vacPessoa.deTexto(de):{id:'',nome:de};
+  aoAbrir:bg=>{const l=$('#sLimpa',bg);if(l)l.onclick=()=>{const s=(Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{};Store.commit({k:'campos',ac:a.id,f:{suporte:{...s,estado:'resolvido',resolvidoEm:new Date().toISOString()}},ev:{tipo:'suporte',de:supNome(supEst(s)),para:'Resolvido: '+(s.txt||'')}});bg.remove();render()}},
+  acao:bg=>{const txt=$('#sTxt',bg).value.trim();if(!txt){toast('Diga o que precisa',1);return false}
+   if(!vacConfereTextos(iniS,{txt:((Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{}).txt||''},[{k:'txt',nome:'O que precisa',el:$('#sTxt',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+   const s=(Store.data.acoes.find(x=>x.id===a.id)||a).suporte||{},txtF=txt===vacTextoPuro(iniS.txt)?s.txt||txt:txt;const de=$('#sDe',bg).value.trim(),dp=vacPessoa.deTexto?vacPessoa.deTexto(de):{id:'',nome:de};
    const est=$('#sEst',bg).value,imp=$('#sImp',bg).value,agora=new Date().toISOString();
-   Store.commit({k:'campos',ac:a.id,f:{suporte:{txt,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null}},ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
+   Store.commit({k:'campos',ac:a.id,viuSup:iniS.txt||'',f:{suporte:{txt:txtF,de:dp.nome||de,deId:dp.id||'',ate:$('#sAte',bg).value||null,em:s.em||agora,estado:est,impacto:imp,resolvidoEm:est==='resolvido'?(s.resolvidoEm||agora):null}},ev:{tipo:'suporte',de:supEst(s)?supNome(supEst(s)):'',para:supNome(est)+': '+txt}});render()}})}
 function ligarEu(){const A=id=>Store.data.acoes.find(a=>a.id===id),id=euId();
  $$('[data-euper]').forEach(b=>b.onclick=()=>{App.euPer=b.dataset.euper;LS.set('inic.eu.per',App.euPer);render()});
  $$('[data-euvis]').forEach(b=>b.onclick=()=>{App.euVis=b.dataset.euvis;LS.set('inic.eu.vis',App.euVis);render()});
@@ -47544,6 +47608,8 @@ function adiar(a){janela({titulo:a.prazo?'Adiar prazo':'Pôr prazo',corpo:`<div 
 /* nova ação / edição. p = dados iniciais (de #nova= vindo de outra página, da ficha ou do KAS) */
 function formAcao(a0,p={}){const ed=!!a0,a=a0||{projeto:p.projeto||'',titulo:p.titulo||'',descricao:p.descricao||'',responsavel:p.responsavel||'',apoios:p.apoios||[],prioridade:p.prioridade||'media',prazo:p.prazo||'',origem:p.origem||{tipo:'manual'},vinculos:p.vinculos||[]};
  const vin=t=>(a.vinculos||[]).filter(v=>v.tipo===t).map(v=>v.cod).join(', ');const o=a.origem||{tipo:'manual'};
+ const lerVs=bg=>{const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean),vs=[];for(const[tp,id]of[['ordem','vOr'],['equipamento','vEq'],['codigo','vCo'],['lote','vLo']]){const el=$('#'+id,bg);for(const c of el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):lista(el.value))vs.push({tipo:tp,cod:c})}for(const v of(a.vinculos||[]))if(!['ordem','equipamento','codigo','lote'].includes(v.tipo))vs.push(v);return vs};
+ const ini=ed?{...a0,pj:a0.projeto||null}:null;   /* OBS-DUAS: como estava ao abrir */
  const parecidas=()=>{const V=(a.vinculos||[]).filter(v=>['equipamento','codigo','ordem'].includes(v.tipo));if(!V.length&amp;&amp;!(o.tipo!=='manual'&amp;&amp;o.ref))return[];
   return Store.data.acoes.filter(x=>visivel(x)&amp;&amp;aberta(x)&amp;&amp;x.id!==(a0||{}).id&amp;&amp;((o.ref&amp;&amp;(x.origem||{}).ref===o.ref)||(x.vinculos||[]).some(v=>V.some(w=>w.tipo===v.tipo&amp;&amp;String(w.cod)===String(v.cod)))))};
  const P=ed?[]:parecidas();
@@ -47566,12 +47632,12 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{projeto:p.projeto||'',titulo:p.t
   <label><span>Código de parada ${help('Código do catálogo de paradas (ex.: FAL), para ligar ações do mesmo problema.')}</span><input id="vCo" value="${esc(vin('codigo'))}"></label>
   <label>Lote<input id="vLo" value="${esc(vin('lote'))}"></label></div>`,
   acao:bg=>{const t=$('#aT',bg).value.trim();if(!t){toast('Diga o que fazer',1);return false}
-   const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean);const vs=[];for(const[tp,id]of[['ordem','vOr'],['equipamento','vEq'],['codigo','vCo'],['lote','vLo']]){const el=$('#'+id,bg);for(const c of el.multiple?[...el.selectedOptions].map(o=>o.value).filter(Boolean):lista(el.value))vs.push({tipo:tp,cod:c})}
-   for(const v of(a.vinculos||[]))if(!['ordem','equipamento','codigo','lote'].includes(v.tipo))vs.push(v);
+   const lista=s=>s.split(',').map(x=>x.trim()).filter(Boolean),vs=lerVs(bg);
+   if(ed&amp;&amp;!vacConfereTextos(ini,Store.data.acoes.find(x=>x.id===a0.id)||ini,[{k:'titulo',nome:'O que fazer',el:$('#aT',bg)},{k:'descricao',nome:'Detalhe',el:$('#aD',bg)},{k:'proximosPassos',nome:'Próximos passos',el:$('#aNx',bg)},{k:'comentarioPublico',nome:'Comentário para o relatório',el:$('#aCp',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
    const R=$('#aR',bg).value.trim(),Ap=lista($('#aA',bg).value),Pr=$('#aP',bg).value,PC=pessoaCampos(R,Ap,ed?a0:(p.responsavelId?{responsavel:p.responsavel,responsavelId:p.responsavelId}:null));   /* ATV-PES: o responsável sugerido com ID (a sessão) fica com o ID se não for trocado */
    const Nx=$('#aNx',bg).value.trim(),Cp=$('#aCp',bg).value.trim(),Pj=$('#aPj',bg).value||null;
-   if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};if(Nx!==(a0.proximosPassos||''))f.proximosPassos=Nx;if(Cp!==(a0.comentarioPublico||''))f.comentarioPublico=Cp;if(Pj!==(a0.projeto||null))f.projeto=Pj;
-    const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;Store.commit({k:'campos',ac:a0.id,f,ev:{tipo:'edição',para:''}});
+   if(ed){/* OBS-DUAS: só o que a pessoa mudou; o resto fica como a outra estação deixou */const f={},D0=$('#aD',bg).value.trim();for(const[k,v]of[['titulo',t],['descricao',D0],['proximosPassos',Nx],['comentarioPublico',Cp]])if(v!==vacTextoPuro(ini[k]))f[k]=v;if($('#aA',bg).value!==ini.ap){f.apoios=PC.apoios;f.apoiosIds=PC.apoiosIds}if(JSON.stringify(vs)!==ini.vs)f.vinculos=vs;if(Pj!==ini.pj)f.projeto=Pj;
+    const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;if(Object.keys(f).length)Store.commit({k:'campos',ac:a0.id,f,...vistoDe(ini,['titulo','descricao','proximosPassos','comentarioPublico'],f),ev:{tipo:'edição',para:''}});
     if(Pr!==a0.prioridade)Store.commit({k:'campos',ac:a0.id,f:{prioridade:Pr},ev:{tipo:'prioridade',de:a0.prioridade,para:Pr}});
     if(!mesmaR)Store.commit({k:'campos',ac:a0.id,f:{responsavel:PC.responsavel,responsavelId:PC.responsavelId},ev:{tipo:'responsável',de:nomeResp(a0),deId:vacPessoa.id(a0.responsavel,a0.responsavelId),para:PC.responsavel,paraId:PC.responsavelId}});return}
    const d=new Date(),p2=n=>String(n).padStart(2,'0'),id=`AC-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
@@ -47579,7 +47645,7 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{projeto:p.projeto||'',titulo:p.t
    const nova={id,titulo:t,descricao:$('#aD',bg).value.trim(),status:'a fazer',prioridade:Pr,responsavel:PC.responsavel,responsavelId:PC.responsavelId,apoios:PC.apoios,apoiosIds:PC.apoiosIds,prazo:Z,prazoOriginal:Z,criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,
     origem:{...(o.tipo===O?o:{}),tipo:O},vinculos:vs,checklist:(p.checklist||[]).map(x=>({id:uid('c'),txt:x,feito:false})),comentarios:[],evidencias:[],...(Nx?{proximosPassos:Nx}:{}),...(Cp?{comentarioPublico:Cp}:{}),...(Pj?{projeto:Pj}:{})};
    Store.commit({k:'nova',a:nova});App.sel=id;App.tab='acoes';toast('Ação criada: '+id);render()},
-  aoAbrir:bg=>{bg.querySelectorAll('[data-ir-acao]').forEach(x=>x.onclick=e=>{e.preventDefault();bg.remove();App.sel=x.dataset.irAcao;ir('acoes')})}})}
+  aoAbrir:bg=>{if(ed){ini.ap=$('#aA',bg).value;ini.vs=JSON.stringify(lerVs(bg))}bg.querySelectorAll('[data-ir-acao]').forEach(x=>x.onclick=e=>{e.preventDefault();bg.remove();App.sel=x.dataset.irAcao;ir('acoes')})}})}
 
 /* 1.1.0 · INI-03: Importar dados em cada programa (KAS, OSM, 5S, programas do Portal e Ações): importação comum de AÇÕES colando
    do Excel ou CSV, com prévia. Colunas pelo nome: título (obrigatório), responsável, prazo, status, prioridade, descrição.
@@ -47684,7 +47750,7 @@ const AnexoAc={MAX:20*1024*1024,
   try{f=await(await this.handle(path)).getFile()}catch(e){return toast('Não encontrei '+path+' na pasta: o arquivo foi movido ou apagado.',1)}
   const tipo=this.previa(nome),u=URL.createObjectURL(tipo?new Blob([f],{type:tipo}):f),baixar=()=>{const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove()};
   if(!tipo){baixar();toast(nome+': formato sem prévia no aplicativo; o arquivo foi baixado.')}else if(!window.open(u,'_blank'))baixar();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
-function formProj(p0){const p=p0||{nome:'',objetivo:'',dono:vacPessoa.nome(euId(),user())||'',donoId:euId()||'',prazo:'',status:'ativo'};
+function formProj(p0){const iniP=p0?{...p0,dono:vacPessoa.nome(p0.donoId,p0.dono)||'',status:p0.status||'ativo'}:null;const p=p0||{nome:'',objetivo:'',dono:vacPessoa.nome(euId(),user())||'',donoId:euId()||'',prazo:'',status:'ativo'};
  janela({titulo:p0?'Editar projeto':'Novo projeto',ok:p0?'Gravar':'Criar projeto',corpo:`${dlPessoas()}<div class="fgrid"><label class="wf">Nome *<input id="pjN" maxlength="120" value="${esc(p.nome)}"></label>
   <label class="wf">Objetivo<textarea id="pjO" rows="2">${esc(p.objetivo||'')}&lt;/textarea></label>
   <label>Dono<input id="pjD" list="dlP" value="${esc(vacPessoa.nome(p.donoId,p.dono)||'')}"></label><label>Prazo<input type="date" id="pjZ" value="${esc(p.prazo||'')}"></label>
@@ -47692,7 +47758,8 @@ function formProj(p0){const p=p0||{nome:'',objetivo:'',dono:vacPessoa.nome(euId(
   acao:bg=>{if(typeof vacPodeAqui==='function'&amp;&amp;!vacPodeAqui('lancar')){toast('Seu perfil não permite lançar ou editar nesta página.',1);return false}const n=$('#pjN',bg).value.trim();if(!n){toast('Dê um nome ao projeto',1);return false}const dt=$('#pjD',bg).value.trim();
    const dono=p0&amp;&amp;dt===vacPessoa.nome(p0.donoId,p0.dono)?{nome:dt,id:p0.donoId||''}:!p0&amp;&amp;dt===p.dono&amp;&amp;p.donoId?{nome:dt,id:p.donoId}:vacPessoa.deTexto(dt);   /* contrato 8: guarda o ID; nome ambíguo fica sem ID */
    const it={id:p0?p0.id:'PJ-'+new Date().getFullYear()+'-'+Math.random().toString(36).slice(2,6).toUpperCase(),nome:n,objetivo:$('#pjO',bg).value.trim(),dono:dono.nome||dt,donoId:dono.id||'',prazo:$('#pjZ',bg).value||null,status:$('#pjS',bg).value};
-   Store.commit({k:'proj',it});App.projSel=it.id;toast((p0?'Projeto gravado: ':'Projeto criado: ')+n);render()}})}
+   if(p0){if(!vacConfereTextos(iniP,(Store.data.projetos||[]).find(x=>x.id===p0.id)||iniP,[{k:'nome',nome:'Nome',el:$('#pjN',bg)},{k:'objetivo',nome:'Objetivo',el:$('#pjO',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+    const so=Object.keys(it).filter(k=>k!=='id'&amp;&amp;String(it[k]??'')!==vacTextoPuro(iniP[k]));if(so.length)Store.commit({k:'proj',it,so,...vistoDe(iniP,['nome','objetivo'],Object.fromEntries(so.map(k=>[k,1])))})}else Store.commit({k:'proj',it});App.projSel=it.id;toast((p0?'Projeto gravado: ':'Projeto criado: ')+n);render()}})}
 function viewKas(){const K=(Store.data.kas||[]).slice().sort((a,b)=>String(b.criadoEm||'').localeCompare(String(a.criadoEm||'')));const sel=App.kasSel&amp;&amp;K.find(k=>k.id===App.kasSel);
  const nAc=k=>Store.data.acoes.filter(a=>(a.origem||{}).tipo==='kas'&amp;&amp;(a.origem||{}).ref===k.id);
  return`<div class="row barra"><span class="small muted">${K.length} KAS · ${K.filter(k=>k.status==='implantada').length} implantado(s)</span><span class="sp"></span><button class="b" data-importar="kas">Importar dados</button><button class="b pri" id="kNovo">+ Novo KAS</button></div>
@@ -47701,7 +47768,7 @@ function viewKas(){const K=(Store.data.kas||[]).slice().sort((a,b)=>String(b.cri
   <div class="row btns"><button class="b sm" data-ked>Editar</button><button class="b sm pri" data-kac>+ Ação deste KAS</button></div>
   ${[['Problema',sel.problema],['Proposta',sel.proposta],['Linha de base',sel.baseline],['Meta',sel.meta],['Resultado',sel.resultado]].map(([l,v])=>`<div class="sec2"><h4>${l}</h4><div class="small">${esc(v||'—')}</div></div>`).join('')}
   <div class="sec2"><h4>Ações</h4>${nAc(sel).map(a=>`<div class="small"><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.id)}</a> ${esc(a.titulo)} · <span class="pill ${stCls(a.status)}">${esc(stNome(a.status))}</span></div>`).join('')||'<div class="small muted">Nenhuma ação ainda.</div>'}</div></aside>`:''}</div>`}
-function formKas(k0){const k=k0||{titulo:'',status:'ideia',dono:user()||'',area:'',problema:'',proposta:'',baseline:'',meta:'',resultado:''};
+function formKas(k0){const iniK=k0?{...k0}:null,k=k0||{titulo:'',status:'ideia',dono:user()||'',area:'',problema:'',proposta:'',baseline:'',meta:'',resultado:''};
  janela({titulo:k0?'Editar KAS':'Novo KAS',ok:k0?'Gravar':'Criar KAS',corpo:`${dlPessoas()}<div class="fgrid"><label class="wf">Título *<input id="kT" value="${esc(k.titulo)}"></label>
   <label>Situação<select id="kS">${KAS_ST.map(([v,n])=>`<option value="${v}"${k.status===v?' selected':''}>${n}</option>`).join('')}</select></label><label>Dono<input id="kD" list="dlP" value="${esc(k.dono)}"></label><label>Área<input id="kA" value="${esc(k.area)}"></label>
   <label class="wf"><span>Problema ${help('O que acontece hoje, com número quando houver. Ex.: setup de troca de catálogo leva 48 min em média.')}</span><textarea id="kP">${esc(k.problema)}&lt;/textarea></label>
@@ -47710,7 +47777,9 @@ function formKas(k0){const k=k0||{titulo:'',status:'ideia',dono:user()||'',area:
   <label class="wf"><span>Resultado ${help('O valor de depois, medido do mesmo jeito da linha de base. O ganho validado (KAS-02) depende de método e fica para depois.')}</span><input id="kR" value="${esc(k.resultado)}"></label></div>`,
   acao:bg=>{const t=$('#kT',bg).value.trim();if(!t){toast('Dê um título',1);return false}const g=id=>$('#'+id,bg).value.trim();
    const it={id:k0?k0.id:'KAS-'+new Date().getFullYear()+'-'+Math.random().toString(36).slice(2,6).toUpperCase(),titulo:t,status:g('kS'),dono:g('kD'),area:g('kA'),problema:g('kP'),proposta:g('kPr'),baseline:g('kB'),meta:g('kM'),resultado:g('kR')};
-   Store.commit({k:'kas',it});App.kasSel=it.id;render()}})}
+   if(k0){const T=[['titulo','Título','kT'],['problema','Problema','kP'],['proposta','Proposta','kPr'],['baseline','Linha de base','kB'],['meta','Meta','kM'],['resultado','Resultado','kR'],['area','Área','kA']];
+    if(!vacConfereTextos(iniK,(Store.data.kas||[]).find(x=>x.id===k0.id)||iniK,T.map(([k,nome,i])=>({k,nome,el:$('#'+i,bg)})),()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+    const so=Object.keys(it).filter(k=>k!=='id'&amp;&amp;it[k]!==vacTextoPuro(iniK[k]));if(so.length)Store.commit({k:'kas',it,so,...vistoDe(iniK,T.map(x=>x[0]),Object.fromEntries(so.map(k=>[k,1])))})}else Store.commit({k:'kas',it});App.kasSel=it.id;render()}})}
 function viewOsm(){return`<div class="card"><h2 class="ttl">OSM</h2><p>A importação das observações da plataforma oficial (E7) entra quando houver uma <b>amostra descaracterizada da planilha</b> (colunas, ID, status e datas). Sem a amostra não dá para garantir que a reimportação não duplica nem perde ações.</p>
  <p class="small muted">Enquanto isso, ações de OSM podem ser criadas em Ações com a origem "OSM" (e o número da OSM no título): elas já entram no quadro, em Pendências e ações da Visão da linha e nos tempos.</p><button class="b" id="osmNova">+ Ação de OSM</button> <button class="b" data-importar="osm">Importar dados</button></div>`}
 function viewS5(){return`<div class="card"><h2 class="ttl">5S</h2><p>As auditorias 5S entram junto com o motor de checklist de AM/TPM (E13), quando os padrões técnicos chegarem. Nenhum critério é inventado aqui.</p>
@@ -49442,7 +49511,7 @@ function velhaNome(D,al){const r=(L,p)=>(L||[]).concat(p||[]).find(x=>x&amp;&amp
  return al.k==='ponto'?'Ponto '+(r(D.pontos,PONTOS_PADRAO).numero||al.id):al.k==='area'?'Área '+(r(D.areas,AREAS_PADRAO).nome||al.id):al.k==='vinculo'?al.id:al.k==='foto'||al.k==='fotoDono'?'Foto '+al.id.split('/').pop():al.k==='posto'?'Posto '+(r(D.postos).op||al.id):
   al.k==='chk'?'Checklist '+(r(D.checklists).titulo||al.id):al.k==='form'?'Formulário '+(r(D.formularios).titulo||al.id):al.k==='modelo'?'Modelo '+(r(D.modelosForm).nome||al.id):al.k==='feito'?'Checklist '+al.id.split('|').join(' '):'Limpeza '+al.id.split('|').join(' ')}
 /* o valor em palavras; bloco (avaliação, desvio, tarefas, fotos, pessoas por turno) diz o que tem dentro, sem nome interno */
-function velhaValor(D,g,v,al){v=v||{};const L=Object.values(v),n=x=>Math.round(+x*10)/10,asp=t=>`“${t.length>80?t.slice(0,79)+'…':t}”`,pl=(q,um,muitos)=>q+' '+(q===1?um:muitos);
+function velhaValor(D,g,v,al){v=v||{};const L=Object.values(v),n=x=>Math.round(+x*10)/10,livre=/^(obs|como|crit|nota|anomalias|exec|desvio)$/.test(g),asp=t=>`“${t.length>80&amp;&amp;!livre?t.slice(0,79)+'…':t}”`/* OBS-DUAS: texto livre vai inteiro, porque o que saiu da base só fica neste aviso */,pl=(q,um,muitos)=>q+' '+(q===1?um:muitos);
  if(g==='posicao')return L[0]==null?'sem posição':`${n(v.x)} × ${n(v.y)}`;if(g==='pol')return L[0]?'contorno de '+String(L[0]).trim().split(/\s+/).length+' cantos':'sem contorno';
  if(g==='ativo')return v.ativo?'ativo':'desativado';if(g==='marca'||g==='feito')return L[0]?'feito':'não feito';if(al.k==='vinculo')return v.local==null?'sem local':velhaNome(D,{k:'ponto',id:v.local});
  if(g==='status'){const st=v.status,q={concluido:v.concluidoPor,confirmado:v.confirmadoPor,cancelado:v.canceladoPor}[st];return asp(st==='concluido'?'Concluído':(FM_ST[st]||[st||'Aberto'])[0])+(q?', por '+q:'')}
@@ -80066,70 +80135,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "3943d70fa88c945aa1ddf813d9f5b77d7cb9a985f06278233895e00b183f26dd",
-      "bytes": 3229518
+      "sha256": "406e24532e174f854c81d2d29fb1ad52957a48da5d52c15618ddeae97de36e4e",
+      "bytes": 3236769
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "96e957004a5e0040b05814c967e6c1d1c65ecbcbad416459a26ec8a15a3afb37",
-      "bytes": 1406186
+      "sha256": "0b4887de84103cfb69ce9253e728438b0b734f66df51db90362b7a1594d65e02",
+      "bytes": 1410847
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "b0e7343c9b4675aae38ffaa2aa24a749c184215ba98859f1befee5e9fd07134f",
-      "bytes": 2026088
+      "sha256": "475203b37d1c8affb5d818bdf90d37a5b23bdd1fed8c632497e73a8f3450eb7a",
+      "bytes": 2030760
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "07fb95fb8c9e543244c63ca5c1483e764d52429d864366711ebc69a34e332952",
-      "bytes": 1203539
+      "sha256": "46f0546bb86b809a76ab0d073d6cfde953479307b34b894812b63461039da8ec",
+      "bytes": 1208677
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "60fb7625a5d6789200c4d954f507b45923fed7c4876d5a2358ff8e97184248ec",
-      "bytes": 1121513
+      "sha256": "775f9966e2cf26a35c34e72d7a0fcc0531990a4908488cc9fda4d922b8c9c3a2",
+      "bytes": 1126467
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "057d3029199f2d57a5b59f3187ac48be65643a52fd6f9a7c8cacbd04f6d11304",
-      "bytes": 1065526
+      "sha256": "8dd0923a81144f08d024ff16cae9d2b8b6b606fe54deb829531104f64302cf50",
+      "bytes": 1073181
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.9",
-      "sha256": "9470914c99ec0c54e397c29696dea66b18347d85d96c4dc825f5aa8f2c95dd18",
-      "bytes": 1944594
+      "sha256": "63f6cba8a64ba694070b59cbf1bc4676c55bf905a866e12695057e221d7a1ff1",
+      "bytes": 1949362
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9cfb6c499ca4369bad69d59218c882c520731ea8ddef4fae6d507134cc2d1ede",
-      "bytes": 898153
+      "sha256": "4f9ed63348ed87a06b2d9a6ddd88d86f99034441105ae5c7a66c817b5ad67003",
+      "bytes": 902765
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.19",
-      "sha256": "25c4a569a47635fdbcc29288401374546143d7c40722feb4f2b5eafc9ff93615",
-      "bytes": 2084095
+      "sha256": "70de8b757ab3c3006302cc476945e7237ab39de7e18d58fd920d7980cc54bd02",
+      "bytes": 2088707
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e609f7b8405e9caf0e034eacd1c9faae02558e0fb1e47dd0306a91765ace5ed5",
+  "enginesSha256": "4179c2c684a193d3934602819530afbb2cad5ebc4d9ed26a94d7deb5d29aea3c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -294,6 +294,8 @@ test('R01-VELHA 12 · a faixa fala com os nomes da tela; a alteração de área 
   for(const g of F){const t=r(`velhaCampo({k:'${k}'},'${g}')`);assert.ok(t!=='outro campo','sem nome: '+k+'.'+g);if(!['nome','tipo','ponto','posto','pontos','equipamento','equipamentos','prazo','turno','obs','tarefas','fotos','status','evento','criticidade','efetividade','pessoas','parametro','unidade','nominal','componente','local','validade','carga','ordem','executor'].includes(g))assert.notEqual(t,g,k+'.'+g)}
  const diz=(g,v)=>{A.ctx.v=v;return r(`velhaValor({},'${g}',v,{k:'form'})`)};
  assert.equal(diz('exec',{exec:{aval:{a:'ok',b:'nc'},pend:'falta peça'}}),'2 itens avaliados (1 não conforme), pendência “falta peça”');assert.equal(diz('desvio',{desvio:{acao:'trocar vedação',plano:'AC-7'}}),'ação “trocar vedação”, plano “AC-7”');
+ /* OBS-DUAS: o texto livre que saiu da base só fica neste aviso: vai inteiro */
+ const longo='Observação fictícia '.repeat(20).trim();assert.ok(diz('obs',{obs:longo}).includes(longo));assert.ok(diz('exec',{exec:{pend:longo}}).includes(longo));assert.ok(diz('titulo',{titulo:longo}).length<100);
  assert.equal(diz('pessoas',{pessoas:{T1:'Ana',T2:''}}),'T1: Ana');assert.equal(diz('min',{min:12}),'“12”');
  r("Store.data.auditoria=Array.from({length:5000},(_,i)=>({em:'2026-12-23T09:00:00.000Z',por:'x',k:'local',id:'op'+i,ref:'pt'+i}))");
  const n=r("JSON.stringify(velhaViu({k:'area',it:{id:'preparo',pts:['1','pt7']}},Store.data,[])).length");assert.ok(n<2000,'_viu de área com '+n+' caracteres');
