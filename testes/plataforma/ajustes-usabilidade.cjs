@@ -5,7 +5,7 @@
 // filtros das Ordens numa faixa; dados da base nas Configurações da Produção em texto normal.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch(require('./chromium.cjs')()); const erros = [];
@@ -53,6 +53,15 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       assert.match(await p.evaluate(() => location.hash), /^#\/equip(\?|$)/, 'aba Equipamentos da Produção abre a página Equipamentos');
       await p.goBack(); await p.waitForTimeout(800); assert.match(await p.evaluate(() => location.hash), /^#\/oee/, 'Voltar retorna à Produção');
       console.log('ok Produção: Ordens em uma faixa, Configurações em texto normal, Equipamentos'); await p.close(); }
+    // 2b. Produção: trocar de subaba, de seção das Configurações ou de parte das Ordens abre do começo; redesenhar a mesma tela mantém a posição
+    for (const [hash, alvo] of [['#/oee?tab=history', '[data-grpsub="history|weekly"]'], ['#/oee?tab=stops', '[data-grpsub="stops|timeline"]'], ['#/oee?tab=config', '.cfg [data-sec="tags"]'], ['#/oee?tab=ordens', '[data-osub2="lista"]']]) {
+      const { p, f } = await abre(hash); await p.setViewportSize({ width: 1440, height: 500 }); await f.locator(alvo).first().waitFor({ state: 'attached' });
+      const y = () => p.evaluate(() => Math.round(scrollY)), para = async () => { let v = await y(), n = 0; for (let i = 0; i < 40 && n < 5; i++) { await p.waitForTimeout(60); const w = await y(); n = w === v ? n + 1 : 0; v = w; } return v; };
+      await p.evaluate(() => scrollTo(0, 0)); await para(); const abas = await p.evaluate(() => Math.round(document.querySelector('.module-tabs').getBoundingClientRect().top + scrollY));
+      await p.evaluate(() => scrollTo(0, 450)); const desce = await para(); assert.ok(desce > abas, hash + ': a página rolou além das abas ' + [desce, abas]);
+      await f.evaluate(() => renderNow()); assert.equal(await para(), desce, hash + ': redesenhar a mesma tela mantém a posição');
+      await f.evaluate(s => document.querySelector(s).click(), alvo); const fim = await para(); assert.ok(fim <= abas, hash + ': a outra parte abre do começo ' + [fim, abas, desce]); await p.close(); }
+    console.log('ok Produção: subaba, seção das Configurações e parte das Ordens abrem do começo; a mesma tela mantém a posição');
     // 3. Agora na linha: previsão do catálogo
     { const { p, f } = await abre('#/inicio?tab=situacao'); const t = await f.evaluate(() => (document.querySelector('[data-agora]') || {}).innerText || '');
       assert.match(t, /Catálogo \d+ no plano do mês: .* falta .* término no ritmo atual/, 'Agora na linha mostra a previsão do catálogo');

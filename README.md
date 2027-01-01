@@ -17,7 +17,7 @@ npm ci
 npm run build
 npm run test:unit
 npm test
-npm run test:plataforma          # tudo; em fatias: -- --fatia 2/13
+npm run test:plataforma          # tudo; em fatias: -- --fatia 2/14
 npm run test:celular
 ```
 

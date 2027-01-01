@@ -156,6 +156,11 @@ async function demo(browser, port) {
   assert.deepEqual(r5, { a: ['escolha', ['N2']], b: 'gravado', ops: 1, prov: { N1: 'EQ18', N2: 'EQ18' } });
   ok('A3 a mesma N1 em outra proposta cria EQ16; nome igual pede escolha; "Usar o existente" só põe o código em cd.prov');
 
+  // AUTOR-ESPERA: a pessoa da sessão muda enquanto a pasta grava: o passo 1, já pedido, fica no nome de quem clicou
+  const r6 = await adm.evaluate(async f => { vacCelCaixa.receber(f); const c = Cad.confirmar; Cad.confirmar = async function (...a) { const r = await c.apply(this, a); localStorage.setItem('vac.userId', '3102'); return r; };
+    try { const r = await CadPasso1.aplicar(f, {}); return [r.estado, vacCelCaixa.lista('cd').find(i => i.p.id === f.id).passo1]; } finally { Cad.confirmar = c; localStorage.setItem('vac.userId', '3101'); } }, prop('20261202-3101-7-mn34', '3101', [['N1', 'Quadro de teste', 'EQ11']]));
+  assert.equal(r6[0], 'gravado'); assert.equal(r6[1].porId, '3101'); assert.equal(r6[1].por, 'ADM Fictício'); ok('A3b a pessoa muda durante a gravação: o passo 1 fica no nome de quem clicou');
+
   // A4) quem só consulta Equipamentos
   const G = '20261202-3101-5-ij90', PG = prop(G, '3101', [['N1', 'Painel', 'EQ11']]);
   await adm.evaluate(g => { vacCelCaixa.receber(g); localStorage.setItem('vac.userId', '3102'); localStorage.setItem('vac.user', 'Consulta Fictícia'); App.render(); }, PG);
@@ -175,7 +180,7 @@ async function demo(browser, port) {
   assert.deepEqual(depois.valida, []); assert.equal(depois.prob, antes.prob, 'propostaCel não gera problema no cadastro'); assert.equal(depois.ver, 3, 'schemaVersion igual');
   const exp1 = await exportsDe();
   // o único acréscimo permitido: os equipamentos novos aparecem como itens próprios (lista do cadastro e estados por equipamento); o resto é igual
-  const NOVOS = new Set(['EQ14', 'EQ15', 'EQ16', 'EQ17', 'EQ18']), tira = v => Array.isArray(v) ? v.filter(x => !(x && typeof x === 'object' && (NOVOS.has(x.codigo) || NOVOS.has(x.equipamento)))).map(tira) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tira(x)])) : v;
+  const NOVOS = new Set(['EQ14', 'EQ15', 'EQ16', 'EQ17', 'EQ18', 'EQ19']), tira = v => Array.isArray(v) ? v.filter(x => !(x && typeof x === 'object' && (NOVOS.has(x.codigo) || NOVOS.has(x.equipamento)))).map(tira) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tira(x)])) : v;
   assert.notEqual(exp1.oee, exp0.oee, 'os novos aparecem no export da Produção');
   assert.equal(JSON.stringify(tira(JSON.parse(exp1.oee))), JSON.stringify(tira(JSON.parse(exp0.oee))), 'exports da Produção iguais, fora os itens dos equipamentos novos');
   assert.equal(exp1.paradas, exp0.paradas, 'exports das Paradas iguais');

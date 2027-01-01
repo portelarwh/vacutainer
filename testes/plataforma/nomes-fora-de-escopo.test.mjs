@@ -31,7 +31,7 @@ test('a checagem acusa o nome que só existe dentro de outro bloco',()=>{
  assert.deepEqual(foraDeEscopo('const E=(()=>{const soma=1;return{soma}})();const x=E.soma;if(typeof naoExiste!=="undefined")x;'),[]);
 });
 const app=load(), ids=[...app.sources.keys()], REF=/@@vac:([\w/.-]+)@@/g;
-const B=Object.fromEntries(ids.filter(id=>/^(motor|comum|celular)\/|^modulo\/core\/(oee-hoje|inic-no-dia)$/.test(id)&&!/-css$|visual$/.test(id)).map(id=>{
+const B=Object.fromEntries(ids.filter(id=>/^(motor|comum|celular)\/|^modulo\/core\/(oee-hoje|inic-no-dia|gel-no-dia)$/.test(id)&&!/-css$|visual$/.test(id)).map(id=>{
  const codigo=scripts(app.text(id).replace(REF,'null'));return[id,{codigo,nomes:declarados(codigo)}]}));
 const incluidos=(id,v=new Set())=>{for(const m of app.text(id).matchAll(REF))if(B[m[1]]&&!v.has(m[1])){v.add(m[1]);incluidos(m[1],v)}return[...v]};
 for(const id in B)test('sem nome fora de escopo: '+id,()=>{

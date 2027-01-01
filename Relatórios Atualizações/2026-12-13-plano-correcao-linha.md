@@ -1,6 +1,6 @@
 # Plano de correção · Linha e entrada do celular (13/12/2026)
 
-Estado: vigente · atualizado 2026-12-13
+Estado: histórico · atualizado 2027-01-01. O que ainda falta está em [PENDENCIAS](../PENDENCIAS.md); a entrega segue o [FLUXO-AGENTES](../docs/FLUXO-AGENTES.md).
 
 Base: `main` em `a3c5b77` (Linha 2.9.0 · plataforma 3.2.68). Junta duas revisões: [revisão do Linha](2026-12-12-revisao-linha.md) (L01–L22) e a auditoria consolidada externa (A01–A14, B01–B11, C01–C04; B01–B11 = L01–L11).
 

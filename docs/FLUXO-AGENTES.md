@@ -172,7 +172,7 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 
 | # | Controle | Por quê (seção F) |
 |---|---|---|
-| 1 | Folga no limite de tempo e fatias divididas pela duração medida | Feito: limite de 20 min por passo e 120 por fatia |
+| 1 | Folga no limite de tempo e fatias divididas pela duração medida | Feito: limite de 20 min por passo e 90 por fatia |
 | 2 | Testes novos e alterados rodam primeiro no CI | A falha aparece em minutos, não em 50 |
 | 3 | Estabilizar os testes sensíveis à carga | 3 de 15 execuções da `main` ficaram vermelhas depois de PR verde |
 | 4 | "Não verificado" reprova no CI; local, continua aviso | Feito |

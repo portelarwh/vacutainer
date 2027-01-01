@@ -7,7 +7,7 @@ module.exports = async function abrir(rota, titulo, fn, op = {}) {
   cache = cache || await generate(); const bases = op.pessoas ? structuredClone(cache.bases) : cache.bases;
   /* pessoas: [ID, nome] de quem o teste põe na sessão. Fora do cadastro da pasta, a casca encerra a sessão quando o relê (SESSAO-CONFERIDA) */
   for (const [codigo, nome] of op.pessoas || []) bases.cad.usuarios.push({ ...bases.cad.usuarios.find(u => u.codigo === '9099'), codigo, nome });
-  const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
+  const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html')), srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch(require('./chromium.cjs')()), ctx = await b.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), erros = [];
   await require('../ler-arquivo.cjs').instalar(ctx);   /* LEITOR-ARQUIVO */
   if (op.init) await ctx.addInitScript(op.init);   /* só para o teste pasta-ficticia-sessao: muda o relógio da casca antes de ela abrir */

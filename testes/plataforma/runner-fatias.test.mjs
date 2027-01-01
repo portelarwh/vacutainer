@@ -8,7 +8,7 @@ import { SOZINHOS, MUDADOS_S, mudados, passos, regras } from '../../scripts/test
 import { createRequire } from 'node:module';
 const listar = (...a) => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--listar', ...a], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const WF = readFileSync('.github/workflows/testes.yml', 'utf8'), CI = /test:plataforma -- (--regras --paralelo (\d+)) --fatia \$\{\{ matrix\.fatia \}\}\/(\d+)/.exec(WF), M = +CI[3], K = +CI[2], OPC = CI[1].split(' ');   // as opções saem do próprio workflow
-const POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id', 'base-id-copia', 'troca-base', 'troca-pessoa-3'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
+const POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id', 'base-id-copia', 'troca-base', 'troca-pessoa-3', 'autor-na-espera', 'prefs-dono'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
 
 test('a união das fatias é a lista completa, sem repetição', () => {
   const todos = listar(...OPC);
@@ -39,7 +39,7 @@ test('todo passo da lista tem o arquivo do teste no repositório', () => {
 
 // arquivos .cjs de testes/plataforma que não são teste: apoio carregado por outros testes; gravar-gel-anterior só gera um arquivo de dados, à mão
 const AUXILIARES = ['avisos-base', 'base-integral', 'cad-fila-aux', 'cad-passo2-ajuda', 'chk-doc', 'chk-fila-base', 'chk-telas-base', 'chromium', 'conectar-pasta', 'duas-estacoes', 'prod-pend-util', 'engine-browser', 'fila-abas-aux',
-  'celular-indicadores-aux', 'generate-fixtures', 'gravar-gel-anterior', 'linha-modulo', 'login-util', 'oee-hoje-aux', 'par-base', 'pasta-ficticia', 'prod-estacoes', 'prodcad-fixture', 'quadro-pronto', 'receptor-v6-pedidos',
+  'celular-indicadores-aux', 'generate-fixtures', 'gravar-gel-anterior', 'linha-modulo', 'login-util', 'oee-hoje-aux', 'par-base', 'pasta-ficticia', 'prod-estacoes', 'prodcad-fixture', 'producao-pronta', 'quadro-pronto', 'receptor-v6-pedidos',
   'turnos-na-tela', 'waste-fila-aux'];
 test('todo teste .cjs está na lista: fora dela, o CI nunca o roda', () => {
   const lista = new Set(listar().map(semModulo)), arquivos = readdirSync('testes/plataforma').filter(f => f.endsWith('.cjs')).map(f => f.slice(0, -4));
@@ -53,7 +53,9 @@ test('suíte dividida por módulo: um passo para cada módulo da própria suíte
   assert.deepEqual(L.filter(n => semModulo(n) === 'base-id-copia').flatMap(n => n.split(' ')[1].split(',')).sort(), ['1', '2', '3', '4', '5', '6', '7'], 'base-id-copia: os sete casos, uma vez cada');
   const partes = f => L.filter(n => semModulo(n) === f).flatMap(n => n.split(' ')[1].split(','));
   assert.deepEqual(partes('troca-pessoa-3'), /\|\| '([\w,]+)'/.exec(readFileSync('testes/plataforma/troca-pessoa-3.cjs', 'utf8'))[1].split(','), 'troca-pessoa-3: todos os casos da suíte, uma vez cada');
+  assert.deepEqual(partes('prefs-dono'), [...readFileSync('testes/plataforma/prefs-dono.cjs', 'utf8').matchAll(/^  await caso\('([\w-]+)'/gm)].map(m => m[1]), 'prefs-dono: todos os casos da suíte, uma vez cada');
   assert.deepEqual(partes('troca-base').sort(), ['producao', ...[...readFileSync('testes/plataforma/troca-base.cjs', 'utf8').matchAll(/\['(\w+)', 'Módulo /g)].map(m => m[1])].sort(), 'troca-base: todos os módulos da suíte, uma vez cada');
+  assert.deepEqual(partes('autor-na-espera').sort(), [...readFileSync('testes/plataforma/autor-na-espera.cjs', 'utf8').matchAll(/^  '?([\w-]+)'?: \{ (?:rota: '\w+', )?titulo: /gm)].map(m => m[1]).sort(), 'autor-na-espera: todas as ações da suíte, uma vez cada');
 });
 
 test('as fatias do CI são equilibradas e o workflow usa todas', () => {

@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.28 e Linha 3.4.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.29 e Linha 3.5.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
@@ -44,7 +44,7 @@ Seção E do [FLUXO-AGENTES](docs/FLUXO-AGENTES.md). Correm ao lado da lista 1 e
 
 | Nº | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|---|
-| 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. Em 31/12/2026 uma máquina 2,9 vezes mais lenta foi cortada em 60 min: o limite do job passou a 120 min, o limite por passo a 20 min e os tempos foram medidos de novo. Em 01/01/2027: motores juntos e cópia do Chromium e das fontes em cache. Com 10 fatias e 3 testes ao mesmo tempo, cada fatia levou de 16 a 23 min, contra 38 a 42, mas de 1 a 3 testes caíam por rodada, só por lentidão. Agora são 13 fatias com 2 testes ao mesmo tempo, e os demorados não rodam juntos. Previsão de 20 min; **falta** medir no CI. | P |
+| 1 | CI-TEMPO | Feito, [PR 449](https://github.com/portelarwh/vacutainer/pull/449) | Testes da plataforma em 12 partes divididas pelo tempo medido (`scripts/tempos-testes.json`). Medido no PR: a parte mais longa caiu de 57 para 34 min. Em 31/12/2026 uma máquina 2,9 vezes mais lenta foi cortada em 60 min: o limite do job passou a 120 min (90 desde 01/01/2027), o limite por passo a 20 min e os tempos foram medidos de novo. Em 01/01/2027: motores juntos e cópia do Chromium e das fontes em cache. Com 10 fatias e 3 testes ao mesmo tempo, cada fatia levou de 16 a 23 min, contra 38 a 42, mas de 1 a 3 testes caíam por rodada, só por lentidão. Agora são 14 fatias com 2 testes ao mesmo tempo, e os demorados não rodam juntos. Previsão de 20 min; **falta** medir no CI. | P |
 | 2 | CI-NOVOS-ANTES | Feito, falta medir no CI | O trabalho `rapido` roda os testes novos e alterados em até 8 min (pelo tempo medido). Eles rodam de novo nas fatias. | P |
 | 3 | CI-ESTAVEL | Em andamento | Estabilizar os testes sensíveis à carga. `leitura-cria-motivo` era defeito do produto (LEITURA-CRIA-RECUSADA, 4.0.3). `tlogin` cruzava a virada do turno; agora usa hora fixa. `casca-rota-volta` contava as próprias leituras no limite de 1 s e reprovou a main em 26/12/2026; agora conta só as da casca, com o aviso do módulo seguro durante a medição. `leitura-cria-recusada` falhou em 28/12/2026 por defeito do produto (ORIGEM-VOLTA, 4.0.19). `casca-sobre-endereco` também era defeito do produto (SOBRE-VOLTAR-PERDIDO, 01/01/2027): com a página ocupada, o Voltar depois de um link com o Mapa aberto se perdia; corrigido, com caso novo no teste. Dez testes que usam a hora real passaram com o relógio cruzando a meia-noite. Em 01/01/2027, `base-id-copia 4` esvaziava a fila antes de ela ser lida (corrida do teste, corrigida) e `producao-restaura-info` mostrou um defeito do produto (PROD-CLIQUE-REDESENHO), corrigido com teste próprio. À noite, mais cinco corridas do teste, sem defeito do produto: `sessao-conferida` (2), `gravacao-sozinha`, `leitura-cria` e `gel-dia-total-tela`. **Falta:** `producao-rascunho-dono` travou 20 min na `main` (5cdae45) e não travou em cerca de 530 repetições locais; causa não achada. Possíveis frágeis, sem falha vista: `adm-restaura-f5` e `linha-mapa-desativado` (avisos lidos pelo script de início), `leitura-troca-longa` e `leitura-troca-r3` (espera só a pasta) e `boundingBox()` em tela que se redesenha. | M |
 | 4 | CI-NAO-VERIFICADO | Feito | "Não verificado" reprova no CI; local, continua aviso. | P |
@@ -63,7 +63,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
 | CIL-TROCA | Checklist e limpeza | **O que é:** a troca de catálogo na Produção faz o desafio aparecer sozinho na limpeza. | M |
 | CIL-KAL04 | Checklist e limpeza | **O que é:** incluir o setup da Kallfass (KAL-04) no checklist. **Falta:** confirmar o tempo, estimado em 15 min. | P |
-| CIL-BOTAO | Checklist e limpeza | **O que é:** no computador e no tablet, OK, NOK e NA têm 44 × 26 px; aumentar. Abrir a limpeza no que vence hoje. | P |
 | MOD-FASE2 | Checklist e limpeza | **O que é:** no celular, plano do dia, foto depois, validades e autoclave. Usar o checklist atual por 2 a 4 semanas e fazer só o que faltar. | M |
 | DESAFIO-AVISO | Checklist e limpeza | **O que é:** desafio reprovado avisa Líder e Qualidade na hora. Apoia, não substitui o procedimento oficial. **Falta:** avisos provados em celular real e a lista de quem recebe. | M |
 | GEL-TABELA-CATALOGO | Gel · **A decidir** | **O que é:** sem filtro, a tabela por catálogo e a cascata põem o scrap de um catálogo que não rodou no dia na conta do que rodou. Exemplo medido: 4,68 kg do 360061 em dia só do 360060; a tabela dá ao 360060 índice 105 e +0,936 kg, e o filtro, 100 e +5,616 kg. O total não muda. **Falta:** decidir se o scrap ganha linha própria. **Recomendação:** sim. | P |
@@ -77,7 +76,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | RECEBER | Se o piloto mostrar | **O que é:** receber do celular passo a passo, sem ir e voltar entre 3 páginas. A importação continua manual. | M |
 | PAROU-AGORA | Operador e líder prontos (4.0.24 e 4.0.25) | **O que é:** o operador marca a parada, o líder confirma e ela entra no turno. Falta testar na linha, com dois celulares e o Drive de verdade. **Limites, sem bloquear:** se a leitura da pessoa falha ao abrir, o app cai no menu, e é preciso tocar no nome ou reabrir; parada já apagada no Drive, corrigida sem sinal depois de restaurada, some sem aviso; em Importações › 07, a caixa só se atualiza quando a Produção abre. | P |
 | LINHA-BARRA-48 | Registrado | **O que é:** os botões Voltar e Home da barra do app Linha têm 44 px de altura; o mínimo do painel é 48 px. Vale para todos os módulos, por isso fica para uma entrega própria. | P |
-| AJUSTES | Junto de outra entrega | **O que é:** guardar na foto da reunião que o dia era parcial; Líder editar paradas em Rever lançamento, com auditoria; leitura do Drive só com QR privado; fuso da planta no celular; equipe da limpeza pelo cadastro; limpeza sugere OS e parada 203 e a pessoa confirma; código da máquina e do turno no Excel; retirar `guia-prompts.html`; a página Projetos ainda cita o plano antigo, já retirado, e deve citar este arquivo; alvos de toque em tablet com luva. | P cada |
+| AJUSTES | Junto de outra entrega | **O que é:** guardar na foto da reunião que o dia era parcial; Líder editar paradas em Rever lançamento, com auditoria; leitura do Drive só com QR privado; fuso da planta no celular; equipe da limpeza pelo cadastro; limpeza sugere OS e parada 203 e a pessoa confirma; código da máquina e do turno no Excel; a página Projetos ainda cita o plano antigo, já retirado, e deve citar este arquivo; alvos de toque em tablet com luva. | P cada |
 | SCRAP-CAT | Só com 1 mês de dado | **O que é:** scrap por catálogo no Lançamento e evolução do setup por semana, turno e troca. | M |
 
 ## 3. Decisões suas
@@ -90,7 +89,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | DEC-SIM-SCRAP | Aplicado; exemplo corrigido para 48% | **O que é:** o Simulador do plano já usa a performance real na família lançada pelo total do dia e sem scrap. O exemplo desta lista estava errado: 60% era boa ÷ meta. A performance real do mesmo caso é 48% (9.600 ÷ 20.000), o que dá 307% e faltam 1.242,9 h, e não 246% e 875,8 h. **Recomendação:** manter a performance real; é a mesma conta do dia lançado por hora. |
 | SIM-SEM-PERF | Falta o sim | **O que é:** no Simulador, família sem nenhuma produção nos 90 dias entra com 100% de performance e um aviso. **Recomendação:** pedir que a pessoa digite a performance, sem supor 100%. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |
-| IND-BLOCOS | Falta o sim | **O que é:** no celular, Indicadores › Resumo em 4 blocos, todo cartão abrindo o detalhe, e o Gel passando a aparecer (simulado em 31/12/2026 com dados fictícios). **Recomendação:** sim, em 2 entregas; o detalhe de Ações fica para uma 3ª ([especificação](#ind-blocos--especificação)). |
+| IND-BLOCOS | Entregas 1 e 2 feitas; em revisão | **Feito (01/01/2027):** Resumo em 4 blocos, todo cartão abre e o Gel aparece ([como funciona](docs/FUNCIONALIDADES.md#ind-blocos--indicadores-em-4-blocos-01012027-em-revisão)). **Falta:** a entrega 3, lista das ações atrasadas no detalhe, só se fizer falta no uso ([especificação](#ind-blocos--especificação)). |
 | D03 | Aguardando decisão, sem pressa | **O que é:** reimportar a planilha só com o T1 apaga o T2 do dia; e turno sem meta puxa a meta do dia para baixo. **Recomendação:** o T2 fica, com aviso; turno sem meta sai da conta. |
 | D04 | Aguardando decisão, sem pressa | **O que é:** na madrugada da virada do mês, o Plano usa o dia do turno e o OEE corta na meia-noite. **Recomendação:** os dois cortam na meia-noite, como já decidido para o OEE. |
 | D11 | Aguardando decisão, sem pressa | **O que é:** a limpeza 203 em turno produtivo conta como perda no OEE, igual à preventiva e à corretiva programada. **Recomendação:** manter. |
@@ -101,13 +100,13 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 
 ### IND-BLOCOS · especificação
 
-**Hoje** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
+**Antes das entregas 1 e 2** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
 
 **Tela.** Sem menu antes dos números; as abas Resumo, Equipe e Histórico ficam como estão. "Largo" ocupa as 2 colunas.
 
 | Bloco | Cartões |
 |---|---|
-| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) |
+| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) · Lotes e trocas (largo, da entrega 14) |
 | Perdas | Paradas · Scrap · Waste do mês (largo) |
 | Gel | Estoque de gel (largo) |
 | Pendências | OS abertas · Ações abertas · Atendimentos abertos (largo) |
