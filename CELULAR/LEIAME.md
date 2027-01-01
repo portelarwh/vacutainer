@@ -148,33 +148,67 @@ Precisa do receptor 8 publicado, do cadastro novo e do Linha aberto pela **pági
 
 Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avisos-chk-app`.
 
+## Convite, chave por celular e senha no receptor (v9, 01/01/2027)
+
+Ainda não publicado, e o app ainda não usa: o convite no celular é a entrega 9 do [plano](../docs/PLANO-ENTREGAS-2027.md). Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
+
+Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
+
+Celular ADM perdido: rode `prepararAcesso` no editor, ative o novo e cancele o antigo. Parar todos: apague a propriedade `ACESSO_SEGREDO`, rode `prepararAcesso` e troque também o `TOKEN`; cada um vai precisar de convite novo.
+
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
 Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do checklist, do turno fechado, do atendimento aberto há mais de 12 h e da versão nova do app, e envia. O aviso vai sem texto: o celular busca a mensagem no receptor, e o serviço de push não vê nome nem conteúdo.
 
 **Não publique sem o passo de `prepararAvisos` (passo 4).** Se o Google barrar uma permissão nova, o receptor pode parar para todos os celulares, com backup e checklist juntos.
 
-**App novo com receptor antigo.** O Linha funciona com o receptor nas versões 6, 7 e 8: o backup grava os mesmos arquivos nas três. Na 6 o checklist do turno pede a versão 7; na 6 e na 7 os avisos pedem a versão 8, e nenhum pedido novo é enviado. Teste `receptor-versoes`, com o `.gs` real de cada versão.
+**App novo com receptor antigo.** O Linha funciona com o receptor nas versões 6, 7, 8 e 9: o backup grava os mesmos arquivos em todas. Na 6 o checklist do turno pede a versão 7; na 6 e na 7 os avisos pedem a versão 8, e nenhum pedido novo é enviado. Teste `receptor-versoes`, com o `.gs` real de cada versão.
 
-**Publicar a versão 8 (passo do responsável, nesta ordem):**
+**Publicar a versão 9, que já inclui a 8 (passo do responsável, nesta ordem).** Publique uma vez só. Reserve cerca de 1 h, de preferência fora da troca de turno:
 
-1. Entre com a **mesma conta Google que publicou o receptor**. A permissão vale por conta: aceitar com outra não serve. No Apps Script, copie o código atual inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
-2. Em **Configurações do projeto › Propriedades do script**, crie `AVISO_SITE` com o endereço https da página do Linha. Não mude `PASTA_ID`, `TOKEN` nem as outras.
+1. Duas preparações, antes de mexer no código. Entre no Google com a **mesma conta que publicou o receptor**: a permissão vale por conta, e aceitar com outra não serve.
+   - **Quem vê a pasta.** No Drive, clique com o botão direito na pasta do receptor › **Compartilhar**. Em **Acesso geral** tem de estar **Restrito**. Na lista, deixe só quem pode ver tudo: a pasta vai guardar turnos, atendimentos e nomes de toda a equipe. Não sabe qual é a pasta? O passo 2 mostra como achar.
+   - **Cópia para poder voltar.** Em script.google.com, abra o projeto do receptor. Copie o código inteiro para um arquivo de texto e guarde. Em **Implantar › Gerenciar implantações**, anote o número da versão em uso.
+2. No projeto, clique na engrenagem (**Configurações do projeto**) e desça até **Propriedades do script**. Cada linha tem um nome e um valor:
+   - `PASTA_ID` já existe: só confira. É o código da pasta do Drive. Abra a pasta no navegador e olhe o endereço: o ID é o que vem depois de `/folders/`, até o fim ou até o `?`. Os dois têm de ser iguais. Se não souber qual é a pasta, abra `https://drive.google.com/drive/folders/` com o valor de `PASTA_ID` no fim.
+   - Crie `AVISO_SITE`, com o endereço https da página do Linha.
+   - Crie `ACESSO_ADM`, com o seu ID no cadastro: o mesmo que você digita em **Entrar** na plataforma. Está em **Administração › Usuários**, no campo **ID / matrícula**.
+   - Salve. Não mude as outras; o `TOKEN` troca no passo 10.
 3. No editor, apague o código, cole o `CELULAR/receptor-drive.gs` inteiro e salve. Os celulares continuam na versão antiga.
 4. No alto do editor, escolha a função **prepararAvisos** e toque em **Executar**. Na tela do Google, marque **todas** as permissões. São novas as de acessar serviços externos (enviar o aviso) e de criar acionadores.
    Se aparecer "O Google não verificou este app": é o seu próprio script. Confira se a conta e o nome do projeto são os seus. Se forem, toque em **Avançado** e depois em **Acessar <nome do projeto>**. Se a conta ou o nome não forem os seus, feche a tela e não aceite.
 5. No registro de execução deve aparecer "Avisos prontos", com o tempo de cada assinatura em ms. Anote o tempo. Se não aparecer, ou se vier erro, não publique: leia o texto, corrija e rode de novo.
-6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":8` e `avisoPub`. Se pedir permissão ou der erro, não siga.
+   Depois escolha **prepararAcesso** e toque em **Executar**. Na tela do Google, aceite o que faltar. O registro mostra "Acesso pronto", com o link e o código do seu convite de ADM. Não mande esse registro a ninguém; ele serve quando o app tiver a tela de convite (entrega 9) e vence em 7 dias. Rodar de novo faz outro.
+6. Antes de mexer na implantação oficial, abra **Implantar › Testar implantações**, copie o link do app da Web (termina em `/dev`) e abra no navegador com a mesma conta. A resposta deve ter `"v":9`, `avisoPub`, `"acessoPronto":true` e `"juntar":true`. Se pedir permissão ou der erro, não siga.
 7. Só então, em **Implantar › Gerenciar implantações**, edite a implantação **atual**, escolha **Nova versão** e publique. Não crie outra: o link mudaria.
-8. Confira num celular: **Testar conexão** mostra a versão 8, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
+8. Confira num celular: **Testar conexão** mostra a versão 9, e o backup e o checklist continuam enviando. Em **Acionadores** há um só `avisosRodada`, a cada 10 minutos. **Se o celular falhar, volte já à versão anotada** (abaixo).
+9. Em **Gerenciar implantações**, **arquive todas as outras implantações**. Elas rodam o código antigo, que abre a pasta `ADM` para quem tem o `TOKEN`. Isso não impede de voltar: a versão anotada continua na lista de versões.
+10. **Troque o `TOKEN`**, porque o antigo ficou em links de WhatsApp. O `TOKEN` é a senha que os celulares usam para gravar no Drive. Você não precisa inventar: o próprio script sorteia.
+    - Em **Propriedades do script**, apague a linha `TOKEN` inteira e salve. O antigo deixa de valer na hora. Não mexa em `TOKEN_LEITURA`.
+    - No editor, escolha a função **criarToken** e toque em **Executar**. Deve aparecer "TOKEN novo criado". Se aparecer "Já existe um TOKEN", a linha não foi apagada: volte ao item anterior.
+    - Recarregue a página, abra de novo **Propriedades do script** e copie o valor de `TOKEN`. Não mande por mensagem nem tire print.
+    - Na plataforma, em **Administração › Apps de celular**, cole em **Token**, salve e gere o **QR privado com cadastro e Drive**. Leia em cada celular ([Link e token do Drive](#link-e-token-do-drive)). Até ler, o celular continua anotando e guarda os envios.
+11. Só agora ligue a junção: no editor, escolha **prepararJuncao** e toque em **Executar**. Deve aparecer "Junção pronta". Depois execute **admRodadaJuntar**. Em até 5 minutos aparece "Tudo junto em ADM/tudo.json"; se aparecer "Ainda juntando", espere 15 minutos: continua sozinho. Anote o tempo e o tamanho do `tudo.json` na pasta `ADM`. Em **Acionadores** passam a ser três: `avisosRodada` (10 minutos), `admRodadaPublicar` (15 minutos) e `admRodadaJuntar` (6 horas).
+
+**Parou no meio?** O acionador usa o código do editor mesmo sem publicar. Antes de deixar para outro dia:
+
+| Parou depois do passo | O que já funciona | O que fazer |
+|---|---|---|
+| 1 a 3 | Nada mudou nos celulares | Cole de volta o código guardado |
+| 4 a 6 | O acionador dos avisos está ligado; os celulares seguem na versão antiga | Rode `pararAvisos` e cole de volta o código guardado |
+| 7 a 9 | A versão 9 está no ar, sem juntar nem publicar | Pode ficar assim. Não rode `prepararJuncao` com implantação antiga ativa |
+| 10 | Celular que não leu o QR novo guarda os envios | Apagou o `TOKEN` e não rodou `criarToken`? Rode agora. Termine de passar o QR. O resto pode esperar |
+| 11 | Tudo ligado | Para desligar só a junção, rode `pararJuncao` |
 
 **Desligar só os avisos, sem voltar de versão:** rode **pararAvisos** no editor. Nenhum aviso entra na fila nem sai, também os do checklist e do turno. Backup, checklist e a inscrição dos celulares continuam. O que já estava na fila há mais de 1 h não sai depois. Para religar, rode **prepararAvisos**.
 
 **Voltar atrás, nesta ordem:**
 
-1. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo e os celulares voltam a enviar.
-2. Escolha a função **pararAvisos** e toque em **Executar**. O acionador usa o código do editor, não o publicado: faça isto antes do passo 3.
-3. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…` como estão: a versão 7 não as usa, e com elas os celulares não precisam ligar os avisos de novo.
+1. No editor, rode **pararJuncao** e depois **pararAvisos**. O acionador usa o código do editor, não o publicado: sem isto ele recria os arquivos do passo 2.
+2. No Drive, mova para outra pasta sua, **fora da pasta do receptor** e sem compartilhar: a pasta `ADM` inteira e, da pasta `Gestao`, os arquivos `cadastro.json` e `dia.json`, se existirem. A versão antiga abre os três para quem tem os tokens, e eles têm nomes e registros da equipe.
+3. Em **Gerenciar implantações**, edite a implantação atual, escolha a versão que você anotou e publique. O link continua o mesmo e os celulares voltam a enviar.
+4. Cole de volta o código guardado e salve. Deixe as propriedades `AVISO_…`, `ACESSO_…` e `ADM_…` como estão: a versão antiga não as usa, e com elas ninguém precisa ligar os avisos nem ativar de novo.
+5. Para voltar à 9 depois: publique a 9, arquive as outras implantações, devolva a pasta `ADM` ao lugar e rode `prepararAvisos` e `prepararJuncao`. `cadastro.json` e `dia.json` voltam sozinhos se a atualização ainda estiver em `ADM`.
 
 **Piloto, antes de ligar para todos:** use um Android, um iPhone e, se houver, um Edge no Windows, um de cada vez. O aviso vai sem corpo, e não há documentação que prove como o Google envia esse pedido nem se cada serviço o aceita. Em cada um, veja se o aviso chegou e o que saiu em **Execuções**, na linha "Avisos que não saíram, por causa":
 
@@ -192,7 +226,7 @@ Ainda não publicado. O receptor já monta a fila do lembrete do técnico, do ch
 3. Apague só o registro do celular perdido, com a vírgula que sobrar. Guarde uma cópia do original.
 4. No Drive, clique com o botão direito no arquivo › **Informações do arquivo** › **Gerenciar versões** › **Fazer upload de nova versão**. Não crie um segundo arquivo com o mesmo nome.
 5. Espere 15 minutos e rode **prepararAvisos**. Se aparecer "Atenção" com `inscricoes.json`, o arquivo ficou ilegível: volte a versão anterior.
-6. **Troque também o `TOKEN`** e passe o QR privado novo aos outros celulares. Sem isso, o celular perdido se inscreve de novo quando alguém abre o Linha nele, e continua podendo gravar no Drive.
+6. **Troque também o `TOKEN`** (passo 10 acima) e passe o QR privado novo aos outros celulares. Sem isso, o celular perdido se inscreve de novo quando alguém abre o Linha nele, e continua podendo gravar no Drive.
 
 Para parar todos de uma vez: **pararAvisos** (volta com `prepararAvisos`) ou, se a chave vazou, **trocarChaveAvisos**, logo abaixo.
 
@@ -542,7 +576,7 @@ Para gerar a cópia avulsa sem cadastro, execute `npm run celular:site -- --arqu
 
 O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do pacote. O código aleatório é gerado a cada emissão e a chave é derivada com PBKDF2-SHA-256. O cadastro e os registros permanecem legíveis. Proteja também as fotos e os arquivos. Uma cópia do QR com o código pode ser reutilizada. O QR comum, o HTML e o arquivo JSON de cadastro ou transmissão não incluem a credencial. A configuração local continua acessível a quem tem acesso ao perfil do navegador. Sem Web Crypto, use a opção manual.
 
-**Receptor.** Em Configurações do projeto › Propriedades do script do Google Apps Script, defina PASTA_ID com o identificador da pasta existente e TOKEN com um novo valor privado. Substitua o código pelo receptor-drive.gs e atualize a implantação que usa o endereço atual. Desative as implantações anteriores que ainda aceitem o token antigo. Distribua a nova credencial aos aparelhos autorizados. A troca no receptor invalida a credencial antiga mesmo quando salva no aparelho. Confira na pasta um backup e um PDF de teste antes da distribuição geral. Testar conexão só verifica a resposta do receptor.
+**Receptor.** Em Configurações do projeto › Propriedades do script do Google Apps Script, defina PASTA_ID com o identificador da pasta existente (o que vem depois de `/folders/` no endereço dela). Substitua o código pelo receptor-drive.gs. Apague o TOKEN antigo, se houver, e execute **criarToken** no editor: ela sorteia e grava o novo. Atualize a implantação que usa o endereço atual. Desative as implantações anteriores que ainda aceitem o token antigo. Distribua a nova credencial aos aparelhos autorizados. A troca no receptor invalida a credencial antiga mesmo quando salva no aparelho. Confira na pasta um backup e um PDF de teste antes da distribuição geral. Testar conexão só verifica a resposta do receptor.
 
 ### Reenvio e histórico
 
@@ -742,7 +776,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 - A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
 - **Caminho em uso (o único):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
-- **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_RAMO` = `nao`. À mão: Actions › App da linha (página) › Run workflow.
+- **Atualizar:** automático. Quando o workflow Testes termina verde na `main`, o `app-linha.yml` monta a página com o código desse mesmo commit e publica, se ela mudou. Testes vermelho ou cancelado: nada é publicado. Não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_RAMO` = `nao`. À mão: Actions › App da linha (página) › Run workflow (publica o commit verde mais novo).
 - **Quem já instalou o app:** com internet, a página busca a versão nova sozinha ao abrir (service worker busca primeiro na rede); sem internet, usa a última guardada. Ninguém precisa receber o HTML de novo.
 - **O que a página não leva:** o cadastro (decisão da TI, 27/11/2026: página pública só com o código). Dados novos chegam por Administração › Apps de celular › Enviar cadastro/dia (QR ou arquivo), ou pelo `Linha.html` gerado, que é o mesmo código com o cadastro dentro.
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
@@ -963,7 +997,7 @@ Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, 
 
 - **Linha no celular:** cadastro mais antigo (rev menor) não substitui o deste celular; cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção); as metas de hoje aparecem mesmo sem o plano do mês; escolher o arquivo para a câmera, e o aviso de câmera indisponível não apaga o resultado.
 - **Meu Turno:** Reabrir abre o turno reaberto; as ordens do pacote do dia só aparecem no turno do mesmo dia; zero bons com descarte é 100% de scrap; se o celular não gravar (memória cheia), não diz "Turno fechado" e o turno continua aberto; foto que não grava avisa e não trava a tela. **Manutenção:** "Marcado como enviado" só depois de gravar.
-- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação. O workflow também publica quando muda `scripts/html.cjs`.
+- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação.
 - Teste: [testes/plataforma/celular-auditoria.cjs](../testes/plataforma/celular-auditoria.cjs). Celular físico continua na homologação.
 
 ## Página publicada: o app sempre atualizado (Linha no celular 0.4 · APP-CEL fase 4, 28/11/2026)
