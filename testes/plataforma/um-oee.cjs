@@ -91,6 +91,8 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
     const t = await f.evaluate(async () => { const o = {}; for (const v of ['overview', 'monthly', 'stops', 'panel']) { await tela(v); const x = document.body.innerText; o[v] = [/12\/11[^\n]*digite 0 se não produziu/.test(x), /600 min[^\n]*fora do OEE/.test(x)]; } return o; });
     conf('D2 aviso e explicação do Pareto nas telas', t, { overview: [true, true], monthly: [true, true], stops: [true, true], panel: [true, true] }); });
   /* devolução do caçador (26/12/2026) · sem scrap informado a Qualidade é "—", mas o simulador continua usando a performance da família (OEE ÷ D), como antes */
+  /* volume fixo no plano de novembro: o da demonstração anda com a data desde a 4.0.26 e mudaria as horas conferidas abaixo */
+  await f.evaluate(() => { db().monthPlans.find(p => p.month === '2026-11').versions[0].items[0].qty = 881000; Engine.bumpConfig(); });
   const sim = await f.evaluate(async () => {
     const ler = async L => { por(L); SimS.ef = null; const e = SimPlano.eficiencia(db(), '2026-10-31', PLAN_LINE), p = SimPlano.perfFam(db(), '2026-10-31', PLAN_LINE); return { P: e.P.SST, oee: e.oee.SST, perf: p.SST }; }, S = [6, 16, 800];
     const o = { sem: await ler([dia('2026-10-20', [S]), dia('2026-10-21', [S])]), par: await ler([dia('2026-10-20', [S], [['FME', 7, 8]]), dia('2026-10-21', [S], [['FME', 7, 8]])]), vazio: await ler([dia('2026-10-20', [S]), dia('2026-10-22', [[6, 16, null]])]) };
