@@ -1081,6 +1081,26 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
 - **Teste:** `base-vazia`.
 
+## N-MTBF · MTBF com "poucos dados" e sem desconto em dobro (01/01/2027)
+
+Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão no teste `paradas-mtbf-cobertura`.
+
+- **Turno com dado:** a Produção mandou o tempo dele, ou há parada registrada nele, de qualquer máquina. A segunda parte existe porque a Produção publica 120 dias e o Paradas mostra 13 meses.
+- **Poucos dados:** com menos da metade dos turnos do período com dado, o MTBF mostra "poucos dados" e diz quantos turnos têm dado. Metade exata mostra o número. Sem quebra continua "—".
+- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. No "MTBF da linha", o mesmo vale para máquinas paradas na mesma hora. Parada sem horário que feche com os minutos soma como veio.
+- **Onde:** Visão geral, Equipamentos, detalhe do equipamento, relatório do Paradas e ficha do Equipamentos. No resumo publicado, `mtbfH` sai nulo com `mtbfPoucosDados: true` (aditivo).
+- **MTBS:** usa o mesmo tempo de operação, então também deixa de descontar em dobro. Não tem "poucos dados", que foi autorizado só para o MTBF.
+- **Não mudaram:** MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
+- **Ficha do equipamento:** "Parado" diz "da Produção" e "Paradas" diz "do módulo Paradas". Sem o resumo do Paradas, "—".
+
+## PARADAS-DIA · Atalhos do dia, código com busca e meta no Resumo (01/01/2027)
+
+- **Paradas, filtro:** Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta. A lista Atalho continua contando a partir do último dia com parada.
+- **Período sem nenhuma parada registrada:** a Visão geral e o relatório mostram "—", não zero. Com parada de outra máquina no período, o zero da máquina filtrada é verdadeiro e aparece.
+- **Lançar parada:** o código vem de uma lista com busca por nome, número ou letras, com os da máquina primeiro. Velocidade e Qualidade ficam fora, como na ficha da parada.
+- **Relatórios › Resumo da linha (tela, CSV, HTML e PDF):** OEE e Produção boa dizem a meta publicada, a mesma do resumo executivo. Sem meta publicada, não dizem nada.
+- **Teste:** `paradas-dia`.
+
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 
 Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
@@ -1104,7 +1124,12 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
 - **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
 - **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
-- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+- **No computador (01/01/2027):** Concluir, na OS, abre uma janela com "O que foi feito" e "Tempo de conserto (min)". Os dois são opcionais: em branco, a OS conclui como antes, sem apontamento.
+  - Grava um apontamento com `txt`, `porId` e `consertoMin` (campo aditivo, fora de `cel`), na mesma alteração que muda a situação. Zero vale (só acompanhou); em branco nunca vira zero.
+  - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
+  - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
+  - Se outra estação mudou a OS com a janela aberta, nada é gravado e o texto continua na janela.
+- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores) e `man-concluir` (conclusão no computador).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 

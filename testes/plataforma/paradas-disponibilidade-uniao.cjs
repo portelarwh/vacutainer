@@ -18,6 +18,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const f = await (await page.locator('iframe[title="Módulo Paradas"]').elementHandle()).contentFrame();
     await f.waitForFunction(() => typeof statsEquip === 'function' && Store && Store.data && Store.data.eventos, null, { timeout: 20000 });
     const r = await f.evaluate(() => {
+      // N-MTBF (01/01/2027): com menos da metade dos turnos com dado o MTBF é "poucos dados"; aqui a Produção manda o tempo dos turnos do dia
+      Ext.oee = { ...(Ext.oee || { exportsVersion: 1 }), tempoProgramadoTurnos: Cad.turnos().map(t => ({ dia: '2026-11-20', turno: t.codigo, minutosProgramados: 480, semProducao: null, fechado: true })) };
       const q = Store.data.eventos.find(e => classe(e) === 'quebra') || Store.data.eventos[0];
       const mk = (id, ini, fim, min, extra = {}) => ({ ...q, id, dia: '2026-11-20', inicio: ini, fim, minutos: min, ocorrencias: 1, equipamento: q.equipamento, ...extra });
       const dia = '2026-11-20', stat = L => { const S = statsEquip(L, dia, dia, '', L); const x = S.find(s => s.eq === q.equipamento) || S[0]; return { min: x.min, disp: x.disp, mtbf: x.mtbf, mttr: x.mttr, nQ: x.nQ }; };

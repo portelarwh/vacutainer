@@ -30,6 +30,8 @@ const CASOS = {
   async 'MOT-01 paradas mês corrente até hoje'(b, porta) {
     const { page, f, erros } = await casca(b, porta, '#/paradas', 'Módulo Paradas');
     const r = await f.evaluate(() => {
+      // N-MTBF (01/01/2027): a demonstração tem dado em menos da metade dos turnos do mês ("poucos dados"); aqui a Produção manda o tempo dos dias até hoje
+      Ext.oee = { ...(Ext.oee || { exportsVersion: 1 }), tempoProgramadoTurnos: Array.from({ length: 27 }, (_, i) => Cad.turnos().map(t => ({ dia: '2026-11-' + String(i + 1).padStart(2, '0'), turno: t.codigo, minutosProgramados: 480, semProducao: null, fechado: true }))).flat() };
       const ex = calcExports(Store.data), eq = ex.porEquipamentoMes.find(x => x.mes === '2026-11' && x.equipamento === 'EQ03');
       const L = eventosTodos().filter(e => e.dia.slice(0, 7) === '2026-11' && e.equipamento === 'EQ03');
       const hoje = statsEquip(L, '2026-11-01', '2026-11-27')[0], mes = statsEquip(L, '2026-11-01', '2026-11-30')[0];
