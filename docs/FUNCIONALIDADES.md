@@ -14,6 +14,23 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
+## PAROU-AGORA · Linha: painel de paradas do operador · plataforma 4.0.24, Linha 3.2.0 (01/01/2027)
+
+Só o registro do operador. A lista do líder, que confirma e leva ao turno, é outra entrega. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
+
+- **Quem vê:** pessoa identificada, com `perfis[].celular.par`. Sem o campo, só o perfil com `OPER` no código. Cadastro recebido antes não mostra o painel. Abre direto, salvo se a pessoa escolheu outro módulo em "Abrir direto no último módulo"; Home leva ao menu.
+- **Registro:** `parada` do [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md), um `id` por parada, que não muda ao fechar nem ao corrigir. Guardado em `linha.par` antes de aparecer na tela e enviado depois do prazo de Desfazer. Uma parada aberta por vez para cada pessoa no celular.
+- **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
+- **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
+- **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
+- **Leitura negada:** erro ao ler as paradas ou a pessoa nunca é lista vazia nem "ninguém". O painel não mostra PRODUZINDO sem ter lido. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
+- **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
+- **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam. O que voltou (`ver`) passa pelo `regLer` antes de ser enviado: apagada no Drive sai, volta que já está lá vale, e a marcada aqui fica em `nao` com aviso.
+- **Não mudou:** turno, OEE, bases e importação. Operação, Manutenção, Indicadores, Checklist e Cadastro são os mesmos.
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas` e `par-painel-adm`.
+
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
 Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o receptor; o app e a plataforma entram nas entregas 9 a 16 e 21.
