@@ -17085,7 +17085,7 @@ const Actions = (() => {
       touch(d); startEditing(d); }
     const escN = X.tirar ? '' : X.esc, velho = L.find(x => x.id === P.id), r = { id: P.id, lineId: X.L, rev: P.editadoEm || '', assin: X.assin, esc: escN, d: P.d, start: X.start, end: X.end, equipmentId: X.eq ? X.eq.id : null, codeId: X.code ? X.code.id : null, note: X.note || '', porId: P.porId || null, decPorId: X.dec ? X.dec.porId || null : null,
       junto: escN === 'juntar' ? X.alvo.id : null, escolha: X.e, evs: ParCel.foto(evs) };
-    audit({ action: velho ? 'edição' : 'criação', entity: 'parada do celular', entityId: P.id, before: velho ? velho.esc : null, after: escN || 'sem decisão' });
+    audit({ action: velho ? 'edição' : 'criação', entity: 'parada do celular', entityId: P.id, before: velho ? velho.esc : null, after: (escN || 'sem decisão') + (X.fora ? ' · não entrou no turno: ' + X.fora : '') });
     if (velho) { Object.assign(velho, r); touch(velho); } else L.push({ ...r, ...Model.meta(by()) });
   }
   /* L = [[pacote, plano mostrado na tela]]: uma gravação só para todas (30 dias num clique). Devolve, por parada, '' ou o motivo da recusa; sozinha, a recusa é erro */
@@ -20515,7 +20515,7 @@ const ParCel = {
     if (!X.eq) { X.falta = `A máquina "${mc || '—'}" não está no cadastro. Escolha.`; X.pedeMaq = true; }
     if (X.esc === 'maquina') return fecha();
     if (!X.code) { X.falta = X.falta || 'Escolha o tipo de parada.'; }
-    if (X.min < 1) { X.curta = true; X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
+    if (X.min < 1) { X.fora = 'tem menos de 1 minuto'; X.foraRot = 'Menos de 1 min'; X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
     const conf = this.conflitos(D, X), duas = new Set(X.e.duas || []); X.conf = conf.filter(c => !duas.has(c.id));
     if (X.conf.length) { X.falta = X.falta || 'Já há parada neste horário. É a mesma?'; }
     /* o que entra: a parada cortada nos turnos, nas pausas e nos abonos com horário, como a digitada (o Lançamento não aceita parada por cima deles); pausa que muda depois refaz o corte (assin).
@@ -20534,7 +20534,7 @@ const ParCel = {
     }
     if (!dentro) { X.falta = 'Fora do turno: não há turno programado neste horário. Entra quando o turno existir no Lançamento.'; X.conf = []; X.semTurno = true; return fecha(); }
     if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min de pausa não entram.`); if (abono > 0.01) X.av.push(`${U.fmt(abono)} min de abono não entram.`);
-    if (!X.falta &amp;&amp; !X.dias.some(k => k.segs.length)) { X.soPausa = true; X.av.push(`Toda dentro ${!abono ? 'da pausa' : pausa ? 'da pausa e do abono' : 'do abono'}: não entra no lançamento.`); } if (dupla > 0.01) X.av.push(`${U.fmt(dupla)} min em comum com outra parada: contam uma vez só.`);
+    if (!X.falta &amp;&amp; !X.dias.some(k => k.segs.length)) { const q = !abono ? 'da pausa' : pausa ? 'da pausa e do abono' : 'do abono'; X.fora = 'está toda dentro ' + q; X.foraRot = 'Não entrou'; X.av.push(`Toda dentro ${q}: não entra no lançamento.`); } if (dupla > 0.01) X.av.push(`${U.fmt(dupla)} min em comum com outra parada: contam uma vez só.`);
     return fecha();
   },
   evento: (X, [a, b]) => ({ codeId: X.code.id, start: a, end: b, minutes: null, intervalId: null, equipmentId: X.eq ? X.eq.id : null, note: X.note }),
@@ -20556,18 +20556,18 @@ const ParCel = {
   confere(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'conflict')) return; this.baseVista = S.db; if (this.tc) return;
     this.tc = setTimeout(() => { this.tc = 0; try { const st = () => JSON.stringify(vacCelCaixa.lista('pa').map(i => [i.k, i.st])), a = st(); if (a === '[]') return; this.itens(); const t = this.tela; if (!t || !t.el.isConnected || !(troca || a !== st())) return; if (troca || !t.el.querySelector('select:focus')) return t.redesenha();
       /* lista de escolha em uso: não fecha na mão da pessoa. Acerta só a situação das gravadas */
-      if (this.naBase()) t.el.querySelectorAll('.pill[data-gravando]').forEach(x => { x.textContent = 'Gravada'; x.className = 'pill ok'; }); } catch (e) { } }, 60); },
+      if (this.naBase()) t.el.querySelectorAll('.pill[data-gravando]').forEach(x => { x.textContent = x.dataset.gravando; x.className = 'pill ok'; }); } catch (e) { } }, 60); },
   ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
   linha({ i, X }) {
     const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
-    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.curta ? 'Menos de 1 min' : X.soPausa ? 'Não entra' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
+    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.fora ? X.foraRot : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.fora ? 'Não entra' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
     const sel = (at, rot, L, v) => `<label class="small" style="display:block;margin-top:4px">${rot} <select data-pc="${at}" data-k="${k}" aria-label="${rot} da parada das ${esc(U.hhmm(X.start))}"><option value="">Escolha…</option>${L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.code)} · ${esc(x.name || '')}</option>`).join('')}</select></label>`, edita = s === 'falta' || s === 'pronta' &amp;&amp; !X.tirar;
     return `<tr data-k="${k}" data-est="${s}"><td class="mono">${esc(U.brDate(P.d))}<br>${h}</td><td>${esc(m ? m.name : P.maq)}<br><span class="small muted">${esc([this.BOTAO[P.botao], P.mot, P.obs].filter(Boolean).join(' · '))}</span></td><td class="small">${esc(this.quem(P.porId))}</td>
       <td>${X.dec ? `<b>${esc(this.ESC[X.dec.esc])}</b>${X.dec.causaMaq &amp;&amp; X.dec.causaMaq !== P.maq &amp;&amp; X.eq ? `<br><span class="small">Causou: ${esc(X.eq.name)}</span>` : ''}<br><span class="small muted">${esc(this.quem(X.dec.porId))}</span>` : '<span class="muted">—</span>'}</td>
-      <td><span class="pill ${sit[0]}"${sit[1] === 'Gravando na pasta' ? ' data-gravando' : ''}>${sit[1]}</span>${[X.falta, ...X.av, ...(s === 'pronta' ? X.cuidado : []), ...(i.erros || [])].filter(Boolean).map(t => `<div class="small">${esc(t)}</div>`).join('')}
+      <td><span class="pill ${sit[0]}"${sit[1] === 'Gravando na pasta' ? ` data-gravando="${X.fora ? X.foraRot : 'Gravada'}"` : ''}>${sit[1]}</span>${[X.falta, ...X.av, ...(s === 'pronta' ? X.cuidado : []), ...(i.erros || [])].filter(Boolean).map(t => `<div class="small">${esc(t)}</div>`).join('')}
         ${edita &amp;&amp; X.esc === 'linha' &amp;&amp; X.dec ? sel('cod', 'Tipo', (D.downtimeCodes || []).filter(c => !c.deleted &amp;&amp; c.active !== false), X.code &amp;&amp; X.code.id) : ''}${edita &amp;&amp; X.pedeMaq ? sel('maq', 'Máquina', (D.machines || []).filter(x => !x.deleted &amp;&amp; x.active !== false), X.eq &amp;&amp; X.eq.id) : ''}
         ${X.conf.length &amp;&amp; s === 'falta' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${X.conf.map(c => `<button class="btn sm" data-pcj="${esc(c.id)}" data-k="${k}">Juntar a ${esc(c.txt)}</button>`).join('')}${X.esc === 'linha' ? `<button class="btn sm" data-pcd="${k}">São duas</button>` : ''}</div>` : ''}</td>
-      <td style="white-space:nowrap">${grava ? `<button class="btn sm primary" data-pcg="${k}">${s === 'feita' ? 'Lançar de novo' : X.tirar ? 'Tirar' : 'Gravar'}</button>` : ''}${this.tem(X.e) ? ` <button class="btn sm" data-pcx="${k}" title="Desfazer as escolhas feitas aqui">Refazer</button>` : ''}</td></tr>`;
+      <td style="white-space:nowrap">${grava ? `<button class="btn sm primary" data-pcg="${k}">${s === 'feita' ? 'Lançar de novo' : X.tirar ? 'Tirar' : X.fora ? 'Concluir' : 'Gravar'}</button>` : ''}${this.tem(X.e) ? ` <button class="btn sm" data-pcx="${k}" title="Desfazer as escolhas feitas aqui">Refazer</button>` : ''}</td></tr>`;
   },
   /* lista comprida (dias acumulados): mostra até MAX linhas, primeiro as que pedem escolha; nas gravadas, as mais novas */
   MAX: 200,
@@ -20575,34 +20575,36 @@ const ParCel = {
   resto(L, fim) { return L.length > this.MAX ? `<p class="small muted">Mostrando ${this.MAX} de ${L.length}${fim ? ', as mais novas' : '. As outras aparecem conforme estas saem da lista'}.</p>` : ''; },
   html() {
     const T = this.itens(); if (!T.length) return ''; const de = f => T.filter(f), q = de(x => ['falta', 'pronta'].includes(x.X.est) || x.X.sumiu), A = q.filter(x => !x.X.micro), M = q.filter(x => x.X.micro), tab = (id, L) => `<div class="tw"><table id="${id}" data-nosort="1"><thead><tr><th>Horário</th><th>Máquina</th><th>Operador</th><th>Líder</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(x => this.linha(x)).join('')}</tbody></table></div>`,
-      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', this.corta(L, id === 'pcFeitas'))}${this.resto(L, id === 'pcFeitas')}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu), n = q.filter(x => x.X.est === 'pronta').length;
+      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', this.corta(L, id === 'pcFeitas'))}${this.resto(L, id === 'pcFeitas')}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; !x.X.fora), nf = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; x.X.fora), n = q.filter(x => x.X.est === 'pronta').length;
     return `<section id="pcSec" style="margin-top:16px"><h4 style="margin:0 0 4px">Paradas do painel do operador</h4><p class="small">O líder decidiu no celular. <b>Parou a linha</b> entra no lançamento e no OEE. <b>Só a máquina</b> aparece na Linha do tempo, fora do OEE. <b>Juntar</b> não soma.</p>
       ${A.length ? tab('pcTab', this.corta(A)) + this.resto(A) : '<p class="muted small">Nenhuma parada para gravar.</p>'}${rec('pcMicro', `Microparadas, abaixo de ${U.fmt(this.limite())} min`, M)}
       ${n ? `<p style="margin:10px 0 0"><button class="btn primary" id="pcTodas">Gravar as paradas prontas (${n})</button></p>` : ''}
       ${t.length ? `<h4 style="margin:14px 0 4px" id="pcTarde">Chegaram depois (${t.length})</h4><p class="small">O turno já está fechado. Para entrar, reabra o turno no Lançamento e volte aqui.</p>${tab('pcTardeT', this.corta(t))}${this.resto(t)}` : ''}
-      ${rec('pcEspera', 'Aguardando o líder, fora do OEE', e)}${rec('pcFeitas', 'Já gravadas', f)}</section>`;
+      ${rec('pcEspera', 'Aguardando o líder, fora do OEE', e)}${rec('pcFora', 'Não entraram no turno', nf)}${rec('pcFeitas', 'Já gravadas', f)}</section>`;
   },
   refDe: p => 'Lançamento ' + U.brDate(p.d) + ' ' + p.t,
   /* marca na caixa o que já está na base; na pasta, espera a confirmação (confere) */
-  marca(L) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' }, st = this.naBase() ? 'gravado' : 'pendente'; vacCelCaixa.marcarVarios(L.map(([i, erro]) => [i.k, erro ? 'erro' : st, { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: erro ? 0 : 1, erros: erro ? [erro] : null, ref: erro ? null : this.refDe(i.p) }])); },
+  marca(L) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' }, st = this.naBase() ? 'gravado' : 'pendente'; vacCelCaixa.marcarVarios(L.map(([i, erro, X]) => [i.k, erro ? 'erro' : st, { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: erro ? 0 : 1, erros: erro ? [erro] : null, ref: erro ? null : X &amp;&amp; X.fora ? 'Não entrou no turno' : this.refDe(i.p) }])); },
   aviso: (X, p, mt) => [...X.cuidado, ...(X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; mt.has(p.d + '|' + p.t) ? ['O turno do celular deste horário ainda não foi gravado e pode trazer a mesma parada. Gravar assim mesmo?'] : [])],
   turnosPend: () => new Set(vacCelCaixa.pendentes('mt').map(t => t.p.d + '|' + t.p.t)),
+  /* o que dizer depois do clique: a que não gera parada no turno não é dita gravada */
+  dito: X => X.fora ? `Não entrou no turno: a parada ${X.fora}.` : X.tirar ? 'Parada tirada do lançamento.' : 'Parada gravada.',
   /* grava um item. individual = clique na linha: pede confirmação quando há o que conferir; em lote, esses ficam na lista */
   gravar(i, individual) {
     const X = this.plano(i.p); if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || 'Ainda não dá para gravar.' };
-    if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg &amp;&amp; !X.sumiu) this.marca([[i]]); return { ok: true, igual: true }; }
+    if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg &amp;&amp; !X.sumiu) this.marca([[i, '', X]]); return { ok: true, igual: true, X }; }
     const P = this.aviso(X, i.p, this.turnosPend());
     if (P.length) { if (!individual) return { erro: P.join(' '), fica: true }; if (!confirm(P.join('\n'))) return { erro: '', fica: true }; }
-    Actions.paradaCelular(i.p, X); this.marca([[i]]); delete this.escolhas[i.p.id]; return { ok: true };
+    Actions.paradaCelular(i.p, X); this.marca([[i, '', X]]); delete this.escolhas[i.p.id]; return { ok: true, X };
   },
   /* todas as prontas de uma vez, uma gravação por passada: quem se une a outra espera a outra entrar */
   gravarTodas() {
-    const mt = this.turnosPend(), ruim = new Set(), T0 = this.itens().filter(x => x.X.est === 'pronta').map(x => x.i.k), foi = new Set();
+    const mt = this.turnosPend(), ruim = new Set(), T0 = this.itens().filter(x => x.X.est === 'pronta').map(x => x.i.k), foi = new Set(), fora = new Set();
     for (let n = 0; n < 6; n++) { const V = this.itens().filter(({ i, X }) => X.est === 'pronta' &amp;&amp; (n || X.esc !== 'juntar') &amp;&amp; !ruim.has(i.k) &amp;&amp; !this.aviso(X, i.p, mt).length); if (!V.length) { if (n) break; continue; }
       let R; try { R = Actions.paradasCelular(V.map(({ i, X }) => [i.p, X])) || []; } catch (e) { R = V.map(() => e.message || String(e)); }
-      this.marca(V.map(({ i }, k) => [i, R[k]])); V.forEach(({ i }, k) => { if (R[k]) ruim.add(i.k); else { foi.add(i.k); delete this.escolhas[i.p.id]; } }); }
+      this.marca(V.map(({ i, X }, k) => [i, R[k], X])); V.forEach(({ i, X }, k) => { if (R[k]) ruim.add(i.k); else { foi.add(i.k); if (X.fora) fora.add(i.k); delete this.escolhas[i.p.id]; } }); }
     const ok = foi.size, fica = T0.filter(k => !foi.has(k)).length;
-    return { ok, fica };
+    return { ok, fica, fora: fora.size };
   },
   ligar(el, redesenha) {
     const C = vacCelCaixa, item = k => C.lista('pa').find(i => i.k === k), muda = (k, o) => { const P = item(k).p, e = this.plano(P).e, q = Object.entries(this.GRUPO).filter(([, C]) => C.some(c => c in o)).map(([g]) => ['k' + g, e['k' + g]]); this.escolhas[P.id] = { ...this.escolhas[P.id], ...o, ...Object.fromEntries(q) }; redesenha(); };
@@ -20612,8 +20614,8 @@ const ParCel = {
     el.querySelectorAll('[data-pcj]').forEach(b => b.onclick = () => muda(b.dataset.k, { junto: b.dataset.pcj, duas: [] }));
     el.querySelectorAll('[data-pcd]').forEach(b => b.onclick = () => { const X = this.plano(item(b.dataset.pcd).p); muda(b.dataset.pcd, { junto: '', duas: [...new Set([...(X.e.duas || []), ...X.conf.map(c => c.id)])] }); });
     el.querySelectorAll('[data-pcx]').forEach(b => b.onclick = () => muda(b.dataset.pcx, { junto: '', duas: [], cod: '', maq: '' }));
-    el.querySelectorAll('[data-pcg]').forEach(b => b.onclick = () => { const i = item(b.dataset.pcg); try { const r = this.gravar(i, true); if (r.erro) toast(r.erro, true); else if (r.ok) toast('Parada gravada.'); } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); toast(e.message || String(e), true); } redesenha(); });
-    const t = el.querySelector('#pcTodas'); if (t) t.onclick = () => { const r = this.gravarTodas(); redesenha(); toast(`${r.ok} parada(s) gravada(s)${r.fica ? `, ${r.fica} para conferir uma a uma` : ''}.`); };
+    el.querySelectorAll('[data-pcg]').forEach(b => b.onclick = () => { const i = item(b.dataset.pcg); try { const r = this.gravar(i, true); if (r.erro) toast(r.erro, true); else if (r.ok) toast(this.dito(r.X)); } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); toast(e.message || String(e), true); } redesenha(); });
+    const t = el.querySelector('#pcTodas'); if (t) t.onclick = () => { const r = this.gravarTodas(); redesenha(); toast(`${r.ok - r.fora} parada(s) gravada(s)${r.fora ? `, ${r.fora} não ${r.fora > 1 ? 'entraram' : 'entrou'} no turno` : ''}${r.fica ? `, ${r.fica} para conferir uma a uma` : ''}.`); };
   }
 };
 function bindNoDay(root) {
@@ -79883,8 +79885,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.0",
-      "sha256": "49c02f73b2a492926ca823b23e16dea27623ea68c3ea6cb7839645acd9e959f9",
-      "bytes": 3209074
+      "sha256": "e487d1709ae7ed5a37204daf8a3d0288e73c31ef916de94702dfb2acf12fec90",
+      "bytes": 3209856
     },
     {
       "id": "perdas",
@@ -79946,7 +79948,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3cba42d859bbf60e60dc65236fc9b04627f152059aff8f9062e42c0536f4ba49",
+  "enginesSha256": "de1523805c7fa339a74b8bf514b4d629c61ac4e845a91c05f18089d59eb2606f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
