@@ -82,6 +82,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | DEMO-MES | Depois do N-OEE e do N-HOJE | **O que é:** demonstração com um mês cheio. Com 1 dia só, defeitos de período não aparecem. Vários testes usam os totais atuais. | M |
 | RECEBER | Se o piloto mostrar | **O que é:** receber do celular passo a passo, sem ir e voltar entre 3 páginas. A importação continua manual. | M |
 | PAROU-AGORA | Operador pronto, em revisão; falta o líder (entrega 12) | **O que é:** um toque marca o início da parada e outro a volta. Falta o líder confirmar e os minutos irem ao turno. | M |
+| LINHA-BARRA-48 | Registrado | **O que é:** os botões Voltar e Home da barra do app Linha têm 44 px de altura; o mínimo do painel é 48 px. Vale para todos os módulos, por isso fica para uma entrega própria. | P |
 | AJUSTES | Junto de outra entrega | **O que é:** guardar na foto da reunião que o dia era parcial; Líder editar paradas em Rever lançamento, com auditoria; leitura do Drive só com QR privado; fuso da planta no celular; equipe da limpeza pelo cadastro; limpeza sugere OS e parada 203 e a pessoa confirma; código da máquina e do turno no Excel; retirar `guia-prompts.html`; a página Projetos ainda cita o plano antigo, já retirado, e deve citar este arquivo; alvos de toque em tablet com luva. | P cada |
 | SCRAP-CAT | Só com 1 mês de dado | **O que é:** scrap por catálogo no Lançamento e evolução do setup por semana, turno e troca. | M |
 
