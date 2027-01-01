@@ -58,7 +58,7 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
-## CAIXA-UNICA · Importações › 07: uma caixa de entrada para tudo o que vem do celular (01/01/2027; em revisão)
+## CAIXA-UNICA · Importações › 07: uma caixa de entrada para tudo o que vem do celular (plataforma 4.0.30, 01/01/2027)
 
 A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, checklists e propostas de modelos e de cadastro, por QR, arquivo ou `ADM/tudo.json` do receptor v9. Ela não grava base: cada página dona grava a sua.
 
@@ -108,9 +108,10 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 
 - **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). A entrega 17 chama esses caminhos; não grava base de outra página (contrato 1).
 - **Muitos de uma vez:** `EqImp.emLote` grava em fatias curtas, com uma cópia da fila e uma marca na caixa por fatia. Serve de modelo.
+- **Quem assina (AUTOR-ESPERA):** quem clicou, na base e na caixa. Se a pessoa muda entre duas fatias, a gravação para: o que entrou fica com quem clicou, o resto continua na caixa e a tela diz quantos. Quem espera a pasta antes de marcar passa a pessoa do clique em `gravado(k, ok, erros, ref, p, eu)`. Trazer de volta também confere a pessoa antes de a caixa guardar.
 - **Não mudou:** fórmulas, bases, exports e o que o celular envia.
 - **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
-- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem) e `caixa-unica` (modo normal com pasta).
+- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-revisao` (duas estações) e `autor-na-espera equip-caixa` (troca de pessoa no meio do lote).
 
 ## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
 

@@ -108,8 +108,11 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   await poe(p, X + '_Esteira', FC, J[4]);
   const PC = prop(C, '9099', { fotos: [foto(FC, X, J[5])] });
   await receber(f, PC, { [FC]: J[5] });
-  const r4 = await f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A0 = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, {}); return { destino: A0.linhas[0].destino, estado: r.estado }; }, C);
-  assert.deepEqual(r4, { destino: 'IMAGENS/Linha/' + X + '_Esteira/' + FC, estado: 'gravado' });
+  const r4 = await f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A0 = await CadProp.analisar(it.p, Store.data, it), gr = CadProp.gravar, eu = vacPessoa.eu;
+    /* AUTOR-ESPERA: outra pessoa entra enquanto a pasta confirma; a caixa fica com quem clicou, como a base */
+    CadProp.gravar = function (...a) { vacPessoa.eu = () => ({ id: '9089', nome: 'Outra Fictícia' }); return gr.apply(this, a); };
+    try { const r = await CadProp.aplicar(it.p, it, {}); return { destino: A0.linhas[0].destino, estado: r.estado, quem: vacCelCaixa.item(it.k).porId }; } finally { CadProp.gravar = gr; vacPessoa.eu = eu; } }, C);
+  assert.deepEqual(r4, { destino: 'IMAGENS/Linha/' + X + '_Esteira/' + FC, estado: 'gravado', quem: '9099' });
   const F4 = await arquivos(p);
   assert.equal(F4[X + '_Esteira/' + FC], sha(J[4]), 'o original fica igual'); assert.equal(F4[X + '_Esteira/' + FC2], sha(J[5]), 'a foto do celular ganha _2');
   assert.ok(!Object.keys(F4).some(k => k.startsWith(X + ' ')), 'nenhuma pasta nova para o código');
