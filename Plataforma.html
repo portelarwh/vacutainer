@@ -6235,9 +6235,9 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  mudou(t0,B){const a=JSON.parse(t0),ant=vacDif(a,this.semAud(B)),ids=new Set();for(const c of new Set(ant.map(x=>x[0].split(VAC_SEP)[0])))for(const m of JSON.stringify(a[c]??'').matchAll(/"(?:id|codigo)":"([^"]+)"/g))ids.add(m[1]);return{ant,tinha:ids}},
  seIgual(r){const f=B=>{if(r.ant){const D1=clone(this.semAud(B));r.mut(D1);const X=vacImpede(r.ant,this.semAud(B),D1,id=>!r.tinha.has(id));if(X.length)throw Object.assign(new Error('outra pessoa já mudou o mesmo campo'),{name:'VacRestMudou',vacX:vacImpedeTexto(X,B)})}r.mut(B)};f._m=r.mut;return f},
  lembra(label,mut,det,quem,rev,dif){if(label===VERSOES_AUTO||label==='Base restaurada de cópia'||!this.prova)return;this._rec=this._rec.filter(r=>Date.now()-r.em<6e5).slice(-40).concat({l:this.prova,label,mut:mut._m||mut,...dif,det,quem,rev,baseId:this.B.baseId||'',em:Date.now(),sabe:new Set((this.B.audit||[]).slice(-80).map(a=>JSON.stringify(a)))});
-  for(const ms of[4000,15000])setTimeout(()=>{if(this.mode!=='pasta'||this.pending||vacEspera.ativo())return;this.sync(true).then(ch=>{if(ch)emEdicao()||$('.modal.on')||TV.on?renderTop():App.afterChange()}).catch(()=>{})},ms)},
+  for(const ms of[4000,15000])setTimeout(()=>{if(this.mode!=='pasta'||this.pending||this.emCurso||vacEspera.ativo())return;/* gravação em curso: ela mesma confere ao terminar */this.sync(true).then(ch=>{if(ch)emEdicao()||$('.modal.on')||TV.on?renderTop():App.afterChange()}).catch(()=>{})},ms)},
  coberta(l){const r=this._rec.find(x=>x.l===l),B=this.B;if(!r||this._naoVolta.has(l)||Date.now()-r.em>6e5||r.baseId!==(B.baseId||''))return null;const N=(B.audit||[]).slice(-80).filter(a=>!r.sabe.has(JSON.stringify(a)));
-  return(B.audit||[]).length&amp;&amp;N.includes(B.audit.at(-1))&amp;&amp;(B.rev<=r.rev||!N.some(a=>a.a==='Base restaurada de cópia'))?r:null},
+  /* a última linha que não é desta página: se a base já a tinha, foi recolocada à mão (e eu gravei sobre ela), não coberta */const meu=new Set(this._rec.map(x=>x.l).concat(this.prova||[])),u=(B.audit||[]).findLast(a=>!meu.has(JSON.stringify(a)));return!!u&amp;&amp;N.includes(u)&amp;&amp;(B.rev<=r.rev||!N.some(a=>a.a==='Base restaurada de cópia'))?r:null},
  async refazCobertas(R){const ok=[];for(const r of R){try{await this.commit(r.label,this.seIgual(r),r.det,false,r.quem);this._refeitas.add(r.l);ok.push('"'+r.label+(r.det?' ('+r.det+')':'')+'"')}catch(e){if(!e||!e.vacX)console.warn('portal refaz',e);else this._ficou.set(r.l,e.vacX);this._naoVolta.add(r.l)}finally{this._emRefaz.delete(r.l)}}
   await this.conferirPerdas();if(ok.length&amp;&amp;!this.pending)toast('Outra estação gravou por cima ao mesmo tempo. Gravado de novo: '+ok.join('; ')+'.',9000)},
  async conferirPerdas(){if(this.mode!=='pasta'||this.pending||this.formato)return;try{const V=await Sumiu.voltou('Administração',this.B.audit);const pasta=await vacOrigemPasta(this.dir),lim=Date.now()-864e5,A=this.B.audit||[],tem=new Set(A.map(a=>JSON.stringify(a)));
@@ -6313,7 +6313,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  recusa(fm){this.err=PAGE.baseFile+': '+fm;toast(fm,6000,true);const e=new Error(fm);e.name='VacBaseRecusada';return e},
  /* 3.2.133 · confirma na tela só o que está na base da pasta. Falha de gravação já foi avisada por _commit; sem pasta, diz que ficou neste computador */
  confirmar(msg){if(this.mode==='teste'||!this.pending)toast(msg);else if(this.mode!=='pasta')toast(this.guardou===false?this.naoGravou('Sem a pasta'):'Alteração guardada neste computador. Ainda não está na pasta.',5000)},
- commit(label,mut,det='',auto=false,quem0=null){if(this.mode!=='teste'){try{vacEspera.trava()}catch(e){return Promise.reject(e)}}if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const de0=this.baseDe(),quem=quem0||{u:user(),id:userId()};/* quem clicou, mesmo que a pessoa mude antes de a pasta responder */if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado();const run=()=>this.mode==='teste'?this._commit(label,mut,det,quem):vacEditarBase('portal',async()=>{if(auto&amp;&amp;!vacPodeSozinho(PAGE.id))return;/* saiu enquanto esperava a vez */vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det,quem,de0,auto)},()=>this.pending);this.emCurso=(this.emCurso||0)+1;/* até gravar, a alteração só existe na memória: recarregar no meio avisa (contrato pendente) */this._q=(this._q||Promise.resolve()).then(run,run).finally(()=>{this.emCurso--}).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});return this._q},
+ commit(label,mut,det='',auto=false,quem0=null){if(this.mode!=='teste'){try{vacEspera.trava()}catch(e){return Promise.reject(e)}}if(this.formato)return Promise.reject(this.recusa(this.formato));if(this.mode!=='teste'){try{vacGuardaAba('portal',!!this.pending)}catch(e){return Promise.reject(e)}}const de0=this.baseDe(),quem=quem0||{u:user(),id:userId()};/* quem clicou, mesmo que a pessoa mude antes de a pasta responder */if(window.vacPagina&amp;&amp;vacPagina.marcaGravado)vacPagina.marcaGravado();const run=()=>this.mode==='teste'?this._commit(label,mut,det,quem):vacEditarBase('portal',async()=>{if(auto&amp;&amp;!vacPodeSozinho(PAGE.id))return;/* saiu enquanto esperava a vez */vacGuardaAba('portal',!!this.pending);await this.pendenteAtual();return this._commit(label,mut,det,quem,de0,auto)},()=>this.pending);this.emCurso=(this.emCurso||0)+1;/* até gravar, a alteração só existe na memória: recarregar no meio avisa (contrato pendente) */const P=(this._q||Promise.resolve()).then(run,run).finally(()=>{this.emCurso--}).then(v=>{try{vacFila('portal').marcarPendente(this.mode!=='teste'&amp;&amp;!!this.pending)}catch(e){}return v});this._q=quem0?P.catch(()=>{}):P;/* a volta automática recusada não vira erro de quem só espera a vez */return P},
  async pendenteAtual(){const p=await this.idb.get('pending');vacGuardaAba('portal',!!this.pending,p);if(p&amp;&amp;p.p&amp;&amp;!(this.pending&amp;&amp;this.guardou===false)/* a desta página não coube no navegador: a de lá é mais velha */){const b=await this.idb.get('base');if(b){const novo=!this.pending;this.B=this.fix(b);this.pending=true;this.pendFrom=p.from||0;this.pendUlt=p.ult;this.pendBase=p.base||'';this.prova=p.prova||'';if(novo)await this.soltaSozinha()}}},
  /* ADM-VERSOES-SESSAO 2 (01/01/2027): a pendência tem só linhas da gravação automática das versões? Ninguém a fez: some sem aviso e sem cópia baixada, e a conferência seguinte
     a refaz. Com uma alteração de pessoa no meio, não é tocada */
@@ -81056,14 +81056,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.22",
-      "sha256": "d35e8816d550ea284eb61d7bdb855a1385c201dff19bfcbd617d1ee41fe61407",
-      "bytes": 2117783
+      "sha256": "73fd3f068aa9179614a1657abdfdffc45f8ef831a27210f83f57f980e45ab409",
+      "bytes": 2118176
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0619d4ad7c5cdfa738b84aaeede0496ee47e58c96a0c337b998668044eeac84e",
+  "enginesSha256": "ecb39e3badd361d599c7695e3d8f1f4bd0478f56a9e2e7775d6ac151249a4a2e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -45,14 +45,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   # Suítes da plataforma e dos motores juntas, em partes equilibradas por scripts/tempos-testes.json. Cada parte falha no fim, listando as falhas.
-  # Conta gratuita: 20 trabalhos ao mesmo tempo. Com 13 fatias, o segundo PR ao mesmo tempo espera vaga para parte das dele.
+  # Conta gratuita: 20 trabalhos ao mesmo tempo. Com 14 fatias, o segundo PR ao mesmo tempo espera vaga para parte das dele.
   # Repositório público: máquina de 4 núcleos. Com --paralelo 3, 1 a 3 de 756 testes caíam por rodada, só por lentidão (01/01/2027): --paralelo 2.
   # Quem mede tempo roda sozinho (SOZINHOS, em testar-plataforma.mjs).
   testes:
     strategy:
       fail-fast: false
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     runs-on: ubuntu-latest
     # Já houve máquina 2,9 vezes mais lenta (31/12/2026), cortada sem teste falhar. Trava de teste é pega pelo limite de 20 min por passo.
     timeout-minutes: 90
@@ -66,9 +66,9 @@ jobs:
         if: steps.mudou.outputs.docs != 'true'
       - run: npm run build
         if: steps.mudou.outputs.docs != 'true'
-      - name: Testes (fatia ${{ matrix.fatia }}/13)
+      - name: Testes (fatia ${{ matrix.fatia }}/14)
         if: steps.mudou.outputs.docs != 'true'
-        run: npm run test:plataforma -- --regras --paralelo 2 --fatia ${{ matrix.fatia }}/13
+        run: npm run test:plataforma -- --regras --paralelo 2 --fatia ${{ matrix.fatia }}/14
       - name: Verificação não reescreve o aplicativo
         run: git diff --exit-code -- Plataforma.html
       - uses: actions/upload-artifact@v4
