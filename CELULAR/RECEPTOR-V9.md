@@ -73,6 +73,7 @@ Chave do celular: `vk1.<id com 32 hex>.<segredo com 64 hex>`. Vai no campo `toke
   - Apagar item de outra pessoa: `ok: true` com `mantido: true`. Nada é apagado; o celular só tira da fila.
   - Item novo na pasta de um colega continua aceito. PDF com o mesmo nome na pasta de um colega entra ao lado, sem tirar o anterior.
 - `ADM/` e `Registros/` não aceitam o POST comum, nem com a chave `adm`.
+- **No `Gestao/equipe/<dia>.json`** cada item ganha `_recebidoEm` (hora do servidor; o reenvio igual não muda) e o dia ganha `apagados: [{ k, id, em }]`. O app atual ignora os dois. Relógio adiantado deixa de travar a correção (seção 5.1).
 - **Quatro diferenças da v8 com os tokens:** `ADM/` fechada, `Registros/` sem o POST comum, os dois arquivos com nomes da equipe fora do `TOKEN_LEITURA` e a regra de só texto (seção 1). O resto é igual (teste `receptor-acesso`).
 
 ## 3. Convite e ativação
@@ -133,7 +134,7 @@ acessoCancelar  ac: { id }  → { id, avisos, repetido? }
 
 ### 3.4 No editor do Apps Script
 
-`prepararAcesso` lê `ACESSO_ADM` (o ID da pessoa ADM), cria `ACESSO_SEGREDO` na primeira vez e escreve no registro um convite de ADM. Rodar de novo faz só outro convite (celular ADM perdido). Apagar `ACESSO_SEGREDO` e rodar cancela **todos** os celulares. Também cria os acionadores da seção 8.
+`prepararAcesso` lê `ACESSO_ADM` (o ID da pessoa ADM), cria `ACESSO_SEGREDO` na primeira vez e escreve no registro um convite de ADM. Rodar de novo faz só outro convite (celular ADM perdido). Apagar `ACESSO_SEGREDO` e rodar cancela **todos** os celulares. Os acionadores da seção 8 são de `prepararJuncao`, depois de publicar.
 
 ## 4. Senha do app
 
@@ -153,10 +154,18 @@ acessoTrocarSenha  ac: { atual, nova }  → { repetido? }
 
 ```text
 reg: { registros: [ … ] }      1 a 50, de qualquer tipo e dia
-→    { resultados: [{ id, ok: true, repetido?, antigo? } | { id, ok: false, erro, campo? }] }      na mesma ordem
+→    { resultados: [{ id, ok: true, repetido?, antigo?, vale?, aviso? } | { id, ok: false, erro, campo? }] }      na mesma ordem
 ```
 
 Um recusado não segura os outros. `repetido` e `antigo` (o Drive tem um mais novo) saem da fila. Erros por registro: `invalido`, `outra-pessoa` (também quando o id já é de outra pessoa), `conflito` (mesmo `editadoEm`, conteúdo diferente) e `ilegivel`.
+
+- `antigo` traz `vale: { porId, editadoEm, recebidoEm }`, a versão que ficou. Mostre à pessoa quando `vale.porId` não for ela.
+- `aviso: 'fora-da-janela'`: guardado, mas o dia do `id` tem mais de 30 dias e não entra em `ADM/tudo.json`. Em geral é a data do celular errada.
+- **`enviadoEm` do pedido é a hora do celular no envio**, não a de quando o registro foi feito. Por ela o receptor mede o erro do relógio.
+
+**Qual versão vale.** A mais nova pelo relógio do servidor: a hora da edição, descontado o erro do relógio do celular (`relogioMin`), e nunca depois de `recebidoEm`. Assim o celular 20 h adiantado não vence a correção feita depois, e a versão antiga que chega atrasada não vence a nova. No mesmo celular, com o mesmo relógio, vale a ordem dele. Nos turnos, atendimentos e rotinas (`item` do POST comum) a regra é a mesma, com `_em` e `_recebidoEm`.
+
+**Nada some calado.** A versão de outra pessoa ou de outro aparelho que não valeu fica em `outras`, no registro que valeu.
 
 ### 5.2 Campos comuns
 
@@ -170,7 +179,14 @@ Um recusado não segura os outros. `repetido` e `antigo` (o Drive tem um mais no
 | `criadoEm`, `editadoEm` | Sim | Instantes. Mais de 1 dia no futuro é recusado. Cada correção leva `editadoEm` maior |
 | `apagado` | Não | `true` com o registro completo. Ele fica no arquivo, marcado |
 
-Texto não passa do limite: é recusado, não cortado. Campo fora da lista é descartado. O receptor acrescenta `recebidoEm` e `r` (revisão do dia em que entrou).
+Texto não passa do limite: é recusado, não cortado. Campo fora da lista é descartado, e também o que o celular mandar nos campos do receptor.
+
+| O receptor acrescenta | O que é |
+|---|---|
+| `recebidoEm` | Hora do servidor em que esta versão entrou |
+| `r` | Revisão do arquivo do dia em que entrou ou mudou |
+| `relogioMin` | Só com mais de 5 min de erro: minutos que o relógio do celular estava adiantado (+) ou atrasado (-). As horas do registro **não** são corrigidas; avise o líder |
+| `outras` | Até 5 versões que não valeram, as mais recentes, cada uma com `recebidoEm` |
 
 ### 5.3 `parada` (entrega 11) e `decisao` (entrega 12)
 
@@ -242,33 +258,41 @@ Um por dia, com todos os tipos e pessoas. Não é apagado por ninguém.
 
 ```text
 admJuntar  adm: { rodada? }  → { sit: 'andando', rodada, feitos, total }   ou
-                               { sit: 'pronto', geradoEm, conferidoEm, bytes, faltou }        faltou = quantos arquivos
-admEstado  adm: {}           → { junto, andando, publicado, acionadores: { juntar, publicar } }
+                               { sit: 'pronto', geradoEm, conferidoEm, bytes, faltou }        faltou = quantas linhas
+admEstado  adm: {}           → { junto, andando, falha, publicado, acionadores: { juntar, publicar } }
 ```
 
 - **O app repete** `admJuntar` com a `rodada` recebida até `pronto`, com uns 3 s entre um pedido e outro. `feitos` e `total` são dias e servem para a barra; `total` é 0 no começo. O pedido que fecha um arquivo grande não cabe junto com outro, então pode haver um `andando` com `feitos` igual a `total`.
 - Uma junção por vez. Se outra execução está com a vez, a resposta é `andando` na hora. Se o Google interromper, a vez vence em 6,5 min e a próxima continua.
-- `admEstado`: `junto` é `{ geradoEm, conferidoEm, bytes, faltou: [ … ] }` ou `null`; `andando` é `{ rodada, feitos, total }` ou `null`; `publicado` é o `ADM/publicado.json` sem o campo `a`, ou `null`; acionador `null` = sem permissão para ver.
+- `admEstado`: `junto` é `{ geradoEm, conferidoEm, bytes, faltou: [ … ] }` ou `null`; `andando` é `{ rodada, feitos, total }` ou `null`; `falha` é `{ erro, em, proxima }` ou `null`; `publicado` é o `ADM/publicado.json` sem o campo `a`, ou `null`; acionador `null` = sem permissão para ver.
 - `geradoEm` é de quando o conteúdo mudou; `conferidoEm`, da última vez que se conferiu. Sem novidade o arquivo não é regravado.
-- Erros próprios: `grande` (passou de 45 MB) e `invalido` com `campo` `rodada` ou `adm`. Em todo erro o `tudo.json` anterior continua valendo.
+- **Quando não tem como terminar:** `grande` (passou de 45 MB) ou 3 falhas seguidas encerram a rodada. O acionador só tenta de novo em 6, 12 e depois 24 h; `falha.proxima` diz quando. O botão do ADM tenta na hora. O `tudo.json` anterior continua valendo em todo erro.
+- Erros próprios: `grande` e `invalido` com `campo` `rodada` ou `adm`.
 
 **`ADM/tudo.json`**, de 30 dias atrás até hoje (UTC), pelo dia de produção:
 
 ```text
 { a: 'linha-tudo', v: 1, id: 'tudo-<AAAAMMDDhhmmss>', geradoEm, de, ate, receptor: 9,
-  mt: [], mm: [], rt: [],                 como em linha-plataforma v1, com _em = editadoEm; de Gestao/equipe/<dia>.json
+  mt: [], mm: [], rt: [],                 como em linha-plataforma v1, com _em = editadoEm e _recebidoEm; de Gestao/equipe/<dia>.json
   checklists: [],                         documentos linha-checklist v1, com pedidos: [{ item, tipo, porId, em, id, equip, texto }] e tempos: [registro de 5.4]
   paradas: [], decisoes: [],              registros de 5.3, sem os apagados
   tempos: [], pedidos: [],                registros de 5.4 e 5.5, só os que não acharam o checklist
-  apagados: [{ id, editadoEm }],          registros da seção 5 apagados no celular
-  envios: [{ porId, ultimoEm, ultimoUso }],   cada pessoa com celular ativo; '' = nunca
+  apagados: [{ id, tipo, editadoEm, recebidoEm }],   tipo: mt, mm, rt, parada, decisao, tempo ou pedido
+  envios: [{ porId, ultimoEm, ultimoUso }],          cada pessoa com celular ativo; '' = nunca
   faltou: [{ arquivo, erro, quantos? }] }
 ```
 
-- **Um por `id`**, vale o mais novo: `_em` nos turnos, atendimentos e rotinas, `editadoEm` nos registros, `rev` nos checklists. Foto e PDF ficam nas pastas deles.
-- **Ausência não quer dizer apagado.** Quem importa só apaga pelo que está em `apagados`.
-- `faltou`: `ilegivel` ou `leitura` = o arquivo não entrou nesta vez e vale a última leitura boa dele, se houve; `registro` = `quantos` registros fora do formato ficaram de fora. A rodada seguinte tenta de novo.
-- `ultimoEm` é o último envio que o Drive recebeu, guardado também depois dos 30 dias. `ultimoUso` é o último dia em que o celular falou com o Drive.
+- **Um por `id`**, vale o mais novo pela regra da hora (seção 5.1): turnos, atendimentos, rotinas e registros. Nos checklists vale a maior `rev`. Foto e PDF ficam nas pastas deles.
+- **Ausência não quer dizer apagado.** Quem importa só apaga pelo que está em `apagados`. Turno, atendimento e rotina apagados ficam lá enquanto o dia deles estiver na janela, e saem se voltarem a ser enviados. O que foi apagado antes da v9 não aparece.
+- `ultimoEm` é a hora **do servidor** no último envio, guardada também depois dos 30 dias. O que foi enviado antes da v9 não tem essa hora: vale a da edição, até quando o arquivo foi gravado. `ultimoUso` é o último dia em que o celular falou com o Drive.
+
+| `erro` em `faltou` | Quer dizer |
+|---|---|
+| `ilegivel`, `leitura` | O arquivo não entrou nesta vez; vale a última leitura boa, se houve. A próxima tenta de novo |
+| `registro` | `quantos` registros fora do formato ficaram de fora |
+| `fora-da-janela` | Chegou registro de um dia com mais de 30 dias. Está no arquivo do dia, mas não neste. O aviso dura 30 dias |
+| `ilegivel` em `ACESSO_<x>` | Parte das chaves está estragada: os celulares dela não estão em `envios` |
+| `ilegivel` em `ADM/partes/indice.json` | Perdeu-se o último envio de quem está parado há mais de 30 dias. Sai na junção seguinte |
 
 **Como anda.** Cada dia vira `ADM/partes/<AAAA-MM-DD>.json`, guardado por arquivo de origem; `ADM/partes/indice.json` diz de qual versão de cada origem ele saiu. Só o que mudou é lido de novo, e o que muda durante a junção entra na próxima. As partes são cópia: apagadas, a rodada seguinte refaz. O arquivo novo nasce inteiro como `tudo.parcial.json`, a trava serve só para ele assumir o nome e o anterior vai para a lixeira depois. Uma falha no meio deixa sempre um `tudo.json` completo.
 
@@ -283,12 +307,21 @@ admEstado  adm: {}           → { junto, andando, publicado, acionadores: { jun
 
 - `id` é texto de até 60. `cadRev` é opcional. Cada parte é o pacote que já existe, sem mudança, com até 9,5 MB. Parte ausente = não mexer no que está publicado.
 - O cadastro vai **sem** `meta.bk` e sem `meta.drivePrivado`: são do QR privado.
-- O navegador cria `atualizacao (1).json` ou repete o nome. O receptor olha todo `atualizacao*.json` da pasta `ADM`, também "Cópia de", fora da lixeira (os 50 mais recentes), e cada parte sai do arquivo com a data mais nova. Nenhum é apagado: o responsável limpa quando quiser.
+- O navegador cria `atualizacao (1).json` ou repete o nome. O receptor olha todo `atualizacao*.json` da pasta `ADM`, também "Cópia de", fora da lixeira (os 30 enviados por último), e cada parte sai do arquivo mais novo em que ela serve. Nenhum é apagado: o responsável limpa quando quiser.
 
 ```text
-admPublicar     adm: {}              → { id, geradoEm, partes: { <nome>: { ok, erro, geradoEm?, detalhe? } }, repetido?, recusados? }
+admPublicar     adm: {}              → { id, geradoEm, partes: { <nome>: <situação> }, repetido?, recusados?, preteridos? }
 admAtualizacao  adm: { atualizacao } → guarda em ADM/atualizacao-celular.json e publica. É o plano B, pelo QR lido no celular ADM
+
+<situação>  { ok, erro, geradoEm, arquivo, detalhe?, recusada?: { arquivo, erro, detalhe? } }
+recusados   [{ arquivo, erro }]         arquivo que não serve inteiro
+preteridos  [{ arquivo, geradoEm }]     arquivo bom de que nenhuma parte foi usada, porque outro é mais novo
 ```
+
+- `ok: true`: a parte enviada é a que vale. Se um arquivo mais novo trazia essa parte com defeito, ele aparece em `recusada`, e vale a anterior boa.
+- `ok: false`: nada foi trocado; `erro` e `arquivo` dizem o que foi recusado.
+- **`geradoEm` é sempre a data do que está valendo** em `Gestao/`; `''` = não há nada publicado. Mostre: "Continua a de <data>".
+- `preteridos` com `geradoEm` vazio = nem foi lido, por haver 30 arquivos enviados depois dele.
 
 | Parte | Arquivo em `Gestao/` | Data que vale | Tem de ter |
 |---|---|---|---|
@@ -303,19 +336,20 @@ admAtualizacao  adm: { atualizacao } → guarda em ADM/atualizacao-celular.json 
 | `ilegivel` | Não é JSON. Pode ter subido pela metade: envie de novo |
 | `leitura` | O Drive não entregou agora; a próxima rodada tenta de novo |
 | `formato`, `versao` | Não é o pacote esperado, ou é de versão mais nova que o receptor |
-| `data` | Sem instante válido, ou mais de 1 dia no futuro |
-| `antiga` | A publicada é mais nova; `geradoEm` diz qual é |
+| `data` | Sem instante válido, ou mais de 10 min no futuro. **Não passa a valer depois**: acerte o relógio do computador e gere de novo |
+| `antiga` | A publicada é mais nova |
 | `assinatura` | Modelos sem a assinatura certa; `detalhe` explica |
-| `credencial` | O cadastro levou a chave do Drive |
+| `credencial` | A parte levou a chave do Drive |
 | `grande`, `desconhecida` | Mais de 9,5 MB; nome de parte que o receptor não conhece |
 
 - Uma parte recusada não segura as outras, e a anterior continua valendo. Sem nenhum arquivo: `ausente`. Todos recusados: `invalido`, com `recusados`; em `admAtualizacao`, `invalido` com `causa`.
-- Tudo é conferido antes da primeira gravação. Com a trava, o receptor confere se `Gestao/` mudou no meio; se mudou, compara de novo.
+- Tudo é conferido antes da primeira gravação. A trava é solta entre uma parte e outra, para os celulares gravarem. A cada vez o receptor confere se `Gestao/` mudou no meio; se mudou, compara de novo.
+- O acionador confere de novo quando muda um arquivo enviado, algo em `Gestao/` ou a `MODELOS_CHAVE`. Assim, chave acertada depois e arquivo apagado em `Gestao/` se resolvem sozinhos.
 - As partes vão primeiro e os dois resumos por último:
 
 ```text
 Gestao/atualizacao.json  { a: 'linha-atualizacao-indice', v: 1, id, geradoEm, publicadoEm, partes: { <nome>: { arquivo, geradoEm, sha256 } } }
-ADM/publicado.json       { a: 'linha-publicado', v: 1, id, geradoEm, publicadoEm, partes: { <nome>: { ok, erro, geradoEm } }, recusados }
+ADM/publicado.json       { a: 'linha-publicado', v: 1, id, geradoEm, publicadoEm, partes: { <nome>: <situação> }, recusados, preteridos }
 ```
 
 **O celular** lê `Gestao/atualizacao.json` ao abrir e baixa só a parte com `sha256` diferente (hex, do texto do arquivo). Se o que baixou não bate com o `sha256`, aceita só com data igual ou mais nova que a do índice; senão, fica com o que tem e tenta depois. Isso cobre uma publicação que parou no meio. `Gestao/indice.json` e os dias continuam como hoje: o app atual só percebe modelos e mapa novos pelo `indice.json`. `cadastro.json` e `dia.json` têm nomes: só com a chave ou o `TOKEN`.
@@ -325,9 +359,9 @@ ADM/publicado.json       { a: 'linha-publicado', v: 1, id, geradoEm, publicadoEm
 | Função | Quando | Faz |
 |---|---|---|
 | `admRodadaJuntar` | A cada 6 h | O mesmo de `admJuntar`. Para de ler aos 3 min e 20 s e de montar aos 4 min |
-| `admRodadaPublicar` | A cada 15 min | Publica se algum arquivo mudou e termina a junção que parou no meio |
+| `admRodadaPublicar` | A cada 15 min | Publica se algo mudou (seção 7) e termina a junção que parou no meio |
 
-`prepararAcesso` cria os dois, um de cada; rodar de novo não repete. `pararJuncao` tira os dois, antes de voltar de versão. Não lançam erro: o registro de execução diz o motivo, sem nome nem chave.
+`prepararJuncao` cria os dois, um de cada; rodar de novo não repete. Rode só depois de publicar e de arquivar as implantações antigas, que abrem `ADM/` com o `TOKEN`. `pararJuncao` tira os dois, antes de voltar de versão. Não lançam erro: o registro de execução diz o motivo, sem nome nem chave.
 
 ## 9. Limites conhecidos
 
@@ -337,4 +371,5 @@ ADM/publicado.json       { a: 'linha-publicado', v: 1, id, geradoEm, publicadoEm
 - As 16 gavetas das propriedades guardam até 240 convites e celulares. Publicar com outra conta Google mantém os registros; copiar o código para outro projeto não leva.
 - **Espaço e cota:** cada `tudo.json` trocado fica 30 dias na lixeira do Drive e conta no espaço. Com 16 MB e 4 trocas por dia, são cerca de 2 GB; esvaziar a lixeira libera. Os acionadores novos somam poucos minutos por dia, pela simulação; o Google limita o total diário de todos (90 min na conta comum).
 - **Dois ADM publicando ao mesmo tempo** com arquivos diferentes: cada parte fica com a data mais nova, e o segundo pedido pode responder `ocupado`.
-- Nada disto rodou no Google: só no simulador, com tempos do Drive supostos. Num mês de 3 turnos e 60 pessoas fictícias, `tudo.json` deu 16 MB, a primeira junção 12 pedidos do celular (o maior, 29 s) e a rodada seguinte 33 s. Meça na publicação. Testes `receptor-acesso`, `receptor-registros`, `receptor-juntar` e `receptor-publicar`.
+- Pessoa com o relógio adiantado e sem sinal: nos turnos, atendimentos e rotinas o app atual não manda a hora do envio, então não dá para descontar o erro. Vale até a hora em que o Drive recebeu.
+- Nada disto rodou no Google: só no simulador, com tempos do Drive supostos. Num mês de 3 turnos e 60 pessoas fictícias, `tudo.json` deu 16 MB, a primeira junção 13 pedidos do celular (o maior, 29 s) e a rodada seguinte 33 s. Meça na publicação. Testes `receptor-acesso`, `receptor-registros`, `receptor-juntar` e `receptor-publicar`.

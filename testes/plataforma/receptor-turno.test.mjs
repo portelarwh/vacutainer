@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import helpers from '../../scripts/html.cjs';
 import { copiaNoReceptor, comRegras } from '../../scripts/receptor-regras.mjs';
-const req = createRequire(import.meta.url), { receptor } = req('../receptor-sim.cjs'), { rodar, PEDIDOS } = req('./receptor-v6-pedidos.cjs');
+const req = createRequire(import.meta.url), { receptor, semV9 } = req('../receptor-sim.cjs'), { rodar, PEDIDOS } = req('./receptor-v6-pedidos.cjs');
 
 const P = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, T0 = Date.parse('2026-12-24T02:00:00Z'), iso = ms => new Date(ms).toISOString();
 const BASE = ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01'], TURNO = 'Checklist/turno/', ID = 'chk-1';
@@ -42,8 +42,8 @@ test('ações da v6: mesma resposta e mesmo Drive em 7 configurações; só muda
   const antes = req('../amostras/receptor-v6.json'), depois = rodar();
   for (const c of Object.keys(antes)) {
     const { chk, cadastro, aviso, avisoPub, acesso, acessoPronto, registros, juntar, publicar, ...get } = depois[c].get; assert.deepEqual([acesso, acessoPronto, registros, juntar, publicar], [true, false, true, true, true]); assert.equal(aviso, true); assert.equal(avisoPub, undefined); assert.equal(chk, true); assert.equal(cadastro, true); assert.deepEqual({ ...get, v: 6 }, antes[c].get, c);
-    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; if (d.arquivos && PEDIDOS[i].token === 'grava') for (const a of d.arquivos) { assert.ok(Number.isInteger(a.bytes)); delete a.bytes; } assert.deepEqual('v' in d ? { ...d, v: d.v === 9 ? 6 : d.v } : d, r, c + ' pedido ' + i); });
-    assert.deepEqual(depois[c].drive, antes[c].drive, c + ' Drive');
+    antes[c].respostas.forEach((r, i) => { const d = depois[c].respostas[i]; if (d.arquivos && PEDIDOS[i].token === 'grava') for (const a of d.arquivos) { assert.ok(Number.isInteger(a.bytes)); delete a.bytes; } assert.deepEqual(semV9('v' in d ? { ...d, v: d.v === 9 ? 6 : d.v } : d), r, c + ' pedido ' + i); });
+    assert.deepEqual(semV9(depois[c].drive), antes[c].drive, c + ' Drive');
   }
 });
 

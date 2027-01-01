@@ -85,4 +85,11 @@ function assinar(pac, chave) { const { assinatura: _a, ...corpo } = pac; return 
 // propriedades dos avisos com um par sorteado na hora pelo Node; nenhuma chave fica em arquivo
 function chavesAviso() { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { AVISO_PRIV: Buffer.from(e.getPrivateKey('hex').padStart(64, '0'), 'hex').toString('base64url'), AVISO_PUB: e.getPublicKey('base64url'), AVISO_SITE: 'https://exemplo.invalid/linha/' }; }
 
-module.exports = { receptor, codigo, assinar, canon, chavesAviso };
+// o resumo da equipe sem o que a v9 acrescenta (hora do servidor em cada item e lista de apagados): é o que se compara com as versões anteriores
+function semV9(x) {
+  if (Array.isArray(x)) return x.map(semV9);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, semV9(v)]));
+  if (typeof x !== 'string' || !x.startsWith('{"a":"linha-equipe-dia"')) return x;
+  const D = JSON.parse(x); delete D.apagados; for (const k of ['mt', 'mm', 'rt']) for (const y of D[k]) { if (!y._recebidoEm) throw new Error('item sem _recebidoEm'); delete y._recebidoEm; } return JSON.stringify(D);
+}
+module.exports = { semV9, receptor, codigo, assinar, canon, chavesAviso };

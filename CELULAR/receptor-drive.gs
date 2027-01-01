@@ -74,7 +74,8 @@
  *  - ações acessoAtivar (sem token), acessoSenha e acessoTrocarSenha; só para a chave do papel adm: acessoConvidar, acessoListar e acessoCancelar;
  *  - ação regEnviar: parada do operador, decisão do líder, tempo por atividade e pedido do NOK, em Registros/<dia>.json;
  *  - regLer devolve os registros de um dia; admJuntar, admEstado, admPublicar e admAtualizacao, só para o papel adm: juntam 30 dias em ADM/tudo.json e
- *    publicam em Gestao/ o ADM/atualizacao.json da plataforma. Também andam sozinhas, pelos acionadores que prepararAcesso cria; pararJuncao os tira;
+ *    publicam em Gestao/ o ADM/atualizacao.json da plataforma. Também andam sozinhas, pelos acionadores que prepararJuncao cria, depois de publicar; pararJuncao os tira;
+ *  - o resumo da equipe guarda a hora do servidor em cada item (_recebidoEm) e os apagados do dia. Entre duas versões vale a mais nova por essa hora, não pelo relógio do celular;
  *  - a pasta ADM só abre com a chave do papel adm. O TOKEN_LEITURA não lê Gestao/cadastro.json nem Gestao/dia.json;
  *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto, registros, juntar e publicar;
  *  - crie a propriedade ACESSO_ADM (o ID da pessoa ADM no cadastro) e rode prepararAcesso no editor ANTES de publicar: ela cria ACESSO_SEGREDO,
@@ -380,22 +381,33 @@ function eqMantem(achou, novo, de) {
 }
 
 // item novo ou editado: antigo = editadoEm anterior ao guardado (nada muda); fechou = turno que passou a fechado, ou o mesmo pedido de novo; salvar() grava o dia (e tira do dia antigo) e o índice
+// v9 · a hora da edição vale até a hora em que o Drive recebeu: relógio adiantado não vence a correção feita depois. a e b = { em, rec }
+function editadoAntes(a, b) {
+  const ta = Date.parse(a.em), tb = Date.parse(b.em), ra = Date.parse(a.rec), rb = Date.parse(b.rec);
+  if (!isFinite(ta) || !isFinite(tb)) return String(a.em || '') < String(b.em || '');
+  return ta > ra && tb > rb ? ta < tb : ordemDe(a.em, a.rec) < ordemDe(b.em, b.rec);   // as duas adiantadas: é o mesmo relógio errado
+}
+function ordemDe(em, rec) { const t = Date.parse(em), r = Date.parse(rec); return isFinite(t) ? isFinite(r) ? Math.min(t, r) : t : 0; }
 function equipe(raiz, it, x, completo, de, alheio) {
   const pasta = subpasta(raiz, PASTA_EQUIPE), I = eqIndice(pasta), ch = it.k + ':' + it.id, diaAnt = I.itens[ch];
   const D0 = diaAnt ? eqDia(pasta, diaAnt) : null, achou = D0 ? D0[it.k].filter(function (y) { return y && String(y.id) === it.id; })[0] : null;
-  if (achou && it.editadoEm < String(achou._em || '')) return { antigo: true };
+  const agora = new Date().toISOString();
+  if (achou && it.editadoEm !== String(achou._em || '') && editadoAntes({ em: it.editadoEm, rec: agora }, { em: achou._em, rec: achou._recebidoEm || D0.em })) return { antigo: true };
   if (achou && alheio && alheio(achou)) return it.editadoEm === String(achou._em || '') ? { antigo: true } : { alheio: true };   // a cópia igual de um colega não muda nada; a mudança é só do dono
   return { antigo: false, fechou: it.k === 'mt' && x.f === true && !(achou && achou.f === true && it.editadoEm !== achou._em), salvar: function () {
-    const agora = new Date().toISOString(), novo = JSON.parse(JSON.stringify(x));
+    const novo = JSON.parse(JSON.stringify(x));
     novo.id = x.id == null ? it.id : x.id; novo._em = it.editadoEm; delete novo._andamento;
     if (!completo) novo._andamento = true;
     if (it.k === 'mm' && eqMantem(achou, novo, de)) novo._continua = achou._continua;
+    delete novo._recebidoEm;              // v9: hora do servidor; o reenvio igual não muda
+    novo._recebidoEm = achou && achou._recebidoEm && canon(novo) === canon(Object.assign({}, achou, { _recebidoEm: undefined })) ? achou._recebidoEm : agora;
     if (D0 && diaAnt !== it.dia) {
       D0[it.k] = D0[it.k].filter(function (y) { return !(y && String(y.id) === it.id); });
       eqTroca(pasta, I, D0, agora);
     }
     const D = D0 && diaAnt === it.dia ? D0 : eqDia(pasta, it.dia), i = D[it.k].map(function (y) { return y && String(y.id); }).indexOf(it.id);
     if (i >= 0) D[it.k][i] = novo; else D[it.k].push(novo);
+    if (Array.isArray(D.apagados)) D.apagados = D.apagados.filter(function (y) { return !(chkObj(y) && y.k === it.k && y.id === it.id); });
     eqTroca(pasta, I, D, agora);
     I.itens[ch] = it.dia;
     eqGravaIndice(pasta, I, agora);
@@ -409,6 +421,7 @@ function equipeApagar(raiz, it, alheio) {
   const agora = new Date().toISOString(), D = eqDia(pasta, dia);
   if (alheio && D[it.k].some(function (y) { return y && String(y.id) === it.id && alheio(y); })) return false;
   D[it.k] = D[it.k].filter(function (y) { return !(y && String(y.id) === it.id); });
+  D.apagados = (Array.isArray(D.apagados) ? D.apagados : []).filter(function (y) { return !(chkObj(y) && y.k === it.k && y.id === it.id); }).concat({ k: it.k, id: it.id, em: agora }).slice(-500);   // v9: vai em apagados no ADM/tudo.json
   eqTroca(pasta, I, D, agora);
   delete I.itens[ch];
   eqGravaIndice(pasta, I, agora);
@@ -2000,7 +2013,7 @@ function acCancelar(c) {
   return Object.assign({ id: id, avisos: avisos }, repetido ? { repetido: true } : {});
 }
 
-// rodar no editor antes de publicar: convite de ADM e os acionadores de juntar e publicar; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
+// rodar no editor antes de publicar: convite de ADM; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
 // Apagar ACESSO_SEGREDO e rodar cancela todos os celulares de uma vez
 function prepararAcesso() {
   if (typeof ScriptApp.requireAllScopes !== 'function') throw new Error('Não deu para conferir as permissões neste Apps Script: não publique.');
@@ -2023,8 +2036,6 @@ function prepararAcesso() {
   });
   if (r.cancelados) console.warn('Atenção: ' + r.cancelados + ' convite(s) e celular(es) antigos foram cancelados.');
   console.log('Acesso pronto. Convite de ADM para ' + r.porId + ', até ' + r.venceEm.slice(0, 10) + '. Código: ' + r.codigo + '. ' + (avSite(r.site) ? 'Link: ' + r.site.replace(/#.*$/, '') + '#convite=' + r.id : 'Convite: ' + r.id));
-  admAcionadores();
-  console.log('O Drive junta tudo a cada 6 h e procura atualização da plataforma a cada 15 min.');
 }
 
 /* ---- v9 · registros do celular: parada do operador, decisão do líder, tempo por atividade e pedido do NOK ----
@@ -2074,11 +2085,11 @@ function registros(d, pastaId, trava, grava, le, quem) {
   if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
   if (d.acao === 'regLer') return fim(regLer(d.reg, pastaId));
   if (d.acao !== 'regEnviar') return fim(chkNao('invalido', { campo: 'acao' }));
-  const L = chkObj(d.reg) ? d.reg.registros : null, c = { agora: agora, trava: trava };
+  const L = chkObj(d.reg) ? d.reg.registros : null, c = { agora: agora, trava: trava }, dif = typeof d.enviadoEm === 'string' && chkInstante(d.enviadoEm) ? Math.round((Date.parse(d.enviadoEm) - Date.parse(agora)) / 6e4) : 0;
   if (!Array.isArray(L) || !L.length || L.length > REG_MAX) return fim(chkNao('invalido', { campo: 'registros', max: REG_MAX }));
   const R = L.map(function (x) {
     const o = { id: chkObj(x) && typeof x.id === 'string' ? x.id.slice(0, 60) : '' }, l = chkObj(x) ? regLe(x, agora) : { erro: 'registro' };
-    if (l.erro) o.r = chkNao('invalido', { campo: l.erro }); else if (quem && l.reg.porId !== quem.porId) o.r = chkNao('outra-pessoa'); else { o.reg = l.reg; o.arq = l.arq; }
+    if (l.erro) o.r = chkNao('invalido', { campo: l.erro }); else if (quem && l.reg.porId !== quem.porId) o.r = chkNao('outra-pessoa'); else { o.reg = l.reg; o.arq = l.arq; if (Math.abs(dif) > 5) o.reg.relogioMin = dif; }   // minutos que o relógio do celular está adiantado (+) ou atrasado (-)
     return o;
   }), dias = Array.from(new Set(R.filter(function (o) { return o.reg; }).map(function (o) { return o.arq; })));
   try {
@@ -2091,7 +2102,8 @@ function registros(d, pastaId, trava, grava, le, quem) {
   } catch (err) {                       // o que já entrou volta como repetido no reenvio
     return fim(err && err.config ? chkNao('config') : chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
   }
-  return fim({ resultados: R.map(function (o) { return Object.assign({ id: o.id, ok: true }, o.r); }) });
+  const de = chkAntes(agora, ADM_DIAS);
+  return fim({ resultados: R.map(function (o) { return Object.assign({ id: o.id, ok: true }, o.r, o.arq && o.arq < de && (!o.r || o.r.ok !== false) ? { aviso: 'fora-da-janela' } : {}); }) });   // guardado, mas velho demais para entrar no ADM/tudo.json
 }
 // regLer · reg: { dia, rev }: só o que entrou depois da rev que o celular tem. Sem trava. rev maior que a do arquivo (recriado) = tudo
 function regLer(p, pastaId) {
@@ -2108,18 +2120,33 @@ function regLer(p, pastaId) {
   } catch (err) { return err && err.config ? chkNao('config') : chkNao('falha', { tentar: true }); }
 }
 function regArqOk(o, dia) { return chkObj(o) && o.a === 'linha-registros' && o.dia === dia && chkObj(o.itens) && Number.isInteger(o.rev); }
+// a hora da edição pelo relógio do servidor: desconta o erro do relógio do celular e nunca passa de quando o Drive recebeu
+function regOrdem(x) { return Math.min(Date.parse(x.editadoEm) - (x.relogioMin || 0) * 6e4, Date.parse(x.recebidoEm) || Infinity); }
+function regAntes(a, b) {
+  const adiante = function (x) { return Date.parse(x.editadoEm) - (x.relogioMin || 0) * 6e4 > Date.parse(x.recebidoEm) + 3e5; };
+  const mesmo = a.aparelho === b.aparelho && Math.abs((a.relogioMin || 0) - (b.relogioMin || 0)) <= 1 && adiante(a) === adiante(b);   // mesmo relógio: a ordem dele basta
+  return mesmo ? Date.parse(a.editadoEm) < Date.parse(b.editadoEm) : regOrdem(a) < regOrdem(b);
+}
 function regJunta(pasta, dia, L, agora) {
   const nome = dia + '.json', a = chkAbre(pasta, nome, function (o) { return regArqOk(o, dia); });
   if (a.erro === 'ilegivel') { L.forEach(function (o) { o.r = chkNao('ilegivel', { arquivo: REG_PASTA + '/' + nome, tentar: true }); }); return; }
-  const D = a.doc || { a: 'linha-registros', v: 1, dia: dia, rev: 0, em: '', itens: {} }, puro = function (x) { return canon(Object.assign({}, x, { recebidoEm: 0, r: 0 })); };
+  const D = a.doc || { a: 'linha-registros', v: 1, dia: dia, rev: 0, em: '', itens: {} }, puro = function (x) { return canon(Object.assign({}, x, { recebidoEm: 0, r: 0, relogioMin: 0, outras: 0 })); };
   let mudou = false;
+  // versão de outra pessoa ou de outro aparelho que não valeu: fica guardada no registro que valeu
+  const guarda = function (reg, x) { const y = Object.assign({}, x); delete y.outras; delete y.r; reg.outras = (reg.outras || []).filter(function (z) { return puro(z) !== puro(y); }).concat(y).slice(-5); };
   L.forEach(function (o) {
-    const tem = avTem(D.itens, o.reg.id) ? D.itens[o.reg.id] : null, dif = tem ? Date.parse(o.reg.editadoEm) - Date.parse(tem.editadoEm) : 1;
-    if (tem && tem.porId !== o.reg.porId && o.reg.tipo !== 'decisao') o.r = chkNao('outra-pessoa');   // a decisão pode ser corrigida por outro líder
-    else if (tem && puro(tem) === puro(o.reg)) o.r = { repetido: true };
-    else if (dif < 0) o.r = { antigo: true };
-    else if (dif === 0) o.r = chkNao('conflito');
-    else { D.itens[o.reg.id] = Object.assign(o.reg, { recebidoEm: agora, r: D.rev + 1 }); mudou = true; o.r = {}; }
+    const tem = avTem(D.itens, o.reg.id) ? D.itens[o.reg.id] : null, novo = Object.assign(o.reg, { recebidoEm: agora }), outro = !!tem && (tem.porId !== novo.porId || tem.aparelho !== novo.aparelho);
+    if (tem && tem.porId !== novo.porId && novo.tipo !== 'decisao') o.r = chkNao('outra-pessoa');   // a decisão pode ser corrigida por outro líder
+    else if (tem && puro(tem) === puro(novo)) o.r = { repetido: true };
+    else if (tem && Date.parse(novo.editadoEm) === Date.parse(tem.editadoEm)) o.r = chkNao('conflito');
+    else if (tem && regAntes(novo, tem)) {
+      o.r = { antigo: true, vale: { porId: tem.porId, editadoEm: tem.editadoEm, recebidoEm: tem.recebidoEm } };
+      if (outro && !(tem.outras || []).some(function (z) { return puro(z) === puro(novo); })) { guarda(tem, novo); tem.r = D.rev + 1; mudou = true; }
+    } else {
+      if (tem && tem.outras) novo.outras = tem.outras;
+      if (outro) guarda(novo, tem);
+      D.itens[novo.id] = Object.assign(novo, { r: D.rev + 1 }); mudou = true; o.r = {};
+    }
   });
   if (mudou) { D.rev++; D.em = agora; gravaJson(pasta, nome, D); }
 }
@@ -2131,12 +2158,23 @@ function regJunta(pasta, dia, L, agora) {
  * próxima continua. A trava só fica presa para pegar a vez e para trocar o arquivo final: os celulares continuam enviando. */
 const ADM_TUDO = 'tudo.json', ADM_PARCIAL = 'tudo.parcial.json', ADM_PARTES = ADM_PASTA + '/partes', ADM_INDICE = 'indice.json';
 const ADM_DIAS = 30, ADM_MAX = 45 * 1024 * 1024;   // dias no arquivo; bytes (o Drive aceita 50 MB por este caminho)
+const ADM_FALHAS = 3, ADM_PARTE_MAX = 9.5 * 1024 * 1024;   // falhas seguidas que encerram a rodada; acima disso a parte é gravada inteira, como arquivo novo
 const ADM_VEZ_MS = 390000, ADM_VALE_MS = 30 * 6e4;  // a vez passa do limite de 6 min do Google; rodada parada há mais de 30 min recomeça, sem perder os dias prontos
 const ADM_PEDIDO = { dias: 20000, monta: 5000 }, ADM_RODADA = { dias: 200000, monta: 240000 };   // até quando começa outro dia e até quando ainda monta o arquivo. O celular desiste aos 40 s
 
 function admProp(T, k) { try { const o = JSON.parse(T[k] || '{}'); return chkObj(o) ? o : {}; } catch (x) { return {}; } }
 function admGravaProp(S, k, o) { const g = {}; g[k] = JSON.stringify(o); S.setProperties(g, false); }
 function admMarca(f) { return f.getLastUpdated().getTime() + '/' + f.getSize(); }   // muda quando o arquivo muda
+// ADM_JUNTA conferida campo a campo: hora impossível (relógio, edição à mão) vale como vazia e não prende a junção
+function admLeJunta(T, inicio) {
+  const J = admProp(T, 'ADM_JUNTA'), ateQuando = function (v, ms) { return typeof v === 'string' && chkInstante(v) && Date.parse(v) <= inicio + ms ? v : ''; }, n = function (v) { return Number.isInteger(v) && v >= 0 ? v : 0; };
+  return { rodada: ateQuando(J.rodada, 6e4), vez: typeof J.vez === 'string' ? J.vez : '', ate: ateQuando(J.ate, ADM_VEZ_MS + 6e4), fim: ateQuando(J.fim, 6e4), feitos: n(J.feitos), total: n(J.total),
+    falhas: n(J.falhas), recuos: n(J.recuos), erro: J.erro === 'grande' || J.erro === 'falha' ? J.erro : '', erroEm: ateQuando(J.erroEm, 6e4), espera: ateQuando(J.espera, 25 * 36e5) };
+}
+// rodada que não tem como terminar: encerra, e o acionador só tenta de novo em 6, 12 e depois 24 h
+function admRecua(J, agora, erro) {
+  Object.assign(J, { rodada: '', feitos: 0, total: 0, falhas: 0, erro: erro, erroEm: agora, espera: acMais(agora, [6, 12, 24][Math.min(J.recuos, 2)] * 36e5 - 6e5), recuos: J.recuos + 1 });
+}
 function admHora(v) { return Date.parse(v) || 0; }
 // a pasta do caminho, ou null; não cria
 function pastaSe(raiz, sub) {
@@ -2167,25 +2205,29 @@ function admJuntar(c) {
   const r = c.p.rodada == null ? '' : c.p.rodada;
   return r === '' || (typeof r === 'string' && chkInstante(r)) ? admJunta(c, ADM_PEDIDO, r) : chkNao('invalido', { campo: 'rodada' });
 }
-function admJunta(c, ate, rodada) {
+function admJunta(c, ate, rodada, sozinho) {
   let P = pastaSe(c.raiz, ADM_PARTES);
   const vez = Utilities.getUuid(), acabou = function (J) { return !!rodada && !!J.fim && admHora(J.fim) >= admHora(rodada); };
-  if (acabou(admProp(c.T, 'ADM_JUNTA'))) return admPronto(P);
+  if (acabou(admLeJunta(c.T, c.inicio))) return admPronto(P);
   chkTrava(c);
   let J = null;
   try {
-    J = admProp(c.S.getProperties(), 'ADM_JUNTA');
-    if (J.vez && admHora(J.ate) > c.inicio) return { sit: 'andando', rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 };
+    J = admLeJunta(c.S.getProperties(), c.inicio);
+    if (J.vez && admHora(J.ate) > c.inicio) return { sit: 'andando', rodada: J.rodada || c.agora, feitos: J.feitos, total: J.total };
+    if (J.vez) { J.vez = ''; if (++J.falhas >= ADM_FALHAS) { admRecua(J, c.agora, 'falha'); if (sozinho) admGravaProp(c.S, 'ADM_JUNTA', J); } }   // a execução anterior foi interrompida
+    if (sozinho && admHora(J.espera) > c.inicio) return { sit: 'espera', ate: J.espera };
     if (!J.rodada || c.inicio - admHora(J.rodada) > ADM_VALE_MS) Object.assign(J, { rodada: c.agora, feitos: 0, total: 0 });
     Object.assign(J, { vez: vez, ate: acMais(c.agora, ADM_VEZ_MS) });
     if (!P) P = subpasta(c.raiz, ADM_PARTES);
     admGravaProp(c.S, 'ADM_JUNTA', J);
   } finally { c.trava.releaseLock(); }
-  let r = null;
-  try { r = admAnda(c, P, J, ate, vez); } finally {
-    Object.assign(J, { vez: '', ate: '' }, r && r.sit === 'pronto' ? { fim: J.rodada, rodada: '' } : {});
-    try { if (admMinha(c, vez)) admGravaProp(c.S, 'ADM_JUNTA', J); } catch (x) { /* a vez vence sozinha */ }
-  }
+  let r = null, erro = null;
+  try { r = admAnda(c, P, J, ate, vez); } catch (x) { erro = x; }
+  Object.assign(J, { vez: '', ate: '' });
+  if (r) Object.assign(J, { falhas: 0 }, r.sit === 'pronto' ? { fim: J.rodada, rodada: '', recuos: 0, erro: '', erroEm: '', espera: '' } : {});
+  else if (erro.grande || ++J.falhas >= ADM_FALHAS) admRecua(J, c.agora, erro.grande ? 'grande' : 'falha');
+  try { if (admMinha(c, vez)) admGravaProp(c.S, 'ADM_JUNTA', J); } catch (x) { /* a vez vence sozinha */ }
+  if (erro) throw erro;
   return r;
 }
 function admMinha(c, vez) { return admProp(c.S.getProperties(), 'ADM_JUNTA').vez === vez; }
@@ -2193,22 +2235,39 @@ function admPronto(P) {
   const I = admIndice(P ? admVivos(P, ADM_INDICE)[0] : null), j = I.junto || {};
   return { sit: 'pronto', geradoEm: j.geradoEm || '', conferidoEm: j.conferidoEm || '', bytes: j.bytes || 0, faltou: (j.faltou || []).length };
 }
-// índice das partes: derivado; sem ele, tudo é lido de novo
+// índice das partes. Leitura que falha lança: vazio, ele perderia o último envio de quem está parado há mais de 30 dias. Estragado: admAnda refaz
 function admIndice(f) {
+  const s = f ? f.getBlob().getDataAsString() : '';
   let I = null;
-  if (f) try { I = JSON.parse(f.getBlob().getDataAsString()); } catch (x) { I = null; }
-  return chkObj(I) && I.a === 'linha-partes' && ['dias', 'chk', 'envios'].every(function (k) { return chkObj(I[k]); }) ? I : { a: 'linha-partes', v: 1, dias: {}, chk: {}, envios: {}, junto: null };
+  try { I = s ? JSON.parse(s) : null; } catch (x) { I = null; }
+  return chkObj(I) && I.a === 'linha-partes' && ['dias', 'chk', 'envios'].every(function (k) { return chkObj(I[k]); }) ? I : { a: 'linha-partes', v: 1, dias: {}, chk: {}, envios: {}, junto: null, novo: true };
 }
 function admGrava(c, nome, o) {          // c.arqs: o que já está em ADM/partes, para não procurar de novo
-  const s = JSON.stringify(o);
-  if (c.arqs[nome]) c.arqs[nome].setContent(s); else c.arqs[nome] = c.P.createFile(nome, s, 'application/json');
+  const s = JSON.stringify(o), bytes = utf8(s), antes = c.arqs[nome];
+  if (bytes > ADM_MAX) throw Object.assign(new Error('Parte grande demais'), { grande: true });
+  if (bytes <= ADM_PARTE_MAX) { if (antes) antes.setContent(s); else c.arqs[nome] = c.P.createFile(nome, s, 'application/json'); return; }
+  const novo = c.P.createFile(Utilities.newBlob(s, 'application/json', nome));
+  if (!novo || novo.getSize() !== bytes) throw new Error('Parte sem confirmação de tamanho');
+  c.arqs[nome] = novo;
+  if (antes) antes.setTrashed(true);
 }
 
 function admAnda(c, P, J, ate, vez) {
-  c.P = P; c.arqs = {}; c.falhas = 0;
+  c.P = P; c.arqs = {}; c.falhas = 0; c.fora = [];
   const it = vivos(P.getFiles());
-  while (it.hasNext()) { const f = it.next(), n = f.getName(); if (!c.arqs[n]) c.arqs[n] = f; }
-  const I = admIndice(c.arqs[ADM_INDICE]), hoje = chkAntes(c.agora, 0), de = chkAntes(c.agora, ADM_DIAS), F = admFontes(c, I, de, hoje, ate.dias);
+  while (it.hasNext()) {                // em dobro (troca que parou no meio): fica o mais novo
+    const f = it.next(), n = f.getName(), a = c.arqs[n], velho = a && a.getLastUpdated() >= f.getLastUpdated() ? f : a;
+    if (velho !== f) c.arqs[n] = f;
+    if (velho) velho.setTrashed(true);
+  }
+  const I = admIndice(c.arqs[ADM_INDICE]);
+  if (I.novo) {                         // o último envio de cada pessoa também está no tudo.json anterior
+    delete I.novo;
+    const t = chkAbre(pastaSe(c.raiz, ADM_PASTA), ADM_TUDO, function (o) { return o.a === 'linha-tudo' && Array.isArray(o.envios); });
+    if (t.doc) t.doc.envios.forEach(function (x) { if (chkObj(x) && avPessoa(x.porId) && chkInstante(x.ultimoEm)) I.envios[x.porId] = x.ultimoEm; });
+    else if (c.arqs[ADM_INDICE] || t.erro === 'ilegivel') I.perdeu = true;
+  }
+  const hoje = chkAntes(c.agora, 0), de = chkAntes(c.agora, ADM_DIAS), F = admFontes(c, I, de, hoje, ate.dias);
   if (!F) { admGrava(c, ADM_INDICE, I); return { sit: 'andando', rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 }; }   // só o dia dos checklists já tomou o tempo deste pedido
   const dias = Object.keys(F).sort().reverse(), tentou = {};
   const ass = function (dia) { return F[dia].map(function (x) { return x.id + ' ' + x.em; }).sort().join('|'); };
@@ -2236,8 +2295,8 @@ function admAnda(c, P, J, ate, vez) {
 function admFontes(c, I, de, ate, max) {
   const F = {}, poe = function (dia, k, arquivo, f) { if (dia < de || dia > ate) return; if (!F[dia]) F[dia] = []; F[dia].push({ id: f.getId(), arquivo: arquivo, f: f, em: admMarca(f), k: k }); };
   [['eq', PASTA_EQUIPE], ['reg', REG_PASTA]].forEach(function (q) {
-    const p = pastaSe(c.raiz, q[1]), it = p ? vivos(p.getFiles(), function (f) { const n = f.getName(), d = n.slice(0, 10); return n === d + '.json' && regDia(d) && d >= de && d <= ate; }) : null;
-    while (it && it.hasNext()) { const f = it.next(); poe(f.getName().slice(0, 10), q[0], q[1] + '/' + f.getName(), f); }
+    const p = pastaSe(c.raiz, q[1]), it = p ? vivos(p.getFiles(), function (f) { const n = f.getName(), d = n.slice(0, 10); return n === d + '.json' && regDia(d) && d <= ate && (d >= de || f.getLastUpdated().getTime() > Date.parse(d) + (ADM_DIAS + 2) * 864e5); }) : null;
+    while (it && it.hasNext()) { const f = it.next(); if (f.getName().slice(0, 10) < de) { if (f.getLastUpdated().getTime() >= Date.parse(de)) c.fora.push({ arquivo: q[1] + '/' + f.getName(), erro: 'fora-da-janela' }); continue; } poe(f.getName().slice(0, 10), q[0], q[1] + '/' + f.getName(), f); }
   });
   const pt = pastaSe(c.raiz, [CHK_PASTA, CHK_TURNO]);
   if (!pt) return F;
@@ -2287,7 +2346,8 @@ function admSepara(x, o, dia) {
   const so = function (L, serve) { return (Array.isArray(L) ? L : []).filter(function (y) { if (chkObj(y) && serve(y)) return true; ruins++; return false; }); };
   let r = null;
   if (x.k === 'eq' && chkObj(o) && o.a === 'linha-equipe-dia' && o.dia === dia) {
-    r = {}; ['mt', 'mm', 'rt'].forEach(function (k) { r[k] = so(o[k], function (y) { return chkTxt(y.id) !== ''; }); });
+    r = { gravado: chkInstante(o.em) ? o.em : '' }; ['mt', 'mm', 'rt'].forEach(function (k) { r[k] = so(o[k], function (y) { return chkTxt(y.id) !== ''; }); });
+    r.apagados = so(o.apagados, function (y) { return ['mt', 'mm', 'rt'].indexOf(y.k) >= 0 && chkTxt(y.id) !== '' && chkInstante(y.em); });
   } else if (x.k === 'reg' && regArqOk(o, dia)) {
     r = { itens: so(Object.keys(o.itens).map(function (id) { return chkObj(o.itens[id]) && o.itens[id].id === id ? o.itens[id] : null; }), function (y) { const m = REG_ID.exec(y.id); return !!m && avTem(REG_TIPOS, y.tipo) && REG_TIPOS[y.tipo] === m[1] && chkInstante(y.editadoEm); }) };
   } else if (x.k === 'chk' && chkDocOk(o, x.arquivo.slice(x.arquivo.lastIndexOf('/') + 1, -5))) r = { chk: o };
@@ -2295,12 +2355,15 @@ function admSepara(x, o, dia) {
 }
 
 function admMonta(c, I, F, J, de, ate, vez) {
-  const M = { mt: new Map(), mm: new Map(), rt: new Map(), reg: new Map(), chk: new Map() }, faltou = [], env = I.envios;
+  const M = { mt: new Map(), mm: new Map(), rt: new Map(), reg: new Map(), chk: new Map() }, faltou = c.fora.slice(), fora = new Map(), T = c.S.getProperties(), env = I.envios;
   const poe = function (m, id, n, x) { const a = m.get(id); if (!a || n >= a.n) m.set(id, { n: n, x: x }); };   // um por id: vale o mais novo
-  const envio = function (porId, em) {   // relógio de celular adiantado não vira envio no futuro
+  const envio = function (porId, em, max) {   // max: quando o arquivo foi gravado, para o que não tem a hora do servidor
     const p = chkTxt(porId); if (!avPessoa(p) || !chkInstante(em)) return;
-    const t = new Date(Math.min(Date.parse(em), c.inicio)).toISOString(); if (!avTem(env, p) || env[p] < t) env[p] = t;
+    const t = new Date(Math.min(Date.parse(em), max || Infinity, c.inicio)).toISOString(); if (!avTem(env, p) || env[p] < t) env[p] = t;
   };
+  if (I.perdeu) faltou.push({ arquivo: ADM_PARTES + '/' + ADM_INDICE, erro: 'ilegivel' });
+  delete I.perdeu;
+  AC_GAVETAS.forEach(function (g) { if (!acGaveta(T, g)) faltou.push({ arquivo: 'ACESSO_' + g, erro: 'ilegivel' }); });   // os celulares dela não estão em envios
   Object.keys(F).sort().forEach(function (dia) {
     let P = admLeParte(c, dia);
     if (!F[dia].every(function (x) { return avTem(P, x.id); })) { const q = admParte(c, dia, F[dia]); P = q.D.fontes; if (!q.certo) I.dias[dia] = { ass: '', rodada: '' }; }   // parte estragada, ou arquivo novo no meio da rodada
@@ -2308,9 +2371,10 @@ function admMonta(c, I, F, J, de, ate, vez) {
       const x = P[k];
       if (x.erro) faltou.push({ arquivo: x.arquivo, erro: x.erro });
       if (x.ruins) faltou.push({ arquivo: x.arquivo, erro: 'registro', quantos: x.ruins });
-      ['mt', 'mm', 'rt'].forEach(function (q) { (x[q] || []).forEach(function (y) { poe(M[q], chkTxt(y.id), admHora(y._em), y); envio(q === 'mt' ? y.opId : y.tecId, y._em); }); });
-      (x.itens || []).forEach(function (y) { poe(M.reg, y.id, admHora(y.editadoEm), y); envio(y.porId, y.recebidoEm); });
-      if (x.chk) { poe(M.chk, x.chk.id, x.chk.rev, x.chk); envio(x.chk.criadoPorId, x.chk.criadoEm); ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos'].forEach(function (q) { x.chk[q].forEach(function (y) { if (chkObj(y)) envio(y.porId, y.recebidoEm); }); }); }
+      ['mt', 'mm', 'rt'].forEach(function (q) { (x[q] || []).forEach(function (y) { const rec = y._recebidoEm || x.gravado; poe(M[q], chkTxt(y.id), ordemDe(y._em, rec), y); envio(q === 'mt' ? y.opId : y.tecId, y._recebidoEm || y._em, admHora(rec)); }); });
+      (x.apagados || []).forEach(function (y) { poe(fora, y.k + ' ' + y.id, admHora(y.em), { id: chkTxt(y.id), tipo: y.k, editadoEm: y.em, recebidoEm: y.em }); });
+      (x.itens || []).forEach(function (y) { poe(M.reg, y.id, regOrdem(y), y); [y].concat(Array.isArray(y.outras) ? y.outras : []).forEach(function (z) { if (chkObj(z)) envio(z.porId, z.recebidoEm); }); });
+      if (x.chk) { poe(M.chk, x.chk.id, x.chk.rev, x.chk); envio(x.chk.criadoPorId, x.chk.criadoEm, +String(x.em).split('/')[0]); ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos'].forEach(function (q) { x.chk[q].forEach(function (y) { if (chkObj(y)) envio(y.porId, y.recebidoEm); }); }); }
     });
   });
   const tira = function (m) { return Array.from(m.values()).map(function (y) { return y.x; }); }, R = tira(M.reg), vivosDe = function (t) { return R.filter(function (y) { return y.tipo === t && y.apagado !== true; }); }, solto = {};
@@ -2323,11 +2387,11 @@ function admMonta(c, I, F, J, de, ate, vez) {
       return false;
     });
   });
-  const T = c.S.getProperties(), ativos = acTudo(T).filter(function (x) { return x.r.ativo && !x.r.fora; }), gente = {};
+  const ativos = acTudo(T).filter(function (x) { return x.r.ativo && !x.r.fora; }), gente = {};
   ativos.forEach(function (x) { const u = acUso(T, x.id); if (!avTem(gente, x.r.porId) || gente[x.r.porId] < u) gente[x.r.porId] = u; });
   const tudo = { a: 'linha-tudo', v: 1, id: 'tudo-' + c.agora.replace(/\D/g, '').slice(0, 14), geradoEm: c.agora, de: de, ate: ate, receptor: VERSAO,
     mt: tira(M.mt), mm: tira(M.mm), rt: tira(M.rt), checklists: tira(M.chk), paradas: vivosDe('parada'), decisoes: vivosDe('decisao'), tempos: solto.tempo, pedidos: solto.pedido,
-    apagados: R.filter(function (y) { return y.apagado === true; }).map(function (y) { return { id: y.id, editadoEm: y.editadoEm }; }),
+    apagados: R.filter(function (y) { return y.apagado === true; }).map(function (y) { return { id: y.id, tipo: y.tipo, editadoEm: y.editadoEm, recebidoEm: y.recebidoEm || '' }; }).concat(tira(fora).filter(function (y) { return !M[y.tipo].has(y.id); })),
     envios: Object.keys(gente).sort().map(function (p) { return { porId: p, ultimoEm: avTem(env, p) ? env[p] : '', ultimoUso: gente[p] }; }), faltou: faltou };
   const sig = avSha(JSON.stringify(Object.assign({}, tudo, { id: '', geradoEm: '' }))), A = pastaSe(c.raiz, ADM_PASTA), j = I.junto, ja = admVivos(A, ADM_TUDO), igual = !!j && j.sig === sig && ja.length === 1 && ja[0].getSize() === j.bytes;
   if (igual) j.conferidoEm = c.agora; else {
@@ -2355,19 +2419,20 @@ function admTroca(c, A, txt, bytes, vez) {
 
 // adm: {}. O que foi junto e publicado por último, e se os acionadores existem (null = sem permissão para ver)
 function admEstado(c) {
-  const P = pastaSe(c.raiz, ADM_PARTES), I = admIndice(P ? admVivos(P, ADM_INDICE)[0] : null), j = I.junto, J = admProp(c.T, 'ADM_JUNTA'), p = pubResumo(pastaSe(c.raiz, ADM_PASTA));
+  const P = pastaSe(c.raiz, ADM_PARTES), I = admIndice(P ? admVivos(P, ADM_INDICE)[0] : null), j = I.junto, J = admLeJunta(c.T, c.inicio), p = pubResumo(pastaSe(c.raiz, ADM_PASTA));
   let L = null;
   try { L = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }); } catch (x) { L = null; }
   const tem = function (n) { return L ? L.indexOf(n) >= 0 : null; };
   if (p) delete p.a;
-  return { junto: j ? { geradoEm: j.geradoEm, conferidoEm: j.conferidoEm, bytes: j.bytes, faltou: j.faltou } : null, andando: J.rodada ? { rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 } : null, publicado: p, acionadores: { juntar: tem('admRodadaJuntar'), publicar: tem('admRodadaPublicar') } };
+  return { junto: j ? { geradoEm: j.geradoEm, conferidoEm: j.conferidoEm, bytes: j.bytes, faltou: j.faltou } : null, andando: J.rodada ? { rodada: J.rodada, feitos: J.feitos, total: J.total } : null, falha: J.erro ? { erro: J.erro, em: J.erroEm, proxima: J.espera } : null, publicado: p, acionadores: { juntar: tem('admRodadaJuntar'), publicar: tem('admRodadaPublicar') } };
 }
 
 /* ---- v9 · publicar em Gestao/ o que a plataforma gerou ----
  * ADM/atualizacao*.json: o navegador cria "atualizacao (1).json" ou outro arquivo com o mesmo nome, então todos são olhados e cada parte sai do mais novo.
  * Tudo é conferido antes da primeira gravação. As partes vão primeiro e Gestao/atualizacao.json, com o resumo de cada uma, por último: se parar no meio, o
- * celular vê que não bate e espera, e a próxima rodada termina. ADM_PUBLICA (propriedade) = o que já foi olhado. Nenhum arquivo enviado é apagado. */
-const PUB_NOME = /^(c[oó]pia de |copy of )?atualizacao.*\.json$/i, PUB_INDICE = 'atualizacao.json', PUB_RESUMO = 'publicado.json', PUB_CELULAR = 'atualizacao-celular.json', PUB_MAX = 9.5 * 1024 * 1024, PUB_ARQUIVOS = 50;
+ * celular vê que não bate e espera, e a próxima rodada termina. A trava solta entre uma parte e outra. ADM_PUBLICA (propriedade) = o que há em cada arquivo já
+ * olhado e o retrato da última rodada: arquivo enviado, Gestao/ ou MODELOS_CHAVE diferentes do retrato fazem conferir tudo de novo. Nenhum arquivo enviado é apagado. */
+const PUB_NOME = /^(c[oó]pia de |copy of )?atualizacao.*\.json$/i, PUB_INDICE = 'atualizacao.json', PUB_RESUMO = 'publicado.json', PUB_CELULAR = 'atualizacao-celular.json', PUB_MAX = 9.5 * 1024 * 1024, PUB_ARQUIVOS = 30, PUB_TOLERA = 10 * 6e4;
 const PUB_PARTES = {
   cadastro: function (o) { return chkObj(o.meta) && (chkObj(o.op) || chkObj(o.man)); },
   dia: function (o) { return regDia(o.dia); },
@@ -2376,13 +2441,14 @@ const PUB_PARTES = {
   gestao: function (o) { return Array.isArray(o.dias) && o.dias.length > 0; }
 };
 function pubEm(nome, o) { return nome === 'cadastro' ? (chkObj(o.meta) ? o.meta.geradoEm : '') : o.geradoEm; }
-function pubData(v, agora) { return typeof v === 'string' && chkInstante(v) && Date.parse(v) <= Date.parse(agora) + 864e5; }   // hora muito adiantada travaria as próximas
+// data no futuro venceria as correções seguintes até a hora chegar. A recusa fica guardada: o arquivo não passa a valer depois
+function pubData(v, agora) { return typeof v === 'string' && chkInstante(v) && Date.parse(v) <= Date.parse(agora) + PUB_TOLERA; }
 // '' ou o motivo da recusa
 function pubConfere(nome, o, agora) {
   if (!chkObj(o) || o.a !== 'linha-' + nome) return 'formato';
   if (o.v !== 1) return +o.v > 1 ? 'versao' : 'formato';
   if (!PUB_PARTES[nome](o)) return 'formato';
-  if (nome === 'cadastro' && (o.meta.bk != null || o.meta.drivePrivado != null)) return 'credencial';   // o cadastro do QR privado leva a chave do Drive
+  if ([o, o.meta].some(function (x) { return chkObj(x) && (x.bk != null || x.drivePrivado != null); })) return 'credencial';   // o cadastro do QR privado leva a chave do Drive
   return pubData(pubEm(nome, o), agora) ? '' : 'data';
 }
 function pubEnvelope(o, agora) {
@@ -2393,94 +2459,145 @@ function pubEnvelope(o, agora) {
 }
 function pubResumo(A) { const r = A ? chkAbre(A, PUB_RESUMO, function (o) { return o.a === 'linha-publicado'; }) : {}; return r.doc || null; }
 
-// c.p = pedido do celular ADM; rodada = acionador, que para cedo se nada mudou na pasta
+// { nome: marca } dos arquivos de Gestao/, numa listagem só
+function pubFoto(G) {
+  const o = {}, it = G ? vivos(G.getFiles()) : null;
+  while (it && it.hasNext()) { const f = it.next(), n = f.getName(); (o[n] = o[n] || []).push(f.getId() + ' ' + admMarca(f)); }
+  Object.keys(o).forEach(function (n) { o[n] = o[n].sort().join('|'); });
+  return o;
+}
+function pubNomes() { return Object.keys(PUB_PARTES).map(function (n) { return n + '.json'; }).concat(PUB_INDICE); }
+function pubSig(L, foto, T) { return avSha(JSON.stringify([L.map(function (x) { return x.id + ' ' + x.em; }).sort(), pubNomes().map(function (n) { return foto[n] || ''; }), avSha(String(T.MODELOS_CHAVE || '').trim())])); }
+
+// lê um arquivo enviado: { o } ou { erro }. Uma vez por pedido
+function pubAbre(x) {
+  if (x.lido) return x.lido;
+  let s = null, o = null;
+  try { s = x.f.getBlob().getDataAsString(); } catch (e) { return (x.lido = { erro: 'leitura' }); }
+  try { o = JSON.parse(s); } catch (e) { o = null; }
+  return (x.lido = o === null ? { erro: 'ilegivel' } : { o: o });
+}
+// o que há nele: { em, g: data, p: { parte: data }, r: { parte: motivo } } ou { em, erro }
+function pubOlha(x, agora) {
+  const l = pubAbre(x), erro = l.erro || pubEnvelope(l.o, agora), v = { em: x.em, g: '', p: {} };
+  if (erro) return { em: x.em, erro: erro };
+  v.g = l.o.geradoEm;
+  Object.keys(l.o.partes).slice(0, 20).forEach(function (nome) {
+    const o = l.o.partes[nome], e = !avTem(PUB_PARTES, nome) ? 'desconhecida' : pubConfere(nome, o, agora) || (utf8(JSON.stringify(o)) > PUB_MAX ? 'grande' : '');
+    if (e) { if (!v.r) v.r = {}; v.r[nome.slice(0, 30)] = e; } else v.p[nome] = pubEm(nome, o);
+  });
+  return v;
+}
+
+// c.p = pedido do celular ADM; rodada = acionador, que para cedo se nada mudou
 function pubPublica(c, rodada) {
   const A = pastaSe(c.raiz, ADM_PASTA), L = [], it = A ? vivos(A.getFiles(), function (f) { return PUB_NOME.test(f.getName()); }) : null;
   while (it && it.hasNext()) { const f = it.next(); L.push({ id: f.getId(), arquivo: f.getName(), f: f, em: admMarca(f), t: f.getLastUpdated().getTime() }); }
   if (!L.length) return chkNao('ausente', { arquivo: ADM_PASTA + '/' + PUB_INDICE });
-  L.sort(function (a, b) { return b.t - a.t; }).splice(PUB_ARQUIVOS);
-  const Q = admProp(c.T, 'ADM_PUBLICA'), vistos = chkObj(Q.vistos) ? Q.vistos : {}, sig = avSha(L.map(function (x) { return x.id + ' ' + x.em; }).sort().join('|'));
-  if (rodada === true && Q.sig === sig) return { nada: true };
-  const recusados = [], E = [], novos = {}, sit = {};
-  let leitura = false, topo = null;
-  L.forEach(function (x) { const v = avTem(vistos, x.id) ? vistos[x.id] : null; x.v = chkObj(v) && v.em === x.em ? v : null; if (x.v && x.v.g && (!topo || admHora(x.v.g) > admHora(topo.v.g))) topo = x; });
+  const Q = admProp(c.T, 'ADM_PUBLICA'), vistos = chkObj(Q.vistos) ? Q.vistos : {}, todos = L.sort(function (a, b) { return b.t - a.t; }).slice(), velhos = L.splice(PUB_ARQUIVOS);
+  if (rodada === true && Q.sig === pubSig(todos, pubFoto(pastaSe(c.raiz, PASTA_LEITURA)), c.T)) return { nada: true };
+  const recusados = [], novos = {};
+  let leitura = false;
   L.forEach(function (x) {
-    if (x.v && x.v.erro) { recusados.push({ arquivo: x.arquivo, erro: x.v.erro }); novos[x.id] = x.v; return; }
-    if (x.v && x !== topo) { novos[x.id] = x.v; return; }   // já publicado e mais velho que outro
-    let s = null, o = null;
-    try { s = x.f.getBlob().getDataAsString(); } catch (e) { leitura = true; recusados.push({ arquivo: x.arquivo, erro: 'leitura' }); return; }
-    try { o = JSON.parse(s); } catch (e) { o = null; }
-    const erro = o === null ? 'ilegivel' : pubEnvelope(o, c.agora);
-    if (erro) recusados.push({ arquivo: x.arquivo, erro: erro }); else E.push(o);
-    if (erro !== 'data') novos[x.id] = erro ? { em: x.em, erro: erro } : { em: x.em, g: o.geradoEm };
+    const v = avTem(vistos, x.id) ? vistos[x.id] : null;
+    x.v = chkObj(v) && v.em === x.em && (typeof v.erro === 'string' || (chkInstante(v.g) && chkObj(v.p))) ? v : pubOlha(x, c.agora);
+    if (x.v.erro === 'leitura') leitura = true; else novos[x.id] = x.v;
+    if (x.v.erro) recusados.push({ arquivo: x.arquivo, erro: x.v.erro });
   });
-  // hora adiantada se resolve com o tempo: sem sig, a próxima rodada olha de novo
-  const guarda = function () { if (!leitura) admGravaProp(c.S, 'ADM_PUBLICA', { sig: recusados.concat(Object.keys(sit).map(function (n) { return sit[n]; })).some(function (x) { return x.erro === 'data'; }) ? '' : sig, vistos: novos }); };
-  if (!E.length) {
+  const guarda = function (foto) { admGravaProp(c.S, 'ADM_PUBLICA', { sig: leitura ? '' : pubSig(todos, foto, c.T), vistos: novos }); };
+  const V = L.filter(function (x) { return !x.v.erro; }).sort(function (a, b) { return admHora(b.v.g) - admHora(a.v.g); });   // data igual: o enviado por último
+  if (!V.length) {
     if (leitura) throw new Error('Leitura da atualização');
     const p = pubResumo(A) || { a: 'linha-publicado', v: 1, id: '', geradoEm: '', publicadoEm: '', partes: {} };
     if (canon(p.recusados || []) !== canon(recusados)) { chkTrava(c); try { gravaJson(A, PUB_RESUMO, Object.assign(p, { recusados: recusados })); } finally { c.trava.releaseLock(); } }
-    guarda();
+    guarda(pubFoto(pastaSe(c.raiz, PASTA_LEITURA)));
     return chkNao('invalido', { campo: 'atualizacao', recusados: recusados });
   }
-  E.sort(function (a, b) { return admHora(a.geradoEm) - admHora(b.geradoEm); });
-  const plano = {};
-  E.forEach(function (e) {
-    Object.keys(e.partes).slice(0, 20).forEach(function (nome) {
-      const o = e.partes[nome], erro = avTem(PUB_PARTES, nome) ? pubConfere(nome, o, c.agora) : 'desconhecida';
-      if (erro) { sit[nome] = { ok: false, erro: erro }; return; }
-      const g = pubEm(nome, o), s = JSON.stringify(o);
-      if (utf8(s) > PUB_MAX) { sit[nome] = { ok: false, erro: 'grande' }; return; }
-      sit[nome] = { ok: true, erro: '', geradoEm: g };
-      if (!plano[nome] || admHora(g) >= admHora(plano[nome].g)) plano[nome] = { s: s, g: g };
-    });
+  const plano = {}, recusa = {}, usados = {}, chave = String(c.T.MODELOS_CHAVE || '').trim(), id = pubAbre(V[0]);
+  if (!id.o) throw new Error('Leitura da atualização');
+  const nega = function (nome, x, erro, detalhe) { if (!avTem(recusa, nome)) recusa[nome] = Object.assign({ arquivo: x.arquivo, erro: erro }, detalhe ? { detalhe: detalhe } : {}); };
+  V.forEach(function (x) { Object.keys(chkObj(x.v.r) ? x.v.r : {}).forEach(function (nome) { if (!avTem(PUB_PARTES, nome)) nega(nome, x, x.v.r[nome]); }); });
+  Object.keys(PUB_PARTES).forEach(function (nome) {   // cada parte sai do arquivo mais novo em que ela serve; o que foi recusado antes dele é dito
+    const C = V.filter(function (x) { return avTem(x.v.p, nome) || (chkObj(x.v.r) && avTem(x.v.r, nome)); }), em = function (x) { return admHora(avTem(x.v.p, nome) ? x.v.p[nome] : x.v.g); };
+    C.sort(function (a, b) { return em(b) - em(a); });
+    for (const x of C) {
+      if (!avTem(x.v.p, nome)) { nega(nome, x, x.v.r[nome]); continue; }
+      const l = pubAbre(x), o = l.o && chkObj(l.o.partes) ? l.o.partes[nome] : null;
+      if (!chkObj(o)) { leitura = true; nega(nome, x, 'leitura'); continue; }
+      const ruim = nome !== 'modelos' || !chave ? '' : chave.length < 16 ? 'MODELOS_CHAVE curta: use pelo menos 16 caracteres' : !chkTxt(o.assinatura) ? 'modelos.json sem assinatura da plataforma' : assinaturaOk(o, chave) ? '' : 'assinatura dos modelos não confere';
+      if (ruim) { nega(nome, x, 'assinatura', ruim); continue; }
+      plano[nome] = { s: JSON.stringify(o), g: pubEm(nome, o), arquivo: x.arquivo };
+      usados[x.id] = true;
+      break;
+    }
   });
+  const fora = V.filter(function (x) { return !usados[x.id] && Object.keys(x.v.p).length; }).map(function (x) { return { arquivo: x.arquivo, geradoEm: x.v.g }; }).concat(velhos.map(function (x) { return { arquivo: x.arquivo, geradoEm: '' }; }));
   for (let vez = 0; vez < 3; vez++) {
-    const r = pubGrava(c, A, plano, JSON.parse(JSON.stringify(sit)), E[E.length - 1], recusados);
+    const r = pubGrava(c, A, plano, recusa, { id: id.o.id, geradoEm: id.o.geradoEm }, recusados, fora);
     if (!r) continue;                    // alguém gravou em Gestao/ enquanto isso: confere de novo
-    guarda();
-    return r;
+    guarda(r.foto);
+    return r.sai;
   }
   throw Object.assign(new Error('Gestao em uso'), { ocupado: true });
 }
 // o que está publicado: todos os arquivos com o nome, o texto e o objeto do primeiro
+function pubMarcas(L) { return L.map(function (f) { return f.getId() + ' ' + admMarca(f); }).sort().join('|'); }
 function pubLe(G, arquivo) {
-  const L = admVivos(G, arquivo), a = { arquivo: arquivo, em: L.map(function (f) { return f.getId() + ' ' + admMarca(f); }).sort().join('|'), n: L.length, s: L.length ? L[0].getBlob().getDataAsString() : '', o: null };
+  const L = admVivos(G, arquivo), a = { arquivo: arquivo, em: pubMarcas(L), n: L.length, s: L.length ? L[0].getBlob().getDataAsString() : '', o: null };
   try { a.o = a.s ? JSON.parse(a.s) : null; } catch (x) { a.o = null; }
   return a;
 }
-function pubGrava(c, A, plano, sit, e, recusados) {
-  const G = pastaSe(c.raiz, PASTA_LEITURA), chave = String(c.T.MODELOS_CHAVE || '').trim(), I = pubLe(G, PUB_INDICE), lidos = [I], vai = [];
+// sit[parte]: ok = a parte enviada é a que vale; geradoEm = a data do que vale em Gestao/, '' se não há nada
+function pubGrava(c, A, plano, recusa, e, recusados, fora) {
+  let G = pastaSe(c.raiz, PASTA_LEITURA);
+  const chave = String(c.T.MODELOS_CHAVE || '').trim(), I = pubLe(G, PUB_INDICE), lidos = [I], vai = [], sit = {};
   const ind = chkObj(I.o) && I.o.a === 'linha-atualizacao-indice' && chkObj(I.o.partes) ? I.o : null, partesN = ind ? JSON.parse(JSON.stringify(ind.partes)) : {};
   let certas = 0;
-  Object.keys(plano).forEach(function (nome) {
-    const p = plano[nome], a = pubLe(G, nome + '.json'), vale = a.o !== null && !pubConfere(nome, a.o, c.agora) && !(nome === 'modelos' && chave && !assinaturaOk(a.o, chave)), g = vale ? pubEm(nome, a.o) : '';
+  Object.keys(recusa).forEach(function (nome) { if (!avTem(PUB_PARTES, nome)) sit[nome] = Object.assign({ ok: false, geradoEm: '' }, recusa[nome]); });
+  Object.keys(PUB_PARTES).forEach(function (nome) {
+    const p = plano[nome], r = recusa[nome];
+    if (!p && !r) return;
+    const a = pubLe(G, nome + '.json'), vale = a.o !== null && !pubConfere(nome, a.o, c.agora) && !(nome === 'modelos' && chave && !assinaturaOk(a.o, chave)), g = vale ? pubEm(nome, a.o) : '';
+    if (!p) { sit[nome] = Object.assign({ ok: false, geradoEm: g }, r); return; }
     lidos.push(a);
-    const recusa = nome === 'modelos' ? modelosRecusa(chave, 'modelos.json', { sub: PASTA_LEITURA, conteudo: p.s }, String(c.T.PASTA_ID)) : '', velha = vale && admHora(g) > admHora(p.g);
-    if (recusa || velha) {
-      sit[nome] = Object.assign({ ok: false, erro: velha || /mais antigo/.test(recusa) ? 'antiga' : 'assinatura' }, vale ? { geradoEm: g } : {}, recusa && !velha ? { detalhe: recusa } : {});
-      if (vale && partesN[nome]) partesN[nome] = { arquivo: a.arquivo, geradoEm: g, sha256: avSha(a.s) };
+    const velha = vale && (admHora(g) > admHora(p.g) || (nome === 'modelos' && chave && JSON.parse(p.s).rev < a.o.rev)), mais = r ? { recusada: r } : {};
+    if (velha) {
+      sit[nome] = Object.assign({ ok: false, erro: 'antiga', geradoEm: g, arquivo: p.arquivo }, mais);
+      if (partesN[nome]) partesN[nome] = { arquivo: a.arquivo, geradoEm: g, sha256: avSha(a.s) };
       return;
     }
-    const sha = avSha(p.s);
     certas++;
-    if (a.n !== 1 || a.s !== p.s) vai.push({ arquivo: a.arquivo, s: p.s });
-    partesN[nome] = { arquivo: a.arquivo, geradoEm: p.g, sha256: sha };
+    if (a.n !== 1 || a.s !== p.s) vai.push({ a: a, s: p.s });
+    sit[nome] = Object.assign({ ok: true, erro: '', geradoEm: p.g, arquivo: p.arquivo }, mais);
+    partesN[nome] = { arquivo: a.arquivo, geradoEm: p.g, sha256: avSha(p.s) };
   });
   const novo = certas > 0 && (!ind || admHora(e.geradoEm) >= admHora(ind.geradoEm)), base = novo ? e : ind || e;
   const N = { a: 'linha-atualizacao-indice', v: 1, id: base.id, geradoEm: base.geradoEm, publicadoEm: '', partes: partesN }, mudou = vai.length > 0 || (Object.keys(partesN).length > 0 && canon(N) !== canon(Object.assign({}, ind, { publicadoEm: '' })));
-  const antes = pubResumo(A), R = { a: 'linha-publicado', v: 1, id: e.id, geradoEm: e.geradoEm, publicadoEm: mudou || !antes ? c.agora : antes.publicadoEm, partes: sit, recusados: recusados };
+  const antes = pubResumo(A), R = { a: 'linha-publicado', v: 1, id: e.id, geradoEm: e.geradoEm, publicadoEm: mudou || !antes ? c.agora : antes.publicadoEm, partes: sit, recusados: recusados, preteridos: fora };
+  for (const x of vai) {                 // uma parte por vez com a trava: os celulares gravam entre uma e outra
+    chkTrava(c);
+    try {
+      if (!G) G = subpasta(c.raiz, PASTA_LEITURA);
+      const L = admVivos(G, x.a.arquivo);
+      if (pubMarcas(L) !== x.a.em) return null;
+      L.forEach(function (f) { f.setContent(x.s); });   // repetido no Drive: todos ficam iguais
+      if (!L.length) G.createFile(x.a.arquivo, x.s, 'application/json');
+      x.a.em = pubMarcas(admVivos(G, x.a.arquivo));
+    } finally { c.trava.releaseLock(); }
+  }
+  let foto = null;
   if (mudou || !antes || canon(R) !== canon(antes)) {
     chkTrava(c);
     try {
-      const pasta = G || subpasta(c.raiz, PASTA_LEITURA);
-      if (lidos.some(function (a) { return admVivos(pasta, a.arquivo).map(function (f) { return f.getId() + ' ' + admMarca(f); }).sort().join('|') !== a.em; })) return null;
-      vai.forEach(function (x) { const V = admVivos(pasta, x.arquivo); V.forEach(function (f) { f.setContent(x.s); }); if (!V.length) pasta.createFile(x.arquivo, x.s, 'application/json'); });   // repetido no Drive: todos ficam iguais
-      if (mudou) gravaJson(pasta, PUB_INDICE, Object.assign(N, { publicadoEm: c.agora }));
+      if (!G) G = subpasta(c.raiz, PASTA_LEITURA);
+      foto = pubFoto(G);
+      if (lidos.some(function (a) { return (foto[a.arquivo] || '') !== a.em; })) return null;
+      if (mudou) { gravaJson(G, PUB_INDICE, Object.assign(N, { publicadoEm: c.agora })); foto = pubFoto(G); }
       gravaJson(A, PUB_RESUMO, R);
     } finally { c.trava.releaseLock(); }
   }
-  return Object.assign({ id: e.id, geradoEm: e.geradoEm, partes: sit }, mudou ? {} : { repetido: true }, recusados.length ? { recusados: recusados } : {});
+  const sai = Object.assign({ id: e.id, geradoEm: e.geradoEm, partes: sit }, mudou ? {} : { repetido: true }, recusados.length ? { recusados: recusados } : {}, fora.length ? { preteridos: fora } : {});
+  return { foto: foto || pubFoto(G), sai: sai };
 }
 // adm: { atualizacao }: o mesmo arquivo, lido por QR no celular ADM. Fica guardado em ADM/ e segue o mesmo caminho
 function admAtualizacao(c) {
@@ -2505,14 +2622,15 @@ function admRodada(nome, faz) {
   }
 }
 function admRodadaJuntar() {
-  const r = admRodada('admRodadaJuntar', function (c) { return admJunta(c, ADM_RODADA, ''); });
-  if (r.sit) console.log(r.sit === 'pronto' ? 'Tudo junto em ADM/tudo.json. Arquivos com problema: ' + r.faltou + '.' : 'Ainda juntando: ' + r.feitos + ' de ' + r.total + ' dias. Continua sozinho em até 15 min.');
+  const r = admRodada('admRodadaJuntar', function (c) { return admJunta(c, ADM_RODADA, '', true); });
+  if (r.sit === 'espera') console.warn('A junção falhou nas últimas vezes. Próxima tentativa depois de ' + r.ate + '; o celular ADM pode tentar antes.');
+  else if (r.sit) console.log(r.sit === 'pronto' ? 'Tudo junto em ADM/tudo.json. Arquivos com problema: ' + r.faltou + '.' : 'Ainda juntando: ' + r.feitos + ' de ' + r.total + ' dias. Continua sozinho em até 15 min.');
   return r;
 }
 function admRodadaPublicar() {
   const r = admRodada('admRodadaPublicar', function (c) { return pubPublica(c, true); });
   if (r.erro === 'invalido') console.warn('A atualização da plataforma foi recusada: ' + r.recusados.map(function (x) { return x.arquivo + ' (' + x.erro + ')'; }).join(', ') + '. O que estava publicado continua valendo.');
-  const J = admRodada('admRodadaPublicar', function (c) { return admProp(c.T, 'ADM_JUNTA').rodada ? admJunta(c, ADM_RODADA, '') : {}; });   // termina a junção que parou no meio
+  const J = admRodada('admRodadaPublicar', function (c) { return admLeJunta(c.T, c.inicio).rodada ? admJunta(c, ADM_RODADA, '', true) : {}; });   // termina a junção que parou no meio
   return Object.assign({}, r, J.sit ? { junta: J.sit } : {});
 }
 const ADM_ACIONADORES = ['admRodadaJuntar', 'admRodadaPublicar'];
@@ -2526,10 +2644,19 @@ function admAcionadores() {              // um de cada; rodar de novo não repet
     (nome === 'admRodadaJuntar' ? t.everyHours(6) : t.everyMinutes(15)).create();
   });
 }
-// rodar no editor antes de voltar a uma versão anterior do código; prepararAcesso religa
+// rodar no editor depois de publicar e de arquivar as implantações antigas: elas abrem a pasta ADM com o TOKEN. Rodar de novo não repete
+function prepararJuncao() {
+  const T = PropertiesService.getScriptProperties().getProperties();
+  if (!acSegredo(T)) throw new Error('Rode prepararAcesso antes.');
+  if (!T.PASTA_ID || !T.PASTA_ID.trim()) throw new Error('Falta PASTA_ID nas propriedades do script.');
+  raizDrive(T.PASTA_ID);
+  admAcionadores();
+  console.log('Junção pronta. O Drive junta tudo a cada 6 h e procura atualização da plataforma a cada 15 min.');
+}
+// rodar no editor antes de voltar a uma versão anterior do código; prepararJuncao religa
 function pararJuncao() {
   ScriptApp.getProjectTriggers().filter(function (t) { return ADM_ACIONADORES.indexOf(t.getHandlerFunction()) >= 0; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  console.log('Parado: o Drive não junta nem publica mais sozinho. Para religar, rode prepararAcesso.');
+  console.log('Parado: o Drive não junta nem publica mais sozinho. Para religar, rode prepararJuncao.');
 }
 
 // Assinatura ES256: cópia de scripts/receptor-es256.js. Não editar aqui: node scripts/receptor-regras.mjs
