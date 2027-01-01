@@ -45919,7 +45919,7 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id))return D;   /* concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
  vacCamposFila(o,op.f,op.viu,['titulo']);o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:op.ac,...op.ev})}
  else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
- else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
+ else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)vacCamposFila(t,clone(op.it),op.viu,['proposito']);else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
  else if(op.k==='tagvig'){const t=D.tags.find(x=>x.codigo===op.cod);/* 1.0.23 · A11 (auditoria 28/11/2026): na reaplicação da fila, segunda vigência da TAG com a mesma data de início não entra (a vigente deixaria de depender da data) */if(t&amp;&amp;!t.vigencias.some(v=>v.id===op.vig.id)){if(t.vigencias.some(v=>v.de===op.vig.de))console.warn('tagvig: vigência de '+op.cod+' começando em '+op.vig.de+' já existe; a outra fica de fora');else t.vigencias.push(clone(op.vig))}}
  else if(op.k==='tagdes'){const t=D.tags.find(x=>x.codigo===op.cod);if(!t)return D;const i=t.vigencias.findIndex(v=>v.id===op.vid);if(i>=0){const v=t.vigencias.splice(i,1)[0];(t.vigenciasDesativadas||(t.vigenciasDesativadas=[])).push({...v,desativadaEm:op.em,desativadaPor:op.por,motivo:op.motivo||''})}}
  else if(op.k==='pad')up(D.padroes,op.it);
@@ -46828,11 +46828,12 @@ const EqImp={
 function formAnom(){janela({titulo:'Registrar anomalia',ok:'Registrar',corpo:`<div class="fgrid"><label>Equipamento *<select id="aEq">${optEq(App.eq)}</select></label><label class="wf">O que foi encontrado *<textarea id="aD">&lt;/textarea></label><label><input type="checkbox" id="aOS" checked> abrir OS em seguida</label></div>`,
  acao:bg=>{const eq=$('#aEq',bg).value,d=$('#aD',bg).value.trim();if(!eq||!d){toast('Escolha o equipamento e descreva',1);return false}const it={id:novoId('AN'),equipamento:eq,descricao:d,em:new Date().toISOString(),por:user()||'',os:null};
   Store.commit({k:'anom',it});if($('#aOS',bg).checked)setTimeout(()=>formOS(null,{equipamento:eq,titulo:'Anomalia: '+d.slice(0,80),descricao:d,tipo:'anomalia',origem:{tipo:'anomalia',ref:it.id,resumo:'Anomalia de '+brh(it.em)},anomalia:it}),50)}})}
-function formTag(t0){janela({titulo:t0?'TAG':'Nova TAG',corpo:`<div class="fgrid"><label>Código da TAG * ${help('Código interno, texto (ex.: EQ03-CNT). Não muda depois.')}<input id="gC" value="${esc(t0?t0.codigo:'')}"${t0?' disabled':''}></label><label>Equipamento *<select id="gE"><option value="">—</option>${optEq(t0?t0.equipamento:App.eq)}</select></label><label class="wf">Propósito * ${help('Para que serve a leitura. Ex.: contar tampas aplicadas para o OEE.')}<input id="gP" value="${esc(t0?t0.proposito||'':'')}"></label>
+function formTag(t0){const ini=t0?{proposito:t0.proposito||''}:null;janela({titulo:t0?'TAG':'Nova TAG',corpo:`<div class="fgrid"><label>Código da TAG * ${help('Código interno, texto (ex.: EQ03-CNT). Não muda depois.')}<input id="gC" value="${esc(t0?t0.codigo:'')}"${t0?' disabled':''}></label><label>Equipamento *<select id="gE"><option value="">—</option>${optEq(t0?t0.equipamento:App.eq)}</select></label><label class="wf">Propósito * ${help('Para que serve a leitura. Ex.: contar tampas aplicadas para o OEE.')}<input id="gP" value="${esc(t0?t0.proposito||'':'')}"></label>
   ${t0?'':`<label>Nome no MES<input id="gN" placeholder="a definir"></label><label>Tipo<select id="gT">${TAG_TIPO.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label>Unidade<input id="gU" placeholder="un, un/min, °C…"></label><label>Vale a partir de<input type="date" id="gD" value="${hoje()}"></label>`}</div>`,
  acao:bg=>{const g=id=>{const x=$('#'+id,bg);return x?x.value.trim():''},c=t0?t0.codigo:g('gC'),eq=g('gE'),p=g('gP');if(!c||!eq||!p){toast('Código, equipamento e propósito são obrigatórios',1);return false}
   if(!t0&amp;&amp;Store.data.tags.some(t=>t.codigo===c)){toast('Já existe uma TAG com esse código',1);return false}
-  Store.commit({k:'tag',it:{codigo:c,equipamento:eq,proposito:p,ativo:true}});if(!t0)Store.commit({k:'tagvig',cod:c,vig:{id:uid('v'),de:g('gD')||hoje(),nomeMes:g('gN')||null,tipo:g('gT'),unidade:g('gU')||null,criadaEm:new Date().toISOString(),criadaPor:user()||''}})}})}
+  if(t0&amp;&amp;!vacConfereTextos(ini,Store.data.tags.find(t=>t.codigo===c)||ini,[{k:'proposito',nome:'Propósito',el:$('#gP',bg)}],()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+  const mp=!t0||p!==vacTextoPuro(ini.proposito);Store.commit({k:'tag',it:{codigo:c,...(!t0||eq!==t0.equipamento?{equipamento:eq}:{}),...(mp?{proposito:p}:{}),ativo:true},...(t0&amp;&amp;mp?{viu:{proposito:ini.proposito}}:{})});if(!t0)Store.commit({k:'tagvig',cod:c,vig:{id:uid('v'),de:g('gD')||hoje(),nomeMes:g('gN')||null,tipo:g('gT'),unidade:g('gU')||null,criadaEm:new Date().toISOString(),criadaPor:user()||''}})}})}
 function formTagVig(t){const v=vigDe(t)||{};janela({titulo:'Nova vigência · '+t.codigo,corpo:`<p class="small muted">A vigência atual não muda: a nova vale a partir da data escolhida (regra 3).</p><div class="fgrid"><label>Vale a partir de *<input type="date" id="vD" value="${hoje()}"></label><label>Nome no MES<input id="vN" value="${esc(v.nomeMes||'')}"></label><label>Tipo<select id="vT">${TAG_TIPO.map(([x,n])=>`<option value="${x}"${v.tipo===x?' selected':''}>${n}</option>`).join('')}</select></label><label>Unidade<input id="vU" value="${esc(v.unidade||'')}"></label></div>`,
  acao:bg=>{const d=$('#vD',bg).value;if(!d){toast('Escolha a data',1);return false}if((t.vigencias||[]).some(x=>x.de===d)){toast('Já existe vigência começando nessa data: desative a outra antes',1);return false}
   Store.commit({k:'tagvig',cod:t.codigo,vig:{id:uid('v'),de:d,nomeMes:$('#vN',bg).value.trim()||null,tipo:$('#vT',bg).value,unidade:$('#vU',bg).value.trim()||null,criadaEm:new Date().toISOString(),criadaPor:user()||''}})}})}
@@ -47186,7 +47187,7 @@ function applyOp(D,op){
   if(op.nota){const N=X.notas||(X.notas={});if(op.txt)N[op.nota]={txt:op.txt,em:op.em};else delete N[op.nota]}
   X.atualizadoEm=op.em}
  else if(op.k==='pjItem'&amp;&amp;['decisoes','entregas'].includes(op.lista)){const pj=(D.projetos||[]).find(x=>x.id===op.pid);if(!pj)return D;const L=pj[op.lista]||(pj[op.lista]=[]),iid=op.it?op.it.id:op.itId,i=L.findIndex(x=>x.id===iid);
-  if(op.del){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]={...L[i],...op.it};else L.push({...clone(op.it),em:op.em,por:op.por});pj.atualizadoEm=op.em}
+  if(op.del){if(i>=0)L.splice(i,1)}else if(i>=0){L[i]={...L[i]};vacCamposFila(L[i],op.it,op.viu,['titulo','metrica','unidade','fonte'])}else L.push({...clone(op.it),em:op.em,por:op.por});pj.atualizadoEm=op.em}
  else if(op.k==='proj'){const L=D.projetos||(D.projetos=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0){L[i]={...L[i],atualizadoEm:op.em};vacCamposFila(L[i],soMudou(op),op.viu,['nome'])}else L.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  else if(op.k==='kas'){const K=D.kas||(D.kas=[]);const i=K.findIndex(x=>x.id===op.it.id);if(i>=0){K[i]={...K[i],atualizadoEm:op.em};vacCamposFila(K[i],soMudou(op),op.viu,['titulo','area','baseline','meta','resultado'])}else K.push({...clone(op.it),criadoEm:op.em,criadoPor:op.por})}
  return D}
@@ -47790,14 +47791,17 @@ function viewPortfolio(){const P=portfolio();
   :'<div class="card empty"><p>Nenhuma entrega registrada. Na ficha do projeto, use "+ Entrega" para registrar o resultado com a métrica.</p></div>'}`}
 /* revisão do Codex (PR 216): a gravação de decisão e entrega confere "lançar" (a trava do kit desliga os controles; o Enter no campo não passa pelo clique) */
 const podeLancar=()=>{if(typeof vacPodeAqui==='function'&amp;&amp;!vacPodeAqui('lancar')){toast('Seu perfil não permite lançar ou editar nesta página.',1);return false}return true};
-function formEntrega(pj,e0){const e=e0||{titulo:'',metrica:'',unidade:'',base:null,depois:null,fonte:''};
+function formEntrega(pj,e0){const ini={},TE=[['titulo','Entrega','enT'],['metrica','Métrica','enM'],['unidade','Unidade','enU'],['fonte','Fonte','enF'],['base','Antes','enB',1],['depois','Depois','enD',1]],brE=o=>({...o,base:o.base==null?'':String(o.base).replace('.',','),depois:o.depois==null?'':String(o.depois).replace('.',',')});if(e0)Object.assign(ini,brE(e0));const e=e0||{titulo:'',metrica:'',unidade:'',base:null,depois:null,fonte:''};
  janela({titulo:(e0?'Editar entrega · ':'Nova entrega · ')+pj.nome,ok:e0?'Gravar':'Registrar',corpo:`<div class="fgrid"><label class="wf">Entrega *<input id="enT" maxlength="160" value="${esc(e.titulo)}"></label>
   <label class="w2">Métrica (o que foi medido)<input id="enM" maxlength="120" value="${esc(e.metrica||'')}"></label><label>Unidade<input id="enU" maxlength="30" placeholder="min, %, R$/mês…" value="${esc(e.unidade||'')}"></label>
   <label>Antes<input id="enB" inputmode="decimal" value="${e.base==null?'':esc(String(e.base).replace('.',','))}"></label><label>Depois<input id="enD" inputmode="decimal" value="${e.depois==null?'':esc(String(e.depois).replace('.',','))}"></label>
   <label class="w2">Fonte (de onde vem o número)<input id="enF" maxlength="160" value="${esc(e.fonte||'')}"></label></div>`,
   acao:bg=>{if(!podeLancar())return false;const g=id=>$('#'+id,bg).value.trim(),t=g('enT');if(!t){toast('Diga qual foi a entrega',1);return false}const b=numBR(g('enB')),d=numBR(g('enD'));
    if((g('enB')&amp;&amp;b==null)||(g('enD')&amp;&amp;d==null)){toast('Antes e depois precisam ser números (ex.: 48 ou 12,5)',1);return false}
-   Store.commit({k:'pjItem',pid:pj.id,lista:'entregas',it:{id:e0?e0.id:uid('en'),titulo:t,metrica:g('enM'),unidade:g('enU'),base:b,depois:d,fonte:g('enF')}});render()}})}
+   const it={id:e0?e0.id:uid('en'),titulo:t,metrica:g('enM'),unidade:g('enU'),base:b,depois:d,fonte:g('enF')};
+   if(e0){const at=((Store.data.projetos||[]).find(x=>x.id===pj.id)||{}).entregas||[],x=at.find(y=>y.id===e0.id);if(!vacConfereTextos(ini,x?brE(x):ini,TE.map(([k,nome,i,so])=>({k,nome,el:$('#'+i,bg),so})),()=>$('[data-ok]',bg).click()))return false;   /* OBS-DUAS */
+    if(x)for(const[k,,i]of TE)if(g(i)===vacTextoPuro(ini[k]))delete it[k]}
+   Store.commit({k:'pjItem',pid:pj.id,lista:'entregas',it,...(e0?vistoDe(ini,['titulo','metrica','unidade','fonte'],it):{})});render()}})}
 function euDiario(D){const L=(pesDe().diario||[]).slice().sort((a,b)=>String(b.dia+b.em).localeCompare(String(a.dia+a.em))),dias=[...new Set(L.map(x=>x.dia))];
  return`<div class="sec2"><h3>Diário de trabalho <span class="pill">${L.length}</span></h3><p class="small muted">Anotações do dia a dia: só você vê. Não saem em relatório, busca nem exportação.</p>
   <div class="fgrid"><label class="wf">O que aconteceu<textarea id="diTxt" rows="2" maxlength="2000">&lt;/textarea></label><label>Dia<input type="date" id="diDia" value="${hoje()}"></label>
@@ -80239,15 +80243,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.8",
-      "sha256": "621d2663cea351ae154de8f531b09d4c9c42738c160205f4c3e75f94b34c4ed3",
-      "bytes": 1133046
+      "sha256": "3a890884b75569f67f38a933ac3a28cbc079820e04d1aba4b645962a6029c1c2",
+      "bytes": 1133442
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "8d62e82a069bdaa6fce4a9245ef8d924aa30e6a3c8cd09285225cd5cb2a068a8",
-      "bytes": 1074047
+      "sha256": "21dd70eb99e4f541aeb4cdb94df6103737be30393cf86945fabacad5744f7655",
+      "bytes": 1074872
     },
     {
       "id": "linha",
@@ -80274,7 +80278,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "592efec45eec5c0d53c5db844d75ddd9b13a399a9dcb1262b9f76283eb3dc4d5",
+  "enginesSha256": "4fec797f01adee2b2a268b1d2452af58471df9648234f54e0759e2c699cbf40d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
