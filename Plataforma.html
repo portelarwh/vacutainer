@@ -939,6 +939,8 @@ function vacNomeUsuario(){try{return(typeof user==='function'&amp;&amp;user())||
 /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
 const vacBaseVazia = nome => new DOMException(nome + ' vazio (0 bytes)', 'NotFoundError');
 function vacChaveOrdem(v){const s=String(v??'').trim();return/^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):s.toUpperCase()}
+/* WASTE-LEITURA · dinheiro contra a meta em centavos, como aparece na tela: igual à meta é dentro (a soma das ordens deixa sobra menor que um centavo) */
+const vacCent=v=>Math.round(v*100)/100;function vacAcimaMeta(v,meta){return vacCent(v)>vacCent(meta)}
 function vacSemaforo(v,meta,{inverso=false}={}){if(v==null||meta==null||!isFinite(v)||!isFinite(meta)||!meta)return'none';const c=vacCad(),P=(c&amp;&amp;c.parametros)||{};
  const vd=(+P.semaforoVerdePct||100)/100,am=P.semaforoAmarelo===false?vd:(+P.semaforoAmareloPct||90)/100,r=inverso?(v<=0?Infinity:meta/v):v/meta;return r>=vd-1e-9?'ok':r>=am-1e-9?'warn':'crit'}   /* N-COR: a mesma tolerância da Produção (Engine.sem): 72% com meta 80% é 90% exato */
 // Preferências locais (texto puro para tema, nome, ID, perfil e logo; JSON para o resto), aviso rápido e nome digitado (H01).
@@ -3853,7 +3855,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('.vk-mais
  const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar', montar: 'montar o checklist da limpeza', gravar: 'gravar' };
 const VAC_PODE_MAPA = {
   oee: {
-    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar',
+    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar,[data-lancdia],[data-geldia]',
     fechar: '#dClose,#dReopen,#dPend,#clsOk,#enOk,[data-closeps],#horRecalc',
     importar: '#imMeta,#imPar,#imPlan,#imRel,#imSrv,#ltImp,#mGo,#bImport,#rMap',
     excluir: '#dDel,#hdDel,#hdMv,#dmDel,#simCenDel',
@@ -6521,7 +6523,7 @@ function adaptGelBruto(d){
 }
 /* ----- Waste: tudo do exports (Waste 1.8.8 publica pendências e a última KKBC); base antiga sem pendências no exports: dados brutos ----- */
 /* WASTE-LEITURA (A12) · cor do MUV como na página do Waste: só contra a meta; sem meta em todos os meses, sem cor */
-const corMetaW=(v,meta)=>!Number.isFinite(v)||meta==null?'':v>meta?'bad':'good';
+const corMetaW=(v,meta)=>!Number.isFinite(v)||meta==null?'':vacAcimaMeta(v,meta)?'bad':'good';
 function adaptPerdas(d){
  const ex=exAtual(d.exports,'perdas')?d.exports:{};const pm=ex.porMes||[];const mes=curM();const m=pm.find(p=>p.per===mes)||pm[pm.length-1]||null;
  const doExports=Array.isArray(ex.pendencias);let pend,nVenc,nSem,imp;
@@ -12540,7 +12542,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   ['Produzido (boas)',D.oee&amp;&amp;D.oee.boa!=null?fmtN(D.oee.boa):'–',rot,D.oee&amp;&amp;D.oee.metaOp?(seloR?'meta até agora ':'meta ')+fmtN(D.oee.metaOp):D.oee?D.oee.semMeta:'',''],
   ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código${D.par.parcial?' · '+D.par.parcial:''}`):'sem dado do Paradas',D.par&amp;&amp;(D.par.semCod||D.par.parcial)?'warn':''],
   ['Gel disponível',D.gel?fmtN(D.gel.kg,0)+' kg':'–','agora',D.gel?`${D.gel.dias!=null?D.gel.dias+' dia(s) de cobertura · ':''}${D.gel.venc} barril(is) vencem em 7 d`:'sem dado do Gel',D.gel&amp;&amp;D.gel.venc?'warn':''],
-  [D.ws&amp;&amp;D.ws.muv?'Waste · MUV':'Waste',D.ws&amp;&amp;D.ws.liq!=null?fmtR(D.ws.liq):'–','competência '+(D.ws?D.ws.mes.split('-').reverse().join('/'):Reu.dia.slice(0,7)),D.ws?(D.ws.meta!=null?'meta '+fmtR(D.ws.meta)+(D.ws.pond?' (ponderada)':''):'sem meta'):'sem dado do Waste',D.ws&amp;&amp;D.ws.meta!=null&amp;&amp;D.ws.liq!=null?(D.ws.liq<=D.ws.meta?'good':'bad'):''],
+  [D.ws&amp;&amp;D.ws.muv?'Waste · MUV':'Waste',D.ws&amp;&amp;D.ws.liq!=null?fmtR(D.ws.liq):'–','competência '+(D.ws?D.ws.mes.split('-').reverse().join('/'):Reu.dia.slice(0,7)),D.ws?(D.ws.meta!=null?'meta '+fmtR(D.ws.meta)+(D.ws.pond?' (ponderada)':''):'sem meta'):'sem dado do Waste',D.ws&amp;&amp;D.ws.meta!=null&amp;&amp;D.ws.liq!=null?(vacAcimaMeta(D.ws.liq,D.ws.meta)?'bad':'good'):''],
   ['Ações',D.ac?`${D.ac.atr} · ${D.ac.hoje}`:'–','hoje',D.ac?`atrasadas · vencem hoje (${D.ac.abertas} abertas)`:'sem dado de Iniciativas',D.ac&amp;&amp;D.ac.atr?'bad':'']];
  const sysP=sysOf('paradas'),sysI=sysOf('inic'),it=P.itens||[];
  m.innerHTML=`<div class="reu-bar"><button class="b sm" id="rAnt" title="Dia anterior">‹</button><input type="date" id="rDia" value="${esc(Reu.dia)}"><button class="b sm" id="rProx" title="Dia seguinte">›</button>
@@ -16419,6 +16421,7 @@ const Actions = (() => {
   }
   /* produção e catálogo do dia (modo Dia); guardados mesmo quando o dia muda de modo */
   function setLancDia(dayId, field, value) {
+    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
     if (!['good', 'catalogId'].includes(field)) throw new Error('Campo inválido.');
     if (field === 'good' &amp;&amp; value != null &amp;&amp; (!isFinite(value) || value < 0)) throw new Error('Produção do dia inválida.');
     if (field === 'good') confereTela('l|' + dayId, 'Produção do dia', b => { const d = b.productionDays.find(x => x.id === dayId); return d.lancDia ? d.lancDia.good : null; }, value, v => v == null ? 'vazio' : fq(v));
@@ -16431,9 +16434,10 @@ const Actions = (() => {
   }
   /* GEL-DIA-PRODUCAO (A10) · resposta "sem scrap de gel neste dia" do dia lançado pelo total (campo aditivo lancDia.gel; desmarcar tira o campo) */
   function setGelDia(dayId, sem) {
+    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d);
-      if (sem) { const m = GelDia.diaEstado(d).motivo; if (m) throw new Error(m); }
+      if (sem) { const m = GelDia.diaEstado(d).motivo; if (m) throw regra(m); }   /* outra estação pesou ou fechou: sai da fila com o motivo, sem travar o resto */
       const antes = !!(d.lancDia &amp;&amp; d.lancDia.gel &amp;&amp; d.lancDia.gel.none); if (antes === !!sem) return;
       d.lancDia = d.lancDia || { good: null, catalogId: null };
       if (sem) d.lancDia.gel = { none: true, em: U.nowIso(), por: ((Store.S.quem &amp;&amp; Store.S.quem.user) || Store.S.user) || '—' }; else delete d.lancDia.gel;
@@ -32518,7 +32522,9 @@ function cotUSD(per){try{const c=typeof vacCambio==='function'?vacCambio(fimMes(
 const centsOn=()=>Pref.get('perdas.cents')!=='0';
 /* WASTE-LEITURA (A12) · cor dos valores: padrão pela meta do MUV (sem meta, sem cor); 'sinal' é a opção de cada pessoa (negativo verde, positivo vermelho) */
 const corMeta=()=>Pref.get('perdas.cor')!=='sinal';
-const corV=(v,meta)=>{if(!Number.isFinite(v))return'';if(corMeta())return meta==null?'':(v>meta?'bad':'good');return v>0?'bad':'good'};
+const corV=(v,meta)=>{if(!Number.isFinite(v))return'';if(corMeta())return meta==null?'':(vacAcimaMeta(v,meta)?'bad':'good');return v>0?'bad':'good'};
+/* diferença para a meta e semáforo do MUV, em centavos como na tela */
+const difMeta=(v,meta)=>vacCent(vacCent(v)-vacCent(meta))||0,semMuv=(v,meta)=>vacCent(meta)>0?vacSemaforo(vacCent(v),vacCent(meta),{inverso:true}):vacAcimaMeta(v,meta)?'crit':'ok';
 const corVar=(v,meta)=>{const c=corV(v,meta);return c?'var(--'+c+')':'var(--info-fill,#1972AE)'};
 const fmtC=v=>fmtR(v,centsOn()?2:0);
 const fmtN=(v,d=0)=>v==null||!isFinite(v)?'–':nfmt('N'+d,{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
@@ -32709,14 +32715,14 @@ function mesTargetHtml(trend){if(!trend.length)return'';const fy=fyOf(trend[tren
   s+=`<text x="${X+w/2}" y="${H-B+14}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${esc(x.label)}</text>`;
   if(x.t!=null){const xs=X+w*.1;if(x.sus!=null&amp;&amp;x.sus>0)s+=rect(0,k(x.sus),xs,'#004593','Sustaining: '+fmtC(x.sus));const b=x.sus!=null?k(x.sus):0;if((x.mu!=null?x.mu:x.t)>0)s+=rect(b,k(x.t),xs,'#7fa7d9',(x.sus!=null?'MUV: ':'Target: ')+fmtC(x.t-(x.sus||0)));s+=`<text x="${xs+bw/2}" y="${Y(k(x.t))-4}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:var(--ink)">${n0(k(x.t))}</text>`}
   const xr=X+w*.54;s+=rect(0,k(x.r),xr,corVar(x.r,x.t),'MUV: '+fmtC(x.r))+`<text x="${xr+bw/2}" y="${x.r>=0?Y(k(x.r))-4:Y(k(x.r))+11}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:var(--ink)">${n0(k(x.r))}</text>`;
-  if(x.t)s+=`<text x="${X+w/2}" y="${H-B+28}" text-anchor="middle" style="font-size:10px;fill:var(${x.r>x.t?'--bad':'--good'})">${x.r>=0?n0(x.r/x.t*100)+'%':'favorável'}</text>`});
+  if(x.t)s+=`<text x="${X+w/2}" y="${H-B+28}" text-anchor="middle" style="font-size:10px;fill:var(${vacAcimaMeta(x.r,x.t)?'--bad':'--good'})">${x.r>=0?n0(x.r/x.t*100)+'%':'favorável'}</text>`});
  return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Target (Sustaining e MUV) e MUV por mês"><title>MUV × target por mês</title>${s}</svg></div><p class="small muted" style="margin:0">Valores ${U===1000?'em mil':'inteiros'} (moeda de exibição), por mês, sem acumular. Target: <span style="color:#004593">■</span> Sustaining <span style="color:#7fa7d9">■</span> MUV · MUV do mês: ${legMuv()}. % = MUV ÷ target.</p>`}
 function areaBarras(L){if(!L.length)return'';const U=Math.max(...L.flatMap(x=>[Math.abs(x.m||0),Math.abs(x.r)]))>=5000?1000:1,k=v=>v/U,n0=v=>fmtN(Math.round(v)||0),W=Math.max(560,L.length*130),H=240,Lm=56,Rm=12,T=22,B=44,w=(W-Lm-Rm)/L.length,vs=L.flatMap(x=>[k(x.m||0),k(x.r)]).concat(0),mx=Math.max(...vs)*1.15||1,mn=Math.min(...vs)*1.15,Y=v=>T+(H-T-B)*(mx-v)/((mx-mn)||1);let s='';
  for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4,y=Y(v);s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${Lm-4}" y="${y+3}" text-anchor="end" style="font-size:10px;fill:var(--muted)">${n0(v)}</text>`}
  s+=`<line x1="${Lm}" x2="${W-Rm}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
  L.forEach((x,i)=>{const X=Lm+i*w,bw=w*.32,bar=(v,xx,col)=>{const y=Math.min(Y(v),Y(0)),h=Math.max(Math.abs(Y(v)-Y(0)),1);return`<rect x="${xx}" y="${y}" width="${bw}" height="${h}" fill="${col}"><title>${fmtC(v*1000)}</title></rect><text x="${xx+bw/2}" y="${v>=0?y-3:y+h+10}" text-anchor="middle" style="font-size:10px;fill:var(--ink)">${n0(v)}</text>`};
   if(x.m!=null)s+=bar(k(x.m),X+w*.14,'var(--accent,#004593)');s+=bar(k(x.r),X+w*.54,corVar(x.r,x.m));
-  s+=`<text x="${X+w/2}" y="${H-B+16}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${esc(x.nome.length>18?x.nome.slice(0,17)+'…':x.nome)}</text>`;if(x.m!=null)s+=`<text x="${X+w/2}" y="${H-B+30}" text-anchor="middle" style="font-size:10px;fill:var(${x.r-x.m>0?'--bad':'--good'})">Gap ${n0(k(x.r-x.m))}${x.m&amp;&amp;x.r>=0?' ('+fmtN(Math.round(x.r/x.m*100))+'%)':''}</text>`});
+  s+=`<text x="${X+w/2}" y="${H-B+16}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${esc(x.nome.length>18?x.nome.slice(0,17)+'…':x.nome)}</text>`;if(x.m!=null)s+=`<text x="${X+w/2}" y="${H-B+30}" text-anchor="middle" style="font-size:10px;fill:var(${vacAcimaMeta(x.r,x.m)?'--bad':'--good'})">Gap ${n0(k(x.r-x.m))}${x.m&amp;&amp;x.r>=0?' ('+fmtN(Math.round(x.r/x.m*100))+'%)':''}</text>`});
  return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Target e MUV por linha ou área"><title>Target × MUV</title>${s}</svg></div><p class="small muted" style="margin:0 0 6px">Valores ${U===1000?'em mil':'inteiros'} (moeda de exibição). <span style="color:var(--accent,#004593)">■</span> target · MUV: ${legMuv()}. Gap = MUV − target.</p>`}
 function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAreaMes!=='function')return'<p class="muted small">Sem target por linha. Cadastre em Administração › Metas da área um item WASTE-MUV-&amp;lt;linha&amp;gt; com o campo Linha.</p>';
  const ag=agrupLinha(),gk=c=>ag==='setor'?setorLinha(c):c,gNome=k=>ag==='setor'?k:linhaNome(k);   /* 3.2.56 · área = Setor da linha (cadastro), sem setor = a própria linha */
@@ -32726,14 +32732,14 @@ function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAr
  for(const o of ords){const k=gk(linhaDe({cat:o.cat||o.prod}).cod||'-');if(!mesReal.has(k))mesReal.set(k,new Set());mesReal.get(k).add(o.per)}
  const parc=new Map();for(const[k,c]of comMeta){const ms=[...(mesReal.get(k)||[])],n=ms.filter(p=>c.has(p)).length;if(n<ms.length){parc.set(k,{tem:n,de:ms.length});meta.delete(k)}}
  const ks=[...new Set([...real.keys(),...meta.keys()])].sort((a,b)=>a==='-'?1:b==='-'?-1:gNome(a).localeCompare(gNome(b)));
- const lin=(nome,r,m,tot)=>{const g=m!=null?r-m:null,cl=g==null?'':g>0?'bad':'good';return`<tr${tot?' class="tot"':''}><td>${tot?'<b>'+nome+'</b>':esc(nome)}</td><td class="n">${fmtC(r)}</td><td class="n">${m!=null?fmtC(m):'–'}</td><td class="n ${cl}">${g!=null?(g>0?'▲ ':'▼ ')+fmtC(Math.abs(g)):'–'}</td><td class="n ${cl}">${m&amp;&amp;r>=0?fmtN(Math.round(r/m*100))+'%':'–'}</td></tr>`};
+ const lin=(nome,r,m,tot)=>{const g=m!=null?difMeta(r,m):null,cl=g==null?'':g>0?'bad':'good';return`<tr${tot?' class="tot"':''}><td>${tot?'<b>'+nome+'</b>':esc(nome)}</td><td class="n">${fmtC(r)}</td><td class="n">${m!=null?fmtC(m):'–'}</td><td class="n ${cl}">${g!=null?(g>0?'▲ ':'▼ ')+fmtC(Math.abs(g)):'–'}</td><td class="n ${cl}">${m&amp;&amp;r>=0?fmtN(Math.round(r/m*100))+'%':'–'}</td></tr>`};
  let tr=0,trT=0,tm=0,algum=false;const rows=ks.map(k=>{const r=real.get(k)||0,m=meta.has(k)?meta.get(k):null;tr+=r;if(m!=null){tm+=m;trT+=r;algum=true}return lin(gNome(k)+(semCamb.has(k)?' (sem cotação)':'')+(parc.has(k)?' ('+metaParcialTxt(parc.get(k))+')':''),r,m,false)}).join('');   /* 3.2.29 · WASTE-FIX: com target, o Total soma o MUV só das linhas com target (antes somava todas e comparava com a meta de parte delas) */
  const orf=susSemMuv();
  if(!ks.length)return'<p class="muted small">Sem dados no período.</p>';
  const bar=areaBarras(ks.map(k=>({nome:gNome(k),r:real.get(k)||0,m:meta.has(k)?meta.get(k):null})));
  return agrupBtns(ag)+bar+`<div class="tw"><table class="t"><thead><tr><th>${ag==='setor'?'Área (setor)':'Linha'}</th><th class="n">MUV</th><th class="n">Target</th><th class="n">Diferença</th><th class="n">% do target</th></tr></thead><tbody>${rows}${ks.length>1?lin(algum?'Total das linhas com target':'Total',algum?trT:tr,algum?tm:null,true):''}</tbody></table></div><p class="small muted" style="margin:4px 0 0">${pers.length} ${pers.length===1?'mês':'meses'} do período · ${algum?'o total compara só as linhas com target':'nenhuma linha com target no período'}${MS.some(ehSus)?' · target = MUV + Sustaining (WASTE-SUS-&amp;lt;linha&amp;gt;)':''}${algum&amp;&amp;trT!==tr?' · MUV de todas as linhas: '+fmtC(tr):''}</p>${orf.length?`<p class="small warn" style="margin:4px 0 0">Sustaining sem target MUV na mesma linha, não usado: ${orf.map(m=>esc(m.codigo)).join(', ')}. Cadastre o WASTE-MUV da linha.</p>`:''}`}
 /* 3.2.23 · resumo do acumulado no FY (do Teste "Dashboard Scrap FY27"): MUV acumulado, target acumulado, folga ou excesso e % do target consumido. Só leitura dos mesmos números do gráfico; target é teto de perda (menor é melhor), então acima do target é desfavorável. */
-function acumResumo(ac){const u=ac[ac.length-1];if(u&amp;&amp;u.mp&amp;&amp;u.mp.parcial)return`<p class="small" style="margin:0 0 6px"><b>${esc(u.fy)} até ${esc(u.label)}:</b> MUV ${fmtC(u.value)} · ${metaParcialTxt(u.mp)}, sem comparação</p>`;if(!u||u.meta==null)return'';const gap=u.value-u.meta,cl=gap>0?'bad':'good',pc=u.meta?u.value/u.meta*100:null;
+function acumResumo(ac){const u=ac[ac.length-1];if(u&amp;&amp;u.mp&amp;&amp;u.mp.parcial)return`<p class="small" style="margin:0 0 6px"><b>${esc(u.fy)} até ${esc(u.label)}:</b> MUV ${fmtC(u.value)} · ${metaParcialTxt(u.mp)}, sem comparação</p>`;if(!u||u.meta==null)return'';const gap=difMeta(u.value,u.meta),cl=gap>0?'bad':'good',pc=u.meta?u.value/u.meta*100:null;
  return`<p class="small" style="margin:0 0 6px"><b>${esc(u.fy)} até ${esc(u.label)}:</b> MUV ${fmtC(u.value)} · target ${fmtC(u.meta)} · <b class="${cl}">${gap>0?'▲ '+fmtC(gap)+' acima do target':'▼ '+fmtC(-gap)+' dentro do target'}</b>${pc!=null&amp;&amp;isFinite(pc)&amp;&amp;u.value>=0?` · <b class="${cl}">${fmtN(Math.round(pc))}% do target consumido</b>`:''}</p>`}
 /* MUV × target acumulado no ano fiscal (a partir da série mensal da tendência, com os filtros) */
 function acumFY(trend){if(!trend.length)return[];const fy=fyOf(trend[trend.length-1].key);let a=0;const ps=[];
@@ -32743,7 +32749,7 @@ const metaPer=per=>{const m=metaMesInfo(per);return m?m.valor:null};
 function metaPeriodo(pers){const v=pers.map(metaPer).filter(x=>x!=null),cobre=!!pers.length&amp;&amp;v.length===pers.length;return{meta:cobre?v.reduce((a,b)=>a+b,0):null,tem:v.length,de:pers.length,parcial:v.length>0&amp;&amp;!cobre}}
 const metaParcialTxt=m=>`meta em ${m.tem} de ${m.de} meses`;
 /* dentro ou acima, com a cor do painel (Visão Geral, Por competência e Fechamento usam esta mesma frase) */
-const metaSit=(v,meta)=>meta==null||!Number.isFinite(v)?'':`<span class="${v>meta?'bad':'good'}">${v>meta?'acima':'dentro'}</span>`;
+const metaSit=(v,meta)=>meta==null||!Number.isFinite(v)?'':`<span class="${vacAcimaMeta(v,meta)?'bad':'good'}">${vacAcimaMeta(v,meta)?'acima':'dentro'}</span>`;
 const metaNota=per=>{const m=metaMesInfo(per),orf=susSemMuv(),av=orf.length?' · Sustaining sem target MUV, não usado: '+orf.map(x=>x.codigo).join(', '):'';if(!m)return av;
  if(m.linhas)return' (target MUV'+(m.linhas.length>1?' das linhas: '+m.linhas.map(x=>linhaNome(x.linha)+(ehSus(x)?' Sustaining ':' MUV ')+fmtR(x.valor)).join(' + '):' · '+linhaNome(m.linhas[0].linha))+(m.ponderada?'; vigência ponderada pelos dias':'')+(m.semCambio?'; sem cotação para converter uma das metas':'')+')'+av;
  return(m.ponderada&amp;&amp;m.partes?' (ponderada pelos dias: '+m.partes.map(x=>fmtR(x.valor)+' × '+x.dias+' d').join(' + ')+')':'')+av};
@@ -33973,7 +33979,7 @@ function renderPainel(){
  const apx=nAprox?` · <span class="warn" title="Ordens no formato antigo (sem Desv. empregado): o MUV delas usa o desvio total até serem reimportadas">${nAprox} ordem(ns) aprox.</span>`:'';
  $('#kpis').innerHTML=has?kpiHtml([
   ['Desvio Real vs Teórico',nRvt>0?fmtC(rvt):'–',nRvt>0?corV(rvt,null):'','impacto financeiro total (MUV + efeito preço) · não entra na meta'+(rvtSem?` · <span class="warn">${fmtN(rvtSem)} linha(s) sem custo nem desvio do SAP, fora da soma</span>`:'')+apx],
-  ['MUV',fmtC(muv),corV(muv,semMeta?null:metaP),(metaP!=null?`meta ${fmtC(metaP)} · ${muv>metaP?'acima':'dentro'} (${fmtC(muv-metaP)})`:`estrutura + empregado · ${mP.parcial?metaParcialTxt(mP)+', sem semáforo':pers.length+' '+(pers.length===1?'mês':'meses')}`)+apx],
+  ['MUV',fmtC(muv),corV(muv,semMeta?null:metaP),(metaP!=null?`meta ${fmtC(metaP)} · ${vacAcimaMeta(muv,metaP)?'acima':'dentro'} (${fmtC(difMeta(muv,metaP))})`:`estrutura + empregado · ${mP.parcial?metaParcialTxt(mP)+', sem semáforo':pers.length+' '+(pers.length===1?'mês':'meses')}`)+apx],
   ['Efeito quantidade',fmtC(emp),corV(emp,null),'Desv. empregado · '+sentido(emp,'consumo acima do previsto','consumo abaixo do previsto','no previsto')],
   ['Efeito preço',efP===0&amp;&amp;efPSem?'–':fmtC(efP),efP===0&amp;&amp;efPSem?'':corV(efP,null),'Real vs Teórico − MUV · '+sentido(efP,'preço/valorização desfavorável','preço/valorização favorável','sem efeito de preço')+(efPSem?` · <span class="warn">${fmtN(efPSem)} linha(s) sem dado</span>`:'')],
   ['Desv. estrutura',fmtC(estr),corV(estr,null),`BOM, substituição de material ou cadastro · ${sentido(estr,'desfavorável','favorável','em dia')}${semEstr?' · <span class="warn">sem a coluna Desv.estr.</span>':''}`],
@@ -34026,7 +34032,7 @@ function wasteVK(x){if(typeof vacLayout==='undefined'){if(!wasteVK._esp){wasteVK
   for(const id of ['vkDec','vkDiag']){const el=$('#'+id);if(el)el.innerHTML=''}
   return;
  }
- const L=vacLayout,st=x.metaP==null?['none',x.mP.parcial?'Meta em '+x.mP.tem+' de '+x.mP.de+' meses':'Sem meta cadastrada']:(s=>s==='ok'?['ok','Dentro da meta']:s==='warn'?['warn','Atenção: pouco acima da meta']:['crit','Acima da meta'])(x.metaP>0?vacSemaforo(x.liq,x.metaP,{inverso:true}):x.liq<=x.metaP?'ok':'crit');   /* 1.12.14 · semáforo de três cores (Administração); MUV: menor é melhor */
+ const L=vacLayout,st=x.metaP==null?['none',x.mP.parcial?'Meta em '+x.mP.tem+' de '+x.mP.de+' meses':'Sem meta cadastrada']:(s=>s==='ok'?['ok','Dentro da meta']:s==='warn'?['warn','Atenção: pouco acima da meta']:['crit','Acima da meta'])(semMuv(x.liq,x.metaP));   /* 1.12.14 · semáforo de três cores (Administração); MUV: menor é melhor */
  const pc=x.metaP>0?Math.min(100,Math.max(0,x.liq/x.metaP*100)):null,cmp=F.ate||allPers().slice(-1)[0];
  const prior=[];if(x.semC)prior.push(`<li><span><b>${fmtN(x.semC)}</b> ordem(ns) crítica(s)/alta(s) sem causa</span><span class="sp"></span><button type="button" class="b sm" data-vk-prior="1">Ver prioridades</button></li>`);
  if(x.venc)prior.push(`<li><span><b>${fmtN(x.venc)}</b> ação(ões) vencida(s)</span><span class="sp"></span><button type="button" class="b sm" data-vk-acoes="1">Abrir ações</button></li>`);
@@ -34926,7 +34932,7 @@ function resumoPeriodo(de,ate){
  return{rows,ords,mat,liq,base,qE,semCambio,vMat:semCambio?null:sum(mat,dEst),vScr:semCambio?null:sum(mat,scrapOf),muv:soma('muv'),estr:soma('estr'),emp:soma('emp'),preco:soma('preco'),mDesf:soma('mDesf'),mFav:soma('mFav'),aprox:ords.filter(o=>o.aprox).length,perda:soma('perda'),ganho:soma('ganho'),comps,cats,
   crit:ords.filter(o=>o.lvl>=2).sort((a,b)=>b.muv-a.muv)}}
 function trendSerie(ate,n=12){const pm={};for(const o of aggOrders(vigRows(),'ordem+per'))pm[o.per]=(pm[o.per]??0)+o.muv;   /* 1.10.0 · MUV */
- return Object.keys(pm).sort().filter(p=>(!ate||p<=ate)&amp;&amp;Number.isFinite(pm[p])).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(metaPer(p)>0?vacSemaforo(pm[p],metaPer(p),{inverso:true}):pm[p]<=metaPer(p)?'ok':'crit')):corVar(pm[p],null)}))}
+ return Object.keys(pm).sort().filter(p=>(!ate||p<=ate)&amp;&amp;Number.isFinite(pm[p])).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(semMuv(pm[p],metaPer(p)))):corVar(pm[p],null)}))}
 /* ---------- TV ---------- */
 function tvSlides(){const ult=allPers().slice(-1)[0];if(!ult)return[{titulo:'Sem dados',html:'<div class="card"><p>Nenhuma KKBC importada ainda.</p></div>'}];
  const R=resumoPeriodo(ult,ult);const bk=(l,v,sub,c)=>`<div class="bk"><div class="l">${esc(l)}</div><div class="v sm ${c||''}">${esc(v)}</div><div class="s">${esc(sub||'')}</div></div>`;
@@ -35127,19 +35133,21 @@ function renderQualidade(){const q=qualityIssues();
 /* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
 function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
 /* meta do mês inteiro (o fechamento não segue o filtro de linha da Visão Geral), na moeda mostrada */
+/* o export e o fechamento guardado estão sempre em BRL: antes de mostrar e comparar com a meta, o valor vai para a moeda da tela (sem cotação, "–") */
+const naMoeda=(v,p)=>v==null?null:metaConv(v,'R$',p);
 function metaFech(p){const l=F.linha;F.linha='';try{return metaPer(p)}finally{F.linha=l}}
 function renderFechamento(){
  const ps=[...new Set([...allPers(),...B.closings.map(c=>c.per)])].sort().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
  $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th class="n" title="Meta do MUV do mês, a mesma da Visão Geral. A situação compara o MUV oficial do mês fechado ou o MUV atual do mês aberto. Sem meta, sem cor.">Meta do MUV</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
- ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null, atual=ofM!=null?cur.muv:cur.liquido, oficial=ofM??c?.liquido, dif=Number.isFinite(atual)&amp;&amp;Number.isFinite(oficial)?atual-oficial:null;const chg=c?.status==='fechado'&amp;&amp;dif!=null&amp;&amp;Math.abs(dif)>0.5,mt=metaFech(p),vSit=c?.status==='fechado'&amp;&amp;ofM!=null?ofM:cur.muv;   /* WASTE-LEITURA · meta e cor como no painel */
-  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n ${corV(cur.muv,mt)}">${cur.muv==null?'–':fmtC(cur.muv)}</td><td class="n">${mt==null?'<span class="muted">sem meta</span>':fmtC(mt)+' '+metaSit(vSit,mt)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: ' +fmtC(dif)+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n ${c&amp;&amp;ofM!=null?corV(ofM,mt):''}">${c&amp;&amp;ofM!=null?fmtC(ofM):''}</td><td class="n">${c?fmtR(c.liquido):''}</td><td class="small">${c?esc(quemFech(c))+' · '+fmtDT(c.data):''}</td>
+ ${ps.map(p=>{const c=B.closings.filter(x=>x.per===p).sort((a,b)=>a.v-b.v).pop();const cur=pm[p]||{};const ofM=c?muvOficial(c):null, atual=ofM!=null?cur.muv:cur.liquido, oficial=ofM??c?.liquido, dif=Number.isFinite(atual)&amp;&amp;Number.isFinite(oficial)?atual-oficial:null;const chg=c?.status==='fechado'&amp;&amp;dif!=null&amp;&amp;Math.abs(dif)>0.5,mt=metaFech(p),vSit=c?.status==='fechado'&amp;&amp;ofM!=null?ofM:cur.muv,muvT=naMoeda(cur.muv,p),ofT=naMoeda(ofM,p);   /* WASTE-LEITURA · meta e cor como no painel */
+  return`<tr><td>${fmtM(p)}</td><td>${fyOf(p)} P${fpOf(p)}</td><td class="n">${cur.ordens||0}</td><td class="n ${corV(muvT,mt)}">${fmtC(muvT)}</td><td class="n">${mt==null?'<span class="muted">sem meta</span>':fmtC(mt)+' '+metaSit(naMoeda(vSit,p),mt)}</td><td>${c?esc(c.status)+' v'+c.v:'aberto'}${chg?' <span class="tag o" title="MUV atual − MUV oficial: ' +fmtC(naMoeda(dif,p))+'. O fechamento oficial não muda; a diferença vem de reimportação ou de mudança de cotação.">fechado com alterações</span>':''}</td><td class="n ${c&amp;&amp;ofM!=null?corV(ofT,mt):''}">${c&amp;&amp;ofM!=null?fmtC(ofT):''}</td><td class="n">${c?fmtR(naMoeda(c.liquido,p)):''}</td><td class="small">${c?esc(quemFech(c))+' · '+fmtDT(c.data):''}</td>
   <td>${!c||c.status!=='fechado'?`<button class="b sm p" onclick="closeMonth(${jsArg(p)})">Fechar</button>`:`<button class="b sm" onclick="reopenMonth(${jsArg(p)})">Reabrir</button>`}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Sem meses.</td></tr>'}</table></div>`}
 async function closeMonth(p){const cur=buildExports();const pm=cur.porMes.find(x=>x.per===p);if(!pm){toast('A competência não tem ordens vigentes para fechar.');return}const ords=cur.porOrdem.filter(o=>o.per===p);
  const sem=ords.filter(o=>(o.nivel==='alta'||o.nivel==='crítica')&amp;&amp;!o.causa).length;
  /* QW3 (crítica visual): o que será congelado e o que está pendente, antes de confirmar; não bloqueia o fechamento */
  const abertas=ords.filter(o=>o.aberta).length,qual=qualityIssues().filter(x=>x.sev>=1).length,venc=(B.acoes||[]).filter(acVencida).length;
  const pend=[sem?`${sem} ordens altas/críticas sem causa`:'',abertas?`${abertas} ordens ainda abertas (valores provisórios)`:'',qual?`${qual} alertas na aba Qualidade dos dados`:'',venc?`${venc} ações vencidas`:''].filter(Boolean);
- if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${pm.muv==null?'–':fmtC(pm.muv)} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(pm.muvDesfavoravel)}, favorável ${fmtC(pm.muvFavoravel)}).\nO desvio líquido, só informativo, é ${fmtR(pm.liquido)}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
+ if(!confirm(`Fechar ${fmtM(p)}?\n\nSerá congelado: MUV ${fmtC(naMoeda(pm.muv,p))} em ${pm.ordens} ordens (MUV desfavorável ${fmtC(naMoeda(pm.muvDesfavoravel,p))}, favorável ${fmtC(naMoeda(pm.muvFavoravel,p))}).\nO desvio líquido, só informativo, é ${fmtR(naMoeda(pm.liquido,p))}.\n\n${pend.length?'Pendências: '+pend.join('; ')+'.':'Sem pendências conhecidas.'}\n\nO mês pode ser reaberto com motivo.`))return;
  const obs=prompt('Observação do fechamento (opcional):')||'';
  let jaFechado=null;try{await commit('Mês fechado',opMut('fecharMes',{p,num:NUM_MES(pm,ords),obs,pm:{perda:pm.perda,ganho:pm.ganho,liquido:pm.liquido,muv:pm.muv,ordens:pm.ordens}}),fmtM(p))}catch(e){if(!e||!e.vacMes)throw e;jaFechado=e.jaFechado||null;renderAll();toast(jaFechado?fmtM(p)+' já foi fechado'+(quemFech(jaFechado)?' por '+quemFech(jaFechado):'')+(jaFechado.data?' em '+fmtDT(jaFechado.data):'')+'. Nada foi fechado de novo.':'Os números de '+fmtM(p)+' mudaram na pasta. Nada foi fechado: confira e feche de novo.',9000)}}
 /* WASTE-REABRE-MES: leva o fechamento visto no clique */
@@ -71298,6 +71306,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const SEM=['dom','seg','ter','qua','qui','sex','sáb'],sem=d=>SEM[new Date(d+'T12:00:00').getDay()];
  const hora=iso=>{const t=Date.parse(iso);return t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''):''};
  /* verde/vermelho só com meta: maior é melhor (OEE, produção) ou menor é melhor (Waste) */
+ const cent=v=>num(v)?Math.round(+v*100)/100:v;   /* dinheiro em centavos: igual à meta é dentro */
  const cor=(v,m,menor)=>num(v)&amp;&amp;num(m)?((menor?+v<=+m:+v>=+m)?'bom':'ruim'):'';
  /* COR-CELULAR: OEE e produção boa pela faixa da Administração que vem no pacote (F = {v, a} em %), a mesma conta do vacSemaforo; meta vazia ou 0, sem cor.
     Dia recebido antes, sem a faixa: verde na meta, vermelho abaixo, como era */
@@ -71328,7 +71337,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    ${card('prod','Produção boa',int(P.boa),temMeta(P.metaOp)?'meta '+int(P.metaOp):'sem meta',corB(P,P.faixa))}
    ${card('scrap','Scrap',pct(sp),num(P.scrap)?int(P.scrap)+' refugadas':'sem dado','')}
    ${card('par','Paradas',par?int(par.min)+' min':'—',par?(par.top&amp;&amp;par.top[0]?esc(par.top[0].motivo)+' · ':'')+int(par.quebras)+(par.quebras===1?' quebra':' quebras'):'sem dado','')}
-   ${card('waste','Waste do mês',w?brl(w.valor):'—',w?(w.tipo==='muv'?'MUV total do mês':'líquido')+(num(w.meta)?' · meta '+brl(w.meta):''):'sem dado',w?cor(w.valor,w.meta,true):'')}
+   ${card('waste','Waste do mês',w?brl(w.valor):'—',w?(w.tipo==='muv'?'MUV total do mês':'líquido')+(num(w.meta)?' · meta '+brl(w.meta):''):'sem dado',w?cor(cent(w.valor),cent(w.meta),true):'')}
    ${card('os','OS abertas',os?int(os.abertas):'—',os?int(os.urgentes)+(os.urgentes===1?' urgente':' urgentes'):'sem dado','')}
    ${card('acoes','Ações abertas',ac?int(ac.abertas):'—',ac?int(ac.atrasadas)+(ac.atrasadas===1?' atrasada':' atrasadas'):'sem dado','')}
    ${(()=>{const A=abertos(),n=A.length,at=A.filter(x=>x.atras).length;return card('abertas','Atendimentos abertos',int(n),n?(at?at+(at===1?' atrasado':' atrasados'):'todos em dia'):'nenhum aberto',at?'ruim':'')})()}
@@ -79004,70 +79013,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.15",
-      "sha256": "318421624e0acf6dd025b68949d9cae8765c5588b5d4f236bd3012e3aa4a6d63",
-      "bytes": 3180323
+      "sha256": "7b824ab342ad0da984077f46806d2e80fba0f03e13b8323e6edb503c9d58dd1e",
+      "bytes": 3180964
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "330bae59943ed8339869f005873b747fe0d2671dea5e040da5bff2d689d1cab9",
-      "bytes": 1398771
+      "sha256": "726cf6ed949e595fc05ecf89191e7a01d6a0a76061aa7af3dc2fc1c64e5df892",
+      "bytes": 1399590
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "55e6ddd1c125b1074ec866bda741b5eed6133d401a8409248001bd59df189c49",
-      "bytes": 2017508
+      "sha256": "5b3342a86b9be4784148d31101a5d77f9443491e0d71fb9b67e5f5d82c921d17",
+      "bytes": 2017797
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "90e1272214f5cba8b9a27e33a3a654e3050506b6f6b7c47f742690fb7763d526",
-      "bytes": 1193003
+      "sha256": "be645a614b4e46ca6f384a6268eeef3d5d20f89a180a552557d005d2de75c96b",
+      "bytes": 1193292
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "e07c420fbefe34e676e45189762f0df00cd73740e31eb3ee0f03a82802c973c5",
-      "bytes": 1111402
+      "sha256": "9e174dda17b6c5f676609a9f8c9180650e59cc0ecf551a4023f50305a2865097",
+      "bytes": 1111691
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "6c3ae215f291bcfe0c631a585c4a1471b4c522dbbc182967a774ed6e7e3f2ad1",
-      "bytes": 1055491
+      "sha256": "3d70162536f8c57c09421e2932024b71db84a1e2a34999153a975d81017c50b7",
+      "bytes": 1055780
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "28163bad11cdcabe9b437c40a1f1eea091a955ca60dda62f7ec5ef9c4e8f399c",
-      "bytes": 1933780
+      "sha256": "0b1ce3c0e5585ea47b994f32f1a3eb5b6bd3a48bfbc15b99db7449127fdd4e34",
+      "bytes": 1934069
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "8af9863aabb78245cc511d2e9b18b70604bba090b2a0cc71aa1258ebf7688f5c",
-      "bytes": 888180
+      "sha256": "d04f6f650f2387363d1ac403cc609cf252655f15159594f58ea225f9ecada45c",
+      "bytes": 888469
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.16",
-      "sha256": "d4f5f5a941f8ffa3cb3f754559c77bb7eeff8de93f30873023b7c43fe7dc6eb6",
-      "bytes": 2059981
+      "sha256": "c1617892fb7b29b6fd893ae38cb6b58b421c05c823ac561db11425a282d4d1e7",
+      "bytes": 2060297
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a9780d35fc4b6b094c96ad6d1a6e6e7c815187c6beb8e081030ff7f82d4793f2",
+  "enginesSha256": "2f76164cce1f0ed9665c436692081114de1cb6182f12f0e5d2b5fbd20c2d0a67",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
