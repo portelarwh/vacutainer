@@ -10199,9 +10199,9 @@ const MT_APP={
   const nn=v=>v==null||!Number.isFinite(+v)?null:+v,dias=[];
   /* LOTES-CELULAR: a lista de lotes e trocas que a Produção publicou (lotesDia), sem conta aqui; Produção gravada antes desta versão não traz o campo e o pacote vai sem ele. Hoje e a
      hora da importação vão só no retrato do momento: uma importação nova não muda os outros dias, que o Drive reenviaria */
-  /* em = quando a Produção fez a lista (é por ela que o celular compara, nunca pela data do pacote); h = marca do conteúdo, para o celular saber se a lista que tem é a mesma */
+  /* em = quando a Produção fez a lista; v = base e número da gravação, que só cresce e não depende de relógio: é por eles que o celular compara, nunca pela data do pacote; h = marca do conteúdo, para o celular saber se a lista que tem é a mesma */
   const marca=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h.toString(36)};
-  const LD=o&amp;&amp;o.lotesDia,lotes=d=>{if(!LD)return{};const x=(LD.dias||[]).find(z=>z.dia===d)||{dia:d,itens:null,trocas:[],setups:[]};return{lotes:{...x,em:o.geradoEm||null,h:marca(JSON.stringify(x))}}};
+  const LD=o&amp;&amp;o.lotesDia,lotes=d=>{if(!LD)return{};const x=(LD.dias||[]).find(z=>z.dia===d)||{dia:d,itens:null,trocas:[],setups:[]};return{lotes:{...x,em:o.geradoEm||null,...(LD.base?{v:marca(LD.base)+'.'+LD.versao}:{}),h:marca(JSON.stringify(x))}}};
   /* de 00:00 ao fim do turno da noite, o dia de ontem completo ainda está em andamento: a cor da Produção boa usa a meta sem arredondar (N-HOJE), como nas telas; metaCor é opcional. Com hora faltando o pacote leva o dia inteiro, sem o campo */
   const oh=o&amp;&amp;oeeHoje(o),mc=(L,d,t)=>{const r=(oh&amp;&amp;oh[L]||[]).find(x=>x.dia===d&amp;&amp;(t==null||x.turno===t));return r&amp;&amp;!r.hoje&amp;&amp;r.metaCor>0?{metaCor:r.metaCor}:{}};
   for(let i=n;i>=1;i--){const d=addDays(hoje,-i),c=o?oeePer(o,d,d):null,par=pex?paradasPeriodo(pex,d,d):null;let paradas=null;
@@ -10219,7 +10219,8 @@ const MT_APP={
   const at=(Cad.D&amp;&amp;(Cad.D.linhas||[]).find(x=>x&amp;&amp;x.ativo!==false))||{};
   return{a:'linha-gestao',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),linha:at.nome||'Linha',geradoEm:new Date().toISOString(),ate:ontem,dias,estado}},
  /* o QR leva os lotes só dos 2 últimos dias com dado (hoje e ontem; sem dado de hoje, os 2 anteriores), para caber em poucas partes; o arquivo leva todos. soArquivo: há lista deste dia, e ela vem no arquivo; dia sem lista vai como está */
- gestaoQR(P){const h=P.estado&amp;&amp;P.estado.lotes,u=new Set(P.dias.slice(h&amp;&amp;h.itens?-1:-2).map(d=>d.dia));return{...P,dias:P.dias.map(d=>d.lotes&amp;&amp;Array.isArray(d.lotes.itens)&amp;&amp;!u.has(d.dia)?{...d,lotes:{dia:d.dia,soArquivo:true,em:d.lotes.em,h:d.lotes.h}}:d)}},
+ gestaoQR(P){const h=P.estado&amp;&amp;P.estado.lotes,u=new Set(P.dias.slice(h&amp;&amp;h.itens?-1:-2).map(d=>d.dia));const{em,v}=h||{},curto=({em:_,v:__,...l},fora)=>fora&amp;&amp;Array.isArray(l.itens)?{dia:l.dia,soArquivo:true,h:l.h}:l;   /* a origem é a mesma em todas as listas: vai uma vez só (lotesDe) e o celular a devolve a cada uma */
+  return{...P,...(em?{lotesDe:{em,...(v?{v}:{})}}:{}),dias:P.dias.map(d=>d.lotes?{...d,lotes:curto(d.lotes,!u.has(d.dia))}:d),...(h?{estado:{...P.estado,lotes:curto(h)}}:{})}},
  pacoteDia(src){const hoje=todayISO(),o=src?src.oee||null:exAgora('oee'),ini=src?src.inic||null:exAgora('inic');   /* src: exports fictícios do simulador (3.2.130); r2: leitura anterior não vai ao celular */
   if(!o&amp;&amp;!src&amp;&amp;MOD.data.oee&amp;&amp;MOD.data.oee.aviso)throw new Error('Não consegui ler os dados da Produção agora (a tela mostra a leitura anterior). Tente de novo em instantes.');
   if(!o)throw new Error('A Produção ainda não publicou os dados do dia nesta pasta: abra a Produção uma vez e tente de novo.');
@@ -19011,7 +19012,7 @@ const Exports = (() => {
         if (corre) D.aberto = isoM(Math.max(...F.filter(x => x[0] < b).map(x => Math.min(x[1], b)), ...SG.filter(s => tm(s.t0) < b).map(s => Math.min(tm(s.t1), b))));
         if (D.itens.length > MAX) { D.total = { lotes: new Set(D.itens.map(x => x.lote)).size, lote: D.trocas.filter(t => t.tipo === 'lote').length, catalogo: D.trocas.filter(t => t.tipo === 'catalogo').length }; D.itens = D.itens.slice(-MAX); D.trocas = D.trocas.slice(-MAX); } }
       const ult = imps.reduce((a, i) => !a || Date.parse(i.at) > Date.parse(a.at) ? i : a, null);
-      return { importadoEm: ult ? ult.at : null, dadosAte: imps.reduce((a, i) => i.to &amp;&amp; i.to > a ? i.to : a, '').slice(0, 16) || null, dias: [...dias.values()] };
+      return { base: db.baseId || null, versao: db.databaseVersion || 0, importadoEm: ult ? ult.at : null, dadosAte: imps.reduce((a, i) => i.to &amp;&amp; i.to > a ? i.to : a, '').slice(0, 16) || null, dias: [...dias.values()] };
     } catch (e) { console.warn('lotesDia', e); return null; }
   }
   /* EST-EQ (02/12/2026, pedido do responsável): minutos por estado de cada equipamento e dia, para a Linha 360° e o Equipamentos mostrarem ITP e utilização.
@@ -72025,7 +72026,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const idade=h=>h==null?'':h<1?'há minutos':h<24?'há '+Math.floor(h)+' h':'há '+Math.floor(h/24)+(Math.floor(h/24)===1?' dia':' dias');
  /* LOTES-CELULAR (pedido do responsável, 01/01/2027) · bloco "Lotes e trocas": lotesCard(D) é o cartão (largo) e lotesDet(D) a folha que ele abre; nada mais da tela depende deles.
     Tudo vem pronto da plataforma (`lotes` do dia e, no retrato do momento, `estado.lotes` com o dia de hoje e a hora da importação); aqui só se conta e se escreve.
-    itens null = falta registro no dia ("—", nunca zero); soArquivo = a lista deste dia vem no arquivo; arq = há lista mais nova no arquivo; pacote antigo não tem o campo.
+    itens null = falta registro no dia ("—", nunca zero); soArquivo = a lista deste dia vem no arquivo; arq = há lista mais nova no arquivo; nulo = importação desfeita depois desta lista; pacote antigo não tem o campo.
     Linha parada e importação que falta são iguais na base: a tela diz "sem registro" e as duas causas, sem afirmar nenhuma. */
  const CAUSA='linha parada ou falta importar';
  const durL=m=>{if(!num(m))return'—';m=Math.round(+m);return m>=60?Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'):m+' min'};
@@ -72034,7 +72035,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
  const lotesHoje=D=>{const H=lotesDe(D.estado&amp;&amp;D.estado.lotes);return H&amp;&amp;!DIAS.some(d=>d.dia===H.dia&amp;&amp;d.plataforma)?H:null};
  const lotesFim=x=>{if(x.fim)return x;for(const d of DIAS)for(const L of[(d.estado||{}).lotes,(d.plataforma||{}).lotes]){const y=((L||{}).itens||[]).find(y=>y.lote===x.lote&amp;&amp;y.ini===x.ini&amp;&amp;y.fim);if(y)return y}return x};   /* dia guardado com o lote em andamento: o fim pode já ter chegado num dia mais novo */
  function lotesCard(D){const R=(D.plataforma||{}).lotes,L=lotesDe(R),I=L&amp;&amp;L.itens,T=L&amp;&amp;L.trocas||[],t=L&amp;&amp;L.total,c=t?t.catalogo:T.filter(x=>x.tipo==='catalogo').length,l=t?t.lote:T.length-c,n=t?t.lotes:new Set((I||[]).map(x=>x.lote)).size;
-  return card('lotes','Lotes e trocas',I?n+(n===1?' lote':' lotes'):'—',I?(c+l?'trocas: '+[l?l+' de lote':'',c?c+' de catálogo':''].filter(Boolean).join(' · '):'nenhuma troca')+(L.faltas||L.aberto?' · registro incompleto':''):R&amp;&amp;R.soArquivo?'vem no arquivo ou pelo Drive':L&amp;&amp;L.setups&amp;&amp;L.setups.length?'só setup lançado':'sem registro do servidor','l')}
+  return card('lotes','Lotes e trocas',I?n+(n===1?' lote':' lotes'):'—',I?(c+l?'trocas: '+[l?l+' de lote':'',c?c+' de catálogo':''].filter(Boolean).join(' · '):'nenhuma troca')+(L.nulo?' · sem registro atual':L.faltas||L.aberto?' · registro incompleto':''):R&amp;&amp;R.soArquivo?'vem no arquivo ou pelo Drive':L&amp;&amp;L.setups&amp;&amp;L.setups.length?'só setup lançado':'sem registro do servidor','l')}
  function lotesLista(L,d,hoje){const par=(a,b)=>a&amp;&amp;b&amp;&amp;a!==b?esc(a)+' → '+esc(b)+' · ':'',R=[];
   for(const x0 of L.itens||[]){const x=lotesFim(x0);
    R.push([x.ini,0,`<div class="lt" data-lote="${esc(x.lote??'')}"><b>${x.lote?'Lote '+esc(x.lote):'Lote não identificado'}</b><span class="n">${durL(x.min)}</span><em>Catálogo ${esc(x.catalogo||'—')}${x.volta?' · voltou a rodar':''}</em><span>Início ${esc(qd(x.ini,d))} · ${x.fim?'Fim '+esc(qd(x.fim,d)):'Fim —'}</span>${x.fim?'':`<em>Em andamento · última caixa ${esc(qd(x.ultima,d))}</em>`}${x.falta?'<em class="av">Sem registro do servidor em parte deste lote</em>':''}</div>`])}
@@ -72042,7 +72043,7 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
   for(const s of L.setups||[])R.push([s.ini||'9',2,`<div class="tr${s.tipo==='catalogo'?' cat':''}" data-setup="${esc(s.tipo)}"><b>Setup de ${nomeT(s.tipo)}</b><span class="n">${durL(s.min)}</span><em>${par(s.de,s.para)}${s.ini?s.fim?esc(qd(s.ini,d))+' às '+esc(qd(s.fim,d)):'início '+esc(qd(s.ini,d))+', sem a hora do fim':'sem horário'}</em><em>Lançado no turno, não ligado a uma troca do servidor</em></div>`]);
   R.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]);
   const f=(L.faltas||[]).map(([a,b])=>a&amp;&amp;b?'das '+qd(a,d)+' às '+qd(b,d):a?'depois das '+qd(a,d):b?'antes das '+qd(b,d):'do dia');
-  return(Array.isArray(L.itens)?'':`<p class="nota">Sem registro do servidor neste dia: ${CAUSA}.</p>`)+(f.length?`<p class="nota av" data-faltas>Sem registro do servidor ${esc(f.join(', ').replace(/, ([^,]*)$/,' e $1'))}: ${CAUSA}.</p>`:'')+(L.aberto&amp;&amp;!hoje?`<p class="nota av" data-aberto>Lista feita com o dia em andamento: registro até ${esc(qd(L.aberto,d))}.</p>`:'')+(L.arq?'<p class="nota av" data-arq>Há uma lista mais nova deste dia: vem no arquivo ou pelo Drive.</p>':'')+(L.total?`<p class="nota">Mostrando os últimos ${L.itens.length} de cada.</p>`:'')+(R.map(x=>x[2]).join('')||'<div class="vazio">Nenhum lote rodou neste dia.</div>')}
+  return(Array.isArray(L.itens)?'':`<p class="nota">Sem registro do servidor neste dia: ${CAUSA}.</p>`)+(f.length?`<p class="nota av" data-faltas>Sem registro do servidor ${esc(f.join(', ').replace(/, ([^,]*)$/,' e $1'))}: ${CAUSA}.</p>`:'')+(L.aberto&amp;&amp;!hoje?`<p class="nota av" data-aberto>Lista feita com o dia em andamento: registro até ${esc(qd(L.aberto,d))}.</p>`:'')+(L.nulo?'<p class="nota av" data-nulo>A Produção não tem mais registro deste dia. Esta é a última lista recebida.</p>':'')+(L.arq&amp;&amp;!L.nulo?'<p class="nota av" data-arq>Há uma lista mais nova deste dia: vem no arquivo ou pelo Drive.</p>':'')+(L.total?`<p class="nota">Mostrando os últimos ${L.itens.length} de cada.</p>`:'')+(R.map(x=>x[2]).join('')||'<div class="vazio">Nenhum lote rodou neste dia.</div>')}
  function lotesDet(D){const R=(D.plataforma||{}).lotes,L=lotesDe(R),H=lotesHoje(D),M=(DIAS.find(d=>d.estado&amp;&amp;d.estado.lotes)||{estado:{}}).estado.lotes;
   return`<h2>Lotes e trocas · ${esc(sem(D.dia))} ${esc(br(D.dia))}</h2><p class="msg" id="gesLotesImp">${M&amp;&amp;M.importadoEm?'Última importação do servidor: '+esc(hora(M.importadoEm))+(M.dadosAte?'<br>dados até '+esc(br(M.dadosAte))+' '+esc(hm(M.dadosAte)):''):'Servidor: nenhuma importação recebida'}</p>
    <div class="lts" id="gesLotes">${L?lotesLista(L,D.dia):`<div class="vazio">${!R?'Os dados recebidos não trazem os lotes deste dia.':R.soArquivo?'A lista deste dia vem no arquivo ou pelo Drive. O QR traz só os 2 últimos dias.':`Sem registro do servidor neste dia: ${CAUSA}.`}</div>`}</div>`
@@ -74902,15 +74903,21 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    t.oncomplete=()=>ok(r&amp;&amp;'result' in r?r.result:r);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error('gravação interrompida'))})},
   vazio(d){return{dia:d,plataforma:null,plataformaEm:'',estado:null,estadoEm:'',equipe:{mt:[],mm:[],rt:[]},equipeEm:'',geradoEm:''}},
   async dias(){const L=await this.op('readonly',st=>st.getAll());return(L||[]).sort((a,b)=>b.dia.localeCompare(a.dia))},
-  /* LOTES-CELULAR: qual lista de lotes do dia fica, a guardada (a) ou a que chegou (n), pelo QR, arquivo ou Drive, em qualquer ordem. Vale a data de origem da lista (em), nunca a do pacote.
-     Ausência (itens null) nunca troca uma lista. soArquivo = há lista na plataforma e ela vem no arquivo: não troca lista nenhuma; se for mais nova e de outro conteúdo (h), fica anotada em
-     arq/arqH, e a tela avisa. Lista sem em (sem data de origem): vale a data do pacote, e ausência sem em perde de todas. Pacote sem lotes não apaga nada. */
+  /* LOTES-CELULAR: qual lista de lotes do dia fica, a guardada (a) ou a que chegou (n), pelo QR, arquivo ou Drive, em qualquer ordem. Vale a origem da lista, nunca a data do pacote:
+     - na mesma base da Produção, o número da gravação (v), que não depende de relógio;
+     - sem ele, a data (em), limitada à hora em que foi recebida (rec) quando vem do futuro: relógio da Produção adiantado não segura a lista errada. Duas do futuro comparam pela própria data: celular atrasado não troca a nova pela velha.
+     Ausência (itens null) nunca troca uma lista: se for mais nova, fica anotada em nulo, e a tela avisa. soArquivo = há lista na plataforma e ela vem no arquivo: não troca lista nenhuma; se for mais
+     nova e de outro conteúdo (h), fica anotada em arq. Lista sem em: vale a data do pacote, e ausência sem em perde de todas. Pacote sem lotes não apaga nada. */
   lotes(a,n,emA,emN){const T=x=>Date.parse(x||'')||0,tem=x=>Array.isArray(x.itens),com=(x,em)=>!x||typeof x!=='object'?null:x.em?x:{...x,em:tem(x)||x.soArquivo?em||'':''};
-   a=com(a,emA);n=com(n,emN);if(!a||!n)return a||n||undefined;
-   const marca=x=>x.soArquivo?{arq:x.em,arqH:x.h}:{arq:x.arq||'',arqH:x.arqH},nota=x=>!tem(x)?0:x.faltas||x.aberto?1:2,ma=marca(a),mn=marca(n),m=T(mn.arq)>T(ma.arq)?mn:ma;
-   const r0=[a,n].filter(x=>!x.soArquivo).sort((x,y)=>tem(y)-tem(x)||T(y.em)-T(x.em)||nota(y)-nota(x))[0];if(!r0)return{dia:a.dia,soArquivo:true,em:m.arq,h:m.arqH};
-   const{arq,arqH,...r}=r0;if(m.arqH&amp;&amp;m.arqH===r.h&amp;&amp;T(m.arq)>T(r.em))r.em=m.arq;
-   return T(m.arq)<=T(r.em)?r:tem(r)?{...r,...m}:{dia:r.dia,soArquivo:true,em:m.arq,h:m.arqH}},
+   a=com(a,emA);n=com(n,emN);if(n&amp;&amp;!n.rec&amp;&amp;T(n.em)>Date.now())n={...n,rec:new Date().toISOString()};if(!a||!n)return a||n||undefined;
+   const org=({em,v,rec})=>({em,...(v?{v}:{}),...(rec?{rec}:{})}),fut=x=>!!x.rec&amp;&amp;T(x.em)>T(x.rec),V=x=>/^(\w+)\.(\d+)$/.exec(x.v||''),
+    mais=(x,y)=>{if(!y)return 1;if(!x)return-1;const p=V(x),q=V(y);return p&amp;&amp;q&amp;&amp;p[1]===q[1]&amp;&amp;+p[2]-+q[2]||(fut(x)&amp;&amp;fut(y)?T(x.em)-T(y.em):(fut(x)?T(x.rec):T(x.em))-(fut(y)?T(y.rec):T(y.em)))},
+    maior=(x,y)=>mais(y,x)>0?y:x,nota=x=>!tem(x)?0:x.faltas||x.aberto?1:2;
+   const m=maior(...[a,n].map(x=>x.soArquivo?{...org(x),h:x.h}:x.arq)),z=maior(...[a,n].map(x=>x.soArquivo?null:tem(x)?x.nulo:org(x))),r0=[a,n].filter(x=>!x.soArquivo).sort((x,y)=>tem(y)-tem(x)||mais(y,x)||nota(y)-nota(x))[0];
+   if(!r0)return{dia:a.dia,soArquivo:true,...m};
+   let{arq,nulo,...r}=r0;if(m&amp;&amp;m.h&amp;&amp;m.h===r.h&amp;&amp;mais(m,r)>0){const{em,v,rec,...c}=r;r={...c,...org(m)}}
+   const falta=m&amp;&amp;mais(m,r)>0,sem=tem(r)&amp;&amp;z&amp;&amp;mais(z,r)>0&amp;&amp;!(falta&amp;&amp;mais(m,z)>=0);
+   return!tem(r)&amp;&amp;falta?{dia:r.dia,soArquivo:true,...m}:{...r,...(falta?{arq:m}:{}),...(sem?{nulo:z}:{})}},
   /* junta as partes que forem mais novas; devolve true se algo mudou */
   async gravar(n){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(n&amp;&amp;n.dia||'')))throw Error('Dia inválido.');let mudou=false;
    await this.op('readwrite',st=>{const q=st.get(n.dia);q.onsuccess=()=>{const a=q.result||this.vazio(n.dia);
@@ -74930,6 +74937,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   async podar(){const L=await this.dias();if(L.length>this.MAX)await this.op('readwrite',st=>{for(const d of L.slice(this.MAX))st.delete(d.dia)})},
   marcar(origem){try{localStorage.setItem('linha.gestao.at',JSON.stringify({em:new Date().toISOString(),origem}))}catch(e){}},
   async receber(o){if(!Array.isArray(o.dias)||!o.dias.length||!o.geradoEm||!Date.parse(o.geradoEm))throw Error('Pacote dos indicadores inválido: sem dias ou sem data.');let n=0;
+   if(o.lotesDe){const c=x=>x&amp;&amp;x.lotes?{...x,lotes:{...x.lotes,...o.lotesDe}}:x;o={...o,dias:o.dias.map(c),estado:c(o.estado)}}   /* LOTES-CELULAR: no QR a origem das listas vai uma vez só */
    for(const d of o.dias){const{dia,...pl}=d;if(await this.gravar({dia,plataforma:pl,plataformaEm:o.geradoEm,...(dia===o.ate?{estado:o.estado||null,estadoEm:o.geradoEm}:{})}))n++}
    if(!n)throw Error('Este pacote dos indicadores é anterior ao que já está no aparelho. Nada foi trocado.');
    this.marcar('qr');try{localStorage.setItem('linha.gestao.linha',String(o.linha||''))}catch(e){}return['Indicadores: '+n+(n===1?' dia recebido':' dias recebidos')]}
@@ -74998,8 +75006,8 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      const E=eq(d),i=E[k].findIndex(y=>y.id===x.id);if(i>=0)E[k][i]=x;else E[k].push(x);tocados.add(d)}
     for(const d of tocados){const E=eqs.get(d);for(const k of['mt','mm','rt'])E[k].sort((a,b)=>String(a.id).localeCompare(String(b.id)));await GES.gravar({dia:d,equipe:E,equipeEm:new Date().toISOString()})}}
    try{localStorage.setItem('linha.gestao.lidos',JSON.stringify(lidos))}catch(e){}return n},
-  /* LOTES-CELULAR: a data de origem da lista e o aviso de lista mais nova não contam como mudança: sem isto, cada pacote reenviaria todos os dias */
-  hash(d){const c=x=>x&amp;&amp;x.lotes?{...x,lotes:{...x.lotes,em:undefined,arq:undefined,arqH:undefined}}:x,p=c(d.plataforma),e=c(d.estado);return bkHash(JSON.stringify(this.resumo?[p,e]:[p,e,d.equipe]))},
+  /* LOTES-CELULAR: a origem da lista e o aviso de lista mais nova não contam como mudança: sem isto, cada pacote reenviaria todos os dias. Importação desfeita conta, uma vez */
+  hash(d){const c=x=>x&amp;&amp;x.lotes?{...x,lotes:{...x.lotes,em:undefined,v:undefined,rec:undefined,arq:undefined,nulo:x.lotes.nulo?1:undefined}}:x,p=c(d.plataforma),e=c(d.estado);return bkHash(JSON.stringify(this.resumo?[p,e]:[p,e,d.equipe]))},
   async publicar(admId){const b=bkCfg(),pub=lerLS('linha.gestao.pub',null)||{},hs=lerLS('linha.gestao.h',null)||{},L=(await GES.dias()).filter(d=>pub[d.dia]||d.plataforma||d.estado||(!this.resumo&amp;&amp;d.equipe&amp;&amp;(d.equipe.mt.length||d.equipe.mm.length||d.equipe.rt.length)));   /* dia já publicado que ficou vazio é republicado vazio */let n=0;
    /* índice pendente: marcado antes do 1º dia gravado e só limpo quando o índice grava; falhou, a próxima rodada regrava o índice */
    const pend=ls.get('linha.gestao.idxPend')==='1';
@@ -80035,8 +80043,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "4c66fde005710cd8d77dee8fefe7dfb8188dadf9b4b9f7250c62cd1505bc6082",
-      "bytes": 3222037
+      "sha256": "b1e55466e9d62724e17703668587f6360b41cd0ee3fd9e302207750257ef363e",
+      "bytes": 3222095
     },
     {
       "id": "perdas",
@@ -80091,14 +80099,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.19",
-      "sha256": "ae2d92ab435f88588db60a92052658fd42769d93dc30e45e7c86266a6ad94afd",
-      "bytes": 2070491
+      "sha256": "5734fe96a6b6360ebaecce4712a7b507c1fb827ccd92c69d786259c309aee222",
+      "bytes": 2070859
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b2f6775d17f9218e84ed91b3ec5224544ef17c2935e7f19e65fd8de3c0668ca3",
+  "enginesSha256": "8b6f6dd2444de71743529250f5e1c0cbb9cf87e410e2357e37f19ed096e2b307",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
