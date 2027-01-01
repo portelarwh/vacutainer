@@ -7,7 +7,7 @@ const pessoa = (codigo, nome, s) => ({ codigo, nome, perfil: 'ADMIN', ativo: tru
 const muda = B => { B.cad.usuarios.push(pessoa('7101', 'Ana Fictícia Um', senha('4829')), pessoa('7102', 'Bia Fictícia Dois', senha('4829')), pessoa('7103', 'Caio Fictício Três', senha('4829')), pessoa('7104', 'Davi Fictício Quatro', senha('4829'))); };
 /* a pasta lê e não grava enquanto __fora = '1' nesta aba */
 const init = () => { const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = function (...a) { return sessionStorage.getItem('__fora') === '1' && !window.__outra ? Promise.reject(new DOMException('pasta fora do ar', 'NotReadableError')) : o.apply(this, a); }; };
-const MOTIVO = { inativa: /foi desativado no cadastro/, ausente: /não está mais no cadastro/, senha: /mudou em outro computador/ };
+const MOTIVO = { inativa: /foi desativado no cadastro/, ausente: /não está mais no cadastro/, senha: /mudou no cadastro. Entre de novo/ };
 (async () => {
   await comLogin(async X => {
     const { p, ctx, id, pin, entrou, msg, sessao, guardada, cad } = X; let f = await X.adm();
