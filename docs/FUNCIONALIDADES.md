@@ -14,12 +14,13 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
-## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha e registros · receptor v9 (01/01/2027; em revisão)
+## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
-Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o receptor; o app e a plataforma entram nas entregas 8 a 13, 16 e 21.
+Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o receptor; o app e a plataforma entram nas entregas 9 a 16 e 21.
 
-- **Não mudou:** as ações da v8 com os tokens respondem e gravam igual, fora as três restrições da seção 2 do contrato.
-- **Testes:** `receptor-acesso`, `receptor-registros` e `receptor-versoes` (o app atual com os receptores v6 a v9).
+- **Não mudou:** as ações da v8 com os tokens respondem e gravam igual, fora as quatro restrições da seção 2 do contrato.
+- **Junta e publica sozinho:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior.
+- **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
 
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 

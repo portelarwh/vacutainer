@@ -70,7 +70,7 @@ test('arquivo ilegível nunca é recriado e não segura os outros dias; o que es
 });
 
 test('quem envia: token, leitura, chave da pessoa e do ADM; ação e lista fora do formato', () => {
-  const R = novo(); nega(R.manda([parada()], { token: 'le' }), 'leitura-apenas'); for (const token of ['x', '', undefined]) nega(R.manda([parada()], { token }), 'token'); for (const acao of ['regNada', 'REGENVIAR', 'registro', 'admNada']) assert.equal(nega(R.manda([parada()], { acao, nome: 'a.json', conteudo: '{}' }), 'invalido').campo, 'acao');
+  const R = novo(); nega(R.manda([parada()], { token: 'le' }), 'leitura-apenas'); for (const token of ['x', '', undefined]) nega(R.manda([parada()], { token }), 'token'); for (const acao of ['regNada', 'REGENVIAR', 'registro']) assert.equal(nega(R.manda([parada()], { acao, nome: 'a.json', conteudo: '{}' }), 'invalido').campo, 'acao');
   for (const x of [undefined, null, {}, [], 'a']) assert.equal(nega(R.manda(x), 'invalido').campo, 'registros'); assert.equal(nega(R.manda(Array.from({ length: 51 }, (_, i) => parada(i)))  , 'invalido').max, 50); for (const reg of [undefined, null, [], 'a']) assert.equal(nega(R.manda([], { reg }), 'invalido').campo, 'registros'); assert.equal(R.raiz.pastas.length + R.raiz.arquivos.length, 0);
   nega(novo({ PASTA_ID: '' }).manda([parada()]), 'config'); assert.equal(certo(R.manda(Array.from({ length: 50 }, (_, i) => parada(i + 1)))).resultados.length, 50);
   R.ctx.prepararAcesso(); const t = R.sim.registros.join(), ac = (acao, x, token) => R.post({ token, acao, aparelho: 'ap-1', ac: x }), ativa = (c, n) => certo(ac('acessoAtivar', { convite: c.id, codigo: c.codigo, senha: '7294', pedido: 'pedido-do-celular-00000' + n })).chave;

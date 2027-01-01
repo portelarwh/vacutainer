@@ -73,8 +73,10 @@
  *    pessoa (os próprios envios e a leitura da pasta Gestao) ou adm. O TOKEN e o TOKEN_LEITURA continuam valendo até serem trocados;
  *  - ações acessoAtivar (sem token), acessoSenha e acessoTrocarSenha; só para a chave do papel adm: acessoConvidar, acessoListar e acessoCancelar;
  *  - ação regEnviar: parada do operador, decisão do líder, tempo por atividade e pedido do NOK, em Registros/<dia>.json;
+ *  - regLer devolve os registros de um dia; admJuntar, admEstado, admPublicar e admAtualizacao, só para o papel adm: juntam 30 dias em ADM/tudo.json e
+ *    publicam em Gestao/ o ADM/atualizacao.json da plataforma. Também andam sozinhas, pelos acionadores que prepararAcesso cria; pararJuncao os tira;
  *  - a pasta ADM só abre com a chave do papel adm. O TOKEN_LEITURA não lê Gestao/cadastro.json nem Gestao/dia.json;
- *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto e registros;
+ *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto, registros, juntar e publicar;
  *  - crie a propriedade ACESSO_ADM (o ID da pessoa ADM no cadastro) e rode prepararAcesso no editor ANTES de publicar: ela cria ACESSO_SEGREDO,
  *    que não se copia para lugar nenhum, e o primeiro convite. Sem isso, a versão 9 funciona como a 8;
  *  - as outras ações respondem como na versão 8.
@@ -91,7 +93,7 @@ const MAX_NIVEIS = 3;                   // Técnicos/Nome/… (profundidade máx
 function doGet() {
   const props = PropertiesService.getScriptProperties().getProperties(), chave = props.MODELOS_CHAVE, par = avPar(props);
   return saida(Object.assign({ ok: true, msg: 'Receptor ativo', v: VERSAO, pdf: true, sub: true, ler: true, equipe: true, pdfLer: true, mdAssinado: true, mdChave: !!(chave && chave.trim()), chk: true, cadastro: true,
-    aviso: true, acesso: true, acessoPronto: !!acSegredo(props), registros: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
+    aviso: true, acesso: true, acessoPronto: !!acSegredo(props), registros: true, juntar: true, publicar: true }, par ? { avisoPub: par.publica } : {}));   // só com o par completo: quem não pode enviar não chama ninguém para se inscrever
 }
 
 function doPost(e) {
@@ -124,7 +126,8 @@ function doPost(e) {
     if (nova === 'cad') return saida(cad(d, PASTA_ID, trava, grava));       // v8
     if (nova === 'aviso') return saida(aviso(d, PASTA_ID, trava, grava, le, avPar(props), quem));
     if (nova === 'acesso') return saida(acesso(d, PASTA_ID, trava, grava || le, quem));   // v9
-    if (nova === 'reg' || nova === 'adm') return saida(registros(d, PASTA_ID, trava, grava, le, quem));
+    if (nova === 'reg') return saida(registros(d, PASTA_ID, trava, grava, le, quem));
+    if (nova === 'adm') return saida(adm(d, PASTA_ID, trava, grava || le, quem));
     if (!grava) return saida({ ok: false, erro: 'token' });
     const nome = limpa(d.nome, 120, true);
     const recusa = chkReservado(nome, d);
@@ -503,9 +506,10 @@ function chkAbre(pasta, nome, serve) {
   return chkObj(o) && serve(o) ? { doc: o } : { erro: 'ilegivel' };
 }
 function chkAbreDoc(pasta, id) {
-  return chkAbre(pasta, id + '.json', function (o) {
-    return o.a === 'linha-checklist' && +o.v === 1 && o.id === id && Number.isInteger(o.rev) && ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos', 'pessoas'].every(function (k) { return Array.isArray(o[k]); });
-  });
+  return chkAbre(pasta, id + '.json', function (o) { return chkDocOk(o, id); });
+}
+function chkDocOk(o, id) {
+  return chkObj(o) && o.a === 'linha-checklist' && +o.v === 1 && o.id === id && Number.isInteger(o.rev) && ['lista', 'cl', 'avulsas', 'tiradas', 'grupos', 'respostas', 'resolvidas', 'conferencias', 'atrasadas', 'faltas', 'passos', 'pessoas'].every(function (k) { return Array.isArray(o[k]); });
 }
 function chkGente(c) {
   return chkAbre(chkPasta(c), CHK_CADASTRO, function (o) { return o.a === 'linha-checklist-cadastro' && Array.isArray(o.gente); });
@@ -1996,9 +2000,11 @@ function acCancelar(c) {
   return Object.assign({ id: id, avisos: avisos }, repetido ? { repetido: true } : {});
 }
 
-// rodar no editor antes de publicar; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
+// rodar no editor antes de publicar: convite de ADM e os acionadores de juntar e publicar; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
 // Apagar ACESSO_SEGREDO e rodar cancela todos os celulares de uma vez
 function prepararAcesso() {
+  if (typeof ScriptApp.requireAllScopes !== 'function') throw new Error('Não deu para conferir as permissões neste Apps Script: não publique.');
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);   // como em prepararAvisos: o Google pede aqui o que falta
   const r = avComTrava(function (S) {
     const T = S.getProperties(), porId = String(T.ACESSO_ADM || '').trim(), agora = new Date().toISOString();
     if (!avPessoa(porId)) throw new Error('Falta ACESSO_ADM nas propriedades do script: o ID da pessoa ADM no cadastro.');
@@ -2017,6 +2023,8 @@ function prepararAcesso() {
   });
   if (r.cancelados) console.warn('Atenção: ' + r.cancelados + ' convite(s) e celular(es) antigos foram cancelados.');
   console.log('Acesso pronto. Convite de ADM para ' + r.porId + ', até ' + r.venceEm.slice(0, 10) + '. Código: ' + r.codigo + '. ' + (avSite(r.site) ? 'Link: ' + r.site.replace(/#.*$/, '') + '#convite=' + r.id : 'Convite: ' + r.id));
+  admAcionadores();
+  console.log('O Drive junta tudo a cada 6 h e procura atualização da plataforma a cada 15 min.');
 }
 
 /* ---- v9 · registros do celular: parada do operador, decisão do líder, tempo por atividade e pedido do NOK ----
@@ -2060,10 +2068,11 @@ function regLe(x, agora) {
   return falta.campo ? { erro: falta.campo } : { reg: r, arq: arq };
 }
 
-// regEnviar · { token, acao, aparelho, porId, enviadoEm, reg: { registros: [ … ] } }: um resultado por registro; recusado não segura os outros. adm* entra na entrega 8
+// regEnviar · { token, acao, aparelho, porId, enviadoEm, reg: { registros: [ … ] } }: um resultado por registro; recusado não segura os outros
 function registros(d, pastaId, trava, grava, le, quem) {
   const agora = new Date().toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
   if (!grava) return fim(chkNao(le ? 'leitura-apenas' : 'token'));
+  if (d.acao === 'regLer') return fim(regLer(d.reg, pastaId));
   if (d.acao !== 'regEnviar') return fim(chkNao('invalido', { campo: 'acao' }));
   const L = chkObj(d.reg) ? d.reg.registros : null, c = { agora: agora, trava: trava };
   if (!Array.isArray(L) || !L.length || L.length > REG_MAX) return fim(chkNao('invalido', { campo: 'registros', max: REG_MAX }));
@@ -2084,8 +2093,23 @@ function registros(d, pastaId, trava, grava, le, quem) {
   }
   return fim({ resultados: R.map(function (o) { return Object.assign({ id: o.id, ok: true }, o.r); }) });
 }
+// regLer · reg: { dia, rev }: só o que entrou depois da rev que o celular tem. Sem trava. rev maior que a do arquivo (recriado) = tudo
+function regLer(p, pastaId) {
+  const rev = chkObj(p) && p.rev != null ? p.rev : 0;
+  if (!chkObj(p)) return chkNao('invalido', { campo: 'reg' });
+  if (!regDia(p.dia)) return chkNao('invalido', { campo: 'dia' });
+  if (!Number.isInteger(rev) || rev < 0) return chkNao('invalido', { campo: 'rev' });
+  try {
+    const a = chkAbre(pastaSe(raizDrive(pastaId), REG_PASTA), p.dia + '.json', function (o) { return regArqOk(o, p.dia); });
+    if (a.erro === 'ilegivel') return chkNao('ilegivel', { arquivo: REG_PASTA + '/' + p.dia + '.json' });
+    const D = a.doc || { rev: 0, itens: {} };
+    if (rev && rev === D.rev) return { dia: p.dia, rev: rev, semMudanca: true };
+    return { dia: p.dia, rev: D.rev, itens: Object.keys(D.itens).map(function (id) { return D.itens[id]; }).filter(function (x) { return chkObj(x) && (rev > D.rev || x.r > rev); }) };
+  } catch (err) { return err && err.config ? chkNao('config') : chkNao('falha', { tentar: true }); }
+}
+function regArqOk(o, dia) { return chkObj(o) && o.a === 'linha-registros' && o.dia === dia && chkObj(o.itens) && Number.isInteger(o.rev); }
 function regJunta(pasta, dia, L, agora) {
-  const nome = dia + '.json', a = chkAbre(pasta, nome, function (o) { return o.a === 'linha-registros' && o.dia === dia && chkObj(o.itens) && Number.isInteger(o.rev); });
+  const nome = dia + '.json', a = chkAbre(pasta, nome, function (o) { return regArqOk(o, dia); });
   if (a.erro === 'ilegivel') { L.forEach(function (o) { o.r = chkNao('ilegivel', { arquivo: REG_PASTA + '/' + nome, tentar: true }); }); return; }
   const D = a.doc || { a: 'linha-registros', v: 1, dia: dia, rev: 0, em: '', itens: {} }, puro = function (x) { return canon(Object.assign({}, x, { recebidoEm: 0, r: 0 })); };
   let mudou = false;
@@ -2098,6 +2122,414 @@ function regJunta(pasta, dia, L, agora) {
     else { D.itens[o.reg.id] = Object.assign(o.reg, { recebidoEm: agora, r: D.rev + 1 }); mudou = true; o.r = {}; }
   });
   if (mudou) { D.rev++; D.em = agora; gravaJson(pasta, nome, D); }
+}
+
+/* ---- v9 · juntar tudo em ADM/tudo.json ----
+ * Anda por dia de produção. Cada dia vira ADM/partes/<dia>.json, guardado por arquivo de origem: só o que mudou é lido de novo, e o que ficou ilegível
+ * mantém a última leitura boa e aparece em faltou. ADM/partes/indice.json diz de qual versão de cada origem saiu cada dia.
+ * ADM_JUNTA (propriedade) = a rodada em andamento e de quem é a vez. Só uma execução junta por vez; se o Google a interromper, a vez vence sozinha e a
+ * próxima continua. A trava só fica presa para pegar a vez e para trocar o arquivo final: os celulares continuam enviando. */
+const ADM_TUDO = 'tudo.json', ADM_PARCIAL = 'tudo.parcial.json', ADM_PARTES = ADM_PASTA + '/partes', ADM_INDICE = 'indice.json';
+const ADM_DIAS = 30, ADM_MAX = 45 * 1024 * 1024;   // dias no arquivo; bytes (o Drive aceita 50 MB por este caminho)
+const ADM_VEZ_MS = 390000, ADM_VALE_MS = 30 * 6e4;  // a vez passa do limite de 6 min do Google; rodada parada há mais de 30 min recomeça, sem perder os dias prontos
+const ADM_PEDIDO = { dias: 20000, monta: 5000 }, ADM_RODADA = { dias: 200000, monta: 240000 };   // até quando começa outro dia e até quando ainda monta o arquivo. O celular desiste aos 40 s
+
+function admProp(T, k) { try { const o = JSON.parse(T[k] || '{}'); return chkObj(o) ? o : {}; } catch (x) { return {}; } }
+function admGravaProp(S, k, o) { const g = {}; g[k] = JSON.stringify(o); S.setProperties(g, false); }
+function admMarca(f) { return f.getLastUpdated().getTime() + '/' + f.getSize(); }   // muda quando o arquivo muda
+function admHora(v) { return Date.parse(v) || 0; }
+// a pasta do caminho, ou null; não cria
+function pastaSe(raiz, sub) {
+  let p = raiz;
+  for (const nome of partes(sub)) { const it = vivos(p.getFoldersByName(nome)); if (!it.hasNext()) return null; p = it.next(); }
+  return p;
+}
+function admVivos(pasta, nome) { const L = [], it = pasta ? vivos(pasta.getFilesByName(nome)) : null; while (it && it.hasNext()) L.push(it.next()); return L; }
+
+// { token, acao, aparelho, porId, enviadoEm, adm: { … } } → { ok, agora, v, … }; só a chave do papel adm
+function adm(d, pastaId, trava, conhecido, quem) {
+  const inicio = Date.now(), agora = new Date(inicio).toISOString(), fim = function (o) { return Object.assign({ ok: true }, o, { agora: agora, v: VERSAO }); };
+  const acoes = { admJuntar: admJuntar, admEstado: admEstado, admPublicar: pubPublica, admAtualizacao: admAtualizacao };
+  if (!quem) return fim(chkNao(conhecido ? 'papel' : 'token'));
+  if (quem.papel !== 'adm') return fim(chkNao('papel'));
+  if (!avTem(acoes, d.acao)) return fim(chkNao('invalido', { campo: 'acao' }));
+  if (!chkObj(d.adm)) return fim(chkNao('invalido', { campo: 'adm' }));
+  try {
+    const S = PropertiesService.getScriptProperties();
+    return fim(acoes[d.acao]({ d: d, p: d.adm, agora: agora, inicio: inicio, trava: trava, S: S, T: S.getProperties(), raiz: raizDrive(pastaId) }));
+  } catch (err) {
+    return fim(err && err.config ? chkNao('config') : err && err.grande ? chkNao('grande') : chkNao(err && err.ocupado ? 'ocupado' : 'falha', { tentar: true }));
+  }
+}
+
+// adm: { rodada }: a da resposta anterior, para saber que aquela terminou. Sem ela, começa ou continua
+function admJuntar(c) {
+  const r = c.p.rodada == null ? '' : c.p.rodada;
+  return r === '' || (typeof r === 'string' && chkInstante(r)) ? admJunta(c, ADM_PEDIDO, r) : chkNao('invalido', { campo: 'rodada' });
+}
+function admJunta(c, ate, rodada) {
+  let P = pastaSe(c.raiz, ADM_PARTES);
+  const vez = Utilities.getUuid(), acabou = function (J) { return !!rodada && !!J.fim && admHora(J.fim) >= admHora(rodada); };
+  if (acabou(admProp(c.T, 'ADM_JUNTA'))) return admPronto(P);
+  chkTrava(c);
+  let J = null;
+  try {
+    J = admProp(c.S.getProperties(), 'ADM_JUNTA');
+    if (J.vez && admHora(J.ate) > c.inicio) return { sit: 'andando', rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 };
+    if (!J.rodada || c.inicio - admHora(J.rodada) > ADM_VALE_MS) Object.assign(J, { rodada: c.agora, feitos: 0, total: 0 });
+    Object.assign(J, { vez: vez, ate: acMais(c.agora, ADM_VEZ_MS) });
+    if (!P) P = subpasta(c.raiz, ADM_PARTES);
+    admGravaProp(c.S, 'ADM_JUNTA', J);
+  } finally { c.trava.releaseLock(); }
+  let r = null;
+  try { r = admAnda(c, P, J, ate, vez); } finally {
+    Object.assign(J, { vez: '', ate: '' }, r && r.sit === 'pronto' ? { fim: J.rodada, rodada: '' } : {});
+    try { if (admMinha(c, vez)) admGravaProp(c.S, 'ADM_JUNTA', J); } catch (x) { /* a vez vence sozinha */ }
+  }
+  return r;
+}
+function admMinha(c, vez) { return admProp(c.S.getProperties(), 'ADM_JUNTA').vez === vez; }
+function admPronto(P) {
+  const I = admIndice(P ? admVivos(P, ADM_INDICE)[0] : null), j = I.junto || {};
+  return { sit: 'pronto', geradoEm: j.geradoEm || '', conferidoEm: j.conferidoEm || '', bytes: j.bytes || 0, faltou: (j.faltou || []).length };
+}
+// índice das partes: derivado; sem ele, tudo é lido de novo
+function admIndice(f) {
+  let I = null;
+  if (f) try { I = JSON.parse(f.getBlob().getDataAsString()); } catch (x) { I = null; }
+  return chkObj(I) && I.a === 'linha-partes' && ['dias', 'chk', 'envios'].every(function (k) { return chkObj(I[k]); }) ? I : { a: 'linha-partes', v: 1, dias: {}, chk: {}, envios: {}, junto: null };
+}
+function admGrava(c, nome, o) {          // c.arqs: o que já está em ADM/partes, para não procurar de novo
+  const s = JSON.stringify(o);
+  if (c.arqs[nome]) c.arqs[nome].setContent(s); else c.arqs[nome] = c.P.createFile(nome, s, 'application/json');
+}
+
+function admAnda(c, P, J, ate, vez) {
+  c.P = P; c.arqs = {}; c.falhas = 0;
+  const it = vivos(P.getFiles());
+  while (it.hasNext()) { const f = it.next(), n = f.getName(); if (!c.arqs[n]) c.arqs[n] = f; }
+  const I = admIndice(c.arqs[ADM_INDICE]), hoje = chkAntes(c.agora, 0), de = chkAntes(c.agora, ADM_DIAS), F = admFontes(c, I, de, hoje, ate.dias);
+  if (!F) { admGrava(c, ADM_INDICE, I); return { sit: 'andando', rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 }; }   // só o dia dos checklists já tomou o tempo deste pedido
+  const dias = Object.keys(F).sort().reverse(), tentou = {};
+  const ass = function (dia) { return F[dia].map(function (x) { return x.id + ' ' + x.em; }).sort().join('|'); };
+  const feito = function (dia) { const x = I.dias[dia]; return !!x && !!c.arqs[dia + '.json'] && (x.ass === ass(dia) || x.rodada === J.rodada || tentou[dia] === true); };   // o que mudou depois de lido nesta rodada entra na próxima
+  Object.keys(I.dias).forEach(function (dia) { if (!F[dia]) { delete I.dias[dia]; if (c.arqs[dia + '.json']) { c.arqs[dia + '.json'].setTrashed(true); delete c.arqs[dia + '.json']; } } });
+  let novos = 0, falta = false;
+  const salva = function () { J.feitos = dias.filter(feito).length; J.total = dias.length; admGrava(c, ADM_INDICE, I); };
+  try {
+    for (const dia of dias) {
+      if (feito(dia)) continue;
+      if (novos && Date.now() - c.inicio > ate.dias) { falta = true; break; }   // todo pedido anda pelo menos um dia
+      const a = ass(dia), certo = admParte(c, dia, F[dia]).certo;
+      I.dias[dia] = certo ? { ass: a, rodada: J.rodada } : { ass: '', rodada: '' };   // leitura que falhou: o próximo pedido tenta de novo
+      tentou[dia] = true;
+      if (++novos % 5 === 0) salva();
+    }
+  } catch (x) { if (novos) try { salva(); } catch (y) { /* os dias são lidos de novo */ } throw x; }
+  if (novos) salva();
+  if (falta || (novos && Date.now() - c.inicio > ate.monta)) return { sit: 'andando', rodada: J.rodada, feitos: J.feitos, total: J.total };
+  return admMonta(c, I, F, J, de, hoje, vez);
+}
+
+// { dia: [{ id, arquivo, f, em, k }] }: o que existe para juntar. k: 'eq' (resumo da equipe), 'reg' (registros) ou 'chk' (checklist do turno)
+// null = passou de max ms lendo checklists de dia desconhecido; o que já se sabe fica em I.chk
+function admFontes(c, I, de, ate, max) {
+  const F = {}, poe = function (dia, k, arquivo, f) { if (dia < de || dia > ate) return; if (!F[dia]) F[dia] = []; F[dia].push({ id: f.getId(), arquivo: arquivo, f: f, em: admMarca(f), k: k }); };
+  [['eq', PASTA_EQUIPE], ['reg', REG_PASTA]].forEach(function (q) {
+    const p = pastaSe(c.raiz, q[1]), it = p ? vivos(p.getFiles(), function (f) { const n = f.getName(), d = n.slice(0, 10); return n === d + '.json' && regDia(d) && d >= de && d <= ate; }) : null;
+    while (it && it.hasNext()) { const f = it.next(); poe(f.getName().slice(0, 10), q[0], q[1] + '/' + f.getName(), f); }
+  });
+  const pt = pastaSe(c.raiz, [CHK_PASTA, CHK_TURNO]);
+  if (!pt) return F;
+  // o checklist pode ser criado até 31 dias antes do dia dele: arquivo parado há mais tempo que isso não interessa
+  const lim = Date.parse(de) - 32 * 864e5, X = chkAbre(pt, CHK_INDICE, function (o) { return chkObj(o.itens); }).doc, chk = {};
+  const it = vivos(pt.getFiles(), function (f) { const n = f.getName(), id = n.replace(/\.json$/, ''); return id !== n && chkId(id) && f.getLastUpdated().getTime() >= lim; });
+  while (it.hasNext()) {
+    const f = it.next(), id = f.getName().replace(/\.json$/, '');
+    let dia = avTem(I.chk, id) ? I.chk[id] : X && avTem(X.itens, id) && chkObj(X.itens[id]) ? X.itens[id].dia : '';   // o dia do checklist não muda
+    if (!regDia(dia)) {
+      if (Date.now() - c.inicio > max) { Object.assign(I.chk, chk); return null; }
+      try { dia = JSON.parse(f.getBlob().getDataAsString()).dia; } catch (x) { dia = ''; }
+    }
+    if (regDia(dia)) chk[id] = dia; else dia = f.getLastUpdated().toISOString().slice(0, 10);   // ilegível: entra em faltou no dia em que foi gravado
+    poe(dia, 'chk', CHK_PASTA + '/' + CHK_TURNO + '/' + id + '.json', f);
+  }
+  I.chk = chk;
+  return F;
+}
+
+// lê as origens de um dia que mudaram e grava a parte. certo = false quando alguma leitura falhou (o arquivo pode estar bom)
+function admParte(c, dia, L) {
+  const nome = dia + '.json', velha = admLeParte(c, dia), D = { a: 'linha-parte', v: 1, dia: dia, em: c.agora, fontes: {} };
+  let certo = true;
+  L.forEach(function (x) {
+    const antes = avTem(velha, x.id) && chkObj(velha[x.id]) ? velha[x.id] : null;
+    if (antes && !antes.erro && antes.em === x.em) { D.fontes[x.id] = antes; return; }
+    let s = null, o = null;
+    try { s = x.f.getBlob().getDataAsString(); } catch (e) { certo = false; if (++c.falhas > 3) throw e; }   // mais que isso é o Drive fora do ar, não um arquivo
+    try { o = s === null ? null : JSON.parse(s); } catch (e) { o = null; }
+    const y = o ? admSepara(x, o, dia) : null;
+    D.fontes[x.id] = y ? Object.assign({ arquivo: x.arquivo, em: x.em }, y) : Object.assign({ em: '' }, antes, { arquivo: x.arquivo, erro: s === null ? 'leitura' : 'ilegivel' });
+  });
+  admGrava(c, nome, D);
+  return { D: D, certo: certo };
+}
+function admLeParte(c, dia) {
+  const f = c.arqs[dia + '.json'];
+  let o = null;
+  const s = f ? f.getBlob().getDataAsString() : '';   // leitura que falha lança: tratar como vazia perderia a última leitura boa
+  try { o = s ? JSON.parse(s) : null; } catch (x) { o = null; }
+  return chkObj(o) && o.a === 'linha-parte' && o.dia === dia && chkObj(o.fontes) ? o.fontes : {};
+}
+// só o que tem o formato certo; ruins = quantos registros ficaram de fora; null = o arquivo não é o esperado
+function admSepara(x, o, dia) {
+  let ruins = 0;
+  const so = function (L, serve) { return (Array.isArray(L) ? L : []).filter(function (y) { if (chkObj(y) && serve(y)) return true; ruins++; return false; }); };
+  let r = null;
+  if (x.k === 'eq' && chkObj(o) && o.a === 'linha-equipe-dia' && o.dia === dia) {
+    r = {}; ['mt', 'mm', 'rt'].forEach(function (k) { r[k] = so(o[k], function (y) { return chkTxt(y.id) !== ''; }); });
+  } else if (x.k === 'reg' && regArqOk(o, dia)) {
+    r = { itens: so(Object.keys(o.itens).map(function (id) { return chkObj(o.itens[id]) && o.itens[id].id === id ? o.itens[id] : null; }), function (y) { const m = REG_ID.exec(y.id); return !!m && avTem(REG_TIPOS, y.tipo) && REG_TIPOS[y.tipo] === m[1] && chkInstante(y.editadoEm); }) };
+  } else if (x.k === 'chk' && chkDocOk(o, x.arquivo.slice(x.arquivo.lastIndexOf('/') + 1, -5))) r = { chk: o };
+  return r && ruins ? Object.assign(r, { ruins: ruins }) : r;
+}
+
+function admMonta(c, I, F, J, de, ate, vez) {
+  const M = { mt: new Map(), mm: new Map(), rt: new Map(), reg: new Map(), chk: new Map() }, faltou = [], env = I.envios;
+  const poe = function (m, id, n, x) { const a = m.get(id); if (!a || n >= a.n) m.set(id, { n: n, x: x }); };   // um por id: vale o mais novo
+  const envio = function (porId, em) {   // relógio de celular adiantado não vira envio no futuro
+    const p = chkTxt(porId); if (!avPessoa(p) || !chkInstante(em)) return;
+    const t = new Date(Math.min(Date.parse(em), c.inicio)).toISOString(); if (!avTem(env, p) || env[p] < t) env[p] = t;
+  };
+  Object.keys(F).sort().forEach(function (dia) {
+    let P = admLeParte(c, dia);
+    if (!F[dia].every(function (x) { return avTem(P, x.id); })) { const q = admParte(c, dia, F[dia]); P = q.D.fontes; if (!q.certo) I.dias[dia] = { ass: '', rodada: '' }; }   // parte estragada, ou arquivo novo no meio da rodada
+    Object.keys(P).forEach(function (k) {
+      const x = P[k];
+      if (x.erro) faltou.push({ arquivo: x.arquivo, erro: x.erro });
+      if (x.ruins) faltou.push({ arquivo: x.arquivo, erro: 'registro', quantos: x.ruins });
+      ['mt', 'mm', 'rt'].forEach(function (q) { (x[q] || []).forEach(function (y) { poe(M[q], chkTxt(y.id), admHora(y._em), y); envio(q === 'mt' ? y.opId : y.tecId, y._em); }); });
+      (x.itens || []).forEach(function (y) { poe(M.reg, y.id, admHora(y.editadoEm), y); envio(y.porId, y.recebidoEm); });
+      if (x.chk) { poe(M.chk, x.chk.id, x.chk.rev, x.chk); envio(x.chk.criadoPorId, x.chk.criadoEm); ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos'].forEach(function (q) { x.chk[q].forEach(function (y) { if (chkObj(y)) envio(y.porId, y.recebidoEm); }); }); }
+    });
+  });
+  const tira = function (m) { return Array.from(m.values()).map(function (y) { return y.x; }); }, R = tira(M.reg), vivosDe = function (t) { return R.filter(function (y) { return y.tipo === t && y.apagado !== true; }); }, solto = {};
+  ['tempo', 'pedido'].forEach(function (t) {
+    solto[t] = vivosDe(t).filter(function (y) {
+      const d = M.chk.has(y.chk) ? M.chk.get(y.chk).x : null, k = t + 's';
+      if (!d) return true;
+      if (!Array.isArray(d[k])) d[k] = [];
+      d[k].push(t === 'tempo' ? y : { item: y.item, tipo: y.pede, porId: y.porId, em: y.criadoEm, id: y.id, equip: y.equip || '', texto: y.texto || '' });
+      return false;
+    });
+  });
+  const T = c.S.getProperties(), ativos = acTudo(T).filter(function (x) { return x.r.ativo && !x.r.fora; }), gente = {};
+  ativos.forEach(function (x) { const u = acUso(T, x.id); if (!avTem(gente, x.r.porId) || gente[x.r.porId] < u) gente[x.r.porId] = u; });
+  const tudo = { a: 'linha-tudo', v: 1, id: 'tudo-' + c.agora.replace(/\D/g, '').slice(0, 14), geradoEm: c.agora, de: de, ate: ate, receptor: VERSAO,
+    mt: tira(M.mt), mm: tira(M.mm), rt: tira(M.rt), checklists: tira(M.chk), paradas: vivosDe('parada'), decisoes: vivosDe('decisao'), tempos: solto.tempo, pedidos: solto.pedido,
+    apagados: R.filter(function (y) { return y.apagado === true; }).map(function (y) { return { id: y.id, editadoEm: y.editadoEm }; }),
+    envios: Object.keys(gente).sort().map(function (p) { return { porId: p, ultimoEm: avTem(env, p) ? env[p] : '', ultimoUso: gente[p] }; }), faltou: faltou };
+  const sig = avSha(JSON.stringify(Object.assign({}, tudo, { id: '', geradoEm: '' }))), A = pastaSe(c.raiz, ADM_PASTA), j = I.junto, ja = admVivos(A, ADM_TUDO), igual = !!j && j.sig === sig && ja.length === 1 && ja[0].getSize() === j.bytes;
+  if (igual) j.conferidoEm = c.agora; else {
+    const txt = JSON.stringify(tudo), bytes = utf8(txt);
+    if (bytes > ADM_MAX) throw Object.assign(new Error('tudo.json grande demais'), { grande: true });
+    admTroca(c, A, txt, bytes, vez);
+    I.junto = { geradoEm: c.agora, conferidoEm: c.agora, bytes: bytes, faltou: faltou, sig: sig };
+  }
+  admGrava(c, ADM_INDICE, I);
+  return { sit: 'pronto', rodada: J.rodada, geradoEm: I.junto.geradoEm, conferidoEm: c.agora, bytes: I.junto.bytes, faltou: faltou.length, feitos: Object.keys(F).length, total: Object.keys(F).length };
+}
+// o arquivo novo nasce inteiro com outro nome; com a trava, assume o nome e só depois o anterior sai. Falha em qualquer ponto deixa um tudo.json completo
+function admTroca(c, A, txt, bytes, vez) {
+  admVivos(A, ADM_PARCIAL).forEach(function (f) { f.setTrashed(true); });
+  const novo = A.createFile(Utilities.newBlob(txt, 'application/json', ADM_PARCIAL));
+  if (!novo || novo.getSize() !== bytes) throw new Error('tudo.json sem confirmação de tamanho');
+  chkTrava(c);
+  try {
+    if (!admMinha(c, vez)) throw Object.assign(new Error('Outra execução assumiu'), { ocupado: true });
+    const velhos = admVivos(A, ADM_TUDO);
+    novo.setName(ADM_TUDO);
+    velhos.forEach(function (f) { f.setTrashed(true); });
+  } finally { c.trava.releaseLock(); }
+}
+
+// adm: {}. O que foi junto e publicado por último, e se os acionadores existem (null = sem permissão para ver)
+function admEstado(c) {
+  const P = pastaSe(c.raiz, ADM_PARTES), I = admIndice(P ? admVivos(P, ADM_INDICE)[0] : null), j = I.junto, J = admProp(c.T, 'ADM_JUNTA'), p = pubResumo(pastaSe(c.raiz, ADM_PASTA));
+  let L = null;
+  try { L = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }); } catch (x) { L = null; }
+  const tem = function (n) { return L ? L.indexOf(n) >= 0 : null; };
+  if (p) delete p.a;
+  return { junto: j ? { geradoEm: j.geradoEm, conferidoEm: j.conferidoEm, bytes: j.bytes, faltou: j.faltou } : null, andando: J.rodada ? { rodada: J.rodada, feitos: J.feitos || 0, total: J.total || 0 } : null, publicado: p, acionadores: { juntar: tem('admRodadaJuntar'), publicar: tem('admRodadaPublicar') } };
+}
+
+/* ---- v9 · publicar em Gestao/ o que a plataforma gerou ----
+ * ADM/atualizacao*.json: o navegador cria "atualizacao (1).json" ou outro arquivo com o mesmo nome, então todos são olhados e cada parte sai do mais novo.
+ * Tudo é conferido antes da primeira gravação. As partes vão primeiro e Gestao/atualizacao.json, com o resumo de cada uma, por último: se parar no meio, o
+ * celular vê que não bate e espera, e a próxima rodada termina. ADM_PUBLICA (propriedade) = o que já foi olhado. Nenhum arquivo enviado é apagado. */
+const PUB_NOME = /^(c[oó]pia de |copy of )?atualizacao.*\.json$/i, PUB_INDICE = 'atualizacao.json', PUB_RESUMO = 'publicado.json', PUB_CELULAR = 'atualizacao-celular.json', PUB_MAX = 9.5 * 1024 * 1024, PUB_ARQUIVOS = 50;
+const PUB_PARTES = {
+  cadastro: function (o) { return chkObj(o.meta) && (chkObj(o.op) || chkObj(o.man)); },
+  dia: function (o) { return regDia(o.dia); },
+  modelos: function (o) { return Number.isInteger(o.rev) && chkObj(o.cil) && Array.isArray(o.cil.itens); },
+  mapa: function (o) { return Array.isArray(o.pontos) && Array.isArray(o.vb); },
+  gestao: function (o) { return Array.isArray(o.dias) && o.dias.length > 0; }
+};
+function pubEm(nome, o) { return nome === 'cadastro' ? (chkObj(o.meta) ? o.meta.geradoEm : '') : o.geradoEm; }
+function pubData(v, agora) { return typeof v === 'string' && chkInstante(v) && Date.parse(v) <= Date.parse(agora) + 864e5; }   // hora muito adiantada travaria as próximas
+// '' ou o motivo da recusa
+function pubConfere(nome, o, agora) {
+  if (!chkObj(o) || o.a !== 'linha-' + nome) return 'formato';
+  if (o.v !== 1) return +o.v > 1 ? 'versao' : 'formato';
+  if (!PUB_PARTES[nome](o)) return 'formato';
+  if (nome === 'cadastro' && (o.meta.bk != null || o.meta.drivePrivado != null)) return 'credencial';   // o cadastro do QR privado leva a chave do Drive
+  return pubData(pubEm(nome, o), agora) ? '' : 'data';
+}
+function pubEnvelope(o, agora) {
+  if (!chkObj(o) || o.a !== 'linha-atualizacao' || typeof o.id !== 'string' || !o.id.trim() || o.id.length > 60) return 'formato';
+  if (o.v !== 1) return +o.v > 1 ? 'versao' : 'formato';
+  if (!chkObj(o.partes) || !Object.keys(o.partes).length) return 'formato';
+  return pubData(o.geradoEm, agora) ? '' : 'data';
+}
+function pubResumo(A) { const r = A ? chkAbre(A, PUB_RESUMO, function (o) { return o.a === 'linha-publicado'; }) : {}; return r.doc || null; }
+
+// c.p = pedido do celular ADM; rodada = acionador, que para cedo se nada mudou na pasta
+function pubPublica(c, rodada) {
+  const A = pastaSe(c.raiz, ADM_PASTA), L = [], it = A ? vivos(A.getFiles(), function (f) { return PUB_NOME.test(f.getName()); }) : null;
+  while (it && it.hasNext()) { const f = it.next(); L.push({ id: f.getId(), arquivo: f.getName(), f: f, em: admMarca(f), t: f.getLastUpdated().getTime() }); }
+  if (!L.length) return chkNao('ausente', { arquivo: ADM_PASTA + '/' + PUB_INDICE });
+  L.sort(function (a, b) { return b.t - a.t; }).splice(PUB_ARQUIVOS);
+  const Q = admProp(c.T, 'ADM_PUBLICA'), vistos = chkObj(Q.vistos) ? Q.vistos : {}, sig = avSha(L.map(function (x) { return x.id + ' ' + x.em; }).sort().join('|'));
+  if (rodada === true && Q.sig === sig) return { nada: true };
+  const recusados = [], E = [], novos = {}, sit = {};
+  let leitura = false, topo = null;
+  L.forEach(function (x) { const v = avTem(vistos, x.id) ? vistos[x.id] : null; x.v = chkObj(v) && v.em === x.em ? v : null; if (x.v && x.v.g && (!topo || admHora(x.v.g) > admHora(topo.v.g))) topo = x; });
+  L.forEach(function (x) {
+    if (x.v && x.v.erro) { recusados.push({ arquivo: x.arquivo, erro: x.v.erro }); novos[x.id] = x.v; return; }
+    if (x.v && x !== topo) { novos[x.id] = x.v; return; }   // já publicado e mais velho que outro
+    let s = null, o = null;
+    try { s = x.f.getBlob().getDataAsString(); } catch (e) { leitura = true; recusados.push({ arquivo: x.arquivo, erro: 'leitura' }); return; }
+    try { o = JSON.parse(s); } catch (e) { o = null; }
+    const erro = o === null ? 'ilegivel' : pubEnvelope(o, c.agora);
+    if (erro) recusados.push({ arquivo: x.arquivo, erro: erro }); else E.push(o);
+    if (erro !== 'data') novos[x.id] = erro ? { em: x.em, erro: erro } : { em: x.em, g: o.geradoEm };
+  });
+  // hora adiantada se resolve com o tempo: sem sig, a próxima rodada olha de novo
+  const guarda = function () { if (!leitura) admGravaProp(c.S, 'ADM_PUBLICA', { sig: recusados.concat(Object.keys(sit).map(function (n) { return sit[n]; })).some(function (x) { return x.erro === 'data'; }) ? '' : sig, vistos: novos }); };
+  if (!E.length) {
+    if (leitura) throw new Error('Leitura da atualização');
+    const p = pubResumo(A) || { a: 'linha-publicado', v: 1, id: '', geradoEm: '', publicadoEm: '', partes: {} };
+    if (canon(p.recusados || []) !== canon(recusados)) { chkTrava(c); try { gravaJson(A, PUB_RESUMO, Object.assign(p, { recusados: recusados })); } finally { c.trava.releaseLock(); } }
+    guarda();
+    return chkNao('invalido', { campo: 'atualizacao', recusados: recusados });
+  }
+  E.sort(function (a, b) { return admHora(a.geradoEm) - admHora(b.geradoEm); });
+  const plano = {};
+  E.forEach(function (e) {
+    Object.keys(e.partes).slice(0, 20).forEach(function (nome) {
+      const o = e.partes[nome], erro = avTem(PUB_PARTES, nome) ? pubConfere(nome, o, c.agora) : 'desconhecida';
+      if (erro) { sit[nome] = { ok: false, erro: erro }; return; }
+      const g = pubEm(nome, o), s = JSON.stringify(o);
+      if (utf8(s) > PUB_MAX) { sit[nome] = { ok: false, erro: 'grande' }; return; }
+      sit[nome] = { ok: true, erro: '', geradoEm: g };
+      if (!plano[nome] || admHora(g) >= admHora(plano[nome].g)) plano[nome] = { s: s, g: g };
+    });
+  });
+  for (let vez = 0; vez < 3; vez++) {
+    const r = pubGrava(c, A, plano, JSON.parse(JSON.stringify(sit)), E[E.length - 1], recusados);
+    if (!r) continue;                    // alguém gravou em Gestao/ enquanto isso: confere de novo
+    guarda();
+    return r;
+  }
+  throw Object.assign(new Error('Gestao em uso'), { ocupado: true });
+}
+// o que está publicado: todos os arquivos com o nome, o texto e o objeto do primeiro
+function pubLe(G, arquivo) {
+  const L = admVivos(G, arquivo), a = { arquivo: arquivo, em: L.map(function (f) { return f.getId() + ' ' + admMarca(f); }).sort().join('|'), n: L.length, s: L.length ? L[0].getBlob().getDataAsString() : '', o: null };
+  try { a.o = a.s ? JSON.parse(a.s) : null; } catch (x) { a.o = null; }
+  return a;
+}
+function pubGrava(c, A, plano, sit, e, recusados) {
+  const G = pastaSe(c.raiz, PASTA_LEITURA), chave = String(c.T.MODELOS_CHAVE || '').trim(), I = pubLe(G, PUB_INDICE), lidos = [I], vai = [];
+  const ind = chkObj(I.o) && I.o.a === 'linha-atualizacao-indice' && chkObj(I.o.partes) ? I.o : null, partesN = ind ? JSON.parse(JSON.stringify(ind.partes)) : {};
+  let certas = 0;
+  Object.keys(plano).forEach(function (nome) {
+    const p = plano[nome], a = pubLe(G, nome + '.json'), vale = a.o !== null && !pubConfere(nome, a.o, c.agora) && !(nome === 'modelos' && chave && !assinaturaOk(a.o, chave)), g = vale ? pubEm(nome, a.o) : '';
+    lidos.push(a);
+    const recusa = nome === 'modelos' ? modelosRecusa(chave, 'modelos.json', { sub: PASTA_LEITURA, conteudo: p.s }, String(c.T.PASTA_ID)) : '', velha = vale && admHora(g) > admHora(p.g);
+    if (recusa || velha) {
+      sit[nome] = Object.assign({ ok: false, erro: velha || /mais antigo/.test(recusa) ? 'antiga' : 'assinatura' }, vale ? { geradoEm: g } : {}, recusa && !velha ? { detalhe: recusa } : {});
+      if (vale && partesN[nome]) partesN[nome] = { arquivo: a.arquivo, geradoEm: g, sha256: avSha(a.s) };
+      return;
+    }
+    const sha = avSha(p.s);
+    certas++;
+    if (a.n !== 1 || a.s !== p.s) vai.push({ arquivo: a.arquivo, s: p.s });
+    partesN[nome] = { arquivo: a.arquivo, geradoEm: p.g, sha256: sha };
+  });
+  const novo = certas > 0 && (!ind || admHora(e.geradoEm) >= admHora(ind.geradoEm)), base = novo ? e : ind || e;
+  const N = { a: 'linha-atualizacao-indice', v: 1, id: base.id, geradoEm: base.geradoEm, publicadoEm: '', partes: partesN }, mudou = vai.length > 0 || (Object.keys(partesN).length > 0 && canon(N) !== canon(Object.assign({}, ind, { publicadoEm: '' })));
+  const antes = pubResumo(A), R = { a: 'linha-publicado', v: 1, id: e.id, geradoEm: e.geradoEm, publicadoEm: mudou || !antes ? c.agora : antes.publicadoEm, partes: sit, recusados: recusados };
+  if (mudou || !antes || canon(R) !== canon(antes)) {
+    chkTrava(c);
+    try {
+      const pasta = G || subpasta(c.raiz, PASTA_LEITURA);
+      if (lidos.some(function (a) { return admVivos(pasta, a.arquivo).map(function (f) { return f.getId() + ' ' + admMarca(f); }).sort().join('|') !== a.em; })) return null;
+      vai.forEach(function (x) { const V = admVivos(pasta, x.arquivo); V.forEach(function (f) { f.setContent(x.s); }); if (!V.length) pasta.createFile(x.arquivo, x.s, 'application/json'); });   // repetido no Drive: todos ficam iguais
+      if (mudou) gravaJson(pasta, PUB_INDICE, Object.assign(N, { publicadoEm: c.agora }));
+      gravaJson(A, PUB_RESUMO, R);
+    } finally { c.trava.releaseLock(); }
+  }
+  return Object.assign({ id: e.id, geradoEm: e.geradoEm, partes: sit }, mudou ? {} : { repetido: true }, recusados.length ? { recusados: recusados } : {});
+}
+// adm: { atualizacao }: o mesmo arquivo, lido por QR no celular ADM. Fica guardado em ADM/ e segue o mesmo caminho
+function admAtualizacao(c) {
+  const o = c.p.atualizacao, erro = pubEnvelope(o, c.agora);
+  if (erro) return chkNao('invalido', { campo: 'atualizacao', causa: erro });
+  if (utf8(JSON.stringify(o)) > PUB_MAX) return chkNao('grande');
+  chkTrava(c);
+  try { gravaJson(subpasta(c.raiz, ADM_PASTA), PUB_CELULAR, o); } finally { c.trava.releaseLock(); }
+  return pubPublica(c);
+}
+
+/* ---- v9 · acionadores: juntar a cada 6 h e publicar a cada 15 min. Não lançam erro nem escrevem pessoa ou chave no registro ---- */
+function admRodada(nome, faz) {
+  try {
+    const inicio = Date.now(), S = PropertiesService.getScriptProperties(), T = S.getProperties();
+    if (!T.PASTA_ID || !T.PASTA_ID.trim()) return { motivo: 'config' };
+    return faz({ p: {}, agora: new Date(inicio).toISOString(), inicio: inicio, trava: LockService.getScriptLock(), S: S, T: T, raiz: raizDrive(T.PASTA_ID) });
+  } catch (err) {
+    const motivo = err && err.config ? 'config' : err && err.grande ? 'grande' : err && err.ocupado ? 'ocupado' : 'falha';
+    console.error(nome + ': ' + (motivo === 'grande' ? 'o arquivo passou do limite do Drive; o anterior continua valendo.' : motivo === 'config' ? 'a pasta do receptor está na lixeira do Drive.' : 'não terminou; a próxima tenta de novo.'));
+    return { motivo: motivo };
+  }
+}
+function admRodadaJuntar() {
+  const r = admRodada('admRodadaJuntar', function (c) { return admJunta(c, ADM_RODADA, ''); });
+  if (r.sit) console.log(r.sit === 'pronto' ? 'Tudo junto em ADM/tudo.json. Arquivos com problema: ' + r.faltou + '.' : 'Ainda juntando: ' + r.feitos + ' de ' + r.total + ' dias. Continua sozinho em até 15 min.');
+  return r;
+}
+function admRodadaPublicar() {
+  const r = admRodada('admRodadaPublicar', function (c) { return pubPublica(c, true); });
+  if (r.erro === 'invalido') console.warn('A atualização da plataforma foi recusada: ' + r.recusados.map(function (x) { return x.arquivo + ' (' + x.erro + ')'; }).join(', ') + '. O que estava publicado continua valendo.');
+  const J = admRodada('admRodadaPublicar', function (c) { return admProp(c.T, 'ADM_JUNTA').rodada ? admJunta(c, ADM_RODADA, '') : {}; });   // termina a junção que parou no meio
+  return Object.assign({}, r, J.sit ? { junta: J.sit } : {});
+}
+const ADM_ACIONADORES = ['admRodadaJuntar', 'admRodadaPublicar'];
+function admAcionadores() {              // um de cada; rodar de novo não repete
+  const L = ScriptApp.getProjectTriggers();
+  ADM_ACIONADORES.forEach(function (nome) {
+    const M = L.filter(function (t) { return t.getHandlerFunction() === nome; });
+    M.slice(1).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+    if (M.length) return;
+    const t = ScriptApp.newTrigger(nome).timeBased();
+    (nome === 'admRodadaJuntar' ? t.everyHours(6) : t.everyMinutes(15)).create();
+  });
+}
+// rodar no editor antes de voltar a uma versão anterior do código; prepararAcesso religa
+function pararJuncao() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return ADM_ACIONADORES.indexOf(t.getHandlerFunction()) >= 0; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  console.log('Parado: o Drive não junta nem publica mais sozinho. Para religar, rode prepararAcesso.');
 }
 
 // Assinatura ES256: cópia de scripts/receptor-es256.js. Não editar aqui: node scripts/receptor-regras.mjs

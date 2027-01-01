@@ -26,7 +26,7 @@ const drive = p => p.arquivos.map(a => a.nome + a.c).join() + p.pastas.map(x => 
 
 test('ações da v8 com os tokens: mesma resposta e mesmo Drive; só muda v, também depois de preparar o acesso', () => {
   const v8 = codigo('v8'), a = rodar(v8), b = rodar(), sem = x => JSON.parse(JSON.stringify(x).replaceAll('"v":9', '"v":8'));
-  for (const c of Object.keys(a)) { const { acesso, acessoPronto, registros, ...get } = b[c].get; assert.deepEqual([acesso, acessoPronto, registros], [true, false, true]); assert.deepEqual(sem(get), a[c].get, c); assert.deepEqual(sem(b[c].respostas), a[c].respostas, c); assert.deepEqual(b[c].drive, a[c].drive, c); }
+  for (const c of Object.keys(a)) { const { acesso, acessoPronto, registros, juntar, publicar, ...get } = b[c].get; assert.deepEqual([acesso, acessoPronto, registros, juntar, publicar], [true, false, true, true, true]); assert.deepEqual(sem(get), a[c].get, c); assert.deepEqual(sem(b[c].respostas), a[c].respostas, c); assert.deepEqual(b[c].drive, a[c].drive, c); }
   const PAR = chavesAviso(), q = (acao, k, v, porId = 'L1', x = {}) => ({ token: 'grava', acao, aparelho: 'ap-1', porId, enviadoEm: iso(T0), [k]: v, ...x }), ev = (id, x) => ({ id, em: iso(T0), seq: 1, ...x });
   const doc = { a: 'linha-checklist', v: 1, id: 'chk-1', nome: 'Metro do turno', dia: '2027-01-04', turno: '1', prazo: iso(T0 + 2 * H), modo: 'livre', criadoPorId: 'L1', criadoEm: iso(T0), pessoas: ['P1', 'P2'], cl: [], avulsas: [],
     lista: ['SEG-01', 'SEG-02', 'SEG-03', 'GMP-01', 'GMP-02', 'GMP-03', 'GMP-04', 'GMP-05', 'REG-01', 'MET-01'].map(id => ({ id, cat: id.slice(0, 3), o: 'Atividade', crit: 'Limpo', min: 5, nivel: 1, gmp: false, equip: 'METRO', pessoas: 1 })) };
@@ -59,7 +59,7 @@ test('convidar, listar e cancelar só com a chave do papel adm: nem o TOKEN, nem
     for (const t of ['grava', 'le', p.chave]) nega(R.pede(acao, ac, t), 'papel', acao); for (const t of [undefined, '', 'x', 'vk1.', outra, p.chave + 'a', p.chave.toUpperCase(), 'vk1.__proto__.x']) nega(R.pede(acao, ac, t), 'token', acao + ' ' + t);
     for (const x of [null, [], 'a']) invalido(R.pede(acao, x, R.adm), 'ac');
   }
-  for (const acao of ['acessoNada', 'ACESSOLISTAR', 'acesso', ' acessoListar', 'admJuntar', 'admPublicar', 'regLer']) invalido(R.post({ token: R.adm, acao, ac: {}, nome: 'a.json', conteudo: '{}' }), 'acao', acao);
+  for (const acao of ['acessoNada', 'ACESSOLISTAR', 'acesso', ' acessoListar', 'admNada', 'admjuntar', 'regNada']) invalido(R.post({ token: R.adm, acao, ac: {}, nome: 'a.json', conteudo: '{}' }), 'acao', acao);
   for (const [x, campo] of [[{ porId: '' }, 'porId'], [{ porId: 'a@b' }, 'porId'], [{ porId: 'x'.repeat(41) }, 'porId'], [{ papel: 'adm' }, 'porId'], [{ porId: 'P2', papel: 'dono' }, 'papel'], [{ porId: 'P2', papel: true }, 'papel']]) invalido(R.pede('acessoConvidar', x, R.adm), campo);
   assert.equal(gavetas(R).replace(/\["ACESSO_USO".*?\]/, ''), antes.replace(/\["ACESSO_USO".*?\]/, '')); assert.equal(R.raiz.arquivos.length, 0);
   const S = novo(), c = S.convida('P1'); assert.match(c.id, /^[0-9a-f]{32}$/); assert.match(c.codigo, /^\d{6}$/); assert.equal(c.papel, 'pessoa'); assert.equal(c.venceEm, iso(T0 + 7 * DIA)); assert.deepEqual(Object.keys(c).sort(), ['codigo', 'id', 'papel', 'porId', 'venceEm']);
