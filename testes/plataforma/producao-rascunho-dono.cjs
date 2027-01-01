@@ -326,4 +326,4 @@ duas(async ({ A, B, erros, arquivo }) => {
 
   assert.deepEqual(erros, { A: [], B: [] }, 'sem erro de JavaScript');
   assert.deepEqual(fail, [], fail.length + ' caso(s) vermelho(s)');
-}).catch(e => { console.error(e); process.exit(1); });
+}, { pessoas: [['9098', 'Pessoa Fictícia Z'], ['9096', 'Pessoa Fictícia A']] }).catch(e => { console.error(e); process.exit(1); });
