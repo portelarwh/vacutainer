@@ -9,7 +9,7 @@
 // Exclusivamente dados fictícios.
 const assert = require('assert/strict'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const { inflateRawSync } = require('zlib'), abrir = require('./pasta-ficticia.cjs');
-const TODOS = { op: true, man: true, ges: true, chk: true, cad: true }, OPER2 = { op: false, man: false, ges: true, chk: true, enviar: false };
+const TODOS = { par: false, op: true, man: true, ges: true, chk: true, cad: true }, OPER2 = { op: false, man: false, ges: true, chk: true, enviar: false };
 // junta as partes "MT1:id:k/n:Z..." como o celular faz
 const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/^MT1:[^:]+:\d+\/\d+:/, '')).join('').slice(1), 'base64')).toString('utf8'));
 (async () => {
@@ -28,12 +28,12 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     assert.ok(Array.isArray(A.pac.gente), 'pacote com `gente` na raiz');
     assert.deepEqual(A.pac.gente, [{ id: '0702', n: 'Ana Fictícia', t: '', p: 'LIDER' }, { id: '0701', n: 'Bia Fictícia', t: 'T1', p: 'OPER2' }, { id: '0703', n: 'Caio Fictício', t: 'T1', p: 'TEC' }], 'só pessoas ativas, com ID em texto, nome, turno e perfil');
     for (const g of A.pac.gente) assert.deepEqual(Object.keys(g).sort(), ['id', 'n', 'p', 't'], 'chaves exatas de cada pessoa');
-    assert.deepEqual(A.pac.perfis, [{ c: 'OPER2', n: 'Operador II', celular: { ...OPER2, cad: true } }, { c: 'LIDER', n: 'Líder', celular: { ...TODOS, enviar: true } }, { c: 'TEC', n: 'Técnico', celular: { ...TODOS, enviar: false } }], 'só perfis ativos; sem o campo, tudo aparece');
+    assert.deepEqual(A.pac.perfis, [{ c: 'OPER2', n: 'Operador II', celular: { ...OPER2, par: true, cad: true } }, { c: 'LIDER', n: 'Líder', celular: { ...TODOS, enviar: true } }, { c: 'TEC', n: 'Técnico', celular: { ...TODOS, enviar: false } }], 'só perfis ativos; sem o campo, tudo aparece, e Paradas só no de operador');
     assert.deepEqual(await f.evaluate(() => ['LIDER', 'sup', 'Admin', 'OPER', 'SUPORTE', 'SUPER', 'LIDER2'].map(codigo => MT_APP.celPerfil({ codigo }).enviar)), [true, true, true, false, false, false, false], 'só os códigos LIDER, SUP e ADMIN enviam, em maiúscula ou minúscula');
     assert.ok(!/ficticio\.teste|hashficticio|sal070|Área fictícia/.test(A.txt), 'pacote sem e-mail, senha nem área');
     assert.ok(!/ficticio\.teste|hashficticio|sal070|Área fictícia/.test(A.html), 'Linha.html sem e-mail, senha nem área');
     assert.deepEqual(A.mods.gente, A.pac.gente, 'Linha.html gerado com a mesma gente'); assert.deepEqual(A.mods.perfis, A.pac.perfis, 'e os mesmos perfis');
-    assert.deepEqual(Object.keys(A.pac), ['a', 'v', 'id', 'op', 'man', 'meta', 'gente', 'perfis', 'avisos'], 'o que o app antigo lê continua no mesmo lugar'); assert.deepEqual(A.pac.avisos.ev.man, { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, 'lembrete dos atendimentos no padrão'); assert.equal(A.pac.v, 1);
+    assert.deepEqual(Object.keys(A.pac), ['a', 'v', 'id', 'op', 'man', 'meta', 'gente', 'perfis', 'avisos', 'painel'], 'o que o app antigo lê continua no mesmo lugar'); assert.deepEqual(A.pac.avisos.ev.man, { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, 'lembrete dos atendimentos no padrão'); assert.equal(A.pac.v, 1);
     assert.ok(!/celular/.test(JSON.stringify(JSON.parse(A.D)[1])), 'montar o pacote não altera o perfil');
     console.log('ok pacote e Linha.html: gente e perfis ativos, só ID, nome, turno e perfil; perfil sem o campo mostra tudo');
 
@@ -74,7 +74,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     const espera = async (c, ok) => { for (let i = 0; i < 75; i++) { if (ok(await arquivo(c))) return; await p.waitForTimeout(200); } assert.fail('a gravação de ' + c + ' não chegou ao arquivo'); };
     const caixas = () => f.evaluate(() => [...document.querySelectorAll('#fBox [data-p^="celular."]')].map(x => [x.dataset.p.slice(8), x.checked, x.disabled, x.closest('label').innerText.trim()]));
     await abre('ZOPER');
-    assert.deepEqual(await caixas(), [['op', true, false, 'Operação'], ['man', true, false, 'Manutenção'], ['ges', true, false, 'Indicadores'], ['chk', true, false, 'Checklist e formulários'], ['cad', true, false, 'Cadastro (consulta)'], ['enviar', false, false, 'Envia checklist para o turno']], 'caixas do perfil sem o campo');
+    assert.deepEqual(await caixas(), [['par', true, false, 'Paradas (o app abre no painel)'], ['op', true, false, 'Operação'], ['man', true, false, 'Manutenção'], ['ges', true, false, 'Indicadores'], ['chk', true, false, 'Checklist e formulários'], ['cad', true, false, 'Cadastro (consulta)'], ['enviar', false, false, 'Envia checklist para o turno']], 'caixas do perfil sem o campo');
     const tela = await f.evaluate(() => { const b = document.querySelector('#fCel'); return { txt: b.innerText, h: Math.min(...[...b.querySelectorAll('label')].map(l => l.getBoundingClientRect().height)), depois: [...document.querySelectorAll('#fBox h3')].map(x => x.firstChild.textContent.trim()) }; });
     assert.match(tela.txt, /Módulos que este perfil vê no app Linha\. Organiza a tela, não substitui senha\./); assert.ok(tela.h >= 44, 'alvo de toque de 44 px: ' + tela.h);
     assert.equal(tela.depois.indexOf('No celular'), tela.depois.indexOf('Edição por assunto') + 1, 'logo depois de Edição por assunto ' + JSON.stringify(tela.depois));
@@ -87,18 +87,18 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     await f.click('#fBox [data-p="celular.man"]'); assert.equal(await f.evaluate(() => Ficha.dirty), true);
     await f.fill('#fMot', 'Operador não usa Manutenção'); await f.click('#fSalvar');
     await espera('ZOPER', x => !!x.celular);
-    assert.deepEqual((await arquivo('ZOPER')).celular, { op: true, man: false, ges: true, chk: true, cad: true, enviar: false }, 'todos os valores no arquivo');
+    assert.deepEqual((await arquivo('ZOPER')).celular, { par: true, op: true, man: false, ges: true, chk: true, cad: true, enviar: false }, 'todos os valores no arquivo');
     assert.ok(!('celular' in await arquivo('ZLIDER')) && !('celular' in await arquivo('ZEDITA')), 'perfil não tocado continua sem o campo');
     assert.ok((await f.evaluate(() => __ler())).auditoria.some(a => a.tipo === 'perfis' && a.codigo === 'ZOPER' && a.campo === 'celular' && a.motivo === 'Operador não usa Manutenção'), 'auditoria com o motivo');
-    await abre('ZOPER'); assert.deepEqual((await caixas()).map(x => x[1]), [true, false, true, true, true, false], 'reabre como foi gravado');
-    await abre('LIDER'); assert.equal((await caixas())[5][1], true, 'líder sem o campo envia');
+    await abre('ZOPER'); assert.deepEqual((await caixas()).map(x => x[1]), [true, true, false, true, true, true, false], 'reabre como foi gravado');
+    await abre('LIDER'); assert.equal((await caixas())[6][1], true, 'líder sem o campo envia');
     // perfil novo: "Envia checklist" acompanha o código digitado enquanto ninguém mexeu nas caixas
     await f.evaluate(() => { Modal.close(true); Ficha.abrir('perfis', null, { novo: true }); });
-    assert.equal((await caixas())[5][1], false); await f.fill('#fBox [data-p="codigo"]', 'SUP'); assert.equal((await caixas())[5][1], true, 'a caixa mostra o que vai valer');
+    assert.equal((await caixas())[6][1], false); await f.fill('#fBox [data-p="codigo"]', 'SUP'); assert.equal((await caixas())[6][1], true, 'a caixa mostra o que vai valer');
     await f.evaluate(() => { Ficha.dirty = false; Modal.close(true); });
     console.log('ok quadro "No celular": abrir não altera, salvar grava todos os valores, perfil não tocado fica como estava');
     // trocar o código (Substituir) não muda em silêncio o que o perfil pode: LIDER sem o campo enviava, e o código novo não está na lista
-    const totais = []; for (const [de, para, espero] of [['LIDER', 'ZCHEFE', { ...TODOS, enviar: true }], ['ZOPER', 'ADMINOVO', { op: true, man: false, ges: true, chk: true, cad: true, enviar: false }]]) {
+    const totais = []; for (const [de, para, espero] of [['LIDER', 'ZCHEFE', { ...TODOS, enviar: true }], ['ZOPER', 'ADMINOVO', { par: true, op: true, man: false, ges: true, chk: true, cad: true, enviar: false }]]) {
       await abre(de); await f.evaluate(c => { window.prompt = () => c; window.confirm = t => { window.__conf = t; return true; }; }, para); const nPes = await f.evaluate(c => Cad.D.usuarios.filter(x => x.ativo !== false && x.perfil === c).length, de), pes = await f.evaluate(() => JSON.stringify(Cad.D.usuarios)); await f.fill('#fMot', 'código fictício novo'); await f.click('#fSubst'); await espera(para, x => !!x);
       assert.deepEqual((await arquivo(para)).celular, espero, 'o perfil novo leva o que valia no antigo'); assert.equal((await arquivo(de)).ativo, false);
       const conf = await f.evaluate(() => window.__conf); totais.push(nPes); if (nPes) assert.ok(conf.includes(`${nPes} pessoa${nPes > 1 ? 's ativas ainda estão' : ' ativa ainda está'} no código ${de}.`), 'diz quantas pessoas ficam no antigo: ' + conf); else assert.ok(!/pessoa/.test(conf), conf);
@@ -108,7 +108,7 @@ const juntar = P => JSON.parse(inflateRawSync(Buffer.from(P.map(p => p.replace(/
     assert.ok(!('celular' in await arquivo('LIDER')), 'o perfil antigo fica como estava');
     console.log('ok Substituir código: módulos e envio continuam os mesmos no perfil novo');
     await f.evaluate(() => __quem('8802')); await abre('ZLIDER');
-    assert.deepEqual((await caixas()).map(x => x[2]), [true, true, true, true, true, true], 'quem não edita Pessoas só consulta');
+    assert.deepEqual((await caixas()).map(x => x[2]), [true, true, true, true, true, true, true], 'quem não edita Pessoas só consulta');
     assert.equal(await f.evaluate(() => Ficha.edit), false);
     console.log('ok quem não edita Pessoas vê as caixas desabilitadas');
     assert.deepEqual(erros, [], 'sem erro de JavaScript');
