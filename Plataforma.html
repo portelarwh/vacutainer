@@ -10984,7 +10984,7 @@ function cadLista(el,t){const D=Cad.D,T=CAD_T[t],cols=cadCols(t,D),k=kOf(t);cons
  {const db=el.querySelector('#cadDesbl');if(db)db.onclick=()=>cadDesbloquear(()=>App.render());const cc=el.querySelector('#cadConectar');if(cc)cc.onclick=()=>Store.pick().then(ok=>ok&amp;&amp;App.onConnect())}
  const nv=$('#cadNovo');if(nv)nv.onclick=()=>Ficha.abrir(t,null,{novo:true});
  const pp=$('#cadPerfisPad');if(pp)pp.onclick=()=>{if(!Cad.podeEditarAssunto('pessoas'))return;const F=DEFAULT_PERFIS.filter(x=>!cadItem('perfis',x.codigo,D));if(!confirm(`Criar ${F.length} perfil(is) padrão: ${F.map(x=>x.nome).join(', ')}?`))return;Cad.confirmar(Cad.ops(F.map(x=>({acao:'criação',tipo:'perfis',codigo:x.codigo,item:clone(x),motivo:'perfis padrão (Portal 1.7)'}))),F.length+' perfil(is) criados.')};
- if(t==='usuarios')el.insertAdjacentHTML('afterbegin','<div class="note">Cada pessoa entra pelo <b>ID</b> e pela <b>senha de 6 números</b> no login que abre em todas as páginas. Quem não está aqui se cadastra sozinho no 1º acesso (nome + ID) e entra com o perfil <b>Consulta</b>; o administrador muda o perfil aqui, com a senha.</div>');
+ if(t==='usuarios')el.insertAdjacentHTML('afterbegin','<div class="note">Cada pessoa entra pelo <b>ID</b> e pela <b>senha de 4 números</b> no login que abre em todas as páginas. Quem não está aqui se cadastra sozinho no 1º acesso (nome + ID) e entra com o perfil <b>Consulta</b>; o administrador muda o perfil aqui, com a senha.</div>');
  if(CARGA_T.includes(t)){const m=$('#cgMod');if(m)m.onclick=async()=>{try{await CargaTab.exportar(t,Cad.D)}catch(e){toast(e.message,6000,true)}};
   const im=$('#cgImp');if(im)im.onchange=async()=>{const f=im.files[0];im.value='';if(!f)return;try{const P=CargaTab.plano(t,Cad.D,await CargaTab.lerArquivo(f,t),f.name);if(P.erro)return toast(P.erro,7000,true);CargaTab.prev(P,()=>App.render())}catch(e){toast('Não consegui ler a planilha: '+e.message,7000,true)}}}
  if(t==='paradas'){   /* 1.9.81 · PAR-LOTE */
@@ -78873,11 +78873,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
 .turno-faixa { display:flex; align-items:center; gap:var(--sp-8,8px); font-size:13px; color:var(--muted); white-space:nowrap; }
 .turno-faixa span { overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .turno-faixa strong { color:var(--ink); font-weight:600; }
-.turno-faixa button { min-height:42px; min-width:44px; padding:0 var(--sp-12,12px); border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--accent); font-size:13px; font-weight:600; }
+.turno-faixa button { flex:none; min-height:42px; min-width:44px; padding:0 var(--sp-12,12px); border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--accent); font-size:13px; font-weight:600; }
 .turno-faixa button:hover { background:var(--surface-soft); }
-.turno-barra { min-width:0; }
+.turno-barra { flex:none; }
+.turno-barra strong { display:inline-block; max-width:170px; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+/* a busca cede o lugar, sem quebrar em duas linhas */
+.search-trigger:has(+ .turno-barra) { flex:0 1 370px; min-width:0; }
+.search-trigger:has(+ .turno-barra) span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .turno-tira { display:none; padding:var(--sp-4,4px) var(--sp-12,12px); background:var(--surface-soft); border-bottom:1px solid var(--line); }
-@media(max-width:1000px) { .turno-barra { display:none; } .turno-tira { display:flex; } .turno-tira button { min-height:44px; } .turno-tira span { margin-right:auto; } }
+@media(max-width:1250px) { .turno-barra { display:none; } .turno-tira { display:flex; } .turno-tira button { min-height:44px; } .turno-tira span { margin-right:auto; } }
 @media print { .turno-faixa { display:none !important; } }
 </textarea>
 
@@ -78946,14 +78950,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "1be833cfa5d87b5f99f8575694c2bf0fd949e6b6009b1ebc9e5151504be4f5ab",
+      "sha256": "2de51da736c9bf139ee1cb81370cf3603f4f17281cffd34e342ed4bdb9491e1d",
       "bytes": 2064570
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "70f865832ce7aa3dc13f93c448b5c51baabb79138698ff493ca9d3a6e8bba7e2",
+  "enginesSha256": "229f766c603c50472507c49b456717f1f55ee6cdf70ae6219de619ee974a8db4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -81128,7 +81132,7 @@ function PortaGuia({ folder, cad, lido, perm, busy, erro, onPasta, onPermissao, 
     { t: "Navegador", e: nav ? "ok" : "erro", d: nav ? "Chrome ou Edge com acesso a pastas." : "Este navegador não abre pastas. Abra o Plataforma.html no Chrome ou no Edge atualizado." },
     { t: "Pasta da linha", e: !nav ? "espera" : folder ? "ok" : "agora", d: folder ? "Pasta: " + folder.name + "." : "Escolha uma pasta comum (na primeira vez, vazia), na rede ou uma subpasta como Documentos\\Vacutainer. O navegador recusa Downloads, Área de trabalho, Documentos e a raiz do disco. Não crie nada dentro: a plataforma cria o que precisa.", b: folder ? ["Trocar de pasta", onPasta] : ["Escolher a pasta", onPasta, true] },
     { t: "Permissão de gravação", e: !folder ? "espera" : pode ? "ok" : perm == null ? "espera" : "agora", d: !folder ? "Depois de escolher a pasta." : pode ? "A plataforma pode gravar nesta pasta." : perm == null ? "Conferindo…" : "Clique em Permitir gravação e, quando o navegador perguntar, escolha Editar arquivos (ou Permitir).", b: folder &amp;&amp; perm != null &amp;&amp; !pode ? ["Permitir gravação", onPermissao, true] : null },
-    { t: "Cadastro de usuários", e: !folder || !pode ? "espera" : cad ? "ok" : !lido ? "espera" : "agora", d: !folder || !pode ? "Depois da permissão." : cad ? "A pasta já tem cadastro." : !lido ? "Lendo a pasta…" : "A pasta ainda não tem cadastro. Crie o primeiro administrador: ID (matrícula), nome e uma senha de 6 números.", b: folder &amp;&amp; pode &amp;&amp; lido &amp;&amp; !cad ? ["Criar o cadastro inicial", onCriar, true] : null },
+    { t: "Cadastro de usuários", e: !folder || !pode ? "espera" : cad ? "ok" : !lido ? "espera" : "agora", d: !folder || !pode ? "Depois da permissão." : cad ? "A pasta já tem cadastro." : !lido ? "Lendo a pasta…" : "A pasta ainda não tem cadastro. Crie o primeiro administrador: ID (matrícula), nome e uma senha de 4 números.", b: folder &amp;&amp; pode &amp;&amp; lido &amp;&amp; !cad ? ["Criar o cadastro inicial", onCriar, true] : null },
     { t: "Entrar", e: cad ? "agora" : "espera", d: cad ? "Entre com o seu ID e a senha." : "Depois do cadastro, a tela pede o seu ID e a senha.", b: cad ? ["Ir para a entrada", onFechar, true] : null }];
   const feitos = E.filter((x) => x.e === "ok").length;
   return /* @__PURE__ */ jsxs(Fragment, { children: [
