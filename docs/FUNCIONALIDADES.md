@@ -37,19 +37,25 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Quem confirma:** `perfis[].celular.conf` (aditivo). Sem o campo, `LIDER`, `SUP` e `ADMIN`. O celular ADM também confirma.
 - **Decisão:** registro `decisao` do receptor v9, um por parada. Parou a linha (com a máquina que causou), Só a máquina ou Juntar. Vale a mais nova pelo servidor; quem respondeu antes é avisado. Voltar para sem resposta é a decisão apagada.
 - **Guardado** em `linha.lid`: paradas e decisões lidas dos últimos 7 dias, a fila do que falta enviar e o que já foi à plataforma. Sem sinal, a resposta espera e vai sozinha.
+- **Operador corrigiu depois:** com outra hora ou outra máquina, a parada volta ao líder como "Mudou depois da sua resposta" e vai à plataforma sem decisão. Fechar a que estava aberta e pôr observação não derrubam a resposta. A decisão leva as horas e a máquina que o líder viu (`inicioEm`, `fimEm`, `causaMaq`).
 - **Sem resposta:** aparece no que falta ao fechar o turno, sem impedir, e fica fora do OEE.
-- **Microparada:** abaixo de `parametros.limiteMicroMin` (vai no cadastro do celular; 5 min se vazio), recolhida.
+- **Microparada:** abaixo de `parametros.limiteMicroMin` (vai no cadastro do celular; 5 min se vazio), recolhida. Celular e Produção comparam o tempo exato, sem arredondar.
 
 **Entrada na Produção** (`ParCel` e `Actions.paradaCelular`, em `motor/oee`)
 
 - **Caminho:** o de sempre. Enviar para a plataforma › Importações › 07 › Gravar na Produção. O pacote `linha-plataforma` ganhou a lista `pa` (aditiva), com a parada e a decisão juntas.
 - **Parou a linha:** um evento só, com início e fim, na máquina que causou, dividido entre as horas pelo cálculo que já existe. Guarda `paradaCel` (ID de origem), `porId` e `decPorId`. Nenhuma fórmula nem classificação mudou: o OEE é igual ao da mesma parada digitada.
 - **Só a máquina:** fica em `db.paradasCel` (aditivo) e aparece na faixa da máquina na Linha do tempo. Não entra no OEE nem nas categorias da linha.
-- **Comparação:** com toda parada do mesmo horário, também a digitada. Pede Juntar ou São duas. Em São duas, o trecho comum conta uma vez. Se a hora passar da duração dela, não grava.
+- **Comparação:** com toda parada do mesmo horário, também a digitada. Pede Juntar ou São duas. Em São duas, cada parada é gravada inteira e o motor conta a união uma vez; se uma muda ou sai, a outra não perde minutos. Com parada lançada só em minutos, se a hora passar da duração dela, não grava.
+- **Soma por tipo, por máquina e exports:** usa os minutos de cada parada, como nas simultâneas que já existiam. Duas de 30 min com 15 em comum somam 60 por tipo e 45 no OEE.
+- **Escolha feita na Produção** (Juntar, São duas, máquina ou tipo): vale só enquanto a hora, a decisão e a máquina do celular não mudarem. Depois, pergunta de novo; a máquina nova do líder vence, com aviso.
+- **Fora do turno:** fica em falta, com o motivo, e entra quando o turno existir. Menos de 1 minuto não entra no lançamento.
+- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente.
+- **Muitas de uma vez:** Gravar as paradas prontas faz uma gravação só. A lista mostra até 200 linhas por grupo.
 - **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
 - **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
 - **Não mudou:** Lançamento à mão, importação dos turnos e exports.
-- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider` e `par-oee` (prova com números).
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider`, `par-corrige`, `par-oee` (prova com números) e `par-pasta` (com pasta e 2.400 paradas).
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 

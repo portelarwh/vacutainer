@@ -2562,6 +2562,8 @@ const vacCelCaixa = {
   validar(k, v) { const c = this.ler(), it = c.itens.find(i => i.k === k); if (!it) return; const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
     it.val = { eq: String(v.eq || ''), eqn: String(v.eqn || ''), mf: String(v.mf || ''), mfn: String(v.mfn || ''), em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '' }; this.gravar(c); },
   marcar(k, st, extra = {}) { const c = this.ler(), it = c.itens.find(i => i.k === k); if (!it) return; Object.assign(it, { st, ...extra }); this.gravar(c); },
+  /* L = [[k, st, extra]]: uma leitura e uma gravação só, para listas grandes */
+  marcarVarios(L) { const c = this.ler(), M = new Map(c.itens.map(i => [i.k, i])); for (const [k, st, extra] of L) if (M.has(k)) Object.assign(M.get(k), { st, ...extra }); this.gravar(c); },
   /* depois de gravar: quem (ID do cadastro e nome atual) e quando */
   gravado(k, ok, erros, ref) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' };
     this.marcar(k, erros &amp;&amp; erros.length ? 'erro' : 'gravado', { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: ok || 0, erros: erros &amp;&amp; erros.length ? erros : null, ref: ref || null }); },
@@ -14209,6 +14211,7 @@ const Engine = (() => {
     for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length; j++) {
       const A = timed[i].ev, B = timed[j].ev;
       if (B.start >= A.end) break;
+      if (A.paradaCel || B.paradaCel) continue;   /* PAROU-AGORA: simultânea confirmada ("São duas"); a união conta o minuto uma vez e o alerta acima já diz quanto */
       if (A.start === B.start &amp;&amp; A.end === B.end &amp;&amp; A.codeId === B.codeId) M('erro', `Parada duplicada entre ${U.hhmm(A.start)} e ${U.hhmm(A.end)}.`, { ev: B.id });
       else M('erro', `A parada informada se sobrepõe a outro evento entre ${U.hhmm(Math.max(A.start, B.start))} e ${U.hhmm(Math.min(A.end, B.end))}.`, { ev: B.id });
     }
@@ -16765,7 +16768,9 @@ const Actions = (() => {
         const covered = U.sum(ivs, i => U.overlap(ev.start, ev.end, i.start, i.end));
         if (ev.end > ev.start &amp;&amp; covered < ev.end - ev.start - 0.01) errs.push(`A parada está fora do turno: ${U.fmt(ev.end - ev.start - covered)} min ficam fora dos intervalos do dia.`);
         if (ev.minutes != null &amp;&amp; Math.abs(ev.minutes - (ev.end - ev.start)) > 0.01) errs.push(`A duração digitada (${U.fmt(ev.minutes)} min) diverge dos horários (${U.fmt(ev.end - ev.start)} min).`);
+        const era = ignoreId &amp;&amp; day.events.find(e => e.id === ignoreId);   /* PAROU-AGORA: a que já cruzava com parada do painel (confirmada como outra) pode ser corrigida aqui */
         for (const o of day.events.filter(e => !e.deleted &amp;&amp; e.id !== ignoreId &amp;&amp; e.start != null &amp;&amp; e.end != null)) {
+          if (era &amp;&amp; (era.paradaCel || o.paradaCel) &amp;&amp; era.start != null &amp;&amp; U.overlap(era.start, era.end, o.start, o.end) > 0) continue;
           const ov = U.overlap(ev.start, ev.end, o.start, o.end);
           if (ov > 0) { errs.push(o.start === ev.start &amp;&amp; o.end === ev.end &amp;&amp; o.codeId === ev.codeId ? `Parada duplicada entre ${U.hhmm(o.start)} e ${U.hhmm(o.end)}.` : `A parada informada se sobrepõe a outro evento entre ${U.hhmm(Math.max(ev.start, o.start))} e ${U.hhmm(Math.min(ev.end, o.end))}.`); break; }
         }
@@ -17009,27 +17014,31 @@ const Actions = (() => {
     },{backup:!!Y.ps.celular,backupReason:'reenvio do celular'});
   }
   /* PAROU-AGORA · entrega 12: única gravação das paradas do painel do operador. O plano é refeito sobre a base que está sendo gravada (a fila pode reaplicar sobre uma mais nova).
-     Tudo o que a parada já tinha lançado sai e entra o que vale agora: decisão trocada não deixa resto e reenvio não duplica. */
-  function paradaCelular(P, X0) {
-    const e = { ...X0.e }, visto = JSON.stringify(ParCel.foto(ParCel.eventos(Store.S.db, P.id)));
-    return Store.mutate((db, audit) => {
-      const X = ParCel.plano(P, db, e), L = Array.isArray(db.paradasCel) ? db.paradasCel : (db.paradasCel = []);
-      if (X.est === 'feita' &amp;&amp; !X.sumiu) return;
-      if (X.fechado) throw regra('O turno já está fechado. Reabra o turno para a parada entrar.');
-      if (X.falta || X.est === 'espera' || X.est === 'aberta') throw regra(X.falta || 'A parada ainda não pode ser gravada.');
-      const antes = ParCel.eventos(db, P.id); if (JSON.stringify(ParCel.foto(antes)) !== visto) throw regra('Outra estação mudou esta parada. Abra a lista de novo.');
-      for (const [d, ev] of antes) { ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: 'parada', entityId: ev.id, reason: 'painel do operador ' + P.id }); }
-      if (X.esc === 'linha' &amp;&amp; !X.tirar) for (const k of X.dias) { if (!k.segs.length) continue;
-        const d = k.novo ? inserirDia(db, audit, k.day) : k.day;
-        for (const g of k.segs) { const ev = { id: uid('ev'), ...ParCel.evento(X, g), manual: false, impact: impactSnap(X.code), paradaCel: P.id, porId: P.porId || null, decPorId: X.dec.porId || null, ...Model.meta(by()) }, er = validateEvent(db, d, ev); if (er.length) throw regra(er.join(' '));
-          d.events.push(ev); audit({ action: 'criação', entity: 'parada', entityId: ev.id, origin: 'painel do operador ' + P.id, after: `${X.code.name} ${U.range(ev.start, ev.end)}` }); }
-        touch(d); startEditing(d); }
-      const escN = X.tirar ? '' : X.esc, velho = L.find(x => x.id === P.id), r = { id: P.id, lineId: X.L, rev: P.editadoEm || '', assin: X.assin, esc: escN, d: P.d, start: X.start, end: X.end, equipmentId: X.eq ? X.eq.id : null, codeId: X.code ? X.code.id : null, note: X.note || '', porId: P.porId || null, decPorId: X.dec ? X.dec.porId || null : null,
-        junto: escN === 'juntar' ? X.alvo.id : null, escolha: X.e, evs: ParCel.foto(ParCel.eventos(db, P.id)) };
-      audit({ action: velho ? 'edição' : 'criação', entity: 'parada do celular', entityId: P.id, before: velho ? velho.esc : null, after: escN || 'sem decisão' });
-      if (velho) { Object.assign(velho, r); touch(velho); } else L.push({ ...r, ...Model.meta(by()) });
-    }, { flush: true, backup: !!X0.reg, backupReason: 'parada do celular' });
+     Tudo o que a parada já tinha lançado sai e entra o que vale agora: decisão trocada não deixa resto e reenvio não duplica. A recusa vem antes da primeira mudança: no lote, uma recusada não estraga as outras. */
+  function poeParadaCel(db, audit, P, e, visto) {
+    const X = ParCel.plano(P, db, e), L = Array.isArray(db.paradasCel) ? db.paradasCel : (db.paradasCel = []);
+    if (X.est === 'feita' &amp;&amp; !X.sumiu) return;
+    if (X.fechado) throw regra('O turno já está fechado. Reabra o turno para a parada entrar.');
+    if (X.falta || X.est === 'espera' || X.est === 'aberta') throw regra(X.falta || 'A parada ainda não pode ser gravada.');
+    const antes = ParCel.eventos(db, P.id); if (JSON.stringify(ParCel.foto(antes)) !== visto) throw regra('Outra estação mudou esta parada. Abra a lista de novo.');
+    for (const [d, ev] of antes) { ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: 'parada', entityId: ev.id, reason: 'painel do operador ' + P.id }); }
+    const evs = []; if (X.esc === 'linha' &amp;&amp; !X.tirar) for (const k of X.dias) { if (!k.segs.length) continue;
+      const d = k.novo ? inserirDia(db, audit, k.day) : k.day;
+      for (const g of k.segs) { const ev = { id: uid('ev'), ...ParCel.evento(X, g), manual: false, impact: impactSnap(X.code), paradaCel: P.id, porId: P.porId || null, decPorId: X.dec.porId || null, ...Model.meta(by()) };
+        d.events.push(ev); evs.push([d, ev]); audit({ action: 'criação', entity: 'parada', entityId: ev.id, origin: 'painel do operador ' + P.id, after: `${X.code.name} ${U.range(ev.start, ev.end)}` }); }
+      touch(d); startEditing(d); }
+    const escN = X.tirar ? '' : X.esc, velho = L.find(x => x.id === P.id), r = { id: P.id, lineId: X.L, rev: P.editadoEm || '', assin: X.assin, esc: escN, d: P.d, start: X.start, end: X.end, equipmentId: X.eq ? X.eq.id : null, codeId: X.code ? X.code.id : null, note: X.note || '', porId: P.porId || null, decPorId: X.dec ? X.dec.porId || null : null,
+      junto: escN === 'juntar' ? X.alvo.id : null, escolha: X.e, evs: ParCel.foto(evs) };
+    audit({ action: velho ? 'edição' : 'criação', entity: 'parada do celular', entityId: P.id, before: velho ? velho.esc : null, after: escN || 'sem decisão' });
+    if (velho) { Object.assign(velho, r); touch(velho); } else L.push({ ...r, ...Model.meta(by()) });
   }
+  /* L = [[pacote, plano mostrado na tela]]: uma gravação só para todas (30 dias num clique). Devolve, por parada, '' ou o motivo da recusa; sozinha, a recusa é erro */
+  function paradasCelular(L) {
+    const V = L.map(([P, X]) => [P, { ...X.e }, JSON.stringify(ParCel.foto(ParCel.eventos(Store.S.db, P.id)))]);
+    return Store.mutate((db, audit) => V.map(([P, e, visto]) => { try { poeParadaCel(db, audit, P, e, visto); return ''; } catch (x) { if (V.length === 1) throw x; return x.message || String(x); } }),
+      { flush: true, backup: L.some(([, X]) => X.reg), backupReason: 'parada do celular' });
+  }
+  const paradaCelular = (P, X) => paradasCelular([[P, X]]);
 
   function setGoods(dayId, pairs) {
     /* PROD-CONF: hora colada que outra estação mudou depois do que a tela mostrava não é gravada sem confirmação (colar de novo grava) */
@@ -17659,7 +17668,7 @@ const Actions = (() => {
     });
   }
 
-  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -19988,6 +19997,7 @@ function bindGlobal() {
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || Store.S.importaFora || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
+  Store.on(what => ParCel.confere(what));   /* PAROU-AGORA: a caixa do celular diz gravado só do que está na base */
   Store.on(what => { if ((what === 'saved' || what === 'conflict' || what === 'save-error') &amp;&amp; document.querySelector('[data-espera-pasta]')) render();   /* CONFERE-GRAVANDO: a pasta confirmou, ou há conflito: a linha diz o de agora */
     if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
@@ -20379,31 +20389,46 @@ const ParCel = {
     const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, +x.value])); return Math.round(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 60000); },
   dia: m => new Date(m * 60000).toISOString().slice(0, 10),
   viva: e => !e.deleted,
-  eventos(D, id) { const R = []; for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; e.paradaCel === id) R.push([d, e]); return R; },
+  eventos(D, id) { if (this.ix &amp;&amp; this.ix.D === D) return this.ix.ev.get(id) || []; const R = []; for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; e.paradaCel === id) R.push([d, e]); return R; },
+  /* índice das paradas do painel, só durante uma passada pela lista inteira */
+  indexa(D) { const ev = new Map(), reg = new Map((D.paradasCel || []).map(r => [r.id, r])); for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; e.paradaCel) { const L = ev.get(e.paradaCel); if (L) L.push([d, e]); else ev.set(e.paradaCel, [[d, e]]); } return { D, ev, reg, dias: new Map() }; },
   foto: L => L.map(([d, e]) => [d.date, e.codeId, e.start, e.end, e.minutes, e.equipmentId, e.note]),
+  reg(D, id) { return this.ix &amp;&amp; this.ix.D === D ? this.ix.reg.get(id) || null : (D.paradasCel || []).find(x => x.id === id) || null; },
+  /* escolhas feitas na Produção (juntar ou são duas; máquina; tipo). Cada uma vale para o que estava escrito quando foi feita (kj, km, kc): mudou a hora, a decisão, a máquina ou o tipo no celular, ela cai e a tela pergunta de novo */
+  GRUPO: { j: ['junto', 'duas'], m: ['maq'], c: ['cod'] },
+  tem: e => !!e &amp;&amp; !!(e.junto || (e.duas || []).length || e.maq || e.cod),
+  escolha(X, P, dec, regE, telaE) {
+    const K = { j: JSON.stringify([dec &amp;&amp; dec.ini || P.ini, (dec &amp;&amp; dec.ini ? dec.fim : P.fim) || '', dec ? dec.esc : '', dec &amp;&amp; dec.juntarA || '', dec &amp;&amp; dec.causaMaq || P.maq || '']), m: String(dec &amp;&amp; dec.esc === 'linha' &amp;&amp; dec.causaMaq || P.maq || ''), c: [P.botao, P.cod || '', P.cod ? '' : P.mot || ''].join('|') }, R = { junto: '', duas: [], maq: '', cod: '' };
+    for (const g of ['j', 'm', 'c']) { const C = this.GRUPO[g], o = telaE &amp;&amp; C.some(c => c in telaE) ? telaE : regE, cheia = o &amp;&amp; C.some(c => o[c] &amp;&amp; o[c].length); R['k' + g] = K[g]; if (!cheia) continue;
+      if (o['k' + g] == null || o['k' + g] === K[g]) { for (const c of C) if (o[c]) R[c] = o[c]; }
+      else if (dec) X.av.push(g === 'j' ? 'A hora ou a decisão mudou no celular: a comparação feita aqui antes não vale mais.' : g === 'm' ? (dec.causaMaq ? 'O líder mudou a máquina que causou: vale a dele.' : 'A máquina mudou no celular: vale a de agora.') : 'O que o operador marcou mudou: confira o tipo.'); }
+    return R;
+  },
   turnoDe: (d, e) => d.shifts.filter(p => !p.deleted &amp;&amp; p.intervals.some(i => !i.deleted &amp;&amp; (e.start != null ? U.overlap(e.start, e.end, i.start, i.end) > 0 : i.id === e.intervalId))),
   /* a parada que fica: {id, ev} de uma parada da Produção, ou de outra parada do celular (segue quem já foi juntada). null = não está lançada */
   alvo(D, id, vistos = []) {
     if (!id || vistos.includes(id)) return null;
-    if (/^par-/.test(id)) { const r = (D.paradasCel || []).find(x => x.id === id); if (!r || r.esc === 'maquina') return null; if (r.esc === 'juntar') return this.alvo(D, r.junto, [...vistos, id]); const L = this.eventos(D, id); return L.length ? { id, ev: L[0][1] } : null; }
+    if (/^par-/.test(id)) { const r = this.reg(D, id); if (!r || r.esc === 'maquina') return null; if (r.esc === 'juntar') return this.alvo(D, r.junto, [...vistos, id]); const L = this.eventos(D, id); return L.length ? { id, ev: L[0][1] } : null; }
     for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; (e.id === id || e.itemCel === id)) return e.paradaCel ? { id: e.paradaCel, ev: e } : { id: e.id, ev: e };
     return null;
   },
   /* tudo o que a gravação faz, sem gravar. est: espera (sem decisão), aberta, feita, tarde (turno fechado), falta (pede uma escolha ou correção), pronta */
   plano(P, D = db(), escolhas = this.escolhas[P.id]) {
-    const L = App.sel.lineId || 'line_vac', reg = (D.paradasCel || []).find(x => x.id === P.id) || null, vivos = this.eventos(D, P.id), dec = P.apagado ? null : P.dec || null, rot = m => U.hhmm(m);
-    const X = { P, L, reg, dec, esc: dec ? dec.esc : '', av: [], falta: '', cuidado: [], conf: [], dias: [], est: '', e: { ...(reg &amp;&amp; reg.escolha || {}), ...(escolhas || {}) } };
+    const L = App.sel.lineId || 'line_vac', reg = this.reg(D, P.id), vivos = this.eventos(D, P.id), dec = P.apagado ? null : P.dec || null;
+    const X = { P, L, reg, dec, esc: dec ? dec.esc : '', av: [], falta: '', cuidado: [], conf: [], dias: [], est: '' };
+    X.e = this.escolha(X, P, dec, reg &amp;&amp; reg.escolha, escolhas);
     const ini = this.abs(dec &amp;&amp; dec.ini || P.ini), fim = this.abs(dec &amp;&amp; dec.ini ? dec.fim : P.fim), base = ServerData.dayStartMin(P.d); X.start = ini - base; X.end = fim == null ? null : fim - base; X.min = fim == null ? null : fim - ini;
-    X.micro = X.min != null &amp;&amp; X.min < this.limite();
+    /* microparada: a mesma conta do celular, no instante exato, sem arredondar antes de comparar */
+    X.micro = X.min != null &amp;&amp; Date.parse(dec &amp;&amp; dec.ini ? dec.fim : P.fim) - Date.parse(dec &amp;&amp; dec.ini || P.ini) < this.limite() * 6e4;
     X.mudou = !!reg &amp;&amp; reg.esc === 'linha' &amp;&amp; JSON.stringify(this.foto(vivos)) !== JSON.stringify(reg.evs);
     if (vivos.some(([d, e]) => d.status === 'fechado' || this.turnoDe(d, e).some(p => p.status === 'fechado'))) X.fechado = true;
-    const fecha = () => { const assin = JSON.stringify([P.ini, P.fim || '', P.maq, P.botao, P.cod || '', P.mot || '', P.obs || '', P.porId, !!P.apagado, dec &amp;&amp; [dec.esc, dec.causaMaq || '', dec.juntarA || '', dec.ini || '', dec.fim || '', dec.obs || '', dec.porId], ['maq', 'cod', 'junto', 'duas'].map(k => X.e[k] || '').join('|')]); X.assin = assin;
+    const fecha = () => { const assin = JSON.stringify([P.ini, P.fim || '', P.maq, P.botao, P.cod || '', P.mot || '', P.obs || '', P.porId, !!P.apagado, dec &amp;&amp; [dec.esc, dec.causaMaq || '', dec.juntarA || '', dec.ini || '', dec.fim || '', dec.obs || '', dec.porId], ['maq', 'cod', 'junto', 'duas'].map(k => X.e[k] || '').join('|'), X.dias.filter(k => k.segs.length).map(k => [k.d, k.segs])]); X.assin = assin;
       if (reg &amp;&amp; reg.assin === assin &amp;&amp; reg.esc === X.esc &amp;&amp; !(X.esc === 'juntar' &amp;&amp; !X.alvo)) { X.est = 'feita'; X.falta = ''; X.conf = []; } else if (X.est) return X; else if (X.fechado) X.est = 'tarde'; else X.est = X.falta ? 'falta' : 'pronta';
       if (reg &amp;&amp; reg.rev &amp;&amp; P.editadoEm < reg.rev &amp;&amp; X.est !== 'feita') { X.est = 'falta'; X.falta = 'Esta é uma versão mais antiga que a já gravada.'; }
       if (X.mudou) { const some = !vivos.length; if (X.est === 'feita') X.sumiu = some; X.cuidado.push(some ? 'Esta parada foi apagada no Lançamento. Lançar de novo?' : 'Esta parada foi mudada no Lançamento. Trocar pela do celular?'); }
       return X; };
     X.eq = null; X.code = null;
-    if (!dec) { X.tirar = !!(reg &amp;&amp; reg.esc); if (X.tirar) X.av.push(P.apagado ? 'O operador apagou esta parada.' : 'O líder desfez a decisão.'); else X.est = P.apagado ? 'feita' : 'espera'; return fecha(); }
+    if (!dec) { X.tirar = !!(reg &amp;&amp; reg.esc); if (X.tirar) X.av.push(P.apagado ? 'O operador apagou esta parada.' : 'Sem resposta do líder agora: ele desfez, ou o operador mudou a parada depois. Sai do lançamento até ele responder.'); else X.est = P.apagado ? 'feita' : 'espera'; return fecha(); }
     if (fim == null) { X.est = 'aberta'; return fecha(); }
     if (ini == null || X.min < 0 || X.min > 1440) { X.falta = 'Confira a hora no celular: passa de 24 h ou termina antes do início.'; return fecha(); }
     if (P.relogioMin) X.av.push(`O relógio do celular estava ${Math.abs(P.relogioMin)} min ${P.relogioMin > 0 ? 'adiantado' : 'atrasado'}.` + (dec.ini ? '' : ' Confira a hora.'));
@@ -20416,7 +20441,8 @@ const ParCel = {
     if (X.min >= 1) for (let d = U.addDays(this.dia(ini), -1); d <= this.dia(fim); d = U.addDays(d, 1)) {
       const b = ServerData.dayStartMin(d), s = ini - b, e = fim - b; if (s >= 2160) continue;
       let day = D.productionDays.find(x => !x.deleted &amp;&amp; x.date === d &amp;&amp; x.lineId === L), novo = false;
-      if (!day) { if (X.esc !== 'linha') continue; try { day = Actions.prepararDia(D, d, L, pontoOee(L, D)); novo = true; } catch (x) { continue; } }
+      if (!day) { if (X.esc !== 'linha') continue; const C = this.ix &amp;&amp; this.ix.D === D ? this.ix.dias : null; novo = true;
+        if (C &amp;&amp; C.has(d)) day = C.get(d); else { try { day = Actions.prepararDia(D, d, L, pontoOee(L, D)); } catch (x) { day = null; } if (C) C.set(d, day); } if (!day) continue; }
       const ivs = day.shifts.filter(p => !p.deleted &amp;&amp; (!p.off || p.offType === 'np')).flatMap(p => p.intervals.filter(i => !i.deleted).map(i => ({ p, i }))).filter(x => U.overlap(s, e, x.i.start, x.i.end) > 0).sort((x, y) => x.i.start - y.i.start);
       if (!ivs.length) continue; if (!novo &amp;&amp; (day.status === 'fechado' || ivs.some(x => x.p.status === 'fechado'))) X.fechado = true;
       X.dias.push({ d, day, novo, s, e, ivs, outros: day.events.filter(x => !x.deleted &amp;&amp; x.paradaCel !== P.id), segs: [] });
@@ -20431,23 +20457,23 @@ const ParCel = {
     if (!X.eq) { X.falta = `A máquina "${mc || '—'}" não está no cadastro. Escolha.`; X.pedeMaq = true; }
     if (X.esc === 'maquina') return fecha();
     if (!X.code) { X.falta = X.falta || 'Escolha o tipo de parada.'; }
-    if (X.min < 1) { X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
+    if (X.min < 1) { X.curta = true; X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
     const conf = this.conflitos(D, X), duas = new Set(X.e.duas || []); X.conf = conf.filter(c => !duas.has(c.id));
     if (X.conf.length) { X.falta = X.falta || 'Já há parada neste horário. É a mesma?'; }
-    /* o que entra: dentro dos turnos, fora das pausas e do que outra parada com horário já conta */
-    let dentro = 0, pausa = 0, dupla = 0; const tira = (G, a, b) => G.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [...(a > x ? [[x, a]] : []), ...(b < y ? [[b, y]] : [])]), soma = G => U.sum(G, g => g[1] - g[0]);
+    /* o que entra: a parada inteira, cortada só nos turnos. O minuto que outra parada ou pausa também ocupa fica nas duas e o motor conta a união uma vez, com a prioridade dele
+       (descontada, Disponibilidade, Performance); assim, se a outra mudar ou sair, nada se perde */
+    let dentro = 0, pausa = 0, dupla = 0; const conta = x => x.start != null &amp;&amp; x.end != null, peso = x => Engine.bucketOf(Engine.impactOf(x, D)), une = G => { const R = []; for (const [a, b] of G.filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0])) { const u = R[R.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else R.push([a, b]); } return R; }, soma = G => U.sum(une(G), g => g[1] - g[0]);
     for (const k of X.dias) {
-      let G = []; for (const { i } of k.ivs) { const a = Math.max(k.s, i.start), b = Math.min(k.e, i.end), u = G[G.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else G.push([a, b]); }
-      dentro += soma(G); const hor = k.outros.filter(x => x.start != null &amp;&amp; x.end != null);
-      for (const x of hor.filter(x => x.auto || x.abono)) { const q = soma(G); G = tira(G, x.start, x.end); pausa += q - soma(G); }
-      for (const x of hor.filter(x => !(x.auto || x.abono))) { const q = soma(G); G = tira(G, x.start, x.end); dupla += q - soma(G); }
-      k.segs = G.filter(([a, b]) => b - a > 0.01);
-      for (const { i } of k.ivs) { const usa = U.sum(k.outros.filter(x => !x.abono), x => x.start != null &amp;&amp; x.end != null ? U.overlap(x.start, x.end, i.start, i.end) : x.intervalId === i.id ? +x.minutes || 0 : 0) + U.sum(k.segs, g => U.overlap(g[0], g[1], i.start, i.end));
-        if (!X.falta &amp;&amp; usa > i.end - i.start + 0.01) { X.falta = `Na hora ${U.range(i.start, i.end)} as paradas passariam de ${U.fmt(i.end - i.start)} min. Junte a uma delas ou corrija o lançamento.`; X.conf = conf; } }
-      if (!X.falta) for (const g of k.segs) { const er = Actions.validateEvent(D, { ...k.day, events: k.outros }, this.evento(X, g)); if (er.length) { X.falta = er.join(' ') + ' Troque o tipo ou lance à mão.'; break; } }
+      k.segs = une(k.ivs.map(({ i }) => [Math.max(k.s, i.start), Math.min(k.e, i.end)])).filter(([a, b]) => b - a > 0.01); dentro += soma(k.segs);
+      const O = k.outros.filter(x => x.nivel !== 'dia' &amp;&amp; !(x.abono &amp;&amp; k.day.modoLanc === 'dia') &amp;&amp; peso(x) !== 'info'), comum = L => soma(k.segs.flatMap(([a, b]) => L.map(x => [Math.max(a, x.start), Math.min(b, x.end)]))), meu = !X.code || peso({ codeId: X.code.id }) !== 'info';
+      pausa += comum(O.filter(x => conta(x) &amp;&amp; (x.auto || x.abono))); dupla += comum(O.filter(x => conta(x) &amp;&amp; !x.auto &amp;&amp; !x.abono));
+      /* a união das que têm horário nunca passa da hora; com parada lançada só em minutos, as duas somam */
+      if (meu) for (const { p, i } of k.ivs) { const dur = i.end - i.start, tot = U.sum(p.intervals.filter(y => !y.deleted), y => y.end - y.start), so = U.sum(O.filter(x => !conta(x)), x => x.intervalId ? (x.intervalId === i.id ? +x.minutes || 0 : 0) : x.productionShiftId === p.id ? (+x.minutes || 0) * dur / tot : 0);
+        if (so > 0 &amp;&amp; !X.falta &amp;&amp; so + soma([...k.segs, ...O.filter(conta).map(x => [x.start, x.end])].map(([a, b]) => [Math.max(a, i.start), Math.min(b, i.end)])) > dur + 0.01) { X.falta = `Na hora ${U.range(i.start, i.end)} as paradas passariam de ${U.fmt(dur)} min. Junte a uma delas ou corrija o lançamento.`; X.conf = conf; } }
+      if (!X.falta) for (const g of k.segs) { const er = Actions.validateEvent(D, { ...k.day, events: [] }, this.evento(X, g)); if (er.length) { X.falta = er.join(' ') + ' Troque o tipo ou lance à mão.'; break; } }
     }
-    if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min de pausa não entram.`); if (dupla > 0.01 &amp;&amp; !X.conf.length) X.av.push(`${U.fmt(dupla)} min já estão na outra parada e não somam de novo.`);
-    if (!X.falta &amp;&amp; dupla > 0.01 &amp;&amp; !X.dias.some(k => k.segs.length)) { X.falta = 'Toda a parada já está dentro da outra. Toque em Juntar.'; X.conf = conf; }
+    if (!dentro) { X.falta = 'Fora do turno: não há turno programado neste horário. Entra quando o turno existir no Lançamento.'; X.conf = []; X.semTurno = true; return fecha(); }
+    if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min são de pausa e contam como pausa.`); if (dupla > 0.01) X.av.push(`${U.fmt(dupla)} min em comum com outra parada: contam uma vez só.`);
     return fecha();
   },
   evento: (X, [a, b]) => ({ codeId: X.code.id, start: a, end: b, minutes: null, intervalId: null, equipmentId: X.eq ? X.eq.id : null, note: X.note }),
@@ -20455,50 +20481,76 @@ const ParCel = {
   /* outras paradas do mesmo horário: com horário, as que se cruzam; só com minutos, as da mesma hora (ou do turno). tudo = qualquer uma das horas, para escolher a que juntar */
   conflitos(D, X, tudo) { const R = []; for (const k of X.dias) for (const e of k.outros) { if (e.auto || e.abono || e.nivel === 'dia') continue;
     const bate = e.start != null &amp;&amp; e.end != null ? (tudo ? k.ivs.some(x => U.overlap(e.start, e.end, x.i.start, x.i.end) > 0) : U.overlap(e.start, e.end, k.s, k.e) > 0) : e.intervalId ? k.ivs.some(x => x.i.id === e.intervalId) : k.ivs.some(x => x.p.id === e.productionShiftId);
-    if (bate) { const h = e.start == null &amp;&amp; k.ivs.find(x => x.i.id === e.intervalId); R.push({ id: e.id, txt: (h ? U.hhmm(h.i.start) + ' · ' : '') + this.rotulo(D, e) }); } } return R; },
+    if (bate) { const h = e.start == null &amp;&amp; k.ivs.find(x => x.i.id === e.intervalId); const id = e.paradaCel || e.id; if (!R.some(c => c.id === id)) R.push({ id, txt: (h ? U.hhmm(h.i.start) + ' · ' : '') + this.rotulo(D, e) }); } } return R; },
   /* ---- caixa de entrada (dentro de CelImp.caixa) ---- */
-  itens() { return vacCelCaixa.lista('pa').map(i => { let X; try { X = this.plano(i.p); } catch (e) { X = { P: i.p, est: 'falta', falta: e.message || String(e), av: [], conf: [], cuidado: [], e: {} }; }
-      if (X.est === 'feita' &amp;&amp; !X.sumiu &amp;&amp; i.st !== 'gravado') vacCelCaixa.marcar(i.k, 'gravado', { erros: null });   /* já lançada (por esta ou outra estação) ou apagada antes de entrar: sai dos pendentes */
-      return { i, X }; }).sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
+  /* a caixa só diz gravado quando a parada está mesmo na base: na pasta, depois da confirmação. Base trocada (conflito, backup, recarga antes de gravar) ou alvo do Juntar apagado: volta a pendente */
+  naBase: () => Store.S.mode !== 'pasta' || !(Store.S.dirty || Store.S.saving || Store.S.conflict),
+  itens() { const T = vacCelCaixa.lista('pa'); if (!T.length) return []; const D = db(), base = this.naBase(), M = []; let R; this.ix = this.indexa(D);
+    try { R = T.map(i => { let X; try { X = this.plano(i.p); } catch (e) { X = { P: i.p, est: 'falta', falta: e.message || String(e), av: [], conf: [], cuidado: [], e: {} }; }
+      const feita = X.est === 'feita' &amp;&amp; !X.sumiu, st = feita ? (base ? 'gravado' : i.st) : i.st === 'gravado' ? 'pendente' : i.st;
+      if (st !== i.st) { i.st = st; M.push([i.k, st, { erros: null, ...(st === 'pendente' ? {} : i.em ? {} : { em: new Date().toISOString() }) }]); }
+      return { i, X }; }); } finally { this.ix = null; }
+    if (M.length) vacCelCaixa.marcarVarios(M); return R.sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
+  /* a pasta confirmou ou a base em uso foi trocada: acerta a caixa e a lista que estiver aberta */
+  confere(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'conflict')) return; this.baseVista = S.db; if (this.tc) return;
+    this.tc = setTimeout(() => { this.tc = 0; try { const st = () => JSON.stringify(vacCelCaixa.lista('pa').map(i => [i.k, i.st])), a = st(); if (a === '[]') return; this.itens(); const t = this.tela; if (t &amp;&amp; t.el.isConnected &amp;&amp; (troca || a !== st()) &amp;&amp; !t.el.querySelector('select:focus')) t.redesenha(); } catch (e) { } }, 60); },
   ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
   linha({ i, X }) {
     const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
-    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: [X.sumiu ? 'warn' : 'ok', X.sumiu ? 'Apagada no Lançamento' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
+    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.curta ? 'Menos de 1 min' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
     const sel = (at, rot, L, v) => `<label class="small" style="display:block;margin-top:4px">${rot} <select data-pc="${at}" data-k="${k}" aria-label="${rot} da parada das ${esc(U.hhmm(X.start))}"><option value="">Escolha…</option>${L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.code)} · ${esc(x.name || '')}</option>`).join('')}</select></label>`, edita = s === 'falta' || s === 'pronta' &amp;&amp; !X.tirar;
     return `<tr data-k="${k}" data-est="${s}"><td class="mono">${esc(U.brDate(P.d))}<br>${h}</td><td>${esc(m ? m.name : P.maq)}<br><span class="small muted">${esc([this.BOTAO[P.botao], P.mot, P.obs].filter(Boolean).join(' · '))}</span></td><td class="small">${esc(this.quem(P.porId))}</td>
       <td>${X.dec ? `<b>${esc(this.ESC[X.dec.esc])}</b>${X.dec.causaMaq &amp;&amp; X.dec.causaMaq !== P.maq &amp;&amp; X.eq ? `<br><span class="small">Causou: ${esc(X.eq.name)}</span>` : ''}<br><span class="small muted">${esc(this.quem(X.dec.porId))}</span>` : '<span class="muted">—</span>'}</td>
       <td><span class="pill ${sit[0]}">${sit[1]}</span>${[X.falta, ...X.av, ...(s === 'pronta' ? X.cuidado : []), ...(i.erros || [])].filter(Boolean).map(t => `<div class="small">${esc(t)}</div>`).join('')}
         ${edita &amp;&amp; X.esc === 'linha' &amp;&amp; X.dec ? sel('cod', 'Tipo', (D.downtimeCodes || []).filter(c => !c.deleted &amp;&amp; c.active !== false), X.code &amp;&amp; X.code.id) : ''}${edita &amp;&amp; X.pedeMaq ? sel('maq', 'Máquina', (D.machines || []).filter(x => !x.deleted &amp;&amp; x.active !== false), X.eq &amp;&amp; X.eq.id) : ''}
         ${X.conf.length &amp;&amp; s === 'falta' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${X.conf.map(c => `<button class="btn sm" data-pcj="${esc(c.id)}" data-k="${k}">Juntar a ${esc(c.txt)}</button>`).join('')}${X.esc === 'linha' ? `<button class="btn sm" data-pcd="${k}">São duas</button>` : ''}</div>` : ''}</td>
-      <td style="white-space:nowrap">${grava ? `<button class="btn sm primary" data-pcg="${k}">${s === 'feita' ? 'Lançar de novo' : X.tirar ? 'Tirar' : 'Gravar'}</button>` : ''}${X.reg &amp;&amp; X.reg.escolha &amp;&amp; Object.keys(X.reg.escolha).length || this.escolhas[P.id] ? ` <button class="btn sm" data-pcx="${k}" title="Desfazer as escolhas feitas aqui">Refazer</button>` : ''}</td></tr>`;
+      <td style="white-space:nowrap">${grava ? `<button class="btn sm primary" data-pcg="${k}">${s === 'feita' ? 'Lançar de novo' : X.tirar ? 'Tirar' : 'Gravar'}</button>` : ''}${this.tem(X.e) ? ` <button class="btn sm" data-pcx="${k}" title="Desfazer as escolhas feitas aqui">Refazer</button>` : ''}</td></tr>`;
   },
+  /* lista comprida (dias acumulados): mostra até MAX linhas, primeiro as que pedem escolha; nas gravadas, as mais novas */
+  MAX: 200,
+  corta(L, fim) { if (L.length <= this.MAX) return L; if (fim) return L.slice(-this.MAX); const f = x => x.X.est === 'falta'; return [...L.filter(f), ...L.filter(x => !f(x))].slice(0, this.MAX); },
+  resto(L, fim) { return L.length > this.MAX ? `<p class="small muted">Mostrando ${this.MAX} de ${L.length}${fim ? ', as mais novas' : '. As outras aparecem conforme estas saem da lista'}.</p>` : ''; },
   html() {
     const T = this.itens(); if (!T.length) return ''; const de = f => T.filter(f), q = de(x => ['falta', 'pronta'].includes(x.X.est) || x.X.sumiu), A = q.filter(x => !x.X.micro), M = q.filter(x => x.X.micro), tab = (id, L) => `<div class="tw"><table id="${id}" data-nosort="1"><thead><tr><th>Horário</th><th>Máquina</th><th>Operador</th><th>Líder</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(x => this.linha(x)).join('')}</tbody></table></div>`,
-      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', L)}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu), n = q.filter(x => x.X.est === 'pronta').length;
+      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', this.corta(L, id === 'pcFeitas'))}${this.resto(L, id === 'pcFeitas')}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu), n = q.filter(x => x.X.est === 'pronta').length;
     return `<section id="pcSec" style="margin-top:16px"><h4 style="margin:0 0 4px">Paradas do painel do operador</h4><p class="small">O líder decidiu no celular. <b>Parou a linha</b> entra no lançamento e no OEE. <b>Só a máquina</b> aparece na Linha do tempo, fora do OEE. <b>Juntar</b> não soma.</p>
-      ${A.length ? tab('pcTab', A) : '<p class="muted small">Nenhuma parada para gravar.</p>'}${rec('pcMicro', `Microparadas, abaixo de ${U.fmt(this.limite())} min`, M)}
+      ${A.length ? tab('pcTab', this.corta(A)) + this.resto(A) : '<p class="muted small">Nenhuma parada para gravar.</p>'}${rec('pcMicro', `Microparadas, abaixo de ${U.fmt(this.limite())} min`, M)}
       ${n ? `<p style="margin:10px 0 0"><button class="btn primary" id="pcTodas">Gravar as paradas prontas (${n})</button></p>` : ''}
-      ${t.length ? `<h4 style="margin:14px 0 4px" id="pcTarde">Chegaram depois (${t.length})</h4><p class="small">O turno já está fechado. Para entrar, reabra o turno no Lançamento e volte aqui.</p>${tab('pcTardeT', t)}` : ''}
+      ${t.length ? `<h4 style="margin:14px 0 4px" id="pcTarde">Chegaram depois (${t.length})</h4><p class="small">O turno já está fechado. Para entrar, reabra o turno no Lançamento e volte aqui.</p>${tab('pcTardeT', this.corta(t))}${this.resto(t)}` : ''}
       ${rec('pcEspera', 'Aguardando o líder, fora do OEE', e)}${rec('pcFeitas', 'Já gravadas', f)}</section>`;
   },
+  refDe: p => 'Lançamento ' + U.brDate(p.d) + ' ' + p.t,
+  /* marca na caixa o que já está na base; na pasta, espera a confirmação (confere) */
+  marca(L) { const eu = typeof vacPessoa !== 'undefined' ? vacPessoa.eu() : { id: '', nome: '' }, st = this.naBase() ? 'gravado' : 'pendente'; vacCelCaixa.marcarVarios(L.map(([i, erro]) => [i.k, erro ? 'erro' : st, { em: new Date().toISOString(), porId: eu.id || '', por: eu.nome || '', ok: erro ? 0 : 1, erros: erro ? [erro] : null, ref: erro ? null : this.refDe(i.p) }])); },
+  aviso: (X, p, mt) => [...X.cuidado, ...(X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; mt.has(p.d + '|' + p.t) ? ['O turno do celular deste horário ainda não foi gravado e pode trazer a mesma parada. Gravar assim mesmo?'] : [])],
+  turnosPend: () => new Set(vacCelCaixa.pendentes('mt').map(t => t.p.d + '|' + t.p.t)),
   /* grava um item. individual = clique na linha: pede confirmação quando há o que conferir; em lote, esses ficam na lista */
   gravar(i, individual) {
-    const X = this.plano(i.p), C = vacCelCaixa, ref = 'Lançamento ' + U.brDate(i.p.d) + ' ' + i.p.t; if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || 'Ainda não dá para gravar.' };
-    if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg) C.gravado(i.k, 1, [], ref); return { ok: true, igual: true }; }
-    const turno = X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; C.pendentes('mt').some(t => t.p.d === i.p.d &amp;&amp; t.p.t === i.p.t), P = [...X.cuidado, ...(turno ? ['O turno do celular deste horário ainda não foi gravado e pode trazer a mesma parada. Gravar assim mesmo?'] : [])];
+    const X = this.plano(i.p); if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || 'Ainda não dá para gravar.' };
+    if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg &amp;&amp; !X.sumiu) this.marca([[i]]); return { ok: true, igual: true }; }
+    const P = this.aviso(X, i.p, this.turnosPend());
     if (P.length) { if (!individual) return { erro: P.join(' '), fica: true }; if (!confirm(P.join('\n'))) return { erro: '', fica: true }; }
-    Actions.paradaCelular(i.p, X); C.gravado(i.k, 1, [], ref); delete this.escolhas[i.p.id]; return { ok: true };
+    Actions.paradaCelular(i.p, X); this.marca([[i]]); delete this.escolhas[i.p.id]; return { ok: true };
+  },
+  /* todas as prontas de uma vez, uma gravação por passada: quem se une a outra espera a outra entrar */
+  gravarTodas() {
+    const mt = this.turnosPend(), ruim = new Set(), T0 = this.itens().filter(x => x.X.est === 'pronta').map(x => x.i.k), foi = new Set();
+    for (let n = 0; n < 6; n++) { const V = this.itens().filter(({ i, X }) => X.est === 'pronta' &amp;&amp; (n || X.esc !== 'juntar') &amp;&amp; !ruim.has(i.k) &amp;&amp; !this.aviso(X, i.p, mt).length); if (!V.length) { if (n) break; continue; }
+      let R; try { R = Actions.paradasCelular(V.map(({ i, X }) => [i.p, X])) || []; } catch (e) { R = V.map(() => e.message || String(e)); }
+      this.marca(V.map(({ i }, k) => [i, R[k]])); V.forEach(({ i }, k) => { if (R[k]) ruim.add(i.k); else { foi.add(i.k); delete this.escolhas[i.p.id]; } }); }
+    const ok = foi.size, fica = T0.filter(k => !foi.has(k)).length;
+    return { ok, fica };
   },
   ligar(el, redesenha) {
-    const C = vacCelCaixa, item = k => C.lista('pa').find(i => i.k === k), muda = (k, o) => { const P = item(k).p; this.escolhas[P.id] = { ...this.escolhas[P.id], ...o }; redesenha(); };
+    const C = vacCelCaixa, item = k => C.lista('pa').find(i => i.k === k), muda = (k, o) => { const P = item(k).p, e = this.plano(P).e, q = Object.entries(this.GRUPO).filter(([, C]) => C.some(c => c in o)).map(([g]) => ['k' + g, e['k' + g]]); this.escolhas[P.id] = { ...this.escolhas[P.id], ...o, ...Object.fromEntries(q) }; redesenha(); };
+    this.tela = { el, redesenha };
     this.abertos = this.abertos || new Set(); el.querySelectorAll('#pcSec details').forEach(d => d.ontoggle = () => { if (d.open) this.abertos.add(d.id); else this.abertos.delete(d.id); });
     el.querySelectorAll('[data-pc]').forEach(s => s.onchange = () => muda(s.dataset.k, { [s.dataset.pc]: s.value }));
     el.querySelectorAll('[data-pcj]').forEach(b => b.onclick = () => muda(b.dataset.k, { junto: b.dataset.pcj, duas: [] }));
     el.querySelectorAll('[data-pcd]').forEach(b => b.onclick = () => { const X = this.plano(item(b.dataset.pcd).p); muda(b.dataset.pcd, { junto: '', duas: [...new Set([...(X.e.duas || []), ...X.conf.map(c => c.id)])] }); });
     el.querySelectorAll('[data-pcx]').forEach(b => b.onclick = () => muda(b.dataset.pcx, { junto: '', duas: [], cod: '', maq: '' }));
     el.querySelectorAll('[data-pcg]').forEach(b => b.onclick = () => { const i = item(b.dataset.pcg); try { const r = this.gravar(i, true); if (r.erro) toast(r.erro, true); else if (r.ok) toast('Parada gravada.'); } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); toast(e.message || String(e), true); } redesenha(); });
-    const t = el.querySelector('#pcTodas'); if (t) t.onclick = () => { let ok = 0, fica = 0; const passa = f => { for (const { i, X } of this.itens()) if (X.est === 'pronta' &amp;&amp; f(X)) try { const r = this.gravar(i, false); if (r.ok) ok++; else fica++; } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); fica++; } };
-      passa(X => X.esc !== 'juntar'); fica = 0; passa(() => true); redesenha(); toast(`${ok} parada(s) gravada(s)${fica ? `, ${fica} para conferir uma a uma` : ''}.`); };
+    const t = el.querySelector('#pcTodas'); if (t) t.onclick = () => { const r = this.gravarTodas(); redesenha(); toast(`${r.ok} parada(s) gravada(s)${r.fica ? `, ${r.fica} para conferir uma a uma` : ''}.`); };
   }
 };
 function bindNoDay(root) {
@@ -66146,11 +66198,14 @@ function cfAlvos(L,x){const a=L.ini(x),b=L.fim(x)??Date.now(),R=window.VAC_PARAD
  for(const y of L.lista())if(y.r.id!==x.r.id&amp;&amp;y.r.dia===x.r.dia&amp;&amp;y.r.turno===x.r.turno&amp;&amp;!(y.d&amp;&amp;y.d.escolha==='juntar')&amp;&amp;!(y.d&amp;&amp;y.d.escolha==='maquina')){const i=L.ini(y),f=L.fim(y)??Date.now();F.push({id:y.r.id,p:i<b&amp;&amp;f>a?0:1,i,t:cfHora(L,y),s:cfNome(L,y)+' · '+R.nome(y.r.botao)+(y.d?'':' · sem resposta')})}
  for(const T of TURNOS)if(T.data===x.r.dia&amp;&amp;String(T.turno)===String(x.r.turno))for(const s of T.slots)for(const p of s.par){if(!p.id)continue;const d=new Date(T.data+'T00:00:00'),m=hm2min(s.de),j=hm2min((turnoDoT(T)||{}).i||T.slots[0].de);d.setMinutes(m+(m<j?1440:0));const i=+d;F.push({id:p.id,p:i<b&amp;&amp;i+s.min*6e4>a?0:1,i,t:s.de+' · '+p.min+' min',s:(p.maq?p.maq+' · ':'')+p.mot+' · digitada no turno'})}
  return F.sort((u,v)=>u.p-v.p||Math.abs(u.i-a)-Math.abs(v.i-a))}
-function cfCartao(L,x){const R=window.VAC_PARADAS.R,r=x.r,w=window.VAC_PERF.nomeDe(r.porId),d=x.d,rel=r.relogioMin&amp;&amp;!(d&amp;&amp;d.inicioEm);
+function cfCartao(L,x){const R=window.VAC_PARADAS.R,r=x.r,w=window.VAC_PERF.nomeDe(r.porId),d=x.d,rel=r.relogioMin&amp;&amp;!L.acertou(x),z=x.mudou;
  return`<article class="cf b-${esc(r.botao)}" data-cf="${esc(r.id)}"><div class="cfc"><b>${esc(cfNome(L,x))}</b><span class="tn">${esc(cfHora(L,x))}</span></div><p>${esc([R.nome(r.botao),r.motivo,r.obs].filter(Boolean).join(' · '))}<br><span class="muted">${esc(w)}</span></p>
+  ${z?`<div class="warnbox" data-cfv><b>Mudou depois ${z.porId===window.VAC_PERF.eu()?.id?'da sua resposta':'da resposta de '+esc(window.VAC_PERF.nomeDe(z.porId))}.</b> ${esc(cfEra(L,x))} Responda de novo.</div>`:''}
   ${rel?`<div class="warnbox">O relógio do celular de ${esc(w)} estava ${Math.abs(r.relogioMin)} min ${r.relogioMin>0?'adiantado':'atrasado'}. <button type="button" class="btn sm" data-cfr>Usar a hora certa</button></div>`:''}
   ${d?`<div class="cfd"><span><b>${esc(CFE[d.escolha])}</b>${d.escolha==='linha'&amp;&amp;d.causaMaq!==r.maq?' · causou: '+esc(L.maq(d.causaMaq)):''}${d.escolha==='juntar'?cfJuntada(L,d):''}<br><small class="muted">${esc(window.VAC_PERF.nomeDe(d.porId))}${x.est==='ok'?'':x.est==='recusado'?' · o Drive não aceitou: responda de novo':' · guardada, envia sozinha'}</small></span><button type="button" class="btn sm" data-cfm>Mudar</button></div>`
   :`<div class="cfb"><button type="button" class="btn pri" data-cfl>Parou a linha</button><button type="button" class="btn" data-cfq>Só a máquina</button><button type="button" class="btn" data-cfj>Juntar</button></div><button type="button" class="cfo" data-cfo>Outra máquina ou outra hora</button>`}</article>`}
+/* o que valia na resposta que caiu */
+const cfEra=(L,x)=>{const z=x.mudou,R=window.VAC_PARADAS.R,h=z.inicioEm?'das '+R.hm(Date.parse(z.inicioEm))+' às '+R.hm(Date.parse(z.fimEm)):'',m=z.causaMaq&amp;&amp;z.causaMaq!==x.r.maq?L.maq(z.causaMaq):'';return'Era '+({linha:'parou a linha',maquina:'só a máquina',juntar:'juntar a outra'})[z.escolha]+(h?', '+h:'')+(m?', '+m:'')+'.'};
 const cfJuntada=(L,d)=>{const y=L.lista().find(z=>z.r.id===d.juntarA);if(y)return' a '+esc(cfCurta(L,y))+(y.d&amp;&amp;y.d.escolha==='linha'?'':' <span class="muted">(falta responder a outra)</span>');for(const T of TURNOS)for(const s of T.slots)for(const p of s.par)if(p.id===d.juntarA)return' a '+esc(s.de+' · '+p.mot);return''};
 function cfGrupo(L,G,fechado){const R=window.VAC_PARADAS.R,H=new Map();for(const x of G.filter(x=>!L.micro(x))){const h=R.hm(L.ini(x)).slice(0,2);H.has(h)||H.set(h,[]);H.get(h).push(x)}
  const r=G[0].r,t=jornada(r.dia).find(j=>String(j.c)===String(r.turno))||turnoDe(r.turno)||{n:r.turno},M=G.filter(x=>L.micro(x)),k='m'+r.dia+r.turno;
@@ -66169,7 +66224,7 @@ function vConf(){const L=LDR();if(!L)return topo('Paradas')+'<main><div class="c
   ${D.length?'<p class="small muted">Para entrar na Produção: menu › Dados e envio › Enviar para a plataforma.</p>':''}</main>${cfDz(L)}`}
 const cfDz=L=>L.dz?`<div class="cfz" role="status"><span>${esc(L.dz.txt)}</span><button type="button" id="cfZ">DESFAZER</button></div>`:'';
 function ligConf(){comum();const L=LDR();if(!L)return;const acha=e=>L.lista().find(x=>x.r.id===e.closest('[data-cf]').dataset.cf),
-  diz=(x,o,t)=>{const r=L.decidir([x.r.id],{...hora(x),...o},t+' · '+cfCurta(L,x));if(!r.ok)toast(r.txt)},hora=x=>x.d&amp;&amp;x.d.inicioEm?{inicioEm:x.d.inicioEm,fimEm:x.d.fimEm}:CF.hora&amp;&amp;CF.hora.id===x.r.id?CF.hora.h:{};
+  diz=(x,o,t)=>{const r=L.decidir([x.r.id],{...hora(x),...o},t+' · '+cfCurta(L,x));if(!r.ok)toast(r.txt)},hora=x=>L.acertou(x)?{inicioEm:x.d.inicioEm,fimEm:x.d.fimEm}:CF.hora&amp;&amp;CF.hora.id===x.r.id?CF.hora.h:{};
  L.ouvir(()=>{if(location.hash!=='#conf'){L.ouvir(null);return}if($('.modal'))return;const y=scrollY;render();scrollTo(0,y)});
  clearInterval(CF.t);CF.t=setInterval(()=>{if(location.hash!=='#conf'){clearInterval(CF.t);return}if(document.visibilityState==='visible')L.atualizar().catch(()=>{})},60000);if(!CF.leu){CF.leu=true;setTimeout(()=>CF.leu=false,20000);L.atualizar().catch(()=>{})}
  $('#cfA').onclick=e=>{e.target.disabled=true;e.target.textContent='Buscando…';L.outro='';L.esvaziar();L.atualizar(true).then(r=>{if(r)render()})};
@@ -66182,13 +66237,13 @@ function ligConf(){comum();const L=LDR();if(!L)return;const acha=e=>L.lista().fi
  $$('[data-cfr]').forEach(b=>b.onclick=()=>{const x=acha(b),m=x.r.relogioMin*6e4,f=L.fim(x);if(f==null)return toast('Espere a máquina voltar para acertar a hora.');const h={inicioEm:new Date(L.ini(x)-m).toISOString(),fimEm:new Date(f-m).toISOString()};
   if(x.d){const{escolha,causaMaq,juntarA,obs}=x.d;L.decidir([x.r.id],{escolha,causaMaq,juntarA,obs,...h},'Hora acertada')}else cfOutra(L,x,diz,h)});
  $$('[data-cfm]').forEach(b=>b.onclick=()=>{const x=acha(b);folha(`<h3>${esc(cfCurta(L,x))}</h3><button class="acao" data-a="l">Parou a linha</button><button class="acao" data-a="q">Só a máquina</button><button class="acao" data-a="j">Juntar a outra</button><button class="acao" data-a="o">Outra máquina ou outra hora</button><button class="acao crit" data-a="x">Voltar para sem resposta</button><button class="btn blk" data-a="">Fechar</button>`,(m,fim)=>$$('[data-a]',m).forEach(q=>q.onclick=()=>{const a=q.dataset.a;fim();
-  if(a==='l')diz(x,{escolha:'linha',causaMaq:x.d.causaMaq||x.r.maq},'Parou a linha');else if(a==='q')diz(x,{escolha:'maquina'},'Só a máquina');else if(a==='j')cfJuntar(L,x,diz);else if(a==='o')cfOutra(L,x,diz);else if(a==='x')L.decidir([x.r.id],null,'Sem resposta · '+cfCurta(L,x))}))})}
+  if(a==='l')diz(x,{escolha:'linha',causaMaq:x.d.escolha==='linha'&amp;&amp;x.d.causaMaq||x.r.maq},'Parou a linha');else if(a==='q')diz(x,{escolha:'maquina'},'Só a máquina');else if(a==='j')cfJuntar(L,x,diz);else if(a==='o')cfOutra(L,x,diz);else if(a==='x')L.decidir([x.r.id],null,'Sem resposta · '+cfCurta(L,x))}))})}
 function cfJuntar(L,x,diz){const A=cfAlvos(L,x);folha(`<h3>Juntar ${esc(cfCurta(L,x))} a qual?</h3><p class="small muted">As duas viram uma só. O tempo desta não soma.</p>${A.map(a=>`<button class="acao" data-j="${esc(a.id)}"><b>${esc(a.t)}</b><br><span class="small">${esc(a.s)}</span></button>`).join('')||'<div class="card">Não há outra parada neste turno.</div>'}<p class="small muted">A outra está só no computador? Toque em Parou a linha: antes de gravar, a Produção compara e deixa juntar.</p><button class="btn blk" data-fecha>Fechar</button>`,(m,fim)=>{$('[data-fecha]',m).onclick=fim;$$('[data-j]',m).forEach(b=>b.onclick=()=>{fim();diz(x,{escolha:'juntar',juntarA:b.dataset.j},'Juntada')})})}
-function cfOutra(L,x,diz,h){const R=window.VAC_PARADAS.R,i=h?Date.parse(h.inicioEm):L.ini(x),f=h?Date.parse(h.fimEm):L.fim(x),Q=window.VAC_PARADAS.maqs(),at=x.d&amp;&amp;x.d.causaMaq||x.r.maq,M=Q.todas.some(m=>m.c===at)?Q.todas:[{c:at,n:L.maq(at)},...Q.todas];
+function cfOutra(L,x,diz,h){const R=window.VAC_PARADAS.R,i=h?Date.parse(h.inicioEm):L.ini(x),f=h?Date.parse(h.fimEm):L.fim(x),Q=window.VAC_PARADAS.maqs(),at=x.d&amp;&amp;x.d.escolha==='linha'&amp;&amp;x.d.causaMaq||x.r.maq,M=Q.todas.some(m=>m.c===at)?Q.todas:[{c:at,n:L.maq(at)},...Q.todas];
  folha(`<h3>${esc(cfCurta(L,x))}</h3><label class="f">Máquina que causou<select class="in" id="cfMq">${M.map(m=>`<option value="${esc(m.c)}"${m.c===at?' selected':''}>${esc(m.n)}</option>`).join('')}</select></label>
   ${f==null?'<p class="small muted">A máquina ainda está parada: a hora pode ser acertada depois que ela voltar.</p>':`<div class="g2c"><label class="f">Parou às<input class="in tn" id="cfI" type="time" value="${R.hm(i)}"></label><label class="f">Voltou às<input class="in tn" id="cfF" type="time" value="${R.hm(f)}"></label></div>`}
   <label class="f">Observação<input class="in" id="cfO" maxlength="300" value="${esc(x.d&amp;&amp;x.d.obs||'')}"></label><button class="btn pri blk" id="cfS1">Parou a linha</button><button class="btn blk" id="cfS2">Só a máquina</button><button class="btn blk" data-fecha>Fechar</button>`,(m,fim)=>{$('[data-fecha]',m).onclick=fim;
-  const vai=e=>{let o={};if(f!=null){const a=$('#cfI',m).value,b=$('#cfF',m).value;if(!a||!b)return toast('Preencha as duas horas');const I=R.horaIni(i,a,Date.now()),F=R.horaFim(I,b,f,Date.now());if(F>Date.now()+6e4)return toast('Essa hora ainda não chegou');if(F<I)return toast('A volta não pode ser antes do início');if(h||x.d&amp;&amp;x.d.inicioEm||I!==i||F!==f)o={inicioEm:new Date(I).toISOString(),fimEm:new Date(F).toISOString()}}
+  const vai=e=>{let o={};if(f!=null){const a=$('#cfI',m).value,b=$('#cfF',m).value;if(!a||!b)return toast('Preencha as duas horas');const I=R.horaIni(i,a,Date.now()),F=R.horaFim(I,b,f,Date.now());if(F>Date.now()+6e4)return toast('Essa hora ainda não chegou');if(F<I)return toast('A volta não pode ser antes do início');if(h||L.acertou(x)||I!==i||F!==f)o={inicioEm:new Date(I).toISOString(),fimEm:new Date(F).toISOString()}}
    const ob=$('#cfO',m).value.trim();fim();diz(x,{...o,...(ob?{obs:ob}:{}),escolha:e,...(e==='linha'?{causaMaq:$('#cfMq',m)?.value||at}:{})},CFE[e])};$('#cfS1',m).onclick=()=>vai('linha');$('#cfS2',m).onclick=()=>vai('maquina')})}
 /* no turno: quantas faltam responder e as já confirmadas, para não digitar de novo */
 function cfTurno(T){const L=LDR();if(!L)return'';const X=L.doTurno(T.data,T.turno),n=X.filter(x=>!x.d).length,C=X.filter(x=>x.d&amp;&amp;x.d.escolha==='linha');if(!X.length)return'';
@@ -76615,7 +76670,15 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   maq(c){const x=PAR.maqs().todas.find(m=>m.c===String(c));return x?x.n:String(c||'')},
 
   /* ---- o que vale ---- */
-  junta(o,r){const id='dec-'+r.id.slice(4),q=o.dec[id],s=((o.dias[this.diaId(r.id)]||{}).itens||{})[id]||null,d=q?q.r:s;return{r,d:d&amp;&amp;!d.apagado?d:null,cru:d,est:q?q.est:d?'ok':'',erro:q?q.erro||'':''}},
+  /* a resposta vale para a parada que o líder viu. Ela leva as horas (as do operador ou as que o líder acertou) e a máquina; a parada que chegou ao Drive depois dela com outra hora ou outra máquina volta a ficar
+     sem resposta (mudou = a resposta antiga, só para mostrar). Fechar a que estava aberta e pôr motivo ou observação não mudam a resposta. A conta usa só o que está no Drive: dá igual em todo celular */
+  acertou:x=>!!(x.d&amp;&amp;x.d.inicioEm)&amp;&amp;(Date.parse(x.d.inicioEm)!==Date.parse(x.r.inicioEm)||Date.parse(x.d.fimEm)!==Date.parse(x.r.fimEm||'')),
+  visto:r=>({i:r.inicioEm,f:r.fimEm||'',m:r.maq,c:!!r.corrigida}),
+  outra:(v,r)=>v.m!==r.maq||v.i!==r.inicioEm||(v.f?v.f!==(r.fimEm||''):!!r.corrigida&amp;&amp;!v.c),
+  velha(r,d,s0){const t=r.recebidoEm||(s0&amp;&amp;s0.editadoEm===r.editadoEm?s0.recebidoEm:'')||'9';if(!d||!d.recebidoEm||!(t>d.recebidoEm))return false;
+   return d.inicioEm?!r.fimEm||!!r.corrigida&amp;&amp;this.acertou({r,d})||d.escolha!=='linha'&amp;&amp;!!d.causaMaq&amp;&amp;d.causaMaq!==r.maq:!!r.corrigida||!!d.causaMaq&amp;&amp;d.causaMaq!==r.maq},
+  junta(o,r){const id='dec-'+r.id.slice(4),I=(o.dias[this.diaId(r.id)]||{}).itens||{},s=I[id]||null,sv=!!s&amp;&amp;this.velha(r,s,I[r.id]),q0=o.dec[id],qv=!!q0&amp;&amp;(q0.est==='mudou'||!!q0.v&amp;&amp;this.outra(q0.v,r)),q=q0&amp;&amp;!(qv&amp;&amp;s&amp;&amp;!sv&amp;&amp;!s.apagado)?q0:null,d=q?q.r:s,v=q?qv:sv,ok=d&amp;&amp;!d.apagado;
+   return{r,d:ok&amp;&amp;!v?d:null,mudou:ok&amp;&amp;v?d:null,cru:d,est:q?q.est:d?'ok':'',erro:q?q.erro||'':''}},
   todas(){const o=this.cru(),R=[];for(const x of Object.values(o.dias))for(const r of Object.values(x.itens||{}))if(r.tipo==='parada')R.push(this.junta(o,r));return R},
   ini:x=>Date.parse(x.d&amp;&amp;x.d.inicioEm||x.r.inicioEm),
   fim:x=>{const v=x.d&amp;&amp;x.d.inicioEm?x.d.fimEm:x.r.fimEm;return v?Date.parse(v):null},
@@ -76625,7 +76688,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   faltam(){return this.pode()?this.lista().filter(x=>!x.d):[]},
   doTurno(data,t){return this.pode()?this.lista().filter(x=>x.r.dia===data&amp;&amp;String(x.r.turno)===String(t)):[]},
   /* decisão de uma parada, para a lista do operador. '' = ainda sem resposta */
-  resposta(r){const x=this.junta(this.cru(),r);if(!x.d)return'';const f=x.d.inicioEm&amp;&amp;x.d.fimEm?', das '+PAR.R.hm(Date.parse(x.d.inicioEm))+' às '+PAR.R.hm(Date.parse(x.d.fimEm)):'';
+  resposta(r){const x=this.junta(this.cru(),r);if(!x.d)return'';const f=this.acertou(x)?', das '+PAR.R.hm(Date.parse(x.d.inicioEm))+' às '+PAR.R.hm(Date.parse(x.d.fimEm)):'';
    return x.d.escolha==='linha'?'O líder confirmou: parou a linha'+(x.d.causaMaq&amp;&amp;x.d.causaMaq!==r.maq?' por causa de '+this.maq(x.d.causaMaq):'')+f:x.d.escolha==='maquina'?'O líder respondeu: só a máquina'+f:'O líder juntou a outra parada'},
 
   /* ---- decidir ---- */
@@ -76637,18 +76700,22 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    if(!o&amp;&amp;!s&amp;&amp;!(q&amp;&amp;q.saiu)){delete c.dec[k];return}
    const b={v:1,tipo:'decisao',id:k,dia:r.dia,turno:r.turno,porId,aparelho:ls.get(PAR.K+'.ap')||'cel-'+PAR.sorte(),criadoEm:a&amp;&amp;Date.parse(a.criadoEm)<=agora?a.criadoEm:iso(agora),editadoEm:iso(a?Math.max(agora,Date.parse(a.editadoEm)+1):agora),parada:r.id};
    const v=o||{escolha:a.escolha,causaMaq:a.causaMaq,juntarA:a.juntarA};for(const x of['escolha','causaMaq','juntarA','inicioEm','fimEm','obs'])if(v[x])b[x]=v[x];if(!o)b.apagado=true;
-   c.dec[k]={r:b,est:'fila',saiu:!!(q&amp;&amp;q.saiu)}},
+   else{if(!b.inicioEm&amp;&amp;r.fimEm){b.inicioEm=r.inicioEm;b.fimEm=r.fimEm}if(b.escolha!=='linha')b.causaMaq=r.maq}
+   c.dec[k]={r:b,est:'fila',saiu:!!(q&amp;&amp;q.saiu),v:this.visto(r)}},
   /* volta ao que era antes do último toque; o que já foi ao Drive vai de novo, com a resposta anterior */
   desfazer(){const z=this.dz,e=PERF.eu();if(!z||!e)return;const ok=this.grava(c=>{for(const[id,a]of Object.entries(z.antes)){const k='dec-'+id.slice(4),r=((c.dias[this.diaId(id)]||{}).itens||{})[id],q=c.dec[k];if(!r)continue;
      if(q&amp;&amp;!q.saiu){if(a.q)c.dec[k]=a.q;else delete c.dec[k]}else this.poe(c,r,a.d,e.id)}});if(ok){clearTimeout(this.tdz);this.dz=null}this.avisa();this.agenda(200)},
-  n(){return Object.values(this.cru().dec).filter(x=>x.est!=='ok').length},
+  n(){return Object.values(this.cru().dec).filter(x=>x.est!=='ok'&amp;&amp;x.est!=='mudou').length},
 
   /* ---- Drive ---- */
   agenda(ms){clearTimeout(this.t);this.t=setTimeout(()=>{this.t=0;this.esvaziar()},ms)},
   esvaziar(){if(this.indo)return this.indo;const f=()=>this.rodada();
    return this.indo=(navigator.locks?.request?navigator.locks.request('linha-lid',f):f()).catch(()=>'resposta').then(e=>{this.indo=null;this.erro=e||'';this.avisa();const L=Object.values(this.cru().dec).filter(x=>x.est==='fila');if(!L.length||this.dz)return;
     if(!e)return this.agenda(500);if(e!=='desligado'&amp;&amp;navigator.onLine!==false){this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.agenda(this.espera)}})},
-  async rodada(){const preso=x=>!!this.dz&amp;&amp;x.r.parada in this.dz.antes,F=()=>Object.values(this.cru().dec).filter(x=>x.est==='fila'&amp;&amp;!preso(x));if(!F().length)return'';const e=await PAR.capaz();if(e)return e;await PAR.aparelho();const ap=ls.get(PAR.K+'.ap')||'cel-'+PAR.sorte();let fora='';
+  async rodada(){const preso=x=>!!this.dz&amp;&amp;x.r.parada in this.dz.antes,F=()=>Object.values(this.cru().dec).filter(x=>x.est==='fila'&amp;&amp;!preso(x));if(!F().length)return'';const e=await PAR.capaz();if(e)return e;
+   /* resposta que esperou: antes de mandar, relê a parada. Se ela mudou, a resposta não vai */
+   const dv=[...new Set(F().map(x=>this.diaId(x.r.parada)))].filter(d=>!(Date.now()-((this.cru().dias[d]||{}).em||0)<6e4));if(dv.length){if(this.lendo)await this.lendo;const er=await this.ler(dv);if(er)return er;if(!F().length)return''}
+   await PAR.aparelho();const ap=ls.get(PAR.K+'.ap')||'cel-'+PAR.sorte();let fora='';
    for(const p of new Set(F().map(x=>x.r.porId))){const V=F().filter(x=>x.r.porId===p).slice(0,PAR.LOTE),regs=V.map(x=>({...x.r,aparelho:ap}));if(!regs.length)continue;
     if(!this.grava(c=>{for(const r of regs)if(c.dec[r.id]){c.dec[r.id].saiu=true;c.dec[r.id].r.aparelho=ap}}))return'resposta';
     const j=await PAR.post(p,ap,regs);if(!j.ok){if(PAR.GERAL.includes(j.erro))return j.erro;fora=j.erro;continue}const Q=new Map(j.resultados.filter(Boolean).map(r=>[r.id,r]));let seg='';
@@ -76663,6 +76730,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   ler(dias){if(this.lendo)return this.lendo;return this.lendo=(async()=>{const e=await PAR.capaz();if(e)return e;const eu=PAR.id(),ap=ls.get(PAR.K+'.ap');
     for(const dia of dias){const rev=+(this.cru().dias[dia]||{}).rev||0,j=await PAR.pede('regLer',eu,ap,{dia,rev});if(!j.ok)return j.erro;
      if(!this.grava(c=>{const D=c.dias[dia]||(c.dias[dia]={rev:0,itens:{}});D.em=Date.now();if(j.semMudanca)return;if(+j.rev<rev)D.itens={};D.rev=+j.rev||0;for(const r of Array.isArray(j.itens)?j.itens:[])if(r&amp;&amp;(r.tipo==='parada'||r.tipo==='decisao')){const{outras,...x}=r;D.itens[r.id]=x}
+       for(const q of Object.values(c.dec)){const r=D.itens[q.r.parada];if(r&amp;&amp;q.est==='fila'&amp;&amp;q.v&amp;&amp;!q.r.apagado&amp;&amp;this.outra(q.v,r))q.est='mudou'}
        /* sai do celular o dia antigo em que tudo já foi respondido */
        const lim=this.nDias(15)[14];for(const k of Object.keys(c.dias))if(k<lim)delete c.dias[k];for(const k of Object.keys(c.env))if(this.diaId(k)<lim)delete c.env[k]}))return'armazenamento'}
     return''})().catch(()=>'resposta').then(e=>{this.lendo=null;this.erroLer=e;this.avisa();return e})},
@@ -76678,7 +76746,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* ---- para a plataforma: parada e decisão juntas, com a hora em que a última das duas entrou no Drive ---- */
   item(x){const r=x.r,d=x.d,hora=v=>!v?'':v.recebidoEm||v.editadoEm,t=[hora(r),hora(x.cru)].filter(Boolean).sort().pop();
    return{a:'parada-operador',v:1,id:r.id,editadoEm:t,d:r.dia,t:r.turno,maq:r.maq,botao:r.botao,...(r.cod?{cod:r.cod}:{}),ini:r.inicioEm,...(r.fimEm?{fim:r.fimEm}:{}),...(r.motivo?{mot:r.motivo}:{}),...(r.obs?{obs:r.obs}:{}),porId:r.porId,...(r.relogioMin?{relogioMin:r.relogioMin}:{}),...(r.apagado?{apagado:true}:{}),
-    ...(d&amp;&amp;!r.apagado?{dec:{esc:d.escolha,porId:d.porId,...(d.causaMaq?{causaMaq:d.causaMaq}:{}),...(d.juntarA?{juntarA:d.juntarA}:{}),...(d.inicioEm?{ini:d.inicioEm,fim:d.fimEm}:{}),...(d.obs?{obs:d.obs}:{})}}:{})}},
+    ...(d&amp;&amp;!r.apagado?{dec:{esc:d.escolha,porId:d.porId,...(d.causaMaq&amp;&amp;d.escolha==='linha'?{causaMaq:d.causaMaq}:{}),...(d.juntarA?{juntarA:d.juntarA}:{}),...(this.acertou(x)?{ini:d.inicioEm,fim:d.fimEm}:{}),...(d.obs?{obs:d.obs}:{})}}:{})}},
   marca:p=>{const{editadoEm,...q}=p;return JSON.stringify(q)},
   /* relógio do celular adiantado: a correção vai sempre com hora depois da que já foi, senão a plataforma a toma por antiga */
   depois(o,p){const e=o.env[p.id];if(e&amp;&amp;e.m!==this.marca(p)&amp;&amp;!(p.editadoEm>e.em))p.editadoEm=new Date(Date.parse(e.em)+1).toISOString();return p},
@@ -79707,70 +79775,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.14",
-      "sha256": "eaefe220bcceb434df4005de1923e076d7dfeebe0b0022d13281be9ffd408a2d",
-      "bytes": 3188197
+      "sha256": "6aa7a2235784f2b7660f3e63c62cd69ce0fbfc05705858a7f456911aa6af4fa8",
+      "bytes": 3195956
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "417c914cdac08cce61acf031ea79be5535c6d3ee7c1791cebcbfade30d776bba",
-      "bytes": 1395867
+      "sha256": "e8ca306a3d26924963b4b15528784b2cb981875a83550c1879f692c8e23d77b5",
+      "bytes": 1396142
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.7",
-      "sha256": "5e8a0aa9266d43b7431e35c63e12e9201550196018e471207b1cec14a5f7b36d",
-      "bytes": 2015966
+      "sha256": "af3715bf418459b88a0683ff4e3388d828d1ff89e651456ea5f564c987ff52ef",
+      "bytes": 2016241
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "93fb5d0b064d346f7802a9c0b6a5480e831e0b8136a717efaa74955c75e726e8",
-      "bytes": 1193665
+      "sha256": "b0cb93b252c932b88d3e520930b7ab3ac76965c854be20bd176cf80f0e8a42a5",
+      "bytes": 1193940
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "ec25f1105d984c9dcc8d6471fc3ed5ffd3911e4fc923eb9d0dbe60dc325bfa14",
-      "bytes": 1112064
+      "sha256": "13279b6f09d212428183f12afd7433373d72744d609d26c65f520469249b6595",
+      "bytes": 1112339
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "ce4484efad4ecdfb392f12670e357b0a509be4947be81e3b9436e748cc0d9eff",
-      "bytes": 1056153
+      "sha256": "6735858d54449bc79c434fe1315efbc7da9f4102652d21cedc19909805b80378",
+      "bytes": 1056428
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "11c5225fd937f1399e5eb7118228e5d5fee7bc79fd889363a4d5067bed12de37",
-      "bytes": 1934442
+      "sha256": "4d3942861abbb3226e113df197b37418dd807119a7accc24ce605ed226b02074",
+      "bytes": 1934717
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "d7c5752187a9fa61c68ee9672da49e3d5920da4fd74e1cc20f087b6ca757d114",
-      "bytes": 888842
+      "sha256": "c7afe158470976870b3c40d2c41da0630ddcfd16eae1679fc6d2fb79da7a95cc",
+      "bytes": 889117
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "35014ed360ac9d9328fec3eebc3fdb3ee8b9e533dd20eb42c5af1d93e08db99e",
-      "bytes": 2062238
+      "sha256": "3ad4b4d55f4d5a30158c1fad7ec05072a420b2f3c220886677c32617a24185bf",
+      "bytes": 2062513
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "f93535d7f353abe931d7ff346bd52bcf83bf77cac4913c73c7fb381f15e16699",
+  "enginesSha256": "7fa278c4930291bac59188e2e7e17c644ff875acfdebdd00c8b0792e2fcb8f96",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

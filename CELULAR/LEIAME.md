@@ -323,6 +323,8 @@ Quem confirma: perfil com **Confirma as paradas dos operadores** (Administraçã
    - **Outra máquina ou outra hora:** para acertar antes de responder.
 3. Menu › Dados e envio › **Enviar para a plataforma**. Na plataforma: Importações › 07 › **Gravar na Produção**.
 
+Se o operador corrigir a hora ou a máquina depois da sua resposta, a parada volta para a lista com **Mudou depois da sua resposta**. Responda de novo.
+
 Não digite no turno a parada que já foi confirmada: o Meu turno mostra quais são. Parada sem resposta não impede fechar o turno.
 
 Na Produção, se já houver outra parada no mesmo horário, escolha **Juntar** ou **São duas**. Com o turno fechado, a parada fica em **Chegaram depois**: reabra o turno para ela entrar.
