@@ -34,7 +34,7 @@ const ler = (p, pasta) => p.evaluate(async pasta => { const r = await (await nav
     const f = await (await a.p.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 30000 })).contentFrame();
     await f.waitForSelector('#cnId', { timeout: 30000 }); await a.p.waitForTimeout(2500);
     assert.equal(await f.evaluate(() => Cad.fonte), 'nenhum', 'a Administração trata o arquivo vazio como ausente');
-    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '482915'; document.querySelector('#cnS2').value = '482915'; document.querySelector('#cadNovoVazio').click(); });
+    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '4825'; document.querySelector('#cnS2').value = '4825'; document.querySelector('#cadNovoVazio').click(); });
     await a.p.waitForFunction(() => document.querySelector('.porta-login'), null, { timeout: 30000 });
     const doc = JSON.parse(await ler(a.p, 'Zero-Byte-Ficticio'));
     assert.equal(doc.rev, 1); assert.equal(doc.usuarios.length, 1); assert.equal(doc.usuarios[0].perfil, 'ADMIN');
