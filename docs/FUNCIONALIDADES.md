@@ -100,17 +100,24 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 | `await guarda(P)` | Caminho das telas. Só termina com tudo guardado; se falha, nada entrou. `receber(P)` responde na hora, mas só vale depois de `await r.gravou`. |
 | `lista(tipo)`, `pendentes(tipo)`, `item(k)` | Cópias, da memória. Tipos: `mt`, `pa`, `mm`, `rt`, `ck`, `md`, `cd`, `x`. |
 | `await corpo(k)` | Documento inteiro do checklist. O item traz só o resumo. |
-| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. **"Gravar tudo que está certo" usa só `gravar`.** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
+| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. Não sabe da base: também dá `gravar` quando a página tem uma pergunta pendente. **Quem grava de uma vez filtra por `naCaixa()` da página (`vacCelDona`).** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
 | `painel()`, `proximo(aqui)`, `DONAS` | Contagem por tipo e ordem das páginas donas. |
 | `marcarVarios([[k, st, extra, p]])` | Uma gravação para muitos. Com `p`, o pacote usado, um registro mais novo que chegou no meio continua pendente. |
 | `confere(tipo, na)` | A página dona diz se o item está na base. Só responde "não está" com a pasta confirmada. É o que marca gravado. |
 | `aoMudar(f)` | Avisa quem desenha; devolve a função que desliga. |
 
-- **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). A entrega 17 chama esses caminhos; não grava base de outra página (contrato 1).
+- **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). O **Gravar tudo de uma vez** chama esses caminhos; não grava base de outra página (contrato 1).
+- **Gravar tudo de uma vez (entrega 17):** um botão em Importações › 07. Confere, mostra o resumo por página e só grava com o sim da pessoa.
+  - **Como funciona:** a Administração abre a página dona em segundo plano (`vacAppHost.pagina(id)`). A página relê a pasta, separa e grava (`vacCelDona.resumo()` e `gravar(quem)`, em comum/interface). Cada motor se apresenta com `vacCelDona.liga({...})`.
+  - **Precisam de você:** nada disto entra sozinho: duas versões ou pergunta pendente, pessoa sem código ou fora do cadastro, parada sem resposta do líder, aviso do cadastro, turno fechado, item apagado na página, OS ou checklist com aviso. Cada grupo mostra o motivo e o próximo passo. Propostas de modelos e de cadastro continuam com aprovação própria.
+  - **Gravado** só conta depois que a pasta confirma. Falha em uma página não para as outras. Gravar de novo continua de onde parou, sem dobrar.
+  - **Pessoa e permissão:** conferidas antes de cada item. Se mudarem no meio, o resto não entra.
+  - **Parou no meio (F5 ou aba fechada):** a tela avisa. Duas abas da mesma estação não gravam juntas.
+  - **Duas estações:** o turno já gravado pela outra não entra de novo. Se ela gravou dados diferentes, o turno fica na caixa com o motivo.
 - **Muitos de uma vez:** `EqImp.emLote` grava em fatias curtas, com uma cópia da fila e uma marca na caixa por fatia. Serve de modelo.
 - **Não mudou:** fórmulas, bases, exports e o que o celular envia.
 - **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
-- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem) e `caixa-unica` (modo normal com pasta).
+- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-tudo` e `caixa-tudo-duas` (gravar de uma vez, com uma e duas estações).
 
 ## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
 
