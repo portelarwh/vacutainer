@@ -95,6 +95,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | D17 | Aguardando decisão, sem pressa | **O que é:** Líder e Supervisor lançarem em Equipamentos. Sem isso, não gravam o resultado do checklist do celular. **Recomendação:** sim. |
 | D29 | Aguardando decisão, sem pressa | **O que é:** abrir Equipamentos num dia novo grava a base (CTRP-01, não reproduzido). **Recomendação:** gravar só quando alguém muda algo. |
 | D30 | Aguardando decisão, sem pressa | **O que é:** regras da limpeza: gatilho de cada nível, se N1 e N2 são com a linha parada e quem verifica no 3º turno. **Recomendação:** N1 todo dia, N2 por semana, N3 por mês em parada programada. |
+| D31 | Aguardando decisão, sem pressa | **O que é:** o MTBS ainda desconta duas vezes a hora em que a linha e a máquina pararam juntas; o MTBF já desconta uma (A8 só autorizou o MTBF). Exemplo: 22 h hoje, 22,5 h com desconto único. **Recomendação:** descontar uma vez também no MTBS. |
 
 ### IND-BLOCOS · especificação
 

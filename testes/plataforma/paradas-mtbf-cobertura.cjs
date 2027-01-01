@@ -10,9 +10,9 @@
 //     máquina 08:00 a 09:00 (60, quebra) e linha 08:30 a 09:30 (60): juntas, 08:00 a 09:30 = 90 min. Operando = 480 − 90 = 390 min = 6,5 h (antes: 480 − 120 = 360 = 6 h).
 //     A mesma coisa na "MTBF da linha" da Visão geral. Sem horas em comum (linha 10:00 a 11:00): 480 − 120 = 360 = 6 h, igual a antes.
 //     Sem horário que feche com os minutos, soma como veio: 360 min = 6 h, igual a antes.
-//  G3 não mudam: MTTR, quebras, tempo parado, disponibilidade e, em G1, MTBS.
+//  G3 não mudam: MTTR, quebras, tempo parado, disponibilidade e MTBS (A8 só autoriza o MTBF; em G2 o MTBS segue 480 − 120 = 360 = 6 h).
 //  G4 a mesma resposta na tabela de Equipamentos, no detalhe, na Visão geral, no relatório, no resumo publicado e na ficha do Equipamentos.
-//  G5 sem nenhuma parada no período, a Visão geral e o relatório mostram "—", nunca zero.
+//  G5 sem nenhuma parada e sem dado no período, a Visão geral e o relatório mostram "—"; com o turno lançado na Produção, zero (ver paradas-cobertura-dado).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 const falhas = [], conf = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); console.log((x === y ? 'ok    ' : 'FALHA ') + m + (x === y ? ' = ' + x : ': esperado ' + y + ', veio ' + x)); if (x !== y) falhas.push(m); };
@@ -70,7 +70,7 @@ const falhas = [], conf = (a, b, m) => { const x = JSON.stringify(a), y = JSON.s
     const maq = ['m', {}], lin = o => ['l', { equipamento: 'LINHA', codigo: 'AJP', ...o }];
     const junta = await um([maq, lin({ inicio: '08:30', fim: '09:30' })]);
     conf(tres(junta), ['6,5 h', '6,5', '6,5'], 'G2 linha e máquina na mesma hora contam uma vez (antes: 6,0)');
-    conf([junta.num.mttr, junta.num.nQ, junta.num.min, junta.num.disp], [60, 1, 60, 0.875], 'G3 MTTR, quebras, tempo parado e disponibilidade iguais a antes');
+    conf([junta.num.mttr, junta.num.nQ, junta.num.min, junta.num.disp, junta.num.mtbs], [60, 1, 60, 0.875, 6], 'G3 MTTR, quebras, tempo parado, disponibilidade e MTBS iguais a antes');
     conf(tres(await um([maq, lin({ inicio: '10:00', fim: '11:00' })])), ['6,0 h', '6,0', '6,0'], 'G2 sem hora em comum: igual a antes');
     conf(tres(await um([maq, lin({ inicio: null, fim: null })])), ['6,0 h', '6,0', '6,0'], 'G2 sem horário: soma como veio, igual a antes');
     // G4 · resumo publicado, detalhe e ficha do Equipamentos (setembro: 30 turnos sem dado e 1 quebra; novembro: completo)
@@ -80,8 +80,9 @@ const falhas = [], conf = (a, b, m) => { const x = JSON.stringify(a), y = JSON.s
     conf(await f.evaluate(() => { abrirEquip('EQ-A'); const c = [...document.querySelectorAll('.card')].find(x => /MTBF \(h\)/.test(x.textContent)), L = [...c.querySelectorAll('tr')].filter(t => t.querySelector('td')).map(t => t.children[2].textContent.trim()); document.querySelectorAll('.overlay').forEach(x => x.remove()); return L; }), ['47,0', 'poucos dados'], 'G4 detalhe do equipamento, por mês');
     const porMes = await f.evaluate(() => calcExports(Store.data).porEquipamentoMes);
     // G5
-    const vazio = await f.evaluate(() => { $g.filtro('2026-11-29', '2026-11-29'); App.go('geral'); const k = relParadas().blocos[0].itens; return { tela: ['Tempo de parada', 'Quebras', 'MTBF da linha', 'MTTR', 'Microparadas', 'Código temporário'].map($g.kpi), rel: k.slice(0, 3).map(x => x[1]), bom: document.querySelectorAll('#main .pux-kpis-main .v.good').length }; });
-    conf(vazio, { tela: ['—', '—', '—', '—', '—', '—'], rel: ['—', '—', '—'], bom: 0 }, 'G5 dia sem nenhuma parada registrada: "—", sem verde');
+    const vazio = await f.evaluate(() => { $g.filtro('2026-09-29', '2026-09-29'); App.go('geral'); const k = relParadas().blocos[0].itens; return { tela: ['Tempo de parada', 'Quebras', 'MTBF da linha', 'MTTR', 'Microparadas', 'Código temporário'].map($g.kpi), rel: k.slice(0, 3).map(x => x[1]), bom: document.querySelectorAll('#main .pux-kpis-main .v.good').length }; });
+    conf(vazio, { tela: ['—', '—', '—', '—', '—', '—'], rel: ['—', '—', '—'], bom: 0 }, 'G5 dia sem parada e sem dado: "—", sem verde');
+    conf(await f.evaluate(() => { $g.filtro('2026-11-29', '2026-11-29'); App.go('geral'); return [...['Tempo de parada', 'Quebras'].map($g.kpi), ...relParadas().blocos[0].itens.slice(0, 2).map(x => x[1])]; }), ['0 min', '0', '0 min', '0'], 'G5 dia lançado na Produção, sem parada: zero de verdade');
     conf(await f.evaluate(() => { $g.filtro('2026-11-02', '2026-11-02'); F.eq = 'EQ-B'; App.go('geral'); return [$g.kpi('Tempo de parada'), $g.kpi('Quebras')]; }), ['0 min', '0'], 'G5 dia com paradas, máquina filtrada sem nenhuma: zero de verdade');
     await page.evaluate(() => { location.hash = '#/equip?rota=%23aba%3Dequip'; });
     const e = await require('./quadro-pronto.cjs')(page, 'Módulo Equipamentos'); await e.waitForFunction(() => typeof Ext !== 'undefined' && typeof render === 'function' && Store.data, null, { timeout: 30000 });

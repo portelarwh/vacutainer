@@ -17,15 +17,18 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.evaluate(() => { location.hash = '#/paradas'; });
     const f = await (await page.locator('iframe[title="Módulo Paradas"]').elementHandle()).contentFrame();
     await f.waitForFunction(() => typeof statsEquip === 'function' && Store && Store.data && Store.data.eventos, null, { timeout: 20000 });
-    const r = await f.evaluate(() => {
-      // N-MTBF (01/01/2027): com menos da metade dos turnos com dado o MTBF é "poucos dados"; aqui a Produção manda o tempo dos turnos do dia
-      Ext.oee = { ...(Ext.oee || { exportsVersion: 1 }), tempoProgramadoTurnos: Cad.turnos().map(t => ({ dia: '2026-11-20', turno: t.codigo, minutosProgramados: 480, semProducao: null, fechado: true })) };
+    // dois casos: tempo estimado pelo cadastro dos turnos (o de sempre; o Forms importado cobre o dia, N-MTBF 01/01/2027) e tempo medido pela Produção
+    for (const medido of [false, true]) {
+    const r = await f.evaluate(medido => {
+      Store.data.importacoes = medido ? [] : [{ id: 'imp-dia', de: '2026-11-20', ate: '2026-11-20', erros: 0 }];
+      const turnos = Cad.turnos().map(t => ({ dia: '2026-11-20', turno: t.codigo, minutosProgramados: 470, semProducao: null, fechado: true }));
+      Ext.oee = { ...(Ext.oee || { exportsVersion: 1 }), porDia: [], tempoProgramadoTurnos: medido ? turnos : [] };
       const q = Store.data.eventos.find(e => classe(e) === 'quebra') || Store.data.eventos[0];
       const mk = (id, ini, fim, min, extra = {}) => ({ ...q, id, dia: '2026-11-20', inicio: ini, fim, minutos: min, ocorrencias: 1, equipamento: q.equipamento, ...extra });
       const dia = '2026-11-20', stat = L => { const S = statsEquip(L, dia, dia, '', L); const x = S.find(s => s.eq === q.equipamento) || S[0]; return { min: x.min, disp: x.disp, mtbf: x.mtbf, mttr: x.mttr, nQ: x.nQ }; };
-      const prog = programado([mk('p', '08:00', '09:00', 60)], dia, dia, '').min;
+      const P = programado([mk('p', '08:00', '09:00', 60)], dia, dia, ''), prog = P.min;
       return {
-        prog,
+        prog, fonte: P.fonte,
         sobre: stat([mk('a', '08:00', '09:00', 60), mk('b', '08:30', '09:30', 60)]),                 // 08:00–09:30 = 90 min
         dentro: stat([mk('a', '08:00', '10:00', 120), mk('b', '08:30', '09:00', 30)]),               // contida: 120
         separadas: stat([mk('a', '08:00', '09:00', 60), mk('b', '10:00', '11:00', 60)]),             // 120 (sem sobreposição)
@@ -34,7 +37,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
         eqDistintos: minUniao([mk('a', '23:30', '00:30', 60), mk('b', '00:00', '01:00', 60, { dia: '2026-11-21', equipamento: 'OUTRO' })]),
         semHorario: stat([mk('a', '08:00', '09:00', 60), mk('b', null, null, 45, { ocorrencias: 3 })]), // 60 + 45
       };
-    });
+    }, medido);
+    assert.equal(r.fonte, medido ? 'OEE' : 'estimado', 'fonte do tempo programado');
     const disp = m => +(1 - m / r.prog).toFixed(6);
     assert.ok(r.prog > 0, 'tempo programado conhecido: ' + r.prog);
     assert.equal(+r.sobre.disp.toFixed(6), disp(90), `sobreposta: disponibilidade pela união (90 min) ${JSON.stringify(r.sobre)}`);
@@ -50,7 +54,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(+r.semHorario.mttr.toFixed(4), +(105 / 4).toFixed(4), 'MTTR = minutos de quebra ÷ ocorrências: ' + r.semHorario.mttr);
     const opH = (r.prog - 105) / 4 / 60;
     assert.equal(+r.semHorario.mtbf.toFixed(4), +opH.toFixed(4), 'MTBF = tempo operando ÷ ocorrências: ' + r.semHorario.mtbf);
-    console.log('ok disponibilidade: sobreposição conta uma vez (90 em vez de 120), contida, meia-noite e sem horário; sem sobreposição não muda; MTTR/MTBF por ocorrência');
+    console.log('ok ' + r.fonte + ' · disponibilidade: sobreposição conta uma vez (90 em vez de 120), contida, meia-noite e sem horário; sem sobreposição não muda; MTTR/MTBF por ocorrência');
+    }
     assert.ok(!erros.length, erros.join(' | '));
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error('FALHA', e && e.message || e); process.exit(1); });

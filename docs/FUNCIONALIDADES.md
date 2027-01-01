@@ -1083,20 +1083,23 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 
 ## N-MTBF · MTBF com "poucos dados" e sem desconto em dobro (01/01/2027)
 
-Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão no teste `paradas-mtbf-cobertura`.
+Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão nos testes `paradas-mtbf-cobertura` e `paradas-cobertura-dado`.
 
-- **Turno com dado:** a Produção mandou o tempo dele, ou há parada registrada nele, de qualquer máquina. A segunda parte existe porque a Produção publica 120 dias e o Paradas mostra 13 meses.
+- **Turno com dado:** foi lançado na Produção, ou o dia está coberto por uma importação do Forms sem erro (a mesma regra da comparação antes e depois), ou há parada registrada nele, de qualquer máquina. Turno aberto sem lançamento não conta; turno marcado como sem produção não programada conta.
+  - A Produção publica 120 dias e o Paradas mostra 13 meses. Com o Forms importado, o número do mês antigo não some. Mês antigo só com paradas lançadas à mão vale pelos turnos com parada.
+  - O export `tempoProgramadoTurnos` da Produção ganhou `semLancamento: true` (aditivo) no turno aberto sem lançamento.
 - **Poucos dados:** com menos da metade dos turnos do período com dado, o MTBF mostra "poucos dados" e diz quantos turnos têm dado. Metade exata mostra o número. Sem quebra continua "—".
-- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. No "MTBF da linha", o mesmo vale para máquinas paradas na mesma hora. Parada sem horário que feche com os minutos soma como veio.
+- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. O "MTBF da linha" une também as máquinas: duas paradas na mesma hora descontam uma vez, e as quebras das duas contam. Parada sem horário que feche com os minutos soma como veio.
 - **Onde:** Visão geral, Equipamentos, detalhe do equipamento, relatório do Paradas e ficha do Equipamentos. No resumo publicado, `mtbfH` sai nulo com `mtbfPoucosDados: true` (aditivo).
-- **MTBS:** usa o mesmo tempo de operação, então também deixa de descontar em dobro. Não tem "poucos dados", que foi autorizado só para o MTBF.
-- **Não mudaram:** MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
+- **Mês do gráfico:** o clique no mês corrente filtra até hoje, não até o dia 31. Tela, relatório e resumo publicado dão o mesmo número.
+- **Não mudaram:** MTBS (segue descontando linha e máquina em separado; D31 em PENDENCIAS), MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
 - **Ficha do equipamento:** "Parado" diz "da Produção" e "Paradas" diz "do módulo Paradas". Sem o resumo do Paradas, "—".
 
 ## PARADAS-DIA · Atalhos do dia, código com busca e meta no Resumo (01/01/2027)
 
 - **Paradas, filtro:** Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta. A lista Atalho continua contando a partir do último dia com parada.
-- **Período sem nenhuma parada registrada:** a Visão geral e o relatório mostram "—", não zero. Com parada de outra máquina no período, o zero da máquina filtrada é verdadeiro e aparece.
+- **Dia virando:** com Hoje, Ontem ou 7 dias ligado, o período acompanha o dia da planta. Data mudada à mão fica como está.
+- **Período sem nenhuma parada:** com turno com dado (regra do N-MTBF) ou dia sem produção, a Visão geral e o relatório mostram zero. Sem dado nenhum, "—". Com dado em parte do período, zero e quantos turnos têm dado.
 - **Lançar parada:** o código vem de uma lista com busca por nome, número ou letras, com os da máquina primeiro. Velocidade e Qualidade ficam fora, como na ficha da parada.
 - **Relatórios › Resumo da linha (tela, CSV, HTML e PDF):** OEE e Produção boa dizem a meta publicada, a mesma do resumo executivo. Sem meta publicada, não dizem nada.
 - **Teste:** `paradas-dia`.
@@ -1128,8 +1131,9 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
   - Grava um apontamento com `txt`, `porId` e `consertoMin` (campo aditivo, fora de `cel`), na mesma alteração que muda a situação. Zero vale (só acompanhou); em branco nunca vira zero.
   - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
   - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
-  - Se outra estação mudou a OS com a janela aberta, nada é gravado e o texto continua na janela.
-- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores) e `man-concluir` (conclusão no computador).
+  - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
+  - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado.
+- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 

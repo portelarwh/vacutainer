@@ -18735,7 +18735,7 @@ const Exports = (() => {
         dia: d.date, turno: sr.ps.snap.code || sr.ps.snap.name,
         minutosProgramados: r4(Math.max(0, (sr.porDia ? sr.aggTempo : sr.r).netMin)),   /* LANC-03 · no modo Dia o tempo do turno continua conhecido */
         semProducao: sr.ps.off ? (sr.ps.offType === 'np' ? 'não programado' : 'programado') : null,
-        fechado: /^fechad/i.test(d.status || '') || /^fechad/i.test(sr.ps.status || '')
+        fechado: /^fechad/i.test(d.status || '') || /^fechad/i.test(sr.ps.status || ''), ...(semLanc || Engine.turnoSemLancamento(res, sr) ? { semLancamento: true } : {})   /* N-MTBF: aditivo; o tempo é o planejado, mas nada foi lançado */
       });
       if (d.date >= pe90) pePorDia.push({ d, res });
       if (d.date >= d60) {
@@ -43947,8 +43947,14 @@ const F={de:null,ate:null,eq:'',area:'',turno:'',cls:'',grupo:'',q:'',
 /* PARADAS-DIA (01/01/2027) · Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta; os atalhos antigos continuam contando do último dia com parada */
 const ATALHO_DIA=[['hoje','Hoje',0,0],['ontem','Ontem',-1,-1],['7d','7 dias',-6,0]];
 const atalhoDia=([,,a,b])=>{const h=todayISO();return[addDays(h,a),addDays(h,b)]};
-/* período sem nenhum registro, de nenhuma máquina: ausência, não zero */
-const SEM_REG='sem parada registrada no período',semRegistro=all=>!F.apply(all,{eq:1,area:1,cls:1,grupo:1}).length;
+/* o dia da planta virou com um atalho ligado: o período acompanha (Hoje continua sendo hoje). Data mudada à mão desliga */
+let atalhoVivo=null;
+function usarAtalhoDia(id){[F.de,F.ate]=atalhoDia(ATALHO_DIA.find(A=>A[0]===id));atalhoVivo={id,de:F.de,ate:F.ate,hoje:todayISO()}}
+const atalhoVirou=()=>!!atalhoVivo&amp;&amp;atalhoVivo.de===F.de&amp;&amp;atalhoVivo.ate===F.ate&amp;&amp;atalhoVivo.hoje!==todayISO();
+/* período sem nenhuma parada, de nenhuma máquina: só é ausência ("—") se também não há turno com dado (programado › semDado). Com dado, zero é zero */
+const SEM_REG='sem parada registrada no período',semParada=all=>!F.apply(all,{eq:1,area:1,cls:1,grupo:1}).length,semRegistro=(all,P)=>semParada(all)&amp;&amp;P.semDado;
+/* período sem parada e com dado em parte dos turnos: o zero vale para eles, e a tela diz quantos */
+const zeroParcial=(all,P)=>semParada(all)&amp;&amp;P.comDado<P.esperados?' · '+dadoTurnos(P):'';
 function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,eqs=Cad.eqs.filter(e=>e.ativo&amp;&amp;(!S||S.has(String(e.codigo))));
  return`<div class="filters"><div class="seg atalho-dia" role="group" aria-label="Período rápido">${ATALHO_DIA.map(A=>{const[a,b]=atalhoDia(A),on=F.de===a&amp;&amp;F.ate===b;return`<button type="button" data-atdia="${A[0]}" class="${on?'on':''}" aria-pressed="${on}" title="${a===b?br(a):br(a)+' a '+br(b)}">${A[1]}</button>`}).join('')}</div><label>De<input type="date" id="fDe" value="${F.de||''}"></label><label>Até<input type="date" id="fAte" value="${F.ate||''}"></label>
  <label class="vk-opt">Atalho<select id="fAt"><option value="">—</option><option value="30">últimos 30 dias</option><option value="90">últimos 90 dias</option><option value="180">últimos 180 dias</option><option value="365">últimos 12 meses</option><option value="all">tudo</option></select></label>
@@ -43960,7 +43966,7 @@ function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,
 function wireFiltros(){const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{fn(el.value);App.render()}};
  on('#fDe',v=>F.de=v);on('#fAte',v=>F.ate=v);on('#fEq',v=>F.eq=v);on('#fAr',v=>{F.area=v;if(v&amp;&amp;F.eq&amp;&amp;!areaEq().codigos(v).has(F.eq))F.eq='';if(!v&amp;&amp;VIEWS.pareto.dim==='subs')VIEWS.pareto.dim='codigo'});on('#fTu',v=>F.turno=v);on('#fCl',v=>F.cls=v);
  on('#fAt',v=>{if(!v)return;const ev=eventosTodos();if(v==='all'){F.de=ev.reduce((m,e)=>!m||e.dia<m?e.dia:m,'')||null;F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||null}else{F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();F.de=addDays(F.ate,-(+v))}});
- $$('#main [data-atdia]').forEach(b=>b.onclick=()=>{[F.de,F.ate]=atalhoDia(ATALHO_DIA.find(A=>A[0]===b.dataset.atdia));App.render();$('#main [data-atdia="'+b.dataset.atdia+'"]')?.focus({preventScroll:true})});
+ $$('#main [data-atdia]').forEach(b=>b.onclick=()=>{usarAtalhoDia(b.dataset.atdia);App.render();$('#main [data-atdia="'+b.dataset.atdia+'"]')?.focus({preventScroll:true})});
  const q=$('#fQ');if(q)q.oninput=()=>{F.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{if(!q.isConnected)return;const p=q.selectionStart;App.render();const n=$('#fQ');if(n){n.focus();n.setSelectionRange(p,p)}},300)}}
 /* =====================================================================================
    PARADAS · importação (Forms novo, Forms antigo, HTML antigo), indicadores e exports
@@ -44070,13 +44076,14 @@ function turnoMin(v,dia){
  return Math.max(0,min);
 }
 /* Produção publica o tempo planejado do turno. Exportações antigas usam a vigência da data como estimativa.
-   N-MTBF (A8, 01/01/2027) · turno com dado = a Produção mandou o tempo dele ou há parada registrada nele, de qualquer máquina (a Produção publica 120 dias; os meses
-   antigos valem pelas paradas). Com menos da metade dos turnos do período com dado, `poucos`: o MTBF não é calculado e a tela diz "poucos dados". */
+   N-MTBF (A8, 01/01/2027) · turno com dado = lançado na Produção (o turno aberto e ainda sem lançamento sai com semLancamento e não conta), ou dia coberto por uma
+   importação do Forms sem erro (a regra de janelaEficacia), ou com parada registrada nele, de qualquer máquina. As duas últimas não dependem dos 120 dias da Produção. Com menos da metade dos turnos do período com dado, `poucos`: o MTBF não é calculado e a tela diz "poucos dados". */
+const lotesForms=()=>Store.data.importacoes.filter(i=>i.de&amp;&amp;i.ate&amp;&amp;i.erros===0);
 function programado(L,de,ate,turno='',exigirFechado=false){
  const ds=[...new Set(L.map(e=>e.dia))].sort(),diasComParada=new Set(ds);
  de=[de||ds[0],Store.data.config.ignorarAntesDe].filter(Boolean).sort().at(-1);
  ate=ate||ds.at(-1);
- if(!de||!ate||de>ate)return{min:0,fonte:'sem dados',dias:0,cobertos:0,esperados:0,comDado:0,poucos:false,completa:false,diasPlanejados:[]};
+ if(!de||!ate||de>ate)return{min:0,fonte:'sem dados',dias:0,cobertos:0,esperados:0,comDado:0,semDado:true,poucos:false,completa:false,diasPlanejados:[]};
  const porDia=new Map(),diasPlanejados=new Set(),off=new Set((Ext.oee?.calendario||[]).filter(x=>x.tipo==='sem produção').map(x=>x.dia));
  const linhas=Ext.oee?.tempoProgramadoTurnos||Ext.oee?.porDiaTurno||[];
  for(const x of linhas){
@@ -44084,25 +44091,28 @@ function programado(L,de,ate,turno='',exigirFechado=false){
   const R=porDia.get(x.dia)||new Map();
   R.set(x.turno,x);porDia.set(x.dia,R);
  }
+ const lotes=lotesForms(),noForms=dia=>lotes.some(i=>i.de<=dia&amp;&amp;i.ate>=dia),diaVazio=new Set((Ext.oee?.porDia||[]).filter(x=>x.semLancamento).map(x=>x.dia));
  const cadastro=Cad.turnos().filter(t=>!turno||t.codigo===turno),comParada=new Set([...Store.data.eventos,...L].filter(e=>!e.excluido&amp;&amp;e.turno).map(e=>e.dia+'|'+e.turno));
- let min=0,dias=0,comDado=0,cobertos=0,esperados=0,estimados=0,coberturaIndefinida=false;
+ let min=0,dias=0,comDado=0,folgas=0,soForms=0,cobertos=0,esperados=0,estimados=0,coberturaIndefinida=false;
  for(let dia=de;dia<=ate;dia=addDays(dia,1)){
   const wd=new Date(dia+'T12:00:00').getDay(),R=porDia.get(dia)||new Map();
   const vigencias=cadastro.map(t=>[t.codigo,vacCad.vigente(t.vigencias,dia)]).filter(([,v])=>v);
   const previstos=new Map(vigencias.filter(([,v])=>v.ativo!==false&amp;&amp;(!v.dias?.length||v.dias.includes(wd))));
   const codigos=new Set([...R.keys(),...previstos.keys()]);
+  const forms=noForms(dia);if(off.has(dia))folgas++;
   if(!off.has(dia)&amp;&amp;!vigencias.length)coberturaIndefinida=true;
   if(!off.has(dia)&amp;&amp;!vigencias.length&amp;&amp;!R.size){
-   if(diasComParada.has(dia)&amp;&amp;!turno){min+=(+Store.data.config.horasDia||17)*60;dias++;estimados++}
+   if(forms)soForms++;if(diasComParada.has(dia)&amp;&amp;!turno){min+=(+Store.data.config.horasDia||17)*60;dias++;estimados++}
    continue;
   }
+  if(!codigos.size)folgas++;
   let diaComTempo=false;
   for(const cod of codigos){
    const x=R.get(cod);
-   if(x?.semProducao==='programado'||(!x&amp;&amp;off.has(dia)))continue;
+   if(x?.semProducao==='programado'||(!x&amp;&amp;off.has(dia))){folgas++;continue}
    esperados++;diasPlanejados.add(dia);
    const medida=x?.minutosProgramados;
-   if(Number.isFinite(medida)&amp;&amp;medida>=0||comParada.has(dia+'|'+cod))comDado++;
+   if(forms||comParada.has(dia+'|'+cod)||Number.isFinite(medida)&amp;&amp;medida>=0&amp;&amp;(x.semProducao||!x.semLancamento&amp;&amp;!diaVazio.has(dia)))comDado++;
    if(Number.isFinite(medida)&amp;&amp;medida>=0&amp;&amp;(!exigirFechado||x.fechado)){min+=medida;cobertos++;diaComTempo=true;continue}
    const estimativa=turnoMin(previstos.get(cod)||vigencias.find(([k])=>k===cod)?.[1],dia);
    if(estimativa!=null){min+=estimativa;estimados++;diaComTempo=true}
@@ -44111,7 +44121,7 @@ function programado(L,de,ate,turno='',exigirFechado=false){
  }
  const completa=!coberturaIndefinida&amp;&amp;esperados>0&amp;&amp;cobertos===esperados;
  const fonte=completa?'OEE':cobertos?'Produção + cobertura parcial':estimados?'estimado':'sem dados';
- return{min,fonte,dias,cobertos,esperados,comDado,poucos:comDado*2<esperados,completa,de,ate,diasPlanejados:[...diasPlanejados]};
+ return{min,fonte,dias,cobertos,esperados,comDado,semDado:!comDado&amp;&amp;!soForms&amp;&amp;(esperados>0||!folgas),poucos:comDado*2<esperados,completa,de,ate,diasPlanejados:[...diasPlanejados]};
 }
 function coberturaTempo(P){
  const conta=P.esperados?` · ${n0(P.cobertos)} de ${n0(P.esperados)} turnos com tempo da Produção`:'';
@@ -44143,13 +44153,13 @@ function minUniao(evs,junto=false){const g=new Map(),hm=x=>{const r=/^(\d{1,2}):
 /* 3.2.32 · MTTR-OCORR (auditoria dos motores P-02, definição do responsável em 07/12/2026): cada ocorrência é uma falha (de disponibilidade ou de performance, conforme o que o técnico aponta).
    Quebras = soma das ocorrências dos eventos da classe quebra (não o número de linhas). MTTR = minutos de quebra ÷ quebras; MTBF = tempo operando ÷ quebras. */
 function statsEquip(L,de,ate,turno='',perdas=L){
- const P=programado(perdas,de,ate,turno),porEquip=new Map(agg(perdas.filter(e=>!NAO_PERDA.has(classe(e))),e=>e.equipamento).map(o=>[o.k,o.ev])),daLinha=porEquip.get('LINHA')||[];
+ const P=programado(perdas,de,ate,turno),porEquip=new Map(agg(perdas.filter(e=>!NAO_PERDA.has(classe(e))),e=>e.equipamento).map(o=>[o.k,o.ev])),daLinha=porEquip.get('LINHA')||[],linhaMin=minUniao(daLinha);   /* A8 só autoriza o MTBF: o MTBS segue com a conta de sempre (opS) */
  return agg(L.filter(e=>e.equipamento!=='LINHA'),e=>e.equipamento).map(o=>{const E=o.ev.filter(e=>!NAO_PERDA.has(classe(e)));const Q=E.filter(e=>classe(e)==='quebra');
   const mQ=Q.reduce((s,e)=>s+e.minutos,0),mTot=E.reduce((s,e)=>s+e.minutos,0),nQ=Q.reduce((s,e)=>s+(e.ocorrencias||1),0),nT=E.reduce((s,e)=>s+(e.ocorrencias||1),0);
-  const meus=porEquip.get(o.k)||[],minEquip=minUniao(meus),op=Math.max(0,P.min-minUniao([...daLinha,...meus],true)),poucos=!!(nQ&amp;&amp;P.min&amp;&amp;P.poucos);
+  const meus=porEquip.get(o.k)||[],minEquip=minUniao(meus),op=Math.max(0,P.min-minUniao([...daLinha,...meus],true)),opS=Math.max(0,P.min-linhaMin-minEquip),poucos=!!(nQ&amp;&amp;P.min&amp;&amp;P.poucos);
   const top=agg(E,e=>codigoEf(e)).sort((a,b)=>b.min-a.min)[0];
   return{eq:o.k,nome:Cad.eqNome(o.k),min:mTot,n:nT,nQ,mQ,...temposTecnicos(Q),mOp:E.filter(e=>classe(e)==='operacional').reduce((s,e)=>s+e.minutos,0),nMicro:E.filter(e=>classe(e)==='micro').reduce((s,e)=>s+(e.ocorrencias||1),0),
-   mtbf:nQ&amp;&amp;P.min&amp;&amp;!poucos?op/nQ/60:null,poucos,mttr:nQ?mQ/nQ:null,mtbs:nT&amp;&amp;P.min?op/nT/60:null,disp:P.min?Math.max(0,1-minEquip/P.min):null,top:top?.k,fonte:P.fonte}}).sort((a,b)=>b.min-a.min)}
+   mtbf:nQ&amp;&amp;P.min&amp;&amp;!poucos?op/nQ/60:null,poucos,mttr:nQ?mQ/nQ:null,mtbs:nT&amp;&amp;P.min?opS/nT/60:null,disp:P.min?Math.max(0,1-minEquip/P.min):null,top:top?.k,fonte:P.fonte}}).sort((a,b)=>b.min-a.min)}
 /* fila técnica: o que falta a camada técnica completar */
 function filaTecnica(L){const D=Store.data,out=[];for(const e of L){const c=classe(e),t=D.tecnico[e.id]||{},tp=trocou(e),cod=codigoEf(e);const falta=[];let tipo=null;
   if(c==='quebra'){if(tp==null)falta.push('confirmar troca de peça');if(!(t.componente||e.peca))falta.push('componente');if(!t.modo)falta.push('modo de falha');if(!t.acao)falta.push('ação');if(tp===false)tipo='reclass'}
@@ -44222,7 +44232,7 @@ function acoesDaRecorrencia(R,all){
 }
 function janelaEficacia(r,all,de,ate){
  const P=programado([],de,ate,'',true);
- const lotes=Store.data.importacoes.filter(i=>i.de&amp;&amp;i.ate&amp;&amp;i.erros===0);
+ const lotes=lotesForms();
  const forms=P.diasPlanejados.filter(dia=>lotes.some(i=>i.de<=dia&amp;&amp;i.ate>=dia)).length;
  const perdas=all.filter(e=>e.dia>=de&amp;&amp;e.dia<=ate&amp;&amp;(e.equipamento===r.eq||e.equipamento==='LINHA')&amp;&amp;!NAO_PERDA.has(classe(e)));
  const n=perdas.filter(e=>chaveRecorrencia(e)===r.k).reduce((s,e)=>s+(e.ocorrencias||1),0);
@@ -44337,7 +44347,7 @@ const App={tab:'geral',sel:{},
  /* ABRE-FOCO-CAMPO (24/12/2026): redesenho que a pessoa não pediu (a pasta conectou, a base foi relida): foco, cursor, digitado e rolagem ficam. Na busca, a espera
     do campo que já saiu da tela não redesenha de novo (o texto já está em F.q) */
  renderGuardando(){vacPagina.guardando(()=>this.render())},
- render(){renderTop();const m=$('#main');try{m.innerHTML=VIEWS[this.tab].html();VIEWS[this.tab].wire?.();wireFiltros()}catch(e){console.error(e);m.innerHTML=`<div class="card"><b>Erro ao montar a tela:</b> ${esc(e.message)}</div>`}}};
+ render(){if(atalhoVirou())usarAtalhoDia(atalhoVivo.id);renderTop();const m=$('#main');try{m.innerHTML=VIEWS[this.tab].html();VIEWS[this.tab].wire?.();wireFiltros()}catch(e){console.error(e);m.innerHTML=`<div class="card"><b>Erro ao montar a tela:</b> ${esc(e.message)}</div>`}}};
 function renderTop(){renderSysNav();$('#appVer').textContent='v'+PAGE.versao;const u=user();vacUserRender();
  const p=[];const S=Store;if(S.test)p.push('<span class="pill vex">modo de teste</span>');
  else if(!S.dir)p.push('<span class="pill warn" style="cursor:pointer" id="pPasta" title="Clique para conectar a pasta da rede">Só neste navegador · conectar pasta</span>');else if(!S.perm)p.push('<span class="pill crit" style="cursor:pointer" id="pPasta">Reconectar pasta</span>');
@@ -44488,7 +44498,7 @@ const VIEWS={};
 VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio();const L=F.apply(all);const pend=pendencias();
  const perda=L.filter(e=>!NAO_PERDA.has(classe(e)));const min=perda.reduce((s,e)=>s+e.minutos,0);const exp=perdasNoRecorte(all),SE=statsEquip(L,F.de,F.ate,F.turno,exp);const nQ=SE.reduce((s,x)=>s+x.nQ,0),mQ=SE.reduce((s,x)=>s+x.mQ,0);
  const P=programado(exp,F.de,F.ate,F.turno);
- const op=Math.max(0,P.min-minUniao(exp.filter(e=>!F.eq||e.equipamento===F.eq||e.equipamento==='LINHA'),true)),semReg=semRegistro(all);   /* N-MTBF: a mesma hora parada desconta uma vez */
+ const op=Math.max(0,P.min-minUniao(exp.filter(e=>!F.eq||e.equipamento===F.eq||e.equipamento==='LINHA'),true)),semReg=semRegistro(all,P);   /* N-MTBF: a mesma hora parada desconta uma vez */
  const nMic=perda.filter(e=>classe(e)==='micro').reduce((s,e)=>s+(e.ocorrencias||1),0);const tmp=perda.filter(e=>/^(OUT|NDI)$/.test(codigoEf(e))).length;
  const s1=pend.filter(p=>p.sev===1);const ac=s1[0]||pend[0];
  const meses=[...new Set(L.map(e=>e.dia.slice(0,7)))].sort();const cls=['quebra','operacional','micro','setup','consumivel','organizacao','planejada','partida','outros'];
@@ -44496,7 +44506,7 @@ VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio()
  return`<div class="vk-hd"><div><h2>Visão geral das paradas</h2><p>Tempo parado, quebras e confiabilidade da linha</p></div></div>
  <div class="pux-faixa" data-pux-faixa="filtros">${filtrosHTML({info:`${n0(L.length)} registros · tempo programado ${coberturaTempo(P)}`})}${ativosHTML()}</div>
  ${vacLayout.sec('01','Indicadores principais','Tempo parado, quebras e confiabilidade com os filtros acima')}
- <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${semReg?kpi('Tempo de parada','—',SEM_REG,'','clock')+kpi('Quebras','—',SEM_REG,'','wrench'):kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências'+(aS?' · '+MM:''),'','clock')+kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
+ <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${semReg?kpi('Tempo de parada','—',SEM_REG,'','clock')+kpi('Quebras','—',SEM_REG,'','wrench'):kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências'+(aS?' · '+MM:'')+zeroParcial(all,P),'','clock')+kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
  ${kpi('MTBF da linha',nQ&amp;&amp;P.min&amp;&amp;!aS?P.poucos?POUCOS:n1(op/nQ/60)+' h':'—',aS?'não se aplica a uma área':nQ&amp;&amp;P.poucos?dadoTurnos(P):'entre quebras · '+P.fonte,'','gauge')}${kpi('MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra','','clock')}
  ${kpi('Máquina crítica',SE[0]?.nome||'—',SE[0]?fmtMin(SE[0].min):'','','machine')}</div>
  ${SE[0]?`<div class="pux-kpi-act"><button type="button" class="b sm" data-vk-f="eq|${esc(SE[0].eq)}" title="Filtrar a página por ${esc(SE[0].nome)}">${ico('machine',15)} Filtrar ${esc(SE[0].nome)}</button></div>`:''}</div>
@@ -44519,7 +44529,7 @@ VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio()
  wire(){$$('[data-go]').forEach(b=>b.onclick=()=>App.go(b.dataset.go));vacLayout.ligar($('#main'),'paradas');$$('#main [data-vk-go]').forEach(b=>b.onclick=()=>App.go(b.dataset.vkGo));
   $$('#main [data-vk-f]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.vkF.split('|');if(k==='mes'){F.de=v+'-01';F.ate=fimMesAteHoje(v)}else F[k]=F[k]===v?'':v;App.render()});const vt=$('#verTodas');if(vt)vt.onclick=e=>{e.preventDefault();verPendencias()};
   bindChart($('#chEq'),k=>{F.eq=F.eq===k?'':k;App.render()});bindChart($('#chCl'),k=>{F.cls=F.cls===k?'':k;App.render()});bindChart($('#chTu'),k=>{F.turno=F.turno===k?'':k;App.render()});
-  bindChart($('#chMes'),k=>{if(F.de===k+'-01'){F.init()}else{F.de=k+'-01';F.ate=k+'-31'}App.render()});wireAtivos();wireInicio()}};
+  bindChart($('#chMes'),k=>{if(F.de===k+'-01'){F.init()}else{F.de=k+'-01';F.ate=fimMesAteHoje(k)}App.render()});wireAtivos();wireInicio()}};
 /* 1.2.8 · Fase 6 · mapa de calor (13/11/2026): minutos de parada (classes de perda, mesmos filtros) por hora de início × dia da semana ou × equipamento.
    Cada célula mostra o número (nunca só a cor); parada sem horário de início fica fora e é contada na nota. Nada é gravado. */
 function mapaCalor(L,modo){const hm=s=>{const m=/^(\d{1,2}):/.exec(s||'');return m?+m[1]:null},DS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
@@ -44974,7 +44984,7 @@ function relParadas(){const all=eventosTodos(),L=F.apply(all).filter(e=>!NAO_PER
  const G=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min),{de,ate,R,acoes}=recorrenciasNoRecorte(all),Rc=R.slice(0,30);
  const filt=[areaSel()?'área '+areaEq().nome(areaSel())+' ('+MM+')':'',F.eq?'equipamento '+Cad.eqNome(F.eq):'',F.turno?'turno '+F.turno:'',F.cls?'classe '+(CLASSE[F.cls]||[F.cls])[0]:'',F.grupo?'grupo '+F.grupo+'xx':''].filter(Boolean).join(' · ');
  return{titulo:'Paradas da linha',subtitulo:'Paradas'+(filt?' · '+filt:''),periodo:per,arquivo:'Paradas_'+(F.de||'')+'_'+(F.ate||todayISO()),blocos:[
-  {tipo:'kpis',itens:[...(semRegistro(all)?[['Tempo de parada','—',SEM_REG,''],['Quebras','—',SEM_REG,'']]:[['Tempo de parada',fmtMin(min),n0(n)+' ocorrências',''],['Quebras',n0(nQ),fmtMin(mQ)+' de quebra',nQ?'bad':'good']]),['MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra',''],['Máquina crítica',S[0]?.nome||'—',S[0]?fmtMin(S[0].min):'','']]},
+  {tipo:'kpis',itens:[...(semRegistro(all,P)?[['Tempo de parada','—',SEM_REG,''],['Quebras','—',SEM_REG,'']]:[['Tempo de parada',fmtMin(min),n0(n)+' ocorrências'+zeroParcial(all,P),''],['Quebras',n0(nQ),fmtMin(mQ)+' de quebra',nQ?'bad':'good']]),['MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra',''],['Máquina crítica',S[0]?.nome||'—',S[0]?fmtMin(S[0].min):'','']]},
   {tipo:'svg',titulo:'Pareto por código (tempo de parada e % acumulado)',svg:hbars(G.slice(0,12).map(g=>({k:g.k,label:codLabel(g.k)+' '+(Cad.code(g.k)?.nome||''),v:g.min,n:g.n})),{pareto:1,w:900,lw:330,fmt:fmtMin,total:min})},
   {tipo:'tabela',titulo:'Pareto por código',cab:['Código','Nome','Minutos','Ocorrências','% do tempo'],num:[2,3,4],linhas:G.slice(0,25).map(g=>[codLabel(g.k),Cad.code(g.k)?.nome||'',n0(g.min),n0(g.n),min?pct(g.min/min):'—'])},
   {tipo:'tabela',titulo:'Equipamentos',cab:['Equipamento','Parada','Ocorrências','Quebras','MTBF (h)','MTTR histórico (min)','Espera média (min)','Reparo médio (min)','Disponibilidade'],num:[1,2,3,4,5,6,7,8],linhas:S.map(s=>[s.nome,fmtMin(s.min),n0(s.n),n0(s.nQ),mtbfTxt(s.mtbf,s.poucos),n0(s.mttr),fmtTempoTecnico(s.espera,s.nQ),fmtTempoTecnico(s.reparo,s.nQ),pct(s.disp)])},
@@ -45007,6 +45017,7 @@ function abrirPareto(v){const p=String(v||'').split('|'),dt=x=>/^\d{4}-\d{2}-\d{
 function vacPastaAtual(){return Store.perm&amp;&amp;!Store.test?Store.dir:null}
 let atualizandoParadas=false;
 async function vacAoVoltar(){
+ if(atalhoVirou())App.renderGuardando();
  if(Store.test||!Store.dir||!Store.perm||Store.saving||atualizandoParadas)return;
  atualizandoParadas=true;
  try{
@@ -45351,7 +45362,8 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  }
  else if(op.k==='rap'){const L=D.rapidos||(D.rapidos=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
  else if(op.k==='rot'){const L=D.rotinas||(D.rotinas=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
- else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:op.ac,...op.ev})}
+ else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id))return D;   /* concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
+ for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:op.ac,...op.ev})}
  else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
  else if(op.k==='tagvig'){const t=D.tags.find(x=>x.codigo===op.cod);/* 1.0.23 · A11 (auditoria 28/11/2026): na reaplicação da fila, segunda vigência da TAG com a mesma data de início não entra (a vigente deixaria de depender da data) */if(t&amp;&amp;!t.vigencias.some(v=>v.id===op.vig.id)){if(t.vigencias.some(v=>v.de===op.vig.de))console.warn('tagvig: vigência de '+op.cod+' começando em '+op.vig.de+' já existe; a outra fica de fora');else t.vigencias.push(clone(op.vig))}}
@@ -45461,7 +45473,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}segue();
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
+    vacConfirmou(ops,D,fresh);osRecusadas(ops,D);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(!vale()||e&amp;&amp;e.vacVencida){if(this.queue.length&amp;&amp;this.dir&amp;&amp;this.perm)this.again=true;return}   /* o que está na fila é da pasta de agora: grava em seguida (finally) */
@@ -46273,10 +46285,11 @@ function tagHist(t){const L=(t.vigencias||[]).slice().sort((a,b)=>b.de.localeCom
   aoAbrir:bg=>bg.querySelectorAll('[data-des]').forEach(b=>b.onclick=()=>{const m=prompt('Motivo da desativação (a vigência continua no histórico):');if(m==null)return;Store.commit({k:'tagdes',cod:t.codigo,vid:b.dataset.des,motivo:m});bg.remove()})})}
 function formPad(){janela({titulo:'Ponto do padrão AM/TPM',corpo:`<p class="small muted">Preencha só com o padrão técnico da manutenção em mãos.</p><div class="fgrid"><label>Equipamento *<select id="pE">${optEq(App.eq)}</select></label><label>Tipo<select id="pT">${PAD_TIPO.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label class="wf">Ponto *<input id="pP"></label><label>Periodicidade<input id="pR" placeholder="ex.: diária, semanal, 500 h"></label><label>Faixa / critério<input id="pF"></label><label>Quem executa<input id="pH" placeholder="habilitação"></label><label class="wf">Referência do padrão<input id="pX" placeholder="documento / revisão"></label></div>`,
  acao:bg=>{const g=id=>$('#'+id,bg).value.trim();if(!g('pE')||!g('pP')){toast('Equipamento e ponto são obrigatórios',1);return false}Store.commit({k:'pad',it:{id:uid('pd'),equipamento:g('pE'),tipo:g('pT'),ponto:g('pP'),periodicidade:g('pR'),faixa:g('pF'),habilitacao:g('pH'),referencia:g('pX'),ativo:true}})}})}
-function mudaOS(o,para,ap){if(o.status===para)return;const f={status:para};if(para==='concluída')f.concluidaEm=new Date().toISOString();if(OS_ABERTA.includes(para))f.concluidaEm=null;Store.commit({k:'osc',ac:o.id,f,...(ap?{ap}:{}),ev:{tipo:'status',de:o.status,para}});toast(`${o.id}: ${osNome(para)}`)}
+function mudaOS(o,para,ap){if(o.status===para)return;const f={status:para};if(para==='concluída')f.concluidaEm=new Date().toISOString();if(OS_ABERTA.includes(para))f.concluidaEm=null;Store.commit({k:'osc',ac:o.id,f,...(ap?{ap}:{}),...(para==='concluída'?{soAberta:true}:{}),ev:{tipo:'status',de:o.status,para}});toast(`${o.id}: ${osNome(para)}`)}
 /* CLIQUE-REDESENHO r2 (juiz): o clique pode vir com a tela de antes da releitura. Os botões procuram o registro na base de agora; se ele saiu ou mudou de situação, avisa, redesenha e não grava nada */
 /* MAN-TEMPO (01/01/2027) · concluir no computador pergunta o que foi feito e o tempo de conserto. Nada é obrigatório: em branco conclui como sempre, sem apontamento.
-   Situação, apontamento e histórico vão numa alteração só. A OS é conferida de novo no Concluir: a janela pode ter ficado aberta enquanto outra estação mudou a OS */
+   Situação, apontamento e histórico vão numa alteração só. No Concluir a base é lida de novo: se outra estação mudou a OS, avisa, não grava e a janela fica com o texto.
+   Sem conseguir ler (ou se a outra gravou nesse instante), a alteração na fila não passa por cima de OS concluída ou cancelada (applyOp › soAberta) e osRecusadas mostra o que ficou de fora */
 function concluirOS(o){const id=o.id,visto=o.status,dig=($('#apNovo')?.value||'').trim(),S=somaTempos(atendimentosDaOS(o));
  janela({titulo:'Concluir '+id,ok:'Concluir OS',corpo:`<p class="small muted">${esc(o.titulo)}. Os dois campos são opcionais.</p><div class="fgrid"><label class="wf">O que foi feito<textarea id="ocFeito" rows="3" placeholder="ex.: troca da mola e ajuste da guia">${esc(dig)}&lt;/textarea></label>
   <label>Tempo de conserto (min)<input id="ocMin" inputmode="numeric" autocomplete="off" aria-describedby="ocDica"></label><div class="row oc-at" role="group" aria-label="Tempos comuns">${[[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']].map(([v,n])=>`<button type="button" class="b sm" data-ocmin="${v}">${n}</button>`).join('')}</div></div>
@@ -46284,10 +46297,16 @@ function concluirOS(o){const id=o.id,visto=o.status,dig=($('#apNovo')?.value||''
  aoAbrir:bg=>bg.querySelectorAll('[data-ocmin]').forEach(b=>b.onclick=()=>{$('#ocMin',bg).value=b.dataset.ocmin;$('#ocMin',bg).focus()}),
  acao:bg=>{const txt=$('#ocFeito',bg).value.trim(),m=$('#ocMin',bg).value.trim();
   if(m&amp;&amp;!(/^\d{1,5}$/.test(m)&amp;&amp;+m<=10080)){toast('Tempo de conserto: informe os minutos, só com números (até 7 dias), ou deixe em branco.',1);$('#ocMin',bg).focus();return false}
-  const n=Store.data.os.find(x=>x.id===id),naoDa=m=>{mudouFora(m);return false};   /* recusada: a janela fica aberta com o que foi digitado */
+  const bt=$('[data-ok]',bg),naoDa=m=>{mudouFora(m)};if(bt.disabled)return false;bt.disabled=true;
+  (async()=>{await Store.reload();if(!bg.isConnected)return;const n=Store.data.os.find(x=>x.id===id);
   if(!n)return naoDa('A '+id+' não está mais na base. Nada foi alterado.');if(n.status!==visto)return naoDa(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
   const em=new Date().toISOString();if($('#apNovo')&amp;&amp;$('#apNovo').value.trim()===dig)$('#apNovo').value='';
-  mudaOS(n,'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null)}})}
+  mudaOS(n,'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
+/* conclusão que esperava na fila e encontrou a OS já concluída ou cancelada no arquivo: nada foi alterado; o que a pessoa digitou aparece para ela decidir */
+function osRecusadas(ops,D){for(const op of ops){if(!op.soAberta||D.eventos.some(e=>e.id===op.id))continue;const o=D.os.find(x=>x.id===op.ac);if(!o)continue;
+ const ap=op.ap,dig=ap?[ap.txt,ap.consertoMin!=null?'conserto '+durM(ap.consertoMin):''].filter(Boolean).join(' · '):'';
+ toast(`${o.id} já estava ${osNome(o.status)} em outra estação. Nada foi alterado.`,1);
+ janela({titulo:o.id+' não foi concluída daqui',ok:'Entendi',corpo:`<p>Outra estação já tinha deixado a OS como <b>${esc(osNome(o.status))}</b>. Nada foi alterado.</p>${dig?`<p>O que você digitou e não foi gravado: “${esc(dig)}”. Se fizer falta, registre em “O que foi feito”, na OS.</p>`:''}`,acao:()=>{}})}}
 const mudouFora=m=>{toast(m,1);renderGuardando()};
 function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  /* 3.1.3 · EQ-TROCA: o item clicado fica destacado na hora (e a ficha atual esmaecida) e a troca vem no quadro seguinte, depois de pintar;
@@ -78906,8 +78925,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.14",
-      "sha256": "15a5d26335f6f698e37d826053636a412c536ab25f8bb3d920692871942c7483",
-      "bytes": 3163503
+      "sha256": "158a994efa3901ebcf55813c223d4533e3f34fe87ab1860493fab5a3ed7790fd",
+      "bytes": 3163657
     },
     {
       "id": "perdas",
@@ -78927,15 +78946,15 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "4aa0e40e05253ba2c23f52249bd3b496ca57ac1db8661c3f50ad811e6e108989",
-      "bytes": 1197009
+      "sha256": "0becd2dec5efb02f8a5adb4b3fe4356bc7206db39e338e12674b37f24fa13ca7",
+      "bytes": 1198556
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "5461d512cbe21bce1d0f85e9535891620d8e6bf496a5c871eb267dc8665abb99",
-      "bytes": 1115185
+      "sha256": "7491d01ad2d064958f0e318df8d4d59e512dd1f3777e57d86411cce6e367746e",
+      "bytes": 1116663
     },
     {
       "id": "inic",
@@ -78969,7 +78988,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "51aa16070c11c6c69bbc8561a1bcd72473587c429cf05efc4aee5fd343159f8a",
+  "enginesSha256": "fd91ea0f8af87d4e703e7caac2ac609fbf881ba6c32bb1246dac58a95bd96853",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
