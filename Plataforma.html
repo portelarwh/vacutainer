@@ -79896,7 +79896,7 @@ function App() {
      com o mesmo endereço, faz o Voltar do navegador fechar a sobreposição e ficar no módulo; fechar de outro jeito tira essa entrada
      (abrir e fechar não acumula histórico). Navegar, trocar de pasta ou de sessão fecha. */
   const [sobre, setSobre] = useState(null), sobreRef = useRef(null), sobreVolta = useRef(null), sobreApi = useRef(null);
-  const voltaSobre = useRef(false), pushSobre = useRef(false), navPend = useRef(null), voltaT = useRef(0), ignorarHash = useRef(null);
+  const voltaSobre = useRef(false), pushSobre = useRef(false), navPend = useRef(null), puloSobre = useRef(false), voltaT = useRef(0), ignorarHash = useRef(null);
   const navigate = useCallback((page, tab = "", hash = "") => {
     /* fechou a sobreposição e o Voltar que tira a entrada dela ainda não aconteceu: navega depois dele (senão ele desfaria a navegação) */
     if (voltaSobre.current) { navPend.current = [page, tab, hash]; return; }
@@ -80383,7 +80383,11 @@ function App() {
   function liberarVolta() {
     clearTimeout(voltaT.current);
     voltaSobre.current = false;
-    voltarEndereco();
+    /* SOBRE-VOLTAR-PERDIDO: o Voltar passou pela entrada de uma sobreposição já fechada e chegou a outro endereço da página antes do hashchange (página ocupada).
+       O endereço da entrada é o pedido da pessoa: a rota vai para ele; escrever o da página por cima desfazia o Voltar */
+    const pulo = puloSobre.current; puloSobre.current = false;
+    if (pulo &amp;&amp; !pushSobre.current &amp;&amp; !estadoHist().vacSobre &amp;&amp; enderecoPagina.current &amp;&amp; location.hash !== enderecoPagina.current) { const r = routeFromHash(); ignorarHash.current = location.hash; rotaMesma.current(r); setRoute(r); }   /* o hashchange atrasado não repete a rota */
+    else voltarEndereco();
     if (pushSobre.current) {   /* reaberta enquanto esperava: a entrada da sobreposição entra agora (ou continua a que ficou) */
       pushSobre.current = false;
       if (sobreRef.current &amp;&amp; !estadoHist().vacSobre) { sobreEntrada.current = window.navigation?.currentEntry?.key || ""; history.pushState({ ...estadoHist(), vacSobre: 1 }, ""); }
@@ -80399,7 +80403,7 @@ function App() {
       if (estadoHist().vacSobre) {
         /* Avançar até a entrada de uma sobreposição já fechada: volta para a página (um passo só); reaberta enquanto esperava: a entrada serve */
         if (sobreRef.current) { pushSobre.current = false; if (nossa) api.liberarVolta(); }
-        else { api.armarVolta(); history.back(); }
+        else { puloSobre.current = true; api.armarVolta(); history.back(); }
         return;
       }
       if (!nossa &amp;&amp; sobreRef.current) api.fechar(void 0, true);   /* Voltar do navegador com a sobreposição aberta */
