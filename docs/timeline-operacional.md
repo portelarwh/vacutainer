@@ -283,6 +283,7 @@ A duração nunca é gravada: é sempre `b − a`. Linha é a do filtro (LineId)
 De onde vem cada origem:
 
 - **Operador:** `day.events` com início e fim (o lançamento que já existia). Nada foi duplicado: editar a parada no Lançamento muda a linha do tempo.
+- **Painel do operador:** parada que o líder marcou como Só a máquina (`db.paradasCel`, `esc: 'maquina'`). Aparece só na faixa da máquina, nunca na da linha, e fica fora do OEE (PAROU-AGORA, 01/01/2027).
 - **MES:** `db.server.segments` (caixas passando = produção inferida) e `db.server.gaps` (intervalo sem caixas = parada); paradas que a Produção gera a partir do servidor (troca, retrabalho) e as importadas de planilha entram como MES.
 - **Tags:** `db.timeline.tagEvents` `{id, m (máquina), t (tag), s (início), e (fim ou null), c (comentário), by, at}`, importadas por CSV (Linha do tempo › Importar tags).
 

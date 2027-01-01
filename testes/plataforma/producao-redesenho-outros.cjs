@@ -54,7 +54,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   }
   assert.ok(ord, 'quantidade real da ordem na tela de A');
   const ordId = await ord.evaluate(e => e.dataset.ord);
-  await ord.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('12');
+  await A.f.click('[data-ord="' + ordId + '"][data-f="qtyReal"]');   /* pelo seletor: a tela pode se redesenhar entre achar o campo e clicar */ await A.keyboard.press('Control+A'); await A.keyboard.type('12');
   await outraGrava(); await A.f.waitForTimeout(600); await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
   const qReal = async () => { const d = await base(); for (const p of d.monthPlans || []) for (const o of p.orders || []) if (o.id === ordId) return o.qtyReal; return undefined; };
   assert.equal(await qReal(), 12000, 'Plano do mês: "12" (mil peças), releitura e Tab gravam a quantidade real');
@@ -65,7 +65,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const ln = await A.f.$('[data-lnote]');
   if (ln) {
     const lote = await ln.evaluate(e => e.dataset.lnote);
-    await ln.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('Obser');
+    await A.f.click('[data-lnote="' + lote + '"]'); await A.keyboard.press('Control+A'); await A.keyboard.type('Obser');
     await outraGrava(); await A.f.waitForTimeout(600); await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
     const t = (((await base()).server || {}).lotNotes || {})[lote];
     const diag = await A.f.evaluate(l => ({ v: (document.querySelector(`[data-lnote="${CSS.escape(l)}"]`) || {}).value, ae: document.activeElement && document.activeElement.outerHTML.slice(0, 80), adiado: App.renderAdiado, mem: ((db().server || {}).lotNotes || {})[l], toasts: [...document.querySelectorAll('.toast,#toast')].map(e => e.textContent).join('|').slice(0, 200) }), lote);

@@ -11,7 +11,17 @@ if (so && !abas.MOD.some(m => m[0] === so)) { console.error('Módulo desconhecid
         for (const x of [A, B, C]) await T.fora(x, true); const [id] = await T.faz(A, 'um'); assert.equal((await T.est(A))[0], 1); await A.p.waitForTimeout(500); await T.fecha(A);
         await T.ate(async () => (await T.est(B))[0] + (await T.est(C))[0] === 1, 'ninguém recolheu'); await B.p.waitForTimeout(4000); assert.equal((await T.est(B))[0] + (await T.est(C))[0], 1, 'as duas recolheram');
         await T.vazia([B, C]); assert.equal(T.vezes(await T.ler(P1), id), 1); });
+      /* no Waste, a aba que sincroniza também recolhe (pendenteAtual), sem a espera que o vigia dá ao F5. Aqui vale só o vigia; a sincronização no meio do F5 é o caso seguinte (CI de 01/01/2027) */
+      if (mod[0] === 'perdas') for (const x of [B, C]) await x.f.evaluate(() => { const r = WF.recolhe, c = WF.colher; let vig = 0; WF.recolhe = function () { return vig ? r.call(this) : Promise.resolve(0); }; WF.colher = async function () { vig++; try { return await c.call(this); } finally { vig--; } }; window.__volta = () => { WF.recolhe = r; WF.colher = c; }; });
       await caso('F5 com as outras abertas: a alteração continua com a aba dela', async () => { await T.abre(A); await T.fora(A, true); const [id] = await T.faz(A, 'dois'); await A.p.waitForTimeout(500); await T.f5(A); assert.deepEqual([(await T.est(A))[0], (await T.est(B))[0], (await T.est(C))[0]], [1, 0, 0]); await T.vazia([A]); assert.equal(T.vezes(await T.ler(P1), id), 1); });
+      if (mod[0] === 'perdas') {
+        for (const x of [B, C]) await x.f.evaluate(() => window.__volta());
+        await caso('outra aba sincroniza no meio do F5: a alteração é gravada uma vez, e nenhuma aba fica com ela', async () => {
+          await T.fora(A, true); const [id] = await T.faz(A, 'meio'); await A.p.waitForTimeout(500); let chegou; const saiu = new Promise(r => { chegou = r; });
+          await A.p.route('**/*', async r => { if (r.request().isNavigationRequest() && r.request().frame() === A.p.mainFrame()) { chegou(); await new Promise(k => setTimeout(k, 3000)); } await r.fallback(); });
+          const volta = T.f5(A); await saiu; await T.ate(async () => { await T.grava(B); return T.vezes(await T.ler(P1), id) === 1; }, 'a aba B não gravou', 20000); await volta; await A.p.unroute('**/*');
+          assert.deepEqual([(await T.est(A))[0], (await T.est(B))[0], (await T.est(C))[0]], [0, 0, 0]); await T.vazia([A, B, C]); assert.equal(T.vezes(await T.ler(P1), id), 1); });
+      }
       /* os IDs não dizem qual valor ficou: o mesmo campo, alterado nas duas abas. A fila recolhida entra na ordem em que as alterações foram feitas */
       if (mod[0] !== 'perdas') for (const [antes, n] of [[true, 'antes'], [false, 'depois']]) await caso('mesmo campo nas duas abas, a da aba que fechou foi feita ' + n + ': ' + (mod[0] === 'gel' ? 'fica a primeira, e a segunda vai para o aviso' : 'fica o valor da última'), async () => {
         if (C.aberta) await T.fecha(C); if (!A.aberta) await T.abre(A); await T.fora(A, true); await T.fora(B, true); const V = [antes ? 'V1a' : 'V1b', antes ? 'V2a' : 'V2b'], [x, y] = antes ? [A, B] : [B, A];

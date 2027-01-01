@@ -37,6 +37,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Limpeza e organização (3 níveis) | [LEIAME](checklist-3-niveis/LEIAME.md), [ESPECIFICACAO-PLATAFORMA](checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md) |
 | Plano de entregas em aprovação (janeiro de 2027) | [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md) |
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md), [guia por aparelho](../CELULAR/GUIA-APARELHOS.md) |
+| Receptor do Drive v9: ações, campos, erros e arquivos | [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |
 | Qualidade do código | [PLANO-DESEMPENHO](PLANO-DESEMPENHO.md), [PLANO-H01-CODIGO-REPETIDO](PLANO-H01-CODIGO-REPETIDO.md), [scripts de auditoria](../scripts/auditoria/LEIAME.md), [provas da análise comum](../scripts/auditoria/comum/LEIAME.md) |
 | Entrega com agentes (papéis, provas, parecer e integração) | [FLUXO-AGENTES](FLUXO-AGENTES.md), com um cartão por pedido: `/testar`, `/revisar`, `/auditar`, `/criar` e `/melhorar` |
@@ -75,7 +76,7 @@ npm run lint:regras
 npm run auditar:docs
 ```
 
-`npm run lint` (estilo) ainda tem erros antigos em testes e scripts e não é exigido no CI; não acrescente erros novos. Na CI, `test:plataforma` roda em fatias paralelas (`--fatia N/M`); local, rode sem argumento.
+`npm run lint` (estilo) ainda tem erros antigos em testes e scripts e não é exigido no CI; não acrescente erros novos. No CI, as suítes da plataforma e dos motores rodam juntas em fatias (`--regras --fatia N/M --paralelo K`); local, rode sem argumento. O teste novo ou alterado roda também no trabalho `rapido`, que responde em poucos minutos. Teste que mede tempo de resposta entra em `SOZINHOS` (`scripts/testar-plataforma.mjs`), para não ter vizinho na máquina.
 
 Use Node 22. Playwright é dependência de teste; Python, Vite e TypeScript foram retirados do processo. Exceção única: `scripts/celular-icones.py` (Python com Pillow) só gera os ícones PNG do app Linha quando a logo muda; fica fora do produto, do build e dos testes. npm run build confere a fonte executável, sem gerar outro HTML. Para visualizar por HTTP local durante desenvolvimento, npm run dev e http://127.0.0.1:5173/?demo=1. Produção continua por arquivo, sem servidor.
 

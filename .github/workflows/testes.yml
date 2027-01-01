@@ -10,70 +10,86 @@ on:
 concurrency:
   group: testes-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# PR só de documentação (CI-SO-DOCS): todos os trabalhos começam e respondem, mas os passos de navegador são pulados (scripts/ci-mudou.mjs).
+# Na main roda sempre tudo: o Linha só é publicado com esta execução verde (app-linha.yml).
 jobs:
-  regras:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+  # Responde em poucos minutos: fonte, unitários, regras, documentação e os testes novos ou alterados (CI-NOVOS-ANTES). Eles rodam de novo nas fatias.
+  rapido:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+          fetch-depth: 2   # o commit do PR é a junção com a base: o pai 1 é a base, e a diferença é a do PR
+      - uses: ./.github/actions/navegador
+      - id: mudou
+        run: node scripts/ci-mudou.mjs
       - name: Verificar fonte executável única
         run: npm run build
-      - name: Regressão dos motores incorporados
-        env:
-          TEST_SHARD: ${{ matrix.shard }}/4
-        run: npm test
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: regras-${{ matrix.shard }}
-          path: testes/saida/
-          retention-days: 7
-  plataforma:
-    strategy:
-      fail-fast: false
-      matrix:
-        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    runs-on: ubuntu-latest
-    # Uma fatia leva cerca de 35 min. Já houve máquina 2,9 vezes mais lenta (31/12/2026), cortada em 60 min sem teste falhar. Trava de teste é pega pelo limite de 20 min por passo.
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      # pdfinfo e pdftotext: impressao-casca confere o PDF de verdade
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - run: npm run build
       - run: npm run test:reprodutibilidade
+      - run: npm run test:unit
       - name: Regras e documentação
-        if: matrix.fatia == 1
         run: |
           npm run lint:regras
           npm run auditar:docs
-      # Cada fatia roda sua parte da lista de scripts/testar-plataforma.mjs (partes equilibradas por scripts/tempos-testes.json) e falha no fim, listando as falhas.
-      - name: Testes da plataforma (fatia ${{ matrix.fatia }}/12)
-        run: npm run test:plataforma -- --fatia ${{ matrix.fatia }}/12
+      - name: Testes novos e alterados
+        if: steps.mudou.outputs.docs != 'true'
+        env:
+          MUDADOS: ${{ steps.mudou.outputs.testes }}
+        run: npm run test:plataforma -- --regras --paralelo 2 --mudados "$MUDADOS"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rapido
+          path: testes/saida/
+          if-no-files-found: ignore
+          retention-days: 7
+  # Suítes da plataforma e dos motores juntas, em partes equilibradas por scripts/tempos-testes.json. Cada parte falha no fim, listando as falhas.
+  # Conta gratuita: 20 trabalhos ao mesmo tempo. Com 13 fatias, o segundo PR ao mesmo tempo espera vaga para parte das dele.
+  # Repositório público: máquina de 4 núcleos. Com --paralelo 3, 1 a 3 de 756 testes caíam por rodada, só por lentidão (01/01/2027): --paralelo 2.
+  # Quem mede tempo roda sozinho (SOZINHOS, em testar-plataforma.mjs).
+  testes:
+    strategy:
+      fail-fast: false
+      matrix:
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    runs-on: ubuntu-latest
+    # Já houve máquina 2,9 vezes mais lenta (31/12/2026), cortada sem teste falhar. Trava de teste é pega pelo limite de 20 min por passo.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: mudou
+        run: node scripts/ci-mudou.mjs
+      - uses: ./.github/actions/navegador
+        if: steps.mudou.outputs.docs != 'true'
+      - run: npm run build
+        if: steps.mudou.outputs.docs != 'true'
+      - name: Testes (fatia ${{ matrix.fatia }}/13)
+        if: steps.mudou.outputs.docs != 'true'
+        run: npm run test:plataforma -- --regras --paralelo 2 --fatia ${{ matrix.fatia }}/13
       - name: Verificação não reescreve o aplicativo
         run: git diff --exit-code -- Plataforma.html
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.mudou.outputs.docs != 'true'
         with:
-          name: plataforma-e-evidencias-${{ matrix.fatia }}
+          name: evidencias-${{ matrix.fatia }}
           path: |
             Plataforma.html
             testes/saida/
           retention-days: 7
+  # Verificação única para a proteção da main (MAIN-PROTEGIDA): o nome não muda quando o número de fatias muda.
+  completo:
+    name: CI completo
+    if: always()
+    needs: [rapido, testes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todos os trabalhos terminaram verdes
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTADOS"
+          test "$RESULTADOS" = 'success success'
