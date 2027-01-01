@@ -14,6 +14,19 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
+## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
+
+Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_DATA`, em `celular/linha`); cada módulo decide o que mostra e o que grava no dia.
+
+- **Dia errado.** Fora de hoje, a data ganha borda âmbar e a faixa diz em que dia a pessoa está, com "Ir para hoje". Na Manutenção, "Atendimento na máquina" e a aba Atender perguntam a hora e o dia antes de criar. O rascunho da Rotina é do dia e de quem usa o celular.
+- **Virada.** Sem rascunho, a tela segue o dia novo. Com rascunho, fica no dia dele e avisa. Na Operação, hoje é o dia do turno de agora: de madrugada, o dia em que ele começou.
+- **Já enviado.** Mudar atendimento ou rotina que já foi marca "alterado após o envio" (`alteradoEm`, só no celular) e reenvia com o mesmo ID.
+- **Drive.** Além dos últimos 7 dias, vai sozinho o registro de até 60 dias atrás lançado ou corrigido nesses 7 dias (`bkJanela`). O receptor não mudou.
+- **Memória cheia.** A rotina que não gravou volta ao que está guardado: a tela não diz "fechada" nem mostra a linha.
+- **Não mudou.** Fórmulas, turnos, pacotes e contratos.
+- **Limites.** Relógio adiantado não é percebido sem internet; atrasado em relação ao cadastro, avisa. Corrigir dia com mais de 60 dias sai por QR, arquivo ou backup completo. O PDF automático continua só nos últimos 7 dias.
+- **Teste.** `linha-datas` (M1 a M8, O1, O2 e I); `linha-turno-extra` (7 dias).
+
 ## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
 
 O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
