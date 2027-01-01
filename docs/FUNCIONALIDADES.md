@@ -25,6 +25,11 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
 - **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
 - **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
+- **Leitura negada:** erro ao ler o celular nunca é lista vazia. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
+- **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
+- **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam.
 - **Resposta do líder:** aparece na lista do operador. O celular dele lê só os dias das próprias paradas.
 
 **Líder** (celular, `window.VAC_LIDER` em `celular/linha`; tela na Operação)
@@ -44,7 +49,7 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
 - **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
 - **Não mudou:** Lançamento à mão, importação dos turnos e exports.
-- **Testes:** `par-regras`, `par-painel`, `par-painel-adm`, `par-lider` e `par-oee` (prova com números).
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider` e `par-oee` (prova com números).
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
