@@ -66,14 +66,14 @@ Chave do celular: `vk1.<id com 32 hex>.<segredo com 64 hex>`. Vai no campo `toke
 | `regLer` | Sim | `leitura-apenas` | Sim | Sim |
 | `adm*` | `papel` | `papel` | `papel` | Sim |
 
-- **O `TOKEN` não cria convite nem abre `ADM/`**, porque hoje está em todos os celulares e já vazou uma vez. Ele convive com as chaves até todos ativarem; depois, o responsável apaga a propriedade `TOKEN`.
+- **O `TOKEN` não cria convite nem abre `ADM/`**, porque hoje está em todos os celulares e já vazou uma vez. Ele convive com as chaves até todos ativarem; depois, o responsável apaga a propriedade `TOKEN`. Para trocar o valor: apagar a propriedade e rodar `criarToken` no editor, que sorteia e grava; com `TOKEN` preenchido ela não faz nada.
 - **A chave responde só pelo dono.** Resposta de outra pessoa que ficou na fila do celular volta `outra-pessoa` naquele evento; as demais entram.
 - **Item com a chave `pessoa`:** o nome do arquivo tem de ser o de `k` e `id` (`item-mm-<id>.json`, como o Linha já monta) e o `id` do conteúdo tem de ser o do `item`; senão, `item`. Dono é `tecId` (`mm`, `rt`) ou `opId` (`mt`) do que **já está no Drive**; sem dono, qualquer um mexe.
   - Mudar item de outra pessoa: `outra-pessoa`. A mesma edição, reenviada por um colega, responde `antigo: true` e nada muda.
   - Apagar item de outra pessoa: `ok: true` com `mantido: true`. Nada é apagado; o celular só tira da fila.
   - Item novo na pasta de um colega continua aceito. PDF com o mesmo nome na pasta de um colega entra ao lado, sem tirar o anterior.
 - `ADM/` e `Registros/` não aceitam o POST comum, nem com a chave `adm`.
-- **No `Gestao/equipe/<dia>.json`** cada item ganha `_recebidoEm` (hora do servidor; o reenvio igual não muda) e o dia ganha `apagados: [{ k, id, em }]`. O app atual ignora os dois. Relógio adiantado deixa de travar a correção (seção 5.1).
+- **No `Gestao/equipe/<dia>.json`** cada item ganha `_recebidoEm` (hora do servidor; o reenvio igual não muda) e, só com relógio adiantado, `_antes` (seção 5.1). O dia ganha `apagados: [{ k, id, em }]`. O app atual ignora os três; `_antes` não vai ao `ADM/tudo.json`. Relógio adiantado deixa de travar a correção (seção 5.1).
 - **Quatro diferenças da v8 com os tokens:** `ADM/` fechada, `Registros/` sem o POST comum, os dois arquivos com nomes da equipe fora do `TOKEN_LEITURA` e a regra de só texto (seção 1). O resto é igual (teste `receptor-acesso`).
 
 ## 3. Convite e ativação
@@ -163,7 +163,9 @@ Um recusado não segura os outros. `repetido` e `antigo` (o Drive tem um mais no
 - `aviso: 'fora-da-janela'`: guardado, mas o dia do `id` tem mais de 30 dias e não entra em `ADM/tudo.json`. Em geral é a data do celular errada.
 - **`enviadoEm` do pedido é a hora do celular no envio**, não a de quando o registro foi feito. Por ela o receptor mede o erro do relógio.
 
-**Qual versão vale.** A mais nova pelo relógio do servidor: a hora da edição, descontado o erro do relógio do celular (`relogioMin`), e nunca depois de `recebidoEm`. Assim o celular 20 h adiantado não vence a correção feita depois, e a versão antiga que chega atrasada não vence a nova. No mesmo celular, com o mesmo relógio, vale a ordem dele. Nos turnos, atendimentos e rotinas (`item` do POST comum) a regra é a mesma, com `_em` e `_recebidoEm`.
+**Qual versão vale.** A mais nova pelo relógio do servidor: a hora da edição, descontado o erro do relógio do celular (`relogioMin`), e nunca depois de `recebidoEm`. Assim o celular 20 h adiantado não vence a correção feita depois, e a versão antiga que chega atrasada não vence a nova. **Da mesma pessoa no mesmo `aparelho` vale só o `editadoEm` maior**, mesmo que o relógio tenha sido acertado entre dois envios. Por isso o app grava sempre o maior entre a hora atual e o `editadoEm` anterior mais 1 ms.
+
+**Nos turnos, atendimentos e rotinas** (`item` do POST comum), vale a hora da edição (`_em`), nunca depois de `_recebidoEm`. Duas edições com mais de 5 min de adiantamento contam como o mesmo relógio errado: vale a ordem dele. Até 5 min é sobra de acerto e não recusa o turno fechado. A edição que já foi trocada por outra não volta: a cópia antiga responde `antigo`. Para isso o item guarda `_antes`, até 10 horas de edição, só enquanto elas passam da que vale (relógio adiantado).
 
 **Nada some calado.** A versão de outra pessoa ou de outro aparelho que não valeu fica em `outras`, no registro que valeu.
 
@@ -371,5 +373,5 @@ ADM/publicado.json       { a: 'linha-publicado', v: 1, id, geradoEm, publicadoEm
 - As 16 gavetas das propriedades guardam até 240 convites e celulares. Publicar com outra conta Google mantém os registros; copiar o código para outro projeto não leva.
 - **Espaço e cota:** cada `tudo.json` trocado fica 30 dias na lixeira do Drive e conta no espaço. Com 16 MB e 4 trocas por dia, são cerca de 2 GB; esvaziar a lixeira libera. Os acionadores novos somam poucos minutos por dia, pela simulação; o Google limita o total diário de todos (90 min na conta comum).
 - **Dois ADM publicando ao mesmo tempo** com arquivos diferentes: cada parte fica com a data mais nova, e o segundo pedido pode responder `ocupado`.
-- Pessoa com o relógio adiantado e sem sinal: nos turnos, atendimentos e rotinas o app atual não manda a hora do envio, então não dá para descontar o erro. Vale até a hora em que o Drive recebeu.
+- Pessoa com o relógio adiantado e sem sinal: nos turnos, atendimentos e rotinas o app atual não manda a hora do envio, então não dá para descontar o erro. Vale até a hora em que o Drive recebeu. Dois casos ficam de fora: relógio muito adiantado que volta só em parte (ainda mais de 5 min à frente) tem a correção recusada até passar da hora anterior; e cópia de mais de 10 edições atrás, todas com o relógio adiantado, pode voltar.
 - Nada disto rodou no Google: só no simulador, com tempos do Drive supostos. Num mês de 3 turnos e 60 pessoas fictícias, `tudo.json` deu 16 MB, a primeira junção 13 pedidos do celular (o maior, 29 s) e a rodada seguinte 33 s. Meça na publicação. Testes `receptor-acesso`, `receptor-registros`, `receptor-juntar` e `receptor-publicar`.

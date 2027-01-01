@@ -94,3 +94,26 @@ test('nove operadores ao mesmo tempo, com falhas e respostas perdidas: cada para
   for (let v = 0; v < 5000 && filas.some(f => f.length); v++) { const f = filas[n(9)]; if (!f.length) continue; const q = f.slice(0, 1 + n(5)); R.sim.falha = n(5) ? null : () => { throw new Error('x'); }; const r = R.manda(q); if (!r.ok) { assert.equal(r.tentar, true); continue; } if (!n(4)) continue; r.resultados.forEach(x => assert.ok(x.ok)); f.splice(0, q.length); }
   assert.ok(filas.every(f => !f.length)); const T = R.json(ARQ).itens; assert.deepEqual(Object.fromEntries(Object.values(T).map(x => [x.id, x.obs])), certoFim);
 });
+
+test('o relógio se acerta entre dois envios do mesmo celular: o fim da parada não se perde', () => {
+  for (const off of [-3, -5.5, -6, -10, -60, -1200, 6, 1200]) {   // minutos de erro no início
+    const R = novo(), a = parada(1, { criadoEm: iso(T0 + off * MIN), inicioEm: iso(T0 + off * MIN), fimEm: '', editadoEm: iso(T0 + off * MIN) }); assert.equal(um(R, a, { enviadoEm: iso(T0 + off * MIN) }).ok, true);
+    R.sim.agora = T0 + 5 * MIN; const em = iso(T0 + 2 * MIN + off * MIN), r = um(R, { ...a, fimEm: em, editadoEm: em }, { enviadoEm: iso(R.sim.agora) }); assert.deepEqual([r.ok, r.antigo, R.json(ARQ).itens[a.id].fimEm], [true, undefined, em], off + ' min');
+    R.sim.agora += MIN; assert.equal(um(R, a, { enviadoEm: iso(R.sim.agora) }).antigo, true, 'o início reenviado não reabre a parada'); assert.equal(R.json(ARQ).itens[a.id].fimEm, em);
+  }
+});
+
+test('sorteio: dois líderes, relógios errados que se acertam, sem rede e reenvio: a última versão de cada celular vale ou fica guardada', () => {
+  let s = 7, casos = 0; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647, um1 = L => L[Math.floor(rnd() * L.length)];
+  for (let c = 0; c < 600; c++) {
+    const R = novo(), todas = [], ap = [0, 1].map(i => ({ aparelho: 'x' + i, porId: 'L' + i, off: um1([0, 0, 2, -2, -5.5, 5.5, -7, 1199, -1200]) * MIN, fila: null, ult: 0 }));
+    for (let p = 0; p < 8; p++) {
+      R.sim.agora += Math.floor(rnd() * um1([3, 20, 120]) * MIN) + 1000; const a = um1(ap), q = rnd();
+      if (q < 0.25) a.off = um1([0, 0, 1]) * MIN; else if (q < 0.7) { a.ult = Math.max(R.sim.agora + a.off, a.ult + 1); a.fila = { a, x: decisao(1, { porId: a.porId, aparelho: a.aparelho, editadoEm: iso(a.ult), obs: 'n' + todas.length }) }; todas.push(a.fila); }
+      if (a.fila && rnd() < 0.6) { const enviadoEm = iso(R.sim.agora + a.off); R.sim.agora += Math.floor(rnd() * 8000); const r = um(R, a.fila.x, { aparelho: a.aparelho, enviadoEm }); assert.equal(r.ok, true, JSON.stringify(r)); a.fila.foi = true; if (rnd() < 0.8) a.fila = null; }   // resposta perdida: manda de novo
+    }
+    const foi = todas.filter(t => t.foi); if (!foi.length) continue; casos++;
+    const v = R.json(ARQ).itens[decisao(1).id], tem = [v, ...(v.outras || [])].map(z => z.obs); for (const a of ap) { const u = foi.filter(t => t.a === a).at(-1); if (u) assert.ok(tem.includes(u.x.obs), `caso ${c}: sumiu ${u.x.obs} de ${a.porId}; ficou ${tem}`); }
+  }
+  assert.ok(casos > 400, 'casos ' + casos);
+});

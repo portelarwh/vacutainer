@@ -90,6 +90,6 @@ function semV9(x) {
   if (Array.isArray(x)) return x.map(semV9);
   if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, semV9(v)]));
   if (typeof x !== 'string' || !x.startsWith('{"a":"linha-equipe-dia"')) return x;
-  const D = JSON.parse(x); delete D.apagados; for (const k of ['mt', 'mm', 'rt']) for (const y of D[k]) { if (!y._recebidoEm) throw new Error('item sem _recebidoEm'); delete y._recebidoEm; } return JSON.stringify(D);
+  const D = JSON.parse(x); delete D.apagados; for (const k of ['mt', 'mm', 'rt']) for (const y of D[k]) { if (!y._recebidoEm) throw new Error('item sem _recebidoEm'); delete y._recebidoEm; delete y._antes; } return JSON.stringify(D);
 }
 module.exports = { semV9, receptor, codigo, assinar, canon, chavesAviso };

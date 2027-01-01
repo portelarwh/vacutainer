@@ -166,3 +166,33 @@ test('regLer: só o que mudou desde a revisão do celular; sem arquivo é vazio,
   const R = novo(), k = R.celular('P1'), ler = (reg, token = k) => R.post({ token, acao: 'regLer', aparelho: 'ap-1', reg }); assert.deepEqual([certo(ler({ dia: HOJE, rev: 0 })).rev, ler({ dia: HOJE }).itens], [0, []]); assert.equal(R.raiz.pastas.length, 0); R.reg([parada(0, 1)]); R.reg([parada(0, 2), decisao(0, 1)]); const travas = R.sim.uso.trava;
   for (const t of [k, R.adm, 'grava']) { const r = certo(ler({ dia: HOJE, rev: 0 }, t)); assert.deepEqual([r.dia, r.rev, ids(r.itens)], [HOJE, 2, ids([parada(0, 1), parada(0, 2), decisao(0, 1)])]); } assert.deepEqual(ids(ler({ dia: HOJE, rev: 1 }).itens), ids([parada(0, 2), decisao(0, 1)])); const s = certo(ler({ dia: HOJE, rev: 2 })); assert.deepEqual([s.semMudanca, 'itens' in s], [true, false]); assert.equal(ler({ dia: HOJE, rev: 9 }).itens.length, 3, 'arquivo recriado: manda tudo'); assert.equal(R.sim.uso.trava, travas, 'sem trava'); R.arquivo(REG(0)).c = '{'; assert.equal(nega(ler({ dia: HOJE, rev: 0 }), 'ilegivel').arquivo, REG(0)); for (const [reg, campo] of [[null, 'reg'], [[], 'reg'], [{}, 'dia'], [{ dia: ['2027-01-31'] }, 'dia'], [{ dia: '../x' }, 'dia'], [{ dia: HOJE, rev: -1 }, 'rev'], [{ dia: HOJE, rev: '1' }, 'rev']]) assert.equal(nega(ler(reg), 'invalido').campo, campo); nega(ler({ dia: HOJE }, 'le'), 'leitura-apenas'); nega(ler({ dia: HOJE }, 'x'), 'token'); R.sim.leitura = () => { throw new Error('x'); }; assert.equal(nega(ler({ dia: HOJE }), 'falha').tentar, true);
 });
+
+test('cópia antiga reenviada não vence a nova, com qualquer erro de relógio; a lista _antes só existe quando precisa e não vai ao tudo.json', () => {
+  for (const ad of [-10, 0, 1, 2, 10, 1200]) for (const espera of [0.5, 3 * 60, 25 * 60]) {
+    const R = novo(), manda = (em, n) => R.post(item('mm', 'a1', 0, 'P1', iso(em), { n })), t = R.sim.agora, um = () => R.json(EQ(0)).mm[0]; manda(t + ad * MIN, 1); R.passa(MIN); manda(R.sim.agora + ad * MIN, 2); R.passa(espera * MIN);
+    assert.equal(manda(t + ad * MIN, 1).antigo, true, ad + ' min, ' + espera); assert.equal(um().n, 2); assert.equal('_antes' in um(), ad > 0, 'relógio certo não guarda lista');
+    R.junta(); assert.ok(!R.arquivo('ADM/tudo.json').c.includes('_antes') && !JSON.stringify(R.nomes('ADM/partes').map(n => R.arquivo('ADM/partes/' + n).c)).includes('_antes'));
+    R.passa(25 * 60 * MIN); R.post(item('mm', 'a1', 0, 'P1', iso(R.sim.agora), { n: 3, _antes: ['forjada'] })); assert.equal(um().n, 3); assert.equal(um()._antes, undefined, 'a lista some sozinha, e a do celular não entra');
+  }
+  const R = novo(); for (let i = 0; i < 15; i++) { R.passa(1000); R.post(item('mm', 'a1', 0, 'P1', iso(R.sim.agora + 20 * 60 * MIN), { n: i })); } assert.equal(R.json(EQ(0)).mm[0]._antes.length, 10);
+  const grava = R.json(EQ(0)).mm[0], n = R.json(EQ(0)).rev; R.passa(); R.post(item('mm', 'a1', 0, 'P1', grava._em, { n: 14 })); assert.deepEqual(R.json(EQ(0)).mm[0], grava, 'reenvio igual não muda o item'); assert.ok(R.json(EQ(0)).rev >= n);
+});
+
+test('relógio acertado com até 5 min de sobra: o turno fechado e a correção entram', () => {
+  for (const sobra of [0, 1e3, 20e3, 40e3, 2 * MIN]) for (const k of ['mt', 'mm']) {
+    const R = novo(); R.post(item(k, 'a1', 0, 'P1', iso(R.sim.agora + 20 * 60 * MIN), { f: false })); R.passa(60 * MIN); const r = R.post(item(k, 'a1', 0, 'P1', iso(R.sim.agora + sobra), { f: true })); assert.deepEqual([r.ok, r.antigo, R.json(EQ(0))[k][0].f], [true, undefined, true], k + ' ' + sobra);
+  }
+});
+
+test('sorteio: o dono edita e acerta o relógio, e qualquer cópia antiga volta a ser enviada: vale sempre a última edição do dono', () => {
+  let s = 5; const rnd = () => (s = s * 48271 % 2147483647) / 2147483647, um = L => L[Math.floor(rnd() * L.length)];
+  for (let c = 0; c < 400; c++) {
+    const R = novo(); let off = um([0, 20e3, 2 * MIN, 4 * MIN, 30 * MIN, 1200 * MIN]), ult = 0; const id = 'i' + c, foi = [];
+    for (let p = 0; p < 9; p++) {
+      R.passa(Math.floor(rnd() * um([0.5, 5, 120, 900]) * MIN) + 1000);
+      if (foi.length && rnd() < 0.15) { off = um([0, 20e3, 2 * MIN]); ult = 0; }
+      if (!foi.length || rnd() < 0.5) { const em = Math.max(R.sim.agora + off, ult + 1); ult = em; R.passa(Math.floor(rnd() * 5000)); const x = item('mm', id, 0, 'P1', iso(em), { n: foi.length }); assert.equal(R.post(x).antigo, undefined, `caso ${c}: edição ${foi.length} recusada`); foi.push(x); } else R.post(um(foi));
+      assert.equal(R.json(EQ(0)).mm.find(y => y.id === id).n, foi.length - 1, `caso ${c}, passo ${p}`);
+    }
+  }
+});

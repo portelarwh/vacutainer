@@ -227,3 +227,9 @@ test('textos no pior caso: o convite é recusado com "grande" antes de faltar es
     R.sim.agora += 7 * DIA + MIN; certo(R.pede('acessoConvidar', { porId: 'P1' }, R.adm), 'os cancelados saem e abre vaga');
   }
 });
+
+test('criarToken: sorteia e grava só quando não há TOKEN, sem mostrar o valor nem mexer nas outras propriedades', () => {
+  const P = { TOKEN: 'antigo', TOKEN_LEITURA: 'le', PASTA_ID: 'x' }, R = receptor(P, { agora: Date.parse('2027-01-04T12:00:00Z') }); assert.throws(() => R.ctx.criarToken(), /apague a propriedade TOKEN/); assert.equal(P.TOKEN, 'antigo');
+  const vistos = new Set(); for (const vazio of [undefined, '', '  ']) { if (vazio === undefined) delete P.TOKEN; else P.TOKEN = vazio; R.ctx.criarToken(); assert.match(P.TOKEN, /^[0-9a-f]{40}$/); vistos.add(P.TOKEN); assert.ok(!R.sim.registros.join().includes(P.TOKEN)); } assert.equal(vistos.size, 3);
+  assert.deepEqual([P.TOKEN_LEITURA, P.PASTA_ID, R.sim.presa()], ['le', 'x', false]); const listar = token => R.post({ token, acao: 'listar', sub: '' }); assert.equal(listar(P.TOKEN).ok, true); assert.equal(listar('antigo').ok, false);
+});
