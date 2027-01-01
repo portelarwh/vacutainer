@@ -123,6 +123,8 @@ A liderança monta o checklist, envia ao turno pelo Drive e a equipe preenche ju
 
 Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node scripts/receptor-regras.mjs`, para o receptor levar as mesmas regras (`--verificar` confere). O mesmo vale para `scripts/receptor-es256.js` (assinatura dos avisos). Testes: `chk-*` e `receptor-turno`; `chk-cadeia` vai do celular à plataforma.
 
+**Cronômetro (entrega 13):** ao montar, escolha Sem tempo, Tempo total ou Por atividade. Quem preenche toca em **Iniciar** e depois em **OK e próxima**. Precisa do receptor publicado com o `receptor-drive.gs` atual; com o anterior, o checklist vai sem cronômetro e o app avisa. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-CRONO.
+
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 
 O lado do celular é o Cadastro de campo do ADM (seção acima, Linha 2.53.0). O receptor v8 inclui tudo o que a v7 faz. Também recusa (`invalido`) criar checklist com duas perguntas de mesma `chave`, ou incluir num já enviado uma com a `chave` de outra dele: a plataforma recusaria o arquivo na importação. O que já estava gravado não é conferido.

@@ -24,7 +24,7 @@ async function plataforma(browser) {
   try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'UTC' })).newPage(), erros = []; page.on('pageerror', e => erros.push(e.message)); page.on('dialog', d => d.accept());
     await page.clock.setFixedTime(new Date(DIA + 'T10:00:00')); await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await f.waitForSelector('#ficha'); await f.evaluate(() => { window.print = () => {}; ir('cil'); }); await f.waitForSelector('#cilNova');
+    const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await f.waitForSelector('#ficha'); await f.evaluate(() => { window.print = () => {}; ir('cil'); }); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
 
     // cenário: histórico fictício que produz todos os casos neste domingo (dia de produção na demonstração e o último da semana: a cota que falta vira obrigatória)
     const C = await f.evaluate(DIA => {

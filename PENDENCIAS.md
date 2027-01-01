@@ -70,7 +70,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
 | CIL-TROCA | Checklist e limpeza | **O que é:** a troca de catálogo na Produção faz o desafio aparecer sozinho na limpeza. | M |
 | CIL-KAL04 | Checklist e limpeza | **O que é:** incluir o setup da Kallfass (KAL-04) no checklist. **Falta:** confirmar o tempo, estimado em 15 min. | P |
-| CIL-BOTAO | Checklist e limpeza | **O que é:** no computador e no tablet, OK, NOK e NA têm 44 × 26 px; aumentar. Abrir a limpeza no que vence hoje. | P |
 | MOD-FASE2 | Checklist e limpeza | **O que é:** no celular, plano do dia, foto depois, validades e autoclave. Usar o checklist atual por 2 a 4 semanas e fazer só o que faltar. | M |
 | DESAFIO-AVISO | Checklist e limpeza | **O que é:** desafio reprovado avisa Líder e Qualidade na hora. Apoia, não substitui o procedimento oficial. **Falta:** avisos provados em celular real e a lista de quem recebe. | M |
 | GEL-DIA-PRODUCAO | Produção · **A decidir** | **O que é:** o dia lançado pelo total na Produção não tem onde responder "sem scrap", e o Gel fica em "falta pesar". Lançar por turno resolve. **Falta:** autorizar um campo novo na base da Produção. **Recomendação:** sim. | P |

@@ -41,7 +41,7 @@ const conferirTudo = (doc, porId) => { for (const g of R.podeConferir(doc, porId
 const concluir = (porId, x = {}) => ev('concluir', porId, { linhaToda: false, ...x });
 
 test('bloco compila sem DOM e expõe só o contrato', () => {
-  assert.deepEqual(Object.keys(R), ['VERSAO', 'num', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar']);
+  assert.deepEqual(Object.keys(R), ['VERSAO', 'num', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar', 'lerCrono', 'lerMedida', 'tempos']);
   assert.equal(R.VERSAO, 1);
   assert.doesNotMatch(fonte, /structuredClone|\bimport\b|Date\.now|Math\.random|\bfetch\b|document\.|localStorage/);
 });
@@ -346,4 +346,38 @@ test('N2: quem respondeu fora do cadastro não conta como conferente nem segura 
   d = certo(d, resp('SAIU', 'SEG-01', 'ok')); assert.equal(d.respostas.at(-1).foraCadastro, true);
   const q = R.podeConferir(d, 'SAIU'); assert.equal(q.pode, false); assert.deepEqual(puro(q.pessoas), []); assert.ok(q.pendentes.length, 'o que falta conferir continua à vista'); assert.equal(R.podeConferir(d, 'P2').pode, true);
   const p = R.podeConcluir(d, { linhaToda: true }); assert.equal(p.ok, true, p.erro); assert.equal(p.status, 'aguardando-conferencia');
+});
+
+/* Entrega 13 · cronômetro: só campos novos e opcionais (crono no documento, med na resposta). Sem eles nada muda */
+const MED = { s: 120, de: '2026-12-24T01:55:00.000Z', ate: '2026-12-24T01:58:00.000Z', pausas: [{ de: '2026-12-24T01:56:00.000Z', ate: '2026-12-24T01:57:00.000Z', motivo: 'Refeição' }] };
+const comCrono = (x = {}) => novo({ crono: { por: 'atividade', ordem: 'seq' }, ...x });
+
+test('cronômetro: documento sem ele fica idêntico; escolha conhecida é guardada e a desconhecida, descartada', () => {
+  assert.equal('crono' in novo(), false); assert.equal('crono' in novo({ crono: { por: 'semana' } }), false); assert.equal(R.tempos(novo()), null, 'sem cronômetro não há tempo a mostrar');
+  assert.deepEqual(puro(comCrono().crono), { por: 'atividade', ordem: 'seq' });
+  assert.deepEqual(puro(novo({ crono: { por: 'total', ordem: 'livre', outro: 1 } }).crono), { por: 'total', ordem: 'livre' });
+  const d = comCrono(), c = puro(d); delete c.crono; assert.deepEqual(c, puro(novo()), 'só o campo novo muda');
+});
+
+test('cronômetro: a medida entra na resposta; a inválida sai e a resposta vale; nunca zero', () => {
+  let d = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, extra: 1 } })); assert.deepEqual(puro(d.respostas[0].med), MED);
+  for (const med of [{ ...MED, s: 0 }, { ...MED, s: -3 }, { ...MED, s: 1.5 }, { ...MED, s: '120' }, { ...MED, s: 86401 }, { ...MED, s: 900 }, { ...MED, de: '' }, { ...MED, ate: MED.de }, null, 5, []]) {
+    const x = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med })); assert.equal('med' in x.respostas[0], false, JSON.stringify(med)); assert.equal(x.respostas[0].v, 'ok');
+    assert.deepEqual(puro(R.tempos(x).porItem), {}); assert.equal(R.tempos(x).s, null, 'sem medida é ausência'); }
+  const muitas = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, pausas: Array.from({ length: 25 }, () => MED.pausas[0]).concat({ de: 'ontem', ate: 'hoje' }) } })); assert.equal(muitas.respostas[0].med.pausas.length, 20);
+});
+
+test('cronômetro: a medida não muda o resultado, o reenvio nem as contas', () => {
+  const sem = { ...resp('P1', 'MET-02', 'ok'), id: 'ev-fixo', seq: 1 }, com = { ...sem, med: MED }, a = certo(comCrono(), sem), b = certo(comCrono(), com);
+  assert.deepEqual(puro(R.situacao(b)), puro(R.situacao(a))); const r = passo(b, com); assert.equal(r.resultado.repetido, true); assert.equal(r.mudou, false);
+  assert.deepEqual(puro(R.juntar(comCrono(), R.mudancas(b, 1))), puro(b), 'a cópia local recebe a medida');
+});
+
+test('cronômetro: duas pessoas, N/A, correção sem cronômetro e volta ao item', () => {
+  let d = comCrono(); const m = s => ({ s, de: MED.de, ate: MED.ate, pausas: [] });
+  d = certo(d, resp('P1', 'MET-02', 'ok', { med: m(100) })); d = certo(d, resp('P2', 'MET-02', 'ok', { med: m(40) })); d = certo(d, resp('P2', 'SEG-01', 'na', { med: m(10) })); d = certo(d, resp('P1', 'SEG-02', 'ok'));
+  let t = puro(R.tempos(d)); assert.deepEqual(t.porItem, { 'SEG-01': [{ porId: 'P2', s: 10, v: 'na' }], 'MET-02': [{ porId: 'P1', s: 100, v: 'ok' }, { porId: 'P2', s: 40, v: 'ok' }] });
+  assert.deepEqual(t.pessoas.sort((a, b) => a.porId < b.porId ? -1 : 1), [{ porId: 'P1', s: 100, n: 1, previstoMin: 20 }, { porId: 'P2', s: 50, n: 2, previstoMin: 20 }]); assert.equal(t.s, 150); assert.equal(t.n, 2); assert.equal(t.de, todos(d).length);
+  d = certo(d, resp('P1', 'MET-02', 'nok')); assert.equal(puro(R.tempos(d)).porItem['MET-02'].find(x => x.porId === 'P1').s, 100, 'corrigida sem cronômetro: fica a medida anterior');
+  d = certo(d, resp('P1', 'MET-02', 'ok', { obs: 'refeito', med: m(150) })); assert.equal(puro(R.tempos(d)).porItem['MET-02'].find(x => x.porId === 'P1').s, 150);
 });

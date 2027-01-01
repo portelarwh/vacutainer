@@ -19,7 +19,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
+    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
     assert.equal(await f.locator('#cilImpModoE').count(), 1, 'seletor Impressão na lista dos níveis');
 
     const r = await f.evaluate(() => {

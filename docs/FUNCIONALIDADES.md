@@ -555,6 +555,22 @@ A liderança monta e envia; o turno preenche junto, cada um no seu celular; outr
 
 Testes: `chk-regras`, `chk-montar`, `chk-fila`, `chk-fila-falhas`, `chk-enviar`, `chk-parecer`, `chk-juntos`, `chk-concluir`, `chk-parecer-t5`, `receptor-turno` e `chk-cadeia` (do celular à importação, com os mesmos números).
 
+## CHK-CRONO · Checklist com cronômetro no celular · entrega 13 (01/01/2027)
+
+Quem monta o checklist do turno escolhe o **Cronômetro** no último passo. Quem preenche toca em **Iniciar** uma vez; depois, cada **OK e próxima** conclui a atividade e começa a seguinte.
+
+- **Escolhas:** Sem tempo (padrão, igual a antes), Tempo total ou Por atividade; Na ordem ou Ordem livre. Vai no documento (`crono: {por, ordem}`) e fica no modelo salvo. Depois de enviado não muda. Na ordem livre, **Fazer esta agora** na lista troca a atividade e guarda o tempo da anterior.
+- **Tela:** atividade de agora, tempo, previsto, a próxima e quanto falta, com os botões no pé, sem rolar em 320 × 568. Passou do previsto: fica vermelho, diz quanto passou e continua. Nada conclui sozinho.
+- **Pausa e pular:** a pausa começa no toque; o motivo é opcional. **Pular** manda a atividade para o fim e guarda o tempo dela. N/A guarda o tempo, mas não entra na soma do previsto. Corrigir depois não apaga a medida.
+- **De onde sai o tempo:** das horas guardadas no celular (`linha.turno.crono.<ID>`), nunca de um contador. Tela apagada, app fechado ou celular reiniciado não param nem zeram. Acerto do relógio com a tela acesa é descontado. Se o relógio voltou com o app fechado, a atividade fica sem tempo. Se foi adiantado com o app fechado, o app não tem como saber: o tempo conta, e acima de 1 h e do triplo do previsto aparece **Não contar este tempo**.
+- **Equipe:** cada pessoa tem o próprio cronômetro e só um corre por vez. Quem inicia sem escolher grupo fica com o grupo da atividade que começou, para dois não fazerem a mesma. Respostas dadas pela lista, fora da atividade do cronômetro, ficam sem tempo.
+- **Resposta:** campo novo `med: {s, de, ate, pausas: [{de, ate, motivo}]}`, com `s` em segundos inteiros, de 1 a 86400. Medida inválida é descartada e a resposta vale. Sem medida aparece "—", nunca zero. App antigo ignora os campos e continua respondendo.
+- **Memória cheia ou leitura negada:** o app avisa, não diz que começou nem que pausou, e a resposta continua valendo.
+- **Linha 360°:** ao importar, o cartão **Tempo previsto × real** ganha "Medido no celular", com o tempo de trabalho somado e em quantas atividades. Por atividade, cada pergunta mostra **Tempo medido** por pessoa, e o CSV da execução ganha a última coluna. O tempo real (fim menos início) e o tempo com a equipe não mudam.
+- **Receptor:** as regras do turno mudaram. O v9 precisa ser publicado com o `CELULAR/receptor-drive.gs` atual. Com o receptor anterior o checklist funciona, sem cronômetro, e o app avisa.
+
+Testes: `chk-crono`, `chk-regras` e `limpeza-abre-hoje`.
+
 ## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · plataforma 3.2.217, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
 
 O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 360° › Limpeza e organização como execução montada, uma vez só.

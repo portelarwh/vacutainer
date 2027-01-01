@@ -17,7 +17,7 @@ const html = fs.readFileSync(process.env.TESTE_PLATAFORMA || path.resolve(__dirn
     await page.clock.setFixedTime(new Date('2026-12-16T10:00:00')); // quarta-feira
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
-    await f.waitForSelector('#ficha'); await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
+    await f.waitForSelector('#ficha'); await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
 
     // 1) selo "ficou de ontem" (ontem = terça, 15/12, dia útil anterior)
     const r = await f.evaluate(() => {

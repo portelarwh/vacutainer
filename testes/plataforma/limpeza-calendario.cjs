@@ -13,7 +13,7 @@ const ok = m => console.log('ok ' + m);
     const erros = [];
     async function abre(o, hora = '2026-12-09T14:00:00-03:00') { const c = await browser.newContext({ timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', ...o }), page = await c.newPage(); page.on('pageerror', e => erros.push(e.message));
       await page.clock.setFixedTime(new Date(hora)); await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
-      const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await f.waitForSelector('#ficha'); await f.evaluate(() => { window.cilDiaUtil = d => ![0, 6].includes(cilDow(d)); ir('cil'); }); await f.waitForSelector('#cilNova'); return { c, page, f }; }
+      const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°'); await f.waitForSelector('#ficha'); await f.evaluate(() => { window.cilDiaUtil = d => ![0, 6].includes(cilDow(d)); ir('cil'); }); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova'); return { c, page, f }; }
     const { page, f } = await abre({ viewport: { width: 1440, height: 1000 } }); let resposta = true, dialogos = []; page.on('dialog', d => { dialogos.push(d.message()); return resposta ? d.accept() : d.dismiss(); });
 
     // 1) sem mudança
