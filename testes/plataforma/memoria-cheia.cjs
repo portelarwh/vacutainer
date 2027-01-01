@@ -1,0 +1,35 @@
+// MEMORIA-CHEIA (01/01/2027). Com a memória do navegador cheia de verdade (nem mais um caractere cabe): o backup diário feito é registrado como feito (Waste e Administração), a "Linha de 80 %" do
+// Pareto liga e desliga, cinco senhas erradas bloqueiam por 5 minutos também depois de recarregar, e a troca de pessoa que não coube deixa a anterior inteira. Dados fictícios.
+const assert = require('assert/strict'), comLogin = require('./login-util.cjs'), { senha } = comLogin, { caso, fim } = comLogin.casos('memoria-cheia');
+const muda = B => B.cad.usuarios.push({ codigo: '7101', nome: 'Ana Fictícia', perfil: 'ADMIN', ativo: true, senha: senha('4829') }, { codigo: '7102', nome: 'Bartolomeu Fictício de Nome Comprido', perfil: 'ADMIN', ativo: true, senha: senha('5072') });
+/* ocupa até não caber mais nada; deixa livres "sobra" caracteres */
+const enche = (q, sobra = 0) => q.evaluate(sobra => { const k = 'zz.carga'; let v = localStorage.getItem(k) || ''; for (let z = 2 ** 22; z >= 1; z = z >> 1) for (; ;) try { localStorage.setItem(k, v + 'x'.repeat(z)); v += 'x'.repeat(z); } catch (e) { break; } if (sobra) localStorage.setItem(k, v.slice(sobra)); }, sobra);
+const esvazia = q => q.evaluate(() => localStorage.removeItem('zz.carga'));
+const logs = p => p.evaluate(async () => { const L = [], anda = async (d, n) => { for await (const e of d.values()) { if (e.kind === 'directory') await anda(e, n + '/' + e.name); else if (/^registro-backup-.*\.log$/.test(e.name)) { for (const l of (await (await e.getFile()).text()).split('\n')) if (l.trim()) L.push(n + ' ' + l); } else if (/\.json$/.test(e.name)) L.push(n + ' ARQUIVO ' + e.name); } }; const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); await anda(await r.getDirectoryHandle('00. Backups', { create: true }), ''); return L; });
+(async () => {
+  await comLogin(async X => {
+    const { p, id, pin, sessao, entrou } = X; let f = await X.adm();
+    const marca = (q, k) => q.evaluate(k => localStorage.getItem(k), k);
+    const guardadas = () => p.evaluate(() => { const x = 'vac.app.' + vacAppHost.scope + '.vac.'; return [localStorage.getItem(x + 'user'), localStorage.getItem(x + 'userId'), localStorage.getItem(x + 'perfil'), (JSON.parse(localStorage.getItem(x + 'sessao') || 'null') || {}).id]; });
+    await caso('cinco senhas erradas com a memória cheia: bloqueia, e recarregar não libera', async () => {
+      await enche(p); await id(f, '7101'); for (let i = 0; i < 5; i++) { await pin(f, '#vlP1', '9031'); await f.waitForFunction(n => new RegExp(n ? n + ' tentativa' : 'bloqueado').test(document.querySelector('#vlMsg')?.textContent || ''), 4 - i, { timeout: 8000 }); }
+      await p.reload(); f = await X.adm(); await id(f, '7101'); await f.waitForFunction(() => /bloqueado/.test(document.querySelector('.vlog')?.textContent || ''), null, { timeout: 8000 }); await esvazia(p); await p.evaluate(() => sessionStorage.clear()); await p.reload(); f = await X.adm(); });
+    await caso('senha certa limpa a contagem, também a que ficou só na aba', async () => {
+      await enche(p); await id(f, '7101'); await pin(f, '#vlP1', '9031'); await f.waitForFunction(() => /4 tentativa/.test(document.querySelector('#vlMsg')?.textContent || '')); await esvazia(p); await pin(f, '#vlP1', '4829'); await entrou('7101'); assert.deepEqual(await p.evaluate(() => Object.keys(sessionStorage).filter(k => /login\.erros/.test(k)).map(k => sessionStorage.getItem(k)).filter(v => /7101/.test(v))), []); });
+    await caso('Waste: a cópia do dia foi feita e o registro diz que foi, uma vez só', async () => {
+      await p.evaluate(() => { location.hash = '#/perdas'; }); const g = await X.quadro('Waste'); await g.waitForFunction(() => window.vacPagina?.pronto() && vacPagina.conectado(), null, { timeout: 60000 }); await g.evaluate(() => localStorage.removeItem('perdas.bkp')); await enche(p); const n = (await logs(p)).length;
+      const r = await g.evaluate(async () => { const t = (await readRemote()).data; return [await copiaDia(ST.dir, t), await copiaDia(ST.dir, t)]; }); assert.deepEqual(r, [true, false], 'a segunda do mesmo dia não repete'); const L = await logs(p); assert.ok(L.length > n); const w = L.filter(x => /Waste|perdas/i.test(x)); assert.ok(w.some(x => /ARQUIVO perdas-base_/.test(x)), 'a cópia está na pasta: ' + w.join('\n')); assert.ok(!w.some(x => /"ok":false/.test(x)), 'registrou falha: ' + w.join('\n')); assert.equal(await marca(g, 'perdas.bkp'), null); await esvazia(p); });
+    await caso('Administração: o mesmo, ao gravar a base dela', async () => {
+      await p.evaluate(() => { location.hash = '#/portal?tab=cadastros'; }); const g = await X.quadro(); await g.waitForFunction(() => Store.mode === 'pasta' && Cad.fonte === 'pasta', null, { timeout: 30000 }); await g.evaluate(() => localStorage.removeItem('vac.bkp.portal')); await enche(p);
+      await g.evaluate(() => Store.commit('teste', b => { b.zzTeste = 1; })); await g.waitForFunction(() => !Store.pending, null, { timeout: 20000 }); const w = (await logs(p)).filter(x => /portal/i.test(x)); assert.ok(w.some(x => /ARQUIVO portal-base_/.test(x)), w.join('\n')); assert.ok(w.some(x => !/ARQUIVO/.test(x)), 'sem registro'); assert.ok(!w.some(x => /"ok":false/.test(x)), 'registrou falha: ' + w.join('\n')); await esvazia(p); });
+    await caso('Paradas: a Linha de 80 % liga e desliga', async () => {
+      await p.evaluate(() => { location.hash = '#/paradas'; }); const g = await X.quadro('Paradas'); await g.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await g.evaluate(() => { for (const t of ['pareto', 'analise', 'vg', 'res']) if (!document.querySelector('#pRef80')) try { App.show(t); } catch (e) { } });
+      if (!await g.locator('#pRef80').count()) for (const b of await p.locator('.module-tabs button').all()) { await b.click(); await p.waitForTimeout(500); if (await g.locator('#pRef80').count()) break; }
+      await enche(p); const v = () => g.locator('#pRef80').getAttribute('aria-pressed'), a = await v(); await g.locator('#pRef80').click(); assert.notEqual(await v(), a, 'não mudou'); await g.locator('#pRef80').click(); assert.equal(await v(), a); await esvazia(p); });
+    await caso('trocar de pessoa com poucos caracteres livres: não entra pela metade e a anterior continua inteira', async () => {
+      const antes = await guardadas(); assert.equal(antes[0], 'Ana Fictícia'); await p.click('.avatar'); f = await X.quadro(); await f.locator('#vlTroca').click(); await id(f, '7102'); await f.locator('#vlP1 input').first().waitFor(); await enche(p, 8); await pin(f, '#vlP1', '5072');
+      await f.waitForFunction(() => /sem espaço para guardar a sua entrada/.test(document.querySelector('#vlMsg')?.textContent || ''), null, { timeout: 8000 }); assert.deepEqual(await guardadas(), antes); assert.equal(await sessao(), '7101'); await esvazia(p); await pin(f, '#vlP1', '5072'); await entrou('7102'); assert.equal((await guardadas())[0], 'Bartolomeu Fictício de Nome Comprido'); });
+    assert.deepEqual(X.erros, []);
+  }, { muda });
+  fim();
+})().catch(e => { console.error(e); process.exit(1); });

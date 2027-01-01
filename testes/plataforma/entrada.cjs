@@ -4,12 +4,12 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), assert = require('assert/strict');
 const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 const FILES = { portal: 'portal-base.json', oee: 'oee-vacutainer-base.json', perdas: 'perdas-base.json', gel: 'fifo-base.json', paradas: 'paradas-base.json', equip: 'equipamentos-base.json', inic: 'iniciativas-base.json', linha: 'linha360-base.json', cad: 'vacutainer-cadastros.json' };
-const PIN = '482915', SAL = 'sal-ficticio-0001', ITER = 150000;
+const PIN = '4825', SAL = 'sal-ficticio-0001', ITER = 150000;
 
 function bases() {
   const b = structuredClone(require('../bases/consolidacao-referencia.json').bases);
   const hash = crypto.pbkdf2Sync(PIN, SAL, ITER, 32, 'sha256').toString('hex');
-  b.cad.usuarios.push({ codigo: '7101', nome: 'Pessoa Fictícia de Entrada', perfil: 'ADM', ativo: true, senha: { alg: 'PBKDF2-SHA256', iter: ITER, sal: SAL, hash, provisoria: false, em: '2026-11-01T08:00:00', por: 'teste' } });
+  b.cad.usuarios.push({ codigo: '7101', nome: 'Pessoa Fictícia de Entrada', perfil: 'ADM', ativo: true, senha: { alg: 'PBKDF2-SHA256', tam: 4, iter: ITER, sal: SAL, hash, provisoria: false, em: '2026-11-01T08:00:00', por: 'teste' } });
   return b;
 }
 
@@ -65,7 +65,7 @@ function bases() {
       const m = await f.evaluate(() => ({ porta: document.documentElement.classList.contains('vac-porta'), y: document.querySelector('.vl-d').getBoundingClientRect().y }));
       assert.ok(m.porta && m.y > 100, 'login da Administração centrado sobre o fundo');
       await f.fill('#vlId', '7101'); await f.click('#vlOk');
-      await f.waitForSelector('#vlP1 input'); const caixas = f.locator('#vlP1 input'); for (let i = 0; i < 6; i++) await caixas.nth(i).fill(PIN[i]);   /* o sexto número já envia */
+      await f.waitForSelector('#vlP1 input'); const caixas = f.locator('#vlP1 input'); for (let i = 0; i < 4; i++) await caixas.nth(i).fill(PIN[i]);   /* o quarto número já envia */
       await saiu(p); await semLogin(f);
       const fim = await p.evaluate(() => ({ hash: location.hash, nome: vacAppHost.usuario && vacAppHost.usuario.nome, classe: document.body.classList.contains('vac-porta') }));
       assert.equal(fim.nome, 'Pessoa Fictícia de Entrada'); assert.ok(!fim.classe); assert.match(fim.hash, /^#\/oee/, 'volta para onde estava: ' + fim.hash);

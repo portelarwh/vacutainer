@@ -159,12 +159,13 @@ duas(async ({ A, B, erros, arquivo }) => {
     if (m === 'lento' || m === 'gravação presa') window.__libera = new Promise(r => { window.__solta = r; }); }, m);
   const nArq = async () => (await noArq()).events.filter(e => e.abono && !e.deleted).length, GUARDADO = /Abono guardado neste navegador, ainda não confirmado na base/;
   const avisou = async nome => { await f.waitForFunction(() => /Abono/.test([...document.querySelectorAll('.toast')].map(x => x.textContent).join()), null, { timeout: 30000 }).catch(() => { throw new Error(nome + ': sem aviso'); }); return toasts(); };
+    const tarde = nome => f.waitForFunction(() => /Abono confirmado na base\./.test([...document.querySelectorAll('.toast')].map(x => x.textContent).join()), null, { timeout: 15000 }).catch(() => { throw new Error(nome + ': confirmado tarde, sem aviso'); });
   const comum = async () => { await f.evaluate(() => abonoModal(curDay(), curDay().shifts.find(s => s.snap.code === 'T2').id)); await f.fill('#abS', '21:00'); await f.fill('#abE', '23:00'); }, pelo = { alerta: () => f.click(BT), Abono: comum };
   for (const [de, abre] of Object.entries(pelo)) {
     for (const m of ['ler', 'escrever']) {
       const nome = `${de}, falha ao ${m}`; await montar(); await grava(); await abre(); await semToast(); await falha(m); await f.click('#abOk'); const t = await avisou(nome);
       assert.match(t, GUARDADO, nome); assert.doesNotMatch(t, /Abono salvo/, nome); assert.equal(await nArq(), 0, nome + ': nada no arquivo'); assert.equal(await f.locator('#abOk').count(), 0, nome + ': a janela fecha');
-      await falha(''); await grava(); assert.equal(await nArq(), 1, nome + ': entra quando a base volta');
+      await falha(''); await grava(); assert.equal(await nArq(), 1, nome + ': entra quando a base volta'); await tarde(nome);
     }
     await montar(); await grava(); await abre(); await semToast(); await f.click('#abOk'); assert.match(await avisou(de), /Abono salvo\./); assert.equal(await nArq(), 1, de + ': com o aviso, já está no arquivo');
   }
@@ -172,7 +173,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   // com a pasta fora, a outra estação lança 22:00–23:00: na volta o abono não entra e a tela diz por quê
   await montar(); await grava(); await f.click(BT); await semToast(); await falha('ler'); await f.click('#abOk'); assert.match(await avisou('recusa'), GUARDADO); await outra(mudancas.produção[1]); await falha(''); await grava();
   const rec = f.locator('.overlay', { hasText: 'Alterações suas que a base não aceitou' }); await rec.waitFor({ timeout: 10000 });
-  assert.match(await rec.innerText(), /Abono 21:00.23:00 de 15\/11\/2026[\s\S]*O abono não entrou na base: há produção lançada em 22:00.23:00/); assert.doesNotMatch(await toasts(), /Abono salvo/); assert.equal(await nArq(), 0); if (process.env.PRINT) await A.screenshot({ path: process.env.PRINT + '/recusa.png' }); await f.click('#rcOk'); await rec.waitFor({ state: 'detached' });
+  assert.match(await rec.innerText(), /Abono 21:00.23:00 de 15\/11\/2026[\s\S]*O abono não entrou na base: há produção lançada em 22:00.23:00/); assert.doesNotMatch(await toasts(), /Abono (salvo|confirmado)/); assert.equal(await nArq(), 0); if (process.env.PRINT) await A.screenshot({ path: process.env.PRINT + '/recusa.png' }); await f.click('#rcOk'); await rec.waitFor({ state: 'detached' });
   console.log('ok recusa na volta da pasta: diz que o abono não entrou e o motivo');
 
   // o botão ainda na tela (antes do redesenho) não abre a janela de novo nem grava o segundo abono
@@ -198,7 +199,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   for (const [de, abre] of Object.entries(pelo)) {
     await montar(); await grava(); await abre(); await semToast(); await falha('gravação presa'); await f.click('#abOk');
     await f.waitForFunction(() => document.querySelector('.toast'), null, { timeout: 20000 }).catch(() => { throw new Error(de + ', gravação presa: sem aviso'); }); assert.match(await toasts(), GUARDADO); assert.equal(await f.locator('#abOk').count(), 0, de + ': janela solta'); assert.equal(await nArq(), 0);
-    await falha(''); await f.evaluate(() => window.__solta()); await grava(); assert.equal(await nArq(), 1, de + ': grava quando a pasta responde');
+    await falha(''); await f.evaluate(() => window.__solta()); await grava(); assert.equal(await nArq(), 1, de + ': grava quando a pasta responde'); await tarde(de);
   }
   console.log('ok pasta que não responde: 10 s na leitura e na escrita, sem janela presa nem gravação tardia');
   // recusada na conferência, a janela volta a fechar

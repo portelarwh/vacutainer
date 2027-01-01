@@ -1,8 +1,35 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-25
+Estado: vigente · atualizado 2027-01-01
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## SENHA-4 · Senha de 4 números e sessão sem prazo · 01/01/2027
+
+Autorização A1 do [plano de entregas](PLANO-ENTREGAS-2027.md), seção 4.1. A senha do aplicativo do celular não entra aqui.
+
+- **Senha:** 4 números. Iguais (1111) ou em sequência (1234, 4321, 7890) são recusados. Cinco erros bloqueiam o ID naquele computador por 5 minutos. A provisória do administrador também tem 4.
+- **Quem tem a de 6:** digita a antiga uma última vez e cria a de 4 na mesma janela. Se não puder criar agora (pasta fora do ar), toca em **Entrar e criar depois**; a janela pede de novo na próxima entrada. Sem acertar a antiga, ninguém passa. No cadastro, a senha nova traz `tam: 4` (campo aditivo); sem o campo, é a de 6.
+- **Sessão:** não acaba por tempo. Acaba em **Sair**, em **Trocar usuário** ou quando o cadastro, lido com sucesso, diz que ela não vale mais: pessoa desativada, fora do cadastro ou com a senha mudada em outro computador. O login abre com o motivo, em todas as abas e depois de recarregar. Erro de leitura não derruba ninguém. Quem troca a própria senha continua em todas as abas daquele computador. A sessão guarda a data da senha (`senhaEm`), nunca o resumo dela; a de versão anterior recebe a data sem cair. O que a pessoa deixou na fila fica guardado no nome dela. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
+- **Edição do cadastro liberada com a senha de edição:** vale em todas as abas até **Bloquear**, **Sair** ou **Trocar usuário**. Entrar de novo, mesmo com a mesma pessoa, começa bloqueado.
+- **Virada do turno:** a barra do topo pergunta "Você ainda é Fulano?", com **Sim** e **Trocar**. Em janela de até 1250 px, a pergunta fica numa tira abaixo da barra. Nome comprido encurta com reticências na barra (o nome completo fica na dica) e quebra em linhas na tira. Ela não fecha nada nem impede nada. **Sim** vale até a virada seguinte. Sem turno cadastrado, pergunta 12 h depois. Não aparece na demonstração nem na consulta.
+- **Entre computadores:** a sessão e a edição liberada ficam só no navegador. Na pasta não há reserva nem trava, então uma máquina parada ou desligada não prende as outras; quem grava relê e confere o arquivo (contrato 3).
+- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita. Depois do prazo, a tentativa para em todo ponto em que esperou a pasta (leitura, trava, backup, conferência): se a pasta volta, ela não grava mais.
+- **Senha sem quem a fez:** na fila, sai com aviso e não vale, sem travar as alterações das outras pessoas. Se já está no cadastro, serve para provar quem é, e a pessoa cria outra.
+- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece, inclusive se o relógio do computador for adiantado com a plataforma aberta; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
+
+Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `senha-leitura-presa`, `sessao-conferida`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
+
+## GRAVA-SOZINHA · Gravação que a página faz sozinha · 01/01/2027
+
+Vale para o histórico das versões (Administração), a ação que chega da Reunião diária (Iniciativas), a importação automática do SAP (Gel) e o resumo do dia (Equipamentos, Iniciativas, Linha 360° e Paradas).
+
+- Só sai com quem pode gravar na sessão (`vacPodeSozinho`). Sem ninguém, espera; o Gel só avisa do arquivo novo.
+- Se a pessoa sai no meio e a gravação é recusada (`vacRecusaSessao`), a mudança é desfeita na memória e no navegador. Nada fica pendente nem é avisado, e ela se refaz na próxima vez.
+- A pendência de uma pessoa que já existia continua inteira. Falha da pasta continua pendente, com aviso.
+- A pendência que versões anteriores deixaram assim sai sozinha ao abrir ou na próxima gravação recusada, sem cópia baixada.
+
+Teste: `gravacao-sozinha`.
 
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 
@@ -11,6 +38,7 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. A volta do sinal também busca os Indicadores e os modelos com qualquer módulo aberto. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
 - **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
 - **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
+- **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa. Mapa, modelos, índice da equipe e cada dia dos Indicadores são independentes: um arquivo recusado pelo Drive não segura os outros, e nos Indicadores a falha continua escrita. No celular ADM, que publica em seguida, a primeira falha para a rodada, como antes.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
@@ -873,7 +901,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou abre a janela com o que está na base agora, mesmo que o registro tenha mudado, por outra estação ou pela própria pessoa. Só é recusado, com aviso e tela nova, quando o registro foi excluído ou quando o botão gravaria na hora uma sugestão (responsável, dia sem produção prevista) por cima do que outra pessoa pôs. Teste `producao-clique-redesenho`.
+- **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
+- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)
@@ -928,8 +958,8 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
 - **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
 - **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
-- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Desde a 3.2.194 vale também depois que a casca relê a pasta (CAD-SUMIU-CASCA). "Esqueci a senha" não grava e diz quem pode recriar.
-- **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera, até Bloquear, Sair ou Trocar usuário, só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Desde a 3.2.194 vale também depois que a casca relê a pasta (CAD-SUMIU-CASCA). "Esqueci a senha" não grava e diz quem pode recriar.
+- **Linha 360°, alterações que esperam um ponto:** sem ninguém na sessão, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
 - **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
 - Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`, `vira-aviso`.
@@ -1159,6 +1189,29 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
 - **Teste:** `base-vazia`.
 
+## N-MTBF · MTBF com "poucos dados" e sem desconto em dobro (01/01/2027)
+
+Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão nos testes `paradas-mtbf-cobertura` e `paradas-cobertura-dado`.
+
+- **Turno com dado:** foi lançado na Produção, ou o dia está coberto por uma importação do Forms sem erro (a mesma regra da comparação antes e depois), ou há parada registrada nele, de qualquer máquina. Turno aberto sem lançamento não conta; turno marcado como sem produção não programada conta.
+  - A Produção publica 120 dias e o Paradas mostra 13 meses. Com o Forms importado, o número do mês antigo não some. Mês antigo só com paradas lançadas à mão vale pelos turnos com parada.
+  - O export `tempoProgramadoTurnos` da Produção ganhou `semLancamento: true` (aditivo) no turno aberto sem lançamento.
+- **Poucos dados:** com menos da metade dos turnos do período com dado, o MTBF mostra "poucos dados" e diz quantos turnos têm dado. Metade exata mostra o número. Sem quebra continua "—".
+- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. O "MTBF da linha" une também as máquinas: duas paradas na mesma hora descontam uma vez, e as quebras das duas contam. Parada sem horário que feche com os minutos soma como veio.
+- **Onde:** Visão geral, Equipamentos, detalhe do equipamento, relatório do Paradas e ficha do Equipamentos. No resumo publicado, `mtbfH` sai nulo com `mtbfPoucosDados: true` (aditivo).
+- **Mês do gráfico:** o clique no mês corrente filtra até hoje, não até o dia 31. Tela, relatório e resumo publicado dão o mesmo número.
+- **Não mudaram:** MTBS (segue descontando linha e máquina em separado; D31 em PENDENCIAS), MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
+- **Ficha do equipamento:** "Parado" diz "da Produção" e "Paradas" diz "do módulo Paradas". Sem o resumo do Paradas, "—".
+
+## PARADAS-DIA · Atalhos do dia, código com busca e meta no Resumo (01/01/2027)
+
+- **Paradas, filtro:** Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta. A lista Atalho continua contando a partir do último dia com parada.
+- **Dia virando:** com Hoje, Ontem ou 7 dias ligado, o período acompanha o dia da planta. Data mudada à mão fica como está.
+- **Período sem nenhuma parada:** com turno com dado (regra do N-MTBF) ou dia sem produção, a Visão geral e o relatório mostram zero. Sem dado nenhum, "—". Com dado em parte do período, zero e quantos turnos têm dado.
+- **Lançar parada:** o código vem de uma lista com busca por nome, número ou letras, com os da máquina primeiro. Velocidade e Qualidade ficam fora, como na ficha da parada.
+- **Relatórios › Resumo da linha (tela, CSV, HTML e PDF):** OEE e Produção boa dizem a meta publicada, a mesma do resumo executivo. Sem meta publicada, não dizem nada.
+- **Teste:** `paradas-dia`.
+
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 
 Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
@@ -1182,7 +1235,14 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
 - **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
 - **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
-- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+- **No computador (01/01/2027):** Concluir, na OS, abre uma janela com "O que foi feito" e "Tempo de conserto (min)". Os dois são opcionais: em branco, a OS conclui como antes, sem apontamento.
+  - Grava um apontamento com `txt`, `porId` e `consertoMin` (campo aditivo, fora de `cel`), na mesma alteração que muda a situação. Zero vale (só acompanhou); em branco nunca vira zero.
+  - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
+  - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
+  - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
+  - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
+  - Uma janela de Concluir por vez, também pelo teclado.
+- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
@@ -1965,7 +2025,7 @@ Autorizados pelo responsável em 26/11/2026 (decisões 5, 7 e 9 de `CONFIGURACOE
 ## Primeiro uso: cadastro inicial com o primeiro administrador · Administração 1.9.89, plataforma 1.8.70 (26/11/2026)
 
 - Problema: numa pasta sem cadastro, a gravação exigia sessão e a sessão depende do cadastro; "Criar cadastro vazio" era recusado (a recusa chegava como `NotFoundError`).
-- Decisão do responsável (26/11/2026): a Administração cria o primeiro administrador. `cadCriarInicial` grava uma operação `carga` com `origem: 'bootstrap'` (um usuário ADMIN com senha de 6 números, perfis padrão, nenhuma outra tabela). A guarda do quadro (runtime) libera só `00. Bases` e `vacutainer-cadastros.json` (arquivo novo e vazio) enquanto `vacPagina.filaBootstrap()` for verdadeira; o documento é conferido por `validarDocumentoInicial` (rev 1, `appVersion`, mesmo conteúdo da operação). Com o cadastro criado, a exceção deixa de valer (`Cad.fonte !== 'nenhum'`).
+- Decisão do responsável (26/11/2026): a Administração cria o primeiro administrador. `cadCriarInicial` grava uma operação `carga` com `origem: 'bootstrap'` (um usuário ADMIN com senha de 4 números, perfis padrão, nenhuma outra tabela). A guarda do quadro (runtime) libera só `00. Bases` e `vacutainer-cadastros.json` (arquivo novo e vazio) enquanto `vacPagina.filaBootstrap()` for verdadeira; o documento é conferido por `validarDocumentoInicial` (rev 1, `appVersion`, mesmo conteúdo da operação). Com o cadastro criado, a exceção deixa de valer (`Cad.fonte !== 'nenhum'`).
 - A casca ganhou o botão "Criar o cadastro inicial (primeiro administrador)" no cartão "Cadastro não encontrado" e `vacAppHost.sairConsulta()`, usado depois da criação para a tela pedir ID e senha. A senha de edição inicial (`seguranca`) saiu da criação: o perfil ADMIN edita sem ela.
 - Prova: `testes/plataforma/primeiro-uso.cjs` (pasta nova → cadastro inicial → entrar → cadastrar → Produção monta; sem sessão e com o cadastro criado nada grava).
 
@@ -1992,6 +2052,7 @@ Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.1
 - **Registro do backup** (`vacBackupRegistro`, em comum/bases): cada módulo aguarda o registro do resultado diário (ok/falha, erro, pessoa/ID e versão). Cada perfil do navegador escreve `00. Backups/<módulo>/registro-backup-<id>.log`, com até 50 linhas; `id` identifica o perfil na pasta, não o equipamento físico. Uma fila e Web Locks serializam abas do mesmo perfil. Sem suporte/permissão a Web Locks, o nome inclui ID de instância para separar escritores. `registrar()` devolve `registroArquivo`, `estacao` e `soLocal`; erro ao escrever o log mantém o resultado no cache local e `erroRegistro`. A extensão .log não conta como backup e nenhuma base JSON muda de formato.
 - `ler(pagina, dir)` é somente consulta: consolida logs por estação, o legado `registro-backup.log` e o último ok/falha do navegador, elimina cópias do mesmo evento e devolve `registros`, `ok`, `falha`, `aberta` e `erroLeitura`. Erro de leitura/linha inválida vira aviso, sem esconder outros logs. Falha com horário maior ou igual ao último ok permanece aberta: relógios empatados entre estações não provam recuperação. O Portal mostra aviso crítico e pendência urgente. Sem rede, o registro local não está disponível às outras estações e não é reenviado automaticamente; uma nova tentativa de backup gera outro evento. Produção mantém a regra existente de impedir gravação quando o próprio backup falha.
 - **Cenário da demonstração**: `node scripts/cenario-demo.cjs --gravar` abre cada módulo em demonstração, aplica pelo código da página os dados fictícios que faltavam (caixas do MES pelo importador, lote confirmado no dia, desvio da KKBC dividido em estrutura/empregado/preço, lote no PCP do Gel, data de leitura da produção pelo Gel) e grava as bases e exports atuais com as datas de volta ao dia de referência.
+  - **Plano do mês (CENARIO-PLANO, 01/01/2027):** a cada vez, o gerador refaz o plano fictício para o mês inteiro, com a conta da Produção, e a produção fictícia (um dia) fica em 96% do esperado. Antes, refeito no dia 1º, dava 2.600%. A demonstração aberta dias depois refaz o plano com a data aberta (`planoDia` no cenário). `--dia=AAAA-MM-DD --saida=arquivo` gera como se fosse outro dia, sem gravar. Teste: `cenario-plano`.
 - **Paradas 1.2.12**: na demonstração a 1ª tela era montada antes do kit carregar (vacLayout); agora espera o documento terminar.
 - **Testes sem internet**: `testes/http-local.cjs` atende as bibliotecas pela CDN com os blocos `biblioteca/*` e reprova qualquer outro pedido à internet.
 
@@ -2210,7 +2271,7 @@ Layout aprovado pelo responsável: as abas Lançamento e Hora a hora viram uma s
 
 Pedido do responsável: ao abrir, a plataforma só aparece depois do login ou da escolha "Entrar só para consulta".
 - **Casca (`modulo/App`):** tela de entrada em três passos: abrindo; sem pasta (Conectar ou Reconectar a pasta da linha); login. Fundo `Marca/login.png` ou `login.svg` desfocado, ou o azul da marca. Botões "Entrar só para consulta" e "Ver a demonstração". Ao entrar, a plataforma abre na página que estava no endereço.
-- **O login continua sendo do `vacLogin`** (contrato: a casca não cria sessão). No passo login, a casca abre a Administração atrás da tela e chama `vacAutenticacao.porta(true)` (comum/interface): a Administração mostra só a janela de login, centrada e com o fundo transparente, sobre a tela de entrada. Primeiro acesso, troca de senha, bloqueio por erros e sessão até o fim do turno não mudam.
+- **O login continua sendo do `vacLogin`** (contrato: a casca não cria sessão). No passo login, a casca abre a Administração atrás da tela e chama `vacAutenticacao.porta(true)` (comum/interface): a Administração mostra só a janela de login, centrada e com o fundo transparente, sobre a tela de entrada. Primeiro acesso, troca de senha e bloqueio por erros não mudam. Sessão e senha: [SENHA-4](#senha-4--senha-de-4-números-e-sessão-sem-prazo--01012027).
 - **Consulta:** `sessionStorage vac.platform.consulta = 1`, só nesta aba do navegador. `vacAppHost.consulta` informa as páginas, e `vacLogin.dispensado()` não abre a janela de login nelas. Sem sessão, nada é gravado (`vacPodeAqui`), como antes. O login pode ser feito depois, pelo botão da pessoa no alto.
 - **Fora da tela:** demonstração e testes automáticos (mesma regra do `vacLogin`: `navigator.webdriver`, salvo `vac.login.forcar = 1`).
 - **Revisão do PR #103 (plataforma 1.8.11):** pasta lida sem cadastro válido mostra "Cadastro não encontrado", com "Escolher outra pasta" e "Entrar só para consulta", em vez de ficar em "abrindo". No modo consulta, `vacLogin` só deixa de abrir a janela automática; o login pedido pela pessoa (`vacAutenticacao.abrir` e `vacPagina.autenticar`, com `pedido: true`) continua aberto.

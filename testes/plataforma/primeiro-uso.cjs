@@ -28,18 +28,18 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
 
     // 2) senha fraca e ID inválido são recusados; depois cria
     const tenta = (id, nome, s1, s2) => f.evaluate(([id, nome, s1, s2]) => { document.querySelector('#cnId').value = id; document.querySelector('#cnNome').value = nome; document.querySelector('#cnS1').value = s1; document.querySelector('#cnS2').value = s2; document.querySelector('#cadNovoVazio').click(); }, [id, nome, s1, s2]);
-    await tenta('9001', 'Admin Fictício', '111111', '111111'); await p.waitForTimeout(400);
-    assert.match(await f.locator('#cnErr').innerText(), /6 números/);
-    await tenta('90/01', 'Admin Fictício', '482915', '482915'); await p.waitForTimeout(400);
+    await tenta('9001', 'Admin Fictício', '1111', '1111'); await p.waitForTimeout(400);
+    assert.match(await f.locator('#cnErr').innerText(), /4 números/);
+    await tenta('90/01', 'Admin Fictício', '4825', '4825'); await p.waitForTimeout(400);
     assert.match(await f.locator('#cnErr').innerText(), /ID válido/);
-    await tenta('9001', 'Admin Fictício', '482915', '482916'); await p.waitForTimeout(400);
+    await tenta('9001', 'Admin Fictício', '4825', '4826'); await p.waitForTimeout(400);
     assert.match(await f.locator('#cnErr').innerText(), /não são iguais/);
     /* dois cliques seguidos enquanto a senha vira hash: uma só carga entra na fila e o cadastro é gravado */
-    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '482915'; document.querySelector('#cnS2').value = '482915'; const b = document.querySelector('#cadNovoVazio'); b.click(); b.click(); cadCriarInicial(); });
+    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '4825'; document.querySelector('#cnS2').value = '4825'; const b = document.querySelector('#cadNovoVazio'); b.click(); b.click(); cadCriarInicial(); });
     await p.waitForFunction(() => document.querySelector('.porta-login'), null, { timeout: 30000 });
     const doc = await p.evaluate(async () => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pasta-Nova-Ficticia'), b = await r.getDirectoryHandle('00. Bases'), t = await (await (await b.getFileHandle('vacutainer-cadastros.json')).getFile()).text(); return JSON.parse(t); });
     assert.equal(doc.rev, 1); assert.equal(doc.usuarios.length, 1); assert.equal(doc.usuarios[0].perfil, 'ADMIN'); assert.equal(doc.usuarios[0].codigo, '9001');
-    assert.ok(doc.usuarios[0].senha.hash && !JSON.stringify(doc).includes('482915'), 'só o hash da senha vai para o arquivo');
+    assert.ok(doc.usuarios[0].senha.hash && !JSON.stringify(doc).includes('4825'), 'só o hash da senha vai para o arquivo');
     assert.ok(doc.perfis.length >= 5 && doc.linhas.length === 0 && doc.catalogos.length === 0, 'perfis padrão e nenhuma outra tabela');
     assert.ok(!doc.parametros.unidade && !doc.parametros.setor, 'cadastro novo sem unidade nem setor de nenhum local (preenche-se na Administração)');
     console.log('ok cadastro inicial gravado: rev 1, um administrador, perfis padrão, só o hash da senha; a tela volta para a entrada');
@@ -58,7 +58,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     // 3) entra com ID e senha
     const fl = await (await p.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 30000 })).contentFrame();
     await fl.waitForSelector('.vlog #vlId', { timeout: 30000 }); await fl.fill('#vlId', '9001'); await fl.click('#vlOk');
-    await fl.waitForSelector('#vlP1 input'); for (let i = 0; i < 6; i++) await fl.locator('#vlP1 input').nth(i).fill('482915'[i]);
+    await fl.waitForSelector('#vlP1 input'); for (let i = 0; i < 4; i++) await fl.locator('#vlP1 input').nth(i).fill('4825'[i]);
     await p.waitForFunction(() => !document.querySelector('.porta'), null, { timeout: 30000 });
     const sess = await fl.evaluate(() => ({ sessao: !!vacLogin.sessao(), pode: Cad.podeEditar(true) }));
     assert.deepEqual(sess, { sessao: true, pode: true }); console.log('ok o administrador entra com ID e senha e pode editar o cadastro');
