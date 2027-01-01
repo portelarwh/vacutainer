@@ -6,6 +6,8 @@ import { mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { decidir } from '../../scripts/ci-mudou.mjs';
+import { lerTempos } from '../../scripts/tempos-testes.mjs';
+import { SOZINHOS, rodarPassos } from '../../scripts/testar-plataforma.mjs';
 const z = (...l) => l.join('\0') + '\0';
 
 test('só documentação: apenas em PR e apenas com .md', () => {
@@ -51,4 +53,11 @@ test('o Linha só sai com a execução verde da main, e sempre o commit verde ma
     assert.equal(escolhe([[5, 'e']], 0, ''), 'sha=e', 'à mão');
     assert.equal(escolhe([], 0, ''), 'erro', 'nenhum verde: nada é publicado');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('no máximo dois testes ao mesmo tempo por máquina, e os demorados não rodam juntos', async () => {
+  const K = [...readFileSync('.github/workflows/testes.yml', 'utf8').matchAll(/npm run test:plataforma.* --paralelo (\d+)/g)].map(m => +m[1]);
+  assert.deepEqual(K, [2, 2], 'com 3, 1 a 3 testes de 756 caíam por rodada, só por lentidão');
+  const T = Object.entries(lerTempos()).filter(([n]) => !SOZINHOS.has(n)).sort((a, b) => b[1] - a[1]), L = [...T.slice(0, 3), ...T.slice(-3)].map(x => x[0]), pesado = new Set(L.slice(0, 3)), ordem = [];
+  let agora = 0; await rodarPassos(L.map(nome => ({ nome, exec: async () => { ordem.push(nome); if (pesado.has(nome)) { assert.equal(++agora, 1, 'dois pesados juntos: ' + ordem); } await new Promise(r => setTimeout(r, pesado.has(nome) ? 60 : 50)); if (pesado.has(nome)) agora--; } })), () => { }, () => { }, { paralelo: 2 }).then(f => assert.deepEqual(f, []));
+  assert.deepEqual(ordem.slice(0, 2), [L[0], L[5]], 'o mais demorado começa com o mais rápido');
 });

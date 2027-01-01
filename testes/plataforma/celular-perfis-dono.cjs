@@ -6,7 +6,7 @@
 // A pessoa se identifica de verdade (Sim, sou eu) e o cadastro tem gente da Manutenção. Dados fictícios, relógio fixo, sem internet. CAPTURAS=<pasta> grava as telas.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const html = fs.readFileSync(process.env.PLATAFORMA || path.resolve(__dirname, '../../Plataforma.html')), DIA = '2026-11-20', ONTEM = '2026-11-19', CAP = process.env.CAPTURAS || '';
-const cel = (op, man) => ({ op, man, ges: true, chk: true, enviar: false }), u = (codigo, nome, perfil, x = {}) => ({ codigo, nome, perfil, turno: 'T1', email: codigo + '@ficticio.teste', ativo: true, ...x });
+const cel = (op, man) => ({ par: false, op, man, ges: true, chk: true, enviar: false }), u = (codigo, nome, perfil, x = {}) => ({ codigo, nome, perfil, turno: 'T1', email: codigo + '@ficticio.teste', ativo: true, ...x });
 const PERFIS = [{ codigo: 'OPER2', nome: 'Operador II', celular: cel(false, false), ativo: true }, { codigo: 'OPER', nome: 'Operador', celular: cel(true, false), ativo: true }, { codigo: 'LIDER', nome: 'Líder', ativo: true }];
 const PESSOAS = [u('0701', 'Bia Fictícia', 'OPER2'), u('0702', 'Átila Fictício', 'OPER'), u('0703', 'Lia Fictícia', 'LIDER'), u('0708', 'Téo Fictício', 'LIDER', { area: 'Manutenção' })];
 const NOME = Object.fromEntries(PESSOAS.map(p => [p.codigo, p.nome])), nome = d => d ? NOME[d] : 'Ana';
@@ -14,7 +14,7 @@ const TURNO = (id, dono, x = {}) => ({ id, data: DIA, turno: 'T1', operador: nom
 const ATEND = (id, dono, x = {}) => ({ id, tec: nome(dono), tecId: dono, eq: 'EQ1', mf: '_', mfTxt: 'x', parou: false, tipo: 'corretiva', cond: 'linha', ini: DIA + 'T08:00', fim: '', sint: 's', causa: '', acao: 'a', pecas: '', sit: 'pendente', motivoPend: 'peca', obs: '', fotos: [], pontos: [], pecasT: [], criadoEm: DIA + 'T11:00:00.000Z', enviado: false, ...x });
 const ROTINA = (id, dono, x = {}) => ({ id, data: DIA, tec: nome(dono), tecId: dono, linhas: [{ id: 'l1', cat: 'limpeza', tipo: 'outros', eq: '', min: 10, ini: '08:00' }], fechada: false, enviado: false, criadoEm: DIA + 'T11:00:00.000Z', ...x });
 // roteiro do juiz da coordenação: cadastro, pessoas e registros com os valores dele
-const TUDO = { op: true, man: true, ges: true, chk: true }, FJ = [{ codigo: 'OPER2', nome: 'Operador II', celular: { op: false, man: false, ges: true, chk: true }, ativo: true }, { codigo: 'TEC', nome: 'Técnico', celular: TUDO, ativo: true }], PJ = [u('0701', 'Bia Fictícia', 'OPER2'), u('0704', 'Tiago Técnico', 'TEC', { area: 'Manutenção' })];
+const TUDO = { op: true, man: true, ges: true, chk: true }, FJ = [{ codigo: 'OPER2', nome: 'Operador II', celular: { par: false, op: false, man: false, ges: true, chk: true }, ativo: true }, { codigo: 'TEC', nome: 'Técnico', celular: TUDO, ativo: true }], PJ = [u('0701', 'Bia Fictícia', 'OPER2'), u('0704', 'Tiago Técnico', 'TEC', { area: 'Manutenção' })];
 const NJ = { '0701': 'Bia Fictícia', '0704': 'Tiago Técnico', '0799': 'Zé' }, NV = { pecasT: [], pontos: [] };
 const AJ = (id, dono, x = {}) => ({ id, tec: NJ[dono] || 'Ana', tecId: dono, eq: 'EQ1', mf: '_', mfTxt: 'x', parou: false, tipo: 'corretiva', cond: 'linha', ini: '2026-11-20T08:00', fim: '', sint: 's', causa: 'c', acao: 'a', pecas: '', sit: 'pendente', obs: '', fotos: [], criadoEm: '2026-11-20T11:00:00.000Z', enviado: false, ...x });
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');

@@ -10,8 +10,9 @@
 const { M } = require('./base-id.cjs'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), falhas = [];
 const [casos, so] = [2, 3].map(i => (process.argv[i] || '').split(',').filter(Boolean)), COMUM = ['paradas', 'equip', 'inic', 'linha'];
 const caso = (ok, nome, info) => { console.log(`${ok ? 'ok' : 'VERMELHO'} ${nome}${ok ? '' : ' · ' + JSON.stringify(info).slice(0, 900)}`); if (!ok) falhas.push(nome); };
-/* leitura negada ou escrita que cai, por nome de arquivo, ligadas na casca (top) */
+/* leitura negada, escrita que cai (por nome de arquivo) e leitura da fila demorada, ligadas na casca (top) */
 const nega = () => { const P = FileSystemFileHandle.prototype, g = P.getFile, c = P.createWritable; const T = k => { try { return top.sessionStorage.getItem('teste.' + k); } catch (e) { return null; } };
+  /* fila: a leitura da fila guardada demora ao abrir (a consulta das travas), como na máquina cheia */ const q = LockManager.prototype.query; LockManager.prototype.query = async function () { if (window !== top && T('fila')) await new Promise(r => setTimeout(r, 1400)); return q.call(this); };
   P.getFile = async function (...a) { if (window !== top && T('nega') === this.name) throw new DOMException('leitura negada (teste)', 'NotAllowedError'); return g.apply(this, a); };
   P.createWritable = async function (...a) { if (window !== top && T('cai') === this.name) throw new DOMException('a rede caiu (teste)', 'NetworkError'); return c.apply(this, a); }; };
 const outraBase = (d, id) => { const y = structuredClone(d); for (const k of ['auditoria', 'auditLog', 'audit', 'events']) if (Array.isArray(y[k])) y[k] = []; for (const k of ['rev', 'databaseVersion']) if (k in y) y[k] = (y[k] || 0) + 3; y.baseId = id;
@@ -79,7 +80,11 @@ const C = {
     const d = await T.ler(), e = { tem, criou: !!d, id: d && d.baseId, v: d && d.schemaVersion, antigo: JSON.stringify(d).includes(t), pend: JSON.stringify(d).includes(p), fila: await T.ev(T.m.fila), saida: await T.saida(), dial: T.A.dial.map(x => x.slice(0, 400)) };
     caso(e.criou && e.id && e.id !== orig.baseId && e.v === 2 && !e.antigo && !e.pend && e.fila > 0 && e.saida && T.A.dial.some(x => /versão anterior/.test(x) && /vazia/.test(x)), `${id} · 4 base sumiu e a cópia é de versão anterior: Recriar cria a base vazia, com confirmação, e a pendente espera a escolha`, e);
     /* pasta nova, com a cópia de versão anterior */
-    if (d) await T.por(orig); await T.f5(); await T.ate(T.m.pronto); await T.ev(() => { window.confirm = () => true; Store.queue = []; Store.cache(); }); await velha(); await T.f5(); await T.ev(async () => { const r = await navigator.storage.getDirectory(), n = await r.getDirectoryHandle('Pasta-Nova', { create: true }); await n.getDirectoryHandle('00. Bases', { create: true }); await Store.usar(n); });
+    if (d) await T.por(orig); await T.liga('fila', 1); await T.f5(); if (!await T.ate(T.m.pronto)) throw new Error(id + ' não abriu depois do F5: ' + await T.ev(T.m.motivo));
+    /* a casca liga a pasta antes de a fila guardada ser lida: só com ela lida dá para esvaziá-la. Antes, na máquina cheia, a pendente voltava e a pasta nova era recusada (01/01/2027) */
+    if (!await T.ate(() => !Store._lendoFila)) throw new Error(id + ' não leu a fila guardada'); await T.liga('fila', 0);
+    const limpa = await T.ev(async () => { const n = Store.queue.length; window.confirm = () => true; Store.queue = []; await Store.cache(); return [n, (await Store.fila.guardadas()).size]; }); if (limpa[0] !== 1 || limpa[1]) throw new Error(id + ' fila não esvaziada: ' + limpa);
+    await velha(); await T.f5(); await T.ev(async () => { const r = await navigator.storage.getDirectory(), n = await r.getDirectoryHandle('Pasta-Nova', { create: true }); await n.getDirectoryHandle('00. Bases', { create: true }); await Store.usar(n); });
     await T.w(3000); await T.ate(T.m.calmo); const z = await T.ev(t => Store.commit({ k: 'teste-base-id', tag: t, det: t, r: t }), 'zzoutra').then(() => 1, e2 => e2.message); await T.w(2500);
     const n2 = await T.A.p.evaluate(async n => { try { const r = await navigator.storage.getDirectory(); return JSON.parse(await (await (await (await (await r.getDirectoryHandle('Pasta-Nova')).getDirectoryHandle('00. Bases')).getFileHandle(n)).getFile()).text()); } catch (e) { return null; } }, T.N);
     caso(n2 && n2.baseId && n2.baseId !== orig.baseId && n2.schemaVersion === 2 && !JSON.stringify(n2).includes(t), `${id} · 4 pasta nova: a base nasce vazia, com identidade própria, e grava`, { n2: n2 && [n2.baseId, n2.schemaVersion, n2.rev], z, motivo: await T.ev(T.m.motivo), dial: T.A.dial.slice(-3).map(x => x.slice(0, 200)) });

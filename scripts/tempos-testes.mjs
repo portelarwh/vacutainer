@@ -1,4 +1,5 @@
 // Tempo de cada passo de test:plataforma, medido no CI. A divisão em fatias usa estes tempos (scripts/testar-plataforma.mjs --fatia).
+// 01/01/2027: medidos com 3 por vez e multiplicados por 0,88 para 2 por vez (com 3, cada passo levou 1,31 vez o tempo de quando rodava sozinho; com 2, estimado em 1,15). A próxima medição troca a estimativa.
 // Atualizar: node scripts/tempos-testes.mjs <pasta com os logs dos jobs "testes" de UMA execução verde>. Passo sem tempo medido conta a mediana.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';

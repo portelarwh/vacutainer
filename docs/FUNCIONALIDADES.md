@@ -26,8 +26,53 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Quando:** ao abrir o Linha ou a Operação, quando o sinal volta (também com a Operação aberta) e a cada 15 min. A volta do sinal também busca os Indicadores e os modelos com qualquer módulo aberto. Nunca menos de 5 min entre duas tentativas, mesmo reabrindo. Só relê o dia que mudou, dos últimos 8 dias.
 - **O que fica no celular:** só os turnos, sem produção, em `linha.recado.equipe`, à parte dos Indicadores. O arquivo do dia no Drive é um só e passa inteiro pela rede; atendimentos e rotinas são descartados ao chegar.
 - **Sem resposta do Drive, ou Drive desligado:** fica o que já chegou, sem aviso na tela. Dia ilegível no Drive não segura os outros: é pedido de novo quando mudar ou depois de 1 h. Outro Drive não mostra o recado do anterior. Precisa do receptor v4 ou mais novo.
+- **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa. Mapa, modelos, índice da equipe e cada dia dos Indicadores são independentes: um arquivo recusado pelo Drive não segura os outros, e nos Indicadores a falha continua escrita. No celular ADM, que publica em seguida, a primeira falha para a rodada, como antes.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
+
+## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
+
+O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
+
+**Operador**
+
+- **Quem vê:** pessoa identificada, com `perfis[].celular.par`. Sem o campo, só o perfil com `OPER` no código. Cadastro recebido antes não mostra o painel. Abre direto, salvo se a pessoa escolheu outro módulo em "Abrir direto no último módulo"; Home leva ao menu.
+- **Registro:** `parada` do [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md), um `id` por parada, que não muda ao fechar nem ao corrigir. Guardado em `linha.par` antes de aparecer na tela e enviado depois do prazo de Desfazer. Uma parada aberta por vez para cada pessoa no celular.
+- **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
+- **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
+- **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
+- **Leitura negada:** erro ao ler as paradas ou a pessoa nunca é lista vazia nem "ninguém". O painel não mostra PRODUZINDO sem ter lido. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
+- **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
+- **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam. O que voltou (`ver`) passa pelo `regLer` antes de ser enviado: apagada no Drive sai, volta que já está lá vale, e a marcada aqui fica em `nao` com aviso.
+- **Resposta do líder:** aparece na lista do operador. O celular dele lê só os dias das próprias paradas.
+
+**Líder** (celular, `window.VAC_LIDER` em `celular/linha`; tela na Operação)
+
+- **Quem confirma:** `perfis[].celular.conf` (aditivo). Sem o campo, `LIDER`, `SUP` e `ADMIN`. O celular ADM também confirma.
+- **Decisão:** registro `decisao` do receptor v9, um por parada. Parou a linha (com a máquina que causou), Só a máquina ou Juntar. Vale a mais nova pelo servidor; quem respondeu antes é avisado. Voltar para sem resposta é a decisão apagada.
+- **Guardado** em `linha.lid`: paradas e decisões lidas dos últimos 7 dias, a fila do que falta enviar e o que já foi à plataforma. Sem sinal, a resposta espera e vai sozinha.
+- **Operador corrigiu depois:** com outra hora ou outra máquina, a parada volta ao líder como "Mudou depois da sua resposta" e vai à plataforma sem decisão. Fechar a que estava aberta e pôr observação não derrubam a resposta. A decisão leva as horas e a máquina que o líder viu (`inicioEm`, `fimEm`, `causaMaq`).
+- **Sem resposta:** aparece no que falta ao fechar o turno, sem impedir, e fica fora do OEE.
+- **Microparada:** abaixo de `parametros.limiteMicroMin` (vai no cadastro do celular; 5 min se vazio), recolhida. Celular e Produção comparam o tempo exato, sem arredondar.
+
+**Entrada na Produção** (`ParCel` e `Actions.paradaCelular`, em `motor/oee`)
+
+- **Caminho:** o de sempre. Enviar para a plataforma › Importações › 07 › Gravar na Produção. O pacote `linha-plataforma` ganhou a lista `pa` (aditiva), com a parada e a decisão juntas.
+- **Parou a linha:** um evento só, com início e fim, na máquina que causou, dividido entre as horas pelo cálculo que já existe. Guarda `paradaCel` (ID de origem), `porId` e `decPorId`. Nenhuma fórmula nem classificação mudou: o OEE é igual ao da mesma parada digitada.
+- **Só a máquina:** fica em `db.paradasCel` (aditivo) e aparece na faixa da máquina na Linha do tempo. Não entra no OEE nem nas categorias da linha.
+- **Comparação:** com toda parada do mesmo horário, também a digitada. Pede Juntar ou São duas. Em São duas, cada parada é gravada inteira e o motor conta a união uma vez; se uma muda ou sai, a outra não perde minutos. Com parada lançada só em minutos, se a hora passar da duração dela, não grava.
+- **Soma por tipo, por máquina e exports:** usa os minutos de cada parada, como nas simultâneas que já existiam. Duas de 30 min com 15 em comum somam 60 por tipo e 45 no OEE.
+- **Pausa e abono com horário:** saem da parada, como na digitada à mão. 08:50–10:20 com pausa 10:00–10:15 entra como 08:50–10:00 e 10:15–10:20 (75 min em tudo). Se a pausa mudar depois, pede gravar de novo. Toda dentro da pausa ou do abono, ou com menos de 1 minuto: não entra, diz por quê e fica em Não entraram no turno, fora dos pendentes. Troca de turno não divide a parada.
+- **Escolha feita na Produção** (Juntar, São duas, máquina ou tipo): vale só enquanto a hora, a decisão e a máquina do celular não mudarem. Depois, pergunta de novo; a máquina nova do líder vence, com aviso.
+- **Fora do turno:** fica em falta, com o motivo, e entra quando o turno existir. Menos de 1 minuto não entra no lançamento.
+- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente.
+- **Muitas de uma vez:** Gravar as paradas prontas faz uma gravação só. A lista mostra até 200 linhas por grupo.
+- **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
+- **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
+- **Não mudou:** Lançamento à mão, importação dos turnos e exports.
+- **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider`, `par-corrige`, `par-oee` (prova com números) e `par-pasta` (com pasta e 2.400 paradas).
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
@@ -102,6 +147,19 @@ Quando o plano acaba antes do turno, as horas que sobram viravam "sem produção
 - **Waste do mês nos Indicadores:** o rótulo é "MUV total do mês", porque o valor e a meta são o total do mês em R$. A conta não mudou.
 - **Teste:** `transmissao-recusa` (pacote válido; cada campo obrigatório retirado, um por vez, sozinho e junto de item bom; memória cheia em cada lista e nas combinações, com nova tentativa; envio sem o que seria recusado); `mt-recado` (R1 a R21, com o Linha.html gerado pela Administração, pessoa desativada e leitura negada); `gestao-tela` (rótulo do Waste).
 
+## OEE-CASOS-RAROS · Número ausente aparece como "—", nunca como 0 · Produção, Administração e Gel (01/01/2027; em revisão)
+
+Nenhuma fórmula mudou. Os números do cenário de demonstração são idênticos aos de antes (`prod-numeros`).
+
+- **Turno em branco com o outro não programado.** O dia fica sem número e fora do período, como já era com o outro turno programado (antes, 0%). Com todos os turnos não programados, ou com as outras horas todas abonadas (nada falta lançar), é 0%. Zero digitado é lançamento. O recorte só do turno não programado também continua 0%.
+- **Meta de OEE vazia.** Meta de OEE, meta operacional, meta diária, desvio e atendimento saem "—" e sem cor em telas, TV, relatórios, e-mail, Excel e resumo publicado (`null`, não 0; `exportsVersion` continua 1). Basta uma hora do recorte com capacidade e sem meta, ou com produção e sem vigência nenhuma (capacidade 0), para a meta do recorte inteiro ser "—": somar só parte dela dava meta baixa e verde falso. O OEE aparece igual. Hora toda abonada tem meta 0 de verdade e não entra nessa regra. Vale também no hora a hora com quadro: a hora não fica verde com o dia em "—". A Administração (`oeePublicado`, `oeePer`: cartões, relatório, boletim e Reunião diária) e a Gestão de Gel (`GelProd.metaDe`) fazem o mesmo ao ler o período; no Gel, a meta própria (Parâmetros › Gel), se preenchida, continua valendo. Pendências lista como "sem meta" também a meta cadastrada sem OEE.
+- **Motivo na tela.** Onde a meta sai "—", a tela diz quantos dias e quais: "1 dia sem meta: 10/11" (até 3 datas e "+N"). Produção (telas, TV, relatórios, e-mail, Excel, SQDCP), Administração e ficha do dia. O dia citado é o do turno sem meta: se a noite de 12/11 não tem meta, a meta de OEE de 13/11 também sai "—" (as peças da madrugada estão nele), mas o aviso diz 12/11, e a meta diária oficial de 13/11, que só soma as horas dele, continua. Nesse caso o resumo publicado leva o campo opcional `semMetaDias` em `porDia`. O Início ainda diz só "Meta não publicada para este recorte"; no celular, "sem meta" no cartão do dia.
+- **Produção em hora toda abonada.** A conta não muda: as peças entram sem capacidade e o OEE sobe. Há um alerta por hora no Lançamento, na conferência de fechamento e em Pendências ("Produção em hora abonada", informativo, fora do contador).
+- **Pendências olha o período aberto.** Cobertura baixa e produção em hora abonada usam o De e Até da Produção (antes, 7 dias fixos). O período aparece escrito. As listas vão por mês, do mais novo para o mais antigo, com 10 dias à vista e "Mostrar mais", que não refaz a conta.
+- **Gel (GEL-COR-RESTO).** Na Administração, baixa mais de 8% abaixo do teórico (a faixa da Gestão de Gel) fica sem cor, com "baixa incompleta". A ficha do dia mostra o desvio em %, não em kg.
+- **Limites.** Zero digitado no dia seguinte com a virada em branco não mudou (mexe na regra da madrugada). Fotografia de fechamento antigo não é reescrita. Dia sem vigência tem capacidade 0: a Produção soma as peças dele no OEE do período e a Administração, não; os dois números podem diferir até a meta ser cadastrada (já era assim).
+- **Teste.** `oee-casos-raros` (modo normal, resultados escritos à mão) e `nomes-fora-de-escopo` (motores, código comum e celular: nenhum nome usado sem estar declarado na página).
+
 ## N-OEE · Um OEE só: dia sem lançamento fora da conta em toda tela · plataforma 4.0.5, Produção 3.2.6, Administração 3.1.10 (27/12/2026; em revisão)
 
 O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia criado e não lançado. As telas da Produção, o Excel e a casca contavam esse dia com produção zero, e o mesmo período aparecia com dois números. Agora todos usam a regra do resumo publicado, numa função só (`Engine.semLancamento`, `turnoSemLancamento`, `diasLancados`, `foraDoOee`). A fórmula do OEE não mudou.
@@ -113,7 +171,7 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 - **Scrap parcial.** Quando há scrap informado, mas falta em algum turno com produção, Scrap, Qualidade e Performance levam o selo "parcial · falta em N turno(s)". O número não muda. O resumo publicado ganha `scrapParcial: true` em `porMes`, `porDia` e `porDiaTurno`, só quando falta (opcional e aditivo; `exportsVersion` continua 1), e a Administração mostra "parcial". Sem nenhum scrap informado, a Qualidade por catálogo e por família é "—", não 100%.
 - **Projeção do mês.** Dias realizados são os lançados. O dia de hoje criado e ainda em branco conta como restante.
 - **Casca.** O OEE e a meta do Início ignoram o dia em branco. Não calculam nada novo: com um só dia lançado no período, vale a taxa dele.
-- **Limites.** (1) Turno que passa da meia-noite: a divisão entre os dois dias não mudou; o dia lançado que recebe a madrugada de um turno em branco ainda soma a capacidade dela. (2) A Gestão de Gel não mudou e trata o turno em branco pela regra dela. (3) A fotografia gravada em fechamento antigo não é reescrita: um dia fechado em branco pode mostrar 0 na fotografia e "—" no cálculo atual. (4) Turno da noite (22h às 6h) com zeros digitados depois da meia-noite, quando o dia seguinte foi criado em branco: esses zeros pertencem ao dia seguinte, que sai do OEE com eles, e o Mensal sobe (no exemplo de 1.600 peças, de 20% para 80%). Lance o dia seguinte para o tempo voltar à conta. (5) T1 em branco com o T2 "sem produção" não programado: o T2 vale como zero lançado, então o dia continua contando como 0%.
+- **Limites.** (1) Turno que passa da meia-noite: a divisão entre os dois dias não mudou; o dia lançado que recebe a madrugada de um turno em branco ainda soma a capacidade dela. (2) A Gestão de Gel não mudou e trata o turno em branco pela regra dela. (3) A fotografia gravada em fechamento antigo não é reescrita: um dia fechado em branco pode mostrar 0 na fotografia e "—" no cálculo atual. (4) Turno da noite (22h às 6h) com zeros digitados depois da meia-noite, quando o dia seguinte foi criado em branco: esses zeros pertencem ao dia seguinte, que sai do OEE com eles, e o Mensal sobe (no exemplo de 1.600 peças, de 20% para 80%). Lance o dia seguinte para o tempo voltar à conta.
 - **Simulador do plano.** A performance da família usada na simulação não mudou: sem scrap informado ela continua sendo OEE ÷ Disponibilidade, embora a tela mostre "—" em Qualidade e Performance. Dia lançado por dia (modo Dia) sem scrap também não mudou: a família fica sem performance e a simulação usa 100%; mudar isso é decisão do responsável.
 - **Início.** O scrap de um dia sem produção lançada também fica fora da soma, e o cartão "Scrap informado" diz quantos dias ficaram fora.
 - **Teste.** `um-oee` (modo normal, resultados escritos à mão): compara realizado, reportado, real, Painel, Mensal, Semanal, Histórico, TV, SQDCP, Excel, Administração, casca e pacote do celular.
@@ -131,7 +189,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 - **Não mudou.** Fórmula do OEE, Lançamento, exports e formato das bases.
 - **Limite.** No modo 2 da Performance (padrão), a divergência costuma passar do limite quando falta explicação; por isso, abaixo do mínimo, "Baixa" é mais comum que "Média".
 - **Limite.** No modo 2, uma parada sem turno que desconta do tempo planejado e fica fora do filtro pode levar uma "Média" a "Baixa". É raro, e o cartão mostra a faixa de X% a Y%.
-- **Limite.** O clique abre Pendências, que lista cobertura baixa só dos últimos 7 dias; num período mais antigo, o motivo aparece no cartão e não na lista.
+- **Pendências.** O clique abre a lista de cobertura baixa do período aberto na Produção (desde OEE-CASOS-RAROS; antes, só 7 dias).
 - **Dia em andamento.** Desde a N-HOJE, o nível usa o mesmo recorte do OEE: a hora que ainda não entrou na conta não é falta; a hora pulada antes da última lançada é.
 - **Limite.** Abonar pode piorar o nível em casos raros. O abono reduz a perda total e o tempo planejado; a perda explicada sobe, mas a divergência pode passar do limite. Visto: de Média, com 53,86% explicada, para Baixa, com 70,80%. Segue a regra aprovada (abaixo do mínimo junto com divergência acima do limite é crítico).
 - **Teste.** `confiabilidade-perda` (modo normal, resultados escritos à mão, nos dois cartões).
@@ -189,9 +247,9 @@ A Produção e o Início pintavam o OEE pela faixa da Administração (verde, am
 - **A cor não é o único sinal.** A frase diz "dentro", "na meta" ou "abaixo da meta" pelo valor, não pela faixa: com verde a partir de 95%, 74% com meta 77,5% é verde e continua "abaixo da meta". Vale também no Início (cartões e legenda) e na Produção (Visão geral, selos, dica dos gráficos, histórico do plano e e-mail), e a legenda do verde passa a dizer "a partir de 95% da meta". O valor e a meta aparecem juntos; os dois cartões de OEE do Gel mostram a meta usada.
 - **Meta usada no Gel.** A cor e a meta escrita saem da meta do período mostrado (dia, turno, semana ou coluna do gráfico). A média de 30 dias fica só onde não há período. Se a meta muda dentro do gráfico, a linha "Meta do período" acompanha. Período sem OEE mantém a linha e a legenda, com a meta publicada.
 - **Meta de OEE vazia** com PPH preenchido: a Visão geral da Produção mostra "Sem meta vigente", com meta e desvio "—", e as colunas de OEE ficam sem cor de meta (antes, "Na meta" em verde).
-- **Gel baixado × teórico.** Com teórico e nenhuma baixa, o cartão mostra -100,0% sem cor, com "sem baixa registrada" (antes, verde). Qualquer baixa, mesmo pequena, segue a regra anterior.
+- **Gel baixado × teórico.** Com teórico e nenhuma baixa, o cartão mostra -100,0% sem cor, com "sem baixa registrada" (antes, verde). Desde GEL-COR-RESTO, abaixo de -8% também fica sem cor.
 - **Não mudou.** Números, valor das metas, conta da média de 30 dias do Gel, SQDCP (só verde e vermelho), ritmo em "Agora na linha" e app do celular (os Indicadores mudaram depois, em COR-CELULAR).
-- **Limites.** Com meta de OEE vazia, tabelas da Produção e o resumo publicado ainda trazem a meta como 0. A Reunião diária por turno não mostra meta e fica sem cor. A Reunião e a ficha do dia leem o OEE publicado com 4 casas; a Situação divide produção por capacidade: a menos de 0,005 p.p. de uma borda, as cores podem diferir.
+- **Limites.** A Reunião diária por turno não mostra meta e fica sem cor. A Reunião e a ficha do dia leem o OEE publicado com 4 casas; a Situação divide produção por capacidade: a menos de 0,005 p.p. de uma borda, as cores podem diferir.
 - **Teste.** `cor-oee` (modo normal, resultados escritos à mão): o mesmo dia lançado na Produção, lido em cada tela, no PDF e no Outlook, com contraste nos temas claro e escuro.
 
 ## COR-CELULAR · Cor do OEE nos Indicadores do celular (28/12/2026; em revisão)
@@ -831,7 +889,9 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou e cai num registro que outra estação mudou ou excluiu não age: aviso e tela nova. Teste `producao-clique-redesenho`.
+- **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
+- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)

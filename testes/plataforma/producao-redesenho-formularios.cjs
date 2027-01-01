@@ -92,7 +92,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const ordId = await ord.evaluate(e => e.dataset.ord);
   const qReal = async () => { const d = await base(); for (const p of d.monthPlans || []) for (const o of p.orders || []) if (o.id === ordId) return o.qtyReal; return undefined; };
   const q0 = await qReal();
-  await ord.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('1');
+  await A.f.click('[data-ord="' + ordId + '"][data-f="qtyReal"]');   /* pelo seletor: a leitura da base acima dá tempo de a tela se redesenhar e o elemento guardado sair dela */ await A.keyboard.press('Control+A'); await A.keyboard.type('1');
   await outraGrava(); await grava(A);
   const meio = await qReal();
   await A.keyboard.type('2'); await A.keyboard.press('Tab'); await A.f.waitForTimeout(600); await grava(A);
