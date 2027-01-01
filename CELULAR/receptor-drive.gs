@@ -2156,7 +2156,7 @@ function regJunta(pasta, dia, L, agora) {
     if (tem && tem.porId !== novo.porId && novo.tipo !== 'decisao') o.r = chkNao('outra-pessoa');   // a decisão pode ser corrigida por outro líder
     else if (tem && puro(tem) === puro(novo)) o.r = { repetido: true };
     else if (tem && Date.parse(novo.editadoEm) === Date.parse(tem.editadoEm)) o.r = chkNao('conflito');
-    else if (tem && regAntes(novo, tem)) {
+    else if (tem && (regAntes(novo, tem) || (tem.outras || []).some(function (z) { return puro(z) === puro(novo); }))) {   // já trocada: o reenvio não a faz valer de novo
       o.r = { antigo: true, vale: { porId: tem.porId, editadoEm: tem.editadoEm, recebidoEm: tem.recebidoEm } };
       if (outro && !(tem.outras || []).some(function (z) { return puro(z) === puro(novo); })) { guarda(tem, novo); tem.r = D.rev + 1; mudou = true; }
     } else {

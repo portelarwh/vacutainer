@@ -117,3 +117,13 @@ test('sorteio: dois líderes, relógios errados que se acertam, sem rede e reenv
   }
   assert.ok(casos > 400, 'casos ' + casos);
 });
+
+test('decisão que já foi trocada e volta num reenvio (resposta perdida) não vale de novo', () => {
+  for (const [off, off2] of [[0, 0], [4, 4], [4, 0], [20, 0], [1200, 1200], [1200, 0]]) {   // relógio do líder 1, em minutos, na decisão e no reenvio
+    const R = novo(), de = (porId, aparelho, em, obs) => decisao(1, { porId, aparelho, editadoEm: iso(em), obs }), a = de('L1', 'x1', T0 + off * MIN, 'primeira'); R.sim.agora = T0;
+    assert.equal(um(R, a, { aparelho: 'x1', enviadoEm: iso(T0 + off * MIN) }).ok, true);
+    R.sim.agora += 2 * MIN; assert.equal(um(R, de('L2', 'x2', R.sim.agora, 'correção'), { aparelho: 'x2', enviadoEm: iso(R.sim.agora) }).ok, true);
+    R.sim.agora += MIN; const r = um(R, a, { aparelho: 'x1', enviadoEm: iso(R.sim.agora + off2 * MIN) });
+    assert.deepEqual([r.ok, r.antigo, R.json(ARQ).itens[a.id].obs], [true, true, 'correção'], off + '/' + off2);
+  }
+});
