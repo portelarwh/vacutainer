@@ -89,7 +89,7 @@ test("SESSAO-CONFERIDA: só o cadastro lido encerra a sessão: inativo, ausente 
   entra({ senhaEm: "a" }); assert.equal(conferirSessao(storage, cad()), null);
   for (const c of [null, undefined, {}, { usuarios: null }]) assert.equal(conferirSessao(storage, c), null, "cadastro não lido não encerra");
   assert.match(conferirSessao(storage, cad({ ativo: false })).motivo, /foi desativado/); assert.match(conferirSessao(storage, { usuarios: [] }).motivo, /não está mais/);
-  assert.match(conferirSessao(storage, cad({ senha: { em: "b" } })).motivo, /mudou no cadastro. Entre de novo/); assert.match(conferirSessao(storage, cad({ senha: null })).motivo, /mudou em outro computador/, "zerada");
+  assert.match(conferirSessao(storage, cad({ senha: { em: "b" } })).motivo, /mudou no cadastro. Entre de novo/); assert.match(conferirSessao(storage, cad({ senha: null })).motivo, /mudou no cadastro. Entre de novo/, "zerada");
   entra({ senhaEm: "a", senhaNova: "b" }); assert.equal(conferirSessao(storage, cad()), null, "a pasta ainda com a de antes"); assert.equal(conferirSessao(storage, cad({ senha: { em: "b" } })), null, "quem trocou aqui continua"); assert.ok(conferirSessao(storage, cad({ senha: { em: "c" } })).motivo);
   entra({}); const m = JSON.parse(conferirSessao(storage, cad()).marca); assert.deepEqual(m, { id: "01", em: "2026-11-11T07:10:00", senhaEm: "a" }, "sessão anterior recebe a marca, sem o resumo da senha");
   entra({}); assert.equal(JSON.parse(conferirSessao(storage, cad({ senha: null })).marca).senhaEm, ""); entra({ ate: 1 }); assert.equal(conferirSessao(storage, cad({ ativo: false })), null, "vencida já não vale");
