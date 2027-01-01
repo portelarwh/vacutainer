@@ -43,22 +43,17 @@ if (arquivo) {
   console.log('Linha sem cadastro embutido em ' + saida);
   process.exit(0);
 }
-// Linha 2.27.0 · Drive padrão (decisão do responsável, 15/12/2026), revisto na 2.40.4 (auditoria A5, 19/12/2026): os segredos do GitHub
-// LINHA_DRIVE_URL e LINHA_DRIVE_TOKEN_LEITURA chegam pelo ambiente do workflow e vão para window.VAC_LINHA_PADRAO na página publicada (nunca no
-// Git nem no --arquivo). Só leitura: o token de GRAVAÇÃO (LINHA_DRIVE_TOKEN) nunca vai para a página pública; chega ao celular só pelo QR privado.
-// Link e leitura vão juntos; os valores nunca são impressos.
-const DRV = ['LINHA_DRIVE_URL', 'LINHA_DRIVE_TOKEN_LEITURA'].map(k => [k, String(process.env[k] || '').trim()]);
-const drvFalta = DRV.filter(([, v]) => !v).map(([k]) => k);
-let drvPadrao = false;
-if (String(process.env.LINHA_DRIVE_TOKEN || '').trim()) console.log('LINHA_DRIVE_TOKEN ignorado: o token de gravação não vai para a página publicada (só pelo QR privado).');
-if (drvFalta.length && drvFalta.length < DRV.length) throw new Error('Drive padrão incompleto: falta ' + drvFalta.join(', ') + '. LINHA_DRIVE_URL e LINHA_DRIVE_TOKEN_LEITURA vão juntos.');
-if (!drvFalta.length) {
-  const [[, url], [, leitura]] = DRV;
-  if (!/^https:\/\/script\.google\.com\/./.test(url)) throw new Error('LINHA_DRIVE_URL deve começar com https://script.google.com/');
+// Entrega 9 (01/01/2027): a página pública leva só o ENDEREÇO do receptor (segredo do GitHub LINHA_DRIVE_URL, em window.VAC_LINHA_PADRAO), para o convite
+// saber com quem falar. Nenhuma chave vai na página: o token de gravação (LINHA_DRIVE_TOKEN) e o de leitura (LINHA_DRIVE_TOKEN_LEITURA), se vierem, são
+// ignorados; cada celular recebe a própria chave quando a pessoa ativa o convite. Os valores nunca são impressos.
+const drvUrl = String(process.env.LINHA_DRIVE_URL || '').trim();
+for (const k of ['LINHA_DRIVE_TOKEN', 'LINHA_DRIVE_TOKEN_LEITURA']) if (String(process.env[k] || '').trim()) console.log(k + ' ignorado: nenhuma chave vai para a página publicada. Pode apagar esse segredo do GitHub.');
+if (drvUrl) {
+  // só o endereço da implantação: o que vier depois dele (?token=…) também seria público
+  if (!/^https:\/\/script\.google\.com\/[A-Za-z0-9_\/.-]+$/.test(drvUrl)) throw new Error('LINHA_DRIVE_URL deve ser só o endereço do receptor, começando com https://script.google.com/ e sem ? nem #.');
   const i = h.indexOf('<script');
   if (i < 0) throw new Error('script do lançador não encontrado');
-  h = h.slice(0, i) + '<script>window.VAC_LINHA_PADRAO=' + seg({ url, leitura }) + '</script>\n' + h.slice(i);
-  drvPadrao = true;
+  h = h.slice(0, i) + '<script>window.VAC_LINHA_PADRAO=' + seg({ url: drvUrl }) + '</script>\n' + h.slice(i);
 }
 h = troca(h, '<meta name="apple-mobile-web-app-capable" content="yes">', '<meta name="apple-mobile-web-app-capable" content="yes">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icone-apple-180.png">', 'linha');
 h = troca(h, '</body>', `<script>/* página publicada: instala e funciona sem internet (sw.js); versão ${versao} */
@@ -135,4 +130,4 @@ fs.writeFileSync(path.join(saida, 'sw.js'), sw);
 for (const f of ICONES) fs.copyFileSync(path.join(pastaIcones, f), path.join(saida, f));
 fs.writeFileSync(path.join(saida, 'versao.json'), JSON.stringify({ versao, geradoEm: new Date().toISOString() }));
 fs.writeFileSync(path.join(saida, '.nojekyll'), '');
-console.log(`Página do app da linha em ${saida} (plataforma ${versao}; ${Math.round(h.length / 1024)} KB; sem cadastro embutido; ${drvPadrao ? 'com Drive padrão' : 'sem Drive padrão'})`);
+console.log(`Página do app da linha em ${saida} (plataforma ${versao}; ${Math.round(h.length / 1024)} KB; sem cadastro embutido; ${drvUrl ? 'com o endereço do receptor, sem chave' : 'sem receptor: o convite não funciona nesta página'})`);
