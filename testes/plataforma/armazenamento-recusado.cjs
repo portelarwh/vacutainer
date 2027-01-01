@@ -135,10 +135,10 @@ async function salvaDiaGel(p, caso) {
   }
   /* 1c) entrar com ID e senha certos quando o navegador não guarda a sessão: a janela fica, diz o motivo e nada fica pela metade (antes fechava, sem entrar e sem aviso). No controle, entra */
   async function login(caso, init, enche) {
-    const { c, p, er } = await abre(), sal = 'ab', iter = 1000, hash = require('crypto').pbkdf2Sync('482913', sal, iter, 32, 'sha256').toString('hex');
+    const { c, p, er } = await abre(), sal = 'ab', iter = 1000, hash = require('crypto').pbkdf2Sync('4829', sal, iter, 32, 'sha256').toString('hex');
     try {
       await c.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }); window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio'); });
-      const cad = JSON.parse(JSON.stringify(bases.cad)); cad.usuarios.find(u => u.codigo === '9099').senha = { alg: 'PBKDF2-SHA256', iter, sal, hash, em: '2026-11-01T08:00:00' };
+      const cad = JSON.parse(JSON.stringify(bases.cad)); cad.usuarios.find(u => u.codigo === '9099').senha = { alg: 'PBKDF2-SHA256', tam: 4, iter, sal, hash, em: '2026-11-01T08:00:00' };
       await p.goto(U + 'semente');
       await p.evaluate(async ({ B, files }) => { const r = await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio', { create: true }), d = await r.getDirectoryHandle('00. Bases', { create: true });
         for (const [id, n] of Object.entries(files)) { if (!B[id]) continue; const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(JSON.stringify(B[id])); await w.close(); } }, { B: { ...bases, cad }, files });
@@ -146,7 +146,7 @@ async function salvaDiaGel(p, caso) {
       const f = p.frameLocator('iframe[title="Módulo Administração"]'); await f.locator('#vlId').waitFor({ timeout: 30000 });
       if (init) await p.evaluate(() => { for (const w of [window, ...[...document.querySelectorAll('iframe')].map(x => x.contentWindow)]) w.Storage.prototype.setItem = function (k) { throw new w.DOMException('escrita negada: ' + k, 'QuotaExceededError'); }; });
       if (enche) await p.evaluate(ENCHE);
-      await f.locator('#vlId').fill('9099'); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type('482913', { delay: 30 });
+      await f.locator('#vlId').fill('9099'); await f.locator('#vlOk').click(); await f.locator('#vlP1 input').first().click(); await p.keyboard.type('4829', { delay: 30 });
       const guardado = () => p.evaluate(() => Object.keys(localStorage).filter(k => /vac\.(sessao|userId|user|perfil)$/.test(k)).length);
       if (!init && !enche) { await p.locator('.porta').waitFor({ state: 'detached', timeout: 10000 }); assert.equal(await guardado(), 4, 'controle: entrou'); }
       else { await f.locator('#vlMsg').filter({ hasText: 'sem espaço para guardar a sua entrada' }).waitFor({ timeout: 6000 }).catch(() => assert.fail(caso + ': ID e senha certos não entram e nada avisa')); assert.equal(await guardado(), 0, caso + ': nada da entrada fica pela metade'); assert.equal(await p.locator('.porta-consulta').isVisible(), true, caso + ': a consulta continua à mão'); }

@@ -158,7 +158,7 @@ const SECS = ['gel', 'linhas', 'familias', 'catalogos', 'materiais', 'bom', 'equ
       const salvo = clone(Cad.base); localStorage.removeItem('vac.userId'); if (!user()) setUser('Teste (fictício)');
       Cad.base = null; Cad.recompute(); Cad.ui.sec = 'inicio'; App.render();
       const tela = document.querySelector('#cadMain').innerText;
-      document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '482915'; document.querySelector('#cnS2').value = '482915'; await cadCriarInicial();
+      document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '4825'; document.querySelector('#cnS2').value = '4825'; await cadCriarInicial();
       const b = Cad.base, r = { tela: /primeiro administrador/.test(tela) && !/a partir das páginas/.test(tela), sv: b && b.schemaVersion, rev: b && b.rev,
         vazio: !!b && CAD_ORD.every(t => t === 'usuarios' || t === 'perfis' || !b[t].length), gel: b && JSON.stringify(b.gel), admin: !!(b && b.usuarios.length === 1 && b.usuarios[0].perfil === 'ADMIN' && b.usuarios[0].senha.hash && b.perfis.length >= 5) };
       Modal.close(true); Cad.base = salvo; Cad.recompute(); vacDemo.salvar('cad', Cad.D); App.render(); return r;

@@ -81,6 +81,7 @@ const ESPERA = { timeout: 60000 };
     /* A5. pessoa desativada noutra estação durante a falha: mantém só enquanto não lê; a leitura boa tira o acesso na hora */
     await releitura(true, () => window.__recusas >= 4 && /Valendo o cadastro lido/.test((document.querySelector('.inline-alert.error') || {}).textContent || ''));
     await p.evaluate(async () => { const doc = JSON.parse(await (await window.__getFile.call(await window.__cadArq())).text()); doc.rev = (+doc.rev || 0) + 1; doc.usuarios.find(u => String(u.codigo) === '9099').ativo = false; await window.__gravarCad(JSON.stringify(doc)); });
+    const sessao = await p.evaluate(() => { const x = 'vac.app.' + vacAppHost.scope + '.'; return ['vac.user', 'vac.userId', 'vac.sessao'].map(k => [x + k, localStorage.getItem(x + k)]); });
     const a5a = await estado();
     assert.equal(a5a.escrever, true, 'durante a falha vale o último cadastro lido: ' + JSON.stringify(a5a));
     const a5 = await releitura(false, () => !vacAppHost.usuario);
@@ -89,7 +90,9 @@ const ESPERA = { timeout: 60000 };
 
     /* A6. JSON inválido não é falha passageira: fica sem cadastro como antes */
     const texto = await p.evaluate(async () => { const doc = JSON.parse(await (await window.__getFile.call(await window.__cadArq())).text()); doc.usuarios.find(u => String(u.codigo) === '9099').ativo = true; const t = JSON.stringify(doc); await window.__gravarCad(t); return t; });
-    await releitura(false, () => !!vacAppHost.usuario);
+    /* SESSAO-CONFERIDA: reativada, a pessoa não volta sozinha; entra de novo */
+    await p.waitForFunction(k => localStorage.getItem(k) === null, sessao[2][0], ESPERA); await releitura(false, () => (vacAppHost.cadastro?.usuarios || []).some(u => String(u.codigo) === '9099' && u.ativo)); assert.equal((await estado()).logado, false, 'reativada: a sessão encerrada não volta');
+    await p.evaluate(L => { for (const [k, v] of L) if (v !== null) localStorage.setItem(k, v); }, sessao); await releitura(false, () => !!vacAppHost.usuario);
     await p.evaluate(() => window.__gravarCad('{"schema":"vac-cadastros",'));
     const a6 = await releitura(false, () => !vacAppHost.cadastro);
     assert.deepEqual([a6.escrever, a6.rev], [false, null], 'JSON inválido: sem cadastro, como antes: ' + JSON.stringify(a6));
