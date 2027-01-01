@@ -228,7 +228,7 @@ Sem decisão, a parada continua "a confirmar" e fora do OEE. Outro líder pode m
 
 Um registro por pessoa e pergunta. Fica fora do documento `linha-checklist`.
 
-**O app não envia este registro.** Na entrega 13 o tempo foi para a própria resposta do checklist, como campo novo `med`, e a escolha de quem monta, para `crono` no documento e no modelo (docs/FUNCIONALIDADES.md › CHK-CRONO). A ação e a versão do receptor não mudam, mas as regras copiadas nele mudam: publique o v9 com o `receptor-drive.gs` atual. Um v9 publicado sem essas regras descarta os dois campos e mantém a resposta. O registro `tempo` continua aceito.
+**O app não envia este registro.** Na entrega 13 o tempo foi para a própria resposta do checklist, como campo novo `med`, e a escolha de quem monta, para `crono` no documento e no modelo (docs/FUNCIONALIDADES.md › CHK-CRONO). A ação e a versão do receptor não mudam, mas as regras copiadas nele mudam: publique o v9 com o `receptor-drive.gs` atual. Um v9 publicado sem essas regras descarta os dois campos e mantém a resposta. O registro `tempo` continua aceito. Tempo suspeito leva `med.conferir` (`relogio` ou `alto`, este posto pela regra). Quem confirma envia `responder` com `item` e `confirma: <id da resposta>`; a regra grava um passo `tempo`, sem nova resposta.
 
 ### 5.5 `pedido` do NOK (entrega 21)
 
