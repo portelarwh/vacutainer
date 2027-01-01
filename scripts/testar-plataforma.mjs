@@ -16,7 +16,7 @@ const opt=(n)=>{const i=args.indexOf(n);return i<0?null:(args[i+1]||'');};
 // Limite por passo: trava vira FALHOU visível, com o nome. SIGKILL no grupo inteiro: um passo travado pode ignorar o SIGTERM, e o Chromium dele não pode ficar ocupando a máquina.
 export const LIMITE_MS=20*60*1000;   // o passo mais longo leva cerca de 5 min; máquina do CI já saiu 2,9 vezes mais lenta
 // Medem tempo de resposta (limite em ms na própria asserção): com vizinho rodando, mediriam a máquina e não o produto
-export const SOZINHOS=new Set(['casca-rota-volta','desempenho-abas','cad-celular-consulta','producao-confirmacao','sim-plano']);
+export const SOZINHOS=new Set(['casca-rota-volta','desempenho-abas','cad-celular-consulta','linha-toque-vizinho','producao-confirmacao','sim-plano']);
 export const MUDADOS_S=8*60;   // teto dos testes alterados no trabalho rápido; o que passar disso roda só nas fatias
 // grava: recebe a saída inteira do passo no fim, para a de passos simultâneos não se misturar; sem ele, a saída vai direto para a tela
 export const node=(args,{limite=LIMITE_MS,grava,stdio='inherit',...o}={})=>new Promise((ok,falha)=>{
@@ -60,12 +60,14 @@ export function mudados(todos,arquivos,tempos=lerTempos(),teto=MUDADOS_S){
  return {passos:ficam.map(x=>x.p),fora:L.slice(ficam.length).map(x=>x.p.nome)};
 }
 // roda todos e devolve as falhas, na ordem da lista; diz quanto cada passo levou, para ver se algum chega perto do limite
-export async function rodarPassos(todos,erro=console.error,diz=console.log,{paralelo=1,sozinhos=SOZINHOS}={}){
+export async function rodarPassos(todos,erro=console.error,diz=console.log,{paralelo=1,sozinhos=SOZINHOS,reprova=!!process.env.CI}={}){
  const falhas=new Map();
  const um=async p=>{
   const t=Date.now();let saida;
-  try{await p.exec(paralelo>1?x=>{saida=x;}:undefined);}catch(e){falhas.set(p,p.nome+(e&&e.code==='ETIMEDOUT'?' (passou de 20 min)':''));}
+  try{await p.exec(paralelo>1||reprova?x=>{saida=x;}:undefined);}catch(e){falhas.set(p,p.nome+(e&&e.code==='ETIMEDOUT'?' (passou de 20 min)':''));}
   if(saida)diz(saida.trimEnd());
+  /* CI-NAO-VERIFICADO: no CI, passo que não conferiu tudo não conta como certo, mesmo saindo com 0 */
+  if(reprova&&!falhas.has(p)&&/^\s*NÃO VERIFICADO/m.test(saida||''))falhas.set(p,p.nome+' (não verificado)');
   if(falhas.has(p))erro('FALHOU: '+falhas.get(p));
   diz('passo '+p.nome+': '+Math.round((Date.now()-t)/1000)+' s');
  };

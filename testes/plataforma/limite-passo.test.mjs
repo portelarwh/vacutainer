@@ -35,3 +35,10 @@ test("passo travado leva junto os processos que abriu (o Chromium não fica ocup
   for (let i = 0; i < 40 && vivo(); i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(vivo(), false);
 });
+test("não verificado reprova no CI e continua aviso no computador", async () => {
+  const passo = { nome: "parcial", exec: (grava) => node(["-e", "console.log('NÃO VERIFICADO file:// bloqueado')"], { grava, stdio: "ignore" }) };
+  for (const paralelo of [1, 3]) {
+    assert.deepEqual(await rodarPassos([passo], () => {}, () => {}, { paralelo, reprova: true }), ["parcial (não verificado)"]);
+    assert.deepEqual(await rodarPassos([passo], () => {}, () => {}, { paralelo, reprova: false }), []);
+  }
+});

@@ -62,8 +62,9 @@ jobs:
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "App da linha (página) · ${SHA::7}"
+          # Rodado à mão grava sempre: serve para refazer uma publicação que falhou depois da gravação.
           # versao.json leva a hora da montagem e fica fora da comparação; versão nova muda também o sw.js
-          if git fetch -q --depth=1 "$REMOTO" app-celular && git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)versao.json'; then
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git fetch -q --depth=1 "$REMOTO" app-celular && git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)versao.json'; then
             echo 'A página publicada já é esta: nada a gravar.'
             exit 0
           fi
