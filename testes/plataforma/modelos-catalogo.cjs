@@ -20,7 +20,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
     await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });
-    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNovoItem');
+    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNovoItem');
 
     // 1) categorias
     const c1 = await f.evaluate(() => {
