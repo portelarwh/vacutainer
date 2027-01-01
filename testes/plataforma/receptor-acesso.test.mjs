@@ -10,10 +10,10 @@ function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify
 function nega(r, erro, m) { assert.equal(r.ok, false, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.erro, erro, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 9); return r; }
 const invalido = (r, campo, m) => assert.equal(nega(r, 'invalido', m).campo, campo, m);
 let seq = 0;
-// receptor preparado; conviteAdm = o que prepararAcesso escreveu no registro
+// receptor preparado; conviteAdm = o que prepararAcesso deixou na propriedade ACESSO_CONVITE
 function novo({ props = {}, prepara = true } = {}) {
   const guarda = { ...P, ...props }, R = receptor(guarda, { agora: T0 }), pede = (acao, ac = {}, token, x = {}) => R.post({ token, acao, aparelho: 'ap-1', enviadoEm: iso(R.sim.agora), ac, ...x });
-  const o = { ...R, props: guarda, pede, prepara() { R.sim.registros.length = 0; R.ctx.prepararAcesso(); const t = R.sim.registros.join('\n'); return { texto: t, id: (/(?:#convite=|Convite: )([0-9a-f]{32})/.exec(t) || [])[1], codigo: (/Código: (\d{6})/.exec(t) || [])[1] }; } };
+  const o = { ...R, props: guarda, pede, prepara() { R.sim.registros.length = 0; R.ctx.prepararAcesso(); const t = guarda.ACESSO_CONVITE; return { registro: R.sim.registros.join('\n'), texto: R.sim.registros.join('\n') + '\n' + t, id: (/(?:#convite=|Convite: )([0-9a-f]{32})/.exec(t) || [])[1], codigo: (/Código: (\d{6})/.exec(t) || [])[1] }; } };
   o.ativa = (c, x = {}) => pede('acessoAtivar', { convite: c.id, codigo: c.codigo, senha: SENHA, pedido: PED(++seq), rotulo: 'Android', ...x }, undefined, { aparelho: 'ap-' + seq });
   if (prepara) { o.conviteAdm = o.prepara(); o.adm = certo(o.ativa(o.conviteAdm)).chave; }
   o.convida = (porId = 'P1', papel) => certo(pede('acessoConvidar', { porId, papel }, o.adm)).convite;
@@ -52,6 +52,19 @@ test('prepararAcesso: pede ACESSO_ADM, cria o segredo uma vez e um convite de AD
   R.props.ACESSO_SEGREDO = 'mexido'; assert.throws(() => R.ctx.prepararAcesso(), /alterado à mão/); nega(R.pede('acessoSenha', { senha: SENHA }, c.chave), 'preparar');
   delete R.props.ACESSO_SEGREDO; const e = R.prepara(); assert.match(e.texto, /cancelados/); assert.notEqual(R.props.ACESSO_SEGREDO, seg); for (const k of [R.adm, c.chave]) nega(R.pede('acessoSenha', { senha: SENHA }, k), 'token'); R.adm = certo(R.ativa(e)).chave; assert.deepEqual(R.lista().filter(x => x.sit === 'ativo').map(x => x.porId), ['A1']);
   assert.ok(R.sim.gravaProps.every(g => g.comTrava)); assert.equal(R.raiz.pastas.length + R.raiz.arquivos.length, 0, 'nada no Drive');
+});
+
+test('o convite de ADM não vai para o registro de execução; a propriedade dele some quando é usado, trocado ou cancelado', () => {
+  const R = novo({ prepara: false }), a = R.prepara(); assert.match(a.codigo, /^\d{6}$/); assert.ok(!a.registro.includes(a.codigo) && !a.registro.includes(a.id), a.registro); assert.match(a.registro, /ACESSO_CONVITE/);
+  const k = certo(R.ativa(a)); assert.equal(R.props.ACESSO_CONVITE, undefined, 'usado'); R.adm = k.chave; R.convida('P1');
+  const b = R.prepara(); R.convida('P2'); assert.ok(R.props.ACESSO_CONVITE.includes(b.id), 'convite de outra pessoa não mexe'); R.convida('A1', 'adm'); assert.equal(R.props.ACESSO_CONVITE, undefined, 'trocado');
+  const c = R.prepara(); certo(R.pede('acessoCancelar', { id: c.id }, R.adm)); assert.equal(R.props.ACESSO_CONVITE, undefined, 'cancelado');
+  const d = R.prepara(); R.ctx.PropertiesService.getScriptProperties().deleteProperty('ACESSO_CONVITE'); certo(R.ativa(d), 'sem a propriedade o convite vale igual');
+});
+
+test('pedido que não é JSON: a resposta não repete o que foi enviado', () => {
+  const R = novo(), c = R.celular('P1'), cru = t => JSON.stringify(R.ctx.doPost({ postData: { contents: t } }));
+  for (const t of ['{"token":"' + c.chave, c.chave, '482913', '{"ac":{"codigo":"482913"']) { const r = cru(t); assert.ok(!r.includes(c.chave.slice(0, 12)) && !r.includes('482913'), r); assert.match(r, /"ok":false/); }
 });
 
 test('convidar, listar e cancelar só com a chave do papel adm: nem o TOKEN, nem a pessoa, nem token inventado', () => {

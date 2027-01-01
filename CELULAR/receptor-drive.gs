@@ -79,7 +79,7 @@
  *  - a pasta ADM só abre com a chave do papel adm. O TOKEN_LEITURA não lê Gestao/cadastro.json nem Gestao/dia.json;
  *  - convites, resumos das chaves e das senhas ficam nas Propriedades do script (ACESSO_…), nunca no Drive. O GET anuncia acesso, acessoPronto, registros, juntar e publicar;
  *  - crie a propriedade ACESSO_ADM (o ID da pessoa ADM no cadastro) e rode prepararAcesso no editor ANTES de publicar: ela cria ACESSO_SEGREDO,
- *    que não se copia para lugar nenhum, e o primeiro convite. Sem isso, a versão 9 funciona como a 8;
+ *    que não se copia para lugar nenhum, e o primeiro convite, na propriedade ACESSO_CONVITE. Sem isso, a versão 9 funciona como a 8;
  *  - criarToken, no editor, sorteia e grava um TOKEN novo depois de você apagar o antigo;
  *  - as outras ações respondem como na versão 8.
  *  Para atualizar: cole este código no projeto e em Implantar › Gerenciar implantações edite a implantação ATUAL (Nova versão):
@@ -103,7 +103,9 @@ function doPost(e) {
   const av = { props: null, c: null, inicio: Date.now() };   // c: preenchido quando o pedido pôs aviso na fila
   let nova = '';                           // família da ação desde a v7: 'chk', 'cad', 'aviso', 'acesso', 'reg' ou 'adm'
   try {
-    const d = JSON.parse(e.postData.contents), torto = tipoErrado(d);
+    let d = null;
+    try { d = JSON.parse(e.postData.contents); } catch (x) { throw new Error('O pedido não é JSON.'); }   // o erro do JavaScript repete um pedaço do pedido, que pode ter a chave ou o código
+    const torto = tipoErrado(d);
     if (torto) return saida({ ok: false, erro: 'invalido', campo: torto, v: VERSAO });
     nova = (/^\s*(chk|cad|aviso|acesso|reg|adm)/i.exec(String(d.acao || '')) || ['', ''])[1].toLowerCase();   // nome desconhecido também para aqui, sem gravar
     const props = PropertiesService.getScriptProperties().getProperties();   // uma leitura só por pedido (cota diária)
@@ -1896,6 +1898,8 @@ function acAcha(c, chave) {
 function acRepete(c, x, chave) {
   return !!x.r.ativo && !acUso(c.T, x.id) && x.r.ativo >= acMais(c.agora, -AC_DIAS * 864e5) && igualSeguro(acResumo(c.seg, 'chave', x.id, chave), String(x.r.chave));
 }
+// o convite de ADM feito no editor fica na propriedade ACESSO_CONVITE, para copiar; usado, cancelado ou trocado, sai de lá. Falhar aqui não desfaz nada: ele já não vale
+function acUsado(T, ids) { const t = String(T.ACESSO_CONVITE || ''); if (ids.some(function (id) { return t.indexOf(id) >= 0; })) avProp('ACESSO_CONVITE'); }
 // ac: { convite | porId, codigo, senha, pedido, rotulo }. Link, ID ou código sozinho não basta. A chave só sai aqui
 function acAtivar(c) {
   const p = c.p, link = p.convite != null, ruim = function (campo) { return chkNao('invalido', { campo: campo }); };
@@ -1926,6 +1930,7 @@ function acAtivar(c) {
   if (acVence(r) <= c.agora) return chkNao('convite-vencido');
   Object.assign(r, { ativo: c.agora, chave: acResumo(c.seg, 'chave', x.id, k), senha: senha, aparelho: chkTxt(c.d.aparelho), rotulo: chkTxt(p.rotulo).replace(/\p{C}/gu, ' ').slice(0, 40) });
   acGrava(c.S, c.T, grava);
+  acUsado(c.T, [x.id]);
   return volta();
 }
 
@@ -1973,6 +1978,7 @@ function acCria(S, T, seg, agora, porId, papel, por) {
   const sorte = acSorteio(), id = gaveta + sorte.slice(1, 32), codigo = ('00000' + parseInt(sorte.slice(32, 44), 16) % 1000000).slice(-6);
   regs[id] = Object.assign(reg, { cod: acResumo(seg, 'codigo', id, codigo) });
   acGrava(S, T, regs);
+  acUsado(T, Object.keys(regs));
   if (Object.keys(regs).some(function (i) { return !regs[i]; })) {   // tira o último uso de quem saiu da lista
     const usos = acUsos(T), ficam = acTudo(T).map(function (x) { return x.id.slice(0, 12); });
     Object.keys(usos).forEach(function (k) { if (ficam.indexOf(k) < 0) delete usos[k]; });
@@ -2012,6 +2018,7 @@ function acCancelar(c) {
     ['cod', 'senha', 'st', 'se', 'sb'].forEach(function (k) { delete r[k]; });
     try { acGrava(c.S, c.T, g); } catch (x) { if (!x.grande) throw x; g[id] = null; acGrava(c.S, c.T, g); }   // cancelar nunca para por falta de espaço: sai da lista
   }
+  acUsado(c.T, [id]);
   let avisos = true;                    // o celular cancelado também para de receber avisos; se falhar, cancelar de novo tenta outra vez
   try {
     c.raiz = raizViva(c.pastaId);
@@ -2034,7 +2041,7 @@ function criarToken() {
   console.log('TOKEN novo criado. Recarregue a página e copie o valor em Configurações do projeto › Propriedades do script.');
 }
 
-// rodar no editor antes de publicar: convite de ADM; rodar de novo só faz outro convite de ADM (celular perdido). O convite aparece no registro de execução, que só o dono do script vê.
+// rodar no editor antes de publicar: convite de ADM; rodar de novo só faz outro convite de ADM (celular perdido). O convite não vai para o registro de execução: copia-se da propriedade ACESSO_CONVITE.
 // Apagar ACESSO_SEGREDO e rodar cancela todos os celulares de uma vez
 function prepararAcesso() {
   if (typeof ScriptApp.requireAllScopes !== 'function') throw new Error('Não deu para conferir as permissões neste Apps Script: não publique.');
@@ -2053,10 +2060,12 @@ function prepararAcesso() {
     }
     const x = acCria(S, T, seg, agora, porId, 'adm', porId);
     if (!x) throw new Error('Há convites demais guardados.');
-    return Object.assign(x.convite, { cancelados: cancelados, site: String(T.AVISO_SITE || '').trim() });
+    const v = x.convite, site = String(T.AVISO_SITE || '').trim();
+    S.setProperties({ ACESSO_CONVITE: 'Código: ' + v.codigo + ' · ' + (avSite(site) ? 'Link: ' + site.replace(/#.*$/, '') + '#convite=' + v.id : 'Convite: ' + v.id) }, false);
+    return { porId: v.porId, venceEm: v.venceEm, cancelados: cancelados };
   });
   if (r.cancelados) console.warn('Atenção: ' + r.cancelados + ' convite(s) e celular(es) antigos foram cancelados.');
-  console.log('Acesso pronto. Convite de ADM para ' + r.porId + ', até ' + r.venceEm.slice(0, 10) + '. Código: ' + r.codigo + '. ' + (avSite(r.site) ? 'Link: ' + r.site.replace(/#.*$/, '') + '#convite=' + r.id : 'Convite: ' + r.id));
+  console.log('Acesso pronto. Convite de ADM para ' + r.porId + ', até ' + r.venceEm.slice(0, 10) + '. Recarregue a página e copie o convite inteiro na propriedade ACESSO_CONVITE. Ela some quando o convite é usado.');
 }
 
 /* ---- v9 · registros do celular: parada do operador, decisão do líder, tempo por atividade e pedido do NOK ----
