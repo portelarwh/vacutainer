@@ -4,6 +4,21 @@ Estado: vigente · atualizado 2026-12-25
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
 
+## GEL-E-WASTE-22 · Gel no dia da Produção, filtro por catálogo e cor do Waste pela meta (01/01/2027; em revisão)
+
+Autorizado pelo responsável: itens A10, A11 e A12 do [plano de 2027](PLANO-ENTREGAS-2027.md), seção 7. Os números do gel seguem a regra de GEL-SEM-PESO, abaixo.
+
+- **Produção, quadro do gel no dia (GEL-QUADRO-DIA):** índice e ganho usam só os turnos com resposta, com o gel, a meta, a BOM e o scrap deles, igual à Gestão de Gel. O quadro, o relatório do dia e o e-mail dizem "X de Y turnos sem pesagem", só dos turnos de catálogo com gel. Dia com todos os turnos respondidos não muda. Registro de gel vazio deixou de valer como resposta. O teórico e os totais do quadro continuam do dia inteiro.
+- **Produção, dia lançado pelo total (GEL-DIA-PRODUCAO):** o bloco "Produção do dia" tem "Sem scrap de gel neste dia", só com catálogo de gel, a partir da data de corte e com o dia aberto. Vale apenas no modo Dia. Se houve scrap, a pesagem é por turno; peso já guardado em turno impede a resposta do dia. Sem resposta, índice e ganho ficam "—".
+- **Gestão de Gel no mesmo dia:** lê a resposta e calcula como "Sem scrap neste dia". A linha do dia é só consulta, com o atalho para a Produção.
+- **Campos novos e opcionais:** `lancDia.gel` (`none`, `em`, `por`) na base da Produção, com auditoria, e `gel` na linha `lancadoPorDia` de `porDiaCatalogo`. As versões da base e do export não mudam.
+- **Gel, filtro por catálogo (GEL-FILTRO-CATALOGO):** o scrap pesado de um catálogo que não rodou no dia entra no filtro dele: ganho, consumo, custo, gráfico e turno em que foi pesado. O índice fica "—", porque não há tubo. A soma dos filtros por catálogo é o total. Sem produção no dia, nada entra, como no total.
+- **Waste, cor (WASTE-LEITURA):** o padrão da cor do MUV é a meta; o sinal do valor continua como opção em Configurações. Período em que a meta não cobre todos os meses fica sem cor de meta e diz "meta em N de M meses, sem semáforo". Ordens e componentes, que não têm meta própria, seguem o sinal. Na Administração, o MUV sem meta também fica sem cor.
+- **Waste, Fechamento:** mesma regra do painel, com a coluna "Meta do MUV" (dentro ou acima). Mês fechado compara o MUV congelado.
+- **Waste, leitura:** valor longo diminui para caber no cartão. "De onde vem o desvio", que repete os cartões, começa recolhido; a escolha da pessoa fica guardada.
+- **Não mudou:** MUV, desvios, metas e exports do Waste; consumo, teórico, estoque e FIFO do Gel.
+- **Testes:** `gel-dia-producao`, `gel-dia-total-tela`, `gel-filtro-catalogo`, `waste-leitura` e `waste-cor-centavos`.
+
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 
 Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o celular ADM. Agora o celular com operador escolhido, perfil com Operação e Drive configurado lê o mesmo resumo (`Gestao/equipe`).
@@ -125,7 +140,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 Critério aprovado pelo responsável em 26/12/2026. Testes: `gel-sem-peso`, `gel-sem-scrap-dia`, `gel-soma-bate` e `gel-resposta-scrap`.
 
 - **Resposta do turno:** pesagem completa ou "Sem scrap neste turno". Índice de uso, ganho sobre a BOM e "contra a meta" somam gel, meta, BOM e scrap só dos turnos com resposta, com o aviso "X de Y turnos sem pesagem" (Y = turnos com tubos bons). Sem nenhuma resposta: "—, falta pesar". Onde todos responderam, o número é o de sempre.
-- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice (como no quadro do dia da Produção); scrap informado para o dia, sem turno, responde pelo dia inteiro.
+- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice; scrap informado para o dia, sem turno, responde pelo dia inteiro.
 - **Dia só pelo total, sem turnos (registro do Gel):** o bloco do dia tem "Sem scrap neste dia", com o mesmo campo `none` do turno, em `turns._dia`. Peso digitado depois desmarca. Se o dia passar a ter turnos com tubos, digitados ou da Produção, a resposta do dia deixa de valer, a tela avisa e cada turno responde por si.
 - **Dia com dois catálogos e parte dos turnos pesada:** o catálogo de cada turno vem da Produção (`porDiaCatalogo`); sem ele, a divisão é proporcional aos tubos.
 - **O que é resposta:** 0 digitado na balança vale como "Sem scrap". Dia só com o total pede a resposta do dia ou de todos os turnos ativos. Turno com dois catálogos e "sem scrap" só num deles, ou com o registro de gel vazio da Produção, fica sem resposta.
