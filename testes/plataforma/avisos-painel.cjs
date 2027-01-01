@@ -1,4 +1,4 @@
-// Administração › Apps de celular › Avisos do celular (24/12/2026; Task 4 de docs/superpowers/plans/2026-12-23-linha-avisos.md). Dados fictícios. CAPTURAS=<pasta> grava as telas. Prova:
+// Administração › Apps de celular › Avisos do celular (24/12/2026; desenho em docs/superpowers/specs/2026-12-23-checklist-por-turno-avisos-design.md). Dados fictícios. CAPTURAS=<pasta> grava as telas. Prova:
 //  1. os 7 eventos com os padrões, quem recebe em texto e em número, o que já vale e o que depende do receptor 8; Consulta só vê;
 //  2. o pacote de quem nunca configurou passa pelo avisoConfig do receptor 8 e é gravado igual: turno não produtivo entra, pessoa desativada não, sem nome nem e-mail;
 //  3. mudar quem recebe e os minutos: contagem na hora, aviso de ninguém, valor inválido não grava, o que foi mexido fica se a tela redesenhar, grava com auditoria e preserva os irmãos;

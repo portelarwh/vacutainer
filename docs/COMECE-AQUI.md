@@ -35,7 +35,7 @@ Cada assunto tem um dono. Doc novo entra aqui no mesmo commit.
 | Timeline Operacional | [timeline-operacional](timeline-operacional.md), [critérios de aceite](timeline-operacional-acceptance-criteria.md) |
 | Equipamentos e Linha 360° | [ESCOPO-EQUIPAMENTOS](ESCOPO-EQUIPAMENTOS.md), [linha-360-especificacao](linha-360-especificacao.md) (índice de 20 partes) |
 | Limpeza e organização (3 níveis) | [LEIAME](checklist-3-niveis/LEIAME.md), [ESPECIFICACAO-PLATAFORMA](checklist-3-niveis/ESPECIFICACAO-PLATAFORMA.md) |
-| Plano de entregas em aprovação (janeiro de 2027) | [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md) |
+| Plano de entregas aprovado (janeiro de 2027) | [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md) |
 | Meu espaço e celular | [PLANO-MEU-ESPACO](PLANO-MEU-ESPACO.md), [PLANO-APP-CELULAR](PLANO-APP-CELULAR.md), [CELULAR](../CELULAR/LEIAME.md), [guia por aparelho](../CELULAR/GUIA-APARELHOS.md) |
 | Receptor do Drive v9: ações, campos, erros e arquivos | [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md) |
 | Configuração e base limpa | [CONFIGURACOES](CONFIGURACOES.md), [BASE-LIMPA](BASE-LIMPA.md) |

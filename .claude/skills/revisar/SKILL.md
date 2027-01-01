@@ -1,6 +1,6 @@
 ---
 name: revisar
-description: Revisão independente de uma mudança ou versão (PR, commit ou branch) com caçador de defeito e juiz em contexto novo, terminando num parecer de aprovar, devolver ou inconclusivo. Usar quando o pedido for "revisem o PR", "revisão da versão", "parecer independente", "contraponha esta mudança" ou para conferir o parecer de outro agente. Não edita nem faz merge. Mudança só de documentação, use revisar-docs; diagnóstico só de cálculo, use auditoria-motores.
+description: Revisão independente de uma mudança ou versão (PR, commit ou branch) por juiz em contexto novo, terminando num parecer de aprovar, devolver ou inconclusivo. Usar quando o pedido for "revisem o PR", "revisão da versão", "parecer independente", "contraponha esta mudança" ou para conferir o parecer de outro agente. Não edita nem faz merge. Mudança só de documentação, use revisar-docs; diagnóstico só de cálculo, use auditoria-motores.
 ---
 
 # Revisar · parecer independente de uma mudança
@@ -15,14 +15,14 @@ description: Revisão independente de uma mudança ou versão (PR, commit ou bra
 
 ## Equipe
 
-Caçador de defeito e juiz, os dois em contexto novo e com o modelo mais capaz. Nenhum deles desenhou a solução nem escreveu o teste de aceite. Sem isso, a revisão fica pendente.
+Juiz, que também caça defeito; caçador separado só nos riscos que a **Rotina** do fluxo pede. Modelo e esforço: seção A. Todos em contexto novo, e nenhum desenhou a solução nem escreveu o teste de aceite. Sem isso, a revisão fica pendente.
 
 ## Passos
 
 1. **Antes de ver a solução**, o juiz define o próprio caso a partir do pedido e do contrato.
 2. Lê a diferença inteira no commit exato do candidato final, já com versão, Novidades e documentação. Sem commit, identifica o estado pela base e pelos hashes dos arquivos.
-3. Executa a prova do autor e a sua: falha antes, sucesso depois e um controle.
-4. O caçador roda os ensaios ★ que a mudança toca, diz por que deixou os outros de fora e procura o mesmo erro nos outros módulos e consumidores. Em revisão de versão, roda os quatro.
+3. Lê o resultado do Codex e do CI nesse commit e não repete o que já passou. Executa a sua prova: falha antes, sucesso depois e um controle.
+4. Quem caça defeito roda os ensaios ★ que a mudança toca, diz por que deixou os outros de fora e procura o mesmo erro nos outros módulos e consumidores. Em revisão de versão, roda os quatro.
 5. O juiz escreve o parecer no formato da seção D.
 
 ## Entrega

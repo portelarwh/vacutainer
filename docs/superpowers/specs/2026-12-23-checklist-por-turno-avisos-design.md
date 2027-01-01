@@ -247,7 +247,7 @@ O atendimento aberto chega ao Drive cerca de 3 s depois de gravado, com o app ab
 
 Cada entrega sai com testes, novidades, documentação e checklist de homologação da versão.
 
-A entrega 4 tem uma parte que não depende do receptor: o aviso dentro do app e "Continua no próximo turno" saem primeiro ([plano](../plans/2026-12-23-linha-avisos.md)).
+A entrega 4 tem uma parte que não depende do receptor: o aviso dentro do app e "Continua no próximo turno" saem primeiro.
 
 **Testes previstos:** `celular-perfis`, `chk-montar`, `chk-juntos` (três celulares, fila sem sinal, reenvio, divergência), `chk-concluir` (conferência, simultânea, atrasada), `chk-importar` (idempotência, parcial, avulsas), `avisos-regras`, `receptor-drive` (v7) e os testes atuais de limpeza e modelos, sem mudança de resultado.
 

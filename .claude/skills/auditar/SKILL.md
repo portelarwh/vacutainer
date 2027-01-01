@@ -16,16 +16,16 @@ Antes de começar, diga o custo estimado.
 
 ## Equipe
 
-| Frente | Auditor usa | Modelo |
-|---|---|---|
-| A1 Motores | Skill `auditoria-motores` | Mais capaz |
-| A2 Contratos | Os 10 contratos do `CLAUDE.md`, um por um, com prova | Mais capaz |
-| A3 Linha | Operação, Manutenção, Gestão e Checklist, por perfil | Mais capaz |
-| A4 Simulação de campo | [ROTEIRO-SIMULACAO-CAMPO](../../../docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md) e o robô | Econômico para rodar; mais capaz para julgar |
-| A5 Visual e uso | Só os passos 1 a 3 da skill `padrao-visual` (varrer e comparar, sem editar) e `node scripts/varredura-visual.mjs` | Econômico |
-| A6 Documentação | Skill `revisar-docs` e `npm run auditar:docs` | Econômico |
+| Frente | Auditor usa |
+|---|---|
+| A1 Motores | Skill `auditoria-motores` |
+| A2 Contratos | Os 10 contratos do `CLAUDE.md`, um por um, com prova |
+| A3 Linha | Operação, Manutenção, Gestão e Checklist, por perfil |
+| A4 Simulação de campo | [ROTEIRO-SIMULACAO-CAMPO](../../../docs/auditoria/ROTEIRO-SIMULACAO-CAMPO.md) e o robô |
+| A5 Visual e uso | Só os passos 1 a 3 da skill `padrao-visual` (varrer e comparar, sem editar) e `node scripts/varredura-visual.mjs` |
+| A6 Documentação | Skill `revisar-docs` e `npm run auditar:docs` |
 
-Um juiz, em contexto novo, confere cada achado. Até 10 agentes por rodada.
+Modelo e esforço, pela seção A do fluxo: A1 a A4 como o caçador de defeito (se a A1 usar a skill `auditoria-motores`, vale o esforço dela), A5 e A6 como o redator. Um juiz, em contexto novo, confere cada achado. Até 10 agentes por rodada.
 
 ## Passos
 

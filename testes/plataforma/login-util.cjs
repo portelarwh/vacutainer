@@ -25,7 +25,8 @@ module.exports = async function comLogin(fn, { muda, init, hora, tela = { width:
       caixas: (f, sel) => f.locator(sel + ' input').count(), msg: f => f.locator('#vlMsg').innerText(),
       sessao: (q = p) => q.evaluate(() => window.vacAppHost?.usuario?.codigo || ''),
       guardada: (q = p) => q.evaluate(() => JSON.parse(localStorage.getItem('vac.app.' + vacAppHost.scope + '.vac.sessao') || 'null')),
-      entrou: (v, q = p) => q.waitForFunction(v => window.vacAppHost?.usuario?.codigo === v && !document.querySelector('.porta'), v, { timeout: 30000 }),
+      /* a tela de entrada sai um instante antes de a casca voltar para a página em que a pessoa estava (o mesmo passo tira a classe vac-porta): quem trocava de página nesse meio tinha a troca desfeita */
+      entrou: (v, q = p) => q.waitForFunction(v => window.vacAppHost?.usuario?.codigo === v && !document.querySelector('.porta') && !document.body.classList.contains('vac-porta'), v, { timeout: 30000 }),
       cad: () => p.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases'); for (let i = 0; ; i++) try { return JSON.parse(await (await (await d.getFileHandle('vacutainer-cadastros.json')).getFile()).text()); } catch (e) { if (i > 50) throw e; await new Promise(r => setTimeout(r, 50)); } }) };
     return await fn(X);
   } finally { await b.close(); srv.close(); }

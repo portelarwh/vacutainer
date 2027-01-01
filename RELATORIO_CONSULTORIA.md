@@ -1,5 +1,7 @@
 # Relatório da consultoria de QA · 20/12/2026
 
+Estado: histórico · atualizado 2027-01-01. Equipe e modelos citados são os daquela rodada; os de hoje estão no [FLUXO-AGENTES](docs/FLUXO-AGENTES.md).
+
 Escopo: Plataforma.html 3.2.125 (base `42743d9`) → 3.2.126 (rodada 1) → 3.2.127 (rodada 2) → 3.2.128 (decisões de 21/12) → 3.2.129 (rodada 3 e Linha 2.42.0). Branch `claude/tender-bell-wsz7d6`.
 Dados: só fictícios (demonstração e pastas OPFS temporárias). Nada foi enviado a terceiros.
 
