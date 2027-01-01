@@ -6,6 +6,8 @@ Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, 
 
 **Situação:** plataforma 4.0.22 e Linha 3.1.5 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
+**Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aguarda o sim do responsável.
+
 Tamanho: P = até meio dia, M = 1 a 2 dias, G = mais de 2 dias (estimativa de trabalho, sem contar a espera do CI).
 
 ## Regras de trabalho
