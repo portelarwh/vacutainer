@@ -23,11 +23,11 @@ Só o registro do operador. A lista do líder, que confirma e leva ao turno, é 
 - **Hora:** a duração sai das horas guardadas. Fim antes do início vale o início. Parada sem volta pertence ao turno em que começou.
 - **Tipo:** `parametros.celular.painel = { parada, manutencao, insumo, outro }` (aditivo) com códigos do cadastro. Tipo desativado vai vazio. O motivo é texto à parte e não troca o tipo.
 - **Resposta do Drive:** `antigo` (vale outra versão) e `fora-da-janela` (data do celular errada) viram aviso na parada, que fica no celular até ser acertada. Na data errada, acertar cria o registro no dia certo e apaga o outro.
-- **Leitura negada:** erro ao ler o celular nunca é lista vazia. Nada é gravado por cima, a tela avisa e tenta de novo.
+- **Leitura negada:** erro ao ler as paradas ou a pessoa nunca é lista vazia nem "ninguém". O painel não mostra PRODUZINDO sem ter lido. Nada é gravado por cima, a tela avisa e tenta de novo.
 - **Relógio:** o erro vem da hora do Drive. Se o relógio pula com a parada aberta, ela fica com `rel` e pede para conferir a hora.
 - **Duas abas:** a folha compara o que mostrava com o que está guardado. Se mudou, avisa antes de salvar.
 - **De outra pessoa:** a parada continua com o `porId` do dono. Quem encerra fica na observação ("Encerrada por …").
-- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam.
+- **Backup:** o pacote `linha-plataforma` leva `par` (aditivo; a plataforma ignora). Volta pelo `id`, a mais nova vence; `linha.par.fora` guarda os `id` retirados deste celular, que não voltam. O que voltou (`ver`) passa pelo `regLer` antes de ser enviado: apagada no Drive sai, volta que já está lá vale, e a marcada aqui fica em `nao` com aviso.
 - **Não mudou:** turno, OEE, bases e importação. Operação, Manutenção, Indicadores, Checklist e Cadastro são os mesmos.
 - **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas` e `par-painel-adm`.
 
