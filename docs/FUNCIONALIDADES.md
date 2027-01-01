@@ -10,14 +10,42 @@ Autorização A1 do [plano de entregas](PLANO-ENTREGAS-2027.md), seção 4.1. A 
 
 - **Senha:** 4 números. Iguais (1111) ou em sequência (1234, 4321, 7890) são recusados. Cinco erros bloqueiam o ID naquele computador por 5 minutos. A provisória do administrador também tem 4.
 - **Quem tem a de 6:** digita a antiga uma última vez e cria a de 4 na mesma janela. Se não puder criar agora (pasta fora do ar), toca em **Entrar e criar depois**; a janela pede de novo na próxima entrada. Sem acertar a antiga, ninguém passa. No cadastro, a senha nova traz `tam: 4` (campo aditivo); sem o campo, é a de 6.
-- **Sessão:** não acaba por tempo. Só em **Sair** ou **Trocar usuário**. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
+- **Sessão:** não acaba por tempo. Acaba em **Sair**, em **Trocar usuário** ou quando o cadastro, lido com sucesso, diz que ela não vale mais: pessoa desativada, fora do cadastro ou com a senha mudada em outro computador. O login abre com o motivo, em todas as abas e depois de recarregar. Erro de leitura não derruba ninguém. Quem troca a própria senha continua em todas as abas daquele computador. A sessão guarda a data da senha (`senhaEm`), nunca o resumo dela; a de versão anterior recebe a data sem cair. O que a pessoa deixou na fila fica guardado no nome dela. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
 - **Edição do cadastro liberada com a senha de edição:** vale em todas as abas até **Bloquear**, **Sair** ou **Trocar usuário**. Entrar de novo, mesmo com a mesma pessoa, começa bloqueado.
-- **Virada do turno:** a barra do topo pergunta "Você ainda é Fulano?", com **Sim** e **Trocar**. Em janela de até 1250 px, a pergunta fica numa tira abaixo da barra. Ela não fecha nada nem impede nada. **Sim** vale até a virada seguinte. Sem turno cadastrado, pergunta 12 h depois. Não aparece na demonstração nem na consulta.
+- **Virada do turno:** a barra do topo pergunta "Você ainda é Fulano?", com **Sim** e **Trocar**. Em janela de até 1250 px, a pergunta fica numa tira abaixo da barra. Nome comprido encurta com reticências na barra (o nome completo fica na dica) e quebra em linhas na tira. Ela não fecha nada nem impede nada. **Sim** vale até a virada seguinte. Sem turno cadastrado, pergunta 12 h depois. Não aparece na demonstração nem na consulta.
 - **Entre computadores:** a sessão e a edição liberada ficam só no navegador. Na pasta não há reserva nem trava, então uma máquina parada ou desligada não prende as outras; quem grava relê e confere o arquivo (contrato 3).
-- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita.
-- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
+- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita. Depois do prazo, a tentativa para em todo ponto em que esperou a pasta (leitura, trava, backup, conferência): se a pasta volta, ela não grava mais.
+- **Senha sem quem a fez:** na fila, sai com aviso e não vale, sem travar as alterações das outras pessoas. Se já está no cadastro, serve para provar quem é, e a pessoa cria outra.
+- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece, inclusive se o relógio do computador for adiantado com a plataforma aberta; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
 
-Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
+Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `senha-leitura-presa`, `sessao-conferida`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
+
+## GRAVA-SOZINHA · Gravação que a página faz sozinha · 01/01/2027
+
+Vale para o histórico das versões (Administração), a ação que chega da Reunião diária (Iniciativas), a importação automática do SAP (Gel) e o resumo do dia (Equipamentos, Iniciativas, Linha 360° e Paradas).
+
+- Só sai com quem pode gravar na sessão (`vacPodeSozinho`). Sem ninguém, espera; o Gel só avisa do arquivo novo.
+- Se a pessoa sai no meio e a gravação é recusada (`vacRecusaSessao`), a mudança é desfeita na memória e no navegador. Nada fica pendente nem é avisado, e ela se refaz na próxima vez.
+- A pendência de uma pessoa que já existia continua inteira. Falha da pasta continua pendente, com aviso.
+- A pendência que versões anteriores deixaram assim sai sozinha ao abrir ou na próxima gravação recusada, sem cópia baixada.
+
+Teste: `gravacao-sozinha`.
+
+## GEL-E-WASTE-22 · Gel no dia da Produção, filtro por catálogo e cor do Waste pela meta (01/01/2027; em revisão)
+
+Autorizado pelo responsável: itens A10, A11 e A12 do [plano de 2027](PLANO-ENTREGAS-2027.md), seção 7. Os números do gel seguem a regra de GEL-SEM-PESO, abaixo.
+
+- **Produção, quadro do gel no dia (GEL-QUADRO-DIA):** índice e ganho usam só os turnos com resposta, com o gel, a meta, a BOM e o scrap deles, igual à Gestão de Gel. O quadro, o relatório do dia e o e-mail dizem "X de Y turnos sem pesagem", só dos turnos de catálogo com gel. Dia com todos os turnos respondidos não muda. Registro de gel vazio deixou de valer como resposta. O teórico e os totais do quadro continuam do dia inteiro.
+- **Produção, dia lançado pelo total (GEL-DIA-PRODUCAO):** o bloco "Produção do dia" tem "Sem scrap de gel neste dia", só com catálogo de gel, a partir da data de corte e com o dia aberto. Vale apenas no modo Dia. Se houve scrap, a pesagem é por turno; peso já guardado em turno impede a resposta do dia. Sem resposta, índice e ganho ficam "—". Produção, catálogo e resposta do dia exigem a permissão de lançar, na tela e na gravação. Se outra estação pesou o gel antes, a resposta não entra, a pessoa vê o motivo e as outras alterações dela seguem.
+- **Gestão de Gel no mesmo dia:** lê a resposta e calcula como "Sem scrap neste dia". A linha do dia é só consulta, com o atalho para a Produção.
+- **Campos novos e opcionais:** `lancDia.gel` (`none`, `em`, `por`) na base da Produção, com auditoria, e `gel` na linha `lancadoPorDia` de `porDiaCatalogo`. As versões da base e do export não mudam.
+- **Gel, filtro por catálogo (GEL-FILTRO-CATALOGO):** o scrap pesado de um catálogo que não rodou no dia entra no filtro dele: ganho, consumo, custo, gráfico e turno em que foi pesado. O índice fica "—", porque não há tubo. A soma dos filtros por catálogo é o total. Sem produção no dia, nada entra, como no total.
+- **Waste, cor (WASTE-LEITURA):** o padrão da cor do MUV é a meta; o sinal do valor continua como opção em Configurações. Período em que a meta não cobre todos os meses fica sem cor de meta e diz "meta em N de M meses, sem semáforo". Ordens e componentes, que não têm meta própria, seguem o sinal. Na Administração, o MUV sem meta também fica sem cor. A comparação é em centavos: MUV igual à meta é dentro, no Waste, na Administração, na Reunião diária e no celular.
+- **Waste, filtro de linha:** o filtro da Visão Geral troca a meta só no painel. Mensal, por tipo de ordem, TV, Qualidade e Fechamento somam todas as linhas e usam a meta de todas.
+- **Waste, Fechamento:** mesma regra do painel, com a coluna "Meta do MUV" (dentro ou acima). Mês fechado compara o MUV congelado. Com a tela em dólar, o MUV, a meta e o oficial aparecem convertidos pela cotação do mês; sem cotação, "–" e sem cor.
+- **Waste, leitura:** valor longo diminui para caber no cartão. "De onde vem o desvio", que repete os cartões, começa recolhido; a escolha da pessoa fica guardada.
+- **Não mudou:** MUV, desvios, metas e exports do Waste; consumo, teórico, estoque e FIFO do Gel.
+- **Testes:** `gel-dia-producao`, `gel-dia-total-tela`, `gel-dia-estacoes`, `gel-filtro-catalogo`, `waste-leitura` e `waste-cor-centavos`.
 
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 
@@ -29,6 +57,20 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Conta o perfil de hoje (LINHA-BAIXA-SOBRA, 01/01/2027):** o celular que já abriu os Indicadores ou a Manutenção e hoje só mostra a Operação deixa de baixar os Indicadores e passa a ler só o recado. O índice dos modelos só é consultado com o Checklist no perfil; com o Cadastro, o índice e o mapa. Mapa, modelos, índice da equipe e cada dia dos Indicadores são independentes: um arquivo recusado pelo Drive não segura os outros, e nos Indicadores a falha continua escrita. No celular ADM, que publica em seguida, a primeira falha para a rodada, como antes.
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
+
+## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
+
+Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_DATA`, em `celular/linha`); cada módulo decide o que mostra e o que grava no dia.
+
+- **Dia errado.** Fora de hoje, a data ganha borda âmbar e a faixa diz em que dia a pessoa está, com "Ir para hoje". Na Manutenção, "Atendimento na máquina" e a aba Atender perguntam a hora e o dia antes de criar. O rascunho da Rotina é do dia e de quem usa o celular.
+- **Virada.** Sem rascunho, a tela segue o dia novo. Com rascunho, fica no dia dele e avisa. Na Operação, hoje é o dia do turno de agora: de madrugada, o dia em que ele começou.
+- **Já enviado.** Mudar atendimento, rotina ou turno que já foi, por QR ou pelo Drive (`VAC_LINHA_BK.foi`), marca "alterado após o envio" (`alteradoEm`, só no celular) e reenvia com o mesmo ID. Quando o Drive recebe, a marca vira "correção no Drive". Reabrir pergunta. O que ainda estava em andamento não conta como correção. O aviso `alt` do pacote do turno continua só para o que foi à plataforma.
+- **Fim acima de 24 h.** "Agora" em atendimento de outro dia diz quanto daria e pede a data e a hora do fim. Parada longa de verdade confirma.
+- **Drive.** Além dos últimos 7 dias, vai sozinho o registro de até 60 dias atrás lançado ou corrigido nesses 7 dias (`bkJanela`). O receptor não mudou.
+- **Memória cheia.** A rotina que não gravou volta ao que está guardado: a tela não diz "fechada" nem mostra a linha.
+- **Não mudou.** Fórmulas, turnos, pacotes e contratos.
+- **Limites.** Relógio adiantado não é percebido sem internet; atrasado em relação ao cadastro, avisa. Corrigir dia com mais de 60 dias sai por QR, arquivo ou backup completo. O PDF automático continua só nos últimos 7 dias.
+- **Teste.** `linha-datas` (M1 a M11, O1, O2 e I); `linha-turno-extra` (7 dias); `imp-celular` (turno de 7 dias atrás na Produção).
 
 ## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
 
@@ -81,6 +123,38 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Não mudou:** as ações da v8 com os tokens respondem e gravam igual, fora as quatro restrições da seção 2 do contrato.
 - **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
+
+## IND-BLOCOS · Indicadores em 4 blocos (01/01/2027; em revisão)
+
+- **Tela:** Indicadores › Resumo em Produção, Perdas, Gel e Pendências. Todo cartão abre o detalhe; sem dado, o detalhe diz por quê.
+- **OEE, Produção boa e Scrap:** por turno e o OEE dos 7 dias do calendário até o dia aberto. Dia que não chegou é "—".
+- **Plano:** plano, feito, falta e ritmo. Passou do plano, a linha vira "Acima do plano".
+- **Waste:** mês, meta, diferença e as 3 piores ordens do mês, pelo mesmo critério do cartão (MUV ou líquido). Ordem com ganho não entra. Ordem sem cotação fica fora e é contada à parte.
+- **Gel:** disponível, cobertura, barris vencendo em até 7 dias, vencidos à parte e o saldo total por local (os 8 maiores e a soma dos outros). Sem cor, porque não há meta. Gel nunca importado e sem barril é "sem dado", não zero.
+- **Ações:** abertas e atrasadas. A lista com responsável e prazo continua em Iniciativas.
+- **Hora:** Waste e Gel mostram quando cada um foi gravado (`em`), não a hora do pacote.
+- **Contas:** falta e diferença saem da plataforma (`pacoteGestao`); o celular só mostra. A largura das barras é só desenho.
+- **Dados (aditivos, versões iguais):** `estado.plano.falta`; `estado.waste.dif`, `em`, `piores`, `semCot`, `semCambio`; `estado.gel`. O Gel publica `exports.vencendoAte`, o prazo do aviso: com menos de 7 dias, o celular mostra o prazo usado. Pacote antigo abre como antes, com Gel "sem dado".
+- **Teste:** `gestao-blocos`.
+
+## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
+
+Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.
+
+- **Tela:** Indicadores › Resumo › **Lotes e trocas**. O cartão conta lotes diferentes, como a aba Lotes: A, B, A, C são 3. O toque abre a lista do dia: lote, catálogo, início, fim e duração; e as trocas, com o tempo, se foi de lote ou de catálogo, e o setup lançado no turno. No último dia recebido, mostra também o dia seguinte até a importação. No alto, a hora da última importação do servidor e até que hora vão os dados.
+- **De onde vem cada número:** nenhum é calculado de outro jeito. Da aba Lotes vêm o dia, a contagem e o catálogo (se o lote mudou de catálogo, vale o que ela mostra). Da aba Setup (`setupDados`) vêm as trocas, com o tempo, o dia e o setup ligado a cada uma. Um setup que a aba liga a duas trocas aparece nas duas, e a segunda diz que é o mesmo. Setup que ela não liga a nenhuma troca aparece à parte.
+- **Casos:** o lote que cruza o turno ou o dia aparece em cada dia em que rodou, com a data quando não é a do dia. A troca sai uma vez, no dia da aba Setup: a que começa às 05:30 e termina às 06:20 fica no dia anterior, longe do lote seguinte. Lote que volta a rodar diz isso. O último lote não tem fim nem duração, só a última caixa. Troca acima do limite de setup do servidor diz "longa".
+- **Sem dado:** "—", nunca zero. "Nenhum lote rodou" só aparece quando o registro cobre o dia inteiro, sem buraco de mais de 30 min. Dia com buraco diz de que hora a que hora não há registro; lote ou troca que atravessa um buraco avisa. Nestes dois casos só conta buraco com mais de 30 min de turno produtivo. Setup lançado sem a hora do fim sai com "—", nunca "0 min".
+- **Sem registro não é falta de importação:** o período importado acaba na última linha do CSV, então linha parada e importação que falta ficam iguais na base. A tela diz "sem registro do servidor depois das 20:00: linha parada ou falta importar", sem afirmar nenhuma das duas.
+- **Dia em andamento:** enquanto o dia de produção corre, também de madrugada, o que vem depois do último registro não é falta. A lista guarda até que hora ia (`aberto`) e a tela diz, se ela for vista depois.
+- **QR, arquivo e Drive:** o QR leva os lotes de hoje e de ontem (sem dado de hoje, dos 2 dias anteriores), para não passar de 1 parte a mais com 5 lotes por dia. Nos outros dias vai só o aviso de que a lista vem no arquivo. O arquivo leva todos. O Drive leva os que o celular ADM já recebeu: quem lê o QR todo dia completa a semana; depois de dias sem ler, o arquivo traz o que falta.
+- **Qual lista fica:** a que a Produção fez por último, em qualquer ordem de chegada: QR, arquivo ou Drive, pacote velho ou novo. A data do pacote não conta. Na mesma base, vale o número da gravação (`v`), que não depende de relógio. Sem ele, ou em outra base, vale a data da lista (`em`), limitada à hora do recebimento quando vem do futuro: um relógio adiantado não segura a lista errada. Pacote sem lotes não apaga nada. Se o QR avisa de uma lista mais nova e de outro conteúdo (`h`), a tela diz que ela vem no arquivo ou pelo Drive.
+- **Importação desfeita:** a última lista recebida fica, com o aviso "A Produção não tem mais registro deste dia". Uma lista nova tira o aviso.
+- **Limite:** se alguém voltar à mão uma cópia antiga da base da Produção, sem usar Restaurar, o número da gravação recua, e a lista já recebida fica até ele passar do que era.
+- **Importar de novo** muda só os dias em que algo mudou: a hora da importação vai no retrato do momento (`estado.lotes`), e a data da lista não conta como mudança. O Drive não reenvia os outros dias.
+- **Dados (aditivos, `exportsVersion` continua 1):** a Produção publica `exports.lotesDia` (10 dias, até 30 lotes por dia). O pacote `linha-gestao` leva `dias[].lotes` e `estado.lotes`, este com o dia de hoje. App antigo ignora os campos; pacote antigo abre sem a lista. A lista só existe depois que a Produção gravar uma vez nesta versão.
+- **Não mudou:** OEE, paradas, aba Setup, aba Lotes, Lançamento e bases.
+- **Teste:** `gestao-lotes` (do CSV do servidor ao celular, com gabarito escrito à mão, um sorteio que compara o pacote com as abas Setup e Lotes, e outro de chegadas fora de ordem em dois celulares e no Drive).
 
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 
@@ -180,7 +254,9 @@ O resumo publicado, a Administração e o celular já deixavam fora do OEE o dia
 - **Projeção do mês.** Dias realizados são os lançados. O dia de hoje criado e ainda em branco conta como restante.
 - **Casca.** O OEE e a meta do Início ignoram o dia em branco. Não calculam nada novo: com um só dia lançado no período, vale a taxa dele.
 - **Limites.** (1) Turno que passa da meia-noite: a divisão entre os dois dias não mudou; o dia lançado que recebe a madrugada de um turno em branco ainda soma a capacidade dela. (2) A Gestão de Gel não mudou e trata o turno em branco pela regra dela. (3) A fotografia gravada em fechamento antigo não é reescrita: um dia fechado em branco pode mostrar 0 na fotografia e "—" no cálculo atual. (4) Turno da noite (22h às 6h) com zeros digitados depois da meia-noite, quando o dia seguinte foi criado em branco: esses zeros pertencem ao dia seguinte, que sai do OEE com eles, e o Mensal sobe (no exemplo de 1.600 peças, de 20% para 80%). Lance o dia seguinte para o tempo voltar à conta.
-- **Simulador do plano.** A performance da família usada na simulação não mudou: sem scrap informado ela continua sendo OEE ÷ Disponibilidade, embora a tela mostre "—" em Qualidade e Performance. Dia lançado por dia (modo Dia) sem scrap também não mudou: a família fica sem performance e a simulação usa 100%; mudar isso é decisão do responsável.
+- **Simulador do plano.** Sem scrap informado, a performance da família é OEE ÷ Disponibilidade, embora a tela mostre "—" em Qualidade e Performance. Desde a entrega 23 (DEC-SIM-SCRAP, autorizado em 01/01/2027) isso vale também para o dia lançado por dia (modo Dia); antes a família caía em 100%. Família sem nenhuma performance no período continua em 100%, com aviso.
+- **Ordem do PCP e programação do Gel (SIM-PLANO-F3).** Na Simulação do plano, a ordem do PCP colada no Plano do mês aparece como está, ao lado da sugerida com as mesmas ordens (cada ordem é um lote). **Mandar ao Gel** abre Programação e simulador com a lista para conferir; quem grava é o Gel. A mesma ordem, lote e catálogo não entra de novo, nem com duas estações gravando a mesma lista. Lote sem ordem vem desmarcado, e a lista mostra o que o Gel já tem no período. O que não entra (sem quantidade, repetida, catálogo desconhecido) aparece com o motivo. Testes `sim-plano-ordens` e `gel-programa-pcp`.
+- **Mapa da Linha 360° (MAPA-PULA).** Tocar num ponto mostra a ficha sem voltar ao topo; **Voltar ao mapa** traz o ponto de volta. O layout não mudou: em tela larga a ficha fica ao lado; nas menores, embaixo. Teste `linha-mapa-pula`.
 - **Início.** O scrap de um dia sem produção lançada também fica fora da soma, e o cartão "Scrap informado" diz quantos dias ficaram fora.
 - **Teste.** `um-oee` (modo normal, resultados escritos à mão): compara realizado, reportado, real, Painel, Mensal, Semanal, Histórico, TV, SQDCP, Excel, Administração, casca e pacote do celular.
 
@@ -207,7 +283,7 @@ Os cartões "Confiabilidade do OEE" e "Confiabilidade do apontamento" da Visão 
 Critério aprovado pelo responsável em 26/12/2026. Testes: `gel-sem-peso`, `gel-sem-scrap-dia`, `gel-soma-bate` e `gel-resposta-scrap`.
 
 - **Resposta do turno:** pesagem completa ou "Sem scrap neste turno". Índice de uso, ganho sobre a BOM e "contra a meta" somam gel, meta, BOM e scrap só dos turnos com resposta, com o aviso "X de Y turnos sem pesagem" (Y = turnos com tubos bons). Sem nenhuma resposta: "—, falta pesar". Onde todos responderam, o número é o de sempre.
-- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice (como no quadro do dia da Produção); scrap informado para o dia, sem turno, responde pelo dia inteiro.
+- **Regras mantidas:** pesagem pendente em algum turno deixa o dia inteiro fora do índice; scrap informado para o dia, sem turno, responde pelo dia inteiro.
 - **Dia só pelo total, sem turnos (registro do Gel):** o bloco do dia tem "Sem scrap neste dia", com o mesmo campo `none` do turno, em `turns._dia`. Peso digitado depois desmarca. Se o dia passar a ter turnos com tubos, digitados ou da Produção, a resposta do dia deixa de valer, a tela avisa e cada turno responde por si.
 - **Dia com dois catálogos e parte dos turnos pesada:** o catálogo de cada turno vem da Produção (`porDiaCatalogo`); sem ele, a divisão é proporcional aos tubos.
 - **O que é resposta:** 0 digitado na balança vale como "Sem scrap". Dia só com o total pede a resposta do dia ou de todos os turnos ativos. Turno com dois catálogos e "sem scrap" só num deles, ou com o registro de gel vazio da Produção, fica sem resposta.
@@ -619,6 +695,25 @@ A liderança monta e envia; o turno preenche junto, cada um no seu celular; outr
 - **Limite:** o receptor v7 foi testado em simulador, não no Apps Script real nem com vários celulares ao mesmo tempo.
 
 Testes: `chk-regras`, `chk-montar`, `chk-fila`, `chk-fila-falhas`, `chk-enviar`, `chk-parecer`, `chk-juntos`, `chk-concluir`, `chk-parecer-t5`, `receptor-turno` e `chk-cadeia` (do celular à importação, com os mesmos números).
+
+## CHK-CRONO · Checklist com cronômetro no celular · entrega 13 (01/01/2027)
+
+Quem monta o checklist do turno escolhe o **Cronômetro** no último passo. Quem preenche toca em **Iniciar** uma vez; depois, cada **OK e próxima** conclui a atividade e começa a seguinte.
+
+- **Escolhas:** Sem tempo (padrão, igual a antes), Tempo total ou Por atividade; Na ordem ou Ordem livre. Vai no documento (`crono: {por, ordem}`) e fica no modelo salvo. Depois de enviado não muda. Na ordem livre, **Fazer esta agora** na lista troca a atividade e guarda o tempo da anterior.
+- **Tela:** atividade de agora, tempo, previsto, a próxima e quanto falta, com os botões no pé, sem rolar em 320 × 568. Passou do previsto: fica vermelho, diz quanto passou e continua. Nada conclui sozinho. O topo conta o **checklist todo**; o pé conta o que falta **para você**, com a atividade de agora e o tempo previsto dela. Em tela pequena o título encolhe e o tempo fica inteiro.
+- **Toque duplo:** quando a tela muda debaixo do dedo (começar, pausar, retomar, voltar, corrigir, concluir, trocar de pessoa), o segundo toque em menos de 700 ms não vale.
+- **Pausa e pular:** a pausa começa no toque; o motivo é opcional. **Pular** manda a atividade para o fim e guarda o tempo dela. N/A guarda o tempo, mas não entra na soma do previsto. Corrigir depois não apaga a medida.
+- **De onde sai o tempo:** das horas guardadas no celular (`linha.turno.crono.<ID>`), nunca de um contador. Tela apagada, app fechado ou celular reiniciado não param nem zeram. Acerto do relógio com a tela acesa é descontado para todas as pessoas do celular. Se o relógio voltou com o app fechado, fica o que já estava medido.
+- **Tempo para conferir:** o tempo suspeito fica guardado e marcado **conferir** (`med.conferir`): `relogio`, quando o relógio mudou 1 min ou mais durante a medida; `alto`, quando passa de 3 vezes o previsto e de 15 min a mais (sem previsto, acima de 15 min). Aparece assim na lista, no Concluir e na Linha 360°, e fica fora do total e do CSV até alguém tocar em **Confirmar**, no celular ou na Linha 360°. Confirmar não muda a resposta nem a conferência. **Não contar este tempo** deixa a atividade em "—". Limite: relógio adiantado com o app fechado, sem chegar ao tempo alto, não dá para perceber.
+- **Equipe:** cada pessoa tem o próprio cronômetro e só um corre por vez. Quem inicia sem escolher grupo fica com o grupo da atividade que começou, para dois não fazerem a mesma. Respostas dadas pela lista, fora da atividade do cronômetro, ficam sem tempo.
+- **Resposta:** campo novo `med: {s, de, ate, pausas: [{de, ate, motivo}]}`, com `s` em segundos inteiros, de 1 a 86400, até 60 pausas, e `conferir` só quando suspeito. A confirmação vai no evento `responder` com `confirma`. Medida inválida é descartada e a resposta vale. Sem medida aparece "—", nunca zero. App antigo ignora os campos e continua respondendo.
+- **Memória cheia ou leitura negada:** o app avisa, não diz que começou nem que pausou, e a resposta continua valendo.
+- **Linha 360°:** ao importar, o cartão **Tempo previsto × real** ganha "Medido no celular", com a **soma das pessoas**, em quantas atividades, e o **tempo corrido**, do primeiro início ao último fim. A mesma pessoa em dois celulares não conta duas vezes o mesmo intervalo. Por atividade, cada pergunta mostra **Tempo medido** por pessoa. O CSV da execução ganha duas colunas no fim e a linha do total. O tempo real (fim menos início) e o tempo com a equipe não mudam.
+- **Receptor:** as regras do turno mudaram. O v9 precisa ser publicado com o `CELULAR/receptor-drive.gs` atual. Com o receptor anterior o checklist funciona, sem cronômetro, e o app avisa.
+- **Limpeza e organização:** abre no Plano do dia, com **Nova execução** e **Importar do celular** à vista. OK, NOK e NA têm 44 px.
+
+Testes: `chk-crono`, `chk-regras` e `limpeza-abre-hoje`.
 
 ## CHK-RESULTADO · Resultado do checklist do turno na Limpeza · plataforma 3.2.217, Linha 2.52.0, Linha 360° 3.20.0 (23/12/2026)
 
@@ -2039,7 +2134,6 @@ Antes era só uma mensagem e a troca ficava bloqueada; um módulo parado conecta
 
 "Voltar e conferir" mantém a pasta. "Trocar mesmo assim" troca: o que está guardado no navegador continua no escopo desta pasta e volta quando ela for conectada de novo; só um formulário aberto e não salvo se perde. Testes: `testes/plataforma/scopes.test.mjs` e `testes/plataforma/integracao.cjs`.
 
-
 ## Pessoa pelo ID, registro do backup e cenário da demonstração (16/11/2026)
 
 Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.12.10, Gel 2.37, Paradas 1.2.13, Equipamentos 1.0.18, Iniciativas 1.1.14, Linha 360° 1.1.5 e Projetos 0.1.14.
@@ -2051,7 +2145,6 @@ Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.1
   - **Plano do mês (CENARIO-PLANO, 01/01/2027):** a cada vez, o gerador refaz o plano fictício para o mês inteiro, com a conta da Produção, e a produção fictícia (um dia) fica em 96% do esperado. Antes, refeito no dia 1º, dava 2.600%. A demonstração aberta dias depois refaz o plano com a data aberta (`planoDia` no cenário). `--dia=AAAA-MM-DD --saida=arquivo` gera como se fosse outro dia, sem gravar. Teste: `cenario-plano`.
 - **Paradas 1.2.12**: na demonstração a 1ª tela era montada antes do kit carregar (vacLayout); agora espera o documento terminar.
 - **Testes sem internet**: `testes/http-local.cjs` atende as bibliotecas pela CDN com os blocos `biblioteca/*` e reprova qualquer outro pedido à internet.
-
 
 ## Visão executiva 1.2.0 (16/11/2026)
 

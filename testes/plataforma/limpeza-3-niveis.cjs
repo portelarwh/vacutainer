@@ -83,7 +83,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     assert.deepEqual(cf, [true, false, false, false]);
     // catálogo: faixa preenchida pela Manutenção e tempo editado, auditados
     const salvo = await f.evaluate(() => cilSalvar()); assert.equal(salvo, true);
-    await f.click('#cilVolta'); await f.waitForSelector('#cilCat'); await f.evaluate(() => { document.querySelector('#cilCat').open = true; });
+    await f.click('#cilVolta'); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilCat'); await f.evaluate(() => { document.querySelector('#cilCat').open = true; });
     await f.fill('tr[data-cilcl="CLP-01"] [data-c=min]', '5,5'); await f.fill('tr[data-cilcl="CLP-01"] [data-c=max]', '7'); await f.fill('tr[data-cilcl="CLP-01"] [data-c=nominal]', '6,2');
     await f.fill('tr[data-cilit="LIM-02"] [data-c=min]', '12'); await f.click('#cilCatSalvar');
     const au = await f.evaluate(() => ({ h: Store.data.cil.historico.map(h => [h.alvo, Object.keys(h.mudou).sort().join(',')]), min: cilItens().find(i => i.id === 'LIM-02').min, prev: cilPrevisto(1)}));

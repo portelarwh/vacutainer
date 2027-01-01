@@ -4,7 +4,7 @@ Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.26 e Linha 3.3.1 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.29 e Linha 3.5.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
@@ -62,15 +62,15 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
 | CIL-TROCA | Checklist e limpeza | **O que é:** a troca de catálogo na Produção faz o desafio aparecer sozinho na limpeza. | M |
 | CIL-KAL04 | Checklist e limpeza | **O que é:** incluir o setup da Kallfass (KAL-04) no checklist. **Falta:** confirmar o tempo, estimado em 15 min. | P |
-| CIL-BOTAO | Checklist e limpeza | **O que é:** no computador e no tablet, OK, NOK e NA têm 44 × 26 px; aumentar. Abrir a limpeza no que vence hoje. | P |
 | MOD-FASE2 | Checklist e limpeza | **O que é:** no celular, plano do dia, foto depois, validades e autoclave. Usar o checklist atual por 2 a 4 semanas e fazer só o que faltar. | M |
 | DESAFIO-AVISO | Checklist e limpeza | **O que é:** desafio reprovado avisa Líder e Qualidade na hora. Apoia, não substitui o procedimento oficial. **Falta:** avisos provados em celular real e a lista de quem recebe. | M |
-| GEL-DIA-PRODUCAO | Produção · **A decidir** | **O que é:** o dia lançado pelo total na Produção não tem onde responder "sem scrap", e o Gel fica em "falta pesar". Lançar por turno resolve. **Falta:** autorizar um campo novo na base da Produção. **Recomendação:** sim. | P |
-| GEL-FILTRO-CATALOGO | Gel · A fazer | **O que é:** com filtro de catálogo, o Gel ignora o scrap de catálogo que não rodou no dia; já era assim antes da 4.0.16. Exemplo medido: a soma dos filtros dá 5,616 kg de ganho e o total do dia, 0,936 kg. **Falta:** contar esse scrap no filtro do catálogo dele. | P |
-| GEL-QUADRO-DIA | Produção · **A decidir** | **O que é:** no quadro do dia da Produção, um turno pesado basta para o índice, dividido pelos tubos do dia todo; o Gel usa só os turnos com resposta. Exemplo medido: 3 turnos de 100.000 tubos, só o T1 pesado (4,68 kg): a Produção mostra 101,67 e ganho de 12,168 kg; o Gel, 105,00 e 0,936 kg, com "2 de 3 turnos sem pesagem". **Falta:** decidir se a Produção segue o critério do Gel. | P |
-| WASTE-LEITURA | Waste | **O que é:** valores acima de R$ 1 milhão invadem o cartão vizinho; cor pela meta como padrão; sem semáforo quando a meta não cobre todos os meses; fechamento com o mesmo critério do painel; números repetidos recolhidos. **Falta:** autorizar os dois critérios. | M |
-| SIM-PLANO-F3 | PCP | **O que é:** o simulador compara com a ordem do PCP e manda a programação ao Gel, hoje digitada duas vezes ([plano](docs/PLANO-SIMULADOR.md)). | M |
-| MAPA-PULA | Linha 360° | **O que é:** clicar num ponto do mapa joga a tela para o topo; em 1366 e no tablet o painel abre fora da vista. | P |
+| GEL-TABELA-CATALOGO | Gel · **A decidir** | **O que é:** sem filtro, a tabela por catálogo e a cascata põem o scrap de um catálogo que não rodou no dia na conta do que rodou. Exemplo medido: 4,68 kg do 360061 em dia só do 360060; a tabela dá ao 360060 índice 105 e +0,936 kg, e o filtro, 100 e +5,616 kg. O total não muda. **Falta:** decidir se o scrap ganha linha própria. **Recomendação:** sim. | P |
+| GEL-SCRAP-SEM-CATALOGO | Gel · **A decidir** | **O que é:** em dia com dois catálogos, a pesagem sem catálogo entra inteira no filtro de cada um. Exemplo medido: 4,68 kg; os filtros somam +1,872 kg e o total é +6,552 kg. **Falta:** decidir se divide pelos tubos, como a tabela por catálogo já faz. **Recomendação:** sim. | P |
+| GEL-TURNO-SEM-GEL | Gel · **A decidir** | **O que é:** turno só com catálogo sem gel conta como "sem pesagem" no aviso do Gel ("1 de 2 turnos"); o índice não muda. A Produção já conta só os turnos de catálogo com gel. **Falta:** decidir se o Gel faz igual. **Recomendação:** sim. | P |
+| GEL-SEM-SCRAP-PARCIAL | Produção · **A decidir** | **O que é:** em turno com dois catálogos, "sem scrap" dito só para um é gravado como resposta do turno inteiro, porque o campo por catálogo (`noneCats`) se perde ao salvar. O índice sai sem a resposta do outro. **Falta:** autorizar gravar o campo; muda índice e ganho desses turnos. **Recomendação:** sim. | P |
+| WASTE-META-PARCIAL | Waste · **A decidir** | **O que é:** quatro pontos da comparação do MUV com a meta. Linha sem meta, cujo MUV entra no total contra a meta das outras linhas. Meta em moeda sem câmbio cadastrado. Painel filtrado por catálogo, tipo de ordem, semana, componente ou nível: o MUV é só da parte filtrada e a meta é a do mês inteiro (só o filtro de linha troca a meta). MUV pouco acima da meta: com 3% acima, o cartão e o Fechamento ficam vermelhos, e a Situação e a tendência, amarelas, porque só essas duas usam a faixa de atenção da Administração. Já era assim. **Falta:** decidir se nos três primeiros o total fica sem semáforo e se o amarelo vale em todos os lugares ou em nenhum. | P |
+| WASTE-MES-FECHADO | Waste · **A decidir** | **O que é:** em mês fechado e depois reimportado, o Fechamento usa o MUV congelado, e a Visão Geral, o relatório mensal, o export, a Administração e o celular usam o atual. O mesmo mês pode sair "acima" num lugar e "dentro" no outro. Não há desvio de estrutura, desvio empregado nem ordens do mês congelados para todo fechamento, então trocar só o MUV deixaria o relatório sem fechar a soma. **Falta:** decidir se os outros lugares passam a mostrar o oficial, com a diferença ao lado; muda número em tela, relatório e export. **Recomendação:** sim. | M |
+| PROD-PERMISSAO-ACAO | Produção · **A fazer** | **O que é:** perfil sem "lançar" ainda grava a produção de hora em hora: o campo fica aberto e a ação não confere a permissão. Medido em 01/01/2027. O dia lançado pelo total foi corrigido na entrega 22. **Falta:** conferir a permissão em todas as ações de lançamento da Produção, não só na tela. | M |
 | DEMO-MES | Depois do N-OEE e do N-HOJE | **O que é:** demonstração com um mês cheio. Com 1 dia só, defeitos de período não aparecem. Vários testes usam os totais atuais. | M |
 | RECEBER | Se o piloto mostrar | **O que é:** receber do celular passo a passo, sem ir e voltar entre 3 páginas. A importação continua manual. | M |
 | PAROU-AGORA | Operador e líder prontos (4.0.24 e 4.0.25) | **O que é:** o operador marca a parada, o líder confirma e ela entra no turno. Falta testar na linha, com dois celulares e o Drive de verdade. **Limites, sem bloquear:** se a leitura da pessoa falha ao abrir, o app cai no menu, e é preciso tocar no nome ou reabrir; parada já apagada no Drive, corrigida sem sinal depois de restaurada, some sem aviso; em Importações › 07, a caixa só se atualiza quando a Produção abre. | P |
@@ -85,9 +85,10 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | ID | Estado | O que é e recomendação do time |
 |---|---|---|
 | DEC-FORMS | Decidido em 26/12/2026: sim | **Falta:** a data de início e dizer se o Forms é usado hoje. **O que é:** a parada do Linha passa a ser a fonte do Paradas a partir de uma data. Hoje a regra registrada é o Forms. **Recomendação:** sim, na onda da manutenção. |
-| DEC-SIM-SCRAP | Falta o sim | **O que é:** no Simulador do plano, família lançada pelo total do dia e sem scrap entra como 100% de performance (no exemplo: 148%, faltam 288,5 h). Usar a performance real, de 60% no exemplo, daria 246% e 875,8 h. A 4.0.5 não mudou isso. **Recomendação:** usar a performance real, por ser a que a linha alcança. |
+| DEC-SIM-SCRAP | Aplicado; exemplo corrigido para 48% | **O que é:** o Simulador do plano já usa a performance real na família lançada pelo total do dia e sem scrap. O exemplo desta lista estava errado: 60% era boa ÷ meta. A performance real do mesmo caso é 48% (9.600 ÷ 20.000), o que dá 307% e faltam 1.242,9 h, e não 246% e 875,8 h. **Recomendação:** manter a performance real; é a mesma conta do dia lançado por hora. |
+| SIM-SEM-PERF | Falta o sim | **O que é:** no Simulador, família sem nenhuma produção nos 90 dias entra com 100% de performance e um aviso. **Recomendação:** pedir que a pessoa digite a performance, sem supor 100%. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |
-| IND-BLOCOS | Falta o sim | **O que é:** no celular, Indicadores › Resumo em 4 blocos, todo cartão abrindo o detalhe, e o Gel passando a aparecer (simulado em 31/12/2026 com dados fictícios). **Recomendação:** sim, em 2 entregas; o detalhe de Ações fica para uma 3ª ([especificação](#ind-blocos--especificação)). |
+| IND-BLOCOS | Entregas 1 e 2 feitas; em revisão | **Feito (01/01/2027):** Resumo em 4 blocos, todo cartão abre e o Gel aparece ([como funciona](docs/FUNCIONALIDADES.md#ind-blocos--indicadores-em-4-blocos-01012027-em-revisão)). **Falta:** a entrega 3, lista das ações atrasadas no detalhe, só se fizer falta no uso ([especificação](#ind-blocos--especificação)). |
 | D03 | Aguardando decisão, sem pressa | **O que é:** reimportar a planilha só com o T1 apaga o T2 do dia; e turno sem meta puxa a meta do dia para baixo. **Recomendação:** o T2 fica, com aviso; turno sem meta sai da conta. |
 | D04 | Aguardando decisão, sem pressa | **O que é:** na madrugada da virada do mês, o Plano usa o dia do turno e o OEE corta na meia-noite. **Recomendação:** os dois cortam na meia-noite, como já decidido para o OEE. |
 | D11 | Aguardando decisão, sem pressa | **O que é:** a limpeza 203 em turno produtivo conta como perda no OEE, igual à preventiva e à corretiva programada. **Recomendação:** manter. |
@@ -98,13 +99,13 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 
 ### IND-BLOCOS · especificação
 
-**Hoje** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
+**Antes das entregas 1 e 2** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
 
 **Tela.** Sem menu antes dos números; as abas Resumo, Equipe e Histórico ficam como estão. "Largo" ocupa as 2 colunas.
 
 | Bloco | Cartões |
 |---|---|
-| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) |
+| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) · Lotes e trocas (largo, da entrega 14) |
 | Perdas | Paradas · Scrap · Waste do mês (largo) |
 | Gel | Estoque de gel (largo) |
 | Pendências | OS abertas · Ações abertas · Atendimentos abertos (largo) |
@@ -197,6 +198,7 @@ Aceitos. Só voltam se atrapalharem o uso.
 - **Gel com duas estações:** com a pasta fora do ar, a tela diz "salva" e a alteração fica na fila. Limpar ou restaurar troca a base inteira: só com as outras páginas fechadas.
 - **GEL-PRESO:** em casos raros o barril preso não mostra o motivo certo. Depois de restaurar um backup, confira os bloqueios; o histórico guarda.
 - **HIST-3:** uma linha antiga da auditoria pode sumir do arquivo do mês se a página fechar em até 15 s e outra estação gravar junto. Os dados não mudam. A auditoria não é prova contra má-fé.
+- **Bloqueio de 5 erros e relógio:** adiantar o relógio do computador e recarregar a página ainda libera o bloqueio de 5 minutos. Com a página aberta, não libera.
 - **Administração, defeitos que já existiam:** alteração do administrador parada na fila impede criar senha no mesmo computador. Confira a pasta antes de reconectar.
 - **LINHA-AVISO-PROPRIO:** depois de a base ser trocada e de um F5, quem refaz o mesmo vínculo na Linha 360° pode receber um aviso sobre a própria alteração anterior. O valor final está certo.
 - **NAV-04-B:** dentro de um módulo, a casca leva até cerca de 1 min para ver o dia novo, e na virada o período dela passa por cima do período escolhido na Produção.

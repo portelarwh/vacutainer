@@ -26,7 +26,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
     await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 });   /* só navega com a página pronta: no CI lento o ir('cil') antes disso era perdido */
-    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNovoItem');
+    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNovoItem');
     assert.deepEqual(await f.evaluate(() => [1, 2, 3].map(n => cilPrevisto(n))), [375, 595, 1130], 'semente sem itens novos: 375/595/1130');
     assert.equal(fonte.itens.length, 91);
 
