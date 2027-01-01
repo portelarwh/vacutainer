@@ -1322,7 +1322,7 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
   - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
   - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
   - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
-  - Quem conclui é quem clicou (ID). Se a pessoa sai, é desativada ou troca durante essa leitura, nada é gravado nem fica na fila, e a tela avisa. O mesmo vale para as outras ações que esperam um arquivo ou a pasta antes de gravar. Teste: `autor-na-espera`.
+  - Quem conclui é quem clicou (ID). Se a pessoa sai, é desativada ou troca durante essa leitura, nada é gravado nem fica na fila, e a tela avisa. O mesmo vale para as outras ações que esperam um arquivo ou a pasta antes de gravar. Teste: `autor-na-espera`. Limite: se a página de quem anexou fecha no meio da cópia, o arquivo já copiado fica na pasta, sem ligação com nenhum registro e sem aviso, porque não há mais página para retirá-lo.
     - Iniciativas: anexar arquivo. Administração: foto e documento do equipamento. O arquivo copiado sai da pasta, ou o aviso diz onde ficou.
     - Paradas: limpar base, restaurar backup e logo. Administração: logo, restaurar a base ou o cadastro, usar a senha de um backup e gerar senha provisória.
     - Linha 360°: aprovar proposta de cadastro (as fotos já copiadas ficam e são reconhecidas ao aprovar de novo), arquivar e limpar (as fotos ficam no navegador) e abrir execução de um arquivo.

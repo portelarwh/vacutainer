@@ -122,9 +122,9 @@ const caso = (m, nome, abas, muda) => { const X = M[m], F = FAM[X.fam || 'padrao
   if (X.outraFila && tela) tela.fila = 0;
   if (!muda) { assert.deepEqual(r, X.certo, JSON.stringify(av)); if (!X.semAutor) { assert.ok(ids.length > i0.length); assert.deepEqual(por, [NOME]); } }
   else { assert.deepEqual({ arquivo: r, tela, aud: ids.filter(i => !i0.includes(i)) }, { arquivo: X.limpo(r0), tela: { ...X.limpo(r0), fila: 0 }, aud: [] }); 
-    /* com outra pessoa, a casca troca o quadro: se a página de quem clicou fechou antes de a ação voltar da espera, não há onde avisar (nada foi gravado, conferido acima) */
+    /* com outra pessoa, a casca troca o quadro: se a página de quem clicou fechou antes de a ação voltar da espera, não há onde avisar (nada foi gravado, conferido acima) nem quem retire o arquivo que acabou de ser copiado */
     const fechou = abas.length > 1 && !av.length && await A.p.evaluate(() => __fechou); if (fechou) console.log('   a página de quem clicou fechou antes do aviso');
-    assert.ok(fechou || av.some(t => X.aviso.test(t)), 'sem aviso: ' + JSON.stringify(av)); if (X.fica && (abas.length === 1 || /^async \(f, A, av\)/.test(String(X.fica)))) await X.fica(f, A, av); }
+    assert.ok(fechou || av.some(t => X.aviso.test(t)), 'sem aviso: ' + JSON.stringify(av)); if (!fechou && X.fica && (abas.length === 1 || /^async \(f, A, av\)/.test(String(X.fica)))) await X.fica(f, A, av); }
   assert.deepEqual([...A.erros, ...(B ? B.erros : [])], [], 'erros na página');
 }, abas, { bases }).then(() => console.log('ok ' + nome), e => { falhas.push(nome); console.error('FALHA ' + nome + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 900)); }); };
 const desativa = async ({ A, sessao }) => { await A.p.evaluate(async id => { const j = await __ler('vacutainer-cadastros.json'); j.usuarios.find(u => u.codigo === id).ativo = false; j.rev++; j.revId = 'outra-' + j.rev; const w = await (await fixtureDir.getFileHandle('vacutainer-cadastros.json')).createWritable(); await w.write(JSON.stringify(j)); await w.close(); vacAppHost.changed(); }, ANA); await sessao(A, ''); };
