@@ -110,6 +110,19 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
 
+## IND-BLOCOS · Indicadores em 4 blocos (01/01/2027; em revisão)
+
+- **Tela:** Indicadores › Resumo em Produção, Perdas, Gel e Pendências. Todo cartão abre o detalhe; sem dado, o detalhe diz por quê.
+- **OEE, Produção boa e Scrap:** por turno e o OEE dos 7 dias do calendário até o dia aberto. Dia que não chegou é "—".
+- **Plano:** plano, feito, falta e ritmo. Passou do plano, a linha vira "Acima do plano".
+- **Waste:** mês, meta, diferença e as 3 piores ordens do mês, pelo mesmo critério do cartão (MUV ou líquido). Ordem com ganho não entra. Ordem sem cotação fica fora e é contada à parte.
+- **Gel:** disponível, cobertura, barris vencendo em até 7 dias, vencidos à parte e o saldo total por local (os 8 maiores e a soma dos outros). Sem cor, porque não há meta. Gel nunca importado e sem barril é "sem dado", não zero.
+- **Ações:** abertas e atrasadas. A lista com responsável e prazo continua em Iniciativas.
+- **Hora:** Waste e Gel mostram quando cada um foi gravado (`em`), não a hora do pacote.
+- **Contas:** falta e diferença saem da plataforma (`pacoteGestao`); o celular só mostra. A largura das barras é só desenho.
+- **Dados (aditivos, versões iguais):** `estado.plano.falta`; `estado.waste.dif`, `em`, `piores`, `semCot`, `semCambio`; `estado.gel`. O Gel publica `exports.vencendoAte`, o prazo do aviso: com menos de 7 dias, o celular mostra o prazo usado. Pacote antigo abre como antes, com Gel "sem dado".
+- **Teste:** `gestao-blocos`.
+
 ## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
 
 Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.

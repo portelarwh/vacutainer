@@ -93,7 +93,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | DEC-FORMS | Decidido em 26/12/2026: sim | **Falta:** a data de início e dizer se o Forms é usado hoje. **O que é:** a parada do Linha passa a ser a fonte do Paradas a partir de uma data. Hoje a regra registrada é o Forms. **Recomendação:** sim, na onda da manutenção. |
 | DEC-SIM-SCRAP | Falta o sim | **O que é:** no Simulador do plano, família lançada pelo total do dia e sem scrap entra como 100% de performance (no exemplo: 148%, faltam 288,5 h). Usar a performance real, de 60% no exemplo, daria 246% e 875,8 h. A 4.0.5 não mudou isso. **Recomendação:** usar a performance real, por ser a que a linha alcança. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |
-| IND-BLOCOS | Falta o sim | **O que é:** no celular, Indicadores › Resumo em 4 blocos, todo cartão abrindo o detalhe, e o Gel passando a aparecer (simulado em 31/12/2026 com dados fictícios). **Recomendação:** sim, em 2 entregas; o detalhe de Ações fica para uma 3ª ([especificação](#ind-blocos--especificação)). |
+| IND-BLOCOS | Entregas 1 e 2 feitas; em revisão | **Feito (01/01/2027):** Resumo em 4 blocos, todo cartão abre e o Gel aparece ([como funciona](docs/FUNCIONALIDADES.md#ind-blocos--indicadores-em-4-blocos-01012027-em-revisão)). **Falta:** a entrega 3, lista das ações atrasadas no detalhe, só se fizer falta no uso ([especificação](#ind-blocos--especificação)). |
 | D03 | Aguardando decisão, sem pressa | **O que é:** reimportar a planilha só com o T1 apaga o T2 do dia; e turno sem meta puxa a meta do dia para baixo. **Recomendação:** o T2 fica, com aviso; turno sem meta sai da conta. |
 | D04 | Aguardando decisão, sem pressa | **O que é:** na madrugada da virada do mês, o Plano usa o dia do turno e o OEE corta na meia-noite. **Recomendação:** os dois cortam na meia-noite, como já decidido para o OEE. |
 | D11 | Aguardando decisão, sem pressa | **O que é:** a limpeza 203 em turno produtivo conta como perda no OEE, igual à preventiva e à corretiva programada. **Recomendação:** manter. |
@@ -104,13 +104,13 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 
 ### IND-BLOCOS · especificação
 
-**Hoje** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
+**Antes das entregas 1 e 2** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
 
 **Tela.** Sem menu antes dos números; as abas Resumo, Equipe e Histórico ficam como estão. "Largo" ocupa as 2 colunas.
 
 | Bloco | Cartões |
 |---|---|
-| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) |
+| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) · Lotes e trocas (largo, da entrega 14) |
 | Perdas | Paradas · Scrap · Waste do mês (largo) |
 | Gel | Estoque de gel (largo) |
 | Pendências | OS abertas · Ações abertas · Atendimentos abertos (largo) |
