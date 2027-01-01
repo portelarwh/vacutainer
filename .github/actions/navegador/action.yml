@@ -1,0 +1,35 @@
+name: Navegador dos testes
+description: Node, dependências, Chromium, fontes e poppler, com cache. O espelho do Ubuntu às vezes leva de 3 a 7 min para entregar as fontes (31/12/2026); com o cache, os pacotes não são baixados de novo.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci --no-audit --no-fund
+      shell: bash
+    - id: imagem   # os pacotes .deb são da versão do Ubuntu
+      shell: bash
+      run: echo "nome=${ImageOS:-$RUNNER_OS}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/vac-debs
+        key: navegador-v1-${{ steps.imagem.outputs.nome }}-${{ hashFiles('package-lock.json') }}
+    # pdfinfo e pdftotext (poppler): impressao-casca confere o PDF de verdade
+    - name: Instalar o navegador (do cache ou da rede)
+      shell: bash
+      run: |
+        D="$HOME/.cache/vac-debs"
+        instalado() { command -v pdfinfo && command -v pdftotext && [[ "$(fc-list)" == *IPAGothic* && "$(fc-list)" == *WenQuanYi* ]]; }
+        if compgen -G "$D/*.deb" > /dev/null && sudo dpkg -i "$D"/*.deb && instalado; then
+          npx playwright install chromium
+        else
+          echo 'Sem cópia utilizável no cache: instalando pela rede.'
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+          mkdir -p "$D"
+          cp /var/cache/apt/archives/*.deb "$D"/ || echo 'O apt não guardou os pacotes: a próxima execução baixa de novo.'
+        fi

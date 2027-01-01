@@ -811,7 +811,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 - A branch `app-celular` tem só a página montada (`npm run celular:site`): `index.html`, manifesto, service worker e os ícones. Sem cadastro.
 - **Caminho em uso (o único):** GitHub › Settings › Pages › Source = **Deploy from a branch** › `app-celular` / `(root)`. Endereço: `https://<usuário>.github.io/vacutainer/`.
-- **Atualizar:** automático. A cada mudança na `main` (Plataforma.html, CELULAR/**, scripts da página) o workflow monta e publica a página; não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_RAMO` = `nao`. À mão: Actions › App da linha (página) › Run workflow.
+- **Atualizar:** automático. Quando o workflow Testes termina verde na `main`, o `app-linha.yml` monta a página com o código desse mesmo commit e publica, se ela mudou. Testes vermelho ou cancelado: nada é publicado. Não precisa de variável. Para pausar, crie a variável `PUBLICAR_APP_RAMO` = `nao`. À mão: Actions › App da linha (página) › Run workflow (publica o commit verde mais novo).
 - **Quem já instalou o app:** com internet, a página busca a versão nova sozinha ao abrir (service worker busca primeiro na rede); sem internet, usa a última guardada. Ninguém precisa receber o HTML de novo.
 - **O que a página não leva:** o cadastro (decisão da TI, 27/11/2026: página pública só com o código). Dados novos chegam por Administração › Apps de celular › Enviar cadastro/dia (QR ou arquivo), ou pelo `Linha.html` gerado, que é o mesmo código com o cadastro dentro.
 - Na página (https) a câmera ao vivo funciona para ler e o QR aparece na tela para transmitir.
@@ -1032,7 +1032,7 @@ Bloco `celular/meu-turno` do `Plataforma.html`, HTML, CSS e JavaScript nativos, 
 
 - **Linha no celular:** cadastro mais antigo (rev menor) não substitui o deste celular; cada módulo espera o próprio cadastro (um pacote só da Operação não libera a Manutenção); as metas de hoje aparecem mesmo sem o plano do mês; escolher o arquivo para a câmera, e o aviso de câmera indisponível não apaga o resultado.
 - **Meu Turno:** Reabrir abre o turno reaberto; as ordens do pacote do dia só aparecem no turno do mesmo dia; zero bons com descarte é 100% de scrap; se o celular não gravar (memória cheia), não diz "Turno fechado" e o turno continua aberto; foto que não grava avisa e não trava a tela. **Manutenção:** "Marcado como enviado" só depois de gravar.
-- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação. O workflow também publica quando muda `scripts/html.cjs`.
+- **Página publicada (service worker):** apaga só os caches deste app (linha-*), guarda só resposta 200 da própria origem e só entrega a página (index.html) para navegação.
 - Teste: [testes/plataforma/celular-auditoria.cjs](../testes/plataforma/celular-auditoria.cjs). Celular físico continua na homologação.
 
 ## Página publicada: o app sempre atualizado (Linha no celular 0.4 · APP-CEL fase 4, 28/11/2026)
