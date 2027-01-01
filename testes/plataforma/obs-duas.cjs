@@ -29,6 +29,16 @@ const comuns = async (rota, titulo, fn) => duas(rota, titulo, async (A, B) => {
     await caso('Produção, observação da hora: sem mexer, o da outra estação fica', async () => { await nota(A, 'Partida 4'); await abre(); await outra('Da B 4'); await A.f.click('#nOk'); await A.p.waitForTimeout(400); await grava(A); assert.equal(await naBase(), 'Da B 4'); });
     await caso('Produção, observação da hora: Voltar mantém a janela e o texto', async () => { await nota(A, 'Partida 5'); await abre(); await A.f.fill('#nTxt', 'Da A 5'); await outra('Da B 5');
       await A.f.click('#nOk'); await A.f.locator(PERG).first().waitFor({ timeout: 5000 }); await A.p.keyboard.press('Escape'); await A.p.waitForTimeout(200); assert.equal(await A.f.inputValue('#nTxt'), 'Da A 5'); assert.equal(await A.f.locator(PERG).count(), 0); assert.equal(await naBase(), 'Da B 5'); await limpa(A); });
+    // comentário da Linha do tempo: mesma janela, texto em db.timeline.comments
+    await caso('Produção, comentário da Linha do tempo: pergunta e junta os dois', async () => { await limpa(A); await A.f.evaluate(() => { App.route = 'timeline'; renderNow(); }); await A.f.waitForFunction(() => TLV.modelo());
+      await A.f.evaluate(() => TLV.detalhes({ row: -1, seg: { a: 0, b: 60, state: 'parada', ev: { id: 'tg-fict', src: 'tag', comentavel: true, note: '', code: 'STOP', reason: 'Parada fictícia', a: 0, b: 60 } } })); await A.f.fill('#tldCom', 'Comentário da A');
+      await B.f.evaluate(() => { TLV.comentar({ id: 'tg-fict', src: 'tag', note: '' }, 'Comentário da B'); }); await grava(B); await A.f.evaluate(() => Store.checkExternal());
+      await A.f.click('#tldSalvar'); await responde(A, 'junto'); await grava(A); assert.equal((await ler()).timeline.comments['tg-fict'].text, 'Comentário da B\nComentário da A'); });
+    await caso('Produção, valor manual do quadro SQDCP: pergunta pelo valor e junta a nota', async () => { await limpa(A); const ch = ['line', 'S4', '2026-11-14', ''];
+      ch[0] = await A.f.evaluate(() => { const l = App.sel.lineId; Actions.setSQDCPVaga(l, 'S4', { indicador: 'manual', formato: 'evolucao', periodo: 'dia', titulo: 'Fictício', unidade: '', meta: null, sentido: 'maior', observacao: '' }, '2026-11-14', '', { valor: 1, nota: 'Partida' }); App.route = 'sqdcp'; renderNow(); return l; }); await grava(A); await B.f.evaluate(() => Store.checkExternal());
+      await A.f.evaluate(() => document.querySelector('[data-sq-manual="S4"]').click()); await A.f.fill('#sqDiaValor', '5'); await A.f.fill('#sqDiaNota', 'Nota da A'); await B.f.evaluate(c => Actions.setSQDCPManual(...c, 3, 'Nota da B'), ch); await grava(B); await A.f.evaluate(() => Store.checkExternal());
+      await A.f.click('#sqDiaSalvar'); await A.f.locator('[data-vac-texto="meu"]').waitFor({ timeout: 5000 }); assert.equal(await A.f.locator('[data-vac-texto="junto"]').count(), 0, 'valor não se junta'); await A.f.click('[data-vac-texto="meu"]'); await responde(A, 'junto'); await grava(A);
+      const m = (await ler()).sqdcp.manuais[ch[0]]['S4|2026-11-14|']; assert.deepEqual([m.valor, m.nota], [5, 'Nota da B / Nota da A']); });
     await limpa(A); assert.deepEqual([A.erros, B.erros], [[], []]);
   });
   if (!so || so === 'equip') await comuns('equip', 'Módulo Equipamentos', async ({ A, B, quieto, manda, rele, fecha, salva, base }) => {
