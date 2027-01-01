@@ -16,7 +16,7 @@ async function jpg(f, cor) {
 // a proposta e as fotos na caixa deste navegador (como a Importação via celular)
 async function receber(f, P, arqs = {}) {
   await f.evaluate(async ([P, A]) => {
-    vacCelCaixa.receber(P);
+    await vacCelCaixa.receber(P).gravou;
     for (const [nome, b64] of Object.entries(A)) await vacCelCaixa.foto(P.id, nome, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }));
   }, [P, Object.fromEntries(Object.entries(arqs).map(([n, b]) => [n, b.toString('base64')]))]);
 }

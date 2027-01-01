@@ -152,7 +152,7 @@ Testes: `avisos-push`, `avisos-sw` (Node e Chromium), `avisos-inscrever` e `avis
 
 Ainda não publicado, e o app ainda não usa: o convite no celular é a entrega 9 do [plano](../docs/PLANO-ENTREGAS-2027.md). Ações, campos, erros e arquivos: [RECEPTOR-V9](RECEPTOR-V9.md). Sem rodar `prepararAcesso`, a v9 funciona como a v8.
 
-Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
+Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. O `tudo.json` é aberto na plataforma em Importações › 07. Até a entrega 10, a plataforma ainda não gera o `atualizacao.json`. Não edite `ADM/partes`.
 
 Celular ADM perdido: rode `prepararAcesso` no editor, ative o novo e cancele o antigo. Parar todos: apague a propriedade `ACESSO_SEGREDO`, rode `prepararAcesso` e troque também o `TOKEN`; cada um vai precisar de convite novo.
 
@@ -774,7 +774,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 - **Celular:** menu › **Enviar para a plataforma**. Lista o que ainda não foi enviado: turnos fechados (Operação) e atendimentos completos (Manutenção). Turno aberto e atendimento incompleto não vão. Dá para tirar item. **Gerar QR** mostra um QR só (partes de 450 caracteres, as mesmas `MT1:id:k/n:`) e **Compartilhar arquivo** leva o mesmo conteúdo (`linha-para-plataforma-<dia>.json`). Pacote `linha-plataforma`: `mt` com cada turno no formato `meu-turno` e `mm` com cada atendimento no formato `manutencao`.
 - **A plataforma leu tudo:** só depois disso os itens ficam marcados como enviados (`enviadoEm` no turno, `enviado` no atendimento). **Reenviar (7 dias)** manda de novo.
-- **Plataforma:** Importações › **07 Importação via celular** lê o QR (webcam) ou o arquivo e põe cada item na caixa de entrada (`vacCelCaixa`, no navegador; não grava base). **Gravar na Produção** abre o Lançamento com os turnos da caixa (um clique grava todos, com a mesma regra do Importar do celular). **Gravar em Equipamentos** cria a OS de cada atendimento. Cada item fica Gravado, com quem e quando.
+- **Plataforma:** Importações › **07 Importação via celular** lê o QR (webcam) ou o arquivo e põe cada item na caixa de entrada (`vacCelCaixa`, no navegador; não grava base). Também abre o `ADM/tudo.json`, com os registros de todos (docs/FUNCIONALIDADES.md › CAIXA-UNICA). **Gravar na Produção** abre o Lançamento com os turnos da caixa (um clique grava todos, com a mesma regra do Importar do celular). **Gravar em Equipamentos** cria a OS de cada atendimento. Cada item fica Gravado, com quem e quando.
 - **A mesma pessoa nos dois módulos** (ex.: o técnico que lança o turno nas férias): o QR leva os dois. Na Operação e na Manutenção, **Não estou na lista…** mostra todos os usuários do cadastro (`todos`, só ID, nome e turno) e grava o ID de quem escolheu. Sem essa lista, o nome é digitado e fica sem ID.
 - Parada de tipo que no cadastro não permite duração manual fica **Com problema** na gravação (o celular lança só a duração).
 - Teste: [testes/plataforma/imp-celular.cjs](../testes/plataforma/imp-celular.cjs).

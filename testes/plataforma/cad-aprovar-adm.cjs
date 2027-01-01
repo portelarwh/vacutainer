@@ -219,7 +219,7 @@ async function pasta() {
     await p.locator('.folder-info strong').filter({ hasText: 'Somente-Ficticio' }).waitFor(); await p.waitForTimeout(1500);
     await p.evaluate(() => { location.hash = '#/portal'; });
     f = await require('./quadro-pronto.cjs')(p, 'Módulo Administração'); await f.waitForFunction(() => window.vacPagina?.pronto(), null, { timeout: 60000 }); await prepara(f);
-    await f.waitForFunction(() => Cad.fila.length === 2, null, { timeout: 15000 });
+    await f.waitForFunction(() => Cad.fila.length === 2, null, { timeout: 15000 }); await f.evaluate(() => vacCelCaixa.pronto());   // a caixa é lida do IndexedDB
     const an = await f.evaluate(h => CadPasso1.analisar(vacCelCaixa.lista('cd').find(i => i.p.id === h).p, Cad.D).map(r => [r.prov, r.estado, r.cod || null]), H);
     const n2 = 'EQ' + String(+prox.slice(2) + 1).padStart(2, '0');
     assert.deepEqual(an, [['N1', 'repetida', prox], ['N2', 'repetida', n2]], 'repetida pelas ops da fila (Cad.D recomposto)');

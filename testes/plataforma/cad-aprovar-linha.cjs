@@ -35,7 +35,7 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   const pai = E[0].codigo, X = E[1].codigo;
   const J = []; for (const c of ['#1f6fe0', '#14804a', '#b26f00', '#c23b3a', '#6b4fbb', '#0e7c86', '#5a6b7b']) J.push(await jpg(f, c));
   const pt = id => f.evaluate(id => { const q = P(id); return { x: +q.x, y: +q.y }; }, id);
-  const item = id => f.evaluate(id => { const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
+  const item = id => f.evaluate(async id => { await vacCelCaixa.pronto(); const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
   const naBase = (b, id) => (b.pontos || []).find(q => String(q.id) === id);
   const comEq = (b, c) => (b.pontos || []).filter(q => q.ativo !== false && (q.equipamentos || []).map(String).includes(String(c))).map(q => String(q.id));
 

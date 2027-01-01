@@ -17,9 +17,9 @@ const { sha, K, prop, foto, jpg, receber, arquivos, baseLinha, cadastro, portal,
 const ok = m => console.log('ok ' + m);
 const mais = (q, d) => ({ x: +(q.x + d).toFixed(2), y: +(q.y + d).toFixed(2) });
 // aprova pela função (sem escolha de conflito); semFora1 = a confirmação da caixa
-const aprovar = (f, id, e = {}) => f.evaluate(async ([id, e]) => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, e);
+const aprovar = (f, id, e = {}) => f.evaluate(async ([id, e]) => { await vacCelCaixa.pronto(); const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A = await CadProp.analisar(it.p, Store.data, it), r = await CadProp.aplicar(it.p, it, e);
   return r && { estado: r.estado, est: A.linhas.map(l => l.k + '=' + l.estado), aberta: r.aberta, fora1: r.fora1 }; }, [id, e]);
-const item = (f, id) => f.evaluate(id => { const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
+const item = (f, id) => f.evaluate(async id => { await vacCelCaixa.pronto(); const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
 const pacote = f => f.evaluate(() => JSON.parse(JSON.stringify(MapaEnv.pacote())));
 // SO=J2,J4 roda só esses casos (cada um é independente)
 const quer = n => !process.env.SO || process.env.SO.split(',').includes(n);
