@@ -15357,7 +15357,7 @@ const Store = (() => {
         if (!usa) continue;
         if (!usa.length) continue;
         const R = Object.assign({}, cB || {}); for (const g of usa) for (const k of g) R[k] = cP[k];
-        let erro = tentativa(db, audit, dB.id, () => { if (ev &amp;&amp; (novo || usa.flat().some(k => k === 'start' || k === 'end'))) confereAbono(p, d0, P, R, dB.id, novo); aplica(it, dB.id, M, P, R, usa, cB); }), rec = [];
+        let erro = tentativa(db, audit, dB.id, () => { if (ev &amp;&amp; (novo || usa.flat().some(k => k === 'start' || k === 'end'))) confereAbono(p, d0, P, R, dB.id, novo &amp;&amp; doAlerta(it)); aplica(it, dB.id, M, P, R, usa, cB); }), rec = [];
         /* hora, turno e dia: a tela grava campo a campo; o campo que ela recusa fica fora e os outros entram (como digitado à mão).
            A parada a tela grava inteira: recusada, fica inteira fora */
         if (erro &amp;&amp; !ev &amp;&amp; usa.length > 1) { const ok = [];
@@ -15382,16 +15382,18 @@ const Store = (() => {
   /* referências da guardada (turno e hora) passam a ser as da base */
   const refsBase = (r, M) => { if (!r) return r; const c = Object.assign({}, r); if (c.productionShiftId &amp;&amp; M['turno|' + c.productionShiftId]) c.productionShiftId = M['turno|' + c.productionShiftId]; if (c.intervalId &amp;&amp; M['intervalo|' + c.intervalId]) c.intervalId = M['intervalo|' + c.intervalId]; return c; };
   /* ABONO-GUARDADO (01/01/2027): o abono com horário que volta depois de fechar a página não entra por cima da produção que a outra estação lançou nas horas dele.
-     O que saiu do alerta "Produção encerrada antes" (o plano da cópia termina onde ele começa) passa pela mesma conferência de quando é salvo */
-  function confereAbono(p, d0, P, R, dayId, cria) {
+     O que saiu do alerta "Produção encerrada antes" (a auditoria diz a origem; o motivo é texto livre) passa pela mesma conferência de quando é salvo */
+  const ALERTA_FIM = 'alerta: produção encerrada antes', doAlerta = it => it.linhas.some(a => a.origin === ALERTA_FIM);
+  function confereAbono(p, d0, P, R, dayId, alerta) {
     if (!P.abono || R.start == null || R.end == null) return;
     const B = S.lote.db, d = acharReg(B, { entity: 'dia', entityId: dayId }), horas = x => (x.shifts || []).filter(s => !s.deleted).flatMap(s => (s.intervals || []).filter(i => !i.deleted));
     const de = horas(d0), h = horas(d).find(i => i.good > 0 &amp;&amp; i.start >= R.start &amp;&amp; i.end <= R.end &amp;&amp; !de.some(a => a.start === i.start &amp;&amp; a.end === i.end &amp;&amp; a.good > 0));
     if (h) throw new Error(`há produção de outra estação em ${U.range(h.start, h.end)}, dentro deste abono. Confira o turno e lance o abono na tela`);
-    if (!cria || P.note !== 'Produção encerrada antes' || typeof FimAntes === 'undefined') return;
-    const turno = x => (x.shifts || []).find(s => { if (s.deleted || !s.snap) return false; const a = U.toMin(s.snap.start); let b = U.toMin(s.snap.end); if (b <= a) b += 1440; return a <= R.start &amp;&amp; b === R.end; }), t0 = turno(d0), t = turno(d); if (!t0 || !t) return;
-    const pl = FimAntes.fimPlano(d0, U.toMin(t0.snap.start), R.end, p.db); if (pl.motivo || pl.fim !== R.start) return;   /* horário escolhido à mão: vale a regra comum do abono */
-    const m = FimAntes.motivo(B, dayId, { ps: { id: t.id }, fim: R.start, s1: R.end }); if (m) throw new Error(m + '. Confira o turno');
+    if (!alerta || typeof FimAntes === 'undefined') return;
+    const turno = x => (x.shifts || []).find(s => { if (s.deleted || !s.snap) return false; const a = U.toMin(s.snap.start); let b = U.toMin(s.snap.end); if (b <= a) b += 1440; return a <= R.start &amp;&amp; b >= R.end; }), t0 = turno(d0), t = turno(d); if (!t0 || !t) return;
+    const s0 = U.toMin(t0.snap.start); let s1 = U.toMin(t0.snap.end); if (s1 <= s0) s1 += 1440;
+    const pl = FimAntes.fimPlano(d0, s0, s1, p.db); if (pl.motivo) return;
+    const m = FimAntes.motivo(B, dayId, { ps: { id: t.id }, fim: pl.fim, s1 }); if (m) throw new Error(m + '. Confira o turno');
   }
   /* grava um lançamento pela função da tela */
   function aplica(it, dayId, M, P, R, usa, cB) {
@@ -15414,7 +15416,7 @@ const Store = (() => {
     if (t === 'dia') { Actions.saveEventoDia(dayId, { id: dados.id, _id: dados._id, codeId: R.codeId, minutes: R.minutes, note: R.note, abono: !!P.abono }); return; }
     if (t === 'abono') { const Pm = refsBase(P, M), d = acharReg(S.lote.db, { entity: 'dia', entityId: dayId }), ps = (d.shifts || []).find(x => x.id === Pm.productionShiftId) || (R.start != null ? (d.shifts || []).find(x => !x.deleted &amp;&amp; x.snap &amp;&amp; R.start >= U.toMin(x.snap.start) &amp;&amp; R.end <= U.toMin(x.snap.end) + (U.toMin(x.snap.end) <= U.toMin(x.snap.start) ? 1440 : 0)) : null);
       if (!ps) throw new Error('o turno deste abono não existe no dia da base');
-      Actions.saveAbono(dayId, ps.id, { id: dados.id, _id: dados._id, codeId: R.codeId, start: R.start, end: R.end, minutes: R.minutes, motivo: R.note }); return; }
+      Actions.saveAbono(dayId, ps.id, { id: dados.id, _id: dados._id, codeId: R.codeId, start: R.start, end: R.end, minutes: R.minutes, motivo: R.note, _alerta: !!it.cria &amp;&amp; doAlerta(it) }); return; }
     Actions.saveEvent(dayId, { id: dados.id, _id: dados._id, codeId: R.codeId, start: R.start, end: R.end, minutes: R.minutes, intervalId: R.intervalId, equipmentId: R.equipmentId, prevCatalogId: R.prevCatalogId, nextCatalogId: R.nextCatalogId, note: R.note });
   }
   const paraTela = it => { const c = Object.assign({}, it); delete c.linhas; return c; };
@@ -16398,7 +16400,7 @@ const Store = (() => {
   function snapshotText() { return serialize(S.db); }
 
   async function esquecerPerdidas() { const ks = (S.perdidas || []).map(x => x.k); S.perdidas = []; await Duraveis.esquecer(ks); emit('perdidas'); }
-  return { S, IDB, Duraveis, planoReaplicar, reaplicar, fechaGuardada: tiraGuardada, trocaInfo, trocaGravar, esquecerPerdidas, guardarFechada, retomarLocal, importaBaixar, guardadaInteira, mudouDesde, importaDeNovo, importaEsquecer, listaGuardadas, quemGuardou, contaGuardadas, novaConexao, conexaoAtual: () => conVez, pendenteCompativel, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
+  return { S, IDB, Duraveis, ALERTA_FIM, planoReaplicar, reaplicar, fechaGuardada: tiraGuardada, trocaInfo, trocaGravar, esquecerPerdidas, guardarFechada, retomarLocal, importaBaixar, guardadaInteira, mudouDesde, importaDeNovo, importaEsquecer, listaGuardadas, quemGuardou, contaGuardadas, novaConexao, conexaoAtual: () => conVez, pendenteCompativel, mutate, flush, readCadastro, aplicarCadastro, checkExternal, resolveReload, resolveCancel, pendingExport, connect, applyPending, discardPending, startLocal, startAwaiting, enterExample, exitExample, openFileFallback, downloadText, markDownloaded, manualBackup, listBackups, restoreBackup, replaceWithImported, audit, serialize, snapshotText, on: f => S.listeners.add(f), saveCache };
 })();
 
 
@@ -17041,7 +17043,7 @@ const Actions = (() => {
       const f = { codeId: code.id, start: timed ? data.start : null, end: timed ? data.end : null, minutes, productionShiftId: timed ? null : ps.id, intervalId: null, note: data.motivo || '', abono: true, manual: !timed, impact: impactSnap(code) };
       let ev;
       if (data.id) { ev = d.events.find(e => e.id === data.id); const b = JSON.stringify({ s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }); Object.assign(ev, f); ev.auto = false; touch(ev); audit({ action: 'edição', entity: 'abono', entityId: ev.id, before: b, after: JSON.stringify({ s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }) }); }
-      else { ev = { id: (Store.S.lote &amp;&amp; data0._id) || uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: 'abono', entityId: ev.id, after: `${ps.snap.name}: ${timed ? U.range(f.start, f.end) : minutes + ' min'} ${f.note}` }); }
+      else { ev = { id: (Store.S.lote &amp;&amp; data0._id) || uid('ev'), ...f, ...Model.meta(by()) }; d.events.push(ev); audit({ action: 'criação', entity: 'abono', entityId: ev.id, ...(data0._confere || data0._alerta ? { origin: Store.ALERTA_FIM } : {}), after: `${ps.snap.name}: ${timed ? U.range(f.start, f.end) : minutes + ' min'} ${f.note}` }); }   /* a origem fica na auditoria: depois de reabrir, é por ela que o abono do alerta é conferido */
       touch(d); startEditing(d);
       return ev;
     }, { mescla: !!(data0.id &amp;&amp; data0._visto) });   /* PROD-CONF: na fila, a junção por campo vale de novo (sem conflito por registro inteiro) */
@@ -80023,8 +80025,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "3ee243ae8799fba1099e34f08dd8d5e9891c7a5ad574949acfc7be35aa925c00",
-      "bytes": 3227174
+      "sha256": "5b08e9fec5c227718fb473c157ab783ff930ba8fbd0dceb36659c408f1c75d86",
+      "bytes": 3227481
     },
     {
       "id": "perdas",
@@ -80086,7 +80088,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "eafdc9f990f59f0be040fca6aae1bf6745ccb1b46f48d7e7630b959fcc84c7ac",
+  "enginesSha256": "e65600c9fe95cd07bde63eba778095cbb35a48ca6d777748d3777a3ffbb86ebf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -19,7 +19,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const caso = async (nome, { antes = {}, abono, outra, entra, motivo }) => { try {
     await limpaTela(A); await A.f.evaluate(() => Store.checkExternal()); await muda(A, { monta: true, ...antes }); await grava(A); await B.f.evaluate(() => Store.checkExternal());
     await A.bringToFront(); await fora(A, true);
-    if (abono === 'alerta') { await A.f.click(BT); await A.f.click('#abOk'); } else await A.f.evaluate(([dia, a]) => { const d = curDay(); Actions.saveAbono(d.id, d.shifts.find(s => s.snap.code === 'T2').id, a); }, [DIA, abono]);
+    if (abono === 'alerta' || abono === 'reescrito') { await A.f.click(BT); if (abono === 'reescrito') await A.f.fill('#abM', 'Falta de material fictícia'); await A.f.click('#abOk'); } else await A.f.evaluate(([dia, a]) => { const d = curDay(); Actions.saveAbono(d.id, d.shifts.find(s => s.snap.code === 'T2').id, a); }, [DIA, abono]);
     await A.f.waitForFunction(() => curDay().events.some(e => e.abono && !e.deleted)); await A.f.evaluate(() => Store.flush().catch(() => { })); await A.waitForTimeout(600); assert.deepEqual(await abonos(), [], 'com a pasta fora do ar nada chega a ela');
     await B.f.evaluate(() => Store.checkExternal()); await muda(B, outra); await grava(B); await reabre();
     const r = await A.f.evaluate(async () => { const L = await Store.listaGuardadas(), p = L.find(x => x.db.productionDays.some(d => (d.events || []).some(e => e.abono && !e.deleted))); if (!p) return { sem: L.length };
@@ -31,6 +31,9 @@ duas(async ({ A, B, erros, arquivo }) => {
   const MANUAL = { start: 1260, end: 1380, motivo: 'Treinamento fictício' };
   await caso('alerta: a outra estação lançou produção na última hora', { abono: 'alerta', outra: { good: [[1320, 30000]] }, motivo: /há produção de outra estação em 22:00.23:00/ });
   await caso('alerta: a outra estação mudou o fim do plano', { abono: 'alerta', outra: { fim: '22:00' }, motivo: /o plano agora termina às 22:00/ });
+  await caso('alerta com o motivo reescrito: a outra estação mudou o fim do plano', { abono: 'reescrito', outra: { fim: '22:00' }, motivo: /o plano agora termina às 22:00/ });
+  await caso('alerta com o motivo reescrito, no meio da hora: produção além do que cabe', { antes: { fim: '21:30' }, abono: 'reescrito', outra: { good: [[1260, 60000]] }, motivo: /há produção lançada em 21:00.22:00 além do que cabe/ });
+  await caso('alerta com o motivo reescrito, a outra estação mudou outra coisa: o abono entra', { abono: 'reescrito', outra: { nota: 'nota fictícia 2' }, entra: true });
   await caso('alerta no meio da hora: produção além do que cabe até o fim do plano', { antes: { fim: '21:30' }, abono: 'alerta', outra: { good: [[1260, 60000]] }, motivo: /há produção lançada em 21:00.22:00 além do que cabe/ });
   await caso('abono comum com horário: a outra estação lançou produção nas horas dele', { abono: MANUAL, outra: { good: [[1260, 40000]] }, motivo: /há produção de outra estação em 21:00.22:00/ });
   await caso('alerta: a outra estação mudou outra coisa: o abono entra', { abono: 'alerta', outra: { nota: 'nota fictícia' }, entra: true });
