@@ -26,13 +26,15 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 
 Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.
 
-- **Tela:** Indicadores › Resumo › **Lotes e trocas**. O toque abre a lista do dia: lote, catálogo, início, fim e duração. Entre os lotes, o tempo de troca, se foi de lote ou de catálogo, e o setup lançado no turno. No último dia recebido, mostra também o dia seguinte até a importação. No alto, a hora da última importação do servidor e até que hora vão os dados.
-- **De onde vem cada número:** a troca é a da aba Setup e do Lançamento, da última caixa de um lote à primeira do seguinte (`ServerData.changes`). O setup é o lançado (TRC, 3HD e TRL), com a mesma soma e a mesma ligação da aba Setup (`setupDados`). O dia é o da aba Lotes: começa no início do 1º turno.
-- **Casos:** o lote que cruza o turno ou o dia aparece em cada dia em que rodou, com a data quando não é a do dia. A troca sai uma vez, no dia em que o lote seguinte começou. Lote que volta a rodar diz isso. O último lote não tem fim nem duração, só a última caixa. Setup sem troca no servidor aparece à parte. Troca acima do limite de setup do servidor diz "longa".
-- **Sem dado:** dia sem importação mostra "—", nunca zero. "Nenhum lote rodou" só aparece quando a importação cobre o dia inteiro.
+- **Tela:** Indicadores › Resumo › **Lotes e trocas**. O cartão conta lotes diferentes, como a aba Lotes: A, B, A, C são 3. O toque abre a lista do dia: lote, catálogo, início, fim e duração; e as trocas, com o tempo, se foi de lote ou de catálogo, e o setup lançado no turno. No último dia recebido, mostra também o dia seguinte até a importação. No alto, a hora da última importação do servidor e até que hora vão os dados.
+- **De onde vem cada número:** nenhum é calculado de outro jeito. Da aba Lotes vêm o dia, a contagem e o catálogo (se o lote mudou de catálogo, vale o que ela mostra). Da aba Setup (`setupDados`) vêm as trocas, com o tempo, o dia e o setup ligado a cada uma. Um setup que a aba liga a duas trocas aparece nas duas, e a segunda diz que é o mesmo. Setup que ela não liga a nenhuma troca aparece à parte.
+- **Casos:** o lote que cruza o turno ou o dia aparece em cada dia em que rodou, com a data quando não é a do dia. A troca sai uma vez, no dia da aba Setup: a que começa às 05:30 e termina às 06:20 fica no dia anterior, longe do lote seguinte. Lote que volta a rodar diz isso. O último lote não tem fim nem duração, só a última caixa. Troca acima do limite de setup do servidor diz "longa".
+- **Sem dado:** "—", nunca zero. "Nenhum lote rodou" só aparece quando a importação cobre o dia inteiro, sem buraco de mais de 30 min. Dia importado em parte diz de que hora a que hora falta; lote ou troca que atravessa um buraco avisa. Nestes dois casos só conta buraco com mais de 30 min de turno produtivo.
+- **QR, arquivo e Drive:** o QR leva os lotes de hoje e de ontem (sem dado de hoje, dos 2 dias anteriores), para não passar de 1 parte a mais com 5 lotes por dia. O arquivo leva todos. O Drive leva os que o celular ADM já recebeu: quem lê o QR todo dia completa a semana; depois de dias sem ler, o arquivo traz o que falta. O QR nunca apaga uma lista que o celular já tem.
+- **Importar de novo** muda só os dias em que algo mudou: a hora da importação vai no retrato do momento (`estado.lotes`), e o Drive não reenvia os outros dias.
 - **Dados (aditivos, `exportsVersion` continua 1):** a Produção publica `exports.lotesDia` (10 dias, até 30 lotes por dia). O pacote `linha-gestao` leva `dias[].lotes` e `estado.lotes`, este com o dia de hoje. App antigo ignora os campos; pacote antigo abre sem a lista. A lista só existe depois que a Produção gravar uma vez nesta versão.
-- **Não mudou:** OEE, paradas, aba Setup, Lançamento e bases.
-- **Teste:** `gestao-lotes` (do CSV do servidor ao celular, com gabarito escrito à mão e conferido na tela da Produção).
+- **Não mudou:** OEE, paradas, aba Setup, aba Lotes, Lançamento e bases.
+- **Teste:** `gestao-lotes` (do CSV do servidor ao celular, com gabarito escrito à mão, e um sorteio que compara o pacote com as abas Setup e Lotes).
 
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 

@@ -1,7 +1,8 @@
 // LOTES-CELULAR (pedido do responsável, 01/01/2027) · Indicadores › Lotes e trocas: início e fim dos lotes, tempo de troca (lote ou catálogo) e setup lançado, por dia.
 // Gabarito escrito à mão, do CSV do servidor ao celular, pela pasta fictícia: a Produção importa e grava, a Administração monta o pacote e o Linha mostra. Os tempos são
 // conferidos também na aba Setup e na aba Lotes da Produção. Casos: lote que cruza turno e dia, mesmo lote que volta, troca sem setup, setup sem troca, lote em andamento,
-// dia sem importação, pacote antigo e tamanho do QR. Só dados fictícios.
+// dia sem importação ou importado em parte, pacote antigo, QR com os 2 últimos dias e arquivo com todos. Os casos do dia a dia (o que a importação cobre, setup ligado à
+// troca, contagem e catálogo) são pequenos e escritos à mão; no fim, um sorteio compara o que vai ao celular com as abas Setup e Lotes. Só dados fictícios.
 const quadro = require('./quadro-pronto.cjs'), celular = require('./celular-indicadores-aux.cjs'), fs = require('fs'), path = require('path');
 const FOTOS = process.env.CAPTURAS || path.resolve(__dirname, '../saida'); fs.mkdirSync(FOTOS, { recursive: true });
 /* o cadastro fictício só tem TRC: entram TRL (troca de lote) e 3HD (enchimento de 3 h, que soma com a TRC seguida) */
@@ -41,32 +42,85 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
     ['Troca de catálogo', '360060 → 360056', 'L101 → L200', '21:30 → 22:32', '62 min', true], ['Troca de catálogo', '360056 → 360060', 'L200 → L100', '07:40 → 12:40', '300 min', false]]);
   conf('Produção › Lotes: período e dias', tela.P, [['L100', '18/11/2026 06:10 a 19/11/2026 14:00', '18/11 19/11'], ['L101', '18/11/2026 13:04 a 18/11/2026 21:30', '18/11'], ['L200', '18/11/2026 22:32 a 19/11/2026 07:40', '18/11 19/11'], ['L201', '19/11/2026 14:20 a 20/11/2026 09:30', '19/11 20/11']]);
 
-  /* dia sem caixa: só é "nenhum lote" se a importação cobre o dia inteiro; um pedaço dele (da meia-noite às 06:00 de 17/11 é o fim do dia 16) continua ausência */
-  const vazio = de => f.evaluate(de => { const D = structuredClone(db()); D.server.imports = [{ at: U.nowIso(), from: de, to: '2026-11-20T09:30:00' }]; return Exports.build(D).lotesDia.dias.filter(x => x.dia >= '2026-11-15' && x.dia <= '2026-11-17').map(x => x.itens && x.itens.length); }, de);
-  conf('dia 16 só com a madrugada importada: ausência; dia 17 inteiro sem caixa: nenhum lote', await vazio('2026-11-17T00:10:00'), [null, null, 0]);
-  conf('dias 16 e 17 inteiros importados', await vazio('2026-11-16T05:00:00'), [null, 0, 0]);
+  /* casos à mão: cada um parte da base limpa. corrida = [lote, catálogo, 1ª caixa, última caixa, nº da 1ª caixa]; arquivo = corridas e o período que ele cobre */
+  await f.evaluate(() => {
+    const t = s => Date.parse(s + ':00Z') / 60000, us = m => { const d = new Date(m * 60000).toISOString(); return `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)} ${d.slice(11, 19)}`; };
+    window.T2 = [[6, 14, 700], [14, 23, 700]]; window.guarda = db().productionDays; window.guardaS = db().server;
+    window.csvDe = C => ['Time,Catalogo_Atual,Lote_Atual,Caixa_Atual', ...C.flatMap(([lote, cat, a, b, n]) => [`${us(t(a) - 3)},${cat},${lote},0`, ...Array.from({ length: t(b) - t(a) + 1 }, (_, i) => `${us(t(a) + i)},,,${n + i}`)])].join('\n');
+    window.importa = (C, de, ate) => { const an = ServerData.analyze(ServerData.parseCsv(Array.isArray(C) ? csvDe(C) : C)); if (de) an.range = { from: de + ':00', to: ate + ':00' }; const s = ServerData.ensureStore(db()); ServerData.merge(s, an, 'line_vac'); s.imports.push({ id: 'i' + s.imports.length, at: U.nowIso(), from: an.range.from, to: an.range.to, boxes: an.boxes }); };
+    window.parada = (c, a, b, de = '360060', para = de, x = {}) => ['FME', a, b, { codeId: db().downtimeCodes.find(x => x.code === c).id, prevCatalogId: db().catalogs.find(x => x.code === de).id, nextCatalogId: db().catalogs.find(x => x.code === para).id, note: 'fictícia', ...x }];
+    window.limpa = (dias = []) => { db().server = ServerData.emptyStore(); db().productionDays = dias; Engine.bumpConfig(); };
+    window.dia18 = (fn => d => fn().dias.find(x => x.dia === d))(() => { Engine.bumpConfig(); return Exports.build(db()).lotesDia; });
+    window.setupAba = () => setupDados('2026-11-01', '2026-11-20').srv.map(r => [r.date, r.lancada]);
+  });
+  const D = '2026-11-18', caso = (nome, fn, esp) => f.evaluate(`(${fn})()`).catch(e => 'erro: ' + e.message.split('\n')[0]).then(o => conf(nome, o, esp));
+  await caso('1 · arquivos das pontas, sem o do dia 18: ausência, não "nenhum lote"', () => { limpa(); importa([['A', '360060', '2026-11-17T06:10', '2026-11-17T12:00', 1]], '2026-11-17T06:00', '2026-11-18T06:00'); importa([['B', '360060', '2026-11-19T06:10', '2026-11-19T12:00', 1]], '2026-11-19T06:00', '2026-11-20T06:00'); return [dia18('2026-11-18').itens, dia18('2026-11-17').faltas || null, dia18('2026-11-19').faltas || null]; }, [null, null, null]);
+  await caso('1 · dia 18 importado inteiro em dois arquivos que se encostam, sem caixa: nenhum lote', () => { limpa(); importa([['A', '360060', '2026-11-17T06:10', '2026-11-17T12:00', 1]], '2026-11-17T06:00', '2026-11-18T11:59'); importa([['B', '360060', '2026-11-19T06:10', '2026-11-19T12:00', 1]], '2026-11-18T12:00', '2026-11-20T06:00'); return dia18('2026-11-18').itens; }, []);
+  await caso('2 · falta das 12:00 às 15:27 e depois das 20:00', () => { limpa(); importa([['A', '360060', '2026-11-18T06:10', '2026-11-18T12:00', 1]], '2026-11-18T06:00', '2026-11-18T12:00'); importa([['B', '360060', '2026-11-18T15:30', '2026-11-18T20:00', 1]]); const d = dia18('2026-11-18'); return [d.faltas, d.trocas[0].falta]; }, [[['2026-11-18T12:00', '2026-11-18T15:27'], ['2026-11-18T20:00', null]], true]);
+  await caso('4 · trocas às 10:00 e 10:25 com um TRL às 10:25: as duas ligadas, como no Setup, e a 2ª diz que é o mesmo', () => { limpa([dia('2026-11-18', T2, [parada('TRL', 10 + 25 / 60, 10 + 45 / 60)])]); importa([['A', '360060', '2026-11-18T06:10', '2026-11-18T10:00', 1], ['B', '360060', '2026-11-18T10:10', '2026-11-18T10:25', 1], ['C', '360060', '2026-11-18T10:45', '2026-11-18T15:00', 1]]); const d = dia18('2026-11-18'); return [setupAba(), d.trocas.map(t => [t.min, t.setupMin, !!t.setupRep]), d.setups.length]; }, [[[D, true], [D, true]], [[10, 20, false], [20, 20, true]], 0]);
+  await caso('4 · troca longa com TRL no fim: o Setup não liga, o celular também não, e o setup aparece à parte', () => { limpa([dia('2026-11-18', T2, [parada('TRL', 14.5, 15)])]); importa([['A', '360060', '2026-11-18T06:10', '2026-11-18T10:00', 1], ['B', '360060', '2026-11-18T15:00', '2026-11-18T18:00', 1]]); const d = dia18('2026-11-18'); return [setupAba(), d.trocas.map(t => [t.min, t.setupMin, t.longa]), d.setups.map(s => [s.ini, s.min])]; }, [[[D, false]], [[300, null, true]], [['2026-11-18T14:30', 30]]]);
+  await caso('5 · A-B-A-C: 4 corridas, 3 lotes na aba Lotes', () => { limpa(); importa([['A', '360060', '2026-11-18T06:10', '2026-11-18T09:00', 1], ['B', '360060', '2026-11-18T09:20', '2026-11-18T11:00', 1], ['A', '360060', '2026-11-18T11:15', '2026-11-18T14:00', 172], ['C', '360060', '2026-11-18T14:10', '2026-11-18T15:00', 1]]); return [dia18('2026-11-18').itens.map(x => x.lote).join('-'), App.views.lots.rows().length]; }, ['A-B-A-C', 3]);
+  await caso('6 · o lote muda de catálogo e o contador reinicia: o catálogo é o da aba Lotes', () => { limpa(); importa([['A', '360060', '2026-11-18T06:10', '2026-11-18T06:30', 1], ['A', '360056', '2026-11-18T07:30', '2026-11-18T14:00', 1], ['B', '360056', '2026-11-18T14:20', '2026-11-18T18:00', 1]]); return [dia18('2026-11-18').itens.map(x => [x.lote, x.catalogo]), App.views.lots.rows().map(r => [r.lot, r.cat]).reverse()]; }, [[['A', '360056'], ['B', '360056']], [['A', '360056'], ['B', '360056']]]);
+  await caso('7 · lote que atravessa dia não importado avisa', () => { limpa(); importa([['A', '360060', '2026-11-17T06:10', '2026-11-17T20:00', 1]], '2026-11-17T06:00', '2026-11-18T06:00'); importa([['A', '360060', '2026-11-19T06:10', '2026-11-19T12:00', 1501], ['B', '360060', '2026-11-19T12:20', '2026-11-19T13:00', 1]], '2026-11-19T06:00', '2026-11-20T06:00'); return [dia18('2026-11-17').itens.map(x => !!x.falta), dia18('2026-11-18').itens, dia18('2026-11-19').itens.map(x => !!x.falta)]; }, [[true], null, [true, false]]);
+  await caso('8 · troca das 05:30 às 06:20: no dia 17, como na aba Setup', () => { const T3 = [...T2, [23, 30, 700]]; limpa([dia('2026-11-17', T3), dia('2026-11-18', T3)]); importa([['A', '360060', '2026-11-17T20:10', '2026-11-18T05:30', 1], ['B', '360060', '2026-11-18T06:20', '2026-11-18T18:00', 1]]); return [setupAba()[0][0], dia18('2026-11-17').trocas.length, dia18('2026-11-18').trocas.length]; }, ['2026-11-17', 1, 0]);
+  await caso('3 · importar hoje só muda os dias em que o lote continuou', () => { limpa(); importa([['A', '360060', '2026-11-16T06:10', '2026-11-16T12:00', 1], ['B', '360060', '2026-11-17T06:10', '2026-11-17T22:50', 1], ['C', '360060', '2026-11-18T06:10', '2026-11-18T22:50', 1]], '2026-11-16T06:00', '2026-11-19T06:00'); const a = Exports.build(db()).lotesDia.dias; importa([['E', '360060', '2026-11-20T06:10', '2026-11-20T09:00', 1]]); const b = Exports.build(db()).lotesDia.dias; return b.filter((x, i) => JSON.stringify(x) !== JSON.stringify(a[i])).map(x => x.dia); }, ['2026-11-18', '2026-11-20']);
+
+  /* sorteio: lotes que voltam, trocas curtas e longas, paradas TRC, TRL e 3HD, 1 a 3 arquivos com buraco e reimportação. O que vai ao celular é o das abas Setup e Lotes */
+  const S = await f.evaluate(N => {
+    const erros = {}, reg = (k, i, x) => { (erros[k] = erros[k] || []).push([i, x]); }, n = { lotes: 0, trocas: 0, ligadas: 0, soltos: 0, vazios: 0, ausentes: 0, faltas: 0 }, iso = m => new Date(m * 60000).toISOString().slice(0, 16), J = JSON.stringify;
+    for (let i = 0; i < N; i++) {
+      let s0 = i * 7919 + 17; const rnd = () => (s0 = (s0 * 48271) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(rnd() * (b - a + 1)), cats = ['360060', '360056'], C = [], cx = {}, dias = [];
+      let m = Date.parse('2026-11-' + ri(11, 15) + 'T06:00:00Z') / 60000 + ri(0, 600), ant = null; const fim = Date.parse('2026-11-20T09:30:00Z') / 60000;
+      while (m < fim) { const lote = 'L' + ri(1, 4 + C.length), e = Math.min(m + ri(3, 900), fim); if (lote !== ant) { C.push([lote, cats[ri(0, 1)], iso(m), iso(e), rnd() < .8 ? (cx[lote] || 0) + 1 : 1]); cx[lote] = (cx[lote] || 0) + e - m + 1; ant = lote; } m = e + (rnd() < .1 ? ri(240, 2500) : ri(4, 90)); }
+      for (let d = '2026-11-11'; d <= '2026-11-20'; d = U.addDays(d, 1)) if (rnd() < .85) { const E = []; for (let h = 6 + rnd() * 6; h < 28; h += 1.1 + rnd() * 6) { const x = ri(0, 1), t = ['TRC', 'TRL', '3HD'][ri(0, 2)]; E.push(parada(t, Math.round(h * 60) / 60, Math.round((h + rnd()) * 60 + 1) / 60, cats[x], cats[t === 'TRL' ? x : 1 - x], rnd() < .1 ? { deleted: true } : {})); } dias.push(dia(d, rnd() < .5 ? T2 : [...T2, [23, 30, 700]], E)); }
+      limpa(dias); const [cab, ...L] = csvDe(C).split('\n');
+      if (rnd() < .3) importa(C); else for (let j = 0; j < 3; j++) { const a = ri(0, L.length - 10), b = Math.min(L.length, a + ri(300, 3000)); try { importa([cab, ...L.slice(a, b)].join('\n')); } catch (e) { } }
+      Engine.bumpConfig(); if (!db().server.segments.length) continue;
+      const lot = Exports.build(db()).lotesDia, rows = App.views.lots.rows(), X = setupDados('2026-10-01', '2026-11-20'); SetupV.contarT3 = false; if (J(Exports.build(db()).lotesDia.dias) !== J(lot.dias)) reg('Contar trocas do 3º turno muda o celular', i); SetupV.contarT3 = true;
+      const grupo = new Map(); for (const g of X.est.lancadas) for (const x of g.refs || [g.ref]) grupo.set(x.evId, g);
+      const coberto = new Set(); for (const q of db().server.imports) for (let a = Math.floor(ServerData.tm(q.from)); a <= ServerData.tm(q.to); a++) coberto.add(a);
+      for (const d of lot.dias) {
+        const da = rows.filter(r => r.days.some(z => z.date === d.dia)), it = d.itens || []; n.lotes += it.length;
+        if (J([...new Set(it.map(x => x.lote))].sort()) !== J(da.map(r => r.lot).sort())) reg('lotes do dia ≠ aba Lotes', i, d.dia);
+        for (const x of it) { const r = da.find(r => r.lot === x.lote); if (r && ((r.cat === 'null' ? null : r.cat) !== x.catalogo || x.ini < r.t0.slice(0, 16) || (x.fim || x.ultima) > r.t1.slice(0, 16))) reg('catálogo ou período ≠ aba Lotes', i, [d.dia, x, r.cat]); }
+        const esp = X.srv.filter(r => r.date === d.dia).map(r => [r.tipo === 'TRC' ? 'catalogo' : 'lote', Math.round(r.min), r.last.slice(0, 16), r.first.slice(0, 16), r.de, r.para, !!r.longa, r.lancada]), obt = d.trocas.map(t => [t.tipo, t.min, t.ini, t.fim, t.de, t.para, !!t.longa, t.setupMin != null]); n.trocas += obt.length; n.ligadas += obt.filter(x => x[7]).length;
+        if (J(esp) !== J(obt)) reg('trocas do dia ≠ aba Setup', i, [d.dia, esp, obt]);
+        const soltos = [...new Set(grupo.values())].filter(g => g.date === d.dia && !X.srv.some(r => r.lancada && (g.refs || [g.ref]).some(x => x.evId === X.lanc.find(l => l.dayId === (r.alvo && r.alvo.day.id) && (l.tipo === r.tipo || r.tipo === 'TRC' && l.tipo === '3HD') && l.ini != null && Math.abs(l.ini - r.alvo.s) <= 30).evId))); n.soltos += soltos.length;
+        if (J(soltos.map(g => Math.round(g.min)).sort()) !== J(d.setups.map(s => s.min).sort())) reg('setups sem troca ≠ aba Setup', i, [d.dia, soltos.length, d.setups.length]);
+        const a = ServerData.dayStartMin(d.dia) + 360; let pior = 0, k = 0; for (let q = a; q < a + 1440; q++) { k = coberto.has(q) ? 0 : k + 1; pior = Math.max(pior, k); }   /* minuto a minuto, sem usar a conta da Produção */
+        if (!da.length) { if (Math.abs(pior - 30) > 2 && (d.itens === null) !== pior > 30) reg('dia vazio', i, [d.dia, pior, d.itens]); d.itens ? n.vazios++ : n.ausentes++; } else if (d.faltas) { n.faltas++; if (pior < 29) reg('aviso de falta sem falta', i, [d.dia, pior, d.faltas]); } } }
+    limpa(guarda); db().server = guardaS; Engine.bumpConfig(); return { erros: Object.fromEntries(Object.entries(erros).map(([k, v]) => [k, [v.length, v[0]]])), n };
+  }, +process.env.AMOSTRAS || 60);
+  conf('sorteio: nenhuma diferença para as abas Setup e Lotes', S.erros, {}); console.log('      ' + JSON.stringify(S.n));
+  conf('sorteio: todos os casos apareceram', Object.entries(S.n).filter(([, v]) => v < 3).map(x => x[0]), []);
 
   /* a Administração monta o pacote com o que a Produção gravou na pasta */
   await p.evaluate(() => { location.hash = '#/portal'; }); const a = await quadro(p, 'Módulo Administração');
   await a.waitForFunction(() => window.vacPagina?.pronto() && typeof MT_APP !== 'undefined' && MOD.data.oee && MOD.data.oee.ex && MOD.data.oee.ex.lotesDia, null, { timeout: 60000 });
-  const R = await a.evaluate(async () => { const P = MT_APP.pacoteGestao(), sem = structuredClone(P); sem.dias.forEach(d => delete d.lotes); delete sem.estado.lotes; const bytes = o => JSON.stringify(o).length;
-    /* cheio: 7 dias e hoje com 30 lotes cada (o limite), todos com troca e setup, números sorteados */
-    const cheio = structuredClone(P); let s = 7; const r = n => (s = (s * 48271) % 2147483647) % n, hm = () => String(r(24)).padStart(2, '0') + ':' + String(r(60)).padStart(2, '0');
-    for (const L of [...cheio.dias.map(d => d.lotes), cheio.estado.lotes]) { const d = L.dia + 'T'; L.itens = Array.from({ length: 30 }, () => ({ lote: String(6000000 + r(999999)), catalogo: '3600' + (10 + r(80)), ini: d + hm(), fim: d + hm(), min: r(900), troca: { tipo: r(3) ? 'lote' : 'catalogo', min: r(200), desde: d + hm(), deLote: String(6000000 + r(999999)), deCatalogo: '3600' + (10 + r(80)), setupMin: r(200) } })); }
-    return { P, sem, qr: (await MT_APP.partes(P)).length, qrSem: (await MT_APP.partes(sem)).length, qrCheio: (await MT_APP.partes(cheio)).length, b: bytes(P), bSem: bytes(sem), bCheio: bytes(cheio) }; });
-  const de = d => R.P.dias.find(x => x.dia === d).lotes, curto = L => L && L.itens && L.itens.map(x => [x.lote, x.catalogo, x.ini.slice(5), x.fim && x.fim.slice(5), x.min, x.volta || false, x.troca ? [x.troca.tipo, x.troca.min, x.troca.longa || false, x.troca.setupMin] : null]);
-  conf('pacote 18/11', curto(de('2026-11-18')), [['L100', '360060', '11-18T06:10', '11-18T12:50', 400, false, null], ['L101', '360060', '11-18T13:04', '11-18T21:30', 506, false, ['lote', 14, false, null]], ['L200', '360056', '11-18T22:32', '11-19T07:40', 548, false, ['catalogo', 62, false, 60]]]);
-  conf('pacote 18/11: setup sem troca', de('2026-11-18').setups, [{ tipo: 'lote', min: 20, ini: '2026-11-18T16:00', fim: '2026-11-18T16:20', de: '360060', para: '360060' }]);
-  conf('pacote 19/11: o lote da noite continua, sem repetir a troca; o mesmo lote volta; o último não tem fim nem duração', curto(de('2026-11-19')), [['L200', '360056', '11-18T22:32', '11-19T07:40', 548, false, null], ['L100', '360060', '11-19T12:40', '11-19T14:00', 80, true, ['catalogo', 300, true, null]], ['L201', '360060', '11-19T14:20', null, null, false, ['lote', 20, false, null]]]);
-  conf('pacote de hoje, no retrato do momento', [R.P.estado.lotes.dia, curto(R.P.estado.lotes), R.P.estado.lotes.itens[0].ultima], ['2026-11-20', [['L201', '360060', '11-19T14:20', null, null, false, null]], '2026-11-20T09:30']);
+  const R = await a.evaluate(async () => { const P = MT_APP.pacoteGestao(), Q = MT_APP.gestaoQR ? MT_APP.gestaoQR(P) : P, semHoje = structuredClone(P), sem = structuredClone(P); sem.dias.forEach(d => delete d.lotes); delete sem.estado.lotes; const bytes = o => JSON.stringify(o).length;
+    /* linha de verdade: 5 lotes por dia, um depois do outro, com a troca entre eles; cheio: o limite de 30. Lotes, tempos e catálogos sorteados */
+    const enche = k => { const o = structuredClone(P); let s = 7, lote = 6000000, cat = '360060'; const r = n => (s = (s * 48271) % 2147483647) % n, iso = m => new Date(m * 60000).toISOString().slice(0, 16);
+      for (const L of [...o.dias.map(d => d.lotes), o.estado.lotes]) { let m = Date.parse(L.dia + 'T06:00:00Z') / 60000 + r(40); L.itens = []; L.trocas = []; L.setups = [];
+        for (let i = 0; i < k; i++) { const min = Math.round(1000 / k) + r(60), t = 5 + r(40), muda = !r(3), novo = muda ? '3600' + (10 + r(80)) : cat; lote += 1 + r(300); L.itens.push({ lote: String(lote), catalogo: cat, ini: iso(m), fim: iso(m + min), min }); m += min; L.trocas.push({ tipo: muda ? 'catalogo' : 'lote', min: t, ini: iso(m), fim: iso(m + t), de: cat, para: novo, setupMin: r(3) ? 5 * r(12) : null }); m += t; cat = novo; } } return o; };
+    const partes = async o => (await MT_APP.partes(MT_APP.gestaoQR ? MT_APP.gestaoQR(o) : o)).length;
+    semHoje.estado.lotes.itens = null; const com = q => q.dias.filter(d => d.lotes && !d.lotes.soArquivo).map(d => d.dia), qSem = com(MT_APP.gestaoQR ? MT_APP.gestaoQR(semHoje) : semHoje); real = enche(5), cheio = enche(30);
+    return { P, Q, qSem, sem, qr: await partes(P), qrSem: await partes(sem), qrReal: await partes(real), qrCheio: await partes(cheio), bCheio: bytes(cheio), b: bytes(P), bSem: bytes(sem) }; });
+  const de = d => R.P.dias.find(x => x.dia === d).lotes, curto = L => L && L.itens && L.itens.map(x => [x.lote, x.catalogo, x.ini.slice(5), x.fim && x.fim.slice(5), x.min, x.volta || false]), tro = L => L && L.trocas && L.trocas.map(t => [t.tipo, t.min, t.ini.slice(5), t.fim.slice(5), t.longa || false, t.setupMin]);
+  conf('pacote 18/11: lotes', curto(de(D)), [['L100', '360060', '11-18T06:10', '11-18T12:50', 400, false], ['L101', '360060', '11-18T13:04', '11-18T21:30', 506, false], ['L200', '360056', '11-18T22:32', '11-19T07:40', 548, false]]);
+  conf('pacote 18/11: trocas', tro(de(D)), [['lote', 14, '11-18T12:50', '11-18T13:04', false, null], ['catalogo', 62, '11-18T21:30', '11-18T22:32', false, 60]]);
+  conf('pacote 18/11: setup sem troca', de(D).setups, [{ tipo: 'lote', min: 20, ini: '2026-11-18T16:00', fim: '2026-11-18T16:20', de: '360060', para: '360060' }]);
+  conf('pacote 19/11: o lote da noite continua; o mesmo lote volta; o último não tem fim nem duração', curto(de('2026-11-19')), [['L200', '360056', '11-18T22:32', '11-19T07:40', 548, false], ['L100', '360060', '11-19T12:40', '11-19T14:00', 80, true], ['L201', '360060', '11-19T14:20', null, null, false]]);
+  conf('pacote 19/11: trocas', tro(de('2026-11-19')), [['catalogo', 300, '11-19T07:40', '11-19T12:40', true, null], ['lote', 20, '11-19T14:00', '11-19T14:20', false, null]]);
+  conf('pacote de hoje, no retrato do momento', [R.P.estado.lotes.dia, curto(R.P.estado.lotes), R.P.estado.lotes.itens[0].ultima], ['2026-11-20', [['L201', '360060', '11-19T14:20', null, null, false]], '2026-11-20T09:30']);
   conf('dia sem importação: ausência, não lista vazia', [de('2026-11-16').itens, de('2026-11-16').setups], [null, []]);
-  conf('a importação do servidor', [new Date(de('2026-11-18').importadoEm).getTime() > 0, de('2026-11-18').dadosAte], [true, '2026-11-20T09:30']);
-  console.log(`      QR: ${R.qrSem} → ${R.qr} parte(s) · no limite (30 lotes por dia) ${R.qrCheio} · arquivo ${R.bSem} → ${R.b} · no limite ${R.bCheio} bytes`);
-  conf('tamanho: até 2 partes a mais no QR e, no limite, menos de 30 partes e 100 KB', [R.qr <= R.qrSem + 2, R.qrCheio < 30, R.bCheio < 1e5], [true, true, true]);
+  conf('a importação do servidor só no retrato do momento', [new Date(R.P.estado.lotes.importadoEm).getTime() > 0, R.P.estado.lotes.dadosAte, R.P.dias.some(d => 'importadoEm' in d.lotes || 'dadosAte' in d.lotes)], [true, '2026-11-20T09:30', false]);
+  conf('QR: lotes só de hoje e de ontem; sem dado de hoje, dos 2 dias anteriores; arquivo com todos', [R.Q.dias.filter(d => !d.lotes.soArquivo).map(d => d.dia), !!R.Q.estado.lotes.itens, R.qSem, R.P.dias.some(d => d.lotes.soArquivo)], [['2026-11-19'], true, [D, '2026-11-19'], false]);
+  console.log(`      QR: sem lotes ${R.qrSem} · aqui ${R.qr} · 5 lotes por dia ${R.qrReal} · 30 por dia ${R.qrCheio} parte(s) · arquivo ${R.bSem} → ${R.b}, no limite ${R.bCheio} bytes`);
+  conf('tamanho: 1 parte a mais no QR com 5 lotes por dia; arquivo no limite abaixo de 100 KB', [R.qrReal <= R.qrSem + 1, R.bCheio < 1e5], [true, true]);
   if (process.env.PACOTE) fs.writeFileSync(process.env.PACOTE, JSON.stringify(R.P));
 
   /* Produção gravada por versão anterior (sem o campo): o pacote sai sem lotes, como antes */
-  conf('export anterior: pacote sem o campo', await a.evaluate(() => { const D0 = MOD.data, ex = { ...D0.oee.ex }; delete ex.lotesDia; try { MOD.data = { ...D0, oee: { ...D0.oee, ex } }; const P = MT_APP.pacoteGestao(); return [P.dias.some(d => 'lotes' in d), 'lotes' in P.estado]; } finally { MOD.data = D0; } }), [false, false]);
+  conf('export anterior: pacote sem o campo', await a.evaluate(() => { const D0 = MOD.data, ex = { ...D0.oee.ex }; delete ex.lotesDia; try { MOD.data = { ...D0, oee: { ...D0.oee, ex } }; const P = MT_APP.pacoteGestao(); return [P.dias.some(d => 'lotes' in d), !!P.estado.lotes]; } finally { MOD.data = D0; } }), [false, false]);
 
   /* o celular, 360 × 640 */
   await celular(p.context().browser(), '2026-11-20T09:45:00-03:00', async (m, casa, errosCel) => {
@@ -78,12 +132,12 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
     await m.locator('[data-card="lotes"]').scrollIntoViewIfNeeded(); await foto('cartao');
     await m.click('[data-card="lotes"]'); conf('folha de 19/11', await txt('#gesLotes'), [
       'Lote L200', '9h08', 'Catálogo 360056', 'Início 18/11 22:32 · Fim 07:40',
-      'Troca de catálogo', '5h00', '360056 → 360060 · 07:40 às 12:40', 'Setup não lançado · longa: pode ter parada ou falta de importação junto',
+      'Troca de catálogo', '5h00', '360056 → 360060 · 07:40 às 12:40', 'Setup não lançado · longa: pode ter parada junto',
       'Lote L100', '1h20', 'Catálogo 360060 · voltou a rodar', 'Início 12:40 · Fim 14:00',
       'Troca de lote', '20 min', '14:00 às 14:20', 'Setup não lançado',
       'Lote L201', '—', 'Catálogo 360060', 'Início 14:20 · Fim —', 'Em andamento · última caixa 20/11 09:30']);
     conf('hoje, até a importação', await txt('#gesLotesHoje'), ['Lote L201', '—', 'Catálogo 360060', 'Início 19/11 14:20 · Fim —', 'Em andamento · última caixa 09:30']);
-    conf('hora da importação do servidor', /^Servidor importado em 20\/11 \d\d:\d\d\s+dados até 20\/11 09:30$/.test((await m.innerText('#gesLotesImp')).trim()), true);
+    conf('hora da importação do servidor', /^Última importação do servidor: 20\/11 \d\d:\d\d\s+dados até 20\/11 09:30$/.test((await m.innerText('#gesLotesImp')).trim()), true);
     conf('nada passa da largura da tela', await m.evaluate(() => { const s = document.querySelector('.sh'); return [s.scrollWidth <= s.clientWidth, document.documentElement.scrollWidth <= 360, document.querySelector('#gesDetFecha').offsetHeight >= 44]; }), [true, true, true]);
     await foto('folha-19'); await m.evaluate(() => { const s = document.querySelector('.sh'); s.scrollTop = s.scrollHeight; }); await foto('folha-19-fim'); await m.click('#gesDetFecha');
     await dia('18/11'); conf('cartão de 18/11', await cartao(), ['LOTES E TROCAS', '3 lotes', 'trocas: 1 de lote · 1 de catálogo']); await m.click('[data-card="lotes"]');
@@ -91,12 +145,24 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
       'Lote L100', '6h40', 'Catálogo 360060', 'Início 06:10 · Fim 12:50',
       'Troca de lote', '14 min', '12:50 às 13:04', 'Setup não lançado',
       'Lote L101', '8h26', 'Catálogo 360060', 'Início 13:04 · Fim 21:30',
-      'Setup de lote', '20 min', '16:00 às 16:20', 'Lançado no turno, sem troca no servidor',
+      'Setup de lote', '20 min', '16:00 às 16:20', 'Lançado no turno, não ligado a uma troca do servidor',
       'Troca de catálogo', '1h02', '360060 → 360056 · 21:30 às 22:32', 'Setup lançado: 1h00',
       'Lote L200', '9h08', 'Catálogo 360056', 'Início 22:32 · Fim 19/11 07:40']);
     conf('hoje só no último dia recebido', await m.locator('#gesLotesHoje').count(), 0); await foto('folha-18'); await m.click('#gesDetFecha');
-    await dia('16/11'); conf('dia sem importação: traço, nunca zero', await cartao(), ['LOTES E TROCAS', '—', 'sem dado do servidor']); await m.click('[data-card="lotes"]'); conf('folha do dia sem importação', await txt('#gesLotes'), ['O servidor não foi importado neste dia.']); await foto('sem-dado');
+    await dia('16/11'); conf('dia sem importação: traço, nunca zero', await cartao(), ['LOTES E TROCAS', '—', 'sem dado do servidor']); await m.click('[data-card="lotes"]'); conf('folha do dia sem importação', await txt('#gesLotes'), ['Falta a importação do servidor neste dia.']); await foto('sem-dado');
     await m.click('#gesDetFecha'); await m.evaluate(() => { document.documentElement.dataset.tema = 'escuro'; }); for (let i = 0; i < 9 && !(await m.innerText('#gesDia')).includes('18/11'); i++) await m.click('#gesProx'); await m.click('[data-card="lotes"]'); await foto('escuro'); await m.click('#gesDetFecha');
+    /* dia importado em parte, contagem de lotes diferentes e o setup de duas trocas, na tela */
+    const P2 = structuredClone(R.P), L2 = P2.dias.at(-1).lotes; L2.faltas = [[null, '2026-11-19T09:00'], ['2026-11-19T15:00', '2026-11-19T18:00'], ['2026-11-19T20:00', null]]; L2.itens.splice(2, 0, { ...L2.itens[0], ini: '2026-11-19T14:05', fim: '2026-11-19T14:10', falta: true }); L2.trocas[1] = { ...L2.trocas[1], setupMin: 20, setupRep: true, falta: true };
+    await abre(P2); conf('cartão: conta lotes diferentes e avisa da importação', await cartao(), ['LOTES E TROCAS', '3 lotes', 'trocas: 1 de lote · 1 de catálogo · importação incompleta']); await m.click('[data-card="lotes"]');
+    conf('folha: até que hora tem dado', await m.innerText('#gesLotes [data-faltas]'), 'Falta importação do servidor antes das 09:00, das 15:00 às 18:00 e depois das 20:00: pode faltar lote.');
+    conf('folha: avisos no lote e na troca', [await m.locator('#gesLotes .lt .av').count(), await m.locator('#gesLotes .tr .av').count(), (await m.innerText('#gesLotes')).includes('Setup lançado: 20 min, o mesmo da troca anterior')], [1, 1, true]); await foto('importacao-parcial'); await m.click('#gesDetFecha');
+    /* QR: os dias anteriores dizem por onde chegam; a lista que já estava no celular não se perde, e a que faltava entra pelo arquivo com a mesma data */
+    const so = async () => m.evaluate(async () => (await VAC_GESTAO.dias()).filter(d => d.plataforma && d.plataforma.lotes.soArquivo).map(d => d.dia).sort());
+    await abre(R.Q); conf('QR depois do arquivo: nenhuma lista se perde', await so(), []);
+    await m.evaluate(async () => { for (const d of await VAC_GESTAO.dias()) await new Promise((ok, no) => { const q = indexedDB.open('linha-gestao', 1); q.onsuccess = () => { const t = q.result.transaction('dias', 'readwrite'); t.objectStore('dias').delete(d.dia); t.oncomplete = () => { q.result.close(); ok(); }; t.onerror = no; }; }); });
+    await abre(R.Q); const em = await m.evaluate(async () => (await VAC_GESTAO.dias())[0].plataformaEm); conf('só QR: 6 dias esperam o Drive ou o arquivo', (await so()).length, 6);
+    await dia('16/11'); conf('cartão do dia que não veio no QR', await cartao(), ['LOTES E TROCAS', '—', 'chega pelo Drive ou arquivo']); await m.click('[data-card="lotes"]'); conf('folha do dia que não veio no QR', await txt('#gesLotes'), ['O QR traz os lotes dos 2 últimos dias. Os dias anteriores chegam pelo Drive ou pelo arquivo.']); await foto('so-qr'); await m.click('#gesDetFecha');
+    await m.evaluate(async ([P, em]) => { for (const { dia, ...plataforma } of P.dias) await VAC_GESTAO._gravar({ dia, plataforma, plataformaEm: em }); }, [R.P, em]); conf('o Drive com a mesma data completa as listas', await so(), []);
     /* o mesmo pacote visto dias depois não chama de hoje o dia que já passou */
     await m.clock.setFixedTime(new Date('2026-11-23T08:00:00-03:00')); await casa(); await m.click('[data-m="ges"]'); await m.click('[data-card="lotes"]');
     conf('visto 3 dias depois: a data, sem "Hoje"', [/Hoje/i.test(await m.innerText('#gesDet')), /20\/11 · até a importação/i.test(await m.innerText('#gesDet'))], [false, true]); await m.click('#gesDetFecha');

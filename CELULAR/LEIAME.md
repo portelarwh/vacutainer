@@ -500,7 +500,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 3º botão do Linha, **só leitura**, sempre ligado (não depende do cadastro). Resumo da fábrica por dia. Projeto: `docs/superpowers/specs/2026-12-14-linha-gestao-design.md`.
 
 **Fluxo**
-1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno, lotes e trocas) + retrato de hoje (Waste do mês, OS, ações, plano, lotes de hoje). Só números já publicados; ausência = `null`, nunca zero.
+1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno, lotes e trocas) + retrato de hoje (Waste do mês, OS, ações, plano, lotes de hoje). No QR, os lotes vão só de hoje e de ontem; o arquivo leva os de todos os dias. Só números já publicados; ausência = `null`, nunca zero.
 2. Celular ADM lê o QR (Dados e envio › Atualizar cadastro ou dia). Pacote mais antigo que o do aparelho é recusado.
 3. Técnicos e operadores já mandam o backup ao Drive (automático, 6 h).
 4. Celular ADM (Gestão › Drive › **Entrar como ADM** com o próprio ID; só quem é ADMIN ativo na plataforma, lista `meta.adms` do cadastro, e com o token de gravação do QR privado; tirado de ADMIN, perde o ADM no próximo cadastro): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
