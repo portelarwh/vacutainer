@@ -1,6 +1,6 @@
 # Pendências · Vacutainer
 
-Estado: vigente · atualizado 2026-12-31
+Estado: vigente · atualizado 2027-01-01
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
@@ -92,12 +92,57 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | DEC-FORMS | Decidido em 26/12/2026: sim | **Falta:** a data de início e dizer se o Forms é usado hoje. **O que é:** a parada do Linha passa a ser a fonte do Paradas a partir de uma data. Hoje a regra registrada é o Forms. **Recomendação:** sim, na onda da manutenção. |
 | DEC-SIM-SCRAP | Falta o sim | **O que é:** no Simulador do plano, família lançada pelo total do dia e sem scrap entra como 100% de performance (no exemplo: 148%, faltam 288,5 h). Usar a performance real, de 60% no exemplo, daria 246% e 875,8 h. A 4.0.5 não mudou isso. **Recomendação:** usar a performance real, por ser a que a linha alcança. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |
+| IND-BLOCOS | Falta o sim | **O que é:** no celular, Indicadores › Resumo em 4 blocos, todo cartão abrindo o detalhe, e o Gel passando a aparecer (simulado em 31/12/2026 com dados fictícios). **Recomendação:** sim, em 2 entregas; o detalhe de Ações fica para uma 3ª ([especificação](#ind-blocos--especificação)). |
 | D03 | Aguardando decisão, sem pressa | **O que é:** reimportar a planilha só com o T1 apaga o T2 do dia; e turno sem meta puxa a meta do dia para baixo. **Recomendação:** o T2 fica, com aviso; turno sem meta sai da conta. |
 | D04 | Aguardando decisão, sem pressa | **O que é:** na madrugada da virada do mês, o Plano usa o dia do turno e o OEE corta na meia-noite. **Recomendação:** os dois cortam na meia-noite, como já decidido para o OEE. |
 | D11 | Aguardando decisão, sem pressa | **O que é:** a limpeza 203 em turno produtivo conta como perda no OEE, igual à preventiva e à corretiva programada. **Recomendação:** manter. |
 | D17 | Aguardando decisão, sem pressa | **O que é:** Líder e Supervisor lançarem em Equipamentos. Sem isso, não gravam o resultado do checklist do celular. **Recomendação:** sim. |
 | D29 | Aguardando decisão, sem pressa | **O que é:** abrir Equipamentos num dia novo grava a base (CTRP-01, não reproduzido). **Recomendação:** gravar só quando alguém muda algo. |
 | D30 | Aguardando decisão, sem pressa | **O que é:** regras da limpeza: gatilho de cada nível, se N1 e N2 são com a linha parada e quem verifica no 3º turno. **Recomendação:** N1 todo dia, N2 por semana, N3 por mês em parada programada. |
+
+### IND-BLOCOS · especificação
+
+**Hoje** (`celular/gestao`, função `resumo`): 9 cartões soltos em 2 colunas. `ABRE` e `det()` abrem OEE, Produção boa, Scrap, Paradas, OS e Atendimentos abertos. Waste, Ações e Plano não abrem. Gel não vai no pacote.
+
+**Tela.** Sem menu antes dos números; as abas Resumo, Equipe e Histórico ficam como estão. "Largo" ocupa as 2 colunas.
+
+| Bloco | Cartões |
+|---|---|
+| Produção | OEE · Produção boa · Plano do mês (largo, com barra de avanço) |
+| Perdas | Paradas · Scrap · Waste do mês (largo) |
+| Gel | Estoque de gel (largo) |
+| Pendências | OS abertas · Ações abertas · Atendimentos abertos (largo) |
+
+O toque abre a folha já usada (`camada`). A proposta rola mais que a tela atual; se incomodar, reduzir a altura mínima do cartão (104 px).
+
+**Detalhes e dados.** O pacote é `linha-gestao`, montado por `pacoteGestao` (bloco `motor/portal`). Os campos novos são aditivos, dentro de `estado`.
+
+| Detalhe | Conteúdo | De onde vem | Entrega |
+|---|---|---|---|
+| OEE, Produção, Scrap | Por turno (já abre) e OEE dos últimos 7 dias | `dias[]` guardados no celular | 1 |
+| Paradas, OS, Atendimentos | Sem mudança | já implementado | - |
+| Plano | Plano, feito, falta (`atual` − `realizado`, só com os dois; calculada na plataforma), ritmo | `estado.plano` já chega | 1 |
+| Waste | Mês, meta, diferença (calculada na plataforma) e 3 piores ordens (ordem, catálogo, valor) | export do Waste, `porOrdem` com `per` = mês do cartão | 2 |
+| Gel | Disponível (kg), cobertura (dias), barris vencendo em 7 dias, saldo total por local | export do Gel: `estoque.disponivelKg`, `coberturaDias`, `porLocal`; `vencendo[]` com `dias` ≤ 7 | 2 |
+| Ações | Atrasadas: `titulo`, `responsavel` (com `responsavelId`), prazo | export de Iniciativas, `acoes[]` com `atrasada` | 3, se fizer falta |
+
+**Regras.**
+
+- Ausência é "—" ou "sem dado", nunca zero. Pacote antigo, sem o campo, mostra o cartão como hoje; o de Gel, que é novo, mostra "sem dado".
+- Waste: ordenar por `porOrdem[].muv` se `oficial` for `muv`, senão por `porOrdem[].desvio` (não há `liquido` por ordem). Competência ou ordem `semCambio` não entra como zero.
+- Gel: `estoque.kg` é o total e `disponivelKg` o disponível (a simulação mostrou o total como disponível). `porLocal` inclui bloqueados e barris na linha: fecha com `kg`, e o título diz "total".
+- Gel vencendo: `vencendo[]` é por barril (`lp`), traz vencidos (`dias` < 0) e bloqueados e vai só até o `warnDays` do Gel (padrão 60). Mostrar vencidos à parte; com `warnDays` abaixo de 7, dizer o prazo usado.
+- Gel sem cor até haver decisão. A simulação usou âmbar com lote vencendo; é regra nova.
+- Gel e Waste são a situação da última gravação do módulo, não a da geração do pacote: levar o `geradoEm` de cada export e mostrá-lo no detalhe (`estadoEm` é a data do pacote).
+- O celular guarda um `estado` em cada dia que já foi o último de um pacote; o detalhe usa o do dia aberto.
+- Ações: mesmo filtro de abertas do cartão em `pacoteGestao` (o export traz concluídas). O nome do responsável é resolvido na plataforma; o celular não tem `vacPessoa`.
+- OEE de 7 dias: são os últimos 7 dias guardados, como em `spark()`; dia sem dado mostra "—". `det()` hoje não abre sem turnos: mudar essa saída.
+- Incluir `plano`, `waste` e `gel` em `ABRE` e o Gel no aviso "só no último dia recebido".
+- Nenhuma fórmula, base ou export de motor muda.
+
+**Caminhos:** QR, arquivo e Drive levam o `estado` inteiro, sem filtro por campo. Falta só medir quantas partes o QR passa a ter.
+
+**Entrega 1** (só `celular/gestao`, P): blocos, Plano e OEE de 7 dias. **Entrega 2** (`pacoteGestao` e `celular/gestao`, M): Gel e Waste. Cada uma com teste do Linha, versão, Novidades e homologação.
 
 ## 4. Testes seus
 

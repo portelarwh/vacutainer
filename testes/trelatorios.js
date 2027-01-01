@@ -111,17 +111,17 @@ const CAD = (perfil, inicial) => JSON.stringify({ schema: 'vac-cadastros', schem
       const p = await ctx.newPage(); const pe = []; p.on('pageerror', e => pe.push(e.message)); p.on('dialog', d => d.accept());
       await p.goto(PG + encodeURI('Gestão-Gel-Vacutainer.html')); await p.waitForTimeout(1200); await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); enterDemo(); render(); }); await p.waitForTimeout(900);
       ok(await p.evaluate(() => TABS[0][0] === 'painel'), `Gel ${tema}: Painel em 1º na ordem padrão das abas`);
-      const n = await p.evaluate(() => { const tp = { id: 't', name: 'Teste', pre: 'ano', kpis: ['tubes'], blocks: ['drumcap'] }; const x = repCtx(tp); const R = repRender(tp, x); R.box.remove(); const z = R.out[0]; const tab = z.r.tab || x.csv[z.r.csv[0]]; return { n: tab.rows.length, ultima: String(tab.rows[tab.rows.length - 1][0]).replace(/<[^>]+>/g, '') }; });
+      const n = await p.evaluate(() => { const tp = { id: 't', name: 'Teste', pre: '365', kpis: ['tubes'], blocks: ['drumcap'] }; const x = repCtx(tp); const R = repRender(tp, x); R.box.remove(); const z = R.out[0]; const tab = z.r.tab || x.csv[z.r.csv[0]]; return { n: tab.rows.length, ultima: String(tab.rows[tab.rows.length - 1][0]).replace(/<[^>]+>/g, '') }; });
       // tema no momento de converter os gráficos: tem de ser o claro (o observador de tema do Gel não pode desfazer)
       await p.evaluate(() => { window.__inks = []; const o = svgPng; window.svgPng = async s => { window.__inks.push(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()); return o(s); }; });
-      const f = await baixa(p, () => repPdf({ id: 't', name: 'Teste', pre: 'ano', kpis: ['tubes'], blocks: ['drumcap', 'prod'], _cm: 'COMENTARIO-DO-GEL\nsegunda linha' }), `Gel-${tema}-relatorio-montado.pdf`);
+      const f = await baixa(p, () => repPdf({ id: 't', name: 'Teste', pre: '365', kpis: ['tubes'], blocks: ['drumcap', 'prod'], _cm: 'COMENTARIO-DO-GEL\nsegunda linha' }), `Gel-${tema}-relatorio-montado.pdf`);
       const t = txt(f); const linhas = (t.match(/^\s*\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/mg) || []).length;
       ok(n.n > 40 && linhas >= n.n && t.includes(n.ultima), `Gel ${tema}: PDF montado com todas as ${n.n} linhas (antes 40), última "${n.ultima}"`);
       ok(t.includes('COMENTARIO-DO-GEL'), `Gel ${tema}: comentário do relatório no PDF`);
       const inks = await p.evaluate(() => window.__inks); const temaDepois = await p.evaluate(() => document.documentElement.getAttribute('data-theme'));
       png['Gelink' + tema] = inks[0];
       ok(inks.length > 0 && temaDepois === (tema === 'dark' ? 'dark' : temaDepois), `Gel ${tema}: gráficos convertidos com --ink ${inks[0]}; tema volta ao da pessoa (${temaDepois})`);
-      const tx = await p.evaluate(() => { let s = ''; const o = window.modal; window.modal = (t, h) => { s = h; }; repText({ id: 't', name: 'Teste', pre: 'ano', kpis: ['tubes'], blocks: ['drumcap'], _cm: 'COMENTARIO-DO-GEL' }); window.modal = o; return s; });
+      const tx = await p.evaluate(() => { let s = ''; const o = window.modal; window.modal = (t, h) => { s = h; }; repText({ id: 't', name: 'Teste', pre: '365', kpis: ['tubes'], blocks: ['drumcap'], _cm: 'COMENTARIO-DO-GEL' }); window.modal = o; return s; });
       ok(/COMENTARIO-DO-GEL/.test(tx) && /e mais \d+ linha/.test(tx), `Gel ${tema}: texto com comentário e aviso de corte`);
       ok(!pe.length, `Gel ${tema}: sem erro de página${pe.length ? ' (' + pe[0] + ')' : ''}`);
       await p.close();
