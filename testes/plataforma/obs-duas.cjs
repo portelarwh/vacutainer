@@ -7,9 +7,11 @@ const PERG = '[data-vac-texto]', responde = async (X, v) => { await X.f.locator(
 const comuns = async (rota, titulo, fn) => duas(rota, titulo, async (A, B) => {
   const quieto = X => X.f.waitForFunction(() => !Store.queue.length && !Store.saving, null, { timeout: 30000 });
   const manda = async (X, op) => { await X.f.evaluate(o => { Store.commit(o); return Store.save(); }, op); await quieto(X); }, rele = X => X.f.evaluate(() => Store.reload());
+  /* a página também relê sozinha (foco, tempo): no caso "a leitura ainda não chegou", ela fica parada até salvar */
+  const cega = (X, on) => X.f.evaluate(on => { if (on) { window.__rl = Store.reload; Store.reload = async () => {}; } else if (window.__rl) { Store.reload = __rl; window.__rl = null; } }, on);
   const fecha = X => X.f.evaluate(() => document.querySelectorAll('.mod-bg,.vac-dois-textos').forEach(x => x.remove()));
   const salva = async X => { await X.p.bringToFront(); await X.f.locator('.mod-bg [data-ok]').last().click(); };
-  await fn({ A, B, quieto, manda, rele, fecha, salva, base: n => A.p.evaluate(n => __ler(n), n) }); assert.deepEqual([A.erros, B.erros], [[], []]);
+  await fn({ A, B, quieto, manda, rele, cega, fecha, salva, base: n => A.p.evaluate(n => __ler(n), n) }); assert.deepEqual([A.erros, B.erros], [[], []]);
 });
 (async () => {
   if (!so || so === 'oee') await duas('oee', 'Módulo Produção', async (A, B) => {
@@ -41,7 +43,7 @@ const comuns = async (rota, titulo, fn) => duas(rota, titulo, async (A, B) => {
       const m = (await ler()).sqdcp.manuais[ch[0]]['S4|2026-11-14|']; assert.deepEqual([m.valor, m.nota], [5, 'Nota da B / Nota da A']); });
     await limpa(A); assert.deepEqual([A.erros, B.erros], [[], []]);
   });
-  if (!so || so === 'equip') await comuns('equip', 'Módulo Equipamentos', async ({ A, B, quieto, manda, rele, fecha, salva, base }) => {
+  if (!so || so === 'equip') await comuns('equip', 'Módulo Equipamentos', async ({ A, B, quieto, manda, rele, cega, fecha, salva, base }) => {
     const os = async id => (await base('equipamentos-base.json')).os.find(o => o.id === id);
     const nova = async n => { await manda(A, { k: 'os', it: { id: 'OS-FICT-' + n, equipamento: 'EQ-FICT', titulo: 'OS fictícia', descricao: 'Detalhe de partida', tipo: 'corretiva', prioridade: 'media', responsavel: '', responsavelId: '', programadaPara: null, sapNota: null, status: 'aberta', origem: { tipo: 'manual' }, criadaEm: '2026-11-15T12:00:00Z', criadaPor: '', apontamentos: [] } }); await rele(B);
       await A.f.evaluate(id => { formOS(Store.data.os.find(x => x.id === id)); const s = document.querySelector('#oEq'); if (!s.value) { s.add(new Option('EQ-FICT', 'EQ-FICT', true, true)); } }, 'OS-FICT-' + n); await A.f.fill('#oD', 'Detalhe da A'); await manda(B, { k: 'osc', ac: 'OS-FICT-' + n, f: { descricao: 'Detalhe da B' }, ev: { tipo: 'edição' } }); };
@@ -49,9 +51,9 @@ const comuns = async (rota, titulo, fn) => duas(rota, titulo, async (A, B) => {
     await caso('Equipamentos, TAG: pergunta o propósito', async () => { await manda(A, { k: 'tag', it: { codigo: 'TG-FICT', equipamento: 'EQ-FICT', proposito: 'Partida', ativo: true } }); await rele(B);
       await A.f.evaluate(() => { formTag(Store.data.tags.find(t => t.codigo === 'TG-FICT')); document.querySelector('#gE').add(new Option('EQ-FICT', 'EQ-FICT', true, true)); }); await A.f.fill('#gP', 'Da A'); await manda(B, { k: 'tag', it: { codigo: 'TG-FICT', proposito: 'Da B' } }); await rele(A);
       await salva(A); await responde(A, 'junto'); await quieto(A); assert.equal((await base('equipamentos-base.json')).tags.find(t => t.codigo === 'TG-FICT').proposito, 'Da B / Da A'); }); await fecha(A);
-    await caso('Equipamentos, OS: a leitura ainda não chegou, a fila junta os dois', async () => { await nova(2); await salva(A); await A.f.evaluate(() => Store.save()); await quieto(A); assert.equal((await os('OS-FICT-2')).descricao, 'Detalhe da B\nDetalhe da A'); }); await fecha(A);
+    await caso('Equipamentos, OS: a leitura ainda não chegou, a fila junta os dois', async () => { await cega(A, true); await nova(2); await salva(A); await cega(A, false); await A.f.evaluate(() => Store.save()); await quieto(A); assert.equal((await os('OS-FICT-2')).descricao, 'Detalhe da B\nDetalhe da A'); }); await fecha(A);
   });
-  if (!so || so === 'inic') await comuns('inic', 'Módulo Iniciativas / Ações', async ({ A, B, quieto, manda, rele, fecha, salva, base }) => {
+  if (!so || so === 'inic') await comuns('inic', 'Módulo Iniciativas / Ações', async ({ A, B, quieto, manda, rele, cega, fecha, salva, base }) => {
     const le = async (L, id) => (await base('iniciativas-base.json'))[L].find(o => o.id === id), achar = (L, id) => `Store.data.${L}.find(x=>x.id==='${id}')`;
     const proj = id => ({ k: 'proj', it: { id, nome: 'Projeto fictício', objetivo: '', dono: '', donoId: '', prazo: null, status: 'ativo' } }), ent = (id, f) => ({ k: 'pjItem', pid: id, lista: 'entregas', it: { id: 'EN1', ...f } });
     await caso('Iniciativas, entrega do projeto: pergunta a fonte, e o número da outra estação fica', async () => { await manda(A, proj('PJ-E1')); await manda(A, ent('PJ-E1', { titulo: 'Entrega fictícia', metrica: '', unidade: 'min', base: 48, depois: 30, fonte: 'Partida' })); await rele(B);
@@ -61,7 +63,7 @@ const comuns = async (rota, titulo, fn) => duas(rota, titulo, async (A, B) => {
     const monta = async (op, form, campo, opB) => { await manda(A, op); await rele(B); await A.f.evaluate(form); await A.f.fill(campo, 'Texto da A'); await manda(B, opB); };
     const par = async (nome, op, form, campo, opB, valor) => {   /* a mesma prova com a leitura feita (pergunta) e sem ela (a fila junta) */
       await caso(nome + ': pergunta e junta os dois', async () => { await monta(op(1), form(1), campo, opB(1)); await rele(A); await salva(A); await responde(A, 'junto'); await quieto(A); assert.equal(await valor(1), 'Texto da B\nTexto da A'); }); await fecha(A);
-      await caso(nome + ': a leitura ainda não chegou, a fila junta os dois', async () => { await monta(op(2), form(2), campo, opB(2)); await salva(A); await A.f.evaluate(() => Store.save()); await quieto(A); assert.equal(await valor(2), 'Texto da B\nTexto da A'); }); await fecha(A); };
+      await caso(nome + ': a leitura ainda não chegou, a fila junta os dois', async () => { await cega(A, true); await monta(op(2), form(2), campo, opB(2)); await salva(A); await cega(A, false); await A.f.evaluate(() => Store.save()); await quieto(A); assert.equal(await valor(2), 'Texto da B\nTexto da A'); }); await fecha(A); };
     await par('Iniciativas, detalhe da ação', n => acao('AC-T' + n), n => `formAcao(${achar('acoes', 'AC-T' + n)})`, '#aD', n => ({ k: 'campos', ac: 'AC-T' + n, f: { descricao: 'Texto da B' }, ev: { tipo: 'edição', para: '' } }), async n => (await le('acoes', 'AC-T' + n)).descricao);
     await caso('Iniciativas, ação: quem muda só os próximos passos não desfaz o detalhe da outra estação', async () => { await monta(acao('AC-T9'), `formAcao(${achar('acoes', 'AC-T9')})`, '#aNx', { k: 'campos', ac: 'AC-T9', f: { descricao: 'Texto da B' }, ev: { tipo: 'edição', para: '' } });
       await salva(A); await A.f.evaluate(() => Store.save()); await quieto(A); const a = await le('acoes', 'AC-T9'); assert.deepEqual([a.descricao, a.proximosPassos], ['Texto da B', 'Texto da A']); }); await fecha(A);

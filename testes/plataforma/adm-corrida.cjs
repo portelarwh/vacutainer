@@ -4,7 +4,7 @@
 const duas = require('./duas-estacoes.cjs');
 duas('portal', 'Módulo Administração', async (A, B) => {
   const falhas = [], conf = (n, o, e) => { const ok = JSON.stringify(o) === JSON.stringify(e); console.log((ok ? 'ok    ' : 'FALHA ') + n + (ok ? '' : ' → ' + JSON.stringify(o) + ' · esperado ' + JSON.stringify(e))); if (!ok) falhas.push(n); };
-  const ler = () => A.p.evaluate(async () => (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Somente-Ficticio')).getDirectoryHandle('00. Bases')).getFileHandle('portal-base.json')).getFile()).text());
+  const ler = async () => JSON.stringify(await A.p.evaluate(() => __ler('portal-base.json')));   /* relê se a outra página troca o arquivo agora */
   const faz = (X, t) => X.f.evaluate(t => Store.commit('Marca fictícia', b => { b.config.marcas = [...(b.config.marcas || []), t]; }, t), t);
   const marcas = async () => (JSON.parse(await ler()).config.marcas || []).slice().sort();
   const aviso = X => X.f.evaluate(() => (document.querySelector('#sumiu') || {}).innerText || ''), dorme = ms => A.p.waitForTimeout(ms);
