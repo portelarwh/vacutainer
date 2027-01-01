@@ -14350,7 +14350,7 @@ const Engine = (() => {
       if (res.modoDia) {   /* LANC-03 · dia lançado por dia: fora da visão por turno; na fatia por catálogo, o dia inteiro quando o catálogo do dia bate */
         if (f.shiftId) { a.diasPorDia = (a.diasPorDia || 0) + 1; continue; }
         const cd = (d.lancDia || {}).catalogId, fam = String(f.catalogId).startsWith('fam:') ? f.catalogId.slice(4) : null;
-        if (cd &amp;&amp; (fam ? (byId(db.catalogs, cd) || {}).familyId === fam : cd === f.catalogId)) { addAgg(a, res.agg); marca(d, antes, res.r); if (res.agg.scrapAny) a.comScrapDia = true; else a.semScrapDia = true; continue; }
+        if (cd &amp;&amp; (fam ? (byId(db.catalogs, cd) || {}).familyId === fam : cd === f.catalogId)) { addAgg(a, res.agg); marca(d, antes, res.r); continue; }
         a.days++; continue;
       }
       for (const sr of res.shifts) {
@@ -21984,7 +21984,8 @@ const HELP = {
   setup: ['Setup', [['Indicadores', 'Para troca de catálogo e de lote: quantidade, média, mediana (metade das trocas abaixo), menor, maior e a variação, no período e na fonte escolhidos. Por par de → para, a mesma conta e o padrão; clique no par para ver cada troca e quanto ficou da média.'], ['Fontes', 'Lançadas: TRC e 3HD do mesmo dia e par de catálogos somam uma troca de catálogo; TRL é troca de lote. Servidor: cada troca medida da última caixa à 1ª caixa do lote seguinte (as longas ficam fora).'], ['O que é?', 'As trocas de catálogo e de lote do período num lugar só: as lançadas no turno (paradas TRC, TRL e 3HD) e as medidas pelo servidor (da última caixa do lote à 1ª caixa do seguinte), com o tempo padrão da Administração ao lado.'], ['Onde fica gravado?', 'Na própria parada do Lançamento: Registrar troca abre a janela de parada já com o tipo TRC, e Registrar no servidor grava a parada TRC ou TRL no dia e no horário medidos. Não há outra base; o OEE conta como sempre.'], ['Padrão', 'Administração › Planta e linha › Tempos de troca (plano), na vigência do mês.'], ['3º turno', 'Contar trocas do 3º turno: marcado, tudo entra nos indicadores (como sempre). Desmarcado, a troca que passa pelo 3º turno (T3 do cadastro de turnos: começa, termina ou atravessa o horário dele) continua registrada e nas listas, mas não conta no tempo total, na média, nos gráficos nem nos pares. Use desmarcado enquanto o 3º turno não roda: o lote que acabou às 22h e só foi trocado às 4h não pesa no indicador. A escolha fica guardada neste navegador. Não muda o Lançamento nem o OEE.']]],
   setupT3: ['Contar trocas do 3º turno', [['Marcado', 'Todas as trocas entram nos indicadores, como sempre.'], ['Desmarcado', 'A troca que passa pelo 3º turno (T3 do cadastro de turnos: começa, termina ou atravessa o horário dele) fica registrada e nas listas, mas não entra no tempo total, na média nem nos gráficos. A Bancada de trocas (Medido no período) também deixa essas trocas de fora.'], ['Um dia só', 'Para ver um dia com o 3º turno contado, marque a opção e filtre o período só naquele dia (De = Até).'], ['Onde fica?', 'Só nesta aba; a escolha fica guardada neste navegador. O Lançamento e o OEE não mudam.']]],
   simPerf: ['Performance da simulação', [['De onde vem?', 'Do P do OEE realizado pela família nos 3 meses antes do mês simulado (o "real" ao lado). Pode mudar à vontade: a simulação não grava nada.'], ['Por que não a meta de OEE?', 'A meta de OEE já inclui trocas e paradas. A simulação soma as trocas, os lotes e o startup à parte; usar a meta contaria essas perdas duas vezes.'], ['E as quebras?', 'Paradas não planejadas (disponibilidade) não entram: a folga do mês é o espaço para elas.']]],
-  simEf: ['Eficiência base da simulação', [['Performance (P)', 'P do OEE realizado pela família nos 90 dias antes do 1º mês da faixa. As paradas não entram: a disponibilidade vem só das janelas dos turnos.'], ['OEE do horário padrão', 'OEE realizado da família nos turnos produtivos cadastrados, sem o tempo das trocas lançadas (TRC, TRL e 3HD), porque a simulação soma as trocas à parte. Inclui as outras paradas e o scrap.'], ['OEE com o 3º turno não produtivo', 'O mesmo OEE, contando também as horas dos turnos marcados "sem produção" (ex.: 3º turno parado) como tempo da linha. Fica mais baixo e mais conservador.'], ['Valor manual', 'O que for digitado por família. Mudar um valor passa para manual.'], ['Grava?', 'Não. Só a simulação usa: nenhum resultado de OEE muda.']]],
+  simEf: ['Eficiência base da simulação', [['Performance (P)', 'P do OEE realizado pela família nos 90 dias antes do 1º mês da faixa. Sem scrap informado, P = OEE ÷ Disponibilidade. As paradas não entram: a disponibilidade vem só das janelas dos turnos.'], ['OEE do horário padrão', 'OEE realizado da família nos turnos produtivos cadastrados, sem o tempo das trocas lançadas (TRC, TRL e 3HD), porque a simulação soma as trocas à parte. Inclui as outras paradas e o scrap.'], ['OEE com o 3º turno não produtivo', 'O mesmo OEE, contando também as horas dos turnos marcados "sem produção" (ex.: 3º turno parado) como tempo da linha. Fica mais baixo e mais conservador.'], ['Valor manual', 'O que for digitado por família. Mudar um valor passa para manual.'], ['Grava?', 'Não. Só a simulação usa: nenhum resultado de OEE muda.']]],
+  simPcp: ['Ordem do PCP e programação do Gel', [['Ordem do PCP', 'As ordens coladas no Plano do mês, pela data de início, sem otimizar. Cada ordem é um lote.'], ['Sugerida', 'As mesmas ordens, com os catálogos juntos na sequência de menor tempo de troca.'], ['Na tela', 'A simulação acima, com a demanda do passo 1.'], ['Mandar ao Gel', 'Abre Gestão de Gel › Programação e simulador com a lista pronta. Nada é gravado antes de conferir lá. Ordem ou lote que já está no Gel não entra de novo.']]],
   simMed: ['Tempo padrão × medido', [['Padrão', 'Os minutos de Administração › Planta e linha › Tempos de troca (plano), na vigência do mês simulado.'], ['Medido', 'Média das paradas de troca lançadas nos 90 dias antes do mês: TRC e 3HD somadas por dia e par de catálogos (catálogo anterior e seguinte), classificadas pela mesma regra; TRL para a troca de lote. Startup não tem medida.'], ['Usar na simulação', 'Marque para simular com o medido em vez do padrão. Para mudar o padrão de vez, ajuste o cadastro na Administração com uma vigência nova.']]],
   planCal: ['Calendário do plano', [['Quais dias contam?', 'Os dias de trabalho marcados (padrão segunda a sábado, como a aba CALC), menos os dias sem produção prevista e os dias sem turno produtivo vigente no cadastro (ex.: sábado depois da jornada 5x2), mais os dias extras.'], ['Quando marcar "sem produção prevista"?', 'Feriados, paradas programadas, inventário: dias em que já se sabe que a linha não roda. O plano é redistribuído pelos dias restantes.'], ['E se o turno foi marcado sem produção?', 'A tela sugere marcar o dia como sem produção prevista. Se foi uma perda (falta de material, quebra), deixe como está: o dia continua contando e a perda aparece no saldo.']]],
   importPlan: ['Importar planos (aba CALC)', [['O que é lido?', 'Para cada mês: primeiro plano, último plano e a quantidade de exceções (coluna EXC) da tabela GERAL da aba CALC.'], ['Como fica na base?', 'Primeiro plano vira o plano inicial e o último plano vira uma revisão, os dois sem detalhamento por catálogo. As exceções entram como quantidade, sem data.'], ['E se o mês já tem plano?', 'É ignorado: a planilha nunca substitui um plano cadastrado na aplicação.']]],
@@ -26835,7 +26836,7 @@ const SimPlano = (() => {
       fam = x.fam; startup();
       const tr = transicao(R, prev, x, opt.usar); let evento = prev ? (tr.min ? `${tr.label} (${dur(tr.min)})` : 'Continuidade') : 'Início do mês';
       if (prev &amp;&amp; prev.code !== x.code) { trocas.push({ de: prev.code, para: x.code, ...tr }); catMin += tr.min || 0; if (tr.min) gasta(tr.min, false, 'troca'); }
-      const L = lotes(x); x.lotes = L; const ef = x.perf > 0 ? x.perf : 1;
+      const L = x.ords ? { arr: x.ords.map(o => o.qty), valido: true } : lotes(x); x.lotes = L;   /* SIM-PLANO-F3: ordem do PCP = um lote */ const ef = x.perf > 0 ? x.perf : 1;
       L.arr.forEach((q, k) => {
         if (k > 0) { const { m } = rLote(x.fam); lotesTroca++; loteMin += m; if (m) gasta(m, false, 'troca'); evento = `Troca de lote (${dur(m)})`; }
         const ini0 = agora(), mins = x.pph ? q / (x.pph * ef) * 60 : 0; prodMin += mins; idealMin += x.pph ? q / x.pph * 60 : 0;
@@ -26848,8 +26849,8 @@ const SimPlano = (() => {
     return { linhas, trocas, capTot, total: prodMin + catMin + loteMin + startupMin, prodMin, idealMin, catMin, loteMin, startupMin, startups, lotesTroca, excesso, termino: excesso > 0 ? null : agora(), fimTr };
   }
   /* N-OEE (26/12/2026): performance da família para simular. Sem scrap informado a Qualidade e a P ficam "—" nas telas; aqui a P é OEE ÷ D (qualidade cheia), como sempre foi, para a família não cair em 100%. */
-  /* Dia lançado por dia sem scrap: continua sem performance da família, como antes da N-OEE (mudar é decisão do responsável). */
-  const perfDe = r => r.semScrapDia &amp;&amp; !r.comScrapDia &amp;&amp; !(r.scrap > 0) ? null : r.P != null ? r.P : r.scrapAusente &amp;&amp; r.D > 0 &amp;&amp; r.oee != null ? r.oee / r.D : null;
+  /* DEC-SIM-SCRAP (autorizado pelo responsável, 01/01/2027, A13): vale também para o dia lançado pelo total do dia; antes essa família caía em 100%. */
+  const perfDe = r => r.P != null ? r.P : r.scrapAusente &amp;&amp; r.D > 0 &amp;&amp; r.oee != null ? r.oee / r.D : null;
   /* 3.2.0 · SIM-PLANO v2: eficiência base dos últimos 90 dias (só da simulação; nenhuma conta do OEE muda).
      P = performance realizada da família (P do OEE). oee = OEE realizado da família sem o tempo das trocas lançadas (TRC, TRL, 3HD), porque a
      simulação soma as trocas à parte: oee ÷ (1 − minutos de troca ÷ tempo planejado). oee3 = o mesmo, contando também as horas dos turnos
@@ -26900,14 +26901,14 @@ const SimPlano = (() => {
   function simular(db, C, plan, inp) {
     const data = plan.month + '-01', K = catalogos(C, data), R = regras(C, data), alertas = [];
     const itens = inp.itens.filter(i => i.on &amp;&amp; i.qty > 0).map(i => { const k = K[i.code]; if (!k) { alertas.push(`Catálogo ${i.code} não está ativo no cadastro em ${U.brDate(data)}: fica fora.`); return null; }
-      const x = { ...k, qty: i.qty, perf: inp.perf[k.fam] != null ? inp.perf[k.fam] : 1 };
+      const x = { ...k, qty: i.qty, perf: inp.perf[k.fam] != null ? inp.perf[k.fam] : 1, ...(i.ords ? { ords: i.ords } : {}) };
       if (!x.pph) alertas.push(`Catálogo ${x.code}: sem PPH nominal na vigência; o tempo de produção fica zero.`);
-      if (!x.loteMax) alertas.push(`Catálogo ${x.code}: sem "Caixas por lote" e "Tubos por caixa"; a quantidade vira um lote só.`);
+      if (!x.loteMax &amp;&amp; !x.ords) alertas.push(`Catálogo ${x.code}: sem "Caixas por lote" e "Tubos por caixa"; a quantidade vira um lote só.`);
       if (!(inp.perf[k.fam] > 0)) alertas.push(`Família ${k.fam || '(sem família)'}: sem performance realizada nos 3 meses antes do mês; usado 100%. Informe a performance esperada na simulação.`);
       return x; }).filter(Boolean);
     const ini = inp.prev ? K[inp.prev] || null : null, fim = inp.fim ? K[inp.fim] || null : null;
     const custo = (a, b) => transicao(R, a, b, inp.usar).min || 0;
-    let seq = inp.modo === 'manual' &amp;&amp; inp.seq ? inp.seq.map(c => itens.find(x => x.code === c)).filter(Boolean).concat(itens.filter(x => !inp.seq.includes(x.code))) : ordem(itens, custo, ini, fim);
+    let seq = inp.modo === 'pcp' ? itens : inp.modo === 'manual' &amp;&amp; inp.seq ? inp.seq.map(c => itens.find(x => x.code === c)).filter(Boolean).concat(itens.filter(x => !inp.seq.includes(x.code))) : ordem(itens, custo, ini, fim);
     const J = janelas(db, plan, inp.paradas), S = cronograma(J, seq, R, ini, { usar: inp.usar, fim });
     for (const x of seq) if (x.lotes &amp;&amp; !x.lotes.valido) alertas.push(`Catálogo ${x.code}: ${fq(x.qty)} não cabe em ${x.lotes.arr.length} lote(s) entre ${fq(x.loteMin)} e ${fq(x.loteMax)}.`);
     for (const t of S.trocas) { if (t.semTempo) alertas.push(`Troca ${t.de} → ${t.para}: sem tempo cadastrado em Tempos de troca (plano); contada como zero.`); else if (t.semComp) alertas.push(`Troca ${t.de} → ${t.para}: tampa ou rolha não cadastradas no catálogo; tratada como "${TIPO_LAB.comp0}".`); }
@@ -26929,7 +26930,7 @@ const simCad = () => Store.S.cadDoc || ((typeof vacDemo !== 'undefined' &amp;&am
    produtivo (sem o tempo das trocas, que a simulação soma à parte) ou valor manual. Trocas: o tempo medido nos lançamentos entra sozinho
    quando há 5 ou mais medições (dá para ligar ou desligar regra por regra). Paradas simuladas, em horas ou dias, ficam só na simulação.
    Tudo em memória: nada é gravado e nenhum resultado de OEE muda. ---------- */
-const SimS = { cenId: null, cmp: false, cmpRes: null, porMes: {}, M: null, base: null, inp: null, res: null, med: null, aberta: false, efModo: 'P', ef: null, perfMan: {}, medAuto: true, usarSel: {}, paradas: [], vista: 'cal', hz: null, semPar: null, pf: null, erro: '' };
+const SimS = { cenId: null, cmp: false, cmpRes: null, porMes: {}, M: null, base: null, inp: null, res: null, med: null, aberta: false, efModo: 'P', ef: null, perfMan: {}, medAuto: true, usarSel: {}, paradas: [], vista: 'cal', hz: null, semPar: null, pcp: null, pf: null, erro: '' };
 const SIM_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const simMesAdd = (M, k) => { const [y, m] = M.split('-').map(Number), t = y * 12 + (m - 1) + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
 const simMesLab = M => `${SIM_MES[+M.slice(5) - 1]}/${M.slice(2, 4)}`;
@@ -26968,7 +26969,7 @@ function simRoda() {
     const I0 = sel ? SimS.inp : SimS.porMes[M], inp = I0 ? { ...I0, perf, usar, prev: I0.prevAuto ? prev : I0.prev, paradas: SimS.paradas } : { itens: simItensDe(M), perf, prev, fim: '', modo: 'auto', seq: null, usar, paradas: SimS.paradas };
     let X = null; try { X = SimPlano.simular(d, C, plan, inp); } catch (e) { SimS.erro = e.message; }
     hz.push({ M, X, tem: inp.itens.some(x => x.on &amp;&amp; x.qty > 0), plano: !!Engine.planFor(d, M, PLAN_LINE), prev: inp.prev });
-    if (sel) { SimS.res = X; SimS.inp.prevUsado = inp.prev; SimS.semPar = null;
+    if (sel) { SimS.res = X; SimS.inp.prevUsado = inp.prev; SimS.semPar = null; try { SimS.pcp = simPcpRoda(d, C, plan, inp); } catch (e) { SimS.pcp = null; SimS.erro = e.message; }
       const PS = SimPlano.paradasDoMes(SimS.paradas), tem = X &amp;&amp; X.J.some(j => j.parMin) || [...PS.dias.keys()].some(k => k.slice(0, 7) === M);
       if (tem) { try { SimS.semPar = SimPlano.simular(d, C, plan, { ...inp, paradas: [] }); } catch (e) { } } }
     if (X &amp;&amp; X.seq.length) prev = X.seq[X.seq.length - 1].code;
@@ -27042,7 +27043,43 @@ function simSecao(M) {
     ${simCenBarra()}
     <p class="q">1 · escolha o mês na faixa · 2 · ajuste as premissas · 3 · veja a distribuição no calendário ou no Gantt. Ocupação = horas necessárias (produção + trocas, lotes e startup) ÷ horas disponíveis dos turnos no calendário.</p>
     <div class="sim-hz" role="group" aria-label="Próximos 6 meses">${hz}</div>
-    <div class="sim-grid"><div>${p1}${p2}${p3}</div><div class="sim-main">${res}${vista}${X ? simResultado(X) : ''}</div></div></section>`;
+    <div class="sim-grid"><div>${p1}${p2}${p3}</div><div class="sim-main">${res}${vista}${X ? simPcpHtml(X) + simResultado(X) : ''}</div></div></section>`;
+}
+/* ---------- SIM-PLANO-F3 (01/01/2027; docs/PLANO-SIMULADOR.md, fase 3): a ordem do PCP colada no Plano do mês, avaliada como está (sem otimizar), ao
+   lado da sugerida com as mesmas ordens; e a programação vai pronta para Gestão de Gel › Programação e simulador. Cada ordem é um lote. Nada é
+   gravado aqui: o Gel abre a lista, a pessoa confere e é ele que grava a base dele. ---------- */
+function simOrdensPcp(d, plan) {
+  return (plan.orders || []).filter(o => !o.outOfPlan &amp;&amp; +o.qty > 0).map((o, i) => { const c = o.catalogId ? Engine.byId(d.catalogs, o.catalogId) : null; return { i, code: String(c ? c.code : o.code || ''), qty: +o.qty, ordem: String(o.order || ''), lote: String(o.lot || ''), ini: o.start || '' }; })
+    .sort((a, b) => a.ini === b.ini ? a.i - b.i : !a.ini ? 1 : !b.ini ? -1 : a.ini < b.ini ? -1 : 1);
+}
+function simPcpRoda(d, C, plan, inp) {
+  const O = simOrdensPcp(d, plan); if (!O.length) return null;
+  const junta = (L, o, x) => { if (x) { x.qty += o.qty; x.ords.push(o); } else L.push({ code: o.code, qty: o.qty, on: true, ords: [o] }); return L; };
+  const blocos = O.reduce((L, o) => junta(L, o, L.length &amp;&amp; L[L.length - 1].code === o.code ? L[L.length - 1] : null), []), unicos = O.reduce((L, o) => junta(L, o, L.find(x => x.code === o.code)), []);
+  return { O, X: SimPlano.simular(d, C, plan, { ...inp, itens: blocos, modo: 'pcp', seq: null }), Y: SimPlano.simular(d, C, plan, { ...inp, itens: unicos, modo: 'auto', seq: null }) };
+}
+function simPcpHtml(X) {
+  const P = SimS.pcp, tem = [['tela', 'Na tela', 'demanda do passo 1', X]]; if (P) tem.unshift(['pcp', 'Ordem do PCP', `${P.O.length} ordem(ns), como coladas`, P.X], ['sug', 'Sugerida', 'mesmas ordens, menor troca', P.Y]);
+  const L = tem.filter(x => x[3].seq.length), f2 = n => String(n).padStart(2, '0'), fim = t => t ? `${U.brDate(simIso(t))} ${f2(t.getHours())}:${f2(t.getMinutes())}` : 'não cabe no mês', soma = x => x.seq.reduce((t, i) => t + i.qty, 0);
+  if (!L.length) return '';
+  let txt = `<p class="small muted">Sem ordens do PCP em ${simMesLab(SimS.M)}: cole o plano do PCP em Plano do mês para comparar.</p>`;
+  if (P) { const g = P.X.S.catMin - P.Y.S.catMin, dif = soma(X) - P.O.reduce((t, o) => t + o.qty, 0), av = P.X.alertas.filter(a => /não está ativo no cadastro|sem tempo cadastrado/.test(a)), semIni = P.O.filter(o => !o.ini).length;
+    txt = `<p class="small" id="simPcpTxt"><b>${g > 0.5 ? `A ordem sugerida gasta ${SimPlano.dur(g)} a menos em trocas de catálogo.` : 'A ordem do PCP já é a de menor tempo de troca.'}</b>${Math.abs(dif) >= 1 ? ` As ordens somam ${fq(soma(X) - dif)} ${esc(unitLbl())}; a demanda do passo 1, ${fq(soma(X))}.` : ''}${semIni ? ` ${semIni} ordem(ns) sem data de início: ficam no fim.` : ''}</p>${av.length ? `<ul class="small">${av.map(a => `<li class="bad">${esc(a)}</li>`).join('')}</ul>` : ''}`; }
+  return `<div class="sim-vista" id="simPcp"><div class="sim-vh"><b>Ordem do PCP e programação do Gel</b> ${ib('simPcp')}</div>${txt}
+    <div class="tw"><table data-nosort="1" id="simPcpT"><thead><tr><th>Ordem</th><th>Sequência</th><th class="n">Trocas</th><th class="n">Necessário</th><th class="n">Ocupação</th><th>Término</th></tr></thead><tbody>${L.map(([k, n, sub, x]) => { const o = simOcc(x); return `<tr data-simpcp="${k}"><td><b>${n}</b><br><span class="small muted">${sub}</span><br><button type="button" class="btn sm" data-simgel="${k}" style="margin-top:4px" aria-label="Mandar ao Gel: ${n}">Mandar ao Gel</button></td><td style="white-space:normal">${x.seq.map(i => simPill(i.code)).join(' → ')}</td><td class="n">${x.S.trocas.length} · ${SimPlano.dur(x.S.catMin)}</td><td class="n">${simH(x.S.total)}</td><td class="n${o > 1 ? ' bad' : ''}">${o != null ? U.pct(o, 0) : '—'}</td><td>${fim(x.S.termino)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+/* programação para o Gel: uma linha por ordem do PCP (com ordem e lote) ou, sem ordem que bata com a quantidade, por lote da simulação (número em branco).
+   O 1º de cada catálogo leva o dia previsto: o Gel só o usa quando o lote de antes não entra lá (ex.: catálogo sem gel no meio), para não adiantar o resto. */
+function simProgGel(k) {
+  const P = SimS.pcp, X = k === 'tela' ? SimS.res : P &amp;&amp; (k === 'pcp' ? P.X : P.Y); if (!X) return null;
+  const casa = x => { const L = P ? P.O.filter(o => o.code === x.code) : []; return L.length &amp;&amp; Math.abs(L.reduce((t, o) => t + o.qty, 0) - x.qty) < 1 ? L : null; }, j = X.J.find(d => d.segs.length); let n = 0;
+  return { id: U.uid('pg'), m: SimS.M, i: j ? j.date : '', L: X.seq.flatMap(x => { const L = x.ords || casa(x), t = (X.S.linhas[n] || {}).ini, dia = t ? simIso(t) : ''; n += x.lotes.arr.length;
+    return (L ? L.map(o => [x.code, Math.round(o.qty), o.ordem, o.lote]) : x.lotes.arr.filter(q => q > 0).map(q => [x.code, Math.round(q), '', ''])).map((l, i) => i ? l : [...l, dia]); }) };
+}
+function simGelIr(k) {
+  const g = simProgGel(k); if (!g || !g.L.length) return; if (g.L.length > 200) return toast('São mais de 200 lotes: confira as quantidades e o tamanho do lote.', true);
+  const s = systems().find(x => x.id === 'gel') || { id: 'gel', html: 'Gestão-Gel-Vacutainer.html' }, u = sysHref(s, 'progpcp=' + encodeURIComponent(JSON.stringify(g)));
+  if (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ir) vacDemo.ir(u); else location.href = u;
 }
 const dur0 = m => { m = Math.round(m || 0); return m >= 60 ? `${U.fmt(Math.round(m / 6) / 10, 1)} h` : `${m} min`; };
 const simIso = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
@@ -27176,6 +27213,7 @@ function simLigar(root) {
   };
   q('#simRoda').onclick = () => { SimS.hz = null; try { simRoda(); } catch (e) { toast('Não consegui simular: ' + e.message, true); } redesenha(); };
   if (q('#simCsv')) q('#simCsv').onclick = simCsv;
+  root.querySelectorAll('[data-simgel]').forEach(b => b.onclick = () => simGelIr(b.dataset.simgel));
 }
 /* ---------- 3.2.1 · SIM-CEN (pedido do responsável, 01/12/2026): cenários salvos da simulação. Ficam na base da Produção (bloco aditivo
    db.simCenarios, mesma gravação da base: releitura, backup, fila e auditoria). Guardam só as ENTRADAS (demanda de cada mês, eficiência, tempos
@@ -27211,7 +27249,7 @@ function simCenExcluir(id) {
 }
 /* comparação: os mesmos 6 meses da faixa, cada cenário recalculado com os dados de hoje (as entradas trocam só durante a conta) */
 function simComparar() {
-  const K = ['porMes', 'efModo', 'perfMan', 'medAuto', 'usarSel', 'paradas', 'M', 'inp', 'hz', 'res', 'semPar', 'erro'], bk = {}; for (const k of K) bk[k] = SimS[k];
+  const K = ['porMes', 'efModo', 'perfMan', 'medAuto', 'usarSel', 'paradas', 'M', 'inp', 'hz', 'res', 'semPar', 'pcp', 'erro'], bk = {}; for (const k of K) bk[k] = SimS[k];
   const linha = (nome, hz, atual) => ({ nome, atual, occ: (hz || []).map(h => ({ M: h.M, tem: h.tem, o: h.tem ? simOcc(h.X) : null, f: h.X ? h.X.S.capTot - h.X.S.total : null })) });
   const out = [linha('Na tela (atual)', SimS.hz, true)];
   try { for (const c of simCenarios()) { simAplicaEntradas(c.entradas); SimS.M = SimS.base; SimS.inp = SimS.porMes[SimS.base] || (SimS.porMes[SimS.base] = simInpNovo(SimS.base)); SimS.hz = null; simRoda(); out.push({ ...linha(c.nome, SimS.hz, false), id: c.id }); } }
@@ -37020,7 +37058,7 @@ function gelExports0(){try{GelCad.aplicar()}catch(e){}derive();const c=S.config;
 /* ---- links profundos: #lp=… abre o barril, #ordem=… abre o resumo da ordem ---- */
 /* E5 · pasta conectada para a ficha comum (kit) */
 function vacPastaAtual(){return FS.base||null}
-function hashParse(){let h='';try{h=decodeURIComponent((location.hash||'').replace(/^#/,''))}catch(e){h=(location.hash||'').replace(/^#/,'')}const r=h.match(/^relgel(?:&amp;(.*))?$/i);if(r){const P=new URLSearchParams(r[1]||'');return{k:'relgel',de:P.get('de')||'',ate:P.get('ate')||'',foco:P.get('foco')==='perdas'?'perdas':'gel'}}const m=h.match(/^(lp|ordem|wo)=([\w.\-]+)/i);return m?{k:m[1].toLowerCase()==='lp'?'lp':'ordem',v:m[2]}:null}
+function hashParse(){let h='';try{h=decodeURIComponent((location.hash||'').replace(/^#/,''))}catch(e){h=(location.hash||'').replace(/^#/,'')}const r=h.match(/^relgel(?:&amp;(.*))?$/i);const pp=h.match(/^progpcp=(.+)$/s);if(pp){try{const v=JSON.parse(pp[1]);return v&amp;&amp;Array.isArray(v.L)?{k:'progpcp',v}:null}catch(e){return null}}if(r){const P=new URLSearchParams(r[1]||'');return{k:'relgel',de:P.get('de')||'',ate:P.get('ate')||'',foco:P.get('foco')==='perdas'?'perdas':'gel'}}const m=h.match(/^(lp|ordem|wo)=([\w.\-]+)/i);return m?{k:m[1].toLowerCase()==='lp'?'lp':'ordem',v:m[2]}:null}
 const hashReady=()=>S.mode==='file'||S.mode==='db'||S.mode==='demo'||(S.mode==='local'&amp;&amp;!FS_OK());
 function hashClear(){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 function hashTry(){const q=ui.hashGo;if(!q||$('#ov'))return;
@@ -37030,6 +37068,8 @@ function hashTry(){const q=ui.hashGo;if(!q||$('#ov'))return;
     if(ok(q.de)&amp;&amp;ok(q.ate)){o.pre='custom';o.from=q.de<=q.ate?q.de:q.ate;o.to=q.de<=q.ate?q.ate:q.de}
     if(q.foco==='perdas'){o.mode='cus';o.secs=GR_PERDAS.slice()}else if(o.mode==='cus'&amp;&amp;String(o.secs)===String(GR_PERDAS))o.mode=LS.get('fifo.gelMode')||'res';
     Promise.resolve(GelProd.ler&amp;&amp;GelProd.ler()).catch(()=>{}).then(()=>{if(!$('#ov'))openGelReport();if(!GelProd.oee)setTimeout(()=>GelProd.ler(),1000)});return}
+  /* SIM-PLANO-F3: programação mandada pela simulação da Produção; cada pedido abre uma vez */
+  if(q.k==='progpcp'){if(!hashReady())return;ui.hashGo=null;hashClear();const V=ui.progVisto||(ui.progVisto=new Set());if(V.has(q.v.id))return;V.add(q.v.id);if(visibleTabs().some(t=>t[0]==='sim')){ui.tab='sim';render()}openProgPcp(q.v);return}
   const found=q.k==='lp'?(S.lps.has(q.v)||S.closed.has(q.v)):!!gelOrder(q.v);
   if(found){ui.hashGo=null;hashClear();if(q.k==='lp')openDetail(q.v);else openOrder(q.v);return}
   if(hashReady()){ui.hashGo=null;hashClear();toast(q.k==='lp'?`LP ${q.v} não está na base do Gel.`:`Ordem ${q.v} sem registro no Gel (histórico SAP, PCP ou Ordens × lotes).`)}}
@@ -40432,6 +40472,20 @@ function openPcpTotal(){
       await pcpSave({lots:P.lots.concat(add),plans:(P.plans||[]).concat({id:planId,cat,size:parseTubes($('#ptSize').value),createdAt:nowDT()})},`${add.length} lote(s) criado(s).`);closeModal()});
   });
 }
+/* SIM-PLANO-F3 (01/01/2027) · programação que a simulação da Produção mandou (ordens do PCP ou lotes simulados, na sequência): a pessoa confere e o Gel grava.
+   Não entra de novo o que já está aqui: mesma ordem, mesmo lote ou, sem número, o mesmo lote simulado do mês (id fixo). Lote sem início começa quando o anterior termina. */
+function progPcpLinhas(v){const P=pcpCfg(),nk=s=>String(s??'').trim(),cont={};
+ return v.L.slice(0,200).map(l=>{const[num,qt,ordem,lote,dia]=[nk(l&amp;&amp;l[0]),Math.round(+(l&amp;&amp;l[1]))||0,nk(l&amp;&amp;l[2]),nk(l&amp;&amp;l[3]),/^\d{4}-\d{2}-\d{2}$/.test(l&amp;&amp;l[4]||'')?l[4]:''],c=S.catalogs.find(x=>nk(x.num)===num),k=cont[num]=(cont[num]||0)+1,n=!!(ordem||lote),pre='sim-'+nk(v.m)+'-'+num+'-',id=n?'':pre+k;
+  const ja=P.lots.find(x=>n?(ordem&amp;&amp;nk(x.ord)===ordem)||(lote&amp;&amp;nk(x.lot)===lote):x.id===id),sem=n&amp;&amp;c&amp;&amp;P.lots.some(x=>x.cat===c.id&amp;&amp;!x.done&amp;&amp;!nk(x.ord)&amp;&amp;!nk(x.lot)&amp;&amp;String(x.id).startsWith(pre));
+  const st=!(qt>0)?'sem quantidade':!c?'fora do cadastro do Gel':c.active===false?'catálogo fora de uso':ja?'já está no Gel'+(Math.abs(+ja.size-qt)>=1?' com '+nf0.format(ja.size):''):'';
+  return{num,qt,ordem,lote,dia,c,id,pode:!st,marca:!st&amp;&amp;!sem,st:st||(sem?'já há lote deste catálogo sem número: confira':'novo')}})}
+function openProgPcp(v){const ini=/^\d{4}-\d{2}-\d{2}$/.test(v.i||'')?v.i:'',mes=/^\d{4}-\d{2}$/.test(v.m||'')?v.m.slice(5)+'/'+v.m.slice(0,4):'';const L=progPcpLinhas(v),pode=vacPodeAqui('lancar'),nv=L.filter(x=>x.pode).length;
+ modal('Programação da Produção'+(mes?' · '+mes:''),`<p class="sub" style="margin:0">Veio da simulação do plano, nesta sequência. ${nv?`Confira e adicione: os lotes entram no fim da fila${ini?', a partir de '+fmtD(ini):''}. Catálogo sem gel não entra; o lote depois dele guarda o dia previsto.`:'Não há lote novo para adicionar.'}</p>
+  <div class="tw" style="max-height:50vh;overflow:auto"><table id="pgT"><caption class="cv"><span>Lotes recebidos</span></caption><thead><tr><th scope="col"></th><th scope="col">Catálogo</th><th scope="col">Ordem</th><th scope="col">Lote</th><th scope="col" class="n">Tubos</th><th scope="col">Situação</th></tr></thead><tbody>${L.map((x,i)=>`<tr${x.pode?'':' style="color:var(--muted)"'}><td><input type="checkbox" data-pgi="${i}" ${x.marca&amp;&amp;pode?'checked':''} ${x.pode&amp;&amp;pode?'':'disabled'} aria-label="Adicionar ${esc(x.num)} ${esc(x.ordem||x.lote)}"></td><td>${x.c?catPill(x.c.id):esc(x.num)}</td><td class="mono">${esc(x.ordem)||'—'}</td><td class="mono">${esc(x.lote)||'—'}</td><td class="n">${nf0.format(x.qt)}</td><td>${esc(x.st)}</td></tr>`).join('')}</tbody></table></div>${pode?'':'<div class="alert">Seu perfil não permite lançar nesta página.</div>'}<div id="pgErr"></div>`,
+  `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="pgGo" ${nv&amp;&amp;pode?'':'disabled'}>Adicionar</button>`,()=>{
+   const qts=()=>$$('#pgT [data-pgi]:checked').map(b=>+b.dataset.pgi),conta=()=>{const n=qts().length;$('#pgGo').textContent=n?`Adicionar ${n} lote${n>1?'s':''}`:'Adicionar';$('#pgGo').disabled=!n||!pode};$$('#pgT [data-pgi]').forEach(b=>b.addEventListener('change',conta));conta();
+   $('#pgGo').addEventListener('click',async()=>{if(!vacPodeAqui('lancar'))return;const A=progPcpLinhas(v),S0=qts().filter(i=>A[i].pode),add=S0.map((k,i)=>{const x=A[k],ds=!i?(k&amp;&amp;x.dia)||ini:S0[i-1]===k-1?'':x.dia;return{id:x.id||'pl-'+uid(),cat:x.c.id,size:x.qt,lot:x.lote,ord:x.ordem,start:ds,startFixed:!!ds,done:false,createdAt:ini||todayISO()}});
+    if(!add.length){$('#pgErr').innerHTML='<div class="alert">Estes lotes já entraram no Gel.</div>';return}$('#pgGo').disabled=true;await pcpSave({lots:pcpCfg().lots.concat(add)},`${add.length} lote(s) adicionado(s) à programação.`);if($('#pgGo'))closeModal()})})}
 // configuração: turnos com vigência, meta e capacidade
 // lote em produção para o registro do dia (segue o lote até acabar)
 
@@ -47619,6 +47673,7 @@ window.VAC_GUIA.inic = {
 .l3-k .s{font-size:12.5px;color:var(--muted)}
 .l3-lay{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--sp-12,12px);align-items:start}
 @media(max-width:1250px){.l3-lay{grid-template-columns:minmax(0,1fr)}}
+#ficha .l3-volta{display:none;height:auto;min-height:44px;width:100%;justify-content:center}@media(max-width:1250px){#ficha .l3-volta{display:inline-flex}}body.l3-sobre #ficha .l3-volta{display:none}   /* MAPA-PULA: com a ficha embaixo da planta, o botão Voltar ao mapa */
 .l3-map{padding:0;overflow:hidden}
 .l3-mh{display:flex;gap:var(--sp-8,8px) var(--sp-12,12px);align-items:center;flex-wrap:wrap;padding:var(--sp-12,12px) var(--sp-16,16px);border-bottom:1px solid var(--line)}
 .l3-mh h3{margin:0;font-size:17px;font-weight:700}.l3-mh p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
@@ -51764,12 +51819,22 @@ window.addEventListener('beforeunload',ev=>{if(cilMtSujo()){ev.preventDefault();
 /* rolagem na casca: o quadro tem a altura do conteúdo e quem rola é a página de fora; ali scrollTo(0, 0) quer dizer "volte ao topo" (NAV-03).
    Redesenhar a mesma tela da limpeza não volta ao topo; trocar de aba, de parte ou de execução continua voltando. */
 let cilTela='';
-function cilMesmaTela(){const S=App.cil||{},k=App.tab==='cil'?[S.sub,S.e&amp;&amp;S.e.id].join('|'):'',m=!!k&amp;&amp;k===cilTela;cilTela=k;return m}
+function cilMesmaTela(){const S=App.cil||{},k=App.tab==='cil'?[S.sub,S.e&amp;&amp;S.e.id].join('|'):App.tab==='mapa'||App.tab==='config'?App.tab:'',m=!!k&amp;&amp;k===cilTela;cilTela=k;return m}
 const cilQuadro=()=>{try{const q=window.frameElement;return q&amp;&amp;q.offsetHeight?q:null}catch(e){return null}};
 /* redesenha e devolve o foco ao botão tocado, sem rolar */
 function cilNoLugar(sel){render();const e=$(sel);if(e)e.focus({preventScroll:true})}
 /* mostra o começo de um bloco abaixo das barras fixas; na casca rola a página de fora, porque o quadro ainda não cresceu com o conteúdo novo */
 function cilAoTopo(e){const q=cilQuadro();if(!q)return e.scrollIntoView({block:'start'});const y=q.getBoundingClientRect().top+e.getBoundingClientRect().top+parent.scrollY-180;parent.scrollTo(0,Math.max(0,y))}
+/* MAPA-PULA (01/01/2027) · clicar num ponto não joga a tela para o topo: a planta fica onde está e a tela só anda o que falta para mostrar o que o clique abriu.
+   No quadro da casca quem rola é a página de fora; a parte útil começa abaixo das barras fixas dela. */
+function telaUtil(){const q=cilQuadro(),w=q?parent:window;let t=0;if(q)for(const e of w.document.querySelectorAll('.topbar,.module-toolbar')){const p=w.getComputedStyle(e).position,b=e.getBoundingClientRect();if((p==='sticky'||p==='fixed')&amp;&amp;b.height&amp;&amp;b.top<t+2)t=Math.max(t,b.bottom)}
+ return{w,y:q?q.getBoundingClientRect().top:0,t:t+8,h:w.innerHeight}}
+function telaAndar(w,d){if(Math.abs(d)>1)w.scrollBy({top:d,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+/* mostra o começo de e; abaixo da dobra, sobe até o meio da tela, para a planta continuar à vista */
+function telaMostra(e){if(!e||App.sobre)return;const u=telaUtil(),r=e.getBoundingClientRect(),a=r.top+u.y,z=a+Math.min(r.height,200);if(a<u.t)telaAndar(u.w,a-u.t);else if(z>u.h)telaAndar(u.w,a-Math.max(u.t,u.h*.45))}
+function telaPino(){const e=pinoDoMapa(App.sel)||$('.l3-vp');if(!e)return;const u=telaUtil(),r=e.getBoundingClientRect();telaAndar(u.w,r.top+r.height/2+u.y-(u.t+u.h)/2);if(e.matches('button'))e.focus({preventScroll:true})}
+/* ponto com filhos: o 1º clique aproxima e mostra os filhos na planta; sem mais o que aproximar, mostra a ficha */
+function telaPonto(){const z=App.zoom;if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.zoom!==z)telaPino();else telaMostra($('#ficha'))}
 /* barra [data-cilpe] no pé da janela também dentro da casca, onde position:sticky não alcança */
 function cilPe(){const q=cilQuadro();if(!q)return;const v=parent.innerHeight-q.getBoundingClientRect().top;$$('[data-cilpe]').forEach(b=>{b.style.transform='';const x=b.getBoundingClientRect(),c=b.parentElement.getBoundingClientRect(),d=Math.min(x.bottom-v,x.top-c.top);if(d>0)b.style.transform=`translateY(${-d}px)`})}
 try{if(window.frameElement)for(const e of['scroll','resize'])parent.addEventListener(e,()=>{if(App.tab==='cil')requestAnimationFrame(cilPe)},{passive:true});if(window.frameElement)new ResizeObserver(()=>{if(App.tab==='cil')cilPe()}).observe(document.body)}catch(e){}
@@ -51957,7 +52022,7 @@ function fichaPonto(N){const p=P(App.sel)||pontos()[0];if(!p)return'';const r=N.
  const acs=((Ext.inic&amp;&amp;Ext.inic.acoes)||[]).filter(a=>acAberta(a)&amp;&amp;(a.vinculos||[]).some(v=>(v.tipo==='equipamento'&amp;&amp;m[String(v.cod)]===p.id)||(v.tipo==='ponto'&amp;&amp;String(v.cod)===p.id))).slice(0,5);
  const eq1=E.lista[0]||'',h=(s,hash)=>{const x=(typeof systems==='function'?systems():[]).find(y=>y.id===s);return x&amp;&amp;typeof sysHref==='function'?sysHref(x,hash):'#'};
  const nova={titulo:'',descricao:'',origem:{tipo:'linha360',ref:'ponto|'+p.id,resumo:`Ponto ${numeroPonto(p)} · ${p.nome} · ${nf(r.min)} min parados de ${br(de)} a ${br(ate)}`,link:vacAquiHref('ponto='+p.id)},vinculos:[{tipo:'ponto',cod:p.id}].concat(E.lista.map(c=>({tipo:'equipamento',cod:c}))).concat(App.f.ordem?[{tipo:'ordem',cod:App.f.ordem}].concat((ordensPeriodo().find(o=>o.ordem===App.f.ordem)||{}).lote?[{tipo:'lote',cod:ordensPeriodo().find(o=>o.ordem===App.f.ordem).lote}]:[]):[])};   /* 1.0.1 · com o filtro Ordem · lote ligado, a ação nasce ligada à ordem e ao lote */
- return`<aside class="card l3-fi" id="ficha" aria-label="Ficha do ponto selecionado"><div><div class="eb">Ponto ${esc(numeroPonto(p))} · fluxo ${esc((FLUXOS[p.fluxo]||['—'])[0])}</div><h3>${esc(p.nome)}</h3>
+ return`<aside class="card l3-fi" id="ficha" aria-label="Ficha do ponto selecionado"><button type="button" class="b l3-volta" data-volta>↑ Voltar ao mapa</button><div><div class="eb">Ponto ${esc(numeroPonto(p))} · fluxo ${esc((FLUXOS[p.fluxo]||['—'])[0])}</div><h3>${esc(p.nome)}</h3>
   <div class="small muted">${E.lista.length?E.lista.map(c=>`<span class="code">${esc(c)}</span> ${esc(eqNome(c))}`).join(' · ')+(E.sugerido?' <span class="pill warn" title="Vínculo sugerido pelo nome; confirme em Configuração">sugerido</span>':''):'Sem equipamento do cadastro vinculado · <a href="#aba=config">vincular</a>'}</div></div>
   <div class="l3-tl"><div class="g"><small>Tempo parado no período</small><b>${dado(Ext.par,nf(r.min)+' min')}</b></div><div><small>Ocorrências</small><b>${dado(Ext.par,nf(r.oc))}</b></div><div><small>Quebras</small><b>${dado(Ext.par,nf(r.queb))}</b></div>
    <div><small>OS abertas</small><b>${dado(Ext.equip,nf(r.os))}</b>${r.osAtr?` <span class="pill crit">${r.osAtr} atrasada(s)</span>`:''}</div><div><small>Ações abertas</small><b>${dado(Ext.inic,nf(r.ac))}</b>${r.acAtr?` <span class="pill crit">${r.acAtr} atrasada(s)</span>`:''}</div></div>
@@ -52351,16 +52416,17 @@ function ligar(){if(App.tab==='config'&amp;&amp;fmPode('configurar'))$('#cv').on
  {const cv=$('#cv');if(cv)cv.addEventListener('click',e=>{if(App.cart&amp;&amp;!e.target.closest('.l3-cart,[data-pin],[data-pcont]')){App.cart=null;render()}})}on('#cZonas','onchange',e=>{App.zonas=e.target.checked;if(!App.zonas)App.zona=null;render()});
  on('#zMais','onclick',()=>{App.zoom=Math.min(zMax(),+(App.zoom+(App.zoom>=2?.5:.25)).toFixed(2));render()});on('#zMenos','onclick',()=>{App.zoom=Math.max(1,+(App.zoom-(App.zoom>2?.5:.25)).toFixed(2));render()});on('#zLimpa','onclick',()=>{App.zona=null;render()});
  $$('[data-chip]').forEach(b=>b.onclick=()=>{const k=b.dataset.chip;if(k==='turno'||k==='todos')App.f.turno='';if(k==='ordem'||k==='todos')App.f.ordem='';if(k==='fluxo'||k==='todos')App.fluxo='';if(k==='zona'||k==='todos')App.zona=null;render()});
- $$('[data-irp]').forEach(a=>a.onclick=e=>{e.preventDefault();App.sel=a.dataset.irp;render()});
- $$('.l3-ch .bar').forEach(b=>b.onclick=()=>{const k=b.dataset.bar;if(b.closest('#gArea')){App.zonas=true;App.zona=App.zona===k?null:k}else App.sel=k;render()});
+ $$('[data-irp]').forEach(a=>a.onclick=e=>{e.preventDefault();App.sel=a.dataset.irp;render();telaMostra($('#ficha'))});
+ $$('[data-volta]').forEach(b=>b.onclick=telaPino);
+ $$('.l3-ch .bar').forEach(b=>b.onclick=()=>{const k=b.dataset.bar;if(b.closest('#gArea')){App.zonas=true;App.zona=App.zona===k?null:k;render();telaMostra($('.l3-map'))}else{App.sel=k;render();telaMostra($('#ficha'))}});
  $$('.zona').forEach(z=>{const f=()=>{if(App.desenho)return;if(App.tab==='config'){App.areaSel=z.dataset.zona}else App.zona=App.zona===z.dataset.zona?null:z.dataset.zona;render()};z.onclick=f;z.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
- if(App.tab==='mapa')$$('[data-pcont]').forEach(c=>{const f=()=>{App.sel=c.dataset.pcont;App.cart=null;if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render()};c.onclick=f;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+ if(App.tab==='mapa')$$('[data-pcont]').forEach(c=>{const f=()=>{App.sel=c.dataset.pcont;App.cart=null;telaPonto()};c.onclick=f;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
  ligarFotos();
  const vp=$('.l3-vp');if(vp)vp.onwheel=e=>{if(!e.ctrlKey)return;e.preventDefault();if(App._roda)return;App._roda=1;requestAnimationFrame(()=>{App._roda=0});const z0=App.zoom,z=+Math.max(1,Math.min(zMax(),z0*(e.deltaY<0?1.25:.8))).toFixed(2);if(z===z0)return;
   const xy=pctDe(e),r=vp.getBoundingClientRect();App.zoom=z;App.centro=[xy[0],xy[1],e.clientX-r.left,e.clientY-r.top];render()};
  /* pinos e postos: clique seleciona; no modo de edição, arrastar grava a posição */
  const arrastar=(el,salvar)=>{el.onpointerdown=e=>{if(!App.edit||e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const F={...velhaFoto(el.dataset.pin||el.dataset.posto),tudo:1};let xy=null;const fim=()=>{el.onpointermove=el.onpointerup=el.onpointercancel=null};el.onpointermove=ev=>{xy=pctDe(ev);el.style.left=xy[0]+'%';el.style.top=xy[1]+'%'};el.onpointercancel=()=>{fim();if(xy)render()};el.onpointerup=()=>{fim();if(!xy)return;if(fmPode('configurar'))salvar(xy,F);else{render();fmSemPerm('configurar')}}}};   /* F: a base que a pessoa via ao pegar; se outra estação moveu o mesmo no meio, a faixa avisa (LINHA-R01-VELHA) */
- $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,(xy,foto)=>{const p=P(b.dataset.pin);if(!p){render();return toast(`Ponto ${numInativo(b.dataset.pin)} desativado: nada foi gravado.`,1)}Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true,foto});toast(`Ponto ${numeroPonto(p)} movido`)})});
+ $$('[data-pin]').forEach(b=>{b.onclick=e=>{if(App.edit||App.desenho)return;App.sel=b.dataset.pin;if(App.tab==='mapa'&amp;&amp;ehEst(App.camada))App.cart=App.cart===App.sel?null:App.sel;if(App.tab==='config')menuLocal(e);else if(App.tab==='mapa'){if(!ehEst(App.camada))return telaPonto();if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.cart&amp;&amp;innerWidth<=760){const m=$('.l3-cart-m');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})}}};arrastar(b,(xy,foto)=>{const p=P(b.dataset.pin);if(!p){render();return toast(`Ponto ${numInativo(b.dataset.pin)} desativado: nada foi gravado.`,1)}Store.commit({k:'ponto',it:{id:p.id,x:xy[0],y:xy[1]}},{silencio:true,foto});toast(`Ponto ${numeroPonto(p)} movido`)})});
  $$('button[data-posto]').forEach(b=>{b.onclick=()=>{if(App.edit)return;App.posto=b.dataset.posto;render()};arrastar(b,(xy,foto)=>{Store.commit({k:'posto',it:{id:b.dataset.posto,x:xy[0],y:xy[1]}},{silencio:true,foto});toast(`Posto ${b.dataset.posto} movido`)})});
  $$('tr[data-posto]').forEach(r=>r.onclick=()=>{App.posto=r.dataset.posto;render()});
  const mostra=(L,id)=>velhaFoto((L.find(x=>x.id===id)||L[0]||{}).id);App.vistas={fPosto:$('#fPosto')?mostra(postos(),App.posto):null,fArea:$('#fArea')?mostra(areas(),App.areaSel):null,fChk:null};   /* o que cada formulário mostra (velhaFoto); o telaGuarda mantém os campos tocados do que tem rascunho */
@@ -52452,7 +52518,7 @@ function rota(){const h=location.hash.slice(1);if(!h)return;const i=h.indexOf('=
  if(k==='caixa'&amp;&amp;v==='cadastro'){App.tab='config';history.replaceState(history.state,'','#aba=config');render();setTimeout(()=>CadProp.abrir(),120);return}   /* Entrega 5b · Cadastro de campo: passo 2 */
  if(k==='camada'){const cv=q[0],pv=(q[1]||'').startsWith('ponto=')?q[1].slice(6):'';
   if(ehEst(cv)||CAMADAS.some(c=>c[0]===cv)){App.tab='mapa';App.camada=cv;if(pv&amp;&amp;P(pv))App.sel=String(pv);history.replaceState(history.state,'','#aba=mapa');return render()}}
- if(k==='ponto'&amp;&amp;P(v)){App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');return render()}}
+ if(k==='ponto'&amp;&amp;P(v)){const m=App.tab==='mapa';App.tab='mapa';App.sel=String(v);history.replaceState(history.state,'','#aba=mapa');render();if(m)telaMostra($('#ficha'));return}}
 /* Entrega 4 · no modo sobre, hashchange atrasado (a rota já foi aplicada e o endereço trocado por replaceState) não tira o modo sobre */
 window.addEventListener('hashchange',e=>{if(App.sobre&amp;&amp;e.newURL&amp;&amp;new URL(e.newURL).hash!==location.hash)return;rota()});
 /* ---------- Entrega 4 · modo sobre: #foco=COD&amp;sobre=1 (a Linha 360° aberta pela casca por cima da ficha do Equipamentos) ----------
@@ -78935,8 +79001,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.15",
-      "sha256": "171a59eb7f75b1b323eb0cae89b27a97f754265b1e6aed1e78aecbf6cd602af4",
-      "bytes": 3174537
+      "sha256": "5d12433f2771ea7b93c363e56aed41efc654de46db25144041b817c820359384",
+      "bytes": 3180787
     },
     {
       "id": "perdas",
@@ -78949,8 +79015,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "8459a158eab73f58e5122312aaf6b9a43ce66fb068bfd8c6726da50cd19621b5",
-      "bytes": 2015751
+      "sha256": "d50857632b0519cd7bfe8f4f4dfef15fa818086f68109c440ec6748a185aaa56",
+      "bytes": 2020015
     },
     {
       "id": "paradas",
@@ -78977,8 +79043,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "28163bad11cdcabe9b437c40a1f1eea091a955ca60dda62f7ec5ef9c4e8f399c",
-      "bytes": 1933780
+      "sha256": "bfdc44635403ee87a6910c9fd7114b0fdc35f7a04c3401b02f1543b59c55d53b",
+      "bytes": 1935948
     },
     {
       "id": "projetos",
@@ -78998,7 +79064,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6b91841c43d3e00db83b7afc11489d7c8c266819c83e2ff9f0d66c36b7bbb7eb",
+  "enginesSha256": "d72f211c6280488aa6120a7932f9b0ad7787e298d2124528bb71701ef92daa8a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
