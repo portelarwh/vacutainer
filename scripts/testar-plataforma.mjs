@@ -72,9 +72,9 @@ export async function rodarPassos(todos,erro=console.error,diz=console.log,{para
   diz('passo '+p.nome+': '+Math.round((Date.now()-t)/1000)+' s');
  };
  const junto=paralelo>1?todos.filter(p=>!sozinhos.has(p.nome)):[],so=todos.filter(p=>!junto.includes(p));
- /* os mais demorados primeiro: um passo longo começando por último deixaria o resto da máquina parado */
+ /* um começa pelos mais demorados e os outros pelos mais rápidos: os pesados não rodam juntos, e no fim sobram os médios, sem um passo longo segurando a máquina parada */
  const T=junto.length?lerTempos():{},fila=junto.map(p=>({p,s:segundos(p.nome,T)})).sort((a,b)=>b.s-a.s).map(x=>x.p);
- await Promise.all(Array.from({length:paralelo},async()=>{while(fila.length)await um(fila.shift());}));
+ await Promise.all(Array.from({length:paralelo},async(_,i)=>{while(fila.length)await um(i?fila.pop():fila.shift());}));
  for(const p of so)await um(p);
  return todos.filter(p=>falhas.has(p)).map(p=>falhas.get(p));
 }
