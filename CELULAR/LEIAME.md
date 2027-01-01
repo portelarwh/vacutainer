@@ -284,7 +284,7 @@ Precisa de **Lançar / editar** na linha **Equipamentos** de Administração ›
 
 Manutenção, Operação e Indicadores têm a mesma barra: `‹ Qui, 31/12 ›`. As setas andam um dia. O toque na data abre o calendário. Não passa de hoje. Fora de hoje, uma faixa diz o dia e traz **Ir para hoje**.
 
-- **Manutenção:** no alto do Início e na Rotina do dia. Mostra a rotina e os atendimentos do dia escolhido e deixa completar. Rotina fechada pede Reabrir. Atendimento novo em outro dia pergunta a hora em que começou.
+- **Manutenção:** no alto do Início e na Rotina do dia. Mostra a rotina e os atendimentos do dia escolhido e deixa completar. Rotina fechada pede Reabrir. Atendimento novo em outro dia pergunta a hora em que começou. **Agora** na hora do fim, se passar de 24 h, pergunta quando terminou.
 - **Operação:** mostra os turnos guardados do dia. Turno esquecido pode ser lançado até 7 dias atrás. Reabrir vale em qualquer dia. De madrugada, o dia é o do turno de agora.
 - **Indicadores:** só os dias recebidos se abrem; os outros aparecem apagados.
 - Dia sem registro mostra "—". Ao abrir o módulo de novo, a barra volta para hoje.

@@ -66046,7 +66046,7 @@ function juntarAbas(){
  /* turno já enviado que muda na junção volta marcado como alterado (a plataforma avisa para conferir) */
  r=JSON.parse(JSON.stringify(r));   /* em cópia: se não gravar, a memória fica como estava */
  const agora=new Date().toISOString();
- for(const t of r){const I=outra.filter(x=>x.id===t.id),o=I.find(x=>semEnvio(x)===semEnvio(t))||I.find(x=>x.operadorId===t.operadorId)||I[0];if(o&amp;&amp;o.enviadoEm&amp;&amp;semEnvio(o)!==semEnvio(t))t.alteradoEm=agora}
+ for(const t of r){const I=outra.filter(x=>x.id===t.id),o=I.find(x=>semEnvio(x)===semEnvio(t))||I.find(x=>x.operadorId===t.operadorId)||I[0];if(o&amp;&amp;semEnvio(o)!==semEnvio(t)&amp;&amp;(o.enviadoEm||foiDrive(o)))t.alteradoEm=agora}
  if(localStorage.getItem('mt.turnos')!==txt)return toast('A outra aba gravou de novo. Toque em Juntar outra vez.');
  const copia=JSON.stringify({app:'meu-turno',versao:1,cfg:CFG,turnos:TURNOS},null,1);if(window.VAC_LINHA&amp;&amp;VAC_LINHA.caixaLimpa)VAC_LINHA.caixaLimpa();recusado(txt,r,'',true);const D=DESFEITO;for(const q of D){const de=L=>{const t=L.filter(x=>x.id===q.id).pop();return t&amp;&amp;JSON.parse(JSON.stringify(t))};q.troca=[(q.antes||{}).foto].filter(i=>ANTIGA.has(i));q.meu=de(TURNOS);q.base=de(base)}
  if(!LS.set('turnos',r)){if(D.length)VAC_LINHA.naoJuntou(D,soDonoTxt,copia,`meu-turno-${hojeISO()}.json`,false,()=>{},true);return}
@@ -66129,6 +66129,9 @@ const salvarALT=()=>{let txt=null;try{txt=localStorage.getItem('mt.alteracoes')}
   if(!Array.isArray(outra)||!Array.isArray(base))return false;ALT=juntar3(base,ALT,outra,'l',[],[])}
  const ok=LS.set('alteracoes',ALT);if(ok)baseALT=JSON.stringify(ALT);return ok};
 const enviadoDe=T=>{const L=LS.get('turnos',[]),f=Array.isArray(L)?L.find(x=>x&amp;&amp;x.id===T.id):null;return(f&amp;&amp;f.enviadoEm)||T.enviadoEm||''};   /* o Linha marca o envio direto no armazenamento: relê antes de decidir */
+/* já foi pelo Drive sem ter ido por QR: a marca é só da tela; o pacote (campo alt) segue só com o envio à plataforma */
+const foiDrive=T=>{try{return!!T&amp;&amp;window.VAC_LINHA_BK.foi('mt',T)}catch(e){return false}};
+const soDrive=T=>!!(T.alteradoEm&amp;&amp;!T.enviadoEm),altTxt=T=>soDrive(T)&amp;&amp;foiDrive(T)?'correção no Drive':'⚠ alterado após envio';
 const alteradoDepois=T=>!!(T.enviadoEm&amp;&amp;T.alteradoEm&amp;&amp;T.alteradoEm>T.enviadoEm);
 let UNDOT=null;
 function pressLongo(el,fn,ms=550){let t=0,x0=0,y0=0,disparou=false;const c=()=>clearTimeout(t);
@@ -66155,10 +66158,10 @@ function apagarTurno(T,depois){if(!versaoAtual()||soDono(T))return;const t=turno
  const u={it,i,env,t:setTimeout(()=>{if(UNDOT===u)UNDOT=null},8000)};UNDOT=u;
  toast('Turno apagado',{txt:'Desfazer',ms:8000,fn:()=>{if(UNDOT!==u)return;clearTimeout(u.t);UNDOT=null;if(iguaisA(TURNOS,it)<havia)TURNOS.splice(Math.min(u.i,TURNOS.length),0,it);if(!salvarT(u.it.id)){if(conflitoTurnos&amp;&amp;!RECUSOU){toast('Turno de volta na tela. Toque em Juntar para gravar.');return render()}const j=TURNOS.indexOf(it);if(j>=0)TURNOS.splice(j,1);return}if(u.env){ALT=ALT.filter(x=>!(x.id===u.it.id&amp;&amp;x.tipo==='apagado'));salvarALT()}toast('Turno de volta');render()}});
  if(depois)depois()}
-function reabrirTurno(T){if(soDono(T))return;const env=enviadoDe(T);if(env&amp;&amp;!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
- const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env){T.enviadoEm=env;T.alteradoEm=new Date().toISOString()}if(!salvarT(T.id)){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
+function reabrirTurno(T){if(soDono(T))return;const env=enviadoDe(T),drive=!env&amp;&amp;foiDrive(T);if(drive&amp;&amp;!confirm('Este turno já foi enviado pelo Drive. Se você corrigir, ele vai de novo, com a correção. Reabrir?'))return;if(env&amp;&amp;!confirm('Este turno já foi enviado à plataforma. Se você corrigir, ele volta marcado como alterado e a plataforma avisa para conferir os apontamentos manualmente. Reabrir?'))return;
+ const f0=T.fechado,a0=T.alteradoEm;T.fechado=false;if(env)T.enviadoEm=env;if(env||drive)T.alteradoEm=new Date().toISOString();if(!salvarT(T.id)){T.fechado=f0;T.alteradoEm=a0;return}turnoSel=T.id;ir('turno')}
 function folhaTurno(T){const t=turnoDoT(T)||{n:T.turno};
- folha(`<h3>${br(T.data)} · ${esc(t.n)}</h3><div class="small muted">${esc(T.cat)} · ${esc(T.operador||'—')}${T.fechado?'':' · aberto'}${T.enviadoEm?' · enviado':''}${alteradoDepois(T)?' · ⚠ alterado após o envio':''}</div>
+ folha(`<h3>${br(T.data)} · ${esc(t.n)}</h3><div class="small muted">${esc(T.cat)} · ${esc(T.operador||'—')}${T.fechado?'':' · aberto'}${T.enviadoEm?' · enviado':''}${alteradoDepois(T)||soDrive(T)?' · '+altTxt(T):''}</div>
   <button class="acao" id="fAbrir">${T.fechado?'Prévia do relatório':trava(T)==='outra'?'Ver relatório':'Continuar lançando'}</button>${T.fechado?'<button class="acao" id="fReab">Reabrir para corrigir</button>':''}<button class="acao crit" id="fApagar">Apagar turno</button><button class="acao" id="fFecha" style="text-align:center;color:var(--mut)">Cancelar</button>`,(m,fim)=>{
   $('#fFecha',m).onclick=fim;$('#fAbrir',m).onclick=()=>{fim();if(T.fechado||trava(T)==='outra')ir('rel/'+T.id);else{turnoSel=T.id;ir('turno')}};
   const rb=$('#fReab',m);if(rb)rb.onclick=()=>{fim();reabrirTurno(T)};
@@ -66451,7 +66454,7 @@ function vInicio(){if(opDia()!==opHoje())return vOutroDia(opDia());const a=turno
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
   <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.geradoEm?` · cadastro de ${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
 function itemTurno(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':'crit'})"></span>
- <div><b>${br(T.data)} · ${esc(t.n)}</b>${alteradoDepois(T)?'<span class="pill-alt">⚠ alterado após envio</span>':''}<div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}${T.extra?' · turno extra':''}${T.enviadoEm?' · enviado':''}</div></div>
+ <div><b>${br(T.data)} · ${esc(t.n)}</b>${alteradoDepois(T)||soDrive(T)?`<span class="pill-alt">${altTxt(T)}</span>`:''}<div class="small muted">${esc(T.cat)} · lote ${esc(T.lote||'—')} · ${esc(T.operador||'—')}${T.extra?' · turno extra':''}${T.enviadoEm?' · enviado':''}</div></div>
  <div style="text-align:right"><b class="tn ${corAder(r.ader)}">${r.ader==null?'—':nf(r.ader*100)+'%'}</b><div class="small muted tn">${nf(r.re)} / ${nf(r.pl)}</div></div></button><button class="mais" data-mais="${T.id}" aria-label="Mais ações do turno">⋮</button></div>`}
 /* A tela pode ficar aberta durante a virada. Validar também no toque, antes de criar um turno. */
 let faixaInicio='';
@@ -67062,7 +67065,7 @@ function ligHist(){comum();
   const novos=[],trocas=[];
   for(const t of L){const i=TURNOS.findIndex(x=>x.id===t.id);if(i<0){novos.push(t);continue}const atual=TURNOS[i];if(semEnvio(atual)===semEnvio(t))continue;
    const tt=turnoDoT(t)||{n:t.turno};
-   if(confirm(`Substituir ${br(t.data)} · ${tt.n}${atual.fechado?' (fechado)':' (aberto)'} pela versão da cópia?`)){const n={...t};if(atual.enviadoEm){n.enviadoEm=atual.enviadoEm;n.alteradoEm=new Date().toISOString()}trocas.push([i,n])}}
+   if(confirm(`Substituir ${br(t.data)} · ${tt.n}${atual.fechado?' (fechado)':' (aberto)'} pela versão da cópia?`)){const n={...t};if(atual.enviadoEm){n.enviadoEm=atual.enviadoEm;n.alteradoEm=new Date().toISOString()}else if(foiDrive(atual))n.alteradoEm=new Date().toISOString();trocas.push([i,n])}}
   if(!novos.length&amp;&amp;!trocas.length)return toast('Nada novo na cópia.');
   const antes=TURNOS.slice();for(const[i,n]of trocas)TURNOS[i]=n;TURNOS.push(...novos);
   if(!salvarT()){TURNOS=antes;return}
@@ -69950,7 +69953,7 @@ function juntarMM(){
  /* tudo em cópia: a memória só troca quando atendimentos e rotinas gravaram. Se um não grava, o outro volta ao que era e a próxima tentativa parte do mesmo ponto.
     Grava como o salvar(): o que difere do que a outra aba gravou ganha atualizadoEm e, se já tinha ido, volta a ser enviado */
  if(window.VAC_LINHA&amp;&amp;VAC_LINHA.caixaLimpa)VAC_LINHA.caixaLimpa();na=JSON.parse(JSON.stringify(na));nr=JSON.parse(JSON.stringify(nr));
- recusado('mm',A.t,na,'',true);const D=[...DESFEITO],g=carimba(na,conteudos(A.o));recusado('rt',R.t,nr,'',true);D.push(...DESFEITO);for(const q of D)q.troca=((q.antes||{}).fotos||[]).map(f=>f.id).filter(i=>ANTIGA.has(i));
+ recusado('mm',A.t,na,'',true);const D=[...DESFEITO],g=carimba(na,conteudos(A.o),()=>A.o);recusado('rt',R.t,nr,'',true);D.push(...DESFEITO);for(const q of D)q.troca=((q.antes||{}).fotos||[]).map(f=>f.id).filter(i=>ANTIGA.has(i));
  const mostra=(naTela,falhou)=>VAC_LINHA.naoJuntou(D,soDonoTxt,copia,'manutencao-copia-'+agoraLocal().slice(0,10)+'.json',naTela,falhou?()=>{}:render,falhou);
  const tA=JSON.stringify(na),tR=JSON.stringify(nr);let ok=LS.set('atend',na);if(ok&amp;&amp;!LS.set('rotinas',nr)){ok=false;let volta=false;
   if(localStorage.getItem('mm.atend')===tA)try{A.t===null?localStorage.removeItem('mm.atend'):localStorage.setItem('mm.atend',A.t);volta=true}catch(e){}   /* só desfaz o que esta aba escreveu */
@@ -70017,19 +70020,22 @@ function largaPecas(){PCSAT=null;const L=$$('[data-pi]').map(r=>{const n=r.naoFo
 function religaPecas(a){const S=PCSAT&amp;&amp;PCSAT.a===a?PCSAT.q:[],P=(a.pecasT||[]).slice(),J=S.map(q=>q.em());return()=>{const N=a.pecasT||[],fora=[],us=new Set(P.map((p,j)=>j<N.length&amp;&amp;igualM(N[j],p)?j:-1)),fica=P.map((p,j)=>{if(us.has(j))return true;const n=N.findIndex((y,i)=>!us.has(i)&amp;&amp;igualM(y,p));if(n>=0)us.add(n);return n>=0});   /* cada peça gravada vale por uma: texto recusado igual ao de outra peça não é ela */
  P.forEach((p,j)=>{if(fica[j])return;const par=P.length===N.length&amp;&amp;!P.includes(N[j]),C=['cod','desc','qtd'].filter(c=>!par||String(p[c]??'')!==String(N[j][c]??'')),k=J.indexOf(j),naTela=k>=0&amp;&amp;$('[data-pi="'+k+'"]');if(naTela&amp;&amp;par){Object.assign(S[k],itemDe(()=>AT.includes(a)?a.pecasT:null,j));naTela.naoFoi=new Set([...(naTela.naoFoi||[]),...C])}else{const x=par?camposPeca(p,C):linhaPeca(p);if(x)fora.push(x)}});
  if(fora.length)disse('Peça.',fora.join('; '))}}
+/* a versão completa `x` já está no Drive */
+const foiDrive=(k,x)=>{try{return!!x&amp;&amp;window.VAC_LINHA_BK.foi(k,x)}catch(e){return false}};
 /* o que mudou desde `g` (o gravado) ganha atualizadoEm e volta a ser enviado; devolve o conteúdo de cada um */
-function carimba(L,g){
- const atuais=conteudos(L);
+function carimba(L,g,eram){
+ const atuais=conteudos(L);let E=null;const era=i=>{try{E=E||eram();return E.find(x=>x.id===i)}catch(e){return null}};
  for(const a of L){
   if((g.get(a.id)||[]).includes(conteudoAt(a))||FORMA.has(a.id))continue;
+  const foi=a.enviado||g.has(a.id)&amp;&amp;foiDrive('mm',era(a.id));
   a.atualizadoEm=new Date(Math.max(Date.now(),(Date.parse(a.atualizadoEm)||0)+1)).toISOString();
-  if(g.has(a.id)){if(a.enviado)a.alteradoEm=a.atualizadoEm;a.enviado=false}   /* DATA-UNICA · já tinha ido: aparece como alterado até ir de novo, com o mesmo ID */
+  if(g.has(a.id)){if(foi)a.alteradoEm=a.atualizadoEm;a.enviado=false}   /* DATA-UNICA · já tinha ido, por QR ou pelo Drive: aparece como alterado até ir de novo, com o mesmo ID */
  }
  return atuais
 }
 function salvar(id){
  if(!versaoMM('atend')||recusado('mm',BASEM.atend,AT,id))return false;
- const atuais=carimba(AT,gravados);
+ const atuais=carimba(AT,gravados,()=>JSON.parse(BASEM.atend||'[]'));
  if(!LS.set('atend',AT))return false;
  BASEM.atend=JSON.stringify(AT);gravados=atuais;ANTIGA.clear();
  pdfAutoAgendar();bkItens();
@@ -70058,7 +70064,7 @@ function durHtml(a){const m=durMin(a),ok=m!=null&amp;&amp;m>=0,md=tempoModo(),fu
   ${md==='dur'?`<div class="dch" id="dch" role="group" aria-label="Duração" data-esc>${DL.map(v=>`<button type="button" class="chip${ok&amp;&amp;m===v?' on':''}" data-dur="${v}" aria-pressed="${ok&amp;&amp;m===v}">${rotHm(v)}</button>`).join('')}</div>
   <label class="dmin">Outro tempo<input class="in" id="durMin" type="number" min="1" max="1440" inputmode="numeric" placeholder="min" value="${ok&amp;&amp;!DL.includes(m)?m:''}">minutos</label>`
   :`<div class="dmin" style="display:grid;grid-template-columns:1fr auto;gap:8px"><label class="f">Terminou às<input class="in" type="datetime-local" id="fim" value="${esc(a.fim)}"></label><button type="button" class="btn" id="fimAgora" style="align-self:end">Agora</button></div>`}
-  <div class="dlin" id="dlin">${a.fim?`<b class="tn">${hmIso(a.ini)}</b> → <b class="tn">${hmIso(a.fim)}</b> · <b>${ok?rotHm(m):'—'}</b>${fut?' · <span style="color:var(--warn,#c98a00)">termina depois de agora: confira o início</span>':''}`:`<b class="tn">${hmIso(a.ini)}</b> → <b>sem ${md==='dur'?'duração':'fim'}</b>`}</div>`}
+  <div class="dlin" id="dlin">${a.fim?`<b class="tn">${hmIso(a.ini)}</b> → <b class="tn">${hmIso(a.fim)}</b> · <b>${ok?rotHm(m):'—'}</b>${fut?' · <span style="color:var(--warn,#c98a00)">termina depois de agora: confira o início</span>':m>1440?' · <span style="color:var(--warn,#c98a00)">mais de 24 h: confira o início e o fim</span>':''}`:`<b class="tn">${hmIso(a.ini)}</b> → <b>sem ${md==='dur'?'duração':'fim'}</b>`}</div>`}
 /* MAN-TEMPO · "Quanto tempo foi conserto?": um toque resolve; só opções menores que o total; tocar de novo desfaz. CONS guarda o que é só da tela (Outro aberto, aviso). */
 const CONS={id:'',outro:false,erro:'',tot:null},CONS_OP=[15,30,45,60];
 const temposTxt=(a,semTotal)=>{const t=MM.tempos(a);return!t.pede?'':(semTotal?'':'Total '+rotHm(t.total)+' · ')+(t.conserto==null?'Conserto não informado':'Conserto '+rotHm(t.conserto)+' · Acompanhamento '+rotHm(t.acomp))};
@@ -70077,6 +70083,14 @@ function consHtml(a){if(a.porte==='rapido')return'';const t=MM.tempos(a),e=consE
 const consFalta=a=>{const t=MM.tempos(a);return a.sit==='concluida'&amp;&amp;t.pede&amp;&amp;t.conserto==null};
 const consLemHtml=a=>consFalta(a)?`<div class="card sc" id="consLem" data-p="3"><h2>Quanto tempo foi conserto?</h2>${consChips(a)}<p class="small muted" style="margin:10px 0 0">Total ${rotHm(MM.tempos(a).total)}. O resto conta como acompanhamento. Pode salvar sem informar.</p></div>`:'';
 /* fim = início + duração */
+/* DATA-UNICA · "Agora" em atendimento de outro dia daria mais de 24 h: diz quanto daria e pede a data e a hora do fim. Parada longa de verdade confirma */
+function pedeFim(ini,agora,grava){const tot=f=>rotHm(MM.duracao({ini,fim:f})),m=document.createElement('div');m.className='modal ov';
+ m.innerHTML=`<div class="sheet" id="fmFolha" role="dialog" aria-modal="true" aria-labelledby="fmT"><h3 id="fmT">Quando terminou?</h3><p class="small muted" style="margin:0">Começou em ${brh(ini).replace(' ',' às ')}. Até agora daria <b>${tot(agora)}</b>.</p><label class="f">Terminou em<input class="in" type="datetime-local" id="fmFim" aria-describedby="fmErro"></label><p class="cerr" id="fmErro" role="alert" hidden></p>
+  <button type="button" class="btn pri blk" id="fmSim">Gravar este fim</button><button type="button" class="btn blk" id="fmAgora">Terminou agora: ${tot(agora)}</button><button type="button" class="btn blk" id="fmNao">Cancelar</button></div>`;
+ const f=window.VAC_DATA?window.VAC_DATA.camada(m):(document.body.appendChild(m),g=>{m.remove();if(g)g()}),i=$('#fmFim',m),erro=t=>{const e=$('#fmErro',m);e.textContent=t;e.hidden=false;i.focus()};
+ m.onclick=e=>{if(e.target===m)f()};$('#fmNao',m).onclick=()=>f();$('#fmAgora',m).onclick=()=>f(()=>grava(agora));
+ $('#fmSim',m).onclick=()=>{const v=i.value;if(!v)return erro('Informe a data e a hora em que terminou.');if(v<=ini)return erro('O fim precisa ser depois do início.');if(v>agoraLocal())return erro('O fim está depois de agora. Confira.');
+  if(MM.duracao({ini,fim:v})>1440&amp;&amp;!confirm('Dá '+tot(v)+', mais de 24 h. É isso mesmo?'))return;f(()=>grava(v))}}
 function aplicaDur(a,min){if(!(Number.isInteger(min)&amp;&amp;min>0&amp;&amp;min<=1440))return false;if(!a.ini||!Number.isFinite(Date.parse(a.ini)))a.ini=agoraLocal();a.fim=isoMais(a.ini,min);return true}
 /* 0.5 · fotos da atividade (07/12/2026): o técnico anexa fotos ao atendimento (câmera ou galeria), sem sinal. O texto fica no localStorage;
    as imagens, já reduzidas (1280 px, JPEG 70%, sem EXIF/GPS), ficam no IndexedDB deste celular, para não encher o localStorage. A foto
@@ -70842,7 +70856,7 @@ const conflitoTxt=L=>L.slice(0,3).map(x=>x.nome+' '+m2hm(x.ini)+'–'+m2hm(x.ini
 const rotDia=()=>ROTD||rotDiaIni();
 function rotGarantir(d){let r=rotAchar(d);if(!r){const q=donoDia(d);r={id:uid(),data:d,tec:q.n,tecId:q.id,linhas:[],fechada:false,enviado:false,criadoEm:new Date().toISOString()};ROT.push(r)}return r}
 /* não gravou (memória cheia ou negada): a rotina volta ao que está guardado, e a tela não mostra o que não existe. Com outra aba no meio, a mudança espera o Juntar */
-function rotMut(r,fn){const era=JSON.stringify(r);fn(r);r.atualizadoEm=new Date().toISOString();if(r.enviado)r.alteradoEm=r.atualizadoEm;r.enviado=false;if(rotSalvar(r.id))return true;if(!conflitoMM&amp;&amp;!RECUSOU)assenta(r,JSON.parse(era));return false}
+function rotMut(r,fn){const era=JSON.stringify(r),foi=r.enviado||foiDrive('rt',r);fn(r);r.atualizadoEm=new Date().toISOString();if(foi)r.alteradoEm=r.atualizadoEm;r.enviado=false;if(rotSalvar(r.id))return true;if(!conflitoMM&amp;&amp;!RECUSOU)assenta(r,JSON.parse(era));return false}
 const rotPorTipo=r=>{const o={};for(const l of r.linhas||[])o[l.tipo]=(o[l.tipo]||0)+(+l.min||0);return o};
 /* 2.14.0 · Tempo do dia (pedido do responsável, 14/12/2026): o dia do técnico = atendimentos do dia + linhas da Rotina, por tipo, contra 8h.
    Atendimento ligado a uma linha da Rotina (atId) conta uma vez só, pela linha. Atendimento em curso aparece, mas só conta quando tem fim.
@@ -70871,7 +70885,7 @@ function vRot(){const d=rotDia();rascDe(d);const hoje=hojeIso(),r=rotAchar(d)||{
  const bloco=x=>x.livre?(fech?'':`<div class="agl"><span class="h">${m2hm(x.ini)}</span><button class="aglv" data-glv="${x.ini}:${x.min}">Livre · ${rotHm(x.min)}<b>+ preencher</b></button></div>`):`<div class="agl"><span class="h">${m2hm(x.ini)}</span>${x.k==='a'?`<button class="agb t-${x.tipo}" data-agat="${esc(x.id)}" style="text-align:left;width:100%">`:`<div class="agb t-${x.tipo}">`}<b>${esc(x.nome)}</b><span>${esc(rotTipo(x.tipo)[1])} · ${x.min>0?rotHm(x.min):'sem duração'}${x.k==='a'?(x.curso?' · atendimento em curso':' · atendimento'):''} · até ${m2hm(x.ini+(x.min||0))}</span>${x.k==='a'?'</button>':'</div>'}</div>`;
  return topo('Rotina do dia',`${d===hoje?'Hoje · ':''}${brDia(d)}${dono?' · '+dono:''}`,'<a class="ib" href="#inicio" aria-label="Voltar" style="text-decoration:none">‹</a>')+`<main>
  ${window.VAC_DATA?window.VAC_DATA.html(barraDt('rd',d)):`<div class="card rdia"><button class="ib" id="rdAnt" aria-label="Dia anterior">‹</button><b>${d===hoje?'Hoje · ':''}${brDia(d)}</b><button class="ib" id="rdProx" aria-label="Próximo dia"${d>=hoje?' disabled':''}>›</button></div>`}
- ${r.alteradoEm&amp;&amp;!r.enviado?'<div class="warnbox" id="rAlt">⚠ Alterada depois do envio. Ela vai de novo, com a correção.</div>':''}
+ ${r.alteradoEm&amp;&amp;!r.enviado?'<div class="warnbox" id="rAlt">'+(foiDrive('rt',r)?'Alterada depois do envio. A correção já está no Drive.':'⚠ Alterada depois do envio. Ela vai de novo, com a correção.')+'</div>':''}
  ${tr?avisoDono(r):''}${semTec?`<div class="card"><label class="f">Técnico${P0.length?`<select class="in" id="rtec"><option value="">— escolha seu nome —</option>${P0.map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')}</select>`:`<input class="in" id="rtec" placeholder="Seu nome" autocomplete="name">`}</label></div>`:quem.dia?`<div class="card" id="rNome" style="display:flex;align-items:center;gap:10px"><span style="flex:1">Gravando em nome de <b>${esc(dono)}</b>, só neste dia.</span><button class="btn sm" id="rNomeX" style="min-height:44px">Trocar</button></div>`:''}
  ${fech?`<div class="card rfech">✓ Rotina fechada${r.enviado?' e enviada':''}. <button class="lk" id="rReabrir">Reabrir para editar</button></div>`:`<div class="card" id="rReg"><h2>Registrar${d===hoje?'':' em '+brDia(d).slice(0,5)}</h2><div style="display:grid;gap:10px">
   <button type="button" class="btn blk namaq" id="rNaMaq">Foi na máquina? Abrir atendimento na máquina ›</button>
@@ -70980,7 +70994,7 @@ function vInicio(){if(ROTF||soConcluir()){ROTF=false;ROTD=''}selLista();const od
    if(x.k==='an'){const f=MM.faltas(a);return`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>Em andamento${deDono(a)}${f.length?' · falta: '+esc(f.slice(0,2).join(', ')):''}${a.osId?' · '+esc(osTxt(a.osId)):''}</span></div><button class="pdret" data-ret="${a.id}">${trava(a)==='outra'?'Ver':'Completar'}</button></div>`}
    return x.k==='at'?`<div class="pdl"><div><b>${esc(eqNome(a)||'sem equipamento')}${age}</b><span>${esc(motivoNome(a.motivoPend)||'Pendente')}${deDono(a)}${a.osId?' · '+esc(osTxt(a.osId)):''}${a.sint?' · '+esc(a.sint.slice(0,40)):''}</span></div><button class="pdret" data-ret="${a.id}">${trava(a)==='outra'?'Ver':'Retomar'}</button></div>`
    :`<div class="pdl"><div><b>${esc(m?m.n:x.pt.eq)} · ponto a corrigir${age}</b><span>${esc(String(x.pt.desc||'').slice(0,60))}${deDono(x.b||a)} · ${a.osId?'gerado da '+esc(osTxt(a.osId)):'gerado do atendimento de '+esc(brh(a.ini).slice(0,5))}</span></div><button class="pdret" data-abp="${a.id}:${x.pt.id}">${x.b?(trava(x.b)==='outra'?'Ver':'Retomar'):'Abrir'}</button></div>`}).join('')}</div>`:''})()}
-  <div class="card" id="atCard"><h2>Atendimentos${od?' de '+dd:''}<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?(VER_TODOS||od?L:L.slice(0,3)).map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?`<span class="tdot t-${ti[0]}" aria-hidden="true"></span>`:''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)}${deDono(a)} · ${a.porte==='rapido'?'rápido · ':esc((modo(a.mf)||{}).n||a.mfTxt||'—')+' · '}${a.sit==='concluida'?'concluído':'pendente'}${(CONDS.find(c=>c[0]===condDe(a))||[])[1]?' · '+CONDS.find(c=>c[0]===condDe(a))[1].toLowerCase():''}${a.osm&amp;&amp;a.osmNum?' · OSM '+esc(a.osmNum):''}${a.enviado?' · enviado':a.alteradoEm?' · ⚠ alterado após o envio':''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join('')+(L.length>3&amp;&amp;!od?`<button class="lk blk" id="verTodos" style="text-align:center;padding:10px">${VER_TODOS?'Mostrar só os 3 últimos':'Ver todos ('+L.length+')'}</button>`:''):od?`<p class="small muted">— Nenhum atendimento em ${dd} neste celular.</p>`:'<p class="small muted">Nenhum atendimento ainda. Começou um serviço? Toque em <b>Atendimento na máquina</b>.</p>'}</div>
+  <div class="card" id="atCard"><h2>Atendimentos${od?' de '+dd:''}<span class="sp"></span>${L.length?`<button class="lk" id="selTodos">${L.every(a=>SEL.has(a.id))?'Limpar seleção':'Selecionar todos'}</button>`:''}</h2>${L.length?(VER_TODOS||od?L:L.slice(0,3)).map(a=>{const ti=TIPOS.find(t=>t[0]===a.tipo);return`<div class="itw sl"><label class="chk"><input type="checkbox" data-sel="${a.id}"${SEL.has(a.id)?' checked':''} aria-label="Escolher para o resumo do WhatsApp"></label><button class="it" data-at="${a.id}"><div><b>${ti?`<span class="tdot t-${ti[0]}" aria-hidden="true"></span>`:''}${esc(eqNome(a)||'sem equipamento')}</b><span>${brh(a.ini)}${deDono(a)} · ${a.porte==='rapido'?'rápido · ':esc((modo(a.mf)||{}).n||a.mfTxt||'—')+' · '}${a.sit==='concluida'?'concluído':'pendente'}${(CONDS.find(c=>c[0]===condDe(a))||[])[1]?' · '+CONDS.find(c=>c[0]===condDe(a))[1].toLowerCase():''}${a.osm&amp;&amp;a.osmNum?' · OSM '+esc(a.osmNum):''}${a.enviado?' · enviado':a.alteradoEm?(foiDrive('mm',a)?' · correção já no Drive':' · ⚠ alterado após o envio'):''}${nFotos(a)?' · 📷 '+nFotos(a):''}</span></div><i>›</i></button><button class="mais" data-mais="${a.id}" aria-label="Mais ações">⋮</button><button class="cam" data-cam="${a.id}" aria-label="Tirar foto deste atendimento">📷</button></div>`}).join('')+(L.length>3&amp;&amp;!od?`<button class="lk blk" id="verTodos" style="text-align:center;padding:10px">${VER_TODOS?'Mostrar só os 3 últimos':'Ver todos ('+L.length+')'}</button>`:''):od?`<p class="small muted">— Nenhum atendimento em ${dd} neste celular.</p>`:'<p class="small muted">Nenhum atendimento ainda. Começou um serviço? Toque em <b>Atendimento na máquina</b>.</p>'}</div>
   ${window.VAC_GESTAO&amp;&amp;!od?`<div class="card ptcard${PT_REC?' rec':''}" id="ttAnt" aria-live="polite">${ptCab('Últimos atendimentos da equipe')}<p class="small muted">Carregando…</p></div>`:''}
   <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.cadRev!=null?' · cadastro rev '+esc(CFG.fonte.cadRev):''}</p></main>${L.length?(SEL.size?barraSel():`<div class="bar"><button class="btn wa blk" id="bRes">Resumo WhatsApp · ${dd||'hoje'} (${doDia(ROTD||hoje()).length})</button></div>`):''}`}
 /* 2.26.0 · seleção em lote (pedido do responsável, 15/12/2026): com atendimentos marcados, a barra vira Enviar (WhatsApp, PDF, PNG),
@@ -71209,7 +71223,7 @@ function ligAt(id){comum();const a=acha(id);if(!a)return;const sv=()=>{const ok=
  const cm=$('#consMin');if(cm)cm.oninput=()=>{const t=MM.tempos(a),n=cm.value===''?null:Number(cm.value),ok=Number.isInteger(n)&amp;&amp;n>=0&amp;&amp;n<=t.total;CONS.outro=true;CONS.tot=t.total;if(ok)a.conserto=n;else delete a.conserto;
   CONS.erro=ok||(n==null&amp;&amp;!cm.validity.badInput)?'':n>t.total?`O conserto de ${rotHm(n)} é maior que o total (${rotHm(t.total)}). Informe até ${rotHm(t.total)}.`:'Digite os minutos em número inteiro, a partir de 0.';
   sv();const e=$('#consErro');e.textContent=CONS.erro;e.hidden=!CONS.erro;$('#consTxt').innerHTML=consTxtHtml(a)};
- const fa=$('#fimAgora');if(fa)fa.onclick=()=>{a.fim=agoraLocal();if(!a.ini||a.ini>a.fim)a.ini=a.fim;rr()};
+ const fa=$('#fimAgora');if(fa)fa.onclick=()=>{const g=agoraLocal(),grava=f=>{a.fim=f;if(!a.ini||a.ini>a.fim)a.ini=a.fim;rr()};MM.duracao({ini:a.ini,fim:g})>1440?pedeFim(a.ini,g,grava):grava(g)};
  /* o app já grava a cada campo; Salvar confirma, diz o que falta e volta à lista. Enviar continua à parte. */
  const bs=$('#bSalvar');if(bs)bs.onclick=()=>{if(!salvar(a.id))return;const f=MM.faltas(a),cf=conflitosAt(a),av=cf.length?' ⚠ Conflito de horário com '+conflitoTxt(cf)+'.':'';ir('inicio');if(f.length)toast('Salvo no celular. Falta: '+f.join(', ')+'.'+av,{txt:'Completar',fn:()=>ir('at/'+a.id),ms:av?10000:7000});else if(consFalta(a))toast('Salvo no celular. Completo. Conserto não informado.'+av,{txt:'Informar',fn:()=>{PASSO_ID=a.id;PASSO=2;PECA_ED=-1;TUDO=false;ir('at/'+a.id)},ms:av?10000:7000});else toast('Salvo no celular. Completo.'+av,{ms:av?10000:undefined})};
  for(const k of['sint','causa','acao','obs'])$('#'+k).oninput=e=>{a[k]=e.target.value;sv()};
@@ -75405,6 +75419,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const ENVP={todos:false,fora:new Set(),so:null};   /* 2.26.0 · so: Set de IDs de atendimento escolhidos na Manutenção (seleção em lote) */
  window.VAC_LINHA_ENV={partesQR,qrSvg,compartilhar};   /* o teste confere que o QR leva o mesmo pacote do arquivo */
  /* Operação 1.4: turno enviado e depois reaberto/corrigido volta a ser enviado (alt); turno enviado e apagado vai em `alteracoes` (aviso para conferir na plataforma) */
+ const envAlt=(k,x,t)=>bkFoi(k,x)?' · correção já no Drive':' · ⚠ '+t+' após o envio';
  const altDepois=T=>!!(T.enviadoEm&amp;&amp;T.alteradoEm&amp;&amp;T.alteradoEm>T.enviadoEm);
  const pacMT=(T,C)=>{const cM=n=>(C.motivosCod||{})[n]||'',cQ=n=>(C.maqsCod||{})[n]||'',S=Array.isArray(T.slots)?T.slots:[],g=T.gel||{};
   return{a:'meu-turno',v:1,id:T.id,editadoEm:T.fechadoEm||T.alteradoEm||'',d:T.data,t:T.turno,c:T.cat,l:T.lote||'',o:T.op||'',op:T.operador||'',opId:T.operadorId||'',u:C.unidade||'mil',
@@ -75423,9 +75438,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
    <div class="seg" role="group" aria-label="O que enviar"><button data-ev="novos" class="${ENVP.todos||ENVP.so?'':'on'}">Ainda não enviados</button><button data-ev="todos" class="${ENVP.todos&amp;&amp;!ENVP.so?'on':''}">Reenviar (7 dias)</button></div>${ENVP.so?`<p class="sub" id="envso">Só os ${ENVP.so.size} atendimento(s) selecionado(s) na Manutenção.</p>`:''}
-   ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)?' · ⚠ alterado após o envio':t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
-   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':a.alteradoEm?' · ⚠ alterado após o envio':''),envIncompleto(a))).join('')}`:''}
-   ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':x.alteradoEm?' · ⚠ alterada após o envio':''))).join('')}`:''}
+   ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)||t.alteradoEm&amp;&amp;!t.enviadoEm?envAlt('mt',t,'alterado'):t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
+   ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':a.alteradoEm?envAlt('mm',a,'alterado'):''),envIncompleto(a))).join('')}`:''}
+   ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':x.alteradoEm?envAlt('rt',x,'alterada'):''))).join('')}`:''}
    ${I.pa.length?`<h2 class="envh">Paradas do painel · ${I.pa.length}</h2>${(k=>li('pa','todas',bkPlural(k,'parada respondida pelo líder','paradas respondidas pelo líder'),I.pa.length-k?bkPlural(I.pa.length-k,'outra vai como sem resposta','outras vão como sem resposta')+', fora do OEE':'Entram na Produção depois de gravadas lá'))(I.pa.filter(p=>p.dec||p.apagado).length)}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
    ${I.mt.length+I.mm.length+I.alt.length+I.rt.length+I.pa.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
@@ -75795,6 +75810,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  function bkOnde(k,o){try{const c=bkCfg(),h=hojeISO();if(!bkAtivo())return'';const A=lerLS('mm.atend',[]),y=bkItemEnv(c,bkItemDe(k,o,lerLS('mt.cfg',null)||{},lerLS('mm.cfg',null)||{},Array.isArray(A)?A:[],h)),x=y.x,m=(lerLS('linha.bk.itens',null)||{})[y.ch],E=bkEstado(),dentro=(d,ate)=>bkJanela(k,o,d,ate);
    if(m&amp;&amp;(m.h===y.h||m.ed&amp;&amp;m.ed===y.ed&amp;&amp;m.u===bkHash(c.url))||x.completo&amp;&amp;y.ed&amp;&amp;E.ok&amp;&amp;Date.parse(y.ed)<=Date.parse(E.em)&amp;&amp;dentro(x.dia,E.ok))return'no';
    const cap=lerLS('linha.bk.cap',null)||{};return c.auto&amp;&amp;dentro(x.dia,h)&amp;&amp;(x.completo||c.arq&amp;&amp;cap.sub===true&amp;&amp;cap.url===c.url)?'vai':''}catch(e){return''}}
+ /* esta versão, já completa, está no Drive: mudar daqui em diante é correção (o que ainda estava em andamento, não) */
+ function bkFoi(k,o){return bkOnde(k,o)==='no'&amp;&amp;(k==='mt'?!!o.fechado:k==='mm'?!envIncompleto(o):!!(MM&amp;&amp;MM.rotPronta(o,hojeISO())))}
  function bkItensLista(){const h=hojeISO(),L=[],ids=new Set(),ruins=new Set(),Z=AVISO.tiradas(),
    lista=(k,tipo)=>{let v=null;try{const t=localStorage.getItem(k);if(t==null)return[];v=JSON.parse(t)}catch(e){ruins.add(tipo);return[]}if(!Array.isArray(v)){ruins.add(tipo);return[]}return v},
    T0=lista('mt.turnos','mt'),A0=lista('mm.atend','mm'),R0=lista('mm.rotinas','rt'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{},A=Array.isArray(A0)?A0:[],C=AVISO.marcas();   /* AVISO-MAN · _continua e _criadaEm vão só no item da equipe, fora do pacote da plataforma */
@@ -76134,7 +76151,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  function bkAutoLigar(){AVISO.ligar();const a=window.__bkGat;if(a){clearInterval(a.t);window.removeEventListener('online',a.net);window.removeEventListener('online',a.sinal);window.removeEventListener('visibilitychange',a.vis);window.removeEventListener('focus',a.net)}
   const on=()=>{bkTick()},net=()=>{bkTick(true)},vis=()=>{if(document.visibilityState==='visible')bkTick(true)},sinal=()=>{if(GD.vez){GD.vez();GD.modelos()}};   /* sinal: Indicadores, recado e modelos, cada um com o seu intervalo mínimo; fica aqui porque document.open apaga os ouvintes e esta função os religa */
   window.__bkGat={on,net,vis,sinal,t:setInterval(on,BK_TICK_MS)};window.addEventListener('online',net);window.addEventListener('online',sinal);window.addEventListener('visibilitychange',vis);window.addEventListener('focus',net);
-  window.VAC_LINHA_BK={onde:bkOnde,destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar,erro:()=>BKO.erro};setTimeout(()=>bkTick(true),1200)}
+  window.VAC_LINHA_BK={onde:bkOnde,foi:bkFoi,destino:()=>bkHash(bkCfg().url),pdf:bkPdf,tick:()=>bkTick(true),itens:bkItensAgendar,erro:()=>BKO.erro};setTimeout(()=>bkTick(true),1200)}
  function bkConfig(motivo){
   const c=bkCfg(),m=bkModal(`<h2>Backup para a plataforma</h2><p>${esc(motivo||'Para alterar o backup, informe o link e o token do receptor do Drive.')}</p>
    <p class="sub" id="bkLocal">${esc(bkAviso||(bkAtivo()?'Configuração salva neste aparelho.':'Backup desligado.'))}</p>
