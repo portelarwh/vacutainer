@@ -31,6 +31,8 @@ Na ordem. Vale a pena: **sim** em todos.
 |---|---|---|---|
 | OEE-CASOS-RAROS | A decidir | **O que é:** o que sobrou dos casos raros do OEE. Zero digitado no dia seguinte e virada em branco: mexe na regra da madrugada e precisa de autorização própria. No Início, a meta ausente ainda não diz qual é o dia. Dia sem vigência de meta: as peças entram no OEE do período na Produção e ficam fora na Administração. **Ganho:** nenhum número raro engana. | P |
 | GEL-COR-RESTO | A fazer, leve | **O que é:** o que sobrou da cor do Gel: `metasOee.semaforo*` ficou sem uso no cadastro. **Ganho:** cadastro sem campo morto. | P |
+| PLANO-3-DIAS | A fazer, leve | **O que é:** Produção › Plano do mês só mostra ritmo e projeção a partir de 3 dias decorridos. O resumo publicado (`exports.planoMes`) leva o ritmo desde o 1º dia, e o celular o mostra (Gestão). **Ganho:** a mesma regra nos dois lugares. | P |
+| MTBF-MES-ANTIGO | A decidir, raro | **O que é:** mês que já saiu dos 120 dias que a Produção publica, sem o Forms importado e com poucas paradas lançadas à mão, passa a mostrar "poucos dados" no MTBF, mesmo que antes mostrasse o número. **Ganho:** o número do mês fechado não some. | P |
 | INICIO-DIA-SEM-META | A fazer, leve | **O que é:** o Início não diz qual dia está sem meta. Sobra da entrega 5. **Ganho:** a pessoa vai direto ao dia que falta. | P |
 
 ## Controles do fluxo
@@ -55,9 +57,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|
 | PARADA-UNICA | Depois do início do piloto | **O que é:** a parada lançada no Linha já entra no OEE e no Pareto da Produção, mas não no módulo Paradas, na ficha do equipamento, nas "Maiores paradas" da Reunião nem no cartão Paradas do celular, que só leem o Forms ou o lançamento à mão. A partir de uma data, o Paradas leria a Produção. **Cuidados:** a Produção publica 90 dias e o Paradas mostra 13 meses; a parada do celular não tem hora exata de início; a comparação "a ação funcionou?" depende hoje do Forms. **Falta:** DEC-FORMS. | G |
-| N-MTBF | Manutenção e Paradas | **O que é:** com menos da metade dos turnos com dado, o MTBF mostra "poucos dados" (as mesmas 5 quebras dão 373 h em 90 dias e 128 h em 30); parada da linha e da máquina na mesma hora desconta uma vez; a ficha diz de onde vêm "Parado" (Produção) e "Paradas" (Paradas). **Até lá:** usar "Ignorar nas análises antes de". **Falta:** autorizar a mudança de número. | M |
-| MAN-TEMPO | Manutenção e Paradas | **O que é:** ao concluir a OS no computador, perguntar tempo de conserto e o que foi feito, sem obrigar. Não muda o MTTR, que vem das paradas. | M |
-| PARADAS-DIA | Manutenção e Paradas | **O que é:** atalhos Hoje, Ontem e 7 dias em Paradas; lista de códigos com busca ao lançar parada; meta no Resumo da linha. | P |
 | ACAO-EFICAZ | Ações da reunião | **O que é:** 30 dias depois de concluída, a ação mostra o antes e o depois e pede: funcionou ou não. A conta já existe em Paradas › Recorrência. | M |
 | REUNIAO-PAUTA | Ações da reunião | **O que é:** o sistema sugere até 5 itens do dia para a pauta (acidente ou QN, maior parada, turno abaixo da meta, ação vencida, NOK sem ação). | M |
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
@@ -95,6 +94,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 | D17 | Aguardando decisão, sem pressa | **O que é:** Líder e Supervisor lançarem em Equipamentos. Sem isso, não gravam o resultado do checklist do celular. **Recomendação:** sim. |
 | D29 | Aguardando decisão, sem pressa | **O que é:** abrir Equipamentos num dia novo grava a base (CTRP-01, não reproduzido). **Recomendação:** gravar só quando alguém muda algo. |
 | D30 | Aguardando decisão, sem pressa | **O que é:** regras da limpeza: gatilho de cada nível, se N1 e N2 são com a linha parada e quem verifica no 3º turno. **Recomendação:** N1 todo dia, N2 por semana, N3 por mês em parada programada. |
+| D31 | Aguardando decisão, sem pressa | **O que é:** o MTBS ainda desconta duas vezes a hora em que a linha e a máquina pararam juntas; o MTBF já desconta uma (A8 só autorizou o MTBF). Exemplo: 22 h hoje, 22,5 h com desconto único. **Recomendação:** descontar uma vez também no MTBS. |
 
 ### IND-BLOCOS · especificação
 
