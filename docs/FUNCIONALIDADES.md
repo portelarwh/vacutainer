@@ -833,7 +833,8 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Limites:** só Equipamentos segura a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Teste `producao-clique-redesenho`.
+- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)

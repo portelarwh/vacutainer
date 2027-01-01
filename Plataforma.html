@@ -19638,6 +19638,9 @@ setInterval(() => { if (!db()) return; let e; try { e = Engine.estadoHoje(db());
 /* N-HOJE · a virada da hora não é da pessoa: o painel recolhível que ela abriu (ou fechou) fica como estava. A chave não usa números, que mudam com a hora */
 function recolhiveis(main) { const n = {}; return [...main.querySelectorAll('details')].map(d => { const c = d.closest('.card,section'), t = c &amp;&amp; c.querySelector('h2,h3,h4'), s = d.querySelector('summary'), k = [d.id, t &amp;&amp; t.textContent, s &amp;&amp; s.textContent].join('|').replace(/\d+/g, ''); n[k] = (n[k] || 0) + 1; return [k + '#' + n[k], d]; }); }
 let raf = 0;
+/* PROD-CLIQUE-REDESENHO (01/01/2027): o redesenho que a pessoa não pediu (cadastro lido, base de outra estação, gravação) espera o botão do mouse soltar (CLIQUE-REDESENHO). Antes o
+   botão apertado era trocado por outro e o clique se perdia. Na hora, como antes: outra pessoa ou outra pasta (a tela de quem saiu não fica) e escolha numa lista (o navegador pode não avisar que soltou) */
+function renderSolto() { const a = document.activeElement; if (App.telaDono !== donoRasc() || (a &amp;&amp; a.tagName === 'SELECT') || typeof vacPagina === 'undefined') return render(); vacPagina.aoSoltar(render); }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
@@ -20026,7 +20029,7 @@ function bindGlobal() {
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || Store.S.importaFora || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
   Store.on(what => { if ((what === 'saved' || what === 'conflict' || what === 'save-error') &amp;&amp; document.querySelector('[data-espera-pasta]')) render();   /* CONFERE-GRAVANDO: a pasta confirmou, ou há conflito: a linha diz o de agora */
-    if (what === 'status') renderTop(); if (what === 'data') render(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
+    if (what === 'status') renderTop(); if (what === 'data') renderSolto(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
       toast(`Outra estação gravou por cima de ${n === 1 ? 'uma alteração sua que já aparecia como salva' : n + ' alterações suas que já apareciam como salvas'}. ${n === 1 ? 'Ela voltou' : 'Elas voltaram'} para a fila e já ${n === 1 ? 'está' : 'estão'} sendo gravada${n === 1 ? '' : 's'} de novo` + (o.length ? ': ' + o.slice(0, 4).join('; ') + (o.length > 4 ? ` e mais ${o.length - 4}` : '') : '') + '.', true); }
@@ -79495,8 +79498,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.15",
-      "sha256": "3cd8035ec6eba5e94621e34a7577b794e5c9193bcbd00a3969e1667638706b37",
-      "bytes": 3175288
+      "sha256": "8eb8454481aa30b949f7a891f386442d9cc74771718e008d83a2e3a53c0b4cad",
+      "bytes": 3175899
     },
     {
       "id": "perdas",
@@ -79558,7 +79561,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "1f8a528aebc36c09aec9cf36916692861b03d64cc681e8cff0d8c587cc60c4b8",
+  "enginesSha256": "53335818b3532b17f63596c27c2580967c20a978e1f26cd61bb875b178c0f086",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
