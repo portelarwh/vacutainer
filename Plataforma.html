@@ -4113,6 +4113,7 @@ window.vacPagina = (() => {
   let irBoot = normHash(location.hash);
   let voltouIr = false;
   function irAba(aba, hash, contexto, opcoes) {
+    if (opcoes &amp;&amp; opcoes.religou &amp;&amp; irProx &amp;&amp; irProx === aba &amp;&amp; !hash &amp;&amp; irUlt === JSON.stringify([aba, contexto || null])) return;   /* o pedido da pessoa (mesma aba e período) ainda espera os 40 ms: a reconexão não o cancela */
     clearTimeout(irT); irProx = '';
     if (opcoes &amp;&amp; opcoes.voltou) voltouIr = true;   /* PEND-REPETE: vale até a aba ser aplicada, mesmo na entrega com espera */
     const chave = JSON.stringify([aba || '', contexto || null]), religou = !!(opcoes &amp;&amp; opcoes.religou);
@@ -4328,18 +4329,27 @@ window.vacPagina = (() => {
   function periodo(contexto, hash) {
     if (!contexto) return;
     if (irProx) { const a = irProx; clearTimeout(irT); irProx = ''; irUlt = JSON.stringify([a, contexto]); return irAgora(a, '', contexto); }   /* a volta ao módulo (40 ms) leva o período novo */
-    periodoPend = { contexto, hash: hash || '' };
+    periodoPend = { contexto, hash: hash || '' }; antesDaPessoa = null;
     if (segura()) { if (!periodoVigia) periodoVigia = setInterval(() => { if (!periodoPend) { clearInterval(periodoVigia); periodoVigia = 0; } else if (!segura()) aplicarPeriodo(); }, 1000); return; }
     aplicarPeriodo();
   }
+  /* PERIODO-CLIQUE (01/01/2027): o último clique da pessoa vence. Enquanto o período da casca espera, o período, o turno ou o dia que a pessoa troca na própria página (Produção) não é desfeito por ele.
+     Só conta a mudança feita por clique ou escolha da pessoa: a que a página faz sozinha, como os 30 dias ao ler a base, não conta */
+  let antesDaPessoa = null;
+  const escolhaAqui = () => { const f = App.filters; return [f.from + '|' + f.to, f.shiftId || '', App.sel &amp;&amp; App.sel.date]; };
+  function vePessoa() { const a = antesDaPessoa; antesDaPessoa = null; if (!a || !periodoPend) return; const d = escolhaAqui(), e = periodoPend.dela = periodoPend.dela || []; a.forEach((x, i) => { if (x !== d[i]) e[i] = true; }); }
+  for (const k of ['click', 'change']) window.addEventListener(k, e => { if (!periodoPend || !e.isTrusted) return; try { if (id() !== 'oee') return; vePessoa(); antesDaPessoa = escolhaAqui(); setTimeout(vePessoa, 0); } catch (x) { } }, true);
   function aplicarPeriodo() {
+    try { vePessoa(); } catch (e) { }
     const p = periodoPend; periodoPend = null; clearInterval(periodoVigia); periodoVigia = 0;
     if (!p) return;
     const foco = parado() ? guardaFoco() : null;
     try {
       if (id() === 'oee') {
-        Object.assign(App.filters, { from: p.contexto.from, to: p.contexto.to }); const sh = db().shifts.find(s => s.code === p.contexto.turno); App.filters.shiftId = (sh || {}).id || ''; App.turnoCasca = p.contexto.turno &amp;&amp; !sh ? p.contexto.turno : '';
-        if (['launch','hourly'].includes(App.route) &amp;&amp; !LINK_FIXO.test(p.hash)) App.sel.date = p.contexto.to;
+        const dela = p.dela || [];
+        if (!dela[0]) Object.assign(App.filters, { from: p.contexto.from, to: p.contexto.to });
+        if (!dela[1]) { const sh = db().shifts.find(s => s.code === p.contexto.turno); App.filters.shiftId = (sh || {}).id || ''; App.turnoCasca = p.contexto.turno &amp;&amp; !sh ? p.contexto.turno : ''; }
+        if (!dela[2] &amp;&amp; ['launch','hourly'].includes(App.route) &amp;&amp; !LINK_FIXO.test(p.hash)) App.sel.date = p.contexto.to;
       }
       redesenhar(); if (foco) foco();
     } catch (e) { console.warn('vacPagina.periodo', e); }
@@ -19625,22 +19635,35 @@ function emEdicao() {
   if (!texto || !ae.matches(CAMPOS_LANC + ',' + CAMPOS_RASCUNHO)) return false;   /* só campo de lançamento ou de formulário da tela: data, busca e filtros redesenham na hora */
   return ae.value !== (ae.dataset.orig != null ? ae.dataset.orig : ae.defaultValue);
 }
-const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) render(); }, 0);
+const redesenhoAdiado = () => setTimeout(() => { if (App.renderAdiado &amp;&amp; !emEdicao()) renderSolto(); }, 0);
 const PRAZO_ADIADO = 15000;   /* foco esquecido num campo digitado: a tela não fica velha sem prazo */
-function adiadoPrazo() { clearTimeout(App.tAdiado); App.tAdiado = setTimeout(() => { App.tAdiado = 0; if (App.renderAdiado) { App.forcarTela = true; renderNow(); } }, PRAZO_ADIADO); }
+function adiadoPrazo() { clearTimeout(App.tAdiado); App.tAdiado = setTimeout(() => { App.tAdiado = 0; if (App.renderAdiado) { App.forcarTela = true; renderSolto(); } }, PRAZO_ADIADO); }
 document.addEventListener('focusout', redesenhoAdiado, true);
 document.addEventListener('keyup', e => { if (App.renderAdiado &amp;&amp; e.key === 'Escape') redesenhoAdiado(); }, true);
 document.addEventListener('input', e => { if (e.target &amp;&amp; e.target.matches &amp;&amp; e.target.matches(CAMPOS_LANC)) App.ultimoDigitado = e.target; if (App.renderAdiado) { adiadoPrazo(); redesenhoAdiado(); } }, true);
 /* N-HOJE: a tela aberta acompanha a virada do dia (e o fim do turno da noite, e cada hora que passa sem lançamento). Usa o redesenho de sempre: quem digita não perde nada */
 let estHoje = null, estTela = null;   /* estTela: o estado com que a tela foi desenhada. Sem ele, a tela aberta nos últimos segundos antes da virada não era redesenhada */
 setInterval(() => { if (!db()) return; let e; try { e = Engine.estadoHoje(db()); } catch (x) { return; } const mudou = (estHoje != null &amp;&amp; e !== estHoje) || (estTela != null &amp;&amp; e !== estTela); estHoje = e; if (!mudou) return; estTela = e;
-  App.manterAbertos = true; render(); if (App.drawer &amp;&amp; App.drawer.refresh) App.drawer.refresh(); if (typeof TV !== 'undefined' &amp;&amp; TV.el) TV.render(); }, 15000);
+  App.manterAbertos = true; renderSolto(() => { render(); if (App.drawer &amp;&amp; App.drawer.refresh) App.drawer.refresh(); if (typeof TV !== 'undefined' &amp;&amp; TV.el) TV.render(); }); }, 15000);
 /* N-HOJE · a virada da hora não é da pessoa: o painel recolhível que ela abriu (ou fechou) fica como estava. A chave não usa números, que mudam com a hora */
 function recolhiveis(main) { const n = {}; return [...main.querySelectorAll('details')].map(d => { const c = d.closest('.card,section'), t = c &amp;&amp; c.querySelector('h2,h3,h4'), s = d.querySelector('summary'), k = [d.id, t &amp;&amp; t.textContent, s &amp;&amp; s.textContent].join('|').replace(/\d+/g, ''); n[k] = (n[k] || 0) + 1; return [k + '#' + n[k], d]; }); }
 let raf = 0;
 /* PROD-CLIQUE-REDESENHO (01/01/2027): o redesenho que a pessoa não pediu (cadastro lido, base de outra estação, gravação) espera o botão do mouse soltar (CLIQUE-REDESENHO). Antes o
    botão apertado era trocado por outro e o clique se perdia. Na hora, como antes: outra pessoa ou outra pasta (a tela de quem saiu não fica) e escolha numa lista (o navegador pode não avisar que soltou) */
-function renderSolto() { const a = document.activeElement; if (App.telaDono !== donoRasc() || (a &amp;&amp; a.tagName === 'SELECT') || typeof vacPagina === 'undefined') return render(); vacPagina.aoSoltar(render); }
+function renderSolto(f = render) { const a = document.activeElement; if (App.telaDono !== donoRasc() || (a &amp;&amp; a.tagName === 'SELECT') || typeof vacPagina === 'undefined') return f(); vacPagina.aoSoltar(f); }
+/* O clique que esperou pode cair num registro (parada, abono, observação da hora, cadastro) que outra estação mudou ou excluiu enquanto isso: a janela abriria com o dado velho e o Salvar
+   poderia passar por cima. Nesse caso o clique não age: aviso e tela nova. Só olha quando a base já não é a da tela (Store.S.dbTela). Trocar de turno é só ver e sempre vale; número e scrap digitados
+   não contam, porque podem ser os desta tela */
+const CLIQUE_LIVRE = new Set(['trturno', 'opsh', 'irTurno', 'ttper']), FORA_CLIQUE = new Set(['updatedAt', 'updatedBy', 'revision', '_rev', 'good', 'scrap', 'scrapMaq']);
+function registroVelho(b) {
+  const D = db(), T = Store.S.dbTela; if (!D || !T || D === T) return false;
+  const ids = new Set(Object.entries(b.dataset).filter(([k]) => !CLIQUE_LIVRE.has(k)).flatMap(([, v]) => v.split('|')).filter(v => v.length > 3)); if (!ids.size) return false;
+  const acha = raiz => { const m = new Map(), anda = o => { if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' &amp;&amp; ids.has(o.id) &amp;&amp; !m.has(o.id)) m.set(o.id, o); for (const v of Object.values(o)) anda(v); }; anda(raiz); return m; };
+  const filhos = v => Array.isArray(v) &amp;&amp; v.some(x => x &amp;&amp; typeof x === 'object' &amp;&amp; x.id), ve = o => JSON.stringify(Object.keys(o).filter(k => !FORA_CLIQUE.has(k) &amp;&amp; !filhos(o[k]) &amp;&amp; o[k] != null &amp;&amp; o[k] !== '').sort().map(k => [k, o[k]]));
+  const antes = acha(T), agora = acha(D); return [...antes].some(([id, o]) => { const n = agora.get(id); return !n || ve(n) !== ve(o); });
+}
+window.addEventListener('click', e => { const b = e.target.closest &amp;&amp; e.target.closest('#main button,#main a,.drawer button,.drawer a'); let velho = false; try { velho = !!b &amp;&amp; registroVelho(b); } catch (x) { console.warn('registroVelho', x); } if (!velho) return;
+  e.preventDefault(); e.stopPropagation(); toast('Este registro mudou ou foi excluído depois que a tela foi desenhada. Nada foi feito: confira na tela atualizada e clique de novo.', true); setTimeout(render, 0); }, true);
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderNow() {
   if (!db()) return;
@@ -20028,7 +20051,7 @@ function bindGlobal() {
   window.addEventListener('hashchange', () => { App.op = location.hash === '#turno'; if (App.op) App.route = 'shift'; else applyHash(); render(); });
   window.addEventListener('beforeunload', e => { if ((Store.S.dirty &amp;&amp; Store.S.mode !== 'local') || Store.S.importaFora || rpTemRasc()) { e.preventDefault(); e.returnValue = ''; } });   /* RP-RASC: comentário de relatório não salvo também pede confirmação */
   window.addEventListener('focus', () => { Store.checkExternal().then(r => { if (r === 'reloaded') { toast('Base atualizada com alterações de outra pessoa.'); } }); });
-  Store.on(what => { if ((what === 'saved' || what === 'conflict' || what === 'save-error') &amp;&amp; document.querySelector('[data-espera-pasta]')) render();   /* CONFERE-GRAVANDO: a pasta confirmou, ou há conflito: a linha diz o de agora */
+  Store.on(what => { if ((what === 'saved' || what === 'conflict' || what === 'save-error') &amp;&amp; document.querySelector('[data-espera-pasta]')) renderSolto();   /* CONFERE-GRAVANDO: a pasta confirmou, ou há conflito: a linha diz o de agora */
     if (what === 'status') renderTop(); if (what === 'data') renderSolto(); if (what === 'conflict') { renderTop(); } if (what === 'save-error') renderTop();
     /* PROD-CONF: o que outra estação gravou por cima volta para a fila, com aviso; base anterior não recebe nada de volta */
     if (what === 'voltaram') { const o = Store.S.voltaramOnde || [], n = Store.S.voltaram;
@@ -20766,7 +20789,7 @@ function hhLigar(root, day) {
     { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
     if (focusNext) App.nextFocus = focusNext;
     const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
-    if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
+    if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) renderSolto(); if (focusNext) { App.nextFocus = null; /* PROD-CONF: sem redesenho, o pedido deste Enter não fica para depois */ const el = document.querySelector(`[data-fk="${focusNext}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return true; }
     try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }   /* PROD-CONF: confirmado = não é mais "digitado" */
     catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }   /* aviso (tela antiga ou outro erro): o foco fica no campo */
     return true;
@@ -22267,7 +22290,7 @@ App.views.shift = {
       { const g = qtyGuard(v, ivMaxQ(day, inp.dataset.good), inp.value.trim(), 'uma hora deste intervalo'); if (g) { inp.classList.add('err'); toast(g, true); return false; } }
       if (next) App.nextFocus = next;
       const iv = ((db().productionDays || []).find(d => d.id === day.id) || day).shifts.flatMap(s => s.intervals).find(i => i.id === inp.dataset.good) || {};
-      if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) render(); if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
+      if ((iv.good == null ? null : iv.good) === v) { inp.dataset.orig = inp.value; if (App.renderAdiado) renderSolto(); if (next) { App.nextFocus = null; const el = document.querySelector(`[data-fk="${next}"]`); if (el) { el.focus(); el.select &amp;&amp; el.select(); } } return; }
       try { Actions.setIv(day.id, inp.dataset.good, 'good', v); inp.dataset.orig = inp.value; }
       catch (e) { App.nextFocus = null; toast(friendly(e), true); return false; }
       return true;
@@ -23066,7 +23089,7 @@ const TLV = (() => {
     alvoEl.querySelectorAll('[data-tloc]').forEach(tr => { tr.onclick = () => abre(tr); tr.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(tr); } }; });
     const mais = alvoEl.querySelector('#tloMais'); if (mais) mais.onclick = () => { App.tl.n += 100; render(); };
     // evento em aberto e a marca "agora" andam sozinhos: redesenha sem recarregar a página
-    clearInterval(relo); relo = setInterval(() => { if ((typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route) !== 'timeline' || !box || !box.isConnected) { clearInterval(relo); return; } if (document.hidden || document.querySelector('.overlay') || (document.activeElement &amp;&amp; document.activeElement.closest &amp;&amp; document.activeElement.closest('.tlo-f'))) return; const ag = T.relogio(); if (M &amp;&amp; (M.abertos || (ag > M.a &amp;&amp; ag < M.b + 2))) render(); }, 30000);
+    clearInterval(relo); relo = setInterval(() => { if ((typeof GrpAbas !== 'undefined' ? GrpAbas.rota() : App.route) !== 'timeline' || !box || !box.isConnected) { clearInterval(relo); return; } if (document.hidden || document.querySelector('.overlay') || (document.activeElement &amp;&amp; document.activeElement.closest &amp;&amp; document.activeElement.closest('.tlo-f'))) return; const ag = T.relogio(); if (M &amp;&amp; (M.abertos || (ag > M.a &amp;&amp; ag < M.b + 2))) renderSolto(); }, 30000);
   }
   return { periodo, filtros, montar, ligar, desenhar, dur, dh, modelo: () => M, alvo, detalhes, importarTags, comentar, AX, MC, HH, RH, LAB };
 })();
@@ -23184,7 +23207,7 @@ function bindPaste(root, day) {
     for (let k = 0; k < vals.length &amp;&amp; start + k < list.length; k++) { const v = parseQ(vals[k]); if (Number.isNaN(v)) { toast(`Valor inválido na linha ${k + 1} colada: "${vals[k]}".`, true); return; } { const g = qtyGuard(v, ivMaxQ(day, list[start + k].dataset.good), vals[k], `a linha ${k + 1} colada`); if (g) { toast(g, true); return; } } pairs.push({ ivId: list[start + k].dataset.good, good: v }); }
     inp.value = inp.dataset.orig != null ? inp.dataset.orig : inp.defaultValue; inp.classList.remove('dirty');   /* PROD-CONF: o que estava digitado dá lugar ao colado */
     { const c = idCampo(inp); if (c &amp;&amp; App.digitadoTela) App.digitadoTela.delete(c.sel + '#' + c.k); desmarcaNaoGravado(inp); }
-    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`).then(() => { if (App.renderAdiado) render(); });
+    run(() => Actions.setGoods(day.id, pairs), `${pairs.length} hora(s) preenchida(s) pelo que foi colado.`).then(() => { if (App.renderAdiado) renderSolto(); });
   }));
 }
 
@@ -25418,7 +25441,7 @@ const GelDia = {
   linhas(day, res) {
     const x = this.calc(day, res); if (!x) return null;
     if (x.aviso) return { x, cats: Object.keys(x.tub), rows: [['Gel teórico', '—', x.aviso]] };
-    if (!this.gel &amp;&amp; !this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.gel) render(); });
+    if (!this.gel &amp;&amp; !this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.gel) renderSolto(); });
     const f3 = v => v == null ? '—' : U.fmt(v, 3) + ' kg', tot = x.sc.T + x.sc.B + x.sc.P;
     return { x, cats: Object.keys(x.tub), rows: [
       ['Tubos bons (catálogos com gel)', U.fmt(x.tubos), ''],
@@ -25447,7 +25470,7 @@ const GelDia = {
     if (aviso) return `<div class="alert">${esc(aviso)}</div>`;
     const x = this.calc(day, res); if (!x) return '';
     if (x.aviso) return `<div class="alert" data-gel-perdas>${esc(x.aviso)}</div>`;
-    if (!this.gel &amp;&amp; !this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.gel) render(); });
+    if (!this.gel &amp;&amp; !this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.gel) renderSolto(); });
     const f3 = v => v == null ? '—' : U.fmt(v, 3), pc = v => v == null ? '—' : (v >= 0 ? '+' : '') + U.fmt(v * 100, 1) + '%';
     const linha = (l, t, r, aj) => `<tr><td>${l}${aj ? ' ' + ib(aj) : ''}</td><td class="n">${t}</td><td class="n">${r}</td></tr>`;
     return `<section class="card section" id="gelDia"><header><h3>Gel · teórico × real do dia ${ib('gelTeoReal')}</h3><span class="small muted">${Object.keys(x.tub).map(esc).join(', ')}</span></header>
@@ -27301,7 +27324,7 @@ const DescWaste = {
   q(v) { const r = Math.round((+v || 0) * 1000) / 1000; return U.fmt(r, Number.isInteger(r) ? 0 : 3); },
   secao(M) {
     /* revisão do Codex (PR 231): relê o Waste a cada minuto também depois da 1ª leitura (outra pessoa pode ter importado o SAP); redesenha só se mudou */
-    if (!this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.mudou) render(); });
+    if (!this.lendo &amp;&amp; Date.now() - this.lidoEm > 60000) this.ler().then(() => { if (this.mudou) renderSolto(); });
     const A = this.apontado(M), T = simCad().descartes || [], mats = new Set(T.filter(t => t.material &amp;&amp; t.ativo !== false).map(t => String(t.material)).concat(Object.keys(A.por)));
     if (!mats.size &amp;&amp; !Object.keys(A.sem).length) return '';
     const W = this.w &amp;&amp; this.w.d ? (this.w.d.porComponenteMes || []).filter(c => c.per === M) : null, Mt = simCad().materiais || [];
@@ -30155,7 +30178,7 @@ const Sqdcp = (() => {
           resultado = err &amp;&amp; err.leitura &amp;&amp; ant &amp;&amp; ant.ex ? { ex: ant.ex, aviso: 'Não consegui ler ' + arquivo + ' (' + (err.message || err.name) + ')' + VAC_LEITURA_ANTERIOR } : { erro: err &amp;&amp; err.leitura ? 'Não consegui ler ' + arquivo + ' (' + (err.message || err.name) + ')' : String(err.message || err), semPasta: !vacDemo.ativo &amp;&amp; (!be || !be.dir) }; }
         if (seq === geracao) fontes[id] = resultado;
       }));
-    })().finally(() => { if (seq === geracao) { carregando = null; if (App.route === 'sqdcp') render(); } });
+    })().finally(() => { if (seq === geracao) { carregando = null; if (App.route === 'sqdcp') renderSolto(); } });
     return carregando;
   }
   function relatorio(key, semSerie) {
@@ -31010,7 +31033,7 @@ const Ord = {
     await guardaLocal();
     const meuR = c => dados[c] ? ordResumo(dados[c]) : '';
     const falha = async m => { this.err = m; const semT = a => a._troca !== pid; this.audPend = this.audPend.filter(semT); this.B.auditoria = this.B.auditoria.filter(semT);   /* nada foi trocado: a linha "versão trocada" não fica na pendência */
-      await guardaLocal(); setTimeout(() => { try { if (App.route === 'ordens') render(); } catch (e) { } }, 0); throw new Error(m); };   // a tela mostra o aviso de pendência
+      await guardaLocal(); setTimeout(() => { try { if (App.route === 'ordens') renderSolto(); } catch (e) { } }, 0); throw new Error(m); };   // a tela mostra o aviso de pendência
     const guardado = {}, avisado = new Set();   /* ORD-PEND: versão da outra estação já guardada nesta gravação; aviso uma vez por competência */
     let b, conf = {};
     for (let mudou = 0; ;) {   /* ORD-GRAVA-JANELA: cada volta lê, reaplica e escreve só se o arquivo ainda é o lido */
@@ -31288,7 +31311,7 @@ App.views.ordens = {
     /* 2.6.11 · "Ordens (plano do mês)" e "Lotes (MES)" abrem aqui dentro, com a barra do grupo à vista (as telas são as mesmas do Plano do mês e de Lotes) */
     if (Ord.sub === 'plano') return GrpAbas.barra('ordens') + App.views.plan.render();
     if (Ord.sub === 'lotes') return GrpAbas.barra('ordens') + App.views.lots.render();
-    if (!Ord.carregado) { Ord.carregar().then(() => render()); return '<section class="card section"><p class="muted">Lendo ordens…</p></section>'; }
+    if (!Ord.carregado) { Ord.carregar().then(() => renderSolto()); return '<section class="card section"><p class="muted">Lendo ordens…</p></section>'; }
     const c = Ord.cur(), R = c &amp;&amp; c.resultado, X = c &amp;&amp; c.coois ? c.coois.cruz : null;
     /* 2.4.26 · PRD-02/03: Ordens produzidas · Conciliação · Histórico · Importar (MB51 e COOIS num item só; a aba leva ao Portal › Importação, IMP-06) */
     /* 2.4.27 · PRD-02: "Ordens" = as ordens do PCP no Plano do mês (resposta do usuário em 10/11/2026); o botão leva à aba Plano do mês */
@@ -31577,7 +31600,7 @@ window.vacAoVoltar = async function () {
   try { const antes = JSON.stringify([Ord.B &amp;&amp; Ord.B.rev, Ord.waste &amp;&amp; Ord.waste.lanc &amp;&amp; Ord.waste.lanc.size, Ord.waste &amp;&amp; Ord.waste.rev]);
     await Ord.lerWaste(); if (!Ord.prevMB &amp;&amp; !Ord.prevCO &amp;&amp; Ord.modo() === 'pasta') { const comp = Ord.comp, per = Ord.per, sub = Ord.sub; Ord.carregado = false; await Ord.carregar(); Ord.comp = comp; Ord.per = per; Ord.sub = sub; _ordIdx = null; }
     const depois = JSON.stringify([Ord.B &amp;&amp; Ord.B.rev, Ord.waste &amp;&amp; Ord.waste.lanc &amp;&amp; Ord.waste.lanc.size, Ord.waste &amp;&amp; Ord.waste.rev]);
-    if (antes !== depois &amp;&amp; !document.querySelector('.modal, .overlay') &amp;&amp; ![...document.querySelectorAll('textarea')].some(t => !t.readOnly &amp;&amp; t.value.trim()) &amp;&amp; !(document.activeElement &amp;&amp; /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render();
+    if (antes !== depois &amp;&amp; !document.querySelector('.modal, .overlay') &amp;&amp; ![...document.querySelectorAll('textarea')].some(t => !t.readOnly &amp;&amp; t.value.trim()) &amp;&amp; !(document.activeElement &amp;&amp; /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderSolto();
   } catch (e) { console.warn('vacAoVoltar', e); } finally { Ord._relendo = false; }
 };
 /* kit v2.1: posição atual para o histórico (← Voltar volta para a aba e a sub-aba de Ordens) */
@@ -31632,7 +31655,7 @@ function ordBadges() {
     try { if (Ord.carregado) { const L = []; for (const [comp, c] of Object.entries(Ord.B.competencias).sort()) { const R = c.resultado; if (!R) continue; const nk = R.ordens.filter(o => o.produzida &amp;&amp; Ord.kkbc(o.ordem) === 'pendente').length, np = R.ordens.filter(o => o.pend.length).length, aus = c.coois &amp;&amp; c.coois.cruz ? c.coois.cruz.ausentes.length : null;
           if (nk || np || aus || !c.coois) L.push(`<tr><td><b>${compTxt(comp)}</b></td><td class="n">${nk ? `<a href="#" data-oir="conc:${comp}" class="crit-t">${nk}</a>` : '0'}</td><td class="n">${np ? `<a href="#" data-oir="mb51:${comp}">${np}</a>` : '0'}</td><td>${!c.coois ? `<a href="#" data-oir="coois:${comp}">COOIS não importado</a>` : aus ? aus + ' ausente(s)' : 'ok'}</td></tr>`); }
         if (L.length) card = `<section class="card section"><header><h3>Ordens (SAP) ${ordAjuda('Ordens do MB51 sem KKBC_ORD no Waste, pendências do MB51 e COOIS por competência. Clique no número para abrir.')}</h3></header><div class="tw"><table><tr><th>Competência</th><th class="n">Sem KKBC no Waste</th><th class="n">Pendências MB51</th><th>COOIS</th></tr>${L.join('')}</table></div></section>`; }
-      else Ord.carregar().then(() => render()); } catch (e) { console.warn(e); }
+      else Ord.carregar().then(() => renderSolto()); } catch (e) { console.warn(e); }
     return card + h; };
 })();
 document.addEventListener('click', e => { const a = e.target.closest('[data-oir]'); if (!a) return; e.preventDefault(); const [sb, comp] = a.dataset.oir.split(':'); Ord.comp = comp; Ord.per = { de: comp, ate: comp, fy: '', q: '' }; Ord.prevMB = Ord.prevCO = null; Ord.sub = sb; if (sb === 'conc') Ord.fc.sit = 'sem KKBC'; go('ordens'); });
@@ -31648,7 +31671,7 @@ document.addEventListener('click', e => { const x = e.target.closest('[data-osub
 const ordChave = v => String(v == null ? '' : v).trim().replace(/\D/g, '').replace(/^0+/, '');
 let _ordIdx = null, _ordIdxRev = null;
 function ordIndice() {
-  if (!Ord.carregado) { Ord.carregar().then(() => render()); return null; }
+  if (!Ord.carregado) { Ord.carregar().then(() => renderSolto()); return null; }
   if (_ordIdx &amp;&amp; _ordIdxRev === Ord.B.rev + '|' + Object.keys(Ord.B.competencias).length) return _ordIdx;
   const m = new Map();
   for (const [comp, c] of Object.entries(Ord.B.competencias).sort()) { const R = c.resultado; if (!R) continue; const co = c.coois &amp;&amp; c.coois.ordens ? new Map(c.coois.ordens.map(x => [x.ordem, x])) : new Map();
@@ -74668,9 +74691,11 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   /* 2.28.0 · resumo da equipe (receptor v4): baixa o índice de Gestao/equipe e só os dias com rev novo. Receptor v3 (sem o índice, ou
      o token de leitura recusado nessa pasta) = sem resumo: tudo como na 2.27.0 (o ADM junta os backups). */
   async baixarEquipe(tok){const c=this.cfg(),t=tok||c.tok;let x;
-   try{x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},t)}catch(e){if(/token/.test(e.message||''))return{existe:false,novos:0};throw e}
+   /* índice recusado ou inválido: os dias dos Indicadores seguem e a falha é dita no fim (como em baixar). existe = o resumo já veio antes: a equipe guardada aqui não é trocada pela do dia */
+   const segue=e=>{if(tok||/sem conexão|demorou/.test(e.message||''))throw e;return{existe:Object.keys(lerLS('linha.gestao.eqrev',null)||{}).length>0,novos:0,falha:e}};
+   try{x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},t)}catch(e){if(/token/.test(e.message||''))return{existe:false,novos:0};return segue(e)}
    if(!x)return{existe:false,novos:0};let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
-   if(!I||I.a!=='linha-equipe-indice'||!I.dias||typeof I.dias!=='object')throw Error('Drive: índice da equipe inválido');
+   if(!I||I.a!=='linha-equipe-indice'||!I.dias||typeof I.dias!=='object')return segue(Error('Drive: índice da equipe inválido'));
    const rv=lerLS('linha.gestao.eqrev',null)||{};let n=0,falha=null;
    {const tem=new Set((await GES.dias()).map(d=>d.dia));let podou=false;for(const d of Object.keys(rv))if(!tem.has(d)){delete rv[d];podou=true}if(podou)try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}   /* dia que saiu do aparelho sai do controle (e volta a ser lido se o receptor ainda o tem) */
    for(const[dia,e]of Object.entries(I.dias).filter(([d,e])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&amp;&amp;e&amp;&amp;e.rev!==rv[d]).sort((p,q)=>q[0].localeCompare(p[0]))){
@@ -79498,70 +79523,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.15",
-      "sha256": "8eb8454481aa30b949f7a891f386442d9cc74771718e008d83a2e3a53c0b4cad",
-      "bytes": 3175899
+      "sha256": "9006ebed4d2f986becd3772e9fade2e88b412eea75ed99209a2db450e8a7e694",
+      "bytes": 3179385
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "02cc1aecf2e95caaf2f91ce1da33fe83b76bf61356147979f77bf96d4731872d",
-      "bytes": 1395347
+      "sha256": "e402165de5254a39d39cfa75e699956600a00d3cf466a361f81c5e5ebfd10927",
+      "bytes": 1396709
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "d780781ff915d51b933543b44b08c65e5e25a2fd4af13acd188f5ec77afe702e",
-      "bytes": 2015893
+      "sha256": "c862bd084a9859d3cf0c110044c6e86ceb897088a906aaa9b7f2697b1f263985",
+      "bytes": 2017255
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "e5df66b33f7a7c702e32a7711618f3883b799a5ef9414dabd6657b61f347d3a0",
-      "bytes": 1193145
+      "sha256": "8a1fb101eef49785313bb2c2f805f7e9f9c17b04122203bfbdee9d472fe49e6a",
+      "bytes": 1194507
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "6b82471cb2896598fea1561409608d19436fdacf2caabb2a7f427d1956c23cc1",
-      "bytes": 1111544
+      "sha256": "4eaa88d7784e099aa39c4e59baa573450c49e041e521e14b8fccc81bb1935c00",
+      "bytes": 1112906
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "e7af48118fd297a96b44a057e6ef50b68dc9bce388cf0cc96978719592d1a6b0",
-      "bytes": 1055633
+      "sha256": "2cf7719d909ad40f6446ce42535229b28a6cd62b178de9be9d03779b34e40b7d",
+      "bytes": 1056995
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "592fae4b26048af26ac0424655b8c916b0b281aaf851444d5678f6e03b3725c5",
-      "bytes": 1934658
+      "sha256": "5ce1be94ee81f87a738d2a669f2bd1d399aec5220d0ca0b4db6f5dd2e0ddd5de",
+      "bytes": 1936020
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "47efef969f6258e66ffa657114e218aa3cb55de1bd9f42e880fb5bb725ad650e",
-      "bytes": 888322
+      "sha256": "5132a7da3e880fcf5b9a0b63a75aaf53f0b361b9ab48be5d50687bdbd0c12351",
+      "bytes": 889684
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.17",
-      "sha256": "ecca00ee210ddf673b9f23fd66f2b6e3bf94a453108a49ca182b3d1124bac0a1",
-      "bytes": 2063797
+      "sha256": "c4fa097602a148db12ec84f0685b3f782461453aa03fafc3ae38fe58de72b4a2",
+      "bytes": 2065159
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "53335818b3532b17f63596c27c2580967c20a978e1f26cd61bb875b178c0f086",
+  "enginesSha256": "41e2ccf0ea9adc24b8a819ce135f78fbf234201774bd3a187faabeb72259f458",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
