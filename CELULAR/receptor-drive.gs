@@ -704,6 +704,7 @@ function chkAplica(c, id, eventos, acao) {
   // sem gravação nova, a anterior pode ter parado antes da fila: repõe o reenvio e, na conclusão, também quem chega depois
   const de = repetido && acao === 'editar' ? doc.passos.filter(function (x) { return x.id === eventos[0].id; })[0] : null;
   if (mudou || de || (acao === 'concluir' && (resultados[0].ok || resultados[0].erro === 'ja-concluido'))) avChkFila(c, o.doc, doc, gente, chkTxt(eventos[0].porId) || chkTxt(c.d.porId), !mudou, de);
+  if (acao === 'responder' || acao === 'resolver') avDesafioFila(c, doc, gente, resultados.filter(function (r) { return r.ok; }).map(function (r) { return r.id; }));
   return { doc: doc, resultados: resultados };
 }
 
@@ -994,7 +995,7 @@ const AV_DIAS_CONTATO = 30, AV_MAX_INSCRICOES = 1000;
 const AV_SERVICOS = ['fcm.googleapis.com', '*.push.apple.com', 'updates.push.services.mozilla.com', '*.notify.windows.com'];
 // o que avisoNovos devolve de dados em cada evento: números e o nome do checklist, nunca nome de pessoa
 const AV_RESULTADO = ['feitos', 'nok', 'na', 'faltas'], AV_NOME = 60;
-const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'], aberto12h: ['abertos', 'seus'], versao: ['versao'] };
+const AV_DADOS = { man: ['fechar', 'falta', 'rotina', 'h'], chkEnviado: ['id', 'nome', 'dia', 'turno', 'prazo'], chkConcluido: ['id', 'nome', 'sit'].concat(AV_RESULTADO), chkPrazo: ['id', 'nome', 'sit', 'prazo'].concat(AV_RESULTADO), turnoFechado: ['dia', 'turno'], aberto12h: ['abertos', 'seus'], versao: ['versao'], desafioNok: ['id', 'nome', 'desafio'] };
 
 function avReservado(sub, nome) {
   const p = partes(sub).map(nomeBase);
@@ -1457,8 +1458,9 @@ function avContato(T, porId, w, fuso) {
  *   chk|<id>|conferir|<porId>       ninguém do turno pode conferir: pedido à liderança;
  *   chk|<id>|conferir|<n>|<porId>   reaberto e preenchido de novo: outro pedido, um por reabertura (n = 2, 3, …);
  *   chk|<id>|prazo|<prazo>|<porId>  venceu aberto; adiar permite outro, adiantar não. Se só falta conferir, o turno não recebe;
+ *   chk|<id>|desafio|<item>|<autor>|<porId>   desafio de qualidade reprovado no celular; desligado por padrão;
  *   turno|<dia>|<turno>|<porId>     na passagem para fechado: um por turno, mesmo com mais de um operador.
- * Resposta, conferência feita ou que deixou de valer, resposta atrasada e cancelamento não avisam. */
+ * Outra resposta, conferência feita ou que deixou de valer, resposta atrasada e cancelamento não avisam. */
 const AV_JA_MS = 8000;                  // pedido que já demorou isto não envia na hora: fica para a rodada
 
 function avNome(s) { return Array.from(chkTxt(s)).slice(0, AV_NOME).join(''); }
@@ -1512,6 +1514,23 @@ function avChkFila(c, antes, doc, gente, porId, reenvio, de) {
     const L = gente || avGente(c), vez = espera ? avVezConferir(doc) : 0;
     return (e ? avMsgs('chkEnviado', id + 'enviado', Object.assign({ dia: doc.dia, turno: doc.turno, prazo: avLocal(Date.parse(doc.prazo), e.fuso) }, dados), 'chk', novas, L, [porId]) : [])
       .concat(f ? avMsgs('chkConcluido', id + (fechou ? 'concluido' : vez > 1 ? 'conferir|' + vez : 'conferir'), avResultado(c.regras, doc, Object.assign({ sit: doc.status }, dados)), 'chk', f.para, L, [fechou ? doc.concluidaPorId : doc.preenchidaPorId]) : []);
+  });
+}
+// desafio de qualidade com NOK que vale agora, respondido, resolvido ou chegado depois da conclusão; ids: os eventos deste pedido. Corrigido para OK no mesmo
+// pedido não avisa, e o mesmo autor no mesmo desafio avisa uma vez. Sem desafio reprovado, nem a configuração é lida
+function avDesafioFila(c, doc, gente, ids) {
+  if (doc.status === 'cancelado') return;
+  const nome = {}, V = c.regras.vigentes(doc);
+  doc.lista.forEach(function (i) { if (i.cat === 'QUA') nome[i.id] = i.o; });
+  const R = doc.atrasadas.filter(function (x) { return x.porque === 'concluido'; });
+  Object.keys(nome).forEach(function (id) { const v = V[id]; R.push.apply(R, v.resolucao && v.sit !== 'divergente' ? [v.resolucao] : v.respostas); });
+  const L = R.filter(function (x) { return x.v === 'nok' && avTem(nome, x.item) && ids.indexOf(x.id) >= 0 && Date.parse(c.agora) - Date.parse(x.recebidoEm) <= AV_VALE_MIN * 6e4; });
+  if (!L.length) return;
+  avFilaSegura(c, function () {
+    const f = avLigado(c, 'desafioNok'), G = f && f.para.length ? gente || avGente(c) : [];
+    return L.reduce(function (M, x) {
+      return M.concat(G.length ? avMsgs('desafioNok', ['chk', doc.id, 'desafio', x.item, x.porId].join('|'), { id: doc.id, nome: avNome(doc.nome), desafio: avNome(nome[x.item]) }, 'chk', f.para, G, [x.porId]) : []);
+    }, []);
   });
 }
 // turno da Operação que passou a fechado, ou o mesmo pedido de novo: a gravação anterior pode ter parado antes da fila. Turno, ou edição, de antes de ontem
@@ -2887,6 +2906,7 @@ function contratoTurno() {
   }
 
   /* ---- cronômetro ---- */
+  /* campo opcional do documento: pedir (true). Com ele, o NOK pode levar pede: 'acao' ou 'os', e pedidos traz os que valem */
   /* campo opcional do documento: crono {por, ordem}. Sem ele, ou com valor desconhecido, o checklist é sem tempo */
   const lerCrono = c => obj(c) && ['total', 'atividade'].includes(c.por) ? { por: c.por, ordem: c.ordem === 'livre' ? 'livre' : 'seq' } : null;
   /* campo opcional da resposta: med {s, de, ate, pausas, conferir}, medido no celular. s = segundos trabalhados, sem as pausas, de 1 a 86400.
@@ -2951,7 +2971,7 @@ function contratoTurno() {
     if (grupos.some(g => !COD.test(g.id) || g.porIds.some(p => !pessoas.includes(p))) || new Set(grupos.map(g => g.id)).size < grupos.length || nosGrupos.length !== ids.length || !ids.every(i => nosGrupos.includes(i))) return ruim('grupos');
     const r1 = L => L.map(x => Object.assign(x, { r: 1 })), crono = lerCrono(d.crono);
     return { ok: true, doc: { a: 'linha-checklist', v: 1, regras: VERSAO, id: txt(d.id), rev: 1, nome, dia: d.dia, turno: txt(d.turno), prazo: txt(d.prazo), modo: d.modo, status: 'aberto', criadoPorId: d.criadoPorId, criadoEm: instante(d.criadoEm) ? d.criadoEm : agora, recebidoEm: agora, pessoas, baseFora,
-      linhaToda: null, preenchidaPorId: '', preenchidaEm: '', concluidaPorId: '', concluidaEm: '', lista: r1(lista), cl: r1(cl), avulsas: r1(avulsas), tiradas: [], grupos: r1(grupos), respostas: [], resolvidas: [], conferencias: [], atrasadas: [], faltas: [], passos: [], ...(crono ? { crono } : {}) } };
+      linhaToda: null, preenchidaPorId: '', preenchidaEm: '', concluidaPorId: '', concluidaEm: '', lista: r1(lista), cl: r1(cl), avulsas: r1(avulsas), tiradas: [], grupos: r1(grupos), respostas: [], resolvidas: [], conferencias: [], atrasadas: [], faltas: [], passos: [], ...(crono ? { crono } : {}), ...(d.pedir === true ? { pedir: true } : {}) } };
   }
 
   /* divergem: OK, NOK e NA diferentes, ou medidas diferentes com o mesmo OK. Observação, texto e foto diferentes não divergem */
@@ -3051,11 +3071,20 @@ function contratoTurno() {
   }
   const LISTA_DE = { responder: ['respostas', 'atrasadas', 'passos'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
   /* o reenvio traz a mesma resposta: resultado, observação, valor, fotos e medidas */
-  const mesmaResposta = (r, e) => r.item === txt(e.item) && r.v === e.v && ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) && JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) && (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) && r.tempo === txt(e.tempo)));
+  const mesmaResposta = (r, e) => r.item === txt(e.item) && r.v === e.v && ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) && JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) && (r.pede == null || r.pede === txt(e.pede)) && (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) && r.tempo === txt(e.tempo)));
   /* evento já recebido: {reg, lista, igual}. O mesmo id com outro conteúdo é conflito */
   function jaVeio(doc, e) {
     for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === e.porId && (reg.acao === 'tempo' ? reg.resposta === txt(e.confirma) : (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || mesmaResposta(reg, e))) }; }
     return null;
+  }
+
+  /* pedidos de ação e OS que valem agora: os dos NOK em vigor e, no checklist já fechado, os dos NOK que chegaram depois. Um por pergunta e tipo, do primeiro que pediu.
+     NOK corrigido ou resolvido como OK ou N/A tira o pedido. Sem pedir, o documento fica como sempre */
+  function contaPedidos(d) {
+    if (d.pedir !== true) return;
+    const V = vigentes(d), L = []; for (const id of Object.keys(V)) if (!V[id].resolucao || V[id].sit === 'nok' || V[id].sit === 'divergente') L.push(...V[id].respostas);
+    const P = []; for (const r of L.concat(d.atrasadas.filter(x => x.porque === 'concluido' && tem(V, x.item)))) if (r.v === 'nok' && r.pede && !P.some(p => p.item === r.item && p.tipo === r.pede)) P.push({ item: r.item, tipo: r.pede, porId: r.porId, em: r.em || r.recebidoEm });
+    if (P.length || d.pedidos) d.pedidos = P;
   }
 
   /* cada ação mexe na cópia d e volta o resultado; m traz {reg: registro comum, rev, gente, conhece} */
@@ -3073,6 +3102,7 @@ function contratoTurno() {
       const velha = d.respostas.some(r => r.item === id && r.porId === m.reg.porId && r.aparelho === m.reg.aparelho && r.seq > m.reg.seq);
       const antes = p && !velha && vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes && antes.v === 'nok' && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
       const med = lerMedida(e.med), reg = Object.assign(m.reg, { item: id }, x.campos, med ? { med: marcaTempo(med, ((p || tirada).q || {}).min) } : {}); if (antes && x.campos.v !== 'nok' && (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
+      if (d.pedir === true && x.campos.v === 'nok' && ['acao', 'os'].includes(e.pede)) reg.pede = e.pede;
       const porque = FECHADO.includes(d.status) ? d.status === 'cancelado' ? 'cancelado' : 'concluido' : tirada ? 'retirada' : '';
       if (porque) { d.atrasadas.push(Object.assign(reg, { porque })); return { ok: true, atrasada: true, porque }; }
       d.respostas.push(reg); return { ok: true };
@@ -3148,7 +3178,7 @@ function contratoTurno() {
     const reg = { id: e.id, porId, em: instante(e.em) ? e.em : '', recebidoEm: agora, aparelho: txt(e.aparelho).slice(0, 60), seq: e.seq, r: rev }; if (instante(env)) reg.enviadoEm = env; if (!noCadastro(porId)) reg.foraCadastro = true;
     const res = ACOES[e.acao](d, e, { reg, rev, gente, conhece: p => noCadastro(p) || doc.pessoas.includes(p) });
     if (!res.ok) return fica(res); if (res.semEfeito) return fica(Object.assign(res, { rev: doc.rev, status: doc.status }));
-    d.rev = rev; return { doc: d, mudou: true, resultado: Object.assign(res, { rev, status: d.status }) };
+    contaPedidos(d); d.rev = rev; return { doc: d, mudou: true, resultado: Object.assign(res, { rev, status: d.status }) };
   }
   /* o que entrou ou mudou depois de rev: o cabeçalho inteiro e, das listas, só os registros novos. rev 0, inválida ou maior que a atual traz tudo.
      Para juntar, use juntar(): primeiro sai de lista, cl e avulsas tudo o que veio em tiradas, com ou sem voltou; depois entram os registros */
@@ -3176,7 +3206,7 @@ function contratoTurno() {
    Lembrete ao técnico (man): o que ficou aberto no turno dele, antes do fim e depois do fim. */
 function contratoAvisos() {
   const VERSAO = 1, FOLGA = 120, DURA = 30;   // FOLGA: o turno já conta 2 h antes de começar; DURA: tempo em que o lembrete de depois ainda sai
-  const PADRAO = { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false } };
+  const PADRAO = { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false }, desafioNok: { on: false } };
   /* "Continua no próximo turno" (mm.continua) e o motivo que o atendimento pendente já guarda (motivoPend, os mesmos códigos de MM.faltas) */
   const MOTIVOS = [['peca', 'Aguardando peça'], ['parada', 'Parada da linha'], ['terceiro', 'Terceiro'], ['turno', 'Passado ao próximo turno'], ['outro', 'Outro']];
   const PEND = { peca: 'Aguardando peça', parada: 'Aguardando parada', terceiro: 'Aguardando terceiro', outro: 'Outro' }, MOTIVOS_PEND = Object.keys(PEND);
@@ -3275,6 +3305,7 @@ function contratoAvisos() {
     if (ev === 'chkEnviado') { const p = [nome, turno, hora(x.prazo) && 'até ' + hora(x.prazo)].filter(Boolean).join(', '); return { titulo: 'Novo checklist', corpo: p ? p + '.' : veja }; }
     if (ev === 'chkConcluido') return { titulo: SITUACAO[txt(x.sit)] || 'Checklist do turno', corpo: dito ? dito + '.' : veja };
     if (ev === 'chkPrazo') return { titulo: 'Checklist com prazo vencido', corpo: [dito, txt(x.sit) === 'aguardando-conferencia' ? 'Falta conferir' : '', hora(x.prazo) && 'Prazo era ' + hora(x.prazo)].filter(Boolean).map(t => t + '.').join(' ') || veja };
+    if (ev === 'desafioNok') return { titulo: 'Desafio reprovado', corpo: [txt(x.desafio), nome && 'no ' + nome].filter(Boolean).join(', ') + (txt(x.desafio) || nome ? '. ' : '') + 'Siga o procedimento oficial.' };
     if (ev === 'turnoFechado') return { titulo: 'Turno fechado', corpo: turno ? 'Operação: ' + turno + (ddmm(x.dia) ? ' de ' + ddmm(x.dia) : '') + '.' : veja };
     if (ev === 'aberto12h') {
       const q = v => typeof v === 'number' && v > 0 ? v : 0, n = q(x.abertos), s = q(x.seus), fim = n === 1 ? ' atendimento aberto há mais de 12 h' : ' atendimentos abertos há mais de 12 h';
