@@ -284,6 +284,15 @@ Precisa de **Lançar / editar** na linha **Equipamentos** de Administração ›
 
 **Não volte a plataforma para uma versão anterior depois de importar.** A versão antiga não conhece o NOK do Center Line: se alguém editar ali a execução que veio do celular, a avaliação, a observação, o autor e a hora desse item se perdem na base. O arquivo no Drive continua inteiro. Se precisar voltar, não edite essas execuções.
 
+## Datas: uma barra só (01/01/2027; em revisão)
+
+Manutenção, Operação e Indicadores têm a mesma barra: `‹ Qui, 31/12 ›`. As setas andam um dia. O toque na data abre o calendário. Não passa de hoje. Fora de hoje, uma faixa diz o dia e traz **Ir para hoje**.
+
+- **Manutenção:** no alto do Início e na Rotina do dia. Mostra a rotina e os atendimentos do dia escolhido e deixa completar. Rotina fechada pede Reabrir. Atendimento novo em outro dia pergunta a hora em que começou. **Agora** na hora do fim, se passar de 24 h, pergunta quando terminou.
+- **Operação:** mostra os turnos guardados do dia. Turno esquecido pode ser lançado até 7 dias atrás. Reabrir vale em qualquer dia. De madrugada, o dia é o do turno de agora.
+- **Indicadores:** só os dias recebidos se abrem; os outros aparecem apagados.
+- Dia sem registro mostra "—". Ao abrir o módulo de novo, a barra volta para hoje.
+
 ## Paradas: o painel do operador (01/01/2027; em revisão)
 
 O app do operador abre no painel da máquina dele. Um toque marca a parada; **Voltou a produzir** fecha.
@@ -523,7 +532,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 
 ## Outro turno e ajustes visuais (Linha 2.40.5 · plataforma 3.2.121, 19/12/2026; auditoria M3, B1–B8)
 
-- **Lançar outro turno** (Início e tela "Qual turno?"): hoje (só os turnos que já começaram), ontem e anteontem. Aberto: continua. Fechado: abre a folha (Reabrir para corrigir). Sem duplicar.
+- **Lançar outro turno** (Início e tela "Qual turno?"): hoje (só os turnos que já começaram) e os 7 dias anteriores. Aberto: continua. Fechado: abre a folha (Reabrir para corrigir). Sem duplicar.
 - **Turno extra:** dia sem jornada (domingo, feriado) oferece os turnos do cadastro, com confirmação. O turno sai marcado `extra:true`, com só o próprio horário (não pede produção de outros turnos do dia). Na plataforma, o dia precisa ter esse turno para importar.
 - **Menu do Linha** segue o tema do Operação (Automático, Claro, Escuro).
 - **Um Voltar só:** dentro do Linha, o "‹" do cabeçalho dos módulos sai (fica o Voltar da barra do Linha). Início do Operação sem Histórico e Gel repetidos (estão na barra de baixo).
@@ -557,13 +566,13 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 3º botão do Linha, **só leitura**, sempre ligado (não depende do cadastro). Resumo da fábrica por dia. Projeto: `docs/superpowers/specs/2026-12-14-linha-gestao-design.md`.
 
 **Fluxo**
-1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno, lotes e trocas) + retrato de hoje (Waste do mês, OS, ações, plano, lotes de hoje). No QR, os lotes vão só de hoje e de ontem; o arquivo leva os de todos os dias. Só números já publicados; ausência = `null`, nunca zero.
+1. Plataforma › Administração › Apps de celular › **Enviar a gestão ao celular (QR)**: últimos 7 dias até ontem (OEE, produção boa × meta, scrap, paradas, por turno, lotes e trocas) + retrato de hoje (Waste do mês, gel, OS, ações, plano, lotes de hoje). No QR, os lotes vão só de hoje e de ontem; o arquivo leva os de todos os dias. Só números já publicados; ausência = `null`, nunca zero.
 2. Celular ADM lê o QR (Dados e envio › Atualizar cadastro ou dia). Pacote mais antigo que o do aparelho é recusado.
 3. Técnicos e operadores já mandam o backup ao Drive (automático, 6 h).
 4. Celular ADM (Gestão › Drive › **Entrar como ADM** com o próprio ID; só quem é ADMIN ativo na plataforma, lista `meta.adms` do cadastro, e com o token de gravação do QR privado; tirado de ADMIN, perde o ADM no próximo cadastro): lê os `backup-linha-*.json` da raiz, junta por ID (vale o `editadoEm` mais novo) e publica `Gestao/AAAA-MM-DD.json` + `Gestao/indice.json`. Só regrava o dia que mudou. Dias atrasados (ex.: 3 dias sem publicar) saem juntos.
 5. Todo Linha com link + token baixa só os dias novos: ao abrir, a cada 1 h e em **Atualizar agora**. O automático só roda no ADM e em quem usa a Gestão (já abriu o módulo ou configurou o Drive dela); celular só com backup não consulta o Drive. Guarda 90 dias (IndexedDB `linha-gestao`).
 
-**Tela:** cartões OEE, Produção boa, Scrap (scrap ÷ (boa + scrap)), Paradas, Waste do mês, OS, Ações, Plano do mês (realizado de plano · ritmo). ◀ dia ▶. Toque em OEE/Produção/Scrap/Paradas: detalhe por turno ou motivo. Toque em **Lotes e trocas**: lista do dia com início, fim, duração, tempo de troca e setup lançado (LOTES-CELULAR em docs/FUNCIONALIDADES.md). Cor só com meta: OEE e Produção boa pela faixa da Administração, Waste verde ou vermelho; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
+**Tela:** Resumo em 4 blocos: **Produção** (OEE, Produção boa, Plano do mês, Lotes e trocas), **Perdas** (Paradas, Scrap = scrap ÷ (boa + scrap), Waste do mês), **Gel** (estoque disponível) e **Pendências** (OS, Ações, Atendimentos abertos). ◀ dia ▶. Todo cartão abre o detalhe (IND-BLOCOS e LOTES-CELULAR em docs/FUNCIONALIDADES.md). Cor só com meta: OEE e Produção boa pela faixa da Administração, Waste verde ou vermelho; sem dado = "—". Aba **Equipe**: turnos, atendimentos e rotinas do dia de todos (só leitura).
 
 **Consulta (Linha 2.20.0 · plataforma 3.2.83):** todo lançamento abre a **ficha completa**, só leitura. Turno: operador com ID, ordem, lote, hora a hora, paradas (máquina, motivo, obs.), scrap por máquina, observação. Atendimento: técnico com ID, tipo, situação, início/fim/duração, OSM, linha parou, modo de falha, sintoma, causa, ação, peças, pendência, observações, nº de fotos. Rotina: atividades e minutos. Paradas e OS abrem a lista do dia; cada item abre a ficha por cima. Aba **Histórico**: 7/30/90 dias (padrão 30), Tudo/Turnos/Atendimentos/Rotinas e busca (pessoa, ID, máquina, motivo, OSM), agrupado por dia. O Voltar do Android fecha a camada de cima primeiro. Teste `gestao-consulta`.
 
@@ -658,7 +667,7 @@ O QR privado cifra a configuração do Drive com AES-GCM e autentica os dados do
 
 - **Para quê:** o técnico não consegue abrir uma OS por item num dia corrido. A **Rotina** é o resumo macro do turno: cada linha diz **onde atuou** (equipamento do cadastro ou Geral), o **tipo** (Emergência, Corretiva, Preventiva, Melhoria — os da OSM — e **Outros**: deslocamento, reunião, 5S) e **quanto tempo**. Sem foto, peça, causa ou detalhe.
 - **Tela:** botão **📋 Rotina do dia** ao lado de "+ Novo atendimento". Escolha o tipo, o equipamento (recentes, Geral ou a lista) e toque no tempo (15 min a 2 h ou "Outro…"): a linha entra na hora. O botão redondo da linha troca o tipo (muda de cor); − e + mexem de 15 em 15 min; × apaga (Desfazer). **Atendimentos do dia** podem entrar na rotina por "+ Rotina" (tipo, equipamento e duração do atendimento; `atId` liga os dois, sem somar duas vezes: a plataforma soma só as linhas da rotina).
-- **Resumo:** total × 8 h do turno (`ROT_TURNO_MIN`), barra e etiquetas por tipo. **Fechar rotina** trava a edição (Reabrir libera). WhatsApp envia o texto do dia. Dá para voltar a dias anteriores (turno que vira a meia-noite).
+- **Resumo:** total × 8 h do turno (`ROT_TURNO_MIN`), barra e etiquetas por tipo. **Fechar rotina** trava a edição (Reabrir libera). WhatsApp envia o texto do dia. Dá para voltar a dias anteriores pela barra de data (ver Datas).
 - **Dados:** `mm.rotinas` (uma por técnico e dia). **Pacote** `rotina` v1 (`MM.pacoteRotina`, no bloco `MANUTENCAO_CONTRATO`): `d`, `tec`, `tecId`, `fechada`, `l` (`eq`, `eqn`, `tipo`, `min`, `atId`; só minutos > 0), `tot`, `cr`, `cadRev`. Vai em `rt` do `linha-plataforma`: no **backup** (7 dias ou completo) e em **Enviar para a plataforma** (marca `enviado`). Só segue rotina **fechada** ou de **dia que já passou**; a aberta de hoje fica de fora e conta como item aberto.
 - Teste: `man-rotina`; `bk-celular` cobre o backup e o envio no Linha.
 - **Plataforma (3.2.66):** Importações › 07 recebe `rt`; Equipamentos grava em `rotinas` e mostra a aba **Rotinas do dia** (ver ROT-01 em docs/FUNCIONALIDADES.md). Teste: `equip-rotina`.

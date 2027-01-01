@@ -3,7 +3,7 @@
 const assert = require('assert/strict');
 const PESSOAS = [{ codigo: '7001', nome: 'Ana Teste', ativo: true }, { codigo: '7002', nome: 'Beto Teste', ativo: true }, { codigo: '7003', nome: 'Caio Teste', ativo: true }, { codigo: '7004', nome: 'Caio Teste', ativo: true }];
 const ajudas = PESSOAS => {
-const real = vacCad; let L = []; vacCad = Object.assign(() => { const c = real() || {}; return { ...c, usuarios: (c.usuarios || []).concat(L) }; }, real); window.__cad = x => { L = x; memoClear(); };   // a casca relê o cadastro: as pessoas do teste entram por cima
+const real = vacCad; let L = []; vacCad = Object.assign(() => { const c = real() || {}; return { ...c, usuarios: (c.usuarios || []).filter(u => !/^700/.test(u.codigo)).concat(L) }; }, real); window.__cad = x => { L = x; memoClear(); };   // a casca relê o cadastro: as pessoas do teste entram por cima
   window.__cad(PESSOAS); window.__av = []; const t = toast; toast = (...a) => { __av.push(String(a[0])); return t(...a); };
   window.__ate = async (f, m) => { for (let i = 0; i < 300; i++) { if (await f()) return; await new Promise(r => setTimeout(r, 30)); } throw new Error('não aconteceu: ' + m + ' · ' + __av.slice(-3).join(' | ')); };
   window.__poe = (s, v) => { const e = document.querySelector(s); if (!e) throw new Error('sem o campo ' + s); if (e.type === 'checkbox') e.checked = v; else e.value = v; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true })); };
@@ -100,7 +100,7 @@ const par = (o, k = 'resp') => o && [o[k], o[k + 'Id']];
     r = await f.evaluate(async () => { __sessao('7003', 'Caio Teste'); const vai = async mexe => { openRoundNew(); const o = [...document.querySelectorAll('#rnL option')].find(o => o.value && !isLineLoc(o.value) && D.act.some(x => locKey(x.location) === o.value)); __poe('#rnL', o.value); if (mexe) __poe('#rnR', 'Caio Teste'); document.querySelector('#rnGo').click(); const R = ui.round; R.lps.forEach(x => R.items[x] = { st: 'ok' }); await roundSave({}); await __ate(() => !FS.busy, 'rodada'); const e = S.events.find(e => e.id === R.id), t = S.events.filter(e => e.roundId === R.id && e.type === 'audit').map(e => e.respId); return [e && e.respId, [...new Set(t)]]; }; const x = [await vai(false), await vai(true)]; __sessao(...__orig); return x; });
     assert.deepEqual(r, [['7003', ['7003']], ['', ['']]], 'rodada');
     assert.deepEqual(erros, []);
-  });
+  }, { pessoas: PESSOAS.map(u => [u.codigo, u.nome]) });
   // 17. o SEGUNDO registro, com o campo já preenchido e sem mexer, sai com a pessoa que o campo mostra: nunca o nome de uma com o ID de outra
   await require('./pasta-ficticia.cjs')('gel', 'Módulo Gestão de Gel', async (f, p, erros) => {
     const prep = async (f, L) => { await f.waitForFunction(() => S.mode === 'file' && FS.on && !FS.busy); await f.evaluate(ajudas, L); await f.evaluate(() => {
@@ -126,7 +126,7 @@ const par = (o, k = 'resp') => o && [o[k], o[k + 'Id']];
       const a = await salva(), b = await __obs(null), c = await salva('Beto Teste'), d = await __obs(null); return [a, b, c, d]; }, [N9, guarda]), [['Ana Teste', guarda.respId ?? null], [N9, N9, '9099'], ['Beto Teste', '7002'], ['Beto Teste', 'Beto Teste', '7002']]);
     for (const [q, nome, id] of [['7004', 'Caio Teste', '7004'], ['Zeca de Fora', 'Zeca de Fora', '']]) await caso('F5 depois de ' + q, async () => { await f.evaluate(async ([n, q]) => { __sessao('9099', n); await __obs(q); }, [N9, q]); await p.reload(); f = await require('./quadro-pronto.cjs')(p, 'Módulo Gestão de Gel'); await prep(f, PESSOAS); return f.evaluate(() => __obs(null)); }, [nome, nome, id]);
     assert.deepEqual(falhas, [], 'segundo registro'); assert.deepEqual(erros, []);
-  });
+  }, { pessoas: PESSOAS.map(u => [u.codigo, u.nome]) });
   await require('./duas-estacoes.cjs')('gel', 'Módulo Gestão de Gel', async (A, B) => {
     for (const x of [A, B]) { await x.f.waitForFunction(() => S.mode === 'file' && FS.on && !FS.busy); await x.f.evaluate(ajudas, PESSOAS); }
     const lp = await A.f.evaluate(() => D.act.find(l => l._elig && !l.inUse && l.qtyKg > 60).lp), reg = (x, q, t) => x.f.evaluate(async ([lp, q, t]) => { openObs(lp); await __salva([['#oT', t], ['#oR', q]], '#oSave'); }, [lp, q, t]);

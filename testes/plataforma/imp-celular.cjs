@@ -129,6 +129,15 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await oee.click('[data-close]');
     console.log('ok Produção: lote preserva o conflito e confirmação individual lança hora a hora (41 mil), a parada de 12 min, o scrap e o operador');
 
+    // turno esquecido de 7 dias atrás, lançado pela barra de data do celular: grava no dia dele, sem mexer em hoje
+    { const d7 = '2026-11-30', dias = () => oee.evaluate(D => D.map(d => { const x = db().productionDays.find(y => !y.deleted && y.date === d && y.lineId === 'line_vac'), s = x && x.shifts.find(y => !y.deleted && y.snap.code === 'T1'); return s ? s.intervals.filter(i => !i.deleted).map(i => [((i.start % 1440) + 1440) % 1440, i.good]) : null; }), [d7, dia]), hojeAntes = (await dias())[1];
+      await importacoes(); await card.getByRole('button').click(); await adm.waitForSelector('#icArq', { state: 'attached' });
+      await adm.setInputFiles('#icArq', { name: 'atrasado.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...P, mm: [], rt: [], mt: [{ ...t, id: 'tatrasado', d: d7, p: [], s: [['06:00', '07:00', 33], ['07:00', '08:00', null]], editadoEm: dia + 'T17:20:00.000Z' }] })) });
+      await adm.waitForFunction(() => /1 novo/.test((document.getElementById('icOk') || {}).innerText || '')); await adm.click('[data-impir="cel-oee"]'); await oee.waitForSelector('#cxTab', { timeout: 30000 }); const linha = oee.locator('#cxTab tr', { hasText: '30/11/2026' }).first(); assert.match(await linha.innerText(), /turno T1/i);
+      await linha.locator('[data-cxg]').click(); await oee.waitForFunction(() => vacCelCaixa.lista('mt').find(i => i.p.id === 'tatrasado').st === 'gravado');
+      const [velho, agora] = await dias(); assert.equal(velho.find(i => i[0] === 360)[1], 33000); assert.ok([null, undefined, ''].includes(velho.find(i => i[0] === 420)[1]), 'hora vazia não vira zero'); assert.deepEqual(agora, hojeAntes, 'hoje não muda'); await oee.click('[data-close]');
+      console.log('ok Produção: turno de 7 dias atrás entra no dia dele e não mexe em hoje'); }
+
     // Equipamentos: um clique cria a OS
     await importacoes(); await card.getByRole('button').click(); await adm.waitForSelector('#icTab');
     assert.match(await adm.locator("#icTab").innerText(), /Gravado/i); assert.match(await adm.locator('[data-impir="cel-oee"]').innerText(), /\(0\)/);
@@ -139,7 +148,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     const os1 = await eq.evaluate(() => { const o = Store.data.os.find(o => o.origem && o.origem.ref === 'celular:anovo'); return { st: o.status, eq: o.equipamento, tipo: o.tipo, resp: o.responsavel }; });
     assert.deepEqual(os1, { st: 'concluída', eq: 'EQ01', tipo: 'corretiva', resp: 'Técnico Fictício' });
     const cx = await eq.evaluate(() => vacCelCaixa.lista().map(i => [i.k, i.st, !!i.em, i.ref && i.ref.slice(0, 2)]));
-    assert.deepEqual(cx.sort(), [['manutencao:anovo', 'gravado', true, 'OS'], ['meu-turno:tnovo', 'gravado', true, 'La']], 'os dois itens gravados, com quando e a referência');
+    assert.deepEqual(cx.sort(), [['manutencao:anovo', 'gravado', true, 'OS'], ['meu-turno:tatrasado', 'gravado', true, 'La'], ['meu-turno:tnovo', 'gravado', true, 'La']], 'os itens gravados, com quando e a referência');
     console.log('ok Equipamentos: "Criar OS de todos os pendentes" cria a OS corretiva concluída; a caixa marca os dois como gravados');
 
     // ---------- 3) "Não estou na lista" ----------

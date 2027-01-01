@@ -202,9 +202,10 @@ const ATEND = { id: 'at1', tec: 'Ana', tecId: '', eq: 'EQ1', mf: '_', mfTxt: 'x'
       await m.click('#bkm #pfSim'); assert.match(await m.locator('#bkm').innerText(), /Não gravou neste celular/); assert.deepEqual(await quem(m), ['Átila Fictício', '0702', 'Téo Fictício', '0708']); assert.equal(await m.ls('linha.eu'), null); await m.context().close(); });
     await caso('I2 só promete o Drive para o que entra na janela de envio, com o automático ligado', async () => { app = G1.html; const drive = x => ({ url: URL_RX, token: 'token-ficticio', ap: 'cel1', ...x }), fe = (id, data) => TURNO(id, { data, fechado: true, fechadoEm: data + 'T12:00:00.000Z' });
       const ver = async (turnos, cfg) => { const m = await celular({ rede: [], ls: { 'linha.eu': '0702', 'mm.atend': turnos.a || [], 'mt.turnos': [], 'linha.backup': cfg, 'linha.bk.auto': { tent: DIA + 'T13:19:00.000Z' } } }); await m.abre(); await m.menu(); const t = await aviso(m); await m.context().close(); return t; };
-      const novo = ATEND, velho = { ...novo, id: 'v1', ini: '2026-11-10T08:00', fim: '2026-11-10T08:30' };
+      const novo = ATEND, velho = { ...novo, id: 'v1', ini: '2026-11-10T08:00', fim: '2026-11-10T08:30', criadoEm: '2026-11-10T11:30:00.000Z', atualizadoEm: '2026-11-10T11:30:00.000Z' };
       assert.match(await ver({ a: [novo] }, drive({})), /Há 1 atendimento não enviado de Manutenção\. Ele segue guardado e vai para o Drive\./);
       assert.match(await ver({ a: [velho] }, drive({})), /Há 1 atendimento não enviado de Manutenção\. Segue guardado neste celular\. Use Dados e envio\./, 'fora dos 7 dias');
+      assert.match(await ver({ a: [{ ...velho, atualizadoEm: DIA + 'T12:00:00.000Z' }] }, drive({})), /Ele segue guardado e vai para o Drive\./, 'dia antigo corrigido agora também vai (entrega 6)');
       assert.match(await ver({ a: [novo] }, drive({ auto: false })), /Segue guardado neste celular\. Use Dados e envio\./, 'automático desligado');
       const dois = await ver({ a: [novo, velho] }, drive({})); assert.match(dois, /vai para o Drive/); assert.match(dois, /Use Dados e envio/); });
     await caso('M1 e M5 Agora não só volta com outra data; a lista segue a regra do cadastro (revisão, depois data)', async () => { app = G1.html;

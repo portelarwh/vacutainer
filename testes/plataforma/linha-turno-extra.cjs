@@ -1,6 +1,6 @@
 // Linha 2.40.5 · auditoria 19/12/2026, M3: lançar um turno fora do relógio (domingo/hora extra sem jornada, turno esquecido de hoje,
 // ontem ou anteontem). Dados fictícios, sem rede externa. Prova:
-//  1. domingo sem jornada: Início mostra "Outro turno"; a folha lista hoje como turno extra (só os que já começaram) e os dois dias anteriores;
+//  1. domingo sem jornada: Início mostra "Outro turno"; a folha lista hoje como turno extra (só os que já começaram) e os 7 dias anteriores (2 até a entrega 6);
 //  2. turno extra pede confirmação, nasce marcado (extra) com o horário do cadastro e sem turnos anteriores do dia; abre na tela do turno;
 //  3. turno esquecido (2º turno de sexta, já terminado) é criado com a data certa; turno futuro de hoje não aparece;
 //  4. turno já aberto continua; turno fechado abre a folha (Reabrir para corrigir), sem duplicar.
@@ -42,7 +42,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.ok(L1.includes('2026-12-20|T1'), 'hoje: 1º turno extra (já começou)');
     assert.ok(!L1.includes('2026-12-20|T2') && !L1.includes('2026-12-20|T3'), 'hoje: turnos que ainda não começaram ficam de fora');
     for (const t of ['T1', 'T2', 'T3']) { assert.ok(L1.includes('2026-12-19|' + t), 'ontem ' + t); assert.ok(L1.includes('2026-12-18|' + t), 'anteontem ' + t); }
-    assert.ok(!L1.some(x => x.startsWith('2026-12-17')), 'só hoje e os dois dias anteriores');
+    for (const d of ['17', '16', '15', '14', '13']) assert.ok(L1.includes('2026-12-' + d + '|T1'), 'até 7 dias atrás (entrega 6): ' + d);
+    assert.ok(!L1.some(x => x.startsWith('2026-12-12')), 'nada além de 7 dias');
     assert.match(await p.innerText('.modal'), /turno extra/i, 'dia sem jornada aparece como turno extra');
     dialogos.length = 0;
     await p.click('.modal [data-outro="2026-12-20|T1"]'); await p.waitForSelector('#lote', { state: 'attached' });
