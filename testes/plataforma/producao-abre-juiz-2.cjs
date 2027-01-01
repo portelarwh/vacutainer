@@ -149,9 +149,7 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
 
     // 12 o período escolhido por clique continua quando a pasta volta (a casca chama de novo com o mesmo contexto)
     let r12 = null;
-    let casca12 = null;
     if (await f.$('#gFilters [data-qp="7"]')) {
-      casca12 = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
       await f.locator('#gFilters [data-qp="7"]').click(); await p.waitForTimeout(500);
       const de = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
       await f.evaluate(async () => { const dir = await IDB.get('dirHandle'); await Store.startAwaiting(Store.S.db, dir); Religa.n = 0; Religa.falhou(new DOMException('Leitura recusada (teste).', 'NotReadableError'), dir); clearTimeout(Religa.t); render(); });
@@ -161,14 +159,18 @@ const PASTA = 'Pasta-Abre-Juiz-B', PASTA2 = 'Pasta-Abre-Juiz-B2', TITULO = 'Mód
       r12 = { de, depois };
     }
     caso(r12 && r12.de.from === '2026-11-09' && r12.depois.from === r12.de.from && r12.depois.to === r12.de.to && r12.depois.modo === 'pasta', '12 "7 dias" por clique continua depois que a pasta volta (' + JSON.stringify(r12) + ')');
-    // 12b clique da pessoa: voltar de outro módulo (Waste) aplica de novo o período da casca, como na main (só a reconexão automática mantém)
+    // 12b clique da pessoa: voltar de outro módulo (Waste) aplica de novo o período da casca, como na main (só a reconexão automática mantém).
+    // o período da casca é o mês corrente (QP3) no relógio fixo do teste. Antes ele era lido da Produção antes do caso 12, que pode não estar nele: PERIODO-RECONEXAO, medido em periodo-reconexao
+    const CASCA = { from: '2026-11-01', to: '2026-11-15' };
     let r12b = null;
     if (r12) {
-      await p.evaluate(() => { location.hash = '#/perdas'; }); await p.waitForTimeout(2500);
-      await p.evaluate(() => { location.hash = '#/oee'; }); await p.waitForTimeout(2500);
+      await p.evaluate(() => { location.hash = '#/perdas'; }); await p.locator('iframe[title="Módulo Waste"]:not(.abrindo)').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
+      const saiu = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
+      caso(saiu.from === r12.de.from && saiu.to === r12.de.to, '12b no Waste, a Produção ainda está nos "7 dias" (' + JSON.stringify(saiu) + ')');
+      await p.evaluate(() => { location.hash = '#/oee'; }); await f.waitForFunction(c => App.filters.from === c.from && App.filters.to === c.to, CASCA, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(2500);
       r12b = await f.evaluate(() => ({ from: App.filters.from, to: App.filters.to }));
     }
-    caso(r12b && r12b.from === casca12.from && r12b.to === casca12.to, '12b voltar do Waste aplica o período da casca (' + JSON.stringify({ casca12, r12b }) + ')');
+    caso(r12b && r12b.from === CASCA.from && r12b.to === CASCA.to, '12b voltar do Waste aplica o período da casca (' + JSON.stringify({ CASCA, r12b }) + ')');
     await restaura('12');
 
     // 13 contrato 10: cópia do navegador de versão anterior (schemaVersion 1), arquivo ausente, criar: nasce vazia e atual

@@ -1,78 +1,71 @@
 name: App da linha (página)
-# APP-CEL fase 4: publica o app do celular (Linha no celular, só o código, sem cadastro) no GitHub Pages.
-# Caminho em uso: job ramo (branch app-celular; Settings › Pages › Deploy from a branch). O job montar/publicar (Source = "GitHub Actions") é o caminho anterior e só roda à mão:
-# os dois a cada push publicavam o mesmo site ao mesmo tempo, e o segundo caía ("in progress deployment", 24/12/2026).
-# Publica sozinho a cada mudança na main (desde 09/12/2026). Para pausar: variável PUBLICAR_APP_RAMO = nao; à mão: Actions › App da linha (página) › Run workflow.
+# Publica o app do celular (Linha no celular, só o código, sem cadastro) no GitHub Pages, pela branch app-celular (Settings › Pages › Deploy from a branch › app-celular / (root)).
+# LINHA-CI-VERDE: só depois de o workflow Testes terminar verde na main, e com o código do mesmo commit. Testes vermelho, cancelado ou de PR: nada é publicado.
+# Entra sempre o commit verde mais novo da main: se duas execuções terminam fora de ordem, a página não volta para a versão antiga. Página igual à publicada: nada é gravado.
+# Para pausar: variável PUBLICAR_APP_RAMO = nao. À mão (também só commit verde): Actions › App da linha (página) › Run workflow.
 on:
-  push:
+  workflow_run:
+    workflows: [Testes]
+    types: [completed]
     branches: [main]
-    paths: ['Plataforma.html', 'CELULAR/**', 'scripts/celular-site.mjs', 'scripts/html.cjs', '.github/workflows/app-linha.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: app-linha-pages
-  cancel-in-progress: true
 jobs:
-  montar:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      # Portão rápido (sem navegador): não publica se a fonte ou os testes unitários estiverem quebrados. A suíte completa roda no workflow Testes.
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-      - run: npm run test:unit
-      - name: Montar a página (só o código, sem cadastro)
-        run: node scripts/celular-site.mjs _site
-        env:   # Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
-          LINHA_DRIVE_URL: ${{ secrets.LINHA_DRIVE_URL }}
-          LINHA_DRIVE_TOKEN_LEITURA: ${{ secrets.LINHA_DRIVE_TOKEN_LEITURA }}
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-  publicar:
-    needs: montar
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
   ramo:
-    # Pages por branch (07/12/2026): mantém a branch app-celular só com a página montada. Ligar: Settings › Pages › Deploy from a branch ›
-    # app-celular / (root). Publica a cada mudança na main; para pausar, PUBLICAR_APP_RAMO = nao.
-    if: vars.PUBLICAR_APP_RAMO != 'nao' || github.event_name == 'workflow_dispatch'
+    # event == push: um PR de outra cópia do repositório, com branch chamada main, não publica
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.PUBLICAR_APP_RAMO != 'nao' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Uma publicação por vez. A que espera pode ser trocada por outra: qualquer uma publica o commit verde mais novo.
+    concurrency:
+      group: app-linha-pages
+      cancel-in-progress: false
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: Escolher o commit verde mais novo da main
+        id: verde
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO: ${{ github.event.workflow_run.run_number || 0 }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/testes.yml/runs?branch=main&event=push&status=success&per_page=20" > "$RUNNER_TEMP/verdes.json"
+          # a execução que chamou esta entra na conta mesmo se a lista ainda não a mostrar
+          SHA=$(jq -r --argjson n "$NUMERO" --arg c "$COMMIT" '[.workflow_runs[] | {n: .run_number, c: .head_sha}] + (if $n > 0 then [{n: $n, c: $c}] else [] end) | max_by(.n) | .c // empty' "$RUNNER_TEMP/verdes.json")
+          test -n "$SHA" || { echo 'Nenhum commit da main com os testes verdes.'; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Commit verde mais novo: $SHA"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.verde.outputs.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      # Portão (o mesmo do job montar): fonte ou testes unitários quebrados = a branch app-celular não é gravada.
-      - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npm run test:unit
       - name: Montar a página e gravar na branch app-celular
         env:   # Drive padrão só de leitura (segredos do repositório; vazios = página sem Drive padrão). O token de gravação não vai para a página.
           LINHA_DRIVE_URL: ${{ secrets.LINHA_DRIVE_URL }}
           LINHA_DRIVE_TOKEN_LEITURA: ${{ secrets.LINHA_DRIVE_TOKEN_LEITURA }}
+          SHA: ${{ steps.verde.outputs.sha }}
         run: |
           node scripts/celular-site.mjs "$RUNNER_TEMP/site"
+          REMOTO="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           cd "$RUNNER_TEMP/site"
           git init -q -b app-celular
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "App da linha (página) · ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" app-celular
+          git commit -q -m "App da linha (página) · ${SHA::7}"
+          # Rodado à mão grava sempre: serve para refazer uma publicação que falhou depois da gravação.
+          # versao.json leva a hora da montagem e fica fora da comparação; versão nova muda também o sw.js
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git fetch -q --depth=1 "$REMOTO" app-celular && git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)versao.json'; then
+            echo 'A página publicada já é esta: nada a gravar.'
+            exit 0
+          fi
+          git push -f "$REMOTO" app-celular

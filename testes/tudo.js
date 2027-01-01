@@ -1,7 +1,8 @@
 // C4 (08/11/2026): roda a suíte inteira, uma por vez, e diz o que passou, o que falhou e o que não foi verificado.
 // node testes/tudo.js              → todas
 // node testes/tudo.js tfila tequip → só essas
-// Código de saída 1 se alguma falhar. "Não verificado" (falta biblioteca ou pacote) não conta como aprovado nem como falha.
+// Código de saída 1 se alguma falhar. "Não verificado" (falta biblioteca ou pacote) não conta como aprovado; no CI (variável CI) também reprova.
+// node testes/tudo.js --listar     → só os nomes
 const { spawnSync } = require('child_process'); const path = require('path'), fs = require('fs');
 const AQUI = __dirname;
 // Os processos filhos usam o mesmo transporte dos motores incorporados.
@@ -13,6 +14,7 @@ const SUITE = ['tds', 'tid_backup', 'ttimeline', 'tdia', 'tlote_origem', 'tpermi
 const INSTAVEL = new Set([]);   /* 13/11/2026: o tz deixou de ser instável (esperava o redesenho do formulário) */
 // precisam de algo que pode faltar no ambiente: sem isso, "não verificado"
 const PRECISA = { tmeta: () => require('../scripts/html.cjs').current().sources.has('biblioteca/xlsx') ? '' : 'falta a SheetJS local' };
+if (process.argv[2] === '--listar') { process.stdout.write(SUITE.join('\n') + '\n'); return; }
 const pedidas = process.argv.slice(2).map(x => x.replace(/\.js$/, ''));
 const shard = process.env.TEST_SHARD ? process.env.TEST_SHARD.split('/').map(Number) : null;
 if(shard && !(shard.length===2 && shard.every(Number.isInteger) && shard[0]>=1 && shard[0]<=shard[1]))throw new Error('TEST_SHARD deve ser N/T, com 1 <= N <= T');
@@ -38,4 +40,6 @@ const n = s => R.filter(r => r.st === s).length;
 console.log(`\n${R.length} suíte(s): ${n('passou')} passou · ${n('passou, sem asserção')} passaram sem asserção (sondas) · ${n('passou, com não verificado')} passou com item não verificado · ${n('não verificado')} não verificada(s) · ${n('falhou')} falhou`);
 for (const r of R.filter(r => r.st !== 'passou')) console.log(` - ${r.t}: ${r.st}${r.det ? ' (' + r.det + ')' : ''}`);
 if (n('falhou')) console.log('saída completa das que falharam em testes/saida/tudo-<nome>.txt');
-process.exit(n('falhou') ? 1 : 0);
+const semProva = n('não verificado') + n('passou, com não verificado');
+if (semProva && process.env.CI) console.log(`FALHOU no CI: ${semProva} suíte(s) com item não verificado`);
+process.exit(n('falhou') || semProva && process.env.CI ? 1 : 0);

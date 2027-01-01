@@ -123,7 +123,7 @@ duas(async ({ A, B, erros, arquivo }) => {
   const ln = await A.f.$('[data-lnote]');
   if (ln) {
     const lote = await ln.evaluate(e => e.dataset.lnote), nota = async () => ((((await base()).server || {}).lotNotes || {})[lote] || {}).text;
-    await limpaAvisos(A); await ln.click(); await A.keyboard.press('Control+A'); await A.keyboard.type('Nota A');
+    await limpaAvisos(A); await A.f.click(`[data-lnote="${lote}"]`);   /* pelo seletor: a tela pode se redesenhar entre achar o campo e clicar */ await A.keyboard.press('Control+A'); await A.keyboard.type('Nota A');
     await B.f.evaluate(l => Srv.setLotNote(l, 'Nota B'), lote); await grava(B); await reler(A);
     await A.keyboard.press('Tab'); await A.f.waitForTimeout(800); await grava(A);
     const n6 = await nota(), av6c = await avisos(A);
