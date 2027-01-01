@@ -22,6 +22,18 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
 
+## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
+
+Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.
+
+- **Tela:** Indicadores › Resumo › **Lotes e trocas**. O toque abre a lista do dia: lote, catálogo, início, fim e duração. Entre os lotes, o tempo de troca, se foi de lote ou de catálogo, e o setup lançado no turno. No último dia recebido, mostra também o dia seguinte até a importação. No alto, a hora da última importação do servidor e até que hora vão os dados.
+- **De onde vem cada número:** a troca é a da aba Setup e do Lançamento, da última caixa de um lote à primeira do seguinte (`ServerData.changes`). O setup é o lançado (TRC, 3HD e TRL), com a mesma soma e a mesma ligação da aba Setup (`setupDados`). O dia é o da aba Lotes: começa no início do 1º turno.
+- **Casos:** o lote que cruza o turno ou o dia aparece em cada dia em que rodou, com a data quando não é a do dia. A troca sai uma vez, no dia em que o lote seguinte começou. Lote que volta a rodar diz isso. O último lote não tem fim nem duração, só a última caixa. Setup sem troca no servidor aparece à parte. Troca acima do limite de setup do servidor diz "longa".
+- **Sem dado:** dia sem importação mostra "—", nunca zero. "Nenhum lote rodou" só aparece quando a importação cobre o dia inteiro.
+- **Dados (aditivos, `exportsVersion` continua 1):** a Produção publica `exports.lotesDia` (10 dias, até 30 lotes por dia). O pacote `linha-gestao` leva `dias[].lotes` e `estado.lotes`, este com o dia de hoje. App antigo ignora os campos; pacote antigo abre sem a lista. A lista só existe depois que a Produção gravar uma vez nesta versão.
+- **Não mudou:** OEE, paradas, aba Setup, Lançamento e bases.
+- **Teste:** `gestao-lotes` (do CSV do servidor ao celular, com gabarito escrito à mão e conferido na tela da Produção).
+
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 
 Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
