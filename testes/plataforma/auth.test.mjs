@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sessionUser, sessaoVale, fimDoTurno, virouTurno, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere } from "../../.test-cache/modulo/core/auth.mjs";
+import { sessionUser, conferirSessao, sessaoVale, fimDoTurno, virouTurno, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere } from "../../.test-cache/modulo/core/auth.mjs";
 test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam escrita", () => {
   const cad = { usuarios: [{ codigo: "01", perfil: "CONSULTA" }, { codigo: "02", perfil: "LIDER" }], perfis: [{ codigo: "CONSULTA", permissoes: { oee: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false } } }, { codigo: "LIDER", permissoes: { oee: { ver: true, lancar: true } } }] };
   const values = {};
@@ -81,4 +81,16 @@ test("virada do turno: a pergunta só vem quando o turno da entrada, ou do últi
   const s = { id: "1", em: "2026-11-11T07:10:00" }; assert.equal(virouTurno(s, cad, 0, d("11T14:29:59")), false); assert.equal(virouTurno(s, cad, 0, d("11T14:30:00")), true);
   assert.equal(virouTurno(s, cad, d("11T14:40:00"), d("11T22:59:00")), false, "Sim vale até a virada seguinte"); assert.equal(virouTurno(s, cad, d("11T14:40:00"), d("11T23:00:00")), true);
   assert.equal(virouTurno({ id: "1" }, cad, 0, d("11T23:00:00")), false, "sem hora de entrada não pergunta"); assert.equal(virouTurno(null, cad, 0, d("11T23:00:00")), false); assert.equal(virouTurno({ ...s, ate: d("11T10:00:00") }, cad, 0, d("11T23:00:00")), false, "sessão antiga vencida");
+});
+test("SESSAO-CONFERIDA: só o cadastro lido encerra a sessão: inativo, ausente ou senha mudada em outro computador", () => {
+  const v = {}, storage = { getItem: (k) => v[k] ?? null }, entra = (x) => { v["vac.userId"] = "01"; v["vac.sessao"] = JSON.stringify({ id: "01", em: "2026-11-11T07:10:00", ...x }); };
+  const cad = (u) => ({ usuarios: [{ codigo: "01", nome: "Pessoa Fictícia", ativo: true, senha: { em: "a", hash: "resumo" }, ...u }] });
+  assert.equal(conferirSessao(storage, cad()), null, "sem sessão");
+  entra({ senhaEm: "a" }); assert.equal(conferirSessao(storage, cad()), null);
+  for (const c of [null, undefined, {}, { usuarios: null }]) assert.equal(conferirSessao(storage, c), null, "cadastro não lido não encerra");
+  assert.match(conferirSessao(storage, cad({ ativo: false })).motivo, /foi desativado/); assert.match(conferirSessao(storage, { usuarios: [] }).motivo, /não está mais/);
+  assert.match(conferirSessao(storage, cad({ senha: { em: "b" } })).motivo, /mudou em outro computador/); assert.match(conferirSessao(storage, cad({ senha: null })).motivo, /mudou em outro computador/, "zerada");
+  entra({ senhaEm: "a", senhaNova: "b" }); assert.equal(conferirSessao(storage, cad()), null, "a pasta ainda com a de antes"); assert.equal(conferirSessao(storage, cad({ senha: { em: "b" } })), null, "quem trocou aqui continua"); assert.ok(conferirSessao(storage, cad({ senha: { em: "c" } })).motivo);
+  entra({}); const m = JSON.parse(conferirSessao(storage, cad()).marca); assert.deepEqual(m, { id: "01", em: "2026-11-11T07:10:00", senhaEm: "a" }, "sessão anterior recebe a marca, sem o resumo da senha");
+  entra({}); assert.equal(JSON.parse(conferirSessao(storage, cad({ senha: null })).marca).senhaEm, ""); entra({ ate: 1 }); assert.equal(conferirSessao(storage, cad({ ativo: false })), null, "vencida já não vale");
 });

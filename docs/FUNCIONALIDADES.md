@@ -10,14 +10,26 @@ Autorização A1 do [plano de entregas](PLANO-ENTREGAS-2027.md), seção 4.1. A 
 
 - **Senha:** 4 números. Iguais (1111) ou em sequência (1234, 4321, 7890) são recusados. Cinco erros bloqueiam o ID naquele computador por 5 minutos. A provisória do administrador também tem 4.
 - **Quem tem a de 6:** digita a antiga uma última vez e cria a de 4 na mesma janela. Se não puder criar agora (pasta fora do ar), toca em **Entrar e criar depois**; a janela pede de novo na próxima entrada. Sem acertar a antiga, ninguém passa. No cadastro, a senha nova traz `tam: 4` (campo aditivo); sem o campo, é a de 6.
-- **Sessão:** não acaba por tempo. Só em **Sair** ou **Trocar usuário**. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
+- **Sessão:** não acaba por tempo. Acaba em **Sair**, em **Trocar usuário** ou quando o cadastro, lido com sucesso, diz que ela não vale mais: pessoa desativada, fora do cadastro ou com a senha mudada em outro computador. O login abre com o motivo, em todas as abas e depois de recarregar. Erro de leitura não derruba ninguém. Quem troca a própria senha continua em todas as abas daquele computador. A sessão guarda a data da senha (`senhaEm`), nunca o resumo dela; a de versão anterior recebe a data sem cair. O que a pessoa deixou na fila fica guardado no nome dela. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
 - **Edição do cadastro liberada com a senha de edição:** vale em todas as abas até **Bloquear**, **Sair** ou **Trocar usuário**. Entrar de novo, mesmo com a mesma pessoa, começa bloqueado.
 - **Virada do turno:** a barra do topo pergunta "Você ainda é Fulano?", com **Sim** e **Trocar**. Em janela de até 1250 px, a pergunta fica numa tira abaixo da barra. Ela não fecha nada nem impede nada. **Sim** vale até a virada seguinte. Sem turno cadastrado, pergunta 12 h depois. Não aparece na demonstração nem na consulta.
 - **Entre computadores:** a sessão e a edição liberada ficam só no navegador. Na pasta não há reserva nem trava, então uma máquina parada ou desligada não prende as outras; quem grava relê e confere o arquivo (contrato 3).
-- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita.
-- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
+- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita. Depois do prazo, a tentativa para em todo ponto em que esperou a pasta (leitura, trava, backup, conferência): se a pasta volta, ela não grava mais.
+- **Senha sem quem a fez:** na fila, sai com aviso e não vale, sem travar as alterações das outras pessoas. Se já está no cadastro, serve para provar quem é, e a pessoa cria outra.
+- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece, inclusive se o relógio do computador for adiantado com a plataforma aberta; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
 
-Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
+Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `senha-leitura-presa`, `sessao-conferida`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
+
+## GRAVA-SOZINHA · Gravação que a página faz sozinha · 01/01/2027
+
+Vale para o histórico das versões (Administração), a ação que chega da Reunião diária (Iniciativas), a importação automática do SAP (Gel) e o resumo do dia (Equipamentos, Iniciativas, Linha 360° e Paradas).
+
+- Só sai com quem pode gravar na sessão (`vacPodeSozinho`). Sem ninguém, espera; o Gel só avisa do arquivo novo.
+- Se a pessoa sai no meio e a gravação é recusada (`vacRecusaSessao`), a mudança é desfeita na memória e no navegador. Nada fica pendente nem é avisado, e ela se refaz na próxima vez.
+- A pendência de uma pessoa que já existia continua inteira. Falha da pasta continua pendente, com aviso.
+- A pendência que versões anteriores deixaram assim sai sozinha ao abrir ou na próxima gravação recusada, sem cópia baixada.
+
+Teste: `gravacao-sozinha`.
 
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 

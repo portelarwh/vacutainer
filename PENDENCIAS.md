@@ -201,6 +201,7 @@ Aceitos. Só voltam se atrapalharem o uso.
 - **Gel com duas estações:** com a pasta fora do ar, a tela diz "salva" e a alteração fica na fila. Limpar ou restaurar troca a base inteira: só com as outras páginas fechadas.
 - **GEL-PRESO:** em casos raros o barril preso não mostra o motivo certo. Depois de restaurar um backup, confira os bloqueios; o histórico guarda.
 - **HIST-3:** uma linha antiga da auditoria pode sumir do arquivo do mês se a página fechar em até 15 s e outra estação gravar junto. Os dados não mudam. A auditoria não é prova contra má-fé.
+- **Bloqueio de 5 erros e relógio:** adiantar o relógio do computador e recarregar a página ainda libera o bloqueio de 5 minutos. Com a página aberta, não libera.
 - **Administração, defeitos que já existiam:** alteração do administrador parada na fila impede criar senha no mesmo computador. Confira a pasta antes de reconectar.
 - **LINHA-AVISO-PROPRIO:** depois de a base ser trocada e de um F5, quem refaz o mesmo vínculo na Linha 360° pode receber um aviso sobre a própria alteração anterior. O valor final está certo.
 - **NAV-04-B:** dentro de um módulo, a casca leva até cerca de 1 min para ver o dia novo, e na virada o período dela passa por cima do período escolhido na Produção.

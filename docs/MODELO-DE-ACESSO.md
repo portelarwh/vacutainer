@@ -7,7 +7,7 @@ Decisão do responsável (26/11/2026, auditoria B02): documentar o modelo de ace
 ## O que o ID e a senha fazem
 - **Identificam** quem fez cada alteração (auditoria com nome e ID, contrato 8) e decidem **o que a tela oferece** (perfil, página inicial, o que aparece como "somente consulta").
 - A senha é de **4 números** (decisão do responsável, 01/01/2027; antes eram 6), não todos iguais nem em sequência. Só o hash (PBKDF2-SHA256, 150 mil iterações, com sal) é gravado, em `00. Bases/vacutainer-cadastros.json`. Cinco erros bloqueiam o ID naquele computador por 5 minutos.
-- A sessão vale no navegador de cada computador (`vac.sessao`) e **não expira**: acaba em Sair ou Trocar usuário. Na virada do turno, a barra do topo pergunta "Você ainda é Fulano?", sem impedir nada.
+- A sessão vale no navegador de cada computador (`vac.sessao`) e **não expira**: acaba em Sair, Trocar usuário ou quando o cadastro lido mostra a pessoa inativa, ausente ou com a senha mudada em outro computador. Na virada do turno, a barra do topo pergunta "Você ainda é Fulano?", sem impedir nada.
 - Num computador compartilhado, toque em **Sair** ao terminar. Isso vale ainda mais para o **ADMIN**, que edita o cadastro sem senha: quem chegar depois edita com o nome dele.
 
 ## Visão V1 (o que cada perfil vê no menu)
