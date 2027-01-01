@@ -37,6 +37,18 @@ abrir('portal', 'Módulo Administração', async (f, p, erros) => {
   await caso('arquivo do equipamento: 100 nomes ocupados recusa, sem gravar por cima', async () => {
     await f.evaluate(async () => { const d = await Store.sub('Equipamentos/EQ-FICT', true); for (let i = 1; i < 101; i++) await Store.writeFile(d, i === 1 ? 'cheio.txt' : 'cheio_' + i + '.txt', 'n' + i); }); const r = await envia('cheio.txt', 'POR CIMA'); assert.match(r, /^erro: já há muitos arquivos/); assert.deepEqual([await ler('cheio_99.txt'), await ler('cheio_100.txt')], ['n99', 'n100']);
   });
+  /* EQ-ARQ-JUNTOS: antes, dois envios juntos viam o mesmo nome livre e um apagava o outro */
+  await caso('dois arquivos de mesmo nome enviados juntos: os dois ficam', async () => {
+    const r = await f.evaluate(() => Promise.all(['AAA', 'BBB'].map(t => EqFiles.salvar('EQ-FICT', new File([t], 'junto.pdf')).catch(e => 'erro: ' + e.message)))); assert.deepEqual(r.slice().sort(), ['Equipamentos/EQ-FICT/junto.pdf', 'Equipamentos/EQ-FICT/junto_2.pdf']);
+    assert.deepEqual([await ler('junto.pdf'), await ler('junto_2.pdf')].sort(), ['AAA', 'BBB']); });
+  await caso('outra estação põe o mesmo nome durante a escrita: nenhum dos dois some', async () => {
+    const r = await f.evaluate(async () => { const P = FileSystemFileHandle.prototype, cw = P.createWritable; let solta, chegou, uma = true; const porta = new Promise(r => { solta = r; }), entrou = new Promise(r => { chegou = r; });
+      P.createWritable = async function (...a) { if (uma && this.name === 'estacoes.pdf') { uma = false; chegou(); await porta; } return cw.apply(this, a); };
+      const a = EqFiles.salvar('EQ-FICT', new File(['DA ESTACAO A'], 'estacoes.pdf')); await entrou; const d = await Store.sub('Equipamentos/EQ-FICT', true), w = await cw.call(await d.getFileHandle('estacoes.pdf', { create: true })); await w.write('DA ESTACAO B'); await w.close(); solta(); const o = await a; P.createWritable = cw; return o; });
+    assert.equal(r, 'Equipamentos/EQ-FICT/estacoes_2.pdf'); assert.deepEqual([await ler('estacoes.pdf'), await ler('estacoes_2.pdf')], ['DA ESTACAO B', 'DA ESTACAO A']); });
+  await caso('a escrita cai no meio: nenhum arquivo vazio fica ocupando o nome', async () => {
+    const r = await f.evaluate(async () => { const W = FileSystemWritableFileStream.prototype, w = W.write; W.write = async () => { throw new DOMException('queda fictícia', 'NetworkError'); }; try { return await EqFiles.salvar('EQ-FICT', new File(['X'], 'queda.pdf')).catch(e => 'erro: ' + e.message); } finally { W.write = w; } });
+    assert.match(r, /^erro: /); assert.equal(await ler('queda.pdf'), 'NotFoundError'); assert.equal(await envia('queda.pdf', 'Y'), 'Equipamentos/EQ-FICT/queda.pdf'); });
   await f.evaluate(() => { const si = window.setInterval; window.setInterval = setInterval = (fn, ms, ...a) => si(fn, ms === 1000 ? 60 : ms, ...a); });
   for (const [bt, rot, re, fim] of [['#btnSync', 'Sincronizar', /^portal-base\.json$/, ''], ['#btnBackup', 'Backup', /^portal-base/, 'Backup']]) await caso(rot + ' com a pasta parada: avisa em 10 s e a faixa sai quando ela volta', async () => {
     if (!await f.evaluate(b => !!document.querySelector(b), bt)) throw new Error('sem o botão ' + bt);

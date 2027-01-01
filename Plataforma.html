@@ -9655,9 +9655,16 @@ const EqFiles={
   setTimeout(()=>URL.revokeObjectURL(u),60000)},   /* 1.9.35 · libera o link (1 min: tempo de a aba nova carregar o arquivo) */
  async salvar(cod,file){const pasta='Equipamentos/'+safeName(cod);const d=await Store.sub(pasta,true);let nome=safeName(file.name);const[b,ext]=/^(.*?)(\.[^.]*)?$/.exec(nome).slice(1);
   /* EQ-ARQ-NOME (01/01/2027): nome livre é só o que não está na pasta. Outro erro de leitura (rede, permissão) para e avisa; antes valia como livre e gravava por cima do arquivo que já estava lá */
-  let livre=false;for(let i=2;i<=100&amp;&amp;!livre;i++){try{await d.getFileHandle(nome);nome=b+'_'+i+(ext||'')}catch(e){if(!vacNaoAchou(e))throw new Error('não deu para conferir se '+nome+' já existe em '+pasta+' ('+(e.message||e.name)+'). Nada foi gravado; tente de novo');livre=true}}
-  if(!livre)throw new Error('já há muitos arquivos com o nome '+safeName(file.name)+' em '+pasta+'. Renomeie o arquivo e envie de novo');
-  await Store.writeFile(d,nome,file);return pasta+'/'+nome}};
+  /* EQ-ARQ-JUNTOS (01/01/2027): dois arquivos de mesmo nome enviados juntos ficam com nomes diferentes. Nesta estação, um de cada vez; com outra, a escrita só entra no arquivo ainda vazio
+     e é conferida depois. O que não deu certo não deixa arquivo vazio ocupando o nome */
+  const um=async()=>{const erro=(n,e)=>new Error('não deu para conferir se '+n+' já existe em '+pasta+' ('+(e.message||e.name)+'). Nada foi gravado; tente de novo');
+   for(let i=2;i<=101;i++){let livre=false;try{await d.getFileHandle(nome)}catch(e){if(!vacNaoAchou(e))throw erro(nome,e);livre=true}
+    if(livre){const fh=await d.getFileHandle(nome,{create:true});try{if(await vacEscreverSeIgual(fh,file,null)==='ok'){await sleep(400);if(await this.igual(fh,file))return pasta+'/'+nome}}
+     catch(e){try{if(!(await fh.getFile()).size)await d.removeEntry(nome)}catch(x){}throw e}}
+    nome=b+'_'+i+(ext||'')}
+   throw new Error('já há muitos arquivos com o nome '+safeName(file.name)+' em '+pasta+'. Renomeie o arquivo e envie de novo')};
+  return navigator.locks?navigator.locks.request('vac-eqarq|'+pasta,um):(this._q=(this._q||Promise.resolve()).then(um,um))},
+ async igual(fh,file){const f=await fh.getFile();if(f.size!==file.size)return false;const[x,y]=(await Promise.all([f.arrayBuffer(),file.arrayBuffer()])).map(z=>new Uint8Array(z));return x.every((v,i)=>v===y[i])}};
 
 /* 1.9.51 · EQ-ORD (pedido do responsável, 19/11/2026): ordem dos equipamentos na linha, do primeiro ao último; a Linha é a posição 0.
    Duas formas: (1) arrastar e soltar na lista: os ativos da linha ficam 1, 2, 3… na ordem nova; (2) digitar a posição na ficha: se o número
@@ -80113,14 +80120,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.19",
-      "sha256": "2461c2c4cc5748b78d8ed624a2ebb3a1b37b341d0e2683c2ecb0f59d12d5d3a4",
-      "bytes": 2083211
+      "sha256": "25c4a569a47635fdbcc29288401374546143d7c40722feb4f2b5eafc9ff93615",
+      "bytes": 2084095
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a7ad745b4feaa18325814235e431d12dc1c0500bfa7968fbae69c117cbf19ed8",
+  "enginesSha256": "53d01356c5914945ebf719e4b9cab46559b622d2d8620d1e615934f8c6f99018",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
