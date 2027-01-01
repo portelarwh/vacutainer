@@ -175,5 +175,16 @@ abrirPasta('portal', 'Módulo Administração', async (_adm, p, erros) => {
   assert.deepEqual(await f.evaluate(id => vacCelArq.nomes(id), A), []); I = await item(A); assert.ok(I.arquivado && I.arquivado.porId === '9099', 'arquivado, pelo ID');
   assert.deepEqual(await arquivos(p), F, 'conferir de novo não grava nada');
   ok('L7 foto trocada na pasta depois da aprovação: Arquivar e limpar copia de novo como _2, grava o nome novo, avisa e mantém a cópia do navegador; na 2ª vez arquiva');
+  // L8) FOTO-DUPLICADA: enquanto outra estação fecha a gravação, o arquivo some (ou fica com 0 byte) por um instante bem na conferência
+  const r8 = await f.evaluate(async cor => { const P = FileSystemDirectoryHandle.prototype, F = FileSystemFileHandle.prototype, o = P.getFileHandle, g = F.getFile, R = {};
+    const blob = new Blob(['foto fictícia ' + cor]), sh = await cadSha(blob), nomes = async () => { const L = [], d = await Store.sub('IMAGENS/Linha/ZZ_Some'); for await (const n of d.keys()) L.push(n); return L.sort(); };
+    for (const [modo, nome] of [['some', 'ZZ_a.jpg'], ['vazio', 'ZZ_b.jpg'], ['outro', 'ZZ_c.jpg']]) { let n = 0;
+      const conf = CadProp.copiar; CadProp.copiar = async function (d, ...a) { const r = await conf.call(this, d, ...a); if (!n) { n = 3; if (modo === 'outro') { const w = await (await o.call(d, r.nome)).createWritable(); await w.write('outra estação'); await w.close(); n = -1; } } return r; };
+      P.getFileHandle = function (x, op) { if (modo === 'some' && x === nome && n > 1 && !(op && op.create)) { n--; return Promise.reject(new DOMException('sumiu', 'NotFoundError')); } return o.call(this, x, op); };
+      F.getFile = function () { if (modo === 'vazio' && this.name === nome && n > 1) { n--; return Promise.resolve(new File([], nome)); } return g.call(this); };
+      try { R[modo] = (await CadProp.copiarConferido('ZZ_Some', nome, blob, sh)).nome; } finally { CadProp.copiar = conf; P.getFileHandle = o; F.getFile = g; } }
+    return { ...R, nomes: await nomes() }; }, 'azul');
+  assert.deepEqual(r8, { some: 'ZZ_a.jpg', vazio: 'ZZ_b.jpg', outro: 'ZZ_c_2.jpg', nomes: ['ZZ_a.jpg', 'ZZ_b.jpg', 'ZZ_c.jpg', 'ZZ_c_2.jpg'] });
+  ok('L8 o arquivo some por um instante na conferência: a foto não sai repetida; com outro conteúdo no lugar, continua ganhando _2');
   assert.deepEqual(erros, [], 'sem erro de JavaScript');
 }).catch(e => { console.error(e); process.exitCode = 1; });
