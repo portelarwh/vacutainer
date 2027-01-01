@@ -110,6 +110,25 @@ Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o recept
 - **Junta e publica sozinho, depois de `prepararJuncao`:** `ADM/tudo.json` a cada 6 h e `ADM/atualizacao.json` a cada 15 min, ou na hora pelo celular ADM. Em falha, vale o arquivo anterior. Relógio adiantado, do celular ou do computador, não vence a correção feita depois.
 - **Testes:** `receptor-acesso`, `receptor-registros`, `receptor-juntar`, `receptor-publicar` e `receptor-versoes` (o app atual com os receptores v6 a v9).
 
+## LOTES-CELULAR · Lotes, setup e troca de catálogo nos Indicadores (01/01/2027; em revisão)
+
+Pedido do responsável: ver no celular o início e o fim dos lotes, o tempo de setup e a troca de catálogo. O celular só mostra.
+
+- **Tela:** Indicadores › Resumo › **Lotes e trocas**. O cartão conta lotes diferentes, como a aba Lotes: A, B, A, C são 3. O toque abre a lista do dia: lote, catálogo, início, fim e duração; e as trocas, com o tempo, se foi de lote ou de catálogo, e o setup lançado no turno. No último dia recebido, mostra também o dia seguinte até a importação. No alto, a hora da última importação do servidor e até que hora vão os dados.
+- **De onde vem cada número:** nenhum é calculado de outro jeito. Da aba Lotes vêm o dia, a contagem e o catálogo (se o lote mudou de catálogo, vale o que ela mostra). Da aba Setup (`setupDados`) vêm as trocas, com o tempo, o dia e o setup ligado a cada uma. Um setup que a aba liga a duas trocas aparece nas duas, e a segunda diz que é o mesmo. Setup que ela não liga a nenhuma troca aparece à parte.
+- **Casos:** o lote que cruza o turno ou o dia aparece em cada dia em que rodou, com a data quando não é a do dia. A troca sai uma vez, no dia da aba Setup: a que começa às 05:30 e termina às 06:20 fica no dia anterior, longe do lote seguinte. Lote que volta a rodar diz isso. O último lote não tem fim nem duração, só a última caixa. Troca acima do limite de setup do servidor diz "longa".
+- **Sem dado:** "—", nunca zero. "Nenhum lote rodou" só aparece quando o registro cobre o dia inteiro, sem buraco de mais de 30 min. Dia com buraco diz de que hora a que hora não há registro; lote ou troca que atravessa um buraco avisa. Nestes dois casos só conta buraco com mais de 30 min de turno produtivo. Setup lançado sem a hora do fim sai com "—", nunca "0 min".
+- **Sem registro não é falta de importação:** o período importado acaba na última linha do CSV, então linha parada e importação que falta ficam iguais na base. A tela diz "sem registro do servidor depois das 20:00: linha parada ou falta importar", sem afirmar nenhuma das duas.
+- **Dia em andamento:** enquanto o dia de produção corre, também de madrugada, o que vem depois do último registro não é falta. A lista guarda até que hora ia (`aberto`) e a tela diz, se ela for vista depois.
+- **QR, arquivo e Drive:** o QR leva os lotes de hoje e de ontem (sem dado de hoje, dos 2 dias anteriores), para não passar de 1 parte a mais com 5 lotes por dia. Nos outros dias vai só o aviso de que a lista vem no arquivo. O arquivo leva todos. O Drive leva os que o celular ADM já recebeu: quem lê o QR todo dia completa a semana; depois de dias sem ler, o arquivo traz o que falta.
+- **Qual lista fica:** a que a Produção fez por último, em qualquer ordem de chegada: QR, arquivo ou Drive, pacote velho ou novo. A data do pacote não conta. Na mesma base, vale o número da gravação (`v`), que não depende de relógio. Sem ele, ou em outra base, vale a data da lista (`em`), limitada à hora do recebimento quando vem do futuro: um relógio adiantado não segura a lista errada. Pacote sem lotes não apaga nada. Se o QR avisa de uma lista mais nova e de outro conteúdo (`h`), a tela diz que ela vem no arquivo ou pelo Drive.
+- **Importação desfeita:** a última lista recebida fica, com o aviso "A Produção não tem mais registro deste dia". Uma lista nova tira o aviso.
+- **Limite:** se alguém voltar à mão uma cópia antiga da base da Produção, sem usar Restaurar, o número da gravação recua, e a lista já recebida fica até ele passar do que era.
+- **Importar de novo** muda só os dias em que algo mudou: a hora da importação vai no retrato do momento (`estado.lotes`), e a data da lista não conta como mudança. O Drive não reenvia os outros dias.
+- **Dados (aditivos, `exportsVersion` continua 1):** a Produção publica `exports.lotesDia` (10 dias, até 30 lotes por dia). O pacote `linha-gestao` leva `dias[].lotes` e `estado.lotes`, este com o dia de hoje. App antigo ignora os campos; pacote antigo abre sem a lista. A lista só existe depois que a Produção gravar uma vez nesta versão.
+- **Não mudou:** OEE, paradas, aba Setup, aba Lotes, Lançamento e bases.
+- **Teste:** `gestao-lotes` (do CSV do servidor ao celular, com gabarito escrito à mão, um sorteio que compara o pacote com as abas Setup e Lotes, e outro de chegadas fora de ordem em dois celulares e no Drive).
+
 ## LINHA-AUTOR-TARDIO · Linha: a pessoa muda no meio de uma operação (28/12/2026; em revisão)
 
 Vale quem tocou, com nome e ID lidos no toque. O toque seguinte já é da pessoa nova.
