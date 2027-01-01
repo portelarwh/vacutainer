@@ -21,17 +21,21 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 **Na tela**
 
 - **Quadro por tipo:** chegaram, gravados, faltam e o próximo passo. No pé da caixa de cada página há o link para a página seguinte, sem voltar a Importações.
-- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência.
+- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um.
 - **Sem permissão ou sem entrar:** só consulta. Os botões ficam travados e a tela diz por quê.
 - **Listas longas:** até 200 linhas por grupo, com o total escrito. O botão de gravar todos vale para todos.
 
 **O que entra e o que vale**
 
-- **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou (relógio adiantado). No checklist vale a maior `rev`.
+- **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou (relógio adiantado). No checklist vale a maior `rev`. Com a mesma `rev`, vale o arquivo juntado por último, e o pedido da liderança já recebido não se perde.
+- **Pedido da liderança depois de gravado:** o checklist volta a faltar. A Linha 360° acrescenta só os pedidos novos, sem mexer nas respostas.
+- **Um atendimento, uma OS:** na gravação, Equipamentos relê a base e compara `origem.ref`. Se outra estação já criou a OS, usa a dela.
+- **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo). Registro sem eles e com dado diferente também pergunta.
 - **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente.
 - **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona avisa se o apagado ainda está na base dela.
-- **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz.
-- **Tipo desconhecido:** fica na caixa como Não reconhecido. **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
+- **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz. A tela diz quantos ficaram fora e oferece **Trazer de volta**. Sem entrar, Remover e Trazer de volta ficam travados.
+- **Registro fora do formato:** fica de lado, com o motivo e Remover. O resto segue. Vale também para o que já estava guardado.
+- **Tipo desconhecido:** fica na caixa como Não reconhecido, até 500; a tela diz quantos ficaram e quantos não couberam. **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
 - **Arquivo cortado:** é recusado inteiro.
 - **Outra linha:** a tela pergunta quando nenhum equipamento nem catálogo dos registros está no cadastro. Nome de linha diferente só gera aviso, porque o nome no celular pode estar antigo. O `tudo.json` não diz a linha.
 

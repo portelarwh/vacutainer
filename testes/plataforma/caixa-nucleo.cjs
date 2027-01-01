@@ -2,7 +2,7 @@
 //  1. passagem da caixa antiga (localStorage): inteira, interrompida no meio, com cópia já passada, ilegível;  2. duas abas ao mesmo tempo;  3. armazenamento cheio, negado e apagado:
 //  nada se perde e ninguém diz que guardou;  4. o mesmo registro por QR, arquivo e tudo.json entra uma vez e vale o mais novo;  5. gravado não volta; removido não volta pelo tudo.json;
 //  6. o que não se reconhece fica à vista; versão mais nova e arquivo cortado não entram;  7. parada e decisão viram o mesmo item do celular do líder (regras de celular/linha).
-const assert = require('assert/strict'), http = require('http'), { chromium } = require('playwright'), H = require('../../scripts/html.cjs').load(), B = require('../receptor-adm-base.cjs'), cheio = require('./caixa-dados.cjs');
+const assert = require('assert/strict'), http = require('http'), { chromium } = require('playwright'), H = require('../../scripts/html.cjs').load(process.env.PLATAFORMA_HTML || undefined), B = require('../receptor-adm-base.cjs'), cheio = require('./caixa-dados.cjs');
 const src = H.text('comum/interface'), corte = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), lin = H.text('celular/linha'), ok = m => console.log('ok ' + m), so = process.argv[2];
 const codigo = corte('const vacCelArq = {', 'const vacCelCaixa =') + corte('const vacCelCaixa =', '/* 1.8.48 · CAD-CONS') + ';window.C=vacCelCaixa;';
 const C0 = { eqs: ['EQ01', 'EQ02', 'EQ03'], cats: ['360060'], turnos: [{ c: 'T1', h: [['06:00', '07:00'], ['07:00', '08:00']] }, { c: 'T2', h: [['14:30', '15:00'], ['15:00', '16:00']] }], paradas: [{ c: 'FME', n: 'Falha mecânica' }], pessoas: ['P1', 'P2'] };

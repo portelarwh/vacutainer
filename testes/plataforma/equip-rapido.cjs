@@ -50,7 +50,7 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.deepEqual(b.r, [['r1', 'EQ01', 5, 'Técnico Fictício', 'Reset / rearme', true], ['r2', 'EQ02', 15, 'Outro Técnico', 'Ajuste', true]]);
     assert.deepEqual(b.cx, [['manutencao:r1', 'gravado'], ['manutencao:r2', 'gravado'], ['manutencao:r3', 'pendente']]);
     // regravar o mesmo id troca o registro (o técnico corrigiu a duração e reenviou)
-    await eq.evaluate(P => EqImp.gravarRapido(P), { ...R1, dur: 8, fim: '2026-12-07T08:08' });
+    await eq.evaluate(P => EqImp.gravarRapido(P), { ...R1, dur: 8, fim: '2026-12-07T08:08', editadoEm: '2026-12-07T18:30:00.000Z' });
     assert.deepEqual(await eq.evaluate(() => Store.data.rapidos.filter(x => x.id === 'r1').map(x => [x.min, x.fim])), [[8, '2026-12-07T08:08']], 'mesmo id: troca, não duplica');
     const erro = P => eq.evaluate(P => { try { EqImp.gravarRapido(P); return 'gravou'; } catch (e) { return e.message; } }, P);
     assert.match(await erro({ ...R1, id: 'x1', dur: 0, fim: '2026-12-07T08:00' }), /duração/i, 'mínimo 1 minuto');

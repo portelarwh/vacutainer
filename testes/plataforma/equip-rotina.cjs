@@ -54,8 +54,9 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     assert.equal(b.sv, 2, 'schemaVersion não muda (bloco aditivo)'); assert.equal(b.os, nOS, 'a rotina não cria OS');
     assert.deepEqual(b.r, [['rA', '2026-12-07', 135, 3, true], ['rB', '2026-12-06', 60, 2, true]]); assert.deepEqual(b.cx, ['gravado', 'gravado']);
     // regravar o mesmo id troca o registro (o técnico corrigiu o tempo e reenviou)
-    await adm.evaluate(rot => vacCelCaixa.receber({ ...rot, l: rot.l.map(x => x.id === 'l1' ? { ...x, min: 75 } : x), tot: 150 }), rotA);
-    assert.equal(await adm.evaluate(() => vacCelCaixa.pendentes('rt').length), 1, 'rotina corrigida volta a pendente');
+    await adm.evaluate(rot => vacCelCaixa.receber({ ...rot, editadoEm: '2026-12-07T18:30:00.000Z', l: rot.l.map(x => x.id === 'l1' ? { ...x, min: 75 } : x), tot: 150 }), rotA);
+    /* o quadro da Administração, escondido, recebe o aviso do que a outra página gravou logo depois */
+    await adm.waitForFunction(() => vacCelCaixa.item('rotina:rB').st === 'gravado', null, { timeout: 10000 }); assert.equal(await adm.evaluate(() => vacCelCaixa.pendentes('rt').length), 1, 'rotina corrigida volta a pendente');
     await eq.evaluate(() => { const i = vacCelCaixa.lista('rt').find(x => x.k === 'rotina:rA'); EqImp.gravarRotina(i.p); vacCelCaixa.gravado(i.k, 1, null, i.p.id); });
     assert.deepEqual(await eq.evaluate(() => Store.data.rotinas.filter(x => x.id === 'rA').map(x => [x.tot, x.l[0].min])), [[150, 75]], 'mesmo id: troca, não duplica');
     assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({a:'rotina',id:'sem-tecnico',tec:'  ',l:[{min:20}]});return 'gravou'; } catch(e){return e.message} }),/Informe o técnico/);
