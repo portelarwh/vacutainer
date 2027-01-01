@@ -6,7 +6,7 @@ Estado: vigente · atualizado 2026-12-23
 
 **Contrato (decisão do responsável, 07/12/2026):** fora do `Plataforma.html`, o único outro HTML do produto é o **Linha** (`Linha.html` e a página publicada), **exclusivo para uso no celular**. Operação ("Meu Turno") e Manutenção são módulos dele, nunca distribuídos separados.
 
-**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 8 blocos: `celular/linha` (lançador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários), `celular/cadastro` (Cadastro, só consulta), `celular/checklist-turno` (telas do checklist do turno, incluído dentro de `celular/checklist`) e `celular/turno-regras` (regras do checklist do turno, usadas no celular, na Linha 360° e no receptor). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
+**Fonte única (14/12/2026):** o código do Linha fica só no `Plataforma.html`, em 9 blocos: `celular/linha` (lançador), `celular/painel` (Paradas, o painel do operador), `celular/meu-turno` (Operação), `celular/manutencao` (Manutenção), `celular/gestao` (Gestão), `celular/checklist` (Checklist e formulários), `celular/cadastro` (Cadastro, só consulta), `celular/checklist-turno` (telas do checklist do turno, incluído dentro de `celular/checklist`) e `celular/turno-regras` (regras do checklist do turno, usadas no celular, na Linha 360° e no receptor). Não há HTML solto nesta pasta. Para editar um módulo: `node scripts/bloco.mjs celular/<bloco> > /tmp/x.html`, edite e grave de volta com `node scripts/bloco.mjs celular/<bloco> /tmp/x.html`. A Administração e `npm run celular:site` montam o mesmo app com esses blocos; a única diferença é o cadastro embutido.
 
 ## Testar no simulador (plataforma 3.2.130, 21/12/2026)
 
@@ -272,6 +272,35 @@ A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
 
 **Não volte a plataforma para uma versão anterior depois de importar.** A versão antiga não conhece o NOK do Center Line: se alguém editar ali a execução que veio do celular, a avaliação, a observação, o autor e a hora desse item se perdem na base. O arquivo no Drive continua inteiro. Se precisar voltar, não edite essas execuções.
+
+## Paradas: o painel do operador (01/01/2027; em revisão)
+
+O app do operador abre no painel da máquina dele. Um toque marca a parada; **Voltou a produzir** fecha.
+
+**Ligar, na plataforma:**
+
+1. Administração › Perfis e permissões › perfil › No celular › **Paradas (o app abre no painel)**. Já vem marcada no perfil com `OPER` no código.
+2. Opcional: Administração › Apps de celular › **Painel de paradas (operador)**. Escolha o tipo de parada de cada botão. Sem tipo, a parada vai assim mesmo e o líder escolhe.
+3. Envie o cadastro aos celulares (QR ou Linha.html novo). Antes disso nada muda neles.
+
+**Usar, no celular:**
+
+- **Primeira vez:** diga quem usa o celular e toque na sua máquina. Ele lembra; **Trocar** muda.
+- **Parou:** PARADA, MANUTENÇÃO, TROCA DE INSUMO ou OUTRO. Mudou a causa? Toque na nova: a anterior fecha na mesma hora.
+- **Errou:** **Desfazer**, por 8 segundos.
+- **Depois, se quiser:** motivo, observação e hora certa, em Minhas paradas.
+- **Sem sinal:** fica guardada no celular e vai sozinha quando o sinal voltar.
+
+**Bom saber:**
+
+- O cronômetro conta da hora em que parou. Continua certo com a tela bloqueada, o app fechado e a virada do dia.
+- Parada aberta no fim do turno: o app pergunta se ainda está parada. Com o app fechado não há aviso.
+- **Nada entra no turno nem no OEE.** Tudo fica "aguardando o líder".
+- Relógio do celular errado: o painel avisa. Acerte a hora do celular; a duração nunca fica negativa.
+- "No Drive vale outra versão": a sua continua no celular. Se ela é a certa, abra e salve de novo.
+- Precisa do receptor v9. Com um mais antigo, as paradas ficam guardadas até ele ser atualizado.
+
+Regras e testes: docs/FUNCIONALIDADES.md › PAROU-AGORA. Formato: [RECEPTOR-V9](RECEPTOR-V9.md).
 
 ## Módulos por perfil (plataforma 3.2.206, Linha 2.48.0, 23/12/2026)
 

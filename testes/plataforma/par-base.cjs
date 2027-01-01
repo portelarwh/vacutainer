@@ -30,7 +30,7 @@ async function comPainel(fn) {
       D.rota = async r => { const q = r.request(), post = q.method() === 'POST', o = post ? JSON.parse(q.postData()) : null;
         if (D.modo === 'cai') return r.abort(); if (D.relogio) R.sim.agora = await D.relogio() + D.adianta;
         if (!post) { const g = R.get(); if (D.modo === 'v8') { delete g.registros; g.v = 8; } return r.fulfill({ json: g }); }
-        if (o.acao === 'regEnviar') D.pedidos.push(o); const j = R.post(o); return D.modo === 'perde' && o.acao === 'regEnviar' ? r.abort() : r.fulfill({ json: j }); };
+        if (o.acao === 'regEnviar') D.pedidos.push(o); const j = o.acao === 'regEnviar' && D.troca ? { ok: true, v: 9, agora: new Date(R.sim.agora).toISOString(), resultados: o.reg.registros.map(x => ({ id: x.id, ok: true, ...D.troca })) } : R.post(o); return D.modo === 'perde' && o.acao === 'regEnviar' ? r.abort() : r.fulfill({ json: j }); };
       D.regs = (dia = '2026-12-23') => Object.values((R.json('Registros/' + dia + '.json') || { itens: {} }).itens); return D; };
     const celular = async (D, { eu = 'P1', maq = 'MET', ls = {}, t = T0, tela = { width: 360, height: 740 }, abre = true, tema = 'claro' } = {}) => {
       const ctx = await browser.newContext({ viewport: tela, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', serviceWorkers: 'block' });

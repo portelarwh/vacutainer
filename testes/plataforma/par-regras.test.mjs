@@ -105,3 +105,9 @@ test('outra versão vale no Drive, ou data do celular muito errada: o registro f
   assert.equal(R.poda(a, T0 + 60 * 864e5).length, 1, 'e não sai sozinho'); const s = R.corrigir(a, r.id, { ini: R.ini(a[0]), fim: R.fim(a[0]) }, T0 + H1).x; assert.deepEqual([s.est, 'vale' in s], ['fila', false]); assert.ok(s.r.editadoEm > r.editadoEm);
   const d = um({ aviso: 'fora-da-janela' }); assert.deepEqual([d[0].est, d[0].aviso], ['ok', 'fora-da-janela']); assert.ok(!('vale' in um({ ok: true })[0]));
 });
+test('data do celular meses atrasada: acertar manda a parada com o dia certo, como registro novo, e apaga a errada', () => {
+  const errado = t('2026-03-02T14:05:00'), v = R.voltar(marca([], 'parada', errado).L, 'P1', errado + 10 * MIN).L, L = R.responde(v, [v[0].r], [{ id: v[0].r.id, ok: true, aviso: 'fora-da-janela' }], T0), ag = T0 + H1, d = R.foraDaData(L[0], ag);
+  assert.equal(R.ini(L[0]) - d, T0); const c = R.corrigir(L, L[0].r.id, { ini: R.ini(L[0]) - d, fim: R.fim(L[0]) - d }, ag, i => R.turno(C, i, '2'), 'novaaa1');
+  assert.deepEqual([c.L.length, c.L[0].r.apagado, c.L[0].est, c.x.r.id, c.x.r.dia, c.x.r.turno, c.x.est, c.x.saiu], [2, true, 'fila', 'par-20261223-novaaa1', '2026-12-23', '2', 'fila', false]); assert.equal(R.fim(c.x) - R.ini(c.x), 10 * MIN);
+  assert.equal(R.foraDaData(marca([], 'parada', T0).L[0], T0 + H1), 0); assert.equal(R.foraDaData(marca([], 'parada', T0 + 3 * 864e5).L[0], T0), 3 * 864e5);
+});

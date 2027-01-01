@@ -71183,7 +71183,7 @@ function contratoPainel(){
 
  /* mudança num registro: editadoEm sempre maior que o anterior. Registro que nasceu com o relógio mais de 1 dia adiantado (o Drive recusa) volta para a hora certa, e com outro id se o dia dele ainda não chegou */
  function muda(x,r,agora,sorte){
-  const n={...x,r:{...x.r,...r},est:'fila',erro:'',campo:''},doido=!x.conf&amp;&amp;ms(x.r.editadoEm)-agora>DIA;
+  const{vale,aviso,...y}=x,n={...y,r:{...x.r,...r},est:'fila',erro:'',campo:''},doido=!x.conf&amp;&amp;ms(x.r.editadoEm)-agora>DIA;
   n.r.editadoEm=iso(doido?agora:Math.max(agora,ms(x.r.editadoEm)+1));if(doido||!x.conf&amp;&amp;ms(x.r.criadoEm)-agora>DIA)n.r.criadoEm=iso(agora);
   if(!x.conf&amp;&amp;sorte&amp;&amp;Date.parse(x.r.id.slice(4,8)+'-'+x.r.id.slice(8,10)+'-'+x.r.id.slice(10,12)+'T00:00:00Z')>agora+DIA)n.r.id=novoId(agora,sorte);
   for(const k of['fimEm','motivo','obs','cod'])if(!n.r[k])delete n.r[k];return n}
@@ -71210,6 +71210,8 @@ function contratoPainel(){
  const em=(t,h,n)=>{const[H,M]=h.split(':').map(Number),d=new Date(t);d.setDate(d.getDate()+n);d.setHours(H,M,0,0);return+d};
  const horaIni=(t,h)=>hm(t)===h?t:[-1,0,1].map(n=>em(t,h,n)).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t))[0];
  const horaFim=(i,h,era)=>era&amp;&amp;hm(era)===h?era:hm(i)===h?i:em(i,h,em(i,h,0)<i?1:0);
+ /* marcada com a data do celular errada (o Drive avisou, ou ela está no futuro): quantos ms tirar para cair nas últimas 24 h, com a mesma hora. A pessoa confere e salva */
+ const foraDaData=(x,agora)=>x.aviso||ini(x)>agora+DIA/2?Math.ceil((ini(x)-agora)/DIA)*DIA:0;
  /* acerta as horas. o = {ini, fim} em ms (fim null = continua parada). Não deixa cruzar com outra parada da mesma máquina; até 1 min de cruzamento encosta na vizinha */
  function corrigir(L,id,o,agora,turno,sorte){
   const x=L.find(y=>y.r.id===id);if(!x)return{erro:'Esta parada não está mais no celular.'};let i=o.ini,f=o.fim;
@@ -71218,7 +71220,9 @@ function contratoPainel(){
   if(f!=null&amp;&amp;f<i)return{erro:'A volta não pode ser antes do início.'};
   for(const y of L){if(y===x||!viva(y)||y.r.maq!==x.r.maq||y.r.porId!==x.r.porId)continue;const a=ini(y),b=fim(y)??Math.max(agora,a),F=f??agora;if(!(i<b&amp;&amp;a<F))continue;
    if(b-i<=MIN&amp;&amp;b<=F)i=b;else if(F-a<=MIN&amp;&amp;f!=null&amp;&amp;a>=i)f=a;else return{erro:'Cruza com '+nome(y.r.botao)+' das '+hm(a)+'.'}}
-  if(i===ini(x)&amp;&amp;f===fim(x)&amp;&amp;!x.rel&amp;&amp;x.est!=='recusado')return{L,x};
+  if(i===ini(x)&amp;&amp;f===fim(x)&amp;&amp;!x.rel&amp;&amp;x.est!=='recusado'&amp;&amp;!x.vale&amp;&amp;!x.aviso)return{L,x};
+  /* o id leva a data errada e escolhe o arquivo do Drive: a certa vai como registro novo, e a errada, como apagada */
+  if(x.aviso&amp;&amp;sorte&amp;&amp;Math.abs(agora-i)<2*DIA){const T=turno?turno(i):null,{vale,aviso,rel,campo,...b}=x,y={...b,est:'fila',saiu:false,conf:'',erro:'',r:{...x.r,id:novoId(agora,sorte),criadoEm:iso(agora),editadoEm:iso(agora),inicioEm:iso(i),corrigida:true,...(T?{dia:T.dia,turno:T.t}:{})}};if(f==null)delete y.r.fimEm;else y.r.fimEm=iso(f);return{L:[...troca(L,x,muda(x,{apagado:true},agora)),y],x:y}}
   const T=turno?turno(i):null,{rel,...y}=muda(x,{inicioEm:iso(i),fimEm:f==null?'':iso(f),corrigida:true,...(T?{dia:T.dia,turno:T.t}:{})},agora,sorte);return{L:L.map(z=>z===x?y:z),x:y}}
  /* a máquina escolhida estava errada: a parada aberta passa para a certa */
  const mudaMaq=(L,id,m,agora)=>{const x=L.find(y=>y.r.id===id);return x?troca(L,x,{...muda(x,{maq:m.c},agora),n:m.n}):L};
@@ -71246,18 +71250,20 @@ function contratoPainel(){
  const confira=(x,C)=>!!x&amp;&amp;!x.r.corrigida&amp;&amp;(!!x.rel||!!x.r.fimEm&amp;&amp;(fim(x)-ini(x)>LONGA||(f=>f!=null&amp;&amp;fim(x)>f+AVISA)(turno(C,ini(x)).fim)));
  /* da pessoa, mais novas primeiro: as do turno de agora (e a aberta) e as de antes, 2 dias */
  function minhas(L,porId,T,agora){const M=L.filter(x=>viva(x)&amp;&amp;x.r.porId===porId).sort((a,b)=>ini(b)-ini(a)||(a.r.criadoEm<b.r.criadoEm?1:-1)),eh=x=>x.r.dia===T.dia&amp;&amp;x.r.turno===T.t||!x.r.fimEm;
-  return{turno:M.filter(eh),antes:M.filter(x=>!eh(x)&amp;&amp;(ini(x)>agora-2*DIA||x.est!=='ok'))}}
+  return{turno:M.filter(eh),antes:M.filter(x=>!eh(x)&amp;&amp;(ini(x)>agora-2*DIA||x.est!=='ok'||x.vale||x.aviso))}}
  const soma=(M,agora)=>M.reduce((s,x)=>s+Math.max(0,Math.floor(((fim(x)??agora)-ini(x))/1000)),0);
  /* o que já está no Drive sai do celular depois de 7 dias; o que não foi, nunca */
- const poda=(L,agora)=>L.filter(x=>x.est!=='ok'||!x.r.fimEm&amp;&amp;viva(x)||Math.max(ini(x),ms(x.r.editadoEm))>agora-GUARDA);
+ const poda=(L,agora)=>L.filter(x=>x.est!=='ok'||x.vale||x.aviso||!x.r.fimEm&amp;&amp;viva(x)||Math.max(ini(x),ms(x.r.editadoEm))>agora-GUARDA);
  /* resposta do receptor a um envio. Só o que foi enviado com este editadoEm fica confirmado: o que mudou no meio segue na fila */
  const SEGURA=['rede','resposta','prazo','ocupado','falha','ilegivel','token','leitura-apenas','papel','config','preparar','receptor','desligado','armazenamento'];
  function responde(L,enviados,res,agora){const E=new Map(enviados.map(r=>[r.id,r])),Q=new Map((Array.isArray(res)?res:[]).filter(Boolean).map(r=>[r.id,r]));
   return L.map(x=>{const e=E.get(x.r.id),r=e&amp;&amp;Q.get(x.r.id);if(!r)return x;
-   if(r.ok===true)return x.r.editadoEm===e.editadoEm?{...x,est:'ok',conf:e.editadoEm,erro:'',campo:''}:{...x,conf:e.editadoEm};
+   if(r.ok===true){if(x.r.editadoEm!==e.editadoEm)return{...x,conf:e.editadoEm};const{vale,aviso,...y}=x;
+     /* antigo: o Drive ficou com outra versão. O registro daqui continua no celular e a tela diz; salvar de novo manda esta como a mais nova. aviso 'fora-da-janela': guardado, mas com a data do celular muito errada */
+     return{...y,est:'ok',conf:e.editadoEm,erro:'',campo:'',...(r.antigo?{vale:{porId:String((r.vale||{}).porId||''),editadoEm:String((r.vale||{}).editadoEm||'')}}:{}),...(r.aviso?{aviso:String(r.aviso)}:{})}}
    if(r.erro==='conflito')return muda(x,{},agora);   /* mesma hora de edição e conteúdo diferente: vai de novo como mais nova */
    return r.tentar||SEGURA.includes(r.erro)?{...x,erro:String(r.erro||'resposta')}:{...x,est:'recusado',erro:String(r.erro||'invalido'),campo:String(r.campo||'')}})}
- return{BOTOES,DESFAZ,SEGURA,nome,valido,aberta,marcar,voltar,desfazer,apagar,anotar,corrigir,mudaMaq,horaIni,horaFim,turno,passou,crono,tempo,quando,hm,esquecida,confira,minhas,soma,poda,responde,ini,fim}
+ return{BOTOES,DESFAZ,SEGURA,nome,valido,aberta,marcar,voltar,desfazer,apagar,anotar,corrigir,foraDaData,mudaMaq,horaIni,horaFim,turno,passou,crono,tempo,quando,hm,esquecida,confira,minhas,soma,poda,responde,ini,fim}
 }
 /* PAINEL_CONTRATO */
 (function(){
@@ -71319,7 +71325,7 @@ function contratoPainel(){
  const fez=(r,fala,t)=>{erroG=r&amp;&amp;r.ok===false?r.txt:'';if(!erroG){trava=performance.now()+700;voz(fala);treme(t)}else treme([200,80,200]);render()};
 
  /* ---- folha: motivo, observação e hora ---- */
- function folha(id,modo){let x=P.acha(id);if(!x)return;const soMot=modo==='motivo',E={ini:R.ini(x),fim:R.fim(x),mot:x.r.motivo||'',mais:false};let armado=false;
+ function folha(id,modo){let x=P.acha(id);if(!x)return;const soMot=modo==='motivo',dd=R.foraDaData(x,agora()),E={ini:R.ini(x)-dd,fim:x.r.fimEm?R.fim(x)-dd:null,mot:x.r.motivo||'',mais:false};let armado=false;
   const o=document.createElement('div');o.className='ov c-'+x.r.botao;o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Parada');
   const hora=(k,rot,t)=>`<div class="hr"><b>${rot}</b><div><button type="button" data-h="${k}" data-n="-5" aria-label="${rot}: 5 minutos antes">−5</button><button type="button" data-h="${k}" data-n="-1" aria-label="${rot}: 1 minuto antes">−1</button><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-i="${k}" value="${R.hm(t)}" aria-label="${rot}, hora e minuto"><button type="button" data-h="${k}" data-n="1" aria-label="${rot}: 1 minuto depois">+1</button><button type="button" data-h="${k}" data-n="5" aria-label="${rot}: 5 minutos depois">+5</button></div></div>`;
   const bMot=()=>{const L=P.motivos(E.mot),n=E.mais||L.length<11?L.length:9;return`<div class="hr"><b>Motivo (opcional)</b><div class="ch" style="display:flex">${L.slice(0,n).map(t=>`<button type="button" data-mot="${esc(t)}" class="${t===E.mot?'on':''}" aria-pressed="${t===E.mot}">${esc(t)}</button>`).join('')}${L.length>n?`<button type="button" data-mais>Ver todos (${L.length})</button>`:''}</div>${L.length?'':'<p class="sub">Escreva na observação.</p>'}</div>`};
@@ -76218,10 +76224,12 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   n(){return this.L().filter(x=>x.est!=='ok').length},
   resumo(){const L=this.L(),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;return[...(f?[bkPlural(f,'parada a enviar','paradas a enviar')]:[]),...(r?[bkPlural(r,'parada não aceita','paradas não aceitas')]:[])]},
   sinal(){const L=this.L().filter(x=>x.r.porId===this.id()),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;
-   if(r)return{c:'c',txt:bkPlural(r,'não aceita','não aceitas')+'. Toque para ver'};if(!f)return L.length?{c:'',txt:'Tudo enviado. Aguardando o líder'}:{c:'',txt:'Toque para ver a lista'};
+   if(r)return{c:'c',txt:bkPlural(r,'não aceita','não aceitas')+'. Toque para ver'};if(L.some(x=>!x.r.apagado&amp;&amp;this.ressalva(x)))return{c:'c',txt:'Há parada para conferir. Toque para ver'};if(!f)return L.length?{c:'',txt:'Tudo enviado. Aguardando o líder'}:{c:'',txt:'Toque para ver a lista'};
    const g=f>1?f+' guardadas':'1 guardada';if(!bkAtivo())return{c:'w',txt:g+' só neste celular'};if(navigator.onLine===false||this.erroUlt==='rede')return{c:'w',txt:'Sem sinal. '+g+', envia depois'};
    return this.erroUlt&amp;&amp;!this.mandando?{c:'w',txt:g+'. '+(this.MOT[this.erroUlt]||'O app tenta de novo.')}:{c:'w',txt:f>1?'Enviando '+f+'…':'Enviando…'}},
-  situacao(x){if(x.est==='ok')return{c:'',txt:'Enviada. Aguardando o líder'};if(x.est==='recusado')return{c:'c',txt:this.motivo(x)};const g=x.conf?'Mudança guardada':'Guardada';
+  /* o receptor guardou, mas há o que dizer: outra versão ficou valendo, ou a data do celular está muito errada */
+  ressalva(x){return x.est!=='ok'?'':x.aviso?'Enviada, mas a data do celular está errada. Acerte a data e a hora do celular e salve de novo.':x.vale?'No Drive vale outra versão'+(x.vale.porId&amp;&amp;x.vale.porId!==x.r.porId?', de '+PERF.nomeDe(x.vale.porId):Date.parse(x.vale.editadoEm)?', das '+this.R.quando(Date.parse(x.vale.editadoEm),Date.now()):'')+'. Se a certa é esta, toque e salve de novo.':''},
+  situacao(x){const z=this.ressalva(x);if(z)return{c:'c',txt:z};if(x.est==='ok')return{c:'',txt:'Enviada. Aguardando o líder'};if(x.est==='recusado')return{c:'c',txt:this.motivo(x)};const g=x.conf?'Mudança guardada':'Guardada';
    if(!bkAtivo())return{c:'w',txt:g+' só neste celular. Falta ligar ao Drive'};if(navigator.onLine===false||x.erro==='rede')return{c:'w',txt:g+'. Envia quando voltar o sinal'};return{c:'w',txt:g+'. '+(x.erro?this.motivo(x):'Enviando…')}},
   st(){const a=this.aberta();if(a)return this.R.nome(a.r.botao)+' há '+this.R.tempo(this.R.passou(this.R.ini(a),Date.now()));const m=this.maq();return m?m.n+' produzindo':'Marcar parada com um toque'},
 
