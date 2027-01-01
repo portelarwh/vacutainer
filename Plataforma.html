@@ -2472,7 +2472,7 @@ const vacCelCaixa = {
   /* os itens de um pacote: 'linha-plataforma' (vários, do menu do app Linha) ou um 'meu-turno' / 'manutencao' (envio de um item só) */
   itens(P) {
     if (!P || typeof P !== 'object') throw new Error('O QR ou arquivo veio vazio.');
-    if (P.a === 'linha-plataforma') { if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.'); return [...P.mt, ...P.mm, ...(Array.isArray(P.rt) ? P.rt : [])].filter(x => x &amp;&amp; x.id &amp;&amp; (x.a === 'meu-turno' || x.a === 'manutencao' || (x.a === 'rotina' &amp;&amp; Array.isArray(x.l)))); }
+    if (P.a === 'linha-plataforma') { if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.'); return [...P.mt, ...P.mm, ...(Array.isArray(P.rt) ? P.rt : []), ...(Array.isArray(P.pa) ? P.pa : [])].filter(x => x &amp;&amp; x.id &amp;&amp; ((x.a === 'parada-operador' &amp;&amp; /^par-/.test(x.id) &amp;&amp; !!x.d &amp;&amp; !!x.ini &amp;&amp; !!x.maq) || x.a === 'meu-turno' || x.a === 'manutencao' || (x.a === 'rotina' &amp;&amp; Array.isArray(x.l)))); }
     if ((P.a === 'meu-turno' || P.a === 'manutencao') &amp;&amp; P.id) return [P];
     if (P.a === 'rotina' &amp;&amp; P.id &amp;&amp; Array.isArray(P.l)) return [P];
     if (P.a === 'linha-modelos-proposta') { if (!P.id || !Number.isInteger(P.base) || !Array.isArray(P.mudancas)) throw new Error('A proposta de modelos veio incompleta. Envie de novo do celular.'); return [P]; }
@@ -2482,7 +2482,7 @@ const vacCelCaixa = {
     if (P.a === 'linha-cadastro' || P.a === 'linha-dia') throw new Error('Este QR é o cadastro (ou o dia) que vai da plataforma para o celular, não o envio do celular.');
     throw new Error('Este QR ou arquivo não é do app Linha (menu › Enviar para a plataforma).');
   },
-  tipoDe(x) { return x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : x.a === 'linha-cadastro-proposta' ? 'cd' : 'mm'; },
+  tipoDe(x) { return x.a === 'meu-turno' ? 'mt' : x.a === 'rotina' ? 'rt' : x.a === 'linha-modelos-proposta' ? 'md' : x.a === 'linha-cadastro-proposta' ? 'cd' : x.a === 'parada-operador' ? 'pa' : 'mm'; },
   /* Guarda uma foto da proposta `id`: só JPEG, até 8 MB, listada e com o tamanho e o SHA-256 da proposta. O item só conta a foto depois que o IndexedDB confirmou. */
   async foto(id, nome, blob) {
     const k = 'linha-cadastro-proposta:' + id, achar = c => c.itens.find(i => i.k === k);
@@ -2506,9 +2506,9 @@ const vacCelCaixa = {
     return JSON.stringify(dados,(_,v)=>v&amp;&amp;typeof v==='object'&amp;&amp;!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
   },
   receber(P) {
-    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0, cd: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
+    const L = this.itens(P), c = this.ler(), r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0, cd: 0, pa: 0 }, agora = new Date().toISOString(), de = (P.origem &amp;&amp; P.origem.n) || '';
     for (const x of L) {
-      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = this.tipoDe(x), quem = tp === 'mt' ? x.op : tp === 'md' || tp === 'cd' ? x.porId : x.tec; r[tp]++;
+      const k = x.a + ':' + x.id, i = c.itens.findIndex(y => y.k === k), tp = this.tipoDe(x), quem = tp === 'mt' ? x.op : tp === 'md' || tp === 'cd' || tp === 'pa' ? x.porId : x.tec; r[tp]++;
       if (i < 0) { c.itens.push({ k, tipo: tp, p: x, recebidoEm: agora, de: quem || de, st: 'pendente', ...(tp === 'cd' ? { arq: {}, faltam: x.mudancas.fotos.map(f => f.nome) } : {}) }); r.novos++; }
       else if (JSON.stringify(c.itens[i].p) === JSON.stringify(x)) r.iguais++;
       // Proposta de cadastro enviada não muda: o mesmo id não volta o item a pendente nem troca o conteúdo.
@@ -2524,6 +2524,7 @@ const vacCelCaixa = {
           if(atualizarCad)r.atualizados++;else r.iguais++;continue;
         }
         if(tempo(anterior)&amp;&amp;tempo(x)<=tempo(anterior)){
+          if(tp==='pa'){r.iguais++;continue}   /* parada do painel: outro líder mandou a lista mais antiga; a mais nova já está aqui */
           c.avisos=Array.isArray(c.avisos)?c.avisos:[];const ka='conflito:'+k+':'+(x.editadoEm||x.alt?.em||'');
           if(!c.avisos.some(y=>y.k===ka)){c.avisos.push({k:ka,tipo:'conflito',item:k,tp,d:String(x.d||String(x.ini||'').slice(0,10)),t:String(x.t||''),c:String(x.c||''),op:String(quem||''),enviadoEm:String(x.editadoEm||x.alt?.em||''),naCaixa:String(anterior.editadoEm||anterior.alt?.em||''),recebidoEm:agora,visto:false});r.conflitos++}
           continue;
@@ -2570,6 +2571,7 @@ const vacCelCaixa = {
   /* resumo curto de um item, para as listas */
   resumo(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
     if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
+    if (i.tipo === 'pa') { const nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Parada do painel · ' + P.maq + (P.ini &amp;&amp; P.fim ? ' · ' + Math.round((Date.parse(P.fim) - Date.parse(P.ini)) / 6e4) + ' min' : ' · ainda parada') + ' · ' + (P.apagado ? 'apagada' : P.dec ? { linha: 'parou a linha', maquina: 'só a máquina', juntar: 'juntar' }[P.dec.esc] : 'aguardando o líder'), quem: nm || P.porId || '—' }; }
     if (i.tipo === 'md') { const M = Array.isArray(P.mudancas) ? P.mudancas : [], nm = typeof vacPessoa !== 'undefined' &amp;&amp; P.porId ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · modelos', oque: M.length + ' mudança(s) · feita sobre a versão ' + P.base, quem: nm || P.porId || '—' }; }
     if (i.tipo === 'cd') { const M = P.mudancas, nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · cadastro', oque: M.novos.length + ' novos · ' + M.posicoes.length + ' posições · ' + M.fotos.length + ' fotos (faltam ' + (i.faltam || M.fotos).length + ')', quem: nm || P.porId }; }
     if (i.tipo === 'rt') { const L = (P.l || []).filter(x => x &amp;&amp; x.min > 0), t = L.reduce((s, x) => s + (+x.min || 0), 0), hm = Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); return { quando: br(P.d) + ' · rotina', oque: L.length + ' ação(ões) · ' + hm + (P.fechada ? '' : ' · dia aberto'), quem: P.tec || '—' }; }
@@ -7172,7 +7174,7 @@ const CadPasso1={
    else if(r.estado==='fila'){res.className='note w';res.innerHTML=r.ops&amp;&amp;r.ops.length?`Guardada neste navegador, ainda não gravada na pasta. Será gravada quando a pasta responder. Depois abra o passo 1 de novo para concluir.${fora}`:`Os equipamentos já foram criados, mas estão ainda na fila deste navegador, sem gravar na pasta (${tab}). Quando a pasta responder, abra o passo 1 de novo para concluir.`}
    else if(r.estado==='conflito'){res.className='note w';res.textContent='Conflito ao gravar o cadastro. Decida na janela do conflito e abra o passo 1 de novo.'}
    else{res.className='note w';res.textContent=r.motivo||'Nada foi gravado.'}}}};
-function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pd=C.pendentes('md').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos();
+function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.pendentes('mt').length,pq=C.pendentes('mm').length,pr=C.pendentes('rt').length,pd=C.pendentes('md').length,pv=C.aValidar().length,br=fmtD,AV=C.avisos(),PA=C.pendentes('pa'),pp=PA.filter(i=>i.p.dec||i.p.apagado).length,pe=PA.length-pp,ORI={mt:'Operação',rt:'Manutenção · rotina',md:'Modelos · proposta',cd:'Cadastro · proposta',pa:'Parada do painel'};
  const st=i=>`${C.precisaValidar(i)?'<span class="pill crit">A validar</span> ':i.val&amp;&amp;i.st!=='gravado'?`<span class="pill ok" title="${esc((i.val.por||'')+' · '+fmtDT(i.val.em))}">Validado</span> `:''}<span class="pill ${i.st==='gravado'?'ok':i.st==='erro'?'crit':'warn'}">${esc(C.ST[i.st]||i.st)}</span>${i.st==='gravado'&amp;&amp;i.em?`<br><span class="small muted">${esc(fmtDT(i.em))}${i.por?' · '+esc(i.por):''}${i.ref?' · '+esc(i.ref):''}</span>`:''}${i.erros?`<br><span class="small">${i.erros.map(esc).join('<br>')}</span>`:''}`;
  const vai=(sis,n,rot)=>`<a class="b sm${n?' p':''}" href="${esc(impHref({sis,hash:'caixa=celular'}))}" data-impir="cel-${sis}">${rot} (${n}) ↗</a>`;
  m.innerHTML=`<div class="card" id="impCel"><p class="small" style="margin:0 0 6px"><a href="#importacao" id="icVolta">‹ Todas as importações</a></p>
@@ -7187,18 +7189,18 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
  <button class="b sm" id="icLimpar">Arquivar e limpar itens gravados há mais de 30 dias</button>
  <span class="small muted">${Math.ceil(JSON.stringify(C.ler()).length*2/1024)} KB estimados nesta caixa</span><h3>Caixa de entrada ${ib('Caixa de entrada','O que o celular mandou e ainda não foi gravado. Fica neste navegador, não numa base. Gravado: a página dona já gravou (com quem e quando). Com problema: a página gravou parte ou nada; veja o motivo e corrija na página. O mesmo turno ou atendimento recebido de novo com mudança volta a Pendente.')}</h3>
   <div class="row" style="gap:12px;flex-wrap:wrap">
-   <div class="note" style="flex:1;min-width:260px"><b>Operação › Produção</b><br><span class="small">${pm} turno(s) pendente(s). Grava hora a hora, paradas, scrap e operador no Lançamento.</span><p style="margin:8px 0 0">${vai('oee',pm,'Gravar na Produção')}</p></div>
+   <div class="note" style="flex:1;min-width:260px"><b>Operação › Produção</b><br><span class="small">${pm} turno(s) pendente(s). Grava hora a hora, paradas, scrap e operador no Lançamento.${PA.length?` <b id="icPar">Painel do operador: ${pp} parada(s) decidida(s) pelo líder${pe?`, ${pe} ainda sem resposta (fora do OEE)`:''}.</b>`:''}</span><p style="margin:8px 0 0">${vai('oee',pm+pp,'Gravar na Produção')}</p></div>
    <div class="note" style="flex:1;min-width:260px"><b>Manutenção › Equipamentos</b><br><span class="small">${pq} atendimento(s) pendente(s)${pv?`, <b>${pv} a validar</b>`:''}. Cada atendimento vira uma OS; cada ponto a corrigir, uma OS nova ligada a ela. Atendimento ⚡ rápido não vira OS: grava em Equipamentos › Rotinas do dia. Equipamento ou modo de falha fora do cadastro só vira OS (ou rápido) depois da sua validação.</span><p style="margin:8px 0 0">${vai('equip',pq,'Gravar em Equipamentos')}</p></div>
    <div class="note" style="flex:1;min-width:260px" id="icRotinas"><b>Manutenção › Rotinas do dia</b><br><span class="small">${pr} rotina(s) pendente(s). Resumo macro do turno do técnico: onde atuou, o tipo e o tempo. Fica em Equipamentos › Rotinas; não cria OS nem entra no OEE.</span><p style="margin:8px 0 0"><a class="b sm${pr?' p':''}" href="${esc(impHref({sis:'equip',hash:'caixa=celular'}))}" data-impir="cel-rotina">Gravar rotinas (${pr}) ↗</a></p></div>
    <div class="note" style="flex:1;min-width:260px" id="icModelos"><b>Checklist e formulários › Linha 360°</b><br><span class="small">${pd} proposta(s) de modelos pendente(s). O ADM do celular edita perguntas, categorias, Center Line e modelos de formulário; a aprovação é na Linha 360° (cada mudança é revisada; nada sobrescreve o que mudou aqui).</span><p style="margin:8px 0 0">${vai('linha',pd,'Aprovar na Linha 360°')}</p></div></div>
   ${L.length?`<div class="tw" style="margin-top:10px"><table id="icTab"><tr><th>Recebido</th><th>Origem</th><th>Quando</th><th>O quê</th><th>Quem</th><th>Situação</th><th></th></tr>
-   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='cd'?CadPasso1.botao(i):''}${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="${i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>`
+   ${L.map(i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${ORI[i.tipo]||'Manutenção'}</td><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${st(i)}</td><td style="white-space:nowrap">${i.tipo==='cd'?CadPasso1.botao(i):''}${i.tipo==='mm'&amp;&amp;i.st!=='gravado'&amp;&amp;(C.precisaValidar(i)||i.val)?`<button class="b sm${C.precisaValidar(i)?' p':''}" data-icval="${esc(i.k)}">${C.precisaValidar(i)?'Validar':'Ver validação'}</button> `:''}<button class="b sm" data-icrem="${esc(i.k)}" title="${i.tipo==='cd'?'Tirar da caixa e apagar as fotos guardadas neste navegador':'Tirar da caixa (não muda nada nas páginas)'}">${i.tipo==='cd'?'Descartar':'Remover'}</button></td></tr>`}).join('')}</table></div>`
    :'<p class="small muted" id="icVazia">Caixa vazia. Leia o QR do celular.</p>'}</div>${(()=>{const SL=C.sim.lista();if(!SL.length)return'';   /* 3.2.130 · SIM-LIN-01: itens do simulador do Linha, sem gravar */
    return`<div class="card" id="icSim"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Simulador · fictício</h3><span class="pill none">${SL.length} item(ns)</span><span style="flex:1"></span><button class="b sm" id="icSimLimpar">Limpar simulador</button></div>
    <p class="small muted">Itens do simulador. Não gravam nas bases. Vêm do celular simulado em Administração › Apps de celular.</p>
-   <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${i.tipo==='mt'?'Operação':i.tipo==='rt'?'Manutenção · rotina':i.tipo==='md'?'Modelos · proposta':i.tipo==='cd'?'Cadastro · proposta':'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
+   <div class="tw"><table id="icSimTab"><tr><th>Recebido</th><th>Origem</th><th>O quê</th></tr>${SL.map(i=>{let r={quando:'',oque:''};try{r=C.resumo(i)}catch(e){}return`<tr data-simk="${esc(i.k)}"><td class="small">${esc(fmtDT(i.recebidoEm))}</td><td>${ORI[i.tipo]||'Manutenção'}</td><td class="small">${esc(r.quando)} · ${esc(r.oque)}</td></tr>`}).join('')}</table></div></div>`})()}`;
  const mostra=(h,cls='')=>{ImpCel.msg=`<div class="note${cls}" style="margin-top:8px">${h}</div>`;const r=$('#icRes');if(r)r.innerHTML=ImpCel.msg};
- const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${r.mt+r.mm+r.rt+r.md?' Agora grave na Produção e em Equipamentos.':''}${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
+ const receber=P=>{try{const r=C.receber(P);ImpCel.parar();ImpCel.msg=`<div class="note" style="margin-top:8px;border-color:var(--ok)" id="icOk"><b class="good">Recebido:</b> ${r.mt} turno(s) e ${r.mm} atendimento(s)${r.rt?`, ${r.rt} rotina(s)`:''}${r.md?`, ${r.md} proposta(s) de modelos`:''}${r.cd?`, ${r.cd} proposta(s) de cadastro`:''}${r.pa?`, ${r.pa} parada(s) do painel`:''} · ${r.novos} novo(s)${r.atualizados?`, ${r.atualizados} atualizado(s)`:''}${r.iguais?`, ${r.iguais} já estava(m) na caixa`:''}${r.conflitos?`, <b>${r.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${r.mt+r.mm+r.rt+r.md+r.pa?' Agora grave na Produção e em Equipamentos.':''}${r.avisos?` <b>${r.avisos} aviso(s) em Verificar manualmente</b>: turno apagado ou corrigido no celular depois de enviado.`:''}</div>`;App.render()}catch(e){mostra(esc(e.message||e),' w')}};
  $('#icLimpar').onclick=()=>{
   const caixa=C.ler(),limite=Date.now()-30*864e5;
   const antigos=caixa.itens.filter(i=>i.st==='gravado'&amp;&amp;Date.parse(i.em||i.recebidoEm)<limite&amp;&amp;(!i.p.alt||i.altVisto));
@@ -7245,14 +7247,14 @@ function viewImpCelular(m){ImpCel.parar();const C=vacCelCaixa,L=C.lista(),pm=C.p
   return L[0]};
  const abrir=async e=>{const pasta=e.target.id==='icPasta',F=[...e.target.files].filter(f=>!/\.cortad[ao]-\d{14}(\.json)?$/i.test(f.name)&amp;&amp;(!pasta||ehFoto(f)||/\.json$/i.test(f.name)));   /* Task 7 · rodada 1: foto e proposta cortadas renomeadas pelo receptor v8 ficam de fora */e.target.value='';if(!F.length){if(pasta)mostra('A pasta não tem arquivos .json nem .jpg.',' w');return}
   if(F.length===1&amp;&amp;!ehFoto(F[0])){try{receber(JSON.parse(await F[0].text()))}catch(x){mostra('Arquivo inválido: '+esc(x.message||x),' w')}return}
-  const T={mt:0,mm:0,rt:0,md:0,cd:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
+  const T={mt:0,mm:0,rt:0,md:0,cd:0,pa:0,novos:0,atualizados:0,iguais:0,conflitos:0,avisos:0},bad=[];let n=0;
   const lidas=[],ruins=new Set(),fotos=F.filter(ehFoto);let nf=0;
   for(const f of F.filter(f=>!ehFoto(f))){try{const P=JSON.parse(await f.text()),r=C.receber(P);n++;for(const k in T)T[k]+=(+r[k]||0);if(r.cd)lidas.push({dir:dirDe(f),id:P.id})}catch(x){ruins.add(dirDe(f));bad.push(f.name+': '+(x.message||x))}}
   for(const f0 of fotos){const nm=f0.name.normalize('NFC'),f=nm===f0.name?f0:{name:nm,size:f0.size,webkitRelativePath:f0.webkitRelativePath};try{await C.foto(donoDaFoto(f,lidas,ruins),nm,f0);   /* nome em NFC (Drive no macOS grava em NFD) */
    n++;nf++}catch(x){const m=String(x.message||x);
     bad.push(x.name==='QuotaExceededError'?'Memória do navegador cheia: a foto '+f.name+' não foi guardada. Descarte propostas que não precisa mais e abra os arquivos de novo.':m.startsWith('foto fora da proposta')?m:f.name+': '+m)}}
   if(n)ImpCel.parar();
-  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
+  ImpCel.msg=`<div class="note${bad.length?' w':''}" style="margin-top:8px${n&amp;&amp;!bad.length?';border-color:var(--ok)':''}" id="icOk">${n?`<b class="good">Recebidos ${n} de ${F.length} arquivos:</b> ${T.mt} turno(s) e ${T.mm} atendimento(s)${T.cd?`, ${T.cd} proposta(s) de cadastro`:''}${nf?`, ${nf} foto(s)`:''}${T.rt?`, ${T.rt} rotina(s)`:''}${T.md?`, ${T.md} proposta(s) de modelos`:''}${T.pa?`, ${T.pa} parada(s) do painel`:''} · ${T.novos} novo(s)${T.atualizados?`, ${T.atualizados} atualizado(s)`:''}${T.iguais?`, ${T.iguais} já estava(m) na caixa`:''}${T.conflitos?`, <b>${T.conflitos} versão(ões) antiga(s) pulada(s)</b>`:''}.${T.mt+T.mm+T.rt+T.md+T.pa?' Agora grave na Produção e em Equipamentos.':''}${T.avisos?` <b>${T.avisos} aviso(s) em Verificar manualmente</b>.`:''}`:'<b>Nenhum arquivo foi recebido.</b>'}${bad.length?`<div class="small" id="icBad" style="margin-top:6px"><b>Não entraram (${bad.length}):</b><br>${bad.map(esc).join('<br>')}</div>`:''}</div>`;App.render()};
  $('#icArq').onchange=abrir;$('#icPasta').onchange=abrir;
  $$('[data-icrem]').forEach(b=>b.onclick=()=>{if(semArquivar(C.lista('cd').find(i=>i.k===b.dataset.icrem)))return toast('Proposta aprovada: as fotos saem só por Linha 360° › Configuração › Propostas de cadastro › Arquivar e limpar. Nada foi apagado.',8000,true);if(C.lista('cd').some(i=>i.k===b.dataset.icrem)&amp;&amp;!confirm('Descartar a proposta de cadastro? As fotos dela guardadas neste navegador serão apagadas.'))return;const p=C.remover(b.dataset.icrem);App.render();p.catch(()=>toast('O item saiu da caixa, mas não consegui apagar as fotos guardadas neste navegador.',6000,true))});$$('[data-icval]').forEach(b=>b.onclick=()=>impCelValidar(b.dataset.icval));$$('[data-iccad]').forEach(b=>b.onclick=()=>CadPasso1.abrir(b.dataset.iccad));$$('[data-icvisto]').forEach(b=>b.onclick=()=>{C.visto(b.dataset.icvisto);App.render()});
  $$('[data-impir]').forEach(a=>a.onclick=e=>{const h=a.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)})}
@@ -9622,7 +9624,7 @@ const CelBloco={
  /* o da pasta com as linhas escolhidas por cima; campo vazio sai, com o grupo que ficou sem nada */
  junta(at,L){const o=clone(at||{});for(const{p,d}of L){const cam=[o];for(const k of p.slice(0,-1)){const x=cam[cam.length-1];if(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k]))x[k]={};cam.push(x[k])}
    const u=p.length-1;if(d!=null)cam[u][p[u]]=clone(d);else{delete cam[u][p[u]];for(let i=u;i>0&amp;&amp;!Object.keys(cam[i]).length;i--)delete cam[i-1][p[i-1]]}}return o}};
-const CEL_CAIXAS=[['par','Paradas (o app abre no painel)'],['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
+const CEL_CAIXAS=[['par','Paradas (o app abre no painel)'],['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno'],['conf','Confirma as paradas dos operadores']];
 /* contrato 4 · conta própria (origem login): só a edição da própria senha, e nada mais */
 const soSenhaPropria=(o,id)=>o.origem==='login'&amp;&amp;o.acao==='edição'&amp;&amp;o.tipo==='usuarios'&amp;&amp;!!id&amp;&amp;String(o.codigo)===String(id)&amp;&amp;Object.keys(o.mudancas||{}).join()==='senha';
 /* autocadastro (contrato 4): só a criação da própria pessoa, que ainda não existe, em Consulta, e do perfil Consulta padrão (criação nunca muda o que já existe: perfil criado por outra estação no meio não prende a pessoa) */
@@ -10138,7 +10140,7 @@ const MT_APP={
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
  /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,cad,enviar}, aditivo; cad na Entrega 5a). Sem o campo, os
     módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
- celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{par:typeof c.par==='boolean'?c.par:/OPER/i.test((p&amp;&amp;p.codigo)||''),op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),cad:v('cad'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
+ celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{par:typeof c.par==='boolean'?c.par:/OPER/i.test((p&amp;&amp;p.codigo)||''),op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),cad:v('cad'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||''),conf:typeof c.conf==='boolean'?c.conf:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
  /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
  /* perfil substituído (inativo, com substituidoPor): vale o código ativo no fim da cadeia; ciclo ou cadeia sem ativo fica como está. O cadastro da pessoa não muda */
  perfilAtual(D,c){const P=D.perfis||[],visto=new Set();let k=c;while(k&amp;&amp;!visto.has(k)){visto.add(k);const p=P.find(x=>x&amp;&amp;String(x.codigo)===k);if(!p)break;if(p.ativo!==false)return k;k=String(p.substituidoPor||'')}return c},
@@ -10545,7 +10547,7 @@ const PainelCel={B:[['parada','PARADA'],['manutencao','MANUTENÇÃO'],['insumo',
  cru(D){const p=((D.parametros||{}).celular||{}).painel;return p&amp;&amp;typeof p==='object'&amp;&amp;!Array.isArray(p)?p:{}},
  tipos(D){return(D.paradas||[]).filter(x=>x&amp;&amp;x.ativo!==false&amp;&amp;x.codigo!=null).map(x=>({c:String(x.codigo),n:x.nome||String(x.codigo)})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'))},
  pacote(D){const p=this.cru(D),T=new Set(this.tipos(D).map(x=>x.c)),E=(D.equipamentos||[]).filter(e=>e&amp;&amp;e.ativo!==false&amp;&amp;e.tipo!=='linha'&amp;&amp;String(e.codigo)!=='LINHA'),R=new Set(vacArvore(D.equipamentos||[]).raizes());
-  return{botoes:Object.fromEntries(this.B.map(([k])=>[k,T.has(String(p[k]??''))?String(p[k]):''])),maqs:E.map(e=>String(e.codigo)).filter(c=>R.has(c))}},
+  return{botoes:Object.fromEntries(this.B.map(([k])=>[k,T.has(String(p[k]??''))?String(p[k]):''])),maqs:E.map(e=>String(e.codigo)).filter(c=>R.has(c)),micro:+(D.parametros||{}).limiteMicroMin||0}},
  cartao(D){const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',p=this.cru(D),T=this.tipos(D);
   return`<h4 style="margin:18px 0 6px">Painel de paradas (operador) ${ib('Painel de paradas','O operador toca num botão quando a máquina para e em Voltou a produzir quando ela volta. Escolha o tipo de parada de cada botão. Sem tipo, o botão funciona igual e o líder escolhe depois. Nada entra no turno nem no OEE antes de o líder confirmar.')}</h4>
   <p class="sub">Aparece para os perfis com a caixa Paradas marcada em Perfis e permissões › No celular. Nos perfis de operador ela já vem marcada.</p>
@@ -11190,8 +11192,8 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  /* 23/12/2026 · módulos do app Linha que o perfil vê (MT_APP.celPerfil); o campo só nasce quando alguém muda uma caixa (onInput) */
  celularEd(){const C=MT_APP.celPerfil(this.W),cx=(k,l)=>`<label class="ck" style="min-height:44px">${inpRaw('celular.'+k,'bool',C[k],this.edit)} ${l}</label>`;
   return`<div id="fCel"><h3 style="margin-top:14px">No celular</h3><p class="small">Módulos que este perfil vê no app Linha. Organiza a tela, não substitui senha.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.filter(x=>x[0]!=='enviar').map(x=>cx(...x)).join('')}</div>
-  <div style="border-top:1px solid var(--line)">${cx(...CEL_CAIXAS.find(x=>x[0]==='enviar'))}</div></div>`},
+  <div style="display:flex;flex-wrap:wrap;gap:0 var(--sp-16,16px)">${CEL_CAIXAS.filter(x=>!['enviar','conf'].includes(x[0])).map(x=>cx(...x)).join('')}</div>
+  <div style="border-top:1px solid var(--line)">${CEL_CAIXAS.filter(x=>['enviar','conf'].includes(x[0])).map(x=>cx(...x)).join('')}</div></div>`},
  /* 1.9.34 · Fase 5: layout padrão do perfil = cópia do arquivo de preferências de um usuário (00. Bases/Preferencias/<ID>.json, gravado pelo kit
     vacPrefs nas páginas). Vale para quem tem este perfil, no que a pessoa nunca mudou; "Restaurar meu layout" volta a ele. */
  layoutPerfil(){const e=this.edit,L=this.W.layout,us=(Cad.D.usuarios||[]).filter(u=>u.ativo!==false),n=L&amp;&amp;L.chaves?Object.keys(L.chaves).length:0;
@@ -11276,7 +11278,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(el.type==='color'){const s=el.parentElement.querySelector('[data-cor]');if(s)s.value=v}else if(el.dataset.cor&amp;&amp;/^#[0-9a-f]{6}$/i.test(v||'')){const s=el.parentElement.querySelector('input[type=color]');if(s)s.value=v}
   if(this.t==='perfis'&amp;&amp;p.startsWith('celular.'))this.W.celular=MT_APP.celPerfil(this.W);   /* 1ª mudança: grava todos os valores, não só o da caixa */
   pset(this.W,p,v);this.dirty=true;
-  if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar;const q=document.querySelector('#fBox [data-p="celular.par"]');if(q)q.checked=MT_APP.celPerfil(this.W).par}   /* o padrão de enviar vem do código */
+  if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar;const q=document.querySelector('#fBox [data-p="celular.par"]');if(q)q.checked=MT_APP.celPerfil(this.W).par;const l=document.querySelector('#fBox [data-p="celular.conf"]');if(l)l.checked=MT_APP.celPerfil(this.W).conf}   /* o padrão de enviar vem do código */
   if(this.t==='paradas'&amp;&amp;!p.includes('.')){   /* 3.1.8 · PAR-MATRIZ: os campos conversam */
    if(p==='__tipo'){delete this.W.__tipo;ParMatriz.setTipo(this.W,v)}
    if(p==='numero'&amp;&amp;e.type==='change'){const fm=ParMatriz.fam(this.W);if(fm!=null&amp;&amp;!ParMatriz.PERMITE[fm].includes(ParMatriz.tipoDe(this.W)))ParMatriz.setTipo(this.W,ParMatriz.PERMITE[fm][0])}   /* nº de outra família: passa para o 1º tipo que ela aceita */
@@ -17006,6 +17008,28 @@ const Actions = (() => {
       ps.celular=novo;touch(d);startEditing(d);
     },{backup:!!Y.ps.celular,backupReason:'reenvio do celular'});
   }
+  /* PAROU-AGORA · entrega 12: única gravação das paradas do painel do operador. O plano é refeito sobre a base que está sendo gravada (a fila pode reaplicar sobre uma mais nova).
+     Tudo o que a parada já tinha lançado sai e entra o que vale agora: decisão trocada não deixa resto e reenvio não duplica. */
+  function paradaCelular(P, X0) {
+    const e = { ...X0.e }, visto = JSON.stringify(ParCel.foto(ParCel.eventos(Store.S.db, P.id)));
+    return Store.mutate((db, audit) => {
+      const X = ParCel.plano(P, db, e), L = Array.isArray(db.paradasCel) ? db.paradasCel : (db.paradasCel = []);
+      if (X.est === 'feita' &amp;&amp; !X.sumiu) return;
+      if (X.fechado) throw regra('O turno já está fechado. Reabra o turno para a parada entrar.');
+      if (X.falta || X.est === 'espera' || X.est === 'aberta') throw regra(X.falta || 'A parada ainda não pode ser gravada.');
+      const antes = ParCel.eventos(db, P.id); if (JSON.stringify(ParCel.foto(antes)) !== visto) throw regra('Outra estação mudou esta parada. Abra a lista de novo.');
+      for (const [d, ev] of antes) { ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: 'parada', entityId: ev.id, reason: 'painel do operador ' + P.id }); }
+      if (X.esc === 'linha' &amp;&amp; !X.tirar) for (const k of X.dias) { if (!k.segs.length) continue;
+        const d = k.novo ? inserirDia(db, audit, k.day) : k.day;
+        for (const g of k.segs) { const ev = { id: uid('ev'), ...ParCel.evento(X, g), manual: false, impact: impactSnap(X.code), paradaCel: P.id, porId: P.porId || null, decPorId: X.dec.porId || null, ...Model.meta(by()) }, er = validateEvent(db, d, ev); if (er.length) throw regra(er.join(' '));
+          d.events.push(ev); audit({ action: 'criação', entity: 'parada', entityId: ev.id, origin: 'painel do operador ' + P.id, after: `${X.code.name} ${U.range(ev.start, ev.end)}` }); }
+        touch(d); startEditing(d); }
+      const escN = X.tirar ? '' : X.esc, velho = L.find(x => x.id === P.id), r = { id: P.id, lineId: X.L, rev: P.editadoEm || '', assin: X.assin, esc: escN, d: P.d, start: X.start, end: X.end, equipmentId: X.eq ? X.eq.id : null, codeId: X.code ? X.code.id : null, note: X.note || '', porId: P.porId || null, decPorId: X.dec ? X.dec.porId || null : null,
+        junto: escN === 'juntar' ? X.alvo.id : null, escolha: X.e, evs: ParCel.foto(ParCel.eventos(db, P.id)) };
+      audit({ action: velho ? 'edição' : 'criação', entity: 'parada do celular', entityId: P.id, before: velho ? velho.esc : null, after: escN || 'sem decisão' });
+      if (velho) { Object.assign(velho, r); touch(velho); } else L.push({ ...r, ...Model.meta(by()) });
+    }, { flush: true, backup: !!X0.reg, backupReason: 'parada do celular' });
+  }
 
   function setGoods(dayId, pairs) {
     /* PROD-CONF: hora colada que outra estação mudou depois do que a tela mostrava não é gravada sem confirmação (colar de novo grava) */
@@ -17635,7 +17659,7 @@ const Actions = (() => {
     });
   }
 
-  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -20259,6 +20283,8 @@ const CelImp = {
       if((P.op||P.opId)&amp;&amp;(muda('responsibleId',pessoa?String(pessoa.codigo):null)||muda('responsible',pessoa?.nome||P.op||'')))conflitos.push('responsável ('+(ps.responsible||ps.responsibleId)+' → '+(pessoa?.nome||'sem ID reconhecido')+')');
       if(muda('initialCatalogId',cat?.id))conflitos.push('catálogo');
     }
+    const painel=p=>day&amp;&amp;p.iv&amp;&amp;!(day.events||[]).some(e=>!e.deleted&amp;&amp;e.turnoCel===String(P.id)&amp;&amp;e.itemCel===String(P.p[p.i][7]||'pos-'+p.i))&amp;&amp;(day.events||[]).some(e=>!e.deleted&amp;&amp;e.paradaCel&amp;&amp;U.overlap(e.start,e.end,p.iv.start,p.iv.end)>0);
+    const doPainel=paradas.filter(painel).map(p=>p.de);if(doPainel.length)conflitos.push('parada das '+doPainel.join(', ')+' (já há parada do painel do operador nessa hora: veja se não é a mesma)');
     if(conflitos.length)av.push('Confira antes de substituir: '+conflitos.join(', ')+'.');
     return { P, L, day, ps, cat, horas, paradas, scrap, pessoa, av, jaTem, locais, conflitos, fechado: ps &amp;&amp; /fechad/.test(ps.status || '') };
   },
@@ -20303,11 +20329,11 @@ const CelImp = {
     const corpo = () => { const L = C.lista('mt'), P = L.filter(i => i.st !== 'gravado');
       return `<p class="small">Turnos que o celular mandou (Administração › Importações › 07 Importação via celular). <b>Gravar</b> lança hora a hora, paradas, scrap e operador no dia e turno do celular, com a mesma validação do Lançamento; parada já lançada não duplica.</p>
         ${L.length ? `<div class="tw"><table id="cxTab"><thead><tr><th>Dia e turno</th><th>O quê</th><th>Operador</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>` : '<p class="muted" id="cxVazia">Nenhum turno na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}
-        <div id="cxPrev"></div><p class="small muted" style="margin-top:8px">${P.length} pendente(s) de ${L.length}.</p>`; };
+        <div id="cxPrev"></div><p class="small muted" style="margin-top:8px">${P.length} pendente(s) de ${L.length}.</p>${ParCel.html()}`; };
     modal('Turnos do celular (caixa de entrada)', `<div id="cxCorpo">${corpo()}</div>`, `<button class="btn" data-close>Fechar</button><button class="btn primary" id="cxTodos">Gravar todos os pendentes</button>`, (el, close) => {
       let ult = null;
       const grava = (i,individual=false) => { const r = this.aplicar(i.p,individual); C.gravado(i.k, r.ok.length, r.erros, 'Lançamento ' + U.brDate(i.p.d) + ' ' + i.p.t); ult = i.p; return r; };
-      const liga = () => { const L = C.lista('mt'), pend = L.filter(i => i.st !== 'gravado' &amp;&amp; (() => { try { return !this.plano(i.p).fechado; } catch (e) { return false; } })());
+      const liga = () => { ParCel.ligar(el, redesenha); const L = C.lista('mt'), pend = L.filter(i => i.st !== 'gravado' &amp;&amp; (() => { try { return !this.plano(i.p).fechado; } catch (e) { return false; } })());
         const bt = el.querySelector('#cxTodos'); bt.textContent = `Gravar todos os pendentes (${pend.length})`; bt.disabled = !pend.length;
         el.querySelectorAll('[data-cxv]').forEach(b => b.onclick = () => { const i = L.find(x => x.k === b.dataset.cxv); try { const box = el.querySelector('#cxPrev'); box.innerHTML = `<h4 style="margin:12px 0 4px">Prévia</h4>` + this.prevHtml(this.plano(i.p)); this.ligaMaq(box, () => { redesenha(); const v = el.querySelector(`[data-cxv="${CSS.escape(i.k)}"]`); if (v) v.click(); }); } catch (e) { el.querySelector('#cxPrev').innerHTML = `<div class="banner crit"><p>${esc(e.message || e)}</p></div>`; } });
         el.querySelectorAll('[data-cxg]').forEach(b => b.onclick = () => { const i = L.find(x => x.k === b.dataset.cxg); try { const r = grava(i,true); toast(r.erros.length ? `${r.ok.length} item(ns) gravado(s), ${r.erros.length} com problema` : 'Turno gravado no Lançamento'); } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); } redesenha(); }); };
@@ -20335,6 +20361,144 @@ const CelImp = {
       const obs = new MutationObserver(() => { if (!document.body.contains(el)) { parar(); obs.disconnect(); } }); obs.observe(document.body, { childList: true, subtree: true });
       cam();
     }, { wide: true });
+  }
+};
+/* PAROU-AGORA · entrega 12 (01/01/2027, decisões A4 e A5 do plano de entregas): paradas marcadas pelo operador no celular e decididas pelo líder. Chegam pelo caminho de sempre
+   (Linha › Enviar para a plataforma › Importações 07 › caixa deste navegador, tipo 'pa') e só viram lançamento em Actions.paradaCelular.
+   Registro: db.paradasCel (bloco aditivo), um por parada: {id, lineId, rev, assin, esc: linha | maquina | juntar | '', d, start, end, equipmentId, codeId, porId, decPorId, junto, escolha, evs}.
+   linha = eventos do dia com início e fim e paradaCel = id (o motor divide entre as horas); maquina = só a faixa da máquina na Linha do tempo; juntar = aponta a parada que fica, sem somar.
+   Nenhuma fórmula nem classificação muda: o tipo é o do cadastro ligado ao botão. */
+const ParCel = {
+  escolhas: Object.create(null),
+  BOTAO: { parada: 'PARADA', manutencao: 'MANUTENÇÃO', insumo: 'TROCA DE INSUMO', outro: 'OUTRO' },
+  limite() { try { const v = +vacCad.param('limiteMicroMin'); return v > 0 ? v : 5; } catch (e) { return 5; } },
+  quem: id => id ? (typeof vacPessoa !== 'undefined' ? vacPessoa.nome(id, '') : '') || String(id) : '—',
+  /* instante do celular em minutos no relógio da planta (a mesma base da Linha do tempo) */
+  abs(iso) { const t = Date.parse(iso || ''); if (!Number.isFinite(t)) return null; const d = new Date(t), tz = vacFuso(), f = tz &amp;&amp; vacFusoFormatador(tz);
+    if (!f) return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) / 60000);
+    const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, +x.value])); return Math.round(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 60000); },
+  dia: m => new Date(m * 60000).toISOString().slice(0, 10),
+  viva: e => !e.deleted,
+  eventos(D, id) { const R = []; for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; e.paradaCel === id) R.push([d, e]); return R; },
+  foto: L => L.map(([d, e]) => [d.date, e.codeId, e.start, e.end, e.minutes, e.equipmentId, e.note]),
+  turnoDe: (d, e) => d.shifts.filter(p => !p.deleted &amp;&amp; p.intervals.some(i => !i.deleted &amp;&amp; (e.start != null ? U.overlap(e.start, e.end, i.start, i.end) > 0 : i.id === e.intervalId))),
+  /* a parada que fica: {id, ev} de uma parada da Produção, ou de outra parada do celular (segue quem já foi juntada). null = não está lançada */
+  alvo(D, id, vistos = []) {
+    if (!id || vistos.includes(id)) return null;
+    if (/^par-/.test(id)) { const r = (D.paradasCel || []).find(x => x.id === id); if (!r || r.esc === 'maquina') return null; if (r.esc === 'juntar') return this.alvo(D, r.junto, [...vistos, id]); const L = this.eventos(D, id); return L.length ? { id, ev: L[0][1] } : null; }
+    for (const d of D.productionDays || []) if (!d.deleted) for (const e of d.events || []) if (!e.deleted &amp;&amp; (e.id === id || e.itemCel === id)) return e.paradaCel ? { id: e.paradaCel, ev: e } : { id: e.id, ev: e };
+    return null;
+  },
+  /* tudo o que a gravação faz, sem gravar. est: espera (sem decisão), aberta, feita, tarde (turno fechado), falta (pede uma escolha ou correção), pronta */
+  plano(P, D = db(), escolhas = this.escolhas[P.id]) {
+    const L = App.sel.lineId || 'line_vac', reg = (D.paradasCel || []).find(x => x.id === P.id) || null, vivos = this.eventos(D, P.id), dec = P.apagado ? null : P.dec || null, rot = m => U.hhmm(m);
+    const X = { P, L, reg, dec, esc: dec ? dec.esc : '', av: [], falta: '', cuidado: [], conf: [], dias: [], est: '', e: { ...(reg &amp;&amp; reg.escolha || {}), ...(escolhas || {}) } };
+    const ini = this.abs(dec &amp;&amp; dec.ini || P.ini), fim = this.abs(dec &amp;&amp; dec.ini ? dec.fim : P.fim), base = ServerData.dayStartMin(P.d); X.start = ini - base; X.end = fim == null ? null : fim - base; X.min = fim == null ? null : fim - ini;
+    X.micro = X.min != null &amp;&amp; X.min < this.limite();
+    X.mudou = !!reg &amp;&amp; reg.esc === 'linha' &amp;&amp; JSON.stringify(this.foto(vivos)) !== JSON.stringify(reg.evs);
+    if (vivos.some(([d, e]) => d.status === 'fechado' || this.turnoDe(d, e).some(p => p.status === 'fechado'))) X.fechado = true;
+    const fecha = () => { const assin = JSON.stringify([P.ini, P.fim || '', P.maq, P.botao, P.cod || '', P.mot || '', P.obs || '', P.porId, !!P.apagado, dec &amp;&amp; [dec.esc, dec.causaMaq || '', dec.juntarA || '', dec.ini || '', dec.fim || '', dec.obs || '', dec.porId], ['maq', 'cod', 'junto', 'duas'].map(k => X.e[k] || '').join('|')]); X.assin = assin;
+      if (reg &amp;&amp; reg.assin === assin &amp;&amp; reg.esc === X.esc &amp;&amp; !(X.esc === 'juntar' &amp;&amp; !X.alvo)) { X.est = 'feita'; X.falta = ''; X.conf = []; } else if (X.est) return X; else if (X.fechado) X.est = 'tarde'; else X.est = X.falta ? 'falta' : 'pronta';
+      if (reg &amp;&amp; reg.rev &amp;&amp; P.editadoEm < reg.rev &amp;&amp; X.est !== 'feita') { X.est = 'falta'; X.falta = 'Esta é uma versão mais antiga que a já gravada.'; }
+      if (X.mudou) { const some = !vivos.length; if (X.est === 'feita') X.sumiu = some; X.cuidado.push(some ? 'Esta parada foi apagada no Lançamento. Lançar de novo?' : 'Esta parada foi mudada no Lançamento. Trocar pela do celular?'); }
+      return X; };
+    X.eq = null; X.code = null;
+    if (!dec) { X.tirar = !!(reg &amp;&amp; reg.esc); if (X.tirar) X.av.push(P.apagado ? 'O operador apagou esta parada.' : 'O líder desfez a decisão.'); else X.est = P.apagado ? 'feita' : 'espera'; return fecha(); }
+    if (fim == null) { X.est = 'aberta'; return fecha(); }
+    if (ini == null || X.min < 0 || X.min > 1440) { X.falta = 'Confira a hora no celular: passa de 24 h ou termina antes do início.'; return fecha(); }
+    if (P.relogioMin) X.av.push(`O relógio do celular estava ${Math.abs(P.relogioMin)} min ${P.relogioMin > 0 ? 'adiantado' : 'atrasado'}.` + (dec.ini ? '' : ' Confira a hora.'));
+    /* máquina e tipo do cadastro */
+    const mc = String(X.esc === 'linha' &amp;&amp; dec.causaMaq || P.maq || ''), ativo = c => !c.deleted &amp;&amp; c.active !== false &amp;&amp; U.between(P.d, c.validFrom, c.validTo), cods = (D.downtimeCodes || []).filter(ativo), mot = String(P.mot || '').toLowerCase();
+    X.eq = (D.machines || []).find(m => m.id === X.e.maq) || (D.machines || []).find(m => !m.deleted &amp;&amp; String(m.code) === mc) || null;
+    X.code = cods.find(c => c.id === X.e.cod) || cods.find(c => P.cod &amp;&amp; String(c.code) === String(P.cod)) || cods.find(c => mot &amp;&amp; String(c.name).toLowerCase() === mot) || null;
+    X.note = ['Painel do operador: ' + (this.BOTAO[P.botao] || P.botao), P.mot, P.obs, dec.obs].filter(Boolean).join(' · ');
+    /* dias e turnos que a parada toca (pode virar o dia de produção) */
+    if (X.min >= 1) for (let d = U.addDays(this.dia(ini), -1); d <= this.dia(fim); d = U.addDays(d, 1)) {
+      const b = ServerData.dayStartMin(d), s = ini - b, e = fim - b; if (s >= 2160) continue;
+      let day = D.productionDays.find(x => !x.deleted &amp;&amp; x.date === d &amp;&amp; x.lineId === L), novo = false;
+      if (!day) { if (X.esc !== 'linha') continue; try { day = Actions.prepararDia(D, d, L, pontoOee(L, D)); novo = true; } catch (x) { continue; } }
+      const ivs = day.shifts.filter(p => !p.deleted &amp;&amp; (!p.off || p.offType === 'np')).flatMap(p => p.intervals.filter(i => !i.deleted).map(i => ({ p, i }))).filter(x => U.overlap(s, e, x.i.start, x.i.end) > 0).sort((x, y) => x.i.start - y.i.start);
+      if (!ivs.length) continue; if (!novo &amp;&amp; (day.status === 'fechado' || ivs.some(x => x.p.status === 'fechado'))) X.fechado = true;
+      X.dias.push({ d, day, novo, s, e, ivs, outros: day.events.filter(x => !x.deleted &amp;&amp; x.paradaCel !== P.id), segs: [] });
+    }
+    if (X.esc === 'linha' &amp;&amp; X.e.junto &amp;&amp; this.alvo(D, X.e.junto)) X.esc = 'juntar';   /* escolhido aqui, na comparação com o que já está lançado */
+    if (X.esc === 'juntar') {
+      X.alvo = this.alvo(D, X.e.junto || dec.juntarA, [P.id]);
+      if (!X.alvo) { X.falta = 'A parada a que esta se une não está lançada. Grave a outra antes ou escolha aqui.'; X.conf = this.conflitos(D, X, true); }
+      else X.av.push('Une a ' + this.rotulo(D, X.alvo.ev) + '. Não soma.');
+      return fecha();
+    }
+    if (!X.eq) { X.falta = `A máquina "${mc || '—'}" não está no cadastro. Escolha.`; X.pedeMaq = true; }
+    if (X.esc === 'maquina') return fecha();
+    if (!X.code) { X.falta = X.falta || 'Escolha o tipo de parada.'; }
+    if (X.min < 1) { X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
+    const conf = this.conflitos(D, X), duas = new Set(X.e.duas || []); X.conf = conf.filter(c => !duas.has(c.id));
+    if (X.conf.length) { X.falta = X.falta || 'Já há parada neste horário. É a mesma?'; }
+    /* o que entra: dentro dos turnos, fora das pausas e do que outra parada com horário já conta */
+    let dentro = 0, pausa = 0, dupla = 0; const tira = (G, a, b) => G.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [...(a > x ? [[x, a]] : []), ...(b < y ? [[b, y]] : [])]), soma = G => U.sum(G, g => g[1] - g[0]);
+    for (const k of X.dias) {
+      let G = []; for (const { i } of k.ivs) { const a = Math.max(k.s, i.start), b = Math.min(k.e, i.end), u = G[G.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else G.push([a, b]); }
+      dentro += soma(G); const hor = k.outros.filter(x => x.start != null &amp;&amp; x.end != null);
+      for (const x of hor.filter(x => x.auto || x.abono)) { const q = soma(G); G = tira(G, x.start, x.end); pausa += q - soma(G); }
+      for (const x of hor.filter(x => !(x.auto || x.abono))) { const q = soma(G); G = tira(G, x.start, x.end); dupla += q - soma(G); }
+      k.segs = G.filter(([a, b]) => b - a > 0.01);
+      for (const { i } of k.ivs) { const usa = U.sum(k.outros.filter(x => !x.abono), x => x.start != null &amp;&amp; x.end != null ? U.overlap(x.start, x.end, i.start, i.end) : x.intervalId === i.id ? +x.minutes || 0 : 0) + U.sum(k.segs, g => U.overlap(g[0], g[1], i.start, i.end));
+        if (!X.falta &amp;&amp; usa > i.end - i.start + 0.01) { X.falta = `Na hora ${U.range(i.start, i.end)} as paradas passariam de ${U.fmt(i.end - i.start)} min. Junte a uma delas ou corrija o lançamento.`; X.conf = conf; } }
+      if (!X.falta) for (const g of k.segs) { const er = Actions.validateEvent(D, { ...k.day, events: k.outros }, this.evento(X, g)); if (er.length) { X.falta = er.join(' ') + ' Troque o tipo ou lance à mão.'; break; } }
+    }
+    if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min de pausa não entram.`); if (dupla > 0.01 &amp;&amp; !X.conf.length) X.av.push(`${U.fmt(dupla)} min já estão na outra parada e não somam de novo.`);
+    if (!X.falta &amp;&amp; dupla > 0.01 &amp;&amp; !X.dias.some(k => k.segs.length)) { X.falta = 'Toda a parada já está dentro da outra. Toque em Juntar.'; X.conf = conf; }
+    return fecha();
+  },
+  evento: (X, [a, b]) => ({ codeId: X.code.id, start: a, end: b, minutes: null, intervalId: null, equipmentId: X.eq ? X.eq.id : null, note: X.note }),
+  rotulo(D, e) { const c = (D.downtimeCodes || []).find(x => x.id === e.codeId), m = (D.machines || []).find(x => x.id === e.equipmentId); return `${e.start != null ? U.range(e.start, e.end) : U.fmt(e.minutes) + ' min'} ${c ? c.name : 'parada'}${m ? ' · ' + m.name : ''}`; },
+  /* outras paradas do mesmo horário: com horário, as que se cruzam; só com minutos, as da mesma hora (ou do turno). tudo = qualquer uma das horas, para escolher a que juntar */
+  conflitos(D, X, tudo) { const R = []; for (const k of X.dias) for (const e of k.outros) { if (e.auto || e.abono || e.nivel === 'dia') continue;
+    const bate = e.start != null &amp;&amp; e.end != null ? (tudo ? k.ivs.some(x => U.overlap(e.start, e.end, x.i.start, x.i.end) > 0) : U.overlap(e.start, e.end, k.s, k.e) > 0) : e.intervalId ? k.ivs.some(x => x.i.id === e.intervalId) : k.ivs.some(x => x.p.id === e.productionShiftId);
+    if (bate) { const h = e.start == null &amp;&amp; k.ivs.find(x => x.i.id === e.intervalId); R.push({ id: e.id, txt: (h ? U.hhmm(h.i.start) + ' · ' : '') + this.rotulo(D, e) }); } } return R; },
+  /* ---- caixa de entrada (dentro de CelImp.caixa) ---- */
+  itens() { return vacCelCaixa.lista('pa').map(i => { let X; try { X = this.plano(i.p); } catch (e) { X = { P: i.p, est: 'falta', falta: e.message || String(e), av: [], conf: [], cuidado: [], e: {} }; }
+      if (X.est === 'feita' &amp;&amp; !X.sumiu &amp;&amp; i.st !== 'gravado') vacCelCaixa.marcar(i.k, 'gravado', { erros: null });   /* já lançada (por esta ou outra estação) ou apagada antes de entrar: sai dos pendentes */
+      return { i, X }; }).sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
+  ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
+  linha({ i, X }) {
+    const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
+    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: [X.sumiu ? 'warn' : 'ok', X.sumiu ? 'Apagada no Lançamento' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
+    const sel = (at, rot, L, v) => `<label class="small" style="display:block;margin-top:4px">${rot} <select data-pc="${at}" data-k="${k}" aria-label="${rot} da parada das ${esc(U.hhmm(X.start))}"><option value="">Escolha…</option>${L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.code)} · ${esc(x.name || '')}</option>`).join('')}</select></label>`, edita = s === 'falta' || s === 'pronta' &amp;&amp; !X.tirar;
+    return `<tr data-k="${k}" data-est="${s}"><td class="mono">${esc(U.brDate(P.d))}<br>${h}</td><td>${esc(m ? m.name : P.maq)}<br><span class="small muted">${esc([this.BOTAO[P.botao], P.mot, P.obs].filter(Boolean).join(' · '))}</span></td><td class="small">${esc(this.quem(P.porId))}</td>
+      <td>${X.dec ? `<b>${esc(this.ESC[X.dec.esc])}</b>${X.dec.causaMaq &amp;&amp; X.dec.causaMaq !== P.maq &amp;&amp; X.eq ? `<br><span class="small">Causou: ${esc(X.eq.name)}</span>` : ''}<br><span class="small muted">${esc(this.quem(X.dec.porId))}</span>` : '<span class="muted">—</span>'}</td>
+      <td><span class="pill ${sit[0]}">${sit[1]}</span>${[X.falta, ...X.av, ...(s === 'pronta' ? X.cuidado : []), ...(i.erros || [])].filter(Boolean).map(t => `<div class="small">${esc(t)}</div>`).join('')}
+        ${edita &amp;&amp; X.esc === 'linha' &amp;&amp; X.dec ? sel('cod', 'Tipo', (D.downtimeCodes || []).filter(c => !c.deleted &amp;&amp; c.active !== false), X.code &amp;&amp; X.code.id) : ''}${edita &amp;&amp; X.pedeMaq ? sel('maq', 'Máquina', (D.machines || []).filter(x => !x.deleted &amp;&amp; x.active !== false), X.eq &amp;&amp; X.eq.id) : ''}
+        ${X.conf.length &amp;&amp; s === 'falta' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${X.conf.map(c => `<button class="btn sm" data-pcj="${esc(c.id)}" data-k="${k}">Juntar a ${esc(c.txt)}</button>`).join('')}${X.esc === 'linha' ? `<button class="btn sm" data-pcd="${k}">São duas</button>` : ''}</div>` : ''}</td>
+      <td style="white-space:nowrap">${grava ? `<button class="btn sm primary" data-pcg="${k}">${s === 'feita' ? 'Lançar de novo' : X.tirar ? 'Tirar' : 'Gravar'}</button>` : ''}${X.reg &amp;&amp; X.reg.escolha &amp;&amp; Object.keys(X.reg.escolha).length || this.escolhas[P.id] ? ` <button class="btn sm" data-pcx="${k}" title="Desfazer as escolhas feitas aqui">Refazer</button>` : ''}</td></tr>`;
+  },
+  html() {
+    const T = this.itens(); if (!T.length) return ''; const de = f => T.filter(f), q = de(x => ['falta', 'pronta'].includes(x.X.est) || x.X.sumiu), A = q.filter(x => !x.X.micro), M = q.filter(x => x.X.micro), tab = (id, L) => `<div class="tw"><table id="${id}" data-nosort="1"><thead><tr><th>Horário</th><th>Máquina</th><th>Operador</th><th>Líder</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(x => this.linha(x)).join('')}</tbody></table></div>`,
+      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', L)}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu), n = q.filter(x => x.X.est === 'pronta').length;
+    return `<section id="pcSec" style="margin-top:16px"><h4 style="margin:0 0 4px">Paradas do painel do operador</h4><p class="small">O líder decidiu no celular. <b>Parou a linha</b> entra no lançamento e no OEE. <b>Só a máquina</b> aparece na Linha do tempo, fora do OEE. <b>Juntar</b> não soma.</p>
+      ${A.length ? tab('pcTab', A) : '<p class="muted small">Nenhuma parada para gravar.</p>'}${rec('pcMicro', `Microparadas, abaixo de ${U.fmt(this.limite())} min`, M)}
+      ${n ? `<p style="margin:10px 0 0"><button class="btn primary" id="pcTodas">Gravar as paradas prontas (${n})</button></p>` : ''}
+      ${t.length ? `<h4 style="margin:14px 0 4px" id="pcTarde">Chegaram depois (${t.length})</h4><p class="small">O turno já está fechado. Para entrar, reabra o turno no Lançamento e volte aqui.</p>${tab('pcTardeT', t)}` : ''}
+      ${rec('pcEspera', 'Aguardando o líder, fora do OEE', e)}${rec('pcFeitas', 'Já gravadas', f)}</section>`;
+  },
+  /* grava um item. individual = clique na linha: pede confirmação quando há o que conferir; em lote, esses ficam na lista */
+  gravar(i, individual) {
+    const X = this.plano(i.p), C = vacCelCaixa, ref = 'Lançamento ' + U.brDate(i.p.d) + ' ' + i.p.t; if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || 'Ainda não dá para gravar.' };
+    if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg) C.gravado(i.k, 1, [], ref); return { ok: true, igual: true }; }
+    const turno = X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; C.pendentes('mt').some(t => t.p.d === i.p.d &amp;&amp; t.p.t === i.p.t), P = [...X.cuidado, ...(turno ? ['O turno do celular deste horário ainda não foi gravado e pode trazer a mesma parada. Gravar assim mesmo?'] : [])];
+    if (P.length) { if (!individual) return { erro: P.join(' '), fica: true }; if (!confirm(P.join('\n'))) return { erro: '', fica: true }; }
+    Actions.paradaCelular(i.p, X); C.gravado(i.k, 1, [], ref); delete this.escolhas[i.p.id]; return { ok: true };
+  },
+  ligar(el, redesenha) {
+    const C = vacCelCaixa, item = k => C.lista('pa').find(i => i.k === k), muda = (k, o) => { const P = item(k).p; this.escolhas[P.id] = { ...this.escolhas[P.id], ...o }; redesenha(); };
+    this.abertos = this.abertos || new Set(); el.querySelectorAll('#pcSec details').forEach(d => d.ontoggle = () => { if (d.open) this.abertos.add(d.id); else this.abertos.delete(d.id); });
+    el.querySelectorAll('[data-pc]').forEach(s => s.onchange = () => muda(s.dataset.k, { [s.dataset.pc]: s.value }));
+    el.querySelectorAll('[data-pcj]').forEach(b => b.onclick = () => muda(b.dataset.k, { junto: b.dataset.pcj, duas: [] }));
+    el.querySelectorAll('[data-pcd]').forEach(b => b.onclick = () => { const X = this.plano(item(b.dataset.pcd).p); muda(b.dataset.pcd, { junto: '', duas: [...new Set([...(X.e.duas || []), ...X.conf.map(c => c.id)])] }); });
+    el.querySelectorAll('[data-pcx]').forEach(b => b.onclick = () => muda(b.dataset.pcx, { junto: '', duas: [], cod: '', maq: '' }));
+    el.querySelectorAll('[data-pcg]').forEach(b => b.onclick = () => { const i = item(b.dataset.pcg); try { const r = this.gravar(i, true); if (r.erro) toast(r.erro, true); else if (r.ok) toast('Parada gravada.'); } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); toast(e.message || String(e), true); } redesenha(); });
+    const t = el.querySelector('#pcTodas'); if (t) t.onclick = () => { let ok = 0, fica = 0; const passa = f => { for (const { i, X } of this.itens()) if (X.est === 'pronta' &amp;&amp; f(X)) try { const r = this.gravar(i, false); if (r.ok) ok++; else fica++; } catch (e) { C.gravado(i.k, 0, [e.message || String(e)]); fica++; } };
+      passa(X => X.esc !== 'juntar'); fica = 0; passa(() => true); redesenha(); toast(`${ok} parada(s) gravada(s)${fica ? `, ${fica} para conferir uma a uma` : ''}.`); };
   }
 };
 function bindNoDay(root) {
@@ -22581,6 +22745,11 @@ const Timeline = (() => {
         linha.push(ev); if (ev.machineId) push(ev.machineId, ev);
       }
     }
+    // 1b) parada só da máquina, decidida pelo líder no celular (db.paradasCel): só a faixa da máquina; a linha e o OEE não mudam
+    for (const r of db.paradasCel || []) { if (r.esc !== 'maquina' || !r.equipmentId || r.lineId !== lineId || r.end == null) continue; const x = inicioDia(r.d) + r.start, y = inicioDia(r.d) + r.end; if (y <= a || x >= b || y <= x) continue;
+      const c = cods.get(r.codeId) || null, mp = res(c ? c.code : '', r.equipmentId, r.d);
+      push(r.equipmentId, { id: r.id, src: 'op', machineId: r.equipmentId, state: mp &amp;&amp; !mp.inativa &amp;&amp; !mp.padrao ? mp.state : estadoDoCodigo(c), code: c ? c.code : 'SÓ-MÁQUINA', reason: c ? c.name : 'Parada só da máquina', category: 'Só a máquina, fora do OEE', a: x, b: y, open: false, note: r.note || '',
+        by: ParCel.quem(r.porId), createdAt: r.createdAt || '', updatedBy: r.updatedBy || '', updatedAt: r.updatedAt || '', validated: false, dia: r.d, mapId: mp &amp;&amp; mp.id || null, rank: RANK.op }); }
     // 2) MES: trechos com caixas = produção inferida; intervalos sem caixa (acima do limite da importação) = parada do MES
     const S = db.server || {}, IMP = (S.imports || []).slice().sort((x, y) => (x.at || '') < (y.at || '') ? -1 : 1), ult = IMP[IMP.length - 1] || {};
     let mesAte = null;
@@ -22939,7 +23108,7 @@ const TLV = (() => {
       <h4 class="tlo-h">Comentário</h4>
       ${e &amp;&amp; e.comentavel &amp;&amp; pode ? `<textarea id="tldCom" rows="4" maxlength="2000" placeholder="O que aconteceu? (fica registrado com seu nome e a hora)">${esc(e.note || '')}&lt;/textarea>` : `<div class="tlo-com" data-tld="comentario">${e &amp;&amp; e.note ? esc(e.note) : '<span class="muted">Sem comentário registrado.</span>'}</div>`}
       ${perd.length ? `<h4 class="tlo-h">Registros sobrepostos que não prevaleceram</h4><div class="tw"><table data-nosort="1"><thead><tr><th>Origem</th><th>Estado</th><th>Motivo</th><th>Início</th><th>Fim</th></tr></thead><tbody>${perd.slice(0, 20).map(q => `<tr><td>${T.FONTE[q.src]}</td><td>${T.NOME[q.state]}</td><td>${esc(q.code + ' · ' + q.reason)}</td><td class="mono">${esc(dh(q.a))}</td><td class="mono">${q.open ? 'em aberto' : esc(dh(q.b))}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Prevaleceu: ${T.FONTE[e.src]}${e.src === 'op' &amp;&amp; e.validated ? ' validado' : ''}. Os registros originais continuam na base.</p>` : ''}`;
-    const foot = `${e &amp;&amp; e.src === 'op' &amp;&amp; day &amp;&amp; pode ? '<button class="btn" id="tldEd">Editar ocorrência</button>' : ''}${!e &amp;&amp; day &amp;&amp; pode ? '<button class="btn" id="tldNova">Registrar ocorrência neste dia</button>' : ''}${day ? '<button class="btn" id="tldDia">Abrir o lançamento do dia</button>' : ''}${e &amp;&amp; e.comentavel &amp;&amp; pode ? '<button class="btn primary" id="tldSalvar">Salvar comentário</button>' : ''}<button class="btn" data-close>Fechar</button>`;
+    const foot = `${e &amp;&amp; e.src === 'op' &amp;&amp; e.evId &amp;&amp; day &amp;&amp; pode ? '<button class="btn" id="tldEd">Editar ocorrência</button>' : ''}${!e &amp;&amp; day &amp;&amp; pode ? '<button class="btn" id="tldNova">Registrar ocorrência neste dia</button>' : ''}${day ? '<button class="btn" id="tldDia">Abrir o lançamento do dia</button>' : ''}${e &amp;&amp; e.comentavel &amp;&amp; pode ? '<button class="btn primary" id="tldSalvar">Salvar comentário</button>' : ''}<button class="btn" data-close>Fechar</button>`;
     modal('Detalhes da Ocorrência', body, foot, (el, close) => {
       const q = id => el.querySelector(id);
       if (q('#tldEd')) q('#tldEd').onclick = () => { close(); eventModal(day, e.evId); };
@@ -63237,6 +63406,13 @@ pre.wa{white-space:pre-wrap;background:#0b141a;color:#e9edef;border-radius:12px;
 .bkbadge{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 4px}.bkbadge .btn{min-height:48px;padding:0 14px}.bkdot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.bkdot.ok{background:var(--ok)}.bkdot.pend{background:var(--warn)}.bkt{flex:1;min-width:0;min-height:48px;text-align:left;background:none;border:0;padding:0;color:var(--mut);font:inherit;font-size:14px;font-weight:600}
 /* 2.39.0 · com a barra de baixo (abas) à vista, a barra de ações sobe acima dela e a página ganha folga */
 body:has(nav.tabs:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom))}body:has(nav.tabs:not([hidden])) .bar{bottom:calc(62px + env(safe-area-inset-bottom));padding-bottom:10px}body:has(nav.tabs:not([hidden])):has(.selbar){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
+.cft{display:flex;align-items:center;justify-content:space-between;gap:10px}.cfgr{display:grid;gap:10px}.cfgr h2{margin:8px 0 0;font-size:18px}.cfgr h3{margin:4px 0 0;font-size:15px;color:var(--mut)}
+.cf{background:var(--sf);border:1px solid var(--ln);border-left:8px solid #3D4663;border-radius:12px;padding:12px;display:grid;gap:10px}.cf.b-parada{border-left-color:#C62828}.cf.b-manutencao{border-left-color:#FF6E00}.cf.b-insumo{border-left-color:#044ED7}.cf p{margin:0;font-size:15px;overflow-wrap:anywhere}
+.cfc{display:grid;gap:2px}.cfc b{font-size:18px;overflow-wrap:anywhere}.cfc span{font-size:16px;font-weight:600}.cfb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cfb .btn{min-height:58px;padding:4px 6px;font-size:15.5px;line-height:1.15}
+.cfo{min-height:44px;border:0;background:transparent;color:var(--ac);font-weight:600;font-size:14.5px;text-align:left;padding:0 2px;text-decoration:underline}.cfd{display:flex;align-items:center;justify-content:space-between;gap:10px}.cf .warnbox .btn{margin-top:6px}
+.cfx{display:grid;gap:10px}.cfx>summary{min-height:48px;display:flex;align-items:center;font-weight:700;font-size:16px;cursor:pointer}.cfx>summary::before{content:"›";margin-right:8px;font-size:22px}.cfx[open]>summary::before{content:"⌄"}.cfx>*+*{margin-top:10px}
+.cfz{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:8;max-width:536px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#060A3D;color:#fff;border:2px solid #fff;border-radius:14px;padding:6px 6px 6px 14px;font-weight:700}.cfz button{min-height:50px;padding:0 16px;border:0;border-radius:10px;background:#FFC857;color:#060A3D;font-weight:900;font-size:16px}
+body:has(.cfz){padding-bottom:calc(150px + env(safe-area-inset-bottom))}.cfi.tem i{background:var(--crit);color:#fff;font-weight:800}.cfi{width:100%}.g2c{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 </style>
 <style>/* 2.42.0 · pesos só 400, 600 e 700: negrito dentro de texto já forte não passa de 700 */
 b,strong{font-weight:700}
@@ -65953,9 +66129,72 @@ function textos(){const r=location.hash.slice(1).split('/')[0],T=atual();if(TELA
 const pedeTextos=()=>{if(window.VAC_AVISO)window.VAC_AVISO.semToque('textos',()=>{textos()})};
 $('#app').addEventListener('change',e=>{if(e.target.isConnected)pedeTextos()});
 function render(){if(window.VAC_AVISO)window.VAC_AVISO.fila.delete('campo');if(FLUSH){const fl=FLUSH;FLUSH=null;try{fl(false)}catch(e){}}aplicaVig();const h=(location.hash||'#inicio').slice(1),[rota,arg]=h.split('/');if(rota!=='turno')ETAPA_ID='';tabs(rota);const a=$('#app');
- a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():vInicio();
- ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;DIA_TELA=hojeISO();scrollTo(0,0);if(BLOCO)queueMicrotask(()=>mostraBloco(true))}
+ a.innerHTML=rota==='turno'?vTurno():rota==='historico'?vHist():rota==='gel'?vGel():rota==='rel'?vRel(arg):rota==='env'?vEnv(arg):rota==='config'?vCfg():rota==='conf'?vConf():vInicio();
+ ({turno:ligTurno,historico:ligHist,gel:ligGel,rel:ligRel,env:ligEnv,config:ligCfg,conf:ligConf,inicio:ligInicio}[rota]||ligInicio)(arg);TELA=location.hash;DIA_TELA=hojeISO();scrollTo(0,0);if(BLOCO)queueMicrotask(()=>mostraBloco(true))}
 const topo=(t,sub,dir='')=>`<header class="top" data-barra>${window.VAC_LINHA?'':dir}<h1>${esc(t)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</h1><button class="ib" id="tema" aria-label="Tema: ${temaNome(temaModo())}. Toque para trocar" title="Tema"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><a class="ib" href="#config" aria-label="Configuração" style="text-decoration:none" data-barra-cfg>⚙</a></header>`;
+
+/* ============================ paradas a confirmar (líder) ============================ */
+/* PAROU-AGORA · entrega 12: o que os operadores marcaram no painel. Guarda, envio e regras ficam no lançador (window.VAC_LIDER, em celular/linha). Nada daqui muda os turnos deste celular. */
+const LDR=()=>{const L=window.VAC_LIDER;return L&amp;&amp;L.pode()&amp;&amp;!soConc()?L:null};
+const CF={aberta:new Set(),t:0},CFE={linha:'Parou a linha',maquina:'Só a máquina',juntar:'Juntada'};
+const cfHora=(L,x)=>{const P=window.VAC_PARADAS.R,i=L.ini(x),f=L.fim(x);return f==null?P.hm(i)+' · ainda parada':P.hm(i)+' às '+P.hm(f)+' · '+P.tempo(Math.round((f-i)/1000))};
+const cfNome=(L,x)=>L.maq(x.r.maq),cfCurta=(L,x)=>window.VAC_PARADAS.R.hm(L.ini(x))+' '+cfNome(L,x);
+/* turno daqui que já foi fechado: a parada chegou depois */
+const cfFechado=r=>TURNOS.some(T=>T.fechado&amp;&amp;T.data===r.dia&amp;&amp;String(T.turno)===String(r.turno))&amp;&amp;!TURNOS.some(T=>!T.fechado&amp;&amp;T.data===r.dia&amp;&amp;String(T.turno)===String(r.turno));
+/* a que esta parada pode se juntar: outras do painel no mesmo turno e as digitadas neste celular; primeiro as que se cruzam */
+function cfAlvos(L,x){const a=L.ini(x),b=L.fim(x)??Date.now(),R=window.VAC_PARADAS.R,F=[];
+ for(const y of L.lista())if(y.r.id!==x.r.id&amp;&amp;y.r.dia===x.r.dia&amp;&amp;y.r.turno===x.r.turno&amp;&amp;!(y.d&amp;&amp;y.d.escolha==='juntar')&amp;&amp;!(y.d&amp;&amp;y.d.escolha==='maquina')){const i=L.ini(y),f=L.fim(y)??Date.now();F.push({id:y.r.id,p:i<b&amp;&amp;f>a?0:1,i,t:cfHora(L,y),s:cfNome(L,y)+' · '+R.nome(y.r.botao)+(y.d?'':' · sem resposta')})}
+ for(const T of TURNOS)if(T.data===x.r.dia&amp;&amp;String(T.turno)===String(x.r.turno))for(const s of T.slots)for(const p of s.par){if(!p.id)continue;const d=new Date(T.data+'T00:00:00'),m=hm2min(s.de),j=hm2min((turnoDoT(T)||{}).i||T.slots[0].de);d.setMinutes(m+(m<j?1440:0));const i=+d;F.push({id:p.id,p:i<b&amp;&amp;i+s.min*6e4>a?0:1,i,t:s.de+' · '+p.min+' min',s:(p.maq?p.maq+' · ':'')+p.mot+' · digitada no turno'})}
+ return F.sort((u,v)=>u.p-v.p||Math.abs(u.i-a)-Math.abs(v.i-a))}
+function cfCartao(L,x){const R=window.VAC_PARADAS.R,r=x.r,w=window.VAC_PERF.nomeDe(r.porId),d=x.d,rel=r.relogioMin&amp;&amp;!(d&amp;&amp;d.inicioEm);
+ return`<article class="cf b-${esc(r.botao)}" data-cf="${esc(r.id)}"><div class="cfc"><b>${esc(cfNome(L,x))}</b><span class="tn">${esc(cfHora(L,x))}</span></div><p>${esc([R.nome(r.botao),r.motivo,r.obs].filter(Boolean).join(' · '))}<br><span class="muted">${esc(w)}</span></p>
+  ${rel?`<div class="warnbox">O relógio do celular de ${esc(w)} estava ${Math.abs(r.relogioMin)} min ${r.relogioMin>0?'adiantado':'atrasado'}. <button type="button" class="btn sm" data-cfr>Usar a hora certa</button></div>`:''}
+  ${d?`<div class="cfd"><span><b>${esc(CFE[d.escolha])}</b>${d.escolha==='linha'&amp;&amp;d.causaMaq!==r.maq?' · causou: '+esc(L.maq(d.causaMaq)):''}${d.escolha==='juntar'?cfJuntada(L,d):''}<br><small class="muted">${esc(window.VAC_PERF.nomeDe(d.porId))}${x.est==='ok'?'':x.est==='recusado'?' · o Drive não aceitou: responda de novo':' · guardada, envia sozinha'}</small></span><button type="button" class="btn sm" data-cfm>Mudar</button></div>`
+  :`<div class="cfb"><button type="button" class="btn pri" data-cfl>Parou a linha</button><button type="button" class="btn" data-cfq>Só a máquina</button><button type="button" class="btn" data-cfj>Juntar</button></div><button type="button" class="cfo" data-cfo>Outra máquina ou outra hora</button>`}</article>`}
+const cfJuntada=(L,d)=>{const y=L.lista().find(z=>z.r.id===d.juntarA);if(y)return' a '+esc(cfCurta(L,y))+(y.d&amp;&amp;y.d.escolha==='linha'?'':' <span class="muted">(falta responder a outra)</span>');for(const T of TURNOS)for(const s of T.slots)for(const p of s.par)if(p.id===d.juntarA)return' a '+esc(s.de+' · '+p.mot);return''};
+function cfGrupo(L,G,fechado){const R=window.VAC_PARADAS.R,H=new Map();for(const x of G.filter(x=>!L.micro(x))){const h=R.hm(L.ini(x)).slice(0,2);H.has(h)||H.set(h,[]);H.get(h).push(x)}
+ const r=G[0].r,t=jornada(r.dia).find(j=>String(j.c)===String(r.turno))||turnoDe(r.turno)||{n:r.turno},M=G.filter(x=>L.micro(x)),k='m'+r.dia+r.turno;
+ return`<section class="cfgr"><h2>${r.dia===hojeISO()?'Hoje':esc(brc(r.dia))} · ${esc(t.n||r.turno)}</h2>${fechado?'<p class="warnbox">Chegaram depois de fechar o turno. Responda do mesmo jeito: só entram na Produção se o turno for reaberto lá.</p>':''}
+  ${[...H].map(([h,X])=>`<h3>${h}h às ${String((+h+1)%24).padStart(2,'0')}h</h3>${X.map(x=>cfCartao(L,x)).join('')}`).join('')}
+  ${M.length?`<details class="cfx" data-cfk="${esc(k)}"${CF.aberta.has(k)?' open':''}><summary>${M.length===1?'1 microparada':M.length+' microparadas'} · abaixo de ${nf(L.limite())} min</summary>${M.length>1?`<button type="button" class="btn blk" data-cft="${esc(M.map(x=>x.r.id).join())}">Todas: só a máquina</button>`:''}${M.map(x=>cfCartao(L,x)).join('')}</details>`:''}</section>`}
+function vConf(){const L=LDR();if(!L)return topo('Paradas')+'<main><div class="card">Este perfil não confirma paradas. Quem liga é o ADM, em Perfis e permissões › No celular.</div></main>';
+ const T=L.lista(),F=T.filter(x=>!x.d),D=T.filter(x=>x.d).reverse().slice(0,60),G=new Map(),a=turnoAgora(),er=L.MOT(L.erroLer||(L.erro==='rede'||L.erro==='desligado'?L.erro:'')),em=L.lido();
+ for(const x of F){const k=x.r.dia+'|'+x.r.turno;G.has(k)||G.set(k,[]);G.get(k).push(x)}
+ const O=[...G].sort(([p],[q])=>(q===a.data+'|'+a.t)-(p===a.data+'|'+a.t)||q.localeCompare(p));
+ return topo('Paradas',F.length?F.length+' a confirmar':'Tudo respondido')+`<main id="cf"><div class="cft"><span class="small muted" role="status">${em?'Atualizado às '+window.VAC_PARADAS.R.hm(em):'Ainda não buscou no Drive'}</span><button type="button" class="btn sm" id="cfA">Atualizar</button></div>
+  ${er?`<div class="warnbox">${esc(er)}</div>`:''}${L.outro?`<div class="warnbox" id="cfOutro">${esc(L.outro)} respondeu depois de você. Vale a resposta mais nova.</div>`:''}
+  ${O.length?O.map(([,X])=>cfGrupo(L,X,cfFechado(X[0].r))).join(''):'<div class="card" style="text-align:center">Nenhuma parada sem resposta.</div>'}
+  ${F.length?'<p class="small muted">Sem resposta, a parada fica fora do OEE e continua aqui.</p>':''}
+  ${D.length?`<details class="cfx" data-cfk="ok"${CF.aberta.has('ok')?' open':''}><summary>Já respondidas · ${D.length}</summary>${D.map(x=>cfCartao(L,x)).join('')}</details>`:''}
+  ${D.length?'<p class="small muted">Para entrar na Produção: menu › Dados e envio › Enviar para a plataforma.</p>':''}</main>${cfDz(L)}`}
+const cfDz=L=>L.dz?`<div class="cfz" role="status"><span>${esc(L.dz.txt)}</span><button type="button" id="cfZ">DESFAZER</button></div>`:'';
+function ligConf(){comum();const L=LDR();if(!L)return;const acha=e=>L.lista().find(x=>x.r.id===e.closest('[data-cf]').dataset.cf),
+  diz=(x,o,t)=>{const r=L.decidir([x.r.id],{...hora(x),...o},t+' · '+cfCurta(L,x));if(!r.ok)toast(r.txt)},hora=x=>x.d&amp;&amp;x.d.inicioEm?{inicioEm:x.d.inicioEm,fimEm:x.d.fimEm}:CF.hora&amp;&amp;CF.hora.id===x.r.id?CF.hora.h:{};
+ L.ouvir(()=>{if(location.hash!=='#conf'){L.ouvir(null);return}if($('.modal'))return;const y=scrollY;render();scrollTo(0,y)});
+ clearInterval(CF.t);CF.t=setInterval(()=>{if(location.hash!=='#conf'){clearInterval(CF.t);return}if(document.visibilityState==='visible')L.atualizar().catch(()=>{})},60000);if(!CF.leu){CF.leu=true;setTimeout(()=>CF.leu=false,20000);L.atualizar().catch(()=>{})}
+ $('#cfA').onclick=e=>{e.target.disabled=true;e.target.textContent='Buscando…';L.outro='';L.esvaziar();L.atualizar(true).then(r=>{if(r)render()})};
+ $$('.cfx').forEach(d=>d.ontoggle=()=>CF.aberta[d.open?'add':'delete'](d.dataset.cfk));
+ const z=$('#cfZ');if(z)z.onclick=()=>L.desfazer();
+ $$('[data-cfl]').forEach(b=>b.onclick=()=>{const x=acha(b);diz(x,{escolha:'linha',causaMaq:x.r.maq},'Parou a linha')});
+ $$('[data-cfq]').forEach(b=>b.onclick=()=>diz(acha(b),{escolha:'maquina'},'Só a máquina'));
+ $$('[data-cft]').forEach(b=>b.onclick=()=>{const I=b.dataset.cft.split(',');const r=L.decidir(I,{escolha:'maquina'},I.length+' microparadas: só a máquina');if(!r.ok)toast(r.txt)});
+ $$('[data-cfj]').forEach(b=>b.onclick=()=>cfJuntar(L,acha(b),diz));$$('[data-cfo]').forEach(b=>b.onclick=()=>cfOutra(L,acha(b),diz));
+ $$('[data-cfr]').forEach(b=>b.onclick=()=>{const x=acha(b),m=x.r.relogioMin*6e4,f=L.fim(x);if(f==null)return toast('Espere a máquina voltar para acertar a hora.');const h={inicioEm:new Date(L.ini(x)-m).toISOString(),fimEm:new Date(f-m).toISOString()};
+  if(x.d){const{escolha,causaMaq,juntarA,obs}=x.d;L.decidir([x.r.id],{escolha,causaMaq,juntarA,obs,...h},'Hora acertada')}else cfOutra(L,x,diz,h)});
+ $$('[data-cfm]').forEach(b=>b.onclick=()=>{const x=acha(b);folha(`<h3>${esc(cfCurta(L,x))}</h3><button class="acao" data-a="l">Parou a linha</button><button class="acao" data-a="q">Só a máquina</button><button class="acao" data-a="j">Juntar a outra</button><button class="acao" data-a="o">Outra máquina ou outra hora</button><button class="acao crit" data-a="x">Voltar para sem resposta</button><button class="btn blk" data-a="">Fechar</button>`,(m,fim)=>$$('[data-a]',m).forEach(q=>q.onclick=()=>{const a=q.dataset.a;fim();
+  if(a==='l')diz(x,{escolha:'linha',causaMaq:x.d.causaMaq||x.r.maq},'Parou a linha');else if(a==='q')diz(x,{escolha:'maquina'},'Só a máquina');else if(a==='j')cfJuntar(L,x,diz);else if(a==='o')cfOutra(L,x,diz);else if(a==='x')L.decidir([x.r.id],null,'Sem resposta · '+cfCurta(L,x))}))})}
+function cfJuntar(L,x,diz){const A=cfAlvos(L,x);folha(`<h3>Juntar ${esc(cfCurta(L,x))} a qual?</h3><p class="small muted">As duas viram uma só. O tempo desta não soma.</p>${A.map(a=>`<button class="acao" data-j="${esc(a.id)}"><b>${esc(a.t)}</b><br><span class="small">${esc(a.s)}</span></button>`).join('')||'<div class="card">Não há outra parada neste turno.</div>'}<p class="small muted">A outra está só no computador? Toque em Parou a linha: antes de gravar, a Produção compara e deixa juntar.</p><button class="btn blk" data-fecha>Fechar</button>`,(m,fim)=>{$('[data-fecha]',m).onclick=fim;$$('[data-j]',m).forEach(b=>b.onclick=()=>{fim();diz(x,{escolha:'juntar',juntarA:b.dataset.j},'Juntada')})})}
+function cfOutra(L,x,diz,h){const R=window.VAC_PARADAS.R,i=h?Date.parse(h.inicioEm):L.ini(x),f=h?Date.parse(h.fimEm):L.fim(x),Q=window.VAC_PARADAS.maqs(),at=x.d&amp;&amp;x.d.causaMaq||x.r.maq,M=Q.todas.some(m=>m.c===at)?Q.todas:[{c:at,n:L.maq(at)},...Q.todas];
+ folha(`<h3>${esc(cfCurta(L,x))}</h3><label class="f">Máquina que causou<select class="in" id="cfMq">${M.map(m=>`<option value="${esc(m.c)}"${m.c===at?' selected':''}>${esc(m.n)}</option>`).join('')}</select></label>
+  ${f==null?'<p class="small muted">A máquina ainda está parada: a hora pode ser acertada depois que ela voltar.</p>':`<div class="g2c"><label class="f">Parou às<input class="in tn" id="cfI" type="time" value="${R.hm(i)}"></label><label class="f">Voltou às<input class="in tn" id="cfF" type="time" value="${R.hm(f)}"></label></div>`}
+  <label class="f">Observação<input class="in" id="cfO" maxlength="300" value="${esc(x.d&amp;&amp;x.d.obs||'')}"></label><button class="btn pri blk" id="cfS1">Parou a linha</button><button class="btn blk" id="cfS2">Só a máquina</button><button class="btn blk" data-fecha>Fechar</button>`,(m,fim)=>{$('[data-fecha]',m).onclick=fim;
+  const vai=e=>{let o={};if(f!=null){const a=$('#cfI',m).value,b=$('#cfF',m).value;if(!a||!b)return toast('Preencha as duas horas');const I=R.horaIni(i,a),F=R.horaFim(I,b,f);if(F>Date.now()+6e4)return toast('Essa hora ainda não chegou');if(F<I)return toast('A volta não pode ser antes do início');if(h||x.d&amp;&amp;x.d.inicioEm||I!==i||F!==f)o={inicioEm:new Date(I).toISOString(),fimEm:new Date(F).toISOString()}}
+   const ob=$('#cfO',m).value.trim();fim();diz(x,{...o,...(ob?{obs:ob}:{}),escolha:e,...(e==='linha'?{causaMaq:$('#cfMq',m)?.value||at}:{})},CFE[e])};$('#cfS1',m).onclick=()=>vai('linha');$('#cfS2',m).onclick=()=>vai('maquina')})}
+/* no turno: quantas faltam responder e as já confirmadas, para não digitar de novo */
+function cfTurno(T){const L=LDR();if(!L)return'';const X=L.doTurno(T.data,T.turno),n=X.filter(x=>!x.d).length,C=X.filter(x=>x.d&amp;&amp;x.d.escolha==='linha');if(!X.length)return'';
+ return`<div class="warnbox" id="cfTurno" style="display:grid;gap:8px">${n?`<button type="button" class="btn blk" data-ircf>${n===1?'1 parada do painel sem resposta':n+' paradas do painel sem resposta'} ›</button>`:''}${C.length?`<div><b>Do painel, já confirmadas. Não digite de novo:</b><br>${C.map(x=>esc(cfHora(L,x)+' · '+L.maq(x.d.causaMaq||x.r.maq))).join('<br>')}</div>`:''}</div>`}
+const cfInicio=()=>{const L=LDR();if(!L)return'';const n=L.faltam().length;return`<button type="button" class="tile larga cfi${n?' tem':''}" data-ircf><i aria-hidden="true">${n||'✓'}</i><div><b>Paradas a confirmar</b><span>${n?(n===1?'1 parada do painel':n+' paradas do painel')+' sem resposta':'Nenhuma sem resposta'}</span></div></button>`};
+function cfLiga(){$$('[data-ircf]').forEach(b=>b.onclick=()=>ir('conf'));const L=LDR();if(L&amp;&amp;!CF.leu){CF.leu=true;setTimeout(()=>CF.leu=false,20000);const n=L.faltam().length;L.atualizar().then(()=>{const e=$('.cfi');if(e&amp;&amp;L.faltam().length!==n){const d=document.createElement('div');d.innerHTML=cfInicio();e.replaceWith(d.firstElementChild);$('.cfi').onclick=()=>ir('conf')}}).catch(()=>{})}}
 
 /* ============================ início ============================ */
 /* aberto só para concluir (perfil que não mostra a Operação): vale o turno da própria pessoa ou sem dono, nunca o de outra */
@@ -66043,6 +66282,7 @@ async function recadoEquipe(){const G=window.VAC_GESTAO;if(!G||!G.recados)return
  if(window.VAC_AVISO&amp;&amp;window.VAC_AVISO.semToque)window.VAC_AVISO.semToque('recado',()=>{poe()});else poe()}
 function vInicio(){const a=turnoAgora(),t=jornada(a.data).find(x=>x.c===a.t),ab=abertoHoje()||TURNOS.find(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t),ult=TURNOS.filter(x=>x.fechado).sort((x,y)=>(y.data+y.turno).localeCompare(x.data+x.turno))[0];
  return topo(CFG.linha,'Meu Turno · '+br(hojeISO()))+`<main>${bkBadge()}<section class="hero">${cartaoTurno(a,t,ab)}${(()=>{const L=abertosT().filter(x=>x!==ab);return L.length?`<div class="warnbox" id="abertosOutros"><b>${L.length===1?'Turno aberto':L.length+' turnos abertos'} · feche para enviar à plataforma</b><div style="display:grid;gap:6px;margin-top:8px">${L.map(linhaAberto).join('')}</div></div>`:''})()}<div id="recadoAnt">${recadoCartao()}</div><button class="btn blk" id="outroTurno" style="margin-top:10px">Lançar outro turno</button></section>
+  ${cfInicio()}
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i aria-hidden="true">⌂</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
   ${relogioAtrasado()}
@@ -66114,7 +66354,7 @@ function ligAbertos(){const o=$('#outroTurno')||$('#escolhaOutro');if(o)o.onclic
 function ligInicio(){RECTEM=recadoCartao();recadoLiga();recadoEquipe();ligAbertos();{const a=turnoAgora(),l=$('#lancar'),o=$('#outroTurno');paraNovo([abertoHoje()||TURNOS.some(x=>x.fechado&amp;&amp;x.data===a.data&amp;&amp;x.turno===a.t)?null:l,o],o)}
  faixaInicio=faixaAtual();
  if($('#lancar'))$('#lancar').onclick=()=>{
-  lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum()}
+  lancarAgora(true)};const eu=$('#envUlt');if(eu)eu.onclick=()=>ir('env/'+eu.dataset.id);const tm=$('#trocaMod');if(tm)tm.onclick=()=>window.VAC_LINHA.trocar();bkLigar();comum();cfLiga()}
 /* 2.40.0 · tema Automático, Claro ou Escuro, lembrado neste celular (tema: auto | claro | escuro). Sem escolha: segue o aparelho; o antigo vazio vale Escuro. */
 const TEMAS=[['auto','Automático'],['claro','Claro'],['escuro','Escuro']];
 /* CEL-14 (QA 21/12/2026): um tema só para o Linha inteiro (linha.tema); a escolha antiga do Operação ou da Manutenção vale até a primeira troca */
@@ -66149,7 +66389,7 @@ const ETAPAS_NOMES={turno:'Turno',horas:'Horas',par:'Paradas',scrap:'Scrap',gel:
 const etabsValidas=T=>{const c=catDo(T)||{};return['turno','horas','par','scrap',...(c.gel?['gel']:[]),'mais']};
 const faltasT=T=>{const c=catDo(T)||{},r=resumo(T),L=[],v=T.slots.filter(s=>s.real==null).length;
  if(!T.operador)L.push(['turno','operador']);if(!T.lote)L.push(['turno','lote']);if(v)L.push(['horas',v===1?'1 hora':v+' horas']);
- if(r.scrap==null)L.push(['scrap','scrap']);if(c.gel&amp;&amp;T.gel.aplicadoKg==null)L.push(['gel','gel']);return L};
+ if(r.scrap==null)L.push(['scrap','scrap']);if(c.gel&amp;&amp;T.gel.aplicadoKg==null)L.push(['gel','gel']);{const P=LDR(),n=P?P.doTurno(T.data,T.turno).filter(x=>!x.d).length:0;if(n)L.push(['par',n===1?'1 parada a confirmar':n+' paradas a confirmar'])}return L};
 const etBadge=(T,k,F)=>{const tem=F.some(x=>x[0]===k);
  if(k==='horas'){const n=T.slots.length,h=T.slots.filter(s=>s.real!=null).length;return[h+'/'+n,h===n?'k':'']}
  if(k==='par'){const n=T.slots.reduce((a,s)=>a+s.par.length,0);return[n?String(n):'','']}
@@ -66167,7 +66407,7 @@ function etLive(T,r){const o=$('#otabs');if(!o)return;o.innerHTML=etabsInner(T);
 const hacTxt=(T,ov)=>{let aP=0,aR=0,uP=null,uR=0;T.slots.forEach((s,j)=>{aP+=planoSlot(T,s);const real=ov&amp;&amp;ov.i===j?ov.v:s.real;if(real!=null&amp;&amp;!Number.isNaN(real)){aR+=+real;uP=aP;uR=aR}});
  return uP==null?'Acumulado <b class="muted">—</b>':`Acumulado <b class="${ov?'':corAder(uR/uP)}">${nf(uR)}</b> de ${nf(uP)} ${esc(CFG.unidade)}`};
 const paradasCard=(T,r)=>{const L=[];T.slots.forEach((s,i)=>s.par.forEach((x,k)=>L.push([i,k,s,x])));
- return W('par',`<div class="card" id="cPar"><h2>Paradas do turno<span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${nf(r.pm)} min</span></h2><div style="display:grid;gap:10px">
+ return W('par',`<div class="card" id="cPar"><h2>Paradas do turno<span class="sp"></span><span class="small" style="text-transform:none;letter-spacing:0">${nf(r.pm)} min</span></h2><div style="display:grid;gap:10px">${cfTurno(T)}
   ${L.length?`<div class="pars">${L.map(([i,k,s,x])=>`<div class="par"><span class="m tn">${x.min}'</span><span>${s.de} · ${esc(x.mot)}${x.maq?' · '+esc(x.maq):''}${x.obs?`<span class="muted"> · ${esc(x.obs)}</span>`:''}</span><button class="x" data-delp="${i}:${k}" aria-label="Remover parada">×</button></div>`).join('')}</div>`:'<div class="small muted">Nenhuma parada neste turno.</div>'}
   <div class="small muted" style="font-weight:600">Registrar parada na hora</div><div class="chips">${T.slots.map((s,i)=>`<button type="button" class="chip" data-addp="${i}" aria-label="Registrar parada ${s.de} a ${s.ate}">${s.de}</button>`).join('')}</div></div></div>`)};
 function vTurno(){const T=atual();if(!T){const L=abertosT(),lt=rotuloLancar();return topo('Meu turno')+`<main><div class="card" id="escolhaTurno"><h2>${L.length?'Qual turno?':'Nenhum turno aberto'}</h2><div style="display:grid;gap:8px">${L.map(linhaAberto).join('')}${lt?`<button class="go" id="escolhaLancar">${esc(lt)}</button>`:''}<button class="btn blk" id="escolhaOutro">Lançar outro turno</button><button class="btn blk" onclick="ir('inicio')">Voltar ao início</button></div></div></main>`}
@@ -66233,7 +66473,7 @@ function cartaoDia(T){const D=diaDe(T),pc=v=>v==null?'—':nf(v*100,1)+'%';
 function travaTurno(T){if(!trava(T))return;const cala=(s,P)=>{for(const e of $$(s))if(!P||!P(e)){e.disabled=true;e.style.opacity='.5';e.setAttribute('aria-describedby','soDono')}};
  cala('[data-tc],[data-addp],[data-delp],[data-sm],[data-antcat],#foto,#descartar,#opvolta');cala('[data-real],#scT,[data-scm],#gA,[data-sg],#obs,[data-ant]',e=>e.value!=='');
  if(String(T.operador||'').trim())cala('#op');const f=$('#foto');if(f&amp;&amp;f.parentElement)f.parentElement.style.opacity='.5'}
-function ligTurno(){const T=atual();comum();if(T)travaTurno(T);const LSt=(k,v)=>{if(!soConc())LS.set(k,v)};   /* só para concluir: quem assina o próximo turno não muda */
+function ligTurno(){const T=atual();comum();$$('[data-ircf]').forEach(b=>b.onclick=()=>ir('conf'));if(T)travaTurno(T);const LSt=(k,v)=>{if(!soConc())LS.set(k,v)};   /* só para concluir: quem assina o próximo turno não muda */
  if(!T){ligAbertos();const el=$('#escolhaLancar');paraNovo([el,$('#escolhaOutro')],$('#escolhaOutro'));if(el)el.onclick=()=>lancarAgora(false);return}$$('details.rec>summary').forEach(m=>m.addEventListener('click',()=>{const d=m.parentNode;RECAB[d.dataset.rec]=!d.open}));const sv=()=>{salvarT(T.id);etLive(T,resumo(T))},rr=campo=>{const ok=salvarT(T.id);if(RECUSOU)return false;if(campo===1){depoisDoToque();return ok}const y=scrollY;render();scrollTo(0,y);return ok};
  $$('[data-tc]').forEach(b=>b.onclick=()=>{if(b.dataset.tc===T.turno)return;if(T.slots.some(s=>s.real!=null||s.par.length)&amp;&amp;!confirm('Trocar o turno refaz o hora a hora. Continuar?'))return;T.turno=b.dataset.tc;T.tSnap=turnoSnap(seqDe(T).find(x=>x.c===T.turno));T.slots=intervalos(T.tSnap).map(s=>({...s,real:null,par:[]}));rr()});
  if($('#op').tagName==='SELECT')$('#op').onchange=e=>{const v=e.target.value;if(v==='__'||v==='__p'){OPLISTA=v==='__p'?'':todosP().length?'todos':'txt';if(OPLISTA==='txt'){T.operadorId='';T.operador='';LSt('operadorId','')}rr();if(OPLISTA==='txt')focaDepois(()=>$('#op'));return}
@@ -66349,6 +66589,7 @@ function pendencias(T,r,vaz){const L=[],w=(t)=>L.push(['w',t]),k=t=>L.push(['k',
  if(alt.length)w(`Acima de ${nf(ALERTA().horaPct)}% do plano: ${alt.map(s=>s.de+' ('+nf(s.real)+')').join(', ')}.`);
  if(r.scrap==null)w('Scrap não informado.');else if(avisoScrap(r))w(avisoScrap(r));else k('Scrap informado.');
  if(c.gel){if(T.gel.aplicadoKg==null)w('Gel aplicado não informado.');else k('Gel informado.')}
+ {const P=LDR(),X=P?P.doTurno(T.data,T.turno).filter(x=>!x.d):[];if(X.length)w(`${X.length===1?'1 parada':X.length+' paradas'} do painel sem resposta: ${X.slice(0,6).map(x=>cfCurta(P,x)).join(', ')}${X.length>6?' e outras':''}. Fora do OEE até você responder.`)}
  const n=L.filter(x=>x[0]==='w').length;
  return`<div class="${n?'warnbox':'card'}" id="pend"><b>${n?n+' pendência(s) · não impedem o fechamento':'Nada pendente'}</b><ul class="pend" style="margin-top:6px">${L.map(([t,x])=>`<li class="${t}"><span class="i">${t==='w'?'⚠':'✓'}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>`}
 function fecharTurno(T){if(!versaoAtual())return;const invalido=document.querySelector('#app input:invalid');if(invalido){invalido.reportValidity();return}
@@ -71308,7 +71549,7 @@ function contratoPainel(){
   return`<button type="button" class="it c-${x.r.botao}" data-ed="${esc(x.r.id)}"><b>${esc(R.nome(x.r.botao))}</b><span class="n" style="grid-column:auto;color:inherit"${f==null?` data-t="${R.ini(x)}"`:''}>${esc(R.tempo(s))}</span><span class="h">${f==null?'Desde '+esc(R.quando(R.ini(x),agora()))+', ainda parada':esc(R.quando(R.ini(x),agora()))+' às '+esc(R.hm(f))}${x.r.maq!==(maq()||{}).c?' · '+esc(x.n):''}</span>${x.r.motivo||x.r.obs?`<span>${esc([x.r.motivo,x.r.obs].filter(Boolean).join(' · '))}</span>`:''}${P.confira(x)?'<span class="sn w">Confira a hora</span>':''}${sit(x)}</button>`};
  function lista(){const M=P.minhas(),T=P.turno();
   return`<h1 class="tit">Minhas paradas</h1><p class="sub">${esc(T.n||'Fora de turno')}${M.turno.length?' · '+(M.turno.length>1?M.turno.length+' paradas':'1 parada')+' · <span data-soma>'+R.tempo(R.soma(M.turno,agora()))+'</span>':''}</p>${erroG?`<div class="fx c" role="alert">${esc(erroG)}</div>`:''}
-   <p class="nota">Aguardando o líder. Só entra no turno e no OEE depois que ele confirmar.</p>
+   <p class="nota">Só entra no turno e no OEE o que o líder confirmar.</p>
    ${M.turno.map(item).join('')||'<div class="vz">Nenhuma parada neste turno.</div>'}${M.antes.length?'<h2>Antes deste turno</h2>'+M.antes.map(item).join(''):''}
    <button type="button" class="bt" data-painel style="margin-top:auto">Voltar ao painel</button>`}
 
@@ -74905,11 +75146,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const envFaltas=a=>MM?MM.faltas(a):['módulo de Manutenção'];
  const envIncompleto=a=>envFaltas(a).length>0;
  function envItens(todos=ENVP.todos){const T0=lerLS('mt.turnos',[]),A0=lerLS('mm.atend',[]),R0=lerLS('mm.rotinas',[]),R=Array.isArray(R0)?R0:[],T=Array.isArray(T0)?T0:[],A=Array.isArray(A0)?A0:[],lim=addDias(hojeISO(),-6);
-  if(ENVP.so)return{mt:[],mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;ENVP.so.has(a.id)),alt:[],atend:A,rt:[],abertos:0};
+  if(ENVP.so)return{mt:[],mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;ENVP.so.has(a.id)),alt:[],atend:A,rt:[],pa:[],abertos:0};
   const X0=lerLS('mt.alteracoes',[]),X=(Array.isArray(X0)?X0:[]).filter(x=>x&amp;&amp;x.id&amp;&amp;x.tipo==='apagado'&amp;&amp;!x.avisadoEm&amp;&amp;!T.some(t=>t?.id===x.id));
-  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,rt:R.filter(x=>MM&amp;&amp;MM.rotPronta(x,hojeISO())&amp;&amp;(todos?x.data>=lim:!x.enviado)),abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
- const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend,rt:I.rt.filter(x=>!ENVP.fora.has('rt:'+x.id))});
- function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length+S.rt.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
+  return{mt:T.filter(t=>t&amp;&amp;t.id&amp;&amp;t.fechado&amp;&amp;(todos?t.data>=lim:(!t.enviadoEm||altDepois(t)))),mm:A.filter(a=>a&amp;&amp;a.id&amp;&amp;(todos?diaAt(a)>=lim:!a.enviado)),alt:X,atend:A,rt:R.filter(x=>MM&amp;&amp;MM.rotPronta(x,hojeISO())&amp;&amp;(todos?x.data>=lim:!x.enviado)),pa:LID.paraEnviar(todos),abertos:T.filter(t=>t&amp;&amp;t.id&amp;&amp;!t.fechado).length}}
+ const envSel=I=>({mt:I.mt.filter(t=>!ENVP.fora.has('mt:'+t.id)),mm:I.mm.filter(a=>!envIncompleto(a)&amp;&amp;!ENVP.fora.has('mm:'+a.id)),alt:I.alt,atend:I.atend,rt:I.rt.filter(x=>!ENVP.fora.has('rt:'+x.id)),pa:ENVP.fora.has('pa:todas')?[]:I.pa});
+ function enviar(){pararTx();const el=document.getElementById('vl'),I=envItens(),S=envSel(I),n=S.mt.length+S.mm.length+S.alt.length+S.rt.length+S.pa.length,Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const nomeT=t=>((Cm.turnos||[]).find(x=>x.c===t.turno)||{}).n||t.turno||'',nomeQ=a=>((Cq.maqs||[]).find(x=>x.c===a.eq)||{}).n||a.eq||'sem equipamento';
   const li=(k,id,tit,sub,dis)=>`<label class="envi"><input type="checkbox" data-env="${k}:${esc(id)}"${dis?' disabled':ENVP.fora.has(k+':'+id)?'':' checked'}><span><b>${tit}</b><small>${sub}</small></span></label>`;
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Um QR só com os turnos e atendimentos deste celular. Na plataforma: Importações › 07 Importação via celular.</p></header>
@@ -74917,21 +75158,22 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    ${I.mt.length?`<h2 class="envh">Operação · ${I.mt.length} turno(s) fechado(s)</h2>${I.mt.map(t=>li('mt',t.id,esc(nomeT(t))+' · '+esc(br(t.data)),esc(t.operador||'sem operador')+(altDepois(t)?' · ⚠ alterado após o envio':t.enviadoEm?' · enviado em '+esc(br(t.enviadoEm)):''))).join('')}`:''}
    ${I.mm.length?`<h2 class="envh">Manutenção · ${I.mm.length} atendimento(s)</h2>${I.mm.map(a=>li('mm',a.id,esc(nomeQ(a))+' · '+esc(br(diaAt(a))),envIncompleto(a)?'Falta na Manutenção: '+esc(envFaltas(a).join(', ')):esc(a.tec||'sem técnico')+' · '+(a.sit==='concluida'?'concluído':'pendente')+(a.enviado?' · já enviado':''),envIncompleto(a))).join('')}`:''}
    ${I.rt.length?`<h2 class="envh">Rotinas · ${I.rt.length} dia(s)</h2>${I.rt.map(x=>li('rt',x.id,esc(br(x.data))+' · '+esc(x.tec||'sem técnico'),esc(MM.rotTotal(x)+' min em '+(x.linhas||[]).length+' linha(s)')+(x.fechada?'':' · dia já passou, não foi fechada')+(x.enviado?' · já enviada':''))).join('')}`:''}
+   ${I.pa.length?`<h2 class="envh">Paradas do painel · ${I.pa.length}</h2>${(k=>li('pa','todas',bkPlural(k,'parada respondida pelo líder','paradas respondidas pelo líder'),I.pa.length-k?bkPlural(I.pa.length-k,'outra vai como sem resposta','outras vão como sem resposta')+', fora do OEE':'Entram na Produção depois de gravadas lá'))(I.pa.filter(p=>p.dec||p.apagado).length)}`:''}
    ${I.alt.length?`<h2 class="envh">Avisos · ${I.alt.length} turno(s) apagado(s) depois de enviado</h2>${I.alt.map(x=>`<div class="aviso" data-alt="${esc(x.id)}" style="border-color:var(--warn,#e0a43a)">⚠ <b>${esc(nomeT({turno:x.t}))} · ${esc(br(x.d))}</b> foi apagado neste celular. A plataforma será avisada para <b>conferir os apontamentos desse turno manualmente</b>.</div>`).join('')}`:''}
-   ${I.mt.length+I.mm.length+I.alt.length+I.rt.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
+   ${I.mt.length+I.mm.length+I.alt.length+I.rt.length+I.pa.length?'':`<div class="aviso" id="envvazio">${ENVP.todos?'Nada nos últimos 7 dias.':'Nada novo: tudo deste celular já foi enviado.'}</div>`}
    ${!I.abertos?'':PERF.ve('op')?`<p class="sub">${I.abertos} turno(s) aberto(s) não vão: feche o turno na Operação.</p>`:PERF.naoVao('op','turno(s) aberto(s)',PERF.abertos('op'))}
    ${PERF.ve('man')?'':PERF.naoVao('man','atendimento(s) com "Falta na Manutenção"',PERF.abertos('man').filter(a=>a.k==='mm'&amp;&amp;envIncompleto(a.x)&amp;&amp;I.mm.some(x=>x.id===a.x.id)))}
-   ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s), ${S.mm.length} atendimento(s) e ${S.rt.length} rotina(s)${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
+   ${n?`<button class="mod op" id="envQR"><i>⇪</i><div><b>Gerar QR (${n})</b><span>${S.mt.length} turno(s), ${S.mm.length} atendimento(s) e ${S.rt.length} rotina(s)${S.pa.length?' · '+bkPlural(S.pa.length,'parada do painel','paradas do painel'):''}${S.alt.length?' · '+S.alt.length+' aviso(s) de turno apagado':''}</span></div></button>`:''}
    <button class="bt" id="volta">Voltar</button>`;
   el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ENVP.todos=b.dataset.ev==='todos';ENVP.fora.clear();ENVP.so=null;enviar()});
   el.querySelectorAll('[data-env]').forEach(c=>c.onchange=()=>{const k=c.dataset.env;if(c.checked)ENVP.fora.delete(k);else ENVP.fora.add(k);const y=scrollY;enviar();scrollTo(0,y)});
   const g=document.getElementById('envQR');if(g)g.onclick=()=>enviarQR(S);
-  document.getElementById('volta').onclick=menu;scrollTo(0,0)}
+  document.getElementById('volta').onclick=menu;scrollTo(0,0);if(LID.pode()&amp;&amp;!ENVP.so)LID.atualizar().then(r=>{if(r===''&amp;&amp;document.getElementById('volta')&amp;&amp;document.querySelector('[data-ev]'))enviar()})}
  function enviarQR(S){pararTx();const gen=TXS.gen,el=document.getElementById('vl'),Cm=lerLS('mt.cfg',null)||{},Cq=lerLS('mm.cfg',null)||{};
   const pac={a:'linha-plataforma',v:1,id:'lp'+Date.now().toString(36),geradoEm:new Date().toISOString(),
-   origem:origemEnv(),linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),rt:S.rt.map(x=>MM.pacoteRotina(x,Cq)),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
+   origem:origemEnv(),linha:metaAtual().linha||'',mt:S.mt.map(t=>pacMT(t,Cm)),mm:S.mm.map(a=>MM.pacote(a,Cq,S.atend)),rt:S.rt.map(x=>MM.pacoteRotina(x,Cq)),...((S.pa||[]).length?{pa:S.pa}:{}),alteracoes:(S.alt||[]).map(x=>({id:x.id,tipo:x.tipo,d:x.d,t:x.t,c:x.c||'',op:x.op||'',opId:x.opId||'',enviadoEm:x.enviadoEm||'',em:x.em||''}))};
   el.innerHTML=`<header><h1>Enviar para a plataforma</h1><p class="sub">Na plataforma: Importações › <b>07 Importação via celular</b> › Ler QR. Aponte esta tela para a webcam.</p></header>
-   <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s), <b>${pac.mm.length}</b> atendimento(s) e <b>${pac.rt.length}</b> rotina(s)${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
+   <div class="aviso" style="border-color:var(--ac)" id="envres"><b>${pac.mt.length}</b> turno(s), <b>${pac.mm.length}</b> atendimento(s) e <b>${pac.rt.length}</b> rotina(s)${pac.pa?` · <b>${pac.pa.length}</b> parada(s) do painel`:''}${pac.alteracoes.length?` · <b>${pac.alteracoes.length}</b> aviso(s) de turno apagado`:''}</div>
    <div class="qrbox"><div class="qr" id="qr"></div><b id="qrk" role="status">preparando…</b>
     <div class="g3"><button class="bt" id="qra" aria-label="Parte anterior">‹</button><button class="bt" id="qrp">Pausar</button><button class="bt" id="qrn" aria-label="Próxima parte">›</button></div></div>
    <button class="bt" id="txArq">Compartilhar arquivo (.json)</button>
@@ -74939,7 +75181,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    <button class="mod op" id="envOk"><i>✓</i><div><b>A plataforma leu tudo</b><span>Marca estes itens como enviados neste celular</span></div></button>
    <button class="bt" id="volta">Voltar</button>`;
   document.getElementById('txArq').onclick=async()=>{const m=await compartilhar(pac,`linha-para-plataforma-${hojeISO()}.json`);const s=document.getElementById('txst');if(s&amp;&amp;m)s.textContent=m};
-  document.getElementById('envOk').onclick=()=>{if(!confirm(`A plataforma leu tudo? ${pac.mt.length+pac.mm.length+pac.rt.length+pac.alteracoes.length} item(ns) ficam marcados como enviados.`))return;
+  document.getElementById('envOk').onclick=()=>{if(!confirm(`A plataforma leu tudo? ${pac.mt.length+pac.mm.length+pac.rt.length+pac.alteracoes.length+(pac.pa||[]).length} item(ns) ficam marcados como enviados.`))return;
    try{envMarcar(S)}catch(x){const s=document.getElementById('txst');if(s)s.textContent=x.message||'Confira os pendentes.';return}ENVP.fora.clear();ENVP.todos=false;ENVP.so=null;enviado(pac)};
   document.getElementById('volta').onclick=enviar;scrollTo(0,0);girarQR(pac,gen,450,1600)}
  function envMarcar(S){
@@ -74955,10 +75197,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    try{localStorage.setItem(k,JSON.stringify(L));feitos.push(k)}
    catch(e){throw Error('Falha ao marcar '+k+'. Grupos já marcados: '+(feitos.join(', ')||'nenhum')+'. Confira os pendentes.')}
   }
+  LID.enviadas(S.pa||[]);
   if(pendentes.length)throw Error('Dados alterados durante o envio. Confira e gere outro QR para os pendentes de '+pendentes.join(', '));
  }
  function enviado(pac){pararTx();const el=document.getElementById('vl');
-  el.innerHTML=`<header><h1>Enviado</h1><p class="sub">${pac.mt.length} turno(s), ${pac.mm.length} atendimento(s) e ${(pac.rt||[]).length} rotina(s) marcados como enviados</p></header>
+  el.innerHTML=`<header><h1>Enviado</h1><p class="sub">${pac.mt.length} turno(s), ${pac.mm.length} atendimento(s) e ${(pac.rt||[]).length} rotina(s)${pac.pa?' e '+bkPlural(pac.pa.length,'parada do painel','paradas do painel'):''} marcados como enviados</p></header>
    <div class="aviso" style="border-color:var(--ac)" id="envfim">Pronto. Na plataforma, grave cada parte na página dona: Produção (turnos) e Equipamentos (atendimentos).</div>
    <button class="mod op" id="volta"><i>✓</i><div><b>Voltar</b><span>Escolher o módulo</span></div></button>`;
   document.getElementById('volta').onclick=menu;scrollTo(0,0)}
@@ -75325,7 +75568,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    if(!a.avisadoEm||Date.now()-Date.parse(a.avisadoEm)>36e5){try{localStorage.setItem('linha.bk.auto',JSON.stringify({...a,tent,falha:new Date().toISOString(),erro:r.erro,avisadoEm:new Date().toISOString()}))}catch(e){}bkToast('Backup automático não enviou ('+r.erro+'). Tento de novo em '+BK_TRY_MIN+' min.',6000)}}
   bkStatus()}
  let bkUltTick=0;
- async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();TURNO.tick();PAR.tick();
+ async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();TURNO.tick();PAR.tick();LID.tick();
   try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}try{await AVP.contato();await AVP.conferir()}catch(e){}}
  /* AVISO-MAN (23/12/2026) · o que o técnico deste celular tem aberto no turno dele, pelas regras de celular/avisos-regras. Uma conta só para a lista da
     Manutenção (VAC_MAN_AVISO) e para o lembrete. Só lê os registros; o "N para fechar" do menu (abertoMM) é outra conta e não muda. Pessoa sempre pelo ID.
@@ -75660,11 +75903,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  /* 2.6.0 · "Dados e envio": enviar para a plataforma, backup (7 dias ou histórico completo), transmissão, atualizar cadastro ou dia e configurar backup ficam numa folha só,
     para o menu caber na tela sem rolagem (pedido do responsável, 11/12/2026). A bolinha mostra o que está pendente. */
  /* o que falta enviar à plataforma: a mesma lista para a bolinha e para o aviso de módulo escondido (PERF) */
- const dadosPendItens=()=>{const I=envItens(false);return{mt:I.mt,mm:I.mm.filter(a=>!envIncompleto(a)),alt:I.alt,rt:I.rt}};
- const dadosNovos=()=>{try{const I=dadosPendItens();return I.mt.length+I.mm.length+I.alt.length+I.rt.length}catch(e){return 0}};
+ const dadosPendItens=()=>{const I=envItens(false);return{mt:I.mt,mm:I.mm.filter(a=>!envIncompleto(a)),alt:I.alt,rt:I.rt,pa:I.pa.filter(p=>p.dec||p.apagado)}};
+ const dadosNovos=()=>{try{const I=dadosPendItens();return I.mt.length+I.mm.length+I.alt.length+I.rt.length+I.pa.length}catch(e){return 0}};
  const dadosBkDevido=()=>{if(!bkAtivo())return false;if(!bkCfg().auto)return bkEstado().ok!==hojeISO();const a=lerLS('linha.bk.auto',null)||{};return!!(a.falha&amp;&amp;a.falha>String(bkEstado().em||''))};
- const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0)+TURNO.q.n+PAR.n();
- const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(...TURNO.resumo(),...PAR.resumo());p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
+ const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0)+TURNO.q.n+PAR.n()+LID.n();
+ const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(...TURNO.resumo(),...PAR.resumo());{const k=LID.n();if(k)p.push(bkPlural(k,'decisão a enviar','decisões a enviar'))}p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
  // A cópia precisa voltar intacta antes de retirar registros deste navegador.
  function arquivoLocal(){
   const limite=addDias(hojeISO(),-30),copia={},chaves=['mt.turnos','mm.atend','mm.rotinas'];
@@ -75721,7 +75964,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   const agora=new Date();return agora>=i&amp;&amp;agora<f
  }
  /* 2.40.3 · M2: com mais de um turno aberto, o botão diz quantos e avisa o atrasado (um esquecido não some atrás do novo) */
- const stOp=()=>{const a=abertoTurno();if(!a)return'';const L=abertosTurnos();if(L.length>1){const at=L.filter(x=>x.data&amp;&amp;String(x.data)<hojeL()&amp;&amp;!turnoEmCurso(x)).length;return L.length+' turnos abertos'+(at?' · '+at+' de ontem ou antes · feche':'')}if(a.data&amp;&amp;String(a.data)<hojeL()&amp;&amp;!turnoEmCurso(a)){const o=new Date();o.setDate(o.getDate()-1);const ont=o.getFullYear()+'-'+String(o.getMonth()+1).padStart(2,'0')+'-'+String(o.getDate()).padStart(2,'0');return'Turno aberto de '+(a.data===ont?'ontem':br(a.data))+' · feche'}const n=a.slots.filter(s=>s&amp;&amp;s.real!=null).length;return'Turno aberto · '+n+' de '+a.slots.length+' horas'};
+ const stOp=()=>{const q=LID.faltam().length;if(q)return bkPlural(q,'parada a confirmar','paradas a confirmar');const a=abertoTurno();if(!a)return'';const L=abertosTurnos();if(L.length>1){const at=L.filter(x=>x.data&amp;&amp;String(x.data)<hojeL()&amp;&amp;!turnoEmCurso(x)).length;return L.length+' turnos abertos'+(at?' · '+at+' de ontem ou antes · feche':'')}if(a.data&amp;&amp;String(a.data)<hojeL()&amp;&amp;!turnoEmCurso(a)){const o=new Date();o.setDate(o.getDate()-1);const ont=o.getFullYear()+'-'+String(o.getMonth()+1).padStart(2,'0')+'-'+String(o.getDate()).padStart(2,'0');return'Turno aberto de '+(a.data===ont?'ontem':br(a.data))+' · feche'}const n=a.slots.filter(s=>s&amp;&amp;s.real!=null).length;return'Turno aberto · '+n+' de '+a.slots.length+' horas'};
  /* 2.32.0 · o que ficou ABERTO neste celular para fechar: atendimento pendente ou em andamento (começou e não tem fim) e turno de Operação aberto. Atrasado = de um dia para o outro ou há mais de 12 h. */
  const hojeL=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const abertoMM=()=>{const A=lerLS('mm.atend',[]),hoje=hojeL(),agora=Date.now();let n=0,at=0;
@@ -75757,7 +76000,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   sa:s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),
   limpa(o,em,rev){o=o&amp;&amp;typeof o==='object'?o:{};const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
    return{geradoEm:s(em),...(rev!=null&amp;&amp;rev!==''&amp;&amp;isFinite(rev)?{cadRev:+rev}:{}),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
-    perfis:L(o.perfis).filter(x=>s(x.c)).map(x=>{const c=x.celular||{};return{c:s(x.c),n:s(x.n)||s(x.c),celular:{...Object.fromEntries(this.MODS.map(k=>[k,c[k]!==false])),enviar:c.enviar===true,...(c.par===true?{par:true}:{})}}})}},
+    perfis:L(o.perfis).filter(x=>s(x.c)).map(x=>{const c=x.celular||{};return{c:s(x.c),n:s(x.n)||s(x.c),celular:{...Object.fromEntries(this.MODS.map(k=>[k,c[k]!==false])),enviar:c.enviar===true,...(c.par===true?{par:true}:{}),...(c.conf===true?{conf:true}:{})}}})}},
   /* a lista guardada, sempre conferida (conteúdo ruim conta como não guardado); refaz a leitura só quando o texto muda */
   guardada(){let t='';try{t=localStorage.getItem(this.K)||''}catch(e){}if(t!==this._t){let g=null;try{g=JSON.parse(t||'null')}catch(e){}this._t=t;this._g=g&amp;&amp;Array.isArray(g.gente)?this.limpa(g,g.geradoEm,g.cadRev):null}return this._g},
   base(){return this.guardada()||(this._m||(this._m=this.limpa(M,(M.meta||{}).geradoEm,(M.meta||{}).cadRev)))},
@@ -76183,7 +76426,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
 
   /* ---- pessoa, máquina, turno e cadastro ---- */
   eu:()=>PERF.eu(),id(){return(PERF.eu()||{}).id||''},
-  receber(o,m){if(!o||!o.botoes||typeof o.botoes!=='object')return;const s=v=>String(v??'').trim(),n={geradoEm:s(m.geradoEm),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),botoes:Object.fromEntries(['parada','manutencao','insumo','outro'].map(b=>[b,s(o.botoes[b]).slice(0,40)]).filter(x=>x[1])),maqs:(Array.isArray(o.maqs)?o.maqs:[]).map(s).filter(Boolean)},a=lerLS(this.KC,null);
+  receber(o,m){if(!o||!o.botoes||typeof o.botoes!=='object')return;const s=v=>String(v??'').trim(),n={geradoEm:s(m.geradoEm),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),botoes:Object.fromEntries(['parada','manutencao','insumo','outro'].map(b=>[b,s(o.botoes[b]).slice(0,40)]).filter(x=>x[1])),maqs:(Array.isArray(o.maqs)?o.maqs:[]).map(s).filter(Boolean),...(+o.micro>0?{micro:+o.micro}:{})},a=lerLS(this.KC,null);
    if(a&amp;&amp;cadVelho(n,a))return;localStorage.setItem(this.KC,JSON.stringify(n))},
   cfg(){const c=lerLS(this.KC,null);return c&amp;&amp;c.botoes?c:{botoes:{},maqs:[]}},
   jor(){const C=PERF.cfgDe('op'),J=AVISO.jornadas();return J.length?{...C,jornadas:J}:C},
@@ -76224,12 +76467,12 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   n(){return this.L().filter(x=>x.est!=='ok').length},
   resumo(){const L=this.L(),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;return[...(f?[bkPlural(f,'parada a enviar','paradas a enviar')]:[]),...(r?[bkPlural(r,'parada não aceita','paradas não aceitas')]:[])]},
   sinal(){const L=this.L().filter(x=>x.r.porId===this.id()),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;
-   if(r)return{c:'c',txt:bkPlural(r,'não aceita','não aceitas')+'. Toque para ver'};if(L.some(x=>!x.r.apagado&amp;&amp;this.ressalva(x)))return{c:'c',txt:'Há parada para conferir. Toque para ver'};if(!f)return L.length?{c:'',txt:'Tudo enviado. Aguardando o líder'}:{c:'',txt:'Toque para ver a lista'};
+   if(r)return{c:'c',txt:bkPlural(r,'não aceita','não aceitas')+'. Toque para ver'};if(L.some(x=>!x.r.apagado&amp;&amp;this.ressalva(x)))return{c:'c',txt:'Há parada para conferir. Toque para ver'};if(!f)return L.length?{c:'',txt:L.some(x=>!x.r.apagado&amp;&amp;!LID.resposta(x.r))?'Tudo enviado. Aguardando o líder':'Tudo enviado. O líder já respondeu'}:{c:'',txt:'Toque para ver a lista'};
    const g=f>1?f+' guardadas':'1 guardada';if(!bkAtivo())return{c:'w',txt:g+' só neste celular'};if(navigator.onLine===false||this.erroUlt==='rede')return{c:'w',txt:'Sem sinal. '+g+', envia depois'};
    return this.erroUlt&amp;&amp;!this.mandando?{c:'w',txt:g+'. '+(this.MOT[this.erroUlt]||'O app tenta de novo.')}:{c:'w',txt:f>1?'Enviando '+f+'…':'Enviando…'}},
   /* o receptor guardou, mas há o que dizer: outra versão ficou valendo, ou a data do celular está muito errada */
   ressalva(x){return x.est!=='ok'?'':x.aviso?'Enviada, mas a data do celular está errada. Acerte a data e a hora do celular e salve de novo.':x.vale?'No Drive vale outra versão'+(x.vale.porId&amp;&amp;x.vale.porId!==x.r.porId?', de '+PERF.nomeDe(x.vale.porId):Date.parse(x.vale.editadoEm)?', das '+this.R.quando(Date.parse(x.vale.editadoEm),Date.now()):'')+'. Se a certa é esta, toque e salve de novo.':''},
-  situacao(x){const z=this.ressalva(x);if(z)return{c:'c',txt:z};if(x.est==='ok')return{c:'',txt:'Enviada. Aguardando o líder'};if(x.est==='recusado')return{c:'c',txt:this.motivo(x)};const g=x.conf?'Mudança guardada':'Guardada';
+  situacao(x){const z=this.ressalva(x);if(z)return{c:'c',txt:z};if(x.est==='ok')return{c:'',txt:LID.resposta(x.r)||'Enviada. Aguardando o líder'};if(x.est==='recusado')return{c:'c',txt:this.motivo(x)};const g=x.conf?'Mudança guardada':'Guardada';
    if(!bkAtivo())return{c:'w',txt:g+' só neste celular. Falta ligar ao Drive'};if(navigator.onLine===false||x.erro==='rede')return{c:'w',txt:g+'. Envia quando voltar o sinal'};return{c:'w',txt:g+'. '+(x.erro?this.motivo(x):'Enviando…')}},
   st(){const a=this.aberta();if(a)return this.R.nome(a.r.botao)+' há '+this.R.tempo(this.R.passou(this.R.ini(a),Date.now()));const m=this.maq();return m?m.n+' produzindo':'Marcar parada com um toque'},
 
@@ -76248,13 +76491,14 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   fechou(k){if(/^par\|/.test(k))ls.set(this.KF,k)},
 
   /* ---- envio ---- */
-  async post(porId,ap,registros,ms=40000){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms),i=Date.now();let j=null;
-   try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao:'regEnviar',aparelho:ap,porId,enviadoEm:new Date().toISOString(),reg:{registros}}),redirect:'follow',cache:'no-store',signal:ctl.signal});
+  async post(porId,ap,registros){const j=await this.pede('regEnviar',porId,ap,{registros});return j.ok&amp;&amp;!Array.isArray(j.resultados)?{ok:false,erro:'resposta'}:j},
+  async pede(acao,porId,ap,reg,ms=40000){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms),i=Date.now();let j=null;
+   try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao,aparelho:ap,porId,enviadoEm:new Date().toISOString(),reg}),redirect:'follow',cache:'no-store',signal:ctl.signal});
     try{j=await r.json()}catch(e){return{ok:false,erro:'resposta'}}}catch(e){return{ok:false,erro:ctl.signal.aborted?'resposta':'rede'}}finally{clearTimeout(t)}
    if(!j||typeof j!=='object')return{ok:false,erro:'resposta'};
    if(!(+j.v>=9)&amp;&amp;j.erro!=='token'&amp;&amp;j.erro!=='config'){try{localStorage.removeItem('linha.bk.cap')}catch(e){}return{ok:false,erro:'receptor'}}
    const s=Date.parse(j.agora||''),f=Date.now();if(Number.isFinite(s)&amp;&amp;f>=i&amp;&amp;f-i<ms)this.dif={ms:(i+f)/2-s,base:f-performance.now()};
-   return j.ok===true&amp;&amp;Array.isArray(j.resultados)?j:{ok:false,erro:/^[a-z][a-z-]*$/.test(j.erro||'')?j.erro:'resposta'}},
+   return j.ok===true?j:{ok:false,erro:/^[a-z][a-z-]*$/.test(j.erro||'')?j.erro:'resposta'}},
   async capaz(){if(!bkAtivo())return'desligado';if(navigator.onLine===false)return'rede';const s=lerLS('linha.bk.cap',null)||{},c=await bkCap(!(s.url===bkCfg().url&amp;&amp;s.reg===true));return c.semResp?'rede':c.reg?'':'receptor'},
   /* espera o Desfazer passar: toque errado desfeito na hora nem chega ao Drive */
   preso(x){return!!this.dz&amp;&amp;(x.r.id===this.dz.novo||x.r.id===this.dz.antes)},
@@ -76273,6 +76517,93 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    this.espera=0;return''}
  };
  window.VAC_PARADAS=PAR.R?PAR:null;
+ /* PAROU-AGORA · entrega 12 (01/01/2027): decisão do líder sobre as paradas do painel. Lê as paradas de todos no Drive (regLer, receptor v9) e manda a decisão (regEnviar, tipo decisao);
+    sem sinal, a decisão fica guardada e vai depois. O operador lê daqui o que o líder respondeu. Nada disto grava turno: a parada decidida vai à plataforma em Enviar para a plataforma.
+    linha.lid = {url, dias:{<dia do id>:{rev,em,itens:{<id>: registro}}}, dec:{<dec-…>:{r,est,erro,saiu}} (só o que o Drive ainda não confirmou), env:{<par-…>:{m,em}: o que já foi à plataforma e com que hora}}. */
+ const LID={K:'linha.lid',JAN:7,ouvem:new Set(),indo:null,lendo:null,espera:0,t:0,erro:'',dz:null,outro:'',
+  cru(){const v=lerLS(this.K,null),o=v&amp;&amp;typeof v==='object'?v:{},u=bkCfg().url||'';return{url:u,dias:o.dias&amp;&amp;(!o.url||o.url===u)?o.dias:{},dec:o.dec||{},env:o.env||{}}},
+  grava(f){const o=this.cru();f(o);const t=JSON.stringify(o);try{localStorage.setItem(this.K,t);return localStorage.getItem(this.K)===t}catch(e){return false}},
+  ouvir(f){this.ouvem.clear();if(f)this.ouvem.add(f)},
+  avisa(){for(const f of[...this.ouvem])try{f()}catch(e){}},
+  pode(){const e=PERF.eu();return!!PAR.R&amp;&amp;!!e&amp;&amp;(!!(e.perfil&amp;&amp;e.perfil.celular.conf)||(Array.isArray(metaAtual().adms)?metaAtual().adms:[]).map(String).includes(e.id))},
+  limite(){return+lerLS(PAR.KC,{}).micro||5},
+  diaId:id=>String(id).slice(4,12).replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3'),
+  nDias(n){const d=new Date();d.setHours(12,0,0,0);return Array.from({length:n},(_,i)=>{const x=new Date(d);x.setDate(x.getDate()-i);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')})},
+  maq(c){const x=PAR.maqs().todas.find(m=>m.c===String(c));return x?x.n:String(c||'')},
+
+  /* ---- o que vale ---- */
+  junta(o,r){const id='dec-'+r.id.slice(4),q=o.dec[id],s=((o.dias[this.diaId(r.id)]||{}).itens||{})[id]||null,d=q?q.r:s;return{r,d:d&amp;&amp;!d.apagado?d:null,cru:d,est:q?q.est:d?'ok':'',erro:q?q.erro||'':''}},
+  todas(){const o=this.cru(),R=[];for(const x of Object.values(o.dias))for(const r of Object.values(x.itens||{}))if(r.tipo==='parada')R.push(this.junta(o,r));return R},
+  ini:x=>Date.parse(x.d&amp;&amp;x.d.inicioEm||x.r.inicioEm),
+  fim:x=>{const v=x.d&amp;&amp;x.d.inicioEm?x.d.fimEm:x.r.fimEm;return v?Date.parse(v):null},
+  lista(){return this.todas().filter(x=>!x.r.apagado).sort((a,b)=>this.ini(a)-this.ini(b))},
+  /* abaixo do limite de microparada do cadastro: aparece recolhida */
+  micro(x){const f=this.fim(x);return f!=null&amp;&amp;f-this.ini(x)<this.limite()*6e4},
+  faltam(){return this.pode()?this.lista().filter(x=>!x.d):[]},
+  doTurno(data,t){return this.pode()?this.lista().filter(x=>x.r.dia===data&amp;&amp;String(x.r.turno)===String(t)):[]},
+  /* decisão de uma parada, para a lista do operador. '' = ainda sem resposta */
+  resposta(r){const x=this.junta(this.cru(),r);if(!x.d)return'';const f=x.d.inicioEm&amp;&amp;x.d.fimEm?', das '+PAR.R.hm(Date.parse(x.d.inicioEm))+' às '+PAR.R.hm(Date.parse(x.d.fimEm)):'';
+   return x.d.escolha==='linha'?'O líder confirmou: parou a linha'+(x.d.causaMaq&amp;&amp;x.d.causaMaq!==r.maq?' por causa de '+this.maq(x.d.causaMaq):'')+f:x.d.escolha==='maquina'?'O líder respondeu: só a máquina'+f:'O líder juntou a outra parada'},
+
+  /* ---- decidir ---- */
+  /* o = {escolha, causaMaq?, juntarA?, inicioEm?, fimEm?, obs?}; null = volta a ficar sem resposta. Vários de uma vez só nas microparadas */
+  decidir(ids,o,txt){const e=PERF.eu();if(!e||!this.pode())return{ok:false,txt:'Este perfil não confirma paradas.'};let antes={};
+   const ok=this.grava(c=>{for(const id of ids){const r=((c.dias[this.diaId(id)]||{}).itens||{})[id];if(!r)continue;const k='dec-'+id.slice(4);antes[id]={q:c.dec[k]||null,d:this.junta(c,r).d};this.poe(c,r,o,e.id)}});
+   if(!ok)return{ok:false,txt:PAR.NAO};clearTimeout(this.tdz);this.dz=txt?{antes,txt,ate:Date.now()+PAR.R.DESFAZ,dura:PAR.R.DESFAZ}:null;if(txt)this.tdz=setTimeout(()=>{this.dz=null;this.avisa();this.agenda(200)},PAR.R.DESFAZ);this.avisa();this.agenda(txt?PAR.R.DESFAZ+300:200);return{ok:true}},
+  poe(c,r,o,porId){const k='dec-'+r.id.slice(4),q=c.dec[k],s=((c.dias[this.diaId(r.id)]||{}).itens||{})[k]||null,a=q?q.r:s,agora=Date.now(),iso=t=>new Date(t).toISOString();
+   if(!o&amp;&amp;!s&amp;&amp;!(q&amp;&amp;q.saiu)){delete c.dec[k];return}
+   const b={v:1,tipo:'decisao',id:k,dia:r.dia,turno:r.turno,porId,aparelho:ls.get(PAR.K+'.ap')||'cel-'+PAR.sorte(),criadoEm:a&amp;&amp;Date.parse(a.criadoEm)<=agora?a.criadoEm:iso(agora),editadoEm:iso(a?Math.max(agora,Date.parse(a.editadoEm)+1):agora),parada:r.id};
+   const v=o||{escolha:a.escolha,causaMaq:a.causaMaq,juntarA:a.juntarA};for(const x of['escolha','causaMaq','juntarA','inicioEm','fimEm','obs'])if(v[x])b[x]=v[x];if(!o)b.apagado=true;
+   c.dec[k]={r:b,est:'fila',saiu:!!(q&amp;&amp;q.saiu)}},
+  /* volta ao que era antes do último toque; o que já foi ao Drive vai de novo, com a resposta anterior */
+  desfazer(){const z=this.dz,e=PERF.eu();if(!z||!e)return;const ok=this.grava(c=>{for(const[id,a]of Object.entries(z.antes)){const k='dec-'+id.slice(4),r=((c.dias[this.diaId(id)]||{}).itens||{})[id],q=c.dec[k];if(!r)continue;
+     if(q&amp;&amp;!q.saiu){if(a.q)c.dec[k]=a.q;else delete c.dec[k]}else this.poe(c,r,a.d,e.id)}});if(ok){clearTimeout(this.tdz);this.dz=null}this.avisa();this.agenda(200)},
+  n(){return Object.values(this.cru().dec).filter(x=>x.est!=='ok').length},
+
+  /* ---- Drive ---- */
+  agenda(ms){clearTimeout(this.t);this.t=setTimeout(()=>{this.t=0;this.esvaziar()},ms)},
+  esvaziar(){if(this.indo)return this.indo;const f=()=>this.rodada();
+   return this.indo=(navigator.locks?.request?navigator.locks.request('linha-lid',f):f()).catch(()=>'resposta').then(e=>{this.indo=null;this.erro=e||'';this.avisa();const L=Object.values(this.cru().dec).filter(x=>x.est==='fila');if(!L.length||this.dz)return;
+    if(!e)return this.agenda(500);if(e!=='desligado'&amp;&amp;navigator.onLine!==false){this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.agenda(this.espera)}})},
+  async rodada(){const preso=x=>!!this.dz&amp;&amp;x.r.parada in this.dz.antes,F=()=>Object.values(this.cru().dec).filter(x=>x.est==='fila'&amp;&amp;!preso(x));if(!F().length)return'';const e=await PAR.capaz();if(e)return e;await PAR.aparelho();const ap=ls.get(PAR.K+'.ap')||'cel-'+PAR.sorte();
+   for(const p of new Set(F().map(x=>x.r.porId))){const V=F().filter(x=>x.r.porId===p).slice(0,PAR.LOTE),regs=V.map(x=>({...x.r,aparelho:ap}));if(!regs.length)continue;
+    if(!this.grava(c=>{for(const r of regs)if(c.dec[r.id]){c.dec[r.id].saiu=true;c.dec[r.id].r.aparelho=ap}}))return'resposta';
+    const j=await PAR.post(p,ap,regs);if(!j.ok)return j.erro;const Q=new Map(j.resultados.filter(Boolean).map(r=>[r.id,r]));let seg='';
+    this.grava(c=>{for(const r of regs){const s=Q.get(r.id),q=c.dec[r.id];if(!s||!q)continue;const mesmo=q.r.editadoEm===r.editadoEm,D=c.dias[this.diaId(r.parada)];
+      if(s.ok===true){if(s.antigo)this.outro=PERF.nomeDe(String((s.vale||{}).porId||''));else if(D)D.itens[r.id]={...r,recebidoEm:j.agora||r.editadoEm};if(mesmo)delete c.dec[r.id]}
+      else if(s.erro==='conflito'){if(mesmo)q.r.editadoEm=new Date(Math.max(Date.now(),Date.parse(r.editadoEm)+1)).toISOString()}
+      else if(s.tentar||PAR.R.SEGURA.includes(s.erro)){q.erro=seg=String(s.erro||'resposta')}
+      else if(mesmo){q.est='recusado';q.erro=String(s.erro||'invalido')}}});
+    if(seg)return seg;if(regs.some(r=>(Q.get(r.id)||{}).antigo))this.ler([...new Set(regs.map(r=>this.diaId(r.parada)))]).catch(()=>{})}
+   this.espera=0;return''},
+  /* só o que mudou desde a última leitura (rev) */
+  ler(dias){if(this.lendo)return this.lendo;return this.lendo=(async()=>{const e=await PAR.capaz();if(e)return e;const eu=PAR.id(),ap=ls.get(PAR.K+'.ap');
+    for(const dia of dias){const rev=+(this.cru().dias[dia]||{}).rev||0,j=await PAR.pede('regLer',eu,ap,{dia,rev});if(!j.ok)return j.erro;
+     if(!this.grava(c=>{const D=c.dias[dia]||(c.dias[dia]={rev:0,itens:{}});D.em=Date.now();if(j.semMudanca)return;if(+j.rev<rev)D.itens={};D.rev=+j.rev||0;for(const r of Array.isArray(j.itens)?j.itens:[])if(r&amp;&amp;(r.tipo==='parada'||r.tipo==='decisao')){const{outras,...x}=r;D.itens[r.id]=x}
+       /* sai do celular o dia antigo em que tudo já foi respondido */
+       const lim=this.nDias(15)[14];for(const k of Object.keys(c.dias))if(k<lim)delete c.dias[k];for(const k of Object.keys(c.env))if(this.diaId(k)<lim)delete c.env[k]}))return'armazenamento'}
+    return''})().catch(()=>'resposta').then(e=>{this.lendo=null;this.erroLer=e;this.avisa();return e})},
+  /* líder: hoje e ontem sempre, o resto da semana de hora em hora. operador: os dias das próprias paradas ainda sem resposta */
+  atualizar(forca){const c=this.cru(),velho=(d,ms)=>forca&amp;&amp;ms<36e5||!(Date.now()-((c.dias[d]||{}).em||0)<ms);let L;
+   if(this.pode())L=this.nDias(this.JAN).filter((d,i)=>velho(d,i<2?5e4:36e5));
+   else{const H=this.nDias(3);L=[...new Set(PAR.L().filter(x=>x.r.porId===PAR.id()&amp;&amp;x.est==='ok'&amp;&amp;!x.r.apagado&amp;&amp;!this.junta(c,x.r).d).map(x=>this.diaId(x.r.id)))].filter(d=>H.includes(d)&amp;&amp;velho(d,5e4))}
+   return L.length?this.ler(L):Promise.resolve(null)},
+  lido(){return this.nDias(2).reduce((m,d)=>Math.max(m,(this.cru().dias[d]||{}).em||0),0)},
+  tick(){if(!PAR.R)return;this.espera=0;this.esvaziar();this.atualizar().catch(()=>{})},
+  MOT(e){return e==='desligado'?'Este celular não está ligado ao Drive: as paradas dos operadores não chegam aqui. Ligue em Dados e envio.':e==='rede'?'Sem sinal. Mostrando o que já tinha chegado.':e==='receptor'?'O Drive ainda não recebe paradas. Avise o ADM.':e?PAR.MOT[e]||TURNO.MOT[e]||'O Drive não respondeu. Toque em Atualizar.':''},
+
+  /* ---- para a plataforma: parada e decisão juntas, com a hora em que a última das duas entrou no Drive ---- */
+  item(x){const r=x.r,d=x.d,hora=v=>!v?'':v.recebidoEm||v.editadoEm,t=[hora(r),hora(x.cru)].filter(Boolean).sort().pop();
+   return{a:'parada-operador',v:1,id:r.id,editadoEm:t,d:r.dia,t:r.turno,maq:r.maq,botao:r.botao,...(r.cod?{cod:r.cod}:{}),ini:r.inicioEm,...(r.fimEm?{fim:r.fimEm}:{}),...(r.motivo?{mot:r.motivo}:{}),...(r.obs?{obs:r.obs}:{}),porId:r.porId,...(r.relogioMin?{relogioMin:r.relogioMin}:{}),...(r.apagado?{apagado:true}:{}),
+    ...(d&amp;&amp;!r.apagado?{dec:{esc:d.escolha,porId:d.porId,...(d.causaMaq?{causaMaq:d.causaMaq}:{}),...(d.juntarA?{juntarA:d.juntarA}:{}),...(d.inicioEm?{ini:d.inicioEm,fim:d.fimEm}:{}),...(d.obs?{obs:d.obs}:{})}}:{})}},
+  marca:p=>{const{editadoEm,...q}=p;return JSON.stringify(q)},
+  /* relógio do celular adiantado: a correção vai sempre com hora depois da que já foi, senão a plataforma a toma por antiga */
+  depois(o,p){const e=o.env[p.id];if(e&amp;&amp;e.m!==this.marca(p)&amp;&amp;!(p.editadoEm>e.em))p.editadoEm=new Date(Date.parse(e.em)+1).toISOString();return p},
+  paraEnviar(todos){if(!this.pode())return[];const o=this.cru(),lim=this.nDias(7)[6];return this.todas().map(x=>this.depois(o,this.item(x))).filter(p=>{const e=o.env[p.id],novo=!e||e.m!==this.marca(p);
+    return p.apagado?(!!e||!!o.dias[this.diaId(p.id)]?.itens['dec-'+p.id.slice(4)])&amp;&amp;(novo||todos):todos?p.d>=lim:novo})},
+  enviadas(L){if(L.length&amp;&amp;!this.grava(c=>{for(const p of L)c.env[p.id]={m:this.marca(p),em:p.editadoEm}}))throw Error('Falha ao marcar as paradas do painel. Confira os pendentes.')}
+ };
+ window.VAC_LIDER=LID;
  /* módulo que abre sem passar pelo menu: o único do perfil ou o último usado (se a pessoa marcou); instalação, backup devido e aviso vêm antes */
  const destino=()=>{if(PAR.direto())return'par';const u=PERF.so()||(ls.get(K+'.lembrar')?ls.get(K):'');return!bkAviso&amp;&amp;u&amp;&amp;M[u]&amp;&amp;PERF.acessa(u)&amp;&amp;!semCadDe(u)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido()?u:''};
  /* 2.46.0 · LINHA-INICIO: versão na pílula do cabeçalho; o toque abre "Sobre a versão" com o que existe neste celular (o que falta não aparece,
@@ -79293,70 +79624,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.14",
-      "sha256": "0bf454d0bb52bd80235b172e84125f16c4e8a6e2f14c1d2143931ced38da412b",
-      "bytes": 3162761
+      "sha256": "eaefe220bcceb434df4005de1923e076d7dfeebe0b0022d13281be9ffd408a2d",
+      "bytes": 3188197
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "9b3e2a7bf66090743fd2078db95b283c7aeaefcb189733d02dd1cd02d7e85ffc",
-      "bytes": 1395042
+      "sha256": "417c914cdac08cce61acf031ea79be5535c6d3ee7c1791cebcbfade30d776bba",
+      "bytes": 1395867
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.7",
-      "sha256": "0f6708d94ccdb84c72ad349e5521af2a4ae5b70e2e1db1c9ba96debe1a66185f",
-      "bytes": 2015141
+      "sha256": "5e8a0aa9266d43b7431e35c63e12e9201550196018e471207b1cec14a5f7b36d",
+      "bytes": 2015966
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "21d2dcfc7baf747aa3b8763d052ab11480d7e5aecf031361e91393f0dff37a46",
-      "bytes": 1192840
+      "sha256": "93fb5d0b064d346f7802a9c0b6a5480e831e0b8136a717efaa74955c75e726e8",
+      "bytes": 1193665
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "664fdb25dba61a06447a4043eee30b9eb8a316b4cb02034af46f89bc926cf2e4",
-      "bytes": 1111239
+      "sha256": "ec25f1105d984c9dcc8d6471fc3ed5ffd3911e4fc923eb9d0dbe60dc325bfa14",
+      "bytes": 1112064
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "356d0c522e4dea64626bf50121ee0cdbe45eb4b4105db0a73abfd9d16e2cd6db",
-      "bytes": 1055328
+      "sha256": "ce4484efad4ecdfb392f12670e357b0a509be4947be81e3b9436e748cc0d9eff",
+      "bytes": 1056153
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "9de69e1a75845fb6bccd0406832922d1f54bb49738ec52d49877dd319aea76fa",
-      "bytes": 1933617
+      "sha256": "11c5225fd937f1399e5eb7118228e5d5fee7bc79fd889363a4d5067bed12de37",
+      "bytes": 1934442
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "aca6baebf341952f3cdcb1a895425ce0cc2579a0ed8b32bcb5db2781c5e9d21c",
-      "bytes": 888017
+      "sha256": "d7c5752187a9fa61c68ee9672da49e3d5920da4fd74e1cc20f087b6ca757d114",
+      "bytes": 888842
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "0557d26b65a26985c0e7c6354e0291a81bfde3866b77f8b118c8f689a9e3f8e3",
-      "bytes": 2060870
+      "sha256": "35014ed360ac9d9328fec3eebc3fdb3ee8b9e533dd20eb42c5af1d93e08db99e",
+      "bytes": 2062238
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b2193548c5568274353a54e47c96aedb6eb3d0dcfa471a810c3bfacb98b7ed98",
+  "enginesSha256": "f93535d7f353abe931d7ff346bd52bcf83bf77cac4913c73c7fb381f15e16699",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
