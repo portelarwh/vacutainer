@@ -6,7 +6,7 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   const arquivo = () => p.evaluate(async d => { const j = JSON.parse(await (await (await window.fixtureDir.getFileHandle('oee-vacutainer-base.json')).getFile()).text()), x = j.productionDays.find(x => x.date === d && !x.deleted); return { v: j.databaseVersion, modo: x.modoLanc || null, lanc: x.lancDia || null, obs: x.note || null, peso: x.shifts.some(s => s.gelScrap && s.gelScrap.eq && s.gelScrap.eq.length) }; }, DIA);
   const espera = async (fn, t) => { for (let i = 0; i < 80; i++) { const r = await arquivo().catch(() => null); if (r && fn(r)) return r; await new Promise(r => setTimeout(r, 250)); } throw new Error('não chegou ao arquivo: ' + t + ' ' + JSON.stringify(await arquivo())); };
   const acao = (n, ...a) => f.evaluate(([n, a, d]) => { try { Actions[n](db().productionDays.find(x => x.date === d).id, ...a); return 'ok'; } catch (e) { return e.message; } }, [n, a, DIA]);
-  await f.evaluate(d => { document.querySelectorAll('.overlay').forEach(x => x.remove()); Store.S.user = Store.S.user || 'Pessoa Fictícia de Verificação'; const day = db().productionDays.find(x => x.date === d); App.sel.dayId = day.id; App.sel.date = d; go('launch'); }, DIA);
+  await require('./producao-pronta.cjs')(f, DIA);
   assert.deepEqual([await acao('setModoLanc', 'dia'), await acao('setLancDia', 'catalogId', CAT), await acao('setLancDia', 'good', 200000)], ['ok', 'ok', 'ok']);
   await espera(r => r.modo === 'dia' && r.lanc && r.lanc.good === 200000, 'preparo'); await f.locator('[data-geldia]').waitFor();
 
