@@ -49,6 +49,18 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
       const n = x => JSON.stringify(x).match(/"oee":[0-9.]+/g); return { cedo, gravou: d.saveId !== 'sv-lenta', comOee: (n(d.exports) || []).length > 0 }; });
     conf('gravar antes de o cadastro carregar: espera o cadastro e o resumo sai com OEE', r, { cedo: 'sv-lenta', gravou: true, comOee: true });
   });
+  /* cadastro preso além do prazo de 10 s: o resumo bom da base não pode virar "OEE nulo, meta 0" (contrato 1), e é refeito sozinho quando o cadastro chega */
+  for (const bom of [true, false]) await caso('cadastro preso mais de 10 s' + (bom ? '' : ', base sem resumo'), async () => {
+    const r = await f.evaluate(async bom => { const T = __L, b = T.outra('presa' + bom), d0 = JSON.parse(b.files.base); await T.abre(T.outra('meta' + bom)); d0.exports = bom ? Exports.build(Store.S.db) : undefined; b.files.base = JSON.stringify(d0);
+      const o = b.readSibling; let abre; const porta = new Promise(r => { abre = r; }); b.readSibling = async n => { if (/cadastros/.test(n)) await porta; return o(n); };
+      const ve = () => { const d = JSON.parse(b.files.base), x = d.exports || {}, n = L => (L || []).map(z => [z.oee, z.metaOp, z.cap]); return { v: d.databaseVersion, nota: d.productionDays.some(y => y.note === 'nota presa ' + bom), mes: n(x.porMes), dia: n(x.porDia), zero: [...(x.porMes || []), ...(x.porDia || []), ...(x.porDiaTurno || []), ...(x.porDiaCatalogo || [])].filter(z => z.boa > 0 && (z.metaOp === 0 || z.cap === 0 || z.metaDec === 0)).length, espera: !!x.esperaCadastro }; };
+      const antes = ve(); Object.assign(Store.S, { cadDoc: null, cadastro: null, _cadStamp: null }); await Store.connect(b, { ask: false }); T.nota('nota presa ' + bom); await Store.flush(); const sem = ve(), t0 = performance.now(); abre();
+      while (performance.now() - t0 < 15000 && !(Store.S.cadDoc && !Store.S.dirty && !Store.S.saving && !ve().espera)) await T.dorme(100); await T.dorme(300); return { antes, sem, com: ve(), conflito: !!Store.S.conflict }; }, bom);
+    conf('cadastro preso' + (bom ? '' : ', base sem resumo') + ': a alteração é gravada', [r.sem.nota, r.sem.v > r.antes.v], [true, true]);
+    conf('cadastro preso' + (bom ? '' : ', base sem resumo') + ': nenhuma meta ou capacidade zero', r.sem.zero, 0);
+    if (bom) conf('cadastro preso: o resumo bom continua na base', [r.sem.mes, r.sem.dia], [r.antes.mes, r.antes.dia]);
+    conf('o cadastro chegou' + (bom ? '' : ', base sem resumo') + ': o resumo é refeito sozinho, com OEE e meta', [r.com.mes.some(z => z[0] > 0 && z[1] > 0), r.com.espera, r.com.nota, r.conflito], [true, false, true, false]);
+  });
   await caso('leitura que saiu antes da gravação', async () => {
     const r = await f.evaluate(async () => { const T = __L, a = await T.abre(T.outra('velha')); T.nota('nota fictícia 4'); await Store.flush(); await T.dorme(50); document.querySelectorAll('.toast').forEach(t => t.remove());
       const g = T.prende(a, 'read'), c = Store.checkExternal(); await g.entrou; T.nota('nota fictícia 5'); await Store.flush(); const v = Store.S.baseVersion; g.abre(); const fim = await c; await T.dorme(300);

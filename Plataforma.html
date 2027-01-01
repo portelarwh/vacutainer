@@ -15186,6 +15186,7 @@ const Store = (() => {
   }
   /* TROCA-PESSOA: de quem são as alterações guardadas (a auditoria delas; nome atual pelo ID). Quem recebe a janela pode ser outra pessoa */
   const quemGuardou = p => { const N = new Set(linhasDaGuardada(p).map(a => (typeof vacPessoa !== 'undefined' &amp;&amp; a.userId ? vacPessoa.nome(a.userId, a.user) : a.user) || '').filter(Boolean)); return [...N].join(', '); };
+  const RESUMO_REFEITO = 'resumo refeito';   /* RESUMO-SEM-CADASTRO: não é alteração de ninguém */
   const linhasDaGuardada = p => { const L = (p.db &amp;&amp; p.db.auditLog) || [], ids = new Set(p.ids || []); return ids.size ? L.filter(a => a &amp;&amp; ids.has(a.id)) : L.filter(a => a &amp;&amp; a.id &amp;&amp; (+a.dbVersion || 0) > (+p.baseVersion || 0)); };
   const podeLancar = () => { try { return typeof vacPode !== 'function' || vacPode('oee', 'lancar') !== false; } catch (e) { return true; } };
   function recusaReaplicar(p) {
@@ -15200,6 +15201,7 @@ const Store = (() => {
   function itensDaGuardada(p) {
     const og = p.origens || null, porReg = new Map(), outros = new Map(), linhas = linhasDaGuardada(p);
     for (const a of linhas) {
+      if (a.action === RESUMO_REFEITO) continue;
       if (a.entity === 'exportação' || a.entity === 'demonstração') continue;   /* registro de uso, sem dado */
       const cal = a.action === 'calendário', ent = cal ? 'marca do calendário' : a.entity, k = cal ? ent + '|' + a.entityId + '|' + (a.field || '') : a.entity + '|' + a.entityId, M = !cal &amp;&amp; ACHA_DIA[a.entity] ? porReg : outros;   /* marca do calendário: entityId é a data */
       if (!M.has(k)) M.set(k, { k, entity: ent, entityId: a.entityId, linhas: [] }); M.get(k).linhas.push(a);
@@ -15830,6 +15832,15 @@ const Store = (() => {
   function flush() {
     return serial(async () => { for (let vez = 0; ; vez++) { const r = await flushUma(vez); if (r !== FLUSH_DENOVO) return r; } });
   }
+  /* RESUMO-SEM-CADASTRO (01/01/2027): sem o cadastro não há meta nem capacidade. O resumo bom que já está na base fica como estava, marcado com
+     `esperaCadastro`, e é refeito sozinho quando o cadastro chega (refazResumo); sem um bom, sai com meta e capacidade ausentes (Exports.build) */
+  const resumoDe = (db, antes, lido) => { if (S.cadDoc &amp;&amp; lido) return Exports.build(db);
+    return antes &amp;&amp; antes.cadastros &amp;&amp; (antes.cadastros.catalogos || []).length ? Object.assign({}, antes, { esperaCadastro: true }) : Object.assign(Exports.build(db), { esperaCadastro: true }); };
+  function refazResumo() {
+    const ex = S.db &amp;&amp; S.db.exports; if (!ex || !ex.esperaCadastro || !S.cadDoc || S.mode !== 'pasta' || S.access === 'read' || S.dirty || S.saving || S.conflict || S.restaurando || S.formato || S.cadBe !== S.backend || S.refeito === S.db.saveId) return;
+    if (!podeLancar() || (typeof vacPodeAqui === 'function' &amp;&amp; !vacPodeAqui('lancar'))) return;   /* só consulta: quem lança refaz */
+    S.refeito = S.db.saveId; try { mutate((db, audit) => { audit({ action: RESUMO_REFEITO, entity: 'base', entityId: db.baseId || null, origin: 'cadastro lido' }); }); } catch (e) { console.warn('resumo', e); }
+  }
   async function flushUma(vez) {   /* vez: quantas voltas já foram pedidas (o nome "volta" é do revisar, abaixo) */
       if (!S.dirty || !S.db || S.formato) return;
       if (S.mode === 'exemplo') { S.dirty = false; S.pendingSince = null; setStatus('exemplo'); return; }
@@ -15901,7 +15912,7 @@ const Store = (() => {
         S.audGravada = ultimoId(S.db);   /* PROD-CONF: o que vai para esta gravação não é mais juntado a uma edição seguinte */
         const next = JSON.parse(serialize(S.db));
         // resumo para Portal, Gel e Perdas: falha aqui nunca impede a gravação
-        if (typeof Exports !== 'undefined') { try { next.exports = Exports.build(S.db); S.db.exports = next.exports; } catch (e) { console.warn('exports', e); } }
+        if (typeof Exports !== 'undefined') { try { next.exports = resumoDe(S.db, ext &amp;&amp; ext.db.exports, !be0.readSibling || (S.cadBe === be0 &amp;&amp; S.cadLido)); S.db.exports = next.exports; } catch (e) { console.warn('exports', e); } }
         next.databaseVersion = (extV || 0) + 1;
         next.saveId = U.uid('sv');   // 2.4.3 · identidade desta gravação
         next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
@@ -15944,7 +15955,7 @@ const Store = (() => {
         if (S.rev === rev0) {
           S.dirty = false; S.pendingSince = null; S.ops = []; S.opsOk = true;
           await saveCache(); await fimSessao(true);
-          setStatus('salvo'); emit('saved'); reconfereSoon();
+          setStatus('salvo'); emit('saved'); reconfereSoon(); if (S.db.exports &amp;&amp; S.db.exports.esperaCadastro) setTimeout(refazResumo, 300);
         } else {
           // houve alteração enquanto gravava: continua pendente e grava de novo
           /* PROD-PEND-PASTA (ajuste 4): a pendência fica, regravada sobre a versão nova e só com o que falta (os IDs já gravados saem da prova) */
@@ -16028,7 +16039,7 @@ const Store = (() => {
       if (velha(!!t)) return S.cadastro; S.cadLido = true;
       if (!t) { S.cadastro = null; S.cadDocAusente = !!S.cadDoc; return pronto('ausente', null); }
       const c = JSON.parse(t);
-      if (c &amp;&amp; c.schema === 'vac-cadastros') { S.cadastro = { rev: c.rev, revAt: c.revAt, revBy: c.revBy }; S.cadDocAusente = false; vacLeituraAnterior.leu('oee:cadastro'); return pronto('ok', c); }
+      if (c &amp;&amp; c.schema === 'vac-cadastros') { S.cadastro = { rev: c.rev, revAt: c.revAt, revBy: c.revBy }; S.cadDocAusente = false; vacLeituraAnterior.leu('oee:cadastro'); pronto('ok', c); if (S.db &amp;&amp; S.db.exports &amp;&amp; S.db.exports.esperaCadastro) setTimeout(refazResumo, 300); return S.cadastro; }
       S.cadastro = null; return pronto('erro', null);
     } catch (e) { if (velha(false)) return S.cadastro; S.cadastro = null; S.cadastroEstado = 'erro'; S._cadStamp = null; if (S.cadDoc &amp;&amp; S.cadLido) vacLeituraAnterior.falhou('oee:cadastro', 'Administração', 'vacutainer-cadastros.json', e); aplicarCadastro(); emit('status'); return null; }   /* CADASTRO-RELEITURA: segue com o cadastro lido antes, e a faixa comum diz */
   }
@@ -16259,7 +16270,7 @@ const Store = (() => {
       rdb.auditLog = rdb.auditLog.concat(prevLog.filter(a => !known.has(a.id)));
       const vigia = { ids: [audit(rdb, { action: 'restauração de backup', entity: 'base', entityId: rdb.baseId, before: 'versão ' + ext.db.databaseVersion, after: name, reason }).id], inteira: 'Restauração de backup' };   /* PROD-RESTAURA-VIGIA: como a importação, por 24 h */
       const next = JSON.parse(serialize(rdb));
-      if (typeof Exports !== 'undefined') { try { next.exports = Exports.build(rdb); rdb.exports = next.exports; } catch (e) { console.warn('exports', e); } }
+      if (typeof Exports !== 'undefined') { try { next.exports = resumoDe(rdb, rdb.exports, true); rdb.exports = next.exports; } catch (e) { console.warn('exports', e); } }
       next.databaseVersion = (ext.db.databaseVersion || 0) + 1; next.saveId = U.uid('sv');
       next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
       await mudou();
@@ -16329,7 +16340,7 @@ const Store = (() => {
           const denovo = async () => { if (vez >= 4) throw new Error('outra estação está gravando ao mesmo tempo'); await vacEsperaMudou(Math.min(vez + 1, 3)); };
           if (!ag || ag.text !== ext.text) { await denovo(); continue; }
           const next = JSON.parse(serialize(p.db));
-          if (typeof Exports !== 'undefined') { try { const x = Model.ensure(JSON.parse(serialize(p.db))); aplicarCadastro(null, x); Engine.bumpConfig(); next.exports = Exports.build(x); } catch (e) { console.warn('exports', e); } Engine.bumpConfig(); }   /* com o cadastro montado, sem o cálculo guardado da base da tela */
+          if (typeof Exports !== 'undefined') { try { const x = Model.ensure(JSON.parse(serialize(p.db))); aplicarCadastro(null, x); Engine.bumpConfig(); next.exports = resumoDe(x, x.exports, true); } catch (e) { console.warn('exports', e); } Engine.bumpConfig(); }   /* com o cadastro montado, sem o cálculo guardado da base da tela */
           next.databaseVersion = (ext.db.databaseVersion || 0) + 1; next.saveId = U.uid('sv');
           next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
           const vigia = { ids: p.ids.slice(), inteira: p.inteira };
@@ -19002,6 +19013,8 @@ const Exports = (() => {
     let div = []; try { div = ServerData.divergences(db, st).filter(x => !x.decision); } catch (e) { /* sem dados do servidor */ }
     if (div.length) pendencias.push({ sev: 1, txt: `${div.length} divergência(s) servidor × plano × lançamento para decidir`, link: 'pend=servidor' });
     if (!plan &amp;&amp; days.some(d => d.date.startsWith(mk))) pendencias.push({ sev: 2, txt: `Plano de ${U.monthName(mk + '-01')} não cadastrado`, link: 'plano=' + mk });
+    /* RESUMO-SEM-CADASTRO: sem turno nem catálogo montado, meta e capacidade são ausência, nunca zero (contrato 1) */
+    if (![...(db.catalogs || []), ...(db.shifts || [])].some(x => !x.deleted)) { for (const r of [...porMes, ...porDia, ...porDiaTurno, ...porDiaCatalogo]) { for (const k of ['metaOp', 'metaDec', 'cap']) if (r[k] === 0) r[k] = null; delete r.hoje; } planoMes = null; }
     // 4 números para o cartão do Portal
     const cur = porMes.find(x => x.mes === mk) || {};
     const corMeta = q => ({ ok: 'good', warn: 'warn', crit: 'bad' })[Engine.sem(q, st.semaphore)] || '';   /* N-COR: a faixa da Administração */
@@ -80025,8 +80038,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "5b08e9fec5c227718fb473c157ab783ff930ba8fbd0dceb36659c408f1c75d86",
-      "bytes": 3227481
+      "sha256": "3943d70fa88c945aa1ddf813d9f5b77d7cb9a985f06278233895e00b183f26dd",
+      "bytes": 3229518
     },
     {
       "id": "perdas",
@@ -80088,7 +80101,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "e65600c9fe95cd07bde63eba778095cbb35a48ca6d777748d3777a3ffbb86ebf",
+  "enginesSha256": "4328b8c76aaeba96b55a651b20190f2c24e452149fa08c46827f280169e64265",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
