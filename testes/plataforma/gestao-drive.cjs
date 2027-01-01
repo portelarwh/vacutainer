@@ -86,6 +86,12 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     const r5 = await adm.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r5.publicados, 3);
     const r6 = await cli.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r6.novos, 3);
     console.log('ok 3 dias parados sobem de uma vez e o cliente baixa só esses 3');
+    /* LOTES-CELULAR: data de origem nova, com a mesma lista, não reenvia o dia; lista mudada reenvia só o dela; o dia publicado leva a data de origem */
+    { const dias = ['2026-12-12', '2026-12-13'], lota = (h, lote) => adm.evaluate(async ([dias, h, lote]) => { const em = '2026-12-14T' + h + ':00:00Z'; for (const dia of dias) await VAC_GESTAO._gravar({ dia, plataforma: { oee: 70, lotes: { dia, itens: [{ lote: dia === dias[1] ? lote : 'A' }], trocas: [], setups: [], em, h: dia === dias[1] ? lote : 'A' } }, plataformaEm: em }); return (await VAC_GESTAO.atualizar()).publicados; }, [dias, h, lote]);
+      assert.equal(await lota('11', 'B'), 2); assert.equal(await lota('12', 'B'), 0, 'mesma lista com data nova não é reenviada'); assert.equal(await lota('13', 'C'), 1, 'só o dia da lista que mudou');
+      const desfaz = h => adm.evaluate(async h => { const em = '2026-12-14T' + h + ':00:00Z'; await VAC_GESTAO._gravar({ dia: '2026-12-12', plataforma: { oee: 70, lotes: { dia: '2026-12-12', itens: null, trocas: [], setups: [], em, h: 'n' } }, plataformaEm: em }); return (await VAC_GESTAO.atualizar()).publicados; }, h);
+      assert.equal(await desfaz('14'), 1, 'importação desfeita avisa os outros celulares'); assert.equal(await desfaz('15'), 0, 'uma vez só');
+      assert.equal(JSON.parse(drive.Gestao.get('2026-12-13.json').c).plataforma.lotes.em, '2026-12-14T13:00:00Z'); await cli.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(await cli.evaluate(async () => (await VAC_GESTAO.dias()).find(d => d.dia === '2026-12-13').plataforma.lotes.itens[0].lote), 'C'); console.log('ok lotes: o Drive só recebe de novo o dia em que a lista mudou'); }
 
     // 4b. o técnico corrige a data do atendimento a2 (13 → 14): sai do dia 13 e entra no 14, sem cópia
     por('', 'backup-linha-L1-tec1-2026-12-18.json', JSON.stringify(backup('tec1', '2026-12-18T18:00:00Z', [], [atend('a2', '2026-12-14', '2026-12-18T09:00:00Z', 'concluida')], [])));
