@@ -1,15 +1,17 @@
 // Tempo de cada passo de test:plataforma, medido no CI. A divisão em fatias usa estes tempos (scripts/testar-plataforma.mjs --fatia).
-// Atualizar: node scripts/tempos-testes.mjs <pasta com os logs dos jobs "plataforma" de UMA execução verde>. Passo sem tempo medido conta a mediana.
+// Atualizar: node scripts/tempos-testes.mjs <pasta com os logs dos jobs "testes" de UMA execução verde>. Passo sem tempo medido conta a mediana.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 export const ARQ=path.join(path.dirname(fileURLToPath(import.meta.url)),'tempos-testes.json');
 export const lerTempos=()=>JSON.parse(readFileSync(ARQ,'utf8'));
 export const PISO_S=1;   // todo passo gasta algo para abrir o Node
+// tempo medido do passo; sem medida, a mediana
+export const segundos=(nome,tempos=lerTempos())=>{const v=Object.values(tempos).sort((a,b)=>a-b);return Math.max(PISO_S,tempos[nome]??(v.length?v[v.length>>1]:PISO_S));};
 // Divide em m fatias equilibradas: do passo mais demorado ao mais rápido, cada um na fatia mais leve até ali. Devolve, por fatia, os índices em ordem.
-export function dividir(nomes,m,tempos=lerTempos()){
- const med=Object.values(tempos).sort((a,b)=>a-b),padrao=med.length?med[med.length>>1]:PISO_S;
- const L=nomes.map((n,i)=>({i,s:Math.max(PISO_S,tempos[n]??padrao)})).sort((a,b)=>b.s-a.s||a.i-b.i);
+// Com paralelo K, um passo comum ocupa 1/K da máquina; o de sozinhos ocupa a máquina inteira. s = tempo previsto da fatia.
+export function dividir(nomes,m,tempos=lerTempos(),{paralelo=1,sozinhos=new Set()}={}){
+ const L=nomes.map((n,i)=>({i,s:segundos(n,tempos)/(sozinhos.has(n)?1:paralelo)})).sort((a,b)=>b.s-a.s||a.i-b.i);
  const F=Array.from({length:m},()=>({s:0,L:[]}));
  for(const p of L){let k=0;for(let j=1;j<m;j++)if(F[j].s<F[k].s)k=j;F[k].s+=p.s;F[k].L.push(p.i);}
  return F.map(f=>({s:f.s,indices:f.L.sort((a,b)=>a-b)}));

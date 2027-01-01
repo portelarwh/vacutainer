@@ -75,7 +75,7 @@ npm run lint:regras
 npm run auditar:docs
 ```
 
-`npm run lint` (estilo) ainda tem erros antigos em testes e scripts e não é exigido no CI; não acrescente erros novos. Na CI, `test:plataforma` roda em fatias paralelas (`--fatia N/M`); local, rode sem argumento.
+`npm run lint` (estilo) ainda tem erros antigos em testes e scripts e não é exigido no CI; não acrescente erros novos. No CI, as suítes da plataforma e dos motores rodam juntas em fatias (`--regras --fatia N/M --paralelo K`); local, rode sem argumento. O teste novo ou alterado roda também no trabalho `rapido`, que responde em poucos minutos. Teste que mede tempo de resposta entra em `SOZINHOS` (`scripts/testar-plataforma.mjs`), para não ter vizinho na máquina.
 
 Use Node 22. Playwright é dependência de teste; Python, Vite e TypeScript foram retirados do processo. Exceção única: `scripts/celular-icones.py` (Python com Pillow) só gera os ícones PNG do app Linha quando a logo muda; fica fora do produto, do build e dos testes. npm run build confere a fonte executável, sem gerar outro HTML. Para visualizar por HTTP local durante desenvolvimento, npm run dev e http://127.0.0.1:5173/?demo=1. Produção continua por arquivo, sem servidor.
 
