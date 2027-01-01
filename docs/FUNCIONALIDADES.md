@@ -879,7 +879,7 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Registro de agora:** os botões da OS, da anomalia e da TAG procuram o registro na base na hora do clique. Se ele saiu, se a situação da OS não é mais a que estava na tela ou se a anomalia já ganhou OS, um aviso diz e nada é gravado.
 - **Editar OS:** grava só os campos mexidos; sem mudança, não grava. O que outra estação mudou nos outros campos fica.
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
-- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou e cai num registro que outra estação mudou ou excluiu não age: aviso e tela nova. Teste `producao-clique-redesenho`.
+- **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou abre a janela com o que está na base agora, mesmo que o registro tenha mudado, por outra estação ou pela própria pessoa. Só é recusado, com aviso e tela nova, quando o registro foi excluído ou quando o botão gravaria na hora uma sugestão (responsável, dia sem produção prevista) por cima do que outra pessoa pôs. Teste `producao-clique-redesenho`.
 - **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
 - **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
@@ -1167,6 +1167,29 @@ Antes, a linha que saía da lista ativa da trilha (Administração 3.000, cadast
 - Antes, a casca lia a base recém-criada como "não publica um resumo compatível" e o chip ficava em "Erro a conferir" até a próxima gravação.
 - **Teste:** `base-vazia`.
 
+## N-MTBF · MTBF com "poucos dados" e sem desconto em dobro (01/01/2027)
+
+Autorização A8 de [PLANO-ENTREGAS-2027](PLANO-ENTREGAS-2027.md#7-autorizações-pedidas). Conta à mão nos testes `paradas-mtbf-cobertura` e `paradas-cobertura-dado`.
+
+- **Turno com dado:** foi lançado na Produção, ou o dia está coberto por uma importação do Forms sem erro (a mesma regra da comparação antes e depois), ou há parada registrada nele, de qualquer máquina. Turno aberto sem lançamento não conta; turno marcado como sem produção não programada conta.
+  - A Produção publica 120 dias e o Paradas mostra 13 meses. Com o Forms importado, o número do mês antigo não some. Mês antigo só com paradas lançadas à mão vale pelos turnos com parada.
+  - O export `tempoProgramadoTurnos` da Produção ganhou `semLancamento: true` (aditivo) no turno aberto sem lançamento.
+- **Poucos dados:** com menos da metade dos turnos do período com dado, o MTBF mostra "poucos dados" e diz quantos turnos têm dado. Metade exata mostra o número. Sem quebra continua "—".
+- **Desconto único:** a hora em que a linha e a máquina pararam juntas sai uma vez só do tempo de operação. O "MTBF da linha" une também as máquinas: duas paradas na mesma hora descontam uma vez, e as quebras das duas contam. Parada sem horário que feche com os minutos soma como veio.
+- **Onde:** Visão geral, Equipamentos, detalhe do equipamento, relatório do Paradas e ficha do Equipamentos. No resumo publicado, `mtbfH` sai nulo com `mtbfPoucosDados: true` (aditivo).
+- **Mês do gráfico:** o clique no mês corrente filtra até hoje, não até o dia 31. Tela, relatório e resumo publicado dão o mesmo número.
+- **Não mudaram:** MTBS (segue descontando linha e máquina em separado; D31 em PENDENCIAS), MTTR, quebras, tempo parado, disponibilidade e a comparação antes e depois da ação.
+- **Ficha do equipamento:** "Parado" diz "da Produção" e "Paradas" diz "do módulo Paradas". Sem o resumo do Paradas, "—".
+
+## PARADAS-DIA · Atalhos do dia, código com busca e meta no Resumo (01/01/2027)
+
+- **Paradas, filtro:** Hoje, Ontem e 7 dias (hoje e os 6 anteriores), pelo dia da planta. A lista Atalho continua contando a partir do último dia com parada.
+- **Dia virando:** com Hoje, Ontem ou 7 dias ligado, o período acompanha o dia da planta. Data mudada à mão fica como está.
+- **Período sem nenhuma parada:** com turno com dado (regra do N-MTBF) ou dia sem produção, a Visão geral e o relatório mostram zero. Sem dado nenhum, "—". Com dado em parte do período, zero e quantos turnos têm dado.
+- **Lançar parada:** o código vem de uma lista com busca por nome, número ou letras, com os da máquina primeiro. Velocidade e Qualidade ficam fora, como na ficha da parada.
+- **Relatórios › Resumo da linha (tela, CSV, HTML e PDF):** OEE e Produção boa dizem a meta publicada, a mesma do resumo executivo. Sem meta publicada, não dizem nada.
+- **Teste:** `paradas-dia`.
+
 ## MAN-TEMPO · Dois tempos no atendimento: total e conserto · plataforma 3.2.154, Equipamentos 3.9.0, Linha 2.43.0 (22/12/2026)
 
 Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1 h 30 foi monitoramento ou acompanhamento.
@@ -1190,7 +1213,14 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
 - **Versões misturadas:** o conserto é lido da revisão guardada do pacote (`revisao.conteudo`), conferido contra o total. `consertoMin` só vale se não houver revisão, porque a plataforma anterior corrige a revisão e deixa o campo velho.
 - **Não mudaram:** MTTR, MTBF, disponibilidade, Paradas, OEE, Rotina do dia, exports e `schemaVersion`. Pacote e base antigos abrem como "não informado".
 - **Implantação:** todos os computadores juntos e depois o Linha de todos os celulares, primeiro o do ADM. Com versões misturadas nada se perde, mas a plataforma anterior ignora o conserto e pode recusar a conclusão de um pendente corrigido na nova.
-- **Testes:** `man-conserto` (celular) e `man-tempos` (plataforma e Indicadores).
+- **No computador (01/01/2027):** Concluir, na OS, abre uma janela com "O que foi feito" e "Tempo de conserto (min)". Os dois são opcionais: em branco, a OS conclui como antes, sem apontamento.
+  - Grava um apontamento com `txt`, `porId` e `consertoMin` (campo aditivo, fora de `cel`), na mesma alteração que muda a situação. Zero vale (só acompanhou); em branco nunca vira zero.
+  - Aparece no detalhe e na lista da OS como "Conserto na conclusão". Concluir de novo depois de reabrir soma.
+  - Não há início e fim, então não entra no acompanhamento nem em "Tempo dos atendimentos", que é só do celular. MTTR e exports não mudam.
+  - Ao concluir, a base é lida de novo. Se outra estação mudou a OS com a janela aberta, avisa, nada é gravado e o texto continua na janela.
+  - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
+  - Uma janela de Concluir por vez, também pelo teclado.
+- **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
 
 ## HIST-CAD · Cadastro na releitura e histórico da auditoria · plataforma 3.2.152 (22/12/2026)
 
@@ -2000,6 +2030,7 @@ Versões desta entrega: casca 1.1.1, Portal 1.9.41, Produção 2.4.79, Waste 1.1
 - **Registro do backup** (`vacBackupRegistro`, em comum/bases): cada módulo aguarda o registro do resultado diário (ok/falha, erro, pessoa/ID e versão). Cada perfil do navegador escreve `00. Backups/<módulo>/registro-backup-<id>.log`, com até 50 linhas; `id` identifica o perfil na pasta, não o equipamento físico. Uma fila e Web Locks serializam abas do mesmo perfil. Sem suporte/permissão a Web Locks, o nome inclui ID de instância para separar escritores. `registrar()` devolve `registroArquivo`, `estacao` e `soLocal`; erro ao escrever o log mantém o resultado no cache local e `erroRegistro`. A extensão .log não conta como backup e nenhuma base JSON muda de formato.
 - `ler(pagina, dir)` é somente consulta: consolida logs por estação, o legado `registro-backup.log` e o último ok/falha do navegador, elimina cópias do mesmo evento e devolve `registros`, `ok`, `falha`, `aberta` e `erroLeitura`. Erro de leitura/linha inválida vira aviso, sem esconder outros logs. Falha com horário maior ou igual ao último ok permanece aberta: relógios empatados entre estações não provam recuperação. O Portal mostra aviso crítico e pendência urgente. Sem rede, o registro local não está disponível às outras estações e não é reenviado automaticamente; uma nova tentativa de backup gera outro evento. Produção mantém a regra existente de impedir gravação quando o próprio backup falha.
 - **Cenário da demonstração**: `node scripts/cenario-demo.cjs --gravar` abre cada módulo em demonstração, aplica pelo código da página os dados fictícios que faltavam (caixas do MES pelo importador, lote confirmado no dia, desvio da KKBC dividido em estrutura/empregado/preço, lote no PCP do Gel, data de leitura da produção pelo Gel) e grava as bases e exports atuais com as datas de volta ao dia de referência.
+  - **Plano do mês (CENARIO-PLANO, 01/01/2027):** a cada vez, o gerador refaz o plano fictício para o mês inteiro, com a conta da Produção, e a produção fictícia (um dia) fica em 96% do esperado. Antes, refeito no dia 1º, dava 2.600%. A demonstração aberta dias depois refaz o plano com a data aberta (`planoDia` no cenário). `--dia=AAAA-MM-DD --saida=arquivo` gera como se fosse outro dia, sem gravar. Teste: `cenario-plano`.
 - **Paradas 1.2.12**: na demonstração a 1ª tela era montada antes do kit carregar (vacLayout); agora espera o documento terminar.
 - **Testes sem internet**: `testes/http-local.cjs` atende as bibliotecas pela CDN com os blocos `biblioteca/*` e reprova qualquer outro pedido à internet.
 

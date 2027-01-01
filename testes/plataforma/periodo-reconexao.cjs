@@ -47,14 +47,22 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
       await f.locator('#gFilters [data-qp="7"]').first().click(); await p.waitForTimeout(600); const sete = await per(); assert.notEqual(sete[0], ctx.from);
       await f.evaluate(ctx => vacPagina.ir('overview', '', ctx, { religou: true }), ctx); await p.waitForTimeout(2500); assert.deepEqual(await per(), sete);
     });
-    const posto = async () => { await p.waitForTimeout(600); const l = f.locator('#gFilters [data-qp="7"]').first(); await l.scrollIntoViewIfNeeded(); const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };   /* o clique sai na hora, sem a espera do localizador */
+/* o clique sai na hora, sem a espera do localizador. A posição é medida logo antes, com o botão por cima naquele ponto: medida antes de a tela se redesenhar, o clique caía num cartão */
+    const prepara = async () => { await p.waitForTimeout(600); await f.locator('#gFilters [data-qp="7"]').first().scrollIntoViewIfNeeded(); };
+    /* se a tela se redesenhou entre a medida e o aperto e o aperto caiu fora do botão, mede de novo; aperto no botão sem clique é clique perdido e reprova */
+    const clica7 = async () => { for (let i = 0; i < 20; i++) {
+      const q = await f.evaluate(() => { const b = document.querySelector('#gFilters [data-qp="7"]'), r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, q = window.frameElement.getBoundingClientRect(), no = document.elementFromPoint(x, y); window.__no7 = {};
+        if (!window.__ouve7) { window.__ouve7 = 1; for (const t of ['pointerdown', 'click']) addEventListener(t, e => { if (e.target.closest('[data-qp="7"]')) { if (window.__no7) window.__no7[t] = 1; } else if (t === 'click' && window.__no7 && !window.__no7.pointerdown) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); }   /* o clique que caiu fora não age */ return b.contains(no) ? [q.x + x, q.y + y] : null; });
+      if (!q) { await p.waitForTimeout(20); continue; }
+      await p.mouse.click(...q); const no = await f.evaluate(() => window.__no7); if (!no.pointerdown) continue; assert.equal(no.click, 1, 'o aperto no botão virou clique'); await f.evaluate(() => { window.__no7 = null; }); return; }
+      assert.fail('o botão "7 dias" não ficou à vista'); };
     /* PERIODO-CLIQUE: o último clique vence, mesmo antes de a espera acabar (1 s) */
     for (const religa of [true, false]) await caso('4 "7 dias" clicado logo depois de a janela fechar' + (religa ? ' e a casca religar' : '') + ': fica', async () => {
-      const ctx = { from: '2026-02-0' + (religa ? 2 : 3), to: '2026-02-15', turno: '' }, q = await posto(); await abreEsperando(ctx, religa); if (!religa) await f.evaluate(() => document.getElementById('janelaTeste').remove());
-      await p.mouse.click(...q); const sete = await per(); assert.ok(![ctx.from, '2026-01-01'].includes(sete[0])); await p.waitForTimeout(2500); assert.deepEqual(await per(), sete);
+      const ctx = { from: '2026-02-0' + (religa ? 2 : 3), to: '2026-02-15', turno: '' }; await prepara(); await abreEsperando(ctx, religa); if (!religa) await f.evaluate(() => document.getElementById('janelaTeste').remove());
+      await clica7(); const sete = await per(); assert.ok(![ctx.from, '2026-01-01'].includes(sete[0])); await p.waitForTimeout(2500); assert.deepEqual(await per(), sete);
     });
     await caso('5 depois do "7 dias", o período escolhido na casca vence', async () => {
-      const ctx = { from: '2026-02-01', to: '2026-02-15', turno: '' }, novo = { from: '2026-04-01', to: '2026-04-10', turno: '' }, q = await posto(); await abreEsperando(ctx, true); await p.mouse.click(...q); await f.evaluate(c => vacPagina.periodo(c), novo); await p.waitForTimeout(2500); assert.deepEqual(await per(), [novo.from, novo.to]);
+      const ctx = { from: '2026-02-01', to: '2026-02-15', turno: '' }, novo = { from: '2026-04-01', to: '2026-04-10', turno: '' }; await prepara(); await abreEsperando(ctx, true); await clica7(); await f.evaluate(c => vacPagina.periodo(c), novo); await p.waitForTimeout(2500); assert.deepEqual(await per(), [novo.from, novo.to]);
     });
     await caso('6 clique que não mexe no período e troca feita pela própria página: o da casca entra', async () => {
       const ctx = { from: '2026-02-04', to: '2026-02-15', turno: '' }; await abreEsperando(ctx, true); await f.evaluate(() => { App.filters.from = '2026-01-05'; }); await p.mouse.click(700, 990); await p.waitForTimeout(2500); assert.deepEqual(await per(), [ctx.from, ctx.to]);

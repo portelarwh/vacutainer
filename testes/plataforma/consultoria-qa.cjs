@@ -29,15 +29,21 @@ const CASOS = {
   // MOT-01: no mês corrente, MTBF/disponibilidade publicados não contam dias futuros como tempo programado
   async 'MOT-01 paradas mês corrente até hoje'(b, porta) {
     const { page, f, erros } = await casca(b, porta, '#/paradas', 'Módulo Paradas');
-    const r = await f.evaluate(() => {
+    // dois casos: tempo estimado pelo cadastro dos turnos (o de sempre; o Forms importado cobre o mês, N-MTBF 01/01/2027) e tempo medido pela Produção
+    for (const medido of [false, true]) {
+    const r = await f.evaluate(medido => {
+      Store.data.importacoes = medido ? [] : [{ id: 'imp-mes', de: '2026-11-01', ate: '2026-11-27', erros: 0 }];
+      if (medido) Ext.oee = { ...(Ext.oee || { exportsVersion: 1 }), tempoProgramadoTurnos: Array.from({ length: 27 }, (_, i) => Cad.turnos().map(t => ({ dia: '2026-11-' + String(i + 1).padStart(2, '0'), turno: t.codigo, minutosProgramados: 480, semProducao: null, fechado: true }))).flat() };
       const ex = calcExports(Store.data), eq = ex.porEquipamentoMes.find(x => x.mes === '2026-11' && x.equipamento === 'EQ03');
       const L = eventosTodos().filter(e => e.dia.slice(0, 7) === '2026-11' && e.equipamento === 'EQ03');
       const hoje = statsEquip(L, '2026-11-01', '2026-11-27')[0], mes = statsEquip(L, '2026-11-01', '2026-11-30')[0];
-      return { pub: eq && eq.mtbfH, hoje: hoje && hoje.mtbf, mes: mes && mes.mtbf };
-    });
+      return { pub: eq && eq.mtbfH, hoje: hoje && hoje.mtbf, mes: mes && mes.mtbf, fonte: hoje && hoje.fonte };
+    }, medido);
+    assert.equal(r.fonte === 'OEE', medido, 'fonte do tempo: ' + r.fonte);
     assert.ok(r.pub != null && r.hoje != null, 'EQ03 publicado em nov/26');
     assert.equal(r.pub, r.hoje, 'MTBF publicado usa o período até hoje');
     assert.notEqual(r.hoje, r.mes, 'o cenário distingue até hoje × mês inteiro');
+    }
     assert.deepEqual(erros, []); await page.close();
   },
   // MOT-03: sem coluna ID, duas paradas iguais em horários diferentes viram dois eventos
