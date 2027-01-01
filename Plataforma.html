@@ -6032,7 +6032,7 @@ const Store={B:null,mode:'local',dir:null,mod:0,pending:false,pendFrom:0,err:'',
  /* SUMIU-NA-ESCRITA (24/12/2026): a base saiu da pasta (ou ficou com 0 byte): nada é criado no lugar dela, a alteração fica pendente e o motivo aparece em português */
  sumiu:e=>vacNaoAchou(e)?new Error(PAGE.baseFile+' sumiu da pasta ou está com 0 byte: nada foi gravado. A alteração continua guardada neste computador; confira a pasta.'):e,
  async writeRemote(nova=false){if(this.formato)throw new Error(this.formato);const day=todayISO(),k='vac.bkp.'+PAGE.id;
-  if((this._copiaFeita||localStorage.getItem(k))!==day){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);try{localStorage.setItem(k,day);this._copiaFeita=''}catch(e){this._copiaFeita=day/* MEMORIA-CHEIA: a cópia foi feita; só a marca do dia não coube, e vale nesta página */}await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
+  if(localStorage.getItem(k)!==day&amp;&amp;!(this._copia&amp;&amp;this._copia.day===day&amp;&amp;this._copia.dir===this.dir)){const nm=PAGE.baseFile.replace('.json','')+'_'+day+'.json',dir=()=>this.sub(PAGE.backupDir);try{const r=await this.readFile(PAGE.baseFile);await this.writeFile(await dir(),nm,r.text);try{localStorage.setItem(k,day)}catch(e){this._copia={day,dir:this.dir}/* MEMORIA-CHEIA: a cópia foi feita; só a marca do dia não coube, e vale nesta página, para esta pasta */}await vacBackupRegistro.registrar('portal',{ok:true,arquivo:nm,dir})}catch(e){/* 1.9.40 · a falha do backup diário fica registrada (Portal › Versões) */await vacBackupRegistro.registrar('portal',{erro:e,dir})}}
   let ja='',lido=null;try{const r=await vacLerFirme(()=>this.readFile(PAGE.baseFile));ja=r.text;if(r.file.size)lido={m:r.mod,s:r.file.size,t:ja}}catch(e){if(!nova||!vacNaoAchou(e))throw e}
   if(ja!==(nova?'':this._lido))return this.readRemote();
   /* RESTAURA-JANELA (24/12/2026): conferida de novo no instante da escrita (vacEscreverSeIgual, como no cadastro). Mudou: nada é escrito e segue o mesmo caminho acima (Restaurar cópia recusa; as outras alterações são reaplicadas sobre a base nova) */
@@ -32668,8 +32668,8 @@ const bkNome=(tipo)=>{const b=PAGE.baseFile.replace(/\.json$/i,''),d=todayISO(),
 /* COPIA-DIA (23/12/2026): a cópia do dia é feita antes da leitura que antecede a gravação. Antes ficava entre a última leitura e a escrita,
    e o que outra estação gravava nesse intervalo saía do arquivo. Só depois de uma leitura que deu certo (dados = a base lida; sem a pasta não tenta
    nem registra falha a cada sincronização). Devolve true quando gravou a cópia: quem chamou relê a base. */
-async function copiaDia(raiz,dados){const day=todayISO();if(!raiz||!dados||(copiaDia.feita||localStorage.getItem('perdas.bkp'))===day)return false;
- const nm=bkNome('diario'),dir=()=>subDir(PAGE.backupDir,true,raiz);try{await writeFile(await dir(),nm,JSON.stringify(dados));try{localStorage.setItem('perdas.bkp',day);copiaDia.feita=''}catch(e){copiaDia.feita=day/* MEMORIA-CHEIA: a cópia foi feita; só a marca do dia não coube, e vale nesta página */}await vacBackupRegistro.registrar('perdas',{ok:true,arquivo:nm,dir});return true}catch(e){/* 1.12.9 · falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar('perdas',{erro:e,dir});return true}}   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
+async function copiaDia(raiz,dados){const day=todayISO();if(!raiz||!dados||localStorage.getItem('perdas.bkp')===day||copiaDia.dia===day&amp;&amp;copiaDia.raiz===raiz)return false;
+ const nm=bkNome('diario'),dir=()=>subDir(PAGE.backupDir,true,raiz);try{await writeFile(await dir(),nm,JSON.stringify(dados));try{localStorage.setItem('perdas.bkp',day)}catch(e){copiaDia.dia=day;copiaDia.raiz=raiz/* MEMORIA-CHEIA: a cópia foi feita; só a marca do dia não coube, e vale nesta página, para esta pasta */}await vacBackupRegistro.registrar('perdas',{ok:true,arquivo:nm,dir});return true}catch(e){/* 1.12.9 · falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar('perdas',{erro:e,dir});return true}}   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
 /* RESTAURA-JANELA (24/12/2026) e WASTE-CONFERE (25/12/2026): lido = o arquivo da última leitura (null = criar a base). Se ele mudou ou saiu da pasta desde
    então, nada é escrito (vacEscreverSeLido) e sai BASE_MUDOU: quem chama relê e reaplica a alteração sobre o que a outra estação gravou, até
    VAC_MUDOU_VEZES; depois ela espera na fila e a página tenta de novo sozinha (mudouSempre). Base que sumiu não é recriada */
@@ -78897,8 +78897,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "b552d0dffa97100e7697d207d3221bdfe7e4f1dfdc89c39a5cb794cc324a0b40",
-      "bytes": 1399467
+      "sha256": "b3f75999827154cb6559870209ee1c2863ff37af31b3b06162492cf94b515198",
+      "bytes": 1399507
     },
     {
       "id": "gel",
@@ -78946,14 +78946,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "95d2c5e6f80b9aa7360fc530d2128b3b423250ec14087293d7d5115a99c62c68",
-      "bytes": 2064516
+      "sha256": "1be833cfa5d87b5f99f8575694c2bf0fd949e6b6009b1ebc9e5151504be4f5ab",
+      "bytes": 2064570
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "dfcca6e04bdc9c547ea46c4707ab5aa2f2a9305535608f6ceef5f447d075326b",
+  "enginesSha256": "70f865832ce7aa3dc13f93c448b5c51baabb79138698ff493ca9d3a6e8bba7e2",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

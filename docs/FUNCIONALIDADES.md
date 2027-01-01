@@ -1,8 +1,23 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2026-12-25
+Estado: vigente · atualizado 2027-01-01
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## SENHA-4 · Senha de 4 números e sessão sem prazo · 01/01/2027
+
+Autorização A1 do [plano de entregas](PLANO-ENTREGAS-2027.md), seção 4.1. A senha do aplicativo do celular não entra aqui.
+
+- **Senha:** 4 números. Iguais (1111) ou em sequência (1234, 4321, 7890) são recusados. Cinco erros bloqueiam o ID naquele computador por 5 minutos. A provisória do administrador também tem 4.
+- **Quem tem a de 6:** digita a antiga uma última vez e cria a de 4 na mesma janela. Se não puder criar agora (pasta fora do ar), toca em **Entrar e criar depois**; a janela pede de novo na próxima entrada. Sem acertar a antiga, ninguém passa. No cadastro, a senha nova traz `tam: 4` (campo aditivo); sem o campo, é a de 6.
+- **Sessão:** não acaba por tempo. Só em **Sair** ou **Trocar usuário**. A sessão gravada por versão anterior (com `ate`) vale até o prazo dela e, vencida, não volta a valer.
+- **Edição do cadastro liberada com a senha de edição:** vale em todas as abas até **Bloquear**, **Sair** ou **Trocar usuário**. Entrar de novo, mesmo com a mesma pessoa, começa bloqueado.
+- **Virada do turno:** a barra do topo pergunta "Você ainda é Fulano?", com **Sim** e **Trocar**. Em tela estreita, a pergunta fica numa tira abaixo da barra. Ela não fecha nada nem impede nada. **Sim** vale até a virada seguinte. Sem turno cadastrado, pergunta 12 h depois. Não aparece na demonstração nem na consulta.
+- **Entre computadores:** a sessão e a edição liberada ficam só no navegador. Na pasta não há reserva nem trava, então uma máquina parada ou desligada não prende as outras; quem grava relê e confere o arquivo (contrato 3).
+- **Pasta que não responde ao gravar a própria senha:** a janela espera até 30 s e volta a atender, dizendo que a senha não foi confirmada. Ninguém entra antes da confirmação, e a alteração sai da fila: não é gravada sozinha depois. Se a senha já tinha entrado e só a conferência demorou, um aviso diz que ela já vale. Quem recarrega no meio volta à janela do login, com o aviso de que a gravação foi interrompida. A senha trocada em outro computador enquanto a janela estava aberta não é sobrescrita.
+- **Memória do navegador cheia:** as senhas erradas contam também na aba, e o bloqueio acontece; a troca de pessoa que não coube deixa a anterior inteira. Nos módulos, o backup diário feito (Waste e Administração) é registrado como feito, e a "Linha de 80 %" das Paradas liga e desliga.
+
+Limite: 4 números dizem quem é a pessoa; não são proteção forte ([MODELO-DE-ACESSO](MODELO-DE-ACESSO.md)). Testes: `senha-quatro`, `sessao-sem-fim`, `memoria-cheia`, `tlogin`, `auth`.
 
 ## EQUIPE-NA-OPERACAO · Linha: o recado do turno anterior chega sozinho ao celular que só usa a Operação (28/12/2026; em revisão)
 
@@ -849,8 +864,8 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **O que é a mesma vigência:** mesma data, formato e carimbo de criação (no Gel, `em`). Vigências criadas pelas duas pessoas na mesma data são diferentes, também sem carimbo (perdas teóricas do Gel). Só a vigência que já existia e foi ajustada pelas duas fica para quem grava decidir.
 - **Restauração de backup em conflito:** continua possível, com aviso de que apaga tudo o que foi gravado depois do pedido. O botão é "Restaurar mesmo assim".
 - **Desbloqueio:** todo desbloqueio do cadastro com senha vai para a auditoria. A senha não é registrada. A edição não é liberada para quem não grava na Administração, com o cadastro ainda não lido ou com problema, ou se o registro for recusado.
-- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera por 30 min só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Desde a 3.2.194 vale também depois que a casca relê a pasta (CAD-SUMIU-CASCA). "Esqueci a senha" não grava e diz quem pode recriar.
-- **Linha 360°, alterações que esperam um ponto:** com a sessão vencida, ninguém descarta, nem as próprias; a página pede para entrar de novo.
+- **Arquivo do cadastro fora da pasta (ou com 0 byte):** a senha, conferida pela cópia local, libera, até Bloquear, Sair ou Trocar usuário, só Recriar a partir da cópia local e Restaurar em Backups, para quem edita o assunto Sistema. O resto da edição espera o arquivo voltar. O desbloqueio entra na auditoria junto com a recriação. Desde a 3.2.194 vale também depois que a casca relê a pasta (CAD-SUMIU-CASCA). "Esqueci a senha" não grava e diz quem pode recriar.
+- **Linha 360°, alterações que esperam um ponto:** sem ninguém na sessão, ninguém descarta, nem as próprias; a página pede para entrar de novo.
 - **Frequências de importação:** salvar e voltar ao padrão exigem permissão de editar o assunto Sistema.
 - **NAV-ENCOLHE (casca):** quando o conteúdo encolhe com a página rolada, o quadro só diminui até onde a rolagem não recua; o resto sai quando a pessoa rola. Isso vale se pelo menos 2/3 da tela ficam com conteúdo, ou se o recuo seria de até 120 px; senão encolhe tudo, como antes. O Voltar e o F5 guardam só a posição que existe sem essa folga.
 - Testes: `adm-conflito-vigencia`, `adm-desbloqueio`, `nav-encolhe`, `cad-perdidas-24h`, `vira-aviso`.
@@ -1886,7 +1901,7 @@ Autorizados pelo responsável em 26/11/2026 (decisões 5, 7 e 9 de `CONFIGURACOE
 ## Primeiro uso: cadastro inicial com o primeiro administrador · Administração 1.9.89, plataforma 1.8.70 (26/11/2026)
 
 - Problema: numa pasta sem cadastro, a gravação exigia sessão e a sessão depende do cadastro; "Criar cadastro vazio" era recusado (a recusa chegava como `NotFoundError`).
-- Decisão do responsável (26/11/2026): a Administração cria o primeiro administrador. `cadCriarInicial` grava uma operação `carga` com `origem: 'bootstrap'` (um usuário ADMIN com senha de 6 números, perfis padrão, nenhuma outra tabela). A guarda do quadro (runtime) libera só `00. Bases` e `vacutainer-cadastros.json` (arquivo novo e vazio) enquanto `vacPagina.filaBootstrap()` for verdadeira; o documento é conferido por `validarDocumentoInicial` (rev 1, `appVersion`, mesmo conteúdo da operação). Com o cadastro criado, a exceção deixa de valer (`Cad.fonte !== 'nenhum'`).
+- Decisão do responsável (26/11/2026): a Administração cria o primeiro administrador. `cadCriarInicial` grava uma operação `carga` com `origem: 'bootstrap'` (um usuário ADMIN com senha de 4 números, perfis padrão, nenhuma outra tabela). A guarda do quadro (runtime) libera só `00. Bases` e `vacutainer-cadastros.json` (arquivo novo e vazio) enquanto `vacPagina.filaBootstrap()` for verdadeira; o documento é conferido por `validarDocumentoInicial` (rev 1, `appVersion`, mesmo conteúdo da operação). Com o cadastro criado, a exceção deixa de valer (`Cad.fonte !== 'nenhum'`).
 - A casca ganhou o botão "Criar o cadastro inicial (primeiro administrador)" no cartão "Cadastro não encontrado" e `vacAppHost.sairConsulta()`, usado depois da criação para a tela pedir ID e senha. A senha de edição inicial (`seguranca`) saiu da criação: o perfil ADMIN edita sem ela.
 - Prova: `testes/plataforma/primeiro-uso.cjs` (pasta nova → cadastro inicial → entrar → cadastrar → Produção monta; sem sessão e com o cadastro criado nada grava).
 
@@ -2131,7 +2146,7 @@ Layout aprovado pelo responsável: as abas Lançamento e Hora a hora viram uma s
 
 Pedido do responsável: ao abrir, a plataforma só aparece depois do login ou da escolha "Entrar só para consulta".
 - **Casca (`modulo/App`):** tela de entrada em três passos: abrindo; sem pasta (Conectar ou Reconectar a pasta da linha); login. Fundo `Marca/login.png` ou `login.svg` desfocado, ou o azul da marca. Botões "Entrar só para consulta" e "Ver a demonstração". Ao entrar, a plataforma abre na página que estava no endereço.
-- **O login continua sendo do `vacLogin`** (contrato: a casca não cria sessão). No passo login, a casca abre a Administração atrás da tela e chama `vacAutenticacao.porta(true)` (comum/interface): a Administração mostra só a janela de login, centrada e com o fundo transparente, sobre a tela de entrada. Primeiro acesso, troca de senha, bloqueio por erros e sessão até o fim do turno não mudam.
+- **O login continua sendo do `vacLogin`** (contrato: a casca não cria sessão). No passo login, a casca abre a Administração atrás da tela e chama `vacAutenticacao.porta(true)` (comum/interface): a Administração mostra só a janela de login, centrada e com o fundo transparente, sobre a tela de entrada. Primeiro acesso, troca de senha e bloqueio por erros não mudam. Sessão e senha: [SENHA-4](#senha-4--senha-de-4-números-e-sessão-sem-prazo--01012027).
 - **Consulta:** `sessionStorage vac.platform.consulta = 1`, só nesta aba do navegador. `vacAppHost.consulta` informa as páginas, e `vacLogin.dispensado()` não abre a janela de login nelas. Sem sessão, nada é gravado (`vacPodeAqui`), como antes. O login pode ser feito depois, pelo botão da pessoa no alto.
 - **Fora da tela:** demonstração e testes automáticos (mesma regra do `vacLogin`: `navigator.webdriver`, salvo `vac.login.forcar = 1`).
 - **Revisão do PR #103 (plataforma 1.8.11):** pasta lida sem cadastro válido mostra "Cadastro não encontrado", com "Escolher outra pasta" e "Entrar só para consulta", em vez de ficar em "abrindo". No modo consulta, `vacLogin` só deixa de abrir a janela automática; o login pedido pela pessoa (`vacAutenticacao.abrir` e `vacPagina.autenticar`, com `pedido: true`) continua aberto.

@@ -1,13 +1,14 @@
 # Modelo de acesso (quem pode o quê)
 
-Estado: vigente · atualizado 2026-12-07
+Estado: vigente · atualizado 2027-01-01
 
 Decisão do responsável (26/11/2026, auditoria B02): documentar o modelo de acesso como ele é.
 
 ## O que o ID e a senha fazem
 - **Identificam** quem fez cada alteração (auditoria com nome e ID, contrato 8) e decidem **o que a tela oferece** (perfil, página inicial, o que aparece como "somente consulta").
-- A senha é de **6 números**. Só o hash (PBKDF2-SHA256, 150 mil iterações, com sal) é gravado, em `00. Bases/vacutainer-cadastros.json`.
-- A sessão vale no navegador de cada computador (`vac.sessao`) e expira.
+- A senha é de **4 números** (decisão do responsável, 01/01/2027; antes eram 6), não todos iguais nem em sequência. Só o hash (PBKDF2-SHA256, 150 mil iterações, com sal) é gravado, em `00. Bases/vacutainer-cadastros.json`. Cinco erros bloqueiam o ID naquele computador por 5 minutos.
+- A sessão vale no navegador de cada computador (`vac.sessao`) e **não expira**: acaba em Sair ou Trocar usuário. Na virada do turno, a barra do topo pergunta "Você ainda é Fulano?", sem impedir nada.
+- Num computador compartilhado, toque em **Sair** ao terminar. Isso vale ainda mais para o **ADMIN**, que edita o cadastro sem senha: quem chegar depois edita com o nome dele.
 
 ## Visão V1 (o que cada perfil vê no menu)
 Decisão do responsável (07/12/2026). A plataforma abre na **visão V1**, enxuta, para todos os perfis e para quem está sem sessão. Só o perfil **ADMIN** vê a visão completa; o botão "Ver como V1", no rodapé do menu, mostra a V1 para ele conferir. A V1 é **só filtro de menu e de abas**: não muda base, fórmula, permissão nem gravação. As permissões do perfil continuam valendo por cima, e uma página escondida não fica protegida por isso. A lista de abas e a regra ficam em [FUNCIONALIDADES › VISAO-V1](FUNCIONALIDADES.md#visao-v1--visão-v1-por-perfil--plataforma-3230-07122026).
@@ -27,8 +28,8 @@ Perfis em uso (decisão de 07/12/2026). PCP, Almoxarifado e TV continuam na list
 | Responsável | ADMIN | Visão da linha (visão completa) |
 
 ## O que o ID e a senha NÃO fazem
-- **Não protegem o arquivo.** A plataforma roda inteira no navegador, sem servidor. Quem consegue **escrever** na pasta de rede pode editar os `.json` direto e ignorar perfis e permissões. Quem consegue **ler** a pasta vê o cadastro, incluindo o hash de cada senha; com 6 números, o hash pode ser quebrado offline em minutos.
-- Por isso a senha de 6 números **não é segredo forte**: serve para saber quem foi, não para impedir um mal-intencionado com acesso à pasta.
+- **Não protegem o arquivo.** A plataforma roda inteira no navegador, sem servidor. Quem consegue **escrever** na pasta de rede pode editar os `.json` direto e ignorar perfis e permissões. Quem consegue **ler** a pasta vê o cadastro, incluindo o hash de cada senha; com 4 números, são 10 mil combinações e o hash pode ser quebrado offline em instantes.
+- Por isso a senha de 4 números **não é segredo forte**: serve para saber quem foi, não para impedir um mal-intencionado com acesso à pasta.
 
 ## A proteção real é a permissão da pasta de rede
 Recomendação de configuração (NTFS/compartilhamento):

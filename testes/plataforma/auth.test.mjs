@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sessionUser, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere } from "../../.test-cache/modulo/core/auth.mjs";
+import { sessionUser, sessaoVale, fimDoTurno, virouTurno, mayWrite, soMudaLimpeza, limpezaArquivo, limpezaConfere } from "../../.test-cache/modulo/core/auth.mjs";
 test("item 3: sem sess\xE3o, expirada, ID divergente e Consulta n\xE3o autorizam escrita", () => {
   const cad = { usuarios: [{ codigo: "01", perfil: "CONSULTA" }, { codigo: "02", perfil: "LIDER" }], perfis: [{ codigo: "CONSULTA", permissoes: { oee: { ver: true, lancar: false, fechar: false, importar: false, excluir: false, configurar: false } } }, { codigo: "LIDER", permissoes: { oee: { ver: true, lancar: true } } }] };
   const values = {};
@@ -64,4 +64,21 @@ test("CIL-08: o Líder não grava a Linha 360°; só a mudança de dia da limpez
   assert.equal(vai(comoSup(), sup), "");
   for (const fn of [mv({ lixo: "x" }), mv({ em: "2999-01-01T00:00:00.000Z" }), mv({ dia: "2026-12-14" }), mv({ porId: "1", por: "Líder F" }), (D) => { D.exports = null; }, (D) => { D.exports.falso = 1; }, (D) => { D.revBy = "Líder F"; }, (D) => { D.auditoria.at(-1).por = "Líder F"; }, (D) => { D.cil.respostas = [{ id: "2026-12-08" }]; }, (D) => { D.cil.feitos.push({}); }]) assert.notEqual(vai(comoSup(fn), sup), "", String(fn));
   assert.equal(limpezaConfere("backup", "", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "", "{}", { ...o, base: JSON.stringify(A) }), ""); assert.notEqual(limpezaConfere("backup", "{}", JSON.stringify(A), { ...o, base: JSON.stringify(A) }), "");
+});
+test("sessão sem prazo vale sempre; a gravada com prazo por versão anterior vale até ele e não revive", () => {
+  const cad = { usuarios: [{ codigo: "02", perfil: "X" }] }, v = { "vac.userId": "02" }, st = { getItem: (k) => v[k] ?? null }, daqui10anos = Date.now() + 3650 * 864e5;
+  v["vac.sessao"] = JSON.stringify({ id: "02", em: "2026-11-11T07:10:00" }); assert.equal(sessionUser(st, cad, daqui10anos).codigo, "02");
+  v["vac.sessao"] = JSON.stringify({ id: "02", ate: 1000 }); assert.equal(sessionUser(st, cad, 999).codigo, "02"); assert.equal(sessionUser(st, cad, 1000), null);
+  for (const s of [null, {}, { id: "" }, { id: "02", ate: "lixo" }, { id: "02", ate: 0 }]) assert.equal(sessaoVale(s), false, JSON.stringify(s));
+});
+test("virada do turno: a pergunta só vem quando o turno da entrada, ou do último Sim, acabou", () => {
+  const T = (codigo, inicio, fim, x = {}) => ({ codigo, ativo: true, vigencias: [{ de: "2020-01-01", inicio, fim, ...x }] }), cad = { turnos: [T("T1", "06:00", "14:30"), T("T2", "14:30", "23:00"), T("T3", "23:00", "06:00")] };
+  const d = (s) => +new Date("2026-11-" + s), h = (n) => { const x = new Date(n); return [x.getDate(), x.getHours(), x.getMinutes()].join(" "); }, f = (s, c = cad) => h(fimDoTurno(c, new Date(d(s))));
+  assert.deepEqual([f("11T07:10:00"), f("11T22:00:00"), f("12T02:00:00"), f("11T23:30:00")], ["11 14 30", "11 23 0", "12 6 0", "12 6 0"]);
+  assert.equal(f("11T07:10:00", { turnos: [] }), "11 19 10", "sem turno: 12 h"); assert.equal(f("11T07:10:00", null), "11 19 10");
+  assert.equal(f("11T05:00:00", { turnos: [T("T1", "06:00", "14:30")] }), "11 14 30", "fora de turno: o fim do próximo"); assert.equal(f("11T15:00:00", { turnos: [T("T1", "06:00", "14:30")] }), "12 3 0", "próximo longe: no máximo 12 h");
+  assert.equal(f("11T07:10:00", { turnos: [{ ...T("T1", "06:00", "14:30"), ativo: false }] }), "11 19 10"); assert.equal(f("11T07:10:00", { turnos: [T("T1", "06:00", "14:30", { naoProdutivo: true })] }), "11 19 10");
+  const s = { id: "1", em: "2026-11-11T07:10:00" }; assert.equal(virouTurno(s, cad, 0, d("11T14:29:59")), false); assert.equal(virouTurno(s, cad, 0, d("11T14:30:00")), true);
+  assert.equal(virouTurno(s, cad, d("11T14:40:00"), d("11T22:59:00")), false, "Sim vale até a virada seguinte"); assert.equal(virouTurno(s, cad, d("11T14:40:00"), d("11T23:00:00")), true);
+  assert.equal(virouTurno({ id: "1" }, cad, 0, d("11T23:00:00")), false, "sem hora de entrada não pergunta"); assert.equal(virouTurno(null, cad, 0, d("11T23:00:00")), false); assert.equal(virouTurno({ ...s, ate: d("11T10:00:00") }, cad, 0, d("11T23:00:00")), false, "sessão antiga vencida");
 });
