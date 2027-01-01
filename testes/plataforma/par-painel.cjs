@@ -60,6 +60,7 @@ comPainel(async ({ drive, celular, ate }) => {
     const D = drive(), m = await celular(D, { maq: null }); assert.equal(await m.tela(), 'maquina'); assert.equal(await m.locator('.mb').count(), 6, 'só as principais'); await m.locator('[data-todas]').tap(); assert.equal(await m.locator('.mb').count(), 9);
     await m.locator('#bm').fill('envas'); await m.locator('[data-m="ENV"]').tap(); assert.equal(await m.tela(), 'produzindo'); await m.bt('parada').tap(); await m.passa(1000); await m.locator('.mq').tap(); await m.locator('[data-m="TAM"]').tap(); await m.locator('[data-q="errei"]').tap();
     assert.equal(await m.tela(), 'parado'); assert.deepEqual((await m.regs()).map(x => x.r.maq), ['TAM']); await m.passa(5 * MIN); await m.locator('.mq').tap(); await m.locator('[data-m="FOR"]').tap(); await m.locator('[data-q="fecha"]').tap(); assert.equal(await m.tela(), 'produzindo'); assert.match(await m.locator('.mq').innerText(), /Formadora/); assert.ok((await m.regs())[0].r.fimEm);
+    await ate(() => m.evaluate(() => !location.hash), 'voltou da escolha da máquina');   // recarregar no meio do Voltar do navegador cancela a recarga
     await m.reload(); await m.locator('.mq').waitFor(); assert.match(await m.locator('.mq').innerText(), /Formadora/, 'lembrada'); await m.context().close(); ok('máquina lembrada, trocável e sem deixar parada na máquina errada');
   }
   { // perfil: cadastro antigo e líder não mudam; Home mostra o menu só uma vez
