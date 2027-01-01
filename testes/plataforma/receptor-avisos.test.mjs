@@ -16,8 +16,8 @@ function novo(props = P) {
   const R = receptor(props, { agora: T0 }), pede = (acao, av, porId = 'P1', x = {}) => R.post({ token: 'grava', acao, aparelho: 'ap-' + porId, porId, enviadoEm: iso(R.sim.agora), av, ...x });
   return { ...R, pede, inscreve: (n = 1, porId = 'P1', x) => certo(pede('avisoInscrever', { endpoint: FCM + n }, porId, x)) };
 }
-function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 8); assert.ok(r.agora); return r; }
-function nega(r, erro, m) { assert.equal(r.ok, false, m); assert.equal(r.erro, erro, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 8); return r; }
+function certo(r, m) { assert.equal(r.ok, true, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 9); assert.ok(r.agora); return r; }
+function nega(r, erro, m) { assert.equal(r.ok, false, m); assert.equal(r.erro, erro, (m || '') + ' ' + JSON.stringify(r)); assert.equal(r.v, 9); return r; }
 const invalido = (r, campo, m) => assert.equal(nega(r, 'invalido', m).campo, campo, m);
 const novos = (R, i, x = {}) => R.post({ acao: 'avisoNovos', av: { id: i.id, chave: i.chave }, ...x });
 
@@ -44,7 +44,7 @@ test('token: leitura e errado são recusados em todas; ação desconhecida não 
   }
   for (const acao of ['avisoNada', 'AVISOCONFIG', ' avisoSair', 'avisos']) invalido(R.post({ token: 'grava', acao, av, nome: 'a.json', conteudo: '{}' }), 'acao', acao);
   assert.equal(R.raiz.pastas.length, 0); assert.equal(R.raiz.arquivos.length, 0); assert.equal(R.sim.uso.trava, 0);
-  const s = novo({ TOKEN: 'grava' }).pede('avisoContato', { fila: 0 }); assert.equal(s.erro, 'config'); assert.equal(s.v, 8);
+  const s = novo({ TOKEN: 'grava' }).pede('avisoContato', { fila: 0 }); assert.equal(s.erro, 'config'); assert.equal(s.v, 9);
 });
 
 test('avisoConfig: grava só o combinado; repetida, mais nova e mais antiga', () => {
@@ -106,7 +106,7 @@ test('avisoContato: guarda a fila por pessoa e aparelho; fila ausente não é ze
 test('avisoNovos: sem token, só com a chave da inscrição; a recusa é a mesma para id que existe ou não', () => {
   const R = novo(), a = R.inscreve(1), b = R.inscreve(2, 'P2');
   const recusas = [novos(R, { id: a.id, chave: b.chave }), novos(R, { id: 'f'.repeat(32), chave: a.chave }), novos(R, { id: a.id, chave: '' }), novos(R, { id: a.id }), novos(R, { id: 'constructor', chave: a.chave }), novos(R, { id: a.id, chave: 'g'.repeat(64) }), novos(novo(), a), R.post({ acao: 'avisoNovos' }), R.post({ token: 'grava', acao: 'avisoNovos', av: { id: a.id } })];
-  for (const r of recusas) assert.deepEqual(r, { ok: false, erro: 'token', agora: iso(T0), v: 8 });
+  for (const r of recusas) assert.deepEqual(r, { ok: false, erro: 'token', agora: iso(T0), v: 9 });
   const t = R.sim.uso.trava; for (const x of [{}, { token: 'le' }, { token: 'errado' }]) assert.deepEqual(certo(novos(R, a, x)).mensagens, []); assert.equal(R.sim.uso.trava, t, 'sem trava');
 });
 
@@ -135,7 +135,7 @@ test('arquivo ilegível nunca é recriado por cima, e erro do Drive não vira au
 });
 
 test('Checklist/avisos* não é listado, lido, gravado nem apagado pela rota comum, nem com o token de gravação', () => {
-  const R = novo(); certo(R.pede('avisoConfig', { config: config() })); const i = R.inscreve(1), n = R.sim.gravacoes.length, nada = x => assert.deepEqual(R.post({ token: 'grava', ...x }), { ok: false, erro: 'reservado', v: 8 }, JSON.stringify(x));
+  const R = novo(); certo(R.pede('avisoConfig', { config: config() })); const i = R.inscreve(1), n = R.sim.gravacoes.length, nada = x => assert.deepEqual(R.post({ token: 'grava', ...x }), { ok: false, erro: 'reservado', v: 9 }, JSON.stringify(x));
   const apaga = { item: { k: 'mm', id: 'x', apagado: true } }, nome = 'inscricoes.json';
   for (const sub of ['Checklist/avisos', 'checklist/AVISOS', ' Checklist / avisos ', ['Checklist', 'Avisos'], 'Checklist//avisos/x', 'Checklist/avisos-velhos', 'Chécklist/avísos', 'Checklist/avisos.']) {
     for (const x of [{ acao: 'listar' }, { acao: 'ler', nome }, { acao: 'ler', nome, b64: true }, { nome, conteudo: '{}' }, { nome, ...apaga }]) nada({ sub, ...x });
