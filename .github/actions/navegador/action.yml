@@ -9,12 +9,15 @@ runs:
         cache: npm
     - run: npm ci --no-audit --no-fund
       shell: bash
+    - id: imagem   # os pacotes .deb são da versão do Ubuntu
+      shell: bash
+      run: echo "nome=${ImageOS:-$RUNNER_OS}" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@v4
       with:
         path: |
           ~/.cache/ms-playwright
           ~/.cache/vac-debs
-        key: navegador-v1-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        key: navegador-v1-${{ steps.imagem.outputs.nome }}-${{ hashFiles('package-lock.json') }}
     # pdfinfo e pdftotext (poppler): impressao-casca confere o PDF de verdade
     - name: Instalar o navegador (do cache ou da rede)
       shell: bash
