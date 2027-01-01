@@ -33020,7 +33020,8 @@ function areaBarras(L){if(!L.length)return'';const U=Math.max(...L.flatMap(x=>[M
   if(x.m!=null)s+=bar(k(x.m),X+w*.14,'var(--accent,#004593)');s+=bar(k(x.r),X+w*.54,corVar(x.r,x.m));
   s+=`<text x="${X+w/2}" y="${H-B+16}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${esc(x.nome.length>18?x.nome.slice(0,17)+'…':x.nome)}</text>`;if(x.m!=null)s+=`<text x="${X+w/2}" y="${H-B+30}" text-anchor="middle" style="font-size:10px;fill:var(${vacAcimaMeta(x.r,x.m)?'--bad':'--good'})">Gap ${n0(k(x.r-x.m))}${x.m&amp;&amp;x.r>=0?' ('+fmtN(Math.round(x.r/x.m*100))+'%)':''}</text>`});
  return`<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Target e MUV por linha ou área"><title>Target × MUV</title>${s}</svg></div><p class="small muted" style="margin:0 0 6px">Valores ${U===1000?'em mil':'inteiros'} (moeda de exibição). <span style="color:var(--accent,#004593)">■</span> target · MUV: ${legMuv()}. Gap = MUV − target.</p>`}
-function linhaMetaHtml(ords){const MS=metasMuv();if(!MS.length||typeof vacMetaAreaMes!=='function')return'<p class="muted small">Sem target por linha. Cadastre em Administração › Metas da área um item WASTE-MUV-&amp;lt;linha&amp;gt; com o campo Linha.</p>';
+function linhaMetaHtml(ords){const sel=selAr(F.linha),MS=metasMuv().filter(m=>!sel.length||sel.includes(String(m.linha||'-')));   /* com filtro de linha, só o target das linhas do filtro */
+ if(!MS.length||typeof vacMetaAreaMes!=='function')return'<p class="muted small">Sem target por linha. Cadastre em Administração › Metas da área um item WASTE-MUV-&amp;lt;linha&amp;gt; com o campo Linha.</p>';
  const ag=agrupLinha(),gk=c=>ag==='setor'?setorLinha(c):c,gNome=k=>ag==='setor'?k:linhaNome(k);   /* 3.2.56 · área = Setor da linha (cadastro), sem setor = a própria linha */
  const pers=[...new Set(ords.map(o=>o.per))],real=new Map();for(const o of ords){const k=gk(linhaDe({cat:o.cat||o.prod}).cod||'-');real.set(k,(real.get(k)||0)+o.muv)}
  const meta=new Map(),semCamb=new Set(),comMeta=new Map(),mesReal=new Map(),temMuv=(k,p)=>MS.some(x=>ehMuv(x)&amp;&amp;String(x.linha||'-')===k&amp;&amp;(y=>y&amp;&amp;y.valor!=null)(vacMetaAreaMes(x.codigo,p)));for(const it of MS){const k0=String(it.linha||'-'),k=gk(k0);for(const p of pers){if(ehSus(it)&amp;&amp;!temMuv(k0,p))continue;const m=vacMetaAreaMes(it.codigo,p);if(!m||m.valor==null)continue;const v=metaConv(metaNoMes(+m.valor,it.periodo,p),it.unidade,p);if(v==null){semCamb.add(k);continue}meta.set(k,(meta.get(k)||0)+v);if(!comMeta.has(k))comMeta.set(k,new Set());comMeta.get(k).add(p)}}
@@ -33043,6 +33044,8 @@ function acumFY(trend){if(!trend.length)return[];const fy=fyOf(trend[trend.lengt
 const metaPer=per=>{const m=metaMesInfo(per);return m?m.valor:null};
 /* WASTE-LEITURA (A12) · meta do período = soma da meta de cada mês, só quando todos os meses têm meta; faltando um, não há comparação nem cor (a soma parcial seria comparada com o MUV inteiro) */
 function metaPeriodo(pers){const v=pers.map(metaPer).filter(x=>x!=null),cobre=!!pers.length&amp;&amp;v.length===pers.length;return{meta:cobre?v.reduce((a,b)=>a+b,0):null,tem:v.length,de:pers.length,parcial:v.length>0&amp;&amp;!cobre}}
+/* meta de todas as linhas, na moeda mostrada: Fechamento, relatórios, TV e Qualidade somam o MUV de todas e não seguem o filtro de linha da Visão Geral */
+const naArea=fn=>{const l=F.linha;F.linha='';try{return fn()}finally{F.linha=l}},metaFech=p=>naArea(()=>metaPer(p)),notaFech=p=>naArea(()=>metaNota(p));
 const metaParcialTxt=m=>`meta em ${m.tem} de ${m.de} meses`;
 /* dentro ou acima, com a cor do painel (Visão Geral, Por competência e Fechamento usam esta mesma frase) */
 const metaSit=(v,meta)=>meta==null||!Number.isFinite(v)?'':`<span class="${vacAcimaMeta(v,meta)?'bad':'good'}">${vacAcimaMeta(v,meta)?'acima':'dentro'}</span>`;
@@ -35228,12 +35231,12 @@ function resumoPeriodo(de,ate){
  return{rows,ords,mat,liq,base,qE,semCambio,vMat:semCambio?null:sum(mat,dEst),vScr:semCambio?null:sum(mat,scrapOf),muv:soma('muv'),estr:soma('estr'),emp:soma('emp'),preco:soma('preco'),mDesf:soma('mDesf'),mFav:soma('mFav'),aprox:ords.filter(o=>o.aprox).length,perda:soma('perda'),ganho:soma('ganho'),comps,cats,
   crit:ords.filter(o=>o.lvl>=2).sort((a,b)=>b.muv-a.muv)}}
 function trendSerie(ate,n=12){const pm={};for(const o of aggOrders(vigRows(),'ordem+per'))pm[o.per]=(pm[o.per]??0)+o.muv;   /* 1.10.0 · MUV */
- return Object.keys(pm).sort().filter(p=>(!ate||p<=ate)&amp;&amp;Number.isFinite(pm[p])).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaPer(p),color:metaPer(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(semMuv(pm[p],metaPer(p)))):corVar(pm[p],null)}))}
+ return Object.keys(pm).sort().filter(p=>(!ate||p<=ate)&amp;&amp;Number.isFinite(pm[p])).slice(-n).map(p=>({label:fmtM(p),value:pm[p],key:p,meta:metaFech(p),color:metaFech(p)!=null?((s=>s==='ok'?'var(--ok)':s==='warn'?'var(--warn-fill,var(--warn))':'var(--crit)')(semMuv(pm[p],metaFech(p)))):corVar(pm[p],null)}))}
 /* ---------- TV ---------- */
 function tvSlides(){const ult=allPers().slice(-1)[0];if(!ult)return[{titulo:'Sem dados',html:'<div class="card"><p>Nenhuma KKBC importada ainda.</p></div>'}];
  const R=resumoPeriodo(ult,ult);const bk=(l,v,sub,c)=>`<div class="bk"><div class="l">${esc(l)}</div><div class="v sm ${c||''}">${esc(v)}</div><div class="s">${esc(sub||'')}</div></div>`;
- const meta=metaPer(ult);const S=[];if(R.semCambio)S.push({titulo:'Valores financeiros indisponíveis',html:`<div class="note w">${esc(avisoCambio(R.rows))}</div>`});
- S.push({titulo:'Resumo · '+fmtML(ult),html:`<div class="big">${bk('Desv. estrutura',fmtC(R.estr),'material fora da estrutura',corV(R.estr,null))}${bk('Desv. empregado',fmtC(R.emp),'quantidade empregada',corV(R.emp,null))}${bk('MUV',fmtC(R.muv),meta!=null?'meta '+fmtR(meta)+metaNota(ult):'estrutura + empregado',corV(R.muv,meta))}${bk('MUV por milhão de tubos',!R.semCambio&amp;&amp;R.qE?fmtR(R.muv/R.qE*1e6,2):'–',R.ords.length+' ordens','')}</div>
+ const meta=metaFech(ult);const S=[];if(R.semCambio)S.push({titulo:'Valores financeiros indisponíveis',html:`<div class="note w">${esc(avisoCambio(R.rows))}</div>`});
+ S.push({titulo:'Resumo · '+fmtML(ult),html:`<div class="big">${bk('Desv. estrutura',fmtC(R.estr),'material fora da estrutura',corV(R.estr,null))}${bk('Desv. empregado',fmtC(R.emp),'quantidade empregada',corV(R.emp,null))}${bk('MUV',fmtC(R.muv),meta!=null?'meta '+fmtR(meta)+notaFech(ult):'estrutura + empregado',corV(R.muv,meta))}${bk('MUV por milhão de tubos',!R.semCambio&amp;&amp;R.qE?fmtR(R.muv/R.qE*1e6,2):'–',R.ords.length+' ordens','')}</div>
   <div class="card"><h3>Tendência mensal do MUV</h3>${barChart(trendSerie(ult),{h:440,minW:1300,unit:msim()})}</div>`});
  S.push({titulo:'Componentes com mais perda · '+fmtML(ult),html:`<div class="card">${paretoChart(R.comps.filter(c=>c.d>0).slice(0,10).map(c=>({label:c.comp,sub:c.desc,value:c.d,key:c.comp})),null)}</div>`});
  S.push({titulo:'Catálogos · R$ por milhão de tubos · '+fmtML(ult),html:`<div class="card"><table><tr><th>Catálogo</th><th>Descrição</th><th class="n">Ordens</th><th class="n">Tubos</th><th class="n">Desvio</th><th class="n">R$/milhão</th></tr>${R.cats.map(c=>`<tr><td><b>${esc(c.cat)}</b></td><td>${esc(c.desc)}</td><td class="n">${c.n}</td><td class="n">${fmtK(c.tubos)}</td><td class="n">${fmtR(c.d)}</td><td class="n"><b>${c.pm==null?'–':fmtR(c.pm,2)}</b></td></tr>`).join('')}</table></div>`});
@@ -35260,17 +35263,17 @@ function docPorTipo(de,ate){const T=porTipoOrdem(de,ate),per=de===ate?fmtML(de):
    linhas:os.map(o=>[o.ordem,fmtM(o.per),o.cat||'',o.prodDesc||'',fmtR(o.cTc),fmtR(o.cRc),fmtR(o.muv),fmtP(o.pct),LV[o.lvl],causeOf(o.ordem)||'']).concat([['Total','','','',fmtR(t.cT),fmtR(t.cR),fmtR(t.d),fmtP(t.pct),'','']]),
    bruto:os.map(o=>[o.ordem,o.per,o.cat||'',o.prodDesc||'',valorFinanceiro(o.cTc,2),valorFinanceiro(o.cRc,2),valorFinanceiro(o.muv,2),o.pct==null?null:valorFinanceiro(o.pct,4),LV[o.lvl],causeOf(o.ordem)||'']).concat([['Total','','','',valorFinanceiro(t.cT,2),valorFinanceiro(t.cR,2),valorFinanceiro(t.d,2),t.pct==null?null:valorFinanceiro(t.pct,4),'','']])}};   /* C33 · a linha Total do PDF também no Excel */
  function lin2(os){const cT=sum(os,o=>o.cTc),cR=sum(os,o=>o.cRc),d=sum(os,o=>o.muv),b=sum(os,o=>o.base);return{cT,cR,d,pct:b?d/b:null}}
- const kp=[...T.L.map(x=>[x.nome.replace(/^Ordens de /,'').replace(/^./,c=>c.toUpperCase())+' · MUV',fmtC(x.muv),`${x.n} ordens · ${fmtP(x.pctM)}`,x.semCambio?'':corV(x.muv,null)]),['Total · MUV',fmtC(T.tot.muv),`${T.tot.n} ordens · ${fmtP(T.tot.pctM)}`,T.tot.semCambio?'':corV(T.tot.muv,metaPeriodo([...new Set(T.R.ords.map(o=>o.per))]).meta)]];
+ const kp=[...T.L.map(x=>[x.nome.replace(/^Ordens de /,'').replace(/^./,c=>c.toUpperCase())+' · MUV',fmtC(x.muv),`${x.n} ordens · ${fmtP(x.pctM)}`,x.semCambio?'':corV(x.muv,null)]),['Total · MUV',fmtC(T.tot.muv),`${T.tot.n} ordens · ${fmtP(T.tot.pctM)}`,T.tot.semCambio?'':corV(T.tot.muv,naArea(()=>metaPeriodo([...new Set(T.R.ords.map(o=>o.per))])).meta)]];
  return{titulo:'Waste por tipo de ordem · '+per,subtitulo:'Produção × preparação de aditivo · KKBC_ORD · '+seloTexto({de,ate}),periodo:per,arquivo:'Waste_tipo_ordem_'+de+(de!==ate?'_'+ate:''),blocos:[
   ...blocoCambio(T.R.rows),{tipo:'kpis',titulo:'Resumo',itens:kp},
   {tipo:'tabela',titulo:'Produção × preparação',cab,num:[1,2,3,4,5,6,7,8,9],linhas:T.L.map(row).concat([row(T.tot)]),destaque:T.L.map(()=>'').concat(['hl1']),bruto:T.L.map(raw).concat([raw(T.tot)])},
   ...TIPOS_ORD.map(([k,nome])=>tabOrd(k,nome)).filter(Boolean),
   ...(T.G.sem.ords.length?[{tipo:'texto',titulo:'Sem classificação',texto:"Ordens cujo catálogo não está no cadastro da Administração e que não são só em L/G/KG no MB51. Cadastre o catálogo (Administração › Catálogos › Tipo de item) para que entrem em produção ou preparação."}]:[])]}}
-function docMensal(per){const R=resumoPeriodo(per,per);const meta=metaPer(per);const done=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
+function docMensal(per){const R=resumoPeriodo(per,per);const meta=metaFech(per);const done=['concluída','encerrada eficaz','encerrada sem eficácia','cancelada'];
  const acs=WAc.todas().filter(a=>!done.includes(a.status));
  return{titulo:'Waste por ordem · '+fmtML(per),subtitulo:'KKBC_ORD · Materials · '+seloTexto({de:per,ate:per}),periodo:fmtML(per)+' ('+fyOf(per)+' P'+fpOf(per)+')',arquivo:'Waste_'+per,blocos:[
   ...blocoCambio(R.rows),
-  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+metaNota(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),R.semCambio?'':corV(R.muv,meta)],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
+  {tipo:'kpis',titulo:'Resumo',itens:[['MUV',fmtC(R.muv),(meta!=null?'meta '+fmtR(meta)+notaFech(per):'estrutura + empregado · sem meta, sem semáforo')+(R.aprox?` · ${R.aprox} ordem(ns) aprox.`:''),R.semCambio?'':corV(R.muv,meta)],['Desv. estrutura',fmtC(R.estr),'material fora da estrutura',''],['Desv. empregado',fmtC(R.emp),'quantidade empregada × teórica',''],
    ['Desv. preço de input',fmtC(R.preco),'fora do MUV',''],['Desv. real × teórico',fmtC(R.liq),'todos os desvios',''],['Desfavorável',fmtC(R.mDesf),'MUV positivo',R.semCambio?'':'bad'],['Favorável',fmtC(R.mFav),'MUV negativo',R.semCambio?'':'good'],['MUV %',fmtP(R.base?R.muv/R.base:null),'sobre o custo teórico',''],['MUV por milhão de tubos',!R.semCambio&amp;&amp;R.qE?fmtR(R.muv/R.qE*1e6,2):'–','',''],['Ordens',String(R.ords.length),`${R.ords.filter(o=>o.lvl===3).length} críticas · ${R.ords.filter(o=>o.lvl===2).length} altas`,'']]},
   (()=>{const T=porTipoOrdem(per,per);return{tipo:'tabela',titulo:'Produção × preparação',cab:['Tipo','Ordens','Custo teórico','Custo real','Desv. estrutura','Desv. empregado','MUV','MUV %'],num:[1,2,3,4,5,6,7],
    linhas:T.L.concat([T.tot]).map(x=>[x.nome,x.n,fmtR(x.cT),fmtR(x.cR),fmtR(x.estr),fmtR(x.emp),fmtR(x.muv),fmtP(x.pctM)]),destaque:T.L.map(()=>'').concat(['hl1'])}})(),
@@ -35362,7 +35365,7 @@ function qualityIssues(){
  /* QW7 (crítica visual): perda sem causa registrada (em R$ e % da perda) e meta de perda cadastrada */
  {let perdaTot=0,vSem=0;const semCausa=new Set();for(const o of ords){if(!(o.mDesf>0))continue;for(const r of o.rows){if(isDelivery(r))continue;const d=muvOf(r);if(d<=0)continue;perdaTot+=d;if(!causeOf(o.ordem,r.comp)){vSem+=d;semCausa.add(o.ordem)}}}   /* mesmo critério do Pareto por causa: perda (MUV positivo) por componente */
   if(vSem>0&amp;&amp;perdaTot>0)add(2,'Perda sem causa registrada',`${fmtC(vSem)} (${Math.round(vSem/perdaTot*100)}% da perda) sem causa registrada em ${semCausa.size} ordens: registre a causa no detalhe da ordem.`,[...semCausa]);
-  const pf=allPers().filter(p=>metaPer(p)==null);if(allPers().length&amp;&amp;pf.length)add(2,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
+  const pf=allPers().filter(p=>metaFech(p)==null);if(allPers().length&amp;&amp;pf.length)add(2,'Meta de perda cadastrada',`${pf.length} de ${allPers().length} competências sem meta de perda líquida: o painel não mostra semáforo para elas (cadastre em Administração › Metas da área (WASTE-MES ou WASTE-MUV) ou, na falta dela, em Configuração › Meta de perda líquida por mês).`,[])}
  return out.sort((a,b)=>(a.sev||3)-(b.sev||3))}
 /* 1.13.0 · VAL-DOC: quatro validações obrigatórias do documento "Validação Dashboard Waste", em TODAS as linhas importadas vigentes (valores originais, sem conversão de moeda), tolerância ± 0,01.
    V1 MUV = Estrutura + Empregado · V2 Real vs Teórico = Real − Teórico (confere com o desvio do SAP) · V3 Efeito preço = Real vs Teórico − MUV · V4 Desvio quantidade = Qtd real − Qtd teórica (confere com a coluna do SAP).
@@ -35428,10 +35431,8 @@ function renderQualidade(){const q=qualityIssues();
  $('#qList').innerHTML=validacaoHtml(true)+(q.length?q.map(x=>`<div class="note ${x.sev===1?'e':x.sev===2?'w':''}"><b>${esc(x.tit)}</b><br>${esc(x.txt)}${x.list.length?`<div class="small" style="margin-top:4px">Ordens: ${x.list.slice(0,40).map(o=>`<a href="#" onclick="openOrder(${jsArg(o)});return false">${esc(o)}</a>`).join(', ')}${x.list.length>40?' …':''}</div>`:''}</div>`).join(''):'<p class="good">Nenhuma pendência nas checagens abaixo.</p>')}
 /* QW2 (decisão do responsável, 02/12/2026): o fechamento passa a congelar o MUV. Fechamentos novos gravam c.muv; os antigos (que congelaram o desvio líquido) mostram o MUV somado das ordens guardadas em c.snapshot, sem alterar o que foi gravado */
 function muvOficial(c){if(c.muv!=null)return c.muv;if(Array.isArray(c.snapshot)&amp;&amp;c.snapshot.length&amp;&amp;c.snapshot.every(o=>o.muv!=null))return +c.snapshot.reduce((a,o)=>a+(+o.muv||0),0).toFixed(2);return null}
-/* meta do mês inteiro (o fechamento não segue o filtro de linha da Visão Geral), na moeda mostrada */
 /* o export e o fechamento guardado estão sempre em BRL: antes de mostrar e comparar com a meta, o valor vai para a moeda da tela (sem cotação, "–") */
 const naMoeda=(v,p)=>v==null?null:metaConv(v,'R$',p);
-function metaFech(p){const l=F.linha;F.linha='';try{return metaPer(p)}finally{F.linha=l}}
 function renderFechamento(){
  const ps=[...new Set([...allPers(),...B.closings.map(c=>c.per)])].sort().reverse();const ex=buildExports().porMes;const pm=Object.fromEntries(ex.map(p=>[p.per,p]));
  $('#fechBox').innerHTML=`<div class="tw"><table><tr><th>Mês</th><th>FY</th><th class="n">Ordens</th><th class="n" title="MUV = Desv. estrutura + Desv. empregado, o mesmo número da Visão Geral. Positivo = perda; negativo = ganho.">MUV atual</th><th class="n" title="Meta do MUV do mês, a mesma da Visão Geral. A situação compara o MUV oficial do mês fechado ou o MUV atual do mês aberto. Sem meta, sem cor.">Meta do MUV</th><th>Status</th><th class="n" title="MUV congelado no último fechamento: é o número oficial do mês. Fechamentos antigos, feitos quando o oficial era o desvio líquido, mostram o MUV recalculado a partir das ordens guardadas no fechamento.">MUV oficial</th><th class="n" title="Desvio líquido = custo real − custo teórico, com todos os desvios (inclui o de preço de input). Só informativo.">Desvio líquido oficial</th><th>Fechado por</th><th></th></tr>
@@ -80026,8 +80027,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "8d69f555b4b2dd5d831408ad875b7a1cecfad8317d5082893e70a3b714f38eb6",
-      "bytes": 1402193
+      "sha256": "f1d58b48ea61211ab4309e18052c6a44296d959b74790fa7858cd7a81634407d",
+      "bytes": 1402470
     },
     {
       "id": "gel",
@@ -80082,7 +80083,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a1fba5f5f54115288d49d7028fb425157957adb35cf4b26bcf9c2c610dbb936b",
+  "enginesSha256": "4df3a503ea655d1a04899ffe10cb8bf96f4ac6a0cf11ca295659a3fd7e31389b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
