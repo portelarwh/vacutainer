@@ -40,7 +40,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await card.getByRole('button', { name: 'Criar o cadastro inicial' }).click();
     const f = await (await p.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 30000 })).contentFrame();
     await f.waitForSelector('#cnId', { timeout: 30000 }); await p.waitForTimeout(2500);
-    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '482915'; document.querySelector('#cnS2').value = '482915'; document.querySelector('#cadNovoVazio').click(); });
+    await f.evaluate(() => { document.querySelector('#cnId').value = '9001'; document.querySelector('#cnNome').value = 'Admin Fictício'; document.querySelector('#cnS1').value = '4825'; document.querySelector('#cnS2').value = '4825'; document.querySelector('#cadNovoVazio').click(); });
     await p.waitForFunction(() => document.querySelector('.porta-login'), null, { timeout: 30000 });
     const fl = await (await p.locator('iframe[title="Módulo Administração"]').elementHandle({ timeout: 30000 })).contentFrame();
     await fl.waitForSelector('.vlog #vlId', { timeout: 30000 });

@@ -1,15 +1,15 @@
-// Login com ID e senha de 6 números (kit vacLogin, Portal 1.9.22, 11/11/2026): pop-up em todas as páginas, 1º acesso, senha errada e bloqueio,
-// provisória, autocadastro, sessão compartilhada e até o fim do turno, TV e testes sem pop-up. Dados fictícios. Código 1 se falhar.
+// Login com ID e senha de 4 números (kit vacLogin, Portal 1.9.22, 11/11/2026; 4 no lugar de 6 desde 01/01/2027): pop-up em todas as páginas, 1º acesso, senha errada e bloqueio,
+// provisória, autocadastro, sessão compartilhada e sem prazo, TV e testes sem pop-up. Dados fictícios. Código 1 se falhar.
 const path = require('path'), fs = require('fs'); const RAIZ = path.resolve(__dirname, '..') + '/'; const PG = 'file://' + RAIZ + '__modulos__/';
 const { chromium } = require(process.env.VAC_PLATAFORMA ? './plataforma/engine-browser.cjs' : 'playwright');
 const errs = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m); if (!c) errs.push(m); };
 const SAI = RAIZ + 'testes/saida/login/'; fs.mkdirSync(SAI, { recursive: true });
 const USERS = [{ codigo: '104233', nome: 'Pedro Teste', perfil: 'ADMIN', especialidade: 'Engenharia de Processos', ativo: true },
   { codigo: '208114', nome: 'J. Lima', perfil: 'CONSULTA', area: 'Manutenção', ativo: true }, { codigo: '9', nome: 'Inativo', perfil: 'CONSULTA', ativo: false }];
-const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); for (let i = 0; i < 6; i++) await L[i].fill(pin[i]); };
+const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); for (let i = 0; i < 4; i++) await L[i].fill(pin[i]); if (L.length !== 4) ok(false, sel + ' tem ' + L.length + ' caixas'); };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 860 } }); const pe = [];
-  /* CI-ESTAVEL (26/12/2026): a sessão vale até o fim do turno. Com o relógio real, a suíte que cruzava 14:30 perdia a sessão no meio e falhava; o dia é o de hoje, a hora fica no meio do turno */
+  /* relógio instalado: a suíte avança os dias para provar que a sessão não acaba por tempo */
   { const h = new Date(); h.setHours(10, 0, 0, 0); await ctx.clock.install({ time: h }); }
   const p = await ctx.newPage(); p.on('pageerror', e => pe.push('portal: ' + e.message)); p.on('dialog', d => d.accept());
   // sem vac.login.forcar (teste automático): nenhuma página abre o pop-up
@@ -31,32 +31,33 @@ const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); fo
   // 1º acesso: cria a senha
   await p.fill('#vlId', '104233'); await p.click('#vlOk'); await p.waitForTimeout(100);
   const q = await p.textContent('.vlog .vl-who'); ok(/Pedro Teste/.test(q) && /Engenharia de Processos/.test(q), `mostra nome e função (${q.trim()})`);
-  await digita(p, '#vlP1', '111111'); await digita(p, '#vlP2', '111111'); await p.click('#vlOk');
-  ok(/repetidos ou em sequência/.test(await p.textContent('#vlMsg')), 'senha fraca (111111) recusada');
-  await digita(p, '#vlP1', '482913'); await digita(p, '#vlP2', '482910'); await p.click('#vlOk');
+  await digita(p, '#vlP1', '1111'); await digita(p, '#vlP2', '1111'); await p.click('#vlOk');
+  ok(/repetidos ou em sequência/.test(await p.textContent('#vlMsg')), 'senha fraca (1111) recusada');
+  for (const fraca of ['1234', '9876', '7890', '0987']) { await digita(p, '#vlP1', fraca); await digita(p, '#vlP2', fraca); await p.click('#vlOk'); ok(/repetidos ou em sequência/.test(await p.textContent('#vlMsg')), `sequência (${fraca}) recusada`); }
+  await digita(p, '#vlP1', '4829'); await digita(p, '#vlP2', '4820'); await p.click('#vlOk');
   ok(/não são iguais/.test(await p.textContent('#vlMsg')), 'confirmação diferente recusada');
-  await digita(p, '#vlP2', '482913'); await p.click('#vlOk'); await p.waitForTimeout(1500);
+  await digita(p, '#vlP2', '4829'); await p.click('#vlOk'); await p.waitForTimeout(1500);
   const r1 = await p.evaluate(() => { const u = Cad.D.usuarios.find(x => x.codigo === '104233'), a = JSON.stringify(Cad.D.audit || Cad.fila || ''); return { aberto: vacLogin.aberto, user: localStorage.getItem('vac.user'), s: vacLogin.sessao(), senha: u.senha, vaza: a.includes(u.senha && u.senha.hash), fila: JSON.stringify(Cad.fila).includes('"senha"') }; });
   ok(!r1.aberto && r1.user === 'Pedro Teste' && r1.s && r1.s.id === '104233', '1º acesso: senha criada e sessão aberta');
-  ok(r1.senha && r1.senha.alg === 'PBKDF2-SHA256' && r1.senha.iter >= 100000 && /^[0-9a-f]{64}$/.test(r1.senha.hash) && !r1.senha.provisoria && !JSON.stringify(r1.senha).includes('482913'), 'senha guardada embaralhada (PBKDF2, sal, sem o número)');
+  ok(r1.senha && r1.senha.alg === 'PBKDF2-SHA256' && r1.senha.iter >= 100000 && /^[0-9a-f]{64}$/.test(r1.senha.hash) && !r1.senha.provisoria && !JSON.stringify(r1.senha).includes('4829'), 'senha guardada embaralhada (PBKDF2, sal, sem o número)');
   ok(!r1.vaza, 'histórico do cadastro sem o valor da senha');
   const hist = await p.evaluate(() => { try { const D = clone(Cad.D); const o = Cad.fila.find(x => x.tipo === 'usuarios'); const A = []; aplicarOp(D, { ...o, mudancas: { senha: { antes: null, depois: o.mudancas.senha.depois } } }, A); return JSON.stringify(D.audit ? D.audit.slice(-1) : A); } catch (e) { return 'erro ' + e.message; } });
   ok(!/[0-9a-f]{64}/.test(hist), 'auditoria do cadastro mostra a senha como (oculto)');
   // sair e entrar com senha errada até bloquear
   await p.evaluate(() => vacLogin.sair()); await p.waitForTimeout(150);
   await p.fill('#vlId', '104233'); await p.click('#vlOk');
-  for (let i = 0; i < 5; i++) { await digita(p, '#vlP1', '000001'); await p.waitForTimeout(700); }
+  for (let i = 0; i < 5; i++) { await digita(p, '#vlP1', '0001'); await p.waitForTimeout(700); }
   const bl = await p.evaluate(() => ({ m: document.querySelector('#vlMsg').textContent, dis: document.querySelector('#vlOk').disabled }));
   ok(/bloqueado/.test(bl.m) && bl.dis, `5 senhas erradas: ID bloqueado neste computador (${bl.m})`);
   await p.evaluate(() => { localStorage.removeItem('vac.login.erros'); vacLogin.abrir(); }); await p.fill('#vlId', '104233'); await p.click('#vlOk');
-  await digita(p, '#vlP1', '482913'); await p.waitForTimeout(1500);
-  ok(!(await p.evaluate(() => vacLogin.aberto)) && await p.evaluate(() => localStorage.getItem('vac.userId')) === '104233', 'senha certa (Enter automático no 6º número): entra');
+  await digita(p, '#vlP1', '4829'); await p.waitForTimeout(1500);
+  ok(!(await p.evaluate(() => vacLogin.aberto)) && await p.evaluate(() => localStorage.getItem('vac.userId')) === '104233', 'senha certa (Enter automático no 4º número): entra');
   // provisória pelo administrador: ficha do usuário
   await p.evaluate(() => { Lock.on(Cad.D.seguranca && Cad.D.seguranca.senhaHash || 'x'); location.hash = 'cadastros/usuarios/208114'; }); await p.waitForTimeout(600);
   const temSec = await p.evaluate(() => !!document.querySelector('[data-usen="prov"]') && /sem senha/.test(document.body.innerText));
   ok(temSec, 'ficha do usuário: seção Senha com "sem senha" e Gerar senha provisória');
   await p.click('[data-usen="prov"]'); await p.waitForTimeout(1500);
-  const prov = await p.evaluate(() => {  const m = /(\d{6})/.exec((document.querySelector('#usuProv') || {}).textContent || ''); return { pin: m && m[1], s: Cad.D.usuarios.find(u => u.codigo === '208114').senha }; });
+  const prov = await p.evaluate(() => {  const m = /(?<!\d)(\d{4})(?!\d)/.exec((document.querySelector('#usuProv') || {}).textContent || ''); return { pin: m && m[1], s: Cad.D.usuarios.find(u => u.codigo === '208114').senha }; });
   ok(prov.pin && prov.s && prov.s.provisoria, `senha provisória gerada e mostrada uma vez (${prov.pin})`);
   await p.evaluate(() => { if (typeof Modal !== 'undefined') Modal.close(true); App.show('cad'); Cad.ui.sec = 'usuarios'; App.render(); }); await p.waitForTimeout(700);
   const lista = await p.evaluate(() => [...document.querySelectorAll('table')].map(t => t.innerText).join('\n'));
@@ -65,13 +66,13 @@ const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); fo
   ok(await p.evaluate(() => !!document.querySelector('#vlSair') && !!document.querySelector('#vlSenha')), 'clique no nome: conta com Trocar usuário, Trocar minha senha e Sair');
   await p.click('#vlTroca'); await p.fill('#vlId', '208114'); await p.click('#vlOk'); await digita(p, '#vlP1', prov.pin); await p.waitForTimeout(1500);
   ok(await p.evaluate(() => !!document.querySelector('#vlP2') && /provisória/.test(document.querySelector('.vl-b').innerText)), 'entrou com a provisória: pede a senha definitiva');
-  await digita(p, '#vlP1', '730516'); await digita(p, '#vlP2', '730516'); await p.click('#vlOk'); await p.waitForTimeout(1500);
+  await digita(p, '#vlP1', '7305'); await digita(p, '#vlP2', '7305'); await p.click('#vlOk'); await p.waitForTimeout(1500);
   const r2 = await p.evaluate(() => ({ u: localStorage.getItem('vac.user'), s: Cad.D.usuarios.find(u => u.codigo === '208114').senha }));
   ok(r2.u === 'J. Lima' && r2.s && !r2.s.provisoria, 'senha definitiva criada no lugar da provisória');
   // autocadastro
   await p.evaluate(() => vacLogin.sair()); await p.fill('#vlId', '555777'); await p.click('#vlOk'); await p.waitForTimeout(100);
   ok(await p.evaluate(() => !!document.querySelector('#vlNome')), 'ID fora do cadastro: autocadastro (nome, turno, especialidade, senha)');
-  await p.fill('#vlNome', 'Nova Pessoa'); await digita(p, '#vlP1', '381947'); await digita(p, '#vlP2', '381947'); await p.click('#vlOk'); await p.waitForTimeout(1500);
+  await p.fill('#vlNome', 'Nova Pessoa'); await digita(p, '#vlP1', '3819'); await digita(p, '#vlP2', '3819'); await p.click('#vlOk'); await p.waitForTimeout(1500);
   const r3 = await p.evaluate(() => { const u = Cad.D.usuarios.find(x => x.codigo === '555777'); return u && { perfil: u.perfil, origem: u.origem, senha: !!(u.senha && u.senha.hash), user: localStorage.getItem('vac.user') }; });
   ok(r3 && r3.perfil === 'CONSULTA' && r3.origem === 'autocadastro' && r3.senha && r3.user === 'Nova Pessoa', 'autocadastro: entra como Consulta, com a senha criada');
   // copia do cadastro para as outras páginas (como o Portal faz ao ler a pasta)
@@ -86,20 +87,21 @@ const digita = async (p, sel, pin) => { const L = await p.$$(sel + ' input'); fo
   await q2.evaluate(() => { const C = JSON.parse(localStorage.getItem('vac.cadastros')); C.usuarios.push({ codigo: '700', nome: 'Sem Senha', perfil: 'CONSULTA', ativo: true }); localStorage.setItem('vac.cadastros', JSON.stringify(C)); });
   await q2.fill('#vlId', '700'); await q2.click('#vlOk');
   ok(await q2.evaluate(() => /Administração/.test(document.querySelector('.vl-b').innerText) && /entrar=oee/.test(document.querySelector('.vl-b a').getAttribute('href'))), 'Produção: quem não tem senha cria na Administração (link volta para a Produção)');
-  await q2.click('#vlVolta'); await q2.fill('#vlId', '104233'); await q2.click('#vlOk'); await digita(q2, '#vlP1', '482913'); await q2.waitForTimeout(1500);
+  await q2.click('#vlVolta'); await q2.fill('#vlId', '104233'); await q2.click('#vlOk'); await digita(q2, '#vlP1', '4829'); await q2.waitForTimeout(1500);
   const r4 = await q2.evaluate(() => ({ ab: vacLogin.aberto, u: localStorage.getItem('vac.user'), s: vacLogin.sessao() }));
   ok(!r4.ab && r4.u === 'Pedro Teste' && r4.s, 'Produção: entra com a senha criada no Portal (mesma conta da cópia do cadastro)');
-  const fim = await q2.evaluate(() => { const f = d => new Date(vacLogin.fimSessao(new Date(d))).toTimeString().slice(0, 5); return [f('2026-11-11T07:10:00'), f('2026-11-11T22:00:00'), f('2026-11-12T02:00:00')]; });
-  ok(fim[0] === '14:30' && fim[1] === '23:00' && fim[2] === '06:00', `sessão até o fim do turno (07:10→${fim[0]}, 22:00→${fim[1]}, 02:00→${fim[2]})`);
+  ok(!('ate' in r4.s), 'a sessão é gravada sem prazo');
+  await ctx.clock.fastForward(3 * 86400e3); await q2.waitForTimeout(300);
+  ok(await q2.evaluate(() => !vacLogin.aberto && vacLogin.sessao().id === '104233'), 'três dias depois, com a página aberta e sem nenhum toque: a mesma pessoa continua conectada');
   // sessão vale nas outras páginas do mesmo computador
   const q3 = await ctx.newPage(); q3.on('pageerror', e => pe.push('paradas: ' + e.message)); await q3.goto(PG + 'Paradas.html'); await q3.waitForTimeout(1200);
   ok(!(await q3.evaluate(() => vacLogin.aberto)), 'Paradas no mesmo computador: entra junto, sem pedir de novo');
   // sair numa página reabre o pop-up nas outras
   await q2.evaluate(() => vacLogin.sair()); await q3.waitForTimeout(400);
   ok(await q3.evaluate(() => vacLogin.aberto), 'Sair na Produção: o pop-up volta também no Paradas');
-  // sessão vencida
+  // sessão gravada por versão anterior (com prazo) e já vencida não volta a valer
   await q3.evaluate(() => { localStorage.setItem('vac.userId', '104233'); localStorage.setItem('vac.sessao', JSON.stringify({ id: '104233', ate: Date.now() - 1000 })); vacLogin.fechar(); vacLogin.checar(); });
-  ok(await q3.evaluate(() => vacLogin.aberto), 'sessão vencida (fim do turno): pop-up volta');
+  ok(await q3.evaluate(() => vacLogin.aberto), 'sessão antiga já vencida: pop-up volta');
   // TV: sem login
   await q3.goto(PG + 'Paradas.html#tv'); await q3.waitForTimeout(1200);
   ok(!(await q3.evaluate(() => vacLogin.aberto)), 'modo TV (#tv): abre sem login, só leitura');

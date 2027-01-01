@@ -25,7 +25,7 @@ const REUNIAO = { '2026-11-24': { semLancamento: true, oee: 0, boa: 0 }, '2026-1
   ontem.shifts.forEach((s, i) => { s.id = 'tp-s' + i; s.intervals.forEach((x, k) => { x.id = 'tp-i' + i + '-' + k; if (x.good != null) x.good = Math.round(x.good * 0.9); }); });
   bases.oee.productionDays = [hoje, ontem]; bases.cad.metasOee.forEach(m => m.vigencias.forEach(v => { v.oeeMetaPct = 60; }));
   bases.cad.usuarios.push({ codigo: 'M-COM', nome: 'Fictícia Com Ação', perfil: 'ADMIN', ativo: true }, { codigo: 'M-SEM', nome: 'Fictícia Sem Nada', perfil: 'ADMIN', ativo: true });
-  const PIN = '482913'; for (const u of bases.cad.usuarios.slice(-2)) u.senha = { alg: 'PBKDF2-SHA256', iter: 1000, sal: 'ab', hash: crypto.pbkdf2Sync(PIN, 'ab', 1000, 32, 'sha256').toString('hex'), em: '2026-11-01T08:00:00' };
+  const PIN = '4829'; for (const u of bases.cad.usuarios.slice(-2)) u.senha = { alg: 'PBKDF2-SHA256', tam: 4, iter: 1000, sal: 'ab', hash: crypto.pbkdf2Sync(PIN, 'ab', 1000, 32, 'sha256').toString('hex'), em: '2026-11-01T08:00:00' };
   Object.assign(bases.inic.exports.acoes[0], { responsavelId: 'M-COM', responsavel: 'Fictícia Com Ação' });
 
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(html); }); let b;
