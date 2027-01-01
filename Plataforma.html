@@ -250,7 +250,16 @@ svg.vpar .pux-val{fill:var(--ink);font-weight:600}
 svg.vpar .pux-acum{fill:var(--muted);font-weight:400}
 svg.vpar .pux-80 line{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:6 4}
 svg.vpar .pux-80 text{fill:var(--warn);font-size:11px;font-weight:600}
-svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}</textarea>
+svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+/* AJUSTES (01/01/2027) · tablet com luva: com dedo (pointer:coarse) botão, campo, aba e opção têm pelo menos 44 px. Mouse, impressão e folhas A4 não mudam.
+   O "i" de ajuda fica pequeno no desenho; a área que responde ao toque é que cresce. */
+@media screen and (pointer:coarse){
+  button:not(.ib):not(.i),select,summary,[role="tab"],a.b,a.btn,input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]){min-height:44px!important;box-sizing:border-box}
+  input[type="checkbox"],input[type="radio"]{min-width:24px;min-height:24px}
+  button.ib,button.i{position:relative}
+  button.ib::after,button.i::after{content:"";position:absolute;inset:-14px}
+}
+</textarea>
 
 <!-- comum/visual -->
 <textarea data-vac-source="comum/visual" spellcheck="false"><style id="vac-visual">
@@ -3857,7 +3866,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('.vk-mais
  const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar', montar: 'montar o checklist da limpeza', gravar: 'gravar' };
 const VAC_PODE_MAPA = {
   oee: {
-    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar',
+    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar,[data-good],[data-tttot],[data-lancdia],[data-ivcat]',
     fechar: '#dClose,#dReopen,#dPend,#clsOk,#enOk,[data-closeps],#horRecalc',
     importar: '#imMeta,#imPar,#imPlan,#imRel,#imSrv,#ltImp,#mGo,#bImport,#rMap',
     excluir: '#dDel,#hdDel,#hdMv,#dmDel,#simCenDel',
@@ -17751,7 +17760,13 @@ const Actions = (() => {
     });
   }
 
-  return { podeRever, turnoFechadoDe, GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  /* PROD-PERMISSAO-ACAO (01/01/2027) · a permissão vale na ação, não só na tela: cada lançamento confere aqui, na entrada, antes de mexer na base.
+     A reaplicação da fila (Store.S.lote) não passa pela conferência: o que já foi aceito de quem podia continua valendo com outro perfil na tela. */
+  const PERM = { lancar: 'setScrapMode setModoLanc setLancDia saveEventoDia setShiftField setScrapCatalogo setScrapDescartes setIv editIntervalTimes splitInterval addInterval deleteInterval restoreDefaultIntervals lancarTotal voltarHoraAHora saveEvent saveEventosJuntos deleteEvent saveAbono setShiftOff setGoods setShiftSQDCP setDaySQDCP setDayOff startProduction',
+    'lancar fechar': 'setDayField setDayStatus submitShift applyShiftSchedule reapplyTargets', 'lancar importar': 'createDay importarTurno paradaCelular paradasCelular', 'lancar excluir': 'moveDay', 'lancar configurar': 'setSQDCPVaga setSQDCPP setSQDCPManual' };
+  const exigeLancar = (fns = 'lancar') => { if (Store.S.lote || typeof vacPodeAqui !== 'function' || fns.split(' ').some(fn => vacPodeAqui(fn))) return; throw new Error('Seu perfil não permite lançar na Produção. Nada foi gravado.'); };
+  const comPermissao = A => { for (const [fns, L] of Object.entries(PERM)) for (const n of L.split(' ')) { const f = A[n]; A[n] = (...a) => { exigeLancar(fns); return f(...a); }; } return A; };
+  return comPermissao({ exigeLancar, podeRever, turnoFechadoDe, GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote });
 })();
 
 
@@ -25415,6 +25430,7 @@ const TurnoNP = {
     return L.concat(hab.map(p => ({ shift: (d.shifts || []).find(s => s.id === p.shiftId) || { id: p.shiftId, name: p.snap.name, code: p.snap.code }, v: { start: p.snap.start, end: p.snap.end }, on: true, ps: p })));
   },
   habilitar(dayId, shiftId, on) {
+    Actions.exigeLancar();
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); if (!day) throw new Error('Lançamento não encontrado.');
       if (day.status === 'fechado') throw new Error('O dia está fechado. Reabra para habilitar ou desabilitar um turno.');
@@ -25511,6 +25527,7 @@ const GelTurno = {
   exp(ps, date) { const gs = ps.gelScrap; if (!gs) return undefined; const C = this.ctx(), k = this.soma(gs, date, C), r3 = v => Math.round(v * 1000) / 1000;
     return { none: !!gs.none, ...(gs.noneCats ? { noneCats: gs.noneCats } : {}), pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
   salvar(dayId, psId, gs) {
+    Actions.exigeLancar();
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); const ps = day &amp;&amp; day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted); if (!ps) throw new Error('Turno não encontrado.');
       if (day.status === 'fechado' || ps.status === 'fechado') throw new Error('O turno está fechado. Reabra para registrar o scrap de gel.');
@@ -80000,70 +80017,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.1",
-      "sha256": "4c42e2213c0e74ae5d977ebe37b36a672df56bcad26ba0afb022a6cd1583abbe",
-      "bytes": 3219578
+      "sha256": "1e7ed3741e92af02e441fd10a5febcb976472f54c47ec80ba11604e498c04c7c",
+      "bytes": 3221817
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.28",
-      "sha256": "e55a87ffde07c5069e2c1eaa67a84ab6ea03eb51ed4d938141a157aa764e6fd0",
-      "bytes": 1397819
+      "sha256": "f70a452b1ca8482dd1fe87dfba5b2ecff79094d55ebee3d8f37ed1f8edb890c7",
+      "bytes": 1398602
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "574ed052b3f8012fea98da34e401a7af8ef3229e8943dc5c913bd93ac216fcd9",
-      "bytes": 2018365
+      "sha256": "860b3c52ace320b1125a81a38bb5517b02c14da87d840f6e799905cd12ded75c",
+      "bytes": 2019148
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.6",
-      "sha256": "964d522714253ddd44dc5c22fbb08c12d791d0484598853aed5d93ac3ec91f94",
-      "bytes": 1198623
+      "sha256": "98a9fb0cb9621b820e210baa821a15571aa09623cf1676c766a70bc2c74244f8",
+      "bytes": 1199406
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "ff64a97567ea707235e23b38eedd47d396ccf594f20ca27f3477268234c8f597",
-      "bytes": 1114530
+      "sha256": "ef954ffa7bc22a4be6a435356421bef6987c26705f81a513a0cda607eebee777",
+      "bytes": 1115313
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.16",
-      "sha256": "680c9b321f9c5932e8a477662f08fa6fa2834083c2e87e54f0efdd068b7d0a4d",
-      "bytes": 1058105
+      "sha256": "ca2dc308e0c7cb4510268da41482d775f0e44b68170cd8de5f80048fa2cc7301",
+      "bytes": 1058888
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.9",
-      "sha256": "367b3a898861fb124ebe45494c0774cfeeed50a7e0511616ec0c0811c79f31d4",
-      "bytes": 1942313
+      "sha256": "9e617051835759063a8e03a7f481ca5720d8dfe48df1b3f97565a263a0b01a85",
+      "bytes": 1943096
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "95b9f8a68a0486cf24ba5a8dfacb0ca513ca31b183eb7b8289f502237b9680b0",
-      "bytes": 890781
+      "sha256": "db5a28b907d4f4f44b8f05b3a5f042d149b4d63edc9577a58100fb1427c08b04",
+      "bytes": 891564
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.19",
-      "sha256": "5f867691ff060569eb37a10f220e2bc997eb77e04d65c510a271bb27940ad756",
-      "bytes": 2068851
+      "sha256": "a26aa34284dd4ca44eef6dba5c84ae59d2d4f9a3f0d4154f2936266d5f241b05",
+      "bytes": 2069634
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "0648e372f94bd2d7dc5924c558c48dc035b2a402eb7db6f4d887c15f96709f2a",
+  "enginesSha256": "f3a0218345ba183ae31b675532995730d5cb21a189fbafc5ea3d8b924e3ae567",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
