@@ -16748,7 +16748,7 @@ const Actions = (() => {
 
   /* ---------- paradas ---------- */
   function impactSnap(code) { return { deducts: !!code.deductsPlanned, a: !!code.affectsA, p: !!code.affectsP, q: !!code.affectsQ, pareto: code.inPareto !== false, report: code.inReport !== false }; }
-  function validateEvent(db, day, ev, ignoreId) {
+  function validateEvent(db, day, ev, ignoreId, velhas) {   /* velhas: como estavam as que mudam juntas (saveEventosJuntos troca todas antes de conferir) */
     const errs = [];
     const code = Engine.byId(db.downtimeCodes, ev.codeId);
     if (!code) errs.push('Escolha o tipo da parada.');
@@ -16768,9 +16768,9 @@ const Actions = (() => {
         const covered = U.sum(ivs, i => U.overlap(ev.start, ev.end, i.start, i.end));
         if (ev.end > ev.start &amp;&amp; covered < ev.end - ev.start - 0.01) errs.push(`A parada está fora do turno: ${U.fmt(ev.end - ev.start - covered)} min ficam fora dos intervalos do dia.`);
         if (ev.minutes != null &amp;&amp; Math.abs(ev.minutes - (ev.end - ev.start)) > 0.01) errs.push(`A duração digitada (${U.fmt(ev.minutes)} min) diverge dos horários (${U.fmt(ev.end - ev.start)} min).`);
-        const era = ignoreId &amp;&amp; day.events.find(e => e.id === ignoreId);   /* PAROU-AGORA: a que já cruzava com parada do painel (confirmada como outra) pode ser corrigida aqui */
+        const como = e => e &amp;&amp; ((velhas || []).find(v => v.id === e.id) || e), era = ignoreId &amp;&amp; como(day.events.find(e => e.id === ignoreId));   /* PAROU-AGORA: a que já cruzava com parada do painel (confirmada como outra) pode ser corrigida aqui */
         for (const o of day.events.filter(e => !e.deleted &amp;&amp; e.id !== ignoreId &amp;&amp; e.start != null &amp;&amp; e.end != null)) {
-          if (era &amp;&amp; (era.paradaCel || o.paradaCel) &amp;&amp; era.start != null &amp;&amp; U.overlap(era.start, era.end, o.start, o.end) > 0) continue;
+          const o0 = como(o); if (era &amp;&amp; (era.paradaCel || o.paradaCel) &amp;&amp; era.start != null &amp;&amp; o0.start != null &amp;&amp; U.overlap(era.start, era.end, o0.start, o0.end) > 0) continue;
           const ov = U.overlap(ev.start, ev.end, o.start, o.end);
           if (ov > 0) { errs.push(o.start === ev.start &amp;&amp; o.end === ev.end &amp;&amp; o.codeId === ev.codeId ? `Parada duplicada entre ${U.hhmm(o.start)} e ${U.hhmm(o.end)}.` : `A parada informada se sobrepõe a outro evento entre ${U.hhmm(Math.max(ev.start, o.start))} e ${U.hhmm(Math.min(ev.end, o.end))}.`); break; }
         }
@@ -16860,7 +16860,7 @@ const Actions = (() => {
       const evs = lista.map(x => { const ev = d.events.find(e => e.id === x.id); if (!ev || ev.deleted) throw new Error('Esta parada foi excluída noutra estação. Feche e confira a lista de paradas.'); return ev; });
       const foto = ev => JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }), antes = evs.map(foto), bak = evs.map(ev => Object.assign({}, ev));
       lista.forEach((x, i) => { const code = Engine.byId(db.downtimeCodes, x.codeId); Object.assign(evs[i], { codeId: x.codeId, start: x.start, end: x.end, minutes: x.start != null ? null : x.minutes, intervalId: x.start != null ? null : x.intervalId, equipmentId: x.equipmentId || null, prevCatalogId: x.prevCatalogId || null, nextCatalogId: x.nextCatalogId || null, note: x.note || '', impact: impactSnap(code) }); });
-      const porId = {}; for (const ev of evs) { const e = validateEvent(db, d, ev, ev.id); if (e.length) porId[ev.id] = e; } info.porId = porId;
+      const porId = {}; for (const ev of evs) { const e = validateEvent(db, d, ev, ev.id, bak); if (e.length) porId[ev.id] = e; } info.porId = porId;
       const errs = [...new Set(Object.values(porId).flat())];
       if (errs.length) { evs.forEach((ev, i) => { for (const k of Object.keys(ev)) delete ev[k]; Object.assign(ev, bak[i]); }); throw regra(errs.join(' ')); }
       evs.forEach((ev, i) => { touch(ev); audit({ action: 'edição', entity: 'parada', entityId: ev.id, before: antes[i], after: foto(ev) }); });
@@ -20460,20 +20460,23 @@ const ParCel = {
     if (X.min < 1) { X.curta = true; X.av.push('Menos de 1 minuto: não entra no lançamento.'); return fecha(); }
     const conf = this.conflitos(D, X), duas = new Set(X.e.duas || []); X.conf = conf.filter(c => !duas.has(c.id));
     if (X.conf.length) { X.falta = X.falta || 'Já há parada neste horário. É a mesma?'; }
-    /* o que entra: a parada inteira, cortada só nos turnos. O minuto que outra parada ou pausa também ocupa fica nas duas e o motor conta a união uma vez, com a prioridade dele
-       (descontada, Disponibilidade, Performance); assim, se a outra mudar ou sair, nada se perde */
-    let dentro = 0, pausa = 0, dupla = 0; const conta = x => x.start != null &amp;&amp; x.end != null, peso = x => Engine.bucketOf(Engine.impactOf(x, D)), une = G => { const R = []; for (const [a, b] of G.filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0])) { const u = R[R.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else R.push([a, b]); } return R; }, soma = G => U.sum(une(G), g => g[1] - g[0]);
+    /* o que entra: a parada cortada nos turnos, nas pausas e nos abonos com horário, como a digitada (o Lançamento não aceita parada por cima deles); pausa que muda depois refaz o corte (assin).
+       O minuto que outra parada também ocupa fica nas duas e o motor conta a união uma vez, com a prioridade dele (Disponibilidade, Performance); assim, se a outra mudar ou sair, nada se perde */
+    let dentro = 0, pausa = 0, abono = 0, dupla = 0; const tira = (G, L) => L.reduce((G, { start: a, end: b }) => G.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [[x, a], [b, y]].filter(g => g[1] - g[0] > 0.01)), G); const conta = x => x.start != null &amp;&amp; x.end != null, peso = x => Engine.bucketOf(Engine.impactOf(x, D)), une = G => { const R = []; for (const [a, b] of G.filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0])) { const u = R[R.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else R.push([a, b]); } return R; }, soma = G => U.sum(une(G), g => g[1] - g[0]);
     for (const k of X.dias) {
       k.segs = une(k.ivs.map(({ i }) => [Math.max(k.s, i.start), Math.min(k.e, i.end)])).filter(([a, b]) => b - a > 0.01); dentro += soma(k.segs);
-      const O = k.outros.filter(x => x.nivel !== 'dia' &amp;&amp; !(x.abono &amp;&amp; k.day.modoLanc === 'dia') &amp;&amp; peso(x) !== 'info'), comum = L => soma(k.segs.flatMap(([a, b]) => L.map(x => [Math.max(a, x.start), Math.min(b, x.end)]))), meu = !X.code || peso({ codeId: X.code.id }) !== 'info';
-      pausa += comum(O.filter(x => conta(x) &amp;&amp; (x.auto || x.abono))); dupla += comum(O.filter(x => conta(x) &amp;&amp; !x.auto &amp;&amp; !x.abono));
+      const V = k.outros.filter(x => x.nivel !== 'dia' &amp;&amp; !(x.abono &amp;&amp; k.day.modoLanc === 'dia')), corta = L => { const q = soma(k.segs); k.segs = tira(k.segs, L.filter(conta)); return q - soma(k.segs); };
+      pausa += corta(V.filter(x => x.auto)); abono += corta(V.filter(x => x.abono &amp;&amp; !x.auto));
+      const O = V.filter(x => peso(x) !== 'info'), meu = !X.code || peso({ codeId: X.code.id }) !== 'info';
+      dupla += soma(k.segs.flatMap(([a, b]) => O.filter(x => conta(x) &amp;&amp; !x.auto &amp;&amp; !x.abono).map(x => [Math.max(a, x.start), Math.min(b, x.end)])));
       /* a união das que têm horário nunca passa da hora; com parada lançada só em minutos, as duas somam */
       if (meu) for (const { p, i } of k.ivs) { const dur = i.end - i.start, tot = U.sum(p.intervals.filter(y => !y.deleted), y => y.end - y.start), so = U.sum(O.filter(x => !conta(x)), x => x.intervalId ? (x.intervalId === i.id ? +x.minutes || 0 : 0) : x.productionShiftId === p.id ? (+x.minutes || 0) * dur / tot : 0);
         if (so > 0 &amp;&amp; !X.falta &amp;&amp; so + soma([...k.segs, ...O.filter(conta).map(x => [x.start, x.end])].map(([a, b]) => [Math.max(a, i.start), Math.min(b, i.end)])) > dur + 0.01) { X.falta = `Na hora ${U.range(i.start, i.end)} as paradas passariam de ${U.fmt(dur)} min. Junte a uma delas ou corrija o lançamento.`; X.conf = conf; } }
       if (!X.falta) for (const g of k.segs) { const er = Actions.validateEvent(D, { ...k.day, events: [] }, this.evento(X, g)); if (er.length) { X.falta = er.join(' ') + ' Troque o tipo ou lance à mão.'; break; } }
     }
     if (!dentro) { X.falta = 'Fora do turno: não há turno programado neste horário. Entra quando o turno existir no Lançamento.'; X.conf = []; X.semTurno = true; return fecha(); }
-    if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min são de pausa e contam como pausa.`); if (dupla > 0.01) X.av.push(`${U.fmt(dupla)} min em comum com outra parada: contam uma vez só.`);
+    if (X.min - dentro > 0.01) X.av.push(`${U.fmt(X.min - dentro)} min fora do turno não entram.`); if (pausa > 0.01) X.av.push(`${U.fmt(pausa)} min de pausa não entram.`); if (abono > 0.01) X.av.push(`${U.fmt(abono)} min de abono não entram.`);
+    if (!X.falta &amp;&amp; !X.dias.some(k => k.segs.length)) { X.soPausa = true; X.av.push(`Toda dentro ${!abono ? 'da pausa' : pausa ? 'da pausa e do abono' : 'do abono'}: não entra no lançamento.`); } if (dupla > 0.01) X.av.push(`${U.fmt(dupla)} min em comum com outra parada: contam uma vez só.`);
     return fecha();
   },
   evento: (X, [a, b]) => ({ codeId: X.code.id, start: a, end: b, minutes: null, intervalId: null, equipmentId: X.eq ? X.eq.id : null, note: X.note }),
@@ -20499,7 +20502,7 @@ const ParCel = {
   ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
   linha({ i, X }) {
     const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
-    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.curta ? 'Menos de 1 min' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
+    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.curta ? 'Menos de 1 min' : X.soPausa ? 'Não entra' : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
     const sel = (at, rot, L, v) => `<label class="small" style="display:block;margin-top:4px">${rot} <select data-pc="${at}" data-k="${k}" aria-label="${rot} da parada das ${esc(U.hhmm(X.start))}"><option value="">Escolha…</option>${L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.code)} · ${esc(x.name || '')}</option>`).join('')}</select></label>`, edita = s === 'falta' || s === 'pronta' &amp;&amp; !X.tirar;
     return `<tr data-k="${k}" data-est="${s}"><td class="mono">${esc(U.brDate(P.d))}<br>${h}</td><td>${esc(m ? m.name : P.maq)}<br><span class="small muted">${esc([this.BOTAO[P.botao], P.mot, P.obs].filter(Boolean).join(' · '))}</span></td><td class="small">${esc(this.quem(P.porId))}</td>
       <td>${X.dec ? `<b>${esc(this.ESC[X.dec.esc])}</b>${X.dec.causaMaq &amp;&amp; X.dec.causaMaq !== P.maq &amp;&amp; X.eq ? `<br><span class="small">Causou: ${esc(X.eq.name)}</span>` : ''}<br><span class="small muted">${esc(this.quem(X.dec.porId))}</span>` : '<span class="muted">—</span>'}</td>
@@ -79792,8 +79795,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.14",
-      "sha256": "f0ad55de6a130e572699cf7656eed1a00de75a3973bb515318d96e571b76bc7e",
-      "bytes": 3196288
+      "sha256": "cb923e250b77f3356cdfcdd60a73bb695ed33248fbac64e16a763264126c01f4",
+      "bytes": 3197239
     },
     {
       "id": "perdas",
@@ -79855,7 +79858,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "16ba99c0bae92aadc5fbb2a24362d6ecf754bfec93a07336981811f550e2a15c",
+  "enginesSha256": "be08b07faac0cbd00c941450cd14bd1fd67858c8eaa550807bff65da0ba5fe9f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
