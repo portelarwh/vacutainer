@@ -23,7 +23,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
+    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
     // 1) execução do Nível 1 com os desafios
     await f.click('[data-cilniv="1"]'); await f.click('#cilNova'); await f.waitForSelector('#cilItens');

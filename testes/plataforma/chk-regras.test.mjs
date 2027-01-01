@@ -41,7 +41,7 @@ const conferirTudo = (doc, porId) => { for (const g of R.podeConferir(doc, porId
 const concluir = (porId, x = {}) => ev('concluir', porId, { linhaToda: false, ...x });
 
 test('bloco compila sem DOM e expõe só o contrato', () => {
-  assert.deepEqual(Object.keys(R), ['VERSAO', 'num', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar', 'lerCrono', 'lerMedida', 'tempos']);
+  assert.deepEqual(Object.keys(R), ['VERSAO', 'num', 'montar', 'ordenar', 'minutos', 'dividir', 'centerline', 'validarEnvio', 'aplicar', 'vigentes', 'situacao', 'podeConferir', 'podeConcluir', 'mudancas', 'juntar', 'lerCrono', 'lerMedida', 'tempoAlto', 'conferido', 'partes', 'unir', 'somaTempo', 'tempos']);
   assert.equal(R.VERSAO, 1);
   assert.doesNotMatch(fonte, /structuredClone|\bimport\b|Date\.now|Math\.random|\bfetch\b|document\.|localStorage/);
 });
@@ -364,7 +364,7 @@ test('cronômetro: a medida entra na resposta; a inválida sai e a resposta vale
   for (const med of [{ ...MED, s: 0 }, { ...MED, s: -3 }, { ...MED, s: 1.5 }, { ...MED, s: '120' }, { ...MED, s: 86401 }, { ...MED, s: 900 }, { ...MED, de: '' }, { ...MED, ate: MED.de }, null, 5, []]) {
     const x = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med })); assert.equal('med' in x.respostas[0], false, JSON.stringify(med)); assert.equal(x.respostas[0].v, 'ok');
     assert.deepEqual(puro(R.tempos(x).porItem), {}); assert.equal(R.tempos(x).s, null, 'sem medida é ausência'); }
-  const muitas = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, pausas: Array.from({ length: 25 }, () => MED.pausas[0]).concat({ de: 'ontem', ate: 'hoje' }) } })); assert.equal(muitas.respostas[0].med.pausas.length, 20);
+  const muitas = certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, pausas: Array.from({ length: 65 }, () => MED.pausas[0]).concat({ de: 'ontem', ate: 'hoje' }) } })); assert.equal(muitas.respostas[0].med.pausas.length, 60);
 });
 
 test('cronômetro: a medida não muda o resultado, o reenvio nem as contas', () => {
@@ -376,8 +376,16 @@ test('cronômetro: a medida não muda o resultado, o reenvio nem as contas', () 
 test('cronômetro: duas pessoas, N/A, correção sem cronômetro e volta ao item', () => {
   let d = comCrono(); const m = s => ({ s, de: MED.de, ate: MED.ate, pausas: [] });
   d = certo(d, resp('P1', 'MET-02', 'ok', { med: m(100) })); d = certo(d, resp('P2', 'MET-02', 'ok', { med: m(40) })); d = certo(d, resp('P2', 'SEG-01', 'na', { med: m(10) })); d = certo(d, resp('P1', 'SEG-02', 'ok'));
-  let t = puro(R.tempos(d)); assert.deepEqual(t.porItem, { 'SEG-01': [{ porId: 'P2', s: 10, v: 'na' }], 'MET-02': [{ porId: 'P1', s: 100, v: 'ok' }, { porId: 'P2', s: 40, v: 'ok' }] });
+  let t = puro(R.tempos(d)); assert.deepEqual(Object.fromEntries(Object.entries(t.porItem).map(([k, L]) => [k, L.map(({ porId, s, v }) => ({ porId, s, v }))])), { 'SEG-01': [{ porId: 'P2', s: 10, v: 'na' }], 'MET-02': [{ porId: 'P1', s: 100, v: 'ok' }, { porId: 'P2', s: 40, v: 'ok' }] });
   assert.deepEqual(t.pessoas.sort((a, b) => a.porId < b.porId ? -1 : 1), [{ porId: 'P1', s: 100, n: 1, previstoMin: 20 }, { porId: 'P2', s: 50, n: 2, previstoMin: 20 }]); assert.equal(t.s, 150); assert.equal(t.n, 2); assert.equal(t.de, todos(d).length);
   d = certo(d, resp('P1', 'MET-02', 'nok')); assert.equal(puro(R.tempos(d)).porItem['MET-02'].find(x => x.porId === 'P1').s, 100, 'corrigida sem cronômetro: fica a medida anterior');
   d = certo(d, resp('P1', 'MET-02', 'ok', { obs: 'refeito', med: m(150) })); assert.equal(puro(R.tempos(d)).porItem['MET-02'].find(x => x.porId === 'P1').s, 150);
+});
+
+test('cronômetro: confirmar o tempo vale também no concluído, repete sem erro e nunca muda resposta nem conferência', () => {
+  const alta = { s: 7200, de: '2026-12-24T00:00:00.000Z', ate: '2026-12-24T02:00:00.000Z', pausas: [] }, r = resp('P1', 'MET-02', 'ok', { med: { ...alta, conferir: 'qualquer' } }); let d = certo(comCrono(), r); assert.equal(d.respostas[0].med.conferir, 'alto');
+  assert.equal(certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, conferir: 'alto' } })).respostas[0].med.conferir, undefined, 'quem decide é a regra'); assert.equal(certo(comCrono(), resp('P1', 'MET-02', 'ok', { med: { ...MED, conferir: 'relogio' } })).respostas[0].med.conferir, 'relogio');
+  const e = { id: 'ev-conf', acao: 'responder', porId: 'P2', aparelho: 'ap-P2', seq: 9001, item: 'MET-02', confirma: r.id }; assert.equal(passo(d, { ...e, item: 'SEG-01' }).resultado.erro, 'item'); assert.equal(passo(d, { ...e, confirma: 'ev-nao' }).resultado.erro, 'item');
+  const fechado = { ...puro(d), status: 'concluido' }; for (const x of [d, fechado]) { const q = passo(x, e); assert.equal(q.resultado.ok, true); assert.equal(R.tempos(q.doc).s, 7200); assert.deepEqual(puro(q.doc.respostas), puro(x.respostas)); assert.deepEqual(puro(R.situacao(q.doc)), puro(R.situacao(x))); assert.equal(passo(q.doc, e).resultado.repetido, true); const z = passo(q.doc, { ...e, id: 'ev-conf-2', seq: 9002 }); assert.equal(z.resultado.semEfeito, true); assert.equal(z.mudou, false); assert.deepEqual(puro(R.juntar(x, R.mudancas(q.doc, x.rev))), puro(q.doc), 'a cópia local recebe'); }
+  assert.equal(passo({ ...puro(d), status: 'cancelado' }, e).resultado.erro, 'cancelado');
 });

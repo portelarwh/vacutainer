@@ -25,7 +25,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
     assert.ok(await f.evaluate(() => ABAS.some(a => a[0] === 'cil')), 'aba Limpeza e organização publicada');
-    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
+    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
     // 1) catálogo semeado, cumulativo
     const cat = await f.evaluate(() => ({ som: [1, 2, 3].map(n => cilPrevisto(n)), n: [1, 2, 3].map(n => cilDoNivel(cilItens(), n).length), ids: cilItens().map(i => i.id), cl: cilCL().map(c => [c.id, c.nominal, c.min, c.max]), base: 'cil' in Store.data }));

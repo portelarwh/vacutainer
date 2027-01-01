@@ -2889,12 +2889,33 @@ function contratoTurno() {
   /* ---- cronômetro ---- */
   /* campo opcional do documento: crono {por, ordem}. Sem ele, ou com valor desconhecido, o checklist é sem tempo */
   const lerCrono = c => obj(c) && ['total', 'atividade'].includes(c.por) ? { por: c.por, ordem: c.ordem === 'livre' ? 'livre' : 'seq' } : null;
-  /* campo opcional da resposta: med {s, de, ate, pausas}, medido no celular. s = segundos trabalhados, sem as pausas, de 1 a 86400.
+  /* campo opcional da resposta: med {s, de, ate, pausas, conferir}, medido no celular. s = segundos trabalhados, sem as pausas, de 1 a 86400.
      Medida que não fecha com as próprias horas é descartada e a resposta vale sem ela: sem tempo é ausência, nunca zero */
   function lerMedida(m) {
     if (!obj(m) || !Number.isSafeInteger(m.s) || m.s < 1 || m.s > 86400 || !instante(m.de) || !instante(m.ate) || (Date.parse(m.ate) - Date.parse(m.de)) / 1000 < m.s - 1) return null;
-    const pausas = lst(m.pausas).filter(p => obj(p) && instante(p.de) && instante(p.ate) && Date.parse(p.ate) >= Date.parse(p.de)).slice(-20).map(p => ({ de: txt(p.de), ate: txt(p.ate), motivo: txt(p.motivo).slice(0, 120) }));
-    return { s: m.s, de: txt(m.de), ate: txt(m.ate), pausas };
+    const pausas = lst(m.pausas).filter(p => obj(p) && instante(p.de) && instante(p.ate) && Date.parse(p.ate) >= Date.parse(p.de)).slice(-60).map(p => ({ de: txt(p.de), ate: txt(p.ate), motivo: txt(p.motivo).slice(0, 120) }));
+    return Object.assign({ s: m.s, de: txt(m.de), ate: txt(m.ate), pausas }, ['relogio', 'alto'].includes(m.conferir) ? { conferir: m.conferir } : {});
+  }
+  /* tempo suspeito: acima de 3 vezes o previsto e de 15 minutos a mais. Sem previsto, acima de 15 minutos */
+  const tempoAlto = (min, s) => { const p = (nu(min) || 0) * 60; return s > 3 * p && s > p + 900; };
+  /* o celular só diz 'relogio' (a hora mudou durante a medida); 'alto' sai desta conta, igual em qualquer caminho de resposta */
+  const marcaTempo = (med, min) => { const { conferir, ...m } = med, c = conferir === 'relogio' ? conferir : tempoAlto(min, m.s) ? 'alto' : ''; return c ? Object.assign(m, { conferir: c }) : m; };
+  /* alguém confirmou o tempo desta resposta: passo {acao: 'tempo', item, resposta} */
+  const conferido = (doc, id) => doc.passos.some(x => x.acao === 'tempo' && x.resposta === id);
+  /* horas de trabalho de uma medida, sem as pausas, em pares [de, ate] de milissegundos; unir junta as que se encostam */
+  const partes = m => { let de = Date.parse(m.de); const fim = Date.parse(m.ate), L = []; for (const p of lst(m.pausas).slice().sort((a, b) => a.de < b.de ? -1 : 1)) { const a = Math.min(Date.parse(p.de), fim); if (a > de) L.push([de, a]); de = Math.max(de, Date.parse(p.ate)); } if (fim > de) L.push([de, fim]); return L; };
+  const unir = L => L.slice().sort((a, b) => a[0] - b[0]).reduce((U, [a, b]) => { const u = U[U.length - 1]; if (u && a <= u[1]) u[1] = Math.max(u[1], b); else U.push([a, b]); return U; }, []);
+  const duracao = L => L.reduce((t, [a, b]) => t + b - a, 0) / 1000;
+  /* L: [{porId, aparelho, s, de, ate, pausas}]. s = soma das pessoas; em cada pessoa, o intervalo medido em dois celulares conta uma vez só.
+     corrido = do primeiro início ao último fim, em segundos. Sem medida, os dois são null, nunca zero */
+  function somaTempo(L) {
+    if (!L.length) return { pessoas: [], s: null, corrido: null };
+    const pessoas = unicos(L.map(x => x.porId)).map(porId => {
+      const A = new Map(); for (const x of L) if (x.porId === porId) { const k = txt(x.aparelho); if (!A.has(k)) A.set(k, { s: 0, I: [] }); const a = A.get(k); a.s += x.s; a.I.push(...partes(x)); }
+      const V = Array.from(A.values()), U = V.map(a => unir(a.I)), duas = U.reduce((t, I) => t + duracao(I), 0) - duracao(unir(U.flat().map(p => p.slice())));
+      return { porId, s: Math.max(...V.map(a => a.s), V.reduce((t, a) => t + a.s, 0) - Math.round(duas)) };
+    });
+    return { pessoas, s: pessoas.reduce((t, p) => t + p.s, 0), corrido: Math.round((Math.max(...L.map(x => Date.parse(x.ate))) - Math.min(...L.map(x => Date.parse(x.de)))) / 1000) };
   }
 
   /* ---- documento ---- */
@@ -2982,19 +3003,20 @@ function contratoTurno() {
     const verificadoPor = unicos(Object.values(conferidas).map(c => c.porId)).sort();
     return { porItem, totais, verificado: completa || (verificadoPor.length ? 'parcial' : false), verificadoPor, chegouDepois, eraNok, conferidas, relogio };
   }
-  /* tempo medido: {por, ordem, porItem: {<pergunta>: [{porId, s, v}]}, pessoas: [{porId, s, n, previstoMin}], s, n, de} ou null no checklist sem cronômetro.
+  /* tempo medido: {por, ordem, porItem: {<pergunta>: [{porId, s, v, id, aparelho, de, ate, pausas, conferir}]}, pessoas: [{porId, s, n, previstoMin}], s, corrido, n, de, conferir}
+     ou null no checklist sem cronômetro. Tempo a conferir aparece em porItem e fica fora dos totais até alguém confirmar; conferir = quantos são.
      Vale a resposta que vale de cada pessoa; corrigida sem cronômetro, fica a última medida dela. n = atividades medidas de um total de "de".
      previstoMin soma o previsto só das atividades medidas que não são N/A. Sem medida nenhuma, s é null */
   function tempos(doc) {
     const crono = lerCrono(doc.crono); if (!crono) return null;
-    const V = vigentes(doc), porItem = {}, P = new Map(), ids = chaves(doc).filter(id => id !== VERIFICACAO), medidas = new Map(); let n = 0;
-    for (const r of doc.respostas) { const med = lerMedida(r.med), k = r.item + '|' + r.porId; if (med && !(medidas.has(k) && medidas.get(k).r > r.r)) medidas.set(k, { r: r.r, s: med.s }); }
+    const V = vigentes(doc), porItem = {}, P = new Map(), ids = chaves(doc).filter(id => id !== VERIFICACAO), medidas = new Map(), bons = []; let n = 0, conferir = 0;
+    for (const r of doc.respostas) { const med = lerMedida(r.med), k = r.item + '|' + r.porId; if (med && !(medidas.has(k) && medidas.get(k).r > r.r)) medidas.set(k, { r: r.r, id: r.id, aparelho: r.aparelho, med }); }
     for (const id of ids) {
-      const L = V[id].respostas.map(x => ({ porId: x.porId, s: (lerMedida(x.med) || medidas.get(id + '|' + x.porId) || {}).s, v: x.v })).filter(x => x.s); if (!L.length) continue;
-      porItem[id] = L; n++; const min = nu((pergunta(doc, id).q || {}).min) || 0;
-      for (const x of L) { const p = P.get(x.porId) || { porId: x.porId, s: 0, n: 0, previstoMin: 0 }; p.s += x.s; p.n++; if (x.v !== 'na') p.previstoMin += min; P.set(x.porId, p); }
+      const min = nu((pergunta(doc, id).q || {}).min) || 0, L = V[id].respostas.map(x => { const m = medidas.get(id + '|' + x.porId); return m && Object.assign({ porId: x.porId, v: x.v, id: m.id, aparelho: m.aparelho }, m.med, { conferir: m.med.conferir && !conferido(doc, m.id) ? m.med.conferir : '' }); }).filter(Boolean); if (!L.length) continue;
+      porItem[id] = L; const B = L.filter(x => !x.conferir); conferir += L.length - B.length; if (B.length) n++; bons.push(...B);
+      for (const x of B) { const p = P.get(x.porId) || { n: 0, previstoMin: 0 }; p.n++; if (x.v !== 'na') p.previstoMin += min; P.set(x.porId, p); }
     }
-    const pessoas = Array.from(P.values()); return Object.assign(crono, { porItem, pessoas, s: pessoas.reduce((t, p) => t + p.s, 0) || null, n, de: ids.length });
+    const t = somaTempo(bons); return Object.assign(crono, { porItem, pessoas: t.pessoas.map(p => Object.assign(p, P.get(p.porId))), s: t.s, corrido: t.corrido, n, de: ids.length, conferir });
   }
   /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
   function podeConferir(doc, porId) {
@@ -3027,24 +3049,30 @@ function contratoTurno() {
     if (p.tipo === 'qua') { const t = txt(e.tempo), n = num(t); if (t && (n == null || n < 0 || n > 600)) return { erro: 'tempo' }; c.peca = txt(e.peca).slice(0, 300); c.tempo = t; }
     return { campos: c };
   }
-  const LISTA_DE = { responder: ['respostas', 'atrasadas'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
+  const LISTA_DE = { responder: ['respostas', 'atrasadas', 'passos'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
   /* o reenvio traz a mesma resposta: resultado, observação, valor, fotos e medidas */
   const mesmaResposta = (r, e) => r.item === txt(e.item) && r.v === e.v && ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) && JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) && (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) && r.tempo === txt(e.tempo)));
   /* evento já recebido: {reg, lista, igual}. O mesmo id com outro conteúdo é conflito */
   function jaVeio(doc, e) {
-    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === e.porId && (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || mesmaResposta(reg, e)) }; }
+    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) && reg.porId === e.porId && (reg.acao === 'tempo' ? reg.resposta === txt(e.confirma) : (k !== 'passos' || reg.acao === e.acao) && (reg.item == null || mesmaResposta(reg, e))) }; }
     return null;
   }
 
   /* cada ação mexe na cópia d e volta o resultado; m traz {reg: registro comum, rev, gente, conhece} */
   const ACOES = {
     responder(d, e, m) {
+      // confirma: id da resposta cujo tempo estava a conferir. Não é resposta: não muda o que vale nem a conferência dos itens, e vale também no checklist já concluído
+      if (e.confirma != null) {
+        const r = d.respostas.find(x => x.id === txt(e.confirma)); if (!r || r.item !== txt(e.item)) return nega('item'); if (d.status === 'cancelado') return nega('cancelado');
+        if (!r.med || !r.med.conferir || conferido(d, r.id)) return { ok: true, semEfeito: true };
+        d.passos.push(Object.assign(m.reg, { acao: 'tempo', item: r.item, resposta: r.id })); return { ok: true };
+      }
       const id = txt(e.item), p = pergunta(d, id), tirada = !p && d.tiradas.find(t => t.item === id && !t.voltou); if (!p && !tirada) return nega('item'); if (id === VERIFICACAO) return nega('conferencia');
       const x = lerResposta(p || { tipo: tirada.tipo, q: tirada.q }, e); if (x.erro) return nega(x.erro);
       // chegou atrasada: o mesmo aparelho já mandou uma mais nova, então só entra no histórico
       const velha = d.respostas.some(r => r.item === id && r.porId === m.reg.porId && r.aparelho === m.reg.aparelho && r.seq > m.reg.seq);
       const antes = p && !velha && vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes && antes.v === 'nok' && x.campos.v !== 'nok' && !x.campos.obs) return nega('obs');
-      const med = lerMedida(e.med), reg = Object.assign(m.reg, { item: id }, x.campos, med ? { med } : {}); if (antes && x.campos.v !== 'nok' && (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
+      const med = lerMedida(e.med), reg = Object.assign(m.reg, { item: id }, x.campos, med ? { med: marcaTempo(med, ((p || tirada).q || {}).min) } : {}); if (antes && x.campos.v !== 'nok' && (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
       const porque = FECHADO.includes(d.status) ? d.status === 'cancelado' ? 'cancelado' : 'concluido' : tirada ? 'retirada' : '';
       if (porque) { d.atrasadas.push(Object.assign(reg, { porque })); return { ok: true, atrasada: true, porque }; }
       d.respostas.push(reg); return { ok: true };
@@ -3137,7 +3165,7 @@ function contratoTurno() {
     }
     return n;
   }
-  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar, lerCrono, lerMedida, tempos };
+  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar, lerCrono, lerMedida, tempoAlto, conferido, partes, unir, somaTempo, tempos };
 }
 /* /TURNO_REGRAS */
 

@@ -27,7 +27,7 @@ const fonte = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../docs/che
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    await f.evaluate(() => ir('cil')); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
+    await f.evaluate(() => ir('cil')); await f.waitForSelector('#cilNova');
 
     // 1) semente v1.4 e tempo pela equipe
     assert.equal(fonte.versao, '1.4'); assert.equal(fonte.itens.length, 91);

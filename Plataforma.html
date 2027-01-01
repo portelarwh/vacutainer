@@ -47604,7 +47604,7 @@ window.VAC_GUIA.inic = {
 .fm-sb{border:0;border-right:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 12px var(--f-body);padding:6px 10px;min-width:44px;cursor:pointer}.fm-sb:last-child{border-right:0}
 .fm-sb.on.ok{background:#197A4A;color:#fff}.fm-sb.on.nc{background:#C62828;color:#fff}.fm-sb.on.na{background:#5B6372;color:#fff}.fm-sb:disabled{cursor:default;opacity:.8}
 /* CIL-BOTAO · OK, NOK e NA: toque de 44 px no computador e no tablet */
-.fm-sb[data-av],.fm-sb[data-cilav]{min-width:52px;min-height:44px;font-size:14px}.cil-it>.fm-seg>.fm-sb{flex:1}
+.fm-sb[data-av],.fm-sb[data-cilav]{min-width:52px;min-height:44px;font-size:14px}.cil-it>.fm-seg>.fm-sb{flex:1}#main .b[data-cilmed]{min-height:44px;margin-left:var(--sp-8,8px)}
 .fm-g2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-8,8px) var(--sp-12,12px)}.fm-g2 .w2{grid-column:1/-1}.fm-g2 label{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}.fm-g2 input,.fm-g2 textarea{width:100%;box-sizing:border-box}
 .fm-ncq{color:var(--crit)}
 /* editor de marcações (janela sobre a página: .overlay faz a casca dar a altura da tela ao quadro) */
@@ -49874,6 +49874,8 @@ function cilAplicar(D,op){cilEqM=null;if(!D.cil||typeof D.cil!=='object'||Array.
   if(!a){const id=cilProxId(C,it.cat);a={...clone(it),id,criado:true};C.itens.push(a);if(!C.seq||typeof C.seq!=='object'||Array.isArray(C.seq))C.seq={};C.seq[it.cat]=Math.max(+C.seq[it.cat]||0,+id.split('-').pop())}
   it.id=a.id;hist(a.id);return}
  if(op.t==='item'&amp;&amp;op.it&amp;&amp;op.it.chave){const a=C.itens.find(x=>x&amp;&amp;x.chave===op.it.chave);if(!a)return;op.it.id=a.id}
+ /* tempo do celular confirmado: só marca a resposta; repetir não muda nada */
+ if(op.t==='tempo'){const a=C.execucoes.find(x=>x.id===op.it.id),k=String(op.it.resposta||'');if(a&amp;&amp;a.medido&amp;&amp;k){a.medido.ok={...(a.medido.ok||{})};if(!a.medido.ok[k])a.medido.ok[k]={porId:op.it.porId||'',em:op.it.em||''}}return}
  if(op.t==='exec'&amp;&amp;op.cel)return cilTurnoAplicar(C,op);if(op.t==='mover')return cilMoverAplicar(D,C,op);if(op.t==='resposta')return cilRespAplicar(D,C,op);if(op.t==='mont')return cilMtAplicar(C,op);if(op.t==='exec'&amp;&amp;(op.de||op.it&amp;&amp;op.it.id!=null&amp;&amp;!op.atual&amp;&amp;op.id&amp;&amp;op.em&amp;&amp;cilExecVelha(D,C,op)))return op.de&amp;&amp;op.it&amp;&amp;op.it.id!=null?cilExecAplicar(D,C,op):undefined;
  const L={item:C.itens,cl:C.centerline,exec:C.execucoes,feito:C.feitos,val:C.validades,auto:C.autoclave}[op.t];if(!L||!op.it||op.it.id==null)return;const it=clone(op.it),i=L.findIndex(x=>x.id===it.id);if(op.t==='exec')cilExecRenum(it,C.itens);
  if(i<0)L.push(it);else{const a=L[i],n={...a,...it};if(op.t==='exec')for(const m of['itens','cl'])if(a[m]||it[m])n[m]={...(a[m]||{}),...(it[m]||{})};L[i]=n}
@@ -50621,7 +50623,7 @@ const CIL_CEL_DIAS=45,cilCelNaJanela=(iso,dia)=>{const d=typeof iso==='string'&a
 /* NOK que as contas da limpeza não somam (Center Line e avulsas): só mostra, não entra em nenhum total */
 const cilForaConta=e=>e&amp;&amp;e.origemCelular?[...(e.centerline||[]).filter(c=>((e.cl||{})[c.id]||{}).v==='nok').map(c=>c.id),...(e.avulsas||[]).filter(a=>a.v==='nok').map(a=>'avulsa "'+(a.texto.length>40?a.texto.slice(0,39)+'…':a.texto)+'"')]:[],
  cilForaSelo=e=>{const L=cilForaConta(e);return L.length?` <span class="pill crit" data-celfora title="${esc('Não somam no % OK nem no NOK: '+cilCelLista(L))}">${L.length} NOK fora das contas</span>`:''};
-function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avisos=[],K=Object.keys(V),nm=id=>{const u=vacPessoa.achar(id);return u?String(u.nome||''):''},lista=cilListaLer(doc.lista),TP=R.tempos(doc),vale=id=>{const y=cilTurnoVale(doc,V[id],id,S.porItem[id],S.conferidas[id]);if(y&amp;&amp;TP&amp;&amp;TP.por==='atividade')y.med=(TP.porItem[id]||[]).slice(0,20).map(x=>({porId:x.porId,s:x.s}));return y},conta=L=>{const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(x=>x[0])};
+function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avisos=[],K=Object.keys(V),nm=id=>{const u=vacPessoa.achar(id);return u?String(u.nome||''):''},lista=cilListaLer(doc.lista),TP=R.tempos(doc),vale=id=>{const y=cilTurnoVale(doc,V[id],id,S.porItem[id],S.conferidas[id]);if(y&amp;&amp;TP)y.med=cilMedL(TP.porItem[id]);return y},conta=L=>{const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).map(x=>x[0])};
  /* executor: entre os conferidos por outra pessoa, quem mais respondeu (empate pelo ID); sem conferência, quem mais respondeu. Verificador: quem mais o conferiu */
  const conf=Object.entries(S.conferidas),autores=id=>V[id].respostas.map(r=>r.porId),mais=conta(K.flatMap(autores)),conferidos=new Set(conf.flatMap(([id])=>autores(id))),exe=mais.find(p=>conferidos.has(p))||mais[0]||'',ver=conta(conf.filter(([id])=>autores(id).includes(exe)).map(x=>x[1].porId))[0]||'';
  const itens={};for(const i of lista){if(i.id==='GMP-05'){const u=conf.map(x=>x[1]).sort((a,b)=>Date.parse(a.recebidoEm||a.em)-Date.parse(b.recebidoEm||b.em)).pop();if(S.porItem[i.id]==='ok'&amp;&amp;u)itens[i.id]={v:'ok',porId:u.porId,em:u.em||u.recebidoEm,vCel:'ok'};continue}
@@ -50647,11 +50649,16 @@ function cilTurnoMonta(doc,R,ref){const V=R.vigentes(doc),S=R.situacao(doc),avis
  e.avisosCelular=avisos.map(a=>a.slice(0,400)).slice(0,20);
  /* totais, verificado (true, false ou 'parcial') e verif (verificadoPor): os das regras, sem ajuste aqui. verif null = a verificação independente (GMP-05) não faz parte do checklist */
  return{e,avisos,faltas,totais:S.totais,verificado:S.verificado,verif:lista.some(i=>i.id==='GMP-05')?S.verificadoPor:null}}
-/* tempo medido pelo cronômetro do celular (entrega 13): só informação, ao lado do tempo da equipe, sem entrar em conta nenhuma. med: [] numa pergunta = com cronômetro e sem medida; aparece "—", nunca zero */
-const cilMedS=v=>Number.isInteger(v)&amp;&amp;v>=1&amp;&amp;v<=31536000?v:null,cilMedL=L=>(Array.isArray(L)?L:[]).filter(x=>x&amp;&amp;typeof x==='object'&amp;&amp;cilMedS(x.s)&amp;&amp;cilCelTxt(x.porId,40)).slice(0,20).map(x=>({porId:cilCelTxt(x.porId,40),s:x.s})),
- cilMedLer=m=>{const P=(Array.isArray(m.pessoas)?m.pessoas:[]).filter(x=>x&amp;&amp;cilMedS(x.s)&amp;&amp;cilCelTxt(x.porId,40)).slice(0,50).map(x=>({porId:cilCelTxt(x.porId,40),s:x.s,n:Math.max(0,Math.round(+x.n||0)),previstoMin:Math.max(0,+x.previstoMin||0)}));return{por:m.por==='total'?'total':'atividade',n:Math.max(0,Math.round(+m.n||0)),de:Math.max(0,Math.round(+m.de||0)),pessoas:P}},
- cilMedTot=e=>e.medido?e.medido.pessoas.reduce((t,x)=>t+x.s,0)||null:null,cilMedT=s=>s==null?'—':s<60?s+' s':s<3600?Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':''):cilHm(Math.round(s/60)),cilMedMin=s=>s==null?'':String(Math.round(s/6)/10).replace('.',','),
- cilMedLin=e=>e.medido?`<span class="s" id="cilMedido" title="${esc(e.medido.pessoas.map(p=>`${cilCelPes(p.porId)}: ${cilMedT(p.s)} em ${p.n} atividade${p.n===1?'':'s'}`).join('; '))}">Medido no celular: <b>${cilMedT(cilMedTot(e))}</b>${e.medido.n?` de trabalho, em ${e.medido.n} de ${e.medido.de} atividades`:''}</span>`:'';
+/* tempo medido pelo cronômetro do celular (entrega 13): só informação, ao lado do tempo da equipe, sem entrar em conta nenhuma. med: [] numa pergunta = com cronômetro e sem medida; aparece "—", nunca zero.
+   Tempo a conferir (conferir) fica fora do total e do CSV até alguém confirmar, no celular ou aqui (medido.ok, pelo id da resposta). A soma é a das regras do celular (somaTempo) */
+const cilMedH=v=>typeof v==='string'&amp;&amp;!isNaN(Date.parse(v))?v.slice(0,40):'',cilMedL=L=>(Array.isArray(L)?L:[]).filter(x=>x&amp;&amp;typeof x==='object'&amp;&amp;Number.isInteger(x.s)&amp;&amp;x.s>=1&amp;&amp;x.s<=86400&amp;&amp;cilCelTxt(x.porId,40)&amp;&amp;cilMedH(x.de)&amp;&amp;cilMedH(x.ate)).slice(0,20).map(x=>({porId:cilCelTxt(x.porId,40),s:x.s,id:cilCelTxt(x.id,60),aparelho:cilCelTxt(x.aparelho,60),de:x.de,ate:x.ate,
+  ...(Array.isArray(x.pausas)&amp;&amp;x.pausas.length?{pausas:x.pausas.filter(p=>p&amp;&amp;cilMedH(p.de)&amp;&amp;cilMedH(p.ate)).slice(0,60).map(p=>({de:p.de,ate:p.ate,motivo:cilCelTxt(p.motivo,120)}))}:{}),...(['relogio','alto'].includes(x.conferir)?{conferir:x.conferir}:{})})),
+ cilMedLer=m=>{const ok={};for(const[k,v]of Object.entries(m.ok&amp;&amp;typeof m.ok==='object'?m.ok:{}).slice(0,400))if(cilCelCod(k)&amp;&amp;v&amp;&amp;typeof v==='object')ok[k]={porId:cilCelTxt(v.porId,40),em:cilCelTxt(v.em,40)};return{por:m.por==='total'?'total':'atividade',de:Math.max(0,Math.round(+m.de||0)),...(Object.keys(ok).length?{ok}:{})}},
+ cilMedDuv=(e,m)=>!!m.conferir&amp;&amp;!((e.medido||{}).ok||{})[m.id],cilMedSoma=(e,L)=>{const R=cilTurnoRegras(),B=(L||[]).filter(m=>!cilMedDuv(e,m));return R&amp;&amp;B.length?R.somaTempo(B):{pessoas:[],s:null,corrido:null}},
+ cilMedTodas=e=>[...Object.values(e.itens||{}),...Object.values(e.cl||{}),...(e.avulsas||[])].map(x=>x&amp;&amp;x.med||[]),cilMedT=s=>s==null?'—':s<60?s+' s':s<3600?Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':''):cilHm(Math.round(s/60)),cilMedMin=s=>s==null?'':String(Math.round(s/6)/10).replace('.',','),
+ cilMedLin=e=>{if(!e.medido)return'';const T=cilMedTodas(e),t=cilMedSoma(e,T.flat()),n=T.filter(L=>L.some(m=>!cilMedDuv(e,m))).length,d=T.flat().filter(m=>cilMedDuv(e,m)).length;return`<span class="s" id="cilMedido" title="${esc(t.pessoas.map(p=>`${cilCelPes(p.porId)}: ${cilMedT(p.s)}`).join('; '))}">Medido no celular, soma das pessoas: <b>${cilMedT(t.s)}</b>${n?`, em ${n} de ${e.medido.de} atividades. Tempo corrido: <b>${cilMedT(t.corrido)}</b>, do primeiro início ao último fim`:''}</span>${d?`<span class="s" id="cilMedConf"><span class="pill warn">${d} para conferir</span> Fora do total até alguém confirmar na pergunta.</span>`:''}`},
+ cilMedQ=(e,x)=>{const L=x.med||[],tot=(e.medido||{}).por==='total',V=tot?L.filter(m=>cilMedDuv(e,m)):L;if(!e.medido||!Array.isArray(x.med)||tot&amp;&amp;!V.length)return'';
+  return`<p class="small" data-cilmedq>Tempo medido: ${V.length?V.map(m=>`${L.length>1?esc(cilCelPes(m.porId))+' ':''}<b>${cilMedT(m.s)}</b>${cilMedDuv(e,m)?` <span class="pill warn" title="${m.conferir==='relogio'?'O relógio do celular mudou durante a medida':'Muito acima do previsto: o cronômetro pode ter ficado aberto'}">conferir</span>${cilPode('lancar')?` <button type="button" class="b" data-cilmed="${esc(m.id)}" aria-label="Confirmar o tempo ${cilMedT(m.s)} de ${esc(cilCelPes(m.porId))}">Confirmar tempo</button>`:''}`:''}`).join(', '):'—'}</p>`};
 /* retrato do que se edita na execução: diferente do guardado na importação = mudou na plataforma */
 function cilTurnoSel(e){const M=cilExecCampos(e),t=JSON.stringify([e.status||'aberta',Object.keys(M).sort().map(k=>[k,M[k]])]);let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(36)+'-'+t.length}
 function cilTurnoCompara(atual,nova){if(!atual)return'nova';if(!atual.origemCelular||atual.origemCelular!==nova.origemCelular)return'editada';const a=+atual.origemRev||0,n=+nova.origemRev||0;return n===a?'igual':n<a?'mais-velha':atual.origemSel===cilTurnoSel(atual)?'mais-nova':'editada'}
@@ -50659,7 +50666,7 @@ function cilTurnoCompara(atual,nova){if(!atual)return'nova';if(!atual.origemCelu
 function cilTurnoJunta(a,it){const n=clone(it);if(a){for(const k of Object.keys(a))if(n[k]===undefined||n[k]==='')n[k]=clone(a[k]);for(const k of['executor','verificador'])if(it[k+'Id'])n[k]=it[k];
   if(it.status==='aberta')for(const k of CIL_EM)if(it[k]===undefined)delete n[k];
   const A=a.itens||{};for(const i of n.lista){const b=A[i.id],x=n.itens[i.id];if(!b)continue;if(x){if(b.os&amp;&amp;!x.os)x.os=b.os}else if(!b.vCel||b.v!==b.vCel)n.itens[i.id]=clone(b);else if(b.os)n.itens[i.id]={os:b.os}}
-  for(const[id,b]of Object.entries(a.cl||{}))if(b&amp;&amp;!b.vCel&amp;&amp;!n.cl[id]&amp;&amp;n.centerline.some(c=>c.id===id))n.cl[id]=clone(b)}n.origemSel=cilTurnoSel(n);return n}
+  for(const[id,b]of Object.entries(a.cl||{}))if(b&amp;&amp;!b.vCel&amp;&amp;!n.cl[id]&amp;&amp;n.centerline.some(c=>c.id===id))n.cl[id]=clone(b);if(a.medido&amp;&amp;a.medido.ok&amp;&amp;n.medido)n.medido.ok={...a.medido.ok,...(n.medido.ok||{})}}n.origemSel=cilTurnoSel(n);return n}
 /* o que veio do celular, ao abrir o JSON de uma execução: mesmos campos, com tamanho e tipo conferidos */
 function cilCelCampos(x){const y={};for(const k of['porId','em','confId','confEm','resId','resEm'])if(cilCelTxt(x[k],40))y[k]=cilCelTxt(x[k],40);for(const k of['nokObs','semFoto'])if(cilCelTxt(x[k],300))y[k]=cilCelTxt(x[k],300);if(x.eraNok===true)y.eraNok=true;if(['ok','nok','na'].includes(x.vCel))y.vCel=x.vCel;if(Array.isArray(x.med))y.med=cilMedL(x.med);
  if(Array.isArray(x.tambemIds))y.tambemIds=x.tambemIds.map(v=>cilCelTxt(v,40)).filter(Boolean).slice(0,20);if(Array.isArray(x.fotos)){const F=x.fotos.filter(v=>cilCelCod(v)).slice(0,12);if(F.length)y.fotos=F}return y}
@@ -50704,9 +50711,9 @@ function cilCelConfere(L){const no=L.filter(o=>o.motivo),n=L.length-no.length;fo
 const cilCelHora=t=>t?', '+cilHora(cilLocalDe(t)):'',cilObsTxt=x=>[x.obs,x.eraNok?'Era NOK'+(x.nokObs?': '+x.nokObs:''):''].filter(Boolean).join(' · ');
 /* pessoa da execução; na que veio do celular, quem saiu do cadastro aparece pelo ID */
 const cilQuem=(e,k)=>cilPes(e[k+'Id'],e[k])+(e.origemCelular&amp;&amp;!e[k]&amp;&amp;cilForaCad(e[k+'Id'])?' (fora do cadastro)':'');
-function cilCelLin(x){if(!x||!x.porId)return'';const fez=[x.porId,...(x.tambemIds||[])].map(cilCelPes),val=x.valorCel!=null&amp;&amp;String(x.valor??'')!==x.valorCel,mud=val||x.vCel&amp;&amp;(x.v||'')!==x.vCel,L=[`Feito por <b>${esc(fez.join(' e '))}</b>${esc(cilCelHora(x.em))}`];
- if(x.resId)L.push(`Decidido por <b>${esc(cilCelPes(x.resId))}</b>${esc(cilCelHora(x.resEm))}`);if(x.confId)L.push(`Conferido por <b>${esc(cilCelPes(x.confId))}</b>${esc(cilCelHora(x.confEm))}`);if(x.fotos)L.push(`${x.fotos.length} foto${x.fotos.length===1?'':'s'} no Drive`);if(x.semFoto)L.push('Sem foto: '+esc(x.semFoto));if(Array.isArray(x.med))L.push('Tempo medido: '+(x.med.length?x.med.map(m=>(x.med.length>1?esc(cilCelPes(m.porId))+' ':'')+cilMedT(m.s)).join(', '):'—'));
- return`<div class="cil-celq" data-celq>${x.eraNok?`<p><span class="pill warn">Era NOK</span> ${esc(x.nokObs||'')}</p>`:''}${mud?`<p><span class="pill info">Mudado na plataforma</span> No celular era ${esc(val?x.valorCel||'sem medida':x.vCel.toUpperCase())}.</p>`:''}<p class="small muted">${L.join(' · ')}</p></div>`}
+function cilCelLin(x,e=App.cil.e||{}){if(!x||!x.porId)return'';const fez=[x.porId,...(x.tambemIds||[])].map(cilCelPes),val=x.valorCel!=null&amp;&amp;String(x.valor??'')!==x.valorCel,mud=val||x.vCel&amp;&amp;(x.v||'')!==x.vCel,L=[`Feito por <b>${esc(fez.join(' e '))}</b>${esc(cilCelHora(x.em))}`];
+ if(x.resId)L.push(`Decidido por <b>${esc(cilCelPes(x.resId))}</b>${esc(cilCelHora(x.resEm))}`);if(x.confId)L.push(`Conferido por <b>${esc(cilCelPes(x.confId))}</b>${esc(cilCelHora(x.confEm))}`);if(x.fotos)L.push(`${x.fotos.length} foto${x.fotos.length===1?'':'s'} no Drive`);if(x.semFoto)L.push('Sem foto: '+esc(x.semFoto));
+ return`<div class="cil-celq" data-celq>${x.eraNok?`<p><span class="pill warn">Era NOK</span> ${esc(x.nokObs||'')}</p>`:''}${mud?`<p><span class="pill info">Mudado na plataforma</span> No celular era ${esc(val?x.valorCel||'sem medida':x.vCel.toUpperCase())}.</p>`:''}<p class="small muted">${L.join(' · ')}</p>${cilMedQ(e,x)}</div>`}
 /* OS e ação já criadas a partir desta pergunta: pela origem publicada por Equipamentos e Iniciativas, ou pelo nº digitado no item */
 const cilRef=(e,id)=>'cil|'+e.id+'|'+id,cilSisHref=(s,hash)=>{const x=(typeof systems==='function'?systems():[]).find(y=>y.id===s);return x&amp;&amp;typeof sysHref==='function'?sysHref(x,hash):'#'};
 function cilVinculo(e,id,tipo){const L=tipo==='os'?(Ext.equip||{}).os:(Ext.inic||{}).acoes,a=(L||[]).find(x=>x&amp;&amp;x.origem&amp;&amp;x.origem.ref===cilRef(e,id));if(a)return{id:String(a.id),st:String(a.status||''),href:cilSisHref(tipo==='os'?'equip':'inic',(tipo==='os'?'os=':'acao=')+encodeURIComponent(a.id))};const n=tipo==='os'&amp;&amp;((e.itens||{})[id]||{}).os;return n?{id:String(n),st:'',href:''}:null}
@@ -50739,7 +50746,9 @@ function cilExpCsv(e){const mt=cilMontada(e),nv=mt?'Parcial':e.nivel,L=mt?cilIte
  for(const c of cilCLExec(e)){const x=(e.cl||{})[c.id]||{};R.push([e.id,nv,e.dia,tn,'Center Line',c.id,'Center Line',c.parametro,'',' ','','',e.origemCelular&amp;&amp;(x.v==='nok'||x.v==='na')?x.v.toUpperCase():x.valor!=null&amp;&amp;x.valor!==''?'medido':'',x.valor??'',x.nominal??c.nominal??'',x.min??c.min??'',x.max??c.max??'',x.fora?'sim':'',cilObsTxt(x),'','','','','','','',''])}
  for(const y of cilCelFolha(e))R.push([e.id,nv,e.dia,tn,y.tipo,y.cod,'',y.o,'','','','',y.v?y.v.toUpperCase():'',y.valor,'','','','',y.obs,'','','','','','','','celular']);
  if(mt)R.forEach((l,k)=>l.push(k?e.nome:'Checklist montado (parcial)'));
- if(e.medido)R.forEach((l,k)=>{const x=!k||l[4]==='Chegou depois'?null:l[4]==='Center Line'?(e.cl||{})[l[5]]:l[4]==='Pergunta avulsa'?(e.avulsas||[]).find(a=>a.id===l[5]):I[l[5]];l.push(k?cilMedMin(x&amp;&amp;x.med&amp;&amp;x.med.length?x.med.reduce((t,m)=>t+m.s,0):null):'Tempo medido no celular (min)')});
+ if(e.medido){const T=cilMedSoma(e,cilMedTodas(e).flat());R.forEach((l,k)=>{const x=!k||l[4]==='Chegou depois'?null:l[4]==='Center Line'?(e.cl||{})[l[5]]:l[4]==='Pergunta avulsa'?(e.avulsas||[]).find(a=>a.id===l[5]):I[l[5]],t=e.medido.por==='total'?{}:cilMedSoma(e,x&amp;&amp;x.med);
+  l.push(...(k?[cilMedMin(t.s),cilMedMin(t.corrido)]:['Tempo medido no celular, soma das pessoas (min)','Tempo corrido no celular, do primeiro início ao último fim (min)']))});
+  if(T.s!=null){const l=R[0].map(()=>'');l.splice(0,8,e.id,nv,e.dia,tn,'Tempo do celular','','','Total do checklist');l.splice(-2,2,cilMedMin(T.s),cilMedMin(T.corrido));R.push(l)}}
  cilCsv(`${e.id}.csv`,R)}
 function cilExpHistCsv(){const R=[['Execução','Nível','Data (início do turno)','Turno','Ponto','Posto','Executor (ID)','Executor','Verificador GMP (ID)','Verificador GMP','Início','Fim','Previsto (min)','Real (min)','% OK','NOK','NA','Center Line fora','Situação','Equipe','Tempo com a equipe (min)','Desafios reprovados','NOK fora das contas']];
  for(const e of cilExecs().slice().sort((a,b)=>String(b.dia).localeCompare(String(a.dia)))){const r=cilResumo(e);R.push([e.id,cilMontada(e)?'Parcial':e.nivel,e.dia,e.turno?fmTurnoNome(e.turno):'',e.ponto||'',e.posto||'',e.executorId||'',cilPes(e.executorId,e.executor),e.verificadorId||'',cilPes(e.verificadorId,e.verificador),e.inicio||'',e.fim||'',r.previsto,r.real??'',r.pctOk??'',r.nok,r.na,r.clFora,(CIL_ST[e.status]||CIL_ST.aberta)[0],r.equipe,r.tempoEq,r.desafios.reprovados,cilForaConta(e).length])}
@@ -50840,17 +50849,19 @@ function cilKpi(n){const x=cilExports(Store.data)||{niveis:[1,2,3].map(k=>({nive
 /* 3.3.0 · partes da aba: execuções e catálogo (como antes), montar checklist, Plano do dia, agenda, tempos e equipe, qualidade e validades */
 const CIL_SUBS=[['plano','Plano do dia'],['exec','Execuções e catálogo'],['montar','Montar checklist'],['agenda','Agenda'],['tempos','Tempos e equipe'],['val','Qualidade e validades']];
 function vCil(){const S=App.cil||(App.cil={nivel:1,e:null,sujo:false});if(!S.sub)S.sub='plano';/* CIL-BOTAO: abre no que vence hoje */if(!S.equipe)S.equipe=CIL_SEMENTE.equipeReferencia||3;if(S.e)return vCilExec();
- const eq=cilEquipe(),acoes=S.sub==='exec'?`${cilImpSel({equipe:eq})}<button class="b" id="cilBranco" title="Folha A4 do nível escolhido, para preencher à mão">Imprimir em branco</button><label class="b" id="cilImpL" title="Abre uma execução salva em JSON">Abrir JSON<input type="file" id="cilImp" accept=".json,application/json" hidden></label><label class="b" id="cilCelL" title="Traz para cá os checklists preenchidos pelo turno no celular; mostra a prévia antes de gravar">Importar do celular<input type="file" id="cilCel" accept=".json,application/json" multiple hidden></label><button class="b" id="cilHistCsv">Exportar CSV</button>`
-  :S.sub==='plano'?`<label class="small cil-impm" title="Tudo no mesmo papel (uma folha com todas as atividades) ou um papel para cada pessoa da equipe">Impressão <select id="cilPlImpModo" aria-label="Como imprimir o plano"><option value="junto"${cilImpModo()==='junto'?' selected':''}>Tudo no mesmo papel</option><option value="pessoas"${cilImpModo()==='pessoas'?' selected':''}>Um papel por pessoa (${cilImpN()})</option></select></label><button class="b" id="cilPlImp" title="Folha A4 do plano, com Feito para marcar">Imprimir / PDF</button><button class="b" id="cilPlJson">Salvar JSON</button><button class="b" id="cilPlCsv">Exportar CSV</button>`
+ const eq=cilEquipe(),cel='<label class="b" id="cilCelL" title="Traz para cá os checklists preenchidos pelo turno no celular; mostra a prévia antes de gravar">Importar do celular<input type="file" id="cilCel" accept=".json,application/json" multiple hidden></label>',acoes=S.sub==='exec'?`${cilImpSel({equipe:eq})}<button class="b" id="cilBranco" title="Folha A4 do nível escolhido, para preencher à mão">Imprimir em branco</button><label class="b" id="cilImpL" title="Abre uma execução salva em JSON">Abrir JSON<input type="file" id="cilImp" accept=".json,application/json" hidden></label>${cel}<button class="b" id="cilHistCsv">Exportar CSV</button>`
+  :S.sub==='plano'?`${cel}<label class="small cil-impm" title="Tudo no mesmo papel (uma folha com todas as atividades) ou um papel para cada pessoa da equipe">Impressão <select id="cilPlImpModo" aria-label="Como imprimir o plano"><option value="junto"${cilImpModo()==='junto'?' selected':''}>Tudo no mesmo papel</option><option value="pessoas"${cilImpModo()==='pessoas'?' selected':''}>Um papel por pessoa (${cilImpN()})</option></select></label><button class="b" id="cilPlImp" title="Folha A4 do plano, com Feito para marcar">Imprimir / PDF</button><button class="b" id="cilPlJson">Salvar JSON</button><button class="b" id="cilPlCsv">Exportar CSV</button>`
   :S.sub==='val'?`<button class="b" id="cilValImp">Imprimir / PDF</button><button class="b" id="cilValJson">Salvar JSON</button><button class="b" id="cilValCsv">Exportar CSV</button>`:'';
  return`<div class="vk-hd"><div><h2>Limpeza e organização · 3 níveis</h2><p>${esc(CIL_SEMENTE.metodo)}. Cumulativo, com ${eq} pessoa${eq>1?'s':''}: N1 ${cilHm(cilTempoNivel(1,eq))}, N2 ${cilHm(cilTempoNivel(2,eq))}, N3 ${cilHm(cilTempoNivel(3,eq))} (soma das durações ${cilPrevisto(1)}, ${cilPrevisto(2)} e ${cilPrevisto(3)} min).</p></div><span class="sp"></span><div class="row wf">${acoes}</div></div>${semPasta()}${cilOntHtml()}
  ${S.sub==='montar'?'':`<div class="l3-top">${[1,2,3].map(cilKpi).join('')}</div>`}
  <div class="row wf cil-bar cil-subs"><span class="fm-seg cil-niv" role="tablist" aria-label="Partes da limpeza e organização">${CIL_SUBS.map(([k,t])=>`<button type="button" role="tab" class="fm-sb${S.sub===k?' on':''}" data-cilsub="${k}" aria-selected="${S.sub===k}">${t}</button>`).join('')}</span></div>
  ${cilRascHtml()}${S.sub==='montar'?cilMtHtml():S.sub==='plano'?cilPlanoHtml():S.sub==='agenda'?cilAgendaHtml():S.sub==='tempos'?cilTemposHtml():S.sub==='val'?cilValHtml():cilExecHtml()}`}
+/* escolha do nível e Nova execução: iguais no Plano do dia, que abre primeiro, e em Execuções e catálogo */
+function cilNovaHtml(gr=''){const S=App.cil,eq=cilEquipe();return`<div class="row wf cil-bar"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Nível">${[1,2,3].map(n=>`<button type="button" role="radio" class="fm-sb${S.nivel===n?' on':''}" data-cilniv="${n}" aria-checked="${S.nivel===n}">N${n} · ${cilHm(cilTempoNivel(n,eq))}</button>`).join('')}</span>${gr}
+  <button class="b pri" id="cilNova">Nova execução do Nível ${S.nivel}</button><span class="sp"></span><span class="small muted">${esc(cilNivel(S.nivel).janela||'')} · ${cilDoNivel(cilItens(),S.nivel).length} itens · ${cilPrevisto(S.nivel)} min somados · ${eq} pessoa${eq>1?'s':''} · parada 203 CIL</span></div>`}
 function cilExecHtml(){const S=App.cil,E=cilExecs(),ab=E.filter(e=>e.status==='aberta'),H=E.filter(e=>e.status!=='aberta').sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||String(b.fim||'').localeCompare(String(a.fim||''))),pc=cilPode('configurar'),eq=cilEquipe();
  return`${cilCelPrevHtml()}${vacLayout.sec('01','Executar','Escolha o nível; o Nível 2 inclui o 1 e o 3 inclui o 2')}
- <div class="card"><div class="row wf cil-bar"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Nível">${[1,2,3].map(n=>`<button type="button" role="radio" class="fm-sb${S.nivel===n?' on':''}" data-cilniv="${n}" aria-checked="${S.nivel===n}">N${n} · ${cilHm(cilTempoNivel(n,eq))}</button>`).join('')}</span>${cilGrupoSel('cilGrupoN')}
-  <button class="b pri" id="cilNova">Nova execução do Nível ${S.nivel}</button><span class="sp"></span><span class="small muted">${esc(cilNivel(S.nivel).janela||'')} · ${cilDoNivel(cilItens(),S.nivel).length} itens · ${cilPrevisto(S.nivel)} min somados · ${eq} pessoa${eq>1?'s':''} · parada 203 CIL</span></div>
+ <div class="card">${cilNovaHtml(cilGrupoSel('cilGrupoN'))}
   ${cilNivelHtml(S.nivel)}
   ${ab.length?`<h4 class="cil-h4">Em andamento</h4><ul class="l3-li">${ab.map(e=>{const r=cilResumo(e);return`<li><span class="pill ${cilMontada(e)?'warn':'info'}">${cilNivTxt(e)}</span>${e.origemCelular?'<span class="pill info">Celular</span>':''}<span><b>${esc(e.id)}</b> · ${cilMontada(e)?esc(e.nome)+' · ':''}${cilData(e.dia)} · ${esc(fmTurnoNome(e.turno))} · ${r.aval} de ${r.total} avaliados${cilForaSelo(e)} ${cilFilaSelo(e)}</span><span class="sp"></span><button class="b sm" data-cilab="${esc(e.id)}">Continuar</button></li>`}).join('')}</ul>`:'<p class="small muted">Nenhuma execução em andamento.</p>'}</div>
  ${vacLayout.sec('02','Histórico','Execuções concluídas e canceladas · data = início do turno')}
@@ -50875,7 +50886,7 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
  const porPessoa=p.porPessoa?cilDividir(R,R.pessoas,org).map(P=>{const cad=cilCadeado(P.L.map(t=>t.i));return`<div class="card cil-pessoa" data-cilpessoa="${P.k}"><div class="row wf cil-bar"><h3>Checklist ${P.k+1} de ${R.pessoas}</h3><label class="small">Quem faz <select data-cilplpes="${P.k}" aria-label="Pessoa do checklist ${P.k+1}">${opP(P.k)}</select></label><span class="sp"></span><span class="small muted">${P.L.length} atividade${P.L.length===1?'':'s'} · ${cilHm(P.carga)}</span>${P.carga>R.tempoDisp?` <span class="pill warn">passa do tempo disponível (${cilHm(R.tempoDisp)})</span>`:''}</div>
    ${cad?`<p class="cil-cadt" data-cilcad="${P.k}"><span class="pill warn">SEG-02</span> <span><b>${cilCadTit(cad)}.</b> ${esc(cilCadTxt(cad))}</span></p>`:''}
    ${P.L.length?`<div class="tw"><table class="t cil-plt">${cab}<tbody>${corpo(P.L)}</tbody></table></div>`:'<p class="small muted">Nenhuma atividade para esta pessoa.</p>'}</div>`}).join(''):'';
- return`${vacLayout.sec('01','Plano do dia','Escolhe pelo vencimento, criticidade, efetividade, duração, tempo disponível e pessoas · data = início do turno')}
+ return`<div class="card">${cilNovaHtml()}</div>${vacLayout.sec('01','Plano do dia','Escolhe pelo vencimento, criticidade, efetividade, duração, tempo disponível e pessoas · data = início do turno')}
  <form class="card fm-campos cil-cab" id="cilPlForm" onsubmit="return false"><fieldset>
   <label>Data (início do turno)<input type="date" id="cilPlData" value="${esc(p.data)}"></label>
   <label>Turno<select id="cilPlTurno">${turnos().map(t=>`<option value="${esc(t.codigo)}"${p.turno===t.codigo?' selected':''}>${esc(t.nome)}</option>`).join('')}</select></label>
@@ -51503,7 +51514,7 @@ function cilCampoFoco(){const a=document.activeElement;if(!a||!a.closest||!a.clo
  if(d.cilv)return'cl|'+d.cilv;for(const[k,c]of[['cilobs','obs'],['cilos','os'],['cilqv','valor'],['cilqp','peca'],['cilqt','tempo'],['cilqver','ver']])if(d[k])return`itens|${d[k]}|${c}`;return N[a.id]||''}
 /* a tela aberta acompanha a base, sem trocar o campo em foco nem o que foi digitado e não salvo: mudado nas duas para valores diferentes vira conflito,
    o digitado fica no campo e a base só muda depois de um dos botões. A avaliação (OK, NOK, NA) mostra a da base e guarda a daqui no aviso. Devolve quantos campos da base entraram agora na tela. */
-function cilExecSegue(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||e.novo)return 0;const b=cilExecs().find(x=>x.id===e.id);if(!b)return 0;const B=cilExecCampos(b);if(!S.lido||S.lido.id!==e.id)S.lido={id:e.id,f:B,st:b.status};
+function cilExecSegue(){const S=App.cil,e=S&amp;&amp;S.e;if(!e||e.novo)return 0;const b=cilExecs().find(x=>x.id===e.id);if(!b)return 0;if(b.medido&amp;&amp;b.medido.ok&amp;&amp;e.medido)e.medido.ok={...e.medido.ok,...clone(b.medido.ok)};const B=cilExecCampos(b);if(!S.lido||S.lido.id!==e.id)S.lido={id:e.id,f:B,st:b.status};
  const t=cilExecRenum(e,cilBloco(Store.data).itens),L=Object.fromEntries(Object.entries(S.lido.f).map(([k,v])=>[cilExecK(k,t),v])),M=cilExecCampos(e),fech=cilFechada(b),cf={},q=cilExecQuem(e.id);if(b.status===S.lido.st&amp;&amp;!cilExecDif(B,L).length){S.lido.f=L;return 0}
  const ab=cilRs(e.id).conf||{},foco=cilCampoFoco(),F={...B};let n=0,veio=0;S.adiado='';
  for(const k of new Set([...Object.keys(B),...Object.keys(L),...Object.keys(M)])){if(cilIgual(k,M[k],B[k]))continue;const mx=!cilIgual(k,M[k],L[k]),igB=cilIgual(k,B[k],L[k]);if(mx&amp;&amp;igB&amp;&amp;!fech)continue;
@@ -51863,6 +51874,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  on('#cilCanc','onclick',()=>{if(confirm('Cancelar esta execução? Ela continua guardada, só para consulta.')&amp;&amp;cilSalvar('cancelada')){S.e=null;render()}});
  on('#cilReabrir','onclick',()=>{if(!cilPode('fechar'))return fmSemPerm('fechar');if(!confirm('Reabrir esta execução para corrigir?'))return;cilExecGravar({id:e.id,status:'aberta',concluidaEm:null,concluidaPorId:'',concluidaPor:''},{concluidaEm:e.concluidaEm||''},'aberta');render()});
  if(e.status!=='aberta')return;
+ $$('[data-cilmed]').forEach(b=>b.onclick=()=>{if(!cilPode('lancar'))return fmSemPerm('lancar');cilLer();const it={id:e.id,resposta:b.dataset.cilmed,porId:vacPessoa.eu().id||'',em:new Date().toISOString()};e.medido.ok={...(e.medido.ok||{}),[it.resposta]:{porId:it.porId,em:it.em}};if(cilExecs().some(x=>x.id===e.id))Store.commit({k:'cil',t:'tempo',it},{silencio:true});const v=cilFoco();render();v();toast('Tempo confirmado')});
  $$('[data-cilav]').forEach(b=>b.onclick=()=>{cilLer();const id=b.dataset.cilav;e.itens[id]={...(e.itens[id]||{}),v:(e.itens[id]||{}).v===b.dataset.v?'':b.dataset.v};S.sujo=true;cilRascJa();cilNoLugar(`[data-cilav="${CSS.escape(id)}"][data-v="${b.dataset.v}"]`)});
  on('#cilLToda','onchange',()=>{cilLer();S.sujo=true});
  ['#cilIni','#cilFim','#cilTurno','#cilPonto'].forEach(s=>on(s,'onchange',()=>{const ini0=e.inicio;cilLer();if(s==='#cilIni'&amp;&amp;e.inicio&amp;&amp;e.inicio!==ini0){const t=turnoEm(e.inicio);if(t){e.turno=t.turno;e.dia=t.dia}}S.sujo=true;render()}));
@@ -52674,7 +52686,7 @@ window.VAC_GUIA.linha = {
     passos: ['Crie o formulário e escolha o ponto da planta.', 'Adicione as fotos e marque com seta, círculo, retângulo ou número; escreva cada item.', 'Salve e imprima (A4). Depois, marque como executado; quem confirma confirma.'] },
   cil: { titulo: 'Limpeza e organização · 3 níveis', para: 'Executar a limpeza CIL (TPM + GMP) em 3 níveis cumulativos (N1 diário, N2 semanal, N3 mensal), com Center Line, verificador GMP, folha A4, JSON e CSV.',
     campos: [{ sel: '#cilPlEss', nome: 'Plano do dia', o: 'A página abre aqui: as obrigatórias do turno e o que vence hoje.' }, { sel: '.cil-niv', nome: 'Nível', o: 'O Nível 2 inclui os itens do 1 e o Nível 3 os do 2.' }, { sel: '#cilNova', nome: 'Nova execução', o: 'Abre a execução do nível com o turno e a data de início do turno.' }, { sel: '#cilBranco', nome: 'Imprimir em branco', o: 'Folha A4 do nível para preencher à mão.' }, { sel: '#cilCelL', nome: 'Importar do celular', o: 'Traz o checklist preenchido pelo turno no celular. Mostra a prévia; o mesmo checklist não entra duas vezes.' }, { sel: '#cilCat', nome: 'Catálogo e Center Line', o: 'Tempo, critério, nível mínimo e faixas do Center Line (padrão da Manutenção).' }],
-    passos: ['Veja o que vence hoje no Plano do dia. Para executar um nível, abra Execuções e catálogo, escolha o nível e clique em Nova execução.', 'Marque OK, NOK ou NA em cada item; NOK pede a observação e abre a OS em Equipamentos.', 'Meça o Center Line, informe início e fim, executor e verificador GMP (outra pessoa) e conclua.'],
+    passos: ['Veja o que vence hoje no Plano do dia. Para executar, escolha o nível e clique em Nova execução.', 'Marque OK, NOK ou NA em cada item; NOK pede a observação e abre a OS em Equipamentos.', 'Meça o Center Line, informe início e fim, executor e verificador GMP (outra pessoa) e conclua.'],
     duvidas: [{ p: 'Em que dia fica o 3º turno?', r: 'No dia em que o turno começou: o 3º turno de 02/12 que termina às 06:00 de 03/12 fica em 02/12.' }, { p: 'O tempo entra no OEE?', r: 'Não. O tempo real é só informação; a parada continua lançada como 203 CIL no Paradas.' }] },
   config: { titulo: 'Configuração', para: 'Posição dos pontos e postos, equipamentos de cada ponto, áreas, pasta e base.', campos: [{ sel: '#cfEdit', nome: 'Editar posições', o: 'Arrastar pontos e postos na planta.' }, { sel: '#cfAjustar', nome: 'Redimensionar área', o: 'Arrastar os vértices do contorno atual e salvar.' }, { sel: '#cfDes', nome: 'Redesenhar área', o: 'Clicar nos cantos da área na planta.' }] }
 };
@@ -71827,32 +71839,37 @@ button.it::after{content:'›';position:absolute;right:11px;top:50%;transform:tr
    at = a atividade de agora {k, n: a resposta que ela já tinha, de, base: o que já foi medido antes nela, pausas: [{de, ate, motivo}], ruim: o relógio mudou ou a pessoa não quer contar};
    ac = o tempo guardado do que foi interrompido; pul = puladas; visto = a última hora gravada, para saber se o relógio voltou.
    No tempo total a pessoa não escolhe onde o tempo cai: o que foi interrompido passa para a atividade seguinte. */
-window.VAC_CRONO=(()=>{const ms=Date.parse,iso=t=>new Date(t).toISOString(),PAUSAS=20;
+window.VAC_CRONO=(()=>{const ms=Date.parse,iso=t=>new Date(t).toISOString(),PAUSAS=60,VOLTA='Outra atividade';
  const aberta=a=>{const p=a.pausas[a.pausas.length-1];return p&amp;&amp;!p.ate?p:null},fim=(a,t)=>aberta(a)?ms(aberta(a).de):t;
  const seg=(a,t)=>a.ruim?null:Math.floor((a.base?a.base.s:0)+Math.max(0,fim(a,t)-ms(a.de)-a.pausas.reduce((s,p)=>s+(p.ate?ms(p.ate)-ms(p.de):0),0))/1000);
- const medida=(a,t)=>{const s=seg(a,t);return s>=1&amp;&amp;s<=86400?{s,de:a.base?a.base.de:a.de,ate:iso(Math.max(fim(a,t),ms(a.de))),pausas:[...(a.base?a.base.pausas:[]),...a.pausas.filter(p=>p.ate)].slice(-PAUSAS)}:null};
- const junta=L=>{L=L.filter(Boolean);return L.length?{s:L.reduce((t,m)=>t+m.s,0),de:L.map(m=>m.de).sort()[0],pausas:L.flatMap(m=>m.pausas).slice(-PAUSAS)}:null};
- const novo=()=>({at:null,ac:{},pul:[],visto:'',auto:false}),minhas=(d,eu,k)=>d.respostas.filter(r=>r.porId===eu&amp;&amp;(k==null||r.item===k)),ultima=L=>L.reduce((a,b)=>!a||b.r>=a.r?b:a,null),med=(d,eu,k)=>(ultima(minhas(d,eu,k).filter(r=>r.med))||{}).med||null;
+ /* o tempo entre uma parte e outra da mesma atividade entra como pausa: assim as horas guardadas fecham com os segundos */
+ const vao=(a,b)=>ms(b)-ms(a)>=1000?[{de:a,ate:b,motivo:VOLTA}]:[];
+ const medida=(a,t)=>{const s=seg(a,t),b=a.base;return s>=1&amp;&amp;s<=86400?{s,de:b?b.de:a.de,ate:iso(Math.max(fim(a,t),ms(a.de))),pausas:[...(b?[...b.pausas,...vao(b.ate,a.de)]:[]),...a.pausas.filter(p=>p.ate)].slice(-PAUSAS),...(a.conferir?{conferir:a.conferir}:{})}:null};
+ /* partes já medidas, num só começo para continuar às t. Partes de antes de o relógio atrasar voltam junto, para terminar até t */
+ const junta=(R,L,t)=>{L=L.filter(Boolean);if(!L.length)return null;const P=L.flatMap(m=>m.pausas),I=R.unir(L.flatMap(R.partes)),n=I.length-1,z=Math.min(0,t-I[n][1]),p=I.slice(1).map((x,i)=>({de:I[i][1],ate:x[0]})).filter(x=>x.ate-x.de>=1000).map(x=>{const q=P.find(y=>ms(y.de)<=x.de&amp;&amp;ms(y.ate)>=x.ate);return{de:iso(x.de+z),ate:iso(x.ate+z),motivo:q?q.motivo:VOLTA}});
+   return{s:L.reduce((s,m)=>s+m.s,0),de:iso(I[0][0]+z),ate:iso(I[n][1]+z),pausas:p.slice(-PAUSAS),conferir:L.some(m=>m.conferir==='relogio')}};
+ const novo=()=>({at:null,ac:{},pul:[],visto:'',auto:false}),minhas=(d,eu,k)=>d.respostas.filter(r=>r.porId===eu&amp;&amp;(k==null||r.item===k)),ultima=L=>L.reduce((a,b)=>!a||b.r>=a.r?b:a,null),med=(R,d,eu,k)=>{const r=ultima(minhas(d,eu,k).filter(r=>r.med));return r?{...r.med,conferir:R.conferido(d,r.id)?'':r.med.conferir||''}:null};
  /* a vez de cada uma: na ordem da lista, as do meu grupo e, quando comecei sem escolher grupo, as sem dono (a abertura vem antes da limpeza e o fechamento depois, mesmo no mesmo grupo); no fim, as da equipe. F = a fazer, P = puladas. O que alguém já respondeu sai */
  function fila(R,d,eu,c){const V=R.vigentes(d),livre=k=>V[k]&amp;&amp;V[k].sit==='falta'&amp;&amp;k!=='GMP-05'&amp;&amp;!(c.at&amp;&amp;c.at.k===k),meus=new Set(d.grupos.filter(g=>g.porIds.includes(eu)).flatMap(g=>g.itens)),soltas=new Set(c.auto||!meus.size?d.grupos.filter(g=>!g.porIds.length).flatMap(g=>g.itens):[]),I=d.lista.map(i=>i.id);
   const L=[...I.filter(k=>meus.has(k)||soltas.has(k)),...d.cl.map(x=>'cl|'+x.id),...d.avulsas.map(a=>a.id)].filter(livre);return{F:L.filter(k=>!c.pul.includes(k)),P:L.filter(k=>c.pul.includes(k))}}
  const total=d=>!!d.crono&amp;&amp;d.crono.por==='total';
- function poe(R,d,eu,c,k,t){const L=total(d)?Object.values(c.ac):[c.ac[k]],m=med(d,eu,k);if(total(d))c.ac={};else delete c.ac[k];c.pul=c.pul.filter(x=>x!==k);const v=R.vigentes(d)[k],x=v&amp;&amp;v.respostas.find(r=>r.porId===eu);c.at={k,n:x?x.id:'',de:iso(t),base:junta([...L,m]),pausas:[],ruim:false}}
+ function poe(R,d,eu,c,k,t){const L=total(d)?Object.values(c.ac):[c.ac[k]],m=med(R,d,eu,k);if(total(d))c.ac={};else delete c.ac[k];c.pul=c.pul.filter(x=>x!==k);const v=R.vigentes(d)[k],x=v&amp;&amp;v.respostas.find(r=>r.porId===eu);const base=junta(R,[...L,m],t),cf=!!base&amp;&amp;base.conferir;if(base)delete base.conferir;c.at={k,n:x?x.id:'',de:iso(t),base,pausas:[],ruim:false,...(cf?{conferir:'relogio'}:{})}}
  /* guarda o que a atividade de agora já tem, sem contar duas vezes o que a resposta dela já leva */
- function larga(d,eu,c,t){const a=c.at,m=a&amp;&amp;medida(a,t),s=m?m.s-(med(d,eu,a.k)||{s:0}).s:0;if(s>=1)c.ac[a.k]={s,de:m.de,pausas:m.pausas};c.at=null}
+ function larga(R,d,eu,c,t){const a=c.at,m=a&amp;&amp;medida(a,t),s=m?m.s-(med(R,d,eu,a.k)||{s:0}).s:0;if(s>=1)c.ac[a.k]={...m,s};c.at=null}
  /* vai(k): começa ou troca de atividade. Sem k, a próxima da fila; sem próxima, para */
- function vai(R,d,eu,c,t,k){const p=c.at&amp;&amp;aberta(c.at);larga(d,eu,c,t);k=k||fila(R,d,eu,c).F[0];if(!k)return;poe(R,d,eu,c,k,t);if(p){c.at.de=p.de;c.at.pausas=[{...p}]}}
+ function vai(R,d,eu,c,t,k){const p=c.at&amp;&amp;aberta(c.at);larga(R,d,eu,c,t);k=k||fila(R,d,eu,c).F[0];if(!k)return;poe(R,d,eu,c,k,t);if(p){c.at.de=p.de;c.at.pausas=[{...p}]}}
  function pula(R,d,eu,c,t){const k=c.at.k;c.pul=c.pul.filter(x=>x!==k).concat(k);vai(R,d,eu,c,t)}
  /* a atividade de agora já foi respondida por mim, ou saiu do checklist: a próxima começa na hora em que a anterior acabou. Vale também se o app fechou entre guardar a resposta e andar */
- function segue(R,d,eu,c,t){const a=c.at;if(!a)return c;const V=R.vigentes(d)[a.k],x=V&amp;&amp;V.respostas.find(r=>r.porId===eu);if(V&amp;&amp;(!x||x.id===a.n))return c;const p=aberta(a),u=x&amp;&amp;x.med?Math.max(...minhas(d,eu).filter(r=>r.med).map(r=>ms(r.med.ate))):t;
-  if(!V)larga(d,eu,c,t);c.at=null;const k=fila(R,d,eu,c).F[0];if(!k)return c;const de=p?ms(p.de):Math.min(u,t);poe(R,d,eu,c,k,de);if(p)c.at.pausas=[{...p}];return c}
+ function segue(R,d,eu,c,t){const a=c.at;if(!a)return c;const V=R.vigentes(d)[a.k],x=V&amp;&amp;V.respostas.find(r=>r.porId===eu);if(V&amp;&amp;(!x||x.id===a.n))return c;const p=aberta(a),u=x&amp;&amp;x.med&amp;&amp;x.med.de===(a.base?a.base.de:a.de)/* a medida é deste celular; respondida em outro, a próxima começa agora */?Math.max(...minhas(d,eu).filter(r=>r.med).map(r=>ms(r.med.ate))):t;
+  if(!V)larga(R,d,eu,c,t);c.at=null;const k=fila(R,d,eu,c).F[0];if(!k)return c;const de=p?ms(p.de):Math.min(u,t);poe(R,d,eu,c,k,de);if(p)c.at.pausas=[{...p}];return c}
  const pausa=(c,t,motivo='')=>{if(c.at&amp;&amp;!aberta(c.at))c.at.pausas.push({de:iso(t),ate:'',motivo})};
- function retoma(c,t){const a=c.at,p=a&amp;&amp;aberta(a);if(!p)return;p.ate=iso(Math.max(t,ms(p.de)));if(a.pausas.length>=PAUSAS&amp;&amp;!a.ruim){const m=medida(a,t);if(m)a.base={s:m.s,de:m.de,pausas:m.pausas};a.de=p.ate;a.pausas=[]}}
- /* o relógio mudou com a tela acesa: as horas guardadas andam junto e o tempo continua certo */
- const salta=(c,z)=>{const a=c.at,m=h=>h?iso(ms(h)+z):h;if(c.visto)c.visto=m(c.visto);if(a)for(const x of[a,a.base])if(x){x.de=m(x.de);x.pausas=x.pausas.map(p=>({...p,de:m(p.de),ate:m(p.ate)}))}};
- /* voltou com o app fechado: não dá para saber quanto passou. Esta atividade fica sem tempo */
- const voltou=(c,t)=>{if(!c.at||!c.visto||t>=ms(c.visto)-2000)return false;const p=aberta(c.at);Object.assign(c.at,{ruim:true,de:iso(t),base:null,pausas:p?[{...p,de:iso(t)}]:[]});c.visto=iso(t);return true};
- const soma=(d,eu,c,t)=>{const K=new Set(minhas(d,eu).map(r=>r.item)),a=c.at&amp;&amp;seg(c.at,t),L=[...[...K].filter(k=>!(c.at&amp;&amp;a!=null&amp;&amp;c.at.k===k)).map(k=>(med(d,eu,k)||{}).s||0),...Object.values(c.ac).map(m=>m.s),a||0];return L.reduce((x,y)=>x+y,0)||(c.at&amp;&amp;!c.at.ruim?0:null)};
+ function retoma(c,t){const a=c.at,p=a&amp;&amp;aberta(a);if(!p)return;p.ate=iso(Math.max(t,ms(p.de)));if(a.pausas.length>=PAUSAS&amp;&amp;!a.ruim){const m=medida(a,t);if(m)a.base={s:m.s,de:m.de,ate:p.ate,pausas:m.pausas};a.de=p.ate;a.pausas=[]}}
+ /* o relógio mudou: as horas guardadas andam junto e o tempo continua certo. Mudança de 1 min ou mais durante a medida deixa marca para conferir */
+ const salta=(c,z)=>{const a=c.at,m=h=>h?iso(ms(h)+z):h,anda=x=>{x.de=m(x.de);if(x.ate)x.ate=m(x.ate);x.pausas=x.pausas.map(p=>({...p,de:m(p.de),ate:m(p.ate)}))};if(c.visto)c.visto=m(c.visto);for(const x of[a,a&amp;&amp;a.base,...Object.values(c.ac)])if(x)anda(x);if(a&amp;&amp;!aberta(a)&amp;&amp;Math.abs(z)>=6e4)a.conferir='relogio'};
+ /* voltou com o app fechado: não dá para saber quanto passou. Fica o que já estava medido na última hora vista, marcado para conferir */
+ const voltou=(c,t)=>{const z=c.visto?t-ms(c.visto):0;if(z>=-2000||!c.at&amp;&amp;!Object.keys(c.ac).length)return false;salta(c,z);if(c.at&amp;&amp;!aberta(c.at))c.at.conferir='relogio';return true};
+ /* meu tempo até agora: o respondido, sem o que está para conferir, o que ficou no meio e a atividade de agora */
+ const soma=(R,d,eu,c,t)=>{const T=R.tempos(d),a=c.at&amp;&amp;seg(c.at,t),L=Object.entries(T?T.porItem:{}).filter(([k])=>!(c.at&amp;&amp;a!=null&amp;&amp;c.at.k===k)).flatMap(([,M])=>M.filter(m=>m.porId===eu&amp;&amp;!m.conferir));return(R.somaTempo(L).s||0)+Object.values(c.ac).reduce((s,m)=>s+m.s,0)+(a||0)||(c.at&amp;&amp;!c.at.ruim?0:null)};
  return{novo,aberta,seg,medida,fila,vai,pula,segue,pausa,retoma,salta,voltou,soma,med}})();
 /* fim CRONO */
 window.VAC_CHK_TURNO=function(K){
@@ -71884,7 +71901,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 .tn-fs{display:flex;gap:8px;flex-wrap:wrap}.tn-fs>span{display:grid}.tn-f{width:96px;height:96px;padding:0;border:1px solid var(--ln);border-radius:12px;background:var(--bg);color:var(--mut);overflow:hidden;font:13px/1.2 var(--f);cursor:pointer}.tn-f img{width:100%;height:100%;object-fit:cover;display:block}.tn-f img[hidden],.tn-fg img[hidden]{display:none}.tn-fg img{max-width:100%;max-height:65vh;border-radius:12px;display:block;margin:auto}
 .tn-tot{display:flex;gap:8px}.tn-tot>div{flex:1;min-width:0;text-align:center;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px 2px}.tn-tot b{display:block;font-size:28px;line-height:1.1}.tn-tot span{font-size:13px;color:var(--mut)}.tn-tot .vd{color:#197A4A}.tn-tot .vm{color:var(--ruim)}.tn-tot .lj{color:#B34700}:root[data-tema="escuro"] .tn-tot .vd{color:#7ED6A5}:root[data-tema="escuro"] .tn-tot .lj{color:#FFB27A}
 .cr-t{font:800 46px/1 var(--f);font-variant-numeric:tabular-nums;letter-spacing:-.5px}.cr-ag{border-width:2px;border-color:var(--ck)}.cr-ag h3{font-size:20px}.cr-ag.cr-pa{border-color:#B34700}.cr-ag.cr-ps{border-color:var(--ruim)}.cr-ps .cr-t,.cr-ps .cr-d,.cr-bar.cr-ps b{color:var(--ruim)}.cr-ps .tn-b i{background:#C62828}.tn-c .cr-d{font-weight:700;color:var(--ink)}.tn-c .cr-ps .cr-d{color:var(--ruim)}
-.tn-pe .bt.cr-ok{min-height:68px;font-size:20px}.tn-pe>.cr-px{display:block;min-width:0;overflow:hidden}.cr-px p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}.cr-px b{color:var(--ink)}.cr-3>.bt{padding:0 4px}.cr-m{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cr-m .bt{min-height:56px;padding:4px 6px;line-height:1.2}.cr-m .bt[aria-pressed=true]{background:var(--ck);border-color:var(--ck);color:#fff}.cr-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 12px}.cr-bar span{min-width:0;overflow-wrap:anywhere}.tn-av.cr-bar .tn-t{margin:0;flex:none}
+.cr-cf{width:100%;margin-top:8px}.tn-pe .bt.cr-ok{min-height:68px;font-size:20px}.tn-pe>.cr-px{display:block;min-width:0;overflow:hidden}.cr-px p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}.cr-px b{color:var(--ink)}.cr-3>.bt{padding:0 4px}.cr-m{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cr-m .bt{min-height:56px;padding:4px 6px;line-height:1.2}.cr-m .bt[aria-pressed=true]{background:var(--ck);border-color:var(--ck);color:#fff}.cr-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 12px}.cr-bar span{min-width:0;overflow-wrap:anywhere}.tn-av.cr-bar .tn-t{margin:0;flex:none}
 .tn-ov .sh{display:flex;flex-direction:column;overflow:hidden}.tn-fc{display:grid;gap:10px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:4px 6px}.tn-fc .busca{position:sticky;top:0;z-index:1}.tn-fp{display:grid;gap:10px;flex:none}`;document.head.appendChild(css);
 
  /* ---- utilitários ---- */
@@ -72275,8 +72292,12 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const quem=id=>nomeP(id)+(id===eu().id?' (você)':''),minha=v=>v&amp;&amp;v.respostas.find(r=>r.porId===eu().id),direta=p=>p.tipo==='item'||p.tipo==='oknok',comValor=p=>['cl','numero','texto','qua'].includes(p.tipo),medida=(r,p)=>r.valor?r.valor+(p.q&amp;&amp;p.q.unidade?' '+p.q.unidade:''):'',horaR=r=>horaDe(r.em||r.recebidoEm);
  /* tempo medido: sem medida mostra "—", nunca zero. No tempo total só a soma de cada pessoa aparece */
  const relH=s=>{if(s==null)return'—';const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+p2(m):m)+':'+p2(s%60)},TC=new WeakMap(),temposD=d=>{if(!TC.has(d))TC.set(d,R.tempos(d));return TC.get(d)};
- const tempoR=(r,p)=>{const t=temposD(CHK.doc);if(!t||t.por!=='atividade')return'';const x=r.med||(t.porItem[p.id]||[]).find(x=>x.porId===r.porId);return'Tempo: '+relH(x?x.s:null)};
- const cartaoCr=d=>{const t=temposD(d);return!t?'':`<div class="tn-cx" id="crFim"><b>Tempo medido</b>${t.pessoas.map(p=>`<p><b>${esc(quem(p.porId))}</b>: ${relH(p.s)} em ${pl(p.n,'atividade','atividades')}${p.previstoMin?' · previsto '+min(p.previstoMin):''}</p>`).join('')||'<p>—</p>'}${t.n&amp;&amp;t.n<t.de?`<p>${pl(t.de-t.n,'atividade','atividades')} sem tempo medido.</p>`:''}</div>`};
+ /* na lista: o tempo de cada resposta. No tempo total só aparece o que está para conferir */
+ const tempoR=(r,p)=>{const d=CHK.doc,t=temposD(d);if(!t)return'';const x=r.med||(t.porItem[p.id]||[]).find(x=>x.porId===r.porId),c=!!x&amp;&amp;!!x.conferir&amp;&amp;!R.conferido(d,r.med?r.id:x.id);return t.por!=='atividade'&amp;&amp;!c?'':'Tempo: '+relH(x?x.s:null)+(c?' · conferir':'')};
+ /* tempos fora do total até alguém confirmar, com um toque: {item, porId, s, id, conferir} */
+ const confCr=(d,k)=>{const t=temposD(d);return t&amp;&amp;d.status!=='cancelado'?Object.entries(t.porItem).filter(([i])=>k==null||i===k).flatMap(([item,L])=>L.filter(x=>x.conferir).map(x=>({...x,item}))):[]},
+  btConf=(d,x,solo)=>bt('crConf',`Confirmar ${relH(x.s)}${solo?'':' de '+esc(quem(x.porId))}`,{c:'bt cr-cf',d:{id:x.id,k:x.item},l:`Confirmar o tempo ${relH(x.s)} de ${quem(x.porId)} em ${nQ(d,x.item)}`});
+ const cartaoCr=d=>{const t=temposD(d);return!t?'':`<div class="tn-cx" id="crFim"><b>Tempo medido</b>${t.pessoas.map(p=>`<p><b>${esc(quem(p.porId))}</b>: ${relH(p.s)} em ${pl(p.n,'atividade','atividades')}${p.previstoMin?' · previsto '+min(p.previstoMin):''}</p>`).join('')||'<p>—</p>'}${t.s!=null?`<p id="crSoma">Soma das pessoas: <b>${relH(t.s)}</b><br>Tempo corrido: <b>${relH(t.corrido)}</b>, do primeiro início ao último fim</p>`:''}${Object.keys(t.porItem).length&amp;&amp;Object.keys(t.porItem).length<t.de?`<p>${pl(t.de-Object.keys(t.porItem).length,'atividade','atividades')} sem tempo medido.</p>`:''}</div>`+(confCr(d).length?`<div class="tn-cx" id="crConfs"><b>Tempo para conferir</b><p>Fora do total até alguém confirmar.</p>${confCr(d).map(x=>`<div data-crconf="${esc(x.item)}"><p>${esc(nQ(d,x.item))}${x.conferir==='relogio'?'. O relógio do celular mudou durante a medida.':''}</p>${btConf(d,x)}</div>`).join('')}</div>`:'')};
  function linhaR(r,p){const env=daFila('fila').some(x=>x.id===r.id),ex=[medida(r,p),r.fora?'fora da faixa':'',r.peca?'Peça: '+r.peca:'',r.tempo?r.tempo+' min':'',tempoR(r,p)].filter(Boolean).join(' · ');
   return`<div class="tn-r"><span class="tn-s ${COR[r.v]}">${ROT[r.v]}</span><p><b>${esc(quem(r.porId))}</b> · ${horaR(r)}${env?' · <b class="tn-e">para enviar</b>':''}${ex?'<br><b>'+esc(ex)+'</b>':''}${r.obs?'<br>'+esc(r.obs):''}${r.semFoto?'<br>Sem foto: '+esc(r.semFoto):''}</p></div>${fotosH(r.foto)}`}
  const linhasQ=(d,p,v)=>v.respostas.map(r=>linhaR(r,p)).join('')+(v.resolucao?`<p>Resolvido como <b>${ROT[v.resolucao.v]}</b> por ${esc(quem(v.resolucao.porId))} às ${horaR(v.resolucao)}${v.resolucao.valor?': '+esc(medida(v.resolucao,p)):''}${v.resolucao.fora?', <b class="tn-n">fora da faixa</b>':''}.${v.resolucao.obs?' '+esc(v.resolucao.obs):''}</p>`:'')+(v.jaNok&amp;&amp;v.sit!=='nok'&amp;&amp;v.sit!=='divergente'?'<p><b class="tn-n">Foi NOK</b></p>':'');
@@ -72327,9 +72348,9 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  /* a conferência é um ato só: um item que a pessoa já respondeu em outro celular recusa todos. fora = esses; resto = os que ela ainda pode conferir; pronto = esta cópia já sabe da resposta */
  const restoConf=(d,e,z)=>{const fora=z&amp;&amp;z.itens||[],g=(R.podeConferir(d,eu().id).pessoas.find(p=>p.deId===e.deId)||{itens:[]}).itens;return fora.length?{fora,resto:e.itens.filter(i=>g.includes(i)&amp;&amp;!fora.includes(i)),pronto:!fora.some(i=>g.includes(i))}:null};
  /* um recusado: o que não entrou, o motivo e a saída. Recusado por falta de observação só se resolve escrevendo */
- function recusado(d,x){const e=x.ev||{},a=e.acao,meu=x.porId===eu().id,it=e.itens||[],f=x.tipo==='foto'?daFoto(d,x.id):null,refaz=meu&amp;&amp;a==='responder'&amp;&amp;!!perg(d,e.item),obs=refaz&amp;&amp;x.erro==='obs',novas=a==='concluir'?podeFalta(d).filter(i=>!(i in(e.motivos||{}))):[];
+ function recusado(d,x){const e=x.ev||{},a=e.acao,meu=x.porId===eu().id,it=e.itens||[],f=x.tipo==='foto'?daFoto(d,x.id):null,refaz=meu&amp;&amp;a==='responder'&amp;&amp;!e.confirma&amp;&amp;!!perg(d,e.item),obs=refaz&amp;&amp;x.erro==='obs',novas=a==='concluir'?podeFalta(d).filter(i=>!(i in(e.motivos||{}))):[];
   const sobra=meu&amp;&amp;a==='conferir'&amp;&amp;x.erro==='propria-resposta'?restoConf(d,e,x.resultado):null,
-   t=x.tipo==='foto'?'Uma foto não foi aceita'+(f?': '+nQ(d,f.item):'')+'.':a==='responder'?`A resposta ${ROT[e.v]||''} não entrou: ${nQ(d,e.item)}.`:a==='resolver'?`A resolução não entrou: ${nQ(d,e.item)}.`:sobra?'A conferência não entrou.':a==='conferir'?`${pl(it.length,'item não foi conferido','itens não foram conferidos')}: ${it.map(i=>nQ(d,i)).join('; ')}.`:a==='concluir'?'A conclusão não entrou.':a==='editar'?'Sua edição não entrou.':'A mudança de quem faz não entrou.';
+   t=e.confirma?`A confirmação do tempo não entrou: ${nQ(d,e.item)}.`:x.tipo==='foto'?'Uma foto não foi aceita'+(f?': '+nQ(d,f.item):'')+'.':a==='responder'?`A resposta ${ROT[e.v]||''} não entrou: ${nQ(d,e.item)}.`:a==='resolver'?`A resolução não entrou: ${nQ(d,e.item)}.`:sobra?'A conferência não entrou.':a==='conferir'?`${pl(it.length,'item não foi conferido','itens não foram conferidos')}: ${it.map(i=>nQ(d,i)).join('; ')}.`:a==='concluir'?'A conclusão não entrou.':a==='editar'?'Sua edição não entrou.':'A mudança de quem faz não entrou.';
   const m=sobra?`Você já respondeu ou resolveu em outro celular, e quem fez não confere: ${sobra.fora.map(i=>nQ(d,i)).join('; ')}.`+(sobra.resto.length?` ${sobra.resto.length>1?'Os outros '+sobra.resto.length+' itens continuam':'O outro item continua'} sem conferência.`:''):a==='editar'?dizErro({erro:x.erro,motivo:x.motivo,...x.resultado}):x.erro==='desatualizado'?'A resposta mudou depois que a lista foi aberta. Veja de novo.':a==='conferir'&amp;&amp;x.erro==='sem-permissao'?'Seu nome não está no cadastro do Drive. Peça à liderança para atualizar no celular ADM.':a==='concluir'&amp;&amp;x.erro==='falta-motivo'&amp;&amp;novas.length?`Entrou ${novas.length>1?'perguntas novas':'pergunta nova'}: ${novas.map(i=>nQ(d,i)).join('; ')}. Confira e conclua de novo.`:x.motivo;
   return`<div class="tn-av er" data-recusado="${esc(x.id)}"><p>${meu?'':esc(nomeP(x.porId))+'. '}${esc(t)} ${esc(m)}</p>${a==='editar'?bt('verRecusa','Ver',{d:{id:x.id}}):(refaz?bt('refaz',obs?'Escrever a observação':'Corrigir e enviar',{d:{id:x.id}}):'')+(f?bt('refazFoto','Trocar a foto',{d:{id:x.id}}):'')+(sobra&amp;&amp;sobra.pronto&amp;&amp;sobra.resto.length?bt('outros',sobra.resto.length>1?'Conferir os outros '+sobra.resto.length+' itens':'Conferir o outro item',{c:'bt pri',d:{id:x.id}}):'')+(obs?'':bt('entendi','Entendi',{d:{id:x.id}}))}</div>`}
  function faixas(d){const F=daFila('fila'),me=eu().id,meus=F.filter(x=>x.porId===me).length,out=new Map();for(const x of F)if(x.porId!==me)out.set(x.porId,(out.get(x.porId)||[]).concat(x));const ja=bt('enviaJa','Enviar agora',{c:'tn-t'});let h='';
@@ -72353,16 +72374,18 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
 
  /* ---- cronômetro: linha.turno.crono.<ID da pessoa> = {<checklist>: c}, com c de VAC_CRONO. Cada pessoa tem o seu, e só um corre por vez.
     A tela sempre relê o celular: o que não foi guardado não aparece como guardado, e leitura negada mostra "—". Nada aqui impede responder */
- const CRN=window.VAC_CRONO,CK=()=>'linha.turno.crono.'+eu().id,MOTIVOS=['Refeição','Esperando manutenção','Falta de material','Outra tarefa','Outro'];let crT=-1e9,crI=0,crD=null,crV=0;
+ const CRN=window.VAC_CRONO,CKP='linha.turno.crono.',CK=()=>CKP+eu().id,MOTIVOS=['Refeição','Esperando manutenção','Falta de material','Outra tarefa','Outro'];let crT=-1e9,crI=0,crD=null,crV=0;
  const calma=()=>agoraT()-crT>700;/* luva: o segundo toque seguido não conclui a atividade que acabou de aparecer */
  /* null = o celular não deixou ler */
- const leCr=()=>{let v;try{v=localStorage.getItem(CK())}catch(e){return null}try{const x=JSON.parse(v||'{}');return x&amp;&amp;typeof x==='object'&amp;&amp;!Array.isArray(x)?x:{}}catch(e){return{}}};
- const gravaCr=G=>{const lim=Date.now()-7*864e5;for(const i in G)if(!(Date.parse(G[i].visto)>lim))delete G[i];try{localStorage.setItem(CK(),JSON.stringify(G));crD=Date.now()-performance.now();return true}catch(e){return false}};
+ const crZ={},leCr=(k=CK())=>{let v,x;try{v=localStorage.getItem(k)}catch(e){return null}try{x=JSON.parse(v||'{}')}catch(e){}if(!x||typeof x!=='object'||Array.isArray(x))x={};if(crZ[k])for(const i in x)CRN.salta(x[i],crZ[k]);return x};
+ const gravaCr=(G,k=CK())=>{const lim=Date.now()-7*864e5;for(const i in G)if(!(Date.parse(G[i].visto)>lim))delete G[i];try{localStorage.setItem(k,JSON.stringify(G));delete crZ[k];crD=Date.now()-performance.now();return true}catch(e){return false}};
  /* o relógio andou diferente do contador do navegador com a tela acesa o tempo todo: foi acerto de relógio */
  const saltoCr=()=>{const d=Date.now()-performance.now();if(crD==null)crD=d;return Math.abs(d-crD)>3e3?d-crD:0};
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(CHK.doc&amp;&amp;eu()&amp;&amp;(crDe(CHK.doc)||{}).at)mudaCr(CHK.doc,()=>{},true);crD=null}else{crD=null;tiqueCr()}});
+ /* o acerto vale para os cronômetros de todas as pessoas deste celular, não só para quem está na tela. O que não couber fica em crZ e entra na próxima leitura */
+ function acertaCr(){const z=saltoCr();if(!z)return;crD=Date.now()-performance.now();const K=new Set([CK()]);try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&amp;&amp;k.startsWith(CKP))K.add(k)}}catch(e){}for(const k of K){crZ[k]=(crZ[k]||0)+z;const G=leCr(k);if(G)gravaCr(G,k)}}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(eu()){acertaCr();if(CHK.doc&amp;&amp;(crDe(CHK.doc)||{}).at)mudaCr(CHK.doc,()=>{},true)}crD=null}else{crD=Date.now()-performance.now();tiqueCr()}});
  /* {G, c}: o cronômetro desta pessoa neste checklist, já levado até agora. c null = não deu para ler */
- function abreCr(d){const G=leCr();if(!G)return{G,c:null};const t=Date.now(),z=saltoCr();let m=false;if(z)for(const i in G)CRN.salta(G[i],z);for(const i in G)if(CRN.voltou(G[i],t))m=true;const c=G[d.id]||CRN.novo();if(c.at&amp;&amp;fechou(d))c.at=null;CRN.segue(R,d,eu().id,c,t);if(z||m)gravaCr(G);return{G,c,t}}
+ function abreCr(d){acertaCr();const G=leCr();if(!G)return{G,c:null};const t=Date.now();let m=false;for(const i in G)if(CRN.voltou(G[i],t))m=true;const c=G[d.id]||CRN.novo();if(c.at&amp;&amp;fechou(d))c.at=null;CRN.segue(R,d,eu().id,c,t);if(m)gravaCr(G);return{G,c,t}}
  const crDe=d=>d.crono?abreCr(d).c:null;
  const SEM_LUGAR='A memória deste celular está cheia. O cronômetro não mudou. Libere espaço.';
  function mudaCr(d,f,calado){if(!d||!d.crono||!eu())return false;const{G,c,t}=abreCr(d);if(!c){if(!calado)aviso('O celular não deixou ler o cronômetro. Responda normalmente: fica sem tempo.',true);return false}f(c,t);c.visto=new Date(t).toISOString();if(c.at&amp;&amp;!CRN.aberta(c.at))for(const i in G)if(i!==d.id&amp;&amp;G[i].at){CRN.pausa(G[i],t,'Outro checklist');G[i].visto=c.visto}G[d.id]=c;const ok=gravaCr(G);if(!ok&amp;&amp;!calado)aviso(SEM_LUGAR,true);return ok}
@@ -72375,30 +72398,30 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const prevQ=(d,k)=>{const i=d.lista.find(i=>i.id===k);return i&amp;&amp;+i.min>0?+i.min:0},podeTrocar=(d,k)=>{if(!d.crono||d.crono.ordem!=='livre'||fechou(d)||k===VERIF)return false;const c=crDe(d);return!!c&amp;&amp;!(c.at&amp;&amp;c.at.k===k)};
  const correCr=x=>{if(FECHADO.includes(x.status)||!eu())return'';const c=(leCr()||{})[x.id];return c&amp;&amp;c.at?' · <b>cronômetro '+(CRN.aberta(c.at)?'pausado':'correndo')+'</b>':''};
  /* o que o tempo à vista diz: s, previsto em segundos e se passou. No tempo total, é tudo o que é meu */
- function tempoCr(d,c){const t=Date.now(),me=eu().id,tot=d.crono.por==='total';let s,pv;if(tot){const{F,P}=filaCr(d,c),K=new Set([...d.respostas.filter(r=>r.porId===me&amp;&amp;r.v!=='na').map(r=>r.item),...F,...P,c.at?c.at.k:'']);s=CRN.soma(d,me,c,t);pv=[...K].reduce((x,k)=>x+prevQ(d,k),0)*60}else{s=c.at?CRN.seg(c.at,t):null;pv=c.at?prevQ(d,c.at.k)*60:0}return{s,pv,passou:!!pv&amp;&amp;s!=null&amp;&amp;s>pv}}
+ function tempoCr(d,c){const t=Date.now(),me=eu().id,tot=d.crono.por==='total';let s,pv;if(tot){const{F,P}=filaCr(d,c),K=new Set([...d.respostas.filter(r=>r.porId===me&amp;&amp;r.v!=='na').map(r=>r.item),...F,...P,c.at?c.at.k:'']);s=CRN.soma(R,d,me,c,t);pv=[...K].reduce((x,k)=>x+prevQ(d,k),0)*60}else{s=c.at?CRN.seg(c.at,t):null;pv=c.at?prevQ(d,c.at.k)*60:0}return{s,pv,passou:!!pv&amp;&amp;s!=null&amp;&amp;s>pv}}
  const dizPv=x=>!x.pv?'Sem tempo previsto':x.passou?`Passou ${relH(x.s-x.pv)} do previsto (${min(x.pv/60)})`:'Previsto '+min(x.pv/60);
  /* de segundo em segundo só o texto muda; a tela não é refeita. A hora é gravada a cada 20 s, para notar o relógio que volta */
  function tiqueCr(){const L=[...el.querySelectorAll('[data-rel]')];if(!L.length){clearInterval(crI);crI=0;return}if(!naTela()||!CHK.doc||!eu())return;const c=crDe(CHK.doc);if(!c||!c.at)return void suave();const ag=el.querySelector('[data-agora]');if(L[0].dataset.rel!==c.at.k||ag&amp;&amp;ag.dataset.est!==estCr(CHK.doc,c.at))return void suave();
   const x=tempoCr(CHK.doc,c),p=CRN.aberta(c.at);for(const e of L){const q=e.closest('[data-cr]');e.textContent=relH(x.s);if(q){q.classList.toggle('cr-ps',x.passou);const b=q.querySelector('.tn-b i'),d=q.querySelector('.cr-d');if(b)b.style.width=larg(x);if(d&amp;&amp;d.textContent!==dizPv(x))d.textContent=dizPv(x)}}const e=el.querySelector('#crPar');if(e&amp;&amp;p)e.textContent=relH(Math.max(0,Math.floor((Date.now()-Date.parse(p.de))/1000)));if(++crV%20===0)mudaCr(CHK.doc,()=>{},true)}
- /* ruim = fica sem tempo; alto = passou de 1 h e do triplo do previsto: pode ter ficado aberto */
- const estCr=(d,a)=>a.ruim?'ruim':(CRN.seg(a,Date.now())||0)>Math.max(3600,prevQ(d,a.k)*180)?'alto':'';
+ /* ruim = fica sem tempo; relogio e alto = o tempo fica para conferir, pela mesma conta das regras */
+ const estCr=(d,a)=>a.ruim?'ruim':a.conferir||(R.tempoAlto(prevQ(d,a.k),CRN.seg(a,Date.now())||0)?'alto':'');
  const larg=x=>(x.pv&amp;&amp;x.s!=null?Math.min(100,Math.round(x.s/x.pv*100)):0)+'%',liga=()=>{if(!crI)crI=setInterval(tiqueCr,1e3)};
  const ERRO_CR='<div class="tn-av er" id="crErro">Tempo: —. O celular não deixou ler o cronômetro. Responda pela lista: fica sem tempo.</div>';
- function cartaoCrono(d){if(!d.crono)return'';const c=crDe(d);if(!c)return ERRO_CR;const x=c.at?tempoCr(d,c):{s:CRN.soma(d,eu().id,c,Date.now())};if(c.at)liga();return`<div class="tn-cx${x.passou?' cr-ps':''}" data-cr id="crRes"><div class="tn-l"><b>Cronômetro</b>${c.at||x.s!=null?`<b${c.at?` data-rel="${esc(c.at.k)}"`:''}>${relH(x.s)}</b>`:''}</div><p>${esc(dizCr(d.crono))}${c.at&amp;&amp;CRN.aberta(c.at)?'. <b class="tn-e">Pausado</b>':''}</p>${c.at?`<p>Agora: ${esc(nQ(d,c.at.k))}</p>`:''}${bt('irPreencher','Abrir a lista',{c:'tn-t'})}</div>`}
+ function cartaoCrono(d){if(!d.crono)return'';const c=crDe(d);if(!c)return ERRO_CR;const x=c.at?tempoCr(d,c):{s:CRN.soma(R,d,eu().id,c,Date.now())};if(c.at)liga();return`<div class="tn-cx${x.passou?' cr-ps':''}" data-cr id="crRes"><div class="tn-l"><b>Cronômetro</b>${c.at||x.s!=null?`<b${c.at?` data-rel="${esc(c.at.k)}"`:''}>${relH(x.s)}</b>`:''}</div><p>${esc(dizCr(d.crono))}${c.at&amp;&amp;CRN.aberta(c.at)?'. <b class="tn-e">Pausado</b>':''}</p>${c.at?`<p>Agora: ${esc(nQ(d,c.at.k))}</p>`:''}${bt('irPreencher','Abrir a lista',{c:'tn-t'})}</div>`}
  function botaoCr(d){if(!d.crono)return'';const c=crDe(d);if(!c)return'';if(c.at)return bt('crAbre','Continuar',{c:'bt pri'});const{F,P}=filaCr(d,c);return F.length||P.length?bt(F.length?'crInicia':'crPuladas','Iniciar',{c:'bt pri'}):''}
  function barraCr(d){if(!d.crono||fechou(d))return'';const c=crDe(d);if(!c)return ERRO_CR;if(!c.at)return'';const x=tempoCr(d,c);liga();return`<div class="tn-av cr-bar${x.passou?' cr-ps':''}" data-cr id="crBar"><span>${CRN.aberta(c.at)?'Pausado':'Agora'}: ${esc(nQ(d,c.at.k))} · <b data-rel="${esc(c.at.k)}">${relH(x.s)}</b></span>${bt('crAbre','Cronômetro',{c:'tn-t'})}</div>`}
  /* a tela do cronômetro: o que fazer agora, a próxima e quanto falta. Um toque conclui e a próxima começa sozinha */
  function telaTempo(d){if(!d.crono)return pinta('Cronômetro',esc(d.nome),vazio('Este checklist não tem cronômetro','Volte e toque em Preencher.'));if(fechou(d))return pinta('Cronômetro',esc(d.nome),`<div class="tn-av" id="tnFechou">${esc(estado(d))} O cronômetro parou.</div>`,`<div>${bt('irResultado','Ver o resultado',{c:'bt pri'})}</div>`);
   const c=crDe(d),me=eu().id;if(!c)return pinta('Cronômetro',esc(d.nome),ERRO_CR,`<div>${bt('irPreencher','Abrir a lista',{c:'bt pri'})}</div>`);
   const{F,P}=filaCr(d,c),g=andou(d),sub=`<span id="tnFeitas">${g[0]} de ${g[1]} respondidas</span>`,fim=d.respostas.filter(r=>r.porId===me&amp;&amp;r.med).reduce((a,b)=>!a||b.r>=a.r?b:a,null),
-   ja=fim?`<div class="tn-cx" id="crUlt"><div class="tn-l"><span>Feita: <b>${esc(nQ(d,fim.item))}</b> · ${ROT[fim.v]}${d.crono.por==='atividade'?' · '+relH(fim.med.s):''}</span>${bt('irPergunta','Corrigir',{c:'tn-t',d:{id:fim.item},l:'Corrigir '+nQ(d,fim.item)})}</div></div>`:'';
-  if(!c.at){const s=CRN.soma(d,me,c,Date.now()),outras=g[1]-g[0];return pinta(d.nome,sub,faixas(d)+`<div class="tn-cx" id="crParou"><b>${F.length?'Cronômetro parado':P.length?`Falta só o que foi pulado: ${P.length}`:'Suas atividades acabaram'}</b><span class="cr-t">${relH(s)}</span><p>${s==null?'Nenhum tempo medido.':'Seu tempo neste checklist, sem as pausas.'}</p>${F.length||P.length||!outras?'':`<p>${pl(outras,'pergunta ainda falta','perguntas ainda faltam')} no checklist, com outras pessoas.</p>`}</div>`+ja+(P.length?`<div class="tn-cx"><b>Puladas</b>${P.map(k=>`<p>${esc(nQ(d,k))}</p>`).join('')}</div>`:''),
+   ja=fim?`<div class="tn-cx" id="crUlt"><div class="tn-l"><span>Feita: <b>${esc(nQ(d,fim.item))}</b> · ${ROT[fim.v]}${d.crono.por==='atividade'?' · '+relH(fim.med.s):''}${confCr(d,fim.item).some(x=>x.id===fim.id)?' · <b>tempo para conferir</b>':''}</span>${bt('irPergunta','Corrigir',{c:'tn-t',d:{id:fim.item},l:'Corrigir '+nQ(d,fim.item)})}</div>${confCr(d,fim.item).filter(x=>x.id===fim.id).map(x=>btConf(d,x,1)).join('')}</div>`:'';
+  if(!c.at){const s=CRN.soma(R,d,me,c,Date.now()),outras=g[1]-g[0];return pinta(d.nome,sub,faixas(d)+`<div class="tn-cx" id="crParou"><b>${F.length?'Cronômetro parado':P.length?`Falta só o que foi pulado: ${P.length}`:'Suas atividades acabaram'}</b><span class="cr-t">${relH(s)}</span><p>${s==null?'Nenhum tempo medido.':'Seu tempo neste checklist, sem as pausas.'}</p>${F.length||P.length||!outras?'':`<p>${pl(outras,'pergunta ainda falta','perguntas ainda faltam')} no checklist, com outras pessoas.</p>`}</div>`+ja+(P.length?`<div class="tn-cx"><b>Puladas</b>${P.map(k=>`<p>${esc(nQ(d,k))}</p>`).join('')}</div>`:''),
     `<div>${bt('irPreencher','Ver lista')}${F.length?bt('crInicia','Continuar',{c:'bt pri'}):P.length?bt('crPuladas','Fazer agora',{c:'bt pri'}):bt('irFim',rotFim(d),{c:'bt pri'})}</div>`)}
   liga();const k=c.at.k,p=perg(d,k),x=tempoCr(d,c),pa=CRN.aberta(c.at),v=R.vigentes(d)[k],N=[...F,...P],resta=1+N.length,mn=[k,...N].reduce((s,i)=>s+prevQ(d,i),0),tot=d.crono.por==='total',o={d:{id:k}},est=estCr(d,c.at),outro=v.respostas.filter(r=>r.porId!==me);
   /* a próxima e quanto falta ficam no pé: à vista sem rolar, mesmo em 320×568 */
   const prox=`<div class="cr-px" id="crProx"><p>Próxima: <b>${F.length?esc(nQ(d,F[0])):P.length?'só as puladas':'nenhuma. Esta é a última'}</b></p><p>${resta===1?'Falta 1 atividade':'Faltam '+resta}${mn?' · cerca de '+min(mn):''}${P.length?' · '+pl(P.length,'pulada','puladas'):''}</p></div>`;
   pinta(d.nome,sub,faixas(d)+`<div class="tn-cx cr-ag${x.passou?' cr-ps':''}${pa?' cr-pa':''}" data-cr data-agora="${esc(k)}" data-est="${est}"><div class="tn-l tn-k"><span>${pa?'Pausado':'Agora'} · ${esc(p.rot)} · ${esc(p.cod)}</span></div><h3>${esc(p.t)}</h3><div><span class="cr-t" role="timer" aria-live="off" data-rel="${esc(k)}">${relH(x.s)}</span>${tot?' <span class="tn-pq">no total</span>':''}</div><p class="cr-d">${esc(dizPv(x))}</p>${x.pv?`<div class="tn-b"><i style="width:${larg(x)}"></i></div>`:''}${p.crit?`<p>${esc(p.crit)}</p>`:''}${outro.length?`<p class="tn-e">${esc(outro.map(r=>quem(r.porId)+' já respondeu '+ROT[r.v]).join('; '))}.</p>`:''}</div>`
-   +(est==='ruim'?'<div class="tn-av" id="crRuim">Esta atividade fica sem tempo. A próxima conta normal.</div>':est==='alto'?`<div class="tn-av" id="crAlto">Tempo alto. O cronômetro ficou aberto?${bt('crNao','Não contar este tempo')}</div>`:'')
+   +(est==='ruim'?'<div class="tn-av" id="crRuim">Esta atividade fica sem tempo. A próxima conta normal.</div>':est?`<div class="tn-av" id="${est==='alto'?'crAlto':'crRelogio'}">${est==='alto'?'Tempo alto. O cronômetro ficou aberto?':'O relógio do celular mudou.'} Este tempo fica para conferir.${bt('crNao','Não contar este tempo')}</div>`:'')
    +(pa?`<div class="tn-cx" id="crMotivos"><div class="tn-l"><b>Parado há</b><b id="crPar">${relH(Math.max(0,Math.floor((Date.now()-Date.parse(pa.de))/1000)))}</b></div><p>${pa.motivo&amp;&amp;!MOTIVOS.includes(pa.motivo)?esc(pa.motivo)+'.':'Por quê? Não é obrigatório.'}</p><div class="cr-m">${MOTIVOS.map(m=>bt('crMotivo',m,{d:{k:m},p:pa.motivo===m})).join('')}</div></div>`:'')
    +ja+`<div class="tn-2">${pa?'<span></span>':bt('crPula','Pular',{c:'bt'})}${bt('irPreencher','Ver lista')}</div>`,
    prox+(pa?`<div>${bt('crRetoma','Retomar',{c:'bt pri cr-ok'})}</div>`:`<div>${bt('crOk',direta(p)?F.length?'OK e próxima':'OK e terminar':'Preencher e seguir',{...o,c:'bt pri cr-ok'})}</div><div class="cr-3">${bt('crNok','NOK',{...o,c:'bt tn-rn'})}${bt('crNa','N/A',o)}${bt('crPausa','Pausar')}</div>`))}
@@ -72416,7 +72439,7 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const avisoAutor=(d,k)=>!fechou(d)&amp;&amp;R.podeConferir(d,eu().id).pessoas.some(q=>q.itens.includes(k))?'<p data-autor><b>Se você mudar a resposta, passa a ser autor e outra pessoa precisa conferir este item.</b></p>':'';
  function cartaoP(d,p,v,ra,f){const m=minha(v),g=d.grupos.find(g=>g.itens.includes(p.id)),fecha=VE.fechada.has(p.id)&amp;&amp;!m,o={d:{id:p.id}},T_={...o,c:'tn-t'};
   return`<section class="tn-cx" data-q="${esc(p.id)}"><div class="tn-l tn-k"><span>${esc(p.rot)} · ${esc(p.cod)}</span><b>${g?esc(g.porIds.map(quem).join(', ')):''}</b></div><h3>${esc(p.t)}</h3>${p.crit?`<p>${esc(p.crit)}</p>`:''}`
-   +(v.sit==='divergente'?`<div class="tn-av er">Respostas diferentes. ${v.temNok?'Vale o NOK até alguém resolver.':'Alguém precisa resolver.'}</div>`:'')+(p.id===VERIF?'<p>Preenchida pela conferência.</p>':(fecha?'':voto(p,m&amp;&amp;m.v,f)+avisoAutor(d,p.id))+(v.respostas.length?linhasQ(d,p,v):'<p>Ainda sem resposta</p>')
+   +(v.sit==='divergente'?`<div class="tn-av er">Respostas diferentes. ${v.temNok?'Vale o NOK até alguém resolver.':'Alguém precisa resolver.'}</div>`:'')+(p.id===VERIF?'<p>Preenchida pela conferência.</p>':(fecha?'':voto(p,m&amp;&amp;m.v,f)+avisoAutor(d,p.id))+(v.respostas.length?linhasQ(d,p,v)+confCr(d,p.id).map(x=>btConf(d,x)).join(''):'<p>Ainda sem resposta</p>')
    +(f?'':(ra&amp;&amp;ra.v?bt('voltaR',`${ROT[ra.v]} começado. Continuar`,T_):'')+(v.sit==='divergente'?bt('irResolver','Resolver',o):'')+(fecha?bt('tambem','Responder também',T_):'')+(podeTrocar(d,p.id)?bt('crVai','Fazer esta agora',T_):'')))+'</section>'}
  const voto=(p,v,off,a='resp')=>`<div class="tn-v" role="group" aria-label="Resposta: ${esc(p.t)}">${['ok','nok','na'].map(k=>bt(a,ROT[k],{c:'v-'+k,d:{id:p.id,k},p:v===k,off})).join('')}</div>`;
 
@@ -72551,8 +72574,8 @@ button.tn-cx{font:inherit;color:inherit;text-align:left;width:100%;cursor:pointe
  const AO={
   crPor(b){muda(d=>{d.crono=b.dataset.k?{por:b.dataset.k,ordem:(d.crono||{}).ordem||'seq'}:null})},crOrd(b){muda(d=>{d.crono={...d.crono,ordem:b.dataset.k}})},
   crInicia(){iniciaCr()},crPuladas(){iniciaCr(filaCr(CHK.doc).P[0])},crAbre(){ir(rotaQ('tempo'))},async crVai(b){const k=b.dataset.id;if(await iniciaCr(k))aviso()},
-  crOk(b){if(calma())responde(b.dataset.id,'ok')},crNok(b){responde(b.dataset.id,'nok')},crNa(b){if(calma())responde(b.dataset.id,'na')},crPula(){if(!calma())return;mudaCr(CHK.doc,(c,t)=>{if(c.at)CRN.pula(R,CHK.doc,eu().id,c,t)});crT=agoraT();assumeCr();repinta()},
-  crPausa(){mudaCr(CHK.doc,(c,t)=>CRN.pausa(c,t));repinta()},crRetoma(){mudaCr(CHK.doc,(c,t)=>CRN.retoma(c,t));repinta()},crMotivo(b){mudaCr(CHK.doc,c=>{const p=c.at&amp;&amp;CRN.aberta(c.at);if(p)p.motivo=p.motivo===b.dataset.k?'':b.dataset.k});repinta()},crNao(){mudaCr(CHK.doc,c=>{if(c.at)c.at.ruim=true});repinta()},
+  crOk(b){if(calma())responde(b.dataset.id,'ok')},crNok(b){if(calma())responde(b.dataset.id,'nok')},crNa(b){if(calma())responde(b.dataset.id,'na')},crPula(){if(!calma())return;mudaCr(CHK.doc,(c,t)=>{if(c.at)CRN.pula(R,CHK.doc,eu().id,c,t)});crT=agoraT();assumeCr();repinta()},
+  crPausa(){mudaCr(CHK.doc,(c,t)=>CRN.pausa(c,t));repinta()},crRetoma(){mudaCr(CHK.doc,(c,t)=>CRN.retoma(c,t));repinta()},crMotivo(b){mudaCr(CHK.doc,c=>{const p=c.at&amp;&amp;CRN.aberta(c.at);if(p)p.motivo=p.motivo===b.dataset.k?'':b.dataset.k});repinta()},async crConf(b){const i='conf|'+b.dataset.id,a=autor();if(indo.has(i))return;indo.add(i);b.disabled=true;try{await T.evento(CHK.id,{acao:'responder',item:b.dataset.k,confirma:b.dataset.id},a);await leLocal(CHK.id);aviso('Tempo confirmado.')}catch(e){aviso('Não confirmado. '+(DIZ[e.erro]||[e.message])[0],true)}finally{indo.delete(i)}suave()},crNao(){mudaCr(CHK.doc,c=>{if(c.at)c.at.ruim=true});repinta()},
   aba(b){const k=b.dataset.k;if(k==='perg')return ir('#perguntas');abaL=k;aviso();repinta();if(k==='mod')carregaModelos();else carrega()},perguntas(){ir('#perguntas')},receber(){window.VAC_LINHA.receber()},
   novo(){semRasc(()=>comeca(zero()))},continuar(){fecha();fixaDia(D.novo);vaiMontar(D.novo.passo||1)},trocar(){const f=depois;fecha();largaNovo();if(f)f()},
   outroDaqui(){const m=largado&amp;&amp;largado.m;fecha();if(m)semRasc(()=>{aviso();comeca({...copia(m),id:cod('chk'),criadoEm:new Date().toISOString(),envio:null},m.passo||1);repinta()})},
@@ -73948,12 +73971,33 @@ function contratoTurno() {
   /* ---- cronômetro ---- */
   /* campo opcional do documento: crono {por, ordem}. Sem ele, ou com valor desconhecido, o checklist é sem tempo */
   const lerCrono = c => obj(c) &amp;&amp; ['total', 'atividade'].includes(c.por) ? { por: c.por, ordem: c.ordem === 'livre' ? 'livre' : 'seq' } : null;
-  /* campo opcional da resposta: med {s, de, ate, pausas}, medido no celular. s = segundos trabalhados, sem as pausas, de 1 a 86400.
+  /* campo opcional da resposta: med {s, de, ate, pausas, conferir}, medido no celular. s = segundos trabalhados, sem as pausas, de 1 a 86400.
      Medida que não fecha com as próprias horas é descartada e a resposta vale sem ela: sem tempo é ausência, nunca zero */
   function lerMedida(m) {
     if (!obj(m) || !Number.isSafeInteger(m.s) || m.s < 1 || m.s > 86400 || !instante(m.de) || !instante(m.ate) || (Date.parse(m.ate) - Date.parse(m.de)) / 1000 < m.s - 1) return null;
-    const pausas = lst(m.pausas).filter(p => obj(p) &amp;&amp; instante(p.de) &amp;&amp; instante(p.ate) &amp;&amp; Date.parse(p.ate) >= Date.parse(p.de)).slice(-20).map(p => ({ de: txt(p.de), ate: txt(p.ate), motivo: txt(p.motivo).slice(0, 120) }));
-    return { s: m.s, de: txt(m.de), ate: txt(m.ate), pausas };
+    const pausas = lst(m.pausas).filter(p => obj(p) &amp;&amp; instante(p.de) &amp;&amp; instante(p.ate) &amp;&amp; Date.parse(p.ate) >= Date.parse(p.de)).slice(-60).map(p => ({ de: txt(p.de), ate: txt(p.ate), motivo: txt(p.motivo).slice(0, 120) }));
+    return Object.assign({ s: m.s, de: txt(m.de), ate: txt(m.ate), pausas }, ['relogio', 'alto'].includes(m.conferir) ? { conferir: m.conferir } : {});
+  }
+  /* tempo suspeito: acima de 3 vezes o previsto e de 15 minutos a mais. Sem previsto, acima de 15 minutos */
+  const tempoAlto = (min, s) => { const p = (nu(min) || 0) * 60; return s > 3 * p &amp;&amp; s > p + 900; };
+  /* o celular só diz 'relogio' (a hora mudou durante a medida); 'alto' sai desta conta, igual em qualquer caminho de resposta */
+  const marcaTempo = (med, min) => { const { conferir, ...m } = med, c = conferir === 'relogio' ? conferir : tempoAlto(min, m.s) ? 'alto' : ''; return c ? Object.assign(m, { conferir: c }) : m; };
+  /* alguém confirmou o tempo desta resposta: passo {acao: 'tempo', item, resposta} */
+  const conferido = (doc, id) => doc.passos.some(x => x.acao === 'tempo' &amp;&amp; x.resposta === id);
+  /* horas de trabalho de uma medida, sem as pausas, em pares [de, ate] de milissegundos; unir junta as que se encostam */
+  const partes = m => { let de = Date.parse(m.de); const fim = Date.parse(m.ate), L = []; for (const p of lst(m.pausas).slice().sort((a, b) => a.de < b.de ? -1 : 1)) { const a = Math.min(Date.parse(p.de), fim); if (a > de) L.push([de, a]); de = Math.max(de, Date.parse(p.ate)); } if (fim > de) L.push([de, fim]); return L; };
+  const unir = L => L.slice().sort((a, b) => a[0] - b[0]).reduce((U, [a, b]) => { const u = U[U.length - 1]; if (u &amp;&amp; a <= u[1]) u[1] = Math.max(u[1], b); else U.push([a, b]); return U; }, []);
+  const duracao = L => L.reduce((t, [a, b]) => t + b - a, 0) / 1000;
+  /* L: [{porId, aparelho, s, de, ate, pausas}]. s = soma das pessoas; em cada pessoa, o intervalo medido em dois celulares conta uma vez só.
+     corrido = do primeiro início ao último fim, em segundos. Sem medida, os dois são null, nunca zero */
+  function somaTempo(L) {
+    if (!L.length) return { pessoas: [], s: null, corrido: null };
+    const pessoas = unicos(L.map(x => x.porId)).map(porId => {
+      const A = new Map(); for (const x of L) if (x.porId === porId) { const k = txt(x.aparelho); if (!A.has(k)) A.set(k, { s: 0, I: [] }); const a = A.get(k); a.s += x.s; a.I.push(...partes(x)); }
+      const V = Array.from(A.values()), U = V.map(a => unir(a.I)), duas = U.reduce((t, I) => t + duracao(I), 0) - duracao(unir(U.flat().map(p => p.slice())));
+      return { porId, s: Math.max(...V.map(a => a.s), V.reduce((t, a) => t + a.s, 0) - Math.round(duas)) };
+    });
+    return { pessoas, s: pessoas.reduce((t, p) => t + p.s, 0), corrido: Math.round((Math.max(...L.map(x => Date.parse(x.ate))) - Math.min(...L.map(x => Date.parse(x.de)))) / 1000) };
   }
 
   /* ---- documento ---- */
@@ -74041,19 +74085,20 @@ function contratoTurno() {
     const verificadoPor = unicos(Object.values(conferidas).map(c => c.porId)).sort();
     return { porItem, totais, verificado: completa || (verificadoPor.length ? 'parcial' : false), verificadoPor, chegouDepois, eraNok, conferidas, relogio };
   }
-  /* tempo medido: {por, ordem, porItem: {<pergunta>: [{porId, s, v}]}, pessoas: [{porId, s, n, previstoMin}], s, n, de} ou null no checklist sem cronômetro.
+  /* tempo medido: {por, ordem, porItem: {<pergunta>: [{porId, s, v, id, aparelho, de, ate, pausas, conferir}]}, pessoas: [{porId, s, n, previstoMin}], s, corrido, n, de, conferir}
+     ou null no checklist sem cronômetro. Tempo a conferir aparece em porItem e fica fora dos totais até alguém confirmar; conferir = quantos são.
      Vale a resposta que vale de cada pessoa; corrigida sem cronômetro, fica a última medida dela. n = atividades medidas de um total de "de".
      previstoMin soma o previsto só das atividades medidas que não são N/A. Sem medida nenhuma, s é null */
   function tempos(doc) {
     const crono = lerCrono(doc.crono); if (!crono) return null;
-    const V = vigentes(doc), porItem = {}, P = new Map(), ids = chaves(doc).filter(id => id !== VERIFICACAO), medidas = new Map(); let n = 0;
-    for (const r of doc.respostas) { const med = lerMedida(r.med), k = r.item + '|' + r.porId; if (med &amp;&amp; !(medidas.has(k) &amp;&amp; medidas.get(k).r > r.r)) medidas.set(k, { r: r.r, s: med.s }); }
+    const V = vigentes(doc), porItem = {}, P = new Map(), ids = chaves(doc).filter(id => id !== VERIFICACAO), medidas = new Map(), bons = []; let n = 0, conferir = 0;
+    for (const r of doc.respostas) { const med = lerMedida(r.med), k = r.item + '|' + r.porId; if (med &amp;&amp; !(medidas.has(k) &amp;&amp; medidas.get(k).r > r.r)) medidas.set(k, { r: r.r, id: r.id, aparelho: r.aparelho, med }); }
     for (const id of ids) {
-      const L = V[id].respostas.map(x => ({ porId: x.porId, s: (lerMedida(x.med) || medidas.get(id + '|' + x.porId) || {}).s, v: x.v })).filter(x => x.s); if (!L.length) continue;
-      porItem[id] = L; n++; const min = nu((pergunta(doc, id).q || {}).min) || 0;
-      for (const x of L) { const p = P.get(x.porId) || { porId: x.porId, s: 0, n: 0, previstoMin: 0 }; p.s += x.s; p.n++; if (x.v !== 'na') p.previstoMin += min; P.set(x.porId, p); }
+      const min = nu((pergunta(doc, id).q || {}).min) || 0, L = V[id].respostas.map(x => { const m = medidas.get(id + '|' + x.porId); return m &amp;&amp; Object.assign({ porId: x.porId, v: x.v, id: m.id, aparelho: m.aparelho }, m.med, { conferir: m.med.conferir &amp;&amp; !conferido(doc, m.id) ? m.med.conferir : '' }); }).filter(Boolean); if (!L.length) continue;
+      porItem[id] = L; const B = L.filter(x => !x.conferir); conferir += L.length - B.length; if (B.length) n++; bons.push(...B);
+      for (const x of B) { const p = P.get(x.porId) || { n: 0, previstoMin: 0 }; p.n++; if (x.v !== 'na') p.previstoMin += min; P.set(x.porId, p); }
     }
-    const pessoas = Array.from(P.values()); return Object.assign(crono, { porItem, pessoas, s: pessoas.reduce((t, p) => t + p.s, 0) || null, n, de: ids.length });
+    const t = somaTempo(bons); return Object.assign(crono, { porItem, pessoas: t.pessoas.map(p => Object.assign(p, P.get(p.porId))), s: t.s, corrido: t.corrido, n, de: ids.length, conferir });
   }
   /* o que esta pessoa pode conferir, agrupado por quem fez; vistos volta igual no evento conferir */
   function podeConferir(doc, porId) {
@@ -74086,24 +74131,30 @@ function contratoTurno() {
     if (p.tipo === 'qua') { const t = txt(e.tempo), n = num(t); if (t &amp;&amp; (n == null || n < 0 || n > 600)) return { erro: 'tempo' }; c.peca = txt(e.peca).slice(0, 300); c.tempo = t; }
     return { campos: c };
   }
-  const LISTA_DE = { responder: ['respostas', 'atrasadas'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
+  const LISTA_DE = { responder: ['respostas', 'atrasadas', 'passos'], resolver: ['resolvidas'], conferir: ['conferencias'], grupo: ['passos'], concluir: ['passos'], editar: ['passos'] };
   /* o reenvio traz a mesma resposta: resultado, observação, valor, fotos e medidas */
   const mesmaResposta = (r, e) => r.item === txt(e.item) &amp;&amp; r.v === e.v &amp;&amp; ['obs', 'valor', 'semFoto'].every(k => r[k] === txt(e[k])) &amp;&amp; JSON.stringify(r.foto) === JSON.stringify(unicos(lst(e.foto).map(txt))) &amp;&amp; (r.peca == null || (r.peca === txt(e.peca).slice(0, 300) &amp;&amp; r.tempo === txt(e.tempo)));
   /* evento já recebido: {reg, lista, igual}. O mesmo id com outro conteúdo é conflito */
   function jaVeio(doc, e) {
-    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) &amp;&amp; reg.porId === e.porId &amp;&amp; (k !== 'passos' || reg.acao === e.acao) &amp;&amp; (reg.item == null || mesmaResposta(reg, e)) }; }
+    for (const k of ['respostas', 'atrasadas', 'resolvidas', 'conferencias', 'passos']) { const reg = doc[k].find(x => x.id === e.id); if (reg) return { reg, lista: k, igual: LISTA_DE[e.acao].includes(k) &amp;&amp; reg.porId === e.porId &amp;&amp; (reg.acao === 'tempo' ? reg.resposta === txt(e.confirma) : (k !== 'passos' || reg.acao === e.acao) &amp;&amp; (reg.item == null || mesmaResposta(reg, e))) }; }
     return null;
   }
 
   /* cada ação mexe na cópia d e volta o resultado; m traz {reg: registro comum, rev, gente, conhece} */
   const ACOES = {
     responder(d, e, m) {
+      // confirma: id da resposta cujo tempo estava a conferir. Não é resposta: não muda o que vale nem a conferência dos itens, e vale também no checklist já concluído
+      if (e.confirma != null) {
+        const r = d.respostas.find(x => x.id === txt(e.confirma)); if (!r || r.item !== txt(e.item)) return nega('item'); if (d.status === 'cancelado') return nega('cancelado');
+        if (!r.med || !r.med.conferir || conferido(d, r.id)) return { ok: true, semEfeito: true };
+        d.passos.push(Object.assign(m.reg, { acao: 'tempo', item: r.item, resposta: r.id })); return { ok: true };
+      }
       const id = txt(e.item), p = pergunta(d, id), tirada = !p &amp;&amp; d.tiradas.find(t => t.item === id &amp;&amp; !t.voltou); if (!p &amp;&amp; !tirada) return nega('item'); if (id === VERIFICACAO) return nega('conferencia');
       const x = lerResposta(p || { tipo: tirada.tipo, q: tirada.q }, e); if (x.erro) return nega(x.erro);
       // chegou atrasada: o mesmo aparelho já mandou uma mais nova, então só entra no histórico
       const velha = d.respostas.some(r => r.item === id &amp;&amp; r.porId === m.reg.porId &amp;&amp; r.aparelho === m.reg.aparelho &amp;&amp; r.seq > m.reg.seq);
       const antes = p &amp;&amp; !velha &amp;&amp; vigentes(d)[id].respostas.find(r => r.porId === m.reg.porId); if (antes &amp;&amp; antes.v === 'nok' &amp;&amp; x.campos.v !== 'nok' &amp;&amp; !x.campos.obs) return nega('obs');
-      const med = lerMedida(e.med), reg = Object.assign(m.reg, { item: id }, x.campos, med ? { med } : {}); if (antes &amp;&amp; x.campos.v !== 'nok' &amp;&amp; (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
+      const med = lerMedida(e.med), reg = Object.assign(m.reg, { item: id }, x.campos, med ? { med: marcaTempo(med, ((p || tirada).q || {}).min) } : {}); if (antes &amp;&amp; x.campos.v !== 'nok' &amp;&amp; (antes.v === 'nok' || antes.eraNok)) reg.eraNok = true;
       const porque = FECHADO.includes(d.status) ? d.status === 'cancelado' ? 'cancelado' : 'concluido' : tirada ? 'retirada' : '';
       if (porque) { d.atrasadas.push(Object.assign(reg, { porque })); return { ok: true, atrasada: true, porque }; }
       d.respostas.push(reg); return { ok: true };
@@ -74196,7 +74247,7 @@ function contratoTurno() {
     }
     return n;
   }
-  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar, lerCrono, lerMedida, tempos };
+  return { VERSAO, num, montar, ordenar, minutos, dividir, centerline, validarEnvio, aplicar, vigentes, situacao, podeConferir, podeConcluir, mudancas, juntar, lerCrono, lerMedida, tempoAlto, conferido, partes, unir, somaTempo, tempos };
 }
 </textarea>
 <!-- celular/linha -->
@@ -79646,8 +79697,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "e5919200646608207d172696b927952e7fa39d3bc36de29f7612821799f053cd",
-      "bytes": 1936367
+      "sha256": "3dd94aa5d49de32afdbb3707dd28ce5f43e65fad6ac1479aca9d844e3296a2f8",
+      "bytes": 1939568
     },
     {
       "id": "projetos",
@@ -79667,7 +79718,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9cf61d273c942f32acee1da57044e06d06696ffd6cd46392f1ea916b7fa6cf98",
+  "enginesSha256": "f7b62b5d83e89e2da54ef45fe3a82722d8cc5a2050d27552d08704c715b5d69d",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

@@ -24,7 +24,7 @@ const ord = L => [...L].sort(), OPCOES = [['cat', 'Categoria'], ['equip', 'Equip
     await page.goto('http://127.0.0.1:' + srv.address().port + '/?demo=1#/linha');
     const f = await require('./quadro-pronto.cjs')(page, 'Módulo Linha 360°');
     await f.waitForSelector('#ficha');
-    await f.evaluate(() => { window.print = () => {}; ir('cil'); }); await f.click('[data-cilsub="exec"]'); await f.waitForSelector('#cilNova');
+    await f.evaluate(() => { window.print = () => {}; ir('cil'); }); await f.waitForSelector('#cilNova');
     const opcoes = s => f.$$eval(s + ' option', L => L.map(o => [o.value, o.textContent]));
     const base = () => f.evaluate(() => JSON.stringify(Store.data));
     const larg = async onde => { for (const w of [1440, 1024, 390]) { await page.setViewportSize({ width: w, height: 1000 }); await page.waitForTimeout(150);
