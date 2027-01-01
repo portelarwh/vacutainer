@@ -3979,10 +3979,15 @@ const vacPrefs = (() => {
   const meta = () => { try { return JSON.parse(L.get('vac.prefs.meta.' + uid()) || '{}') || {}; } catch (e) { return {}; } };
   const metaSet = m => L.set('vac.prefs.meta.' + uid(), JSON.stringify(m));
   async function dir(criar) { const d = pasta(); if (!d) return null; try { const b = await d.getDirectoryHandle(VAC_BASES_DIR, { create: !!criar }); return await b.getDirectoryHandle(DIR, { create: !!criar }); } catch (e) { if (!criar &amp;&amp; vacNaoAchou(e)) return null; throw e; } }
-  async function ler(id) { const d = await dir(false); if (!d) return null; try { const f = await (await d.getFileHandle(arq(id || uid()))).getFile(); const o = JSON.parse(await f.text()); return o &amp;&amp; o.schema === 'vac-preferencias' ? o : null; } catch (e) { if (vacNaoAchou(e)) return null; throw e; } }
-  async function gravar(o) { const d = await dir(true), tmp = arq(uid()) + '.tmp'; const w = await (await d.getFileHandle(tmp, { create: true })).createWritable(); await w.write(JSON.stringify(o, null, 1)); await w.close();
-    try { const fh = await d.getFileHandle(tmp); if (fh.move) { await fh.move(arq(uid())); return; } } catch (e) { }
-    const w2 = await (await d.getFileHandle(arq(uid()), { create: true })).createWritable(); await w2.write(JSON.stringify(o, null, 1)); await w2.close(); try { await d.removeEntry(tmp); } catch (e) { } }
+  /* PREFS-DONO (01/01/2027, contrato 8): o dono do arquivo é lido uma vez, antes da espera, e conferido depois dela: o layout de uma pessoa não vai para o arquivo de outra */
+  async function ler(id) { id = id || uid(); const d = await dir(false); if (!d) return null; try { const f = await (await d.getFileHandle(arq(id))).getFile(); const o = JSON.parse(await f.text()); return o &amp;&amp; o.schema === 'vac-preferencias' ? o : null; } catch (e) { if (vacNaoAchou(e)) return null; throw e; } }
+  async function gravar(o) { const nome = arq(o.usuario), tmp = nome + '.tmp', dele = () => { if (uid() !== o.usuario) throw new Error('a pessoa mudou durante a gravação do layout'); };
+    const d = await dir(true); dele(); const limpa = async () => { try { await d.removeEntry(tmp); } catch (e) { } };
+    try { const w = await (await d.getFileHandle(tmp, { create: true })).createWritable(); await w.write(JSON.stringify(o, null, 1)); await w.close();
+      let fh = null; try { fh = await d.getFileHandle(tmp); } catch (e) { } dele();
+      try { if (fh &amp;&amp; fh.move) { await fh.move(nome); return; } } catch (e) { }
+      const w2 = await (await d.getFileHandle(nome, { create: true })).createWritable(); await w2.write(JSON.stringify(o, null, 1)); try { dele(); } catch (e) { try { await w2.abort(); } catch (x) { } throw e; } await w2.close(); await limpa();
+    } catch (e) { await limpa(); throw e; } }
   /* valores atuais deste computador: chaves soltas do localStorage + o que cada página registrou ('pagina:<id>') */
   function atuais() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (CHAVE(k)) o[k] = localStorage.getItem(k); } } catch (e) { }
     for (const [p, f] of Object.entries(fontes)) { try { const v = f.ler(); o['pagina:' + p] = v == null ? null : JSON.stringify(v); } catch (e) { } } return o; }
@@ -4016,8 +4021,9 @@ const vacPrefs = (() => {
     location.reload(); }
   async function sincronizar(op = {}) {
     if (!ativo() || !pasta()) return { feito: false };
-    let F = null;
-    try { F = await ler(); } catch (e) { console.warn('vacPrefs: leitura', e); return { feito: false, erro: String(e.message || e) }; }
+    const de = uid(); let F = null;
+    try { F = await ler(de); } catch (e) { console.warn('vacPrefs: leitura', e); return { feito: false, erro: String(e.message || e) }; }
+    if (uid() !== de) return sincronizar(op);   /* PREFS-DONO: o que foi lido é de quem saiu; começa de novo com o arquivo de quem entrou (sem ninguém, não faz nada) */
     const trocou = trocouPessoa(F);
     marcar(); const m = meta(), a = atuais(), P = perfilLay();
     const ch = Object.assign({}, (F &amp;&amp; F.chaves) || {}); let aplicou = trocou ? 1 : 0, novas = 0;
@@ -4026,21 +4032,23 @@ const vacPrefs = (() => {
     // padrão do perfil para o que a pessoa nunca mudou ou mandou restaurar (não vai para o arquivo dela)
     for (const [k, v] of Object.entries(P)) { if (!conhece(k)) continue; const x = ch[k], livre = (!x &amp;&amp; !m[k]) || (x &amp;&amp; x.herda &amp;&amp; (m[k] || '') <= x.em); const at = k.startsWith('pagina:') ? (atuais()[k] ?? null) : L.get(k); if (livre &amp;&amp; at !== (v ?? null)) { aplicarLocal(k, v); aplicou++; } }
     m.__snap = retrato(m.__snap, atuais()); metaSet(m);
-    if (novas) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: uid(), atualizadoEm: new Date().toISOString(), por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: gravação', e); return { feito: false, erro: String(e.message || e), aplicou }; } }
+    if (novas) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: de, atualizadoEm: new Date().toISOString(), por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: gravação', e); return { feito: false, erro: String(e.message || e), aplicou }; } }
     ultimo = { em: new Date().toISOString(), aplicou, gravou: novas };
-    if (aplicou &amp;&amp; !op.semRecarregar) { const f = 'vac.prefs.recarregou.' + uid(); let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } recarrega(); } }
+    if (aplicou &amp;&amp; !op.semRecarregar) { const f = 'vac.prefs.recarregou.' + de; let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } recarrega(); } }
     return { feito: true, aplicou, gravou: novas };
   }
   const mudou = () => { if (quieto || !ativo()) return; clearTimeout(tmr); tmr = setTimeout(() => sincronizar({ semRecarregar: true }), 2500); };
   /* página registra o que é dela: ler() → objeto; aplicar(objeto|null) (null = padrão de fábrica) */
   function registrar(pagina, f) { fontes[pagina] = f; }
   /* Restaurar meu layout: cada chave da pessoa vira "herda" (padrão do perfil, ou de fábrica) no arquivo e neste computador */
-  async function restaurar() { if (!uid()) return; const m = meta(), t = new Date().toISOString(), P = perfilLay(); let F = null;
-    if (pasta()) { try { F = await ler(); } catch (e) { console.warn('vacPrefs: restaurar', e); } }
+  async function restaurar() { const de = uid(); if (!de) return; const saiu = () => { if (uid() === de) return false; if (typeof toast === 'function') toast('A pessoa mudou enquanto a pasta respondia. O layout não foi restaurado.'); return true; };
+    const t = new Date().toISOString(), P = perfilLay(); let F = null;
+    if (pasta()) { try { F = await ler(de); } catch (e) { console.warn('vacPrefs: restaurar', e); } if (saiu()) return; }
+    const m = meta();
     const ch = Object.assign({}, (F &amp;&amp; F.chaves) || {}), ks = new Set([...Object.keys(atuais()), ...Object.keys(ch), ...Object.keys(m).filter(k => k !== '__snap')]);
     for (const k of ks) { if (k === 'vac.theme') continue; ch[k] = { v: null, em: t, herda: true }; m[k] = t; if (conhece(k)) aplicarLocal(k, P[k] ?? null); }
-    m.__snap = retrato(m.__snap, atuais()); metaSet(m); L.set('vac.prefs.dono', uid());
-    if (pasta()) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: uid(), atualizadoEm: t, por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: restaurar', e); } }
+    m.__snap = retrato(m.__snap, atuais()); metaSet(m); L.set('vac.prefs.dono', de);
+    if (pasta()) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: de, atualizadoEm: t, por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: restaurar', e); } if (saiu()) return; }
     recarregaAgora(); }
   if (typeof Storage !== 'undefined') { const S = Storage.prototype, si = S.setItem, ri = S.removeItem;
     S.setItem = function (k, v) { const r = si.apply(this, arguments); if (this === window.localStorage &amp;&amp; CHAVE(k)) mudou(); return r; };
@@ -34019,16 +34027,18 @@ async function doImport(){
  {const b=$('#btnDoImp');if(b?.disabled&amp;&amp;!b._grava)return}
  /* r2 (juiz): a prévia do arquivo da pasta de entrada só importa na mesma pasta; a de arquivo do computador ou de texto colado, com a pasta trocada
     desde a prévia, pergunta pela pasta que vai receber. Nada sai da pasta de entrada de outra pasta */
+ let dono=donoAgora();   /* AUTOR-ESPERA (01/01/2027): quem clicou, lido antes de conferir a pasta (a mesma pasta reconectada espera o navegador) */
  const pastaClique=ST.mode==='pasta'?ST.dir:null;   /* r4: a pasta é lida uma vez, antes das conferências; elas e a gravação usam este valor */
  if(pastaClique&amp;&amp;meta.entrada&amp;&amp;!(await mesmaPasta(meta.pasta,pastaClique))){if(IMP===previa)impTiraPasta();else toast(MUDOU_PASTA);return}
  if(pastaClique&amp;&amp;!meta.entrada&amp;&amp;meta.pastaPrev&amp;&amp;!(await mesmaPasta(meta.pastaPrev,pastaClique))&amp;&amp;!confirm('A pasta mudou depois da prévia. Importar na pasta "'+(pastaClique.name||'')+'"?'))return;
- if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;vacNomeLivre(n);renderMeta()}
+ if(!mesmoDono(dono)){toast('A pessoa mudou durante a conferência da pasta. Nada foi importado.',9000);return}
+ if(!user()){const n=prompt('Seu nome (fica registrado na importação):');if(!n)return;vacNomeLivre(n);renderMeta();dono=donoAgora()}
  /* r3 (juiz): a pasta conferida no clique recebe a cópia do original e é conferida de novo dentro da trava, antes de aplicar (a cópia espera, fora
     da trava); mudou, nada é aplicado e só a cópia criada agora é apagada */
  const pastaMudou=new Error('A pasta mudou');
  const impId=uid(), ver=CFG().ver, verKey=r=>impVerKey(r,ver), userMap={...previa.userMap};
  const rows=R.recs.map(r=>({...r,id:uid(),imp:impId,moeda:moedaRow(r)}));const pers=[...new Set(rows.map(r=>r.per))].sort();   /* a moeda fica gravada na linha: BRL informado ou confirmado */
- let original=null;const dono=donoAgora();   /* quem clicou: a cópia do original pode demorar */
+ let original=null;
  if(pastaClique&amp;&amp;meta.raw!=null){ST.gravando=(ST.gravando||0)+1;try{const d=await subDir(DIR_ORIG,true,pastaClique);const nome=`${todayISO()}_${impId}_${meta.arquivo.replace(/[\\/:*?"<>|]/g,'_')}`;const nm=meta.raw instanceof Blob?nome:nome.replace(/(\.\w+)?$/,'.txt');await noPrazo(writeFile(d,nm,meta.raw));original={d,nm}}catch(e){console.warn(e)}finally{ST.gravando--}}
  const desatualizada=new Error('Prévia desatualizada');
  /* WASTE-FILA (c1): a importação vira a operação 'importacao' (OPS), com tudo o que a tela sabia no clique; a prévia trocada na tela continua conferida aqui */
@@ -80787,70 +80797,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.4",
-      "sha256": "3fb6b8721d28c12aac68e35fde7dd7a6a71605588f081e5578ba9623418f8a94",
-      "bytes": 3251011
+      "sha256": "3412cde65cee4aa0c5014b74c6d30eb992d553b17145e605a2bdd4df502d53ce",
+      "bytes": 3252001
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "ed8a6f6e79ee2c2c2119f9ab1f21880ff16893bc54200bbf2f1252be861f84b1",
-      "bytes": 1413594
+      "sha256": "77c621a65ec95bf194aebc3a6ec849139896f70515da09db837c49ba52033df3",
+      "bytes": 1414784
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "a4619f716ab8f7b312331f7facd350d47c0fcb50b6dc613626f805236de1f38f",
-      "bytes": 2039638
+      "sha256": "d975d23d80a8eae0118fde02dd616e693f3d0c693e714f67a2b6b1f5cd1276c3",
+      "bytes": 2040628
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "3eac0f0dd861e19184d552e8d7a2ae568139904b4c322fde5ec1d9ff9f484134",
-      "bytes": 1213251
+      "sha256": "29511b7ee9a4d291dfb5e401fa5f3ecaeffc462b03f9a1199bdc8cef9b88d8f5",
+      "bytes": 1214241
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.10",
-      "sha256": "f2750bd7b58565b7a4f7447fdef96e7bcf752d596ce9e903e2cb230f641837ed",
-      "bytes": 1131279
+      "sha256": "17b73c1bd665ecaf455af61db03a68d1511073e57de645a5b1ff63aee75ebd09",
+      "bytes": 1132269
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "03a7b0e8a36c4dc6f270da9fd3b1324942fd911b9b89c746ab5051bdf2c6c726",
-      "bytes": 1070868
+      "sha256": "794fd2e77d376c43e842ff531aaa85587f1742595b6291991473bcac703593c0",
+      "bytes": 1071858
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.12",
-      "sha256": "1b50196be2ff36bc0a20ace288f00433483285ccbbcaaad66e20cfb14c072033",
-      "bytes": 1957728
+      "sha256": "3494198a1c069c24be7ff5d08db963da1a1607496b847a131fb8dae44e11abb0",
+      "bytes": 1958718
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "73c2cb599f13ad9bdb9d6438000a83c532d5433bb8217127c1dfe99c3b3d3821",
-      "bytes": 901635
+      "sha256": "56e54aa9e8feacfb22b9939e028dc4a10749e0de5066a0072b608c9a56077abb",
+      "bytes": 902625
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.22",
-      "sha256": "245c6c48722635ec069ea106cc623fe533c709383689065b595d70459ee8f631",
-      "bytes": 2094315
+      "sha256": "5e2ab224e182bfccd36aa4df4540482b2017b1d39cf978950b203b67fa98654a",
+      "bytes": 2095305
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "2d65b38b87dc608505fbc8a81f59a591ebd37d2f9ea11063aff4b3b93980f62a",
+  "enginesSha256": "98b1ab2a5d2dce4fc2fd2300ebb55ae67a4c91c56928b9aeb17cd467a82ac81f",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
