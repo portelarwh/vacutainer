@@ -1,4 +1,5 @@
 // Trava de merge: Codex, CI e parecer do juiz no mesmo commit, com a main verde e já contida no PR (docs/FLUXO-AGENTES.md, Rotina, passo 6).
+// A proteção da main no GitHub exige o PR com todos os commits dela (strict); por isso conta commits, não arquivos.
 // Uso: node scripts/conferir-merge.mjs NÚMERO. Só lê o GitHub, pelo gh. Sai com 1 se faltar qualquer item.
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
@@ -13,12 +14,13 @@ export function ultimoParecer(comentarios,dono){
  const m=comentarios.filter(x=>x.autor===dono).map(x=>x.texto.match(/^Parecer do juiz: (aprovar|devolver|inconclusivo) ([0-9a-f]{40})\s*$/m)).filter(Boolean).at(-1);
  return m?{veredito:m[1],commit:m[2]}:null;
 }
-export function conferir({pr,comentarios,ciPr,ciMain,faltaDaMain,dono}){
+// O resumo do Codex não muda quando um achado é encerrado: aí valem as conversas do PR, todas resolvidas.
+export function conferir({pr,comentarios,conversas,ciPr,ciMain,faltaDaMain,dono}){
  const x=estadoCodex(comentarios),p=ultimoParecer(comentarios,dono),s=pr.commit;
  return [
   ['PR aberto e fora do rascunho',pr.aberto&&!pr.rascunho],
   ['Codex terminou neste commit',x?.status==='completed'&&x.commit_sha===s],
-  ['Codex sem achado em aberto',x?.commit_sha===s&&x.has_unresolved_findings===false],
+  ['Codex e conversas sem achado em aberto',conversas.every(c=>c===true)&&x?.commit_sha===s&&(x.has_unresolved_findings===false||conversas.length>0)],
   [CI+' verde neste commit',ciPr==='success'],
   ['Juiz aprovou este commit',p?.veredito==='aprovar'&&p.commit===s],
   [CI+' verde na main',ciMain==='success'],
@@ -33,7 +35,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
  const comentarios=[];
  for(let p=1;;p++){const l=gh(`/issues/${n}/comments?per_page=100&page=${p}`);comentarios.push(...l.map(c=>({autor:c.user.login,texto:c.body??''})));if(l.length<100)break;}
  const d=gh('/pulls/'+n),main=gh('/commits/main').sha,commit=d.head.sha;
- const r=conferir({pr:{commit,aberto:d.state==='open',rascunho:d.draft},comentarios,ciPr:ci(commit),ciMain:ci(main),faltaDaMain:gh(`/compare/${commit}...${main}`).files.length,dono:R.split('/')[1]});
+ const r=conferir({pr:{commit,aberto:d.state==='open',rascunho:d.draft},comentarios,conversas:gh(`/pulls/${n}/ccr/review_threads`).map(c=>c.resolved),ciPr:ci(commit),ciMain:ci(main),faltaDaMain:gh(`/compare/${commit}...${main}`).ahead_by,dono:R.split('/')[1]});
  console.log(`PR ${n} · ${commit} · main ${main.slice(0,8)}`);
  for(const i of r)console.log((i.ok?'ok    ':'FALTA ')+i.item);
  const ok=r.every(i=>i.ok);console.log(ok?'Pode integrar, condicionado a este commit.':'Não integrar.');process.exit(ok?0:1);

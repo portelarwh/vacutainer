@@ -7,14 +7,18 @@ import {conferir} from '../../scripts/conferir-merge.mjs';
 const A='a'.repeat(40),B='b'.repeat(40),dono='dono';
 const codex=(sha,status='completed',aberto=false)=>({autor:'chatgpt-codex-connector[bot]',texto:`<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({code_review:{commit_sha:sha,has_unresolved_findings:aberto,status},security_review:{status:null}})} -->`});
 const juiz=(v,sha,autor=dono)=>({autor,texto:`Parecer do juiz: ${v} ${sha}\n\nDetalhe.`});
-const base=()=>({pr:{commit:A,aberto:true,rascunho:false},comentarios:[codex(A),juiz('aprovar',A)],ciPr:'success',ciMain:'success',faltaDaMain:0,dono});
+const base=()=>({pr:{commit:A,aberto:true,rascunho:false},comentarios:[codex(A),juiz('aprovar',A)],conversas:[],ciPr:'success',ciMain:'success',faltaDaMain:0,dono});
 const faltas=(m)=>conferir({...base(),...m}).filter(i=>!i.ok).map(i=>i.item);
-test('tudo no mesmo commit libera o merge',()=>assert.deepEqual(faltas({}),[]));
+test('tudo no mesmo commit libera o merge',()=>{
+ assert.deepEqual(faltas({}),[]);
+ assert.deepEqual(faltas({comentarios:[codex(A,'completed',true),juiz('aprovar',A)],conversas:[true]}),[],'achado encerrado');
+});
 test('cada falta, sozinha, segura o merge',()=>{
  for(const [nome,m] of Object.entries({
   rascunho:{pr:{commit:A,aberto:true,rascunho:true}},fechado:{pr:{commit:A,aberto:false,rascunho:false}},
   'sem Codex':{comentarios:[juiz('aprovar',A)]},'Codex rodando':{comentarios:[codex(A,'in_progress'),juiz('aprovar',A)]},
   'Codex em commit antigo':{comentarios:[codex(B),juiz('aprovar',A)]},'achado em aberto':{comentarios:[codex(A,'completed',true),juiz('aprovar',A)]},
+  'conversa em aberto':{conversas:[true,false]},'achado aberto em commit novo, com conversa':{comentarios:[codex(A,'completed',true),juiz('aprovar',A)],conversas:[false]},
   'sem parecer':{comentarios:[codex(A)]},'parecer de commit antigo':{comentarios:[codex(A),juiz('aprovar',B)]},
   'devolvido depois':{comentarios:[codex(A),juiz('aprovar',A),juiz('devolver',A)]},'parecer de outra conta':{comentarios:[codex(A),juiz('aprovar',A,'visitante')]},
   'CI vermelho':{ciPr:'failure'},'CI ausente':{ciPr:null},'main vermelha':{ciMain:'failure'},'main rodando':{ciMain:null},'main andou':{faltaDaMain:3},

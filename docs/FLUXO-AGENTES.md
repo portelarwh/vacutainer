@@ -177,8 +177,8 @@ Veredito [aprovar | devolver | inconclusivo] / validação de campo
 | 3 | Estabilizar os testes sensíveis à carga | 3 de 15 execuções da `main` ficaram vermelhas depois de PR verde |
 | 4 | "Não verificado" reprova no CI; local, continua aviso | Hoje um caso sem verificação sai com código 0 |
 | 5 | A prova das fatias usa o mesmo divisor do workflow | O teste confere 4 partes; o CI usa 8 |
-| 6 | O Linha só é publicado com o CI verde do mesmo commit | Hoje sai com `build` e `test:unit`, sem esperar os testes |
-| 7 | Proteger a `main`: PR, verificações obrigatórias, sem envio forçado | A branch não tem proteção. `app-celular` fica fora: é gravada com envio forçado. Com conta única, não há aprovação de outra identidade |
+| 6 | O Linha só é publicado com o CI verde do mesmo commit | Feito: retido com a `main` vermelha e publicado com a verde em 2027-01-01 |
+| 7 | Proteger a `main`: PR, verificações obrigatórias, sem envio forçado | Feito em 2027-01-01: exige PR com todos os commits da `main`, `CI completo` verde e conversas resolvidas. `app-celular` fica fora: é gravada com envio forçado. Com conta única, não há aprovação de outra identidade |
 
 **Trem de integração**, autorizado em 2027-01-01 só para entregas leves (A15 do [plano](PLANO-ENTREGAS-2027.md)). O coordenador junta até 3 PRs aprovados numa branch, carimba versão e Novidades uma vez e roda o CI uma vez. Verde, entram juntos; vermelho, cada um volta a rodar sozinho. Antes do primeiro uso: CI do conjunto, um commit de merge por PR para rastrear cada entrega, regra escrita para isolar a falha e um ensaio de reversão. Muda duas regras adotadas em 2026-12-23: quem reserva a versão e quem junta a `main`.
 
