@@ -12,7 +12,9 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
   await f.locator('[data-modolanc="dia"]').click(); const conf = f.locator('.modal.on, .overlay, dialog[open]').last(); await conf.waitFor(); await conf.locator('button.primary').last().click(); await f.waitForFunction(() => curDay().modoLanc === 'dia');
   await f.locator('select[data-lancdia="catalogId"]').selectOption('cat_360056_2025-01-07'); await f.waitForFunction(() => !document.querySelector('[data-geldia]')); console.log('ok catálogo sem gel: o campo não aparece');
   await f.locator('select[data-lancdia="catalogId"]').selectOption('cat_360060_2025-01-07'); const q = f.locator('input[data-lancdia="good"]'); await q.fill('200'); await q.press('Tab');
-  const c = f.locator('[data-geldia]'); await c.waitFor(); assert.equal(await c.isChecked(), false); const cx = await c.locator('xpath=..').boundingBox(); assert.ok(cx.height >= 44, 'alvo de toque ' + cx.height);
+  const c = f.locator('[data-geldia]'); await c.waitFor(); assert.equal(await c.isChecked(), false);
+  /* a gravação da produção do dia redesenha a tela: acha e mede num passo só (entre o locator achar e o boundingBox medir, o nó saía da página e a caixa vinha nula) */
+  const alt = await f.evaluate(() => document.querySelector('[data-geldia]').parentElement.getBoundingClientRect().height); assert.ok(alt >= 44, 'alvo de toque ' + alt);
   await espera(r => r.lanc && r.lanc.good === 200000 && !r.lanc.gel, 'produção do dia'); assert.match(await f.locator('#gelDia').innerText(), /Índice de uso[\s\S]*—[\s\S]*falta responder/i);
   await c.check(); const a = await espera(r => r.lanc.gel && r.ex[0] && r.ex[0].none, 'resposta'); assert.equal(a.lanc.gel.none, true); assert.ok(a.lanc.gel.em && a.lanc.gel.por); assert.deepEqual(a.ex, [{ none: true, em: a.lanc.gel.em, por: a.lanc.gel.por }]);
   assert.match(await f.locator('#gelDia').innerText(), /100,00/); assert.match(await f.locator('.dia-gel').innerText(), /Respondido por/); await f.locator('.dia-gel').scrollIntoViewIfNeeded(); await foto('producao-1440');
