@@ -9622,7 +9622,7 @@ const CelBloco={
  /* o da pasta com as linhas escolhidas por cima; campo vazio sai, com o grupo que ficou sem nada */
  junta(at,L){const o=clone(at||{});for(const{p,d}of L){const cam=[o];for(const k of p.slice(0,-1)){const x=cam[cam.length-1];if(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k]))x[k]={};cam.push(x[k])}
    const u=p.length-1;if(d!=null)cam[u][p[u]]=clone(d);else{delete cam[u][p[u]];for(let i=u;i>0&amp;&amp;!Object.keys(cam[i]).length;i--)delete cam[i-1][p[i-1]]}}return o}};
-const CEL_CAIXAS=[['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
+const CEL_CAIXAS=[['par','Paradas (o app abre no painel)'],['op','Operação'],['man','Manutenção'],['ges','Indicadores'],['chk','Checklist e formulários'],['cad','Cadastro (consulta)'],['enviar','Envia checklist para o turno']];
 /* contrato 4 · conta própria (origem login): só a edição da própria senha, e nada mais */
 const soSenhaPropria=(o,id)=>o.origem==='login'&amp;&amp;o.acao==='edição'&amp;&amp;o.tipo==='usuarios'&amp;&amp;!!id&amp;&amp;String(o.codigo)===String(id)&amp;&amp;Object.keys(o.mudancas||{}).join()==='senha';
 /* autocadastro (contrato 4): só a criação da própria pessoa, que ainda não existe, em Consulta, e do perfil Consulta padrão (criação nunca muda o que já existe: perfil criado por outra estação no meio não prende a pessoa) */
@@ -10083,7 +10083,7 @@ const MT_APP={
  alertas(D){const a=((D.parametros||{}).celular||{}).alertas||{},n=v=>{const x=+v;return v!=null&amp;&amp;v!==''&amp;&amp;x>0?x:null};return{horaPct:n(a.horaPct)??this.ALERTA_PADRAO.horaPct,scrapPct:n(a.scrapPct)??this.ALERTA_PADRAO.scrapPct}},
  /* avisos do Linha (parametros.celular.avisos) prontos para o celular e para o receptor. Vai sempre com o valor em vigor, também o que está no padrão: restaurar uma cópia
     anterior à escolha também muda o celular. Pacote de plataforma antiga, sem avisos, mantém o que o celular tem. */
- avisosCel(D){return{avisos:AvCel.pacote(D)}},
+ avisosCel(D){return{avisos:AvCel.pacote(D),painel:PainelCel.pacote(D)}},
  /* 1.9.104 · APP-CEL fase 1 (27/11/2026): modelo da mensagem do WhatsApp do Meu Turno (parametros.celular.mensagemWhats). Marcadores entre
     chaves, os mesmos do app (WA_MARCAS em celular/meu-turno); vazio = a mensagem padrão do app. A prévia usa valores fictícios. */
  WA_MARCAS:[["titulo","Título (LINHA | TURNO)"],["data","Data"],["operador","Operador"],["catalogo_codigo","Catálogo (código)"],["produto","Produto"],["catalogo","Catálogo com o nome"],["lote","Lote"],["op","OP"],["semaforo","Bolinha do plano (🟢 na meta, 🔴 abaixo)"],["aderencia","Atingimento do plano %"],["producao","Produção"],["plano","Planejado"],["unidade","Unidade"],["semaforo_oee","Bolinha do OEE"],["oee_turno","OEE do turno"],["oee_meta","Meta de OEE"],["capacidade","Capacidade do turno"],["tempo","Tempo disponível"],["bloco_dia","Bloco do dia (OEE do dia)"],["paradas_min","Paradas (min)"],["paradas_motivos","Paradas por motivo (texto)"],["scrap","Scrap"],["gel","Gel (texto)"],["hora_a_hora","Tabela hora a hora"],["nota_unidade","Nota da unidade"],["bloco_paradas","Bloco de paradas"],["bloco_scrap","Bloco de scrap por estação"],["bloco_gel","Bloco de gel"],["bloco_obs","Bloco de observações"],["linha","Linha"],["turno","Turno"],["obs","Observações (texto)"]],
@@ -10111,7 +10111,7 @@ const MT_APP={
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),cad:vacCodigo.celular('cadastro'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D),...this.avisosCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,par:vacCodigo.celular('painel'),ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),cad:vacCodigo.celular('cadastro'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D),...this.avisosCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
   /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto; Entrega 5a · Cadastro (árvore e mapa, só consulta) também */
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
@@ -10138,7 +10138,7 @@ const MT_APP={
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
  /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,cad,enviar}, aditivo; cad na Entrega 5a). Sem o campo, os
     módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
- celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),cad:v('cad'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
+ celPerfil(p){const c=(p&amp;&amp;p.celular)||{},v=k=>c[k]!==false;return{par:typeof c.par==='boolean'?c.par:/OPER/i.test((p&amp;&amp;p.codigo)||''),op:v('op'),man:v('man'),ges:v('ges'),chk:v('chk'),cad:v('cad'),enviar:typeof c.enviar==='boolean'?c.enviar:/^(LIDER|SUP|ADMIN)$/i.test((p&amp;&amp;p.codigo)||'')}},
  /* pessoas (só ID, nome, turno e perfil; nunca e-mail, senha ou área) e perfis ativos, para o celular saber quem o usa */
  /* perfil substituído (inativo, com substituidoPor): vale o código ativo no fim da cadeia; ciclo ou cadeia sem ativo fica como está. O cadastro da pessoa não muda */
  perfilAtual(D,c){const P=D.perfis||[],visto=new Set();let k=c;while(k&amp;&amp;!visto.has(k)){visto.add(k);const p=P.find(x=>x&amp;&amp;String(x.codigo)===k);if(!p)break;if(p.ativo!==false)return k;k=String(p.substituidoPor||'')}return c},
@@ -10539,6 +10539,22 @@ const AvCel={ras:{},de:{},outro:{},dono:'',ab:'',lendo:false,
   for(const k in ras)av[k]=this.junto(av[k],ras[k]);
   this.ras={};this.de={};const r=Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),avisos:av}}},motivo:null});if(r===false)Object.assign(this,{ras,de});
   this.pinta();Cad.confirmar(r,'Avisos do celular salvos. Envie o cadastro aos celulares (QR) ou gere o Linha.html de novo.',{par:'mmAvOk'})}};
+/* PAROU-AGORA (01/01/2027) · painel de paradas do operador no Linha: a que tipo de parada do cadastro corresponde cada botão. Grava em parametros.celular.painel = {parada,manutencao,insumo,outro}
+   (código do tipo; sem o campo, o botão vai sem tipo e o líder escolhe). Ao celular vão também as máquinas principais (sem pai), para a lista da troca começar curta. */
+const PainelCel={B:[['parada','PARADA'],['manutencao','MANUTENÇÃO'],['insumo','TROCA DE INSUMO'],['outro','OUTRO']],
+ cru(D){const p=((D.parametros||{}).celular||{}).painel;return p&amp;&amp;typeof p==='object'&amp;&amp;!Array.isArray(p)?p:{}},
+ tipos(D){return(D.paradas||[]).filter(x=>x&amp;&amp;x.ativo!==false&amp;&amp;x.codigo!=null).map(x=>({c:String(x.codigo),n:x.nome||String(x.codigo)})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'))},
+ pacote(D){const p=this.cru(D),T=new Set(this.tipos(D).map(x=>x.c)),E=(D.equipamentos||[]).filter(e=>e&amp;&amp;e.ativo!==false&amp;&amp;e.tipo!=='linha'&amp;&amp;String(e.codigo)!=='LINHA'),R=new Set(vacArvore(D.equipamentos||[]).raizes());
+  return{botoes:Object.fromEntries(this.B.map(([k])=>[k,T.has(String(p[k]??''))?String(p[k]):''])),maqs:E.map(e=>String(e.codigo)).filter(c=>R.has(c))}},
+ cartao(D){const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',p=this.cru(D),T=this.tipos(D);
+  return`<h4 style="margin:18px 0 6px">Painel de paradas (operador) ${ib('Painel de paradas','O operador toca num botão quando a máquina para e em Voltou a produzir quando ela volta. Escolha o tipo de parada de cada botão. Sem tipo, o botão funciona igual e o líder escolhe depois. Nada entra no turno nem no OEE antes de o líder confirmar.')}</h4>
+  <p class="sub">Aparece para os perfis com a caixa Paradas marcada em Perfis e permissões › No celular. Nos perfis de operador ela já vem marcada.</p>
+  <div class="fg" id="parCel" data-vira-caixa>${this.B.map(([k,n])=>{const v=String(p[k]??''),fora=v&amp;&amp;!T.some(x=>x.c===v);return`<label>${n}<select data-parcel="${k}"${dis}><option value="">Sem tipo (o líder escolhe)</option>${fora?`<option value="${esc(v)}" selected>${esc(v)} (desativado: vai sem tipo)</option>`:''}${T.map(x=>`<option value="${esc(x.c)}"${x.c===v?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}).join('')}</div>
+  <div class="row">${pe?'<button class="b pri" id="parCelOk">Salvar botões</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os botões.</span>'}<span class="par-msg" id="parCelOkMsg"></span></div>`},
+ ligar(D){const ok=$('#parCelOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,nv={...this.cru(D)};
+   for(const s of $$('[data-parcel]')){if(s.value)nv[s.dataset.parcel]=s.value;else delete nv[s.dataset.parcel]}
+   if(deq(nv,this.cru(D)))return parAviso('parCelOk','Nada mudou.');const dep={...(an||{})};if(Object.keys(nv).length)dep.painel=nv;else delete dep.painel;
+   Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:dep}},motivo:null}),'Botões salvos. Envie o cadastro aos celulares (QR) ou gere o Linha.html de novo.',{par:'parCelOk'})}}};
 function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&amp;&amp;c.cats.length;
  const li=(n,t,obs)=>`<tr><td>${esc(t)}</td><td class="n"><b>${n}</b></td><td class="muted small">${obs||''}</td></tr>`;
  el.innerHTML=`<div class="card"><h3>Apps de celular ${ib('Apps de celular','Gera o app com o cadastro de hoje embutido. Envie o arquivo aos celulares (WhatsApp, Teams ou cabo) e abra no Chrome. Quando o cadastro mudar, gere de novo e reenvie com o mesmo nome: o histórico de cada celular continua.')}</h3>
@@ -10571,6 +10587,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
   ${(()=>{const pe=Cad.podeEditarAssunto('sistema',true),dis=pe?'':' disabled',a=((D.parametros||{}).celular||{}).alertas||{},P0=MT_APP.ALERTA_PADRAO;return`<h4 style="margin:18px 0 6px">Avisos no Meu Turno ${ib('Avisos no Meu Turno','O celular só avisa, não bloqueia nem muda o número: hora acima desta % do plano da hora, hora zerada sem parada e scrap do turno acima desta %. Vazio = padrão (150% e 2,5%). Depois de salvar, gere o Linha.html de novo e reenvie.')}</h4>
   <div class="fg" id="mtAl" data-vira-caixa><label>Hora acima de (% do plano)<input type="number" step="1" min="101" id="mtAlH" placeholder="${P0.horaPct}" value="${a.horaPct??''}"${dis}></label><label>Scrap acima de (%)<input type="number" step="0.1" min="0.1" id="mtAlS" placeholder="${String(P0.scrapPct).replace('.',',')}" value="${a.scrapPct??''}"${dis}></label></div>
   <div class="row">${pe?'<button class="b pri" id="mtAlOk">Salvar avisos</button>':'<span class="small muted">Só quem edita o assunto Sistema muda os avisos.</span>'}<span class="par-msg" id="mtAlOkMsg"></span></div>`})()}
+  ${PainelCel.cartao(D)}
   ${AvCel.cartao()}
   ${(()=>{const m=MT_APP.cfgMan(D);return`<h4 style="margin:18px 0 6px">Manutenção (técnico)</h4><p class="sub">Atendimento corretivo; volta como OS em Equipamentos › Ordens de serviço › Importar do celular.</p>
   <div class="tw"><table><thead><tr><th>Vai no app</th><th class="n">Itens</th><th></th></tr></thead><tbody>${li(m.maqs.length,'Equipamentos','')}${li(m.modos.length,'Modos de falha','sem modo cadastrado o técnico escreve')}${li(m.pessoas.length,'Pessoas da manutenção (só ID, nome e turno)','área Manutenção ou perfil técnico; sem nenhuma, todas')}</tbody></table></div>
@@ -10585,7 +10602,7 @@ function cadApps(el){const D=Cad.D,{c,semMeta}=MT_APP.cfg(D),ok=c.turnos.length&
    const ok=$('#mtWaOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,nv=ta.value.replace(/\r\n/g,'\n').replace(/\s+$/,'');
     if(((an&amp;&amp;an.mensagemWhats)||'')===nv)return parAviso('mtWaOk','Nada mudou.');
     Cad.confirmar(Cad.op({acao:'edição',tipo:'parametros',codigo:null,mudancas:{celular:{antes:an,depois:{...(an||{}),mensagemWhats:nv}}},motivo:null}),nv?'Mensagem salva. Gere o Linha.html de novo e reenvie aos celulares.':'Voltou à mensagem padrão do app. Gere o Linha.html de novo e reenvie.',{par:'mtWaOk'});}}}
- AvCel.ligar();
+ PainelCel.ligar(D);AvCel.ligar();
  {const ok=$('#mtAlOk');if(ok)ok.onclick=()=>{if(!Cad.podeEditarAssunto('sistema'))return;const P=D.parametros||{},an=P.celular?clone(P.celular):null,
    ler=(id,min)=>{const t=String($(id).value).trim().replace(',','.');if(t==='')return{v:null};const v=+t;return Number.isFinite(v)&amp;&amp;v>=min?{v}:{erro:1}},h=ler('#mtAlH',101),sc=ler('#mtAlS',0.1);
    if(h.erro)return parAviso('mtAlOk','Hora acima de: use um número maior que 100 (% do plano), ou deixe vazio.',true);
@@ -11259,7 +11276,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   if(el.type==='color'){const s=el.parentElement.querySelector('[data-cor]');if(s)s.value=v}else if(el.dataset.cor&amp;&amp;/^#[0-9a-f]{6}$/i.test(v||'')){const s=el.parentElement.querySelector('input[type=color]');if(s)s.value=v}
   if(this.t==='perfis'&amp;&amp;p.startsWith('celular.'))this.W.celular=MT_APP.celPerfil(this.W);   /* 1ª mudança: grava todos os valores, não só o da caixa */
   pset(this.W,p,v);this.dirty=true;
-  if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar}   /* o padrão de enviar vem do código */
+  if(this.t==='perfis'&amp;&amp;this.novo&amp;&amp;p==='codigo'&amp;&amp;!this.W.celular){const c=document.querySelector('#fBox [data-p="celular.enviar"]');if(c)c.checked=MT_APP.celPerfil(this.W).enviar;const q=document.querySelector('#fBox [data-p="celular.par"]');if(q)q.checked=MT_APP.celPerfil(this.W).par}   /* o padrão de enviar vem do código */
   if(this.t==='paradas'&amp;&amp;!p.includes('.')){   /* 3.1.8 · PAR-MATRIZ: os campos conversam */
    if(p==='__tipo'){delete this.W.__tipo;ParMatriz.setTipo(this.W,v)}
    if(p==='numero'&amp;&amp;e.type==='change'){const fm=ParMatriz.fam(this.W);if(fm!=null&amp;&amp;!ParMatriz.PERMITE[fm].includes(ParMatriz.tipoDe(this.W)))ParMatriz.setTipo(this.W,ParMatriz.PERMITE[fm][0])}   /* nº de outra família: passa para o 1º tipo que ela aceita */
@@ -71062,6 +71079,298 @@ function contratoAvisos() {
   return { VERSAO, PADRAO, MOTIVOS, MOTIVOS_PEND, motivoPend, motivoTxt, motivoPendTxt, janela, abertos, horarios, decide, partes, texto };
 }
 </textarea>
+<!-- celular/painel -->
+<textarea data-vac-source="celular/painel" spellcheck="false"><!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060A3D">
+<title>Paradas · Linha no celular</title>
+<!--
+  Painel de paradas do operador (PAROU-AGORA, entrega 11 do docs/PLANO-ENTREGAS-2027.md, 01/01/2027). Um toque liga a parada, outro volta a produzir.
+  - as regras (contratoPainel, entre os marcadores PAINEL_CONTRATO) são puras e também rodam no lançador, que guarda e envia (window.VAC_PARADAS, em celular/linha);
+  - o tempo é sempre agora − início guardado: vale com a tela bloqueada, o app fechado e na virada do dia;
+  - nada daqui entra em turno ou OEE: o registro vai ao Drive como "aguardando o líder" (CELULAR/RECEPTOR-V9.md, 5.3).
+-->
+<style>
+:root{--bg:#F9F4F1;--sf:#fff;--ln:#DBD8D7;--ink:#060A3D;--mut:#4f5470;--ac:#044ED7;--ok:#197A4A;--ruim:#C62828;--aten:#8F5A00;--r:16px;--f:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+ --parada:#C62828;--manutencao:#FF6E00;--insumo:#044ED7;--outro:#3D4663;color-scheme:light}
+:root[data-tema="escuro"]{--bg:#0f1418;--sf:#161d23;--ln:#3a4552;--ink:#e8edf1;--mut:#a3b0bb;--ac:#7fb0ff;--aten:#FFC857;--ruim:#FF8A80;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 var(--f)}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #FFC857;outline-offset:2px}
+main{max-width:560px;min-height:calc(100dvh - 59px - env(safe-area-inset-top));margin:0 auto;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px}
+/* cores dos 4 botões: o mesmo par fundo/texto no botão, na tela da parada e na lista */
+.c-parada{--c:var(--parada);--t:#fff}.c-manutencao{--c:var(--manutencao);--t:#060A3D}.c-insumo{--c:var(--insumo);--t:#fff}.c-outro{--c:var(--outro);--t:#fff}.c-ok{--c:#197A4A;--t:#fff}
+.mq{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;min-height:54px;padding:4px 4px 4px 2px;border:0;background:transparent;text-align:left}
+.mq b{display:block;font-size:clamp(20px,6.6vw,28px);line-height:1.1;font-weight:900;overflow-wrap:anywhere}.mq small{display:block;font-size:13.5px;color:var(--mut);overflow-wrap:anywhere}
+.mq em{font-style:normal;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;display:grid;place-items:center;border:2px solid currentColor;border-radius:12px}
+.est{background:var(--c);color:var(--t);border-radius:var(--r);padding:12px 16px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center}
+.est svg{width:42px;height:42px;grid-row:1/3}.est b{font-size:clamp(23px,7.4vw,30px);line-height:1.1;font-weight:900;letter-spacing:.01em}.est span{font-size:15.5px;font-weight:600}
+.g4{flex:1 1 auto;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(112px,1fr);gap:10px;max-height:420px}
+.bo{display:grid;align-content:center;justify-items:center;gap:8px;padding:8px 6px;border:0;border-radius:18px;background:var(--c);color:var(--t);font-size:clamp(16px,4.9vw,22px);line-height:1.12;font-weight:900;text-align:center;box-shadow:inset 0 -6px 0 #0000002e;overflow-wrap:anywhere}
+.bo svg{width:42px;height:42px}.bo:active,.volta:active{transform:translateY(2px);filter:brightness(.9)}
+.dica{margin:0;font-size:15.5px;font-weight:700;text-align:center}
+/* parado: a tela inteira vira a cor da parada, para ler de longe */
+body.parado,html:has(body.parado){background:var(--c)}body.parado main{color:var(--t)}body.parado .mq small{color:inherit}
+.rel{flex:1 1 auto;display:grid;align-content:center;justify-items:center;text-align:center;gap:2px;padding:4px 0}
+.rel h1{margin:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:clamp(25px,8.2vw,36px);line-height:1.05;font-weight:900}.rel h1 svg{width:38px;height:38px;flex:none}
+.rel output{display:block;font-size:min(26vw,18dvh,118px);line-height:1;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}.rel output.h{font-size:min(19.5vw,15dvh,96px)}.rel output.p{font-size:min(10vw,48px);white-space:normal;letter-spacing:0;padding:10px 0}
+.rel p{margin:2px 0 0;font-size:18px;font-weight:700}
+.volta{width:100%;min-height:clamp(112px,21dvh,170px);display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;border:4px solid #fff;border-radius:22px;background:#197A4A;color:#fff;font-size:clamp(25px,8.2vw,36px);line-height:1.08;font-weight:900;box-shadow:0 6px 18px #0005}
+.volta svg{width:46px;height:46px;flex:none}
+.g3{display:grid;grid-template-columns:repeat(3,auto);gap:8px}.g3 .bo{min-height:76px;border-radius:14px;font-size:clamp(12.5px,3.6vw,15px);gap:3px;padding:6px 8px;border:2px solid #fff;box-shadow:none;overflow-wrap:normal}.g3 .bo svg{width:26px;height:26px}
+/* rodapé: no mesmo lugar, a lista ou, por alguns segundos, o Desfazer */
+.pe{min-height:64px;display:grid}
+.pe>button,.pe>div{width:100%;min-height:64px;border-radius:14px;padding:8px 14px;text-align:left}
+.ls{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;border:1px solid var(--ln);background:var(--sf);color:var(--ink)}
+.ls::after{content:"›";font-size:28px;line-height:1;color:var(--mut)}.ls b{display:block;font-size:17px}.ls span{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.sn{display:flex!important;align-items:baseline;gap:7px}.sn::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok)}.sn.w::before{background:#FF6E00}.sn.c::before{background:var(--ruim)}.sn.w,.sn.c{color:var(--ink)}
+.dz{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:#060A3D;color:#fff;border:2px solid #fff;padding:6px 6px 6px 14px!important;font-weight:700;font-size:16px;line-height:1.2}
+.dz button{min-height:50px;padding:0 18px;border:0;border-radius:10px;background:#FFC857;color:#060A3D;font-size:17px;font-weight:900}
+.dz i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:#FFC857;transform-origin:left;animation:dz var(--ms) linear var(--at) both}@keyframes dz{to{transform:scaleX(0)}}
+.ult{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;width:100%;min-height:56px;padding:6px 6px 6px 12px;border:1px solid var(--ln);border-left:8px solid var(--c);border-radius:12px;background:var(--sf);color:var(--ink);text-align:left}
+.ult b{display:block;font-size:15.5px}.ult span{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}.ult em,.fx button,.lig{font-style:normal;font-weight:800;font-size:15px;min-height:44px;padding:0 12px;display:grid;place-items:center;border-radius:10px;border:2px solid var(--ac);color:var(--ac);background:transparent;text-align:center}
+.fx{padding:10px 12px;border-radius:12px;border:2px solid #FF6E00;background:#FFF4DF;color:#3b2800;font-size:15.5px;font-weight:600;display:grid;gap:8px}.fx.c{border-color:#C62828;background:#FFE9E7;color:#5c0f0b}
+.fx .b2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fx button{border-color:#060A3D;color:#060A3D;background:#fff;min-height:50px}.fx button.pri{background:#060A3D;color:#fff}
+.bt{width:100%;min-height:54px;border-radius:12px;border:2px solid var(--ln);background:var(--sf);color:var(--ink);font-weight:800;font-size:16.5px}.bt.pri{background:#044ED7;border-color:#044ED7;color:#fff}.bt.ruim{color:var(--ruim);border-color:currentColor}
+/* lista */
+.tit{margin:4px 2px 0;font-size:24px;font-weight:900;line-height:1.1}.sub{margin:0 2px;color:var(--mut);font-size:15px}.nota{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#044ED7 9%,var(--sf));font-size:15px;font-weight:600}
+.it{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--ln);border-left:10px solid var(--c);border-radius:12px;background:var(--sf);color:var(--ink);text-align:left}
+.it b{font-size:17px}.it .n{font-size:19px;font-weight:900;text-align:right;white-space:nowrap}.it span{grid-column:1/-1;font-size:14.5px;color:var(--mut);overflow-wrap:anywhere}.it span.h{color:var(--ink);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+h2{margin:8px 2px 0;font-size:13.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.vz{padding:22px 16px;text-align:center;border:2px dashed var(--ln);border-radius:var(--r);color:var(--mut);font-size:16px}
+.mb{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;width:100%;min-height:62px;padding:8px 14px;border:2px solid var(--ln);border-radius:14px;background:var(--sf);text-align:left}.mb b{font-size:19px;font-weight:800;overflow-wrap:anywhere}.mb span{color:var(--mut);font-size:14px}.mb.on{border-color:var(--ok);border-width:3px}
+.in{width:100%;min-height:52px;padding:8px 12px;border:2px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--ink);font-size:17px}textarea.in{min-height:76px;resize:vertical}
+/* folha */
+.ov{position:fixed;inset:0;z-index:20;display:grid;align-items:end;background:#000b}
+.sh{width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;margin:0 auto;padding:0 14px;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;display:grid;gap:10px}
+.sh>header{position:sticky;top:0;z-index:1;margin:0 -14px;padding:14px 14px 10px;background:var(--c);color:var(--t);border-radius:20px 20px 0 0;font-size:20px;font-weight:900;line-height:1.15}.sh>header small{display:block;font-size:15px;font-weight:600}
+.sh>footer{position:sticky;bottom:0;margin:0 -14px;padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--ln);display:grid;grid-template-columns:auto 1fr;gap:8px}.sh>footer .bt{padding:0 16px}
+.sh p{margin:0}.sh .err{color:var(--ruim);font-weight:800}.sh .err:empty{display:none}
+.hr{display:grid;gap:6px}.hr>b{font-size:16px}.hr>div{display:grid;grid-template-columns:repeat(2,minmax(46px,1fr)) minmax(104px,1.9fr) repeat(2,minmax(46px,1fr));gap:6px}
+.hr button{min-height:54px;border:2px solid var(--ln);border-radius:10px;background:var(--sf);font-weight:800;font-size:17px;padding:0}.hr input{width:100%;min-width:0;min-height:54px;border:2px solid var(--ac);border-radius:10px;background:var(--sf);color:var(--ink);font-size:21px;font-weight:900;text-align:center;padding:0 2px}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button{min-height:48px;padding:6px 14px;border:2px solid var(--ln);border-radius:24px;background:var(--sf);font-weight:700;font-size:16px;text-align:left;overflow-wrap:anywhere}.ch button.on{background:#060A3D;color:#fff;border-color:#060A3D}:root[data-tema="escuro"] .ch button.on{background:#e8edf1;color:#060A3D}
+.vis{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* com aviso na tela, o resto encolhe para caber sem rolar */
+#p:has(>.fx) .volta{min-height:92px}#p:has(>.fx) .rel output{font-size:min(17vw,13dvh,80px)}#p:has(>.fx) .rel h1{font-size:24px}#p:has(>.fx) .g4{grid-auto-rows:minmax(84px,1fr)}#p:has(>.fx) .bo svg{width:30px;height:30px}
+/* tela baixa: tudo continua à vista sem rolar */
+@media (max-height:700px){main{gap:8px;padding-top:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}.est{padding:9px 14px}.g4{grid-auto-rows:minmax(104px,1fr)}.bo{gap:5px}.pe{min-height:58px}.pe>button,.pe>div{min-height:58px;padding-top:5px;padding-bottom:5px}.rel output{font-size:min(25vw,17dvh)}.volta{min-height:104px}}
+@media (prefers-reduced-motion:reduce){.bo:active,.volta:active{transform:none}}
+</style>
+<script>/* segue o tema do Linha (Automático, Claro, Escuro) */
+(function(){const ap=()=>{let v=null;try{const t=localStorage.getItem('linha.tema')??localStorage.getItem('mt.tema')??localStorage.getItem('mm.tema');v=t==null?null:JSON.parse(t)}catch(e){}
+ const m=v==='claro'||v==='escuro'||v==='auto'?v:(v===''?'escuro':'auto');let es=m==='escuro';if(m==='auto'){try{es=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}}
+ document.documentElement.dataset.tema=es?'escuro':'claro'};ap();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',ap)}catch(e){}})();</script>
+</head>
+<body>
+<main id="p"></main>
+<div id="voz" class="vis" role="status" aria-live="polite"></div>
+<script>
+/* PAINEL_CONTRATO */
+/* Regras puras da parada do operador: sem tela, rede, relógio ou memória do celular. agora e instantes em ms; no registro, ISO 8601.
+   item da lista = { r: registro 5.3 do receptor v9, n: nome da máquina no dia, est: 'fila' | 'ok' | 'recusado', saiu: já foi tentado, conf: editadoEm que o Drive confirmou, erro, campo, rel: o relógio voltou } */
+function contratoPainel(){
+ const BOTOES=[['parada','PARADA'],['manutencao','MANUTENÇÃO'],['insumo','TROCA DE INSUMO'],['outro','OUTRO']],DESFAZ=8000,MIN=6e4,DIA=864e5,GUARDA=7*DIA,AVISA=10*MIN,LONGA=4*36e5;
+ const nome=b=>(BOTOES.find(x=>x[0]===b)||['',''])[1],iso=t=>new Date(t).toISOString(),ms=s=>Date.parse(s),p2=n=>String(n).padStart(2,'0'),dl=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())},hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+ const viva=x=>!x.r.apagado,ini=x=>ms(x.r.inicioEm),fim=x=>x.r.fimEm?ms(x.r.fimEm):null,limpo=(v,n)=>String(v??'').replace(/\s+/g,' ').trim().slice(0,n);
+ const valido=x=>!!x&amp;&amp;!!x.r&amp;&amp;/^par-\d{8}-[a-z0-9]{6,20}$/.test(x.r.id)&amp;&amp;!!nome(x.r.botao)&amp;&amp;!!x.r.porId&amp;&amp;!!x.r.maq&amp;&amp;Number.isFinite(ms(x.r.inicioEm))&amp;&amp;Number.isFinite(ms(x.r.editadoEm))&amp;&amp;(!x.r.fimEm||Number.isFinite(ms(x.r.fimEm)));
+ const novoId=(agora,sorte)=>'par-'+dl(agora).replace(/-/g,'')+'-'+sorte;
+ /* a parada aberta da pessoa; só existe uma (marcar fecha a anterior) */
+ const aberta=(L,porId)=>L.filter(x=>viva(x)&amp;&amp;!x.r.fimEm&amp;&amp;x.r.porId===porId).sort((a,b)=>ini(a)-ini(b)).pop()||null;
+
+ /* mudança num registro: editadoEm sempre maior que o anterior. Registro que nasceu com o relógio mais de 1 dia adiantado (o Drive recusa) volta para a hora certa, e com outro id se o dia dele ainda não chegou */
+ function muda(x,r,agora,sorte){
+  const n={...x,r:{...x.r,...r},est:'fila',erro:'',campo:''},doido=!x.conf&amp;&amp;ms(x.r.editadoEm)-agora>DIA;
+  n.r.editadoEm=iso(doido?agora:Math.max(agora,ms(x.r.editadoEm)+1));if(doido||!x.conf&amp;&amp;ms(x.r.criadoEm)-agora>DIA)n.r.criadoEm=iso(agora);
+  if(!x.conf&amp;&amp;sorte&amp;&amp;Date.parse(x.r.id.slice(4,8)+'-'+x.r.id.slice(8,10)+'-'+x.r.id.slice(10,12)+'T00:00:00Z')>agora+DIA)n.r.id=novoId(agora,sorte);
+  for(const k of['fimEm','motivo','obs','cod'])if(!n.r[k])delete n.r[k];return n}
+ const troca=(L,x,n)=>L.map(y=>y.r.id===x.r.id?n:y);
+ /* fecha com a hora de agora. Relógio que voltou no meio: nunca negativa, fica com 0 e pede para conferir a hora */
+ const fecha=(x,agora)=>({...muda(x,{fimEm:iso(Math.max(agora,ini(x)))},agora),...(agora<ini(x)-2000?{rel:true}:{})});
+
+ /* toque num dos 4 botões: fecha a atual e abre a nova no mesmo instante. o = {botao, maq, n, porId, aparelho, cod, dia, turno, agora, sorte} */
+ function marcar(L,o){
+  const a=aberta(L,o.porId);if(a&amp;&amp;a.r.botao===o.botao&amp;&amp;a.r.maq===o.maq)return{L,igual:true};
+  let M=L,t=o.agora;if(a){const f=fecha(a,o.agora);M=troca(L,a,f);t=fim(f)}   /* relógio voltou: a nova começa onde a anterior terminou, sem cruzar */
+  const r={v:1,tipo:'parada',id:novoId(o.agora,o.sorte),dia:o.dia,turno:o.turno,porId:o.porId,aparelho:o.aparelho||'',criadoEm:iso(o.agora),editadoEm:iso(o.agora),maq:o.maq,botao:o.botao,...(o.cod?{cod:o.cod}:{}),inicioEm:iso(t)};
+  return{L:[...M,{r,n:o.n||o.maq,est:'fila',saiu:false,conf:'',erro:''}],desfaz:{novo:r.id,antes:a?a.r.id:'',txt:nome(o.botao)+' marcada'}}}
+ function voltar(L,porId,agora){const a=aberta(L,porId);if(!a)return{L,igual:true};const f=fecha(a,agora);return{L:troca(L,a,f),x:f,desfaz:{novo:'',antes:a.r.id,txt:'Voltou a produzir'}}}
+ /* toque errado: a nova some (se já pode ter ido ao Drive, vai marcada como apagada) e a anterior continua aberta, com o início dela */
+ function desfazer(L,d,agora){
+  let M=L;const n=d.novo&amp;&amp;L.find(x=>x.r.id===d.novo),a=d.antes&amp;&amp;L.find(x=>x.r.id===d.antes);
+  if(n)M=n.saiu?troca(M,n,muda(n,{apagado:true},agora)):M.filter(x=>x!==n);
+  if(a){const{rel,...y}=muda(a,{fimEm:''},agora);M=troca(M,a,y)}return M}
+ const apagar=(L,id,agora)=>{const x=L.find(y=>y.r.id===id);return!x?L:x.saiu||x.conf?troca(L,x,muda(x,{apagado:true},agora)):L.filter(y=>y!==x)};
+ const anotar=(L,id,o,agora)=>{const x=L.find(y=>y.r.id===id);if(!x)return L;const r={motivo:limpo('motivo' in o?o.motivo:x.r.motivo,120),obs:limpo('obs' in o?o.obs:x.r.obs,300)};return r.motivo===(x.r.motivo||'')&amp;&amp;r.obs===(x.r.obs||'')?L:troca(L,x,muda(x,r,agora))};
+
+ /* hora digitada (HH:MM) vira instante: no início, o dia mais perto do que estava; na volta, a primeira vez que o relógio marca isso depois do início */
+ const em=(t,h,n)=>{const[H,M]=h.split(':').map(Number),d=new Date(t);d.setDate(d.getDate()+n);d.setHours(H,M,0,0);return+d};
+ const horaIni=(t,h)=>hm(t)===h?t:[-1,0,1].map(n=>em(t,h,n)).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t))[0];
+ const horaFim=(i,h,era)=>era&amp;&amp;hm(era)===h?era:hm(i)===h?i:em(i,h,em(i,h,0)<i?1:0);
+ /* acerta as horas. o = {ini, fim} em ms (fim null = continua parada). Não deixa cruzar com outra parada da mesma máquina; até 1 min de cruzamento encosta na vizinha */
+ function corrigir(L,id,o,agora,turno,sorte){
+  const x=L.find(y=>y.r.id===id);if(!x)return{erro:'Esta parada não está mais no celular.'};let i=o.ini,f=o.fim;
+  if(!Number.isFinite(i)||f!=null&amp;&amp;!Number.isFinite(f))return{erro:'Preencha a hora.'};
+  if(i>agora+2000||f!=null&amp;&amp;f>agora+2000)return{erro:'Essa hora ainda não chegou.'};
+  if(f!=null&amp;&amp;f<i)return{erro:'A volta não pode ser antes do início.'};
+  for(const y of L){if(y===x||!viva(y)||y.r.maq!==x.r.maq||y.r.porId!==x.r.porId)continue;const a=ini(y),b=fim(y)??Math.max(agora,a),F=f??agora;if(!(i<b&amp;&amp;a<F))continue;
+   if(b-i<=MIN&amp;&amp;b<=F)i=b;else if(F-a<=MIN&amp;&amp;f!=null&amp;&amp;a>=i)f=a;else return{erro:'Cruza com '+nome(y.r.botao)+' das '+hm(a)+'.'}}
+  if(i===ini(x)&amp;&amp;f===fim(x)&amp;&amp;!x.rel&amp;&amp;x.est!=='recusado')return{L,x};
+  const T=turno?turno(i):null,{rel,...y}=muda(x,{inicioEm:iso(i),fimEm:f==null?'':iso(f),corrigida:true,...(T?{dia:T.dia,turno:T.t}:{})},agora,sorte);return{L:L.map(z=>z===x?y:z),x:y}}
+ /* a máquina escolhida estava errada: a parada aberta passa para a certa */
+ const mudaMaq=(L,id,m,agora)=>{const x=L.find(y=>y.r.id===id);return x?troca(L,x,{...muda(x,{maq:m.c},agora),n:m.n}):L};
+
+ /* turno do instante, a mesma regra da Operação (turnoAgora em celular/meu-turno): o que cruza a meia-noite é do dia em que começou. Fora de turno: o da pessoa, no dia do relógio */
+ const min=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
+ function jornada(C,d){C=C||{};if(!Array.isArray(C.jornadas)){const v=(Array.isArray(C.turnosVig)?C.turnosVig:[]).filter(x=>x&amp;&amp;x.de<=d&amp;&amp;Array.isArray(x.turnos)&amp;&amp;x.turnos.length).sort((a,b)=>a.de<b.de?-1:1).pop();return v?v.turnos:C.turnos||[]}
+  const s=new Date(d+'T12:00:00').getDay();return C.jornadas.filter(t=>t.de<=d&amp;&amp;(!t.ate||d<=t.ate)&amp;&amp;(!(t.dias||[]).length||t.dias.includes(s)))}
+ function turno(C,t,pessoaT){
+  const d=new Date(t),m=d.getHours()*60+d.getMinutes();for(const n of[1,0]){const q=new Date(d);q.setHours(12,0,0,0);q.setDate(q.getDate()-n);const dia=dl(q),x=m+1440*n;
+   for(const j of jornada(C,dia)){const a=min(j.i),b=min(j.f)+(min(j.f)<=min(j.i)?1440:0);if(x>=a&amp;&amp;x<b){const z=new Date(dia+'T00:00:00');return{t:String(j.c),n:j.n||String(j.c),dia,ini:+new Date(z.getFullYear(),z.getMonth(),z.getDate(),0,a),fim:+new Date(z.getFullYear(),z.getMonth(),z.getDate(),0,b)}}}}
+  return{t:String(pessoaT||(jornada(C,dl(t))[0]||{}).c||'FORA').slice(0,20),n:'',dia:dl(t),ini:null,fim:null}}
+
+ /* cronômetro: sempre agora − início. null = o relógio do celular voltou para antes do início */
+ const passou=(t,agora)=>agora-t<-2000?null:Math.max(0,Math.floor((agora-t)/1000));
+ const crono=s=>s==null?'Confira a hora':s<3600?p2(Math.floor(s/60))+':'+p2(s%60):s<86400?Math.floor(s/3600)+':'+p2(Math.floor(s/60)%60)+':'+p2(s%60):Math.floor(s/3600)+' h '+p2(Math.floor(s/60)%60);
+ const tempo=s=>s==null?'—':s<60?s+' s':s<3600?Math.floor(s/60)+' min':Math.floor(s/3600)+' h '+p2(Math.floor(s/60)%60);
+ const quando=(t,agora)=>{const a=dl(t),o=new Date(agora);o.setDate(o.getDate()-1);return a===dl(agora)?hm(t):a===dl(+o)?'ontem '+hm(t):a.slice(8)+'/'+a.slice(5,7)+' '+hm(t)};
+ /* esquecida aberta: aviso 10 min antes do fim do turno em que começou e dali em diante. Quem disse "ainda parada" é perguntado de novo só no fim do turno seguinte. Sem turno no celular, 8 h */
+ function esquecida(x,C,agora,ditas){
+  if(!x||x.r.fimEm)return null;const i=ini(x),T=turno(C,i),k=f=>x.r.id+'|'+f,D=ditas||{};let f=T.fim??i+8*36e5;
+  if(D[k(f)]){const A=turno(C,agora);if(!A.fim||A.fim<=f||D[k(A.fim)])return null;f=A.fim}
+  return agora>=f-AVISA?{k:k(f),fim:f,passou:agora>=f,x}:null}
+ /* a hora merece conferência: relógio que voltou, mais de 4 h ou passou do fim do turno */
+ const confira=(x,C)=>!!x&amp;&amp;!x.r.corrigida&amp;&amp;(!!x.rel||!!x.r.fimEm&amp;&amp;(fim(x)-ini(x)>LONGA||(f=>f!=null&amp;&amp;fim(x)>f+AVISA)(turno(C,ini(x)).fim)));
+ /* da pessoa, mais novas primeiro: as do turno de agora (e a aberta) e as de antes, 2 dias */
+ function minhas(L,porId,T,agora){const M=L.filter(x=>viva(x)&amp;&amp;x.r.porId===porId).sort((a,b)=>ini(b)-ini(a)||(a.r.criadoEm<b.r.criadoEm?1:-1)),eh=x=>x.r.dia===T.dia&amp;&amp;x.r.turno===T.t||!x.r.fimEm;
+  return{turno:M.filter(eh),antes:M.filter(x=>!eh(x)&amp;&amp;(ini(x)>agora-2*DIA||x.est!=='ok'))}}
+ const soma=(M,agora)=>M.reduce((s,x)=>s+Math.max(0,Math.floor(((fim(x)??agora)-ini(x))/1000)),0);
+ /* o que já está no Drive sai do celular depois de 7 dias; o que não foi, nunca */
+ const poda=(L,agora)=>L.filter(x=>x.est!=='ok'||!x.r.fimEm&amp;&amp;viva(x)||Math.max(ini(x),ms(x.r.editadoEm))>agora-GUARDA);
+ /* resposta do receptor a um envio. Só o que foi enviado com este editadoEm fica confirmado: o que mudou no meio segue na fila */
+ const SEGURA=['rede','resposta','prazo','ocupado','falha','ilegivel','token','leitura-apenas','papel','config','preparar','receptor','desligado','armazenamento'];
+ function responde(L,enviados,res,agora){const E=new Map(enviados.map(r=>[r.id,r])),Q=new Map((Array.isArray(res)?res:[]).filter(Boolean).map(r=>[r.id,r]));
+  return L.map(x=>{const e=E.get(x.r.id),r=e&amp;&amp;Q.get(x.r.id);if(!r)return x;
+   if(r.ok===true)return x.r.editadoEm===e.editadoEm?{...x,est:'ok',conf:e.editadoEm,erro:'',campo:''}:{...x,conf:e.editadoEm};
+   if(r.erro==='conflito')return muda(x,{},agora);   /* mesma hora de edição e conteúdo diferente: vai de novo como mais nova */
+   return r.tentar||SEGURA.includes(r.erro)?{...x,erro:String(r.erro||'resposta')}:{...x,est:'recusado',erro:String(r.erro||'invalido'),campo:String(r.campo||'')}})}
+ return{BOTOES,DESFAZ,SEGURA,nome,valido,aberta,marcar,voltar,desfazer,apagar,anotar,corrigir,mudaMaq,horaIni,horaFim,turno,passou,crono,tempo,quando,hm,esquecida,confira,minhas,soma,poda,responde,ini,fim}
+}
+/* PAINEL_CONTRATO */
+(function(){
+ const P=window.VAC_PARADAS,V=window.VAC_LINHA||{},el=document.getElementById('p'),$=(s,r)=>(r||document).querySelector(s);
+ const esc=s=>String(s??'').replace(/[&amp;<>"']/g,c=>({'&amp;':'&amp;amp;','<':'&amp;lt;','>':'&amp;gt;','"':'&amp;quot;',"'":'&amp;#39;'}[c]));
+ if(!P){el.innerHTML='<div class="vz">Abra as paradas pelo Linha.</div>';return}
+ const R=P.R,svg=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+ const IC={parada:svg('<path d="M8 2.8h8L21.2 8v8L16 21.2H8L2.8 16V8z"/><path d="M9 9v6M15 9v6"/>'),manutencao:svg('<path d="M20 7.5a4.5 4.5 0 0 1-6 4.2L7.2 18.5a1.8 1.8 0 0 1-2.6-2.6l6.8-6.8A4.5 4.5 0 0 1 16.5 3l-2.5 2.5.5 3 3 .5z"/>'),
+  insumo:svg('<path d="M4 9a8 8 0 0 1 14-3l2 2M20 3.5V8h-4.5M20 15a8 8 0 0 1-14 3l-2-2M4 20.5V16h4.5"/>'),outro:svg('<circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/>'),play:svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'),ok:svg('<path d="M4.5 12.5l5 5 10-11"/>')};
+ const agora=()=>Date.now(),hash=()=>location.hash.slice(1),voz=t=>{const v=$('#voz');if(v)v.textContent=t},treme=p=>{try{navigator.vibrate&amp;&amp;navigator.vibrate(p)}catch(e){}};
+ let trava=0,erroG='',todasMaq=false,busca='';
+ const maq=()=>P.maq(),semHora=x=>R.passou(R.ini(x),agora())==null;
+ const bot=b=>`<button type="button" class="bo c-${b[0]}" data-b="${b[0]}">${IC[b[0]]}<span>${b[1]}</span></button>`;
+ const topo=()=>{const m=maq(),e=P.eu(),T=P.turno();return`<button type="button" class="mq" data-maq aria-label="Máquina ${esc(m.n)}. Trocar de máquina"><span><b>${esc(m.n)}</b><small>${esc([e&amp;&amp;e.n,T.n].filter(Boolean).join(' · '))}</small></span><em>Trocar</em></button>`};
+ /* ---- faixas: gravação, relógio, esquecida, parada de outra pessoa ---- */
+ const faixas=()=>{const q=P.esquecida(),r=P.relogio(),o=P.deOutra();return(erroG?`<div class="fx c" role="alert">${esc(erroG)}</div>`:'')
+  +(q?`<div class="fx" role="alert" id="esq"><span>${q.passou?'O turno acabou às '+R.hm(q.fim)+'.':'O turno acaba às '+R.hm(q.fim)+'.'} A máquina ainda está parada?</span><div class="b2"><button type="button" data-ainda="${esc(q.k)}">Ainda parada</button><button type="button" class="pri" data-acerta="${esc(q.x.r.id)}">Já voltou: acertar a hora</button></div></div>`:'')
+  +(r?`<div class="fx" id="relo">${esc(r)}</div>`:'')+(o?`<div class="fx">${esc(o)}</div>`:'')};
+ /* ---- rodapé: Desfazer por alguns segundos, depois a lista ---- */
+ const pe=()=>{const d=P.desfaz();if(d){const passa=Math.max(0,d.dura-(d.ate-agora()));return`<div class="dz" style="--ms:${d.dura}ms;--at:-${passa}ms"><span>${esc(d.txt)}</span><button type="button" data-desf>DESFAZER</button><i></i></div>`}
+  const M=P.minhas(),n=M.turno.length,s=P.sinal();return`<button type="button" class="ls" data-lista><span style="color:inherit"><b>${n?'Minhas paradas: '+n+' · <span data-soma style="display:inline;font:inherit;color:inherit">'+R.tempo(R.soma(M.turno,agora()))+'</span>':'Nenhuma parada neste turno'}</b><span class="sn ${s.c}">${esc(s.txt)}</span></span></button>`};
+ const quem=x=>x.r.motivo?esc(x.r.motivo):'';
+ function produzindo(){const M=P.minhas(),L=[...M.turno,...M.antes].filter(x=>x.r.fimEm&amp;&amp;x.r.maq===maq().c),u=L[0],conf=u&amp;&amp;P.confira(u),rec=u&amp;&amp;agora()-R.fim(u)<36e5*12;
+  return topo()+`<div class="est c-ok">${IC.play}<b>PRODUZINDO</b><span>${rec?'desde '+esc(R.quando(R.fim(u),agora())):'Nenhuma parada aberta'}</span></div>`+faixas()
+   +`<p class="dica">Parou? Toque uma vez.</p><div class="g4">${R.BOTOES.map(bot).join('')}</div>`
+   +(rec?`<button type="button" class="ult c-${u.r.botao}" data-ult="${esc(u.r.id)}"><span style="color:inherit"><b>Última: ${esc(R.tempo(Math.floor((R.fim(u)-R.ini(u))/1000)))} · ${esc(R.nome(u.r.botao))}</b><span>${conf?'Confira a hora':quem(u)||R.hm(R.ini(u))+' às '+R.hm(R.fim(u))}</span></span><em>${conf?'Acertar':quem(u)?'Mudar':'Motivo'}</em></button>`:'')}
+ function parado(x){const s=R.passou(R.ini(x),agora());
+  return topo()+faixas()+`<div class="rel"><h1>${IC[x.r.botao]}${esc(R.nome(x.r.botao))}</h1><output data-crono class="${s==null?'p':s>=3600?'h':''}">${R.crono(s)}</output><p>${s==null?'O relógio do celular mudou.':'desde '+esc(R.quando(R.ini(x),agora()))}</p></div>
+   <button type="button" class="volta" data-volta>${IC.play}<span>VOLTOU A<br>PRODUZIR</span></button>
+   <p class="dica">Mudou? Toque no que é agora.</p><div class="g3">${R.BOTOES.filter(b=>b[0]!==x.r.botao).map(bot).join('')}</div>`}
+ /* ---- máquina ---- */
+ function maquinas(){const{top,todas}=P.maqs(),m=maq(),a=P.aberta(),sa=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=sa(busca).split(/\s+/).filter(Boolean);
+  if(!todas.length)return`<h1 class="tit">Falta o cadastro</h1><p class="sub">Este celular ainda não recebeu a lista de máquinas. No menu, toque em Dados e envio e depois em Atualizar cadastro ou dia.</p><button type="button" class="bt pri" data-menu>Ir ao menu</button>`;
+  const B=q.length?todas.filter(x=>q.every(p=>sa(x.n+' '+x.c).includes(p))):todasMaq?todas:top,rep=new Map();for(const x of todas)rep.set(x.n,(rep.get(x.n)||0)+1);
+  return`<h1 class="tit">${m?'Trocar de máquina':'Qual é a sua máquina?'}</h1><p class="sub">${m?'O painel passa a marcar a máquina escolhida.':'Escolha uma vez. O celular lembra.'}</p>
+   ${todas.length>8?`<input class="in" id="bm" type="search" autocomplete="off" placeholder="Buscar máquina" aria-label="Buscar máquina" value="${esc(busca)}">`:''}
+   <div id="lm" style="display:grid;gap:8px">${B.slice(0,60).map(x=>`<button type="button" class="mb${m&amp;&amp;m.c===x.c?' on':''}" data-m="${esc(x.c)}"><b>${esc(x.n)}</b><span>${m&amp;&amp;m.c===x.c?'Atual':rep.get(x.n)>1||q.length||todasMaq?esc(x.c):''}</span></button>`).join('')||'<div class="vz">Nenhuma máquina com esse nome.</div>'}${B.length>60?'<p class="sub">Há mais máquinas. Escreva o nome para achar.</p>':''}</div>
+   ${!q.length&amp;&amp;!todasMaq&amp;&amp;top.length<todas.length?'<button type="button" class="bt" data-todas>Não está aqui: mostrar todas</button>':''}`}
+ /* ---- lista do turno ---- */
+ const sit=x=>{const s=P.situacao(x);return`<span class="sn ${s.c}">${esc(s.txt)}</span>`};
+ const item=x=>{const f=R.fim(x),s=f==null?R.passou(R.ini(x),agora()):Math.floor((f-R.ini(x))/1000);
+  return`<button type="button" class="it c-${x.r.botao}" data-ed="${esc(x.r.id)}"><b>${esc(R.nome(x.r.botao))}</b><span class="n" style="grid-column:auto;color:inherit"${f==null?` data-t="${R.ini(x)}"`:''}>${esc(R.tempo(s))}</span><span class="h">${f==null?'Desde '+esc(R.quando(R.ini(x),agora()))+', ainda parada':esc(R.quando(R.ini(x),agora()))+' às '+esc(R.hm(f))}${x.r.maq!==(maq()||{}).c?' · '+esc(x.n):''}</span>${x.r.motivo||x.r.obs?`<span>${esc([x.r.motivo,x.r.obs].filter(Boolean).join(' · '))}</span>`:''}${P.confira(x)?'<span class="sn w">Confira a hora</span>':''}${sit(x)}</button>`};
+ function lista(){const M=P.minhas(),T=P.turno();
+  return`<h1 class="tit">Minhas paradas</h1><p class="sub">${esc(T.n||'Fora de turno')}${M.turno.length?' · '+(M.turno.length>1?M.turno.length+' paradas':'1 parada')+' · <span data-soma>'+R.tempo(R.soma(M.turno,agora()))+'</span>':''}</p>${erroG?`<div class="fx c" role="alert">${esc(erroG)}</div>`:''}
+   <p class="nota">Aguardando o líder. Só entra no turno e no OEE depois que ele confirmar.</p>
+   ${M.turno.map(item).join('')||'<div class="vz">Nenhuma parada neste turno.</div>'}${M.antes.length?'<h2>Antes deste turno</h2>'+M.antes.map(item).join(''):''}
+   <button type="button" class="bt" data-painel style="margin-top:auto">Voltar ao painel</button>`}
+
+ function render(){const h=hash(),x=P.aberta(),m=maq(),tl=h==='lista'&amp;&amp;m?'lista':h==='maquina'||!m?'maquina':'painel',par=tl==='painel'&amp;&amp;!!x,foco=document.activeElement&amp;&amp;document.activeElement.id==='bm';
+  document.body.className=par?'parado c-'+x.r.botao:'';if(tl!=='maquina'){busca='';todasMaq=false}
+  el.dataset.tela=par?'parado':tl==='painel'?'produzindo':tl;el.innerHTML=tl==='lista'?lista():tl==='maquina'?maquinas():(par?parado(x):produzindo())+`<div class="pe">${pe()}</div>`;if(foco){const b=$('#bm');if(b){b.focus();b.setSelectionRange(b.value.length,b.value.length)}}}
+ /* a cada segundo só os números mudam; a tela é refeita quando o aviso do fim do turno aparece ou some */
+ let sinalAnt='';
+ function bate(){const x=P.aberta(),c=$('[data-crono]');if(c&amp;&amp;x){const s=R.passou(R.ini(x),agora()),t=R.crono(s),k=s==null?'p':s>=3600?'h':'';if(c.textContent!==t){if(c.className!==k)return pinta();c.textContent=t}}
+  const s=$('[data-soma]');if(s){const t=R.tempo(R.soma(P.minhas().turno,agora()));if(s.textContent!==t)s.textContent=t}for(const n of document.querySelectorAll('[data-t]')){const t=R.tempo(R.passou(+n.dataset.t,agora()));if(n.textContent!==t)n.textContent=t}
+  const q=P.esquecida(),a=[q?q.k+q.passou:'',P.relogio(),P.turno().t,P.turno().dia].join('|');if(a!==sinalAnt){sinalAnt=a;pinta()}}
+ /* com o dedo na tela o desenho espera: o botão não sai debaixo do dedo */
+ const pinta=()=>{const A=window.VAC_AVISO;if($('.ov'))return;if(A&amp;&amp;A.semDedo)A.semDedo('painel',render);else render()};
+ const fez=(r,fala,t)=>{erroG=r&amp;&amp;r.ok===false?r.txt:'';if(!erroG){trava=performance.now()+700;voz(fala);treme(t)}else treme([200,80,200]);render()};
+
+ /* ---- folha: motivo, observação e hora ---- */
+ function folha(id,modo){let x=P.acha(id);if(!x)return;const soMot=modo==='motivo',E={ini:R.ini(x),fim:R.fim(x),mot:x.r.motivo||'',mais:false};let armado=false;
+  const o=document.createElement('div');o.className='ov c-'+x.r.botao;o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Parada');
+  const hora=(k,rot,t)=>`<div class="hr"><b>${rot}</b><div><button type="button" data-h="${k}" data-n="-5" aria-label="${rot}: 5 minutos antes">−5</button><button type="button" data-h="${k}" data-n="-1" aria-label="${rot}: 1 minuto antes">−1</button><input type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-i="${k}" value="${R.hm(t)}" aria-label="${rot}, hora e minuto"><button type="button" data-h="${k}" data-n="1" aria-label="${rot}: 1 minuto depois">+1</button><button type="button" data-h="${k}" data-n="5" aria-label="${rot}: 5 minutos depois">+5</button></div></div>`;
+  const bMot=()=>{const L=P.motivos(E.mot),n=E.mais||L.length<11?L.length:9;return`<div class="hr"><b>Motivo (opcional)</b><div class="ch" style="display:flex">${L.slice(0,n).map(t=>`<button type="button" data-mot="${esc(t)}" class="${t===E.mot?'on':''}" aria-pressed="${t===E.mot}">${esc(t)}</button>`).join('')}${L.length>n?`<button type="button" data-mais>Ver todos (${L.length})</button>`:''}</div>${L.length?'':'<p class="sub">Escreva na observação.</p>'}</div>`};
+  const bHora=()=>{const q=P.fimTurno(x),f=E.fim;return hora('ini','Parou às',E.ini)+(f==null?`<div class="ch"><button type="button" data-fim="${agora()}">Já voltou a produzir</button>${q&amp;&amp;q>E.ini&amp;&amp;q<agora()?`<button type="button" data-fim="${q}">Voltou no fim do turno (${R.hm(q)})</button>`:''}</div>`:hora('fim','Voltou às',f))+`<p class="sub" id="dur">${dur()}</p>`};
+  const dur=()=>E.fim==null?'Ainda parada.':'Tempo parado: '+R.tempo(Math.max(0,Math.floor((E.fim-E.ini)/1000)))+(R.quando(E.ini,agora()).includes(' ')?' · parou '+R.quando(E.ini,agora()):'');
+  /* campo próprio, e não o de hora do navegador: em celular com relógio de 12 h o nativo mostraria AM e PM. 1405, 905 e 14:05 valem */
+  const lida=v=>{const d=String(v).replace(/\D/g,''),h=d.length===3?'0'+d:d;return h.length===4&amp;&amp;+h.slice(0,2)<24&amp;&amp;+h.slice(2)<60?h.slice(0,2)+':'+h.slice(2):''};
+  const toma=i=>{const h=lida(i.value),k=i.dataset.i;if(!h)return false;if(k==='ini')E.ini=R.horaIni(E.ini,h);else E.fim=R.horaFim(E.ini,h,E.fim);i.value=h;$('#dur',o).textContent=dur();return true};
+  const tira=()=>{o.remove();render()},erro=t=>{const e=$('.err',o);e.textContent=t;e.scrollIntoView({block:'nearest'})};
+  function desenha(){const ob=$('#ob',o),t=ob?ob.value:x.r.obs||'',s=$('.sh',o),y=s?s.scrollTop:0;
+   o.innerHTML=`<div class="sh"><header>${esc(R.nome(x.r.botao))}<small>${esc(x.n)} · aguardando o líder</small></header>${soMot?bMot():bHora()}<p class="err" role="alert"></p>${soMot?'':bMot()}<div class="hr"><b><label for="ob">Observação (opcional)</label></b><textarea class="in" id="ob" maxlength="300">${esc(t)}&lt;/textarea></div>
+    ${soMot?'<button type="button" class="bt" data-hora>Acertar a hora</button>':`<button type="button" class="bt ruim" data-apaga>${armado?'Toque de novo para apagar':'Apagar esta parada'}</button>`}<footer><button type="button" class="bt" data-sai>Fechar</button><button type="button" class="bt pri" data-salva>Salvar</button></footer></div>`;$('.sh',o).scrollTop=y}
+  const salva=()=>{const ob=$('#ob',o).value;if(!soMot){for(const i of o.querySelectorAll('[data-i]'))if(!lida(i.value))return erro('Escreva a hora com 4 números, como 1405.');else toma(i);const r=P.corrigir(id,{ini:E.ini,fim:E.fim});if(!r.ok)return erro(r.txt);id=r.id||id}
+   const r=P.anotar(id,{motivo:E.mot,obs:ob});if(!r.ok)return erro(r.txt);tira();voz('Salvo')};
+  o.onclick=ev=>{if(ev.target===o)return tira();const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+   if('sai' in d)return tira();if('salva' in d)return salva();if('hora' in d){const ob=$('#ob',o).value;if(ob!==(x.r.obs||'')){const r=P.anotar(id,{obs:ob});if(!r.ok)return erro(r.txt)}o.remove();return folha(id,'hora')}
+   if('apaga' in d){if(!armado){armado=true;b.textContent='Toque de novo para apagar';return}const r=P.apagar(id);if(!r.ok)return erro(r.txt);tira();return voz('Parada apagada')}
+   if('mais' in d){E.mais=true;return desenha()}
+   if(d.mot!=null){E.mot=E.mot===d.mot?'':d.mot;if(soMot&amp;&amp;E.mot){treme(40);return salva()}return desenha()}
+   if(d.fim){E.fim=+d.fim;return desenha()}
+   if(d.h){E[d.h]+=d.n*6e4;$(`[data-i="${d.h}"]`,o).value=R.hm(E[d.h]);$('#dur',o).textContent=dur();erro('')}};
+  o.addEventListener('focusin',ev=>{if(ev.target.dataset.i)ev.target.select()});
+  o.oninput=ev=>{const i=ev.target;if(!i.dataset.i)return;const d=i.value.replace(/\D/g,'').slice(0,4);if(d.length===4){i.value=d;if(toma(i))i.blur()}};
+  o.onchange=ev=>{const i=ev.target;if(i.dataset.i)erro(toma(i)?'':'Escreva a hora com 4 números, como 1405.')};
+  desenha();document.body.appendChild(o)}
+ /* trocar de máquina com parada aberta: ou a máquina estava errada, ou a parada acabou */
+ function trocaMaq(c){const a=P.aberta(),m=P.maqs().todas.find(x=>x.c===c);if(!m)return;
+  const vai=()=>{const r=P.escolherMaq(m);if(!r.ok){erroG=r.txt;return render()}busca='';erroG='';if(hash())location.hash='#inicio';render();scrollTo(0,0)};
+  if(!a||a.r.maq===c)return vai();
+  const o=document.createElement('div');o.className='ov c-'+a.r.botao;o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Parada aberta');
+  o.innerHTML=`<div class="sh"><header>${esc(R.nome(a.r.botao))} aberta<small>${esc(a.n)}, desde ${esc(R.quando(R.ini(a),agora()))}</small></header><p>O que aconteceu?</p><button type="button" class="bt pri" data-q="fecha">${esc(a.n)} voltou a produzir</button><button type="button" class="bt" data-q="errei">Errei: quem parou foi ${esc(m.n)}</button><footer style="grid-template-columns:1fr"><button type="button" class="bt" data-sai>Cancelar</button></footer></div>`;
+  o.onclick=ev=>{const b=ev.target.closest('button');if(ev.target===o||b&amp;&amp;'sai' in b.dataset)return o.remove();if(!b||!b.dataset.q)return;const r=b.dataset.q==='fecha'?P.voltar():P.mudaMaq(a.r.id,m);o.remove();if(!r.ok){erroG=r.txt;return render()}vai()};document.body.appendChild(o)}
+
+ el.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.b||'volta' in d){if(performance.now()<trava)return;   /* luva: o segundo toque seguido não desfaz o primeiro */
+   return d.b?fez(P.marcar(d.b),R.nome(d.b)+' marcada',80):fez(P.voltar(),'Produzindo',[50,60,50])}
+  if('desf' in d){const r=P.desfazer();return fez(r,'Desfeito',40)}
+  if('lista' in d)return void(location.hash='#lista');if('maq' in d)return void(location.hash='#maquina');if('painel' in d)return V.voltar?V.voltar():history.back();
+  if('menu' in d)return V.trocar&amp;&amp;V.trocar();if('todas' in d){todasMaq=true;return render()}
+  if(d.ult)return folha(d.ult,P.confira(P.acha(d.ult))?'hora':'motivo');if(d.ed)return folha(d.ed,'hora');if(d.acerta)return folha(d.acerta,'hora');
+  if(d.ainda){P.dizer(d.ainda);return render()}if(d.m)trocaMaq(d.m)});
+ el.addEventListener('input',ev=>{if(ev.target.id==='bm'){busca=ev.target.value;render()}});
+ addEventListener('hashchange',()=>{const o=$('.ov');if(o)o.remove();render();scrollTo(0,0)});
+ for(const e of['pageshow','focus'])addEventListener(e,()=>bate());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')bate()});
+ addEventListener('storage',e=>{if(e.key===null||/^linha\.par/.test(e.key))pinta()});   /* outra aba marcou */
+ P.ouvir(pinta);setInterval(bate,1000);render();sinalAnt='';bate();
+})();
+</script>
+</body>
+</html>
+</textarea>
 <!-- celular/gestao -->
 <textarea data-vac-source="celular/gestao" spellcheck="false"><!doctype html>
 <html lang="pt-BR">
@@ -73688,7 +73997,7 @@ h1{margin:0;font-size:24px;font-weight:800}
 .mod.op i{background:var(--ac)}.mod.man i{background:var(--man)}
 .mod b{display:block;font-size:20px}.mod span{display:block;color:var(--mut);font-size:14px;margin-top:2px}
 /* 2.17.0 · menu B ajustada: um módulo por linha, faixa de cor à esquerda, seta à direita */
-.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod.chk{border-left-color:#0B7285}.mod.chk i{background:#0B7285;color:#fff}.mods2 .mod.cad{border-left-color:#6A4C93}.mod.cad i{background:#6A4C93;color:#fff}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
+.mods2{display:grid;gap:12px}.mods2 .mod{grid-template-columns:64px 1fr auto;min-height:100px;padding:16px;border-left:6px solid var(--ac);border-radius:18px}.mods2 .mod.man{border-left-color:var(--man)}.mods2 .mod.par{border-left-color:#C62828}.mod.par i{background:#C62828;color:#fff}.mod.par svg{width:36px;height:36px}.mods2 .mod.ges{border-left-color:var(--ok)}.mods2 .mod.chk{border-left-color:#0B7285}.mod.chk i{background:#0B7285;color:#fff}.mods2 .mod.cad{border-left-color:#6A4C93}.mod.cad i{background:#6A4C93;color:#fff}.mods2 .mod i{width:64px;height:64px;font-size:30px;border-radius:16px}.mods2 .mod b{font-size:21px}
 .mods2 .mod::after,#dia::after,#dados::after{content:"›";font-size:26px;color:var(--mut);padding-left:4px}#vl #dia,#vl #dados{grid-template-columns:44px 1fr auto}.mod:disabled::after{content:""}
 .mod svg.kpi{width:38px;height:38px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 2px -6px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--ln)}
@@ -73853,7 +74162,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     (folha da Gestão ou leitor da Manutenção) fecha primeiro. Os módulos não mudam: tudo usa o próprio hash deles. */
  const NAV={d:0,casa(h){h=String(h||'').replace(/^#/,'');return!h||h==='inicio'},
   url(){return location.pathname+location.search},
-  menu(){ls.set(K,'');location.replace(this.url())},
+  menu(){ls.set(K,'');try{sessionStorage.setItem('linha.par.menu','1')}catch(e){}location.replace(this.url())},   /* linha.par.menu: quem abre direto no painel de paradas pediu o menu, só desta vez */
   /* 2.24.0 · fecha a camada de cima: folha (.ov/.modal/.pwa) visível pelo próprio jeito dela (toque fora, depois Fechar/Cancelar), senão some;
      tela modal de rota (aria-modal sem folha) refaz a rota */
   janela(){const vis=e=>e.isConnected&amp;&amp;e.getClientRects().length>0,F=[...document.querySelectorAll('.ov,.modal,.pwa')].filter(e=>vis(e)&amp;&amp;!e.parentElement.closest('.ov,.modal,.pwa')),o=F[F.length-1];
@@ -73877,7 +74186,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
      pon(tt.firstChild,h1?[...h1.childNodes].filter(n=>n!==sb).map(n=>n.textContent).join('').trim():'');pon(tt.lastChild,sb?sb.textContent.trim():'');
      cf.hidden=!a;if(a&amp;&amp;cf.getAttribute('href')!==a.getAttribute('href'))cf.setAttribute('href',a.getAttribute('href'))};
    const app=document.getElementById('app');if(app)new MutationObserver(sinc).observe(app,{childList:true});sinc()}};
- const NOMES={op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários',cad:'Cadastro'};
+ const NOMES={par:'Paradas',op:'Operação',man:'Manutenção',ges:'Indicadores',chk:'Checklist e formulários',cad:'Cadastro'};
  function abrir(id){const h=M[id];if(!h)return;try{sessionStorage.setItem('linha.aberto','1')}catch(e){}if(id==='ges'){ls.set('linha.gestao.uso','1');setTimeout(()=>GD.vez&amp;&amp;GD.vez(),300)}if(id==='op')setTimeout(()=>GD.recadoBuscar(),300);if(id==='chk'&amp;&amp;!MD.oficial())setTimeout(()=>GD.modelos(),0);window.VAC_LINHA={modulo:id,
    receber(){try{sessionStorage.setItem('linha.receber',id)}catch(e){}location.replace(NAV.url())},   /* 2.40.5 · B8: sem NAV.menu(), que apagava o módulo lembrado */
    ir(m){if(M[m]&amp;&amp;!PERF.acessa(m))return PERF.foraDoPerfil(m);try{sessionStorage.setItem('linha.ir',m)}catch(e){}location.replace(NAV.url())},   /* 2.40.8 · abre outro módulo pelo menu, como o Receber por QR */
@@ -74346,6 +74655,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
     throw new Error('Este cadastro'+(nr(m.cadRev)!=null?' (rev '+m.cadRev+')':'')+' é mais antigo que o deste celular'+(nr(ant.cadRev)!=null?' (rev '+ant.cadRev+')':'')+'. Nada foi trocado.');
    PERF.guardar(o,o.genteEm!=null?{geradoEm:o.genteEm,cadRev:o.genteRev}:m);   /* pacote sem gente (plataforma antiga) mantém a guardada */
    AVISO.receber(o.avisos,o.avisos?.geradoEm?o.avisos:m);   /* sem avisos (plataforma antiga) mantém os guardados */
+   PAR.receber(o.painel,o.painel?.geradoEm?o.painel:m);
    const ok=[];if(o.op){localStorage.setItem('mt.cfg',JSON.stringify(o.op));ok.push('Operação')}if(o.man){localStorage.setItem('mm.cfg',JSON.stringify(o.man));ok.push('Manutenção')}
    localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)));PERF.nomes();setTimeout(()=>TURNO.tick(),0);return ok}
  };
@@ -74478,7 +74788,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    return{mt:L('mt.turnos',t=>t.fechado?txMotT(t):'',t=>String(t.data||''),txNomeT),mm:L('mm.atend',txMotA,diaAt,txNomeA)}},
   /* o cadastro como chegou da plataforma (mt.cfg e mm.cfg): o mesmo pacote que Atualizar cadastro aceita */
   cadastro(){const op=lerLS('mt.cfg',null),man=lerLS('mm.cfg',null);if(!op&amp;&amp;!man)return null;const o={a:'linha-cadastro',meta:metaPublica(metaAtual())};if(op)o.op=op;if(man)o.man=man;
-   const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}const av=lerLS(AVISO.KC,null);if(av?.ev)o.avisos=av;return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
+   const g=PERF.base();if(g.gente.length){o.gente=g.gente;o.perfis=g.perfis;o.genteEm=g.geradoEm;if(g.cadRev!=null)o.genteRev=g.cadRev}const av=lerLS(AVISO.KC,null);if(av?.ev)o.avisos=av;const pn=lerLS(PAR.KC,null);if(pn?.botoes)o.painel=pn;return o},   /* genteEm e genteRev: a gente pode ser de um cadastro anterior ao de meta */
   mesclar(o){if(!Array.isArray(o.mt)||!Array.isArray(o.mm)||(o.rt!=null&amp;&amp;!Array.isArray(o.rt)))throw new Error('Os dados do colega vieram incompletos. Transmita de novo.');
    {const por=(L,f)=>{const m=L.map(f).filter(Boolean);return m.length?[m.length,[...new Set(m)].join(', ')]:null},bt=por(o.mt,txMotT),ba=por(o.mm,txMotA);
     if(bt||ba)throw new Error('Os dados do colega vieram com formato inválido ('+[bt?bt[0]+' turno(s): '+bt[1]:'',ba?ba[0]+' atendimento(s): '+ba[1]:''].filter(Boolean).join('; ')+'). Nada foi recebido. Atualize o Linha dos dois celulares e transmita de novo.');
@@ -74870,7 +75180,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   if(!force&amp;&amp;s.url===c.url&amp;&amp;s.ok!==undefined&amp;&amp;idade<(s.sub?6*3600e3:20*60e3))return s;
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
   try{const r=await fetch(c.url,{method:'GET',redirect:'follow',cache:'no-store',signal:ctl.signal}),j=await r.json();
-   const cap={url:c.url,em:new Date().toISOString(),ok:!!(j&amp;&amp;j.ok===true),v:+(j&amp;&amp;j.v)||1,sub:!!(j&amp;&amp;j.ok===true&amp;&amp;j.pdf===true&amp;&amp;j.sub===true),chk:!!(j&amp;&amp;j.ok===true&amp;&amp;j.chk===true),cad:!!(j&amp;&amp;j.ok===true&amp;&amp;j.cadastro===true),pub:j&amp;&amp;j.ok===true&amp;&amp;j.aviso===true&amp;&amp;/^B[A-Za-z0-9_-]{86}$/.test(j.avisoPub)?j.avisoPub:''};   /* Entrega 5b: cad = o receptor aceita o Cadastro (v8, docs/receptor-v8-cadastro.md) */
+   const cap={url:c.url,em:new Date().toISOString(),ok:!!(j&amp;&amp;j.ok===true),v:+(j&amp;&amp;j.v)||1,sub:!!(j&amp;&amp;j.ok===true&amp;&amp;j.pdf===true&amp;&amp;j.sub===true),chk:!!(j&amp;&amp;j.ok===true&amp;&amp;j.chk===true),cad:!!(j&amp;&amp;j.ok===true&amp;&amp;j.cadastro===true),reg:!!(j&amp;&amp;j.ok===true&amp;&amp;j.registros===true),pub:j&amp;&amp;j.ok===true&amp;&amp;j.aviso===true&amp;&amp;/^B[A-Za-z0-9_-]{86}$/.test(j.avisoPub)?j.avisoPub:''};   /* Entrega 5b: cad = o receptor aceita o Cadastro (v8, docs/receptor-v8-cadastro.md) */
    try{localStorage.setItem('linha.bk.cap',JSON.stringify(cap))}catch(e){}return cap}
   catch(e){return{url:c.url,semResp:true,sub:false}}finally{clearTimeout(t)}}
  /* fila de arquivos (PDF) no aparelho: IndexedDB guarda o arquivo até o receptor receber */
@@ -75009,7 +75319,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    if(!a.avisadoEm||Date.now()-Date.parse(a.avisadoEm)>36e5){try{localStorage.setItem('linha.bk.auto',JSON.stringify({...a,tent,falha:new Date().toISOString(),erro:r.erro,avisadoEm:new Date().toISOString()}))}catch(e){}bkToast('Backup automático não enviou ('+r.erro+'). Tento de novo em '+BK_TRY_MIN+' min.',6000)}}
   bkStatus()}
  let bkUltTick=0;
- async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();TURNO.tick();
+ async function bkTick(forcar){if(!bkAtivo())return;if(!forcar&amp;&amp;Date.now()-bkUltTick<60000)return;bkUltTick=Date.now();TURNO.tick();PAR.tick();
   try{await bkAuto()}catch(e){}try{await bkFilaEsvaziar()}catch(e){}try{await bkItens()}catch(e){}try{await AVP.contato();await AVP.conferir()}catch(e){}}
  /* AVISO-MAN (23/12/2026) · o que o técnico deste celular tem aberto no turno dele, pelas regras de celular/avisos-regras. Uma conta só para a lista da
     Manutenção (VAC_MAN_AVISO) e para o lembrete. Só lê os registros; o "N para fechar" do menu (abertoMM) é outra conta e não muda. Pessoa sempre pelo ID.
@@ -75102,7 +75412,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    filhos(app,novo.content)},
   largou(){clearTimeout(this.tD);this.dedo=false;clearTimeout(this.tS);this.tS=setTimeout(()=>{this.tS=0;if(this.dedo)return;const L=[...this.fila];this.fila.clear();for(const[k,f]of L)try{if(f()===false&amp;&amp;!this.fila.has(k))this.fila.set(k,f)}catch(e){}},350)},
   logo(){clearTimeout(this.lg);this.lg=setTimeout(()=>{if(document.visibilityState!=='visible')return;try{this.tick()}catch(e){}},400)},
-  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());if(window.VAC_VIRADA)window.VAC_VIRADA();/* o Histórico aberto troca de dia junto com o relógio dos avisos */this.novidades().catch(()=>{});const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
+  tick(){if(this.dedo)return this.semDedo('tick',()=>this.tick());PAR.lembra();if(window.VAC_VIRADA)window.VAC_VIRADA();/* o Histórico aberto troca de dia junto com o relógio dos avisos */this.novidades().catch(()=>{});const r=this.resumo();if(!r)return;this.guardar(r);const R=this.regras(),J=r.janela,z=this.vez;
    const s=document.querySelector('#vl [data-m="man"] span');if(s){const t=stMan();s.textContent=t||'Atendimento e rotina';s.className=t?'px '+stCor(t):''}
    try{if(window.VAC_MAN_AVISO)window.VAC_MAN_AVISO.atualizar()}catch(e){}
    /* a faixa é da pessoa, do turno e do horário em que saiu: mudou um deles, acabou o "terminando" ou não há mais nada aberto, ela some; senão, os números de agora */
@@ -75137,11 +75447,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    v.querySelector('#avVer').onclick=()=>{const r=z===this.vez?'man':z.rota;sai();this.abrir(r)}},
   /* uma faixa por vez: o lembrete do técnico, depois os avisos do checklist e, sem nenhum, a oferta de ativar os avisos. O lembrete fica de fora no Início da Manutenção com o card do turno e na lista, que já dizem o mesmo */
   EVS:[],ofe:'',OFE:'linha.av.oferta',daVez(){const lista=!!document.getElementById('avLista'),eu=this.eu();if(this.vez&amp;&amp;!lista&amp;&amp;!document.getElementById('avCard'))return this.vez;
-   const aqui=(window.VAC_LINHA||{}).modulo==='chk'?'chk/'+(location.hash.split('/')[1]||''):'',e=this.EVS.find(x=>x.eu===eu&amp;&amp;x.rota!==aqui&amp;&amp;!(x.rota==='man'&amp;&amp;lista));
+   const mod=(window.VAC_LINHA||{}).modulo,aqui=mod==='chk'?'chk/'+(location.hash.split('/')[1]||''):mod==='par'?'par':'',e=this.EVS.find(x=>x.eu===eu&amp;&amp;x.rota!==aqui&amp;&amp;!(x.rota==='man'&amp;&amp;lista));
    return e||(this.ofe&amp;&amp;this.ofe===(window.VAC_LINHA||{}).modulo+location.hash?{k:'oferta',oferta:true,txt:'Quer receber os avisos também com o app fechado?'}:null)},
-  passou(k){this.EVS=this.EVS.filter(x=>x.k!==k);this.por()},
+  passou(k){PAR.fechou(k);this.EVS=this.EVS.filter(x=>x.k!==k);this.por()},
   /* leva ao que o aviso diz: man = lista do que falta; chk/<id> = o checklist; chk e ges = o módulo */
-  abrir(rota){const r=AVP.P&amp;&amp;AVP.P.rota(rota);if(!r)return;const V=window.VAC_LINHA;if(r.mod==='man'&amp;&amp;window.VAC_MAN_AVISO&amp;&amp;V&amp;&amp;V.modulo==='man')return window.VAC_MAN_AVISO.abrir();
+  abrir(rota){if(rota==='par'){const V=window.VAC_LINHA;return V?V.ir('par'):PERF.acessa('par')?(ls.set(K,'par'),abrir('par')):undefined}const r=AVP.P&amp;&amp;AVP.P.rota(rota);if(!r)return;const V=window.VAC_LINHA;if(r.mod==='man'&amp;&amp;window.VAC_MAN_AVISO&amp;&amp;V&amp;&amp;V.modulo==='man')return window.VAC_MAN_AVISO.abrir();
    if(V&amp;&amp;V.modulo===r.mod){if(r.id)location.hash=r.r;return}
    if(M[r.mod]&amp;&amp;!PERF.acessa(r.mod))return PERF.foraDoPerfil(r.mod);if(r.mod==='man'||r.id)try{sessionStorage.setItem('linha.av.abrir',r.id?r.r:'1')}catch(e){}if(V)V.ir(r.mod);else abrir(r.mod)},
   /* avisos novos do checklist e do turno viram faixa, um por vez; o já visto não volta */
@@ -75347,8 +75657,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const dadosPendItens=()=>{const I=envItens(false);return{mt:I.mt,mm:I.mm.filter(a=>!envIncompleto(a)),alt:I.alt,rt:I.rt}};
  const dadosNovos=()=>{try{const I=dadosPendItens();return I.mt.length+I.mm.length+I.alt.length+I.rt.length}catch(e){return 0}};
  const dadosBkDevido=()=>{if(!bkAtivo())return false;if(!bkCfg().auto)return bkEstado().ok!==hojeISO();const a=lerLS('linha.bk.auto',null)||{};return!!(a.falha&amp;&amp;a.falha>String(bkEstado().em||''))};
- const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0)+TURNO.q.n;
- const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(...TURNO.resumo());p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
+ const dadosPend=()=>dadosNovos()+(dadosBkDevido()?1:0)+TURNO.q.n+PAR.n();
+ const dadosResumo=()=>{const n=dadosNovos(),p=[];if(n)p.push(n+' a enviar');p.push(...TURNO.resumo(),...PAR.resumo());p.push(!bkAtivo()?'backup desligado':bkCfg().auto?(dadosBkDevido()?'backup automático falhou':bkEstado().ok===hojeISO()?'backup automático em dia':'backup automático'):(bkEstado().ok===hojeISO()?'backup de hoje feito':'backup de hoje por fazer'));return p.join(' · ')};
  // A cópia precisa voltar intacta antes de retirar registros deste navegador.
  function arquivoLocal(){
   const limite=addDias(hojeISO(),-30),copia={},chaves=['mt.turnos','mm.atend','mm.rotinas'];
@@ -75417,9 +75727,9 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  const stMan=()=>{const o=abertoMM();return o.n?o.n+' para fechar'+(o.at?' · '+o.at+(o.at>1?' atrasados':' atrasado'):fimTurno()):''};
  /* CEL-10 (QA 21/12/2026): com dado guardado em qualquer módulo, pede ao navegador armazenamento persistente (uma vez): com pouco espaço, o Android não apaga turnos e fotos */
  const persistir=()=>{try{if(ls.get('linha.persist')==='1'||!navigator.storage||!navigator.storage.persist)return;
-  if(!['mt.turnos','mm.atend','mm.rotinas'].some(k=>{const v=lerLS(k,[]);return Array.isArray(v)&amp;&amp;v.length}))return;ls.set('linha.persist','1');navigator.storage.persist().catch(()=>{})}catch(e){}};
+  if(!['mt.turnos','mm.atend','mm.rotinas'].some(k=>{const v=lerLS(k,[]);return Array.isArray(v)&amp;&amp;v.length})&amp;&amp;!PAR.L().length)return;ls.set('linha.persist','1');navigator.storage.persist().catch(()=>{})}catch(e){}};
  /* ícone do app: número com o total para fechar (Android e iPhone com o app instalado); some quando zera. Só atualiza quando o lançador aparece. */
- const selo=()=>{try{const n=abertoMM().n+abertosTurnos().length;if(n&amp;&amp;navigator.setAppBadge)navigator.setAppBadge(n);else if(!n&amp;&amp;navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}};
+ const selo=()=>{try{const n=abertoMM().n+abertosTurnos().length+(PAR.aberta()?1:0);if(n&amp;&amp;navigator.setAppBadge)navigator.setAppBadge(n);else if(!n&amp;&amp;navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}};
  /* 2.15.0 · Gestão: sempre ligada (não depende do cadastro); mostra quando chegou a última atualização */
  /* 2.40.8 · cor do estado no menu: âmbar = pendente; vermelho = atrasado ou de ontem ("feche"); verde = Indicadores e Checklist com dados */
  const stCor=t=>/feche|atrasad/.test(t)?'c':'w';
@@ -75437,11 +75747,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     linha.gente; linha.eu é o ID de quem usa este celular e linha.eu.depois='1' diz que a pessoa escolheu Agora não. Sem gente, sem pessoa ou com perfil fora
     do cadastro, os quatro módulos aparecem. Quem usa também assina: ao confirmar, os registros novos saem em nome dela (mt.operador, mm.tec). Só organiza a tela, não é trava de segurança. linha.gente nunca vai a relatório; só a transmissão
     do cadastro entre celulares a leva. Ao Drive vai só Checklist/cadastro.json, publicado pelo ADM sem o nome (TURNO.publicar). */
- const PERF={K:'linha.gente',MODS:['op','man','ges','chk','cad'],TRAB:['op','man','ges','chk'],   /* Entrega 5a: o Cadastro (só consulta) não conta para abrir direto nem para "Seu perfil não tem módulo" (só com ele, o aviso diz que o perfil só tem a consulta) */
+ const PERF={K:'linha.gente',MODS:['op','man','ges','chk','cad'],TRAB:['par','op','man','ges','chk'],   /* Entrega 5a: o Cadastro (só consulta) não conta para abrir direto nem para "Seu perfil não tem módulo" (só com ele, o aviso diz que o perfil só tem a consulta) */
   sa:s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(),
   limpa(o,em,rev){o=o&amp;&amp;typeof o==='object'?o:{};const L=v=>Array.isArray(v)?v.filter(x=>x&amp;&amp;typeof x==='object'):[],s=v=>String(v??'').trim();
    return{geradoEm:s(em),...(rev!=null&amp;&amp;rev!==''&amp;&amp;isFinite(rev)?{cadRev:+rev}:{}),gente:L(o.gente).filter(x=>s(x.id)).map(x=>({id:s(x.id),n:s(x.n)||s(x.id),t:s(x.t),p:s(x.p)})),
-    perfis:L(o.perfis).filter(x=>s(x.c)).map(x=>{const c=x.celular||{};return{c:s(x.c),n:s(x.n)||s(x.c),celular:{...Object.fromEntries(this.MODS.map(k=>[k,c[k]!==false])),enviar:c.enviar===true}}})}},
+    perfis:L(o.perfis).filter(x=>s(x.c)).map(x=>{const c=x.celular||{};return{c:s(x.c),n:s(x.n)||s(x.c),celular:{...Object.fromEntries(this.MODS.map(k=>[k,c[k]!==false])),enviar:c.enviar===true,...(c.par===true?{par:true}:{})}}})}},
   /* a lista guardada, sempre conferida (conteúdo ruim conta como não guardado); refaz a leitura só quando o texto muda */
   guardada(){let t='';try{t=localStorage.getItem(this.K)||''}catch(e){}if(t!==this._t){let g=null;try{g=JSON.parse(t||'null')}catch(e){}this._t=t;this._g=g&amp;&amp;Array.isArray(g.gente)?this.limpa(g,g.geradoEm,g.cadRev):null}return this._g},
   base(){return this.guardada()||(this._m||(this._m=this.limpa(M,(M.meta||{}).geradoEm,(M.meta||{}).cadRev)))},
@@ -75453,7 +75763,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   gente(){return this.base().gente},
   turno(t){return this.gente().filter(x=>x.t===String(t??''))},
   eu(){const id=ls.get('linha.eu').trim();if(!id)return null;const b=this.base(),g=b.gente.find(x=>x.id===id);return g?{...g,perfil:b.perfis.find(x=>x.c===g.p)||null}:null},
-  ve(m){const e=this.eu();return!(e&amp;&amp;e.perfil)||e.perfil.celular[m]!==false},
+  /* par (Paradas): só com a pessoa escolhida e ligado no perfil dela; cadastro anterior, sem o campo, não muda o menu. Parada aberta continua ao alcance de quem marcou */
+  ve(m){const e=this.eu();if(m==='par')return!!e&amp;&amp;(!!(e.perfil&amp;&amp;e.perfil.celular.par)||!!PAR.aberta());return!(e&amp;&amp;e.perfil)||e.perfil.celular[m]!==false},
   envia(){const e=this.eu();return!!(e&amp;&amp;e.perfil)&amp;&amp;e.perfil.celular.enviar===true},
   deve(){return!!this.gente().length&amp;&amp;!this.eu()&amp;&amp;ls.get('linha.eu.depois')!=='1'},
   visiveis(L=this.MODS){return L.filter(k=>M[k]&amp;&amp;this.ve(k))},
@@ -75840,8 +76151,122 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  };
  window.VAC_LINHA_TURNO=Object.fromEntries(['lista','abrir','visao','enviarDoc','evento','foto','verFoto','pendentes','fila','recusados','descartar','sincronizar','ouvir','modelos'].map(k=>[k,(...a)=>TURNO[k](...a)]));
  Object.assign(window.VAC_LINHA_TURNO,{capaz:async()=>{const{ok,motivo}=await TURNO.capaz();return{ok,motivo}},salvarModelo:(m,autor)=>TURNO.modelo({modelo:m},'modelo',autor),apagarModelo:(id,rev,autor)=>TURNO.modelo({apagar:id,rev},'apagado',autor)});
+ /* PAROU-AGORA (01/01/2027) · paradas do operador: guarda e envio. As regras são as do módulo (contratoPainel, em celular/painel); aqui ficam a memória do celular, o cadastro e a
+    conversa com o receptor v9 (regEnviar), para enviar com qualquer módulo aberto. Nada disto entra em turno nem em OEE: vai ao Drive e espera o líder.
+    linha.par = lista de {r,n,est,saiu,conf,erro}; linha.par.maq = {[ID da pessoa]:{c,n}}; linha.painel = o que o cadastro manda (tipo de parada de cada botão e as máquinas principais).
+    A gravação é síncrona e conferida: o toque só conta como feito depois de estar guardado. Cada registro vai sempre com o mesmo id, e o receptor não repete. */
+ const PAR={K:'linha.par',KM:'linha.par.maq',KC:'linha.painel',KE:'linha.par.ainda',KF:'linha.par.fec',LOTE:50,ouvem:new Set(),dz:null,espera:0,t:0,indo:null,mandando:false,erroUlt:'',dif:null,casa:false,
+  IC:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.8h8L21.2 8v8L16 21.2H8L2.8 16V8z"/><path d="M9 9v6M15 9v6"/></svg>',
+  R:(()=>{try{const f=M.par&amp;&amp;M.par.split('/* PAINEL_CONTRATO */')[1];return f?new Function(f+'\nreturn contratoPainel()')():null}catch(e){return null}})(),
+  MOT:{rede:'Sem sinal. Envia sozinho quando voltar.',resposta:'O Drive não confirmou. O app tenta de novo.',receptor:'O Drive ainda não recebe paradas. Avise o líder.',desligado:'Este celular ainda não envia ao Drive. Avise o líder.','outra-pessoa':'O acesso deste celular é de outra pessoa. Avise o líder.',
+   papel:'O acesso deste celular não envia paradas. Avise o líder.',preparar:'O Drive ainda não está pronto. Avise o líder.',invalido:'O Drive não aceitou. Confira a hora e salve de novo.'},
+  motivo(x){return x.erro==='invalido'&amp;&amp;x.campo&amp;&amp;!/Em$|^dia$|^id$/.test(x.campo)?'O Drive não aceitou ('+x.campo+'). Avise o líder.':this.MOT[x.erro]||TURNO.MOT[x.erro]||'O Drive não aceitou. Avise o líder.'},
+  sorte(){return[...crypto.getRandomValues(new Uint8Array(8))].map(x=>(x%36).toString(36)).join('')+(Date.now()%46656).toString(36)},
+
+  /* ---- guarda ---- */
+  /* conteúdo que não dá para ler vai para uma cópia à parte; registro que esta versão não entende fica guardado, fora da conta */
+  cru(){let t=null;try{t=localStorage.getItem(this.K)}catch(e){}if(!t)return[];try{const v=JSON.parse(t);if(Array.isArray(v))return v}catch(e){}try{localStorage.setItem(this.K+'.ruim',t)}catch(e){}return[]},
+  L(){return this.R?this.cru().filter(this.R.valido):[]},
+  /* f(lista) devolve a lista nova; relê antes, porque outra aba pode ter gravado. false = não ficou guardado */
+  grava(f){const C=this.cru(),L=C.filter(this.R.valido),N=f(L);if(N===L)return true;const t=JSON.stringify([...C.filter(x=>!this.R.valido(x)),...this.R.poda(N,Date.now())]);
+   try{localStorage.setItem(this.K,t);if(localStorage.getItem(this.K)!==t)return false}catch(e){return false}return true},
+  NAO:'Não ficou guardado: o celular está sem espaço. Apague fotos ou vídeos e toque de novo.',
+  faz(f){return this.grava(f)?(this.mudou(),{ok:true}):{ok:false,txt:this.NAO}},
+  mudou(){for(const f of[...this.ouvem])try{f()}catch(e){}if(!window.VAC_LINHA&amp;&amp;document.getElementById('dados'))bkStatus();selo();persistir();this.agenda(300)},
+  ouvir(f){this.ouvem.clear();this.ouvem.add(f)},   /* um módulo por vez: o anterior saiu com a página dele */
+
+  /* ---- pessoa, máquina, turno e cadastro ---- */
+  eu:()=>PERF.eu(),id(){return(PERF.eu()||{}).id||''},
+  receber(o,m){if(!o||!o.botoes||typeof o.botoes!=='object')return;const s=v=>String(v??'').trim(),n={geradoEm:s(m.geradoEm),...(m.cadRev!=null&amp;&amp;m.cadRev!==''&amp;&amp;isFinite(m.cadRev)?{cadRev:+m.cadRev}:{}),botoes:Object.fromEntries(['parada','manutencao','insumo','outro'].map(b=>[b,s(o.botoes[b]).slice(0,40)]).filter(x=>x[1])),maqs:(Array.isArray(o.maqs)?o.maqs:[]).map(s).filter(Boolean)},a=lerLS(this.KC,null);
+   if(a&amp;&amp;cadVelho(n,a))return;localStorage.setItem(this.KC,JSON.stringify(n))},
+  cfg(){const c=lerLS(this.KC,null);return c&amp;&amp;c.botoes?c:{botoes:{},maqs:[]}},
+  jor(){const C=PERF.cfgDe('op'),J=AVISO.jornadas();return J.length?{...C,jornadas:J}:C},
+  turno(t){return this.R.turno(this.jor(),t??Date.now(),(PERF.eu()||{}).t)},
+  fimTurno(x){return this.R.turno(this.jor(),this.R.ini(x),(PERF.eu()||{}).t).fim},
+  /* todas = equipamentos ativos do cadastro; top = os principais (sem pai), que a plataforma manda */
+  maqs(){const l=PERF.cfgDe('man').maqs,o=PERF.cfgDe('op').maqsCod,real=k=>!!ls.get(k)||!(M.meta?.site||M.meta?.exigeCadastro),todas=Array.isArray(l)&amp;&amp;l.length&amp;&amp;real('mm.cfg')?l.filter(x=>x&amp;&amp;x.c).map(x=>({c:String(x.c),n:String(x.n||x.c)})):o&amp;&amp;real('mt.cfg')?Object.entries(o).map(([n,c])=>({c:String(c),n})):[],P=new Set(this.cfg().maqs),top=todas.filter(x=>P.has(x.c));return{todas,top:top.length?top:todas}},
+  maq(){const a=this.aberta();if(a)return{c:a.r.maq,n:a.n||a.r.maq};const g=(lerLS(this.KM,null)||{})[this.id()],{top,todas}=this.maqs();if(g&amp;&amp;g.c){const x=todas.find(y=>y.c===g.c);return x||(todas.length?null:g)}return top.length===1?top[0]:null},
+  escolherMaq(m){const o=lerLS(this.KM,null)||{};o[this.id()]={c:m.c,n:m.n};try{localStorage.setItem(this.KM,JSON.stringify(o))}catch(e){return{ok:false,txt:this.NAO}}return{ok:true}},
+  /* motivos = tipos de parada do cadastro, com os que a pessoa mais usa na frente */
+  motivos(sel){const C=PERF.cfgDe('op').motivos,N=new Map();for(const x of this.L())if(x.r.porId===this.id()&amp;&amp;x.r.motivo)N.set(x.r.motivo,(N.get(x.r.motivo)||0)+1);const U=[...N].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+   return[...new Set([...(sel?[sel]:[]),...U,...(Array.isArray(C)?C.map(String):[])])].map(t=>t.slice(0,120))},
+
+  /* ---- o que a tela vê e faz ---- */
+  aberta(){const i=this.id();return this.R&amp;&amp;i?this.R.aberta(this.L(),i):null},
+  acha(id){return this.L().find(x=>x.r.id===id)||null},
+  minhas(){return this.R.minhas(this.L(),this.id(),this.turno(),Date.now())},
+  confira(x){return this.R.confira(x,this.jor())},
+  ditas(){const d=lerLS(this.KE,null);return d&amp;&amp;typeof d==='object'?d:{}},
+  dizer(k){const d=Object.fromEntries(Object.entries(this.ditas()).slice(-20));d[k]=1;ls.set(this.KE,JSON.stringify(d));AVISO.logo()},
+  esquecida(){return this.R?this.R.esquecida(this.aberta(),this.jor(),Date.now(),this.ditas()):null},
+  desfaz(){return this.dz},
+  abreDz(d){clearTimeout(this.tdz);this.dz=d?{...d,dura:this.R.DESFAZ,ate:Date.now()+this.R.DESFAZ}:null;if(d)this.tdz=setTimeout(()=>{this.dz=null;this.mudou()},this.R.DESFAZ)},
+  toque(f){let s=null;if(!this.grava(L=>{s=f(L);return s.L}))return{ok:false,txt:this.NAO};if(s.igual)return{ok:true,igual:true};this.abreDz(s.desfaz);this.mudou();return{ok:true}},
+  marcar(b){const e=this.eu(),m=this.maq(),agora=Date.now(),T=this.turno(agora);if(!e||!m)return{ok:false,txt:'Escolha a pessoa e a máquina.'};
+   return this.toque(L=>this.R.marcar(L,{botao:b,maq:m.c,n:m.n,porId:e.id,aparelho:ls.get(this.K+'.ap'),cod:this.cfg().botoes[b]||'',dia:T.dia,turno:T.t,agora,sorte:this.sorte()}))},
+  voltar(){return this.toque(L=>this.R.voltar(L,this.id(),Date.now()))},
+  desfazer(){const d=this.dz;if(!d)return{ok:true};if(!this.grava(L=>this.R.desfazer(L,d,Date.now())))return{ok:false,txt:this.NAO};this.abreDz(null);this.mudou();return{ok:true}},
+  /* mexer na parada pela lista encerra o Desfazer: ele voltaria por cima do que foi acertado */
+  corrigir(id,o){let s=null;if(!this.grava(L=>{s=this.R.corrigir(L,id,o,Date.now(),t=>this.turno(t),this.sorte());return s.erro?L:s.L}))return{ok:false,txt:this.NAO};if(s.erro)return{ok:false,txt:s.erro};this.abreDz(null);this.mudou();return{ok:true,id:s.x.r.id}},
+  anotar(id,o){return this.faz(L=>this.R.anotar(L,id,o,Date.now()))},
+  apagar(id){const r=this.faz(L=>this.R.apagar(L,id,Date.now()));if(r.ok)this.abreDz(null);return r},
+  mudaMaq(id,m){const r=this.faz(L=>this.R.mudaMaq(L,id,m,Date.now()));if(r.ok)this.abreDz(null);return r},
+  deOutra(){const i=this.id(),x=this.L().find(x=>!x.r.apagado&amp;&amp;!x.r.fimEm&amp;&amp;x.r.porId!==i&amp;&amp;Date.now()-this.R.ini(x)<864e5);return x?PERF.nomeDe(x.r.porId)+' deixou '+(x.n||x.r.maq)+' parada neste celular. Para fechar, troque quem usa em Dados e envio.':''},
+  /* diferença para a hora do Drive, medida no último envio; acertar o relógio com o app aberto já conta */
+  relogio(){const a=this.aberta();if(a&amp;&amp;this.R.passou(this.R.ini(a),Date.now())==null)return'O relógio do celular voltou. Acerte a hora do celular e confira a parada.';if(!this.dif)return'';
+   const d=this.dif.ms+(Date.now()-performance.now()-this.dif.base),m=Math.round(Math.abs(d)/6e4);return m>3?'O relógio deste celular está '+this.R.tempo(m*60)+' '+(d>0?'adiantado':'atrasado')+'. Acerte a hora do celular.':''},
+  n(){return this.L().filter(x=>x.est!=='ok').length},
+  resumo(){const L=this.L(),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;return[...(f?[bkPlural(f,'parada a enviar','paradas a enviar')]:[]),...(r?[bkPlural(r,'parada não aceita','paradas não aceitas')]:[])]},
+  sinal(){const L=this.L().filter(x=>x.r.porId===this.id()),f=L.filter(x=>x.est==='fila').length,r=L.filter(x=>x.est==='recusado').length;
+   if(r)return{c:'c',txt:bkPlural(r,'não aceita','não aceitas')+'. Toque para ver'};if(!f)return L.length?{c:'',txt:'Tudo enviado. Aguardando o líder'}:{c:'',txt:'Toque para ver a lista'};
+   const g=f>1?f+' guardadas':'1 guardada';if(!bkAtivo())return{c:'w',txt:g+' só neste celular'};if(navigator.onLine===false||this.erroUlt==='rede')return{c:'w',txt:'Sem sinal. '+g+', envia depois'};
+   return this.erroUlt&amp;&amp;!this.mandando?{c:'w',txt:g+'. '+(this.MOT[this.erroUlt]||'O app tenta de novo.')}:{c:'w',txt:f>1?'Enviando '+f+'…':'Enviando…'}},
+  situacao(x){if(x.est==='ok')return{c:'',txt:'Enviada. Aguardando o líder'};if(x.est==='recusado')return{c:'c',txt:this.motivo(x)};const g=x.conf?'Mudança guardada':'Guardada';
+   if(!bkAtivo())return{c:'w',txt:g+' só neste celular. Falta ligar ao Drive'};if(navigator.onLine===false||x.erro==='rede')return{c:'w',txt:g+'. Envia quando voltar o sinal'};return{c:'w',txt:g+'. '+(x.erro?this.motivo(x):'Enviando…')}},
+  st(){const a=this.aberta();if(a)return this.R.nome(a.r.botao)+' há '+this.R.tempo(this.R.passou(this.R.ini(a),Date.now()));const m=this.maq();return m?m.n+' produzindo':'Marcar parada com um toque'},
+
+  /* ---- abertura: o app abre no painel, menos quando a pessoa pediu o menu (Home ou Voltar) ou marcou abrir outro módulo ---- */
+  iniciar(){if(!this.R)return;try{if(M.painel)this.receber(M.painel,M.meta||{})}catch(e){}
+   try{this.casa=sessionStorage.getItem('linha.par.menu')==='1';sessionStorage.removeItem('linha.par.menu')}catch(e){}this.aparelho();this.L();
+   /* menu esquecido na tela: ao voltar ao app depois de 5 min, o painel abre de novo */
+   let foi=0;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){foi=Date.now();return}if(foi&amp;&amp;Math.abs(Date.now()-foi)>3e5&amp;&amp;!window.VAC_LINHA&amp;&amp;document.querySelector('#vl>.mods2')&amp;&amp;!document.getElementById('bkm')&amp;&amp;!CAMADA.aberta()&amp;&amp;(this.casa=false,this.direto()))location.replace(NAV.url())})},
+  direto(){if(!this.R||this.casa||!PERF.ve('par'))return false;const u=ls.get(K+'.lembrar')?ls.get(K):'';return!(u&amp;&amp;u!=='par'&amp;&amp;M[u]&amp;&amp;PERF.acessa(u))&amp;&amp;(!!this.maq()||!PWA.pode())},
+  /* código do aparelho: o mesmo da fila do checklist */
+  async aparelho(){if(ls.get(this.K+'.ap'))return;let id='';try{await TURNO.tx('readwrite',async(S,q)=>{const a=await q(S('conf').get('aparelho'))||{k:'aparelho',id:TURNO.cod('cel'),seq:0};S('conf').put(a);id=a.id})}catch(e){id=TURNO.cod('cel')}if(!ls.get(this.K+'.ap'))ls.set(this.K+'.ap',id)},
+
+  /* ---- esquecida aberta: faixa em qualquer módulo e no menu (no painel ela já está na tela) ---- */
+  lembra(){const q=this.esquecida(),k=q?'par|'+q.k+'|'+(q.passou?'depois':'antes'):'',ja=ls.get(this.KF)===k;AVISO.EVS=AVISO.EVS.filter(x=>x.rota!=='par'||x.k===k);
+   if(q&amp;&amp;!ja&amp;&amp;!AVISO.EVS.some(x=>x.k===k))AVISO.EVS.unshift({k,eu:AVISO.eu(),rota:'par',titulo:'',txt:(q.x.n||q.x.r.maq)+' parada desde '+this.R.quando(this.R.ini(q.x),Date.now())+'. Ainda está?'})},
+  fechou(k){if(/^par\|/.test(k))ls.set(this.KF,k)},
+
+  /* ---- envio ---- */
+  async post(porId,ap,registros,ms=40000){const c=bkCfg(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms),i=Date.now();let j=null;
+   try{const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.token,acao:'regEnviar',aparelho:ap,porId,enviadoEm:new Date().toISOString(),reg:{registros}}),redirect:'follow',cache:'no-store',signal:ctl.signal});
+    try{j=await r.json()}catch(e){return{ok:false,erro:'resposta'}}}catch(e){return{ok:false,erro:ctl.signal.aborted?'resposta':'rede'}}finally{clearTimeout(t)}
+   if(!j||typeof j!=='object')return{ok:false,erro:'resposta'};
+   if(!(+j.v>=9)&amp;&amp;j.erro!=='token'&amp;&amp;j.erro!=='config'){try{localStorage.removeItem('linha.bk.cap')}catch(e){}return{ok:false,erro:'receptor'}}
+   const s=Date.parse(j.agora||''),f=Date.now();if(Number.isFinite(s)&amp;&amp;f>=i&amp;&amp;f-i<ms)this.dif={ms:(i+f)/2-s,base:f-performance.now()};
+   return j.ok===true&amp;&amp;Array.isArray(j.resultados)?j:{ok:false,erro:/^[a-z][a-z-]*$/.test(j.erro||'')?j.erro:'resposta'}},
+  async capaz(){if(!bkAtivo())return'desligado';if(navigator.onLine===false)return'rede';const s=lerLS('linha.bk.cap',null)||{},c=await bkCap(!(s.url===bkCfg().url&amp;&amp;s.reg===true));return c.semResp?'rede':c.reg?'':'receptor'},
+  /* espera o Desfazer passar: toque errado desfeito na hora nem chega ao Drive */
+  preso(x){return!!this.dz&amp;&amp;(x.r.id===this.dz.novo||x.r.id===this.dz.antes)},
+  tick(){this.espera=0;return this.esvaziar()},
+  agenda(ms){clearTimeout(this.t);this.t=setTimeout(()=>{this.t=0;this.esvaziar()},ms)},
+  esvaziar(){if(!this.R)return Promise.resolve();if(this.indo)return this.indo;const f=()=>this.rodada();
+   return this.indo=(navigator.locks?.request?navigator.locks.request('linha-par',f):f()).catch(()=>'resposta').then(e=>{this.indo=null;this.mandando=false;const era=this.erroUlt;this.erroUlt=e||'';if(era!==this.erroUlt)for(const g of[...this.ouvem])try{g()}catch(x){}
+    if(!this.L().some(x=>x.est==='fila'&amp;&amp;!this.preso(x)))return;if(!e)return this.agenda(500);if(e!=='desligado'&amp;&amp;navigator.onLine!==false){this.espera=Math.min(300e3,this.espera?this.espera*2:30e3);this.agenda(this.espera)}})},
+  async rodada(){const F=()=>this.L().filter(x=>x.est==='fila'&amp;&amp;!this.preso(x));if(!F().length)return'';const e=await this.capaz();if(e)return e;await this.aparelho();const ap=ls.get(this.K+'.ap')||'cel-'+this.sorte();
+   for(const p of new Set(F().map(x=>x.r.porId))){let V=F().filter(x=>x.r.porId===p).slice(0,this.LOTE);const I=new Set(V.map(x=>x.r.id));if(!I.size)continue;
+    /* antes de sair fica marcado que saiu: com a resposta perdida, apagar e desfazer ainda avisam o Drive */
+    if(!this.grava(L=>L.map(x=>I.has(x.r.id)?{...x,saiu:true,r:x.r.aparelho?x.r:{...x.r,aparelho:ap}}:x)))return'resposta';V=this.L().filter(x=>I.has(x.r.id));this.mandando=true;this.erroUlt='';
+    const regs=V.map(x=>x.r),j=await this.post(p,ap,regs);
+    this.grava(L=>j.ok?this.R.responde(L,regs,j.resultados,Date.now()):L.map(x=>I.has(x.r.id)&amp;&amp;x.est==='fila'?{...x,erro:j.erro}:x));for(const g of[...this.ouvem])try{g()}catch(x){}if(!window.VAC_LINHA&amp;&amp;document.getElementById('dados'))bkStatus();
+    if(!j.ok)return j.erro;const s=j.resultados.find(r=>r&amp;&amp;r.ok===false&amp;&amp;(r.tentar||this.R.SEGURA.includes(r.erro)));if(s)return s.erro||'resposta';if(!j.resultados.length)return'resposta'}
+   this.espera=0;return''}
+ };
+ window.VAC_PARADAS=PAR.R?PAR:null;
  /* módulo que abre sem passar pelo menu: o único do perfil ou o último usado (se a pessoa marcou); instalação, backup devido e aviso vêm antes */
- const destino=()=>{const u=PERF.so()||(ls.get(K+'.lembrar')?ls.get(K):'');return!bkAviso&amp;&amp;u&amp;&amp;M[u]&amp;&amp;PERF.acessa(u)&amp;&amp;!semCadDe(u)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido()?u:''};
+ const destino=()=>{if(PAR.direto())return'par';const u=PERF.so()||(ls.get(K+'.lembrar')?ls.get(K):'');return!bkAviso&amp;&amp;u&amp;&amp;M[u]&amp;&amp;PERF.acessa(u)&amp;&amp;!semCadDe(u)&amp;&amp;!PWA.pode()&amp;&amp;!bkDevido()?u:''};
  /* 2.46.0 · LINHA-INICIO: versão na pílula do cabeçalho; o toque abre "Sobre a versão" com o que existe neste celular (o que falta não aparece,
     nunca vira zero). Na página publicada, Verificar agora lê versao.json do próprio site (sem recarregar); a pílula ganha um ponto quando
     há versão nova, e só "Atualizar agora", tocado pela pessoa, recarrega. No Linha.html por arquivo, a versão nova vem num arquivo novo. */
@@ -75894,7 +76319,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
    ${sc?'<div class="aviso" id="semcad">Sem cadastro da linha: receba em Dados e envio › Atualizar cadastro ou dia.</div>':''}
    ${PERF.avisos()}
-   <div class="mods2">${M.op&amp;&amp;PERF.ve('op')?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
+   <div class="mods2">${M.par&amp;&amp;PERF.ve('par')?'<button class="mod par" data-m="par"><i>'+PAR.IC+'</i><div><b>Paradas</b><span'+(PAR.aberta()?' class="px c"':'')+'>'+esc(PAR.st())+'</span></div></button>':''}${M.op&amp;&amp;PERF.ve('op')?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man&amp;&amp;PERF.ve('man')?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>'+CHAVE+'</i><div><b>Manutenção</b><span'+(stMan()?' class="px '+stCor(stMan())+'"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
    ${M.ges&amp;&amp;PERF.ve('ges')?'<button class="mod ges" data-m="ges"><i>'+KPI+'</i><div><b>Indicadores</b><span'+(stGes()?' class="px k"':'')+'>'+esc(stGes()||'Resumo da fábrica, só leitura')+'</span></div></button>':''}
    ${M.chk&amp;&amp;PERF.ve('chk')?'<button class="mod chk" data-m="chk"><i>☑</i><div><b>Checklist e formulários</b><span'+(stChk()?' class="px k"':'')+'>'+esc(stChk()||'Receba os modelos da plataforma')+'</span></div></button>':''}
@@ -75926,10 +76351,12 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  addEventListener('popstate',()=>{if(window.VAC_LINHA)return;CAMADA.minha=false;if(CAMADA.pulo){CAMADA.pulo=false;return}if(CAMADA.aberta())CAMADA.fechar()});
  try{if(history.state&amp;&amp;history.state.vacCam)history.replaceState(null,'',location.href)}catch(e){}
  try{const ob=new MutationObserver(()=>CAMADA.sinc());ob.observe(document.body,{childList:true});const vl=document.getElementById('vl');if(vl)ob.observe(vl,{childList:true})}catch(e){}
- PERF.iniciar();AVISO.iniciar();bkPreparar();
+ PERF.iniciar();AVISO.iniciar();PAR.iniciar();bkPreparar();
  /* toque na notificação com o app fechado: ./?av=man, chk, chk/<id> ou ges. O parâmetro sai do endereço antes de NAV.url(), senão Home e recarregar abririam o aviso de novo */
  try{const q=new URLSearchParams(location.search);if(q.has('av')){const r=AVP.P&amp;&amp;AVP.P.rota(q.get('av'));q.delete('av');history.replaceState(history.state,'',location.pathname+(q.size||[...q].length?'?'+q:''));
   if(r&amp;&amp;M[r.mod]){sessionStorage.setItem('linha.ir',r.mod);if(r.mod==='man'||r.id)sessionStorage.setItem('linha.av.abrir',r.id?r.r:'1')}}}catch(e){}
+ /* o painel espera a página acabar de carregar: aberto no meio dela, o navegador soma as duas telas em vez de trocar, e o visual do menu sobra no painel */
+ const abrirJa=u=>{if(u==='par'&amp;&amp;document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>abrir(u),{once:true});else abrir(u)};
  /* 2.26.0 · seleção em lote da Manutenção: "☁ Plataforma" volta ao menu e abre o Enviar só com os atendimentos escolhidos */
  let envSo=null;try{envSo=JSON.parse(sessionStorage.getItem('linha.envp.so')||'null');sessionStorage.removeItem('linha.envp.so')}catch(e){}
  if(Array.isArray(envSo)&amp;&amp;envSo.length){ENVP.todos=false;ENVP.fora.clear();ENVP.so=new Set(envSo.map(String));menu();enviar();bkAutoLigar();GD.ligar();return}
@@ -75938,10 +76365,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  if(irReceber==='chk'||irReceber==='ges'){menu();if(PERF.ve(irReceber))receber(irReceber);else PERF.foraDoPerfil(irReceber);bkAutoLigar();GD.ligar();return}
  let irM='';try{irM=sessionStorage.getItem('linha.ir')||'';sessionStorage.removeItem('linha.ir')}catch(e){}
  if(irM&amp;&amp;M[irM]&amp;&amp;!PERF.acessa(irM)){menu();PERF.foraDoPerfil(irM);bkAutoLigar();GD.ligar();return}
- if(irM&amp;&amp;M[irM]&amp;&amp;!semCadDe(irM)){abrir(irM);bkAutoLigar();GD.ligar();return}
+ if(irM&amp;&amp;M[irM]&amp;&amp;(irM==='par'||!semCadDe(irM))){abrirJa(irM);bkAutoLigar();GD.ligar();return}
  /* 0.10 · com o popup de instalação a mostrar, o menu abre primeiro (abrir o módulo direto trocaria a página e levaria o popup junto) */
  /* 2.4.0 · com o backup do dia por fazer, o menu abre primeiro (o popup do backup é da home); depois de enviado, volta a abrir direto */
- if(PERF.deve())PERF.tela();else{const u=destino();if(u){ls.set(K,u);abrir(u)}else{menu();bkTalvez()}}
+ if(PERF.deve())PERF.tela();else{const u=destino();if(u){ls.set(K,u);abrirJa(u)}else{menu();bkTalvez()}}
  bkAutoLigar();GD.ligar();
 })();
 </script>
@@ -78914,14 +79341,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.15",
-      "sha256": "c539eb3c3731309b71d1c8177292b28b27dc88d3b5a5b399fcff1c68224be71b",
-      "bytes": 2057407
+      "sha256": "0557d26b65a26985c0e7c6354e0291a81bfde3866b77f8b118c8f689a9e3f8e3",
+      "bytes": 2060870
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "451536137212ce16228aee05f8cd4aa013124904504a4d740a6ba867c8caa53f",
+  "enginesSha256": "b2193548c5568274353a54e47c96aedb6eb3d0dcfa471a810c3bfacb98b7ed98",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
