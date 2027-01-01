@@ -45829,7 +45829,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
     ops.forEach(op=>applyOp(D,op));
-    ops.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
+    const recusadas=new Set(ops.filter(op=>osRecusada(op,D))),feito=ops.filter(op=>!recusadas.has(op));   /* conclusão recusada não alterou nada: sem linha na auditoria nem entre as confirmadas (voltaria à fila como perdida) */
+    feito.forEach(op=>D.auditoria.push({em:op.em,por:op.por,k:op.k,id:op.id,ref:(op.it&amp;&amp;(op.it.id||op.it.codigo))||op.ac||op.cod||''}));const cortadas=D.auditoria.length>5000?D.auditoria.splice(0,D.auditoria.length-5000):[],lote=vacHistoricoAuditoria.preparar('base',cortadas);   /* P4 · o que sai da lista ativa vai para o histórico depois da confirmação; HIST-2: guardado antes de gravar (a releitura que falha não perde) */
     if(fresh&amp;&amp;await this.backupDiario(fresh)){let ag=null;try{ag=await this.ler()}catch(e){}if(!ag||JSON.stringify(ag)!==JSON.stringify(fresh))continue}   /* COPIA-DIA (23/12/2026): a cópia do dia fica entre a leitura e a escrita; se ela foi gravada agora, relê: base que mudou nesse tempo volta ao início e a fila é reaplicada sobre ela (antes o que outra estação gravava ali saía do arquivo) */
     segue();D.rev=revAntes+1;D.revBy=user()||'?';D.revAt=new Date().toISOString();D.revId=uid('r');D.appVersion=APP_VERSION;
     try{D.exports=calcExports(D)}catch(e){console.warn('exports',e)}
@@ -45837,7 +45838,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}segue();
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
-    vacConfirmou(ops,D,fresh);osRecusadas(ops,D);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
+    vacConfirmou(feito,D,fresh);osRecusadas([...recusadas],D);if(this.fila)this.fila.confirmar(feito);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
   }catch(e){if(!vale()||e&amp;&amp;e.vacVencida){if(this.queue.length&amp;&amp;this.dir&amp;&amp;this.perm)this.again=true;return}   /* o que está na fila é da pasta de agora: grava em seguida (finally) */
@@ -46654,7 +46655,8 @@ function mudaOS(o,para,ap){if(o.status===para)return;const f={status:para};if(pa
 /* MAN-TEMPO (01/01/2027) · concluir no computador pergunta o que foi feito e o tempo de conserto. Nada é obrigatório: em branco conclui como sempre, sem apontamento.
    Situação, apontamento e histórico vão numa alteração só. No Concluir a base é lida de novo: se outra estação mudou a OS, avisa, não grava e a janela fica com o texto.
    Sem conseguir ler (ou se a outra gravou nesse instante), a alteração na fila não passa por cima de OS concluída ou cancelada (applyOp › soAberta) e osRecusadas mostra o que ficou de fora */
-function concluirOS(o){const id=o.id,visto=o.status,dig=($('#apNovo')?.value||'').trim(),S=somaTempos(atendimentosDaOS(o));
+function concluirOS(o){const ja=$('.mod-bg #ocFeito');if(ja)return ja.focus();   /* pelo teclado dá para chegar ao botão de trás: uma janela de Concluir por vez */
+ const id=o.id,visto=o.status,dig=($('#apNovo')?.value||'').trim(),S=somaTempos(atendimentosDaOS(o));
  janela({titulo:'Concluir '+id,ok:'Concluir OS',corpo:`<p class="small muted">${esc(o.titulo)}. Os dois campos são opcionais.</p><div class="fgrid"><label class="wf">O que foi feito<textarea id="ocFeito" rows="3" placeholder="ex.: troca da mola e ajuste da guia">${esc(dig)}&lt;/textarea></label>
   <label>Tempo de conserto (min)<input id="ocMin" inputmode="numeric" autocomplete="off" aria-describedby="ocDica"></label><div class="row oc-at" role="group" aria-label="Tempos comuns">${[[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']].map(([v,n])=>`<button type="button" class="b sm" data-ocmin="${v}">${n}</button>`).join('')}</div></div>
   <p class="small muted" id="ocDica">${S.conserto!=null?'O celular já informou '+esc(durM(S.conserto))+' de conserto. Preencha só o que foi feito depois. ':''}Só o tempo de mão na máquina, sem a espera. Não muda o MTTR, que vem das paradas.</p>`,
@@ -46667,7 +46669,8 @@ function concluirOS(o){const id=o.id,visto=o.status,dig=($('#apNovo')?.value||''
   const em=new Date().toISOString();if($('#apNovo')&amp;&amp;$('#apNovo').value.trim()===dig)$('#apNovo').value='';
   mudaOS(n,'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
 /* conclusão que esperava na fila e encontrou a OS já concluída ou cancelada no arquivo: nada foi alterado; o que a pessoa digitou aparece para ela decidir */
-function osRecusadas(ops,D){for(const op of ops){if(!op.soAberta||D.eventos.some(e=>e.id===op.id))continue;const o=D.os.find(x=>x.id===op.ac);if(!o)continue;
+const osRecusada=(op,D)=>!!op.soAberta&amp;&amp;!D.eventos.some(e=>e.id===op.id)&amp;&amp;D.os.some(o=>o.id===op.ac);
+function osRecusadas(ops,D){for(const op of ops){const o=D.os.find(x=>x.id===op.ac);
  const ap=op.ap,dig=ap?[ap.txt,ap.consertoMin!=null?'conserto '+durM(ap.consertoMin):''].filter(Boolean).join(' · '):'';
  toast(`${o.id} já estava ${osNome(o.status)} em outra estação. Nada foi alterado.`,1);
  janela({titulo:o.id+' não foi concluída daqui',ok:'Entendi',corpo:`<p>Outra estação já tinha deixado a OS como <b>${esc(osNome(o.status))}</b>. Nada foi alterado.</p>${dig?`<p>O que você digitou e não foi gravado: “${esc(dig)}”. Se fizer falta, registre em “O que foi feito”, na OS.</p>`:''}`,acao:()=>{}})}}
@@ -80021,8 +80024,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.7",
-      "sha256": "6f060f972027060b9b33a76569b53e5efc99146b5bf8c9f1eb889db4faa5fec1",
-      "bytes": 1119318
+      "sha256": "44dc4af8942c71ac8f1fa60a4e6ddb8698601a13e863dfdd72e234b0dd1b77cb",
+      "bytes": 1119740
     },
     {
       "id": "inic",
@@ -80056,7 +80059,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "abdbce739a4b571fcef19688d50a8e7d2da572e575bf27a2e8cfb78a1bbc8385",
+  "enginesSha256": "b0efefdbb15f1279e906b456026caa5b21fac0a02010115cc9fd6c513dc3c773",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
