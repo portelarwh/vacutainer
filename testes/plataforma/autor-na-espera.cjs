@@ -18,7 +18,7 @@ const FAM = {
   padrao: { livre: 'vacPagina.conectado()&&!Store.saving&&!Store.queue.length', base: 'Store.data', fila: 'Store.queue.length', aud: 'b.auditoria.map(a=>[a.id||a.qid||a.em+a.txt,a.por||""])' },
   adm: { livre: 'Store.mode==="pasta"&&!Store.pending&&Cad.fonte==="pasta"&&!Cad.gravando&&!Cad.fila.length', base: 'Store.B', fila: '+Store.pending', aud: 'b.audit.filter(a=>/^(Logo enviada|Base restaurada)/.test(a.a)).map(a=>[a.t+a.a,a.u||""])' },
   cad: { livre: 'Store.mode==="pasta"&&!Store.pending&&Cad.fonte==="pasta"&&!Cad.gravando&&!Cad.fila.length', base: 'Cad.D', fila: 'Cad.fila.length', aud: 'b.auditoria.map(a=>[a.id||a.em,a.por||""])' },
-  waste: { livre: 'ST.mode==="pasta"&&!ST.pending&&!(ST.gravando>0)', base: 'B', fila: '+ST.pending', aud: 'b.audit.map(a=>[a.t+a.a,a.u||""])' },
+  waste: { livre: 'ST.mode==="pasta"&&!ST.pending&&!(ST.gravando>0)&&!vacEspera.conecta.ativa()', base: 'B', fila: '+ST.pending', aud: 'b.audit.map(a=>[a.t+a.a,a.u||""])' },
   gel: { livre: 'S.mode==="file"&&!!FS.base&&!FS.pending.length&&!FS.busy&&!FS.lendo', base: 'snapshotData()', fila: 'FS.pending.length', aud: 'b.events.map(e=>[e.id,e.resp||""])' },
   oee: { livre: 'Store.S.mode==="pasta"&&!!Store.S.db&&!Store.S.dirty&&!Store.S.saving', base: 'Store.S.db', fila: '+Store.S.dirty', aud: 'b.auditLog.map(a=>[a.id,a.user||""])' },
 };
@@ -121,7 +121,7 @@ const caso = (m, nome, abas, muda) => { const X = M[m], F = FAM[X.fam || 'padrao
     window.avisos = () => new MutationObserver(() => { const t = (document.body.innerText.match(/[^\n]*A pessoa mudou[^\n]*/) || [])[0]; if (t) parent.__av.push(t); }).observe(document.body, { childList: true, subtree: true });
     const le1 = new Function('b', le), base = new Function('return ' + F.base), fila = new Function('return ' + F.fila); parent.__tela = () => ({ ...le1(base()), fila: fila() }); }, [X.trava, X.modo, X.le, GANCHO[X.modo], F]);
   if (X.fam === 'oee') await f.evaluate(n => vacAoTrocarUsuario(n), NOME);   /* o quadro abriu antes de a sessão do teste existir */ await X.abre(f, A); await livre(); const antes = await noArquivo(); assert.equal(await f.evaluate(() => vacPessoa.eu().id), ANA);
-  await f.evaluate(() => { window.__porta = new Promise(r => { parent.__solta = () => { window.__porta = null; r(); }; }); }); await X.age(f, A); await f.waitForFunction(() => window.__presa);
+  await f.evaluate(() => { parent.__av.length = 0;   /* o que a tela disse no preparo não é resposta da ação */ window.__porta = new Promise(r => { parent.__solta = () => { window.__porta = null; r(); }; }); }); await X.age(f, A); await f.waitForFunction(() => window.__presa);
   if (muda) await muda({ A, B, conta, descarta, sessao });
   /* o quadro de quem clicou é lido na hora em que a espera termina: com outra pessoa, a casca troca o quadro logo depois */
   const tela = await A.p.evaluate(async () => { let u; __solta(); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 50)); try { u = __tela(); } catch (e) { } if (__av.length) break; } return u; });
