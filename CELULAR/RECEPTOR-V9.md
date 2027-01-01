@@ -34,6 +34,8 @@ resposta { ok: true, agora, v: 9, … }   ou   { ok: false, erro, agora, v: 9, �
 | `<bloco>` | `ac` nas ações `acesso*`, `reg` nas `reg*`, `adm` nas `adm*` |
 | Datas e horas | Dia `AAAA-MM-DD`. Instante ISO 8601 com fuso: `2027-01-04T10:20:00.000Z` ou `…-03:00` |
 
+**Só texto decide acesso.** `acao`, `token`, `aparelho`, `porId` e `nome` são texto; `sub` é texto ou lista de textos; em `item`, `k`, `id`, `dia` e `editadoEm` são texto e `apagado` é `true` ou `false`. Lista, objeto ou número no lugar responde `invalido` com o `campo`, em qualquer ação e com qualquer token. O mesmo vale dentro de `ac`. O GET não lê nada do pedido.
+
 **GET** ganha `acesso: true`, `acessoPronto` (já rodou `prepararAcesso`) e `registros: true`. A entrega 8 acrescenta `juntar: true` e `publicar: true`.
 
 **Erros que valem em toda ação nova ou com a chave:**
@@ -56,7 +58,7 @@ Chave do celular: `vk1.<id com 32 hex>.<segredo com 64 hex>`. Vai no campo `toke
 
 | Ação | `TOKEN` | `TOKEN_LEITURA` | Chave `pessoa` | Chave `adm` |
 |---|---|---|---|---|
-| Gravar e apagar (POST comum) | Como na v8 | Não | `backup-linha-*.json` na raiz; arquivos em `Técnicos/<pessoa>` e `Operação/<pessoa>`; apaga só `item-*` | Como o `TOKEN` |
+| Gravar e apagar (POST comum) | Como na v8 | Não | `backup-linha-*.json` na raiz; itens e PDFs em `Técnicos/<pessoa>` e `Operação/<pessoa>`; outro arquivo, só na própria pasta; apaga só `item-*`. Regras do item abaixo | Como o `TOKEN` |
 | `listar`, `ler` | Como na v8, menos `ADM/` | Como na v8, menos `Gestao/cadastro.json` e `Gestao/dia.json` | `Gestao`, `Gestao/equipe` e PDFs de `Técnicos/<pessoa>` | Tudo, com `ADM/` |
 | `chk*` | Como na v8 | Não | Sim, menos `chkCadastro` | Sim |
 | `aviso*` | Como na v8 | Não | Sim, menos `avisoConfig` | Sim |
@@ -68,8 +70,12 @@ Chave do celular: `vk1.<id com 32 hex>.<segredo com 64 hex>`. Vai no campo `toke
 
 - **O `TOKEN` não cria convite nem abre `ADM/`**, porque hoje está em todos os celulares e já vazou uma vez. Ele convive com as chaves até todos ativarem; depois, o responsável apaga a propriedade `TOKEN`.
 - **A chave responde só pelo dono.** Resposta de outra pessoa que ficou na fila do celular volta `outra-pessoa` naquele evento; as demais entram.
+- **Item com a chave `pessoa`:** o nome do arquivo tem de ser o de `k` e `id` (`item-mm-<id>.json`, como o Linha já monta) e o `id` do conteúdo tem de ser o do `item`; senão, `item`. Dono é `tecId` (`mm`, `rt`) ou `opId` (`mt`) do que **já está no Drive**; sem dono, qualquer um mexe.
+  - Mudar item de outra pessoa: `outra-pessoa`. A mesma edição, reenviada por um colega, responde `antigo: true` e nada muda.
+  - Apagar item de outra pessoa: `ok: true` com `mantido: true`. Nada é apagado; o celular só tira da fila.
+  - Item novo na pasta de um colega continua aceito. PDF com o mesmo nome na pasta de um colega entra ao lado, sem tirar o anterior.
 - `ADM/` e `Registros/` não aceitam o POST comum, nem com a chave `adm`.
-- **Três diferenças da v8 com os tokens:** `ADM/` fechada, `Registros/` sem o POST comum e os dois arquivos com nomes da equipe fora do `TOKEN_LEITURA`. O resto é igual (teste `receptor-acesso`).
+- **Quatro diferenças da v8 com os tokens:** `ADM/` fechada, `Registros/` sem o POST comum, os dois arquivos com nomes da equipe fora do `TOKEN_LEITURA` e a regra de só texto (seção 1). O resto é igual (teste `receptor-acesso`).
 
 ## 3. Convite e ativação
 
@@ -85,7 +91,7 @@ ac: { porId, papel: 'pessoa' | 'adm' }          papel ausente = 'pessoa'
 - Vale 7 dias e um uso. O código, com 6 dígitos e zeros à esquerda, só aparece nesta resposta. Resposta perdida: convidar de novo.
 - Um convite pendente por pessoa: o novo cancela o anterior (`trocou` = quantos). Celular já ativo não muda.
 - **Link:** `<página do Linha>#convite=<id>`. O `#` não vai ao servidor. O código vai na mensagem, fora do link.
-- Erro próprio: `grande` (240 registros; cancelado e vencido saem da lista depois de 90 dias).
+- Erro próprio: `grande` (240 registros, ou menos se os textos forem muito longos): cancele celulares que não são mais usados. O cancelado e o vencido saem da lista depois de 90 dias; com a lista cheia, depois de 7. O convite só sai se houver espaço para ativá-lo.
 
 ### 3.2 `acessoAtivar` (sem token)
 
@@ -104,13 +110,15 @@ ac: { porId,   codigo, senha, pedido, rotulo }      iPhone, na Tela de Início: 
 
 - **Resposta perdida:** repetir com o mesmo `pedido`. Volta a mesma chave, com `repetido: true`, por 7 dias e só até o primeiro uso dela. Se a senha mudou entre as tentativas, vale a última. Ao receber a chave, guardar e apagar o `pedido`.
 - Nem link, nem ID, nem código sozinho traz a chave. São 5 erros de código pelo link e 5 pelo ID, contados à parte: quem tenta adivinhar pelo ID não derruba o link.
+- **Pelo ID, todo erro é `codigo`**, com ou sem convite e também depois de bloqueado. Texto do app: "Código errado ou convite bloqueado. Confira ou peça outro ao ADM."
+- **Sugestão para a entrega 9:** no iPhone, aceitar também colar o link do convite; assim a ativação usa o `convite`, e não o ID.
 - No iPhone, aberto no navegador, o app **não** ativa: manda adicionar à Tela de Início. Ativar ali gastaria o convite no lugar errado.
 
 | `erro` | Quando |
 |---|---|
-| `codigo` | Código errado (`restam`, só pelo link) ou, pelo ID, pessoa sem convite: a resposta é a mesma |
+| `codigo` | Código errado (`restam`, só pelo link) ou, pelo ID, pessoa sem convite ou bloqueada |
 | `convite-invalido` | O id do link não existe |
-| `convite-bloqueado`, `convite-vencido`, `convite-usado`, `convite-cancelado` | Pedir outro ao ADM |
+| `convite-bloqueado` (só pelo link), `convite-vencido`, `convite-usado`, `convite-cancelado` | Pedir outro ao ADM |
 | `senha-fraca` | 4 números iguais ou em sequência (`1111`, `1234`, `4321`). Não conta como erro |
 
 ### 3.3 `acessoListar` e `acessoCancelar` (adm)
@@ -138,6 +146,7 @@ acessoTrocarSenha  ac: { atual, nova }  → { repetido? }
 
 - Precisa da chave. O app não guarda a senha, nem em resumo. Não é a senha da plataforma.
 - 5 erros seguidos bloqueiam por 5 minutos, para conferir e para trocar: `senha` traz `restam`; `senha-bloqueada` traz `ate` e `faltamS`. A chave continua valendo para enviar dados: bloqueio de senha nunca segura registro.
+- Cada pedido de troca vale um palpite. Repetir a troca com a mesma `atual` e a mesma `nova` responde `repetido: true` (resposta perdida).
 - Sem rede não há como conferir; o que fazer nesse caso é da entrega 9.
 
 ## 5. Registros do celular
@@ -299,6 +308,6 @@ O celular lê `Gestao/atualizacao.json` ao abrir e baixa só a parte com `sha256
 
 - **Senha e código identificam, não blindam.** Quem tem o celular desbloqueado tem a chave.
 - Quem sabe o endereço do receptor e o ID de alguém pode gastar as 5 tentativas pelo ID. O link continua valendo; no iPhone, o ADM convida de novo.
-- A chave `pessoa` grava na pasta de um colega (`Técnicos/<outro>`), como hoje: um técnico reenvia o atendimento do outro.
+- A chave `pessoa` cria item novo na pasta de um colega (`Técnicos/<outro>`), como hoje: um técnico envia o atendimento do outro. Depois disso só o dono muda. O nome do backup na raiz não diz a pessoa: uma chave pode regravar o backup de outro celular.
 - As 16 gavetas das propriedades guardam até 240 convites e celulares. Publicar com outra conta Google mantém os registros; copiar o código para outro projeto não leva.
 - Nada disto rodou no Google: só no simulador. Testes `receptor-acesso` e `receptor-registros`.
