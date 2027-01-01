@@ -32,6 +32,14 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   await f.waitForFunction(() => !Store.S.dirty && !Store.S.saving, null, { timeout: 60000 });
   conf('o servidor leu as 5 corridas', await f.evaluate(() => corridas), 5);
 
+  /* o número da lista é o da gravação em que ela sai: com o número da gravação anterior, o celular ficaria com a lista velha */
+  const numero = () => f.evaluate(async () => { const b = JSON.parse(Store.serialize(Store.S.db)), h = await (await Store.S.backend.dir.getDirectoryHandle('00. Bases')).getFileHandle('oee-vacutainer-base.json'), a = JSON.parse(await (await h.getFile()).text()); return { base: a.databaseVersion, lista: a.exports.lotesDia.versao, tela: b.databaseVersion }; });
+  const n0 = await numero(); conf('gravar: a lista sai com o número desta gravação', [n0.lista, n0.tela], [n0.base, n0.base]);
+  const copia = await f.evaluate(async () => { const n = await Store.manualBackup('manual'); Store.mutate((d, audit) => { audit({ action: 'edição', entity: 'prova', entityId: 'x', field: 'x', before: '', after: '1' }); }); await Store.flush(); return n; });
+  const n1 = await numero(); conf('gravar de novo: o número sobe e a lista vai com ele', [n1.base > n0.base, n1.lista], [true, n1.base]);
+  await f.evaluate(n => Store.restoreBackup(n, 'teste fictício'), copia);
+  const n2 = await numero(); conf('restaurar a cópia: o número não volta ao dela e a lista vai com ele', [n2.base > n1.base, n2.lista], [true, n2.base]);
+
   /* a tela da Produção, com os números escritos à mão */
   const tela = await f.evaluate(async () => { Object.assign(SetupV, { de: '2026-11-10', ate: '2026-11-20', fonte: 'servidor', tipo: 'todos' }); go('setup'); renderNow(); await assenta();
     const tx = e => e.textContent.trim(), L = [...document.querySelectorAll('#suSrv tbody tr')].map(r => [...r.cells].map(tx)).map(c => [c[1], c[2], c[3], c[4], c[5], /^lançada/.test(c[8])]);

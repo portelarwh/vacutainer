@@ -5,10 +5,11 @@
 //  3. arrastar uma foto do banco até a planta grava o caminho e a posição; ela sai de "Não colocadas";
 //  4. duas fotos próximas viram um pino com o número; clicar aproxima e cada foto aparece com a miniatura;
 //  5. clicar na foto abre a foto grande, na parte visível da tela; "Tirar do mapa" a devolve para "Não colocadas" (ativo:false, nada se apaga);
+//     com a página rolada, o ✕ fica abaixo das barras fixas da casca e o clique do mouse fecha;
 //  6. Formulários: "Escolher do banco" entrega os arquivos escolhidos ao mesmo caminho de "Adicionar fotos";
 //  7. nenhum erro de JavaScript.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
-const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
+const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirname, '../../Plataforma.html'));
 const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" width="4000" height="2000"><rect width="4000" height="2000" fill="#fff"/><rect x="200" y="200" width="3600" height="1600" fill="none" stroke="#123" stroke-width="6"/></svg>';
 (async () => {
   const srv = http.createServer((q, r) => {
@@ -71,6 +72,18 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
     assert.match(await f.textContent('#l3FotoModal h3'), /\.svg$/);
     const bb = await f.locator('#l3FotoModal .l3-fver').boundingBox();
     assert.ok(bb && bb.y >= 0 && bb.y + bb.height <= 1001, 'a janela da foto aparece na parte visível da tela ' + JSON.stringify(bb));
+    /* com a página rolada, as barras fixas da casca não cobrem o ✕: no meio dele está o quadro da página, e o clique do mouse fecha a foto */
+    await f.click('#l3FotoModal .b.sm[data-fx]'); await f.waitForFunction(() => !document.querySelector('#l3FotoModal'));
+    await page.setViewportSize({ width: 1440, height: 600 });   /* tela baixa: a janela da foto ocupa a altura toda */
+    const rola = await page.evaluate(() => { const q = document.querySelector('iframe[title="Módulo Linha 360°"]').getBoundingClientRect(); window.scrollBy(0, q.top + 150); return document.querySelector('iframe[title="Módulo Linha 360°"]').getBoundingClientRect().top; });
+    assert.ok(rola < 0, 'a página rolou: o topo do quadro ficou atrás das barras ' + rola);
+    await f.evaluate(a => document.querySelector(`[data-foto="${a}"]`).click(), arq); await f.waitForSelector('#l3FotoModal .l3-fvi img[src]');
+    const x = await f.locator('#l3FotoModal .b.sm[data-fx]').boundingBox(), c = [x.x + x.width / 2, x.y + x.height / 2];
+    assert.equal(await page.evaluate(([x, y]) => (document.elementFromPoint(x, y) || {}).title, c), 'Módulo Linha 360°', 'o ✕ da foto está coberto pelas barras da casca ' + JSON.stringify(x));
+    await page.mouse.click(...c); await f.waitForFunction(() => !document.querySelector('#l3FotoModal'), null, { timeout: 5000 });
+    console.log('ok com a página rolada, o ✕ da foto fica livre e o clique do mouse fecha');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await f.evaluate(a => document.querySelector(`[data-foto="${a}"]`).click(), arq); await f.waitForSelector('#l3FotoModal .l3-fvi img[src]');
     await f.click('#l3FotoModal [data-ftirar]');
     await f.waitForFunction(() => !document.querySelector('#l3FotoModal'));
     const d2 = await f.evaluate(a => ({ ativo: Store.data.fotos.find(x => x.id === a).ativo, nao: document.querySelector('[data-ffil="nao"]').textContent }), arq);
@@ -111,12 +124,12 @@ const PLANTA = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2000" 
     assert.deepEqual(vis, { n: 1, arrasta: false, filtro: false, pd: false, drop: false, cfg: true }, 'Visão da linha só consulta ' + JSON.stringify(vis));
     await f.evaluate(() => document.querySelector('[data-foto]').click()); await f.waitForSelector('#l3FotoModal');
     assert.equal(await f.locator('#l3FotoModal [data-ftirar]').count(), 0, 'na Visão não há "Tirar do mapa"');
-    await f.evaluate(() => document.querySelector('#l3FotoModal [data-fx]').click());
+    await f.evaluate(() => document.querySelector('#l3FotoModal .b.sm[data-fx]').click());
     console.log('ok Visão da linha: só as fotos colocadas, sem arrastar nem tirar do mapa, com o atalho para Configuração › Fotos');
     // Modo Pinos (3.2.12): seletor também na Visão; sem miniatura no mapa, pino que abre a foto; escolha lembrada; arrasto troca a foto por mira
     const modo = await f.evaluate(async () => { const r = {}; document.querySelector('[data-fmodo="pinos"]').click();
       r.pino = document.querySelectorAll('.l3-ft.pino').length; r.mini = document.querySelectorAll('.l3-ft.mini').length; r.ls = localStorage.getItem('vac.linha.fotosModo');
-      document.querySelector('[data-foto]').click(); r.abre = !!document.querySelector('#l3FotoModal'); document.querySelector('#l3FotoModal [data-fx]').click();
+      document.querySelector('[data-foto]').click(); r.abre = !!document.querySelector('#l3FotoModal'); document.querySelector('#l3FotoModal .b.sm[data-fx]').click();
       document.querySelector('[data-fmodo="fotos"]').click(); r.volta = document.querySelectorAll('.l3-ft.mini').length; return r; });
     assert.ok(modo.pino > 0 && modo.mini === 0 && modo.ls === 'pinos' && modo.abre && modo.volta > 0, 'seletor Fotos | Pinos: ' + JSON.stringify(modo));
     console.log('ok seletor Fotos | Pinos também na Visão da linha: pino abre a foto, escolha lembrada, volta às miniaturas');

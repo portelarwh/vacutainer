@@ -8,7 +8,7 @@ import { SOZINHOS, MUDADOS_S, mudados, passos, regras } from '../../scripts/test
 import { createRequire } from 'node:module';
 const listar = (...a) => execFileSync(process.execPath, ['scripts/testar-plataforma.mjs', '--listar', ...a], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const WF = readFileSync('.github/workflows/testes.yml', 'utf8'), CI = /test:plataforma -- (--regras --paralelo (\d+)) --fatia \$\{\{ matrix\.fatia \}\}\/(\d+)/.exec(WF), M = +CI[3], K = +CI[2], OPC = CI[1].split(' ');   // as opções saem do próprio workflow
-const POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id', 'base-id-copia', 'troca-base', 'troca-pessoa-3'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
+const POR_MODULO = ['fila-recolhe-aberta', 'fila-recolhe-sorteio'], semModulo = n => [...POR_MODULO, 'base-id', 'base-id-copia', 'troca-base', 'troca-pessoa-3', 'autor-na-espera'].includes(n.split(' ')[0]) ? n.split(' ')[0] : n;   // "arquivo módulo": um passo por módulo
 
 test('a união das fatias é a lista completa, sem repetição', () => {
   const todos = listar(...OPC);
@@ -54,6 +54,7 @@ test('suíte dividida por módulo: um passo para cada módulo da própria suíte
   const partes = f => L.filter(n => semModulo(n) === f).flatMap(n => n.split(' ')[1].split(','));
   assert.deepEqual(partes('troca-pessoa-3'), /\|\| '([\w,]+)'/.exec(readFileSync('testes/plataforma/troca-pessoa-3.cjs', 'utf8'))[1].split(','), 'troca-pessoa-3: todos os casos da suíte, uma vez cada');
   assert.deepEqual(partes('troca-base').sort(), ['producao', ...[...readFileSync('testes/plataforma/troca-base.cjs', 'utf8').matchAll(/\['(\w+)', 'Módulo /g)].map(m => m[1])].sort(), 'troca-base: todos os módulos da suíte, uma vez cada');
+  assert.deepEqual(partes('autor-na-espera').sort(), [...readFileSync('testes/plataforma/autor-na-espera.cjs', 'utf8').matchAll(/^  '?([\w-]+)'?: \{ (?:rota: '\w+', )?titulo: /gm)].map(m => m[1]).sort(), 'autor-na-espera: todas as ações da suíte, uma vez cada');
 });
 
 test('as fatias do CI são equilibradas e o workflow usa todas', () => {

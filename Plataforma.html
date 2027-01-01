@@ -6388,12 +6388,13 @@ function configComum(){return`<div class="card form"><h3>Pasta da rede ${ib('Pas
  <h3 style="margin-top:16px">Quem está usando</h3><p class="small">${user()?`<b>${esc(user())}</b>${uidAtual()?' · ID '+esc(uidAtual()):''}${perfilAtual()?' · perfil '+esc(perfilAtual().nome||perfilAtual().codigo):''}`:'Ninguém entrou neste navegador.'} <button type="button" class="b sm" id="cUser" data-vac-entrar>${user()?'Trocar usuário':'Entrar'}</button></p></div>`}
 function wireConfigComum(){$('#cPasta').onclick=async()=>{if(await Store.pick()){await App.onConnect();toast('Pasta conectada.')}};$('#cBaixar').onclick=()=>Store.download();
  $('#cUser').onclick=()=>Entrar.abrir();
- $('#cLogo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=await Logo.toDataUrl(f);await Store.commit('Logo enviada',b=>{b.config.logo=d});Pref.set('vac.logo',d);const naPasta=await Logo.gravarPasta(d);Logo.apply();const soAqui=Store.mode!=='teste'&amp;&amp;Store.pending;/* 3.2.133 · só diz que está na base quando está */toast(naPasta?(soAqui?'Logo.png gravada na pasta: todas as páginas passam a usar esta. A base ainda não foi gravada; a alteração ficou neste computador.':'Logo salva e gravada na pasta (Logo.png): todas as páginas passam a usar esta.'):soAqui?'Logo guardada só neste computador. Conecte a pasta e envie de novo para valer em todas as páginas.':'Logo salva neste navegador e na base. Conecte a pasta e envie de novo para valer em todas as páginas.',naPasta?4000:7000,!naPasta||soAqui)}catch(x){if(x.name!=='VacBaseRecusada')alert(x.message)}};
+ $('#cLogo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const quem=vacPessoa.eu().id;try{const d=await Logo.toDataUrl(f);if(vacPessoa.eu().id!==quem){toast('A pessoa mudou durante a leitura da imagem. A logo não foi enviada.',7000,true);return}/* AUTOR-ESPERA (01/01/2027) */await Store.commit('Logo enviada',b=>{b.config.logo=d});Pref.set('vac.logo',d);const naPasta=await Logo.gravarPasta(d);Logo.apply();const soAqui=Store.mode!=='teste'&amp;&amp;Store.pending;/* 3.2.133 · só diz que está na base quando está */toast(naPasta?(soAqui?'Logo.png gravada na pasta: todas as páginas passam a usar esta. A base ainda não foi gravada; a alteração ficou neste computador.':'Logo salva e gravada na pasta (Logo.png): todas as páginas passam a usar esta.'):soAqui?'Logo guardada só neste computador. Conecte a pasta e envie de novo para valer em todas as páginas.':'Logo salva neste navegador e na base. Conecte a pasta e envie de novo para valer em todas as páginas.',naPasta?4000:7000,!naPasta||soAqui)}catch(x){if(x.name!=='VacBaseRecusada')alert(x.message)}};
  $('#cLogoDel').onclick=async()=>{const daPasta=!!Logo.url;if(daPasta&amp;&amp;!confirm('Remover também o Logo.png da pasta? Todas as páginas ficam sem logo.'))return;try{await Store.commit('Logo removida',b=>{delete b.config.logo});Pref.set('vac.logo',null);if(daPasta)await Logo.removerPasta();Logo.apply()}catch(x){/* base recusou (formato ou trava): nada foi apagado */}};
- $('#cRest').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||vacEspera.avisa())return;const pasta=Store.dir;try{const d=JSON.parse(await f.text());if(d.schema!==PAGE.vazio().schema)throw new Error('não é uma base desta página');{const fv=vacFormatoBase(d,PAGE.vazio().schema);if(fv)throw new Error(fv)}if(!confirm(`Substituir a base atual (rev ${Store.B.rev}) pela cópia "${f.name}"?`))return;
+ $('#cRest').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||vacEspera.avisa())return;const pasta=Store.dir,quem=vacPessoa.eu().id;try{const d=JSON.parse(await f.text());if(d.schema!==PAGE.vazio().schema)throw new Error('não é uma base desta página');{const fv=vacFormatoBase(d,PAGE.vazio().schema);if(fv)throw new Error(fv)}if(!confirm(`Substituir a base atual (rev ${Store.B.rev}) pela cópia "${f.name}"?`))return;
   /* RESTAURA-PASTA (23/12/2026): a restauração fica presa à pasta conectada quando o arquivo foi escolhido; trocada durante a leitura, a confirmação
      ou a cópia "antes" (que vai para essa pasta), nada é restaurado. Antes, a base da pasta nova recebia a cópia confirmada para a anterior */
-  const mudou=async()=>{if(await vacMesmaPasta(Store.dir,pasta))return false;alert('A pasta conectada mudou durante a restauração. Nada foi restaurado.');return true};if(await mudou())return;
+  const mudou=async()=>{const igual=await vacMesmaPasta(Store.dir,pasta);if(igual&amp;&amp;vacPessoa.eu().id===quem)return false;if(igual)toast('A pessoa mudou durante a restauração. Nada foi restaurado.',9000,true);   /* AUTOR-ESPERA (01/01/2027): quem restaura é quem escolheu o arquivo (contrato 8: compara o ID) */
+   else alert('A pasta conectada mudou durante a restauração. Nada foi restaurado.');return true};if(await mudou())return;
   /* 1.8.13 · se a cópia da base atual falhar, avisa e só continua com decisão explícita (antes a falha era ignorada e restaurava sem cópia) */
   /* RESTAURA-RELER (juiz da coordenação, 23/12/2026): outra estação pode gravar depois da leitura (por exemplo enquanto a cópia "antes" é escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê no ponto mais tardio e, se a base mudou, não restaura */
   if(Store.mode==='pasta'&amp;&amp;Store.pending){toast('Há alteração desta página ainda não gravada na pasta. Espere gravar (ou resolva a pendência) antes de restaurar um backup. Nada foi restaurado.',9000,true);return}   /* juiz da coordenação: a releitura não bateria e o aviso diria "Outra estação gravou agora" */
@@ -7196,7 +7197,7 @@ const CadPasso1={
    ops.push({acao:'criação',tipo:'equipamentos',codigo:cod,origem:'proposta do celular '+P.id,motivo:'cadastro de campo: '+r.prov+' proposto no celular (ID '+P.porId+')',item})}
   return{linhas:L,ops,prov,usar:us,fora,falta}},
  /* grava pela fila do cadastro e espera a confirmação. Devolve {estado:'gravado'|'fila'|'conflito'|'recusado'|'escolha', motivo?, ...plano} */
- async aplicar(P,escolhas={}){const C=vacCelCaixa,it=this.item(P&amp;&amp;P.id);
+ async aplicar(P,escolhas={}){const C=vacCelCaixa,it=this.item(P&amp;&amp;P.id),eu=vacPessoa.eu();   /* AUTOR-ESPERA (01/01/2027): quem fez o passo 1 é quem clicou, também no registro da caixa */
   if(!it)return{estado:'recusado',motivo:'A proposta não está na caixa.'};
   if(!Cad.D)return{estado:'recusado',motivo:'O cadastro ainda não foi lido. Abra uma pasta com o cadastro.'};
   if(!Cad.podeEditarAssunto('equipamentos'))return{estado:'recusado',motivo:Cad._m};
@@ -7208,7 +7209,7 @@ const CadPasso1={
    if(estado==='recusado')motivo='Parte da proposta não foi gravada (descartada no conflito). Abra o passo 1 de novo para conferir.'}
   else{const B=new Set(((Cad.base&amp;&amp;Cad.base.equipamentos)||[]).map(q=>String(q.codigo)));estado=Object.values(pl.prov).every(c=>B.has(c))?'gravado':'fila'}
   const x=this.item(P.id);
-  if(x&amp;&amp;estado==='gravado'){const eu=vacPessoa.eu();C.marcar(x.k,x.st,{prov:pl.prov,usar:pl.usar,aviso:null,passo1:{em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',fora:pl.fora}})}
+  if(x&amp;&amp;estado==='gravado'){C.marcar(x.k,x.st,{prov:pl.prov,usar:pl.usar,aviso:null,passo1:{em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',fora:pl.fora}})}
   else if(x&amp;&amp;estado==='fila')C.marcar(x.k,x.st,{usar:{...(x.usar||{}),...pl.usar}});   // a escolha vale depois de recarregar, enquanto a fila espera a pasta
   return{estado,...(motivo?{motivo}:{}),...pl}},
  /* conflito: as ops do passo 1 da mesma proposta saem juntas (o filho não fica sob o equipamento de outra estação); o item da caixa avisa */
@@ -7778,7 +7779,7 @@ const NOVIDADES=[
   ['novo','Linha: turno esquecido pode ser lançado até 7 dias atrás.'],
   ['novo','Linha: Indicadores em 4 blocos: Produção, Perdas, Gel e Pendências. Todo cartão abre o detalhe, com OEE de 7 dias, falta do plano e as 3 piores ordens do Waste.'],
   ['novo','Linha: o estoque de gel aparece nos Indicadores, com cobertura e barris vencendo.'],
-  ['correção','Equipamentos, Iniciativas e Paradas: se a pessoa sai ou troca enquanto a pasta responde, a conclusão da OS, o anexo e a limpeza da base não são gravados, e a tela avisa.']]},
+  ['correção','Se a pessoa sai ou troca enquanto a pasta responde, nada é gravado e a tela avisa. Vale para concluir OS, anexar, restaurar, importar, limpar a base, enviar logo e aprovar ou arquivar proposta.']]},
  {v:'4.0.28',d:'2027-01-01',itens:[
   ['novo','Linha, Indicadores: lista dos lotes do dia, com início, fim, tempo de troca e setup. Pelo QR vão hoje e ontem; pelo arquivo, todos.'],
   ['novo','Produção: no dia lançado pelo total, o botão "Sem scrap de gel neste dia" completa a conta do gel.'],
@@ -11514,12 +11515,16 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   vs.splice(i,1);if(!(this.t==='turnos'&amp;&amp;vigLinhas(vs,v.de).length)){const ord=[...vs].sort((a,b)=>a.de<b.de?-1:1),ant=ord.filter(x=>x.de<v.de).pop(),prox=ord.find(x=>x.de>v.de);if(ant)for(const x of this.t==='turnos'?vigLinhas(vs,ant.de):[ant])x.ate=prox?addDays(prox.de,-1):(v.ate||null)}
   const{_nova,...x}=v;(this.W.vigenciasDesativadas=this.W.vigenciasDesativadas||[]).push({...x,desativadaEm:isoLocal(),desativadaPor:user()||null,motivoDesativacao:m});
   this.dirty=true;this.draw();const f=$('#fMot');if(f&amp;&amp;!f.value)f.value='vigência de '+fmtD(v.de)+' desativada: '+m;toast('Vigência desativada na ficha. Clique em "Salvar alterações" para gravar.',6000)},
+ /* AUTOR-ESPERA (01/01/2027): copia o arquivo e devolve o caminho; '' = a pessoa mudou durante a cópia: o arquivo que acabou de ser criado sai da pasta e nada é gravado */
+ async copiar(f){const quem=vacPessoa.eu().id,raiz=Store.dir,path=await EqFiles.salvar(this.cod,f);if(vacPessoa.eu().id===quem)return path;
+  const ps=path.split('/'),nome=ps.pop();let tirou=true;try{let d=raiz;for(const x of ps)d=await d.getDirectoryHandle(x);await d.removeEntry(nome)}catch(e){tirou=false}
+  toast('A pessoa mudou durante a cópia do arquivo. '+f.name+' não foi anexado'+(tirou?'.':' e ficou solto em '+path+'.'),8000,true);return''},
  async upFoto(f){if(!f||!Ficha.pode())return;if(Store.mode!=='pasta')return toast('Arquivos só com a pasta da rede conectada.',5000,true);if(f.size>20e6)return toast('Foto muito grande (máx. 20 MB).',5000,true);
-  try{const path=await EqFiles.salvar(this.cod,f);const it=cadItem('equipamentos',this.cod);Cad.confirmar(Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{foto:{antes:it.foto??null,depois:path}},motivo:'foto enviada'}),'Foto copiada para '+path);this.syncArq()}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
+  try{const path=await this.copiar(f);if(!path)return;const it=cadItem('equipamentos',this.cod);Cad.confirmar(Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{foto:{antes:it.foto??null,depois:path}},motivo:'foto enviada'}),'Foto copiada para '+path);this.syncArq()}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
  async upDoc(f){if(!f||!Ficha.pode())return;if(Store.mode!=='pasta')return toast('Arquivos só com a pasta da rede conectada.',5000,true);if(f.size>80e6)return toast('Arquivo muito grande (máx. 80 MB).',5000,true);
   const nome=(prompt('Nome do documento:',f.name.replace(/\.[^.]*$/,''))||'').trim();if(!nome)return;const ext=(f.name.split('.').pop()||'').toLowerCase();
   const tipo=/pdf|docx?|odt/.test(ext)?(/manual/i.test(nome)?'manual':'documento'):/dwg|dxf/.test(ext)?'desenho':/jpe?g|png|gif|webp/.test(ext)?'imagem':'outro';
-  try{const path=await EqFiles.salvar(this.cod,f);const it=cadItem('equipamentos',this.cod);const L=clone(it.documentos||[]);L.push({nome,arquivo:path,tipo,data:todayISO()});
+  try{const path=await this.copiar(f);if(!path)return;const it=cadItem('equipamentos',this.cod);const L=clone(it.documentos||[]);L.push({nome,arquivo:path,tipo,data:todayISO()});
    Cad.confirmar(Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{documentos:{antes:it.documentos??null,depois:L}},motivo:'documento anexado'}),'Documento copiado para '+path);this.syncArq()}catch(e){toast('Não consegui copiar o arquivo: '+(e.message||e),6000,true)}},
  rmDoc(j){if(!Ficha.pode())return;const it=cadItem('equipamentos',this.cod),L=clone(it.documentos||[]);const d=L[j];if(!d||!confirm(`Tirar "${d.nome}" da lista? O arquivo continua na pasta.`))return;L.splice(j,1);
   Cad.op({acao:'edição',tipo:'equipamentos',codigo:this.cod,mudancas:{documentos:{antes:it.documentos??null,depois:L}},motivo:'documento removido da lista'});this.syncArq()},
@@ -11825,6 +11830,8 @@ async function cadBackups(el){if(Store.mode!=='pasta'){el.innerHTML=`<div class=
  el.innerHTML='<div class="card"><h3>Backups do cadastro</h3><p class="muted small">Lendo…</p></div>';let L=[];
  /* RESTAURA-PASTA (23/12/2026): Baixar, Restaurar e Usar a senha ficam com a pasta em que a lista foi lida; trocada a pasta, nada é feito */
  const pasta=Store.dir,daPasta=async()=>{if(await vacMesmaPasta(Store.dir,pasta))return true;alert('A pasta conectada mudou: esta lista de backups é da pasta anterior. Nada foi feito. Abra Backups de novo.');return false};
+ /* AUTOR-ESPERA (01/01/2027): a pasta é a da lista e a pessoa é a que clicou (contrato 8: compara o ID) */
+ const daVez=async(quem,nada)=>{if(!(await daPasta()))return false;if(vacPessoa.eu().id===quem)return true;toast('A pessoa mudou durante a leitura do backup. '+nada,7000,true);return false};
  try{const d=await Store.sub(CAD_BKP,false);for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;/\.json$/i.test(n))L.push({n,h})}catch(e){}
  L.sort((a,b)=>a.n<b.n?1:-1);const pe=Cad.podeRecriar()||Cad.podeEditarAssunto('sistema',true);
  el.innerHTML=`<div class="card"><h3>Backups do cadastro ${ib('Backups','Antes de cada gravação o Portal copia a versão que está na pasta para '+CAD_BKP+'/ (nome com data, hora e rev). Cada página lista e restaura só os próprios backups.')} <span class="muted small">${L.length}</span></h3>
@@ -11832,14 +11839,14 @@ async function cadBackups(el){if(Store.mode!=='pasta'){el.innerHTML=`<div class=
   <div class="tw"><table><tr><th>Arquivo</th><th class="n">Rev</th><th></th></tr>${L.slice(0,300).map((x,i)=>{const r=/_rev(\d+)\.json$/i.exec(x.n);return`<tr><td class="mono small">${esc(x.n)}</td><td class="n">${r?r[1]:''}</td><td style="white-space:nowrap"><button class="b sm" data-bx="${i}">⇩ Baixar</button> ${pe?`<button class="b sm" data-br="${i}">Restaurar…</button>`:''} <button class="b sm" data-bs="${i}">Usar a senha deste backup</button></td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Nenhum backup ainda.</td></tr>'}</table></div></div>`;
  const ler=async i=>{const d=JSON.parse(await (await L[i].h.getFile()).text());const v=cadValida(d);if(v.length)throw new Error('backup inválido: '+v.join('; '));const fv=vacFormatoBase(d,'vac-cadastros',VAC_CAD_VERSAO);if(fv)throw new Error('backup: '+fv);return d};
  el.querySelectorAll('[data-bx]').forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.bx];if(!(await daPasta()))return;downloadBlob(await x.h.getFile(),x.n)});
- el.querySelectorAll('[data-br]').forEach(b=>b.onclick=async()=>{const rec=Cad.podeRecriar();if(!rec&amp;&amp;!Cad.podeEditarAssunto('sistema'))return;const x=L[+b.dataset.br];try{if(!(await daPasta()))return;const d=await ler(+b.dataset.br);if(!(await daPasta()))return;
-  if(rec){const m=(prompt(`O arquivo do cadastro não está na pasta. Recriar com o conteúdo do backup ${x.n} (rev ${d.rev})?\nPessoas e listas ficam como no backup: ${(d.usuarios||[]).length} pessoa(s) nele, ${(Cad.base.usuarios||[]).length} na cópia deste navegador.\nA senha e a auditoria são as da cópia deste navegador (rev ${Cad.base.rev}).\n\nMotivo:`)||'').trim();if(!m||!(await daPasta()))return;
+ el.querySelectorAll('[data-br]').forEach(b=>b.onclick=async()=>{const rec=Cad.podeRecriar();if(!rec&amp;&amp;!Cad.podeEditarAssunto('sistema'))return;const x=L[+b.dataset.br],quem=vacPessoa.eu().id,vale=()=>daVez(quem,'Nada foi restaurado.');try{if(!(await vale()))return;const d=await ler(+b.dataset.br);if(!(await vale()))return;
+  if(rec){const m=(prompt(`O arquivo do cadastro não está na pasta. Recriar com o conteúdo do backup ${x.n} (rev ${d.rev})?\nPessoas e listas ficam como no backup: ${(d.usuarios||[]).length} pessoa(s) nele, ${(Cad.base.usuarios||[]).length} na cópia deste navegador.\nA senha e a auditoria são as da cópia deste navegador (rev ${Cad.base.rev}).\n\nMotivo:`)||'').trim();if(!m||!(await vale()))return;
    const doc=clone(Cad.base),b=cadDocBackup(d);for(const[k,v]of Object.entries(b))if(v!=null)doc[k]=clone(v);const r=Cad.recriar(doc,'arquivo recriado com o backup '+x.n+': '+m,x.n);if(r===false)return toast(Cad._m||'Não foi restaurado: o cadastro voltou à pasta ou a liberação terminou. Abra Backups de novo.',7000,true);return void Cad.confirmar(r,'Cadastro restaurado.')}
-  const mot=(prompt(`Restaurar o cadastro do backup ${x.n} (rev ${d.rev})?\nA versão atual (rev ${Cad.base.rev}) vai para backup antes da gravação. A senha atual é mantida.\n\nMotivo:`)||'').trim();if(!mot||!(await daPasta()))return;
+  const mot=(prompt(`Restaurar o cadastro do backup ${x.n} (rev ${d.rev})?\nA versão atual (rev ${Cad.base.rev}) vai para backup antes da gravação. A senha atual é mantida.\n\nMotivo:`)||'').trim();if(!mot||!(await vale()))return;
   const doc=cadDocBackup(d);Cad.confirmar(Cad.op({acao:'restauração',tipo:'*',codigo:null,doc,baseRev:Cad.base.rev,baseRevId:Cad.base.revId||'',origem:x.n,motivo:mot}),'Cadastro restaurado.');}catch(e){alert(e.message)}});
- el.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const nl=cadNaoLibera();if(nl)return toast(nl,7000,true);const x=L[+b.dataset.bs];try{if(!(await daPasta()))return;const d=await ler(+b.dataset.bs),s=d.seguranca;if(!s||!s.senhaHash)return alert('Este backup não tem senha definida.');
+ el.querySelectorAll('[data-bs]').forEach(b=>b.onclick=async()=>{const nl=cadNaoLibera();if(nl)return toast(nl,7000,true);const x=L[+b.dataset.bs],quem=vacPessoa.eu().id,vale=()=>daVez(quem,'A senha não foi trocada.');try{if(!(await vale()))return;const d=await ler(+b.dataset.bs),s=d.seguranca;if(!(await vale()))return;if(!s||!s.senhaHash)return alert('Este backup não tem senha definida.');
   let n=user();if(!n){n=(prompt('Seu nome (fica na auditoria):')||'').trim();if(!n)return;n=vacNomeLivre(n)}
-  if(!confirm(`Voltar a senha do cadastro para a que valia no backup ${x.n} (definida em ${fmtDT(s.alteradaEm)} por ${s.alteradaPor||'?'})?\nUse quando ninguém lembra a senha atual. Fica registrado na auditoria.`)||!(await daPasta()))return;
+  if(!confirm(`Voltar a senha do cadastro para a que valia no backup ${x.n} (definida em ${fmtDT(s.alteradaEm)} por ${s.alteradaPor||'?'})?\nUse quando ninguém lembra a senha atual. Fica registrado na auditoria.`)||!(await vale()))return;
   const c=Cad.D.seguranca||{};const r=Cad.op({acao:'senha',tipo:'seguranca',codigo:null,mudancas:{senhaHash:{antes:c.senhaHash??null,depois:s.senhaHash},salt:{antes:c.salt??null,depois:s.salt},alteradaEm:{antes:c.alteradaEm??null,depois:isoLocal()},alteradaPor:{antes:c.alteradaPor??null,depois:n+' (senha do backup)'},trocar:{antes:c.trocar??null,depois:s.trocar??null}},motivo:'senha restaurada do backup '+x.n});
   if(r===false)return;Lock.off();Cad.confirmar(r,'Senha restaurada. Desbloqueie com a senha daquele backup.',{ms:6000})}catch(e){alert(e.message)}})}
 
@@ -12517,7 +12524,7 @@ function usuSenhaOp(cod,depois,mot){const it=cadItem('usuarios',cod);if(!it)retu
  return Cad.ops([{acao:'edição',tipo:'usuarios',codigo:String(cod),mudancas:{senha:{antes:it.senha?clone(it.senha):null,depois}},motivo:mot,origem:'login'}])}
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-usen]');if(!b)return;if(!Cad.podeEditarAssunto('pessoas'))return;const cod=b.dataset.cod,u=cadItem('usuarios',cod);if(!u)return;
  if(b.dataset.usen==='zerar'){if(!confirm('Zerar a senha de '+u.nome+'? A pessoa cria uma nova no próximo login.'))return;await Cad.confirmar(usuSenhaOp(cod,null,'senha zerada pelo administrador'),'Senha zerada.')}
- else{const pin=vacLogin.provisoriaNova(),s=await vacLogin.gerar(pin,true,user());const mostra=g=>{if(g==='recusado'||g==='conflito')return;
+ else{const quem=vacPessoa.eu().id,pin=vacLogin.provisoriaNova(),s=await vacLogin.gerar(pin,true,user());if(vacPessoa.eu().id!==quem){toast('A pessoa mudou enquanto a senha era gerada. A senha provisória não foi gravada.',7000,true);return}/* AUTOR-ESPERA (01/01/2027) */const mostra=g=>{if(g==='recusado'||g==='conflito')return;
   Modal.open(`<h2>Senha provisória</h2><p>Entregue esta senha a <b>${esc(u.nome)}</b> (ID <span class="mono">${esc(u.codigo)}</span>):</p><p class="mono" id="usuProv" style="font-size:30px;letter-spacing:.2em;margin:10px 0">${pin}</p>${g==='fila'?'<div class="note w"><b>Ainda não vale:</b> a senha ficou guardada só neste navegador. Ela passa a valer quando a pasta responder e o cadastro for gravado.</div>':''}<p class="small muted">Ela vale só para a primeira entrada: a pessoa cria a senha definitiva logo em seguida. Esta tela não volta a mostrar o número.</p><div style="margin-top:10px"><button class="b p" onclick="Modal.close(true)">Entendi</button></div>`,{wide:false})};
   mostra(await Cad.confirmar(usuSenhaOp(cod,s,'senha provisória gerada pelo administrador'),'',{depois:mostra}))}
  try{if(typeof Ficha!=='undefined'&amp;&amp;Ficha.aberta&amp;&amp;Ficha.aberta()&amp;&amp;Ficha.t==='usuarios'&amp;&amp;Ficha.cod===cod)Ficha.recarregar()}catch(e){}if(App.tab==='cad')App.render()});
@@ -13629,7 +13636,7 @@ function tipoParadaOpts(codes, sel) {
 /* 2.6.51 · A08 (auditoria 28/11/2026): o ponto de medição do OEE da linha é o equipamento de papel OEE do cadastro (mac_<código>); só sem ele
    vale o ponto em memória mac_line. Antes, o lançamento gravava mac_line mesmo com o MEDIDOR cadastrado (sem a meta específica da máquina) */
 function pontoOee(L, D) { try { const d = typeof D === 'function' ? D() : D || db(), l = L || 'line_vac'; const M = ((d &amp;&amp; d.machines) || []).filter(x => x.role === 'oee' &amp;&amp; x.lineId === l), m = M.find(x => x.active !== false) || M[0]; return m ? m.id : 'mac_line'; } catch (e) { return 'mac_line'; } }
-const APP_VERSION = '3.3.3';   /* 3.3.2 · SESSAO-SEM-FIM (plataforma 4.0.27, 01/01/2027) */   /* 3.3.1 · PROD-CLIQUE-REDESENHO (plataforma 4.0.26, 01/01/2027) */   /* 3.3.0 · PAROU-AGORA (plataforma 4.0.25, 01/01/2027) */   /* 3.2.15 · OEE-CASOS-RAROS (plataforma 4.0.23, 01/01/2027) */   /* 3.2.14 · CONFERE-SEM-PRAZO, CONFERE-GRAVANDO e NOTA-TROCA (plataforma 4.0.20, 31/12/2026) */   /* 3.2.13 · META-HOJE-CELULAR (plataforma 4.0.18, 28/12/2026) */   /* 3.2.12 · LEITURA-ATRASADA (plataforma 4.0.14, 27/12/2026) */   /* 3.2.11 · N-HOJE (plataforma 4.0.13, 27/12/2026) */   /* 3.2.10 · TELA-PILOTO (plataforma 4.0.11, 27/12/2026) */   /* 3.2.9 · FIM-ANTES (plataforma 4.0.9, 27/12/2026) */   /* 3.2.8 · N-COR (plataforma 4.0.7, 27/12/2026) */   /* 3.2.7 · N-CONF (plataforma 4.0.6, 27/12/2026) */   /* 3.2.6 · N-OEE (plataforma 4.0.5, 27/12/2026) */   /* 3.2.5 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.2.4 · correções da rodada final (plataforma 4.0.0, 25/12/2026) */   /* 3.2.3 · importação e restauração da Produção e das Ordens (plataforma 3.2.244, 25/12/2026) */   /* 3.2.2 · FOCO-SEM-ID e FOCO-VIRADA (plataforma 3.2.240, 25/12/2026) */   /* 3.2.1 · RELATORIO-QUADRO: tecla logo após Salvar o comentário do relatório (plataforma 3.2.238, 25/12/2026) */   /* 3.2.0 · PROD-ABRE-REAPLICAR, RESTAURA-JANELA e RELATORIO-RASCUNHO (plataforma 3.2.237, 25/12/2026) */     /* 3.1.33 · EQ-ARV-06: filtro Área na Linha do tempo (plataforma 3.2.235, 25/12/2026) */   /* 3.1.32 · PROD-PEND-PASTA e PROD-RETENTA (plataforma 3.2.231, 24/12/2026) */   /* 3.1.31 · TROCA-BASE (plataforma 3.2.228, 24/12/2026) */   /* 3.1.30 · NAV-SETA (24/12/2026) */   /* 3.1.28 · EXPORT-LEITURA-FIRME (23-24/12/2026; 3.1.27 é da ORD-PEND): aviso comum da leitura anterior; a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.26 · PROD-RESTAURA-ANTERIOR (23/12/2026): backup de versão anterior avisa antes de pedir o motivo */   /* 3.1.25 · COPIA-DIA (23/12/2026): depois da cópia de segurança (diária ou antes de substituir), relê a base e as ordens; se outra estação gravou durante a cópia, reaplica sobre a versão nova em vez de gravar por cima */
+const APP_VERSION = '3.3.4';   /* 3.3.4 · AUTOR-ESPERA (plataforma 4.0.29, 01/01/2027) */   /* 3.3.2 · SESSAO-SEM-FIM (plataforma 4.0.27, 01/01/2027) */   /* 3.3.1 · PROD-CLIQUE-REDESENHO (plataforma 4.0.26, 01/01/2027) */   /* 3.3.0 · PAROU-AGORA (plataforma 4.0.25, 01/01/2027) */   /* 3.2.15 · OEE-CASOS-RAROS (plataforma 4.0.23, 01/01/2027) */   /* 3.2.14 · CONFERE-SEM-PRAZO, CONFERE-GRAVANDO e NOTA-TROCA (plataforma 4.0.20, 31/12/2026) */   /* 3.2.13 · META-HOJE-CELULAR (plataforma 4.0.18, 28/12/2026) */   /* 3.2.12 · LEITURA-ATRASADA (plataforma 4.0.14, 27/12/2026) */   /* 3.2.11 · N-HOJE (plataforma 4.0.13, 27/12/2026) */   /* 3.2.10 · TELA-PILOTO (plataforma 4.0.11, 27/12/2026) */   /* 3.2.9 · FIM-ANTES (plataforma 4.0.9, 27/12/2026) */   /* 3.2.8 · N-COR (plataforma 4.0.7, 27/12/2026) */   /* 3.2.7 · N-CONF (plataforma 4.0.6, 27/12/2026) */   /* 3.2.6 · N-OEE (plataforma 4.0.5, 27/12/2026) */   /* 3.2.5 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.2.4 · correções da rodada final (plataforma 4.0.0, 25/12/2026) */   /* 3.2.3 · importação e restauração da Produção e das Ordens (plataforma 3.2.244, 25/12/2026) */   /* 3.2.2 · FOCO-SEM-ID e FOCO-VIRADA (plataforma 3.2.240, 25/12/2026) */   /* 3.2.1 · RELATORIO-QUADRO: tecla logo após Salvar o comentário do relatório (plataforma 3.2.238, 25/12/2026) */   /* 3.2.0 · PROD-ABRE-REAPLICAR, RESTAURA-JANELA e RELATORIO-RASCUNHO (plataforma 3.2.237, 25/12/2026) */     /* 3.1.33 · EQ-ARV-06: filtro Área na Linha do tempo (plataforma 3.2.235, 25/12/2026) */   /* 3.1.32 · PROD-PEND-PASTA e PROD-RETENTA (plataforma 3.2.231, 24/12/2026) */   /* 3.1.31 · TROCA-BASE (plataforma 3.2.228, 24/12/2026) */   /* 3.1.30 · NAV-SETA (24/12/2026) */   /* 3.1.28 · EXPORT-LEITURA-FIRME (23-24/12/2026; 3.1.27 é da ORD-PEND): aviso comum da leitura anterior; a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.26 · PROD-RESTAURA-ANTERIOR (23/12/2026): backup de versão anterior avisa antes de pedir o motivo */   /* 3.1.25 · COPIA-DIA (23/12/2026): depois da cópia de segurança (diária ou antes de substituir), relê a base e as ordens; se outra estação gravou durante a cópia, reaplica sobre a versão nova em vez de gravar por cima */
 /* 3.1.23 · RESTAURA-PASTA, RESTAURA-FLUSH e RESTAURA-RELER (23/12/2026): o Restaurar fica na pasta em que começou, grava direto nela, relê antes de gravar e trava a edição enquanto restaura */   /* 3.1.22 · PROD-FILA-RECUSA (23/12/2026): na reaplicação da fila, só a recusa de regra sai, guardada com o registro, o valor e o motivo até Conferi, presa à pessoa e à pasta; cadastro não lido mantém a fila; Concluir de alteração recusada não conclui. */
 /* 3.1.21 · SESSAO-NOME (23/12/2026): o nome da sessão é o do cadastro */   /* 3.1.21 · PROD-PROX (23/12/2026): pendência da pasta listada, conflito nomeado, segurança e qualidade juntada por pergunta, um pedido de criar base por pasta, uma pergunta "Criar base" por vez (PROD-BASE-EMPILHA) */   /* 3.1.20 · PROD-REDESENHO-OUTROS (22/12/2026): hora extra, segurança e qualidade, scrap do Lançar meu turno, ordem e observação do lote não perdem o digitado nem o foco quando a outra estação grava; quadro de scrap compara com o gravado */   /* 3.1.19 · PROD-ABRE (22/12/2026): recusa de leitura da base na abertura lê de novo; se continuar, aguarda a pasta sem editar e volta sozinha; nunca a base vazia só no navegador. 3.1.18 · PROD-CONF (22/12/2026): gravação confirmada com duas estações, campo em edição e tela antiga. 3.1.17 · MOT-13B (22/12/2026): SQDCP conta as ações atrasadas pela regra única de Iniciativas (vacInicNoDia); a suspensa não conta. 3.1.16 · contrato 9 (22/12/2026): o backup diário das ordens que dá certo vai para vacBackupRegistro, sem retenção. 3.1.12 · SETUP-BANCADA (02/12/2026): bancada de trocas no Setup (arrastar A e B, ranking de anteriores, sequência) */   /* 3.1.11 · SETUP-VIS (02/12/2026): aba Setup com filtros no padrão, 4 indicadores de decisão, 3 gráficos e trocas do mesmo par no mesmo dia contadas separadas quando não são seguidas */   /* 3.1.10 · CRIT-VISUAL-2 (02/12/2026): atalho Mês na Visão geral e SQDCP compacto na tela (a folha A4 não muda) */   /* 3.1.9 · CRIT-VISUAL (02/12/2026): títulos de ajuda com foco visível, datas ocultas fora do Tab, aba Equipamentos sem selo, troca de modo direta fora do Dia, versão do plano e singulares no SQDCP, Resumo do dia recolhido, Fechar dia com ciência dos alertas, Setup e Plano do mês com notas */   /* 3.1.8 · DESC-WASTE (01/12/2026): conferência dos descartes apontados com o Waste (SAP) no Plano do mês */   /* 3.1.7 · SIM-CEN (01/12/2026): cenários salvos da simulação (bloco aditivo db.simCenarios) */   /* 3.1.6 · SIM-PLANO v2 (01/12/2026): simulação com horizonte de 6 meses, eficiência base, paradas simuladas, calendário e Gantt */   /* 3.1.5 · SCRAP-CARD/SCRAP-DESC (01/12/2026): card Scrap com total, gel e outros descartes por catálogo */   /* 3.1.4 · PAR-MATRIZ (01/12/2026): linha bloqueada pela marcação "logística" do código de parada */   /* 3.1.3 · SCRAP-CAT (01/12/2026): scrap de máquina e de gel por catálogo no turno com mais de um catálogo; ps.scrap continua o total */   /* 3.1.2 · SRV-CONTRASTE (01/12/2026): faixa "sem caixa > N min" do servidor com listras tinta/superfície e borda */   /* 3.1.1 · COMP-CASCATA (01/12/2026): o que a última hora com capacidade não absorve da compensação passa para as horas anteriores */   /* 3.1.0 · SETUP: aba Setup (trocas de catálogo e de lote lançadas e medidas pelo servidor; registrar como parada TRC/TRL) */   /* 3.0.0 (pedido do responsável, 30/11/2026): plataforma e todos os módulos no mesmo número, 3.0.0, para acompanhar a evolução a partir daí (2.0.0 deixaria em somente leitura as bases gravadas pelo Gel 2.55 e pela Produção 2.6.x) */   /* 1.8.127 · COMP-ABONO: compensação da meta diária na última hora com capacidade */   /* 1.8.125 · SIM-PLANO fase 2: Simulação do plano no Plano do mês (sequência, lotes, trocas, startup e cronograma, em memória) */   /* 1.8.123 · PLANO-TURNO (jornada 5x2 a partir de 14/12/2026, autorizado pelo responsável em 30/11/2026): no plano do mês, o dia da semana marcado como de trabalho que não tem turno produtivo vigente no cadastro naquela data sai dos dias disponíveis (sábado depois da mudança de jornada). Dia extra e dia com produção continuam contando. Sem turnos no cadastro, nada muda. */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */   /* A03 (auditoria 28/11/2026): sem lançamento fica fora do mês, do turno e do catálogo */   /* BLOCO-3: a Produção monta os cadastros em memória, a partir da Administração; base versão 2 */   /* 2.6.46 · BASE-LIMPA: Produção e Ordens sem migrações; base anterior só consulta */   /* 2.6.45 · GEL-FMT: perdas teóricas por formato; SQDCP sem resumo repetido */   /* 2.6.44 · ADM-CENTRAL: scrap de gel pelo cadastro */   /* 2.6.43 · LANC-DT: data com o dia da semana também sem o dia criado */   /* 2.6.42 · LANC-CAB: cabeçalho do Lançamento numa linha */   /* 2.6.41 · GEL-09: local de cada descarte no scrap de gel */   /* 2.6.40 · GEL-08: scrap de máquina e de gel lado a lado; gel no jeito do Gel */   /* 2.6.39 · MAN-01: leitura do QR no comum (vacQR) */   /* 2.6.38 · MT-01: importar o turno do app Meu Turno (QR pela webcam ou arquivo) */   /* 2.6.37 · CAD-CONS: Consulta de cadastros com ficha lateral */   /* 2.6.36 · CFG-ADM etapa 2: sem telas duplicadas de cadastro; metas em consulta no Plano do mês */   /* 2.6.35 · CFG-ADM: cadastros da Administração abrem direto lá */   /* 2.6.34 · REL-02: PDF e e-mail no molde comum (vacPdf/vacEmail) */   /* 2.6.33 · TL-03: Linha do tempo filtra por Ordem/Lote e mostra Produção, Meta e Aderência no topo */   /* 2.6.32 · TUR-04: Plano do mês distribui o plano pelo tempo programado de cada dia (sábado menor pede menos) */   /* 2.6.31 · mês em português pela peça comum vacCampos (comum/interface) */   /* 2.6.30 · padrão visual (skill padrao-visual): cabeçalho nas abas, filtros de Paradas e Resultados iguais aos da Visão geral, mês em português, controles e textos no tamanho mínimo, cores pela marca; SQDCP com as cores das categorias da empresa */   /* 2.6.29 · design: turnos logo após o resumo do dia, cartões de OEE sem repetição, Visão geral com 1 dia recolhida, títulos em caixa de frase */   /* 2.6.28 · LANC-03 etapa e2: Segurança e qualidade obrigatórias para fechar o dia (desde 21/11/2026), do dia no modo Dia; Excluir dia em dia fechado */   /* 2.6.27 · LANC-03 etapa e1 (itens 3.1 e 4): modo Dia, só no dia, sem rateio */   /* 2.6.26 · LANC-03 etapa d (itens 3, 5 e 6): pílulas Hora a hora / Por turno e Scrap Por turno / Diário, selo de hora extra */   /* 2.6.25 · LANC-03 etapa c (item 9): Validação com Ir para o ajuste e a conta de cada aviso */   /* 2.6.24 · LANC-03 etapa b (itens 1, 2 e 7): cabeçalho do dia numa linha, menu ⋮ Mais ações e rodapé */   /* 2.6.23 · LANC-03 (itens 0 e 1.1): ordem e rótulos das abas da imagem, Modo TV e Resumo do dia recolhível */   /* 2.6.22 · LANC-04: Config. › Abas na plataforma (destaque, selo, aba inicial) e Frequência × duração redesenhado na largura do cartão */   /* 2.6.21 · TUR-07: turno que passa da meia-noite dividido no total diário (depois de 00:00 → dia seguinte; scrap proporcional à produção, paradas sem horário ao tempo) */   /* 2.6.20 · HEX-01: "Houve hora extra?" no cartão do turno (até 60 min antes do início ou depois do fim) */   /* 2.6.19 · TUR-06: produção no turno não produtivo pela meia-noite (antes → turno anterior; depois → próximo) desde 01/11/2026; aviso de hora extra */   /* 2.6.18 · PAR-CAT: tipo de parada por categoria e com busca nas sugestões do servidor, na importação de paradas e no turno sem produção */   /* 2.6.17 · SRV-DIA: dia sem lançamento com produção do servidor: aviso e abrir o dia com os dados */   /* 2.6.16 · TUR-05: dia em aberto passa ao horário vigente do turno; PAR-BUSCA: tipo de parada por texto */   /* 2.6.15 · REL-01: gel no relatório/e-mail do dia e do turno; Enviar relatório na janela do dia */   /* 2.6.14 · GEL-07: Relatório do Gel e Perdas de gel (turno com gel e Relatórios) */   /* 2.6.13 · GEL-06: Scrap gel no detalhe do turno */   /* 2.6.12 · TUR-04: turno com horário diferente no sábado (linhas por dia da semana) */   /* 2.6.11 · abas agrupadas: Ordens e lotes, Resultados, Paradas */   /* 2.6.10 · Lançamento sem turno aberto por padrão; abas visíveis na casca */   /* 2.6.9 · LANC-02: Lançamento unificado (hora a hora no detalhe do turno, 3º turno ao lado, Problemas de QN) */   /* 2.6.5 · IMP-01: contagens das importações nos exports */   /* 2.6.4 · semáforo só pelas faixas configuradas (verde acima de 100% vale) */   /* 2.6.2 · gráficos e números com meta seguem o semáforo de três cores (verde, amarelo, vermelho) */   /* 2.6.1 · gráficos: turno lançado pelo total com o nome do turno no eixo; janelas: rótulo e valor em tamanho de texto */   /* 2.6.0 · produção total do turno (sem hora a hora; períodos na troca de catálogo), aviso do servidor para turno lançado pelo total e para dia com produção apontada */
 const SCHEMA_VERSION = 3;   /* 3 (TROCA-BASE-ID, 26/12/2026): baseId obrigatório; ele já existia e continua nascendo com a base (emptyBase) */   /* 2 (bloco 3): a base da Produção não guarda as tabelas de cadastro; a de versão 1 abre só para consulta */
@@ -15500,7 +15507,9 @@ const Store = (() => {
   /* reaplica. escolhas: { k: {e:'meu'|'base', assin} } para o que as duas mudaram; descartar: [k] dos itens que não entram e a pessoa descarta.
      vistos: { k: tipo mostrado na lista } (o que era automático e mudou com a janela aberta). Devolve { gravadas, ficaram, mudou, recusadas, pendente } */
   async function reaplicar(p, escolhas = {}, descartar = [], vistos = {}) {
+    const quem = pessoaDono();   /* AUTOR-ESPERA (01/01/2027): "aplicado por" é quem clicou, mesmo com uma gravação em curso */
     await serial(async () => { });
+    if (pessoaDono() !== quem) throw new Error('A pessoa mudou antes de as alterações entrarem. Nada foi reaplicado; elas continuam guardadas neste navegador.');
     const rec = recusaReaplicar(p); if (rec) throw new Error(rec);
     if (S.dirty) throw new Error('Esta página tem alterações ainda não gravadas. Espere gravar e tente de novo. Nada foi reaplicado.');
     escolhas = Object.fromEntries(Object.entries(escolhas || {}).map(([k, x]) => [k, typeof x === 'string' ? { e: x, assin: null } : x]));   /* 'meu' | 'base' sem conferir o valor visto */
@@ -16195,10 +16204,11 @@ const Store = (() => {
     return { visto, mudou: visto !== partiuDe(p), por: ext.db.lastModifiedBy, quando: ext.db.lastModifiedAt, linhas: ext.db.auditLog.filter(a => a &amp;&amp; !tem.has(a.id)) };
   }
   async function applyPending(pend, opts = {}) {
+    const quem = pessoaDono();
     await serial(async () => { });
     if (S.dirty) throw new Error('Esta página tem alterações ainda não gravadas. Espere gravar e tente de novo. Nada foi trocado.');
     const c = await assumir(pend);
-    if (guardadaInteira(c)) { const r = await gravarInteira(c, S.backend, opts.visto || partiuDe(c)); return r.outraPasta ? 'outra-pasta' : 'applied'; }   /* PROD-IMPORTA-DIRETO: com cópia, conferência e vigia de 24 h */
+    if (guardadaInteira(c)) { const r = await gravarInteira(c, S.backend, opts.visto || partiuDe(c), quem); return r.outraPasta ? 'outra-pasta' : 'applied'; }   /* PROD-IMPORTA-DIRETO: com cópia, conferência e vigia de 24 h */
     usaCopia(c); contaGuardadas();
     if (!pendenteCompativel(c)) { S.conflict = { externalVersion: S.baseVersion, externalBy: S.db.lastModifiedBy, externalAt: S.db.lastModifiedAt, localVersion: c.baseVersion }; S.db = Model.ensure(c.db); S.dirty = true; S.ops = []; S.opsOk = false; if (c.velha || pend.velha || !pend.id) await savePending(); setStatus('conflito'); emit('conflict'); emit('data'); return 'conflict'; }   /* juiz de 25/12 (P3a): a aberta direto da chave antiga (ou sem id) só está na memória: guarda */
     S.db = Model.ensure(c.db); S.dirty = true; S.pendingSince = c.at; S.ops = []; S.opsOk = false; Engine.bumpConfig(); emit('data');
@@ -16281,7 +16291,8 @@ const Store = (() => {
      cópia "antes" (que vai para essa pasta): nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior. */
   async function restoreBackup(name, reason, be = S.backend) {
     if (S.mode !== 'pasta') throw new Error('Conecte a pasta da rede para restaurar backups.');
-    const mudou = async () => { if (!(await vacMesmaPasta(S.backend &amp;&amp; S.backend.dir, be &amp;&amp; be.dir))) throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.'); };
+    const quem = pessoaDono();   /* AUTOR-ESPERA (01/01/2027): quem restaura é quem confirmou (contrato 8: compara o ID) */
+    const mudou = async () => { if (!(await vacMesmaPasta(S.backend &amp;&amp; S.backend.dir, be &amp;&amp; be.dir))) throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.'); if (pessoaDono() !== quem) throw new Error('A pessoa mudou durante a restauração. Nada foi restaurado.'); };
     await mudou();
     if (S.dirty) { try { await flush(); } catch (e) { if (!S.trocada) throw e; } }   /* TROCA-BASE: a gravação recusada pela base trocada segue para a recusa abaixo, que diz a saída */
     await mudou();
@@ -16319,6 +16330,7 @@ const Store = (() => {
       /* juiz da coordenação (23/12/2026): outra estação pode ter gravado depois da leitura (por exemplo enquanto a cópia "antes" era escrita); restaurar por cima apagaria o dado dela sem cópia nem aviso. Relê logo antes da escrita e, se a base mudou, não restaura. Sobra só o intervalo entre esta releitura e a escrita (PENDENCIAS: RESTAURA-JANELA) */
       const agora = await readExternal(be);
       if (!agora || agora.db.saveId !== ext.db.saveId || (agora.db.databaseVersion || 0) !== (ext.db.databaseVersion || 0)) throw new Error('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.');
+      await mudou();
       /* RESTAURA-JANELA (coordenação, 25/12/2026), como Paradas e Waste: a escrita confere o arquivo logo antes e de novo antes do close()
          (vacEscreverSeIgual); se outra estação gravou depois desta releitura, nada é escrito e o dado dela fica */
       await Duraveis.intencao([vigia], { pasta: chaveP(next.baseId, be.pastaId), baseId: next.baseId });
@@ -16353,8 +16365,9 @@ const Store = (() => {
      p = pendência com a base inteira (p.inteira), guardada no navegador antes da cópia; fica guardada se não gravar. Sem espaço: S.importaFora
      (a faixa oferece Baixar). Também é o caminho de "Gravar agora" (applyPending) da importação guardada. */
   const naMesma = async be => S.mode === 'pasta' &amp;&amp; (S.backend === be || !!(be &amp;&amp; be.dir &amp;&amp; S.backend &amp;&amp; S.backend.dir &amp;&amp; await vacMesmaPasta(S.backend.dir, be.dir)));
-  async function gravarInteira(p, be, visto) {
-    const OUTRA = 'a pasta conectada mudou durante a importação';
+  /* AUTOR-ESPERA (01/01/2027): quem = quem clicou. A pessoa mudou antes da escrita: nada é gravado. nova = importação feita agora: sai também deste navegador; a que já estava guardada continua guardada */
+  async function gravarInteira(p, be, visto, quem = pessoaDono(), nova = false) {
+    const OUTRA = 'a pasta conectada mudou durante a importação', SAIU = 'a pessoa mudou durante a importação', aMesma = async () => { if (!(await naMesma(be))) throw new Error(OUTRA); if (pessoaDono() !== quem) throw Object.assign(new Error(SAIU), { saiu: nova }); };
     const st0 = S.status, er0 = S.error; let guardou = false, escrita = null; S.incerta = null;
     const guarda = () => naFila(async () => { try { await IDB.set(PEND + p.id, p); guardou = true; } catch (e) { console.warn('pendência', e); guardou = false; } return guardou; });
     S.restaurando = 'importa'; emit('data');
@@ -16373,10 +16386,10 @@ const Store = (() => {
           for (const a of minha) a.dbVersion = (ext.db.databaseVersion || 0) + 1;
           p.db.databaseVersion = p.baseVersion = ext.db.databaseVersion; p.db.saveId = ext.db.saveId; p.baseId = ext.db.baseId;   /* baseId da pendência: a base da pasta de que partiu (a importada pode ter outro) */
           await guarda();
-          if (!(await naMesma(be))) throw new Error(OUTRA);
+          await aMesma();
           if (S.pastaBaseId &amp;&amp; ext.db.baseId &amp;&amp; ext.db.baseId !== S.pastaBaseId) throw new Error('a base que está agora na pasta é outra, não a que esta página leu; releia a base e confira');   /* TROCA-BASE */
           if (copiado !== ext.text) { await be.backup(bkNome('importar'), ext.text); copiado = ext.text; }
-          if (!(await naMesma(be))) throw new Error(OUTRA);
+          await aMesma();
           /* COPIA-DIA: o que outra estação gravou durante a cópia tem de estar numa cópia antes de sair da base */
           const ag = await lerConhecida(be);
           const denovo = async () => { if (vez >= 4) throw new Error('outra estação está gravando ao mesmo tempo'); await vacEsperaMudou(Math.min(vez + 1, 3)); };
@@ -16386,6 +16399,7 @@ const Store = (() => {
           poeVersao(next, (ext.db.databaseVersion || 0) + 1); next.saveId = U.uid('sv');
           next.lastModifiedAt = U.nowIso(); next.lastModifiedBy = S.user || 'Sem nome'; next.applicationVersion = APP_VERSION; next.appVersion = APP_VERSION;
           const vigia = { ids: p.ids.slice(), inteira: p.inteira };
+          await aMesma();
           await Duraveis.intencao([vigia], { pasta: chaveP(next.baseId, be.pastaId), baseId: next.baseId });
           if (!(await naMesma(be))) throw new Error(OUTRA);
           if ((be.writeSeIgual ? await be.writeSeIgual(serialize(next), ag.lido) : (await be.write(serialize(next)), 'ok')) === 'mudou') { await denovo(); continue; }
@@ -16411,6 +16425,7 @@ const Store = (() => {
       });
     } catch (e) {
       const msg = String((e &amp;&amp; e.message) || e).replace(/[.\s]+$/, '');
+      if (e &amp;&amp; e.saiu &amp;&amp; !escrita) { await naFila(async () => { await IDB.del(PEND + p.id).catch(x => console.warn('pendência', x)); }); S.importaFora = null; S.saving = false; setStatus(st0 === 'salvando' ? 'conectado' : st0, er0); contaGuardadas(); throw new Error('A pessoa mudou durante a importação. Nada foi importado.'); }
       if (!guardou) await guarda();   /* o espaço pode ter voltado */
       S.saving = false; setStatus(st0 === 'salvando' ? 'conectado' : st0, er0);
       if (escrita) {
@@ -16423,23 +16438,26 @@ const Store = (() => {
     } finally { S.saving = false; S.restaurando = false; emit('data'); }
   }
   const importaBaixar = () => S.importaFora ? serialize(S.importaFora.p.db) : '';
-  async function importaDeNovo(visto) { const x = S.importaFora; if (!x) return null; if (S.mode !== 'pasta') throw new Error('Conecte a pasta da rede para gravar a importação.'); if (S.dirty) await flush(); await guardaAntesDeTrocar(); return gravarInteira(x.p, S.backend, visto || partiuDe(x.p)); }
+  async function importaDeNovo(visto) { const x = S.importaFora, quem = pessoaDono(); if (!x) return null; if (S.mode !== 'pasta') throw new Error('Conecte a pasta da rede para gravar a importação.'); if (S.dirty) await flush(); await guardaAntesDeTrocar(); return gravarInteira(x.p, S.backend, visto || partiuDe(x.p), quem); }
   function importaEsquecer() { S.importaFora = null; emit('status'); }
   async function replaceWithImported(text, reason) {
     const idb = semMarcaExport(Model.parseBaseText(text, undefined, { strict: true }));
     if (idb._formato) throw new Error(idb._formato);   /* base de versão anterior não é importada como atual */
     if (S.mode === 'aguardando') throw new Error('A base da Produção ainda não foi lida na pasta: a importação fica para depois da leitura. Nada foi gravado.');   /* PROD-ABRE */
     if (S.restaurando) throw new Error('Há uma restauração ou importação em andamento. Espere terminar. Nada foi importado.');
+    const quem = pessoaDono(), SAIU = 'A pessoa mudou durante a importação. Nada foi importado.';   /* AUTOR-ESPERA (01/01/2027) */
     const be = S.backend, modo = S.mode, linha = { action: 'importação', entity: 'base', entityId: idb.baseId, after: 'base JSON importada', reason, origin: 'importação JSON' };
     if (modo === 'pasta') {
       const id = audit(idb, linha).id, p = { id: novoIdPend(), aba: ABA, db: JSON.parse(serialize(idb)), baseVersion: S.baseVersion, at: U.nowIso(), mode: 'pasta', baseId: S.pastaBaseId || (S.db &amp;&amp; S.db.baseId) || '', pastaId: be.pastaId || '', pasta: (be.dir &amp;&amp; be.dir.name) || '', fileName: '', rev: S.rev, ids: [id], n: 1, herdadas: [], origens: {}, inteira: 'Importação da base JSON' };
       if (S.dirty) await flush(); p.baseVersion = S.baseVersion; p.db.saveId = S.db.saveId; await guardaAntesDeTrocar();   /* PROD-PEND-PASTA (P1-A1): a base importada é outra sessão; o que não foi gravado antes fica guardado */
+      if (pessoaDono() !== quem) throw new Error(SAIU);
       if (!(await naMesma(be))) { await IDB.set(PEND + p.id, p).catch(e => { S.importaFora = { p, msg: 'a pasta conectada mudou' }; emit('status'); }); contaGuardadas(); throw new Error('A pasta conectada mudou durante a importação: nada foi importado.' + (S.importaFora ? ' O navegador está sem espaço: use Baixar na faixa no alto.' : ' A importação está guardada neste navegador, para a pasta de origem.')); }
-      return gravarInteira(p, be);
+      return gravarInteira(p, be, undefined, quem, true);
     }
     /* sem a pasta (modo local, arquivo ou exemplo): a base importada passa a ser a da página, como antes */
     await trocaSessao();
     if (S.mode !== modo || S.backend !== be) throw new Error('A base desta página mudou durante a importação. Nada foi importado.');
+    if (pessoaDono() !== quem) throw new Error(SAIU);
     const known = idsDe(idb); idb.auditLog = idb.auditLog.concat((S.db ? S.db.auditLog : []).filter(a => !known.has(a.id)));
     idb.databaseVersion = S.baseVersion || 0;
     S.db = idb; S.baseVersion = idb.databaseVersion; S.formato = '';
@@ -17487,6 +17505,8 @@ const Actions = (() => {
       return imp;
     }, { backup: true, backupReason: 'importação' });
   }
+  /* AUTOR-ESPERA (01/01/2027): arquivo que demora a ser gerado. quem = lido no clique (contrato 8: compara o ID); a pessoa mudou: o registro não entra no nome de outra */
+  function logExportDe(quem, what) { if (pessoaDono() !== quem) throw new Error('A pessoa mudou enquanto o arquivo era gerado. O arquivo saiu, mas a exportação não foi registrada.'); logExport(what); }
   function logExport(what) { try { Store.mutate((db, audit) => { audit({ action: 'exportação', entity: 'exportação', after: what }); }); } catch (e) { /* somente leitura: exportação não precisa gravar */ } }
 
   /* ---------- demonstração ---------- */
@@ -17873,7 +17893,7 @@ const Actions = (() => {
     });
   }
 
-  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, setGelDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, setGelDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, logExportDe, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
 })();
 
 
@@ -22315,7 +22335,7 @@ const Exporter = {
   },
   order: ['Resumo', 'Hora a hora', 'Turnos', 'Paradas', 'Scrap', 'Metas', 'Histórico', 'Qualidade do apontamento'],
   async excel(days) {
-    const XLSX = await Libs.loadXLSX();
+    const quem = pessoaDono(), XLSX = await Libs.loadXLSX();
     const T = this.tables(days); const wb = XLSX.utils.book_new();
     for (const n of this.order) {
       // textos que parecem fórmula viram texto puro
@@ -22325,7 +22345,7 @@ const Exporter = {
     }
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     download(`OEE-Vacutainer_${App.filters.from}_${App.filters.to}.xlsx`, new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    Actions.logExport(`Excel ${days.length} dia(s) ${App.filters.from}–${App.filters.to}`);
+    Actions.logExportDe(quem, `Excel ${days.length} dia(s) ${App.filters.from}–${App.filters.to}`);
     toast('Excel gerado.');
   },
   csv(name, aoa) { download(name, '﻿' + aoa.map(r => r.map(U.csvCell).join(';')).join('\r\n'), 'text/csv'); },
@@ -24690,8 +24710,8 @@ App.views.reports = {
     /* RP-RASC: o PDF, o Excel, a cópia e a impressão levam o que está no campo (como na 3.2.171); com rascunho, avisa que não está salvo */
     let avisou = 0; const avisaRasc = () => { if (RS.nota[chave] != null &amp;&amp; Date.now() - avisou > 4000) avisou = Date.now(), toast('O comentário que saiu não está salvo na base: use "Salvar comentário" para guardá-lo.'); };
     const cur = () => (avisaRasc(), { M: App.rep.model, sum: sum.value, note: note.value, doc: q('#rpDoc') });
-    q('#rpPdf').onclick = () => run(async () => { const c = cur(); await rpPdf(c); Actions.logExport(`Relatório PDF: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'PDF gerado.');
-    q('#rpXls').onclick = () => run(async () => { const c = cur(); await rpXlsx(c); Actions.logExport(`Relatório Excel: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'Excel gerado.');
+    q('#rpPdf').onclick = () => run(async () => { const c = cur(), quem = pessoaDono(); await rpPdf(c); Actions.logExportDe(quem, `Relatório PDF: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'PDF gerado.');
+    q('#rpXls').onclick = () => run(async () => { const c = cur(), quem = pessoaDono(); await rpXlsx(c); Actions.logExportDe(quem, `Relatório Excel: ${c.M.title} (${c.M.a} a ${c.M.b})`); }, 'Excel gerado.');
     q('#rpTxt').onclick = () => run(async () => { const c = cur(); await rpCopy(null, EmailDia.vale(R.type) ? EmailDia.texto(c) : rpText(c)); }, 'Texto copiado. Cole no WhatsApp, Teams ou e-mail.');
     q('#rpOut').onclick = () => run(async () => { const c = cur(), novo = EmailDia.vale(R.type) ? await EmailDia.html(c, q('#rpImg').checked) : null;   /* 2.4.66: turno e dia no e-mail novo */
       if (novo) await rpCopy(novo, EmailDia.texto(c)); else await rpCopy(await rpOutlookHtml(c, q('#rpImg').checked), rpText(c)); }, 'Copiado. No Outlook, abra um novo e-mail e cole (Ctrl+V).');
@@ -32996,7 +33016,7 @@ button.b,label.b,a.b{border-radius:8px}
    Base: perdas-base.json na pasta da rede (mesmo padrão OEE / Gel)
    Contrato: bloco "exports" (exportsVersion 1) lido pelas outras páginas
    ===================================================================== */
-const APP_VER='3.1.30',   /* 3.1.28 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.1.27 · ABERTURA-TEMA (plataforma 4.0.2, 26/12/2026) */   /* 3.1.26 · WASTE-CORRIDA r2 (plataforma 4.0.1, 26/12/2026) */   /* 3.1.25 · WASTE-CORRIDA (plataforma 4.0.0, 25/12/2026) */   /* 3.1.24 · base inteira pendente, avisos e Configuração sem mudança (plataforma 3.2.243, 25/12/2026) */   /* 3.1.23 · WASTE-CONFERE, filas e comentário excluído (plataforma 3.2.236, 25/12/2026) */   /* 3.1.22 · RESTAURA-JANELA (24/12/2026) */   /* 3.1.21 · PENDENTE-FANTASMA (24/12/2026): a 2ª aba não copia a pendência de uma aba aberta e conecta sozinha quando ela grava ou fecha */   /* 3.1.20 · WASTE-LEITURA-RESTO e WASTE-FECHADO-ID (24/12/2026): leituras presas à mais nova e à pasta; importação presa à pasta; ID de quem fecha e reabre o mês */   /* 3.1.18 · EXPORT-LEITURA-FIRME (23/12/2026): a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.17 · COPIA-DIA (23/12/2026) */   /* 3.1.16 · WASTE-DONO e WASTE-SALVAR-VIU (23/12/2026) */   /* 3.1.15 · juiz do #396: desenho com o quadro escondido não vale como já desenhado */   /* 3.1.14 · WASTE-ABRE-4X (23/12/2026): a 1ª visita desenha a Visão geral uma vez; WASTE-NADA-MUDOU: Salvar sem mudança não grava */   /* 3.1.13 · WASTE-LEITURA, WASTE-ITEM e WASTE-AVISO (3) (23/12/2026) */   /* 3.1.12 · WASTE-TIPOS (23/12/2026): o tipo de item segue o cadastro e o "Salvar tipos" nos Comparativos */   /* 3.1.11 · WASTE-COMP-LENTA (23/12/2026): Comparativos com as somas numa passada e um clique só no gráfico */   /* 3.1.10 · WASTE-DIGITA e ABRE-OUTROS (22/12/2026) */   /* 3.1.9 · WASTE-JUNTO (22/12/2026): ressalvas da revisão */   /* 3.1.8 · BASE-OK-CRIA (22/12/2026): arquivo que some por um instante não vira base nova. 3.1.7 · WASTE-JUNTO (22/12/2026): base identificada pelo conteúdo e aviso do que saiu da pasta; ver docs/FUNCIONALIDADES.md */   /* 3.1.6 · contrato 5 (22/12/2026): Qualidade dos dados com sev 1 = urgente e sev 2 = atenção. 3.1.5 · WASTE-FIX (07/12/2026): total MUV × target só das linhas com target; Sustaining só com WASTE-MUV na linha; Real vs Teórico sem dado não vira zero; semáforo só no MUV contra a meta; V1/V3 não dão selo de conferência com o SAP; aviso de câmbio no relatório mensal */   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
+const APP_VER='3.1.31',   /* 3.1.31 · AUTOR-ESPERA (plataforma 4.0.29, 01/01/2027) */   /* 3.1.28 · TROCA-BASE-ID (plataforma 4.0.4, 26/12/2026) */   /* 3.1.27 · ABERTURA-TEMA (plataforma 4.0.2, 26/12/2026) */   /* 3.1.26 · WASTE-CORRIDA r2 (plataforma 4.0.1, 26/12/2026) */   /* 3.1.25 · WASTE-CORRIDA (plataforma 4.0.0, 25/12/2026) */   /* 3.1.24 · base inteira pendente, avisos e Configuração sem mudança (plataforma 3.2.243, 25/12/2026) */   /* 3.1.23 · WASTE-CONFERE, filas e comentário excluído (plataforma 3.2.236, 25/12/2026) */   /* 3.1.22 · RESTAURA-JANELA (24/12/2026) */   /* 3.1.21 · PENDENTE-FANTASMA (24/12/2026): a 2ª aba não copia a pendência de uma aba aberta e conecta sozinha quando ela grava ou fecha */   /* 3.1.20 · WASTE-LEITURA-RESTO e WASTE-FECHADO-ID (24/12/2026): leituras presas à mais nova e à pasta; importação presa à pasta; ID de quem fecha e reabre o mês */   /* 3.1.18 · EXPORT-LEITURA-FIRME (23/12/2026): a troca do arquivo de outra página no meio da leitura é lida de novo; falha mantém o dado anterior com o aviso */    /* 3.1.17 · COPIA-DIA (23/12/2026) */   /* 3.1.16 · WASTE-DONO e WASTE-SALVAR-VIU (23/12/2026) */   /* 3.1.15 · juiz do #396: desenho com o quadro escondido não vale como já desenhado */   /* 3.1.14 · WASTE-ABRE-4X (23/12/2026): a 1ª visita desenha a Visão geral uma vez; WASTE-NADA-MUDOU: Salvar sem mudança não grava */   /* 3.1.13 · WASTE-LEITURA, WASTE-ITEM e WASTE-AVISO (3) (23/12/2026) */   /* 3.1.12 · WASTE-TIPOS (23/12/2026): o tipo de item segue o cadastro e o "Salvar tipos" nos Comparativos */   /* 3.1.11 · WASTE-COMP-LENTA (23/12/2026): Comparativos com as somas numa passada e um clique só no gráfico */   /* 3.1.10 · WASTE-DIGITA e ABRE-OUTROS (22/12/2026) */   /* 3.1.9 · WASTE-JUNTO (22/12/2026): ressalvas da revisão */   /* 3.1.8 · BASE-OK-CRIA (22/12/2026): arquivo que some por um instante não vira base nova. 3.1.7 · WASTE-JUNTO (22/12/2026): base identificada pelo conteúdo e aviso do que saiu da pasta; ver docs/FUNCIONALIDADES.md */   /* 3.1.6 · contrato 5 (22/12/2026): Qualidade dos dados com sev 1 = urgente e sev 2 = atenção. 3.1.5 · WASTE-FIX (07/12/2026): total MUV × target só das linhas com target; Sustaining só com WASTE-MUV na linha; Real vs Teórico sem dado não vira zero; semáforo só no MUV contra a meta; V1/V3 não dão selo de conferência com o SAP; aviso de câmbio no relatório mensal */   /* 3.1.1 · KPI-CFG (03/12/2026): cards em destaque configuráveis por pessoa (padrão: Custo teórico, Custo real, Desv. estrutura, Desv. empregado, MUV, Real vs Teórico); só disposição */   /* 3.1.0 · VAL-DOC (03/12/2026): documento 'Validação Dashboard Waste': Real vs Teórico como indicador principal, Efeito quantidade/preço/estrutura, quatro validações ± 0,01 com alerta, Paretos por |Real vs Teórico|, tendência MUV × Real vs Teórico, Tipo de ordem e quantidades (UMB) na tabela */   /* 3.0.3 · CRIT-VISUAL-WASTE-2 (02/12/2026): cinco indicadores principais e Mais indicadores, Diagnóstico sem repetir com 1 competência, precedência da meta e mapa de criticidade para sev 1/sev 2 */   /* 3.0.2 · CRIT-VISUAL-WASTE (02/12/2026): acessibilidade (nomes, escopo de tabelas, gráficos, linhas por teclado), texto dos gráficos em 12 px, alvos de clique, textos e sem semáforo quando não há meta */   /* 3.0.1 · GEL-VAZIA (01/12/2026): fifo-base.json de 0 bytes conta como Gel sem base, não erro de JSON */   /* 1.8.122 · BASE-VAZIA (30/11/2026): base com exatamente 0 bytes (gravação interrompida ao criar o arquivo, comum em pasta sincronizada) conta como ausente, como o cadastro (E02): a página volta a criar a base. Conteúdo inválido continua erro. */
    /* 1.12.23 · ST-PRIO: ação de Iniciativas com prioridade crítica */   /* 1.12.21 · BASE-LIMPA: base anterior só consulta */   /* 1.12.20 · CAD-CONS */   /* 1.12.19 · REL-02: PDF e e-mail do relatório no molde comum */   /* 1.12.18 · padrão visual (skill padrao-visual): cabeçalho em todas as abas, botões Abrir iguais em Relatórios, títulos de cartão sem repetir a página */   /* 1.12.17 · KKBC-02: competência da lista KKBC amarrada ao MB51 › Plano do mês */   /* 1.12.14 · MUV: situação e tendência pelo semáforo de três cores */   /* 1.12.8 · ordens e lotes antigos pelo exports da Produção (ordensHistorico, lotesHistorico), sem ler a base dela */   /* 1.12.7 · D8: Pareto comum do kit (vacPareto) */   /* 1.12.6 · Fase 5: layout no arquivo da pessoa (vacPrefs do kit) */   /* 1.12.5 · D6: botões de gravação travados conforme o perfil (vacTravas do kit) */   /* 1.12.4 · Importar: lista das ordens ainda sem KKBC_ORD (Produção e SAP, mês atual e os 2 anteriores) */   /* 1.12.3 · KKBC_ORD colada como lista com Cen./Planta/Ordem/Origem/Material e títulos abreviados (Desv.qtd., Desv.preço) */   /* 1.12.2 · kit: modelo de e-mail (vacEmail) e número da página na impressão */   /* 1.12.1 · ícones no lugar dos símbolos de texto (kit) */   /* 1.12.0 · Design System (barra lateral), Paretos da controladoria (verticais), aviso ordem × lote */   /* 1.11.0 · target MUV da linha (Portal › Metas da área WASTE-MUV…, vigência, R$/US$ pelo câmbio do Portal), MUV × target acumulado no FY, filtros Linha e Semana */   /* 1.10.0 · MUV oficial (Desv. estrutura + Desv. empregado, como a controladoria): meta, situação, criticidade, exports e relatórios; Pareto do MUV por Linha/SKU/Componente × métrica, favorável/desfavorável e Top N */   /* 1.9.0 · KKBC_ORD em grade (layout da controladoria, uma ordem por arquivo): Desv. Empregado, Desv. preço de input e Desv. qtde guardados; aviso das ordens no formato antigo (reimportar) */   /* 1.8.36 · gráficos: "Valores em …" (moeda), eixo sem rótulos repetidos, medida do Comparativo no gráfico do relatório (docs/DESIGN_SYSTEM.md) */   /* 1.8.35 · Visão Geral no padrão comum (vacLayout): situação, números, diagnóstico, análises em grupos */   /* 1.8.34 · kit: login com ID e senha */   /* 1.8.33 · kit: datas DD/MM/AAAA */   /* 1.8.32 · nome Eficácia/Confirmação de Processo */   /* 1.8.31 · kit: nome e presença de Iniciativas / Ações na barra */   /* 1.8.30 · UX-02: guia por aba */   /* 1.8.29 · Fase 7 (UX-03, WST-01): Painel → Visão Geral */   /* 1.8.28 · Fase 6 (WST-03, INI-04): ações em Iniciativas / Ações; antigas até a migração, depois só leitura */   /* 1.8.27 · Fase 3 (IMP-04/06, WST-02): importações no exports; aba Importar leva ao Portal › Importação */   /* 1.8.26 · ARQ-09: "Ver com dados de teste" vira a Demonstração integrada */   /* 1.8.23 · C2–C6: kit com a ficha por pasta (AT-08) e a contagem da fila durável (Portal › Versões) */   /* 1.8.22 · C1: trava da 2ª aba com alteração pendente (nada é descartado); kit com a fila durável */   /* 1.8.21 · E11: busca do kit leva o equipamento à ficha em Equipamentos */   /* 1.8.20 · E8: kit com "+ Abrir ação" na ficha da ordem (Planner de Iniciativas) */   /* 1.8.19 · E5: ficha da ordem comum (botão Ficha na ordem; busca Ctrl K por ordem, lote e LP) */   /* 1.8.18 · E4: versão do exports conferida (Produção, Ordens), ordem em várias competências, dias do lote pela chave · 1.8.17 · E2: fonte única da versão (tela, base, exports e Portal › Versões) */ BASE_FN='perdas-base.json', DIR_ORIG='00. Originais SAP', DIR_BKP='00. Backups', DIR_IN='00. Entrada KKBC', DIR_DONE='00. Entrada KKBC/Processados';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 /* página para o núcleo comum, o cabeçalho (vac-cabecalho v2) e o quadro de Versões do Portal */
@@ -35918,9 +35938,11 @@ $('#btnBaixar').onclick=()=>downloadJSON(B,`perdas-base_copia_${todayISO()}.json
    da confirmação, da cópia "antes" ou na gravação (conferido dentro da trava), nada é restaurado: a base de uma pasta não vai para outra. */
 const PASTA_MUDOU=new Error('a pasta mudou'),BASE_MUDOU=new Error('a base mudou');
 async function mesmaPasta(a,b){if(a===b)return true;if(!a||!b||typeof a.isSameEntry!=='function')return false;try{return await a.isSameEntry(b)}catch(e){return false}}
-async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
+/* AUTOR-ESPERA (01/01/2027): dono = quem clicou (WASTE-DONO), lido antes de o arquivo ser lido; se a pessoa mudou durante a leitura ou a cópia "antes", nada é restaurado */
+async function restoreBase(d,nome,pasta=ST.dir,dono=donoAgora()){if(!d||d.schema!=='perdas-base')throw new Error('não é uma base de Perdas');
  const fm=vacFormatoCopia(d,'perdas-base');if(fm)throw new Error(fm);if(vacEspera.avisa())return false;   /* TROCA-BASE-ID: backup baixado sem pasta não tem baseId; a base fica com o dela */
- const confere=async()=>{if(ST.mode!=='pasta')return true;if(await mesmaPasta(ST.dir,pasta)){pasta=ST.dir;return true}toast('A pasta conectada mudou durante a restauração. Nada foi restaurado.',9000);try{renderBackups()}catch(e){}return false};
+ const confere=async()=>{const igual=ST.mode!=='pasta'||await mesmaPasta(ST.dir,pasta);if(!mesmoDono(dono)){toast('A pessoa mudou durante a restauração. Nada foi restaurado.',9000);return false}
+  if(ST.mode!=='pasta')return true;if(igual){pasta=ST.dir;return true}toast('A pasta conectada mudou durante a restauração. Nada foi restaurado.',9000);try{renderBackups()}catch(e){}return false};
  if(!await confere())return false;
  /* juiz da coordenação: com alteração própria pendente, a releitura não bate e o aviso dizia "Outra estação gravou agora"; diz que é alteração desta página, como em Paradas */
  if(ST.pending){toast('Há alteração desta página ainda não gravada na pasta. Espere gravar (ou resolva a pendência) antes de restaurar um backup. Nada foi restaurado.',9000);return false}
@@ -35930,12 +35952,12 @@ async function restoreBase(d,nome,pasta=ST.dir){if(!d||d.schema!=='perdas-base')
  let m0=null;
  if(ST.mode==='pasta'){try{const r0=await readRemote(pasta);m0=marca(r0.data);await writeFile(await subDir(PAGE.backupDir,true,pasta),bkNome('antes'),JSON.stringify(r0.data))}catch(x){if(!confirm('Não consegui salvar a cópia da base atual antes de restaurar ('+(x.message||x)+'). Restaurar mesmo assim?'))return false}
   if(!await confere())return false}
- for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;if(m0!=null&amp;&amp;marca(b)!==m0)throw BASE_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)if(k!=='baseId'||n[k])b[k]=n[k];b.rev=keep},nome);
+ for(let i=0;;i++){try{await commit(RESTAURA,b=>{if(ST.mode==='pasta'&amp;&amp;ST.dir!==pasta)throw PASTA_MUDOU;if(m0!=null&amp;&amp;marca(b)!==m0)throw BASE_MUDOU;const keep=b.rev,n=fixBase(d);for(const k in n)if(k!=='baseId'||n[k])b[k]=n[k];b.rev=keep},nome,dono);
   /* juiz da coordenação: pasta fora durante o Restaurar: a restauração ficou pendente neste computador (antes terminava em "Base restaurada") */
   if(ST.mode==='pasta'&amp;&amp;ST.pending){toast('A cópia "'+nome+'" foi aplicada neste computador e será gravada na pasta quando ela responder.',9000);return false}
   return true}
   catch(e){if(e===BASE_MUDOU){toast('Outra estação gravou agora. Nada foi restaurado; confira e restaure de novo.',9000);try{renderAll()}catch(x){}return false}if(e!==PASTA_MUDOU)throw e;if(i||!await confere())return false}}}   /* a mesma pasta reconectada (outro objeto) tenta uma vez de novo */
-$('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(await restoreBase(d,f.name))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
+$('#fileRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const pasta=ST.dir,dono=donoAgora();try{const d=JSON.parse(await f.text());if(await restoreBase(d,f.name,pasta,dono))toast('Base restaurada.')}catch(x){alert('Arquivo inválido: '+x.message)}};
 /* lista dos backups desta página: PAGE.backupDir e os antigos soltos em 00. Backups (selo "local antigo") */
 let BK=[];
 async function listBackups(pasta=ST.dir){const out=[];const base=PAGE.baseFile.replace(/\.json$/i,'');
@@ -35952,7 +35974,7 @@ async function renderBackups(){const el=$('#bkList');if(!el)return;
  ${BK.length?`<div class="tw" style="max-height:260px"><table><tr><th>Arquivo</th><th>Data</th><th class="n">Tamanho</th><th></th></tr>${BK.slice(0,80).map((x,i)=>`<tr><td class="small">${esc(x.nome)}${x.antigo?' <span class="tag o" title="Arquivo antigo, solto em '+esc(DIR_BKP)+'/. Nada novo é gravado ali.">local antigo</span>':''}</td><td class="small">${fmtDT(new Date(x.mod).toISOString())}</td><td class="n small">${fmtN(x.size/1024,0)} KB</td><td style="white-space:nowrap"><button class="b sm" data-bkd="${i}">⇩ Baixar</button> <button class="b sm" data-bkr="${i}">Restaurar</button></td></tr>`).join('')}</table></div>`:''}`;
  const mudou=async(o)=>{if(await mesmaPasta(ST.dir,pasta))return false;toast('A pasta conectada mudou: a lista de backups foi lida de novo. Nada foi '+o+'.',8000);renderBackups();return true};
  $$('[data-bkd]').forEach(b=>b.onclick=async()=>{if(await mudou('baixado'))return;const x=L[+b.dataset.bkd];const f=await x.h.getFile();downloadBlob(f,x.nome)});
- $$('[data-bkr]').forEach(b=>b.onclick=async()=>{if(await mudou('restaurado'))return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await (await x.h.getFile()).text());if(await restoreBase(d,x.nome,pasta)){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
+ $$('[data-bkr]').forEach(b=>b.onclick=async()=>{const dono=donoAgora();if(await mudou('restaurado'))return;const x=L[+b.dataset.bkr];try{const d=JSON.parse(await (await x.h.getFile()).text());if(await restoreBase(d,x.nome,pasta,dono)){toast('Base restaurada de '+x.nome+'.');renderBackups()}}catch(e){alert('Não consegui restaurar: '+(e.message||e))}})}
 $('#btnTeste').onclick=()=>vacDemo.entrar();
 wireCabecalho();
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/ordem=([^&amp;]+)/);if(m&amp;&amp;decodeURIComponent(m[1])!==CUR_ORD)openOrder(decodeURIComponent(m[1]));const a=location.hash.match(/aba=(\w+)/);if(a&amp;&amp;$('#t-'+a[1]))showTab(a[1]);kkbcPedLer();if(location.hash==='#tv'&amp;&amp;!TV.on)startTV()});
@@ -37885,7 +37907,8 @@ function restLancPronto(L){if(!L||!L.length||!$('#bkLanc'))return true;const er=
 /* lançamento que apareceu ou mudou depois da lista, ou que passou a precisar de decisão */
 function restLancNovo(L,V){const v=new Set((V||[]).flatMap(g=>g.its.map(i=>rsChave(g,i))));L.esc=(V&amp;&amp;V.esc)||{};L.quem=V&amp;&amp;V.quem;L.arq=V&amp;&amp;V.arq;return L.flatMap(g=>g.its.filter(i=>!v.has(rsChave(g,i))||!rsEsc(L,g,i)))}
 // aplica um backup (mesma regra do "Restaurar backup" por arquivo). vistos = bloqueios que a pessoa viu na lista antes de confirmar
-async function restoreData(d,vistos,pasta){if(!ui.demo)vacEspera.trava();if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
+/* AUTOR-ESPERA (01/01/2027): quem = ID de quem confirmou (contrato 8). A pessoa mudou durante a leitura ou a cópia "antes": nada é restaurado */
+async function restoreData(d,vistos,pasta,quem=vacPessoa.eu().id){if(!ui.demo)vacEspera.trava();if(!d||!d.lps||!d.imports)throw new Error('Arquivo de backup inválido.');
   {const fm=vacFormatoCopia(d);if(fm)throw new Error(fm)}   /* TROCA-BASE-ID: backup baixado sem pasta não tem baseId; a base fica com o dela (applyLocal) */
   if(ui.demo&amp;&amp;!vacDemo.ativo)exitDemo(true);
   const soltos=await restConferir(d),novo=soltos.filter(x=>{const v=(vistos||[]).find(y=>y.lp===x.lp);return!v||x.ids.some(i=>!v.ids.includes(i))||(x.s&amp;&amp;x.s!==v.s)});
@@ -37894,6 +37917,7 @@ async function restoreData(d,vistos,pasta){if(!ui.demo)vacEspera.trava();if(!d||
   if(nv.length)throw new Error('Nada foi restaurado. Há lançamento depois do backup que você ainda não viu ou não decidiu: '+nv.slice(0,5).map(i=>`barril ${i.e.lp} (${kg1(i.e.kg)} kg)`).join(', ')+(nv.length>5?' e mais '+(nv.length-5):'')+'. Clique em Restaurar de novo para ver a lista.');
   /* RESTAURA-PASTA (23/12/2026): conferida logo antes de gravar, também depois da releitura (restConferir); a gravação começa sem outra espera */
   if(pasta){const b0=FS.base;if(!(await vacMesmaPasta(b0,pasta))||FS.base!==b0)throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')}
+  if(vacPessoa.eu().id!==quem)throw new Error('A pessoa mudou durante a restauração. Nada foi restaurado.');
   const pl=restPlano(d,lanc),ja=new Set(S.events.map(e=>e.id)),ch=newCh();ch.lps.set=pl.lps;ch.closed.set=pl.closed;ch.closed.del=pl.del;if(pl.mant.length)ch.mant=pl.mant.map(clean);ch.events=(d.events||[]).filter(x=>!ja.has(x.id)).concat(pl.events);ch.imports=(d.imports||[]).filter(x=>!S.imports.some(y=>y.id===x.id));ch.config=d.config||null;
   const antes=S.mode==='file'?JSON.stringify(snapshotData()):'',naFila=new Set(FS.pending.map(c=>c.qid));
   ch.restaura=true;ch.baseId=d.baseId;if(d.plan)ch.plan=d.plan;if(d.catalogs)ch.catalogs=d.catalogs;if(d.prodlog)ch.prodlog=Object.values(d.prodlog);if(d.supply)ch.supply={supply:d.supply,supplyOn:!!d.supplyOn,supplyCfg:d.supplyCfg||{}};
@@ -37917,8 +37941,8 @@ function backupListWire(){
     if(!restLancPronto(ui.bkSol&amp;&amp;ui.bkSol.lanc))return;const msg=$('#bkLMsg');msg.innerHTML='<div class="info">Restaurando…</div>';
     /* RESTAURA-PASTA (23/12/2026): o Restaurar fica preso à pasta em que a lista foi lida; trocada durante a leitura do arquivo ou a cópia "antes"
        (que vai para essa pasta), nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior */
-    try{const pasta=x.pasta||FS.base,mudou=async()=>{if(!(await vacMesmaPasta(FS.base,pasta)))throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')};await mudou();
-      const d=JSON.parse(await (await x.h.getFile()).text());await mudou();let pre;try{pre=await fsBackupCopy('antes',pasta)}catch(e){throw new Error('Nada foi restaurado nem mudado. Não consegui guardar a cópia da base atual: '+(vacNaoAchou(e)?'a pasta de backups não respondeu':e.message||e)+'. Tente de novo em instantes.')}await mudou();await restoreData(d,ui.bkSol,pasta);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
+    try{const quem=vacPessoa.eu().id,pasta=x.pasta||FS.base,mudou=async()=>{if(!(await vacMesmaPasta(FS.base,pasta)))throw new Error('A pasta conectada mudou durante a restauração. Nada foi restaurado.')};await mudou();
+      const d=JSON.parse(await (await x.h.getFile()).text());await mudou();let pre;try{pre=await fsBackupCopy('antes',pasta)}catch(e){throw new Error('Nada foi restaurado nem mudado. Não consegui guardar a cópia da base atual: '+(vacNaoAchou(e)?'a pasta de backups não respondeu':e.message||e)+'. Tente de novo em instantes.')}await mudou();await restoreData(d,ui.bkSol,pasta,quem);closeModal();toast(`Backup restaurado (${x.n}). Cópia anterior: ${pre}`);render()}
     catch(e){b.dataset.ok='';b.textContent='Restaurar';b.classList.remove('danger');msg.innerHTML=`<div class="alert">${esc(e.message||'Falha ao restaurar.')}</div>`}}))}
 
 /* ABRE-OUTROS (22/12/2026): leitura recusada ao abrir. Antes a página seguia com a cópia do navegador, editável, e o que fosse digitado sumia ao ler a
@@ -38351,10 +38375,11 @@ const limpaErro=(m,html='')=>Object.assign(new Error(m),{limpa:1,html});
 function limpaMudou(a){const E=new Set(a.events.map(e=>e.id)),N=S.events.filter(e=>!E.has(e.id)),u=N.at(-1),b=snapshotData(),J=k=>JSON.stringify(a[k])!==JSON.stringify(b[k]);
   return[N.length&amp;&amp;`${N.length} registro${N.length>1?'s novos':' novo'} no histórico (o último em ${fmtDT(u.at)}${pQ(u)?', '+pQ(u):''})`,J('lps')&amp;&amp;'barris',J('closed')&amp;&amp;'baixas encerradas',J('imports')&amp;&amp;'relatórios do SAP',J('prodlog')&amp;&amp;'registro de produção',J('plan')&amp;&amp;'programação',(J('config')||J('catalogs'))&amp;&amp;'configuração'].filter(Boolean).join('; ')||'a base foi gravada de novo'}
 async function limpaPasta(viu,esvazia){
+  const quem=vacPessoa.eu().id,daVez=()=>{if(vacPessoa.eu().id!==quem)throw limpaErro('Nada foi limpo. A pessoa mudou durante a limpeza.')};   /* AUTOR-ESPERA (01/01/2027): quem limpa é quem clicou (contrato 8: compara o ID) */
   for(;;){if(FS.lendo)await FS.lendo;else if(FS.busy||FS.pending.length){await fsFlush();await new Promise(r=>setTimeout(r));if(!FS.busy&amp;&amp;FS.pending.length)throw limpaErro(`Nada foi limpo. ${FS.pending.length} alteração(ões) deste computador ainda não foram para a pasta${FS.err?' ('+FS.err+')':''}. Elas continuam guardadas; tente de novo quando a pasta responder.`)}else break}
   FS.busy=true;let fim;FS.lendo=new Promise(r=>fim=r);   /* quem gravar agora espera, e entra por cima da base já limpa */
   try{if(!(await vacMesmaPasta(FS.base,viu.b)))throw limpaErro('Nada foi limpo. A pasta conectada mudou depois que esta janela abriu. Confira a base e digite LIMPAR de novo.');
-    await fsBackup();const confere=async()=>{let cur;try{cur=await fsReadBase()}catch(e){throw limpaErro('Nada foi limpo. Não consegui usar a base da pasta: '+(e.message||e)+'.')}
+    await fsBackup();const confere=async()=>{daVez();let cur;try{cur=await fsReadBase()}catch(e){throw limpaErro('Nada foi limpo. Não consegui usar a base da pasta: '+(e.message||e)+'.')}
     if(!cur){let vazia=false;try{await FS.base.getFileHandle(BASE_FILE);vazia=true}catch(e){if(!vacNaoAchou(e))throw e}
       throw limpaErro(`Nada foi limpo nem criado. O arquivo ${BASE_FILE} ${vazia?'está com 0 byte na pasta':'não está mais na pasta'}. Ele pode estar sendo gravado: confira a pasta e tente de novo. Para criar a base outra vez com os dados desta tela, abra Pasta da rede.`,' <button class="btn sm" data-act="config" data-sec="pasta">Abrir Pasta da rede</button>')}
     if(cur.mod!==FS.mod||cur.rev!==FS.rev||cur.by!==FS.revBy){await fsAdotar(cur);localBackend.save();render()}
@@ -38366,7 +38391,7 @@ async function limpaPasta(viu,esvazia){
     /* a pasta pode gravar a cópia com 0 byte ou pela metade sem dar erro: relê e compara com a base */
     {const le=async(d,n)=>{const f=await(await d.getFileHandle(n)).getFile();return{m:f.lastModified,s:f.size,t:await f.text()}};let igual=false,m='ela ficou incompleta';try{lido=await le(FS.base,BASE_FILE);igual=(await le(await fsSub(PAGE.backupDir,false),copia.split('/').pop())).t===lido.t}catch(e){m=e.message||e}if(igual)break;await confere();/* outra estação gravou durante a conferência: diz isso */if(!vez)continue;   /* sem gravação nova (arquivo regravado igual, cópia pela metade): copia de novo, uma vez */
       throw limpaErro('Nada foi limpo. A cópia de antes da limpeza não confere com a base: '+m+'. Confira o espaço e a pasta de backup e tente de novo.')}}
-    const antes=JSON.stringify(snapshotData());
+    daVez();const antes=JSON.stringify(snapshotData());
     try{esvazia();FS.marca=uid().replace(/\W/g,'');await fsWriteBase(snapshotData(),lido);
       const h=await fsReadHead(await FS.base.getFileHandle(BASE_FILE));
       if(!h||h.rev==null)throw new Error('não consegui conferir a gravação na pasta');
@@ -40607,8 +40632,8 @@ function openConfig(sec){
         const sol=await restConferir(d);sol.lanc.arq=f.name;if(sol.length||sol.lanc.length||sol.livre.length){$('#bkMsg').innerHTML=restHtml(sol)+`<p style="margin:8px 0">Substituir os dados atuais pelo backup "${esc(f.name)}"? Antes, a base atual é copiada para ${esc(PAGE.backupDir)}.</p><button class="btn" id="bkNao">Cancelar</button> <button class="btn danger" id="bkSim">${restBtn(sol)}</button>`;
           const sim=await new Promise(r=>{restLancLiga(sol.lanc);$('#bkSim').addEventListener('click',()=>{if(restLancPronto(sol.lanc))r(true)});$('#bkNao').addEventListener('click',()=>r(false))});if(!sim){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}
         else if(!confirm(`Substituir os dados atuais pelo backup "${f.name}"? Antes, a base atual é copiada para ${PAGE.backupDir}.`))return;
-        $('#bkMsg').innerHTML='<div class="info">Restaurando…</div>';let pre='';if(S.mode==='file'&amp;&amp;FS.base&amp;&amp;!ui.demo){try{pre=await fsBackupCopy('antes')}catch(e){if(!confirm(`Não consegui salvar a cópia da base atual antes de restaurar (${e.message||e}).\n\nSem essa cópia, os dados atuais não poderão ser recuperados. Restaurar mesmo assim?`)){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}}
-        await restoreData(d,sol);closeModal();toast('Backup restaurado.'+(pre?' Cópia anterior: '+pre:''));render()}catch(err){$('#bkMsg').innerHTML=`<div class="alert">${esc(err.message||'Falha ao restaurar.')}</div>`}});
+        $('#bkMsg').innerHTML='<div class="info">Restaurando…</div>';const quem=vacPessoa.eu().id;let pre='';if(S.mode==='file'&amp;&amp;FS.base&amp;&amp;!ui.demo){try{pre=await fsBackupCopy('antes')}catch(e){if(!confirm(`Não consegui salvar a cópia da base atual antes de restaurar (${e.message||e}).\n\nSem essa cópia, os dados atuais não poderão ser recuperados. Restaurar mesmo assim?`)){$('#bkMsg').innerHTML='<div class="info">Restauração cancelada. Nada foi alterado.</div>';return}}}
+        await restoreData(d,sol,undefined,quem);closeModal();toast('Backup restaurado.'+(pre?' Cópia anterior: '+pre:''));render()}catch(err){$('#bkMsg').innerHTML=`<div class="alert">${esc(err.message||'Falha ao restaurar.')}</div>`}});
     }
   });
 }
@@ -44446,11 +44471,11 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   try{const d=await this.sub(PAGE.backupDir,true);for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;n.startsWith(b+'_'))out.push({nome:n,h,dir:d,antigo:false,pasta:this.dir})}catch(e){}
   try{const d=await this.sub('00. Backups',false);for await(const[n,h]of d.entries())if(h.kind==='file'&amp;&amp;n.startsWith(b+'_'))out.push({nome:n,h,dir:d,antigo:true,pasta:this.dir})}catch(e){}
   return out.sort((a,b)=>b.nome.localeCompare(a.nome))},
- async restaurar(bk){   /* LINHA-SAVE-ABAS r2 (juiz): ler, copiar e gravar do Restaurar na mesma trava do save; a outra aba, prestes a escrever, apagava a restauração. O confirm fica fora (no botão) */
+ async restaurar(bk){const quem=vacPessoa.eu().id;   /* AUTOR-ESPERA (01/01/2027): quem restaura é quem clicou (contrato 8: compara o ID) */   /* LINHA-SAVE-ABAS r2 (juiz): ler, copiar e gravar do Restaurar na mesma trava do save; a outra aba, prestes a escrever, apagava a restauração. O confirm fica fora (no botão) */
   return vacSerialGravar(PAGE.id,bk.pasta||this.dir,async()=>{
   /* RESTAURA-PASTA (23/12/2026): o Restaurar fica preso à pasta em que a lista foi lida. Pasta trocada durante a confirmação, a leitura do
      arquivo ou a cópia "antes" (que vai para essa pasta): nada é restaurado. Antes, a base da pasta conectada recebia o backup da anterior. */
-  const pasta=bk.pasta||this.dir,mudou=async()=>{if(await vacMesmaPasta(this.dir,pasta))return false;toast('A pasta conectada mudou durante a restauração. Nada foi restaurado.',1);App.render();return true};
+  const pasta=bk.pasta||this.dir,mudou=async()=>{const igual=await vacMesmaPasta(this.dir,pasta);if(igual&amp;&amp;vacPessoa.eu().id===quem)return false;toast(igual?'A pessoa mudou durante a restauração. Nada foi restaurado.':'A pasta conectada mudou durante a restauração. Nada foi restaurado.',1);App.render();return true};
   if(await mudou())return;
   const t=await(await bk.h.getFile()).text();if(await mudou())return;const obj=JSON.parse(t);const e=validarBase(obj);if(e.length)return toast('Backup com problema: '+e.join('; '),1);
   /* B04/P5 (análise comum 26/11/2026): backup sem versão ou de versão anterior não é restaurado (contrato 10), e a restauração espera a fila gravada (contrato 3) */
@@ -45558,7 +45583,8 @@ VIEWS.config={html(){const D=Store.data,c=D.config;const prov=Cad.eqs.filter(e=>
   const num=(id,key,parse=v=>v===''?null:+v)=>{if(!$(id))return;$(id).onchange=e=>Store.commit({k:'cfg',key,v:parse(e.target.value),aud:'config '+key})};num('#cfLim','limiteMicroMin');num('#cfFila','filaMin');num('#cfHoras','horasDia');num('#cfIgn','ignorarAntesDe',v=>v||null);
   $$('[data-dm]').forEach(s=>s.onchange=()=>{const dm={...Store.data.config.deparaMaquina};if(s.value)dm[s.dataset.dm]=s.value;else delete dm[s.dataset.dm];Store.commit({k:'cfg',key:'deparaMaquina',v:dm,aud:'de-para '+s.dataset.dm});
    const ids=Store.data.eventos.filter(e=>e.maquinaOrig===s.dataset.dm);if(ids.length)Store.commit({k:'list',c:'eventos',items:ids.map(e=>({...e,equipamento:s.value||'X:'+e.maquinaOrig})),aud:`re-ligou ${ids.length} paradas de ${s.dataset.dm}`});Cad.build();App.render()});
-  $('#cfLogo').onchange=async e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.src=URL.createObjectURL(f);await img.decode();URL.revokeObjectURL(img.src);   /* 1.2.10 · libera o link do arquivo depois de ler a imagem */
+  $('#cfLogo').onchange=async e=>{const f=e.target.files[0];if(!f)return;const quem=vacPessoa.eu().id,img=new Image();img.src=URL.createObjectURL(f);await img.decode();URL.revokeObjectURL(img.src);   /* 1.2.10 · libera o link do arquivo depois de ler a imagem */
+   if(vacPessoa.eu().id!==quem){toast('A pessoa mudou durante a leitura da imagem. A logo não foi enviada.',1);return}   /* AUTOR-ESPERA (01/01/2027) */
  const cv=document.createElement('canvas');const s=Math.min(1,240/img.width,80/img.height);cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
    Store.commit({k:'cfg',key:'logo',v:cv.toDataURL('image/png'),aud:'logo'});Logo.apply()};
   $('#cfExp').onclick=()=>modal({title:'exports',wide:true,body:`<pre style="max-height:70vh;overflow:auto;font-size:11.5px">${esc(JSON.stringify(calcExports(Store.data),null,1).slice(0,200000))}</pre>`});
@@ -51900,6 +51926,7 @@ const CadProp={
     'escolha'|'parou'|'recusado', ...}. "gravado" só depois da confirmação da fila; aí a caixa é marcada e as fotos saem do vacCelArq */
  async aplicar(P,item,escolhas={},etapa=()=>{}){if(!fmPode('configurar'))return fmSemPerm('configurar');
   if(!fmPodeArquivo())return{estado:'recusado',motivo:'Conecte a pasta da linha: as fotos vão para IMAGENS/'+FOTOS_SUB+'.'};
+  const quem=vacPessoa.eu().id;   /* AUTOR-ESPERA (01/01/2027): quem aprova é quem clicou (contrato 8: compara o ID) */
   const A=await this.analisar(P,Store.data,item),id=P.id,k=this.chave(id),C=vacCelCaixa;
   if(A.repetida){if(A.aguardando)return{estado:'fila',repetida:true,A};const it=this.item(id);if(it&amp;&amp;it.st!=='gravado')C.gravado(k,0,null,'Linha 360° (já aprovada)');
    return{estado:'repetida',A}}   /* a cópia do navegador só sai em Arquivar e limpar */
@@ -51918,6 +51945,7 @@ const CadProp={
   catch(e){lerFotos(true);return{estado:'parou',n:FT.length,total:FT.length,copiadas,ja,A,motivo:'Não consegui conferir as fotos na pasta ('+(e.message||e.name)+'). Nada foi aprovado. Aprove de novo.'}}
   feitas.forEach(x=>{delete x.pasta;delete x.b});
   if(FT.length)lerFotos(true);
+  if(vacPessoa.eu().id!==quem){const motivo='A pessoa mudou durante a cópia das fotos. Nada foi aprovado.'+(copiadas?' Aprove de novo: as fotos já copiadas são reconhecidas pelo conteúdo.':'');toast(motivo,1);return{estado:'recusado',motivo,A}}
   const ids=[],faz=op=>{op.cadProp=id;Store.commit(op,{silencio:true});ids.push(op.qid)},fica=t=>A.linhas.filter(l=>l.tipo===t&amp;&amp;l.estado==='repetida').length;
   let np=fica('posicao'),nn=fica('pino');
   for(const l of vai){if(l.tipo==='posicao'){faz({k:'ponto',it:{id:l.ponto,x:+l.para.x,y:+l.para.y}});np++}
@@ -51942,21 +51970,23 @@ const CadProp={
  async arquivar(k,opc={}){if(!fmPode('configurar'))return fmSemPerm('configurar');
   if(!fmPodeArquivo())return{estado:'recusado',motivo:'Conecte a pasta da linha para conferir as fotos.'};
   const it=vacCelCaixa.lista('cd').find(i=>i.k===k);if(!it)return{estado:'recusado',motivo:'A proposta não está na caixa.'};
+  /* AUTOR-ESPERA (01/01/2027): quem arquiva é quem clicou (contrato 8: compara o ID). A pessoa mudou durante a conferência: nada mais é gravado nem apagado */
+  const eu=vacPessoa.eu(),mudou=()=>vacPessoa.eu().id!==eu.id,para0=()=>{const motivo='A pessoa mudou durante a conferência das fotos. A proposta não foi arquivada.';toast(motivo,1);return{estado:'recusado',motivo}};
   const id=it.p.id,ap=(Store.data.cadPropostas||[]).find(x=>x&amp;&amp;x.id===id);
   if(!ap||this.naFila(id))return{estado:'recusado',motivo:'A aprovação desta proposta ainda não está gravada nesta pasta.'};
   let tem;try{tem=new Set(await vacCelArq.nomes(id))}catch(e){return{estado:'recusado',motivo:'Não consegui ler as fotos guardadas neste navegador.'}}
   const deAp=new Set((ap.fotos||[]).map(f=>f.de)),mot=n=>{const x=(ap.fora||[]).find(y=>y&amp;&amp;y.de===n);return x?x.motivo:'não foi copiada para a pasta'},
    semCopia=[...tem].filter(n=>!deAp.has(n)).sort().map(n=>({de:n,motivo:mot(n)})),conf0=new Set(Array.isArray(opc.semCopia)?opc.semCopia:[]);
   if(semCopia.some(x=>!conf0.has(x.de)))return{estado:'confirmar',semCopia,motivo:semCopia.length+' foto(s) deste navegador não foram para a pasta. Baixe as que quiser guardar e confirme: Arquivar e limpar apaga essas fotos.'};
-  const ok=[],trocadas=[],erros=[],ids=[],eu=vacPessoa.eu();
+  const ok=[],trocadas=[],erros=[],ids=[];
   for(const f of ap.fotos||[]){if(!tem.has(f.de))continue;const c=String(f.para).split('/'),nm=c.pop(),pasta=c.slice(2).join('/');
    try{const b=await vacCelArq.ler(id,f.de),sha=f.sha256||await cadSha(b),d=await Store.sub(c.join('/'),true);
     if(await this.trava(pasta,()=>this.confere(d,nm,sha))){ok.push(f.de);continue}
-    const r=await this.copiarConferido(pasta,f.nome||nm,b,sha),para='IMAGENS/'+FOTOS_SUB+'/'+pasta+'/'+r.nome;
+    const r=await this.copiarConferido(pasta,f.nome||nm,b,sha),para='IMAGENS/'+FOTOS_SUB+'/'+pasta+'/'+r.nome;if(mudou())return para0();
     const op={k:'cadProp',t:'foto',it:{id,de:f.de,para,sha256:sha,em:new Date().toISOString(),porId:eu.id||''},cadProp:id};Store.commit(op,{silencio:true});ids.push(op.qid);trocadas.push({de:f.de,antes:f.para,para})}
    catch(e){erros.push(f.de+': '+(e.message||e.name))}}
   if(trocadas.length)lerFotos(true);
-  const conf=ids.length?await this.gravar(ids):'gravado';
+  const conf=ids.length?await this.gravar(ids):'gravado';if(mudou())return para0();
   for(const n of ok)try{await vacCelArq.op('readwrite',s=>s.delete(id+'/'+n))}catch(e){erros.push(n+': não consegui apagar do navegador')}
   if(trocadas.length||erros.length||conf!=='gravado')return{estado:erros.length?'erro':'trocadas',ok:ok.length,trocadas,erros,conf};
   try{await vacCelArq.apagar(id)}catch(e){}
@@ -52558,7 +52588,8 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  $$('[data-cilgrupo]').forEach(s=>s.onchange=()=>{const id=s.id;cilLer();S.catGrupo=s.value;if(id==='cilCatGrupo')S.catAberto=true;else if(id==='cilGrupoN')S.nivAberto=true;render();const x=$('#'+id);if(x)x.focus({preventScroll:true})});
  on('#cilItemSalvar','onclick',()=>{const F=S.form||{},x=cilFormLer(),r=F.id?cilEditarItem(F.id,x,null,((S.rasc||{})['item:'+F.id]||{}).foto):cilCriarItem(x);if(r===false)return;
   if(!F.id){const it=cilItens(null,true).find(i=>i.chave===r);toast('Item '+(it?it.id:'')+' criado no catálogo')}else if(r)toast('Item '+F.id+' salvo');cilRascFim('item:'+(F.id||'novo'));S.form=null;S.catAberto=true;render()});
- const imp=$('#cilImp');if(imp)imp.onchange=async()=>{const f=imp.files[0];imp.value='';if(!f)return;const tx=await f.text();let o=null;try{o=JSON.parse(tx)}catch(x){}if(o&amp;&amp;o.a==='linha-checklist')return cilCelAbrir([f]);const r=cilLerJson(tx);if(r.erro)return toast(r.erro,1);
+ const imp=$('#cilImp');if(imp)imp.onchange=async()=>{const f=imp.files[0];imp.value='';if(!f)return;const quem=vacPessoa.eu().id,tx=await f.text();if(vacPessoa.eu().id!==quem)return toast('A pessoa mudou durante a leitura do arquivo. A execução não foi aberta.',1);   /* AUTOR-ESPERA (01/01/2027) */
+  let o=null;try{o=JSON.parse(tx)}catch(x){}if(o&amp;&amp;o.a==='linha-checklist')return cilCelAbrir([f]);const r=cilLerJson(tx);if(r.erro)return toast(r.erro,1);
   if(!cilPode('lancar'))return fmSemPerm('lancar');const ja=cilExecs().find(x=>x.id===r.e.id);if(ja&amp;&amp;!confirm(`A execução ${r.e.id} já existe nesta base. Gravar por cima com o conteúdo do arquivo?`))return;
   cilCommit('exec',r.e,null,'Execução '+r.e.id+' aberta do arquivo');cilExecAbrir(cilExecs().find(x=>x.id===r.e.id));render()};
  const ce=$('#cilCel');if(ce)ce.onchange=()=>{const F=[...ce.files];ce.value='';if(F.length)cilCelAbrir(F)};on('#cilCelFim','onclick',()=>{S.celPrev=null;render();const l=$('#cilCelL');if(l)l.scrollIntoView({block:'nearest'})});on('#cilCelImp','onclick',()=>cilCelImportar());
@@ -80755,30 +80786,30 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
     {
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
-      "version": "3.3.3",
-      "sha256": "354cfc094d80b161b5ff80531c257088d90b9036d67c66c9d54833813906cb9b",
-      "bytes": 3248849
+      "version": "3.3.4",
+      "sha256": "3fb6b8721d28c12aac68e35fde7dd7a6a71605588f081e5578ba9623418f8a94",
+      "bytes": 3251011
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
-      "version": "3.1.30",
-      "sha256": "1ff8345737ea9660bcf500211291c3a76f4bf5d611d6750b2eb89f79705acdd8",
-      "bytes": 1413109
+      "version": "3.1.31",
+      "sha256": "ed8a6f6e79ee2c2c2119f9ab1f21880ff16893bc54200bbf2f1252be861f84b1",
+      "bytes": 1413594
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "c0306ead948b01811d6d47c315df1da83347d7a4d3742db553bcb71bf3f407d6",
-      "bytes": 2039039
+      "sha256": "a4619f716ab8f7b312331f7facd350d47c0fcb50b6dc613626f805236de1f38f",
+      "bytes": 2039638
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "38f28695a63bc2774ed09d7125c9d9c03c76e14cf24656f37f600c1c5042ec22",
-      "bytes": 1212841
+      "sha256": "3eac0f0dd861e19184d552e8d7a2ae568139904b4c322fde5ec1d9ff9f484134",
+      "bytes": 1213251
     },
     {
       "id": "equip",
@@ -80798,8 +80829,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.12",
-      "sha256": "62c87c4804acee64766440096e7420f4631bf90fe611dabdc6a23d44e6eae240",
-      "bytes": 1956761
+      "sha256": "1b50196be2ff36bc0a20ace288f00433483285ccbbcaaad66e20cfb14c072033",
+      "bytes": 1957728
     },
     {
       "id": "projetos",
@@ -80812,14 +80843,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.22",
-      "sha256": "8c6e65022e7a5c9fe1ed78163eedd31f30cce64b79d3c4b174907b47832595dd",
-      "bytes": 2092471
+      "sha256": "245c6c48722635ec069ea106cc623fe533c709383689065b595d70459ee8f631",
+      "bytes": 2094315
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "79cd420aa19f106ba8ba94b832c639c55cf8c1dd02222bd264395565df86daf1",
+  "enginesSha256": "2d65b38b87dc608505fbc8a81f59a591ebd37d2f9ea11063aff4b3b93980f62a",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -80891,7 +80922,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 // Iguais às do pacote da plataforma (nova-plataforma/src/generated/manifest.json); o teste ferramenta-verificar confere.
 const SEM_ID = 'sem a identidade da base (baseId): montada fora da plataforma, abre só para consulta; restaure um backup ou comece uma base nova';   /* TROCA-BASE-ID */
 const VAC_CAD_FORMATO = 3;   /* versão do formato de vacutainer-cadastros.json (VAC_CAD_VERSAO do kit) */
-const VERSOES = {"oee":"3.3.3","perdas":"3.1.30","gel":"3.1.11","paradas":"3.2.9","equip":"3.12.10","inic":"3.0.18","linha":"3.22.12","projetos":"3.0.0","portal":"3.1.22"};
+const VERSOES = {"oee":"3.3.4","perdas":"3.1.31","gel":"3.1.11","paradas":"3.2.9","equip":"3.12.10","inic":"3.0.18","linha":"3.22.12","projetos":"3.0.0","portal":"3.1.22"};
 const BASES = [
  { arq: 'vacutainer-cadastros.json', mod: 'portal', nome: 'Cadastro geral (Portal)', obrig: true, cadastro: true, bk: 'Cadastros' },
  { arq: 'portal-base.json', mod: 'portal', nome: 'Portal', obrig: true, bk: 'Portal', fmt: 2 },
