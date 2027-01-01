@@ -21985,7 +21985,7 @@ const HELP = {
   setupT3: ['Contar trocas do 3º turno', [['Marcado', 'Todas as trocas entram nos indicadores, como sempre.'], ['Desmarcado', 'A troca que passa pelo 3º turno (T3 do cadastro de turnos: começa, termina ou atravessa o horário dele) fica registrada e nas listas, mas não entra no tempo total, na média nem nos gráficos. A Bancada de trocas (Medido no período) também deixa essas trocas de fora.'], ['Um dia só', 'Para ver um dia com o 3º turno contado, marque a opção e filtre o período só naquele dia (De = Até).'], ['Onde fica?', 'Só nesta aba; a escolha fica guardada neste navegador. O Lançamento e o OEE não mudam.']]],
   simPerf: ['Performance da simulação', [['De onde vem?', 'Do P do OEE realizado pela família nos 3 meses antes do mês simulado (o "real" ao lado). Pode mudar à vontade: a simulação não grava nada.'], ['Por que não a meta de OEE?', 'A meta de OEE já inclui trocas e paradas. A simulação soma as trocas, os lotes e o startup à parte; usar a meta contaria essas perdas duas vezes.'], ['E as quebras?', 'Paradas não planejadas (disponibilidade) não entram: a folga do mês é o espaço para elas.']]],
   simEf: ['Eficiência base da simulação', [['Performance (P)', 'P do OEE realizado pela família nos 90 dias antes do 1º mês da faixa. Sem scrap informado, P = OEE ÷ Disponibilidade. As paradas não entram: a disponibilidade vem só das janelas dos turnos.'], ['OEE do horário padrão', 'OEE realizado da família nos turnos produtivos cadastrados, sem o tempo das trocas lançadas (TRC, TRL e 3HD), porque a simulação soma as trocas à parte. Inclui as outras paradas e o scrap.'], ['OEE com o 3º turno não produtivo', 'O mesmo OEE, contando também as horas dos turnos marcados "sem produção" (ex.: 3º turno parado) como tempo da linha. Fica mais baixo e mais conservador.'], ['Valor manual', 'O que for digitado por família. Mudar um valor passa para manual.'], ['Grava?', 'Não. Só a simulação usa: nenhum resultado de OEE muda.']]],
-  simPcp: ['Ordem do PCP e programação do Gel', [['Ordem do PCP', 'As ordens coladas no Plano do mês, pela data de início, sem otimizar. Cada ordem é um lote.'], ['Sugerida', 'As mesmas ordens, com os catálogos juntos na sequência de menor tempo de troca.'], ['Na tela', 'A simulação acima, com a demanda do passo 1.'], ['Mandar ao Gel', 'Abre Gestão de Gel › Programação e simulador com a lista pronta. Nada é gravado antes de conferir lá. Ordem ou lote que já está no Gel não entra de novo.']]],
+  simPcp: ['Ordem do PCP e programação do Gel', [['Ordem do PCP', 'As ordens coladas no Plano do mês, pela data de início, sem otimizar. Cada ordem é um lote.'], ['Sugerida', 'As mesmas ordens, com os catálogos juntos na sequência de menor tempo de troca.'], ['Na tela', 'A simulação acima, com a demanda do passo 1.'], ['Mandar ao Gel', 'Abre Gestão de Gel › Programação e simulador com a lista pronta. Nada é gravado antes de conferir lá. A mesma ordem, lote e catálogo não entra de novo; lote sem ordem vem desmarcado.']]],
   simMed: ['Tempo padrão × medido', [['Padrão', 'Os minutos de Administração › Planta e linha › Tempos de troca (plano), na vigência do mês simulado.'], ['Medido', 'Média das paradas de troca lançadas nos 90 dias antes do mês: TRC e 3HD somadas por dia e par de catálogos (catálogo anterior e seguinte), classificadas pela mesma regra; TRL para a troca de lote. Startup não tem medida.'], ['Usar na simulação', 'Marque para simular com o medido em vez do padrão. Para mudar o padrão de vez, ajuste o cadastro na Administração com uma vigência nova.']]],
   planCal: ['Calendário do plano', [['Quais dias contam?', 'Os dias de trabalho marcados (padrão segunda a sábado, como a aba CALC), menos os dias sem produção prevista e os dias sem turno produtivo vigente no cadastro (ex.: sábado depois da jornada 5x2), mais os dias extras.'], ['Quando marcar "sem produção prevista"?', 'Feriados, paradas programadas, inventário: dias em que já se sabe que a linha não roda. O plano é redistribuído pelos dias restantes.'], ['E se o turno foi marcado sem produção?', 'A tela sugere marcar o dia como sem produção prevista. Se foi uma perda (falta de material, quebra), deixe como está: o dia continua contando e a perda aparece no saldo.']]],
   importPlan: ['Importar planos (aba CALC)', [['O que é lido?', 'Para cada mês: primeiro plano, último plano e a quantidade de exceções (coluna EXC) da tabela GERAL da aba CALC.'], ['Como fica na base?', 'Primeiro plano vira o plano inicial e o último plano vira uma revisão, os dois sem detalhamento por catálogo. As exceções entram como quantidade, sem data.'], ['E se o mês já tem plano?', 'É ignorado: a planilha nunca substitui um plano cadastrado na aplicação.']]],
@@ -27048,32 +27048,40 @@ function simSecao(M) {
 /* ---------- SIM-PLANO-F3 (01/01/2027; docs/PLANO-SIMULADOR.md, fase 3): a ordem do PCP colada no Plano do mês, avaliada como está (sem otimizar), ao
    lado da sugerida com as mesmas ordens; e a programação vai pronta para Gestão de Gel › Programação e simulador. Cada ordem é um lote. Nada é
    gravado aqui: o Gel abre a lista, a pessoa confere e é ele que grava a base dele. ---------- */
+/* O = ordens que entram; F = as que não entram, com o motivo (sem quantidade; repetida na colagem: mesma ordem, lote e catálogo) */
 function simOrdensPcp(d, plan) {
-  return (plan.orders || []).filter(o => !o.outOfPlan &amp;&amp; +o.qty > 0).map((o, i) => { const c = o.catalogId ? Engine.byId(d.catalogs, o.catalogId) : null; return { i, code: String(c ? c.code : o.code || ''), qty: +o.qty, ordem: String(o.order || ''), lote: String(o.lot || ''), ini: o.start || '' }; })
+  const V = new Set(), F = [], O = (plan.orders || []).filter(o => !o.outOfPlan).map((o, i) => { const c = o.catalogId ? Engine.byId(d.catalogs, o.catalogId) : null; return { i, code: String(c ? c.code : o.code || ''), qty: +o.qty || 0, ordem: String(o.order || '').trim(), lote: String(o.lot || '').trim(), ini: o.start || '' }; })
+    .filter(o => { const k = JSON.stringify([o.ordem, o.lote, o.code]), m = !(o.qty > 0) ? 'sem quantidade' : (o.ordem || o.lote) &amp;&amp; V.has(k) ? 'repetida na colagem, conta uma vez' : ''; if (m) F.push({ ...o, motivo: m }); else V.add(k); return !m; })
     .sort((a, b) => a.ini === b.ini ? a.i - b.i : !a.ini ? 1 : !b.ini ? -1 : a.ini < b.ini ? -1 : 1);
+  return { O, F };
 }
 function simPcpRoda(d, C, plan, inp) {
-  const O = simOrdensPcp(d, plan); if (!O.length) return null;
+  const { O, F } = simOrdensPcp(d, plan); if (!O.length &amp;&amp; !F.length) return null;
   const junta = (L, o, x) => { if (x) { x.qty += o.qty; x.ords.push(o); } else L.push({ code: o.code, qty: o.qty, on: true, ords: [o] }); return L; };
   const blocos = O.reduce((L, o) => junta(L, o, L.length &amp;&amp; L[L.length - 1].code === o.code ? L[L.length - 1] : null), []), unicos = O.reduce((L, o) => junta(L, o, L.find(x => x.code === o.code)), []);
-  return { O, X: SimPlano.simular(d, C, plan, { ...inp, itens: blocos, modo: 'pcp', seq: null }), Y: SimPlano.simular(d, C, plan, { ...inp, itens: unicos, modo: 'auto', seq: null }) };
+  const X = SimPlano.simular(d, C, plan, { ...inp, itens: blocos, modo: 'pcp', seq: null });
+  return { O, F: F.concat(simForaCad(X, O)), X, Y: SimPlano.simular(d, C, plan, { ...inp, itens: unicos, modo: 'auto', seq: null }) };
 }
+const simForaCad = (X, L) => L.filter(o => !X.K[o.code]).map(o => ({ ordem: '', lote: '', ...o, motivo: o.code ? 'catálogo não está ativo no cadastro' : 'sem catálogo' }));
 function simPcpHtml(X) {
   const P = SimS.pcp, tem = [['tela', 'Na tela', 'demanda do passo 1', X]]; if (P) tem.unshift(['pcp', 'Ordem do PCP', `${P.O.length} ordem(ns), como coladas`, P.X], ['sug', 'Sugerida', 'mesmas ordens, menor troca', P.Y]);
   const L = tem.filter(x => x[3].seq.length), f2 = n => String(n).padStart(2, '0'), fim = t => t ? `${U.brDate(simIso(t))} ${f2(t.getHours())}:${f2(t.getMinutes())}` : 'não cabe no mês', soma = x => x.seq.reduce((t, i) => t + i.qty, 0);
-  if (!L.length) return '';
+  if (!L.length &amp;&amp; !(P &amp;&amp; P.F.length)) return '';
   let txt = `<p class="small muted">Sem ordens do PCP em ${simMesLab(SimS.M)}: cole o plano do PCP em Plano do mês para comparar.</p>`;
-  if (P) { const g = P.X.S.catMin - P.Y.S.catMin, dif = soma(X) - P.O.reduce((t, o) => t + o.qty, 0), av = P.X.alertas.filter(a => /não está ativo no cadastro|sem tempo cadastrado/.test(a)), semIni = P.O.filter(o => !o.ini).length;
-    txt = `<p class="small" id="simPcpTxt"><b>${g > 0.5 ? `A ordem sugerida gasta ${SimPlano.dur(g)} a menos em trocas de catálogo.` : 'A ordem do PCP já é a de menor tempo de troca.'}</b>${Math.abs(dif) >= 1 ? ` As ordens somam ${fq(soma(X) - dif)} ${esc(unitLbl())}; a demanda do passo 1, ${fq(soma(X))}.` : ''}${semIni ? ` ${semIni} ordem(ns) sem data de início: ficam no fim.` : ''}</p>${av.length ? `<ul class="small">${av.map(a => `<li class="bad">${esc(a)}</li>`).join('')}</ul>` : ''}`; }
+  if (P) { const g = P.X.S.catMin - P.Y.S.catMin, dif = soma(X) - P.O.reduce((t, o) => t + o.qty, 0), av = P.X.alertas.filter(a => /sem tempo cadastrado/.test(a)), semIni = P.O.filter(o => !o.ini).length;
+    txt = `<p class="small" id="simPcpTxt"><b>${g > 0.5 ? `A ordem sugerida gasta ${SimPlano.dur(g)} a menos em trocas de catálogo.` : 'A ordem do PCP já é a de menor tempo de troca.'}</b>${Math.abs(dif) >= 1 ? ` As ordens somam ${fq(soma(X) - dif)} ${esc(unitLbl())}; a demanda do passo 1, ${fq(soma(X))}.` : ''}${semIni ? ` ${semIni} ordem(ns) sem data de início: ficam no fim.` : ''}</p>${av.length ? `<ul class="small">${av.map(a => `<li class="bad">${esc(a)}</li>`).join('')}</ul>` : ''}`;
+    if (!P.X.seq.length) txt = `<p class="small" id="simPcpTxt"><b>Nenhuma ordem do PCP entra na conta.</b></p>`;
+    if (P.F.length) txt += `<div class="small" id="simPcpFora"><b>Não entra (${P.F.length})</b><ul tabindex="0" aria-label="Ordens que não entram" style="max-height:120px;overflow:auto;margin:4px 0 8px">${P.F.map(o => `<li class="bad">${esc([o.code || 'sem catálogo', o.ordem &amp;&amp; 'ordem ' + o.ordem, o.lote &amp;&amp; 'lote ' + o.lote].filter(Boolean).join(' · '))}: ${esc(o.motivo)}</li>`).join('')}</ul></div>`; }
   return `<div class="sim-vista" id="simPcp"><div class="sim-vh"><b>Ordem do PCP e programação do Gel</b> ${ib('simPcp')}</div>${txt}
-    <div class="tw"><table data-nosort="1" id="simPcpT"><thead><tr><th>Ordem</th><th>Sequência</th><th class="n">Trocas</th><th class="n">Necessário</th><th class="n">Ocupação</th><th>Término</th></tr></thead><tbody>${L.map(([k, n, sub, x]) => { const o = simOcc(x); return `<tr data-simpcp="${k}"><td><b>${n}</b><br><span class="small muted">${sub}</span><br><button type="button" class="btn sm" data-simgel="${k}" style="margin-top:4px" aria-label="Mandar ao Gel: ${n}">Mandar ao Gel</button></td><td style="white-space:normal">${x.seq.map(i => simPill(i.code)).join(' → ')}</td><td class="n">${x.S.trocas.length} · ${SimPlano.dur(x.S.catMin)}</td><td class="n">${simH(x.S.total)}</td><td class="n${o > 1 ? ' bad' : ''}">${o != null ? U.pct(o, 0) : '—'}</td><td>${fim(x.S.termino)}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+    ${L.length ? `<div class="tw"><table data-nosort="1" id="simPcpT"><thead><tr><th>Ordem</th><th>Sequência</th><th class="n">Trocas</th><th class="n">Necessário</th><th class="n">Ocupação</th><th>Término</th></tr></thead><tbody>${L.map(([k, n, sub, x]) => { const o = simOcc(x); return `<tr data-simpcp="${k}"><td><b>${n}</b><br><span class="small muted">${sub}</span><br><button type="button" class="btn sm" data-simgel="${k}" style="margin-top:4px" aria-label="Mandar ao Gel: ${n}">Mandar ao Gel</button></td><td style="white-space:normal"><div tabindex="0" role="group" aria-label="Sequência: ${n}" style="max-height:120px;overflow:auto;min-width:130px">${x.seq.map(i => simPill(i.code)).join(' → ')}</div></td><td class="n">${x.S.trocas.length} · ${SimPlano.dur(x.S.catMin)}</td><td class="n">${simH(x.S.total)}</td><td class="n${o > 1 ? ' bad' : ''}">${o != null ? U.pct(o, 0) : '—'}</td><td>${fim(x.S.termino)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}</div>`;
 }
 /* programação para o Gel: uma linha por ordem do PCP (com ordem e lote) ou, sem ordem que bata com a quantidade, por lote da simulação (número em branco).
    O 1º de cada catálogo leva o dia previsto: o Gel só o usa quando o lote de antes não entra lá (ex.: catálogo sem gel no meio), para não adiantar o resto. */
 function simProgGel(k) {
   const P = SimS.pcp, X = k === 'tela' ? SimS.res : P &amp;&amp; (k === 'pcp' ? P.X : P.Y); if (!X) return null;
   const casa = x => { const L = P ? P.O.filter(o => o.code === x.code) : []; return L.length &amp;&amp; Math.abs(L.reduce((t, o) => t + o.qty, 0) - x.qty) < 1 ? L : null; }, j = X.J.find(d => d.segs.length); let n = 0;
-  return { id: U.uid('pg'), m: SimS.M, i: j ? j.date : '', L: X.seq.flatMap(x => { const L = x.ords || casa(x), t = (X.S.linhas[n] || {}).ini, dia = t ? simIso(t) : ''; n += x.lotes.arr.length;
+  const F = k === 'tela' ? simForaCad(X, SimS.inp.itens.filter(i => i.on &amp;&amp; i.qty > 0)) : P.F;   /* o que não entra vai junto, com o motivo */
+  return { id: U.uid('pg'), m: SimS.M, F: F.slice(0, 200).map(o => [o.code, Math.round(o.qty), o.ordem, o.lote, o.motivo]), i: j ? j.date : '', L: X.seq.flatMap(x => { const L = x.ords || casa(x), t = (X.S.linhas[n] || {}).ini, dia = t ? simIso(t) : ''; n += x.lotes.arr.length;
     return (L ? L.map(o => [x.code, Math.round(o.qty), o.ordem, o.lote]) : x.lotes.arr.filter(q => q > 0).map(q => [x.code, Math.round(q), '', ''])).map((l, i) => i ? l : [...l, dia]); }) };
 }
 function simGelIr(k) {
@@ -40473,19 +40481,34 @@ function openPcpTotal(){
   });
 }
 /* SIM-PLANO-F3 (01/01/2027) · programação que a simulação da Produção mandou (ordens do PCP ou lotes simulados, na sequência): a pessoa confere e o Gel grava.
-   Não entra de novo o que já está aqui: mesma ordem, mesmo lote ou, sem número, o mesmo lote simulado do mês (id fixo). Lote sem início começa quando o anterior termina. */
-function progPcpLinhas(v){const P=pcpCfg(),nk=s=>String(s??'').trim(),cont={};
- return v.L.slice(0,200).map(l=>{const[num,qt,ordem,lote,dia]=[nk(l&amp;&amp;l[0]),Math.round(+(l&amp;&amp;l[1]))||0,nk(l&amp;&amp;l[2]),nk(l&amp;&amp;l[3]),/^\d{4}-\d{2}-\d{2}$/.test(l&amp;&amp;l[4]||'')?l[4]:''],c=S.catalogs.find(x=>nk(x.num)===num),k=cont[num]=(cont[num]||0)+1,n=!!(ordem||lote),pre='sim-'+nk(v.m)+'-'+num+'-',id=n?'':pre+k;
-  const ja=P.lots.find(x=>n?(ordem&amp;&amp;nk(x.ord)===ordem)||(lote&amp;&amp;nk(x.lot)===lote):x.id===id),sem=n&amp;&amp;c&amp;&amp;P.lots.some(x=>x.cat===c.id&amp;&amp;!x.done&amp;&amp;!nk(x.ord)&amp;&amp;!nk(x.lot)&amp;&amp;String(x.id).startsWith(pre));
-  const st=!(qt>0)?'sem quantidade':!c?'fora do cadastro do Gel':c.active===false?'catálogo fora de uso':ja?'já está no Gel'+(Math.abs(+ja.size-qt)>=1?' com '+nf0.format(ja.size):''):'';
-  return{num,qt,ordem,lote,dia,c,id,pode:!st,marca:!st&amp;&amp;!sem,st:st||(sem?'já há lote deste catálogo sem número: confira':'novo')}})}
-function openProgPcp(v){const ini=/^\d{4}-\d{2}-\d{2}$/.test(v.i||'')?v.i:'',mes=/^\d{4}-\d{2}$/.test(v.m||'')?v.m.slice(5)+'/'+v.m.slice(0,4):'';const L=progPcpLinhas(v),pode=vacPodeAqui('lancar'),nv=L.filter(x=>x.pode).length;
- modal('Programação da Produção'+(mes?' · '+mes:''),`<p class="sub" style="margin:0">Veio da simulação do plano, nesta sequência. ${nv?`Confira e adicione: os lotes entram no fim da fila${ini?', a partir de '+fmtD(ini):''}. Catálogo sem gel não entra; o lote depois dele guarda o dia previsto.`:'Não há lote novo para adicionar.'}</p>
-  <div class="tw" style="max-height:50vh;overflow:auto"><table id="pgT"><caption class="cv"><span>Lotes recebidos</span></caption><thead><tr><th scope="col"></th><th scope="col">Catálogo</th><th scope="col">Ordem</th><th scope="col">Lote</th><th scope="col" class="n">Tubos</th><th scope="col">Situação</th></tr></thead><tbody>${L.map((x,i)=>`<tr${x.pode?'':' style="color:var(--muted)"'}><td><input type="checkbox" data-pgi="${i}" ${x.marca&amp;&amp;pode?'checked':''} ${x.pode&amp;&amp;pode?'':'disabled'} aria-label="Adicionar ${esc(x.num)} ${esc(x.ordem||x.lote)}"></td><td>${x.c?catPill(x.c.id):esc(x.num)}</td><td class="mono">${esc(x.ordem)||'—'}</td><td class="mono">${esc(x.lote)||'—'}</td><td class="n">${nf0.format(x.qt)}</td><td>${esc(x.st)}</td></tr>`).join('')}</tbody></table></div>${pode?'':'<div class="alert">Seu perfil não permite lançar nesta página.</div>'}<div id="pgErr"></div>`,
+   O que já está aqui não entra de novo: mesma ordem + lote + catálogo (contrato 5: ordem e lote sozinhos não são únicos) ou o mesmo id, que é fixo para duas
+   estações não somarem a mesma lista. Lote sem ordem nunca vem marcado. Lote sem início começa quando o anterior termina. */
+const pgNk=s=>String(s??'').trim();
+// lotes do Gel por período do mês m (do 1º ao último dia previsto ou produzido); falta = ainda há o que produzir
+function progPcpNoMes(m){const P=pcpCfg();if(!/^\d{4}-\d{2}$/.test(m||''))return P.lots.filter(l=>!l.done).map(l=>({l,falta:true}));const A=pcpAttr(),R=new Map(pcpSchedule('real',true).lots.map(o=>[o.id,o]));
+ return P.lots.map(l=>{const a=A[l.id],o=R.get(l.id)||{},D=[pcpFrom(l),a.first,a.last,o.start,o.end].filter(d=>d&amp;&amp;d!=='0000').sort();return{l,falta:lotOn(l)&amp;&amp;a.prod<(+l.size||0)-0.5,no:!!D.length&amp;&amp;D[0]<=m+'-31'&amp;&amp;D[D.length-1]>=m+'-01'}}).filter(x=>x.no)}
+function progPcpLinhas(v){const P=pcpCfg(),cont={},vi=new Set(),M=progPcpNoMes(v.m),id3=(...a)=>'pcp-'+a.map(x=>encodeURIComponent(x).replace(/'/g,'%27')).join('|');
+ const ler=l=>{const num=pgNk(l&amp;&amp;l[0]);return{num,qt:Math.round(+(l&amp;&amp;l[1]))||0,ordem:pgNk(l&amp;&amp;l[2]),lote:pgNk(l&amp;&amp;l[3]),c:S.catalogs.find(x=>pgNk(x.num)===num)}};
+ return v.L.slice(0,200).map(l=>{const x=ler(l),{num,qt,ordem,lote,c}=x,dia=/^\d{4}-\d{2}-\d{2}$/.test(l&amp;&amp;l[4]||'')?l[4]:'',n=!!(ordem||lote),k=cont[num]=(cont[num]||0)+(n?0:1),id=n?id3(ordem,lote,num):'sim-'+pgNk(v.m)+'-'+num+'-'+k,rep=vi.has(id);vi.add(id);
+  const doCat=c?P.lots.filter(y=>y.cat===c.id):[],ja=P.lots.find(y=>y.id===id)||n&amp;&amp;doCat.find(y=>pgNk(y.ord)===ordem&amp;&amp;pgNk(y.lot)===lote);
+  const quase=n&amp;&amp;doCat.find(y=>{const o=pgNk(y.ord),t=pgNk(y.lot);return ordem&amp;&amp;o===ordem&amp;&amp;(!t||!lote)||lote&amp;&amp;t===lote&amp;&amp;(!o||!ordem)}),sem=n&amp;&amp;c&amp;&amp;M.some(y=>y.falta&amp;&amp;y.l.cat===c.id&amp;&amp;!pgNk(y.l.ord)&amp;&amp;!pgNk(y.l.lot));
+  const nao=!(qt>0)?'não entra: sem quantidade':!c?'não entra: fora do cadastro do Gel':c.active===false?'não entra: catálogo fora de uso':rep?'não entra: repetida na lista':ja?'já está no Gel'+(Math.abs(+ja.size-qt)>=1?' com '+nf0.format(ja.size):''):'';
+  const conf=!ordem?'sem ordem: confira antes de somar':quase?`confira: no Gel há ${quase.ord?'ordem '+quase.ord:'lote '+quase.lot}${quase.ord&amp;&amp;quase.lot?' · lote '+quase.lot:quase.ord?' sem lote':' sem ordem'}`:sem?'confira: já há lote deste catálogo sem número':'';
+  return{...x,dia,id,pode:!nao,marca:!nao&amp;&amp;!conf,st:nao||conf||'novo'}}).concat((Array.isArray(v.F)?v.F:[]).slice(0,200).map(l=>({...ler(l),dia:'',id:'',pode:false,marca:false,st:'não entra: '+(pgNk(l&amp;&amp;l[4]).slice(0,80)||'sem motivo informado')})))}
+// o que o Gel já tem programado no período, por catálogo da lista
+function progPcpJa(v,L){const M=progPcpNoMes(v.m),C=[...new Map(L.filter(x=>x.c).map(x=>[x.c.id,x.c])).values()];
+ return C.map(c=>{const T=M.filter(y=>y.l.cat===c.id).map(y=>y.l);return`<li>${catPill(c.id)} ${T.length?`<b>${nf0.format(T.reduce((q,l)=>q+(+l.size||0),0))} tubos</b> em ${T.length} lote(s): ${esc(T.slice(0,8).map(l=>[l.ord&amp;&amp;'ordem '+l.ord,l.lot&amp;&amp;'lote '+l.lot].filter(Boolean).join(' · ')||'sem número').join('; '))}${T.length>8?` e mais ${T.length-8}`:''}`:'nada programado'}</li>`}).join('')}
+function openProgPcp(v,aviso){const ini=/^\d{4}-\d{2}-\d{2}$/.test(v.i||'')?v.i:'',mes=/^\d{4}-\d{2}$/.test(v.m||'')?v.m.slice(5)+'/'+v.m.slice(0,4):'';const L=progPcpLinhas(v),pode=vacPodeAqui('lancar'),nv=L.filter(x=>x.pode).length,ja=progPcpJa(v,L);
+ modal('Programação da Produção'+(mes?' · '+mes:''),`${aviso?`<div class="alert" id="pgAviso">${esc(aviso)}</div>`:''}<p class="sub" style="margin:0">Veio da simulação do plano, nesta sequência. ${nv?`Confira e adicione: os lotes entram no fim da fila${ini?', a partir de '+fmtD(ini):''}. Catálogo sem gel não entra; o lote depois dele guarda o dia previsto.`:'Não há lote novo para adicionar.'}</p>
+  ${ja?`<div id="pgJa" style="margin:8px 0"><b>Já programado no Gel${mes?' em '+mes:''}</b><ul style="margin:4px 0;max-height:110px;overflow:auto" tabindex="0" aria-label="Já programado no Gel">${ja}</ul></div>`:''}
+  <div class="tw" style="max-height:45vh;overflow:auto"><table id="pgT"><caption class="cv"><span>Lotes recebidos</span></caption><thead><tr><th scope="col"></th><th scope="col">Catálogo</th><th scope="col">Ordem</th><th scope="col">Lote</th><th scope="col" class="n">Tubos</th><th scope="col">Situação</th></tr></thead><tbody>${L.map((x,i)=>`<tr${x.pode?'':' style="color:var(--muted)"'}><td><input type="checkbox" data-pgi="${i}" ${x.marca&amp;&amp;pode?'checked':''} ${x.pode&amp;&amp;pode?'':'disabled'} aria-label="Adicionar ${esc(x.num)} ${esc(x.ordem||x.lote)}"></td><td>${x.c?catPill(x.c.id):esc(x.num)}</td><td class="mono">${esc(x.ordem)||'—'}</td><td class="mono">${esc(x.lote)||'—'}</td><td class="n">${nf0.format(x.qt)}</td><td>${esc(x.st)}</td></tr>`).join('')}</tbody></table></div>${pode?'':'<div class="alert">Seu perfil não permite lançar nesta página.</div>'}<div id="pgErr"></div>`,
   `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="pgGo" ${nv&amp;&amp;pode?'':'disabled'}>Adicionar</button>`,()=>{
    const qts=()=>$$('#pgT [data-pgi]:checked').map(b=>+b.dataset.pgi),conta=()=>{const n=qts().length;$('#pgGo').textContent=n?`Adicionar ${n} lote${n>1?'s':''}`:'Adicionar';$('#pgGo').disabled=!n||!pode};$$('#pgT [data-pgi]').forEach(b=>b.addEventListener('change',conta));conta();
-   $('#pgGo').addEventListener('click',async()=>{if(!vacPodeAqui('lancar'))return;const A=progPcpLinhas(v),S0=qts().filter(i=>A[i].pode),add=S0.map((k,i)=>{const x=A[k],ds=!i?(k&amp;&amp;x.dia)||ini:S0[i-1]===k-1?'':x.dia;return{id:x.id||'pl-'+uid(),cat:x.c.id,size:x.qt,lot:x.lote,ord:x.ordem,start:ds,startFixed:!!ds,done:false,createdAt:ini||todayISO()}});
-    if(!add.length){$('#pgErr').innerHTML='<div class="alert">Estes lotes já entraram no Gel.</div>';return}$('#pgGo').disabled=true;await pcpSave({lots:pcpCfg().lots.concat(add)},`${add.length} lote(s) adicionado(s) à programação.`);if($('#pgGo'))closeModal()})})}
+   /* relê a base antes de gravar: se outra estação mexeu no que está marcado, nada é gravado e a lista volta com a situação de agora */
+   $('#pgGo').addEventListener('click',async()=>{if(!vacPodeAqui('lancar'))return;const S0=qts(),bt=$('#pgGo');bt.disabled=true;bt.textContent='Conferindo…';await gelLivre();await fsRefresh();if(!bt.isConnected)return;
+    const A=progPcpLinhas(v);if(S0.some(i=>A[i].st!==L[i].st))return openProgPcp(v,'O Gel mudou enquanto a lista estava aberta. Nada foi gravado: confira de novo.');
+    const add=S0.map((k,i)=>{const x=A[k],ds=!i?(k&amp;&amp;x.dia)||ini:S0[i-1]===k-1?'':x.dia;return{id:x.id,cat:x.c.id,size:x.qt,lot:x.lote,ord:x.ordem,start:ds,startFixed:!!ds,done:false,createdAt:ini||todayISO()}});
+    await pcpSave({lots:pcpCfg().lots.concat(add)});if(add.every(x=>pcpCfg().lots.some(l=>l.id===x.id))){toast(`${add.length} lote(s) adicionado(s) à programação.`);if(bt.isConnected)closeModal()}else if(bt.isConnected)conta()})})}
 // configuração: turnos com vigência, meta e capacidade
 // lote em produção para o registro do dia (segue o lote até acabar)
 
@@ -51832,7 +51855,7 @@ function telaUtil(){const q=cilQuadro(),w=q?parent:window;let t=0;if(q)for(const
 function telaAndar(w,d){if(Math.abs(d)>1)w.scrollBy({top:d,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 /* mostra o começo de e; abaixo da dobra, sobe até o meio da tela, para a planta continuar à vista */
 function telaMostra(e){if(!e||App.sobre)return;const u=telaUtil(),r=e.getBoundingClientRect(),a=r.top+u.y,z=a+Math.min(r.height,200);if(a<u.t)telaAndar(u.w,a-u.t);else if(z>u.h)telaAndar(u.w,a-Math.max(u.t,u.h*.45))}
-function telaPino(){const e=pinoDoMapa(App.sel)||$('.l3-vp');if(!e)return;const u=telaUtil(),r=e.getBoundingClientRect();telaAndar(u.w,r.top+r.height/2+u.y-(u.t+u.h)/2);if(e.matches('button'))e.focus({preventScroll:true})}
+function telaPino(){const e=pinoDoMapa(App.sel)||$('.l3-vp');if(!e)return;const v=$('.l3-vp');if(v&amp;&amp;v!==e){/* planta aproximada e rolada: traz o ponto para dentro dela antes de andar a tela */const a=v.getBoundingClientRect(),b=e.getBoundingClientRect();if(b.left<a.left||b.right>a.right||b.top<a.top||b.bottom>a.bottom){v.scrollLeft+=b.left+b.width/2-a.left-a.width/2;v.scrollTop+=b.top+b.height/2-a.top-a.height/2}}const u=telaUtil(),r=e.getBoundingClientRect();telaAndar(u.w,r.top+r.height/2+u.y-(u.t+u.h)/2);if(e.matches('button'))e.focus({preventScroll:true})}
 /* ponto com filhos: o 1º clique aproxima e mostra os filhos na planta; sem mais o que aproximar, mostra a ficha */
 function telaPonto(){const z=App.zoom;if(temFilhos(P(App.sel)))enquadrarPonto(App.sel);else render();if(App.zoom!==z)telaPino();else telaMostra($('#ficha'))}
 /* barra [data-cilpe] no pé da janela também dentro da casca, onde position:sticky não alcança */
@@ -79001,8 +79024,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.2.15",
-      "sha256": "5d12433f2771ea7b93c363e56aed41efc654de46db25144041b817c820359384",
-      "bytes": 3180787
+      "sha256": "6307cfe0daf8ea1b182ba6b8f8b1885461926104dac5616adc797db4a2d0377e",
+      "bytes": 3182380
     },
     {
       "id": "perdas",
@@ -79015,8 +79038,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.8",
-      "sha256": "d50857632b0519cd7bfe8f4f4dfef15fa818086f68109c440ec6748a185aaa56",
-      "bytes": 2020015
+      "sha256": "e1e213510a1afedd5a78ca76c11d5bec0155aca40d928c2cd4b49ceefb1ad51f",
+      "bytes": 2022817
     },
     {
       "id": "paradas",
@@ -79043,8 +79066,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.8",
-      "sha256": "bfdc44635403ee87a6910c9fd7114b0fdc35f7a04c3401b02f1543b59c55d53b",
-      "bytes": 1935948
+      "sha256": "8e1b5951db6970ee69e30f114cb37af5aaac8da4a6fa1b3c4d5206989e5653c0",
+      "bytes": 1936291
     },
     {
       "id": "projetos",
@@ -79064,7 +79087,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d72f211c6280488aa6120a7932f9b0ad7787e298d2124528bb71701ef92daa8a",
+  "enginesSha256": "421ca347f598be930c0671abae1b3a04dc2c7b2c0cbda19373a4d0d8771708dc",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
