@@ -21,9 +21,11 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
       await f.locator(todos).waitFor({ state: 'visible', timeout: 30000 });
       await f.waitForFunction(() => document.querySelectorAll('.vk-sec-tg').length >= 3);
       const r = await f.evaluate(async sel => { const S = '.vk-sec,.vgl-sec', vis = () => [...document.querySelectorAll(S)].filter(x => x.offsetParent).map(s => { let n = 0; for (let x = s.nextElementSibling; x && !x.matches(S); x = x.nextElementSibling) if (x.offsetParent && !x.classList.contains('vk-todos')) n++; return n; });
+        const nasce = [...document.querySelectorAll('.vk-sec.fechada')].filter(x => x.offsetParent).map(x => x.querySelector('h3').textContent.trim()); if (nasce.length) { document.querySelector(sel.replace('"0"', '"1"')).click(); await new Promise(r => setTimeout(r, 300)); }   /* seção que nasce recolhida: a conta parte de tudo aberto */
         const antes = vis(), tg = document.querySelectorAll('.vk-sec-tg').length; document.querySelector(sel).click(); await new Promise(r => setTimeout(r, 300)); const depois = vis();
         document.querySelector(sel.replace('"0"', '"1"')).click(); await new Promise(r => setTimeout(r, 300)); const volta = vis();
-        const s1 = document.querySelector('.vk-sec-tg'); s1.click(); await new Promise(r => setTimeout(r, 200)); const uma = vis(); s1.click(); return { antes, depois, volta, uma, tg }; }, todos);
+        const s1 = document.querySelector('.vk-sec-tg'); s1.click(); await new Promise(r => setTimeout(r, 200)); const uma = vis(); s1.click(); return { antes, depois, volta, uma, tg, nasce }; }, todos);
+      assert.deepEqual(r.nasce, hash === '#/perdas' ? ['De onde vem o desvio'] : [], hash + ': o que nasce recolhido');
       assert.ok(r.tg >= 3 && r.antes.reduce((a, x) => a + x, 0) > 0, hash + ': seções com seta');
       assert.equal(r.depois.reduce((a, x) => a + x, 0), 0, hash + ': Recolher tudo recolhe todas as seções ' + JSON.stringify(r));
       assert.deepEqual(r.volta, r.antes, hash + ': Expandir tudo volta como estava');
