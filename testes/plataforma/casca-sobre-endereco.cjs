@@ -19,6 +19,13 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     await abrir(); await page.evaluate(() => { location.hash = '#/equip?tab=os'; }); await fechado(); await aba('os'); await page.waitForTimeout(1500);
     await page.evaluate(() => { window.__atrasa = true; history.back(); }); await aba('equip'); await page.waitForTimeout(500); assert.match(await page.evaluate(() => location.hash), /^#\/equip\?tab=equip\b/); await page.evaluate(() => { window.__atrasa = false; });
     console.log('ok Voltar com a página ocupada (hashchange atrasado): não se perde');
+    /* o mesmo saindo de página sem endereço de módulo (Início, Importações) e de outro módulo, com e sem atraso */
+    for (const destino of ['#/inicio', '#/importacoes', '#/oee?tab=launch']) for (const atrasa of [false, true]) {
+      await abrir(); await page.evaluate(d => { location.hash = d; }, destino); await fechado(); await page.waitForTimeout(1500); assert.equal(await page.locator('iframe[title="Módulo Equipamentos"]').isVisible(), false, destino);
+      await page.evaluate(a => { window.__atrasa = a; history.back(); }, atrasa); await page.waitForTimeout(1500); await page.evaluate(() => { window.__atrasa = false; });
+      assert.match(await page.evaluate(() => location.hash), /^#\/equip\?tab=equip\b/, 'endereço, saindo de ' + destino); assert.equal(await page.locator('iframe[title="Módulo Equipamentos"]').isVisible(), true, 'a tela volta ao Equipamentos, saindo de ' + destino + (atrasa ? ' com atraso' : '')); assert.equal(await f.evaluate(() => App.tab), 'equip');
+    }
+    console.log('ok Voltar de Início, Importações e Produção, com e sem atraso');
     await abrir(); await page.evaluate(() => history.back()); await fechado(); await page.waitForTimeout(500); assert.equal(await f.evaluate(() => App.tab), 'equip'); assert.match(await page.evaluate(() => location.hash), /^#\/equip\?tab=equip\b/);
     console.log('ok Voltar com o Mapa aberto: só fecha');
     assert.deepEqual(erros, []); console.log('ok casca-sobre-endereco');

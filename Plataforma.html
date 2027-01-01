@@ -74157,18 +74157,22 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    /* 2.22.0 · ajustes do ADM: só baixa quando o hash no índice muda */
    if(I.aj&amp;&amp;I.aj.h&amp;&amp;I.aj.h!==ls.get('linha.gestao.ajh')){const z=await this.post({acao:'ler',sub:'Gestao',nome:'ajustes.json'},tok||c.tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}if(R){AJ.juntar(R);ls.set('linha.gestao.ajh',I.aj.h)}}
    /* 2.30.0 · mapa da planta: baixa só quando o hash no índice muda; mapa pendente de publicar neste ADM não é pisado */
-   await this.baixarMapa(I,tok);if(tok||this.ve('chk'))await this.baixarModelos(I,tok);
+   /* um arquivo que falha não segura os outros: mapa, modelos e cada dia seguem, e a falha é dita no fim. Sem Drive (rede, token), para no primeiro dia. No ADM a primeira falha para tudo: ele publica em seguida */
+   let falha=null;const so=async(f,dia)=>{try{await f()}catch(e){if(tok||dia&amp;&amp;/sem conexão|demorou|token/.test(e.message||''))throw e;falha=falha||e}};
+   await so(()=>this.baixarMapa(I,tok));if(tok||this.ve('chk'))await so(()=>this.baixarModelos(I,tok));
    const hs=lerLS('linha.gestao.h',null)||{};let n=0;
    for(const e of I.dias.filter(e=>e&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&amp;&amp;e.h!==hs[e.dia]).slice(0,GES.MAX)){
-    const y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
+    let y=null,D=null;await so(async()=>{y=await this.post({acao:'ler',sub:'Gestao',nome:e.dia+'.json'},tok||c.tok)},true);try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(e){}
     if(!D||D.a!=='linha-gestao-dia'||D.dia!==e.dia)continue;
     const{a,v,...dia}=D;if(this.resumo){delete dia.equipe;delete dia.equipeEm}if(await GES.gravar(dia))n++;hs[e.dia]=e.h;try{localStorage.setItem('linha.gestao.h',JSON.stringify(hs))}catch(x){}}
    if(I.linha)try{localStorage.setItem('linha.gestao.linha',String(I.linha))}catch(e){}
    const pid=I.por&amp;&amp;I.por.id!=null?String(I.por.id):'';if(I.geradoEm)try{localStorage.setItem('linha.gestao.por',JSON.stringify({id:pid,em:I.geradoEm}))}catch(e){}
-   this.outro=tok&amp;&amp;pid&amp;&amp;pid!==admId&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';return n},
-  async baixarMapa(I,tok){
+   this.outro=tok&amp;&amp;pid&amp;&amp;pid!==admId&amp;&amp;Date.now()-Date.parse(I.geradoEm)<6*36e5?'Outro ADM (ID '+pid+') publicou às '+new Date(I.geradoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Juntei os dados dele antes de publicar.':'';if(falha){if(n)GES.marcar('drive');throw falha}return n},
+  /* Devolve true quando o mapa deste aparelho ficou conferido com o do índice */
+  async baixarMapa(I,tok){if(!I.mp||!I.mp.h)return false;
    if(I.mp&amp;&amp;I.mp.h&amp;&amp;I.mp.h!==ls.get('linha.gestao.mph')&amp;&amp;ls.get('linha.gestao.mpPend')!=='1'){const z=await this.post({acao:'ler',sub:'Gestao',nome:'mapa.json'},tok||this.cfg().tok);let R=null;try{R=z&amp;&amp;JSON.parse(z.conteudo)}catch(e){}
-    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);let ok=true;if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){ok=false}if(ok)ls.set('linha.gestao.mph',I.mp.h)}}   /* memória cheia: não marca como recebido; a próxima atualização tenta de novo */},
+    if(R&amp;&amp;R.a==='linha-mapa'&amp;&amp;Array.isArray(R.pontos)&amp;&amp;Array.isArray(R.vb)){const a=lerLS('linha.mapa',null);const L=mapaLimpo(R);let ok=true;if(L.pontos.length&amp;&amp;L.vb[0]>0&amp;&amp;L.vb[1]>0&amp;&amp;L.id&amp;&amp;(!a||!a.geradoEm||!(Date.parse(a.geradoEm)>Date.parse(R.geradoEm||''))))try{localStorage.setItem('linha.mapa',JSON.stringify(L))}catch(e){ok=false}if(ok)ls.set('linha.gestao.mph',I.mp.h)}}   /* memória cheia: não marca como recebido; a próxima atualização tenta de novo */
+   const ok=ls.get('linha.gestao.mpPend')==='1'||ls.get('linha.gestao.mph')===I.mp.h;if(ok)this.mdMarca(0,'mapa');return ok},
   /* Checklist e formulários: baixa só quando o hash md do índice muda (ou se o aparelho está sem modelos); vale o mais novo (rev, geradoEm): o ADM com pacote pendente mais
      antigo adota o do Drive (e não publica por cima), com pendente mais novo mantém o dele e publica; pacote inválido ou corrompido nunca troca o guardado (o erro fica em MD.erro).
      Devolve true quando o aparelho ficou conferido com o Drive. */
@@ -74179,14 +74183,17 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   /* Modelos sem depender dos Indicadores: só leitura, ao gravar a configuração do Drive, ao abrir o app e ao entrar no Checklist sem modelos. Com modelos no aparelho,
      no máximo 1 vez a cada 6 h depois que o Drive responde; sem eles, na hora. Tentativa sem resposta, ou sem modelos no aparelho, dobra a espera (1 min até 1 h). Falha não aparece na tela;
      tela escondida não consulta.
-     linha.modelos.auto = {d: destino, em, falhas}; destino ou chave nova começa do zero. A tentativa é marcada antes do pedido: vale também entre abas. */
+     Mapa (Cadastro) e modelos (Checklist) vêm do mesmo índice, mas cada um tem a própria espera: um que falha não segura o outro, e quem ganha o Cadastro recebe o mapa logo.
+     linha.modelos.auto e linha.mapa.auto = {d: destino, em, falhas}; destino ou chave nova começa do zero. A tentativa é marcada antes do pedido: vale também entre abas. */
   mdDest(){const c=this.cfg();return bkHash(c.url+'\n'+c.tok)},
-  mdMarca(falhas){ls.set('linha.modelos.auto',JSON.stringify({d:this.mdDest(),em:Date.now(),falhas}))},
+  mdMarca(falhas,k='modelos'){ls.set('linha.'+k+'.auto',JSON.stringify({d:this.mdDest(),em:Date.now(),falhas}))},
   async modelos(gravou){if(navigator.onLine===false||document.hidden||this.rodando||this.mdBusca||!this.cfg().ok)return;const chk=this.ve('chk'),cad=this.ve('cad');if(!chk&amp;&amp;!cad)return;   /* LINHA-BAIXA-SOBRA: o índice só interessa ao Checklist (modelos) e ao Cadastro (mapa) */
-   const s=lerLS('linha.modelos.auto',null),v=s&amp;&amp;s.d===this.mdDest()?s:null,f=v&amp;&amp;+v.falhas||0,tem=chk?!!MD.oficial():!!lerLS('linha.mapa',null),passou=v?Date.now()-v.em:-1;
-   if(passou>=0&amp;&amp;(f?!gravou&amp;&amp;passou<Math.min(60,2**(f-1))*60e3:tem&amp;&amp;passou<6*36e5))return;
-   this.mdBusca=true;this.mdMarca(f+1);
-   try{const I=await this.indice();if(I&amp;&amp;!this.rodando){if(cad)await this.baixarMapa(I);if(chk)await this.baixarModelos(I)}if(tem||!chk&amp;&amp;lerLS('linha.mapa',null))this.mdMarca(0)}catch(e){}finally{this.mdBusca=false}},
+   const d=this.mdDest(),mapa=()=>!!lerLS('linha.mapa',null),por=(k,tem,pronto,baixa)=>{const s=lerLS('linha.'+k+'.auto',null),v=s&amp;&amp;s.d===d?s:null,f=v&amp;&amp;+v.falhas||0,passou=v?Date.now()-v.em:-1;return{k,tem,f,baixa,espera:passou>=0&amp;&amp;(f?!gravou&amp;&amp;passou<Math.min(60,2**(f-1))*60e3:pronto&amp;&amp;passou<6*36e5)}};
+   const L=[...(chk?[por('modelos',!!MD.oficial(),!!MD.oficial(),async I=>await this.baixarModelos(I)||!!MD.oficial())]:[]),
+    ...(cad?[por('mapa',mapa(),true,async I=>I.mp&amp;&amp;I.mp.h?this.baixarMapa(I):chk||mapa())]:[])];   /* nenhum mapa publicado: com o Checklist, confere de novo com ele (6 h); só com o Cadastro, a espera dobra até 1 h */
+   if(L.every(x=>x.espera))return;const vao=L.filter(x=>!x.espera||!x.f);   /* o que está em dia aproveita o mesmo índice; o que falhou espera a sua vez */
+   this.mdBusca=true;for(const x of vao)this.mdMarca(x.f+1,x.k);
+   try{const I=await this.indice();for(const x of vao)try{if(I&amp;&amp;!this.rodando?await x.baixa(I):x.tem)this.mdMarca(0,x.k)}catch(e){}}catch(e){}finally{this.mdBusca=false}},
   /* 2.30.0 · planta do mapa: o arquivo Gestao/planta_baixa.svg (colocado à mão no Drive) é baixado uma vez e guardado no aparelho (Cache Storage);
      a data do arquivo (listar) decide se baixa de novo, no máximo a cada 15 min (ou forçando). Sem rede, sem Drive ou sem arquivo: devolve a guardada ou null. */
   /* 2.30.2 · a planta diz por que não veio: cada tentativa grava o motivo em linha.mapa.est (s: ok, config, offline, rede, token, receptor, sem-arquivo, invalido); o Manutenção mostra
@@ -74219,14 +74226,15 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
    try{x=await this.post({acao:'ler',sub:'Gestao/equipe',nome:'indice.json'},t)}catch(e){if(/token/.test(e.message||''))return{existe:false,novos:0};throw e}
    if(!x)return{existe:false,novos:0};let I=null;try{I=JSON.parse(x.conteudo)}catch(e){}
    if(!I||I.a!=='linha-equipe-indice'||!I.dias||typeof I.dias!=='object')throw Error('Drive: índice da equipe inválido');
-   const rv=lerLS('linha.gestao.eqrev',null)||{};let n=0;
+   const rv=lerLS('linha.gestao.eqrev',null)||{};let n=0,falha=null;
    {const tem=new Set((await GES.dias()).map(d=>d.dia));let podou=false;for(const d of Object.keys(rv))if(!tem.has(d)){delete rv[d];podou=true}if(podou)try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}   /* dia que saiu do aparelho sai do controle (e volta a ser lido se o receptor ainda o tem) */
    for(const[dia,e]of Object.entries(I.dias).filter(([d,e])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&amp;&amp;e&amp;&amp;e.rev!==rv[d]).sort((p,q)=>q[0].localeCompare(p[0]))){
-    const y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},t);let D=null;try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(z){}
+    let y=null,D=null;try{y=await this.post({acao:'ler',sub:'Gestao/equipe',nome:dia+'.json'},t)}catch(e){if(tok||/sem conexão|demorou|token/.test(e.message||''))throw e;falha=falha||e}   /* dia recusado: os outros seguem (como em baixar) */
+    try{D=y&amp;&amp;JSON.parse(y.conteudo)}catch(z){}
     if(!D||D.a!=='linha-equipe-dia'||D.dia!==dia)continue;
     if(await GES.trocarEquipe(dia,{mt:Array.isArray(D.mt)?D.mt:[],mm:Array.isArray(D.mm)?D.mm:[],rt:Array.isArray(D.rt)?D.rt:[]},D.em||e.em))n++;
     rv[dia]=e.rev;try{localStorage.setItem('linha.gestao.eqrev',JSON.stringify(rv))}catch(z){}}
-   return{existe:true,novos:n}},
+   return{existe:true,novos:n,falha}},
   /* EQUIPE-NA-OPERACAO (28/12/2026) · celular que só usa a Operação: lê do mesmo resumo da equipe só o que o recado do turno anterior mostra. O dia vem inteiro do Drive (um arquivo só),
      mas ficam aqui só os turnos dos últimos 8 dias, sem produção, à parte dos Indicadores: um dia pela metade lá pareceria dia sem atendimento.
      linha.recado.equipe = {d: destino, tent: última tentativa (ms), dias: {[dia]: {rev,em,mt}}, ruins: {[dia]: {rev,em}}}. Falha não aparece na tela: fica o que já chegou, também com o Drive desligado.
@@ -74251,7 +74259,7 @@ if(VAC_AVREGRAS){try{window.VAC_AVISOS_REGRAS=new Function(VAC_AVREGRAS+'\nretur
   async atualizar(){if(this.rodando)return this.rodando;
    this.rodando=(async()=>{const c=this.cfg(),adm=this.adm(),admId=String(ls.get('linha.gestao.admId')||'');/* de quem é esta rodada, até o fim */if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
     try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token,admId);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();r.publicados=await this.publicar(admId);if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
-     else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos+await this.baixar()}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
+     else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos;if(eq.novos)GES.marcar('drive');r.novos+=await this.baixar();if(eq.falha)throw eq.falha}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
     catch(e){r={...r,ok:false,erro:e.message||String(e)}}
     try{localStorage.setItem('linha.gestao.drive',JSON.stringify({em:new Date().toISOString(),ok:r.ok,erro:r.erro||''}))}catch(e){}return r})();
    try{return await this.rodando}finally{this.rodando=null}},
@@ -80399,9 +80407,9 @@ function App() {
     clearTimeout(voltaT.current);
     voltaSobre.current = false;
     /* SOBRE-VOLTAR-PERDIDO: o Voltar passou pela entrada de uma sobreposição já fechada e chegou a outro endereço da página antes do hashchange (página ocupada).
-       O endereço da entrada é o pedido da pessoa: a rota vai para ele; escrever o da página por cima desfazia o Voltar */
+       O endereço da entrada é o pedido da pessoa: a rota vai para ele; escrever o da página por cima desfazia o Voltar. Sem endereço de página (Início, Importações) também é outro endereço */
     const pulo = puloSobre.current; puloSobre.current = false;
-    if (pulo &amp;&amp; !pushSobre.current &amp;&amp; !estadoHist().vacSobre &amp;&amp; enderecoPagina.current &amp;&amp; location.hash !== enderecoPagina.current) { const r = routeFromHash(); ignorarHash.current = location.hash; rotaMesma.current(r); setRoute(r); }   /* o hashchange atrasado não repete a rota */
+    if (pulo &amp;&amp; !pushSobre.current &amp;&amp; !estadoHist().vacSobre &amp;&amp; location.hash !== enderecoPagina.current) { const r = routeFromHash(); ignorarHash.current = location.hash; rotaMesma.current(r); setRoute(r); }   /* o hashchange atrasado não repete a rota */
     else voltarEndereco();
     if (pushSobre.current) {   /* reaberta enquanto esperava: a entrada da sobreposição entra agora (ou continua a que ficou) */
       pushSobre.current = false;
