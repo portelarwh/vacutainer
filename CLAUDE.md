@@ -14,7 +14,7 @@ O arquivo não é gerado de outro HTML ou de uma árvore TypeScript. JavaScript 
 |---|---|
 | modulo/App | Layout, consultas, navegação e relatório comum. |
 | modulo/components/* | Componentes compartilhados, abas e módulo interno. |
-| modulo/core/* | Leitura de exports, permissões, isolamento por pasta e integração. |
+| modulo/core/* | Leitura de exports, permissões, isolamento por pasta e integração; `parada-unica` (`vacParadaUnica`) decide de que fonte vêm as paradas de cada dia e é incluído em comum/bases e na casca. |
 | css/brand; css/style | Identidade BD e layout da plataforma. |
 | comum/visual; css/kit; comum/interface | Estilos, cabeçalho, componentes e contrato vacPagina compartilhados. |
 | comum/bases | Persistência, filas, adaptação do cenário e utilitários comuns; contrato da proposta de cadastro do celular (`vacCadProp`, `linha-cadastro-proposta` v1). |

@@ -1028,113 +1028,6 @@ vacCad.item = (tipo, codigo) => { const c = vacCad(); return ((c &amp;&amp; c[ti
 vacCad.lista = (tipo, { ativos = true, data } = {}) => { const c = vacCad(); return ((c &amp;&amp; c[tipo]) || []).filter(x => (!ativos || x.ativo !== false) &amp;&amp; (!data || !x.vigencias || vacCad.vigente(x.vigencias, data))); };
 vacCad.param = (caminho, data) => { const c = vacCad(); let v = c &amp;&amp; c.parametros; for (const k of String(caminho).split('.')) { if (v == null || typeof v !== 'object') return null; v = v[k]; } if (v &amp;&amp; Array.isArray(v.vigencias)) return vacCad.vigente(v.vigencias, data); return v ?? null; };
 
-/* ===== PARADA-UNICA (entrega 19, autorização A9; 4.0.36) · a parada vem de uma fonte só a partir de uma data =====
-   parametros.paradasProducaoDe (AAAA-MM-DD, vazio por padrão). Vazio, inválido ou ainda no futuro: nada muda, o resumo do Paradas passa direto.
-   Com a data valendo, cada dia tem uma fonte: antes dela, o que o Paradas guarda (Forms e à mão); dela em diante, o que a Produção publica (paradasEventos).
-   Registro próprio de dia já virado fica guardado e não conta. Sem a leitura da Produção o dia fica sem dado, nunca zero e nunca volta ao Forms em silêncio.
-   Funções puras: o Paradas usa `juntar`; quem lê o resumo do Paradas (Administração, Equipamentos, Linha 360°, ficha) usa `virar`. */
-const vacParadaUnica=(()=>{
- const NAO=new Set(['utilizacao','velocidade','qualidade']),LINHA='LINHA';
- const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&amp;&amp;!isNaN(Date.parse(v+'T12:00:00Z'))&amp;&amp;new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
- const mais=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
- const desde=c=>{const v=((c&amp;&amp;c.parametros)||{}).paradasProducaoDe;return iso(v)?v:''};
- const vale=(c,hoje=vacHoje())=>{const D=desde(c);return D&amp;&amp;D<=hoje?D:''};
- const r4=v=>Math.round(v*1e4)/1e4,minuto=s=>Date.parse(s+':00Z')/60000,hm=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
- /* primeiro dia que a Produção publica com a data valendo: a data, sem passar dos 13 meses que o Paradas mostra e sem encurtar a janela de sempre */
- const janela=(D,hoje,padrao)=>{if(!D||D>=padrao)return padrao;const a=+hoje.slice(0,4)-1,lim=a+hoje.slice(4,7)+'-01';return D>lim?D:lim};
- /* a mesma classificação do Paradas: quebra pelo grupo 8, micro × operacional pela duração, o resto pelo grupo */
- const grupo=cat=>{const c=String(cat??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /quebra/.test(c)?8:/setup|troca/.test(c)?5:/manut/.test(c)?2:/pessoa|logist/.test(c)?4:/perform/.test(c)?7:/qualid/.test(c)?4:0};
- const classe=(c,minutos,ocorrencias,limite)=>{if(!c)return'indef';if(c.grupo===8)return'quebra';
-  if(c.classe==='porDuracao')return minutos/(ocorrencias||1)<limite?'micro':'operacional';
-  if(c.classe==='calculada')return'velocidade';if(c.classe==='emPecas')return'qualidade';
-  return{0:'outros',1:'utilizacao',2:'planejada',3:'partida',4:'organizacao',5:'setup',6:'consumivel',7:'operacional'}[c.grupo]||'outros'};
- const minutos=o=>Number.isFinite(o.minExato)?o.minExato:+o.minutos||0;
- /* parada publicada pela Produção no formato do Paradas. Sem máquina = linha (como a Produção mostra); sem hora continua sem hora; ordem só quando o trecho do MES contém o início */
- const evento=o=>{const t=o.origemLote==='trecho';return{id:String(o.id),origem:'producao',dia:o.dia,turno:o.turno||'',inicio:o.inicio||null,fim:o.fim||null,ini:o.ini||null,fimEm:o.fimEm||null,minutos:minutos(o),ocorrencias:1,
-  equipamento:o.equipamento||LINHA,codigo:o.codigo||'',descricao:o.descricao||'',obs:o.obs||'',trocouPeca:null,daOrdem:t?String(o.ordem||''):'',doLote:t?String(o.lote||''):'',doCatalogo:t&amp;&amp;o.catalogo?String(o.catalogo):''}};
- /* proprios: registros do Paradas; prod: paradasEventos. Devolve { antes: próprios que contam, depois: da Produção (como publicados), fora: próprios que não contam, noite: id próprio → id da Produção }.
-    Noite da virada: a parada da madrugada do dia D é do turno de D−1 na Produção, mas no Forms pode estar com a data D. Quando é a mesma (máquina e hora, até 10 min), o registro próprio conta
-    e a da Produção, de D−1, não; assim ela não some nem conta duas vezes. */
- function juntar(proprios,prod,D){
-  const P=(prod||[]).filter(o=>o&amp;&amp;o.dia&amp;&amp;o.id!=null&amp;&amp;minutos(o)>0),depois=P.filter(o=>o.dia>=D),antes=[],virados=[],noite=new Map();
-  for(const e of proprios||[])(e.dia<D?antes:virados).push(e);
-  const maq=o=>o.equipamento||LINHA,dist=(a,b)=>a==null||b==null?99:Math.abs(a-b),vespera=mais(D,-1),pares=[];
-  const cand=virados.filter(e=>e.dia===D&amp;&amp;hm(e.inicio)!=null);
-  if(cand.length){
-   const jaTem=o=>antes.some(e=>e.dia===o.dia&amp;&amp;maq(e)===maq(o)&amp;&amp;dist(hm(e.inicio),hm(o.inicio))<=10);
-   const V=P.filter(o=>o.dia===vespera&amp;&amp;o.ini&amp;&amp;o.ini.slice(0,10)===D&amp;&amp;!jaTem(o)),N=depois.filter(o=>o.dia===D);
-   for(const e of cand){const t=minuto(D+'T'+String(e.inicio).padStart(5,'0').slice(0,5)),nota=(o,d)=>[d,Math.abs((+e.minutos||0)-minutos(o))];
-    const novos=N.filter(o=>maq(o)===maq(e)).map(o=>nota(o,dist(hm(e.inicio),hm(o.inicio)))).filter(k=>k[0]<=10);
-    for(const o of V){if(maq(o)!==maq(e))continue;const k=nota(o,dist(t,minuto(o.ini)));if(k[0]>10||novos.some(n=>n[0]<k[0]||n[0]===k[0]&amp;&amp;n[1]<=k[1]))continue;pares.push({e,o,k})}}
-   pares.sort((a,b)=>a.k[0]-b.k[0]||a.k[1]-b.k[1]);const usada=new Set();
-   for(const{e,o}of pares)if(!noite.has(e.id)&amp;&amp;!usada.has(o)){usada.add(o);noite.set(e.id,String(o.id))}}
-  const fora=[];for(const e of virados)(noite.has(e.id)?antes:fora).push(e);
-  return{antes,depois,fora,noite}}
- /* dias da Produção com lançamento (ou programados sem produção, em que zero é zero) */
- function diasLancados(oee){const S=new Set(),T=new Map();
-  for(const x of oee.porDia||[])if(x.dia&amp;&amp;!x.semLancamento)S.add(x.dia);
-  for(const x of oee.calendario||[])if(x.tipo==='sem produção')S.add(x.dia);
-  for(const x of oee.tempoProgramadoTurnos||[]){const t=T.get(x.dia)||T.set(x.dia,[]).get(x.dia);t.push(x)}
-  for(const[d,L]of T)if(L.some(x=>!x.semLancamento&amp;&amp;x.semProducao!=='programado')||L.every(x=>x.semProducao==='programado'))S.add(d);
-  return S}
- /* resumo do Paradas → o mesmo resumo com a fonte trocada a partir de D. Mesmos campos; só acrescenta paradaUnica {de, lida, geradoEm, noite: ids da Produção já contados no registro próprio} e eventosCobertura.semDado {dia: motivo} */
- const guarda=new WeakMap();
- function virar(par,oee,cad=vacCad(),hoje=vacHoje()){
-  const D=vale(cad,hoje);if(!par||!(D||par.paradaUnicaDe)||!Array.isArray(par.eventos))return par;
-  const g=guarda.get(par);if(g&amp;&amp;g.oee===oee&amp;&amp;g.cad===cad&amp;&amp;g.hoje===hoje&amp;&amp;g.D===D)return g.v;
-  const v=calcular(par,oee||null,cad,hoje,D);guarda.set(par,{oee,cad,hoje,D,v});return v}
- function calcular(par,oee,cad,hoje,D){
-  /* De: a data com que o Paradas gravou; diferente da de agora (mudou ou foi apagada), os registros que ele separou (eventosFora) voltam a concorrer */
-  const De=par.paradaUnicaDe||'',pub=par.eventos.filter(e=>e&amp;&amp;e.daProducao),tec=new Map(pub.map(e=>[String(e.id),e])),meus=par.eventos.filter(e=>e&amp;&amp;!e.daProducao).concat(par.eventosFora||[]),J=D?juntar(meus,oee&amp;&amp;oee.paradasEventos,D):{antes:meus,depois:[],noite:new Map()};
-  const P=new Map((((par.cadastros||{}).paradas)||[]).map(p=>[p.codigo,p])),C=new Map((cad.paradas||[]).map(p=>[p.codigo,p])),lim=+((cad.parametros||{}).limiteMicroMin||par.limiteMicroMin||5);
-  const cod=k=>{const c=C.get(k),p=P.get(k);if(!c&amp;&amp;!p)return null;const n=(c&amp;&amp;c.numero)||(p&amp;&amp;p.numero);return{grupo:n?+String(n)[0]:grupo((c||p).categoria),classe:(c&amp;&amp;c.classe)||(p&amp;&amp;p.classe)||'fixa'}};
-  const novos=J.depois.map(o=>{const e=evento(o),t=tec.get(e.id)||{},codigo=t.codigo&amp;&amp;t.codigo!==t.codigoApontado?t.codigo:e.codigo;
-   return{id:e.id,dia:e.dia,turno:e.turno,inicio:e.inicio,fim:e.fim,minutos:e.minutos,ocorrencias:1,equipamento:e.equipamento,codigo,codigoApontado:e.codigo,classe:classe(cod(codigo),e.minutos,1,lim),descricao:e.descricao,
-    trocouPeca:t.trocouPeca??null,componente:t.componente||'',modo:t.modo||'',acao:t.acao||'',os:t.os||'',esperaMin:t.esperaMin??null,reparoMin:t.reparoMin??null,tecnico:t.tecnico||'',tecnicoId:t.tecnicoId||'',
-    ordem:e.daOrdem,lote:e.doLote,loteDigitado:false,catalogo:e.doCatalogo||null,ordemFonte:e.daOrdem||e.doLote?'horário':null,eventoId:e.id,validado:!!t.validado&amp;&amp;t.minutos===e.minutos&amp;&amp;t.inicio===e.inicio,daProducao:true}});
-  const antes=J.antes.map(e=>J.noite.has(e.id)&amp;&amp;!e.eventoId?{...e,eventoId:J.noite.get(e.id)}:e),eventos=antes.concat(novos).sort((a,b)=>a.dia<b.dia?-1:a.dia>b.dia?1:0);
-  /* cobertura: o que o Paradas publicou antes da data + os dias da Produção; o que ficou no meio sem fonte é sem dado */
-  const c=par.eventosCobertura||{},cb=(oee&amp;&amp;oee.paradasEventosCobertura)||{},semDado={},ant=!De&amp;&amp;c.ate&amp;&amp;c.ate<D?c.ate:antes.reduce((m,e)=>(!D||e.dia<D)&amp;&amp;e.dia>m?e.dia:m,'');
-  if(D)for(let d=ant?mais(ant,1):(c.de||D);d<D;d=mais(d,1))semDado[d]='sem parada registrada no Paradas entre o último dia dele e '+brd(D);
-  let ate=ant;
-  if(oee&amp;&amp;D){const ok=diasLancados(oee);for(const o of J.depois)ok.add(o.dia);
-   for(const d of ok)if(d>=D&amp;&amp;d<=hoje&amp;&amp;(!cb.ate||d<=cb.ate)&amp;&amp;d>ate)ate=d;
-   if(ate>=D)for(let d=D;d<=ate;d=mais(d,1)){if(cb.de&amp;&amp;d<cb.de)semDado[d]='a Produção ainda não publicou as paradas desse dia (publica de '+brd(cb.de)+' em diante)';else if(!ok.has(d))semDado[d]='a Produção não tem lançamento nesse dia'}}
-  const de=[c.de,...(oee&amp;&amp;D&amp;&amp;ate>=D?[D]:[])].filter(Boolean).sort()[0]||D,R={...par,eventos,eventosCobertura:D?{...c,de,ate:ate||mais(D,-1),semDado}:{...c,ate:ate||c.ate},...(D?{paradaUnica:{de:D,lida:!!oee,geradoEm:par.geradoEm||null,noite:[...J.noite.values()]}}:{})};
-  if(oee&amp;&amp;D&amp;&amp;ate>=D)R.geradoEm=oee.geradoEm||null;
-  /* totais que o Paradas publicou na última gravação dele: sai o que ele contou dos dias virados e entra o que a Produção tem agora */
-  const ini=[[D,De].filter(Boolean).sort()[0],c.de].filter(Boolean).sort().pop(),velhos=par.eventos.filter(e=>e&amp;&amp;e.dia>=ini),atuais=eventos.filter(e=>e.dia>=ini),mov=[...velhos.map(e=>[-1,e]),...atuais.map(e=>[1,e])],perda=e=>!NAO.has(e.classe),oc=e=>+e.ocorrencias||1,min=e=>+e.minutos||0;
-  if(Array.isArray(par.porOrdem)){const m=new Map(par.porOrdem.map(x=>[x.ordem,{...x,equipamentos:(x.equipamentos||[]).slice()}]));
-   for(const[s,e]of mov){const k=String(e.ordem||'').trim().replace(/^0+(?=\d)/,'');if(!k)continue;let x=m.get(k);if(!x)m.set(k,x={ordem:k,eventos:0,minutos:0,equipamentos:[],de:e.dia,ate:e.dia});
-    x.eventos+=s*oc(e);x.minutos=r4(x.minutos+(perda(e)?s*min(e):0));if(s>0){if(e.equipamento&amp;&amp;!x.equipamentos.includes(e.equipamento))x.equipamentos.push(e.equipamento);if(e.dia<x.de)x.de=e.dia;if(e.dia>x.ate)x.ate=e.dia}}
-   R.porOrdem=[...m.values()].filter(x=>x.eventos>0)}
-  if(par.serie&amp;&amp;Array.isArray(par.serie.pontos)){const m=new Map(par.serie.pontos.map(p=>[p.x,+p.y||0]));for(const[s,e]of mov){const k=e.dia.slice(0,7);if(!m.has(k))m.set(k,0);if(perda(e))m.set(k,r4(m.get(k)+s*min(e)))}R.serie={...par.serie,pontos:[...m].sort((a,b)=>a[0]<b[0]?-1:1).map(([x,y])=>({x,y}))}}
-  /* por máquina e mês: o MTBF depende do tempo programado e continua o da última gravação do Paradas, com a hora dela (mtbfEm) quando o mês mudou depois */
-  if(Array.isArray(par.porEquipamentoMes)){const m=new Map(par.porEquipamentoMes.map(x=>[x.mes+'|'+x.equipamento,{...x}])),mudou=new Set(),ch=e=>[e.minutos,oc(e),e.classe].join('|'),velho=new Map(velhos.map(e=>[String(e.id),ch(e)]));
-   for(const e of atuais){const k=e.dia.slice(0,7)+'|'+e.equipamento;if(velho.get(String(e.id))!==ch(e))mudou.add(k);velho.delete(String(e.id))}for(const e of velhos)if(velho.has(String(e.id)))mudou.add(e.dia.slice(0,7)+'|'+e.equipamento);
-   for(const[s,e]of mov){if(e.equipamento===LINHA||!perda(e))continue;const k=e.dia.slice(0,7)+'|'+e.equipamento;if(!mudou.has(k))continue;let x=m.get(k);
-    if(!x)m.set(k,x={mes:e.dia.slice(0,7),equipamento:e.equipamento,equipamentoNome:((cad.equipamentos||[]).find(q=>q.codigo===e.equipamento)||{}).nome||e.equipamento,minutos:0,ocorrencias:0,quebras:0,minQuebra:0,minOperacional:0,micro:0,mtbfH:null,mttrMin:null,disponibilidade:null});
-    x.minutos=r4(x.minutos+s*min(e));x.ocorrencias+=s*oc(e);if(e.classe==='quebra'){x.quebras=(+x.quebras||0)+s*oc(e);x.minQuebra=r4((+x.minQuebra||0)+s*min(e))}if(e.classe==='operacional')x.minOperacional=r4((+x.minOperacional||0)+s*min(e));if(e.classe==='micro')x.micro=(+x.micro||0)+s*oc(e)}
-   for(const k of mudou){const x=m.get(k);if(!x)continue;x.mttrMin=x.quebras>0?x.minQuebra/x.quebras:null;if(!(x.quebras>0))x.mtbfH=null;x.mtbfEm=par.geradoEm||null}
-   R.porEquipamentoMes=[...m.values()].filter(x=>x.ocorrencias>0).sort((a,b)=>a.mes<b.mes?-1:a.mes>b.mes?1:b.minutos-a.minutos)}
-  /* cartão da página: o mês do último dia com dado, com os mesmos eventos */
-  const mes=(R.eventosCobertura.ate||'').slice(0,7);
-  if(Array.isArray(par.kpis)&amp;&amp;mes&amp;&amp;de<=mes+'-01'){const L=eventos.filter(e=>e.dia.slice(0,7)===mes&amp;&amp;perda(e)),Q=L.filter(e=>e.classe==='quebra'),som=(A,f)=>A.reduce((s,e)=>s+f(e),0),nQ=som(Q,oc),eq=new Map();
-   for(const e of L)if(e.equipamento!==LINHA)eq.set(e.equipamento,(eq.get(e.equipamento)||0)+min(e));const top=[...eq].sort((a,b)=>b[1]-a[1])[0],nf=(v,d=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}),fm=m=>m>=600?nf(m/60,1)+' h':nf(m)+' min',
-    nomeMes=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mes.slice(5,7)-1]+'/'+mes.slice(2,4);
-   R.kpis=par.kpis.map(k=>k[0]==='Parada no mês'?[k[0],fm(som(L,min)),nomeMes,k[3]]:k[0]==='Quebras no mês'?[k[0],nf(nQ),nQ?'MTTR '+nf(som(Q,min)/nQ)+' min':'sem quebras',nQ?'bad':'good']:k[0]==='Máquina crítica'?[k[0],top?((cad.equipamentos||[]).find(q=>q.codigo===top[0])||{}).nome||top[0]:'—',top?fm(top[1]):'',k[3]]:k)}
-  return R}
- const brd=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
- /* por que o dia não tem dado ('' = tem, ou a virada não vale): usado onde o zero seria engano */
- const semDado=(par,dia)=>{const c=par&amp;&amp;par.paradaUnica&amp;&amp;par.eventosCobertura;if(!c)return'';const D=par.paradaUnica.de;if(dia>=D&amp;&amp;!par.paradaUnica.lida)return'desde '+brd(D)+' as paradas vêm da Produção, que não foi lida';
-  return(c.semDado||{})[dia]||(c.de&amp;&amp;dia<c.de?'o Paradas publica de '+brd(c.de)+' em diante':c.ate&amp;&amp;dia>c.ate?(dia>=D?'a Produção ainda não tem lançamento nesse dia':'o Paradas tem eventos só até '+brd(c.ate)):'')};
- /* período inteiro sem dado: o motivo (do último dia); com algum dia com dado, '' */
- const semPeriodo=(par,a,b)=>{if(!par||!par.paradaUnica)return'';let m='';for(let d=a;d<=b;d=mais(d,1)){m=semDado(par,d);if(!m)return''}return m};
- /* parte do período sem dado: quantos dias e por quê ('' = nenhum). Dia que ainda não chegou e dia da semana em que nenhum turno roda não contam */
- const roda=d=>{let T=[];try{T=(vacTurnosEm(d)||[]).filter(t=>t.ativo!==false)}catch(e){}const w=new Date(d+'T12:00:00Z').getUTCDay();return!T.length||T.some(t=>!Array.isArray(t.dias)||!t.dias.length||t.dias.map(Number).includes(w))};
- const parte=(par,a,b,hoje=vacHoje())=>{if(!par||!par.paradaUnica)return'';let n=0,m='';for(let d=a;d<=b&amp;&amp;d<=hoje;d=mais(d,1)){const x=semDado(par,d);if(x&amp;&amp;roda(d)){n++;m=x}}return n?n+' dia(s) sem dado de paradas: '+m:''};
- return{desde,vale,janela,grupo,classe,evento,juntar,virar,semDado,semPeriodo,parte,diasLancados,br:brd}})();
-
 // Gel no cadastro (formato v2): formato vigente por data, composição por tubo e locais de descarte. Sem formato vigente é null, nunca um padrão.
 vacCad.gel = (() => {
   const r3 = x => Math.round(x * 1000) / 1000;
@@ -1315,6 +1208,8 @@ const vacPessoa = (() => {
   const opcoes = (esc = s => String(s)) => lista().filter(u => u.ativo !== false).map(u => `<option value="${esc(String(u.codigo))}" label="${esc(u.nome)}"></option>`).join('');
   return { norm, achar, id, nome, mesma, eu, deTexto, opcoes, lista };
 })();
+
+@@vac:modulo/core/parada-unica@@
 /* 16/11/2026 · cada estação escreve o próprio registro de backup.
    O Portal consolida esses arquivos e o cache local.
    Web Locks serializam abas do mesmo navegador; sem eles, o arquivo é por instância. */
@@ -2971,6 +2866,14 @@ function vacCadPilula(rev, o = {}) {
   return `<span class="pill ${cls}" data-vac-cadrev="${e(rev)}" title="${e(tit)}">Cadastro rev ${e(rev)}${atras ? ' · desatualizada' : ''}${copia ? ' · cópia local' : ''} <span class="vac-ib" aria-hidden="true">ⓘ</span></span>`;
 }
 
+/* PARADA-UNICA · aviso comum das telas que leem o resumo do Paradas: registros dele, de dia já virado, que a Produção não tem (quantidade, minutos e o dia para abrir e lançar) e resumo
+   gravado com outra data. '' quando não há o que dizer, e sempre sem data no cadastro. filtro: por máquina ou turno. data-vf-ir: dentro da ficha, o link também a fecha */
+function vacParadaNota(par, a, b, filtro) {
+  const U = vacParadaUnica, x = U.fora(par, a, b, filtro), v = U.velho(par), e = s => String(s ?? '').replace(/[&amp;<>"']/g, c => ({ '&amp;': '&amp;amp;', '<': '&amp;lt;', '>': '&amp;gt;', '"': '&amp;quot;', "'": '&amp;#39;' }[c]));
+  const s = (typeof systems === 'function' ? systems() : []).find(y => y.id === 'oee'), href = d => typeof PAGE !== 'undefined' &amp;&amp; PAGE.id === 'oee' ? '#dia=' + d : vacSysHref(s, 'dia=' + d);
+  return (x.n ? `<p class="small" data-par-fora>${e(U.foraTxt(x))}. ${s ? (x.lida ? 'Conferir e lançar na Produção: ' : 'Abrir na Produção: ') + x.dias.slice(0, 5).map(d => `<a href="${e(href(d))}" data-vf-ir>${d.slice(8, 10)}/${d.slice(5, 7)} ›</a>`).join(' ') + (x.dias.length > 5 ? ` e mais ${x.dias.length - 5} dia(s)` : '') : ''}</p>` : '')
+    + (v ? `<p class="small muted" data-par-velho>${e(v[0].toUpperCase() + v.slice(1))}.</p>` : '');
+}
 /* kit v2.1 · E5 (08/11/2026): ficha da ordem, do lote e da LP · índice da busca (Ctrl K) · link #ficha=ordem/<n>.
    A ficha SÓ mostra o que cada página publica no exports (regra 1: não recalcula, não lê a estrutura interna).
    Lê as bases da pasta conectada (a página define vacPastaAtual() → pasta ou null), cada uma só quando muda (data e tamanho do
@@ -2983,7 +2886,7 @@ const vacFicha = (() => {
     { id: 'ordens', nome: 'SAP (Produção › Ordens)', sis: 'oee', base: 'ordens-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [] }) },
     { id: 'perdas', nome: 'Waste', base: 'perdas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], porComponenteMes: ex.porComponenteMes || [] }) },   /* 3.2.2 · DESC-WASTE: componentes por mês para a conferência da Produção */
     { id: 'gel', nome: 'Gestão de Gel', base: 'fifo-base.json', pega: ex => ({ ordens: ex.ordens || [], cob: ex.ordensCobertura || null, porDiaGel: ex.porDiaGel || [] }) },   /* Fase 4 · 4e */
-    { id: 'paradas', nome: 'Paradas', base: 'paradas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], eventos: (ex.eventos || []).filter(e => e &amp;&amp; e.ordem), todos: (ex.eventos || []).filter(e => e &amp;&amp; e.dia).map(e => ({ id: e.id, dia: e.dia, turno: e.turno, inicio: e.inicio, minutos: e.minutos, equipamento: e.equipamento, codigo: e.codigo, descricao: e.descricao, ordem: e.ordem, lote: e.lote, ordemFonte: e.ordemFonte || null, eventoId: e.eventoId || null, ocorrencias: e.ocorrencias, classe: e.classe, codigoApontado: e.codigoApontado, ...(e.daProducao ? { daProducao: true } : {}) })), cobertura: ex.eventosCobertura || null, geradoEm: ex.geradoEm || null, limiteMicroMin: ex.limiteMicroMin }) },
+    { id: 'paradas', nome: 'Paradas', base: 'paradas-base.json', pega: ex => ({ porOrdem: ex.porOrdem || [], eventos: (ex.eventos || []).filter(e => e &amp;&amp; e.ordem), todos: (ex.eventos || []).filter(e => e &amp;&amp; e.dia).map(e => ({ id: e.id, dia: e.dia, turno: e.turno, inicio: e.inicio, minutos: e.minutos, equipamento: e.equipamento, codigo: e.codigo, descricao: e.descricao, ordem: e.ordem, lote: e.lote, ordemFonte: e.ordemFonte || null, eventoId: e.eventoId || null, ocorrencias: e.ocorrencias, classe: e.classe, codigoApontado: e.codigoApontado, ...(e.daProducao ? { daProducao: true } : {}) })), cobertura: ex.eventosCobertura || null, geradoEm: ex.geradoEm || null, limiteMicroMin: ex.limiteMicroMin, ...(ex.paradaUnicaDe ? { paradaUnicaDe: ex.paradaUnicaDe, eventosFora: ex.eventosFora || [] } : {}) }) },   /* PARADA-UNICA: com que data o Paradas gravou e o que ele separou; sem isso a ficha não refaz a conta quando a data muda */
     { id: 'inic', nome: 'Iniciativas / Ações', base: 'iniciativas-base.json', pega: ex => ({ acoes: ex.acoes || [] }) },
     { id: 'portal', nome: "Administração", base: 'portal-base.json', pega: ex => ({ acoesReuniao: ex.acoesReuniao || [] }) }];   /* pauta automática: Iniciativas cria as ações da Reunião diária */
   const S = { dados: {}, idx: null, carregando: null, aberto: null, empilhado: false };
@@ -2998,7 +2901,7 @@ const vacFicha = (() => {
   const F = id => FONTES.find(f => f.id === id);
   /* PARADA-UNICA: a partir da data do cadastro, as paradas da ficha são as da Produção (a mesma função das outras telas) */
   const V = {};
-  const parDaFicha = d => { const o = (S.dados.oee || {}).d || null; if (V.d !== d) { V.d = d; V.ex = { eventos: d.todos || [], porOrdem: d.porOrdem || [], eventosCobertura: d.cobertura || null, geradoEm: d.geradoEm || null, limiteMicroMin: d.limiteMicroMin }; } const v = vacParadaUnica.virar(V.ex, o); if (v === V.ex) return d; if (V.v !== v) { V.v = v; V.r = { ...d, porOrdem: v.porOrdem, eventos: v.eventos.filter(e => e.ordem), todos: v.eventos, virou: v }; } return V.r; };
+  const parDaFicha = d => { const o = (S.dados.oee || {}).d || null; if (V.d !== d) { V.d = d; V.ex = { eventos: d.todos || [], porOrdem: d.porOrdem || [], eventosCobertura: d.cobertura || null, geradoEm: d.geradoEm || null, limiteMicroMin: d.limiteMicroMin, paradaUnicaDe: d.paradaUnicaDe, eventosFora: d.eventosFora }; } const v = vacParadaUnica.virar(V.ex, o); if (v === V.ex) return d; if (V.v !== v) { V.v = v; V.r = { ...d, porOrdem: v.porOrdem, eventos: v.eventos.filter(e => e.ordem), todos: v.eventos, virou: v }; } return V.r; };
   const D = id => { const x = dados(id), d = (x &amp;&amp; x.d) || null; return d &amp;&amp; id === 'paradas' ? parDaFicha(d) : d; };   /* r2: quem usa o dado passa por dados(): a cópia anterior em uso aparece no aviso comum */
   const naoAchou = e => typeof vacNaoAchou === 'function' ? vacNaoAchou(e) : !!e &amp;&amp; e.name === 'NotFoundError';
   /* IndexedDB: última cópia lida de cada base (só o que a ficha usa) */
@@ -3192,7 +3095,7 @@ const vacFicha = (() => {
         + '<p class="vf-fonte">Caixas proporcionais ao tempo de cada trecho do MES dentro do horário.</p>' : '', T.length ? '' : vazio('oee', semP ? 'Sem o resumo da Produção.' : 'Nenhuma caixa do MES neste horário (ou fora dos 60 dias publicados).')));
     H.push(bloco('Paradas', 'paradas', linkAbrir('paradas', 'aba=eventos', 'Abrir no Paradas'),
       par.length || pro.length ? tab(['Início', 'Equip.', 'Código', '#Min', 'Ordem', 'Origem'], par.map(e => [e2(e.inicio || ''), e2(e.equipamento || ''), e2(e.codigo || ''), nf(e.minutos, e.minutos % 1 ? 1 : 0), e2(e.ordem || '—'), e.daProducao ? 'Produção' : 'Paradas' + (e.eventoId ? ' · também na Produção' : '')])
-        .concat(pro.map(e => [e2(e.inicio || ''), e2(e.equipamento || ''), e2(e.codigo || ''), nf(e.minutos), e2(e.ordem || '—'), 'só na Produção']))) : '', par.length || pro.length ? '' : 'Nenhuma parada com início neste horário.'));
+        .concat(pro.map(e => [e2(e.inicio || ''), e2(e.equipamento || ''), e2(e.codigo || ''), nf(e.minutos), e2(e.ordem || '—'), 'só na Produção']))) : '', par.length || pro.length ? '' : (x => x ? 'Sem dado de paradas neste dia: ' + e2(x) + '.' : 'Nenhuma parada com início neste horário.')(vacParadaUnica.semDado((D('paradas') || {}).virou, new Date(a * 60000 - (I.de.slice(11) < '06:00' ? 864e5 : 0)).toISOString().slice(0, 10)))));
     if (okFonte('inic') || ac.length) H.push(bloco('Ações das ordens do trecho', 'inic', '', ac.map(x => `<p class="vf-ac"><span class="pill">${e2(x.status || '')}</span> ${e2(x.titulo || '')}${x.responsavel ? ' · ' + e2(x.responsavel) : ''}</p>`).join(''), ac.length ? '' : 'Nenhuma ação ligada às ordens deste trecho.'));
     return { cab: `<div class="vf-t1"><span class="vf-tp">Trecho</span><h2>${e2(dt(I.de))} – ${e2(I.ate.slice(0, 10) === I.de.slice(0, 10) ? I.ate.slice(11, 16) : dt(I.ate))}</h2></div><div class="vf-ids">${lotes.length ? `<span>Lote${lotes.length > 1 ? 's' : ''} ${lotes.map(l => `<b>${e2(l)}</b>`).join(' ')}</span>` : ''}${ords.length ? `<span>Ordem${ords.length > 1 ? 's' : ''} ${ords.map(o => `<b>${e2(o)}</b>`).join(' ')}</span>` : ''}</div>`, corpo: H.join('') };
   }
@@ -3247,8 +3150,8 @@ const vacFicha = (() => {
       const corpo = nPar ? dl([['Paradas', nf(nPar)], ['Minutos', nf(minPar, minPar % 1 ? 1 : 0)], ['Equipamentos', nf(porEq.size)]])
         + tab(['Equipamento', '#Paradas', '#Min'], top.slice(0, det ? 99 : 3).map(([k, x]) => [e2(eqNome(k)), nf(x.n), nf(x.m, x.m % 1 ? 1 : 0)]))
         + (!det &amp;&amp; top.length > 3 ? `<p class="vf-nota">Os 3 equipamentos com mais tempo parado; em <b>Detalhado</b>, todos e a lista das paradas.</p>` : '')
-        + (det ? tab(['Início', 'Turno', 'Equip.', 'Código', '#Min', 'Ordem', 'Descrição', 'Origem'], todas) : '') : '';
-      H.push(bloco('Paradas', 'paradas', linkAbrir('paradas', 'aba=eventos', 'Abrir no Paradas'), corpo, nPar ? '' : vazio('paradas', (x => x ? 'Sem dado de paradas neste dia: ' + e2(x) + '.' : 'Nenhuma parada apontada neste dia (ou fora dos 90 dias publicados em lista): sem dado não quer dizer zero.')(vacParadaUnica.semDado((D('paradas') || {}).virou, dia))))); }
+        + (det ? tab(['Início', 'Turno', 'Equip.', 'Código', '#Min', 'Ordem', 'Descrição', 'Origem'], todas) : '') : '', nota = vacParadaNota((D('paradas') || {}).virou, dia, dia);
+      H.push(bloco('Paradas', 'paradas', linkAbrir('paradas', 'aba=eventos', 'Abrir no Paradas'), corpo, nPar ? '' : vazio('paradas', (x => x ? 'Sem dado de paradas neste dia: ' + e2(x) + '.' : 'Nenhuma parada apontada neste dia (ou fora dos 90 dias publicados em lista): sem dado não quer dizer zero.')(vacParadaUnica.semDado((D('paradas') || {}).virou, dia)))) + nota); }
     /* Ordens e lotes */
     { const L = [...ordsDia.values()];
       const corpo = (L.length ? tab(['Ordem', 'Lote', 'Catálogo', 'Aparece em'], L.map(o => [`<a href="#" data-vac-ordem="${e2(o.ordem)}" class="mono">${e2(o.ordem)}</a>`, [...o.lotes].map(l => `<a href="#" data-vac-lote="${e2(l)}" class="mono">${e2(l)}</a>`).join(' ') || '—', e2(o.cat || '—'), e2([...o.fontes].join(' · '))])) : '')
@@ -6652,7 +6555,9 @@ function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,
  const f={oee:adaptOEE,gel:adaptGel,perdas:adaptPerdas,paradas:adaptParadas}[s.id]||adaptGeneric;const r=f(d,s.nome);r.ex=d.exports||null;r.sys=s;(r.pend||[]).forEach(p=>{if(!p.mod)p.mod=s.id});r.mod=mod;r.updatedAt=d.updatedAt||d.savedAt||d.lastSavedAt||d.lastModifiedAt||null;r.updatedBy=d.updatedBy||d.savedBy||d.lastModifiedBy||'';r.temExports=!!d.exports;return s.id==='paradas'&amp;&amp;d.exports?paradaVirada(r):r}
 /* PARADA-UNICA (4.0.36) · o resumo do Paradas lido na hora de mostrar: a partir da data do cadastro, as paradas são as da Produção (vacParadaUnica). Sem data, é o mesmo objeto de sempre */
 function paradaVirada(r){let k0=r.kpis,s0=r.serie;r.exCru=r.ex;const ex=()=>r.exCru?vacParadaUnica.virar(r.exCru,(MOD.data.oee||{}).ex||null):r.exCru;
- const de=(k,get,set)=>Object.defineProperty(r,k,{get,set,enumerable:true,configurable:true});de('ex',ex,v=>{r.exCru=v});de('kpis',()=>{const v=ex();return v===r.exCru?k0:v.kpis||k0},v=>{k0=v});de('serie',()=>{const v=ex();return v===r.exCru?s0:serieDoModulo(v.serie)},v=>{s0=v});return r}
+ const de=(k,get,set)=>Object.defineProperty(r,k,{get,set,enumerable:true,configurable:true});de('ex',ex,v=>{r.exCru=v});de('kpis',()=>{const v=ex();return v===r.exCru?k0:v.kpis||k0},v=>{k0=v});de('serie',()=>{const v=ex();return v===r.exCru?s0:serieDoModulo(v.serie)},v=>{s0=v});
+ /* as pendências que o Paradas publicou falam da data em que ele gravou: as da virada são as de agora */
+ let p0=r.pend;de('pend',()=>{const v=ex();return v===r.exCru?p0:pendDoModulo(v,'paradas')},v=>{p0=v});return r}
 const unicaDe=()=>vacParadaUnica.vale(vacCad(),todayISO());
 /* ----- severidade: no exports das páginas (exportsVersion 1) sev 1 = urgente, 2 = atenção.
    Dentro do Portal vale a mesma escala: 1 = urgente, 2 = atenção (decisão PR76). ----- */
@@ -6820,8 +6725,9 @@ function paradasPeriodo(ex,a,b,turno=null){
  const q=eventos.filter(e=>e.classe==='quebra');
  const quebras=q.reduce((n,e)=>n+ocorrenciasPublicadas(e),0);
  /* PAR-DIA-ATE (b): só texto; o último dia publicado dentro do período é parcial quando o resumo saiu antes do fim desse dia (a mesma regra da Reunião diária) */
+ const aviso=[vacParadaUnica.foraTxt(vacParadaUnica.fora(ex,a,b,turno===null?null:e=>String(e.turno||'')===turno)),vacParadaUnica.velho(ex)].filter(Boolean).join(' · ');   /* PARADA-UNICA: o que não conta fica à vista */
  const ult=!fora&amp;&amp;c.ate?(b<c.ate?b:c.ate):'',pu=ult?reuParcial(ex,ult,turno,c):'',ultimo=pu?fmtD(ult)+' '+pu:'';
- return{eventos,fora,nota,ultimo,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
+ return{eventos,fora,nota,aviso,ultimo,quebras,mttr:quebras?(somaPublicada(q,'minutos')??0)/quebras:null};
 }
 /* sai: o texto vai para fora do sistema (relatório, PDF, e-mail): o recorte de hoje leva a data */
 function kpisPer(id,sai){const x=MOD.data[id],ex=id==='oee'?oeeHoje(x&amp;&amp;x.ex):x&amp;&amp;x.ex;if(!ex)return null;const[a,b]=Per.range(),dentro=d=>d&amp;&amp;d>=a&amp;&amp;d<=b;
@@ -6844,10 +6750,10 @@ function kpisPer(id,sai){const x=MOD.data[id],ex=id==='oee'?oeeHoje(x&amp;&amp;x
  if(id==='paradas'){
   const r=paradasPeriodo(ex,a,b,Per.sel==='turno'?String(Per.turno||''):null);
   if(!r)return null;
-  if(r.fora)return{kpis:[['Paradas','–',ex.paradaUnica?'sem dado de paradas no período':'período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:r.nota};
+  if(r.fora)return{kpis:[['Paradas','–',ex.paradaUnica?'sem dado de paradas no período':'período fora do que o Paradas publica',''],['Quebras','–','','']],serie:[],nota:[r.nota,r.aviso].filter(Boolean).join(' · ')};
   const{eventos,quebras,mttr,nota,ultimo}=r;
   const min=somaPublicada(eventos,'minutos')??0,oc=eventos.reduce((t,e)=>t+ocorrenciasPublicadas(e),0);
-  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':'')+(ultimo?' · último dia parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:[nota,ultimo].filter(Boolean).join(' · ')};
+  return{kpis:[['Paradas',fmtN(min)+' min',fmtN(oc)+' ocorrência(s)'+(nota?' · cobertura parcial':'')+(ultimo?' · último dia parcial':''),''],['Quebras',fmtN(quebras),quebras?'MTTR '+fmtN(mttr)+' min':'sem quebras',quebras?'bad':nota?'':'good']],serie:serieDias(eventos,e=>e.minutos),serieTit:'Paradas por dia (min)',serieFmt:v=>fmtN(v)+' min',nota:[nota,ultimo,r.aviso].filter(Boolean).join(' · ')};
  }
  if(id==='gel'&amp;&amp;Array.isArray(ex.porDiaGel)){
   const L=ex.porDiaGel.filter(r=>dentro(r.dia)),bx=somaPublicada(L,'baixadoKg'),tub=somaPublicada(L,'tubos');
@@ -7049,16 +6955,16 @@ function newsDoc(){const[a,b]=newsRange(),[pa,pb]=newsAnterior(a,b),oex=oeeHoje(
   const ev=par.eventos,g={};ev.forEach(e=>{const k=e.descricao||e.codigo||'Sem descrição',x=g[k]||(g[k]={m:0,n:0});x.m+=+e.minutos||0;x.n+=ocorrenciasPublicadas(e)});
   const tm=somaPublicada(ev,'minutos')??0,eqm={};ev.forEach(e=>{eqm[e.equipamento]=(eqm[e.equipamento]||0)+(+e.minutos||0)});
   const topEq=Object.entries(eqm).sort((x,y)=>y[1]-x[1])[0];
-  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}${par.ultimo?' · '+par.ultimo:''}.`);
+  fr('par',`Paradas: ${fmtN(tm)} min no período${topEq?`, a maior em ${nomeEq(topEq[0])} (${fmtN(topEq[1])} min)`:''}${par.nota?' · cobertura parcial':''}${par.ultimo?' · '+par.ultimo:''}${par.aviso?' · '+par.aviso:''}.`);
   bl('par',{tipo:'tabela',titulo:'Principais paradas (minutos)',cab:['Motivo','Minutos','Ocorrências','% do total'],linhas:Object.entries(g).sort((x,y)=>y[1].m-x[1].m).slice(0,6).map(([k,x])=>[k,fmtN(x.m),fmtN(x.n),perPct(tm?x.m/tm:null)])});
   if(par.quebras)bl('par',{tipo:'texto',titulo:'Quebras',texto:fmtN(par.quebras)+' quebra(s), MTTR médio de '+fmtN(par.mttr)+' min.'});
  }
- else bl('par',{tipo:'texto',titulo:'Paradas',texto:par?.fora?'Período fora da cobertura publicada pelo Paradas.':par?'Sem paradas publicadas pelo Paradas em '+rot+'.':pex?'O Paradas não publicou a série de eventos.':'O Paradas não foi lido.'});
+ else bl('par',{tipo:'texto',titulo:'Paradas',texto:par?.fora?(pex.paradaUnica?'Sem dado de paradas em '+rot+': '+par.nota+'.':'Período fora da cobertura publicada pelo Paradas.')+(par.aviso?' '+par.aviso+'.':''):par?'Sem paradas publicadas pelo Paradas em '+rot+'.'+(par.aviso?' '+par.aviso+'.':''):pex?'O Paradas não publicou a série de eventos.':'O Paradas não foi lido.'});
  /* 3b · paradas por área: a mesma série e o mesmo período das paradas acima; "Fora de área" fecha a conta */
  if(News.secs.area&amp;&amp;newsArea().lista.length){const A=newsArea(),ev=par&amp;&amp;par.eventos,tA=ev&amp;&amp;ev.length?somaPublicada(ev,'minutos'):null,pc=m=>tA&amp;&amp;m!=null?perPct(m/tA):'–',nm=m=>m==null?'–':fmtN(m);
   const R=ev?A.lista.filter(x=>x.nivel===1).map(x=>({c:x.codigo,p:A.paradas(ev,x.codigo)})).filter(x=>x.p.n).sort((x,y)=>(y.p.min||0)-(x.p.min||0)):[],fora=(ev||[]).filter(e=>!A.ehArea(A.raiz(e.equipamento)));
   if(R.length)bl('area',{tipo:'tabela',titulo:'Paradas por área (minutos-máquina, não é tempo de linha parada)',cab:['Área','Minutos-máquina','Ocorrências','% do total','Subsistema com mais tempo'],linhas:[...R.map(({c,p})=>{const s=p.porSubsistema[0];return[nomeEq(c),nm(p.min),fmtN(p.n),pc(p.min),A.nomeSub(c,s.cod)+' · '+nm(s.min)]}),...(fora.length?[['Fora de área',nm(somaPublicada(fora,'minutos')),fmtN(fora.reduce((n,e)=>n+ocorrenciasPublicadas(e),0)),pc(somaPublicada(fora,'minutos')),'–']]:[])]});
-  else bl('area',{tipo:'texto',titulo:'Paradas por área',texto:par?.fora?'Período fora da cobertura publicada pelo Paradas.':par?'Sem paradas em área em '+rot+'.':pex?'O Paradas não publicou a série de eventos.':'O Paradas não foi lido.'})}
+  else bl('area',{tipo:'texto',titulo:'Paradas por área',texto:par?.fora?(pex.paradaUnica?'Sem dado de paradas em '+rot+': '+par.nota+'.':'Período fora da cobertura publicada pelo Paradas.'):par?'Sem paradas em área em '+rot+'.':pex?'O Paradas não publicou a série de eventos.':'O Paradas não foi lido.'})}
  /* 4 · perdas (Waste) */
  const wk=kpisPer('perdas');if(wk&amp;&amp;wk.kpis)bl('waste',{tipo:'kpis',titulo:'Perdas do Waste · '+(wk.nota||'por competência'),itens:wk.kpis});
  /* 5 · ações e OS atrasadas */
@@ -7904,8 +7810,9 @@ const CAD_SECS=['inicio','gel','matriz','importar','auditoria','backups','segura
 const NOVIDADES=[
  {v:'4.0.36',d:'2027-01-02',itens:[
   ['novo','Paradas de uma fonte só: em Administração › Parâmetros, escolha desde que dia as paradas vêm da Produção. Vazio, tudo continua como antes.'],
-  ['melhoria','Desde a data, Paradas, Equipamentos, Linha 360°, Reunião diária e o cartão Paradas do celular mostram a parada lançada na Produção ou confirmada pelo líder. Nenhuma conta duas vezes.'],
-  ['melhoria','Dia que a Produção não tem aparece como sem dado, com o motivo. Nunca como zero.']
+  ['melhoria','Desde a data, Paradas, Equipamentos, Linha 360°, Visão da linha, Reunião diária e o cartão Paradas do celular mostram a parada lançada na Produção ou confirmada pelo líder. Nenhuma conta duas vezes.'],
+  ['melhoria','Dia que a Produção não tem aparece como sem dado, com o motivo. Nunca como zero.'],
+  ['melhoria','O que está no Paradas e a Produção não tem aparece no dia, com quantidade, minutos e o caminho para lançar. Se a data mudar, a tela diz que o resumo está desatualizado.']
  ]},
  {v:'4.0.29',d:'2027-01-01',itens:[
   ['novo','Linha: checklist com cronômetro, total ou por atividade. Um toque começa e cada OK inicia a próxima. A Linha 360° mostra o tempo medido.'],
@@ -12799,6 +12706,7 @@ function reuDados(dia,rec){const ex=id=>{const x=MOD.data[id];return x&amp;&amp;
   par=fora?{min:null,n:null,semCod:0,top:[],fora:true,motivo:semD?semD:cb?(cb.cortado&amp;&amp;dia<cb.de?`o Paradas publicou só os últimos eventos (a partir de ${fmtD(cb.de)})`:dia>cb.ate?`o Paradas tem eventos só até ${fmtD(cb.ate)}`:`o Paradas publica de ${fmtD(cb.de)} a ${fmtD(cb.ate)}`):'fora dos 90 dias publicados'}
    :{min:E.reduce((s,e)=>s+(+e.minutos||0),0),n:E.reduce((s,e)=>s+(e.ocorrencias||1),0),semCod:E.filter(e=>!e.codigo||/^(OUT|NDI)$/.test(e.codigo)).length,top:[...A.values()].sort((a,b)=>b.min-a.min).slice(0,5),fora:false,
     parcial:reuParcial(p,dia,tu,cb)}}
+ if(par){const x=vacParadaUnica.fora(p,dia,dia,tu?e=>e.turno===tu:null);if(x.n)par.semPar=x}
  const gel=g&amp;&amp;g.estoque?{kg:g.estoque.disponivelKg,dias:g.estoque.coberturaDias,...reuGelVence(g,h)}:null;
  const mes=dia.slice(0,7);let ws=null;if(w&amp;&amp;Array.isArray(w.porMes)){const x=w.porMes.find(y=>y.per===mes),mt=typeof vacMetaAreaMes==='function'?vacMetaAreaMes('WASTE-MES',mes):null;ws={mes,liq:x?(x.muv!=null?x.muv:x.liquido):null,muv:!!(x&amp;&amp;x.muv!=null),meta:x&amp;&amp;x.meta!=null?x.meta:mt?mt.valor:null,pond:!!(mt&amp;&amp;mt.ponderada)}}
  let ac=null;if(i&amp;&amp;Array.isArray(i.acoes)){const A=i.acoes.filter(a=>FILA_ABERTA.includes(a.status));ac={atr:A.filter(a=>filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).length,hoje:A.filter(a=>filaConta(a)&amp;&amp;a.prazo===h).length,abertas:A.length}}
@@ -12852,7 +12760,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  const K=[
   ['OEE',D.oee&amp;&amp;D.oee.oee!=null?pct(D.oee.oee):'–',rot,D.oee?[D.oee.meta!=null?'meta '+pct(D.oee.meta):D.oee.semMeta,seloR].filter(Boolean).join(' · '):'sem dado da Produção',D.oee?corMeta(D.oee.oee,D.oee.meta):''],
   ['Produzido (boas)',D.oee&amp;&amp;D.oee.boa!=null?fmtN(D.oee.boa):'–',rot,D.oee&amp;&amp;D.oee.metaOp?(seloR?'meta até agora ':'meta ')+fmtN(D.oee.metaOp):D.oee?D.oee.semMeta:'',''],
-  ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código${D.par.parcial?' · '+D.par.parcial:''}`):'sem dado do Paradas',D.par&amp;&amp;(D.par.semCod||D.par.parcial)?'warn':''],
+  ['Paradas',D.par&amp;&amp;!D.par.fora?fmtN(D.par.min)+' min':'–',rot,D.par?(D.par.fora?'sem dado de paradas para esse dia ('+D.par.motivo+')':`${fmtN(D.par.n)} ocorrência(s) · ${D.par.semCod} sem código${D.par.parcial?' · '+D.par.parcial:''}`)+(D.par.semPar?' · '+vacParadaUnica.foraTxt(D.par.semPar):''):'sem dado do Paradas',D.par&amp;&amp;(D.par.semCod||D.par.parcial||D.par.semPar)?'warn':''],
   ['Gel disponível',D.gel?fmtN(D.gel.kg,0)+' kg':'–','agora',D.gel?reuGelTxt(D.gel):'sem dado do Gel',D.gel?D.gel.vencidos?'bad':D.gel.venc?'warn':'':''],
   [D.ws&amp;&amp;D.ws.muv?'Waste · MUV':'Waste',D.ws&amp;&amp;D.ws.liq!=null?fmtR(D.ws.liq):'–','competência '+(D.ws?D.ws.mes.split('-').reverse().join('/'):Reu.dia.slice(0,7)),D.ws?(D.ws.meta!=null?'meta '+fmtR(D.ws.meta)+(D.ws.pond?' (ponderada)':''):'sem meta'):'sem dado do Waste',D.ws&amp;&amp;D.ws.meta!=null&amp;&amp;D.ws.liq!=null?(vacAcimaMeta(D.ws.liq,D.ws.meta)?'bad':'good'):''],
   ['Ações',D.ac?`${D.ac.atr} · ${D.ac.hoje}`:'–','hoje',D.ac?`atrasadas · vencem hoje (${D.ac.abertas} abertas)`:'sem dado de Iniciativas',D.ac&amp;&amp;D.ac.atr?'bad':'']];
@@ -12864,7 +12772,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   ${P.foto?`<p class="small muted">Fotografia de ${fmtDT(P.foto.em)} por ${esc(P.foto.por||'—')}: ${P.foto.k.map(x=>esc(x[0]+' '+x[1])).join(' · ')}</p>`:''}
   ${reuOee7Html(Reu.dia,Reu.rec,gr,rot)}
   <div class="reu-lay" data-vira-de="reuniao|${esc(Reu.dia)}|${esc(Reu.rec)}"><div class="card"><h3>Maiores paradas ${gr(rot)}</h3>${D.par&amp;&amp;D.par.top.length?`<div class="reu-par">${D.par.top.map(x=>{const lb=(x.eq||'?')+' · '+(x.cod||'sem código');return`<div><span>${esc(lb)}<span class="reu-b" style="width:${Math.max(4,Math.round(100*x.min/D.par.top[0].min))}%"></span></span><span class="n">${fmtN(x.min)} min</span><span class="small muted">${x.n}×</span>${typeof vacNovaAcaoBotao==='function'?vacNovaAcaoBotao({titulo:'Reunião: '+lb,origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.eq+'|'+x.cod,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot}) · ${lb} · ${fmtN(x.min)} min em ${x.n}×`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec)),foto:{dia:Reu.dia,recorte:rot,minutos:x.min,ocorrencias:x.n,em:nowISO()}},vinculos:[x.eq&amp;&amp;{tipo:'equipamento',cod:x.eq},x.cod&amp;&amp;{tipo:'codigo',cod:x.cod},...[...x.ordens].map(o=>({tipo:'ordem',cod:o}))].filter(Boolean)},'+ Ação','b sm'):''}</div>`}).join('')}</div>`:sd(D.par&amp;&amp;D.par.fora?'Sem dado de paradas para esse dia: '+esc(D.par.motivo)+'.':D.par?'Nenhuma parada apontada '+(Reu.rec==='dia'?'no dia':'no turno')+'.':'O Paradas ainda não publicou eventos (ou a pasta não está conectada).')}
-   <p class="small muted">Cada página dona tem o detalhe: <a href="${esc(sysHref(sysP,'aba=eventos'))}">Paradas ›</a> · <a href="${esc(sysHref(sysOf('oee'),'dia='+Reu.dia))}">Produção do dia ›</a>. Waste fica na competência (a KKBC é mensal).</p></div>
+   ${vacParadaNota((MOD.data.paradas||{}).ex,Reu.dia,Reu.dia,Reu.rec==='dia'?null:e=>e.turno===Reu.rec)}<p class="small muted">Cada página dona tem o detalhe: <a href="${esc(sysHref(sysP,'aba=eventos'))}">Paradas ›</a> · <a href="${esc(sysHref(sysOf('oee'),'dia='+Reu.dia))}">Produção do dia ›</a>. Waste fica na competência (a KKBC é mensal).</p></div>
   <div class="card"><h3>Pauta e decisões ${ib('Pauta e decisões',"Ficam na Administração (portal-base.json), por dia e recorte (dia ou turno). Cada item aceita várias ações (o quê, responsável e prazo): ficam gravadas na reunião e Iniciativas cria cada uma automaticamente quando é aberta (sem duplicar). Aqui aparece a situação de cada ação lida de Iniciativas. Exemplo: item \"Vazamento no EQ03\" → ação \"Trocar a vedação\", Manutenção, prazo 14/11. \"Encaminhar ao Planner\" continua abrindo o formulário de Iniciativas para conferir antes de criar.")}</h3>
    <div class="reu-pauta">${it.map(x=>`<div class="reu-it" data-it="${esc(x.id)}"><div class="t">${esc(x.txt)}</div><div class="row"><input class="reu-dec" value="${esc(x.decisao||'')}" placeholder="Decisão"><button class="b sm" data-dec="${esc(x.id)}">Gravar</button>${typeof vacNovaAcaoHref==='function'?`<a class="b sm" target="_blank" rel="noopener" href="${esc(vacNovaAcaoHref({titulo:x.txt,descricao:x.decisao||'',origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.id,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot})`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec))},vinculos:[]}))}">Encaminhar ao Planner</a>`:''}</div><div class="small muted">${esc(x.por||'')} · ${fmtDT(x.em)}</div>
     ${(x.acoes||[]).map(a=>{const S=reuAcSit(D.iex,reuChave(Reu.dia,Reu.rec),x.id,a);return`<div class="reu-ac"><b>${esc(a.oque)}</b><span class="small">${esc(a.resp||'sem responsável')} · ${a.prazo?fmtD(a.prazo):'sem prazo'}</span><span class="reu-st ${S.c}">${S.href?`<a href="${esc(S.href)}">${esc(S.t)}</a>`:esc(S.t)}</span></div>`}).join('')}
@@ -44749,10 +44657,13 @@ function classe(ev){return vacParadaUnica.classe(Cad.code(codigoEf(ev)),ev.minut
 const unicaDe=()=>vacParadaUnica.vale(Ext.cad||vacCad(),todayISO());
 const daProducao=e=>e.origem==='producao',oQue=e=>daProducao(e)?e.obs||e.descricao||'':e.descricao||'';
 const ORIGEM_NOME=o=>o==='producao'?'Produção':o;
-const Unica={_oe:null,_D:'',_ev:[],fora:[],
- junta(base,oe,D){const J=vacParadaUnica.juntar(base,oe,D);this.fora=J.fora;if(this._oe!==oe||this._D!==D){this._oe=oe;this._D=D;this._ev=J.depois.map(vacParadaUnica.evento)}return{...J,ev:this._ev}},
+const Unica={_oe:null,_D:'',_ev:[],fora:[],semPar:[],
+ junta(base,oe,D){const J=vacParadaUnica.juntar(base,oe,D);this.fora=J.fora;this.semPar=Ext.oee?J.semPar:[];this.cob=vacParadaUnica.cobertura({de:[F.de,D,...J.antes.map(e=>e.dia)].filter(Boolean).sort()[0]},J.antes,J.depois,Ext.oee,D,todayISO());if(this._oe!==oe||this._D!==D){this._oe=oe;this._D=D;this._ev=J.depois.map(vacParadaUnica.evento)}return{...J,ev:this._ev}},
  /* a Produção publicou as paradas desse dia? */
  cobre(dia){const c=Ext.oee&amp;&amp;Ext.oee.paradasEventosCobertura;return!!c&amp;&amp;dia>=c.de&amp;&amp;dia<=c.ate},
+ /* por que o período não tem dado: inteiro (tudo) ou em parte ('' = tem). O mesmo texto das outras telas */
+ resumo(){const D=unicaDe();return D&amp;&amp;this.cob?{paradaUnica:{de:D,lida:!!Ext.oee},eventosCobertura:this.cob}:null},
+ falta(a,b){const r=this.resumo(),h=todayISO();a=a||(r&amp;&amp;this.cob.de);b=b||h;if(!r||a>b)return{tudo:'',parte:''};const t=vacParadaUnica.semPeriodo(r,a,b);return{tudo:t,parte:t?'':vacParadaUnica.parte(r,a,b)}},
  semLeitura(){const D=unicaDe();return D&amp;&amp;!Ext.oee?D:''}};
 /* O registro do Forms conta. Produção fornece o vínculo quando os dois lados têm um melhor candidato inequívoco. */
 const EVENTO_OEE=new Map();
@@ -44761,7 +44672,7 @@ EVENTO_OEE.soProducao=0;
 function eventosTodos(){
  let base=Store.data.eventos.filter(e=>!e.excluido),oe=Ext.oee?.paradasEventos||[],virados=[],noite=null;const D=unicaDe();
  EVENTO_OEE.clear();EVENTO_OEE.pendentes.clear();EVENTO_OEE.soProducao=0;
- if(D){const J=Unica.junta(base,oe,D),usadas=new Set(J.noite.values());base=J.antes;virados=J.ev;noite=J.noite;oe=oe.filter(o=>o?.dia<D&amp;&amp;!usadas.has(String(o.id)))}else Unica.fora=[];
+ if(D){const J=Unica.junta(base,oe,D),usadas=new Set(J.noite.values());base=J.antes;virados=J.ev;noite=J.noite;oe=oe.filter(o=>o?.dia<D&amp;&amp;!usadas.has(String(o.id)))}else{Unica.fora=[];Unica.semPar=[];Unica.cob=null}
  const fim=()=>{if(noite)for(const[id,o]of noite)EVENTO_OEE.set(id,o);return virados.length?base.concat(virados):base};
  if(!oe.length)return fim();
  const hm=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
@@ -44843,7 +44754,7 @@ let atalhoVivo=null;
 function usarAtalhoDia(id){[F.de,F.ate]=atalhoDia(ATALHO_DIA.find(A=>A[0]===id));atalhoVivo={id,de:F.de,ate:F.ate,hoje:todayISO()}}
 const atalhoVirou=()=>!!atalhoVivo&amp;&amp;atalhoVivo.de===F.de&amp;&amp;atalhoVivo.ate===F.ate&amp;&amp;atalhoVivo.hoje!==todayISO();
 /* período sem nenhuma parada, de nenhuma máquina: só é ausência ("—") se também não há turno com dado (programado › semDado). Com dado, zero é zero */
-const SEM_REG='sem parada registrada no período',semParada=all=>!F.apply(all,{eq:1,area:1,cls:1,grupo:1}).length,semRegistro=(all,P)=>semParada(all)&amp;&amp;P.semDado;
+const SEM_REG='sem parada registrada no período',semParada=all=>!F.apply(all,{eq:1,area:1,cls:1,grupo:1}).length,semRegistro=(all,P)=>semParada(all)&amp;&amp;P.semDado||!!Unica.falta(F.de,F.ate).tudo,semRegTxt=()=>Unica.falta(F.de,F.ate).tudo||SEM_REG;
 /* período sem parada e com dado em parte dos turnos: o zero vale para eles, e a tela diz quantos */
 const zeroParcial=(all,P)=>semParada(all)&amp;&amp;P.comDado<P.esperados?' · '+dadoTurnos(P):'';
 function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,eqs=Cad.eqs.filter(e=>e.ativo&amp;&amp;(!S||S.has(String(e.codigo))));
@@ -44855,9 +44766,16 @@ function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,
  <button type="button" class="b sm vk-mais" aria-expanded="false">Mais filtros ▾</button>${opts.busca?`<label style="flex:1;min-width:200px">Busca<input id="fQ" placeholder="descrição, peça, OS, técnico…" value="${esc(F.q)}"></label>`:''}
  <span class="sp"></span><span class="muted small">${opts.info||''}</span></div>${unicaFaixa()}`}
 /* PARADA-UNICA: aviso no conteúdo, porque dentro da plataforma a faixa do topo fica recolhida. Só quando o período alcança a data */
-function unicaFaixa(){const D=unicaDe();if(!D||(F.ate&amp;&amp;F.ate<D))return'';eventosTodos();const n=Unica.fora.length,sem=Unica.semLeitura();
- return`<div class="tint small" data-unica-faixa role="status" style="--tc:var(${sem?'--crit':'--warn'});padding:8px 10px;border-radius:8px;margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>${sem?`<b>De ${br(D)} em diante: sem dado.</b> As paradas vêm da Produção, que não foi lida.`:`<b>De ${br(D)} em diante as paradas vêm da Produção.</b>`}${n?` ${n0(n)} registro(s) daqui, do Forms ou à mão, não contam.`:''}</span>${n?'<button type="button" class="b sm" data-fora>Ver os que não contam</button>':''}</div>`}
-function verFora(){const L=Unica.fora.slice();modal({title:'Registros que não contam',wide:true,body:`<p class="small muted">Paradas do Forms ou lançadas aqui de ${br(unicaDe())} em diante. Desde essa data vale a Produção. Nada foi apagado: se a data mudar, elas voltam a contar.</p>${tabela(colsEv(),L,{id:'foraTab',max:400})}`})}
+function unicaFaixa(){const D=unicaDe();if(!D||(F.ate&amp;&amp;F.ate<D&amp;&amp;!Unica.falta(F.de,F.ate).tudo))return'';eventosTodos();const n=Unica.fora.length,sem=Unica.semLeitura(),falta=Unica.falta(F.de,F.ate),x=semParRecorte();
+ return`<div class="tint small" data-unica-faixa role="status" style="--tc:var(${sem?'--crit':'--warn'});padding:8px 10px;border-radius:8px;margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>${sem?`<b>De ${br(D)} em diante: sem dado.</b> As paradas vêm da Produção, que não foi lida.`:`<b>De ${br(D)} em diante as paradas vêm da Produção.</b>${falta.tudo||falta.parte?` ${falta.tudo?'Sem dado neste período: '+esc(falta.tudo):'Neste período, '+esc(falta.parte)}.`:''}`}${n?` ${n0(n)} registro(s) daqui, do Forms ou à mão, não contam.`:''}${x.n?` <span data-par-fora>Neste período, ${esc(vacParadaUnica.foraTxt(x))}. Conferir e lançar na Produção: ${x.dias.slice(0,5).map(d=>`<a href="${esc(diaProducao(d))}">${br(d).slice(0,5)} ›</a>`).join(' ')}${x.dias.length>5?` e mais ${x.dias.length-5} dia(s)`:''}</span>`:''}</span>${n?'<button type="button" class="b sm" data-fora>Ver os que não contam</button>':''}</div>`}
+/* com os filtros da tela: os registros daqui que não contam e que a Produção não tem */
+const semParRecorte=()=>{const S=F.apply(Unica.semPar).filter(e=>!NAO_PERDA.has(classe(e)));return{n:S.length,min:S.reduce((s,e)=>s+e.minutos,0),dias:[...new Set(S.map(e=>e.dia))].sort(),lida:true}};
+/* o mesmo aviso no relatório; sem a data valendo, nada */
+const blocoUnica=()=>{const D=unicaDe();if(!D||(F.ate&amp;&amp;F.ate<D&amp;&amp;!Unica.falta(F.de,F.ate).tudo))return[];const f=Unica.falta(F.de,F.ate),x=semParRecorte();return[{tipo:'texto',titulo:'De onde vêm as paradas',texto:['De '+br(D)+' em diante, da Produção; antes, do Paradas',f.tudo?'Sem dado neste período: '+f.tudo:f.parte,x.n?vacParadaUnica.foraTxt(x)+' ('+x.dias.map(d=>br(d).slice(0,5)).join(', ')+')':''].filter(Boolean).join('. ')+'.'}]};
+const diaProducao=d=>sysHref(systems().find(s=>s.id==='oee'),'dia='+d);
+/* contagem do período na barra de filtros: sem dado nenhum é ausência, não zero */
+const semDadoOu=txt=>{const f=Unica.falta(F.de,F.ate).tudo;return f?'sem dado: '+esc(f):txt};
+function verFora(){const L=Unica.fora.slice();modal({title:'Registros que não contam',wide:true,body:`<p class="small muted">Paradas do Forms ou lançadas aqui de ${br(unicaDe())} em diante. Desde essa data vale a Produção. Nada foi apagado: se a data mudar, elas voltam a contar.${Ext.oee?` ${n0(Unica.semPar.length)} a Produção não tem: confira e lance lá.`:''}</p>${tabela([...colsEv(),...(Ext.oee?[{h:'Na Produção',f:e=>Unica.semPar.includes(e)?`<a href="${esc(diaProducao(e.dia))}">não tem · lançar ›</a>`:'já está lá'}]:[])],L,{id:'foraTab',max:400})}`})}
 function wireFiltros(){$$('#main [data-fora]').forEach(b=>b.onclick=verFora);const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{fn(el.value);App.render()}};
  on('#fDe',v=>F.de=v);on('#fAte',v=>F.ate=v);on('#fEq',v=>F.eq=v);on('#fAr',v=>{F.area=v;if(v&amp;&amp;F.eq&amp;&amp;!areaEq().codigos(v).has(F.eq))F.eq='';if(!v&amp;&amp;VIEWS.pareto.dim==='subs')VIEWS.pareto.dim='codigo'});on('#fTu',v=>F.turno=v);on('#fCl',v=>F.cls=v);
  on('#fAt',v=>{if(!v)return;const ev=eventosTodos();if(v==='all'){F.de=ev.reduce((m,e)=>!m||e.dia<m?e.dia:m,'')||null;F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||null}else{F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();F.de=addDays(F.ate,-(+v))}});
@@ -45160,8 +45078,7 @@ function pendencias(){const P=[];const D=Store.data;const all=eventosTodos();con
  const fila=filaTecnica(all.filter(e=>e.dia>=addDays(ate,-90)));const qb=fila.filter(f=>classe(f.e)==='quebra'&amp;&amp;f.falta.length).length,rc=fila.filter(f=>f.tipo==='reclass').length;
  if(!Store.test&amp;&amp;!Store.dir)P.push({sev:1,txt:'Pasta da rede não conectada: as alterações ficam só neste navegador',go:'config',link:'aba=config'});
  {const D=unicaDe();   /* PARADA-UNICA */
-  if(D&amp;&amp;!Ext.oee)P.push({sev:2,txt:`Paradas de ${br(D)} em diante sem dado: elas vêm da Produção, que não foi lida. Abra a Produção nesta pasta e grave uma vez`,go:'eventos',link:'aba=eventos'});
-  if(Unica.fora.length)P.push({sev:2,txt:`${n0(Unica.fora.length)} parada(s) do Forms ou lançadas aqui de ${br(D)} em diante não contam: desde essa data vale a Produção`,go:'eventos',link:'aba=eventos'});
+  if(D)P.push(...vacParadaUnica.pendencias({D,lida:!!Ext.oee,fora:Unica.fora.length,sem:Unica.semPar.filter(e=>!NAO_PERDA.has(classe(e)))}).map(p=>({...p,go:'eventos'})));
   if(!all.length&amp;&amp;!D)P.push({sev:2,txt:'Nenhuma parada na base: importe o Excel do Forms',go:'importar',link:'aba=importar'})}
  if(qb)P.push({sev:1,txt:`${qb} quebra(s) dos últimos 90 dias sem a parte técnica completa (peça, componente, modo, ação)`,go:'fila',link:'aba=fila'});
  if(rc)P.push({sev:1,txt:`${rc} parada(s) com sugestão de reclassificação (quebra sem troca de peça ou ao contrário)`,go:'fila',link:'aba=fila'});
@@ -45197,7 +45114,7 @@ function calcExports(D){const old=Store.data;Store.data=D;try{
   importacoes:(D.importacoes||[]).filter(i=>i&amp;&amp;i.em).map(i=>({tipo:'FORMS',em:i.em,por:i.por||null,arquivo:i.arquivo||null,de:i.de||null,ate:i.ate||null,novas:i.novas||0,lidas:null,gravadas:i.novas==null&amp;&amp;i.atualizadas==null?null:(+i.novas||0)+(+i.atualizadas||0),duplicadas:null,rejeitadas:i.erros==null?null:+i.erros}))   /* IMP-01 · contagens opcionais */.sort((a,b)=>a.em<b.em?1:-1).slice(0,200),
   kpis:[['Parada no mês',fmtMin(perda),brM(mesA),''],['Quebras no mês',n0(nQ),nQ?'MTTR '+n0(mQ/nQ)+' min':'sem quebras',nQ>0?'bad':'good'],
    ['Máquina crítica',sM[0]?.nome||'—',sM[0]?fmtMin(sM[0].min):'',''],['Pendências',n0(pend.length),pend.filter(p=>p.sev===1).length+' críticas',pend.some(p=>p.sev===1)?'bad':'']],
-  pendencias:pend.map(p=>({sev:p.sev,txt:p.txt,link:p.link})),
+  pendencias:pend.map(p=>({sev:p.sev,txt:p.txt,link:p.link,...(p.tipo?{tipo:p.tipo}:{})})),
   /* E4 · resumo por ordem (todos os eventos com ordem), para a ficha da ordem e as outras páginas */
    porOrdem:(()=>{const m=new Map();for(const e of all){const o=String(Origem.de(e).ordem||'').trim().replace(/^0+(?=\d)/,'');if(!o)continue;let x=m.get(o);if(!x)m.set(o,x={ordem:o,eventos:0,minutos:0,equipamentos:[],de:e.dia,ate:e.dia});x.eventos+=e.ocorrencias||1;x.minutos+=NAO_PERDA.has(classe(e))?0:(+e.minutos||0);   /* MOT-02: minutos só de perdas */if(e.equipamento&amp;&amp;!x.equipamentos.includes(e.equipamento))x.equipamentos.push(e.equipamento);if(e.dia<x.de)x.de=e.dia;if(e.dia>x.ate)x.ate=e.dia}return[...m.values()].map(x=>({...x,minutos:Math.round(x.minutos*10)/10}))})(),
   serie:{rotulo:'Minutos de parada por mês',pontos:meses.map(m=>({x:m,y:all.filter(e=>e.dia.slice(0,7)===m&amp;&amp;!NAO_PERDA.has(classe(e))).reduce((s,e)=>s+e.minutos,0)}))},
@@ -45413,9 +45330,9 @@ VIEWS.geral={html(){const all=eventosTodos();if(!all.length)return inicioVazio()
  const meses=[...new Set(L.map(e=>e.dia.slice(0,7)))].sort();const cls=['quebra','operacional','micro','setup','consumivel','organizacao','planejada','partida','outros'];
  const aS=areaSel(),pc=P.min>0&amp;&amp;!aS&amp;&amp;!semReg?min/P.min:null;   /* com área, a soma é de minutos-máquina: não se compara com o tempo programado da linha nem gera MTBF da linha */
  return`<div class="vk-hd"><div><h2>Visão geral das paradas</h2><p>Tempo parado, quebras e confiabilidade da linha</p></div></div>
- <div class="pux-faixa" data-pux-faixa="filtros">${filtrosHTML({info:`${n0(L.length)} registros · tempo programado ${coberturaTempo(P)}`})}${ativosHTML()}</div>
+ <div class="pux-faixa" data-pux-faixa="filtros">${filtrosHTML({info:semDadoOu(`${n0(L.length)} registros · tempo programado ${coberturaTempo(P)}`)})}${ativosHTML()}</div>
  ${vacLayout.sec('01','Indicadores principais','Tempo parado, quebras e confiabilidade com os filtros acima')}
- <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${semReg?kpi('Tempo de parada','—',SEM_REG,'','clock')+kpi('Quebras','—',SEM_REG,'','wrench'):kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências'+(aS?' · '+MM:'')+zeroParcial(all,P),'','clock')+kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
+ <div class="pux-faixa" data-pux-faixa="principais"><div class="kpis pux-kpis-main">${semReg?kpi('Tempo de parada','—',semRegTxt(),'','clock')+kpi('Quebras','—',semRegTxt(),'','wrench'):kpi('Tempo de parada',fmtMin(min),n0(perda.reduce((s,e)=>s+(e.ocorrencias||1),0))+' ocorrências'+(aS?' · '+MM:'')+zeroParcial(all,P),'','clock')+kpi('Quebras',n0(nQ),fmtMin(mQ)+' · '+(min?pct(mQ/min):'—')+' do tempo',nQ?'bad':'good','wrench')}
  ${kpi('MTBF da linha',nQ&amp;&amp;P.min&amp;&amp;!aS?P.poucos?POUCOS:n1(op/nQ/60)+' h':'—',aS?'não se aplica a uma área':nQ&amp;&amp;P.poucos?dadoTurnos(P):'entre quebras · '+P.fonte,'','gauge')}${kpi('MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra','','clock')}
  ${kpi('Máquina crítica',SE[0]?.nome||'—',SE[0]?fmtMin(SE[0].min):'','','machine')}</div>
  ${SE[0]?`<div class="pux-kpi-act"><button type="button" class="b sm" data-vk-f="eq|${esc(SE[0].eq)}" title="Filtrar a página por ${esc(SE[0].nome)}">${ico('machine',15)} Filtrar ${esc(SE[0].nome)}</button></div>`:''}</div>
@@ -45483,9 +45400,9 @@ function wireInicio(){const p=$('#ivPasta');if(p)p.onclick=()=>Store.pick();cons
 
 VIEWS.eventos={html(){const all=eventosTodos();const q=norm(F.q);let L=F.apply(all).filter(e=>{if(!q)return true;const t=Store.data.tecnico[e.id]||{};return norm([e.descricao,e.obs,e.peca,t.componente,t.os,nomeTec(t,e),t.modo,e.codigo,codigoEf(e),Cad.code(codigoEf(e))?.nome,Cad.eqNome(e.equipamento),e.ordem,e.por].join(' ')).includes(q)});
  if(App.sel.cod)L=L.filter(e=>codigoEf(e)===App.sel.cod);L.sort((a,b)=>b.dia.localeCompare(a.dia)||String(b.inicio||'').localeCompare(String(a.inicio||'')));this.L=L;
- return`${secH('list','Eventos de parada','todas as paradas apontadas · clique para abrir a ficha e completar a parte técnica')}${filtrosHTML({busca:1,info:`${n0(L.length)} paradas · ${fmtMin(L.reduce((s,e)=>s+e.minutos,0))}`})}
+ return`${secH('list','Eventos de parada','todas as paradas apontadas · clique para abrir a ficha e completar a parte técnica')}${filtrosHTML({busca:1,info:semDadoOu(`${n0(L.length)} paradas · ${fmtMin(L.reduce((s,e)=>s+e.minutos,0))}`)})}
  ${ativosHTML()}<div class="pux-acts">${App.sel.cod?`<span class="pux-chip">Código: <b>${esc(codLabel(App.sel.cod))}</b><a href="#" id="clrCod" aria-label="Tirar o filtro de código" title="Tirar o filtro">×</a></span>`:''}${q?`<span class="pux-chip">Busca: <b>${esc(F.q)}</b></span>`:''}<span class="sp"></span><button class="b sm pri" id="evNovo">+ Lançar parada</button><button class="b sm" id="evXls" title="Exporta a lista desta tela">⇩ Excel</button></div>
- ${L.length?`<div class="pux-tfix">${tabela(colsEv(),L,{id:'evTab',clk:1,max:400})}</div><p class="pux-dica muted small">Clique numa linha para abrir a ficha e completar a parte técnica.</p>`:`<div class="card pux-vazio">${ico('list',22)}<div><b>Nenhuma parada com estes filtros.</b><span>Ajuste o período, a busca ou tire os filtros ativos. Para lançar uma parada à mão, use + Lançar parada.</span></div></div>`}`},
+ ${L.length?`<div class="pux-tfix">${tabela(colsEv(),L,{id:'evTab',clk:1,max:400})}</div><p class="pux-dica muted small">Clique numa linha para abrir a ficha e completar a parte técnica.</p>`:`<div class="card pux-vazio">${ico('list',22)}<div><b>${Unica.falta(F.de,F.ate).tudo?'Sem dado de paradas neste período.':'Nenhuma parada com estes filtros.'}</b><span>${(f=>f?esc(f[0].toUpperCase()+f.slice(1))+'. ':'')(Unica.falta(F.de,F.ate).tudo)}Ajuste o período, a busca ou tire os filtros ativos. Para lançar uma parada à mão, use + Lançar parada.</span></div></div>`}`},
  wire(){bindRows('#evTab',this.L,e=>abrirEvento(e.id));wireAtivos();$('#evNovo').onclick=()=>novoEvento();$('#evXls').onclick=()=>excel(`paradas_${todayISO()}.xlsx`,[['Paradas',this.L.map(evLinha)]]);const c=$('#clrCod');if(c)c.onclick=e=>{e.preventDefault();App.sel.cod=null;App.render()}}};
 
 VIEWS.fila={html(){const L=F.apply(eventosTodos());const R=filaTecnica(L).sort((a,b)=>(b.tipo?1:0)-(a.tipo?1:0)||b.e.minutos-a.e.minutos);this.R=R;const rc=R.filter(r=>r.tipo);
@@ -45527,7 +45444,7 @@ VIEWS.pareto={dim:'codigo',med:'min',html(){const all=F.apply(eventosTodos()).fi
  /* 1.1.0 · só apresentação: seletores agrupados (quebram linha no celular), legenda barra × % acumulado, referência de 80 % opcional
     (marca onde o acumulado passa de 80 %; não é meta), seleção ativa numa faixa própria. Agregação, ordenação e % acumulado como antes. */
  const r80=p80(),med=this.med==='min'?'tempo de parada'+(aS||this.dim==='area'?', '+MM:''):'ocorrências';
- return`${secH('bar','Pareto','tempo ou ocorrências por qualquer dimensão · clique numa barra para ver as paradas')}${filtrosHTML({info:`${n0(all.length)} paradas`})}${ativosHTML()}
+ return`${secH('bar','Pareto','tempo ou ocorrências por qualquer dimensão · clique numa barra para ver as paradas')}${filtrosHTML({info:semDadoOu(`${n0(all.length)} paradas`)})}${ativosHTML()}
  <div class="card pux-pctl"><div class="pux-pg"><span class="pux-pl">Dimensão</span><div class="seg pux-seg" id="pDim" role="group" aria-label="Dimensão do Pareto">${Object.entries(K).map(([k,v])=>`<button data-d="${k}" class="${this.dim===k?'on':''}" aria-pressed="${this.dim===k}">${v[0]}</button>`).join('')}</div></div>
  <div class="pux-pg"><span class="pux-pl">Medida</span><div class="seg" id="pMed" role="group" aria-label="Medida"><button data-m="min" class="${this.med==='min'?'on':''}" aria-pressed="${this.med==='min'}">Minutos</button><button data-m="n" class="${this.med==='n'?'on':''}" aria-pressed="${this.med==='n'}">Ocorrências</button></div></div>
  <div class="pux-pg"><span class="pux-pl">Referência</span><button type="button" class="b sm${r80?' on':''}" id="pRef80" aria-pressed="${r80}" title="Marca onde o % acumulado passa de 80 % (regra de Pareto). É só referência, não é meta.">${r80?'✓ ':''}Linha de 80 %</button></div></div>
@@ -45895,7 +45812,8 @@ function relParadas(){const all=eventosTodos(),L=F.apply(all).filter(e=>!NAO_PER
  const G=agg(L,e=>codigoEf(e)).sort((a,b)=>b.min-a.min),{de,ate,R,acoes}=recorrenciasNoRecorte(all),Rc=R.slice(0,30);
  const filt=[areaSel()?'área '+areaEq().nome(areaSel())+' ('+MM+')':'',F.eq?'equipamento '+Cad.eqNome(F.eq):'',F.turno?'turno '+F.turno:'',F.cls?'classe '+(CLASSE[F.cls]||[F.cls])[0]:'',F.grupo?'grupo '+F.grupo+'xx':''].filter(Boolean).join(' · ');
  return{titulo:'Paradas da linha',subtitulo:'Paradas'+(filt?' · '+filt:''),periodo:per,arquivo:'Paradas_'+(F.de||'')+'_'+(F.ate||todayISO()),blocos:[
-  {tipo:'kpis',itens:[...(semRegistro(all,P)?[['Tempo de parada','—',SEM_REG,''],['Quebras','—',SEM_REG,'']]:[['Tempo de parada',fmtMin(min),n0(n)+' ocorrências'+zeroParcial(all,P),''],['Quebras',n0(nQ),fmtMin(mQ)+' de quebra',nQ?'bad':'good']]),['MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra',''],['Máquina crítica',S[0]?.nome||'—',S[0]?fmtMin(S[0].min):'','']]},
+  {tipo:'kpis',itens:[...(semRegistro(all,P)?[['Tempo de parada','—',semRegTxt(),''],['Quebras','—',semRegTxt(),'']]:[['Tempo de parada',fmtMin(min),n0(n)+' ocorrências'+zeroParcial(all,P),''],['Quebras',n0(nQ),fmtMin(mQ)+' de quebra',nQ?'bad':'good']]),['MTTR',nQ?n0(mQ/nQ)+' min':'—','tempo parado médio por quebra',''],['Máquina crítica',S[0]?.nome||'—',S[0]?fmtMin(S[0].min):'','']]},
+  ...blocoUnica(),
   {tipo:'svg',titulo:'Pareto por código (tempo de parada e % acumulado)',svg:hbars(G.slice(0,12).map(g=>({k:g.k,label:codLabel(g.k)+' '+(Cad.code(g.k)?.nome||''),v:g.min,n:g.n})),{pareto:1,w:900,lw:330,fmt:fmtMin,total:min})},
   {tipo:'tabela',titulo:'Pareto por código',cab:['Código','Nome','Minutos','Ocorrências','% do tempo'],num:[2,3,4],linhas:G.slice(0,25).map(g=>[codLabel(g.k),Cad.code(g.k)?.nome||'',n0(g.min),n0(g.n),min?pct(g.min/min):'—'])},
   {tipo:'tabela',titulo:'Equipamentos',cab:['Equipamento','Parada','Ocorrências','Quebras','MTBF (h)','MTTR histórico (min)','Espera média (min)','Reparo médio (min)','Disponibilidade'],num:[1,2,3,4,5,6,7,8],linhas:S.map(s=>[s.nome,fmtMin(s.min),n0(s.n),n0(s.nQ),mtbfTxt(s.mtbf,s.poucos),n0(s.mttr),fmtTempoTecnico(s.espera,s.nQ),fmtTempoTecnico(s.reparo,s.nQ),pct(s.disp)])},
@@ -46564,6 +46482,8 @@ const naArea=c=>{const a=areaSel();return!a||areaEq().codigos(a).has(String(c))}
 const eqCabe=(f,c)=>!f||(String(f).startsWith('area:')?areaEq().codigos(f.slice(5)).has(String(c)):c===f);
 const areaSelect=()=>areaEq().lista.length?`<label class="small">Área <select id="fArea"><option value="">Linha inteira</option>${areaEq().opcoes(areaSel(),esc)}</select></label>`:'';
 /* o resumo do Paradas, quando há dado em algum dia do período; senão null (sem dado, nunca zero) e parPq diz por quê */
+/* PARADA-UNICA: no período da página, o que o Paradas guarda e não conta (da máquina, da área ou da linha) */
+const notaPar=(eq,S)=>vacParadaNota(Ext.par,...spJanela(),S?x=>S.has(String(x.equipamento)):eq?x=>x.equipamento===eq:null);
 const parDo=(de,ate)=>{const p=Ext.par;return p&amp;&amp;!vacParadaUnica.semPeriodo(p,de,ate)?p:null},parPq=(de,ate)=>(Ext.par&amp;&amp;vacParadaUnica.semPeriodo(Ext.par,de,ate))||Ext.parErr||'o Paradas não foi lido';
 const MM='minutos-máquina',minA=m=>m==null?'sem minutos':durM(m);
 /* o que é da área no período: paradas (null sem o Paradas), OS abertas e ações abertas (null sem as Iniciativas) */
@@ -46747,7 +46667,7 @@ function viewSaude(){const est=estEq(),E=eqs(),j0=spJanela(),h0=hoje(),L=E.map(e
  const LA=areaSel()?L.filter(x=>naArea(x.e.codigo)):L;   /* o filtro Área vale para a visualização; as respostas são sempre da linha */
  const aviso=!Ext.oee?`<p class="sq-av">${esc(Ext.oeeErr||'Sem o resumo da Produção: conecte a pasta para ver ITP e utilização.')}</p>`:!est?'<p class="sq-av">A Produção ainda não publicou o tempo por estado dos equipamentos. Abra a Produção e grave para gerar o resumo.</p>':!Object.keys(est.R).length?`<p class="sq-av">Sem tempo por estado de ${br(de)}${de!==ate?' a '+br(ate):''}. A Produção publica os últimos ${est.dias} dias dos dias lançados.</p>`:'';
  return`<div class="row barra"><label class="small">Período <select id="sqPer">${SP_OPC.map(([v,n])=>`<option value="${v}"${App.sp===v?' selected':''}>${n}</option>`).join('')}</select></label>${areaSelect()}<span class="small muted">${br(de)}${de!==ate?' a '+br(ate):''} · tempo por estado do dia inteiro, só dentro dos turnos produtivos${areaSel()?' · as respostas abaixo são da linha inteira':''}</span><span class="sp"></span><a class="b sm" href="${esc(sysHrefDe('linha','camada=itp'))}">Ver na planta (Linha 360°)</a><a class="b sm pri" href="${esc(sysHrefDe('paradas',''))}">Abrir o Paradas</a></div>
- ${aviso}
+ ${aviso}${notaPar()}
  <section class="sq-resp" aria-label="Respostas do período">
   <div class="sq-c"><span class="rt">Gargalo do período</span>${est&amp;&amp;est.ge?nome(est.ge)+`<p>Menor ITP da linha: <b>${pctF(est.R[est.ge].itp)}</b>. Mesmo sem contar bloqueada e ociosa, foi o que menos produziu: ${durM(est.R[est.ge].D)} parado.</p>`:'<p>Nenhum equipamento com tempo ativo suficiente no período.</p>'}</div>
   <div class="sq-c"><span class="rt">Equipamento mais limitante</span>${est&amp;&amp;est.le?nome(est.le)+`<p>Nas paradas dele, as outras máquinas somaram <b>${durM(est.R[est.le].L)}</b> bloqueadas ou ociosas. O gargalo é quem menos produziu; o limitante, quem mais travou os outros.</p>`:'<p>Nenhuma parada travou outra máquina neste período.</p>'}</div>
@@ -46777,11 +46697,11 @@ function viewEquip(){const E=eqs(),q=norm(App.f.q),est0=estEq(),hj0=hoje(),jn0=s
   acAt=iniDia(h0).filter(a=>!/conclu|cancel/i.test(a.status||'')&amp;&amp;(a.vinculos||[]).some(v=>v.tipo==='equipamento'&amp;&amp;String(v.cod)===String(e.codigo))&amp;&amp;a.atrasada);
  const cFal=`  <div class="card"><div class="row"><h3 class="ttl2">Falhas${falA?' da área':''}</h3><span class="pill">histórico · Paradas</span>${ehA?`<label class="fs-gal-f small"><input type="checkbox" id="eqFalArea"${falA?' checked':''}> Incluir subsistemas (${MM})</label>`:''}<span class="sp"></span><a class="small" href="${esc(hrefParadas((falA?'area:':'')+e.codigo,de0,ate0))}">Ver as paradas do período ›</a></div>
    ${F?`<div class="tw"><table class="t"><tr><th>Período</th><th class="n">Ocorrências</th><th class="n">${falA?'Minutos-máquina':'Minutos'}</th><th>Maior código</th></tr>${F.lin.map(([d,n,m,c])=>`<tr><td>${esc(d)}</td><td class="n">${nf(n)}</td><td class="n">${nf(m)}</td><td class="code">${esc(c)}</td></tr>`).join('')}</table></div>
-   ${(x=>x?`<p class="small muted" data-par-parte>${esc(x)}.</p>`:'')(vacParadaUnica.parte(Ext.par,de0,ate0))}${F.mes.length?`<p class="small muted">Por mês (MTBF / MTTR do Paradas): ${F.mes.map(x=>`${esc(String(x.mes).split('-').reverse().join('/'))} ${nf(x.minutos)} min${x.mtbfH!=null?' · MTBF '+nf(x.mtbfH,1)+' h':x.mtbfPoucosDados?' · MTBF poucos dados':''}${x.mtbfEm&amp;&amp;x.mtbfH!=null?' (MTBF da gravação do Paradas de '+brh(x.mtbfEm)+')':''}${x.mttrMin!=null?' · MTTR '+nf(x.mttrMin)+' min':''}`).join(' | ')}</p>`:''}
+   ${(x=>x?`<p class="small muted" data-par-parte>${esc(x)}.</p>`:'')(vacParadaUnica.parte(Ext.par,de0,ate0))}${notaPar(e.codigo)}${F.mes.length?`<p class="small muted">Por mês (MTBF / MTTR do Paradas): ${F.mes.map(x=>`${esc(String(x.mes).split('-').reverse().join('/'))} ${nf(x.minutos)} min${x.mtbfH!=null?' · MTBF '+nf(x.mtbfH,1)+' h':x.mtbfPoucosDados?' · MTBF poucos dados':''}${x.mtbfEm&amp;&amp;x.mtbfH!=null?' (MTBF da gravação do Paradas de '+brh(x.mtbfEm)+')':''}${x.mttrMin!=null?' · MTTR '+nf(x.mttrMin)+' min':''}`).join(' | ')}</p>`:''}
    ${F.comp.length?`<p class="small muted">Componentes que mais quebram (últimos 90 d, resumo do Paradas): ${F.comp.map(c=>`${esc(c.componente)} (${nf(c.ocorrencias)}×)`).join(', ')}</p>`:''}
    ${F.pareto.length?`<h4 class="small" style="margin:10px 0 4px">Pareto por código · ${esc(F.rot)}</h4><div class="tw"><table class="t" data-eq-pareto><tr><th>Código</th><th class="n">Ocorrências</th><th class="n">Minutos</th><th class="n">% · acumulado</th><th><span class="sr-only">Barra</span></th></tr>${F.pareto.map(x=>`<tr><td class="code">${esc(x.cod)}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td><td class="n">${nf(x.pct*100)} % · ${nf(x.acum*100)} %</td><td class="pb" aria-hidden="true"><span class="gv-b"><i class="eD" style="width:${Math.max(x.min/(F.pareto[0].min||1)*100,2)}%"></i></span></td></tr>`).join('')}</table></div>`:''}
    ${F.porCat.length?`<h4 class="small" style="margin:10px 0 4px">Por catálogo e ordem · ${esc(F.rot)}</h4>${F.tem?'':'<p class="small muted">O Paradas desta pasta ainda não publica o catálogo da parada (precisa do Paradas 1.2.5).</p>'}<div class="tw"><table class="t" data-eq-cat><tr><th>Catálogo</th><th>Ordens (minutos)</th><th class="n">Ocorrências</th><th class="n">Minutos</th></tr>${F.porCat.map(x=>`<tr><td class="code">${x.cat?esc(x.cat):'<span class="muted">sem catálogo</span>'}</td><td>${[...x.ord.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([o,m])=>`<span class="code">${esc(o)}</span>${typeof vacFichaBotao==='function'?' '+vacFichaBotao(o):''} <span class="small muted">${nf(m)} min</span>`).join(' ')||'<span class="muted">—</span>'}</td><td class="n">${nf(x.n)}</td><td class="n">${nf(x.min)}</td></tr>`).join('')}</table></div><p class="small muted">Catálogo e ordem: pelo lote digitado no Forms ou pelo trecho do MES no horário da parada (Paradas). "Sem catálogo" = parada sem lote e fora dos trechos.</p>`:''}
-   <p class="small muted">É o histórico do que foi apontado no Paradas, não o estado atual da máquina (estado em tempo real só com o MES, na E12).</p>`:`<p class="small muted">${esc((Ext.par&amp;&amp;parPq(de0,ate0))||Ext.parErr||'Sem o resumo do Paradas (conecte a pasta).')}</p>`}</div>
+   <p class="small muted">É o histórico do que foi apontado no Paradas, não o estado atual da máquina (estado em tempo real só com o MES, na E12).</p>`:`<p class="small muted">${esc((Ext.par&amp;&amp;parPq(de0,ate0))||Ext.parErr||'Sem o resumo do Paradas (conecte a pasta).')}</p>${notaPar(e.codigo)}`}</div>
 `,cOS=`  <div class="card"><div class="row"><h3 class="ttl2">Ordens de serviço</h3><span class="sp"></span><a class="small" href="#" data-ir="os">Ver todas ›</a></div>${OS.length?`<div class="tw"><table class="t"><tr><th>OS</th><th>O quê</th><th>Situação</th></tr>${OS.slice(0,8).map(o=>`<tr class="clk" data-os="${esc(o.id)}"><td class="code"><button type="button" class="lk" data-osb="${esc(o.id)}" aria-label="Abrir a OS ${esc(o.id)}: ${esc(o.titulo)}">${esc(o.id)}</button></td><td>${esc(o.titulo)}${o.origem&amp;&amp;o.origem.resumo?`<div class="small muted">${esc(o.origem.resumo)}</div>`:''}${tempoLin(o)}</td><td><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span>${o.programadaPara&amp;&amp;osAberta(o)?` <span class="small${osAtrasada(o)?' atr':''}">${brc(o.programadaPara)}</span>`:''}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma OS deste equipamento.</p>'}</div>
 `,cTag=` <div class="card"><div class="row"><h3 class="ttl2">TAGs</h3><span class="sp"></span><button class="b sm" id="eqTag">+ TAG</button></div>${tagTabela(T)}</div>
 `,cAn=` <div class="card"><div class="row"><h3 class="ttl2">Anomalias (AM/TPM)</h3></div>${AN.length?`<div class="tw"><table class="t"><tr><th>Quando</th><th>Anomalia</th><th>Quem</th><th>OS</th></tr>${AN.map(a=>`<tr><td>${brh(a.em)}</td><td>${esc(a.descricao)}</td><td>${esc(a.por||'')}</td><td>${a.os?`<a href="#" class="code" data-osir="${esc(a.os)}">${esc(a.os)}</a>`:`<button class="b sm" data-an2os="${esc(a.id)}">Gerar OS</button>`}</td></tr>`).join('')}</table></div>`:'<p class="small muted">Nenhuma anomalia registrada.</p>'}</div>
@@ -46812,7 +46732,7 @@ const motNome=c=>{for(const L of[((typeof vacCad==='function'&amp;&amp;vacCad())
 function secaoArea(e,r,est,[de,ate],h){const A=areaEq(),p=r.par,per=br(de)+(de!==ate?' a '+br(ate):''),F=areaFilhos(e.codigo),nI=A.filhos(e.codigo).length-F.length;
  const par=(tit,cab,L,nome,at)=>{let ac=0;const t=p.min||0;return`<div class="card" ${at}><div class="row"><h3 class="ttl2">${tit}</h3><span class="small muted">${esc(per)} · ${MM}</span></div><div class="tw"><table class="t"><tr><th>${cab}</th><th class="n">Ocorrências</th><th class="n">Minutos-máquina</th><th class="n">% · acumulado</th><th><span class="sr-only">Barra</span></th></tr>${L.map(x=>{ac+=x.min||0;return`<tr data-k="${esc(x.cod)}" data-min="${x.min??''}"><td>${nome(x.cod)}</td><td class="n">${nf(x.n)}</td><td class="n">${x.min==null?'—':nf(x.min)}</td><td class="n">${t?nf((x.min||0)/t*100)+' % · '+nf(ac/t*100)+' %':'—'}</td><td class="pb" aria-hidden="true"><span class="gv-b"><i class="eD" style="width:${x.min?Math.max(x.min/(L[0].min||1)*100,2):0}%"></i></span></td></tr>`}).join('')}</table></div></div>`};
  const bt=c=>`<button type="button" class="lk" data-eq="${esc(c)}">${esc(A.nome(c))}</button> <span class="code">${esc(c)}</span>`;
- const topo=`<div class="card"><div class="row"><h3 class="ttl2">Paradas da área</h3><span class="sp"></span>${p&amp;&amp;p.n?`<a class="small" href="${esc(hrefParadas('area:'+e.codigo,de,ate))}">Ver no Paradas ›</a>`:''}</div><p>${!p?`Paradas: sem dado (${esc(parPq(de,ate))}).`:p.n?`<b>${minA(p.min)}</b> (${MM}) em <b>${nf(p.n)}</b> ${p.n===1?'ocorrência':'ocorrências'} · ${esc(per)}${p.semMin?` · ${p.semMin} parada(s) sem minutos, fora da soma`:''}`:`Sem paradas na área em ${esc(per)}.`}</p><p class="small muted">Soma da máquina principal e dos subsistemas: não é tempo de linha parada. ITP, utilização e estados da área são os da máquina principal (acima).</p></div>`;
+ const topo=`<div class="card"><div class="row"><h3 class="ttl2">Paradas da área</h3><span class="sp"></span>${p&amp;&amp;p.n?`<a class="small" href="${esc(hrefParadas('area:'+e.codigo,de,ate))}">Ver no Paradas ›</a>`:''}</div><p>${!p?`Paradas: sem dado (${esc(parPq(de,ate))}).`:p.n?`<b>${minA(p.min)}</b> (${MM}) em <b>${nf(p.n)}</b> ${p.n===1?'ocorrência':'ocorrências'} · ${esc(per)}${p.semMin?` · ${p.semMin} parada(s) sem minutos, fora da soma`:''}`:`Sem paradas na área em ${esc(per)}.`}</p>${notaPar('',A.codigos(e.codigo))}<p class="small muted">Soma da máquina principal e dos subsistemas: não é tempo de linha parada. ITP, utilização e estados da área são os da máquina principal (acima).</p></div>`;
  const subs=`<div class="card" data-area-filhos><div class="row"><h3 class="ttl2">Subsistemas</h3><span class="small muted">ITP só como informação: não entra no gargalo nem no ITP da área${nI?` · ${nI} desativado(s), só no histórico`:''}</span></div>${F.length?`<div class="tw"><table class="t"><tr><th>Subsistema</th><th class="n">ITP</th><th class="n">Utilização</th><th class="n">OS abertas</th></tr>${F.map(c=>{const o=est&amp;&amp;est.R[c],S=A.codigos(c);return`<tr><td>${bt(c)}${S.size>1?` <span class="small muted">+ ${S.size-1} abaixo dele</span>`:''}</td><td class="n">${pctF(o&amp;&amp;o.itp)}</td><td class="n">${pctF(o&amp;&amp;o.util)}</td><td class="n">${r.os.filter(q=>S.has(String(q.equipamento))).length}</td></tr>`}).join('')}</table></div>`:'<p class="small muted">Nenhum subsistema ativo.</p>'}</div>`;
  const osL=r.os.slice().sort((a,b)=>(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999'));
  return topo+(p&amp;&amp;p.n?par('Pareto por subsistema','Subsistema',p.porSubsistema,c=>c===String(e.codigo)?esc(A.nomeSub(e.codigo,c)):bt(c),'data-area-sub')+par('Pareto por motivo','Motivo',p.porMotivo,c=>`<span class="code">${esc(c)}</span> ${esc(motNome(c))}`,'data-area-mot'):'')+subs+
@@ -52980,7 +52900,7 @@ function vMapa(){const N=numeros(),[de,ate]=periodo(),oa=ordemAtual(),T=N.tot,k=
   <label title="Ordem de produção (cada ordem tem um lote) em que a parada aconteceu">Ordem · lote <select id="fOrdem"><option value="">Todas</option>${ords.map(o=>`<option value="${esc(o.ordem)}"${App.f.ordem===o.ordem?' selected':''}>${esc(o.ordem+(o.lote?' · lote '+o.lote:''))}</option>`).join('')}</select></label>
   <label>Fluxo <select id="fFluxo"><option value="">Todos</option>${Object.entries(FLUXOS).map(([c,v])=>`<option value="${c}"${App.fluxo===c?' selected':''}>${v[0]}</option>`).join('')}</select></label>
   <span class="sp"></span><span class="small muted">${br(de)}${de!==ate?' a '+br(ate):''}${Ext.par&amp;&amp;Ext.par.eventosCobertura&amp;&amp;Ext.par.eventosCobertura.de>de?` · o Paradas publica eventos desde ${br(Ext.par.eventosCobertura.de)}`:''}${(x=>x?` · <span data-par-parte>${esc(x)}</span>`:'')(vacParadaUnica.parte(Ext.par,de,ate))}</span></div>
- ${chipsHtml()}
+ ${vacParadaNota(Ext.par,de,ate,App.f.turno?e=>e.turno===App.f.turno:null)}${chipsHtml()}
  ${vacLayout.sec('01','Situação da linha','Ordem em produção e o que pede atenção no período')}
  <div class="l3-top">
   <div class="l3-k"><span class="l">${ic('oee','sm')} Ordem em produção</span><span class="v">${oa?esc(oa.ordem):'<span class="muted" style="font-size:16px">sem dado</span>'}</span><span class="s l3-ord">${oa?`lote <b>${esc(oa.lote||'—')}</b> · catálogo ${esc(oa.catalogo||'—')} ${fichaOrd(oa.ordem)}`:'A Produção não publicou ordens'}</span></div>
@@ -80985,70 +80905,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.8",
-      "sha256": "a5f0b781e1d2a59e981453311cae1cec0ca2f2d5e1efd12750bb4a4b9dff76e3",
-      "bytes": 3269688
+      "sha256": "64b11160d0d701df8840a22d04b8213f1565e18b41234d842612e1740e7f2769",
+      "bytes": 3278846
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "f3f3e667ac03dd02889576f86204e930eecc0b378f1671e420d8becfe7e3d24e",
-      "bytes": 1435214
+      "sha256": "92cb71bc01a2c4a3ce1f5b8ebaabcbdd25e1a8a665420287472f28e44d45905b",
+      "bytes": 1444372
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "aea613ea10d330037f7313eddad1012356ef1a205fbb597c864b977ce43e60d0",
-      "bytes": 2057411
+      "sha256": "15a33bb686eaba1e7e6eafc8694d3c7fbf8e78c1366667c6a800b96284bdcaed",
+      "bytes": 2066569
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.11",
-      "sha256": "4ea0d3deb7049420ba486d0e5dee44db458b90e11acf3b56a35d90d1739fe2f2",
-      "bytes": 1237323
+      "sha256": "454d6c275af5fac061074f4b9a9cf4e363ff6c5c4b5b5749168cd9b65bf1628b",
+      "bytes": 1249008
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.14",
-      "sha256": "97da850aabe65b987b51aa7eb6ca2cb1ad3205cb2e55d50c3b6358989ce665d2",
-      "bytes": 1150240
+      "sha256": "1f6519561ffa5c56408869440b982bc250c678cdd388efe628733db950fdccd0",
+      "bytes": 1159724
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "0fcc522ec4d5692876c26de876e46761f74ecafcd0d748581e823a419d6157bb",
-      "bytes": 1088641
+      "sha256": "aaa0bb35a5e1daf23e8612b53a685ccc9e56febbe6667234e25ecc8b379d8657",
+      "bytes": 1097799
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.16",
-      "sha256": "3768a8afabbee71c343c3c77cadcd9a59a5e7c2ec69b5591454913034452fd00",
-      "bytes": 1976225
+      "sha256": "964b30563195e688705ce5b6eb0dd0974e9396505062d561af0941bdbaa817fb",
+      "bytes": 1985457
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "533de7a86d49bd66599d29e1f76963312299cd2f5070ef4945661e29526b2452",
-      "bytes": 919408
+      "sha256": "2d25f59a4edf551405224316f4cb034231c6ece3a88fdd7a2c9658ca3d93c7a6",
+      "bytes": 928566
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.26",
-      "sha256": "d31c60503f0968e9ad1099bc8f0b935082cb03557292acad07e70cc8028729d4",
-      "bytes": 2119915
+      "sha256": "43be2d4ebec4fd3564f02521fed8e2daad6f4591cbe21ce5768b88f020a0508f",
+      "bytes": 2130272
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d245c9c58ef2b458090ae9d8d5c08e253c91e9262a7f8978da597a2dfd68cccf",
+  "enginesSha256": "414b9445c396b6a80ce04ba40bd195e09678c088852742bdfbd6b4d042befa7c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
@@ -81729,7 +81649,7 @@ import { MARCA_LOGO, MARCA_DIR, MARCA_DIR_ANTIGA, marcaCarrega, marcaCss } from 
 import { rememberFolder, queuePending, queueMarks, pendingEntries, donosDaFila, filaDeOutros, textoQuemDeixou, textoFilaAqui, confirmaFila, FILA_CONFERE_MS, queueDetail, listarProvisorias, linhasDoGuardado, copiaDoGuardado, jaConferido, marcarConferido, dataHora, CONFERIDO } from "vac:modulo/core/scopes";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "vac:vendor/react";
 import { modules, moduleOf, IMPORTS, FILES } from "vac:modulo/core/modules";
-import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, lerCadastroDaPasta, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, executiveView, situacaoChip } from "vac:modulo/core/data";
+import { today, definirFuso, quandoPlanta, date, fmt, pct, productionView, pending, searchOrders, readSources, lerCadastroDaPasta, comPrazo, abrindoArqs, loadHandle, saveHandle, dbGet, dbSet, esc, csvCell, periodRange, comVirada, executiveView, situacaoChip } from "vac:modulo/core/data";
 import { configureRuntime, conferePessoa, encerraSeCaiu, sessaoCaiu, demoSources, frames, hasPending, pendingDetail, refreshEngine, currentUser, printEngine, routeEngine, abaAgora, estaNa } from "vac:modulo/core/runtime";
 import { virouTurno } from "vac:modulo/core/auth";
 import { Icon, Button, Badge, Empty, Modal, BarChart, BrandLogo, CommandMenu } from "vac:modulo/components/ui";
@@ -81882,7 +81802,7 @@ const semAviso = () => () => { };   /* quem avisa que a sessão mudou é o reló
 const LEITURA_NEGADA = (() => { try { window.localStorage.getItem("vac.platform.theme"); return false; } catch (e) { return true; } })();
 const SEM_LEITURA = "Este navegador bloqueou os dados deste site, e sem eles os m\xF3dulos n\xE3o abrem com seguran\xE7a. Libere os cookies e dados do site nas configura\xE7\xF5es do navegador e recarregue a p\xE1gina.";
 function App() {
-  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [sources, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false), [donos, setDonos] = useState([]);
+  const [route, setRoute] = useState(routeFromHash), [visited, setVisited] = useState([]), [conexoes, setConexoes] = useState(0), [folder, setFolder] = useState(null), [lembrada, setLembrada] = useState(null), [lidas, setSources] = useState([]), [cad, setCad] = useState(null), [cadSumiu, setCadSumiu] = useState(null), [busy, setBusy] = useState(false), [lendo, setLendo] = useState(false), [aviso, setAviso] = useState({ t: "" }), [folderError, setFolderError] = useState(""), [durablePending, setDurablePending] = useState(false), [donos, setDonos] = useState([]);
   const message = aviso.t, setMessage = useCallback((t) => setAviso({ t }), []);   /* AVISO-PRAZO: cada pedido é um aviso, mesmo com o texto igual */
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const [session, setSession] = useState(() => demo ? "demo-" + crypto.randomUUID() : "real-inicial"), [statuses, setStatuses] = useState({});
@@ -81961,6 +81881,7 @@ function App() {
   /* ABERTURA-TEMA (26/12/2026): navegador que recusa ler ou guardar não deixa a tela em branco; o tema vale só nesta tela */
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem(demo ? "vac.platform.demo.theme" : "vac.platform.theme") || "light"; } catch (e) { return "light"; } }), [userId, setUserId] = useState(() => { if (!demo) return ""; try { return localStorage.getItem("vac.platform.demo.user") || "9001"; } catch (e) { return "9001"; } });
   definirFuso(cad?.parametros?.fusoHorario);   /* 1.8.109 · A17: hoje e ontem no fuso da planta */
+  const diaPlanta = today(), sources = useMemo(() => comVirada(lidas, cad), [lidas, cad, diaPlanta]);   /* PARADA-UNICA: daqui para baixo a casca só vê as paradas na regra do cadastro */
   const [rangeFrom, rangeTo] = periodRange(period, from, to), validRange = rangeFrom <= rangeTo;
   const user = (cad?.usuarios || []).find((u) => String(u.codigo) === userId), profile = (cad?.perfis || []).find((p) => p.codigo === user?.perfil);
   const [menuRec, setMenuRec] = useState(() => { try { return localStorage.getItem("vac.casca.menuRecolhido") === "1"; } catch (e) { return false; } }), [verV1, setVerV1] = useState(() => { try { return localStorage.getItem("vac.visao") === "V1"; } catch (e) { return false; } });
@@ -82652,7 +82573,7 @@ function App() {
         ['Produção','OEE publicado',pct(v.prod.rate),rangeLabel+' · '+(v.prod.goal!=null?'meta '+pct(v.prod.goal):v.prod.rateNote)+(v.prod.dayText?' · '+v.prod.dayText:'')],
         ['Produção','Produção boa',fmt(v.prod.good)+' peças',rangeLabel+' · meta operacional '+(v.prod.dayText?'até a última hora lançada ':'')+fmt(v.target)+' peças'],
         ['Produção','Scrap informado',fmt(v.prod.scrap)+' peças',rangeLabel+' · sem limite publicado neste resumo'],
-        ['Paradas','Paradas registradas',fmt(v.stopMinutes,1)+' min',rangeLabel+' · '+(v.stopCovered?'soma dos registros; tempos simultâneos podem se sobrepor':'sem cobertura completa')],
+        ['Paradas','Paradas registradas',fmt(v.stopMinutes,1)+' min',rangeLabel+' · '+(v.stopCovered?'soma dos registros; tempos simultâneos podem se sobrepor':v.stopNote||'sem cobertura completa')+(v.stopOutText?' · '+v.stopOutText:'')+(v.stopStale?' · '+v.stopStale:'')],
         ['SQDCP','Segurança',safetyText(v.safety,'acidente'),rangeLabel+' · '+coverage(v.safety)],
         ['SQDCP','Qualidade',safetyText(v.quality,'QN'),rangeLabel+' · '+coverage(v.quality)],
         ...v.actions.slice(0,detail?12:3).map(a=>['Iniciativas / Ações',a.id+' · '+a.titulo,owner(a),'Posição atual do Planner · prazo '+date(a.prazo)+' · '+(a.atrasada?'Vencida':a.status)])
@@ -83357,7 +83278,7 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
     {label:'OEE publicado',value:pct(prod.rate),note:(prod.goal != null?'Meta '+pct(prod.goal):prod.rate!=null?'Meta não publicada':'OEE do recorte não publicado')+(prod.rate!=null?dayNote:''),delta:pp==null?(prod.rate==null?'Consultar cálculo na Produção':'Sem comparação com meta'):signed(pp,1)+' p.p. da meta',tone:pp==null?'':semTone(prod.rate,prod.goal),ratio:prod.goal>0?prod.rate/prod.goal:null,icon:'chart',onOpen:drillProduction},
     {label:'Produção boa',value:fmt(prod.good),unit:'peças',note:view.target!=null?'Meta operacional '+(dayNote?'até agora ':'')+fmt(view.target)+' peças':'Meta não publicada para este recorte',delta:delta==null?rangeLabel:signed(delta)+' peças da meta',tone:delta==null?'':semTone(prod.goodRate,view.targetTone),ratio:view.target>0?prod.goodRate/view.target:null,icon:'factory',onOpen:drillProduction},
     {label:'Scrap informado',value:fmt(prod.scrap),unit:'peças',note:prod.outNote||'Quantidade publicada pela Produção',delta:'Sem limite publicado neste resumo',icon:'layers',onOpen:drillProduction},
-    {label:'Paradas registradas',value:fmt(view.stopMinutes,1),unit:'min',note:view.stopCovered?'Soma dos registros no período':'Sem cobertura completa para este recorte',delta:'Registros podem se sobrepor',icon:'clock',onOpen:()=>navigate('paradas')}
+    {label:'Paradas registradas',value:fmt(view.stopMinutes,1),unit:'min',note:view.stopCovered?'Soma dos registros no período':view.stopNote?'Sem dado: '+view.stopNote:'Sem cobertura completa para este recorte',delta:'Registros podem se sobrepor',icon:'clock',onOpen:()=>navigate('paradas')}
   ];
   function safetyItem(value, label, name) {
     const text = safetyText(value,name);
@@ -83377,7 +83298,9 @@ function ExecutiveOverview({ sources, cad, from, to, turno, detail, rangeLabel, 
       ]}),
       jsxs('section',{className:'panel losses-panel',children:[
         jsxs('header',{className:'panel-heading',children:[jsxs('div',{children:[jsx('h2',{children:'Onde o tempo foi registrado'}),jsx('p',{className:'subtle',children:'Paradas por equipamento · '+rangeLabel})]}),link('Investigar','paradas')]}),
-        view.equipment.length ? jsx('ol',{className:'loss-ranking',children:view.equipment.slice(0,detail?8:3).map((r,i)=>jsxs('li',{children:[jsxs('button',{className:'loss-row',onClick:()=>r.code?navigate('equip','equip','#aba=equip&amp;eq='+encodeURIComponent(r.code)):navigate('paradas'),children:[jsxs('span',{className:'loss-label',children:[jsx('strong',{children:r.name}),jsx('small',{children:r.code || 'Sem vínculo cadastrado'})]}),jsx('span',{className:'loss-track','aria-hidden':'true',children:jsx('span',{style:{width:(view.equipment[0].minutes?r.minutes/view.equipment[0].minutes*100:0)+'%'},className:i>1?'secondary':''})}),jsx('strong',{className:'numeric',children:fmt(r.minutes,1)+' min'}),jsx(Icon,{name:'chevron',size:16})]})]},r.code))}):jsx(Empty,{title:view.stopCovered?'Nenhuma parada publicada no recorte':'Cobertura de paradas indisponível',children:view.stopCovered?'Sem eventos publicados para o período e turno selecionados.':'Confira a janela publicada em Paradas antes de comparar resultados.'}),
+        view.equipment.length ? jsx('ol',{className:'loss-ranking',children:view.equipment.slice(0,detail?8:3).map((r,i)=>jsxs('li',{children:[jsxs('button',{className:'loss-row',onClick:()=>r.code?navigate('equip','equip','#aba=equip&amp;eq='+encodeURIComponent(r.code)):navigate('paradas'),children:[jsxs('span',{className:'loss-label',children:[jsx('strong',{children:r.name}),jsx('small',{children:r.code || 'Sem vínculo cadastrado'})]}),jsx('span',{className:'loss-track','aria-hidden':'true',children:jsx('span',{style:{width:(view.equipment[0].minutes?r.minutes/view.equipment[0].minutes*100:0)+'%'},className:i>1?'secondary':''})}),jsx('strong',{className:'numeric',children:fmt(r.minutes,1)+' min'}),jsx(Icon,{name:'chevron',size:16})]})]},r.code))}):jsx(Empty,{title:view.stopCovered?'Nenhuma parada publicada no recorte':'Cobertura de paradas indisponível',children:view.stopCovered?'Sem eventos publicados para o período e turno selecionados.':view.stopNote?view.stopNote[0].toUpperCase()+view.stopNote.slice(1)+'.':'Confira a janela publicada em Paradas antes de comparar resultados.'}),
+        view.stopOut.n>0 &amp;&amp; jsxs('p',{className:'panel-note','data-par-fora':'',children:[view.stopOutText+'. ',view.stopOut.dias.slice(0,3).map(d=>jsx('button',{className:'text-button',onClick:()=>navigate('oee','','#dia='+d),children:'Abrir '+date(d).slice(0,5)+' na Produção'},d))]}),
+        view.stopStale &amp;&amp; jsx('p',{className:'panel-note','data-par-velho':'',children:view.stopStale[0].toUpperCase()+view.stopStale.slice(1)+'.'}),
         jsx('p',{className:'panel-note',children:'Soma de registros por equipamento. Não representa automaticamente tempo de perda de OEE; registros simultâneos podem se sobrepor.'})
       ]})
     ]}),
@@ -84130,6 +84053,7 @@ export {
 import { FILES } from "vac:modulo/core/modules";
 import "vac:modulo/core/gel-no-dia";   /* define vacGelNoDia (GEL-VENCE-HOJE) */
 import "vac:modulo/core/inic-no-dia";   /* define vacInicNoDia (MOT-13) */
+import "vac:modulo/core/parada-unica";   /* define vacParadaUnica: de que fonte vêm as paradas de cada dia */
 import "vac:modulo/core/oee-hoje";   /* define vacOeeHoje e o texto do selo (N-HOJE) */
 const Exports = z.object({ exportsVersion: z.number().int().positive().optional() }).passthrough();
 function sourceFrom(id, input) {
@@ -84380,8 +84304,16 @@ async function dbSet(key, value) {
     };
   });
 }
+/* PARADA-UNICA: as fontes da casca com o resumo do Paradas já na regra do cadastro (a mesma função dos módulos). Único lugar em que a casca troca a fonte; sem data, devolve a própria lista */
+function comVirada(sources, cad) {
+  const oee = sources.find((s) => s.id === "oee" &amp;&amp; s.state === "ok"), hoje = today();
+  let mudou = false;
+  const L = sources.map((s) => { if (s.id !== "paradas" || s.state !== "ok") return s; const v = vacParadaUnica.virar(s.exports, oee?.exports || null, cad || null, hoje); if (v === s.exports) return s; mudou = true; return { ...s, exports: v }; });
+  return mudou ? L : sources;
+}
 /* Consulta executiva: seleciona exports; não recalcula OEE, SQDCP ou classificação de paradas. */
-function executiveView(sources, from, to, turno, cad) {
+function executiveView(lidas, from, to, turno, cad) {
+  const sources = comVirada(lidas, cad);
   const source = id => sources.find(s => s.id === id &amp;&amp; s.state === 'ok');
   const published = source('oee')?.exports, production = published &amp;&amp; vacOeeHoje(published, agoraPlanta()), stops = source('paradas')?.exports;
   const prod = productionView(published, from, to, turno), valid = from <= to;
@@ -84391,7 +84323,10 @@ function executiveView(sources, from, to, turno, cad) {
   const targetTone = target == null ? null : launched.reduce((n,r) => n+(r.metaCor ?? r.metaOp),0);   /* N-HOJE: só a cor; o texto usa target */
   const chartRows = from === to &amp;&amp; !turno ? (production?.porDiaTurno || []).filter(r => r.dia === from) : prod.rows;
   const coverage = stops?.eventosCobertura;
-  const covered = !!(valid &amp;&amp; coverage &amp;&amp; from >= coverage.de &amp;&amp; to <= coverage.ate &amp;&amp; Array.isArray(stops.eventos));
+  /* com a data da virada, dia sem dado de nenhuma das fontes deixa o total sem número, com o motivo; domingo sem turno não conta */
+  const U = vacParadaUnica, hoje = today(), stopNote = valid &amp;&amp; stops?.paradaUnica ? U.semPeriodo(stops, from, to) || U.parte(stops, from, to, hoje, d => U.turnosEm(cad, d)) : '';
+  const stopOut = U.fora(stops, from, to, turno ? e => e.turno === turno : null);
+  const covered = !!(valid &amp;&amp; coverage &amp;&amp; from >= coverage.de &amp;&amp; (to <= coverage.ate || (stops.paradaUnica &amp;&amp; to <= hoje)) &amp;&amp; !stopNote &amp;&amp; Array.isArray(stops.eventos));
   // MOT-02 (consultoria QA, 20/12/2026): só perdas, como o Paradas (utilização, velocidade e qualidade em peças ficam fora)
   const events = covered ? stops.eventos.filter(r => r &amp;&amp; !['utilizacao','velocidade','qualidade'].includes(r.classe) &amp;&amp; r.dia >= from &amp;&amp; r.dia <= to &amp;&amp; (!turno || r.turno === turno)) : [];
   const stopValid = covered &amp;&amp; events.every(r => finite(r.minutos) &amp;&amp; r.minutos >= 0);
@@ -84418,7 +84353,7 @@ function executiveView(sources, from, to, turno, cad) {
   const open = actions.filter(a => a &amp;&amp; !['concluída','cancelada'].includes(a.status));
   const rank = {critica:0,crítica:0,alta:1,media:2,média:2,baixa:3};   /* 1.8.115 · ST-PRIO: crítica acima de alta */
   const ordered = [...open].sort((a,b) => Number(!!b.atrasada)-Number(!!a.atrasada) || (rank[a.prioridade] ?? 4)-(rank[b.prioridade] ?? 4) || String(a.prazo || '9999').localeCompare(String(b.prazo || '9999')) || String(a.id).localeCompare(String(b.id)));
-  return {prod,target,targetTone,chartRows,byShift:from === to &amp;&amp; !turno,stopMinutes:stopValid ? events.reduce((n,r) => n+r.minutos,0) : null,equipment,stopCovered:stopValid,stopCoverage:coverage,safety:safety('acidente'),quality:safety('qn'),actions:ordered,overdue:open.filter(a => a.atrasada).length,actionsAvailable:!!source('inic')};
+  return {prod,target,targetTone,chartRows,byShift:from === to &amp;&amp; !turno,stopMinutes:stopValid ? events.reduce((n,r) => n+r.minutos,0) : null,equipment,stopCovered:stopValid,stopCoverage:coverage,stopNote,stopOut,stopOutText:U.foraTxt(stopOut),stopStale:U.velho(stops),safety:safety('acidente'),quality:safety('qn'),actions:ordered,overdue:open.filter(a => a.atrasada).length,actionsAvailable:!!source('inic')};
 }
 
 /* LANC-03 (item 0) · chip de situação do cabeçalho: lê o mesmo estado do antigo botão Status (erro × pendência × ok).
@@ -84432,6 +84367,7 @@ function situacaoChip({ demo = false, folder = false, danger = false, warning = 
 export {
   lerCadastroDaPasta,
   situacaoChip,
+  comVirada,
   executiveView,
   addDays,
   csvCell,
@@ -86153,6 +86089,157 @@ globalThis.vacInicNoDia = function (ex, hoje) {
     : k[0] === 'Vencem em 7 dias' ? [k[0], tem ? String(sete) : '—', k[2], sete ? 'warn' : ''] : k) : ex.kpis;
   return { ...ex, acoes, kpis };
 };
+</textarea>
+
+<!-- modulo/core/parada-unica -->
+<textarea data-vac-source="modulo/core/parada-unica" spellcheck="false">/* ===== PARADA-UNICA (entrega 19, autorização A9; 4.0.36) · a parada vem de uma fonte só a partir de uma data =====
+   parametros.paradasProducaoDe (AAAA-MM-DD, vazio por padrão). Vazio, inválido ou ainda no futuro: nada muda, o resumo do Paradas passa direto.
+   Com a data valendo, cada dia tem uma fonte: antes dela, o que o Paradas guarda (Forms e à mão); dela em diante, o que a Produção publica (paradasEventos).
+   Registro próprio de dia já virado fica guardado e não conta. Sem a leitura da Produção o dia fica sem dado, nunca zero e nunca volta ao Forms em silêncio.
+   Uma decisão só: o Paradas usa `juntar`; quem lê o resumo do Paradas (Visão da linha, Administração, Equipamentos, Linha 360°, ficha) usa `virar`, nunca os eventos direto.
+   Resumo gravado com outra data é refeito aqui com a data de agora e marcado como desatualizado (`velho`). Registro próprio de dia virado que a Produção não tem não conta e fica à vista (`fora`).
+   Incluído em comum/bases (motores) e importado por modulo/core/data (casca): por isso fica em globalThis, sem export. */
+globalThis.vacParadaUnica=(()=>{
+ const NAO=new Set(['utilizacao','velocidade','qualidade']),LINHA='LINHA';
+ const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&amp;&amp;!isNaN(Date.parse(v+'T12:00:00Z'))&amp;&amp;new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+ const mais=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
+ const desde=c=>{const v=((c&amp;&amp;c.parametros)||{}).paradasProducaoDe;return iso(v)?v:''};
+ const vale=(c,hoje=vacHoje())=>{const D=desde(c);return D&amp;&amp;D<=hoje?D:''};
+ const r4=v=>Math.round(v*1e4)/1e4,minuto=s=>Date.parse(s+':00Z')/60000,hm=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
+ /* primeiro dia que a Produção publica com a data valendo: a data, sem passar dos 13 meses que o Paradas mostra e sem encurtar a janela de sempre */
+ const janela=(D,hoje,padrao)=>{if(!D||D>=padrao)return padrao;const a=+hoje.slice(0,4)-1,lim=a+hoje.slice(4,7)+'-01';return D>lim?D:lim};
+ /* a mesma classificação do Paradas: quebra pelo grupo 8, micro × operacional pela duração, o resto pelo grupo */
+ const grupo=cat=>{const c=String(cat??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /quebra/.test(c)?8:/setup|troca/.test(c)?5:/manut/.test(c)?2:/pessoa|logist/.test(c)?4:/perform/.test(c)?7:/qualid/.test(c)?4:0};
+ const classe=(c,minutos,ocorrencias,limite)=>{if(!c)return'indef';if(c.grupo===8)return'quebra';
+  if(c.classe==='porDuracao')return minutos/(ocorrencias||1)<limite?'micro':'operacional';
+  if(c.classe==='calculada')return'velocidade';if(c.classe==='emPecas')return'qualidade';
+  return{0:'outros',1:'utilizacao',2:'planejada',3:'partida',4:'organizacao',5:'setup',6:'consumivel',7:'operacional'}[c.grupo]||'outros'};
+ const minutos=o=>Number.isFinite(o.minExato)?o.minExato:+o.minutos||0;
+ /* parada publicada pela Produção no formato do Paradas. Sem máquina = linha (como a Produção mostra); sem hora continua sem hora; ordem só quando o trecho do MES contém o início */
+ const evento=o=>{const t=o.origemLote==='trecho';return{id:String(o.id),origem:'producao',dia:o.dia,turno:o.turno||'',inicio:o.inicio||null,fim:o.fim||null,ini:o.ini||null,fimEm:o.fimEm||null,minutos:minutos(o),ocorrencias:1,
+  equipamento:o.equipamento||LINHA,codigo:o.codigo||'',descricao:o.descricao||'',obs:o.obs||'',trocouPeca:null,daOrdem:t?String(o.ordem||''):'',doLote:t?String(o.lote||''):'',doCatalogo:t&amp;&amp;o.catalogo?String(o.catalogo):''}};
+ /* instantes possíveis do registro próprio, em minutos: a data escrita e, de madrugada, o dia seguinte (quem anota a data do turno). Assim 23:57 e 00:03 ficam a 6 min, não a um dia */
+ const leituras=e=>{const m=hm(e.inicio);if(m==null)return[];const t=minuto(e.dia+'T00:00')+m;return m<720?[t,t+1440]:[t]},iniDe=o=>o.ini?minuto(String(o.ini).slice(0,16)):null,maq=o=>o.equipamento||LINHA;
+ /* o par de cada registro próprio na Produção: cada parada dela responde por um registro só (máquina e hora, até 10 min; sem hora num dos lados, mesmo dia, turno e minutos). Quem fica sem par a Produção não tem.
+    mesmoDia: como o Paradas liga os dois lados (mesmo dia e turno) */
+ function casar(fora,depois,mesmoDia){
+  if(!fora.length)return new Map();const ix=new Map(),pares=[];for(const o of depois){const k=o.dia+'|'+maq(o);(ix.get(k)||ix.set(k,[]).get(k)).push(o)}
+  for(const e of fora)for(const d of mesmoDia?[e.dia]:[e.dia,mais(e.dia,-1)])for(const o of ix.get(d+'|'+maq(e))||[]){const t=iniDe(o),L=leituras(e),dur=Math.abs((+e.minutos||0)-minutos(o));if(mesmoDia&amp;&amp;e.turno&amp;&amp;o.turno&amp;&amp;!(o.turnos&amp;&amp;o.turnos.length?o.turnos:[o.turno]).includes(e.turno))continue;
+   if(t!=null&amp;&amp;L.length)L.forEach((x,i)=>{const q=Math.abs(x-t);if(q<=10)pares.push({e,o,k:[i,q,dur]})});
+   else if(d===e.dia&amp;&amp;dur<=1&amp;&amp;!(e.turno&amp;&amp;o.turno&amp;&amp;e.turno!==o.turno))pares.push({e,o,k:[2,dur,0]})}
+  pares.sort((a,b)=>a.k[0]-b.k[0]||a.k[1]-b.k[1]||a.k[2]-b.k[2]);const E=new Map(),O=new Set();for(const{e,o}of pares)if(!E.has(e)&amp;&amp;!O.has(o)){E.set(e,o);O.add(o)}
+  return E}
+ /* proprios: registros do Paradas; prod: paradasEventos. Devolve { antes: próprios que contam, depois: da Produção (como publicados), fora: próprios que não contam, semPar: os de fora que a Produção não tem, noite: id próprio → id da Produção }.
+    Noite da virada: a parada da madrugada do dia D é do turno de D−1 na Produção, mas no Forms pode estar com a data D. Quando é a mesma (máquina e hora, até 10 min), o registro próprio conta
+    e a da Produção, de D−1, não; assim ela não some nem conta duas vezes. Vale também a que começou pouco antes da meia-noite num lado e pouco depois no outro. */
+ function juntar(proprios,prod,D){
+  const P=(prod||[]).filter(o=>o&amp;&amp;o.dia&amp;&amp;o.id!=null&amp;&amp;minutos(o)>0),depois=P.filter(o=>o.dia>=D),antes=[],virados=[],noite=new Map();
+  for(const e of proprios||[])(e.dia<D?antes:virados).push(e);
+  const dist=(a,b)=>a==null||b==null?99:Math.abs(a-b),vespera=mais(D,-1),pares=[];
+  const cand=virados.filter(e=>e.dia===D&amp;&amp;hm(e.inicio)!=null);
+  if(cand.length){
+   /* já contada por um registro da véspera? Não quando esse registro, pela data escrita, é de outra parada da Produção (a da madrugada anterior) */
+   const deOutra=(e,o)=>P.some(q=>q.dia<o.dia&amp;&amp;q.ini&amp;&amp;maq(q)===maq(e)&amp;&amp;Math.abs(leituras(e)[0]-iniDe(q))<=10);
+   const jaTem=o=>antes.some(e=>e.dia===o.dia&amp;&amp;maq(e)===maq(o)&amp;&amp;leituras(e).some((x,i)=>Math.abs(x-iniDe(o))<=10&amp;&amp;!(i&amp;&amp;deOutra(e,o))));
+   const V=P.filter(o=>o.dia===vespera&amp;&amp;o.ini&amp;&amp;iniDe(o)>=minuto(D+'T00:00')-10&amp;&amp;!jaTem(o)),N=depois.filter(o=>o.dia===D);
+   for(const e of cand){const t=minuto(D+'T'+String(e.inicio).padStart(5,'0').slice(0,5)),nota=(o,d)=>[d,Math.abs((+e.minutos||0)-minutos(o))];
+    const novos=N.filter(o=>maq(o)===maq(e)).map(o=>nota(o,dist(hm(e.inicio),hm(o.inicio)))).filter(k=>k[0]<=10);
+    for(const o of V){if(maq(o)!==maq(e))continue;const k=nota(o,dist(t,iniDe(o)));if(k[0]>10||novos.some(n=>n[0]<k[0]||n[0]===k[0]&amp;&amp;n[1]<=k[1]))continue;pares.push({e,o,k})}}
+   pares.sort((a,b)=>a.k[0]-b.k[0]||a.k[1]-b.k[1]);const usada=new Set();
+   for(const{e,o}of pares)if(!noite.has(e.id)&amp;&amp;!usada.has(o)){usada.add(o);noite.set(e.id,String(o.id))}}
+  const fora=[];for(const e of virados)(noite.has(e.id)?antes:fora).push(e);
+  const com=casar(fora,depois);return{antes,depois,fora,noite,semPar:fora.filter(e=>!com.has(e))}}
+ /* dias da Produção com lançamento (ou programados sem produção, em que zero é zero) */
+ function diasLancados(oee){const S=new Set(),T=new Map();
+  for(const x of oee.porDia||[])if(x.dia&amp;&amp;!x.semLancamento)S.add(x.dia);
+  for(const x of oee.calendario||[])if(x.tipo==='sem produção')S.add(x.dia);
+  for(const x of oee.tempoProgramadoTurnos||[]){const t=T.get(x.dia)||T.set(x.dia,[]).get(x.dia);t.push(x)}
+  for(const[d,L]of T)if(L.some(x=>!x.semLancamento&amp;&amp;x.semProducao!=='programado')||L.every(x=>x.semProducao==='programado'))S.add(d);
+  return S}
+ /* dias com dado de cada lado: o que o Paradas publicou antes da data + os dias lançados na Produção; o que ficou no meio sem fonte é sem dado, com o motivo.
+    c: eventosCobertura do resumo; De: a data com que ele foi gravado */
+ function cobertura(c,antes,depois,oee,D,hoje,De){
+  const cb=(oee&amp;&amp;oee.paradasEventosCobertura)||{},semDado={},ant=!De&amp;&amp;c.ate&amp;&amp;c.ate<D?c.ate:antes.reduce((m,e)=>(!D||e.dia<D)&amp;&amp;e.dia>m?e.dia:m,'');
+  if(D)for(let d=ant?mais(ant,1):(c.de||D);d<D;d=mais(d,1))semDado[d]='sem parada registrada no Paradas entre o último dia dele e '+brd(D);
+  let ate=ant;
+  if(oee&amp;&amp;D){const ok=diasLancados(oee);for(const o of depois)ok.add(o.dia);
+   for(const d of ok)if(d>=D&amp;&amp;d<=hoje&amp;&amp;(!cb.ate||d<=cb.ate)&amp;&amp;d>ate)ate=d;
+   if(ate>=D)for(let d=D;d<=ate;d=mais(d,1)){if(cb.de&amp;&amp;d<cb.de)semDado[d]='a Produção ainda não publicou as paradas desse dia (publica de '+brd(cb.de)+' em diante)';else if(!ok.has(d))semDado[d]='a Produção não tem lançamento nesse dia'}}
+  return{de:[c.de,...(oee&amp;&amp;D&amp;&amp;ate>=D?[D]:[])].filter(Boolean).sort()[0]||D,ate,semDado}}
+ /* resumo do Paradas → o mesmo resumo com a fonte trocada a partir de D. Mesmos campos; só acrescenta paradaUnica {de, lida, geradoEm, noite: ids da Produção já contados no registro próprio} e eventosCobertura.semDado {dia: motivo} */
+ const guarda=new WeakMap();
+ function virar(par,oee,cad=vacCad(),hoje=vacHoje()){
+  const D=vale(cad,hoje);if(!par||!cad||par.paradaUnica||par.paradaUnicaOutra||!(D||par.paradaUnicaDe)||!Array.isArray(par.eventos))return par;   /* já virado ou sem cadastro (a data não se sabe): como veio */
+  const g=guarda.get(par);if(g&amp;&amp;g.oee===oee&amp;&amp;g.cad===cad&amp;&amp;g.hoje===hoje&amp;&amp;g.D===D)return g.v;
+  const v=calcular(par,oee||null,cad,hoje,D);guarda.set(par,{oee,cad,hoje,D,v});return v}
+ function calcular(par,oee,cad,hoje,D){
+  /* De: a data com que o Paradas gravou; diferente da de agora (mudou ou foi apagada), os registros que ele separou (eventosFora) voltam a concorrer */
+  const De=par.paradaUnicaDe||'',pub=par.eventos.filter(e=>e&amp;&amp;e.daProducao),tec=new Map(pub.map(e=>[String(e.id),e])),meus=par.eventos.filter(e=>e&amp;&amp;!e.daProducao).concat(par.eventosFora||[]),J=D?juntar(meus,oee&amp;&amp;oee.paradasEventos,D):{antes:meus,depois:[],fora:[],semPar:[],noite:new Map()};
+  const P=new Map((((par.cadastros||{}).paradas)||[]).map(p=>[p.codigo,p])),C=new Map((cad.paradas||[]).map(p=>[p.codigo,p])),lim=+((cad.parametros||{}).limiteMicroMin||par.limiteMicroMin||5);
+  const cod=k=>{const c=C.get(k),p=P.get(k);if(!c&amp;&amp;!p)return null;const n=(c&amp;&amp;c.numero)||(p&amp;&amp;p.numero);return{grupo:n?+String(n)[0]:grupo((c||p).categoria),classe:(c&amp;&amp;c.classe)||(p&amp;&amp;p.classe)||'fixa'}};
+  const novos=J.depois.map(o=>{const e=evento(o),t=tec.get(e.id)||{},codigo=t.codigo&amp;&amp;t.codigo!==t.codigoApontado?t.codigo:e.codigo;
+   return{id:e.id,dia:e.dia,turno:e.turno,inicio:e.inicio,fim:e.fim,minutos:e.minutos,ocorrencias:1,equipamento:e.equipamento,codigo,codigoApontado:e.codigo,classe:classe(cod(codigo),e.minutos,1,lim),descricao:e.descricao,
+    trocouPeca:t.trocouPeca??null,componente:t.componente||'',modo:t.modo||'',acao:t.acao||'',os:t.os||'',esperaMin:t.esperaMin??null,reparoMin:t.reparoMin??null,tecnico:t.tecnico||'',tecnicoId:t.tecnicoId||'',
+    ordem:e.daOrdem,lote:e.doLote,loteDigitado:false,catalogo:e.doCatalogo||null,ordemFonte:e.daOrdem||e.doLote?'horário':null,eventoId:e.id,validado:!!t.validado&amp;&amp;t.minutos===e.minutos&amp;&amp;t.inicio===e.inicio,daProducao:true}});
+  /* registro separado que volta a contar (a data mudou): liga à mesma parada da Produção, como o Paradas faz ao gravar; sem isso ela apareceria nas duas fontes */
+  const sep=new Set((par.eventosFora||[]).map(e=>e.id)),volta=sep.size&amp;&amp;oee?casar(J.antes.filter(e=>sep.has(e.id)&amp;&amp;!J.noite.has(e.id)),(oee.paradasEventos||[]).filter(o=>o&amp;&amp;o.dia&amp;&amp;o.id!=null&amp;&amp;!(D&amp;&amp;o.dia>=D)),true):new Map();
+  const antes=J.antes.map(e=>J.noite.has(e.id)&amp;&amp;!e.eventoId?{...e,eventoId:J.noite.get(e.id)}:volta.has(e)?{...e,eventoId:String(volta.get(e).id)}:e),eventos=antes.concat(novos).sort((a,b)=>a.dia<b.dia?-1:a.dia>b.dia?1:0);
+  /* cobertura: o que o Paradas publicou antes da data + os dias da Produção; o que ficou no meio sem fonte é sem dado */
+  const c=par.eventosCobertura||{},cob=cobertura(c,antes,J.depois,oee,D,hoje,De),ate=cob.ate,perda=e=>!NAO.has(e.classe),outra=De!==D,sem=(oee?J.semPar:J.fora).filter(perda);
+  const R={...par,eventos,eventosCobertura:D?{...c,...cob,ate:ate||mais(D,-1)}:{...c,ate:ate||c.ate},...(D?{paradaUnica:{de:D,lida:!!oee,geradoEm:par.geradoEm||null,noite:[...J.noite.values()],semPar:sem}}:{}),...(outra?{paradaUnicaOutra:{gravou:De,agora:D}}:{})};
+  if(oee&amp;&amp;D&amp;&amp;ate>=D)R.geradoEm=oee.geradoEm||null;
+  /* totais que o Paradas publicou na última gravação dele: sai o que ele contou dos dias virados e entra o que a Produção tem agora */
+  const ini=[[D,De].filter(Boolean).sort()[0],c.de].filter(Boolean).sort().pop(),velhos=par.eventos.filter(e=>e&amp;&amp;e.dia>=ini),atuais=eventos.filter(e=>e.dia>=ini),mov=[...velhos.map(e=>[-1,e]),...atuais.map(e=>[1,e])],oc=e=>+e.ocorrencias||1,min=e=>+e.minutos||0;
+  if(Array.isArray(par.porOrdem)){const m=new Map(par.porOrdem.map(x=>[x.ordem,{...x,equipamentos:(x.equipamentos||[]).slice()}]));
+   for(const[s,e]of mov){const k=String(e.ordem||'').trim().replace(/^0+(?=\d)/,'');if(!k)continue;let x=m.get(k);if(!x)m.set(k,x={ordem:k,eventos:0,minutos:0,equipamentos:[],de:e.dia,ate:e.dia});
+    x.eventos+=s*oc(e);x.minutos=r4(x.minutos+(perda(e)?s*min(e):0));if(s>0){if(e.equipamento&amp;&amp;!x.equipamentos.includes(e.equipamento))x.equipamentos.push(e.equipamento);if(e.dia<x.de)x.de=e.dia;if(e.dia>x.ate)x.ate=e.dia}}
+   R.porOrdem=[...m.values()].filter(x=>x.eventos>0)}
+  if(par.serie&amp;&amp;Array.isArray(par.serie.pontos)){const m=new Map(par.serie.pontos.map(p=>[p.x,+p.y||0]));for(const[s,e]of mov){const k=e.dia.slice(0,7);if(!m.has(k))m.set(k,0);if(perda(e))m.set(k,r4(m.get(k)+s*min(e)))}R.serie={...par.serie,pontos:[...m].sort((a,b)=>a[0]<b[0]?-1:1).map(([x,y])=>({x,y}))}}
+  /* por máquina e mês: o MTBF depende do tempo programado e continua o da última gravação do Paradas, com a hora dela (mtbfEm) quando o mês mudou depois. Gravado com outra data, o MTBF é de outra fonte: sem número até o Paradas gravar */
+  if(Array.isArray(par.porEquipamentoMes)){const m=new Map(par.porEquipamentoMes.map(x=>[x.mes+'|'+x.equipamento,{...x}])),mudou=new Set(),ch=e=>[e.minutos,oc(e),e.classe].join('|'),velho=new Map(velhos.map(e=>[String(e.id),ch(e)]));
+   for(const e of atuais){const k=e.dia.slice(0,7)+'|'+e.equipamento;if(velho.get(String(e.id))!==ch(e))mudou.add(k);velho.delete(String(e.id))}for(const e of velhos)if(velho.has(String(e.id)))mudou.add(e.dia.slice(0,7)+'|'+e.equipamento);
+   for(const[s,e]of mov){if(e.equipamento===LINHA||!perda(e))continue;const k=e.dia.slice(0,7)+'|'+e.equipamento;if(!mudou.has(k))continue;let x=m.get(k);
+    if(!x)m.set(k,x={mes:e.dia.slice(0,7),equipamento:e.equipamento,equipamentoNome:((cad.equipamentos||[]).find(q=>q.codigo===e.equipamento)||{}).nome||e.equipamento,minutos:0,ocorrencias:0,quebras:0,minQuebra:0,minOperacional:0,micro:0,mtbfH:null,mttrMin:null,disponibilidade:null});
+    x.minutos=r4(x.minutos+s*min(e));x.ocorrencias+=s*oc(e);if(e.classe==='quebra'){x.quebras=(+x.quebras||0)+s*oc(e);x.minQuebra=r4((+x.minQuebra||0)+s*min(e))}if(e.classe==='operacional')x.minOperacional=r4((+x.minOperacional||0)+s*min(e));if(e.classe==='micro')x.micro=(+x.micro||0)+s*oc(e)}
+   for(const k of mudou){const x=m.get(k);if(!x)continue;x.mttrMin=x.quebras>0?x.minQuebra/x.quebras:null;if(!(x.quebras>0)||outra)x.mtbfH=null;if(outra)x.disponibilidade=null;x.mtbfEm=par.geradoEm||null}
+   R.porEquipamentoMes=[...m.values()].filter(x=>x.ocorrencias>0).sort((a,b)=>a.mes<b.mes?-1:a.mes>b.mes?1:b.minutos-a.minutos)}
+  /* componentes que mais quebram: os 90 dias até o último, como o Paradas publica (lista cortada em 3.000: fica a dele) */
+  if(Array.isArray(par.porComponente)&amp;&amp;!c.cortado&amp;&amp;R.eventosCobertura.ate){const m=new Map(),d90=mais(R.eventosCobertura.ate,-90);
+   for(const e of eventos)if(e.classe==='quebra'&amp;&amp;e.dia>=d90){const k=[e.equipamento,e.componente||'(sem componente)',e.modo||''],x=m.get(k.join('|'))||m.set(k.join('|'),{equipamento:k[0],componente:k[1],modo:k[2],ocorrencias:0,minutos:0,ultima:''}).get(k.join('|'));x.ocorrencias+=oc(e);x.minutos=r4(x.minutos+min(e));if(e.dia>x.ultima)x.ultima=e.dia}
+   R.porComponente=[...m.values()].sort((a,b)=>b.minutos-a.minutos).slice(0,300)}
+  /* pendências da virada: as da gravação do Paradas dão lugar às de agora */
+  if(Array.isArray(par.pendencias)){R.pendencias=pendencias({D,lida:!!oee,fora:J.fora.length,sem,velho:velho(R)}).concat(par.pendencias.filter(p=>p&amp;&amp;p.tipo!=='virada'))}
+  /* cartão da página: o mês do último dia com dado, com os mesmos eventos. Quebras e MTTR são de máquina, como no Paradas: a parada da linha entra só no tempo */
+  const mes=(R.eventosCobertura.ate||'').slice(0,7);
+  if(Array.isArray(par.kpis)&amp;&amp;mes&amp;&amp;R.eventosCobertura.de<=mes+'-01'){const L=eventos.filter(e=>e.dia.slice(0,7)===mes&amp;&amp;perda(e)),Q=L.filter(e=>e.classe==='quebra'&amp;&amp;e.equipamento!==LINHA),som=(A,f)=>A.reduce((s,e)=>s+f(e),0),nQ=som(Q,oc),eq=new Map();
+   for(const e of L)if(e.equipamento!==LINHA)eq.set(e.equipamento,(eq.get(e.equipamento)||0)+min(e));const top=[...eq].sort((a,b)=>b[1]-a[1])[0],nf=(v,d=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}),fm=m=>m>=600?nf(m/60,1)+' h':nf(m)+' min',
+    nomeMes=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mes.slice(5,7)-1]+'/'+mes.slice(2,4);
+   R.kpis=par.kpis.map(k=>k[0]==='Parada no mês'?[k[0],fm(som(L,min)),nomeMes,k[3]]:k[0]==='Quebras no mês'?[k[0],nf(nQ),nQ?'MTTR '+nf(som(Q,min)/nQ)+' min':'sem quebras',nQ?'bad':'good']:k[0]==='Máquina crítica'?[k[0],top?((cad.equipamentos||[]).find(q=>q.codigo===top[0])||{}).nome||top[0]:'—',top?fm(top[1]):'',k[3]]:k)}
+  else if(Array.isArray(par.kpis)&amp;&amp;outra)R.kpis=par.kpis.map(k=>['Parada no mês','Quebras no mês','Máquina crítica'].includes(k[0])?[k[0],'—','sem dado até o Paradas gravar','']:k);   /* mês que a lista não cobre inteiro: o número da outra data não serve */
+  if(R.kpis&amp;&amp;R.pendencias)R.kpis=R.kpis.map(k=>k[0]==='Pendências'?(n=>[k[0],String(R.pendencias.length),n+' críticas',n?'bad':''])(R.pendencias.filter(p=>p.sev===1).length):k);
+  return R}
+ const brd=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
+ /* por que o dia não tem dado ('' = tem, ou a virada não vale): usado onde o zero seria engano */
+ const semDado=(par,dia)=>{const c=par&amp;&amp;par.paradaUnica&amp;&amp;par.eventosCobertura;if(!c)return'';const D=par.paradaUnica.de;if(dia>=D&amp;&amp;!par.paradaUnica.lida)return'desde '+brd(D)+' as paradas vêm da Produção, que não foi lida';
+  return(c.semDado||{})[dia]||(c.de&amp;&amp;dia<c.de?'o Paradas publica de '+brd(c.de)+' em diante':c.ate&amp;&amp;dia>c.ate?(dia>=D?'a Produção ainda não tem lançamento nesse dia':'o Paradas tem eventos só até '+brd(c.ate)):'')};
+ /* período inteiro sem dado: o motivo (do último dia); com algum dia com dado, '' */
+ const semPeriodo=(par,a,b)=>{if(!par||!par.paradaUnica)return'';let m='';for(let d=a;d<=b;d=mais(d,1)){m=semDado(par,d);if(!m)return''}return m};
+ /* parte do período sem dado: quantos dias e por quê ('' = nenhum). Dia que ainda não chegou e dia da semana em que nenhum turno roda não contam */
+ const roda=(d,turnos)=>{let T=[];try{T=((turnos||vacTurnosEm)(d)||[]).filter(t=>t.ativo!==false)}catch(e){}const w=new Date(d+'T12:00:00Z').getUTCDay();return!T.length||T.some(t=>!Array.isArray(t.dias)||!t.dias.length||t.dias.map(Number).includes(w))};
+ const parte=(par,a,b,hoje=vacHoje(),turnos)=>{if(!par||!par.paradaUnica)return'';let n=0,m='';for(let d=a;d<=b&amp;&amp;d<=hoje;d=mais(d,1)){const x=semDado(par,d);if(x&amp;&amp;roda(d,turnos)){n++;m=x}}return n?n+' dia(s) sem dado de paradas: '+m:''};
+ /* turnos vigentes no dia, para quem não tem o vacTurnosEm (a casca) */
+ const turnosEm=(cad,d)=>{const wd=new Date(d+'T12:00:00Z').getUTCDay();return((cad&amp;&amp;cad.turnos)||[]).filter(t=>t.ativo!==false).map(t=>{const V=(t.vigencias||[]).filter(v=>v.de<=d&amp;&amp;(!v.ate||v.ate>=d)).sort((a,b)=>a.de<b.de?1:-1);return V.find(v=>(v.dias||[]).includes(wd))||V[0]}).filter(Boolean)};
+ /* registros do Paradas do período que não contam e que a Produção não tem (ou todos, com ela sem leitura): { n, min, dias, lida }. filtro: por máquina ou turno */
+ const nmin=v=>r4(v).toLocaleString('pt-BR',{maximumFractionDigits:1});
+ const fora=(par,a,b,filtro)=>{const u=par&amp;&amp;par.paradaUnica,L=((u&amp;&amp;u.semPar)||[]).filter(e=>e.dia>=a&amp;&amp;e.dia<=b&amp;&amp;(!filtro||filtro(e)));return{n:L.length,min:r4(L.reduce((s,e)=>s+(+e.minutos||0),0)),dias:[...new Set(L.map(e=>e.dia))].sort(),lida:!!(u&amp;&amp;u.lida)}};
+ const foraTxt=x=>!x||!x.n?'':x.lida?x.n+' registro(s) do Paradas que a Produção não tem, '+nmin(x.min)+' min: não contam até serem lançados lá':x.n+' registro(s) do Paradas, '+nmin(x.min)+' min, guardados e fora da conta';
+ /* resumo do Paradas gravado com outra data: o aviso ('' = em dia) */
+ const velho=par=>{const o=par&amp;&amp;par.paradaUnicaOutra;return o?'resumo do Paradas desatualizado: gravado '+(o.gravou?'com a data '+brd(o.gravou):'sem a data')+(o.agora?', e a de agora é '+brd(o.agora):', e agora não há data')+'. Os números daqui já seguem o cadastro; ele se atualiza na próxima gravação do Paradas':''};
+ const pendencias=({D,lida,fora:n,sem,velho:v})=>{const P=[],p=txt=>P.push({sev:2,txt,link:'aba=eventos',tipo:'virada'}),m=sem.reduce((s,e)=>s+(+e.minutos||0),0);
+  if(D&amp;&amp;!lida)p('Paradas de '+brd(D)+' em diante sem dado: elas vêm da Produção, que não foi lida. Abra a Produção nesta pasta e grave uma vez');
+  if(D&amp;&amp;n)p(n.toLocaleString('pt-BR')+' parada(s) do Forms ou lançadas no Paradas de '+brd(D)+' em diante não contam: desde essa data vale a Produção'+(lida&amp;&amp;sem.length?'. '+sem.length+' a Produção não tem ('+nmin(m)+' min): confira e lance lá':''));
+  if(v)p(v[0].toUpperCase()+v.slice(1));return P};
+ return{desde,vale,janela,grupo,classe,evento,juntar,virar,cobertura,semDado,semPeriodo,parte,diasLancados,turnosEm,fora,foraTxt,velho,pendencias,br:brd}})();
 </textarea>
 
 <!-- modulo/core/oee-hoje -->
