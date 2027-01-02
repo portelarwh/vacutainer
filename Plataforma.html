@@ -2555,11 +2555,11 @@ const vacCelCaixa = {
     });
   },
   /* as mudanças que uma função faz, sobre a memória ou sobre o que a transação leu */
-  vista(itens, avisos, meta) {
+  vista(itens, avisos, meta, corpos) {
     const J = { i: new Set(), a: new Set(), c: new Map(), m: false }, self = this;
     return { J, item: k => { const r = itens.get(k); return r ? { ...r.i } : null }, todos: () => [...itens.values()].map(r => ({ ...r.i })),
       por(i) { const r = itens.get(i.k); itens.set(i.k, { k: i.k, o: r ? r.o : self._o++, i }); J.i.add(i.k); },
-      tira(k) { if (itens.delete(k)) { J.i.add(k); J.c.set(k, null); } }, corpo(k, p) { J.c.set(k, p); },
+      tira(k) { if (itens.delete(k)) { J.i.add(k); J.c.set(k, null); } }, corpo(k, p) { J.c.set(k, p); }, corpoDe: k => (J.c.has(k) ? J.c.get(k) : corpos &amp;&amp; corpos.get(k)) || null,
       aviso: k => { const a = avisos.get(k); return a ? { ...a } : null; }, avisos: () => [...avisos.values()], porAviso(a) { avisos.set(a.k, a); J.a.add(a.k); }, tiraAviso(k) { if (avisos.delete(k)) J.a.add(k); },
       meta: k => meta[k], porMeta(k, v) { meta[k] = v; J.m = true; } };
   },
@@ -2603,8 +2603,8 @@ const vacCelCaixa = {
     if (!m.ops) m.avisos = new Map(r.avisos); },
   marca(m) { const L = [...m.conf.values()].filter(r => r.i.st !== 'fora'); this.ls(m.chave + '.n', JSON.stringify({ nasc: m.meta.nasc, n: L.length, p: L.filter(r => r.i.st !== 'gravado').length })); },
   /* toda mudança passa por aqui. so = chaves que a função usa (null = todas). fn(V) muda por V e devolve o resultado; roda na memória (na hora) e de novo sobre o
-     que a transação leu, que é o que vale. Volta {r, gravou}: gravou = promessa com o resultado do que ficou guardado. direto: só na transação (pacote grande) */
-  mexe(fn, so, direto) {
+     que a transação leu, que é o que vale. Volta {r, gravou}: gravou = promessa com o resultado do que ficou guardado. direto: só na transação (pacote grande). quer(itens) = chaves dos corpos guardados que fn lê por V.corpoDe (só na transação) */
+  mexe(fn, so, direto, quer) {
     const m = this.mem(), K = so ? [...new Set(so)] : null, T = K || ['*']; let r;
     if (!direto) r = fn(this.vista(m.itens, m.avisos, { ...m.meta }));
     m.ops++; for (const k of T) m.toca.set(k, (m.toca.get(k) || 0) + 1);
@@ -2612,8 +2612,8 @@ const vacCelCaixa = {
       pede([S.a.getAll(), S.m.get('caixa'), ...(tudo ? [S.i.getAll()] : K.map(k => S.i.get(k)))], (A, M, ...R) => {
         if (!M || M.nasc !== m.meta.nasc) { const e = this.falha('O navegador apagou a caixa de entrada.'); e.apagada = true; throw e; }
         const itens = new Map((tudo ? R[0].sort((a, b) => a.o - b.o) : R.filter(Boolean)).map(x => [x.k, x])), avisos = new Map(A.map(a => [a.k, a])), meta = { ...M }; delete meta.k;
-        const V = this.vista(itens, avisos, meta), r = fn(V), J = V.J; if (J.i.size || J.a.size || J.c.size || J.m) this.grava(S, itens, avisos, meta, J);
-        return { r, itens, avisos, meta, J, tudo }; }); });
+        const faz = (...C) => { const V = this.vista(itens, avisos, meta, new Map(Q.map((k, j) => [k, C[j]]))), r = fn(V), J = V.J; if (J.i.size || J.a.size || J.c.size || J.m) this.grava(S, itens, avisos, meta, J);
+          return { r, itens, avisos, meta, J, tudo }; }, Q = quer ? quer(itens) : []; return Q.length ? pede(Q.map(k => S.c.get(k)), faz) : faz(); }); });
     const gravou = m.fila = m.fila.catch(() => { }).then(async () => {
       let x = null, er = null;
       try {
@@ -2837,17 +2837,31 @@ const vacCelCaixa = {
      Pedido da liderança e tempo entram no documento sem mudar a rev: na mesma rev vale o arquivo juntado por último (gd), e pedido que ainda não estava aqui faz o gravado voltar a faltar */
   /* identidade do pedido da liderança, a mesma aqui e na Linha 360° (cilPedFalta): tipo, quem, quando e a pergunta. Pergunta criada no celular é renumerada ao entrar na base: vale a chave dela, que não muda */
   pedK(p, lista) { const i = (Array.isArray(lista) ? lista : []).find(x => x &amp;&amp; String(x.id) === String(p.item)); return p.tipo + '|' + (p.porId || '') + '|' + (p.em || '') + '|' + (i &amp;&amp; i.chave ? '#' + String(i.chave).slice(0, 60) : String(p.item)); },
-  ckPeds: d => { const J = new Set(), R = [], t = v => String(v ?? '').trim().slice(0, 40); for (const x of (Array.isArray(d.pedidos) ? d.pedidos : []).slice(0, 50)) { if (!x || typeof x !== 'object' || !['acao', 'os'].includes(x.tipo) || J.has(x.item + '|' + x.tipo)) continue; J.add(x.item + '|' + x.tipo); R.push(vacCelCaixa.pedK({ item: x.item, tipo: x.tipo, porId: t(x.porId), em: isNaN(Date.parse(t(x.em))) ? '' : t(x.em) }, d.lista)); } return R; },
+  /* a mesma, de um pedido como veio no documento */
+  pedDe(x, lista) { const t = v => String(v ?? '').trim().slice(0, 40); return this.pedK({ item: x.item, tipo: x.tipo, porId: t(x.porId), em: isNaN(Date.parse(t(x.em))) ? '' : t(x.em) }, lista); },
+  ckPeds: d => { const J = new Set(), R = []; for (const x of (Array.isArray(d.pedidos) ? d.pedidos : []).slice(0, 50)) { if (!x || typeof x !== 'object' || !['acao', 'os'].includes(x.tipo) || J.has(x.item + '|' + x.tipo)) continue; J.add(x.item + '|' + x.tipo); R.push(vacCelCaixa.pedDe(x, d.lista)); } return R; },
   faltaPed: (tem, quer) => (quer || []).some(x => !(tem || []).includes(x)),
+  /* o documento que vale (d) com os pedidos e tempos que só o outro (o) tem. O que d já tem não muda nem se repete. De outra versão, só pedido de pergunta que d ainda tem */
+  ckSoma(d, o) { if (!o) return d; const ob = x => x &amp;&amp; typeof x === 'object', L = x => Array.isArray(x) ? x : [], Q = d.rev === o.rev ? null : new Set([...L(d.lista), ...L(d.avulsas)].filter(ob).map(x => String(x.id)).concat(L(d.cl).filter(ob).map(x => 'cl|' + x.id)));
+    const mais = (k, id) => { const T = new Set(L(d[k]).filter(ob).map(id)), F = L(o[k]).filter(x => ob(x) &amp;&amp; !T.has(id(x)) &amp;&amp; (!Q || Q.has(String(x.item)))); return F.length ? { [k]: [...L(d[k]), ...F] } : {}; };
+    const n = { ...mais('pedidos', x => this.pedDe(x, d.lista)), ...mais('tempos', x => String(x.id || JSON.stringify(x))) }; return Object.keys(n).length ? { ...d, ...n } : d; },
+  /* corpos guardados de que a soma precisa: a mesma versão com outro conteúdo, ou pedido que só um dos dois tem */
+  ckCorpos(R, itens) { return [...new Set(R.L.filter(y => y.t === 'ck').filter(({ x }) => { const i = (itens.get(x.a + ':' + x.id) || {}).i; if (!i || i.tipo !== 'ck' || i.st === 'fora' || i.semCorpo) return false; const P = this.ckPeds(x), a = i.p.peds;
+    return (x.rev === i.p.rev || this.faltaPed(a, P) || this.faltaPed(P, a)) &amp;&amp; this.soma(this.conteudo(x)) !== i.p.h; }).map(({ x }) => x.a + ':' + x.id))]; },
   encaixaCk(V, k, d, i, r, quem, agora, cx) {
-    const peds = this.ckPeds(d), p = { a: d.a, v: d.v, id: String(d.id), rev: d.rev, dia: String(d.dia || ''), turno: String(d.turno || ''), nome: String(d.nome || 'Checklist').slice(0, 80), status: String(d.status || ''), n: d.respostas.length, porId: String(d.concluidaPorId || d.criadoPorId || ''), h: this.soma(this.conteudo(d)), ...(peds.length ? { peds } : {}) },
+    const resumo = d => { const peds = this.ckPeds(d); return { a: d.a, v: d.v, id: String(d.id), rev: d.rev, dia: String(d.dia || ''), turno: String(d.turno || ''), nome: String(d.nome || 'Checklist').slice(0, 80), status: String(d.status || ''), n: d.respostas.length, porId: String(d.concluidaPorId || d.criadoPorId || ''), h: this.soma(this.conteudo(d)), ...(peds.length ? { peds } : {}) }; };
+    let p = resumo(d); const peds = p.peds,
       gd = cx.tudo ? cx.hora : Math.max(0, ...[d.pedidos, d.tempos].flatMap(L => Array.isArray(L) ? L : []).map(x => Date.parse(x &amp;&amp; (x.recebidoEm || x.em || x.criadoEm) || '') || 0));
     if (i &amp;&amp; i.st === 'fora' &amp;&amp; (i.limpo || cx.tudo &amp;&amp; !cx.volta) &amp;&amp; d.rev <= i.rev &amp;&amp; !(i.limpo &amp;&amp; this.faltaPed(i.peds, peds))) { if (i.limpo &amp;&amp; !cx.tudo) { V.por({ k, tipo: 'ck', p, gd, recebidoEm: agora, de: quem, st: 'gravado', em: i.em, por: i.por, porId: i.porId, ref: i.ref, ok: 1 }); V.corpo(k, d); } if (i.limpo) r.iguais++; else r.removidos++; return; }
     if (!i || i.st === 'fora') { V.por({ k, tipo: 'ck', p, gd, recebidoEm: agora, de: quem, st: 'pendente' }); V.corpo(k, d); r.novos++; return; }
-    const mesma = d.rev === i.p.rev; if (d.rev < i.p.rev || mesma &amp;&amp; !i.semCorpo &amp;&amp; gd < (i.gd || 0)) { r.iguais++; return; }
-    if (mesma &amp;&amp; i.p.h === p.h &amp;&amp; !i.semCorpo) { if (gd > (i.gd || 0)) V.por({ ...i, gd }); r.iguais++; return; }
-    const { semCorpo, ...j } = i; if (mesma) { const mais = this.faltaPed(i.p.peds, peds); V.por({ ...(mais ? this.semAutor(j) : j), p, gd, ...(mais &amp;&amp; i.st === 'gravado' ? { recebidoEm: agora, st: 'pendente', erros: null } : {}) }); V.corpo(k, d); if (mais &amp;&amp; i.st === 'gravado') r.atualizados++; else r.iguais++; return; }
-    V.por({ ...this.semAutor(j), p, gd, recebidoEm: agora, de: quem, st: 'pendente', erros: null }); V.corpo(k, d); r.atualizados++;
+    /* vale a maior versão e, na mesma, o arquivo juntado por último; o pedido que só o outro tem soma, em qualquer ordem de chegada. Na memória não há o corpo guardado: contam as identidades, e a transação acerta */
+    if (d.rev < i.p.rev &amp;&amp; i.semCorpo) { r.iguais++; return; }
+    const mesma = d.rev === i.p.rev, velho = d.rev < i.p.rev || mesma &amp;&amp; !i.semCorpo &amp;&amp; gd < (i.gd || 0), o = i.semCorpo ? null : V.corpoDe(k), doc = velho ? o &amp;&amp; this.ckSoma(o, d) : this.ckSoma(d, o), { semCorpo, ...j } = i;
+    p = doc ? resumo(doc) : { ...i.p }; if (!o &amp;&amp; !i.semCorpo) { const a = p.peds || [], b = ((velho ? peds : i.p.peds) || []).filter(x => !a.includes(x)); if (b.length) p.peds = [...a, ...b]; }
+    const mais = this.faltaPed(i.p.peds, p.peds);
+    if (!mais &amp;&amp; (velho || mesma) &amp;&amp; p.h === i.p.h &amp;&amp; !i.semCorpo) { if (gd > (i.gd || 0) &amp;&amp; !velho) V.por({ ...i, gd }); r.iguais++; return; }
+    if (velho || mesma) { V.por({ ...(mais ? this.semAutor(j) : j), p, gd: velho ? i.gd : gd, ...(mais &amp;&amp; i.st === 'gravado' ? { recebidoEm: agora, st: 'pendente', erros: null } : {}) }); if (doc) V.corpo(k, doc); if (mais &amp;&amp; i.st === 'gravado') r.atualizados++; else r.iguais++; return; }
+    V.por({ ...this.semAutor(j), p, gd, recebidoEm: agora, de: quem, st: 'pendente', erros: null }); V.corpo(k, doc); r.atualizados++;
   },
   /* onde o mesmo registro ficou de lado, se antes veio fora do formato ou de versão mais nova */
   deLado: y => ['x:' + ({ pa: 'paradas', ck: 'checklists' }[y.t] || y.t) + ':' + String(y.x.id).slice(0, 80), ...(y.t === 'pa' ? ['x:pa:' + String(y.x.id).slice(0, 80)] : [])],
@@ -2876,7 +2890,7 @@ const vacCelCaixa = {
   },
   poeAviso(V, r, x, agora) { const k = 'apagado:' + x.id; if (V.aviso(k)) return; V.porAviso({ k, tipo: 'apagado', ...(x.tp &amp;&amp; x.tp !== 'mt' ? { tp: x.tp } : {}), id: String(x.id), d: String(x.d || ''), t: String(x.t || ''), c: String(x.c || ''), op: String(x.op || ''), enviadoEm: String(x.enviadoEm || ''), em: String(x.em || ''), recebidoEm: agora, visto: false }); r.avisos++; },
   /* o = {volta: true}: a pessoa pediu de volta o que tinha removido (só vale para o tudo.json) */
-  poe(P, direto, o) { const R = this.desmonta(P), cx = { agora: new Date().toISOString(), de: (P.origem &amp;&amp; P.origem.n) || '', tudo: P.a === 'linha-tudo', volta: !!(o &amp;&amp; o.volta) }; cx.hora = Date.parse(cx.tudo ? P.geradoEm : cx.agora); this.separaX(R); return this.mexe(V => this.entra(V, P, R, cx), [...this.chaves(R), ...R.alteracoes.map(x => 'apagado:' + x.id)], direto); },
+  poe(P, direto, o) { const R = this.desmonta(P), cx = { agora: new Date().toISOString(), de: (P.origem &amp;&amp; P.origem.n) || '', tudo: P.a === 'linha-tudo', volta: !!(o &amp;&amp; o.volta) }; cx.hora = Date.parse(cx.tudo ? P.geradoEm : cx.agora); this.separaX(R); return this.mexe(V => this.entra(V, P, R, cx), [...this.chaves(R), ...R.alteracoes.map(x => 'apagado:' + x.id)], direto, itens => this.ckCorpos(R, itens)); },
   /* caminho das telas: só termina quando está guardado; falhou, nada entrou e o erro diz o motivo */
   async guarda(P, o) { await this.pronto(); return this.poe(P, true, o).gravou; },
   /* na hora, pela memória. O resultado só vale como guardado depois de `await r.gravou` */
@@ -21229,8 +21243,9 @@ const ParCel = {
       const o = reg &amp;&amp; reg.rev &amp;&amp; reg.assin !== assin ? this.ordem(P, reg) : ''; X.duvida = o === 'duvida' ? reg.rev + '|' + reg.assin : '';
       if (o === 'velha') { X.est = 'velha'; X.falta = ''; X.conf = []; X.cuidado = []; X.tirar = false; return X; }   /* a base tem uma edição mais nova desta parada: nada a fazer com esta */
       if (reg &amp;&amp; reg.assin === assin &amp;&amp; reg.esc === X.esc &amp;&amp; !(X.esc === 'juntar' &amp;&amp; !X.alvo)) { X.est = 'feita'; X.falta = ''; X.conf = []; } else if (X.est) return X; else if (X.fechado) X.est = 'tarde'; else X.est = X.falta ? 'falta' : 'pronta';
-      if (X.duvida) { const m = c => ((D.machines || []).find(x => String(x.code) === String(c) || x.id === c) || {}).name || c || '—', t = (e, a, b, q, k) => `${this.ESC[e] || 'sem decisão'}, ${m(k)}, ${a == null ? '—' : b == null ? U.hhmm(a) : U.range(a, b)}, líder ${this.quem(q)}`;
-        X.cuidado.push(`Há outra versão desta parada aqui, e não dá para saber qual é a mais nova (relógio do celular). Aqui: ${t(reg.esc, reg.start, reg.end, reg.decPorId, reg.equipmentId)}. Do celular: ${t(X.tirar ? '' : X.esc, X.start, X.end, dec &amp;&amp; dec.porId, dec &amp;&amp; dec.causaMaq || P.maq)}. Trocar pela do celular?`); }
+      if (X.duvida) { const m = c => ((D.machines || []).find(x => String(x.code) === String(c) || x.id === c) || {}).name || c || '—', h = x => isNaN(Date.parse(x || '')) ? '—' : new Date(x).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ''),
+          t = (e, a, b, q, k, em) => `${this.ESC[e] || 'sem decisão'}, ${m(k)}, ${a == null ? '—' : b == null ? U.hhmm(a) : U.range(a, b)}, líder ${this.quem(q)}, hora do celular ${h(em)}`, it = vacCelCaixa.item(P.a + ':' + P.id);
+        X.cuidado.push(`Há outra versão desta parada aqui, e não dá para saber qual é a mais nova (relógio do celular). Aqui: ${t(reg.esc, reg.start, reg.end, reg.decPorId, reg.equipmentId, reg.rev)}, gravada aqui ${h(reg.updatedAt || reg.createdAt)}. Do celular: ${t(X.tirar ? '' : X.esc, X.start, X.end, dec &amp;&amp; dec.porId, dec &amp;&amp; dec.causaMaq || P.maq, P.editadoEm)}, recebida ${h(it &amp;&amp; it.recebidoEm)}. Trocar pela do celular?`); }
       if (X.mudou) { const some = !vivos.length; if (X.est === 'feita') X.sumiu = some; X.cuidado.push(some ? 'Esta parada foi apagada no Lançamento. Lançar de novo?' : 'Esta parada foi mudada no Lançamento. Trocar pela do celular?'); }
       return X; };
     X.eq = null; X.code = null;
@@ -21292,10 +21307,10 @@ const ParCel = {
     const bate = e.start != null &amp;&amp; e.end != null ? (tudo ? k.ivs.some(x => U.overlap(e.start, e.end, x.i.start, x.i.end) > 0) : U.overlap(e.start, e.end, k.s, k.e) > 0) : e.intervalId ? k.ivs.some(x => x.i.id === e.intervalId) : k.ivs.some(x => x.p.id === e.productionShiftId);
     if (bate) { const h = e.start == null &amp;&amp; k.ivs.find(x => x.i.id === e.intervalId); const id = e.paradaCel || e.id; if (!R.some(c => c.id === id)) R.push({ id, txt: (h ? U.hhmm(h.i.start) + ' · ' : '') + this.rotulo(D, e) }); } } return R; },
   /* a versão P diante da que está na base, pela regra da caixa (vacCelCaixa.ordem): 'nova', 'velha', 'empate' ou 'duvida'. A hora do celular de quem decidiu nunca vale depois de quando a parada foi gravada aqui.
-     'velha' só quando a hora da base não passa da chegada desta versão; fora disso, ou se só o relógio diz que é velha, a pessoa confirma vendo as duas */
-  ordem(P, reg) { const C = vacCelCaixa, n = C.quando(P), i = C.item(P.a + ':' + P.id), chegou = Date.parse(i &amp;&amp; i.recebidoEm || '') || Date.now(), v = C.horaDita({ rev: reg.rev, chegou: reg.updatedAt || reg.createdAt }), o = C.ordem(n, v);
+     Se só o relógio de quem decidiu diz que esta é a velha (gravada aqui antes desta edição), a pessoa confirma vendo as duas */
+  ordem(P, reg) { const C = vacCelCaixa, n = C.quando(P), i = C.item(P.a + ':' + P.id), v = C.horaDita({ rev: reg.rev, chegou: reg.updatedAt || reg.createdAt }), o = C.ordem(n, v);
     if (i &amp;&amp; i.st === 'gravado' &amp;&amp; n.t < v.t &amp;&amp; Date.parse(reg.updatedAt) >= Date.parse(i.em || '')) return 'velha';   /* esta já estava na base e foi trocada depois por outra estação: superada. Trocada antes: é cópia restaurada */
-    return o === 'velha' &amp;&amp; v.t - chegou > C.FOLGA || o === 'nova' &amp;&amp; n.t < v.t ? 'duvida' : o; },
+    return o === 'nova' &amp;&amp; n.t < v.t ? 'duvida' : o; },
   /* ---- caixa de entrada (dentro de CelImp.caixa) ---- */
   /* a caixa só diz gravado quando a parada está mesmo na base: na pasta, depois da confirmação. Base trocada (conflito, backup, recarga antes de gravar) ou alvo do Juntar apagado: volta a pendente */
   naBase: () => Store.S.mode !== 'aguardando' &amp;&amp; (Store.S.mode !== 'pasta' || !(Store.S.dirty || Store.S.saving || Store.S.conflict)),
@@ -81415,70 +81430,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.5",
-      "sha256": "e910ddaef2f8d8f7c12baf3b0d05b5428bc08e339101b99f14b5660bedfba02d",
-      "bytes": 3318371
+      "sha256": "394acfb87060a3fb30b1707172a39b6bf72ca244b01dec24701949a488c064a9",
+      "bytes": 3321166
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "d19d33b1ce2ddbc677fa49f57f3c38977a3b40c69fc5c91d8298799767a8b49d",
-      "bytes": 1473477
+      "sha256": "1f6e0f83c92904bdaaeedf000943703fda61392cc16cd964fef3e19ecce210cf",
+      "bytes": 1476038
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "70b4b43f7c6a2764d0cb7ba8498b6ab26ffedfe21864dd98925d7d313826d52b",
-      "bytes": 2095528
+      "sha256": "3ad34c7133350107a11de09badbb150ee3ba942ffef288113d8cb41fc8299e1c",
+      "bytes": 2098089
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "3f134cab2999fa7489b9f0fbde48544d04f1950d21c65accf270d2c64f29d236",
-      "bytes": 1269141
+      "sha256": "3ee4e963b8211e6d27688d5cdd70d5662a4f0517765f84883f0925bdb10101e1",
+      "bytes": 1271702
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.11",
-      "sha256": "f7804cae12bcb913f55f63968afffaadb1750987071931ec9767dcb2b41aaaf0",
-      "bytes": 1201540
+      "sha256": "7baa0badfe9f9f63d08b6399305127ed3730cd334fd74bdd40f4716041ff599a",
+      "bytes": 1204101
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "d3577d2e62aed4e3b3c52e8d2cf2eb435d9cef7e07fa12e4b82fc8db3652a9f1",
-      "bytes": 1126758
+      "sha256": "ef548b84f321d6009cf58dda1a9692308e7a23e4d8f1fe63778dda245e72b74f",
+      "bytes": 1129319
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.13",
-      "sha256": "84f44a1d59e6d8b92d5bb11a9a325c41f46b91e53d9f5a0ccaf0ed9b8ba49a7e",
-      "bytes": 2021159
+      "sha256": "c78707deff7656882c846391ecde5a0c7747c206a3fc912bb19f094a7cf3ff5b",
+      "bytes": 2023720
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "046795a6eb71e52bdc39afcec4080944e02c7bcacae3a48449cdedf62dd444e4",
-      "bytes": 957525
+      "sha256": "1489ebe053a9c8db9e011aaed697871d17fa15451b41174a89892935c23e03f0",
+      "bytes": 960086
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.23",
-      "sha256": "9e6ab01c1c1cefbab5450875da835cef4636f445fe51ec3a6d6e28afd37bb9a4",
-      "bytes": 2169092
+      "sha256": "46df3349f2f5ec62a29bda27bec94dd254b434af3272d6d677be6e1833d39603",
+      "bytes": 2171653
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "9b946fbd3eaaaf89fc7645b5688b47b4eab29cbde9842cfb842cbdfac9bd8585",
+  "enginesSha256": "6d811f183e7319ea196721e847a8f08111f0460b82da5cd02a950ca2a6d30c85",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
