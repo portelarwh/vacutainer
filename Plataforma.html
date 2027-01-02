@@ -7787,7 +7787,8 @@ const NOVIDADES=[
  {v:'4.0.38',d:'2027-01-02',itens:[
   ['novo','Administração › Apps de celular › Gerar atualização: um arquivo só, com cadastro, dia, modelos, mapa e Indicadores. Suba na pasta ADM do Drive. Precisa do receptor 9.'],
   ['novo','Linha: no celular ADM, Dados e envio › Publicar agora manda a atualização para todos. Sem tocar, o Drive publica em até 15 min.'],
-  ['novo','Linha: cada celular baixa sozinho o que mudou ao abrir. Sem internet, continua com o que tem.']]},
+  ['novo','Linha: cada celular baixa sozinho o que mudou ao abrir. Sem internet, continua com o que tem.'],
+  ['novo','Quem volta ao cadastro precisa de convite novo no celular. A ficha da pessoa e a tela inicial do Linha avisam.']]},
  {v:'4.0.33',d:'2027-01-02',itens:[
   ['novo','Linha: entrada por convite no WhatsApp. A pessoa digita o código, cria uma senha de 4 números e o cadastro chega sozinho. Precisa do receptor 9.'],
   ['novo','Linha: em Dados e envio › Acesso da equipe, o ADM convida, vê quem ativou e cancela um celular.'],
@@ -11164,6 +11165,7 @@ const CargaTab={
   for(const x of rows){const m=mesDe(x);if(m!==null)fin.set(String(x.cod),m)}
   const por=new Map();for(const[c,m]of fin)if(m){if(!por.has(m))por.set(m,[]);por.get(m).push(c)}
   const r=new Map();for(const x of rows){const m=fin.get(String(x.cod))||'';if(m&amp;&amp;por.get(m).length>1)r.set(x,{m,cods:por.get(m)})}return r},
+ avisoCel:(t,x)=>t==='usuarios'&amp;&amp;x.mud&amp;&amp;x.mud.ativo&amp;&amp;x.mud.ativo.depois===true?`<div class="small warn">${CEL_VOLTA}</div>`:'',
  /* equipamentos: linhas dadas que desativam um pai, com os filhos que continuam ativos no estado resultante (gravado + lote), como o Inativar avisa */
  paiFora(D,rows){const fin=new Map((D.equipamentos||[]).map(e=>[String(e.codigo),e]));
   for(const x of rows)fin.set(String(x.cod),x.novo?x.item:{...fin.get(String(x.cod)),...Object.fromEntries(Object.entries(x.mud||{}).map(([k,m])=>[k,m.depois]))});
@@ -11176,7 +11178,7 @@ const CargaTab={
    box.innerHTML=`<h2>Importar ${esc(T.nome.toLowerCase())}</h2><p class="small muted">${esc(P.arq)} · <b>${nv}</b> novo(s) · <b>${alt}</b> alterado(s) · ${ig} igual(is) · ${pe2?`<b>${pe2}</b> só com período diferente (use a ficha) · `:''}${er?`<b style="color:var(--crit)">${er} com erro</b>`:'0 com erro'}. Só o que estiver marcado é gravado; o que não está na planilha não muda.</p>
     <div class="tw" style="max-height:56vh"><table class="cadst small"><tr><th><input type="checkbox" id="cgTodos" aria-label="Marcar todos"></th><th>Linha</th><th>Código</th><th>Situação</th><th>O que muda</th></tr>
     ${P.L.filter(x=>!x.igual||x.erros.length||(x.avisos&amp;&amp;x.avisos.length)).map(x=>{const idx=P.L.indexOf(x);return`<tr><td>${x.erros.length||x.igual?'':`<input type="checkbox" data-cg="${idx}" ${x.marcado?'checked':''} aria-label="Gravar ${esc(x.cod)}">`}</td><td class="n">${x.lin}</td><td class="mono">${esc(x.cod||'—')}</td><td>${x.erros.length?'<span class="pill crit">erro</span>':x.novo?'<span class="pill ok">novo</span>':x.igual?'<span class="pill none">só período</span>':'<span class="pill warn">alterado</span>'}</td>
-     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${pf.has(x)?`<div class="small warn">É pai de: ${esc(pf.get(x))}. Eles continuam ativos e passam a mostrar "pai desativado".</div>`:''}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
+     <td>${x.erros.length?esc(x.erros.join(' · ')):x.novo?esc(x.item.nome||'')+' <span class="muted">('+Object.keys(x.item).length+' campos)</span>':Object.entries(x.mud).map(([k,m])=>`<div><b>${esc(lab(k))}</b>: ${esc(this.txt(col(k),m.antes))} → <b>${esc(this.txt(col(k),m.depois))}</b></div>`).join('')}${this.avisoCel(P.t,x)}${pf.has(x)?`<div class="small warn">É pai de: ${esc(pf.get(x))}. Eles continuam ativos e passam a mostrar "pai desativado".</div>`:''}${x.avisos&amp;&amp;x.avisos.length?`<div class="small muted">Período diferente do vigente (${esc(x.avisos.map(lab).join(', '))}): a vigência gravada não muda; use a ficha.</div>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Nada muda: a planilha é igual ao cadastro.</td></tr>'}</table></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="cgCanc">Cancelar</button><button class="b p" id="cgOk" ${sel?'':'disabled'}>Gravar ${sel} item(ns)</button></div>`;
    box.querySelectorAll('[data-cg]').forEach(c=>c.onchange=()=>{P.L[+c.dataset.cg].marcado=c.checked;draw()});
    const tt=box.querySelector('#cgTodos');tt.onchange=()=>{P.L.forEach(x=>{if(!x.erros.length&amp;&amp;!x.igual)x.marcado=tt.checked});draw()};
@@ -11291,6 +11293,8 @@ const pget=(o,p)=>String(p).split('.').reduce((a,k)=>a==null?a:a[k],o);
 function pset(o,p,v){const ks=String(p).split('.');let a=o;for(let i=0;i<ks.length-1;i++){if(a[ks[i]]==null)a[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{};a=a[ks[i]]}a[ks[ks.length-1]]=v}
 const inpRaw=(p,k,v,e,extra='')=>k==='bool'?`<input type="checkbox" data-p="${p}" data-k="bool" ${v?'checked':''}${e?'':' disabled'}>`:`<input ${k==='num'||k==='int'?`type="number" step="${k==='int'?1:'any'}"`:''} data-p="${p}" data-k="${k==='num'||k==='int'?k:'txt'}" value="${esc(v??'')}"${e?'':' disabled'} ${extra}>`;
 const selRaw=(p,opts,v,e)=>`<select data-p="${p}" data-k="txt"${e?'':' disabled'}><option value=""></option>${opts.map(x=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(p==='paginaInicial'?rotuloInicial(x):x)}</option>`).join('')}${v&amp;&amp;!opts.map(String).includes(String(v))?`<option selected>${esc(v)}</option>`:''}</select>`;
+/* quem volta ao cadastro não volta sozinho ao Linha: o celular dela está parado desde que recebeu o cadastro sem ela (PERF.sit, no Linha) */
+const CEL_VOLTA='<b>O celular desta pessoa não volta sozinho.</b> Gere a atualização e mande um convite novo: no celular ADM, Linha › Dados e envio › Acesso da equipe.';
 const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
  pode(silent){return Cad.podeEditarAssunto(admAssuntoDe(this.t||Cad.ui.sec),silent)},
  aberta(){const m=$('#coreModal');return!!(m&amp;&amp;m.classList.contains('on')&amp;&amp;Modal.owner==='ficha'&amp;&amp;this.t)},
@@ -11327,6 +11331,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
    ${W.substituidoPor?`<span class="pill warn">substituído por&amp;nbsp;<a href="#cadastros/${t}/${encodeURIComponent(W.substituidoPor)}">${esc(W.substituidoPor)}</a></span>`:''}${W.substitui?`<span class="pill">substitui&amp;nbsp;<a href="#cadastros/${t}/${encodeURIComponent(W.substitui)}">${esc(W.substitui)}</a></span>`:''}
    <span style="flex:1"></span>${!this.novo&amp;&amp;t==='equipamentos'?formBtn(this.cod):''}${e&amp;&amp;!this.novo&amp;&amp;t==='paradas'?'<button class="b sm" id="fDup" title="Abre um código novo com os mesmos dados deste. Troque o código e o nº (e o que mais for diferente) e clique em Criar.">Duplicar</button>':''}${this.novo?'':'<button class="b sm" id="fLink">Copiar link</button>'}${e&amp;&amp;!this.novo&amp;&amp;t!=='bom'?(at?'<button class="b sm" id="fSubst">Substituir código…</button><button class="b sm d" id="fInat">Inativar…</button>':'<button class="b sm" id="fReat">Reativar</button>'):''}</div>`;
   if(this.novo&amp;&amp;this.dupDe)h+=`<div class="note">Cópia de <b class="mono">${esc(this.dupDe)}</b>: troque o código e o nº (e o que mais for diferente) e clique em Criar. Sem alterar, a gravação é recusada (código e nº repetidos).</div>`;
+  if(at&amp;&amp;!this.novo&amp;&amp;t==='usuarios'&amp;&amp;this.voltou===t+'/'+this.cod)h+=`<div class="note w" id="fCelVolta" role="status">${CEL_VOLTA}</div>`;
   if(!e&amp;&amp;this.dirty)h+='<div class="note w">A edição foi bloqueada. Desbloqueie para salvar o que você mudou nesta ficha.</div>';
   else if(!e&amp;&amp;!this.novo)h+=`<div class="note w">Somente leitura: ${esc(Cad.motivoEdicao()||'edição bloqueada')}. ${!Lock.ok()&amp;&amp;Cad.D&amp;&amp;(Store.mode==='pasta'||Store.mode==='teste')?'<button class="b sm p" onclick="cadDesbloquear(()=>Ficha.reabrir())">Desbloquear edição</button>':''}</div>`;
   if(Lock.ok()&amp;&amp;D.seguranca&amp;&amp;D.seguranca.trocar)h+='<div class="note w">Troque a senha inicial em Cadastros › Segurança para liberar a edição.</div>';
@@ -11556,7 +11561,7 @@ const Ficha={t:null,cod:null,orig:null,W:null,novo:false,edit:false,dirty:false,
   const it=cadItem(this.t,this.cod),U=cadUsos(this.t,this.cod).filter(u=>u.ativo);if(U.length&amp;&amp;!confirm(`Ainda usado por ${U.length} item(ns) ativo(s): ${U.slice(0,6).map(u=>u.cod).join(', ')}${U.length>6?'…':''}. Inativar mesmo assim?`))return;
   const F=this.filhosAtivos();if(F&amp;&amp;!confirm(`Este equipamento é pai de: ${F}. Eles continuam ativos e passam a mostrar "pai desativado". Desativar mesmo assim?`))return;
   Cad.op({acao:'inativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:false},inativadoEm:{antes:it.inativadoEm??null,depois:todayISO()}},motivo:mot});this.recarregar()},
- reativar(){if(!Ficha.pode())return;const it=cadItem(this.t,this.cod);Cad.op({acao:'reativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:true},inativadoEm:{antes:it.inativadoEm??null,depois:null}},motivo:this.mot()||null});this.recarregar()},
+ reativar(){if(!Ficha.pode())return;const it=cadItem(this.t,this.cod);Cad.op({acao:'reativação',tipo:this.t,codigo:this.cod,mudancas:{ativo:{antes:it.ativo??null,depois:true},inativadoEm:{antes:it.inativadoEm??null,depois:null}},motivo:this.mot()||null});this.voltou=this.t+'/'+this.cod;this.recarregar()},
  substituir(){if(!Ficha.pode())return;const mot=this.mot();if(!mot){this.erro('Informe o <b>motivo</b> da troca de código.');$('#fMot').focus();return}
   const novo=(prompt(`O código é imutável: trocar = inativar ${this.cod} e criar o novo com os mesmos dados.\nNovo código:`)||'').trim();if(!novo)return;
   const it=cadItem(this.t,this.cod),n=clone(it);n[kOf(this.t)]=novo;n.ativo=true;delete n.inativadoEm;delete n.substituidoPor;n.substitui=this.cod;
@@ -75875,8 +75880,8 @@ window.VAC_DATA=(()=>{
  /* 2.15.0 · Gestão (14/12/2026): base do aparelho com os dias da fábrica (IndexedDB linha-gestao, 90 dias). Cada parte do dia
     (plataforma + estado, que vêm da plataforma; equipe, que vem dos backups do Drive) só é trocada por uma versão mais nova. */
  const GES={MAX:90,DB:null,
-  db(){return this.DB||(this.DB=new Promise((ok,no)=>{if(!window.indexedDB)return no(new Error('sem IndexedDB'));const q=indexedDB.open('linha-gestao',1);
-   q.onupgradeneeded=()=>q.result.createObjectStore('dias',{keyPath:'dia'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}))},
+  db(){return this.DB||(this.DB=new Promise((ok,no)=>{if(!window.indexedDB)return no(new Error('sem IndexedDB'));const q=indexedDB.open('linha-gestao',1),solta=()=>{this.DB=null};   /* conexão que não abriu ou caiu: a próxima leitura abre outra */
+   q.onupgradeneeded=()=>q.result.createObjectStore('dias',{keyPath:'dia'});q.onsuccess=()=>{q.result.onclose=solta;ok(q.result)};q.onerror=()=>{solta();no(q.error)}}))},
   async op(modo,fn){const db=await this.db();return new Promise((ok,no)=>{const t=db.transaction('dias',modo),st=t.objectStore('dias');let r;try{r=fn(st)}catch(e){return no(e)}
    t.oncomplete=()=>ok(r&amp;&amp;'result' in r?r.result:r);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||new Error('gravação interrompida'))})},
   vazio(d){return{dia:d,plataforma:null,plataformaEm:'',estado:null,estadoEm:'',equipe:{mt:[],mm:[],rt:[]},equipeEm:'',geradoEm:''}},
@@ -76154,7 +76159,7 @@ window.VAC_DATA=(()=>{
   /* põe a parte no lugar dela. true = entrou; false = o celular já tem igual ou mais nova. Lança o motivo; e.serve = tente de novo depois */
   async por(k,o){if(!o||o.a!=='linha-'+k||o.v!=null&amp;&amp;+o.v!==1)throw Error(o&amp;&amp;+o.v>1?'precisa da versão nova do app Linha':'o arquivo não é o esperado');
    try{const r=await QR.aplicar(o);if(k==='gestao')GES.marcar('drive');return!/já estavam/.test(r[0]||'')}
-   catch(e){const m=String(e&amp;&amp;e.message||e);if(/anterior|mais antigo/.test(m))return false;throw Object.assign(Error(/quota/i.test((e&amp;&amp;e.name||'')+m)||/não coube/.test(m)?'não coube neste celular. Libere espaço':m),{serve:/quota|não coube/i.test((e&amp;&amp;e.name||'')+m)})}},
+   catch(e){const m=String(e&amp;&amp;e.message||e);if(/anterior|mais antigo/.test(m))return false;throw Object.assign(Error(/quota/i.test((e&amp;&amp;e.name||'')+m)||/não coube/.test(m)?'não coube neste celular. Libere espaço':m),{serve:typeof DOMException==='function'&amp;&amp;e instanceof DOMException||/quota|não coube|sem IndexedDB|gravação interrompida/i.test((e&amp;&amp;e.name||'')+m)})}},   /* falha de gravação do celular não é arquivo ruim: tenta de novo depois */
   async rodar(){if(this.rodando)return this.rodando;if(!GD.cfg().ok||navigator.onLine===false)return{novas:[],erro:'rede'};if(!Object.keys(this.NOME).some(k=>this.quer(k)))return{novas:[],erro:''};   /* nenhuma parte é deste celular: nem o índice é pedido */
    this.abriu=true;this.rodando=(async()=>{const s=this.est(),r={novas:[],erro:''};s.tent=Date.now();this.grava(s);let I=null;
     const le=async(n,nomes)=>{const x=await GD.post({acao:'ler',sub:'Gestao',nome:n},this.tok(nomes));return x?String(x.conteudo||''):null},semDrive=e=>/sem conexão|demorou/.test(e.message||'');
@@ -76701,7 +76706,12 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   if(local===null&amp;&amp;bkUrlOk(b.url)&amp;&amp;b.token&amp;&amp;!bkGravar({url:b.url,token:b.token,auto:true,arq:true,ap:'',metaEm:m.geradoEm||''}))return;
   try{localStorage.setItem('linha.meta',JSON.stringify(metaPublica(m)))}catch(e){bkAviso='Não foi possível atualizar o cadastro local. Confira o espaço.'}
  }
+ /* GERAR-ATUALIZACAO · arquivo ou QR da plataforma com data adiantada seguraria os certos até essa data chegar: recusado. Folga de 1 h, a mesma das marcas do lembrete. Pelo Drive quem confere é o receptor */
+ const naHora=o=>{if(!o||typeof o!=='object'||!/^linha-(atualizacao|cadastro|dia|modelos|mapa|gestao|os)$/.test(o.a))return;
+  for(const x of[o,...(o.a==='linha-atualizacao'&amp;&amp;o.partes&amp;&amp;typeof o.partes==='object'?Object.values(o.partes):[])]){const em=x&amp;&amp;(x.a==='linha-cadastro'?x.meta&amp;&amp;x.meta.geradoEm:x.geradoEm);
+   if(Date.parse(em)>Date.now()+36e5)throw Error('A data deste arquivo está à frente do relógio deste celular ('+VER.quando(em)+'). Acerte a hora do computador ou do celular e gere de novo. Nada foi trocado.')}};
  async function receberSeguro(o){
+  naHora(o);
   if(!o?.drivePrivado)return QR.aplicar(o);
   if(!['linha-cadastro','linha-dados'].includes(o.a))throw Error('Pacote privado inválido.');
   if(ACE.chave()){const ok=QR.aplicar(o);ok.drive='Este celular já tem acesso próprio. O Drive não mudou.';return ok}
@@ -77402,7 +77412,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
      ativação e não traz a pessoa: só o cadastro. 'vazio': o perfil não tem nenhum módulo, só o cadastro, de onde vem o perfil corrigido. Sem pessoa definida ou sem lista de gente: 'ok', como antes */
   sit(){const e=ACE.eu(),id=e?e.porId:ls.get('linha.eu').trim(),b=this.base();if(!id||!b.gente.length)return e&amp;&amp;!metaAtual().geradoEm?'espera':'ok';const u=this.eu(id);if(!u)return e&amp;&amp;!(Date.parse(b.geradoEm)>Date.parse(e.em))?'espera':'fora';
    return!u.perfil||u.perfil.celular.par===true||this.MODS.some(k=>M[k]&amp;&amp;u.perfil.celular[k]!==false)?'ok':'vazio'},
-  deve(){return!!this.gente().length&amp;&amp;!this.eu()&amp;&amp;ls.get('linha.eu.depois')!=='1'},
+  deve(){if(ACE.eu()&amp;&amp;this.sit()==='fora')return false;   /* com a chave de quem saiu, escolher outra pessoa não devolve o acesso */
+   return!!this.gente().length&amp;&amp;!this.eu()&amp;&amp;ls.get('linha.eu.depois')!=='1'},
   visiveis(L=this.MODS){return L.filter(k=>M[k]&amp;&amp;this.ve(k))},
   /* o único módulo do perfil: abre direto uma vez por abertura do app (abrir() marca linha.aberto) */
   so(){let ja='';try{ja=sessionStorage.getItem('linha.aberto')}catch(e){}const v=this.eu()&amp;&amp;!ja?this.visiveis(this.TRAB):[];return v.length===1?v[0]:''},
@@ -78105,7 +78116,7 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   cab:(t,s)=>`<header><h1 class="pfh" tabindex="-1">${esc(t)}</h1><p class="sub">${esc(s)}</p></header>`,
   por(h){pararTx();const el=document.getElementById('vl');el.innerHTML=h;scrollTo(0,0);el.querySelector('h1').focus({preventScroll:true});return i=>document.getElementById(i)},
   entrar(trocar){const e=this.eu(),c=this.conv();let id=c.id||'';
-   if(e&amp;&amp;!trocar&amp;&amp;!this.est().fora){const g=this.por(this.cab('Este celular já está ativo','Acesso de '+this.nome(e.porId)+'.')+`<div class="aviso">Entrar com outro convite troca o acesso deste celular. O que já foi lançado fica guardado.</div><button class="bt pri" id="canc">Continuar como está</button><button class="bt" id="acTroca">Entrar com outro convite</button>`);
+   if(e&amp;&amp;!trocar&amp;&amp;!this.est().fora&amp;&amp;PERF.sit()!=='fora'){const g=this.por(this.cab('Este celular já está ativo','Acesso de '+this.nome(e.porId)+'.')+`<div class="aviso">Entrar com outro convite troca o acesso deste celular. O que já foi lançado fica guardado.</div><button class="bt pri" id="canc">Continuar como está</button><button class="bt" id="acTroca">Entrar com outro convite</button>`);
     g('canc').onclick=()=>this.sair();g('acTroca').onclick=()=>this.entrar(true);return}
    if(PWA.ios()&amp;&amp;!this.tela())return this.iphone(id);
    const url=this.url(),g=this.por(this.cab('Entrar no Linha',id?'Convite recebido. Falta o código e a sua senha.':'Use o convite que o ADM mandou no WhatsApp.')+(url?'':'<div class="aviso" role="alert">Esta página está sem o endereço do Drive. Avise o ADM.</div>')+
@@ -78163,9 +78174,11 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* ao abrir e ao voltar o sinal: o cadastro que faltou na ativação */
   async falta(){if(!this.eu()||this.est().carga||this.est().fora||navigator.onLine===false||Date.now()-(this.fEm||0)<10*60e3)return;this.fEm=Date.now();const a=semCad();if(!await this.carga()&amp;&amp;a&amp;&amp;document.getElementById('semcad')&amp;&amp;!document.getElementById('bkm'))menu()},
   /* faixa do menu e botão de Dados e envio */
-  aviso(){const bt=t=>'<button type="button" class="bt" id="acIr">'+t+'</button>';if(this.chave())return this.est().fora?'<div class="aviso" id="acAviso" role="alert"><p>O acesso deste celular foi cancelado. O que você lançou fica guardado aqui. Peça um convite novo ao ADM.</p>'+bt('Entrar com convite')+'</div>':'';
+  aviso(){const bt=t=>'<button type="button" class="bt" id="acIr">'+t+'</button>';if(this.chave())return this.est().fora?'<div class="aviso" id="acAviso" role="alert"><p>O acesso deste celular foi cancelado. O que você lançou fica guardado aqui. Peça um convite novo ao ADM.</p>'+bt('Entrar com convite')+'</div>':this.parado(bt);if(PERF.sit()==='fora')return this.parado(bt);
    return this.url()&amp;&amp;(this.conv().id||!bkAtivo()&amp;&amp;semCad())?'<div class="aviso" id="acAviso">'+bt('Entrar com convite')+'</div>':''},
-  linha(){return(this.adm()||GD.adm()?'<button class="mod c" id="acEquipe"><i style="background:var(--man)">✉</i><div><b>Acesso da equipe</b><span>Convites e celulares ativos</span></div></button>':'')+(this.adm()?'<button class="mod c" id="acPublica"><i style="background:var(--ac)">⇪</i><div><b>Publicar agora</b><span>Atualização da plataforma para os celulares</span></div></button>':'')+(this.chave()&amp;&amp;!this.est().fora||!this.url()?'':'<button class="bt" id="acEntra">Entrar com convite</button>')},
+  /* quem saiu do cadastro não volta sozinho (segurança): a tela diz por quê e como */
+  parado(bt){return PERF.sit()!=='fora'?'':'<div class="aviso" id="acAviso" role="alert"><p><b>Seu acesso está parado.</b> Seu ID não está no cadastro, e este celular não recebe mais os dados da plataforma. Para voltar, peça ao ADM um convite novo ou o cadastro por QR.</p>'+(this.url()?bt('Entrar com convite'):'')+'</div>'},
+  linha(){return(this.adm()||GD.adm()?'<button class="mod c" id="acEquipe"><i style="background:var(--man)">✉</i><div><b>Acesso da equipe</b><span>Convites e celulares ativos</span></div></button>':'')+(this.adm()?'<button class="mod c" id="acPublica"><i style="background:var(--ac)">⇪</i><div><b>Publicar agora</b><span>Atualização da plataforma para os celulares</span></div></button>':'')+(this.chave()&amp;&amp;!this.est().fora&amp;&amp;PERF.sit()!=='fora'||!this.url()?'':'<button class="bt" id="acEntra">Entrar com convite</button>')},
   ligarLinha(m){const a=m.querySelector('#acEquipe'),b=m.querySelector('#acEntra'),c=m.querySelector('#acPublica');if(c)c.onclick=()=>{bkFecha();this.publicar()};if(a)a.onclick=()=>{bkFecha();this.equipe()};if(b)b.onclick=()=>{bkFecha();this.entrar(true)}},
   /* o acesso é de uma pessoa: o Drive recusa o que outra lançar com ele */
   outra(nome){const e=this.eu(),m=bkModal(`<h2 id="acT">Este celular é de ${esc(this.nome(e.porId))}</h2><p>Para ${esc(nome||'outra pessoa')} usar, entre com o convite dela. O que já foi lançado fica guardado.</p><button class="bt pri" id="acIrC">Entrar com convite</button><button class="bt" id="canc">Cancelar</button>`,{nome:'acT',esc:()=>bkFecha()});
@@ -78199,15 +78212,15 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    m.querySelector('#canc').onclick=bkFecha;m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>this.gerar(id,b.dataset.p))},
   /* Entrega 10 · Publicar agora: o receptor confere o atualizacao.json da pasta ADM e publica em Gestao/. Sem isso ele faz sozinho a cada 15 min */
   PE:{ilegivel:'o arquivo não abriu. Pode ter subido pela metade: suba de novo',leitura:'o Drive não entregou o arquivo agora. Tente de novo',formato:'o arquivo não é o esperado. Gere de novo na plataforma',versao:'é de uma versão mais nova que o receptor. Atualize o receptor',
-   data:'a data está errada ou no futuro. Acerte o relógio do computador e gere de novo',antiga:'a que está publicada é mais nova',assinatura:'os modelos não têm a assinatura certa. Confira a Chave dos modelos na plataforma e gere de novo',credencial:'o arquivo leva a chave do Drive e não pode ser publicado. Gere de novo na plataforma',
+   data:'a data está errada ou no futuro. Acerte o relógio do computador e gere de novo',antiga:'a que está publicada é mais nova',rev:'este cadastro é mais antigo que o publicado (revisão menor). Abra a plataforma na pasta certa, confira o cadastro e gere de novo',assinatura:'os modelos não têm a assinatura certa. Confira a Chave dos modelos na plataforma e gere de novo',credencial:'o arquivo leva a chave do Drive e não pode ser publicado. Gere de novo na plataforma',
    grande:'o arquivo é grande demais',desconhecida:'o receptor não conhece esta parte. Atualize o receptor'},
   pubErro(r){return r.erro==='rede'?'O Drive não respondeu. Confira o sinal e tente de novo.':r.erro==='antigo'?'O receptor do Drive ainda é de versão anterior. Publique a versão 9.':r.erro==='invalido'?'O arquivo não serve. Gere de novo na plataforma.':this.txt(r)},
   pubQuando:iso=>VER.quando(iso).replace(/\/\d{4} /,' '),
-  pubLinhas(r){const P=r.partes||{};return Object.entries(ATU.NOME).filter(([k])=>P[k]).map(([k,n])=>{const x=P[k],q=this.pubQuando(x.geradoEm),y=x.ok?x.recusada:x,m=y?this.PE[y.erro]||'não foi aceita':'';
+  pubLinhas(r){const P=r.partes||{};return Object.entries(ATU.NOME).filter(([k])=>P[k]).map(([k,n])=>{const x=P[k],q=this.pubQuando(x.geradoEm),y=x.ok?x.recusada:x,m=y?this.PE[y.erro]||'não foi aceita ('+String(y.erro||'sem motivo').slice(0,60)+')':'';
    return{k,ok:!!x.ok&amp;&amp;!y,t:n+': '+(x.ok?'publicado, de '+q:'')+(x.ok&amp;&amp;y?'. Um arquivo mais novo foi recusado: ':'')+(y?m+'.'+(x.ok?'':q?' Continua a de '+q+'.':' Ainda não há nenhuma publicada.'):'')}})},
   async publicar(){const cab=this.cab('Publicar agora','Manda aos celulares o atualizacao.json que está na pasta ADM do Drive.'),g=this.por(cab+`<ol class="aco"><li>Na plataforma: Administração › Apps de celular › <b>Gerar atualização</b>.</li><li>Suba o arquivo na pasta <b>ADM</b> do Drive.</li><li>Toque em <b>Publicar agora</b>.</li></ol>
     <button class="bt pri" id="puOk">Publicar agora</button><p id="acMsg" role="status"></p><div class="acl" id="puL"></div><p class="sub" id="puAuto"></p><button class="bt" id="volta">Voltar</button>`),tok=bkCfg().token;g('volta').onclick=menu;
-   const pinta=(r,t)=>{const L=document.getElementById('puL');if(L)L.innerHTML=(t?'<h2 class="sub">'+esc(t)+'</h2>':'')+this.pubLinhas(r).map(x=>`<div class="aci" data-parte="${x.k}" data-ok="${x.ok?1:0}">${x.ok?'✓':'✕'} ${esc(x.t)}</div>`).join('')+(r.recusados||[]).map(x=>`<div class="aci" data-recusado="1">✕ ${esc(x.arquivo+': '+(this.PE[x.erro]||'não serve')+'.')}</div>`).join('')};
+   const pinta=(r,t)=>{const L=document.getElementById('puL');if(L)L.innerHTML=(t?'<h2 class="sub">'+esc(t)+'</h2>':'')+this.pubLinhas(r).map(x=>`<div class="aci" data-parte="${x.k}" data-ok="${x.ok?1:0}">${x.ok?'✓':'✕'} ${esc(x.t)}</div>`).join('')+(r.recusados||[]).map(x=>`<div class="aci" data-recusado="1">✕ ${esc(x.arquivo+': '+(this.PE[x.erro]||'não serve ('+String(x.erro||'sem motivo').slice(0,60)+')')+'.')}</div>`).join('')};
    g('puOk').onclick=async()=>{if(this.indo)return;this.indo=true;const b=g('puOk'),m=t=>{const p=document.getElementById('acMsg');if(p)p.textContent=t};b.disabled=true;b.textContent='Publicando…';m('');let r;try{r=await this.post('admPublicar',{},tok)}finally{this.indo=false;b.disabled=false;b.textContent='Publicar agora'}
     if(r.ok){pinta(r);const ruim=this.pubLinhas(r).some(x=>!x.ok)||(r.recusados||[]).length;m(ruim?'Publicado em parte. Veja abaixo.':r.repetido?'Nada novo: o último arquivo já estava publicado.':'Publicado. Os celulares baixam ao abrir.');GD.atualizar();return}
     if(r.erro==='invalido'&amp;&amp;r.recusados)pinta(r);m(r.erro==='ausente'?'Não há atualizacao.json na pasta ADM do Drive. Suba o arquivo e toque de novo.':r.erro==='invalido'?'Nenhum arquivo da pasta ADM serve. Nada mudou nos celulares.':r.erro==='rede'?'O Drive não respondeu. Pode ter publicado mesmo assim: toque de novo para conferir.':this.pubErro(r))};
@@ -81313,14 +81326,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.27",
-      "sha256": "7b41e8fe4fca0bdb8cf539fab0c0cfa29c6ef6df599f5f99fecd20fde5ef4703",
-      "bytes": 2111753
+      "sha256": "28dee41dc3c6bb81c42a5683bd8cc79537798ce7b9cc9e4e176f8c7743b5d207",
+      "bytes": 2112522
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "769b29a1061d7f3c95bfd56a92f007346f17009daa06b2dacd5da1e2d4dda3a9",
+  "enginesSha256": "54540269060d870fc38df74704d1321af7d4313a623f4e3866248404dcf28080",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"

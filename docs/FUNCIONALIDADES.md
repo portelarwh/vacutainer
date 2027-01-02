@@ -126,15 +126,18 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Os celulares** leem `Gestao/atualizacao.json` ao abrir, ao voltar para o app e de tempos em tempos (no máximo uma vez a cada 5 min) e baixam só a parte que mudou, conforme o perfil. Cadastro e dia vão para todo celular com a chave do convite ou o token, também o que só tem a Operação. Sem nenhuma parte para ele, o celular nem pergunta. O mais novo vence; cortado, recusado ou sem rede, fica o que já estava.
 - **Quem baixa o quê** (`PERF.sit`, vale também para o que já vinha de `Gestao/` e para a ativação do convite):
   - Perfil sem nenhum módulo: só o índice e o cadastro, que traz o perfil corrigido.
-  - Pessoa fora do cadastro (inativa): nada, nem pedindo à mão. Volta com o cadastro pelo QR ou com convite novo.
+  - Pessoa fora do cadastro (inativa): nada, nem pedindo à mão. Não volta sozinha, por segurança: volta com convite novo ou com o cadastro pelo QR ou arquivo. A tela inicial diz "Seu acesso está parado" e como voltar; ao reativar a pessoa, a ficha e a carga por tabela (Administração) lembram do convite novo. Com a chave do convite, escolher outra pessoa no aparelho não devolve o acesso.
   - Ativou o convite e ainda não consta no cadastro publicado: só o cadastro, até constar.
   - Chave cancelada ou token trocado: o receptor recusa. Com convite novo, volta.
   - Para cortar também o checklist do turno e os envios de quem saiu, cancele o celular em Acesso da equipe.
 - **Sobre a versão › Dados do Drive:** de quando são os dados e o que não entrou.
 - **Plano B:** o mesmo arquivo, ou o QR dele, lido no celular. No ADM, também publica no Drive.
+- **Data adiantada:** arquivo ou QR da plataforma mais de 1 h à frente do relógio do celular é recusado inteiro, com o motivo. Pelo Drive, quem confere é o receptor.
+- **Falha de gravação no celular** não é arquivo ruim: a parte não fica marcada como "não serve" e entra na próxima rodada.
+- **Recusa do receptor:** motivo e saída por parte, inclusive cadastro de revisão menor (código `rev`). Código que o app não conhece aparece escrito.
 - **Versões misturadas:** app antigo continua recebendo mapa, modelos e dias, mas não cadastro nem dia sozinho. Receptor antigo: nada quebra e Publicar agora pede o receptor 9.
 - **Só no celular:** `linha.atual`. Nenhum campo novo nas bases.
-- **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node), `gerar-atualizacao-pasta` e `gerar-atualizacao-perfil`.
+- **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node), `gerar-atualizacao-pasta`, `gerar-atualizacao-perfil` e `gerar-atualizacao-saidas`.
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
