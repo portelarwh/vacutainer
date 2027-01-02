@@ -11,10 +11,21 @@ Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada en
 - **Quem refaz o resumo:** a página Paradas, sozinha, ao abrir, ao voltar e a cada minuto, só quando o bloco muda. Sem conseguir ler as ações ou a Produção, mantém o publicado.
 - **Sem dado:** ação de outra origem, janela aberta, cobertura incompleta, Paradas ausente, antigo ou ilegível. A tela diz o motivo e ainda deixa responder. Nunca mostra zero.
 - **Resposta:** no campo que já existia, `acoes[].eficacia` (`eficaz` = funcionou, `sem` = não funcionou). Quem, quando e os números vistos ficam no histórico (evento `eficácia`, com `porId`, `em` e `motivo`). Exemplo: `eficacia: "eficaz"`, `motivo: "Antes 4,2 → depois 0,8 ocorrências por 100 h"`. Permissão: a de lançar em Iniciativas.
-- **Duas estações:** a base é relida antes de gravar. Se a outra já respondeu, nada muda e a tela diz quem foi. Se a pessoa mudou na espera ou a base não pôde ser lida, a resposta não é guardada.
+- **Duas estações:** a base é relida antes de gravar. Se a outra já respondeu, nada muda e a tela diz quem foi; respostas juntas ou sem a pasta seguem a DECISAO-DUPLA, abaixo. Se a pessoa mudou na espera ou a base não pôde ser lida, a resposta não é guardada.
 - **Reaberta e concluída de novo:** a resposta anterior sai do campo e fica no histórico; a pergunta volta 30 dias depois.
 
 Testes: `acao-eficaz`, `autor-na-espera` (inic-funcionou), `tparadas_confiabilidade`.
+
+## DECISAO-DUPLA · Duas pessoas decidem a mesma coisa na ação · plataforma 4.0.37, 02/01/2027
+
+- **Vale para:** eficácia (botões e lista), situação, prazo (Adiar) e responsável (Transferir e Editar), em Iniciativas.
+- **Regra:** a decisão só entra se o campo na pasta ainda é o que a pessoa viu. Senão fica a que já estava. Vale também para quem decidiu sem a pasta e reconectou depois, e para a gravação coberta por outra estação.
+- **Tela:** quem chegou depois vê em Ações, no alto, **Outra pessoa decidiu antes**: a escolha dele, a que está na pasta, quem e quando. Escolhe **Ficar com** ou **Trocar para**. Trocar relê a pasta e grava uma decisão nova; as duas ficam no histórico. Mesma decisão das duas: nada a escolher, um registro só.
+- **Ação reaberta ou concluída de novo** antes de a resposta chegar: a resposta não entra e não há Trocar.
+- **Onde fica:** nada novo na base. A operação da fila leva `se` (o valor visto); o aviso fica neste navegador, por pasta (`inic.recusas`), até a escolha. A decisão recusada não entra no histórico da ação.
+- **Limite:** nos outros campos (prioridade, progresso, suporte, texto) vale a última gravação, como antes (PENDENCIAS, INIC-CAMPO-DUPLO).
+
+Teste: `acao-decisao-dupla`.
 
 ## REUNIAO-PAUTA · Sugestões para a pauta · plataforma 4.0.37, 02/01/2027
 
@@ -22,13 +33,13 @@ Na Reunião diária, até 5 sugestões do dia (ou do turno), uma de cada tipo e 
 
 | Assunto | De onde vem |
 |---|---|
-| Acidente ou QN | Produção, `exports.sqdcp.turnos`; só a contagem, sem o resumo do acidente |
+| Acidente ou QN | Produção, `exports.sqdcp`: no dia, o total de `porDia`, igual ao SQDCP (o mesmo número de QN em dois turnos conta uma vez); no turno, `turnos`. Só a contagem, sem o resumo do acidente |
 | Maior parada | a primeira de "Maiores paradas", na mesma tela |
 | Turno abaixo da meta | Produção, `porDiaTurno`: `oee` menor que `oeeMeta` |
-| Ação vencida | Iniciativas, a mesma contagem do cartão Ações (na data de hoje) |
+| Ação vencida | Iniciativas, a mesma contagem do cartão Ações (na data de hoje), com o nome atual do responsável |
 | NOK sem ação | Linha 360°, `cil.desafios.semOS`: desafio de qualidade reprovado sem anomalia nem OS, até o dia escolhido |
 
-- **Nada entra sozinho.** "+ Pauta" cria um item comum em `reunioes[dia|recorte].itens`, sem campo novo. O `id` é fixo por assunto (`s:parada:EQ03:FME`), então duas estações não repetem o item; o que já está na pauta sai das sugestões.
+- **Nada entra sozinho.** "+ Pauta" cria um item comum em `reunioes[dia|recorte].itens`, sem campo novo. O `id` é fixo por assunto e por parte (`s:parada:EQ03:FME`, `s:turno:T1+T3`, `s:seg:a1+q2`). O que já está na pauta sai das sugestões e é conferido de novo na hora de gravar, sobre a base relida: se a outra estação pôs T1, só entra T3.
 - **Sem dado** aparece com o motivo, separado de "nenhuma sugestão nova". Dia lançado pelo total não tem turno para comparar.
 - **Limite:** o NOK do checklist do turno não é publicado para a Administração e não entra.
 
@@ -1015,7 +1026,8 @@ Antes, com a leitura recusada por um instante, a página seguia com a cópia do 
 - **Comentário da OS:** o texto ainda não apontado volta ao campo depois da releitura ou do cadastro novo, só na mesma OS e com a mesma pessoa.
 - **Produção (PROD-CLIQUE-REDESENHO):** o redesenho depois de gravar, do cadastro lido e da base de outra estação também espera soltar. Troca de pessoa ou de pasta e escolha numa lista redesenham na hora. Vale também para a tela que ficou adiada enquanto a pessoa digitava, a virada da hora e as leituras que chegam depois (Ordens, gel, SQDCP). O clique que esperou abre a janela com o que está na base agora, mesmo que o registro tenha mudado, por outra estação ou pela própria pessoa. Só é recusado, com aviso e tela nova, quando o registro foi excluído ou quando o botão gravaria na hora uma sugestão (responsável, dia sem produção prevista) por cima do que outra pessoa pôs. Teste `producao-clique-redesenho`.
 - **Período (PERIODO-CLIQUE):** enquanto o período da casca espera a pessoa sair de um campo, o período, o turno ou o dia que ela troca na Produção não é desfeito: o último clique vence. Teste `periodo-reconexao`.
-- **Limites:** só Equipamentos e Produção seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
+- **Administração (ADM-CLIQUE-REDESENHO, plataforma 4.0.37, 02/01/2027):** o redesenho depois de gravar e o das leituras da pasta, das versões e do cadastro também espera soltar. Teste `reuniao-pauta`.
+- **Limites:** só Equipamentos, Produção e Administração seguram a releitura. A troca de pessoa redesenha na hora, para a tela de quem saiu não ficar. Espaço segurado num botão durante a releitura também vale desde 25/12/2026 (TECLA-REDESENHO).
 - **Teste:** `equip-foco-releitura` e `equip-clique-base`.
 
 ## CAD-FILA-PASTA · Alteração pendente presa à pasta de origem · plataforma 3.2.211, Administração 3.0.30 (23/12/2026)

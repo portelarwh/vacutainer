@@ -6757,10 +6757,13 @@ const App={tab:'geral',
   if(t==='cad'&amp;&amp;!keepHash)cadHash();this.render()},
  render(){Rasc.confere();const m=$('#main');({geral:viewGeral,fila:viewFila,reuniao:viewReuniao,pend:viewPend,rel:viewRel,imp:viewImportacao,cad:viewCad,config:viewAdminConfig}[this.tab]||viewGeral)(m);renderTop();filaBadge()},
  /* depois de gravar: o que foi digitado após o clique em Salvar continua no campo */
- refaz(){const v=window.vacPagina&amp;&amp;vacPagina.digitado?vacPagina.digitado():null;try{this.render()}finally{if(v)v()}},
+ refaz(){this.solto(()=>{const v=window.vacPagina&amp;&amp;vacPagina.digitado?vacPagina.digitado():null;try{this.render()}finally{if(v)v()}})},
+ /* ADM-CLIQUE-REDESENHO (4.0.37, 02/01/2027): o redesenho que a pessoa não pediu (gravação, leitura da pasta, versões, cadastro) espera o botão soltar. Antes o botão apertado era
+    trocado por outro e o clique se perdia. Troca de pessoa continua na hora */
+ solto(f){if(window.vacPagina&amp;&amp;vacPagina.aoSoltar)vacPagina.aoSoltar(f);else f()},
  afterChange(){this.refaz()},
- async onConnect(){await Promise.all([Logo.load(),readModules(true),Cad.ler()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();/* a fila recuperada grava ao conectar, sem esperar a conferência de 60 s */this.renderGuardando();Vers.scan().then(()=>{if(!emEdicao()&amp;&amp;!$('.modal.on'))this.render()})},
- async onSync(force){await Promise.all([readModules(force),Cad.ler(),Vers.scan()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();this.renderGuardando()},
+ async onConnect(){await Promise.all([Logo.load(),readModules(true),Cad.ler()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();/* a fila recuperada grava ao conectar, sem esperar a conferência de 60 s */this.solto(()=>this.renderGuardando());Vers.scan().then(()=>this.solto(()=>{if(!emEdicao()&amp;&amp;!$('.modal.on'))this.render()}))},
+ async onSync(force){await Promise.all([readModules(force),Cad.ler(),Vers.scan()]);if(Cad.fila.length&amp;&amp;Cad.status!=='conflito')Cad.gravar();this.solto(()=>this.renderGuardando())},
  /* a pasta reconectou ou a pessoa sincronizou: o digitado e não salvo, o foco e a rolagem ficam */
  renderGuardando(){if(window.vacPagina&amp;&amp;vacPagina.guardando)vacPagina.guardando(()=>this.render());else this.render()},
  topExtra(){const cad=Cad.base?vacCadPilula(Cad.base.rev,{fonte:Cad.fonte==='teste'?'teste':Cad.fonte==='pasta'?'pasta':'copia',revAt:Cad.base.revAt,revBy:Cad.base.revBy,portal:true}):'';if(Store.mode!=='pasta'&amp;&amp;!MOD.teste)return cad?' '+cad:'';return' '+systems().filter(s=>s.id!=='portal'&amp;&amp;!s.futuro&amp;&amp;!emConstr(s)).map(s=>{const x=MOD.data[s.id];return`<span class="pill ${x&amp;&amp;!x.erro?(x.antigo?'warn':'ok'):'none'}" title="${esc(x?x.erro||s.base+(x.antigo?' lido no local antigo ('+x.pasta+'/)':' lido'):'não lido')}">${esc(s.nome)}</span>`}).join(' ')+' '+cad},
@@ -7788,7 +7791,9 @@ const NOVIDADES=[
  {v:'4.0.37',d:'2027-01-02',itens:[
   ['novo','Iniciativas: 30 dias depois de concluída, a ação mostra o antes e o depois da parada e pergunta se funcionou. A resposta fica com quem respondeu e quando.'],
   ['novo','Reunião diária: até 5 sugestões para a pauta (acidente ou QN, maior parada, turno abaixo da meta, ação vencida e NOK sem ação). Um toque põe na pauta.'],
-  ['melhoria','Ação reaberta e concluída de novo volta a pedir a resposta; a anterior fica no histórico.']]},
+  ['melhoria','Ação reaberta e concluída de novo volta a pedir a resposta; a anterior fica no histórico.'],
+  ['melhoria','Iniciativas: duas pessoas decidiram a mesma coisa (eficácia, situação, prazo ou responsável)? Fica a primeira; a segunda vê quem foi e escolhe ficar ou trocar.'],
+  ['correção','Administração: o clique não se perde mais quando a tela se atualiza com o botão apertado.']]},
  {v:'4.0.29',d:'2027-01-01',itens:[
   ['novo','Linha: checklist com cronômetro, total ou por atividade. Um toque começa e cada OK inicia a próxima. A Linha 360° mostra o tempo medido.'],
   ['melhoria','Linha: a limpeza abre no que vence hoje, com botões OK, NOK e NA maiores.'],
@@ -9881,7 +9886,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
  persistFila(){if(Store.mode==='teste')return Promise.resolve();if(!this.fq)return Store.idb.set('cadFila',this.fila.map(o=>{const{_erro,...x}=o;return x}));
   /* CAD-FILA-RESERVA: fila que não coube no navegador vai para a reserva do kit, uma por alteração e com a aba dona; guardada de novo, a reserva desta aba sai */
   const L=this.fila.concat(this._v.outrasFilas,this.retidas).map(o=>{const{_erro,...x}=o;return x});return this.fq.espelhar(L).then(ok=>this.fq.reservar(ok?[]:L))},
- render(){if(App.tab==='cad'&amp;&amp;!emEdicao())App.render();else renderTop()},
+ render(){App.solto(()=>{if(App.tab==='cad'&amp;&amp;!emEdicao())App.render();else renderTop()})},
  /* CAD-LER-TROCA (25/12/2026): outra estação trocando o arquivo no meio da leitura (NotFoundError por um instante) é lida de novo; antes o cadastro aparecia como sumido, a edição
     travava até a próxima leitura e a conferência dizia que não gravou. Ausente de verdade custa só 50 ms a mais. pula(f): não lê o texto. Devolve {f,t} */
  lerArq(dir=Store.dir,pula){return vacLerFirme(()=>vacLerSemTroca(()=>dir.getFileHandle(CAD_FILE),3,pula))},
@@ -9896,7 +9901,7 @@ const Cad={_vez:0,_vista:0,_rn:0,recusa:'',base:null,D:null,mod:0,fonte:'nenhum'
   catch(e){if(e&amp;&amp;e.name==='NotFoundError'){this.recusa='';/* base limpa: cópia de versão anterior não fica no lugar do arquivo que saiu da pasta; a tela oferece "Criar cadastro vazio" */if(this.base&amp;&amp;this.formato){this.base=null;Store.idb.set('cad',null);this.recompute()}const a=this.fonte;this.fonte=this.base?'sumiu':'nenhum';this.mod=0;return a!==this.fonte}this.err='Não consegui ler o cadastro: '+(e.message||e);
    if(this.fonte==='pasta'&amp;&amp;this._dirLido===Store.dir)return false;   /* já lido nesta pasta: segue com ele; a fila confere antes de gravar */
    const novo=!this.recusa;this.recusa='Não consegui ler o cadastro da pasta agora ('+(e.message||e.name||e)+'). Nada foi alterado. A página está tentando de novo sozinha.';this.fonte=this.base?'copia':'nenhum';this.mod=0;
-   clearTimeout(this._rt);this._rt=setTimeout(async()=>{await this.ler();if(!this.recusa&amp;&amp;!$('.modal.on')&amp;&amp;!emEdicao())App.render()},[2000,4000,8000][this._rn++]||15000);return novo}
+   clearTimeout(this._rt);this._rt=setTimeout(async()=>{await this.ler();App.solto(()=>{if(!this.recusa&amp;&amp;!$('.modal.on')&amp;&amp;!emEdicao())App.render()})},[2000,4000,8000][this._rn++]||15000);return novo}
   if(igual){if(this.soltar())this.recompute();return false}
   let d;try{/* leitura lenta que cruzou com a minha gravação ou com uma leitura mais nova: descarta; a próxima lê de novo */if(this.gravando||vez<this._vista)return false;this._vista=vez;d=JSON.parse(x)}catch(e){this.fonte='erro';this.err=CAD_FILE+' não é um JSON válido ('+e.message+'). Restaure um backup em Cadastros › Backups.';return true}
   const v=cadValida(d);if(v.length){this.fonte='erro';this.err=CAD_FILE+': '+v.join('; ');return true}
@@ -12727,26 +12732,31 @@ function reuGravarLimpa(C,label,fn){const V=C.map(c=>c.value);C.forEach(c=>{c.va
 function reuItem(R,id){const x=R.itens.find(y=>y.id===id);if(x)return x;const m='Não foi gravado: este item de pauta não está mais na base da pasta. Copie agora o seu texto, que ainda está na tela. Se uma cópia _NAO-GRAVADO foi baixada, o item está nela.';toast(m,9000,true);const e=new Error(m);e.name='VacBaseRecusada';throw e}
 /* REUNIAO-PAUTA (4.0.37, 02/01/2027): até 5 itens sugeridos para a pauta do dia (ou do turno), um de cada tipo e nesta ordem: acidente ou QN, maior parada, turno abaixo
    da meta, ação vencida, NOK sem ação. Só lê o que as páginas já publicam e o que esta tela já calcula. Sem informação, diz "sem dado" e o motivo, nunca "nenhum".
-   Sugerir não grava. "+ Pauta" cria o item com id fixo por assunto ("s:…"): duas estações não repetem o item, e o que já está na pauta sai das sugestões. */
-function reuSugestoes(D,itens){const dia=Reu.dia,tu=Reu.rec==='dia'?null:Reu.rec,L=[],falta=[],tem=new Set(itens.map(x=>x.id)),pct=v=>fmtN(100*v,1)+'%',lim=s=>String(s).replace(/[|]/g,'/');
- const le=(id,nome)=>{const x=MOD.data[id];return x&amp;&amp;!x.erro&amp;&amp;x.ex?{ex:x.ex}:{por:x&amp;&amp;x.erro?String(x.erro).replace(/\.$/,''):'sem dado de '+nome}},poe=(id,t,txt)=>{if(!tem.has(id))L.push({id,t,txt})},sem=(t,m)=>falta.push(t+': sem dado ('+m+')');
+   Sugerir não grava. "+ Pauta" cria o item com id fixo por assunto ("s:turno:T1+T3", "s:seg:a1+q2"): cada parte já na pauta sai da sugestão, na tela e de novo na hora de gravar, sobre
+   a base relida. Assim duas estações não repetem nem um turno, nem o acidente, nem a QN. */
+const reuSugId=(s,P)=>'s:'+s.tipo+(P[0].k?':'+P.map(p=>p.k).join('+'):''),reuSugTxt=(s,P)=>P.map(p=>p.txt).join(s.sep||'; ')+(s.fim||'');
+/* as partes que ainda não estão na pauta; acidente e QN: já está se a pauta tem essa quantidade ou mais */
+const reuSugResta=(s,itens)=>{const b='s:'+s.tipo,ja=itens.map(x=>String(x.id)).filter(i=>i===b||i.startsWith(b+':')).flatMap(i=>i.slice(b.length+1).split('+'));
+ return s.partes.filter(p=>!ja.some(j=>j===p.k||s.tipo==='seg'&amp;&amp;j[0]===p.k[0]&amp;&amp;+j.slice(1)>=+p.k.slice(1)))};
+function reuSugestoes(D,itens){const dia=Reu.dia,tu=Reu.rec==='dia'?null:Reu.rec,L=[],falta=[],pct=v=>fmtN(100*v,1)+'%',lim=s=>String(s).replace(/[|+]/g,'/');
+ const le=(id,nome)=>{const x=MOD.data[id];return x&amp;&amp;!x.erro&amp;&amp;x.ex?{ex:x.ex}:{por:x&amp;&amp;x.erro?String(x.erro).replace(/\.$/,''):'sem dado de '+nome}},poe=(tipo,t,partes,x={})=>{const s={tipo,t,partes,...x},P=reuSugResta(s,itens);if(P.length)L.push({...s,id:reuSugId(s,P),txt:reuSugTxt(s,P)})},sem=(t,m)=>falta.push(t+': sem dado ('+m+')');
  const O=le('oee','Produção'),o=O.ex?oeeHoje(O.ex):null;
- {const t='Acidente ou QN',R=o&amp;&amp;o.sqdcp&amp;&amp;Array.isArray(o.sqdcp.turnos)?o.sqdcp.turnos.filter(r=>r.dia===dia&amp;&amp;(!tu||r.turno===tu)):null;   /* só a contagem: o resumo do acidente não vai para a pauta */
-  if(!R)sem(t,O.por||'a Produção não publicou o SQDCP');else if(!R.length)sem(t,'sem turno publicado nesse dia');
-  else{const n=k=>R.reduce((s,r)=>s+(r[k]&amp;&amp;+r[k].quantidade||0),0),a=n('acidente'),q=n('qn'),nao=k=>R.filter(r=>!r[k]).map(r=>r.turno);
-   if(a||q)poe('s:seg:'+a+':'+q,t,[a?a+' acidente(s)':'',q?q+' QN':''].filter(Boolean).join(' e ')+' no '+(tu?'turno '+tu:'dia'));
+ {const t='Acidente ou QN',R=o&amp;&amp;o.sqdcp&amp;&amp;Array.isArray(o.sqdcp.turnos)?o.sqdcp.turnos.filter(r=>r.dia===dia&amp;&amp;(!tu||r.turno===tu)):null,T=tu?R:R&amp;&amp;(o.sqdcp.porDia||[]).filter(r=>r.dia===dia);   /* só a contagem: o resumo do acidente não vai para a pauta. No dia, o total é o que a Produção publica (o mesmo número de QN em dois turnos conta uma vez), igual ao SQDCP */
+  if(!R)sem(t,O.por||'a Produção não publicou o SQDCP');else if(!R.length)sem(t,'sem turno publicado nesse dia');else if(!T.length)sem(t,'a Produção não publicou o total do dia');
+  else{const n=k=>T.reduce((s,r)=>s+(r[k]&amp;&amp;+r[k].quantidade||0),0),a=n('acidente'),q=n('qn'),nao=k=>R.filter(r=>!r[k]).map(r=>r.turno);
+   if(a||q)poe('seg',t,[a&amp;&amp;{k:'a'+a,txt:a+' acidente(s)'},q&amp;&amp;{k:'q'+q,txt:q+' QN'}].filter(Boolean),{sep:' e ',fim:' no '+(tu?'turno '+tu:'dia')});
    const fa=nao('acidente'),fq=nao('qn');if(fa.length||fq.length)sem(t,'não informado: '+[fa.length?'acidente '+fa.join(', '):'',fq.length?'QN '+fq.join(', '):''].filter(Boolean).join('; '))}}
- {const t='Maior parada',p=D.par,x=p&amp;&amp;p.top&amp;&amp;p.top[0];if(!p||p.fora)sem(t,p?p.motivo:le('paradas','Paradas').por||'o Paradas não publicou as paradas');else if(x&amp;&amp;x.min>0)poe('s:parada:'+lim(x.eq)+':'+lim(x.cod),t,`${x.eq||'?'} · ${x.cod||'sem código'} · ${fmtN(x.min)} min em ${x.n}×${p.parcial?' ('+p.parcial+')':''}`);else if(p.parcial)sem(t,p.parcial)}
+ {const t='Maior parada',p=D.par,x=p&amp;&amp;p.top&amp;&amp;p.top[0];if(!p||p.fora)sem(t,p?p.motivo:le('paradas','Paradas').por||'o Paradas não publicou as paradas');else if(x&amp;&amp;x.min>0)poe('parada',t,[{k:lim(x.eq)+':'+lim(x.cod),txt:`${x.eq||'?'} · ${x.cod||'sem código'} · ${fmtN(x.min)} min em ${x.n}×${p.parcial?' ('+p.parcial+')':''}`}]);else if(p.parcial)sem(t,p.parcial)}
  {const t='Turno abaixo da meta',R=o&amp;&amp;Array.isArray(o.porDiaTurno)?o.porDiaTurno.filter(r=>r.dia===dia&amp;&amp;(!tu||r.turno===tu)):null,N=x=>typeof x==='number'&amp;&amp;isFinite(x);
   if(!R)sem(t,O.por||'a Produção não publicou os turnos');
-  else{const ja=new Set([...tem].filter(i=>String(i).startsWith('s:turno:')).flatMap(i=>i.slice(8).split('+'))),B=R.filter(r=>!r.semLancamento&amp;&amp;N(r.oee)&amp;&amp;r.oeeMeta>0&amp;&amp;r.oee<r.oeeMeta&amp;&amp;!ja.has(lim(r.turno))),hj=r=>vacHojeTxt(r.hoje);
-   if(B.length)poe('s:turno:'+B.map(r=>lim(r.turno)).join('+'),t,B.map(r=>`${r.turno} com OEE ${pct(r.oee)} (meta ${pct(r.oeeMeta)}${hj(r)?', '+hj(r):''})`).join('; '));
+  else{const B=R.filter(r=>!r.semLancamento&amp;&amp;N(r.oee)&amp;&amp;r.oeeMeta>0&amp;&amp;r.oee<r.oeeMeta),hj=r=>vacHojeTxt(r.hoje);
+   if(B.length)poe('turno',t,B.map(r=>({k:lim(r.turno),txt:`${r.turno} com OEE ${pct(r.oee)} (meta ${pct(r.oeeMeta)}${hj(r)?', '+hj(r):''})`})));
    const T=tu?[tu]:reuTurnos(dia),d=(o.porDia||[]).find(y=>y&amp;&amp;y.dia===dia),F=T.filter(c=>{const r=R.find(y=>y.turno===c);return!r||!r.semProducao&amp;&amp;(r.semLancamento||!N(r.oee)||!(r.oeeMeta>0))});
    if(F.length)sem(t,d&amp;&amp;d.lancadoPorDia?'lançado pelo total do dia':'sem OEE ou sem meta: '+F.join(', '))}}
  {const t='Ação vencida',I=D.iex,h=todayISO();if(!I||!Array.isArray(I.acoes))sem(t,le('inic','Iniciativas').por||'Iniciativas não publicou as ações');
-  else{const V=I.acoes.filter(a=>FILA_ABERTA.includes(a.status)&amp;&amp;filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).sort((a,b)=>a.prazo<b.prazo?-1:a.prazo>b.prazo?1:0),a=V[0];if(a)poe('s:acao',t,`${V.length} vencida(s) até hoje. A mais antiga: ${a.titulo} (${a.responsavel||'sem responsável'}, ${fmtD(a.prazo)})`)}}
+  else{const V=I.acoes.filter(a=>FILA_ABERTA.includes(a.status)&amp;&amp;filaConta(a)&amp;&amp;a.prazo&amp;&amp;a.prazo<h).sort((a,b)=>a.prazo<b.prazo?-1:a.prazo>b.prazo?1:0),a=V[0];if(a)poe('acao',t,[{k:'',txt:`${V.length} vencida(s) até hoje. A mais antiga: ${a.titulo} (${vacPessoa.nome(a.responsavelId,a.responsavel)||'sem responsável'}, ${fmtD(a.prazo)})`}])}}
  {const t='NOK sem ação',X=le('linha','Linha 360°'),c=X.ex&amp;&amp;X.ex.cil,S=c&amp;&amp;c.desafios&amp;&amp;c.desafios.semOS;if(!Array.isArray(S))sem(t,X.por||'a Linha 360° não publicou a limpeza');
-  else{const N=S.filter(x=>x.dia&amp;&amp;x.dia<=dia).sort((a,b)=>a.dia<b.dia?1:a.dia>b.dia?-1:0),x=N[0];if(x)poe('s:nok',t,`${N.length} desafio(s) de qualidade NOK sem anomalia nem OS. O mais recente: ${x.item} ${x.o} (${fmtD(x.dia)})`)}}
+  else{const N=S.filter(x=>x.dia&amp;&amp;x.dia<=dia).sort((a,b)=>a.dia<b.dia?1:a.dia>b.dia?-1:0),x=N[0];if(x)poe('nok',t,[{k:'',txt:`${N.length} desafio(s) de qualidade NOK sem anomalia nem OS. O mais recente: ${x.item} ${x.o} (${fmtD(x.dia)})`}])}}
  return{L:L.slice(0,5),falta}}
 function reuSugHtml(S){return`<div class="reu-sug" role="group" aria-label="Sugestões para a pauta"><b class="small">Sugestões do dia ${ib('Sugestões do dia','Até 5 assuntos lidos das páginas: acidente ou QN, maior parada, turno abaixo da meta, ação vencida e NOK sem ação (desafio de qualidade da limpeza reprovado, sem anomalia nem OS). Nada entra na pauta sozinho: toque em + Pauta. Sem informação aparece "sem dado", que não é o mesmo que nenhum. Exemplo: "Maior parada: EQ03 · FME · 45 min em 2×".')}</b>${S.L.map(x=>`<div class="reu-s"><span><b>${esc(x.t)}:</b> ${esc(x.txt)}</span><button class="b sm" data-sug="${esc(x.id)}" aria-label="Pôr na pauta: ${esc(x.t)}">+ Pauta</button></div>`).join('')||`<p class="small muted">${S.falta.length?'Nenhuma sugestão com os dados que há.':'Nenhuma sugestão nova.'}</p>`}${S.falta.length?`<details class="small muted"><summary>Sem dado em ${S.falta.length} assunto(s)</summary>${S.falta.map(x=>`<div>${esc(x)}</div>`).join('')}</details>`:''}</div>`}
 function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDados(Reu.dia,Reu.rec),P=reuPauta(),tu=reuTurnos(Reu.dia),gr=t=>`<span class="reu-gr">${esc(t)}</span>`,rot=Reu.rec==='dia'?'dia':'turno '+Reu.rec;
@@ -12779,7 +12789,8 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
  $$('#rRec [data-rr]').forEach(b=>b.onclick=()=>{Reu.rec=b.dataset.rr;App.render()});
  const add=()=>umaVez($('#rAdd'),()=>{const t=$('#rNovo').value.trim();if(!t)return;const it={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:t,decisao:'',por:user(),em:nowISO()};return reuGravarLimpa([$('#rNovo')],'Reunião: item de pauta'+reuTit(t),R=>{R.itens.push(it)}).then(()=>App.refaz())});
  $('#rAdd').onclick=add;$('#rNovo').onkeydown=e=>{if(e.key==='Enter')add()};
- $$('[data-sug]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const s=SG.L.find(x=>x.id===b.dataset.sug);if(!s)return;const txt=s.t+': '+s.txt,it={id:s.id,txt,decisao:'',por:user(),em:nowISO()};return reuGravar('Reunião: item de pauta'+reuTit(txt),R=>{if(!R.itens.some(x=>x.id===it.id))R.itens.push(it)}).then(()=>App.refaz())}));
+ $$('[data-sug]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const s=SG.L.find(x=>x.id===b.dataset.sug);if(!s)return;const por=user(),em=nowISO();return reuGravar('Reunião: item de pauta'+reuTit(s.t),R=>{const P=reuSugResta(s,R.itens);
+  if(!P.length){const m='Já está na pauta: outra pessoa pôs antes. Nada foi repetido.';toast(m,6000);const e=new Error(m);e.name='VacBaseRecusada';throw e}R.itens.push({id:reuSugId(s,P),txt:s.t+': '+reuSugTxt(s,P),decisao:'',por,em})}).then(()=>App.refaz(),e=>{App.refaz();throw e})}));
  $$('[data-dec]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.dec,v=b.parentNode.querySelector('.reu-dec').value.trim(),por=user();return reuGravar('Reunião: decisão'+reuTit(v||(reuPauta().itens||[]).find(x=>x.id===id)?.txt),R=>{const x=reuItem(R,id);x.decisao=v;x.decEm=nowISO();x.decPor=por}).then(()=>{Store.confirmar('Decisão gravada.');App.refaz()})}));
  $$('[data-nac]').forEach(b=>b.onclick=()=>umaVez(b,()=>{const id=b.dataset.nac,r=b.parentNode,q=r.querySelector('.reu-aq').value.trim(),rs=r.querySelector('.reu-ar').value.trim(),dt=reuPrazo(r),tx=dt.closest('.vdf')?.querySelector('.vdf-t'),pz=tx?vacDatas.parse(tx.value):dt.value;   /* vale a data que está na tela; null = não existe */
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz===null){toast('Prazo inválido: essa data não existe.',1);return}
@@ -12831,10 +12842,10 @@ const emEdicao=()=>campoEmUso()||[...document.querySelectorAll('#main #impCfg :i
  Cad._lk=Lock.ok();if(Cad.fila.length)Cad.gravar();
  if(location.hash==='#tv')App.tv();else if(h0)cadRota();
  window.addEventListener('hashchange',()=>{if(location.hash==='#tv'){if(!TV.on)App.tv()}else cadRota()});
- document.addEventListener('visibilitychange',async()=>{if(document.hidden||Store.mode!=='pasta')return;const fm=MOD.versao;await readModules(false);/* 1.8.6 · redesenha quando os dados mudaram, inclusive na virada do dia (antes só olhava a data do arquivo) */if(fm!==MOD.versao&amp;&amp;App.tab!=='cad'&amp;&amp;!emEdicao()&amp;&amp;!$('.modal.on'))App.render();const cc=await Cad.ler();if(cc){if(Ficha.aberta()&amp;&amp;!Ficha.dirty)Ficha.recarregar();if(App.tab==='cad'&amp;&amp;!emEdicao())App.render()}});
+ document.addEventListener('visibilitychange',async()=>{if(document.hidden||Store.mode!=='pasta')return;const fm=MOD.versao;await readModules(false);/* 1.8.6 · redesenha quando os dados mudaram, inclusive na virada do dia (antes só olhava a data do arquivo) */if(fm!==MOD.versao)App.solto(()=>{if(App.tab!=='cad'&amp;&amp;!emEdicao()&amp;&amp;!$('.modal.on'))App.render()});const cc=await Cad.ler();if(cc){if(Ficha.aberta()&amp;&amp;!Ficha.dirty)Ficha.recarregar();App.solto(()=>{if(App.tab==='cad'&amp;&amp;!emEdicao())App.render()})}});
  setInterval(async()=>{if(document.hidden||Store.mode!=='pasta')return;const ch=await Store.sync(true);const before=MOD.versao;await readModules(false);const cc=await Cad.ler();if((Vers._n=(Vers._n||0)+1)%5===0)await Vers.scan();
   if(Cad.fila.length&amp;&amp;!Cad.gravando&amp;&amp;Cad.status!=='conflito')Cad.gravar();if(cc&amp;&amp;Ficha.aberta()&amp;&amp;!Ficha.dirty)Ficha.recarregar();
-  if((ch||cc||MOD.versao!==before)&amp;&amp;!$('.modal.on')&amp;&amp;!TV.on&amp;&amp;!emEdicao())App.render()},60000)})();
+  if(ch||cc||MOD.versao!==before)App.solto(()=>{if(!$('.modal.on')&amp;&amp;!TV.on&amp;&amp;!emEdicao())App.render()})},60000)})();
 
 </script>
 @@vac:comum/interface@@
@@ -47272,7 +47283,7 @@ table.t tr.on td{background:var(--accent-soft)}
 .det{position:sticky;top:60px;max-height:calc(100vh - 80px);overflow:auto}
 .det h2.dt{font-family:var(--f-display);font-size:21px;margin:var(--sp-4,4px) 0}
 .det .btns{margin:var(--sp-4,4px) 0}
-/* ACAO-EFICAZ */.ef30{margin-bottom:var(--sp-12,12px)}.ef30 h3{margin:0 0 var(--sp-8,8px)}.ef30-i{border-top:1px solid var(--line);padding:var(--sp-8,8px) 0}.ef30-c{margin:var(--sp-4,4px) 0}.ef30-c b{font-size:18px;font-variant-numeric:tabular-nums}.ef30 summary{cursor:pointer}
+/* ACAO-EFICAZ · DECISAO-DUPLA */.ef30,.recusa{margin-bottom:var(--sp-12,12px)}.ef30 h3,.recusa h3{margin:0 0 var(--sp-8,8px)}.ef30-i{border-top:1px solid var(--line);padding:var(--sp-8,8px) 0}.ef30-c{margin:var(--sp-4,4px) 0}.ef30-c b{font-size:18px;font-variant-numeric:tabular-nums}.ef30 summary{cursor:pointer}
 .det .sec2{border-top:1px solid var(--line);margin-top:var(--sp-8,8px);padding-top:var(--sp-8,8px)}
 .det .sec2 h4{margin:0 0 var(--sp-4,4px);font-family:var(--f-display);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .det .ck{display:grid;gap:3px;margin-bottom:var(--sp-4,4px)}.det .ck label{display:flex;gap:var(--sp-4,4px);align-items:center}
@@ -47419,13 +47430,16 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
    {k:'pes',pid,…}           1.5.0 · bloco pessoal da pessoa pid (ID do cadastro): dia add/del (Meu dia), caixa add/del, matriz (flags
                              urgente/importante; v null volta ao automático), filtro add/del; 1.6.0: preset add/del, rel add (histórico de
                              relatórios emitidos, os 30 mais recentes). Só a própria pessoa vê; fora dos exports e da busca.
-   Campos diferentes mudados em duas estações ao mesmo tempo ficam os dois; o mesmo campo fica com a última gravação, e as duas ficam no histórico. */
+   Campos diferentes mudados em duas estações ao mesmo tempo ficam os dois; o mesmo campo fica com a última gravação, e as duas ficam no histórico.
+   DECISAO-DUPLA (4.0.37, 02/01/2027): campos pode levar se:{campo:valor que a pessoa viu} (eficácia, situação, prazo e responsável). Se a base já tem outro valor, a operação não
+   entra: a decisão de quem gravou antes fica e a pessoa é avisada (Recusa), com quem e quando, e escolhe ficar ou trocar. */
+const opIgual=(a,o,k)=>String(a[k]??'')===String(o[k]??''),opRecusada=(a,op)=>!!op.se&amp;&amp;Object.keys(op.se).some(k=>!opIgual(a,op.se,k));
 /* ANX-10 (consultoria QA r3, 21/12/2026 · contrato 8): comentário, evidência, etapa marcada, evento do histórico e auditoria guardam porId ao lado do nome
    (campo aditivo); a tela mostra o nome atual pelo ID. Registro antigo sem ID mostra o nome guardado e não é ligado a ninguém. */
 function applyOp(D,op){
  const A=D.acoes||(D.acoes=[]),E=D.eventos||(D.eventos=[]);const ev=x=>{if(!E.some(e=>e.id===op.id))E.push({id:op.id,em:op.em,por:op.por,...(op.porId?{porId:op.porId}:{}),...x})};
  if(op.k==='nova'){if(!A.some(a=>a.id===op.a.id)){A.push(clone(op.a));ev({acao:op.a.id,tipo:'criação',para:op.a.status,resp:op.a.responsavel||''})}}
- else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a)return D;for(const[k,v]of Object.entries(op.f))a[k]=v;a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
+ else if(op.k==='campos'){const a=A.find(x=>x.id===op.ac);if(!a||op.se&amp;&amp;(op.id&amp;&amp;E.some(e=>e.id===op.id)/* já está na base */||opRecusada(a,op)))return D;for(const[k,v]of Object.entries(op.f))a[k]=v;a.atualizadaEm=op.em;if(op.ev)ev({acao:op.ac,...op.ev})}
  else if(op.k==='item'){const a=A.find(x=>x.id===op.ac);if(!a)return D;const L=a[op.lista]||(a[op.lista]=[]);const i=L.findIndex(x=>x.id===op.it.id);if(i>=0)L[i]={...L[i],...op.it};else L.push(clone(op.it));a.atualizadaEm=op.em}
  else if(op.k==='imp'){const I=D.importacoes||(D.importacoes=[]);if(!I.some(x=>x.id===op.it.id))I.push(clone(op.it))}
  else if(op.k==='pes'){if(!op.pid)return D;const P=D.pessoal||(D.pessoal={}),X=P[op.pid]||(P[op.pid]={});
@@ -47537,7 +47551,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
       /* LEITURA-CRIA: o aviso diz como criar a base depois (coordenação, item 4): escolher de novo a mesma pasta reabre a página, que pergunta outra vez */
       if(this._criarNao&amp;&amp;this._criarNao===this.origem)throw new Error(this.naoCriar());
       this._perguntaCriar=true;throw vacErroPerguntaCriar()}   /* LEITURA-CRIA r2 (juiz): a pergunta sai com a trava solta (op.fora › vacPerguntarCriar) e, depois da resposta, a base é relida */
-    if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh)}segue();const n=this.queue.length;
+    if(fresh){vacJaGravadas(this,fresh,'id');await this.perdidas(fresh);segue();Recusa.separa(fresh)}segue();const n=this.queue.length;
     if(!n&amp;&amp;fresh&amp;&amp;fresh.exports&amp;&amp;fresh.appVersion===APP_VERSION&amp;&amp;diaLocal(fresh.exports.geradoEm)===hoje()){this.data=completar(fresh);this.baseFound=true;break}
     const D=completar(fresh?clone(fresh):this._recriar&amp;&amp;this.dataRecriar?clone(this.dataRecriar):vazio()),revAntes=(fresh?D:vacBaseNova(D)).rev||0,vazia=!fresh&amp;&amp;this._recriar&amp;&amp;!this.dataRecriar,ops=vazia?[]:this.queue.slice(0,n);   /* vazia: vacRecriarVazia */
     ops.forEach(op=>applyOp(D,op));
@@ -47557,7 +47571,7 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
   if(!this.queue.length&amp;&amp;!this._recriar&amp;&amp;vacRecusaSessao(e))return;   /* saiu no meio do resumo do dia: nada de ninguém ficou por gravar */
   e=vacErroSemPasta(this,e);if(this._recriar){this._recriar=false;this.dataRecriar=null}   /* 3ª rodada do juiz (#403): Recriar que falhou não fica armado */
   if(e&amp;&amp;e.vacMudou)vacMudouAgendar(this);   /* P2-2 do juiz: depois da 3ª vez "mudou", tenta de novo sozinho */
-  this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
+  this.lastErr=e.message;toast('Gravação pendente: '+e.message,1)}finally{this.saving=false;topo();Recusa.mostra();if(this.again){this.again=false;setTimeout(()=>this.save(),200)}}},
  async backupDiario(obj){const dir=()=>this.sub(PAGE.backupDir,true);try{const d=await dir();const nm=bkNome('diario');try{await d.getFileHandle(nm)}catch(e){if(!vacNaoAchou(e))throw e;await this.escrever(obj,d,nm);await vacBackupRegistro.registrar(PAGE.id,{ok:true,arquivo:nm,dir:d});return true}}catch(e){console.warn('backup',e);/* falha do backup diário registrada (Portal › Versões) */await vacBackupRegistro.registrar(PAGE.id,{erro:e,dir});return true}return false},   /* COPIA-DIA r2: true quando a cópia foi tentada, gravada ou não; quem chama relê */
  async backupAgora(){if(this.test)return toast('Modo de teste: sem backup');if(!this.dir||!this.perm)return toast('Conecte a pasta para criar backup',1);
   let r;try{r=await this.ler()}catch(e){return toast('Não consegui ler a base: '+e.message,1)}if(!r)return toast('Ainda não existe base gravada');const d=await this.sub(PAGE.backupDir,true);const nm=bkNome('botao');await this.escrever(r,d,nm);toast('Backup criado: '+PAGE.backupDir+'/'+nm)}};
@@ -47901,7 +47915,7 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
  const KP=(()=>{try{return calcExports(Store.data).kpis||[]}catch(e){return[]}})(),tom={bad:'crit',warn:'warn',good:'ok'};
  const kpiHtml=KP.length?`<div class="ik" role="list" aria-label="Indicadores das ações">${KP.map(([l,v,sub,t])=>`<div class="ik-c ${tom[t]||''}" role="listitem"><span class="l">${esc(l)}</span><span class="v">${esc(v)}</span><span class="s">${esc(sub)}</span></div>`).join('')}</div>`:'';
  const sel=App.sel&amp;&amp;Store.data.acoes.find(a=>a.id===App.sel&amp;&amp;visivel(a));   /* ATV-PES: a atividade pessoal de outra pessoa não abre nem por link nem por seleção */
- return`${kpiHtml}${efPainelHtml()}<div class="row barra"><span class="seg" role="group">${[['quadro','Quadro'],['lista','Lista'],['resp','Por responsável'],['minhas','Minhas']].map(([v,n])=>`<button data-vis="${v}" class="${App.vis===v?'on':''}">${n}</button>`).join('')}</span>
+ return`${kpiHtml}${Recusa.html()}${efPainelHtml()}<div class="row barra"><span class="seg" role="group">${[['quadro','Quadro'],['lista','Lista'],['resp','Por responsável'],['minhas','Minhas']].map(([v,n])=>`<button data-vis="${v}" class="${App.vis===v?'on':''}">${n}</button>`).join('')}</span>
   <select id="fOr" title="Origem"><option value="">Origem: todas</option>${ORIGENS.map(([v,n])=>`<option value="${v}"${App.f.origem===v?' selected':''}>${esc(n)}</option>`).join('')}</select>
   <select id="fRs" title="Responsável"><option value="">Responsável: todos</option><option value="(sem)"${App.f.resp==='(sem)'?' selected':''}>(sem responsável)</option>${pss.map(p=>`<option${App.f.resp===p?' selected':''}>${esc(p)}</option>`).join('')}</select>
   <select id="fEq" title="Equipamento"><option value="">Equipamento: todos</option>${eqs.map(e=>`<option value="${esc(e.codigo)}"${App.f.equip===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select>
@@ -47915,11 +47929,36 @@ function viewAcoes(){const L=filtradas(),u=user();let corpo='';
 /* ACAO-EFICAZ (4.0.37, 02/01/2027): 30 dias depois de concluída, a ação mostra o antes e o depois e pede: funcionou ou não. A resposta vai no campo que já existia
    (acoes[].eficacia: 'eficaz' ou 'sem'), com quem, quando e os números vistos no histórico (evento "eficácia"). A conta é do Paradas (exports.acoesEficacia, a da aba
    Recorrência); aqui só se lê. Sem conta é "sem dado" com o motivo, nunca zero. */
+/* DECISAO-DUPLA: a decisão que não entrou porque outra pessoa decidiu antes. Fica neste navegador (por pasta) até a pessoa escolher; nada dela vai para a base */
+const RECUSA_CAMPO={eficacia:['Eficácia',a=>a.eficacia?efNome(a.eficacia):'não avaliada'],status:['Situação',a=>stNome(a.status)],prazo:['Prazo',a=>a.prazo?br(a.prazo):'sem prazo'],responsavelId:['Responsável',a=>nomeResp(a)||'ninguém']};
+const Recusa={K:'inic.recusas',novas:[],vistos:{},
+ L(){const L=LS.get(this.K,[]);return Array.isArray(L)?L:[]},campo:n=>Object.keys(n.se)[0],tira(id){LS.set(this.K,this.L().filter(n=>n.id!==id))},
+ /* sobre a base que acabou de ser lida: tira da fila o que já não vale e guarda o aviso. Mesma decisão das duas: não há o que escolher */
+ separa(base){if(!Store.queue.some(o=>o.se))return;const D=completar(clone(base)),fora=new Set();
+  for(const op of Store.queue){const a=op.se&amp;&amp;D.acoes.find(x=>x.id===op.ac);if(!a||!opRecusada(a,op)){applyOp(D,op);continue}fora.add(op);
+   if(!Object.keys(op.se).filter(k=>k in op.f).every(k=>opIgual(a,op.f,k)))this.novas.push({id:op.id,ac:op.ac,f:op.f,se:op.se,ev:op.ev,por:op.por,porId:op.porId,em:op.em,origem:Store.origem||''})}
+  if(!fora.size)return;const N=this.novas,igual=(x,n)=>x.ac===n.ac&amp;&amp;x.origem===n.origem&amp;&amp;this.campo(x)===this.campo(n);
+  LS.set(this.K,this.L().filter(x=>!N.some(n=>igual(x,n))).concat(N.filter((n,i)=>!N.slice(i+1).some(x=>igual(x,n)))));   /* a mais nova de cada campo */
+  Store.queue=Store.queue.filter(o=>!fora.has(o));if(!Store.queue.length)Store.lastErr='';Store.cache();this._tela=true},
+ mostra(){if(!this._tela)return;this._tela=false;const n=this.novas.length;this.novas=[];if(n)toast('A sua decisão não foi guardada: outra pessoa decidiu antes. Veja em Ações, no alto, e escolha.',1);setTimeout(()=>vacPagina.aoSoltar(renderGuardando),0)},
+ html(){this.vistos={};const pode=vacPodeAqui('lancar'),L=this.L().filter(n=>n.origem===(Store.origem||'')).map(n=>[n,Store.data.acoes.find(a=>a.id===n.ac)]).filter(([,a])=>a&amp;&amp;visivel(a));if(!L.length)return'';
+  return`<section class="card recusa" aria-label="Decisões que não foram guardadas"><h3>Outra pessoa decidiu antes <span class="pill warn">${L.length}</span> ${help('Duas pessoas decidiram a mesma coisa na mesma ação. Ficou a que chegou primeiro na pasta; a sua não foi guardada. Escolha: ficar com a que está lá ou trocar pela sua. Ex.: você pôs "Sem eficácia" e já estava "Eficaz".')}</h3>${L.map(([n,a])=>{
+   const k=this.campo(n),[nome,valor]=RECUSA_CAMPO[k],reaberta=k==='eficacia'&amp;&amp;!opIgual(a,n.se,'concluidaEm'),e=(Store.data.eventos||[]).filter(e=>e.acao===a.id&amp;&amp;e.tipo===(reaberta?'status':n.ev.tipo)).sort((x,y)=>String(x.em).localeCompare(String(y.em))).pop(),meu=valor({...a,...n.f}),la=valor(a);
+   this.vistos[n.id]=Object.fromEntries(Object.keys(n.se).map(c=>[c,a[c]??null]));const quem=e?` de ${esc(vacPessoa.nome(e.porId,e.por)||'outra pessoa')}, ${brh(e.em)}`:'';
+   return`<div class="ef30-i" data-recusa-ac="${esc(a.id)}"><div><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.titulo)}</a></div><div>${esc(nome)}: a escolha <b>${esc(meu)}</b> de ${esc(vacPessoa.nome(n.porId,n.por)||'—')} (${brh(n.em)}) não foi guardada. ${reaberta?`A ação foi reaberta ou concluída de novo${quem?':'+quem.slice(3):''}.`:`Na base está <b>${esc(la)}</b>${quem&amp;&amp;','+quem}.`}</div>
+    <div class="row"><button class="b sm" data-rfica="${esc(n.id)}">${reaberta?'Entendi':'Ficar com '+esc(la)}</button>${pode&amp;&amp;!reaberta?`<button class="b sm" data-rtroca="${esc(n.id)}">Trocar para ${esc(meu)}</button>`:''}</div></div>`}).join('')}</section>`},
+ async troca(id){if(!podeLancar())return;const quem=euId(),visto=this.vistos[id],n=this.L().find(x=>x.id===id);if(!n||!visto)return render();
+  if(!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm&amp;&amp;((await Store.reload())==='abandonado'||Store.readErr)){toast('Não consegui ler a base agora. Nada foi trocado; tente de novo.',1);return render()}
+  if(euId()!==quem){toast('A pessoa mudou enquanto a pasta respondia. Nada foi trocado.',1);return render()}
+  const a=Store.data.acoes.find(x=>x.id===n.ac);if(!a||opRecusada(a,{se:visto})){toast('A ação mudou de novo. Veja o que está na base e escolha.',1);return render()}
+  this.tira(id);const k=this.campo(n);if(k==='status'){mudaStatus(a,n.f.status,n.ev.motivo);return render()}
+  const f={...n.f};if(k==='prazo'){delete f.prazoOriginal;if(!a.prazoOriginal)f.prazoOriginal=a.prazo||f.prazo}
+  Store.commit({k:'campos',ac:a.id,f,se:visto,ev:{...n.ev,de:k==='responsavelId'?nomeResp(a):a[k]||'',...(k==='responsavelId'?{deId:vacPessoa.id(a.responsavel,a.responsavelId)}:{})}})}};
 const EF_DIAS=30,efRespondida=a=>a.eficacia==='eficaz'||a.eficacia==='sem';
 const efPede=a=>a.status==='concluída'&amp;&amp;!!a.concluidaEm&amp;&amp;(a.origem||{}).tipo!=='pessoal'&amp;&amp;!efRespondida(a)&amp;&amp;addDias(diaDe(a.concluidaEm),EF_DIAS)<hoje();
 const efN=v=>typeof v==='number'&amp;&amp;isFinite(v)?v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}):'—';
 const Efic30={ex:null,motivo:'o Paradas ainda está sendo lido',dir:null,f:null,vez:0,
- poe(ex,motivo){const a=JSON.stringify([this.ex&amp;&amp;this.ex.acoesEficacia,this.motivo]);this.ex=ex;this.motivo=motivo||'';if(a!==JSON.stringify([ex&amp;&amp;ex.acoesEficacia,this.motivo])&amp;&amp;Store.data.acoes.some(efPede))renderGuardando()},
+ poe(ex,motivo){const a=JSON.stringify([this.ex&amp;&amp;this.ex.acoesEficacia,this.motivo]);this.ex=ex;this.motivo=motivo||'';if(a!==JSON.stringify([ex&amp;&amp;ex.acoesEficacia,this.motivo])&amp;&amp;Store.data.acoes.some(efPede))vacPagina.aoSoltar(renderGuardando)},
  recebe(ex){const v=vacExportsOk(ex,1,'Paradas');this.poe(v.ok?ex:null,v.ok?'':ex?v.motivo:'o Paradas ainda não publicou o resumo')},
  async ler(){const vez=++this.vez,dir=Store.dir,K='inic:paradas',ARQ='paradas-base.json';if(!Store.data.acoes.some(efPede))return;
   if(vacDemo.ativo)return this.recebe(vacDemo.exports('paradas'));
@@ -47937,19 +47976,20 @@ const Efic30={ex:null,motivo:'o Paradas ainda está sendo lido',dir:null,f:null,
   const x=P.itens.find(i=>i.acao===a.id&amp;&amp;i.concluidaEm===a.concluidaEm);if(!x)return{sem:'o Paradas ainda não fez a conta desta ação; abra a página Paradas'};
   return x.pendente?{sem:`o Paradas ainda não fechou o depois (vai até ${br(x.pendente)}; há paradas até ${br(P.ate)})`}:x},
  texto(a){const x=this.de(a);return x.sem?'Antes e depois: sem dado ('+x.sem+')':`Antes ${efN(x.antes.taxa)} → depois ${efN(x.depois.taxa)} ocorrências por 100 h${x.antes.taxa==null||x.depois.taxa==null?' (sem dado onde está —)':''}`},
- async responde(id,v){if(!podeLancar())return;const quem=euId();
+ async responde(id,v,visto=null,concl=null){if(!podeLancar())return;const quem=euId();
   if(!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm&amp;&amp;((await Store.reload())==='abandonado'||Store.readErr)){toast('Não consegui ler a base agora. A resposta não foi guardada; tente de novo.',1);return render()}
   if(euId()!==quem){toast('A pessoa mudou enquanto a pasta respondia. A resposta não foi guardada.',1);return render()}
   const a=Store.data.acoes.find(x=>x.id===id);
   if(!a||!efPede(a)){const e=a&amp;&amp;efRespondida(a)?(Store.data.eventos||[]).filter(e=>e.acao===id&amp;&amp;e.tipo==='eficácia').pop():null;
    toast(e?`Já respondida: ${a.eficacia==='eficaz'?'funcionou':'não funcionou'} (${vacPessoa.nome(e.porId,e.por)||'—'}, ${brh(e.em)}). Nada mudou.`:'Esta ação não está mais esperando resposta. Nada mudou.',1);return render()}
-  Store.commit({k:'campos',ac:id,f:{eficacia:v},ev:{tipo:'eficácia',de:a.eficacia||'',para:v,motivo:this.texto(a)}});toast(v==='eficaz'?'Resposta: funcionou.':'Resposta: não funcionou. Abra uma nova ação para o problema.');render()}};
+  Store.commit({k:'campos',ac:id,f:{eficacia:v},se:{eficacia:visto,concluidaEm:concl},ev:{tipo:'eficácia',de:a.eficacia||'',para:v,motivo:this.texto(a)}});toast((v==='eficaz'?'Resposta: funcionou.':'Resposta: não funcionou. Abra uma nova ação para o problema.')+(Store.test?'':' Gravando na pasta…'));render()}};
 /* as paradas de antes e de depois vieram de lugares diferentes (o Paradas publica fontes por janela quando há mais de uma; sem o campo, é o Forms) */
 const efFonte=x=>{const f=j=>(j.fontes||['Forms']).join(' e ');return f(x.antes)!==f(x.depois)?`antes, paradas de ${f(x.antes)}; depois, de ${f(x.depois)}. Compare com cuidado`:''};
 function efCompHtml(a){const x=Efic30.de(a);if(x.sem)return`<div class="ef30-c small muted">Antes e depois: sem dado. Motivo: ${esc(x.sem)}.</div>`;
  const falta=x.antes.taxa==null||x.depois.taxa==null;
  return`<div class="ef30-c">Antes <b>${efN(x.antes.taxa)}</b> → depois <b>${efN(x.depois.taxa)}</b> <span class="small muted">ocorrências por 100 h${falta?' · — é sem dado: falta turno fechado ou parada importada':''}</span></div>${efFonte(x)?`<div class="small atr">Atenção: ${esc(efFonte(x))}.</div>`:''}<details class="small"${falta?' open':''}><summary>De onde vem</summary><div>Antes · ${esc(x.antes.texto)}</div><div>Depois · ${esc(x.depois.texto)}</div></details>`}
-const efBotoes=a=>vacPodeAqui('lancar')?`<div class="row"><button class="b sm" data-ef30="eficaz" data-efac="${esc(a.id)}">Funcionou</button><button class="b sm" data-ef30="sem" data-efac="${esc(a.id)}">Não funcionou</button></div>`:'';
+const efVisto=a=>`data-visto="${esc(a.eficacia||'')}" data-concl="${esc(a.concluidaEm||'')}"`;   /* o que a tela mostrava: a resposta só vale sobre isso */
+const efBotoes=a=>vacPodeAqui('lancar')?`<div class="row"><button class="b sm" data-ef30="eficaz" data-efac="${esc(a.id)}" ${efVisto(a)}>Funcionou</button><button class="b sm" data-ef30="sem" data-efac="${esc(a.id)}" ${efVisto(a)}>Não funcionou</button></div>`:'';
 function efPainelHtml(){const L=Store.data.acoes.filter(a=>visivel(a)&amp;&amp;efPede(a)).sort((a,b)=>String(b.concluidaEm).localeCompare(String(a.concluidaEm)));if(!L.length)return'';const V=App.ef30Todas?L:L.slice(0,3);
  return`<section class="card ef30" aria-label="Ações que esperam resposta"><h3>Funcionou? <span class="pill warn">${L.length}</span> ${help('Ações concluídas há mais de 30 dias, sem resposta. O antes e o depois são os 30 dias de cada lado da conclusão, pela conta do Paradas (aba Recorrência): ocorrências da mesma parada por 100 horas. Ex.: antes 6,0 → depois 1,2. Sem dado não é zero: a linha diz o motivo.')}</h3>
  ${V.map(a=>`<div class="ef30-i"><div><a href="#" data-ir-acao="${esc(a.id)}">${esc(a.titulo)}</a> <span class="small muted">${esc(nomeResp(a)||'sem responsável')} · concluída ${br(diaDe(a.concluidaEm))}</span></div>${efCompHtml(a)}${efBotoes(a)}</div>`).join('')}
@@ -47961,7 +48001,7 @@ function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>
  <h2 class="dt">${esc(a.titulo)}</h2>${a.descricao?`<p class="small">${esc(a.descricao)}</p>`:''}${a.projeto&amp;&amp;projDe(a.projeto)?`<p class="small"><b>Projeto:</b> <a href="#" data-ir-proj="${esc(a.projeto)}">${esc(projDe(a.projeto).nome)}</a></p>`:''}${a.proximosPassos?`<p class="small"><b>Próximos passos:</b> ${esc(a.proximosPassos)}</p>`:''}${a.comentarioPublico?`<p class="small"><b>Comentário para o relatório:</b> ${esc(a.comentarioPublico)}</p>`:''}${supEst(a.suporte)?`<p class="small"><b>Suporte (${esc(supNome(supEst(a.suporte)))}):</b> ${esc(a.suporte.txt)}${a.suporte.de?' · de '+esc(a.suporte.de):''}${a.suporte.impacto?' · impacto '+esc(impNome(a.suporte.impacto).toLowerCase()):''}${a.suporte.ate?' · até '+br(a.suporte.ate):''}</p>`:''}
  <div class="row btns">${ab?`${a.status!=='em andamento'?'<button class="b sm" data-st="em andamento">▶ Em andamento</button>':''}${a.status!=='aguardando'?'<button class="b sm" data-st="aguardando">⏸ Aguardando</button>':''}${a.status!=='em validação'?'<button class="b sm" data-st="em validação">◎ Em validação</button>':''}${a.status!=='suspensa'?'<button class="b sm" data-st="suspensa">⏹ Suspender</button>':''}<button class="b sm pri" data-st="concluída">✓ Concluir</button><button class="b sm" data-tr>Transferir</button><button class="b sm" data-pz>${a.prazo?'Adiar prazo':'Pôr prazo'}</button>`:'<button class="b sm" data-st="em andamento">Reabrir</button>'}<button class="b sm" data-ed>Editar</button>${ab?'<button class="b sm crit" data-st="cancelada">Cancelar</button>':''}</div>
  <div class="sec2"><h4>Origem e vínculos</h4><div class="small">${esc(orNome(o.tipo))}${o.resumo?' · '+esc(o.resumo):''}${vacLinkSeguro(o.link)?` · <a href="${esc(vacLinkSeguro(o.link))}">reconsultar ↗</a>`:''}</div>${foto}${MigWaste.legadoHtml(a)}${(a.vinculos||[]).length?`<div class="small" style="margin-top:4px">${(a.vinculos||[]).map(v=>`${esc(viNome(v.tipo))} ${v.tipo==='ordem'?`<a href="#" class="code" data-vac-ordem="${esc(v.cod)}">${esc(v.cod)}</a>`:v.tipo==='lote'?`<a href="#" class="code" data-vac-lote="${esc(v.cod)}">${esc(v.cod)}</a>`:`<span class="code">${esc(v.cod)}</span>`}`).join(' · ')}</div>`:''}</div>
- ${a.status==='concluída'?`<div class="sec2"><h4>Eficácia/Confirmação de Processo ${help('Depois de concluída, a ação fica em acompanhamento até confirmar se resolveu (eficaz) ou não (sem eficácia). Sem eficácia, abra uma nova ação.')}</h4>${efPede(a)?`<div><b>Funcionou?</b></div>${efCompHtml(a)}${efBotoes(a)}`:''}<div class="row"><select id="efSel"><option value="">— não avaliada</option>${EFIC.map(([k,n])=>`<option value="${k}"${a.eficacia===k?' selected':''}>${n}</option>`).join('')}</select></div></div>`:''}
+ ${a.status==='concluída'?`<div class="sec2"><h4>Eficácia/Confirmação de Processo ${help('Depois de concluída, a ação fica em acompanhamento até confirmar se resolveu (eficaz) ou não (sem eficácia). Sem eficácia, abra uma nova ação.')}</h4>${efPede(a)?`<div><b>Funcionou?</b></div>${efCompHtml(a)}${efBotoes(a)}`:''}<div class="row"><select id="efSel" ${efVisto(a)}><option value="">— não avaliada</option>${EFIC.map(([k,n])=>`<option value="${k}"${a.eficacia===k?' selected':''}>${n}</option>`).join('')}</select></div></div>`:''}
  <div class="sec2"><h4>Responsável e prazo</h4><div class="small">${esc(nomeResp(a)||'sem responsável')}${(a.apoios||[]).length?' · apoio '+esc(nomesApoio(a).join(', ')):''} · prioridade ${esc(prNome(a.prioridade))}<br>Prazo ${a.prazoOriginal&amp;&amp;a.prazoOriginal!==a.prazo?`original ${br(a.prazoOriginal)} · atual <b>${br(a.prazo)}</b> (adiado ${ev.filter(e=>e.tipo==='prazo').length}×)`:br(a.prazo)}${a.concluidaEm?' · concluída '+br(diaDe(a.concluidaEm)):''}</div></div>
  <div class="sec2"><h4>Checklist ${help('Peso (opcional): quanto cada etapa vale no progresso. Sem peso, as etapas valem igual; com peso em alguma, a etapa sem peso vale 0.')}${(a.checklist||[]).length?` <span class="small muted">progresso ${progCk(a.checklist)}%</span>`:''}</h4><div class="ck">${(a.checklist||[]).map(i=>`<div class="row" style="gap:6px;align-items:center"><label style="flex:1"><input type="checkbox" data-ck="${esc(i.id)}"${i.feito?' checked':''}> ${esc(i.txt)}</label><input type="number" min="0" step="1" data-ckpeso="${esc(i.id)}" value="${temPeso(i)?esc(i.peso):''}" placeholder="peso" aria-label="Peso de ${esc(i.txt)}" style="width:70px"></div>`).join('')}</div><div class="row"><input id="ckNovo" placeholder="Novo item" style="flex:1"><button class="b sm" id="ckAdd">+</button></div></div>
  <div class="sec2"><h4>Tempo (dias corridos) ${help('Calculado pelo histórico: quanto tempo a ação ficou em cada situação e com cada responsável (só enquanto aberta). Dias corridos, sem desconto de fim de semana; dias úteis e prazos por prioridade ficam para depois.')}</h4><div class="small">${T.porRs.length?T.porRs.map(([r,d])=>`com ${esc(r)} ${dias(d)}`).join(' → '):'—'}<br>${Object.entries(T.porSt).filter(([s])=>ABERTOS.includes(s)).map(([s,d])=>`${esc(stNome(s))} ${dias(d)}`).join(' · ')}${T.aberto!=null?` · aberta no total ${dias(T.aberto)}`:''}</div></div>
@@ -47972,17 +48012,17 @@ function detalheHtml(a){const T=tempos(a),ev=(Store.data.eventos||[]).filter(e=>
 
 /* mudanças na ação (sempre por operação) */
 function mudaStatus(a,para,motivo){if(a.status===para)return;const f={status:para};if(para==='concluída'){f.concluidaEm=new Date().toISOString();if(a.eficacia)f.eficacia=null}   /* ACAO-EFICAZ: reaberta e concluída de novo, a resposta da conclusão anterior não vale (fica no histórico) */
- if(ABERTOS.includes(para))f.concluidaEm=null;
- Store.commit({k:'campos',ac:a.id,f,ev:{tipo:'status',de:a.status,para,motivo:motivo||''}});toast(`${a.titulo}: ${stNome(para)}`)}
+ if(para!=='concluída')f.concluidaEm=null;   /* também a cancelada: Trocar (DECISAO-DUPLA) leva de concluída direto para cancelada */
+ Store.commit({k:'campos',ac:a.id,f,se:{status:a.status},ev:{tipo:'status',de:a.status,para,motivo:motivo||''}});toast(`${a.titulo}: ${stNome(para)}`)}
 function janela({titulo,corpo,ok='Gravar',aoAbrir,acao}){const bg=document.createElement('div');bg.className='mod-bg';bg.innerHTML=`<div class="mod" role="dialog"><div class="mh"><h3>${esc(titulo)}</h3><span class="sp"></span><button class="b sm" data-x>✕</button></div><div class="mb">${corpo}</div><div class="mf"><button class="b" data-x>Cancelar</button><button class="b pri" data-ok>${esc(ok)}</button></div></div>`;
  document.body.appendChild(bg);const fecha=()=>{bg.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape'&amp;&amp;document.body.lastElementChild===bg)fecha()};document.addEventListener('keydown',k);
  bg.querySelectorAll('[data-x]').forEach(b=>b.onclick=fecha);bg.addEventListener('mousedown',e=>{if(e.target===bg)fecha()});let indo=false;bg.querySelector('[data-ok]').onclick=()=>{if(indo||!bg.isConnected)return;indo=true;try{if(acao(bg)!==false)fecha()}finally{indo=false}};   /* INIC-NOVA-3X: clique duplo não grava duas vezes */aoAbrir&amp;&amp;aoAbrir(bg);const f=bg.querySelector('input,select,textarea');if(f)f.focus();return bg}
 const dlPessoas=()=>`<datalist id="dlP">${pessoas().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
 function transferir(a){janela({titulo:'Transferir ação',corpo:`${dlPessoas()}<div class="fgrid"><label class="w2">Novo responsável<input id="trR" list="dlP" value=""></label><label class="wf">Motivo (opcional)<input id="trM"></label></div><p class="small muted">Hoje com ${esc(a.responsavel||'ninguém')}. O tempo com cada pessoa fica no histórico.</p>`,
- acao:bg=>{const P=vacPessoa.deTexto($('#trR',bg).value),r=P.nome;if((!r&amp;&amp;!a.responsavel)||vacPessoa.mesma(a.responsavelId,a.responsavel,P.id,r))return;Store.commit({k:'campos',ac:a.id,f:{responsavel:r,responsavelId:P.id},ev:{tipo:'responsável',de:nomeResp(a),deId:vacPessoa.id(a.responsavel,a.responsavelId),para:r,paraId:P.id,motivo:$('#trM',bg).value.trim()}});toast(r?'Transferida para '+r:'Ação ficou sem responsável')}})}
+ acao:bg=>{const P=vacPessoa.deTexto($('#trR',bg).value),r=P.nome;if((!r&amp;&amp;!a.responsavel)||vacPessoa.mesma(a.responsavelId,a.responsavel,P.id,r))return;Store.commit({k:'campos',ac:a.id,f:{responsavel:r,responsavelId:P.id},se:{responsavelId:a.responsavelId||'',responsavel:a.responsavel||''},ev:{tipo:'responsável',de:nomeResp(a),deId:vacPessoa.id(a.responsavel,a.responsavelId),para:r,paraId:P.id,motivo:$('#trM',bg).value.trim()}});toast(r?'Transferida para '+r:'Ação ficou sem responsável')}})}
 function adiar(a){janela({titulo:a.prazo?'Adiar prazo':'Pôr prazo',corpo:`<div class="fgrid"><label>Novo prazo<input type="date" id="pzD" value="${esc(a.prazo||'')}"></label><label class="w2">Motivo${a.prazo?' (obrigatório)':''}<input id="pzM"></label></div>${a.prazoOriginal?`<p class="small muted">Prazo original: ${br(a.prazoOriginal)} (fica guardado).</p>`:''}`,
  acao:bg=>{const d=$('#pzD',bg).value,m=$('#pzM',bg).value.trim();if(!d){toast('Escolha a data',1);return false}if(a.prazo&amp;&amp;!m){toast('Diga o motivo do novo prazo',1);return false}if(d===a.prazo)return;
-  const f={prazo:d};if(!a.prazoOriginal)f.prazoOriginal=a.prazo||d;Store.commit({k:'campos',ac:a.id,f,ev:{tipo:'prazo',de:a.prazo||'',para:d,motivo:m}})}})}
+  const f={prazo:d};if(!a.prazoOriginal)f.prazoOriginal=a.prazo||d;Store.commit({k:'campos',ac:a.id,f,se:{prazo:a.prazo||null},ev:{tipo:'prazo',de:a.prazo||'',para:d,motivo:m}})}})}
 
 /* nova ação / edição. p = dados iniciais (de #nova= vindo de outra página, da ficha ou do KAS) */
 function formAcao(a0,p={}){const ed=!!a0,a=a0||{projeto:p.projeto||'',titulo:p.titulo||'',descricao:p.descricao||'',responsavel:p.responsavel||'',apoios:p.apoios||[],prioridade:p.prioridade||'media',prazo:p.prazo||'',origem:p.origem||{tipo:'manual'},vinculos:p.vinculos||[]};
@@ -48016,7 +48056,7 @@ function formAcao(a0,p={}){const ed=!!a0,a=a0||{projeto:p.projeto||'',titulo:p.t
    if(ed){const f={titulo:t,descricao:$('#aD',bg).value.trim(),apoios:PC.apoios,apoiosIds:PC.apoiosIds,vinculos:vs};if(Nx!==(a0.proximosPassos||''))f.proximosPassos=Nx;if(Cp!==(a0.comentarioPublico||''))f.comentarioPublico=Cp;if(Pj!==(a0.projeto||null))f.projeto=Pj;
     const mesmaR=vacPessoa.mesma(a0.responsavelId,a0.responsavel,PC.responsavelId,PC.responsavel)||(!PC.responsavel&amp;&amp;!a0.responsavel);if(mesmaR&amp;&amp;PC.responsavelId&amp;&amp;!a0.responsavelId)f.responsavelId=PC.responsavelId;Store.commit({k:'campos',ac:a0.id,f,ev:{tipo:'edição',para:''}});
     if(Pr!==a0.prioridade)Store.commit({k:'campos',ac:a0.id,f:{prioridade:Pr},ev:{tipo:'prioridade',de:a0.prioridade,para:Pr}});
-    if(!mesmaR)Store.commit({k:'campos',ac:a0.id,f:{responsavel:PC.responsavel,responsavelId:PC.responsavelId},ev:{tipo:'responsável',de:nomeResp(a0),deId:vacPessoa.id(a0.responsavel,a0.responsavelId),para:PC.responsavel,paraId:PC.responsavelId}});return}
+    if(!mesmaR)Store.commit({k:'campos',ac:a0.id,f:{responsavel:PC.responsavel,responsavelId:PC.responsavelId},se:{responsavelId:a0.responsavelId||'',responsavel:a0.responsavel||''},ev:{tipo:'responsável',de:nomeResp(a0),deId:vacPessoa.id(a0.responsavel,a0.responsavelId),para:PC.responsavel,paraId:PC.responsavelId}});return}
    const d=new Date(),p2=n=>String(n).padStart(2,'0'),id=`AC-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
    const Z=$('#aZ',bg).value||null,O=$('#aO',bg).value;
    const nova={id,titulo:t,descricao:$('#aD',bg).value.trim(),status:'a fazer',prioridade:Pr,responsavel:PC.responsavel,responsavelId:PC.responsavelId,apoios:PC.apoios,apoiosIds:PC.apoiosIds,prazo:Z,prazoOriginal:Z,criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,
@@ -48190,8 +48230,9 @@ function ligar(){const A=id=>Store.data.acoes.find(a=>a.id===id);
  $$('[data-importar]').forEach(b=>b.onclick=()=>ImpAcoes.abrir(b.dataset.importar));
  {const pn=$('#pgNova');if(pn)pn.onclick=()=>formAcao(null,{origem:{tipo:'prog:'+App.tab.slice(5)}})}
  {const np=document.querySelector('[data-novoprog]');if(np)np.onclick=()=>{const h=typeof vacPortalHref==='function'?vacPortalHref('cadastros/programas'):'Portal.html#cadastros/programas';if(typeof vacDemo!=='undefined'&amp;&amp;vacDemo.ativo&amp;&amp;vacDemo.ir)vacDemo.ir(h);else window.open(h,'_blank','noopener')}}
- $$('[data-ef30]').forEach(b=>b.onclick=()=>{$$('[data-ef30]').forEach(x=>{x.disabled=true});Efic30.responde(b.dataset.efac,b.dataset.ef30)});{const m=$('#ef30Mais');if(m)m.onclick=()=>{App.ef30Todas=!App.ef30Todas;render()}}
- {const ef=$('#efSel');if(ef)ef.onchange=()=>{const a=A(App.sel);if(!a)return;const v=ef.value||null;if((a.eficacia||null)===v)return;Store.commit({k:'campos',ac:a.id,f:{eficacia:v},ev:{tipo:'eficácia',de:a.eficacia||'',para:v||''}});toast('Eficácia/Confirmação de Processo: '+(v?efNome(v):'não avaliada'));render()}}
+ $$('[data-rfica]').forEach(b=>b.onclick=()=>{Recusa.tira(b.dataset.rfica);render()});$$('[data-rtroca]').forEach(b=>b.onclick=()=>{b.disabled=true;Recusa.troca(b.dataset.rtroca)});
+ $$('[data-ef30]').forEach(b=>b.onclick=()=>{$$('[data-ef30]').forEach(x=>{x.disabled=true});Efic30.responde(b.dataset.efac,b.dataset.ef30,b.dataset.visto,b.dataset.concl)});{const m=$('#ef30Mais');if(m)m.onclick=()=>{App.ef30Todas=!App.ef30Todas;render()}}
+ {const ef=$('#efSel');if(ef)ef.onchange=()=>{const a=A(App.sel);if(!a)return;const v=ef.value||null;if((a.eficacia||null)===v)return;Store.commit({k:'campos',ac:a.id,f:{eficacia:v},se:{eficacia:ef.dataset.visto,concluidaEm:ef.dataset.concl},ev:{tipo:'eficácia',de:a.eficacia||'',para:v||''}});toast('Eficácia/Confirmação de Processo: '+(v?efNome(v):'não avaliada'));render()}}
  $$('[data-vis]').forEach(b=>b.onclick=()=>{App.vis=b.dataset.vis;LS.set('inic.vis',App.vis);render()});
  const fo=$('#fOr');if(fo){fo.onchange=()=>{App.f.origem=fo.value;render()};$('#fRs').onchange=e=>{App.f.resp=e.target.value;render()};$('#fEq').onchange=e=>{App.f.equip=e.target.value;render()};
   const q=$('#fQ');q.oninput=()=>{App.f.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{if(!q.isConnected)return;render();const q2=$('#fQ');q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length)},250)};$('#fFe').onchange=e=>{App.f.fechadas=e.target.checked;render()};
@@ -80956,8 +80997,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.19",
-      "sha256": "ff0008e771a6bb6dd535d2f409eb090579d30797910a053595114845c0c64b94",
-      "bytes": 1080127
+      "sha256": "a23f814677c0bc0c2b417a8e3a5f54b529f7000774fba5053c527407adc2b7c9",
+      "bytes": 1086257
     },
     {
       "id": "linha",
@@ -80977,14 +81018,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.27",
-      "sha256": "3ba234f66df681b4740ec427b34271d9e22b6683a900c85b89a51289299fc7ba",
-      "bytes": 2106866
+      "sha256": "eb6ce25e93ee4fd75ffff780d2545a30067142b2875e8818e58a0a3d270d62bb",
+      "bytes": 2108730
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "581f9347fc88019f1673aa2312189e45d83d45954e1427b54dee002082e82e5a",
+  "enginesSha256": "3d46be22435838a453597f4d3820548451b018066091974a01540a8ca19cc653",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
