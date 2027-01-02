@@ -540,7 +540,7 @@ Decisão do responsável: "Token só da plataforma". Antes, qualquer celular com
 - **Receber por QR** (Indicadores, Checklist) não apaga o módulo lembrado.
 - Testes `linha-turno-extra` e `linha-visual`.
 
-## Drive só com o QR privado (AJUSTES, 01/01/2027)
+## Drive só com o QR privado (Linha 3.6.0 · plataforma 4.0.32, 01/01/2027)
 
 - **A página publicada não leva link nem token do Drive**, nem o de leitura. Backup, envio, Indicadores, Equipe e Passagem de turno só usam o Drive depois do **QR privado** (ou do link e token digitados em Dados e envio › Configurar backup).
 - **Celular que pegou a leitura da página antiga:** o link de leitura e os tokens de origem "página" saem do aparelho ao abrir a versão nova. Turnos, atendimentos e Indicadores já baixados ficam. Link e token próprios não mudam.
