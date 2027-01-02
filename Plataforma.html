@@ -12385,9 +12385,9 @@ function parColeta(sel,P){const mud={};$$(sel+' [data-par]').forEach(i=>{const k
 function cadParametros(el){const D=Cad.D,pe=Cad.podeEditarAssunto('sistema',true),P=D.parametros||{},vd=P.semaforoVerdePct??100,am=P.semaforoAmareloPct??90,usaAm=P.semaforoAmarelo!==false,dis=pe?'':' disabled';
  el.innerHTML=`<div class="row"><div class="card form" id="parGer">${parHd('Parâmetros gerais','','sGerOk','Salvar parâmetros gerais',pe)}<div class="fg">${[['fusoHorario','Fuso horário'],['unidade','Unidade'],['setor','Setor'],['plantaSap','Planta no SAP (centro, ex.: 4017)']].map(([k,l])=>`<label>${l} ${ib(l,AJUDA_CAMPO['parametros.'+k]||'')}<input data-par="${k}" value="${esc(P[k]||'')}"${dis}></label>`).join('')}
   <label>Parada longa a partir de (min) ${ib('Parada longa',AJUDA_CAMPO['parametros.paradaLongaMin'])}<input type="number" step="1" min="1" data-par="paradaLongaMin" data-num="1" value="${P.paradaLongaMin??30}"${dis}></label>
-  <label>Paradas vêm da Produção a partir de ${ib('Paradas vêm da Produção',AJUDA_CAMPO['parametros.paradasProducaoDe'])}<input type="date" data-par="paradasProducaoDe" value="${esc(P.paradasProducaoDe||'')}"${dis}><span class="small muted">${P.paradasProducaoDe?vacParadaUnica.vale({parametros:P},todayISO())?'valendo':'ainda não começou':'vazio = como hoje'}</span></label>
+  <style>#parGer .fg>label{min-width:0}#parGer .pu-data .vdf{display:flex;width:100%;min-width:0}#parGer .pu-data .vdf .vdf-t{width:100%;min-width:0}</style><label class="pu-data">Paradas vêm da Produção a partir de ${ib('Paradas vêm da Produção',AJUDA_CAMPO['parametros.paradasProducaoDe'])}<input type="date" data-par="paradasProducaoDe" value="${esc(P.paradasProducaoDe||'')}"${dis}><span class="small muted">${P.paradasProducaoDe?vacParadaUnica.vale({parametros:P},todayISO())?'valendo':'ainda não começou':'vazio = como hoje'}</span></label>
   <label>Guardar backups por (dias) ${ib('Guardar backups por',AJUDA_CAMPO['parametros.backupDias'])}<input type="number" step="1" min="7" data-par="backupDias" data-num="1" placeholder="vazio = guarda tudo" value="${P.backupDias??''}"${dis}></label>
-  <label>Chave dos modelos ${ib('Chave dos modelos',AJUDA_CAMPO['parametros.chaveModelos'])}<input type="password" autocomplete="new-password" spellcheck="false" id="sChave" placeholder="${P.chaveModelos?'definida · vazio = manter':'vazio = pacote sem assinatura'}" value=""${dis}>${pe?`<span class="row" style="gap:6px;margin-top:4px"><button class="b" type="button" id="sChaveGera">Gerar chave</button>${P.chaveModelos?'<label class="kvrow"><input type="checkbox" id="sChaveTira"> remover a chave</label>':''}</span>`:''}</label>
+  <label>Chave dos modelos ${ib('Chave dos modelos',AJUDA_CAMPO['parametros.chaveModelos'])}<input type="password" autocomplete="new-password" spellcheck="false" id="sChave" placeholder="${P.chaveModelos?'definida · vazio = manter':'vazio = pacote sem assinatura'}" value=""${dis}>${pe?`<span class="row" style="gap:6px;margin-top:4px"><button class="b" type="button" id="sChaveGera" style="min-width:0">Gerar chave</button>${P.chaveModelos?'<label class="kvrow"><input type="checkbox" id="sChaveTira"> remover a chave</label>':''}</span>`:''}</label>
   <label>Limite da microparada (min) ${ib('Limite da microparada','Paradas mais curtas que isto contam como microparada (código porDuracao, sem troca de peça). O Paradas propôs 10 min; o Performance Code de 2023 diz 5. Confirme no documento vigente antes de mudar: muda a classificação dos eventos daqui para a frente.')}<input type="number" step="1" min="1" data-par="limiteMicroMin" data-num="1" value="${P.limiteMicroMin??''}"${dis}></label>
   ${[['motivosAbono','Motivos de abono'],['motivosSemProducaoProg','Motivos de "sem produção" programado'],['motivosSemProducaoNP','Motivos de "sem produção" não programado']].map(([k,l])=>`<label class="w2">${esc(l)} ${ib(l,AJUDA_CAMPO['parametros.'+k])}<textarea data-par="${k}" data-lista="1" rows="4" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P[k]||[]).join('\n'))}&lt;/textarea></label>`).join('')}
   <label class="w2">Botões em destaque ${ib('Botões em destaque',AJUDA_CAMPO['parametros.destaques'])}<textarea data-par="destaques" data-lista="1" rows="3" placeholder="Produção · Lançar meu turno · laranja" style="font-family:var(--f-body);font-size:13px"${dis}>${esc((P.destaques||[]).join('\n'))}&lt;/textarea></label>
@@ -44853,8 +44853,12 @@ function filtrosHTML(opts={}){const aS=areaSel(),S=aS?areaEq().codigos(aS):null,
  <label class="vk-opt">Turno<select id="fTu"><option value="">Todos</option>${Cad.turnos().map(t=>`<option${F.turno===t.codigo?' selected':''} value="${t.codigo}">${esc(t.codigo)}</option>`).join('')}</select></label>
  <label class="vk-opt">Classe<select id="fCl"><option value="">Todas</option>${Object.entries(CLASSE).filter(([k])=>!['velocidade','qualidade'].includes(k)).map(([k,v])=>`<option value="${k}"${F.cls===k?' selected':''}>${v[0]}</option>`).join('')}</select></label>
  <button type="button" class="b sm vk-mais" aria-expanded="false">Mais filtros ▾</button>${opts.busca?`<label style="flex:1;min-width:200px">Busca<input id="fQ" placeholder="descrição, peça, OS, técnico…" value="${esc(F.q)}"></label>`:''}
- <span class="sp"></span><span class="muted small">${opts.info||''}</span></div>`}
-function wireFiltros(){const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{fn(el.value);App.render()}};
+ <span class="sp"></span><span class="muted small">${opts.info||''}</span></div>${unicaFaixa()}`}
+/* PARADA-UNICA: aviso no conteúdo, porque dentro da plataforma a faixa do topo fica recolhida. Só quando o período alcança a data */
+function unicaFaixa(){const D=unicaDe();if(!D||(F.ate&amp;&amp;F.ate<D))return'';eventosTodos();const n=Unica.fora.length,sem=Unica.semLeitura();
+ return`<div class="tint small" data-unica-faixa role="status" style="--tc:var(${sem?'--crit':'--warn'});padding:8px 10px;border-radius:8px;margin:0 0 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>${sem?`<b>De ${br(D)} em diante: sem dado.</b> As paradas vêm da Produção, que não foi lida.`:`<b>De ${br(D)} em diante as paradas vêm da Produção.</b>`}${n?` ${n0(n)} registro(s) daqui, do Forms ou à mão, não contam.`:''}</span>${n?'<button type="button" class="b sm" data-fora>Ver os que não contam</button>':''}</div>`}
+function verFora(){const L=Unica.fora.slice();modal({title:'Registros que não contam',wide:true,body:`<p class="small muted">Paradas do Forms ou lançadas aqui de ${br(unicaDe())} em diante. Desde essa data vale a Produção. Nada foi apagado: se a data mudar, elas voltam a contar.</p>${tabela(colsEv(),L,{id:'foraTab',max:400})}`})}
+function wireFiltros(){$$('#main [data-fora]').forEach(b=>b.onclick=verFora);const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>{fn(el.value);App.render()}};
  on('#fDe',v=>F.de=v);on('#fAte',v=>F.ate=v);on('#fEq',v=>F.eq=v);on('#fAr',v=>{F.area=v;if(v&amp;&amp;F.eq&amp;&amp;!areaEq().codigos(v).has(F.eq))F.eq='';if(!v&amp;&amp;VIEWS.pareto.dim==='subs')VIEWS.pareto.dim='codigo'});on('#fTu',v=>F.turno=v);on('#fCl',v=>F.cls=v);
  on('#fAt',v=>{if(!v)return;const ev=eventosTodos();if(v==='all'){F.de=ev.reduce((m,e)=>!m||e.dia<m?e.dia:m,'')||null;F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||null}else{F.ate=ev.reduce((m,e)=>e.dia>m?e.dia:m,'')||todayISO();F.de=addDays(F.ate,-(+v))}});
  $$('#main [data-atdia]').forEach(b=>b.onclick=()=>{usarAtalhoDia(b.dataset.atdia);App.render();$('#main [data-atdia="'+b.dataset.atdia+'"]')?.focus({preventScroll:true})});
@@ -45268,7 +45272,7 @@ function renderTop(){renderSysNav();$('#appVer').textContent='v'+PAGE.versao;con
   if(D&amp;&amp;Unica.fora.length)p.push(`<button type="button" class="b sm" id="pFora">${n0(Unica.fora.length)} registro(s) que não contam</button>`)}
  const ev=eventosTodos();const ult=ev.reduce((m,e)=>e.dia>m?e.dia:m,'');if(ult){const d=daysBetween(ult,todayISO());p.push(`<span class="pill ${d>3?'crit':'info'}">Última parada ${br(ult)}</span>`)}
  p.push(vacRecuperacaoBotao(S));$('#stBase').innerHTML=p.join('');vacFaixaSemVinculo(S);const pp=$('#pPasta');if(pp)pp.onclick=()=>S.dir?S.reconnect():S.pick();const pr=$('#pRecriar');if(pr)pr.onclick=()=>S.recriar();const po=$('#pOutra');if(po)po.onclick=()=>S.pick();
- const fora=$('#pFora');if(fora)fora.onclick=()=>{const L=Unica.fora.slice();modal({title:'Registros que não contam',wide:true,body:`<p class="small muted">Paradas do Forms ou lançadas aqui de ${br(unicaDe())} em diante. Desde essa data vale a Produção. Nada foi apagado: se a data mudar, elas voltam a contar.</p>${tabela(colsEv(),L,{id:'foraTab',max:400})}`})};
+ const fora=$('#pFora');if(fora)fora.onclick=verFora;
  const conc=$('#pConc');if(conc)conc.onclick=()=>{
   const L=eventosTodos().filter(e=>EVENTO_OEE.pendentes.has(e.id));
   modal({title:'Conciliação Forms × Produção',body:tabela(colsEv(),L,{id:'concTab',clk:1,max:L.length}),wide:true,onOpen:()=>bindRows('#concTab',L,e=>abrirEvento(e.id))});
@@ -81002,8 +81006,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.11",
-      "sha256": "746b730cf8a9f7e5bec29e12771d3dcf5af9e95ce18657bbdcb8014301d657c8",
-      "bytes": 1236403
+      "sha256": "4ea0d3deb7049420ba486d0e5dee44db458b90e11acf3b56a35d90d1739fe2f2",
+      "bytes": 1237323
     },
     {
       "id": "equip",
@@ -81037,14 +81041,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.26",
-      "sha256": "d54372b557d4e51e3d8d0f89c78d704809910c73b37312937cc45b2e9e712040",
-      "bytes": 2119724
+      "sha256": "d31c60503f0968e9ad1099bc8f0b935082cb03557292acad07e70cc8028729d4",
+      "bytes": 2119915
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "b5866b8931afcd8f8a591a0545b1616c479bfbf74e17604e4005f4fb6f799da4",
+  "enginesSha256": "d245c9c58ef2b458090ae9d8d5c08e253c91e9262a7f8978da597a2dfd68cccf",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
