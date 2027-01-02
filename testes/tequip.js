@@ -62,7 +62,9 @@ const espera = p => p.waitForFunction(() => !Store.saving && !Store.queue.length
   ok(pf && pf.sev === 1 && pf.aPartirDe === (await p.evaluate(() => addDias(hoje(), 4))) && pf.responsavel === 'M. Reis', `OS futura: pendência de atraso publicada com aPartirDe (${pf && pf.aPartirDe}), entra na Minha fila sem nova gravação`);
   // resumo gerado em outro dia: abrir a página com a pasta gera de novo (o atalho "nada a gravar" exige exports de hoje)
   const rv = await p.evaluate(async () => { const d = await navigator.storage.getDirectory(), b = await d.getDirectoryHandle('00. Bases'), fh = await b.getFileHandle('equipamentos-base.json'); const j = JSON.parse(await (await fh.getFile()).text());
-    j.exports.geradoEm = '2020-01-01T12:00:00Z'; const w = await fh.createWritable(); await w.write(JSON.stringify(j)); await w.close(); const rev = j.rev; Store.queue = []; await Store.save(); return rev; });
+    j.exports.geradoEm = '2020-01-01T12:00:00Z'; const w = await fh.createWritable(); await w.write(JSON.stringify(j)); await w.close(); const rev = j.rev; Store.queue = []; await Store.save(); const k = JSON.parse(await (await (await b.getFileHandle('equipamentos-base.json')).getFile()).text()); window.__semMudar = [k.rev, k.exports.geradoEm]; await Store.save({ forca: true }); return rev; });
+  /* D29 (entrega 25): sozinha, sem alteração, a página só lê; o botão "Gravar agora" (forca) é que refaz o resumo */
+  ok(JSON.stringify(await p.evaluate(() => window.__semMudar)) === JSON.stringify([rv, '2020-01-01T12:00:00Z']), 'sem alteração e sem o botão, nada é gravado');
   B = await p.evaluate(LER); ok(B.rev === rv + 1 && B.exports.geradoEm.slice(0, 4) !== '2020', `"Gravar agora" sem alteração refaz o resumo de outro dia (rev ${rv} → ${B.rev})`);
   // anomalia → OS
   await p.evaluate(() => { App.tab = 'equip'; App.eq = 'EQ05'; render(); }); await p.click('#eqAn'); await p.waitForTimeout(150);
