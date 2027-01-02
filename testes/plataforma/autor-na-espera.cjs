@@ -10,6 +10,7 @@ const PNG = { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('iVBO
 const senha = p => ({ alg: 'PBKDF2-SHA256', tam: 4, iter: 1000, sal: 'ab', hash: crypto.pbkdf2Sync(p, 'ab', 1000, 32, 'sha256').toString('hex'), em: '2026-11-01T08:00:00' });
 const bases = B => { const a = B.cad.usuarios.find(u => u.codigo === ANA); B.cad.usuarios.push({ ...a, codigo: BIA, nome: 'Pessoa Fictícia B' }, { ...a, codigo: '9079', nome: 'Pessoa Fictícia Z' }); for (const u of B.cad.usuarios) if (PIN[u.codigo]) u.senha = senha(PIN[u.codigo]); B.cad.perfis.find(p => p.codigo === a.perfil).semSenha = true;
   B.equip.os.push({ id: OS, equipamento: 'EQ01', titulo: 'Mola', descricao: '', tipo: 'corretiva', prioridade: 'media', status: 'aberta', responsavel: '', responsavelId: null, programadaPara: null, sapNota: null, origem: { tipo: 'manual' }, criadaEm: '2026-11-14T10:00:00.000Z', apontamentos: [] });
+  B.inic.acoes.push({ id: 'AC-F30', titulo: 'Trocar a mola', descricao: '', status: 'concluída', prioridade: 'media', responsavel: NOME, responsavelId: ANA, apoios: [], prazo: '2026-10-01', criadaEm: '2026-09-20T12:00:00.000Z', concluidaEm: '2026-10-01T12:00:00.000Z', origem: { tipo: 'oee' }, vinculos: [], checklist: [], comentarios: [], evidencias: [] });
   B.linha.cadPropostas = [{ id: APR, em: '2026-11-14T10:00:00.000Z', porId: ANA, por: NOME, propostoPorId: ANA, n: { posicoes: 0, pinos: 0, fotos: 1 }, fotos: [{ de: 'EQ01_01.jpg', nome: 'EQ01_01.jpg', para: 'IMAGENS/Linha/EQ01 Ficticio/EQ01_01.jpg', marcas: [], sha256: SHA, bytes: JPG.length }] }]; };
 /* age: faz a ação com a espera armada (presa no arquivo cujo nome casa com trava; modo: na leitura, ao abrir para escrever ou ao fechar a escrita). le: o que interessa do módulo (b: a base da tela ou do arquivo). limpo: nada mudou; certo: a ação da Ana */
 /* como cada família de página diz: pronta (nada gravando nem na fila), base da tela, fila e auditoria [id, quem] */
@@ -38,6 +39,9 @@ const M = {
     le: "return{ev:b.acoes.flatMap(a=>(a.evidencias||[]).filter(e=>e.txt==='laudo.txt').map(e=>e.porId))}", limpo: () => ({ ev: [] }), certo: { ev: [ANA] },
     /* sem ninguém na sessão a pasta não aceita apagar: o arquivo fica e o aviso diz onde */
     fica: semArquivo('laudo') },
+  'inic-funcionou': { rota: 'inic', titulo: 'Iniciativas / Ações', acao: 'responder se a ação funcionou', arq: 'iniciativas-base.json', trava: '^iniciativas-base', modo: 'getFile', aviso: /A pessoa mudou.*resposta não foi guardada/,
+    abre: async f => { await f.evaluate(() => { App.sel = null; ir('acoes'); }); await f.locator('[data-efac="AC-F30"][data-ef30="eficaz"]').waitFor(); }, age: f => f.click('[data-efac="AC-F30"][data-ef30="eficaz"]'),
+    le: "return{ef:b.acoes.find(a=>a.id==='AC-F30').eficacia||null,q:b.eventos.filter(e=>e.acao==='AC-F30').map(e=>[e.para,e.porId])}", limpo: () => ({ ef: null, q: [] }), certo: { ef: 'eficaz', q: [['eficaz', ANA]] } },
   paradas: { titulo: 'Paradas', arq: 'paradas-base.json', trava: '_antes', modo: 'close', aviso: /A pessoa mudou.*Nada foi apagado/,
     abre: async f => { await f.evaluate(() => { App.tab = 'config'; App.render(); }); await f.locator('#cfWipe').click(); await f.fill('#wpTxt', 'LIMPAR'); }, age: f => f.locator('.mod-bg .b.crit').click(),
     le: 'return{n:b.eventos.length}', limpo: a => a, certo: { n: 0 } },

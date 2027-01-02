@@ -1,8 +1,38 @@
 # Regras por funcionalidade
 
-Estado: vigente · atualizado 2027-01-01
+Estado: vigente · atualizado 2027-01-02
 
 Registro por funcionalidade (ID, módulo, versão e data em que entrou). Cada entrada descreve a regra em vigor. A interface entre a casca e os módulos fica em [CONTRATO-MOTORES](CONTRATO-MOTORES.md).
+
+## ACAO-EFICAZ · A ação funcionou? · plataforma 4.0.37, 02/01/2027
+
+- **Quando pergunta:** ação concluída há mais de 30 dias, sem resposta ou "em acompanhamento". Aparece no alto de Iniciativas › Ações, em **Funcionou?**, e no detalhe da ação. Atividade pessoal não entra.
+- **Antes e depois:** 30 dias de cada lado da conclusão, em ocorrências da mesma parada por 100 horas. É a conta de Paradas › Recorrência (`comparacaoEficacia`), sem mudança. O Paradas publica o resultado em `exports.acoesEficacia` (campo aditivo; `exportsVersion` continua 1): `{em, ate, itens:[{acao, concluidaEm, chave, antes:{de,ate,n,taxa,texto}, depois:{…}}]}`, ou `pendente` enquanto a janela está aberta. Se um dia a janela trouxer `fontes` (Forms, Produção), elas vão junto e a tela avisa quando são diferentes. Vale para ação que nasceu no Paradas (`origem.tipo` = `paradas`).
+- **Quem refaz o resumo:** a página Paradas, sozinha, ao abrir, ao voltar e a cada minuto, só quando o bloco muda. Sem conseguir ler as ações ou a Produção, mantém o publicado.
+- **Sem dado:** ação de outra origem, janela aberta, cobertura incompleta, Paradas ausente, antigo ou ilegível. A tela diz o motivo e ainda deixa responder. Nunca mostra zero.
+- **Resposta:** no campo que já existia, `acoes[].eficacia` (`eficaz` = funcionou, `sem` = não funcionou). Quem, quando e os números vistos ficam no histórico (evento `eficácia`, com `porId`, `em` e `motivo`). Exemplo: `eficacia: "eficaz"`, `motivo: "Antes 4,2 → depois 0,8 ocorrências por 100 h"`. Permissão: a de lançar em Iniciativas.
+- **Duas estações:** a base é relida antes de gravar. Se a outra já respondeu, nada muda e a tela diz quem foi. Se a pessoa mudou na espera ou a base não pôde ser lida, a resposta não é guardada.
+- **Reaberta e concluída de novo:** a resposta anterior sai do campo e fica no histórico; a pergunta volta 30 dias depois.
+
+Testes: `acao-eficaz`, `autor-na-espera` (inic-funcionou), `tparadas_confiabilidade`.
+
+## REUNIAO-PAUTA · Sugestões para a pauta · plataforma 4.0.37, 02/01/2027
+
+Na Reunião diária, até 5 sugestões do dia (ou do turno), uma de cada tipo e nesta ordem. Só lê o que as páginas já publicam.
+
+| Assunto | De onde vem |
+|---|---|
+| Acidente ou QN | Produção, `exports.sqdcp.turnos`; só a contagem, sem o resumo do acidente |
+| Maior parada | a primeira de "Maiores paradas", na mesma tela |
+| Turno abaixo da meta | Produção, `porDiaTurno`: `oee` menor que `oeeMeta` |
+| Ação vencida | Iniciativas, a mesma contagem do cartão Ações (na data de hoje) |
+| NOK sem ação | Linha 360°, `cil.desafios.semOS`: desafio de qualidade reprovado sem anomalia nem OS, até o dia escolhido |
+
+- **Nada entra sozinho.** "+ Pauta" cria um item comum em `reunioes[dia|recorte].itens`, sem campo novo. O `id` é fixo por assunto (`s:parada:EQ03:FME`), então duas estações não repetem o item; o que já está na pauta sai das sugestões.
+- **Sem dado** aparece com o motivo, separado de "nenhuma sugestão nova". Dia lançado pelo total não tem turno para comparar.
+- **Limite:** o NOK do checklist do turno não é publicado para a Administração e não entra.
+
+Teste: `reuniao-pauta`.
 
 ## SENHA-4 · Senha de 4 números e sessão sem prazo · 01/01/2027
 

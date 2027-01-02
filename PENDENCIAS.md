@@ -1,6 +1,6 @@
 # Pendências · Vacutainer
 
-Estado: vigente · atualizado 2027-01-01
+Estado: vigente · atualizado 2027-01-02
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
@@ -58,8 +58,6 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|
 | PARADA-UNICA | Depois do início do piloto | **O que é:** a parada lançada no Linha já entra no OEE e no Pareto da Produção, mas não no módulo Paradas, na ficha do equipamento, nas "Maiores paradas" da Reunião nem no cartão Paradas do celular, que só leem o Forms ou o lançamento à mão. A partir de uma data, o Paradas leria a Produção. **Cuidados:** a Produção publica 90 dias e o Paradas mostra 13 meses; a parada do celular não tem hora exata de início; a comparação "a ação funcionou?" depende hoje do Forms. **Falta:** DEC-FORMS. | G |
-| ACAO-EFICAZ | Ações da reunião | **O que é:** 30 dias depois de concluída, a ação mostra o antes e o depois e pede: funcionou ou não. A conta já existe em Paradas › Recorrência. | M |
-| REUNIAO-PAUTA | Ações da reunião | **O que é:** o sistema sugere até 5 itens do dia para a pauta (acidente ou QN, maior parada, turno abaixo da meta, ação vencida, NOK sem ação). | M |
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
 | CIL-TROCA | Checklist e limpeza | **O que é:** a troca de catálogo na Produção faz o desafio aparecer sozinho na limpeza. | M |
 | CIL-KAL04 | Checklist e limpeza | **O que é:** incluir o setup da Kallfass (KAL-04) no checklist. **Falta:** confirmar o tempo, estimado em 15 min. | P |
