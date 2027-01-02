@@ -18315,6 +18315,8 @@ const Importers = (() => {
          propósito: a pessoa marca "Tirar do dia" na prévia (tirar). Família que saiu de um turno que veio também é avisada: o turno passa a ser o da planilha. */
       if (existing &amp;&amp; existing.origin === 'importação') {
         const vieram = new Map(day.shifts.map(x => [x.shiftId, x])), fam = s => s.familyId || s.catalogId || '';
+        /* o turno que fica leva também o que foi lançado à mão nele (parada, abono), e não só o importado */
+        const doTurno = (e, x) => e.productionShiftId ? e.productionShiftId === x.id : e.intervalId ? (x.intervals || []).some(i => i.id === e.intervalId) : e.start != null &amp;&amp; e.end != null &amp;&amp; (x.snap || {}).start != null &amp;&amp; U.overlap(e.start, e.end, U.toMin(x.snap.start), U.toMin(x.snap.end) + (U.toMin(x.snap.end) <= U.toMin(x.snap.start) ? 1440 : 0)) > 0;
         for (const x of (existing.shifts || []).filter(x => !x.deleted)) {
           const nome = (x.snap || {}).name || x.shiftId, novo = vieram.get(x.shiftId), boa = sum((x.summary || {}).segments || [], s => +s.good || 0) + sum((x.intervals || []).filter(i => !i.deleted), i => +i.good || 0);
           if (novo) { const tem = new Set(novo.summary.segments.map(fam)), sai = ((x.summary || {}).segments || []).filter(s => !tem.has(fam(s)));
@@ -18322,7 +18324,7 @@ const Importers = (() => {
           const chave = date + '|' + x.shiftId, sai = tirar.has(chave);
           out.ficam.push({ chave, date, nome, boa, sai });
           out.issues.push({ line: '—', date, msg: sai ? `${nome}: marcado para sair do dia (${U.fmt(boa)} peças)` : `${nome}: não veio na planilha e fica como estava (${U.fmt(boa)} peças)` });
-          if (!sai) day.shifts.push(x); else day.events = day.events.filter(e => e.productionShiftId !== x.id);   /* as paradas importadas do turno saem com ele */
+          if (!sai) { day.shifts.push(x); day.events.push(...(existing.events || []).filter(e => !day.events.includes(e) &amp;&amp; doTurno(e, x))); } else day.events = day.events.filter(e => e.productionShiftId !== x.id);   /* as paradas importadas do turno saem com ele */
         }
         if (out.ficam.some(x => x.date === date &amp;&amp; !x.sai)) day.shifts.sort((a, b) => String((a.snap || {}).code || '').localeCompare(String((b.snap || {}).code || '')));
       }
@@ -22364,6 +22366,8 @@ Cfg.importacao = {
         el.querySelectorAll('[data-impsai]').forEach(c => c.onchange = () => { const T = new Set(tirar); if (c.checked) T.add(c.dataset.impsai); else T.delete(c.dataset.impsai); close(); this.relPreview(file, XLSX, wb, parsed, [...T]); const q = document.querySelector(`[data-impsai="${CSS.escape(c.dataset.impsai)}"]`); if (q) q.focus(); });   /* refaz a prévia: dias a gravar e conferência mudam com a escolha */
         const g = el.querySelector('#rGo'); if (g) g.onclick = () => run(() => {
           const plan2 = Importers.planRelatorio(db(), parsed, { lineId: 'line_vac', machineId: pontoOee('line_vac'), by: Store.S.user, importId: 'x', tirar });
+          const visto = q => JSON.stringify([q.days.map(x => x.date), q.updated, q.dup.map(x => x.date), q.ficam.map(x => [x.chave, x.boa, x.sai])]);   /* duas estações: a base mudou entre a prévia e o clique; a pessoa vê os números novos antes */
+          if (visto(plan2) !== visto(plan)) { close(); this.relPreview(file, XLSX, wb, parsed, tirar); toast('Outra estação mudou estes dias. Nada foi importado: confira a prévia de novo.', true); return; }
           const imp = Actions.importRelatorio(plan2, { file: file.name }, rec);
           close();
           const after = Importers.reconcile(db(), plan2, db().productionDays.filter(x => !x.deleted &amp;&amp; x.origin === 'importação' &amp;&amp; plan2.totals.some(t => t.date === x.date)));
@@ -81221,8 +81225,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.7",
-      "sha256": "02b255f181723dae077a535ecce32ab46f3f2f26f6d13bb00a4c319ae47a54ce",
-      "bytes": 3273253
+      "sha256": "566a6be074ef8ea4a5b79132ea0729463b52208a2175e2d08eafd57231e46906",
+      "bytes": 3274295
     },
     {
       "id": "perdas",
@@ -81284,7 +81288,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6b670ec83cd4a316fa5c9951bf8217bf3b75bd7a5ee7e48fabee126d406c7779",
+  "enginesSha256": "25ff02404f5889fa0a86c01e4da7e4800c2ef9c9f249359e430fa8557de8679b",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
