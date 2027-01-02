@@ -30,7 +30,10 @@ const CAD = { equipamentos: ['EQ01', 'EQ02', 'EQ03', 'EQ 04/B'].map(c => ({ codi
     await ev(p, () => vacAoVoltar()); await p.waitForTimeout(900);
     const j = await ev(p, PASTA.le, base); const g = j && j.exports && j.exports.geradoEm;
     const hoje = await ev(p, () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; });
-    ok(g && g.slice(0, 10) !== '2020-01-01' && j.rev === j0.rev + 2, `AT-04 ${arq}: voltar à aba com o resumo de outro dia grava o resumo de hoje (geradoEm ${g}, hoje ${hoje}; rev ${j && j.rev})`);
+    /* D29 (A14, 01/01/2027): Equipamentos não grava sem alteração; o arquivo fica igual e quem lê conta a OS atrasada no dia da leitura (vacEquipNoDia). Com uma alteração, o resumo volta a ser de hoje */
+    if (arq === 'Equipamentos.html') { ok(g === '2020-01-01T10:00:00.000Z' && j.rev === j0.rev + 1 && j.revId === 'ontem', `AT-04 ${arq}: voltar à aba não grava sem alteração (geradoEm ${g}; rev ${j && j.rev})`);
+      await ev(p, () => Store.save({ forca: true })); await p.waitForTimeout(300); const k = await ev(p, PASTA.le, base); ok(k && k.rev === j0.rev + 2 && k.exports.geradoEm.slice(0, 10) === hoje, `AT-04 ${arq}: gravando, o resumo é de hoje (geradoEm ${k && k.exports.geradoEm}; rev ${k && k.rev})`); }
+    else ok(g && g.slice(0, 10) !== '2020-01-01' && j.rev === j0.rev + 2, `AT-04 ${arq}: voltar à aba com o resumo de outro dia grava o resumo de hoje (geradoEm ${g}, hoje ${hoje}; rev ${j && j.rev})`);
     await ctx.close();
   }
 
