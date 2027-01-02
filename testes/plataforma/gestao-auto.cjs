@@ -14,7 +14,9 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
   const LINHA = fs.readFileSync(arq); fs.rmSync(tmp, { recursive: true, force: true });
   const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(LINHA); });
   // receptor v3 em memória: pastas '' (raiz) e 'Gestao'
-  const drive = { '': new Map(), Gestao: new Map() }, pedidos = [];
+  const drive = { '': new Map(), Gestao: new Map() }, pedidos = [];   // pedidos: só os do cliente que o teste observa
+  // espera a consulta em curso terminar (1 s sem pedido novo), para ela não cair na contagem do passo seguinte
+  const quieto = async () => { for (let n = -1; n !== pedidos.length;) { n = pedidos.length; await new Promise(r => setTimeout(r, 1000)); } };
   let fora = false, falhaIdx = false, t = Date.parse('2026-12-14T10:00:00Z');
   const por = (sub, nome, conteudo) => { const p = drive[sub || ''] || (drive[sub] = new Map()); p.set(nome, { c: conteudo, em: new Date(t += 60000).toISOString() }); };
   const rx = o => {
@@ -39,7 +41,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
       await ctx.route(URL_RX, async r => {
         const q = r.request();
         if (q.method() === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, v: 3, pdf: true, sub: true, ler: true }) });
-        const o = JSON.parse(q.postData() || '{}'); pedidos.push(o);
+        const o = JSON.parse(q.postData() || '{}');   // fora da contagem: o celular ADM tem relógio real e consulta o índice sozinho (2,5 s depois de abrir e a cada 1 min)
         if (fora) return r.abort('failed');
         return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rx(o)) });
       });
@@ -64,6 +66,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     await cli.addInitScript(() => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.gestao.cfg', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', leitura: 'le-ficticio' })); });
     const c = await cli.newPage(); c.on('pageerror', e => erros.push(e.message)); c.on('dialog', d => d.accept());
     await c.clock.install({ time: new Date('2026-12-15T09:00:00Z') });
+    await c.clock.pauseAt(new Date('2026-12-15T09:00:01Z'));   // o relógio só anda com runFor: em máquina lenta o tempo real não gasta os prazos (o lançador consulta o índice a cada 1 min)
     await c.goto(base); await c.waitForFunction(() => window.VAC_GESTAO);
     await c.clock.runFor(4000);                              // a atualização ao abrir (já existia)
     await c.click('[data-m="ges"]'); await c.locator('#gesDia').waitFor();
@@ -73,10 +76,10 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     // chega um dia novo no Drive (o ADM publica); o cliente não toca em nada
     por('', 'backup-linha-L1-op1-2026-12-15.json', JSON.stringify(backup('op1', '2026-12-15T08:00:00Z', [turno('t3', '2026-12-15', '2026-12-15T06:00:00Z')], [], [])));
     const r2 = await adm.evaluate(() => VAC_GESTAO.atualizar()); assert.equal(r2.ok, true, JSON.stringify(r2));
-    pedidos.length = 0;
+    await quieto(); pedidos.length = 0;
     await c.clock.runFor(30e3);
     assert.ok(await c.locator('#gesProx').isDisabled(), 'em 30 s ainda não conferiu (intervalo de 2 min)');
-    assert.equal(pedidos.length, 0, 'sem consulta antes de 2 min');
+    assert.equal(pedidos.length, 0, 'sem consulta antes de 2 min' + ': ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
     await c.clock.runFor(100e3);
     await c.waitForFunction(() => !document.getElementById('gesProx').disabled, null, { timeout: 8000 });
     console.log('ok Indicadores conferem o Drive sozinhos após ~2 min e mostram o dia novo, sem apertar nada');
@@ -84,19 +87,21 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     assert.equal((await c.locator('#gesMsg').innerText()).trim(), '', 'nenhuma mensagem é escrita em segundo plano');
 
     // tela escondida não consulta; ao voltar (≥ 45 s) consulta na hora
-    pedidos.length = 0;
+    await quieto(); pedidos.length = 0;
     await c.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
-    await c.clock.runFor(300e3);
-    assert.equal(pedidos.length, 0, 'tela escondida não consulta o Drive');
+    await c.clock.runFor(300e3); await quieto();
+    assert.equal(pedidos.length, 0, 'tela escondida não consulta o Drive' + ': ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
     await c.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
-    await c.waitForFunction(() => true); await c.clock.runFor(1000);
+    await c.clock.runFor(1000); await quieto();
     assert.ok(pedidos.some(o => o.acao === 'ler' && o.nome === 'indice.json'), 'ao voltar ao app consulta o Drive: ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
     console.log('ok tela escondida não consulta; ao voltar ao app consulta na hora');
 
-    // sem internet: nada é pedido
-    pedidos.length = 0; await cli.setOffline(true); await c.clock.runFor(300e3); await cli.setOffline(false);
-    assert.equal(pedidos.length, 0, 'sem internet não consulta');
+    // sem internet: nada é pedido. A contagem é lida ainda sem rede: a volta da rede consulta na hora, e é o certo
+    pedidos.length = 0; await cli.setOffline(true); await c.clock.runFor(300e3); await quieto();
+    assert.equal(pedidos.length, 0, 'sem internet não consulta' + ': ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
+    await cli.setOffline(false); await c.clock.runFor(1000); await quieto();
+    assert.ok(pedidos.some(o => o.acao === 'ler' && o.nome === 'indice.json'), 'a volta da internet consulta na hora: ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet além do receptor simulado');
-    console.log('ok sem internet não consulta; sem erro de JavaScript');
+    console.log('ok sem internet não consulta; ao voltar consulta na hora; sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

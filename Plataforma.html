@@ -21258,14 +21258,16 @@ const ParCel = {
   /* ---- caixa de entrada (dentro de CelImp.caixa) ---- */
   /* a caixa só diz gravado quando a parada está mesmo na base: na pasta, depois da confirmação. Base trocada (conflito, backup, recarga antes de gravar) ou alvo do Juntar apagado: volta a pendente */
   naBase: () => Store.S.mode !== 'aguardando' &amp;&amp; (Store.S.mode !== 'pasta' || !(Store.S.dirty || Store.S.saving || Store.S.conflict)),
-  itens() { const T = vacCelCaixa.lista('pa'); if (!T.length) return []; const D = db(), base = this.naBase(), M = []; let R; this.ix = this.indexa(D);
+  /* PAR-COBERTA (4.0.30): a parada já confirmada que outra estação cobriu voltou para a fila: não está na pasta, e a caixa deixa de dizer gravado (também no conflito que isso abre). As outras gravadas seguem como estão */
+  naFila: () => new Set((Store.S.ops || []).flatMap(o => (o.aud || []).filter(a => a.entity === 'parada do celular').map(a => a.entityId))),
+  itens() { const T = vacCelCaixa.lista('pa'); if (!T.length) return []; const D = db(), base = this.naBase(), fila = base ? null : this.naFila(), M = []; let R; this.ix = this.indexa(D);
     try { R = T.map(i => { let X; try { X = this.plano(i.p); } catch (e) { X = { P: i.p, est: 'falta', falta: e.message || String(e), av: [], conf: [], cuidado: [], e: {} }; }
-      const feita = X.est === 'feita' &amp;&amp; !X.sumiu, st = feita ? (base ? 'gravado' : i.st) : i.st === 'gravado' ? 'pendente' : i.st;
+      const feita = X.est === 'feita' &amp;&amp; !X.sumiu, st = feita &amp;&amp; base ? 'gravado' : i.st === 'gravado' &amp;&amp; (!feita || fila &amp;&amp; fila.has(i.p.id)) ? 'pendente' : i.st;
       if (st !== i.st) { i.st = st; M.push([i.k, st, { erros: null, ...(st === 'pendente' ? {} : i.em ? {} : { em: new Date().toISOString() }) }]); }
       return { i, X }; }); } finally { this.ix = null; }
     if (M.length) vacCelCaixa.marcarVarios(M); return R.sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
   /* a pasta confirmou ou a base em uso foi trocada: acerta a caixa e a lista que estiver aberta */
-  confere(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'conflict')) return; this.baseVista = S.db; if (this.tc) return;
+  confere(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'voltaram' || what === 'conflict')) return; this.baseVista = S.db; if (this.tc) return;
     this.tc = setTimeout(() => { this.tc = 0; try { const st = () => JSON.stringify(vacCelCaixa.lista('pa').map(i => [i.k, i.st])), a = st(); if (a === '[]') return; this.itens(); const t = this.tela; if (!t || !t.el.isConnected || !(troca || a !== st())) return; if (troca || !t.el.querySelector('select:focus')) return t.redesenha();
       /* lista de escolha em uso: não fecha na mão da pessoa. Acerta só a situação das gravadas */
       if (this.naBase()) t.el.querySelectorAll('.pill[data-gravando]').forEach(x => { x.textContent = x.dataset.gravando; x.className = 'pill ok'; }); } catch (e) { } }, 60); },
@@ -81352,8 +81354,8 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.5",
-      "sha256": "a8643e6835e071ea1ff7ec2a3943555c80708d2632ae881949c40dcaa0a3dfd8",
-      "bytes": 3309357
+      "sha256": "ed978e1d8a98c9ff18636ef169c1537e86f6bddf1a6165465de3f25704d4a151",
+      "bytes": 3309819
     },
     {
       "id": "perdas",
@@ -81415,7 +81417,7 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "c15fed0764e054acd80c49bc180531769308dfdd9bcf3087c1f38e2b93cd2a04",
+  "enginesSha256": "c97b4ee62b368583be730b51792341ca601f5384db49e3ac87864925d452a7e3",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
