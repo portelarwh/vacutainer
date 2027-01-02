@@ -66,7 +66,7 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 
 - **Quadro por tipo:** chegaram, gravados, faltam e o próximo passo. No pé da caixa de cada página há o link para a página seguinte, sem voltar a Importações.
 - **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta", na lista e no aviso do clique, em turnos, paradas, rotinas, atendimentos e OS. Turno ou parada que outra estação cobriu no mesmo instante volta a pendente até a pasta confirmar de novo (TURNO-COBERTO e PAR-COBERTA; testes `caixa-revisao` 14 e 15, `par-pasta` 7b e 7c). Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um. Vale também na outra estação: a Produção guarda o dia excluído, e Equipamentos usa a auditoria da base (últimos 5.000 registros).
-- **Já há versão mais nova gravada:** a base tem uma edição mais nova que a deste item. Não falta gravar e não aparece como Gravado.
+- **Já há versão mais nova gravada:** a base tem uma edição mais nova que a deste item, também nas paradas do painel. Não falta gravar e não aparece como Gravado.
 - **Sem permissão ou sem entrar:** só consulta. Os botões ficam travados e a tela diz por quê.
 - **Listas longas:** até 200 linhas por grupo, com o total escrito. O botão de gravar todos vale para todos.
 
@@ -80,9 +80,11 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 - **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente, sem o nome e a hora de quem gravou a versão anterior.
 - **Versões diferentes com a mesma hora:** cada uma gera a sua pergunta, também a terceira. Sem entrar, não dá para responder.
 - **Turno sem hora de edição:** a caixa o reconhece na base pelo conteúdo (`assinaturaPacote`). O que foi gravado antes da 4.0.30 sem essa hora precisa de um Gravar a mais.
-- **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona avisa se o apagado ainda está na base dela.
+- **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona (Produção ou Equipamentos) avisa se o apagado ainda está na base dela, mesmo sem o item na caixa. Registro editado depois de apagado não conta em Equipamentos. Checklist cancelado no celular depois de importado (entrou aguardando conferência) gera o aviso na Linha 360°, até alguém cancelar a execução ali.
 - **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz. A tela diz quantos ficaram fora e oferece **Trazer de volta**. Sem entrar, Remover e Trazer de volta ficam travados.
-- **Registro fora do formato:** fica de lado, com o motivo e Remover. O resto segue. Vale também para o que já estava guardado.
+- **Registro fora do formato:** fica de lado, com o motivo e Remover. O resto segue. Vale também para o que já estava guardado, menos o já gravado. Entram aqui o turno sem dia ou sem a unidade da produção (`u`; o Linha manda `mil`), a parada do turno sem minutos, a rotina sem dia ou com ação sem minutos, e a parte do pacote que devia ser lista e não é. A unidade nunca é suposta.
+- **Em branco é ausente:** hora ou scrap `''` vale como não informado, nunca zero. Ação de rotina com 0 min não entra, e a linha diz quantas.
+- **Versão nova fora do formato:** continua à vista quando a antiga boa é lida de novo. Sai quando chega uma boa igual ou mais nova.
 - **Tipo desconhecido:** fica na caixa como Não reconhecido, até 500; a tela diz quantos ficaram e quantos não couberam. Dois com o mesmo código e conteúdo diferente ficam os dois (teste `caixa-nucleo` 8). **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
 - **Arquivo cortado:** é recusado inteiro.
 - **Outra linha:** a tela pergunta quando nenhum equipamento nem catálogo dos registros está no cadastro. Nome de linha diferente só gera aviso, porque o nome no celular pode estar antigo. O `tudo.json` não diz a linha.

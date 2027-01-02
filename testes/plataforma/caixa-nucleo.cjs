@@ -6,7 +6,7 @@ const assert = require('assert/strict'), http = require('http'), { chromium } = 
 const src = H.text('comum/interface'), corte = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), lin = H.text('celular/linha'), ok = m => console.log('ok ' + m), so = process.argv[2];
 const codigo = corte('const vacCelArq = {', 'const vacCelCaixa =') + corte('const vacCelCaixa =', '/* 1.8.48 · CAD-CONS') + ';window.C=vacCelCaixa;';
 const C0 = { eqs: ['EQ01', 'EQ02', 'EQ03'], cats: ['360060'], turnos: [{ c: 'T1', h: [['06:00', '07:00'], ['07:00', '08:00']] }, { c: 'T2', h: [['14:30', '15:00'], ['15:00', '16:00']] }], paradas: [{ c: 'FME', n: 'Falha mecânica' }], pessoas: ['P1', 'P2'] };
-const mt = (id, x = {}) => ({ a: 'meu-turno', v: 1, id, editadoEm: '2026-11-20T10:00:00.000Z', d: '2026-11-20', t: 'T1', c: '360060', op: 'Ana', s: [['06:00', '07:00', 30]], p: [], f: true, ...x });
+const mt = (id, x = {}) => ({ a: 'meu-turno', v: 1, id, editadoEm: '2026-11-20T10:00:00.000Z', d: '2026-11-20', t: 'T1', c: '360060', op: 'Ana', u: 'mil', s: [['06:00', '07:00', 30]], p: [], f: true, ...x });
 const mm = (id, x = {}) => ({ a: 'manutencao', v: 1, id, editadoEm: '2026-11-20T10:00:00.000Z', eq: 'EQ01', mf: '', mfn: '', ini: '2026-11-20T07:00', fim: '2026-11-20T07:10', tec: 'Bia', sit: 'concluida', ...x });
 const lp = (x = {}) => ({ a: 'linha-plataforma', v: 1, mt: [], mm: [], ...x }), tudo = (x = {}) => ({ ...cheio(C0, { dias: 0 }), ...x });
 (async () => {
@@ -32,7 +32,7 @@ const lp = (x = {}) => ({ a: 'linha-plataforma', v: 1, mt: [], mm: [], ...x }), 
     await r.evaluate(x => localStorage.setItem('vac.celCaixa', JSON.stringify({ v: 1, itens: x, avisos: [] })), [{ k: 'meu-turno:v2', tipo: 'mt', p: mt('v2', { editadoEm: '2026-11-20T12:00:00.000Z', c: 'NOVO' }), recebidoEm: '2026-11-20T12:01:00.000Z', st: 'pendente' }, { k: 'meu-turno:v1', tipo: 'mt', p: mt('v1'), recebidoEm: '2026-11-20T11:00:00.000Z', st: 'pendente' }, { k: 'meu-turno:n', tipo: 'mt', p: mt('n'), recebidoEm: '2026-11-20T11:00:00.000Z', st: 'pendente' }]);
     await r.evaluate(() => C.pronto()); assert.deepEqual(await r.evaluate(() => [C.item('meu-turno:v2').p.c, C.item('meu-turno:v1').st, !!C.item('meu-turno:n'), localStorage.getItem('vac.celCaixa')]), ['NOVO', 'gravado', true, null]);
     // ilegível: fica onde está, com aviso, e a caixa nova funciona
-    await r.evaluate(() => localStorage.setItem('vac.celCaixa', '{"v":1,"itens":[{"k"')); const s = await aba(ctx); await s.evaluate(() => C.pronto()); assert.deepEqual(await s.evaluate(async () => { const n = C.lista().length, a = C.antigaRuim; await C.receber({ a: 'meu-turno', id: 'x', editadoEm: '2026-11-20', d: '2026-11-20' }).gravou; await C.pronto(); return [n, a.slice(0, 5), C.lista().length, !!localStorage.getItem('vac.celCaixa')]; }), [6, '{"v":', 7, true]);
+    await r.evaluate(() => localStorage.setItem('vac.celCaixa', '{"v":1,"itens":[{"k"')); const s = await aba(ctx); await s.evaluate(() => C.pronto()); assert.deepEqual(await s.evaluate(async () => { const n = C.lista().length, a = C.antigaRuim; await C.receber({ a: 'meu-turno', id: 'x', u: 'mil', editadoEm: '2026-11-20', d: '2026-11-20' }).gravou; await C.pronto(); return [n, a.slice(0, 5), C.lista().length, !!localStorage.getItem('vac.celCaixa')]; }), [6, '{"v":', 7, true]);
   });
 
   await bloco('2', 'duas abas: cada uma vê e não apaga o que a outra fez', async ctx => {
@@ -126,6 +126,22 @@ const cad = { linhas: [{ codigo: 'VAC', nome: 'Linha Vacutainer' }], equipamento
     assert.deepEqual(await X([x('A'), x('B'), x('A')]), [2, 0, ['A', 'B']]); assert.deepEqual(await X([x('B'), x('A')]), [2, 0, ['A', 'B']], 'de novo, noutra ordem, não repete'); assert.equal((await disco(p)).filter(r => r[0].startsWith('x:')).length, 2);
     /* a plataforma passou a reconhecer o registro: nenhuma das duas cópias de lado fica */
     await p.evaluate(async P => { await C.guarda(P); }, { ...tudo(), mt: [{ ...mt('y'), s: {} }, { ...mt('y'), s: { a: 1 } }] }); assert.equal(await p.evaluate(() => C.lista('x').length), 4); await G(lp({ mt: [mt('y')] })); assert.deepEqual(await p.evaluate(() => [C.lista('x').length, C.item('meu-turno:y').st]), [2, 'pendente']);
+  });
+
+  await bloco('9', 'o que não dá para gravar sem supor fica à vista, com o motivo; em branco é ausente; versão nova de lado não some; Usar depois de Remover entra', async ctx => {
+    const p = await aba(ctx), N = '2026-11-20T12:00:00.000Z', G = x => p.evaluate(async x => { const r = await C.guarda(x); return [r.novos, r.outros]; }, x), lados = () => p.evaluate(() => C.lista('x').map(i => [String(i.p && i.p.id), i.motivo]).sort()), limpa = () => p.evaluate(() => C.gravar({ itens: [] })), rt = (id, x) => ({ a: 'rotina', v: 1, id, editadoEm: N, d: '2026-11-20', tec: 'Bia', l: [{ id: 'l', eq: 'EQ01', min: 10 }], ...x }), F = 'fora do formato: ';
+    const s = (id, x) => { const t = mt(id, x); for (const k of Object.keys(t)) if (t[k] === undefined) delete t[k]; return t; };
+    assert.deepEqual(await G(tudo({ mt: [mt('ok'), s('u1', { u: undefined }), mt('u2', { u: '' }), mt('u3', { u: 'caixas' }), mt('d1', { d: '' }), mt('h1', { s: [['06:00', '07:00', 'x']] }), mt('p1', { p: [['06:00', '', 'FME', 'F', '', '', '']] })], rt: [rt('r0', {}), rt('r1', { d: '' }), rt('r2', { l: [{ id: 'l', eq: 'EQ01', min: 10 }, { id: 'm', eq: 'EQ02' }] }), rt('r3', { l: [null] })] })), [2, 9]);
+    assert.deepEqual(await lados(), [['d1', F + 'sem o dia'], ['h1', F + 'hora com valor que não é número'], ['p1', F + 'parada sem os minutos'], ['r1', F + 'sem o dia'], ['r2', F + 'ação sem os minutos'], ['r3', F + 'ação sem os minutos'], ['u1', F + 'sem a unidade da produção (mil ou un)'], ['u2', F + 'sem a unidade da produção (mil ou un)'], ['u3', F + 'sem a unidade da produção (mil ou un)']]);
+    assert.match(await p.evaluate(async x => { try { await C.guarda(x); return 'entrou'; } catch (e) { return e.message; } }, mt('so', { u: '' })), /sem a unidade da produção.*Nada entrou/); await limpa();
+    /* hora e scrap em branco são ausentes */
+    assert.deepEqual(await p.evaluate(() => ['', ' ', null, undefined, 0, '0', '12'].map(v => C.num(v))), [null, null, null, null, 0, 0, 12]); await G(lp({ mt: [mt('b', { st: '', s: [['06:00', '07:00', ''], ['07:00', '08:00', 30]] })] })); assert.match(await p.evaluate(() => C.resumo(C.item('meu-turno:b')).oque), /1 de 2 hora/); await limpa();
+    /* parte que devia ser lista */
+    await p.evaluate(x => C.guarda(x), lp({ mt: [mt('l')], rt: { id: 'q' }, pa: 'nada' })); assert.deepEqual((await p.evaluate(() => C.lista('x').map(i => [i.lista, i.motivo]))).sort(), [['pa', F + 'não é uma lista'], ['rt', F + 'não é uma lista']]); await limpa();
+    /* a versão nova veio ruim; a antiga boa, relida, não a apaga. A boa mais nova, sim */
+    for (const volta of [lp({ mt: [mt('n')] }), tudo({ mt: [mt('n')] })]) { await G(lp({ mt: [mt('n')] })); await G(tudo({ mt: [mt('n', { editadoEm: N, u: '' })] })); assert.equal((await lados()).length, 1); await G(volta); assert.equal((await lados()).length, 1, 'a nova ruim continua à vista'); await G({ ...volta, mt: [mt('n', { editadoEm: '2026-11-20T12:30:00.000Z' })] }); assert.equal((await lados()).length, 0); await limpa(); }
+    /* as duas versões na tela; a pessoa remove a da caixa e escolhe a que chegou */
+    await G(lp({ mt: [mt('w')] })); await G(lp({ mt: [mt('w', { c: 'B' })] })); const ka = await p.evaluate(() => C.avisos()[0].k); await p.evaluate(() => C.remover('meu-turno:w')); await p.evaluate(k => C.usar(k), ka); assert.deepEqual(await p.evaluate(() => { const i = C.item('meu-turno:w'); return [i && i.st, i && i.p.c, i && i.tipo, C.avisos().length]; }), ['pendente', 'B', 'mt', 0]);
   });
 
   await bloco('7', '30 dias cheios: guarda e abre sem travar', async ctx => {

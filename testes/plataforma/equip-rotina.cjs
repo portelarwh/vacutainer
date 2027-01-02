@@ -60,8 +60,8 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     /* o aviso entre as páginas leva um instante: sem esperar, o teste gravava a versão que a página Equipamentos ainda tinha (falhava 1 em 5 com a máquina cheia) */
     await eq.waitForFunction(() => vacCelCaixa.item('rotina:rA').p.tot === 150, null, { timeout: 10000 }); await eq.evaluate(() => { const i = vacCelCaixa.item('rotina:rA'); EqImp.gravarRotina(i.p); vacCelCaixa.gravado(i.k, 1, null, i.p.id, i.p); });
     assert.deepEqual(await eq.evaluate(() => Store.data.rotinas.filter(x => x.id === 'rA').map(x => [x.tot, x.l[0].min])), [[150, 75]], 'mesmo id: troca, não duplica');
-    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({a:'rotina',id:'sem-tecnico',tec:'  ',l:[{min:20}]});return 'gravou'; } catch(e){return e.message} }),/Informe o técnico/);
-    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({ a: 'rotina', id: 'z', tec: 'Técnico Fictício', l: [{ id: '1', eq: 'EQ01', tipo: 'corretiva', min: 0 }] }); return 'gravou'; } catch (e) { return e.message; } }), /nenhuma ação com tempo/);
+    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({a:'rotina',id:'sem-tecnico',d:'2026-12-07',tec:'  ',l:[{min:20}]});return 'gravou'; } catch(e){return e.message} }),/Informe o técnico/);
+    assert.match(await eq.evaluate(() => { try { EqImp.gravarRotina({ a: 'rotina', id: 'z', d: '2026-12-07', tec: 'Técnico Fictício', l: [{ id: '1', eq: 'EQ01', tipo: 'corretiva', min: 0 }] }); return 'gravou'; } catch (e) { return e.message; } }), /nenhuma ação com tempo/);
     console.log('ok Equipamentos: a caixa grava a rotina (uma ou todas) em `rotinas`, sem criar OS e sem mudar a versão da base; regravar troca');
 
     // 3) aba Rotinas do dia

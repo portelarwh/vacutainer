@@ -2579,7 +2579,7 @@ const vacCelCaixa = {
       const V = this.vista(itens, avisos, meta);
       if (c &amp;&amp; !ruim &amp;&amp; meta.velha !== h) { passou = this.passa(V, c); meta.velha = h; grava = true; }
       /* registro guardado fora do formato (de antes desta conferência): fica de lado, com o motivo e o Remover, e não trava a tela */
-      for (const i of V.todos()) if (i.st !== 'fora' &amp;&amp; this.FORMATO[i.tipo] &amp;&amp; !this.formatoOk(i.tipo, i.p)) { V.por({ k: i.k, tipo: 'x', p: i.p ?? null, lista: i.tipo, motivo: 'fora do formato', recebidoEm: i.recebidoEm, st: 'pendente' }); grava = true; }
+      for (const i of V.todos()) if (i.st !== 'fora' &amp;&amp; this.FORMATO[i.tipo] &amp;&amp; (i.st === 'gravado' ? !this.formatoOk(i.tipo, i.p) : this.formatoRuim(i.tipo, i.p))) { V.por({ k: i.k, tipo: 'x', p: i.p ?? null, lista: i.tipo, motivo: this.formatoRuim(i.tipo, i.p), recebidoEm: i.recebidoEm, st: 'pendente' }); grava = true; }
       if (grava) this.grava(S, itens, avisos, meta, V.J);
       return { itens, avisos, meta, passou };
     }));
@@ -2687,6 +2687,17 @@ const vacCelCaixa = {
   FORMATO: (() => { const ob = x => !!x &amp;&amp; typeof x === 'object' &amp;&amp; !Array.isArray(x), T = v => v == null || typeof v === 'string', L = v => v == null || Array.isArray(v), A = v => v == null || Array.isArray(v) &amp;&amp; v.every(Array.isArray), O = v => v == null || Array.isArray(v) &amp;&amp; v.every(ob);
     return { mt: x => T(x.d) &amp;&amp; A(x.s) &amp;&amp; A(x.p) &amp;&amp; A(x.sq), mm: x => T(x.ini) &amp;&amp; T(x.fim) &amp;&amp; L(x.pecas) &amp;&amp; L(x.pecasT) &amp;&amp; L(x.pontos) &amp;&amp; O(x.fotos), rt: x => T(x.d) &amp;&amp; Array.isArray(x.l), md: x => Number.isInteger(x.base) &amp;&amp; Array.isArray(x.mudancas) &amp;&amp; O(x.mudancas), pa: x => /^par-/.test(x.id) &amp;&amp; !!x.d &amp;&amp; T(x.d) &amp;&amp; !!x.ini &amp;&amp; T(x.ini) &amp;&amp; T(x.fim) &amp;&amp; !!x.maq &amp;&amp; typeof x.maq !== 'object' }; })(),
   formatoOk(t, x) { try { return !!x &amp;&amp; typeof x === 'object' &amp;&amp; ['string', 'number'].includes(typeof x.id) &amp;&amp; !!this.FORMATO[t](x); } catch (e) { return false; } },
+  /* número do celular: ausente, nulo ou em branco é ausente (null), nunca zero */
+  num: v => v == null || typeof v === 'string' &amp;&amp; !v.trim() ? null : typeof v === 'number' || typeof v === 'string' ? +v : NaN,
+  /* quantos tubos vale 1 da produção por hora: o celular manda u = mil. Sem a unidade, 0: nunca se supõe */
+  unidade: P => ({ mil: 1000, un: 1, tubo: 1, tubos: 1, unidade: 1, unidades: 1 })[String(P &amp;&amp; P.u || '').trim().toLowerCase()] || 0,
+  /* o que falta para o registro poder ser gravado sem supor nada ('' = nada). O celular sempre manda tudo isto */
+  falta(t, x) { const mau = v => { const n = this.num(v); return n != null &amp;&amp; !Number.isFinite(n); }, dia = /^\d{4}-\d{2}-\d{2}/.test(x.d || '') &amp;&amp; !Number.isNaN(Date.parse(String(x.d).slice(0, 10)));
+    if (t === 'mt') return !dia ? 'sem o dia' : !this.unidade(x) ? 'sem a unidade da produção (mil ou un)' : (x.s || []).some(h => mau(h[2])) ? 'hora com valor que não é número' : mau(x.st) || (x.sq || []).some(q => mau(q[2])) ? 'scrap que não é número' : (x.p || []).some(p => this.num(p[1]) == null || mau(p[1])) ? 'parada sem os minutos' : '';
+    if (t === 'rt') return !dia ? 'sem o dia' : x.l.some(l => !l || typeof l !== 'object' || this.num(l.min) == null || mau(l.min)) ? 'ação sem os minutos' : '';
+    return ''; },
+  /* por que não entra: '' = entra */
+  formatoRuim(t, x) { if (!this.formatoOk(t, x)) return 'fora do formato'; const f = this.falta(t, x); return f &amp;&amp; 'fora do formato: ' + f; },
   /* separa um pacote: {L: itens que a caixa conhece, x: [{x, lista, motivo}] o que não conhece, apagados, avisar, meta}. Recusa o pacote inteiro com erro claro */
   desmonta(P) {
     if (!P || typeof P !== 'object' || Array.isArray(P)) throw new Error('O QR ou arquivo veio vazio.');
@@ -2696,15 +2707,17 @@ const vacCelCaixa = {
     /* item de uma lista: o que não é reconhecido não some, fica na caixa como Não reconhecido */
     const poe = (t, x, lista) => { const a = this.LISTAS[t]; if (!obj(x) || !x.id) return R.x.push({ x, lista, motivo: 'sem código' });
       if (x.a !== a) return R.x.push({ x, lista, motivo: 'tipo desconhecido' + (x.a ? ': ' + String(x.a).slice(0, 40) : '') }); if (+x.v > this.V) return R.x.push({ x, lista, motivo: 'versão mais nova: atualize a plataforma' });
-      if (!this.formatoOk(t, x)) return R.x.push({ x, lista, motivo: 'fora do formato' }); R.L.push({ t, x }); };
+      const ruim = this.formatoRuim(t, x); if (ruim) return R.x.push({ x, lista, motivo: ruim }); R.L.push({ t, x }); };
     const sobra = (P, conhece) => { for (const [k, v] of Object.entries(P)) if (!conhece.includes(k) &amp;&amp; Array.isArray(v)) for (const x of v) R.x.push({ x, lista: k, motivo: 'lista desconhecida: ' + k.slice(0, 40) }); };
+    /* parte do pacote que devia ser lista e não é: fica à vista como Não reconhecido */
+    const lista = k => { if (Array.isArray(P[k])) return P[k]; if (P[k] != null) R.x.push({ x: P[k], lista: k, motivo: 'fora do formato: não é uma lista' }); return []; };
     if (P.a === 'linha-plataforma') {
       if (!Array.isArray(P.mt) || !Array.isArray(P.mm)) throw new Error('O pacote do celular veio incompleto. Gere o QR de novo.');
-      for (const t of ['mt', 'mm', 'rt', 'pa']) for (const x of Array.isArray(P[t]) ? P[t] : []) poe(t, x, t);
-      sobra(P, ['mt', 'mm', 'rt', 'pa', 'alteracoes']); for (const x of Array.isArray(P.alteracoes) ? P.alteracoes : []) if (obj(x) &amp;&amp; x.id &amp;&amp; x.tipo === 'apagado') R.alteracoes.push(x); else R.x.push({ x, lista: 'alteracoes', motivo: 'aviso desconhecido' }); return R;
+      for (const t of ['mt', 'mm', 'rt', 'pa']) for (const x of lista(t)) poe(t, x, t);
+      sobra(P, ['mt', 'mm', 'rt', 'pa', 'alteracoes']); for (const x of lista('alteracoes')) if (obj(x) &amp;&amp; x.id &amp;&amp; x.tipo === 'apagado') R.alteracoes.push(x); else R.x.push({ x, lista: 'alteracoes', motivo: 'aviso desconhecido' }); return R;
     }
     if (P.a === 'linha-tudo') return this.desmontaTudo(P, R, poe, sobra, obj);
-    if ((['meu-turno', 'manutencao'].includes(P.a) || P.a === 'rotina' &amp;&amp; Array.isArray(P.l)) &amp;&amp; P.id &amp;&amp; !this.formatoOk(this.tipoDe(P), P)) throw this.falha('O registro veio fora do formato. Gere de novo no celular. Nada entrou.');
+    if ((['meu-turno', 'manutencao'].includes(P.a) || P.a === 'rotina' &amp;&amp; Array.isArray(P.l)) &amp;&amp; P.id) { const ruim = this.formatoRuim(this.tipoDe(P), P); if (ruim) throw this.falha('O registro veio ' + ruim + '. Gere de novo no celular. Nada entrou.'); }
     if ((P.a === 'meu-turno' || P.a === 'manutencao') &amp;&amp; P.id) { R.L.push({ t: this.tipoDe(P), x: P }); return R; }
     if (P.a === 'rotina' &amp;&amp; P.id &amp;&amp; Array.isArray(P.l)) { R.L.push({ t: 'rt', x: P }); return R; }
     if (P.a === 'linha-modelos-proposta') { if (!P.id || !Number.isInteger(P.base) || !this.formatoOk('md', P)) throw new Error('A proposta de modelos veio incompleta. Envie de novo do celular.'); R.L.push({ t: 'md', x: P }); return R; }
@@ -2840,13 +2853,15 @@ const vacCelCaixa = {
   deLado: y => ['x:' + ({ pa: 'paradas', ck: 'checklists' }[y.t] || y.t) + ':' + String(y.x.id).slice(0, 80), ...(y.t === 'pa' ? ['x:pa:' + String(y.x.id).slice(0, 80)] : [])],
   chaves(R) { return [...R.L.map(y => y.x.a + ':' + y.x.id), ...R.L.flatMap(y => this.deLado(y)), ...R.dup.map(d => d[0]), ...R.apagados.map(a => (this.LISTAS[a.tipo]) + ':' + a.id), ...R.x.slice(0, this.MAX_FORA).map(y => this.chaveX(y))]; },
   chaveX(y) { return y.k || (y.k = 'x:' + y.lista + ':' + (y.x &amp;&amp; typeof y.x === 'object' &amp;&amp; y.x.id ? String(y.x.id).slice(0, 80) : this.soma(JSON.stringify(y.x) || ''))); },
+  /* o que está de lado é uma versão mais nova que a que chegou? Então fica: a antiga não a substitui */
+  ladoNovo(i, y) { const p = i &amp;&amp; i.st !== 'fora' &amp;&amp; i.p &amp;&amp; typeof i.p === 'object' ? i.p : null; return !!p &amp;&amp; (y.t === 'ck' ? p.rev > y.x.rev : this.tempo(p) > this.tempo(y.x)); },
   /* dois não reconhecidos com o mesmo código na mesma lista: conteúdo igual é um só; diferente, o segundo ganha um número na chave, e os dois ficam. R.dup = os numerados que a caixa já tem */
   separaX(R) { const T = new Map(); R.x = R.x.filter(y => { const k = this.chaveX(y), t = JSON.stringify(y.x) || '', L = T.get(k) || []; if (L.includes(t)) return false; L.push(t); T.set(k, L); if (L.length > 1) y.k = k + '##' + L.length; return true; });
     R.dup = [...this.mem().itens.values()].map(r => r.i).filter(i => i &amp;&amp; i.tipo === 'x' &amp;&amp; i.p &amp;&amp; /##\d+$/.test(i.k)).map(i => [i.k, i.k.replace(/##\d+$/, ''), String(i.p.id)]); },
   entra(V, P, R, cx) {
     const r = { novos: 0, atualizados: 0, iguais: 0, conflitos: 0, mt: 0, mm: 0, rt: 0, md: 0, cd: 0, pa: 0, ck: 0, avisos: 0, outros: Math.min(R.x.length, this.MAX_FORA), semLugar: Math.max(0, R.x.length - this.MAX_FORA), removidos: 0, apagados: 0, andamento: R.andamento };
-    for (const y of R.L) { this.encaixa(V, y, r, cx); for (const k of this.deLado(y)) { if (V.item(k)) V.tira(k); for (const [d, base, id] of R.dup) if (base === k &amp;&amp; id === String(y.x.id) &amp;&amp; V.item(d)) V.tira(d); } }
-    if (cx.tudo) { const ids = new Set(R.L.map(y => String(y.x.id))); for (const i of V.todos()) if (i.tipo === 'x' &amp;&amp; i.p &amp;&amp; ids.has(String(i.p.id))) V.tira(i.k); }   /* a plataforma passou a reconhecer */
+    for (const y of R.L) { this.encaixa(V, y, r, cx); for (const k of this.deLado(y)) { const sai = k => { const i = V.item(k); if (i &amp;&amp; !this.ladoNovo(i, y)) V.tira(k); }; sai(k); for (const [d, base, id] of R.dup) if (base === k &amp;&amp; id === String(y.x.id)) sai(d); } }
+    if (cx.tudo) { const ids = new Map(R.L.map(y => [String(y.x.id), y])); for (const i of V.todos()) if (i.tipo === 'x' &amp;&amp; i.p &amp;&amp; ids.has(String(i.p.id)) &amp;&amp; !this.ladoNovo(i, ids.get(String(i.p.id)))) V.tira(i.k); }   /* a plataforma passou a reconhecer */
     for (const y of R.x.slice(0, this.MAX_FORA)) { const k = this.chaveX(y), i = V.item(k); if (i &amp;&amp; i.st !== 'fora' &amp;&amp; JSON.stringify(i.p) === JSON.stringify(y.x)) continue; if (i &amp;&amp; i.st === 'fora' &amp;&amp; cx.tudo &amp;&amp; !cx.volta) { r.removidos++; continue; } V.por({ k, tipo: 'x', p: y.x ?? null, lista: y.lista, motivo: y.motivo, recebidoEm: cx.agora, st: 'pendente' }); }
     /* apagado no celular: o item para de contar como falta e nunca é apagado de base nenhuma; a parada apagada sai do lançamento pela Produção */
     for (const a of R.apagados) { const k = this.LISTAS[a.tipo] + ':' + a.id, i = V.item(k), hr = Date.parse(a.em) || 0; if (!i || i.st === 'fora' &amp;&amp; !(a.tipo === 'pa' &amp;&amp; i.limpo &amp;&amp; i.p) || i.apagado || i.p.apagado || hr < (i.hr ?? 0)) continue; r.apagados++;
@@ -2884,7 +2899,9 @@ const vacCelCaixa = {
 
   /* ---- avisos ---- */
   /* a pessoa viu as duas versões e ficou com a que chegou */
-  usar(ka) { const a = this.mem().avisos.get(ka); return this.mexe(V => { const v = V.aviso(ka), i = v &amp;&amp; V.item(v.item); if (!v || !v.p) return; if (i &amp;&amp; i.st !== 'fora') { const { apagado, velha, ...j } = this.semAutor(i); V.por({ ...j, p: v.p, recebidoEm: v.recebidoEm, hr: v.hr, st: 'pendente', erros: null, val: null }); } V.porAviso({ ...v, visto: true }); }, a ? [a.item] : null).gravou; },
+  usar(ka) { const a = this.mem().avisos.get(ka); return this.mexe(V => { const v = V.aviso(ka), i = v &amp;&amp; V.item(v.item); if (!v || !v.p) return; if (i &amp;&amp; i.st !== 'fora') { const { apagado, velha, ...j } = this.semAutor(i); V.por({ ...j, p: v.p, recebidoEm: v.recebidoEm, hr: v.hr, st: 'pendente', erros: null, val: null }); }
+    else V.por({ k: v.item, tipo: v.tp, p: v.p, recebidoEm: v.recebidoEm, hr: v.hr, de: v.op, st: 'pendente' });   /* o da caixa foi removido: a que chegou entra como nova */
+    V.porAviso({ ...v, visto: true }); }, a ? [a.item] : null).gravou; },
   /* avisos a verificar: turno apagado no celular e turno corrigido no celular depois de enviado; "Já conferi" tira da lista */
   avisos() {
     const m = this.mem(), A = [...m.avisos.values()].filter(a => !a.visto).map(a => ({ k: a.k, tipo: a.tipo === 'conflito' ? 'conflito' : 'apagado', tp: a.tp, d: a.d, t: a.t, c: a.c, op: a.op, enviadoEm: a.enviadoEm, naCaixa: a.naCaixa, ...(a.p &amp;&amp; a.tipo === 'conflito' ? (p => ({ p: a.p, item: a.item, naCaixa: String(p ? p.editadoEm || p.alt?.em || '' : a.naCaixa || '') }))((this.item(a.item) || {}).p) : {}) }));
@@ -2952,7 +2969,7 @@ const vacCelCaixa = {
   /* resumo curto de um item, para as listas */
   resumo(i) { try { return this.resumoDe(i); } catch (e) { return { quando: '—', oque: 'Registro fora do formato' + (i.p &amp;&amp; i.p.id ? ' · ' + String(i.p.id).slice(0, 60) : ''), quem: '—' }; } },
   resumoDe(i) { const P = this.efetivo(i), br = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
-    if (i.tipo === 'mt') { const h = (P.s || []).filter(x => x[2] != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
+    if (i.tipo === 'mt') { const h = (P.s || []).filter(x => this.num(x[2]) != null).length; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Catálogo ' + (P.c || '—') + ' · ' + h + ' de ' + (P.s || []).length + ' hora(s) · ' + (P.p || []).length + ' parada(s)', quem: P.op || '—' }; }
     if (i.tipo === 'pa') { const nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.d) + ' · turno ' + (P.t || '—'), oque: 'Parada do painel · ' + P.maq + (P.ini &amp;&amp; P.fim ? ' · ' + Math.round((Date.parse(P.fim) - Date.parse(P.ini)) / 6e4) + ' min' : ' · ainda parada') + ' · ' + (P.apagado ? 'apagada' : P.dec ? { linha: 'parou a linha', maquina: 'só a máquina', juntar: 'juntar' }[P.dec.esc] : 'aguardando o líder'), quem: nm || P.porId || '—' }; }
     if (i.tipo === 'md') { const M = Array.isArray(P.mudancas) ? P.mudancas : [], nm = typeof vacPessoa !== 'undefined' &amp;&amp; P.porId ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · modelos', oque: M.length + ' mudança(s) · feita sobre a versão ' + P.base, quem: nm || P.porId || '—' }; }
     if (i.tipo === 'cd') { const M = P.mudancas, nm = typeof vacPessoa !== 'undefined' ? vacPessoa.nome(P.porId, '') : ''; return { quando: br(P.geradoEm) + ' · cadastro', oque: M.novos.length + ' novos · ' + M.posicoes.length + ' posições · ' + M.fotos.length + ' fotos (faltam ' + (i.faltam || M.fotos).length + ')', quem: nm || P.porId }; }
@@ -17697,6 +17714,7 @@ const Actions = (() => {
     const X = ParCel.plano(P, db, e), L = Array.isArray(db.paradasCel) ? db.paradasCel : (db.paradasCel = []);
     if (X.est === 'feita' &amp;&amp; !X.sumiu) return;
     if (X.fechado) throw regra('O turno já está fechado. Reabra o turno para a parada entrar.');
+    if (X.est === 'velha') throw regra('Já há uma versão mais nova desta parada gravada.');
     if (X.falta || X.est === 'espera' || X.est === 'aberta') throw regra(X.falta || 'A parada ainda não pode ser gravada.');
     const antes = ParCel.eventos(db, P.id); if (JSON.stringify(ParCel.foto(antes)) !== visto) throw regra('Outra estação mudou esta parada. Abra a lista de novo.');
     for (const [d, ev] of antes) { ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: 'parada', entityId: ev.id, reason: 'painel do operador ' + P.id }); }
@@ -21013,14 +21031,15 @@ const CelImp = {
   lib: () => vacQR.lib(), lerImagem: img => vacQR.lerImagem(img),
   /* resolve códigos do pacote no cadastro que a Produção usa */
   plano(P, preparado) {
-    const d = db(), L = App.sel.lineId || 'line_vac', mil = P.u === 'mil' ? 1000 : 1, av = [];
     if (!P || P.a !== 'meu-turno') throw new Error('Este QR/arquivo não é um turno do app Meu Turno.');
+    const ruim = vacCelCaixa.formatoRuim('mt', P); if (ruim) throw new Error('Turno ' + ruim + '. Gere de novo no celular.');
+    const d = db(), L = App.sel.lineId || 'line_vac', mil = vacCelCaixa.unidade(P), num = vacCelCaixa.num, av = [];
     const day = preparado || d.productionDays.find(x => !x.deleted &amp;&amp; x.date === P.d &amp;&amp; x.lineId === L);
     const ps = day ? day.shifts.find(s => !s.deleted &amp;&amp; s.snap &amp;&amp; s.snap.code === P.t) : null;
     const turno = (d.shifts || []).find(s => s.code === P.t); if (!turno) av.push(`O turno ${P.t} não está no cadastro da Produção.`);
     const cat = (d.catalogs || []).find(c => String(c.code) === String(P.c)); if (!cat) av.push(`O catálogo ${P.c} não está no cadastro da Produção.`);
     const toM = s => U.toMin(s) % 1440, ivDe = de => ps ? ps.intervals.find(i => !i.deleted &amp;&amp; ((i.start % 1440) + 1440) % 1440 === toM(de)) : null;
-    const horas = (P.s || []).map(([de, ate, real]) => { const iv = ivDe(de); return { de, ate, real, good: real == null ? null : Math.round(real * mil), iv, antes: iv ? iv.good : null }; });
+    const horas = (P.s || []).map(([de, ate, v]) => { const iv = ivDe(de), real = num(v); return { de, ate, real, good: real == null ? null : Math.round(real * mil), iv, antes: iv ? iv.good : null }; });
     const cod = (L0, c, n, k = 'code', nm = 'name') => (L0 || []).find(x => c &amp;&amp; String(x[k]) === String(c)) || (L0 || []).find(x => n &amp;&amp; String(x[nm]).toLowerCase() === String(n).toLowerCase()) || null;
     /* 3.2.69 · máquina do celular fora do cadastro: a prévia pede a máquina ou "gravar sem máquina" (escolha em CelImp.escolhas, por envio e parada) */
     const escolha = this.escolhas[String(P.id || '')] || {};
@@ -21032,8 +21051,8 @@ const CelImp = {
       const dup = day &amp;&amp; code &amp;&amp; iv ? (day.events || []).some(e => !e.deleted &amp;&amp; e.turnoCel === String(P.id) &amp;&amp; e.intervalId === iv.id &amp;&amp; e.codeId === code.id &amp;&amp; e.equipmentId === (eq?.id||null) &amp;&amp; +e.minutes === +min) : false;
       return { i, chave, de, min, mot, motc, maq, maqc, obs, code, eq, iv, dup, achada: !!achada, semMaq, faltaMaq, escolha: esc0 }; });
     /* CEL-03 (consultoria QA, 20/12/2026): "Por máquina" sem nenhum valor = scrap não informado (contrato 1), como o Total vazio */
-    const sqV = (Array.isArray(P.sq) ? P.sq : []).filter(x => x &amp;&amp; x[2] !== '' &amp;&amp; x[2] != null &amp;&amp; Number.isFinite(+x[2]));
-    const scrap = P.sm === 'maq' ? (sqV.length ? sqV.reduce((a, x) => a + (+x[2] || 0), 0) : null) : (P.st == null ? null : +P.st);
+    const sqV = (Array.isArray(P.sq) ? P.sq : []).filter(x => x &amp;&amp; num(x[2]) != null);
+    const scrap = P.sm === 'maq' ? (sqV.length ? sqV.reduce((a, x) => a + (+x[2] || 0), 0) : null) : num(P.st);
     const pessoa = P.opId &amp;&amp; typeof vacPessoa !== 'undefined' ? vacPessoa.achar(P.opId) : null;
     if (P.opId &amp;&amp; !pessoa) av.push(`O ID ${P.opId} do operador não está no cadastro: o turno fica em Sem responsável até confirmar.`);
     const jaTem = horas.filter(h => h.real != null &amp;&amp; h.antes != null &amp;&amp; h.antes !== h.good).length;
@@ -21057,7 +21076,7 @@ const CelImp = {
     return `<div class="banner ${X.av.length || X.fechado ? 'warn' : 'info'}"><p><b>${esc(U.brDate(P.d))} · turno ${esc(P.t)} · catálogo ${esc(P.c)}</b>${P.l ? ' · lote ' + esc(P.l) : ''}${P.o ? ' · OP ' + esc(P.o) : ''} · operador <b>${esc(P.op || '—')}</b>${P.opId ? ' (ID ' + esc(P.opId) + ')' : ''}${P.f ? '' : ' · <b>turno ainda aberto no celular</b>'}</p>
       ${X.av.map(a => `<p>${esc(a)}</p>`).join('')}${!X.day ? '<p>Não há lançamento neste dia: ele será criado com os intervalos padrão.</p>' : ''}${X.fechado ? '<p><b>Este turno está fechado na Produção.</b> Reabra o turno para importar.</p>' : ''}${X.jaTem ? `<p><b>${X.jaTem} hora(s) já têm produção diferente lançada:</b> serão substituídas pelo valor do celular.</p>` : ''}</div>
       <h4 style="margin:12px 0 4px">Hora a hora (${h.length} de ${X.horas.length} preenchidas no celular)</h4>
-      <div class="tw"><table><thead><tr><th>Hora</th><th class="n">Celular (${esc(P.u || 'mil')})</th><th class="n">Lançado hoje</th><th>Intervalo</th></tr></thead><tbody>${X.horas.map(x => `<tr><td class="mono">${esc(x.de)}–${esc(x.ate)}</td><td class="n">${x.real == null ? '<span class="muted">vazio (limpa o valor deste envio anterior)</span>' : fq(x.good)}</td><td class="n">${x.antes == null ? '—' : fq(x.antes)}</td><td>${X.day ? ok(!!x.iv, x.iv ? 'ok' : 'sem intervalo') : '<span class="muted small">criado na gravação</span>'}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Hora</th><th class="n">Celular (${esc(P.u)})</th><th class="n">Lançado hoje</th><th>Intervalo</th></tr></thead><tbody>${X.horas.map(x => `<tr><td class="mono">${esc(x.de)}–${esc(x.ate)}</td><td class="n">${x.real == null ? '<span class="muted">vazio (limpa o valor deste envio anterior)</span>' : fq(x.good)}</td><td class="n">${x.antes == null ? '—' : fq(x.antes)}</td><td>${X.day ? ok(!!x.iv, x.iv ? 'ok' : 'sem intervalo') : '<span class="muted small">criado na gravação</span>'}</td></tr>`).join('')}</tbody></table></div>
       <h4 style="margin:12px 0 4px">Paradas (${X.paradas.length})</h4>
       ${X.paradas.length ? `<div class="tw"><table><thead><tr><th>Hora</th><th class="n">Min</th><th>Tipo de parada</th><th>Máquina</th><th>Observação</th><th></th></tr></thead><tbody>${X.paradas.map(p => `<tr><td class="mono">${esc(p.de)}</td><td class="n">${p.min}</td><td>${esc(p.mot)} ${ok(!!p.code, p.code ? esc(p.code.code) : 'tipo não encontrado')}</td><td>${p.maq || p.maqc ? esc(p.maq || p.maqc) + ' ' + (p.achada ? ok(true, esc(p.eq.code)) : `<select data-cmaq="${esc(p.chave)}" data-cid="${esc(String(P.id || ''))}" aria-label="Máquina da parada das ${esc(p.de)}"><option value="">${p.escolha ? 'Trocar…' : 'Não está no cadastro: escolha…'}</option><option value="__sem"${p.semMaq ? ' selected' : ''}>Gravar sem máquina</option>${(db().machines || []).filter(m => !m.deleted &amp;&amp; m.active !== false).map(m => `<option value="${esc(m.id)}"${p.eq &amp;&amp; p.eq.id === m.id ? ' selected' : ''}>${esc(m.code)} · ${esc(m.name || '')}</option>`).join('')}</select>` + (p.faltaMaq ? ' ' + ok(false, 'escolha') : '')) : '<span class="muted">linha</span>'}</td><td>${esc(p.obs || '')}</td><td>${p.dup ? '<span class="pill">já lançada</span>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Sem paradas.</p>'}
       <p style="margin-top:10px">Scrap: <b>${X.scrap == null ? 'não informado' : U.fmt(X.scrap) + ' tubos'}</b>${P.sm === 'maq' &amp;&amp; (P.sq || []).length ? ' · ' + P.sq.map(x => esc(x[1]) + ' ' + U.fmt(x[2])).join(' · ') : ''}</p>
@@ -21205,8 +21224,8 @@ const ParCel = {
     X.mudou = !!reg &amp;&amp; reg.esc === 'linha' &amp;&amp; JSON.stringify(this.foto(vivos)) !== JSON.stringify(reg.evs);
     if (vivos.some(([d, e]) => d.status === 'fechado' || this.turnoDe(d, e).some(p => p.status === 'fechado'))) X.fechado = true;
     const fecha = () => { const assin = JSON.stringify([P.ini, P.fim || '', P.maq, P.botao, P.cod || '', P.mot || '', P.obs || '', P.porId, !!P.apagado, dec &amp;&amp; [dec.esc, dec.causaMaq || '', dec.juntarA || '', dec.ini || '', dec.fim || '', dec.obs || '', dec.porId], ['maq', 'cod', 'junto', 'duas'].map(k => X.e[k] || '').join('|'), X.dias.filter(k => k.segs.length).map(k => [k.d, k.segs])]); X.assin = assin;
+      if (reg &amp;&amp; reg.rev &amp;&amp; P.editadoEm < reg.rev &amp;&amp; reg.assin !== assin) { X.est = 'velha'; X.falta = ''; X.conf = []; X.cuidado = []; X.tirar = false; return X; }   /* a base tem uma edição mais nova desta parada: nada a fazer com esta */
       if (reg &amp;&amp; reg.assin === assin &amp;&amp; reg.esc === X.esc &amp;&amp; !(X.esc === 'juntar' &amp;&amp; !X.alvo)) { X.est = 'feita'; X.falta = ''; X.conf = []; } else if (X.est) return X; else if (X.fechado) X.est = 'tarde'; else X.est = X.falta ? 'falta' : 'pronta';
-      if (reg &amp;&amp; reg.rev &amp;&amp; P.editadoEm < reg.rev &amp;&amp; X.est !== 'feita') { X.est = 'falta'; X.falta = 'Esta é uma versão mais antiga que a já gravada.'; }
       if (X.mudou) { const some = !vivos.length; if (X.est === 'feita') X.sumiu = some; X.cuidado.push(some ? 'Esta parada foi apagada no Lançamento. Lançar de novo?' : 'Esta parada foi mudada no Lançamento. Trocar pela do celular?'); }
       return X; };
     X.eq = null; X.code = null;
@@ -21274,8 +21293,8 @@ const ParCel = {
   naFila: () => new Set((Store.S.ops || []).flatMap(o => (o.aud || []).filter(a => a.entity === 'parada do celular').map(a => a.entityId))),
   itens() { const T = vacCelCaixa.lista('pa'); if (!T.length) return []; const D = db(), base = this.naBase(), fila = base ? null : this.naFila(), M = []; let R; this.ix = this.indexa(D);
     try { R = T.map(i => { let X; try { X = this.plano(i.p); } catch (e) { X = { P: i.p, est: 'falta', falta: e.message || String(e), av: [], conf: [], cuidado: [], e: {} }; }
-      const feita = X.est === 'feita' &amp;&amp; !X.sumiu, st = feita &amp;&amp; base ? 'gravado' : i.st === 'gravado' &amp;&amp; (!feita || fila &amp;&amp; fila.has(i.p.id)) ? 'pendente' : i.st;
-      if (st !== i.st) { i.st = st; M.push([i.k, st, { erros: null, ...(st === 'pendente' ? {} : i.em ? {} : { em: new Date().toISOString() }) }, i.p]); }
+      const velha = X.est === 'velha', feita = velha || X.est === 'feita' &amp;&amp; !X.sumiu, st = feita &amp;&amp; base ? 'gravado' : i.st === 'gravado' &amp;&amp; (!feita || fila &amp;&amp; fila.has(i.p.id)) ? 'pendente' : i.st;
+      if (st !== i.st || st === 'gravado' &amp;&amp; velha !== !!i.velha) { i.st = st; i.velha = st === 'gravado' &amp;&amp; velha; M.push([i.k, st, { erros: null, ...(i.velha ? { velha: true } : {}), ...(st === 'pendente' ? {} : i.em ? {} : { em: new Date().toISOString() }) }, i.p]); }
       return { i, X }; }); } finally { this.ix = null; }
     if (M.length) vacCelCaixa.marcarVarios(M); return R.sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
   /* a pasta confirmou ou a base em uso foi trocada: acerta a caixa e a lista que estiver aberta */
@@ -21286,7 +21305,7 @@ const ParCel = {
   ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
   linha({ i, X }) {
     const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
-    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.fora ? X.foraRot : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.fora ? 'Não entra' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
+    const sit = { espera: ['warn', 'Aguardando o líder'], aberta: ['warn', 'Ainda parada'], feita: X.sumiu ? ['warn', 'Apagada no Lançamento'] : X.reg &amp;&amp; i.st !== 'gravado' ? ['warn', 'Gravando na pasta'] : ['ok', X.fora ? X.foraRot : X.reg ? 'Gravada' : 'Nada a fazer'], tarde: ['crit', 'Turno fechado'], velha: ['none', 'Já há versão mais nova gravada'], falta: ['crit', X.semTurno ? 'Fora do turno' : 'Falta escolher'], pronta: ['warn', X.tirar ? 'Tirar do lançamento' : X.fora ? 'Não entra' : X.reg ? 'Mudou: gravar de novo' : 'Pronta'] }[s];
     const sel = (at, rot, L, v) => `<label class="small" style="display:block;margin-top:4px">${rot} <select data-pc="${at}" data-k="${k}" aria-label="${rot} da parada das ${esc(U.hhmm(X.start))}"><option value="">Escolha…</option>${L.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.code)} · ${esc(x.name || '')}</option>`).join('')}</select></label>`, edita = s === 'falta' || s === 'pronta' &amp;&amp; !X.tirar;
     return `<tr data-k="${k}" data-est="${s}"><td class="mono">${esc(U.brDate(P.d))}<br>${h}</td><td>${esc(m ? m.name : P.maq)}<br><span class="small muted">${esc([this.BOTAO[P.botao], P.mot, P.obs].filter(Boolean).join(' · '))}</span></td><td class="small">${esc(this.quem(P.porId))}</td>
       <td>${X.dec ? `<b>${esc(this.ESC[X.dec.esc])}</b>${X.dec.causaMaq &amp;&amp; X.dec.causaMaq !== P.maq &amp;&amp; X.eq ? `<br><span class="small">Causou: ${esc(X.eq.name)}</span>` : ''}<br><span class="small muted">${esc(this.quem(X.dec.porId))}</span>` : '<span class="muted">—</span>'}</td>
@@ -21301,7 +21320,7 @@ const ParCel = {
   resto(L, fim) { return L.length > this.MAX ? `<p class="small muted">Mostrando ${this.MAX} de ${L.length}${fim ? ', as mais novas' : '. As outras aparecem conforme estas saem da lista'}.</p>` : ''; },
   html() {
     const T = this.itens(); if (!T.length) return ''; const de = f => T.filter(f), q = de(x => ['falta', 'pronta'].includes(x.X.est) || x.X.sumiu), A = q.filter(x => !x.X.micro), M = q.filter(x => x.X.micro), tab = (id, L) => `<div class="tw"><table id="${id}" data-nosort="1"><thead><tr><th>Horário</th><th>Máquina</th><th>Operador</th><th>Líder</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(x => this.linha(x)).join('')}</tbody></table></div>`,
-      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', this.corta(L, id === 'pcFeitas'))}${this.resto(L, id === 'pcFeitas')}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; !x.X.fora), nf = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; x.X.fora), n = q.filter(x => x.X.est === 'pronta').length;
+      rec = (id, rot, L) => L.length ? `<details id="${id}"${this.abertos &amp;&amp; this.abertos.has(id) ? ' open' : ''} style="margin-top:10px"><summary><b>${rot} (${L.length})</b></summary>${tab(id + 'T', this.corta(L, id === 'pcFeitas'))}${this.resto(L, id === 'pcFeitas')}</details>` : '', t = de(x => x.X.est === 'tarde'), e = de(x => ['espera', 'aberta'].includes(x.X.est)), f = de(x => x.X.est === 'velha' || x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; !x.X.fora), nf = de(x => x.X.est === 'feita' &amp;&amp; !x.X.sumiu &amp;&amp; x.X.fora), n = q.filter(x => x.X.est === 'pronta').length;
     return `<section id="pcSec" style="margin-top:16px"><h4 style="margin:0 0 4px">Paradas do painel do operador</h4><p class="small">O líder decidiu no celular. <b>Parou a linha</b> entra no lançamento e no OEE. <b>Só a máquina</b> aparece na Linha do tempo, fora do OEE. <b>Juntar</b> não soma.</p>
       ${A.length ? tab('pcTab', this.corta(A)) + this.resto(A) : '<p class="muted small">Nenhuma parada para gravar.</p>'}${rec('pcMicro', `Microparadas, abaixo de ${U.fmt(this.limite())} min`, M)}
       ${n ? `<p style="margin:10px 0 0"><button class="btn primary" id="pcTodas">Gravar as paradas prontas (${n})</button></p>` : ''}
@@ -21317,7 +21336,7 @@ const ParCel = {
   dito(X) { const g = this.naBase(); return X.fora ? `Não entrou no turno: a parada ${X.fora}.` : X.tirar ? 'Parada tirada do lançamento' + (g ? '.' : ': gravando na pasta.') : g ? 'Parada gravada.' : 'Parada no lançamento: gravando na pasta.'; },
   /* grava um item. individual = clique na linha: pede confirmação quando há o que conferir; em lote, esses ficam na lista */
   gravar(i, individual) {
-    const X = this.plano(i.p); if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || 'Ainda não dá para gravar.' };
+    const X = this.plano(i.p); if (!(X.est === 'pronta' || X.est === 'feita')) return { erro: X.falta || (X.est === 'velha' ? 'Já há uma versão mais nova gravada.' : 'Ainda não dá para gravar.') };
     if (X.est === 'feita' &amp;&amp; !(X.sumiu &amp;&amp; individual)) { if (X.reg &amp;&amp; !X.sumiu) this.marca([[i, '', X]]); return { ok: true, igual: true, X }; }
     const P = this.aviso(X, i.p, this.turnosPend());
     if (P.length) { if (!individual) return { erro: P.join(' '), fica: true }; if (!confirm(P.join('\n'))) return { erro: '', fica: true }; }
@@ -47357,7 +47376,7 @@ const EqImp={
  detalhe(P){const L=[];if(P.osm)L.push('OSM: '+P.osm);if(P.eqNovo&amp;&amp;P.eqNovo.nome)L.push('Equipamento informado pelo técnico: '+P.eqNovo.nome+(P.eqNovo.onde?' ('+P.eqNovo.onde+')':''));if(P.sint)L.push('Sintoma: '+P.sint);if(P.causa)L.push('Causa: '+P.causa);if(P.acao)L.push('Ação: '+P.acao);if((P.pecas||[]).length)L.push('Peças: '+P.pecas.join('; '));
   if(P.sit==='pendente'&amp;&amp;P.motivoPend)L.push('Pendente: '+({peca:'aguardando peça',parada:'aguardando parada',terceiro:'aguardando terceiro',outro:'outro motivo'}[P.motivoPend]||P.motivoPend));if(Array.isArray(P.pontos)&amp;&amp;P.pontos.length)L.push('Pontos a corrigir: '+P.pontos.map(x=>x?.desc).filter(Boolean).join('; '));
   if(P.tipo)L.push('Tipo: '+(CEL_TIPO[P.tipo]||P.tipo));if(P.cond)L.push('Durante o serviço: '+(CEL_COND[P.cond]||P.cond));
-  L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${P.dur!=null?' · '+P.dur+' min':''}${(c=>c==null?'':' · conserto '+durM(c)+' · acompanhamento '+durM(Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000)-c))(this.consertoCel(P).consertoMin)}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
+  L.push(`Início ${brh(P.ini)}${P.fim?' · fim '+brh(P.fim):''}${vacCelCaixa.num(P.dur)!=null?' · '+P.dur+' min':''}${(c=>c==null?'':' · conserto '+durM(c)+' · acompanhamento '+durM(Math.round((Date.parse(P.fim)-Date.parse(P.ini))/60000)-c))(this.consertoCel(P).consertoMin)}${P.parou?' · parou a linha':''}`);if(P.obs)L.push('Obs.: '+P.obs);return L.join('\n')},
  prevHtml(X){const P=X.P,n=X.pts.filter(q=>!q.ja&amp;&amp;!q.erro).length;return`<div class="aviso-dup" ${X.ja||X.av.length?'':'style="display:none"'}>${X.ja?`<b>Já importado:</b> ${esc(X.ja.id)} · ${esc(X.ja.titulo)}`:''}${X.av.map(a=>`<div>${esc(a)}</div>`).join('')}</div>
   ${X.alvo&amp;&amp;!X.ja&amp;&amp;!X.bloq?`<div class="aviso-dup" style="background:var(--ok-bg,#e8f5ec);color:inherit"><b>Apontamento na ${esc(X.alvo.id)}</b> · ${esc(X.alvo.titulo||'')} (${esc(osNome(X.alvo.status))}). ${X.origem&amp;&amp;P.sit==='concluida'?'Conclui a OS do ponto se estiver aberta.':'Mantém a situação da OS.'}${(P.fotos||[]).length?` ${P.fotos.length} ${P.fotos.length>1?'fotos':'foto'} ficam no PDF do técnico.`:''}</div>`:''}
   ${P.eqNovo?`<div class="aviso-dup" style="background:var(--warn-bg,#fff4e0);color:inherit"><b>Equipamento informado pelo técnico:</b> ${esc(P.eqNovo.nome||'')}${P.eqNovo.onde?' · '+esc(P.eqNovo.onde):''}${P.validado?' · <b>validado pelo ADM</b>':''}</div>`:''}
@@ -47442,6 +47461,7 @@ const EqImp={
   return{...(l&amp;&amp;l.x!=null&amp;&amp;l.y!=null&amp;&amp;l.x!==''&amp;&amp;l.y!==''&amp;&amp;Number.isFinite(+l.x)&amp;&amp;Number.isFinite(+l.y)?{local:{x:+l.x,y:+l.y,ponto:String(l.ponto||'')}}:{}),...(t?{txt:t}:{})}},
  rotinaRegistro(P){
   if(!P||P.a!=='rotina'||!P.id||!Array.isArray(P.l))throw new Error('Este QR/arquivo não é uma rotina do app Manutenção.');
+  const ruim=vacCelCaixa.falta('rt',P);if(ruim)throw new Error('Rotina '+ruim+'. Gere de novo no celular.');
   const l=P.l.map(x=>({id:String((x&amp;&amp;x.id)||''),eq:String((x&amp;&amp;x.eq)||''),eqn:String((x&amp;&amp;x.eqn)||''),tipo:ROT_TIPOS[x&amp;&amp;x.tipo]?x.tipo:'outros',min:Math.round(+(x&amp;&amp;x.min))||0,atId:String((x&amp;&amp;x.atId)||''),...this.rotLocal(x)})).filter(x=>x.min>0);
   if(!String(P.tec||'').trim())throw new Error('Informe o técnico da rotina.');
   if(!l.length)throw new Error('A rotina não tem nenhuma ação com tempo.');
@@ -47489,6 +47509,13 @@ const EqImp={
  caixaMudou(){clearTimeout(this.tr);this.tr=setTimeout(()=>{const t=this.tela;if(this.ocupado||!t||!t.bg.isConnected)return;const f=vacCelCaixa.estado+this.pode()+JSON.stringify(vacCelCaixa.lista().map(i=>[i.k,i.st,i.hr]));if(f===t.foto)return;t.foto=f;t.redesenha()},80)},
  /* L=[[item,erros,ref]]: na pasta, só vira gravado quando ela confirmar (confere); até lá, Gravando na pasta */
  marca(L){const eu=vacPessoa.eu(),na=this.naBase()?this.naCaixa():()=>null;return vacCelCaixa.marcarVarios(L.map(([i,erros,ref])=>{const b=erros&amp;&amp;erros.length?null:na(i),g=b&amp;&amp;b.st==='gravado';return[i.k,erros&amp;&amp;erros.length?'erro':g?'gravado':'pendente',{...(g&amp;&amp;b.velha?{velha:true}:{}),em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||'',ok:ref?1:0,erros:erros&amp;&amp;erros.length?erros:null,ref:ref||null},i.p]}))},
+ /* apagados no celular (último tudo.json) que continuam aqui e não estão na caixa: só avisa, nada é apagado sozinho. Editado depois de apagado não conta */
+ apagadosHtml(){const C=vacCelCaixa,D=Store.data,M=(t,a)=>new Map(C.apagados(t).filter(x=>!C.item(a+':'+x.id)).map(x=>[String(x.id),Date.parse(x.em||'')||0])),R=M('rt','rotina'),A=M('mm','manutencao'),L=[],vale=(m,id,rev)=>m.has(id)&amp;&amp;!(m.get(id)&amp;&amp;(Date.parse(rev||'')||0)>m.get(id));if(!R.size&amp;&amp;!A.size)return'';
+  const dh=d=>String(d||'').slice(0,10).split('-').reverse().join('/');
+  for(const r of D.rotinas||[])if(vale(R,String(r.id),r.rev))L.push(`rotina de ${dh(r.d)}${r.tec?' ('+r.tec+')':''}`);
+  for(const r of D.rapidos||[])if(vale(A,String(r.id),r.rev))L.push(`atendimento rápido de ${dh(r.ini)}${r.eq?' em '+r.eq:''}`);
+  for(const o of D.os||[]){const f=/^celular:(.+)$/.exec(String(o.origem?.ref||''));if(f&amp;&amp;o.status!=='cancelada'&amp;&amp;vale(A,f[1],o.origem.dados?.revisao?.em))L.push(o.id)}
+  return L.length?`<p class="small" id="cxApag"><span class="pill warn">Apagado no celular</span> Continua em Equipamentos: ${esc(L.slice(0,12).join(', '))}${L.length>12?` e mais ${L.length-12}`:''}. Confira se ainda vale.</p>`:''},
  caixa(){if(document.getElementById('cxCorpo')){vacCelCaixa.pronto().then(()=>this.confereDepois());return}const C=vacCelCaixa,MAX=200,pc=i=>C.efetivo(i);
   /* plano e situação na base: uma conta por item em cada desenho */
   let memo=new Map();const calc=i=>{let m=memo.get(i.k);if(!m){let X=null,e='';try{X=EqImp.plano(pc(i))}catch(x){e=x.message||String(x)}m={X,e};memo.set(i.k,m)}return m};
@@ -47502,7 +47529,8 @@ const EqImp={
    return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${pl(i)} ${pr}${i.ref?` <span class="small">${esc(i.ref)}</span>`:''}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td>
     <td style="white-space:nowrap"><button class="b sm" data-cxv="${esc(i.k)}">Ver</button> <button class="b sm pri" data-cxg="${esc(i.k)}"${e||X.bloq&amp;&amp;!X.perg||i.apagado||i.velha||indo(i)||!(X.e||X.alvo||X.ja)||i.st==='gravado'&amp;&amp;!EqImp.faltaPts(X).length?' disabled':''}>Criar OS</button></td></tr>`};
   const rotPend=()=>C.lista('rt').filter(junto);
-  const rotLinha=i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${pl(i)}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td><td><button class="b sm pri" data-rtg="${esc(i.k)}"${!falta(i)?' disabled':''}>Gravar</button></td></tr>`};
+  const rotZero=i=>{const n=(i.p.l||[]).filter(l=>!(Math.round(+l?.min)>0)).length;return n?`<div class="small" data-rtzero>${n} ação(ões) com 0 min não entra(m).</div>`:''};
+  const rotLinha=i=>{const r=C.resumo(i);return`<tr data-k="${esc(i.k)}"><td>${esc(r.quando)}</td><td class="small">${esc(r.oque)}</td><td>${esc(r.quem)}</td><td>${pl(i)}${rotZero(i)}${i.erros?`<div class="small">${i.erros.map(esc).join('<br>')}</div>`:''}</td><td><button class="b sm pri" data-rtg="${esc(i.k)}"${!falta(i)?' disabled':''}>Gravar</button></td></tr>`};
   const rotSecao=()=>{const L=C.lista('rt'),n=rotPend().length;return L.length?`<h4 style="margin-top:14px">Rotinas do dia (${n} pendente${n===1?'':'s'})</h4><p class="small muted">Resumo do turno do técnico (ação, tipo e tempo). Gravar guarda em Equipamentos › Rotinas; não cria OS.</p><div class="tw cx-tw"><table class="t" id="cxRot"><tr><th>Dia</th><th>O quê</th><th>Técnico</th><th>Situação</th><th><button class="b sm" id="rtTodos"${n?'':' disabled'}>Gravar todas</button></th></tr>${corta(L).map(rotLinha).join('')}</table></div>${umAUm(L)}${resto(L)}`:''};
   /* 3.2.103 · atendimento ⚡ rápido: não vira OS; grava em `rapidos` (equipamento tem que estar no cadastro ou validado pelo ADM) */
   const ehRap=i=>!!(i.p&amp;&amp;i.p.porte==='rapido'),rapOk=i=>{const P=pc(i);return !C.exigeValidacao(P)&amp;&amp;!!eqs().find(x=>String(x.codigo)===String(P.eq))};
@@ -47513,7 +47541,7 @@ const EqImp={
   const gravaRap=i=>{try{const id=EqImp.gravarRapido(pc(i),true);EqImp.marca([[i,null,id]]);return true}catch(e){EqImp.marca([[i,[e.message||String(e)]]]);return false}};
   const gravaRot=i=>{try{const id=EqImp.gravarRotina(i.p,true);EqImp.marca([[i,null,id]]);return true}catch(e){EqImp.marca([[i,[e.message||String(e)]]]);return false}};
   const corpo=()=>{memo=new Map();naB=EqImp.naCaixa();const L=C.lista('mm').filter(i=>!ehRap(i));return`${C.faixaHtml()}${EqImp.pode()?'':`<p class="small" id="cxSoVer"><b>Só consulta.</b> ${esc(vacCelCaixa.porque())}</p>`}<p class="small">Atendimentos que o celular mandou (Administração › Importações › 07 Importação via celular). Equipamento ou modo de falha fora do cadastro espera a <b>validação do ADM</b> (lá, em Importações 07) antes de virar OS. <b>Criar OS</b> faz uma OS (corretiva, preventiva ou de melhoria, conforme o tipo do atendimento) com sintoma, causa, ação, peças, início e fim, e o técnico pelo ID do cadastro.</p>
-   ${L.length?`<div class="tw cx-tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${corta(L).map(linha).join('')}</table></div>${umAUm(L)}${resto(L)}`:C.estado==='lendo'?'':'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}${rapSecao()}${rotSecao()}<div id="cxPrev"></div>${C.proximoHtml('equip')}`};
+   ${L.length?`<div class="tw cx-tw"><table class="t" id="cxTab"><tr><th>Início</th><th>O quê</th><th>Técnico</th><th>Situação</th><th></th></tr>${corta(L).map(linha).join('')}</table></div>${umAUm(L)}${resto(L)}`:C.estado==='lendo'?'':'<p class="muted" id="cxVazia">Nenhum atendimento na caixa. Leia o QR do celular em Importações › 07 Importação via celular.</p>'}${rapSecao()}${rotSecao()}${EqImp.apagadosHtml()}<div id="cxPrev"></div>${C.proximoHtml('equip')}`};
   const grava=i=>{const r=EqImp.gravar(pc(i),true);EqImp.marca([[i,r.erros,r.id]]);return r};
   const pend=()=>C.lista('mm').filter(i=>{
    if(ehRap(i)||i.apagado||i.velha||sumiu(i)||indo(i))return false;const{X,e}=calc(i);return !e&amp;&amp;!!(X.e||X.alvo||X.ja)&amp;&amp;!X.bloq&amp;&amp;(i.st!=='gravado'||EqImp.faltaPts(X).length>0)
@@ -51963,8 +51991,10 @@ const CIL_CX_MAX=60,CelCk={
 /* proposta de modelos: aprovada de verdade quando cil.propostas da base a tem */
 const mdConfere=()=>{const C=vacCelCaixa;if(!C.lista('md').length||!Store.test&amp;&amp;!(Store.dir&amp;&amp;Store.perm&amp;&amp;!Store.readErr&amp;&amp;!Store.sumiu&amp;&amp;!Store.queue.some(o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='aprov')))return;const S=new Set((cilBloco(Store.data).propostas||[]).map(String));C.confere('md',i=>S.has(String(i.p.id))?{st:'gravado'}:Store.test||i.ok===0?null:{st:'fora'})};
 function caixaConfere(){try{CelCk.confere();mdConfere()}catch(e){console.warn('[caixa]',e)}}
+/* cancelado no celular depois de importado (entrou aguardando conferência): só avisa, a execução fica até alguém cancelar aqui */
+const cilCancHtml=()=>{const M=new Map(vacCelCaixa.lista('ck').filter(i=>i.st!=='fora'&amp;&amp;i.p.status==='cancelado').map(i=>[String(i.p.id),+i.p.rev||0])),L=M.size?cilExecs().filter(e=>e.origemCelular&amp;&amp;e.status!=='cancelada'&amp;&amp;M.get(String(e.origemCelular))>(+e.origemRev||0)):[];return L.length?`<p class="small" id="cilApag"><span class="pill warn">Cancelado no celular</span> Continua na Linha 360°: ${esc(L.slice(0,12).map(e=>`${e.nome||'Checklist'} de ${cilData(e.dia)}`).join(', '))}${L.length>12?` e mais ${L.length-12}`:''}. Confira se ainda vale.</p>`:''};
 /* contadores dos botões, sem redesenhar a página */
-const caixaBotoes=()=>{const C=vacCelCaixa,p=(id,t,T)=>{const b=document.getElementById(id);if(b){const n=C.pendentes(t).length;b.textContent=`${T} (${n})`;b.classList.toggle('p',!!n);if(id==='cilCelCx')b.hidden=!n}};p('modelosProp','md','Propostas na caixa');p('cadProp','cd','Propostas de cadastro');p('cilCelCx','ck','Da caixa de entrada')};
+const caixaBotoes=()=>{const C=vacCelCaixa,p=(id,t,T)=>{const b=document.getElementById(id);if(b){const n=C.pendentes(t).length;b.textContent=`${T} (${n})`;b.classList.toggle('p',!!n);if(id==='cilCelCx')b.hidden=!n}};p('modelosProp','md','Propostas na caixa');p('cadProp','cd','Propostas de cadastro');p('cilCelCx','ck','Da caixa de entrada');const c=document.getElementById('cilCxCanc');if(c)c.innerHTML=cilCancHtml()};
 vacCelCaixa.aoMudar(()=>{clearTimeout(caixaBotoes.t);caixaBotoes.t=setTimeout(caixaBotoes,60)});
 async function cilCelAbrir(F){const L=[];for(const f of F){const x={arq:String(f.name||'arquivo').slice(0,120)};L.push(x);if(f.size>8e6){x.erro='Arquivo grande demais (até 8 MB)';continue}let o;try{o=JSON.parse(await f.text())}catch(e){x.erro='O arquivo não é um JSON válido';continue}
   Object.assign(x,o&amp;&amp;o.schema===CIL_SCHEMA?{erro:'É uma execução salva na plataforma: use Abrir JSON'}:cilDeTurno(o,hoje()))}
@@ -52139,7 +52169,7 @@ function vCil(){const S=App.cil||(App.cil={nivel:1,e:null,sujo:false});if(!S.sub
  return`<div class="vk-hd"><div><h2>Limpeza e organização · 3 níveis</h2><p>${esc(CIL_SEMENTE.metodo)}. Cumulativo, com ${eq} pessoa${eq>1?'s':''}: N1 ${cilHm(cilTempoNivel(1,eq))}, N2 ${cilHm(cilTempoNivel(2,eq))}, N3 ${cilHm(cilTempoNivel(3,eq))} (soma das durações ${cilPrevisto(1)}, ${cilPrevisto(2)} e ${cilPrevisto(3)} min).</p></div><span class="sp"></span><div class="row wf">${acoes}</div></div>${semPasta()}${cilOntHtml()}
  ${S.sub==='montar'?'':`<div class="l3-top">${[1,2,3].map(cilKpi).join('')}</div>`}
  <div class="row wf cil-bar cil-subs"><span class="fm-seg cil-niv" role="tablist" aria-label="Partes da limpeza e organização">${CIL_SUBS.map(([k,t])=>`<button type="button" role="tab" class="fm-sb${S.sub===k?' on':''}" data-cilsub="${k}" aria-selected="${S.sub===k}">${t}</button>`).join('')}</span></div>
- ${cilRascHtml()}${S.sub==='montar'?cilMtHtml():S.sub==='plano'?cilPlanoHtml():S.sub==='agenda'?cilAgendaHtml():S.sub==='tempos'?cilTemposHtml():S.sub==='val'?cilValHtml():cilExecHtml()}`}
+ <div id="cilCxCanc">${cilCancHtml()}</div>${cilRascHtml()}${S.sub==='montar'?cilMtHtml():S.sub==='plano'?cilPlanoHtml():S.sub==='agenda'?cilAgendaHtml():S.sub==='tempos'?cilTemposHtml():S.sub==='val'?cilValHtml():cilExecHtml()}`}
 /* escolha do nível e Nova execução: iguais no Plano do dia, que abre primeiro, e em Execuções e catálogo */
 function cilNovaHtml(gr=''){const S=App.cil,eq=cilEquipe();return`<div class="row wf cil-bar"><span class="fm-seg cil-niv" role="radiogroup" aria-label="Nível">${[1,2,3].map(n=>`<button type="button" role="radio" class="fm-sb${S.nivel===n?' on':''}" data-cilniv="${n}" aria-checked="${S.nivel===n}">N${n} · ${cilHm(cilTempoNivel(n,eq))}</button>`).join('')}</span>${gr}
   <button class="b pri" id="cilNova">Nova execução do Nível ${S.nivel}</button><span class="sp"></span><span class="small muted">${esc(cilNivel(S.nivel).janela||'')} · ${cilDoNivel(cilItens(),S.nivel).length} itens · ${cilPrevisto(S.nivel)} min somados · ${eq} pessoa${eq>1?'s':''} · parada 203 CIL</span></div>`}
@@ -81369,70 +81399,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.5",
-      "sha256": "9d4ea1ec9ad3881e0d1a6b541320c62f592c62897e048500907cd88d05748d9a",
-      "bytes": 3312974
+      "sha256": "248d7386c48f771e4db348a46afba8efb883eb61cfafa7337ac96ed5483df3e1",
+      "bytes": 3315935
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "ac666a73579b57de8c10f83d029bf4c7f3db352ce698815ba36748021c83ba4a",
-      "bytes": 1470710
+      "sha256": "af74cc93a179e70553bcc0bd57914873b82bba7ab65a0592a77dc8f173de0b22",
+      "bytes": 1473101
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "6b5c1fbababeaba5366242369abc4aa5c1f39210a7fb2648b65a9c608eb950a1",
-      "bytes": 2092761
+      "sha256": "1135be67334ae57118061e8964f1f95a048999e946effc8fcefdfb3a111df964",
+      "bytes": 2095152
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "3b5c8005d400a206d5e78e07ad4e1cd719bef087191cf87f7fd1adae58208fce",
-      "bytes": 1266374
+      "sha256": "5ee32af0465bcccaf193a8268e98ec4605ca6ff33ecfe42dab264ae089977db9",
+      "bytes": 1268765
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.11",
-      "sha256": "5dae5b865b2ea2e50c024b540eab5e2c6d72d39db0ce3517404c9274753e6adc",
-      "bytes": 1196691
+      "sha256": "c4d49b95073474bd8bd021738f2969fe7eb993c5cd154ae50550026af5c98246",
+      "bytes": 1200622
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "4f8f77d5cdc69c819c12579521a35f723264be18362840e3e231aeee40bb5ea6",
-      "bytes": 1123991
+      "sha256": "18fbbdaec6cefe8c034f38a6e7327aafb58b036dbce58da40ca9298cbf58aad4",
+      "bytes": 1126382
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.13",
-      "sha256": "f247b3933c4ae4d7f62c912f17221ce3e374190594bd6e20527321bb46703f62",
-      "bytes": 2016744
+      "sha256": "e231510de9ad9f45b63e9bc5675d0fde034c0f66c2c91d380a46a24ef8de89d8",
+      "bytes": 2019953
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "a9f21624e303166ffb323a5ea7b63b7c5ed9203d7f6c78de1755adf8751cf1ef",
-      "bytes": 954758
+      "sha256": "7c67266b2e6723332af4d0ee13633daad605238da1e97c0d484dbe9df51bb1a7",
+      "bytes": 957149
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.23",
-      "sha256": "4e490a9e78ed384940f72c756ecc3186405e2ffe31465b9be215a1e25208251c",
-      "bytes": 2166184
+      "sha256": "476d0b5831167b1465b922f3c87960b3de6e69f41b04aef6340df6a4a96a4b05",
+      "bytes": 2168575
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "d2161ac0e4efffde8e5de4dc5b339c932a07d1522a30842dff5e91db38e041d7",
+  "enginesSha256": "4bb36a456c2d3f35475968c19af9e5b85e533a167ce709079992a28d76ee54af",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
