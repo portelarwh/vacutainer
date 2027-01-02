@@ -189,6 +189,7 @@ Precisa do receptor 9 publicado e de celulares com convite ativo.
 - **Não há atualizacao.json na pasta ADM:** o arquivo não subiu ou foi para outra pasta.
 - **A pessoa saiu da equipe:** com o cadastro novo, o celular dela para de baixar. Cancele também em **Acesso da equipe**, para cortar o envio.
 - **A pessoa voltou para a equipe:** o celular dela não volta sozinho. Gere a atualização e mande um convite novo em **Acesso da equipe**, ou passe o cadastro por QR.
+- **"Este cadastro é mais antigo que o publicado":** abra a plataforma na pasta certa e gere de novo. Só se a pasta voltou de um backup e é a certa, execute `publicarRevMenor` no projeto do receptor.
 - **"A data deste arquivo está à frente":** acerte a hora do computador ou do celular e gere de novo.
 - **Sem o Drive:** em **Atualizar cadastro ou dia**, leia o QR da atualização ou abra o arquivo. No celular ADM, ele também publica no Drive.
 - O arquivo tem nomes da equipe. Deixe só na pasta `ADM`, sem mandar em grupo.

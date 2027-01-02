@@ -134,7 +134,7 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Plano B:** o mesmo arquivo, ou o QR dele, lido no celular. No ADM, também publica no Drive.
 - **Data adiantada:** arquivo ou QR da plataforma mais de 1 h à frente do relógio do celular é recusado inteiro, com o motivo. Pelo Drive, quem confere é o receptor.
 - **Falha de gravação no celular** não é arquivo ruim: a parte não fica marcada como "não serve" e entra na próxima rodada.
-- **Recusa do receptor:** motivo e saída por parte, inclusive cadastro de revisão menor (código `rev`). Código que o app não conhece aparece escrito.
+- **Recusa do receptor:** motivo e saída por parte, inclusive cadastro de revisão menor (código `rev-menor`; saída: gerar na pasta certa ou, se a pasta voltou de um backup, `publicarRevMenor` no receptor). Código que o app não conhece vira frase, com o código entre parênteses.
 - **Versões misturadas:** app antigo continua recebendo mapa, modelos e dias, mas não cadastro nem dia sozinho. Receptor antigo: nada quebra e Publicar agora pede o receptor 9.
 - **Só no celular:** `linha.atual`. Nenhum campo novo nas bases.
 - **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node), `gerar-atualizacao-pasta`, `gerar-atualizacao-perfil` e `gerar-atualizacao-saidas`.
