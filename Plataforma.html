@@ -2659,6 +2659,8 @@ const vacCelCaixa = {
   /* espera a leitura e busca o que outra aba mudou. Nunca falha: veja estado e erro */
   async pronto() { const m = this.mem(); await m.le; if (m.est === 'ok') { await m.fila.catch(() => { }); try { await this.atualiza(m); } catch (e) { this.negou(m, e); } } return m.est === 'ok'; },
   /* avisa quem desenha: 'lida', 'fora' (outra aba ou página), 'falha', 'apagada'. Devolve a função que desliga */
+  /* a página leu a base: confere agora e, se a caixa ainda está abrindo, de novo quando ela abrir. Sem isso, o que a pasta já confirmou ficava pendente até alguém abrir a lista */
+  comCaixa(f) { const m = this.mem(); f(); if (m.est === 'lendo') m.le.then(f); },
   aoMudar(f) { this._ouvem.add(f); return () => this._ouvem.delete(f); },
   muda(o) { for (const f of [...this._ouvem]) try { f(o); } catch (e) { console.warn('[caixa]', e); } },
 
@@ -8355,7 +8357,8 @@ const NOVIDADES=[
   ['novo','O que tem dúvida não entra sozinho: fica separado, com o motivo e o próximo passo.'],
   ['melhoria','Se a pasta cai, a aba fecha ou a pessoa troca no meio, a tela diz o que entrou e o que faltou. Gravar de novo continua de onde parou, sem repetir.'],
   ['correção','Duas estações com o mesmo turno do celular: a segunda reconhece que ele já está gravado, em vez de abrir um conflito.'],
-  ['correção','Produção: a cópia guardada neste navegador com o que já está na base sai sozinha.']]},
+  ['correção','Produção: a cópia guardada neste navegador com o que já está na base sai sozinha.'],
+  ['correção','Caixa do celular: o que a pasta já confirmou não fica mais pendente quando a página recomeça no meio da gravação.']]},
  {v:'4.0.30',d:'2027-01-02',itens:[
   ['novo','Importações › 07: uma caixa só recebe tudo do celular: turnos, paradas, atendimentos, rotinas, checklists e propostas. Aceita QR, arquivo ou o tudo.json do Drive.'],
   ['novo','Um quadro mostra, por tipo, quantos chegaram, quantos foram gravados, quantos faltam e qual página abrir agora.'],
@@ -21284,7 +21287,7 @@ const CelImp = {
   /* TURNO-COBERTO (4.0.30): o turno já confirmado que outra estação cobriu voltou para a fila: não está na pasta, e a caixa deixa de dizer gravado (também no conflito que isso abre) */
   voltou() { const S = Store.S, N = new Set((S.ops || []).map(o => o.fn &amp;&amp; o.fn.turnoCel).filter(Boolean)); if (!N.size) return 0; const L = vacCelCaixa.lista('mt').filter(i => i.st === 'gravado' &amp;&amp; N.has(String(i.p.id))); if (L.length) vacCelCaixa.marcarVarios(L.map(i => [i.k, 'pendente', {}, i.p])); return L.length; },
   confere() { if (!Store.S.db || !vacCelCaixa.lista('mt').length) return 0; if (!ParCel.naBase()) return this.voltou(); const na = this.naCaixa(), pasta = Store.S.mode === 'pasta'; return vacCelCaixa.confere('mt', i => { const r = na(i); return r &amp;&amp; r.st === 'fora' &amp;&amp; !pasta ? null : r; }); },
-  confereDepois(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'voltaram' || what === 'conflict')) return; this.baseVista = S.db; clearTimeout(this.tc); this.tc = setTimeout(() => { try { this.confere(); } catch (e) { } this.caixaMudou(); }, 60); },
+  confereDepois(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'voltaram' || what === 'conflict')) return; this.baseVista = S.db; clearTimeout(this.tc); this.tc = setTimeout(() => vacCelCaixa.comCaixa(() => { try { this.confere(); } catch (e) { } this.caixaMudou(); }), 60); },
   /* a caixa mudou (outra página, a pasta confirmou): a lista aberta acompanha, sem fechar uma escolha na mão da pessoa */
   caixaMudou() { clearTimeout(this.tr); this.tr = setTimeout(() => { const t = this.tela; if (!t || !t.el.isConnected || t.el.querySelector('select:focus')) return; const f = vacCelCaixa.estado + this.pode() + JSON.stringify(vacCelCaixa.lista().map(i => [i.k, i.st, i.hr])); if (f === t.foto) return; t.foto = f; t.redesenha(); }, 80); },
   /* na pasta, só vira gravado quando ela confirmar (confere); até lá a linha diz Gravando na pasta */
@@ -21465,9 +21468,9 @@ const ParCel = {
     if (M.length) vacCelCaixa.marcarVarios(M); return R.sort((a, b) => a.X.P.ini < b.X.P.ini ? -1 : 1); },
   /* a pasta confirmou ou a base em uso foi trocada: acerta a caixa e a lista que estiver aberta */
   confere(what) { const S = Store.S, troca = S.db !== this.baseVista; if (!S.db || !(troca || what === 'saved' || what === 'voltaram' || what === 'conflict')) return; this.baseVista = S.db; if (this.tc) return;
-    this.tc = setTimeout(() => { this.tc = 0; try { const st = () => JSON.stringify(vacCelCaixa.lista('pa').map(i => [i.k, i.st])), a = st(); if (a === '[]') return; this.itens(); const t = this.tela; if (!t || !t.el.isConnected || !(troca || a !== st())) return; if (troca || !t.el.querySelector('select:focus')) return t.redesenha();
+    this.tc = setTimeout(() => vacCelCaixa.comCaixa(() => { this.tc = 0; try { const st = () => JSON.stringify(vacCelCaixa.lista('pa').map(i => [i.k, i.st])), a = st(); if (a === '[]') return; this.itens(); const t = this.tela; if (!t || !t.el.isConnected || !(troca || a !== st())) return; if (troca || !t.el.querySelector('select:focus')) return t.redesenha();
       /* lista de escolha em uso: não fecha na mão da pessoa. Acerta só a situação das gravadas */
-      if (this.naBase()) t.el.querySelectorAll('.pill[data-gravando]').forEach(x => { x.textContent = x.dataset.gravando; x.className = 'pill ok'; }); } catch (e) { } }, 60); },
+      if (this.naBase()) t.el.querySelectorAll('.pill[data-gravando]').forEach(x => { x.textContent = x.dataset.gravando; x.className = 'pill ok'; }); } catch (e) { } }), 60); },
   ESC: { linha: 'Parou a linha', maquina: 'Só a máquina', juntar: 'Juntar' },
   linha({ i, X }) {
     const P = X.P, k = esc(i.k), D = db(), m = (D.machines || []).find(x => String(x.code) === String(P.maq)), h = P.fim || X.end != null ? `${U.range(X.start, X.end)}<br><span class="small muted">${U.fmt(X.min)} min</span>` : `${U.hhmm(X.start)}<br><span class="small muted">ainda parada</span>`, s = X.est, grava = s === 'pronta' || s === 'feita' &amp;&amp; X.sumiu;
@@ -47730,7 +47733,7 @@ const EqImp={
   return i=>{const P=vacCelCaixa.efetivo(i);try{if(i.tipo==='rt')return tem(this.rotinaRegistro(P),rot.get(String(P.id)),'rot');if(P.porte==='rapido')return tem(this.rapidoRegistro(P),rap.get(String(P.id)),'rap');
    const X=this.plano(P);return!X.ja?fora('celular:'+P.id):X.perg?{st:'pergunta'}:X.velha&amp;&amp;!this.faltaPts(X).length?{st:'gravado',ref:X.ja.id,velha:true}:!X.concluir&amp;&amp;!X.bloq&amp;&amp;!X.fora&amp;&amp;!this.faltaPts(X).length?{st:'gravado',ref:X.ja.id}:null}catch(e){return null}}},
  confere(){if(!this.naBase()||!vacCelCaixa.lista('mm').length&amp;&amp;!vacCelCaixa.lista('rt').length)return 0;const na=this.naCaixa(),pasta=!Store.test,f=i=>{const r=na(i);return r&amp;&amp;r.st==='fora'&amp;&amp;!pasta?null:r};return vacCelCaixa.confere('mm',f)+vacCelCaixa.confere('rt',f)},
- confereDepois(){clearTimeout(this.tc);this.tc=setTimeout(()=>{try{this.confere()}catch(e){}this.caixaMudou()},60)},
+ confereDepois(){clearTimeout(this.tc);this.tc=setTimeout(()=>vacCelCaixa.comCaixa(()=>{try{this.confere()}catch(e){}this.caixaMudou()}),60)},
  /* muitos de uma vez sem travar: fatias curtas, uma cópia da fila e uma marca na caixa por fatia; a pasta grava depois da última. f(item) devolve {id,erros}.
     AUTOR-ESPERA (01/01/2027): todas as fatias são de quem clicou (contrato 8: compara o ID). A pessoa mudou entre duas, ou vale() disse que não (entrega 17: também a permissão): para ali, e R.fica diz quantos continuam na caixa, sem gravar */
  async emLote(L,f,diz,vale=()=>true){const R=[],eu=vacPessoa.eu(),segue=()=>vacPessoa.eu().id===eu.id&amp;&amp;vale();R.fica=0;for(let k=0;k<L.length;){if(!segue()){R.fica=L.length-k;break}const M=[],t=performance.now();Store.lote=true;try{do{const i=L[k++];let r;try{r=f(i)}catch(e){r={erros:[e.message||String(e)]}}M.push([i,r.erros,r.id]);R.push(r)}while(k<L.length&amp;&amp;performance.now()-t<80)}finally{Store.lote=false;Store.cache()}this.marca(M);if(k<L.length){if(diz)diz(k,L.length);await new Promise(r=>setTimeout(r))}}
@@ -52257,7 +52260,7 @@ vacCelDona.liga({
 });
 /* proposta de modelos: aprovada de verdade quando cil.propostas da base a tem */
 const mdConfere=()=>{const C=vacCelCaixa;if(!C.lista('md').length||!Store.test&amp;&amp;!(Store.dir&amp;&amp;Store.perm&amp;&amp;!Store.readErr&amp;&amp;!Store.sumiu&amp;&amp;!Store.queue.some(o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='aprov')))return;const S=new Set((cilBloco(Store.data).propostas||[]).map(String));C.confere('md',i=>S.has(String(i.p.id))?{st:'gravado'}:Store.test||i.ok===0?null:{st:'fora'})};
-function caixaConfere(){try{CelCk.confere();mdConfere()}catch(e){console.warn('[caixa]',e)}}
+function caixaConfere(){vacCelCaixa.comCaixa(()=>{try{CelCk.confere();mdConfere()}catch(e){console.warn('[caixa]',e)}})}
 /* cancelado no celular depois de importado (entrou aguardando conferência): só avisa, a execução fica até alguém cancelar aqui */
 const cilCancHtml=()=>{const M=new Map(vacCelCaixa.lista('ck').filter(i=>i.st!=='fora'&amp;&amp;i.p.status==='cancelado').map(i=>[String(i.p.id),+i.p.rev||0])),L=M.size?cilExecs().filter(e=>e.origemCelular&amp;&amp;e.status!=='cancelada'&amp;&amp;M.get(String(e.origemCelular))>(+e.origemRev||0)):[];return L.length?`<p class="small" id="cilApag"><span class="pill warn">Cancelado no celular</span> Continua na Linha 360°: ${esc(L.slice(0,12).map(e=>`${e.nome||'Checklist'} de ${cilData(e.dia)}`).join(', '))}${L.length>12?` e mais ${L.length-12}`:''}. Confira se ainda vale.</p>`:''};
 /* contadores dos botões, sem redesenhar a página */
@@ -81667,70 +81670,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.6",
-      "sha256": "f8df39c31e08e8fb045c4dfae6d982dc9e77e53cd851ed5d6a5f0b759e2d38eb",
-      "bytes": 3333680
+      "sha256": "d68d331bc8f76df38a330b128aa2a0c2c63e7a258f6dce7babc5d7af069d9dcb",
+      "bytes": 3334005
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "d8e79bb6db24a14c9eed92574030349491397abbcbefe341da0ae5d10589ec1a",
-      "bytes": 1479833
+      "sha256": "ba73f8661e8989917169a6ac337d498186ad7e1d86c001a9b329cdb7179305af",
+      "bytes": 1480102
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "ad85eca1fe43813478db3e29a6e6d036fa40dd3e478c4724e2a7cd1c441fe5cf",
-      "bytes": 2101884
+      "sha256": "36629adac01075f74ee3d018230785d375273ffdacb5bfc07a576ab5b547737e",
+      "bytes": 2102153
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "9f5e9ee7156bfcc8f286c4831c89e931fb62b52c71ea8a7161ddb03ecf255bde",
-      "bytes": 1275497
+      "sha256": "8861a338746d44679c0169a5082fe64ab716a138a0c139c9a5dacdb83c457c5a",
+      "bytes": 1275766
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.12",
-      "sha256": "b0e60b7a33c282c5d9443d8138f9b81fe75b1bd8934711b4107e3591ff9ec43b",
-      "bytes": 1209964
+      "sha256": "b980c44f6e92763fcd6eab67854d5bb38bc213e71f5ae81892dfe31d94121f8c",
+      "bytes": 1210259
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "72e4fdb64a4c80df2c2f94c01fbcd3633403b72aea573f9230805959204e1c1f",
-      "bytes": 1133114
+      "sha256": "8115366df18c621faf36f3d0523c399cb475d6335059dc8c65f687154798f5de",
+      "bytes": 1133383
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.14",
-      "sha256": "26f4b88b95b902eab615261f56e485d0e353ea42cbffb326f5c092aeabcab827",
-      "bytes": 2030429
+      "sha256": "028d4d29fc5fcde7bbd9f8417ddb96102058855a31de59360ceddeaf97d116b0",
+      "bytes": 2030726
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "81bdbb3e9b59b77a05dbf6b115b488044b3c0a398e1cd1cd332bdcc0f4f71279",
-      "bytes": 963881
+      "sha256": "9bcf3346c26806d0c1f215c301f3dff1084ceef54b5b894cd803061ce4928c28",
+      "bytes": 964150
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.24",
-      "sha256": "a78063ee995da22316f6d23bb148dca19ec70525bbcff6e105c98db8b327526e",
-      "bytes": 2188735
+      "sha256": "8ea2bd1605bcae2960dfe5eef44ab23f28e62b335e0fffdb8d0e40caa4fe88b7",
+      "bytes": 2189144
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6725194a66609639cd70dfa55c15fd4b4d46aebe7c0a7801e64c7f0576b54f20",
+  "enginesSha256": "3de7b4d88b91c32026a537ecacff2fc0cac20e87fb30d459b2bc8821d96d037c",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
