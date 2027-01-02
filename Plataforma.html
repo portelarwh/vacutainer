@@ -76154,7 +76154,7 @@ window.VAC_DATA=(()=>{
    try{const r=await QR.aplicar(o);if(k==='gestao')GES.marcar('drive');return!/já estavam/.test(r[0]||'')}
    catch(e){const m=String(e&amp;&amp;e.message||e);if(/anterior|mais antigo/.test(m))return false;throw Object.assign(Error(/quota/i.test((e&amp;&amp;e.name||'')+m)||/não coube/.test(m)?'não coube neste celular. Libere espaço':m),{serve:/quota|não coube/i.test((e&amp;&amp;e.name||'')+m)})}},
   async rodar(){if(this.rodando)return this.rodando;if(!GD.cfg().ok||navigator.onLine===false)return{novas:[],erro:'rede'};
-   this.rodando=(async()=>{const s=this.est(),r={novas:[],erro:''};s.tent=Date.now();this.grava(s);let I=null;
+   this.abriu=true;this.rodando=(async()=>{const s=this.est(),r={novas:[],erro:''};s.tent=Date.now();this.grava(s);let I=null;
     const le=async(n,nomes)=>{const x=await GD.post({acao:'ler',sub:'Gestao',nome:n},this.tok(nomes));return x?String(x.conteudo||''):null},semDrive=e=>/sem conexão|demorou/.test(e.message||'');
     try{I=JSON.parse(await le('atualizacao.json')||'null')}catch(e){r.erro=semDrive(e)?'rede':'indice';return r}
     if(!I)return r;if(I.a!=='linha-atualizacao-indice'||!I.partes||typeof I.partes!=='object'||+I.v!==1){r.erro=+I.v>1?'versao':'indice';return r}
@@ -76168,7 +76168,7 @@ window.VAC_DATA=(()=>{
     if(r.erro!=='rede'){s.em=new Date().toISOString();s.ger=String(I.geradoEm||'')}this.grava(s);if(r.novas.length)bkStatus();return r})();
    try{return await this.rodando}catch(e){return{novas:[],erro:'parte'}}finally{this.rodando=null}},
   /* sozinho: ao abrir, ao voltar para o app e a cada 15 min; nunca com a tela escondida nem duas vezes em 5 min */
-  auto(){if(document.hidden||this.abriu&amp;&amp;Math.abs(Date.now()-this.est().tent)<5*60e3)return;this.abriu=true;return this.rodar()},
+  auto(){if(document.hidden||this.abriu&amp;&amp;Math.abs(Date.now()-this.est().tent)<5*60e3)return;return this.rodar()},
   /* celular ADM: o app antigo só percebe mapa e modelos novos pelo Gestao/indice.json. Com o publicado igual ao daqui, a marca vai no índice (publicar) */
   acerta(){const s=this.est(),mp=lerLS('linha.mapa',null),md=MD.oficial();for(const[k,L,K,x]of[['mapa',mp,'linha.gestao.mph',mp&amp;&amp;[mp.id,mp.geradoEm]],['modelos',md,'linha.gestao.mdh',md&amp;&amp;[md.id,md.rev,md.geradoEm]]]){
    const v=s.vistos[k];if(!L||!v||Date.parse(L.geradoEm)!==Date.parse(v.em))continue;const h=bkHash(JSON.stringify(x));if(h!==ls.get(K)){ls.set(K,h);ls.set('linha.gestao.idxPend','1')}}},
