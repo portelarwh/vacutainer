@@ -21,7 +21,7 @@ comLinha(async ({ drive, celular, ate }) => {
   const anda = async (m, ms) => { await m.clock[ms > 1e4 ? 'fastForward' : 'runFor'](ms); for (let i = 0; i < 4; i++) { await parado(m); await m.evaluate(() => fetch(location.href).then(r => r.text()).then(() => 0)); } };
   // com pessoa no celular a entrada do módulo é a lista do turno; as perguntas oficiais ficam na aba Perguntas
   const perguntas = async m => { await m.click('[data-m="chk"]'); await m.locator('[data-a="aba"][data-k="perg"]').click(); };
-  const LEITURA = { 'linha.backup': {}, 'linha.gestao.cfg': { url: RX, leitura: LE } }, SEM = { 'linha.backup': {} };
+  const LEITURA = { 'linha.backup': {}, 'linha.gestao.cfg': { url: RX, leitura: LE, origem: 'pagina' } }, SEM = { 'linha.backup': {} };
 
   { const D = novo(pac(1)), m = await cel(D, { ls: SEM }); await anda(m, 5000); assert.deepEqual(D.pedidos, [], 'sem configuração nada sai');
     await m.click('#dados'); await m.click('#bkCfg'); await m.fill('#bkU', RX); await m.fill('#bkT', GRAVA); await m.click('#bkSalva'); await m.clock.runFor(100); await ate(async () => await rev(m) === 1, 'modelos depois da configuração manual');

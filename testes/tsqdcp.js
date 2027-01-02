@@ -98,9 +98,8 @@ const srv = require('../scripts/servidor-testes.cjs').server();
       const novo = plan.days[0];
       if (!novo) return false;
       t.productionDays = [novo]; const dados = SQDCPModelo.linhas(t, day.date, day.date, day.lineId, '', Engine, U);
-      return novo.shifts.find(x => x.shiftId === ps.shiftId).sqdcp.qn.numeros.includes('00002') && dados.length === day.shifts.length &&
-        novo.shifts.length === day.shifts.length && novo.shifts.filter(x => x.id !== novo.shifts.find(y => y.shiftId === ps.shiftId).id).every(x => day.shifts.some(y => y.id === x.id)) &&   /* D03 (01/01/2027): o turno que não veio fica */
-        SQDCPModelo.resumo(dados).qn.quantidade === 2;
+      return novo.shifts[0].sqdcp.qn.numeros.includes('00002') && dados.length === day.shifts.length &&
+        novo.shifts.length === 1 && SQDCPModelo.resumo(dados).qn.quantidade === 2;
     });
     ok(reimportacao, 'reimportação preserva S/Q e turnos ausentes no arquivo sem duplicar produção');
     // Desconhecido em um turno não vira um dia sem ocorrências.

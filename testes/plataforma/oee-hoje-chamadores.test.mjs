@@ -30,7 +30,6 @@ const CONHECIDOS = {
   'Engine.computeDayRaw · repassa': 1,
   'Engine.aggregate · inteiro': 1,
   'Engine.eventsIn · cortado': 1,
-  'Engine.pecasDoDia · cortado': 1,   /* D04: as mesmas horas do Plano, divididas à meia-noite */
   'Engine.monthPlanResult · cortado': 1,
   'Engine.orderProgress · cortado': 1,
   'Actions.prepararDia · cortado': 1,

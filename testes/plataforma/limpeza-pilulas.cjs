@@ -44,8 +44,7 @@ async function plataforma(browser) {
     const partes = await f.evaluate(DIA => { const P = { data: DIA, turno: 'T1', tempo: 180, pessoas: 3, troca: false }, R = cilPlanejar(P), L = cilPlanejar({ ...P, naoVenc: true, troca: true });
       const limpa = o => JSON.parse(JSON.stringify(o, (k, v) => /^(exportadoEm|origem|em|geradoEm|atualizadoEm)$/.test(k) ? undefined : v)), J = JSON.stringify;
       return { plano: J([limpa(R), limpa(L), limpa(cilDividir(R, 3, 'equip')), [...cilCota(DIA, cilItens(), cilHistAtiv(), cilDiaUtil)], cilVencemHoje(DIA, Store.data).map(i => i.id), limpa(cilAgenda(DIA, 'semana'))]), semente: J([(({ aConfirmar, ...S }) => S)(CIL_SEMENTE), cilCatalogoCsv()])/* o item com tempo a confirmar (CIL-KAL04) fica fora do catálogo: limpeza-troca confere */,
-        exports: J([limpa(cilPlanoObj(R, { ...P, porPessoa: true, nomes: [] })), limpa(cilExports(Store.data, DIA)), cilPendencias(cilExports(Store.data, DIA))])
-          .replaceAll('todo mês, em parada programada', 'mensal').replaceAll('toda semana', 'semanal').replaceAll('todo dia', 'todo turno ou dia') /* D30 (01/01/2027): só o texto da regra do nível mudou */ }; }, DIA);
+        exports: J([limpa(cilPlanoObj(R, { ...P, porPessoa: true, nomes: [] })), limpa(cilExports(Store.data, DIA)), cilPendencias(cilExports(Store.data, DIA))]) }; }, DIA);
     const dig = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, crypto.createHash('sha256').update(v).digest('hex').slice(0, 16)])); if (process.env.DIGITAL) return console.log(dig);
     for (const [k, nome] of [['semente', 'semente (catálogo e CSV)'], ['plano', 'plano, ordem, cota, divisão ou Agenda'], ['exports', 'JSON do plano, export ou pendências']]) assert.equal(dig[k], DIGITAL[k], 'mudou em relação à 3.2.148: ' + nome); ok('semente, plano e exports iguais aos de antes');
 

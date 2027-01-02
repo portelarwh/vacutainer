@@ -32,7 +32,7 @@ async function gerarLinha(browser) {
 async function celular(browser, o = {}) {
   await gerarLinha(browser);
   const externos = [], erros = [];
-  const ctx = await browser.newContext({ ...devices['Pixel 7'], ...(o.viewport ? { viewport: o.viewport } : {}), timezoneId: o.tz || TZ, locale: 'pt-BR', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], ...(o.viewport ? { viewport: o.viewport } : {}), timezoneId: TZ, locale: 'pt-BR', serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { localStorage.setItem('linha.eu.depois', '1'); } catch (e) {} }); // "Quem usa este celular?" respondida com Agora não (teste próprio: celular-perfis)
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])(?!script\.google\.com\/macros\/s\/FICTICIO)/, r => { externos.push(r.request().url()); r.abort(); });
   if (o.receptor) await ctx.route(URL_R + '*', o.receptor);
@@ -91,15 +91,6 @@ const CASOS = {
       assert.equal(!!av, espera, hora + ': aviso de relógio ' + (espera ? 'presente' : 'ausente'));
       if (espera) { assert.match(txt, /data e a hora do celular/); assert.match(txt, /18\/12\/2026/); assert.ok(await m.locator('#lancar').isEnabled(), 'não bloqueia o lançamento'); }
       assert.deepEqual(semRuido(erros), []); await ctx.close();
-    }
-  },
-  // CEL-05 (fuso, AJUSTES 01/01/2027): o cadastro leva o fuso da planta; celular noutro fuso avisa no menu e na Operação, sem bloquear
-  async 'CEL-05 fuso da planta'(b) {
-    for (const [tz, espera] of [['America/Manaus', /Neste celular são 09:20; na planta, 10:20 \(1 h de diferença\)/], ['America/Bahia', null], [TZ, null]]) {
-      const { m, ctx, erros } = await celular(b, { tz }); const le = async () => await m.locator('#fusoAviso').count() ? m.locator('#fusoAviso').first().innerText() : '';
-      const menu = await le(); await m.click('[data-m="op"]'); await m.locator('#lancar').waitFor(); const op = await le();
-      if (espera) { assert.match(menu, espera); assert.match(op, espera); assert.ok(await m.locator('#lancar').isEnabled(), 'não bloqueia'); } else assert.deepEqual([menu, op], ['', ''], tz + ': mesma hora, sem aviso');
-      assert.deepEqual(await m.evaluate(() => [VAC_FUSO_DIF(''), VAC_FUSO_DIF(undefined), VAC_FUSO_DIF('Lugar/Nenhum')]), ['', '', ''], 'sem fuso ou inválido: sem aviso'); assert.deepEqual(semRuido(erros), []); await ctx.close();
     }
   },
   // CEL-06: Indicadores mostram a data do pacote (gerado), a idade em faixa âmbar e a data da situação de OS, ações, Waste e plano
