@@ -58,14 +58,14 @@ Só lia os turnos da equipe quem usava os Indicadores ou a Manutenção, ou o ce
 - **Não mudou:** quem usa os Indicadores ou a Manutenção lê como antes, uma vez por rodada. Perfil sem Operação não pede nada. Receptor e permissões são os mesmos.
 - **Teste:** `equipe-operacao`.
 
-## CAIXA-UNICA · Importações › 07: uma caixa de entrada para tudo o que vem do celular (plataforma 4.0.30, 01/01/2027)
+## CAIXA-UNICA · Importações › 07: uma caixa de entrada para tudo o que vem do celular (plataforma 4.0.30, 02/01/2027)
 
 A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, checklists e propostas de modelos e de cadastro, por QR, arquivo ou `ADM/tudo.json` do receptor v9. Ela não grava base: cada página dona grava a sua.
 
 **Na tela**
 
 - **Quadro por tipo:** chegaram, gravados, faltam e o próximo passo. No pé da caixa de cada página há o link para a página seguinte, sem voltar a Importações.
-- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta". Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um. Vale também na outra estação: a Produção guarda o dia excluído, e Equipamentos usa a auditoria da base (últimos 5.000 registros).
+- **Gravado:** só quando o registro está na base e a pasta confirmou. Durante a gravação aparece "Gravando na pasta", na lista e no aviso do clique, em turnos, paradas, rotinas, atendimentos e OS. Turno ou parada que outra estação cobriu no mesmo instante volta a pendente até a pasta confirmar de novo (TURNO-COBERTO e PAR-COBERTA; testes `caixa-revisao` 14 e 15, `par-pasta` 7b e 7c). Se o registro sair da base, o item volta a faltar e pede conferência. O que foi apagado da página não entra no botão de gravar todos: só volta um a um. Vale também na outra estação: a Produção guarda o dia excluído, e Equipamentos usa a auditoria da base (últimos 5.000 registros).
 - **Já há versão mais nova gravada:** a base tem uma edição mais nova que a deste item. Não falta gravar e não aparece como Gravado.
 - **Sem permissão ou sem entrar:** só consulta. Os botões ficam travados e a tela diz por quê.
 - **Listas longas:** até 200 linhas por grupo, com o total escrito. O botão de gravar todos vale para todos.
@@ -164,7 +164,7 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Pausa e abono com horário:** saem da parada, como na digitada à mão. 08:50–10:20 com pausa 10:00–10:15 entra como 08:50–10:00 e 10:15–10:20 (75 min em tudo). Se a pausa mudar depois, pede gravar de novo. Toda dentro da pausa ou do abono, ou com menos de 1 minuto: não entra, diz por quê e fica em Não entraram no turno, fora dos pendentes. Troca de turno não divide a parada.
 - **Escolha feita na Produção** (Juntar, São duas, máquina ou tipo): vale só enquanto a hora, a decisão e a máquina do celular não mudarem. Depois, pergunta de novo; a máquina nova do líder vence, com aviso.
 - **Fora do turno:** fica em falta, com o motivo, e entra quando o turno existir. Menos de 1 minuto não entra no lançamento.
-- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente. Gravação coberta por outra estação no mesmo instante (limite conhecido): a página relê cerca de 2,5 s depois, avisa e a parada volta a pendente até a pasta confirmar de novo ou a pessoa resolver o conflito (testes `par-pasta` 7b e 7c).
+- **Caixa:** só diz gravado depois que a pasta confirma. Conflito, backup, recarga antes de gravar ou alvo do Juntar apagado: a parada volta a pendente. Gravação coberta por outra estação no mesmo instante (limite conhecido): a página relê cerca de 2,5 s depois (com a pasta mais lenta que isso, ao voltar à janela ou em até 60 s), avisa e a parada volta a pendente até a pasta confirmar de novo ou a pessoa resolver o conflito (testes `par-pasta` 7b e 7c).
 - **Muitas de uma vez:** Gravar as paradas prontas faz uma gravação só. A lista mostra até 200 linhas por grupo.
 - **Turno fechado:** fica em Chegaram depois. Entra só depois de reabrir o turno.
 - **Sem repetir:** uma linha em `db.paradasCel` por parada. Reenvio igual não faz nada; decisão trocada corrige ou tira o que estava lançado. Parada mudada à mão no Lançamento pede confirmação.
