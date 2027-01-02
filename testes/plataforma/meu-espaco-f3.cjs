@@ -47,9 +47,12 @@ const html = fs.readFileSync(process.env.PLATAFORMA_HTML || path.resolve(__dirna
     console.log('ok modelos, seções, semana anterior, mês anterior, período vazio e relatório de uma atividade');
 
     // tela: prévia, emitir, histórico
+    // A casca põe o módulo na aba dela (acoes) uma vez, quando sabe que ele está pronto, e só então mostra o quadro. Navegar antes disso, por dentro do quadro ainda
+    // oculto, era desfeito (CI de 02/01/2027). Espera o quadro à vista e, depois de navegar, a casca na mesma aba (o endereço dela acompanha o módulo)
+    await p.waitForFunction(() => { const q = document.querySelector('iframe[title="Módulo Iniciativas / Ações"]'); return !!q && getComputedStyle(q).visibility === 'visible'; }, null, { timeout: 60000 });
     await f.evaluate(() => { App.euVis = 'rel'; App.euRel = null; ir('eu'); }); await topo();
-    // A casca pode reaplicar a aba dela (acoes) logo depois de o módulo ficar pronto; refaz a navegação até a prévia aparecer.
-    await f.waitForFunction(() => { if (App.tab !== 'eu') { App.euVis = 'rel'; App.euRel = null; ir('eu'); } return /Status das atividades/.test(document.querySelector('#relPrev')?.srcdoc || ''); });
+    await p.waitForFunction(() => /[?&]tab=eu(&|$)/.test(location.hash), null, { timeout: 30000 });
+    await f.waitForFunction(() => App.tab === 'eu' && /Status das atividades/.test(document.querySelector('#relPrev')?.srcdoc || ''));
     assert.equal(await f.getAttribute('#relPrev', 'sandbox'), '', 'prévia numa moldura sem scripts');
     await f.selectOption('#relPer', 'semana-1');
     await f.click('[data-relsai="outlook"]');
