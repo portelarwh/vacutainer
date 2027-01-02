@@ -389,3 +389,24 @@ test('cronômetro: confirmar o tempo vale também no concluído, repete sem erro
   const fechado = { ...puro(d), status: 'concluido' }; for (const x of [d, fechado]) { const q = passo(x, e); assert.equal(q.resultado.ok, true); assert.equal(R.tempos(q.doc).s, 7200); assert.deepEqual(puro(q.doc.respostas), puro(x.respostas)); assert.deepEqual(puro(R.situacao(q.doc)), puro(R.situacao(x))); assert.equal(passo(q.doc, e).resultado.repetido, true); const z = passo(q.doc, { ...e, id: 'ev-conf-2', seq: 9002 }); assert.equal(z.resultado.semEfeito, true); assert.equal(z.mudou, false); assert.deepEqual(puro(R.juntar(x, R.mudancas(q.doc, x.rev))), puro(q.doc), 'a cópia local recebe'); }
   assert.equal(passo({ ...puro(d), status: 'cancelado' }, e).resultado.erro, 'cancelado');
 });
+
+/* CHK-PEDIDOS: só no documento com pedir */
+test('pedidos: sem a chave, o documento e a resposta ficam como sempre', () => {
+  for (const x of [{}, { pedir: false }, { pedir: 'true' }, { pedir: 1 }]) { let d = novo(x); assert.equal('pedir' in d, false); d = certo(d, resp('P1', 'MET-02', 'nok', { pede: 'os' })); assert.equal('pedidos' in d, false); assert.equal('pede' in d.respostas[0], false); }
+});
+test('pedidos: um por pergunta e tipo; corrigir, resolver ou tirar o pedido tira; ação e OS convivem', () => {
+  const P = d => puro(d.pedidos || []).map(p => [p.item, p.tipo, p.porId]); let d = novo({ pedir: true }); assert.equal(d.pedir, true); assert.equal('pedidos' in d, false);
+  const e1 = resp('P1', 'MET-02', 'nok', { pede: 'os' }); d = certo(d, e1); assert.deepEqual(puro(d.pedidos), [{ item: 'MET-02', tipo: 'os', porId: 'P1', em: T0 }]);
+  const re = passo(d, e1); assert.equal(re.mudou, false); assert.equal(re.resultado.repetido, true); nega(d, { ...e1, pede: 'acao' }, 'conflito');
+  d = certo(d, resp('P2', 'MET-02', 'nok', { pede: 'os' })); assert.deepEqual(P(d), [['MET-02', 'os', 'P1']]);
+  d = certo(d, resp('P2', 'MET-02', 'nok', { pede: 'acao' })); assert.deepEqual(P(d), [['MET-02', 'os', 'P1'], ['MET-02', 'acao', 'P2']]);
+  d = certo(d, resp('P1', 'MET-02', 'nok')); assert.deepEqual(P(d), [['MET-02', 'acao', 'P2']]);
+  d = certo(d, resp('P1', 'MET-02', 'ok', { obs: 'apertei' })); assert.deepEqual(P(d), [['MET-02', 'acao', 'P2']], 'divergente: o pedido espera a decisão');
+  const res = (v, x) => certo(d, ev('resolver', 'P1', { item: 'MET-02', v, obs: 'visto', vistos: vistos(d, 'MET-02'), ...x })); assert.deepEqual(P(res('nok')), [['MET-02', 'acao', 'P2']]); assert.deepEqual(puro(res('ok').pedidos), []);
+  d = certo(d, resp('P2', 'MET-02', 'ok', { obs: 'certo', pede: 'os' })); assert.deepEqual(puro(d.pedidos), []); assert.equal('pede' in d.respostas.at(-1), false); d = certo(d, resp('P1', 'SEG-01', 'nok', { pede: 'outra' })); assert.deepEqual(puro(d.pedidos), []);
+  const antes = puro(d); d = certo(d, resp('P2', 'SEG-01', 'nok', { pede: 'os' })); assert.deepEqual(P(R.juntar(antes, puro(R.mudancas(d, antes.rev)))), P(d), 'o celular recebe a lista de hoje');
+});
+test('pedidos: o NOK que chega depois da conclusão ainda pede; o de checklist cancelado não', () => {
+  let d = conferirTudo(responderTudo(novo({ pedir: true })), 'P2'); d = certo(d, ev('concluir', 'P1', { linhaToda: true })); d = certo(d, resp('P2', 'MET-02', 'nok', { pede: 'os' })); assert.deepEqual(puro(d.pedidos).map(p => [p.item, p.tipo]), [['MET-02', 'os']]);
+  let c = certo(novo({ pedir: true }), ev('editar', 'L1', { base: 1, cancelar: true, motivo: 'engano' })); c = certo(c, resp('P2', 'MET-02', 'nok', { pede: 'os' })); assert.deepEqual(puro(c.pedidos || []), []);
+});

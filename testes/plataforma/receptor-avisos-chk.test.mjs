@@ -225,3 +225,23 @@ test('concluído ou pedido de conferência com mais de 1 h não é avisado por q
   const E = novo({ doc: { pessoas: ['P1'] } }); E.resp('P1', PERG); E.limpa(); semFila(E, () => certo(E.conclui('P1'))); assert.equal(E.doc().status, 'aguardando-conferencia'); E.sim.agora += 61 * MIN; certo(E.conclui('P1')); assert.deepEqual(E.chaves(), []);
   const B = novo({ doc: { pessoas: ['P1'] } }); B.resp('P1', PERG); B.limpa(); semFila(B, () => certo(B.conclui('P1'))); B.sim.agora += 50 * MIN; certo(B.conclui('P1')); assert.deepEqual(B.chaves(), K('conferir', ['L1', 'L2', 'S1']));
 });
+
+/* DESAFIO-AVISO */
+const QUA = { avulsas: [], lista: [...documento().lista, it('QUA-01', { o: 'Desafio de vácuo', equip: 'EVACUATOR' })] }, LIGA = { ...EV, desafioNok: { on: true, para: LID } };
+test('desafio reprovado: desligado ou sem lista nada sai; ligado, cada pessoa da lista uma vez, menos o autor', () => {
+  for (const EVS of [EV, { ...EV, desafioNok: { on: false, para: LID } }, { ...EV, desafioNok: { on: true, para: [] } }, { ...EV, desafioNok: { para: LID } }]) { const R = novo({ doc: QUA, ev: EVS }); R.limpa(); R.resp('P1', ['QUA-01'], 'nok'); R.roda(T0 + 5 * MIN); assert.deepEqual(R.chaves(), []); }
+  const R = novo({ doc: QUA, ev: LIGA }); R.limpa(); R.resp('P1', ['QUA-01', 'MET-01'], 'ok'); R.resp('P1', ['MET-01'], 'nok'); assert.deepEqual(R.chaves(), [], 'desafio aprovado e NOK de limpeza não avisam');
+  const c = { id: ID, eventos: [ev({ item: 'QUA-01', v: 'nok', obs: 'reprovou', semFoto: 'sem câmera' })] }; certo(R.pede('chkResponder', c, 'L2')); assert.deepEqual(R.chaves(), K('desafio', ['L1', 'S1'], 'QUA-01|L2|')); assert.ok(R.sim.envios.every(e => !e.comTrava));
+  assert.deepEqual(R.novas('S1').map(m => [m.ev, m.rota, m.dados]), [['desafioNok', 'chk', { id: ID, nome: NOME, desafio: 'Desafio de vácuo' }]]);
+  certo(R.pede('chkResponder', c, 'L2')); R.resp('L2', ['QUA-01'], 'nok'); R.roda(T0 + 20 * MIN); assert.equal(R.env().length, 2, 'reenvio e correção do texto não repetem');
+});
+test('desafio reprovado: corrigido antes de enviar não avisa; o que chega depois de concluído avisa; o reenvio repõe a fila que falhou, só na primeira hora', () => {
+  const nok = (x = {}) => ev({ item: 'QUA-01', v: 'nok', obs: 'reprovou', semFoto: 'sem câmera', ...x }); let R = novo({ doc: QUA, ev: LIGA }); R.limpa(); certo(R.pede('chkResponder', { id: ID, eventos: [nok(), ev({ item: 'QUA-01', v: 'ok', obs: 'peça errada' })] }, 'P1')); assert.deepEqual(R.chaves(), []);
+  R.resp('P1', PERG.filter(i => i !== 'av-1')); R.confere('P2'); certo(R.conclui('P1')); R.limpa(); assert.equal(R.resp('P2', ['QUA-01'], 'nok').resultados[0].atrasada, true); assert.deepEqual(R.chaves(), K('desafio', ['L1', 'L2', 'S1'], 'QUA-01|P2|'));
+  for (const [dt, k] of [[10 * MIN, 3], [2 * H, 0]]) { R = novo({ doc: QUA, ev: LIGA }); R.limpa(); const c = { id: ID, eventos: [nok()] }, f = R.ctx.avisoFila; R.ctx.avisoFila = () => { throw new Error('caiu'); }; certo(R.pede('chkResponder', c, 'P1')); R.ctx.avisoFila = f; assert.deepEqual(R.chaves(), []); R.sim.agora = T0 + dt; certo(R.pede('chkResponder', c, 'P1')); assert.equal(R.chaves('desafioNok').length, k, 'depois de ' + dt / MIN + ' min'); }
+});
+test('desafio divergente decidido como NOK avisa; o pedido de OS passa pelo receptor', () => {
+  const R = novo({ doc: { ...QUA, pedir: true }, ev: LIGA }); R.limpa(); assert.equal(R.doc().pedir, true); R.resp('P1', ['QUA-01'], 'ok', { valor: '5' }); R.resp('P2', ['QUA-01'], 'ok', { valor: '9' }); assert.deepEqual(R.chaves(), []);
+  certo(R.um('chkResolver', 'P3', { item: 'QUA-01', v: 'nok', obs: 'refiz e reprovou', vistos: [...R.ctx.contratoTurno().vigentes(R.doc())['QUA-01'].vistos] })); assert.deepEqual(R.chaves(), K('desafio', ['L1', 'L2', 'S1'], 'QUA-01|P3|'));
+  R.resp('P1', ['MET-01'], 'nok', { pede: 'os' }); assert.deepEqual(R.doc().pedidos.map(p => [p.item, p.tipo, p.porId]), [['MET-01', 'os', 'P1']]);
+});

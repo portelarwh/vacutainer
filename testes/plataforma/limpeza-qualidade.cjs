@@ -56,7 +56,7 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     await f.click('#cilConcluir'); await page.waitForTimeout(200);
     const e1 = await f.evaluate(() => { const e = Store.data.cil.execucoes[0]; return { st: e.status, dia: e.dia, turno: e.turno, q1: e.itens['QUA-01'], q2: e.itens['QUA-02'], q3: e.itens['QUA-03'], eq: e.equipe, tEq: e.tempoEquipeMin, r: cilResumo(e).desafios }; });
     assert.deepEqual([e1.st, e1.dia, e1.turno], ['concluida', '2026-12-02', 'T3']);
-    assert.deepEqual(e1.q1, { v: 'ok', obs: '', valor: '', peca: '', tempo: '', verId: '9001', ver: e1.q1.ver });
+    assert.deepEqual(e1.q1, { v: 'ok', obs: '', valor: '', peca: '', tempo: '', verId: '9001', ver: e1.q1.ver, reg: { porId: '9001', por: e1.q1.ver, em: e1.q1.reg.em } }); assert.ok(e1.q1.ver && Date.parse(e1.q1.reg.em), 'CIL-TROCA: quem gravou o desafio aqui e quando');
     assert.deepEqual([e1.q2.v, e1.q2.obs, e1.q2.tempo], ['nok', 'Amostra-desafio de metal não rejeitada (teste)', '8']);
     assert.deepEqual([e1.q3.valor, e1.q3.tempo], ['-0,82 bar', '12']); assert.deepEqual(e1.r, { total: 4, aprovados: 3, reprovados: 1 });
     assert.deepEqual([e1.eq, e1.tEq], [3, 125], 'execução guarda a equipe e o tempo previsto com ela');

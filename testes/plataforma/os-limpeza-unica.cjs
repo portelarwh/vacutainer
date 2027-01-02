@@ -1,0 +1,13 @@
+// CHK-PEDIDOS · o pedido de OS da limpeza (origem cil|execução|pergunta) tem uma OS aberta só: o link aberto de novo mostra a que existe; duas estações não criam duas,
+// e o que foi feito na que não nasceu vai para a outra. OS encerrada não impede outra, e as demais origens continuam como eram. Dados fictícios.
+const assert = require('assert/strict'), abrir = require('./pasta-ficticia.cjs');
+abrir('equip', 'Módulo Equipamentos', async (f, p) => {
+  const ref = 'cil|chk-fic|MET-02', link = r => f.evaluate(r => { location.hash = '#novaOS=' + encodeURIComponent(JSON.stringify({ titulo: 'Pedido fictício', tipo: 'anomalia', equipamento: eqs()[0].codigo, origem: { tipo: 'linha360', ref: r } })); rota(); }, r), os = r => f.evaluate(r => Store.data.os.filter(o => o.origem && o.origem.ref === r).map(o => [o.id, o.status]), r), jan = () => f.locator('.mod-bg').count();
+  await link(ref); assert.equal(await jan(), 1); await f.click('.mod-bg [data-ok]'); await f.waitForFunction(r => Store.data.os.some(o => o.origem && o.origem.ref === r), ref); const [[id]] = await os(ref);
+  await link(ref); await p.waitForTimeout(200); assert.equal(await jan(), 0, 'abre a que existe, sem formulário'); assert.deepEqual(await f.evaluate(() => [App.tab, App.osSel]), ['os', id]); assert.equal((await os(ref)).length, 1);
+  // a outra estação criou com outro código, sem ter lido a primeira
+  const r = await f.evaluate(([ref, id]) => { const D = clone(Store.data), eq = eqs()[0].codigo, o = { id: 'OS-FIC-B', equipamento: eq, titulo: 'B', status: 'aberta', origem: { tipo: 'linha360', ref }, criadaEm: '2026-11-15T12:00:00Z', apontamentos: [] }; applyOp(D, { id: 'op1', k: 'os', em: '2026-11-15T12:00:00Z', por: 'x', it: o }); applyOp(D, { id: 'op2', k: 'apont', ac: 'OS-FIC-B', em: '2026-11-15T12:01:00Z', por: 'x', it: { id: 'ap-fic', em: '2026-11-15T12:01:00Z', texto: 'feito na outra' } }); const a = D.os.filter(x => x.origem && x.origem.ref === ref), ap = (D.os.find(x => x.id === id).apontamentos || []).some(x => x.id === 'ap-fic');
+    D.os.find(x => x.id === id).status = 'concluída'; applyOp(D, { id: 'op3', k: 'os', em: '2026-11-16T12:00:00Z', por: 'x', it: { ...o, id: 'OS-FIC-C' } }); for (const k of ['P1', 'P2']) applyOp(D, { id: 'o' + k, k: 'os', em: '2026-11-16T12:00:00Z', por: 'x', it: { ...o, id: 'OS-' + k, origem: { tipo: 'paradas', ref: 'ev-fic' } } });
+    return [a.length, ap, D.os.filter(x => x.origem && x.origem.ref === ref).length, D.os.filter(x => x.origem && x.origem.ref === 'ev-fic').length]; }, [ref, id]);
+  assert.deepEqual(r, [1, true, 2, 2]); console.log('os-limpeza-unica ok');
+}).catch(e => { console.error(e); process.exitCode = 1; });

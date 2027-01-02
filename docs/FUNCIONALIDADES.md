@@ -724,7 +724,7 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **Chave de pergunta repetida:** o arquivo é recusado, e a mensagem diz a chave e as duas perguntas. Na gravação, as duas ficariam com o mesmo código e uma resposta sumiria.
 - **Mesmo arquivo de novo:** "Já está na plataforma". Se outra estação importou antes, a tela diz que já estava. Arquivo mais novo mostra a diferença. Execução mudada aqui só é trocada com **Substituir pela do celular**; se ela mudar de novo depois da marcação, a caixa desmarca e avisa. Ponto, posto, anomalias e nº da OS ficam os da plataforma.
 - **Datas:** dia do turno mais de 7 dias no futuro gera aviso. Resposta ou conclusão fora do período entre a véspera do dia do turno e 45 dias depois também; a hora absurda e o tempo real ficam em branco.
-- **Pedidos de ação e OS: preparado, sem tela no celular ainda.** Nesta versão nem o celular nem o receptor criam pedidos, então nada aparece. A Linha 360° já lê o campo `pedidos` do arquivo e, se ele vier, os botões Criar ação e Pedir OS (com **Lançar / editar** em Equipamentos) abrem o formulário de Iniciativas ou de Equipamentos já preenchido. Nada nasce sem gravar lá. Criado, aparece o vínculo e não é oferecido de novo. Pedido com mais de 365 dias não oferece criar: a OS ou ação fechada pode ter saído da lista publicada; confira na página dela.
+- **Pedidos de ação e OS:** desligados de fábrica; ligar e regras em CHK-PEDIDOS, abaixo. A Linha 360° lê o campo `pedidos` do arquivo e, se ele vier, os botões Criar ação e Pedir OS (com **Lançar / editar** em Equipamentos) abrem o formulário de Iniciativas ou de Equipamentos já preenchido. Nada nasce sem gravar lá. Criado, aparece o vínculo e não é oferecido de novo. Pedido com mais de 365 dias não oferece criar: a OS ou ação fechada pode ter saído da lista publicada; confira na página dela.
 - **Fotos:** só a referência. O arquivo fica no Drive, em `Checklist/turno/<id>`.
 - **Base:** campos aditivos na execução (`origemCelular`, `origemRev`, `origemSel`, `importadoEm`, `importadoPorId`, `avulsas`, `atrasadas`, `faltas`, `pedidos`, `avisosCelular`) e por item (`porId`, `em`, `confId`, `confEm`, `tambemIds`, `resId`, `resEm`, `eraNok`, `nokObs`, `fotos`, `semFoto`, `vCel`; no Center Line, também `valorCel`). `schemaVersion`, fórmulas e níveis não mudam.
 - **Exports depois de importar:** nenhum campo novo, mas `exports.cil` passa a contar o que veio do celular, como já conta um checklist montado aqui.
@@ -735,6 +735,42 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
   - Não mudam: `niveis`, `concluidas`, `emAndamento` e `tempoRealMin`. NOK de Center Line e de avulsa não entra em `exports.cil`.
 - **Limites:** a mesma `rev` do documento conta como igual, então pedido novo precisa subir a `rev`. Quem mantém a versão da plataforma não recebe as respostas atrasadas do arquivo novo. Página de plataforma anterior que já estava aberta quando a base mudou de versão, ao mudar um valor de Center Line importado, apaga, daquele parâmetro, o NOK, a observação, quem respondeu, o motivo sem foto e o valor original (o resto fica). Aberta ou recarregada depois, a estação antiga fica só para consulta na Linha 360° ("Base mais nova que o motor"). Atualize todas as estações e feche ou recarregue as páginas abertas antes de importar.
 - **Testes:** `chk-converter`, `chk-importar` e `chk-ressalvas`.
+
+## Limpeza e checklist · entrega 21 (01/01/2027; plataforma 4.0.32, Linha 3.6.0): CIL-TROCA, CIL-KAL04, CHK-PEDIDOS e DESAFIO-AVISO
+
+### CIL-TROCA · a troca de catálogo pede o desafio
+- **Na tela:** Linha 360° › Limpeza e organização › Plano do dia. Quando a Produção registra uma troca de catálogo, aparece o cartão "Desafio pendente", com hora e catálogos, e o botão **Fazer desafio**. A opção "Hoje tem troca" do plano, da Agenda e das pílulas acompanha; desmarcar vale para aquela data.
+- **De onde vem:** só do export da Produção (`lotesDia`, trocas do servidor e setups lançados; 10 dias). A Linha 360° não grava nada na Produção nem recalcula a troca. Sem esse dado, a tela diz que a Produção não informou e a marca manual continua.
+- **Uma troca, um desafio:** a lista é refeita a cada leitura, então troca corrigida, apagada ou reimportada vale como está agora. Dois registros viram uma troca só quando se cruzam ou quando um catálogo informado é igual e a distância é de até 150 min (6 h com os dois catálogos). Setup sem catálogo só se junta à troca do servidor a até 60 min; dois setups sem catálogo são duas trocas.
+- **Ligação:** a execução guarda a troca a que responde em `troca` (campo aditivo: `em`, `fim`, `dia`, `de`, `para` e `vistas`, as outras trocas que existiam perto na hora de ligar). O export não traz ID nem máquina da troca; valem o início e os catálogos.
+  - Aberta pelo cartão, liga sozinha. Aberta por outro caminho, liga sozinha se só há uma troca pendente, a daquela hora, e mostra qual é; com mais de uma, a pessoa escolhe num toque.
+  - Sem ligação (registro antigo ou do celular), nunca fica verde: aparece "Desafio feito às HH:MM: confirmar a troca", com **É desta troca** (operação `liga`, com pessoa, hora e histórico).
+  - Troca apagada: o desafio fica "Sem troca" e não passa para outra, nem de catálogos iguais. Troca corrigida: continua dela quando os horários se cruzam, ou quando os catálogos são iguais, a hora mudou até 6 h e o desafio é posterior ao novo início. Na dúvida, pede confirmação.
+- **Duas estações:** o código da execução sai da hora da troca (`CIL-aammdd-Thhmm`), e as duas gravam na mesma execução, também com a hora corrigida no meio do caminho.
+- **Hora que vale:** a do fato, que é o início da execução; no celular, a hora em que a pessoa respondeu lá. Quem gravou aqui e quando fica em `reg`, só para auditoria.
+- **Feito (verde):** só com todos os desafios QUA ativos em **OK**, na execução ligada à troca, concluída e anterior à troca seguinte. NOK mostra "Desafio reprovado" até ser refeito com OK; N/A mostra "Não aplicado: confirmar" e continua pendente; N/A não apaga um NOK. "Feito" do plano não traz resultado e não conta. Execução cancelada pede de novo.
+- **Nada se apaga:** resposta trocada fica em `hist`, com a pessoa e a hora dela; vale a última, com "Reprovado antes" à vista. A edição não muda `porId` nem `em` do que veio do celular.
+- **Cada troca tem o seu:** o que não foi feito antes da troca seguinte aparece como "Não feito antes da troca seguinte", no cartão por 3 dias e em Qualidade e validades; feito tarde, a tela diz a hora e não fica verde. Ao abrir o desafio da troca seguinte, a falta vai guardada em `troca.antes`. A pendência da troca atual não expira enquanto a Produção a informar (10 dias).
+- **Sem dado não é "nenhuma troca":** dia sem registro do servidor mostra "sem dado da Produção", com até quando ela foi lida.
+- **Limites:** confirmar um N/A com motivo ainda não existe: ele fica pendente até ter OK ou NOK. Troca sem desafio só fica além dos 10 dias se alguém abrir o desafio de uma troca seguinte nesse prazo; a tela diz o limite. Apagar uma troca e chegar outra igual, sem nenhuma no meio, é o mesmo dado que corrigir a hora: vale como corrigida.
+
+### CIL-KAL04 · setup da Kallfass com tempo a confirmar
+- `aConfirmar` em `itens.json` guarda o item pronto, com 15 min. Ele fica fora do catálogo, dos níveis, do plano, das execuções e do pacote do celular.
+- **Confirmar:** em Execuções e catálogo, cartão "Tempo a confirmar", com permissão de configurar. O item entra na base com histórico e passa a ser um item da semente como os outros.
+
+### CHK-PEDIDOS · NOK no celular pede ação ou OS
+- **Chave:** Administração › Apps de celular › Checklist: pedir ação ou OS no NOK (`parametros.celular.pedidos`). Desligada de fábrica. Desligada, o pacote, o documento e a tela são os de sempre.
+- **Caminho:** a chave vai ao celular dentro de `avisos`; o checklist montado depois disso leva `pedir:true`. Na tela do NOK, a pessoa escolhe Não, Ação ou OS. A resposta guarda `pede` e o documento traz `pedidos`, um por pergunta e tipo.
+- **Sai sozinho:** NOK corrigido, ou resolvido como OK ou N/A, tira o pedido. NOK que chega depois da conclusão ainda pede.
+- O celular não abre nada. A ação e a OS nascem na execução importada, pelos botões de sempre e com a mesma origem (`cil|<execução>|<pergunta>`). Com OS aberta dessa origem, Equipamentos mostra a que existe e não cria outra, também com duas estações. OS concluída ou cancelada libera outra.
+- **Receptor anterior ao 9:** descarta a escolha, e o app avisa quem enviou.
+
+### DESAFIO-AVISO · desafio reprovado avisa
+- **Chave:** Administração › Apps de celular › Avisos do celular › Desafio de qualidade reprovado (`desafioNok`). Desligado de fábrica e sem ninguém na lista. Sem quem receba, não salva ligado e diz o que falta. Desligado, não vai no pacote.
+- **No receptor 9:** NOK num desafio QUA, respondido, resolvido como NOK ou chegado depois da conclusão, avisa cada pessoa da lista uma vez por autor e desafio, menos o autor. Corrigido para OK no mesmo envio não avisa. O texto traz o desafio e o checklist, nunca a pessoa, e manda seguir o procedimento oficial.
+- **Limite:** só o checklist do celular avisa; reprovado lançado na plataforma continua na pendência de sempre.
+
+Testes: `limpeza-troca` (com combinações geradas), `os-limpeza-unica`, `chk-pedidos`, `avisos-painel`, `chk-regras`, `avisos-regras` e `receptor-avisos-chk`.
 
 ## PACOTE-A · Ações sem dado, alvos de 24 px, Formulários A4 em 360 px e A4 do Montar sem corte · plataforma 3.2.189, Equipamentos 3.11.0, Linha 360° 3.18.0 (23/12/2026)
 
@@ -1921,7 +1957,7 @@ Checklist de limpeza e organização do 3º turno pelo método TPM (Manutenção
     por equipamento: todo dia, itens semanais por semana (min × 7 ÷ freq), troca de catálogo (cada ocorrência) e total por semana; durações sem multiplicar
     por pessoas. A execução guarda `equipe` e, ao concluir/cancelar, `tempoEquipeMin`; `previstoMin` continua a soma das durações.
   - **Plano do dia** (`cilPlanejar`, regra do protótipo `docs/checklist-3-niveis/modelo.html`): entradas data (início do turno, por `turnoEm`), turno,
-    tempo disponível, pessoas, "hoje tem troca de catálogo" (manual: a leitura da Produção não foi ligada) e "incluir em dia". Essenciais entram sempre.
+    tempo disponível, pessoas, "hoje tem troca de catálogo" (marcado pela troca que a Produção registrou no dia, CIL-TROCA; a pessoa pode marcar ou desmarcar) e "incluir em dia". Essenciais entram sempre.
     As demais entram se vencidas: atraso = dias desde a última ÷ frequência (máximo 3; nunca registrada = 3); dia fixo vence no dia ou depois de 7 dias;
     evento `troca` vence na troca ou no dia fixo. Pontuação = 0,40 × atraso/3 + 0,30 × criticidade/3 + 0,30 × efetividade/3 (`CIL_PESOS`); ordem
     decrescente (empate: menor esforço); cabe se pessoas ≤ equipe, duração ≤ tempo e esforço ≤ capacidade restante (tempo × pessoas). Mostra o que
