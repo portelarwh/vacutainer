@@ -97,6 +97,19 @@ require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, r
     await limpa(f); const t = nu(V.mt[1]); await qr({ a: 'linha-plataforma', v: 1, mt: [t], mm: [], rt: [] }); await conferir(f); await sim(f); const t2 = cp(t); t2.s.forEach(h => { h[2] = 9; }); t2.editadoEm = '2026-11-15T12:30:00.000Z'; t2.alt = { em: t2.editadoEm }; await qr({ a: 'linha-plataforma', v: 1, mt: [t2], mm: [], rt: [] }); assert.deepEqual(ids(await conferir(f)).oee, [0, 0, 1]); assert.equal((await motivos(f))['Corrigido no celular depois de gravado'], 1, JSON.stringify(await motivos(f))); await A.p.clock.setFixedTime(new Date('2026-11-15T12:00:00Z'));
   });
 
+  await bloco('14', 'checklist sem o conteúdo neste navegador: fica para a pessoa, nada entra; reabrir o arquivo devolve e ele entra uma vez', async () => {
+    const f = await imp(A); await limpa(f); const T = so(dia(G.dias[9], 'e17q-'), {}), arq = { ...T, checklists: dia(G.dias[9], 'e17q-').checklists }, quantas = async () => (((await disco('linha')).cil || {}).execucoes || []).filter(e => e.origemCelular === 'e17q-chk').length; await abrir(f, arq);
+    /* o navegador apagou os dados com a página aberta: a lista volta pela memória, sem o conteúdo */
+    await f.evaluate(async () => { const C = vacCelCaixa; await C.tx(C.mem(), 'readwrite', S => { for (const k of 'icam') S[k].clear(); }); await C.devolver(); App.render(); });
+    /* a Linha 360° já aberta tem a caixa de antes na memória: não é dita conferida até a pessoa tocar em Guardar de novo nela */
+    await conferir(f); assert.equal((await motivos(f))['Não conferido: a página não respondeu'], 1, JSON.stringify(await motivos(f))); await A.p.evaluate(() => vacAppHost.paginaAgora('linha').eval('vacCelCaixa.devolver()')); assert.deepEqual(ids(await conferir(f)).linha, [0, 0, 1]); assert.equal((await motivos(f))['O conteúdo não está mais neste navegador'], 1, JSON.stringify(await motivos(f)));
+    await f.evaluate(() => { ImpLote.fase = 'resumo'; ImpLote.L.forEach(r => { r.gravar = 1; }); ImpLote.foto = ImpLote.retrato(); return ImpLote.gravar(); }); await fase(f, 'fim'); assert.equal(await quantas(), 0);
+    await abrir(f, arq); assert.deepEqual(ids(await conferir(f)).linha, [1, 0, 0], JSON.stringify(await motivos(f))); await sim(f); assert.equal(await quantas(), 1); assert.deepEqual(ids(await conferir(f)).linha, [0, 1, 0]);
+    /* as outras páginas abertas também pedem Guardar de novo: o bloco seguinte começa com elas em dia */
+    await A.p.evaluate(() => Promise.all(['oee', 'equip'].map(id => { const W = vacAppHost.paginaAgora(id); return W && W.eval('vacCelCaixa.devolver()'); })));
+  });
+
+  /* por último: a estação A sai da página */
   await bloco('13', 'base restaurada: o gravado volta a faltar em todos os tipos e o comando não o grava sozinho', async () => {
     /* A grava e sai: quem gravou devolve sozinho o que a cópia antiga tirou. Quem vê a cópia é B */
     let f = await imp(A); await limpa(f); const ARQ = { oee: 'oee-vacutainer-base.json', equip: 'equipamentos-base.json', linha: 'linha360-base.json' }, ler = () => B.p.evaluate(async Q => Object.fromEntries(await Promise.all(Object.entries(Q).map(async ([k, n]) => [k, await __ler(n)]))), ARQ), poe = (k, o) => B.p.evaluate(async ([n, o]) => { const w = await (await fixtureDir.getFileHandle(n)).createWritable(); await w.write(JSON.stringify(o)); await w.close(); }, [ARQ[k], o]), volta = async S => { const H = await ler(); for (const k of ['oee', 'equip', 'linha']) { const b = cp(S[k]); if (k === 'oee') b.databaseVersion = H.oee.databaseVersion + 1; else b.rev = H[k].rev + 1; await poe(k, b); } }, V = dia(G.dias[8], 'e17n-'), N = cp(V); V.mm = V.mm.filter(m => m.porte === 'rapido'); N.mm = N.mm.filter(m => m.porte === 'rapido');
@@ -106,15 +119,5 @@ require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, r
       await volta(S); const R = ids(await conferir(f)); assert.deepEqual(R, { oee: [0, 0, 7], equip: [0, 0, 3], linha: [0, 0, 1] }, q + JSON.stringify([R, await motivos(f)])); assert.equal(await f.locator('#icLoteSim').isDisabled(), true);
       await f.evaluate(() => { ImpLote.fase = 'resumo'; ImpLote.L.forEach(r => { r.gravar = 5; }); ImpLote.foto = ImpLote.retrato(); return ImpLote.gravar(); }); await fase(f, 'fim'); assert.deepEqual(Object.values(await tabela(f)).map(r => r.Gravados), [0, 0, 0], q); await livre(B); assert.deepEqual(dado(await ler()), dado(S), q); await volta(S2); assert.deepEqual(ids(await conferir(f)), { oee: [0, 6, 1], equip: [0, 3, 0], linha: [0, 1, 0] }, 'de volta à nova, nada falta: ' + q);
     }
-  });
-
-  await bloco('14', 'checklist sem o conteúdo neste navegador: fica para a pessoa, nada entra; reabrir o arquivo devolve e ele entra uma vez', async () => {
-    const f = await imp(A); await limpa(f); const T = so(dia(G.dias[9], 'e17q-'), {}), arq = { ...T, checklists: dia(G.dias[9], 'e17q-').checklists }, quantas = async () => (((await disco('linha')).cil || {}).execucoes || []).filter(e => e.origemCelular === 'e17q-chk').length; await abrir(f, arq);
-    /* o navegador apagou os dados com a página aberta: a lista volta pela memória, sem o conteúdo */
-    await f.evaluate(async () => { const C = vacCelCaixa; await C.tx(C.mem(), 'readwrite', S => { for (const k of 'icam') S[k].clear(); }); await C.devolver(); App.render(); });
-    /* a Linha 360° já aberta tem a caixa de antes na memória: não é dita conferida até a pessoa tocar em Guardar de novo nela */
-    await conferir(f); assert.equal((await motivos(f))['Não conferido: a página não respondeu'], 1, JSON.stringify(await motivos(f))); await A.p.evaluate(() => vacAppHost.paginaAgora('linha').eval('vacCelCaixa.devolver()')); assert.deepEqual(ids(await conferir(f)).linha, [0, 0, 1]); assert.equal((await motivos(f))['O conteúdo não está mais neste navegador'], 1, JSON.stringify(await motivos(f)));
-    await f.evaluate(() => { ImpLote.fase = 'resumo'; ImpLote.L.forEach(r => { r.gravar = 1; }); ImpLote.foto = ImpLote.retrato(); return ImpLote.gravar(); }); await fase(f, 'fim'); assert.equal(await quantas(), 0);
-    await abrir(f, arq); assert.deepEqual(ids(await conferir(f)).linha, [1, 0, 0], JSON.stringify(await motivos(f))); await sim(f); assert.equal(await quantas(), 1); assert.deepEqual(ids(await conferir(f)).linha, [0, 1, 0]);
   });
 });
