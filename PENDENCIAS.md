@@ -1,10 +1,10 @@
 # Pendências · Vacutainer
 
-Estado: vigente · atualizado 2027-01-01
+Estado: vigente · atualizado 2027-01-02
 
 Só o que está aberto. O que ficou pronto sai daqui: a história está no Git, em Administração › Novidades e em [FUNCIONALIDADES](docs/FUNCIONALIDADES.md). Item recusado no [histórico](docs/DECISOES-HISTORICAS.md) ou na lista "Não fazer" só volta com fato novo.
 
-**Situação:** plataforma 4.0.33 e Linha 3.7.0 na main. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
+**Situação:** plataforma 4.0.33 e Linha 3.7.0 na main; a entrega 10 (4.0.38 e 3.8.0) está em revisão. Ninguém usa ainda. O responsável **aprovou a lista abaixo em 26/12/2026**, com as quatro recomendações e esta ordem. O que só ele pode fazer fica para o fim de todo o processo, por decisão dele em 26/12/2026: token do Drive (BK-QR), computador da empresa (T2-REDE) e os outros testes da lista dele.
 
 **Próximo passo:** o [plano de entregas de janeiro](docs/PLANO-ENTREGAS-2027.md) ordena esta lista com as ideias novas de 01/01/2027. Aprovado em 01/01/2027 e em execução.
 
@@ -147,7 +147,7 @@ Na ordem. Se o T2 falhar, nada mais importa.
 
 | ID | Estado | O que fazer |
 |---|---|---|
-| BK-QR | Pendente de teste | **O que é:** segurança do Drive. O convite, a chave por celular e a página sem chave estão prontos (entrega 9), sem publicar. **Falta:** publicar o receptor 9 (já inclui o 6, o 7 e o 8), convidar a equipe, trocar os tokens que ficaram expostos e arquivar as implantações antigas, tudo num [roteiro só](CELULAR/LEIAME.md); gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar um Android e um iPhone reais. |
+| BK-QR | Pendente de teste | **O que é:** segurança do Drive. O convite, a chave por celular e a página sem chave estão prontos (entrega 9), sem publicar. **Falta:** publicar o receptor 9 (já inclui o 6, o 7 e o 8), convidar a equipe, trocar os tokens que ficaram expostos e arquivar as implantações antigas, tudo num [roteiro só](CELULAR/LEIAME.md); gerar a Chave dos modelos na Administração e criar `MODELOS_CHAVE` com o mesmo valor ([passo a passo](CELULAR/LEIAME.md)) e testar um Android e um iPhone reais, com uma atualização completa (Gerar atualização, pasta `ADM`, Publicar agora). |
 | T2-REDE | Pendente de teste | **O que é:** computador da empresa e pasta de rede (H01, H02, VAC-03). **Falta:** abrir em Chrome e Edge da empresa, sem internet, com dois computadores na mesma pasta. |
 | T3-CADASTRO | Pendente de teste | **O que é:** pasta nova e cadastro real ([PRIMEIRO-USO](docs/PRIMEIRO-USO.md)). **Falta:** criar o administrador e carregar equipamentos, catálogos, códigos de parada, metas e turnos (5x2 e sábado); sem a jornada certa, o plano do mês sai errado. |
 | T4-CELULAR | Pendente de teste | **O que é:** Linha 3.1.5 em Android e iPhone reais. **Falta:** módulos por perfil (CEL-PERFIL), câmera, QR, WhatsApp, checklist do turno, avisos aos técnicos com o app fechado (AVISO-MAN) e proposta de cadastro. |

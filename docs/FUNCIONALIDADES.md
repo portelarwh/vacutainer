@@ -116,6 +116,20 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Não mudou:** Lançamento à mão, importação dos turnos e exports.
 - **Testes:** `par-regras`, `par-falhas`, `par-painel`, `par-painel-falhas`, `par-painel-adm`, `par-lider`, `par-corrige`, `par-oee` (prova com números) e `par-pasta` (com pasta e 2.400 paradas).
 
+## GERAR-ATUALIZACAO · Da plataforma para todos os celulares · plataforma 4.0.38, Linha 3.8.0 (02/01/2027)
+
+- **Gerar atualização** (Administração › Apps de celular): relê a pasta e baixa `atualizacao.json` com cadastro, dia, modelos, mapa e Indicadores. São os mesmos pacotes do QR: nenhuma conta nova, e nada é gravado na pasta além do que já estava na fila.
+- **Fica fora, com o motivo na tela:** a parte que não pôde ser lida agora ou que ainda não foi gravada. No Drive continua a publicada; nunca vai vazia no lugar da boa.
+- **Mapa e modelos:** quem monta é a Linha 360°, aberta sem aparecer (`vacAppHost.celularLinha`, `vacPacotesCelular`). Quem não vê a Linha 360° gera sem essas duas partes.
+- **Chave:** os modelos vão assinados com a Chave dos modelos. O arquivo não leva chave nem endereço do Drive, mas leva nomes da equipe: só na pasta `ADM`.
+- **Publicar agora** (celular ADM com convite, Dados e envio): mostra o resultado por parte e "Continua a de <data>" no que foi recusado. Sem tocar, o receptor publica a cada 15 min.
+- **Os celulares** leem `Gestao/atualizacao.json` ao abrir, ao voltar para o app e de tempos em tempos (no máximo uma vez a cada 5 min) e baixam só a parte que mudou, conforme o perfil. Cadastro e dia só com a chave do convite ou o token. O mais novo vence; cortado, recusado ou sem rede, fica o que já estava.
+- **Sobre a versão › Dados do Drive:** de quando são os dados e o que não entrou.
+- **Plano B:** o mesmo arquivo, ou o QR dele, lido no celular. No ADM, também publica no Drive.
+- **Versões misturadas:** app antigo continua recebendo mapa, modelos e dias, mas não cadastro nem dia sozinho. Receptor antigo: nada quebra e Publicar agora pede o receptor 9.
+- **Só no celular:** `linha.atual`. Nenhum campo novo nas bases.
+- **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node) e `gerar-atualizacao-pasta`.
+
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
 Regra, formato e limites: [RECEPTOR-V9](../CELULAR/RECEPTOR-V9.md). Só o receptor; o app e a plataforma entram nas entregas 9 a 16 e 21.

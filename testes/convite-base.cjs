@@ -21,8 +21,8 @@ async function comPagina(fn) {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./plataforma/chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], externos = [], avisos = [];
     /* receptor pronto; D.modo: '' normal, 'cai' (não chega), 'perde' (grava e a resposta se perde), 'v8' (receptor ainda não atualizado) */
-    const drive = ({ cadastro = true } = {}) => {
-      const props = { TOKEN: 'grava-ficticio', TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x', ACESSO_ADM: 'A1' }, R = receptor(props, { agora: Date.now() }), R8 = receptor(props, { agora: Date.now(), fonte: codigo('v8') }), D = { R, props, modo: '', pedidos: [] }; let n = 0;
+    const drive = ({ cadastro = true, adm = 'A1' } = {}) => {
+      const props = { TOKEN: 'grava-ficticio', TOKEN_LEITURA: 'le-ficticio', PASTA_ID: 'x', ACESSO_ADM: adm }, R = receptor(props, { agora: Date.now() }), R8 = receptor(props, { agora: Date.now(), fonte: codigo('v8') }), D = { R, props, modo: '', pedidos: [] }; let n = 0;
       R.ctx.prepararAcesso(); D.textoAdm = props.ACESSO_CONVITE;
       const nu = (acao, ac, token, x) => { const r = R.post({ acao, token, aparelho: 'ap-teste', ac, ...x }); assert.equal(r.ok, true, JSON.stringify(r)); return r; };
       D.ativa = c => nu('acessoAtivar', { convite: c.id, codigo: c.codigo, senha: '7294', pedido: 'pedido-de-teste-' + String(++n).padStart(8, '0') });

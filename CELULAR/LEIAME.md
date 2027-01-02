@@ -172,9 +172,25 @@ O app já usa; o receptor ainda precisa ser publicado. Ações, campos, erros e 
 
 **Onde fica a chave.** Só no celular, em `linha.backup`. Não vai para a página, endereço, QR, arquivo, log nem tela. Com ela, o celular não gera QR privado e ignora o que receber. O link abre o WhatsApp direto (`whatsapp://`), para o código não passar por site. Celular com o QR privado antigo continua igual até ativar o convite; aí as chaves antigas saem dele. Testes: `convite-entrada`, `convite-adm` e `pagina-sem-chave`.
 
-Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. Até as entregas 10 e 16, a plataforma ainda não gera nem lê esses arquivos. Não edite `ADM/partes`.
+Depois de `prepararJuncao` (passo 11 do roteiro abaixo), o receptor também junta 30 dias em `ADM/tudo.json`, a cada 6 h, e publica em `Gestao/` o arquivo `atualizacao.json` posto na pasta `ADM`, a cada 15 min. O `atualizacao.json` sai da plataforma ([Atualização para todos](#atualização-para-todos-os-celulares-entrega-10-02012027-plataforma-4038-linha-380)); até a entrega 16, ela ainda não lê o `tudo.json`. Não edite `ADM/partes`.
 
 Celular ADM perdido: rode `prepararAcesso` no editor, ative o novo e cancele o antigo. Parar todos: apague a propriedade `ACESSO_SEGREDO`, rode `prepararAcesso` e troque também o `TOKEN`; cada um vai precisar de convite novo.
+
+## Atualização para todos os celulares (entrega 10, 02/01/2027; plataforma 4.0.38, Linha 3.8.0)
+
+Precisa do receptor 9 publicado e de celulares com convite ativo.
+
+1. Na plataforma: **Administração › Apps de celular › Gerar atualização**. Baixa o `atualizacao.json` e mostra o que foi e o que ficou fora.
+2. Suba o arquivo na pasta **ADM** do Drive. Pode repetir o nome: vale o gerado por último.
+3. No celular ADM: **Dados e envio › Publicar agora**. Sem tocar, o Drive publica em até 15 min.
+4. Os celulares baixam ao abrir. Em **Sobre a versão › Dados do Drive**, a hora dos dados.
+
+- **Uma parte foi recusada:** a tela diz por quê e o que fazer. As outras entram, e a recusada continua na versão anterior.
+- **Não há atualizacao.json na pasta ADM:** o arquivo não subiu ou foi para outra pasta.
+- **Sem o Drive:** em **Atualizar cadastro ou dia**, leia o QR da atualização ou abra o arquivo. No celular ADM, ele também publica no Drive.
+- O arquivo tem nomes da equipe. Deixe só na pasta `ADM`, sem mandar em grupo.
+
+Regra e testes: [GERAR-ATUALIZACAO](../docs/FUNCIONALIDADES.md).
 
 ## Avisos com o app fechado no receptor (v8, 24/12/2026)
 
