@@ -3044,26 +3044,32 @@ var vacCelDona = {   // var: a Administração a alcança pela janela da página
   /* quem é a pessoa? Só o código do cadastro diz (contrato 8) */
   pessoa(id, nome) { return id ? vacPessoa.achar(id) ? '' : 'O código ' + id + (nome ? ' (' + nome + ')' : '') + ' não está no cadastro.' : nome ? 'Veio só o nome ' + nome + ', sem o código.' : 'Veio sem dizer quem foi.'; },
   semPessoa(i, d) { return this.decide(i, 'Não dá para saber quem é a pessoa', d, 'Cadastre a pessoa em Administração, ou abra a página e grave na linha.'); },
-  async base() { const o = this.o; await vacCelCaixa.pronto(); await o.ler(); const e = o.ilegivel(); if (e) throw new Error(e); o.confere(); await vacCelCaixa.pronto(); if (vacCelCaixa.estado !== 'ok') throw new Error(vacCelCaixa.erro || 'A caixa de entrada não respondeu.'); },
+  /* leitura que não responde não prende quem espera: passou do prazo, nada foi lido nem gravado */
+  async base() { let t; try { await Promise.race([this.leBase(), new Promise((_, no) => { t = setTimeout(() => no(new Error('A pasta não respondeu à leitura. Nada foi gravado.')), this.PRAZO); })]); } finally { clearTimeout(t); } },
+  async leBase() { const o = this.o; await vacCelCaixa.pronto(); await o.ler(); const e = o.ilegivel(); if (e) throw new Error(e); o.confere(); await vacCelCaixa.pronto(); if (vacCelCaixa.estado !== 'ok') throw new Error(vacCelCaixa.erro || 'A caixa de entrada não respondeu.'); },
   async resumo() { await this.base(); return { pode: this.o.pode(), porque: this.o.pode() ? '' : vacCelCaixa.porque(), L: await this.separa() }; },
   /* espera a pasta confirmar. '' = confirmou; texto = por que não */
   async espera() { const o = this.o; let e0 = 0;
     for (let t = 0; ; t += 150) { if (o.naBase()) return ''; const e = o.erro(); e0 = e ? e0 + 150 : 0; if (e0 > this.FOLGA || t > this.PRAZO) return e || 'A pasta não respondeu.'; await new Promise(r => setTimeout(r, 150)); } },
-  /* quem = o código de quem apertou Gravar: se a pessoa ou a permissão mudar no meio, nada mais entra. Só conta como gravado o que a pasta confirmou */
-  async gravar(quem, diz = () => { }) {
-    const o = this.o, vale = () => o.pode() &amp;&amp; vacPessoa.eu().id === quem; let erro = '';
+  /* a versão do item que a pessoa vê no resumo: o que veio do celular e a validação do ADM */
+  versao: i => JSON.stringify([i.p, i.val || null]),
+  /* sim = [[chave, versão]] do que o resumo mostrou como pronto: só isso entra. O que chegou ou mudou de versão depois fica para outro resumo, sem contar como falha.
+     quem = o código de quem apertou Gravar: se a pessoa ou a permissão mudar no meio, nada mais entra. Só conta como gravado o que a pasta confirmou */
+  async gravar(quem, diz = () => { }, sim = []) {
+    const o = this.o, S = new Map(sim), foi = x => S.get(x.i.k) === this.versao(x.i), vale = () => o.pode() &amp;&amp; vacPessoa.eu().id === quem; let erro = '';
     if (!vale()) return { nada: true, erro: o.pode() ? 'Outra pessoa entrou. Confira de novo.' : vacCelCaixa.porque() };
     await this.base(); const ja = new Set((await this.separa()).filter(x => x.st === 'ja').map(x => x.i.k));
     for (const [tipos, grava] of o.fases) {
-      const L = (await this.separa()).filter(x => x.st === 'gravar' &amp;&amp; tipos.includes(x.i.tipo)); if (!vale()) break; if (!L.length) continue;
+      const L = (await this.separa()).filter(x => x.st === 'gravar' &amp;&amp; tipos.includes(x.i.tipo) &amp;&amp; foi(x)); if (!vale()) break; if (!L.length) continue;
       await grava(L.filter(x => !x.indo), vale, (k, n) => diz(k, n)); diz(0, 0);
       erro = await this.espera(); o.confere(); await vacCelCaixa.pronto(); if (erro || !vale()) break;
     }
     if (!erro &amp;&amp; !vale()) erro = 'A pessoa ou a permissão mudou no meio. O resto não foi gravado.';
-    const F = await this.separa(), L = [], r = { gravados: 0, ja: 0, falta: 0, L, notas: [], erro };
+    const F = await this.separa(), L = [], r = { gravados: 0, ja: 0, falta: 0, novos: [], L, notas: [], erro };
     for (const x of F) {
-      if (x.nota &amp;&amp; (x.velha || !ja.has(x.i.k))) r.notas.push({ i: x.i, nota: x.nota });
-      if (x.st === 'ja') { if (x.velha || ja.has(x.i.k)) r.ja++; else r.gravados++; continue; }   /* outra estação gravou uma mais nova no meio: esta não entrou */
+      if (x.nota &amp;&amp; (x.velha || !ja.has(x.i.k) &amp;&amp; (foi(x) || x.st !== 'gravar'))) r.notas.push({ i: x.i, nota: x.nota });
+      if (x.st === 'ja') { if (x.velha || ja.has(x.i.k) || !foi(x)) r.ja++; else r.gravados++; continue; }   /* outra estação gravou uma mais nova no meio: esta não entrou */
+      if (x.st === 'gravar' &amp;&amp; !foi(x)) { r.novos.push(x.i.k); continue; }
       const nao = x.st === 'gravar' &amp;&amp; !x.indo &amp;&amp; (o.motivo &amp;&amp; o.motivo(x.i) || x.i.erros &amp;&amp; x.i.erros.join(' '));
       if (x.st === 'decide') L.push(x); else if (nao) L.push(this.decide(x.i, 'A página não aceitou', nao, 'Abra a página e confira a linha.')); else r.falta++;
     }
@@ -7768,39 +7774,50 @@ const CadPasso1={
    else{res.className='note w';res.textContent=r.motivo||'Nada foi gravado.'}}}};
 /* entrega 17 · RECEBER: um comando só. A Administração não grava nada (contrato 1): abre cada página dona em segundo plano (vacAppHost.pagina), mostra o resumo que ela faz (vacCelDona.resumo)
    e, com o sim da pessoa, pede que ela grave pelo caminho de sempre (vacCelDona.gravar). Falha numa não para as outras. fase: '' | conferindo | resumo | gravando | fim */
-const ImpLote={fase:'',L:[],quem:'',diz:'',foto:'',preso:false,
+const ImpLote={fase:'',L:[],visto:new Map(),conta:new Set(),novos:0,lento:false,parado:false,desiste:null,LENTO:10000,PRAZO:90000,quem:'',diz:'',foto:'',preso:false,
  DONAS:[['oee','Produção',['mt','pa'],'celular'],['equip','Equipamentos',['mm','rt'],'celular'],['linha','Linha 360°',['ck','md'],'checklist'],['portal','Administração',['cd','x'],'']],
  host(){return window.__vacEmbedded&amp;&amp;parent.vacAppHost&amp;&amp;parent.vacAppHost.pagina?parent.vacAppHost:null},
  trava:()=>'vac-cel-lote.'+vacCelCaixa.banco(),
  /* mudou a caixa depois do resumo: o resumo não vale mais */
  chegou:()=>JSON.stringify(vacCelCaixa.lista().map(i=>i.k+'|'+i.recebidoEm).sort()),
  retrato(){const C=vacCelCaixa;return JSON.stringify([C.lista().map(i=>[i.k,i.recebidoEm,i.hr,i.val&amp;&amp;i.val.em,i.apagado&amp;&amp;i.apagado.em,i.altVisto]).sort((a,b)=>a[0]<b[0]?-1:1),C.avisos().length])},
+ /* o que chegou ou mudou de versão depois do resumo e ainda falta: não entrou, fica para outro resumo */
+ depois(){const C=vacCelCaixa,N=new Set(this.L.flatMap(r=>r.novos||[])),T=new Map(C.lista().map(i=>[i.k,i]));
+  for(const i of T.values())if(i.st!=='gravado'&amp;&amp;!['nada','superado'].includes(C.situacao(i))&amp;&amp;this.visto.get(i.k)!==vacCelDona.versao(i))N.add(i.k);
+  for(const k of this.conta)if(!T.has(k)||C.situacao(T.get(k))==='nada')N.add(k);   /* cancelado ou removido no meio: o fim fecha com o resumo */
+  for(const r of this.L){for(const x of r.decide)N.delete(x.i.k);if(r.nenhum)for(const[k]of r.sim)N.delete(k)}   /* já contados em Precisam de você ou em Não entraram */
+  return N.size},
  anda(){return this.fase==='conferindo'||this.fase==='gravando'},
  /* o que não depende de outra página: propostas pedem aprovação e o não reconhecido não entra */
  semPagina(t){const C=vacCelCaixa,R=[];for(const i of C.lista(t)){const s=C.situacao(i);if(s==='gravado'||s==='superado')R.push(vacCelDona.ja(i,s==='superado'));else if(s!=='nada')R.push({i,st:'decide',d:'',...(t==='md'?{g:'Proposta de modelos espera aprovação',passo:'Aprove na Linha 360°.',onde:'modelos'}:t==='cd'?{g:'Proposta de cadastro espera aprovação',passo:'Crie os equipamentos na lista desta página.',onde:'lista'}:/^fora do formato/.test(i.motivo||'')?{g:'Veio fora do formato',d:i.motivo,passo:'Gere de novo no celular e receba outra vez. Se este não vale, toque em Remover na lista.',onde:'lista'}:{g:'Não reconhecido',d:i.motivo||'',passo:'Atualize a plataforma. Se continuar, avise o ADM.',onde:'lista'})})}return R},
  /* a janela do módulo pode recomeçar no meio (pasta trocada, layout): não espera para sempre */
- comEla(id,W,p){let t;return Promise.race([p,new Promise((_,no)=>{t=setInterval(()=>{if(this.host().paginaAgora(id)!==W)no(new Error('A página recomeçou no meio. O que entrou ficou: confira de novo.'))},500)})]).finally(()=>clearInterval(t))},
+ /* recarregada, a janela é a mesma: quem muda é o que está dentro dela */
+ comEla(id,W,p){let t;const D=W.vacCelDona,outra=()=>{try{return this.host().paginaAgora(id)!==W||W.vacCelDona!==D}catch(e){return true}};return Promise.race([p,new Promise((_,no)=>{t=setInterval(()=>{if(outra())no(new Error('A página recomeçou no meio. O que entrou ficou: confira de novo.'))},500)})]).finally(()=>clearInterval(t))},
+ /* abrir a página também lê a pasta: com prazo. Nada é gravado aqui */
+ abre(id){let t;return Promise.race([this.host().pagina(id),new Promise((_,no)=>{t=setTimeout(()=>no(new Error('A pasta não respondeu. Nada foi gravado.')),this.PRAZO)})]).finally(()=>clearTimeout(t))},
+ /* só na conferência: demorou, a tela avisa e a pessoa pode parar de esperar. O que não foi conferido continua na caixa */
+ espera(p){let t;const s=new Promise((_,no)=>{this.desiste=()=>{this.parado=true;no(new Error('Você parou de esperar. Nada foi gravado.'))}});t=setTimeout(()=>{this.lento=true;this.pinta()},this.LENTO);return Promise.race([p,s]).finally(()=>{clearTimeout(t);this.lento=false;this.desiste=null})},
  async conferir(){if(this.anda()||ImpCel.ocupado)return;const C=vacCelCaixa;if(C.semSessao())return toast('Entre com o seu usuário para gravar.',6000,true);
-  this.fase='conferindo';this.quem=vacPessoa.eu().id;this.L=[];this.diz='Conferindo…';this.pinta();
-  try{await C.pronto();for(const[id,nome,T,hash]of this.DONAS){const tudo=T.flatMap(t=>C.lista(t));if(!tudo.length)continue;const r={id,nome,hash,gravar:0,ja:0,decide:[],notas:[],erro:'',pode:true},poe=x=>{if(x.nota&amp;&amp;(x.velha||x.st==='gravar'))r.notas.push({i:x.i,nota:x.nota});if(x.st==='ja')r.ja++;else if(x.st==='gravar')r.gravar++;else r.decide.push(x)};this.L.push(r);
-    for(const t of T)if(['md','cd','x'].includes(t))this.semPagina(t).forEach(poe);
+  this.fase='conferindo';this.quem=vacPessoa.eu().id;this.L=[];this.visto=new Map();this.conta=new Set();this.novos=0;this.parado=false;this.diz='Conferindo…';this.pinta();
+  try{await C.pronto();for(const[id,nome,T,hash]of this.DONAS){const tudo=T.flatMap(t=>C.lista(t));if(!tudo.length)continue;for(const i of tudo)this.visto.set(i.k,vacCelDona.versao(i));const r={id,nome,hash,gravar:0,ja:0,fixo:0,sim:[],decide:[],notas:[],erro:'',pode:true},poe=x=>{const v=vacCelDona.versao(x.i);this.visto.set(x.i.k,v);this.conta.add(x.i.k);if(x.nota&amp;&amp;(x.velha||x.st==='gravar'))r.notas.push({i:x.i,nota:x.nota});if(x.st==='ja')r.ja++;else if(x.st==='gravar'){r.gravar++;r.sim.push([x.i.k,v])}else r.decide.push(x)};this.L.push(r);
+    for(const t of T)if(['md','cd','x'].includes(t))this.semPagina(t).forEach(poe);r.fixo=r.ja;
     const meus=tudo.filter(i=>!['md','cd','x'].includes(i.tipo)&amp;&amp;C.situacao(i)!=='nada');if(!meus.length)continue;   /* só a página, com a base lida na pasta, diz o que já estava */
     this.diz=`Conferindo em ${nome}…`;this.pinta();
-    try{const W=await this.host().pagina(id),x=await this.comEla(id,W,W.vacCelDona.resumo());x.L.forEach(y=>poe(x.pode||y.st!=='gravar'?y:{i:y.i,st:'decide',g:'O seu perfil não grava nesta página',d:'',passo:'Peça a quem tem permissão para gravar.',onde:''}));r.pode=x.pode;if(!x.pode){r.erro=x.porque;r.trava=true}}
+    try{if(this.parado)throw new Error('Você parou de esperar. Nada foi gravado.');const x=await this.espera((async()=>{const W=await this.abre(id);return this.comEla(id,W,W.vacCelDona.resumo())})());x.L.forEach(y=>poe(x.pode||y.st!=='gravar'?y:{i:y.i,st:'decide',g:'O seu perfil não grava nesta página',d:'',passo:'Peça a quem tem permissão para gravar.',onde:''}));r.pode=x.pode;if(!x.pode){r.erro=x.porque;r.trava=true}}
     catch(e){r.erro=e.message||String(e);r.nada=true;for(const i of meus)r.decide.push({i,st:'decide',g:'Não conferido: a página não respondeu',d:'',passo:'Confira de novo. Se continuar, abra a página e veja o aviso dela.',onde:'pagina'})}}
   }catch(e){this.fase='';this.pinta();return toast(e.message||String(e),9000,true)}
   this.foto=this.retrato();this.fase='resumo';this.diz='';this.pinta(true)},
  async gravar(){if(this.fase!=='resumo'||ImpCel.ocupado)return;const C=vacCelCaixa;if(this.foto!==this.retrato()){this.fase='';this.pinta();return toast('A caixa mudou. Confira de novo.',6000,true)}
   const eu=vacPessoa.eu();if(C.semSessao()||eu.id!==this.quem){this.fase='';this.pinta();return toast('A pessoa mudou. Confira de novo.',6000,true)}
   const roda=async()=>{const marca={em:new Date().toISOString(),porId:eu.id||'',por:eu.nome||''};this.fase='gravando';ImpCel.ocupado=true;this.diz='Gravando…';this.pinta();
-   try{try{await C.marcaLote(marca)}catch(e){for(const r of this.L)if(r.gravar&amp;&amp;r.pode){r.vai=r.falta=r.gravar;r.gravados=0;r.erro='Nada foi gravado. '+(e.message||e)}return}
+   try{try{await C.marcaLote(marca)}catch(e){for(const r of this.L)if(r.gravar&amp;&amp;r.pode){r.vai=r.falta=r.gravar;r.gravados=0;r.nenhum=true;r.erro='Nada foi gravado. '+(e.message||e)}return}
     for(const r of this.L){if(!r.gravar||!r.pode)continue;r.vai=r.gravar;this.diz=`Gravando em ${r.nome}…`;this.pinta();
-     try{const W=await this.host().pagina(r.id),fixos=r.decide.filter(x=>['md','cd','x'].includes(x.i.tipo)),x=await this.comEla(r.id,W,W.vacCelDona.gravar(this.quem,(k,n)=>{this.diz=n?`Gravando em ${r.nome}: ${k} de ${n}`:`Gravando em ${r.nome}: esperando a pasta confirmar…`;this.pinta()}));
-      if(x.nada)Object.assign(r,{gravados:0,falta:r.gravar,erro:x.erro});else Object.assign(r,{gravados:x.gravados,falta:x.falta,erro:x.erro,notas:x.notas,decide:[...x.L,...fixos]})}catch(e){r.erro=e.message||String(e);r.falta=r.gravar;r.gravados=0}
+     try{const W=await this.abre(r.id),fixos=r.decide.filter(x=>['md','cd','x'].includes(x.i.tipo)),x=await this.comEla(r.id,W,W.vacCelDona.gravar(this.quem,(k,n)=>{this.diz=n?`Gravando em ${r.nome}: ${k} de ${n}`:`Gravando em ${r.nome}: esperando a pasta confirmar…`;this.pinta()},r.sim));
+      if(x.nada)Object.assign(r,{gravados:0,falta:r.gravar,nenhum:true,erro:x.erro});else Object.assign(r,{gravados:x.gravados,ja:r.fixo+x.ja,novos:x.novos,falta:x.falta,erro:x.erro,notas:x.notas,decide:[...x.L,...fixos]})}catch(e){r.erro=e.message||String(e);r.falta=r.gravar;r.gravados=0;r.nenhum=true}
      if(vacPessoa.eu().id!==this.quem)break}
-    for(const r of this.L)if(r.vai==null&amp;&amp;r.gravar&amp;&amp;r.pode){r.falta=r.gravar;r.erro=r.erro||'A pessoa mudou no meio. Nada foi gravado aqui.'}
+    for(const r of this.L)if(r.vai==null&amp;&amp;r.gravar&amp;&amp;r.pode){r.falta=r.gravar;r.nenhum=true;r.erro=r.erro||'A pessoa mudou no meio. Nada foi gravado aqui.'}
     await C.marcaLote({...marca,fim:new Date().toISOString()})}
-   catch(e){toast(e.message||String(e),9000,true)}finally{try{await C.pronto()}catch(e){}ImpCel.ocupado=false;this.diz='';this.fase='fim';this.foto=this.chegou();if($('#impCel'))App.render();this.pinta(true)}};
+   catch(e){toast(e.message||String(e),9000,true)}finally{try{await C.pronto()}catch(e){}this.novos=this.depois();ImpCel.ocupado=false;this.diz='';this.fase='fim';this.foto=this.chegou();if($('#impCel'))App.render();this.pinta(true)}};
   if(!navigator.locks)return roda();
   if(this.pedindo)return;this.pedindo=true;   /* segundo toque antes de o navegador responder: não é outra aba */
   return navigator.locks.request(this.trava(),{ifAvailable:true},l=>l?roda():toast('Outra aba deste navegador já está gravando. Espere terminar.',6000,true)).finally(()=>{this.pedindo=false})},
@@ -7814,18 +7831,18 @@ const ImpLote={fase:'',L:[],quem:'',diz:'',foto:'',preso:false,
  html(){const C=vacCelCaixa,h=this.host();if(!h)return'';if(this.fase==='resumo'&amp;&amp;this.foto!==this.retrato()||this.fase==='fim'&amp;&amp;this.foto!==this.chegou())this.fase='';   /* o resultado fica na tela até fechar ou chegar coisa nova */
   const f=this.fase,L=this.L,N=C.painel(),falta=Object.values(N).reduce((s,x)=>s+x.faltam,0),sem=C.semSessao();
   const bt=(t,p)=>`<button class="b${p?' p':''}" type="button" id="icGravarTudo"${sem||!C.lista().length?' disabled':''}${sem?' title="Entre com o seu usuário para gravar."':''}>${t}</button>`,parou=this.preso&amp;&amp;C.lote()&amp;&amp;!C.lote().fim?`<p class="small" id="icLoteParou"><span class="pill warn">Parou no meio</span> A gravação das ${esc(fmtDT(C.lote().em))}${C.lote().por?', de '+esc(C.lote().por):''}, não terminou. O que entrou continua gravado. Grave de novo para continuar: nada repete.</p>`:'';
-  if(this.anda())return`<p role="status" id="icLoteDiz"><b>${esc(this.diz)}</b></p><p class="small muted">Não feche esta aba.</p>`;
+  if(this.anda())return`<p role="status" id="icLoteDiz"><b>${esc(this.diz)}</b></p>${this.lento?'<p class="small" id="icLoteLento"><span class="pill warn">Demorando</span> A pasta ainda não respondeu. O que chegou continua na caixa. <button class="b sm" type="button" id="icLoteSair">Parar de esperar</button></p>':''}<p class="small muted">Não feche esta aba.</p>`;
   if(!f)return C.lista().length?`${parou}<p style="margin:0">${bt('Gravar tudo de uma vez',falta>0)} <span class="small muted">${sem?'Entre com o seu usuário para gravar.':'Mostra o resumo antes de gravar.'}</span></p>`:'';
-  const fim=f==='fim',n=L.reduce((s,r)=>s+(r.pode?r.gravar:0),0),G=L.reduce((s,r)=>s+(r.gravados||0),0),F=L.reduce((s,r)=>s+(r.falta||0),0),D=L.reduce((s,r)=>s+r.decide.length,0),tem=fim&amp;&amp;F>0;
+  const fim=f==='fim',n=L.reduce((s,r)=>s+(r.pode?r.gravar:0),0),G=L.reduce((s,r)=>s+(r.gravados||0),0),F=L.reduce((s,r)=>s+(r.falta||0),0),D=L.reduce((s,r)=>s+r.decide.length,0),tem=fim&amp;&amp;F>0,nv=fim?this.novos:0;
   const pl=(k,a,b)=>k+' '+(k===1?a:b),tit=fim?F?`${pl(G,'gravado','gravados')}, ${pl(F,'não entrou','não entraram')}.`:G?`${pl(G,'gravado','gravados')}.`:'Nada novo para gravar.':n?`${pl(n,'pronto','prontos')} para gravar.`:'Nada pronto para gravar.';
-  return`<p id="icLoteTit" role="status" tabindex="-1"><b class="${fim&amp;&amp;!F?'good':''}">${tit}</b>${D?` ${pl(D,'precisa','precisam')} de você.`:''}</p>
+  return`<p id="icLoteTit" role="status" tabindex="-1"><b class="${fim&amp;&amp;!F?'good':''}">${tit}</b>${D?` ${pl(D,'precisa','precisam')} de você.`:''}</p>${nv?`<p class="small" id="icLoteNovos"><span class="pill warn">Depois do resumo</span> ${pl(nv,'item chegou ou mudou','itens chegaram ou mudaram')} depois do resumo e não ${nv===1?'entrou':'entraram'}. Confira de novo para gravar.</p>`:''}
    <div class="tw cx-tw"><table id="icLoteTab" data-nosort="1"><tr><th>Página</th><th class="n">${fim?'Gravados':'Vai gravar'}</th>${tem?'<th class="n">Não entraram</th>':''}<th class="n">Já estavam</th><th class="n">Precisam de você</th></tr>
    ${L.map(r=>`<tr data-lo="${r.id}"><td><b>${esc(r.nome)}</b>${r.erro?`<br><span class="small"><span class="pill ${r.trava?'none':'crit'}">${r.trava?'Só consulta':r.nada?'Não conferido':'Não gravou tudo'}</span> ${esc(r.erro.replace(/([^.!?])$/,'$1.'))}${fim&amp;&amp;r.falta?' Grave de novo para continuar: nada repete.':''}</span>`:''}</td><td class="n" data-r="${fim?'Gravados':'Vai gravar'}">${r.nada?'—':fim?r.gravados||0:r.pode?r.gravar:0}</td>${tem?`<td class="n" data-r="Não entraram">${r.falta||0}</td>`:''}<td class="n" data-r="Já estavam">${r.nada&amp;&amp;!r.ja?'—':r.ja}</td><td class="n" data-r="Precisam de você">${r.decide.length?`<span class="pill warn">${r.decide.length}</span>`:'0'}</td></tr>`).join('')}</table></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${fim?bt(F?'Gravar de novo':'Conferir de novo',F>0):`<button class="b p" type="button" id="icLoteSim"${n?'':' disabled'}>Gravar ${n}</button>`}<button class="b" type="button" id="icLoteNao">Fechar</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${fim?bt(F?'Gravar de novo':'Conferir de novo',F+nv>0):`<button class="b p" type="button" id="icLoteSim"${n?'':' disabled'}>Gravar ${n}</button>`}<button class="b" type="button" id="icLoteNao">Fechar</button></div>
    ${this.notas(L)}${D?`<h4 style="margin:12px 0 4px">Precisam de você</h4><ul class="pl" id="icLoteDec">${L.flatMap(r=>this.grupos(r.decide).map(g=>`<li data-lomot="${esc(g.g)}"><span class="t"><b>${g.L.length} · ${esc(C.TIPOS[g.i.tipo])}: ${esc(g.g)}.</b><br><span class="small">${esc(g.passo)}</span><details><summary class="small">Ver quais</summary>${g.L.slice(0,20).map(x=>{const q=C.resumo(x.i);return`<div class="small">${esc(q.quando)} · ${esc(q.oque)} · ${esc(q.quem)}${x.d?`<br>${esc(x.d)}`:''}</div>`}).join('')}${g.L.length>20?`<div class="small muted">E mais ${g.L.length-20}.</div>`:''}</details></span>${this.irPara(r,g)}</li>`)).join('')}</ul>`:''}`},
  pinta(foco){const b=$('#icLote');if(!b)return;const a=b.contains(document.activeElement);b.innerHTML=this.html();b.hidden=!b.innerHTML;if(this.anda()&amp;&amp;$('#icLoteDiz'))for(const id of['icLer','icArq','icPasta']){const x=$('#'+id);if(x)x.disabled=true}
   if(!this.anda()&amp;&amp;!ImpCel.ocupado)for(const id of['icLer','icArq','icPasta']){const x=$('#'+id);if(x)x.disabled=false}
-  const on=(id,f)=>{const x=$('#'+id);if(x)x.onclick=f};on('icGravarTudo',()=>this.conferir());on('icLoteSim',()=>this.gravar());on('icLoteNao',()=>{this.fase='';this.pinta();const x=$('#icGravarTudo');if(x)x.focus()});
+  const on=(id,f)=>{const x=$('#'+id);if(x)x.onclick=f};on('icGravarTudo',()=>this.conferir());on('icLoteSair',()=>this.desiste&amp;&amp;this.desiste());on('icLoteSim',()=>this.gravar());on('icLoteNao',()=>{this.fase='';this.pinta();const x=$('#icGravarTudo');if(x)x.focus()});
   $$('#icLote [data-loimp]').forEach(x=>x.onclick=e=>{const h=x.getAttribute('href')||'';if(h.startsWith('#'))return;e.preventDefault();ImpCel.parar();vacDemo.ir(h)});
   $$('#icLote [data-loir]').forEach(x=>x.onclick=()=>{const t=x.dataset.loir,v=t==='icLista'&amp;&amp;x.dataset.lotipo==='mm'?$('[data-icval]'):null,y=v||$('#'+t);if(y){y.scrollIntoView({block:v?'center':'start'});if(v)v.focus({preventScroll:true})}});
   if(foco&amp;&amp;a){const t=$('#icLoteTit');if(t)t.focus({preventScroll:true})}}};
@@ -8382,6 +8399,7 @@ const NOVIDADES=[
   ['novo','Antes de gravar, um resumo por página mostra quantos entram, quantos já estavam e quantos precisam de você. Nada entra sem o seu sim.'],
   ['novo','O que tem dúvida não entra sozinho: fica separado, com o motivo e o próximo passo.'],
   ['melhoria','Se a pasta cai, a aba fecha ou a pessoa troca no meio, a tela diz o que entrou e o que faltou. Gravar de novo continua de onde parou, sem repetir.'],
+  ['melhoria','Turno do celular com parada igual a uma já digitada à mão: a tela avisa antes de gravar, para ela não contar duas vezes.'],
   ['correção','Duas estações com o mesmo turno do celular: a segunda reconhece que ele já está gravado, em vez de abrir um conflito.'],
   ['correção','Produção: a cópia guardada neste navegador com o que já está na base sai sozinha.'],
   ['correção','Caixa do celular: o que a pasta já confirmou não fica mais pendente quando a página recomeça no meio da gravação.']]},
@@ -17797,16 +17815,25 @@ const Actions = (() => {
     grava(Object.assign((db,audit)=>{
       Y=Y0;
       /* entrega 17 · duas estações: outra gravou antes e a fila reaplica sobre a base dela. O mesmo turno já está lá: nada a fazer. Senão o plano é refeito sobre essa base
-         (o dia pode ter sido criado por ela, com outros códigos); com dúvida, sai da fila com o motivo e o turno continua na caixa */
+         (o dia pode ter sido criado por ela, com outros códigos); com dúvida, sai da fila com o motivo e o turno continua na caixa. Importado fora da caixa, ou com a troca
+         confirmada pela pessoa, não há para onde voltar sem perder a escolha: é conflito */
       if(Store.S.reaplicando){
+        const sim=Y0.confirmado||Y0.escolhi,cx=vacCelCaixa.item('meu-turno:'+origem),sai=!sim&amp;&amp;cx&amp;&amp;vacCelCaixa.conteudo(cx.p)===vacCelCaixa.conteudo(P)?regra:m=>Error(m);
         const X=CelImp.plano(P),c=X.ps&amp;&amp;X.ps.celular;
         if(c&amp;&amp;String(c.id)===origem&amp;&amp;c.assinaturaPacote&amp;&amp;c.assinaturaPacote===vacCelCaixa.conteudo(P))return;
         if(X.fechado)throw regra('O turno '+P.t+' já foi fechado por outra estação.');
-        if(X.conflitos.length&amp;&amp;!Y0.confirmado)throw regra('Outra estação lançou dados diferentes: '+X.conflitos.join(', ')+'.');
+        if(X.conflitos.length&amp;&amp;!Y0.confirmado)throw sai('Outra estação lançou dados diferentes: '+X.conflitos.join(', ')+'.');
+        if(X.repete.some(t=>!Y0.repete.includes(t)))throw sai('Outra estação digitou uma parada igual: '+X.repete.join('; ')+'.');
         if(X.ps||Y0.criar){
           Y=X.ps?X:CelImp.plano(P,Actions.prepararDia(db,P.d,X.L,pontoOee(X.L,db)));Y.criar=!X.ps;Y.confirmado=Y0.confirmado;Y.escolhi=Y0.escolhi;
-          if(!Y.ps)throw regra('O turno '+P.t+' não existe mais neste dia.');
-          if(JSON.stringify(Y.ps.celular||null)!==base)throw regra('Outra estação importou outra versão deste turno.');
+          if(!Y.ps)throw sai('O turno '+P.t+' não existe mais neste dia.');
+          if(JSON.stringify(Y.ps.celular||null)!==base)throw sai('Outra estação importou outra versão deste turno.');
+          /* o sim vale só para os valores que a pessoa viu: o que ela trocaria e mudou depois é conflito (conferido campo a campo, abaixo) */
+          if(sim){
+            const antes=new Map(Y0.horas.map(h=>[h.de,h.antes]));
+            if(Y.painelVisto!==Y0.painelVisto)throw Error('Outra estação mudou as paradas do painel do operador neste turno. Confira antes de substituir.');
+            Y.locais=Y0.locais;for(const h of Y.horas)h.antes=antes.get(h.de)??null;
+          }
         }
       }
       const d=Y.criar?inserirDia(db,audit,U.clone(Y.day)):dayById(db,Y.day.id),ps=d.shifts.find(x=>x.id===Y.ps.id);
@@ -21251,9 +21278,14 @@ const CelImp = {
       if(muda('initialCatalogId',cat?.id))conflitos.push('catálogo');
     }
     const painel=p=>day&amp;&amp;p.iv&amp;&amp;!(day.events||[]).some(e=>!e.deleted&amp;&amp;e.turnoCel===String(P.id)&amp;&amp;e.itemCel===String(P.p[p.i][7]||'pos-'+p.i))&amp;&amp;(day.events||[]).some(e=>!e.deleted&amp;&amp;e.paradaCel&amp;&amp;U.overlap(e.start,e.end,p.iv.start,p.iv.end)>0);
-    const doPainel=paradas.filter(painel).map(p=>p.de);if(doPainel.length)conflitos.push('parada das '+doPainel.join(', ')+' (já há parada do painel do operador nessa hora: veja se não é a mesma)');
+    const doPainel=paradas.filter(painel).map(p=>p.de),painelVisto=JSON.stringify((day&amp;&amp;doPainel.length?day.events:[]).filter(e=>!e.deleted&amp;&amp;e.paradaCel&amp;&amp;paradas.some(p=>painel(p)&amp;&amp;U.overlap(e.start,e.end,p.iv.start,p.iv.end)>0)).map(e=>[e.paradaCel,e.start,e.end,e.codeId,e.equipmentId]).sort());if(doPainel.length)conflitos.push('parada das '+doPainel.join(', ')+' (já há parada do painel do operador nessa hora: veja se não é a mesma)');
     if(conflitos.length)av.push('Confira antes de substituir: '+conflitos.join(', ')+'.');
-    return { P, L, day, ps, cat, horas, paradas, scrap, pessoa, av, jaTem, locais, conflitos, fechado: ps &amp;&amp; /fechad/.test(ps.status || '') };
+    /* PARADA-DIGITADA: a mesma parada já lançada à mão na hora (tipo, minutos e máquina, ou uma das duas sem máquina). O celular entra por cima e as duas contam: a pessoa diz se é a mesma */
+    const min=e=>+e.minutes||(e.start!=null&amp;&amp;e.end!=null?e.end-e.start:0),aMao=(e,p)=>!e.deleted&amp;&amp;!e.auto&amp;&amp;!e.abono&amp;&amp;!e.turnoCel&amp;&amp;!e.paradaCel&amp;&amp;e.codeId===p.code.id&amp;&amp;Math.abs(min(e)-p.min)<0.5&amp;&amp;(e.start!=null&amp;&amp;e.end!=null?e.start>=p.iv.start&amp;&amp;e.start<p.iv.end:e.intervalId===p.iv.id)&amp;&amp;(!e.equipmentId||!p.eq||e.equipmentId===p.eq.id),
+      jaMinha=p=>(day.events||[]).some(e=>!e.deleted&amp;&amp;e.turnoCel===String(P.id)&amp;&amp;e.itemCel===String(P.p[p.i][7]||'pos-'+p.i)),
+      repete=(day?paradas:[]).filter(p=>p.code&amp;&amp;p.iv&amp;&amp;!jaMinha(p)&amp;&amp;day.events.some(e=>aMao(e,p))).map(p=>`${p.de} ${p.code.name}, ${U.fmt(+p.min)} min${p.eq?', '+p.eq.name:''}`);
+    if(repete.length)av.push('Parada igual já digitada no Lançamento: '+repete.join('; ')+'. Se for a mesma, apague a digitada antes de gravar: as duas contariam.');
+    return { P, L, day, ps, cat, horas, paradas, scrap, pessoa, av, jaTem, locais, conflitos, painelVisto, repete, fechado: ps &amp;&amp; /fechad/.test(ps.status || '') };
   },
   prevHtml(X) {
     const P = X.P, ok = (b, t) => b ? `<span class="pill ok">${t || 'ok'}</span>` : `<span class="pill crit">${t || 'não encontrado'}</span>`;
@@ -21281,6 +21313,11 @@ const CelImp = {
       if(!individual){erros.push('Dados locais diferentes: '+Y.conflitos.join(', ')+'. Confira o turno e grave individualmente.');return {ok,erros}}
       if(!confirm('Substituir os dados locais pelos do celular? '+Y.conflitos.join(', ')))return {ok,erros:['Gravação cancelada.']};
       Y.confirmado=true;
+    }
+    if(Y.repete.length){
+      const q='Parada igual já digitada no Lançamento: '+Y.repete.join('; ')+'.';
+      if(!individual){erros.push(q+' Confira o turno e grave individualmente.');return {ok,erros}}
+      if(!confirm(q+'\n\nSe for a mesma, cancele e apague a digitada antes: as duas contariam. Gravar assim mesmo?'))return {ok,erros:['Gravação cancelada.']};
     }
     const c=X.ps&amp;&amp;X.ps.celular, o=c&amp;&amp;c.rev&amp;&amp;String(c.id)===String(P.id)&amp;&amp;c.assinaturaPacote!==vacCelCaixa.conteudo(P)?vacCelCaixa.ordem(vacCelCaixa.quando(P),vacCelCaixa.horaDita(c)):'';
     if(individual&amp;&amp;(o==='duvida'||o==='empate')){const q=(h,p,s)=>`${fq(h)} tubos, ${U.fmt(p)} min de parada, scrap ${s==null||s===''?'não informado':U.fmt(s)}`;
@@ -21586,6 +21623,15 @@ document.addEventListener('DOMContentLoaded', () => vacCelDona.liga({
       if (performance.now() - t0 > 80) { await new Promise(r => setTimeout(r)); t0 = performance.now(); }
       const x = this.turno(i, V.comum(i), na(i), base, mesmo.get(dt(i.p)) > 1); if (!x) continue; R.push(x); if (x.st === 'decide') segura.add(dt(i.p)); }
     const T = C.lista('pa').length ? ParCel.itens() : [], vao = new Set(), junta = [];
+    /* o que pede a pessoa numa parada que já tem tudo para entrar; null = entra */
+    const pede = (i, X) => { const p = i.p;
+      if (V.futuro(i, p.d)) return V.futuro(i, p.d);
+      if (X.confira.length) return D(i, 'A parada pede conferência', X.confira.join(' '), 'Confira e grave na linha dela, na Produção.');
+      if (X.duvida) return D(i, 'Há outra versão desta parada e não dá para saber qual é a mais nova', X.cuidado.join(' '), 'Compare as duas e confirme na linha dela, na Produção.');
+      if (i.voltou &amp;&amp; !X.tirar) return V.saiu(i);   /* a base voltou a uma cópia anterior: como nos outros tipos, não entra sozinha */
+      if (X.cuidado.length) return D(i, 'A parada foi mudada no Lançamento', X.cuidado.join(' '), 'Confira na linha dela, na Produção.');
+      if (X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; segura.has(dt(p))) return D(i, 'O turno deste horário ainda pede uma decisão', 'Ele pode trazer a mesma parada.', 'Resolva o turno primeiro.');
+      return null; };
     for (const { i, X } of T) {
       const p = i.p, quem = V.pessoa(p.porId, '') || X.dec &amp;&amp; V.pessoa(X.dec.porId, ''), c = V.comum(i), nota = X.fora ? { nota: X.fora + ' e não entra no turno' } : X.tirar ? { nota: 'sai do lançamento: ' + (p.apagado ? 'o operador apagou' : 'está sem resposta do líder agora') } : {}; let x;
       if (c &amp;&amp; c.onde === 'aviso') x = c;
@@ -21595,18 +21641,12 @@ document.addEventListener('DOMContentLoaded', () => vacCelDona.liga({
       else if (X.est === 'tarde') x = D(i, 'O turno já está fechado', '', 'Reabra o turno na Produção e grave de novo.');
       else if (X.est === 'feita' || X.sumiu) x = D(i, 'Foi apagada no Lançamento depois de gravada', '', 'Lance de novo na linha dela só se quiser de volta.');
       else if (quem) x = V.semPessoa(i, quem);
-      else if (X.est === 'falta') { x = D(i, 'A parada pede uma escolha', X.falta, 'Escolha na linha dela, na Produção.'); if (X.esc === 'juntar' &amp;&amp; !X.alvo &amp;&amp; X.dec) junta.push([x, X.dec.juntarA, R.length]); }
-      else if (V.futuro(i, p.d)) x = V.futuro(i, p.d);
-      else if (X.confira.length) x = D(i, 'A parada pede conferência', X.confira.join(' '), 'Confira e grave na linha dela, na Produção.');
-      else if (X.duvida) x = D(i, 'Há outra versão desta parada e não dá para saber qual é a mais nova', X.cuidado.join(' '), 'Compare as duas e confirme na linha dela, na Produção.');
-      else if (i.voltou &amp;&amp; !X.tirar) x = V.saiu(i);   /* a base voltou a uma cópia anterior: como nos outros tipos, não entra sozinha */
-      else if (X.cuidado.length) x = D(i, 'A parada foi mudada no Lançamento', X.cuidado.join(' '), 'Confira na linha dela, na Produção.');
-      else if (X.dec &amp;&amp; X.esc === 'linha' &amp;&amp; segura.has(dt(p))) x = D(i, 'O turno deste horário ainda pede uma decisão', 'Ele pode trazer a mesma parada.', 'Resolva o turno primeiro.');
-      else { x = { i, st: 'gravar', ...nota }; vao.add(p.id); }
+      else if (X.est === 'falta') { x = D(i, 'A parada pede uma escolha', X.falta, 'Escolha na linha dela, na Produção.'); if (X.esc === 'juntar' &amp;&amp; !X.alvo &amp;&amp; X.dec) junta.push([i, X, X.dec.juntarA, R.length]); }
+      else { x = pede(i, X); if (!x) { x = { i, st: 'gravar', ...nota }; vao.add(p.id); } }
       R.push(x);
     }
-    /* Juntar a uma parada que entra nesta mesma vez: entra logo depois dela */
-    for (const [x, alvo, n] of junta) if (vao.has(alvo)) R[n] = { i: x.i, st: 'gravar' };
+    /* Juntar a uma parada que entra nesta mesma vez: entra logo depois dela, se nada nela pede a pessoa (relógio errado, outra versão) */
+    for (const [i, X, alvo, n] of junta) if (vao.has(alvo)) R[n] = pede(i, X) || { i, st: 'gravar' };
     return R;
   },
   turno(i, c, n, base, dois) {
@@ -21623,6 +21663,7 @@ document.addEventListener('DOMContentLoaded', () => vacCelDona.liga({
     const outro = X.ps &amp;&amp; X.ps.celular &amp;&amp; String(X.ps.celular.id) !== String(P.id);
     if (outro || dois) return D(i, 'Outro celular mandou o mesmo turno', outro ? 'O outro já está lançado.' : 'Os dois estão na caixa.', outro ? 'Confira o lançamento. Se este não vale, toque em Remover na lista desta página.' : 'Abra a Produção e grave só o certo. Depois, remova o outro na lista desta página.');
     if (X.conflitos.length) return D(i, 'Já há dados diferentes lançados', X.conflitos.join(', ') + '.', 'Use o Gravar da linha para conferir e escolher.');
+    if (X.repete.length) return D(i, 'Parada igual já digitada no Lançamento', X.repete.join('; ') + '.', 'Se for a mesma, apague a digitada e grave de novo. Se não for, use o Gravar da linha.');
     if (X.av.length) return D(i, 'Falta acertar com o cadastro', X.av.join(' '), 'Abra a prévia (Ver) na Produção.');
     const no = CelImp.aplicar(P, false, true).erros; if (no.length) return D(i, 'A Produção não aceita do jeito que veio', no.join(' ').replace(/^turno do celular: /, ''), 'Abra a prévia (Ver) na Produção.');
     return { i, st: 'gravar' };
@@ -21631,7 +21672,7 @@ document.addEventListener('DOMContentLoaded', () => vacCelDona.liga({
     for (let k = 0; k < L.length &amp;&amp; vale(); k++) { const i = L[k].i;
       try { CelImp.marca(i, CelImp.aplicar(i.p, false)); } catch (e) { vacCelCaixa.gravado(i.k, 0, [e.message || String(e)], null, i.p); }
       if (performance.now() - t > 80) { diz(k + 1, L.length); await new Promise(r => setTimeout(r)); t = performance.now(); } } }],
-  [['pa'], async (L, vale) => { const K = new Set(L.map(x => x.i.k)); if (vale() &amp;&amp; K.size) ParCel.gravarTodas(i => K.has(i.k)); }]]
+  [['pa'], async (L, vale) => { const V = vacCelDona, K = new Map(L.map(x => [x.i.k, V.versao(x.i)])); if (vale() &amp;&amp; K.size) ParCel.gravarTodas(i => K.get(i.k) === V.versao(i)); }]]
 }), { once: true });
 function bindNoDay(root) {
   const L = App.sel.lineId || 'line_vac';
@@ -47868,7 +47909,7 @@ vacCelDona.liga({
    else{const X=EqImp.plano(P);if(X.bloq||X.av.length)return D(i,'A OS pede conferência',X.av.join(' '),'Confira na linha dele, em Equipamentos.')}
   }catch(e){return D(i,'O registro está incompleto',e.message||e,'Acerte no celular e receba de novo.')}
   return{i,st:'gravar',...nota}},
- fases:[[['mm','rt'],async(L,vale,diz)=>{await EqImp.emLote(L.map(x=>x.i),i=>{const P=vacCelCaixa.efetivo(i);return i.tipo==='rt'?{id:EqImp.gravarRotina(i.p)}:P.porte==='rapido'?{id:EqImp.gravarRapido(P)}:EqImp.gravar(P)},diz,vale);render()}]]
+ fases:[[['mm','rt'],async(L,vale,diz)=>{await EqImp.emLote(L.map(x=>x.i),i=>{const P=vacCelCaixa.efetivo(i);return i.tipo==='rt'?{id:EqImp.gravarRotina(i.p)}:P.porte==='rapido'?{id:EqImp.gravarRapido(P)}:EqImp.gravar(P)},diz,vale);renderGuardando()}]]
 });
 function formAnom(){janela({titulo:'Registrar anomalia',ok:'Registrar',corpo:`<div class="fgrid"><label>Equipamento *<select id="aEq">${optEq(App.eq)}</select></label><label class="wf">O que foi encontrado *<textarea id="aD">&lt;/textarea></label><label><input type="checkbox" id="aOS" checked> abrir OS em seguida</label></div>`,
  acao:bg=>{const eq=$('#aEq',bg).value,d=$('#aD',bg).value.trim();if(!eq||!d){toast('Escolha o equipamento e descreva',1);return false}const it={id:novoId('AN'),equipamento:eq,descricao:d,em:new Date().toISOString(),por:user()||'',os:null};
@@ -52290,15 +52331,15 @@ vacCelDona.liga({
  pode:()=>cilPode('lancar'),ler:async()=>{if(!Store.test&amp;&amp;Store.dir&amp;&amp;Store.perm&amp;&amp;!Store.saving)await Store.reload();if(Store.queue.length)Store.save()},naBase:()=>CelCk.naBase(),ilegivel:()=>Store.test?'':String(Store.readErr||''),erro:()=>Store.saving?'':String(Store.readErr||Store.lastErr||''),confere(){CelCk.confere()},
  motivo:i=>CelCk.nao.get(String(i.p.id))||'',
  async separa(){const C=vacCelCaixa,V=vacCelDona,D=V.decide,base=CelCk.naBase(),R=[];
-  for(const i of C.lista('ck').sort((a,b)=>String(a.p.dia).localeCompare(String(b.p.dia)))){const c=V.comum(i);if(c!==null){if(c)R.push(c);continue}
-   let d=null;try{d=await C.corpo(i.k)}catch(e){}if(!d){R.push(D(i,'O conteúdo não está mais neste navegador','','Abra de novo o arquivo deste checklist.','arquivo'));continue}
+  for(let i of C.lista('ck').sort((a,b)=>String(a.p.dia).localeCompare(String(b.p.dia)))){const c=V.comum(i);if(c!==null){if(c)R.push(c);continue}
+   let d=null;try{d=await C.corpo(i.k)}catch(e){}i=C.item(i.k)||i;/* outra versão pode ter chegado durante a leitura: o item acompanha o conteúdo */if(!d){R.push(D(i,'O conteúdo não está mais neste navegador','','Abra de novo o arquivo deste checklist.','arquivo'));continue}
    const x=cilDeTurno(d,hoje());if(!x.e){R.push(D(i,'O checklist não pode entrar',[x.erro,x.dica].filter(Boolean).join('. '),'Confira na prévia, na Linha 360°.'));continue}const s=cilCelSit(x),fu=V.futuro(i,d.dia),and=x.e.status!=='concluida'&amp;&amp;s.st!=='pedidos'?{nota:'entra em andamento, com o que falta responder ou conferir'}:{};
    R.push(s.st==='mais-velha'?V.ja(i,true):s.st==='igual'?base?V.ja(i):{i,st:'gravar',indo:true}:s.st==='outra'?D(i,'O código já é de outra execução','','Confira na prévia, na Linha 360°.'):s.st==='editada'?D(i,'Foi mudado na plataforma depois de importado','','Na prévia, escolha se a versão do celular entra.'):
     fu?fu:x.foraCad.length?V.semPessoa(i,'Fora do cadastro: '+cilCelLista(x.foraCad)+'.'):x.duvida.length?D(i,'O checklist pede conferência',x.duvida.join(' '),'Confira na prévia, na Linha 360°.'):{i,st:'gravar',x,...and})}
   return R},
  fases:[[['ck'],async(L,vale,diz)=>{const em=new Date().toISOString(),quem=vacPessoa.eu(),eu=quem.id||'';for(let k=0;k<L.length&amp;&amp;vale();k++){const x=L[k].x,i=L[k].i,viu=x.viu,s=cilCelSit(x);if(!s.entra||s.fechar||x.viu!==viu)continue;   /* mudou aqui no meio do lote: fica para conferir, como na prévia */
    CelCk.nao.delete(String(i.p.id));cilCelPoe(x,viu,em,eu);vacCelCaixa.marcar(i.k,'pendente',{em,porId:eu,por:quem.nome||'',erros:null,ref:'Limpeza '+x.e.id},i.p);/* quem clicou assina; gravado só com a pasta confirmada (confere) */diz(k+1,L.length);await new Promise(r=>setTimeout(r))}
-  render();if(Store.test)caixaConfere();else{clearTimeout(Store.t);Store.save()}}]]
+  renderGuardando();if(Store.test)caixaConfere();else{clearTimeout(Store.t);Store.save()}}]]
 });
 /* proposta de modelos: aprovada de verdade quando cil.propostas da base a tem */
 const mdConfere=()=>{const C=vacCelCaixa;if(!C.lista('md').length||!Store.test&amp;&amp;!(caixaLida()&amp;&amp;!Store.queue.some(o=>o&amp;&amp;o.k==='cil'&amp;&amp;o.t==='aprov')))return;const S=new Set((cilBloco(Store.data).propostas||[]).map(String));C.confere('md',i=>S.has(String(i.p.id))?{st:'gravado'}:Store.test?null:{st:'fora'})};
@@ -81714,70 +81755,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.6",
-      "sha256": "321affb4493b4ade0e9fe0e1daf3cd38910e0bea961eee16017f0457b5ff2b8d",
-      "bytes": 3342228
+      "sha256": "34e7f3d1ce687a95208aa0d9768531646745386e3a8c541bcf474cf075a8d130",
+      "bytes": 3346159
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "b55b5b249e660c07f43f48e0f2a74aa3d90a3193907c25e104c516956145bd65",
-      "bytes": 1485533
+      "sha256": "1410d3f7a9c5aeb9e1e76fcdcfeabe233f9b8f97cf7747c7cf2ace53f797a38d",
+      "bytes": 1486408
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "78728a9a5931c1a8b4a175bb4acf22d58cbea79c646c709c4e974e36fe05c627",
-      "bytes": 2107584
+      "sha256": "29ece4021cb5dc657e6dc2559b820ef05f06e382d6b1715df08c836ae6971447",
+      "bytes": 2108459
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "98f6731fafe04bd3d29aeb45cee107ef5afe4424aced02315c115da7620abc0e",
-      "bytes": 1281197
+      "sha256": "61521ebe982f34c62a72949c0601adbae1986c56753ca75cf2403bd3cfcd70f7",
+      "bytes": 1282072
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.12",
-      "sha256": "a504bcd7d5185151cc39ae455c31af8402e4ebbfc543b731cddcb5301d2bbd90",
-      "bytes": 1216232
+      "sha256": "bbb3353ab1ccc72d38c0ddc9121892454a37a3e84d4efead4776ebaa4c2c8b07",
+      "bytes": 1217116
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "b74b07186e3d88e46063cd4db27a83f51bc4344d057c733ead5ba4804fca79d3",
-      "bytes": 1138814
+      "sha256": "cec3ac7e0d7ddd264ccefacebd3f940fc25828e42f274118664c860f95db323f",
+      "bytes": 1139689
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.14",
-      "sha256": "9b5238b868189f5cec0bff5285b39508c3e4a5291c0dc692a5488734b4512bc3",
-      "bytes": 2037060
+      "sha256": "bb40e0774d80390050f7561f3aa5c3c4ca9533de6cae527b3803127459914804",
+      "bytes": 2038043
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9a6847d40b206e7b359791d3b82fa0430ecca4d0f543fbe70677f2ce0de6f544",
-      "bytes": 969581
+      "sha256": "ab7da5930759d0e889e0f402ac024ca4c2f40a5ad0ca80d7c6e94bed89a15f17",
+      "bytes": 970456
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.24",
-      "sha256": "f76a8e660fc399192826bcd76edbb7a89b5bf25836a693e34fe3c8a972492967",
-      "bytes": 2194716
+      "sha256": "86535b0f90fb4efa232bb55ad803f2300da5b1c53a34737fa260b1855b0c54fc",
+      "bytes": 2198439
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "a78a18d229afb0f6e5b5bc12a93b594b21789e1727d66a8ce6375b4de5f91602",
+  "enginesSha256": "c028af7cc7e614ea2ab0ffbc9de63b1df812d7cad19e8eb35967d080b337be23",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
