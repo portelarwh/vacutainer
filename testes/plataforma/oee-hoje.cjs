@@ -1,7 +1,8 @@
 // N-HOJE (27/12/2026) · no dia em andamento o OEE conta só até a última hora lançada, com o selo "faltam N horas". Encerrado o dia, conta tudo.
 // Gabaritos à mão: 1.000 peças/h, meta 80%, T1 06–14 h e T2 14–22 h (16 h = 16.000). Dados fictícios; 1 navegador.
 const oeeHoje = require('./oee-hoje-aux.cjs');
-oeeHoje('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros }) => {
+oeeHoje('oee', 'Módulo Produção', async (f, p, { conf, alvo, erros, sessao }) => {
+  await sessao(p);   /* lançar e digitar exigem a pessoa (entrega 24, exigeLancar) */
   await alvo('2026-11-15', 10, 10);
   /* resultado: [OEE % com o corte, OEE % do dia inteiro, até, faltam, já passaram] */
   const so = async (nome, monta, esp) => conf(nome, await f.evaluate(m => { const d = (0, eval)('(' + m + ')')(); por([].concat(d)); return med([].concat(d).pop()); }, String(monta)), esp);

@@ -4,10 +4,10 @@
 //  P2. com o link, o index.html traz window.VAC_LINHA_PADRAO {url}; os dois tokens, se vierem, são ignorados e nunca aparecem na página nem no log;
 //  P3. link fora do Google ou com ?token=: o build falha com mensagem clara, sem publicar;
 //  P4. --arquivo (HTML avulso) nunca recebe o padrão;
-//  A1. celular sem configuração começa pelo convite e não recebe chave; o que já lia os Indicadores pela página antiga continua lendo;
+//  A1. celular sem configuração começa pelo convite, não recebe chave e não chama o Drive, nem com um padrão antigo na página (AJUSTES, 01/01/2027);
 //  A2. celular já configurado (ADM com token próprio) não muda;
 //  A3. quem desligou o backup continua desligado depois de reabrir;
-//  A4. celular que adotou o token da página antiga (origem 'pagina') perde esse token; link e leitura ficam.
+//  A4. o que o celular adotou da página antiga (origem 'pagina': gravação e leitura) sai do aparelho; o do QR privado fica.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert/strict'), { spawnSync } = require('child_process');
 const SITE = path.resolve(__dirname, '../../scripts/celular-site.mjs');
 const URL_RX = 'https://script.google.com/macros/s/TESTE-FICTICIO/exec', TOK = 'tok-ficticio-123', LEIT = 'leit-ficticio-456';
@@ -42,7 +42,7 @@ const d = montar(TRES, '--arquivo'); assert.equal(d.r.status, 0, d.r.stderr); as
 ok('P4 o HTML avulso (--arquivo) nunca recebe o padrão');
 
 (async () => {
-  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(b.html); }); let browser;
+  const srv = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(a.html.replace('<script', '<script>window.VAC_LINHA_PADRAO=' + JSON.stringify({ url: URL_RX, leitura: LEIT }) + '</script>\n<script')); });   /* pior caso: página antiga, ainda com o padrão */ let browser;
   try {
     await new Promise(r => srv.listen(0, '127.0.0.1', r)); browser = await chromium.launch(require('./chromium.cjs')());
     const base = 'http://127.0.0.1:' + srv.address().port + '/', erros = [], corpos = [];
@@ -55,15 +55,13 @@ ok('P4 o HTML avulso (--arquivo) nunca recebe o padrão');
 
     const p0 = await cel(); assert.equal(p0.convite, true, 'celular vazio começa pelo convite'); assert.deepEqual([await bk(p0), await ges(p0)], [null, null], 'nenhuma chave vem da página');
     await p0.reload(); await p0.waitForSelector('[data-m]'); assert.ok(await p0.locator('#acIr').isVisible(), '"Agora não" não abre de novo; o botão fica no menu');
-    const ANT = { url: URL_RX, leitura: LEIT, origem: 'pagina' }, p1 = await cel({ 'mm.tec': 'José da Silva', 'linha.gestao.cfg': ANT }); assert.ok(!p1.convite); assert.equal(await bk(p1), null);
+    const p1 = await cel({ 'mm.tec': 'José da Silva', 'linha.gestao.cfg': { url: URL_RX, leitura: LEIT, origem: 'pagina' } });
+    assert.equal(await bk(p1), null, 'backup sem configuração'); assert.equal(await ges(p1), null, 'a leitura da página antiga sai e nenhuma é adotada');
     { const t = await p1.innerText('body'); assert.match(t, /Indicadores/, 'menu mostra Indicadores'); assert.doesNotMatch(t, /Gestão/, 'sem "Gestão" visível'); }
-    await p1.click('[data-m="ges"]'); await p1.waitForFunction(() => document.body.innerText.length > 50);
-    { const t0 = Date.now(); while (!corpos.some(c => c.includes(LEIT)) && Date.now() - t0 < 8000) await p1.waitForTimeout(200); }
-    assert.ok(corpos.some(c => c.includes('"token":"' + LEIT + '"')), 'Indicadores continuam com a leitura já guardada'); assert.ok(!corpos.some(c => c.includes(TOK)), 'nenhum pedido com o token de gravação');
-    await p1.goto(base); await p1.waitForSelector('[data-m]'); assert.deepEqual(await ges(p1), ANT, 'continua depois de reabrir');
-    { const p1b = await cel({ 'linha.gestao.cfg': { url: 'https://script.google.com/macros/s/MEU/exec', leitura: 'minha' } });
-      assert.deepEqual(await ges(p1b), { url: 'https://script.google.com/macros/s/MEU/exec', leitura: 'minha' }, 'Indicadores já configurado: nada muda'); }
-    ok('A1 celular vazio começa pelo convite, sem chave nenhuma; o que já lia os Indicadores continua');
+    await p1.click('[data-m="ges"]'); await p1.waitForFunction(() => document.body.innerText.length > 50); await p1.waitForTimeout(1500);
+    assert.equal(corpos.length, 0, 'sem convite nem QR privado, nenhum pedido ao Drive');
+    { const MEU = { url: 'https://script.google.com/macros/s/MEU/exec', leitura: 'minha' }, p1b = await cel({ 'linha.gestao.cfg': MEU }); assert.deepEqual(await ges(p1b), MEU, 'leitura própria não muda'); }
+    ok('A1 celular vazio começa pelo convite; sem convite nem QR privado, não lê o Drive');
 
     const URL2 = 'https://script.google.com/macros/s/OUTRO-ADM/exec';
     const p2 = await cel({ 'linha.backup': { url: URL2, token: 'meu-token-adm', ap: 'adm', auto: true, arq: true } });
@@ -79,12 +77,12 @@ ok('P4 o HTML avulso (--arquivo) nunca recebe o padrão');
     assert.deepEqual([d5.token, d5.padraoRecusado], ['', true], 'Desligar marca padraoRecusado e não religa ao reabrir');
     ok('A3 quem desliga o backup continua desligado depois de reabrir');
 
-    const p6 = await cel({ 'linha.backup': { url: URL_RX, token: 'tok-antigo-da-pagina', leitura: LEIT, auto: true, arq: true, ap: '', origem: 'pagina' } });
-    assert.deepEqual(await bk(p6), { url: URL_RX, token: '', leitura: LEIT, auto: true, arq: true, ap: '', origem: 'pagina' }, 'token da página antiga sai; link e leitura ficam');
-    assert.equal(await p6.evaluate(() => JSON.stringify(localStorage).includes('tok-antigo-da-pagina')), false, 'token antigo fora do aparelho');
+    const p6 = await cel({ 'linha.gestao.cfg': { url: URL_RX, leitura: LEIT, origem: 'pagina' }, 'linha.backup': { url: URL_RX, token: 'tok-antigo-da-pagina', leitura: LEIT, auto: true, arq: true, ap: '', origem: 'pagina' } });
+    assert.deepEqual(await bk(p6), { url: URL_RX, token: '', leitura: '', auto: true, arq: true, ap: '', origem: 'pagina' }, 'gravação e leitura da página antiga saem'); assert.equal(await ges(p6), null, 'e a leitura dos Indicadores também');
+    assert.equal(await p6.evaluate(() => JSON.stringify(localStorage).match(/tok-antigo-da-pagina|leit-ficticio/)), null, 'token antigo fora do aparelho');
     const p7 = await cel({ 'linha.backup': { url: URL_RX, token: 'meu-token-qr', leitura: LEIT, auto: true, arq: true, ap: 'x' } });
     assert.equal((await bk(p7)).token, 'meu-token-qr', 'token do QR privado (sem origem página) fica');
-    ok('A4 o token adotado da página antiga é retirado do aparelho; o do QR privado fica');
+    ok('A4 o que veio da página antiga sai do aparelho; o do QR privado fica');
 
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); ok('sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }

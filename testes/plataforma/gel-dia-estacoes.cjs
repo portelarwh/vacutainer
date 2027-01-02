@@ -12,7 +12,7 @@ abrir('oee', 'Módulo Produção', async (f, p, erros) => {
 
   await f.evaluate(() => { window.__pode = window.vacPode; window.vacPode = (m, k) => k === 'ver' || k === 'exportar'; });
   await caso('sem permissão: a ação recusa o gel, a produção e o catálogo do dia', async () => {
-    const g = await acao('setGelDia', true); await new Promise(r => setTimeout(r, 2500)); assert.deepEqual([g, (await arquivo()).lanc.gel || null], ['Seu perfil não permite lançar na Produção.', null]); const r = [await acao('setLancDia', 'good', 210000), await acao('setLancDia', 'catalogId', null)]; await new Promise(r => setTimeout(r, 2500));
+    const g = await acao('setGelDia', true); await new Promise(r => setTimeout(r, 2500)); assert.deepEqual([g, (await arquivo()).lanc.gel || null], ['Seu perfil não permite lançar na Produção. Nada foi gravado.', null]); const r = [await acao('setLancDia', 'good', 210000), await acao('setLancDia', 'catalogId', null)]; await new Promise(r => setTimeout(r, 2500));
     const a = await arquivo(); assert.deepEqual([a.lanc.good, a.lanc.catalogId, a.lanc.gel || null], [200000, CAT, null], 'o arquivo ficou como estava'); for (const m of r) assert.match(m, /não permite lançar/); });
   await caso('sem permissão: os campos do dia aparecem bloqueados', async () => { await f.evaluate(() => { vacTravas.aplicar(); }); assert.deepEqual(await f.evaluate(() => [...document.querySelectorAll('[data-lancdia],[data-geldia]')].map(x => x.disabled)), [true, true, true]); });
   await f.evaluate(() => { window.vacPode = window.__pode; vacTravas.aplicar(); render(); });

@@ -27,6 +27,8 @@ const LER = () => {
     const o = await c.newPage(); o.on('pageerror', e => pe.push(e.message)); o.on('console', m => { if (m.type() === 'error') pe.push('console: ' + m.text()); });
     await o.goto('file://' + RAIZ + '__modulos__/OEE-Vacutainer.html'); await o.waitForTimeout(900);
     await o.evaluate(() => { document.querySelectorAll('.overlay').forEach(x => x.remove()); Demo.enterExample(); }); await o.waitForTimeout(900);
+    // configurar uma posição grava na Produção: desde a entrega 24 a própria ação exige a pessoa (exigeLancar)
+    await o.evaluate(() => { localStorage.setItem('vac.userId', '9099'); localStorage.setItem('vac.user', 'Pessoa Fictícia'); localStorage.setItem('vac.sessao', JSON.stringify({ id: '9099', ate: Date.parse('2026-12-20T00:00:00Z') })); });
     // dias da demonstração valendo nas contas (como no trelatorios) e as fontes lidas antes de comparar
     await o.evaluate(async () => { const d0 = Store.S.db; for (const k of ['productionDays', 'monthPlans', 'calendar']) (d0[k] || []).forEach(x => delete x.demo); Engine.bumpConfig();
       Sqdcp.demo(); Sqdcp.UI.dia = '2026-11-10'; go('sqdcp'); await Sqdcp.carregarFontes(true); render(); }); await o.waitForTimeout(1200);
