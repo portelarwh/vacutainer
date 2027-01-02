@@ -5,7 +5,8 @@
 //  7. dois toques no Gravar valem um;  8. duas estações com versões diferentes do mesmo registro ao mesmo tempo: fica a mais nova e a mais antiga não é dita gravada;
 //  9. a outra estação lançou à mão outro valor no mesmo turno, na hora: fica o dela, e o turno pede a pessoa;  10. a página lê a base antes de a caixa abrir: a caixa se acerta sozinha;
 //  11. o aviso de uma página recarregada não chegou: a próxima que abre faz as outras se acertarem;
-//  12. celular com o relógio adiantado: fica em Faltam e só entra confirmado, em todos os tipos; a superada não entra nem conta;  13. base restaurada (versão mais antiga ou sem o registro): tudo volta a faltar, nada entra sozinho.
+//  12. celular com o relógio adiantado: fica em Faltam e só entra confirmado, em todos os tipos; a superada não entra nem conta;  13. base restaurada (versão mais antiga ou sem o registro): tudo volta a faltar, nada entra sozinho;
+//  14. checklist sem o conteúdo neste navegador: fica para a pessoa; reabrir o arquivo devolve.
 const assert = require('assert/strict');
 require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, religa, vai, imp, abrir, limpa, guarda, conferir, sim, fase, tabela, motivos, turnos, os, chk, F, G, dia, NOMES }) => {
   const B = E[1], so = (T, o) => ({ ...T, mt: [], mm: [], rt: [], checklists: [], paradas: [], decisoes: [], ...o }), notas = f => f.evaluate(() => (document.querySelector('#icLoteNotas')?.innerText || '').replace(/\s+/g, ' ')), cp = x => JSON.parse(JSON.stringify(x)), txt = f => f.locator('#icLote').innerText().then(t => t.replace(/\s+/g, ' '));
@@ -105,5 +106,15 @@ require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, r
       await volta(S); const R = ids(await conferir(f)); assert.deepEqual(R, { oee: [0, 0, 7], equip: [0, 0, 3], linha: [0, 0, 1] }, q + JSON.stringify([R, await motivos(f)])); assert.equal(await f.locator('#icLoteSim').isDisabled(), true);
       await f.evaluate(() => { ImpLote.fase = 'resumo'; ImpLote.L.forEach(r => { r.gravar = 5; }); ImpLote.foto = ImpLote.retrato(); return ImpLote.gravar(); }); await fase(f, 'fim'); assert.deepEqual(Object.values(await tabela(f)).map(r => r.Gravados), [0, 0, 0], q); await livre(B); assert.deepEqual(dado(await ler()), dado(S), q); await volta(S2); assert.deepEqual(ids(await conferir(f)), { oee: [0, 6, 1], equip: [0, 3, 0], linha: [0, 1, 0] }, 'de volta à nova, nada falta: ' + q);
     }
+  });
+
+  await bloco('14', 'checklist sem o conteúdo neste navegador: fica para a pessoa, nada entra; reabrir o arquivo devolve e ele entra uma vez', async () => {
+    const f = await imp(A); await limpa(f); const T = so(dia(G.dias[9], 'e17q-'), {}), arq = { ...T, checklists: dia(G.dias[9], 'e17q-').checklists }, quantas = async () => (((await disco('linha')).cil || {}).execucoes || []).filter(e => e.origemCelular === 'e17q-chk').length; await abrir(f, arq);
+    /* o navegador apagou os dados com a página aberta: a lista volta pela memória, sem o conteúdo */
+    await f.evaluate(async () => { const C = vacCelCaixa; await C.tx(C.mem(), 'readwrite', S => { for (const k of 'icam') S[k].clear(); }); await C.devolver(); App.render(); });
+    /* a Linha 360° já aberta tem a caixa de antes na memória: não é dita conferida até a pessoa tocar em Guardar de novo nela */
+    await conferir(f); assert.equal((await motivos(f))['Não conferido: a página não respondeu'], 1, JSON.stringify(await motivos(f))); await A.p.evaluate(() => vacAppHost.paginaAgora('linha').eval('vacCelCaixa.devolver()')); assert.deepEqual(ids(await conferir(f)).linha, [0, 0, 1]); assert.equal((await motivos(f))['O conteúdo não está mais neste navegador'], 1, JSON.stringify(await motivos(f)));
+    await f.evaluate(() => { ImpLote.fase = 'resumo'; ImpLote.L.forEach(r => { r.gravar = 1; }); ImpLote.foto = ImpLote.retrato(); return ImpLote.gravar(); }); await fase(f, 'fim'); assert.equal(await quantas(), 0);
+    await abrir(f, arq); assert.deepEqual(ids(await conferir(f)).linha, [1, 0, 0], JSON.stringify(await motivos(f))); await sim(f); assert.equal(await quantas(), 1); assert.deepEqual(ids(await conferir(f)).linha, [0, 1, 0]);
   });
 });

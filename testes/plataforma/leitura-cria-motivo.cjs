@@ -1,5 +1,5 @@
 // LEITURA-CRIA-MOTIVO (25/12/2026): a gravação ainda lia a pasta quando a pessoa respondeu Cancelar em "Criar a base nesta pasta?". O motivo guardado dizia
-// "Cannot read properties of null"; tem de dizer que a base não está na pasta. Paradas, Equipamentos, Iniciativas e Linha 360°. 
+// "Cannot read properties of null"; tem de dizer que a base não está na pasta. Paradas, Equipamentos, Iniciativas e Linha 360°.
 // Estação B: outra gravação da página (o resumo do dia, ao abrir) já estava em curso quando a pessoa cancelou; o save() dela só entra na vez, e o motivo tem de estar na tela do mesmo jeito. Dados fictícios. Uso: node leitura-cria-motivo.cjs [módulo]
 const assert = require('assert/strict'), abas = require('./fila-abas-aux.cjs'), falhas = [];
 (async () => {
